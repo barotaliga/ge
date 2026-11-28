@@ -12,14 +12,14 @@
 //     frame each 1/30 s, and the time from the change to the new weapon up.
 //   - CVARS: the shotgun as the player's cvars move it, set through a real cvar registry: the
 //     game's place (centred), r_viewmodel_center 0 (to the right), r_viewmodel_hands 0 (the
-//     weapon alone), r_viewmodel_fov 50 (a narrower lens: a bigger gun), cl_gunsway 0 on a turn,
-//     cl_guny -0.03, r_drawviewmodel 0.
+//     weapon alone), r_viewmodel_fov 50 (a narrower lens: a bigger gun), r_viewmodel_sway 0 on a turn,
+//     cl_guny -0.03, r_viewmodel 0.
 //
 // CPU pictures from the engine's own arithmetic, so in the digest.
 //
 // ge:summary Lab: Shooter's Edge's held weapons: every one held, fired with its light, switched
 // ge:keywords lab se-viewmodel shooters-edge viewmodel held-weapon first-person mount switch
-// ge:keywords muzzle-flash flash-light cvars r_drawviewmodel r_viewmodel_fov cl_gunx cl_gunsway
+// ge:keywords muzzle-flash flash-light cvars r_viewmodel r_viewmodel_fov cl_gunx r_viewmodel_sway
 // ge:keywords r_viewmodel_center r_viewmodel_hands centred hide-hands
 // ge:skill render labs
 // ge:test tests/shooters_edge_view_test.cpp
@@ -300,7 +300,7 @@ void run(ge::lab::Lab& lab) {
       }
     }
     lab.metric("switch-s", up_at, "s");
-    const double most = game.switch_s + 2 * kDt;  // cl_gunswitch, down and up
+    const double most = game.switch_s + 2 * kDt;  // r_viewmodel_switch, down and up
     if (up_at < 0 || up_at > most) {
       ++problems;
       lab.note("the switch took " + std::to_string(up_at) + " s (stated at most " +
@@ -308,7 +308,7 @@ void run(ge::lab::Lab& lab) {
     }
     lab.shot({"switch", "SHOTGUN TO ROCKET LAUNCHER",
               "The game changes the weapon at 0 s: the shotgun goes down and out of the picture, "
-              "the rocket launcher comes up in its place, the whole in cl_gunswitch (0.2 s); a "
+              "the rocket launcher comes up in its place, the whole in r_viewmodel_switch (0.2 s); a "
               "frame each "
               "1/20 s by the torch.",
               "the old weapon leaves downward and pitched down, the new one rises the same way; "
@@ -333,13 +333,13 @@ void run(ge::lab::Lab& lab) {
                           {"R_VIEWMODEL_HANDS 0", "r_viewmodel_hands", "0", 0},
                           {"R_VIEWMODEL_FOV 50", "r_viewmodel_fov", "50", 0},
                           {"TURNING, SWAY 1", nullptr, nullptr, 3.0},
-                          {"TURNING, CL_GUNSWAY 0", "cl_gunsway", "0", 3.0},
+                          {"TURNING, R_VIEWMODEL_SWAY 0", "r_viewmodel_sway", "0", 3.0},
                           {"CL_GUNY -0.03", "cl_guny", "-0.03", 0},
-                          {"R_DRAWVIEWMODEL 0", "r_drawviewmodel", "0", 0}};
+                          {"R_VIEWMODEL 0", "r_viewmodel", "0", 0}};
     std::vector<Picture> panels;
     std::vector<std::string> labels;
     for (const Case& c : cases) {
-      for (const char* n : {"cl_guny", "r_viewmodel_fov", "cl_gunsway", "r_drawviewmodel",
+      for (const char* n : {"cl_guny", "r_viewmodel_fov", "r_viewmodel_sway", "r_viewmodel",
                             "r_viewmodel_center", "r_viewmodel_hands"})
         cvars.reset(*cvars.find(n), ge::console::Source::local);
       if (c.name && cvars.set(c.name, c.value, ge::console::Source::local) !=
@@ -361,7 +361,7 @@ void run(ge::lab::Lab& lab) {
               "through a cvar registry: to the right (r_viewmodel_center 0), without the hands "
               "and arms (r_viewmodel_hands 0), a narrower lens of its own (r_viewmodel_fov, so "
               "it is drawn bigger), half a second into a turn with the sway and without it "
-              "(cl_gunsway), lowered 3 cm (cl_guny), and not drawn (r_drawviewmodel).",
+              "(r_viewmodel_sway), lowered 3 cm (cl_guny), and not drawn (r_viewmodel).",
               "to the right, the muzzle sits right of the middle; without hands the weapon alone "
               "floats in the same place; at 50 degrees it is bigger and its muzzle still points "
               "down the corridor; with no sway it does not lag the turn; the last panel is the "

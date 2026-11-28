@@ -424,8 +424,8 @@ TEST(r_drawflat_and_r_fastsky_paint_walls_floors_and_sky_in_one_colour_each) {
   lk::add_cvars(con, pic);
   auto o = lk::world_options(lk::Look::classic, {}, pic);
   CHECK(!o.flat_walls && !o.flat_floors && !o.fast_sky);  // textured, the map's sky, by default
-  con.execute("r_drawflat 1; r_wallcolor \"255 0 51\"; r_floorcolor 102; r_fastsky 1");
-  con.execute("r_skycolor \"0 0 255\"");
+  con.execute("r_drawflat 1; r_drawflat_wall \"255 0 51\"; r_drawflat_floor 102; r_fastsky 1");
+  con.execute("r_fastsky_color \"0 0 255\"");
   for (const auto look : {lk::Look::classic, lk::Look::modern}) {
     o = lk::world_options(look, {}, pic);
     CHECK(o.flat_walls && o.flat_floors && o.fast_sky);
@@ -639,14 +639,14 @@ TEST(gl_texturemode_draws_the_textures_crisp_or_smooth_in_either_look) {
   // Empty: each look's own.
   CHECK(lk::world_options(lk::Look::classic, {}, pic).crisp);
   CHECK(!lk::world_options(lk::Look::modern, {}, pic).crisp);
-  con.execute("gl_texturemode GL_NEAREST");
+  con.execute("r_texturemode GL_NEAREST");
   CHECK(lk::world_options(lk::Look::modern, {}, pic).crisp);
-  con.execute("gl_texturemode gl_nearest_mipmap_linear");
+  con.execute("r_texturemode gl_nearest_mipmap_linear");
   CHECK(lk::crisp_textures(pic, lk::Look::modern));
-  con.execute("gl_texturemode GL_LINEAR_MIPMAP_LINEAR");
+  con.execute("r_texturemode GL_LINEAR_MIPMAP_LINEAR");
   CHECK(!lk::world_options(lk::Look::classic, {}, pic).crisp &&
         lk::world_options(lk::Look::classic, {}, pic).classic_filtered);
-  con.execute("gl_texturemode bogus");
+  con.execute("r_texturemode bogus");
   CHECK(lk::crisp_textures(pic, lk::Look::classic) && !lk::crisp_textures(pic, lk::Look::modern));
 }
 
@@ -656,7 +656,7 @@ TEST(gl_picmip_draws_the_textures_from_a_coarser_mip_in_either_look) {
   lk::Picture pic;
   lk::add_cvars(con, pic);
   CHECK(lk::world_options(lk::Look::classic, {}, pic).picmip == 0);
-  con.execute("gl_picmip 2");
+  con.execute("r_picmip 2");
   for (const auto look : {lk::Look::classic, lk::Look::modern})
     CHECK(lk::world_options(look, {}, pic).picmip == 2);
 }

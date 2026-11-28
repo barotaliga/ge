@@ -217,7 +217,7 @@ TEST(each_games_fov_and_move_speeds) {
   v.set("hand", "1", con::Source::local);           // Quake II's user info
   CHECK(v.find("hand")->value == "1" && (v.find("hand")->flags & con::kUserInfo) != 0);
   CHECK(w.view.hand == 1);
-  v.set("cl_gun", "3", con::Source::local);  // its own: 3 always on the left, not r_drawviewmodel
+  v.set("cl_gun", "3", con::Source::local);  // its own: 3 always on the left, not r_viewmodel
   CHECK(w.view.gun == 3 && w.view.draw);
   v.set("ch_x", "8", con::Source::local);  // its crosshair's place is our cl_crossx
   CHECK(v.find("cl_crossx")->value == "8" && w.hud.crosshair.offset[0] == 8);
@@ -460,8 +460,8 @@ TEST(each_games_own_gun_place_adds_to_ours_and_its_lens_stands_in) {
   con::Cvars& v = w.console.cvars();
   CHECK(w.view.unit_m == ge::brush::kUnitM);
   v.set("cl_gunx", "0.1", con::Source::local);
-  v.set("r_viewmodeloffset", "4 2", con::Source::local);  // right 4, down 2, forward missing: 0
-  v.set("r_viewmodelsize", "0.5", con::Source::local);
+  v.set("r_viewmodel_offset", "4 2", con::Source::local);  // right 4, down 2, forward missing: 0
+  v.set("r_viewmodel_size", "0.5", con::Source::local);
   double add[3];
   shooters_edge::view::game_offset_m(w.view, add);
   CHECK(std::fabs(add[0] - 4 * ge::brush::kUnitM) < 1e-12);
@@ -472,7 +472,7 @@ TEST(each_games_own_gun_place_adds_to_ours_and_its_lens_stands_in) {
   // Quake II: its offset by its axes (x right, y forward, z up) and its lens across.
   Window q(*pr::find_game("q2"));
   con::Cvars& u = q.console.cvars();
-  CHECK(u.find("r_viewmodeloffset") != nullptr && u.find("cl_gun_y") != nullptr);  // every game's
+  CHECK(u.find("r_viewmodel_offset") != nullptr && u.find("cl_gun_y") != nullptr);  // every game's
   u.set("cl_gun_y", "3", con::Source::local);
   u.set("cl_gun_z", "-1", con::Source::local);
   shooters_edge::view::game_offset_m(q.view, add);
@@ -482,11 +482,11 @@ TEST(each_games_own_gun_place_adds_to_ours_and_its_lens_stands_in) {
                   ge::camera::fov_y_of(ge::core::kPi / 2, 4.0 / 3.0)) < 1e-12);  // cl_gunfov 90
   u.set("r_viewmodel_fov", "50", con::Source::local);                            // ours set wins
   CHECK(std::fabs(shooters_edge::view::eye_row(q.view).fov_y - 50 * ge::core::kPi / 180) < 1e-12);
-  // cl_gunalpha: how solid the weapon is drawn, every game's.
+  // r_viewmodel_alpha: how solid the weapon is drawn, every game's.
   CHECK(q.view.alpha == 1);
-  u.set("cl_gunalpha", "0.4", con::Source::local);
+  u.set("r_viewmodel_alpha", "0.4", con::Source::local);
   CHECK(q.view.alpha == 0.4);
-  v.set("cl_gunalpha", "0.5", con::Source::local);
+  v.set("r_viewmodel_alpha", "0.5", con::Source::local);
   CHECK(w.view.alpha == 0.5 && w.view.gun_fov_h == 0);  // Quake's lens the view's
 }
 
@@ -494,7 +494,7 @@ TEST(the_weapons_place_and_lens_are_kept_across_a_game_change) {
   Window w(pr::kGameProfiles[0]);
   con::Cvars& v = w.console.cvars();
   v.set("cl_gun_x", "2", con::Source::local);
-  v.set("r_viewmodeloffset", "1 0 0", con::Source::local);
+  v.set("r_viewmodel_offset", "1 0 0", con::Source::local);
   const pr::GameProfile* q2 = pr::find_game("q2");
   CHECK(q2 != nullptr);
   if (q2 == nullptr) return;
@@ -538,14 +538,14 @@ TEST(quake_twos_cl_maxfps_is_its_move_rate_and_r_maxfps_its_frame_cap) {
 }
 
 // Quake II's light settings, with its defaults and limits, scale the maps' light in both looks;
-// Quake's own light stays as it was, and gl_modulate (every game's) keeps the player's value.
+// Quake's own light stays as it was, and r_modulate (every game's) keeps the player's value.
 TEST(quake_twos_intensity_and_gl_modulate_light_its_maps) {
   Window w(*pr::find_game("q2"));
   con::Cvars& v = w.console.cvars();
-  CHECK(v.find("intensity")->value == "2" && v.find("gl_modulate")->value == "1");
+  CHECK(v.find("intensity")->value == "2" && v.find("r_modulate")->value == "1");
   CHECK(v.find("gl_brightness")->value == "0");
   v.set("intensity", "3", con::Source::local);
-  v.set("gl_modulate", "2", con::Source::local);
+  v.set("r_modulate", "2", con::Source::local);
   v.set("gl_brightness", "0.2", con::Source::local);
   CHECK(w.picture.light_intensity == 3 && w.picture.light_modulate == 2);
   CHECK(std::fabs(w.picture.light_lift - 0.2) < 1e-12);
@@ -562,8 +562,8 @@ TEST(quake_twos_intensity_and_gl_modulate_light_its_maps) {
       w.console, w.game, pr::kGameProfiles[0],
       {.light_intensity = &w.picture.light_intensity, .light_lift = &w.picture.light_lift});
   CHECK(v.find("intensity") == nullptr && v.find("gl_brightness") == nullptr);
-  // gl_modulate is every game's (the classic look's): the player's 2 kept.
-  CHECK(v.find("gl_modulate") != nullptr && v.find("gl_modulate")->value == "2");
+  // r_modulate is every game's (the classic look's): the player's 2 kept.
+  CHECK(v.find("r_modulate") != nullptr && v.find("r_modulate")->value == "2");
   CHECK(shooters_edge::look::light_scale(w.picture) == 2 && w.picture.light_lift == 0);
 }
 
@@ -595,9 +595,9 @@ TEST(the_names_every_game_shares_reach_one_setting_in_both) {
   v.set("cl_net_clientport", "27001", con::Source::local);
   v.set("in_grab_windowed_mouse", "0", con::Source::local);
   CHECK(v.find("net_clientport")->value == "27001" && w.game.q2.grab == 0);
-  CHECK(v.find("gl_modulate")->layer == cl::kLayerClassic && w.picture.anisotropy == 0);
+  CHECK(v.find("r_modulate")->layer == cl::kLayerClassic && w.picture.anisotropy == 0);
   CHECK(v.find("gl_damageblend_frac")->value == "0" && w.picture.damage_frac == 0);  // Quake's
-  v.set("gl_modulate", "1.5", con::Source::local);
+  v.set("r_modulate", "1.5", con::Source::local);
   CHECK(w.picture.light_modulate == 1.5);
   v.set("show_fps", "1", con::Source::local);  // QuakeWorld's spelling of the frame rate shown
   CHECK(v.find("scr_showfps")->value == "1");
@@ -615,7 +615,7 @@ TEST(the_names_every_game_shares_reach_one_setting_in_both) {
   CHECK(v.find("scr_consize") == nullptr && v.find("cl_net_clientport") == nullptr);
   CHECK(v.find("in_grab")->value == "0" && w.game.q2.grab == 0);  // the player's, kept
   CHECK(v.find("net_clientport")->value == "27001" && w.picture.light_modulate == 1.5);
-  CHECK(v.find("gl_anisotropy")->value == "1" && w.picture.anisotropy == 1);  // Quake II's 1
+  CHECK(v.find("r_anisotropy")->value == "1" && w.picture.anisotropy == 1);  // Quake II's 1
   // gl_damageblend_frac: Quake's flash flat (0), Quake II's a frame a fifth of the view deep.
   CHECK(v.find("gl_damageblend_frac")->value == "0.2" && w.picture.damage_frac == 0.2);
   v.set("gl_swapinterval", "1", con::Source::local);  // its spelling of the window's vsync
@@ -676,14 +676,14 @@ TEST(the_competitive_settings_are_every_classic_games) {
   // flat walls, the plain sky, the liquids seen through, the team's and the enemy's skins, the
   // flames and power glows, the crosshair's picture, the tints' strengths and the weapon's place.
   const char* names[] = {
-      "r_drawflat",      "r_wallcolor",       "r_floorcolor",   "r_fastsky",
-      "r_skycolor",      "r_skyname",         "r_skyfog",       "r_wateralpha",
+      "r_drawflat",      "r_drawflat_wall",       "r_drawflat_floor",   "r_fastsky",
+      "r_fastsky_color",      "r_skyname",         "r_skyfog",       "r_wateralpha",
       "r_slimealpha",    "r_lavaalpha",       "r_telealpha",    "teamskin",
       "enemyskin",       "r_fullbrightskins", "r_drawflame",    "r_powerupglow",
       "crosshairimage",  "v_contentblend",    "v_damagecshift", "v_quadcshift",
       "v_pentcshift",    "v_suitcshift",      "v_ringcshift",   "gl_cshiftpercent",
-      "r_viewmodelsize", "r_viewmodeloffset", "cl_gun_x",       "cl_gunfov",
-      "cl_gunalpha",     "cl_bobhead"};
+      "r_viewmodel_size", "r_viewmodel_offset", "cl_gun_x",       "cl_gunfov",
+      "r_viewmodel_alpha",     "cl_bobhead"};
   for (const pr::GameProfile& g : pr::kGameProfiles) {
     Window w(g);
     for (const char* n : names) {
@@ -834,7 +834,7 @@ TEST(q2_spells_our_effect_switches_and_runs_its_own_session_settings) {
   v.set("gl_beamstyle", "1", con::Source::local);
   v.set("gl_drawsky", "0", con::Source::local);
   v.set("gl_saturation", "3", con::Source::local);  // held to 0..1
-  v.set("gl_anisotropy", "16", con::Source::local);
+  v.set("r_anisotropy", "16", con::Source::local);
   v.set("gl_waterwarp", "1", con::Source::local);
   v.set("gl_fog", "0", con::Source::local);
   CHECK(fx.part_shape == 2 && fx.additive_parts && fx.round_beams && !fx.draw_sky);
@@ -864,7 +864,7 @@ TEST(q2_spells_our_effect_switches_and_runs_its_own_session_settings) {
   CHECK(w.picture.q2fx.rail_type == 0 && w.picture.q2fx.core_colour == "red");
   CHECK(w.picture.q2fx.part_scale == 0 && w.picture.q2fx.part_shape == -1);  // the engine's own
   CHECK(w.picture.q2fx.draw_sky && w.picture.q2fx.fog);
-  CHECK(w.picture.anisotropy == 16);  // gl_anisotropy is every game's: the player's 16 kept
+  CHECK(w.picture.anisotropy == 16);  // r_anisotropy is every game's: the player's 16 kept
   CHECK(!w.picture.q2fx.double_light && !w.picture.q2fx.roll_hack);
   CHECK(w.picture.q2fx.dlight_falloff == -1 && w.picture.q2fx.lightmap_saturation == 1);
   CHECK(w.picture.q2fx.smooth_explosions);
