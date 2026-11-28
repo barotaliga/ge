@@ -34,9 +34,10 @@ std::string placed(const cl::Q2Bar& bar) {
 
 }  // namespace
 
-TEST(the_2d_scale_is_picked_by_the_window_as_quake_ii_picks_it) {
+TEST(the_2d_scale_is_picked_by_the_window) {
   CHECK(cl::q2_bar_scale(640, 480) == 1);
-  CHECK(cl::q2_bar_scale(1280, 1079) == 1);
+  CHECK(cl::q2_bar_scale(1280, 719) == 1);
+  CHECK(cl::q2_bar_scale(1280, 720) == 2);  // twice from 720 lines (was from 1080)
   CHECK(cl::q2_bar_scale(1920, 1080) == 2);
   CHECK(cl::q2_bar_scale(2560, 1440) == 2);  // was 3 by 400 px a step
   CHECK(cl::q2_bar_scale(3840, 2160) == 4);
