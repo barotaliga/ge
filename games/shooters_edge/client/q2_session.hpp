@@ -26,10 +26,10 @@
 // THE STATE, read-only: `cl_running` 1 (the client is up), `cl_paused` 1 while the game this
 // window runs is paused, `sv_running` 1 while it runs a server, `sv_paused` 1 while that is paused.
 //
-// THE THIRD PERSON, every game's and a cheat: `cl_thirdperson` 1 (Quake's `chase_active`) puts the
+// THE THIRD PERSON, every game's and a cheat: `cam_chase` 1 (Quake's `chase_active`) puts the
 // player's own view `cam_dist` units (Quake II's 60, ours 100; its `cl_thirdperson_range`, Quake's
 // `chase_back`, the distance a watched player is seen from too) behind his eye, turned
-// `cl_thirdperson_angle` degrees round him the way a yaw turns (0 behind, 180 in front looking back
+// `cam_chase_angle` degrees round him the way a yaw turns (0 behind, 180 in front looking back
 // at him), looking the way he would from there; it stops short of the world's walls and of its
 // doors and platforms where they stand, and his own figure, drawn while the camera is off him,
 // fades as a wall pushes the camera in (`own_figure_alpha`: solid from kOwnSolidUnits, gone within
@@ -51,7 +51,7 @@
 // ge:keywords q2 cl_beginmapcmd cl_changemapcmd cl_disconnectcmd auto-record map-change timescale
 // ge:keywords fixedtime cl_running cl_paused sv_running sv_paused read-only q2_session_step
 // ge:keywords cl_warn_on_fps_rounding fps-rounding inexact map-version map-checksum
-// ge:keywords cl_autopause cl_thirdperson cl_thirdperson_angle cl_thirdperson_range
+// ge:keywords cl_autopause cam_chase cam_chase_angle cl_thirdperson_range
 // ge:keywords third-person chase-camera view_behind in_grab in_enable q2_takes_mouse
 // ge:skill console shooter
 // ge:test tests/shooters_edge_q2_session_test.cpp
@@ -80,8 +80,8 @@ struct Q2Session {
   std::string disconnect_cmd;  // cl_disconnectcmd
   double timescale = 1;        // timescale: the game's speed
   bool autopause = true;       // cl_autopause: a game played alone waits under the menu
-  bool third_person = false;   // cl_thirdperson (a cheat)
-  double third_angle = 0;      // cl_thirdperson_angle, degrees round the player
+  bool third_person = false;   // cam_chase (a cheat)
+  double third_angle = 0;      // cam_chase_angle, degrees round the player
   double third_range = 100;    // cam_dist, units behind him (Quake II 60), when `dist` is none
   const ge::console::Cvar* dist = nullptr;  // cam_dist, where the window registered it
   const ge::console::Cvar* up = nullptr;    // cam_up, the same
@@ -147,7 +147,7 @@ struct BehindMover {
 double view_behind(ge::render::FrameView& view, double units, double angle_deg,
                    const ge::shooter::BrushModel* world, std::span<const BehindMover> movers = {},
                    double up = 0);
-// cl_thirdperson on `view`: view_behind by the range and the angle while it is on; the distance
+// cam_chase on `view`: view_behind by the range and the angle while it is on; the distance
 // the camera went back (0: off).
 double q2_third_person(const Q2Session& s, ge::render::FrameView& view,
                        const ge::shooter::BrushModel* world,

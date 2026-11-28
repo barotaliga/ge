@@ -27,7 +27,9 @@ prefix comes the thing in one word, abbreviated when it is long: `r_shadowsize`,
 | Prefix | Owner | Examples |
 | --- | --- | --- |
 | `sv_` | the server's rules, decided for everyone | `sv_seed`, `sv_hour`, `sv_weather`, `sv_maxclients`, `sv_cheats` |
-| `cl_` | the client: the camera, prediction, what it asks of the server | `cl_view`, `cl_fov`, `cl_updaterate` |
+| `cl_` | the client: prediction, what it asks of the server, its weapon keys, chat | `cl_view`, `cl_run`, `cl_updaterate` |
+| `v_` | the first-person view's motion and tints: bob, roll, kicks, sway, the tints | `v_bob`, `v_rollangle`, `v_kickpitch`, `v_blend` |
+| `cam_` | every camera but your own eyes: the chase camera, the one following a player watched | `cam_chase`, `cam_dist`, `cam_autotrack` |
 | `r_` | the picture, the held weapon among it (`gl_` is not used) | `r_bloom`, `r_taa`, `r_scale`, `r_picmip`, `r_viewmodel_fov` |
 | `s_` | the sound | `s_wind`, `s_effects`, `s_mute` |
 | `vid_` | the window and the display | `vid_width`, `vid_height`, `vid_vsync` |
@@ -296,6 +298,8 @@ start and again when another game is loaded.
 | `setinfo [<key> <value>]` | Shows or sets a key of this player's user info. |
 | `serverinfo [<key> <value>]` | Shows or sets a key of the server's info. |
 | `help <name>` | What a cvar, command or alias is: its value, default, range and help; a meta-cvar's levels, and the meta behind a value it set. |
+| `undo` | Puts back every setting the last line changed and prints each with the value it leaves and the one it had (`  r_scale 1 (was 0.5)`). One typed line is one step, whatever it ran: `r_quality 3` (dozens of settings), an alias, an exec'd file, several commands with `;`. Again goes a step further back; 64 steps are kept. Lines from the startup config, the command line, the server and the game are no steps. |
+| `redo` | Changes again the settings the last `undo` put back, printed the same way. A new change forgets what was undone. |
 
 ### Aliases and files
 

@@ -542,7 +542,7 @@ row M48). Three questions decide how it looks, and each has one answer in one fi
   steady rate, and the breath at rest: the gun rises and falls about 15 times a minute, each
   breath drawn its own depth and length (now and then a sigh) and the hands wandering slowly, and
   after a run the body's exertion (climbing with ground speed, falling over about ten seconds)
-  makes it faster and deeper until it settles. Presentation only; comfort (`cl_motion`) scales every motion the player did not
+  makes it faster and deeper until it settles. Presentation only; comfort (`v_motion`) scales every motion the player did not
   command. A classic row and a modern one are the starting points.
 - **How it is lit** (`light.hpp`): by the place the player stands in, never by a fixed lamp. A
   game samples its baked light at the player (the lightmap under the feet, a light grid's cell,

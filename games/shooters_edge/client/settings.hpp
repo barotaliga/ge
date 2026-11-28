@@ -92,7 +92,7 @@ struct UserInfo {
 // `con`), and the classic layer's `rate` and `password` and the `color` command.
 void add_user_info_cvars(ge::console::Console& con, UserInfo& info);
 // The name and colours sent to the server playing when they changed or it is a new server; to
-// Quake II's rules the field of view too (`fov`, our cl_fov), which they send back for the view.
+// Quake II's rules the field of view too (`fov`), which they send back for the view.
 void send_user_info(Listen& l, const ge::console::Console& con, UserInfo& info);
 
 // This frame's mouse buttons and wheel through the game's binds.

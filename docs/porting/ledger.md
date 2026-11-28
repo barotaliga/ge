@@ -32,7 +32,7 @@ its rows here in the PR that lifts or leaves each thing; each system's page has 
 | --- | --- | --- |
 | Coloured light | picture | `plugins/brush/app/bsp_draw.hpp` for any family with RGB lightmaps |
 | A power's shell, an item's pulse | picture | `r_powershells`, `r_itempulse`; on in Quake II, off in Quake |
-| The landing dip | movement | `engine/camera` (`cl_landdip`) |
+| The landing dip | movement | `engine/camera` (`v_landdip`) |
 | Collision exact to the authored brush | maps | the one trace (`MoveWorld`'s `brushes`) |
 | Weapons seen in other players' hands | models | `plugins/morph/carry.hpp`; Quake's figure gets one built from its pack |
 | Entity loop sounds | sound | the shared beds |

@@ -350,7 +350,7 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                         .values = "0: the demo ends (the default); 1: it holds, paused, on its "
                                   "last frame until you seek back or leave"},
                        &p.hold_end);
-  console.cvars().bind({.name = "mvd_autotrack",
+  console.cvars().bind({.name = "cam_autotrack",
                         .fallback = "0",
                         .flags = ge::console::kArchive,
                         .help = "Whether a multiview demo's view follows the hottest player on its "
@@ -359,7 +359,7 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                         .values = "0: the player you pick (the default); 1: the hottest by armour, "
                                   "weapons, powerups, frags and kill streak"},
                        &p.autotrack);
-  console.cvars().bind({.name = "cl_hightrack",
+  console.cvars().bind({.name = "cam_hightrack",
                         .fallback = "0",
                         .flags = ge::console::kArchive,
                         .help = "Whether the view follows the player with the most frags.",
@@ -371,7 +371,7 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                       "autotrack: a multiview demo's view follows the hottest player, "
                       "or no longer",
                       [&p](ge::console::Console& c, const ge::console::Args&) {
-                        c.cvars().set("mvd_autotrack", p.autotrack != 0 ? "0" : "1",
+                        c.cvars().set("cam_autotrack", p.autotrack != 0 ? "0" : "1",
                                       ge::console::Source::code);
                         c.print(p.autotrack != 0 ? "Autotrack on." : "Autotrack off.");
                       });
@@ -382,9 +382,9 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
              bench.demo.track = track;
              spectate_event(console, "f_trackspectate");  // the camera locked on a player
              if (p.autotrack != 0)
-               console.cvars().set("mvd_autotrack", "0", ge::console::Source::code);
+               console.cvars().set("cam_autotrack", "0", ge::console::Source::code);
              if (p.hightrack != 0)
-               console.cvars().set("cl_hightrack", "0", ge::console::Source::code);
+               console.cvars().set("cam_hightrack", "0", ge::console::Source::code);
            },
        .highlights = [&p](bool all) { return highlight_lines(p, all); },
        .playing = [&bench] { return bench.active; }});

@@ -211,7 +211,7 @@ constexpr RulesetLine kRulesetLines[] = {
     {"rulesets"},
     {"ruleset smackdown"},
     {"ce_enabled 1"},
-    {"cl_rollangle 20"},
+    {"v_rollangle 20"},
     {"+rjump"},
     {"impulse $health"},
     {"ruleset qcon", true},
@@ -227,7 +227,7 @@ void rulesets_shot(gl::Lab& lab, gl::Picture shot) {
   console.set_sink([&printed](std::string_view line) { printed.emplace_back(line); });
   console.cvars().add({.name = "ce_enabled", .fallback = "1", .flags = con::kArchive});
   console.cvars().add({.name = "cr_enabled", .fallback = "0", .flags = con::kArchive});
-  console.cvars().add({.name = "cl_rollangle", .fallback = "0", .flags = con::kArchive});
+  console.cvars().add({.name = "v_rollangle", .fallback = "0", .flags = con::kArchive});
   console.add_macro("health", [] { return std::string("34"); }, con::MacroKind::team);
   console.add_command("impulse", "impulse <n>", [](con::Console&, const con::Args&) {});
   sn::Remote remote;

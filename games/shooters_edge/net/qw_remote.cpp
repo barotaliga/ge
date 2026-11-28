@@ -1450,8 +1450,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     // cl_predict_teleport 1: the teleport foreseen, its moves made the new way from the first, so
     // the server must not turn them again: the high-lag teleport is not asked for.
     if (cvar("cl_predict_teleport", "1") != "0") cfg.ask[ExtFamily::mvd] &= ~kMvdTeleport;
-    // The lens Quake II's user info carries (`fov`): cl_fov rounded, 0 (the rig's own) its 90.
-    const double fov = std::atof(cvar("cl_fov", "0").c_str());
+    // The lens Quake II's user info carries (`fov`): fov rounded, 0 (the rig's own) its 90.
+    const double fov = std::atof(cvar("fov", "0").c_str());
     cfg.fov = fov > 0 ? static_cast<int>(std::lround(fov)) : 90;
     // Quake II's hand and gender (its layer's; gender_auto picks it from the skin's figure).
     cfg.hand = std::atoi(cvar("hand", "0").c_str());

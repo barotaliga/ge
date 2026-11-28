@@ -2,7 +2,7 @@
 //
 // ge:summary Shooter's Edge's look: kept lights by kind and the toned screen tint
 // ge:keywords look kept_lights toned_blend
-// ge:keywords toned_tints gl_damageblend_frac r_rocketlight r_explosionlight r_powerupglow
+// ge:keywords toned_tints v_damagecshift_frac r_rocketlight r_explosionlight r_powerupglow
 // ge:skill render shooter
 // ge:test tests/shooters_edge_effects_test.cpp
 #include "shooters_edge/app/look.hpp"
@@ -27,7 +27,7 @@ std::span<const effects::Light> kept_lights(const Picture& picture,
 
 namespace {
 
-// The player's share of each layer (the v_ cvars, cl_bonusflash).
+// The player's share of each layer (the v_ cvars, v_bonusflash).
 effects::BlendShares shares(const Picture& picture) {
   return {.content = picture.content_blend,
           .damage = picture.damage_blend,
@@ -38,7 +38,7 @@ effects::BlendShares shares(const Picture& picture) {
           .bonus = picture.bonus_flash ? 1.0 : 0.0};
 }
 
-// gl_cshiftpercent's share of every tint, none with gl_polyblend 0.
+// v_cshiftpercent's share of every tint, none with v_blend 0.
 double all_tints(const Picture& picture) {
   return picture.poly_blend ? std::clamp(picture.cshift_percent, 0.0, 100.0) / 100.0 : 0;
 }

@@ -1,7 +1,7 @@
 // Quake II's session settings (client/q2_session.hpp): the map commands run on a change, the game's
 // clock and the read-only state cvars.
 //
-// ge:summary Tests Quake II's map commands, timescale, the state cvars and cl_thirdperson
+// ge:summary Tests Quake II's map commands, timescale, the state cvars and cam_chase
 // ge:keywords q2 cl_beginmapcmd cl_changemapcmd cl_disconnectcmd timescale fixedtime cl_paused
 // ge:skill console shooter
 #include "shooters_edge/client/q2_session.hpp"
@@ -139,7 +139,7 @@ TEST(cl_autopause_is_on_by_default) {
 
 TEST(cl_thirdperson_is_a_cheat_and_moves_the_view_back) {
   Rig r;
-  r.c.execute("cl_thirdperson 1");  // refused while sv_cheats is 0
+  r.c.execute("cam_chase 1");  // refused while sv_cheats is 0
   CHECK(!r.s.third_person && r.s.third_range == 60 && r.s.third_angle == 0);
   ge::render::FrameView view;
   view.eye[0] = 1;

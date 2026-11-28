@@ -69,7 +69,7 @@ struct Q2ViewRect {
 };
 Q2ViewRect q2_view_rect(int width, int height, int percent);
 
-// The player's own field of view, degrees: `cl_fov` under 1 (0, the rig's own) is 90, over 160 is
+// The player's own field of view, degrees: `fov` under 1 (0, the rig's own) is 90, over 160 is
 // 160. The rules are told this, never the 0, which they would hold to one degree.
 double q2_own_fov(double own);
 

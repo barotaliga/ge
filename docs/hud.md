@@ -138,18 +138,18 @@ only with Shooter's Edge's own content (`client/classic_pictures.hpp`'s `hud_art
 
 `hud/crosshair.hpp` is any game's crosshair as the player sets it: `crosshair` (0 none, 1 the
 game's own mark, 2..7 marks painted in code: a dot, a cross, a cross open at the middle, a ring, a
-ring and a dot, an X), `crosshaircolor` (empty the mark's own colours, one number a colour of the
-game's palette, or "R G B"), `crosshairsize` and `crosshairalpha`. A game registers the cvars over
+ring and a dot, an X), `crosshair_color` (empty the mark's own colours, one number a colour of the
+game's palette, or "R G B"), `crosshair_size` and `crosshair_alpha`. A game registers the cvars over
 its `CrosshairSettings` (`add_crosshair_cvars`), and the values the settings hold at that call are
 the cvars' defaults, so each game keeps its own. `crosshair_picture` turns the settings, the game's
 own mark and its palette into a `Picture` any screen draws: Shooter's Edge's HUD element
 (`hud/crosshair.hpp` in the game) and Quake II's status screen (`client/q2_bar.hpp`) both go
-through it. `cl_crossx` and `cl_crossy` move it from the middle, right and down, in the HUD's art
+through it. `crosshair_x` and `crosshair_y` move it from the middle, right and down, in the HUD's art
 pixels (a picture element's `Content::shift_x` and `shift_y`, which any element may take); a game
 may shade it by its own shares of red, green and blue or colour it by the player's health
 (`crosshair_health`: Quake II's `ch_red`, `ch_green`, `ch_blue` and `ch_health`).
-`crosshairimage <name>` draws a picture of the player's own in place of every mark, at its own
-pixels (one art pixel each) times `crosshairsize`, tinted and faded alike, even under `crosshair 0`.
+`crosshair_image <name>` draws a picture of the player's own in place of every mark, at its own
+pixels (one art pixel each) times `crosshair_size`, tinted and faded alike, even under `crosshair 0`.
 The game reads it by name (`CrosshairSettings::read_image`; Shooter's Edge's
 `client/picture_files.hpp`: `crosshairs/<name>` as a TGA, PNG, JPEG or PCX), once each time the
 name changes; a name that does not read leaves the mark, with one line on the console.
