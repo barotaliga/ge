@@ -304,3 +304,17 @@ TEST(a_tap_sees_every_line_printed_and_the_sink_still_gets_it) {
   c.print("three");
   CHECK(seen == "one|two|");
 }
+
+// `help` with no name opens the game's help pages where it has them (a classic game's F1), and
+// says how it is used where not; with a name it describes it.
+TEST(help_with_no_name_opens_the_help_pages) {
+  Console c;
+  c.execute("help");
+  CHECK(!c.output().empty() && c.output().back().find("Usage: help <name>") != std::string::npos);
+  int opened = 0;
+  c.add_command("menu_help", "", [&opened](Console&, const Args&) { opened++; });
+  c.execute("help");
+  CHECK(opened == 1);
+  c.execute("help menu_help");
+  CHECK(opened == 1);
+}

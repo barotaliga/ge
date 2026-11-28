@@ -123,6 +123,8 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
   con.add_command("menu_options", "menu_options: the main menu opened at OPTIONS",
                   opener("options"));
   con.add_command("menu_quit", "menu_quit: the main menu opened at QUIT", opener("quit"));
+  con.add_command("menu_help", "menu_help: the main menu opened at HELP (the help pages)",
+                  opener("help"));
   // Quake's own words for the other pages (and Quake II's where they share one).
   con.add_command("menu_singleplayer", "menu_singleplayer: the main menu opened at SINGLE PLAYER",
                   opener("single"));
@@ -130,6 +132,10 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
   con.add_command("menu_save", "menu_save: the main menu opened at SAVE", opener("save"));
   con.add_command("menu_multiplayer", "menu_multiplayer: the main menu opened at MULTIPLAYER",
                   opener("multi"));
+  con.add_command(
+      "menu_host",
+      "menu_host: the main menu opened at MULTIPLAYER > NEW GAME (Quake II: START SERVER)",
+      opener("host"));
   con.add_command("menu_setup", "menu_setup: the main menu opened at MULTIPLAYER > SETUP",
                   opener("setup"));
   con.add_command("menu_keys", "menu_keys: the main menu opened at OPTIONS > CUSTOMIZE CONTROLS",
@@ -162,15 +168,8 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
         }
         // A page the game's table has by that name first, then Quake II's names
         // for ours.
-        static constexpr std::pair<std::string_view, std::string_view> kNames[] = {
-            {"singleplayer", "single"}, {"game", "single"},       {"loadgame", "load"},
-            {"savegame", "save"},       {"multiplayer", "multi"}, {"startserver", "host"},
-            {"players", "setup"},       {"keys", "controls"},     {"dmflags", "gameflags"},
-            {"legacy", "legacykeys"}};
         std::string page = ge::console::lower(a[1]);
-        if (main_.page(page) == nullptr)
-          for (const auto& [name, ours] : kNames)
-            if (page == name) page = ours;
+        if (main_.page(page) == nullptr) page = std::string(script_page(page));
         const bool special =
             page == "servers" || page == "demos" || page == "screenshots" || page == "games";
         if (!special && main_.page(page) == nullptr) {

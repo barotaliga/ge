@@ -117,6 +117,22 @@ void Console::set_alias(std::string_view name, std::string_view body, bool temp)
 
 bool Console::remove_alias(std::string_view name) { return aliases_.erase(lower(name)) > 0; }
 
+void Console::keep_alias_defaults() {
+  alias_defaults_.clear();
+  for (const auto& [name, a] : aliases_)
+    if (!a.temp) alias_defaults_.emplace(name, a.body);
+}
+
+int Console::drop_default_aliases() {
+  const size_t before = aliases_.size();
+  std::erase_if(aliases_, [this](const auto& kv) {
+    const auto d = alias_defaults_.find(kv.first);
+    return d != alias_defaults_.end() && d->second == kv.second.body;
+  });
+  alias_defaults_.clear();
+  return static_cast<int>(before - aliases_.size());
+}
+
 const Origin* Console::created_at(std::string_view name) const {
   const auto it = created_.find(lower(name));
   return it == created_.end() ? nullptr : &it->second;

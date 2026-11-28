@@ -328,8 +328,10 @@ bool run_game_settings(con::Console& c, const std::string& basedir, const std::s
   if (defaults_wanted(c, {})) {
     // The player's own binds laid over the new game's defaults, never the last game's defaults.
     const std::vector<con::BindChange> mine = c.binds().changes();
+    c.drop_default_aliases();  // the last game's own aliases go; the player's stay
     run_defaults(c, root, game, content, load_order_of(content), out);
     c.binds().keep_defaults();
+    c.keep_alias_defaults();
     c.binds().apply(mine);
   }
   const bool ran = run_path(c, settings_dir(basedir, game) / con::kConfigFile);
@@ -379,6 +381,7 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
   // The window's saved settings: the series' one config, then the game's own file.
   const auto run_own = [&] {
     c.binds().keep_defaults();  // the game's own keys: the series' config holds only the player's
+    c.keep_alias_defaults();    // and its own aliases (default.cfg's demo loop, newgame)
     const auto run_series = [&] {
       for (const fs::path& f : series.files) run_file(f);
     };

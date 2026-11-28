@@ -650,7 +650,9 @@ void add_first(con::Console& c, const GameBindings& b) {
 // - its browsers: `ui_sortdemos` (`menu_demo_sort`, by name by default where ours lists the newest
 //   first) and `ui_colorservers` (`sb_colorservers`); its own `ui_sortservers` (one column either
 //   way, in place of `sb_sortservers`) and `ui_pingrate` (from `rate`, in place of
-//   `sb_infospersec`); `ui_scale`, the menus' size; `al_device` its spelling of `s_device`.
+//   `sb_infospersec`); `ui_scale`, the menus' size; `al_device` its spelling of `s_device`;
+// - its words for the menu's pages (`menu_savegame`, `menu_loadgame`, `menu_startserver`...: its
+//   default F2, F3 and F5 keys run them), spellings of ours.
 void add_q2(con::Console& c, const GameBindings& b) {
   con::Cvars& v = c.cvars();
   // Its whole set of configs run again on a game change (client/install_configs.cpp's
@@ -808,6 +810,15 @@ void add_q2(con::Console& c, const GameBindings& b) {
   } else {
     v.add(music_on), v.add(shuffle), v.add(menu_track);
   }
+  // Its words for the main menu's pages (its default F2, F3 and F5 keys among them).
+  for (const auto& [theirs, ours] :
+       {std::pair<const char*, const char*>{"menu_game", "menu_singleplayer"},
+        {"menu_loadgame", "menu_load"},
+        {"menu_savegame", "menu_save"},
+        {"menu_startserver", "menu_host"},
+        {"menu_joinserver", "menu_servers"},
+        {"menu_playerconfig", "menu_setup"}})
+    c.add_command_synonym(theirs, ours);
   c.add_command_synonym("ogg", "music");       // its music player (engine/audio/music_console.hpp)
   c.add_command_synonym("seek", "demo_jump");  // its spelling: a time, or + or - and one
   v.add({.name = "menu_demo_sort",             // its demo browser lists by name (demos_page.hpp)

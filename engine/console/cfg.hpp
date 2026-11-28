@@ -20,7 +20,8 @@
 // otherwise; a name no accepted layer defines is left out. So a series' one config (every layer
 // but the loaded game's) never takes a game's own meaning of a shared name, and the game's own
 // file holds only those. The binds may be only the player's changes (`bind_changes`,
-// binds.hpp § THE DEFAULTS), so the series' config keeps no game's default keys.
+// binds.hpp § THE DEFAULTS) and the aliases only the player's (`keep_alias_defaults`), so the
+// series' config keeps no game's default keys or aliases.
 //
 // ge:summary Cfg files: the startup order (default, config, autoexec, +commands), saving, help
 // ge:keywords cfg config cfg_save config-cfg autoexec default-cfg server-cfg start

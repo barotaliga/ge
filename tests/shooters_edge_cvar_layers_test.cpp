@@ -32,6 +32,7 @@
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/menu/menu_script.hpp"
 #include "shooters_edge/net/q2_remote.hpp"
 #include "shooters_edge/view/hand.hpp"
 
@@ -928,4 +929,24 @@ TEST(quake_twos_screenshots_are_numbered_quake000_up_and_packed_by_its_setting) 
   CHECK(w.shots.name_template == "shotXX" && w.shots.compression == 0);
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], b);  // one setting: the player's
   CHECK(v.find("scr_template")->value == "shotXX" && w.shots.name_template == "shotXX");
+}
+
+// Quake II's words for the menu's pages run ours while it is loaded: its default F2, F3 and F5
+// keys (`menu_savegame`, `menu_loadgame`, `menu_startserver`) open SAVE, LOAD and START SERVER.
+// Quake has none of them.
+TEST(q2_menu_words_open_our_pages) {
+  constexpr const char* kWords[] = {"menu_game",        "menu_loadgame",   "menu_savegame",
+                                    "menu_startserver", "menu_joinserver", "menu_playerconfig"};
+  for (const pr::GameProfile& g : pr::kGameProfiles)
+    for (const char* word : kWords) {
+      Window w(g);
+      w.console.execute(word);
+      CHECK_MSG(w.menu.toggling() == (std::string_view(g.id) == "q2"),
+                std::string(g.id) + ": " + word);
+    }
+  // pushmenu takes Quake II's page names (a menu script's too) for ours.
+  CHECK(shooters_edge::menu::script_page("addressbook") == "addresses");
+  CHECK(shooters_edge::menu::script_page("keys") == "controls");
+  CHECK(shooters_edge::menu::script_page("dmflags") == "gameflags");
+  CHECK(shooters_edge::menu::script_page("host") == "host");
 }

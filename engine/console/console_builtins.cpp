@@ -313,8 +313,16 @@ void register_builtin_commands(Console& con) {
                   "meta <name> <level> \"<name> <value>; ...\" ...: a cvar whose levels set "
                   "others",
                   meta_cmd);
-  con.add_command("help", "help <name>: what a cvar, command or alias is",
-                  [](Console& c, const Args& a) { c.print(describe(c, a[1])); });
+  // With no name, the game's help pages where it has them (`menu_help`: the classic games' F1).
+  con.add_command("help", "help <name>: what a cvar, command or alias is; help: the help pages",
+                  [](Console& c, const Args& a) {
+                    if (a.size() >= 2)
+                      c.print(describe(c, a[1]));
+                    else if (c.has_command("menu_help"))
+                      c.insert("menu_help");
+                    else
+                      c.print("Usage: help <name>: what a setting, command or alias is");
+                  });
 }
 
 void add_recipe_commands(Console& con) {
