@@ -4,7 +4,7 @@
 //
 // THE ORDER, after the game's own startup (its cfg files and the command line's `+` words):
 // 1. the built-in defaults (`video_defaults`): every cvar of the game's look (`VideoLook`: the
-//    names it lists and every cvar under its prefix) reset, so a video shows the look as the game
+//    names it lists) reset, so a video shows the look as the game
 //    ships it, whatever the player's config chose for play;
 // 2. `video.cfg`, the player's, from the first of the folders given that has one;
 // 3. the command line's `+` words again, so one video can still set a cvar its own way;
@@ -44,11 +44,10 @@ struct VideoSettings {
   bool hud = true;             // demo_video_hud
 };
 
-// The cvars of a game's look that a video's defaults put back: these names (when the game has
-// them), then every cvar whose name starts with `prefix` (none when empty).
+// The cvars of a game's look that a video's defaults put back: these names, when the game has
+// them.
 struct VideoLook {
   std::span<const std::string_view> cvars;
-  std::string_view prefix;
 };
 
 // Registers the demovideo_ cvars over `*out` (it must outlive `con`).

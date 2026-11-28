@@ -7,7 +7,7 @@
 //   progress panel beside CANCEL, then PLAY once the cache is ready), `switches` (a page a group)
 //   and `switches.<group>` (one toggle a switch, switches.hpp's catalog, plus every switch of the
 //   group on or off together and the defaults back).
-// - **Events** (`apply_menu_event`): a toggle sets its `ce_` cvar, so the console, a config and
+// - **Events** (`apply_menu_event`): a toggle sets its cvar, so the console, a config and
 //   the menu are one setting; the pack chosen, ENHANCE, CANCEL and PLAY come back as an action for
 //   the game to take (start an `EnhanceJob`, stop it, load a map). `sync_switches` sets the
 //   toggles from the values after the console changed one.

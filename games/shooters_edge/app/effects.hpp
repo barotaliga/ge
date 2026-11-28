@@ -24,7 +24,7 @@
 // - THE SCREEN'S BLEND: the liquid round the eye, a hurt's red flash fading, and the powers held,
 //   mixed into one colour and share.
 //
-// THE DUST (ce_warps, the modern look; off, a teleport's classic specks above): a figure leaving
+// THE DUST (r_warps, the modern look; off, a teleport's classic specks above): a figure leaving
 // (a teleport's near end) crumbles into ash that the wind takes, the flakes thrown off where its
 // dissolve's cut passes each frame; one arriving (a spawn, a teleport's far end) is blown in as
 // ash, each flake landing where the body appears as it appears. The figure's own dissolve is the
@@ -159,7 +159,7 @@ void q2_blast_specks(const double at[3], int colour, uint32_t seed, Palette pale
 //   colours (16, 104, 168, 144), living 0.625..1 s.
 void q2_bubbles(const double from[3], const double to[3], bool second, uint32_t seed,
                 Palette palette, Particles* out);
-// The same bubbles as the engine draws them under ce_bubbles (one bubble sprite each, as Quake's
+// The same bubbles as the engine draws them under r_bubbles (one bubble sprite each, as Quake's
 // bubbles are): each starts where `q2_bubbles` puts its speck and moves as it does, in MAP units
 // (z up) from `from` to `to`, with the same seed's numbers, so turning the switch changes the look
 // and never where or how many.

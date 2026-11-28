@@ -85,7 +85,7 @@ inline constexpr double kStyleRate = 10;  // letters a second
 // The level of `pattern` at time `t` s (1 for an empty pattern: the light as baked).
 double style_level(std::string_view pattern, double t);
 // The same level glided from each letter to the next (a smoothstep over the tenth of a second), so
-// a flickering light wavers as a flame does rather than stepping ten times a second (ce_flicker).
+// a flickering light wavers as a flame does rather than stepping ten times a second (r_flicker).
 double style_level_glided(std::string_view pattern, double t);
 // The same level blended linearly from each letter to the next across its tenth of a second.
 double style_level_lerped(std::string_view pattern, double t);
@@ -120,8 +120,8 @@ enum class Flicker : uint8_t { steady, candle, pulse, strobe, buzz };
 
 // The fire a light entity's model stands for, drawn as burning gas (bsp_flames.hpp): a wall
 // torch; a large flame with room over it (a brazier on the floor, which burns as a bonfire under
-// ce_bonfires); a large flame with no such room (a lantern's cage round it, or a low roof), which
-// burns bigger under ce_bonfires; or a small flame, drawn as a large one's. `place_fires` tells
+// r_bonfires); a large flame with no such room (a lantern's cage round it, or a low roof), which
+// burns bigger under r_bonfires; or a small flame, drawn as a large one's. `place_fires` tells
 // the large ones apart.
 enum class Fire : uint8_t { none, wall_torch, large, flame, lantern };
 

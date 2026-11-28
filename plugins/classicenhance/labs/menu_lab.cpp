@@ -260,7 +260,7 @@ void run(ge::lab::Lab& lab) {
       m.focus("flames");
       shoot("effects", "THE EFFECTS' SWITCHES",
             "One group's page: a toggle a switch, MUZZLE FIRE and BUBBLES turned off through the "
-            "menu (their ce_ cvars read 0), then every switch of the group on or off and the "
+            "menu (their cvars read 0), then every switch of the group on or off and the "
             "defaults.",
             "MUZZLE FIRE and BUBBLES read OFF, the rest ON; FIRE's hint under the column says what "
             "off shows",

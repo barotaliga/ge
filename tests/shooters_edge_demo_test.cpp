@@ -383,11 +383,11 @@ TEST(the_price_reads_each_saving_against_the_base_runs_either_side) {
   // The machine slows by 1 ms a run: the bracketing base runs take the drift out.
   const cl::PriceRun bases[] = {{"", 10, 8}, {"", 11, 9}, {"", 12, 10}, {"", 13, 11}};
   const cl::PriceRun off[] = {
-      {"ce_water", 9.5, 7.5}, {"ce_shadows", 7.5, 5.5}, {"the HUD", 12.6, 10.5}};
+      {"r_water", 9.5, 7.5}, {"r_shadows_live", 7.5, 5.5}, {"the HUD", 12.6, 10.5}};
   const std::vector<cl::Price> p = cl::prices(bases, off);
   CHECK(p.size() == 3);
-  CHECK(p[0].name == "ce_shadows" && p[0].frame_ms == 4 && p[0].span_ms == 4);
-  CHECK(p[1].name == "ce_water" && p[1].frame_ms == 1);
+  CHECK(p[0].name == "r_shadows_live" && p[0].frame_ms == 4 && p[0].span_ms == 4);
+  CHECK(p[1].name == "r_water" && p[1].frame_ms == 1);
   CHECK(p[2].name == "the HUD" &&
         near(float(p[2].frame_ms), -0.1f, 1e-5f));  // under the noise: can be negative
   CHECK(cl::price_noise(bases) == 1);
@@ -395,7 +395,7 @@ TEST(the_price_reads_each_saving_against_the_base_runs_either_side) {
   CHECK(lines.size() == 4);
   CHECK(lines[0].find("10.00 to 13.00 ms over 4 runs") != std::string::npos);
   CHECK(lines[0].find("under 1.00 ms is noise") != std::string::npos);
-  CHECK(lines[1].find("ce_shadows off saves 4.00 ms") != std::string::npos);
+  CHECK(lines[1].find("r_shadows_live off saves 4.00 ms") != std::string::npos);
 }
 
 }  // namespace
@@ -927,7 +927,7 @@ TEST(a_level_s_loop_that_lost_its_slot_starts_again_when_one_frees) {
   CHECK(sounds.stats().loops == 2);  // counted once
 }
 
-TEST(ce_sounds_plays_the_enhanced_cache_s_copy_and_the_pack_s_without_it) {
+TEST(s_upscale_plays_the_enhanced_cache_s_copy_and_the_pack_s_without_it) {
   // The pack holds `sound/a.wav`; the enhanced cache only `b.wav`, a sound the pack lacks, so which
   // copy was read shows in the level's count of missing sounds. With the switch on both are found
   // (`a` from the pack, the cache having none); off, `b` is missing.

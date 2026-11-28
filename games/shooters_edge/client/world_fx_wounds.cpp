@@ -1,13 +1,13 @@
-// THE WOUNDS ON THE BODY (ce_blood, client/world_fx.hpp § The blood): where a blow crosses a
+// THE WOUNDS ON THE BODY (r_blood, client/world_fx.hpp § The blood): where a blow crosses a
 // body's skin and, for one that goes through, where it comes out (`wound`); the wounds drawn on the
-// skin as it stands (`draw_wounds`, ce_decals) and healed when the body comes back to life
+// skin as it stands (`draw_wounds`, r_decals) and healed when the body comes back to life
 // (`heal_wounds`); and each wound's blood on the body (`body_blood`): the patch soaking out into
 // the cloth, the run down it, drying dark, as render/morph.hpp's MorphBlood in the wound's place on
 // the model's rest frame, and the drops a fresh wound lets fall (world_fx_blood.cpp's `let_drop`).
 //
 // ge:summary A struck body's wounds: entry and exit on its skin, their blood soaking and running
 // ge:keywords wound body-blood morph-blood exit-wound entry-wound skin_corners heal_wounds
-// ge:keywords draw_wounds soak run-down drops ce_blood
+// ge:keywords draw_wounds soak run-down drops r_blood
 // ge:skill render shooter
 // ge:test tests/shooters_edge_weapon_fx_test.cpp
 #include <algorithm>
@@ -374,7 +374,7 @@ namespace {
 constexpr double kSoakS = 1.2;    // a wound's patch soaks out to its size, s
 constexpr double kWickS = 20;     // and on by half again into the cloth round it, s
 constexpr double kBodyRunS = 6;   // its blood runs down to its length, s
-constexpr double kBodyDryS = 40;  // and dries dark, s (shortened by a short ce_blood_time)
+constexpr double kBodyDryS = 40;  // and dries dark, s (shortened by a short r_blood_time)
 constexpr double kBodyDripS = 8;  // a fresh wound lets drops fall this long, s
 constexpr double kEntryDrops = 1.6, kExitDrops = 3.0;  // drops a second, fresh, from each
 

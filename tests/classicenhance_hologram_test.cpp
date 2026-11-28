@@ -3,7 +3,7 @@
 // ends solid in its own light with no shell, so the real item takes its place with no step.
 //
 // ge:summary Tests: the item-respawn hologram's look over its half second
-// ge:keywords test hologram respawn ce_respawns hologram_look fade-in
+// ge:keywords test hologram respawn r_respawns hologram_look fade-in
 // ge:skill classicenhance testing
 #include "check.hpp"
 #include "classicenhance/hologram.hpp"

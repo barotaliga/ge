@@ -1,7 +1,7 @@
 // ge:summary A shooter's looks: the picture's cvars with a game's defaults, the switch's options
 // and the palette grade
-// ge:keywords look classic modern palette grade quantize r_look r_fx_lights r_fx_glow r_bloom
-// ge:keywords r_farland r_farland_warm far-land ce_bubbles_share bubbles ce_water_specks
+// ge:keywords look classic modern palette grade quantize r_look r_fx_lights r_fx_glow r_bloom_strength
+// ge:keywords r_farland r_farland_warm far-land r_bubbles_share bubbles r_water_specks
 // ge:keywords v_damagecshift_frac damage-frame
 // ge:keywords r_skyfog fog-command map-fog r_wateralpha r_slimealpha r_lavaalpha r_telealpha
 // ge:keywords noskins baseskin allskins player-skins teamskin enemyskin teamcolor enemycolor
@@ -102,7 +102,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .values = "0: the renderer's own; 1: off; 2..16: that many samples, sharper"},
        &picture.anisotropy);
   bind(cv,
-       {.name = "r_bloom",
+       {.name = "r_bloom_strength",
         .help = "The modern look's bloom, read when the picture is built.",
         .min = 0,
         .max = 1,
@@ -136,14 +136,14 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
        {.name = "r_arrival",
         .flags = gc::kArchive,
         .help = "How strongly your own arrival, at a spawn or a teleporter's far end, tints "
-                "and streaks the edges of the view for a moment, with ce_warps on in the "
+                "and streaks the edges of the view for a moment, with r_warps on in the "
                 "modern look.",
         .min = 0,
         .max = 1,
         .values = "0: none; 0..1: that strength (1 the default)"},
        &picture.arrival);
   bind(cv,
-       {.name = "ce_bubbles_share",
+       {.name = "r_bubbles_share",
         .flags = gc::kArchive,
         .help = "The share of the bubbles rising under water that is drawn, in either look.",
         .min = 0,
@@ -151,9 +151,9 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .values = "0: none; 0..1: that share, 1 every one the game blows (0.3 the default)"},
        &picture.bubbles_share);
   bind(cv,
-       {.name = "ce_blood_time",
+       {.name = "r_blood_time",
         .flags = gc::kArchive,
-        .help = "How long blood stays on the walls and the floors with ce_blood on, darkening "
+        .help = "How long blood stays on the walls and the floors with r_blood on, darkening "
                 "as it dries.",
         .min = 0,
         .max = 3600,
@@ -161,37 +161,37 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                   "the first half and fading at the end (120 the default)"},
        &picture.blood_time);
   bind(cv,
-       {.name = "ce_blood_reflect",
+       {.name = "r_blood_reflect",
         .flags = gc::kArchive,
-        .help = "How strongly wet pools of blood mirror the room, with ce_blood and "
-                "ce_reflections on.",
+        .help = "How strongly wet pools of blood mirror the room, with r_blood and "
+                "r_reflections on.",
         .min = 0,
         .max = 2,
         .values = "0: no reflections; 0..2: that share of what the wet blood's gloss and the "
                   "angle give, a dried pool mirroring nothing at any strength (1 the default)"},
        &picture.blood_reflect);
   bind(cv,
-       {.name = "ce_ao_radius",
+       {.name = "r_ao_radius",
         .flags = gc::kArchive,
         .help = "How far a wall, a step or a figure still darkens the surface beside it, with "
-                "ce_ao on.",
+                "r_ao on.",
         .min = 8,
         .max = 256,
         .values = "8..256: that many units (48 the default, about a crate's width)"},
        &picture.ao_radius);
   bind(cv,
-       {.name = "ce_ao_strength",
+       {.name = "r_ao_strength",
         .flags = gc::kArchive,
-        .help = "How dark the closed corners and the floor under figures grow, with ce_ao on.",
+        .help = "How dark the closed corners and the floor under figures grow, with r_ao on.",
         .min = 0,
         .max = 1,
         .values = "0: no darkening; 0..1: that share of the light a closed corner loses (0.8 the "
                   "default)"},
        &picture.ao_strength);
   bind(cv,
-       {.name = "ce_blood_amount",
+       {.name = "r_blood_amount",
         .flags = gc::kArchive,
-        .help = "How much bodies bleed with ce_blood on: the spray, the splashes and pools, the "
+        .help = "How much bodies bleed with r_blood on: the spray, the splashes and pools, the "
                 "stains on the body and its drips.",
         .min = 0,
         .max = 3,
@@ -238,7 +238,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .values = "0: crisp squares (the default); 1: smoothed over time and sharpened"},
        &picture.scale_smooth);
   bind(cv,
-       {.name = "ce_water_specks",
+       {.name = "r_water_specks",
         .flags = gc::kArchive,
         .help = "How many specks float in the water round you while you swim under it in the "
                 "modern look.",
@@ -254,7 +254,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .values = "0: none; 0..4: that strength (1 the default)"},
        &picture.slime_glow);
   bind(cv,
-       {.name = "r_glow",
+       {.name = "r_glow_strength",
         .flags = gc::kArchive,
         .help = "How bright the glowing parts of the walls, windows and lamps' panels, are in "
                 "the modern look.",
@@ -281,9 +281,9 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
             "(the default); 1: every light, and a figure darkens the light bounced round him"},
        &picture.fill_shadows);
   bind(cv,
-       {.name = "ce_reflections_strength",
+       {.name = "r_reflections_strength",
         .flags = gc::kArchive,
-        .help = "How strongly shiny floors mirror the room, with ce_reflections on.",
+        .help = "How strongly shiny floors mirror the room, with r_reflections on.",
         .min = 0,
         .max = 2,
         .values = "0: no reflections; 0..2: that share of what the floor's gloss and the angle "
@@ -667,18 +667,20 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
        &picture.gamma);
   ge::classicenhance::bind_switches(cv, &picture.ce);
   bind(cv,
-       {.name = "ce_enabled",
+       {.name = "r_enhance",
         .fallback = "1",
         .flags = gc::kArchive,
-        .help = "Classic enhance as a whole: off, the game as its packs have it, whatever each ce_ "
-                "switch says.",
+        .help =
+            "Classic enhance as a whole: off, the game as its packs have it, whatever each switch "
+            "switch says.",
         .kind = gc::CvarKind::boolean,
         .min = 0,
         .max = 1,
-        .values = "0: none of it, every ce_ switch kept as set for when it is on again; 1: each "
-                  "ce_ switch as set (the default)"},
-       &picture.ce_enabled);
-  // Each dear switch's level when it is on (Stops), beside its ce_ switch.
+        .values = "0: none of it, every classic-enhance switch kept as set for when it is on "
+                  "again; 1: each "
+                  "classic-enhance switch as set (the default)"},
+       &picture.enhance);
+  // Each dear switch's level when it is on (Stops), beside its classic-enhance switch.
   const auto level = [&](const char* name, const char* help, const char* values,
                          std::string* field) {
     bind(cv,
@@ -689,32 +691,31 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
           .values = values},
          field);
   };
-  level("ce_shadows_quality", "The live lights' shadows with ce_shadows on.",
+  level("r_shadows_live_quality", "The live lights' shadows with r_shadows_live on.",
         "low: the walls' alone, no figure's; medium: the figures' too, hard-edged; high: soft by "
         "each flame's size, from every light (the default)",
         &picture.shadows_quality);
-  level("ce_water_quality", "The water with ce_water on.",
+  level("r_water_quality", "The water with r_water on.",
         "low: a still surface lit by the room, no reflection; medium: its chop and the room "
         "reflected off the screen; high: the room mirrored whole, the sun's caustics and shafts "
         "(the default)",
         &picture.water_quality);
-  level("ce_skies_quality", "The sky with ce_skies on.",
+  level("r_skies_quality", "The sky with r_skies on.",
         "low: our sky with its mean cloud, no cloud layer; medium: the cloud layer too; high: and "
         "the far land round the map seen from high up (the default)",
         &picture.skies_quality);
   ge::brush::app::add_weather_cvars(cv, picture.weather);
 }
 
-void apply_ce_enabled(Picture& picture, const gc::Cvars& cvars) {
-  if (!picture.ce_enabled) {
+void apply_enhance(Picture& picture, const gc::Cvars& cvars) {
+  if (!picture.enhance) {
     for (const ge::classicenhance::SwitchSpec& s : ge::classicenhance::switches())
       picture.ce.*s.field = false;
-  } else if (!picture.ce_applied) {
+  } else if (!picture.enhance_applied) {
     for (const ge::classicenhance::SwitchSpec& s : ge::classicenhance::switches())
-      if (const gc::Cvar* c = cvars.find("ce_" + std::string(s.id)); c != nullptr)
-        picture.ce.*s.field = c->on();
+      if (const gc::Cvar* c = cvars.find(s.id); c != nullptr) picture.ce.*s.field = c->on();
   }
-  picture.ce_applied = picture.ce_enabled;
+  picture.enhance_applied = picture.enhance;
 }
 
 Look look_of(const Picture& picture) {
@@ -946,23 +947,23 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     base.water_warp = picture.water_warp;
     base.fill_shadows = picture.fill_shadows > 0.5;
     base.glow =
-        picture.ce.glow ? picture.glow : 1;  // ce_glow off: the bright texels as the classic's
+        picture.ce.glow ? picture.glow : 1;  // r_glow off: the bright texels as the classic's
     base.near_soft = kNearSoft;
-    base.pack_sky = stops.skies == Stop::off;  // ce_skies off: the pack's own scrolling sky
+    base.pack_sky = stops.skies == Stop::off;  // r_skies off: the pack's own scrolling sky
     const auto at = static_cast<size_t>(stops.shadows);
-    if (stops.shadows == Stop::off) base.shadowed = 0;  // ce_shadows off: none cast
+    if (stops.shadows == Stop::off) base.shadowed = 0;  // r_shadows_live off: none cast
     base.caster_lights = kCasterLightsAt[at];
     base.soft_casters = kSoftAt[at];
     base.capsules = kCapsulesAt[at];
-    // ce_relief and ce_parallax: the enhanced textures' normal, roughness and height maps.
+    // r_relief and r_parallax: the enhanced textures' normal, roughness and height maps.
     base.relief = picture.ce.relief;
     if (!picture.ce.parallax) base.parallax = 0;
-    // ce_rebake: the light bounced round the rooms from the cache's rebake, under the live lights.
+    // r_rebake: the light bounced round the rooms from the cache's rebake, under the live lights.
     base.rebake_bounce = picture.ce.rebake;
-    base.flicker = picture.ce.flicker;  // ce_flicker: the flames' light and the styles waver
-    // ce_reflections: the room mirrored in the faces by their gloss.
+    base.flicker = picture.ce.flicker;  // r_flicker: the flames' light and the styles waver
+    // r_reflections: the room mirrored in the faces by their gloss.
     base.reflections = picture.ce.reflections ? std::max(picture.reflect, 0.0) : 0;
-    // ce_ao: the corners, creases and the floor under the figures darkened by how little they see.
+    // r_ao: the corners, creases and the floor under the figures darkened by how little they see.
     base.ao = picture.ce.ao ? std::clamp(picture.ao_strength, 0.0, 1.0) : 0;
     base.ao_radius_m = std::max(picture.ao_radius, 1.0) * ge::brush::kUnitM;
   }

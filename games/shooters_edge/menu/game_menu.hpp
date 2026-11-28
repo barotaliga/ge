@@ -10,7 +10,7 @@
 //
 // - **LOAD GAME** asks the window for the desktop's folder chooser (`take_load`); the window
 //   checks the folder, opens the install (client/game_folder.hpp), says which one with `set_game`,
-//   and starts its enhancing with `enhance_game` when `ce_auto` is on (the default).
+//   and starts its enhancing with `enhance_game` when `fs_enhance_auto` is on (the default).
 // - **ENHANCE** shows the enhancing, starting a run of the loaded install when none is running
 //   (each stage skipped when it is current): classic-enhance's own page (plugins/classicenhance/
 //   menu.hpp) in the main menu's place, its progress panel beside CANCEL and PLAY (which closes
@@ -47,13 +47,13 @@
 //
 // The commands it registers: `togglemenu` (what ESCAPE does), `menu_main`, `menu_options`,
 // `menu_quit`, `menu_screenshots`, `menu_servers`, `menu_demos`, `menu_games` (the menu opened on
-// that page); the cvars `menu_look` (auto, classic, modern) and `ce_auto` (1: a game loaded is
-// enhanced in the background at once). The game runs on under the menu; the keys go to it.
+// that page); the cvars `menu_look` (auto, classic, modern) and `fs_enhance_auto` (1: a game loaded
+// is enhanced in the background at once). The game runs on under the menu; the keys go to it.
 //
 // ge:summary The main menu over the game: ESCAPE, the presses, the classic or modern look, enhance
 // ge:keywords menu main-menu escape togglemenu menu_look classic modern look overlay pointer
 // ge:keywords classic-enhance enhance job switches help-pages window shooters-edge press_key
-// ge:keywords waiting-key rebind customize-controls load-game take_load enhance_game ce_auto
+// ge:keywords waiting-key rebind customize-controls load-game take_load enhance_game fs_enhance_auto
 // ge:keywords background-enhance take_ended screenshots gallery menu_screenshots set_screenshots
 // ge:keywords server-browser join-a-game menu_servers servers demos menu_demos take_demo recipe
 // ge:keywords select-game menu_games take_game games-page menu-sound menu-cue take_cue click
@@ -96,10 +96,10 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   GameMenu& operator=(const GameMenu&) = delete;
   ~GameMenu();
 
-  // Registers `menu_look`, the menu's commands, the `ce_` switches and `r_quality` (quality.hpp)
-  // on `con`, which must outlive the menu.
-  // `recipes` (the window's -recipes): a recipe's commands too, `menu_press`, `menu_select`,
-  // `menu_list` and the console's `sleep` (docs/console.md § Recipes); a player's window has none.
+  // Registers `menu_look`, the menu's commands, the classic-enhance switches and `r_quality`
+  // (quality.hpp) on `con`, which must outlive the menu. `recipes` (the window's -recipes): a
+  // recipe's commands too, `menu_press`, `menu_select`, `menu_list` and the console's `sleep`
+  // (docs/console.md § Recipes); a player's window has none.
   void add_cvars(ge::console::Console& con, bool recipes = false);
   // A page that draws and reads its own rows is up (the server browser, the gallery, the demos,
   // the games, classic enhance): a recipe's `menu_select` and `menu_list` refuse it.
@@ -121,7 +121,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // The install the window has open (its folder; "" none): what ENHANCE enhances.
   void set_game(std::string basedir);
   const std::string& game() const { return game_; }
-  // `ce_auto`: a game loaded is enhanced at once.
+  // `fs_enhance_auto`: a game loaded is enhanced at once.
   bool auto_enhance() const { return auto_; }
   // A run of the loaded install started (one of another install stopped first; one of this
   // install running is kept); with `watch` the menu, when open, shows it. False with the reason,
@@ -266,7 +266,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
 
   bool in_enhance_ = false;
   ge::classicenhance::Switches switches_;
-  bool auto_ = true;         // ce_auto
+  bool auto_ = true;         // fs_enhance_auto
   bool load_asked_ = false;  // LOAD GAME pressed, the window not told yet
   std::string game_;         // the install loaded
   std::string attract_;      // menu_attract

@@ -17,7 +17,7 @@
 // concentric on purpose (the arcs). A close-up of the classic bars shows each moment at the
 // bar's own scale. With `--classic=<folder>` every look is drawn again in the player's own
 // classic pictures from classic-enhance's local cache (classic_art.hpp): `<cache>/pictures` as
-// the pack has them, `<cache>/pictures/enhanced` upscaled (`ce_pictures`). Then every look again
+// the pack has them, `<cache>/pictures/enhanced` upscaled (`scr_upscale`). Then every look again
 // under each option (`kOptions`: hud_vitals, hud_sbar, hud_guns, hud_guns_all and hud_ammo_all),
 // checked at every size and pictured at the first. Last, a PLAYER'S HUD CONFIG (`--cfg=<file>`,
 // a sample by default): the modern look before and after it, every element it names moved or gone.

@@ -1,4 +1,4 @@
-// SPENT CASES (ce_shells): what a classic game's guns throw out as they fire, made here because the
+// SPENT CASES (r_shells): what a classic game's guns throw out as they fire, made here because the
 // classic packs have none: the cases' kinds and sizes, how each bounces (engine/detail/debris.hpp's
 // shapes), each drawn as a small vertex-animated model coloured from the game's own palette, and
 // the sound each makes landing on a surface of each class (engine/detail/surfaces.hpp), made
@@ -16,7 +16,7 @@
 // the model's.
 //
 // ge:summary Spent cases: their kinds, bounce, palette-coloured model and landing sounds
-// ge:keywords classicenhance shells spent-case casing shotgun-shell brass eject ce_shells
+// ge:keywords classicenhance shells spent-case casing shotgun-shell brass eject r_shells
 // ge:keywords casing_model casing_sound casing_shapes landing-sound tink
 // ge:skill classicenhance
 // ge:test tests/classicenhance_shells_test.cpp

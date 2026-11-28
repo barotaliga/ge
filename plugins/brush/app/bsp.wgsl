@@ -812,7 +812,7 @@ fn soft_shadow(q: vec3f, far: f32, l: Light, spin: vec2f) -> vec2f {
 const kSpotFade = 2.0;
 const kSpotEnd = 3.0;
 // THE ROOM IN THE FACE (bsp_draw.hpp's Options::reflections, `sky_box.w` its strength, the look's
-// ce_reflections_strength): the scene kept a frame (render/wgsl/mirror.wgsl's `mirror_last`) along the ray the
+// r_reflections_strength): the scene kept a frame (render/wgsl/mirror.wgsl's `mirror_last`) along the ray the
 // eye's bounces off `n` at `world`, by Fresnel (a dielectric's 4 % head on, all of it at a graze)
 // and the gloss. Only SHINY faces: the gloss rises from nothing at roughness kShinyRough to all of
 // it at 0, so rough stone and rough metal keep their own colour; the relief's roughness says how

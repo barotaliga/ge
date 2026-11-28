@@ -15,7 +15,7 @@ player carries in the third person. The held weapon in the first person is its o
 | Engine | `engine/overview/mesh_picture.hpp` | A mesh drawn small on the CPU, as a figure or an icon (the live map) |
 | Morph plugin | `plugins/morph/read.hpp`, `model.hpp` | EVERY classic model family (the first's, the second's, the third's) and the sprite families into ONE form: skins, the seam split, every frame a morph target; damage refused |
 | Morph plugin | `plugins/morph/skeletal.hpp` | A skeletal model posed through its clips into morph frames, so the morph pass draws it unchanged |
-| Morph plugin | `plugins/morph/smooth.hpp` | Per-frame smooth normals and the optional point-normal rounding (`ce_smooth`, `ce_rounded`) |
+| Morph plugin | `plugins/morph/smooth.hpp` | Per-frame smooth normals and the optional point-normal rounding (`r_models_smooth`, `r_models_rounded`) |
 | Morph plugin | `plugins/morph/carry.hpp` | A figure's pieces cut out by shared edges, a piece's rigid fit across frames, a held model placed per frame (`carried`, `carried_by`), a mesh's geodesic ends (`surface_distance`, `surface_ends`: hands, feet, head) |
 | Morph plugin | `plugins/morph/glb.hpp`, `overview_mesh.hpp` | A model as glTF (classic enhance's models stage); one frame for the overview |
 | Classic plugin | `plugins/classic/vweps.hpp` | Visible weapons: the list line, model paths, the fixed list, finding gun, axe and hands, stand-ins built in memory from the player's pack |
@@ -51,7 +51,7 @@ player carries in the third person. The held weapon in the first person is its o
 | Weapons seen in other players' hands | Quake II and Quake's community | `carry.hpp` (shared), `vweps.hpp`; Quake's figure gets one cut and fitted from its own pack |
 | Animation blended between frames | the later clients | `model_lerp.hpp`, the morph pass |
 | Gib, body and flame filters | Quake's community | `model_filters.hpp`, both games |
-| Upscaled skins, smooth normals | ours | `ce_models`, `ce_smooth` |
+| Upscaled skins, smooth normals | ours | `r_models_upscale`, `r_models_smooth` |
 
 | Drawback left behind | How |
 | --- | --- |

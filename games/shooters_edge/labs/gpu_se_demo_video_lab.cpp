@@ -480,7 +480,8 @@ const gl::LabSpec kSpec{
       "classic: Quake's bob, roll and kick rebuilt on the eye (demo_eyes.hpp); "
       "recorded: the eye as recorded"},
      {"look", "modern",
-      "the picture: modern (the video's default, classic-enhance on) or classic (every ce_ off)"}},
+      "the picture: modern (the video's default, classic-enhance on) or classic (every enhancement "
+      "off)"}},
     "--size=160,90 --seconds=2 --ticks=1000",
     run,
 };

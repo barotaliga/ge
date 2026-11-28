@@ -1,7 +1,7 @@
 // A map's still for the hub: the intermission view in the classic look, and its key (still.hpp).
 //
 // ge:summary A map's still drawn in the classic look; its key off the map and the code stamp
-// ge:keywords hub still draw_still still_key classic-look ce_enabled source-stamp lavapipe
+// ge:keywords hub still draw_still still_key classic-look r_enhance source-stamp lavapipe
 // ge:skill net render shooter
 // ge:test tests/shooters_edge_hub_cards_test.cpp
 #include "shooters_edge/hub/still.hpp"
@@ -87,8 +87,8 @@ bool draw_still(std::string_view content, std::string_view game, std::string_vie
   shooters_edge::look::Picture picture;
   ge::console::Console con;
   shooters_edge::look::add_cvars(con, picture);
-  con.execute("r_look classic; ce_enabled 0\n");
-  shooters_edge::look::apply_ce_enabled(picture, con.cvars());
+  con.execute("r_look classic; r_enhance 0\n");
+  shooters_edge::look::apply_enhance(picture, con.cvars());
 
   std::lock_guard<std::mutex> l(device_mu);
   if (!device) device = ge::gpu::create_device({.label = "hub.still"});

@@ -24,14 +24,14 @@
 //   whole and made for a map of the same vertices.
 // - `cached_sound`: sounds/<name> (its letter case ignored), a sound cleaned and brought to 48 kHz
 //   (sound.hpp), as the WAV the sounds' stage wrote; a game plays it in place of the pack's under
-//   ce_sounds.
+//   s_upscale.
 //
 // ge:summary The enhanced cache read back by a game: the pack's folder, textures and skins by name
 // ge:keywords classicenhance cache read find_cache cached_texture cached_skins albedo emissive
 // ge:keywords cached_surface normal-map height-map roughness relief parallax
 // ge:keywords upscaled texture skin replace renderer atlas cached_rebake gerb rebake bounce
 // ge:keywords cached_picture pictures 2d-art hud menu conchars density
-// ge:keywords cached_sound enhanced-sounds ce_sounds any-case
+// ge:keywords cached_sound enhanced-sounds s_upscale any-case
 // ge:skill classicenhance
 // ge:test tests/classicenhance_cached_test.cpp
 #pragma once

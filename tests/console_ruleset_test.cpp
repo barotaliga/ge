@@ -19,7 +19,7 @@ namespace {
 
 constexpr std::array kLocks{RuleLock{.name = "cl_hud", .value = "0"},
                             RuleLock{.name = "cl_maxfps", .min = 0, .max = 77},
-                            RuleLock{.name = "ce_enabled", .value = "0"}};
+                            RuleLock{.name = "r_enhance", .value = "0"}};
 constexpr std::array kRefused{RuleRefusal{.command = "packet"},
                               RuleRefusal{.command = "timerefresh", .match_only = true}};
 constexpr std::array kBook{
@@ -140,7 +140,7 @@ TEST(a_setting_registered_later_is_held_too) {
   r.set_book(kBook);
   c.execute("ruleset strict");
   r.update();
-  Cvar& ce = c.cvars().add({.name = "ce_enabled", .fallback = "1", .flags = kArchive});
+  Cvar& ce = c.cvars().add({.name = "r_enhance", .fallback = "1", .flags = kArchive});
   CHECK(ce.value == "1");
   r.update();
   CHECK(ce.value == "0");

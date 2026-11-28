@@ -21,13 +21,14 @@
 // GPU span of every timed frame as lines with the median and the 99th percentile as rules, and
 // the report as metrics. The frame count and the levels are deterministic; every time is measured.
 //
-// THE PRICE (`--price=1`): the demo played again with each drawn ce_ switch off in turn and once
-// without the HUD, each run between two all-on runs; each run's frames as a box and what each
-// switch saved off the median frame against the all-on runs either side (timedemo.hpp's `prices`).
-// A pass's own GPU timestamps cannot rank the passes (a tiled GPU overlaps them); the whole frame
-// with one thing gone can. `--price-stops=1` prices the dear rows' stops the same way (shadows,
-// water, skies: each lowered alone to each stop under its top, then the floor); `--price-cvars`
-// any set of the picture's cvars, a level of the quality preset among them ("q5=r_quality 5").
+// THE PRICE (`--price=1`): the demo played again with each drawn classic-enhance switch off in turn
+// and once without the HUD, each run between two all-on runs; each run's frames as a box and what
+// each switch saved off the median frame against the all-on runs either side (timedemo.hpp's
+// `prices`). A pass's own GPU timestamps cannot rank the passes (a tiled GPU overlaps them); the
+// whole frame with one thing gone can. `--price-stops=1` prices the dear rows' stops the same way
+// (shadows, water, skies: each lowered alone to each stop under its top, then the floor);
+// `--price-cvars` any set of the picture's cvars, a level of the quality preset among them
+// ("q5=r_quality 5").
 //
 // ge:summary Lab: the demo benchmark headless: a demo played flat out, its frames and fps chart
 // ge:keywords lab se-timedemo timedemo benchmark demo fps frame-time one-percent-low chart gpu
@@ -641,15 +642,15 @@ void run(gl::Lab& lab) {
         std::string lk::Picture::*level;
       };
       const RowLevel rows[] = {
-          {"shadows", &ge::classicenhance::Switches::shadows, &lk::Picture::shadows_quality},
-          {"water", &ge::classicenhance::Switches::water, &lk::Picture::water_quality},
-          {"skies", &ge::classicenhance::Switches::skies, &lk::Picture::skies_quality}};
+          {"r_shadows_live", &ge::classicenhance::Switches::shadows, &lk::Picture::shadows_quality},
+          {"r_water", &ge::classicenhance::Switches::water, &lk::Picture::water_quality},
+          {"r_skies", &ge::classicenhance::Switches::skies, &lk::Picture::skies_quality}};
       for (const RowLevel& rl : rows) {
         for (const lk::Stop st : {lk::Stop::off, lk::Stop::low, lk::Stop::medium}) {
           lk::Picture at = picture;
           at.ce.*rl.on = st != lk::Stop::off;
           if (st != lk::Stop::off) at.*rl.level = lk::stop_name(st);
-          if (!row("ce_" + std::string(rl.id) + " " + lk::stop_name(st), at, false)) return;
+          if (!row(std::string(rl.id) + " " + lk::stop_name(st), at, false)) return;
         }
       }
       lk::Picture floor = picture;
@@ -677,7 +678,7 @@ void run(gl::Lab& lab) {
       if (only != ",," && only.find("," + std::string(sw.id) + ",") == std::string::npos) continue;
       shooters_edge::look::Picture without = picture;
       without.ce.*sw.field = false;
-      if (!row("ce_" + std::string(sw.id), without, false)) return;
+      if (!row(std::string(sw.id), without, false)) return;
     }
     if (!stops && lab.arg("price-only").empty() && !row("the HUD", picture, true)) return;
     const std::vector<cl::Price> saved = cl::prices(bases, off);
@@ -691,7 +692,7 @@ void run(gl::Lab& lab) {
                " each drawn frame starts with the GPU idle, so read the savings by their span; "
                "the frame column is not a played frame's");
     for (const cl::Price& pr : saved) {
-      std::string id = pr.name;  // "ce_water low" is metric price.ce_water.low
+      std::string id = pr.name;  // "r_water low" is metric price.r_water.low
       std::replace(id.begin(), id.end(), ' ', '.');
       lab.metric("price." + id, pr.frame_ms, "ms", gl::Det::measured);
     }
@@ -745,10 +746,11 @@ const gl::LabSpec kSpec{
      {"particles", "",
       "sample: a mod's own blast and rocket trail as effect text over the game's (classic look)"},
      {"price", "0",
-      "1: play the demo again with each drawn ce_ switch off in turn (and without the HUD), each "
+      "1: play the demo again with each drawn classic-enhance switch off in turn (and without the "
+      "HUD), each "
       "between two all-on runs, and chart what each saved off the whole frame"},
      {"price-only", "",
-      "with --price=1: price only these switches, ids without the ce_ (relief,parallax); empty: "
+      "with --price=1: price only these switches by name (r_relief,r_parallax); empty: "
       "every drawn one"},
      {"price-stops", "0",
       "1: price the dear rows' stops instead: each of shadows, water and skies lowered alone to "
@@ -758,7 +760,7 @@ const gl::LabSpec kSpec{
       "stepped), so a long demo's whole set of switches fits in a sitting"},
      {"price-cvars", "",
       "label=cvars|label=cvars: price these sets of the picture's cvars instead (as the console "
-      "takes them: \"water low=ce_water_quality low|no mirror shadows=...\", or a quality level: "
+      "takes them: \"water low=r_water_quality low|no mirror shadows=...\", or a quality level: "
       "\"q5=r_quality 5\"), each "
       "between two all-on runs"}},
     "--size=320,180",

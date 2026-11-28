@@ -1,7 +1,7 @@
 // The room round the ear (room_ear.hpp).
 //
 // ge:summary bsp_ray, bsp_room and hear_room: room acoustics on a classic map
-// ge:keywords ce_acoustics room-sound bsp_ray bsp_room hear_room
+// ge:keywords s_acoustics room-sound bsp_ray bsp_room hear_room
 // ge:skill audio shooter
 #include "shooters_edge/client/room_ear.hpp"
 

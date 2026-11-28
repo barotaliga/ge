@@ -500,7 +500,7 @@ TEST(q2_s_menu_pictures_come_enhanced_from_the_packs_cache) {
   const ge::ui::Image* quit = got.menu.find("m_main_quit");
   CHECK(game != nullptr && game->width == 396 && game->rgba[0] == 200);
   CHECK(quit != nullptr && quit->width == 400 && quit->rgba[0] == 90);
-  // Without ce_pictures the pack's own, at their own size.
+  // Without scr_upscale the pack's own, at their own size.
   CHECK(a.pictures(a, files, false, root).menu.find("m_main_game")->width == 99);
   fs::remove_all(root);
 }

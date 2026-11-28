@@ -37,7 +37,7 @@ namespace {
 constexpr double kSqBeamOutS = 2.1;  // a widow beam-out's life
 // The placed model effects' entity numbers (below every other effect's).
 constexpr int kQ2FxEntities = -(1 << 23);
-// The engine's bubbles for Quake II's (ce_bubbles): their own entity numbers, and as many alive at
+// The engine's bubbles for Quake II's (r_bubbles): their own entity numbers, and as many alive at
 // once as the classic's particles could hold of them.
 constexpr int kBubbleEntities = -(1 << 24);
 constexpr size_t kOwnBubbles = 1024;

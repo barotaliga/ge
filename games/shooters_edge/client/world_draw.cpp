@@ -4,7 +4,7 @@
 // ge:keywords world-draw bsp frame create_world_draw draw_world resize_world particles
 // ge:keywords enhanced-textures texture-cache relief normal-map parallax
 // ge:keywords muzzle-fire explosions-pass hide-hands beams-pass lightning-bolt heat-haze
-// ge:keywords burning body-burn ce_burning
+// ge:keywords burning body-burn r_burning
 // ge:skill render brush shooter
 #include "shooters_edge/client/world_draw.hpp"
 
@@ -98,9 +98,9 @@ struct WorldDraw {
   gr::Sky skypass;
   gr::CloudPass clouds;
   gr::Bloom bloom;
-  // The scene kept a frame for the faces' reflections (ce_reflections), and the last frame's camera
+  // The scene kept a frame for the faces' reflections (r_reflections), and the last frame's camera
   // its march steps through.
-  gr::Ao ao;  // the contact shade (ce_ao): its passes run only while it is on
+  gr::Ao ao;  // the contact shade (r_ao): its passes run only while it is on
   gr::Mirror mirror;
   gr::FrameHistory history;
   gr::Post post[2];
@@ -112,8 +112,8 @@ struct WorldDraw {
   look::Picture made;  // the picture as it was when the world was made
   gr::Particles particles;
   gr::Explosions explosions;  // the muzzle fire, the enhanced blasts, a rocket's flame, hits' dust
-  gr::Beams beams;            // the arc guns' bolts (ce_beams)
-  gr::Haze haze;              // the hot air behind a nail or a rocket (ce_trails)
+  gr::Beams beams;            // the arc guns' bolts (r_beams)
+  gr::Haze haze;              // the hot air behind a nail or a rocket (r_trails)
   std::vector<Placed> kept_models;  // this frame's models less those the player hides
   std::vector<float> casters;       // this frame's models as world triangles, for their shadows
   std::vector<ba::CasterBox> caster_boxes;  // and each one's box
@@ -131,13 +131,13 @@ struct WorldDraw {
   bool has_held = false;
   ge::viewmodel::Placement last_place;                 // the weapon's placement a frame ago
   std::vector<ge::viewmodel::PointLight> held_lights;  // the lights on it this frame
-  RoomEar ear;  // the room round the listener on the synth (ce_acoustics)
+  RoomEar ear;  // the room round the listener on the synth (s_acoustics)
   bool held_fresh = true;
   bool own_sky = false;     // the view's sky as the caller dressed it (the title's)
   bool from_above = false;  // the level seen from above (the live map's fly-down)
   ge::brush::LightProbe probe;
   WorldExtrasPtr extras;  // the modern look's water, liquids, flames and weather (a map's only)
-  Burning burning;        // the bodies burning in lava or fuming in slime (ce_burning)
+  Burning burning;        // the bodies burning in lava or fuming in slime (r_burning)
   std::vector<gr::Particle> fire_births;  // this frame's sparks off the bonfires
   gr::UiPass ui;
   gr::FrameRecorder rec;
@@ -172,8 +172,8 @@ constexpr float kHeldAmbient = 0.55f, kHeldDirect = 0.45f, kHeldMost = 1.6f;
 // THE GUN'S ROLL-OFF (viewmodel::tone_held), measured against the floor's light under the eye (the
 // light the walls around the player show, `level`, its brightest channel, at least kHeldLeast):
 // the gun's light shows as it adds up to `level`, and past it eases toward kHeldMostShare times
-// it. The room's lamps (ce_weapons) light the gun by an inverse square on top of the floor's light,
-// which already holds them as baked, so a step from a torch they add several whites: with no
+// it. The room's lamps (r_viewmodel_light) light the gun by an inverse square on top of the floor's
+// light, which already holds them as baked, so a step from a torch they add several whites: with no
 // roll-off the gun outshone the wall behind it and the frame's tone map paled it almost to white.
 // Now the lamp's side reads at most twice as bright as the room, its colours kept. The
 // classic flat light never passes `level`, so the classic look is as it was. kHeldLeast lets a
@@ -260,10 +260,11 @@ bool surface_from_cache(void* user, std::string_view name, uint32_t w, uint32_t 
                                             w, h, rgba);
 }
 
-// THE WEAPON LIT BY THE ROOM (ce_weapons): the moment's lights (a rocket going by, a blast, another
-// player's flash) and the map's nearest lamps and flames, each its classic light at half its reach
-// matched by an inverse square as the walls' are (bsp_draw.cpp), at this share of it: the floor's
-// light under the eye already holds the room's light as baked. The player's own flash is the hand's
+// THE WEAPON LIT BY THE ROOM (r_viewmodel_light): the moment's lights (a rocket going by, a blast,
+// another player's flash) and the map's nearest lamps and flames, each its classic light at half
+// its reach matched by an inverse square as the walls' are (bsp_draw.cpp), at this share of it: the
+// floor's light under the eye already holds the room's light as baked. The player's own flash is
+// the hand's
 // (`HandFrame::flash`), so a moment's light this near the eye is left to it.
 constexpr double kHeldRoomShare = 0.5;
 constexpr int kHeldMapLights = 4;
@@ -312,8 +313,9 @@ void room_lights(const WorldDraw& f, std::span<const effects::Light> moment, con
 
 // The weapon's draw this frame: its model and placement, lit by the baked light on the floor under
 // the eye (the lightmap's 0.5 the light as baked, from above), by its own flash and by the room's
-// lights (ce_weapons); with ce_weapons off, the classic's flat light: the floor's all round alone.
-// Either way rolled off past the floor's light (kHeldMostShare), so no lamp washes it out to white.
+// lights (r_viewmodel_light); with r_viewmodel_light off, the classic's flat light: the floor's all
+// round alone. Either way rolled off past the floor's light (kHeldMostShare), so no lamp washes it
+// out to white.
 gr::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
                        const gr::FrameView& view, bool engine_fire, float shown,
                        std::span<const effects::Light> moment) {
@@ -503,7 +505,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   // packs' bytes, looked up once for the textures, the rebake and the skins.
   const bool any = picture.ce.textures || picture.ce.rebake || picture.ce.models;
   const std::filesystem::path cache = any ? content_cache(files) : std::filesystem::path{};
-  // ce_textures: the enhanced textures.
+  // r_textures_upscale: the enhanced textures.
   ba::TextureSource source;
   if (picture.ce.textures && !cache.empty()) {
     source.replace = from_cache;
@@ -521,7 +523,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
       map_game.map_textures(map_game, files, map.name, map.file, picture_store);
   source.pictures = &pictures;
   source.lamps =
-      picture.ce.glow;  // ce_glow: a lamp's bright texels glow (Quake II's surface lights)
+      picture.ce.glow;  // r_glow: a lamp's bright texels glow (Quake II's surface lights)
   // The map's coloured light, a .lit file beside it or in lits/, over the light it carries.
   std::vector<uint8_t> lit_store;
   std::string lit_path, lit_refused;
@@ -544,7 +546,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
                   "; drawn with the map's own light");
   }
   read_sky_box(files, map_palette, r->scene, picture, map.name);
-  // ce_rebake: the map's light rebaked into the cache (its lightmaps stage); the modern look
+  // r_rebake: the map's light rebaked into the cache (its lightmaps stage); the modern look
   // adds its bounce under the live lights (look.cpp).
   if (picture.ce.rebake && !cache.empty()) {
     ge::brush::Rebaked baked;
@@ -576,7 +578,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     r->far_mesh = gr::build_far_land(*r->far_kind, r->far_site);
   }
   r->probe = ge::brush::make_light_probe(r->scene.map);
-  // ce_models: the models' enhanced skins, when this pack's were enhanced.
+  // r_models_upscale: the models' enhanced skins, when this pack's were enhanced.
   ModelLoad load = models;
   if (picture.ce.models) load.cache = cache;
   r->models = read_models(files, palette_copy, r->scene.map, load, game);
@@ -601,7 +603,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     gr::create_sky(d, f.pipelines, f.skypass, f.uniforms, f.layout);
     gr::create_clouds(d, f.pipelines, f.clouds, f.layout);
     gr::create_mirror(d, f.pipelines, f.mirror);
-    gr::create_ao_pipelines(d, f.pipelines, f.ao);  // ce_ao's, run only while it is on
+    gr::create_ao_pipelines(d, f.pipelines, f.ao);  // r_ao's, run only while it is on
     gr::create_ao_apply(d, f.pipelines, f.ao);
     gr::BloomSettings bs;
     bs.strength = made.ce.bloom ? look::post_settings(look::Look::modern, made).bloom : 0;
@@ -844,7 +846,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     gr::set_grade(d, f.post[0], look::gamma_grade(f.classic_grade, f.gamma));
     gr::set_grade(d, f.post[1], look::gamma_grade(gr::identity_grade(), f.gamma));
   }
-  // The room round the ear on the synth (ce_acoustics), from the eye drawn.
+  // The room round the ear on the synth (s_acoustics), from the eye drawn.
   if (g_ear != nullptr)
     hear_room(f.ear, *g_ear, f.has_map ? &f.scene.map : nullptr, f.picture->ce.acoustics, view.eye,
               view.heading, view.time_s);
@@ -863,10 +865,10 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     // A Quake II map's light is mostly its lamps' and its sky's faces', bounced round its rooms
     // when it was built, which no point light restates: the modern look lights it by its own
     // lightmaps, coloured as they are. Its sky and its liquids are ours, as on every map (the
-    // map's own box with ce_skies off, or in the classic look). With ce_rebake on and the cache's
+    // map's own box with r_skies off, or in the classic look). With r_rebake on and the cache's
     // rebake of the map attached, that light is the rebake's in the file's place: its bounce off
     // the walls coloured by them, and its direction lighting the relief.
-    // The figures still throw their shadows on it (ce_shadows): the nearest lights' share of it
+    // The figures still throw their shadows on it (r_shadows_live): the nearest lights' share of it
     // that they hide.
     if (o.lighting == ba::Lighting::lights) {
       o.lighting = o.rebake_bounce && !f.scene.rebaked.rgb9e5.empty() ? ba::Lighting::rebaked
@@ -889,7 +891,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     if (f.picture) set_extras_flames(*f.extras, f.picture->draw_flame);
     dress_extras(*f.extras, view, o, dt);
   }
-  // The contact shade (ce_ao): its passes made the first frame it is on, off with no map.
+  // The contact shade (r_ao): its passes made the first frame it is on, off with no map.
   const bool ao = o.ao > 0 && f.has_map;
   if (ao) gr::set_ao(d, f.ao, {.strength = o.ao, .radius_m = o.ao_radius_m});
   // From above (the live map's dive): faces seen from behind left out, every leaf's faces drawn.
@@ -980,7 +982,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     return;
   }
   {
-    // Who is burning in lava or fuming in slime (ce_burning, the modern look's): their plumes over
+    // Who is burning in lava or fuming in slime (r_burning, the modern look's): their plumes over
     // the liquid go to the extras before they are prepared.
     GE_ZONE("world.burning");
     const bool on = f.has_map && o.mode == ba::Mode::v2 && f.on.burning;
@@ -990,10 +992,10 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   }
   if (f.extras) {
     GE_ZONE("world.extras");
-    // The players wading in lava or slime part its surface (ce_wade).
+    // The players wading in lava or slime part its surface (r_wade).
     wade_extras(*f.extras, fx.models, fx.has_self ? &fx.self : nullptr, view.time_s);
     shot_extras(*f.extras, fx.liquid_hits, view.time_s);  // rounds into the liquids
-    burn_extras(*f.extras, fx.fires);                     // the hot marks' flames (ce_decals)
+    burn_extras(*f.extras, fx.fires);                     // the hot marks' flames (r_decals)
     prepare_extras(d, *f.extras, f.bsp, view, o, f.staged);
   }
   {
@@ -1071,7 +1073,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
       gr::build_beam(*look, b.shot, view.time_s, shape);
       if (shape.count > 0) f.beam_draws.push_back({&shape, look, b.shot.seed});
     }
-    // Wet blood on a floor mirrors the room with the faces (ce_reflections, ce_blood_reflect).
+    // Wet blood on a floor mirrors the room with the faces (r_reflections, r_blood_reflect).
     const float paint_mirror = o.reflections > 0 && f.picture != nullptr
                                    ? static_cast<float>(f.picture->blood_reflect)
                                    : 0.0f;
@@ -1108,7 +1110,8 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
                             .enemy_top = f.picture->enemy_top,
                             .enemy_bottom = f.picture->enemy_bottom};
     f.models.fullbright = f.picture->fullbright_skins;
-    // ce_smooth: the models shaded smooth across their facets where the textures are filtered.
+    // r_models_smooth: the models shaded smooth across their facets where the textures are
+    // filtered.
     prepare_models(d, f.models, f.scene.map, drawn, view, o.brightness, o.minlight,
                    !o.crisp && f.picture->ce.smooth, in_place, lights, o.dynamic_strength,
                    &f.burning, fx.bloodied);

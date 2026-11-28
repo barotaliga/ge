@@ -1,10 +1,10 @@
 // Every classic-enhance effect a switch (plugins/classicenhance/switches.hpp): the catalog's ids
 // are unique and each names a field of its own; every group has switches and every switch a
-// group; the cvars are ce_<id>, archived, at the catalog's defaults, and writing one writes the
-// value; the bake switches reach the pipeline's options.
+// group; the cvars are named by the ids, archived, at the catalog's defaults, and writing one
+// writes the value; the bake switches reach the pipeline's options.
 //
-// ge:summary Tests the classic-enhance switches' catalog, their ce_ cvars and their bake options
-// ge:keywords test classicenhance switches catalog cvar ce_ toggle bake options defaults
+// ge:summary Tests the classic-enhance switches' catalog, their cvars and their bake options
+// ge:keywords test classicenhance switches catalog cvar toggle bake options defaults
 // ge:skill classicenhance testing
 #include <set>
 #include <string>
@@ -38,7 +38,8 @@ TEST(every_switch_has_its_own_id_field_and_group) {
     CHECK_MSG(n > 0, std::string(ce::kSwitchGroups[g]) + " has no switch");
   }
   // What the player asked for by name.
-  for (const char* id : {"decals", "flames", "skies", "water", "lava", "muzzles", "teleports"}) {
+  for (const char* id : {"r_decals", "r_flames", "r_skies", "r_water", "r_lava",
+                         "r_muzzleflash_smoke", "r_teleports"}) {
     CHECK_MSG(ce::find_switch(id) != nullptr, std::string(id) + " is not a switch");
   }
   CHECK(ce::find_switch("nothing") == nullptr);
@@ -51,16 +52,16 @@ TEST(each_switch_is_an_archived_cvar_that_writes_its_value) {
   ce::bind_switches(cvars, &values);
   CHECK(values.decals && !values.rounded);
   for (const ce::SwitchSpec& s : ce::switches()) {
-    const ge::console::Cvar* c = cvars.find("ce_" + std::string(s.id));
-    CHECK_MSG(c != nullptr, "ce_" + std::string(s.id) + " was not bound");
+    const ge::console::Cvar* c = cvars.find(s.id);
+    CHECK_MSG(c != nullptr, std::string(s.id) + " was not bound");
     if (c == nullptr) continue;
     CHECK((c->flags & ge::console::kArchive) != 0);
     CHECK(c->kind == ge::console::CvarKind::boolean);
     CHECK(c->on() == ce::Switches{}.*s.field);
   }
-  CHECK(cvars.set("ce_decals", "0", ge::console::Source::local) == ge::console::SetResult::changed);
+  CHECK(cvars.set("r_decals", "0", ge::console::Source::local) == ge::console::SetResult::changed);
   CHECK(!values.decals);
-  CHECK(cvars.set("ce_rounded", "1", ge::console::Source::local) ==
+  CHECK(cvars.set("r_models_rounded", "1", ge::console::Source::local) ==
         ge::console::SetResult::changed);
   CHECK(values.rounded);
 }

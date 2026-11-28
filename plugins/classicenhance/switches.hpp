@@ -9,18 +9,19 @@
 //   The menu's pages (menu.hpp), the cvars and the tests all read it.
 // - **The values** (`Switches`) are one bool a switch, read by whatever draws or plays the thing
 //   (the brush renderer, the effects, the sound) through the cvar bound to it.
-// - **The cvars** are `ce_<id>` (`bind_switches`), saved with the player's settings, so a config
-//   or the console flips one (`ce_decals 0`) the same as the menu does.
+// - **The cvars** are the ids themselves, each in its category's prefix (`r_decals`,
+//   `r_textures_upscale`, `scr_upscale`, `s_upscale`; `bind_switches`), saved with the player's
+//   settings, so a config or the console flips one (`r_decals 0`) the same as the menu does.
 // - `apply_bakes` turns the bake switches into the pipeline's options, so a switch that changes
 //   the cache reruns the stage it touches (the stage's key holds the options).
 //
-// ge:summary Every classic-enhance effect a switch: the catalog, the values, the ce_ cvars
-// ge:keywords classicenhance switches settings toggle cvar ce_ decals flames skies water lava
+// ge:summary Every classic-enhance effect a switch: the catalog, the values, the cvars
+// ge:keywords classicenhance switches settings toggle cvar r_decals decals flames skies water lava
 // ge:keywords muzzle teleports fog bloom reflections sounds models upscaler options menu
-// ge:keywords relief parallax bonfires ce_bonfires ce_pictures pictures hud-art ce_trails ce_hits
-// ge:keywords trails hits heathaze heat-haze fumes burning ce_heathaze ce_fumes ce_burning
-// ge:keywords wade wading ce_wade ce_monsters monster-attacks ce_blood blood gore splatter
-// ge:keywords ce_respawns respawns item-respawn hologram
+// ge:keywords relief parallax bonfires r_bonfires scr_upscale pictures hud-art r_trails r_hits
+// ge:keywords trails hits heathaze heat-haze fumes burning r_heathaze r_fumes r_burning
+// ge:keywords wade wading r_wade r_missiles monster-attacks r_blood blood gore splatter
+// ge:keywords r_respawns respawns item-respawn hologram
 // ge:skill classicenhance
 // ge:test tests/classicenhance_switches_test.cpp
 #pragma once
@@ -61,7 +62,7 @@ struct Switches {
 };
 
 struct SwitchSpec {
-  std::string_view id;     // the cvar is ce_<id>
+  std::string_view id;     // the cvar's name: r_decals, s_upscale
   std::string_view group;  // the menu's page
   std::string_view text;   // the menu's words
   std::string_view hint;   // on: what it does; off: what the original shows
@@ -88,10 +89,10 @@ struct SwitchWords {
 };
 SwitchWords switch_words(const SwitchSpec& s, bool on_by_default);
 
-// Each switch as ce_<id> (boolean, archived), writing `values` on every change; the defaults are
-// the catalog's (a default `Switches`). A second reader of the same switches in another layer (a
-// menu over the picture's) passes `Overlap::same`, so both its `values` and the first are written
-// (console/cvar.hpp § LAYERS).
+// Each switch as the cvar its id names (boolean, archived), writing `values` on every change; the
+// defaults are the catalog's (a default `Switches`). A second reader of the same switches in
+// another layer (a menu over the picture's) passes `Overlap::same`, so both its `values` and the
+// first are written (console/cvar.hpp § LAYERS).
 void bind_switches(console::Cvars& cvars, Switches* values,
                    console::Overlap overlap = console::Overlap::none);
 

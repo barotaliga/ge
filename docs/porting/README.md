@@ -59,7 +59,7 @@ The pages do not repeat the rules they stand on; they link them:
         │              the next game's <game>_* beside them): profile rows, adapter, rules,
         │              protocol, demo format, status bar, poses, menus' art
         │
- classic enhance       plugins/classicenhance/   one ce_ switch per effect over the player's packs
+ classic enhance       plugins/classicenhance/   one classic-enhance switch per effect over the player's packs
  classic plugin        plugins/classic/          what only imported classic games need: content
         │                                        layer, protocol family, locs, item roles, looks
  readers and VMs       plugins/brush · plugins/morph · plugins/progs

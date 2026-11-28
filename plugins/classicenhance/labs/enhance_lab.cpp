@@ -12,7 +12,7 @@
 //
 // The map views (enhance_map.hpp): the fixture map from its starts, its own textures beside the
 // enhanced; with `--source`, the `--maps` read out of the pack with the cache's textures
-// (`--cache`: the root the pipeline wrote to), as the game draws them under ce_textures.
+// (`--cache`: the root the pipeline wrote to), as the game draws them under r_textures_upscale.
 //
 // By default it runs on the lab's own painted fixtures (fixtures.hpp), so its pictures and digest
 // are the same everywhere and may be published. `--source=<path>` runs it on the classic pack

@@ -2,7 +2,7 @@
 //
 // ge:summary The window's models: items, weapons, flames, players, loaded from the packs and drawn
 // ge:keywords world-models create_models place_models prepare_models encode_models
-// ge:keywords bubbles ce_bubbles_share
+// ge:keywords bubbles r_bubbles_share
 // ge:skill render shooter morph
 #include "shooters_edge/client/world_models.hpp"
 
@@ -47,7 +47,7 @@ namespace ba = ge::brush::app;
 
 namespace {
 
-// The made frames drawn for the pack's flare and bubble sprites (ce_flares, ce_bubbles): their
+// The made frames drawn for the pack's flare and bubble sprites (r_flares, r_bubbles): their
 // texels, their size in the world, and how far a bubble wobbles off its path as it rises.
 constexpr uint32_t kFlarePx = 64, kBubblePx = 32, kGlowDiscPx = 64;
 constexpr double kFlareM = 1.3, kBubbleM = 0.07, kBubbleWobbleM = 0.015;
@@ -823,7 +823,7 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
     } else if (!game.open_model(game, files, name, opened, error)) {
       if (own && rep != nullptr && rep->effect == "bubbles") {
         // The engine's bubble with no pack sprite under it (Quake II's): its made frame alone,
-        // placed only while ce_bubbles is on (world_fx.cpp's own bubbles).
+        // placed only while r_bubbles is on (world_fx.cpp's own bubbles).
         k.is = ModelKind::Is::sprite;
         k.first = k.made = uint32_t(frames.size());
         frames.push_back(gr::bubble_frame(kBubblePx));
@@ -1251,7 +1251,7 @@ void add_shell(WorldModels& m, const Placed& p, const PowerLook& look, const gr:
   m.morph_draws.push_back(shell);
 }
 
-// An item coming back (ce_respawns): its light turned toward the hologram's blue by `blue`, lit
+// An item coming back (r_respawns): its light turned toward the hologram's blue by `blue`, lit
 // evenly (a projection carries its own light, no shading side).
 void hologram_light(gr::MorphDraw& g, float blue) {
   for (int c = 0; c < 3; c++) {
@@ -1387,7 +1387,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     const double at = k.synced ? t : t + double(uint32_t(p.entity) * 2654435761u % 1000) * 1e-3;
     if (k.is == ModelKind::Is::sprite) {
       if (!m.has_sprites || m.sprite_draws.size() >= gr::kMaxSprites) continue;
-      // Only a share of the bubbles the game blows is drawn, in either look (ce_bubbles_share).
+      // Only a share of the bubbles the game blows is drawn, in either look (r_bubbles_share).
       if (k.effect == "bubbles" && !bubble_kept(p.entity, in_place.bubbles_share)) continue;
       if (k.effect == "explosion" && in_place.explosions) continue;
       const bool flare = k.made != ModelKind::kNone && k.effect == "flare" && in_place.flares;

@@ -35,7 +35,7 @@ class ListenHearing {
  public:
   explicit ListenHearing(ge::audio::Synth& synth, float volume = kDemoVolume,
                          const bool* enhanced = nullptr);
-  // `enhanced` the switch that plays the enhanced cache's copy of a sound (ce_sounds; DemoSounds's
+  // `enhanced` the switch that plays the enhanced cache's copy of a sound (s_upscale; DemoSounds's
   // enhance_from), read as each sound is first needed.
   // `q2`: Quake II's sound switches (DemoSounds::switches_from; null: all on).
   ListenHearing(ge::audio::Synth& synth, const bool* enhanced,

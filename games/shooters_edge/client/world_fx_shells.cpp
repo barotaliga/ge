@@ -1,7 +1,7 @@
 // The guns' spent cases each frame (world_fx.hpp's step_cases and held_cases, shells.hpp).
 //
 // ge:summary The frame's spent cases: the shooters' shots found, thrown, stepped, drawn and heard
-// ge:keywords shells spent-case step_cases held_cases case-sound case-model ce_shells
+// ge:keywords shells spent-case step_cases held_cases case-sound case-model r_shells
 // ge:skill shooter classicenhance
 // ge:test tests/shooters_edge_shells_test.cpp
 #include <algorithm>

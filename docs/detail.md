@@ -102,7 +102,7 @@ out first and the strongest last, every flame shrinking and cooling (1800 K to 1
 left of the fire; 12 cm tall on a slug's mark, up to 30 cm on a big one; none on a ceiling. Thin
 grey smoke (`mark_fire_births`, particles) starts at 30 % of the glow, is thickest at 75 % and is
 gone at 160 %, a little after the glow. A scorch's embers are out in 0.6 s under the blast's own
-smoke, so it does neither. Shooter's Edge draws them under `ce_decals`, the flames in the flames
+smoke, so it does neither. Shooter's Edge draws them under `r_decals`, the flames in the flames
 pass beside the map's fires.
 
 ## Marks from a game's events

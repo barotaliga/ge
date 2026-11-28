@@ -1,4 +1,4 @@
-// AN ITEM COMING BACK AS A HOLOGRAM (`ce_respawns`): for the last `kHologramLeadS` before a taken
+// AN ITEM COMING BACK AS A HOLOGRAM (`r_respawns`): for the last `kHologramLeadS` before a taken
 // item shows again, it is drawn where it will lie as a blue see-through likeness of itself that
 // fills in until it is solid, so it never pops into being. Off (or the classic look): the item
 // appears at once, as the pack's game had it.
@@ -14,7 +14,7 @@
 // leaves it unknown and draws no hologram.
 //
 // ge:summary An item about to respawn drawn as a blue hologram filling in to solid: the look
-// ge:keywords hologram respawn item-respawn ce_respawns item-back fade-in see-through shell
+// ge:keywords hologram respawn item-respawn r_respawns item-back fade-in see-through shell
 // ge:keywords hologram_look hologram-lead returning-item
 // ge:skill classicenhance
 // ge:test tests/classicenhance_hologram_test.cpp

@@ -638,7 +638,7 @@ const CommandSpec kCommands[] = {
     {"lab pair", "<id>", 1, 1, "see",
      "a lab drawn twice, under the --before cvars and the --after ones (the runner's --cvars), "
      "every shot's two side by side in a sheet with what changed between them",
-     kLabPairFlags, "ge lab pair se-world --before=\"ce_relief 0\" -- --game=fixture", "labs"},
+     kLabPairFlags, "ge lab pair se-world --before=\"r_relief 0\" -- --game=fixture", "labs"},
     {"lab publish", "<id>...", 1, -1, "see",
      "a lab's last run (or several labs') on one self-contained page to share: every picture "
      "shrunk and inlined, captions, metrics and tables; --before puts a kept run beside it",

@@ -1,6 +1,6 @@
 // A MAP'S STILL FOR THE HUB (docs/hub.md § Match cards): the map drawn once from its intermission
 // view (cards.hpp's `still_view`) by the window's own world draw (client/world_draw.hpp) in the
-// game's CLASSIC look with classic enhance off (`r_look classic`, `ce_enabled 0`: the packs as
+// game's CLASSIC look with classic enhance off (`r_look classic`, `r_enhance 0`: the packs as
 // they are, crisp texels, the lightmaps, the palette), no weapon in hand and nobody standing in
 // it, on whatever GPU adapter the machine has (Mesa's lavapipe in software on a server with none).
 //
@@ -11,7 +11,7 @@
 // again. Nothing drawn is committed: the pictures are made from each hub's own packs.
 //
 // ge:summary A map's still for the hub: its intermission view drawn in the classic look, its key
-// ge:keywords hub still map-still intermission classic-look ce_enabled world-draw lavapipe key
+// ge:keywords hub still map-still intermission classic-look r_enhance world-draw lavapipe key
 // ge:keywords source-stamp cache-key still_key draw_still
 // ge:skill net render shooter
 // ge:test tests/shooters_edge_hub_cards_test.cpp

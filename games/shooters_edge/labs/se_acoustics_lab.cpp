@@ -1,15 +1,15 @@
-// LAB `se-acoustics`: the room round the ear (ce_acoustics) on a classic map. The listener stands
+// LAB `se-acoustics`: the room round the ear (s_acoustics) on a classic map. The listener stands
 // at each of the map's spawn points in turn and games/shooters_edge/client/room_ear's probe answers
 // the room the synth is given there: the tail's RT60, its level, the outdoor echo's share and the
-// early reflections. With ce_acoustics off every spot is the dry room (no tail, no taps).
+// early reflections. With s_acoustics off every spot is the dry room (no tail, no taps).
 //
 // What it shows: a chart of RT60 and the echo's share at each spawn, and a table of every answer.
 // Its checks: every spot answers a finite room, the rooms are not all alike (the probe reads the
 // map, not a constant), and a spot under an open sky keeps more echo than the most closed one.
 // With no --basedir it probes the weather fixture's hall and yard.
 //
-// ge:summary Lab: the room acoustics (ce_acoustics) probed at a classic map's spawn points
-// ge:keywords lab ce_acoustics acoustics reverb rt60 room-probe spawn se-acoustics
+// ge:summary Lab: the room acoustics (s_acoustics) probed at a classic map's spawn points
+// ge:keywords lab s_acoustics acoustics reverb rt60 room-probe spawn se-acoustics
 // ge:skill audio labs
 // ge:test tests/shooters_edge_room_ear_test.cpp
 #include <cstdio>
@@ -105,7 +105,7 @@ void run(gl::Lab& lab) {
   if (!load(lab, map, spots, from)) return;
 
   gl::LabTable table{
-      "THE ROOM AT EACH SPAWN (ce_acoustics on; off is dry everywhere)",
+      "THE ROOM AT EACH SPAWN (s_acoustics on; off is dry everywhere)",
       {"spot", "origin (units)", "RT60 (s)", "tail level", "echo share", "taps", "first tap (ms)"},
       {}};
   gl::Trace rt{"RT60 (s)", {}, {}}, echo{"outdoor echo share", {}, {}};
@@ -134,7 +134,7 @@ void run(gl::Lab& lab) {
   lab.metric("rooms.rt60-most", hi, "s");
 
   gl::LineChart line;
-  line.frame = {"THE ROOM AT EACH SPAWN", from + ", ce_acoustics on", "spawn", "s / share"};
+  line.frame = {"THE ROOM AT EACH SPAWN", from + ", s_acoustics on", "spawn", "s / share"};
   line.traces = {rt, echo};
   line.points = true;
   line.spikes = false;
@@ -143,7 +143,7 @@ void run(gl::Lab& lab) {
             chart.title,
             "The probe's answer at each spawn point of " + from +
                 ": the tail's RT60 (how long a shot rings) and the outdoor echo's share (1 under "
-                "an open sky, 0 in a closed room). With ce_acoustics off every spot is dry.",
+                "an open sky, 0 in a closed room). With s_acoustics off every spot is dry.",
             "the spots differing: halls ringing longer, open spots keeping the echo",
             {{"map", from}}},
            gl::to_picture(chart.plot));
