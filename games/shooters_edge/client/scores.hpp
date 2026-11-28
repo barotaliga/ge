@@ -12,7 +12,7 @@
 // ge:summary The scoreboard's rows and the level's statistics read off the listen server
 // ge:keywords scores_of level_stats_of scores_screen scoreboard frags ping teamplay spectator
 // ge:keywords teammate_in_game teammate
-// ge:keywords topcolor bottomcolor tab showscores dead campaign match draw_scores showpause
+// ge:keywords topcolor bottomcolor tab showscores dead campaign match draw_scores scr_showpause
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_scores_test.cpp
 #pragma once

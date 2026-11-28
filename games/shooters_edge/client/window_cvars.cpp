@@ -1,7 +1,9 @@
 // The window's settings in this game (window_cvars.hpp).
 //
-// ge:summary The window's console settings: the engine's, scr_levelstats, showpause, host_framerate
-// ge:keywords add_window_cvars scr_levelstats showpause host_framerate slow-motion scr_printspeed
+// ge:summary The window's console settings: the engine's, scr_levelstats, scr_showpause,
+// ge:summary host_framerate
+// ge:keywords add_window_cvars scr_levelstats scr_showpause host_framerate slow-motion
+// ge:keywords scr_printspeed
 // ge:keywords vid_restart showturtle turtle slow-frame
 // ge:skill platform shooter
 #include "shooters_edge/client/window_cvars.hpp"
@@ -24,7 +26,7 @@ void add_window_cvars(ge::console::Console& con, WindowCvars& w) {
                     .kind = ge::console::CvarKind::boolean,
                     .values = "0: the scores alone; 1: the level's figures too (the default)"},
                    &w.level_stats);
-  con.cvars().bind({.name = "showpause",
+  con.cvars().bind({.name = "scr_showpause",
                     .fallback = "1",
                     .flags = ge::console::kArchive,
                     .help = "Whether a paused campaign shows the pause picture.",

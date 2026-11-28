@@ -29,8 +29,8 @@
 // THE VIEW HOLDS NO PIXELS: it is the model a renderer draws (the 2D layer's text pass in the
 // app, the CPU raster in the `console` lab), so it is tested and pictured headless. Its cvars:
 // con_height (the share of the screen it covers), con_speed (screens a second it slides),
-// con_lines (the scrollback kept), con_notify (0: no notify lines), con_notifylines,
-// con_notifytime, con_clearnotify (1: opening or closing the console lets the notify lines so
+// con_lines (the scrollback kept), con_notify (0: no notify lines), con_notify_lines,
+// con_notify_time, con_clearnotify (1: opening or closing the console lets the notify lines so
 // far go), con_chat, con_suggest (how
 // many suggestions the list under the input line holds), and what the panel
 // is drawn on: con_bgtop and con_bgbottom (a gradient's colours, "rrggbb"), con_bgalpha and
@@ -198,12 +198,12 @@ class ConsoleView {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   int scroll() const { return scroll_; }
   // Lets the notify lines so far go (a demo's jump), the scrollback keeping them.
   void clear_notify() { notify_from_ = added_; }
-  // The newest lines younger than con_notifytime, at most con_notifylines: shown while closed.
+  // The newest lines younger than con_notify_time, at most con_notify_lines: shown while closed.
   // None when the host draws its own feed (`set_host_notify`).
   std::vector<const ViewLine*> notify() const;
   // A HOST'S OWN NOTIFY FEED (a game's HUD showing every printed line): the console's notify lines
-  // are not drawn as well, and the host's feed reads con_notify, con_notifylines and
-  // con_notifytime from `notify_settings`.
+  // are not drawn as well, and the host's feed reads con_notify, con_notify_lines and
+  // con_notify_time from `notify_settings`.
   struct NotifySettings {
     bool on = true;
     int lines = 4;

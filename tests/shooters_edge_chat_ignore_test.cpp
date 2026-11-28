@@ -85,7 +85,7 @@ TEST(a_kept_chat_line_sounds_is_filtered_stamped_and_marked) {
   CHECK(std::string(s.started[0].name) == "misc/talk.wav" && s.started[0].attenuation == 0);
   CHECK(s.started[0].entity == 1);
   // A player hears the game's own file for a speaker known; only the volume is his.
-  c.execute("s_mm1_file misc/beep.wav; s_mm1_volume 0.5; s_otherchat_file misc/other.wav");
+  c.execute("s_chat_all misc/beep.wav; s_chat_all_volume 0.5; s_chat_other misc/other.wav");
   c.run();
   frame({{3, "bob: hi\n"}, {3, "nobody: hi\n"}});
   CHECK(s.started.size() == 2 && std::string(s.started[0].name) == "misc/talk.wav");
@@ -97,7 +97,7 @@ TEST(a_kept_chat_line_sounds_is_filtered_stamped_and_marked) {
   CHECK(s.started.size() == 1 && std::string(s.started[0].name) == "misc/beep.wav");
   s.spectator[0] = false;
   // 2: team lines only; 0 none (the old name still reaches it).
-  c.execute("s_chat_custom 2");
+  c.execute("s_chat 2");
   c.run();
   frame({{3, "bob: hi\n"}, {3, "(bob): go\n"}});
   CHECK(s.started.size() == 1);

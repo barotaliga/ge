@@ -3,7 +3,7 @@
 //
 // ge:summary Tests the window's settings: vid_fullscreen, vid_display, volume, vid_displays
 // ge:keywords test window-cvars vid_fullscreen vid_display volume vid_displays vid_geometry
-// ge:keywords vid_minimize_on_focus_loss
+// ge:keywords vid_minimize
 // ge:skill platform testing
 #include "platform/window_cvars.hpp"
 
@@ -23,7 +23,7 @@ TEST(the_window_cvars_write_the_settings) {
 #if !defined(__APPLE__)
   CHECK(w.minimize_on_focus_loss);  // a full screen gives way to another window
 #endif
-  con.execute("vid_minimize_on_focus_loss 0");
+  con.execute("vid_minimize 0");
   CHECK(!w.minimize_on_focus_loss);
 }
 
@@ -39,7 +39,7 @@ TEST(alt_enter_flips_full_screen) {
   CHECK(ge::platform::alt_enter(in, con) && !w.fullscreen);
   con.execute("vid_fullscreen 3");  // the mode Alt+Enter comes back to is the last one used
   CHECK(ge::platform::alt_enter(in, con) && w.fullscreen == 0);
-  CHECK(con.cvars().find("_vid_fullscreen")->value == "3");
+  CHECK(con.cvars().find("vid_fullscreen_last")->value == "3");
   CHECK(ge::platform::alt_enter(in, con) && w.fullscreen == 3);
 }
 
@@ -67,10 +67,10 @@ TEST(s_auto_focus_silences_a_window_minimised_or_out_of_focus) {
   ge::platform::WindowCvars w;
   ge::platform::add_window_cvars(con, w);
   CHECK(ge::platform::heard_volume(w, false, true) == 0.7);  // 0: always heard
-  con.execute("s_auto_focus 1");
+  con.execute("s_autofocus 1");
   CHECK(ge::platform::heard_volume(w, false, false) == 0.7);
   CHECK(ge::platform::heard_volume(w, true, true) == 0);
-  con.execute("s_auto_focus 2");
+  con.execute("s_autofocus 2");
   CHECK(ge::platform::heard_volume(w, false, false) == 0);
   CHECK(ge::platform::heard_volume(w, true, false) == 0.7);
   con.execute("s_enable 0");  // no sound at all, in focus or not
@@ -80,19 +80,19 @@ TEST(s_auto_focus_silences_a_window_minimised_or_out_of_focus) {
 }
 
 TEST(the_window_style_follows_win_noborder_notitle_alwaysontop_and_noresize) {
-  // Either win_noborder or win_notitle drops the border and title bar; the defaults are a
+  // Either vid_noborder or vid_notitle drops the border and title bar; the defaults are a
   // window's usual: a border, among the others, resized by its edges.
   ge::console::Console con;
   ge::platform::WindowCvars w;
   ge::platform::add_window_cvars(con, w);
   ge::platform::WindowStyle s = ge::platform::window_style(w);
   CHECK(s.border && !s.on_top && s.resizable);
-  con.execute("win_notitle 1; win_alwaysontop 1; win_noresize 1");
+  con.execute("vid_notitle 1; vid_alwaysontop 1; vid_noresize 1");
   s = ge::platform::window_style(w);
   CHECK(!s.border && s.on_top && !s.resizable);
-  con.execute("win_notitle 0; win_noborder 1");
+  con.execute("vid_notitle 0; vid_noborder 1");
   CHECK(!ge::platform::window_style(w).border);
-  con.execute("win_noborder 0");
+  con.execute("vid_noborder 0");
   CHECK(ge::platform::window_style(w).border);
 }
 

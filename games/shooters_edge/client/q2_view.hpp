@@ -32,8 +32,8 @@
 
 namespace shooters_edge::client {
 
-// The 2D switch and the graph (scr_draw2d, timegraph...) are every game's: Screen2D, registered in
-// the classic layer, which a game change keeps.
+// The 2D switch and the graph (scr_draw2d, scr_timegraph...) are every game's: Screen2D, registered
+// in the classic layer, which a game change keeps.
 struct Q2Screen : Screen2D {
   int scale = 0;        // scr_scale: 0 by the window's size (q2_bar_scale), else 1..10
   double alpha = 1;     // scr_alpha: every element's opacity but the crosshair's

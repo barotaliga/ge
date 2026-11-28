@@ -186,7 +186,7 @@ TEST(clock_macros_read_the_clock_given) {
   CHECK(c.expand_text("$com_date") == "2026-11-21");
   CHECK(c.expand_text("$com_time") == "09:05");
   CHECK(c.expand_text("$com_uptime") == "01.01");
-  c.execute("com_date_format %d/%m");
+  c.execute("con_dateformat %d/%m");
   CHECK(c.expand_text("$com_date") == "21/11");
   const std::string r = c.expand_text("$random");
   CHECK(r.size() == 1 && r[0] >= '0' && r[0] <= '9');

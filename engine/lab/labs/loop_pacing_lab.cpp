@@ -16,7 +16,7 @@
 // the newest finished frame shown at each refresh, as a desktop's compositor does), and variable
 // refresh capped 3% under the panel's top rate (the competitive recommendation where the display
 // has it). The lag fix row starts each frame just in time for its refresh, from the phase its
-// blocked acquires show and its last frames' worst cost (`vid_vsync_lag_fix`). The panel's true
+// blocked acquires show and its last frames' worst cost (`vid_vsync_lagfix`). The panel's true
 // refresh drifts from the reported one by `--drift`. Two loads: a light one (a classic map on a
 // fast machine) and a heavy one, whose CPU and GPU together take longer than a refresh, where one
 // frame in flight costs frame rate.

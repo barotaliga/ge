@@ -63,7 +63,7 @@ std::string two(int n, char pad) {
 void add_chat_extras(con::Console& c, ChatExtras& x) {
   con::CvarLayer classic(c.cvars(), kLayerClassic);
   con::Cvars& v = c.cvars();
-  v.bind({.name = "s_chat_custom",
+  v.bind({.name = "s_chat",
           .fallback = "1",
           .flags = con::kArchive,
           .help = "Which chat lines play a sound.",
@@ -72,13 +72,13 @@ void add_chat_extras(con::Console& c, ChatExtras& x) {
           .max = 2,
           .values = "0: none; 1: every chat line (the default); 2: team lines only"},
          &x.sound);
-  const char* kinds[kChatKinds] = {"mm1", "mm2", "spec", "otherchat"};
+  const char* kinds[kChatKinds] = {"s_chat_all", "s_chat_team", "s_chat_spec", "s_chat_other"};
   const char* whose[kChatKinds] = {"a line to everyone", "a team line", "a spectator's line",
                                    "any other chat line"};
   const char* olds[kChatKinds] = {"mm1", "mm2", "spec", "other"};
   for (int k = 0; k < kChatKinds; ++k) {
-    const std::string file = std::string("s_") + kinds[k] + "_file";
-    const std::string volume = std::string("s_") + kinds[k] + "_volume";
+    const std::string file = kinds[k];
+    const std::string volume = std::string(kinds[k]) + "_volume";
     const std::string file_help = std::string("The sound ") + whose[k] +
                                   " plays, under the game's sound folder (yours only while you "
                                   "watch: a player hears the game's own).";
@@ -101,7 +101,7 @@ void add_chat_extras(con::Console& c, ChatExtras& x) {
     v.add_synonym(std::string("con_sound_") + olds[k] + "_file", file);
     v.add_synonym(std::string("con_sound_") + olds[k] + "_volume", volume);
   }
-  v.add_synonym("cl_chatsound", "s_chat_custom");
+  v.add_synonym("cl_chatsound", "s_chat");
   v.bind({.name = "msg_filter",
           .fallback = "0",
           .flags = con::kArchive,

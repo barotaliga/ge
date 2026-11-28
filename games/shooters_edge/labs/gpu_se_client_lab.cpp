@@ -977,7 +977,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
           view.shift_y = se::view_over_bars(hud, static_cast<int>(h));
         }
       }
-      // The corner's readouts (show_speed, scr_clock; the frame rate is the window's alone).
+      // The corner's readouts (scr_showspeed, scr_clock; the frame rate is the window's alone).
       const ge::platform::Pacing no_rate;
       cl::draw_corners(overlay, static_cast<int>(w), static_cast<int>(h), no_rate, hud.readouts,
                        cl::corner_readings(&l));

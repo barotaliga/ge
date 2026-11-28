@@ -109,7 +109,7 @@ void add_under_cvars(ge::console::Console& c, UnderEar& s) {
                   .kind = ge::console::CvarKind::boolean,
                   .values = "0: as in the air (the default, Quake's); 1: muffled (Quake II's)"},
                  &s.on);
-  c.cvars().bind({.name = "s_underwater_gain_hf",
+  c.cvars().bind({.name = "s_underwater_treble",
                   .fallback = "0.25",
                   .flags = ge::console::kArchive,
                   .help = "How much of the high notes you hear under water, s_underwater on.",
