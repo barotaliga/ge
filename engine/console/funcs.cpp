@@ -387,6 +387,50 @@ bool Console::set_return(std::string value) {
 }
 
 void register_func_commands(Console& con) {
+  // The player's own hands: of the team kind, since a script acting on them is what a strict
+  // ruleset's limit holds.
+  const auto one_word = [](const char* name, const std::vector<ExprValue>& a, std::string& w,
+                           std::string& why) {
+    if (a.size() != 1) {
+      why = std::string(name) + " takes 1 value";
+      return false;
+    }
+    w = lower(expr_text(a[0]));
+    return true;
+  };
+  Console* self = &con;
+  con.add_game_func(
+      "held",
+      [self, one_word](const std::vector<ExprValue>& a, ExprValue& out, std::string& why) {
+        std::string w;
+        if (!one_word("held", a, w, why)) return false;
+        if (!w.empty() && w[0] == '+') w.erase(0, 1);
+        const Button* b = self->button(w);
+        out = integer(b != nullptr && b->down());
+        return true;
+      },
+      MacroKind::team);
+  con.add_game_func(
+      "is_firing",
+      [self](const std::vector<ExprValue>& a, ExprValue& out, std::string& why) {
+        if (!a.empty()) {
+          why = "is_firing takes no values";
+          return false;
+        }
+        const Button* b = self->button("attack");
+        out = integer(b != nullptr && b->down());
+        return true;
+      },
+      MacroKind::team);
+  con.add_game_func(
+      "key_down",
+      [self, one_word](const std::vector<ExprValue>& a, ExprValue& out, std::string& why) {
+        std::string w;
+        if (!one_word("key_down", a, w, why)) return false;
+        out = integer(self->key_down(w));
+        return true;
+      },
+      MacroKind::team);
   con.add_command(
       "func", "func <name>(<a>, <b>) { <commands> }: a command that answers what return gives",
       [](Console& c, const Args& a) {

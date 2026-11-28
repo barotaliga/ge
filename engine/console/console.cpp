@@ -107,6 +107,16 @@ std::vector<std::string> Console::macro_names() const {
   return out;
 }
 
+const Button* Console::button(std::string_view name) const {
+  const auto it = buttons_.find(lower(name));
+  return it == buttons_.end() ? nullptr : it->second.get();
+}
+
+bool Console::key_down(std::string_view name) const {
+  std::string k;
+  return normalize_key(name, k) && keys_down_.count(k) != 0;
+}
+
 Button& Console::add_button(std::string_view name, std::string_view help) {
   const std::string n = lower(name);
   auto& slot = buttons_[n];
@@ -741,6 +751,10 @@ void Console::quiet_error(std::string_view what, std::string_view next) {
 void Console::key(std::string_view name, bool down, BindMode mode) {
   std::string k;
   if (!normalize_key(name, k)) return;
+  if (down)
+    keys_down_.insert(k);
+  else
+    keys_down_.erase(k);
   if (!down) {
     const auto it = held_.find(k);
     if (it == held_.end()) return;

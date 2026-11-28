@@ -6,6 +6,7 @@
 // ge:skill shooter console
 // ge:test tests/shooters_edge_team_chat_test.cpp
 #include "shooters_edge/client/team_chat.hpp"
+#include "shooters_edge/client/game_values.hpp"
 #include "shooters_edge/client/team_macros.hpp"
 
 #include "console/cfg.hpp"
@@ -908,6 +909,8 @@ bool carries_flag(const DemoState& s) {
 
 void add_team_chat(con::Console& c, TeamChat& chat) {
   add_team_macros(c, chat);  // $health, $bestweapon, $location and the rest (team_macros.hpp)
+  add_game_values(c,
+                  chat);  // health in an expression, has_weapon(7) and the rest (game_values.hpp)
   add_item_commands(c, chat.items);
   // The player's figures as macros for binds, draw and say: $cl_health, $cl_armor, $cl_ammo (the
   // weapon in hand's), and $cl_mapname, as the last frame's state had them; the figures are team
@@ -1068,6 +1071,11 @@ void team_frame(con::Console& c, TeamChat& chat, const hud::Status& status, std:
                 int64_t bonuses, const DemoState* state) {
   const bool fire = on(c, "tp_triggers");
   chat.joined = state != nullptr;
+  // The game, for scripts' `game`: the stream's own protocol, else the game loaded.
+  if (state != nullptr)
+    chat.game = state->protocol == 34 ? "q2" : state->protocol == 28 ? "qw" : "q1";
+  else if (const con::Cvar* base = c.cvars().find("fs_basegame"); base != nullptr)
+    chat.game = base->value;
   // A strict ruleset's match keeps the events that would script a reaction quiet (triggers_quiet).
   const bool quiet = c.triggers_quiet();
   if (bonuses > chat.bonuses && fire && !quiet)

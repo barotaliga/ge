@@ -381,7 +381,8 @@ golden with the config they save: `tests/golden/console_configs/`, `tests/consol
 The language a config is written in grows here and stays a config language: a call always ends in
 the frame it started. Variables, functions, conditions and blocks are built (`engine/console/
 funcs.cpp`, `tests/console_funcs_test.cpp`, the `functions-conditions-variables-blocks` fixture);
-conditional binds too (`engine/console/console_binds.cpp`); the game values are next.
+conditional binds too (`engine/console/console_binds.cpp`), and the game values and functions
+marked built below (Shooter's Edge's: `games/shooters_edge/client/game_values.hpp`).
 
 - **Blocks** (`{ ... }`): a `{` written as a word of its own opens a block that runs to its
   matching `}`, over as many lines as it needs; the lines and `;`s inside stay one command, at most
@@ -418,27 +419,32 @@ conditional binds too (`engine/console/console_binds.cpp`); the game values are 
   double ones. An alias needs no `aliasif`: `alias x "if (...) ..."` is the same thing.
 - **No loops but bounded ones.** A config cannot hang a frame.
 
-**Game values** (next), read only, filled by every game from its own state (a value a game has
-not is 0 or ""), from the same source as the team macros, so `$health` and `health` always agree:
+**Game values**, read only, filled by every game from its own state (a value a game has not is 0
+or ""): a game value is a macro (`Console::add_macro`), so `$health` in a line and `health` in an
+expression are one value. A bare name in an expression is a variable first, then a game value,
+then a condition, else text: write a word that names a value in quotes (`ammo('rockets')`, since
+a bare `rockets` is `$rockets`).
 
-| Group | Values |
-| --- | --- |
-| The player | `health`, `armor`, `armor_type`, `weapon`, `weapon_num`, `ammo` (the weapon in hand's), `dead`, `spectator`, `speed`, `crouched` |
-| Where | `in_air`, `in_water`, `in_slime`, `in_lava`, `water_level` (0 to 3), `location`, `death_location` |
-| Powerups | seconds left: `quad`, `pent`, `ring`, `suit`; Quake II's `invuln`, `silencer`, `rebreather`, `enviro` |
-| The match | `map`, `game` (q1, qw, q2), `mode` (sp, coop, dm, team), `team`, `team_size`, `players`, `frags`, `rank`, `time_left`, `warmup`, `connected`, `demo` |
-| The client | `ping`, `fps`, `time` |
+| Group | Built | Next |
+| --- | --- | --- |
+| The player | `health`, `armor`, `armor_type` (0 none, 1 green, 2 yellow, 3 red), `weapon`, `weapon_num`, `ammo` (the weapon in hand's), `dead` | `spectator`, `speed`, `crouched` |
+| Where | `location`, `death_location` | `in_air`, `in_water`, `in_slime`, `in_lava`, `water_level` (0 to 3) |
+| Powerups | seconds left: `quad`, `pent`, `ring`, `suit`; Quake II's `invuln` and `enviro` | Quake II's `silencer`, `rebreather` |
+| The match | `map`, `game` (q1, qw, q2), `frags`, `players`, `rank`, `connected` | `mode` (sp, coop, dm, team), `team`, `team_size`, `time_left`, `warmup`, `demo` |
+| The client | `time` (the clock, as ever) | `ping`, `fps` (today `$cl_ping`, `$cl_fps`) |
 
-**The game's functions** (next): `has_weapon(n)`, `ammo(kind)`, `can_fire(n)` (the weapon held and
-the ammunition for one shot), `has_item(name)`, `best_weapon()`, `held(button)` (a `+` button
-down; `is_firing()` is `held(attack)`), `weapon_ready()` (the next shot can go), `key_down(key)`,
-and `random(a, b)` (from the console's own seeded stream).
+**The game's functions** (`Console::add_game_func`): `has_weapon(n)` and `can_fire(n)` (carried,
+and with the ammunition for one shot) by the weapon's number key, `ammo(kind)`, `best_weapon()`,
+`held(button)` (a `+` button down; `is_firing()` is `held('attack')`), `key_down(key)`, and
+`random(a, b)` (a whole number, off the console's own seeded stream, where the clock macros are).
+Next: `has_item(name)`, `weapon_ready()` (the next shot can go).
 
 **Rulesets.** Every game has every value and function. Only a ruleset limits them, and only for
-what that competition's rules forbid: each ruleset names the kinds of scripting it holds (a
-script acting on the player's own state, as `if (health < 50) impulse 7`, is the team macros'
-class: under such a ruleset it feeds team reports and `say_team` only). Single player, coop and
-the default ruleset hold nothing. A refused line names the ruleset and why.
+what that competition's rules forbid: a value or function of the team kind (the player's own
+state and hands) is what a ruleset's team macro limit (`Ruleset::team_macro_commands`) holds, so a
+line that read one, itself, through a function or condition it called, or in a `bindif`'s press,
+runs only the team's commands (`if (health < 50) { impulse 7 }` is refused, `say_team` is not).
+Single player, coop and the default ruleset hold nothing. A refused line names the ruleset.
 
 ### Binds
 

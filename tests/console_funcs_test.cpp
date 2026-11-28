@@ -206,3 +206,20 @@ TEST(a_game_value_and_a_game_function_are_held_by_a_rulesets_limit) {
   f.con.execute("set out free");
   CHECK_MSG(f.out() == "free", f.out());
 }
+
+TEST(the_players_hands_read_as_functions) {
+  Fixture f;
+  f.con.add_button("attack", "fire");
+  f.con.add_button("jump", "jump");
+  f.con.execute("bind mouse1 +attack");
+  ExprValue v;
+  std::string why;
+  f.con.key("mouse1", true);
+  f.con.run();
+  CHECK_MSG(f.con.eval("is_firing() + held('+attack') + held('jump') + key_down('MOUSE1')", v, why),
+            why);
+  CHECK_MSG(expr_text(v) == "3", expr_text(v));
+  f.con.key("mouse1", false);
+  f.con.run();
+  CHECK(f.con.eval("is_firing() + key_down('mouse1')", v, why) && expr_text(v) == "0");
+}

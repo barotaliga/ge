@@ -243,6 +243,10 @@ class Console {
   void keep(std::shared_ptr<void> block) { kept_.push_back(std::move(block)); }
   // `+name` and `-name`; the button stays at its address.
   Button& add_button(std::string_view name, std::string_view help);
+  // The button `name` (`attack` for +attack), or null.
+  const Button* button(std::string_view name) const;
+  // Whether the key `name` is down now, as `key` was told.
+  bool key_down(std::string_view name) const;
 
   // THE BUFFER.
   void append(std::string_view text, Source source = Source::local, const Origin& where = {});
@@ -508,6 +512,7 @@ class Console {
   std::string wait_owner_, wait_why_;  // limit_waits
   std::map<std::string, std::unique_ptr<Button>> buttons_;
   std::map<std::string, std::string> held_;  // key → the + command it went down with
+  std::set<std::string> keys_down_;          // every key down now (`key_down`)
   std::vector<Trigger> triggers_;
   std::string trigger_match_;  // $triggermatch: the line the last trigger fired on
   std::vector<std::shared_ptr<void>> kept_;
