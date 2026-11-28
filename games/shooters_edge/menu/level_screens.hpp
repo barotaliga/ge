@@ -81,7 +81,7 @@ void draw_level_stats(ge::ui::DrawList& dl, const ClassicArt& art, int width, in
                       std::string_view title, const LevelStats& s);
 // The solo scorebar in the status bar's place: `title` the map's message (or its name);
 // `bar_unit` the status bar's screen px a pixel as the HUD drew it (0: by the window), unless the
-// player set `scores_scale`.
+// player set `hud_scores_scale`.
 void draw_solo_scorebar(ge::ui::DrawList& dl, const ClassicArt& art, int width, int height,
                         std::string_view title, const LevelStats& s, float bar_unit = 0);
 

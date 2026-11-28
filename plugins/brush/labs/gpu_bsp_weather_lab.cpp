@@ -210,7 +210,7 @@ void set_sky(con::Cvars& cvars, const Sky& sky, double from) {
   put("sv_rain", sky.rain);
   put("sv_wind", sky.wind);
   put("sv_gust", sky.gust);
-  put("sv_winddir", from);
+  put("sv_wind_dir", from);
 }
 
 // The first moment from `t` a storm's flash is at its brightest above 0.7 (within ten minutes),
@@ -613,7 +613,7 @@ void run(gl::Lab& lab) {
               v.title,
               v.caption +
                   " The v2 renderer under each weather, set by its cvars (sv_weather, "
-                  "sv_precip, sv_rain, sv_wind, sv_winddir, sv_gust), the wind from " +
+                  "sv_precip, sv_rain, sv_wind, sv_wind_dir, sv_gust), the wind from " +
                   ls::fixed(from, 0) + " degrees.",
               "The rain, the snow, the splashes, the wet, the puddles and the settled snow are "
               "only where the open sky reaches along the wind's slant: the deeper into the hall "
@@ -645,7 +645,7 @@ const gl::LabSpec kSpec{
      {"pak", "", "a pack file holding maps/*.bsp and gfx/palette.lmp (none: the weather fixture)"},
      {"maps", "start", "the maps in the pack, comma separated, without maps/ and .bsp"},
      {"view", "", "more views: <map>:x,y,z,heading,pitch (m, degrees), separated by ;"},
-     {"winddir", "0", "the bearing the wind blows from, deg (sv_winddir; 0 the map's +z)"},
+     {"winddir", "0", "the bearing the wind blows from, deg (sv_wind_dir; 0 the map's +z)"},
      {"time", "40", "the views' time, s (a storm's flash: the first one from then)"},
      {"frames", "16", "the frames the fall flows for before each picture, at 30 a second"},
      {"density", "1", "the particles a full fall draws, a share of the default"},

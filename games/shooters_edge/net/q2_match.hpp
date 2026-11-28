@@ -16,7 +16,7 @@
 // THE LOCK (`sv_lockjoin`): a newcomer to a match closed to him is kept on the sidelines (the
 // rules' `held_out`, q2_spectate.hpp) and told why; the next warmup lets him go.
 //
-// TIMEOUTS (`sv_timeouts`, `sv_timeoutlength`, `sv_timeoutresume`): `timeout` and `timein`, and the
+// TIMEOUTS (`sv_pauses`, `sv_pauses_length`, `sv_pauses_resume`): `timeout` and `timein`, and the
 // words Quake II's match players type for them: `time`, `calltime`, `ctime` and `hold` call one or,
 // from the side that called it, end it. The rules pause while one is on. A side is the player.
 //

@@ -1,6 +1,6 @@
 // QUAKE II'S MULTIVIEW RECORDER ON A LIVE SERVER (porting/shooters-edge/q2-mvd-relay.md § A): the
 // server's own recording of every player (`mvdrecord`, a `.mvd2` in the demos folder) and the
-// same stream served live over TCP to relays and watchers (`sv_mvd_enable 2`).
+// same stream served live over TCP to relays and watchers (`sv_mvd 2`).
 //
 // THE RECORDER is switched on by a recording or a relay asking for the stream, and off again
 // after `sv_mvd_disconnect_time` minutes with neither. While on, it starts each level with its game
@@ -13,7 +13,7 @@
 // THE TCP SIDE listens on the game's port. A connection is counted against `sv_iplimit` and the
 // `sv_mvd_maxclients` slots, must open with the four bytes `MVD2` (echoed), then sends a hello
 // (the version 0xED04, its flags, a name, a password, its version): an address on the
-// `addgtvhost` list is let in, one on `addgtvban` refused, else `qtv_password` decides. The
+// `addgtvhost` list is let in, one on `addgtvban` refused, else `tv_password` decides. The
 // answer is the hello with the flags taken (deflate when asked; string commands never, as
 // `sv_mvd_allow_stufftext` is 0 or more), and from then on every byte is one zlib stream when
 // deflate was taken, each message flushed whole. Stream start gets its ack and the game state (or
@@ -28,8 +28,8 @@
 // `status`, each in the server's words.
 //
 // ge:summary Quake II's multiview recorder on a live server: mvdrecord, the relay stream over TCP
-// ge:keywords mvd2 mvdrecord mvdstop mvdstuff gtv relay-stream tcp sv_mvd_enable addgtvhost
-// ge:keywords qtv_password
+// ge:keywords mvd2 mvdrecord mvdstop mvdstuff gtv relay-stream tcp sv_mvd addgtvhost
+// ge:keywords tv_password
 // ge:keywords addgtvban sv_mvd_password sv_mvd_bufsize sv_mvd_suspend_time sv_mvd_maxsize
 // ge:keywords sv_mvd_maxtime sv_mvd_maxmaps stream-start stream-data deflate-stream
 // ge:skill net shooter replay
@@ -76,7 +76,7 @@ constexpr uint32_t kGtfDeflate = 1, kGtfStringCmds = 2;
 constexpr size_t kGtvClientMost = 256, kGtvServerMost = 32768;
 
 struct Q2MvdConfig {
-  int enable = 0;  // sv_mvd_enable: 0 none, 1 recording, 2 the TCP stream too
+  int enable = 0;  // sv_mvd: 0 none, 1 recording, 2 the TCP stream too
   int maxclients = 8;
   int bufsize = 2;
   std::string password;
@@ -145,7 +145,7 @@ struct Q2Mvd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a serve
   std::function<int64_t()> unix_time;           // the access lists' clock (null: 0)
 };
 
-// The TCP listener opened at `bind` when `sv_mvd_enable` is 2 or more; false (and the console's
+// The TCP listener opened at `bind` when `sv_mvd` is 2 or more; false (and the console's
 // line) when the OS refuses it, `enable` then 1.
 bool q2_mvd_listen(Q2Mvd& m, const ge::net::Address& bind);
 // Accepts, reads and answers the viewers, drops the silent and drains the dropped (`now` s).

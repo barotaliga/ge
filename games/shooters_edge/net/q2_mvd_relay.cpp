@@ -85,7 +85,7 @@ void send(Q2GtvConn& c, uint8_t op, const std::vector<uint8_t>& payload, double 
   c.sent = now;
 }
 
-// The frames the channel waits for before playing at first: `mvd_wait_delay` in frames.
+// The frames the channel waits for before playing at first: `tv_waitdelay` in frames.
 int wait_frames(const Q2Relay& r) { return std::max(0, r.cfg.wait_delay) * 10; }
 
 void destroy_channel(Q2Relay& r, int id, const std::string& why);

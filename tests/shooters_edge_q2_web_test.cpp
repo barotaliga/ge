@@ -1,5 +1,5 @@
 // games/shooters_edge/net/q2_client.hpp and q2_net_server.hpp: Quake II's downloads from a web
-// address. The server names one (sv_downloadserver) and the client fetches there, falling back to
+// address. The server names one (sv_download_server) and the client fetches there, falling back to
 // the channel; the server's own HTTPS files (sv_http_port) are trusted by the certificate digest
 // its answer to `connect` names (` dlpin=`).
 //
@@ -24,7 +24,7 @@ using q2_rig::rig;
 using q2_rig::run;
 
 TEST(a_client_fetches_from_the_server_web_address_and_falls_back_to_the_channel) {
-  // The server names a web address (sv_downloadserver). The web holds the map: the client fetches
+  // The server names a web address (sv_download_server). The web holds the map: the client fetches
   // it there, says so, and tells the server `download http`; a skin the web lacks (404) is left
   // lacking. A second client's own repository (cl_http_url) lacks the map: HTTP turns off
   // and the map comes over the game's channel. Both play on.
