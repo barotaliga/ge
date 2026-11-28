@@ -144,8 +144,38 @@ void Console::note_created(std::string_view name, const Origin& where) {
 
 // ---- the buffer ----
 
+std::string Console::without_gone_settings(std::string_view text, const Origin& where) {
+  if (!text.starts_with(kOldSavedHeader)) return std::string(text);
+  std::string out, gone;
+  int dropped = 0;
+  for (size_t at = 0; at < text.size();) {
+    size_t end = text.find('\n', at);
+    if (end == std::string_view::npos) end = text.size();
+    const std::string_view line = text.substr(at, end - at);
+    at = end + 1;
+    std::vector<std::string> w = tokenize(line);
+    std::string scope, base;
+    if (w.size() >= 2 && lower(w[0]) == "seta" && cvars_.find(w[1]) == nullptr &&
+        cvars_.synonym(w[1]) == nullptr && !cvars_.split_scoped(w[1], scope, base)) {
+      gone.append(gone.empty() ? "" : ", ").append(lower(w[1]));
+      ++dropped;
+      out += "\n";  // the line kept as an empty one, so later lines keep their numbers
+      continue;
+    }
+    out.append(line).append("\n");
+  }
+  if (dropped > 0)
+    print(where.file + ": " + std::to_string(dropped) +
+          (dropped == 1 ? " setting the game no longer has was"
+                        : " settings the game no longer has were") +
+          " left out: " + gone + ".");
+  return out;
+}
+
 void Console::append(std::string_view text, Source source, const Origin& where) {
-  for (Line& l : split_commands(text)) {
+  const std::string kept =
+      where.file.empty() ? std::string(text) : without_gone_settings(text, where);
+  for (Line& l : split_commands(kept)) {
     Origin o = where;
     if (!o.file.empty()) o.line = where.line + l.line - 1;
     buffer_.push_back({std::move(l.text), source, std::move(o), 0, {}});
@@ -527,7 +557,8 @@ bool Console::exec_file(std::string_view name, Source source, const Origin& from
     if (read_file(own, mine))
       queue_front(mine, source, Origin{own, 1}, current_depth_ + 1, own, true);
   }
-  queue_front(text, source, Origin{file, 1}, current_depth_ + 1, file, true);
+  queue_front(without_gone_settings(text, Origin{file, 1}), source, Origin{file, 1},
+              current_depth_ + 1, file, true);
   return true;
 }
 

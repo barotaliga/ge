@@ -23,17 +23,17 @@ optional ran
 "bits" is "5" (default "")
 wrote config.cfg
 --- config.cfg as saved
-// written by cfg_save: every archived cvar, alias and bind
+// written by cfg_save: binds, aliases, settings by name, the player's own with seta
 unbindall
 alias count "inc rounds; if ($rounds < 3) then count"
 alias forever "forever"
 alias pick "if ('$1' =~ '^(rl|rocket)$') then impulse 7 else if ('$1' == 'lg') then impulse 8 else echo no weapon $1"
-seta cl_rollangle "2"
-seta crosshair "1"
-seta fov "90"
-seta m_pitch "0.022"
-seta r_viewmodel "1"
-seta sensitivity "3"
-seta volume "0.7"
-seta name "player"
-seta team ""
+cl_rollangle "2"
+crosshair "1"
+fov "90"
+m_pitch "0.022"
+r_viewmodel "1"
+sensitivity "3"
+volume "0.7"
+name "player"
+team ""

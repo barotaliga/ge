@@ -235,7 +235,7 @@ TEST(a_games_own_value_stands_over_the_common_one_in_a_config_in_any_order) {
   CHECK(c.cvars().find("gamma")->common == "0.5");
   CHECK(c.cvars().find("sensitivity")->value == "3");  // another game's: kept for it
   const std::string text = c.save_text();
-  CHECK_MSG(text.find("seta gamma \"0.5\"") != std::string::npos, text);
+  CHECK_MSG(text.find("\ngamma \"0.5\"") != std::string::npos, text);
   CHECK(text.find("seta second:gamma \"0.9\"") != std::string::npos);
   CHECK(text.find("seta first:sensitivity \"7\"") != std::string::npos);
   CHECK(c.save_text({.scopes = [](std::string_view s) {
@@ -289,7 +289,7 @@ TEST(a_named_save_under_a_game_is_a_pair_and_exec_reads_both) {
   std::string common;
   std::string own;
   CHECK(c.read_file("empezar.cfg", common) && c.read_file("empezar.baseq2.cfg", own));
-  CHECK_MSG(common.find("seta gamma \"1.1\"") != std::string::npos &&
+  CHECK_MSG(common.find("\ngamma \"1.1\"") != std::string::npos &&
                 common.find("first:gamma") != std::string::npos &&
                 common.find("baseq2:gamma") == std::string::npos,
             common);

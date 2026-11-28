@@ -289,7 +289,7 @@ TEST(cfg_save_keeps_the_players_value_under_a_meta) {
   c.cvars().find("cl_fov")->explicit_set = false;  // as a fresh start would have it
   c.execute("cl_comp 1");
   CHECK(c.cvars().find("cl_fov")->value == "120");
-  CHECK_MSG(c.save_text().find("seta cl_fov \"90\"\n") != std::string::npos, c.save_text());
+  CHECK_MSG(c.save_text().find("\ncl_fov \"90\"\n") != std::string::npos, c.save_text());
 }
 
 TEST(a_tap_sees_every_line_printed_and_the_sink_still_gets_it) {
