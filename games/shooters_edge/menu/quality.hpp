@@ -4,7 +4,7 @@
 // - LEVEL 0 is the classic look: the packs as they are, every classic-enhance switch off. LEVEL 9
 //   is the picture as it ships, every default (a fresh config reads 9). LEVEL 10 adds what the
 //   defaults leave out for its cost: every map light throwing the figures' shadows.
-// - EACH STEP DOWN is about the same gain in frame rate (a fifth), by the measured price of each
+// - EACH STEP DOWN is about the same gain in frame rate (a sixth), by the measured price of each
 //   setting (docs/perf.md, the `se-timedemo` lab), and each is a change a player sees: the soft
 //   shadows with the mirrored water and the far land, the contact shade, the cloud and the
 //   reflections, the shadows, water and sky; under 5 the picture is drawn at half the window's

@@ -1,6 +1,6 @@
 // Shooter's Edge's picture quality: the table, a column a level.
 //
-// The levels are spaced for an even step in frame rate: each about a fifth faster than the one
+// The levels are spaced for an even step in frame rate: each about a sixth faster than the one
 // above, by the M3 Max's GPU span at 2560x1440 on dm3 (the `se-timedemo` lab's --price-cvars,
 // docs/perf.md). The picture's size (r_scale 1, 0.5, 0.25) is the steepest lever, so the levels
 // under 5 draw at half or a quarter of the window and buy back what they can at that size; 5 is
@@ -23,10 +23,10 @@
 //     caustics and shafts under it, the far land: every default.
 //  10 every map light throwing the figures' shadows (r_fill_shadows).
 //
-// Measured (the span, ms; 56bd669c7's levels, which had 4 and 5 apart): 9 6.54, 8 5.68, 7 4.87,
-// 6 4.15, 5 3.67, 1 1.33, 0 1.14. Under about 2 ms a frame the CPU and the present decide the
-// frame rate more than the GPU: the classic look at 0 draws on the GPU in less than 1 but its
-// frame took longer (1.49 ms against 1.12).
+// Measured (the span, ms): 10 6.84, 9 6.56, 8 5.71, 7 4.86, 6 4.15, 5 3.59, 4 3.11, 3 2.55,
+// 2 1.81, 1 1.32, 0 1.14: from 9 to 3 each step 13 to 18% less. Under about 2 ms a frame the CPU
+// and the present decide the frame rate more than the GPU: the classic look at 0 draws on the GPU
+// in less than 1 but its frame took longer (1.56 ms against 1.13).
 //
 // ge:summary Shooter's Edge's picture quality: the table of the eleven levels, the command
 // ge:keywords quality r_quality quality_table add_quality preset-table
