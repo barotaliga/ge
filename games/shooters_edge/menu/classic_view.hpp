@@ -155,6 +155,10 @@ ClassicLayout classic_screen(const ClassicArt& art, int width, int height);
 // A screen `tall` classic px high (its 320 x 200 middle drawn on) at `want` screen px a classic
 // px, or with `want` 0 at `share` of the largest whole number that fits (rounded, at least 1).
 ClassicLayout classic_screen(int width, int height, float tall, float want, float share);
+// The 320 x 200 screen at `want` screen px a classic px (0: the largest whole number that fits)
+// centred across and standing on the screen's bottom edge, where the HUD draws its status bar:
+// the score strip's row 176 covers that bar's row on any window's shape.
+ClassicLayout classic_screen_on_foot(int width, int height, float want);
 // Quake II's banner for a page (`m_banner_options`), or empty.
 std::string_view banner_of(std::string_view page);
 // A page's title written on a banner of Quake II's (plate_letters.hpp), centred on the 320 px

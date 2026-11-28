@@ -458,9 +458,18 @@ inline FxState fx_state_for(const PlaceNames* places) {
 }
 
 // One frame's effects for the world pass.
+// A ROUND INTO A LIQUID: where a shot's line went through the surface of water, slime or lava
+// (engine m) and which (`lava`, `slime`, else water). The world's liquids ring and crater there
+// (world_extras.hpp's `shot_extras`).
+struct LiquidHit {
+  double at[3] = {0, 0, 0};
+  bool lava = false, slime = false;
+};
+
 struct FxFrame {
   effects::Particles births;
-  std::vector<uint8_t> areas;  // the areas the world draws (FxScene::areas); empty, all
+  std::vector<LiquidHit> liquid_hits;  // this frame's rounds into a liquid
+  std::vector<uint8_t> areas;          // the areas the world draws (FxScene::areas); empty, all
   // Each light style's pattern the world plays (FxScene::light_styles); "" steady.
   std::array<std::string, kDemoLightStyles> light_styles;
   std::vector<effects::Light> lights;
@@ -569,6 +578,7 @@ struct FxScene {
   std::vector<Body> bodies;  // the players: entity, place, alive
   std::function<Placed(int)> placed_of;  // a player as placed (empty Placed: not known)
   std::function<float(int)> health_of;   // an entity's health (a wound healed by a respawn)
+  std::function<bool(int)> corpse_of;    // a dead body lying (its rules' deadflag): shots meet it
   // The local player (`own` 0: none, as in a demo's free view).
   int own = 0;
   PlayerState me;
@@ -590,6 +600,29 @@ struct FxScene {
 // painted on the faces near; `floor_y` (world m) under it.
 void bleed_fx(const FxScene& l, FxState& s, const Effect& e, const double p[3],
               const sh::Vec3f& eye_map, double floor_y, double t, FxFrame& out);
+// The floor what a wall's hit at `at` knocks loose comes down on (world y, m): the lowest met
+// straight down at points out along the face's normal `out` (map units) as far as the debris
+// flies, not the ledge under the hole (client/world_fx_shot.cpp).
+double wall_floor_under(const LoadedMap& m, const sh::Vec3f& at, const sh::Vec3f& out,
+                        const sh::Vec3f& shooter);
+// A round of the viewer's from `eye_map` to its hit `at` (map units) that went into a liquid on
+// its way: a splash's drops at the surface into `out.births` (water's) and the place into
+// `out.liquid_hits` for the world's liquids (client/world_fx_shot.cpp).
+void shot_into_liquid(FxState& s, const ge::brush::Map& map, const sh::Vec3f& eye_map,
+                      const sh::Vec3f& at, FxFrame& out);
+// A shot's hit at `at` (map units) that lies on the viewer's own aim from `eye_map`: his round.
+bool own_aim_at(const FxScene& l, const sh::Vec3f& eye_map, const sh::Vec3f& at);
+// A DEAD BODY STRUCK: the rules let a round pass through a corpse (it is no longer solid), so the
+// wall behind it takes the hit; drawn, the round stops in the body. The first point (map units,
+// into `at`) where the line from `from` to `to` crosses the skin of a body `l.corpse_of` names,
+// short of `to`; false when it crosses none.
+bool corpse_crossed(FxState& s, const FxScene& l, const sh::Vec3f& from, const sh::Vec3f& to,
+                    double t, sh::Vec3f& at);
+// A shot's hit `e` (an impact or a spike) the viewer fired from `eye_map` through a dead body:
+// into `blood`, the blood message the body bleeds where the round met it
+// (client/world_fx_shot.cpp).
+bool corpse_struck(const FxScene& l, FxState& s, const sh::Vec3f& eye_map, const Effect& e,
+                   double t, Effect& blood);
 // A blast at `boom` (map units): every living player within reach of it bleeds away from it.
 void blast_blood(const FxScene& l, FxState& s, const sh::Vec3f& boom, double t, FxFrame& out);
 // A wound where a round struck `at` (map units; `p` the same in the world) on the body nearest

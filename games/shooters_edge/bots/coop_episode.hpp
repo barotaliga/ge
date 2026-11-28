@@ -74,6 +74,8 @@ struct EpisodeOptions {
   // (`beside`) the helpers leave what heals to him when he needs it more (party.hpp
   // `party_leave_items`); off: they take it as a bot alone does (the lab's before)
   bool share_heals = true;
+  // A helper stranded far from everyone asks for a new start (party_stranded); false: as before.
+  bool unstick = true;
   sb::AimSkill leader = sb::AimSkill::expert;
   int skill = 1;  // the campaign's `skill`
   uint32_t seed = 1;
@@ -140,6 +142,7 @@ struct EpisodeMap {
   // left an item to him.
   double helper_heal_needed = 0, helper_armour_needed = 0, leader_healed = 0;
   int64_t helper_left_items = 0;
+  int64_t helper_strand_kills = 0;  // new starts a stranded helper asked for (party_stranded)
   int leader_deaths = 0, mate_deaths = 0;
   double near_share = 0;  // the companions' share of the time within kEscortFar of him
   float farthest = 0;

@@ -1251,6 +1251,8 @@ void listen_frame(Listen& l, sh::MoveCmd cmd) {
       ps.clear();
       ps.push_back(p);
       party_packets(*l.party, *l.server, cmd.msec, ps);
+      for (const int slot : l.party->stranded)  // a helper stuck: a new start (party.hpp)
+        l.campaign_host->server.client_command(slot, "kill");
       sent = ps.data();
       count = static_cast<int>(ps.size());
     }

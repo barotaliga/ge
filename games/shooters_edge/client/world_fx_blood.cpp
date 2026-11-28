@@ -53,6 +53,7 @@ namespace {
 
 constexpr float kNailReachU = 48;    // a nail this near the wound a frame ago drove it
 constexpr float kAimMissU = 40;      // a hit this far off a player's aim line is not his
+constexpr float kOwnSpread = 0.12f;  // and the share of the range a pellet's spread adds to it
 constexpr float kBladeReachU = 80;   // a striker this near cut it
 constexpr float kBlastBleedU = 160;  // a player this near a blast bleeds
 constexpr float kChestU = 8;         // a body's middle over its origin
@@ -108,6 +109,19 @@ sh::Vec3f facing(float pitch, float yaw) {
           static_cast<float>(cp * ge::core::libm::sin(y)),
           static_cast<float>(-ge::core::libm::sin(p))};
 }
+
+}  // namespace
+
+bool own_aim_at(const FxScene& l, const sh::Vec3f& eye_map, const sh::Vec3f& at) {
+  if (l.own == 0) return false;
+  const float dx = at.x - eye_map.x, dy = at.y - eye_map.y, dz = at.z - eye_map.z;
+  // A pellet's spread widens with the range: the aim's miss allowed grows with it.
+  const float reach = std::max(kAimMissU, kOwnSpread * std::sqrt(dx * dx + dy * dy + dz * dz));
+  const float miss = off_aim(eye_map, facing(l.me.v_angle.x, l.me.v_angle.y), at);
+  return miss >= 0 && miss < reach;
+}
+
+namespace {
 
 struct BloodBlow {
   fx::BloodBy by = fx::BloodBy::any;
