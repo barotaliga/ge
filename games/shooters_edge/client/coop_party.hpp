@@ -65,7 +65,8 @@ struct Party {
   uint32_t seed = 1;
   int named = 0;                    // companions ever seated (their names count up)
   std::vector<sh::Packet> packets;  // a frame's, the player's first (reused)
-  sb::PartyRound round;  // the helpers' people and split this frame (shooterbots/party.hpp)
+  std::vector<int> stranded;  // a frame's helpers (slots) stuck where nothing leads out: `kill`
+  sb::PartyRound round;       // the helpers' people and split this frame (shooterbots/party.hpp)
 };
 
 // How many companions are seated.

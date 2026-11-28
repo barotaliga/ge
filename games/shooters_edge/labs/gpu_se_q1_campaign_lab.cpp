@@ -469,6 +469,7 @@ void run(gl::Lab& lab) {
       o.partners.assign(static_cast<size_t>(size) - 1, sb::AimSkill::expert);
       o.beside = beside;
       o.share_heals = lab.arg("share") != "0";
+      o.unstick = lab.arg("unstick") != "0";
       // Each leg and each map's result said as it happens (stderr, flushed): a run that dies
       // part way still names the map it died on and what the maps before it scored.
       std::fprintf(stderr, "se-q1-campaign: playing from %s (party of %d)\n", leg.first.c_str(),
@@ -582,11 +583,12 @@ void run(gl::Lab& lab) {
     lab.table(ct);
   }
   if (beside) {
-    gl::LabTable h{"helpers beside the leader (a person's stand-in)",
-                   {"map", "bots", "exit s", "kills: his/helpers'", "near share", "farthest",
-                    "back to him", "gave way", "exits turned", "deaths: his/helpers'",
-                    "healed: his/helpers' in his need", "armour in his need", "left to him"},
-                   {}};
+    gl::LabTable h{
+        "helpers beside the leader (a person's stand-in)",
+        {"map", "bots", "exit s", "kills: his/helpers'", "near share", "farthest", "back to him",
+         "gave way", "exits turned", "deaths: his/helpers'", "healed: his/helpers' in his need",
+         "armour in his need", "left to him", "stranded"},
+        {}};
     for (size_t i = 0; i < maps.size(); i++) {
       const fb::EpisodeMap& m = maps[i];
       h.rows.push_back(
@@ -597,7 +599,8 @@ void run(gl::Lab& lab) {
            std::to_string(m.helper_exits_turned),
            std::to_string(m.leader_deaths) + "/" + std::to_string(m.mate_deaths),
            to_fixed(m.leader_healed, 0) + "/" + to_fixed(m.helper_heal_needed, 0),
-           to_fixed(m.helper_armour_needed, 0), std::to_string(m.helper_left_items)});
+           to_fixed(m.helper_armour_needed, 0), std::to_string(m.helper_left_items),
+           std::to_string(m.helper_strand_kills)});
     }
     lab.table(h);
   }
@@ -695,6 +698,9 @@ const gl::LabSpec kSpec{
         {"share", "1",
          "with --beside=1, 0: the helpers take health and armour as a bot alone does, not leaving "
          "it to him when he needs it more (the before of party.hpp `party_leave_items`)"},
+        {"unstick", "1",
+         "with --beside=1, 0: a helper stranded far from everyone stays where he is, never asking "
+         "for a new start (the before of party.hpp `party_stranded`)"},
     },
     "--map-seconds=60",
     run,

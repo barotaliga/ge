@@ -33,7 +33,7 @@
 // ge:keywords party co-op coop split share route mates mates_steps mates_prey mates_help leash
 // ge:keywords humans support campaign 100-percent party_share divide-work walk route-cost
 // ge:keywords helper hosted party_stay party_work exit_held share-health leave-items
-// ge:keywords party_leave_items left_to_people hurt-person armour
+// ge:keywords party_leave_items left_to_people hurt-person armour stranded kill respawn unstuck
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_party_test.cpp
 #pragma once
@@ -53,12 +53,14 @@
 namespace ge::shooterbots {
 
 constexpr float kPartyKeep = 64;  // a stop a bot is nearer by less than this stays its holder's
-constexpr double kPartyKeep_s = 0.25;  // the same by the walk, s
-constexpr float kPartyRun = 320;       // units a second: a straight distance as a walk's time
-constexpr float kPartyLeash = 768;     // a hosted co-op game's leash round the people, units
-constexpr float kPartyNear = 160;      // a bot sent back to the people stops this near one
-constexpr float kPartyClear = 72;      // nearer a person than this a bot steps away from him
-constexpr float kPartyOwnNeed = 40;    // at or under this health a bot heals beside a hurt person
+constexpr double kPartyKeep_s = 0.25;     // the same by the walk, s
+constexpr float kPartyRun = 320;          // units a second: a straight distance as a walk's time
+constexpr float kPartyLeash = 768;        // a hosted co-op game's leash round the people, units
+constexpr float kPartyNear = 160;         // a bot sent back to the people stops this near one
+constexpr float kPartyClear = 72;         // nearer a person than this a bot steps away from him
+constexpr double kPartyStranded_s = 20;   // no way to his goal this long, far from all: stranded
+constexpr double kPartyKillEvery_s = 60;  // and asks for a new start at most this often
+constexpr float kPartyOwnNeed = 40;  // at or under this health a bot heals beside a hurt person
 
 struct PartyMember {
   WayThrough* way = nullptr;
@@ -126,6 +128,20 @@ struct PartyHealTally {
 void party_heal_tally(PartyHealTally& t, std::span<const PartyHeld> before,
                       std::span<const PartyHeld> after);
 
+// STRANDED: a member who has stood with no route to his goal (his pilot idle, the goal elsewhere)
+// for kPartyStranded_s and is further than kPartyNear from every person is stuck where nothing
+// leads out (e1m2: a helper on a ledge at 866,282,320 stood there the last 357 s of the map). As a
+// person in co-op does, he asks for a new start (`kill`: back at a start, the game's own rules for
+// a player's death, Quake's level-start gear or Quake II's), at most once each kPartyKillEvery_s.
+// True on the frame he asks; the host sends the command.
+struct PartyStrand {
+  double since = -1;    // standing with no route since (-1: moving)
+  double asked = -1e9;  // when he last asked
+  int64_t kills = 0;    // times he asked
+};
+bool party_stranded(PartyStrand& st, const Fighter& f, const MapNav& nav, const BotView& s, int me,
+                    double t, const PartyOptions& opt);
+
 // A PARTY MEMBER BESIDE PEOPLE (a "helper" in a hosted co-op game): a fighter playing the map's
 // way through (`complete`) as one of a party leashed to the people, with what the way bot's
 // command needs after its own.
@@ -136,6 +152,7 @@ struct PartyWork {
   int64_t exits_turned = 0;  // commands turned back from an exit
   int64_t gave_way = 0;      // commands he stepped away from a person
   int64_t left_items = 0;    // plans that left an item to a person who needed it more
+  PartyStrand strand;        // stuck with no way out (party_stranded)
 };
 // The fighter `f` (set up by `fighter_init` on `nav`) made a party member for `spec`'s map.
 void party_work_init(PartyWork& w, Fighter& f, const MapNav& nav, const BotView& s,

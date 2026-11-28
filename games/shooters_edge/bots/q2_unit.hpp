@@ -72,6 +72,8 @@ struct UnitOptions {
   // (`beside`) the helpers leave what heals to him when he needs it more (party.hpp
   // `party_leave_items`); off: they take it as a bot alone does (the lab's before)
   bool share_heals = true;
+  // A helper stranded far from everyone asks for a new start (party_stranded); false: as before.
+  bool unstick = true;
   // GEAR ON ARRIVAL (arrival_gear.hpp): the maps a playthrough plays before `first`, in order.
   // Each one's pickups are taken and its monsters paid for out of the ammunition on a scratch
   // server, and he enters `first` with that body. Empty: the new game's.
@@ -114,6 +116,7 @@ struct UnitMap {
   // use it, and the plans a helper left an item to him.
   double leader_healed = 0, helper_heal_needed = 0, helper_armour_needed = 0;
   int64_t helper_left_items = 0;
+  int64_t helper_strand_kills = 0;  // new starts a stranded helper asked for (party_stranded)
 };
 
 struct UnitReport {

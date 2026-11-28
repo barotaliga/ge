@@ -200,6 +200,29 @@ bool party_stay(Fighter& f, const MapNav& nav, const BotView& s, int me, const P
   return f.objective >= 0;
 }
 
+bool party_stranded(PartyStrand& st, const Fighter& f, const MapNav& nav, const BotView& s, int me,
+                    double t, const PartyOptions& opt) {
+  const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
+  const sb::Pilot& pp = f.bot.pilot.pilot;
+  const NavGraph& g = nav.graph;
+  bool stuck =
+      e.health > 0 && pp.mode == sb::PilotMode::idle && pp.route.size() < 2 && f.objective >= 0 &&
+      static_cast<size_t>(f.objective) < g.nodes.size() &&
+      dist2(g.nodes[static_cast<size_t>(f.objective)].origin, e.origin) > kPartyNear * kPartyNear;
+  for (const sh::Vec3f& h : opt.humans)
+    stuck = stuck && dist2(h, e.origin) > kPartyNear * kPartyNear;
+  if (!stuck) {
+    st.since = -1;
+    return false;
+  }
+  if (st.since < 0) st.since = t;
+  if (t - st.since < kPartyStranded_s || t - st.asked < kPartyKillEvery_s) return false;
+  st.asked = t;
+  st.since = -1;
+  st.kills++;
+  return true;
+}
+
 bool party_give_way(const BotView& s, int me, const std::vector<sh::Vec3f>& humans,
                     sh::MoveCmd& cmd) {
   const sh::Vec3f self = s.sv.edicts[static_cast<size_t>(me)].origin;
