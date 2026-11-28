@@ -14,13 +14,21 @@
 //     }
 //   at the server's stop: match_record_stop(m, server), then write and close as finished
 //
+// A CLAN FIGHT KEPT TOGETHER (`series_keep`): a match finished with the same line-up as the one
+// before it (the same sides, each with the same players: `match_lineup` of the game's match
+// report), begun within `kSeriesGapUs` of that one's end, joins it in one demo series
+// (engine/replay/series.hpp): the second match turns the two files into `<first>.geds` and every
+// later one is added to it, the loose `.ged` files removed once the series holds them. Another
+// line-up starts afresh. With `sv_autorecord 2` every match stays a file of its own.
+//
 // THE FILE'S NAME says the map and when the match began, in the server's own clock's words a person
 // can sort: `<map>-<YYYYMMDD>-<HHMMSS>.ged` (`match_record_name`), under the game folder's
 // `demos/`.
 //
 // ge:summary Every match recorded by itself: a recording from the match's start to its end
 // ge:keywords autorecord sv_autorecord match-record per-match recording phase-events demos
-// ge:keywords match_record_frame match_record_name record-each-match
+// ge:keywords match_record_frame match_record_name record-each-match series_keep match_lineup
+// ge:keywords clan-fight demo-series geds line-up
 // ge:skill replay net
 // ge:test tests/server_autorecord_test.cpp
 #pragma once
@@ -28,6 +36,7 @@
 #include <cstdint>
 #include <string>
 
+#include "net/report.hpp"
 #include "server/record.hpp"
 #include "server/server.hpp"
 
@@ -53,5 +62,29 @@ MatchRecord match_record_frame(MatchRecorder& m, const Server& s, std::string& e
 bool match_record_stop(MatchRecorder& m, const Server& s);
 // `<map>-<YYYYMMDD>-<HHMMSS>.ged` for a match on `map` begun at `unix_s` (UTC).
 std::string match_record_name(const std::string& map, int64_t unix_s);
+
+// The line-up a match report names: each side's players, sorted, the sides sorted, as text
+// ("blue: ann, bob | red: cid, dan"; a match without teams: "ann, bob"); "" with no players.
+std::string match_lineup(const net::MatchReport& r);
+// The series' title for a line-up's report: its sides' names, or its players', with " vs ".
+std::string match_lineup_title(const net::MatchReport& r);
+
+inline constexpr int64_t kSeriesGapUs = int64_t{30} * 60 * 1000000;  // a match's end to the next's
+
+struct SeriesKeeper {
+  std::string lineup;  // the last match's ("": none kept)
+  std::string title;
+  std::string loose;   // its file while it is alone
+  std::string series;  // the series' file once there are two ("": none yet)
+  int64_t ended_us = 0;
+  int entries = 0;
+};
+
+// The match just finished, its file at `ged_path`, its line-up `lineup` and its title, ended at
+// `now_us`: joined to the last match's series when the line-ups match within the gap, else kept
+// as the first of a new one. `said` is the line to print ("" for none); false with `error` when a
+// file could not be read or written (the loose files are then left as they were).
+bool series_keep(SeriesKeeper& k, const std::string& ged_path, const std::string& lineup,
+                 const std::string& title, int64_t now_us, std::string& said, std::string& error);
 
 }  // namespace ge::server
