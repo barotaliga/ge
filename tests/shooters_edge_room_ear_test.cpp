@@ -84,7 +84,7 @@ TEST(under_water_the_mix_is_muffled_once_and_dry_again_out_of_it) {
   bound.on = true;
   cl::add_under_cvars(c, bound);
   CHECK(!bound.on && bound.treble == 0.25);  // the classic layer's: off
-  c.execute("s_underwater 1; s_underwater_gain_hf 0.5");
+  c.execute("s_underwater 1; s_underwater_treble 0.5");
   CHECK(bound.on && bound.treble == 0.5);
   // s_hrtf: 1 is the device's choice, which names no headphones (off); 2 the two ears.
   CHECK(bound.hrtf == 0 && !cl::hrtf_on(bound));

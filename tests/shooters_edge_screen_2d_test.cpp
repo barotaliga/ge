@@ -2,8 +2,8 @@
 // the cvars and Quake's spelling, the graph fed by the real time, the HUD drawn as scr_draw2d
 // asks, and the values kept when another game is loaded.
 //
-// ge:summary Tests the shared scr_draw2d and timegraph cvars, the graph and the HUD's 2D switch
-// ge:keywords scr_draw2d timegraph r_timegraph debuggraph graphheight draw_hud_2d
+// ge:summary Tests the shared scr_draw2d and scr_timegraph cvars, the graph and the HUD's 2D switch
+// ge:keywords scr_draw2d scr_timegraph r_timegraph scr_debuggraph scr_debuggraph_height draw_hud_2d
 // ge:skill ui
 #include "shooters_edge/client/screen_2d.hpp"
 
@@ -20,7 +20,9 @@ TEST(the_cvars_are_registered_with_their_defaults_and_quakes_spelling) {
   s.draw2d = 0;
   cl::add_screen_2d_cvars(c.cvars(), s);
   CHECK(s.draw2d == 2 && !s.time_graph && !s.debug_graph && s.graph_height == 32);
-  c.execute("scr_draw2d 3; r_timegraph 1; graphheight 20; graphscale 0.5; graphshift 4");
+  c.execute(
+      "scr_draw2d 3; r_timegraph 1; scr_debuggraph_height 20; scr_debuggraph_scale 0.5; "
+      "scr_debuggraph_shift 4");
   CHECK(s.draw2d == 3 && s.time_graph && s.graph_height == 20);
   CHECK(s.graph_scale == 0.5 && s.graph_shift == 4);
   c.execute("scr_draw2d 9");  // past its top: held to 3

@@ -5,12 +5,12 @@
 //   line to everyone (`name: `) is the first kind, a team line (`(name): `) the second, a
 //   spectator's line (a speaker watching, or `[SPEC] name: `) the spectators', and any other
 //   chat-level line (no speaker known, a TV viewer's) the other kind.
-// - **The sound** (`s_chat_custom`: 0 none, 1 every kind, 2 team lines only): each kind's file
-//   (`s_mm1_file`, `s_mm2_file`, `s_spec_file`, `s_otherchat_file`, under the game's `sound/`,
-//   `misc/talk.wav` each) at its volume (`s_mm1_volume` ... 0..1, 1 each; 0 plays nothing), heard
-//   everywhere from your own place. A player at play hears `misc/talk.wav` for a speaker known
-//   whatever the files say (only the volumes are his); watching, every file is his. Your own lines
-//   sound too.
+// - **The sound** (`s_chat`: 0 none, 1 every kind, 2 team lines only): each kind's file
+//   (`s_chat_all`, `s_chat_team`, `s_chat_spec`, `s_chat_other`, under the game's `sound/`,
+//   `misc/talk.wav` each) at its volume (`s_chat_all_volume` ... 0..1, 1 each; 0 plays nothing),
+//   heard everywhere from your own place. A player at play hears `misc/talk.wav` for a speaker
+//   known whatever the files say (only the volumes are his); watching, every file is his. Your own
+//   lines sound too.
 // - **Hidden** (`msg_filter`, a sum: 1 the first kind and the spectators', 2 team lines): gone
 //   before they are shown.
 // - **The time** (`con_timestamps`): 1 the local hour and minute before every chat line, the hour
@@ -23,7 +23,7 @@
 //   0 keeps chat lines out of the HUD's notify feed (the console still has them); `cl_chat_filter`
 //   1 cuts a chat line at its first newline and drops its unprintable characters. Quake II's own
 //   `cl_chat_sound` (0 none, 1 `misc/talk.wav`, 2 `misc/talk1.wav`, or a sound's name) rules the
-//   sound while it is loaded, over `s_chat_custom` and the kinds' files.
+//   sound while it is loaded, over `s_chat` and the kinds' files.
 // - **The chat HUD** (`scr_chathud`: 0 off, 1 the plain colour, 2 the alternate green): the last
 //   `scr_chathud_lines` chat lines (4, at most 32) in a feed of their own at the screen's lower
 //   left (the HUD's `chat` element, placed by its `hud_chat_*` settings), each fading over the
@@ -38,8 +38,8 @@
 //   <match>` takes one away, `untrigger all` every one. Never while watching through a relay.
 //
 // ge:summary A chat line's sound, filter, time stamp and mark on a classic server joined
-// ge:keywords chat-sound s_chat_custom s_mm1_file s_mm2_file s_spec_file s_otherchat_file
-// ge:keywords s_mm1_volume msg_filter con_timestamps con_highlight con_highlight_mark talk-wav
+// ge:keywords chat-sound s_chat s_chat_all s_chat_team s_chat_spec s_chat_other
+// ge:keywords s_chat_all_volume msg_filter con_timestamps con_highlight con_highlight_mark talk-wav
 // ge:keywords cl_chatsound chat_line_extras cl_chat_notify cl_chat_filter cl_chat_sound
 // ge:keywords followip trigger untrigger cl_nofake tp_soundtrigger cl_queries f_version f_server
 // ge:keywords version-query msg_trigger lastip sound-trigger fake-name chat_line_teamplay
@@ -65,7 +65,7 @@ namespace shooters_edge::client {
 inline constexpr int kChatFirst = 0, kChatTeam = 1, kChatSpec = 2, kChatOther = 3, kChatKinds = 4;
 
 struct ChatExtras {
-  int sound = 1;  // s_chat_custom
+  int sound = 1;  // s_chat
   std::array<std::string, kChatKinds> file{"misc/talk.wav", "misc/talk.wav", "misc/talk.wav",
                                            "misc/talk.wav"};
   std::array<float, kChatKinds> volume{1, 1, 1, 1};
@@ -75,7 +75,7 @@ struct ChatExtras {
   std::string mark;    // con_highlight_mark
   int notify = 1;      // cl_chat_notify
   int strip = 0;       // cl_chat_filter
-  // Quake II's own cl_chat_sound while it is loaded; "": s_chat_custom and the files rule.
+  // Quake II's own cl_chat_sound while it is loaded; "": s_chat and the files rule.
   std::string named_sound;
   int hud = 0;                         // scr_chathud
   int hud_lines = 4;                   // scr_chathud_lines
@@ -126,7 +126,7 @@ void run_triggers(ChatExtras& x, std::string_view text);
 
 // A line told the player (the console has it already) into the HUD's feeds: a chat line into
 // the chat HUD while it is on and into `notify` unless cl_chat_notify is 0; another into `notify`.
-// With `ns` (the console's con_notify, con_notifylines and con_notifytime: the HUD's feed is the
+// With `ns` (the console's con_notify, con_notify_lines and con_notify_time: the HUD's feed is the
 // window's one notify area), `notify` sized and timed by them, and none of it under con_notify 0.
 void tell_feeds(ChatExtras& x, ge::hud::Feed& notify, std::string_view line, bool chat,
                 ge::ui::Color ink, double at,

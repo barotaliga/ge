@@ -11,7 +11,7 @@
 //   overhead lets a little down into a courtyard. A pool in a closed hall gets none of the wind:
 //   only the room's faint stir and the chop the game asks for (`LiquidRows::chop`: the rings of
 //   whoever swims in it, turned back off its walls) move it.
-// - THE WIND (`liquid_world`'s `wind`, `from`: the weather's sv_wind and sv_winddir) times each
+// - THE WIND (`liquid_world`'s `wind`, `from`: the weather's sv_wind and sv_wind_dir) times each
 //   pool's share is the air its waves are grown from (water::lay_waves's own wind).
 // - THE ROOM'S LIGHT (`light_rooms`): what the map's lightmaps say the pool's bed is lit by (the
 //   light probe, plugins/brush/light_probe.hpp), floored like the walls, so the water's own colour
@@ -119,7 +119,7 @@ double pool_sunlit(const Map& map, const LiquidPatch& patch, const double sun[3]
 void light_pools_by_sun(render::Water& water, const Map& map, LiquidWorld& world,
                         const double sun[3]);
 // The bodies (at most render::kWaterBodies of water, the largest), each under its share of
-// `wind` m/s from `from` (rad: the bearing it blows from; the weather's sv_wind and sv_winddir).
+// `wind` m/s from `from` (rad: the bearing it blows from; the weather's sv_wind and sv_wind_dir).
 LiquidWorld liquid_world(const Scene& scene, const LiquidRows& rows, double wind = 3,
                          double from = 4.7);
 // The waves laid again under another wind (the weather's cvars changed), into the passes.

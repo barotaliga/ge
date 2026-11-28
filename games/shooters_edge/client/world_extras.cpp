@@ -260,7 +260,7 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, const ba::BspDraw& bsp,
     const bool shown = x.liquid_kinds[i] == ba::kLava ? on.lava : on.slime;
     x.liquids.bodies[i].hidden = !v2 || !shown;
   }
-  // The weather's wind changed (sv_wind, sv_winddir, ce_wind): the waves laid again under it.
+  // The weather's wind changed (sv_wind, sv_wind_dir, ce_wind): the waves laid again under it.
   const double wind = on.wind ? x.weather->wind : 0, from = x.weather->wind_from * kDegree;
   if (wind != x.wind || from != x.from) {
     x.wind = wind;

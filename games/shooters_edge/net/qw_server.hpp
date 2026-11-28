@@ -175,7 +175,7 @@ struct ServerConfig {
   std::vector<std::string> vip_passwords;  // sv_vippassword's words
   std::vector<int> vip_values;             // sv_vipvalues' numbers
   std::string vip_file;
-  std::string flood_msg;                // sv_floodprotmsg: what a flooder is told ("": the silence)
+  std::string flood_msg;  // sv_floodprot_msg: what a flooder is told ("": the silence)
   std::string default_name = "player";  // sv_defaultname
   int rcon_time_s = 60;                 // sv_rcontime
   int ban_mode = 1;                     // sv_banmode
@@ -184,9 +184,10 @@ struct ServerConfig {
   std::string redirect;  // sv_redirect: where a newcomer is sent when full ("!" first: everyone)
   std::string ruleset;   // sv_ruleset: the ruleset a player keeps to ("" any; server/admission)
   int vip_slots = 0;     // sv_vipslots: the players' last slots only a VIP takes (server/admission)
-  int idle_time = 0;     // sv_idletime: s of no buttons, move or chat before a drop (server/idle)
-  ge::server::SkewRule skew;   // sv_speedwindow, sv_speedwarn, sv_speedkick (server/skew.hpp)
-  ge::server::NameRule names;  // sv_namelimit, sv_shownames (server/names.hpp)
+  int idle_time = 0;  // sv_idlekick_time: s of no buttons, move or chat before a drop (server/idle)
+  ge::server::SkewRule
+      skew;  // sv_speedcheck_window, sv_speedcheck_warn, sv_speedcheck_kick (server/skew.hpp)
+  ge::server::NameRule names;                 // sv_namelimit, sv_shownames (server/names.hpp)
   ge::server::TryLimit rcon_rate{10, 1, 10};  // sv_rconrate (server/limit.hpp)
   ge::server::TryLimit password_rate;         // sv_passwordrate: wrong passwords (0: no limit)
   ge::server::StatusRule status;              // sv_status, sv_statusrate, sv_uptime (status.hpp)
@@ -196,13 +197,13 @@ struct ServerConfig {
   bool lan_rate = false;       // sv_lanrate: a LAN client held to neither (server/rate.hpp)
   int maxfps = 77;             // maxfps: the moves a second clients are told they may send
   int info_flood_count = 300;  // sv_infoflood's first word
-  int chunks_per_frame = 30;   // sv_downloadchunks
-  // sv_downloadserver: the web address (or `github:<owner>/<repo>`) a client may fetch the
+  int chunks_per_frame = 30;   // sv_download_chunks
+  // sv_download_server: the web address (or `github:<owner>/<repo>`) a client may fetch the
   // server's files from instead, said in the server info as `*dlserver` (classic/content/
   // web_downloads.hpp); "": none.
   std::string download_server;
   // The server's own web files (engine/server/web_files.hpp, sv_http_*): their settings, and once
-  // they are served the address told (`*dlserver` when sv_downloadserver is not set; `{server}`
+  // they are served the address told (`*dlserver` when sv_download_server is not set; `{server}`
   // for the host the client joined) and their certificate's digest (`*dlpin`, "": none).
   ge::server::WebFilesConfig web;
   std::string web_url, web_pin;
@@ -223,7 +224,7 @@ struct ServerConfig {
   bool allow_download = true, allow_skins = true, allow_models = true, allow_sounds = true;
   bool allow_maps = true, allow_other = false;
   int antilag = 0;                   // sv_antilag: 0 off, 1 the marked traces, 2 every line
-  bool antilag_exact = false;        // sv_antilagexact: rewind to the frame seen, with no lead
+  bool antilag_exact = false;        // sv_antilag_exact: rewind to the frame seen, with no lead
   bool antilag_projectiles = false;  // sv_antilag_projectiles: with 2, missiles in flight too
   int antilag_max_ms = 0;            // sv_antilag_max: no further back than this; 0 the history
   bool voice = false;                // offer the voice bit and relay voice
@@ -289,8 +290,8 @@ int16_t safe_strafe(StrafeGuard& g, int16_t side, int n);
 
 struct QwClient {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by subject
   ConnState state = ConnState::free;
-  ge::server::IdleWatch idle;     // sv_idletime: when he last pressed, moved or spoke
-  ge::server::SkewWatch skew;     // sv_speedwarn, sv_speedkick: his move time against ours
+  ge::server::IdleWatch idle;  // sv_idlekick_time: when he last pressed, moved or spoke
+  ge::server::SkewWatch skew;  // sv_speedcheck_warn, sv_speedcheck_kick: his move time against ours
   ge::server::NameWatch renames;  // sv_namelimit: his last renames
   gn::Address address;
   Channel ch;

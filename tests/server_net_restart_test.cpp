@@ -51,7 +51,7 @@ TEST(net_restart_opens_again_and_falls_back_to_the_last_good_port) {
   gn::close_transport(sock);
 }
 
-// `net_enable_ipv6` 2: an IPv6 socket on the same port beside the IPv4 one; a datagram from an
+// `net_ipv6` 2: an IPv6 socket on the same port beside the IPv4 one; a datagram from an
 // IPv6 peer is read through the one transport and the answer leaves by the IPv6 socket. A bad
 // `net_ip6` is said and the server runs on IPv4 alone.
 TEST(an_ipv6_socket_listens_beside_the_ipv4_one) {

@@ -60,7 +60,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                     .values = "auto: the game's own (the default); \"\": none, the title's night "
                               "sky; TEXT: these recordings, by name"},
                    &attract_);
-  con.cvars().bind({.name = "lobby_scale",
+  con.cvars().bind({.name = "menu_lobby_scale",
                     .fallback = "0",
                     .flags = ge::console::kArchive,
                     .help = "How large the lobby is drawn in the game's own look.",
@@ -69,7 +69,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                     .values = "0: by the window, a quarter smaller than the menu (the default); "
                               "1..10: that many times the game's own size"},
                    &art_.lobby_scale);
-  con.cvars().bind({.name = "scores_scale",
+  con.cvars().bind({.name = "hud_scores_scale",
                     .fallback = "0",
                     .flags = ge::console::kArchive,
                     .help = "How large the scoreboard and the level's end are drawn in the "

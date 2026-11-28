@@ -38,7 +38,7 @@ one game had and another did not is on in its own game and off in the others
 | Bodies burning in lava and slime (`ce_burning`) | `client/burning.hpp`, `render/body_burn.hpp` | its contents codes through `brush::cell_at` | both | the switch |
 | Bullet holes, scorch, blood (`ce_decals`, `ce_hits`, `ce_blood`) | `engine/detail/decals.hpp`, `hits.hpp` | its shots' events | both | the switches |
 | Crosshair marks, colour, size | `engine/hud/crosshair.hpp`, `hud/crosshair.hpp` | its own crosshair meaning (`own` in Quake II) | both | the game's own |
-| Speed, clock, frame rate, net graph (`show_speed`, `scr_clock`, `scr_showfps`, `r_netgraph`) | `engine/hud/corner_readouts.hpp`, `frame_graph.hpp`, `net_graph.hpp` | nothing | both | off |
+| Speed, clock, frame rate, net graph (`scr_showspeed`, `scr_clock`, `scr_showfps`, `scr_netgraph`) | `engine/hud/corner_readouts.hpp`, `frame_graph.hpp`, `net_graph.hpp` | nothing | both | off |
 | The HUD's layout and looks (`hud_style`, `hud_` cvars) | `engine/hud/layout.hpp`, `hud/layout.hpp` | its status snapshot | both | its classic bar |
 | Screenshots and the gallery | `engine/capture/screenshot.hpp`, `gallery.hpp` | a key and a folder | both | on |
 
@@ -57,7 +57,7 @@ one game had and another did not is on in its own game and off in the others
 | Feature | Shared | Hook | Games | Default |
 | --- | --- | --- | --- | --- |
 | The speed check and its score | `plugins/shooter/client.hpp`, `net/qw_cheats.hpp`, `engine/net/guard.hpp` | its command timing | first | on |
-| Fast clocks warned and kicked (`sv_speedwarn`, `sv_speedkick`) | `engine/server/skew.hpp` | its command clock | both | the game's |
+| Fast clocks warned and kicked (`sv_speedcheck_warn`, `sv_speedcheck_kick`) | `engine/server/skew.hpp` | its command clock | both | the game's |
 | Inputs off range, off grid, floods, future views | `engine/net/guard.hpp` | its input fields' ranges | engine protocol | on |
 | The map's checksums | `net/qw_mapsum.hpp`, `server/md4.hpp` | its checksum rule | first | on |
 | A flagged player named in the match report, banned by account | `engine/account/matches.hpp` | its report | both | on trusted servers |

@@ -39,7 +39,7 @@
 // the map on disk as it loads (`q2_map_version`): a server's different map drops the game, a
 // recording's only warns and plays on.
 //
-// THE MOUSE: `in_grab`, every game's (the classic layer; QuakeWorld's `in_grab_windowed_mouse`),
+// THE MOUSE: `m_grab`, every game's (the classic layer; QuakeWorld's `in_grab_windowed_mouse`),
 // 0 never takes the mouse while the game is in a window (only covering the screen); 1 and 2 take
 // it as ours does (`q2_takes_mouse`). Quake II's own `in_enable` 0 never takes it, so the mouse
 // never turns the view; the keys work either way.
@@ -52,7 +52,7 @@
 // ge:keywords fixedtime cl_running cl_paused sv_running sv_paused read-only q2_session_step
 // ge:keywords cl_warn_on_fps_rounding fps-rounding inexact map-version map-checksum
 // ge:keywords cl_autopause cam_chase cam_chase_angle cl_thirdperson_range
-// ge:keywords third-person chase-camera view_behind in_grab in_enable q2_takes_mouse
+// ge:keywords third-person chase-camera view_behind m_grab in_enable q2_takes_mouse
 // ge:skill console shooter
 // ge:test tests/shooters_edge_q2_session_test.cpp
 #pragma once
@@ -88,7 +88,7 @@ struct Q2Session {
   bool warn_fps = true;                     // cl_warn_on_fps_rounding
   uint32_t fps_seen = 0;                    // cl_maxfps's revision when it was last checked
   bool fps_told = false;                    // how to turn the warning off said once
-  int grab = 1;                             // in_grab: 0 never in a window, 1 and 2 as ours
+  int grab = 1;                             // m_grab: 0 never in a window, 1 and 2 as ours
   bool mouse = true;                        // in_enable: 0 the mouse never taken, so it never looks
   bool remap_tracks = false;  // ogg_remap_tracks (1 once Quake II registers it): take_in.hpp
   // What the last frame saw: in a game, its map ("" while it loads), the state cvars' values.
@@ -97,7 +97,7 @@ struct Q2Session {
   int state = -1;  // the read-only cvars' bits as last set (-1: never)
 };
 
-// The map commands, `in_grab` and `net_clientport` on `v`, bound to `s`'s, for every game (the
+// The map commands, `m_grab` and `net_clientport` on `v`, bound to `s`'s, for every game (the
 // caller holds the classic layer).
 void add_shared_session_cvars(ge::console::Cvars& v, Q2Session& s);
 // Quake II's session cvars on `v`, bound to `s` (the read-only ones added, set by the frames).
@@ -153,7 +153,7 @@ double q2_third_person(const Q2Session& s, ge::render::FrameView& view,
                        const ge::shooter::BrushModel* world,
                        std::span<const BehindMover> movers = {});
 
-// Whether the look may take the mouse under `in_grab` (never in a window at 0) and `in_enable`
+// Whether the look may take the mouse under `m_grab` (never in a window at 0) and `in_enable`
 // (never at 0).
 inline bool q2_takes_mouse(const Q2Session& s, bool fullscreen) {
   return s.mouse && (s.grab != 0 || fullscreen);

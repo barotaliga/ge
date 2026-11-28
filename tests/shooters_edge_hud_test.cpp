@@ -219,15 +219,20 @@ TEST(the_classic_bar_sits_flush_on_the_bottom_and_lifts_the_gun_only_while_drawn
     CHECK(bar.drawn.y + bar.drawn.h == static_cast<float>(h));  // no row of the world below it
     const float lift = se::status_lift(hud, h);
     CHECK(lift > 0.05f && lift < 0.5f);
+    // The score strip's size: the bar's own, a whole number of px a pixel.
+    const float unit = se::status_bar_unit(hud);
+    CHECK(unit >= 1 && unit == static_cast<float>(static_cast<int>(unit)));
   }
   con.execute("hud_sbar 0");
   se::fill_hud(hud, armed(), art());
   draw(hud, 1280, 720);
   CHECK(se::status_lift(hud, 720) == 0.0f);
+  CHECK(se::status_bar_unit(hud) == 0.0f);
   con.execute("hud_sbar 1; hud_style arena");
   se::fill_hud(hud, armed(), art());
   draw(hud, 1280, 720);
   CHECK(se::status_lift(hud, 720) == 0.0f);
+  CHECK(se::status_bar_unit(hud) == 0.0f);
 }
 
 TEST(hud_vitals_right_mirrors_every_look_but_the_classic_bars) {

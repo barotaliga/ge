@@ -349,7 +349,7 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   int64_t setangles = 0;       // turns read
   int lightstyles = 0, statics = 0, static_sounds = 0;
   int valid_frame = -1;     // the newest frame's sequence held (-1: none)
-  ge::hud::NetHistory net;  // each packet as it came, or not (the net graph, r_netgraph)
+  ge::hud::NetHistory net;  // each packet as it came, or not (the net graph, scr_netgraph)
 
   ClientDownload dl;
   int downloads_started =

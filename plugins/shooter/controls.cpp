@@ -149,7 +149,7 @@ void add_control_cvars(console::Console& con, Controls& c) {
        .values = "0: they turn (the default); 1: they sidestep"},
       &c.lookstrafe);
   con.cvars().bind(
-      {.name = "in_mouse_release",
+      {.name = "m_release",
        .fallback = "7",
        .flags = console::kArchive,
        .help = "What frees the mouse while the window has the focus, as bits added together.",

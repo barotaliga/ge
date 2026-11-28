@@ -112,7 +112,7 @@ struct Hud {
   int32_t ammo_all = 1;         // hud_ammo_all: all four counts (0: the kind in hand alone)
   ge::hud::Feed notify{4, 4.0, 0.8, 0.15};
   ge::hud::Feed* chat = nullptr;      // the chat lines on screen (scr_chathud), the client's
-  ge::hud::ReadoutSettings readouts;  // show_speed, scr_clock (the top-right corner)
+  ge::hud::ReadoutSettings readouts;  // scr_showspeed, scr_clock (the top-right corner)
   ge::hud::CrosshairSettings
       crosshair;       // crosshair, crosshair_color, crosshair_size, crosshair_alpha
   std::string centre;  // the centre message; empty for none
@@ -150,6 +150,9 @@ void restore_chat(Hud& hud, const ge::hud::ElementPlace& kept);
 // The share of a `height` px screen the classic status bars covered when last drawn (0 with
 // hud_sbar 0, another look, or the bars hidden).
 float status_lift(const Hud& hud, int height);
+// The classic status bar's size when last drawn, screen px a picture pixel (0 with the bar not
+// drawn): what the score strip that takes the bar's place is drawn at.
+float status_bar_unit(const Hud& hud);
 
 // THE VIEW OVER THE BARS: the lens shift (render/view.hpp's FrameView::shift_y, NDC) that puts
 // the view's centre in the middle of what the classic status bars leave, as a view drawn above

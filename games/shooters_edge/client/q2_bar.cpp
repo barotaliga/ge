@@ -560,7 +560,7 @@ bool draw_tile_clear(ge::ui::DrawList& dl, Q2Bar& bar) {
   return true;
 }
 
-// The graph along the bottom of the bar's screen (timegraph, debuggraph; screen_2d.hpp).
+// The graph along the bottom of the bar's screen (scr_timegraph, scr_debuggraph; screen_2d.hpp).
 bool draw_graph(ge::ui::DrawList& dl, Q2Bar& bar, float f, float alpha) {
   return draw_screen_graph(dl, bar.graph, bar.screen, bar.now, bar.width, bar.height,
                            static_cast<int>(f), alpha);

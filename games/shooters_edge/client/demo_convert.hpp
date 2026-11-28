@@ -87,12 +87,12 @@ struct ConvertOptions {
   std::function<void(int pov, uint8_t& type, uint16_t& flags, int16_t* stats)> touch_player;
   // A Quake II multiview view's player state touched from the recording's own observer's (the
   // recorder's spectator, slot `observer`) before `touch_player`, when the recording has one in
-  // the game (a relay's `mvd_stats_hack` and the frozen observer of an intermission).
+  // the game (a relay's `tv_statshack` and the frozen observer of an intermission).
   std::function<void(int pov, int observer, const server::Q2PlayerState& seen,
                      server::Q2PlayerState& p)>
       touch_observer;
   // A Quake II view's broadcast print touched before it is written (a relay's
-  // `mvd_filter_version`): its level and text.
+  // `tv_filterversion`): its level and text.
   std::function<void(int level, std::string& text)> touch_print;
 };
 

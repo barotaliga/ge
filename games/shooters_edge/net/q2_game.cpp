@@ -96,9 +96,9 @@ constexpr gs::GameRule kRules[] = {
      "0: not offered; 1: offered (the default)", false},
     {"sv_download_others", "Whether files in any other folder are offered.", "0",
      "0: not offered (the default); 1: offered", false},
-    {"sv_max_download_size", "The largest file offered, in bytes.", "8388608",
+    {"sv_download_maxsize", "The largest file offered, in bytes.", "8388608",
      "N: that many bytes (8388608 the default); 0: the most, 128 MiB and 4 KiB", false},
-    {"sv_downloadserver", "A web address clients may fetch the server's files from instead.",
+    {"sv_download_server", "A web address clients may fetch the server's files from instead.",
      nullptr, "empty: none (the default); a URL ending in /", false},
     {"sv_speedcheck", "Whether a player whose moves add up to more time than passed is held back.",
      nullptr, "0: not checked; 1: a move past his time budget is not run (the default)"},
@@ -190,15 +190,15 @@ constexpr gs::GameRule kRules[] = {
      "The largest packet a player whose game speaks the newer protocols may ask for, in bytes.",
      nullptr, "0: what the player asks; 512..4086: at most that many (1390 the default)", false},
     // The multiview recorder and its relay stream (q2_mvd_server.hpp).
-    {"sv_mvd_enable", "Whether the server keeps a multiview recorder, and serves it to relays.",
-     nullptr, "0: none (the default); 1: recordings (mvdrecord); 2: relays over TCP too", false},
+    {"sv_mvd", "Whether the server keeps a multiview recorder, and serves it to relays.", nullptr,
+     "0: none (the default); 1: recordings (mvdrecord); 2: relays over TCP too", false},
     {"sv_mvd_maxclients", "How many relays may watch over TCP at once.", nullptr,
      "1..256 (8 the default)", false},
     {"sv_mvd_bufsize", "How much a relay may fall behind before it is dropped, in 32 KiB.", nullptr,
      "1..4 (2 the default)", false},
     // The relay's password under the name every classic game's server shares (QuakeWorld's
     // relays too: net/qw_endpoint_cfg.cpp); `sv_mvd_password` its spelling here.
-    {"qtv_password", "The password a relay must give.", nullptr,
+    {"tv_password", "The password a relay must give.", nullptr,
      "\"\": none (the default); TEXT: that password", false},
     {"sv_mvd_maxsize", "The size a multiview recording stops at, in kilobytes.", nullptr,
      "0: no limit (the default); 1..2000000", false},
@@ -240,39 +240,39 @@ constexpr gs::GameRule kRules[] = {
      "Whether the recorder's spectator is made at every level, so the game can record with it.",
      nullptr, "0: no (the default); 1: yes", false},
     // The relay (q2_mvd_relay.hpp): another server's stream watched, or a recording played.
-    {"mvd_timeout", "The seconds a relay waits on a silent game server before it drops it.",
-     nullptr, "90 the default", false},
-    {"mvd_suspend_time",
+    {"tv_timeout", "The seconds a relay waits on a silent game server before it drops it.", nullptr,
+     "90 the default", false},
+    {"tv_suspendtime",
      "The minutes with no viewer doing anything after which a relay stops its streams.", nullptr,
      "0: never; 5 the default", false},
-    {"mvd_wait_delay", "The seconds of the match a relay holds before it plays a channel.", nullptr,
+    {"tv_waitdelay", "The seconds of the match a relay holds before it plays a channel.", nullptr,
      "20 the default", false},
-    {"mvd_wait_percent", "How full a relay's buffer may get before it plays a channel anyway.",
+    {"tv_waitpercent", "How full a relay's buffer may get before it plays a channel anyway.",
      nullptr, "50 the default (percent)", false},
-    {"mvd_buffer_size", "The size of a relay's buffer for each channel, in 32 KiB.", nullptr,
+    {"tv_buffersize", "The size of a relay's buffer for each channel, in 32 KiB.", nullptr,
      "8 the default", false},
-    {"mvd_username", "The name a relay gives the game server.", nullptr, "unnamed the default",
+    {"tv_username", "The name a relay gives the game server.", nullptr, "unnamed the default",
      false},
-    {"mvd_password", "The password a relay gives the game server.", nullptr, "empty the default",
-     false},
-    {"mvd_snaps", "The seconds between the snapshots a played recording seeks back to.", nullptr,
+    {"tv_serverpassword", "The password a relay gives the game server.", nullptr,
+     "empty the default", false},
+    {"tv_snapshots", "The seconds between the snapshots a played recording seeks back to.", nullptr,
      "0: none; 10 the default", false},
-    {"mvd_admin_password", "The password a relay's viewer becomes its admin with.", nullptr,
+    {"tv_adminpassword", "The password a relay's viewer becomes its admin with.", nullptr,
      "empty: nobody (the default)", false},
-    {"mvd_stats_score", "What a relay's viewer sees as the frags on the status bar.", nullptr,
+    {"tv_statsscore", "What a relay's viewer sees as the frags on the status bar.", nullptr,
      "0: nothing (the default); 1: the channel's number; 2: the followed player's frags", false},
-    {"mvd_filter_version", "Whether a relay hides the version trigger in the players' chat.",
-     nullptr, "0: chat as said (the default); 1: each !version shown as !versi0n", false},
-    {"mvd_stats_hack",
+    {"tv_filterversion", "Whether a relay hides the version trigger in the players' chat.", nullptr,
+     "0: chat as said (the default); 1: each !version shown as !versi0n", false},
+    {"tv_statshack",
      "Which numbers of a relay's chased player's status bar come from the recorder's spectator.",
      nullptr, "0: none (the default); a mask of the stats 0 to 31", false},
-    {"mvd_freeze_hack",
+    {"tv_freezehack",
      "Whether a relay takes the recorder's spectator frozen as the intermission and shows it.",
      nullptr, "0: no; 1: yes (the default)", false},
-    {"mvd_part_filter", "Whose comings and goings a relay's channel is told of.", nullptr,
+    {"tv_partfilter", "Whose comings and goings a relay's channel is told of.", nullptr,
      "0: everyone's (the default); below 0: nobody's; N: who talked within N s", false},
-    {"mvd_default_map", "The map of a relay's Waiting Room.", nullptr, "q2dm1 the default", false},
-    {"mvd_chase_prefix", "Where a relay's chase line is drawn, as a layout's position.", nullptr,
+    {"tv_waitmap", "The map of a relay's Waiting Room.", nullptr, "q2dm1 the default", false},
+    {"tv_chaseprefix", "Where a relay's chase line is drawn, as a layout's position.", nullptr,
      "xv 0 yb -64 the default", false},
     {"sys_allow_unsafe_savegames",
      "Lets a game library that cannot be saved safely be saved and loaded anyway; set at start.",
@@ -352,12 +352,13 @@ constexpr gs::SettingName kSettingNames[] = {
     {"sv_changemapcmd", "sv_mapcmd"},
     {"sv_enforcetime", "sv_speedcheck"},
     {"sv_ghostime", "sv_ghosttime"},
-    {"sv_idlekick", "sv_idletime", -1, true},  // the idle drop here, not the lobby's unready kick
+    {"sv_idlekick", "sv_idlekick_time", -1,
+     true},  // the idle drop here, not the lobby's unready kick
     {"sv_lan_force_rate", "sv_lanrate"},
     {"sv_max_packet_entities", "sv_maxents"},
     {"sv_max_rate", "sv_maxrate"},
     {"sv_min_rate", "sv_minrate"},
-    {"sv_mvd_password", "qtv_password"},
+    {"sv_mvd_password", "tv_password"},
     {"sv_namechange_limit", "sv_namelimit"},
     {"sv_prioritize_entities", "sv_entpriority"},
     {"sv_rcon_limit", "sv_rconrate"},
@@ -368,11 +369,32 @@ constexpr gs::SettingName kSettingNames[] = {
     {"sv_status_limit", "sv_statusrate"},
     {"sv_status_show", "sv_status"},
     {"sv_strafejump_hack", "sv_landjump"},
-    {"sv_timescale_kick", "sv_speedkick"},
-    {"sv_timescale_time", "sv_speedwindow"},
-    {"sv_timescale_warn", "sv_speedwarn"},
+    {"sv_timescale_kick", "sv_speedcheck_kick"},
+    {"sv_timescale_time", "sv_speedcheck_window"},
+    {"sv_timescale_warn", "sv_speedcheck_warn"},
     {"sv_waterjump_hack", "sv_waterjump"},
     {"zombietime", "sv_zombietime"},
+    // the downloads' family under sv_download, the recorder sv_mvd, the relay's settings tv_
+    {"sv_downloadserver", "sv_download_server"},
+    {"sv_max_download_size", "sv_download_maxsize"},
+    {"sv_mvd_enable", "sv_mvd"},
+    {"qtv_password", "tv_password"},
+    {"mvd_admin_password", "tv_adminpassword"},
+    {"mvd_buffer_size", "tv_buffersize"},
+    {"mvd_chase_prefix", "tv_chaseprefix"},
+    {"mvd_default_map", "tv_waitmap"},
+    {"mvd_filter_version", "tv_filterversion"},
+    {"mvd_freeze_hack", "tv_freezehack"},
+    {"mvd_part_filter", "tv_partfilter"},
+    {"mvd_password", "tv_serverpassword"},
+    {"mvd_snaps", "tv_snapshots"},
+    {"mvd_stats_hack", "tv_statshack"},
+    {"mvd_stats_score", "tv_statsscore"},
+    {"mvd_suspend_time", "tv_suspendtime"},
+    {"mvd_timeout", "tv_timeout"},
+    {"mvd_username", "tv_username"},
+    {"mvd_wait_delay", "tv_waitdelay"},
+    {"mvd_wait_percent", "tv_waitpercent"},
     {"sv_enhanced_setplayer", "sv_partialnames"},
     {"sv_packetdup_hack", "sv_packetdup"},
     {"sv_force_reconnect", "sv_forcereconnect"},
@@ -692,7 +714,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
       !endpoint_number(c, "sv_vipslots", 32, g->cfg.vip_slots, error))
     return nullptr;
   int idle = 0, partial = 0;
-  if (!endpoint_number(c, "sv_idletime", 86400, idle, error) ||
+  if (!endpoint_number(c, "sv_idlekick_time", 86400, idle, error) ||
       !endpoint_number(c, "sv_partialnames", 1, partial, error) ||
       !endpoint_number(c, "sv_packetdup", 8, g->cfg.packetdup_most, error) ||
       !endpoint_number(c, "sv_maxmsglen", 4086, g->cfg.net_maxmsglen, error))
@@ -701,7 +723,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   {  // the multiview recorder
     Q2MvdConfig& m = g->cfg.mvd;
     int noblend = 0, nogun = 0, maxsize = 0, maxtime = 0, nomsgs = 1, autorecord = 0;
-    if (!endpoint_number(c, "sv_mvd_enable", 2, m.enable, error) ||
+    if (!endpoint_number(c, "sv_mvd", 2, m.enable, error) ||
         !endpoint_number(c, "sv_mvd_maxclients", 256, m.maxclients, error) ||
         !endpoint_number(c, "sv_mvd_bufsize", 4, m.bufsize, error) ||
         !endpoint_number(c, "sv_mvd_maxsize", 2000000, maxsize, error) ||
@@ -730,38 +752,38 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     m.maxtime_min = maxtime;
     m.noblend = noblend != 0;
     m.nogun = nogun != 0;
-    if (const auto it = c.rules.find("qtv_password"); it != c.rules.end()) m.password = it->second;
+    if (const auto it = c.rules.find("tv_password"); it != c.rules.end()) m.password = it->second;
     m.demos = (std::filesystem::path(c.root) / base / "demos").string();
   }
   {  // the relay
     Q2RelayConfig& rc = g->relay.cfg;
     int timeout = 90;
-    if (!endpoint_number(c, "mvd_timeout", 2073600, timeout, error) ||
-        !endpoint_number(c, "mvd_suspend_time", 34560, rc.suspend_min, error) ||
-        !endpoint_number(c, "mvd_wait_delay", 3600, rc.wait_delay, error) ||
-        !endpoint_number(c, "mvd_wait_percent", 1000000, rc.wait_percent, error) ||
-        !endpoint_number(c, "mvd_buffer_size", 256, rc.buffer_size, error) ||
-        !endpoint_number(c, "mvd_snaps", 1000000, rc.snaps, error))
+    if (!endpoint_number(c, "tv_timeout", 2073600, timeout, error) ||
+        !endpoint_number(c, "tv_suspendtime", 34560, rc.suspend_min, error) ||
+        !endpoint_number(c, "tv_waitdelay", 3600, rc.wait_delay, error) ||
+        !endpoint_number(c, "tv_waitpercent", 1000000, rc.wait_percent, error) ||
+        !endpoint_number(c, "tv_buffersize", 256, rc.buffer_size, error) ||
+        !endpoint_number(c, "tv_snapshots", 1000000, rc.snaps, error))
       return nullptr;
     rc.timeout = timeout;
     const auto text = [&c](const char* rule, std::string& out) {
       if (const auto it = c.rules.find(rule); it != c.rules.end() && !it->second.empty())
         out = it->second;
     };
-    text("mvd_username", rc.username);
-    text("mvd_password", rc.upstream_password);
-    text("mvd_admin_password", rc.admin_password);
-    text("mvd_default_map", rc.default_map);
-    text("mvd_chase_prefix", rc.chase_prefix);
-    if (const auto it = c.rules.find("mvd_part_filter"); it != c.rules.end() && !it->second.empty())
+    text("tv_username", rc.username);
+    text("tv_serverpassword", rc.upstream_password);
+    text("tv_adminpassword", rc.admin_password);
+    text("tv_waitmap", rc.default_map);
+    text("tv_chaseprefix", rc.chase_prefix);
+    if (const auto it = c.rules.find("tv_partfilter"); it != c.rules.end() && !it->second.empty())
       rc.part_filter = std::atoi(it->second.c_str());
-    if (const auto it = c.rules.find("mvd_stats_score"); it != c.rules.end() && !it->second.empty())
+    if (const auto it = c.rules.find("tv_statsscore"); it != c.rules.end() && !it->second.empty())
       rc.stats_score = std::atoi(it->second.c_str());
-    if (const auto it = c.rules.find("mvd_filter_version"); it != c.rules.end())
+    if (const auto it = c.rules.find("tv_filterversion"); it != c.rules.end())
       rc.filter_version = std::atoi(it->second.c_str()) != 0;
-    if (const auto it = c.rules.find("mvd_stats_hack"); it != c.rules.end())
+    if (const auto it = c.rules.find("tv_statshack"); it != c.rules.end())
       rc.stats_hack = static_cast<uint32_t>(std::strtoul(it->second.c_str(), nullptr, 0));
-    if (const auto it = c.rules.find("mvd_freeze_hack"); it != c.rules.end())
+    if (const auto it = c.rules.find("tv_freezehack"); it != c.rules.end())
       rc.freeze_hack = std::atoi(it->second.c_str()) != 0;
     // The chat flood rule's settings, the rules' own names, read by the relay's chat too.
     if (const auto it = c.rules.find("flood_msgs"); it != c.rules.end() && !it->second.empty())
@@ -807,7 +829,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   // Lag compensation, as on Quake's server: off unless 1 or 2; at most 250 ms back.
   int antilag = 0, exact = 0, projectiles = 0, interp = 0, most = 250;
   if (!endpoint_number(c, "sv_antilag", 2, antilag, error) ||
-      !endpoint_number(c, "sv_antilagexact", 1, exact, error) ||
+      !endpoint_number(c, "sv_antilag_exact", 1, exact, error) ||
       !endpoint_number(c, "sv_antilag_projectiles", 1, projectiles, error) ||
       !endpoint_number(c, "sv_antilag_interp", 1, interp, error) ||
       !endpoint_number(c, "sv_antilag_max", 1000, most, error))
@@ -834,9 +856,9 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   g->cfg.allow_textures = switch_on(c, "sv_download_textures");
   g->cfg.allow_pics = switch_on(c, "sv_download_pics");
   g->cfg.allow_others = switch_on(c, "sv_download_others");
-  if (const auto it = c.rules.find("sv_max_download_size"); it != c.rules.end())
+  if (const auto it = c.rules.find("sv_download_maxsize"); it != c.rules.end())
     g->cfg.max_download_size = std::atoll(it->second.c_str());
-  if (const auto it = c.rules.find("sv_downloadserver"); it != c.rules.end())
+  if (const auto it = c.rules.find("sv_download_server"); it != c.rules.end())
     g->cfg.download_server = it->second;
   if (!gs::web_files_config(c, g->cfg.web, error)) return nullptr;
   Game* gp = g.get();

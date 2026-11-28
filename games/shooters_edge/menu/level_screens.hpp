@@ -73,15 +73,17 @@ void draw_intermission(ge::ui::DrawList& dl, const ClassicArt& art, int width, i
 void draw_level_text(ge::ui::DrawList& dl, const ClassicArt& art, int width, int height,
                      std::string_view text, size_t typed, bool title = false);
 // A picture of the pack's (gfx/<name>) centred in the view above the status bar: `pause` while
-// the game is paused (`pause`, under `showpause`), `loading` while the next level loads.
+// the game is paused (`pause`, under `scr_showpause`), `loading` while the next level loads.
 void draw_plaque(ge::ui::DrawList& dl, const ClassicArt& art, int width, int height,
                  std::string_view name);
 // The level's statistics while the scores key is held: `title` the map's message (or its name).
 void draw_level_stats(ge::ui::DrawList& dl, const ClassicArt& art, int width, int height,
                       std::string_view title, const LevelStats& s);
-// The solo scorebar in the status bar's place: `title` the map's message (or its name).
+// The solo scorebar in the status bar's place: `title` the map's message (or its name);
+// `bar_unit` the status bar's screen px a pixel as the HUD drew it (0: by the window), unless the
+// player set `hud_scores_scale`.
 void draw_solo_scorebar(ge::ui::DrawList& dl, const ClassicArt& art, int width, int height,
-                        std::string_view title, const LevelStats& s);
+                        std::string_view title, const LevelStats& s, float bar_unit = 0);
 
 // The big figures' picture names a number is drawn in, left to right (a minus first for a
 // negative one); `digits` pads with leading zeros to that many. (The fields of the intermission

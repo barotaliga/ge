@@ -1,9 +1,9 @@
 // engine/hud/net_graph: the history keeps the last packets in order, the lost ones marked; the
 // ping is the mean round trip of the packets that came and the loss the share that did not;
-// r_netgraph takes the game's default; the graph is drawn only when turned on.
+// scr_netgraph takes the game's default; the graph is drawn only when turned on.
 //
-// ge:summary Tests the net graph: the packet history, ping and loss, r_netgraph, the drawing
-// ge:keywords test net-graph r_netgraph ping packet-loss net-history
+// ge:summary Tests the net graph: the packet history, ping and loss, scr_netgraph, the drawing
+// ge:keywords test net-graph scr_netgraph ping packet-loss net-history
 // ge:skill ui testing
 #include "check.hpp"
 #include "console/console.hpp"
@@ -47,9 +47,9 @@ TEST(r_netgraph_takes_the_games_default_and_draws_only_when_on) {
   gh::ReadoutSettings s;
   s.net = 1;  // a game that shows the graph unless the player hides it
   gh::add_readout_cvars(c.cvars(), s);
-  const ge::console::Cvar* v = c.cvars().find("r_netgraph");
+  const ge::console::Cvar* v = c.cvars().find("scr_netgraph");
   CHECK(v != nullptr && v->fallback == "1" && v->is_default());
-  c.execute("r_netgraph 0");
+  c.execute("scr_netgraph 0");
   CHECK(s.net == 0);
   gh::NetHistory h;
   gh::net_arrived(h, 80);
@@ -59,7 +59,7 @@ TEST(r_netgraph_takes_the_games_default_and_draws_only_when_on) {
   ge::ui::DrawList off;
   off.begin(1280, 720);
   CHECK(gh::draw_net_graph(off, frame, style, h, s.net) == 0);
-  c.execute("r_netgraph 1");
+  c.execute("scr_netgraph 1");
   ge::ui::DrawList on;
   on.begin(1280, 720);
   CHECK(gh::draw_net_graph(on, frame, style, h, s.net, 40) > 0);

@@ -575,7 +575,22 @@ void add_first(con::Console& c, const GameBindings& b) {
         std::pair{"mvd_info_show_header", "demo_info_header"},
         std::pair{"mvd_info_x", "demo_info_x"}, std::pair{"mvd_info_y", "demo_info_y"},
         std::pair{"mvd_status", "demo_status"}, std::pair{"mvd_status_x", "demo_status_x"},
-        std::pair{"mvd_status_y", "demo_status_y"}})
+        std::pair{"mvd_status_y", "demo_status_y"},
+        // the screen's overlays scr_, the console's con_, the window's vid_, the mouse's m_,
+        // the chat's sounds under s_chat
+        std::pair{"timegraph", "scr_timegraph"}, std::pair{"graphheight", "scr_debuggraph_height"},
+        std::pair{"r_netgraph", "scr_netgraph"}, std::pair{"showpause", "scr_showpause"},
+        std::pair{"show_speed", "scr_showspeed"}, std::pair{"con_notifylines", "con_notify_lines"},
+        std::pair{"con_notifytime", "con_notify_time"},
+        std::pair{"vid_minimize_on_focus_loss", "vid_minimize"},
+        std::pair{"vid_vsync_lag_fix", "vid_vsync_lagfix"},
+        std::pair{"vid_vsync_lag_tweak", "vid_vsync_lagfix_spare"}, std::pair{"in_raw", "m_raw"},
+        std::pair{"s_chat_custom", "s_chat"}, std::pair{"s_mm1_file", "s_chat_all"},
+        std::pair{"s_mm1_volume", "s_chat_all_volume"}, std::pair{"s_mm2_file", "s_chat_team"},
+        std::pair{"s_mm2_volume", "s_chat_team_volume"},
+        std::pair{"s_otherchat_file", "s_chat_other"},
+        std::pair{"s_otherchat_volume", "s_chat_other_volume"},
+        std::pair{"s_spec_file", "s_chat_spec"}, std::pair{"s_spec_volume", "s_chat_spec_volume"}})
     if (c.cvars().find(ours) != nullptr) c.cvars().add_synonym(name, ours);
   // Its switches named for what they turn off, ours for what they turn on: its 1 is our 0.
   for (const auto& [name, ours] :
@@ -584,7 +599,7 @@ void add_first(con::Console& c, const GameBindings& b) {
     if (c.cvars().find(ours) != nullptr)
       c.cvars().add_mapped_synonym(name, ours, {{"1", "0"}, {"0", "1"}});
   c.cvars().add_synonym("cl_net_clientport", "net_clientport");  // the client's own port
-  c.cvars().add_synonym("in_grab_windowed_mouse", "in_grab");    // the mouse kept in a window
+  c.cvars().add_synonym("in_grab_windowed_mouse", "m_grab");     // the mouse kept in a window
   if (c.cvars().find("scr_showfps") != nullptr)                  // the frame rate in a corner
     c.cvars().add_synonym("show_fps", "scr_showfps");
   c.add_command_synonym("vid_reload", "r_reload");      // the textures and models read again
@@ -659,7 +674,7 @@ void add_first(con::Console& c, const GameBindings& b) {
 //   `cl_vwep` (`r_drawvweps`: the weapon a figure carries, 1 in both), and its crosshair's `ch_x`,
 //   `ch_y` (`crosshair_x`, `crosshair_y`), `ch_scale` (`crosshair_size`) and `ch_alpha`
 //   (`crosshair_alpha`); its own `ch_red`, `ch_green`, `ch_blue` and `ch_health` colour it;
-//   `scr_showpause` (`showpause`), `netgraph` (`r_netgraph`) and `ogg_volume` (`bgmvolume`); its
+//   `netgraph` (`scr_netgraph`) and `ogg_volume` (`bgmvolume`); its
 //   `ogg_enable` is the music's switch (`cd on|off`); `ogg` its spelling of `music`;
 // - the move keys' speeds are the same settings, 200 walking by default where Quake's
 //   are 400 (Quake II has no back speed of its own: `cl_backspeed` keeps the forward's 200);
@@ -692,7 +707,7 @@ void add_q2(con::Console& c, const GameBindings& b) {
   // Its whole set of configs run again on a game change (client/install_configs.cpp's
   // run_game_settings), autoexec.cfg after config.cfg.
   // Joining an IPv6 server (net/qw_remote.cpp's `own_v6`), the socket on `net_ip6`'s address.
-  v.add({.name = "net_enable_ipv6",
+  v.add({.name = "net_ipv6",
          .fallback = "1",
          .help = "Whether the client may join a server by an IPv6 address.",
          .kind = con::CvarKind::integer,
@@ -874,9 +889,9 @@ void add_q2(con::Console& c, const GameBindings& b) {
     v.add_synonym("al_device", "s_device");
   if (v.find("s_hrtf") != nullptr)  // the classic games' (client/room_ear.hpp)
     v.add_synonym("al_hrtf", "s_hrtf");
-  if (v.find("vid_minimize_on_focus_loss") != nullptr) {  // the window's (platform/window_cvars)
+  if (v.find("vid_minimize") != nullptr) {  // the window's (platform/window_cvars)
     // Its full screen stays when another window takes the focus, unless asked to flip back.
-    v.add({.name = "vid_minimize_on_focus_loss",
+    v.add({.name = "vid_minimize",
            .fallback = "0",
            .flags = con::kArchive,
            .help = "Whether the full-screen game minimises when you switch to another window, the "
@@ -884,7 +899,7 @@ void add_q2(con::Console& c, const GameBindings& b) {
            .kind = con::CvarKind::boolean,
            .values = "0: it stays full screen behind the other window (the default); 1: minimised",
            .overlap = con::Overlap::same});
-    v.add_synonym("vid_flip_on_switch", "vid_minimize_on_focus_loss");
+    v.add_synonym("vid_flip_on_switch", "vid_minimize");
   }
   for (int k = 0; k < 16; k++)  // its address book, asked by JOIN A GAME (servers_page.hpp)
     v.add({.name = "adr" + std::to_string(k),
@@ -921,8 +936,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
         std::pair{"gl_screenshot_quality", "scr_quality"},
         std::pair{"gl_screenshot_template", "scr_template"},
         std::pair{"gl_screenshot_compression", "scr_compression"},
-        std::pair{"scr_showpause", "showpause"}, std::pair{"netgraph", "r_netgraph"},
-        std::pair{"ogg_volume", "bgmvolume"}, std::pair{"ui_colorservers", "sb_colorservers"},
+        std::pair{"netgraph", "scr_netgraph"}, std::pair{"ogg_volume", "bgmvolume"},
+        std::pair{"ui_colorservers", "sb_colorservers"},
         // its renderer's prefix (M21g: the picture is r_)
         std::pair{"gl_anisotropy", "r_anisotropy"}, std::pair{"gl_modulate", "r_modulate"},
         std::pair{"gl_picmip", "r_picmip"}, std::pair{"gl_texturemode", "r_texturemode"},
@@ -935,9 +950,26 @@ void add_q2(con::Console& c, const GameBindings& b) {
         std::pair{"cl_http_blocking_timeout", "cl_http_timeout"},
         std::pair{"cl_http_default_url", "cl_http_url"},
         std::pair{"cl_http_max_connections", "cl_http_maxconnections"},
-        std::pair{"cl_demowait", "demo_wait"}})
+        std::pair{"cl_demowait", "demo_wait"},
+        // the screen's graphs scr_, the console's con_, the window's vid_, the mouse's m_
+        std::pair{"timegraph", "scr_timegraph"}, std::pair{"debuggraph", "scr_debuggraph"},
+        std::pair{"graphheight", "scr_debuggraph_height"},
+        std::pair{"graphscale", "scr_debuggraph_scale"},
+        std::pair{"graphshift", "scr_debuggraph_shift"}, std::pair{"r_netgraph", "scr_netgraph"},
+        std::pair{"com_date_format", "con_dateformat"},
+        std::pair{"com_time_format", "con_timeformat"}, std::pair{"console_prefix", "con_prefix"},
+        std::pair{"con_notifylines", "con_notify_lines"},
+        std::pair{"con_notifytime", "con_notify_time"},
+        std::pair{"win_alwaysontop", "vid_alwaysontop"}, std::pair{"win_noborder", "vid_noborder"},
+        std::pair{"win_noresize", "vid_noresize"}, std::pair{"win_notitle", "vid_notitle"},
+        std::pair{"_vid_fullscreen", "vid_fullscreen_last"},
+        std::pair{"vid_minimize_on_focus_loss", "vid_minimize"},
+        std::pair{"in_mouse_release", "m_release"}, std::pair{"in_grab", "m_grab"},
+        std::pair{"s_underwater_gain_hf", "s_underwater_treble"},
+        std::pair{"s_auto_focus", "s_autofocus"}, std::pair{"homedir", "fs_homedir"},
+        std::pair{"net_enable_ipv6", "net_ipv6"}})
     v.add_synonym(name, ours);
-  // Its chat sound (0 none, 1 talk, 2 talk1, or a name) over s_chat_custom (chat_lines.hpp), and
+  // Its chat sound (0 none, 1 talk, 2 talk1, or a name) over s_chat (chat_lines.hpp), and
   // what a line typed in the console is (0 a command, 1 said, 2 said to the team) over con_chat.
   if (b.chat != nullptr) add_q2_chat_sound(c, *b.chat), add_q2_chat_place(c, *b.chat);
   if (b.console_view != nullptr) {
@@ -1316,7 +1348,7 @@ void add_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProf
     fresh.begin_cmd = v.q2.begin_cmd;  // the map commands are every game's (classic layer)
     fresh.change_cmd = v.q2.change_cmd;
     fresh.disconnect_cmd = v.q2.disconnect_cmd;
-    fresh.grab = v.q2.grab;  // in_grab is every game's too, and the camera behind you
+    fresh.grab = v.q2.grab;  // m_grab is every game's too, and the camera behind you
     fresh.third_person = v.q2.third_person;
     fresh.third_angle = v.q2.third_angle;
     fresh.third_range = v.q2.third_range;

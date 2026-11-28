@@ -349,7 +349,7 @@ start and again when another game is loaded.
 | `re_trigger <name> <pattern>` | A game line a regular expression finds runs the alias `<name>` at once; `re_trigger_options`, `_delete`, `_enable`, `_disable`, `_match` and `re_trigger_match_0..9` (`console/re_triggers.hpp`). |
 
 **Clock macros** (`engine/console/clock_macros.hpp`, a game adds them with its clock):
-`$com_date` and `$com_time` by `com_date_format` (`%Y-%m-%d`) and `com_time_format` (`%H:%M`),
+`$com_date` and `$com_time` by `con_dateformat` (`%Y-%m-%d`) and `con_timeformat` (`%H:%M`),
 the date letters of the C library; `$com_uptime` (`MM.SS`, `H:MM.SS`, `D+H:MM.SS`),
 `$com_uptime_long` ("1 day, 2 hours, 5 secs") and `$random` (a digit from the console's seed);
 the older clients' fixed forms `$time` (14:05), `$date` (22.11.26), `$timestamp` (20261122-1405),
@@ -544,8 +544,8 @@ Its cvars:
 | `con_lines` | 1024 | the lines of scrollback kept |
 | `con_notify` | 1 | 0: no notify lines at all |
 | `con_clearnotify` | 1 | 1: opening or closing the console lets the notify lines so far go (the scrollback keeps them) |
-| `con_notifylines` | 4 | the newest lines shown at the top while it is closed (0: none) |
-| `con_notifytime` | 4 | how long a notify line stays, s |
+| `con_notify_lines` | 4 | the newest lines shown at the top while it is closed (0: none) |
+| `con_notify_time` | 4 | how long a notify line stays, s |
 | `con_chat` | 0 | a line typed without a `/`: 0 a command, 1 said to everyone, 2 a command when its first word is known, else said, 3 said to the team |
 | `con_clock` | 0 | 1: the local time in the panel's lower right corner |
 | `con_scale` | 0 | the text's size against the console's own (0: 1) |

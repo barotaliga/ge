@@ -3,7 +3,7 @@
 // - `con_logfile`: 0 no log (the default); 1 a new file at each opening; 2 or more added to the
 // end.
 // - `con_logfile_name` ("console"): the file is `logs/<name>.log` in the game's folder.
-// - `con_logfile_prefix` ("[%Y-%m-%d %H:%M] "): put before each line as `console_prefix` is
+// - `con_logfile_prefix` ("[%Y-%m-%d %H:%M] "): put before each line as `con_prefix` is
 //   (macros.hpp: `<?>`, `@`, the local time's `%` patterns).
 // - `con_logfile_flush`: 0 the C library's buffering (the default); 1 each line written at once;
 //   2 or more nothing held at all.

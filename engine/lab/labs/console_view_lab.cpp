@@ -192,8 +192,8 @@ void run(ge::lab::Lab& lab) {
   Picture closed = backdrop(w, h);
   draw(closed, v);
   lab.shot({"closed", "CLOSED: THE NOTIFY LINES",
-            "The console up: the newest lines (at most con_notifylines, younger than "
-            "con_notifytime) show at the top of the game.",
+            "The console up: the newest lines (at most con_notify_lines, younger than "
+            "con_notify_time) show at the top of the game.",
             "two lines at the top left over a dark band, nothing else of the console", inputs},
            closed);
 

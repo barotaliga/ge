@@ -1,11 +1,11 @@
 // THE TOP-RIGHT CORNER: the frame rate (`scr_showfps`, hud/frame_graph.hpp) and under it the
-// engine's corner readouts (`show_speed`, `scr_clock`, hud/corner_readouts.hpp) and, in a game
-// joined on a server, the net graph (`r_netgraph`, hud/net_graph.hpp), read from the
+// engine's corner readouts (`scr_showspeed`, `scr_clock`, hud/corner_readouts.hpp) and, in a game
+// joined on a server, the net graph (`scr_netgraph`, hud/net_graph.hpp), read from the
 // player's own game: his speed from his velocity, the game's time since he entered the map, the
 // time of day from the computer's clock.
 //
 // ge:summary Shooter's Edge's top-right corner: the frame rate, the speed and the clock
-// ge:keywords show_speed scr_clock scr_showfps r_netgraph corner-readouts corner_readings
+// ge:keywords scr_showspeed scr_clock scr_showfps scr_netgraph corner-readouts corner_readings
 // ge:keywords draw_corners
 // ge:skill ui
 // ge:test tests/hud_corner_readouts_test.cpp

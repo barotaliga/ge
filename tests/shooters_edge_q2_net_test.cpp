@@ -317,7 +317,7 @@ TEST(a_map_with_no_sky_gets_the_default_and_a_download_is_refused) {
 }
 
 // Which files are offered: each kind by its own setting (textures/ and env/, pics/, anything else
-// off by default), none past sv_max_download_size, a resume past the end told the size differs;
+// off by default), none past sv_download_maxsize, a resume past the end told the size differs;
 // the connect answer names the web address and the map.
 TEST(downloads_are_offered_by_kind_and_size_and_a_bad_resume_is_told) {
   cn::Q2NetConfig cfg;
@@ -348,7 +348,7 @@ TEST(downloads_are_offered_by_kind_and_size_and_a_bad_resume_is_told) {
   CHECK(why("sprites/s_bfg1.sp2") == "sent");
   CHECK(why("pics/colormap.pcx") == "that kind of file is not offered");
   CHECK(why("docs/readme.txt") == "that kind of file is not offered");
-  CHECK(why("models/big/tris.md2") == "larger than sv_max_download_size");
+  CHECK(why("models/big/tris.md2") == "larger than sv_download_maxsize");
   CHECK(why("/models/./a/../b/tris.md2") == "sent");  // made plain first
   CHECK(why("../models/x.md2") == "not a file the server offers");
   CHECK(why("models/x.md2.") == "not a file the server offers");
@@ -420,10 +420,10 @@ TEST(sv_idlekick_is_the_idle_drop_not_the_lobbys_unready_kick) {
   ge::server::add_server_cvars(cvars, c, cn::q2_game());
   CHECK(cvars.set("sv_idlekick", "30", ge::console::Source::code) ==
         ge::console::SetResult::changed);
-  CHECK(c.rules["sv_idletime"] == "30");
+  CHECK(c.rules["sv_idlekick_time"] == "30");
   CHECK(c.idle_kick_s == 0);  // the core's setting of that name is set aside
   const ge::console::Cvar* v = cvars.find("sv_idlekick");
-  CHECK(v != nullptr && v->name == "sv_idletime");
+  CHECK(v != nullptr && v->name == "sv_idlekick_time");
 }
 
 // A server that insists on anticheat (` ac=2` in its connect answer): this game has none, so the
@@ -592,7 +592,8 @@ TEST(the_last_slot_is_kept_for_a_vip_or_the_servers_password) {
   CHECK(b.refused == "Server and reserved slots are full.\n");
 }
 
-// sv_idletime 2: a player who presses nothing is dropped and told so; one who keeps moving stays.
+// sv_idlekick_time 2: a player who presses nothing is dropped and told so; one who keeps moving
+// stays.
 TEST(an_idle_player_is_dropped) {
   cn::Q2NetConfig cfg;
   cfg.idle_time = 2;

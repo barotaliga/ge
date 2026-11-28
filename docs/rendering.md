@@ -304,8 +304,8 @@ input read, the game stepped by the STEADY time, the frame drawn and presented, 
 | `vid_steady` | 1 | At vsync the game's frame time is whole refreshes (`loop::SteadyClock`), the difference from the wall clock repaid a twentieth a frame: the motion is even whenever the frame started |
 | `cl_maxfps` | 0 | A cap in frames a second on a fixed grid of deadlines (a late frame paid back by the next; a frame late by a whole interval restarts the grid) |
 | `cl_maxfps_hz` | 0 | The cap as a multiple of the display's refresh (`platform::refresh_hz`); wins over `cl_maxfps` |
-| `vid_vsync_lag_fix` | 0 | With vsync, each frame starts just in time to finish before its refresh (`loop::VsyncPhase`): the refresh's phase from the acquires that block, the frame's cost the worst of the last 8 (start to the GPU's last work, less the acquire's wait), the start the next refresh less the cost and `vid_vsync_lag_tweak`. The window waits for its GPU after each present to measure the cost, so a frame that takes more than a refresh runs as at `vid_framelatency 1` |
-| `vid_vsync_lag_tweak` | 1 | The ms the lag fix leaves spare before the refresh: lower is less lag, too low misses refreshes |
+| `vid_vsync_lagfix` | 0 | With vsync, each frame starts just in time to finish before its refresh (`loop::VsyncPhase`): the refresh's phase from the acquires that block, the frame's cost the worst of the last 8 (start to the GPU's last work, less the acquire's wait), the start the next refresh less the cost and `vid_vsync_lagfix_spare`. The window waits for its GPU after each present to measure the cost, so a frame that takes more than a refresh runs as at `vid_framelatency 1` |
+| `vid_vsync_lagfix_spare` | 1 | The ms the lag fix leaves spare before the refresh: lower is less lag, too low misses refreshes |
 | `scr_showfps` | 0 | 1 the rate in the top-right corner; 2 with the last 120 frames' times as bars, the refresh's interval dashed, a missed refresh red |
 | `framestats` | | One line: the rate, the 1% low, the percentiles, the jitter, the hitches, the waits (the cap's, the GPU's queue's, and the swap chain's for a free image: a frame that waits there is held by the display, one that waits on the GPU is held by its own cost), the display's refresh, the cap, the present mode |
 | `profile [frames]` | 600 | The next frames timed part by part (`prof/frames.hpp` over the timing zones): the frame's median, p99 and worst; each part's own time (mean, median, p99, worst, share) and heap allocations a frame; the time in no part; and the five slowest frames with the parts that made each slow. `profile stop` reports at once. Beside `gpustats` (the GPU's passes), it says whether a slow frame is the CPU's and which part, on the player's own machine |
@@ -325,7 +325,7 @@ pass one. A cap at the refresh looks ideal on paper and is undone by the display
 from the CPU's. Vsync off is the least lag at vsync's rate of pictures and the most judder unless
 the frame rate is far above the refresh (why the classic competitive setting is vsync off at
 hundreds of frames). Variable refresh with a cap a few percent under the panel's top rate is
-best of all where the display has it. The lag fix (`vid_vsync_lag_fix 1`) keeps vsync's even
+best of all where the display has it. The lag fix (`vid_vsync_lagfix 1`) keeps vsync's even
 pictures and takes the light load to ~8.8 ms (its frame plus the 1 ms margin and the wait for the
 display's scan); under the heavy load, where a frame does not fit a refresh, it cannot help and
 runs as one frame in flight.
@@ -2392,7 +2392,7 @@ drain and dry by the wind and the sun). The picture reads the same numbers:
   lab).
 
 **The weather on a BSP map (M36e).** `plugins/brush/app/bsp_weather.hpp` turns thirteen cvars
-(`sv_weather`, `sv_precip`, `sv_rain`, `sv_wind`, `sv_winddir`, `sv_gust`, `sv_hour` the server's;
+(`sv_weather`, `sv_precip`, `sv_rain`, `sv_wind`, `sv_wind_dir`, `sv_gust`, `sv_hour` the server's;
 `r_precip`, `r_precip_density`, `r_splashes`, `r_wet`, `r_snowcover`, `r_lightning` the player's)
 into a frame's weather (`sv_hour`, 0 to 24, sets the sun where that hour of a summer's day puts it
 at 46 N, `bsp_sky.hpp`'s `at_hour`; past dusk the map's own classic night; -1 the map's own pick):
