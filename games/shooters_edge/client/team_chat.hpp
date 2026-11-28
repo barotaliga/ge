@@ -53,9 +53,9 @@
 // ge:keywords tp_msgneed tp_msgsafe canned-messages f_cfgload f_exit f_demostart f_demoend echo
 // ge:keywords nick f_took tp_msgtook pickup took tp_tooktimeout tp_msgpoint tp_pointtimeout
 // ge:keywords pointing set_ex set_ex2 set_tp macrolist f_bonusflash cl_fakename cl_floodprot
-// ge:keywords cl_floodprot_messages cl_floodprot_persecond flood-protection f_mapend f_countdownstart
+// ge:keywords cl_floodprot_messages cl_floodprot_persecond flood-protection f_mapend
 // ge:keywords f_countdownbreak f_flagdeath f_focusgained f_trackspectate f_freeflyspectate
-// ge:keywords f_demomatchstart f_sbrefreshdone carries-flag
+// ge:keywords f_demomatchstart f_sbrefreshdone carries-flag f_countdownstart
 // ge:skill shooter console
 // ge:test tests/shooters_edge_team_chat_test.cpp
 #pragma once
