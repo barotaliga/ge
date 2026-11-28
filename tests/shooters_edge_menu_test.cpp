@@ -1702,6 +1702,28 @@ TEST(q2_load_and_save_list_the_autosave_and_fifteen_slots) {
   CHECK(w.ran.size() == 2 && w.ran[0] == "load save0" && w.ran[1] == "save save15");
 }
 
+// A page a command opens (`menu_load`, `pushmenu loadgame`) says so before the frame that opens
+// it, so the window reads the slots' lines first and a save made since shows.
+TEST(a_command_opening_load_lets_the_window_read_the_slots_first) {
+  World w;
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  g.set_table(sm::q2_menu());
+  sm::Host host{.console = &w.con, .table = &sm::q2_menu()};
+  host.saves.assign(sm::slot_names(sm::q2_menu()).size(), {});
+  CHECK(!g.toggling());
+  for (const char* line : {"menu_load", "pushmenu loadgame"}) {
+    w.con.execute(line);
+    CHECK_MSG(g.toggling(), line);
+    host.saves[3] = "the outer base";  // what the window reads when it is told
+    g.update({}, false, host, 0.016);
+    CHECK(!g.toggling() && g.open() && g.main().top().id == "load");
+    CHECK(item(g.main(), "load", "save3")->text == "the outer base");
+    g.hide();
+    host.saves[3].clear();
+  }
+}
+
 // The video mode row: windowed, then each mode vid_modelist offers; a mode picked writes its
 // number.
 TEST(q2_video_mode_lists_the_modes_and_writes_the_number) {

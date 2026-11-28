@@ -1221,7 +1221,7 @@ int run_main(int argc, char** argv) {
                             input.tapped(Key::escape)) ||
                            (!first_pictures.valid() && std::exchange(menu_at_start, false));
       const bool load_menu = cl::keep_autosave(listen, files);  // Quake II's; a death's ask
-      if (opening || load_menu)  // the slots' lines read again: a save may have been made since
+      if (opening || load_menu || game_menu.toggling())         // the slots' lines read again
         menu_host.saves = cl::save_slot_labels(
             files, shooters_edge::menu::slot_names(shooters_edge::menu::table_of(menu_host)));
       game_menu.update(mi, opening, menu_host, wall);
