@@ -1780,9 +1780,9 @@ int run_main(int argc, char** argv) {
       continue;
     }
     cl::release_load_line(loader, load_line, con_view, game_start.loading);
-    // The title (no world of the server's map yet, or the menu still up over the title): the
-    // menu and the console over the night, the spinner while a map loads, the server waiting. A
-    // save loaded from it is its world made behind the window.
+    // The title (no map's world yet, or the menu up over the title): the menu and console over
+    // the night, the spinner while a map loads, the server waiting; a save's world made behind.
+    on_title = cl::still_on_title(on_title, game_menu.open(), world && world_current && listen.map);
     if (!world || !world_current || listen.server == nullptr || (on_title && game_menu.open())) {
       if (listen.map_changed && listen.map && listen.server != nullptr) {
         listen.map_changed = false;
@@ -1952,7 +1952,7 @@ int run_main(int argc, char** argv) {
         !con_keys.held && !was_open && cl::shows_scores(q2_screen);
     cl::draw_scores(overlay, listen, game_menu.art(), w, h, scores_on && cl::scores_held(controls),
                     win.level_stats, board_view, scores_on && cl::team_scores_held(controls),
-                    win.show_pause, win.print_speed);
+                    win.show_pause, win.print_speed, se::status_bar_unit(hud));
     cl::draw_corners(overlay, w, h, pacing, hud.readouts, cl::corner_readings(&listen));
     cl::draw_trouble_icons(overlay, w, h, cl::hud_art_of(files, classic_art, free_art),
                            pacing.times, win.show_turtle, false);
