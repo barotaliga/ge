@@ -113,6 +113,7 @@ struct SaveScope {
   bool binds = true;  // `unbindall`, the binds and the aliases
   // With `binds`: only the player's changes to the binds (binds.hpp § THE DEFAULTS), each key
   // bound or unbound, and no `unbindall`, so the file lays them over a game's own defaults.
+  // The aliases too: only those the player made or changed (`keep_alias_defaults`).
   bool bind_changes = false;
   // The layers whose settings are written; empty: every layer.
   std::function<bool(std::string_view layer)> layers = {};
@@ -314,6 +315,12 @@ class Console {
   void set_alias(std::string_view name, std::string_view body, bool temp);
   bool remove_alias(std::string_view name);
   void clear_aliases() { aliases_.clear(); }
+  // THE GAME'S ALIASES, as for its binds (binds.hpp § THE DEFAULTS): the aliases as they stand
+  // become the game's own (its default.cfg's), so a save with `bind_changes` writes only the
+  // aliases the player made or changed since; `drop_default_aliases` takes away those still as
+  // the game made them (another game's defaults coming), and returns how many.
+  void keep_alias_defaults();
+  int drop_default_aliases();
 
   // `wait`: the running `run` stops after this command.
   void wait() { waiting_ = true; }
@@ -405,6 +412,7 @@ class Console {
   std::map<std::string, CommandSynonym> command_synonyms_;
   ManualInfo manual_;
   std::map<std::string, Alias> aliases_;
+  std::map<std::string, std::string> alias_defaults_;  // keep_alias_defaults: name to body
   std::map<std::string, std::function<std::string()>> macros_;
   std::string width_prefix_, align_prefix_;  // set_macro_widths
   std::set<std::string> team_macros_;        // MacroKind::team
