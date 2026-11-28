@@ -15,7 +15,7 @@
 // its own, never a run's random stream. THE WIND ALOFT is the map's mean wind grown with height
 // on a log law, turned with it (clockwise in the north, the other way in the south), floored at
 // the speed each kind of cloud is seen to move at; the layers drift at the true wind (M8f9: at a
-// quarter of it, as before, a low cloud hung still where a real one races; `sv_cloudspeed 0.25`
+// quarter of it, as before, a low cloud hung still where a real one races; `sv_clouds_speed 0.25`
 // is the old sky), and a cell lives its kind's life (a heap's eight minutes, a veil's half hour).
 // THE EVENING'S LOW-LEVEL JET: once the sun is down the ground cools, the air over it stops
 // mixing with the air aloft, and the wind a few hundred metres up speeds up past its day's value
