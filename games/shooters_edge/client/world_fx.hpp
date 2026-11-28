@@ -130,7 +130,7 @@ struct FxSwitches {
   // ce_shells: the guns throw out their spent cases (shells.hpp); off, none.
   bool shells = false;
   bool gibs_hidden = false;  // cl_gibfilter (either look): the pieces hidden lay no blood trail
-  // cl_muzzleflash (either look): 1 every gun's flash lights the room, 2 the others' alone (the own
+  // r_muzzleflash (either look): 1 every gun's flash lights the room, 2 the others' alone (the own
   // is the hand's: main.cpp), 0 none, a monster's neither.
   int muzzle_flash = 1;
   // r_lerpmodels, r_lerpmove (either look): the models drawn between their frames (model_lerp.hpp)
@@ -724,7 +724,7 @@ void step_cases(const FxScene& l, FxState& s, double t, double dt, FxFrame& out)
 void held_cases(Cases& c, const HeldFire& f, const view::HandFrame& hand, bool on, double t);
 // The frame's effects' own sounds (the cases landing) moved into `into`, at most `most` there.
 void hear_fx(FxFrame& fx, std::vector<DemoSound>& into, std::size_t most = SIZE_MAX);
-// The window's own game's hand this frame: its lit flash (`lit`: cl_muzzleflash 1), its muzzle fire
+// The window's own game's hand this frame: its lit flash (`lit`: r_muzzleflash 1), its muzzle fire
 // (`fire_held`, ce_muzzles), its spent cases (`held_cases`, ce_shells) and their landings heard
 // (`hear_fx` into `heard`, at most `most` there).
 void hand_fx(FxState& s, HeldFire& f, const view::HandFrame& hand, bool lit, double now_s, double t,

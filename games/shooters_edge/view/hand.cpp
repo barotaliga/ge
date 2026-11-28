@@ -1,6 +1,6 @@
 // ge:summary Shooter's Edge's first-person hand: the switch, the kick, the flash, the cvars
 // ge:keywords shooters-edge viewmodel step_hand held_row add_view_cvars switch flash
-// ge:keywords pick_take axe-swing takes breathe cl_gunidle
+// ge:keywords pick_take axe-swing takes breathe r_viewmodel_idle
 // ge:skill render shooter
 // ge:test tests/shooters_edge_view_test.cpp
 #include "shooters_edge/view/hand.hpp"
@@ -47,7 +47,7 @@ void add_gun_commands(con::Console& con, ViewSettings& out,
 
 void add_view_cvars(con::Cvars& c, ViewSettings& out) {
   con::CvarLayer shell(c, "shell");  // the shell's own (client/cvar_layers.hpp's layers)
-  c.bind({.name = "r_drawviewmodel",
+  c.bind({.name = "r_viewmodel",
           .fallback = "1",
           .flags = con::kArchive,
           .help = "Whether the held weapon is drawn.",
@@ -65,7 +65,7 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
           .values = "0: the view's (the default); 1..150: that many degrees"},
          &out.fov_deg);
   const std::string_view names[3] = {"cl_gunx", "cl_guny", "cl_gunz"};
-  // A game's own offset in its units (r_viewmodeloffset, cl_gun_x/y/z) adds to these.
+  // A game's own offset in its units (r_viewmodel_offset, cl_gun_x/y/z) adds to these.
   const std::string_view helps[3] = {
       "How far the held weapon is moved right, in metres; a game's own offset adds to it.",
       "How far the held weapon is moved up, in metres; a game's own offset adds to it.",
@@ -82,7 +82,7 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
             .max = 0.5,
             .values = values[k]},
            &out.gun_m[k]);
-  c.bind({.name = "cl_gunsway",
+  c.bind({.name = "r_viewmodel_sway",
           .fallback = "1",
           .flags = con::kArchive,
           .help = "How much the held weapon sways, swings with your stride and breathes, a share "
@@ -92,7 +92,7 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
           .max = 2,
           .values = "0: still; 0..2: that share (1 the default)"},
          &out.sway);
-  c.bind({.name = "cl_gunidle",
+  c.bind({.name = "r_viewmodel_idle",
           .fallback = "1",
           .flags = con::kArchive,
           .help = "How much the held weapon breathes at rest, a share of the game's.",
@@ -101,7 +101,7 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
           .max = 3,
           .values = "0: still; 0..3: that share (1 the default)"},
          &out.idle);
-  c.bind({.name = "cl_gunidle_rate",
+  c.bind({.name = "r_viewmodel_idle_rate",
           .fallback = "15",
           .flags = con::kArchive,
           .help = "The held weapon's breaths a minute at rest, which a run quickens.",
@@ -110,7 +110,7 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
           .max = 40,
           .values = "4..40: that many (15 the default)"},
          &out.idle_rate);
-  c.bind({.name = "cl_gunidle_exertion",
+  c.bind({.name = "r_viewmodel_idle_exertion",
           .fallback = "1",
           .flags = con::kArchive,
           .help = "How much a run quickens and deepens the held weapon's breathing after it, a "
@@ -136,7 +136,7 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
           .kind = con::CvarKind::boolean,
           .values = "0: the weapon alone; 1: hands and arms (the default)"},
          &out.hands);
-  c.bind({.name = "cl_gunswitch",
+  c.bind({.name = "r_viewmodel_switch",
           .fallback = "0.2",
           .flags = con::kArchive,
           .help = "The seconds a weapon change takes, the old one down and the new one up.",
@@ -145,7 +145,7 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
           .max = 2,
           .values = "0: at once; 0..2: that many seconds (0.2 the default)"},
          &out.switch_s);
-  c.bind({.name = "cl_gunswitch_fire",
+  c.bind({.name = "r_viewmodel_switch_fire",
           .fallback = "4",
           .flags = con::kArchive,
           .help = "How many times faster a shot during a weapon change raises the new weapon.",
@@ -319,7 +319,7 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
   const int side = gun_side(s);
   f.placement.mirror = side < 0;
   f.drawn = s.draw && side != 0 && hand.place.lowered < 1.0;
-  f.opacity = static_cast<float>(std::clamp(s.alpha, 0.0, 1.0));  // cl_gunalpha
+  f.opacity = static_cast<float>(std::clamp(s.alpha, 0.0, 1.0));  // r_viewmodel_alpha
   f.hands = s.hands;
   f.fired = in.fired;
 

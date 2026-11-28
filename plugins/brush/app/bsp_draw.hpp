@@ -177,7 +177,7 @@ struct Options {
   // The classic mode's textures filtered as v2 filters them (its own are always crisp, whatever
   // `crisp` says): a player's choice over the classic look.
   bool classic_filtered = false;
-  // gl_picmip: the map's textures drawn from this mip at the nearest (0 their own detail; each
+  // r_picmip: the map's textures drawn from this mip at the nearest (0 their own detail; each
   // step halves it), as a texture that many times smaller would be. Either mode.
   int picmip = 0;
   // The most taps along a slanted surface's long axis when the textures are filtered (1 none: a
