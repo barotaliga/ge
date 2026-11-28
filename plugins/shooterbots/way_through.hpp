@@ -322,6 +322,20 @@ bool way_through_floor(sh::Vec3f a, sh::Vec3f b, sh::Vec3f lo, sh::Vec3f hi);
 // box's rim (boss1's, 4 units into the wall before the lift, where he stood) kept every link out
 // of it shut while the wall stood, the way away from the wall too, and he stood there for good.
 bool way_link_in_box(sh::Vec3f a, sh::Vec3f b, sh::Vec3f lo, sh::Vec3f hi);
+// The brush mover player `me` of `s` stands on (its top at his feet, his box over it), or -1.
+// Read off the boxes: Quake II's rules leave the player's `groundentity` unset.
+constexpr float kGroundMoverGap = 2;  // its top this near his feet, units
+int way_ground_mover(const ge::shooterbots::BotView& s, int me);
+// Whether player `me` of `s` stands on a mover that is moving (a lift on its way).
+bool way_on_moving(const ge::shooterbots::BotView& s, int me);
+// With nothing to go to (`f.objective` none) on a moving mover, the keys take him to its middle
+// and hold him there till it stops: boss1's first lift, its button pressed from on it, rose with
+// him roaming on it, his box over its edge caught the ledge's lip, and the lift went back down.
+// True when it set the keys.
+constexpr float kHoldMiddle = 16;  // within this of a mover's middle he stands still, units
+constexpr float kHoldKey = 200;    // and is walked there at this key, units/s
+bool way_hold_on_mover(const Fighter& f, const ge::shooterbots::BotView& s, int me,
+                       sh::MoveCmd& cmd);
 // The node a player standing on touches the box from, nearest its middle; else the nearest a step
 // beyond it; else one under it that a fall through it lands on; else none.
 int32_t way_node_in(const ge::shooterbots::NavGraph& g, sh::Vec3f lo, sh::Vec3f hi);

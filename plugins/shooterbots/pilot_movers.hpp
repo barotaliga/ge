@@ -6,6 +6,7 @@
 // ge:summary The pilot on the movers: a plat boarded at rest and silent, on its top or under it
 // ge:keywords pilot plat mover ride board silent at-rest under raised plan_from mover_in_way
 // ge:keywords on_mover_top see_movers stepping-clear legs slab rider client-lag
+// ge:keywords boards_platform board_free
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_pilot_test.cpp
 #pragma once
@@ -58,6 +59,9 @@ Vec3f platform_at(const NavMover& rest, const NavMover& now);
 // `hi` are its box over its whole way, from its lowest stop to its highest.
 bool rises(const NavMover& m, Vec3f& lo, Vec3f& hi);
 bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b);
+// Whether walk `l` from node `a` to `b` steps onto a moving platform's top from off it (the walk
+// the move proved at its stop: `board_free` keeps the brink guard off it).
+bool boards_platform(const NavGraph& g, const NavLink& l, int32_t a, int32_t b);
 // (`under_plat`) The ridden mover (at its rest in the graph) on its way, away from its rest, whose
 // box takes the player's place now, or within `margin` of it (units): one coming down on him,
 // stepped clear of. Null when none.

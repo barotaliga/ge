@@ -306,6 +306,11 @@ struct PilotSettings {
   // waits clear of it (standing in its field holds a raised plat up for good, so it never came
   // down for him: base2's lift). Off by default (the deathmatch sets were judged without it).
   bool under_plat = false;
+  // A walk onto a moving platform at its stop is not braked by the brink guard: proven by the
+  // move at a run, it may fly a crack over lava onto the top (boss1's train, 56 units off the
+  // ledge: the guard, whose traces take in no mover, let go of every key toward it). For a game
+  // whose traces leave the movers out (Quake II's mirror); off by default.
+  bool board_free = false;
   float floor_swim_up = 96;
   float lost_under = 48;
   // `underway`: the same on the ground: a walker whose link's ends both lie over `lost_under`

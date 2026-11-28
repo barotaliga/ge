@@ -335,6 +335,7 @@ void party_work_command(PartyWork& w, Fighter& f, const MapNav& nav, const BotVi
     // A climber is held to the ladder by his pilot: a shove aside takes him off it.
     if (!f.bot.pilot.pilot.climbing) unwedge(w.wedge, s, me, t, cmd, way_held(f.bot.pilot.pilot));
     way_edge(nav, f, s, me, cmd);
+    way_hold_on_mover(f, s, me, cmd);
   }
   if (party_give_way(s, me, opt.humans, cmd)) w.gave_way++;
   if (exits_keep_off(f, s, me, cmd)) w.exits_turned++;
