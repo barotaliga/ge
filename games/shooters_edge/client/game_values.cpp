@@ -7,6 +7,7 @@
 #include "shooters_edge/client/game_values.hpp"
 
 #include <cmath>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -98,6 +99,20 @@ void add_game_values(con::Console& con, TeamChat& chat) {
   con.add_macro("map", [ch] { return ch->map; });
   con.add_macro("game", [ch] { return ch->game; });
   con.add_macro("connected", [ch] { return std::string(ch->joined ? "1" : "0"); });
+  // The match: a server's state says it; a local game reads its own server's settings.
+  team("team", [ch] { return ch->team; });
+  team("team_size", [ch] { return std::to_string(ch->joined ? ch->team_size : 1); });
+  con.add_macro("mode", [&con, ch] {
+    if (ch->joined) return ch->mode;
+    const auto on = [&con](const char* name) {
+      const con::Cvar* v = con.cvars().find(name);
+      return v != nullptr && std::atof(v->value.c_str()) != 0;
+    };
+    return std::string(on("coop")         ? "coop"
+                       : on("teamplay")   ? "team"
+                       : on("deathmatch") ? "dm"
+                                          : "sp");
+  });
 
   con.add_game_func(
       "has_weapon",

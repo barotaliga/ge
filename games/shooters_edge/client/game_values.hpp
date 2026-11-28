@@ -9,6 +9,8 @@
 //   `dead` (1 or 0), `frags`, `players` and `rank` (the frag board's), `quad`, `pent`, `ring`,
 //   `suit` (seconds left; Quake II's `invuln` and `enviro` are its own two of them), `map`, `game`
 //   (`q1`, `qw` or `q2`), `connected` (a server joined or a recording watched), `death_location`.
+// - **The match**: `mode` (`sp`, `coop`, `dm`, `team`: the server's settings), `team` (the
+//   player's, "" with teamplay off) and `team_size` (its players; 1 in a local game).
 // - **The body** (hud::Status's, where the client is told it: a local game in every game, Quake
 //   II's stream, QuakeWorld's speed; else 0): `speed` (along the ground, units a second),
 //   `in_air`, `crouched` (Quake II), `water_level` (0 to 3), `in_water`, `in_slime`, `in_lava`.

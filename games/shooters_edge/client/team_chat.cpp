@@ -1131,6 +1131,16 @@ void team_frame(con::Console& c, TeamChat& chat, const hud::Status& status, std:
               [&key](const std::string& a, const std::string& b) { return key(a) < key(b); });
     chat.team1 = sides.size() > 0 ? sides[0] : "team1";
     chat.team2 = sides.size() > 1 ? sides[1] : "team2";
+    // The player's own team and its size, and the mode (scripts' `team`, `team_size`, `mode`).
+    const size_t me = static_cast<size_t>(std::clamp(state->player, 0, 31));
+    chat.team = teams ? state->teams[me] : std::string();
+    chat.team_size = 0;
+    for (size_t k = 0; k < state->names.size(); ++k) {
+      if (state->names[k].empty() || state->spectator[k]) continue;
+      if (teams ? key(state->teams[k]) == key(chat.team) : k == me) ++chat.team_size;
+    }
+    const bool coop = number_text_of(server_info(*state, "coop")) != 0;
+    chat.mode = coop ? "coop" : teams ? "team" : "dm";
   }
   const bool first = !chat.known;
   const int was_health = chat.last_health;

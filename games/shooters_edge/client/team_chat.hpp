@@ -111,6 +111,10 @@ struct TeamChat {
   bool intermission = false;  // its level has ended
   std::string match_status;   // the server's `status` ("countdown", "standby", ...)
   std::string team1, team2;   // the first two teams by name (with teamplay off, players)
+  // Scripts' match values (game_values.hpp), from the server's state: the player's team ("" none)
+  // and how many play on it, and the mode the server states ("dm", "team", "coop"; "" not told).
+  std::string team, mode;
+  int team_size = 0;
   // When the last lines were sent (cl_floodprot), a ring of ten.
   std::array<double, 10> sent_at{-1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9};
   int sent_next = 0;

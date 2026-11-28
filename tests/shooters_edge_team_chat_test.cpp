@@ -296,6 +296,8 @@ TEST(the_match_runs_f_mapend_and_the_countdowns) {
   for (const std::string& l : f.con.output()) got += l + "|";
   expect(got, "count|break|end|");
   expect(f.con.expand_text("$team1 $team2 $matchstatus"), "Blue red standby");
+  // Scripts' match values: the player's team, its size and the mode the server states.
+  expect(f.con.expand_text("$team $team_size $mode $game $connected"), "red 2 team q1 1");
 }
 
 TEST(a_made_up_name_and_flood_protection) {
