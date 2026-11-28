@@ -64,9 +64,9 @@ struct CrosshairSettings {
   mutable std::string picture_of;
 };
 
-// Registers crosshair, crosshair_color, crosshair_size, crosshair_alpha, crosshair_image, crosshair_x and
-// crosshair_y over `s` (it must outlive `cvars`), each archived, its default the value `s` holds
-// now: a game sets its own first.
+// Registers crosshair, crosshair_color, crosshair_size, crosshair_alpha, crosshair_image,
+// crosshair_x and crosshair_y over `s` (it must outlive `cvars`), each archived, its default the
+// value `s` holds now: a game sets its own first.
 void add_crosshair_cvars(console::Cvars& cvars, CrosshairSettings& s);
 
 // The colour `text` names: one number an index into `palette` (256 RGB triples; empty: a grey of

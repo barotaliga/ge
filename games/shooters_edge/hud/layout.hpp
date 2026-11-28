@@ -111,10 +111,11 @@ struct Hud {
   int32_t guns_all = 1;         // hud_guns_all: every gun, those not owned dim (0: owned ones)
   int32_t ammo_all = 1;         // hud_ammo_all: all four counts (0: the kind in hand alone)
   ge::hud::Feed notify{4, 4.0, 0.8, 0.15};
-  ge::hud::Feed* chat = nullptr;         // the chat lines on screen (scr_chathud), the client's
-  ge::hud::ReadoutSettings readouts;     // show_speed, scr_clock (the top-right corner)
-  ge::hud::CrosshairSettings crosshair;  // crosshair, crosshair_color, crosshair_size, crosshair_alpha
-  std::string centre;                    // the centre message; empty for none
+  ge::hud::Feed* chat = nullptr;      // the chat lines on screen (scr_chathud), the client's
+  ge::hud::ReadoutSettings readouts;  // show_speed, scr_clock (the top-right corner)
+  ge::hud::CrosshairSettings
+      crosshair;       // crosshair, crosshair_color, crosshair_size, crosshair_alpha
+  std::string centre;  // the centre message; empty for none
   double centre_until = 0;
   // When each bit of the status's items word last rose (the client's clock): a gun's pickup
   // flash; and the word as last filled.

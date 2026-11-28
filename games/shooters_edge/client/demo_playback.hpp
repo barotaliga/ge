@@ -139,8 +139,8 @@ struct DemoPlayback : ge::shooter::DemoTransport {
   int64_t match_starts = 0;
 };
 
-// The slot `cam_hightrack` rides in `s`: the playing player (no spectator) with the most frags, kept
-// while no one has strictly more than the one ridden (`riding`); -1 with no one playing.
+// The slot `cam_hightrack` rides in `s`: the playing player (no spectator) with the most frags,
+// kept while no one has strictly more than the one ridden (`riding`); -1 with no one playing.
 int high_track_slot(const DemoState& s, int riding);
 
 // A demo clock's words: whole seconds as hh:mm:ss, the hours past 99 starting again at 0.

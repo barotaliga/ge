@@ -445,7 +445,7 @@ TEST(autosens_slows_the_mouse_by_the_lens) {
   CHECK(half.x == 0.5);
   CHECK(std::fabs(half.y - 34.52 / 73.74) < 1e-3);  // the 4:3 heights: 2 atan(0.75 tan(fov / 2))
   v.set("m_autosens", "120", con::Source::local);   // tuned at 120
-  v.set("fov", "0", con::Source::local);         // the rig's own 90
+  v.set("fov", "0", con::Source::local);            // the rig's own 90
   CHECK(ge::shooter::auto_sens(w.controls).x == 0.75);
   // With it on, +zoom narrows the lens and leaves the sensitivity to it.
   v.set("sensitivity", "4", con::Source::local);
@@ -680,7 +680,7 @@ TEST(the_competitive_settings_are_every_classic_games) {
       "r_fastsky_color",   "r_skyname",          "r_skyfog",         "r_wateralpha",
       "r_slimealpha",      "r_lavaalpha",        "r_telealpha",      "teamskin",
       "enemyskin",         "r_fullbrightskins",  "r_drawflame",      "r_powerupglow",
-      "crosshair_image",    "v_contentblend",     "v_damagecshift",   "v_quadcshift",
+      "crosshair_image",   "v_contentblend",     "v_damagecshift",   "v_quadcshift",
       "v_pentcshift",      "v_suitcshift",       "v_ringcshift",     "v_cshiftpercent",
       "r_viewmodel_size",  "r_viewmodel_offset", "cl_gun_x",         "cl_gunfov",
       "r_viewmodel_alpha", "v_bob_head"};
