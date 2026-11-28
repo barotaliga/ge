@@ -69,7 +69,8 @@ struct Q2Bar {
   // pack's `net` picture blinks in the graph's place); null and 0 when nothing is joined.
   const ge::hud::NetHistory* lag = nullptr;
   int unanswered = 0;
-  // The graph along the bottom (timegraph): each frame's time from `now`, the last frame's time.
+  // The graph along the bottom (scr_timegraph): each frame's time from `now`, the last frame's
+  // time.
   ScreenGraph graph{};
   int width = 0, height = 0;  // the window the last `run_q2_bar` drew for, px
   // The last frame had a screen of the rules up (the help computer, a scoreboard or the

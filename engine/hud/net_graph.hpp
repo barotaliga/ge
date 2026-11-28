@@ -1,4 +1,4 @@
-// THE NET GRAPH (`r_netgraph`): how the packets from a server arrive, drawn in the top-right
+// THE NET GRAPH (`scr_netgraph`): how the packets from a server arrive, drawn in the top-right
 // corner under the other readouts. One bar a packet, newest on the right: its height is the round
 // trip the client measured when it came (the newest move it acknowledged), green when it came
 // whole, yellow when it named a frame the client no longer held (the picture waited for a full
@@ -16,8 +16,8 @@
 // `net_lost`) and the kit draws it; the setting is registered with the corner readouts
 // (corner_readouts.hpp's `add_readout_cvars`).
 //
-// ge:summary The net graph (r_netgraph): each packet's round trip, the lost ones, ping and loss
-// ge:keywords hud net-graph netgraph r_netgraph ping packet-loss lost-packets round-trip
+// ge:summary The net graph (scr_netgraph): each packet's round trip, the lost ones, ping and loss
+// ge:keywords hud net-graph netgraph scr_netgraph ping packet-loss lost-packets round-trip
 // ge:keywords net-history net_arrived net_lost net_ping_ms net_loss_percent draw_net_graph
 // ge:keywords lag-graph draw_lag_graph scr_lag_draw
 // ge:skill ui net

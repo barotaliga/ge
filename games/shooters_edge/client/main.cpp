@@ -25,7 +25,7 @@
 // THE KEYS are binds (controls.hpp: W A S D, SPACE jumps, the left button fires, SHIFT walks, 1..8
 // and the wheel the weapons, F12 a screenshot; OPTIONS ▸ CUSTOMIZE CONTROLS); TAB held shows the
 // scores (client/scores.hpp; `scr_levelstats 0|1`); the mouse looks (taken on focus;
-// `in_mouse_release` frees it); ESCAPE opens the main menu (menu/game_menu.hpp: drawn in the pack's
+// `m_release` frees it); ESCAPE opens the main menu (menu/game_menu.hpp: drawn in the pack's
 // own pictures when the packs carry them, the rows the game cannot do yet dimmed), and ESCAPE again
 // goes back out of it; the key under ESCAPE drops the console, where `map <name>` changes the map,
 // `sv <line>` is a line for the server's console (`sv timelimit 10`) and `save <name>` and `load
@@ -327,7 +327,7 @@ int run_main(int argc, char** argv) {
                                           std::chrono::system_clock::now().time_since_epoch())
                                           .count());
         });
-  // A game pointed at is copied into the data folder (`+set homedir`) and played from there.
+  // A game pointed at is copied into the data folder (`+set fs_homedir`) and played from there.
   const std::string placed = cl::placed_folder(ge::platform::app_dir());  // relative paths' start
   const std::string data_root = cl::data_root(placed, prefs, cl::take_home_dir(&args.plus));
   // The series config, the program's own over the player's (client/settings.hpp); in it the game
@@ -372,7 +372,7 @@ int run_main(int argc, char** argv) {
   cl::GameCvarValues game_cvars;
   cl::SearchPath files;
   cl::Q2Screen& q2_screen = game_cvars.screen;  // Quake II's view and 2D (client/q2_view.hpp)
-  cl::ScreenGraph screen_graph;  // timegraph in every other game (client/screen_2d.hpp)
+  cl::ScreenGraph screen_graph;  // scr_timegraph in every other game (client/screen_2d.hpp)
   cl::UnderEar under_ear;        // the muffle under water (s_underwater, client/room_ear.hpp)
   cl::add_under_cvars(console, under_ear);
   const cl::GameBindings bindings{.files = &files,
@@ -502,7 +502,7 @@ int run_main(int argc, char** argv) {
   pacing.present = surface.present_mode();
   // Every frame the player watches is acquired and presented through these two, so the pacing
   // sees each one: the acquire timed (framestats' image wait; one that blocked marks a refresh
-  // for vid_vsync_lag_fix), and after the present the gate told and, while the lag fix is on,
+  // for vid_vsync_lagfix), and after the present the gate told and, while the lag fix is on,
   // the frame's cost to its GPU's last work measured.
   const auto acquire_frame = [&] {
     GE_ZONE("frame.acquire");
@@ -814,10 +814,10 @@ int run_main(int argc, char** argv) {
   bool mic_tried = false;
   std::vector<float> mic_samples(static_cast<size_t>(sn::kMicMostSamples));
   // Who has the mouse (input/mouse_capture.hpp): the look, whenever the window has the focus and
-  // nothing in `in_mouse_release` asks for the pointer. Taken below on the first frame.
+  // nothing in `m_release` asks for the pointer. Taken below on the first frame.
   ge::input::MouseCapture mouse;
   bool focused = ge::platform::has_focus(*window);
-  const auto heard = [&] {  // the player's volume, unless s_auto_focus silences the window
+  const auto heard = [&] {  // the player's volume, unless s_autofocus silences the window
     return ge::platform::heard_volume(win, focused, ge::platform::minimised(*window));
   };
   bool paused_before_menu = false;  // a played demo's pause when the menu opened over it
@@ -1263,7 +1263,7 @@ int run_main(int argc, char** argv) {
       if (std::exchange(demo_hold, false) && !game_start.loading) con_view.set_full(false);
     }
     // The mouse is the look's whenever the window has the focus: a click on the window or on the
-    // app's icon in the Dock takes it, no click in the window needed. Only what `in_mouse_release`
+    // app's icon in the Dock takes it, no click in the window needed. Only what `m_release`
     // names lets it go: by default the console, a menu (its pointer hovers and clicks) and a demo
     // watched at its pace (its play bar); without the menu's bit the keys drive the menu.
     if (input.focus_lost) focused = false;
@@ -1780,9 +1780,9 @@ int run_main(int argc, char** argv) {
       continue;
     }
     cl::release_load_line(loader, load_line, con_view, game_start.loading);
-    // The title (no world of the server's map yet, or the menu still up over the title): the
-    // menu and the console over the night, the spinner while a map loads, the server waiting. A
-    // save loaded from it is its world made behind the window.
+    // The title (no map's world yet, or the menu up over the title): the menu and console over
+    // the night, the spinner while a map loads, the server waiting; a save's world made behind.
+    on_title = cl::still_on_title(on_title, game_menu.open(), world && world_current && listen.map);
     if (!world || !world_current || listen.server == nullptr || (on_title && game_menu.open())) {
       if (listen.map_changed && listen.map && listen.server != nullptr) {
         listen.map_changed = false;
@@ -1952,7 +1952,7 @@ int run_main(int argc, char** argv) {
         !con_keys.held && !was_open && cl::shows_scores(q2_screen);
     cl::draw_scores(overlay, listen, game_menu.art(), w, h, scores_on && cl::scores_held(controls),
                     win.level_stats, board_view, scores_on && cl::team_scores_held(controls),
-                    win.show_pause, win.print_speed);
+                    win.show_pause, win.print_speed, se::status_bar_unit(hud));
     cl::draw_corners(overlay, w, h, pacing, hud.readouts, cl::corner_readings(&listen));
     cl::draw_trouble_icons(overlay, w, h, cl::hud_art_of(files, classic_art, free_art),
                            pacing.times, win.show_turtle, false);

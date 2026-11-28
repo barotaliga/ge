@@ -37,7 +37,7 @@
 // ge:keywords turn_view move-cmd m_invert lookspring spring_view ideal-pitch always-run cl_run
 // ge:keywords use-button lookstrafe attack2 buttons forward attack speed strafe key_moves
 // ge:keywords movedown moveup
-// ge:keywords in_mouse_release mouse-capture cl_yawspeed add_control_cvars cl_forwardspeed
+// ge:keywords m_release mouse-capture cl_yawspeed add_control_cvars cl_forwardspeed
 // ge:keywords cl_backspeed cl_sidespeed cl_upspeed cl_movespeedkey cl_anglespeedkey cl_pitchspeed
 // ge:keywords freelook mlook klook lookup lookdown centerview force_centerview m_forward m_side use
 // ge:keywords pitch-drift drift_pitch v_centermove v_centerspeed
@@ -97,10 +97,10 @@ struct Controls {
   double move_speed_key = 2;
   double m_side = 0.8;   // m_side: the mouse's sideways counts as sidestep, units a count
   bool aim_turn = true;  // cl_aimhelp_turn: the view turns onto the aim help's bend
-  // in_mouse_release: what takes the pointer back from the look (input::Release's bits)
+  // m_release: what takes the pointer back from the look (input::Release's bits)
   uint32_t mouse_release = input::kReleaseDefault;
   ControlButtons buttons;
-  // m_filter, m_accel and its kin, in_raw (mouse_feel.hpp); the filter's memory changes as the
+  // m_filter, m_accel and its kin, m_raw (mouse_feel.hpp); the filter's memory changes as the
   // view turns, so it is the one part a turn writes.
   mutable MouseFeel mouse;
   // +zoom held: the lens narrowed to kZoomFov and the sensitivity scaled by kZoomFov over the lens
@@ -150,7 +150,7 @@ void aim_turn_view(const Controls& c, AimTurn& turn, Vec3f& view, Vec3f eye, con
 inline constexpr double kSpringSpeed = 90;  // degrees a second the lookspring drifts the pitch
 
 // The cvars `sensitivity`, `m_yaw`, `m_pitch`, `m_autosens`, `m_invert`, `lookspring`,
-// `cl_aimhelp_turn`, `cl_run`, `lookstrafe`, `in_mouse_release`, `cl_yawspeed`, `cl_pitchspeed`,
+// `cl_aimhelp_turn`, `cl_run`, `lookstrafe`, `m_release`, `cl_yawspeed`, `cl_pitchspeed`,
 // `cl_anglespeedkey`, `freelook`, `m_forward` and the keys' speeds (`cl_forwardspeed`,
 // `cl_backspeed`, `cl_sidespeed`, `cl_upspeed`, `cl_movespeedkey`) and the mouse's feel
 // (mouse_feel.hpp) over `c`, the moves' buttons into `c.buttons` and the commands `centerview` and

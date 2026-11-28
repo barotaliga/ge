@@ -1,7 +1,7 @@
 // The top-right corner's frame rate and readouts (corners.hpp).
 //
 // ge:summary The corner's readings from the player's game and the drawing of both
-// ge:keywords corner_readings draw_corners show_speed scr_clock r_netgraph
+// ge:keywords corner_readings draw_corners scr_showspeed scr_clock scr_netgraph
 // ge:skill ui
 // ge:test tests/hud_corner_readouts_test.cpp
 #include "shooters_edge/client/corners.hpp"

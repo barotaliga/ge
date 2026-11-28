@@ -283,7 +283,7 @@ struct Q2ClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   std::vector<Q2Cmd> batch_now;
   double last_packet = -1;
   double latency = 0;       // the newest acknowledged move's round trip, s
-  ge::hud::NetHistory net;  // each packet as it came, or not (scr_lag_draw, r_netgraph)
+  ge::hud::NetHistory net;  // each packet as it came, or not (scr_lag_draw, scr_netgraph)
   double moves_at = -1;     // the network's time the newest other players' moves came (-1: none)
   int64_t moves_read = 0;   // the other players' moves read so far
   int64_t frames = 0, moves = 0, datagrams_in = 0, bytes_in = 0, bytes_out = 0;

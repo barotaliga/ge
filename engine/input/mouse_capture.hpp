@@ -12,7 +12,7 @@
 //
 // ge:summary Who has the mouse: taken on focus, let go only for what the game's release bits name
 // ge:keywords input mouse capture grab relative-mouse pointer focus focus-gained dock alt-tab
-// ge:keywords release console menu in_mouse_release follow_capture
+// ge:keywords release console menu m_release follow_capture
 // ge:skill input
 // ge:test tests/input_mouse_capture_test.cpp
 #pragma once
@@ -22,7 +22,7 @@
 namespace ge::input {
 
 // What may take the pointer back from the look while the window has the focus. A game keeps
-// these as one cvar's bits (Shooter's Edge's `in_mouse_release`).
+// these as one cvar's bits (Shooter's Edge's `m_release`).
 enum Release : uint8_t {
   kReleaseConsole = 1u,  // the console is down
   kReleaseMenu = 2u,     // a menu is up (it then reads the pointer: hover and click)

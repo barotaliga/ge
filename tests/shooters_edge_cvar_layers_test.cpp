@@ -66,8 +66,8 @@ struct Window {
   int moves = 62;            // the remote's q2_maxfps (Quake II's cl_maxfps)
   double frame_cap = 0;      // the pacing's frame cap (our cl_maxfps, Quake II's r_maxfps)
   cl::ChatExtras chat;       // the chat's extras (Quake II's cl_chat_sound)
-  bool show_pause = true;    // window_cvars.cpp's showpause (Quake II's scr_showpause)
-  bool minimize = true;      // platform/window_cvars.cpp's vid_minimize_on_focus_loss
+  bool show_pause = true;    // window_cvars.cpp's scr_showpause (Quake II's scr_showpause)
+  bool minimize = true;      // platform/window_cvars.cpp's vid_minimize
 
   explicit Window(const pr::GameProfile& g) {
     cl::add_coop_cvars(console, coop);
@@ -86,8 +86,8 @@ struct Window {
     shooters_edge::hud::add_cvars(console, hud);
     console.cvars().set_layer(cl::kLayerShell);
     menu.add_cvars(console);
-    // showpause as window_cvars.cpp registers it (that file links the platform).
-    console.cvars().bind({.name = "showpause",
+    // scr_showpause as window_cvars.cpp registers it (that file links the platform).
+    console.cvars().bind({.name = "scr_showpause",
                           .fallback = "1",
                           .flags = con::kArchive,
                           .help = "Whether a paused campaign shows the pause picture.",
@@ -100,7 +100,7 @@ struct Window {
     // The window's minimising as platform/window_cvars.cpp registers it (that file links the
     // platform).
     console.cvars().bind(
-        {.name = "vid_minimize_on_focus_loss",
+        {.name = "vid_minimize",
          .fallback = "1",
          .flags = con::kArchive,
          .help = "Whether the full-screen game minimises when you switch to "
@@ -173,8 +173,8 @@ TEST(q2_crosshair_is_its_own_and_the_first_games_comes_back) {
   v.set("vid_gamma", "0.8", con::Source::local);  // its spelling of gamma
   CHECK(w.picture.gamma == 0.8);
   CHECK(v.find("scr_centertime")->value == "2.5");
-  CHECK(v.find("vid_minimize_on_focus_loss")->value == "0" && !w.minimize);  // stays full screen
-  v.set("vid_flip_on_switch", "1", con::Source::local);  // its spelling of the same setting
+  CHECK(v.find("vid_minimize")->value == "0" && !w.minimize);  // stays full screen
+  v.set("vid_flip_on_switch", "1", con::Source::local);        // its spelling of the same setting
   CHECK(w.minimize);
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], {.crosshair = &w.hud.crosshair});
   CHECK(v.find("crosshair")->layer != "game:q2" && v.find("crosshair")->value == "5");
@@ -619,7 +619,7 @@ TEST(the_names_every_game_shares_reach_one_setting_in_both) {
   if (q2 == nullptr) return;
   cl::switch_game_cvars(w.console, w.game, *q2, {});
   CHECK(v.find("scr_consize") == nullptr && v.find("cl_net_clientport") == nullptr);
-  CHECK(v.find("in_grab")->value == "0" && w.game.q2.grab == 0);  // the player's, kept
+  CHECK(v.find("m_grab")->value == "0" && w.game.q2.grab == 0);  // the player's, kept
   CHECK(v.find("net_clientport")->value == "27001" && w.picture.light_modulate == 1.5);
   CHECK(v.find("r_anisotropy")->value == "1" && w.picture.anisotropy == 1);  // Quake II's 1
   // v_damagecshift_frac: Quake's flash flat (0), Quake II's a frame a fifth of the view deep.
@@ -630,7 +630,7 @@ TEST(the_names_every_game_shares_reach_one_setting_in_both) {
   CHECK(!w.console.has_command("s_restart"));
   CHECK(v.find("maxplayers") == nullptr && v.synonym("maxplayers") == nullptr);
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], {});
-  CHECK(v.find("gl_swapinterval") == nullptr && v.find("in_grab")->value == "0");
+  CHECK(v.find("gl_swapinterval") == nullptr && v.find("m_grab")->value == "0");
   CHECK(!w.console.has_command("demo"));
   CHECK(v.clashes().empty());
 }
@@ -658,7 +658,7 @@ TEST(one_camera_behind_the_player_in_every_game) {
 }
 
 TEST(the_2d_switch_and_the_frame_graph_are_every_games) {
-  // scr_draw2d and timegraph in the classic layer (screen_2d.hpp): Quake's r_timegraph the same
+  // scr_draw2d and scr_timegraph in the classic layer (screen_2d.hpp): Quake's r_timegraph the same
   // graph, and a value set in one game held in the next.
   Window w(pr::kGameProfiles[0]);
   con::Cvars& v = w.console.cvars();
@@ -732,7 +732,7 @@ TEST(q2_chat_sound_and_auto_chat_are_its_own_and_go_with_it) {
   Window w(pr::kGameProfiles[0]);
   con::Cvars& v = w.console.cvars();
   ge::console::ConsoleView con_view(w.console);  // its game_chat and stamps, as the window's
-  CHECK(w.chat.named_sound.empty() && con_view.game_chat == -1);  // Quake: s_chat_custom, con_chat
+  CHECK(w.chat.named_sound.empty() && con_view.game_chat == -1);  // Quake: s_chat, con_chat
   CHECK(v.find("cl_chat_sound") == nullptr && v.find("con_auto_chat") == nullptr);
   CHECK(v.find("cl_chat_notify") != nullptr && v.find("scr_chathud") != nullptr);  // both games
   const pr::GameProfile* q2 = pr::find_game("q2");
@@ -821,7 +821,7 @@ TEST(q2_spells_our_effect_switches_and_runs_its_own_session_settings) {
   CHECK(ge::classic::q2_colour("magenta", rgb) && rgb[0] == 1 && rgb[1] == 0 && rgb[2] == 1);
   CHECK(ge::classic::q2_colour("#336699", rgb) && rgb[0] == 0.2f && rgb[2] == 0.6f);
   CHECK(!ge::classic::q2_colour("purple", rgb) && !ge::classic::q2_colour("#12345z", rgb));
-  v.set("scr_showpause", "0", con::Source::local);  // its spelling of our showpause
+  v.set("scr_showpause", "0", con::Source::local);  // its spelling of our scr_showpause
   CHECK(!w.show_pause && w.picture.q2fx.footsteps == 0 && w.picture.q2fx.ambient == 3);
   const ge::classic::Q2FxSwitches& fx = w.picture.q2fx;
   CHECK(fx.no_particles == 24 && fx.no_explosions == 2 && fx.light_hacks == 6);
@@ -864,7 +864,7 @@ TEST(q2_spells_our_effect_switches_and_runs_its_own_session_settings) {
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], gibs);
   CHECK(w.picture.gib_filter && !w.picture.no_glow);  // one setting: the player's kept
   CHECK(w.picture.q2fx.no_particles == 0 && w.picture.q2fx.muzzle_models);  // set aside
-  CHECK(v.find("cl_disable_particles") == nullptr && v.find("scr_showpause") == nullptr);
+  CHECK(v.find("cl_disable_particles") == nullptr && v.synonym("netgraph") == nullptr);
   CHECK(w.picture.q2fx.footsteps == 1 && w.picture.q2fx.ambient == 1 && w.music.enabled);
   CHECK(!w.music.shuffle && w.music.menu_track == 0);
   CHECK(w.picture.q2fx.rail_type == 0 && w.picture.q2fx.core_colour == "red");
