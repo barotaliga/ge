@@ -16,3 +16,7 @@ concepts: [elevator, moving-platform, shaft, car, button, new-plat, dissolution]
   130 s).
 - The car stays where its rider left it, so a plan that boards it at another floor waits for good.
   Cut those boarding links from each plan, by where the car stands now (`cars_away`).
+- Cut a link from the pilot's plans and the way planner's reach alike (`pilot_cars_away` feeds
+  `hatch_shut`). Cut from the pilot alone, the way planner kept picking steps his routes could not
+  reach and planned again every frame: r1m7's lab ran 2.6 times slower, 288 s against 113 s for
+  300 game seconds. Time a lab run before and after a change to what a plan may cross.
