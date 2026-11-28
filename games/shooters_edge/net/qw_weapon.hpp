@@ -3,7 +3,7 @@
 // every command sent since by Quake's rules (classic/weapon_predict.hpp), so a shot is drawn and
 // heard when the button goes down, not a round trip later.
 //
-// THE SHOWN COMMAND: the one `cl_predict_buffer` + 1 before the next to send (1: the second
+// THE SHOWN COMMAND: the one `cl_predict_weapon_buffer` + 1 before the next to send (1: the second
 // newest), never past the newest, never before the second after the acknowledged one. The weapon
 // drawn, its frame, the ammunition on the bar and the active weapon are the prediction's at that
 // command; each pass rebuilds them from the server's state, so the server corrects a mistake at
@@ -17,13 +17,13 @@
 // of weapon clock is the same shot), and the lightning gun's hit at most once per 0.6 s. Each
 // counts in `DemoState::own_shots`, which the window's hand fires on (client/held.cpp). The
 // server's own copies on the player's entity (channel 1's weapon sounds, the axe's hit kept under
-// `cl_predict_weaponsound` 1, and channel 0's lightning start) are matched to the sounds the
+// `cl_predict_weapon_sound` 1, and channel 0's lightning start) are matched to the sounds the
 // prediction played, by kind and command (`WeaponPlayed`, net/weapon_shown.hpp), and dropped; a
 // copy that matches none is a shot the prediction missed and plays late. With the setting above 1
 // its bits name the weapons left to the server (2 axe, 4 shotgun, 8 super
 // shotgun, 16 nailgun, 32 super nailgun, 64 grenades, 128 rockets, 256 lightning).
 //
-// OFF: `cl_nopred_weapon 1`, `cl_nopred 1`, a spectator, a server that did not agree the bit or
+// OFF: `cl_predict_weapon 0`, `cl_predict 0`, a spectator, a server that did not agree the bit or
 // that sends flags 255, the intermission, a pause. Off, the drawn state is the server's.
 //
 // THE DRAWN STATE PUT BACK (`weapon_restore`): the stats and frame the prediction drew over are
@@ -31,7 +31,7 @@
 // it changes.
 //
 // ge:summary The joined window's weapon predicted: the shown command, shots, sounds, ammo drawn
-// ge:keywords weapon-prediction cl_nopred_weapon cl_predict_weaponsound cl_predict_buffer
+// ge:keywords weapon-prediction cl_predict_weapon cl_predict_weapon_sound cl_predict_weapon_buffer
 // ge:keywords cl_pext_weaponprediction predicted-sound shown-command own_shots
 // ge:skill net shooter
 // ge:test tests/shooters_edge_qw_weapon_test.cpp
@@ -50,9 +50,9 @@ namespace shooters_edge::net {
 
 struct RemoteWeapon {
   // The settings (bound by add_remote_commands).
-  bool off = false;    // cl_nopred_weapon
-  int sound_mask = 1;  // cl_predict_weaponsound
-  int buffer = 1;      // cl_predict_buffer
+  bool predict = true;  // cl_predict_weapon
+  int sound_mask = 1;   // cl_predict_weapon_sound
+  int buffer = 1;       // cl_predict_weapon_buffer
   // The last pass.
   bool on = false;                 // it predicted
   ge::classic::WeaponState shown;  // the state at the shown command

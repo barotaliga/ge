@@ -213,7 +213,7 @@ flight at 0.8 and 72 at 1, where people hopping past 420 units/s sweep 60-90 and
 flight (`se-moves --dir` over the bots' 51 dm2 matches and an e1m2 4on4). The weave's width costs only forward distance: the speed comes from each
 command's wish angle (the `se-speedjump` lab). It is disclosed,
 never hidden: the user info says `cl_speedjump 1`, so the server, its admins and the other
-players can see it. On a remote server it needs the prediction (`cl_nopred 0`).
+players can see it. On a remote server it needs the prediction (`cl_predict 1`).
 
 **On Quake II's move** (`plugins/classic/q2_move.hpp`, the window's own server on a map of
 brushes) the same aid runs by that move's own rules (`q2_jump_rules`). Its air has two laws:

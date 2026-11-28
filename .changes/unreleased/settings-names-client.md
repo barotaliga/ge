@@ -1,0 +1,6 @@
+---
+type: Changed
+title: The client's settings named on one pattern; weapnext and weapprev in every game
+---
+
+Shooter's Edge's client settings follow the one naming pattern. Switches are named for what they turn on: `cl_predict`, `cl_predict_weapon` and `cl_lerp` replace `cl_nopred`, `cl_nopred_weapon` and `cl_nolerp`, and each classic game's spelling stays with its values mapped (QuakeWorld's `cl_nopred 1` is `cl_predict 0`). Prediction's family sits under `cl_predict_` (`cl_predict_weapon_buffer`, `cl_predict_weapon_sound`, `cl_predict_solid`), the flood guard under `cl_floodprot_`, the downloads over HTTP under `cl_http` (`cl_http_url`, `cl_http_timeout`, `cl_http_maxconnections`), the weapon groups under `cl_weapongroups_1` .. `_9`, and the demo watcher's clock, players' table, watched player's record, startup demo, pause and video under `demo_` (`demo_clock`, `demo_info`, `demo_status`, `demo_startup`, `demo_wait`, `demo_video_fps`), and a played demo's speed is `demo_speed`. QuakeWorld's and Quake II's own spellings still work while that game is loaded. `weapnext` and `weapprev` now step the weapons in every game: in Quake and QuakeWorld they are `impulse 10` and `impulse 12`.

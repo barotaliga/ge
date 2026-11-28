@@ -1,6 +1,6 @@
 // THE WORDS IN A DEMO VIDEO'S CORNER: a few lines in the picture's upper left that say what the
 // video shows, drawn over the world and the HUD by `-demovideo` (demo_video.hpp) when
-// `demovideo_text` is on (video_cfg.hpp).
+// `demo_video_text` is on (video_cfg.hpp).
 //
 // THE LINES (`demo_caption`), each from the demo as it stands at the picture's time:
 // - the map: its name, and its title (worldspawn's `message`) when it has one, in the gold half of
@@ -31,7 +31,7 @@
 //
 // ge:summary The demo video's upper-left words: the map, the clock, whose eyes, the match's score
 // ge:keywords demo-video caption overlay text upper-left conchars glyph-sheet charset pak-font
-// ge:keywords demovideo_text map-title clock team-score frags pov watermark
+// ge:keywords demo_video_text map-title clock team-score frags pov watermark
 // ge:keywords notify chat say say_team teamsay print centerprint centre-print finale messages
 // ge:skill shooter replay ui
 // ge:test tests/shooters_edge_demo_caption_test.cpp

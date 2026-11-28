@@ -4,8 +4,8 @@
 //   and sent. `cl_parseSay 0` and `cl_parseFunChars 0` turn either pass off. With `cl_fakename`
 //   set, a team line starts with a carriage return, that name and `cl_fakename_suffix`, drawn over
 //   the `(name): ` the others' clients write (the canned messages then put no short name of their
-//   own). `cl_floodprot 1` keeps back a line past `cl_fp_messages` (4, at most 10) in any
-//   `cl_fp_persecond` (4) seconds, saying "Flood Protection".
+//   own). `cl_floodprot 1` keeps back a line past `cl_floodprot_messages` (4, at most 10) in any
+//   `cl_floodprot_persecond` (4) seconds, saying "Flood Protection".
 // - **The percent codes** (`fill_team_codes`): `%h` health, `%a` armour, `%A` its class word, `%c`
 //   cells, `%w` the weapon in hand and its ammunition (`rl:23`), `%b` the best weapon owned by
 //   `tp_weapon_order` and its ammunition (Quake II's by its own words, `rg`, `bfg`, best first),
@@ -53,7 +53,7 @@
 // ge:keywords tp_msgneed tp_msgsafe canned-messages f_cfgload f_exit f_demostart f_demoend echo
 // ge:keywords nick f_took tp_msgtook pickup took tp_tooktimeout tp_msgpoint tp_pointtimeout
 // ge:keywords pointing set_ex set_ex2 set_tp macrolist f_bonusflash cl_fakename cl_floodprot
-// ge:keywords cl_fp_messages cl_fp_persecond flood-protection f_mapend f_countdownstart
+// ge:keywords cl_floodprot_messages cl_floodprot_persecond flood-protection f_mapend f_countdownstart
 // ge:keywords f_countdownbreak f_flagdeath f_focusgained f_trackspectate f_freeflyspectate
 // ge:keywords f_demomatchstart f_sbrefreshdone carries-flag
 // ge:skill shooter console

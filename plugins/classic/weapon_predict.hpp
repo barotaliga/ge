@@ -106,7 +106,7 @@ struct WeaponWorld {
   WeaponRules rules = WeaponRules::quake;
 };
 
-// A sound the prediction plays, with the weapon's bit in `cl_predict_weaponsound`'s mask.
+// A sound the prediction plays, with the weapon's bit in `cl_predict_weapon_sound`'s mask.
 enum class WeaponSound : uint8_t {
   none,
   axe,

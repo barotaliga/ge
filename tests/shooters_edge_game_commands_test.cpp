@@ -4,7 +4,7 @@
 // from the window and its autosave is taken once.
 //
 // ge:summary Tests: cmd and Quake II's words from the window's console, TAB left to Quake II
-// ge:keywords cmd game-commands q2 score inven console-words test
+// ge:keywords cmd game-commands q2 score inven console-words test weapnext weapprev
 // ge:keywords unknown-words listen_rules_word listen_save listen_take_autosave
 // ge:skill testing shooter console
 #include <memory>
@@ -165,8 +165,15 @@ TEST(cmd_sends_the_line_to_the_rules_as_it_is) {
 TEST(outside_q2_its_words_do_nothing_and_cmd_says_so) {
   Window w(false);
   CHECK(!cl::listen_is_q2(w.l));
+  std::vector<std::string> impulses;
+  w.con.add_command("impulse", "", [&impulses](ge::console::Console&, const ge::console::Args& a) {
+    impulses.push_back(a.size() > 1 ? a[1] : "");
+  });
   for (const char* word : sn::kQ2Words) w.con.run_now(word);
+  w.con.run();
   CHECK(w.con.output().empty());  // quiet: Quake II's config may bind a key to one
+  // The weapon steps are every game's: Quake's next and previous weapon impulses.
+  CHECK(impulses == (std::vector<std::string>{"10", "12"}));
   w.con.run_now("cmd help");
   CHECK(printed(w.con, "You need to be in a game for that."));
 }

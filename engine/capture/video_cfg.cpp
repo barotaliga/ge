@@ -1,7 +1,7 @@
 // video.cfg for any game: the settings a demo video is made with (video_cfg.hpp).
 //
 // ge:summary video.cfg's cvars, its built-in defaults and the order it is read in
-// ge:keywords video-cfg demovideo_size demovideo_fps demovideo_codec demovideo_text reset
+// ge:keywords video-cfg demo_video_size demo_video_fps demo_video_codec demo_video_text reset
 // ge:skill replay console
 // ge:test tests/shooters_edge_demo_caption_test.cpp
 #include "capture/video_cfg.hpp"
@@ -15,35 +15,35 @@ namespace con = ge::console;
 
 void add_video_cvars(con::Console& c, VideoSettings* out) {
   con::Cvars& cv = c.cvars();
-  cv.bind({.name = "demovideo_size",
+  cv.bind({.name = "demo_video_size",
            .fallback = "1080p",
            .help = "-demovideo's picture: WxH or 480p, 720p, 1080p, 1440p, 4k (--resolution wins)",
            .kind = con::CvarKind::text},
           &out->size);
-  cv.bind({.name = "demovideo_fps",
+  cv.bind({.name = "demo_video_fps",
            .fallback = "60",
            .help = "-demovideo's pictures a second (--fps wins)",
            .min = 1,
            .max = 240},
           &out->fps);
-  cv.bind({.name = "demovideo_codec",
+  cv.bind({.name = "demo_video_codec",
            .fallback = "auto",
            .help = "-demovideo's codec: auto, h264, hevc, av1, none (--codec wins)",
            .kind = con::CvarKind::text},
           &out->codec);
-  cv.bind({.name = "demovideo_text",
+  cv.bind({.name = "demo_video_text",
            .fallback = "1",
            .help = "1: -demovideo writes the map, the clock, whose eyes and the score in the upper "
                    "left, in the packs' console font when they have one",
            .kind = con::CvarKind::boolean},
           &out->text);
-  cv.bind({.name = "demovideo_messages",
+  cv.bind({.name = "demo_video_messages",
            .fallback = "1",
            .help = "1: -demovideo shows what the recorded player read: the chat (say, say_team), "
                    "the pickups and deaths under the words, the centre prints in the middle",
            .kind = con::CvarKind::boolean},
           &out->messages);
-  cv.bind({.name = "demovideo_hud",
+  cv.bind({.name = "demo_video_hud",
            .fallback = "1",
            .help = "1: -demovideo draws the status bar off the demo's stats",
            .kind = con::CvarKind::boolean},

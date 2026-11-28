@@ -2,7 +2,7 @@
 // on the game's number keys, cvars and HUD, in its own match and on a server joined.
 //
 // - The cvars (`add_group_cvars`): `cl_weapongroups 0|1` (off by default: each number key picks
-//   its own weapon) and `cl_weapongroup1` .. `cl_weapongroup9`, each a group's weapon keys best
+//   its own weapon) and `cl_weapongroups_1` .. `cl_weapongroups_9`, each a group's weapon keys best
 //   first ("7 6"); empty, the game's own group for that key (its profile's `weapon_groups`: the
 //   classic game's 1 rockets and grenades, 2 the beam gun, 3 the shotguns, 4 the nailguns, 5 the
 //   melee weapon); "0", no group (the key picks its own weapon).

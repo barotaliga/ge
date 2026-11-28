@@ -78,7 +78,7 @@ void weapon_predict(RemoteWeapon& w, const QwClientEnd& c, dc::DemoState& d, int
   const PlayerState& own = c.players[me >= 0 && me < 32 ? me : 0];
   const uint32_t acked = c.ch.incoming_acknowledged;
   const uint32_t next = c.ch.outgoing_sequence;
-  w.on = !w.off && me >= 0 && me == d.player && c.player_seen[me] && !c.cfg.spectator &&
+  w.on = w.predict && me >= 0 && me == d.player && c.player_seen[me] && !c.cfg.spectator &&
          c.ext.has(ExtFamily::mvd, kMvdWeaponPred) && own.weapon.known &&
          own.weapon.flags != cl::kWeaponFlagsOff && !d.intermission && !d.paused && acked != 0 &&
          next - 1 - acked < 63;

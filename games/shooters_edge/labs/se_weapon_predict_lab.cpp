@@ -1,7 +1,7 @@
 // LAB `se-weapon-predict`: HOW SOON DOES THE JOINED WINDOW SHOW ITS OWN SHOT? The arena's rules
 // in C++ served by the QuakeWorld server on engine/net's simulated network, the window's client
 // holding a super nailgun and pressing attack for 0.6 s in every 1.2 s. For each one-way latency
-// in `--latencies` the session runs twice: weapon prediction off (`cl_nopred_weapon 1`: the shot
+// in `--latencies` the session runs twice: weapon prediction off (`cl_predict_weapon 0`: the shot
 // heard and the ammunition drawn when the server's frame says so) and on (net/qw_weapon.hpp: run
 // forward from the server's weapon state over the commands sent since). A table of the press to
 // the first shot heard, the shots heard a press against the server's own, and the press to the
@@ -9,7 +9,7 @@
 // heard, the nails on the bar, off and on).
 //
 // ge:summary Lab: the joined window's own shots predicted: press to shot heard, off and on
-// ge:keywords lab se-weapon-predict weapon-prediction cl_nopred_weapon fire-delay latency
+// ge:keywords lab se-weapon-predict weapon-prediction cl_predict_weapon fire-delay latency
 // ge:keywords predicted-sound super-nailgun own_shots
 // ge:skill net labs
 // ge:test tests/shooters_edge_qw_weapon_test.cpp
@@ -186,7 +186,7 @@ Run run_session(double latency_ms, bool on, int fps, int presses) {
   for (int i = 0; i < fps; i++) window_frame(s, wall += window_us, window_us);  // picked up
   if (s.remote.end.stage != cn::ClientStage::active) return out;
   cn::remote_world(s.remote, &s.models);
-  s.remote.weapon.off = !on;
+  s.remote.weapon.predict = on;
   out.agreed = s.remote.end.ext.has(cn::ExtFamily::mvd, cn::kMvdWeaponPred);
   const dc::DemoState& d = s.remote.demo.state;
   const int frames = static_cast<int>(kCycleS * fps * presses);
@@ -366,7 +366,7 @@ PackRun run_pack(const std::vector<uint8_t>& program, const PackGun& g, double l
     if (i != 0) impulse(i);
   // Aimed straight up: a laser bolt that came back off the arena's walls would end the run.
   s.remote.view.x = -89;
-  s.remote.weapon.off = !on;
+  s.remote.weapon.predict = on;
   const dc::DemoState& d = s.remote.demo.state;
   const int cycle = static_cast<int>(g.cycle_s * fps), held = static_cast<int>(g.hold_s * fps);
   int press_at = 0;

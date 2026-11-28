@@ -72,8 +72,10 @@ struct Window {
   explicit Window(const pr::GameProfile& g) {
     cl::add_coop_cvars(console, coop);
     cl::add_cvars(console, controls);
-    // The remote's cl_nopred as net/qw_remote.cpp registers it (Quake II's cl_predict maps on it).
-    console.cvars().add({.name = "cl_nopred", .fallback = "0", .kind = con::CvarKind::boolean});
+    // The remote's cl_predict and cl_lerp as net/qw_remote.cpp registers them (each game's
+    // negative spelling maps on them).
+    console.cvars().add({.name = "cl_predict", .fallback = "1", .kind = con::CvarKind::boolean});
+    console.cvars().add({.name = "cl_lerp", .fallback = "1", .kind = con::CvarKind::boolean});
     console.cvars().set_layer(cl::kLayerClassic);
     shooters_edge::look::add_cvars(console, picture);
     console.cvars().set_layer(cl::kLayerEngine);
@@ -228,11 +230,12 @@ TEST(each_games_fov_and_move_speeds) {
   CHECK(v.find("gender")->value == "male" && v.find("gender_auto")->value == "1");
   CHECK(cl::auto_gender("Female/athena") == "female" && cl::auto_gender("cyborg/oni911") == "male");
   CHECK(cl::auto_gender("crakhor/x") == "none" && cl::auto_gender("crackhor") == "female");
-  CHECK(w.controls.mouse.per_frame);             // its own m_accel
-  v.set("cl_predict", "0", con::Source::local);  // our cl_nopred the other way round
-  CHECK(v.find("cl_nopred")->value == "1");
-  v.set("cl_predict", "1", con::Source::local);
-  CHECK(v.find("cl_nopred")->value == "0");
+  CHECK(w.controls.mouse.per_frame);            // its own m_accel
+  v.set("cl_nolerp", "1", con::Source::local);  // our cl_lerp the other way round
+  CHECK(v.find("cl_lerp")->value == "0");
+  v.set("cl_nolerp", "0", con::Source::local);
+  CHECK(v.find("cl_lerp")->value == "1");
+  CHECK(v.synonym("cl_nopred") == nullptr);  // Quake's spelling only while Quake is loaded
   v.set("cl_predict_crouch", "2", con::Source::local);  // the eye's height on every server
   CHECK(w.crouch == 2);
   v.set("cl_noskins", "2", con::Source::local);  // its own, beside the shared noskins
@@ -258,10 +261,12 @@ TEST(each_games_fov_and_move_speeds) {
   CHECK(v.find("cl_forwardspeed")->value == "400");
   CHECK(v.find("rate")->value == "2500");  // Quake's default again
   CHECK(!w.controls.mouse.per_frame && v.find("hand") == nullptr);
-  CHECK(v.find("cl_predict") == nullptr);                            // its spelling gone
-  CHECK(v.find("cl_predict_crouch") == nullptr);                     // and never ducks
-  CHECK(v.find("cl_noskins") == nullptr && w.noskins == 0);          // its figures its own
-  CHECK(v.find("cl_nobob") == nullptr && !w.items_still);            // nothing floats in Quake
+  v.set("cl_nopred", "1", con::Source::local);  // Quake's spelling: its 1 is our cl_predict 0
+  CHECK(v.find("cl_predict")->value == "0");
+  CHECK(v.synonym("cl_nolerp") != nullptr);                  // Quake's own spelling of the same
+  CHECK(v.find("cl_predict_crouch") == nullptr);             // and never ducks
+  CHECK(v.find("cl_noskins") == nullptr && w.noskins == 0);  // its figures its own
+  CHECK(v.find("cl_nobob") == nullptr && !w.items_still);    // nothing floats in Quake
   CHECK(w.menu.menu_scale() == 0 && v.find("ui_scale") == nullptr);  // its menus fill the window
   CHECK(w.menu.servers().game_sort == shooters_edge::menu::ServersPage::kNoGameSort &&
         w.menu.servers().game_ping_rate == -1);
