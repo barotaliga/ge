@@ -482,6 +482,10 @@ void campaign_commands(ge::console::Console& con, Listen& listen, const SearchPa
 
 bool start_map(Listen& listen, const GameContent& content, std::unique_ptr<LoadedMap> map,
                std::string& error) {
+  // A game with a single player of its own plays it from `map <name>` until a match's rules are
+  // set (`deathmatch 1`, MULTIPLAYER ▸ NEW GAME): the classic games' `deathmatch 0` at start.
+  if ((content.campaign != nullptr || content.rules_campaign) && !listen_rules_set(listen.opt))
+    listen.opt.console.emplace_back("deathmatch 0");
   if (content.campaign != nullptr && wants_campaign(listen.opt)) {
     take_campaign_programs(listen.opt, content);
     if (listen.campaign_host && !listen.opt.new_game)
@@ -543,9 +547,11 @@ bool load_asked_save(Listen& listen, const GameContent& content, const SearchPat
   lo.console.emplace_back("deathmatch 0");
   std::string base = name;
   bool classic = classic_save_name(base);
-  if (!classic && !read_save(files, base, bytes, error))
+  if (!classic && !read_save(files, base, bytes, error)) {
+    const std::string ours = error;  // the one `save` writes is the one to name
     classic = read_save(files, base, bytes, error, true);
-  else if (classic && !read_save(files, base, bytes, error, true))
+    if (!classic) error = ours;
+  } else if (classic && !read_save(files, base, bytes, error, true))
     bytes.clear();
   if (!bytes.empty() && !classic && content.campaign == nullptr && content.rules_campaign)
     return listen_load_q2(listen, lo, bytes, name, error);  // Quake II's own save

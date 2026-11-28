@@ -316,8 +316,10 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/games/classic +map dm6
   (`server/campaign.hpp`): the maps in a chain, the next one read when the program changes level,
   the parms and runes carried, the game paused while the menu or the console is up. Lit when
   the packs carry a `progs.dat` of the single-player form (or `-progs` names one). `map <name>`
-  then starts a new game of it on that map while the server's last `deathmatch` is 0; a
-  MULTIPLAYER ▸ NEW GAME sets its rules and goes back to the deathmatch program. The level's
+  plays it from that map until a match's rules are set, as the classic games' `deathmatch 0` at
+  start does (`deathmatch` and `coop` say and set the next map's rules; Quake II's `maxclients`
+  is `sv_maxclients`); `deathmatch 1` or MULTIPLAYER ▸ NEW GAME sets a match's rules and goes back
+  to the deathmatch program. The level's
   end is the program's (`client/campaign_view.hpp`, drawn by `menu/level_screens.hpp`): the
   intermission (the pack's `complete` and `inter` pictures, the time, the secrets and the kills
   in the big figures), an episode's text typed out at eight characters a second, and the
