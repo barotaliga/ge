@@ -21,7 +21,8 @@
 //   its packs keep them in (`demo_folder`: Quake II's `demos/`), where a bare name is looked for
 //   too.
 // - **The fallback map**: where the window starts when the content holds no start map (the
-//   content row's `start_map`): the built-in arena.
+//   content row's `start_map`); empty: nowhere, the title and its menu (Quake's: Shooter's Edge
+//   has no game of its own, so the built-in arena is never a player's fallback).
 // - **The full game** is the content row's `full_game` file being in the packs.
 // - **The weapon groups**: what each number key picks with cl_weapongroups 1
 //   (client/weapon_groups.hpp), one list of the game's weapon keys a group, best first.
@@ -86,7 +87,7 @@ struct GameProfile {
   std::string_view id;  // the content row's id (classicenhance/profile.hpp)
   std::span<const ProgramFile> multiplayer_programs;    // looked for in order
   std::span<const ProgramFile> single_player_programs;  // looked for in order
-  std::string_view fallback_map;                        // with no start map in the content
+  std::string_view fallback_map;                        // with no start map; "" none
   std::span<const std::string_view> demo_extensions;    // tried in order on a bare demo name
   // The folder its packs keep their recordings in ("demos/"), where a bare name is also looked
   // for; "": the files' top level only.
@@ -128,8 +129,8 @@ struct GameProfile {
 
 inline constexpr ProgramFile kQ1Multiplayer[] = {{.name = "qwprogs.dat"}, {.name = "progs.dat"}};
 inline constexpr ProgramFile kQ1SinglePlayer[] = {{.name = "progs.dat"}};
-inline constexpr std::string_view kQ1Demos[] = {".dem",  ".mvd",   ".qwdv",  ".mvdv", ".mvdz",
-                                                ".qwdz", ".mvdvz", ".qwdvz", ".ged",  ".dz"};
+inline constexpr std::string_view kQ1Demos[] = {
+    ".dem", ".mvd", ".qwdv", ".mvdv", ".mvdz", ".qwdz", ".mvdvz", ".qwdvz", ".ged", ".geds", ".dz"};
 
 inline constexpr std::string_view kQ1Held[] = {
     "progs/v_axe.mdl",   "progs/v_shot.mdl", "progs/v_shot2.mdl", "progs/v_nail.mdl",
@@ -149,7 +150,8 @@ inline constexpr ProgramFile kQ2Programs[] = {
     {.name = "gamei386.so", .form = ProgramForm::game_library}};
 // Gzipped recordings play as they are (open_demo peels them), so a bare name finds them too; a
 // match recorded on our own server is a replay file (`.ged`, listen_record.cpp).
-inline constexpr std::string_view kQ2Demos[] = {".dm2", ".mvd2", ".dm2.gz", ".mvd2.gz", ".ged"};
+inline constexpr std::string_view kQ2Demos[] = {".dm2",     ".mvd2", ".dm2.gz",
+                                                ".mvd2.gz", ".ged",  ".geds"};
 // By Quake II's weapon keys (1 blaster, 2 shotgun, 3 super shotgun, 4 machinegun, 5 chaingun,
 // 6 hand grenades, 7 grenade launcher, 8 rocket launcher, 9 hyperblaster, 10 railgun, 11 BFG):
 // 1 the explosives (rockets, the grenade launcher, hand grenades), 2 the railgun, 3 the shotguns,
@@ -169,7 +171,7 @@ inline constexpr GameProfile kGameProfiles[] = {
     {.id = "q1",
      .multiplayer_programs = kQ1Multiplayer,
      .single_player_programs = kQ1SinglePlayer,
-     .fallback_map = "arena",
+     .fallback_map = "",
      .demo_extensions = kQ1Demos,
      .demo_folder = "",
      .tables = kQ1Tables,
