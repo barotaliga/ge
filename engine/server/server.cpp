@@ -327,9 +327,12 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
        "\"\": none (the default); TEXT: that password", &c.spectator_password);
   const std::string autorecord = std::to_string(c.autorecord);
   bind("sv_autorecord", autorecord, cn::kServer,
-       "Whether the server records every match, from its start to its end, each to its own file.",
-       CvarKind::integer, 0, 1,
-       "0: none (the default); 1: each match to demos/<map>-<date>-<time>.ged in the game's folder",
+       "Whether the server records every match, from its start to its end, and keeps a clan "
+       "fight's matches together.",
+       CvarKind::integer, 0, 2,
+       "0: none (the default); 1: each match to demos/<map>-<date>-<time>.ged in the game's "
+       "folder, a match with the last one's line-up joining it in one series (.geds); 2: every "
+       "match a file of its own",
        &c.autorecord);
   const std::string tv_port = std::to_string(c.tv_port);
   const std::string tv_delay = core::num::to_string(c.tv_delay_s);
