@@ -548,10 +548,11 @@ void run(ge::lab::Lab& lab) {
                if (!art.glyphs.empty())
                  sm::draw_solo_scorebar(dl, art, v.w, v.h, "the Grey Halls", stats);
              });
-      screen("pause", "THE PAUSE PLAQUE, " + name + ", AT " + v.name(),
-             "A campaign paused (and showpause 1): the pack's picture in the middle of the view "
-             "above the status bar.",
-             [&](ui::DrawList& dl) { sm::draw_plaque(dl, art, v.w, v.h, "pause"); });
+      screen(
+          "pause", "THE PAUSE PLAQUE, " + name + ", AT " + v.name(),
+          "A campaign paused (and scr_showpause 1): the pack's picture in the middle of the view "
+          "above the status bar.",
+          [&](ui::DrawList& dl) { sm::draw_plaque(dl, art, v.w, v.h, "pause"); });
       screen("loading", "THE LOADING PLAQUE, " + name + ", AT " + v.name(),
              "A campaign's level being made: the pack's picture where the pause plaque goes.",
              [&](ui::DrawList& dl) { sm::draw_plaque(dl, art, v.w, v.h, "loading"); });

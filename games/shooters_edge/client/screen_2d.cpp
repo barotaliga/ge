@@ -1,8 +1,8 @@
 // The 2D switch and the graph along the bottom, every classic game's (screen_2d.hpp).
 //
 // ge:summary The classic layer's scr_draw2d and frame-time graph cvars, the graph fed and drawn
-// ge:keywords scr_draw2d r_drawhud timegraph r_timegraph debuggraph
-// ge:keywords graphheight graphscale graphshift
+// ge:keywords scr_draw2d r_drawhud scr_timegraph r_timegraph scr_debuggraph
+// ge:keywords scr_debuggraph_height scr_debuggraph_scale scr_debuggraph_shift
 // ge:skill ui console
 // ge:test tests/shooters_edge_screen_2d_test.cpp
 #include "shooters_edge/client/screen_2d.hpp"
@@ -24,19 +24,19 @@ void add_screen_2d_cvars(con::Cvars& v, Screen2D& s) {
           .values = "0: nothing (for screenshots); 1: all but the status bar; 2: everything (the "
                     "default); 3: everything but the scoreboard and the help computer"},
          &s.draw2d);
-  v.bind({.name = "timegraph",
+  v.bind({.name = "scr_timegraph",
           .fallback = "0",
           .help = "Whether each frame's time is drawn as a column along the bottom of the screen.",
           .kind = con::CvarKind::boolean,
           .values = "0: not drawn (the default); 1: a column a frame, a unit tall a millisecond"},
          &s.time_graph);
-  v.bind({.name = "debuggraph",
+  v.bind({.name = "scr_debuggraph",
           .fallback = "0",
           .help = "Whether the graph along the bottom of the screen is drawn.",
           .kind = con::CvarKind::boolean,
-          .values = "0: only with timegraph (the default); 1: always"},
+          .values = "0: only with scr_timegraph (the default); 1: always"},
          &s.debug_graph);
-  v.bind({.name = "graphheight",
+  v.bind({.name = "scr_debuggraph_height",
           .fallback = "32",
           .help = "The graph's height along the bottom of the screen.",
           .kind = con::CvarKind::integer,
@@ -44,21 +44,21 @@ void add_screen_2d_cvars(con::Cvars& v, Screen2D& s) {
           .max = 1000,
           .values = "0..1000: that many units of the screen (32 the default)"},
          &s.graph_height);
-  v.bind({.name = "graphscale",
+  v.bind({.name = "scr_debuggraph_scale",
           .fallback = "1",
           .help = "The graph's units a unit of value.",
           .min = 0,
           .max = 100,
           .values = "0..100: 1 the default"},
          &s.graph_scale);
-  v.bind({.name = "graphshift",
+  v.bind({.name = "scr_debuggraph_shift",
           .fallback = "0",
           .help = "The units added to every column of the graph.",
           .min = -1000,
           .max = 1000,
           .values = "-1000..1000: 0 the default"},
          &s.graph_shift);
-  v.add_synonym("r_timegraph", "timegraph");  // Quake's spelling of the same graph
+  v.add_synonym("r_timegraph", "scr_timegraph");  // Quake's spelling of the same graph
   // QuakeWorld's switch for the whole 2D: its 1 (the default) is everything, our 2.
   v.add_mapped_synonym("r_drawhud", "scr_draw2d", {{"0", "0"}, {"1", "2"}});
 }

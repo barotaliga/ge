@@ -1,7 +1,7 @@
 // The mouse's feel (mouse_feel.hpp).
 //
 // ge:summary The mouse's filter and acceleration and their settings
-// ge:keywords mouse m_filter m_accel in_raw feel_mouse
+// ge:keywords mouse m_filter m_accel m_raw feel_mouse
 // ge:skill input shooter
 // ge:test tests/shooter_mouse_feel_test.cpp
 #include "shooter/mouse_feel.hpp"
@@ -56,7 +56,7 @@ void add_mouse_cvars(console::Cvars& v, MouseFeel& f) {
           .max = 1000,
           .values = "0: no limit (the default); above: the sensitivity held at most that"},
          &f.accel_senscap);
-  v.bind({.name = "in_raw",
+  v.bind({.name = "m_raw",
           .fallback = "1",
           .flags = console::kArchive,
           .help = "Whether the mouse's moves come as the mouse sends them.",

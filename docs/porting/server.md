@@ -167,7 +167,7 @@ Every dedicated server can write its traffic as text (`engine/net/packet_log.hpp
 `net_log_name`, `net_log_flush`; a transport's `log`, beside its capture and tap). A game's
 recoverable error (`ServerGame::drop_error`, Quake II's hosted library calling its error) drops
 every player with `Server crashed:` and leaves the server idle until the next map; with
-`com_fatal_error` the process ends with a failure instead, for its supervisor to start again.
+`sv_fatalerror` the process ends with a failure instead, for its supervisor to start again.
 `fs_autoexec` 0 makes a mod switch change the folders alone.
 
 Quake II's frame is cut by the areas as well as the sets (`server/q2_wire.hpp`'s cut): an entity
@@ -181,7 +181,7 @@ entity as it moves. The frame is sized to the room the packet has after the reli
 carries (`channel_unreliable_room`), so a long reliable message costs a frame its last entities,
 effects and sounds rather than the whole frame.
 
-A dedicated server listens on IPv6 as well with `net_enable_ipv6` 2: a second socket on `net_ip6`
+A dedicated server listens on IPv6 as well with `net_ipv6` 2: a second socket on `net_ip6`
 and the same port, IPv6 only, read and written through the one transport (`open_udp6_beside`,
 `open_ipv6`); when it cannot be had the server says why and runs on IPv4. A Quake II client of
 protocol 36 at minor 1021 or later with zlib gets a file stored deflated in a `.pkz` as the stream
@@ -230,7 +230,7 @@ clearing, and at version 3 what each client sees of each entity, through `Q2Raw:
 client's frame is written. `sv_features` offers what our server honours (proper in-use, every
 disconnect, enhanced saves, the extra user info, IPv6 addresses, the index lists' overflow); the
 client number, the recorder's dummy (the recorder records our rules only), a variable frame rate
-and the protocol extensions are not offered. The dedicated terminal prints `console_prefix` before each line; a relay tells a channel a
+and the protocol extensions are not offered. The dedicated terminal prints `con_prefix` before each line; a relay tells a channel a
 viewer's new name and leaving, and with `mvd_filter_version` hides the version trigger in the
 players' chat.
 

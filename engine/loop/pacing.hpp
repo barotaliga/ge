@@ -40,7 +40,7 @@
 // ge:keywords frame-latency frames-in-flight frame-times percentile one-percent-low jitter hitch
 // ge:keywords stutter judder framestats pacesettings framepacer frametimes summarize
 // ge:keywords steady-clock steadyclock vid_steady snapped-frame-time display-time
-// ge:keywords vsync-lag late-start just-in-time vsyncphase vid_vsync_lag_fix vid_vsync_lag_tweak
+// ge:keywords vsync-lag late-start just-in-time vsyncphase vid_vsync_lagfix vid_vsync_lagfix_spare
 // ge:skill platform perf
 // ge:test tests/loop_pacing_test.cpp
 #pragma once
@@ -63,8 +63,8 @@ struct PaceSettings {
   double hz_mult = 0;         // cl_maxfps_hz: the cap as a multiple of the display's refresh; 0 off
   int32_t latency = 2;        // vid_framelatency: GPU frames queued when the next frame reads input
   bool steady = true;         // vid_steady: at vsync, the game's time in whole refreshes
-  bool late_start = false;    // vid_vsync_lag_fix: at vsync, start each frame just in time
-  double late_margin_ms = 1;  // vid_vsync_lag_tweak: the spare time left before the refresh, ms
+  bool late_start = false;    // vid_vsync_lagfix: at vsync, start each frame just in time
+  double late_margin_ms = 1;  // vid_vsync_lagfix_spare: the spare time left before the refresh, ms
 };
 
 inline constexpr int32_t kMinLatency = 1, kMaxLatency = 3;
@@ -107,7 +107,7 @@ struct SteadyClock {
   }
 };
 
-// THE LATE START at vsync (`VsyncPhase`, `vid_vsync_lag_fix`): a vsynced frame that starts as
+// THE LATE START at vsync (`VsyncPhase`, `vid_vsync_lagfix`): a vsynced frame that starts as
 // soon as the last one was handed over waits in the swap chain for the refresh, its input read up
 // to a refresh before the picture shows. Started late instead, as late as its own cost allows, the
 // frame is finished a margin before the refresh it is meant for and its input is that much

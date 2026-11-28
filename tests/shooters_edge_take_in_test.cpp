@@ -163,14 +163,16 @@ TEST(homedir_on_the_command_line_is_the_data_folder_and_is_read_only_after) {
   CHECK((plus == std::vector<std::string>{"+set", "skill", "2", "+map", "base1"}));
   CHECK(cl::data_root((top / "placed").string(), (top / "prefs").string(), home) == home);
   CHECK(fs::is_directory(top / "mine"));  // made when it was missing
+  std::vector<std::string> ours{"+set", "fs_homedir", (top / "mine").string()};
+  CHECK(cl::take_home_dir(&ours) == home && ours.empty());  // our name as well as Quake II's
   std::vector<std::string> none{"+map", "base1"};
   CHECK(cl::take_home_dir(&none).empty() && none.size() == 2);
   CHECK(cl::data_root((top / "placed").string(), (top / "prefs").string(), "") ==
         (top / "prefs/data").string());
   ge::console::Console con;
   cl::add_home_dir(con, home);
-  CHECK(con.cvars().find("homedir") != nullptr && con.cvars().find("homedir")->value == home);
-  CHECK(con.cvars().set("homedir", "/elsewhere", ge::console::Source::local) ==
+  CHECK(con.cvars().find("fs_homedir") != nullptr && con.cvars().find("fs_homedir")->value == home);
+  CHECK(con.cvars().set("fs_homedir", "/elsewhere", ge::console::Source::local) ==
         ge::console::SetResult::read_only);
   fs::remove_all(top);
 }

@@ -279,8 +279,9 @@ TEST(viewsize_under_100_tiles_backtile_round_the_smaller_view) {
 }
 
 TEST(timegraph_draws_each_frames_time_along_the_bottom_held_to_graphheight) {
-  // A column a frame, a unit tall a millisecond (graphscale 1, graphshift 0), held to graphheight;
-  // the newest at the bottom right of the bar's screen. debuggraph draws it without feeding it.
+  // A column a frame, a unit tall a millisecond (scr_debuggraph_scale 1, scr_debuggraph_shift 0),
+  // held to scr_debuggraph_height; the newest at the bottom right of the bar's screen.
+  // scr_debuggraph draws it without feeding it.
   cl::Q2Screen screen;
   cl::Q2Bar bar;
   bar.screen = &screen;

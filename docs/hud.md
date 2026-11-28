@@ -157,13 +157,13 @@ name changes; a name that does not read leaves the mark, with one line on the co
 ### The corner readouts
 
 `hud/frame_graph.hpp` draws the frame rate (`scr_showfps`) in the top-right corner, and
-`hud/corner_readouts.hpp` stacks any game's readouts under it: `show_speed` (1 the speed over the
+`hud/corner_readouts.hpp` stacks any game's readouts under it: `scr_showspeed` (1 the speed over the
 ground, 2 the whole speed) and `scr_clock` (1 the time of day, 2 the game's time). The game fills a
 `Readings` each frame (its player's speed in its units a second, the clock); `add_readout_cvars`
 takes the `ReadoutSettings` it is handed as the defaults, as the crosshair's do.
 
 Under them, in a game joined on a server, `hud/net_graph.hpp` draws the **net graph**
-(`r_netgraph 1`, registered with the readouts): one bar for each of the last 64 packets from the
+(`scr_netgraph 1`, registered with the readouts): one bar for each of the last 64 packets from the
 server, newest on the right. A bar's height is the round trip the client had measured when the
 packet came, with 300 ms at the top. A red bar to the top marks a packet that never came, a yellow
 one a packet that named a frame the client no longer held, and a short grey one a packet that came
@@ -175,8 +175,8 @@ client records each packet into a `NetHistory` as it reads it (`net_arrived`, `n
 Along the bottom of the screen, `hud/bottom_graph.hpp` draws a **development graph**: one column a
 sample in its own colour across the whole width, newest at the right, a column `value x scale +
 shift` units of the game's 2D screen tall, held to the graph's height. A game feeds it and owns
-its settings: Quake II's `timegraph` feeds each frame's time (a unit a millisecond), `debuggraph`
-draws it whatever feeds it, and `graphheight`, `graphscale` and `graphshift` size it.
+its settings: Quake II's `scr_timegraph` feeds each frame's time (a unit a millisecond), `scr_debuggraph`
+draws it whatever feeds it, and `scr_debuggraph_height`, `scr_debuggraph_scale` and `scr_debuggraph_shift` size it.
 
 ## Skins: the player's and the game's own textures
 

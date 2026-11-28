@@ -83,7 +83,7 @@ void add_pacing_cvars(console::Console& con, Pacing& p) {
        .kind = CvarKind::boolean,
        .values = "0: by the measured time between frames; 1: in whole refreshes (the default)"},
       &p.settings.steady);
-  con.cvars().bind({.name = "vid_vsync_lag_fix",
+  con.cvars().bind({.name = "vid_vsync_lagfix",
                     .fallback = "0",
                     .flags = kArchive,
                     .help = "Whether each frame starts just in time to finish before its refresh "
@@ -93,10 +93,10 @@ void add_pacing_cvars(console::Console& con, Pacing& p) {
                               "for frames well under a refresh"},
                    &p.settings.late_start);
   con.cvars().bind(
-      {.name = "vid_vsync_lag_tweak",
+      {.name = "vid_vsync_lagfix_spare",
        .fallback = "1",
        .flags = kArchive,
-       .help = "The time vid_vsync_lag_fix leaves spare before the refresh, in ms.",
+       .help = "The time vid_vsync_lagfix leaves spare before the refresh, in ms.",
        .kind = CvarKind::number,
        .min = 0,
        .max = 10,

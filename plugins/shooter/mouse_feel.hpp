@@ -10,13 +10,13 @@
 //   offset, makes the sensitivity 1. The cap holds the result at most that high, slow moves too.
 // - Quake II reads `m_accel` its own way (`per_frame`): the speed is the frame's counts' length
 //   with no time, `m_accel` held within 0..1, and power 2, no offset, no cap.
-// - `in_raw` (1): the counts as the device sends them; 0 the desktop's pointer speed and
+// - `m_raw` (1): the counts as the device sends them; 0 the desktop's pointer speed and
 //   acceleration applied first (the window asks it of the platform when it takes the mouse).
 //
 // A `sensitivity` under 0.5 (the window's old saves: degrees a count) is never accelerated.
 //
-// ge:summary The mouse's feel before the turn: m_filter, m_accel and its kin, in_raw
-// ge:keywords mouse m_filter m_accel m_accel_power m_accel_offset m_accel_senscap in_raw
+// ge:summary The mouse's feel before the turn: m_filter, m_accel and its kin, m_raw
+// ge:keywords mouse m_filter m_accel m_accel_power m_accel_offset m_accel_senscap m_raw
 // ge:keywords mouse-acceleration mouse-smoothing raw-mouse feel_mouse sensitivity
 // ge:skill input shooter
 // ge:test tests/shooter_mouse_feel_test.cpp
@@ -30,7 +30,7 @@ struct MouseFeel {
   double filter = 0;  // m_filter
   double accel = 0, accel_power = 2, accel_offset = 0, accel_senscap = 0;
   bool per_frame = false;  // Quake II's m_accel: counts a frame, not counts a millisecond
-  bool raw = true;         // in_raw
+  bool raw = true;         // m_raw
   // The last frame's raw counts, for the filter.
   double last_dx = 0, last_dy = 0;
 };
@@ -41,7 +41,7 @@ struct MouseTurn {
   double sensitivity = 0;
 };
 
-// `m_filter`, `m_accel`, `m_accel_power`, `m_accel_offset`, `m_accel_senscap` and `in_raw` over
+// `m_filter`, `m_accel`, `m_accel_power`, `m_accel_offset`, `m_accel_senscap` and `m_raw` over
 // `f` (`f` must outlive `v`).
 void add_mouse_cvars(console::Cvars& v, MouseFeel& f);
 
