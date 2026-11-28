@@ -30,6 +30,10 @@ constexpr double kPoolSpreadS = 2.5, kDripRunS = 6;
 
 // The lift off the surface that keeps a decal in front of it, m.
 constexpr double kLift = 0.001;
+// A blast's mark: a face whose plane the centre lies this little over is taken as turned from it
+// (the struck surface itself lies a little under the centre), and a face this share of the reach
+// from the centre or nearer takes the mark whole.
+constexpr double kBlastFacingM = 0.005, kBlastFullShare = 0.35;
 // How far a buried face's solid is looked through, m.
 constexpr double kBuriedReach = 8;
 
@@ -417,6 +421,51 @@ DecalPool make_pool(uint32_t capacity, uint32_t verts_per_decal) {
   return p;
 }
 
+namespace {
+
+// A blast's pieces (DecalAt::blast) staged: each face found within `reach` of the centre that
+// looks at it, clipped to the square round the point of its plane nearest the centre (as wide as
+// the sphere of `reach` cuts the plane), its mask laid along the face's own axes at the blast's
+// scale, fainter as the face lies further from the centre. `t` turns every face's axes alike.
+void blast_pieces(DecalPool& pool, const Receivers& rec, const DecalAt& d, const Vec3& t,
+                  double reach) {
+  const double size = 2 * reach;
+  for (uint32_t tri : pool.scratch.found) {
+    const Vec3 tn = normal_of(*rec.mesh, tri);
+    const Vec3 v0 = corner(*rec.mesh, tri, 0);
+    const double h = dot(tn, sub(d.centre, v0));     // the centre's height over the face's plane
+    if (h <= kBlastFacingM || h >= reach) continue;  // turned from it, or out of its reach
+    const Vec3 q = sub(d.centre, mul(tn, h));
+    // The face's own axes: the struck surface's turn carried over where it lies in the plane.
+    Vec3 ft = sub(t, mul(tn, dot(t, tn)));
+    ft = length(ft) > 1e-6 ? normalized(ft) : any_perpendicular(tn);
+    const Vec3 fb = cross(tn, ft);
+    const double r = std::sqrt(reach * reach - h * h);
+    const Vec3 planes[4] = {ft, mul(ft, -1), fb, mul(fb, -1)};
+    const double dists[4] = {dot(ft, q) + r, -dot(ft, q) + r, dot(fb, q) + r, -dot(fb, q) + r};
+    pool.poly = {v0, corner(*rec.mesh, tri, 1), corner(*rec.mesh, tri, 2)};
+    for (int k = 0; k < 4 && pool.poly.size() >= 3; ++k) {
+      clip_loop(pool.poly, planes[k], dists[k], pool.next);
+      pool.poly.swap(pool.next);
+    }
+    if (pool.poly.size() < 3) continue;
+    if (piece_buried(rec, pool.poly, tn, pool.scratch_up)) continue;
+    const double fade = ramp(reach, kBlastFullShare * reach, h);
+    auto vert = [&](const Vec3& p) {
+      const Vec3 rel = sub(p, q);
+      return DecalVertex{mad(p, tn, kLift), dot(rel, ft) / size + 0.5, dot(rel, fb) / size + 0.5,
+                         fade};
+    };
+    for (size_t k = 1; k + 1 < pool.poly.size(); ++k) {
+      pool.staged.push_back(vert(pool.poly[0]));
+      pool.staged.push_back(vert(pool.poly[k]));
+      pool.staged.push_back(vert(pool.poly[k + 1]));
+    }
+  }
+}
+
+}  // namespace
+
 int place_decal(DecalPool& pool, const Receivers& rec, const DecalAt& d) {
   if (pool.capacity == 0 || rec.mesh == nullptr) return -1;
   const DecalKindSpec& spec = decal_spec(d.kind);
@@ -433,34 +482,39 @@ int place_decal(DecalPool& pool, const Receivers& rec, const DecalAt& d) {
   const double half_t = long_m * 0.5, half = d.size_m * 0.5;
   const double depth = std::max(0.02, d.size_m * spec.depth_share);
   const double reach = std::sqrt(half_t * half_t + half * half) + depth;
-  triangles_in(rec, {d.at.x - reach, d.at.y - reach, d.at.z - reach},
-               {d.at.x + reach, d.at.y + reach, d.at.z + reach}, pool.scratch);
+  const Vec3 o = d.blast ? d.centre : d.at;  // a blast's faces are gathered round its centre
+  triangles_in(rec, {o.x - reach, o.y - reach, o.z - reach},
+               {o.x + reach, o.y + reach, o.z + reach}, pool.scratch);
   const double min_cos = core::libm::cos(spec.max_angle_deg * core::kPi / 180);
   const Vec3 planes[6] = {t, mul(t, -1), b, mul(b, -1), n, mul(n, -1)};
   const double dists[6] = {dot(t, d.at) + half_t, -dot(t, d.at) + half_t, dot(b, d.at) + half,
                            -dot(b, d.at) + half,  dot(n, d.at) + depth,   -dot(n, d.at) + depth};
   pool.staged.clear();
-  for (uint32_t tri : pool.scratch.found) {
-    const Vec3 tn = normal_of(*rec.mesh, tri);
-    const double facing = dot(tn, n);
-    if (facing < min_cos) continue;
-    pool.poly = {corner(*rec.mesh, tri, 0), corner(*rec.mesh, tri, 1), corner(*rec.mesh, tri, 2)};
-    for (int k = 0; k < 6 && pool.poly.size() >= 3; ++k) {
-      clip_loop(pool.poly, planes[k], dists[k], pool.next);
-      pool.poly.swap(pool.next);
-    }
-    if (pool.poly.size() < 3) continue;
-    if (piece_buried(rec, pool.poly, tn, pool.scratch_up)) continue;
-    const double fade = ramp(min_cos, min_cos + (1 - min_cos) * 0.5, facing);
-    auto vert = [&](const Vec3& p) {
-      const Vec3 rel = sub(p, d.at);
-      return DecalVertex{mad(p, tn, kLift), dot(rel, t) / long_m + 0.5,
-                         dot(rel, b) / d.size_m + 0.5, fade};
-    };
-    for (size_t k = 1; k + 1 < pool.poly.size(); ++k) {
-      pool.staged.push_back(vert(pool.poly[0]));
-      pool.staged.push_back(vert(pool.poly[k]));
-      pool.staged.push_back(vert(pool.poly[k + 1]));
+  if (d.blast) {
+    blast_pieces(pool, rec, d, t, half);
+  } else {
+    for (uint32_t tri : pool.scratch.found) {
+      const Vec3 tn = normal_of(*rec.mesh, tri);
+      const double facing = dot(tn, n);
+      if (facing < min_cos) continue;
+      pool.poly = {corner(*rec.mesh, tri, 0), corner(*rec.mesh, tri, 1), corner(*rec.mesh, tri, 2)};
+      for (int k = 0; k < 6 && pool.poly.size() >= 3; ++k) {
+        clip_loop(pool.poly, planes[k], dists[k], pool.next);
+        pool.poly.swap(pool.next);
+      }
+      if (pool.poly.size() < 3) continue;
+      if (piece_buried(rec, pool.poly, tn, pool.scratch_up)) continue;
+      const double fade = ramp(min_cos, min_cos + (1 - min_cos) * 0.5, facing);
+      auto vert = [&](const Vec3& p) {
+        const Vec3 rel = sub(p, d.at);
+        return DecalVertex{mad(p, tn, kLift), dot(rel, t) / long_m + 0.5,
+                           dot(rel, b) / d.size_m + 0.5, fade};
+      };
+      for (size_t k = 1; k + 1 < pool.poly.size(); ++k) {
+        pool.staged.push_back(vert(pool.poly[0]));
+        pool.staged.push_back(vert(pool.poly[k]));
+        pool.staged.push_back(vert(pool.poly[k + 1]));
+      }
     }
   }
   if (pool.staged.empty()) return -1;
@@ -473,7 +527,7 @@ int place_decal(DecalPool& pool, const Receivers& rec, const DecalAt& d) {
       const Vec3 c = mul(
           add(add(pool.staged[i * 3].pos, pool.staged[i * 3 + 1].pos), pool.staged[i * 3 + 2].pos),
           1.0 / 3);
-      order.push_back({length(sub(c, d.at)), i});
+      order.push_back({length(sub(c, d.blast ? d.centre : d.at)), i});
     }
     std::sort(order.begin(), order.end());
     auto& kept = pool.kept;

@@ -313,6 +313,10 @@ void q2_client_start(Q2ClientEnd& c, gn::Transport& t, const gn::Address& server
 void q2_client_tick(Q2ClientEnd& c, int64_t now_us);
 // Queues a string command on the reliable channel (`say hello`).
 void q2_client_command(Q2ClientEnd& c, const std::string& line);
+// The command a weapon key's number asks a Quake II server for: a server picks a weapon by its
+// name, never by an impulse, so 1..9 are `use <name>` by Quake II's number keys (1 the blaster, 7
+// the rocket launcher, 9 the railgun), 10 and 12 the next and the last; "" for any other.
+std::string q2_weapon_command(int impulse);
 // `download <file>` asked while playing: the path checked and queued behind any fetch under way,
 // "" when queued, else the reason it is not ("Invalid quake path", "File exists", "Operation not
 // permitted"): a path of at most 63 characters with a folder, no `..`, starting and ending in a

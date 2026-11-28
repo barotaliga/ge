@@ -1259,7 +1259,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
       if (against && s.on.decals && ge::render::scorch_of(s.blasts[first], sc)) {
         const double on[3] = {p[0] - normal[0] * off, p[1] - normal[1] * off,
                               p[2] - normal[2] * off};
-        mark(s, ge::detail::DecalKind::scorch, on, normal, sc.size_m, sc.spin_rad, sc.variant, t);
+        blast_scorch(s, on, normal, p, sc, t);  // on every face round it that looks at it
       }
       s.mains.push_back(s.blasts[first]);   // its light
       if (no_ball) s.blasts.resize(first);  // and no ball of fire

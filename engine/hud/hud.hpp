@@ -180,6 +180,7 @@ struct Banner {
   std::string title;
   std::string line;
   ui::Color color{1, 1, 1, 1};
+  bool plate = true;  // false: the text and its shadow alone, the world seen round it
 };
 Size measure(const Frame& f, const Style& st, const Banner& b);
 void draw(ui::DrawList& dl, const Frame& f, const Style& st, const Banner& b, ui::Rect at);

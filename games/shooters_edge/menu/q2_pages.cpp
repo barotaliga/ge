@@ -303,16 +303,17 @@ constexpr Entry kQ2[] = {
     key("legacykeys", "klook", "keyboard look", "+klook"),
     back("legacykeys"),
 
-    // weapon bindings: `use` and the item's name as the game spells it.
-    key("weapons", "blaster", "blaster", "use Blaster"),
-    key("weapons", "shotgun", "shotgun", "use Shotgun"),
-    key("weapons", "sshotgun", "super shotgun", "use Super Shotgun"),
-    key("weapons", "machinegun", "machinegun", "use Machinegun"),
-    key("weapons", "chaingun", "chaingun", "use Chaingun"),
-    key("weapons", "glauncher", "grenade launcher", "use Grenade Launcher"),
-    key("weapons", "rlauncher", "rocket launcher", "use Rocket Launcher"),
-    key("weapons", "hyperblaster", "hyperblaster", "use HyperBlaster"),
-    key("weapons", "railgun", "railgun", "use Railgun"),
+    // weapon bindings: `weapon <n>` by the weapon's number key, as every game's number keys are
+    // bound (a list falls back: `weapon 7 8 6`); the BFG and the grenades by `use` and their names.
+    key("weapons", "blaster", "blaster", "weapon 1"),
+    key("weapons", "shotgun", "shotgun", "weapon 2"),
+    key("weapons", "sshotgun", "super shotgun", "weapon 3"),
+    key("weapons", "machinegun", "machinegun", "weapon 4"),
+    key("weapons", "chaingun", "chaingun", "weapon 5"),
+    key("weapons", "glauncher", "grenade launcher", "weapon 6"),
+    key("weapons", "rlauncher", "rocket launcher", "weapon 7"),
+    key("weapons", "hyperblaster", "hyperblaster", "weapon 8"),
+    key("weapons", "railgun", "railgun", "weapon 9"),
     key("weapons", "bfg", "bfg10k", "use BFG10K"),
     key("weapons", "grenades", "grenades", "use Grenades"),
     back("weapons"),

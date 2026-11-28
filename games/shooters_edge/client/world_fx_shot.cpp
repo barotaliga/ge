@@ -97,6 +97,21 @@ double wall_floor_under(const LoadedMap& m, const sh::Vec3f& at, const sh::Vec3f
   return lowest;
 }
 
+void blast_scorch(FxState& s, const double on[3], const double normal[3], const double centre[3],
+                  const ge::render::Scorch& sc, double t) {
+  ge::detail::DecalAt d;
+  d.at = {on[0], on[1], on[2]};
+  d.normal = {normal[0], normal[1], normal[2]};
+  d.size_m = sc.size_m;
+  d.spin_rad = sc.spin_rad;
+  d.now_s = t;
+  d.variant = sc.variant;
+  d.kind = ge::detail::DecalKind::scorch;
+  d.blast = true;
+  d.centre = {centre[0], centre[1], centre[2]};
+  press_mark(s, d);
+}
+
 bool corpse_struck(const FxScene& l, FxState& s, const sh::Vec3f& eye_map, const Effect& e,
                    double t, Effect& blood) {
   if (e.kind != EffectKind::impact && e.kind != EffectKind::spike) return false;

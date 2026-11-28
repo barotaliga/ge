@@ -1357,6 +1357,13 @@ void remote_hands(Remote& r, const client::Moves& m, const ge::input::InputState
   }
   client::aim_turn_view(c, r.aim_turn, r.view, st.eye, at, (cmd.buttons & sh::kButtonAttack) != 0,
                         dt);
+  // A Quake II server takes a weapon by its name: the number a weapon key chose (`weapon 7 8 6`,
+  // a group, the quick weapon) goes as `use <name>`, as any Quake II server reads it.
+  if (r.q2 && cmd.impulse != 0)
+    if (const std::string use = q2_weapon_command(cmd.impulse); !use.empty()) {
+      remote_command(r, use);
+      cmd.impulse = 0;
+    }
   if (cmd.impulse == 0) cmd.impulse = r.hands.impulse;
   r.hands = cmd;
 }
