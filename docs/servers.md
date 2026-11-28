@@ -218,7 +218,7 @@ so an agent or an owner can answer "why is this server set like this" without re
 | `sv_lobby` | 1: every map warms up until everyone is ready, then the countdown and the match | server info, latched |
 | `sv_countdown` | with `sv_lobby`: seconds from everyone ready to the match (5) | server |
 | `sv_intermission` | with `sv_lobby`: seconds the scores stay up after a match before the next map (0: none) | server |
-| `sv_autorecord` | 1: every match recorded by itself to `demos/<map>-<date>-<time>.ged` in the game's folder (§ Every match kept); never voted on | server |
+| `sv_autorecord` | 1: every match recorded by itself to `demos/<map>-<date>-<time>.ged` in the game's folder, a clan fight's matches (the same line-up, one after another) kept together in one series `.geds`; 2: every match a file of its own (§ Every match kept); never voted on | server |
 | `sv_mod` | the mod's game directory, mounted over the base | server, latched |
 | `sv_admin` | how to reach the server's owner, shown in its info | server info |
 | `sv_timeout` | seconds a client may go unheard before it is dropped (65): a dead link, not an idle player | server |
@@ -411,6 +411,13 @@ from that frame, every player's part, to `demos/<name>.ged` in the game's folder
 ends it; a mod switch or the server's end closes it too. It is a stream of its own beside
 `--record`, the TV and `sv_autorecord`. A name with `..`, `/`, `\` or `:` is refused, and so is a
 second recording while one runs.
+
+**A clan fight kept together.** With `sv_autorecord 1`, a match that ends with the same line-up as
+the match before it (the same sides, each with the same players, read from the game's match report)
+and within 30 minutes of that one's end joins it in one demo series (`docs/tv.md` § A demo series):
+the second match turns the two files into `<first>.geds`, every later one is added to it, and the
+loose `.ged` files are removed once the series holds them. Another line-up starts afresh, and
+`sv_autorecord 2` keeps every match a file of its own. `secli demos split` gives the matches back.
 
 ## Votes: the players change a setting for one map
 
