@@ -33,7 +33,7 @@
 // ge:keywords stops quality-stop ce_shadows_quality ce_water_quality ce_skies_quality custom_stops
 // r_slime_glow cvars palette grade quantize gamma brightness gamma_grade
 // crisp bloom shooter picture picture-settings game-defaults r_waterwarp water-wobble
-// r_particle_scale
+// r_particles_scale
 // ge:skill classic shooter render
 // ge:test tests/classic_look_test.cpp
 #pragma once
@@ -85,17 +85,18 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   double water_pace = ge::brush::app::kPoolPace;  // r_water_speed: the pools' pace, 1 real water's
   double gamma = 1;  // gamma: the picture's brightness, below 1 brighter
   // The maps' light (Quake II's `intensity` and `gl_brightness`, Quake leaving them at these, and
-  // every game's `gl_modulate`): a face shows its painted colour times its luxel / 255 plus
+  // every game's `r_modulate`): a face shows its painted colour times its luxel / 255 plus
   // `light_lift`, times `light_modulate` times `light_intensity` (`light_scale`). 2, 1 and 0: a
   // luxel of 128 shows the colour as painted, 255 twice as bright.
   double light_intensity = 2, light_modulate = 1, light_lift = 0;
-  // gl_anisotropy: the filtered textures' taps (0: the renderer's own 4; 1 none; up to 16).
+  // r_anisotropy: the filtered textures' taps (0: the renderer's own 4; 1 none; up to 16).
   double anisotropy = 0;
   // r_fill_shadows: 1 lets every map light throw a figure's shadow and dims the bounce round him,
   // 0 (the default) only the lights whose source shows (brush/app/bsp_draw.hpp's fill_shadows)
   double fill_shadows = 0;
-  // r_reflect: how strongly shiny floors mirror the room under ce_reflections, 1 the whole of what
-  // the gloss and the angle give; 0.1 by default, a hint of the room (Niclas's pick, 2026-11-19)
+  // ce_reflections_strength: how strongly shiny floors mirror the room under ce_reflections, 1 the
+  // whole of what the gloss and the angle give; 0.1 by default, a hint of the room (Niclas's pick,
+  // 2026-11-19)
   double reflect = 0.1;
   // ce_ao_radius: how far, in map units, a wall or a figure still shades a surface beside it under
   // ce_ao; ce_ao_strength: how much of the light the closed corners lose (0..1).
@@ -128,7 +129,7 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   std::string sky_name;
   // `sky <name> [rotate] [axis x y z]`: the sky box typed for one map (classic/sky_typed.hpp).
   SkyTyped sky_typed;
-  // gl_texturemode: how the map's textures are sampled, either look: empty the look's own (the
+  // r_texturemode: how the map's textures are sampled, either look: empty the look's own (the
   // classic crisp, the modern filtered); a mode whose first filter is nearest (GL_NEAREST,
   // GL_NEAREST_MIPMAP_NEAREST, ...) crisp, each texel a square; one that starts linear filtered
   // (`crisp_textures`).
@@ -152,7 +153,7 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // on in it, off in Quake, which never drew them (each game's default its own: the
   // window's cvar layers). Either look.
   bool power_shells = false, item_pulse = false;
-  // cl_muzzleflash: the light a gun throws on the walls as it fires: 1 every gun's (the default),
+  // r_muzzleflash: the light a gun throws on the walls as it fires: 1 every gun's (the default),
   // 2 the others' alone (the own gun's flash still shows in the hand, unlit), 0 none. Either look.
   int muzzle_flash = 1;
   // r_waterwarp: the picture wobbles while the eye is under water (render/underwater.hpp's `warp`);
@@ -182,9 +183,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_particles: the specks the effects throw (sparks, blood, smoke, trails, splashes); 0 none
   // thrown, the explosions' fire and the beams still drawn. Either look.
   bool particles = true;
-  // r_particle_scale: how large the specks are (sparks, blood, a shot's and a nail's hits, trails),
-  // a share of their own size; the smoke's puffs keep theirs. Bigger reads where a shot lands with
-  // every enhancement off. Either look.
+  // r_particles_scale: how large the specks are (sparks, blood, a shot's and a nail's hits,
+  // trails), a share of their own size; the smoke's puffs keep theirs. Bigger reads where a shot
+  // lands with every enhancement off. Either look.
   double particle_scale = 1;
   // r_scale: the size the 3D picture is drawn at against the window's: 1, 0.5 or 0.25 (any other
   // value is taken to the nearest of them, render_step); under 1 it is drawn smaller and
@@ -201,7 +202,7 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   double centre_time = 2;
   // gl_polyblend: 0 the view never tinted (below).
   bool poly_blend = true;
-  // r_fastsky: the sky in one colour, r_skycolor ("R G B", 0..255). Either look.
+  // r_fastsky: the sky in one colour, r_fastsky_color ("R G B", 0..255). Either look.
   bool fast_sky = false;
   // r_lightmap: 1 every solid face drawn a plain grey under its light, the light alone to see (over
   // r_drawflat). Either look.
@@ -210,10 +211,10 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // as its texture is painted, with no light or shade. Either look.
   bool fullbright = false;
   // r_drawflat: the walls and floors in one colour each in place of their textures, under their
-  // light (0 off, 1 both, 2 the walls alone, 3 the floors alone); r_wallcolor and r_floorcolor
-  // their colours ("R G B", 0..255). Either look.
+  // light (0 off, 1 both, 2 the walls alone, 3 the floors alone); r_drawflat_wall and
+  // r_drawflat_floor their colours ("R G B", 0..255). Either look.
   int draw_flat = 0;
-  // gl_picmip: the map's textures drawn at a half (1), a quarter (2), an eighth (3) or a
+  // r_picmip: the map's textures drawn at a half (1), a quarter (2), an eighth (3) or a
   // sixteenth (4) of their detail, nearest; 0 their own. Either look.
   int picmip = 0;
   std::string wall_colour = "150 140 125", floor_colour = "85 95 110", sky_colour = "70 90 120";
@@ -284,8 +285,8 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   double fake_shaft = 1;
 };
 // Registers r_look, r_fx_lights, r_fx_glow, r_bloom, r_lava_glow, r_slime_glow, gamma,
-// r_farland, r_farland_warm, r_skyname, r_skyfog, r_drawflat, r_wallcolor, r_floorcolor,
-// r_fastsky, r_skycolor, r_lightmap, r_fullbright, r_dynamic, r_rocketlight, r_explosionlight,
+// r_farland, r_farland_warm, r_skyname, r_skyfog, r_drawflat, r_drawflat_wall, r_drawflat_floor,
+// r_fastsky, r_fastsky_color, r_lightmap, r_fullbright, r_dynamic, r_rocketlight, r_explosionlight,
 // r_powerupglow, r_waterwarp, r_fullbrightskins, r_lerpmodels, r_lerpmove, r_arrival, cl_fakeshaft,
 // cl_gibfilter, cl_deadbodyfilter, ce_bubbles_share, ce_water_specks, every
 // ce_ switch, the three ce_<id>_quality levels, r_wateralpha and its kin, noskins, baseskin and the
@@ -301,7 +302,7 @@ template <class T>
 std::span<const T> drawn_models(const Picture& picture, std::span<const T> placed) {
   return picture.draw_entities ? placed : std::span<const T>{};
 }
-// Whether the map's textures are drawn crisp in `look` under gl_texturemode: its first filter
+// Whether the map's textures are drawn crisp in `look` under r_texturemode: its first filter
 // (NEAREST or LINEAR, any case, the GL_ prefix optional), else the look's own (classic crisp).
 bool crisp_textures(const Picture& picture, Look look);
 // r_lightmap's faces: a middle grey (sRGB), so the light reads as it falls, neither burnt white
@@ -363,7 +364,7 @@ double light_scale(const Picture& picture);
 // game).
 double world_light_scale(const Picture& picture);
 // The models' light over the brightness the world's options give them in `look`: Quake II's
-// gl_modulate times gl_modulate_entities, laid on twice under gl_doublelight_entities; in the
+// r_modulate times gl_modulate_entities, laid on twice under gl_doublelight_entities; in the
 // modern look, whose models already take the world's brightness, over the world's modulate. 1 at
 // the defaults and in every other game.
 double model_light(const Picture& picture, Look look);

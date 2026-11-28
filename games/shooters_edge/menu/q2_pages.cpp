@@ -331,9 +331,9 @@ constexpr Entry kQ2[] = {
     spin("video", "gl_multisamples", "anti-aliasing", kMsaa),
     slide("video", "vid_gamma", "texture gamma", 0.3, 1.3, 0.1, true),
     toggle("video", "vid_hwgamma", "hardware gamma"),
-    slide("video", "gl_picmip", "texture quality", 0, 3, 1, true),
-    spin("video", "gl_texturemode", "texture filter", kFilter),
-    spin("video", "gl_anisotropy", "anisotropic filter", kAniso),
+    slide("video", "r_picmip", "texture quality", 0, 3, 1, true),
+    spin("video", "r_texturemode", "texture filter", kFilter),
+    spin("video", "r_anisotropy", "anisotropic filter", kAniso),
     slide("video", "gl_saturation", "texture saturation", 0, 1, 0.1),
     spin("video", "intensity", "texture intensity", kIntensity),
     slide("video", "gl_coloredlightmaps", "lightmap saturation", 0, 1, 0.1),
@@ -347,7 +347,7 @@ constexpr Entry kQ2[] = {
      .needs = "r_quality",
      .target = Target::client,
      .choices = kQualityChoices},
-    opens("video", "weapon", "HELD WEAPON", "weapon", "r_drawviewmodel"),
+    opens("video", "weapon", "HELD WEAPON", "weapon", "r_viewmodel"),
     back("video"),
 
     // sound setup.

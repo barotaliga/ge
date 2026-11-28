@@ -15,6 +15,8 @@
 // ge:keywords cl_smooth_explosions common-settings scr_consize scr_conalpha gl_consolefont
 // ge:keywords r_drawparticles in_grab_windowed_mouse cl_net_clientport vid_reload gl_swapinterval
 // ge:keywords chase_active chase_back vid_flip_on_switch gl_damageblend_frac
+// ge:keywords gl_picmip gl_texturemode r_wallcolor r_floorcolor r_skycolor r_drawviewmodel
+// ge:keywords r_viewmodelsize r_viewmodeloffset r_viewmodellastfired cl_muzzleflash cl_gunalpha
 // ge:skill console shooter
 // ge:test tests/shooters_edge_cvar_layers_test.cpp
 #include "shooters_edge/client/cvar_layers.hpp"
@@ -255,10 +257,10 @@ void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
          &x.fog);
   // The light on the walls and the models.
   for (const auto& [name, help, field] :
-       {std::tuple{"gl_modulate_world", "How bright the walls' light is, times gl_modulate.",
+       {std::tuple{"gl_modulate_world", "How bright the walls' light is, times r_modulate.",
                    &x.modulate_world},
         std::tuple{"gl_modulate_entities",
-                   "How bright the light on the players, monsters and items is, times gl_modulate.",
+                   "How bright the light on the players, monsters and items is, times r_modulate.",
                    &x.modulate_entities}})
     v.bind({.name = name,
             .fallback = "1",
@@ -270,7 +272,7 @@ void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
            field);
   v.bind({.name = "gl_doublelight_entities",
           .fallback = "1",
-          .help = "Whether the players, monsters and items take gl_modulate's light twice.",
+          .help = "Whether the players, monsters and items take r_modulate's light twice.",
           .kind = con::CvarKind::boolean,
           .values = "1: twice, as the game always drew them (the default); 0: once"},
          &x.double_light);
@@ -324,8 +326,8 @@ void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
 // `cl_novweps` keeps its servers from showing the weapons players carry (the connect leaves the
 // visible weapons' bit out: net/qw_remote.cpp). Its
 // servers' switch rules, `w_switch` and `b_switch`, are user info a server reads on a pickup (the
-// Quake II has none). Its weapon's `r_viewmodelsize` and `r_viewmodeloffset` (units, added to
-// ours), and `r_viewmodellastfired` (a recording's weapon the one that last fired). Its
+// Quake II has none). Its weapon's `r_viewmodel_size` and `r_viewmodel_offset` (units, added to
+// ours), and `r_viewmodel_lastfired` (a recording's weapon the one that last fired). Its
 // `r_lerpframes` (the models' and the held weapon's frames blended) is `r_lerpmodels`.
 // The held weapon's place, size, lens and see-through, every classic game's
 // (docs/porting/settings.md § The common names): QuakeWorld's and Quake II's settings for it, both
@@ -334,7 +336,7 @@ void add_shared_gun_cvars(con::Cvars& v, const GameBindings& b) {
   // The weapon's depth and offset in game units (QuakeWorld's spellings); the offset adds to
   // cl_gunx/y/z.
   const con::CvarSpec size{
-      .name = "r_viewmodelsize",
+      .name = "r_viewmodel_size",
       .fallback = "1",
       .flags = con::kArchive,
       .help =
@@ -344,7 +346,7 @@ void add_shared_gun_cvars(con::Cvars& v, const GameBindings& b) {
       .max = 1,
       .values = "1: its full length (the default); 0..1: down to half as long"};
   const con::CvarSpec offset{
-      .name = "r_viewmodeloffset",
+      .name = "r_viewmodel_offset",
       .fallback = "",
       .flags = con::kArchive,
       .help =
@@ -356,7 +358,7 @@ void add_shared_gun_cvars(con::Cvars& v, const GameBindings& b) {
           "forward, missing numbers 0"};
   // A recording's weapon: the one that last fired, kept while the player flicks through others.
   const con::CvarSpec last_fired{
-      .name = "r_viewmodellastfired",
+      .name = "r_viewmodel_lastfired",
       .fallback = "0",
       .flags = con::kArchive,
       .help =
@@ -409,7 +411,7 @@ void add_shared_gun_cvars(con::Cvars& v, const GameBindings& b) {
   else
     v.add(gun_fov);
   const con::CvarSpec gun_alpha{
-      .name = "cl_gunalpha",
+      .name = "r_viewmodel_alpha",
       .fallback = "1",
       .flags = con::kArchive,
       .help = "How solid the held weapon is drawn.",
@@ -537,6 +539,18 @@ void add_first(con::Console& c, const GameBindings& b) {
   c.cvars().add_synonym("scr_conalpha", "con_bgalpha");     // its backdrop's opacity
   c.cvars().add_synonym("gl_consolefont", "con_font");      // its charset
   c.cvars().add_synonym("r_drawparticles", "r_particles");  // the specks (its rulesets lock it)
+  // Its spellings of settings named on one pattern (M21g): the renderer's gl_ prefix, the flat
+  // walls' and fast sky's colours, and the held weapon's family under r_viewmodel.
+  for (const auto& [name, ours] :
+       {std::pair{"gl_anisotropy", "r_anisotropy"}, std::pair{"gl_modulate", "r_modulate"},
+        std::pair{"gl_picmip", "r_picmip"}, std::pair{"gl_texturemode", "r_texturemode"},
+        std::pair{"r_wallcolor", "r_drawflat_wall"}, std::pair{"r_floorcolor", "r_drawflat_floor"},
+        std::pair{"r_skycolor", "r_fastsky_color"}, std::pair{"r_drawviewmodel", "r_viewmodel"},
+        std::pair{"r_viewmodelsize", "r_viewmodel_size"},
+        std::pair{"r_viewmodeloffset", "r_viewmodel_offset"},
+        std::pair{"r_viewmodellastfired", "r_viewmodel_lastfired"},
+        std::pair{"cl_muzzleflash", "r_muzzleflash"}})
+    if (c.cvars().find(ours) != nullptr) c.cvars().add_synonym(name, ours);
   c.cvars().add_synonym("cl_net_clientport", "net_clientport");  // the client's own port
   c.cvars().add_synonym("in_grab_windowed_mouse", "in_grab");    // the mouse kept in a window
   if (c.cvars().find("scr_showfps") != nullptr)                  // the frame rate in a corner
@@ -624,9 +638,9 @@ void add_first(con::Console& c, const GameBindings& b) {
 //   its side (`hand` 1 or `cl_gun` 3 draw it mirrored on the left);
 // - its own `cl_maxfps`, the moves a second (ours, the frame cap, set aside while it is loaded),
 //   and `r_maxfps`, the frame cap, kept with its own settings;
-// - the maps' light: `intensity` and `gl_brightness` (Quake's stay 2 and 0; `gl_modulate`, the
+// - the maps' light: `intensity` and `gl_brightness` (Quake's stay 2 and 0; `r_modulate`, the
 //   lightmaps' scale, is every game's: the classic look's);
-// - `gl_anisotropy` the classic look's, 1 (none) by default where Quake's is 0 (the renderer's
+// - `r_anisotropy` the classic look's, 1 (none) by default where Quake's is 0 (the renderer's
 //   own); `gl_swapinterval` its spelling of `vid_vsync`, `demo` its spelling of `playdemo`;
 // - its chat: its own `cl_chat_sound` (one sound by number or name) and `con_auto_chat` (2 says a
 //   typed line to the team, where our `con_chat` 2 tells a command by its first word);
@@ -675,7 +689,7 @@ void add_q2(con::Console& c, const GameBindings& b) {
            &b.crosshair->mark);
   }
   // The maps' light, as its own renderer works it out: a wall shows its painted colour times its
-  // light / 255 plus gl_brightness, times gl_modulate (the classic look's), times intensity (2: a
+  // light / 255 plus gl_brightness, times r_modulate (the classic look's), times intensity (2: a
   // light of 128 shows the colour as painted).
   if (b.light_intensity != nullptr)
     v.bind({.name = "intensity",
@@ -695,7 +709,7 @@ void add_q2(con::Console& c, const GameBindings& b) {
             .max = 1,
             .values = "-1..1: 0 the default; 0.1 to 0.3 lifts the dark corners"},
            b.light_lift);
-  v.add({.name = "gl_anisotropy",  // the classic look's (classic/app/look.cpp): none by default
+  v.add({.name = "r_anisotropy",  // the classic look's (classic/app/look.cpp): none by default
          .fallback = "1",
          .flags = con::kArchive,
          .help = "How sharp the textures stay on surfaces seen at a slant, when they are smoothed.",
@@ -848,29 +862,24 @@ void add_q2(con::Console& c, const GameBindings& b) {
          .values = "quakeXXX: quake000, quake001 ... (the default); \"\": named by the time; "
                    "NAME: that name, its last run of X's the first free number",
          .overlap = con::Overlap::same});
-  for (const auto& [name, ours] : {std::pair{"vid_gamma", "gamma"},
-                                   std::pair{"s_volume", "volume"},
-                                   std::pair{"gl_dynamic", "r_dynamic"},
-                                   std::pair{"gl_lightmap", "r_lightmap"},
-                                   std::pair{"fov", "cl_fov"},
-                                   std::pair{"ch_x", "cl_crossx"},
-                                   std::pair{"ch_y", "cl_crossy"},
-                                   std::pair{"ch_scale", "crosshairsize"},
-                                   std::pair{"ch_alpha", "crosshairalpha"},
-                                   std::pair{"cl_vwep", "r_drawvweps"},
-                                   std::pair{"con_alpha", "con_bgalpha"},
-                                   std::pair{"cl_entities", "r_drawentities"},
-                                   std::pair{"cl_particles", "r_particles"},
-                                   std::pair{"cl_lights", "r_dynamic"},
-                                   std::pair{"cl_blend", "gl_polyblend"},
-                                   std::pair{"gl_screenshot_format", "scr_format"},
-                                   std::pair{"gl_screenshot_quality", "scr_quality"},
-                                   std::pair{"gl_screenshot_template", "scr_template"},
-                                   std::pair{"gl_screenshot_compression", "scr_compression"},
-                                   std::pair{"scr_showpause", "showpause"},
-                                   std::pair{"netgraph", "r_netgraph"},
-                                   std::pair{"ogg_volume", "bgmvolume"},
-                                   std::pair{"ui_colorservers", "sb_colorservers"}})
+  for (const auto& [name, ours] :
+       {std::pair{"vid_gamma", "gamma"}, std::pair{"s_volume", "volume"},
+        std::pair{"gl_dynamic", "r_dynamic"}, std::pair{"gl_lightmap", "r_lightmap"},
+        std::pair{"fov", "cl_fov"}, std::pair{"ch_x", "cl_crossx"}, std::pair{"ch_y", "cl_crossy"},
+        std::pair{"ch_scale", "crosshairsize"}, std::pair{"ch_alpha", "crosshairalpha"},
+        std::pair{"cl_vwep", "r_drawvweps"}, std::pair{"con_alpha", "con_bgalpha"},
+        std::pair{"cl_entities", "r_drawentities"}, std::pair{"cl_particles", "r_particles"},
+        std::pair{"cl_lights", "r_dynamic"}, std::pair{"cl_blend", "gl_polyblend"},
+        std::pair{"gl_screenshot_format", "scr_format"},
+        std::pair{"gl_screenshot_quality", "scr_quality"},
+        std::pair{"gl_screenshot_template", "scr_template"},
+        std::pair{"gl_screenshot_compression", "scr_compression"},
+        std::pair{"scr_showpause", "showpause"}, std::pair{"netgraph", "r_netgraph"},
+        std::pair{"ogg_volume", "bgmvolume"}, std::pair{"ui_colorservers", "sb_colorservers"},
+        // its renderer's prefix (M21g: the picture is r_)
+        std::pair{"gl_anisotropy", "r_anisotropy"}, std::pair{"gl_modulate", "r_modulate"},
+        std::pair{"gl_picmip", "r_picmip"}, std::pair{"gl_texturemode", "r_texturemode"},
+        std::pair{"cl_gunalpha", "r_viewmodel_alpha"}})
     v.add_synonym(name, ours);
   // Its chat sound (0 none, 1 talk, 2 talk1, or a name) over s_chat_custom (chat_lines.hpp), and
   // what a line typed in the console is (0 a command, 1 said, 2 said to the team) over con_chat.
@@ -1084,7 +1093,7 @@ void add_q2(con::Console& c, const GameBindings& b) {
                       "66 and blue from 66 to 99 (white at full health), black when dead"},
            &b.crosshair->by_health);
   }
-  // Its own `cl_gun`, not our `r_drawviewmodel`: its 2 and 3 force the side, where Quake's 2 hides
+  // Its own `cl_gun`, not our `r_viewmodel`: its 2 and 3 force the side, where Quake's 2 hides
   // the weapon at a wide lens. Both have to allow the weapon for it to be drawn.
   const con::CvarSpec gun_drawn{
       .name = "cl_gun",

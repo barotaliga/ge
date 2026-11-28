@@ -1001,7 +1001,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     // where it was born, the blasts' and the flames' smoke the light where they are.
     f.lit_births.assign(fx.births.begin(), fx.births.end());
     f.lit_births.insert(f.lit_births.end(), f.burning.births.begin(), f.burning.births.end());
-    // r_particle_scale: the specks (not the smoke's puffs, which grow) as large as the player
+    // r_particles_scale: the specks (not the smoke's puffs, which grow) as large as the player
     // asks.
     const auto speck = static_cast<float>(f.picture->particle_scale);
     if (speck != 1)

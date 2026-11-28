@@ -93,7 +93,7 @@ struct Bsp {
   fast_sky: vec4f,
   // the sky box's turn this frame: the rows of the matrix that turns a direction back into the box
   sky_turn: array<vec4f, 3>,
-  // the textures' detail: x the mip they are drawn from at the nearest (gl_picmip), y 1 for every
+  // the textures' detail: x the mip they are drawn from at the nearest (r_picmip), y 1 for every
   // solid face as painted (r_fullbright), z 1 for a level seen from above (Options::from_above:
   // a face seen from behind left out), w 1 for the figures' shadows on the lightmaps
   // (Options::lightmap_shadows)
@@ -812,7 +812,7 @@ fn soft_shadow(q: vec3f, far: f32, l: Light, spin: vec2f) -> vec2f {
 const kSpotFade = 2.0;
 const kSpotEnd = 3.0;
 // THE ROOM IN THE FACE (bsp_draw.hpp's Options::reflections, `sky_box.w` its strength, the look's
-// r_reflect): the scene kept a frame (render/wgsl/mirror.wgsl's `mirror_last`) along the ray the
+// ce_reflections_strength): the scene kept a frame (render/wgsl/mirror.wgsl's `mirror_last`) along the ray the
 // eye's bounces off `n` at `world`, by Fresnel (a dielectric's 4 % head on, all of it at a graze)
 // and the gloss. Only SHINY faces: the gloss rises from nothing at roughness kShinyRough to all of
 // it at 0, so rough stone and rough metal keep their own colour; the relief's roughness says how
@@ -1266,7 +1266,7 @@ fn shade(in: VsOut) -> FsOut {
     cavity = clamp(0.65 + 0.7 * sv.z, 0.65, 1.0);
   }
 
-  var tx = texel(st, in.rect, max(lod, bsp.detail.x));  // never finer than gl_picmip's mip
+  var tx = texel(st, in.rect, max(lod, bsp.detail.x));  // never finer than r_picmip's mip
   if (bsp.info3.w > 0.5) {
     tx = filtered(st, in.rect, dx, dy);
   }

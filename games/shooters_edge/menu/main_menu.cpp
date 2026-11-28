@@ -76,12 +76,14 @@ constexpr Entry kEntries[] = {
      .id = "single",
      .text = "SINGLE PLAYER",
      .hint = "Play a map on your own.",
-     .opens = "single"},
+     .opens = "single",
+     .needs_game = true},
     {.page = "main",
      .id = "multi",
      .text = "MULTIPLAYER",
      .hint = "Start a match with its rules, or join one.",
-     .opens = "multi"},
+     .opens = "multi",
+     .needs_game = true},
     {.page = "main",
      .id = "demos",
      .text = "DEMOS",
@@ -663,14 +665,14 @@ constexpr Entry kEntries[] = {
      .text = "HELD WEAPON",
      .hint = "The weapon in your hands: shown or not, its hands, where it is held, its sway.",
      .opens = "weapon",
-     .needs = "r_drawviewmodel"},
+     .needs = "r_viewmodel"},
     {.page = "video",
-     .id = "r_particle_scale",
+     .id = "r_particles_scale",
      .text = "PARTICLE SIZE",
      .kind = ItemKind::slider,
      .hint = "How large the specks are: blood, sparks, where a shot or a nail hits; bigger shows "
              "plainly where a shot lands.",
-     .needs = "r_particle_scale",
+     .needs = "r_particles_scale",
      .target = Target::client,
      .min = 0.5,
      .max = 4,
@@ -678,11 +680,11 @@ constexpr Entry kEntries[] = {
     {.page = "video", .id = "back", .text = "BACK", .kind = ItemKind::back},
 
     {.page = "weapon",
-     .id = "r_drawviewmodel",
+     .id = "r_viewmodel",
      .text = "SHOW WEAPON",
      .kind = ItemKind::toggle,
      .hint = "Draw the weapon in your hands.",
-     .needs = "r_drawviewmodel",
+     .needs = "r_viewmodel",
      .target = Target::client},
     {.page = "weapon",
      .id = "r_viewmodel_hands",
@@ -709,11 +711,11 @@ constexpr Entry kEntries[] = {
      .max = 0.1,
      .step = 0.01},
     {.page = "weapon",
-     .id = "cl_gunsway",
+     .id = "r_viewmodel_sway",
      .text = "SWAY",
      .kind = ItemKind::slider,
      .hint = "How much it sways, swings with your stride and breathes; 0 holds it still.",
-     .needs = "cl_gunsway",
+     .needs = "r_viewmodel_sway",
      .target = Target::client,
      .min = 0,
      .max = 2,
@@ -884,11 +886,11 @@ constexpr Entry kEntries[] = {
      .needs = "ce_reflections",
      .target = Target::client},
     {.page = "ce_light",
-     .id = "r_reflect",
+     .id = "ce_reflections_strength",
      .text = "REFLECT LEVEL",
      .kind = ItemKind::slider,
      .hint = "How strongly shiny floors mirror the room. Rough stone and metal never do.",
-     .needs = "r_reflect",
+     .needs = "ce_reflections_strength",
      .target = Target::client,
      .min = 0,
      .max = 0.5,
@@ -1217,7 +1219,8 @@ bool same_value(std::string_view a, std::string_view b) {
 std::string_view cvar_of(const Entry& e) { return e.bit >= 0 ? e.needs : e.id; }
 
 bool shown(const Entry& e, const Host& host) {
-  return e.built && (e.needs.empty() || host_knows(host, e.needs));
+  return e.built && (!e.needs_game || host.game_open) &&
+         (e.needs.empty() || host_knows(host, e.needs));
 }
 
 // The value a setting writes from its item now.

@@ -569,11 +569,11 @@ CPU reference.
 **A game's own set** sits on top of these three answers. Shooter's Edge's (`games/shooters_edge/view`,
 M48d) is its eight free models, each with its own mount (held length, grip), offset from the eye,
 kick, refire and muzzle light. Its hand switches weapons by putting one away and raising the
-next in `cl_gunswitch` s (0.2: 40% down, the rest up; 0 at once); a shot during the switch takes the old
-weapon out of the picture and raises the new one from low in the picture `cl_gunswitch_fire` times faster
-(4), firing as it comes up. It lights the muzzle on every shot. The player moves it with `r_drawviewmodel`,
-`r_viewmodel_fov`, `cl_gunx`/`cl_guny`/`cl_gunz` and `cl_gunsway`, the breath's `cl_gunidle` (its
-share, 0 off), `cl_gunidle_rate` (breaths a minute at rest) and `cl_gunidle_exertion` (how much a
+next in `r_viewmodel_switch` s (0.2: 40% down, the rest up; 0 at once); a shot during the switch takes the old
+weapon out of the picture and raises the new one from low in the picture `r_viewmodel_switch_fire` times faster
+(4), firing as it comes up. It lights the muzzle on every shot. The player moves it with `r_viewmodel`,
+`r_viewmodel_fov`, `cl_gunx`/`cl_guny`/`cl_gunz` and `r_viewmodel_sway`, the breath's `r_viewmodel_idle` (its
+share, 0 off), `r_viewmodel_idle_rate` (breaths a minute at rest) and `r_viewmodel_idle_exertion` (how much a
 run quickens and deepens it), `r_viewmodel_center` (1, the
 default: centred under the crosshair as the classic arena games hold it; 0 to the right) and
 `r_viewmodel_hands` (0: the weapon without the hands and arms it is built holding, the triangles
@@ -1922,7 +1922,7 @@ colour along its reflected ray and the share that colour counts for.
 - **A classic map's faces** (`ce_reflections`, the modern look, either classic game;
   `brush/app/bsp_draw.hpp`'s `Options::reflections`): the window keeps the scene before the
   weapon in hand, and every SHINY floor (a face turned up past 0.7) mirrors it by Fresnel (4 % head
-  on), its gloss and `r_reflect` (0.1 the default, a hint of the room). The gloss is the enhanced textures' baked
+  on), its gloss and `ce_reflections_strength` (0.1 the default, a hint of the room). The gloss is the enhanced textures' baked
   roughness, nothing from 0.45 up and all of it at 0; a face with no roughness map is rough, so
   rough stone and rough metal mirror nothing. The ray bounces off the face's own plane, never the
   relief's bumped normal (which scrambled the picture), and its own march in bsp.wgsl takes a hit
