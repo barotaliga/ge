@@ -1168,6 +1168,25 @@ bool single_player(const pg::Progs& progs) {
   return progs.layout != nullptr && progs.layout->single_player;
 }
 
+std::string listen_setting(const ListenOptions& opt, std::string_view name,
+                           std::string_view fallback) {
+  std::string out(fallback);
+  for (const std::string& line : opt.console) {
+    const std::string_view s = line;
+    if (s.size() > name.size() && s.substr(0, name.size()) == name && s[name.size()] == ' ')
+      out = std::string(s.substr(name.size() + 1));
+  }
+  return out;
+}
+
+bool listen_rules_set(const ListenOptions& opt) {
+  const std::vector<std::string>& lines = opt.console;
+  const size_t from = !lines.empty() && lines[0] == kDefaultRules ? 1 : 0;
+  for (size_t i = from; i < lines.size(); i++)
+    if (std::string_view(lines[i]).substr(0, 11) == "deathmatch ") return true;
+  return false;
+}
+
 bool wants_campaign(const ListenOptions& opt) {
   bool campaign = false;
   for (const std::string& line : opt.console) {
@@ -1232,6 +1251,8 @@ void listen_frame(Listen& l, sh::MoveCmd cmd) {
       ps.clear();
       ps.push_back(p);
       party_packets(*l.party, *l.server, cmd.msec, ps);
+      for (const int slot : l.party->stranded)  // a helper stuck: a new start (party.hpp)
+        l.campaign_host->server.client_command(slot, "kill");
       sent = ps.data();
       count = static_cast<int>(ps.size());
     }

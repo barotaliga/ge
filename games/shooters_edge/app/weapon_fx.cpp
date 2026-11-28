@@ -662,6 +662,12 @@ void smoke_trail(const double from[3], const double to[3], uint32_t seed, Partic
   trail(from, to, seed, false, out);
 }
 
+// A floor's hit: the least lean of its debris toward the round's glance, the grit in the ring
+// thrown out low round the hole (a pellet's), and the dust puffs lifted.
+constexpr double kFloorGlance = 0.65;
+constexpr double kFloorRing = 14;
+constexpr int kFloorPuffs = 3;
+
 void hit(const WallHit& w, uint32_t seed, Particles* births) {
   const gr::ImpactLook* look = gr::impact_look_for(w.surface);
   if (look == nullptr || births == nullptr) return;  // the sky
@@ -728,8 +734,11 @@ void hit(const WallHit& w, uint32_t seed, Particles* births) {
   };
   // THE DEBRIS, torn out of the hole along the burst's axis (the normal leaning toward the round's
   // glance), all of it falling on ballistic arcs: no dust hangs in the air and nothing grows.
+  // A FLOOR'S hit is met at a glance far more often than a wall's (the round comes down at it from
+  // a standing eye): what it tears up is kicked on ahead, low, along the round's way off it.
+  const bool floor = w.normal[1] > 0.7;
   double axis[3];
-  gr::impact_axis(h, 0.5 * k.ricochet, axis);
+  gr::impact_axis(h, floor ? std::max(0.5 * k.ricochet, kFloorGlance) : 0.5 * k.ricochet, axis);
   Rng r = ge::core::make_rng(seed ^ 0x5bd1e995u);
   const double bite = w.nail ? 1.25 : 1.0;
   const auto out_of_hole = [&](double spread, double speed) {
@@ -815,6 +824,42 @@ void hit(const WallHit& w, uint32_t seed, Particles* births) {
     f.opacity = 1;
     f.glow = 1;
     births->push_back(f);
+  }
+  if (!floor) return;
+  // THE FLOOR'S CROWN: the round's blow throws a ring of grit out low round the hole, skipping
+  // along the floor, and lifts a little of the floor's dust, which hangs a moment and settles.
+  const double p0[3] = {w.at[0] + w.normal[0] * 0.02, w.at[1] + w.normal[1] * 0.02,
+                        w.at[2] + w.normal[2] * 0.02};
+  const int ring = static_cast<int>(std::lround(kFloorRing * bite));
+  for (int i = 0; i < ring; ++i) {
+    const double a = rnd(r, 0, 2 * 3.14159265358979);
+    double d[3] = {std::cos(a), rnd(r, 0.15, 0.45), std::sin(a)};
+    const double l = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    for (double& c : d) c /= l;
+    Particle q = at(p0);
+    set_v(q, d, dirt_speed * rnd(r, 0.2, 0.5));
+    q.fall = 1;
+    q.opacity = 1;
+    q.life = float(rnd(r, 0.8, 1.5));
+    q.size = float(rnd(r, 0.006, 0.012));
+    q.drag = 0.8f;
+    q.streak = 0.008f;
+    q.bounce = 0.2f;
+    q.albedo = float(k.grit_albedo);
+    paint(q);
+    fresh(q, 0.6f);  // as the dirt's: darker than the floor, so the ring shows on it
+    births->push_back(q);
+  }
+  const float plain[3] = {1, 1, 1};
+  for (int i = 0; i < kFloorPuffs; ++i) {
+    // Thin and dull: lit by the room as smoke is, never shining in the face's light as a chip does
+    // (a lit puff reads as a white block).
+    Particle q = puff(p0, rnd(r, 0.03, 0.05), rnd(r, 0.2, 0.35), k.grit_albedo * 0.7,
+                      rnd(r, 0.12, 0.22), rnd(r, 0.8, 1.3), plain, r);
+    for (int c = 0; c < 3; ++c) q.v[c] += float(axis[c] * rnd(r, 0.2, 0.5));
+    q.fall = 0.04f;  // dust, not smoke: it hangs and settles
+    q.floor_y = static_cast<float>(w.floor_y);
+    births->push_back(q);
   }
 }
 

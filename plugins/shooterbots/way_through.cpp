@@ -798,17 +798,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     // A player's box (feet 24 below his origin, head 32 above) overlapping the door's, a hair
     // inside.
     const sh::Vec3f lo = d.absmin + sh::Vec3f{-15, -15, -31}, hi = d.absmax + sh::Vec3f{15, 15, 23};
-    const auto hits = [&](sh::Vec3f a, sh::Vec3f b) {
-      const float len = dist(a, b);
-      const int steps = 1 + static_cast<int>(len / 8);
-      for (int i = 0; i <= steps; i++) {
-        const float u = static_cast<float>(i) / static_cast<float>(steps);
-        const sh::Vec3f p = a + (b - a) * u;
-        if (p.x > lo.x && p.x < hi.x && p.y > lo.y && p.y < hi.y && p.z > lo.z && p.z < hi.z)
-          return true;
-      }
-      return false;
-    };
+    const auto hits = [&](sh::Vec3f a, sh::Vec3f b) { return way_link_in_box(a, b, lo, hi); };
     for (size_t a = 0; a < g.nodes.size(); a++) {
       const sb::NavNode& n = g.nodes[a];
       for (int32_t k = 0; k < n.links; k++) {

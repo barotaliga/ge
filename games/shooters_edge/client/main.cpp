@@ -961,7 +961,7 @@ int run_main(int argc, char** argv) {
   con_keys.paste = [] { return ge::platform::clipboard_text(); };  // Command-V in the console
   con_keys.copy = [](const std::string& text) { ge::platform::set_clipboard_text(text); };
   bool selecting_text = false;  // the mouse's left button went down on the console's text
-  double hand_paused = 0;       // s the game was paused: the held weapon's clock stood still
+  double game_paused = 0;       // s the game stood paused: its effects', view's, hand's clock held
   bool text_on = false;
   ge::platform::InputSnapshot input;
   cl::ViewState shown;
@@ -1839,18 +1839,19 @@ int run_main(int argc, char** argv) {
                         (cmd.buttons & ge::shooter::kButtonAttack) != 0, wall);
     }
     if (cmd.impulse != 0) listen.impulse = cmd.impulse;
-    // A single-player game waits while the console or the menu is up (a co-op game with
-    // another player in it runs on, as the original's does), or a movie plays.
+    // Played alone, the game and what it draws wait under the console or menu (cl_autopause).
     const bool ui_up = con_view.open() || game_menu.open();
     if (!listen.cinematic.empty()) cl::cinematic_start(cine, std::exchange(listen.cinematic, {}));
     const bool movie = cl::cinematic_frame(cine, files, synth, cmd.buttons != 0, ui_up,
                                            !listen.pending_map.empty(), t);
     for (const std::string& line : std::exchange(cine.said, {})) tell(line, t);
-    const bool paused = movie || (game_cvars.q2.autopause && listen.campaign_host && ui_up &&
-                                  cl::listen_players(listen) <= 1);                // cl_autopause
+    const bool paused = movie || (game_cvars.q2.autopause && listen.server != nullptr && ui_up &&
+                                  cl::listen_players(listen) <= 1);
     const double moved = cl::q2_game_dt(game_cvars.q2, win.host_framerate, wall);  // its clock
     cl::q2_session_frame(console, game_cvars.q2, remote, listen, paused);  // cl_beginmapcmd ...
     const int frames = paused ? 0 : cl::listen_advance(listen, moved, cmd);
+    const bool frozen = paused || (listen.server != nullptr && listen.server->paused);  // `pause`
+    const double drawn_dt = frozen ? 0 : wall, drawn_t = t - (game_paused += wall - drawn_dt);
     cl::record_tick(recorder, listen, frames, console);
     hear_here(wall);
     // What the program stuffed into the player's console runs there, as the original's does.
@@ -1888,7 +1889,7 @@ int run_main(int argc, char** argv) {
     shown.lerp = picture.lerp_move;  // r_lerpmove: the eye between the server's frames too
     shown.aspect = h > 0 ? static_cast<double>(w) / h : shown.aspect;  // cl_adjustfov 0's
     cl::apply_view_cvars(camera_cvars, shown);
-    ge::render::FrameView view = cl::frame_view(listen, shown, frames, t, wall);
+    ge::render::FrameView view = cl::frame_view(listen, shown, frames, drawn_t, drawn_dt);
     const double behind = cl::q2_third_person(  // cam_chase
         game_cvars.q2, view,
         listen.map && !listen.map->spec.models.empty() ? &listen.map->spec.models[0] : nullptr,
@@ -1897,7 +1898,7 @@ int run_main(int argc, char** argv) {
     fx_state.models = world ? &cl::world_models(*world) : nullptr;
     ready_fx(fx_state);
     fx_state.on = cl::fx_switches(picture);  // the enhanced weapon effects, by their ce_ switches
-    cl::step_fx(listen, shown, fx_state, t, wall, fx);
+    cl::step_fx(listen, shown, fx_state, drawn_t, drawn_dt, fx);
     if (behind > cl::kOwnFigureUnits && fx.has_self) {  // fading as a wall pushes the camera in
       fx.models.push_back(fx.self);
       fx.models.back().alpha *= float(cl::own_figure_alpha(behind));
@@ -1909,12 +1910,10 @@ int run_main(int argc, char** argv) {
     // The quick weapon's preview held in place of the game's weapon (quick_fire.hpp).
     in_hand.show =
         listen.server != nullptr ? cl::quick_show(controls.quick, cl::status_of(listen, t), t) : -1;
-    if (paused) hand_paused += wall;  // a paused game holds the hand: its bob is the frozen run's
-    shooters_edge::view::HandFrame hand = cl::step_held(
-        listen, shown, in_hand, view_settings, weapons, t - hand_paused, paused ? 0 : wall);
+    auto hand = cl::step_held(listen, shown, in_hand, view_settings, weapons, drawn_t, drawn_dt);
     if (listen.server != nullptr) cl::quick_hand(controls.quick, hand);
     // The hand's flash lit (r_muzzleflash 1), its fire (ce_muzzles) and cases (ce_shells).
-    cl::hand_fx(fx_state, held_fire, hand, picture.muzzle_flash == 1, view.time_s, t, fx,
+    cl::hand_fx(fx_state, held_fire, hand, picture.muzzle_flash == 1, view.time_s, drawn_t, fx,
                 listen.sounds, cl::kMostListenSounds);
     overlay.begin(w, h);
     const shooters_edge::server::Q2Server* q2 =
@@ -1966,7 +1965,8 @@ int run_main(int argc, char** argv) {
     if (!target) continue;
     cl::apply_view_from(view_from, view,
                         std::string(adapter.game->id) + " " + (listen.map ? listen.map->name : ""));
-    cl::draw_world(*device, *world, view, fx, behind > 0 ? nullptr : &hand, wall, overlay, target);
+    cl::draw_world(*device, *world, view, fx, behind > 0 ? nullptr : &hand, drawn_dt, overlay,
+                   target);
     ge::render::gpu_watch_frame(gpu_debug.watch, cl::world_stats(*world), wall, console);
     shot_copy.frame(*device, surface.frame_target(), shots, console);
     present_frame();

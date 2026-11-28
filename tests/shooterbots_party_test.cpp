@@ -1,9 +1,11 @@
 // A party of bots splitting a campaign map's work (plugins/shooterbots/party.hpp): each stop to
 // the nearest bot, a stop a bot is on kept by him, a held stop skipped by the others, the people's
-// leash, what one bot saw or walked through told to the rest, and what heals left to a hurt person.
+// leash, what one bot saw or walked through told to the rest, and what heals left to a hurt person,
+// and a member stranded far from everyone asking for a new start.
 //
 // ge:summary The party's share: nearest takes the stop, knowledge shared, the people's leash
 // ge:keywords party party_share co-op split mates leash test party_leave_items heal-tally
+// ge:keywords party_stranded
 // ge:skill shooterbots bots testing
 #include <memory>
 #include <string>
@@ -259,4 +261,39 @@ TEST(the_tally_counts_healing_a_member_took_from_a_person_in_need) {
   sb::party_heal_tally(whole, std::vector<sb::PartyHeld>{{100, 50}, {60, 100}},
                        std::vector<sb::PartyHeld>{{100, 50}, {85, 100}});
   CHECK(whole.health_in_need == 0 && whole.armour_in_need == 0);
+}
+
+TEST(a_member_stuck_far_from_everyone_asks_for_a_new_start_now_and_then) {
+  std::unique_ptr<Rules> r = rules_with(2, 4);
+  sh::Edict& e = r->sv.edicts[2];
+  e.free = false;
+  e.health = 100;
+  e.origin = {1000, 0, 0};
+  sb::MapNav nav;
+  nav.graph.nodes.resize(2);
+  nav.graph.nodes[1].origin = {-1000, 0, 0};  // his goal, with no route to it
+  sb::Fighter f;
+  f.objective = 1;
+  sb::PartyOptions opt;
+  opt.humans = {{0, 0, 0}};
+  sb::PartyStrand st;
+  const sb::BotView s(*r);
+  const int stranded = static_cast<int>(sb::kPartyStranded_s);
+  const int every = static_cast<int>(sb::kPartyKillEvery_s);
+  int t = 0;  // whole seconds
+  for (; t < stranded; t++) CHECK(!sb::party_stranded(st, f, nav, s, 2, t, opt));
+  CHECK(sb::party_stranded(st, f, nav, s, 2, t, opt));  // 20 s stuck: he asks
+  // Still stuck: not again until kPartyKillEvery_s after he asked.
+  for (t++; t < stranded + every; t++) CHECK(!sb::party_stranded(st, f, nav, s, 2, t, opt));
+  CHECK(sb::party_stranded(st, f, nav, s, 2, t, opt) && st.kills == 2);
+  // Near a person, on his way, or dead: never stranded.
+  sb::PartyStrand near, moving, dead;
+  opt.humans = {{1000, 100, 0}};
+  for (t = 0; t <= 100; t++) CHECK(!sb::party_stranded(near, f, nav, s, 2, t, opt));
+  opt.humans = {{0, 0, 0}};
+  f.bot.pilot.pilot.route = {0, 1};
+  for (t = 0; t <= 100; t++) CHECK(!sb::party_stranded(moving, f, nav, s, 2, t, opt));
+  f.bot.pilot.pilot.route.clear();
+  e.health = 0;
+  for (t = 0; t <= 100; t++) CHECK(!sb::party_stranded(dead, f, nav, s, 2, t, opt));
 }

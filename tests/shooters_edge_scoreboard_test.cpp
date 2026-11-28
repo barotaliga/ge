@@ -215,6 +215,11 @@ TEST(the_scorebar_shows_the_maps_clock) {
   const std::vector<Glyph> g = glyphs_of(dl, art);
   CHECK(row_text(g, 180) == "Time:4:12");
   CHECK(at(g, 184, 180)->code == 'T');
+  // A wide window: the strip on the bottom edge at 3 px a pixel (its row 180 at 720 - 20 * 3).
+  dl.begin(1280, 720);
+  mn::draw_scorebar(dl, art, 1280, 720, board());
+  const std::vector<Glyph> wide = glyphs_of(dl, art);
+  CHECK(at(wide, 160 + 184 * 3, 660) != nullptr && at(wide, 160 + 184 * 3, 660)->code == 'T');
 }
 
 TEST(without_the_packs_pictures_the_board_is_the_games_own_card) {
