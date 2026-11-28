@@ -108,10 +108,27 @@ TEST(menu_has_the_classic_pages_and_rows) {
     CHECK_MSG(item(m, e.page, e.id) != nullptr, std::string(e.page) + "." + std::string(e.id));
 }
 
+TEST(play_rows_dim_until_a_game_is_open) {
+  World w;
+  Menu m = sm::build_menu();
+  sm::Host host{.console = &w.con, .game_open = false};
+  sm::refresh(m, host);
+  // Shooter's Edge has no game of its own: SINGLE PLAYER and MULTIPLAYER wait for SELECT GAME.
+  CHECK(item(m, "main", "single")->disabled);
+  CHECK(item(m, "main", "multi")->disabled);
+  CHECK(!item(m, "main", "games")->disabled);
+  CHECK(!item(m, "main", "options")->disabled);
+  CHECK(!item(m, "main", "quit")->disabled);
+  host.game_open = true;
+  sm::refresh(m, host);
+  CHECK(!item(m, "main", "single")->disabled);
+  CHECK(!item(m, "main", "multi")->disabled);
+}
+
 TEST(rows_dim_until_the_console_knows_what_they_need) {
   World w;
   Menu m = sm::build_menu();
-  sm::Host host{.console = &w.con, .maps = {"start", "arena"}};
+  sm::Host host{.console = &w.con, .maps = {"start", "e1m1"}};
   sm::refresh(m, host);
   CHECK(item(m, "single", "new")->disabled);   // no single-player program: no `newgame`
   CHECK(item(m, "single", "load")->disabled);  // no `load` yet
@@ -670,6 +687,28 @@ TEST(classic_pictures_are_read_from_the_packs_files) {
   CHECK(error.find("mainmenu") != std::string::npos);
 }
 
+// LOAD, SAVE and CUSTOMIZE CONTROLS are titled in the pack's own pictures, as the other pages.
+TEST(classic_load_save_and_controls_pages_wear_their_title_pictures) {
+  sm::ClassicArt art;
+  std::string error;
+  CHECK_MSG(sm::load_classic_art(fixture_find(sm::fixture_files()), &art, &error), error);
+  World w;
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  sm::Host host{.console = &w.con, .maps = {"start"}};
+  g.set_art(std::move(art));
+  for (const auto& [page, title] : {std::pair{"load", "p_load"}, std::pair{"save", "p_save"},
+                                    std::pair{"controls", "ttl_cstm"}}) {
+    g.show(host, page);
+    DrawList dl;
+    dl.begin(1280, 720);
+    g.draw(dl, 1280, 720, 0);
+    int n = 0;
+    for (const auto& c : dl.cmds()) n += c.box.image == g.art().find(title) ? 1 : 0;
+    CHECK_MSG(n == 1, page);
+  }
+}
+
 TEST(a_classic_game_s_console_is_in_its_letters_over_its_background) {
   const auto files = sm::fixture_files();
   sm::ClassicArt art;
@@ -796,7 +835,7 @@ TEST(both_looks_lay_every_page_out_clean) {
   World w;
   sm::GameMenu g;
   g.add_cvars(w.con);
-  sm::Host host{.console = &w.con, .maps = {"start", "arena"}};
+  sm::Host host{.console = &w.con, .maps = {"start", "e1m1"}};
   host.saves = {"", "the hall, kills 3/12", "a line longer than the label column holds"};
   sm::ClassicArt art;
   std::string error;
@@ -934,7 +973,7 @@ TEST(q2_s_menu_is_drawn_in_its_plates_and_banners) {
   World w;
   sm::GameMenu g;
   g.add_cvars(w.con);
-  sm::Host host{.console = &w.con, .maps = {"start", "arena"}};
+  sm::Host host{.console = &w.con, .maps = {"start", "e1m1"}};
   g.set_art(art);
   CHECK(g.classic());
   for (const char* page :
@@ -1072,7 +1111,7 @@ TEST(enhanced_pictures_draw_at_the_classic_sizes) {
   World w;
   sm::GameMenu g;
   g.add_cvars(w.con);
-  sm::Host host{.console = &w.con, .maps = {"start", "arena"}};
+  sm::Host host{.console = &w.con, .maps = {"start", "e1m1"}};
   g.set_art(std::move(art));
   g.show(host, "main");
   const sm::ClassicLayout a = sm::layout_classic(g.main(), g.art(), 1280, 720);
