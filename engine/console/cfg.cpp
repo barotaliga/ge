@@ -128,8 +128,11 @@ std::string Console::save_text(const SaveScope& scope) const {
               .append("\"\n");
       }
     }
-    for (const auto& [n, a] : aliases_)
-      if (!a.temp) out += "alias " + n + " \"" + a.body + "\"\n";
+    for (const auto& [n, a] : aliases_) {
+      const auto d = alias_defaults_.find(n);
+      const bool game_s = scope.bind_changes && d != alias_defaults_.end() && d->second == a.body;
+      if (!a.temp && !game_s) out += "alias " + n + " \"" + a.body + "\"\n";
+    }
   }
   std::string info;
   for (const Cvar* v : cvars_.sorted()) {

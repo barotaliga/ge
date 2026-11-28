@@ -191,3 +191,22 @@ TEST(saving_only_the_bind_changes_keeps_each_game_s_defaults) {
   const std::vector<BindChange> changes = other.binds().changes();
   CHECK_MSG(changes.size() == 3, std::to_string(changes.size()));
 }
+
+// The game's own aliases (its default.cfg's demo loop) stay out of a save of the player's changes:
+// one made or changed is written, and the game's go when another game's defaults come.
+TEST(saving_only_the_changes_leaves_the_game_s_aliases_out) {
+  Console c;
+  c.execute("alias d1 \"demomap xdemo1.dm2 ; set nextserver d2\"");
+  c.execute("alias newgame \"map base1\"");
+  c.keep_alias_defaults();
+  c.execute("alias zoom \"fov 30\"");
+  c.execute("alias newgame \"map base2\"");
+  const std::string text = c.save_text({.binds = true, .bind_changes = true});
+  CHECK_MSG(text.find("alias d1") == std::string::npos, text);
+  CHECK_MSG(text.find("alias zoom \"fov 30\"") != std::string::npos, text);
+  CHECK_MSG(text.find("alias newgame \"map base2\"") != std::string::npos, text);
+  CHECK(c.save_text().find("alias d1") != std::string::npos);  // a whole save keeps every one
+  CHECK(c.drop_default_aliases() == 1);
+  CHECK(c.aliases().count("d1") == 0 && c.aliases().count("zoom") == 1 &&
+        c.aliases().count("newgame") == 1);
+}
