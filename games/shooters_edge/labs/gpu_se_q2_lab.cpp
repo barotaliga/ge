@@ -261,7 +261,7 @@ Walk walk(const std::vector<uint8_t>& file, const std::string& name, float turn,
 
 // QUAKE II'S OWN FORMULA drawn on the CPU (brush/labs/textured_view.hpp, its texels filled from the
 // map's wall texture files): each wall's texel times its luxel / 255 times 2 (`intensity` 2 and
-// `gl_modulate` 1, the defaults; porting/shooters-edge/q2-light.md), clipped at 255; the liquids'
+// `r_modulate` 1, the defaults; porting/shooters-edge/q2-light.md), clipped at 255; the liquids'
 // texels as they are; the world's own surfaces only. The view as `view` frames it (`fov_y` radians
 // up the w x h picture).
 gl::Picture formula_view(const ge::brush::Map& read, std::span<const ge::brush::MapPicture> pics,
@@ -369,7 +369,7 @@ void run(gl::Lab& lab) {
   ge::gpu::Target out;
   if (device) out = ge::gpu::create_target(*device, "se-q2.final", w, h);
   shooters_edge::look::Picture look;
-  // The maps' light as a player sets it: Quake II's `intensity` and `gl_modulate`.
+  // The maps' light as a player sets it: Quake II's `intensity` and `r_modulate`.
   if (!lab.arg("intensity").empty()) look.light_intensity = std::atof(lab.arg("intensity").c_str());
   if (!lab.arg("modulate").empty()) look.light_modulate = std::atof(lab.arg("modulate").c_str());
   int errors = 0, late = 0;
@@ -622,7 +622,7 @@ const gl::LabSpec kSpec{
       "fixture as Quake II's files"},
      {"maps", "", "the maps to enter, comma-separated (none: every map, the start map first)"},
      {"intensity", "", "Quake II's intensity, 1..5 (none: its default 2)"},
-     {"modulate", "", "Quake II's gl_modulate (none: its default 1)"}},
+     {"modulate", "", "Quake II's r_modulate (none: its default 1)"}},
     "--size=320,180",
     run,
 };

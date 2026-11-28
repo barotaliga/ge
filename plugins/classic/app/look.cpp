@@ -5,7 +5,7 @@
 // ge:keywords gl_damageblend_frac damage-frame
 // ge:keywords r_skyfog fog-command map-fog r_wateralpha r_slimealpha r_lavaalpha r_telealpha
 // ge:keywords noskins baseskin allskins player-skins teamskin enemyskin teamcolor enemycolor
-// ge:keywords see-through-liquids watervis liquid_alphas cl_muzzleflash muzzle-flash r_drawflame
+// ge:keywords see-through-liquids watervis liquid_alphas r_muzzleflash muzzle-flash r_drawflame
 // ge:keywords r_scale render-scale r_scale_sharpen upscale-sharpen
 // ge:keywords r_particles scr_centertime centre-message r_powershells r_itempulse power-shells
 // ge:skill classic shooter render
@@ -83,10 +83,10 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .values = "0: unlit; 0..4: that many times the classic's (0.15 the default)"},
        &picture.fx_glow);
   // Every game's (docs/porting-games.md § One name, one meaning): the lightmaps' scale (Quake II's
-  // gl_modulate and QuakeWorld's, 1 in both) and the textures' slant taps (QuakeWorld's and Quake
-  // II's gl_anisotropy; Quake II's layer gives its 1).
+  // r_modulate and QuakeWorld's, 1 in both) and the textures' slant taps (QuakeWorld's and Quake
+  // II's r_anisotropy; Quake II's layer gives its 1).
   bind(cv,
-       {.name = "gl_modulate",
+       {.name = "r_modulate",
         .flags = gc::kArchive,
         .help = "How strongly the maps' light shows: their light times this.",
         .min = 0,
@@ -94,7 +94,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .values = "1: as the maps were lit; 2: twice as bright"},
        &picture.light_modulate);
   bind(cv,
-       {.name = "gl_anisotropy",
+       {.name = "r_anisotropy",
         .flags = gc::kArchive,
         .help = "How sharp the textures stay on surfaces seen at a slant, when they are smoothed.",
         .min = 0,
@@ -199,7 +199,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                   "stains (1 the default)"},
        &picture.blood_amount);
   bind(cv,
-       {.name = "r_particle_scale",
+       {.name = "r_particles_scale",
         .flags = gc::kArchive,
         .help = "How large the specks the effects throw are: blood, sparks, where a shot or a "
                 "nail hits, trails.",
@@ -281,7 +281,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
             "(the default); 1: every light, and a figure darkens the light bounced round him"},
        &picture.fill_shadows);
   bind(cv,
-       {.name = "r_reflect",
+       {.name = "ce_reflections_strength",
         .flags = gc::kArchive,
         .help = "How strongly shiny floors mirror the room, with ce_reflections on.",
         .min = 0,
@@ -326,7 +326,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                   "its six pictures under env/ or gfx/env/"},
        &picture.sky_name);
   bind(cv,
-       {.name = "gl_texturemode",
+       {.name = "r_texturemode",
         .flags = gc::kArchive,
         .help = "How the walls' textures are smoothed.",
         .kind = gc::CvarKind::text,
@@ -353,7 +353,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                   "3: the floors alone"},
        &picture.draw_flat);
   bind(cv,
-       {.name = "cl_muzzleflash",
+       {.name = "r_muzzleflash",
         .flags = gc::kArchive,
         .help = "The light a gun throws around it as it fires.",
         .kind = gc::CvarKind::integer,
@@ -372,7 +372,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                   "between: part of the way"},
        &picture.fake_shaft);
   bind(cv,
-       {.name = "gl_picmip",
+       {.name = "r_picmip",
         .flags = gc::kArchive,
         .help = "How much detail the walls' textures lose.",
         .kind = gc::CvarKind::integer,
@@ -385,9 +385,9 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
     const char* help;
     std::string* value;
   } flats[] = {
-      {"r_wallcolor", "The walls' colour when r_drawflat is on.", &picture.wall_colour},
-      {"r_floorcolor", "The floors' colour when r_drawflat is on.", &picture.floor_colour},
-      {"r_skycolor", "The sky's colour when r_fastsky is on.", &picture.sky_colour},
+      {"r_drawflat_wall", "The walls' colour when r_drawflat is on.", &picture.wall_colour},
+      {"r_drawflat_floor", "The floors' colour when r_drawflat is on.", &picture.floor_colour},
+      {"r_fastsky_color", "The sky's colour when r_fastsky is on.", &picture.sky_colour},
   };
   for (const auto& f : flats)
     bind(cv,
@@ -532,7 +532,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
   bind(cv,
        {.name = "r_fastsky",
         .flags = gc::kArchive,
-        .help = "The sky drawn in one plain colour, r_skycolor.",
+        .help = "The sky drawn in one plain colour, r_fastsky_color.",
         .kind = gc::CvarKind::boolean,
         .values = "0: the map's sky (the default); 1: one plain colour"},
        &picture.fast_sky);
@@ -927,12 +927,12 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
   base.crisp_sky = !q2.smooth_sky;
   base.saturation = q2.saturation;
   base.invert = q2.invert;
-  // gl_anisotropy (every game's) the filtered textures' taps.
+  // r_anisotropy (every game's) the filtered textures' taps.
   if (picture.anisotropy > 0) base.anisotropy = static_cast<int>(std::lround(picture.anisotropy));
   base.lightmap_saturation = q2.lightmap_saturation;  // gl_coloredlightmaps
   base.lerp_styles = q2.lerp_styles;                  // cl_lerp_lightstyles
   if (q2.dlight_falloff >= 0) base.dlight_falloff = q2.dlight_falloff == 0 ? 2 : 1;
-  base.picmip = std::clamp(picture.picmip, 0, 4);  // gl_picmip
+  base.picmip = std::clamp(picture.picmip, 0, 4);  // r_picmip
   base.fullbright = picture.fullbright;            // r_fullbright
   if (picture.lightmap_only) {                     // r_lightmap: grey faces, the light alone
     base.flat_walls = base.flat_floors = true;
@@ -940,19 +940,19 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
   }
   if (look == Look::classic) {
     base.mode = ba::Mode::classic;
-    base.classic_light = world_light_scale(picture);  // intensity, gl_modulate (_world)
+    base.classic_light = world_light_scale(picture);  // intensity, r_modulate (_world)
     base.classic_lift = std::clamp(picture.light_lift, -1.0, 1.0);  // gl_brightness
     if (!picture.dynamic) base.dynamic_strength = 0;  // r_dynamic 0: no moment's light
     base.lighting = ba::Lighting::lightmaps;
-    base.crisp = crisp_textures(picture, look);  // gl_texturemode, else crisp
+    base.crisp = crisp_textures(picture, look);  // r_texturemode, else crisp
     base.classic_filtered = !base.crisp;
     base.weather = false;
   } else {
     base.mode = ba::Mode::v2;
     base.lighting = ba::Lighting::lights;
-    base.brightness *= world_light_scale(picture);  // intensity, gl_modulate: the map's light
+    base.brightness *= world_light_scale(picture);  // intensity, r_modulate: the map's light
     base.strength *= world_light_scale(picture);
-    base.crisp = crisp_textures(picture, look);  // gl_texturemode, else filtered
+    base.crisp = crisp_textures(picture, look);  // r_texturemode, else filtered
     base.dynamic_strength = picture.dynamic ? picture.fx_lights : 0;
     base.lava_glow = picture.lava_glow;
     base.slime_glow = picture.slime_glow;

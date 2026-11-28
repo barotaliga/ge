@@ -32,9 +32,9 @@
 //   `gl_partshape` a soft dot, a square or a sharp dot (-1: the engine's capsule); `gl_beamstyle`
 //   1 a laser or the rail's core without its glow; `gl_drawsky` 0 a black sky, `gl_bilerp_skies`
 //   0 a sharp one; `gl_saturation` and `gl_invert` on the walls' and floors' textures alone;
-//   `gl_waterwarp` the view rippled under a liquid; `gl_fog` 0 no fog at all (`gl_anisotropy`
+//   `gl_waterwarp` the view rippled under a liquid; `gl_fog` 0 no fog at all (`r_anisotropy`
 //   is every game's: the classic look's `anisotropy`).
-// - THE LIGHT: `gl_modulate_world` and `gl_modulate_entities` times `gl_modulate` on the walls and
+// - THE LIGHT: `gl_modulate_world` and `gl_modulate_entities` times `r_modulate` on the walls and
 //   on the models, `gl_doublelight_entities` the models' share twice, `gl_dotshading` 0 a model
 //   lit evenly, `gl_coloredlightmaps` the walls' light's colour, `gl_dlight_falloff` a flash's
 //   edge on the walls (1 soft, 0 hard; -1 the renderer's own), `cl_lerp_lightstyles` 1 the styles
@@ -47,7 +47,7 @@
 // ge:keywords cl_railtrail_type cl_railtrail_time cl_railcore_color cl_railspiral_color q2_colour
 // ge:keywords cl_hit_markers scr_hit_marker_time hit-marker q2_hit_marker_alpha q2_speck_scale
 // ge:keywords gl_partscale gl_partstyle gl_partshape gl_beamstyle gl_drawsky gl_bilerp_skies
-// ge:keywords gl_saturation gl_invert gl_anisotropy gl_waterwarp gl_fog gl_modulate_world
+// ge:keywords gl_saturation gl_invert r_anisotropy gl_waterwarp gl_fog gl_modulate_world
 // ge:keywords gl_modulate_entities gl_doublelight_entities gl_coloredlightmaps gl_dotshading
 // ge:keywords cl_lerp_lightstyles cl_rollhack cl_smooth_explosions
 // ge:keywords q2_blast_age al_merge_looping

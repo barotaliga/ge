@@ -68,7 +68,7 @@ struct HeldState {
   // are the same.
   int show = -1;
   // A recording played back (not a joined server), and the weapon it last fired and whose
-  // (r_viewmodellastfired: shown while the player idles; -1 none).
+  // (r_viewmodel_lastfired: shown while the player idles; -1 none).
   bool recording = false;
   int last_fired = -1, last_fired_player = -1;
 };

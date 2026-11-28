@@ -306,7 +306,7 @@ bool video(gl::Lab& lab, ge::gpu::Device* device, const cl::SearchPath& files,
     for (const ge::classicenhance::SwitchSpec& sw : ge::classicenhance::switches())
       look.ce.*sw.field = false;
   }
-  // The runner's `--cvars` set the look as the console would ("cl_muzzleflash 0", "r_particles
+  // The runner's `--cvars` set the look as the console would ("r_muzzleflash 0", "r_particles
   // 0": a setting's before).
   ge::console::Console con;
   shooters_edge::look::add_cvars(con, look);

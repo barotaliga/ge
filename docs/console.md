@@ -11,13 +11,24 @@ is `docs/goals.md` § M21; the procedure for adding a setting is the `console` s
 
 A cvar's name is short, lower case and starts with the prefix of whoever owns it. After the
 prefix comes the thing in one word, abbreviated when it is long: `r_shadowsize`, not
-`r_shadow_map_size_texels`.
+`r_shadow_map_size_texels`. Every name follows one pattern (row M21g, `docs/goals/M21g.md`):
+
+1. **The prefix is the category, and holds only it** (the table below).
+2. **A sub-setting extends its parent's full name with `_`**, so Tab completes a family to its
+   parent and lists the rest: `r_particles` → `r_particles_scale`, `r_drawflat` →
+   `r_drawflat_wall`, `r_viewmodel` → `r_viewmodel_fov`.
+3. **A switch is named for what it turns on** (`cl_predict`, not `cl_nopred`).
+4. **One thing is one setting**: never two settings for the same job.
+5. **A classic game's spelling is that game's synonym** (§ Synonyms): when one of our names that
+   a classic game also spells so is renamed, the old spelling stays in that game's layer. A game's
+   own setting keeps the game's own name; a key the classic protocol or its mods read (`name`,
+   `rate`, `deathmatch`, `pm_*`) keeps it too.
 
 | Prefix | Owner | Examples |
 | --- | --- | --- |
 | `sv_` | the server's rules, decided for everyone | `sv_seed`, `sv_hour`, `sv_weather`, `sv_maxclients`, `sv_cheats` |
 | `cl_` | the client: the camera, prediction, what it asks of the server | `cl_view`, `cl_fov`, `cl_updaterate` |
-| `r_` | the picture | `r_bloom`, `r_taa`, `r_scale`, `r_shadowsize` |
+| `r_` | the picture, the held weapon among it (`gl_` is not used) | `r_bloom`, `r_taa`, `r_scale`, `r_picmip`, `r_viewmodel_fov` |
 | `s_` | the sound | `s_wind`, `s_effects`, `s_mute` |
 | `vid_` | the window and the display | `vid_width`, `vid_height`, `vid_vsync` |
 | `in_` | input devices | `in_joystick` |
@@ -427,8 +438,8 @@ often from this console first, then the shortest, then by name, at most `con_sug
 Each row shows a cvar's value after `=`, an alias's body after `:` or a command's help. The rest
 of the word that Tab would add is drawn dim after the cursor. Tab takes the only match: `/sv_dea`
 and Tab gives `/sv_deathmatch `, ready for `1`. With several matches Tab completes the word to
-what they all start with and keeps the list open (`/r_part` and Tab gives `/r_particle` while
-`r_particles` and `r_particle_scale` both match); when that adds nothing, Tab selects the first
+what they all start with and keeps the list open (`/r_part` and Tab gives `/r_particles` while
+`r_particles` and `r_particles_scale` both match: a sub-setting extends its parent's name); when that adds nothing, Tab selects the first
 row, and Tab again takes it. Down steps into the list and down it, stopping at its last
 row; Up goes back up it and, from its first row, out to the typed line, where typing goes on (the
 hint follows the selected row; a key typed lets the selection go). Tab takes the selected one,

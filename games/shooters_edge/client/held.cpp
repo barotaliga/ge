@@ -318,7 +318,7 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
                                                                    : 0;
   auto game = static_cast<view::Weapon>(demo_status(s, t).weapon);
   if (s.format == DemoFormat::q2) game = static_cast<view::Weapon>(q2_demo_weapon(s));
-  // r_viewmodellastfired, played back: the weapon that last fired stays drawn while the player
+  // r_viewmodel_lastfired, played back: the weapon that last fired stays drawn while the player
   // flicks through others, until another one fires (or the watched player changes).
   if (!settings.last_fired || !h.recording || s.stats[kStatWeapon] == 0 ||
       h.last_fired_player != s.player)
