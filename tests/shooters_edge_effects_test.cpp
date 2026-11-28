@@ -424,8 +424,8 @@ TEST(r_drawflat_and_r_fastsky_paint_walls_floors_and_sky_in_one_colour_each) {
   lk::add_cvars(con, pic);
   auto o = lk::world_options(lk::Look::classic, {}, pic);
   CHECK(!o.flat_walls && !o.flat_floors && !o.fast_sky);  // textured, the map's sky, by default
-  con.execute("r_drawflat 1; r_wallcolor \"255 0 51\"; r_floorcolor 102; r_fastsky 1");
-  con.execute("r_skycolor \"0 0 255\"");
+  con.execute("r_drawflat 1; r_drawflat_wall \"255 0 51\"; r_drawflat_floor 102; r_fastsky 1");
+  con.execute("r_fastsky_color \"0 0 255\"");
   for (const auto look : {lk::Look::classic, lk::Look::modern}) {
     o = lk::world_options(look, {}, pic);
     CHECK(o.flat_walls && o.flat_floors && o.fast_sky);
@@ -467,8 +467,8 @@ TEST(the_v_cvars_tone_each_layer_of_the_screens_tint) {
   lk::add_cvars(con, pic);
   CHECK(pic.content_blend == 1 && pic.damage_blend == 1 && pic.cshift_percent == 100);
   CHECK(pic.poly_blend);
-  con.execute("v_contentblend 0; v_damagecshift 0.5; v_quadcshift 2; gl_cshiftpercent 40");
-  con.execute("gl_polyblend 0");
+  con.execute("v_contentblend 0; v_damagecshift 0.5; v_quadcshift 2; v_cshiftpercent 40");
+  con.execute("v_blend 0");
   CHECK(pic.content_blend == 0 && pic.damage_blend == 0.5 && pic.quad_blend == 1);  // clamped
   CHECK(pic.cshift_percent == 40 && !pic.poly_blend);
   fx::Screen under;
@@ -502,7 +502,7 @@ TEST(an_item_taken_flashes_the_view_gold_for_half_a_second_unless_cl_bonusflash_
   lk::Picture pic;
   lk::add_cvars(con, pic);
   CHECK(pic.bonus_flash);
-  con.execute("cl_bonusflash 0");
+  con.execute("v_bonusflash 0");
   CHECK(!pic.bonus_flash);
   lk::toned_blend(pic, took, a);
   CHECK(a[3] == 0);
@@ -544,7 +544,7 @@ TEST(gl_damageblend_frac_moves_a_hit_s_flash_to_a_frame_round_the_view) {
   lk::toned_blend(pic, hit, whole);
   lk::Tints t = lk::toned_tints(pic, hit, false, none, none, none);
   for (int k = 0; k < 4; k++) CHECK(t.flat[k] == whole[k] && t.edge[k] == 0);  // as it was
-  con.execute("gl_damageblend_frac 0.2");
+  con.execute("v_damagecshift_frac 0.2");
   CHECK(pic.damage_frac == 0.2);
   t = lk::toned_tints(pic, hit, false, none, none, none);
   fx::Screen water;
@@ -553,10 +553,10 @@ TEST(gl_damageblend_frac_moves_a_hit_s_flash_to_a_frame_round_the_view) {
   lk::toned_blend(pic, water, wet);
   for (int k = 0; k < 4; k++) CHECK(std::fabs(t.flat[k] - wet[k]) < 1e-12);  // the water alone
   CHECK(t.edge[3] > 0 && t.edge[0] > t.edge[1]);                             // the red flash
-  con.execute("gl_polyblend 0");
+  con.execute("v_blend 0");
   t = lk::toned_tints(pic, hit, false, none, none, none);
   CHECK(t.flat[3] == 0 && t.edge[3] == 0);
-  con.execute("gl_polyblend 1");
+  con.execute("v_blend 1");
   // Quake II's: the rules' own tint as it came, split where the flash came apart.
   const double q2_whole[4] = {0.5, 0.1, 0.1, 0.4}, q2_rest[4] = {0, 0, 1, 0.08},
                q2_hit[4] = {1, 0, 0, 0.3};
@@ -564,7 +564,7 @@ TEST(gl_damageblend_frac_moves_a_hit_s_flash_to_a_frame_round_the_view) {
   for (int k = 0; k < 4; k++) CHECK(t.flat[k] == q2_rest[k] && t.edge[k] == q2_hit[k]);
   t = lk::toned_tints(pic, hit, true, q2_whole, q2_whole, none);  // a stock server's: flat
   for (int k = 0; k < 4; k++) CHECK(t.flat[k] == q2_whole[k] && t.edge[k] == 0);
-  con.execute("gl_damageblend_frac 0; gl_cshiftpercent 50");
+  con.execute("v_damagecshift_frac 0; v_cshiftpercent 50");
   t = lk::toned_tints(pic, hit, true, q2_whole, q2_rest, q2_hit);
   for (int k = 0; k < 3; k++) CHECK(t.flat[k] == q2_whole[k]);
   CHECK(t.flat[3] == 0.2 && t.edge[3] == 0);
@@ -639,14 +639,14 @@ TEST(gl_texturemode_draws_the_textures_crisp_or_smooth_in_either_look) {
   // Empty: each look's own.
   CHECK(lk::world_options(lk::Look::classic, {}, pic).crisp);
   CHECK(!lk::world_options(lk::Look::modern, {}, pic).crisp);
-  con.execute("gl_texturemode GL_NEAREST");
+  con.execute("r_texturemode GL_NEAREST");
   CHECK(lk::world_options(lk::Look::modern, {}, pic).crisp);
-  con.execute("gl_texturemode gl_nearest_mipmap_linear");
+  con.execute("r_texturemode gl_nearest_mipmap_linear");
   CHECK(lk::crisp_textures(pic, lk::Look::modern));
-  con.execute("gl_texturemode GL_LINEAR_MIPMAP_LINEAR");
+  con.execute("r_texturemode GL_LINEAR_MIPMAP_LINEAR");
   CHECK(!lk::world_options(lk::Look::classic, {}, pic).crisp &&
         lk::world_options(lk::Look::classic, {}, pic).classic_filtered);
-  con.execute("gl_texturemode bogus");
+  con.execute("r_texturemode bogus");
   CHECK(lk::crisp_textures(pic, lk::Look::classic) && !lk::crisp_textures(pic, lk::Look::modern));
 }
 
@@ -656,7 +656,7 @@ TEST(gl_picmip_draws_the_textures_from_a_coarser_mip_in_either_look) {
   lk::Picture pic;
   lk::add_cvars(con, pic);
   CHECK(lk::world_options(lk::Look::classic, {}, pic).picmip == 0);
-  con.execute("gl_picmip 2");
+  con.execute("r_picmip 2");
   for (const auto look : {lk::Look::classic, lk::Look::modern})
     CHECK(lk::world_options(look, {}, pic).picmip == 2);
 }

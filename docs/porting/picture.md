@@ -16,7 +16,7 @@ player meets it in every frame, in the VIDEO and CLASSIC ENHANCE menus, and in `
 | Classic plugin | `plugins/classic/app/look.hpp` | THE TWO LOOKS: `r_look`, the picture's `r_` cvars with a game's defaults, the stops (off, low, medium, high) of shadows, water and skies; `world_options` maps the switches to the renderer's `Options` |
 | Classic enhance | `plugins/classicenhance/switches.hpp` | One `ce_` switch per effect, the catalog `kSwitches` (textures, relief, glow, rebake, shadows, decals, water, lava, slime, teleports, skies, flames, muzzles, explosions, trails, hits, blood, beams, warps, burning, fog, clouds, weather, reflections, bloom, models, smooth, weapons, sounds, acoustics, ...) |
 | Classic enhance | `plugins/classicenhance/texture.hpp`, `upscaler.hpp`, `lightmaps.hpp`, `replace.hpp` | Textures upscaled with height, normal, roughness and glow maps; lightmaps rebaked; the pack's effects the engine replaces |
-| Shell | `games/shooters_edge/app/look.hpp`, `effects.hpp`, `muzzle.hpp`, `weapon_fx.hpp`, `monster_fx.hpp`, `ladder.hpp` | The game's effects joined to the plugin's look: trails, bursts, dynamic lights, muzzle fire, the weapons' and monsters' modern effects, the quality ladder (`r_quality`) |
+| Shell | `games/shooters_edge/app/look.hpp`, `effects.hpp`, `muzzle.hpp`, `weapon_fx.hpp`, `monster_fx.hpp`; `menu/quality.hpp` | The game's effects joined to the plugin's look: trails, bursts, dynamic lights, muzzle fire, the weapons' and monsters' modern effects, the picture's quality 0 to 10 (`r_quality`) |
 | Shell | `games/shooters_edge/client/world_draw.hpp`, `world_extras.hpp`, `world_fx.hpp`, `warps.hpp`, `burning.hpp` | The window's frame: the map, effects, sky, bloom, post; water, lava, flames and weather by switch; arrivals; bodies burning |
 
 ## Each game's
@@ -53,7 +53,7 @@ player meets it in every frame, in the VIDEO and CLASSIC ENHANCE menus, and in `
 | Benefit, now every game's | From | Layer |
 | --- | --- | --- |
 | Coloured light carried through the modern look | Quake II | `bsp_draw.hpp`; any family with RGB lightmaps |
-| The maps' light as a setting (`intensity`, `gl_modulate`, `gl_brightness`) | Quake II | `look.hpp`'s `light_intensity` and kin, both looks; Quake keeps 2, 1, 0 |
+| The maps' light as a setting (`intensity`, `r_modulate`, `gl_brightness`) | Quake II | `look.hpp`'s `light_intensity` and kin, both looks; Quake keeps 2, 1, 0 |
 | A power's coloured shell, an item's pulse (`r_powershells`, `r_itempulse`) | Quake II | `client/q2_look.hpp`'s `power_look`; on in Quake II, off in Quake |
 | A map's own fog, sky box and its turn | the later clients of both | `bsp_fog.hpp`, `sky_box.hpp`, `map_fog.hpp` |
 | Real-time lights and shadows, our sky, water, lava, slime, bloom, upscaled textures | ours | `ce_` switches, every family |

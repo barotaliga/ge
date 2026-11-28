@@ -37,7 +37,7 @@ TEST(the_shared_defaults_are_the_modern_looks_tuning) {
   CHECK(con::stated_default(look.values) == "modern");
   CHECK(cvar(c, "r_fx_lights").fallback == "0.2");
   CHECK(cvar(c, "r_rocketlight").fallback == "1");
-  CHECK(cvar(c, "r_wallcolor").fallback == "150 140 125");
+  CHECK(cvar(c, "r_drawflat_wall").fallback == "150 140 125");
   CHECK(cvar(c, "ce_water_quality").fallback == "high");
   for (const con::Cvar* v : c.cvars().sorted())
     CHECK_MSG(con::words_fault(*v).empty(), v->name + ": " + con::words_fault(*v));
@@ -144,7 +144,7 @@ TEST(the_classic_look_is_shown_as_worked_out_and_neither_has_the_toe) {
   CHECK(!c.toe && !m.toe);
   CHECK(ge::render::PostSettings{}.toe && ge::render::PostSettings{}.display == 0);  // the engine's
   const look::Picture p;
-  CHECK(look::light_scale(p) == 1);  // intensity 2, gl_modulate 1
+  CHECK(look::light_scale(p) == 1);  // intensity 2, r_modulate 1
   const ge::brush::app::Options o = look::world_options(look::Look::classic, {}, p);
   CHECK(o.classic_light == 1 && o.classic_lift == 0);
 }
@@ -191,7 +191,7 @@ TEST(quake_iis_picture_switches_reach_the_world_and_another_games_change_nothing
   CHECK(!o.fast_sky && !o.crisp_sky && o.saturation == 1 && !o.invert && o.anisotropy == 4);
   CHECK(ge::classic::q2_speck_scale(p.q2fx, 1000) == 1);
   // gl_drawsky 0: a black sky; gl_bilerp_skies 0: a sharp one; gl_saturation, gl_invert and
-  // gl_anisotropy (every game's) on the walls' and floors' textures, in either look.
+  // r_anisotropy (every game's) on the walls' and floors' textures, in either look.
   p.q2fx.draw_sky = false;
   p.q2fx.smooth_sky = false;
   p.q2fx.saturation = 0.25;
@@ -217,7 +217,7 @@ TEST(quake_iis_light_switches_split_the_walls_light_from_the_models) {
   CHECK(lk::world_light_scale(p) == 1 && lk::model_light(p, lk::Look::classic) == 1);
   ge::brush::app::Options o = lk::world_options(lk::Look::classic, {}, p);
   CHECK(o.dlight_falloff == 0 && !o.lerp_styles && o.lightmap_saturation == 1);
-  // gl_modulate 2 with gl_modulate_world 0.5: the walls as before, the models twice as bright,
+  // r_modulate 2 with gl_modulate_world 0.5: the walls as before, the models twice as bright,
   // four times with gl_doublelight_entities; in the modern look over the world's own modulate.
   p.light_modulate = 2;
   p.q2fx.modulate_world = 0.5;

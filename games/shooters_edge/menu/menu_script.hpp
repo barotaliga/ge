@@ -78,8 +78,8 @@ class ScriptMenu {
   std::vector<std::string> warnings_;
 };
 
-// The game's page a script's page name stands for (`singleplayer` → `single`); the name itself
-// when ours has none.
+// The game's page a script's or `pushmenu`'s page name stands for (`singleplayer` → `single`,
+// Quake II's `loadgame` → `load`); the name itself when ours has none.
 std::string_view script_page(std::string_view name);
 
 }  // namespace shooters_edge::menu

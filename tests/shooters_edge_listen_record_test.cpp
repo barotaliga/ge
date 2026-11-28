@@ -3,8 +3,9 @@
 // plain from the same seed: the packed file unpacks to exactly the plain bytes, is far smaller,
 // and plays back as a multiview recording of the map with the player where the server had him,
 // his stats, his rocket's explosion and as many frames as were recorded. The file side: `record`
-// writes `<game folder>/<name>.mvdz`, `stop` closes it and names it, a bad name or no folder is
-// refused, and the file found by name plays.
+// writes the demo series `<game folder>/<name>.geds`, a level after a map change goes on in it,
+// `stop` closes it and names it, the game left closes it too, a bad name or no folder is refused,
+// and the file found by name plays its levels in order.
 //
 // ge:summary Tests: record and stop on the listen game, packed and plain, played back
 // ge:keywords test record stop listen-record mvdz multiview packed playback round-trip
@@ -14,11 +15,13 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
+#include "replay/series.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -212,43 +215,88 @@ TEST(record_and_stop_write_a_file_that_plays_by_name) {
   con.execute("stop");
   con.execute("record match1");
   CHECK(r.on);
-  CHECK_MSG(r.path == (fs::path(files.folder) / "match1.mvdz").string(), r.path);
+  CHECK_MSG(r.path == (fs::path(files.folder) / "match1.geds").string(), r.path);
   con.execute("record again");
   CHECK_MSG(con.output().back().find("Already recording") != std::string::npos,
             con.output().back());
   play(l, [&] { cl::record_tick(r, l, 1, con); });
+  // A map change: the level is added to the series and the next goes on in the same file.
+  l.map_changed = true;
+  cl::record_tick(r, l, 0, con);
+  l.map_changed = false;
+  CHECK(r.on && r.entries == 1);
+  CHECK_MSG(con.output().back().find("kept in match1.geds (1 level so far)") != std::string::npos,
+            con.output().back());
+  play(l, [&] { cl::record_tick(r, l, 1, con); });
   con.execute("stop");
   CHECK(!r.on);
-  CHECK_MSG(con.output().back().find("recorded ") == 0, con.output().back());
+  CHECK_MSG(con.output().back().find("recorded ") == 0 &&
+                con.output().back().find("2 levels") != std::string::npos,
+            con.output().back());
   CHECK(fs::file_size(r.path) == static_cast<uintmax_t>(r.written));
   std::vector<uint8_t> bytes;
   {
     std::ifstream in(r.path, std::ios::binary);  // closed here: Windows removes no open file
     bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
   }
-  CHECK(r.frames == packed().frames);  // the same session, a frame for each server frame
-  // Played by its name, as `playdemo match1` finds it.
+  CHECK(r.total_frames == 2 * packed().frames);  // the same session twice, a frame a server frame
+  ge::replay::SeriesView series;
+  std::string error;
+  CHECK_MSG(ge::replay::read_series(bytes, series, error), error);
+  CHECK(series.cut.empty() && series.entries.size() == 2);
+  CHECK(ge::replay::meta_get(series.meta, ge::replay::kSeriesTitle) == "match1");
+  CHECK(series.entries.size() == 2 && series.entries[1].name == "02-halls");
+  // Played by its name, as `playdemo match1` finds it: the first level, then the second.
   std::vector<uint8_t> found_bytes;
-  std::string found, error;
+  std::string found;
   CHECK_MSG(cl::find_demo(files, "match1", shooters_edge::profiles::q1_game().demo_extensions,
                           found_bytes, found, error),
             error);
   CHECK(found_bytes == bytes);
   cl::Demo d;
   CHECK_MSG(cl::open_demo(found_bytes, d, error), error);
+  CHECK(d.series != nullptr && d.series_at == 0 && d.state.format == cl::DemoFormat::multiview);
+  int read = 0;
+  while (cl::next_frame(d, error) == cl::DemoRead::frame) read++;
+  CHECK_MSG(cl::demo_series_next(d, error) == 1, error);
+  CHECK(d.series_at == 1);
+  while (cl::next_frame(d, error) == cl::DemoRead::frame) read++;
+  CHECK(cl::demo_series_next(d, error) == 0);
+  CHECK_MSG(read >= 2 * packed().frames, std::to_string(read));
+  // The demo player runs on from the first level into the second as a new level of one run.
+  cl::Timedemo t;
+  CHECK_MSG(cl::open_demo(found_bytes, t.demo, error), error);
+  t.start = t.demo;
+  t.active = true;
+  int levels = 0, steps = 0;
+  bool begun = false;
+  for (cl::TimedemoStep st = cl::TimedemoStep::frame; st != cl::TimedemoStep::end && steps < 5000;
+       steps++) {
+    st = cl::timedemo_step(t, error);
+    CHECK_MSG(st != cl::TimedemoStep::error, error);
+    if (st == cl::TimedemoStep::error) break;
+    if (st == cl::TimedemoStep::new_level) levels++;
+    begun = begun || std::exchange(t.entry_begun, false);
+  }
+  CHECK_MSG(levels == 2 && begun && t.demo.series_at == 1, std::to_string(levels));
   std::vector<uint8_t> q2_bytes;
-  // Quake II's maps record a replay file (`.ged`): its bare name finds it the same way.
-  std::ofstream(fs::path(files.folder) / "q2match.ged", std::ios::binary) << "replay";
+  // Quake II's maps record a series the same way: its bare name finds it.
+  std::ofstream(fs::path(files.folder) / "q2match.geds", std::ios::binary) << "series";
   CHECK_MSG(
       cl::find_demo(files, "q2match", shooters_edge::profiles::find_game("q2")->demo_extensions,
                     q2_bytes, found, error),
       error);
-  CHECK_MSG(found.find("q2match.ged") != std::string::npos, found);
-  // Unpacked with demo_pack 0.
-  s.pack = 0;
-  con.execute("record plain1");
-  CHECK_MSG(r.path == (fs::path(files.folder) / "plain1.mvd").string(), r.path);
-  con.execute("stop");
+  CHECK_MSG(found.find("q2match.geds") != std::string::npos, found);
+  // The game left: the recording ends and its file is closed.
+  con.execute("record left1");
+  CHECK(r.on);
+  play(l, [&] { cl::record_tick(r, l, 1, con); });
+  {
+    cl::Listen gone;
+    cl::record_tick(r, gone, 1, con);
+  }
+  CHECK(!r.on && !r.file.is_open());
+  CHECK_MSG(con.output().back().find("1 level,") != std::string::npos, con.output().back());
   // No game folder: refused.
   cl::SearchPath none = halls_files();
   cl::ListenRecorder r2;
@@ -276,4 +324,64 @@ TEST(a_recording_keeps_the_place_names_it_was_played_with) {
   CHECK_MSG(cl::open_demo(plain().bytes, none, error), error);
   CHECK(cl::next_frame(none, error) == cl::DemoRead::frame);
   CHECK(none.state.places.points.empty());
+}
+
+TEST(a_player_who_comes_in_while_recording_is_named_and_followed) {
+  // A companion seated by `addbot` after `record`: the recording writes his info as he comes in
+  // and his frames after it, so a viewer names him and can follow his view; his leaving writes an
+  // empty slot.
+  const cl::SearchPath files = halls_files();
+  cl::Listen l;
+  if (!start(l, files)) return;
+  cl::ListenRecorder r;
+  cl::record_listen_begin(r, l, 0);
+  std::vector<uint8_t> bytes;
+  const auto take = [&] {
+    bytes.insert(bytes.end(), r.ready.begin(), r.ready.end());
+    r.ready.clear();
+  };
+  sh::MoveCmd idle;
+  for (int i = 0; i < 10; i++) {
+    cl::listen_frame(l, idle);
+    cl::record_listen_frame(r, l);
+    take();
+  }
+  // The second slot taken as a companion is (the server's own seat, read as the recorder reads it).
+  auto& c = l.server->clients[1];
+  const auto was = c;
+  c.active = true;
+  c.bot = true;
+  c.userid = 77;
+  c.userinfo = {{"name", "helper"}, {"team", "1"}};
+  l.server->sv.edicts[2].origin = {200, 192, 40};
+  cl::record_listen_frame(r, l);
+  take();
+  cl::record_listen_frame(r, l);  // nothing changed: written once
+  take();
+  cl::Demo d;
+  std::string error;
+  {
+    CHECK_MSG(cl::open_demo(bytes, d, error), error);
+    while (cl::next_frame(d, error) == cl::DemoRead::frame) {
+    }
+    CHECK_MSG(d.state.names.size() > 1 && d.state.names[1] == "helper",
+              d.state.names.size() > 1 ? d.state.names[1] : "none");
+    CHECK(d.state.players.size() > 1 && d.state.players[1].present);
+    CHECK_MSG(std::abs(d.state.players[1].origin.x - 200) <= 0.125f,
+              std::to_string(d.state.players[1].origin.x));
+  }
+  int infos = 0;  // updateuserinfo for slot 1 carrying the name: written once
+  for (size_t i = 0; i + 2 < bytes.size(); i++)
+    if (bytes[i] == 40 && bytes[i + 1] == 1 && bytes[i + 2] == 77) infos++;
+  CHECK_MSG(infos == 1, std::to_string(infos));
+  // He leaves: the slot written empty.
+  c = was;
+  cl::record_listen_frame(r, l);
+  cl::record_listen_end(r);
+  take();
+  cl::Demo after;
+  CHECK_MSG(cl::open_demo(bytes, after, error), error);
+  while (cl::next_frame(after, error) == cl::DemoRead::frame) {
+  }
+  CHECK(after.state.names.size() > 1 && after.state.names[1].empty());
 }

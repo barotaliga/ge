@@ -704,7 +704,7 @@ void run(gl::Lab& lab) {
          "the screen's blends",
          "The hall in the modern look under each blend the post pass mixes in after its grade.",
          "Water a blue-green veil, lava a heavy orange, a hurt red over the power's blue, an "
-         "item taken a light gold flash (cl_bonusflash).",
+         "item taken a light gold flash (v_bonusflash).",
          {}},
         row(pics, labels), Det::measured);
   }

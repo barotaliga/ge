@@ -3,16 +3,25 @@
 // countdown, match, intermission, twice), keeps each change at its frame, says the phase in its
 // status record, and records two matches, each from the frame after it began to its last, played
 // back to every player's view as the live game gave it; a game with no phases records from its
-// first frame to the server's stop. A match's file is named by its map and its start.
+// first frame to the server's stop. A match's file is named by its map and its start. A clan
+// fight's matches (the same line-up, one after another) join one demo series; another line-up
+// or a long break starts afresh.
 //
 // ge:summary Tests: the match's phases in the server core and every match recorded by itself
 // ge:keywords test phase-events autorecord sv_autorecord match-record playback status-phase
 // ge:skill replay net testing
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "check.hpp"
+#include "net/report.hpp"
 #include "net/status.hpp"
+#include "replay/series.hpp"
+#include "replay/stream.hpp"
 #include "server/autorecord.hpp"
 #include "server/playback.hpp"
 #include "server/sample.hpp"
@@ -163,4 +172,106 @@ TEST(a_matchs_file_is_named_by_its_map_and_its_start) {
   CHECK(sv::match_record_name("q2dm1", 946684799) == "q2dm1-19991231-235959.ged");
   CHECK(sv::match_record_name("maps/odd map", 951825600) == "maps_odd_map-20000229-120000.ged");
   CHECK(sv::match_record_name("", 0) == "match-19700101-000000.ged");
+}
+
+namespace {
+
+std::vector<uint8_t> tiny_ged(const std::string& map) {
+  ge::replay::StreamHeader h;
+  h.game = "sample";
+  h.meta = {{"map", map}};
+  h.tracks = {{1, ge::replay::TrackKind::state, ge::replay::TrackCodec::stored, "frames"}};
+  std::vector<uint8_t> out;
+  ge::replay::StreamWriter w;
+  ge::replay::stream_begin(w, h, out);
+  const std::vector<uint8_t> frame = {1, 2, 3};
+  ge::replay::stream_add(w, 1, 0, frame);
+  ge::replay::stream_end_block(w, true);
+  ge::replay::stream_finish(w, {});
+  return out;
+}
+
+std::string put(const std::filesystem::path& dir, const std::string& name,
+                const std::vector<uint8_t>& b) {
+  const std::filesystem::path f = dir / name;
+  std::ofstream(f, std::ios::binary)
+      .write(reinterpret_cast<const char*>(b.data()), static_cast<std::streamsize>(b.size()));
+  return f.string();
+}
+
+gn::MatchReport report(const std::vector<std::pair<std::string, std::string>>& players) {
+  gn::MatchReport r;
+  for (const auto& [name, team] : players) {
+    gn::ReportPlayer p;
+    p.name = name;
+    p.team = team;
+    r.players.push_back(p);
+  }
+  return r;
+}
+
+}  // namespace
+
+TEST(a_line_up_reads_the_same_whatever_order_the_report_lists_it) {
+  const gn::MatchReport a =
+      report({{"dan", "red"}, {"ann", "blue"}, {"cid", "red"}, {"bob", "blue"}});
+  const gn::MatchReport b =
+      report({{"bob", "blue"}, {"cid", "red"}, {"ann", "blue"}, {"dan", "red"}});
+  CHECK_MSG(sv::match_lineup(a) == "blue: ann, bob | red: cid, dan", sv::match_lineup(a));
+  CHECK(sv::match_lineup(a) == sv::match_lineup(b));
+  CHECK(sv::match_lineup_title(a) == "blue vs red");
+  const gn::MatchReport duel = report({{"zed", ""}, {"amy", ""}});
+  CHECK(sv::match_lineup(duel) == "amy, zed" && sv::match_lineup_title(duel) == "amy vs zed");
+  CHECK(sv::match_lineup(
+            report({{"ann", "blue"}, {"eve", "blue"}, {"cid", "red"}, {"dan", "red"}})) !=
+        sv::match_lineup(a));
+  CHECK(sv::match_lineup(gn::MatchReport{}).empty());
+}
+
+TEST(a_clan_fights_matches_join_one_series_and_another_line_up_starts_afresh) {
+  namespace fs = std::filesystem;
+  const fs::path dir = fs::temp_directory_path() / "ge_autorecord_series_test";
+  std::error_code ec;
+  fs::remove_all(dir, ec);
+  fs::create_directories(dir);
+  const std::string lineup = "blue: ann, bob | red: cid, dan";
+  sv::SeriesKeeper k;
+  std::string said, error;
+  const int64_t minute = int64_t{60} * 1000000;
+  const std::vector<uint8_t> g1 = tiny_ged("dm2"), g2 = tiny_ged("dm3"), g3 = tiny_ged("e1m2");
+  const std::string f1 = put(dir, "dm2-20261128-200000.ged", g1);
+  CHECK_MSG(sv::series_keep(k, f1, lineup, "blue vs red", 10 * minute, said, error), error);
+  CHECK(said.empty() && fs::exists(f1));  // alone: kept loose
+  const std::string f2 = put(dir, "dm3-20261128-202500.ged", g2);
+  CHECK_MSG(sv::series_keep(k, f2, lineup, "blue vs red", 35 * minute, said, error), error);
+  const fs::path series = dir / "dm2-20261128-200000.geds";
+  CHECK(fs::exists(series) && !fs::exists(f1) && !fs::exists(f2));
+  CHECK_MSG(said.find("2 matches") != std::string::npos, said);
+  const std::string f3 = put(dir, "e1m2-20261128-205000.ged", g3);
+  CHECK_MSG(sv::series_keep(k, f3, lineup, "blue vs red", 60 * minute, said, error), error);
+  CHECK(!fs::exists(f3) && k.entries == 3);
+  std::vector<uint8_t> bytes;
+  {
+    std::ifstream in(series, std::ios::binary);
+    bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+  }
+  ge::replay::SeriesView v;
+  CHECK_MSG(ge::replay::read_series(bytes, v, error), error);
+  CHECK(v.entries.size() == 3 && v.cut.empty());
+  CHECK(ge::replay::meta_get(v.meta, ge::replay::kSeriesLineup) == lineup);
+  CHECK(ge::replay::meta_get(v.meta, ge::replay::kSeriesTitle) == "blue vs red");
+  if (v.entries.size() == 3) {
+    CHECK(v.entries[1].name == "dm3-20261128-202500");
+    CHECK(std::vector<uint8_t>(v.entries[2].bytes.begin(), v.entries[2].bytes.end()) == g3);
+  }
+  // Another line-up: a file of its own, the series left as it was.
+  const std::string f4 = put(dir, "dm4-20261128-211500.ged", g1);
+  CHECK(sv::series_keep(k, f4, "amy, zed", "amy vs zed", 70 * minute, said, error));
+  CHECK(said.empty() && fs::exists(f4) && k.series.empty());
+  // The same line-up after a long break (the next week's fight) starts afresh too.
+  const std::string f5 = put(dir, "dm6-20261128-235900.ged", g2);
+  CHECK(sv::series_keep(k, f5, "amy, zed", "amy vs zed", 70 * minute + sv::kSeriesGapUs + 1, said,
+                        error));
+  CHECK(said.empty() && fs::exists(f4) && fs::exists(f5));
+  fs::remove_all(dir, ec);
 }

@@ -96,8 +96,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   GameMenu& operator=(const GameMenu&) = delete;
   ~GameMenu();
 
-  // Registers `menu_look`, the menu's commands and the `ce_` switches on `con`, which must outlive
-  // the menu.
+  // Registers `menu_look`, the menu's commands, the `ce_` switches and `r_quality` (quality.hpp)
+  // on `con`, which must outlive the menu.
   // `recipes` (the window's -recipes): a recipe's commands too, `menu_press`, `menu_select`,
   // `menu_list` and the console's `sleep` (docs/console.md § Recipes); a player's window has none.
   void add_cvars(ge::console::Console& con, bool recipes = false);
@@ -133,6 +133,9 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   bool take_ended();
 
   bool open() const { return open_; }
+  // A command (`togglemenu`, `pushmenu`, a page's `menu_<page>`) opens or turns a page on the next
+  // `update`: the window reads the save slots' lines again first, as for ESCAPE.
+  bool toggling() const { return toggle_; }
   // Opens on `page` (refreshed from `host`), or closes.
   void show(Host& host, std::string_view page = "main");
   void hide();

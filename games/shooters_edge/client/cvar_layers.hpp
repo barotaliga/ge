@@ -68,7 +68,7 @@ std::string game_scope(const profiles::GameProfile& game);
 
 // What a game's own settings write: the window's structs they bind to.
 struct GameBindings {
-  // The game's files: `crosshairimage`'s picture is read from them (picture_files.hpp).
+  // The game's files: `crosshair_image`'s picture is read from them (picture_files.hpp).
   const SearchPath* files = nullptr;
   ge::hud::CrosshairSettings* crosshair = nullptr;  // Quake II's own `crosshair`
   ge::shooter::MouseFeel* mouse = nullptr;          // Quake II's own `m_accel` (per frame)
@@ -81,13 +81,13 @@ struct GameBindings {
   int* model_shadows = nullptr;  // Quake II's `gl_shadows` (the picture's model_shadows)
   bool* flash_blend = nullptr;   // Quake's `gl_flashblend` (the picture's flash_blend); off in II
   // The held weapon's settings: Quake II's `hand` (2 draws no weapon), `cl_gun_x/y/z` and
-  // `cl_gunfov`; Quake's `r_viewmodelsize` and `r_viewmodeloffset`.
+  // `cl_gunfov`; Quake's `r_viewmodel_size` and `r_viewmodel_offset`.
   shooters_edge::view::ViewSettings* view = nullptr;
   int* moves = nullptr;         // Quake II's own `cl_maxfps`: its moves a second
   int* stuff_level = nullptr;   // Quake II's `cl_ignore_stufftext` (classic/protocol/stuff_filter)
   double* frame_cap = nullptr;  // the window's frame cap (our `cl_maxfps`), Quake II's `r_maxfps`
   // The maps' light: Quake II's `intensity` and `gl_brightness` (the picture's light_intensity and
-  // light_lift: classic/app/look.hpp); Quake keeps 2 and 0. `gl_modulate` is every game's.
+  // light_lift: classic/app/look.hpp); Quake keeps 2 and 0. `r_modulate` is every game's.
   double* light_intensity = nullptr;
   double* light_lift = nullptr;
   bool* no_glow = nullptr;  // Quake II's `cl_noglow` (the picture's no_glow); false in Quake

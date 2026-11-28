@@ -350,7 +350,7 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                         .values = "0: the demo ends (the default); 1: it holds, paused, on its "
                                   "last frame until you seek back or leave"},
                        &p.hold_end);
-  console.cvars().bind({.name = "mvd_autotrack",
+  console.cvars().bind({.name = "cam_autotrack",
                         .fallback = "0",
                         .flags = ge::console::kArchive,
                         .help = "Whether a multiview demo's view follows the hottest player on its "
@@ -359,7 +359,7 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                         .values = "0: the player you pick (the default); 1: the hottest by armour, "
                                   "weapons, powerups, frags and kill streak"},
                        &p.autotrack);
-  console.cvars().bind({.name = "cl_hightrack",
+  console.cvars().bind({.name = "cam_hightrack",
                         .fallback = "0",
                         .flags = ge::console::kArchive,
                         .help = "Whether the view follows the player with the most frags.",
@@ -371,7 +371,7 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                       "autotrack: a multiview demo's view follows the hottest player, "
                       "or no longer",
                       [&p](ge::console::Console& c, const ge::console::Args&) {
-                        c.cvars().set("mvd_autotrack", p.autotrack != 0 ? "0" : "1",
+                        c.cvars().set("cam_autotrack", p.autotrack != 0 ? "0" : "1",
                                       ge::console::Source::code);
                         c.print(p.autotrack != 0 ? "Autotrack on." : "Autotrack off.");
                       });
@@ -382,9 +382,9 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
              bench.demo.track = track;
              spectate_event(console, "f_trackspectate");  // the camera locked on a player
              if (p.autotrack != 0)
-               console.cvars().set("mvd_autotrack", "0", ge::console::Source::code);
+               console.cvars().set("cam_autotrack", "0", ge::console::Source::code);
              if (p.hightrack != 0)
-               console.cvars().set("cl_hightrack", "0", ge::console::Source::code);
+               console.cvars().set("cam_hightrack", "0", ge::console::Source::code);
            },
        .highlights = [&p](bool all) { return highlight_lines(p, all); },
        .playing = [&bench] { return bench.active; }});
@@ -411,6 +411,28 @@ bool playback_begin(DemoPlayback& p, const Timedemo& t, std::string& error) {
   if (!ok) p.scan = DemoScan{};
   return ok;
 }
+
+namespace {
+
+// A series' next recording began (demo.hpp's DemoSeries): said, and its highlights found again.
+void series_entry_begun(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say) {
+  if (!std::exchange(t.entry_begun, false) || t.demo.series == nullptr) return;
+  const DemoSeries& s = *t.demo.series;
+  say.push_back("playdemo: " + s.names[t.demo.series_at] + " (" +
+                std::to_string(t.demo.series_at + 1) + " of " + std::to_string(s.entries.size()) +
+                ")");
+  p.highlights = {};
+  p.markers.clear();
+  p.marked_for = -2;
+  p.plan = {};
+  p.plan_state = 0;
+  p.match_starts = 0;
+  p.watched = MvdStatus{};
+  std::string error;
+  if (!scan_demo(t.start, p.scan, error)) p.scan = DemoScan{};
+}
+
+}  // namespace
 
 TimedemoStep playback_step(DemoPlayback& p, Timedemo& t, const PlaybackInput& in, int w, int h,
                            double wall_dt_s, double now_s, std::vector<std::string>& say,
@@ -509,12 +531,14 @@ TimedemoStep playback_step(DemoPlayback& p, Timedemo& t, const PlaybackInput& in
     p.jumped = true;
     t.seek_prints = p.skip_messages == 0;
     const TimedemoStep step = demo_seek(t, to, error);
+    series_entry_begun(p, t, say);
     p.watched = MvdStatus{};  // what a seek passed over is not known: gathered again from here
     mvd_status_frame(p.watched, t.demo);
     if (t.demo.state.intermission && to > t.timeline.t + 0.5) p.paused = true;  // stopped at one
     return step;
   }
   const TimedemoStep step = playdemo_step(t, wall_dt_s, p.paused ? 0.0 : p.speed * p.rate, error);
+  series_entry_begun(p, t, say);
   mvd_status_frame(p.watched, t.demo);
   if (step != TimedemoStep::end || p.hold_end == 0) return step;
   if (!p.paused) p.shown_until = now_s + kBarShowS;  // held: the bar shows the way back

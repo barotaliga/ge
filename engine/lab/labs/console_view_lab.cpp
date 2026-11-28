@@ -5,12 +5,14 @@
 // names, half-way through its slide and closed with the notify lines over the game, then
 // autocomplete: the list under the input line, a row selected, and Enter on a cvar waiting for
 // its value, the chat line a `messagemode3` opens (console/talk.hpp), and a `+` typed on a
-// plain command (dropped) beside a button's. Each kind of line has
+// plain command (dropped) beside a button's, and undo and redo after a line of several settings.
+// Each kind of line has
 // its colour. The metrics count the lines by kind and the slide's frames.
 //
 // ge:summary Lab: the drop-down console pictured down, sliding and closed, lines coloured by kind
 // ge:keywords lab console view drop-down picture scrollback chat notify slide tilde
 // ge:keywords autocomplete suggestion hint con_font charset font chat-line messagemode say_near
+// ge:keywords undo redo
 // ge:skill console labs
 // ge:test tests/console_view_test.cpp
 #include <algorithm>
@@ -348,6 +350,46 @@ void run(ge::lab::Lab& lab) {
       lab.fail("a + on a plain command did not run it, or +attack did not press the button",
                "run tests/console_console_test.cpp (a_plus_on_a_plain_command_is_dropped); skill: "
                "console");
+    }
+  }
+
+  // Undo and redo: one typed line that changed several settings (a preset) put back and changed
+  // again, each setting printed.
+  {
+    con::Console uc;
+    con::ConsoleView uv(uc);
+    uc.cvars().add({.name = "r_shadows", .fallback = "1", .kind = con::CvarKind::boolean});
+    uc.cvars().add({.name = "r_scale", .fallback = "1", .min = 0.25, .max = 1});
+    uc.cvars().add({.name = "r_water", .fallback = "high", .kind = con::CvarKind::text});
+    uc.execute("alias low \"r_shadows 0; r_scale 0.5; r_water low\"");
+    for (const auto& [cvar, colour] :
+         {std::pair{"con_bgtop", "22304a"}, std::pair{"con_bgbottom", "0a0d14"},
+          std::pair{"con_bgalpha", "0.88"}})
+      uc.cvars().set(cvar, colour, con::Source::code);  // the game's own: no step
+    for (const char* entry : {"low", "r_scale 1", "undo", "undo", "undo", "redo"}) {
+      uv.type(entry);
+      uv.key(con::EditKey::enter);
+      uc.run();
+    }
+    uc.key("`", true);
+    uc.run();
+    for (int k = 0; k < 120 && uv.drop() < 1; ++k) uv.frame(1.0 / 60);
+    Picture undo = backdrop(w, h);
+    draw(undo, uv);
+    lab.shot({"undo",
+              "UNDO AND REDO: A LINE IS A STEP",
+              "low (an alias) changes three settings in one line, r_scale 1 one more; undo puts "
+              "back the last line's, again the line before, each setting printed with the value it "
+              "leaves and the one it had; a third undo finds nothing; redo changes low's three "
+              "again.",
+              "Undid r_scale 1: 1 setting, Undid low: 3 settings, Nothing to undo., Redid low: 3 "
+              "settings, each with its settings under it",
+              {{"typed", "low, r_scale 1, undo, undo, undo, redo"}}},
+             undo);
+    lab.metric("undo.steps_left", static_cast<double>(uc.undo_steps().size()), "steps");
+    if (uc.undo_steps().size() != 1 || uc.cvars().find("r_water")->value != "low") {
+      lab.fail("undo and redo did not leave low's step done and one step to undo",
+               "run tests/console_undo_test.cpp; skill: console");
     }
   }
 

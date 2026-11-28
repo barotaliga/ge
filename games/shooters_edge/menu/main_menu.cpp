@@ -16,6 +16,7 @@
 #include "shooters_edge/menu/episodes.hpp"
 #include "shooters_edge/menu/figures.hpp"
 #include "shooters_edge/menu/player_view.hpp"
+#include "shooters_edge/menu/quality.hpp"
 
 namespace shooters_edge::menu {
 
@@ -75,12 +76,14 @@ constexpr Entry kEntries[] = {
      .id = "single",
      .text = "SINGLE PLAYER",
      .hint = "Play a map on your own.",
-     .opens = "single"},
+     .opens = "single",
+     .needs_game = true},
     {.page = "main",
      .id = "multi",
      .text = "MULTIPLAYER",
      .hint = "Start a match with its rules, or join one.",
-     .opens = "multi"},
+     .opens = "multi",
+     .needs_game = true},
     {.page = "main",
      .id = "demos",
      .text = "DEMOS",
@@ -577,6 +580,15 @@ constexpr Entry kEntries[] = {
     {.page = "remix", .id = "back", .text = "BACK", .kind = ItemKind::back},
 
     {.page = "video",
+     .id = "r_quality",
+     .text = "QUALITY",
+     .kind = ItemKind::choice,
+     .hint = "The whole picture at once, from the classic look (0) to every enhancement (10); "
+             "lower draws faster. CUSTOM: your own mix of the settings.",
+     .needs = "r_quality",
+     .target = Target::client,
+     .choices = kQualityChoices},
+    {.page = "video",
      .id = "r_look",
      .text = "WORLD LOOK",
      .kind = ItemKind::choice,
@@ -653,14 +665,14 @@ constexpr Entry kEntries[] = {
      .text = "HELD WEAPON",
      .hint = "The weapon in your hands: shown or not, its hands, where it is held, its sway.",
      .opens = "weapon",
-     .needs = "r_drawviewmodel"},
+     .needs = "r_viewmodel"},
     {.page = "video",
-     .id = "r_particle_scale",
+     .id = "r_particles_scale",
      .text = "PARTICLE SIZE",
      .kind = ItemKind::slider,
      .hint = "How large the specks are: blood, sparks, where a shot or a nail hits; bigger shows "
              "plainly where a shot lands.",
-     .needs = "r_particle_scale",
+     .needs = "r_particles_scale",
      .target = Target::client,
      .min = 0.5,
      .max = 4,
@@ -668,11 +680,11 @@ constexpr Entry kEntries[] = {
     {.page = "video", .id = "back", .text = "BACK", .kind = ItemKind::back},
 
     {.page = "weapon",
-     .id = "r_drawviewmodel",
+     .id = "r_viewmodel",
      .text = "SHOW WEAPON",
      .kind = ItemKind::toggle,
      .hint = "Draw the weapon in your hands.",
-     .needs = "r_drawviewmodel",
+     .needs = "r_viewmodel",
      .target = Target::client},
     {.page = "weapon",
      .id = "r_viewmodel_hands",
@@ -699,11 +711,11 @@ constexpr Entry kEntries[] = {
      .max = 0.1,
      .step = 0.01},
     {.page = "weapon",
-     .id = "cl_gunsway",
+     .id = "r_viewmodel_sway",
      .text = "SWAY",
      .kind = ItemKind::slider,
      .hint = "How much it sways, swings with your stride and breathes; 0 holds it still.",
-     .needs = "cl_gunsway",
+     .needs = "r_viewmodel_sway",
      .target = Target::client,
      .min = 0,
      .max = 2,
@@ -874,11 +886,11 @@ constexpr Entry kEntries[] = {
      .needs = "ce_reflections",
      .target = Target::client},
     {.page = "ce_light",
-     .id = "r_reflect",
+     .id = "ce_reflections_strength",
      .text = "REFLECT LEVEL",
      .kind = ItemKind::slider,
      .hint = "How strongly shiny floors mirror the room. Rough stone and metal never do.",
-     .needs = "r_reflect",
+     .needs = "ce_reflections_strength",
      .target = Target::client,
      .min = 0,
      .max = 0.5,
@@ -1207,7 +1219,8 @@ bool same_value(std::string_view a, std::string_view b) {
 std::string_view cvar_of(const Entry& e) { return e.bit >= 0 ? e.needs : e.id; }
 
 bool shown(const Entry& e, const Host& host) {
-  return e.built && (e.needs.empty() || host_knows(host, e.needs));
+  return e.built && (!e.needs_game || host.game_open) &&
+         (e.needs.empty() || host_knows(host, e.needs));
 }
 
 // The value a setting writes from its item now.
@@ -1480,6 +1493,21 @@ void tie_levels(ge::ui::Page& page, const Host& host, std::string_view from) {
 
 }  // namespace
 
+namespace {
+
+// The QUALITY row: the level the picture's settings make now (quality.hpp's `preset_level`), or
+// CUSTOM after the levels when they make none.
+void quality_row(const Entry& e, ge::ui::Item& it, const Host& host) {
+  it.choices.clear();
+  for (const Choice& c : e.choices) it.choices.emplace_back(c.text);
+  if (host.console == nullptr || it.disabled) return;
+  const int level = ge::console::preset_level(host.console->cvars(), quality_table());
+  if (level < 0) it.choices.emplace_back("CUSTOM");
+  it.choice = level >= 0 ? level : static_cast<int>(it.choices.size()) - 1;
+}
+
+}  // namespace
+
 void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
   for (const PageTitle& p : table_of(host).pages) {
     const std::string_view id = p.id;
@@ -1566,6 +1594,10 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
           e->page == "addresses") {  // a text cvar
         const std::string name = host_value(host, e->needs);
         it.text = name.empty() ? std::string(e->text) : std::string(e->text) + "  " + name;
+        continue;
+      }
+      if (e->id == quality_table().name) {
+        quality_row(*e, it, host);
         continue;
       }
       if (e->target == Target::none || it.disabled) continue;
@@ -1691,6 +1723,11 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
   if (e.kind == ge::ui::EventKind::changed) {
     if (entry->target == Target::client) {
       const std::string v = item_text(*entry, *it);  // "" quoted: set to nothing, not shown
+      if (entry->id == quality_table().name) {       // a level writes the settings: show them all
+        if (!v.empty()) con.execute(std::string(entry->id) + " " + v);
+        refresh(menu, host);
+        return Outcome::none;
+      }
       con.execute(std::string(entry->id) + " " + (v.empty() ? std::string("\"\"") : v));
     } else if (entry->target == Target::server && e.page != "host")  // START sets the host page's
       con.execute("sv " + std::string(entry->id) + " " + item_text(*entry, *it));

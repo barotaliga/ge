@@ -135,7 +135,7 @@ for the full game's maps), and `fs_basegame q1` plays it (§ The game and its in
 Run a game):
 
 ```sh
-make run:shooters_edge                                         # the built-in arena, no packs
+make run:shooters_edge                                         # the menu over the moon, no game yet
 make run:shooters_edge ARGS="+set fs_basegame q1 +set fs_basedir_q1 ~/Games/classic +map dm6"
 ```
 
@@ -143,7 +143,7 @@ make run:shooters_edge ARGS="+set fs_basegame q1 +set fs_basedir_q1 ~/Games/clas
 ENHANCED ▸ LOAD GAME and pick the folder your game is installed in (the one holding
 `id1/pak0.pak`; picking `id1` itself works too). Only an install of Quake is taken: a
 folder without `id1` and its first pack is refused, and LOAD GAME's line says what it lacks. The
-game is opened in place of the arena at once (its start map), its packs are enhanced in the
+game is opened at once (its start map), its packs are enhanced in the
 background (`ce_auto 1`, the default; the enhancing page shows every stage, and the run goes on
 with the menu closed), and when the run ends having written anything the world is made again
 from the cache, behind the one drawn. Loading it sets `fs_basegame` and the game's
@@ -281,9 +281,12 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/games/classic +map dm6
   (by default the tree's `games/shooters_edge/content/models/view`). Each folder's packs are read in number order (`pak0.pak`, `pak1.pak`,
   ...; any case), then its other packs (a mod's `misc.pak`), zips (`*.pk3`) and unpacked zips (`*.pk3dir`), and a loose file in the
   folder (`maps/mymap.bsp`) overrides them all (`client/files.hpp`, over `engine/vfs/search.hpp`).
-- **`+<command>`**: console lines run at start. `+map dm6` loads that map; `+map arena` the
-  built-in test arena (no packs needed, only the sky drawn). With no `+map`, the map `start`
-  when the packs have it, else the arena. `--size=WxH` sets the window's size, `--frames=N`
+- **`+<command>`**: console lines run at start. `+map dm6` loads that map. With no `+map`, the
+  map `start` when the packs have it. With no game's packs open, nothing loads: the window shows
+  the title and the menu over the moon, SINGLE PLAYER and MULTIPLAYER dimmed until SELECT GAME
+  opens a game, and no menu lists the built-in arena; a map that does not load with nothing
+  playing goes back to that title. Only `+map arena` starts the arena, the tests' and labs'
+  fixture (no packs needed, only the sky drawn). `--size=WxH` sets the window's size, `--frames=N`
   quits after N frames.
 - **The keys**: W A S D move, SPACE jumps, the left button fires, 1 to 8 pick a weapon (7 the
   rocket launcher), the wheel the next one. The mouse looks (raw counts, captured) from the
@@ -303,9 +306,10 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/games/classic +map dm6
   (`r_fx_lights`, `r_fx_glow`, `r_bloom`, `r_lava_glow`, `r_slime_glow`; the bloom's from the next
   map), every classic-enhance switch (`ce_water 0`, `ce_flames 0`, `ce_shadows 0`, ...;
   `ce_textures` and `ce_bloom` from the next map), the three dearest switches' levels
-  (`ce_shadows_quality`, `ce_water_quality`, `ce_skies_quality`: `low`, `medium` or `high`) and
-  `r_quality` over all three (`custom`, the default, leaves them as set; `low`, `medium`, `high`,
-  `top`, `auto` inside `r_budget` ms, or 0..1: the quality ladder, `app/ladder.hpp`), the
+  (`ce_shadows_quality`, `ce_water_quality`, `ce_skies_quality`: `low`, `medium` or `high`),
+  `r_quality 0`..`10` over the whole picture (a command that writes the settings each level owns,
+  0 the classic look, 9 the defaults, 10 every enhancement; alone, the level they make or custom:
+  `menu/quality.hpp`, the VIDEO page's QUALITY row), the
   weather's (`sv_weather 1` brings the rain) and `quit`.
 - **The campaign** (M18s4): ESCAPE ▸ SINGLE PLAYER ▸ NEW GAME (or `newgame` in the console)
   plays the packs' own single-player program from the map `start`, on the campaign host
@@ -365,8 +369,8 @@ cache's upscaled copy, raised to twice the pack's size and then toward the cache
 while the models' one atlas holds them all, read when the map loads); the weapon in hand (`client/held.hpp`: the game's free
 models, switched with the number keys, kicked and lit by its muzzle flash as the mod fires it,
 lit by the map's baked light under the player, every shot firing the engine's muzzle flame and
-sparks, no smoke (`app/muzzle.hpp`; `ce_muzzles 0` leaves the light alone); `r_drawviewmodel`,
-`r_viewmodel_fov`, `cl_gunx`, `cl_guny`, `cl_gunz`, `cl_gunsway`, `r_viewmodel_center` (1 by
+sparks, no smoke (`app/muzzle.hpp`; `ce_muzzles 0` leaves the light alone); `r_viewmodel`,
+`r_viewmodel_fov`, `cl_gunx`, `cl_guny`, `cl_gunz`, `r_viewmodel_sway`, `r_viewmodel_center` (1 by
 default: centred under the crosshair; 0 to the right) and `r_viewmodel_hands` (0: the weapon
 without its hands) in the console); the HUD (`hud_style
 classic|modern|compact|arena|tactical|minimal`, the classic status bar by default; `hud_sbar 0`
@@ -808,10 +812,10 @@ server's frames go on under it). Its pages are Quake's:
 | OPTIONS | CUSTOMIZE CONTROLS, GO TO CONSOLE, RESET TO DEFAULTS, SCREEN SIZE, BRIGHTNESS (`gamma`), MOUSE SPEED (`sensitivity`), MUSIC VOLUME, SOUND VOLUME, INVERT MOUSE (`m_invert`), LOOKSPRING, LOOKSTRAFE, VIDEO OPTIONS, CLASSIC ENHANCED |
 | CUSTOMIZE CONTROLS | ATTACK, MOVE FORWARD, MOVE BACK, STEP LEFT, STEP RIGHT, JUMP, WALK / RUN (`+speed`), SIDESTEP (`+strafe`), TURN LEFT, TURN RIGHT, NEXT WEAPON: each the keys bound to it; ENTER, then the key (BACKSPACE clears, ESCAPE leaves it, a third key replaces both) |
 | VIDEO | WORLD LOOK (`r_look`), HUD (`hud_style`), MENU LOOK (`menu_look`), FULLSCREEN, HELD WEAPON |
-| HELD WEAPON | SHOW WEAPON (`r_drawviewmodel`), HANDS AND ARMS, CENTRED, SWAY (`cl_gunsway`), MUZZLE FIRE (`ce_muzzles`), SPENT SHELLS (`ce_shells`) |
+| HELD WEAPON | SHOW WEAPON (`r_viewmodel`), HANDS AND ARMS, CENTRED, SWAY (`r_viewmodel_sway`), MUZZLE FIRE (`ce_muzzles`), SPENT SHELLS (`ce_shells`) |
 | CLASSIC ENHANCED | LOAD GAME (the desktop's folder chooser: your install), ENHANCE (the loaded game's enhancing, stage by stage), TEXTURES AND MODELS, LIGHT AND SHADOW, WATER, LAVA AND SKY, FIRE AND WIND, WEATHER |
 | TEXTURES AND MODELS | `ce_textures`, `ce_relief`, `ce_parallax`, `ce_models`, `ce_smooth`, `ce_pictures`, `ce_weapons` |
-| LIGHT AND SHADOW | `ce_rebake`, `ce_shadows`, `ce_ao`, `ce_ao_strength`, `ce_flicker`, `ce_reflections`, `r_reflect`, `r_fx_lights`, `r_fx_glow`, `ce_bloom`, `r_bloom` |
+| LIGHT AND SHADOW | `ce_rebake`, `ce_shadows`, `ce_ao`, `ce_ao_strength`, `ce_flicker`, `ce_reflections`, `ce_reflections_strength`, `r_fx_lights`, `r_fx_glow`, `ce_bloom`, `r_bloom` |
 | WATER, LAVA AND SKY | `ce_water`, `ce_lava`, `r_lava_glow`, `ce_slime`, `r_slime_glow`, `ce_teleports`, `ce_warps`, `r_arrival`, `ce_respawns`, `ce_skies`, `ce_clouds` |
 | FIRE AND WIND | `ce_flames`, `ce_bonfires`, `ce_wind` |
 | WEATHER | `sv_weather`, `sv_rain` (snow, sleet, rain), `sv_precip`, `sv_wind`, `r_lightning`, `r_snowcover`, `r_wet`, `ce_fog` |

@@ -54,8 +54,8 @@ void add_game(Console& c, std::map<std::string, std::string>& state) {
   v.add({.name = "crosshair", .fallback = "1", .flags = kArchive, .min = 0, .max = 7});
   v.add({.name = "volume", .fallback = "0.7", .flags = kArchive, .min = 0, .max = 1});
   v.add({.name = "m_pitch", .fallback = "0.022", .flags = kArchive, .min = -1, .max = 1});
-  v.add({.name = "r_drawviewmodel", .fallback = "1", .flags = kArchive, .min = 0, .max = 1});
-  v.add({.name = "cl_rollangle", .fallback = "2", .flags = kArchive, .min = 0, .max = 45});
+  v.add({.name = "r_viewmodel", .fallback = "1", .flags = kArchive, .min = 0, .max = 1});
+  v.add({.name = "v_rollangle", .fallback = "2", .flags = kArchive, .min = 0, .max = 45});
   v.add({.name = "name",
          .fallback = "player",
          .flags = kArchive | kUserInfo,

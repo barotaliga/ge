@@ -430,7 +430,7 @@ const gl::LabSpec kSpec{
       "with --game: the folder holding Quake's base folder, its letters "
       "writing the bar's words (cr_charset q1)"},
      {"hudcvars", "",
-      "the crosshair's cvars (crosshair, crosshaircolor, crosshairsize, crosshairalpha) and "
+      "the crosshair's cvars (crosshair, crosshair_color, crosshair_size, crosshair_alpha) and "
       "the screen's (scr_scale, scr_draw2d, scr_alpha, scr_lag_draw...)"},
      {"trouble", "0", "with --game, 1: the server's answers stopped (the `net` picture)"}},
     "",

@@ -32,7 +32,7 @@ move". The move's knobs for any genre are `docs/movement.md`.
 | --- | --- | --- | --- | --- |
 | Move | `pmove.hpp` (floats, hulls, split commands) | `q2_move.hpp` (integers in eighths, brushes, never split) | its own move, held to its own recordings (a reader's facts first) | its own (2D with heights), plus the converted map played by Quake's move |
 | Prediction | `predict.hpp` | `q2_predict.hpp`, bit for bit on our server | its own | its own |
-| View | the engine's camera (`cl_bob` and kin) | its rules' view (`q2_view.hpp`), eased between 10 Hz frames | its own client half | its own bob |
+| View | the engine's camera (`v_bob` and kin) | its rules' view (`q2_view.hpp`), eased between 10 Hz frames | its own client half | its own bob |
 | Settings | `sv_` and `pm_` (`settings.hpp`) | gravity and air acceleration only, plus ours by `move-feel` | its own | none but ours |
 
 ## Adding a game
@@ -56,7 +56,7 @@ move". The move's knobs for any genre are `docs/movement.md`.
 | Client prediction of the own player | Quake's later protocol | `predict.hpp`; Quake II's own `q2_predict.hpp` |
 | Other players run forward to now | Quake's later clients | `other-moves` bit, both games |
 | The easy jump and the blast-jump helper | ours, on Quake's move | the kit; Quake II's air law too (`cl_speedjump`) |
-| The landing dip | Quake II's fall kick | `engine/camera` (`cl_landdip`, 0 in Quake) |
+| The landing dip | Quake II's fall kick | `engine/camera` (`v_landdip`, 0 in Quake) |
 | Any move on any map | ours | `sv_playermove`, one trace |
 | Ladders climbed by every move on a map that has them | Quake II's move | `ladder.hpp`: Quake's move on Quake II's maps (remix) takes hold too; a map of Quake's family has none, so Quake's feel there is untouched |
 

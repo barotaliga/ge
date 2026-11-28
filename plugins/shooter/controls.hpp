@@ -110,7 +110,7 @@ struct Controls {
     std::string fov, sensitivity;
   } zoom;
   // m_autosens: the mouse slowed (or sped) by the lens: 0 off; 90..179 the lens it is tuned at,
-  // degrees across at 4:3; any other value tunes it at 90. `lens_fov` is the view's `cl_fov` (0:
+  // degrees across at 4:3; any other value tunes it at 90. `lens_fov` is the view's `fov` (0:
   // the rig's 90), set by the window; without it the lens is 90.
   double autosens = 0;
   const double* lens_fov = nullptr;

@@ -43,7 +43,7 @@ procedure.
 ## The rules in brief
 
 - Two spellings of ONE thing: one setting in OUR name (the terse, established style), each game's
-  spelling a synonym in its own layer (`fov` for `cl_fov`; `ignore_tv` with `ignore_qtv` a synonym;
+  spelling a synonym in its own layer (`ignore_tv` with `ignore_qtv` a synonym;
   the command `reset` with `cvar_reset`).
 - Meanings that differ at ANY value are two settings (Quake II's `cl_noskins 2` and our
   `noskins 2`).
