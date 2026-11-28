@@ -1,7 +1,7 @@
 // The dedicated server's macro list and map list (macros.hpp).
 //
 // ge:summary A dedicated server's macro list and $com_maplist
-// ge:keywords macrolist com_maplist wildcard_match console_prefix terminal_prefix
+// ge:keywords macrolist com_maplist wildcard_match con_prefix terminal_prefix
 // ge:skill net console
 // ge:test tests/server_macros_test.cpp
 #include "server/macros.hpp"

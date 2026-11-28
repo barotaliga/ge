@@ -56,7 +56,7 @@ std::string data_root(const std::string& placed, const std::string& prefs,
 std::string take_home_dir(std::vector<std::string>* plus) {
   std::string home;
   for (size_t i = 0; i + 2 < plus->size();) {
-    if (lower_word((*plus)[i]) == "+set" && lower_word((*plus)[i + 1]) == "homedir") {
+    if (lower_word((*plus)[i]) == "+set" && lower_word((*plus)[i + 1]) == "fs_homedir") {
       home = expand_home((*plus)[i + 2]);
       plus->erase(plus->begin() + static_cast<std::ptrdiff_t>(i),
                   plus->begin() + static_cast<std::ptrdiff_t>(i + 3));
@@ -68,12 +68,13 @@ std::string take_home_dir(std::vector<std::string>* plus) {
 }
 
 void add_home_dir(ge::console::Console& con, const std::string& root) {
-  con.cvars().add({.name = "homedir",
+  con.cvars().add({.name = "fs_homedir",
                    .fallback = root,
                    .flags = ge::console::kReadOnly,
-                   .help = "The folder the game writes in: the games taken in, your settings, "
-                           "screenshots, recordings and downloads. Choose it with +set homedir on "
-                           "the command line.",
+                   .help =
+                       "The folder the game writes in: the games taken in, your settings, "
+                       "screenshots, recordings and downloads. Choose it with +set fs_homedir on "
+                       "the command line.",
                    .kind = ge::console::CvarKind::text});
 }
 

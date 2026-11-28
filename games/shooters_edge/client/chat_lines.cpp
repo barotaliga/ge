@@ -63,7 +63,7 @@ std::string two(int n, char pad) {
 void add_chat_extras(con::Console& c, ChatExtras& x) {
   con::CvarLayer classic(c.cvars(), kLayerClassic);
   con::Cvars& v = c.cvars();
-  v.bind({.name = "s_chat_custom",
+  v.bind({.name = "s_chat",
           .fallback = "1",
           .flags = con::kArchive,
           .help = "Which chat lines play a sound.",
@@ -101,7 +101,7 @@ void add_chat_extras(con::Console& c, ChatExtras& x) {
     v.add_synonym(std::string("con_sound_") + olds[k] + "_file", file);
     v.add_synonym(std::string("con_sound_") + olds[k] + "_volume", volume);
   }
-  v.add_synonym("cl_chatsound", "s_chat_custom");
+  v.add_synonym("cl_chatsound", "s_chat");
   v.bind({.name = "msg_filter",
           .fallback = "0",
           .flags = con::kArchive,

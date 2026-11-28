@@ -711,7 +711,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
                   "net_restart: open the server's socket again on net_ip and net_port",
                   [&](console::Console& cn, const console::Args&) {
                     if (c.offline) return;
-                    for (const char* name : {"net_ip", "net_port", "net_ip6", "net_enable_ipv6"}) {
+                    for (const char* name : {"net_ip", "net_port", "net_ip6", "net_ipv6"}) {
                       console::Cvar* v = con.cvars().find(name);
                       if (v == nullptr || !v->has_latched) continue;
                       const std::string to = v->latched;
@@ -1104,7 +1104,7 @@ int main_body(int argc, char** argv, const ServerGame& game, const console::Manu
                     cn.print(server_macro_list(cn, a.size() > 1 ? a[1] : ""));
                   });
   ServerConfig c;
-  // Each line the terminal prints, `console_prefix` before it (read at every line).
+  // Each line the terminal prints, `con_prefix` before it (read at every line).
   con.set_sink([&c](std::string_view line) {
     const std::time_t t = std::time(nullptr);
     std::tm now{};

@@ -711,7 +711,7 @@ void q2_client_tick(Q2ClientEnd& c, int64_t now_us) {
     if (c.stage == ClientStage::active && c.moves > 0)
       c.latency = c.now - c.sent_at[c.ch.incoming_acknowledged & 63];
     read_payload(c, payload.data(), payload.size());
-    ge::hud::net_lost(c.net, c.ch.last_drop);  // the lag graph's (scr_lag_draw) and r_netgraph's
+    ge::hud::net_lost(c.net, c.ch.last_drop);  // the lag graph's (scr_lag_draw) and scr_netgraph's
     ge::hud::net_arrived(c.net,
                          c.stage == ClientStage::active && c.moves > 0 ? c.latency * 1e3 : -1);
   }

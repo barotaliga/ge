@@ -58,7 +58,7 @@ TEST(the_settings_bind) {
   sh::add_mouse_cvars(con.cvars(), f);
   con.execute(
       "m_filter 1; m_accel 0.2; m_accel_power 2.5; m_accel_offset 1; m_accel_senscap 9; "
-      "in_raw 0");
+      "m_raw 0");
   CHECK(f.filter == 1 && f.accel == 0.2 && f.accel_power == 2.5 && f.accel_offset == 1 &&
         f.accel_senscap == 9 && !f.raw);
 }

@@ -1,8 +1,8 @@
 // engine/hud/corner_readouts: the cvars take the game's defaults; the words of a speed, a time of
 // day and a game's time; only the readouts turned on are drawn, stacked under what is above them.
 //
-// ge:summary Tests the corner readouts: show_speed, scr_clock, their words and stacking
-// ge:keywords test show_speed scr_clock corner-readouts speed-words clock-words
+// ge:summary Tests the corner readouts: scr_showspeed, scr_clock, their words and stacking
+// ge:keywords test scr_showspeed scr_clock corner-readouts speed-words clock-words
 // ge:skill ui testing
 #include <string>
 
@@ -19,12 +19,12 @@ TEST(the_cvars_take_the_games_defaults) {
   s.clock = 2;  // a game whose match clock shows unless the player hides it
   gh::add_readout_cvars(c.cvars(), s);
   const con::Cvar* clock = c.cvars().find("scr_clock");
-  const con::Cvar* speed = c.cvars().find("show_speed");
+  const con::Cvar* speed = c.cvars().find("scr_showspeed");
   CHECK(clock != nullptr && clock->fallback == "2" && s.clock == 2);
   CHECK(speed != nullptr && speed->fallback == "0");
-  c.execute("show_speed 1; scr_clock 0");
+  c.execute("scr_showspeed 1; scr_clock 0");
   CHECK(s.speed == 1 && s.clock == 0);
-  c.execute("show_speed 7");
+  c.execute("scr_showspeed 7");
   CHECK(s.speed == 2);
 }
 

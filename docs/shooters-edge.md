@@ -292,9 +292,9 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/games/classic +map dm6
   rocket launcher), the wheel the next one. The mouse looks (raw counts, captured) from the
   moment the window gets the focus, by a click on it or on the app's icon in the Dock or the
   taskbar, with no second click; the console and the main menu let it go by default, as does a
-  demo's play bar, and closing them takes it back. `in_mouse_release` names what frees it (bits: 1
+  demo's play bar, and closing them takes it back. `m_release` names what frees it (bits: 1
   the console, 2 a menu, whose pointer then hovers and clicks; 4 a demo's play bar; default 7), so
-  `in_mouse_release 5` keeps it through a menu, which the keys then drive. Closing the window quits.
+  `m_release 5` keeps it through a menu, which the keys then drive. Closing the window quits.
 - **The main menu** (ESCAPE; ESCAPE again goes back, and out of it at its root):
   Quake's pages (§ The main menu), every row the game can do working and the rest dimmed.
 - **The console** (the key under ESCAPE): `map <name>` changes the map, `sv <line>` runs a line on

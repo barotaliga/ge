@@ -64,7 +64,7 @@ void add_shared_session_cvars(con::Cvars& v, Q2Session& s) {
          .kind = con::CvarKind::integer,
          .min = 0,
          .values = "0: they are left out (the default); 1 or more: printed"});
-  v.bind({.name = "in_grab",
+  v.bind({.name = "m_grab",
           .fallback = "1",
           .flags = con::kArchive,
           .help = "Whether the game takes the mouse while it is in a window.",

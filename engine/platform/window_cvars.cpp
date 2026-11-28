@@ -1,7 +1,7 @@
 // The window's own settings (window_cvars.hpp).
 //
 // ge:summary The window's settings for any game: vid_fullscreen and its modes, vid_display, volume,
-// ge:summary s_auto_focus
+// ge:summary s_autofocus
 // ge:keywords add_window_cvars vid_modelist vid-fullscreen-back vid_hwgamma full_mode_of
 // ge:keywords vid_displays follow_window_cvars window_style window_place_of
 // ge:skill platform console
@@ -41,7 +41,7 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                     .values = "0: a window (the default); N: the whole screen in mode N of "
                               "vid_modelist (1: the first, the desktop's own)"},
                    &w.fullscreen);
-  con.cvars().bind({.name = "_vid_fullscreen",
+  con.cvars().bind({.name = "vid_fullscreen_last",
                     .fallback = "1",
                     .flags = console::kArchive,
                     .help = "The full-screen mode Alt+Enter goes back to from a window.",
@@ -71,7 +71,7 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
 #else
   constexpr const char* kMinimize = "1";
 #endif
-  con.cvars().bind({.name = "vid_minimize_on_focus_loss",
+  con.cvars().bind({.name = "vid_minimize",
                     .fallback = kMinimize,
                     .flags = console::kArchive,
                     .help = "Whether the full-screen game minimises when you switch to another "
@@ -95,7 +95,7 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                     .max = 1,
                     .values = "0: silent; 0..1: that loudness (0.7 the default)"},
                    &w.volume);
-  con.cvars().bind({.name = "s_auto_focus",
+  con.cvars().bind({.name = "s_autofocus",
                     .fallback = "0",
                     .flags = console::kArchive,
                     .help = "When the game is heard while you are in another window.",
@@ -111,13 +111,13 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
     const char* values;
     bool* field;
   } style[] = {
-      {"win_noborder", "Whether the window has no border or title bar.",
+      {"vid_noborder", "Whether the window has no border or title bar.",
        "0: a border (the default); 1: none", &w.no_border},
-      {"win_notitle", "Whether the window has no title bar (and so no border).",
+      {"vid_notitle", "Whether the window has no title bar (and so no border).",
        "0: a title bar (the default); 1: none", &w.no_title},
-      {"win_alwaysontop", "Whether the window stays above every other window.",
+      {"vid_alwaysontop", "Whether the window stays above every other window.",
        "0: as any window (the default); 1: always on top", &w.on_top},
-      {"win_noresize", "Whether the window's edges no longer resize it.",
+      {"vid_noresize", "Whether the window's edges no longer resize it.",
        "0: resized by its edges (the default); 1: a fixed size", &w.no_resize},
   };
   for (const auto& s : style)
@@ -307,7 +307,7 @@ void follow_window_cvars(Window& window, WindowCvars& w, AudioOut* sound, consol
   if (w.fullscreen > 0 && w.fullscreen != w.fullscreen_back) {  // kept, and saved with the cfg
     w.fullscreen_back = w.fullscreen;
     if (con != nullptr)
-      con->cvars().set("_vid_fullscreen", std::to_string(w.fullscreen), console::Source::local);
+      con->cvars().set("vid_fullscreen_last", std::to_string(w.fullscreen), console::Source::local);
   }
   // A new mode list takes effect at once, only while full-screen.
   const bool list_moved = w.fullscreen > 0 && w.modelist != w.modes_applied;
@@ -339,9 +339,9 @@ bool alt_enter(const InputSnapshot& in, console::Console& con) {
   constexpr size_t kLeftAlt = 226, kRightAlt = 230;  // the keys' HID usages
   if (!in.tapped(Key::enter) || !(in.held[kLeftAlt] || in.held[kRightAlt])) return false;
   const console::Cvar* v = con.cvars().find("vid_fullscreen");
-  const console::Cvar* back = con.cvars().find("_vid_fullscreen");
+  const console::Cvar* back = con.cvars().find("vid_fullscreen_last");
   const bool full = v != nullptr && !v->value.empty() && v->value != "0";
-  if (full) con.cvars().set("_vid_fullscreen", v->value, console::Source::local);
+  if (full) con.cvars().set("vid_fullscreen_last", v->value, console::Source::local);
   const std::string to = back != nullptr && !back->value.empty() ? back->value : "1";
   con.execute(std::string("vid_fullscreen ") + (full ? "0" : to));
   return true;

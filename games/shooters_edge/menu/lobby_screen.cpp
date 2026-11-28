@@ -33,8 +33,8 @@ constexpr int kPageCols = 38, kNameCells = 12, kRosterLines = 14;
 // them near enough.
 constexpr ui::Color kRedLit = ui::hex(0xc04b2b), kBlueLit = ui::hex(0x3b5fa7);
 
-// The lobby's screen: the art's own (Quake II's 240 tall), at `lobby_scale` or, by the window, a
-// quarter smaller than the menu so the roster leaves the map round it.
+// The lobby's screen: the art's own (Quake II's 240 tall), at `menu_lobby_scale` or, by the window,
+// a quarter smaller than the menu so the roster leaves the map round it.
 constexpr float kLobbyShare = 0.75f;
 ClassicLayout lobby_screen(const ClassicArt& art, int width, int height) {
   return classic_screen(width, height, art.screen_height(), art.lobby_scale, kLobbyShare);

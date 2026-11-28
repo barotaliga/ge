@@ -2,7 +2,7 @@
 // the height, drawn along the bottom newest at the right, as many as the width holds.
 //
 // ge:summary Tests the graph along the bottom: samples, column heights, the drawing
-// ge:keywords test bottom-graph timegraph graphheight graphscale graphshift
+// ge:keywords test bottom-graph scr_timegraph scr_debuggraph_height scr_debuggraph_scale scr_debuggraph_shift
 // ge:skill ui testing
 #include <memory>
 
@@ -14,7 +14,7 @@ namespace gh = ge::hud;
 TEST(a_column_is_value_times_scale_plus_shift_held_to_the_height) {
   gh::BottomGraphLook look;
   CHECK(gh::bottom_graph_column(10, look) == 10);
-  CHECK(gh::bottom_graph_column(100, look) == 32);  // graphheight 32
+  CHECK(gh::bottom_graph_column(100, look) == 32);  // scr_debuggraph_height 32
   CHECK(gh::bottom_graph_column(0, look) == 1);     // a unit, so the line shows
   look.scale = 2;
   look.shift = 3;

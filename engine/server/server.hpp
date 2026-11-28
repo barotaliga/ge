@@ -17,7 +17,7 @@
 // replays to the bit (the `server-core` lab); a dedicated server only waits between frames.
 //
 // THE SETTINGS are `ServerConfig`, every field a cvar on the server's tier (`add_server_cvars`):
-// `sv_hostname`, `sv_description`, `net_ip`, `net_port` (and `net_ip6` with `net_enable_ipv6` 2:
+// `sv_hostname`, `sv_description`, `net_ip`, `net_port` (and `net_ip6` with `net_ipv6` 2:
 // an IPv6 socket on the same port beside the IPv4 one), `sv_maxclients`, `sv_map`, `sv_bots`,
 // `sv_lobby` (the engine's lobby, match.hpp, before every match) and its timers `sv_countdown`
 // and `sv_intermission`, `sv_seed`, `sv_password`,
@@ -86,7 +86,7 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   std::string ip;                   // net_ip: the address to listen on (empty: every interface)
   int32_t port = 0;                 // net_port: the game's port (0: the game's default)
   std::string ip6;                  // net_ip6: the IPv6 address to listen on (empty: every one)
-  int32_t ipv6 = 1;                 // net_enable_ipv6: 2 opens an IPv6 socket too
+  int32_t ipv6 = 1;                 // net_ipv6: 2 opens an IPv6 socket too
   int32_t maxclients = 8;           // sv_maxclients: 1..32
   std::string map;                  // sv_map (empty: the game's default)
   int32_t bots = 0;                 // sv_bots: slots the game's bots fill at the start
@@ -103,7 +103,7 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   std::string public_addr;          // sv_publicaddr: the "host:port" a browser should show
   std::string maprotation;          // sv_maprotation: the maps after the first, space-separated
   std::string mapcmd;               // sv_mapcmd: a console line run after each map loads
-  std::string console_prefix;       // console_prefix: before each terminal line (macros.hpp)
+  std::string console_prefix;       // con_prefix: before each terminal line (macros.hpp)
   int32_t con_history = 128;        // con_history: typed lines kept and saved (terminal.hpp)
   int32_t con_tab_mode = 1;         // con_completion_mode: how Tab lists matches (tab_list.hpp)
   int32_t con_tab_threshold = 50;   // con_completion_threshold: matches listed before asking
@@ -112,7 +112,7 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   std::string con_logfile_name = "console";              // con_logfile_name: logs/<name>.log
   std::string con_logfile_prefix = "[%Y-%m-%d %H:%M] ";  // con_logfile_prefix: before each line
   int32_t fs_autoexec = 1;    // fs_autoexec: a mod switch runs the configs again
-  int32_t fatal_errors = 0;   // com_fatal_error: a game's recoverable error ends the process
+  int32_t fatal_errors = 0;   // sv_fatalerror: a game's recoverable error ends the process
   int32_t net_log = 0;        // net_log: the packet log (net/packet_log.hpp) 0 off, 1, 2
   int32_t net_log_flush = 0;  // net_log_flush: 0 buffered, 1 each entry, 2 unbuffered
   std::string net_log_name = "network";  // net_log_name: logs/<name>.log
@@ -298,7 +298,7 @@ struct ServerGame {
   // A RECOVERABLE ERROR the game raised since the last call (a hosted library's own error call):
   // its text, once ("" none), read after each frame. The core prints it between two lines of
   // stars ("ERROR: <text>") and calls `crash` with "Server crashed: <text>", the game left idle
-  // until the next map; with `com_fatal_error` it calls `crash` with "Server fatal crashed:
+  // until the next map; with `sv_fatalerror` it calls `crash` with "Server fatal crashed:
   // <text>", prints the stars on the error stream ("FATAL: <text>") and the process ends with 1.
   // Both may be null: the game raises none.
   std::string (*drop_error)(void* game) = nullptr;

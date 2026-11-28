@@ -213,7 +213,7 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
   bind("net_ip6", ip6, latched, "The local IPv6 address the server listens on as well.",
        CvarKind::text, -kAny, kAny, "\"\": every interface (the default); TEXT: that address only",
        &c.ip6);
-  bind("net_enable_ipv6", ipv6, latched, "Whether the server listens on IPv6 as well as IPv4.",
+  bind("net_ipv6", ipv6, latched, "Whether the server listens on IPv6 as well as IPv4.",
        CvarKind::integer, 0, 2,
        "0: IPv4 only; 1: IPv4 only (the default); 2: an IPv6 socket too, on net_ip6 and net_port",
        &c.ipv6);
@@ -257,8 +257,8 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
   bind("sv_mapcmd", mapcmd, cn::kServer, "A console line the server runs after each map loads.",
        CvarKind::text, -kAny, kAny,
        "\"\": none (the default); TEXT: the line, as typed at the server's console", &c.mapcmd);
-  bind("console_prefix", "", cn::kServer,
-       "The text put before each line the server's terminal prints.", CvarKind::text, -kAny, kAny,
+  bind("con_prefix", "", cn::kServer, "The text put before each line the server's terminal prints.",
+       CvarKind::text, -kAny, kAny,
        "\"\": none (the default); TEXT: that text, <?> first the syslog level, @ the level's "
        "letter, %H:%M and the rest the local time",
        &c.console_prefix);
@@ -291,7 +291,7 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
        kAny, "TEXT: the name, .log added (console the default)", &c.con_logfile_name);
   bind("con_logfile_prefix", "[%Y-%m-%d %H:%M] ", cn::kServer,
        "The text put before each line of the console log.", CvarKind::text, -kAny, kAny,
-       "TEXT: as console_prefix: <?> the syslog level, @ its letter, %H:%M and the rest the "
+       "TEXT: as con_prefix: <?> the syslog level, @ its letter, %H:%M and the rest the "
        "local time ([%Y-%m-%d %H:%M] the default); \"\": none",
        &c.con_logfile_prefix);
   bind("fs_autoexec", "1", cn::kServer,
@@ -299,7 +299,7 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
        CvarKind::boolean, 0, 1,
        "0: only the folders change; 1: every layer's server.cfg read again (the default)",
        &c.fs_autoexec);
-  bind("com_fatal_error", "0", cn::kServer,
+  bind("sv_fatalerror", "0", cn::kServer,
        "Whether an error the game could recover from ends the server instead.", CvarKind::boolean,
        0, 1,
        "0: the players are dropped and the server waits for the next map (the default); 1: the "

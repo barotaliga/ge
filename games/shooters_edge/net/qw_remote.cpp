@@ -626,10 +626,10 @@ bool remote_connect(Remote& r, const std::string& address, const ClientConfig& c
             "example.org:27500) or localhost.";
     return false;
   }
-  // Quake II's `net_enable_ipv6` 0 keeps the client on IPv4 (unset: allowed in every game).
-  const std::string v6 = r.setting ? r.setting("net_enable_ipv6") : std::string();
+  // Quake II's `net_ipv6` 0 keeps the client on IPv4 (unset: allowed in every game).
+  const std::string v6 = r.setting ? r.setting("net_ipv6") : std::string();
   if (to.family == gn::Family::ipv6 && !v6.empty() && std::atoi(v6.c_str()) == 0) {
-    error = "IPv6 is turned off; set net_enable_ipv6 to 1 to join " + address + ".";
+    error = "IPv6 is turned off; set net_ipv6 to 1 to join " + address + ".";
     return false;
   }
   r.own_v6 = to.family == gn::Family::ipv6;
