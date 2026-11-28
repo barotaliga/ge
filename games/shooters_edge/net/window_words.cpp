@@ -43,6 +43,25 @@ void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
                       next_map = a[1];
                   });
 
+  // The next map's rules, as the classic games keep them: `deathmatch 1; map dm6` hosts a match,
+  // `map e1m1` with both 0 (as a window starts) plays the game's single player. A line for the
+  // server, read when the next map starts (game_folder.hpp's `start_map`).
+  for (const char* word : {"deathmatch", "coop"})
+    con.add_command(word,
+                    std::string(word) + " [<value>]: the next map's rules (" + word +
+                        " 0 and coop 0: single player where the game has one)",
+                    [&listen, word](Con& c, const CArgs& a) {
+                      if (a.size() >= 2) {
+                        listen.opt.console.push_back(std::string(word) + " " + a[1]);
+                        return;
+                      }
+                      // Until rules are set the next map is the single player's: 0.
+                      const bool set =
+                          std::string_view(word) == "coop" || client::listen_rules_set(listen.opt);
+                      c.print("\"" + std::string(word) + "\" is \"" +
+                              (set ? client::listen_setting(listen.opt, word, "0") : "0") + "\"");
+                    });
+
   con.add_command("sv", "sv <line>: a line for the server's console", [&](Con& c, const CArgs& a) {
     std::string out;  // the administrator's words first (users, speedjump)
     if (client::listen_admin(listen, a.rest(0), out)) {
