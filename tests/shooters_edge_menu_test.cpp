@@ -1609,6 +1609,7 @@ TEST(q2_menu_has_its_own_pages_flags_keys_and_in_game_page) {
   });
   w.con.add_command("weapnext", "", [](ge::console::Console&, const ge::console::Args&) {});
   w.con.add_command("use", "", [](ge::console::Console&, const ge::console::Args&) {});
+  w.con.add_command("weapon", "", [](ge::console::Console&, const ge::console::Args&) {});
   w.con.cvars().add({.name = "dmflags", .fallback = "0"});
   w.con.cvars().add({.name = "cl_disable_explosions", .fallback = "0"});
   w.con.cvars().add({.name = "cl_noglow", .fallback = "0"});
@@ -1660,7 +1661,7 @@ TEST(q2_menu_has_its_own_pages_flags_keys_and_in_game_page) {
   CHECK(g.waiting_key());
   g.update({}, false, host, 0.016);
   g.press_key("r", host);
-  CHECK(w.con.binds().get(ge::console::BindMode::game, "r") == "use Railgun");
+  CHECK(w.con.binds().get(ge::console::BindMode::game, "r") == "weapon 9");  // its number key's
   // ESCAPE in a level opens the in-game page.
   g.hide();
   host.in_level = true;

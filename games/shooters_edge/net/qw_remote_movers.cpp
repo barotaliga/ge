@@ -82,7 +82,7 @@ void remote_draw_movers_ahead(Remote& r) {
 // The entities drawn between the last two frames read, at the drawn time `now_s`.
 void remote_lerp_entities(Remote& r, double now_s) {
   r.lerped = 0;
-  if (r.nolerp || r.frame_old_s < 0) return;
+  if (!r.lerp || r.frame_old_s < 0) return;
   const double gap = r.frame_new_s - r.frame_old_s;
   if (gap <= 0) return;
   double f = (now_s - r.frame_new_s) / gap;

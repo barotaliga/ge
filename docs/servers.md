@@ -215,7 +215,7 @@ so an agent or an owner can answer "why is this server set like this" without re
 | `sv_master` | the masters a community's hub reads (`docs/hub.md`), space-separated, port 27900 when none is given; the server beats to each and answers status asks on its own port, a game on its own protocol too; a game's server browser lists them from there (Shooter's Edge's `sb_hubmasters`) | server, latched |
 | `sv_map`, `sv_maprotation` | the first map and the rotation | server info |
 | `sv_bots` | seats the game's bots fill at the start | server, latched |
-| `sv_lobby` | 1: every map warms up until everyone is ready, then the countdown and the match | server info, latched |
+| `sv_lobby` | 1: every map warms up until everyone is ready, then the countdown and the match (0, the default: the match starts with the map) | server info, latched |
 | `sv_countdown` | with `sv_lobby`: seconds from everyone ready to the match (5) | server |
 | `sv_intermission` | with `sv_lobby`: seconds the scores stay up after a match before the next map (0: none) | server |
 | `sv_autorecord` | 1: every match recorded by itself to `demos/<map>-<date>-<time>.ged` in the game's folder, a clan fight's matches (the same line-up, one after another) kept together in one series `.geds`; 2: every match a file of its own (§ Every match kept); never voted on | server |
@@ -771,9 +771,9 @@ in the server info as `sv_dlURL`, the key other QuakeWorld clients read, and Qua
 clients read ` dlserver=`; a client of another engine cannot check a pin, so to serve them too an
 operator sets a public certificate and `sv_http_url`.
 
-**The client** asks several files at once (`cl_http_max_connections`), resumes a file cut short
+**The client** asks several files at once (`cl_http_maxconnections`), resumes a file cut short
 from where it stopped (a `Range` request, three tries), holds every fetch together to
-`cl_http_max_rate` kB a second (0: no cap) and refuses a file larger than `cl_http_max_size` MB.
+`cl_http_maxrate` kB a second (0: no cap) and refuses a file larger than `cl_http_maxsize` MB.
 The console's download bar follows the fetch (`web_progress`).
 
 The `se-fastdl` lab times both ways on a real map: `make lab LAB=se-fastdl

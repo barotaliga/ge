@@ -296,7 +296,7 @@ std::unique_ptr<Joined> join(bool predict) {
   j->remote.read_file = [](const std::string&, const std::string&) {
     return std::vector<uint8_t>{1};
   };
-  j->remote.weapon.off = !predict;
+  j->remote.weapon.predict = predict;
   cn::ClientConfig cfg;
   cfg.name = "eve";
   cn::remote_start(j->remote, j->ct, gn::sim_address(0, cn::kPortQ2), cfg);

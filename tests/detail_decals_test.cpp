@@ -2,7 +2,8 @@
 // inside its box; a decal over empty space or facing away from every surface is not placed; the
 // pool takes free slots, then the oldest; blood dries and fades and is freed at the end of its
 // life while a scorch keeps; masks are empty outside their circle; an overfull decal keeps its
-// nearest triangles within the slot; and placements keep their bits in
+// nearest triangles within the slot; a blast's mark takes every face that looks at it, a stair's
+// side beside it too; and placements keep their bits in
 // tests/golden/detail_decals.txt. A burn line runs the length of its long box, thinned at its
 // ends; a melt pressed again grows in its own slot; both glow and cool to black. Blood is dark
 // and darkens as it dries; a life of its own (a game's setting) shortens its drying and fading or
@@ -66,6 +67,37 @@ TEST(a_scorch_wraps_round_a_corner) {
   d.at = {0, 0, 2};
   d.normal = {0, -1, 0};
   CHECK(gd::place_decal(pool, r, d) == -1);
+}
+
+// A blast against a wall beside a stair soots the wall, the floor and the stair's side that looks
+// at it, and not the stair's front, which lies as the wall does but is turned from the blast.
+TEST(a_blast_soots_the_faces_that_look_at_it) {
+  std::vector<gd::Solid> solids = {gd::box_solid({-5, -1, -5}, {5, 0, 5}),  // the floor
+                                   gd::box_solid({-5, 0, 4}, {5, 4, 5}),    // the wall, face z 4
+                                   gd::box_solid({0, 0, 2}, {2, 0.5, 4})};  // a step against it
+  gd::TriMesh m;
+  for (const gd::Solid& s : solids) gd::triangulate(s, gd::polygons_of(s), m);
+  const gd::Receivers r = gd::bin_receivers(m);
+  gd::DecalPool pool = gd::make_pool(4);
+  gd::DecalAt d;
+  d.kind = gd::DecalKind::scorch;
+  d.at = {-0.4, 0.4, 4};
+  d.normal = {0, 0, -1};
+  d.size_m = 2;
+  d.blast = true;
+  d.centre = {-0.4, 0.4, 3.9};
+  const int slot = gd::place_decal(pool, r, d);
+  CHECK(slot == 0);
+  bool wall = false, floor = false, side = false, front = false;
+  for (const gd::DecalVertex& v : gd::decal_verts(pool, 0)) {
+    CHECK(v.u > -1e-9 && v.u < 1 + 1e-9 && v.v > -1e-9 && v.v < 1 + 1e-9);
+    if (std::fabs(v.pos.z - 3.999) < 1e-6) wall = true;
+    if (std::fabs(v.pos.y - 0.001) < 1e-6) floor = true;
+    if (std::fabs(v.pos.x + 0.001) < 1e-6) side = true;
+    if (std::fabs(v.pos.z - 1.999) < 1e-6) front = true;
+  }
+  CHECK(wall && floor && side);
+  CHECK(!front);
 }
 
 TEST(the_pool_takes_free_slots_then_the_oldest) {

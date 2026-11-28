@@ -96,6 +96,38 @@ TEST(a_secret_door_shot_moves_back_then_aside_and_closes_again) {
   CHECK(g.s().q.faults == 0);
 }
 
+// Flag 4: the door drops by its height first (a floor that slides away, dm6's), and only then
+// slides along its angle; never aside.
+TEST(a_secret_door_with_flag_4_drops_first_then_slides_along_its_angle) {
+  Game g(R"({
+"classname" "func_door_secret"
+"model" "*1"
+"angle" "0"
+"spawnflags" "4"
+"wait" "2"
+}
+)");
+  const int door = g.find("func_door_secret");
+  CHECK(door > 0);
+  CHECK_MSG(g.frame(0), g.error);
+  const float height = g.ed(door).size.z;
+  CHECK(height > 1);
+  CHECK(g.hit(door, 1, 10));
+  float low = 0, along = 0, z_when_along = 0, aside = 0;
+  for (int i = 0; i < kFrames * 4; i++) {
+    CHECK_MSG(g.frame(0), g.error);
+    low = std::min(low, g.ed(door).origin.z);
+    if (along < 0.5f && g.ed(door).origin.x >= 0.5f) z_when_along = g.ed(door).origin.z;
+    along = std::max(along, g.ed(door).origin.x);
+    aside = std::max(aside, std::fabs(g.ed(door).origin.y));
+  }
+  CHECK_MSG(std::fabs(low + height) < 1, std::to_string(low));                    // down its height
+  CHECK_MSG(std::fabs(z_when_along + height) < 1, std::to_string(z_when_along));  // first
+  CHECK_MSG(std::fabs(along - 16) < 1, std::to_string(along));                    // then along
+  CHECK_MSG(aside < 0.5f, std::to_string(aside));                                 // never aside
+  CHECK(g.s().q.faults == 0);
+}
+
 // The window's brush models are a unit wider each side, as the program sizes its movers by: the
 // secret door travels 2 units further each way, and a train rides a unit off its corners.
 TEST(brush_models_a_unit_wider_move_a_secret_door_and_a_train_by_it) {

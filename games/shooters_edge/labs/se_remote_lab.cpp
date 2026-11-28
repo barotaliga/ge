@@ -4,7 +4,7 @@
 // client beside a scripted player who runs and turns in circles and fires now and then; the window
 // draws at `--fps` while the server runs its 77 frames a second. For each one-way latency in
 // `--latencies`, the session runs twice, the other players' prediction and the entities' lerp off
-// (`cl_predict_players 0`, `cl_nolerp 1`) and on: a table of how often the other player moved
+// (`cl_predict_players 0`, `cl_lerp 0`) and on: a table of how often the other player moved
 // between two window frames, how far his drawn place sat from the server's at that moment, how far
 // ahead he was run; how often a missile was drawn between two frames; a chart of his x over a
 // second (the server's, as framed, drawn off and on) and his path from above, at the first
@@ -13,7 +13,7 @@
 //
 // ge:summary Lab: the joined window's other players run ahead and missiles lerped, off and on
 // ge:keywords lab se-remote remote-client predict_other other-players interpolation lerp
-// ge:keywords cl_predict_players cl_nolerp smoothness latency window-fps
+// ge:keywords cl_predict_players cl_lerp smoothness latency window-fps
 // ge:skill net labs
 // ge:test tests/shooters_edge_remote_test.cpp
 #include <algorithm>
@@ -131,7 +131,7 @@ Run run_session(double latency_ms, bool on, int fps, double seconds) {
   if (slot < 0 || s.remote.end.stage != cn::ClientStage::active) return out;
   cn::remote_world(s.remote, &s.models);
   s.remote.predict_players = on;
-  s.remote.nolerp = !on;
+  s.remote.lerp = on;
   const auto at = static_cast<size_t>(slot);
   sh::Vec3f last = s.remote.demo.state.players[at].origin;
   const int frames = static_cast<int>(seconds * fps);

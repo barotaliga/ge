@@ -33,12 +33,12 @@ void crush(A& q, St how) {
 
 }  // namespace
 
-// THE SECRET DOOR (func_door_secret): back into the wall, then aside. It first moves back into the
-// wall, across its angle to its right (to its left with spawn flag 2) by its depth that way
-// (.t_length when set), rests a second, then slides along its angle by its size that way
-// (.t_width when set), or down by its height with flag 4. It stands open .wait seconds (5) and
-// closes the way it came, or stays open with flag 1 or a wait of -1. Something names it: used;
-// else shot (and flag 16 makes it shot as well; 8 never).
+// THE SECRET DOOR (func_door_secret): aside, then along. It first moves across its angle to its
+// right (to its left with spawn flag 2) by its size that way, or down by its height with flag 4
+// (.t_width when set), rests a second, then slides along its angle by its size that way
+// (.t_length when set): a floor that drops and slides under its neighbour (dm6's) goes down first.
+// It stands open .wait seconds (5) and closes the way it came, or stays open with flag 1 or a wait
+// of -1. Something names it: used; else shot (and flag 16 makes it shot as well; 8 never).
 namespace {
 
 // Each leg starts with its moving sound (on the body channel, beside the start's own sound on the
@@ -147,28 +147,26 @@ void func_door_secret(A& q) {
   q.precache_sound(q.i(me, q.L.f.noise3));
   q.makevectors(q.v(me, q.L.f.angles));
   Vec3 side = q.v_right();
+  const Vec3 up = q.v_up();
   set_movedir(q);
   const Vec3 fwd = q.v(q.self(), q.L.f.movedir);
   brush_start(q);
   if (q.f(me, f_speed) == 0) q.set_f(me, f_speed, 50);
   if (q.f(me, f_wait) == 0) q.set_f(me, f_wait, 5);
   if (q.f(me, f_dmg) == 0) q.set_f(me, f_dmg, 2);
-  // First back into the wall: across its angle, to its right (its left with flag 2), by its
-  // depth there. Then along its angle by its size that way, or down by its height with flag 4.
+  // First aside: to its right (its left with flag 2) by its size that way, or down by its height
+  // with flag 4 (.t_width when set). Then along its angle by its size that way (.t_length).
   const float flags = q.f(me, q.L.f.spawnflags);
   if (on(band(flags, 2))) side = Vec3{0, 0, 0} - side;
-  float depth = q.f(me, f_t_length);
-  if (depth == 0) depth = q.fabs(dot(side, q.v(me, q.L.f.size)));
-  q.set_v(me, f_pos1, q.v(me, q.L.f.origin));
-  q.set_v(me, f_dest1, q.v(me, q.L.f.origin) + side * depth);
+  const bool down = on(band(flags, 4));
+  const Vec3 org = q.v(me, q.L.f.origin), size = q.v(me, q.L.f.size);
   float width = q.f(me, f_t_width);
-  if (on(band(flags, 4))) {
-    if (width == 0) width = q.v(me, q.L.f.size).z;
-    q.set_v(me, f_dest2, q.v(me, f_dest1) - Vec3{0, 0, 1} * width);
-  } else {
-    if (width == 0) width = q.fabs(dot(fwd, q.v(me, q.L.f.size)));
-    q.set_v(me, f_dest2, q.v(me, f_dest1) + fwd * width);
-  }
+  if (width == 0) width = q.fabs(dot(down ? up : side, size));
+  float length = q.f(me, f_t_length);
+  if (length == 0) length = q.fabs(dot(fwd, size));
+  q.set_v(me, f_pos1, org);
+  q.set_v(me, f_dest1, down ? org - up * width : org + side * width);
+  q.set_v(me, f_dest2, q.v(me, f_dest1) + fwd * length);
   q.set_f(me, f_state, kStateBottom);
   q.set_i(me, q.L.f.use, q.fn(fn_secret_use));
   q.set_i(me, q.L.f.blocked, q.fn(fn_secret_blocked));

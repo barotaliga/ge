@@ -17,7 +17,7 @@
 //   removebot             free the highest bot seat
 //
 // THE SETTINGS (read when a map starts):
-//   sv_lobby 1|0          a match opens every map in warmup (1, the default), or starts at once
+//   sv_lobby 1|0          a match opens every map in warmup (1), or starts at once (0, the default)
 //   sv_countdown <s>      the countdown's length (5)
 //   sv_minplayers <n>     the fewest seated (bots count) before the match may start (2)
 //

@@ -2,10 +2,12 @@
 // closet a drop leads into, whose only way back to the main part is a door no touch opens, is a
 // trap while that door is barred and none once it is not. On e1m4 the bot dropped into the ogres'
 // closet over the slime pit to kill them and stood there for the last eight minutes: its door
-// opens only from a trigger down in the pit.
+// opens only from a trigger down in the pit. And a link from a node at a shut wall's rim:
+// away from the wall it is open, through it shut (`way_link_in_box`).
 //
 // ge:summary Tests for the way's traps while doors stay shut: a closet behind a barred door
 // ge:keywords test way_through way_shut_trap shuttrap trap closet barred door drop core e1m4
+// ge:keywords way_link_in_box rim boss1
 // ge:skill shooterbots testing
 #include <cstdint>
 #include <vector>
@@ -60,4 +62,17 @@ TEST(the_closet_is_no_trap_once_its_door_is_not_barred) {
   // Another door barred: still a way back through this one.
   const std::vector<uint8_t> other = sb::way_shut_trap(g, core, {kDoor + 1});
   CHECK(other[2] == 0);
+}
+
+// A shut wall's box (boss1's before the lift: x -1188..-1176, grown by the player's box): a node 4
+// units into it on the near side, the way through it shut, the way away from it open.
+TEST(a_link_away_from_a_shut_walls_rim_is_open_and_one_through_it_is_not) {
+  const ge::shooter::Vec3f lo{-1188 - 15, -130 - 15, 1120 - 31}, hi{-1176 + 15, 2 + 15, 1220 + 23};
+  const ge::shooter::Vec3f rim{-1200, -112, 1144};
+  CHECK_MSG(!sb::way_link_in_box(rim, {-1232, -112, 1144}, lo, hi),
+            "a link from a node at a shut wall's rim away from the wall was shut: its start is "
+            "not the wall's (way_link_in_box in way_hands.cpp)");
+  CHECK_MSG(sb::way_link_in_box(rim, {-1168, -112, 1144}, lo, hi),
+            "a link through a shut wall was let be (way_link_in_box in way_hands.cpp)");
+  CHECK(sb::way_link_in_box({-1232, -112, 1144}, {-1168, -112, 1144}, lo, hi));
 }

@@ -1,7 +1,7 @@
 // LAB `se-q2-weapon-predict`: HOW SOON DOES THE WINDOW JOINED TO A SERVER OF QUAKE II SHOW ITS OWN
 // SHOT? Our Quake II server on engine/net's simulated network, the window's client holding the
 // machinegun with 50 bullets and pressing attack for 0.6 s in every 1.2 s. For each one-way
-// latency in `--latencies` the session runs twice: weapon prediction off (`cl_nopred_weapon 1`:
+// latency in `--latencies` the session runs twice: weapon prediction off (`cl_predict_weapon 0`:
 // the shot heard, the gun's frame and the ammunition drawn when the server's frame says so) and on
 // (net/q2_weapon.hpp: the hand run forward from the newest frame over the moves sent since). Each
 // session runs once more as a stock server would, by its press rule (a press fires at once, a
@@ -22,7 +22,7 @@
 // the server's copies took on.
 //
 // ge:summary Lab: Quake II's joined window's own shots predicted: press to shot heard, off and on
-// ge:keywords lab se-q2-weapon-predict weapon-prediction cl_nopred_weapon fire-delay latency q2
+// ge:keywords lab se-q2-weapon-predict weapon-prediction cl_predict_weapon fire-delay latency q2
 // ge:keywords machinegun predicted-flash own_shots misplaced-shot weapon-change chaingun-spin
 // ge:keywords hand-grenade own_missiles cl_predict_projectiles
 // ge:skill net labs
@@ -206,7 +206,7 @@ Run run_session(double latency_ms, bool on, bool latch, int fps, int presses) {
   if (!s.remote.q2 || s.remote.q2->stage != cn::ClientStage::active) return out;
   s.remote.hands.impulse = 4;  // the machinegun (`use Machinegun`)
   for (int i = 0; i < 2 * fps; i++) window_frame(s, window_us);  // picked up and raised
-  s.remote.weapon.off = !on;
+  s.remote.weapon.predict = on;
   s.remote.q2_weapon.stock_rule = latch;  // a stock server's press rule on ours
   const dc::DemoState& d = s.remote.demo.state;
   const int frames = static_cast<int>(kCycleS * fps * presses);
@@ -309,7 +309,7 @@ Times run_act(Act act, double latency_ms, bool on, int fps, int cues) {
   for (int i = 0; i < fps; i++) window_frame(s, window_us);             // everything picked up
   s.remote.hands.impulse = static_cast<uint8_t>(key);
   for (int i = 0; i < 3 * fps; i++) window_frame(s, window_us);  // chosen and raised
-  s.remote.weapon.off = !on;
+  s.remote.weapon.predict = on;
   const dc::DemoState& d = s.remote.demo.state;
   const double cycle_s = act == Act::grenade ? 4.5 : act == Act::spin ? 3.6 : 2.4;
   const double hold_s = act == Act::grenade ? 0.5 : 1.2;
@@ -419,7 +419,7 @@ Missiles run_missiles(int key, double latency_ms, bool on, int fps, int cues, do
   for (int i = 0; i < fps; i++) window_frame(s, window_us);  // everything picked up
   s.remote.hands.impulse = static_cast<uint8_t>(key);
   for (int i = 0; i < 3 * fps; i++) window_frame(s, window_us);  // chosen and raised
-  s.remote.weapon.off = !on;
+  s.remote.weapon.predict = on;
   s.remote.missiles.on = on;
   const dc::OwnMissiles& m = s.remote.missiles;
   const int thrown = m.thrown, handed = m.handed, ended = m.ended, walled = m.walled;

@@ -37,14 +37,14 @@
 //
 // THE BENCHMARK: `timedemo <demo>` (`-timedemo`, which quits when done) plays a recorded game one
 // demo frame a drawn frame, most drawn offscreen, and prints the frame rates and the GPU's dearest
-// passes (client/timedemo.hpp). `playdemo <demo>` plays one at its own pace (`cl_demospeed`,
+// passes (client/timedemo.hpp). `playdemo <demo>` plays one at its own pace (`demo_speed`,
 // `demo_track <slot>` for a multiview's view; every format, `.gz` and the voice formats too),
 // watched like a video (client/demo_playback.hpp); `-demovideo <demo> <file>` turns one into a
 // video or a GIF with no window and quits (client/demo_video.hpp, client/video_cfg.hpp).
 // ge:summary Shooter's Edge's window: the listen server, the keys and mouse, the world and the HUD
 // ge:keywords app main window listen-server basedir game-folder plus-commands map console relative-
 // ge:keywords mouse mouse-look hud first-person effects r_look quit shooters-edge benchmark title
-// ge:keywords timedemo demo vsync-off fps playdemo demo_track cl_demospeed demovideo main-menu
+// ge:keywords timedemo demo vsync-off fps playdemo demo_track demo_speed demovideo main-menu
 // ge:keywords escape vid_fullscreen offscreen vid_display vid_displays lobby scores-key cinematic
 // ge:keywords scoreboard scr_levelstats settings config-cfg topcolor bottomcolor gamma binds f12
 // ge:skill platform input camera render ui shooter
@@ -841,7 +841,7 @@ int run_main(int argc, char** argv) {
   uint64_t bench_shown_ns = 0;     // when the benchmark last showed a frame
   wgpu::Future bench_in_flight{};  // the frame before this one, waited before the next
   if (!args.timedemo.empty()) bench_ask = args.timedemo;
-  if (!args.playdemo.empty() || (on_title && !playback.startup.empty())) {  // or cl_startupdemo
+  if (!args.playdemo.empty() || (on_title && !playback.startup.empty())) {  // or demo_startup
     bench_ask = args.playdemo.empty() ? playback.startup : args.playdemo;
     play_ask = true;
     attract_at_start = false;

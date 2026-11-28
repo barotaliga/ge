@@ -40,7 +40,7 @@
 // ge:keywords gpu-span span_add span_report price prices price_report switch-off-pricing
 // ge:keywords demo_game_dir demo_folder gamedir game-folder mod-folder fortress
 // ge:keywords cl_demosnaps seek-snapshot demo-snapshot seek-back
-// ge:keywords playdemo playdemo_step cl_demospeed demo-pace timeline demo_seek seek demo-timeline
+// ge:keywords playdemo playdemo_step demo_speed demo-pace timeline demo_seek seek demo-timeline
 // ge:keywords demo_drawn smooth lerp
 // ge:skill shooter perf
 // ge:test tests/shooters_edge_demo_test.cpp
@@ -285,7 +285,7 @@ TimedemoStep timedemo_step(Timedemo& t, std::string& error);
 
 // PLAYBACK AT THE DEMO'S OWN PACE (`playdemo <demo>`): the same run, but each drawn frame reads
 // the demo frames up to the demo's clock moved on by the frame's wall time (at most
-// `kMostPlayStep`) times `speed` (`cl_demospeed`, 0..20; 0 pauses), none when the clock has not
+// `kMostPlayStep`) times `speed` (`demo_speed`, 0..20; 0 pauses), none when the clock has not
 // reached the next one. A level start stops the step there as `new_level` and sets the clock to
 // that level's time; the frames are not timed. The state's `effects` are every frame's read this
 // step (none when none was read).

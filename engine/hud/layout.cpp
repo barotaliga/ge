@@ -262,7 +262,7 @@ std::vector<Placed> Layout::draw(ui::DrawList& dl, const Frame& f, const Style& 
         break;
       }
       case Kind::banner: {
-        const Banner b{c.value, c.caption, c.color};
+        const Banner b{c.value, c.caption, c.color, e.spec.banner_plate};
         const Size z = measure(fe, st, b);
         box = slot(z.w, z.h);
         hud::draw(dl, fe, st, b, box);

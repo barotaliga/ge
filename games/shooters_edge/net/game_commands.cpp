@@ -65,13 +65,19 @@ void add_server_commands(ge::console::Console& con, client::Listen& l, Remote& r
   // Quake II's words, to its rules: the server joined's, else the window's own game's.
   for (const char* word : kQ2Words) {
     const std::string w(word);
-    const char* what = w == "score"                         ? "scoreboard"
-                       : w == "weapnext" || w == "weapprev" ? "next or previous weapon"
-                                                            : "inventory";
-    con.add_command(word, w + ": Quake II's " + what + " (nothing in another game)",
-                    [&l, &r](Con&, const Args& a) {
+    const bool step = w == "weapnext" || w == "weapprev";
+    const char* what = w == "score" ? "scoreboard" : step ? "next or previous weapon" : "inventory";
+    con.add_command(word,
+                    step ? w + ": the " + (w == "weapnext" ? "next" : "previous") +
+                               " weapon in every game (Quake's impulse " +
+                               (w == "weapnext" ? "10" : "12") + ")"
+                         : w + ": Quake II's " + what + " (nothing in another game)",
+                    [&l, &r](Con& c, const Args& a) {
                       const bool q2 = r.active ? r.q2 != nullptr : client::listen_is_q2(l);
-                      if (q2) send_game_command(l, r, a[0]);
+                      if (q2)
+                        send_game_command(l, r, a[0]);
+                      else if (a[0] == "weapnext" || a[0] == "weapprev")  // Quake's impulses
+                        c.insert(a[0] == "weapnext" ? "impulse 10\n" : "impulse 12\n");
                     });
   }
 }

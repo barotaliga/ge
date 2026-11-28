@@ -1,7 +1,7 @@
-// THE WATCHED PLAYER'S RECORD IN A MULTIVIEW DEMO (`mvd_status`): what he took, lost and killed
+// THE WATCHED PLAYER'S RECORD IN A MULTIVIEW DEMO (`demo_status`): what he took, lost and killed
 // with, his lives and his quad runs, gathered frame by frame from every player's stats and frags
-// as the demo plays (`mvd_status_frame`) and drawn as a block of lines (`mvd_status_lines`;
-// demo_playback.hpp draws it at `mvd_status_x`, `mvd_status_y`, in the demo clock's cells, the
+// as the demo plays (`demo_status_frame`) and drawn as a block of lines (`demo_status_lines`;
+// demo_playback.hpp draws it at `demo_status_x`, `demo_status_y`, in the demo clock's cells, the
 // first line at the point itself).
 //
 // WHAT IS COUNTED, per player:
@@ -22,11 +22,11 @@
 // A seek, a new level or another demo starts it all over. Shown: the tracked player; one not in
 // the list, the first listed; none listed, a blank name and zeroes.
 //
-// ge:summary The watched player's took, lost and kills record in a multiview demo (mvd_status)
-// ge:keywords mvd_status mvd_status_x mvd_status_y took lost kills teamkills lives quad-runs
-// ge:keywords last-fired-weapon mvd_status_frame mvd_status_lines
+// ge:summary The watched player's took, lost and kills record in a multiview demo (demo_status)
+// ge:keywords demo_status demo_status_x demo_status_y took lost kills teamkills lives quad-runs
+// ge:keywords last-fired-weapon demo_status_frame demo_status_lines
 // ge:skill shooter replay ui
-// ge:test tests/shooters_edge_mvd_info_test.cpp
+// ge:test tests/shooters_edge_demo_info_test.cpp
 #pragma once
 
 #include <array>
@@ -60,7 +60,7 @@ struct MvdPlayerRecord {
   double flashed = -1;
 };
 
-struct MvdStatus {
+struct DemoStatus {
   std::array<MvdPlayerRecord, 32> players;
   int levels = -1;
   double time = -1;  // the last frame's demo time
@@ -68,15 +68,15 @@ struct MvdStatus {
 
 // One frame of `d` (a multiview demo; another kind is left alone) into `m`; a seek back or a new
 // level starts it over.
-void mvd_status_frame(MvdStatus& m, const Demo& d);
+void demo_status_frame(DemoStatus& m, const Demo& d);
 
 // The block's lines for the player the view rides in `d` (`con` gives the weapon words): the
 // section titles (Took, Lost, Kills, Teamkills) flagged `title`.
-struct MvdStatusLine {
+struct DemoStatusLine {
   std::string text;
   bool title = false;
 };
-std::vector<MvdStatusLine> mvd_status_lines(const MvdStatus& m, const Demo& d,
-                                            const ge::console::Console& con);
+std::vector<DemoStatusLine> demo_status_lines(const DemoStatus& m, const Demo& d,
+                                              const ge::console::Console& con);
 
 }  // namespace shooters_edge::client
