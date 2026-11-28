@@ -246,7 +246,7 @@ void run(ge::lab::Lab& lab) {
       m.open("switches.effects");
       m.input({});
       int pack = 0;
-      for (const char* id : {"muzzles", "bubbles"}) {
+      for (const char* id : {"r_muzzleflash_smoke", "r_bubbles"}) {
         m.focus(id);
         MenuInput accept;
         accept.accept = true;
@@ -257,7 +257,7 @@ void run(ge::lab::Lab& lab) {
                  "check apply_menu_event in plugins/classicenhance/menu.cpp. Skill: "
                  "classicenhance.");
       }
-      m.focus("flames");
+      m.focus("r_flames");
       shoot("effects", "THE EFFECTS' SWITCHES",
             "One group's page: a toggle a switch, MUZZLE FIRE and BUBBLES turned off through the "
             "menu (their cvars read 0), then every switch of the group on or off and the "
