@@ -1839,8 +1839,8 @@ player opens on it; F4 (`warmup`) puts him on the map in the warmup, where the o
 frags are scored, and F4 again (`sitout`) takes him back. On the map only a banner is left (the
 phase, how many are ready, F1 and F4) and the countdown's seconds. The match needs at least
 `sv_minplayers` seated (2; a bot counts), and starting it restarts the map, which resets every
-frag the warmup scored and puts every seat on the map. `sv_lobby 0` starts the match with the
-map, as before. On the dedicated server `sv_countdown` sets the countdown's seconds (5) and
+frag the warmup scored and puts every seat on the map. `sv_lobby 0`, the default, starts the match
+with the map; `sv_lobby 1` opens the lobby. On the dedicated server `sv_countdown` sets the countdown's seconds (5) and
 `sv_intermission` keeps the scores up that many seconds after the mod ends a match, before the
 next map (0, none: the mod's own end alone). When the player's packs carry the classic menu's pictures, the lobby is drawn in
 them (`menu/lobby_screen.hpp`): the screen and the banner in the menu's text boxes, the words in

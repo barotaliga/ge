@@ -530,10 +530,14 @@ std::vector<Row> table() {
        .kind = Kind::banner,
        .anchor = Anchor::top,
        .y = 0.12,
+       .scale = 0.5,
        .help = "the centre message"};
+  // Half the banners' size and no plate: a level's words over the view, the world seen round them.
+  e.banner_plate = false;
   e.under_corners = true;
   put(centre, e, kAll & ~kClassic);
-  // The classic look's: 35% down the screen, as the classic games print it.
+  // The classic look's: 35% down the screen, as the classic games print it (the same size, no
+  // plate).
   e.id = "classic_centre";
   e.y = 0.35;
   put(classic_centre, e, kClassic);
@@ -1365,6 +1369,11 @@ float status_lift(const Hud& hud, int height) {
   float top = bar.drawn.y;
   if (L[ibar].shown) top = std::min(top, L[ibar].drawn.y);
   return std::clamp((static_cast<float>(height) - top) / static_cast<float>(height), 0.0f, 1.0f);
+}
+
+float status_bar_unit(const Hud& hud) {
+  const gh::Element& bar = hud.layout[sbar];
+  return hud.sbar != 0 && bar.shown ? bar.drawn_unit : 0;
 }
 
 double view_over_bars(Hud& hud, int height) {

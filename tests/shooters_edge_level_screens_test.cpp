@@ -154,6 +154,19 @@ TEST(the_solo_scorebar_takes_the_status_bars_place) {
   CHECK(wide.size() == 1);
   CHECK_MSG(wide[0].y + wide[0].h == 720, std::to_string(wide[0].y));
   CHECK(wide[0].x == 160 && wide[0].w == 960);
+  // At the status bar's own size where the HUD drew it smaller than the window allows
+  // (2560 x 1080: the window fits 5, the bar was drawn at 4), so the strip covers the bar exactly.
+  dl.begin(2560, 1080);
+  mn::draw_solo_scorebar(dl, art, 2560, 1080, "x", {}, 4);
+  const std::vector<ui::Rect> at_bar = boxes_of(dl, art.find("scorebar"));
+  CHECK(at_bar.size() == 1 && at_bar[0].w == 1280 && at_bar[0].x == 640);
+  CHECK(at_bar[0].y + at_bar[0].h == 1080);
+  // The player's own `scores_scale` still wins.
+  mn::ClassicArt sized = fixture_art();
+  sized.scores_scale = 2;
+  dl.begin(2560, 1080);
+  mn::draw_solo_scorebar(dl, sized, 2560, 1080, "x", {}, 4);
+  CHECK(boxes_of(dl, sized.find("scorebar"))[0].w == 640);
 }
 
 TEST(the_level_stats_are_the_intermissions_figures_under_the_maps_title) {

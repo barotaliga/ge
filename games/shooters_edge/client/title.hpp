@@ -23,6 +23,7 @@
 #include "gpu/device.hpp"
 #include "render/view.hpp"
 #include "shooters_edge/app/look.hpp"
+#include "shooters_edge/client/title_state.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/menu/classic_console.hpp"
 #include "ui/draw.hpp"
