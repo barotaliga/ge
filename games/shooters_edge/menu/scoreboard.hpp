@@ -83,8 +83,9 @@ void draw_scoreboard(ge::ui::DrawList& dl, const ClassicArt& art, int width, int
 // The teams' board, then the players' (the players' alone without teamplay).
 void draw_team_scoreboard(ge::ui::DrawList& dl, const ClassicArt& art, int width, int height,
                           const Scoreboard& b, BoardView& view);
-// The scorebar in the status bar's place, with the map's clock.
+// The scorebar in the status bar's place, with the map's clock (`bar_unit` as
+// `draw_solo_scorebar`'s).
 void draw_scorebar(ge::ui::DrawList& dl, const ClassicArt& art, int width, int height,
-                   const Scoreboard& b);
+                   const Scoreboard& b, float bar_unit = 0);
 
 }  // namespace shooters_edge::menu

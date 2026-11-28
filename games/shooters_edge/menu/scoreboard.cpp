@@ -192,9 +192,10 @@ void draw_team_scoreboard(ui::DrawList& dl, const ClassicArt& art, int width, in
 }
 
 void draw_scorebar(ui::DrawList& dl, const ClassicArt& art, int width, int height,
-                   const Scoreboard& b) {
+                   const Scoreboard& b, float bar_unit) {
   if (art.glyphs.empty()) return;  // the modern board's header carries the clock
-  const ClassicLayout l = classic_screen_on_foot(width, height, art.scores_scale);
+  const ClassicLayout l =
+      classic_screen_on_foot(width, height, art.scores_scale > 0 ? art.scores_scale : bar_unit);
   const ClassicPen pen{dl, art, l};
   const ClassicType type{pen, !art.glyphs.empty()};
   if (const ui::Image* bar = art.find("scorebar"))
