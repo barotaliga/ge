@@ -329,7 +329,7 @@ TEST(classic_game_each_game_s_names_for_the_server_s_settings) {
   // Every game name is a synonym, none a setting of its own: the two never disagree.
   for (const ge::console::Synonym& n : con.cvars().synonyms())
     CHECK_MSG(n.target != nullptr && n.target->name != n.name, n.name);
-  CHECK(con.cvars().synonyms().size() == 46);  // sv_port among them (server.cpp)
+  CHECK(con.cvars().synonyms().size() == 54);  // sv_port among them (server.cpp); qtv_ the relay's
   Server s;                                    // a classic map leaves Quake II's dmflags alone
   CHECK_MSG(server_open(s, se::qw_game(), c, nullptr, nullptr, error), error);
 }
