@@ -10,7 +10,7 @@
 // | Space, K | `demo_pause` | pause or play |
 // | Right, L | `demo_skip 15` | forward `demo_skip_forward` s (15) |
 // | Left, J | `demo_skip -5` | back `demo_skip_back` s (5) |
-// | Up / Down | `cl_demospeed <x>` | faster / slower along `kDemoSpeeds` (0.25 .. 8); 0..20 by hand
+// | Up / Down | `demo_speed <x>` | faster / slower along `kDemoSpeeds` (0.25 .. 8); 0..20 by hand
 // | | Page Down / Page Up, N / P | `demo_next`, `demo_prev` | the next / last highlight's window |
 // | Home, End | `demo_seek <s>` | the start / a second before the end; any time by hand ("1:23") |
 // | the bar | | a press on the track drags the playhead, the release seeks; the button plays or
@@ -18,10 +18,10 @@
 // | | `demo_lerp 0|1` | drawn between the demo's frames (1, demo_lerp.hpp) or each as read |
 // | | `demo_bar 0|1|2` | the bar: hidden, shown a while after the pointer moves or a key (1),
 // always |
-// | | `cl_democlock 0|1|2` | a clock: none, the time since the demo began, the recording's own
-// clock (`cl_democlock_x`, `cl_democlock_y` place it) |
-// | | `cl_demowait 0|1` | at the end the demo ends, or holds paused on its last frame |
-// | | `cl_startupdemo <demo>` | played once at start-up, in place of the title's recordings, when
+// | | `demo_clock 0|1|2` | a clock: none, the time since the demo began, the recording's own
+// clock (`demo_clock_x`, `demo_clock_y` place it) |
+// | | `demo_wait 0|1` | at the end the demo ends, or holds paused on its last frame |
+// | | `demo_startup <demo>` | played once at start-up, in place of the title's recordings, when
 // no map, demo or server was asked for |
 // | | `cam_thirdperson 0|1`, `cam_dist <units>` | the player watched seen from `cam_dist` behind |
 // | +forward, +back (W, S) | `cam_zoomaccel`, `cam_zoomspeed` | in third person, the camera in or
@@ -44,15 +44,15 @@
 //
 // ge:summary A demo watched like a video: seek bar with highlight markers, pause, speed, skips,
 // ge:summary next and previous highlight, the console's demo commands
-// ge:keywords demo playback playdemo play-bar seek scrub pause resume speed cl_demospeed skip
+// ge:keywords demo playback playdemo play-bar seek scrub pause resume speed demo_speed skip
 // ge:keywords demo_skip demo_skip_forward demo_skip_back demo_next demo_prev demo_seek
 // ge:keywords demo_pause demo_highlights demo_bar demo_track highlights markers video-player
 // ge:keywords scr_demobar demo-bar-percent
-// ge:keywords add_demo_commands timedemo playdemo demo_lerp cl_democlock demo-clock cl_demowait
-// ge:keywords cl_startupdemo startup-demo cam_thirdperson cam_dist demo_jump_end cam_autotrack
+// ge:keywords add_demo_commands timedemo playdemo demo_lerp demo_clock demo-clock demo_wait
+// ge:keywords demo_startup startup-demo cam_thirdperson cam_dist demo_jump_end cam_autotrack
 // ge:keywords autotrack cam_hightrack top-fragger demo_jump_skip_messages cam_lockpos
-// ge:keywords cam_zoomaccel cam_zoomspeed third-person-zoom mvd_info demo_playlist_track_name
-// ge:keywords demo_benchmarkdumps mvd_status
+// ge:keywords cam_zoomaccel cam_zoomspeed third-person-zoom demo_info demo_playlist_track_name
+// ge:keywords demo_benchmarkdumps demo_status
 // ge:skill shooter replay ui
 // ge:test tests/shooters_edge_demo_highlights_test.cpp
 #pragma once
@@ -69,7 +69,7 @@
 #include "shooter/demo_transport.hpp"
 #include "shooters_edge/client/demo_autotrack.hpp"
 #include "shooters_edge/client/demo_scan.hpp"
-#include "shooters_edge/client/mvd_status.hpp"
+#include "shooters_edge/client/demo_status.hpp"
 #include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/client/record_cvars.hpp"
 #include "shooters_edge/client/timedemo.hpp"
@@ -101,12 +101,12 @@ struct DemoPlayback : ge::shooter::DemoTransport {
   double shown_until = 0;                // the app's clock, s
   float bar_bottom_px = 0;               // the bar sits this far up, over the HUD (`hud_inset`)
   bool list_ask = false;
-  // The demo clock (`cl_democlock`): 0 none, 1 the time since the demo began, 2 the recording's
-  // own clock; at `cl_democlock_x` cells from the left (from the right when negative) and
-  // `cl_democlock_y` from the top (up from the HUD's top when negative), a cell a line's height.
+  // The demo clock (`demo_clock`): 0 none, 1 the time since the demo began, 2 the recording's
+  // own clock; at `demo_clock_x` cells from the left (from the right when negative) and
+  // `demo_clock_y` from the top (up from the HUD's top when negative), a cell a line's height.
   int clock = 0, clock_x = 0, clock_y = -2;
-  int hold_end = 0;      // `cl_demowait`: at the end, paused on the last frame rather than ended
-  std::string startup;   // `cl_startupdemo`: played once at start-up when nothing else is asked
+  int hold_end = 0;      // `demo_wait`: at the end, paused on the last frame rather than ended
+  std::string startup;   // `demo_startup`: played once at start-up when nothing else is asked
   int third_person = 0;  // `cam_thirdperson`: the watched player seen from behind
   float behind = 100;    // `cam_dist`: how far behind, units
   float side = 0;        // `cam_side`: how far to the player's left, units (negative: right)
@@ -116,13 +116,14 @@ struct DemoPlayback : ge::shooter::DemoTransport {
   float zoom_speed = 0;                     // the zoom's speed now, units/s
   ge::console::Cvar* dist_cvar = nullptr;   // `cam_dist`, written when a zoom ends
   ge::console::Cvars* cvars = nullptr;
-  // The table of every player (mvd_info.hpp): `mvd_info`, `mvd_info_setup`, its header and place.
+  // The table of every player (demo_info.hpp): `demo_info`, `demo_info_setup`, its header and
+  // place.
   int info = 0, info_header = 0;
   std::string info_setup;
   float info_x = 0, info_y = 0;
-  int status = 0;  // `mvd_status`: the watched player's record (mvd_status.hpp)
+  int status = 0;  // `demo_status`: the watched player's record (demo_status.hpp)
   float status_x = 0, status_y = 0;
-  MvdStatus watched;       // gathered as the demo plays
+  DemoStatus watched;      // gathered as the demo plays
   std::string track_name;  // `demo_playlist_track_name`: picked at a multiview demo's start
   bool track_name_done = false;
   int bench_dumps = 1;  // `demo_benchmarkdumps`: each timedemo's result kept in timedemo.log

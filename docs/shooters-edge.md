@@ -523,7 +523,7 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/Games/classic --size=2
 `playdemo <demo>` in the console (`-playdemo <demo>` on the command line, which quits when the
 demo ends) plays a recorded game **at its own pace**: vsync on, nothing timed, each drawn frame
 moving the demo's clock on by the frame's wall time (at most a tenth of a second, so a stall
-slows the demo instead of skipping it). `cl_demospeed <x>` sets the speed (1 by default, up to
+slows the demo instead of skipping it). `demo_speed <x>` sets the speed (1 by default, up to
 20; 0 pauses). ESCAPE pauses it and opens the main menu with the paused demo drawn behind it;
 ESCAPE out of the menu plays on (a demo paused by hand stays paused), and whatever the menu or the
 console starts there (a map, a save, a server, another demo, another game folder) stops it. The
@@ -554,7 +554,7 @@ the HUD's centre for two seconds. A seek plays nothing of what it skipped.
 
 ```sh
 build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/Games/classic \
-    -playdemo ~/Downloads/match.mvd.gz +demo_track 2 +cl_demospeed 2
+    -playdemo ~/Downloads/match.mvd.gz +demo_track 2 +demo_speed 2
 ```
 
 (The `+` words go last: everything from the first `+` on is the console's.)
@@ -571,7 +571,7 @@ a marker names it.
 | Space, K, the bar's button | `demo_pause` | pause or play |
 | Right, L | `demo_skip 15` | forward `demo_skip_forward` seconds (15) |
 | Left, J | `demo_skip -5` | back `demo_skip_back` seconds (5) |
-| Up, Down | `cl_demospeed <x>` | faster or slower: 0.25, 0.5, 1, 2, 4, 8 (any 0..20 by hand) |
+| Up, Down | `demo_speed <x>` | faster or slower: 0.25, 0.5, 1, 2, 4, 8 (any 0..20 by hand) |
 | Page Down, N / Page Up, P | `demo_next`, `demo_prev` | the next or last highlight (a few seconds before it) |
 | Home, End | | the start, the end |
 | | `demo_highlights [all]` | the tracked player's highlights (or everyone's) in the console |
@@ -633,9 +633,9 @@ QuakeWorld server that sends the weapon's state (our server always does; the dem
 0x80), the window predicts its own weapon (`net/qw_weapon.hpp`, Quake's rules in
 `classic/weapon_predict.hpp`): the shot is heard, the hand fires and the bar's ammunition counts
 down when the button goes down instead of a round trip later, the weapon switched by a key shows
-at once, and each server frame corrects the prediction. `cl_nopred_weapon 1` turns it off,
-`cl_predict_weaponsound` chooses which weapons' sounds are played ahead (0 none, 1 all, above 1 a
-mask of those left to the server), `cl_predict_buffer` how many commands behind the newest the
+at once, and each server frame corrects the prediction. `cl_predict_weapon 0` turns it off,
+`cl_predict_weapon_sound` chooses which weapons' sounds are played ahead (0 none, 1 all, above 1 a
+mask of those left to the server), `cl_predict_weapon_buffer` how many commands behind the newest the
 weapon is shown, `cl_pext_weaponprediction 0` stops asking for the state. `make lab
 LAB=se-weapon-predict` measures the press to the first shot heard, off and on. On a Quake II server, any server, the window predicts the same way from the gun the frames show (`net/q2_weapon.hpp`: the shot's flash heard, the gun's frame and the ammunition drawn at the press) under the same three settings; `make lab LAB=se-q2-weapon-predict` measures it. Through a teleporter (or at
 a spawn) the server turns the player with a `setangle` in his next datagram; under the high-lag
@@ -715,16 +715,16 @@ and the flags `--resolution`, `--fps` and `--codec` win over the cvars a video.c
 
 | cvar | default | what |
 | --- | --- | --- |
-| `demovideo_size` | `1080p` | the picture: `WxH` or 480p, 720p, 1080p, 1440p, 4k |
-| `demovideo_fps` | `60` | pictures a second |
-| `demovideo_codec` | `auto` | auto, h264, hevc, av1, none |
-| `demovideo_text` | `1` | the words in the upper left |
-| `demovideo_messages` | `1` | the chat, the notify lines and the centre prints |
-| `demovideo_hud` | `1` | the status bar |
+| `demo_video_size` | `1080p` | the picture: `WxH` or 480p, 720p, 1080p, 1440p, 4k |
+| `demo_video_fps` | `60` | pictures a second |
+| `demo_video_codec` | `auto` | auto, h264, hevc, av1, none |
+| `demo_video_text` | `1` | the words in the upper left |
+| `demo_video_messages` | `1` | the chat, the notify lines and the centre prints |
+| `demo_video_hud` | `1` | the status bar |
 
 ```
 // ~/Games/classic/id1/video.cfg: 1440p at 60, more bloom, the map's own sky
-demovideo_size 1440p
+demo_video_size 1440p
 r_bloom 0.45
 ce_skies 0
 ```
@@ -2234,7 +2234,7 @@ wiring), so it works in the window's own match and on any server joined.
 | Cvar | Default | What it does |
 | --- | --- | --- |
 | `cl_weapongroups` | 0 | 1: a number key whose group is set picks from it |
-| `cl_weapongroup1` .. `cl_weapongroup9` | empty | the key's weapons, best first, by weapon key; empty: the game's own group; `0`: no group (the key picks its own weapon) |
+| `cl_weapongroups_1` .. `cl_weapongroups_9` | empty | the key's weapons, best first, by weapon key; empty: the game's own group; `0`: no group (the key picks its own weapon) |
 
 Quake's groups are 1 `7 6` (the rocket launcher, then the grenade launcher), 2 `8` (the
 beam gun), 3 `3 2` (the shotguns), 4 `5 4` (the nailguns), 5 `1` (the melee weapon); keys 6 to 8

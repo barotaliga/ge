@@ -26,21 +26,21 @@
 // solids (its brush models, `remote_world`, the movers where the last frame put them, the other
 // players' boxes), with the move settings serverdata carried. A prediction the next frame proves
 // wrong by 4 to 64 units is not snapped but folded into a correction that decays (`Smoothing`).
-// The drawn eye and the player's own place are the prediction; `cl_nopred 1` draws the server's.
+// The drawn eye and the player's own place are the prediction; `cl_predict 0` draws the server's.
 // THE EASY JUMP: with `cl_speedjump 1` when joining, the user info says so (the server, its admins
 // and the players see the help is on), and the client strafes for the player on every server
 // (shooter/speedjump_assist.hpp) off its newest prediction: at the share the server granted him
 // alone (his own `*speedjump`, net/qw_admin.hpp), else at the server's `pm_speedjump` where
 // its server info states one (ours always do; 0 turns it off), else at `kStockShare` of the best
 // strafe's gain. The drawn view turns by `Remote::speedjump_view` of the swing
-// (`cl_speedjump_view`). It needs `cl_nopred 0`. Changed later, `cl_speedjump` acts next join.
+// (`cl_speedjump_view`). It needs `cl_predict 1`. Changed later, `cl_speedjump` acts next join.
 //
 // THE OTHER PLAYERS are run forward from their newest record (plugins/shooter/predict.hpp's
 // `predict_other`) to the drawn time (the window's clock less the newest move's round trip plus
 // 0.02 s), their last command run for the difference (at most 255 ms) over the level's solids, so
 // they move every window frame; `cl_predict_players 0` draws them where the last frame put them.
 // THE OTHER ENTITIES (missiles, movers, gibs) are drawn between the last two frames read
-// (`cl_nolerp 1`: the newest's places), at the newest place when absent from the older frame,
+// (`cl_lerp 0`: the newest's places), at the newest place when absent from the older frame,
 // their model changed or moved more than `kLerpMost` units (a teleport, a respawn).
 //
 // VOICE (`cl_voip 1` when joining): the client asks for voice; the voices the server routes to the
@@ -51,9 +51,9 @@
 // ge:summary The window joined to a server: the QuakeWorld client driven by hands, drawn as a demo
 // ge:keywords remote-client connect disconnect join-server qw-client live-demo network-play
 // ge:keywords remote_connect remote_step remote_disconnect setangle tick-clock reconnect
-// ge:keywords remote_hands add_remote_commands netstatus prediction predict cl_nopred
+// ge:keywords remote_hands add_remote_commands netstatus prediction predict cl_predict
 // ge:keywords remote_world smoothing replayed predict_other other-players cl_predict_players
-// ge:keywords interpolation lerp cl_nolerp entity-lerp draw-clock round-trip
+// ge:keywords interpolation lerp cl_lerp entity-lerp draw-clock round-trip
 // ge:keywords cl_speedjump pm_speedjump easy-jump assisted_command kstockshare
 // ge:keywords voice voice-chat cl_voip push-to-talk microphone remote_mic autologin accountkey
 // ge:keywords client-presence invites q2-join remote_command cl_physfps move-rate
@@ -310,11 +310,11 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   bool active = false;
   bool left = false;  // a server was left (dropped or let go) since the window last took this
   ClientStage said = ClientStage::challenge;  // the stage last reported
-  bool nopred = false;                        // cl_nopred: draw the server's place
+  bool predict = true;                        // cl_predict: 0 draws the server's place
   bool predicted = false;                     // the last step drew a prediction
   bool predict_players = true;                // cl_predict_players: the other players run ahead
-  bool nolerp = false;                        // cl_nolerp: entities at the newest frame's places
-  bool solid_players = true;                  // cl_solid_players: others block the prediction
+  bool lerp = true;                           // cl_lerp: 0 puts entities at the newest frame's
+  bool solid_players = true;                  // cl_predict_solid: others block the prediction
   bool voip = true;                           // cl_voip: ask for voice when joining
   bool kept = false;
   // cl_physfps, cl_physfps_spectator: the moves a second asked for (qw_client.hpp's
@@ -445,7 +445,7 @@ bool remote_talking(const Remote& r);
 bool remote_lobby(Remote& r, const std::string& line);
 
 // `connect <host>[:port]`, `disconnect`, `reconnect` (the last server again), `netstatus`, the
-// `+voip` button (talk while held) and the `cl_nopred`, `cl_predict_players`, `cl_nolerp` and
+// `+voip` button (talk while held) and the `cl_predict`, `cl_predict_players`, `cl_lerp` and
 // `cl_voip` cvars; the player's `name`, `topcolor`, `bottomcolor` and `cl_speedjump` cvars are read
 // when a connect is made.
 void add_remote_commands(ge::console::Console& con, Remote& r);

@@ -859,12 +859,13 @@ std::string short_name(const con::Console& c) {
 }
 
 // cl_floodprot: false when the line may go, else true (and nothing is kept). At most
-// cl_fp_messages lines (10 at most) in any cl_fp_persecond seconds, a little slack on the window.
+// cl_floodprot_messages lines (10 at most) in any cl_floodprot_persecond seconds, a little slack on
+// the window.
 bool flooding(const con::Console& c, TeamChat& chat) {
   const double now =
       std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-  const int most = std::min(static_cast<int>(number(c, "cl_fp_messages")), 10);
-  const double window = number(c, "cl_fp_persecond");
+  const int most = std::min(static_cast<int>(number(c, "cl_floodprot_messages")), 10);
+  const double window = number(c, "cl_floodprot_persecond");
   if (number(c, "cl_floodprot") > 0 && most > 0 && window > 0) {
     const double nth = chat.sent_at[static_cast<size_t>((chat.sent_next + 10 - most) % 10)];
     if (now - nth < 1.02 * window) return true;
@@ -950,8 +951,9 @@ void add_team_chat(con::Console& c, TeamChat& chat) {
   for (const auto& [name, fallback, help] :
        {std::tuple<const char*, const char*, const char*>{
             "cl_floodprot", "0", "1: you are kept from sending more chat than a server allows"},
-        {"cl_fp_messages", "4", "chat lines you may send in cl_fp_persecond seconds (at most 10)"},
-        {"cl_fp_persecond", "4", "the seconds cl_fp_messages counts over"}})
+        {"cl_floodprot_messages", "4",
+         "chat lines you may send in cl_floodprot_persecond seconds (at most 10)"},
+        {"cl_floodprot_persecond", "4", "the seconds cl_floodprot_messages counts over"}})
     v.add({.name = name,
            .fallback = fallback,
            .flags = con::kArchive,

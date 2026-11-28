@@ -425,7 +425,7 @@ constexpr Entry kQ2[] = {
     toggle("downloads", "allow_download_sounds", "sounds"),
     toggle("downloads", "allow_download_textures", "textures"),
     toggle("downloads", "allow_download_pics", "pics"),
-    toggle("downloads", "cl_http_downloads", "HTTP downloads"),
+    toggle("downloads", "cl_http", "HTTP downloads"),
     back("downloads"),
 
     // The in-game page ESCAPE opens in a level.

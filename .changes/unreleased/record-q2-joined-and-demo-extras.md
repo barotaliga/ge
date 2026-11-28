@@ -7,4 +7,4 @@ title: Record a Quake II server you joined, keep each match's console log, and a
 
 Each match followed on its own now keeps the console's lines from its start to its end: `match_auto_logconsole 2` saves them beside the recording as `<match name>_NNN.log`, 1 (the default) keeps them for `match_save`, 0 turns it off.
 
-`cl_democlock 1` shows the time since the demo began over a demo you watch, 2 the recording's own clock; `cl_democlock_x` and `cl_democlock_y` move it. `cl_demowait 1` holds a demo paused on its last frame instead of ending it.
+`demo_clock 1` shows the time since the demo began over a demo you watch, 2 the recording's own clock; `demo_clock_x` and `demo_clock_y` move it. `demo_wait 1` holds a demo paused on its last frame instead of ending it.
