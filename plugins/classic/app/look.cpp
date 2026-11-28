@@ -1,6 +1,7 @@
 // ge:summary A shooter's looks: the picture's cvars with a game's defaults, the switch's options
 // and the palette grade
-// ge:keywords look classic modern palette grade quantize r_look r_fx_lights r_fx_glow r_bloom_strength
+// ge:keywords look classic modern palette grade quantize r_look r_fx_lights r_fx_glow
+// ge:keywords r_bloom_strength
 // ge:keywords r_farland r_farland_warm far-land r_bubbles_share bubbles r_water_specks
 // ge:keywords v_damagecshift_frac damage-frame
 // ge:keywords r_skyfog fog-command map-fog r_wateralpha r_slimealpha r_lavaalpha r_telealpha

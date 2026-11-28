@@ -29,8 +29,10 @@
 //
 // ge:summary A shooter's classic and modern looks: the picture's cvars with a game's defaults, the
 // world's options, the post's, the palette grade
-// ge:keywords look classic modern r_look r_fx_lights r_fx_glow r_bloom_strength r_lava_glow ce-switches
-// ge:keywords stops quality-stop r_shadows_live_quality r_water_quality r_skies_quality custom_stops
+// ge:keywords look classic modern r_look r_fx_lights r_fx_glow r_bloom_strength r_lava_glow
+// ge:keywords ce-switches
+// ge:keywords stops quality-stop r_shadows_live_quality r_water_quality r_skies_quality
+// ge:keywords custom_stops
 // r_slime_glow cvars palette grade quantize gamma brightness gamma_grade
 // crisp bloom shooter picture picture-settings game-defaults r_waterwarp water-wobble
 // r_particles_scale

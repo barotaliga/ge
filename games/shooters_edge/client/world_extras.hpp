@@ -26,7 +26,7 @@
 // is in it when the map says so (the leaf at the eye), at any depth and in a flooded passage beyond
 // the top.
 //
-// ge:summary The modern look's water, lava, slime, flames and weather in the window, by classic-enhance switch
+// ge:summary The modern look's water, lava, slime, flames and weather in the window, by switch
 // ge:keywords world-extras water lava slime liquids flames torches weather rain snow precip
 // ge:keywords underwater warped-liquids planar-mirror bsp-views pool-wind
 // ge:keywords wade_extras wading r_wade plunge splash fireball lava-ball

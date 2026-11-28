@@ -24,8 +24,7 @@
 //   blood red, what the armour took a duller amber), in a match off the health lost.
 //
 // - THE HELD WEAPON'S FIRE: each shot's flame and sparks, no smoke, from the barrel in the
-//   world (app/muzzle.hpp, each weapon's row at the size its gun is drawn), under
-//   r_muzzleflash_smoke.
+//   world (app/muzzle.hpp, each weapon's row at its gun's size), under r_muzzleflash_smoke.
 //
 // THE GAME'S FILES' EFFECTS (engine/particles/effect.hpp, `FxState::book`): an effect a file
 // `particles/<any>.fx` in the game's files defines by one of these names is thrown in place of

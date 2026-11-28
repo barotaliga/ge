@@ -53,7 +53,7 @@
 // ge:summary The main menu over the game: ESCAPE, the presses, the classic or modern look, enhance
 // ge:keywords menu main-menu escape togglemenu menu_look classic modern look overlay pointer
 // ge:keywords classic-enhance enhance job switches help-pages window shooters-edge press_key
-// ge:keywords waiting-key rebind customize-controls load-game take_load enhance_game fs_enhance_auto
+// ge:keywords waiting-key rebind controls load-game take_load enhance_game fs_enhance_auto
 // ge:keywords background-enhance take_ended screenshots gallery menu_screenshots set_screenshots
 // ge:keywords server-browser join-a-game menu_servers servers demos menu_demos take_demo recipe
 // ge:keywords select-game menu_games take_game games-page menu-sound menu-cue take_cue click
