@@ -427,7 +427,7 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
        "How much a player may chat before being silenced for a while.", CvarKind::text, -kAny, kAny,
        "N N N: N lines in any S seconds, else silent for T seconds (\"10 1 1\" the default)",
        &c.floodprot);
-  bind("sv_floodprotmsg", flood_msg, cn::kServer, "What a player who floods the chat is told.",
+  bind("sv_floodprot_msg", flood_msg, cn::kServer, "What a player who floods the chat is told.",
        CvarKind::text, -kAny, kAny,
        "\"\": how long the silence lasts (the default); TEXT: that message instead",
        &c.floodprot_msg);
@@ -454,13 +454,13 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
   const std::string timeouts = std::to_string(c.timeouts);
   const std::string timeout_length = core::num::to_string(c.timeout_length_s);
   const std::string timeout_resume = core::num::to_string(c.timeout_resume_s);
-  bind("sv_timeouts", timeouts, cn::kServer,
+  bind("sv_pauses", timeouts, cn::kServer,
        "How many timeouts each team, or each player without teams, may call in a map.",
        CvarKind::integer, 0, 10, "0: none; 1..10: that many (1 the default)", &c.timeouts);
-  bind("sv_timeoutlength", timeout_length, cn::kServer,
+  bind("sv_pauses_length", timeout_length, cn::kServer,
        "How long a timeout stops the game, in seconds.", CvarKind::number, 10, 600,
        "10..600: that many seconds (60 the default)", &c.timeout_length_s);
-  bind("sv_timeoutresume", timeout_resume, cn::kServer,
+  bind("sv_pauses_resume", timeout_resume, cn::kServer,
        "The count from a timeout's end back to play, in seconds.", CvarKind::number, 0, 30,
        "0: play at once; 1..30: that many seconds (5 the default)", &c.timeout_resume_s);
   // The logins (login.hpp).
@@ -477,15 +477,15 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
        "0: nobody is asked, a login still counts (the default); 1: players must log in, "
        "spectators may watch as guests; 2: everyone must",
        &c.login.login);
-  bind("sv_logintime", login_time, cn::kServer,
+  bind("sv_login_time", login_time, cn::kServer,
        "How long a player who must log in has to do it, in seconds.", CvarKind::number, 10, 3600,
        "10..3600: that many seconds", &c.login.time_s);
-  bind("sv_loginname", login_name, cn::kServer,
+  bind("sv_login_name", login_name, cn::kServer,
        "Whether a logged-in player is shown by the account's name.", CvarKind::integer, 0, 1,
        "0: by the name the player picks; 1: by the account's, and renaming is refused (the "
        "default)",
        &c.login.name);
-  bind("sv_loginwelcome", welcome, cn::kServer,
+  bind("sv_login_welcome", welcome, cn::kServer,
        "A line shown before the login prompt, such as where to get a login code.", CvarKind::text,
        -kAny, kAny, "\"\": none (the default); TEXT: that line", &c.login.welcome);
   bind("sv_accountmaster", master, latched,

@@ -38,7 +38,7 @@ TEST(the_cvars_are_registered_with_their_tiers_and_write_the_values) {
   ba::WeatherCvars c;
   ba::add_weather_cvars(cvars, c);
   for (const char* name :
-       {"sv_weather", "sv_precip", "sv_rain", "sv_wind", "sv_winddir", "sv_gust", "r_precip",
+       {"sv_weather", "sv_precip", "sv_rain", "sv_wind", "sv_wind_dir", "sv_gust", "r_precip",
         "r_precip_density", "r_splashes", "r_wet", "r_snowcover", "r_lightning"}) {
     CHECK(cvars.find(name) != nullptr);
   }

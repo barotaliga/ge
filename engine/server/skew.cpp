@@ -1,7 +1,7 @@
 // A client's asked move time against real time (skew.hpp states the rule).
 //
-// ge:summary sv_speedwarn, sv_speedkick: the count, the check, the settings read
-// ge:keywords sv_speedwindow sv_speedwarn sv_speedkick time-skew skew_packet skew_check
+// ge:summary sv_speedcheck_warn, sv_speedcheck_kick: the count, the check, the settings read
+// ge:keywords sv_speedcheck_window sv_speedcheck_warn sv_speedcheck_kick time-skew skew_packet skew_check
 // ge:skill net
 // ge:test tests/server_skew_test.cpp
 #include "server/skew.hpp"
@@ -34,9 +34,9 @@ bool number(const ServerConfig& c, const char* name, double least, double most, 
 
 bool skew_settings(const ServerConfig& c, SkewRule& out, std::string& error) {
   SkewRule r = out;
-  if (!number(c, "sv_speedwindow", 1, 600, r.window_s, error) ||
-      !number(c, "sv_speedwarn", 0, 100, r.warn, error) ||
-      !number(c, "sv_speedkick", 0, 100, r.kick, error))
+  if (!number(c, "sv_speedcheck_window", 1, 600, r.window_s, error) ||
+      !number(c, "sv_speedcheck_warn", 0, 100, r.warn, error) ||
+      !number(c, "sv_speedcheck_kick", 0, 100, r.kick, error))
     return false;
   out = r;
   return true;

@@ -29,7 +29,7 @@
 //
 // ge:summary The stream port for QuakeWorld relays: handshake, auth, per-relay stream, chat
 // ge:keywords qtv stream-port broadcaster relay handshake qtvsv begin auth challenge sha3-512
-// ge:keywords up-message say_game qul viewers catch-up qtv_streamport qtv_password qtv_maxstreams
+// ge:keywords up-message say_game qul viewers catch-up tv_streamport tv_password tv_maxstreams
 // ge:keywords qtv_accept
 // ge:skill net shooter
 // ge:test tests/shooters_edge_qw_qtv_test.cpp
@@ -99,12 +99,12 @@ QtvParse qtv_next_up(const uint8_t* bytes, size_t size, std::string& command, si
 // ---- The server's port ----
 
 struct QtvConfig {
-  std::string password;                 // qtv_password (empty: no auth)
-  int max_streams = 1;                  // qtv_maxstreams (0 or less: no limit)
-  double pending_s = 5;                 // qtv_pendingtimeout: a handshake's time
-  double stream_timeout_s = 45;         // qtv_streamtimeout: no bytes taken for this long drops
+  std::string password;                 // tv_password (empty: no auth)
+  int max_streams = 1;                  // tv_maxstreams (0 or less: no limit)
+  double pending_s = 5;                 // tv_pendingtimeout: a handshake's time
+  double stream_timeout_s = 45;         // tv_streamtimeout: no bytes taken for this long drops
   size_t max_queue = size_t{16} << 20;  // qtv_stream_max_queue_size: bytes waiting, at most
-  bool say_enabled = false;             // qtv_sayenabled: a relay's say reaches the players too
+  bool say_enabled = false;             // tv_chat: a relay's say reaches the players too
 };
 
 enum class QtvState : uint8_t { pending, challenged, streaming };

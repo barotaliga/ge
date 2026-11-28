@@ -505,7 +505,7 @@ bool qtv_open(QtvPort& p, const gn::Address& bind, const QtvConfig& cfg, std::st
   p.cfg = cfg;
   if (!gn::tcp_listen(p.listener, bind, &error)) {
     error = "the stream port could not listen at " + gn::to_string(bind) + ": " + error +
-            "; pick another qtv_streamport or free that one";
+            "; pick another tv_streamport or free that one";
     return false;
   }
   return true;

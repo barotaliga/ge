@@ -368,18 +368,18 @@ TEST(a_relay_asking_for_deflate_gets_one_zlib_stream) {
   gn::tcp_close(relay);
 }
 
-// The relay's password is one setting every classic server shares: `qtv_password`, with
+// The relay's password is one setting every classic server shares: `tv_password`, with
 // Quake II's `sv_mvd_password` its spelling on this server's console.
 TEST(the_relay_password_is_qtv_password_and_sv_mvd_password_its_spelling) {
   const ge::server::ServerGame& g = cn::q2_game();
   bool rule = false, old_rule = false, spelling = false;
   for (int i = 0; i < g.rule_count; i++) {
-    rule = rule || std::string(g.rules[i].name) == "qtv_password";
+    rule = rule || std::string(g.rules[i].name) == "tv_password";
     old_rule = old_rule || std::string(g.rules[i].name) == "sv_mvd_password";
   }
   for (int i = 0; i < g.name_count; i++)
     spelling = spelling || (std::string(g.names[i].name) == "sv_mvd_password" &&
-                            std::string(g.names[i].setting) == "qtv_password");
+                            std::string(g.names[i].setting) == "tv_password");
   CHECK(rule && !old_rule && spelling);
 }
 

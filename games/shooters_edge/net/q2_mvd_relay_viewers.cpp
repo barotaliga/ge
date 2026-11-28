@@ -4,7 +4,7 @@
 //
 // ge:summary Quake II relay's viewers: the Waiting Room, views per viewer, the viewers' words
 // ge:keywords waiting-room channel-chooser follow chase autofollow observe inven invnext invuse
-// ge:keywords mvdadmin fwd say flood_msgs mvd_part_filter set-uf layout relay-chat
+// ge:keywords mvdadmin fwd say flood_msgs tv_partfilter set-uf layout relay-chat
 // ge:skill net shooter replay
 // ge:test tests/shooters_edge_q2_mvd_relay_test.cpp
 #include <algorithm>
@@ -351,14 +351,14 @@ void touch(const Q2Relay& r, uint64_t key, int chan, uint8_t& type, uint16_t& fl
   if (it == r.viewers.end()) return;
   const Q2RelayViewer& rec = it->second;
   if (rec.layout != Q2Layout::none || rec.target >= 0) stats[kStatLayouts] |= 1;
-  // mvd_stats_score: the frags shown are none, the channel's number, or the followed player's own.
+  // tv_statsscore: the frags shown are none, the channel's number, or the followed player's own.
   if (r.cfg.stats_score == 0)
     stats[kStatFrags] = 0;
   else if (r.cfg.stats_score == 1)
     stats[kStatFrags] = static_cast<int16_t>(chan);
 }
 
-// mvd_stats_hack: the stats whose bits are set seen from the spectator's, by a chaser.
+// tv_statshack: the stats whose bits are set seen from the spectator's, by a chaser.
 void stats_hack(const Q2Relay& r, int pov, int observer, const sv::Q2PlayerState& seen,
                 sv::Q2PlayerState& p) {
   if (pov == observer || r.cfg.stats_hack == 0) return;
@@ -366,7 +366,7 @@ void stats_hack(const Q2Relay& r, int pov, int observer, const sv::Q2PlayerState
     if ((r.cfg.stats_hack >> k) & 1u) p.stats[k] = seen.stats[k];
 }
 
-// mvd_filter_version: each `!version` in a chat line from the recorded server made `!versi0n`.
+// tv_filterversion: each `!version` in a chat line from the recorded server made `!versi0n`.
 void filter_version(const Q2Relay& r, int level, std::string& text) {
   if (!r.cfg.filter_version || level != kPrintChat) return;
   for (size_t at = text.find("!version"); at != std::string::npos;
@@ -960,7 +960,7 @@ void tell(Q2Relay& r, int chan, const std::string& text, int level) {
       if (Q2Viewer* q = viewer_of(r, rec)) print(*q, level, "[MVD] " + text + "\n");
 }
 
-// mvd_freeze_hack: the intermission begun or ended by the spectator's move (the header).
+// tv_freezehack: the intermission begun or ended by the spectator's move (the header).
 void intermission(Q2Relay& r, Q2Channel& c, bool new_level) {
   sv::Mvd2Level now;
   const bool have = level_of(c, now);

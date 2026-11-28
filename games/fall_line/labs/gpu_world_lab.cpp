@@ -38,7 +38,7 @@
 // (mountain/tarn/reservoir.hpp; the `reservoir` views look over it from its dam).
 //
 // --cfg runs console commands over Fall Line's cvars first (cfg/cvars.hpp), so a sky a server
-// picks (sv_weather, sv_snowfall, sv_fog, sv_wind, sv_winddir, sv_cover, sv_clouddensity,
+// picks (sv_weather, sv_snowfall, sv_fog, sv_wind, sv_wind_dir, sv_cover, sv_clouddensity,
 // sv_cloudheight, sv_cloudspeed, sv_hour, sv_skyrate), r_clouds and the lamps after dark
 // (r_lights, r_light_shadows: the piste's floodlights, the headlamps, app/lamps.hpp) are
 // photographed as the game draws them (sim/sky.hpp); beside each picture, the lights drawn, the

@@ -2392,7 +2392,7 @@ drain and dry by the wind and the sun). The picture reads the same numbers:
   lab).
 
 **The weather on a BSP map (M36e).** `plugins/brush/app/bsp_weather.hpp` turns thirteen cvars
-(`sv_weather`, `sv_precip`, `sv_rain`, `sv_wind`, `sv_winddir`, `sv_gust`, `sv_hour` the server's;
+(`sv_weather`, `sv_precip`, `sv_rain`, `sv_wind`, `sv_wind_dir`, `sv_gust`, `sv_hour` the server's;
 `r_precip`, `r_precip_density`, `r_splashes`, `r_wet`, `r_snowcover`, `r_lightning` the player's)
 into a frame's weather (`sv_hour`, 0 to 24, sets the sun where that hour of a summer's day puts it
 at 46 N, `bsp_sky.hpp`'s `at_hour`; past dusk the map's own classic night; -1 the map's own pick):
