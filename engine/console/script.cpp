@@ -8,6 +8,8 @@
 //       The condition is expanded when `if` runs; the branch runs (and is expanded) after it,
 //       before what followed.
 //   if (<expression>) then <commands> [else <commands>]     expr.hpp's language
+//   if <condition> [then] { <lines> } [else { <lines> } | else if ... | else <commands>]
+//       a block over several lines (lex.hpp); a bare condition's or variable's name is its value
 //   if_exists <cvar|alias|trigger|command> <name> <commands> [<else commands>]
 //   eval <expression>   set_eval <name> <expression>
 //   set_calc <name> <a> <op> <b>    op: + - * / % div (whole numbers) and or xor (bits) and the
@@ -27,7 +29,7 @@
 //   set_alias_str <cvar> <alias>   set_bind_str <cvar> <key>   hash <text>
 //   $qt a double quote, $sc a semicolon (inside an argument), $triggermatch
 //
-// ge:summary The console's scripting: if/else, if_exists, eval, set_calc, inc, cycle, triggers
+// ge:summary The console's scripting: if and its blocks, if_exists, eval, set_calc, inc, triggers
 // ge:keywords console script if else then set_calc calc arithmetic strlen substr strstr inc dec
 // ge:keywords if_exists eval set_eval div xor tobrown towhite pos regex
 // ge:keywords mul div toggle flip cycle msg_trigger trigger conditional compare isin isini eq ne
@@ -121,10 +123,127 @@ std::string condition_text(const std::string& raw) {
   return raw;
 }
 
+// A condition as `if` reads it: an expression when it starts with `(` (expr.hpp, with the
+// script's variables, conditions and functions), else the classic `a`, or `a op b`. False, the
+// fault said, when it cannot be tested.
+bool test(Console& c, const std::string& text, bool& yes) {
+  if (!text.empty() && text[0] == '(') {
+    ExprValue v;
+    std::string why;
+    if (!c.eval(c.expand_text(text), v, why)) {
+      c.error("if: " + why, "check the expression between ( and then");
+      return false;
+    }
+    yes = expr_truthy(v);
+    return true;
+  }
+  std::vector<std::string> cond;
+  for (const std::string& w : tokenize(text)) cond.push_back(c.expand_text(w));
+  if (cond.size() == 1) {
+    // A bare name of a condition or a variable is that; any other word its own truth.
+    std::string why;
+    ExprValue v;
+    if ((c.funcs().count(lower(cond[0])) != 0 || c.var(cond[0]) != nullptr) &&
+        !tokenize(text).empty() && tokenize(text)[0] == cond[0]) {
+      if (!c.eval(cond[0], v, why)) {
+        c.error("if: " + why, "check the condition " + lower(cond[0]));
+        return false;
+      }
+      yes = expr_truthy(v);
+      return true;
+    }
+    yes = truthy(cond[0]);
+    return true;
+  }
+  if (cond.size() == 3) {
+    const int r = compare(cond[0], cond[1], cond[2]);
+    if (r == -1) {
+      c.error("if: '" + cond[1] + "' is not a comparison",
+              "use == = != <> < <= > >= isin !isin isini !isini eq ne =~ or !~");
+      return false;
+    }
+    if (r == -2) {
+      c.error("if: '" + cond[2] + "' is not a regular expression",
+              "check the pattern after " + cond[1]);
+      return false;
+    }
+    yes = r == 1;
+    return true;
+  }
+  c.error("if: the condition is " + std::to_string(cond.size()) + " words",
+          "usage: if <a> then ... or if <a> <op> <b> then ...; quote a value with spaces");
+  return false;
+}
+
+// The word `w` at the start of `s` (any case), followed by a blank or the end.
+bool starts_word(std::string_view s, std::string_view w) {
+  return s.size() >= w.size() && lower(s.substr(0, w.size())) == w &&
+         (s.size() == w.size() || s[w.size()] == ' ' || s[w.size()] == '\t' ||
+          s[w.size()] == '\n' || s[w.size()] == '{');
+}
+
+std::string strip(std::string_view s) {
+  while (!s.empty() && (s.front() == ' ' || s.front() == '\t' || s.front() == '\n'))
+    s.remove_prefix(1);
+  while (!s.empty() && (s.back() == ' ' || s.back() == '\t' || s.back() == '\n'))
+    s.remove_suffix(1);
+  return std::string(s);
+}
+
+// THE BLOCK FORM: `if <condition> [then] { ... } [else { ... } | else if ... | else <command>]`.
+void block_if(Console& c, const Args& a, const std::string& raw) {
+  const size_t open = find_block_open(raw);
+  std::string cond = strip(std::string_view(raw).substr(0, open));
+  if (cond.size() >= 4 && lower(cond.substr(cond.size() - 4)) == "then" &&
+      (cond.size() == 4 || cond[cond.size() - 5] == ' ' || cond[cond.size() - 5] == '\t'))
+    cond = strip(std::string_view(cond).substr(0, cond.size() - 4));
+  const size_t close = find_block_close(raw, open);
+  if (close == std::string::npos) {
+    c.error("if: the { has no }; every line after it was read into the branch",
+            "close the branch with a } (} else { on one line)");
+    return;
+  }
+  if (cond.empty()) {
+    c.error("if needs a condition before its {", "usage: if <condition> { <commands> }");
+    return;
+  }
+  const std::string after = strip(std::string_view(raw).substr(close + 1));
+  std::string other;
+  if (!after.empty()) {
+    if (!starts_word(after, "else")) {
+      c.error("if: there is text after the } that is no else",
+              "write } else { on one line, or end the if at its }");
+      return;
+    }
+    other = strip(std::string_view(after).substr(4));
+    if (find_block_open(other) == 0) {
+      const size_t end = find_block_close(other, 0);
+      if (end == std::string::npos) {
+        c.error("if: the else's { has no }", "close the else with a }");
+        return;
+      }
+      if (!strip(std::string_view(other).substr(end + 1)).empty()) {
+        c.error("if: there is text after the else's }", "end the if at the else's }");
+        return;
+      }
+      other = block_body(other, 0, end);
+    }  // else `else if ...` or one command: run as written
+  }
+  bool yes = false;
+  if (!test(c, cond, yes)) return;
+  const std::string body = yes ? block_body(raw, open, close) : other;
+  if (!body.empty()) c.insert(body, a.source, a.where);
+}
+
 // THE TWO FORMS OF `if`. The classic one tests `a op b` (or one word's truth); `then` may be
 // left out when the condition is three words with a comparison in the middle, as old configs
-// write it. The expression form starts with `(` and runs to `then` (expr.hpp).
+// write it. The expression form starts with `(` and runs to `then` (expr.hpp). With a `{` of its
+// own, the block form above.
 void if_cmd(Console& c, const Args& a) {
+  if (const std::string raw = a.rest(0); find_block_open(raw) != std::string::npos) {
+    block_if(c, a, raw);
+    return;
+  }
   size_t then = 0;
   for (size_t i = 1; i < a.size(); ++i) {
     if (lower(a[i]) == "then") {
@@ -151,36 +270,11 @@ void if_cmd(Console& c, const Args& a) {
   }
   bool yes = false;
   if (expression) {
-    ExprValue v;
-    std::string why;
-    if (!eval_expr(c.expand_text(condition_text(a.rest(0))), &c.cvars(), v, why)) {
-      c.error("if: " + why, "check the expression between ( and then");
-      return;
-    }
-    yes = expr_truthy(v);
+    if (!test(c, condition_text(a.rest(0)), yes)) return;
   } else {
-    std::vector<std::string> cond;
-    for (size_t i = 1; i < cond_end; ++i) cond.push_back(c.expand_text(a[i]));
-    if (cond.size() == 1) {
-      yes = truthy(cond[0]);
-    } else if (cond.size() == 3) {
-      const int r = compare(cond[0], cond[1], cond[2]);
-      if (r == -1) {
-        c.error("if: '" + cond[1] + "' is not a comparison",
-                "use == = != <> < <= > >= isin !isin isini !isini eq ne =~ or !~");
-        return;
-      }
-      if (r == -2) {
-        c.error("if: '" + cond[2] + "' is not a regular expression",
-                "check the pattern after " + cond[1]);
-        return;
-      }
-      yes = r == 1;
-    } else {
-      c.error("if: the condition is " + std::to_string(cond.size()) + " words",
-              "usage: if <a> then ... or if <a> <op> <b> then ...; quote a value with spaces");
-      return;
-    }
+    std::string cond;
+    for (size_t i = 1; i < cond_end; ++i) cond += (i > 1 ? " " : "") + quote(a[i]);
+    if (!test(c, cond, yes)) return;
   }
   const std::string body = yes ? join_words(a, branch, els == 0 ? a.size() : els)
                                : (els == 0 ? "" : join_words(a, els + 1, a.size()));
@@ -349,7 +443,7 @@ void register_script(Console& con) {
                   [](Console& c, const Args& a) {
                     ExprValue v;
                     std::string why;
-                    if (!eval_expr(a.rest(0), &c.cvars(), v, why)) {
+                    if (!c.eval(a.rest(0), v, why)) {
                       c.error("eval: " + why, "check the expression");
                       return;
                     }
@@ -364,7 +458,7 @@ void register_script(Console& con) {
                     }
                     ExprValue v;
                     std::string why;
-                    if (!eval_expr(a.rest(1), &c.cvars(), v, why)) {
+                    if (!c.eval(a.rest(1), v, why)) {
                       c.error("set_eval: " + why, a[1] + " is kept; check the expression");
                       return;
                     }

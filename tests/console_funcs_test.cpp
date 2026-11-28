@@ -1,0 +1,131 @@
+// Functions, conditions, variables and blocks in the console language: `func` with parameters and
+// `return`, called as a command and inside an expression; `cond` as a named test for `if`; `var`
+// in a function's frame and in the session; `{ }` blocks over several lines for if, else, func and
+// alias; a function that waits or loops forever is stopped; the names they may not take.
+//
+// ge:summary Tests the console's functions, conditions, variables and { } blocks
+// ge:keywords test console func cond return var block braces multi-line expression-call
+// ge:skill console testing
+#include <string>
+
+#include "check.hpp"
+#include "console/cfg.hpp"
+#include "console/console.hpp"
+#include "console/lex.hpp"
+
+using namespace ge::console;
+
+namespace {
+
+struct Fixture {
+  Console con;
+  Fixture() {
+    con.cvars().add({.name = "health", .fallback = "100"});
+    con.cvars().add({.name = "out", .fallback = "", .kind = CvarKind::text});
+  }
+  std::string out() { return con.cvars().find("out")->value; }
+  std::string last() { return con.output().empty() ? "" : con.output().back(); }
+};
+
+}  // namespace
+
+TEST(a_block_keeps_its_lines_in_one_command) {
+  const auto lines = split_commands("if 1 {\n  echo a; echo b\n} else {\n  echo c\n}\necho d");
+  CHECK_MSG(lines.size() == 2, std::to_string(lines.size()));
+  CHECK(lines[0].line == 1 && lines[1].line == 6 && lines[1].text == "echo d");
+  // A brace inside a word or in quotes is text.
+  CHECK(split_commands("say {red}; echo x").size() == 2);
+  CHECK(split_commands("say \"{\"\necho x").size() == 2);
+}
+
+TEST(an_if_block_runs_one_branch_of_several_lines) {
+  Fixture f;
+  f.con.execute("if $health > 50 then {\n  set out big\n  echo yes\n} else {\n  set out small\n}");
+  CHECK_MSG(f.out() == "big", f.out());
+  f.con.execute("set health 10\nif (%health > 50) { set out big } else { set out small }");
+  CHECK_MSG(f.out() == "small", f.out());
+  f.con.execute("if $health == 5 { set out five } else if $health == 10 { set out ten }");
+  CHECK_MSG(f.out() == "ten", f.out());
+}
+
+TEST(a_function_answers_what_return_gives) {
+  Fixture f;
+  f.con.execute(
+      "func half(x) {\n"
+      "  if (x < 2) {\n"
+      "    return 0\n"
+      "  }\n"
+      "  return x / 2\n"
+      "  set out never\n"
+      "}\n"
+      "set_eval out half(9) + 1");
+  CHECK_MSG(f.out() == "5.5", f.out());
+  f.con.execute("set_eval out half(1)");
+  CHECK_MSG(f.out() == "0", f.out());
+  f.con.execute("func greet(who) { set out \"hi $who\" }\ngreet bob");
+  CHECK_MSG(f.out() == "hi bob", f.out());
+}
+
+TEST(a_condition_is_a_named_test_for_if) {
+  Fixture f;
+  f.con.execute("cond low %health < 30\nif low { set out low } else { set out fine }");
+  CHECK_MSG(f.out() == "fine", f.out());
+  f.con.execute("set health 20\nif low then set out low");
+  CHECK_MSG(f.out() == "low", f.out());
+  f.con.execute("if (low and %health > 10) { set out both }");
+  CHECK_MSG(f.out() == "both", f.out());
+}
+
+TEST(a_variable_is_the_functions_own_or_the_sessions) {
+  Fixture f;
+  f.con.execute(
+      "var count 0\n"
+      "func bump() {\n"
+      "  var step = 2\n"
+      "  var count = count + step\n"
+      "}\n"
+      "bump\nbump\nset out $count");
+  CHECK_MSG(f.out() == "4", f.out());
+  CHECK(f.con.var("step") == nullptr);  // the call's own, gone with it
+  CHECK(f.con.session_vars().count("count") == 1);
+  f.con.execute("var health 3");
+  CHECK_MSG(f.last().find("is a setting") != std::string::npos, f.last());
+  f.con.execute("unvar count\nset out $count");
+  CHECK_MSG(f.out() == "$count", f.out());
+}
+
+TEST(a_function_cannot_wait_and_cannot_run_forever) {
+  Fixture f;
+  f.con.execute("func slow() { wait; set out late }\nslow\nset out after");
+  CHECK_MSG(f.out() == "after", f.out());
+  bool said = false;
+  for (const std::string& l : f.con.output()) said = said || l.find("a wait") != std::string::npos;
+  CHECK(said);
+  f.con.execute("func again() { again }\nagain\nset out survived");
+  CHECK_MSG(f.out() == "survived", f.out());
+}
+
+TEST(the_builtins_answer_inside_any_expression) {
+  Fixture f;
+  f.con.execute("set_eval out max(3, min(9, 7), 2) + abs(-1)");
+  CHECK_MSG(f.out() == "8", f.out());
+  f.con.execute("set_eval out clamp(%health, 0, 50) + len(\"abc\")");
+  CHECK_MSG(f.out() == "53", f.out());
+  f.con.execute("if (contains(\"Quad Damage\", \"quad\") and exists(\"health\")) { set out ok }");
+  CHECK_MSG(f.out() == "ok", f.out());
+  f.con.execute("func max() { echo no }");
+  CHECK_MSG(f.last().find("is a command") != std::string::npos, f.last());
+}
+
+TEST(an_alias_block_runs_its_lines_and_saves_as_one) {
+  Fixture f;
+  f.con.execute("alias both {\n  set out one\n  set out two\n}\nboth");
+  CHECK_MSG(f.out() == "two", f.out());
+  const std::string saved = f.con.save_text();
+  CHECK_MSG(saved.find("alias both {\nset out one\n  set out two\n}\n") != std::string::npos,
+            saved);
+  Console again;
+  again.cvars().add({.name = "out", .fallback = "", .kind = CvarKind::text});
+  again.execute(saved + "\nboth");
+  CHECK(again.cvars().find("out")->value == "two");
+}

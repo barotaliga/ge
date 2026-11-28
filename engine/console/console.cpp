@@ -34,6 +34,7 @@ Console::Console(bool is_server) : cvars_(is_server) {
   register_more_commands(*this);
   register_bind_commands(*this);
   register_undo_commands(*this);
+  register_func_commands(*this);
 }
 
 Console::~Console() = default;
@@ -284,6 +285,10 @@ std::string Console::expand_text(std::string_view text) const {
   return expand(text, [this](std::string_view name, std::string& out) {
     const std::string key = lower(name);
     const auto m = macros_.find(key);
+    if (const std::string* v = var(key); v != nullptr) {  // a script's variable
+      out = *v;
+      return true;
+    }
     if (m != macros_.end()) {
       out = m->second();
       if (team_macros_.count(key) != 0) expanded_team_ = true;
@@ -424,6 +429,15 @@ void Console::dispatch(Entry& e) {
       // The body runs before what followed the call, one level deeper.
       const std::string body = substitute_args(al->second.body, args.words);
       queue_front(body, e.source, e.where, e.depth + 1, name, false);
+    }
+  } else if (funcs_.count(name) != 0) {
+    if (e.source == Source::server) {
+      quiet_error("the server may not run the function '" + name + "'",
+                  "nothing to do: a server's stuffed text runs no player function");
+    } else {
+      std::string result, why;
+      const std::vector<std::string> given(args.words.begin() + 1, args.words.end());
+      if (!call_func(name, given, result, why)) error(why, "check the function " + name);
     }
   } else if (Cvar* c = cvars_.find(name)) {
     if (args.size() == 1) {
@@ -595,7 +609,7 @@ std::string game_file(std::string_view file, std::string_view scope) {
 
 bool Console::known_name(const std::string& name) const {
   return commands_.count(name) != 0 || aliases_.count(name) != 0 ||
-         command_synonyms_.count(name) != 0;
+         command_synonyms_.count(name) != 0 || funcs_.count(name) != 0;
 }
 
 void Console::add_command_synonym(std::string_view name, std::string_view target) {
@@ -746,6 +760,7 @@ std::vector<std::string> Console::complete(std::string_view prefix) const {
   };
   for (const auto& [n, c] : commands_) take(n);
   for (const auto& [n, a] : aliases_) take(n);
+  for (const auto& [n, f] : funcs_) take(n);
   for (const Cvar* c : cvars_.sorted()) take(c->name);
   std::sort(out.begin(), out.end());
   out.erase(std::unique(out.begin(), out.end()), out.end());
