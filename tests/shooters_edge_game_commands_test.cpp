@@ -169,8 +169,7 @@ TEST(outside_q2_its_words_do_nothing_and_cmd_says_so) {
   w.con.add_command("impulse", "", [&impulses](ge::console::Console&, const ge::console::Args& a) {
     impulses.push_back(a.size() > 1 ? a[1] : "");
   });
-  for (const char* word : sn::kQ2Words) w.con.run_now(word);
-  w.con.run();
+  for (const char* word : sn::kQ2Words) w.con.run_now(word), w.con.run();
   CHECK(w.con.output().empty());  // quiet: Quake II's config may bind a key to one
   // The weapon steps are every game's: Quake's next and previous weapon impulses.
   CHECK(impulses == (std::vector<std::string>{"10", "12"}));

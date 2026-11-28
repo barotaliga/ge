@@ -194,7 +194,7 @@ TEST(nothing_is_predicted_for_a_spectator_or_with_cl_predict_weapon_off) {
     Joined j;
     cn::RemoteWeapon w;
     if (k == 0) j.c.cfg.spectator = true;
-    if (k == 1) w.off = true;
+    if (k == 1) w.predict = false;
     if (k == 2) j.c.players[0].weapon.flags = cl::kWeaponFlagsOff;
     j.send(true);
     cn::weapon_predict(w, j.c, j.d, 0, {}, "");

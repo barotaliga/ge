@@ -185,7 +185,7 @@ TEST(video_cfg_puts_back_the_newer_look_then_reads_the_players_file_then_the_com
   std::filesystem::create_directories(dir);
   {
     std::ofstream f(dir / "video.cfg");
-    f << "demo_video_fps 30\ndemovideo_size 720p\nce_flames 0\n";
+    f << "demo_video_fps 30\ndemo_video_size 720p\nce_flames 0\n";
   }
   const std::filesystem::path read =
       cl::apply_video_cfg(con, {std::filesystem::path(), dir}, {"+demo_video_text", "0"});
