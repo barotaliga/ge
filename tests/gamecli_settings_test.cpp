@@ -157,10 +157,10 @@ TEST(settings_set_get_reset) {
   std::string out;
   CHECK(run(s, {"settings", "set", "sensitivity", "4.5"}, out) == 0);
   std::string cfg = slurp(g_settings / kConfigFile);
-  CHECK_MSG(cfg.find("seta sensitivity \"4.5\"") != std::string::npos, cfg);
+  CHECK_MSG(cfg.find("\nsensitivity \"4.5\"") != std::string::npos, cfg);
   CHECK(cfg.find("bind w \"+forward\"") != std::string::npos ||
         cfg.find("bind w +forward") != std::string::npos);
-  CHECK(cfg.find("seta name \"Ann\"") != std::string::npos);  // the rest kept
+  CHECK(cfg.find("\nname \"Ann\"") != std::string::npos);  // the rest kept
   // Clamped to the range, as the game would.
   CHECK(run(s, {"settings", "set", "sensitivity", "99", "--json"}, out) == 0);
   ge::core::FlatJson j;
@@ -296,13 +296,13 @@ TEST(settings_of_a_series_go_to_the_series_config_or_the_games_own) {
   CHECK(run(s, {"settings", "set", "sensitivity", "4"}, out) == 0);
   CHECK_MSG(out.find(g_series.string()) != std::string::npos, out);
   std::string series = slurp(g_series), own = slurp(g_settings / kConfigFile);
-  CHECK_MSG(series.find("seta sensitivity \"4\"") != std::string::npos, series);
+  CHECK_MSG(series.find("\nsensitivity \"4\"") != std::string::npos, series);
   CHECK(series.find("seta cl_run \"0\"") != std::string::npos);  // the series' own value
   CHECK(series.find("bind w") != std::string::npos);
-  CHECK_MSG(own.find("seta cl_run \"1\"") != std::string::npos, own);
+  CHECK_MSG(own.find("\ncl_run \"1\"") != std::string::npos, own);
   CHECK(own.find("sensitivity") == std::string::npos && own.find("bind w") == std::string::npos);
   CHECK(run(s, {"settings", "set", "cl_run", "0"}, out) == 0);
   own = slurp(g_settings / kConfigFile);
-  CHECK_MSG(own.find("seta cl_run \"0\"") != std::string::npos, own);
+  CHECK_MSG(own.find("\ncl_run \"0\"") != std::string::npos, own);
   g_series.clear();
 }

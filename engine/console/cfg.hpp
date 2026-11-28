@@ -9,9 +9,13 @@
 // first three (`start_server`).
 //
 // SAVING (`Console::save_text`, the `cfg_save` command) writes, in a stable order a diff can
-// read: a header line, `unbindall`, every bind (mode, then key), every alias but the temporary
-// ones (by name), every archived cvar (`seta`, by name) and every created user-info key
-// (`setinfo`). Values are quoted; a `$` is written `$$` so it reads back as written.
+// read: a header line (`kSavedHeader`), `unbindall`, every bind (mode, then key), every alias but
+// the temporary ones (by name), every archived cvar (by name) and every created user-info key
+// (`setinfo`). Values are quoted; a `$` is written `$$` so it reads back as written. A setting the
+// code archives is written as its name and value (`r_bloom "0.2"`), so a name no game has any
+// more (renamed or taken away) is an unknown line when the file is read and is gone from the next
+// save; what only a `seta` made (a player's own variable) or archived is written with `seta`,
+// which makes it again.
 //
 // SAVING ONE PART (`save_text(SaveScope)`): the binds or not, and only the settings of the layers
 // `layers` accepts (console/cvar.hpp § LAYERS), each with the value it has THERE: a definition a
@@ -43,6 +47,13 @@ inline constexpr std::string_view kDefaultFile = "default.cfg";
 inline constexpr std::string_view kConfigFile = "config.cfg";
 inline constexpr std::string_view kAutoexecFile = "autoexec.cfg";
 inline constexpr std::string_view kServerFile = "server.cfg";
+// The first line cfg_save writes (SAVING above), and the one it wrote before settings were written
+// by their names: a file with the older line has its `seta` lines of names no game has left out
+// as it is read, once (the next save writes the newer line).
+inline constexpr std::string_view kSavedHeader =
+    "// written by cfg_save: binds, aliases, settings by name, the player's own with seta";
+inline constexpr std::string_view kOldSavedHeader =
+    "// written by cfg_save: every archived cvar, alias and bind";
 
 // The client's startup order queued and run; `args` the command line's words.
 void start(Console& c, const std::vector<std::string>& args);
