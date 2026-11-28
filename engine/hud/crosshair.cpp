@@ -1,7 +1,8 @@
 // The crosshair's settings, its built marks painted in code and the picture a screen draws.
 //
 // ge:summary The crosshair: the marks painted in code, the colour words, the cvars, the picture
-// ge:keywords crosshair crosshair_color crosshair_size crosshair_alpha crosshair-marks crosshair_image
+// ge:keywords crosshair crosshair_color crosshair_size crosshair_alpha crosshair-marks
+// ge:keywords crosshair_image
 // ge:skill ui
 // ge:test tests/hud_crosshair_test.cpp
 #include "hud/crosshair.hpp"

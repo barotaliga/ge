@@ -5,7 +5,8 @@
 // game with no mark of its own.
 //
 // ge:summary Tests the crosshair: cvars and a game's defaults, marks, colours, the picture
-// ge:keywords test crosshair crosshair_color crosshair_size crosshair_alpha crosshair-marks defaults
+// ge:keywords test crosshair crosshair_color crosshair_size crosshair_alpha crosshair-marks
+// ge:keywords defaults
 // ge:skill ui testing
 #include <cmath>
 #include <cstdint>

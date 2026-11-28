@@ -8,7 +8,8 @@
 //   (`..`, a leading slash) or names nothing is refused with one line on the console.
 //
 // ge:summary Pictures read by their file type, and the crosshair picture under crosshairs/
-// ge:keywords decode_picture tga png jpeg pcx crosshair_image read_crosshair_image crosshairs-folder
+// ge:keywords decode_picture tga png jpeg pcx crosshair_image read_crosshair_image
+// ge:keywords crosshairs-folder
 // ge:keywords con_background read_console_back console-background
 // ge:skill ui
 // ge:test tests/shooters_edge_picture_files_test.cpp
