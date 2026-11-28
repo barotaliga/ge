@@ -541,18 +541,15 @@ void add_first(con::Console& c, const GameBindings& b) {
   c.cvars().add_synonym("r_drawparticles", "r_particles");  // the specks (its rulesets lock it)
   // Its spellings of settings named on one pattern (M21g): the renderer's gl_ prefix, the flat
   // walls' and fast sky's colours, and the held weapon's family under r_viewmodel.
-  for (const auto& [name, ours] : {std::pair{"gl_anisotropy", "r_anisotropy"},
-                                   std::pair{"gl_modulate", "r_modulate"},
-                                   std::pair{"gl_picmip", "r_picmip"},
-                                   std::pair{"gl_texturemode", "r_texturemode"},
-                                   std::pair{"r_wallcolor", "r_drawflat_wall"},
-                                   std::pair{"r_floorcolor", "r_drawflat_floor"},
-                                   std::pair{"r_skycolor", "r_fastsky_color"},
-                                   std::pair{"r_drawviewmodel", "r_viewmodel"},
-                                   std::pair{"r_viewmodelsize", "r_viewmodel_size"},
-                                   std::pair{"r_viewmodeloffset", "r_viewmodel_offset"},
-                                   std::pair{"r_viewmodellastfired", "r_viewmodel_lastfired"},
-                                   std::pair{"cl_muzzleflash", "r_muzzleflash"}})
+  for (const auto& [name, ours] :
+       {std::pair{"gl_anisotropy", "r_anisotropy"}, std::pair{"gl_modulate", "r_modulate"},
+        std::pair{"gl_picmip", "r_picmip"}, std::pair{"gl_texturemode", "r_texturemode"},
+        std::pair{"r_wallcolor", "r_drawflat_wall"}, std::pair{"r_floorcolor", "r_drawflat_floor"},
+        std::pair{"r_skycolor", "r_fastsky_color"}, std::pair{"r_drawviewmodel", "r_viewmodel"},
+        std::pair{"r_viewmodelsize", "r_viewmodel_size"},
+        std::pair{"r_viewmodeloffset", "r_viewmodel_offset"},
+        std::pair{"r_viewmodellastfired", "r_viewmodel_lastfired"},
+        std::pair{"cl_muzzleflash", "r_muzzleflash"}})
     if (c.cvars().find(ours) != nullptr) c.cvars().add_synonym(name, ours);
   c.cvars().add_synonym("cl_net_clientport", "net_clientport");  // the client's own port
   c.cvars().add_synonym("in_grab_windowed_mouse", "in_grab");    // the mouse kept in a window
@@ -865,35 +862,24 @@ void add_q2(con::Console& c, const GameBindings& b) {
          .values = "quakeXXX: quake000, quake001 ... (the default); \"\": named by the time; "
                    "NAME: that name, its last run of X's the first free number",
          .overlap = con::Overlap::same});
-  for (const auto& [name, ours] : {std::pair{"vid_gamma", "gamma"},
-                                   std::pair{"s_volume", "volume"},
-                                   std::pair{"gl_dynamic", "r_dynamic"},
-                                   std::pair{"gl_lightmap", "r_lightmap"},
-                                   std::pair{"fov", "cl_fov"},
-                                   std::pair{"ch_x", "cl_crossx"},
-                                   std::pair{"ch_y", "cl_crossy"},
-                                   std::pair{"ch_scale", "crosshairsize"},
-                                   std::pair{"ch_alpha", "crosshairalpha"},
-                                   std::pair{"cl_vwep", "r_drawvweps"},
-                                   std::pair{"con_alpha", "con_bgalpha"},
-                                   std::pair{"cl_entities", "r_drawentities"},
-                                   std::pair{"cl_particles", "r_particles"},
-                                   std::pair{"cl_lights", "r_dynamic"},
-                                   std::pair{"cl_blend", "gl_polyblend"},
-                                   std::pair{"gl_screenshot_format", "scr_format"},
-                                   std::pair{"gl_screenshot_quality", "scr_quality"},
-                                   std::pair{"gl_screenshot_template", "scr_template"},
-                                   std::pair{"gl_screenshot_compression", "scr_compression"},
-                                   std::pair{"scr_showpause", "showpause"},
-                                   std::pair{"netgraph", "r_netgraph"},
-                                   std::pair{"ogg_volume", "bgmvolume"},
-                                   std::pair{"ui_colorservers", "sb_colorservers"},
-                                   // its renderer's prefix (M21g: the picture is r_)
-                                   std::pair{"gl_anisotropy", "r_anisotropy"},
-                                   std::pair{"gl_modulate", "r_modulate"},
-                                   std::pair{"gl_picmip", "r_picmip"},
-                                   std::pair{"gl_texturemode", "r_texturemode"},
-                                   std::pair{"cl_gunalpha", "r_viewmodel_alpha"}})
+  for (const auto& [name, ours] :
+       {std::pair{"vid_gamma", "gamma"}, std::pair{"s_volume", "volume"},
+        std::pair{"gl_dynamic", "r_dynamic"}, std::pair{"gl_lightmap", "r_lightmap"},
+        std::pair{"fov", "cl_fov"}, std::pair{"ch_x", "cl_crossx"}, std::pair{"ch_y", "cl_crossy"},
+        std::pair{"ch_scale", "crosshairsize"}, std::pair{"ch_alpha", "crosshairalpha"},
+        std::pair{"cl_vwep", "r_drawvweps"}, std::pair{"con_alpha", "con_bgalpha"},
+        std::pair{"cl_entities", "r_drawentities"}, std::pair{"cl_particles", "r_particles"},
+        std::pair{"cl_lights", "r_dynamic"}, std::pair{"cl_blend", "gl_polyblend"},
+        std::pair{"gl_screenshot_format", "scr_format"},
+        std::pair{"gl_screenshot_quality", "scr_quality"},
+        std::pair{"gl_screenshot_template", "scr_template"},
+        std::pair{"gl_screenshot_compression", "scr_compression"},
+        std::pair{"scr_showpause", "showpause"}, std::pair{"netgraph", "r_netgraph"},
+        std::pair{"ogg_volume", "bgmvolume"}, std::pair{"ui_colorservers", "sb_colorservers"},
+        // its renderer's prefix (M21g: the picture is r_)
+        std::pair{"gl_anisotropy", "r_anisotropy"}, std::pair{"gl_modulate", "r_modulate"},
+        std::pair{"gl_picmip", "r_picmip"}, std::pair{"gl_texturemode", "r_texturemode"},
+        std::pair{"cl_gunalpha", "r_viewmodel_alpha"}})
     v.add_synonym(name, ours);
   // Its chat sound (0 none, 1 talk, 2 talk1, or a name) over s_chat_custom (chat_lines.hpp), and
   // what a line typed in the console is (0 a command, 1 said, 2 said to the team) over con_chat.

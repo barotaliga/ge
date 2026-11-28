@@ -12,8 +12,8 @@
 //     frame each 1/30 s, and the time from the change to the new weapon up.
 //   - CVARS: the shotgun as the player's cvars move it, set through a real cvar registry: the
 //     game's place (centred), r_viewmodel_center 0 (to the right), r_viewmodel_hands 0 (the
-//     weapon alone), r_viewmodel_fov 50 (a narrower lens: a bigger gun), r_viewmodel_sway 0 on a turn,
-//     cl_guny -0.03, r_viewmodel 0.
+//     weapon alone), r_viewmodel_fov 50 (a narrower lens: a bigger gun), r_viewmodel_sway 0 on a
+//     turn, cl_guny -0.03, r_viewmodel 0.
 //
 // CPU pictures from the engine's own arithmetic, so in the digest.
 //
@@ -306,15 +306,16 @@ void run(ge::lab::Lab& lab) {
       lab.note("the switch took " + std::to_string(up_at) + " s (stated at most " +
                std::to_string(most) + ")");
     }
-    lab.shot({"switch", "SHOTGUN TO ROCKET LAUNCHER",
-              "The game changes the weapon at 0 s: the shotgun goes down and out of the picture, "
-              "the rocket launcher comes up in its place, the whole in r_viewmodel_switch (0.2 s); a "
-              "frame each "
-              "1/20 s by the torch.",
-              "the old weapon leaves downward and pitched down, the new one rises the same way; "
-              "no frame shows both or a weapon popping in at rest",
-              inputs},
-             sheet(panels, labels, 4));
+    lab.shot(
+        {"switch", "SHOTGUN TO ROCKET LAUNCHER",
+         "The game changes the weapon at 0 s: the shotgun goes down and out of the picture, "
+         "the rocket launcher comes up in its place, the whole in r_viewmodel_switch (0.2 s); a "
+         "frame each "
+         "1/20 s by the torch.",
+         "the old weapon leaves downward and pitched down, the new one rises the same way; "
+         "no frame shows both or a weapon popping in at rest",
+         inputs},
+        sheet(panels, labels, 4));
   }
 
   // The player's cvars.

@@ -279,8 +279,8 @@ TEST(the_cvars_move_the_row) {
   CHECK(moved.sway_max == 0 && moved.bob_side == 0 && moved.breath_m == 0 &&
         moved.breath_wander_m == 0);
   CHECK(!s.draw);
-  // The breath: r_viewmodel_idle scales its depth, r_viewmodel_idle_rate is breaths a minute at rest and
-  // r_viewmodel_idle_exertion scales a run's mark on it.
+  // The breath: r_viewmodel_idle scales its depth, r_viewmodel_idle_rate is breaths a minute at
+  // rest and r_viewmodel_idle_exertion scales a run's mark on it.
   CHECK(cvars.set("r_viewmodel_sway", "1", ge::console::Source::local) ==
         ge::console::SetResult::changed);
   CHECK(cvars.set("r_viewmodel_idle", "2", ge::console::Source::local) ==

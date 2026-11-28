@@ -35,10 +35,11 @@
 //   still each weapon's look.
 // - THE PLAYER'S CVARS (`ViewSettings`, `add_view_cvars`; each one's unit and range in its help),
 //   all archived: r_viewmodel (0: still switches and flashes, unseen), r_viewmodel_fov,
-//   cl_gunx/y/z, r_viewmodel_sway (sway, stride and breath), r_viewmodel_idle, r_viewmodel_idle_rate,
-//   r_viewmodel_idle_exertion (place.hpp's THE BREATH), r_viewmodel_center (1, the default: centred under
-//   the crosshair, nearer and higher by kCentreNearM, kCentreRiseM; 0 to the right),
-//   r_viewmodel_hands (0: the weapon alone), r_viewmodel_switch and r_viewmodel_switch_fire (THE SWITCH).
+//   cl_gunx/y/z, r_viewmodel_sway (sway, stride and breath), r_viewmodel_idle,
+//   r_viewmodel_idle_rate, r_viewmodel_idle_exertion (place.hpp's THE BREATH), r_viewmodel_center
+//   (1, the default: centred under the crosshair, nearer and higher by kCentreNearM, kCentreRiseM;
+//   0 to the right), r_viewmodel_hands (0: the weapon alone), r_viewmodel_switch and
+//   r_viewmodel_switch_fire (THE SWITCH).
 // - THE MUZZLE each frame: where the barrel's tip is in the world (the firing animation's frame,
 //   the kick, the lens match), the way it points and the gun's up, for the engine's muzzle fire
 //   (render/muzzle.hpp) the window stages from it; `fired` says a shot left it this frame.
@@ -49,9 +50,12 @@
 // ge:keywords step_hand held_row add_view_cvars view-settings fire-clip animation frames death
 // ge:keywords r_viewmodel_center centred-weapon centered r_viewmodel_hands hide-hands muzzle-pose
 // ge:keywords at_eye eye_row classic-weapons axe-swing two-swings takes fire_frame weaponframe
-// ge:keywords r_viewmodel_idle r_viewmodel_idle_rate r_viewmodel_idle_exertion idle-sway breathing breath
-// ge:keywords r_viewmodel_switch r_viewmodel_switch_fire switch-speed rushed-raise fire-during-switch
-// ge:keywords r_viewmodel_size r_viewmodel_offset cl_gun_x cl_gun_y cl_gun_z cl_gunfov game_offset_m
+// ge:keywords r_viewmodel_idle r_viewmodel_idle_rate r_viewmodel_idle_exertion idle-sway breathing
+// ge:keywords breath
+// ge:keywords r_viewmodel_switch r_viewmodel_switch_fire switch-speed rushed-raise
+// ge:keywords fire-during-switch
+// ge:keywords r_viewmodel_size r_viewmodel_offset cl_gun_x cl_gun_y cl_gun_z cl_gunfov
+// ge:keywords game_offset_m
 // ge:keywords gun_next gun_prev gun_model add_gun_commands gun-frame-override
 // ge:skill render shooter
 // ge:test tests/shooters_edge_view_test.cpp
@@ -83,7 +87,8 @@ struct ViewSettings {
   int hand = 0;      // Quake II's `hand` (user info): 1 left, 2 in the middle (no weapon drawn)
   int gun = 1;       // Quake II's `cl_gun`: 0 or -1 none, 1 by `hand`, 2 always right, 3 left
   double alpha = 1;  // Quake II's `r_viewmodel_alpha`: how solid the weapon is drawn, 0..1
-  bool last_fired = false;  // r_viewmodel_lastfired (every game's): a recording shows the last fired
+  bool last_fired =
+      false;         // r_viewmodel_lastfired (every game's): a recording shows the last fired
   bool lerp = true;  // r_lerpmodels (bound with the picture's): a clip's end flows back to rest
   double switch_s = 0.2;   // r_viewmodel_switch, s a whole switch takes (0: at once)
   double switch_fire = 4;  // r_viewmodel_switch_fire, a shot's speed-up of the raise
@@ -170,8 +175,8 @@ struct Hand {
   // The models are a classic game's own (GameAdapter::held_weapons), authored at the eye: placed
   // by `eye_row`, never on a look's offset.
   bool at_eye = false;
-  // A shot came during the switch: the new weapon is coming up `r_viewmodel_switch_fire` times faster
-  // until it is all the way up.
+  // A shot came during the switch: the new weapon is coming up `r_viewmodel_switch_fire` times
+  // faster until it is all the way up.
   bool rushed = false;
 };
 

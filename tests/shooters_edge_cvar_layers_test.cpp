@@ -676,14 +676,14 @@ TEST(the_competitive_settings_are_every_classic_games) {
   // flat walls, the plain sky, the liquids seen through, the team's and the enemy's skins, the
   // flames and power glows, the crosshair's picture, the tints' strengths and the weapon's place.
   const char* names[] = {
-      "r_drawflat",      "r_drawflat_wall",       "r_drawflat_floor",   "r_fastsky",
-      "r_fastsky_color",      "r_skyname",         "r_skyfog",       "r_wateralpha",
-      "r_slimealpha",    "r_lavaalpha",       "r_telealpha",    "teamskin",
-      "enemyskin",       "r_fullbrightskins", "r_drawflame",    "r_powerupglow",
-      "crosshairimage",  "v_contentblend",    "v_damagecshift", "v_quadcshift",
-      "v_pentcshift",    "v_suitcshift",      "v_ringcshift",   "gl_cshiftpercent",
-      "r_viewmodel_size", "r_viewmodel_offset", "cl_gun_x",       "cl_gunfov",
-      "r_viewmodel_alpha",     "cl_bobhead"};
+      "r_drawflat",        "r_drawflat_wall",    "r_drawflat_floor", "r_fastsky",
+      "r_fastsky_color",   "r_skyname",          "r_skyfog",         "r_wateralpha",
+      "r_slimealpha",      "r_lavaalpha",        "r_telealpha",      "teamskin",
+      "enemyskin",         "r_fullbrightskins",  "r_drawflame",      "r_powerupglow",
+      "crosshairimage",    "v_contentblend",     "v_damagecshift",   "v_quadcshift",
+      "v_pentcshift",      "v_suitcshift",       "v_ringcshift",     "gl_cshiftpercent",
+      "r_viewmodel_size",  "r_viewmodel_offset", "cl_gun_x",         "cl_gunfov",
+      "r_viewmodel_alpha", "cl_bobhead"};
   for (const pr::GameProfile& g : pr::kGameProfiles) {
     Window w(g);
     for (const char* n : names) {

@@ -94,8 +94,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_fill_shadows: 1 lets every map light throw a figure's shadow and dims the bounce round him,
   // 0 (the default) only the lights whose source shows (brush/app/bsp_draw.hpp's fill_shadows)
   double fill_shadows = 0;
-  // ce_reflections_strength: how strongly shiny floors mirror the room under ce_reflections, 1 the whole of what
-  // the gloss and the angle give; 0.1 by default, a hint of the room (Niclas's pick, 2026-11-19)
+  // ce_reflections_strength: how strongly shiny floors mirror the room under ce_reflections, 1 the
+  // whole of what the gloss and the angle give; 0.1 by default, a hint of the room (Niclas's pick,
+  // 2026-11-19)
   double reflect = 0.1;
   // ce_ao_radius: how far, in map units, a wall or a figure still shades a surface beside it under
   // ce_ao; ce_ao_strength: how much of the light the closed corners lose (0..1).
@@ -186,9 +187,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_particles: the specks the effects throw (sparks, blood, smoke, trails, splashes); 0 none
   // thrown, the explosions' fire and the beams still drawn. Either look.
   bool particles = true;
-  // r_particles_scale: how large the specks are (sparks, blood, a shot's and a nail's hits, trails),
-  // a share of their own size; the smoke's puffs keep theirs. Bigger reads where a shot lands with
-  // every enhancement off. Either look.
+  // r_particles_scale: how large the specks are (sparks, blood, a shot's and a nail's hits,
+  // trails), a share of their own size; the smoke's puffs keep theirs. Bigger reads where a shot
+  // lands with every enhancement off. Either look.
   double particle_scale = 1;
   // r_scale: the size the 3D picture is drawn at against the window's: 1, 0.5 or 0.25 (any other
   // value is taken to the nearest of them, render_step); under 1 it is drawn smaller and
@@ -214,8 +215,8 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // as its texture is painted, with no light or shade. Either look.
   bool fullbright = false;
   // r_drawflat: the walls and floors in one colour each in place of their textures, under their
-  // light (0 off, 1 both, 2 the walls alone, 3 the floors alone); r_drawflat_wall and r_drawflat_floor
-  // their colours ("R G B", 0..255). Either look.
+  // light (0 off, 1 both, 2 the walls alone, 3 the floors alone); r_drawflat_wall and
+  // r_drawflat_floor their colours ("R G B", 0..255). Either look.
   int draw_flat = 0;
   // r_picmip: the map's textures drawn at a half (1), a quarter (2), an eighth (3) or a
   // sixteenth (4) of their detail, nearest; 0 their own. Either look.
