@@ -15,8 +15,10 @@
 // replays to the bit. The rules are `kSkewRules` (an endpoint's, read when it starts by
 // `skew_settings`).
 //
-// ge:summary sv_speedcheck_warn, sv_speedcheck_kick: a client's asked move time against real time per window
-// ge:keywords sv_speedcheck_window sv_speedcheck_warn sv_speedcheck_kick time-skew timescale fast-clock speed-cheat
+// ge:summary sv_speedcheck_warn, sv_speedcheck_kick: a client's asked move time against real time
+// ge:summary per window
+// ge:keywords sv_speedcheck_window sv_speedcheck_warn sv_speedcheck_kick time-skew timescale
+// ge:keywords fast-clock speed-cheat
 // ge:keywords skew_packet skew_check skew_settings
 // ge:skill net
 // ge:test tests/server_skew_test.cpp

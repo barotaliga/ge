@@ -1,7 +1,8 @@
 // A client's asked move time against real time (skew.hpp states the rule).
 //
 // ge:summary sv_speedcheck_warn, sv_speedcheck_kick: the count, the check, the settings read
-// ge:keywords sv_speedcheck_window sv_speedcheck_warn sv_speedcheck_kick time-skew skew_packet skew_check
+// ge:keywords sv_speedcheck_window sv_speedcheck_warn sv_speedcheck_kick time-skew skew_packet
+// ge:keywords skew_check
 // ge:skill net
 // ge:test tests/server_skew_test.cpp
 #include "server/skew.hpp"

@@ -2,8 +2,10 @@
 // clock logged past sv_speedcheck_warn and dropped past sv_speedcheck_kick; lost packets' commands
 // counted.
 //
-// ge:summary Test: sv_speedcheck_warn and sv_speedcheck_kick on an honest, a fast and a lossy client
-// ge:keywords test sv_speedcheck_warn sv_speedcheck_kick sv_speedcheck_window time-skew skew_packet skew_check
+// ge:summary Test: sv_speedcheck_warn and sv_speedcheck_kick on an honest, a fast and a lossy
+// ge:summary client
+// ge:keywords test sv_speedcheck_warn sv_speedcheck_kick sv_speedcheck_window time-skew skew_packet
+// ge:keywords skew_check
 // ge:skill net testing
 #include "check.hpp"
 #include "server/skew.hpp"
