@@ -2,7 +2,8 @@
 // the height, drawn along the bottom newest at the right, as many as the width holds.
 //
 // ge:summary Tests the graph along the bottom: samples, column heights, the drawing
-// ge:keywords test bottom-graph scr_timegraph scr_debuggraph_height scr_debuggraph_scale scr_debuggraph_shift
+// ge:keywords test bottom-graph scr_timegraph scr_debuggraph_height scr_debuggraph_scale
+// ge:keywords scr_debuggraph_shift
 // ge:skill ui testing
 #include <memory>
 
