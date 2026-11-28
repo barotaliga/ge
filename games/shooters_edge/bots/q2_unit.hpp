@@ -74,6 +74,9 @@ struct UnitOptions {
   bool share_heals = true;
   // A helper stranded far from everyone asks for a new start (party_stranded); false: as before.
   bool unstick = true;
+  // Every bot in the water waits clear of a lift parked over the node it swims to (the pilot's
+  // `swim_waits`); false: it swims on into the lift as before (the lab's before).
+  bool swim_waits = true;
   // GEAR ON ARRIVAL (arrival_gear.hpp): the maps a playthrough plays before `first`, in order.
   // Each one's pickups are taken and its monsters paid for out of the ammunition on a scratch
   // server, and he enters `first` with that body. Empty: the new game's.

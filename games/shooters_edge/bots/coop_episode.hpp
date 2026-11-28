@@ -76,6 +76,9 @@ struct EpisodeOptions {
   bool share_heals = true;
   // A helper stranded far from everyone asks for a new start (party_stranded); false: as before.
   bool unstick = true;
+  // Every bot in the water waits clear of a lift parked over the node it swims to (the pilot's
+  // `swim_waits`); false: it swims on into the lift as before (the lab's before).
+  bool swim_waits = true;
   sb::AimSkill leader = sb::AimSkill::expert;
   int skill = 1;  // the campaign's `skill`
   uint32_t seed = 1;

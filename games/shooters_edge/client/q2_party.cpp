@@ -57,6 +57,7 @@ void make(Q2Party& p, const sv::RulesCommon& s, int slot) {
   sb::exits_init(f, p.nav->graph, s, p.entities.c_str(), p.map);  // the exits' boxes
   f.bot.yaw = s.sv.edicts[static_cast<size_t>(slot) + 1].v_angle.y;
   f.bot.pilot.world = &p.nav->world;
+  f.bot.pilot.pilot.set.swim_waits = true;  // a parked lift waited for in the water
   if (p.nav->swim.leading > 0) f.swim = &p.nav->swim;
   f.trap = &p.nav->trap;
   if (m.work && p.map != nullptr)

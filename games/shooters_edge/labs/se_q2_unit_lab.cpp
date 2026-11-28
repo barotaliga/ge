@@ -298,6 +298,7 @@ void run(gl::Lab& lab) {
   opt.beside = !lab.arg("beside").empty();
   opt.share_heals = lab.arg("share") != "0";
   opt.unstick = lab.arg("unstick") != "0";
+  opt.swim_waits = lab.arg("swim-waits") != "0";
   opt.god = lab.arg("god") != "0";
   // Gear on arrival: the campaign's maps in the order a playthrough first enters them, read off
   // the maps' level changes from its first map; the ones before this map's are the earlier maps.
@@ -532,7 +533,10 @@ const gl::LabSpec kSpec{
       "to him when he needs it more (the before of party.hpp `party_leave_items`)"},
      {"unstick", "1",
       "with --beside, 0: a helper stranded far from everyone stays where he is, never asking for "
-      "a new start (the before of party.hpp `party_stranded`)"}},
+      "a new start (the before of party.hpp `party_stranded`)"},
+     {"swim-waits", "1",
+      "0: a bot in the water swims on into a lift parked over the node it swims to, never "
+      "waiting clear of it (the before of the pilot's `swim_waits`)"}},
     "",
     run,
 };
