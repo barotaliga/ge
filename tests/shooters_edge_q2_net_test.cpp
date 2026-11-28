@@ -1135,8 +1135,8 @@ TEST(the_window_predicts_its_moves_on_a_server_of_the_q2) {
             "the eye moved " + std::to_string(ducked));
   CHECK_MSG(caught_up == 0, std::to_string(caught_up) + " once the server ducked too");
   CHECK(crouch(0).first == 0);
-  // cl_nopred: the server's place drawn.
-  remote.nopred = true;
+  // cl_predict 0: the server's place drawn.
+  remote.predict = false;
   steps(5);
   CHECK(!remote.q2_ahead.predicted && !remote.predicted);
 }

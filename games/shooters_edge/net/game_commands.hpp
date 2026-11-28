@@ -3,11 +3,14 @@
 //
 // - `cmd <line>`: the line as it is, to whichever game is played (a mod's own commands).
 // - Quake II's screens and inventory (server/q2_screens.hpp): `score`, `inven`, `putaway`,
-//   `invnext`, `invprev`, `invnextw`, `invprevw`, `invnextp`, `invprevp`, `invuse` and `invdrop`,
-//   and its weapon steps `weapnext` and `weapprev` (so its Key Bindings page can bind them). They
-//   go to Quake II's rules only, the server joined's or the window's own game's; in another game
-//   they do nothing, so a key Quake II's own config binds to one (TAB to `inven`) costs Quake
-//   nothing. `help` alone in a Quake II game is the help computer, sent to its rules; `help <name>`
+//   `invnext`, `invprev`, `invnextw`, `invprevw`, `invnextp`, `invprevp`, `invuse` and `invdrop`.
+//   They go to Quake II's rules only, the server joined's or the window's own game's; in another
+//   game they do nothing, so a key Quake II's own config binds to one (TAB to `inven`) costs
+//   Quake nothing.
+// - The weapon steps `weapnext` and `weapprev` in every game: Quake II's rules take them as they
+//   are; in Quake and QuakeWorld they are `impulse 10` and `impulse 12`, so one key steps the
+//   weapons in the whole series.
+// - `help` alone in a Quake II game is the help computer, sent to its rules; `help <name>`
 //   explains the console's words.
 //
 // `add_server_commands` adds these and the administrator's words (qw_admin.hpp).

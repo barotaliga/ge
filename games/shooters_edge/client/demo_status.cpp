@@ -1,10 +1,10 @@
-// The watched player's record in a multiview demo (mvd_status.hpp).
+// The watched player's record in a multiview demo (demo_status.hpp).
 //
-// ge:summary The watched player's took, lost and kills record in a multiview demo (mvd_status)
-// ge:keywords mvd_status_frame mvd_status_lines
+// ge:summary The watched player's took, lost and kills record in a multiview demo (demo_status)
+// ge:keywords demo_status_frame demo_status_lines
 // ge:skill shooter replay ui
-// ge:test tests/shooters_edge_mvd_info_test.cpp
-#include "shooters_edge/client/mvd_status.hpp"
+// ge:test tests/shooters_edge_demo_info_test.cpp
+#include "shooters_edge/client/demo_status.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -51,7 +51,7 @@ std::string word(const ge::console::Console& con, const char* name) {
   return v != nullptr ? v->value : std::string();
 }
 
-void run_rows(std::vector<MvdStatusLine>& out, const std::vector<MvdLife>& runs, double now,
+void run_rows(std::vector<DemoStatusLine>& out, const std::vector<MvdLife>& runs, double now,
               bool skip_empty) {
   const size_t from = runs.size() > 4 ? runs.size() - 4 : 0;
   for (size_t i = from; i < runs.size(); i++) {
@@ -65,11 +65,11 @@ void run_rows(std::vector<MvdStatusLine>& out, const std::vector<MvdLife>& runs,
 
 }  // namespace
 
-void mvd_status_frame(MvdStatus& m, const Demo& d) {
+void demo_status_frame(DemoStatus& m, const Demo& d) {
   const DemoState& s = d.state;
   if (s.format != DemoFormat::multiview || s.map.empty()) return;
   if (s.levels != m.levels || s.time < m.time) {
-    m = MvdStatus{};
+    m = DemoStatus{};
     m.levels = s.levels;
   }
   m.time = s.time;
@@ -148,10 +148,10 @@ void mvd_status_frame(MvdStatus& m, const Demo& d) {
   }
 }
 
-std::vector<MvdStatusLine> mvd_status_lines(const MvdStatus& m, const Demo& d,
-                                            const ge::console::Console& con) {
+std::vector<DemoStatusLine> demo_status_lines(const DemoStatus& m, const Demo& d,
+                                              const ge::console::Console& con) {
   const DemoState& s = d.state;
-  std::vector<MvdStatusLine> out;
+  std::vector<DemoStatusLine> out;
   if (s.format != DemoFormat::multiview || s.intermission) return out;
   const auto listed = [&s](int i) {
     const size_t k = static_cast<size_t>(i);

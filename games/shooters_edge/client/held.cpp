@@ -228,11 +228,26 @@ view::HandFrame step_q2_arms_held(const Listen& l, const PlayerState& p, const V
   if (p.on_ground && in.place.ground_speed > kWalking) s.stride_s += dt;
   in.place.stride_s = s.stride_s;
   in.place.bob_m = v.eyes.bob;
+  // A shot each time the hand passes a frame that fires (the rules step past the shot's frame at
+  // once, so a held trigger's next shot shows only as the frames going back into the fire run):
+  // the flash, the hand's kick, its fire and its spent case come with every one.
+  if (const profiles::HeldFrames* hf =
+          profiles::held_frames(string_field_named(l, p.entity, "weaponmodel"));
+      hf != nullptr && !p.dead && s.q2_weapon == w && s.q2_frame >= 0) {
+    const ge::classic::Q2Arm& arm = ge::classic::q2_arm(hf->arm);
+    in.fired = ge::classic::q2_frame_fired(arm.frames, arm.held, s.q2_frame, frame);
+  }
+  s.q2_frame = frame;
+  s.q2_weapon = w;
+  if (in.fired) ++s.shots;
   view::HandFrame f = view::step_hand(s.hand, in, settings, models, v.pose, dt);
   const auto held = static_cast<size_t>(f.weapon);
   if (held < models.size() && static_cast<int>(held) == w) {
     const int count = static_cast<int>(models[held].frames.size());
-    const int drawn = whole_drawn(models[held], s.whole, frame, t);
+    // The rules step Quake II's own hand, so its frames are drawn as sent: never read as Quake's
+    // (the guess took a fresh map's frame 0, held while the player spawns, for Quake's rest and
+    // drew the raise that follows as the fire run).
+    const int drawn = frame;
     const int wf = drawn >= 0 && drawn < count ? drawn : 0;
     if (s.recorded_weapon != w) s.recorded = FrameTrack{};
     int from = -1;

@@ -809,6 +809,9 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
     if (run[0] >= run[1]) run = {0, 0};
 
   // ── The tops grouped: one kind, one level, boxes that touch ──
+  // A group whose box is more than kPoolFilled times what its tops cover is split into rectangles,
+  // two tops joined while their box is at most kRectFilled times theirs (an edge's rounding).
+  constexpr double kPoolFilled = 1.15, kRectFilled = 1.02;
   std::vector<size_t> parent(tops.size());
   std::iota(parent.begin(), parent.end(), size_t{0});
   const auto root = [&](size_t i) {
@@ -825,6 +828,54 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
           b.box[1] > a.box[3] + g)
         continue;
       parent[root(i)] = root(j);
+    }
+  }
+  // A pool whose box its tops fill only in part (a C of lava round a walkway that lies below it:
+  // e1m6's) is drawn as the rectangles its tops make, merged only while their box stays filled, so
+  // no surface is drawn over the floor between them; a pool that fills its box stays one.
+  {
+    const auto box_area = [](const double b[4]) { return (b[2] - b[0]) * (b[3] - b[1]); };
+    std::vector<std::vector<size_t>> members(tops.size());
+    for (size_t i = 0; i < tops.size(); ++i) members[root(i)].push_back(i);
+    for (std::vector<size_t>& mem : members) {
+      if (mem.size() < 2) continue;
+      double box[4] = {1e30, 1e30, -1e30, -1e30}, filled = 0;
+      for (const size_t i : mem) {
+        for (int k = 0; k < 2; ++k) box[k] = std::min(box[k], tops[i].box[k]);
+        for (int k = 2; k < 4; ++k) box[k] = std::max(box[k], tops[i].box[k]);
+        filled += box_area(tops[i].box);
+      }
+      if (box_area(box) <= kPoolFilled * filled) continue;
+      // Rectangles: each top its own, two merged while their joint box is no bigger than both.
+      struct Rect {
+        double box[4], area;
+        std::vector<size_t> tops;
+      };
+      std::vector<Rect> rects;
+      rects.reserve(mem.size());
+      for (const size_t i : mem)
+        rects.push_back({{tops[i].box[0], tops[i].box[1], tops[i].box[2], tops[i].box[3]},
+                         box_area(tops[i].box),
+                         {i}});
+      for (bool merged = true; merged;) {
+        merged = false;
+        for (size_t a = 0; a < rects.size() && !merged; ++a)
+          for (size_t c = a + 1; c < rects.size() && !merged; ++c) {
+            const double j[4] = {std::min(rects[a].box[0], rects[c].box[0]),
+                                 std::min(rects[a].box[1], rects[c].box[1]),
+                                 std::max(rects[a].box[2], rects[c].box[2]),
+                                 std::max(rects[a].box[3], rects[c].box[3])};
+            if (box_area(j) > kRectFilled * (rects[a].area + rects[c].area)) continue;
+            for (int k = 0; k < 4; ++k) rects[a].box[k] = j[k];
+            rects[a].area += rects[c].area;
+            rects[a].tops.insert(rects[a].tops.end(), rects[c].tops.begin(), rects[c].tops.end());
+            rects.erase(rects.begin() + static_cast<std::ptrdiff_t>(c));
+            merged = true;
+          }
+      }
+      // Each rectangle its own group, rooted at its first top.
+      for (const Rect& r : rects)
+        for (const size_t i : r.tops) parent[i] = r.tops[0];
     }
   }
   std::vector<int> group(tops.size(), -1);

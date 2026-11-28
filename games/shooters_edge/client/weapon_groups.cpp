@@ -22,14 +22,15 @@ void add_group_cvars(ge::console::Console& con, WeaponGroups& g) {
       {.name = "cl_weapongroups",
        .fallback = "0",
        .flags = kArchive,
-       .help = "Whether the number keys pick from weapon groups, cl_weapongroup1 to 9.",
+       .help = "Whether the number keys pick from weapon groups, cl_weapongroups_1 to 9.",
        .kind = CvarKind::boolean,
        .values = "0: each key picks its own weapon (the default); 1: the best of the group you "
                  "carry, pressed again the next"},
       &g.on);
   static constexpr const char* kNames[sh::kMaxGroups] = {
-      "cl_weapongroup1", "cl_weapongroup2", "cl_weapongroup3", "cl_weapongroup4", "cl_weapongroup5",
-      "cl_weapongroup6", "cl_weapongroup7", "cl_weapongroup8", "cl_weapongroup9"};
+      "cl_weapongroups_1", "cl_weapongroups_2", "cl_weapongroups_3",
+      "cl_weapongroups_4", "cl_weapongroups_5", "cl_weapongroups_6",
+      "cl_weapongroups_7", "cl_weapongroups_8", "cl_weapongroups_9"};
   for (size_t k = 0; k < sh::kMaxGroups; ++k)
     con.cvars().bind({.name = kNames[k],
                       .fallback = "",

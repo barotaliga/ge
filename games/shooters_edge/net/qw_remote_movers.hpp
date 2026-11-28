@@ -12,7 +12,7 @@
 //   move ran them (they are drawn there); `remote_movers_turn` (each step, before it): the last
 //   step's kept for a new frame's correction, which predicts the newest move over them.
 // - `remote_lerp_entities`: every entity drawn between the last two frames read, at the drawn time
-//   (`cl_nolerp 0`); one that moved more than `kLerpMost` snaps.
+//   (`cl_lerp 1`); one that moved more than `kLerpMost` snaps.
 // - `remote_draw_movers_ahead`: then the movers drawn where the player's own prediction ran them
 //   (`cl_predict_movers`), so a lift he rides is under his feet and a door he runs through is as
 //   open as his move found it.
@@ -20,7 +20,7 @@
 // ge:summary The movers a server joined predicts over and draws, and the entities drawn between
 // ge:summary frames
 // ge:keywords remote_movers remote_lerp_entities remote_draw_movers_ahead cl_predict_movers
-// ge:keywords movers lerp cl_nolerp mover-ahead
+// ge:keywords movers lerp cl_lerp mover-ahead
 // ge:skill net shooter
 // ge:test tests/shooters_edge_remote_test.cpp
 #pragma once

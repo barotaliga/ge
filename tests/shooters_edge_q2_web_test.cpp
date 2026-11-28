@@ -26,7 +26,7 @@ using q2_rig::run;
 TEST(a_client_fetches_from_the_server_web_address_and_falls_back_to_the_channel) {
   // The server names a web address (sv_downloadserver). The web holds the map: the client fetches
   // it there, says so, and tells the server `download http`; a skin the web lacks (404) is left
-  // lacking. A second client's own repository (cl_http_default_url) lacks the map: HTTP turns off
+  // lacking. A second client's own repository (cl_http_url) lacks the map: HTTP turns off
   // and the map comes over the game's channel. Both play on.
   gn::TcpListener web;
   std::string error;

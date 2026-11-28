@@ -46,7 +46,7 @@
 //
 // ge:summary The player's own moves predicted ahead of a server of Quake II, over its brushes
 // ge:keywords q2-prediction predict q2_move movers smoothing correction acknowledged
-// ge:keywords q2_predict_map q2_predict_step cl_nopred q2_predict_others
+// ge:keywords q2_predict_map q2_predict_step cl_predict q2_predict_others
 // ge:keywords other-players other_msec cl_predict_players other-moves q2_run_on_others
 // ge:keywords extrapolate stock-server run-on cl_predict_crouch duck-view eye-height
 // ge:skill net shooter

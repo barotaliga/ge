@@ -3,12 +3,12 @@
 // correction moves it by a command; one a correction moves back onto a command already shown plays
 // then), the server's copy of the sound dropped and the axe's hit
 // kept, the bar's ammunition and the view model drawn from the prediction and put back to the
-// server's before its next frame, nothing predicted for a spectator or under `cl_nopred_weapon 1`;
+// server's before its next frame, nothing predicted for a spectator or under `cl_predict_weapon 0`;
 // and a whole session on the simulated network, where the predicted shot comes a round trip
 // before the server's.
 //
 // ge:summary Tests: the joined window's weapon predicted: shots once, sounds, the bar, a session
-// ge:keywords test weapon-prediction shown-command predicted-sound own_shots cl_nopred_weapon
+// ge:keywords test weapon-prediction shown-command predicted-sound own_shots cl_predict_weapon
 // ge:skill net testing
 #include <string>
 #include <vector>
@@ -189,12 +189,12 @@ TEST(the_server_s_copy_of_a_played_shot_is_dropped_and_any_other_plays_late) {
   CHECK(w.filled_late == 2);
 }
 
-TEST(nothing_is_predicted_for_a_spectator_or_with_cl_nopred_weapon) {
+TEST(nothing_is_predicted_for_a_spectator_or_with_cl_predict_weapon_off) {
   for (int k = 0; k < 3; k++) {
     Joined j;
     cn::RemoteWeapon w;
     if (k == 0) j.c.cfg.spectator = true;
-    if (k == 1) w.off = true;
+    if (k == 1) w.predict = false;
     if (k == 2) j.c.players[0].weapon.flags = cl::kWeaponFlagsOff;
     j.send(true);
     cn::weapon_predict(w, j.c, j.d, 0, {}, "");
@@ -266,7 +266,7 @@ TEST(a_session_hears_the_predicted_shot_a_round_trip_before_the_server_s) {
     CHECK(remote.end.stage == cn::ClientStage::active);
     CHECK(remote.end.ext.has(cn::ExtFamily::mvd, cn::kMvdWeaponPred));
     cn::remote_world(remote, &models);
-    remote.weapon.off = on == 0;
+    remote.weapon.predict = on != 0;
     const dc::DemoState& d = remote.demo.state;
     const int shots = d.own_shots;
     for (int i = 0; i < 40 && heard_at[on] < 0; i++) {

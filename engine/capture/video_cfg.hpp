@@ -11,14 +11,14 @@
 // 4. the export's own flags over the cvars below (the game's part).
 //
 // THE CVARS (`add_video_cvars`, not archived: they belong in video.cfg, not the player's config):
-// `demovideo_size` (`1080p`, or `WxH`, or 480p, 720p, 1440p, 4k), `demovideo_fps` (60),
-// `demovideo_codec` (auto, h264, hevc, av1, none), `demovideo_text` (1: the words in the upper
-// left), `demovideo_messages` (1: the chat, the notify lines and the centre prints) and
-// `demovideo_hud` (1: the status bar).
+// `demo_video_size` (`1080p`, or `WxH`, or 480p, 720p, 1440p, 4k), `demo_video_fps` (60),
+// `demo_video_codec` (auto, h264, hevc, av1, none), `demo_video_text` (1: the words in the upper
+// left), `demo_video_messages` (1: the chat, the notify lines and the centre prints) and
+// `demo_video_hud` (1: the status bar).
 //
 // ge:summary video.cfg for any game: a demo video's size, rate, codec, words, the look reset
-// ge:keywords video-cfg video_cfg demovideo demovideo_size demovideo_fps demovideo_codec
-// ge:keywords demovideo_text demovideo_hud export settings video-look reset
+// ge:keywords video-cfg video_cfg demovideo demo_video_size demo_video_fps demo_video_codec
+// ge:keywords demo_video_text demo_video_hud export settings video-look reset
 // ge:skill replay console
 // ge:test tests/shooters_edge_demo_caption_test.cpp
 #pragma once
@@ -36,12 +36,12 @@ namespace ge::capture {
 inline constexpr std::string_view kVideoCfgFile = "video.cfg";
 
 struct VideoSettings {
-  std::string size = "1080p";  // demovideo_size
-  double fps = 60;             // demovideo_fps
-  std::string codec = "auto";  // demovideo_codec
-  bool text = true;            // demovideo_text
-  bool messages = true;        // demovideo_messages
-  bool hud = true;             // demovideo_hud
+  std::string size = "1080p";  // demo_video_size
+  double fps = 60;             // demo_video_fps
+  std::string codec = "auto";  // demo_video_codec
+  bool text = true;            // demo_video_text
+  bool messages = true;        // demo_video_messages
+  bool hud = true;             // demo_video_hud
 };
 
 // The cvars of a game's look that a video's defaults put back: these names (when the game has

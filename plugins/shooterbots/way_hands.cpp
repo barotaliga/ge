@@ -4,6 +4,7 @@
 //
 // ge:summary The way through a map at the keys: dive, reach in, crawl, unwedge, touch, edge
 // ge:keywords way_dive way_reach_in way_touch unwedge way_edge crawl reach-in closing-floor zombie
+// ge:keywords way_link_in_box shut-box rim
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_companion_test.cpp
 #include <algorithm>
@@ -334,6 +335,18 @@ bool way_edge(const MapNav& nav, const Fighter& f, const ge::shooterbots::BotVie
   cmd.side = static_cast<int16_t>(-cmd.side);
   cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~sh::kButtonJump);
   return true;
+}
+
+bool way_link_in_box(sh::Vec3f a, sh::Vec3f b, sh::Vec3f lo, sh::Vec3f hi) {
+  const float len = dist(a, b);
+  const int steps = 1 + static_cast<int>(len / 8);
+  for (int i = 1; i < steps; i++) {
+    const float u = static_cast<float>(i) / static_cast<float>(steps);
+    const sh::Vec3f p = a + (b - a) * u;
+    if (p.x > lo.x && p.x < hi.x && p.y > lo.y && p.y < hi.y && p.z > lo.z && p.z < hi.z)
+      return true;
+  }
+  return false;
 }
 
 bool way_through_floor(sh::Vec3f a, sh::Vec3f b, sh::Vec3f lo, sh::Vec3f hi) {

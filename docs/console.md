@@ -30,6 +30,7 @@ prefix comes the thing in one word, abbreviated when it is long: `r_shadowsize`,
 | `cl_` | the client: prediction, what it asks of the server, its weapon keys, chat | `cl_view`, `cl_run`, `cl_updaterate` |
 | `v_` | the first-person view's motion and tints: bob, roll, kicks, sway, the tints | `v_bob`, `v_rollangle`, `v_kickpitch`, `v_blend` |
 | `cam_` | every camera but your own eyes: the chase camera, the one following a player watched | `cam_chase`, `cam_dist`, `cam_autotrack` |
+| `demo_` | demos watched and recorded, and the video made of one (the relay is `tv_`) | `demo_clock`, `demo_info`, `demo_speed`, `demo_video_fps` |
 | `r_` | the picture, the held weapon among it (`gl_` is not used) | `r_bloom`, `r_taa`, `r_scale`, `r_picmip`, `r_viewmodel_fov` |
 | `s_` | the sound | `s_wind`, `s_effects`, `s_mute` |
 | `vid_` | the window and the display | `vid_width`, `vid_height`, `vid_vsync` |
@@ -54,9 +55,9 @@ synonym reach the target. `add_synonym(name, target, part)` names one word of a 
 holds several, space-separated (`flood_persecond` for the second word of `sv_floodprot`'s
 `"N S T"`): setting it replaces that word and sets the whole, and querying it shows the word and
 the setting it is part of. `add_mapped_synonym(name, target, values)` names a setting whose values a
-game writes its own way: each of the game's values stands for one of ours (Quake II's `cl_predict`
-1 is our `cl_nopred` 0). Setting it writes the mapped value and prints both, `cl_predict 0
-(cl_nopred: 1)`, so the player sees the setting it reached; querying it reads ours back in the
+game writes its own way: each of the game's values stands for one of ours (QuakeWorld's
+`cl_nopred` 1 is our `cl_predict` 0). Setting it writes the mapped value and prints both,
+`cl_nopred 1 (cl_predict: 0)`, so the player sees the setting it reached; querying it reads ours back in the
 game's words and lists the map; a value the map lacks is refused with the values it takes. A
 config's line sets it silently. `add_scaled_synonym(name, target, scale, cheat)` names a game's
 spelling in another unit (Quake II's `fixedtime` in milliseconds is `host_framerate` in seconds

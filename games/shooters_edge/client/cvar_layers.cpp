@@ -562,13 +562,33 @@ void add_first(con::Console& c, const GameBindings& b) {
         std::pair{"crosshaircolor", "crosshair_color"},
         std::pair{"crosshairimage", "crosshair_image"},
         std::pair{"crosshairsize", "crosshair_size"}, std::pair{"cl_crossx", "crosshair_x"},
-        std::pair{"cl_crossy", "crosshair_y"}})
+        std::pair{"cl_crossy", "crosshair_y"},
+        // the client's: prediction's family, the flood guard, the demos' demo_
+        std::pair{"cl_predict_buffer", "cl_predict_weapon_buffer"},
+        std::pair{"cl_predict_weaponsound", "cl_predict_weapon_sound"},
+        std::pair{"cl_solid_players", "cl_predict_solid"},
+        std::pair{"cl_fp_messages", "cl_floodprot_messages"},
+        std::pair{"cl_fp_persecond", "cl_floodprot_persecond"},
+        std::pair{"cl_democlock", "demo_clock"}, std::pair{"cl_democlock_x", "demo_clock_x"},
+        std::pair{"cl_democlock_y", "demo_clock_y"}, std::pair{"cl_startupdemo", "demo_startup"},
+        std::pair{"mvd_info", "demo_info"}, std::pair{"mvd_info_setup", "demo_info_setup"},
+        std::pair{"mvd_info_show_header", "demo_info_header"},
+        std::pair{"mvd_info_x", "demo_info_x"}, std::pair{"mvd_info_y", "demo_info_y"},
+        std::pair{"mvd_status", "demo_status"}, std::pair{"mvd_status_x", "demo_status_x"},
+        std::pair{"mvd_status_y", "demo_status_y"}})
     if (c.cvars().find(ours) != nullptr) c.cvars().add_synonym(name, ours);
+  // Its switches named for what they turn off, ours for what they turn on: its 1 is our 0.
+  for (const auto& [name, ours] :
+       {std::pair{"cl_nopred", "cl_predict"}, std::pair{"cl_nopred_weapon", "cl_predict_weapon"},
+        std::pair{"cl_nolerp", "cl_lerp"}})
+    if (c.cvars().find(ours) != nullptr)
+      c.cvars().add_mapped_synonym(name, ours, {{"1", "0"}, {"0", "1"}});
   c.cvars().add_synonym("cl_net_clientport", "net_clientport");  // the client's own port
   c.cvars().add_synonym("in_grab_windowed_mouse", "in_grab");    // the mouse kept in a window
   if (c.cvars().find("scr_showfps") != nullptr)                  // the frame rate in a corner
     c.cvars().add_synonym("show_fps", "scr_showfps");
-  c.add_command_synonym("vid_reload", "r_reload");  // the textures and models read again
+  c.add_command_synonym("vid_reload", "r_reload");      // the textures and models read again
+  c.add_command_synonym("cl_demospeed", "demo_speed");  // a played demo's speed
   c.add_command(
       "_cl_color", "_cl_color <shirt*16+pants>: both your colours as one number",
       [](con::Console& k, const con::Args& a) {
@@ -644,7 +664,7 @@ void add_first(con::Console& c, const GameBindings& b) {
 // - the move keys' speeds are the same settings, 200 walking by default where Quake's
 //   are 400 (Quake II has no back speed of its own: `cl_backspeed` keeps the forward's 200);
 // - its player's user info: `hand`, `gender` and `gender_auto`; its own `m_accel` (per frame);
-//   `cl_predict` (our `cl_nopred` the other way round) and `cl_predict_crouch` (the eye's height
+//   `cl_nolerp` (our `cl_lerp` the other way round) and `cl_predict_crouch` (the eye's height
 //   predicted with the moves; Quake never ducks);
 // - its weapon's place and lens in its units: `cl_gun_x/y/z` (added to ours) and `cl_gunfov`
 //   (across at 4:3; our `r_viewmodel_fov` wins when set); its own `cl_gun`, the weapon drawn and
@@ -909,7 +929,13 @@ void add_q2(con::Console& c, const GameBindings& b) {
         std::pair{"cl_gunalpha", "r_viewmodel_alpha"}, std::pair{"gl_polyblend", "v_blend"},
         std::pair{"gl_damageblend_frac", "v_damagecshift_frac"},
         std::pair{"cl_thirdperson", "cam_chase"},
-        std::pair{"cl_thirdperson_angle", "cam_chase_angle"}})
+        std::pair{"cl_thirdperson_angle", "cam_chase_angle"},
+        // its downloads over HTTP under cl_http, its demos' pause under demo_
+        std::pair{"cl_http_downloads", "cl_http"},
+        std::pair{"cl_http_blocking_timeout", "cl_http_timeout"},
+        std::pair{"cl_http_default_url", "cl_http_url"},
+        std::pair{"cl_http_max_connections", "cl_http_maxconnections"},
+        std::pair{"cl_demowait", "demo_wait"}})
     v.add_synonym(name, ours);
   // Its chat sound (0 none, 1 talk, 2 talk1, or a name) over s_chat_custom (chat_lines.hpp), and
   // what a line typed in the console is (0 a command, 1 said, 2 said to the team) over con_chat.
@@ -964,9 +990,9 @@ void add_q2(con::Console& c, const GameBindings& b) {
             .values = "50: fifty (the default); a number: that many"},
            &b.console_view->list_threshold);
   }
-  // Its cl_predict, our `cl_nopred` the other way round: its 0 (the server's place) is our 1.
-  if (v.find("cl_nopred") != nullptr)
-    v.add_mapped_synonym("cl_predict", "cl_nopred", {{"1", "0"}, {"0", "1"}});
+  // Its cl_nolerp, our cl_lerp the other way round: its 1 (the newest frame's places) is our 0.
+  if (v.find("cl_lerp") != nullptr)
+    v.add_mapped_synonym("cl_nolerp", "cl_lerp", {{"1", "0"}, {"0", "1"}});
   if (b.show_misses != nullptr)
     v.bind({.name = "cl_showmiss",
             .fallback = "0",

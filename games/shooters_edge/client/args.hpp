@@ -62,7 +62,7 @@ struct Args {
   bool help = false;     // -h, -help, --help: the usage printed, nothing started
   int width = 1280, height = 720;
   // Whether --fps, --codec and --size (--resolution) were given: -demovideo takes video.cfg's
-  // demovideo_fps, demovideo_codec and demovideo_size for those that were not (video_cfg.hpp).
+  // demo_video_fps, demo_video_codec and demo_video_size for those that were not (video_cfg.hpp).
   bool fps_given = false, codec_given = false, size_given = false;
   std::string manual;  // -manual <file>: the reference manual's source written there, then quit
   std::vector<std::string> plus;  // the command line from the first `+` word on

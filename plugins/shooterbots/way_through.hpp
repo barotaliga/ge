@@ -317,6 +317,11 @@ void way_fall_steps(WayThrough& w, const MapNav& nav, const ge::shooterbots::Bot
 // middle height, and there or at its lower end (a drop falls straight once past the edge) it is
 // over the door, a player's half width allowed.
 bool way_through_floor(sh::Vec3f a, sh::Vec3f b, sh::Vec3f lo, sh::Vec3f hi);
+// A link from `a` to `b` passes inside the box from `lo` to `hi` (a shut door's, grown by the
+// player's box): a point every 8 units along it inside, its two ends not counted. A node at the
+// box's rim (boss1's, 4 units into the wall before the lift, where he stood) kept every link out
+// of it shut while the wall stood, the way away from the wall too, and he stood there for good.
+bool way_link_in_box(sh::Vec3f a, sh::Vec3f b, sh::Vec3f lo, sh::Vec3f hi);
 // The node a player standing on touches the box from, nearest its middle; else the nearest a step
 // beyond it; else one under it that a fall through it lands on; else none.
 int32_t way_node_in(const ge::shooterbots::NavGraph& g, sh::Vec3f lo, sh::Vec3f hi);

@@ -101,10 +101,10 @@ void q2_seek(console::Console& c, DemoTransport& p, const console::Args& a, bool
 void add_demo_transport(console::Console& console, DemoTransport& p, const DemoCalls& calls) {
   using Con = console::Console;
   using CArgs = console::Args;
-  console.add_command("cl_demospeed", "cl_demospeed <x>: a played demo's speed, 0..20 (0 pauses)",
+  console.add_command("demo_speed", "demo_speed <x>: a played demo's speed, 0..20 (0 pauses)",
                       [&p](Con& c, const CArgs& a) {
                         if (a.size() > 1) p.speed = std::clamp(std::atof(a[1].c_str()), 0.0, 20.0);
-                        c.print("cl_demospeed " + std::to_string(p.speed));
+                        c.print("demo_speed " + std::to_string(p.speed));
                       });
   console.add_command("demo_track", "demo_track <slot>: the player a multiview demo's view rides",
                       [&p, calls](Con& c, const CArgs& a) {

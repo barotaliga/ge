@@ -731,11 +731,11 @@ void ServersPage::tell_done() {
 
 void ServersPage::refresh() {
   gn::server_list_refresh(list_, now_us_);
-  // The web lists asked again: no redirect followed, given up after `cl_http_blocking_timeout` s
+  // The web lists asked again: no redirect followed, given up after `cl_http_timeout` s
   // of silence (15 when the game has none).
   double wait_s = 15;
   if (con_ != nullptr)
-    if (const ge::console::Cvar* v = con_->cvars().find("cl_http_blocking_timeout"))
+    if (const ge::console::Cvar* v = con_->cvars().find("cl_http_timeout"))
       wait_s = std::max(1.0, std::atof(v->value.c_str()));
   for (WebList& l : web_lists_) {
     gn::HttpOptions o;

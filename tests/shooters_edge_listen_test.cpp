@@ -455,14 +455,16 @@ TEST(the_binds_buttons_make_the_command_always_run_and_sidestep) {
   CHECK(con.binds().get(ge::console::BindMode::game, "w") == "+back");
   con.key("w", true);
   con.key("mouse1", true);
-  con.key("7", true);
+  con.key("mwheelup", true);
   con.run();
   ge::input::InputState in;
   sh::MoveCmd cmd = cl::read_controls(cl::button_moves(c), in, c);
   CHECK(cmd.forward == -800);  // always running: cl_backspeed times cl_movespeedkey
   CHECK(cmd.buttons == sh::kButtonAttack);
-  CHECK(cmd.impulse == 7);
+  CHECK(cmd.impulse == 10);                 // the next weapon
   CHECK(cl::button_moves(c).impulse == 0);  // the impulse is sent once
+  // The number keys choose by `weapon <n>` (weapon_choice.hpp), the same in every game.
+  CHECK(con.binds().get(ge::console::BindMode::game, "7") == "weapon 7");
   // Nobody walks: cl_run is on by default and no key walks (+speed is bound to nothing); a config
   // that binds it walks at the keys' own speeds.
   CHECK(con.cvars().find("cl_run") != nullptr);

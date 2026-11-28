@@ -7,4 +7,4 @@ title: Packets and losses shown on the console, rcon to a server you have not jo
 
 With `rcon_address` set, `rcon` reaches that server while you are not joined to one, and its answers appear on the console. Joined to a Quake II server, `rcon` now reaches it.
 
-`cl_solid_players 0` lets your predicted moves pass through the other players on a QuakeWorld server.
+`cl_predict_solid 0` lets your predicted moves pass through the other players on a QuakeWorld server.

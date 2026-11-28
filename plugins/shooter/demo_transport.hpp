@@ -1,6 +1,6 @@
 // WHAT A PLAYER DOES WITH A DEMO, in any shooter: the transport's state (speed, pause, the
 // tracked player, the skips, the play bar, drawing between frames) and the console's words that set
-// it: `cl_demospeed`, `demo_track`, `demo_pause`, `demo_seek`, `demo_jump` (a time, or `+`/`-` and
+// it: `demo_speed`, `demo_track`, `demo_pause`, `demo_seek`, `demo_jump` (a time, or `+`/`-` and
 // a time on or back), `demo_jump_end` (two seconds before the end, paused at an intermission met on
 // the way), `demo_skip`, `demo_next`, `demo_prev`, `demo_highlights` and the cvars
 // `demo_skip_forward`, `demo_skip_back`, `demo_bar`, `demo_lerp`, `demo_jump_skip_messages` (the
@@ -11,7 +11,7 @@
 // `skip_ask`, `jump_ask`) and answers the two calls.
 //
 // ge:summary Any shooter's demo transport: speed, pause, seek, skips, highlights, the console words
-// ge:keywords demo playback transport cl_demospeed demo_track demo_pause demo_seek demo_skip
+// ge:keywords demo playback transport demo_speed demo_track demo_pause demo_seek demo_skip
 // ge:keywords demo_next demo_prev demo_highlights demo_skip_forward demo_skip_back demo_bar
 // ge:keywords demo_lerp parse_clock add_demo_transport kdemospeeds demo_jump seek demo_jump_end
 // ge:keywords demo_jump_skip_messages parse_tenths_clock seek-percent demo_snapshots
@@ -33,7 +33,7 @@ inline constexpr std::array<double, 6> kDemoSpeeds{0.25, 0.5, 1, 2, 4, 8};
 
 struct DemoTransport {
   // Settings (cvars and commands):
-  double speed = 1;            // cl_demospeed
+  double speed = 1;            // demo_speed
   double skip_forward_s = 15;  // demo_skip_forward
   double skip_back_s = 5;      // demo_skip_back
   int bar = 1;                 // demo_bar

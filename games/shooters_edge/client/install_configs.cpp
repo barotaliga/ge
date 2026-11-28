@@ -154,14 +154,21 @@ struct KeptKeys {
 constexpr const char* kConsoleKeys[] = {"`", "nonus"};
 // The window's move keys: kept over a pack's own default.cfg (its layout moves on the arrows and
 // binds A to look up and the right button to sidestep), so W A S D, SPACE and the buttons still
-// move, jump and fire. A player's own config, run after, binds them as it likes.
+// move, jump and fire; and its number keys (`weapon <n>` in every game, where a pack binds its own
+// game's words, Quake II's `use <item>`). A player's own config, run after, binds them as it likes.
 constexpr const char* kMoveKeys[] = {"w", "a", "s", "d", "space", "mouse1", "mouse2"};
+constexpr const char* kNumberKeys[] = {"1", "2", "3", "4", "5", "6", "7", "8"};
 
 KeptKeys keep_move_keys(const con::Console& c) {
   KeptKeys k;
   for (const char* key : kMoveKeys)
     if (const std::string& b = c.binds().get(con::BindMode::game, key); !b.empty())
       k.binds.push_back({{con::BindMode::game, key}, b});
+  // A number key only while it is the window's own (`weapon <n>`): a player's own bind is his
+  // config's to set again, never a game's default.
+  for (const char* key : kNumberKeys)
+    if (c.binds().get(con::BindMode::game, key) == std::string("weapon ") + key)
+      k.binds.push_back({{con::BindMode::game, key}, std::string("weapon ") + key});
   return k;
 }
 

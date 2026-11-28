@@ -101,7 +101,8 @@ TEST(the_cvars_take_the_games_groups_until_set) {
   CHECK(d[3] == (std::vector<int>{5, 4}));
   CHECK(d[4] == std::vector<int>{1});
   CHECK(d[5].empty());
-  con.execute("cl_weapongroups 1; cl_weapongroup1 \"6 7\"; cl_weapongroup2 0; cl_weapongroup6 8");
+  con.execute(
+      "cl_weapongroups 1; cl_weapongroups_1 \"6 7\"; cl_weapongroups_2 0; cl_weapongroups_6 8");
   const sh::WeaponGroups& s = cl::group_settings(c.groups);
   CHECK(c.groups.on);
   CHECK(s[0] == (std::vector<int>{6, 7}));

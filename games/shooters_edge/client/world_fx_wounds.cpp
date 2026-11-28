@@ -22,6 +22,11 @@ namespace shooters_edge::client {
 
 namespace {
 
+// A corpse is looked for on a shot's line only this near it (map units: a lying body's reach), and
+// a crossing this short of the wall the round met is the wall's own.
+constexpr float kCorpseReachU = 48;
+constexpr double kCorpseShortM = 0.02;
+
 void put(const ge::camera::Vec3& v, double out[3]) {
   out[0] = v.x;
   out[1] = v.y;
@@ -94,6 +99,63 @@ void nearest_on(const double c[3][3], const double p[3], float* a, float* b, dou
 }
 
 }  // namespace
+
+bool corpse_crossed(FxState& s, const FxScene& l, const sh::Vec3f& from, const sh::Vec3f& to,
+                    double t, sh::Vec3f& at) {
+  if (s.models == nullptr || !l.corpse_of) return false;
+  const ge::camera::Vec3 a = engine_point(from), b = engine_point(to);
+  double dir[3] = {b.x - a.x, b.y - a.y, b.z - a.z};
+  const double len = ge::core::hypot3(dir[0], dir[1], dir[2]);
+  if (len < 1e-6) return false;
+  for (double& k : dir) k /= len;
+  const double start[3] = {a.x, a.y, a.z};
+  double best = len - kCorpseShortM;  // a crossing at the wall itself is the wall's
+  bool found = false;
+  const sh::Vec3f seg = {to.x - from.x, to.y - from.y, to.z - from.z};
+  const float seg2 = seg.x * seg.x + seg.y * seg.y + seg.z * seg.z;
+  for (const Placed& m : l.models) {
+    if (m.entity < 1 || !l.corpse_of(m.entity)) continue;
+    // Near the line at all (its box's reach), before its skin is posed.
+    const sh::Vec3f o = {m.origin.x - from.x, m.origin.y - from.y, m.origin.z - from.z};
+    const float u = std::clamp((o.x * seg.x + o.y * seg.y + o.z * seg.z) / seg2, 0.0f, 1.0f);
+    const float cx = o.x - seg.x * u, cy = o.y - seg.y * u, cz = o.z - seg.z * u;
+    if (cx * cx + cy * cy + cz * cz > kCorpseReachU * kCorpseReachU) continue;
+    if (!body_triangles(*s.models, m, t, s.skin) || s.skin.empty()) continue;
+    double origin[3];
+    put(engine_point(m.origin), origin);
+    float q[4];
+    const float ang[3] = {m.angles.x, m.angles.y, m.angles.z};
+    models::rotation_of(ang, s.models->alias_pitch_up, q);
+    for (size_t k = 0; k < s.skin.size() / 9; ++k) {
+      double c[3][3];
+      skin_corners(s.skin, k, origin, q, c);
+      double e1[3], e2[3], tv[3];
+      for (int j = 0; j < 3; ++j) {
+        e1[j] = c[1][j] - c[0][j];
+        e2[j] = c[2][j] - c[0][j];
+        tv[j] = start[j] - c[0][j];
+      }
+      const double pv[3] = {dir[1] * e2[2] - dir[2] * e2[1], dir[2] * e2[0] - dir[0] * e2[2],
+                            dir[0] * e2[1] - dir[1] * e2[0]};
+      const double det = e1[0] * pv[0] + e1[1] * pv[1] + e1[2] * pv[2];
+      if (std::abs(det) <= 1e-12) continue;
+      const double uu = (tv[0] * pv[0] + tv[1] * pv[1] + tv[2] * pv[2]) / det;
+      const double qv[3] = {tv[1] * e1[2] - tv[2] * e1[1], tv[2] * e1[0] - tv[0] * e1[2],
+                            tv[0] * e1[1] - tv[1] * e1[0]};
+      const double vv = (dir[0] * qv[0] + dir[1] * qv[1] + dir[2] * qv[2]) / det;
+      const double d = (e2[0] * qv[0] + e2[1] * qv[1] + e2[2] * qv[2]) / det;
+      if (uu >= 0 && vv >= 0 && uu + vv <= 1 && d > 0 && d < best) {
+        best = d;
+        found = true;
+      }
+    }
+  }
+  if (!found) return false;
+  const double f = best / len;
+  at = {from.x + seg.x * static_cast<float>(f), from.y + seg.y * static_cast<float>(f),
+        from.z + seg.z * static_cast<float>(f)};
+  return true;
+}
 
 // A wound where a round struck `at` (map units; `p` the same in the world), on the body standing
 // nearest it: where the round's line from `from` first crosses its skin, else the triangle of its

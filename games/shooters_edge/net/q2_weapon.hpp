@@ -4,7 +4,7 @@
 // its muzzle flash's sounds and the ammunition show when the button goes down, not a round trip
 // later. What every game's prediction shares (the shown move, a shot played once, the sound
 // mask, the hand fired) is net/weapon_shown.hpp's; the settings are the QuakeWorld join's
-// (`cl_nopred_weapon`, `cl_predict_weaponsound`, `cl_predict_buffer`).
+// (`cl_predict_weapon`, `cl_predict_weapon_sound`, `cl_predict_weapon_buffer`).
 //
 // IT NEEDS NOTHING FROM THE SERVER past what every server of Quake II's protocols sends to
 // predict the weapon in hand: the player state's gun model, gun frame and ammunition stat. A known
@@ -45,7 +45,7 @@
 // THE HAND GRENADE: its fuse is lit at frame 11 and held while attack is; the fuse's time is the
 // one the prediction lit (a frame already showing it cooking, the frame's time).
 //
-// OFF: `cl_nopred_weapon 1`, `cl_nopred 1`, a spectator, dead, a move type but normal, the
+// OFF: `cl_predict_weapon 0`, `cl_predict 0`, a spectator, dead, a move type but normal, the
 // intermission, a gun model the rules do not know (a mod's), more moves unanswered than the ring
 // keeps. Off, the drawn state is the server's.
 //
@@ -181,9 +181,9 @@ struct Q2Weapon {
 
 // One pass: the hand run forward from the newest frame over the moves not yet answered, drawn
 // into `d` (the player's gun frame, the ammunition), its new shots' sounds added to `d.started`
-// and counted in `d.own_shots`, the server's copies dropped. `w` holds the settings; `nopred`
-// is `cl_nopred`; `origin` the player's drawn place.
-void q2_weapon_predict(Q2Weapon& p, const RemoteWeapon& w, bool nopred, const Q2ClientEnd& c,
+// and counted in `d.own_shots`, the server's copies dropped. `w` holds the settings; `predict`
+// is `cl_predict`; `origin` the player's drawn place.
+void q2_weapon_predict(Q2Weapon& p, const RemoteWeapon& w, bool predict, const Q2ClientEnd& c,
                        client::Demo& d, const ge::shooter::Vec3f& origin);
 
 }  // namespace shooters_edge::net
