@@ -52,7 +52,7 @@ int q2_move_ms(int rate);
 void q2_remote_start(Remote& r, const ClientConfig& cfg);
 // THE USER INFO KEPT UP TO DATE: the player's settings (`setting`, the console's value by name;
 // "" unset) as Quake II's user info: name, skin (as at the join: `skin` with a slash, else
-// `model`/`skin`, else male/grunt), hand, fov (cl_fov rounded; 0 its 90), msg, gender (picked from
+// `model`/`skin`, else male/grunt), hand, fov (fov rounded; 0 its 90), msg, gender (picked from
 // the figure under gender_auto 1), rate and password. True, `q` changed, when any moved: the
 // window sends the user info again so a joined server sees a new name or skin at once.
 bool q2_user_info_moved(Q2ClientConfig& q,

@@ -367,7 +367,7 @@ constexpr Entry kQ2[] = {
     spin("effects", "gl_celshading", "entity cel-shading", kCel),
     toggle("effects", "cl_noglow", "entity glowing", true),
     spin("effects", "gl_shadows", "ground shadows", kShadows),
-    toggle("effects", "gl_polyblend", "screen blending"),
+    toggle("effects", "v_blend", "screen blending"),
     toggle("effects", "gl_waterwarp", "screen warping"),
     {.page = "effects",
      .id = "grenades",

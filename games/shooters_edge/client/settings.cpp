@@ -226,7 +226,7 @@ void send_user_info(Listen& l, const ge::console::Console& con, UserInfo& info) 
   // Quake II's rules hold the view to the field of view they are told (q2_view.hpp).
   const bool q2 = l.rules != nullptr && (shooters_edge::server::q2_of(*l.rules) != nullptr ||
                                          shooters_edge::server::native_q2_of(*l.rules) != nullptr);
-  const ge::console::Cvar* lens = con.cvars().find("cl_fov");
+  const ge::console::Cvar* lens = con.cvars().find("fov");
   const std::string fov =
       q2 && lens != nullptr
           ? ge::core::num::to_string(q2_own_fov(std::strtod(lens->value.c_str(), nullptr)))

@@ -53,7 +53,7 @@
 // ge:keywords sharpen cas contrast-adaptive-sharpening chromatic-aberration vignette film-grain
 // ge:keywords lens-dirt post-look lens-effects motion-blur shutter post-motion
 // ge:keywords screen-blend set_post_blend tint damage-flash
-// ge:keywords set_post_edge_blend edge_blend_share edge-blend damage-frame gl_damageblend_frac
+// ge:keywords set_post_edge_blend edge_blend_share edge-blend damage-frame v_damagecshift_frac
 // ge:keywords arrival arrival_warp set_post_warp post-warp teleport-flash spawn-flash warp-in
 // ge:keywords ripple set_post_ripple underwater-warp waterwarp
 // ge:keywords set_post_view viewsize view-rect smaller-view

@@ -44,7 +44,7 @@ Pose aim_pose(const Vec3& eye, const Vec3& target, double roll, double fov_y, do
 Pose blend_pose(const Pose& a, const Pose& b, double t);
 
 // The vertical field of view a horizontal one at `aspect` (width over height) gives, rad; and
-// back. A player's `cl_fov` is horizontal at 4:3 (`kFovAspect`).
+// back. A player's `fov` is horizontal at 4:3 (`kFovAspect`).
 inline constexpr double kFovAspect = 4.0 / 3.0;
 double fov_y_of(double fov_h, double aspect = kFovAspect);
 double fov_h_of(double fov_y, double aspect = kFovAspect);

@@ -82,8 +82,8 @@ struct ServerSettings {
   // The original move's own settings (the rest are `move`'s).
   float edgefriction = 2;  // edgefriction: the friction's factor where the ground ahead falls away
   bool nostep = false;     // sv_nostep: no stepping up
-  float rollangle = 2;     // cl_rollangle: the body's roll at speed, degrees
-  float rollspeed = 200;   // cl_rollspeed: the sideways speed that rolls it fully, units/s
+  float rollangle = 2;     // v_rollangle: the body's roll at speed, degrees
+  float rollspeed = 200;   // v_rollspeed: the sideways speed that rolls it fully, units/s
   // The aim help's leeway (aim_help.hpp) for a player granted it: units at the target.
   float aimhelp_x = 24;  // sv_aimhelp_x: sideways
   float aimhelp_y = 48;  // sv_aimhelp_y: up and down

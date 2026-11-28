@@ -239,19 +239,19 @@ TEST(a_scaled_synonym_is_the_setting_in_another_unit) {
 TEST(meta_cvars_imply_restore_and_refuse_a_loop) {
   Cvars cv;
   double fov = 0;
-  cv.bind({.name = "cl_fov", .fallback = "90", .flags = kArchive, .min = 10, .max = 140}, &fov);
+  cv.bind({.name = "fov", .fallback = "90", .flags = kArchive, .min = 10, .max = 140}, &fov);
   cv.add({.name = "cl_rate", .fallback = "30", .kind = CvarKind::integer});
   cv.add({.name = "cl_mode", .fallback = "0", .kind = CvarKind::integer});
   std::string error;
-  CHECK(cv.add_meta("cl_comp", {{"1", {{"cl_fov", "120"}, {"cl_rate", "60"}}}}, error));
+  CHECK(cv.add_meta("cl_comp", {{"1", {{"fov", "120"}, {"cl_rate", "60"}}}}, error));
   CHECK(cv.find("cl_comp") && (cv.find("cl_comp")->flags & kCreated) != 0);
   // Code's sets are the layer under the metas: they do not make a value explicit.
   cv.set("cl_rate", "40", Source::code);
   cv.set("cl_comp", "1", Source::local);
   CHECK(fov == 120 && cv.find("cl_rate")->value == "60");
-  CHECK(cv.find("cl_fov")->implied_by == "cl_comp" && cv.find("cl_fov")->below == "90");
+  CHECK(cv.find("fov")->implied_by == "cl_comp" && cv.find("fov")->below == "90");
   // An explicit set over an implied value wins and stays when the meta goes off.
-  cv.set("cl_fov", "100", Source::local);
+  cv.set("fov", "100", Source::local);
   cv.set("cl_comp", "0", Source::local);
   CHECK(fov == 100 && cv.find("cl_rate")->value == "40");
   // A latched member waits like any set, and so does its restore.

@@ -28,12 +28,12 @@
 // out | | `cam_lockpos 0|1` | the third-person camera stays where it is, turned to follow the
 // player | | | `demo_jump <time>`, `demo_jump_end` | to a time (or on or back), two seconds before
 // the end | | | `demo_jump_skip_messages 0|1` | the messages a jump passes over left unshown (1) or
-// printed | | | `mvd_autotrack 0|1`, `autotrack` | a multiview demo's view follows the hottest
-// player | | | `cl_hightrack 0|1` | it follows the player with the most frags |
+// printed | | | `cam_autotrack 0|1`, `autotrack` | a multiview demo's view follows the hottest
+// player | | | `cam_hightrack 0|1` | it follows the player with the most frags |
 //
-// AUTOTRACK (`mvd_autotrack 1`; `autotrack` turns it on or off): the view cuts to the hottest
+// AUTOTRACK (`cam_autotrack 1`; `autotrack` turns it on or off): the view cuts to the hottest
 // player by armour, weapons, powerups, frags and his kill streak (demo_autotrack.hpp), the plan
-// worked out over the whole demo the first time it is asked for. `cl_hightrack 1` follows the top
+// worked out over the whole demo the first time it is asked for. `cam_hightrack 1` follows the top
 // fragger instead: the view moves only to someone with strictly more frags than the player it
 // rides. Picking a player with `demo_track` turns both off; neither works on a demo of one
 // player's view.
@@ -49,8 +49,8 @@
 // ge:keywords demo_pause demo_highlights demo_bar demo_track highlights markers video-player
 // ge:keywords scr_demobar demo-bar-percent
 // ge:keywords add_demo_commands timedemo playdemo demo_lerp cl_democlock demo-clock cl_demowait
-// ge:keywords cl_startupdemo startup-demo cam_thirdperson cam_dist demo_jump_end mvd_autotrack
-// ge:keywords autotrack cl_hightrack top-fragger demo_jump_skip_messages cam_lockpos
+// ge:keywords cl_startupdemo startup-demo cam_thirdperson cam_dist demo_jump_end cam_autotrack
+// ge:keywords autotrack cam_hightrack top-fragger demo_jump_skip_messages cam_lockpos
 // ge:keywords cam_zoomaccel cam_zoomspeed third-person-zoom mvd_info demo_playlist_track_name
 // ge:keywords demo_benchmarkdumps mvd_status
 // ge:skill shooter replay ui
@@ -128,8 +128,8 @@ struct DemoPlayback : ge::shooter::DemoTransport {
   int bench_dumps = 1;  // `demo_benchmarkdumps`: each timedemo's result kept in timedemo.log
   const PlaceNames* places = nullptr;             // the table's `%l` (null: someplace)
   const ge::console::Console* console = nullptr;  // the table's words
-  int autotrack = 0;    // `mvd_autotrack`: the view follows the hottest player
-  int hightrack = 0;    // `cl_hightrack`: the view follows the top fragger
+  int autotrack = 0;    // `cam_autotrack`: the view follows the hottest player
+  int hightrack = 0;    // `cam_hightrack`: the view follows the top fragger
   AutotrackPlan plan;   // autotrack's, worked out the first time it is on
   int plan_state = 0;   // 0 not tried, 1 made, -1 refused (the reason said once)
   bool jumped = false;  // a jump was made this step: the window clears the notify lines
@@ -139,8 +139,8 @@ struct DemoPlayback : ge::shooter::DemoTransport {
   int64_t match_starts = 0;
 };
 
-// The slot `cl_hightrack` rides in `s`: the playing player (no spectator) with the most frags, kept
-// while no one has strictly more than the one ridden (`riding`); -1 with no one playing.
+// The slot `cam_hightrack` rides in `s`: the playing player (no spectator) with the most frags,
+// kept while no one has strictly more than the one ridden (`riding`); -1 with no one playing.
 int high_track_slot(const DemoState& s, int riding);
 
 // A demo clock's words: whole seconds as hh:mm:ss, the hours past 99 starting again at 0.

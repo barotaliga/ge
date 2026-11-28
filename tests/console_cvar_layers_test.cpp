@@ -167,22 +167,22 @@ TEST(a_layer_stack_unwinds_in_order) {
   double e = 0, p = 0, g = 0;
   {
     CvarLayer l(cv, "engine");
-    cv.bind({.name = "cl_bob", .fallback = "0.01"}, &e);
+    cv.bind({.name = "v_bob", .fallback = "0.01"}, &e);
   }
   {
     CvarLayer l(cv, "shooter");
-    cv.bind({.name = "cl_bob", .fallback = "0.02", .overlap = Overlap::same}, &p);
+    cv.bind({.name = "v_bob", .fallback = "0.02", .overlap = Overlap::same}, &p);
   }
   {
     CvarLayer l(cv, "game:second");
-    cv.bind({.name = "cl_bob", .fallback = "0", .overlap = Overlap::own}, &g);
+    cv.bind({.name = "v_bob", .fallback = "0", .overlap = Overlap::own}, &g);
   }
-  CHECK(cv.find("cl_bob")->value == "0" && e == 0.02 && p == 0.02);
+  CHECK(cv.find("v_bob")->value == "0" && e == 0.02 && p == 0.02);
   cv.drop_layer("game:second");
-  CHECK(cv.find("cl_bob")->value == "0.02" && cv.find("cl_bob")->layer == "shooter");
+  CHECK(cv.find("v_bob")->value == "0.02" && cv.find("v_bob")->layer == "shooter");
   cv.drop_layer("shooter");
-  CHECK(cv.find("cl_bob")->value == "0.01" && cv.find("cl_bob")->layer == "engine");
-  cv.set("cl_bob", "0.03", Source::local);
+  CHECK(cv.find("v_bob")->value == "0.01" && cv.find("v_bob")->layer == "engine");
+  cv.set("v_bob", "0.03", Source::local);
   CHECK(e == 0.03 && p == 0.02);
   CHECK(cv.clashes().empty());
 }

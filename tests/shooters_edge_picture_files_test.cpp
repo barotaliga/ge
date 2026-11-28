@@ -1,11 +1,11 @@
 // games/shooters_edge/client/picture_files: a picture read by its extension (TGA, PNG, PCX through
 // its own palette or the game's, a see-through index); the crosshair picture found under
 // crosshairs/ by its bare name or with an extension, the first type in order winning, a name that
-// climbs out of the folder or names nothing refused; crosshairimage drawn through the reader in
-// place of the mark, even under crosshair 0, at its own pixels times crosshairsize.
+// climbs out of the folder or names nothing refused; crosshair_image drawn through the reader in
+// place of the mark, even under crosshair 0, at its own pixels times crosshair_size.
 //
 // ge:summary Tests pictures by file type and the crosshair picture under crosshairs/
-// ge:keywords test decode_picture read_crosshair_image crosshairimage tga pcx crosshairs-folder
+// ge:keywords test decode_picture read_crosshair_image crosshair_image tga pcx crosshairs-folder
 // ge:skill ui testing
 #include <cstdint>
 #include <filesystem>
@@ -97,19 +97,19 @@ TEST(crosshairimage_draws_the_players_picture_in_place_of_the_mark) {
   };
   const ge::ui::Image own;  // a game with no mark of its own
   bool shown = false;
-  c.execute("crosshair 0; crosshairimage ring; crosshairsize 2");
+  c.execute("crosshair 0; crosshair_image ring; crosshair_size 2");
   ge::hud::Picture p = ge::hud::crosshair_picture(s, own, 1, {}, &shown);
   CHECK(shown && p.image == &s.picture && p.image->width == 8 && p.density == 0.5f);
   ge::hud::crosshair_picture(s, own, 1, {}, &shown);
   CHECK(reads == 1);  // read once a name
-  c.execute("crosshairimage gone");
+  c.execute("crosshair_image gone");
   p = ge::hud::crosshair_picture(s, own, 1, {}, &shown);
   CHECK(!shown && reads == 2);  // crosshair 0 and no picture: nothing
   c.execute("crosshair 3");
   p = ge::hud::crosshair_picture(s, own, 1, {}, &shown);
   CHECK(shown && p.image == &ge::hud::crosshair_mark(3) && reads == 2);
   const uint64_t revision = s.picture.revision;
-  c.execute("crosshairimage ring");
+  c.execute("crosshair_image ring");
   ge::hud::crosshair_picture(s, own, 1, {}, &shown);
   CHECK(s.picture.revision > revision);  // the GPU's copy uploaded again
 }
