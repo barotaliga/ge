@@ -1,7 +1,8 @@
 // A WINDOW THAT HOSTS, for any game whose player can open his own match to others: the lobby's
 // words a player types (or a key runs) and the settings that shape the hosted match, on the
 // window's console. A dedicated server binds its own (server.hpp: `net_port`, `sv_lobby` 0 by
-// default); a window's match opens in the lobby and nobody joins until `sv_port` is set.
+// default); a window's match starts with the map too (`sv_lobby 1` opens it in the lobby) and
+// nobody joins until `sv_port` is set.
 //
 // THE WORDS (each hands its whole line to the game's lobby): ready, break (notready), toggleready,
 // team <red|blue|auto|switch>, start, warmup, sitout, togglewarmup, lobby, addbot [skill],

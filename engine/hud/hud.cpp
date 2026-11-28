@@ -182,12 +182,14 @@ Size measure(const Frame& f, const Style& st, const Banner& b) {
 void draw(ui::DrawList& dl, const Frame& f, const Style& st, const Banner& b, ui::Rect at) {
   const float ts = f.px(st.banner_size), ls = f.px(st.value_size) * 0.7f;
   const float pad = banner_pad(f, st), drop = f.px(st.shadow_drop);
-  ui::Box plate;
-  plate.rect = at;
-  plate.radius = pad * 0.6f;
-  plate.fill = ui::solid(st.plate);
-  plate.feather = f.px(10);
-  dl.box(plate);
+  if (b.plate) {
+    ui::Box plate;
+    plate.rect = at;
+    plate.radius = pad * 0.6f;
+    plate.fill = ui::solid(st.plate);
+    plate.feather = f.px(10);
+    dl.box(plate);
+  }
   const float cx = at.x + at.w / 2;
   float y = at.y + pad / 2;
   if (!b.title.empty()) {

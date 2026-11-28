@@ -610,6 +610,11 @@ double wall_floor_under(const LoadedMap& m, const sh::Vec3f& at, const sh::Vec3f
 // `out.liquid_hits` for the world's liquids (client/world_fx_shot.cpp).
 void shot_into_liquid(FxState& s, const ge::brush::Map& map, const sh::Vec3f& eye_map,
                       const sh::Vec3f& at, FxFrame& out);
+// A blast's scorch: on the surface struck at `on` (its `normal`) and every face round the blast at
+// `centre` (world m) that looks at it, the side of a stair beside the wall too, not only the faces
+// lying as the struck one does (client/world_fx_shot.cpp).
+void blast_scorch(FxState& s, const double on[3], const double normal[3], const double centre[3],
+                  const ge::render::Scorch& sc, double t);
 // A shot's hit at `at` (map units) that lies on the viewer's own aim from `eye_map`: his round.
 bool own_aim_at(const FxScene& l, const sh::Vec3f& eye_map, const sh::Vec3f& at);
 // A DEAD BODY STRUCK: the rules let a round pass through a corpse (it is no longer solid), so the
