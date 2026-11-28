@@ -1066,6 +1066,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   for (const MapNav::Hatch& h : nav.hatches)
     if (dist(s.sv.edicts[static_cast<size_t>(h.door)].origin, h.rest) < 1)
       w.hatch_shut.push_back(h.link);
+  sb::pilot_cars_away(f.bot.pilot.pilot, nullptr, &w.hatch_shut);  // and an elevator's, away
   const bool closed_now = way_closed_floors(w, nav, s);
   // The doors shut now that only something else opens.
   w.barred.clear();
