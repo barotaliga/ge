@@ -190,7 +190,8 @@ TEST(q2_s_default_cfg_comes_from_its_pack_keeping_the_console_keys) {
 }
 
 // A pack's default.cfg that moves on the arrows (A looks up, the right button sidesteps) leaves
-// the window's move keys and its lookspring as they were; its other keys and its mouse speed stand.
+// the window's move keys, its number keys and its lookspring as they were; its other keys and its
+// mouse speed stand.
 TEST(q2_s_pack_defaults_keep_the_window_s_move_keys) {
   const ge::classicenhance::Profile& two = ge::classicenhance::kProfiles[1];
   const std::string base(two.base_dir);
@@ -199,7 +200,8 @@ TEST(q2_s_pack_defaults_keep_the_window_s_move_keys) {
   std::vector<uint8_t> pack;
   std::string error;
   const std::string defaults =
-      "unbindall\nbind a +lookup\nbind mouse2 +strafe\nbind up +forward\nset sensitivity 3\n"
+      "unbindall\nbind a +lookup\nbind mouse2 +strafe\nbind up +forward\nbind 7 \"use Rocket "
+      "Launcher\"\nset sensitivity 3\n"
       "set lookspring 1\n";
   CHECK_MSG(
       ge::vfs::write_pak({{"default.cfg", {defaults.begin(), defaults.end()}}}, &pack, &error),
@@ -212,11 +214,14 @@ TEST(q2_s_pack_defaults_keep_the_window_s_move_keys) {
   ge::shooter::add_control_cvars(con, c);
   con.binds().set(ge::console::BindMode::game, "a", "+moveleft");
   con.binds().set(ge::console::BindMode::game, "mouse2", "+jump");
+  con.binds().set(ge::console::BindMode::game, "7", "weapon 7");
   con.set_search_path(cl::config_dirs(root.string(), base, two));
   (void)cl::start_configs(con, root.string(), base, two, {});
   CHECK(con.binds().get(ge::console::BindMode::game, "a") == "+moveleft");
   CHECK(con.binds().get(ge::console::BindMode::game, "mouse2") == "+jump");
   CHECK(con.binds().get(ge::console::BindMode::game, "up") == "+forward");
+  CHECK(con.binds().get(ge::console::BindMode::game, "7") ==
+        "weapon 7");     // the window's number key
   CHECK(!c.lookspring);  // the window's own default kept over the pack's lookspring 1
   // Its mouse speed is a classic config's number: 3 times 0.022 degrees a count.
   CHECK(std::fabs(ge::shooter::yaw_per_count(c) - 0.066) < 1e-9);
@@ -399,7 +404,8 @@ TEST(the_series_config_keeps_the_player_s_binds_never_a_game_s_defaults) {
   CHECK(bound(q1.con, "f") == "+attack");
   CHECK(bound(q1.con, "1") == "use Shotgun");
   CHECK(bound(q1.con, "space").empty());
-  // RESET TO DEFAULTS: the loaded game's own keys again, none of the player's.
+  // RESET TO DEFAULTS: the loaded game's own keys again, none of the player's (this console has
+  // none of the window's own, so the pack's number keys stand).
   cl::reset_binds(q1.con);
   CHECK(bound(q1.con, "space") == "+moveup");
   CHECK(bound(q1.con, "1") == "use Blaster");

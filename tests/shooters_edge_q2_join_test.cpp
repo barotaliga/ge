@@ -141,6 +141,16 @@ TEST(the_window_joining_a_stock_protocol_server_lets_its_own_load_s_console_go) 
 
 // A server's version check (`$version` in its stuffed text) is answered with the client's own
 // version, never with nothing: `version` is the window's command, not a setting.
+// Joined to a Quake II server, a weapon key's number goes as the name Quake II's server takes.
+TEST(a_weapon_number_asks_a_quake_ii_server_by_its_name) {
+  CHECK(cn::q2_weapon_command(1) == "use Blaster");
+  CHECK(cn::q2_weapon_command(7) == "use Rocket Launcher");
+  CHECK(cn::q2_weapon_command(9) == "use Railgun");
+  CHECK(cn::q2_weapon_command(10) == "weapnext");
+  CHECK(cn::q2_weapon_command(12) == "weapprev");
+  CHECK(cn::q2_weapon_command(0).empty() && cn::q2_weapon_command(11).empty());
+}
+
 TEST(a_server_s_version_check_is_answered_with_the_client_s_version) {
   auto r = rig();
   gn::Transport t;

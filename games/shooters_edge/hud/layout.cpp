@@ -530,10 +530,14 @@ std::vector<Row> table() {
        .kind = Kind::banner,
        .anchor = Anchor::top,
        .y = 0.12,
+       .scale = 0.5,
        .help = "the centre message"};
+  // Half the banners' size and no plate: a level's words over the view, the world seen round them.
+  e.banner_plate = false;
   e.under_corners = true;
   put(centre, e, kAll & ~kClassic);
-  // The classic look's: 35% down the screen, as the classic games print it.
+  // The classic look's: 35% down the screen, as the classic games print it (the same size, no
+  // plate).
   e.id = "classic_centre";
   e.y = 0.35;
   put(classic_centre, e, kClassic);
