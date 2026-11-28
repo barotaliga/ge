@@ -1743,7 +1743,7 @@ int run_main(int argc, char** argv) {
       bench_fx.see_through = !drawn_remote || shooters_edge::look::watervis_allowed(ds.serverinfo);
       // The quick weapon's preview held in place of the game's weapon (quick_fire.hpp).
       in_hand.show = drawn_remote ? cl::quick_show(controls.quick, cl::demo_status(ds, t), t) : -1;
-      in_hand.recording = !drawn_remote;  // r_viewmodellastfired plays back alone
+      in_hand.recording = !drawn_remote;  // r_viewmodel_lastfired plays back alone
       auto hand = cl::step_demo_held(ds, in_hand, view_settings, weapons, view, fx_t, fx_dt);
       if (drawn_remote) cl::quick_hand(controls.quick, hand);
       cl::held_cases(bench_fx_state.cases, held_fire, hand, bench_fx_state.on.shells, fx_t);
@@ -1913,7 +1913,7 @@ int run_main(int argc, char** argv) {
     shooters_edge::view::HandFrame hand = cl::step_held(
         listen, shown, in_hand, view_settings, weapons, t - hand_paused, paused ? 0 : wall);
     if (listen.server != nullptr) cl::quick_hand(controls.quick, hand);
-    // The hand's flash lit (cl_muzzleflash 1), its fire (ce_muzzles) and cases (ce_shells).
+    // The hand's flash lit (r_muzzleflash 1), its fire (ce_muzzles) and cases (ce_shells).
     cl::hand_fx(fx_state, held_fire, hand, picture.muzzle_flash == 1, view.time_s, t, fx,
                 listen.sounds, cl::kMostListenSounds);
     overlay.begin(w, h);

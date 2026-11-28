@@ -85,7 +85,7 @@ constexpr std::array kMtflLocks{
     RuleLock{.name = "r_fullbrightskins", .value = "0"},
     RuleLock{.name = "vid_software_palette", .value = "1"},
     RuleLock{.name = "cl_c2spps", .value = "0"},
-    RuleLock{.name = "gl_picmip", .min = 0, .max = 3},
+    RuleLock{.name = "r_picmip", .min = 0, .max = 3},
     RuleLock{.name = "gl_max_size", .min = 512},
 };
 

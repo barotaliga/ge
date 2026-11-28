@@ -87,7 +87,7 @@ begin sound
   strings "colour" cl_railcore_color red green blue
   pairs "ambient" s_ambient no 0 yes 1
   range "volume" s_volume 0 1
-  range "texture quality" gl_picmip 3 0 1
+  range "texture quality" r_picmip 3 0 1
   toggle "allow health" dmflags ~0
   toggle "no powerups" dmflags 1
   toggle "swap stereo" s_swapstereo ~
@@ -121,7 +121,7 @@ end
   e = row(t, "sound", "s_volume");
   CHECK(e != nullptr && e->kind == ItemKind::slider && e->min == 0 && e->max == 1 &&
         e->step == 0.1 && !e->reversed);
-  e = row(t, "sound", "gl_picmip");
+  e = row(t, "sound", "r_picmip");
   CHECK(e != nullptr && e->reversed && e->min == 0 && e->max == 3 && e->step == 1);
   // One bit of a number the game's table sets on the server: set there.
   e = row(t, "sound", "dmflags.0");

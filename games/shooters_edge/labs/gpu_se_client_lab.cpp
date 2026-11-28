@@ -52,9 +52,9 @@
 //
 // ge:summary Lab: the window's frame drawn headless: the halls, a rocket jump, its effects, the HUD
 // ge:keywords lab se-client listen-server window frame rocket-jump hud effects trail explosion
-// ge:keywords before-after relief parallax enhanced-textures fixture-cache
+// ge:keywords before-after relief parallax enhanced-textures fixture-cache r_viewmodel_switch
 // ge:keywords axe-swing swings two-swings weaponframe film_swings breath exertion film-hand
-// ge:keywords fire explobox film_death death jump-sound film_switch weapon-change cl_gunswitch
+// ge:keywords fire explobox film_death death jump-sound film_switch weapon-change
 // ge:keywords say vote notify-feed episodes bars sv_episodes_done start-map point-at
 // ge:keywords coop-server-lines addbot remix classic-remix other-game-map ruleset smackdown
 // ge:skill shooter render labs
@@ -387,9 +387,9 @@ void film_death(gl::Lab& lab, ge::gpu::Device& device, cl::WorldDraw& world,
 // THE WEAPON CHANGE (`--switch=1`): from where the views left him, the player is handed every
 // weapon and changes twice, the world drawn in the enhanced look with the game's own weapons in
 // his hand at every server tic (a 77th of a second): the shotgun put away and the rocket launcher
-// raised (`cl_gunswitch`), then back to the shotgun with attack pressed a few tics into the change,
-// so the shotgun is rushed up firing (`cl_gunswitch_fire`). A sheet of each change, a GIF of
-// both and a chart of how far the weapon is put away against time.
+// raised (`r_viewmodel_switch`), then back to the shotgun with attack pressed a few tics into the
+// change, so the shotgun is rushed up firing (`r_viewmodel_switch_fire`). A sheet of each change, a
+// GIF of both and a chart of how far the weapon is put away against time.
 void film_switch(gl::Lab& lab, ge::gpu::Device& device, cl::WorldDraw& world,
                  const ge::gpu::Target& out, cl::Listen& l, cl::ViewState& shown,
                  cl::FxState& fx_state, cl::FxFrame& fx, cl::HeldState& held,
@@ -416,8 +416,9 @@ void film_switch(gl::Lab& lab, ge::gpu::Device& device, cl::WorldDraw& world,
   std::vector<gl::Picture> gif;
   gl::LineChart lc;
   lc.frame = {"how far the weapon is put away through a change",
-              "cl_gunswitch " + ge::core::num::to_fixed(settings.switch_s, 2) +
-                  " s, cl_gunswitch_fire " + ge::core::num::to_fixed(settings.switch_fire, 0) + "x",
+              "r_viewmodel_switch " + ge::core::num::to_fixed(settings.switch_s, 2) +
+                  " s, r_viewmodel_switch_fire " +
+                  ge::core::num::to_fixed(settings.switch_fire, 0) + "x",
               "t from the change (s)", "put away (0 up, 1 out of view)"};
   lc.spikes = false;
   struct Change {
@@ -486,15 +487,17 @@ void film_switch(gl::Lab& lab, ge::gpu::Device& device, cl::WorldDraw& world,
           es::sheet_of(sheet, names, 4), gl::Det::measured);
   }
   const gl::Chart chart = gl::line_chart(lc);
-  lab.shot({"switch-chart",
-            chart.title,
-            "How far the weapon in hand is put away (0 up, 1 out of view) each tic from the "
-            "change: the calm change goes down and up in cl_gunswitch; the one fired during it "
-            "jumps to the new weapon low in the picture on the shot and comes up cl_gunswitch_fire "
-            "times faster.",
-            "the fired line back at 0 well before the calm one",
-            {{"map", lab.arg("map")}}},
-           gl::to_picture(chart.plot), gl::Det::measured);
+  lab.shot(
+      {"switch-chart",
+       chart.title,
+       "How far the weapon in hand is put away (0 up, 1 out of view) each tic from the "
+       "change: the calm change goes down and up in r_viewmodel_switch; the one fired during it "
+       "jumps to the new weapon low in the picture on the shot and comes up "
+       "r_viewmodel_switch_fire "
+       "times faster.",
+       "the fired line back at 0 well before the calm one",
+       {{"map", lab.arg("map")}}},
+      gl::to_picture(chart.plot), gl::Det::measured);
   if (!gif.empty()) lab.attach("switch.gif", gl::encode_gif_frames(gif, 4), gl::Det::measured);
 }
 

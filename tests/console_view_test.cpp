@@ -316,19 +316,19 @@ TEST(tab_completes_to_the_shared_part_and_keeps_the_list) {
   Console c;
   ConsoleView v(c);
   c.cvars().add({.name = "r_particles", .fallback = "1"});
-  c.cvars().add({.name = "r_particle_scale", .fallback = "1"});
+  c.cvars().add({.name = "r_particles_scale", .fallback = "1"});
   c.cvars().add({.name = "r_taa", .fallback = "1"});
   v.type("/r_part");
-  CHECK(v.hint() == "icle");  // what Tab adds
+  CHECK(v.hint() == "icles");  // what Tab adds: the family's parent, its full name
   v.key(EditKey::tab);
-  CHECK(v.input() == "/r_particle" && v.suggestions().size() == 2 && v.selected() == -1);
+  CHECK(v.input() == "/r_particles" && v.suggestions().size() == 2 && v.selected() == -1);
   CHECK(v.hint().empty());
   v.key(EditKey::tab);  // nothing more shared: into the list
   CHECK(v.selected() == 0 && v.suggestions()[0].name == "r_particles");
   v.key(EditKey::down);
   CHECK(v.selected() == 1 && v.hint() == "_scale");
   v.key(EditKey::tab);
-  CHECK(v.input() == "/r_particle_scale ");
+  CHECK(v.input() == "/r_particles_scale ");
   while (!v.input().empty()) v.key(EditKey::backspace);
   v.type("/r_t");
   v.key(EditKey::tab);  // the one match: taken

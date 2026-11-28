@@ -182,7 +182,7 @@ TEST(a_change_puts_the_weapon_away_then_raises_the_next) {
 
 TEST(a_shot_during_a_switch_rushes_the_new_weapon_up) {
   // The old weapon leaves the picture and the new one comes up from low in the picture firing,
-  // cl_gunswitch_fire times faster than an unhurried raise.
+  // r_viewmodel_switch_fire times faster than an unhurried raise.
   const se::ViewSettings s;
   const double dt = 1.0 / 120;
   const auto raise_s = [&](bool fire) {
@@ -269,9 +269,9 @@ TEST(the_cvars_move_the_row) {
         ge::console::SetResult::changed);
   CHECK(cvars.set("r_viewmodel_fov", "60", ge::console::Source::local) ==
         ge::console::SetResult::changed);
-  CHECK(cvars.set("cl_gunsway", "0", ge::console::Source::local) ==
+  CHECK(cvars.set("r_viewmodel_sway", "0", ge::console::Source::local) ==
         ge::console::SetResult::changed);
-  CHECK(cvars.set("r_drawviewmodel", "0", ge::console::Source::local) ==
+  CHECK(cvars.set("r_viewmodel", "0", ge::console::Source::local) ==
         ge::console::SetResult::changed);
   const vm::PlaceRow moved = se::held_row(look, s);
   CHECK(std::fabs(moved.offset_m[0] - (-0.1)) < 1e-12);
@@ -279,25 +279,25 @@ TEST(the_cvars_move_the_row) {
   CHECK(moved.sway_max == 0 && moved.bob_side == 0 && moved.breath_m == 0 &&
         moved.breath_wander_m == 0);
   CHECK(!s.draw);
-  // The breath: cl_gunidle scales its depth, cl_gunidle_rate is breaths a minute at rest and
-  // cl_gunidle_exertion scales a run's mark on it.
-  CHECK(cvars.set("cl_gunsway", "1", ge::console::Source::local) ==
+  // The breath: r_viewmodel_idle scales its depth, r_viewmodel_idle_rate is breaths a minute at
+  // rest and r_viewmodel_idle_exertion scales a run's mark on it.
+  CHECK(cvars.set("r_viewmodel_sway", "1", ge::console::Source::local) ==
         ge::console::SetResult::changed);
-  CHECK(cvars.set("cl_gunidle", "2", ge::console::Source::local) ==
+  CHECK(cvars.set("r_viewmodel_idle", "2", ge::console::Source::local) ==
         ge::console::SetResult::changed);
-  CHECK(cvars.set("cl_gunidle_rate", "30", ge::console::Source::local) ==
+  CHECK(cvars.set("r_viewmodel_idle_rate", "30", ge::console::Source::local) ==
         ge::console::SetResult::changed);
-  CHECK(cvars.set("cl_gunidle_exertion", "0", ge::console::Source::local) ==
+  CHECK(cvars.set("r_viewmodel_idle_exertion", "0", ge::console::Source::local) ==
         ge::console::SetResult::changed);
   const vm::PlaceRow breathing = se::held_row(look, s);
   CHECK(std::fabs(breathing.breath_m - 2 * game.breath_m) < 1e-12 && game.breath_m > 0);
   CHECK(std::fabs(breathing.breath_hz - 0.5) < 1e-12);
   CHECK(breathing.exert_rate == 0 && breathing.exert_depth == 0);
-  // The change: cl_gunswitch its time, cl_gunswitch_fire a shot's speed-up.
+  // The change: r_viewmodel_switch its time, r_viewmodel_switch_fire a shot's speed-up.
   CHECK(s.switch_s == 0.2 && s.switch_fire == 4);
-  CHECK(cvars.set("cl_gunswitch", "0.1", ge::console::Source::local) ==
+  CHECK(cvars.set("r_viewmodel_switch", "0.1", ge::console::Source::local) ==
         ge::console::SetResult::changed);
-  CHECK(cvars.set("cl_gunswitch_fire", "2", ge::console::Source::local) ==
+  CHECK(cvars.set("r_viewmodel_switch_fire", "2", ge::console::Source::local) ==
         ge::console::SetResult::changed);
   CHECK(s.switch_s == 0.1 && s.switch_fire == 2);
   // Not drawn: still switching and flashing, unseen.
@@ -580,7 +580,7 @@ TEST(the_gun_commands_show_a_frame_and_a_weapon_in_place_of_the_games) {
 }
 
 TEST(cl_gunalpha_draws_the_weapon_see_through) {
-  // Quake II's cl_gunalpha (hand.hpp's ViewSettings::alpha) is the share of the weapon drawn.
+  // Quake II's r_viewmodel_alpha (hand.hpp's ViewSettings::alpha) is the share of the weapon drawn.
   const std::vector<vm::HeldModel>& m = models();
   se::Hand hand;
   se::HandInput in;
