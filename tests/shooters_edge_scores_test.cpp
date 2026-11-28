@@ -7,10 +7,12 @@
 // ge:summary Tests: the scoreboard's rows off the listen server and which screen the key shows
 // ge:keywords test scores scores_of scores_screen listen-server frags userinfo teamplay
 // ge:skill ui shooter testing
+#include <algorithm>
 #include <bit>
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "check.hpp"
 #include "progs/vm.hpp"
@@ -108,4 +110,51 @@ TEST(a_joined_co_op_game_draws_its_level_end_and_a_match_does_not) {
   CHECK(cl::draw_joined_level_end(dl, ds, art, 640, 400));  // the finale, typed
   ds.serverinfo = {{"deathmatch", "1"}};
   CHECK(!cl::draw_joined_level_end(dl, ds, art, 640, 400));  // a match: its scoreboard's
+}
+
+TEST(the_scores_key_over_a_watched_demo_shows_its_strip_or_its_board) {
+  cl::DemoState ds;
+  shooters_edge::menu::ClassicArt art;  // no pictures: the engine's type
+  shooters_edge::menu::BoardView board;
+  ge::ui::DrawList dl;
+  const auto texts = [&dl] {
+    std::vector<std::string> out;
+    for (const ge::ui::Cmd& c : dl.cmds())
+      if (c.kind == ge::ui::CmdKind::text) out.push_back(c.text.text);
+    return out;
+  };
+  // A single-player recording (one client, no `deathmatch`): the solo strip off its stats.
+  ds.map = "e1m3";
+  ds.title = "the Necropolis";
+  ds.time = 125.5;
+  ds.stats[cl::kStatTotalMonsters] = 30;
+  ds.stats[cl::kStatMonsters] = 7;
+  CHECK(!cl::watched_match(ds));
+  dl.begin(640, 400);
+  cl::draw_watched_scores(dl, ds, art, 640, 400, false, false, board);
+  CHECK(dl.cmds().empty());  // the key up: nothing
+  dl.begin(640, 400);
+  cl::draw_watched_scores(dl, ds, art, 640, 400, true, false, board);
+  std::vector<std::string> t = texts();
+  CHECK(std::find(t.begin(), t.end(), "the Necropolis") != t.end());
+  CHECK(std::find(t.begin(), t.end(), "2:05") != t.end());
+  // The level's end draws its own screen: nothing from the key.
+  ds.intermission = true;
+  dl.begin(640, 400);
+  cl::draw_watched_scores(dl, ds, art, 640, 400, true, false, board);
+  CHECK(dl.cmds().empty());
+  ds.intermission = false;
+  // A match: the players' board of every named slot, the recording's own marked.
+  ds.serverinfo = {{"deathmatch", "1"}, {"teamplay", "0"}};
+  ds.names[0] = "anna";
+  ds.names[3] = "bo";
+  ds.frags[3] = 12;
+  ds.player = 3;
+  CHECK(cl::watched_match(ds));
+  const shooters_edge::menu::Scoreboard b = cl::scores_of(ds);
+  CHECK(b.rows.size() == 2 && !b.rows[0].self && b.rows[1].self && b.rows[1].frags == 12);
+  dl.begin(640, 400);
+  cl::draw_watched_scores(dl, ds, art, 640, 400, true, false, board);
+  t = texts();
+  CHECK(std::find(t.begin(), t.end(), "bo") != t.end());
 }

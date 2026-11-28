@@ -280,6 +280,7 @@ struct DemoState {
   bool voice_format = false;   // a `.qwdv` or `.mvdv` (the voice header)
   int protocol = 0;            // 15 single, 28 client and multiview, 34 Quake II
   std::string map;             // "e1m1" off `maps/e1m1.bsp`; "" before the first level
+  std::string title;           // the level's title its server data names ("" none)
   std::vector<uint8_t> areas;  // Quake II: the last frame's areas shown (a bit each); empty, all
   int levels = 0;              // level starts read so far (a new level: load its map)
   // The level's light styles as the server set them (Quake's light-style message, Quake II's

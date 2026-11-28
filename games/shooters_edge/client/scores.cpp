@@ -162,4 +162,60 @@ bool draw_joined_level_end(ge::ui::DrawList& dl, const DemoState& ds, const menu
   return true;
 }
 
+bool watched_match(const DemoState& ds) {
+  for (const auto& [key, value] : ds.serverinfo)
+    if (key == "deathmatch") return number_of(value) != 0;
+  return ds.max_clients > 1;
+}
+
+menu::Scoreboard scores_of(const DemoState& ds) {
+  menu::Scoreboard b;
+  for (const auto& [key, value] : ds.serverinfo)
+    if (key == "teamplay") b.teamplay = number_of(value) != 0;
+  clock_of(ds.time, b.minutes, b.seconds);
+  for (size_t slot = 0; slot < ds.names.size(); slot++) {
+    if (ds.names[slot].empty()) continue;
+    menu::ScoreRow r;
+    r.name = ds.names[slot];
+    r.frags = ds.frags[slot];
+    r.team = ds.teams[slot];
+    r.top = ds.top[slot];
+    r.bottom = ds.bottom[slot];
+    r.spectator = ds.spectator[slot];
+    r.self = static_cast<int>(slot) == ds.player;
+    b.rows.push_back(r);
+  }
+  return b;
+}
+
+void draw_watched_scores(ge::ui::DrawList& dl, const DemoState& ds, const menu::ClassicArt& art,
+                         int w, int h, bool held, bool teams_held, menu::BoardView& board,
+                         float bar_unit) {
+  if ((!held && !teams_held) || ds.intermission || ds.protocol == 34 || ds.map.empty()) return;
+  if (!watched_match(ds)) {
+    menu::LevelStats st;
+    clock_of(ds.time, st.minutes, st.seconds);
+    st.total_secrets = ds.stats[kStatTotalSecrets];
+    st.total_kills = ds.stats[kStatTotalMonsters];
+    st.secrets = ds.stats[kStatSecrets];
+    st.kills = ds.stats[kStatMonsters];
+    menu::draw_solo_scorebar(dl, art, w, h, ds.title.empty() ? ds.map : ds.title, st, bar_unit);
+    return;
+  }
+  const menu::Scoreboard b = scores_of(ds);
+  if (teams_held)
+    menu::draw_team_scoreboard(dl, art, w, h, b, board);
+  else
+    menu::draw_scoreboard(dl, art, w, h, b, board);
+  menu::draw_scorebar(dl, art, w, h, b, bar_unit);
+}
+
+void draw_watched_screens(ge::ui::DrawList& dl, const DemoState& ds, const menu::ClassicArt& art,
+                          int w, int h, double print_speed, bool joined,
+                          const ControlSettings& keys, menu::BoardView& board, float bar_unit) {
+  if (joined && draw_joined_level_end(dl, ds, art, w, h, print_speed)) return;
+  draw_watched_scores(dl, ds, art, w, h, scores_held(keys), team_scores_held(keys), board,
+                      bar_unit);
+}
+
 }  // namespace shooters_edge::client
