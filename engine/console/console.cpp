@@ -740,6 +740,15 @@ void Console::key(std::string_view name, bool down, BindMode mode) {
       cmd = binds_.get(mode, k.substr(plus + 1));
   }
   if (cmd.empty()) return;
+  // A bind that is an `if` (`bindif`) takes its branch now, so a `+` branch is released as the
+  // press took it, whatever the condition says by then.
+  if (const std::vector<std::string> head = tokenize(cmd);
+      !head.empty() && lower(head[0]) == "if") {
+    if (held_.count(k) != 0) return;  // a repeat of a held key
+    std::string branch;
+    if (!if_branch(*this, cmd, branch) || branch.empty()) return;
+    cmd = std::move(branch);
+  }
   if (cmd[0] == '+') {
     if (held_.count(k) != 0) return;  // a repeat of a held key
     const std::vector<std::string> w = tokenize(cmd);

@@ -191,7 +191,7 @@ std::string strip(std::string_view s) {
 }
 
 // THE BLOCK FORM: `if <condition> [then] { ... } [else { ... } | else if ... | else <command>]`.
-void block_if(Console& c, const Args& a, const std::string& raw) {
+bool block_pick(Console& c, const std::string& raw, std::string& body) {
   const size_t open = find_block_open(raw);
   std::string cond = strip(std::string_view(raw).substr(0, open));
   if (cond.size() >= 4 && lower(cond.substr(cond.size() - 4)) == "then" &&
@@ -201,11 +201,11 @@ void block_if(Console& c, const Args& a, const std::string& raw) {
   if (close == std::string::npos) {
     c.error("if: the { has no }; every line after it was read into the branch",
             "close the branch with a } (} else { on one line)");
-    return;
+    return false;
   }
   if (cond.empty()) {
     c.error("if needs a condition before its {", "usage: if <condition> { <commands> }");
-    return;
+    return false;
   }
   const std::string after = strip(std::string_view(raw).substr(close + 1));
   std::string other;
@@ -213,36 +213,35 @@ void block_if(Console& c, const Args& a, const std::string& raw) {
     if (!starts_word(after, "else")) {
       c.error("if: there is text after the } that is no else",
               "write } else { on one line, or end the if at its }");
-      return;
+      return false;
     }
     other = strip(std::string_view(after).substr(4));
     if (find_block_open(other) == 0) {
       const size_t end = find_block_close(other, 0);
       if (end == std::string::npos) {
         c.error("if: the else's { has no }", "close the else with a }");
-        return;
+        return false;
       }
       if (!strip(std::string_view(other).substr(end + 1)).empty()) {
         c.error("if: there is text after the else's }", "end the if at the else's }");
-        return;
+        return false;
       }
       other = block_body(other, 0, end);
     }  // else `else if ...` or one command: run as written
   }
   bool yes = false;
-  if (!test(c, cond, yes)) return;
-  const std::string body = yes ? block_body(raw, open, close) : other;
-  if (!body.empty()) c.insert(body, a.source, a.where);
+  if (!test(c, cond, yes)) return false;
+  body = yes ? block_body(raw, open, close) : other;
+  return true;
 }
 
 // THE TWO FORMS OF `if`. The classic one tests `a op b` (or one word's truth); `then` may be
 // left out when the condition is three words with a comparison in the middle, as old configs
 // write it. The expression form starts with `(` and runs to `then` (expr.hpp). With a `{` of its
 // own, the block form above.
-void if_cmd(Console& c, const Args& a) {
+bool if_pick(Console& c, const Args& a, std::string& body) {
   if (const std::string raw = a.rest(0); find_block_open(raw) != std::string::npos) {
-    block_if(c, a, raw);
-    return;
+    return block_pick(c, raw, body);
   }
   size_t then = 0;
   for (size_t i = 1; i < a.size(); ++i) {
@@ -256,7 +255,7 @@ void if_cmd(Console& c, const Args& a) {
   if (then == 0) {
     if (expression || a.size() < 5 || !is_compare_op(a[2])) {
       c.error("if needs \"then\"", "usage: if <a> <op> <b> [then] <commands> [else <commands>]");
-      return;
+      return false;
     }
     cond_end = 4;
     branch = 4;
@@ -270,15 +269,20 @@ void if_cmd(Console& c, const Args& a) {
   }
   bool yes = false;
   if (expression) {
-    if (!test(c, condition_text(a.rest(0)), yes)) return;
+    if (!test(c, condition_text(a.rest(0)), yes)) return false;
   } else {
     std::string cond;
     for (size_t i = 1; i < cond_end; ++i) cond += (i > 1 ? " " : "") + quote(a[i]);
-    if (!test(c, cond, yes)) return;
+    if (!test(c, cond, yes)) return false;
   }
-  const std::string body = yes ? join_words(a, branch, els == 0 ? a.size() : els)
-                               : (els == 0 ? "" : join_words(a, els + 1, a.size()));
-  if (!body.empty()) c.insert(body, a.source, a.where);
+  body = yes ? join_words(a, branch, els == 0 ? a.size() : els)
+             : (els == 0 ? "" : join_words(a, els + 1, a.size()));
+  return true;
+}
+
+void if_cmd(Console& c, const Args& a) {
+  std::string body;
+  if (if_pick(c, a, body) && !body.empty()) c.insert(body, a.source, a.where);
 }
 
 // if_exists <cvar|alias|trigger|command> <name> <then> [<else>]
@@ -433,6 +437,15 @@ void scale(Console& c, const Args& a, bool over) {
 }
 
 }  // namespace
+
+bool if_branch(Console& c, std::string_view command, std::string& branch) {
+  Args a;
+  a.raw = std::string(command);
+  a.words = tokenize(command);
+  branch.clear();
+  if (a.words.empty() || lower(a.words[0]) != "if") return false;
+  return if_pick(c, a, branch);
+}
 
 void register_script(Console& con) {
   con.add_command("if", "if <a> [<op> <b>] then <commands> [else <commands>]", if_cmd, kNoExpand);

@@ -129,3 +129,41 @@ TEST(an_alias_block_runs_its_lines_and_saves_as_one) {
   again.execute(saved + "\nboth");
   CHECK(again.cvars().find("out")->value == "two");
 }
+
+TEST(a_bindif_releases_the_button_its_press_took) {
+  Fixture f;
+  Button& attack = f.con.add_button("attack", "fire");
+  Button& jump = f.con.add_button("jump", "jump");
+  f.con.execute("var ready 1\nbindif mouse1 (ready == 1) +attack else +jump");
+  CHECK_MSG(
+      f.con.binds().get(BindMode::game, "mouse1") == "if (ready == 1) then +attack else +jump",
+      f.con.binds().get(BindMode::game, "mouse1"));
+  f.con.key("mouse1", true);
+  f.con.run();
+  CHECK(attack.down() && !jump.down());
+  f.con.execute("var ready 0");  // the condition turns while the key is down
+  f.con.key("mouse1", false);
+  f.con.run();
+  CHECK(!attack.down() && !jump.down());
+  f.con.key("mouse1", true);
+  f.con.run();
+  CHECK(jump.down() && !attack.down());
+  f.con.key("mouse1", false);
+  f.con.run();
+  CHECK(!jump.down());
+  // A condition's name, and a branch of several commands.
+  f.con.execute(
+      "cond hurt %health < 50\nbindif f \"hurt\" \"set out heal; echo low\" else set out ok");
+  f.con.key("f", true);
+  f.con.run();
+  CHECK_MSG(f.out() == "ok", f.out());
+  f.con.execute("set health 10");
+  f.con.key("f", true);
+  f.con.run();
+  CHECK_MSG(f.out() == "heal", f.out());
+  // It saves as the bind it is, and reads back the same.
+  const std::string saved = f.con.save_text();
+  CHECK_MSG(saved.find("bind f \"if hurt then set out heal; echo low else set out ok\"") !=
+                std::string::npos,
+            saved);
+}

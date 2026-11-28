@@ -16,7 +16,8 @@
 //   - MODES: `game` (the default), `console`, `menu` and `demo` each keep a table; `bind -menu
 //     escape togglemenu` binds in one (docs/console.md § Binds).
 //   - A bind starting with `+` runs that command when the key goes down and the same command with
-//     `-` when it comes up (a held button); any other bind runs on the press alone.
+//     `-` when it comes up (a held button); any other bind runs on the press alone. A bind that
+//     is an `if` (`bindif`) takes its branch on the press, and a `+` branch is released so.
 //   - THE DEFAULTS (`keep_defaults`): the binds as the game shipped them, kept once its defaults
 //     have run, so a config can hold only what the player changed (`changes`): a bind of their
 //     own, or a key they unbound. A program that plays several games keeps one config of the

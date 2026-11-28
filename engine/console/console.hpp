@@ -553,4 +553,9 @@ void register_more_commands(Console& c);     // console_more.cpp
 void register_undo_commands(Console& c);     // undo.cpp
 void register_func_commands(Console& c);     // funcs.cpp
 
+// The branch an `if` command (`command`, its first word `if`) takes now, its condition tested as
+// `if` tests it; false, the fault printed, when it cannot be tested (script.cpp). A bind whose
+// command is an `if` (`bindif`) chooses so on the press.
+bool if_branch(Console& c, std::string_view command, std::string& branch);
+
 }  // namespace ge::console

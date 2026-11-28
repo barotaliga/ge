@@ -381,7 +381,7 @@ golden with the config they save: `tests/golden/console_configs/`, `tests/consol
 The language a config is written in grows here and stays a config language: a call always ends in
 the frame it started. Variables, functions, conditions and blocks are built (`engine/console/
 funcs.cpp`, `tests/console_funcs_test.cpp`, the `functions-conditions-variables-blocks` fixture);
-conditional binds and the game values are next.
+conditional binds too (`engine/console/console_binds.cpp`); the game values are next.
 
 - **Blocks** (`{ ... }`): a `{` written as a word of its own opens a block that runs to its
   matching `}`, over as many lines as it needs; the lines and `;`s inside stay one command, at most
@@ -409,10 +409,13 @@ conditional binds and the game values are next.
 - **Functions built in**, in any expression: `min` and `max` (any number of values), `clamp(x, lo,
   hi)`, `abs`, `len`, `lower`, `contains(text, part)` (any case), `exists(name)` (a command, alias,
   function, setting or variable). No function or variable may take their names.
-- **Conditional binds** (next; `bindif <key> <cond or expression> <commands> [else
-  <commands>]`): the branch is chosen on the press, and the release runs the `-` of the branch
-  the press took, so `bindif mouse1 can_fire(7) +attack else +jump` never leaves a button held. An alias needs
-  no `aliasif`: `alias x "if (...) ..."` is the same thing.
+- **Conditional binds** (`bindif [-<mode>] <key> <condition> <commands> [else <commands>]`): the
+  key's bind becomes `if <condition> then <commands> [else <commands>]`, and any bind that is an
+  `if` takes its branch as the key goes down: the release lets go of the `+` button that branch
+  held, so `bindif mouse1 (ready == 1) +attack else +jump` never leaves a button held when the
+  condition changes in between. The condition is a condition's or variable's name, a word, or an
+  expression in brackets; write text inside it in single quotes, since the bind is saved in
+  double ones. An alias needs no `aliasif`: `alias x "if (...) ..."` is the same thing.
 - **No loops but bounded ones.** A config cannot hang a frame.
 
 **Game values** (next), read only, filled by every game from its own state (a value a game has

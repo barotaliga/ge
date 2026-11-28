@@ -13,3 +13,6 @@ is a fault, never a pause. Blocks are the lexer's: a `{` or `}` counts only as a
 (blank or `;` around it), so `say {red}` and quoted braces stay text and the classic corpus reads
 as before; `tokenize` treats a newline as a blank because a block's command holds several lines.
 A block's `} else {` must share a line: a newline after the closing `}` ends the command.
+A bind whose command is an `if` (what `bindif` writes) is tested in `Console::key` through
+`if_branch`, not when the buffer runs it, so the release can name the `+` button the press's branch
+took; a bind is saved in double quotes, so a condition's text goes in single ones.
