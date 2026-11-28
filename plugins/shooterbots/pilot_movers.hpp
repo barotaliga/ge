@@ -58,6 +58,10 @@ Vec3f platform_at(const NavMover& rest, const NavMover& now);
 // `hi` are its box over its whole way, from its lowest stop to its highest.
 bool rises(const NavMover& m, Vec3f& lo, Vec3f& hi);
 bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b);
+// The same with the raised-plat check (`under_plat`) on or off whatever the settings say: a
+// swimmer's (`swim_waits`) always looks for a lift over the node it swims to.
+bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b,
+                  bool under);
 // (`under_plat`) The ridden mover (at its rest in the graph) on its way, away from its rest, whose
 // box takes the player's place now, or within `margin` of it (units): one coming down on him,
 // stepped clear of. Null when none.

@@ -306,6 +306,10 @@ struct PilotSettings {
   // waits clear of it (standing in its field holds a raised plat up for good, so it never came
   // down for him: base2's lift). Off by default (the deathmatch sets were judged without it).
   bool under_plat = false;
+  // A swimmer whose next node a mover in the way holds (`mover_in_way`: a lift parked over the
+  // pool's floor it is boarded from) waits clear of it as a walker does, never swimming into it
+  // (e1m2's pool under the raised lift, swum round for minutes). Off: the swim goes on.
+  bool swim_waits = false;
   float floor_swim_up = 96;
   float lost_under = 48;
   // `underway`: the same on the ground: a walker whose link's ends both lie over `lost_under`

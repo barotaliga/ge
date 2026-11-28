@@ -47,6 +47,7 @@ void make(Party& p, const sv::RulesCommon& s, const sv::MapSpec& map, int slot) 
                      p.seed + 31u * static_cast<uint32_t>(slot), bots::first_arsenal());
   m.fighter.bot.yaw = s.world.entities[static_cast<size_t>(slot) + 1].view_angles.y;
   m.fighter.bot.pilot.world = &p.nav->world;
+  m.fighter.bot.pilot.pilot.set.swim_waits = true;  // a parked lift waited for in the water
   if (p.nav->swim.leading > 0) m.fighter.swim = &p.nav->swim;
   m.fighter.trap = &p.nav->trap;
   if (m.work)
