@@ -356,6 +356,12 @@ ClassicLayout classic_screen(int width, int height, float tall, float want, floa
   return l;
 }
 
+ClassicLayout classic_screen_on_foot(int width, int height, float want) {
+  ClassicLayout l = classic_screen(width, height, kScreenH, want, 1);
+  l.y = static_cast<float>(height) - kScreenH * l.scale;
+  return l;
+}
+
 ClassicLayout classic_screen(int width, int height) {
   return classic_screen(width, height, kScreenH, 0, 1);
 }
