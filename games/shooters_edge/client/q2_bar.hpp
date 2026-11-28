@@ -128,9 +128,9 @@ bool draw_recorded_q2_bar(ge::ui::DrawList& dl, Q2Bar& bar, const DemoState& ds,
                           int height, std::string_view centre = {});
 
 // The whole number every 2D element is drawn larger by on a `width` x `height` window: `setting`
-// (scr_scale) 1..10 as given, past 10 held to it; 0 by the window, as Quake II picks it: by the
-// height on a wide window (4 from 2160 px, 2 from 1080, else 1), by the width on a tall one (3840
-// and 1920).
+// (scr_scale) 1..10 as given, past 10 held to it; 0 by the window: by the height on a wide window
+// (4 from 2160 px, 2 from 720, else 1), by the width on a tall one (3840 and 1280). Twice from 720
+// lines, so a 1280 x 720 window's bar reads at the size a 640 x 480 screen gave it.
 int q2_bar_scale(int width, int height, int setting = 0);
 // The bar's own: by its `screen`'s scr_scale.
 int q2_bar_scale(const Q2Bar& bar, int width, int height);
