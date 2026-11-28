@@ -61,11 +61,11 @@ struct DemoState;
 std::string data_root(const std::string& placed, const std::string& prefs,
                       const std::string& home = "");
 
-// THE PLAYER'S OWN DATA FOLDER, `fs_homedir` (Quake II's spelling, any game's here): `+set
+// THE PLAYER'S OWN DATA FOLDER, `fs_homedir` (Quake II's `homedir` too, any game's here): `+set
 // fs_homedir <folder>` on the command line puts everything the game writes there (the games taken
 // in, the settings, screenshots, recordings, downloads), in place of the settings folder above.
-// Read from
-// `*plus` and taken out of it (the setting is read only once the game runs); "" when not given.
+// Read from `*plus` and taken out of it (the setting is read only once the game runs); "" when not
+// given.
 std::string take_home_dir(std::vector<std::string>* plus);
 
 // `fs_homedir` in the console: the data folder in use (`root`), read only.

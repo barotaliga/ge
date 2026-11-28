@@ -56,7 +56,9 @@ std::string data_root(const std::string& placed, const std::string& prefs,
 std::string take_home_dir(std::vector<std::string>* plus) {
   std::string home;
   for (size_t i = 0; i + 2 < plus->size();) {
-    if (lower_word((*plus)[i]) == "+set" && lower_word((*plus)[i + 1]) == "fs_homedir") {
+    const std::string name = lower_word((*plus)[i + 1]);
+    // Quake II's spelling too: the line is read before any game's spellings are loaded.
+    if (lower_word((*plus)[i]) == "+set" && (name == "fs_homedir" || name == "homedir")) {
       home = expand_home((*plus)[i + 2]);
       plus->erase(plus->begin() + static_cast<std::ptrdiff_t>(i),
                   plus->begin() + static_cast<std::ptrdiff_t>(i + 3));

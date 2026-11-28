@@ -864,7 +864,7 @@ TEST(q2_spells_our_effect_switches_and_runs_its_own_session_settings) {
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], gibs);
   CHECK(w.picture.gib_filter && !w.picture.no_glow);  // one setting: the player's kept
   CHECK(w.picture.q2fx.no_particles == 0 && w.picture.q2fx.muzzle_models);  // set aside
-  CHECK(v.find("cl_disable_particles") == nullptr && v.find("scr_showpause") == nullptr);
+  CHECK(v.find("cl_disable_particles") == nullptr && v.synonym("netgraph") == nullptr);
   CHECK(w.picture.q2fx.footsteps == 1 && w.picture.q2fx.ambient == 1 && w.music.enabled);
   CHECK(!w.music.shuffle && w.music.menu_track == 0);
   CHECK(w.picture.q2fx.rail_type == 0 && w.picture.q2fx.core_colour == "red");
