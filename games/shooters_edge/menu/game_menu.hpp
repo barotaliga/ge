@@ -133,6 +133,9 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   bool take_ended();
 
   bool open() const { return open_; }
+  // A command (`togglemenu`, `pushmenu`, a page's `menu_<page>`) opens or turns a page on the next
+  // `update`: the window reads the save slots' lines again first, as for ESCAPE.
+  bool toggling() const { return toggle_; }
   // Opens on `page` (refreshed from `host`), or closes.
   void show(Host& host, std::string_view page = "main");
   void hide();

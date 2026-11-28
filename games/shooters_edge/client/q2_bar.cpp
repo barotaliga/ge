@@ -275,9 +275,10 @@ bool draw_recorded_q2_bar(ge::ui::DrawList& dl, Q2Bar& bar, const DemoState& ds,
 
 int q2_bar_scale(int width, int height, int setting) {
   if (setting > 0) return std::min(setting, 10);
-  const int side = width >= height ? height : width;
-  const int step = width >= height ? 1080 : 1920;  // a scale of 2 from here, 4 from twice it
-  return side >= 2 * step ? 4 : side >= step ? 2 : 1;
+  // A window's short side: 2 from 720 lines (1280 across a tall one), 4 from 2160 (3840).
+  const bool wide = width >= height;
+  const int side = wide ? height : width;
+  return side >= (wide ? 2160 : 3840) ? 4 : side >= (wide ? 720 : 1280) ? 2 : 1;
 }
 
 void q2_bar_net(Q2Bar& bar, const ge::hud::NetHistory* lag, int unanswered, double now) {
