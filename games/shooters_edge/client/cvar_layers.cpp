@@ -14,9 +14,11 @@
 // ge:keywords gl_dotshading gl_coloredlightmaps cl_lerp_lightstyles cl_rollhack
 // ge:keywords cl_smooth_explosions common-settings scr_consize scr_conalpha gl_consolefont
 // ge:keywords r_drawparticles in_grab_windowed_mouse cl_net_clientport vid_reload gl_swapinterval
-// ge:keywords chase_active chase_back vid_flip_on_switch gl_damageblend_frac
+// ge:keywords chase_active chase_back vid_flip_on_switch v_damagecshift_frac
 // ge:keywords gl_picmip gl_texturemode r_wallcolor r_floorcolor r_skycolor r_drawviewmodel
 // ge:keywords r_viewmodelsize r_viewmodeloffset r_viewmodellastfired cl_muzzleflash cl_gunalpha
+// ge:keywords cl_bob cl_bobcycle cl_bobup cl_rollangle cl_rollspeed gl_cshiftpercent gl_polyblend
+// ge:keywords crosshairsize crosshaircolor cl_crossx cl_thirdperson cl_hightrack mvd_autotrack
 // ge:skill console shooter
 // ge:test tests/shooters_edge_cvar_layers_test.cpp
 #include "shooters_edge/client/cvar_layers.hpp"
@@ -322,7 +324,7 @@ void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
 // THE FIRST CLASSIC GAME: every name it shares with the layers under it means there what it means
 // in the game (its crosshair: 0 none, 1 its own +, 2 a dot, as the engine's marks begin), so it has
 // no settings of its own yet, and its crosshair numbers the engine's marks. Its spelling of the
-// lens, `fov`, is our `cl_fov` (90 in both); `cvar_reset` is `reset`, `viewalias` is `alias`.
+// lens, `fov`, is one name in every game (90 in both); `cvar_reset` is `reset`, `viewalias` is `alias`.
 // `cl_novweps` keeps its servers from showing the weapons players carry (the connect leaves the
 // visible weapons' bit out: net/qw_remote.cpp). Its
 // servers' switch rules, `w_switch` and `b_switch`, are user info a server reads on a pickup (the
@@ -506,7 +508,6 @@ void add_first(con::Console& c, const GameBindings& b) {
     *b.screen = Q2Screen{};
     static_cast<Screen2D&>(*b.screen) = shared;
   }
-  c.cvars().add_synonym("fov", "cl_fov");
   c.cvars().add_synonym("_snd_mixahead", "s_mixahead");  // its spelling (client/room_ear.hpp)
   c.cvars().add_synonym("ignore_qtv", "ignore_tv");      // its spelling of the TV viewers' chat
   c.cvars().add_synonym("cl_chatmode", "con_chat");      // what a typed line is: command or chat
@@ -522,7 +523,7 @@ void add_first(con::Console& c, const GameBindings& b) {
   c.cvars().add_synonym("chase_right", "cam_side");  // the chase camera's step to the left,
   c.cvars().add_synonym("chase_back", "cam_dist");   // its distance behind, above and its switch
   c.cvars().add_synonym("chase_up", "cam_up");
-  c.cvars().add_synonym("chase_active", "cl_thirdperson");
+  c.cvars().add_synonym("chase_active", "cam_chase");
   c.cvars().add_synonym("cl_sbar", "hud_sbar");     // QuakeWorld's old bar (1) or see-through (0)
   c.cvars().add_synonym("cl_hudswap", "hud_swap");  // and the see-through bar's column on the left
   if (c.cvars().find("r_lerpmodels") != nullptr)    // the models' and the held weapon's frames
@@ -549,7 +550,18 @@ void add_first(con::Console& c, const GameBindings& b) {
         std::pair{"r_viewmodelsize", "r_viewmodel_size"},
         std::pair{"r_viewmodeloffset", "r_viewmodel_offset"},
         std::pair{"r_viewmodellastfired", "r_viewmodel_lastfired"},
-        std::pair{"cl_muzzleflash", "r_muzzleflash"}})
+        std::pair{"cl_muzzleflash", "r_muzzleflash"},
+        // the view's motion and tints are v_, the cameras watching others cam_
+        std::pair{"cl_bob", "v_bob"}, std::pair{"cl_bobcycle", "v_bob_cycle"},
+        std::pair{"cl_bobup", "v_bob_up"}, std::pair{"cl_bobhead", "v_bob_head"},
+        std::pair{"cl_rollangle", "v_rollangle"}, std::pair{"cl_rollspeed", "v_rollspeed"},
+        std::pair{"cl_bonusflash", "v_bonusflash"}, std::pair{"gl_cshiftpercent", "v_cshiftpercent"},
+        std::pair{"gl_polyblend", "v_blend"}, std::pair{"cl_hightrack", "cam_hightrack"},
+        std::pair{"mvd_autotrack", "cam_autotrack"},
+        // the crosshair's family
+        std::pair{"crosshairalpha", "crosshair_alpha"}, std::pair{"crosshaircolor", "crosshair_color"},
+        std::pair{"crosshairimage", "crosshair_image"}, std::pair{"crosshairsize", "crosshair_size"},
+        std::pair{"cl_crossx", "crosshair_x"}, std::pair{"cl_crossy", "crosshair_y"}})
     if (c.cvars().find(ours) != nullptr) c.cvars().add_synonym(name, ours);
   c.cvars().add_synonym("cl_net_clientport", "net_clientport");  // the client's own port
   c.cvars().add_synonym("in_grab_windowed_mouse", "in_grab");    // the mouse kept in a window
@@ -622,10 +634,10 @@ void add_first(con::Console& c, const GameBindings& b) {
 //   `cl_timeout` 120 where Quake's is 60;
 // - its own spellings of settings we have under Quake's names, the same thing in each:
 //   `vid_gamma` (`gamma`: higher darker in both), `s_volume` (`volume`), `con_alpha`
-//   (`con_bgalpha`), `gl_dynamic` (`r_dynamic`), `gl_lightmap` (`r_lightmap`), `fov` (`cl_fov`),
+//   (`con_bgalpha`), `gl_dynamic` (`r_dynamic`), `gl_lightmap` (`r_lightmap`),
 //   `cl_vwep` (`r_drawvweps`: the weapon a figure carries, 1 in both), and its crosshair's `ch_x`,
-//   `ch_y` (`cl_crossx`, `cl_crossy`), `ch_scale` (`crosshairsize`) and `ch_alpha`
-//   (`crosshairalpha`); its own `ch_red`, `ch_green`, `ch_blue` and `ch_health` colour it;
+//   `ch_y` (`crosshair_x`, `crosshair_y`), `ch_scale` (`crosshair_size`) and `ch_alpha`
+//   (`crosshair_alpha`); its own `ch_red`, `ch_green`, `ch_blue` and `ch_health` colour it;
 //   `scr_showpause` (`showpause`), `netgraph` (`r_netgraph`) and `ogg_volume` (`bgmvolume`); its
 //   `ogg_enable` is the music's switch (`cd on|off`); `ogg` its spelling of `music`;
 // - the move keys' speeds are the same settings, 200 walking by default where Quake's
@@ -717,7 +729,7 @@ void add_q2(con::Console& c, const GameBindings& b) {
          .max = 16,
          .values = "1: off (the default); 2..16: that many samples, sharper; 0: the renderer's own",
          .overlap = con::Overlap::same});
-  v.add({.name = "gl_damageblend_frac",  // the classic look's: a frame here, flat in Quake
+  v.add({.name = "v_damagecshift_frac",  // the classic look's: a frame here, flat in Quake
          .fallback = "0.2",
          .flags = con::kArchive,
          .help = "How deep a hit's flash reaches in from the screen's edges, so the middle stays "
@@ -865,11 +877,11 @@ void add_q2(con::Console& c, const GameBindings& b) {
   for (const auto& [name, ours] :
        {std::pair{"vid_gamma", "gamma"}, std::pair{"s_volume", "volume"},
         std::pair{"gl_dynamic", "r_dynamic"}, std::pair{"gl_lightmap", "r_lightmap"},
-        std::pair{"fov", "cl_fov"}, std::pair{"ch_x", "cl_crossx"}, std::pair{"ch_y", "cl_crossy"},
-        std::pair{"ch_scale", "crosshairsize"}, std::pair{"ch_alpha", "crosshairalpha"},
+        std::pair{"ch_x", "crosshair_x"}, std::pair{"ch_y", "crosshair_y"},
+        std::pair{"ch_scale", "crosshair_size"}, std::pair{"ch_alpha", "crosshair_alpha"},
         std::pair{"cl_vwep", "r_drawvweps"}, std::pair{"con_alpha", "con_bgalpha"},
         std::pair{"cl_entities", "r_drawentities"}, std::pair{"cl_particles", "r_particles"},
-        std::pair{"cl_lights", "r_dynamic"}, std::pair{"cl_blend", "gl_polyblend"},
+        std::pair{"cl_lights", "r_dynamic"}, std::pair{"cl_blend", "v_blend"},
         std::pair{"gl_screenshot_format", "scr_format"},
         std::pair{"gl_screenshot_quality", "scr_quality"},
         std::pair{"gl_screenshot_template", "scr_template"},
@@ -879,7 +891,9 @@ void add_q2(con::Console& c, const GameBindings& b) {
         // its renderer's prefix (M21g: the picture is r_)
         std::pair{"gl_anisotropy", "r_anisotropy"}, std::pair{"gl_modulate", "r_modulate"},
         std::pair{"gl_picmip", "r_picmip"}, std::pair{"gl_texturemode", "r_texturemode"},
-        std::pair{"cl_gunalpha", "r_viewmodel_alpha"}})
+        std::pair{"cl_gunalpha", "r_viewmodel_alpha"}, std::pair{"gl_polyblend", "v_blend"},
+        std::pair{"gl_damageblend_frac", "v_damagecshift_frac"},
+        std::pair{"cl_thirdperson", "cam_chase"}, std::pair{"cl_thirdperson_angle", "cam_chase_angle"}})
     v.add_synonym(name, ours);
   // Its chat sound (0 none, 1 talk, 2 talk1, or a name) over s_chat_custom (chat_lines.hpp), and
   // what a line typed in the console is (0 a command, 1 said, 2 said to the team) over con_chat.
@@ -1290,7 +1304,7 @@ void add_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProf
   if (bound.screen == nullptr) bound.screen = &v.screen;
   for (const GameRows& row : kGameCvars)
     if (row.game == game.id) row.add(c, bound);
-  if (b.crosshair != nullptr) {  // crosshairimage's picture read again from this game's files
+  if (b.crosshair != nullptr) {  // crosshair_image's picture read again from this game's files
     if (b.files != nullptr) add_crosshair_reader(*b.crosshair, *b.files);
     b.crosshair->picture_of.clear();
   }

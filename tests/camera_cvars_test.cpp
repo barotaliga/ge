@@ -4,7 +4,7 @@
 // own; cl_camera changes the rung; comfort 0 stills every uncommanded motion of every rig.
 //
 // ge:summary Tests: the camera's cvars, defaults, units, the rows they write, cl_camera, comfort
-// ge:keywords test camera cvars cl_fov cl_viewheight cl_bob cl_chasedist cl_motion cl_camera unit
+// ge:keywords test camera cvars fov v_eyeheight v_bob cam_chase_dist v_motion cl_camera unit
 // ge:skill camera testing
 #include <cmath>
 
@@ -64,10 +64,10 @@ TEST(a_cfg_sets_every_camera_setting_through_the_world_unit) {
   d.unit_m = 0.0254;  // a world in inches
   cam::add_camera_cvars(console.cvars(), v, d);
   console.execute(
-      "cl_fov 110; cl_viewheight 64; cl_bob 0.01; cl_bobcycle 0.8; cl_bobup 0.4; "
-      "cl_rollangle 3; cl_rollspeed 200; v_kicktime 0.3; v_kickpitch 1; v_kickroll 2; "
-      "v_idlescale 1; cl_landdip 0.5; cl_chasedist 120; cl_chaseheight 60; cl_fovspeed 0.5; "
-      "cl_camblend 0; cl_motion 0.5; cl_shake 0.25");
+      "fov 110; v_eyeheight 64; v_bob 0.01; v_bob_cycle 0.8; v_bob_up 0.4; "
+      "v_rollangle 3; v_rollspeed 200; v_kicktime 0.3; v_kickpitch 1; v_kickroll 2; "
+      "v_idlescale 1; v_landdip 0.5; cam_chase_dist 120; cam_chase_up 60; fov_speed 0.5; "
+      "cam_blend 0; v_motion 0.5; v_shake 0.25");
   cam::Camera c = reference_camera();
   cam::apply_camera_cvars(v, cam::reference_ladder(), c);
   CHECK(near(c.settings.fov_h, 110 * kDeg));
@@ -87,7 +87,7 @@ TEST(a_cfg_sets_every_camera_setting_through_the_world_unit) {
   // The far boom is not the chase: the player's arm leaves it alone.
   CHECK(near(rig(c, "far").boom.dist_m, cam::reference_ladder()[2].boom.dist_m));
   // Back to 0: the rows' own again.
-  console.execute("cl_chasedist 0; cl_viewheight 0");
+  console.execute("cam_chase_dist 0; v_eyeheight 0");
   cam::apply_camera_cvars(v, cam::reference_ladder(), c);
   CHECK(near(rig(c, "chase").boom.dist_m, cam::reference_ladder()[1].boom.dist_m));
   CHECK(near(rig(c, "eyes").first_person.eye_stand_m, base.eye_stand_m));
@@ -97,7 +97,7 @@ TEST(a_value_out_of_range_is_clamped) {
   con::Console console;
   cam::CameraCvars v;
   cam::add_camera_cvars(console.cvars(), v, {});
-  console.execute("cl_motion 3; cl_fov -10");
+  console.execute("v_motion 3; fov -10");
   CHECK(v.motion == 1 && v.fov == 0);
 }
 
@@ -133,7 +133,7 @@ TEST(comfort_zero_stills_every_uncommanded_roll) {
   con::Console console;
   cam::CameraCvars v;
   cam::add_camera_cvars(console.cvars(), v, {});
-  console.execute("cl_motion 0");
+  console.execute("v_motion 0");
   for (const char* id : {"walk", "strafe", "carve", "fire"}) {
     const cam::Scenario* sc = cam::find_camera_scenario(id);
     const cam::World w = cam::scenario_world(*sc);

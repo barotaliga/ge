@@ -1,7 +1,7 @@
 // The crosshair's settings, its built marks painted in code and the picture a screen draws.
 //
 // ge:summary The crosshair: the marks painted in code, the colour words, the cvars, the picture
-// ge:keywords crosshair crosshaircolor crosshairsize crosshairalpha crosshair-marks crosshairimage
+// ge:keywords crosshair crosshair_color crosshair_size crosshair_alpha crosshair-marks crosshair_image
 // ge:skill ui
 // ge:test tests/hud_crosshair_test.cpp
 #include "hud/crosshair.hpp"
@@ -139,7 +139,7 @@ void add_crosshair_cvars(gc::Cvars& cvars, CrosshairSettings& s) {
               .values = "0: none; 1: the game's own; 2: a dot; 3: a cross; 4: a cross open at the "
                         "middle; 5: a ring; 6: a ring and a dot; 7: an X"},
              &s.mark);
-  cvars.bind({.name = "crosshaircolor",
+  cvars.bind({.name = "crosshair_color",
               .fallback = s.colour,
               .flags = gc::kArchive,
               .help = "The crosshair's colour.",
@@ -147,7 +147,7 @@ void add_crosshair_cvars(gc::Cvars& cvars, CrosshairSettings& s) {
               .values = "\"\": the mark's own colours; TEXT: one number, a colour of the game's "
                         "palette, or red, green and blue, each 0 to 255"},
              &s.colour);
-  cvars.bind({.name = "crosshairimage",
+  cvars.bind({.name = "crosshair_image",
               .fallback = s.image,
               .flags = gc::kArchive,
               .help = "A picture of your own drawn as the crosshair, from the game's crosshairs "
@@ -156,7 +156,7 @@ void add_crosshair_cvars(gc::Cvars& cvars, CrosshairSettings& s) {
               .values = "\"\": the crosshair's mark; TEXT: the picture's name, its file type left "
                         "out"},
              &s.image);
-  cvars.bind({.name = "crosshairsize",
+  cvars.bind({.name = "crosshair_size",
               .fallback = size,
               .flags = gc::kArchive,
               .help = "How big the crosshair is.",
@@ -164,7 +164,7 @@ void add_crosshair_cvars(gc::Cvars& cvars, CrosshairSettings& s) {
               .max = 9,
               .values = "0.1..9: times its own size"},
              &s.size);
-  cvars.bind({.name = "crosshairalpha",
+  cvars.bind({.name = "crosshair_alpha",
               .fallback = alpha,
               .flags = gc::kArchive,
               .help = "How solid the crosshair is.",
@@ -172,7 +172,7 @@ void add_crosshair_cvars(gc::Cvars& cvars, CrosshairSettings& s) {
               .max = 1,
               .values = "0: not seen; 0..1: see-through; 1: solid"},
              &s.alpha);
-  const char* names[2] = {"cl_crossx", "cl_crossy"};
+  const char* names[2] = {"crosshair_x", "crosshair_y"};
   const char* helps[2] = {"Moves the crosshair right, in the HUD's pixels.",
                           "Moves the crosshair down, in the HUD's pixels."};
   for (int k = 0; k < 2; ++k)

@@ -1124,13 +1124,13 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   // Under a lava's or a slime's level the modern look draws the liquid round the eye itself.
   const bool round = f.extras && liquid_round_eye(*f.extras);
   {
-    // The screen's tint toned by the player (v_contentblend and kin, gl_cshiftpercent,
-    // gl_polyblend; Quake II's the rules' own), a hit's flash round the edge at
-    // gl_damageblend_frac.
+    // The screen's tint toned by the player (v_contentblend and kin, v_cshiftpercent,
+    // v_blend; Quake II's the rules' own), a hit's flash round the edge at
+    // v_damagecshift_frac.
     look::Tints tints = look::toned_tints(*f.picture, round ? fx.screen_dry : fx.screen,
                                           fx.rules_blend, fx.blend, fx.apart, fx.damage);
     // An eye inside one of gl_flashblend's glows: the screen tinted orange, as the other tints
-    // (gl_polyblend 0 none).
+    // (v_blend 0 none).
     if (f.has_map && f.picture->poly_blend)
       ge::classic::flash_tint(f.models.flash_tint, tints.flat);
     gr::set_post_blend(d, f.post[p], tints.flat);

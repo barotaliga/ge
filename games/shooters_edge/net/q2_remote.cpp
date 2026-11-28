@@ -218,7 +218,7 @@ bool q2_user_info_moved(Q2ClientConfig& q,
   if (const std::string n = text("name"); !n.empty()) q.name = n;
   if (const std::string s = text("skin"); !s.empty()) q.skin = q2_skin_word(text("model"), s);
   if (const std::string h = text("hand"); !h.empty()) q.hand = std::atoi(h.c_str());
-  if (const std::string f = text("cl_fov"); !f.empty()) {
+  if (const std::string f = text("fov"); !f.empty()) {
     const double fov = std::atof(f.c_str());
     q.fov = fov > 0 ? static_cast<int>(std::lround(fov)) : 90;
   }

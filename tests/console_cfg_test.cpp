@@ -31,15 +31,15 @@ void use_files(Console& c, const std::map<std::string, std::string>& files) {
 
 TEST(startup_order) {
   Console c;
-  c.cvars().add({.name = "cl_fov", .fallback = "90", .flags = kArchive});
-  use_files(c, {{"default.cfg", "cl_fov 80\necho default"},
-                {"config.cfg", "cl_fov 100\necho config"},
-                {"autoexec.cfg", "echo autoexec $cl_fov\nalias t \"wait; echo late\"; t"}});
-  start(c, {"+echo", "cmdline", "+cl_fov", "110"});
+  c.cvars().add({.name = "fov", .fallback = "90", .flags = kArchive});
+  use_files(c, {{"default.cfg", "fov 80\necho default"},
+                {"config.cfg", "fov 100\necho config"},
+                {"autoexec.cfg", "echo autoexec $fov\nalias t \"wait; echo late\"; t"}});
+  start(c, {"+echo", "cmdline", "+fov", "110"});
   CHECK(c.output().size() >= 4);
   CHECK(c.output()[0] == "default" && c.output()[1] == "config");
   CHECK(c.output()[2] == "autoexec 100");
-  CHECK(c.cvars().find("cl_fov")->number == 110);
+  CHECK(c.cvars().find("fov")->number == 110);
   CHECK(c.problems().empty());
 }
 
@@ -47,12 +47,12 @@ TEST(startup_order) {
 // autoexec.cfg skipped, and every save of config.cfg written to it; the player's files untouched.
 TEST(a_session_config_is_read_and_saved_in_place_of_the_players) {
   Console c;
-  c.cvars().add({.name = "cl_fov", .fallback = "90", .flags = kArchive});
+  c.cvars().add({.name = "fov", .fallback = "90", .flags = kArchive});
   bool player_written = false;
   c.set_files(
       [](std::string_view name, std::string& text) {
         if (name == "config.cfg")
-          text = "cl_fov 100\necho player config";
+          text = "fov 100\necho player config";
         else if (name == "autoexec.cfg")
           text = "echo player autoexec";
         else
@@ -70,15 +70,15 @@ TEST(a_session_config_is_read_and_saved_in_place_of_the_players) {
   c.set_config_file(file);
   start(c, {});  // no session file yet: the defaults, nothing of the player's
   CHECK(c.output().empty());
-  CHECK(c.cvars().find("cl_fov")->number == 90);
-  c.execute("cl_fov 105; cfg_save");
+  CHECK(c.cvars().find("fov")->number == 90);
+  c.execute("fov 105; cfg_save");
   CHECK(!player_written);
   CHECK(std::filesystem::exists(file));
   Console again;
-  again.cvars().add({.name = "cl_fov", .fallback = "90", .flags = kArchive});
+  again.cvars().add({.name = "fov", .fallback = "90", .flags = kArchive});
   again.set_config_file(file);
   start(again, {});
-  CHECK(again.cvars().find("cl_fov")->number == 105);
+  CHECK(again.cvars().find("fov")->number == 105);
   std::filesystem::remove_all(file.parent_path(), ec);
 }
 
@@ -100,7 +100,7 @@ TEST(server_reads_server_cfg) {
 
 TEST(dump_lists_only_what_a_player_may_set) {
   Console c;
-  c.cvars().add({.name = "cl_fov",
+  c.cvars().add({.name = "fov",
                  .fallback = "90",
                  .flags = kArchive,
                  .help = "field of view",
@@ -109,7 +109,7 @@ TEST(dump_lists_only_what_a_player_may_set) {
   c.cvars().add({.name = "sv_fps", .fallback = "77", .flags = kServer});
   c.cvars().add({.name = "net_fakelag", .fallback = "0", .flags = kCheat});
   const std::string d = dump_text(c);
-  CHECK(d.find("// field of view [a number 10 to 140]\nseta cl_fov \"90\"") != std::string::npos);
+  CHECK(d.find("// field of view [a number 10 to 140]\nseta fov \"90\"") != std::string::npos);
   CHECK(d.find("sv_fps") == std::string::npos && d.find("net_fakelag") == std::string::npos);
 }
 
@@ -157,10 +157,10 @@ TEST(saving_one_part_writes_each_setting_with_its_value_there) {
 TEST(an_archived_cheat_is_left_out_of_the_saved_config) {
   Console c;
   c.cvars().add({.name = "cl_kick", .fallback = "1", .flags = kArchive | kCheat});
-  c.cvars().add({.name = "cl_fov", .fallback = "90", .flags = kArchive});
+  c.cvars().add({.name = "fov", .fallback = "90", .flags = kArchive});
   const std::string saved = c.save_text();
   CHECK_MSG(saved.find("cl_kick") == std::string::npos, saved);
-  CHECK(saved.find("seta cl_fov \"90\"") != std::string::npos);
+  CHECK(saved.find("seta fov \"90\"") != std::string::npos);
 }
 
 // Only the player's changes to the binds: no `unbindall`, the defaults left out, a key bound

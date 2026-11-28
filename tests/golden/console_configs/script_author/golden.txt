@@ -28,7 +28,7 @@ unbindall
 alias count "inc rounds; if ($rounds < 3) then count"
 alias forever "forever"
 alias pick "if ('$1' =~ '^(rl|rocket)$') then impulse 7 else if ('$1' == 'lg') then impulse 8 else echo no weapon $1"
-seta cl_rollangle "2"
+seta v_rollangle "2"
 seta crosshair "1"
 seta fov "90"
 seta m_pitch "0.022"

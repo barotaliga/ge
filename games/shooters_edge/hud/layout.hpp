@@ -113,7 +113,7 @@ struct Hud {
   ge::hud::Feed notify{4, 4.0, 0.8, 0.15};
   ge::hud::Feed* chat = nullptr;         // the chat lines on screen (scr_chathud), the client's
   ge::hud::ReadoutSettings readouts;     // show_speed, scr_clock (the top-right corner)
-  ge::hud::CrosshairSettings crosshair;  // crosshair, crosshaircolor, crosshairsize, crosshairalpha
+  ge::hud::CrosshairSettings crosshair;  // crosshair, crosshair_color, crosshair_size, crosshair_alpha
   std::string centre;                    // the centre message; empty for none
   double centre_until = 0;
   // When each bit of the status's items word last rose (the client's clock): a gun's pickup

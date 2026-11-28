@@ -5,7 +5,7 @@
 // game with no mark of its own.
 //
 // ge:summary Tests the crosshair: cvars and a game's defaults, marks, colours, the picture
-// ge:keywords test crosshair crosshaircolor crosshairsize crosshairalpha crosshair-marks defaults
+// ge:keywords test crosshair crosshair_color crosshair_size crosshair_alpha crosshair-marks defaults
 // ge:skill ui testing
 #include <cmath>
 #include <cstdint>
@@ -33,9 +33,9 @@ TEST(the_cvars_take_the_games_settings_as_their_defaults) {
   const con::Cvar* mark = c.cvars().find("crosshair");
   CHECK(mark != nullptr && mark->is_default());
   CHECK(fallback("crosshair") == "4");
-  CHECK(fallback("crosshairsize") == "1.5");
-  CHECK(fallback("crosshairalpha") == "1");
-  c.execute("crosshair 6; crosshaircolor \"255 0 51\"; crosshairsize 2; crosshairalpha 0.5");
+  CHECK(fallback("crosshair_size") == "1.5");
+  CHECK(fallback("crosshair_alpha") == "1");
+  c.execute("crosshair 6; crosshair_color \"255 0 51\"; crosshair_size 2; crosshair_alpha 0.5");
   CHECK(s.mark == 6 && s.colour == "255 0 51" && s.size == 2 && s.alpha == 0.5);
   c.execute("crosshair 9");  // past the last mark: held to it
   CHECK(s.mark == gh::kCrosshairMarks);
@@ -47,11 +47,11 @@ TEST(the_size_reaches_from_a_tenth_to_nine_times) {
   con::Console c;
   gh::CrosshairSettings s;
   gh::add_crosshair_cvars(c.cvars(), s);
-  c.execute("crosshairsize 9");  // Quake II's ch_scale reaches nine times
+  c.execute("crosshair_size 9");  // Quake II's ch_scale reaches nine times
   CHECK(s.size == 9);
-  c.execute("crosshairsize 0.1");
+  c.execute("crosshair_size 0.1");
   CHECK(s.size == 0.1);
-  c.execute("crosshairsize 12");  // past the end: held to it
+  c.execute("crosshair_size 12");  // past the end: held to it
   CHECK(s.size == 9);
 }
 
@@ -112,7 +112,7 @@ TEST(cl_crossx_and_cl_crossy_move_it_and_a_game_may_shade_or_colour_it_by_health
   con::Console c;
   gh::CrosshairSettings s;
   gh::add_crosshair_cvars(c.cvars(), s);
-  c.execute("cl_crossx 12; cl_crossy -4.5");
+  c.execute("crosshair_x 12; crosshair_y -4.5");
   CHECK(s.offset[0] == 12 && s.offset[1] == -4.5);
   // Health: white at full, yellow at two thirds, red at a third, black dead.
   const auto same = [](ui::Color a, float r, float g, float b) {

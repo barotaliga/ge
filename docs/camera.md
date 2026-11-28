@@ -55,7 +55,7 @@ The camera runs once per DISPLAY frame, after the simulation's steps and before 
 
 **The camera never feeds the simulation.** A shooter's view angles are the player's input and
 go to the simulation as part of the step's command; the bob, the roll, the kick and the shake
-are presentation alone, so two players with different `cl_bob` play the same game and a replay
+are presentation alone, so two players with different `v_bob` play the same game and a replay
 plays back the same. **The camera is deterministic for a given sequence of `dt`s**: it uses
 `core::libm`, `core::Rng` and nothing else, so a lab that feeds it a fixed frame rate has a
 digest on every CI row, and `make libm-check` scans `engine/camera`.
@@ -81,7 +81,7 @@ a 50° and a 90° lens changes the picture's scale evenly). The renderer's `Fram
 `roll` (0 by default, and the matrices skip the roll entirely at 0, so no picture moves).
 
 **The field of view** is stored as VERTICAL internally. A player's setting is HORIZONTAL at a 4:3
-reference aspect (`cl_fov 90`), converted once: wider screens see more at the sides and the same
+reference aspect (`fov 90`), converted once: wider screens see more at the sides and the same
 height (Hor+), which is what every first-person player expects of the number.
 
 ## The subject
@@ -169,14 +169,14 @@ cvars bound at the classic defaults (`add_view_camera_cvars`):
 
 | What | The classic look | Cvars (defaults) |
 | --- | --- | --- |
-| View height | the mod's view offset (22 units) over the origin; dead, 16 units under it | `cl_viewheight` (0: the mod's) |
-| The bob | 0.3 of the horizontal speed × `cl_bob` plus 0.7 of it × the sine of the stride's phase (a stride `cl_bobcycle` s long, its first `cl_bobup` rising), clamped to -7..+4 units; its clock runs on the ground only and in the air the last bob is held | `cl_bob` 0.02, `cl_bobcycle` 0.6, `cl_bobup` 0.5 |
-| The roll | the side speed × `cl_rollangle` / `cl_rollspeed`, capped at `cl_rollangle`; strafing right rolls the right side down | `cl_rollangle` 2, `cl_rollspeed` 200 |
+| View height | the mod's view offset (22 units) over the origin; dead, 16 units under it | `v_eyeheight` (0: the mod's) |
+| The bob | 0.3 of the horizontal speed × `v_bob` plus 0.7 of it × the sine of the stride's phase (a stride `v_bob_cycle` s long, its first `v_bob_up` rising), clamped to -7..+4 units; its clock runs on the ground only and in the air the last bob is held | `v_bob` 0.02, `v_bob_cycle` 0.6, `v_bob_up` 0.5 |
+| The roll | the side speed × `v_rollangle` / `v_rollspeed`, capped at `v_rollangle`; strafing right rolls the right side down | `v_rollangle` 2, `v_rollspeed` 200 |
 | The kick | a blow's count (half its armour plus half its blood, at least 10) × its side share × `v_kickroll` into the roll and × its front share × `v_kickpitch` into the pitch, TOWARD the blow (`kick_to_source`); a new blow replaces the last; fading linearly over `v_kicktime` | `v_kicktime` 0.5, `v_kickpitch` 0.6, `v_kickroll` 0.6 |
 | Steps | on the ground and higher, the eye rises at 80 units a second, never more than 12 behind; otherwise with the body | |
-| Landing | no dip | `cl_landdip` 0 |
+| Landing | no dip | `v_landdip` 0 |
 | Dead | the view rolled 80 degrees | |
-| Lens | 90 degrees horizontal at 4:3, wider screens see more at the sides | `cl_fov` |
+| Lens | 90 degrees horizontal at 4:3, wider screens see more at the sides | `fov` |
 
 These are the first classic client's defaults; the competitive community's client ships the bob,
 the roll and the kick at 0, which a player gets by setting them so. The `se-view` lab runs the
@@ -279,8 +279,8 @@ Added to the rig's pose in a fixed order, each scaled by the player's COMFORT se
    shake's angles move the picture more than its offsets; an outside rig takes shakes from the
    world (an explosion, an avalanche) but not from the subject running into things, which the
    subject's own body shows.
-3. **Comfort**: `cl_motion` (0..1) scales the bob, the roll, the tremor and every shake at once;
-   `cl_shake` scales the shakes alone; the fov is the player's own. Every motion a player did not
+3. **Comfort**: `v_motion` (0..1) scales the bob, the roll, the tremor and every shake at once;
+   `v_shake` scales the shakes alone; the fov is the player's own. Every motion a player did not
    command can be turned down to nothing, as accessibility guidance asks.
 
 ## The world
@@ -323,7 +323,7 @@ A change of view is an EDIT, and the three edits say different things:
 
 Every rig in a ladder is kept WARM: its followers keep swinging behind the scenes, so a switch to
 it starts from where it would be, not from a stale frame (the cost is a few followers a rig).
-Which edit a change gets is the game's (its ladder says, per pair of rungs); `cl_camblend` scales
+Which edit a change gets is the game's (its ladder says, per pair of rungs); `cam_blend` scales
 every duration, and 0 makes every change a cut.
 
 ## The camera stack
@@ -451,25 +451,25 @@ broadcast (the first cuts, before and after), with a timeline of both.
 Every number a player may change is a cvar (`engine/console`, `docs/console.md`), bound to the
 `CameraSettings` struct the camera reads each frame, so the camera never looks a name up. A game
 registers them with its own defaults (`CvarSpec::fallback`) and its WORLD UNIT: a game whose
-world is in inches reads `cl_rollspeed 200` as 200 of its units a second, converted once by the
+world is in inches reads `v_rollspeed 200` as 200 of its units a second, converted once by the
 binding; every row inside the engine is in metres, seconds and radians.
 
 | Cvar | Unit | What |
 | --- | --- | --- |
-| `cl_fov` | deg | the first-person lens, horizontal at 4:3 (0: the rig's own) |
-| `cl_viewheight` | world units | the eyes over the body, first person (0: the rig's own) |
-| `cl_bob`, `cl_bobcycle`, `cl_bobup` | share, s, share | the stride's height per unit of speed, its period, the rising share |
-| `cl_rollangle`, `cl_rollspeed` | deg, world units/s | the strafe roll and the sideways speed that reaches it |
+| `fov` | deg | the first-person lens, horizontal at 4:3 (0: the rig's own) |
+| `v_eyeheight` | world units | the eyes over the body, first person (0: the rig's own) |
+| `v_bob`, `v_bob_cycle`, `v_bob_up` | share, s, share | the stride's height per unit of speed, its period, the rising share |
+| `v_rollangle`, `v_rollspeed` | deg, world units/s | the strafe roll and the sideways speed that reaches it |
 | `v_kicktime`, `v_kickpitch`, `v_kickroll` | s, deg, deg | the view punch |
 | `v_idlescale` | deg | the idle sway at its most (0 off) |
 | `v_ipitch_cycle`, `v_iyaw_cycle`, `v_iroll_cycle`; `v_ipitch_level`, `v_iyaw_level`, `v_iroll_level` | 1/s (per 2π), deg per deg | each axis's speed and size under `v_idlescale` (a classic game's: Shooter's Edge binds them onto `FirstPersonRow`'s idle shares and periods) |
-| `cl_landdip` | share | the landing dip |
+| `v_landdip` | share | the landing dip |
 | `cl_camera` | name | the rung (`chase`, `helmet`, `eyes`, …: the game's ladder), registered only when a game asks for it |
-| `cl_chasedist`, `cl_chaseheight` | world units | the arm of every boom named `chase` (0: the rig's own) |
-| `cl_fovspeed` | share | how much the fov widens with speed on a boom |
-| `cl_camblend` | share | every transition's length; 0 cuts |
-| `cl_motion` | 0..1 | comfort: the bob, the roll, the tremor and the shakes at once |
-| `cl_shake` | 0..1 | the shakes alone |
+| `cam_chase_dist`, `cam_chase_up` | world units | the arm of every boom named `chase` (0: the rig's own) |
+| `fov_speed` | share | how much the fov widens with speed on a boom |
+| `cam_blend` | share | every transition's length; 0 cuts |
+| `v_motion` | 0..1 | comfort: the bob, the roll, the tremor and the shakes at once |
+| `v_shake` | 0..1 | the shakes alone |
 
 They live in `engine/camera/cvars.hpp`. `add_camera_cvars` registers them on a console with a
 game's `CameraDefaults` (its world unit, `unit_m`, and its own fallbacks, in the cvars' units) and

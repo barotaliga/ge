@@ -58,7 +58,7 @@ std::vector<Fixture> read_fixtures(const std::string& path) {
 // A fixture's console: one game cvar and one game message, so `msg_trigger` has lines to match.
 std::vector<std::string> run_fixture(const Fixture& f) {
   Console c;
-  c.cvars().add({.name = "cl_fov", .fallback = "90", .flags = kArchive, .min = 10, .max = 140});
+  c.cvars().add({.name = "fov", .fallback = "90", .flags = kArchive, .min = 10, .max = 140});
   c.add_command("game_say", "a line from the game",
                 [](Console& con, const Args& a) { con.message(a.rest(0)); });
   // `game_print <level> <text>`: a line of that print level (t: the team's chat).

@@ -204,7 +204,7 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   double scale_sharpen = 0.5;
   // scr_centertime: how long a centre message stays on the screen, s.
   double centre_time = 2;
-  // gl_polyblend: 0 the view never tinted (below).
+  // v_blend: 0 the view never tinted (below).
   bool poly_blend = true;
   // r_fastsky: the sky in one colour, r_fastsky_color ("R G B", 0..255). Either look.
   bool fast_sky = false;
@@ -227,14 +227,14 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   double fullbright_skins = 0;
   // The screen's tint: v_contentblend (the water, slime or lava round the eye), v_damagecshift (a
   // hit's flash), v_quadcshift, v_pentcshift, v_suitcshift, v_ringcshift (each power's), 0..1
-  // each, how much of it shows; gl_cshiftpercent (0..100) all of them together. Either look.
+  // each, how much of it shows; v_cshiftpercent (0..100) all of them together. Either look.
   double content_blend = 1, damage_blend = 1, quad_blend = 1, pent_blend = 1, suit_blend = 1,
          ring_blend = 1, cshift_percent = 100;
-  // gl_damageblend_frac: a hit's flash drawn as a frame round the view's edge this deep (a share
+  // v_damagecshift_frac: a hit's flash drawn as a frame round the view's edge this deep (a share
   // of its shorter side, 0..0.5), fading to nothing inward, so the middle stays clear; 0 flat over
   // the whole view, as Quake drew it (each game's own default: 0, Quake II's 0.2). Either look.
   double damage_frac = 0;
-  // cl_bonusflash: whether an item taken flashes the view gold. Either look.
+  // v_bonusflash: whether an item taken flashes the view gold. Either look.
   bool bonus_flash = true;
   // r_skyfog: the share of a map's fog laid over its sky, where the map's own `skyfog` does not
   // say (0..1, either look).

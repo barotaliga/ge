@@ -2,7 +2,7 @@
 // and the palette grade
 // ge:keywords look classic modern palette grade quantize r_look r_fx_lights r_fx_glow r_bloom
 // ge:keywords r_farland r_farland_warm far-land ce_bubbles_share bubbles ce_water_specks
-// ge:keywords gl_damageblend_frac damage-frame
+// ge:keywords v_damagecshift_frac damage-frame
 // ge:keywords r_skyfog fog-command map-fog r_wateralpha r_slimealpha r_lavaalpha r_telealpha
 // ge:keywords noskins baseskin allskins player-skins teamskin enemyskin teamcolor enemycolor
 // ge:keywords see-through-liquids watervis liquid_alphas r_muzzleflash muzzle-flash r_drawflame
@@ -481,7 +481,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
           .values = "0: none; 0..1: that share of it; 1: all of it (the default)"},
          t.value);
   bind(cv,
-       {.name = "cl_bonusflash",
+       {.name = "v_bonusflash",
         .fallback = "1",
         .flags = gc::kArchive,
         .help = "Whether taking an item flashes the view gold.",
@@ -489,7 +489,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .values = "1: it does, as the game always did (the default); 0: never"},
        &picture.bonus_flash);
   bind(cv,
-       {.name = "gl_cshiftpercent",
+       {.name = "v_cshiftpercent",
         .flags = gc::kArchive,
         .help = "How strongly every tint of the view shows, in percent.",
         .min = 0,
@@ -497,14 +497,14 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .values = "0: none; 0..100: that percent of each; 100: all of it (the default)"},
        &picture.cshift_percent);
   bind(cv,
-       {.name = "gl_polyblend",
+       {.name = "v_blend",
         .flags = gc::kArchive,
         .help = "Whether the view is tinted at all, by water, hits or powers.",
         .kind = gc::CvarKind::boolean,
         .values = "1: it is (the default); 0: never"},
        &picture.poly_blend);
   bind(cv,
-       {.name = "gl_damageblend_frac",
+       {.name = "v_damagecshift_frac",
         .flags = gc::kArchive,
         .help = "How deep a hit's flash reaches in from the screen's edges, so the middle stays "
                 "clear.",

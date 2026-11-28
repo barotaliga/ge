@@ -1,21 +1,21 @@
 // THE CROSSHAIR as the player sets it, for any game with one: which mark (`crosshair`: 0 none, 1
-// the game's own, 2..7 the built marks below), its colour (`crosshaircolor`: empty the mark's own,
-// one number a colour of the game's palette, or "R G B" 0..255), its size (`crosshairsize`, times
-// the mark's own) and how solid it is (`crosshairalpha`). The built marks are painted white in
+// the game's own, 2..7 the built marks below), its colour (`crosshair_color`: empty the mark's own,
+// one number a colour of the game's palette, or "R G B" 0..255), its size (`crosshair_size`, times
+// the mark's own) and how solid it is (`crosshair_alpha`). The built marks are painted white in
 // code, so the colour tints them as given; the game's own keeps its picture's colours under the
 // tint.
 //
 //   2 a dot          3 a cross       4 a cross with a gap at the middle
 //   5 a ring         6 a ring and a dot          7 a cross turned on its side (an X)
 //
-// ITS PLACE: `cl_crossx` and `cl_crossy` move it from the view's middle, right and down, in the
+// ITS PLACE: `crosshair_x` and `crosshair_y` move it from the view's middle, right and down, in the
 // HUD's art pixels (a classic screen's pixel). A game may tint it further by its own shares of red,
 // green and blue (`shade`), or colour it by the player's health (`by_health`: white at full,
 // yellow at two thirds, red at a third and below, black dead).
 //
-// A PICTURE OF THE PLAYER'S: `crosshairimage` names one ("": none), which the game reads by that
+// A PICTURE OF THE PLAYER'S: `crosshair_image` names one ("": none), which the game reads by that
 // name (`read_image`: its own folders and file types) once each time the name changes. It is drawn
-// in place of every mark at its own pixels (an art pixel each) times `crosshairsize`, tinted and
+// in place of every mark at its own pixels (an art pixel each) times `crosshair_size`, tinted and
 // faded alike, and shows even under `crosshair 0`; a name that does not read leaves the mark.
 //
 // A GAME'S DEFAULTS: the settings it registers hold them (`add_crosshair_cvars` takes the values
@@ -23,9 +23,9 @@
 //
 // ge:summary The crosshair's settings for any game: the mark, its colour, size and opacity, the
 // marks painted in code, the picture a screen draws
-// ge:keywords crosshair crosshaircolor crosshairsize crosshairalpha crosshair-style
-// ge:keywords crosshairimage crosshair-picture read_image
-// ge:keywords crosshair-marks palette-index crosshair_picture cl_crossx cl_crossy health-colour
+// ge:keywords crosshair crosshair_color crosshair_size crosshair_alpha crosshair-style
+// ge:keywords crosshair_image crosshair-picture read_image
+// ge:keywords crosshair-marks palette-index crosshair_picture crosshair_x crosshair_y health-colour
 // ge:skill ui
 // ge:test tests/hud_crosshair_test.cpp
 #pragma once
@@ -46,16 +46,16 @@ inline constexpr int32_t kCrosshairMarks = 7;  // the highest `crosshair`
 
 struct CrosshairSettings {
   int32_t mark = 1;             // crosshair
-  std::string colour;           // crosshaircolor ("": the mark's own colours)
-  double size = 1, alpha = 1;   // crosshairsize, crosshairalpha
-  double offset[2] = {0, 0};    // cl_crossx, cl_crossy: art pixels right and down
+  std::string colour;           // crosshair_color ("": the mark's own colours)
+  double size = 1, alpha = 1;   // crosshair_size, crosshair_alpha
+  double offset[2] = {0, 0};    // crosshair_x, crosshair_y: art pixels right and down
   double shade[3] = {1, 1, 1};  // a game's own shares of red, green and blue (1: the colour's)
   bool by_health = false;       // a game's: the colour the player's health (crosshair_health)
   // The loaded game's own meaning of `crosshair` (docs/porting-games.md § One name, one meaning):
   // its number picks one of the game's own pictures (1..N), never a built mark. The game's layer
   // binds `crosshair` to `mark` and sets this; the caller hands picture `mark` as `own`.
   bool pictures = false;
-  std::string image;  // crosshairimage ("": none)
+  std::string image;  // crosshair_image ("": none)
   // The game's reader of a picture by name (false when it has none, said once by the reader).
   std::function<bool(std::string_view name, ui::Image* out)> read_image;
   // The picture read for `image`, kept until the name changes (read on the next draw); a game
@@ -64,8 +64,8 @@ struct CrosshairSettings {
   mutable std::string picture_of;
 };
 
-// Registers crosshair, crosshaircolor, crosshairsize, crosshairalpha, crosshairimage, cl_crossx and
-// cl_crossy over `s` (it must outlive `cvars`), each archived, its default the value `s` holds
+// Registers crosshair, crosshair_color, crosshair_size, crosshair_alpha, crosshair_image, crosshair_x and
+// crosshair_y over `s` (it must outlive `cvars`), each archived, its default the value `s` holds
 // now: a game sets its own first.
 void add_crosshair_cvars(console::Cvars& cvars, CrosshairSettings& s);
 

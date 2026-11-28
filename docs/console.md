@@ -27,7 +27,7 @@ prefix comes the thing in one word, abbreviated when it is long: `r_shadowsize`,
 | Prefix | Owner | Examples |
 | --- | --- | --- |
 | `sv_` | the server's rules, decided for everyone | `sv_seed`, `sv_hour`, `sv_weather`, `sv_maxclients`, `sv_cheats` |
-| `cl_` | the client: the camera, prediction, what it asks of the server | `cl_view`, `cl_fov`, `cl_updaterate` |
+| `cl_` | the client: the camera, prediction, what it asks of the server | `cl_view`, `fov`, `cl_updaterate` |
 | `r_` | the picture, the held weapon among it (`gl_` is not used) | `r_bloom`, `r_taa`, `r_scale`, `r_picmip`, `r_viewmodel_fov` |
 | `s_` | the sound | `s_wind`, `s_effects`, `s_mute` |
 | `vid_` | the window and the display | `vid_width`, `vid_height`, `vid_vsync` |
