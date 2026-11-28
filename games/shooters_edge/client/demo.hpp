@@ -329,6 +329,10 @@ struct DemoState {
   int own_shots = 0, own_shot_frame = 0;
   // Client: the player's velocity came in his last player state; single: in the clientdata.
   bool velocity_read = false;
+  // Quake II: the player's move as the last frame sent it: its velocity, units/s, and its flags
+  // (plugins/classic/q2_move.hpp's kSqDucked, kSqOnGround).
+  sh::Vec3f q2_velocity;
+  int q2_move_flags = 0;
   // Quake II: what went wrong with the last frame read (kQ2Frame* bits; `scr_showturtle` writes
   // them on the screen, client/q2_bar.hpp's `add_q2_turtle`).
   uint8_t q2_trouble = 0;

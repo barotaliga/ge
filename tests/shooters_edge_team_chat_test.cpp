@@ -425,6 +425,12 @@ TEST(the_game_values_and_functions_read_what_the_team_macros_read) {
   expect(eval("ammo('rockets') + ammo('cells')"), "53");  // bare, rockets is $rockets
   expect(eval("ammo(slugs)"), "0");                       // a kind this game has not
   expect(eval("best_weapon()"), "rl");
+  s.speed = 319.6f;
+  s.water_level = 2;
+  s.liquid = 3;
+  cl::team_frame(f.con, f.chat, s, "dm6");
+  expect(eval("speed"), "320");
+  expect(eval("water_level * 10 + in_lava + in_water + in_air"), "21");
   f.con.execute("bindif mouse1 (can_fire(7) and health > 20) \"impulse 7\" else impulse 2");
   f.con.key("mouse1", true);
   f.con.run();

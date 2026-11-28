@@ -84,6 +84,17 @@ void add_game_values(con::Console& con, TeamChat& chat) {
   team("invuln", power(hud::Power::shield));
   team("enviro", power(hud::Power::suit));
   team("death_location", [ch] { return ch->died_at; });
+  // The body: where the client is told it (a local game, Quake II's stream; QuakeWorld's speed).
+  team("speed", [ch] { return std::to_string(static_cast<int>(std::lround(ch->status.speed))); });
+  team("in_air", [ch] { return std::string(ch->status.in_air ? "1" : "0"); });
+  team("crouched", [ch] { return std::string(ch->status.crouched ? "1" : "0"); });
+  team("water_level", [ch] { return std::to_string(ch->status.water_level); });
+  const auto in = [ch](int liquid) {
+    return [ch, liquid] { return std::string(ch->status.liquid == liquid ? "1" : "0"); };
+  };
+  team("in_water", in(1));
+  team("in_slime", in(2));
+  team("in_lava", in(3));
   con.add_macro("map", [ch] { return ch->map; });
   con.add_macro("game", [ch] { return ch->game; });
   con.add_macro("connected", [ch] { return std::string(ch->joined ? "1" : "0"); });

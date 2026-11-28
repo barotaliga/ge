@@ -421,14 +421,16 @@ marked built below (Shooter's Edge's: `games/shooters_edge/client/game_values.hp
 
 **Game values**, read only, filled by every game from its own state (a value a game has not is 0
 or ""): a game value is a macro (`Console::add_macro`), so `$health` in a line and `health` in an
-expression are one value. A bare name in an expression is a variable first, then a game value,
+expression are one value. The body's values are what the client is told: every game's local
+play has them all, Quake II's stream its speed, air and crouch, QuakeWorld's its speed; the rest
+read 0 there. A bare name in an expression is a variable first, then a game value,
 then a condition, else text: write a word that names a value in quotes (`ammo('rockets')`, since
 a bare `rockets` is `$rockets`).
 
 | Group | Built | Next |
 | --- | --- | --- |
-| The player | `health`, `armor`, `armor_type` (0 none, 1 green, 2 yellow, 3 red), `weapon`, `weapon_num`, `ammo` (the weapon in hand's), `dead` | `spectator`, `speed`, `crouched` |
-| Where | `location`, `death_location` | `in_air`, `in_water`, `in_slime`, `in_lava`, `water_level` (0 to 3) |
+| The player | `health`, `armor`, `armor_type` (0 none, 1 green, 2 yellow, 3 red), `weapon`, `weapon_num`, `ammo` (the weapon in hand's), `dead`, `speed`, `in_air`, `crouched` (Quake II) | `spectator` |
+| Where | `location`, `death_location`, `water_level` (0 to 3), `in_water`, `in_slime`, `in_lava` | the liquid in QuakeWorld online and in recordings of Quake |
 | Powerups | seconds left: `quad`, `pent`, `ring`, `suit`; Quake II's `invuln` and `enviro` | Quake II's `silencer`, `rebreather` |
 | The match | `map`, `game` (q1, qw, q2), `frags`, `players`, `rank`, `connected` | `mode` (sp, coop, dm, team), `team`, `team_size`, `time_left`, `warmup`, `demo` |
 | The client | `time` (the clock, as ever) | `ping`, `fps` (today `$cl_ping`, `$cl_fps`) |

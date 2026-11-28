@@ -12,6 +12,7 @@
 #include "progs/file.hpp"
 #include "progs/vm.hpp"
 #include "shooter/brush_hull.hpp"
+#include "shooter/hull.hpp"
 #include "shooters_edge/client/remix_bar.hpp"
 #include "shooters_edge/server/q2_server.hpp"
 
@@ -108,6 +109,15 @@ hud::Status status_of(const Listen& l, double t) {
             (items2 ? word(field_named(l, 1, "items2")) << 23 : uint32_t{s.runes} << 28);
   s.in_hand = word(field_named(l, 1, "weapon"));
   s.current_ammo = static_cast<int>(field_named(l, 1, "currentammo"));
+  s.speed = std::sqrt(p.velocity.x * p.velocity.x + p.velocity.y * p.velocity.y);
+  s.in_air = !p.on_ground && !p.dead;
+  s.water_level = static_cast<int>(field_named(l, 1, "waterlevel"));
+  const int contents = static_cast<int>(field_named(l, 1, "watertype"));
+  s.liquid = s.water_level == 0                        ? 0
+             : contents == ge::shooter::kContentsLava  ? 3
+             : contents == ge::shooter::kContentsSlime ? 2
+             : contents == ge::shooter::kContentsWater ? 1
+                                                       : 0;
   return s;
 }
 
