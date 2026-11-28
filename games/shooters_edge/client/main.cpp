@@ -234,7 +234,7 @@ int run_main(int argc, char** argv) {
   console.cvars().set_layer(cl::kLayerEngine);
   shooters_edge::view::ViewSettings view_settings;
   shooters_edge::view::add_view_cvars(console.cvars(), view_settings);
-  ge::camera::CameraCvars camera_cvars;  // cl_bob, cl_rollangle, v_kick... at the classic look's
+  ge::camera::CameraCvars camera_cvars;  // v_bob, v_rollangle, v_kick... at the classic look's
   cl::add_view_camera_cvars(console.cvars(), camera_cvars);
   controls.lens_fov = &camera_cvars.fov;  // m_autosens slows the mouse by the lens
   // `quit [reason]` and `recycle [reason]`: a match hosted here tells its players first (quit:
@@ -731,7 +731,7 @@ int run_main(int argc, char** argv) {
     if (console.cvars().find("scr_chathud_x") == nullptr) se::restore_chat(hud, kept);  // remix
     hud.layout.draw(overlay, f, se::hud_style(chat_art)), se::restore_chat(hud, kept);
   };
-  std::vector<cl::BehindMover> behind_scratch;  // cl_thirdperson's doors and platforms
+  std::vector<cl::BehindMover> behind_scratch;  // cam_chase's doors and platforms
   const auto behind_movers = [&](const std::vector<ge::shooter::BrushModel>* models) {
     return cl::behind_movers(world.get(), models, behind_scratch);
   };
@@ -1672,7 +1672,7 @@ int run_main(int argc, char** argv) {
       if (free_look.held != was_free)
         cl::spectate_event(console, free_look.held ? "f_freeflyspectate" : "f_trackspectate");
       cl::free_look_apply(free_look, view);
-      const double own_behind =  // cl_thirdperson: the player's own view from behind him
+      const double own_behind =  // cam_chase: the player's own view from behind him
           demo_eyes.behind > 0
               ? 0
               : cl::q2_third_person(game_cvars.q2, view, ground,
@@ -1889,7 +1889,7 @@ int run_main(int argc, char** argv) {
     shown.aspect = h > 0 ? static_cast<double>(w) / h : shown.aspect;  // cl_adjustfov 0's
     cl::apply_view_cvars(camera_cvars, shown);
     ge::render::FrameView view = cl::frame_view(listen, shown, frames, t, wall);
-    const double behind = cl::q2_third_person(  // cl_thirdperson
+    const double behind = cl::q2_third_person(  // cam_chase
         game_cvars.q2, view,
         listen.map && !listen.map->spec.models.empty() ? &listen.map->spec.models[0] : nullptr,
         behind_movers(listen.map ? &listen.map->spec.models : nullptr));

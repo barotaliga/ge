@@ -31,7 +31,7 @@ TEST(a_joined_server_shows_the_field_of_view_it_sends) {
 }
 
 TEST(the_rules_are_told_the_players_own_field_of_view_never_zero) {
-  // cl_fov 0 (the rig's own) is told as 90: the rules hold a 0 to one degree, a view a sliver wide.
+  // fov 0 (the rig's own) is told as 90: the rules hold a 0 to one degree, a view a sliver wide.
   CHECK(cl::q2_own_fov(0) == 90);
   CHECK(cl::q2_own_fov(0.5) == 90);
   CHECK(cl::q2_own_fov(110) == 110);

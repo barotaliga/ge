@@ -551,9 +551,11 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     }
     rec_write();
   }
-  // EVERY MATCH KEPT (autorecord.hpp): with sv_autorecord 1, each match to its own file under the
-  // game folder's demos/, written as it goes.
+  // EVERY MATCH KEPT (autorecord.hpp): with sv_autorecord, each match to its own file under the
+  // game folder's demos/, written as it goes; with 1, a match with the last one's line-up joins it
+  // in one demo series.
   MatchRecorder matches;
+  SeriesKeeper lineups;  // kept across map and mod changes: a clan fight spans maps
   std::ofstream match_out;
   std::string match_path;
   const auto match_write = [&] {
@@ -571,6 +573,16 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
       std::printf("autorecord: %s (%zu bytes, %.0f s)\n", match_path.c_str(),
                   matches.rec.bytes.size(),
                   static_cast<double>(s.now_us - matches.started_us) / 1e6);
+    if (!match_out || c.autorecord != 1) return;
+    // A clan fight kept together: the same line-up as the last match joins its series.
+    const net::MatchReport* r = matches.rec.summarised ? &s.reports.back() : nullptr;
+    std::string said, why;
+    if (!series_keep(lineups, match_path, r ? match_lineup(*r) : "",
+                     r ? match_lineup_title(*r) : "", wall_unix_us(), said, why))
+      std::fprintf(stderr, "%s: sv_autorecord: %s; the match stays in its own file\n", game.binary,
+                   why.c_str());
+    else if (!said.empty())
+      std::printf("%s\n", said.c_str());
   };
   const auto match_frame = [&] {
     if (c.autorecord == 0) return;

@@ -222,9 +222,10 @@ std::string pushed_page(std::string_view line) {
 
 std::string_view script_page(std::string_view name) {
   static constexpr std::pair<std::string_view, std::string_view> kNames[] = {
-      {"singleplayer", "single"},   {"multiplayer", "multi"}, {"startserver", "host"},
-      {"addressbook", "addresses"}, {"players", "setup"},     {"loadgame", "load"},
-      {"savegame", "save"}};
+      {"singleplayer", "single"}, {"game", "single"},           {"multiplayer", "multi"},
+      {"startserver", "host"},    {"addressbook", "addresses"}, {"players", "setup"},
+      {"loadgame", "load"},       {"savegame", "save"},         {"keys", "controls"},
+      {"dmflags", "gameflags"},   {"legacy", "legacykeys"}};
   for (const auto& [script, ours] : kNames)
     if (name == script) return ours;
   return name;

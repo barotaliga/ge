@@ -50,7 +50,7 @@ rigs and calls `update` once a display frame.
   `dt`, the shake's waves dealt from a seed. A change to a rig's numbers rewrites
   `tests/golden/camera_scenarios.txt` (`GE_GOLDEN_WRITE=1`) in the same PR and says why.
 - **Roll is right side down positive**, and `FrameView::roll` of 0 leaves the matrices untouched.
-- **The field of view a player sets is horizontal at 4:3** (`cl_fov`'s convention); a `Pose`
+- **The field of view a player sets is horizontal at 4:3** (`fov`'s convention); a `Pose`
   carries the vertical one.
 
 ## Adding a rig kind or a field

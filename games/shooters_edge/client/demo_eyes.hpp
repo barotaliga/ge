@@ -2,7 +2,7 @@
 // kick drawn on a demo's eye and on a server's, as the window draws them on its own listen server
 // (present.hpp). A recording keeps the player's place and look, never the view the player saw, so
 // the window rebuilds it: engine/camera's classic rig (`classic_first_person`, the player's
-// `cl_bob`, `cl_rollangle`, `v_kickpitch`... over it) on a subject made from the frame.
+// `v_bob`, `v_rollangle`, `v_kickpitch`... over it) on a subject made from the frame.
 //
 // - THE FEET: the recorded eye less its view height, less the box's 24 units under the origin.
 // - THE VELOCITY: a game joined, its prediction's (`DemoBody`); a client recording, the player's

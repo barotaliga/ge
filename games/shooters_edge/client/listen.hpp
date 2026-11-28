@@ -217,6 +217,9 @@ struct CampaignDoor {
   void (*close)(void* door) = nullptr;
 };
 
+// The rules a listen server starts from until a line sets others: a match.
+inline constexpr std::string_view kDefaultRules = "deathmatch 1";
+
 struct ListenOptions {
   // In the order that packs it (the lint holds the padding).
   const SearchPath* files = nullptr;  // where a campaign's next map is read (outlives the listen)
@@ -254,7 +257,9 @@ struct ListenOptions {
   // A mod folder's game library of Quake II's interface (GameContent's `native_library`) that
   // plays a match in place of the program; null or empty: none.
   const std::string* native_library = nullptr;
-  std::vector<std::string> console = {"deathmatch 1"};  // server lines before each map loads
+  // Server lines before each map loads; the first, kDefaultRules, is a match's until a line set
+  // after it says otherwise (`listen_rules_set`).
+  std::vector<std::string> console = {std::string(kDefaultRules)};
   std::vector<std::string> item_names;  // a match's server lines before `console` (GameContent's)
   std::vector<std::string>
       arsenal;  // the game's weapons and armour as server lines (GameContent's)
@@ -464,6 +469,12 @@ bool single_player(const ge::progs::Progs& progs);
 // Whether the server's lines ask for a single-player game: the last `deathmatch` set is 0 (the
 // menu's SINGLE PLAYER ▸ NEW GAME sets it so, a match's rules set it to 1 or more).
 bool wants_campaign(const ListenOptions& opt);
+// Whether a line after the options' own first one (kDefaultRules) sets `deathmatch`: the player's
+// or a menu's rules, not the default a window starts with.
+bool listen_rules_set(const ListenOptions& opt);
+// The value the server's lines last set `name` to (`deathmatch 1`), else `fallback`.
+std::string listen_setting(const ListenOptions& opt, std::string_view name,
+                           std::string_view fallback);
 // The map's title: the world's message, else the map's name.
 std::string map_title(const Listen& l);
 // The server's frame length now: the match's `sv_mintic`, or the campaign's step, s.

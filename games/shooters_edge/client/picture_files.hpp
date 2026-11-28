@@ -1,6 +1,6 @@
 // PICTURES BY FILE TYPE from the game's files: a TGA, PNG, JPEG or PCX read into RGBA by its name's
 // extension (a PCX through its own palette, or the game's when it has none), and the player's
-// crosshair picture (`crosshairimage`, engine/hud/crosshair.hpp) found under `crosshairs/`.
+// crosshair picture (`crosshair_image`, engine/hud/crosshair.hpp) found under `crosshairs/`.
 //
 // - **The crosshair's picture**: `crosshairs/<name>` as a .tga, .png, .jpg or .pcx, the first the
 //   files hold in that order; an extension the player wrote is dropped first. A PCX draws its last
@@ -8,7 +8,8 @@
 //   (`..`, a leading slash) or names nothing is refused with one line on the console.
 //
 // ge:summary Pictures read by their file type, and the crosshair picture under crosshairs/
-// ge:keywords decode_picture tga png jpeg pcx crosshairimage read_crosshair_image crosshairs-folder
+// ge:keywords decode_picture tga png jpeg pcx crosshair_image read_crosshair_image
+// ge:keywords crosshairs-folder
 // ge:keywords con_background read_console_back console-background
 // ge:skill ui
 // ge:test tests/shooters_edge_picture_files_test.cpp

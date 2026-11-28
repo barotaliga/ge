@@ -5,7 +5,7 @@
 // the ground, the horizon's roll and the subject's place in the chase's frame. For every scenario
 // and rig: the least clearance over the ground, the worst jerk of the eye against the subject, how
 // far the subject strays in the frame, and any jump of the eye that is not the scenario's own
-// teleport. At --motion=0 (the player's comfort, cl_motion) every rig must hold the horizon level.
+// teleport. At --motion=0 (the player's comfort, v_motion) every rig must hold the horizon level.
 //
 // ge:summary Lab: every reference rig through every scripted subject: sketches and charts
 // ge:keywords lab camera rigs scenarios sketch view path chart clearance jerk framing teleport
@@ -248,7 +248,7 @@ const gl::LabSpec kSpec{
         {"scenarios", "all", "comma-separated scenario ids (camera_scenarios), or all"},
         {"hz", "60", "the display rate the cameras run at"},
         {"motion", "1",
-         "comfort (cl_motion), 0 .. 1; under 1 each rig's most roll is measured, and at 0 any "
+         "comfort (v_motion), 0 .. 1; under 1 each rig's most roll is measured, and at 0 any "
          "roll fails"},
     },
     "--scenarios=stairs,cliff",

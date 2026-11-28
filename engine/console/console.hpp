@@ -63,7 +63,9 @@ inline constexpr int kTriggerLow = 0, kTriggerMedium = 1, kTriggerHigh = 2, kTri
                      kTriggerTeam = 4;
 inline constexpr int kMaxDepth = 64;       // nested alias, exec and trigger calls in one run
 inline constexpr int kMaxPerRun = 100000;  // commands one run executes before it stops
-inline constexpr int kMaxFrames = 1000;    // runs `execute` and startup take before they return
+inline constexpr int kMaxFrames = 1000;
+inline constexpr size_t kUndoSteps =
+    64;  // steps `undo` keeps (UNDO)    // runs `execute` and startup take before they return
 
 class Console;
 
@@ -113,6 +115,7 @@ struct SaveScope {
   bool binds = true;  // `unbindall`, the binds and the aliases
   // With `binds`: only the player's changes to the binds (binds.hpp § THE DEFAULTS), each key
   // bound or unbound, and no `unbindall`, so the file lays them over a game's own defaults.
+  // The aliases too: only those the player made or changed (`keep_alias_defaults`).
   bool bind_changes = false;
   // The layers whose settings are written; empty: every layer.
   std::function<bool(std::string_view layer)> layers = {};
@@ -238,6 +241,19 @@ class Console {
   int execute(std::string_view text, Source source = Source::local);
   bool pending() const { return !buffer_.empty(); }
 
+  // UNDO: each line typed at the console or run by `execute` (a menu's, a tool's) is one step, and
+  // every setting it moved, through aliases, an exec'd file or a command such as r_quality, is
+  // noted in it. `undo` puts the last step's settings back, printing each; again, the step before;
+  // `redo` changes them again. A step that moved nothing is not kept, a new one forgets what was
+  // undone, and the oldest go past kUndoSteps. Lines from a file the host execs (the config at
+  // startup), the command line, the server and the game itself are no steps.
+  struct UndoStep {
+    std::string line;  // what was typed
+    std::vector<CvarChange> changes;
+  };
+  const std::deque<UndoStep>& undo_steps() const { return undo_; }
+  const std::deque<UndoStep>& redo_steps() const { return redo_; }
+
   // `exec`: the file's commands inserted at the front. False, with a problem, when not found.
   bool exec_file(std::string_view name, Source source = Source::local, const Origin& from = {});
   // The command line's commands, appended in order: a `+` starts each (`+exec my.cfg +set r_x 1`),
@@ -314,6 +330,12 @@ class Console {
   void set_alias(std::string_view name, std::string_view body, bool temp);
   bool remove_alias(std::string_view name);
   void clear_aliases() { aliases_.clear(); }
+  // THE GAME'S ALIASES, as for its binds (binds.hpp § THE DEFAULTS): the aliases as they stand
+  // become the game's own (its default.cfg's), so a save with `bind_changes` writes only the
+  // aliases the player made or changed since; `drop_default_aliases` takes away those still as
+  // the game made them (another game's defaults coming), and returns how many.
+  void keep_alias_defaults();
+  int drop_default_aliases();
 
   // `wait`: the running `run` stops after this command.
   void wait() { waiting_ = true; }
@@ -383,7 +405,12 @@ class Console {
     int depth;
     std::string via;    // the alias or file it came from, for a depth problem
     bool team = false;  // queued by a line under a team macro limit: held to it too
+    uint32_t step = 0;  // the UNDO step it belongs to (0: none)
+    std::string line;   // the step's line, as typed
   };
+  void open_step(const Entry& e);  // UNDO: its step noting, the one before closed
+  void close_step();
+  friend void register_undo_commands(Console&);
   void dispatch(Entry& e);
   // A command or an alias of that (lower-case) name.
   bool known_name(const std::string& name) const;
@@ -405,6 +432,7 @@ class Console {
   std::map<std::string, CommandSynonym> command_synonyms_;
   ManualInfo manual_;
   std::map<std::string, Alias> aliases_;
+  std::map<std::string, std::string> alias_defaults_;  // keep_alias_defaults: name to body
   std::map<std::string, std::function<std::string()>> macros_;
   std::string width_prefix_, align_prefix_;  // set_macro_widths
   std::set<std::string> team_macros_;        // MacroKind::team
@@ -440,6 +468,12 @@ class Console {
   double wake_s_ = 0;              // a `sleep` holds the buffer until the host's time reaches it
   mutable bool expanded_team_ = false;  // the last expansion used a team macro
   bool current_team_ = false;           // the running line is held by a team macro limit
+  // UNDO: the steps kept each way, the one noting now, the last step's number and the running
+  // command's.
+  std::deque<UndoStep> undo_, redo_;
+  UndoStep open_;
+  uint32_t open_id_ = 0, last_step_ = 0, current_step_ = 0;
+  std::string current_line_;
 };
 
 // The game `scope`'s own file beside a cfg file: "empezar.cfg" under "baseq2" is
@@ -461,5 +495,6 @@ uint32_t text_hash(std::string_view text);
 void register_bind_commands(Console& c);     // console_binds.cpp
 void register_pattern_commands(Console& c);  // console_patterns.cpp
 void register_more_commands(Console& c);     // console_more.cpp
+void register_undo_commands(Console& c);     // undo.cpp
 
 }  // namespace ge::console

@@ -661,7 +661,7 @@ struct Pilot {
   // found once for graph `car_ons_g`; those at a floor the car stands away from now are cut from
   // each plan (it moves only for its rider: a way that boards it there waits for good).
   struct CarOn {
-    int32_t ent = -1, stop = -1;
+    int32_t ent = -1, stop = -1, li = -1;  // li: the link's index in the graph
     NavExtraLink link;
   };
   std::vector<CarOn> car_ons;
@@ -711,6 +711,9 @@ void pilot_unchain(Pilot& p);
 // off the links cut, missed, given up and onto a bridge still in; empty when there is none. A
 // caller weighing a choice of ways (a door's errand, `errandworth`) plans as the pilot would.
 NavRoute pilot_way(Pilot& p, int32_t from, int32_t goal);
+// (an ELEVATOR) The links that board an elevator at a floor its car stands away from now, as the
+// pilot cuts them from his plans: appended to `away`, and their indices in the graph to `links`.
+void pilot_cars_away(Pilot& p, std::vector<NavExtraLink>* away, std::vector<int32_t>* links);
 // The next command, `msec` long.
 MoveCmd pilot_step(Pilot& p, const PilotSense& sense, int msec, ai::Why* why = nullptr);
 

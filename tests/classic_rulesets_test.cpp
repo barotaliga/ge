@@ -70,7 +70,7 @@ TEST(smackdown_holds_the_league_settings) {
   CHECK(lock_of(s, "cl_hud")->value == "0");
   CHECK(lock_of(s, "scr_allowsnap")->value == "1");
   CHECK(lock_of(s, "cl_physfps")->max == 77);
-  CHECK(lock_of(s, "cl_rollangle")->max == 5);
+  CHECK(lock_of(s, "v_rollangle")->max == 5);
   CHECK(refuses(s, "timerefresh"));
 }
 

@@ -454,3 +454,33 @@ TEST(new_game_takes_the_map_and_movies_the_default_cfg_names) {
   CHECK(!cl::new_game_level("alias newgame \"echo hi\"", map, shows));
   CHECK(!cl::new_game_level("alias newgame \"map end.cin+victory.pcx\"", map, shows));
 }
+
+// `map <name>` in a window that set no rules plays the game's single player, as the classic games'
+// `deathmatch 0` at start does; the rules a line set last are read back (`deathmatch` alone).
+TEST(map_with_no_rules_set_plays_the_single_player) {
+  cl::GameContent c;
+  cl::SearchPath files;
+  std::string error;
+  CHECK_MSG(
+      cl::load_programs(cl::adapter_of(shooters_edge::profiles::q1_game()), files, "", c, error),
+      error);  // the deathmatch program
+  ge::progs::Progs campaign;
+  CHECK_MSG(shooters_edge::server::build_campaign_stub(campaign, error), error);
+  c.campaign = &campaign;
+  c.own_campaign = {};  // the pack's program, which needs no server game of its own here
+  c.start_map = "start";
+  cl::Listen alone;
+  CHECK_MSG(cl::start_map(alone, c, stub_map("first"), error), error);
+  CHECK(alone.campaign_host != nullptr);
+  CHECK(!cl::listen_rules_set(alone.opt) || alone.opt.console.back() == "deathmatch 0");
+  cl::Listen match;
+  match.opt.console.emplace_back("deathmatch 1");  // the player's own, after the default
+  CHECK(cl::listen_rules_set(match.opt));
+  // The match's way: this test builds no server game for it, so it says so and starts none.
+  CHECK(!cl::start_map(match, c, stub_map("first"), error));
+  CHECK_MSG(error.find("server game") != std::string::npos, error);
+  CHECK(match.campaign_host == nullptr);
+  match.opt.console = {"deathmatch 2", "deathmatch 1"};
+  CHECK(cl::listen_setting(match.opt, "deathmatch", "0") == "1");
+  CHECK(cl::listen_setting(match.opt, "coop", "0") == "0");
+}

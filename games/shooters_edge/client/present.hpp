@@ -2,8 +2,8 @@
 // window's frame without a window) keeps between frames to show the listen server. No GPU.
 //
 // - THE EYES (`frame_view`): engine/camera's classic first-person rig (`classic_first_person`) on
-//   the player (view.hpp's subject), its numbers the player's camera cvars (`cl_bob`,
-//   `cl_rollangle`, `v_kickpitch`... at the classic defaults, camera/cvars.hpp, `add_view_cvars`
+//   the player (view.hpp's subject), its numbers the player's camera cvars (`v_bob`,
+//   `v_rollangle`, `v_kickpitch`... at the classic defaults, camera/cvars.hpp, `add_view_cvars`
 //   below): the view height from the mod's view offset (16 units under the origin dead, the
 //   view rolled 80 degrees), a step up the stairs smoothed, the stride's bob, the strafe's roll, a
 //   forced view (a spawn, a teleport) cut to at once; a blow the player took (Listen::blows)
@@ -61,7 +61,7 @@ struct Blast {
 struct ViewState {
   // The rig's row: the classic one with the player's cvars over it (`apply_view_cvars`).
   ge::camera::FirstPersonRow row = ge::camera::classic_first_person(ge::brush::kUnitM);
-  double viewheight_m = 0;  // cl_viewheight over the origin; 0: the mod's view offset
+  double viewheight_m = 0;  // v_eyeheight over the origin; 0: the mod's view offset
   ge::camera::FirstPersonState eyes;
   ge::camera::Pose pose;  // the last frame's eye
   std::vector<Missile> missiles;
@@ -91,8 +91,8 @@ struct ViewState {
   double rules_frame_s = -1;  // the server's time it was taken at
 };
 
-// The camera's cvars a player turns (cl_bob, cl_bobcycle, cl_bobup, cl_rollangle, cl_rollspeed,
-// v_kicktime, v_kickpitch, v_kickroll, v_idlescale, cl_fov, cl_viewheight...) at the classic
+// The camera's cvars a player turns (v_bob, v_bob_cycle, v_bob_up, v_rollangle, v_rollspeed,
+// v_kicktime, v_kickpitch, v_kickroll, v_idlescale, fov, v_eyeheight...) at the classic
 // look's defaults in map units, bound to `out`.
 void add_view_camera_cvars(ge::console::Cvars& c, ge::camera::CameraCvars& out);
 // The cvars written over the classic row into `v` (once a frame, before `frame_view`).

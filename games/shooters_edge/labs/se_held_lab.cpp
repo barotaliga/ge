@@ -7,7 +7,7 @@
 //   - FIRED: the shotgun's shot frame by frame (its firing frames, the `fire` clip, at the
 //     classic ten a second), then back at rest.
 //   - BOB: the shotgun at four points of a stride, pushed forward by 0.4 of the bob, the eye
-//     carrying the bob once (cl_bobhead 0) and twice (cl_bobhead 1).
+//     carrying the bob once (v_bob_head 0) and twice (v_bob_head 1).
 //   - HELD FIRING: the nailgun and the super nailgun held firing at 144 pictures a second, each
 //     shot's frame shown at once and held (r_lerpmodels 0) and turned to from the last over the
 //     frame's time (r_lerpmodels 1): a filmstrip of one shot's pictures, and a chart of how far the
@@ -24,7 +24,7 @@
 //
 // ge:summary Lab: a classic game's own held weapons via its adapter, at the eye, all or none
 // ge:keywords lab se-held held-weapon first-person classic-weapons held_weapons load_held_set
-// ge:keywords at_eye fire-clip firing-frames game-adapter gun-bob cl_bobhead left-handed mirror
+// ge:keywords at_eye fire-clip firing-frames game-adapter gun-bob v_bob_head left-handed mirror
 // ge:skill shooter render labs
 #include <algorithm>
 #include <cmath>
@@ -251,7 +251,7 @@ void run(ge::lab::Lab& lab) {
          "THE WEAPON'S BOB",
          "The shotgun at four points of a stride at 320 units a second (the classic rig's bob, "
          "7 units down to 4 up): the weapon pushed forward by 0.4 of the bob, the eye risen "
-         "and fallen by it once (cl_bobhead 0, the top row) and twice (cl_bobhead 1, the "
+         "and fallen by it once (v_bob_head 0, the top row) and twice (v_bob_head 1, the "
          "bottom row: the weapon's bob carried by the head too).",
          "the weapon a little further in at the top of the stride; the bottom row's room "
          "moving twice as far as the top's, the weapon riding with the eye",

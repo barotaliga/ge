@@ -11,9 +11,9 @@
 //
 // Beside every frame the CLASSIC FORMULAS are worked out here on their own from the server's state
 // (docs/camera.md § Shooter's Edge's view): the bob as 0.3 and 0.7 of the horizontal speed times
-// `cl_bob` over a sine of a stride `cl_bobcycle` long half rising, its clock run on the ground only
+// `v_bob` over a sine of a stride `v_bob_cycle` long half rising, its clock run on the ground only
 // and its value held in the air, clamped to -7..+4 units; the roll as the side speed times
-// `cl_rollangle` over `cl_rollspeed`, capped; the kick as the count (half the armour and blood, at
+// `v_rollangle` over `v_rollspeed`, capped; the kick as the count (half the armour and blood, at
 // least 10) times the blow's side and front shares times `v_kickroll` and `v_kickpitch`, toward
 // the blow, fading linearly over `v_kicktime`; the step's eye rising at 80 units a second never
 // more than 12 behind; dead, the eye 16 units under the origin and the roll 80 degrees. The worst
@@ -37,7 +37,7 @@
 //
 // ge:summary Lab: the first-person view's bob, roll, kick, step and death against the classic
 // ge:keywords lab se-view view bob roll kick step-smoothing dead-roll first-person classic-view
-// ge:keywords cl_bob cl_rollangle v_kickpitch v_kickroll formulas listen-server
+// ge:keywords v_bob v_rollangle v_kickpitch v_kickroll formulas listen-server
 // ge:keywords q2-view run_pitch run_roll bob_up bob_pitch bob_roll
 // ge:skill camera shooter labs
 // ge:test tests/camera_first_person_test.cpp
