@@ -371,6 +371,50 @@ reports and triggers, a HUD layout kept as cvars, an old config with no `then` a
 keys, computed scripts) are run from startup through a script of keys and game lines and held
 golden with the config they save: `tests/golden/console_configs/`, `tests/console_configs_test.cpp`.
 
+### Functions, conditions, variables and game values (planned, M21h)
+
+The design agreed with the owner on 2026-11-28; nothing below is built yet. It grows the language
+a config is written in, and stays a config language: a call always ends in the frame it started.
+
+- **Variables** (`var <name> <value>`): a value a script keeps, never a cvar, so it is not in
+  `cvarlist` and never saved. Inside a function it is that call's own; outside, the session's.
+  `seta` stays the way to keep a value from one session to the next.
+- **Functions** (`func <name>(<params>) { ... }`, over several lines): the console's commands, `if`
+  and `return <expression>` (none: an empty value). A call is an expression, `if (lead(3) > 2)`,
+  or a command line. A function never `wait`s, so a call finishes in the frame it is made; a
+  function that calls itself is stopped at the 64 nested calls every alias is.
+- **Blocks** (`{ ... }`): `if (...) { ... } else { ... }` over several lines, in a function, an
+  alias's body and a cfg alike.
+- **Conditions** (`cond <name> <expression>`): a function of no arguments that answers true or
+  false, named so a bind can name it and Tab and `help` list it.
+- **Conditional binds** (`bindif <key> <cond or expression> <commands> [else <commands>]`): the
+  branch is chosen on the press, and the release runs the `-` of the branch the press took, so
+  `bindif mouse1 can_fire(7) +attack else +jump` never leaves a button held. An alias needs
+  no `aliasif`: `alias x "if (...) ..."` is the same thing.
+- **No loops but bounded ones.** A config cannot hang a frame.
+
+**Game values**, read only, filled by every game from its own state (a value a game has not is 0
+or ""), from the same source as the team macros, so `$health` and `health` always agree:
+
+| Group | Values |
+| --- | --- |
+| The player | `health`, `armor`, `armor_type`, `weapon`, `weapon_num`, `ammo` (the weapon in hand's), `dead`, `spectator`, `speed`, `crouched` |
+| Where | `in_air`, `in_water`, `in_slime`, `in_lava`, `water_level` (0 to 3), `location`, `death_location` |
+| Powerups | seconds left: `quad`, `pent`, `ring`, `suit`; Quake II's `invuln`, `silencer`, `rebreather`, `enviro` |
+| The match | `map`, `game` (q1, qw, q2), `mode` (sp, coop, dm, team), `team`, `team_size`, `players`, `frags`, `rank`, `time_left`, `warmup`, `connected`, `demo` |
+| The client | `ping`, `fps`, `time` |
+
+**Functions built in**: `has_weapon(n)`, `ammo(kind)`, `can_fire(n)` (the weapon held and the
+ammunition for one shot), `has_item(name)`, `best_weapon()`, `held(button)` (a `+` button down;
+`is_firing()` is `held(attack)`), `weapon_ready()` (the next shot can go), `key_down(key)`, and
+`min`, `max`, `clamp`, `abs`, `random(a, b)`, `len`, `lower`, `contains`, `exists(name)`.
+
+**Rulesets.** Every game has every value and function. Only a ruleset limits them, and only for
+what that competition's rules forbid: each ruleset names the kinds of scripting it holds (a
+script acting on the player's own state, as `if (health < 50) impulse 7`, is the team macros'
+class: under such a ruleset it feeds team reports and `say_team` only). Single player, coop and
+the default ruleset hold nothing. A refused line names the ruleset and why.
+
 ### Binds
 
 | Command | What it does |
