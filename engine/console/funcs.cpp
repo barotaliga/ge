@@ -109,7 +109,8 @@ bool builtin(const Console& c, const std::string& name, const std::vector<ExprVa
     if (!count(1, 1)) return true;
     const std::string w = lower(expr_text(a[0]));
     out = integer(c.has_command(w) || c.aliases().count(w) != 0 || c.funcs().count(w) != 0 ||
-                  c.cvars().find(w) != nullptr || c.var(w) != nullptr);
+                  c.cvars().find(w) != nullptr || c.var(w) != nullptr || c.macros().count(w) != 0 ||
+                  c.has_game_func(w));
   } else {
     return false;
   }
@@ -179,7 +180,7 @@ bool Console::define_func(std::string_view name, Func f, std::string& why) {
   const std::string key = lower(name);
   if (!name_ok(key)) {
     why = "'" + key + "' is not a function name: use 1 to 63 of a-z 0-9 _, a letter first";
-  } else if (has_command(key) || builtin_func(key)) {
+  } else if (has_command(key) || builtin_func(key) || game_funcs_.count(key) != 0) {
     why = "'" + key + "' is a command and cannot be a function";
   } else if (cvars_.find(key) != nullptr) {
     why = "'" + key + "' is a setting and cannot be a function";
@@ -221,6 +222,7 @@ bool Console::call_func(std::string_view name, const std::vector<std::string>& a
           (f.params.size() == 1 ? " value" : " values") + ", not " + std::to_string(args.size());
     return false;
   }
+  const uint64_t reads = team_reads_;
   Frame frame;
   for (size_t i = 0; i < f.params.size(); ++i)
     frame.vars[f.params[i]] = i < args.size() ? args[i] : "";
@@ -263,6 +265,8 @@ bool Console::call_func(std::string_view name, const std::vector<std::string>& a
   }
   result = std::move(frames_.back().result);
   frames_.pop_back();
+  // A team value read anywhere in the call holds the line that called it.
+  if (team_reads_ != reads) expanded_team_ = true;
   return ok;
 }
 
@@ -274,7 +278,16 @@ bool Console::eval(std::string_view text, ExprValue& out, std::string& why) {
       v = expr_from_text(*s);
       return true;
     }
-    const auto f = funcs_.find(lower(name));
+    const std::string key = lower(name);
+    if (const auto m = macros_.find(key); m != macros_.end()) {  // a game value
+      v = expr_from_text(m->second());
+      if (team_macros_.count(key) != 0) {
+        expanded_team_ = true;
+        ++team_reads_;
+      }
+      return true;
+    }
+    const auto f = funcs_.find(key);
     if (f == funcs_.end() || !f->second.cond) return false;
     std::string r, w;
     if (!call_func(name, {}, r, w)) {
@@ -299,6 +312,13 @@ bool Console::eval(std::string_view text, ExprValue& out, std::string& why) {
     const std::string key = lower(name);
     bool ok = true;
     if (funcs_.count(key) == 0 && builtin(*this, key, a, v, w, ok)) return ok;
+    if (const auto g = game_funcs_.find(key); g != game_funcs_.end() && funcs_.count(key) == 0) {
+      if (g->second.team) {
+        expanded_team_ = true;
+        ++team_reads_;
+      }
+      return g->second.fn(a, v, w);
+    }
     std::vector<std::string> words;
     words.reserve(a.size());
     for (const ExprValue& x : a) words.push_back(expr_text(x));
@@ -339,7 +359,7 @@ bool Console::set_var(std::string_view name, std::string_view value, std::string
     why = "'" + key + "' is a setting: set it with set, or pick another name";
   } else if (macros_.count(key) != 0) {
     why = "'" + key + "' is a game value and cannot be a variable";
-  } else if (funcs_.count(key) != 0 || builtin_func(key)) {
+  } else if (funcs_.count(key) != 0 || builtin_func(key) || game_funcs_.count(key) != 0) {
     why = "'" + key + "' is a function and cannot be a variable";
   } else {
     // In a function: its own when it has it, else the session's when that has it, else a new one

@@ -204,6 +204,18 @@ class Console {
                  MacroKind kind = MacroKind::plain);
   // Whether `$name` is a team macro (`MacroKind::team`).
   bool is_team_macro(std::string_view name) const;
+  // GAME VALUES AND THE GAME'S FUNCTIONS (docs/console.md § Functions, conditions, variables and
+  // game values): a macro is a game value, `$health` in a line and `health` in an expression. A
+  // game's function answers `name(args)` in an expression. Either of the team kind is what a
+  // ruleset's team macro limit holds: a line that read one (inside a function or a condition it
+  // called too) runs only the limit's commands.
+  using GameFn =
+      std::function<bool(const std::vector<ExprValue>& args, ExprValue& out, std::string& why)>;
+  void add_game_func(std::string_view name, GameFn fn, MacroKind kind = MacroKind::plain);
+  bool has_game_func(std::string_view name) const;
+  const std::map<std::string, std::function<std::string()>>& macros() const { return macros_; }
+  // The game's functions' names, and whether each is of the team kind.
+  std::vector<std::pair<std::string, bool>> game_funcs() const;
   // TEAM MACRO LIMIT (above): a second replaces the first; `ungate(owner)` takes it away.
   void limit_team_macros(TeamMacroLimit limit);
   // The limit in force now, or null.
@@ -522,7 +534,13 @@ class Console {
   std::function<double()> clock_;  // set_clock: the host's clock, when it has one
   double wake_s_ = 0;              // a `sleep` holds the buffer until the host's time reaches it
   mutable bool expanded_team_ = false;  // the last expansion used a team macro
-  bool current_team_ = false;           // the running line is held by a team macro limit
+  mutable uint64_t team_reads_ = 0;     // team values read, ever: a call's own reads carried out
+  struct GameFunc {
+    GameFn fn;
+    bool team = false;
+  };
+  std::map<std::string, GameFunc> game_funcs_;
+  bool current_team_ = false;  // the running line is held by a team macro limit
   // UNDO: the steps kept each way, the one noting now, the last step's number and the running
   // command's.
   std::deque<UndoStep> undo_, redo_;

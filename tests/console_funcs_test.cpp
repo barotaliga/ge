@@ -167,3 +167,42 @@ TEST(a_bindif_releases_the_button_its_press_took) {
                 std::string::npos,
             saved);
 }
+
+TEST(a_game_value_and_a_game_function_are_held_by_a_rulesets_limit) {
+  Fixture f;
+  int hp = 30;
+  f.con.add_macro("hp", [&hp] { return std::to_string(hp); }, MacroKind::team);
+  f.con.add_game_func(
+      "has_weapon",
+      [](const std::vector<ExprValue>& a, ExprValue& out, std::string& why) {
+        if (a.size() != 1) {
+          why = "has_weapon takes 1 value";
+          return false;
+        }
+        out = {ExprValue::Kind::integer, a[0].num == 7 ? 1.0 : 0.0, {}};
+        return true;
+      },
+      MacroKind::team);
+  // With no ruleset, every game value and function is the script's.
+  f.con.execute("if (hp < 50 and has_weapon(7)) { set out low }");
+  CHECK_MSG(f.out() == "low", f.out());
+  f.con.execute("cond weak hp < 50\nfunc state() { return hp }\nset_eval out state() + 1");
+  CHECK_MSG(f.out() == "31", f.out());
+  // A strict ruleset: a line that read one, itself or through a function or condition it called,
+  // runs only the limit's commands.
+  f.con.limit_team_macros({.owner = "ruleset", .why = " is not allowed here", .allowed = {"echo"}});
+  f.con.execute("set out none\nif weak { set out acted }");
+  CHECK_MSG(f.out() == "none", f.out());
+  f.con.execute("if (state() > 0) { set out acted }");
+  CHECK_MSG(f.out() == "none", f.out());
+  f.con.execute("if weak { echo weak now }");
+  CHECK_MSG(f.last() == "weak now", f.last());
+  f.con.add_button("attack", "fire");
+  f.con.execute("bindif mouse1 weak +attack");
+  f.con.key("mouse1", true);
+  f.con.run();
+  CHECK_MSG(f.last() == "+attack is not allowed here", f.last());
+  // Lines that read no team value are the player's as ever.
+  f.con.execute("set out free");
+  CHECK_MSG(f.out() == "free", f.out());
+}

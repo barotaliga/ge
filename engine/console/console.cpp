@@ -59,6 +59,20 @@ void Console::add_macro(std::string_view name, std::function<std::string()> fn, 
   macros_[std::move(key)] = std::move(fn);
 }
 
+void Console::add_game_func(std::string_view name, GameFn fn, MacroKind kind) {
+  game_funcs_[lower(name)] = {std::move(fn), kind == MacroKind::team};
+}
+
+bool Console::has_game_func(std::string_view name) const {
+  return game_funcs_.count(lower(name)) != 0;
+}
+
+std::vector<std::pair<std::string, bool>> Console::game_funcs() const {
+  std::vector<std::pair<std::string, bool>> out;
+  for (const auto& [n, f] : game_funcs_) out.emplace_back(n, f.team);
+  return out;
+}
+
 bool Console::is_team_macro(std::string_view name) const {
   return team_macros_.count(lower(name)) != 0;
 }
@@ -291,7 +305,10 @@ std::string Console::expand_text(std::string_view text) const {
     }
     if (m != macros_.end()) {
       out = m->second();
-      if (team_macros_.count(key) != 0) expanded_team_ = true;
+      if (team_macros_.count(key) != 0) {
+        expanded_team_ = true;
+        ++team_reads_;
+      }
     } else if (const Cvar* c = cvars_.find(key); c != nullptr) {
       out = c->value;
     } else {
@@ -746,8 +763,20 @@ void Console::key(std::string_view name, bool down, BindMode mode) {
       !head.empty() && lower(head[0]) == "if") {
     if (held_.count(k) != 0) return;  // a repeat of a held key
     std::string branch;
+    const uint64_t reads = team_reads_;
     if (!if_branch(*this, cmd, branch) || branch.empty()) return;
     cmd = std::move(branch);
+    if (team_reads_ != reads && team_macro_limit() != nullptr) {
+      // The press read a team value: what it runs is held to the ruleset's limit.
+      const size_t before = buffer_.size();
+      append(cmd[0] == '+' ? cmd + " " + k : cmd);
+      for (size_t i = before; i < buffer_.size(); ++i) buffer_[i].team = true;
+      if (cmd[0] == '+') {
+        const std::vector<std::string> w = tokenize(cmd);
+        held_[k] = w.empty() ? cmd : w[0];
+      }
+      return;
+    }
   }
   if (cmd[0] == '+') {
     if (held_.count(k) != 0) return;  // a repeat of a held key
