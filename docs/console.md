@@ -288,6 +288,8 @@ start and again when another game is loaded.
 | `setinfo [<key> <value>]` | Shows or sets a key of this player's user info. |
 | `serverinfo [<key> <value>]` | Shows or sets a key of the server's info. |
 | `help <name>` | What a cvar, command or alias is: its value, default, range and help; a meta-cvar's levels, and the meta behind a value it set. |
+| `undo` | Puts back every setting the last line changed and prints each with the value it leaves and the one it had (`  r_scale 1 (was 0.5)`). One typed line is one step, whatever it ran: `r_quality 3` (dozens of settings), an alias, an exec'd file, several commands with `;`. Again goes a step further back; 64 steps are kept. Lines from the startup config, the command line, the server and the game are no steps. |
+| `redo` | Changes again the settings the last `undo` put back, printed the same way. A new change forgets what was undone. |
 
 ### Aliases and files
 

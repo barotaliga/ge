@@ -364,6 +364,15 @@ void write_fields(const Cvar& c) {
 
 // The value through its kind: a number clamped, an integer rounded, a boolean made 0 or 1; text
 // that is not a number reads as 0 for every kind but text.
+void Cvars::note(const Cvar& c, const std::string& now) {
+  for (CvarChange& x : *changes_)
+    if (x.name == c.name) {
+      x.now = now;
+      return;
+    }
+  changes_->push_back({c.name, c.value, now});
+}
+
 void Cvars::store(Cvar& c, std::string_view text) {
   double v = 0;
   std::string out;
@@ -383,6 +392,7 @@ void Cvars::store(Cvar& c, std::string_view text) {
     out = number_text(v);
   }
   const bool moved = out != c.value;
+  if (moved && changes_ != nullptr) note(c, out);
   c.value = std::move(out);
   c.number = v;
   if (moved) ++c.revision;
