@@ -63,6 +63,47 @@ TEST(a_platform_that_rises_is_waited_for_clear_of_its_whole_way_and_a_ferry_is_n
   CHECK(!pp::rises(ferry, lo, hi));
 }
 
+TEST(a_ride_whose_plat_stands_raised_over_its_rider_is_waited_for_off_its_shaft) {
+  // e1m3's named plat t82: raised until fired, and a walker standing at its foot in the shaft
+  // holds it up for good. The ride waits (and the wait takes him off the shaft) with
+  // `ride_out_from_under`, without the rest of `under_plat`.
+  static const ge::shooter::BrushModel kModel{};
+  sb::NavMover rest;
+  rest.ent = 38;
+  rest.model = &kModel;
+  rest.absmin = {421, -823, -351};
+  rest.absmax = {619, -681, -341};
+  sb::NavMover now = rest;
+  now.absmin.z += 196;
+  now.absmax.z += 196;
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {520, -744, -317};  // on its top at its rest
+  g.nodes[0].mover = 38;
+  g.nodes[1].origin = {520, -744, -121};  // on its top raised
+  g.nodes[1].ride = 38;
+  g.movers = {rest};
+  sb::Pilot p;
+  p.g = &g;
+  sb::PilotSense s;
+  s.origin = {520, -744, -327};  // at the shaft's foot, under it
+  s.onground = true;
+  const std::vector<sb::NavMover> movers = {now};
+  s.movers = movers;
+  sb::NavLink l;
+  l.to = 1;
+  l.kind = sb::NavKind::ride;
+  l.mover = 38;
+  CHECK(!pp::mover_in_way(p, s, l, 0, 1));  // by default ridden as it stands: he never rises
+  p.set.ride_out_from_under = true;
+  CHECK(pp::mover_in_way(p, s, l, 0, 1));
+  CHECK(pp::under_raised(p, s, 38));
+  // Back at its rest it is boarded and ridden.
+  const std::vector<sb::NavMover> down = {rest};
+  s.movers = down;
+  CHECK(!pp::mover_in_way(p, s, l, 0, 1));
+}
+
 }  // namespace
 
 TEST(the_route_on_or_onto_a_mover_is_known_and_a_wait_for_it_is_not) {

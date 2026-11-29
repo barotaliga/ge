@@ -222,6 +222,7 @@ bool enter(OnMap& m, const sv::Campaign& c, const EpisodeOptions& opt, EpisodeMa
     f.trap = &nav.trap;
     f.wet = &nav.wet;
     f.bot.pilot.pilot.set.swim_waits = opt.swim_waits;  // a parked lift waited for in the water
+    f.bot.pilot.pilot.set.ride_out_from_under = true;   // a raised plat waited for off its shaft
     if (k <= partners) {
       // The way through keeps its own doors and buttons (way_through.hpp), not `locked`'s.
       WayThrough& way = m.ways[static_cast<size_t>(k)];
