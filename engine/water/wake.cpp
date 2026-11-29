@@ -20,9 +20,11 @@ namespace lm = core::libm;
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kRoot2 = 1.41421356237309504880;
 
-// The share a ring keeps at `tau` s old: whole, then faded over the last third of its life.
-double kept(const Wakes& wakes, double tau) {
-  return 1 - core::smoothstep(wakes.life * (2.0 / 3.0), wakes.life, tau);
+// The share a ring keeps at `tau` s old: whole, then faded over the last third of its life (its
+// own when it has one).
+double kept(const Wakes& wakes, const Ring& ring, double tau) {
+  const double life = ring.life > 0 ? ring.life : wakes.life;
+  return 1 - core::smoothstep(life * (2.0 / 3.0), life, tau);
 }
 
 // The crater's stages: it opens and closes over `open` s, then its jet rises and falls.
@@ -151,7 +153,8 @@ double amplitude(const Wakes& wakes, const Ring& ring, double rs, double phase, 
                       core::smoothstep(0.25 * kPi, 1.25 * kPi, phase);
   if (keep <= 0) return 0;
   const double ks = k * ring.size;
-  return ring.volume * k / (kRoot2 * kPi * rs) * lm::exp(-0.25 * ks * ks) * keep * kept(wakes, tau);
+  return ring.volume * k / (kRoot2 * kPi * rs) * lm::exp(-0.25 * ks * ks) * keep *
+         kept(wakes, ring, tau);
 }
 
 }  // namespace

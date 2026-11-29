@@ -35,6 +35,15 @@ constexpr float kLiquidStepU = 8;
 // A round's splash: its drops thrown as a body this wide going in this fast would throw them (a
 // column about a metre high), and at most this many splashes a frame (a shotgun's pellets).
 constexpr double kShotSplashM = 0.08, kShotSplashSpeed = 5;
+// Its drops as water: half as many as the splash would throw, small, see-through and tinted by
+// the water, round and soft (part glint) and drawn along their fall, never white flecks.
+const ge::render::SprayLook kShotDrops{.share = 0.5,
+                                       .size = 0.025,
+                                       .opacity = 0.55,
+                                       .albedo = 0.75,
+                                       .tint = {0.72f, 0.86f, 1.0f},
+                                       .glow = 0.5,
+                                       .streak = 0.07};
 constexpr size_t kLiquidHitsMost = 6;
 bool into_liquid(const ge::brush::Map& map, const sh::Vec3f& from, const sh::Vec3f& to,
                  sh::Vec3f& at, ge::brush::Cell& cell) {
@@ -140,7 +149,7 @@ void shot_into_liquid(FxState& s, const ge::brush::Map& map, const sh::Vec3f& ey
   const ge::water::Splash sp{
       .x = w.x, .y = w.y, .z = w.z, .speed = kShotSplashSpeed, .size = kShotSplashM};
   ge::core::Rng rng = ge::core::make_rng(s.seed++);
-  ge::render::splash_spray(sp, rng, out.births);
+  ge::render::splash_spray(sp, rng, out.births, kShotDrops);
 }
 
 }  // namespace shooters_edge::client
