@@ -25,6 +25,7 @@
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_demo_convert_test.cpp
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <span>
@@ -142,7 +143,7 @@ struct Out {
 };
 
 // The nearest whole number, halves away from zero.
-int nearest(float v) { return v >= 0 ? static_cast<int>(v + 0.5f) : -static_cast<int>(-v + 0.5f); }
+int nearest(float v) { return static_cast<int>(std::lround(v)); }
 
 struct SingleWide final : ConvertStream {
   bool header = false;
@@ -504,11 +505,7 @@ struct SingleWide final : ConvertStream {
         return true;
       case kServerInfo:
         return server_info(m, o, error);
-      case kLightStyle:
-        o.u8(id);
-        o.u8(m.u8());
-        o.str(m.str());
-        return true;
+      case kLightStyle:  // a style or a slot, then its text
       case kUpdateName:
         o.u8(id);
         o.u8(m.u8());
