@@ -1246,6 +1246,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     return false;
   };
   reach_past(g, from, w.barred, w.node_door, f.bot.pilot.pilot.set.jumper, w.search, &w);
+  way_button_nodes(w, f, t);
   way_trigger_sides(w, g);
   if (f.features[sb::Feature::shotplace]) way_shot_sides(w, f, g, s, t);
   // A place is gone to while he can come back from it, or go on from it to an exit: a one-way drop

@@ -156,6 +156,7 @@ constexpr float kTryKin = 72;   // (`giveup`) a jump's run-ups counted together,
 constexpr int kRunUpTries = 4;  // a jump lined up for this many times and never made is given up
 constexpr float kClear = 4;     // a player waits this far clear of a mover's box, units
 constexpr double kTouch_s = 1;  // a door at its rest waited at this long is walked into, s
+constexpr float kStillWaits = 6;   // a ridden mover not moved in this many `wait_s` is barred
 constexpr float kPlatAtRest = 12;  // a plat this near its rest has not started up, units
 constexpr float kCrushSlow =
     60;  // running out from under a mover slower than this is held, units/s
@@ -1268,6 +1269,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         p.mode = PilotMode::wait;
         p.wait_s = 0;
         p.stats.waits++;
+        if (const NavMover* m0 = mover_of(s.movers, l.mover); m0 != nullptr) p.wait_at = m0->absmin;
       }
       p.wait_s += dt;
       w.yaw = unwrap(yaw_at(s.origin, B), p.yaw);
@@ -1305,7 +1307,8 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
           away = {away.x < 0 ? -1.0f : 1.0f, 0, 0};
         else
           away = {0, away.y < 0 ? -1.0f : 1.0f, 0};
-        if (p.set.under_plat && s.waterlevel < 2 && crush == nullptr) {
+        if ((p.set.under_plat || (p.set.ride_out_from_under && under_raised(p, s, l.mover))) &&
+            s.waterlevel < 2 && crush == nullptr) {
           // Toward the nearest node off it, outside its box (a plat in a shaft is walled on some
           // sides: under base2's raised lift to bunk1 he pressed the nearer side, a wall, and
           // standing in its field held it up for good; a trace from inside its box starts solid,
@@ -1439,7 +1442,13 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         replanned = true;
         replan(p, s);
         because = "waited too long at an open door: round its leaf";
-      } else if (door && p.wait_s > p.set.wait_s && !is_barred(p, l.mover)) {
+      } else if ((door ? p.wait_s > p.set.wait_s
+                       : p.wait_s > kStillWaits * p.set.wait_s && now_m != nullptr &&
+                             now_m->absmin.x == p.wait_at.x && now_m->absmin.y == p.wait_at.y &&
+                             now_m->absmin.z == p.wait_at.z) &&
+                 !is_barred(p, l.mover)) {
+        // A ridden mover too, still all the long wait: hip1m5's sinking pillar opens to a shot
+        // fired from beyond it, so he stood at it for minutes.
         for (int32_t& slot : p.barred)
           if (slot < 0) {
             slot = l.mover;

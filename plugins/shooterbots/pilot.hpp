@@ -306,6 +306,11 @@ struct PilotSettings {
   // waits clear of it (standing in its field holds a raised plat up for good, so it never came
   // down for him: base2's lift). Off by default (the deathmatch sets were judged without it).
   bool under_plat = false;
+  // The part of `under_plat` a ride's own plat needs and no more: under it raised, he waits on
+  // the ride clear of its shaft (a named plat stands raised until fired, and one standing in its
+  // field holds a plat up for good: e1m3's and e1m5's held a co-op stand-in to the end). The rest
+  // of `under_plat` (any raised mover's box closing his links) costs Quake's finishes.
+  bool ride_out_from_under = false;
   // A walk onto a moving platform at its stop is not braked by the brink guard: proven by the
   // move at a run, it may fly a crack over lava onto the top (boss1's train, 56 units off the
   // ledge: the guard, whose traces take in no mover, let go of every key toward it). For a game
@@ -518,6 +523,7 @@ struct Pilot {
   float yaw = 0;                 // the view's yaw last pressed, degrees, unwrapped
   float best = 0, best_s = 0;    // the nearest the target has been and when (the stuck check)
   float wait_s = 0;              // waiting at a mover this long
+  Vec3f wait_at{};               // where the mover waited for stood when the wait began
   int32_t strafe_end_node = -1;  // the route index a strafe or hop stretch ends at
   int8_t strafe_side = 0;        // the side axis's sign in the air, -1 left, 1 right
   float side_s = 0;              // the hop's side held this long, s

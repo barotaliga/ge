@@ -1,0 +1,105 @@
+---
+name: classic-compare
+description: "Use to check how one of our classic games behaves against the ORIGINAL game it plays (Quake, Quake II), black-box: the same scenario staged in the original (its own agent tools: a map at a skill, the player stood somewhere, entities dumped as JSON at set game times, a picture) and in ours (the `se-original` lab), then compared by script: pictures side by side, every monster's place, move, health and footing at each time. Owns the original games' checkouts beside this one (scripts/setup.sh), running them (scripts/original.sh), the scenarios, the comparison (scripts/compare.sh, the `se-original` lab) and the rule that we learn the originals only by watching them run. Load it before claiming that something we do is 'as in the original', and whenever a bug report says ours differs."
+---
+
+# Comparing our classics with the originals
+
+The question is always: **does ours do what the original does, in the same situation?** We answer
+it by RUNNING both and comparing what they show and what they report, never by reading the
+original's source. The originals are vanilla Quake and Quake II kept buildable on Linux and macOS,
+with agent tools added (`niclaslindstedt/quake`, `niclaslindstedt/quake2`); each one's `AGENTS.md`
+documents its tools.
+
+## The rule: watch, never read
+
+- **Learn the originals only from their outputs**: the pictures they draw, the JSON and log lines
+  their tools print, the numbers measured from runs. That is observation of a running game, the
+  same as a person playing it, and it keeps our implementation clean (`clean-room` skill).
+- **Never open, grep or quote the originals' source** while you work on our code. A question
+  only the source can answer goes to a reader subagent (`clean-room` skill), not to you.
+- **Their tools may grow.** When the comparison needs an observation the originals' tools cannot
+  give yet (a field in the dump, a new command, a fixed step), a TOOL-SMITH subagent changes the
+  original's checkout: tool code only, the game left vanilla, the change listed in that repo's
+  `AGENTS.md` deviations, committed on a branch and opened as a pull request there (the owner
+  allows writes to those two repositories for their tools). Brief it with the interface you
+  want and ask it to report only that interface and what it measured, never the engine's
+  internals. You then use the tool like any other.
+
+## Set up (once per machine)
+
+```sh
+.agents/skills/classic-compare/scripts/setup.sh \
+  --q1-paks=/mnt/project-files/paks/quake1 --q2-paks=/mnt/project-files/paks/quake2/full/baseq2
+```
+
+It clones both originals beside this checkout (`$GE_ORIGINALS` moves them), installs their build
+packages on Linux (SDL2, SDL2_mixer, zlib, GL), builds them, and copies the player's own packs into
+their game folders, where they are git-ignored. Never commit a pack, anywhere. Both originals run
+headless in the GPU-less container: Quake with `SDL_VIDEODRIVER=dummy`, Quake II on its software
+renderer (its tool picks it when there is no display). Our side needs `make build` (the labs).
+
+## The loop
+
+1. **Write the scenario** (`scenarios/<name>.env`, sourced by bash): `GAME` (`q1` or `q2`), `MAP`,
+   `SKILL`, `TIMES` (game seconds after the level's first frame, `,` between), `FILTER` (a class
+   name's start; `monster_`), and optionally `POS` and `ANGLES` (the eye's place: the player's
+   origin and pitch yaw roll), `CMDS=( "<console line>" ...)` for the original and `CVARS` for ours.
+2. **Run it**: `.agents/skills/classic-compare/scripts/compare.sh
+   .agents/skills/classic-compare/scenarios/<name>.env --packs=/mnt/project-files/paks/quake1`
+   (`--packs` holds `id1/` or `baseq2/`: give ours the same packs the original ran). It runs
+   the original (`scripts/original.sh`, outputs in `build/classic-compare/<name>/original/`),
+   then the `se-original` lab on ours.
+3. **Read** `previews/se-original/index.md`: the side-by-side picture (`side`), the move chart
+   (`moves`), the table of every entity paired by class and nearest place (each place at each
+   time, the units moved, health, footing, a verdict of `same`, `DIFFERS` or `ONLY OURS`), and
+   ours dumped in the original's JSON shape (`ours.ents.<n>.json`) for any script of your own.
+4. **Say what differs and why.** A row that differs is a lead, not yet a bug: check it in the
+   picture, then fix ours (with its own test), or write down why the difference is right.
+5. **Show it**: the side-by-side and the chart on the report's page (`ge lab publish se-original`).
+
+## Clocks and steps
+
+- Both originals run on a fixed step here (`--fixed`), so a scenario repeats exactly. Ours repeats
+  by construction. Without the fixed step an original's later dumps differ from run to run.
+- `TIMES` count from the level's first frame. The originals' clocks do not start at 0 (Quake II's
+  first frame is at 0.2 s; Quake's at 1.2 s), so the script adds that
+  start; the lab counts ours from its own first frame.
+- The games step differently (ours: 13 ms host frames; Quake II's world: tenths of a second), so
+  a monster mid-stride may stand a few units apart at the same time. `--tolerance` (2 units) is
+  for still things; for walkers compare where they went, not the unit.
+- Quake sends angles in 256ths of a turn: an angle asked as 20 comes back as about 19.7.
+
+## What counts as a difference
+
+The table's verdict per entity: `same`; `walks in both` (it moved more than `--tolerance` in both
+games, so its wander is not held to the unit); `DIFFERS` (missing on one side, a standing one at
+another place, a different health or footing, or still in one game and moving in the other);
+`ONLY OURS`. A Quake II monster the skill leaves out is not counted on our side.
+
+## Rules that cost a round each
+
+- **A pose lands only on a valid spot.** The original puts a player placed inside solid back where
+  he stood (on a fresh map, the spawn), so check the original's `state.json` origin against `POS`.
+  Find a spot by trying a few and looking at the pictures; the lab draws ours from the original's
+  state (where its player really stood), not from `POS`.
+- **The player falls in the original.** A pose in the air ends on the floor below it by the shot,
+  and the lab uses that place. Our side holds the player still.
+- **Quake II has two looks.** Its software renderer draws the light grey; its GL renderer draws the
+  coloured light ours does, but darker on Linux (no hardware gamma). `scripts/original.sh` uses GL
+  under `xvfb-run` by default for Quake II (`RENDERER=soft` in a scenario for the other).
+- **Match on the dump, not the map file.** A monster's place in the map's entity text is not where
+  the game stands it (it is dropped to the floor, onto a door made to start open): compare with the
+  original's first dump.
+
+## Where the comparison's pieces live
+
+| Piece | Where |
+| --- | --- |
+| The originals' tools (`agentshot.py`, `agent_ents`, `agent_at`, `setpos`) | the originals' checkouts, documented in each one's `AGENTS.md` |
+| Running an original, outputs normalised | `scripts/original.sh` |
+| Our side and the comparison | `games/shooters_edge/labs/gpu_se_original_lab.cpp` (`se-original`) |
+| Scenarios | `scenarios/` |
+
+Pictures of the paks' maps are private to the owner's report pages; nothing from a pack enters
+the tree.
