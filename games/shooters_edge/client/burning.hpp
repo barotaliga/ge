@@ -1,6 +1,6 @@
 // WHO IS BURNING: every drawn body's scorch (render/body_burn.hpp) kept by entity across frames and
 // stepped by how deep it stands in the map's lava or slime (the contents at its feet, its waist
-// and its eyes, the map's own leaves), under ce_burning in the modern look. Each frame it says
+// and its eyes, the map's own leaves), under r_burning in the modern look. Each frame it says
 // what the world frame (world_draw.hpp) draws for them: the char, embers and etch on each body's
 // skin (`burn_skin_of`), the smoke, flames, embers and fumes they throw (`births`), the plumes
 // of shimmer and gas over the liquid round them (`stirs`) and where one has just fallen into lava
@@ -9,7 +9,7 @@
 // time (a demo's seek) cools them all.
 //
 // ge:summary Every drawn body's burn by lava or slime, kept by entity and stepped each frame
-// ge:keywords scorches scorch burning charred smoke flames fumes acid lava slime ce_burning
+// ge:keywords scorches scorch burning charred smoke flames fumes acid lava slime r_burning
 // ge:keywords step_burning burn_skin_of body-in-lava stirs fell-in
 // ge:skill shooter render
 #pragma once
@@ -47,7 +47,7 @@ struct Burning {
 using LevelAt = double (*)(const void* ctx, const double at[3]);
 
 // One frame at `t_s`: every entity in `placed` (not statics) stepped by the liquid round it in
-// `map`; `on` false (ce_burning off, the classic look) cools them all at once and throws nothing.
+// `map`; `on` false (r_burning off, the classic look) cools them all at once and throws nothing.
 void step_burning(Burning& s, const ge::brush::Map& map, std::span<const Placed> placed, double t_s,
                   bool on, LevelAt level_at = nullptr, const void* ctx = nullptr);
 // The burn entity `e` shows (none: all 0).

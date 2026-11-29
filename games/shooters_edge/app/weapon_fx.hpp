@@ -45,7 +45,7 @@
 // ge:keywords glow-mark slug-mark energy-ball-mark
 // ge:keywords beam arc-gun impact hit
 // ge:keywords pellet nail surface classic-soul blast_light debris chunks dirt no-smoke
-// ge:keywords blood blood_spray ce_blood gore spray mist by-weapon exit-wound back-spatter pour
+// ge:keywords blood blood_spray r_blood gore spray mist by-weapon exit-wound back-spatter pour
 // ge:skill render shooter
 // ge:test tests/shooters_edge_weapon_fx_test.cpp
 #pragma once
@@ -138,7 +138,7 @@ gr::MuzzleFire exhaust(const double at[3], const double dir[3], uint32_t seed, d
 // 8 to 12 Hz between 0.8 and 1 of kMotorLevel, off the rocket's own seed so two never waver as one.
 inline constexpr double kNozzleM = 0.3, kMotorLightM = 6.5, kMotorLevel = 1.7;
 Light motor_light(const double at[3], const double dir[3], uint32_t seed, double now_s);
-// THE GLOWING HIT MARKS (ce_decals; render/marks.hpp's `press_glow`): a slug gun's hit melts a
+// THE GLOWING HIT MARKS (r_decals; render/marks.hpp's `press_glow`): a slug gun's hit melts a
 // small round mark into the wall that glows white-hot and cools to black in a few seconds; a big
 // energy ball's burst leaves a large one that cools slowly; a blaster's bolt a smaller one that
 // cools quickly. All light the room while they glow (`mark_glows`), as the bolt's burnt line and
@@ -147,7 +147,7 @@ inline constexpr ge::render::GlowMark kSlugMark{0.32, 3.0};
 inline constexpr ge::render::GlowMark kEnergyBallMark{1.9, 7.0};
 inline constexpr ge::render::GlowMark kBoltMark{0.18, 1.8};
 
-// A grenade's painted ends glowing (ce_trails; a classic grenade gives no light): `rgb` the colour
+// A grenade's painted ends glowing (r_trails; a classic grenade gives no light): `rgb` the colour
 // its skin's glowing texels paint (world_models' ModelKind::glow_rgb), at kGrenadeGlowLevel,
 // reaching kGrenadeGlowM, a faint red on the floor and the wall it passes; it rides on `entity`,
 // so the grenade's own body is not lit by it and only its ends show the glow.
@@ -189,7 +189,7 @@ struct WallHit {
 // nothing.
 void hit(const WallHit& h, uint32_t seed, Particles* births);
 
-// THE BLOOD (ce_blood): a body struck sprays blood shaped by what struck it. Drops (a few
+// THE BLOOD (r_blood): a body struck sprays blood shaped by what struck it. Drops (a few
 // millimetres to three centimetres, falling and lying where they land) and a fine mist that hangs a
 // moment, a dark arterial red that shines in the room's light where it is known.
 // The blood goes as a wound bleeds: out of an ENTRY wound only a fine mist and a few small drops
@@ -212,7 +212,7 @@ struct BloodHit {
   double dir[3] = {0, 0, 1};   // the blow's way through the body (unit): the round's, the blast's
   double exit[3] = {0, 0, 0};  // where a round came out of the body (world m), when `through`
   bool through = false;
-  double amount = 1;  // how much blood (ce_blood_amount): the drops' counts times this, 0 none
+  double amount = 1;  // how much blood (r_blood_amount): the drops' counts times this, 0 none
   int count = 1;      // the message's count (a shotgun's pellets)
   BloodBy by = BloodBy::any;
   double floor_y = -1e9;          // world y the drops come down on

@@ -77,7 +77,7 @@ std::vector<std::string> wrapped(const ui::Font& font, float size, const std::st
 }
 
 void set_switch(console::Cvars& cvars, std::string_view id, bool on) {
-  cvars.set("ce_" + std::string(id), on ? "1" : "0", console::Source::local);
+  cvars.set(id, on ? "1" : "0", console::Source::local);
 }
 
 }  // namespace

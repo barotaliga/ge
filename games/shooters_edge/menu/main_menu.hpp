@@ -19,13 +19,13 @@
 // - **CLASSIC ENHANCED** starts with LOAD GAME (the game's install, lit by the console's `basedir`)
 //   and ENHANCE, then holds the modern picture's settings a player will want to change, page by
 //   subject (textures and models; light and shadow; water, lava and sky; fire and wind; weather):
-//   the `ce_` switches, the `r_` cvars and the weather's; the rest stay console-only.
+//   the classic-enhance switches, the `r_` cvars and the weather's; the rest stay console-only.
 //
 // ge:summary Shooter's Edge's main menu model: the classic pages, entries wired to cvars, dimming
 // ge:keywords menu main-menu escape single-player multiplayer options help quit new-game setup
 // ge:keywords video dimmed disabled cvar console-line needs togglemenu shooters-edge
 // ge:keywords load-page save-page save-slots customize-controls controls bind_control bound_keys
-// ge:keywords classic-enhanced ce_ graphics weather held-weapon gamma brightness load-game
+// ge:keywords classic-enhanced graphics weather held-weapon gamma brightness load-game
 // ge:keywords screenshots gallery demos demo-browser select-game ranked-game matchmaking
 // ge:skill ui console
 // ge:test tests/shooters_edge_menu_test.cpp
@@ -189,7 +189,7 @@ std::string host_value(const Host& host, std::string_view name);
 // QUIT), `single`, `multi`, `host` (NEW GAME), `setup`, `ranked` (RANKED GAME: a duel looked for,
 // the console for a two-on-two's duo, the queue left), `options`, `video` and its `weapon`,
 // `enhanced` (CLASSIC ENHANCED) and its `ce_art`, `ce_light`, `ce_liquids`, `ce_fire` and
-// `ce_weather`, `help`, `quit`; the slot pages `load` and `save` (a row a save, its id the save's
+// `r_weather`, `help`, `quit`; the slot pages `load` and `save` (a row a save, its id the save's
 // name: Quake's `s0`..`s11`, Quake II's autosave `save0`, a gap, `save1`..`save15` on LOAD and
 // `save1`..`save15` on SAVE; then BACK; a slot activated runs `load <name>` or `save <name>` and
 // closes the menu; an empty slot is dimmed on LOAD); and `controls` (CUSTOMIZE CONTROLS: a row

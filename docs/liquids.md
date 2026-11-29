@@ -335,8 +335,8 @@ thins over two, and the char is gone about three seconds after it is out.
   glowing deep orange in the char's cracks while it is hot, and the acid's bleach and pits.
 - **The crust broken** where it fell in (`break_liquid_crust`).
 
-Shooter's Edge keeps one a body by entity (`client/burning.hpp`), under the switches `ce_burning`
-(the body), `ce_heathaze` (the shimmer) and `ce_fumes` (the gas, base and stirred). The `se-burn`
+Shooter's Edge keeps one a body by entity (`client/burning.hpp`), under the switches `r_burning`
+(the body), `r_heathaze` (the shimmer) and `r_fumes` (the gas, base and stirred). The `se-burn`
 lab shows all of it on the shareware maps' lava and slime with the passes' cost.
 
 ## Wading (M30k)
@@ -376,7 +376,7 @@ lava), and its furrow is deeper and stays open longer. The surface's vertices ta
 the bow (the rings are shorter than the grid); the pixels take all of it, its slope from the
 height's change across the pixel's quad. The same surface is worked out on the CPU
 (`wade_height`) for the lab's charts and the test. Shooter's Edge stamps every player whose feet
-are in lava or slime (`ce_wade`).
+are in lava or slime (`r_wade`).
 
 **A plunge** is a thing crossing the surface: a ball of lava hurled out of a fire spout and
 falling back, a grenade into slime (`plunge_liquid`). It is one stamp with no track. Going **out**
@@ -401,7 +401,7 @@ mispredict on every server).
 | `liquids` | picture | M30a | The share of a gale's input each liquid keeps by wavelength, the drift, the swim each gives (stroke speed, the scales, metres in 10 s), the damage over time at each immersion (lava's burns, the slimes' ticks), the radiant heat over a lava pool by height |
 | `gpu-lava` | picture | M30b | A lava pool in a quarry by day, at dusk and at night; the crust's cover from 15 to 97 %; the plates close up by day and night; the flow at four moments; the heat shimmer across the lake (off, on, a moment later); three stones breaking the crust at four moments; the view from under the level; both lavas; the glow table |
 | `se-burn` | scenario | M30j | Start's lava pit and e1m1's slime pool from the bank: the air off and on and a tenth of a second on; a player waist deep in each and then out, at six moments and as a film; its levels as drawn; the `liquid`, `liquid.air` and `particles` passes' GPU cost with the air off, on, the haze alone, the gas alone and stirred by a burning body; the levels of the CPU half alone |
-| `se-wade` | scenario | M30k | Water, slime and lava waded through, from above (the CPU twin), the furrow closing at each viscosity; on real maps a player walking through the lava and the slime with `ce_wade` off and on, a film and the pass's cost |
+| `se-wade` | scenario | M30k | Water, slime and lava waded through, from above (the CPU twin), the furrow closing at each viscosity; on real maps a player walking through the lava and the slime with `r_wade` off and on, a film and the pass's cost |
 | `gpu-slime` | picture | M30c | The five slimes from the rim and close up; the toxic slime glowing by day, at dusk and at night; the gel seen into; one gale over three slimes; three crags mirrored in the tar, reflections off and on; the toxic slime and the gel from under the level |
 
 ## Sources

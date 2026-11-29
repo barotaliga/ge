@@ -19,7 +19,7 @@ using console::Ruleset;
 
 // Every ruleset but default turns off what this engine adds: the first three locks of each.
 constexpr std::array kSmackdownLocks{
-    RuleLock{.name = "ce_enabled", .value = "0"},
+    RuleLock{.name = "r_enhance", .value = "0"},
     RuleLock{.name = "cr_enabled", .value = "0"},
     RuleLock{.name = "cl_speedjump", .value = "0"},
     RuleLock{.name = "allow_scripts", .value = "0"},
@@ -35,7 +35,7 @@ constexpr std::array kSmackdownLocks{
     RuleLock{.name = "r_drawparticles", .value = "1"},
 };
 constexpr std::array kSmackdriveLocks{
-    RuleLock{.name = "ce_enabled", .value = "0"},
+    RuleLock{.name = "r_enhance", .value = "0"},
     RuleLock{.name = "cr_enabled", .value = "0"},
     RuleLock{.name = "cl_speedjump", .value = "0"},
     RuleLock{.name = "allow_scripts", .value = "0"},
@@ -49,7 +49,7 @@ constexpr std::array kSmackdriveLocks{
     RuleLock{.name = "r_drawparticles", .value = "1"},
 };
 constexpr std::array kQconLocks{
-    RuleLock{.name = "ce_enabled", .value = "0"},
+    RuleLock{.name = "r_enhance", .value = "0"},
     RuleLock{.name = "cr_enabled", .value = "0"},
     RuleLock{.name = "cl_speedjump", .value = "0"},
     RuleLock{.name = "allow_scripts", .value = "0"},
@@ -64,7 +64,7 @@ constexpr std::array kQconLocks{
     RuleLock{.name = "gl_outline", .value = "0"},
 };
 constexpr std::array kThunderdomeLocks{
-    RuleLock{.name = "ce_enabled", .value = "0"},
+    RuleLock{.name = "r_enhance", .value = "0"},
     RuleLock{.name = "cr_enabled", .value = "0"},
     RuleLock{.name = "cl_speedjump", .value = "0"},
     RuleLock{.name = "allow_scripts", .value = "0"},
@@ -76,7 +76,7 @@ constexpr std::array kThunderdomeLocks{
     RuleLock{.name = "cl_physfps", .min = 0, .max = 77},
 };
 constexpr std::array kMtflLocks{
-    RuleLock{.name = "ce_enabled", .value = "0"},
+    RuleLock{.name = "r_enhance", .value = "0"},
     RuleLock{.name = "cr_enabled", .value = "0"},
     RuleLock{.name = "cl_speedjump", .value = "0"},
     RuleLock{.name = "r_drawflat", .value = "0"},
@@ -195,7 +195,7 @@ constexpr std::array kQw{
 };
 
 constexpr std::array kDuelLocks{
-    RuleLock{.name = "ce_enabled", .value = "0"},
+    RuleLock{.name = "r_enhance", .value = "0"},
     RuleLock{.name = "cr_enabled", .value = "0"},
     RuleLock{.name = "cl_speedjump", .value = "0"},
     RuleLock{.name = "timescale", .value = "1"},

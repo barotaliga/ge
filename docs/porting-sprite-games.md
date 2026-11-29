@@ -118,7 +118,7 @@ that only block monsters or only the player. Each is a rule in the converter wit
   too (the alpha comes from the column gaps); the height and normal maps it already makes let a
   sprite weapon and a sprite figure catch the scene's light and the muzzle flash; the palette's
   bright colours, which no light level of `COLORMAP` darkens, become the glow map. Each is one
-  `ce_` switch, as every effect is.
+  classic-enhance switch, as every effect is.
 
 - **3D figures and items in a sector map**: the converted map is real 3D, so another game's 3D
   models stand in it as they do in their own maps. To sit them in the family's look, the classic

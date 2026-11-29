@@ -218,10 +218,11 @@ TEST(the_picture_cvars_tune_the_modern_look_and_leave_the_classic) {
   lk::add_cvars(con, pic);
   CHECK(lk::look_of(pic) == lk::Look::modern);  // the window opens on the modern look
   CHECK(pic.ce.water && pic.ce.flames);         // and every enhancement on
-  con.execute("ce_water 0; r_look classic");
+  con.execute("r_water 0; r_look classic");
   CHECK(!pic.ce.water && pic.ce.flames && lk::look_of(pic) == lk::Look::classic);
   con.execute(
-      "r_look modern; r_fx_lights 0.8; r_fx_glow 9; r_bloom 0.1; r_lava_glow 0; r_slime_glow 2");
+      "r_look modern; r_fx_lights 0.8; r_fx_glow 9; r_bloom_strength 0.1; r_lava_glow 0; "
+      "r_slime_glow 2");
   CHECK(lk::look_of(pic) == lk::Look::modern);
   const auto o = lk::world_options(lk::look_of(pic), {}, pic);
   CHECK(o.dynamic_strength == 0.8 && o.lava_glow == 0 && o.slime_glow == 2);
@@ -233,78 +234,78 @@ TEST(the_picture_cvars_tune_the_modern_look_and_leave_the_classic) {
   CHECK(lk::look_of(pic) == lk::Look::modern);
 }
 
-TEST(ce_bubbles_share_draws_a_third_of_the_bubbles_by_default_and_none_at_0) {
+TEST(r_bubbles_share_draws_a_third_of_the_bubbles_by_default_and_none_at_0) {
   ge::console::Console con;
   lk::Picture pic;
   lk::add_cvars(con, pic);
   CHECK(pic.bubbles_share == 0.3);
-  con.execute("ce_bubbles_share 0");
+  con.execute("r_bubbles_share 0");
   CHECK(pic.bubbles_share == 0);
-  con.execute("ce_bubbles_share 5");
+  con.execute("r_bubbles_share 5");
   CHECK(pic.bubbles_share == 1);  // clamped to the cvar's range
 }
 
-TEST(ce_water_specks_is_off_by_default_and_reaches_the_modern_worlds_options) {
+TEST(r_water_specks_is_off_by_default_and_reaches_the_modern_worlds_options) {
   ge::console::Console con;
   lk::Picture pic;
   lk::add_cvars(con, pic);
   CHECK(lk::world_options(lk::Look::modern, {}, pic).water_specks == 0);
-  con.execute("ce_water_specks 0.5");
+  con.execute("r_water_specks 0.5");
   CHECK(lk::world_options(lk::Look::modern, {}, pic).water_specks == 0.5);
 }
 
-TEST(ce_skies_picks_our_sky_or_the_packs_in_the_modern_look) {
+TEST(r_skies_picks_our_sky_or_the_packs_in_the_modern_look) {
   ge::console::Console con;
   lk::Picture pic;
   lk::add_cvars(con, pic);
   CHECK(!lk::world_options(lk::Look::modern, {}, pic).pack_sky);  // on: our sky
-  con.execute("ce_skies 0");
+  con.execute("r_skies 0");
   CHECK(lk::world_options(lk::Look::modern, {}, pic).pack_sky);
   CHECK(!lk::world_options(lk::Look::classic, {}, pic).pack_sky);  // the classic's own already
 }
 
-TEST(ce_enabled_0_turns_every_switch_off_and_1_gives_each_its_own_back) {
+TEST(r_enhance_0_turns_every_switch_off_and_1_gives_each_its_own_back) {
   ge::console::Console con;
   lk::Picture pic;
   lk::add_cvars(con, pic);
-  con.execute("ce_decals 0");
+  con.execute("r_decals 0");
   con.run();
-  con.execute("ce_enabled 0");
+  con.execute("r_enhance 0");
   con.run();
-  lk::apply_ce_enabled(pic, con.cvars());
+  lk::apply_enhance(pic, con.cvars());
   CHECK(!pic.ce.skies && !pic.ce.textures && !pic.ce.flames && !pic.ce.decals);
   CHECK(lk::world_options(lk::Look::modern, {}, pic).pack_sky);  // the pack's sky
-  CHECK(con.cvars().find("ce_skies")->on());                     // the player's switch kept as set
-  con.execute("ce_flames 0");  // set while it is off: kept for when it is on again
+  CHECK(con.cvars().find("r_skies")->on());                      // the player's switch kept as set
+  con.execute("r_flames 0");  // set while it is off: kept for when it is on again
   con.run();
-  lk::apply_ce_enabled(pic, con.cvars());
+  lk::apply_enhance(pic, con.cvars());
   CHECK(!pic.ce.skies);
-  con.execute("ce_enabled 1");
+  con.execute("r_enhance 1");
   con.run();
-  lk::apply_ce_enabled(pic, con.cvars());
+  lk::apply_enhance(pic, con.cvars());
   CHECK(pic.ce.skies && pic.ce.textures && !pic.ce.decals && !pic.ce.flames);
 }
 
-TEST(ce_relief_and_ce_parallax_light_the_enhanced_textures_in_the_modern_look) {
+TEST(r_relief_and_r_parallax_light_the_enhanced_textures_in_the_modern_look) {
   ge::console::Console con;
   lk::Picture pic;
   lk::add_cvars(con, pic);
   const auto on = lk::world_options(lk::Look::modern, {}, pic);
   CHECK(on.relief && on.parallax > 0);
-  con.execute("ce_parallax 0");
+  con.execute("r_parallax 0");
   const auto flat = lk::world_options(lk::Look::modern, {}, pic);
   CHECK(flat.relief && flat.parallax == 0);
-  con.execute("ce_relief 0");
+  con.execute("r_relief 0");
   CHECK(!lk::world_options(lk::Look::modern, {}, pic).relief);
 }
 
-TEST(ce_rebake_adds_the_cached_bounce_in_the_modern_look_only) {
+TEST(r_rebake_adds_the_cached_bounce_in_the_modern_look_only) {
   ge::console::Console con;
   lk::Picture pic;
   lk::add_cvars(con, pic);
   CHECK(lk::world_options(lk::Look::modern, {}, pic).rebake_bounce);
   CHECK(!lk::world_options(lk::Look::classic, {}, pic).rebake_bounce);
-  con.execute("ce_rebake 0");
+  con.execute("r_rebake 0");
   CHECK(!lk::world_options(lk::Look::modern, {}, pic).rebake_bounce);
 }
 
@@ -769,7 +770,7 @@ TEST(quake2_line_effects_space_their_specks_along_the_line) {
   CHECK(ion[0].v[0] == -ion[1].v[0]);            // side to side
 }
 
-// Under ce_bubbles Quake II's bubbles are the engine's bubble sprites: one where each speck would
+// Under r_bubbles Quake II's bubbles are the engine's bubble sprites: one where each speck would
 // be, moving as it would (map units, z up), from the same seed's numbers; so the switch changes the
 // look, never where or how many.
 TEST(quake2_bubbles_as_the_engine_s_are_where_the_specks_would_be) {

@@ -1,4 +1,4 @@
-// LAB `bsp-flicker`: the lights' flicker over time (ce_flicker, bsp_draw.hpp's Options::flicker).
+// LAB `bsp-flicker`: the lights' flicker over time (r_flicker, bsp_draw.hpp's Options::flicker).
 // A still picture cannot show a flicker, so this lab charts it: a wall torch's light share over two
 // seconds as its flame puffs (fire_flicker) against the steady mean the switch's off keeps, and a
 // flickering light style both ways: the classic's ten steps a second (style_level) and the steps
@@ -7,9 +7,9 @@
 // Its checks: the torch wavers round its mean with the switch on and is flat with it off; the
 // glided style meets the classic one at each step's middle and never jumps by more than a step.
 //
-// ge:summary Lab: the lights' flicker (ce_flicker) over time: a torch's waver and the light styles
+// ge:summary Lab: the lights' flicker (r_flicker) over time: a torch's waver and the light styles
 // ge:summary stepped and glided, charted
-// ge:keywords lab ce_flicker flicker light-style style_level_glided fire_flicker torch bsp-flicker
+// ge:keywords lab r_flicker flicker light-style style_level_glided fire_flicker torch bsp-flicker
 // ge:skill brush render labs
 // ge:test tests/brush_draw_data_test.cpp
 #include <algorithm>
@@ -43,9 +43,9 @@ void run(gl::Lab& lab) {
   torch.fire = bd::Fire::wall_torch;
   torch.seed = 7;
   const bd::FireLook look;
-  gl::Trace on{"torch, ce_flicker 1", {}, {}}, off{"torch, ce_flicker 0", {}, {}};
-  gl::Trace stepped{"style, ce_flicker 0 (10 steps/s)", {}, {}};
-  gl::Trace glided{"style, ce_flicker 1 (glided)", {}, {}};
+  gl::Trace on{"torch, r_flicker 1", {}, {}}, off{"torch, r_flicker 0", {}, {}};
+  gl::Trace stepped{"style, r_flicker 0 (10 steps/s)", {}, {}};
+  gl::Trace glided{"style, r_flicker 1 (glided)", {}, {}};
   double lo = 1e9, hi = -1e9, jump_classic = 0, jump_glided = 0, prev_s = -1, prev_g = -1;
   const int steps = static_cast<int>(kSeconds / kStep);
   for (int i = 0; i <= steps; ++i) {
@@ -74,9 +74,8 @@ void run(gl::Lab& lab) {
   lab.metric("style.jump-glided", jump_glided, "level/frame");
 
   gl::LineChart line;
-  line.frame = {"THE LIGHTS' FLICKER OVER TWO SECONDS",
-                "ce_flicker on and off, 240 frames a second", "t (s)",
-                "light (share of the map's)"};
+  line.frame = {"THE LIGHTS' FLICKER OVER TWO SECONDS", "r_flicker on and off, 240 frames a second",
+                "t (s)", "light (share of the map's)"};
   line.traces = {on, off, stepped, glided};
   line.spikes = false;
   const gl::Chart chart = gl::line_chart(line);
@@ -109,7 +108,7 @@ const gl::LabSpec kSpec{
     "plugin:brush",
     "The lights' flicker (plugins/brush/app/bsp_flames, draw_data's light styles)",
     "render",
-    "Does ce_flicker make a torch's light waver with its flame and the light styles glide, and "
+    "Does r_flicker make a torch's light waver with its flame and the light styles glide, and "
     "does off hold them to the classic's?",
     {},
     "",

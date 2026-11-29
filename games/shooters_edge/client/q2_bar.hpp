@@ -9,7 +9,7 @@
 // sharp. The crosshair (under the bar), the centre print (over it) and the lag graph are drawn the
 // same way. scr_draw2d leaves out the bar, the layouts or all of it; scr_alpha fades it.
 //
-// ENHANCED (`ce_pictures`, `cache` set): a picture is classic-enhance's upscaled copy from the
+// ENHANCED (`scr_upscale`, `cache` set): a picture is classic-enhance's upscaled copy from the
 // packs' cache (`pics/<name>`) where it has one, drawn filtered at the picture's own size from its
 // more pixels; the pack's own, sharp, where it has none.
 //
@@ -57,7 +57,7 @@ struct BarPicture {
 
 struct Q2Bar {
   const SearchPath* files = nullptr;  // where the pictures are read (outlives the bar)
-  std::filesystem::path cache{};      // the packs' enhanced cache (ce_pictures), empty: none
+  std::filesystem::path cache{};      // the packs' enhanced cache (scr_upscale), empty: none
   std::unordered_map<std::string, BarPicture> pictures{};  // by path; empty: not in the packs
   std::vector<hud::LayoutOp> ops{};                        // the last frame's
   // The game's binds (key to command), for the inventory's hotkeys; null: none shown.

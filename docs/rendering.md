@@ -757,8 +757,8 @@ effect sprites, made once at load, pure functions of their size. `flare_frame` i
 a warm core and a soft halo fading to nothing at the frame's edge, drawn `add`ed. `bubble_frame` is
 a ball of air in water: nearly clear, a Fresnel rim, a highlight up and to the left and a darker
 ring just inside the rim, drawn `over`. Shooter's Edge draws them for the pack's light globe and
-bubble sprites under `ce_flares` and `ce_bubbles` (classic-enhance's replacement table names them),
-one ball a bubble, and of the bubbles the game blows only `ce_bubbles_share` (0.3) is drawn in
+bubble sprites under `r_flares` and `r_bubbles` (classic-enhance's replacement table names them),
+one ball a bubble, and of the bubbles the game blows only `r_bubbles_share` (0.3) is drawn in
 either look: a map's air vents blow one a second each, ten in a column at once.
 
 ## Terrain
@@ -1144,7 +1144,7 @@ lit in its lightmaps' units rather than the sun's, so the gas's core is set by `
 `kFireGlow` (30) times a white face under the map's own light. The `gpu-bsp` lab draws them in
 its real-time panel.
 
-**Bonfires (M41l)** (`FireLook::bonfires`, classic-enhance's `ce_bonfires`). A large flame on the
+**Bonfires (M41l)** (`FireLook::bonfires`, classic-enhance's `r_bonfires`). A large flame on the
 floor (a brazier; `Fire::large`, the entities named large) burns as a bonfire: `bonfire_flame`'s
 broad body (2 m, 80 units) with four lesser tongues round its bed, its light from higher up,
 softer and 1.6 times as bright (`Options::bonfires`). `bonfire_sparks` throws sparks out of its
@@ -1919,21 +1919,21 @@ colour along its reflected ray and the share that colour counts for.
   keeps the scene (`r_reflections`, on by default); the `precip` lab's `--mirror=0` is the
   before.
 
-- **A classic map's faces** (`ce_reflections`, the modern look, either classic game;
+- **A classic map's faces** (`r_reflections`, the modern look, either classic game;
   `brush/app/bsp_draw.hpp`'s `Options::reflections`): the window keeps the scene before the
   weapon in hand, and every SHINY floor (a face turned up past 0.7) mirrors it by Fresnel (4 % head
-  on), its gloss and `ce_reflections_strength` (0.1 the default, a hint of the room). The gloss is the enhanced textures' baked
+  on), its gloss and `r_reflections_strength` (0.1 the default, a hint of the room). The gloss is the enhanced textures' baked
   roughness, nothing from 0.45 up and all of it at 0; a face with no roughness map is rough, so
   rough stone and rough metal mirror nothing. The ray bounces off the face's own plane, never the
   relief's bumped normal (which scrambled the picture), and its own march in bsp.wgsl takes a hit
   only within a step and a half behind what the last frame drew, so a beam in front of a wall is
   not mirrored as the wall. Walls do not reflect: at a graze they mirrored the corridor beside them
   as a ghost copy.
-- **Wet blood on a floor** (`ce_blood`, the beams pass's paint, `render/marks.hpp`): a pool or a
+- **Wet blood on a floor** (`r_blood`, the beams pass's paint, `render/marks.hpp`): a pool or a
   splash on a face turned up past 0.7 mirrors the kept scene by its gloss (0.95 wet in a pool,
   down to a faint sheen once dried), Fresnel (25 % head on, a wet film's sheen, so a pool seen from
-  where a player stands reads as wet) and `ce_blood_reflect` (1 the default),
-  blurred a little as it dries; only where the faces' reflections are on (`ce_reflections`), since
+  where a player stands reads as wet) and `r_blood_reflect` (1 the default),
+  blurred a little as it dries; only where the faces' reflections are on (`r_reflections`), since
   only then is the scene kept.
 
 Not yet: metal and slime in other games' materials (the helper is theirs to call), and a mirror for
@@ -2119,8 +2119,8 @@ boots, and a figure stands on the snow instead of floating over it:
   one pass) runs `ao` after its opaque passes (the map and its models) and then multiplies the
   colour drawn by the sky each pixel sees, read as `sky_seen` reads it; a pixel with no depth (the
   sky, drawn after) is left alone. It darkens all of a pixel's light, which suits a world lit by
-  its lightmaps, whose light is all bounced. Shooter's Edge's modern look runs it under `ce_ao`
-  (`ce_ao_strength` 0.8, `ce_ao_radius` 48 units). Cost on Quake's demo1 at 960 x 540 on the
+  its lightmaps, whose light is all bounced. Shooter's Edge's modern look runs it under `r_ao`
+  (`r_ao_strength` 0.8, `r_ao_radius` 48 units). Cost on Quake's demo1 at 960 x 540 on the
   software rasterizer: `ao` 12.7 ms and `ao.apply` 3.8 ms; the timedemo's price for the switch
   20.2 ms of a 365 ms median frame (about 5.5 %, the run's noise 7.6 ms).
 
@@ -2774,7 +2774,7 @@ along the ribbon's middle and zero at its edges, and is the bend in radians turn
 the ribbon's distance. The ribbon is hidden behind anything nearer (the depth, read and never
 written), and a push that would land on something nearer than the air keeps the pixel's own
 colour, so a hand in front never smears into the air behind it. Shooter's Edge draws it after the
-explosions and the beams, so the smoke and the fire behind the hot air bend too, under `ce_trails`.
+explosions and the beams, so the smoke and the fire behind the hot air bend too, under `r_trails`.
 `stage_haze` keeps the newest kMaxHaze (2048) stretches and allocates nothing; held by
 `tests/render_haze_test.cpp`.
 
@@ -2852,8 +2852,8 @@ numbers and how they were measured are beside the table in `ladder.cpp`).
   level back from them (the level they match, else CUSTOM). 0 is the classic look, 9 the
   defaults, 10 every enhancement; each step down gives up the dearest thing left for the least of
   the look, and the steps at the bottom draw the picture at half and a quarter of the window
-  (`r_scale`). Its three dearest enhancements, SHADOWS, WATER and SKIES, each go `off` (its `ce_`
-  switch off, the classic original) and then on at low, medium and high (`ce_<id>_quality`, high
+  (`r_scale`). Its three dearest enhancements, SHADOWS, WATER and SKIES, each go `off` (its
+  switch off, the classic original) and then on at low, medium and high (`<switch>_quality`, high
   the default and the whole look). Each stop is the passes' parameters, or a pass left out: the
   shadows' moving casters drawn into cubes or not, their edges soft (the blocker search and the
   disc of taps) or one compare, and the capsules (`brush::app::Options`); the water's chop, the

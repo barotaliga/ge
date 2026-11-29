@@ -11,7 +11,7 @@
 //
 // ge:summary Lab: the enhanced blast kinds (big, huge, dark, bare) and the packs' tinted hits
 // ge:keywords lab gpu se-blast-kinds blast-kind blastof big-blast nuke tracker dark-blast
-// ge:keywords tinted-hit q2_pack_hit_of mission-pack classic-enhance ce_explosions ce_hits
+// ge:keywords tinted-hit q2_pack_hit_of mission-pack classic-enhance r_explosions r_hits
 // ge:skill render shooter labs
 // ge:test tests/shooters_edge_weapon_fx_test.cpp
 #include <algorithm>

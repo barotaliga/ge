@@ -1,4 +1,4 @@
-// THE BLOOD IN THE MODERN LOOK (ce_blood, client/world_fx.hpp § The blood): a body struck sprays
+// THE BLOOD IN THE MODERN LOOK (r_blood, client/world_fx.hpp § The blood): a body struck sprays
 // blood shaped by what struck it (app/weapon_fx.hpp's `blood_spray`) and paints the walls and the
 // floor near it (engine/detail's blood decals, pressed on the marks' faces, drying and fading).
 //
@@ -10,11 +10,11 @@
 // blast that goes off near another player bleeds him too (Quake sends no blood for it);
 // the viewer's own body does not spray into his eyes.
 //
-// The blood on the faces stays for ce_blood_time and darkens as it dries. What falls under the
+// The blood on the faces stays for r_blood_time and darkens as it dries. What falls under the
 // wound GATHERS INTO A POOL on the floor: a drop near a pool still there runs into it and the pool
 // is pressed again a little larger in its own slot, spreading on from its edge, so a fight leaves
 // one growing pool under the fighters and not a scatter of spots; a wet pool mirrors the room
-// (render/marks.hpp's paint, ce_blood_reflect). A big splash on a wall DRIPS: a run of blood down
+// (render/marks.hpp's paint, r_blood_reflect). A big splash on a wall DRIPS: a run of blood down
 // the wall from it (engine/detail's blood_drip), running for a few seconds.
 //
 // THE WOUNDS: a blow wounds the body along its line (world_fx.cpp's `wound`): where the line first
@@ -26,8 +26,8 @@
 // leaves kPrints prints a stride apart as it walks on, fainter each step (`tread_blood`).
 //
 // ge:summary The modern look's blood: a spray by the weapon, splashes, drips and gathering pools
-// ge:keywords blood ce_blood gore splatter spray decal wound by-weapon blast-blood bleed_fx
-// ge:keywords blood_blow splash floor-pool blood-pool gather drip run-down ce_blood_time
+// ge:keywords blood r_blood gore splatter spray decal wound by-weapon blast-blood bleed_fx
+// ge:keywords blood_blow splash floor-pool blood-pool gather drip run-down r_blood_time
 // ge:keywords exit-wound entry-wound through-and-through back-spatter boot-print bloody-footprints
 // ge:keywords tread_blood let_drop land_drops blood-trail
 // ge:skill render shooter detail
@@ -218,7 +218,7 @@ Splash splash_of(fx::BloodBy by) {
   return {1, 0.5, 3.0, 0.24, 0.18};
 }
 
-// How much bigger a splash, a pool or a stain is for this much blood (ce_blood_amount).
+// How much bigger a splash, a pool or a stain is for this much blood (r_blood_amount).
 double amount_grow(double amount) { return 0.6 + 0.4 * amount; }
 
 // Blood falling on the floor at `at` (normal `n`): into the pool there is one near, pressed
@@ -316,7 +316,7 @@ void splatter(FxState& s, fx::BloodBy by, const double p[3], const double dir[3]
   const ge::detail::Receivers& rec = s.receivers->receivers;
   ge::core::Rng r = ge::core::make_rng(s.seed++ * 2246822519u + 0xb100du);
   Splash k = splash_of(by);
-  // More blood (ce_blood_amount): more splashes, and each and the pool bigger.
+  // More blood (r_blood_amount): more splashes, and each and the pool bigger.
   const double grow = amount_grow(s.on.blood_amount);
   k.size_m *= grow;
   k.pool_m *= grow;
@@ -391,7 +391,7 @@ WoundCut cut_of(fx::BloodBy by, int count) {
 
 void bleed_fx(const FxScene& l, FxState& s, const Effect& e, const double p[3],
               const sh::Vec3f& eye_map, double floor_y, double t, FxFrame& out) {
-  if (s.on.blood_amount <= 0) return;  // ce_blood_amount 0: no blood
+  if (s.on.blood_amount <= 0) return;  // r_blood_amount 0: no blood
   const BloodBlow b = blow_of(l, s, e, eye_map);
   fx::BloodHit h;
   h.amount = s.on.blood_amount;
@@ -418,7 +418,7 @@ void bleed_fx(const FxScene& l, FxState& s, const Effect& e, const double p[3],
 }
 
 void blast_blood(const FxScene& l, FxState& s, const sh::Vec3f& boom, double t, FxFrame& out) {
-  if (s.on.blood_amount <= 0) return;  // ce_blood_amount 0: no blood
+  if (s.on.blood_amount <= 0) return;  // r_blood_amount 0: no blood
   for (const Body& body : l.bodies) {
     if (!body.alive || body.entity == l.own) continue;  // the eye's own: not in its face
     const sh::Vec3f mid = {body.origin.x, body.origin.y, body.origin.z + kChestU};

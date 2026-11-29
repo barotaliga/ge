@@ -12,7 +12,7 @@
 // a monster, the player as another sees him) is shot from a little way off in both looks. Then the
 // poses (server/q2_poses.hpp): a strip of a monster's runs and one of the player's sequences,
 // each at the frame the rules set for it, a strip of the armour turning where it lies and one of
-// it coming back as a hologram (ce_respawns); with
+// it coming back as a hologram (r_respawns); with
 // `--looks` the player again in each look named, as another who chose it is seen: PRIVATE
 // pictures only, never committed.
 //
@@ -20,7 +20,7 @@
 // ge:keywords lab se-q2-models q2 md2 sp2 idp2 ids2 second-model-family skin-pictures
 // ge:keywords items weapons armour health ammo monsters player world-models classic modern
 // ge:keywords poses pose-strip turning-items animation-frames looks player-looks
-// ge:keywords respawn-hologram ce_respawns item-respawn
+// ge:keywords respawn-hologram r_respawns item-respawn
 // ge:skill morph shooter labs
 #include <algorithm>
 #include <cmath>
@@ -558,7 +558,7 @@ void run(gl::Lab& lab) {
       shots++;
       break;
     }
-    // AN ITEM COMING BACK (ce_respawns, classicenhance/hologram.hpp): the armour taken (its row
+    // AN ITEM COMING BACK (r_respawns, classicenhance/hologram.hpp): the armour taken (its row
     // hidden with its wait counted down, as the server's deathmatch keeps it) at each moment of its
     // last half second, through the window's own path from the row's `back_in` to the drawn
     // hologram; then back, solid. Each moment drawn over a few frames so the see-through resolves.
@@ -600,7 +600,7 @@ void run(gl::Lab& lab) {
                     " taken, at 500, 400, 300, 200 and 100 ms before it comes back, then back, "
                     "left to right: a blue hologram where it will lie, fully see-through at first "
                     "and filling in, its blue turning to the room's light over the last third, "
-                    "until it is the solid item (ce_respawns, the modern look).",
+                    "until it is the solid item (r_respawns, the modern look).",
                 "nothing in the first tile, a faint blue ghost filling in, the last the plain "
                 "armour; no jump between the last two",
                 {{"map", map_name}, {"look", "modern"}, {"size", lab.arg("size")}}},

@@ -516,7 +516,7 @@ namespace {
 
 // THE MONSTERS' MISSILES (app/monster_fx.hpp): every drawn model the replacement table or its
 // trail flags name a monster's shot lays its trail over the stretch it flew since the last frame
-// (the classic specks, or under ce_monsters the modern look) and carries its light and flame; one
+// (the classic specks, or under r_missiles the modern look) and carries its light and flame; one
 // gone this frame is kept for the splash where it landed, and a laser gone throws its sparks there.
 // The monsters' shots are taken out of `missiles`, so the player's weapons' trails pass them by.
 constexpr double kMonsterJumpM = 10;  // a shot that moved this far in a frame jumped: no trail
@@ -586,7 +586,7 @@ void monster_missiles(const FxScene& l, FxState& s, double t, double dt, FxFrame
     }
   }
   // A monster's flash (the entity's muzzle-flash bit: a soldier's or an enforcer's shot, a caster's
-  // throw): a light at its hands, and under ce_monsters the muzzle fire at a gun's (`monster.gun`).
+  // throw): a light at its hands, and under r_missiles the muzzle fire at a gun's (`monster.gun`).
   // A flash is new when the last began more than kMonsterRefireS ago.
   for (const Placed& m : out.models) {
     if (m.entity <= 0 || (m.effects & kMuzzleFlash) == 0 || s.on.muzzle_flash == 0) continue;
@@ -673,7 +673,7 @@ void monster_missiles(const FxScene& l, FxState& s, double t, double dt, FxFrame
 }
 
 // Where a flier's spit or a knight's fire bolt landed (the temporary entity's codes 7 and 8):
-// the classic specks of its colour, or under ce_monsters its splash off the face it flew into.
+// the classic specks of its colour, or under r_missiles its splash off the face it flew into.
 bool monster_spit_hit(const FxScene& l, FxState& s, const Effect& e, const double p[3], double t,
                       FxFrame& out) {
   if (e.code != 7 && e.code != 8) return false;
@@ -890,7 +890,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
       c.lerp = h.lerp;
     }
   }
-  // ce_respawns: each item about to come back, a blue hologram filling in where it will lie.
+  // r_respawns: each item about to come back, a blue hologram filling in where it will lie.
   if (s.on.respawns)
     for (const Returning& r : l.returning) {
       const ge::classicenhance::HologramLook h = ge::classicenhance::hologram_look(r.in_s, t);
@@ -917,7 +917,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   out.flames.clear();
   out.beams.clear();
   out.sounds.clear();
-  // The marks' receivers, made once a map (ce_decals).
+  // The marks' receivers, made once a map (r_decals).
   const ge::brush::Map* faces = l.map ? &l.map->bsp.map : nullptr;
   if ((s.on.decals || s.on.blood || s.on.shells) && faces != s.marked) {
     s.marked = faces;
@@ -929,7 +929,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
     s.marked = nullptr;
     s.receivers.reset();
   }
-  ge::detail::expire(s.marks, t);  // blood past ce_blood_time gives its slot back
+  ge::detail::expire(s.marks, t);  // blood past r_blood_time gives its slot back
 
   monster_missiles(l, s, t, dt, out, missiles);
 
@@ -957,7 +957,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
       const uint32_t flags =
           s.models->kinds[size_t(m.modelindex)].flags | (m.bleeds ? fx::kTrailGib : 0u);
       if ((flags & (fx::kTrailGib | fx::kTrailZombieGib)) == 0) continue;
-      // A zombie's flesh under ce_monsters is the monsters' missiles' (monster_missiles).
+      // A zombie's flesh under r_missiles is the monsters' missiles' (monster_missiles).
       if ((flags & fx::kTrailGib) == 0 && s.on.monsters) continue;
       if ((flags & fx::kTrailGib) != 0 && s.on.gibs_hidden) continue;  // cl_gibfilter: none flies
       FxState::Bleeding now{engine_point(m.origin), m.modelindex, 0};
@@ -1001,7 +1001,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
                                         (m.rocket && !m.grenade && (np & 8) != 0) ||
                                         (m.streak && (np & 32) != 0)};
     ge::camera::Vec3 at = engine_point(m.origin);
-    // A rocket's launch as it looks (ce_trails): off its true place while it leaves the tube, the
+    // A rocket's launch as it looks (r_trails): off its true place while it leaves the tube, the
     // shooter's sway on it when it is the eye's own; its model, flame, trail, light and haze there.
     double launch_age = 1e9;
     if (m.rocket && !m.grenade && s.on.trails) {
@@ -1285,7 +1285,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
     out.self = placed_of(own);
     out.has_self = out.self.modelindex > 0;
   }
-  // ce_warps off (or the classic look): the original. The figure is there or gone at once, and
+  // r_warps off (or the classic look): the original. The figure is there or gone at once, and
   // each end of the warp flashes the teleport's fog, the campaign's program throwing its own.
   if (!s.on.warps) {
     if (!l.campaign && !l.q2) {  // Quake II throws its own (its events: q2_teleport_burst)
@@ -1506,7 +1506,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
                             : 20 * e.count,
                     arc, s.seed++, s.palette, &out.births, burst ? v : nullptr);
         }
-        // Under ce_blood the blow's own wound (bleed_fx, along the striker's line).
+        // Under r_blood the blow's own wound (bleed_fx, along the striker's line).
         if (s.on.decals && !arc && !s.on.blood)
           wound(s, out.models, e.at, p, eye, std::clamp(e.count, 1, 8), t);
         break;
@@ -1636,7 +1636,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
         // Quake II's bubbles and force walls along their lines (client/world_fx_q2.cpp).
         if (q2_named_trail(s, e, from, to, t, out)) break;
         if (l.q2 && s.on.beams && (e.name == "te_heatbeam" || e.name == "te_monster_heatbeam")) {
-          q2_enhance_heat_beam(s, e, t);  // a hot strip under ce_beams
+          q2_enhance_heat_beam(s, e, t);  // a hot strip under r_beams
           break;
         }
         // Ground Zero's tesla bolts and heat beams, held by their sources (world_fx_q2.cpp).
@@ -1670,7 +1670,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
           s.monster_flashes.push_back(m);
           break;
         }
-        if (e.name == "te_railtrail") {  // Quake II's rail: a beam, a line circling it (ce_beams)
+        if (e.name == "te_railtrail") {  // Quake II's rail: a beam, a line circling it (r_beams)
           if (s.on.q2.rail_type > 0) {   // cl_railtrail_type: its own core, and spiral at 2
             q2_rail_trail(s, e.entity, from, to, t);
           } else if (s.on.beams) {
@@ -1886,7 +1886,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
     out.models.push_back(spr);
   }
   q2_draw_model_fx(s, l.effect_models, l.me, l.own > 0 ? l.me.entity : 0, t, out);
-  step_cases(l, s, t, dt, out);  // the guns' spent cases (ce_shells)
+  step_cases(l, s, t, dt, out);  // the guns' spent cases (r_shells)
   q2_place_bubbles(s, l.effect_models, t, out);
 
   // The powers held: a glow round each holder (blue the quad's, red the shield's), the local

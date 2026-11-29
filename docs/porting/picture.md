@@ -14,7 +14,7 @@ player meets it in every frame, in the VIDEO and CLASSIC ENHANCE menus, and in `
 | Brush plugin | `plugins/brush/app/bsp_draw.hpp` and its `Options` | THE WORLD RENDERER for every map family: classic or modern, our sky, our liquids, real-time lights; one `Options` field per enhancement |
 | Brush plugin | `plugins/brush/app/bsp_sky.hpp`, `sky_box.hpp`, `bsp_fog.hpp`, `bsp_liquids.hpp`, `bsp_flames.hpp`, `bsp_weather.hpp`, `bsp_views.hpp`, `light_grid.hpp`, `casters.hpp`, `bsp_cull.hpp` | A map's sky picked by its texture, its own sky box, its fog areas, its liquids as bodies, its torches as flames, weather, mirrors, the light grid, moving casters, the cull |
 | Classic plugin | `plugins/classic/app/look.hpp` | THE TWO LOOKS: `r_look`, the picture's `r_` cvars with a game's defaults, the stops (off, low, medium, high) of shadows, water and skies; `world_options` maps the switches to the renderer's `Options` |
-| Classic enhance | `plugins/classicenhance/switches.hpp` | One `ce_` switch per effect, the catalog `kSwitches` (textures, relief, glow, rebake, shadows, decals, water, lava, slime, teleports, skies, flames, muzzles, explosions, trails, hits, blood, beams, warps, burning, fog, clouds, weather, reflections, bloom, models, smooth, weapons, sounds, acoustics, ...) |
+| Classic enhance | `plugins/classicenhance/switches.hpp` | One classic-enhance switch per effect, the catalog `kSwitches` (textures, relief, glow, rebake, shadows, decals, water, lava, slime, teleports, skies, flames, muzzles, explosions, trails, hits, blood, beams, warps, burning, fog, clouds, weather, reflections, bloom, models, smooth, weapons, sounds, acoustics, ...) |
 | Classic enhance | `plugins/classicenhance/texture.hpp`, `upscaler.hpp`, `lightmaps.hpp`, `replace.hpp` | Textures upscaled with height, normal, roughness and glow maps; lightmaps rebaked; the pack's effects the engine replaces |
 | Shell | `games/shooters_edge/app/look.hpp`, `effects.hpp`, `muzzle.hpp`, `weapon_fx.hpp`, `monster_fx.hpp`; `menu/quality.hpp` | The game's effects joined to the plugin's look: trails, bursts, dynamic lights, muzzle fire, the weapons' and monsters' modern effects, the picture's quality 0 to 10 (`r_quality`) |
 | Shell | `games/shooters_edge/client/world_draw.hpp`, `world_extras.hpp`, `world_fx.hpp`, `warps.hpp`, `burning.hpp` | The window's frame: the map, effects, sky, bloom, post; water, lava, flames and weather by switch; arrivals; bodies burning |
@@ -39,14 +39,14 @@ player meets it in every frame, in the VIDEO and CLASSIC ENHANCE menus, and in `
    colour says so in its profile (`palette_look` false) and keeps its texels unpicked.
 2. Read the game's render bits (its entities' effects, colours, shells) into what the picture
    draws, as `q2_look.hpp` does; never branch the renderer on the game.
-3. Turn every `ce_` switch on the game's maps and compare: each must change the picture or be
+3. Turn every classic-enhance switch on the game's maps and compare: each must change the picture or be
    named as a gap. A difference in the map's data (Quake II's lightmaps) is a field of
-   `Options` under the SAME switch (Quake II's lightmapped maps get a lightmap overlay path under `ce_shadows`),
+   `Options` under the SAME switch (Quake II's lightmapped maps get a lightmap overlay path under `r_shadows_live`),
    never a second switch.
 4. The game's effects as its own functions in `app/effects.hpp` and kin, by the game's names. An
    effect the engine draws in a pack's place goes in `replace.hpp`.
-5. A strength beside a switch is an `r_` cvar beside the `ce_` bool (the reflections' strength
-   beside `ce_reflections`), with a menu slider.
+5. A strength beside a switch is an `r_` cvar named after its switch and `_` (the reflections' strength
+   beside `r_reflections`), with a menu slider.
 
 ## Brought and left behind
 
@@ -56,18 +56,18 @@ player meets it in every frame, in the VIDEO and CLASSIC ENHANCE menus, and in `
 | The maps' light as a setting (`intensity`, `r_modulate`, `gl_brightness`) | Quake II | `look.hpp`'s `light_intensity` and kin, both looks; Quake keeps 2, 1, 0 |
 | A power's coloured shell, an item's pulse (`r_powershells`, `r_itempulse`) | Quake II | `client/q2_look.hpp`'s `power_look`; on in Quake II, off in Quake |
 | A map's own fog, sky box and its turn | the later clients of both | `bsp_fog.hpp`, `sky_box.hpp`, `map_fog.hpp` |
-| Real-time lights and shadows, our sky, water, lava, slime, bloom, upscaled textures | ours | `ce_` switches, every family |
+| Real-time lights and shadows, our sky, water, lava, slime, bloom, upscaled textures | ours | classic-enhance switches, every family |
 
 | Drawback left behind | How |
 | --- | --- |
 | A fixed 8-bit picture | the modern look; Quake's classic look keeps it by `palette_grade`, chosen, not forced; Quake II's classic look is full colour, as its renderer drew |
 | A tone curve's toe on painted-dark textures | neither look has it (`PostSettings::toe`): it sank the classic games' greys and blues to brown |
 | Liquids as flat warped faces | bodies of our water and liquids (`bsp_liquids.hpp`) |
-| A teleport drawn with another game's fog | each game's own arrival effect; `ce_warps` adds the dust |
+| A teleport drawn with another game's fog | each game's own arrival effect; `r_warps` adds the dust |
 
 ## Gaps
 
-- Quake II's modern look keeps its lightmaps, so its shadows ride them (a lightmap overlay under `ce_shadows`);
+- Quake II's modern look keeps its lightmaps, so its shadows ride them (a lightmap overlay under `r_shadows_live`);
   which other switches draw in which game is the census of `docs/goals/M18v.md` § M18v6e, kept
   current there.
 - An item's return as an entity event in Quake II; the third game's shaders.

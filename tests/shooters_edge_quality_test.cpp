@@ -47,7 +47,7 @@ TEST(a_fresh_config_reads_the_shipped_level) {
 TEST(every_drawn_switch_is_in_the_table_and_no_bake) {
   const gc::PresetTable& t = sm::quality_table();
   for (const ge::classicenhance::SwitchSpec& s : ge::classicenhance::switches()) {
-    const std::string name = "ce_" + std::string(s.id);
+    const std::string name(s.id);
     bool in = false;
     for (const gc::PresetRow& r : t.rows) in = in || r.cvar == name;
     const bool wanted = !s.bake && s.group != "SOUND";  // a level never starts a bake
@@ -74,11 +74,12 @@ TEST(a_level_writes_the_settings_and_they_stay_the_players) {
   CHECK(gc::preset_level(w.con.cvars(), sm::quality_table()) == 5);
   w.con.execute("r_quality 0");
   CHECK(w.picture.look == "classic" && !w.picture.ce.textures);
-  w.con.execute("ce_textures 1");  // the player's own change holds: no override
+  w.con.execute("r_textures_upscale 1");  // the player's own change holds: no override
   CHECK(w.picture.ce.textures);
   w.con.execute("r_quality");
-  CHECK_MSG(w.con.output().back() == "r_quality is custom: nearest is 0, but for ce_textures.",
-            w.con.output().back());
+  CHECK_MSG(
+      w.con.output().back() == "r_quality is custom: nearest is 0, but for r_textures_upscale.",
+      w.con.output().back());
 }
 
 TEST(the_menu_row_shows_the_level_or_custom) {
@@ -91,7 +92,7 @@ TEST(the_menu_row_shows_the_level_or_custom) {
   if (row == nullptr) return;
   CHECK(!row->disabled);
   CHECK(row->choice == sm::kQualityShipped && row->choices.size() == sm::kQualityLevels);
-  w.con.execute("ce_ao 0");
+  w.con.execute("r_ao 0");
   sm::refresh(m, host);
   CHECK(row->choices.back() == "CUSTOM" && row->choice == sm::kQualityLevels);
   w.con.execute("r_quality 6");

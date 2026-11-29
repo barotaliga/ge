@@ -5,7 +5,7 @@ scope: plugins/classicenhance/hologram.hpp, plugins/shooter/rules_world.hpp, gam
 concepts: [ce-respawns, hologram, item-back, back-in, rules-world, protocol-extension, morph-shell]
 ---
 
-Drawing an item before it respawns (`ce_respawns`) needs a fact no classic wire carries: when it
+Drawing an item before it respawns (`r_respawns`) needs a fact no classic wire carries: when it
 comes back. Put such a fact in the rules' world row (`WorldEntity::back_in`) where every server
 fills it from its own state (the program's hidden, unowned, item-flagged entity with a later think;
 Quake II's `respawn_at`), so the window reads one place for either game; a joined client gets it

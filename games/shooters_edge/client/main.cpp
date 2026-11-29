@@ -598,7 +598,7 @@ int run_main(int argc, char** argv) {
   });
   menu_host.table = &game_menu.set_table(adapter.menu(adapter), &files.vfs);  // the game's pages
   menu_host.game_open = opened && !cl::archive_paths(files).empty();  // packs: a game to play
-  // ce_pictures: the menu's and the status bar's pictures enhanced from the packs' cache; read
+  // scr_upscale: the menu's and the status bar's pictures enhanced from the packs' cache; read
   // again when it flips and when an enhance run ends (client/classic_pictures.hpp). The first read
   // is on a thread, behind the title; the menu opens once they are in.
   cl::RemixFiles remix;  // classic remix's other game's files (client/remix.hpp), opened below
@@ -659,7 +659,7 @@ int run_main(int argc, char** argv) {
   std::string load_ask;  // a save the console asked to load (loaded where a map change is made)
   cl::campaign_commands(console, listen, files, game_content, next_map, load_ask);
   cl::add_window_dedicated(console, prefs, args.basedir, adapter.game->id);  // NEW GAME, DEDICATED
-  // The install's enhancing, in the background unless ce_auto is off or a run is measured.
+  // The install's enhancing, in the background unless fs_enhance_auto is off or a run is measured.
   if (std::string basedir, why; opened && cl::check_game_folder(args.basedir, &basedir, &why,
                                                                 sp::content_of(*adapter.game))) {
     game_menu.set_game(basedir);
@@ -670,7 +670,7 @@ int run_main(int argc, char** argv) {
     if (game_menu.auto_enhance() && !measured) {
       if (game_menu.enhance_game(false, &why))
         out::status("shooters_edge: enhancing " + basedir +
-                    " in the background (ce_auto 0: only from CLASSIC ENHANCED > ENHANCE)");
+                    " in the background (fs_enhance_auto 0: only from CLASSIC ENHANCED > ENHANCE)");
       else
         out::warn("shooters_edge: the packs are not enhanced: " + why +
                   "; next: CLASSIC ENHANCED > ENHANCE in the main menu");
@@ -804,7 +804,7 @@ int run_main(int argc, char** argv) {
   cl::Cinematic cine;                 // Quake II's movies (cinematic.hpp)
   cl::MenuSounds menu_sounds(synth);  // the main menu's clicks (menu_sound.hpp), play
   cl::add_local_sound_commands(console, menu_sounds, adapter, files, synth, music.player.bus());
-  cl::hear_worlds_on(&synth, &under_ear);  // each world's room on it (ce_acoustics)
+  cl::hear_worlds_on(&synth, &under_ear);  // each world's room on it (s_acoustics)
   const std::unique_ptr<ge::platform::AudioOut> speaker =
       ge::platform::open_audio({.rate = ge::audio::kRate, .pull = pull, .user = &synth});
   cl::add_sound_status_commands(console, speaker ? speaker->driver() : nullptr, synth);
@@ -1126,7 +1126,7 @@ int run_main(int argc, char** argv) {
          (!quit || (shots.asked() && quit_frames++ < 3))) {
     ge::platform::profile_tick(console, pacing);  // `profile N`: before any zone opens
     cl::start_apply_speed(console, game_start);
-    shooters_edge::look::apply_ce_enabled(picture, console.cvars());  // ce_enabled 0: none of it
+    shooters_edge::look::apply_enhance(picture, console.cvars());  // r_enhance 0: none of it
     music.held = cl::cinematic_on(cine);  // a movie's own sound: `ogg play` refused meanwhile
     ge::audio::music_frame(music, synth, console);
     cl::hear_swap(synth, under_ear);                      // s_swapstereo
@@ -1639,7 +1639,7 @@ int run_main(int argc, char** argv) {
         std::vector<bool> chat_lines;  // which are chat (cl_chat_notify, scr_chathud)
         cl::DemoHeard joined_heard;    // a game joined: what its frames read carried (remote_step)
         if (drawn_remote) joined_heard = {ds.started, ds.stopped, ds.voice, ds.prints, ds.centre};
-        cl::hear_fx(bench_fx, (drawn_remote ? joined_heard : bench.heard).started);  // ce_shells
+        cl::hear_fx(bench_fx, (drawn_remote ? joined_heard : bench.heard).started);  // r_shells
         if (hearing.frame(ds, drawn_remote ? joined_heard : bench.heard, static_cast<float>(wall),
                           lines, hud.centre, &chat_lines))
           hud.centre_until = t + picture.centre_time;  // scr_centertime
@@ -1897,7 +1897,7 @@ int run_main(int argc, char** argv) {
     view.frame = static_cast<uint64_t>(presented);
     fx_state.models = world ? &cl::world_models(*world) : nullptr;
     ready_fx(fx_state);
-    fx_state.on = cl::fx_switches(picture);  // the enhanced weapon effects, by their ce_ switches
+    fx_state.on = cl::fx_switches(picture);  // the enhanced weapon effects, by their switches
     cl::step_fx(listen, shown, fx_state, drawn_t, drawn_dt, fx);
     if (behind > cl::kOwnFigureUnits && fx.has_self) {  // fading as a wall pushes the camera in
       fx.models.push_back(fx.self);
@@ -1912,7 +1912,7 @@ int run_main(int argc, char** argv) {
         listen.server != nullptr ? cl::quick_show(controls.quick, cl::status_of(listen, t), t) : -1;
     auto hand = cl::step_held(listen, shown, in_hand, view_settings, weapons, drawn_t, drawn_dt);
     if (listen.server != nullptr) cl::quick_hand(controls.quick, hand);
-    // The hand's flash lit (r_muzzleflash 1), its fire (ce_muzzles) and cases (ce_shells).
+    // The hand's flash lit (r_muzzleflash 1), its fire (r_muzzleflash_smoke) and cases (r_shells).
     cl::hand_fx(fx_state, held_fire, hand, picture.muzzle_flash == 1, view.time_s, drawn_t, fx,
                 listen.sounds, cl::kMostListenSounds);
     overlay.begin(w, h);

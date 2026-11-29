@@ -8,7 +8,7 @@
 //
 // - CLASSIC: the classic look (the classic specks of client/world_fx.hpp and app/monster_fx.hpp's
 //   `classic_tracer`).
-// - MODERN: the modern look with ce_monsters on (app/monster_fx.hpp; chosen from two variants
+// - MODERN: the modern look with r_missiles on (app/monster_fx.hpp; chosen from two variants
 //   filmed this way side by side, the other dropped).
 //
 // Each kind gives a GIF of the two side by side, a sheet of moments, and the specks and lights
@@ -19,7 +19,7 @@
 //
 // ge:summary Lab: each monster's attack filmed classic beside the modern look
 // ge:keywords lab se-monster-fx monster-fx monsters attacks missile acid flame void lava laser
-// ge:keywords flesh classic-vs-enhanced gif side-view ce_monsters
+// ge:keywords flesh classic-vs-enhanced gif side-view r_missiles
 // ge:skill shooter labs render
 // ge:test tests/shooters_edge_monster_fx_test.cpp
 #include <algorithm>
@@ -517,7 +517,7 @@ const gl::LabSpec kSpec{
     gl::LabKind::picture,
     "game:shooters_edge",
     "the monsters' missiles, spit and splashes in the classic and the modern look "
-    "(app/monster_fx.hpp, client/world_fx.hpp's monster_missiles, ce_monsters)",
+    "(app/monster_fx.hpp, client/world_fx.hpp's monster_missiles, r_missiles)",
     "shooter",
     "Do the monsters' attacks read as modern effects? Each kind's first shot filmed from the side "
     "on a real map, the classic look beside the modern look.",

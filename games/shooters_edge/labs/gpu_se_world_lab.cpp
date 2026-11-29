@@ -4,7 +4,7 @@
 // lights with shadows, our sky, bloom). Then what moves: a light style played over a second, a
 // texture's animation, the effects (an explosion, a rocket's trail, a hit, a teleport, lava thrown
 // up, with their dynamic lights) in both looks, the screen's blends, and the sky a switch
-// (ce_skies: our sky, or the pack's under the modern look). Every view is drawn culled
+// (r_skies: our sky, or the pack's under the modern look). Every view is drawn culled
 // (the eye's potentially visible set, then two-phase Hi-Z; brush/app/bsp_cull.hpp); and the GPU's
 // half of the cull (the frustum and the pyramid, the set off) must draw the same pixels as drawing
 // everything. The set is the map's own data and not held so: the arena's rooms see two doorways
@@ -708,7 +708,7 @@ void run(gl::Lab& lab) {
          {}},
         row(pics, labels), Det::measured);
   }
-  // ── The sky a switch: the modern look with ce_skies on (our sky) and off (the pack's) ──
+  // ── The sky a switch: the modern look with r_skies on (our sky) and off (the pack's) ──
   {
     const View open = sky_view(first.scene, views[0]);
     const gr::FrameView fv = frame_view(open, first, t);
@@ -728,13 +728,13 @@ void run(gl::Lab& lab) {
          "the sky a switch",
          open.title +
              ", looking up: the classic look, then the modern with "
-             "ce_skies on (our sky, its clouds and its night through the sky faces) and off (the "
+             "r_skies on (our sky, its clouds and its night through the sky faces) and off (the "
              "pack's own two scrolling layers, under the modern look's lights).",
          "The modern pair differ in the sky alone; off, the sky is the classic's.",
          {}},
         row(pics, {"CLASSIC", "MODERN, CE_SKIES 1", "MODERN, CE_SKIES 0"}), Det::measured);
     if (n == 0)
-      lab.fail("ce_skies 0 drew the same sky as ce_skies 1",
+      lab.fail("r_skies 0 drew the same sky as r_skies 1",
                "Read look.cpp's world_options (pack_sky) and bsp.wgsl's sky faces. Skill: render.");
   }
   ls::checked(lab, int(d.errors.load()), int(d.pipelines_after_load));

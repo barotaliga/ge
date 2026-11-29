@@ -166,7 +166,7 @@ void run(gl::Lab& lab) {
   cl::bind_remix(con.cvars(), &remix_rows);
   sm::GameMenu menu;
   menu.add_cvars(con);
-  // `--pictures=<cache>`: the pictures enhanced from that classic-enhance cache (ce_pictures 1),
+  // `--pictures=<cache>`: the pictures enhanced from that classic-enhance cache (scr_upscale 1),
   // the console's letters among them.
   const std::string pictures_cache = lab.arg("pictures");
   cl::ClassicPictures pics =
@@ -703,7 +703,7 @@ const gl::LabSpec kSpec{
      {"frame", "400", "the recording's frame the pictures are taken on"},
      {"pictures", "",
       "a classic-enhance cache folder: the menu's, the console's and the bar's pictures "
-      "enhanced from it (ce_pictures); empty: the pack's own"}},
+      "enhanced from it (scr_upscale); empty: the pack's own"}},
     "--size=640,400 --frame=120",
     run,
 };

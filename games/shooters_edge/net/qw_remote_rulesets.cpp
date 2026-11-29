@@ -65,7 +65,7 @@ void remote_rulesets_frame(Remote& r, gc::Console& con) {
   f.server = r.server_name;
   f.version = kProgramVersion;
   f.ruleset = std::string(r.rulesets->current() ? r.rulesets->current()->name : "default");
-  f.modified = on(con, "ce_enabled") || on(con, "cr_enabled");
+  f.modified = on(con, "r_enhance") || on(con, "cr_enabled");
   f.scripts = on(con, "allow_scripts");
   f.forced_skins = on(con, "enemyforceskins");
   f.side_step = on(con, "cl_idrive");

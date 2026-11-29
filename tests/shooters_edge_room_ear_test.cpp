@@ -3,7 +3,7 @@
 // open to the sky, whose outdoor echo it keeps.
 //
 // ge:summary Tests of room acoustics on a classic map: bsp_ray and bsp_room
-// ge:keywords ce_acoustics room-sound bsp_ray bsp_room test
+// ge:keywords s_acoustics room-sound bsp_ray bsp_room test
 // ge:skill audio shooter
 #include <string>
 #include <vector>

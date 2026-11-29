@@ -1,4 +1,4 @@
-// THE GUNS' SPENT SHELLS (ce_shells, the modern look): each classic game's guns that throw out a
+// THE GUNS' SPENT SHELLS (r_shells, the modern look): each classic game's guns that throw out a
 // case as they fire, and when and how, as the game's own data; the cases themselves (their kinds,
 // model and sound) are classic enhance's (classicenhance/shells.hpp) and their flight the engine's
 // thrown debris (detail/debris.hpp).
@@ -16,7 +16,7 @@
 //   they land on (the face's texture's class), lie for kCaseLife and fade.
 //
 // ge:summary The guns' spent shells: each game's ejecting guns, thrown, drawn and heard
-// ge:keywords shells spent-case casing eject ejection ce_shells shotgun machinegun chaingun
+// ge:keywords shells spent-case casing eject ejection r_shells shotgun machinegun chaingun
 // ge:keywords held_cases step_cases case-sound case-model angles_of_turn
 // ge:skill shooter classicenhance
 // ge:test tests/shooters_edge_shells_test.cpp

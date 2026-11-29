@@ -13,14 +13,14 @@
 // With `--game=<folder>` (a game folder of packs, `--map=<name>` its map) the
 // lab draws that map instead, for PRIVATE pictures only: the player at the map's start looking
 // four ways, each in the classic look and in the modern look with every classic-enhance switch on
-// (the enhanced textures when the pack's cache has them); `--cvars="ce_water 0"` sets the modern
+// (the enhanced textures when the pack's cache has them); `--cvars="r_water 0"` sets the modern
 // side's cvars as the console would, and `--loaded="fog 0.05 0.3 0.25 0.2"` runs commands once the
 // map is loaded. The server's models (items, monsters, the other players)
 // stand where it put them. `--progs=<progs.src>` runs a program of our own there (the campaign
 // variant: its monsters; `pack` the packs' own), and `--settle=<frames>` lets the world run at
 // each view, and `--fire=<frames>` has the player hold attack that long at each view and draws it
 // again (`-fired`: an exploding box shot, say). `--before="<cvars>"` draws the left side in the
-// modern look with those cvars in place of the classic look (`--before="ce_relief 0; ce_parallax
+// modern look with those cvars in place of the classic look (`--before="r_relief 0; r_parallax
 // 0"`: one switch's before and after). `--swings=<n>` then has the player take the axe and swing it
 // n times with the game's own held weapons in hand: a sheet, a GIF and which of the axe's two
 // swings each one played. `--death=1` has the player jump once (the sounds heard, the jump's among
@@ -1051,7 +1051,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       std::vector<gl::Picture> shot_film;
       std::vector<std::string> shot_names;
       size_t cases_most = 0;  // the most spent cases out at once during the film (anyone's)
-      // The film's hand throws its spent cases as the window's does (ce_shells, the enhanced look).
+      // The film's hand throws its spent cases as the window's does (r_shells, the enhanced look).
       cl::HeldFire held_fire;
       if (fire_film > 0 && in_hand && held.hand.at_eye) {
         std::string fire_error;
@@ -1137,7 +1137,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     take.figure.top = 4;
     take.figure.bottom = 12;
     for (int k = 0; k < 2; ++k) {
-      // The enhanced dust, and the original beside it (the classic side: ce_warps off).
+      // The enhanced dust, and the original beside it (the classic side: r_warps off).
       sl::WarpFilm film;
       take.enhanced = k == 1;
       take.arriving = true;
@@ -1154,7 +1154,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
                          "blown in, landing where his body appears, face and head first. Bottom, "
                          "leaving (a teleport's near end): crumbling from his back into ash the "
                          "wind takes."
-                       : "The same with ce_warps off, in the classic look: the teleport's fog at "
+                       : "The same with r_warps off, in the classic look: the teleport's fog at "
                          "his feet, the figure there at once, then gone at once.",
                 k == 1 ? "the figure assembling out of grey flakes, then eaten away into ash"
                        : "the fog's column of light round a whole figure; then the fog alone",
@@ -1404,7 +1404,7 @@ const gl::LabSpec kSpec{
       "go, the shot in the air)"},
      {"fire-film", "0",
       "with --fire: this many host frames of the shot filmed in the enhanced look (a frame every "
-      "other one): a sheet shot-film-<view> and a GIF (the spent cases thrown under ce_shells)"},
+      "other one): a sheet shot-film-<view> and a GIF (the spent cases thrown under r_shells)"},
      {"fields", "",
       "with --game: the player's fields set by name first, ';' between (`items 8388735; weapon "
       "8388608`): a mission pack's weapons and items on the status bar"},

@@ -1,5 +1,5 @@
 // SHOOTER'S EDGE'S LOOK: the shooter plugin's picture settings and looks (shooter/app/look.hpp:
-// r_look, the r_ and ce_ cvars, the world's and the post's options), read here under the game's
+// r_look, the r_ cvars, the world's and the post's options), read here under the game's
 // own name, and what joins them to the game's effects: the moment's lights kept by kind, the
 // screen's tint as the player tones it.
 //

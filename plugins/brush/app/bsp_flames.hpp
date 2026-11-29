@@ -3,7 +3,7 @@
 // place of the model. The gas keeps step with the light the map casts for it: both follow the
 // flame's puffs (`fire_flicker`), so the fire and the wall it lights waver as one.
 //
-// BONFIRES (`FireLook::bonfires`, classic-enhance's ce_bonfires): a large flame standing on the
+// BONFIRES (`FireLook::bonfires`, classic-enhance's r_bonfires): a large flame standing on the
 // floor with room over it (a brazier's bowl, `place_fires`) burns as a bonfire rather than a big
 // torch: a broad 2 m body with four lesser tongues round it, a brighter light from higher up, and
 // sparks thrown up out of its bed (render/emitters.hpp's sparks, `bonfire_sparks`). One with no
@@ -15,7 +15,7 @@
 //
 // ge:summary A map's torches and large flames as render::Flame gas synced to their lights; bonfires
 // ge:keywords brush bsp torch flame fire wall-torch light-entity flicker-sync bsp_fires bonfire
-// ge:keywords brazier sparks bonfire_sparks place_fires fire_air draught wind ce_bonfires lantern
+// ge:keywords brazier sparks bonfire_sparks place_fires fire_air draught wind r_bonfires lantern
 // ge:keywords fire-pace r_fire_speed fire_flicker flame-puffs
 // ge:skill brush render
 // ge:test tests/brush_bsp_flames_test.cpp

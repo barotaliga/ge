@@ -9,19 +9,19 @@
 //   shadows, our sky, water, lava and slime, and bloom.
 //
 // THE STOPS (`Stops`): the three dearest enhancements, the shadows, the water and the skies, each
-// drawn at one of four: OFF (its ce_ switch off: the classic original) or on at LOW, MEDIUM or
-// HIGH (its `ce_<id>_quality`, high the default and the whole of it). A stop sets the passes'
-// parameters or leaves a pass out, never a code path of its own (`world_options`,
+// drawn at one of four: OFF (its classic-enhance switch off: the classic original) or on at LOW,
+// MEDIUM or HIGH (its `<switch>_quality`, high the default and the whole of it). A stop sets the
+// passes' parameters or leaves a pass out, never a code path of its own (`world_options`,
 // client/world_extras.hpp, the sky's `cloud_at` and `far_land_at` in client/world_draw.cpp).
 // A game's quality preset writes them with the rest of the picture (Shooter's Edge's
 // menu/quality.hpp).
 //
 // The player tunes the picture with the r_ cvars `add_cvars` registers over a `Picture`: r_look
-// picks the look, and r_fx_lights, r_fx_glow and r_bloom set how much light the effects throw, how
-// bright a spark glows and how much bloom the modern look mixes in, r_lava_glow and r_slime_glow
-// how much the pools light the walls round them (the classic keeps its own: full lights, full glow,
-// no bloom, and the pools' light baked in the lightmaps); `gamma` brightens either look through
-// the post pass's grade (`gamma_grade`).
+// picks the look, and r_fx_lights, r_fx_glow and r_bloom_strength set how much light the effects
+// throw, how bright a spark glows and how much bloom the modern look mixes in, r_lava_glow and
+// r_slime_glow how much the pools light the walls round them (the classic keeps its own: full
+// lights, full glow, no bloom, and the pools' light baked in the lightmaps); `gamma` brightens
+// either look through the post pass's grade (`gamma_grade`).
 //
 // A GAME'S DEFAULTS: `add_cvars` takes the values the Picture holds at the call as the cvars'
 // defaults, so a game sets its own (a classic look, other strengths) before registering; the
@@ -29,8 +29,10 @@
 //
 // ge:summary A shooter's classic and modern looks: the picture's cvars with a game's defaults, the
 // world's options, the post's, the palette grade
-// ge:keywords look classic modern r_look r_fx_lights r_fx_glow r_bloom r_lava_glow ce-switches
-// ge:keywords stops quality-stop ce_shadows_quality ce_water_quality ce_skies_quality custom_stops
+// ge:keywords look classic modern r_look r_fx_lights r_fx_glow r_bloom_strength r_lava_glow
+// ge:keywords ce-switches
+// ge:keywords stops quality-stop r_shadows_live_quality r_water_quality r_skies_quality
+// ge:keywords custom_stops
 // r_slime_glow cvars palette grade quantize gamma brightness gamma_grade
 // crisp bloom shooter picture picture-settings game-defaults r_waterwarp water-wobble
 // r_particles_scale
@@ -76,9 +78,10 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   std::string look = "modern";  // r_look
   double fx_lights = 0.2;       // r_fx_lights: the dynamic lights' strength, the classic's 1
   double fx_glow = 0.15;        // r_fx_glow: the glowing particles' light, the classic's 1
-  double bloom = 0.08;          // r_bloom: the bloom's share, 0 none
+  double bloom = 0.08;          // r_bloom_strength: the bloom's share, 0 none
   double lava_glow = 0.02;      // r_lava_glow: the lava's light on the walls round it, 0 none
-  double glow = 0.6;      // r_glow: the glowing texels' light (windows, lamps), 1 the classic's
+  double glow =
+      0.6;  // r_glow_strength: the glowing texels' light (windows, lamps), 1 the classic's
   double slime_glow = 1;  // r_slime_glow: the slime's faint green light, 0 none
   double fire_glow = 1;   // r_fire_glow: the flames' own brightness, 1 as made
   double fire_pace = ge::brush::app::kFirePace;   // r_fire_speed: the flames' pace, 1 a real fire's
@@ -94,30 +97,32 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_fill_shadows: 1 lets every map light throw a figure's shadow and dims the bounce round him,
   // 0 (the default) only the lights whose source shows (brush/app/bsp_draw.hpp's fill_shadows)
   double fill_shadows = 0;
-  // ce_reflections_strength: how strongly shiny floors mirror the room under ce_reflections, 1 the
+  // r_reflections_strength: how strongly shiny floors mirror the room under r_reflections, 1 the
   // whole of what the gloss and the angle give; 0.1 by default, a hint of the room (Niclas's pick,
   // 2026-11-19)
   double reflect = 0.1;
-  // ce_ao_radius: how far, in map units, a wall or a figure still shades a surface beside it under
-  // ce_ao; ce_ao_strength: how much of the light the closed corners lose (0..1).
+  // r_ao_radius: how far, in map units, a wall or a figure still shades a surface beside it under
+  // r_ao; r_ao_strength: how much of the light the closed corners lose (0..1).
   double ao_radius = 48;
   double ao_strength = 0.8;
-  // ce_blood_time: how long blood stays on the walls and floors under ce_blood, s; its drying and
+  // r_blood_time: how long blood stays on the walls and floors under r_blood, s; its drying and
   // its fading shortened to fit a short one; 0 until its place is needed for a newer mark.
   double blood_time = 120;
-  // ce_blood_reflect: how strongly a wet pool of blood mirrors the room under ce_blood and
-  // ce_reflections, 1 the whole of what its gloss and the angle give; 0 none.
+  // r_blood_reflect: how strongly a wet pool of blood mirrors the room under r_blood and
+  // r_reflections, 1 the whole of what its gloss and the angle give; 0 none.
   double blood_reflect = 1;
-  // ce_blood_amount: how much a body bleeds under ce_blood, 1 as drawn: the drops thrown, the
+  // r_blood_amount: how much a body bleeds under r_blood, 1 as drawn: the drops thrown, the
   // splashes and pools, the wounds' stains and runs and their drips; 0 none.
   double blood_amount = 1;
-  // The ce_ switches: each enhancement the modern look draws over the pack, on or off; with
-  // ce_enabled 0 every one reads off (`apply_ce_enabled`), the ce_ cvars keeping the player's.
+  // The classic-enhance switches: each enhancement the modern look draws over the pack, on or off;
+  // with r_enhance 0 every one reads off (`apply_enhance`), the switches' cvars keeping the
+  // player's.
   ge::classicenhance::Switches ce;
-  // ce_enabled: classic enhance as a whole, 0 the pack as it is whatever each ce_ switch says.
-  bool ce_enabled = true;
-  bool ce_applied = true;  // ce_enabled as `apply_ce_enabled` last applied it
-  // ce_shadows_quality, ce_water_quality, ce_skies_quality: low, medium or high, each its
+  // r_enhance: classic enhance as a whole, 0 the pack as it is whatever each classic-enhance switch
+  // says.
+  bool enhance = true;
+  bool enhance_applied = true;  // r_enhance as `apply_enhance` last applied it
+  // r_shadows_live_quality, r_water_quality, r_skies_quality: low, medium or high, each its
   // switch's level when on (Stops).
   std::string shadows_quality = "high", water_quality = "high", skies_quality = "high";
   ge::brush::app::WeatherCvars weather;  // r_weather and its kin: the rain and the storm
@@ -267,12 +272,12 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   int team_top = -1, team_bottom = -1, enemy_top = -1, enemy_bottom = -1;
   double far_warm = 0;  // r_farland_warm: its air warmer (or colder) than its kind's, C
   // r_arrival: how strongly your own arrival (a spawn, a teleport's far end) touches the view's
-  // edges in the modern look with ce_warps on (render/post.hpp's arrival), 0 none.
+  // edges in the modern look with r_warps on (render/post.hpp's arrival), 0 none.
   double arrival = 1;
-  // ce_bubbles_share: the share of the bubbles the game blows under water that is drawn, either
+  // r_bubbles_share: the share of the bubbles the game blows under water that is drawn, either
   // look (a map's air vents blow one a second each, a column of ten in the water at once).
   double bubbles_share = 0.3;
-  // ce_water_specks: the specks floating in the water seen from under it, a share of the pool
+  // r_water_specks: the specks floating in the water seen from under it, a share of the pool
   // look's (render/underwater.hpp's `motes`); 0 by default: round a swimmer they read as bubbles.
   double water_specks = 0;
   // r_lerpmodels, r_lerpmove: the models' animation drawn between frames, and (in the window's own
@@ -284,19 +289,19 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // Either look.
   double fake_shaft = 1;
 };
-// Registers r_look, r_fx_lights, r_fx_glow, r_bloom, r_lava_glow, r_slime_glow, gamma,
+// Registers r_look, r_fx_lights, r_fx_glow, r_bloom_strength, r_lava_glow, r_slime_glow, gamma,
 // r_farland, r_farland_warm, r_skyname, r_skyfog, r_drawflat, r_drawflat_wall, r_drawflat_floor,
 // r_fastsky, r_fastsky_color, r_lightmap, r_fullbright, r_dynamic, r_rocketlight, r_explosionlight,
 // r_powerupglow, r_waterwarp, r_fullbrightskins, r_lerpmodels, r_lerpmove, r_arrival, cl_fakeshaft,
-// cl_gibfilter, cl_deadbodyfilter, ce_bubbles_share, ce_water_specks, every
-// ce_ switch, the three ce_<id>_quality levels, r_wateralpha and its kin, noskins, baseskin and the
-// weather's cvars over `picture` (it must outlive `con`), and the `fog` and `allskins` commands.
-// Each cvar's default is the value `picture` holds now (a game's own; above).
+// cl_gibfilter, cl_deadbodyfilter, r_bubbles_share, r_water_specks, every
+// classic-enhance switch, the three <switch>_quality levels, r_wateralpha and its kin, noskins,
+// baseskin and the weather's cvars over `picture` (it must outlive `con`), and the `fog` and
+// `allskins` commands. Each cvar's default is the value `picture` holds now (a game's own; above).
 void add_cvars(ge::console::Console& con, Picture& picture);
-// CE_ENABLED, once a frame: off, every ce_ switch in `picture.ce` reads off; turned on again,
-// each reads its ce_ cvar in `cvars` again (what the player set meanwhile too). The ce_ cvars
-// themselves never change, so a saved config keeps every switch as the player set it.
-void apply_ce_enabled(Picture& picture, const ge::console::Cvars& cvars);
+// CE_ENABLED, once a frame: off, every classic-enhance switch in `picture.ce` reads off; turned on
+// again, each reads its cvar in `cvars` again (what the player set meanwhile too). The switches'
+// cvars themselves never change, so a saved config keeps every switch as the player set it.
+void apply_enhance(Picture& picture, const ge::console::Cvars& cvars);
 // The models a frame draws: `placed` itself, or none with r_drawentities 0.
 template <class T>
 std::span<const T> drawn_models(const Picture& picture, std::span<const T> placed) {

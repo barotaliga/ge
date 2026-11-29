@@ -14,7 +14,7 @@ are each game's [`rules.md`](rules.md).
 | Engine | `engine/viewmodel/light.hpp` | Lit by the world: the probe, point lights, the floor under it |
 | Engine | `engine/viewmodel/arm.hpp`, `raster.hpp`, `stage.hpp` | The arm's joints and their human ranges; the CPU reference raster; the labs' stage |
 | Engine | `engine/render/viewmodel.hpp` | The GPU pass |
-| Classic enhance | `plugins/classicenhance/weapons.hpp` | The pack's held weapons as view models: the form, the skin, the floor's light (`ce_weapons`) |
+| Classic enhance | `plugins/classicenhance/weapons.hpp` | The pack's held weapons as view models: the form, the skin, the floor's light (`r_viewmodel_light`) |
 | Shell | `games/shooters_edge/view/hand.hpp` | The hand: the switch, the shot's kick and flash, the cvars; a classic row placed at the eye where its files author it (`Hand::at_eye`) |
 | Shell | `games/shooters_edge/client/held.cpp` (`step_q2_arms_held`) | Quake II's weapons fired whole by the classic rules (remix): the view model on the frame the rules' hand is on, every frame kept |
 | Shell | `games/shooters_edge/client/q2_arms_kick.hpp` | Quake II's view kick for its weapons on the classic rules (remix): each shot read off the hand's frames, the kick from `plugins/classic/q2_arms.hpp`'s `kQ2Kicks`, eased in and out over two tenths |
@@ -37,7 +37,7 @@ are each game's [`rules.md`](rules.md).
    status line names it: never a stand-in from another game or from Shooter's Edge's set.
 2. Place each one where its files author it (`Hand::at_eye`, a classic row with no offset).
 3. Say when it fires from what the server or recording sends, as `held.hpp` does for both games.
-4. Run classic enhance's weapons stage (`ce_weapons`) on the set and check each weapon.
+4. Run classic enhance's weapons stage (`r_viewmodel_light`) on the set and check each weapon.
 
 ## Brought and left behind
 

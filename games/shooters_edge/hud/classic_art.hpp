@@ -13,7 +13,7 @@
 // looks as it did; the counts on the inventory bar are drawn from the pack's own glyph sheet,
 // its gold figures included.
 //
-// ENHANCED (`ce_pictures`, on by default): given an `upgrade`, each picture is swapped for
+// ENHANCED (`scr_upscale`, on by default): given an `upgrade`, each picture is swapped for
 // classic-enhance's upscaled copy of it (its pictures stage, `cached_picture`), and the set's
 // density is that copy's scale, so the same status bar is drawn at four picture pixels an art
 // pixel, filtered. A picture the cache lacks is the pack's own scaled up nearest to the same
@@ -30,7 +30,7 @@
 // ge:summary Shooter's Edge's HUD drawn from the player's classic pictures: the packs or the cache
 // ge:keywords hud classic-art classic-enhance cache pictures png status-bar portrait digits
 // ge:keywords glyph-sheet conchars crosshair gfx-wad palette packs pick_art free-art
-// ge:keywords enhanced upgrade ce_pictures density upscaled
+// ge:keywords enhanced upgrade scr_upscale density upscaled
 // ge:skill ui
 // ge:test tests/shooters_edge_hud_test.cpp
 #pragma once

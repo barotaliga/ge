@@ -1,5 +1,5 @@
 // The classic-enhance menu (plugins/classicenhance/menu.hpp): its pages; a toggle pressed sets its
-// ce_ cvar and a group's ALL OFF, ALL ON and DEFAULTS set all of it; the console's change shows on
+// cvar and a group's ALL OFF, ALL ON and DEFAULTS set all of it; the console's change shows on
 // the toggle; ENHANCE, CANCEL and PLAY come back as actions and PLAY is enabled only once the
 // board is ready; the panel stands clear of the column and the footer and draws.
 //
@@ -57,19 +57,19 @@ TEST(toggles_set_their_cvars_and_follow_the_console) {
   Menu m = ce::classic_menu(packs, values);
   m.open("switches.effects");
   int pack = 0;
-  for (const MenuEvent& e : press(m, "muzzles")) {
+  for (const MenuEvent& e : press(m, "r_muzzleflash_smoke")) {
     CHECK(ce::apply_menu_event(e, m, cvars, &values, &pack) == ce::MenuAction::none);
   }
-  CHECK(!values.muzzles && cvars.find("ce_muzzles")->value == "0");
+  CHECK(!values.muzzles && cvars.find("r_muzzleflash_smoke")->value == "0");
   for (const MenuEvent& e : press(m, "all-off")) ce::apply_menu_event(e, m, cvars, &values, &pack);
   CHECK(!values.flames && !values.beams && values.decals);
-  CHECK(!m.top().find("flames")->on);
+  CHECK(!m.top().find("r_flames")->on);
   for (const MenuEvent& e : press(m, "defaults")) ce::apply_menu_event(e, m, cvars, &values, &pack);
   CHECK(values.flames && values.muzzles);
   // The console turns one off; the page follows.
-  cvars.set("ce_bubbles", "0", ge::console::Source::local);
+  cvars.set("r_bubbles", "0", ge::console::Source::local);
   ce::sync_switches(m, values);
-  CHECK(!m.top().find("bubbles")->on);
+  CHECK(!m.top().find("r_bubbles")->on);
 }
 
 TEST(enhance_cancel_and_play_are_actions_play_waits_for_ready) {

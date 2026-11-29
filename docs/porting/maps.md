@@ -55,7 +55,7 @@ build, check and survey maps. The player meets it as every level they walk; remi
 | --- | --- | --- |
 | Place names and their macros in team chat | Quake's community | `locs.hpp`; a game without loc files names places off its items |
 | Brush collision exact to the authored solid | Quake II | the kit's trace, any rules on any family |
-| Lightmaps rebaked finer with colour bounce | ours, on every family | `rebake.hpp`, `ce_rebake` |
+| Lightmaps rebaked finer with colour bounce | ours, on every family | `rebake.hpp`, `r_rebake` |
 | A map's fog, sky box, liquids as real bodies | the later clients of both games, ours | `plugins/brush/app/` |
 
 | Drawback left behind | How |

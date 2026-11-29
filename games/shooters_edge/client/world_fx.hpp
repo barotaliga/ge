@@ -15,7 +15,7 @@
 //   blown in as ash from ahead of him, each flake on a way of its own landing on his skin as it
 //   appears there (FxState::models), whole after kArriveS. The local player's own arrival throws
 //   no ash and keeps the weapon whole (`held_shown` 1); only his view's edges are touched
-//   (`arrival_s`, r_arrival). That is the enhanced warp (`FxSwitches::warps`: ce_warps in the
+//   (`arrival_s`, r_arrival). That is the enhanced warp (`FxSwitches::warps`: r_warps in the
 //   modern look); off, the original: the figure there or gone at once and the teleport's fog at
 //   each end (in a campaign the program's own; with the dust on, the program's fog at a player's
 //   warp is left out).
@@ -24,7 +24,7 @@
 //   blood red, what the armour took a duller amber), in a match off the health lost.
 //
 // - THE HELD WEAPON'S FIRE: each shot's flame and sparks, no smoke, from the barrel in the
-//   world (app/muzzle.hpp, each weapon's row at the size its gun is drawn), under ce_muzzles.
+//   world (app/muzzle.hpp, each weapon's row at its gun's size), under r_muzzleflash_smoke.
 //
 // THE GAME'S FILES' EFFECTS (engine/particles/effect.hpp, `FxState::book`): an effect a file
 // `particles/<any>.fx` in the game's files defines by one of these names is thrown in place of
@@ -36,15 +36,15 @@
 //
 // THE ENHANCED WEAPON EFFECTS (app/weapon_fx.hpp), each under its classic-enhance switch in the
 // modern look (`fx_switches`; off, or the classic look: the classic effects above):
-// - ce_explosions: an explosion is a layered fireball of the engine's (its billows, its smoke, the
+// - r_explosions: an explosion is a layered fireball of the engine's (its billows, its smoke, the
 //   classic's ember ball, its light white-hot then orange), drawn by the explosions' pass.
-// - ce_trails: a rocket burns a short flame out of its motor and lays fire into smoke that spreads;
+// - r_trails: a rocket burns a short flame out of its motor and lays fire into smoke that spreads;
 //   a grenade trails pale smoke and its painted ends light the room a faint red (grenade_glow).
-// - ce_beams: the arc gun's beam is the engine's bolt (render/beam.hpp) in the game's one look
+// - r_beams: the arc gun's beam is the engine's bolt (render/beam.hpp) in the game's one look
 //   (app/weapon_fx.hpp's bolt_look), held while the program keeps sending it, the brightest light
 //   in the room along it (bolt_lights), its root on the gun's own muzzle for the player's own;
 //   blue-white sparks and a scorch where it lands.
-// - ce_hits: a hit tears debris, no smoke, off the face it hit (the map's triangle the round's
+// - r_hits: a hit tears debris, no smoke, off the face it hit (the map's triangle the round's
 //   line crosses there: its normal, its texture's surface class (engine/detail), its light).
 //
 // Every burst draws on its own seed from a counter, so the same run throws the same sparks.
@@ -53,7 +53,7 @@
 // ge:keywords world-fx effects trail rocket-trail explosion dynamic-light screen-blend hurt-flash
 // ge:keywords underwater medium step_fx fx-state temp-entity gunshot spike teleport-splash beam
 // ge:keywords held-fire muzzle-fire fire_held load_held_fire fx_switches held-beam arrival_s
-// ge:keywords ce_trails ce_hits ce_decals marks scorch bullet-hole burns mark_burns r_arrival
+// ge:keywords r_trails r_hits r_decals marks scorch bullet-hole burns mark_burns r_arrival
 // ge:keywords pointparticles trailparticles named-effect warp spawn-effect teleport-effect
 // ge:keywords respawn ghost materialize dematerialize player_dust dust ash held_shown
 // ge:keywords fx-scene fx_scene demo-effects load_effects particles-fx scripted-effects
@@ -107,27 +107,26 @@ namespace shooters_edge::client {
 // The enhanced effects asked for (all off: the classic effects).
 struct FxSwitches {
   bool muzzles = false, explosions = false, trails = false, beams = false, hits = false;
-  bool warps = false;  // ce_warps: a player's teleport and spawn as dust (warps.hpp)
-  double arrival = 0;  // r_arrival under ce_warps: the own arrival's warp of the view, 0 none
-  bool decals =
-      false;  // ce_decals: the marks the weapons leave (scorches, holes, the bolt's burns)
-  // ce_flares, ce_bubbles: the pack's flare and bubble sprites drawn as the engine's (the models'
+  bool warps = false;   // r_warps: a player's teleport and spawn as dust (warps.hpp)
+  double arrival = 0;   // r_arrival under r_warps: the own arrival's warp of the view, 0 none
+  bool decals = false;  // r_decals: the marks the weapons leave (scorches, holes, the bolt's burns)
+  // r_flares, r_bubbles: the pack's flare and bubble sprites drawn as the engine's (the models'
   // `prepare_models`, through classic-enhance's replacement table).
   bool flares = false, bubbles = false;
-  // ce_monsters: the monsters' missiles, spit and splashes in the modern look (app/monster_fx.hpp);
+  // r_missiles: the monsters' missiles, spit and splashes in the modern look (app/monster_fx.hpp);
   // off, the classic specks.
   bool monsters = false;
-  // ce_blood: a body hit sprays blood by the weapon (app/weapon_fx.hpp's `blood_spray`) and paints
+  // r_blood: a body hit sprays blood by the weapon (app/weapon_fx.hpp's `blood_spray`) and paints
   // the walls and floor near (`splatter`); off, the classic specks.
   bool blood = false;
-  // ce_blood_time: how long its marks stay, s (< 0: until their place is needed).
+  // r_blood_time: how long its marks stay, s (< 0: until their place is needed).
   double blood_life_s = 120;
-  // ce_blood_amount: how much a body bleeds, 1 as drawn (0: none).
+  // r_blood_amount: how much a body bleeds, 1 as drawn (0: none).
   double blood_amount = 1;
-  // ce_respawns: an item about to come back drawn as a blue hologram filling in to solid
+  // r_respawns: an item about to come back drawn as a blue hologram filling in to solid
   // (classicenhance/hologram.hpp); off, it appears at once.
   bool respawns = false;
-  // ce_shells: the guns throw out their spent cases (shells.hpp); off, none.
+  // r_shells: the guns throw out their spent cases (shells.hpp); off, none.
   bool shells = false;
   bool gibs_hidden = false;  // cl_gibfilter (either look): the pieces hidden lay no blood trail
   // r_muzzleflash (either look): 1 every gun's flash lights the room, 2 the others' alone (the own
@@ -141,7 +140,7 @@ struct FxSwitches {
   // Quake II's own (either look): specks, explosions' balls, lights and guns' fire left out.
   ge::classic::Q2FxSwitches q2;
 };
-// The switches `picture` asks for: each ce_ switch, in the modern look only.
+// The switches `picture` asks for: each classic-enhance switch, in the modern look only.
 // The explosion is the engine's where classic-enhance's replacement table names `explosion` for the
 // pack's explosion sprite (classicenhance/replace.hpp), so the table, not this code, says so.
 FxSwitches fx_switches(const look::Picture& picture);
@@ -205,7 +204,7 @@ void scene_lasers(const Listen& l, std::vector<SceneBeam>& out);
 void laser_beams(const std::vector<SceneBeam>& beams, uint32_t seed,
                  const std::vector<uint8_t>& palette, double t, std::vector<HeldBeam>& out);
 
-// THE MARKS (ce_decals, the modern look): engine/detail's decals pressed onto the map's own faces
+// THE MARKS (r_decals, the modern look): engine/detail's decals pressed onto the map's own faces
 // (the world model's, sky and liquids left out, made into receivers once a map): a blast's scorch
 // where it went off against a surface (render/explosion.hpp's `scorch_of`, its embers glowing for
 // a second and a half), a bullet hole where a round hit a face, the bolt's burns where it lands
@@ -219,7 +218,7 @@ inline constexpr int kMarkGlowLights = 6;
 inline constexpr double kMarkGlowGain = 3;
 inline constexpr double kHoleM = 0.28, kNailHoleM = 0.32;
 inline constexpr double kPelletSpread = 0.04;  // a shot's pellets' cone, rad: one message's holes
-// THE WOUNDS (ce_decals): where a round struck a body, a hole with blood splattered round it,
+// THE WOUNDS (r_decals): where a round struck a body, a hole with blood splattered round it,
 // pinned to the body's own triangle there (body_triangles, the point's place on it), so it rides
 // the figure's frames and turns; drawn each frame as specks lit by the room. A body keeps
 // kWoundsEach, the oldest let go; all are gone when it comes back to life (a respawn).
@@ -231,7 +230,7 @@ struct Wound {
   float a = 0, b = 0;  // its place on it (barycentric, from its first corner)
   uint32_t seed = 0;   // its splatter
   float size = 1;      // the splatter's spread: a burst of drops, a share more
-  // Its blood on the skin (ce_blood, render/morph.hpp's MorphWound): where it sits in the body's
+  // Its blood on the skin (r_blood, render/morph.hpp's MorphWound): where it sits in the body's
   // rest frame (body_rest), the soaked patch's radius and how far its blood runs down at most (m),
   // when it was struck, and whether it is where a round came out (bigger, more blood).
   float rest[3] = {0, 0, 0};
@@ -281,14 +280,14 @@ struct FxState {
   std::shared_ptr<const MarkFaces> receivers;
   ge::detail::DecalPool marks;
   ge::detail::ReceiverScratch receiver_scratch;  // the receivers' queries' (the cases' flight)
-  Cases cases;                                   // the guns' spent cases (ce_shells, shells.hpp)
+  Cases cases;                                   // the guns' spent cases (r_shells, shells.hpp)
   std::vector<std::array<float, 3>> mark_light;  // each slot's light, whites, as it was pressed
   ge::render::MarkFire
       mark_fire;  // the hot marks' flames and smoke as they cool (render/mark_fire.hpp)
   std::unordered_map<int, ge::camera::Vec3> last;  // each missile's place a frame ago, m
   std::unordered_map<int, ge::camera::Vec3> next;  // this frame's, swapped into `last`
   std::vector<ge::render::HazeTrail> haze;         // the flights' hot air still warm, oldest first
-  // Each rocket's launch as it looks (ce_trails; app/weapon_fx.hpp's launch_offset): when it was
+  // Each rocket's launch as it looks (r_trails; app/weapon_fx.hpp's launch_offset): when it was
   // first seen and the shooter's sway it carries; and the eye's aim a frame ago, for that sway.
   struct Launched {
     double born = 0;
@@ -364,7 +363,7 @@ struct FxState {
     double born = 0;
   };
   std::vector<Q2Nuke> q2_nukes;
-  // Quake II's bubbles as the engine's bubble sprites (ce_bubbles): each from its trail, born at.
+  // Quake II's bubbles as the engine's bubble sprites (r_bubbles): each from its trail, born at.
   struct OwnBubble {
     effects::RisingBubble b;
     double born = 0;
@@ -407,7 +406,7 @@ struct FxState {
   std::unordered_map<uint32_t, std::array<float, 3>> wall_colours;  // each texture's, as hit
   std::vector<Wound> wounds;
   std::unordered_map<int, float> wound_health;  // each wounded body's health a frame ago
-  // THE BODY'S BLEEDING (ce_blood, body_blood): drops let fall from fresh wounds, each where it
+  // THE BODY'S BLEEDING (r_blood, body_blood): drops let fall from fresh wounds, each where it
   // lands on the floor and when (a drop on the floor when it gets there); and each body that
   // stepped in wet blood, the prints it has left to make and where it made the last.
   struct Dropping {
@@ -485,10 +484,10 @@ struct FxFrame {
   bool rules_blend = false;
   double apart[4] = {0, 0, 0, 0}, damage[4] = {0, 0, 0, 0};
   std::vector<Placed> models;  // the entities with a model (world_models.hpp)
-  // The blood on each wounded body's skin this frame (ce_blood), by entity: its wounds' soaked
+  // The blood on each wounded body's skin this frame (r_blood), by entity: its wounds' soaked
   // patches and the runs down from them (render/morph.hpp's MorphBlood).
   std::vector<std::pair<int, ge::render::MorphBlood>> bloodied;
-  // The local player's own arrival (ce_warps): s into it (below 0: none), and the colour of its
+  // The local player's own arrival (r_warps): s into it (below 0: none), and the colour of its
   // flash, the pack's teleport fog's brightest (sRGB-encoded), for the post pass's warp of the
   // whole view (render/post.hpp's `arrival_warp`, at FxSwitches::arrival).
   double arrival_s = -1;
@@ -497,16 +496,16 @@ struct FxFrame {
   // their flames on this frame's muzzle, for the explosions' pass.
   std::vector<ge::render::Blast> puffs;
   std::vector<ge::render::MuzzleFire> flames;
-  // The arc guns' beams to draw this frame (ce_beams), their look app/weapon_fx.hpp's bolt.
+  // The arc guns' beams to draw this frame (r_beams), their look app/weapon_fx.hpp's bolt.
   std::vector<HeldBeam> beams;
   // The effects' own sounds this frame (the cases landing: shells.hpp), for the window's sounds.
   std::vector<DemoSound> sounds;
-  // The marks on the walls this frame (ce_decals), three vertices a triangle, for the beams' pass.
+  // The marks on the walls this frame (r_decals), three vertices a triangle, for the beams' pass.
   std::vector<ge::render::BurnVertex> burns;
-  // The small flames burning on the hot marks this frame (ce_decals, render/mark_fire.hpp), for
+  // The small flames burning on the hot marks this frame (r_decals, render/mark_fire.hpp), for
   // the flames' pass.
   std::vector<ge::render::Flame> fires;
-  // The hot air a nail's or a rocket's flight left (ce_trails), a stretch a frame, for the haze.
+  // The hot air a nail's or a rocket's flight left (r_trails), a stretch a frame, for the haze.
   std::vector<ge::render::HazeTrail> haze;
   // The local player as the world would place him (never drawn in his own eyes, still casting his
   // shadow, M54); `has_self` false when he is dead or there is no server.
@@ -594,7 +593,7 @@ struct FxScene {
   sh::Vec3f staged_from{0, 0, 0};
 };
 
-// THE BLOOD (ce_blood; client/world_fx_blood.cpp): the blood message `e` at `p` (engine m) thrown
+// THE BLOOD (r_blood; client/world_fx_blood.cpp): the blood message `e` at `p` (engine m) thrown
 // as the enhanced spray of the blow that struck (a pellet's, a nail's, a blade's, the arc's: the
 // blow worked out from the nails in flight and the players' aims, the eye's `eye_map` first) and
 // painted on the faces near; `floor_y` (world m) under it.
@@ -636,13 +635,13 @@ void blast_blood(const FxScene& l, FxState& s, const sh::Vec3f& boom, double t, 
 bool wound(FxState& s, const std::vector<Placed>& placed, const sh::Vec3f& at, const double p[3],
            const ge::camera::Vec3& from, int drops, double t, const WoundCut& cut = {},
            double exit_at[3] = nullptr);
-// The blood on every wounded body's skin this frame (ce_blood) into `out.bloodied`, the drops its
+// The blood on every wounded body's skin this frame (r_blood) into `out.bloodied`, the drops its
 // fresh wounds let fall, and the prints of the bodies that stepped in wet blood.
 void body_blood(const FxScene& l, FxState& s, double t, double dt, FxFrame& out);
 // A body come back to life (a respawn) is whole: its wounds healed (world_fx_wounds.cpp, as the
 // two below and the three above).
 void heal_wounds(const FxScene& sc, FxState& s);
-// Every wound of a body drawn this frame on its skin as it stands (ce_decals) into `out`.
+// Every wound of a body drawn this frame on its skin as it stands (r_decals) into `out`.
 void draw_wounds(FxState& s, const std::vector<Placed>& placed, const ge::camera::Vec3& eye,
                  double t, double dt, effects::Particles& out);
 // Two unit ways square to `n` and to each other.
@@ -657,13 +656,13 @@ void land_drops(FxState& s, double t);
 void tread_blood(const FxScene& l, FxState& s, std::span<const Placed> placed, double t);
 // QUAKE II'S OWN (client/world_fx_q2.cpp): a named `sq_*` effect `e` at `p` (engine m; `dust`:
 // a warp's dust already covers it), a trail `sq_bubbles`/`sq_force_wall` over `from`..`to` (false
-// for any other name; the bubbles as the engine's own under ce_bubbles), and a flying entity's
+// for any other name; the bubbles as the engine's own under r_bubbles), and a flying entity's
 // effect-bit mark (`Q2Look::Missile`) and spinning lights at `to` (`moved`: it has a stretch from
 // `from`) at `t` s.
 void q2_named_fx(FxState& s, const Effect& e, const double p[3], bool dust, double t, FxFrame& out);
 bool q2_named_trail(FxState& s, const Effect& e, const double from[3], const double to[3], double t,
                     FxFrame& out);
-// Quake II's bubbles under ce_bubbles (the trail above made them into `own_bubbles`): each live
+// Quake II's bubbles under r_bubbles (the trail above made them into `own_bubbles`): each live
 // one placed as the engine's bubble sprite (EffectModel::bubble), the spent ones dropped.
 void q2_place_bubbles(FxState& s, int effect_models, double t, FxFrame& out);
 // QUAKE II'S MODEL EFFECTS in the classic look (client/world_fx_q2.cpp, q2_model_fx.hpp): the
@@ -673,7 +672,7 @@ void q2_place_bubbles(FxState& s, int effect_models, double t, FxFrame& out);
 // for any other effect); the BFG's laser; and each frame every live one placed as a model (the
 // cables' segments, `me` the player's own origin for his own) and lit, the lasers as strips.
 void q2_model_fx(FxState& s, int code, const sh::Vec3f& at, const sh::Vec3f& way, double t);
-// A mission pack's hit that is not a bullet's under ce_hits (q2_enhance_fx.hpp), its spark light
+// A mission pack's hit that is not a bullet's under r_hits (q2_enhance_fx.hpp), its spark light
 // with it: false for any other code.
 bool q2_enhance_pack_hit(FxState& s, int code, const double p[3], const double normal[3], double t,
                          FxFrame& out);
@@ -685,7 +684,7 @@ void q2_laser(FxState& s, const Effect& e, double t);
 // and a point effect by our rules' name (q2_temp_fx.hpp's kQ2PackTes; false for any other).
 bool q2_held_line(FxState& s, const Effect& e, double t);
 bool q2_pack_point(FxState& s, const Effect& e, const double p[3], double t, FxFrame& out);
-// A heat beam (38, 39) under ce_beams: a hot strip in kQ2HeatBeamRgb, kQ2HeatBeamU units
+// A heat beam (38, 39) under r_beams: a hot strip in kQ2HeatBeamRgb, kQ2HeatBeamU units
 // wide, as long as the BFG's laser lives (the next message brings the next), never the arc gun's
 // bolt.
 void q2_enhance_heat_beam(FxState& s, const Effect& e, double t);
@@ -724,7 +723,7 @@ bool trail_scripted(FxState& s, std::string_view name, const double from[3], con
 void scripted_lights(FxState& s, double t, FxFrame& out);
 
 // The effects of the wall frame of `dt` s at time `t` s.
-// A glowing hit mark (ce_decals) pressed on the map's faces at `at` (engine m) out along `n`:
+// A glowing hit mark (r_decals) pressed on the map's faces at `at` (engine m) out along `n`:
 // white-hot, cooling to black over `m.glow_s` and lighting the room while it glows (a slug's
 // hit: app/weapon_fx.hpp's kSlugMark; a big energy ball's burst: kEnergyBallMark).
 void glow_mark(FxState& s, const double at[3], const double n[3], const ge::render::GlowMark& m,
@@ -751,19 +750,20 @@ struct HeldFire {
 bool load_held_fire(HeldFire& f, std::string* error, std::span<const std::string_view> at_eye = {});
 
 // The hand's shot this frame (`hand.fired`) and the fire still burning, staged into `out` at time
-// `now_s`; `on` false (ce_muzzles 0): a shot throws nothing, its light alone. The player's own
-// beam (entity 1's) is rooted on the hand's muzzle.
+// `now_s`; `on` false (r_muzzleflash_smoke 0): a shot throws nothing, its light alone. The player's
+// own beam (entity 1's) is rooted on the hand's muzzle.
 void fire_held(HeldFire& f, const view::HandFrame& hand, bool on, double now_s, FxFrame& out);
 
 // The guns' spent cases this frame (shells.hpp), from step_fx: the shooters' new shots, the pool
 // stepped, the cases placed in `out.models` and their landings in `out.sounds`.
 void step_cases(const FxScene& l, FxState& s, double t, double dt, FxFrame& out);
-// The hand's shot's cases (`on`: ce_shells), owed and thrown from its gun as it is at their moment.
+// The hand's shot's cases (`on`: r_shells), owed and thrown from its gun as it is at their moment.
 void held_cases(Cases& c, const HeldFire& f, const view::HandFrame& hand, bool on, double t);
 // The frame's effects' own sounds (the cases landing) moved into `into`, at most `most` there.
 void hear_fx(FxFrame& fx, std::vector<DemoSound>& into, std::size_t most = SIZE_MAX);
 // The window's own game's hand this frame: its lit flash (`lit`: r_muzzleflash 1), its muzzle fire
-// (`fire_held`, ce_muzzles), its spent cases (`held_cases`, ce_shells) and their landings heard
+// (`fire_held`, r_muzzleflash_smoke), its spent cases (`held_cases`, r_shells) and their landings
+// heard
 // (`hear_fx` into `heard`, at most `most` there).
 void hand_fx(FxState& s, HeldFire& f, const view::HandFrame& hand, bool lit, double now_s, double t,
              FxFrame& fx, std::vector<DemoSound>& heard, std::size_t most);

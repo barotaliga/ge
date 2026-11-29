@@ -108,7 +108,7 @@ const au::Pcm* DemoSounds::own(const DemoState& s, const DemoSound& d) {
 const au::Pcm* DemoSounds::by_name(const DemoState& s, const DemoSound& d) {
   const std::string name = d.name;
   if (!name.empty() && name[0] == '*') return own(s, name, d.entity);
-  // A spent case landing (ce_shells): made, not read, then kept by its name.
+  // A spent case landing (r_shells): made, not read, then kept by its name.
   ge::classicenhance::Casing casing;
   ge::detail::SurfaceClass on;
   int variant = 0;
@@ -516,7 +516,7 @@ void DemoSounds::frame(const DemoState& s, int listener, float dt) {
 
 void DemoSounds::frame(const DemoState& s, std::span<const DemoSound> started,
                        std::span<const std::pair<int, int>> stopped, int listener, float dt) {
-  // ce_sounds turned since the list was read: each sound read again from the copy it now names
+  // s_upscale turned since the list was read: each sound read again from the copy it now names
   // (already playing ones finish as they are).
   if ((enhanced_ != nullptr && *enhanced_) != listed_enhanced_) relist(false);
   static_loops(s);

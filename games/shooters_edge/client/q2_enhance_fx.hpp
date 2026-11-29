@@ -10,7 +10,7 @@
 // looks, chosen to sit beside the base game's enhanced effects; the classic look keeps the game's.
 //
 // ge:summary Quake II's mission-pack blasts, hits and heat beams as classic enhance draws them
-// ge:keywords q2 mission-pack classic-enhance ce_explosions ce_hits ce_beams tracker nuke
+// ge:keywords q2 mission-pack classic-enhance r_explosions r_hits r_beams tracker nuke
 // ge:keywords explosion1-big heat-beam electric-sparks flechette blaster2 q2_blast_of
 // ge:keywords q2_pack_hit_of
 // ge:skill render shooter

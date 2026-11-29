@@ -1,13 +1,14 @@
 // WHAT THE MODERN LOOK ADDS TO A MAP, EACH BEHIND ITS SWITCH: the passes the world frame
 // (world_draw.hpp) draws over the BSP renderer's walls in the modern look: the water (reflecting,
 // refracting, rippled), the lava and the slime (render/liquid.hpp), the torches' burning gas and
-// the braziers' bonfires throwing sparks into the wind (brush/app/bsp_flames.hpp, ce_bonfires) and
+// the braziers' bonfires throwing sparks into the wind (brush/app/bsp_flames.hpp, r_bonfires) and
 // the weather that falls through the open sky (brush/app/bsp_weather.hpp). Each reads the player's
-// switch (plugins/classicenhance's `Switches`, the `ce_` cvars) every frame, so `ce_water 0` in the
-// console shows the pack's own warped water on the next frame; the classic look draws none of them.
+// switch (plugins/classicenhance's `Switches`, the switches' cvars) every frame, so `r_water 0` in
+// the console shows the pack's own warped water on the next frame; the classic look draws none of
+// them.
 //
-// The lava's heat haze and the gas over lava and slime are the liquids' own (ce_heathaze,
-// ce_fumes), stirred into plumes round the bodies burning or fuming in them (`stir_extras`).
+// The lava's heat haze and the gas over lava and slime are the liquids' own (r_heathaze,
+// r_fumes), stirred into plumes round the bodies burning or fuming in them (`stir_extras`).
 //
 // The switches that change the BSP renderer's own options (the teleporters' and the pools' light)
 // are applied by `dress_extras`, with the weather's wet, puddles and fog. THE WATER'S STOP
@@ -21,17 +22,17 @@
 //
 // The water mirrors the room it lies in (the map drawn again in its plane,
 // brush/app/bsp_views.hpp), its waves grown by the weather's wind (sv_wind, sv_wind_dir) as far as
-// the pool is open to it (brush/app/bsp_liquids.hpp's pool site; ce_wind 0: still air), and the eye
+// the pool is open to it (brush/app/bsp_liquids.hpp's pool site; r_wind 0: still air), and the eye
 // is in it when the map says so (the leaf at the eye), at any depth and in a flooded passage beyond
 // the top.
 //
-// ge:summary The modern look's water, lava, slime, flames and weather in the window, by ce_ switch
+// ge:summary The modern look's water, lava, slime, flames and weather in the window, by switch
 // ge:keywords world-extras water lava slime liquids flames torches weather rain snow precip
 // ge:keywords underwater warped-liquids planar-mirror bsp-views pool-wind
-// ge:keywords wade_extras wading ce_wade plunge splash fireball lava-ball
-// ge:keywords classicenhance switches ce_water ce_lava ce_slime ce_flames ce_weather ce_shadows
-// ge:keywords bonfires ce_bonfires sparks extras_births ce_water_quality water-stop
-// ge:keywords ce_heathaze ce_fumes stir_extras extras_level_at heat-haze fumes
+// ge:keywords wade_extras wading r_wade plunge splash fireball lava-ball
+// ge:keywords classicenhance switches r_water r_lava r_slime r_flames r_weather r_shadows_live
+// ge:keywords bonfires r_bonfires sparks extras_births r_water_quality water-stop
+// ge:keywords r_heathaze r_fumes stir_extras extras_level_at heat-haze fumes
 // ge:skill render shooter classicenhance
 #pragma once
 
@@ -95,7 +96,7 @@ void prepare_extras(ge::gpu::Device& device, WorldExtras& x, const ge::brush::ap
                     const ge::render::FrameView& view, const ge::brush::app::Options& options,
                     const ge::render::FrameUniforms& uniforms);
 // Before prepare_extras: the players wading in lava or slime this frame (`models`' players and
-// `self`, the local player, when not null) stamped onto the surface they stand in (ce_wade,
+// `self`, the local player, when not null) stamped onto the surface they stand in (r_wade,
 // render/liquid_wade.hpp), at the frame's time `t_s`; and every other thing in `models` that
 // crossed a lava's or a slime's surface since the frame before (a ball of lava hurled out of it)
 // a plunge: a heave going out, a crater and a splash coming down.
@@ -119,7 +120,7 @@ void set_extras_flames(WorldExtras& x, bool on);
 // `x` a WorldExtras (burning.hpp's LevelAt).
 double extras_level_at(const void* x, const double at[3]);
 // After prepare_extras: the bonfires' sparks since the last call, to `t_s`, appended to `out` for
-// the frame's particle pool (none when ce_bonfires is off, or on the first call), and the drops
+// the frame's particle pool (none when r_bonfires is off, or on the first call), and the drops
 // of this frame's splashes (wade_extras).
 void extras_births(WorldExtras& x, double t_s, std::vector<ge::render::Particle>& out);
 // After prepare_extras: whether the eye is under a lava's or a slime's level and the liquid is

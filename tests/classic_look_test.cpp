@@ -38,7 +38,7 @@ TEST(the_shared_defaults_are_the_modern_looks_tuning) {
   CHECK(cvar(c, "r_fx_lights").fallback == "0.2");
   CHECK(cvar(c, "r_rocketlight").fallback == "1");
   CHECK(cvar(c, "r_drawflat_wall").fallback == "150 140 125");
-  CHECK(cvar(c, "ce_water_quality").fallback == "high");
+  CHECK(cvar(c, "r_water_quality").fallback == "high");
   for (const con::Cvar* v : c.cvars().sorted())
     CHECK_MSG(con::words_fault(*v).empty(), v->name + ": " + con::words_fault(*v));
 }
@@ -59,7 +59,7 @@ TEST(a_game_keeps_its_own_defaults) {
   CHECK(con::stated_default(cvar(c, "r_fx_lights").values).empty());
   CHECK(cvar(c, "r_fx_lights").fallback == "1" && p.fx_lights == 1);
   CHECK(cvar(c, "r_rocketlight").fallback == "0" && !p.rocket_light);
-  CHECK(cvar(c, "ce_water_quality").fallback == "low");
+  CHECK(cvar(c, "r_water_quality").fallback == "low");
   CHECK(cvar(c, "baseskin").values.find("the default") == std::string::npos);
   for (const con::Cvar* v : c.cvars().sorted())
     CHECK_MSG(con::words_fault(*v).empty(), v->name + ": " + con::words_fault(*v));
@@ -117,20 +117,20 @@ TEST(the_last_classic_enhance_switches_reach_the_modern_looks_options) {
   lk::add_cvars(c, p);
   const auto modern = [&] { return lk::world_options(lk::Look::modern, {}, p); };
   CHECK(modern().flicker && modern().reflections > 0);
-  c.execute("ce_flicker 0");
-  c.execute("ce_reflections 0");
+  c.execute("r_flicker 0");
+  c.execute("r_reflections 0");
   CHECK(!modern().flicker && modern().reflections == 0);
   // The classic look draws none of them.
-  c.execute("ce_reflections 1");
+  c.execute("r_reflections 1");
   CHECK(lk::world_options(lk::Look::classic, {}, p).reflections == 0);
-  // ce_ao: the contact shade at its strength and its radius in metres, the classic look none.
+  // r_ao: the contact shade at its strength and its radius in metres, the classic look none.
   CHECK(modern().ao == 0.8 && std::abs(modern().ao_radius_m - 48 * 0.025) < 1e-12);
-  c.execute("ce_ao_strength 0.5");
-  c.execute("ce_ao_radius 64");
+  c.execute("r_ao_strength 0.5");
+  c.execute("r_ao_radius 64");
   CHECK(modern().ao == 0.5 && std::abs(modern().ao_radius_m - 1.6) < 1e-12);
-  c.execute("ce_ao 0");
+  c.execute("r_ao 0");
   CHECK(modern().ao == 0);
-  c.execute("ce_ao 1");
+  c.execute("r_ao 1");
   CHECK(lk::world_options(lk::Look::classic, {}, p).ao == 0);
 }
 

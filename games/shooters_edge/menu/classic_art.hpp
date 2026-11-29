@@ -5,7 +5,7 @@
 // off the game's search path and coloured by the pack's palette (`gfx/palette.lmp`), so
 // classic_view.hpp draws the menu as the pack's own.
 //
-// ENHANCED (`ce_pictures`): given an `upgrade`, every picture and the glyph sheet are swapped for
+// ENHANCED (`scr_upscale`): given an `upgrade`, every picture and the glyph sheet are swapped for
 // classic-enhance's upscaled copies (`cached_picture`), and `density` is their scale: the view
 // draws each picture at its classic size, filtered, from `density` times the pixels. A picture
 // the cache lacks is the pack's scaled up nearest to the same density.
@@ -18,7 +18,7 @@
 // ge:summary The classic menu's pictures (gfx/*.lmp, the glyph sheet) read from the player's pack
 // ge:keywords menu classic pictures lmp palette conchars glyph-sheet plaque title strip cursor
 // ge:keywords help box pack search-path fixture shooters-edge ranking scorebar palette-colour
-// ge:keywords enhanced upgrade ce_pictures density upscaled
+// ge:keywords enhanced upgrade scr_upscale density upscaled
 // ge:skill ui vfs
 // ge:test tests/shooters_edge_menu_test.cpp
 #pragma once

@@ -46,7 +46,7 @@ struct WorldExtras {
   ba::LiquidWorld world;
   gr::Water water;
   gr::Underwater under;              // the view from under the water's level
-  double motes = 0;                  // the pool look's own specks, before ce_water_specks
+  double motes = 0;                  // the pool look's own specks, before r_water_specks
   double warp = 0;                   // the pool look's own wobble, before r_waterwarp
   ba::BspViews views;                // the map drawn again for the water: its mirror, the view up
   gr::WaterViews handed;             // what the water was last handed of them
@@ -55,7 +55,7 @@ struct WorldExtras {
   double pace = ba::kPoolPace;       // the pace the pools were last staged at (r_water_speed)
   uint32_t height = 1;               // the targets' rows
   gr::Liquids liquids;
-  gr::LiquidWading wading;  // the players' tracks through the lava and the slime (ce_wade)
+  gr::LiquidWading wading;  // the players' tracks through the lava and the slime (r_wade)
   std::vector<gr::LiquidWader> waders;  // this frame's
   // The things not players last seen (a ball of lava hurled out of it, a grenade): where, and
   // whether in lava or slime, so one crossing the surface is a plunge (wade_extras).
@@ -260,7 +260,7 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, const ba::BspDraw& bsp,
     const bool shown = x.liquid_kinds[i] == ba::kLava ? on.lava : on.slime;
     x.liquids.bodies[i].hidden = !v2 || !shown;
   }
-  // The weather's wind changed (sv_wind, sv_wind_dir, ce_wind): the waves laid again under it.
+  // The weather's wind changed (sv_wind, sv_wind_dir, r_wind): the waves laid again under it.
   const double wind = on.wind ? x.weather->wind : 0, from = x.weather->wind_from * kDegree;
   if (wind != x.wind || from != x.from) {
     x.wind = wind;
@@ -309,7 +309,7 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, const ba::BspDraw& bsp,
   }
   x.rung.clear();
   gr::prepare_water(d, x.water, view, eye_in);
-  // The specks suspended in the water, as many as ce_water_specks keeps (round a swimmer they
+  // The specks suspended in the water, as many as r_water_specks keeps (round a swimmer they
   // read as bubbles).
   x.under.look.motes = x.motes * options.water_specks;
   x.under.look.warp = options.water_warp ? x.warp : 0;  // r_waterwarp
@@ -322,7 +322,7 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, const ba::BspDraw& bsp,
   if (v2 && on.flames && x.flames_drawn)
     ba::bsp_fires(*x.scene, view.time_s, options.brightness * options.fire_glow, x.fires,
                   x.fire_look);
-  // The hot marks' small flames (ce_decals: the modern look's already), in the map's fires' light.
+  // The hot marks' small flames (r_decals: the modern look's already), in the map's fires' light.
   for (gr::Flame f : x.mark_fires) {
     f.relative = static_cast<float>(ba::kFireGlow * options.brightness * options.fire_glow);
     x.fires.push_back(f);
