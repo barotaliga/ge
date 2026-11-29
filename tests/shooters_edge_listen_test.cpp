@@ -56,6 +56,7 @@
 #include "shooters_edge/server/q2_server.hpp"
 #include "shooters_edge/server/qvm_server.hpp"
 #include "shooters_edge/server/qvm_test_mod.hpp"
+#include "shooters_edge/view/weapons.hpp"
 #include "shooters_edge_campaign_fixture.hpp"
 #include "vfs/pak.hpp"
 
@@ -203,6 +204,24 @@ const Rjump& the_jump() {
 }
 
 }  // namespace
+
+TEST(a_mission_pack_s_own_weapon_is_held_as_itself_not_the_axe) {
+  namespace view = shooters_edge::view;
+  const auto& base = shooters_edge::profiles::q1_game().held_weapons;
+  const auto& packs = shooters_edge::profiles::q1_game().pack_held_weapons;
+  // Each pack's weapon has a kind of ours to look like and stand in for.
+  CHECK(packs.size() == std::size(view::kPackKinds));
+  const size_t set = base.size() + packs.size();
+  // Dissolution of Eternity's multi rocket launcher, Scourge of Armagon's Mjolnir: after the eight.
+  CHECK(cl::pack_held_weapon("progs/v_multi2.mdl", set) == view::kWeapons + 6);
+  CHECK(cl::pack_held_weapon("progs/v_hammer.mdl", set) == view::kWeapons + 1);
+  CHECK(&view::weapon_look(static_cast<view::Weapon>(view::kWeapons + 6)) ==
+        &view::weapon_look(view::Weapon::rocket_launcher));
+  // The base game's weapons keep their own number; a set without the packs' (a remix's) has none.
+  CHECK(cl::pack_held_weapon("progs/v_rock2.mdl", set) == -1);
+  CHECK(cl::pack_held_weapon("progs/v_multi2.mdl", base.size()) == -1);
+  CHECK(cl::pack_held_weapon("", set) == -1);
+}
 
 TEST(the_search_path_takes_the_newest_pack_s_file) {
   cl::SearchPath files;
