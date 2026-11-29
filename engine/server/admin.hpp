@@ -20,7 +20,8 @@
 //   password), kicks, bans and phases, a line each stamped with the server's time: the last
 //   kLogKept kept (`AdminFeatures::log`) and, with `sv_log_file` set, appended to that file in
 //   `sv_log_dir` in the game's directory (a folder with a `..` part refused, said once on the
-//   console). Past `sv_log_maxsize` bytes the log goes on in NAME_0001, NAME_0002 and so on. A game that answers its own clients runs the log alone
+//   console). Past `sv_log_maxsize` bytes the log goes on in NAME_0001, NAME_0002 and so on. A game
+//   that answers its own clients runs the log alone
 //   (`admin_log_feature`), filled with what its console prints (`features_log`).
 //
 // The clock bans expire by is the server's `ServerConfig::unix_us` (none: 0, so timed entries
@@ -63,8 +64,8 @@ struct AdminFeatures {
   int64_t rcon_until_us[kMaxClients] = {};
   uint64_t rcon_runs = 0, rcon_refused = 0, kicks = 0;
   std::deque<std::string> log;
-  int log_part = 0;              // the file the log is on (sv_log_maxsize)
-  std::string log_dir_refused;   // the sv_log_dir last refused, said once
+  int log_part = 0;             // the file the log is on (sv_log_maxsize)
+  std::string log_dir_refused;  // the sv_log_dir last refused, said once
 };
 
 // The log, status, kick, bans, rcon: in that order (the log first sees every line), each over `a`

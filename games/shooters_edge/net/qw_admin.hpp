@@ -111,7 +111,8 @@ bool qw_kick(QwServer& s, int slot, std::string& error);
 // `error` for a free seat, a bot, one already sending, or a server with no folder for them.
 bool qw_snap(QwServer& s, int slot, std::string& error);
 // One block of a screenshot (clc::upload): kept, the next asked for ("nextul") until 100 percent,
-// then written; a block nobody asked for is refused, one past `sv_snap_maxsize` bytes stopped ("stopul").
+// then written; a block nobody asked for is refused, one past `sv_snap_maxsize` bytes stopped
+// ("stopul").
 void qw_upload_block(QwServer& s, int slot, const ClcMsg& m);
 // An administrator's console line: true when it was one of the words above, its answer in `out`.
 bool qw_admin(QwServer& s, const std::string& line, std::string& out);

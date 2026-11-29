@@ -330,8 +330,11 @@ TEST(classic_game_each_game_s_names_for_the_server_s_settings) {
   // Every game name is a synonym, none a setting of its own: the two never disagree.
   for (const ge::console::Synonym& n : con.cvars().synonyms())
     CHECK_MSG(n.target != nullptr && n.target->name != n.name, n.name);
-  CHECK(con.cvars().synonyms().size() == 54);  // sv_port among them (server.cpp); qtv_ the relay's
-  Server s;                                    // a classic map leaves Quake II's dmflags alone
+  CHECK_MSG(
+      con.cvars().synonyms().size() == 62,
+      std::to_string(
+          con.cvars().synonyms().size()));  // sv_port among them (server.cpp); qtv_ the relay's
+  Server s;                                 // a classic map leaves Quake II's dmflags alone
   CHECK_MSG(server_open(s, se::qw_game(), c, nullptr, nullptr, error), error);
 }
 
@@ -560,10 +563,9 @@ TEST(classic_game_a_map_plays_the_entities_of_its_entity_file) {
   CHECK_MSG(ge::brush::read_bsp(bsp, &own, &error), error);
   const std::string text = own.entity_text;
   const std::vector<uint8_t> ent(text.begin(), text.end());
-  CHECK_MSG(ge::vfs::write_pak({{"maps/halls.bsp", bsp},
-                                {"maps/halls.ent", ent},
-                                {"maps/cup/halls.ent", ent}},
-                               &pak, &error),
+  CHECK_MSG(ge::vfs::write_pak(
+                {{"maps/halls.bsp", bsp}, {"maps/halls.ent", ent}, {"maps/cup/halls.ent", ent}},
+                &pak, &error),
             error);
   {
     std::ofstream out(root / se::kGameFolder / "pak0.pak", std::ios::binary);

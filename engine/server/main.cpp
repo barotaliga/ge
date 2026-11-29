@@ -609,9 +609,8 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
         if (!room.empty()) std::printf("autorecord: %s\n", room.c_str());
         const std::filesystem::path named =
             match_record_name(s.config.map, wall_unix_us() / 1000000);
-        match_path =
-            (dir / (demo_name(folder, named.stem().string()) + named.extension().string()))
-                .string();
+        match_path = (dir / (demo_name(folder, named.stem().string()) + named.extension().string()))
+                         .string();
         match_out.open(match_path, std::ios::binary);
         if (!match_out) {
           std::fprintf(stderr, "%s: cannot record the match to %s: check the directory\n",
@@ -1190,8 +1189,10 @@ bool server_configure(console::Console& con, const std::vector<std::string>& arg
                       ServerCfg& cfg, const ServerGame& game, std::string& error,
                       Features* features) {
   add_server_cvars(con.cvars(), c, game);
-  if (features) features_attach(*features, con);
-  add_feature_names(con.cvars(), game);
+  if (features) {
+    features_attach(*features, con);
+    add_feature_names(con.cvars(), game);
+  }
   cfg.base = game.base_dir;
   std::vector<std::string> line;  // the command line as `+commands`, flags first
   std::vector<std::string> rest;  // the `+commands` given, after the flags

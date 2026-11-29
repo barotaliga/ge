@@ -193,11 +193,11 @@ struct ServerConfig {
   ge::server::StatusRule status;              // sv_status, sv_statusrate, sv_uptime (status.hpp)
   ge::server::LimitedRcon lrcon;              // lrcon_password and its allowed lines (lrcon.hpp)
   int maxrate = 0;                            // sv_maxrate: a client's rate cap, bytes/s (0: none)
-  int minrate = 0;             // sv_minrate: a client's rate floor, bytes/s (0: none)
-  bool lan_rate = false;       // sv_lanrate: a LAN client held to neither (server/rate.hpp)
-  int maxfps = 77;             // maxfps: the moves a second clients are told they may send
-  int info_flood_count = 300;  // sv_infoflood's first word
-  int chunks_per_frame = 30;   // sv_download_chunks
+  int minrate = 0;               // sv_minrate: a client's rate floor, bytes/s (0: none)
+  bool lan_rate = false;         // sv_lanrate: a LAN client held to neither (server/rate.hpp)
+  int maxfps = 77;               // maxfps: the moves a second clients are told they may send
+  int info_flood_count = 300;    // sv_infoflood's first word
+  int chunks_per_frame = 30;     // sv_download_chunks
   int snap_max_bytes = 4 << 20;  // sv_snap_maxsize: a screenshot past it is stopped
   // sv_download_server: the web address (or `github:<owner>/<repo>`) a client may fetch the
   // server's files from instead, said in the server info as `*dlserver` (classic/content/
@@ -237,7 +237,7 @@ struct ServerConfig {
   VoiceRoute voice_route = VoiceRoute::team;  // the target a connection starts with
   int earshot =
       1000;  // sv_earshot: how near `say_near` and the near voice reach, map units (0 off)
-  bool min_ping_cmd = true;  // sv_minpingcmd
+  bool min_ping_cmd = true;     // sv_minpingcmd
   bool reliable_sound = false;  // sv_sound_reliable: sounds reliable to clients without rsnd 0
   // Started with cheats (`-cheats`): the server info says `*cheats ON` and the operator's `god`,
   // `give` and `noclip` work on a player; else they refuse.

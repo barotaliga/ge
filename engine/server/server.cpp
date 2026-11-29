@@ -342,8 +342,8 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
        -kAny, kAny, "demos: the default; NAME: that folder (no .. and no drive or root)",
        &c.demo_dir);
   bind("sv_demo_prefix", c.demo_prefix, cn::kServer,
-       "Text put in front of the name of every recording the server makes.", CvarKind::text,
-       -kAny, kAny, "\"\": none (the default); TEXT: that text", &c.demo_prefix);
+       "Text put in front of the name of every recording the server makes.", CvarKind::text, -kAny,
+       kAny, "\"\": none (the default); TEXT: that text", &c.demo_prefix);
   bind("sv_demo_suffix", c.demo_suffix, cn::kServer,
        "Text put after the name of every recording the server makes, before its extension.",
        CvarKind::text, -kAny, kAny, "\"\": none (the default); TEXT: that text", &c.demo_suffix);
