@@ -40,6 +40,21 @@ TEST(the_host_pages_rules_are_handed_over_as_a_cfg) {
   CHECK(cl::dedicated_ask(h, "dm4", {}).extra.empty());
 }
 
+TEST(the_name_password_and_bots_are_flags_and_the_password_stays_out_of_the_cfg) {
+  const cl::DedicatedHost h{"/opt/se/sesv", "/games/install", "/prefs/cli", "/prefs/logs", 1,
+                            27500};
+  const ge::server::SpawnAsk ask = cl::dedicated_ask(h, "dm6",
+                                                     {{"fraglimit", "30"},
+                                                      {"sv_hostname", "Friday night"},
+                                                      {"sv_password", "moon"},
+                                                      {"sv_bots", "3"},
+                                                      {"sv_lobby", "1"}});
+  CHECK(ask.name == "Friday night" && ask.password == "moon" && ask.bots == 3);
+  CHECK_MSG(ask.cfg == "fraglimit \"30\"\nsv_lobby \"1\"\n", ask.cfg);
+  CHECK(ask.cfg.find("moon") == std::string::npos);
+  CHECK(cl::dedicated_ask(h, "dm6", {}).bots == -1);  // none asked: the server's own
+}
+
 TEST(no_server_program_hosts_in_the_window_instead) {
   const fs::path root = fs::temp_directory_path() / "ge_se_host_none";
   fs::remove_all(root);

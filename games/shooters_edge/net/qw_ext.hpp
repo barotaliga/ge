@@ -13,8 +13,8 @@
 // origin, item back and the settings sheet; x scale, transparency, colour-mod, sound-double,
 // model-double, entity-double and entity-double2, spawnstatic2, 256 packet entities and chunked
 // downloads; mvd float coords, the teleport kind on setangle and weapon prediction. Everything else
-// is refused. x float coords (only with sv_bigcoords) and the rest exist in the table so they can
-// be named, never offered.
+// is refused. x float coords are offered only with sv_coords_float (our client always asks for
+// them); the rest exist in the table so they can be named, never offered.
 //
 // ge:summary The QuakeWorld protocol's extension families and bits as a table; the first tier
 // ge:keywords extensions pext z_ext fte-bits mvd-bits negotiate offered first-tier transparency

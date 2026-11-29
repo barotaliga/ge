@@ -9,14 +9,16 @@
 // removebot. The keys their help names (F1, F2, F4, F5, F6, ENTER) are the game's to bind.
 //
 // THE SETTINGS (read when a map starts): `sv_lobby`, `sv_countdown`, `sv_minplayers`, `sv_port`,
-// `sv_maxclients`, and the logins (`sv_login`, `sv_login_time`, `sv_login_welcome`,
-// `sv_accountmaster`, `sv_accountkey`; login.hpp).
+// `sv_maxclients`, `sv_hostname`, `sv_password` (joining takes it), `sv_bots` (the bots seated
+// beside the player when a match opens; the same names a dedicated server reads), and the logins
+// (`sv_login`, `sv_login_time`, `sv_login_welcome`, `sv_accountmaster`, `sv_accountkey`;
+// login.hpp).
 //
 // ge:summary A hosting window's lobby words and settings: ready, team, sv_lobby, sv_port, sv_login
 // ge:keywords lobby console ready break notready toggleready team start addbot removebot warmup
 // ge:keywords sitout togglewarmup sv_lobby sv_countdown sv_minplayers sv_port sv_maxclients
 // ge:keywords sv_login sv_login_time sv_login_welcome sv_accountmaster sv_accountkey listen-server
-// ge:keywords hosting add_lobby_words add_listen_cvars
+// ge:keywords hosting add_lobby_words add_listen_cvars sv_hostname sv_password sv_bots
 // ge:skill net console
 // ge:test tests/shooters_edge_lobby_test.cpp
 #pragma once
@@ -41,6 +43,8 @@ struct ListenTargets {
   int& maxclients;
   LoginSettings& login;
   std::string& hostname;  // sv_hostname: the match's name in the browser and the lobby
+  std::string& password;  // sv_password: joining the match takes it ("": anyone joins)
+  int& bots;              // sv_bots: the bots seated beside the player when a match opens
 };
 
 // The settings over `t`; `lobby` is set on (a window's match opens in the lobby).

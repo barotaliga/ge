@@ -32,10 +32,11 @@
 // centred `reach` / 2 ahead, and the waves set off from that centre.
 //
 // THE TIER. Rings are evaluated where asked, like the waves; what is kept is bounded:
-// `Wakes::life` s of rings (faded out over its last third), at most kMaxRings (the oldest go
-// first), waves shorter than `Wakes::shortest` m damped out (the short waves near the source,
-// which viscosity and the picture's pixels would lose anyway), and a ring's centre softened over
-// its source's size so nothing is infinite. A game drops the rings of a hull no actor is near.
+// `Wakes::life` s of rings (faded out over its last third; a ring's own `life` when it is shorter),
+// at most kMaxRings (the oldest go first), waves shorter than `Wakes::shortest` m damped out (the
+// short waves near the source, which viscosity and the picture's pixels would lose anyway), and a
+// ring's centre softened over its source's size so nothing is infinite. A game drops the rings of a
+// hull no actor is near.
 //
 // `water::sample` adds a body's rings to its lake's or ocean's surface (world.hpp), so a float
 // rocks in a passing boat's wake; the renderer draws the same rings (render/water.hpp).
@@ -68,6 +69,8 @@ struct Ring {
   double lean_x = 0,
          lean_z = 0;  // the water pushed forward: its direction, its share (|lean| <= 1)
   double reach = 0;   // m: the crater drawn out along the lean (0 without a lean)
+  double life = 0;    // s it lasts, faded over its last third (0: the wakes' `life`): a small
+                      // splash's few seconds, so it never reaches across the whole body
 };
 
 struct Wakes {

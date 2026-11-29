@@ -385,6 +385,13 @@ void handle_connect(QwServer& s, const gn::Address& from, const std::string& tex
   // A player aid's grant (qw_admin.hpp) is the server's to give.
   for (const ge::server::AidKind& k : qw_aids()) info_remove(userinfo, k.key);
   c.ext = agree(s.cfg.offered, asked);
+  if (s.cfg.float_coords && !c.ext.has(ExtFamily::x, kXFloatCoords)) {  // sv_coords_float
+    c = QwClient{};
+    reject(s, from,
+           "This server sends every position as a float, for its large maps. Your client needs "
+           "the float coordinates extension: turn it on or update your client.");
+    return;
+  }
   c.coords = coords_of(c.ext);
   const bool proxy = !info_get(userinfo, "Qizmo").empty() || !info_get(userinfo, "*qtv").empty();
   c.need_pext = !named && !proxy;
@@ -896,6 +903,7 @@ bool qw_start(QwServer& s, const sv::RulesRunner& rules, gn::Transport& t, const
   s.transport = &t;
   s.rng = ge::core::make_rng(cfg.seed);
   if (cfg.voice) s.cfg.offered[ExtFamily::x2] |= kX2Voice;
+  if (cfg.float_coords) s.cfg.offered[ExtFamily::x] |= kXFloatCoords;
   if (cfg.native) {  // our clients through the node, the rest plainly, on the one socket
     s.tunnel = std::make_unique<gn::Tunnel>();
     if (!gn::tunnel_host(*s.tunnel, t, native_config(cfg.seed))) {

@@ -40,6 +40,9 @@
 //   demo_convert_multiview.cpp (the view as for a client recording), a client recording is made a
 //   multiview recording first and read back riding its recorder. Sixteen player slots, a block a
 //   frame with the view's angles, every entity in view a delta from its baseline.
+// - SINGLE OF THE LARGER LIMITS (protocols 666 and 999) TO SINGLE (protocol 15):
+//   demo_convert_single_wide.cpp, message by message; the two pairs above read their source
+//   through it, so a 666 or 999 demo converts to a `.mvd` and a client recording too.
 // - QUAKE II TO QUAKE II (`.dm2` to `.dm2`): demo_convert_q2.cpp. Any protocol the reader takes
 //   (26 to 34) written as protocol 34, which every stock client and the TV's viewers take; a
 //   protocol 34 recording comes back byte for byte.
@@ -163,6 +166,9 @@ std::string format_words(DemoFormat f);
 // --- the pairs (demo_convert_*.cpp) ---
 std::unique_ptr<ConvertStream> single_to_multiview_stream();
 std::unique_ptr<ConvertStream> single_to_client_stream();
+// A single-player demo's levels of the larger limits (666, 999) rewritten as protocol 15, a level
+// already in 15 as it is (demo_convert_single_wide.cpp); the single converters read through it.
+std::unique_ptr<ConvertStream> single_to_15_stream();
 std::unique_ptr<ConvertStream> q2_to_34_stream();
 // One block of an extended Quake II recording (3434 to 3436), its messages `spans` already read
 // into `d`, rewritten as protocol 34's blocks (demo_convert_q2_ext.cpp). False with the reason.
@@ -172,6 +178,9 @@ bool extended_block_to_34(const Demo& d, std::span<const uint8_t> body,
 std::unique_ptr<ConvertStream> multiview_to_client_stream();
 // Quake II's multiview recording (.mvd2) as one player's view, protocol 34 (demo_mvd2.cpp).
 std::unique_ptr<ConvertStream> mvd2_to_q2_stream();
+// A Quake II recording of one view to a multiview recording (.mvd2), its source made protocol 34
+// first (demo_convert_q2_mvd2.cpp).
+std::unique_ptr<ConvertStream> q2_to_mvd2_stream();
 std::unique_ptr<ConvertStream> client_to_multiview_stream();
 std::unique_ptr<ConvertStream> multiview_to_single_stream();
 // A client recording to a single-player demo: made a multiview recording first, then read back

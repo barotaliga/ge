@@ -237,7 +237,9 @@ struct ServerConfig {
   VoiceRoute voice_route = VoiceRoute::team;  // the target a connection starts with
   int earshot =
       1000;  // sv_earshot: how near `say_near` and the near voice reach, map units (0 off)
-  bool min_ping_cmd = true;     // sv_minpingcmd
+  bool min_ping_cmd = true;  // sv_minpingcmd
+  bool float_coords =
+      false;  // sv_coords_float: every position a float, a client without it refused
   bool reliable_sound = false;  // sv_sound_reliable: sounds reliable to clients without rsnd 0
   // Started with cheats (`-cheats`): the server info says `*cheats ON` and the operator's `god`,
   // `give` and `noclip` work on a player; else they refuse.

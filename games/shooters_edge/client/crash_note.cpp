@@ -7,6 +7,7 @@
 
 #include <cstdio>
 #include <ctime>
+#include <exception>
 #include <filesystem>
 #include <fstream>
 
@@ -30,6 +31,17 @@ void say_crash(const std::string& what) {
   std::strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", std::localtime(&now));  // NOLINT
   out << when << " " << line << "\n";
   std::fprintf(stderr, "shooters_edge: the line above is kept in %s\n", at.string().c_str());
+}
+
+int guarded_main(int argc, char** argv, int (*run)(int, char**)) {
+  try {
+    return run(argc, argv);
+  } catch (const std::exception& e) {
+    say_crash(std::string("an uncaught exception: ") + e.what());
+  } catch (...) {
+    say_crash("an uncaught exception that is not a std::exception");
+  }
+  return 1;
 }
 
 }  // namespace shooters_edge::client

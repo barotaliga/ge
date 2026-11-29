@@ -128,6 +128,7 @@ struct Status {
   bool multiplayer = false;
   uint8_t liquid = 0;  // what he is in: 0 none, 1 water, 2 slime, 3 lava
   bool in_air = false, crouched = false;
+  bool free_spectator = false;  // watching, following nobody: no figures of his own to show
 
   bool has(Weapon w) const {
     return w == Weapon::melee || (owned >> (static_cast<int>(w) - 1) & 1) != 0;
