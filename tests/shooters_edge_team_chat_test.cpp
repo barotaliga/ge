@@ -280,7 +280,7 @@ TEST(the_match_runs_f_mapend_and_the_countdowns) {
   s.names[1] = "Zed";
   s.names[2] = "amy";
   s.teams = {"red", "Blue", "red"};
-  s.serverinfo = {{"teamplay", "2"}, {"status", "Standby"}};
+  s.serverinfo = {{"teamplay", "2"}, {"status", "Standby"}, {"timelimit", "20"}};
   const hud::Status st = rocketeer();
   cl::team_frame(f.con, f.chat, st, "dm6", 0, &s);
   s.serverinfo[1].second = "Countdown";
@@ -298,6 +298,11 @@ TEST(the_match_runs_f_mapend_and_the_countdowns) {
   expect(f.con.expand_text("$team1 $team2 $matchstatus"), "Blue red standby");
   // Scripts' match values: the player's team, its size and the mode the server states.
   expect(f.con.expand_text("$team $team_size $mode $game $connected"), "red 2 team q1 1");
+  // The clock: the time limit's seconds left (none of it gone in these frames) and the warmup.
+  expect(f.con.expand_text("$time_left $warmup"), "1200 1");
+  s.serverinfo[1].second = "";
+  cl::team_frame(f.con, f.chat, st, "dm6", 0, &s);
+  expect(f.con.expand_text("$warmup"), "0");
 }
 
 TEST(a_made_up_name_and_flood_protection) {

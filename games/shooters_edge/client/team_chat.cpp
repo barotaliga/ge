@@ -1141,6 +1141,7 @@ void team_frame(con::Console& c, TeamChat& chat, const hud::Status& status, std:
     }
     const bool coop = number_text_of(server_info(*state, "coop")) != 0;
     chat.mode = coop ? "coop" : teams ? "team" : "dm";
+    chat.time_limit_s = std::max(0.0, number_text_of(server_info(*state, "timelimit")) * 60);
   }
   const bool first = !chat.known;
   const int was_health = chat.last_health;

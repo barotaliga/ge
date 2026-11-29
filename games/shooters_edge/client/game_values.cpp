@@ -102,6 +102,21 @@ void add_game_values(con::Console& con, TeamChat& chat) {
   // The match: a server's state says it; a local game reads its own server's settings.
   team("team", [ch] { return ch->team; });
   team("team_size", [ch] { return std::to_string(ch->joined ? ch->team_size : 1); });
+  // The match's clock: seconds left of the time limit (0 with none; a local game reads its own
+  // server's timelimit), and warmup (1 while the server stands by or counts down to the start).
+  con.add_macro("time_left", [&con, ch] {
+    double limit = ch->time_limit_s;
+    if (!ch->joined) {
+      const con::Cvar* v = con.cvars().find("timelimit");
+      limit = v == nullptr ? 0 : std::max(0.0, std::atof(v->value.c_str()) * 60);
+    }
+    if (limit <= 0 || !ch->known) return std::string("0");
+    const double left = limit - (ch->status.t - ch->level_from);
+    return std::to_string(left <= 0 ? 0 : static_cast<int>(std::ceil(left)));
+  });
+  con.add_macro("warmup", [ch] {
+    return std::string(ch->match_status == "standby" || ch->match_status == "countdown" ? "1" : "0");
+  });
   con.add_macro("mode", [&con, ch] {
     if (ch->joined) return ch->mode;
     const auto on = [&con](const char* name) {
