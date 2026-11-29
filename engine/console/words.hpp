@@ -94,6 +94,10 @@ std::vector<std::string> command_answer(std::string_view name, std::string_view 
 std::string related_text(std::string_view related);
 // What is wrong with a cvar's words, or "" when nothing is.
 std::string words_fault(const Cvar& cvar);
+// What is wrong with a command's help, or "" when nothing is: how to type it first ("<name>
+// <arguments>", a released button's "-x" may show its "+x"), then ": ", then one to three
+// sentences, a capital first and a full stop last.
+std::string command_fault(std::string_view name, std::string_view help);
 // The default the values text names: a literal entry whose meaning says "(the default)" ("1"
 // from "1: normal (the default)"), or the value inside "(<value> the default)" ("10" from
 // "0..1000: that rate (10 the default)"); "" when it names none.

@@ -175,10 +175,14 @@ std::vector<std::string> command_answer(std::string_view name, std::string_view 
   std::vector<std::string> out;
   std::string_view usage, text = help;
   // "bind <key> [command]: Ties a key ..." : the usage before the first ": " when it starts with
-  // the command's own name.
-  if (const size_t colon = help.find(": ");
-      colon != std::string_view::npos && help.substr(0, name.size()) == name &&
-      (help.size() == name.size() || help[name.size()] == ' ' || help[name.size()] == ':')) {
+  // the command's own name (a released button's "-x" shares its "+x"'s help).
+  const auto starts_with_name = [&] {
+    if (help.size() < name.size() || name.empty()) return false;
+    if (help.substr(1, name.size() - 1) != name.substr(1)) return false;
+    if (help[0] != name[0] && !(name[0] == '-' && help[0] == '+')) return false;
+    return help.size() == name.size() || help[name.size()] == ' ' || help[name.size()] == ':';
+  };
+  if (const size_t colon = help.find(": "); colon != std::string_view::npos && starts_with_name()) {
     usage = help.substr(0, colon);
     text = help.substr(colon + 2);
   }
@@ -188,6 +192,32 @@ std::vector<std::string> command_answer(std::string_view name, std::string_view 
 }
 
 std::string related_text(std::string_view related) { return related_line(related); }
+
+std::string command_fault(std::string_view name, std::string_view help) {
+  if (help.empty()) return "no help: write \"<name> <arguments>: What it does.\"";
+  std::string pressed(name);
+  if (!pressed.empty() && pressed[0] == '-') pressed[0] = '+';
+  const auto typed_as = [&](std::string_view n) {
+    return help.size() > n.size() && help.substr(0, n.size()) == n &&
+           (help[n.size()] == ' ' || help[n.size()] == ':');
+  };
+  if (!typed_as(name) && !typed_as(pressed))
+    return "the help does not start with how to type it: write \"" + std::string(name) +
+           " <arguments>: What it does.\"";
+  const size_t colon = help.find(": ");
+  if (colon == std::string_view::npos || colon + 2 >= help.size())
+    return "no \": \" after how to type it: write \"" + std::string(name) +
+           " <arguments>: What it does.\"";
+  const std::string_view said = help.substr(colon + 2);
+  const auto first = static_cast<unsigned char>(said.front());
+  if (!std::isupper(first) && !std::isdigit(first) && first != '"')
+    return "what it does starts with \"" + std::string(1, said.front()) +
+           "\": start it with a capital";
+  if (said.back() != '.') return "what it does has no full stop: end its last sentence";
+  if (sentence_count(said) > kMostSentences)
+    return "what it does has more than three sentences: say it in one, three at most";
+  return "";
+}
 
 std::string words_fault(const Cvar& cvar) {
   const std::string_view h = cvar.help;

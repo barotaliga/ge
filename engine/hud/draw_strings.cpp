@@ -77,7 +77,8 @@ bool draw_color(std::string_view word, DrawString& out) {
 
 void add_draw_commands(console::Console& con, DrawStrings& strings) {
   con.add_command(
-      "draw", "draw <name> <x> <y> [colour]: a setting's or a macro's value kept on screen",
+      "draw",
+      "draw <name> <x> <y> [colour]: Keeps a setting's or a macro's value on screen at that place.",
       [&strings](console::Console& c, const console::Args& a) {
         if (a.size() == 1) {
           if (strings.list.empty()) {
@@ -114,31 +115,31 @@ void add_draw_commands(console::Console& con, DrawStrings& strings) {
         }
         strings.list.push_back(d);
       });
-  con.add_command("undraw", "undraw <name>|all: a draw string taken off the screen",
-                  [&strings](console::Console& c, const console::Args& a) {
-                    if (a.size() != 2) {
-                      c.print("Usage: " + a[0] + " <name>");
-                      return;
-                    }
-                    if (strings.list.empty()) {
-                      c.print("No draw strings registered.");
-                      return;
-                    }
-                    const std::string name = console::lower(a[1]);
-                    if (name == "all") {
-                      strings.list.clear();
-                      c.print("Deleted all draw strings.");
-                      return;
-                    }
-                    const auto it =
-                        std::find_if(strings.list.begin(), strings.list.end(),
+  con.add_command(
+      "undraw", "undraw <name>|all: Takes a value drawn on screen away, or all of them.",
+      [&strings](console::Console& c, const console::Args& a) {
+        if (a.size() != 2) {
+          c.print("Usage: " + a[0] + " <name>");
+          return;
+        }
+        if (strings.list.empty()) {
+          c.print("No draw strings registered.");
+          return;
+        }
+        const std::string name = console::lower(a[1]);
+        if (name == "all") {
+          strings.list.clear();
+          c.print("Deleted all draw strings.");
+          return;
+        }
+        const auto it = std::find_if(strings.list.begin(), strings.list.end(),
                                      [&name](const DrawString& d) { return d.name == name; });
-                    if (it == strings.list.end()) {
-                      c.print("Draw string '" + a[1] + "' not found.");
-                      return;
-                    }
-                    strings.list.erase(it);
-                  });
+        if (it == strings.list.end()) {
+          c.print("Draw string '" + a[1] + "' not found.");
+          return;
+        }
+        strings.list.erase(it);
+      });
 }
 
 void draw_strings(ui::DrawList& dl, const Frame& frame, const Style& style,

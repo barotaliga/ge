@@ -22,27 +22,28 @@ constexpr double kShotFrameHold = 1.5;
 
 void add_gun_commands(con::Console& con, ViewSettings& out,
                       std::span<const std::string_view> held) {
-  con.add_command("gun_next", "gun_next: the held weapon's next frame shown (a developer's look)",
+  con.add_command("gun_next",
+                  "gun_next: Shows the held weapon's next frame, to look at its animation.",
                   [&out](con::Console& c, const con::Args&) {
                     out.gun_frame++;
                     c.print("frame " + std::to_string(out.gun_frame));
                   });
   con.add_command("gun_prev",
-                  "gun_prev: the held weapon's frame before shown; at 0 the game's own again",
+                  "gun_prev: Shows the held weapon's frame before; at 0, the game's own again.",
                   [&out](con::Console& c, const con::Args&) {
                     out.gun_frame = std::max(0, out.gun_frame - 1);
                     c.print("frame " + std::to_string(out.gun_frame));
                   });
-  con.add_command("gun_model",
-                  "gun_model <name>: the weapon models/<name>/tris.md2 shown in hand; no name: "
-                  "the game's own again",
-                  [&out, held](con::Console&, const con::Args& a) {
-                    out.gun_model = -1;
-                    if (a.size() != 2) return;
-                    const std::string path = "models/" + a[1] + "/tris.md2";
-                    for (size_t i = 0; i < held.size(); i++)
-                      if (held[i] == path) out.gun_model = static_cast<int>(i);
-                  });
+  con.add_command(
+      "gun_model",
+      "gun_model <name>: Shows that weapon model in your hand; with no name, the game's own again.",
+      [&out, held](con::Console&, const con::Args& a) {
+        out.gun_model = -1;
+        if (a.size() != 2) return;
+        const std::string path = "models/" + a[1] + "/tris.md2";
+        for (size_t i = 0; i < held.size(); i++)
+          if (held[i] == path) out.gun_model = static_cast<int>(i);
+      });
 }
 
 void add_view_cvars(con::Cvars& c, ViewSettings& out) {

@@ -26,7 +26,7 @@ void add_server_commands(ge::console::Console& con, client::Listen& l, Remote& r
   using Con = ge::console::Console;
   using Args = ge::console::Args;
   add_admin_commands(con, l, r);
-  con.add_command("cmd", "cmd <line>: the line to the game's rules as your own command",
+  con.add_command("cmd", "cmd <line>: Sends the line to the game's rules as your own command.",
                   [&l, &r](Con& c, const Args& a) {
                     const std::string line = a.rest(0);
                     if (line.empty())
@@ -43,8 +43,8 @@ void add_server_commands(ge::console::Console& con, client::Listen& l, Remote& r
     return true;
   };
   con.add_command("serversheet",
-                  "serversheet open|refresh|changed|close: the server settings page's sheet asked "
-                  "for, kept, asked again after a change, or let go",
+                  "serversheet open|refresh|changed|close: Asks for the server settings page's "
+                  "sheet, keeps it, asks again after a change, or lets it go.",
                   [&r](Con&, const Args& a) {
                     remote_sheet_command(r, a.size() > 1 ? a[1] : std::string("refresh"),
                                          static_cast<double>(r.now_us) * 1e-6 + r.owed_s);
@@ -65,22 +65,32 @@ void add_server_commands(ge::console::Console& con, client::Listen& l, Remote& r
     con.set_command_related("help", ours.related);
   }
   // Quake II's words, to its rules: the server joined's, else the window's own game's.
-  for (const char* word : kQ2Words) {
+  static constexpr const char* kQ2WordsHelp[] = {
+      "Shows Quake II's scoreboard; nothing in another game.",
+      "Opens Quake II's inventory; nothing in another game.",
+      "Closes Quake II's inventory; nothing in another game.",
+      "Selects the next item in Quake II's inventory; nothing in another game.",
+      "Selects the item before in Quake II's inventory; nothing in another game.",
+      "Selects the next weapon in Quake II's inventory; nothing in another game.",
+      "Selects the weapon before in Quake II's inventory; nothing in another game.",
+      "Selects the next power-up in Quake II's inventory; nothing in another game.",
+      "Selects the power-up before in Quake II's inventory; nothing in another game.",
+      "Uses the selected item in Quake II's inventory; nothing in another game.",
+      "Drops the selected item in Quake II's inventory; nothing in another game.",
+      "Switches to the next weapon, in every game.",
+      "Switches to the weapon before, in every game.",
+  };
+  static_assert(std::size(kQ2WordsHelp) == std::size(kQ2Words));
+  for (size_t i = 0; i < std::size(kQ2Words); ++i) {
+    const char* word = kQ2Words[i];
     const std::string w(word);
-    const bool step = w == "weapnext" || w == "weapprev";
-    const char* what = w == "score" ? "scoreboard" : step ? "next or previous weapon" : "inventory";
-    con.add_command(word,
-                    step ? w + ": the " + (w == "weapnext" ? "next" : "previous") +
-                               " weapon in every game (Quake's impulse " +
-                               (w == "weapnext" ? "10" : "12") + ")"
-                         : w + ": Quake II's " + what + " (nothing in another game)",
-                    [&l, &r](Con& c, const Args& a) {
-                      const bool q2 = r.active ? r.q2 != nullptr : client::listen_is_q2(l);
-                      if (q2)
-                        send_game_command(l, r, a[0]);
-                      else if (a[0] == "weapnext" || a[0] == "weapprev")  // Quake's impulses
-                        c.insert(a[0] == "weapnext" ? "impulse 10\n" : "impulse 12\n");
-                    });
+    con.add_command(word, w + ": " + kQ2WordsHelp[i], [&l, &r](Con& c, const Args& a) {
+      const bool q2 = r.active ? r.q2 != nullptr : client::listen_is_q2(l);
+      if (q2)
+        send_game_command(l, r, a[0]);
+      else if (a[0] == "weapnext" || a[0] == "weapprev")  // Quake's impulses
+        c.insert(a[0] == "weapnext" ? "impulse 10\n" : "impulse 12\n");
+    });
   }
 }
 

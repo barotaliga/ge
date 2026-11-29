@@ -932,13 +932,14 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
   // sizeup and sizedown: viewsize ten more or ten less, held in its own range (the default
   // configs bind them to = and -).
   for (const auto& [word, step] : {std::pair<const char*, int>{"sizeup", 10}, {"sizedown", -10}})
-    con.add_command(word, std::string(word) + ": viewsize " + (step > 0 ? "up" : "down") + " by 10",
-                    [step](ge::console::Console& c, const ge::console::Args&) {
-                      if (const ge::console::Cvar* v = c.cvars().find("viewsize"))
-                        c.cvars().set("viewsize",
-                                      std::to_string(static_cast<int>(v->number) + step),
-                                      ge::console::Source::local);
-                    });
+    con.add_command(
+        word,
+        std::string(word) + ": Makes the view " + (step > 0 ? "bigger" : "smaller") + " by 10.",
+        [step](ge::console::Console& c, const ge::console::Args&) {
+          if (const ge::console::Cvar* v = c.cvars().find("viewsize"))
+            c.cvars().set("viewsize", std::to_string(static_cast<int>(v->number) + step),
+                          ge::console::Source::local);
+        });
   con.cvars().bind(
       {.name = "hud_sbar",
        .fallback = "1",

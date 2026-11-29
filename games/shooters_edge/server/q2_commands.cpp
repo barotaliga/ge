@@ -454,21 +454,27 @@ void commands_cvars(Q2Server& s) {
                .values = "0: the usual spawn; 1: armed (the default, only in a lobby's warmup)"});
   // The match's teams (net/q2_match.hpp, with `dmflags` 64 or 128): names, looks, sizes, the
   // captain's pick, and the referee's password.
-  for (const auto& [name, fallback, help] :
-       {std::tuple{"g_team_a_name", "Hometeam", "The first team's name in a team match."},
-        std::tuple{"g_team_b_name", "Visitors", "The second team's name in a team match."},
+  for (const auto& [name, fallback, help, values] :
+       {std::tuple{"g_team_a_name", "Hometeam", "The first team's name in a team match.",
+                   "TEXT: that name (Hometeam the default)"},
+        std::tuple{"g_team_b_name", "Visitors", "The second team's name in a team match.",
+                   "TEXT: that name (Visitors the default)"},
         std::tuple{"g_team_a_skin", "male/grunt",
-                   "The look every player of the first team wears in a team match (model/skin)."},
+                   "The look every player of the first team wears in a team match.",
+                   "TEXT: a model and skin as model/skin (male/grunt the default)"},
         std::tuple{"g_team_b_skin", "female/athena",
-                   "The look every player of the second team wears in a team match (model/skin)."},
+                   "The look every player of the second team wears in a team match.",
+                   "TEXT: a model and skin as model/skin (female/athena the default)"},
         std::tuple{"g_admin_password", "",
-                   "The password a player gives in the game (referee or admin) to run the match "
-                   "without a vote; empty, nobody can."}})
+                   "The password a player gives in the game, as referee or admin, to run the "
+                   "match without a vote.",
+                   "\"\": nobody can (the default); TEXT: that password"}})
     s.cvars.add({.name = name,
                  .fallback = fallback,
                  .flags = con::kServer,
                  .help = help,
-                 .kind = con::CvarKind::text});
+                 .kind = con::CvarKind::text,
+                 .values = values});
   s.cvars.add({.name = "g_max_players_per_team",
                .fallback = "4",
                .flags = con::kServer,

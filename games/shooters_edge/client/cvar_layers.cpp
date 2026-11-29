@@ -589,7 +589,9 @@ void add_first(con::Console& c, const GameBindings& b) {
   c.add_command_synonym("vid_reload", "r_reload");      // the textures and models read again
   c.add_command_synonym("cl_demospeed", "demo_speed");  // a played demo's speed
   c.add_command(
-      "_cl_color", "_cl_color <shirt*16+pants>: both your colours as one number",
+      "_cl_color",
+      "_cl_color <shirt*16+pants>: Sets both your colours as one number, the shirt times 16 plus "
+      "the pants.",
       [](con::Console& k, const con::Args& a) {
         const auto colour = [&k](const char* name) {
           const con::Cvar* v = k.cvars().find(name);

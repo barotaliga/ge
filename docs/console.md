@@ -138,6 +138,10 @@ last `Related:` line names the settings and commands that go with it (`CvarSpec:
 words beside it, and `format_cfg` writes the same words as a cfg's comments, and `value_fits` is what a cfg check asks of each
 line. `words_fault` names what is wrong with a cvar's words; a game's test runs it over every
 cvar it has (Shooter's Edge's server: `classic_game_every_server_setting_explains_itself`).
+A command's help is how to type it, `: `, then one to three sentences ("bind <key> [<command>]:
+Makes a key run a command when you press it."); `command_fault` names what is wrong with one, and
+the same tests run it over every command (`every_builtin_command_explains_itself`). `make manual`
+lists every setting and command of every game, so it is where a whole count is taken.
 
 ### A cfg checked and tidied
 

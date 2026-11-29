@@ -567,23 +567,23 @@ class Console {
   bool held_by_team() const;
   int current_depth_ = 0;
   int wait_limit_ = 0, waits_in_row_ = 0;  // limit_waits
+  // UNDO's numbers: the step noting now, the last step and the running command's (below).
+  uint32_t open_id_ = 0, last_step_ = 0, current_step_ = 0;
   bool waiting_ = false;
-  std::function<double()> clock_;  // set_clock: the host's clock, when it has one
-  double wake_s_ = 0;              // a `sleep` holds the buffer until the host's time reaches it
   mutable bool expanded_team_ = false;  // the last expansion used a team macro
-  mutable uint64_t team_reads_ = 0;     // team values read, ever: a call's own reads carried out
+  bool current_team_ = false;           // the running line is held by a team macro limit
+  std::function<double()> clock_;       // set_clock: the host's clock, when it has one
+  double wake_s_ = 0;                // a `sleep` holds the buffer until the host's time reaches it
+  mutable uint64_t team_reads_ = 0;  // team values read, ever: a call's own reads carried out
   struct GameFunc {
     GameFn fn;
     bool team = false;
     std::string args, help;
   };
   std::map<std::string, GameFunc> game_funcs_;
-  bool current_team_ = false;  // the running line is held by a team macro limit
-  // UNDO: the steps kept each way, the one noting now, the last step's number and the running
-  // command's.
+  // UNDO: the steps kept each way and the one noting now.
   std::deque<UndoStep> undo_, redo_;
   UndoStep open_;
-  uint32_t open_id_ = 0, last_step_ = 0, current_step_ = 0;
   std::string current_line_;
 };
 

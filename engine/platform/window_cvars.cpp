@@ -154,9 +154,10 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                     .values = "\"\": the system's default (the default); NAME: that device, as "
                               "s_devices lists them; ?: the list"},
                    &w.sound_device);
-  con.add_command("s_devices", "list the sound devices s_device names",
+  con.add_command("s_devices", "s_devices: Lists the sound devices, by the names s_device takes.",
                   [](console::Console& c, const console::Args&) { list_sound_devices(c); });
-  con.add_command("vid_displays", "list the displays vid_display numbers",
+  con.add_command("vid_displays",
+                  "vid_displays: Lists the displays, by the numbers vid_display takes.",
                   [](console::Console& c, const console::Args&) {
                     const std::vector<Display> all = displays();
                     if (all.empty()) c.print("vid_displays: the desktop named no display");

@@ -642,7 +642,7 @@ void add_admin_commands(ge::console::Console& con, client::Listen& l, Remote& r)
     }
     return false;
   };
-  con.add_command("users", "users: the players on the server, with their user ids and aids",
+  con.add_command("users", "users: Lists the players on the server, with their user ids and aids.",
                   [&r, hosted](Con& c, const Args& a) {
                     if (r.active) {
                       client_command(r.end, "users");
@@ -651,14 +651,16 @@ void add_admin_commands(ge::console::Console& con, client::Listen& l, Remote& r)
                     if (!hosted(c, a))
                       c.print("users: you are not in a match. Start one with map, or connect.");
                   });
-  con.add_command("status", "status: the match you host: every player's id, ping, address and aids",
-                  [&r, hosted](Con& c, const Args& a) {
-                    if (hosted(c, a)) return;
-                    c.print(r.active ? "status: answers for the match you host; on a joined server "
-                                       "type users, or rcon <password> status"
-                                     : "status: you are not hosting a match");
-                  });
-  con.add_command("kick", "kick <id|name>: remove a player from the match you host",
+  con.add_command(
+      "status",
+      "status: Lists every player in the match you host, with their id, ping, address and aids.",
+      [&r, hosted](Con& c, const Args& a) {
+        if (hosted(c, a)) return;
+        c.print(r.active ? "status: answers for the match you host; on a joined server "
+                           "type users, or rcon <password> status"
+                         : "status: you are not hosting a match");
+      });
+  con.add_command("kick", "kick <id|name>: Removes a player from the match you host.",
                   [&r, hosted](Con& c, const Args& a) {
                     if (hosted(c, a)) return;
                     c.print(r.active ? "Only the server's owner kicks (rcon <password> kick <id>). "
@@ -668,8 +670,8 @@ void add_admin_commands(ge::console::Console& con, client::Listen& l, Remote& r)
   for (const char* word : {"snap", "snapall"})
     con.add_command(word,
                     std::string(word) == "snap"
-                        ? "snap <id|name>: ask a player in the match you host for a screenshot"
-                        : "snapall: ask every player in the match you host for a screenshot",
+                        ? "snap <id|name>: Asks a player in the match you host for a screenshot."
+                        : "snapall: Asks every player in the match you host for a screenshot.",
                     [&r, hosted](Con& c, const Args& a) {
                       if (hosted(c, a)) return;
                       c.print(r.active ? "Only the server's owner asks for screenshots (rcon "
@@ -681,9 +683,11 @@ void add_admin_commands(ge::console::Console& con, client::Listen& l, Remote& r)
     std::string usage = name;
     usage += " <id|name> on|off";
     if (k.share) usage += "|<share 0..1>";
-    usage += ": grant one player the ";
+    usage += ": Turns the ";
     usage += k.words;
-    usage += " on the match you host (alone: who has it)";
+    usage += " on or off for one player in the match you host";
+    if (k.share) usage += ", or sets its share";
+    usage += ". Alone, it lists who has it.";
     con.add_command(name, usage, [&r, hosted, name](Con& c, const Args& a) {
       if (hosted(c, a)) return;
       if (!r.active) {
@@ -702,7 +706,8 @@ void add_admin_commands(ge::console::Console& con, client::Listen& l, Remote& r)
   // it goes to that server; else to rcon_address, and the answers are said as they come.
   con.add_command(
       "rcon",
-      "rcon [<password>] <line>: a line for the console of the server joined or rcon_address",
+      "rcon [<password>] <line>: Sends a line to the console of the server you joined, or of "
+      "rcon_address.",
       [&r](Con& c, const Args& a) {
         const ge::console::Cvar* pw = c.cvars().find("rcon_password");
         const bool kept = pw != nullptr && !pw->value.empty();

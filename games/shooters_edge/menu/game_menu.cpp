@@ -117,50 +117,50 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
       toggle_page_ = page;
     };
   };
-  con.add_command("togglemenu", "togglemenu: the main menu open or closed (the Escape key)",
+  con.add_command("togglemenu", "togglemenu: Opens or closes the main menu. The same as Escape.",
                   opener("main"));
-  con.add_command("menu_main", "menu_main: the main menu opened at its root", opener("main"));
-  con.add_command("menu_options", "menu_options: the main menu opened at OPTIONS",
+  con.add_command("menu_main", "menu_main: Opens the main menu at its first page.", opener("main"));
+  con.add_command("menu_options", "menu_options: Opens the main menu at OPTIONS.",
                   opener("options"));
-  con.add_command("menu_quit", "menu_quit: the main menu opened at QUIT", opener("quit"));
-  con.add_command("menu_help", "menu_help: the main menu opened at HELP (the help pages)",
-                  opener("help"));
+  con.add_command("menu_quit", "menu_quit: Opens the main menu at QUIT.", opener("quit"));
+  con.add_command("menu_help", "menu_help: Opens the main menu at HELP.", opener("help"));
   // Quake's own words for the other pages (and Quake II's where they share one).
-  con.add_command("menu_singleplayer", "menu_singleplayer: the main menu opened at SINGLE PLAYER",
+  con.add_command("menu_singleplayer", "menu_singleplayer: Opens the main menu at SINGLE PLAYER.",
                   opener("single"));
-  con.add_command("menu_load", "menu_load: the main menu opened at LOAD", opener("load"));
-  con.add_command("menu_save", "menu_save: the main menu opened at SAVE", opener("save"));
-  con.add_command("menu_multiplayer", "menu_multiplayer: the main menu opened at MULTIPLAYER",
+  con.add_command("menu_load", "menu_load: Opens the main menu at LOAD.", opener("load"));
+  con.add_command("menu_save", "menu_save: Opens the main menu at SAVE.", opener("save"));
+  con.add_command("menu_multiplayer", "menu_multiplayer: Opens the main menu at MULTIPLAYER.",
                   opener("multi"));
   con.add_command(
       "menu_host",
-      "menu_host: the main menu opened at MULTIPLAYER > NEW GAME (Quake II: START SERVER)",
+      "menu_host: Opens the main menu at MULTIPLAYER, NEW GAME (START SERVER in Quake II).",
       opener("host"));
-  con.add_command("menu_setup", "menu_setup: the main menu opened at MULTIPLAYER > SETUP",
+  con.add_command("menu_setup", "menu_setup: Opens the main menu at MULTIPLAYER, SETUP.",
                   opener("setup"));
-  con.add_command("menu_keys", "menu_keys: the main menu opened at OPTIONS > CUSTOMIZE CONTROLS",
+  con.add_command("menu_keys", "menu_keys: Opens the main menu at OPTIONS, CUSTOMIZE CONTROLS.",
                   opener("controls"));
-  con.add_command("menu_video", "menu_video: the main menu opened at OPTIONS > VIDEO",
+  con.add_command("menu_video", "menu_video: Opens the main menu at OPTIONS, VIDEO.",
                   opener("video"));
-  con.add_command("menu_screenshots",
-                  "menu_screenshots: the main menu opened at OPTIONS > SCREENSHOTS (the "
-                  "screenshots F12 took)",
-                  opener("screenshots"));
-  con.add_command("menu_servers",
-                  "menu_servers: the main menu opened at MULTIPLAYER > JOIN A GAME (the server "
-                  "browser)",
-                  opener("servers"));
-  con.add_command("menu_demos",
-                  "menu_demos: the main menu opened at DEMOS (recordings anywhere on the machine)",
-                  opener("demos"));
-  con.add_command("menu_games",
-                  "menu_games: the main menu opened at SELECT GAME (the classic games and their "
-                  "installs)",
-                  opener("games"));
+  con.add_command(
+      "menu_screenshots",
+      "menu_screenshots: Opens the main menu at OPTIONS, SCREENSHOTS, the screenshots F12 took.",
+      opener("screenshots"));
+  con.add_command(
+      "menu_servers",
+      "menu_servers: Opens the main menu at MULTIPLAYER, JOIN A GAME, the server browser.",
+      opener("servers"));
+  con.add_command(
+      "menu_demos",
+      "menu_demos: Opens the main menu at DEMOS, the recordings anywhere on this computer.",
+      opener("demos"));
+  con.add_command(
+      "menu_games",
+      "menu_games: Opens the main menu at SELECT GAME, the classic games and their installs.",
+      opener("games"));
   // pushmenu <name>: a page by its name, ours or Quake II's; popmenu one page back; forcemenuoff
   // every page closed.
   con.add_command(
-      "pushmenu", "pushmenu <page>: the main menu opened at that page",
+      "pushmenu", "pushmenu <page>: Opens the main menu at that page.",
       [this](Con& c, const CArgs& a) {
         if (a.size() < 2) {
           c.print("Usage: " + a[0] + " <menu>");
@@ -183,9 +183,10 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
         toggle_open_ = true;
         toggle_page_ = page;
       });
-  con.add_command("popmenu", "popmenu: the main menu one page back (closed from its root)",
+  con.add_command("popmenu",
+                  "popmenu: Goes back one page in the main menu, closing it from its first page.",
                   [this](Con&, const CArgs&) { pending_ = 1; });
-  con.add_command("forcemenuoff", "forcemenuoff: the main menu closed, whatever page is up",
+  con.add_command("forcemenuoff", "forcemenuoff: Closes the main menu, whatever page is up.",
                   [this](Con&, const CArgs&) { pending_ = 2; });
   servers_.add_cvars(con);
   demos_.add_cvars(con);

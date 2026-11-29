@@ -78,144 +78,161 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
   v.bind({.name = "con_height",
           .fallback = "0.5",
           .flags = kArchive,
-          .help = "the share of the screen the console covers when down",
+          .help = "How much of the screen the console covers when it is down.",
           .min = 0.1,
-          .max = 1},
+          .max = 1,
+          .values = "0.1..1: that share of the screen (0.5 the default)"},
          &height_);
   v.bind({.name = "con_speed",
           .fallback = "3",
           .flags = kArchive,
-          .help = "how fast the console slides, screens a second (0: at once)",
+          .help = "How fast the console slides down and up, in screens a second.",
           .min = 0,
-          .max = 100},
+          .max = 100,
+          .values = "0: at once; 0..100: that many screens a second (3 the default)"},
          &speed_);
   v.bind({.name = "con_lines",
           .fallback = "1024",
           .flags = kArchive,
-          .help = "the lines of scrollback kept",
+          .help = "How many lines of scrollback the console keeps.",
           .kind = CvarKind::integer,
           .min = 64,
-          .max = 65536},
+          .max = 65536,
+          .values = "64..65536: that many lines (1024 the default)"},
          &keep_);
-  v.bind(
-      {.name = "con_notify",
-       .fallback = "1",
-       .flags = kArchive,
-       .help = "whether the newest lines show at the top of the screen while the console is closed",
-       .kind = CvarKind::boolean},
-      &notify_on_);
+  v.bind({.name = "con_notify",
+          .fallback = "1",
+          .flags = kArchive,
+          .help = "Whether the newest console lines show at the top of the screen while the "
+                  "console is closed.",
+          .kind = CvarKind::boolean,
+          .values = "0: not shown; 1: shown (the default)"},
+         &notify_on_);
   v.bind({.name = "con_clearnotify",
           .fallback = "1",
           .flags = kArchive,
-          .help = "whether opening or closing the console lets the notify lines so far go",
-          .kind = CvarKind::boolean},
+          .help = "Whether opening or closing the console clears the lines shown at the top of the "
+                  "screen.",
+          .kind = CvarKind::boolean,
+          .values = "0: they stay; 1: they go (the default)"},
          &clear_notify_);
   v.bind({.name = "con_notify_lines",
           .fallback = "4",
           .flags = kArchive,
-          .help = "the newest lines shown at the top while the console is up (0: none)",
+          .help = "How many of the newest lines show at the top of the screen while the console is "
+                  "closed.",
           .kind = CvarKind::integer,
           .min = 0,
-          .max = 32},
+          .max = 32,
+          .values = "0: none; 1..32: that many (4 the default)"},
          &notify_lines_);
   v.bind({.name = "con_notify_time",
           .fallback = "4",
           .flags = kArchive,
-          .help = "how long a notify line stays, s",
+          .help = "How long a line stays at the top of the screen, in seconds.",
           .min = 0,
-          .max = 60},
+          .max = 60,
+          .values = "0..60: that many seconds (4 the default)"},
          &notify_time_);
   v.bind({.name = "con_chat",
           .fallback = "0",
-          .help = "what a line typed without a / is: a command, or said",
+          .help = "What a line typed in the console without a / is: a command, or something said.",
           .kind = CvarKind::integer,
           .min = 0,
           .max = 3,
-          .values = "0: a command (the default); 1: said to everyone (a multiplayer game sets "
-                    "it); 2: a command when its first word is a command, alias or setting, else "
-                    "said; 3: said to the team"},
+          .values = "0: a command (the default); 1: said to everyone (a multiplayer game sets it); "
+                    "2: a command when its first word is a command, alias or setting, else said; "
+                    "3: said to the team"},
          &chat_default_);
   v.bind({.name = "con_suggest",
           .fallback = "8",
           .flags = kArchive,
-          .help = "the suggestions listed under the input line while a command is typed (0: none)",
+          .help = "How many suggestions are listed under the input line while you type a command.",
           .kind = CvarKind::integer,
           .min = 0,
-          .max = 32},
+          .max = 32,
+          .values = "0: none; 1..32: up to that many (8 the default)"},
          &suggest_);
   v.bind({.name = "con_bgtop",
           .fallback = "10141c",
           .flags = kArchive,
-          .help = "the panel's colour at its top, rrggbb",
-          .kind = CvarKind::text},
+          .help = "The colour of the console's panel at its top, as rrggbb.",
+          .kind = CvarKind::text,
+          .values = "TEXT: that colour (10141c the default)"},
          &bg_top_);
-  v.bind({.name = "con_bgbottom",
-          .fallback = "10141c",
-          .flags = kArchive,
-          .help = "the panel's colour at its bottom, rrggbb (con_bgtop's: a flat fill)",
-          .kind = CvarKind::text},
-         &bg_bottom_);
+  v.bind(
+      {.name = "con_bgbottom",
+       .fallback = "10141c",
+       .flags = kArchive,
+       .help = "The colour of the console's panel at its bottom, as rrggbb.",
+       .kind = CvarKind::text,
+       .values = "TEXT: that colour, the same as con_bgtop's for a flat fill (10141c the default)"},
+      &bg_bottom_);
   v.bind({.name = "con_bgalpha",
           .fallback = "0.85",
           .flags = kArchive,
-          .help = "how much of the game the panel hides, 0 (none) to 1 (all)",
+          .help = "How much of the game the console's panel hides.",
           .min = 0,
-          .max = 1},
+          .max = 1,
+          .values = "0..1: from none at 0 to all at 1 (0.85 the default)"},
          &bg_alpha_);
   v.bind({.name = "con_bgimage",
           .fallback = "",
           .flags = kArchive,
-          .help = "a picture drawn over the gradient, a path in the game's files (\"\": none)",
-          .kind = CvarKind::text},
+          .help = "A picture drawn over the console's gradient, a path in the game's files.",
+          .kind = CvarKind::text,
+          .values = "\"\": none (the default); TEXT: that picture"},
          &bg_image_);
   v.bind({.name = "con_font",
           .fallback = "mono",
           .flags = kArchive,
-          .help = "the charset the console writes in: terminal, matrix, segment, mono, typewriter, "
-                  "square, stencil, gothic, rounded or marker (\"\": the UI font)",
-          .kind = CvarKind::text},
+          .help = "The charset the console writes in.",
+          .kind = CvarKind::text,
+          .values = "\"\": the menus' font; terminal, matrix, segment, mono, typewriter, square, "
+                    "stencil, gothic, rounded, marker: that charset (mono the default)"},
          &font_);
   v.bind({.name = "con_scale",
           .fallback = "0",
           .flags = kArchive,
-          .help = "how large the console's text is",
+          .help = "How large the console's text is.",
           .min = 0,
           .max = 4,
-          .values = "0: its own size (the default); 0.5..4: that many times it"},
+          .values = "0: its own size (the default); 0..4: that many times it"},
          &scale_);
   v.bind({.name = "con_clock",
           .fallback = "0",
           .flags = kArchive,
-          .help = "whether the console shows the time of day in its corner",
+          .help = "Whether the console shows the time of day in its corner.",
           .kind = CvarKind::boolean,
           .values = "0: no clock (the default); 1: the local hours and minutes"},
          &clock_on_);
   v.bind({.name = "con_history",
           .fallback = "128",
           .flags = kArchive,
-          .help = "how many typed lines Up and Down walk back through",
+          .help = "How many typed lines Up and Down walk back through.",
           .kind = CvarKind::integer,
           .min = 0,
           .max = 4096,
-          .values = "0: only the last line, none kept across runs; 1..4096: that many, the "
-                    "oldest dropped first, kept across runs (128 the default)"},
+          .values = "0: only the last line, none kept across runs; 1..4096: that many, the oldest "
+                    "dropped first, kept across runs (128 the default)"},
          &history_max_);
   v.bind({.name = "con_scroll",
           .fallback = "0",
           .flags = kArchive,
-          .help = "what brings the console back to its newest lines once scrolled back",
+          .help = "What brings the console back to its newest lines once you scrolled back.",
           .kind = CvarKind::integer,
           .min = 0,
           .max = 3,
-          .values = "0: only Page Down or a line typed and run (the default); 1: a new line; 2: "
-                    "a key typed; 3: both"},
+          .values = "0: only Page Down or a line typed and run (the default); 1: a new line; 2: a "
+                    "key typed; 3: both"},
          &scroll_back_);
   if (v.find("name") == nullptr) {
     v.add({.name = "name",
            .fallback = "player",
            .flags = kArchive | kUserInfo,
-           .help = "the name others see",
-           .kind = CvarKind::text});
+           .help = "The name others see.",
+           .kind = CvarKind::text,
+           .values = "TEXT: that name (player the default)"});
   }
 
   // The key under the tilde opens and closes it, in the game and in the console itself, and so
@@ -227,16 +244,15 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
 
   c.set_sink([this](std::string_view line) { add(LineKind::output, line); });
   c.set_typist([this](std::string_view line) { type_line(line); });
-  c.add_command("toggleconsole", "toggleconsole: the console up or down",
+  c.add_command("toggleconsole", "toggleconsole: Opens or closes the console.",
                 [this](Console&, const Args&) { toggle(); });
-  c.add_command("clear", "clear: empty the console's scrollback",
-                [this](Console&, const Args&) { clear(); });
-  c.add_command("clearnotify", "clearnotify: the lines at the top of the screen taken away",
+  c.add_command("clear", "clear: Empties the console.", [this](Console&, const Args&) { clear(); });
+  c.add_command("clearnotify", "clearnotify: Takes the messages at the top of the screen away.",
                 [this](Console&, const Args&) { clear_notify(); });
   c.add_command(
       "remotemode",
-      "remotemode [address [password]]: lines typed go to a server's console (rcon); again to "
-      "stop",
+      "remotemode [address [password]]: Sends what you type to a server's console (rcon); typed "
+      "again, it stops.",
       [this](Console& con, const Args& a) {
         if (remote_ && a.size() < 2) {
           remote_ = false;
@@ -259,7 +275,7 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
         remote_ = true;
         con.print("Remote mode on: what you type goes to the server. Type remotemode to stop.");
       });
-  c.add_command("condump", "condump [name]: the console's lines written to a text file",
+  c.add_command("condump", "condump [name]: Writes the console's lines to a text file.",
                 [this](Console& con, const Args& a) {
                   const std::string name = a.size() > 1 ? a[1] : "condump";
                   std::string why;

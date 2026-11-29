@@ -45,8 +45,8 @@ void add_dedicated_commands(ge::console::Console& con, const DedicatedHost& host
   const std::string here = "127.0.0.1:" + std::to_string(host.port);
   con.add_command(
       "hostdedicated",
-      "hostdedicated <map> [<setting> <value>]...: start this game's own server program on this "
-      "machine with those rules, and join it",
+      "hostdedicated <map> [<setting> <value>]...: Starts this game's own server program on this "
+      "machine with those settings, and joins it.",
       [host, here](ge::console::Console& c, const ge::console::Args& a) {
         if (a.size() < 2 || a.size() % 2 != 0) {
           c.print("Name a map, then each rule and its value.");
@@ -79,7 +79,7 @@ void add_dedicated_commands(ge::console::Console& con, const DedicatedHost& host
         c.insert("connect " + here + "\n");
       });
   con.add_command(
-      "stopdedicated", "stopdedicated: stop the server this machine started from the host page",
+      "stopdedicated", "stopdedicated: Stops the server this computer started from the host page.",
       [host](ge::console::Console& c, const ge::console::Args&) {
         gs::Hosted h;
         if (!gs::hosted_read(gs::hosted_path(host.state, host.port), h) || !gs::hosted_alive(h)) {

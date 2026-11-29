@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "console/console.hpp"
 #include "console/words.hpp"
 
 namespace con = ge::console;
@@ -152,6 +153,29 @@ TEST(a_name_alone_answers_its_value_help_and_values) {
                              "unbind") == std::vector<std::string>{"bind <key> [command]", "",
                                                                    "Ties a key to a command.", "",
                                                                    "Related: unbind"}));
+  CHECK(con::command_answer("-attack", "+attack: Fires while held.")[0] == "+attack");
   CHECK((con::command_answer("quit", "Leaves the game.", "0: now; 1: later", "1") ==
          std::vector<std::string>{"quit", "", "Leaves the game.", "", "  0: now", "> 1: later"}));
+}
+
+TEST(command_fault_names_what_is_wrong_with_a_commands_help) {
+  CHECK(con::command_fault("bind", "bind <key> [command]: Ties a key to a command.").empty());
+  CHECK(con::command_fault("-attack", "+attack: Fires while held.").empty());
+  CHECK(con::command_fault("quit", "").find("no help") == 0);
+  CHECK(con::command_fault("quit", "Leaves the game.").find("how to type it") != std::string::npos);
+  CHECK(con::command_fault("quit", "quit: leaves the game.").find("capital") != std::string::npos);
+  CHECK(con::command_fault("quit", "quit: Leaves the game").find("full stop") != std::string::npos);
+  CHECK(con::command_fault("quit", "quit: One. Two. Three. Four.").find("three") !=
+        std::string::npos);
+}
+
+TEST(every_builtin_command_explains_itself) {
+  con::Console c{false};
+  int count = 0;
+  for (const auto& [name, cmd] : c.commands()) {
+    const std::string fault = con::command_fault(name, cmd.help);
+    CHECK_MSG(fault.empty(), std::string(name).append(": ").append(fault));
+    count++;
+  }
+  CHECK(count > 20);
 }

@@ -95,8 +95,8 @@ bool save_settings(ge::console::Console& con, const std::filesystem::path& serie
 void add_save_global_command(ge::console::Console& con,
                              const std::vector<std::filesystem::path>& series) {
   con.add_command("cfg_save_global",
-                  "cfg_save_global: write the settings to your own config, the one every copy of "
-                  "the game reads, even when this copy keeps its own beside it",
+                  "cfg_save_global: Saves your settings to your own config, the one every copy of "
+                  "the game reads. It does so even when this copy keeps a config of its own.",
                   [&series](ge::console::Console& c, const ge::console::Args&) {
                     if (series.empty()) {
                       c.print("There is no folder of your own to save the settings in.");
@@ -150,23 +150,25 @@ void add_user_info_cvars(ge::console::Console& con, UserInfo& info) {
   }
   ge::console::CvarLayer shell(con.cvars(), kLayerShell);  // client/cvar_layers.hpp
   // Quake's one word for both colours: `color 4` dresses you all in one, `color 4 12` apart.
-  con.add_command(
-      "color", "color <shirt> [pants]: your colours, 0..13 each (one for both); color: shows them",
-      [&info](ge::console::Console& c, const ge::console::Args& a) {
-        if (a.size() < 2) {
-          c.print("Your shirt is colour " + std::to_string(info.top) + " and your pants colour " +
-                  std::to_string(info.bottom) + ".");
-          c.print("To change them: color <shirt> [pants], each 0 to 13.");
-          return;
-        }
-        // Each value as Quake keeps it: its low four bits, past 13 held at 13 (16 is 0, 15 is 13).
-        const auto colour = [](const std::string& text) {
-          return std::to_string(std::min(std::atoi(text.c_str()) & 15, 13));
-        };
-        c.cvars().set("topcolor", colour(a[1]), ge::console::Source::local);
-        c.cvars().set("bottomcolor", colour(a.size() >= 3 ? a[2] : a[1]),
-                      ge::console::Source::local);
-      });
+  con.add_command("color",
+                  "color <shirt> [pants]: Sets your shirt and pants colours, 0 to 13 each; one "
+                  "number sets both. Alone, it shows them.",
+                  [&info](ge::console::Console& c, const ge::console::Args& a) {
+                    if (a.size() < 2) {
+                      c.print("Your shirt is colour " + std::to_string(info.top) +
+                              " and your pants colour " + std::to_string(info.bottom) + ".");
+                      c.print("To change them: color <shirt> [pants], each 0 to 13.");
+                      return;
+                    }
+                    // Each value as Quake keeps it: its low four bits, past 13 held at 13 (16 is 0,
+                    // 15 is 13).
+                    const auto colour = [](const std::string& text) {
+                      return std::to_string(std::min(std::atoi(text.c_str()) & 15, 13));
+                    };
+                    c.cvars().set("topcolor", colour(a[1]), ge::console::Source::local);
+                    c.cvars().set("bottomcolor", colour(a.size() >= 3 ? a[2] : a[1]),
+                                  ge::console::Source::local);
+                  });
   for (const auto& [name, field, what] :
        {std::tuple{"topcolor", &info.top,
                    "Your shirt's colour, which a team game sets to the team's."},

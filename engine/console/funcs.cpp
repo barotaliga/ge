@@ -458,7 +458,8 @@ void register_func_commands(Console& con) {
       },
       MacroKind::team, "key", "1 while the key is held down (key_down('mouse1')), else 0.");
   con.add_command(
-      "func", "func <name>(<a>, <b>) { <commands> }: a command that answers what return gives",
+      "func",
+      "func <name>(<a>, <b>) { <commands> }: Makes a command that answers a value with return.",
       [](Console& c, const Args& a) {
         if (a.size() == 1) {
           for (const auto& [n, f] : c.funcs())
@@ -484,7 +485,7 @@ void register_func_commands(Console& con) {
       },
       kNoExpand);
   con.add_command(
-      "cond", "cond <name> <expression>: a named test, true or false, for if and bindif",
+      "cond", "cond <name> <expression>: Names a test, true or false, for if and bindif to use.",
       [](Console& c, const Args& a) {
         if (a.size() < 3) {
           c.error("cond needs a name and an expression", "usage: cond <name> <expression>");
@@ -498,17 +499,19 @@ void register_func_commands(Console& con) {
         if (!c.define_func(a[1], std::move(f), why)) c.error(why, "pick another name");
       },
       kNoExpand);
+  con.add_command("unfunc", "unfunc <name>: Takes a function or a condition away.",
+                  [](Console& c, const Args& a) {
+                    if (!c.remove_func(a[1]))
+                      c.error("there is no function '" + lower(a[1]) + "'",
+                              "type funcs to list them");
+                  });
   con.add_command(
-      "unfunc", "unfunc <name>: remove a function or a condition", [](Console& c, const Args& a) {
-        if (!c.remove_func(a[1]))
-          c.error("there is no function '" + lower(a[1]) + "'", "type funcs to list them");
+      "funcs", "funcs: Lists every function and condition.", [](Console& c, const Args&) {
+        for (const auto& [n, f] : c.funcs())
+          c.print((f.cond ? "cond " : "func ") + signature(n, f) + (f.cond ? " : " + f.body : ""));
+        c.print(std::to_string(c.funcs().size()) + " functions");
       });
-  con.add_command("funcs", "funcs: every function and condition", [](Console& c, const Args&) {
-    for (const auto& [n, f] : c.funcs())
-      c.print((f.cond ? "cond " : "func ") + signature(n, f) + (f.cond ? " : " + f.body : ""));
-    c.print(std::to_string(c.funcs().size()) + " functions");
-  });
-  con.add_command("return", "return [<expression>]: end a function, answering the value",
+  con.add_command("return", "return [<expression>]: Ends a function, answering the value.",
                   [](Console& c, const Args& a) {
                     std::string value;
                     if (a.size() > 1) {
@@ -526,7 +529,9 @@ void register_func_commands(Console& con) {
                               "write it inside func name() { }");
                   });
   con.add_command(
-      "var", "var <name> <value> | var <name> = <expression>: a value a script keeps",
+      "var",
+      "var <name> <value> | var <name> = <expression>: Keeps a value for a script, as written or "
+      "from an expression.",
       [](Console& c, const Args& a) {
         if (a.size() == 1) {
           c.run_now("vars", a.source);
@@ -555,12 +560,13 @@ void register_func_commands(Console& con) {
         std::string why;
         if (!c.set_var(a[1], value, why)) c.error(why, "pick another name");
       });
-  con.add_command("unvar", "unvar <name>: forget a variable", [](Console& c, const Args& a) {
+  con.add_command("unvar", "unvar <name>: Forgets a variable.", [](Console& c, const Args& a) {
     if (!c.remove_var(a[1]))
       c.error("there is no variable '" + lower(a[1]) + "'", "type vars to list them");
   });
   con.add_command(
-      "vars", "vars: every variable, the running function's first", [](Console& c, const Args&) {
+      "vars", "vars: Lists every variable, the running function's first.",
+      [](Console& c, const Args&) {
         size_t n = 0;
         if (const auto* mine = c.call_vars())
           for (const auto& [k, v] : *mine) {

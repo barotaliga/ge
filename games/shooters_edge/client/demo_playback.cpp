@@ -370,8 +370,8 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                                   "changing only when someone has more"},
                        &p.hightrack);
   console.add_command("autotrack",
-                      "autotrack: a multiview demo's view follows the hottest player, "
-                      "or no longer",
+                      "autotrack: Makes a multiview demo's view follow whichever player is "
+                      "busiest; typed again, it stops.",
                       [&p](ge::console::Console& c, const ge::console::Args&) {
                         c.cvars().set("cam_autotrack", p.autotrack != 0 ? "0" : "1",
                                       ge::console::Source::code);
@@ -675,14 +675,15 @@ std::vector<std::string> highlight_lines(const DemoPlayback& p, bool all) {
 
 void add_demo_commands(ge::console::Console& console, std::string& ask, bool& paced) {
   using Con = ge::console::Console;
-  console.add_command("timedemo", "timedemo <demo>: play a demo flat out and report its fps",
+  console.add_command("timedemo",
+                      "timedemo <demo>: Plays a demo as fast as it can and reports the frame rate.",
                       [&ask](Con& c, const ge::console::Args& a) {
                         if (a.size() < 2)
                           c.print("timedemo: name a demo (timedemo demo1)");
                         else
                           ask = expand_home(a[1]);
                       });
-  console.add_command("playdemo", "playdemo <demo>: play a demo at its own pace",
+  console.add_command("playdemo", "playdemo <demo>: Plays a demo at its own pace.",
                       [&ask, &paced](Con& c, const ge::console::Args& a) {
                         if (a.size() < 2) {
                           c.print("playdemo: name a demo (playdemo demo1, playdemo match.mvd)");

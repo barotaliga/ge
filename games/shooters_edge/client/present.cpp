@@ -84,7 +84,8 @@ void add_view_camera_cvars(ge::console::Cvars& c, ge::camera::CameraCvars& out) 
           .fallback = "0",
           .flags = ge::console::kArchive,
           .help = "Whether your head carries the weapon's bob as well as its own.",
-          .kind = ge::console::CvarKind::boolean},
+          .kind = ge::console::CvarKind::boolean,
+          .values = "0: only its own (the default); 1: the weapon's too"},
          &out.bobhead);
 }
 

@@ -197,7 +197,7 @@ std::string cvar_list_line(const Cvars& cvars, const Cvar& v) {
 
 void register_builtin_commands(Console& con) {
   con.add_command(
-      "echo", "echo <words>: print them, one blank between each",
+      "echo", "echo <words>: Prints the words with one space between each.",
       [](Console& c, const Args& a) {
         std::string line;
         for (size_t i = 1; i < a.size(); ++i) line += (i > 1 ? " " : "") + a[i];
@@ -205,13 +205,16 @@ void register_builtin_commands(Console& con) {
       },
       kStuffable);
   con.add_command(
-      "set", "set <name> <value>: set a cvar, creating it if no game reads it",
+      "set", "set <name> <value>: Sets a setting, making it when no game has one by that name.",
       [](Console& c, const Args& a) { set_cmd(c, a, 0, "set"); }, kStuffable);
-  con.add_command("seta", "seta <name> <value>: set a cvar and archive it (cfg_save writes it)",
+  con.add_command("seta",
+                  "seta <name> <value>: Sets a setting and keeps it in the config cfg_save writes.",
                   [](Console& c, const Args& a) { set_cmd(c, a, kArchive, "seta"); });
-  con.add_command("setinfo", "setinfo [<key> <value>]: a key of this player's user info",
+  con.add_command("setinfo",
+                  "setinfo [<key> <value>]: Prints your user info, or sets one of its keys.",
                   [](Console& c, const Args& a) { info_cmd(c, a, kUserInfo, kArchive); });
-  con.add_command("serverinfo", "serverinfo [<key> <value>]: a key of the server's info",
+  con.add_command("serverinfo",
+                  "serverinfo [<key> <value>]: Prints the server's info, or sets one of its keys.",
                   [](Console& c, const Args& a) {
                     if (a.size() > 1 && !c.cvars().is_server()) {
                       c.error("serverinfo is set on the server", "put it in the server's cfg");
@@ -220,8 +223,8 @@ void register_builtin_commands(Console& con) {
                     info_cmd(c, a, kServerInfo, kServer);
                   });
   con.add_command("unset",
-                  "unset <name>: a setting made by set taken away; unset <game>:<name>: that "
-                  "game's own value taken away, the common one used",
+                  "unset <name>: Takes away a setting made by set. With a game's name in front, it "
+                  "takes away that game's own value and the common one is used.",
                   [](Console& c, const Args& a) {
                     std::string scope, base;
                     if (!c.cvars().split_scoped(a[1], scope, base)) {
@@ -235,7 +238,7 @@ void register_builtin_commands(Console& con) {
                     if (!c.cvars().unset_scoped(scope, base))
                       c.print(scope + " has no value of its own for " + base);
                   });
-  con.add_command("reset", "reset <name>: a cvar back to its default",
+  con.add_command("reset", "reset <name>: Puts a setting back to its default.",
                   [](Console& c, const Args& a) {
                     Cvar* v = c.cvars().find(a[1]);
                     if (v == nullptr) {
@@ -246,7 +249,8 @@ void register_builtin_commands(Console& con) {
                     if (!why.empty()) c.error(why, "");
                   });
   con.add_command("cvarlist",
-                  "cvarlist [<prefix>]: every cvar, its value, flags (AUSVCLR*) and help",
+                  "cvarlist [<prefix>]: Lists every setting, its value, its flags and what it "
+                  "does, or those starting with the prefix.",
                   [](Console& c, const Args& a) {
                     const std::string p = lower(a[1]);
                     int n = 0;
@@ -257,7 +261,9 @@ void register_builtin_commands(Console& con) {
                     }
                     c.print(std::to_string(n) + " cvars");
                   });
-  con.add_command("cmdlist", "cmdlist [<prefix>]: every command and what it does",
+  con.add_command("cmdlist",
+                  "cmdlist [<prefix>]: Lists every command and what it does, or those starting "
+                  "with the prefix.",
                   [](Console& c, const Args& a) {
                     const std::string p = lower(a[1]);
                     int n = 0;
@@ -268,30 +274,35 @@ void register_builtin_commands(Console& con) {
                     }
                     c.print(std::to_string(n) + " commands");
                   });
-  con.add_command("aliaslist", "aliaslist: every alias and its body", [](Console& c, const Args&) {
-    for (const auto& [n, al] : c.aliases())
-      c.print(n + (al.temp ? " (temp)" : "") + " : " + al.body);
-  });
+  con.add_command("aliaslist", "aliaslist: Lists every alias and what it runs.",
+                  [](Console& c, const Args&) {
+                    for (const auto& [n, al] : c.aliases())
+                      c.print(n + (al.temp ? " (temp)" : "") + " : " + al.body);
+                  });
   con.add_command(
-      "alias", "alias <name> \"<commands>\": a new command made of others ($1..$9, $*)",
+      "alias",
+      "alias <name> \"<commands>\": Makes a new command out of others. $1 to $9 are the words "
+      "typed after it, $* all of them.",
       [](Console& c, const Args& a) { alias_cmd(c, a, false); }, kNoExpand);
   con.add_command(
-      "tempalias", "tempalias <name> \"<commands>\": an alias cfg_save does not keep",
+      "tempalias", "tempalias <name> \"<commands>\": Makes an alias that cfg_save does not keep.",
       [](Console& c, const Args& a) { alias_cmd(c, a, true); }, kNoExpand);
-  con.add_command("unalias", "unalias <name>: remove an alias", [](Console& c, const Args& a) {
+  con.add_command("unalias", "unalias <name>: Takes an alias away.", [](Console& c, const Args& a) {
     if (!c.remove_alias(a[1]))
       c.error("no alias '" + lower(a[1]) + "'", "type aliaslist to list them");
   });
-  con.add_command("unaliasall", "unaliasall: remove every alias",
+  con.add_command("unaliasall", "unaliasall: Takes away every alias.",
                   [](Console& c, const Args&) { c.clear_aliases(); });
-  con.add_command("exec", "exec <file>: run a cfg file's commands", [](Console& c, const Args& a) {
-    if (a.size() < 2) {
-      c.error("exec needs a file", "usage: exec <name>.cfg");
-      return;
-    }
-    c.exec_file(a[1], a.source, a.where);
-  });
-  con.add_command("cfg_load", "cfg_load [<file>]: exec a saved config (default config.cfg)",
+  con.add_command("exec", "exec <file>: Runs the commands in a config file.",
+                  [](Console& c, const Args& a) {
+                    if (a.size() < 2) {
+                      c.error("exec needs a file", "usage: exec <name>.cfg");
+                      return;
+                    }
+                    c.exec_file(a[1], a.source, a.where);
+                  });
+  con.add_command("cfg_load",
+                  "cfg_load [<file>]: Runs a saved config, config.cfg unless you name another.",
                   [](Console& c, const Args& a) {
                     c.exec_file(a.size() > 1 ? a[1] : std::string(kConfigFile), a.source, a.where);
                   });
@@ -326,11 +337,11 @@ void register_builtin_commands(Console& con) {
       });
   con.set_command_related("cfg_save", "exec");
   con.add_command(
-      "wait", "wait: the rest of the buffer runs on the next frame",
+      "wait", "wait: Runs the rest of the line on the next frame.",
       [](Console& c, const Args&) { c.wait(); }, kStuffable);
   con.add_command("meta",
-                  "meta <name> <level> \"<name> <value>; ...\" ...: a cvar whose levels set "
-                  "others",
+                  "meta <name> <level> \"<name> <value>; ...\" ...: Makes a setting whose levels "
+                  "set other settings.",
                   meta_cmd);
   // With no name, the game's help pages where it has them (`menu_help`: the classic games' F1).
   con.add_command("help",
