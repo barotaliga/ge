@@ -1686,6 +1686,9 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       if (p.mode == PilotMode::wait || p.mode == PilotMode::run_up || p.mode == PilotMode::jump ||
           p.mode == PilotMode::swim)
         p.mode = PilotMode::walk;
+      // (`board_free`) Onto a moving platform standing at its stop (no mover in the way): the walk
+      // the move proved, crack and all, is left to the keys.
+      if (p.set.board_free && boards_platform(g, l, a, b)) p.brink_free = true;
       // (`liplook`) Near lava or slime the look runs `lip_look_s` ahead at the run's speed: a
       // corner by the edge turned early, inside it, not overshot over the edge.
       float look = p.set.look;

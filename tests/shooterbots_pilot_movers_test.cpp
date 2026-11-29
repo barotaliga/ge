@@ -4,12 +4,13 @@
 // door lowered into the slime pit the bot jumps across) is not held by it, while a jump up past a
 // door standing over the take-off still is. A platform that rises is waited for clear of its
 // whole way; a ferry on the level is not. The route on or onto a mover is known (its floor unseen
-// by the guards that read the static world), but not while it is waited for. A lift parked up
-// over the pool floor it is boarded from is in a swimmer's way (`swim_waits`).
+// by the guards that read the static world), but not while it is waited for. A walk onto a moving
+// platform from off it boards it (`board_free`); a walk across its top, a jump, or a plat does not.
+// A lift parked up over the pool floor it is boarded from is in a swimmer's way (`swim_waits`).
 //
 // ge:summary Tests for the pilot's door check: sunk doors walked over and jumped from
 // ge:keywords test pilot door leaf sunk jump drop take-off leaf_in_way mover_in_way trap lift rises
-// ge:keywords route_on_mover ferry swim_waits pool swimmer parked-lift
+// ge:keywords route_on_mover ferry boards_platform board_free swim_waits pool swimmer parked-lift
 // ge:skill shooterbots testing
 #include "check.hpp"
 #include "shooterbots/pilot_movers.hpp"
@@ -83,6 +84,30 @@ TEST(the_route_on_or_onto_a_mover_is_known_and_a_wait_for_it_is_not) {
   p.route = {0, 1, 2};
   p.mode = sb::PilotMode::wait;  // waited for: the guards keep him on the ledge
   CHECK(!sb::route_on_mover(p));
+}
+
+TEST(a_walk_onto_a_moving_platform_from_off_it_boards_it_and_one_across_its_top_does_not) {
+  // boss1's train between its two stops over the lava, the ledge (node 0), its top (1, 2).
+  sb::NavGraph g;
+  g.nodes.resize(3);
+  g.nodes[1].mover = g.nodes[2].mover = 368;
+  sb::NavMover train;
+  train.ent = 368;
+  train.stops = {{-192, -2, 0}, {0, -2, 0}};
+  static const sb::BrushModel model{};
+  train.model = &model;
+  g.movers = {train};
+  sb::NavLink onto;
+  onto.kind = sb::NavKind::walk;
+  onto.mover = 368;
+  onto.stop = 1;
+  CHECK(pp::boards_platform(g, onto, 0, 1));
+  CHECK(!pp::boards_platform(g, onto, 1, 2));  // across its top
+  sb::NavLink jump = onto;
+  jump.kind = sb::NavKind::jump;
+  CHECK(!pp::boards_platform(g, jump, 0, 1));  // a jump is the gap's to guard
+  g.movers[0].stops.resize(1);                 // one stop: a plat, not a moving platform
+  CHECK(!pp::boards_platform(g, onto, 0, 1));
 }
 
 TEST(a_lift_parked_over_the_pool_floor_it_is_boarded_from_is_in_a_swimmers_way) {

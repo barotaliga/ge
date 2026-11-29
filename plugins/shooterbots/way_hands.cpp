@@ -4,7 +4,7 @@
 //
 // ge:summary The way through a map at the keys: dive, reach in, crawl, unwedge, touch, edge
 // ge:keywords way_dive way_reach_in way_touch unwedge way_edge crawl reach-in closing-floor zombie
-// ge:keywords way_link_in_box shut-box rim
+// ge:keywords way_link_in_box shut-box rim way_hold_on_mover way_ground_mover lift-middle
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_companion_test.cpp
 #include <algorithm>
@@ -334,6 +334,55 @@ bool way_edge(const MapNav& nav, const Fighter& f, const ge::shooterbots::BotVie
   cmd.forward = static_cast<int16_t>(-cmd.forward);
   cmd.side = static_cast<int16_t>(-cmd.side);
   cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~sh::kButtonJump);
+  return true;
+}
+
+int way_ground_mover(const ge::shooterbots::BotView& s, int me) {
+  const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
+  if ((e.flags & sh::kFlagOnGround) == 0) return -1;
+  const float feet = e.origin.z + sh::kPlayerMins.z;
+  for (size_t k = 1; k < s.sv.edicts.size(); k++) {
+    const sh::Edict& m = s.sv.edicts[k];
+    // (Quake II's rules leave the mirror's solid and movetype unset: a box is all there is.)
+    if (m.free || static_cast<int>(k) == me || m.modelindex <= 0) continue;
+    const sh::Vec3f lo = m.absmin, hi = m.absmax;
+    if (std::fabs(hi.z - feet) > kGroundMoverGap) continue;
+    if (e.origin.x + sh::kPlayerMaxs.x <= lo.x || e.origin.x + sh::kPlayerMins.x >= hi.x ||
+        e.origin.y + sh::kPlayerMaxs.y <= lo.y || e.origin.y + sh::kPlayerMins.y >= hi.y)
+      continue;
+    return static_cast<int>(k);
+  }
+  return -1;
+}
+
+bool way_on_moving(const ge::shooterbots::BotView& s, int me) {
+  const int k = way_ground_mover(s, me);
+  if (k < 0) return false;
+  const sh::Edict& m = s.sv.edicts[static_cast<size_t>(k)];
+  return m.velocity.x != 0 || m.velocity.y != 0 || m.velocity.z != 0;
+}
+
+bool way_hold_on_mover(const Fighter& f, const ge::shooterbots::BotView& s, int me,
+                       sh::MoveCmd& cmd) {
+  if (f.objective >= 0 || !way_on_moving(s, me)) return false;
+  const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
+  const sh::Edict& m = s.sv.edicts[static_cast<size_t>(way_ground_mover(s, me))];
+  const double dx = (m.absmin.x + m.absmax.x) * 0.5 - e.origin.x;
+  const double dy = (m.absmin.y + m.absmax.y) * 0.5 - e.origin.y;
+  const double len = std::sqrt(dx * dx + dy * dy);
+  cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~sh::kButtonJump);
+  cmd.up = 0;
+  if (len < kHoldMiddle) {
+    cmd.forward = 0;
+    cmd.side = 0;
+    return true;
+  }
+  // The keys under his view (`way_edge`'s wish turned back): forward along it, side to its right.
+  const double yaw = cmd.angles.y * (ge::core::kPi / 180.0);
+  const double c = ge::core::libm::cos(yaw), sn = ge::core::libm::sin(yaw);
+  const double ux = dx / len, uy = dy / len;
+  cmd.forward = static_cast<int16_t>(kHoldKey * (c * ux + sn * uy));
+  cmd.side = static_cast<int16_t>(kHoldKey * (sn * ux - c * uy));
   return true;
 }
 

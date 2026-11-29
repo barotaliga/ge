@@ -1,10 +1,13 @@
 // The pit's lip (plugins/shooterbots/way_hands.cpp, `way_edge`): a wish over the edge of a walkway
 // whose only landing is a floor no node stands on (space's shaft under its walkway, the killing
 // floor at its foot: no node there) is turned back; his own route down that way is let be, and a
-// wish along the walkway is left alone.
+// wish along the walkway is left alone. On a lift on its way with nothing to go to
+// (`way_hold_on_mover`), he is walked to its middle and held there; a goal of his own or the lift
+// at rest leaves his keys alone.
 //
 // ge:summary Tests the pit's lip: a step off onto a floor with no node braked, a route down let be
 // ge:keywords test way_edge pit-lip ledge fall landing nav_nearest space
+// ge:keywords way_hold_on_mover way_ground_mover lift-middle boss1
 // ge:skill shooterbots bots testing
 #include <memory>
 #include <string>
@@ -105,4 +108,38 @@ TEST(a_step_off_a_walkway_on_his_own_route_down_is_let_be) {
   CHECK_MSG(
       !turned && off.forward == 400,
       "his own route down off the walkway was braked at its edge (way_edge in way_hands.cpp)");
+}
+
+TEST(on_a_lift_on_its_way_with_nothing_to_go_to_he_is_held_at_its_middle) {
+  Shaft t;
+  // A lift under him (its top at his feet, its middle 60 units east), rising: no solid, no move
+  // type, no ground entity, as Quake II's rules leave the mirror; the box is all there is.
+  const int lift = t.bench.spawn_box({40, 0, 0}, {-100, -50, -8}, {100, 50, 0}, 0, 0);
+  t.bench.ent(lift).modelindex = 1;
+  t.bench.ent(lift).velocity = {0, 0, 75};
+  View v(t.bench.sv);
+  CHECK(sb::way_ground_mover(sb::BotView(v), 1) == lift);
+  CHECK(sb::way_on_moving(sb::BotView(v), 1));
+  sh::MoveCmd cmd{};
+  cmd.angles = {0, 0, 0};
+  cmd.forward = -400;  // roaming off it, west, and jumping
+  cmd.buttons = sh::kButtonJump;
+  CHECK_MSG(sb::way_hold_on_mover(*t.f, sb::BotView(v), 1, cmd),
+            "a player with no goal on a rising lift was not held on it (way_hold_on_mover in "
+            "way_hands.cpp)");
+  CHECK(cmd.forward > 0 && (cmd.buttons & sh::kButtonJump) == 0);  // east, to its middle
+  // At its middle: stood still.
+  t.bench.ent(1).origin = {40, 0, 24};
+  cmd = {};
+  cmd.forward = 400;
+  CHECK(sb::way_hold_on_mover(*t.f, sb::BotView(v), 1, cmd) && cmd.forward == 0);
+  // A goal of his own, or the lift at rest: his keys are his.
+  t.bench.ent(1).origin = {-20, 0, 24};
+  t.f->objective = 3;
+  cmd = {};
+  cmd.forward = -400;
+  CHECK(!sb::way_hold_on_mover(*t.f, sb::BotView(v), 1, cmd) && cmd.forward == -400);
+  t.f->objective = -1;
+  t.bench.ent(lift).velocity = {};
+  CHECK(!sb::way_hold_on_mover(*t.f, sb::BotView(v), 1, cmd) && cmd.forward == -400);
 }

@@ -133,6 +133,7 @@ bool enter(OnMap& m, const sv::RulesRunner& r, const sv::MapSpec& map, const Uni
     f.wet = &nav.wet;
     f.dry_pockets = false;                    // the way through leaves a pocket by its doors
     f.bot.pilot.pilot.set.under_plat = true;  // a raised lift is waited for out from under it
+    f.bot.pilot.pilot.set.board_free = true;  // the movers are in none of the guards' traces
     f.bot.pilot.pilot.set.swim_waits = opt.swim_waits;  // a parked lift waited for in the water
     // The way through keeps its own doors and buttons (way_through.hpp), not `locked`'s.
     f.features.set(sb::Feature::locked, false);
@@ -392,6 +393,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
           const sb::Pilot& bp = b.f.bot.pilot.pilot;
           if (!bp.climbing) unwedge(b.wedge, s, me, t, b.cmds[2], way_held(bp));
           if (way_edge(*m.nav, b.f, s, me, b.cmds[2])) um.edges++;
+          way_hold_on_mover(b.f, s, me, b.cmds[2]);
         }
         if (opt.beside && k > 0 && sb::party_give_way(s, me, people.humans, b.cmds[2]))
           um.helper_gave_way++;
