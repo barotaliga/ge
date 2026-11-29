@@ -363,7 +363,7 @@ bool open_map(const Game& g, const std::string& name, std::shared_ptr<cl::Loaded
     sv::QvmServerOptions so;
     so.seed = c.seed;
     so.loop.maxclients = qw_slots(c);
-    so.loop.max_edicts = 1024;
+    so.loop.max_edicts = endpoint_entities_max(c);
     so.loop.move.speedjump = speedjump;
     so.read_file = &read_game_file;
     so.files_ctx = const_cast<cl::SearchPath*>(&g.files);
@@ -377,7 +377,7 @@ bool open_map(const Game& g, const std::string& name, std::shared_ptr<cl::Loaded
     sv::QcServerOptions so;
     so.seed = c.seed;
     so.loop.maxclients = qw_slots(c);
-    so.loop.max_edicts = 1024;
+    so.loop.max_edicts = endpoint_entities_max(c);
     so.loop.move.speedjump = speedjump;
     std::unique_ptr<sv::QcServer> qc = sv::make_qc_server(*g.program, so, error);
     if (!qc) return false;

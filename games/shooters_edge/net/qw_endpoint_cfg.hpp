@@ -21,6 +21,8 @@ namespace shooters_edge::net {
 
 // The endpoint's rules, in the order `--explain` lists them.
 std::span<const ge::server::GameRule> endpoint_rules();
+// `sv_entities_max`: a map's entity capacity (512..2048; the default 1024), read at each load.
+int endpoint_entities_max(const ge::server::ServerConfig& c);
 bool is_endpoint_rule(const std::string& name);
 // The endpoint's own settings from the rules: false with `error` on a value out of range.
 bool endpoint_settings(const ge::server::ServerConfig& c, ServerConfig& cfg, std::string& error);
