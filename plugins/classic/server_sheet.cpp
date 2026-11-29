@@ -117,9 +117,10 @@ void qw_sheet_from_info(gs::SettingsSheet& sheet, const std::string& info) {
   sheet.whole = true;
   sheet.revision++;
   const auto put = [&sheet](SheetRow r) { gs::sheet_put(sheet, std::move(r)); };
-  const SheetHow change = match ? SheetHow::direct : SheetHow::fixed;
+  // The stock game's settings are the owner's, changed over the remote console by their own name.
+  const SheetHow change = match ? SheetHow::direct : SheetHow::admin;
   put(row("map", "Map", "", get("map"), "TEXT: the map's name",
-          match ? SheetHow::vote : SheetHow::fixed, match ? "votemap %v" : "",
+          match ? SheetHow::vote : SheetHow::admin, match ? "votemap %v" : "map %v",
           "The map being played."));
   if (match) {
     const std::string mode = get("mode");
@@ -186,16 +187,17 @@ void qw_sheet_from_info(gs::SettingsSheet& sheet, const std::string& info) {
           change, match ? "upplayers|downplayers" : ""));
   put(row("maxspectators", "Spectators", kGroupServer, get("maxspectators"),
           "0..32: that many spectators", change, match ? "upspecs|downspecs" : ""));
-  put(row("maxfps", "Packets a second", kGroupServer, get("maxfps"), "N: that many"));
-  put(row("watervis", "See through water", kGroupServer, or_zero(get("watervis")),
-          "0: no; 1: yes"));
-  put(row("hostname", "Name", kGroupServer, get("hostname"), "TEXT: the server's name"));
+  const SheetHow owner = match ? SheetHow::fixed : SheetHow::admin;
+  put(row("maxfps", "Packets a second", kGroupServer, get("maxfps"), "N: that many", owner));
+  put(row("watervis", "See through water", kGroupServer, or_zero(get("watervis")), "0: no; 1: yes",
+          owner));
+  put(row("hostname", "Name", kGroupServer, get("hostname"), "TEXT: the server's name", owner));
   put(row("*version", "Server", kGroupServer, get("*version"), "TEXT: its program"));
   if (match) put(row("ktxver", "Match mod", kGroupServer, get("ktxver"), "TEXT: its version"));
   for (const char* pm : {"pm_ktjump", "pm_bunnyspeedcap", "pm_slidefix", "pm_airstep", "pm_pground",
                          "pm_rampjump", "sv_safestrafe"})
     put(row(pm, gs::sheet_words_of(pm), kGroupMoves, or_zero(get(pm)), "0: off; N: on",
-            match && std::string_view(pm) == "pm_airstep" ? SheetHow::direct : SheetHow::fixed,
+            match && std::string_view(pm) == "pm_airstep" ? SheetHow::direct : owner,
             match && std::string_view(pm) == "pm_airstep" ? "airstep" : ""));
 }
 
@@ -305,8 +307,10 @@ void q2_sheet_from_info(gs::SettingsSheet& sheet,
   sheet.whole = true;
   sheet.revision++;
   const auto put = [&sheet](SheetRow r) { gs::sheet_put(sheet, std::move(r)); };
+  // The stock game's settings are the owner's, changed over the remote console by their own name.
+  const SheetHow owner = match ? SheetHow::fixed : SheetHow::admin;
   put(row("map", "Map", "", get("mapname"), "TEXT: the map's name",
-          match ? SheetHow::vote : SheetHow::fixed, match ? "vote map %v" : "",
+          match ? SheetHow::vote : SheetHow::admin, match ? "vote map %v" : "map %v",
           "The map being played."));
   if (match) {
     const std::string type = get("match_type");
@@ -331,14 +335,14 @@ void q2_sheet_from_info(gs::SettingsSheet& sheet,
     put(row("chat", "Chat in a match", kGroupRules, "", "players: players only; all: everyone",
             SheetHow::vote, "vote chat %v"));
   } else {
-    put(row("deathmatch", "Deathmatch", "", get("deathmatch"), "0: off; 1: on"));
+    put(row("deathmatch", "Deathmatch", "", get("deathmatch"), "0: off; 1: on", owner));
     put(row("timelimit", "Time limit", "", or_zero(get("timelimit")),
-            "0: no limit; 1..N: that many minutes"));
+            "0: no limit; 1..N: that many minutes", owner));
     put(row("fraglimit", "Frag limit", "", or_zero(get("fraglimit")),
-            "0: no limit; 1..N: that many frags"));
+            "0: no limit; 1..N: that many frags", owner));
   }
   put(row("maxclients", "Players", kGroupServer, get("maxclients"), "1..N: that many players"));
-  put(row("hostname", "Name", kGroupServer, get("hostname"), "TEXT: the server's name"));
+  put(row("hostname", "Name", kGroupServer, get("hostname"), "TEXT: the server's name", owner));
   put(row("version", "Server", kGroupServer, get("version"), "TEXT: its program"));
   put(row("gamename", "Game", kGroupServer, get("gamename"), "TEXT: the game running"));
   // The deathmatch flags a row a bit, as the stock game reads them.

@@ -59,8 +59,15 @@ Arguments are cvars set before the recipe (`+set recipe_server host:port`), read
   eye; `enthide` one number at a time, a screenshot after each, finds the one that draws it.
 - **A recorded demo of a joined server may not draw its world on playback** (the console stays
   down over the title): rejoin and look live rather than trusting the playback.
-- **The window needs a display.** On the Linux container use a lab instead; a recipe is for a
-  desktop (the Mac).
+- **The window runs in the container too**, under a virtual display with no sound device and the
+  debug build's leak report off: `SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 xvfb-run -a
+  -s "-screen 0 1280x800x24" scripts/run.sh <recipe> --preset=debug ...` (SDL's `offscreen` video
+  driver gives the GPU no surface). Read the page from `menu_list`'s text: a `screenshot` is
+  written some frames later, so it may show a later state than the line before it.
+- **A stock server is the owner's.** With no match mod a player has no word that changes a rule:
+  the page turns the owner's rows only with `rcon_password` set, over the remote console. A stock
+  QuakeWorld server may take only the hashed password (the window's `cl_crypt_rcon`, on by
+  default) and logs "Bad rcon" for the password sent as it is.
 
 ## Recipes kept here
 
@@ -68,3 +75,4 @@ Arguments are cvars set before the recipe (`+set recipe_server host:port`), read
 | --- | --- |
 | `recipes/server-settings.cfg` | OPTIONS ▸ SERVER SETTINGS on a joined server, read and pictured, nothing changed |
 | `recipes/server-settings-change.cfg` | The same, the second row stepped once and the page read back (own servers only) |
+| `recipes/server-settings-owner.cfg` | A stock server with no match mod: the owner's rows dimmed, then turned with `recipe_password` over the remote console and read back (own servers only) |
