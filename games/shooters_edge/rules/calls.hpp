@@ -267,6 +267,8 @@ struct Q {
   void pointparticles(float effect, Vec3 at, Vec3 dir, float count) {
     run(337, effect, at, dir, count);
   }
+  // True when a sound made at `from` can reach `to` (GE_QC_HEARS: the map's hearing set).
+  bool hears(Vec3 from, Vec3 to) { return run(641, from, to) && result_f() != 0; }
   // A loaded game's own words (GE_QC_WORDS): the template under `key` filled with four values.
   int32_t words(int32_t key, int32_t a, int32_t b, int32_t c, int32_t d) {
     return run(640, key, a, b, c, d) ? result_i() : 0;

@@ -195,6 +195,22 @@ TEST(the_remote_client_signs_on_and_draws_the_server_s_player_as_a_demo) {
   CHECK(cn::remote_status(rig.remote) == "playing on sim:0:27500");
 }
 
+// The console says each stage of a join once: the challenge and the connect are both "connecting
+// to", so the step between them is no news (it was said twice on every join).
+TEST(a_join_says_connecting_once) {
+  using cn::ClientStage;
+  CHECK(!cn::remote_stage_news(ClientStage::challenge, ClientStage::connect));
+  CHECK(cn::remote_stage_news(ClientStage::connect, ClientStage::signon));
+  CHECK(cn::remote_stage_news(ClientStage::signon, ClientStage::active));
+  CHECK(cn::remote_stage_news(ClientStage::connect, ClientStage::dropped));
+  Rig rig;
+  CHECK(rig.start());
+  CHECK(rig.join());
+  int connecting = 0;
+  for (const std::string& s : rig.said) connecting += s.starts_with("connecting to ") ? 1 : 0;
+  CHECK_MSG(connecting <= 1, std::to_string(connecting) + " lines say connecting");
+}
+
 // The scores key's board on a server joined shows each player's ping, packet loss and minutes as
 // the server tells them (updateping, updatepl, updateentertime), never zeros.
 TEST(a_joined_server_s_board_shows_the_pings_and_minutes_it_sends) {

@@ -25,6 +25,7 @@ void bi_break(pg::Vm& vm);
 void bi_traceline(pg::Vm& vm);
 void bi_tracebox(pg::Vm& vm);
 void bi_checkclient(pg::Vm& vm);
+void bi_hears(pg::Vm& vm);  // GE_QC_HEARS: hears(from, to), the map's hearing set
 void bi_find(pg::Vm& vm);
 void bi_findfloat(pg::Vm& vm);
 void bi_findchain(pg::Vm& vm);

@@ -487,6 +487,11 @@ const char* remote_stage_words(ClientStage s) {
   return "";
 }
 
+bool remote_stage_news(ClientStage was, ClientStage now) {
+  return now == ClientStage::dropped ||
+         std::string_view(remote_stage_words(was)) != remote_stage_words(now);
+}
+
 namespace {
 
 std::string coming(const std::string& name, int percent, double& progress) {
@@ -1174,10 +1179,11 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
       r.end.models.size() >= 2 && r.end.cfg.keep_choice)  // the version this server took
     r.end.cfg.keep_choice(r.server_name, r.end.models[1], r.end.map_sum);
   if (r.end.stage != r.said) {
+    const bool news = remote_stage_news(r.said, r.end.stage);
     r.said = r.end.stage;
     std::string line = remote_stage_words(r.said) + r.server_name;
     if (r.said == ClientStage::dropped && !r.end.refused.empty()) line += ": " + r.end.refused;
-    said.push_back(line);
+    if (news) said.push_back(line);
   }
   login_step(r, said);
   presence_step(r, said);
