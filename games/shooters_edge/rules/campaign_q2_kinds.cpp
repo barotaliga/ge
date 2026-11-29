@@ -702,15 +702,14 @@ void sq_found(A& q) {
 }
 
 // HEARING, Quake II's: with no enemy, a player's shot of the last fifth of a second within 1000
-// units that it may hear (in its sight's set of places; an ambusher must see where it was) turns it
-// to the noise and sends it there, its first shot a second off; so does where his shot landed in
-// that fifth, within 1000 and in a clear line from it (no ambusher). True when it heard one now or
-// goes to one already.
+// units that it may hear (in the hearing set of where he stands, the map's PHS, so round a corner
+// too; an ambusher must see where it was) turns it to the noise and sends it there, its first shot
+// a second off; so does where his shot landed in that fifth, within 1000 and in that place's
+// hearing set (no ambusher). True when it heard one now or goes to one already.
 bool sq_hear(A& q) {
   const int32_t me = q.self();
   if (q.i(me, q.L.f.enemy) != 0) return false;
   const bool ambush = band(q.f(me, q.L.f.spawnflags), kSpawnAmbush) != 0;
-  const int32_t near = ambush ? 0 : q.checkclient();
   for (int32_t p = q.find(q.world(), q.L.f.classname, q.s(s_player)); p != 0;
        p = q.find(p, q.L.f.classname, q.s(s_player))) {
     if ((q.f(p, q.L.f.health) <= 0) || on(band(q.f(p, q.L.f.flags), kFlNotarget))) continue;
@@ -720,7 +719,7 @@ bool sq_hear(A& q) {
     if (ambush) {
       q.traceline(eye_of(q, me), at, 1, me);
       if (q.gf(q.L.g.trace_fraction) < 1) continue;
-    } else if (near != p) {
+    } else if (!q.hears(at, q.v(me, q.L.f.origin))) {
       continue;
     }
     q.set_f(me, f_sq_sound, q.time());
@@ -729,8 +728,8 @@ bool sq_hear(A& q) {
     q.set_f(me, f_attack_finished, q.time() + static_cast<float>(q2_mind::kFirstWait));
     return true;
   }
-  // Where his shot landed, within 1000 and in a clear line from it: heard by one with no enemy
-  // that lies in no ambush.
+  // Where his shot landed, within 1000 and in its hearing set: heard by one with no enemy that
+  // lies in no ambush.
   if (q2_mind::hears_impact(ambush, false)) {
     for (int32_t p = q.find(q.world(), q.L.f.classname, q.s(s_player)); p != 0;
          p = q.find(p, q.L.f.classname, q.s(s_player))) {
@@ -739,8 +738,7 @@ bool sq_hear(A& q) {
       if (when <= 0 || when < q.time() - static_cast<float>(q2_mind::kHeardFor)) continue;
       const Vec3 at = q.v(p, f_sq_impact_at);
       if (q.vlen(at - q.v(me, q.L.f.origin)) > q2_mind::kHear) continue;
-      q.traceline(at, eye_of(q, me), 1, me);
-      if (q.gf(q.L.g.trace_fraction) < 1) continue;
+      if (!q.hears(at, eye_of(q, me))) continue;
       q.set_f(me, f_sq_sound, q.time());
       q.set_v(me, f_sq_sound_at, at);
       q.set_f(me, q.L.f.ideal_yaw, q.vectoyaw(at - q.v(me, q.L.f.origin)));

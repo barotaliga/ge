@@ -28,7 +28,7 @@ constexpr uint32_t kCamp = save::tag("CAMP");
 constexpr uint32_t kQsrv = save::tag("QSRV");
 constexpr uint32_t kLoop = save::tag("LOOP");
 constexpr uint32_t kQcvm = save::tag("QCVM");
-constexpr uint16_t kChunkVersion = 1;
+constexpr uint16_t kChunkVersion = 2;  // 2: a static's size (QSRV)
 
 // A field added to one of these is a field the save must walk (below): the sizes say so.
 static_assert(sizeof(sh::Edict) == 304, "a field added to Edict: walk it in `edict` below");
@@ -210,6 +210,7 @@ void mod_server(Io& io, QcServer& s) {
     v3(io, st.origin);
     v3(io, st.angles);
     extras(io, st.extras);
+    io.since(2, st.scale, 1.0f);  // a chunk of version 1 kept no size: as built
   }
   n = static_cast<uint32_t>(s.extras.size());
   io.length(n, 1);

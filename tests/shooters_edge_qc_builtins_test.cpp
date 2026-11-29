@@ -4,7 +4,7 @@
 // (bi_settings.cpp) doing what its row says: vectors, models and sizes, traces, checkclient, find
 // and findradius's chain, droptofloor, pointcontents, aim, nextent, makestatic, spawn parms, the
 // dumps and traces, the errors, precaching, cvars, the command buffer, the map change, the frag
-// log, infokey, checkextension, the date, pausing and the visible weapons.
+// log, infokey, checkextension, the date, pausing, the visible weapons and hears.
 //
 // ge:summary Tests: every builtin of the catalogue by number over the world and the settings
 // ge:keywords test qc builtins catalogue checkextension traceline findradius makestatic cvar
@@ -251,6 +251,19 @@ TEST(makestatic_keeps_a_copy_and_removes_the_entity) {
   CHECK(fx.events(sv::EventKind::static_entity).size() == 1);
   fx.call(69, {ent(0)});
   CHECK(fx.fault);
+}
+
+TEST(hears_asks_the_maps_hearing_set) {
+  Fixture fx;
+  fx.call(641, {sh::Vec3f{0, 0, 0}, sh::Vec3f{500, 0, 0}});
+  CHECK(fx.rf == 1.0f);  // no sets: every point hears every other
+  // Hearing past x = 100 only, sight never: the call asks the hearing set, not the seeing one.
+  fx.s->vis = [](void*, sh::Vec3f, sh::Vec3f to, bool see) { return !see && to.x < 100; };
+  fx.call(641, {sh::Vec3f{0, 0, 0}, sh::Vec3f{50, 0, 0}});
+  CHECK(fx.rf == 1.0f);
+  fx.call(641, {sh::Vec3f{0, 0, 0}, sh::Vec3f{500, 0, 0}});
+  CHECK(fx.rf == 0.0f);
+  fx.s->vis = nullptr;
 }
 
 TEST(setspawnparms_reads_a_clients_saved_parms) {
