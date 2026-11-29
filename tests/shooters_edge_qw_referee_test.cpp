@@ -268,3 +268,28 @@ TEST(qw_referee_an_admin_by_election_and_by_the_number_keys) {
   CHECK(printed(ben, "ben aborts election!"));
   CHECK(printed(ben, "Finish entering the code first"));
 }
+
+TEST(qw_referee_the_standby_words_step_the_next_match) {
+  ServerConfig c = arena();
+  c.lobby = 1;
+  c.rules["timelimit"] = "10";
+  Two r;
+  run(r, c, 600,
+      {{150, "timeup"}, {170, "overtime"}, {190, "prewar"}, {210, "admin 4321"}, {400, "prewar"}},
+      {{200, "fragsup"}}, 100);
+  CHECK_MSG(r.opened, r.error);
+  const se::QwClientEnd& ana = r.clients[0];
+  CHECK(printed(ana, "Match length set to 15 minutes."));
+  CHECK(printed(r.clients[1], "Match length set to 15 minutes."));
+  CHECK(printed(ana, "Overtime: extra time"));
+  CHECK(printed(ana, "Only an admin or a referee may change prewar."));
+  CHECK(printed(ana, "Frag limit set to 10."));
+  CHECK(printed(ana, "Players may fire and jump once they are ready"));
+}
+
+TEST(qw_referee_the_standby_words_wait_while_the_match_is_on) {
+  Two r;
+  run(r, arena(), 300, {{150, "timeup"}}, {});
+  CHECK_MSG(r.opened, r.error);
+  CHECK(printed(r.clients[0], "The match is on: timeup waits until it is over."));
+}

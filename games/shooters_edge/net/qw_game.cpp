@@ -1398,6 +1398,7 @@ bool room_words(void* ctx, int slot, const std::string& line) {
   }
   if (g.qw) {
     if (qw_referee_line(g.referee, referee_game(g), slot, line)) return true;
+    if (qw_standby_line(g.referee, referee_game(g), slot, line)) return sheet_resend(g), true;
     const gs::VoteTarget target{&g, vote_check};
     if (gs::vote_command(g.vote, target, slot, line, g.rules->sv.time)) {
       vote_turn(g);
