@@ -23,6 +23,7 @@
 #include "progs/layout.hpp"
 #include "progs/vm.hpp"
 #include "shooter/settings.hpp"
+#include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/remix_bar.hpp"
@@ -55,6 +56,31 @@ std::vector<ge::progs::EntityBlock> blocks_of(const std::string& text) {
 }
 
 }  // namespace
+
+TEST(a_mission_pack_s_own_campaign_keeps_its_weapons_and_a_match_over_it_wears) {
+  // Dissolution of Eternity's folder with the remix taking the pack in: its own program runs the
+  // campaign and fires its own weapons, so the remix wears none (no other game's bar or held set
+  // over weapons the rules never hand out); a match there is the engine's rules, which wear them.
+  cl::GameContent content;
+  const ge::progs::Progs program;
+  content.campaign = &program;
+  cl::RemixFiles r;
+  r.pack = "rogue";
+  cl::ListenOptions next;
+  CHECK(cl::rules_keep_own(content, r, next));  // no match's rules set: `map` starts the campaign
+  next.console = {std::string(cl::kDefaultRules), "deathmatch 0"};
+  CHECK(cl::rules_keep_own(content, r, next));
+  next.console = {std::string(cl::kDefaultRules), "deathmatch 1"};  // MULTIPLAYER ▸ NEW GAME
+  CHECK(!cl::rules_keep_own(content, r, next));
+  // The base game (or the pack left out): the engine's own campaign rules wear them.
+  r.pack.clear();
+  next.console = {std::string(cl::kDefaultRules), "deathmatch 0"};
+  CHECK(!cl::rules_keep_own(content, r, next));
+  // A mod's own module keeps its weapons in every mode.
+  content.module = {1};
+  next.console = {std::string(cl::kDefaultRules), "deathmatch 1"};
+  CHECK(cl::rules_keep_own(content, r, next));
+}
 
 TEST(every_games_items_name_a_known_game_and_items) {
   for (const pf::GameItems& g : pf::kGameItems) {
