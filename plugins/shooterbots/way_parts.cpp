@@ -64,6 +64,17 @@ int edict_of(const ge::shooterbots::BotView& s, const char* model) {
   return -1;
 }
 
+int way_edict_by_box(const ge::shooterbots::BotView& s, sh::Vec3f lo, sh::Vec3f hi) {
+  const auto near = [](sh::Vec3f a, sh::Vec3f b) {
+    return std::fabs(a.x - b.x) <= 2 && std::fabs(a.y - b.y) <= 2 && std::fabs(a.z - b.z) <= 2;
+  };
+  for (int e = s.sv.set.maxclients + 1; e < s.sv.num_edicts; e++) {
+    const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
+    if (!d.free && near(d.absmin, lo) && near(d.absmax, hi)) return e;
+  }
+  return -1;
+}
+
 // Quake's doors that touch move as one, and a group with a name opens only to what fires it: an
 // unnamed leaf of a named group is as shut as its named mate (e4m1's flood gate, opened by the
 // button that fires its partner, kept him pressing on it for the whole map). Each unnamed leaf

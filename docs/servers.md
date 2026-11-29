@@ -94,7 +94,7 @@ prints its own `--explain`.
 | The link, the node, channels | `engine/net` (M17a–M17c) | Sockets, peers, reliable and unreliable channels, the simulated network |
 | Sessions | `engine/net/session` (M17d) | Seats, the leader, teams, ready, the settings' bytes, `lobby` and `playing`, chat, kick, reconnect by token |
 | Hosting and the browser | `engine/net/hosting`, `directory` (M17r) | LAN answers, pings, the router's forward, the rendezvous's list, visibility; "the same for a listen and a dedicated server" |
-| Cfg files | `engine/console/cfg` (M21a) | `start_server`: `server.cfg`, then the command line; the server's tier (`kServer`, `kServerInfo`) |
+| Cfg files | `engine/console/cfg` (M21a) | `start` with `server_order`: `server.cfg`, then the command line; the server's tier (`kServer`, `kServerInfo`) |
 | The search path | `engine/vfs/search` (M18a) | A base game directory, then a directory per mod over it, later sources winning |
 | A dedicated server | `games/shooters_edge/server` (M18f) | Shooter's Edge's own host with bot slots, input log and replay (now a `ServerGame` on the core) |
 | The lobby's match flow | `engine/server/match` (M53c, lifted from Shooter's Edge's) | Warmup on the map, two teams, ready and break, the leader's start, a countdown, the match restarting the map |

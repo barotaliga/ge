@@ -236,6 +236,34 @@ TEST(a_scaled_synonym_is_the_setting_in_another_unit) {
   CHECK(seconds == 0);
 }
 
+TEST(a_split_synonym_sets_several_settings_from_one_value) {
+  Cvars cv(true);
+  double xyz[3] = {0, 0, 0};
+  const char* names[3] = {"r_viewmodel_x", "r_viewmodel_y", "r_viewmodel_z"};
+  for (int k = 0; k < 3; ++k)
+    cv.bind({.name = names[k], .fallback = "0", .min = -20, .max = 20}, &xyz[k]);
+  CHECK(!cv.add_split_synonym("r_viewmodel_offset", {{"r_viewmodel_x", 1}}));  // one: refused
+  CHECK(!cv.add_split_synonym("r_viewmodel_offset", {{"r_viewmodel_x", 1}, {"nothing", 1}}));
+  CHECK(!cv.add_split_synonym("r_viewmodel_offset", {{"r_viewmodel_x", 1}, {"r_viewmodel_y", 0}}));
+  // Right, down and forward: the second word is ours with its sign turned over.
+  CHECK(cv.add_split_synonym("r_viewmodel_offset",
+                             {{"r_viewmodel_x", 1}, {"r_viewmodel_y", -1}, {"r_viewmodel_z", 1}}));
+  CHECK(cv.find("r_viewmodel_offset") == nullptr);
+  const Synonym* s = cv.synonym("r_viewmodel_offset");
+  CHECK(s != nullptr && s->mapped() && !s->whole());
+  if (s == nullptr) return;
+  CHECK(cv.set("r_viewmodel_offset", "2 3 4", Source::local) == SetResult::changed);
+  CHECK(xyz[0] == 2 && xyz[1] == -3 && xyz[2] == 4);
+  CHECK(cv.synonym_value(*s) == "2 3 4");
+  CHECK(cv.set("r_viewmodel_offset", "5", Source::local) == SetResult::changed);  // missing: 0
+  CHECK(xyz[0] == 5 && xyz[1] == 0 && xyz[2] == 0);
+  CHECK(cv.synonym_value(*s) == "5 0 0");  // never "-0"
+  CHECK(cv.set("r_viewmodel_offset", "1 far 2", Source::local) == SetResult::unmapped);
+  CHECK(xyz[0] == 5);
+  CHECK(Cvars::mapped_words(*s) ==
+        "numbers for r_viewmodel_x, r_viewmodel_y times -1, r_viewmodel_z");
+}
+
 TEST(meta_cvars_imply_restore_and_refuse_a_loop) {
   Cvars cv;
   double fov = 0;

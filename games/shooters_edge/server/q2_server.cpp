@@ -1233,6 +1233,24 @@ void mirror_pool(Q2Server& s) {
     if (row < w.entities.size() && !me.gone && !me.hidden && me.health > 0)
       s.sv.edicts[row].solid = sh::kSolidSlidebox;
   }
+  // A hurting field stands as its box while it is there, though nothing draws it: the bots' way
+  // waits on one something removes (boss1's before its wall button, gone once a plate is pressed).
+  for (size_t n = 0; n < s.entities.size(); n++) {
+    const Q2Entity& f = s.entities[n];
+    const size_t row = size_t(map_row(static_cast<int>(n)));
+    if (f.gone || f.classname != "trigger_hurt" || row >= w.entities.size()) continue;
+    sh::Edict& e = s.sv.edicts[row];
+    if (!e.free) continue;
+    e.free = false;
+    e.origin = f.origin;
+    e.mins = f.mins;
+    e.maxs = f.maxs;
+    e.size = f.maxs - f.mins;
+    e.absmin = f.origin + f.mins;
+    e.absmax = f.origin + f.maxs;
+    e.modelindex = 0;
+    e.health = 0;
+  }
   if (s.sv.clients.size() < size_t(sh::kMaxClients)) s.sv.clients.resize(sh::kMaxClients);
   for (int i = 0; i < sh::kMaxClients; i++) {
     s.sv.edicts[size_t(i) + 1].view_ofs = {0, 0, s.players[i].view_height};

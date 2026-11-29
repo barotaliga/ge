@@ -1179,6 +1179,22 @@ std::string listen_setting(const ListenOptions& opt, std::string_view name,
   return out;
 }
 
+void set_line(std::vector<std::string>& lines, std::string_view name, std::string_view value) {
+  std::string line = std::string(name) + " " + std::string(value);
+  for (auto at = lines.rbegin(); at != lines.rend(); ++at)
+    if (at->size() > name.size() && at->compare(0, name.size(), name) == 0 &&
+        (*at)[name.size()] == ' ') {
+      *at = std::move(line);
+      return;
+    }
+  lines.push_back(std::move(line));
+}
+
+void listen_cheats(Listen& l, bool on) {
+  set_line(l.opt.console, "sv_cheats", on ? "1" : "0");
+  if (l.host) set_line(l.host->lines, "sv_cheats", on ? "1" : "0");
+}
+
 bool listen_rules_set(const ListenOptions& opt) {
   const std::vector<std::string>& lines = opt.console;
   const size_t from = !lines.empty() && lines[0] == kDefaultRules ? 1 : 0;

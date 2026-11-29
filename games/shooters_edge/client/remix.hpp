@@ -68,6 +68,7 @@ namespace shooters_edge::client {
 
 struct GameAdapter;
 struct ListenOptions;
+struct GameContent;
 struct LoadedMap;
 
 struct RemixSettings {
@@ -192,8 +193,9 @@ struct RemixFiles {
   // The games whose menu pictures and glyph sheet (both `cr_menu`'s) the window draws
   // (client/remix_pictures.hpp, `heard_game`'s rule): "" while off.
   std::string_view menu, charset;
-  // A mod's own module plays the rules (its qwprogs.qvm): it sets the weapons, the HUD's numbers
-  // and the physics, so `cr_items` and `cr_physics` take nothing; the maps and figures still swap.
+  // A mod's own module plays the rules (its qwprogs.qvm), or a mission pack's own program plays
+  // its campaign (`rules_keep_own`): it sets the weapons, the HUD's numbers and the physics, so
+  // `cr_items` and `cr_physics` take nothing; the maps and figures still swap.
   bool mod_rules = false;
   // True while the rules or the players wear the other game's things: read from `files`.
   bool wearing() const { return worn != nullptr || looks != nullptr || figure != nullptr; }
@@ -235,6 +237,13 @@ inline const ge::progs::Progs* remix_campaign(const RemixFiles* r, const ge::pro
 // What the played game's rules wear while `r` is on (`worn_arsenal`, `worn_looks`) and the
 // players' figure (`worn_figure`) and physics (`worn_physics`) set in `r`; true when it changed.
 bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played);
+
+// Whether the rules the next map plays keep their own weapons and armour (RemixFiles::mod_rules):
+// a mod's module or game library (`content`), or a mission pack's own program, which runs the
+// campaign while the remix takes the pack in (`RemixFiles::pack`: `wants_own_campaign` is false)
+// and no match's rules are set in `next` (`deathmatch`). A match over a pack is the engine's own
+// rules, which wear the other game's things.
+bool rules_keep_own(const GameContent& content, const RemixFiles& r, const ListenOptions& next);
 
 // The server's lines while `r` wears the other game's things: the worn arsenal's, or the game's
 // `own` with `sv_wear` naming the game worn; then the lines of the physics taken (`cr_physics`).

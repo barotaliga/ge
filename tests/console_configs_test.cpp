@@ -105,7 +105,7 @@ std::string run_player(const fs::path& dir) {
     for (const std::string& l : c.output()) out.push_back(l);
     c.clear_output();
   };
-  start(c, {});
+  start(c, client_order(c), {});
   flush();
   std::istringstream play(read_text(dir / "play.txt"));
   std::string line;

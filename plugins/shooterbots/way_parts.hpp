@@ -44,6 +44,10 @@ bool way_forgive(WayStep& st, const NavGraph& g, int32_t from);
 sh::Vec3f origin_of(const char* org);
 
 int edict_of(const ge::shooterbots::BotView& s, const char* model);
+// The live entity whose box is the brush model's `lo`..`hi` (a unit's slack each way): a trigger,
+// whose model the server's view does not keep (Quake II's fields). -1 when none.
+int way_edict_by_box(const ge::shooterbots::BotView& s, ge::shooter::Vec3f lo,
+                     ge::shooter::Vec3f hi);
 
 // Quake's doors that touch move as one, and a group with a name opens only to what fires it: an
 // unnamed leaf of a named group is as shut as its named mate (e4m1's flood gate, opened by the

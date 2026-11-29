@@ -291,7 +291,7 @@ static int run_main(int argc, char** argv) {
       &set.screenshot);  // scr_format, scr_quality, scr_chroma (cfg/cvars.hpp)
   ge::capture::add_screenshot_command(console, shots, "<the per-user folder>/screenshots/");
   for (const std::string& cmd : args.sets) console.append(cmd);
-  ge::console::start(console, args.plus_args);
+  ge::console::start(console, ge::console::client_order(console), args.plus_args);
   console.cvars().apply_latched();
   auto window =
       ge::platform::open_window({.title = "Fall Line", .width = set.width, .height = set.height});

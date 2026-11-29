@@ -887,6 +887,11 @@ void team_event(con::Console& c, std::string_view alias) {
   if (on(c, "tp_triggers")) run_alias(c, alias);
 }
 
+void demo_event(con::Console& c, TeamChat& chat, bool start) {
+  chat.demo = start;
+  team_event(c, start ? "f_demostart" : "f_demoend");
+}
+
 void spectate_event(con::Console& c, std::string_view alias) { run_alias(c, alias); }
 
 bool carries_flag(const DemoState& s) {
@@ -1141,6 +1146,7 @@ void team_frame(con::Console& c, TeamChat& chat, const hud::Status& status, std:
     }
     const bool coop = number_text_of(server_info(*state, "coop")) != 0;
     chat.mode = coop ? "coop" : teams ? "team" : "dm";
+    chat.time_limit_s = std::max(0.0, number_text_of(server_info(*state, "timelimit")) * 60);
   }
   const bool first = !chat.known;
   const int was_health = chat.last_health;
@@ -1154,6 +1160,7 @@ void team_frame(con::Console& c, TeamChat& chat, const hud::Status& status, std:
                                ? std::string()
                                : picked_up(chat.status, status);
   chat.status = status;
+  if (state != nullptr) stream_powers(chat, *state);  // the powerups' seconds, scripts' values
   // tp_took or tp_pickup: remembered for the codes; tp_took alone runs f_took (team_items.hpp).
   const int dm = took.empty() || !chat.scene ? 1 : chat.scene().deathmatch;
   if (!took.empty() &&

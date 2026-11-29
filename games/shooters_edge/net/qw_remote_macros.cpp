@@ -40,14 +40,20 @@ void add_remote_macros(ge::console::Console& con, Remote& r) {
   // The older clients' names: $serverip (the server joined), $connectiontype (disconnected,
   // spectator or player), $latency and $ping (the round trip, ms).
   con.add_macro("serverip", [&r] { return r.active ? r.server_name : std::string(); });
-  con.add_macro("connectiontype", [&r] {
-    if (!r.active) return std::string("disconnected");
+  // Joined as a spectator, or watching through TV.
+  const auto watching = [&r] {
     const client::DemoState& s = r.demo.state;
-    const bool watching = r.watch != nullptr ||
-                          (s.player >= 0 && static_cast<size_t>(s.player) < s.spectator.size() &&
-                           s.spectator[static_cast<size_t>(s.player)]);
-    return std::string(watching ? "spectator" : "player");
+    return r.watch != nullptr ||
+           (s.player >= 0 && static_cast<size_t>(s.player) < s.spectator.size() &&
+            s.spectator[static_cast<size_t>(s.player)]);
+  };
+  con.add_macro("connectiontype", [&r, watching] {
+    if (!r.active) return std::string("disconnected");
+    return std::string(watching() ? "spectator" : "player");
   });
+  // A script's value (docs/console.md § Functions): 1 while joined to watch, else 0.
+  con.add_macro("spectating",
+                [&r, watching] { return std::string(r.active && watching() ? "1" : "0"); });
   con.add_macro("cl_ping", [&r] {
     const ge::hud::NetHistory* h = remote_net(r);
     return std::to_string(h != nullptr ? std::lround(ge::hud::net_ping_ms(*h)) : 0);

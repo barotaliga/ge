@@ -31,6 +31,7 @@
 #include "shooters_edge/cli/mod_run.hpp"
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/coop_mode.hpp"
+#include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_convert.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
@@ -163,6 +164,14 @@ void add_script(const gc::Ctx&, ge::console::Console& con) {
   cl::add_team_chat(con, *chat);
   ge::console::add_clock_macros(con, {});
   con.keep(chat);
+}
+
+// `settings import`'s spellings: the layer of the game `--fs_basegame` names (Quake's when it
+// names none), its own settings and its names for ours, registered as the window registers them.
+void add_game_layer(const gc::Ctx& ctx, ge::console::Console& con) {
+  auto values = std::make_shared<cl::GameCvarValues>();
+  cl::add_game_cvars(con, *values, shooters_edge::profiles::game_or_quake(base_game(ctx).game), {});
+  con.keep(values);
 }
 
 // The rulesets the game `--fs_basegame` names plays under: Quake II's, else QuakeWorld's.
@@ -724,6 +733,7 @@ gc::Spec make() {
   s.read_rcon = shooters_edge::net::qw_read_print;
   s.add_cvars = add_cvars;
   s.add_script = add_script;
+  s.add_game_layer = add_game_layer;
   s.rulesets = rulesets_of;
   s.locate = locate;
   s.join_words = join_words;

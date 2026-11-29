@@ -25,6 +25,7 @@
 #include "check.hpp"
 #include "classicenhance/cached.hpp"
 #include "core/inflate.hpp"
+#include "shooter/brush_hull.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/demo_heard.hpp"
@@ -1095,4 +1096,32 @@ TEST(a_title_demo_gives_way_to_a_map_asked_for_before_it_starts) {
   CHECK(demo_gives_way(AskedElsewhere{.folder = true}));
   CHECK(demo_gives_way(AskedElsewhere{.joined = true}));
   CHECK(demo_gives_way(AskedElsewhere{.demo = true}));
+}
+
+// A recording's player in a pool, read off the level's point hull (Quake's and QuakeWorld's
+// streams do not say it): the feet, the waist and the eyes as a local game counts them.
+TEST(the_liquid_a_recordings_player_stands_in) {
+  sh::Brush pool;
+  pool.contents = sh::kContentsSlime;
+  pool.planes = {{{1, 0, 0}, 256},  {{-1, 0, 0}, 256}, {{0, 1, 0}, 256},
+                 {{0, -1, 0}, 256}, {{0, 0, 1}, 40},   {{0, 0, -1}, 64}};
+  const sh::HullData data = sh::build_point_hull({pool});
+  sh::BspWorld world;
+  world.models.emplace_back();
+  world.models[0].hulls[0] = data.hull();
+  cl::DemoState s;
+  s.protocol = 28;
+  s.view_height = 22;
+  const auto level = [&](float origin_z) {
+    s.eye = {0, 0, origin_z + 22};
+    shooters_edge::hud::Status h;
+    cl::demo_liquid(h, s, world);
+    return std::to_string(h.water_level) + " " + std::to_string(h.liquid);
+  };
+  CHECK_MSG(level(100) == "0 0", level(100));  // above it
+  CHECK_MSG(level(60) == "1 2", level(60));    // the feet (36) in the slime
+  CHECK_MSG(level(30) == "2 2", level(30));    // the waist (34) too
+  CHECK_MSG(level(10) == "3 2", level(10));    // over the eyes (32)
+  s.protocol = 34;                             // Quake II's frame says it: left alone
+  CHECK(level(10) == "0 0");
 }

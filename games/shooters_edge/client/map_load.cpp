@@ -206,6 +206,8 @@ int take_load(MapLoad& l, const LoadWindow& at, Listen& listen, ge::console::Con
         at_line = end + 1;
       }
       GE_ZONE("load.start_map");  // the server on the new map (its bots' navigation too)
+      // The window's sv_cheats is its own server's (Quake II's `cheats`): taken at each map.
+      listen_cheats(listen, con.cvars().cheats());
       if (!start_map(listen, *at.content, std::move(step.map), error)) {
         out::error("shooters_edge: the map change failed: " + error +
                    "; see docs/shooters-edge.md § Playing it");

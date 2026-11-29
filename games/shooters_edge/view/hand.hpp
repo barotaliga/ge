@@ -34,28 +34,27 @@
 //   classic row (`eye_row`) with no offset of their own; the kick, the flash and the fire are
 //   still each weapon's look.
 // - THE PLAYER'S CVARS (`ViewSettings`, `add_view_cvars`; each one's unit and range in its help),
-//   all archived: r_viewmodel (0: still switches and flashes, unseen), r_viewmodel_fov,
-//   cl_gunx/y/z, r_viewmodel_sway (sway, stride and breath), r_viewmodel_idle,
-//   r_viewmodel_idle_rate, r_viewmodel_idle_exertion (place.hpp's THE BREATH), r_viewmodel_center
-//   (1, the default: centred under the crosshair, nearer and higher by kCentreNearM, kCentreRiseM;
-//   0 to the right), r_viewmodel_hands (0: the weapon alone), r_viewmodel_switch and
-//   r_viewmodel_switch_fire (THE SWITCH).
+//   all archived: r_viewmodel (0: still switches and flashes, unseen), r_viewmodel_fov
+//   (across at 4:3, as fov), r_viewmodel_x/y/z (game units), r_viewmodel_sway (sway, stride and
+//   breath), r_viewmodel_idle, r_viewmodel_idle_rate, r_viewmodel_idle_exertion (place.hpp's THE
+//   BREATH), r_viewmodel_center (1, the default: centred under the crosshair, nearer and higher by
+//   kCentreNearM, kCentreRiseM; 0 to the right), r_viewmodel_hands (0: the weapon alone),
+//   r_viewmodel_switch and r_viewmodel_switch_fire (THE SWITCH).
 // - THE MUZZLE each frame: where the barrel's tip is in the world (the firing animation's frame,
 //   the kick, the lens match), the way it points and the gun's up, for the engine's muzzle fire
 //   (render/muzzle.hpp) the window stages from it; `fired` says a shot left it this frame.
 //
 // ge:summary Shooter's Edge's first-person hand: the switch, the shot's kick and flash, the cvars
 // ge:keywords shooters-edge viewmodel hand weapon-switch put-away raise shot kick flash-light
-// ge:keywords muzzle-light r_viewmodel r_viewmodel_fov cl_gunx cl_guny cl_gunz r_viewmodel_sway
+// ge:keywords muzzle-light r_viewmodel r_viewmodel_fov r_viewmodel_x r_viewmodel_y r_viewmodel_z
+// ge:keywords r_viewmodel_sway
 // ge:keywords step_hand held_row add_view_cvars view-settings fire-clip animation frames death
 // ge:keywords r_viewmodel_center centred-weapon centered r_viewmodel_hands hide-hands muzzle-pose
 // ge:keywords at_eye eye_row classic-weapons axe-swing two-swings takes fire_frame weaponframe
 // ge:keywords r_viewmodel_idle r_viewmodel_idle_rate r_viewmodel_idle_exertion idle-sway breathing
-// ge:keywords breath
-// ge:keywords r_viewmodel_switch r_viewmodel_switch_fire switch-speed rushed-raise
-// ge:keywords fire-during-switch
+// ge:keywords breath r_viewmodel_switch r_viewmodel_switch_fire switch-speed rushed-raise
+// ge:keywords fire-during-switch gun_offset_m
 // ge:keywords r_viewmodel_size r_viewmodel_offset cl_gun_x cl_gun_y cl_gun_z cl_gunfov
-// ge:keywords game_offset_m
 // ge:keywords gun_next gun_prev gun_model add_gun_commands gun-frame-override
 // ge:skill render shooter
 // ge:test tests/shooters_edge_view_test.cpp
@@ -75,15 +74,15 @@
 namespace shooters_edge::view {
 
 struct ViewSettings {
-  bool draw = true;             // r_viewmodel
-  double fov_deg = 0;           // r_viewmodel_fov, vertical (0: the view's)
-  double gun_m[3] = {0, 0, 0};  // cl_gunx, cl_guny, cl_gunz
-  double sway = 1;              // r_viewmodel_sway
-  double idle = 1;              // r_viewmodel_idle
-  double idle_rate = 15;        // r_viewmodel_idle_rate, breaths a minute at rest
-  double idle_exertion = 1;     // r_viewmodel_idle_exertion
-  bool centre = true;           // r_viewmodel_center
-  bool hands = true;            // r_viewmodel_hands
+  bool draw = true;                 // r_viewmodel
+  double fov_deg = 0;               // r_viewmodel_fov, across at 4:3 (0: the view's)
+  double gun_units[3] = {0, 0, 0};  // r_viewmodel_x, _y, _z: right, up, forward, game units
+  double sway = 1;                  // r_viewmodel_sway
+  double idle = 1;                  // r_viewmodel_idle
+  double idle_rate = 15;            // r_viewmodel_idle_rate, breaths a minute at rest
+  double idle_exertion = 1;         // r_viewmodel_idle_exertion
+  bool centre = true;               // r_viewmodel_center
+  bool hands = true;                // r_viewmodel_hands
   int hand = 0;      // Quake II's `hand` (user info): 1 left, 2 in the middle (no weapon drawn)
   int gun = 1;       // Quake II's `cl_gun`: 0 or -1 none, 1 by `hand`, 2 always right, 3 left
   double alpha = 1;  // Quake II's `r_viewmodel_alpha`: how solid the weapon is drawn, 0..1
@@ -92,13 +91,8 @@ struct ViewSettings {
   bool lerp = true;  // r_lerpmodels (bound with the picture's): a clip's end flows back to rest
   double switch_s = 0.2;   // r_viewmodel_switch, s a whole switch takes (0: at once)
   double switch_fire = 4;  // r_viewmodel_switch_fire, a shot's speed-up of the raise
-  // The games' own spellings of the gun's place and lens, in their units (cvar_layers.cpp): each
-  // adds to ours (`gun_m`) or stands in for ours unset (`fov_deg`).
-  double size = 1;                  // r_viewmodel_size (Quake's): depth 0.5 + size / 2
-  std::string offset_text;          // r_viewmodel_offset: "right down forward"
-  double gun_units[3] = {0, 0, 0};  // cl_gun_x, cl_gun_y, cl_gun_z: right, forward, up
-  double gun_fov_h = 0;             // cl_gunfov: degrees across at 4:3 (0: none)
-  double unit_m = 0.025;            // a game unit, m (the brush maps')
+  double size = 1;         // r_viewmodel_size (Quake's): depth 0.5 + size / 2
+  double unit_m = 0.025;   // a game unit, m (the brush maps')
   // The developer's look at a weapon (`gun_next`, `gun_prev`, `gun_model`): a frame shown in place
   // of the one the game asks (0: the game's) and a weapon of the game's set shown in place of the
   // one held (-1: the game's). Neither is a setting: nothing saves them.
@@ -110,9 +104,8 @@ struct ViewSettings {
 // follows `hand` (0 right, 1 left, 2 none); 2 and 3 force right and left whatever the hand.
 int gun_side(const ViewSettings& s);
 
-// The gun's offset the games' own settings add, m, right, up and forward: `r_viewmodel_offset`'s
-// up to three numbers (missing ones 0, extra ones ignored; the second is DOWN) and `cl_gun_x/y/z`.
-void game_offset_m(const ViewSettings& s, double out[3]);
+// The player's move of the gun, m, right, up and forward: `r_viewmodel_x/y/z` in game units.
+void gun_offset_m(const ViewSettings& s, double out[3]);
 
 // How far a model authored at the eye (`eye_row`) drops and tips when put away, m and rad: just
 // out of the picture's bottom edge at the bottom of a switch, so every frame of a fast switch shows
@@ -152,8 +145,8 @@ vm::PlaceRow held_row(const WeaponLook& look, const ViewSettings& settings,
                       const vm::PlaceRow& base = weapon_row());
 
 // The row a model authored at the eye is placed by under `settings`: the classic row with no
-// offset but the player's (cl_gunx..z), the lens and the sway's share (r_viewmodel_center does
-// not move it: such a model is where its game holds it).
+// offset but the player's (r_viewmodel_x..z), the lens and the sway's share (r_viewmodel_center
+// does not move it: such a model is where its game holds it).
 vm::PlaceRow eye_row(const ViewSettings& settings);
 
 struct Hand {
