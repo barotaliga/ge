@@ -17,6 +17,7 @@
 // views from its spot, the way its message looks, in either; a protocol 26 client recording reads
 // and converts as the same recording in 28 does; what the target
 // cannot hold is counted; a pair
+// a demo of the larger limits becomes protocol 15 with what it cannot hold named; a pair
 // that does not exist and a damaged demo are refused with the reason; a file's format is told by
 // its name.
 //
@@ -38,6 +39,7 @@
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/client/q2_demo.hpp"
+#include "shooters_edge_demo_single_fixture.hpp"
 
 namespace {
 
@@ -777,6 +779,58 @@ TEST(a_multiview_recording_opening_with_a_print_reads) {
   const Frames f = read_frames(mvd, cl::DemoFormat::multiview, 33);
   CHECK_MSG(f.end == cl::DemoRead::end, f.error);
   CHECK(f.last.map == "halls" && f.eyes.size() == script().origins.size());
+}
+
+// The larger limits (666, 999) rewritten as protocol 15: what 15 holds kept, the rest named; the
+// rewritten demo converts on to a multiview recording; a protocol 15 demo comes back as it was.
+TEST(a_larger_limits_demo_becomes_protocol_15_with_what_it_cannot_hold_named) {
+  for (const demo_single_fixture::Wire w : {demo_single_fixture::Wire{666, 0}, {999, 130}}) {
+    const std::vector<uint8_t> src = demo_single_fixture::larger_limits_demo(w);
+    std::vector<uint8_t> dem;
+    cl::ConvertNotes notes;
+    std::string error;
+    CHECK_MSG(cl::convert_demo(src, cl::DemoFormat::single, {}, dem, notes, error), error);
+    cl::Demo d;
+    CHECK_MSG(cl::open_demo(dem, d, error), error);
+    cl::DemoRead r{};
+    cl::DemoState s;  // the last frame's
+    while ((r = cl::next_frame(d, error)) == cl::DemoRead::frame) s = d.state;
+    CHECK_MSG(r == cl::DemoRead::end, error);
+    CHECK(s.protocol == 15 && s.map == "bighall");
+    CHECK(s.models.size() == 256);  // slots 1..255
+    CHECK(s.entities.size() > 300 && s.entities[300].present);
+    const cl::DemoEntity& e = s.entities[300];
+    CHECK(e.model == 0 && e.alpha == 1.0f && e.scale == 1.0f);
+    CHECK_MSG(e.origin.x == (w.protocol == 999 ? 4095.875f : 3000.0f), std::to_string(e.origin.x));
+    CHECK(e.origin.y == -200.0f && e.origin.z == 64.0f);
+    CHECK(s.entities[1].origin.x == 4020.0f);
+    CHECK(s.stats[cl::kStatArmour] == 255 && s.stats[cl::kStatShells] == 255);
+    CHECK(s.stats[cl::kStatWeapon] == 0 && s.stats[cl::kStatHealth] == 88);
+    CHECK(s.started.size() == 1 && s.started[0].sound == 1 && s.started[0].entity == 300 &&
+          s.started[0].channel == 3);
+    CHECK(s.angles.y == 90.0f);
+    for (const char* k : {"the skybox", "the fog", "an entity's alpha", "an entity's scale",
+                          "an entity's next step's time"})
+      CHECK_MSG(notes.dropped.contains(k), k);
+    CHECK(notes.dropped["a model name past the list's 255th"] == 45);
+    CHECK(notes.rewritten.contains("a model past the 255th as none"));
+    CHECK(notes.rewritten.contains("a status number past 255 held at 255"));
+    CHECK(notes.rewritten.contains("a point past 4096 units held at the edge") ==
+          (w.protocol == 999));
+    // On to a multiview recording, through the same stage.
+    std::vector<uint8_t> mvd;
+    CHECK_MSG(cl::convert_demo(src, cl::DemoFormat::multiview, {}, mvd, notes, error), error);
+    const Frames f = read_frames(mvd, cl::DemoFormat::multiview, 300 - 1 + 32);
+    CHECK_MSG(f.end == cl::DemoRead::end, f.error);
+    CHECK(f.last.protocol == 28 && f.last.map == "bighall" && !f.eyes.empty());
+    CHECK(notes.dropped.contains("the fog"));
+  }
+  const std::vector<uint8_t> dem = cl::write_single_demo(script());
+  std::vector<uint8_t> same;
+  cl::ConvertNotes notes;
+  std::string error;
+  CHECK_MSG(cl::convert_demo(dem, cl::DemoFormat::single, {}, same, notes, error), error);
+  CHECK(same == dem);
 }
 
 TEST(a_files_format_is_told_by_its_name) {
