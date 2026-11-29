@@ -19,7 +19,8 @@
 //
 // ge:summary Lab: Shooter's Edge's held weapons: every one held, fired with its light, switched
 // ge:keywords lab se-viewmodel shooters-edge viewmodel held-weapon first-person mount switch
-// ge:keywords muzzle-flash flash-light cvars r_viewmodel r_viewmodel_fov r_viewmodel_y r_viewmodel_sway
+// ge:keywords muzzle-flash flash-light cvars r_viewmodel r_viewmodel_fov r_viewmodel_y
+// ge:keywords r_viewmodel_sway
 // ge:keywords r_viewmodel_center r_viewmodel_hands centred hide-hands
 // ge:skill render labs
 // ge:test tests/shooters_edge_view_test.cpp
