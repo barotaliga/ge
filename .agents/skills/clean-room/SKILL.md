@@ -1,19 +1,20 @@
 ---
 name: clean-room
-description: "Use BEFORE any answer you need comes from source that the code you write may not derive from: GPL source when our code lands in an MPL-2.0 directory (the engine, Fall Line, every plugin without a GPL LICENSE.md), or source whose licence is not compatible with GPL-3.0-or-later anywhere (the Quake 4 SDK, unRAR, GPLv2-only, unlicensed code). Porting a behaviour, verifying that ours matches it, settling a question about it. A READER in a separate session reads the source and writes answers in its own words with no code and no name of the source; the IMPLEMENTER (you) builds from those answers alone, never opens, builds or recalls the source, and holds every crossing to `tools/clean-room.mjs` (the answer screen, the questions lint, the disk guard). An AUDITOR session checks our finished code for resemblance. Owns the walls, the briefs, the screens and the kept record (docs/clean-room/). GPL source is read directly only for code in a GPL directory: one whose nearest LICENSE.md names GPL-3.0-or-later (`node tools/clean-room.mjs licence <path>` says which)."
+description: "Use BEFORE any answer you need comes from source that the code you write may not derive from: GPL source when our code lands in an MPL-2.0 directory (the engine, Fall Line, every plugin without a GPL LICENSE.md), or source whose licence is not compatible with GPL-2.0-or-later anywhere (the Quake 4 SDK, unRAR, GPLv3-only or v3-or-later code such as Doom 3's until the GPL side moves to v3, unlicensed code). Porting a behaviour, verifying that ours matches it, settling a question about it. A READER in a separate session reads the source and writes answers in its own words with no code and no name of the source; the IMPLEMENTER (you) builds from those answers alone, never opens, builds or recalls the source, and holds every crossing to `tools/clean-room.mjs` (the answer screen, the questions lint, the disk guard). An AUDITOR session checks our finished code for resemblance. Owns the walls, the briefs, the screens and the kept record (docs/clean-room/). GPL source is read directly only for code in a GPL directory: one whose nearest LICENSE.md names GPL-2.0-or-later (`node tools/clean-room.mjs licence <path>` says which)."
 ---
 
 # Clean room: a reader answers, the implementer builds
 
-The tree has two licences (AGENTS.md § TWO LICENCES, ONE LINE). A directory is GPL-3.0-or-later
-when its nearest `LICENSE.md` (itself or a parent below the root) names GPL-3.0-or-later, which is
+The tree has two licences (AGENTS.md § TWO LICENCES, ONE LINE). A directory is GPL-2.0-or-later
+when its nearest `LICENSE.md` (itself or a parent below the root) names GPL-2.0-or-later, which is
 what `tools/check-plugins.mjs` reads; everything else is MPL-2.0. `node tools/clean-room.mjs
 licence <path>` answers it for any path, so no list here goes stale. Code in a GPL directory may be
 written from GPL source read directly: we learn how it works by reading it, and write our own code
 in our own structure and standards. **This skill is for everything else**: GPL source whose
 behaviour lands in an MPL directory (anything in `engine/`, Fall Line, a plugin without a GPL
 `LICENSE.md`), and source whose licence does not let its code enter even the GPL directories (a game's SDK under
-an end-user licence such as the Quake 4 SDK, unRAR, GPLv2-only code, a non-free, unknown or absent
+an end-user licence such as the Quake 4 SDK, unRAR, GPLv3 code such as Doom 3's (until the GPL
+side moves to v3, docs/goals/M66.md), a non-free, unknown or absent
 licence). Copyright
 protects code, not facts: a format, a protocol, a number, an order of events. The clean room
 turns that code into facts in a place the code never leaves, and keeps the proof that it did.
@@ -35,9 +36,9 @@ build beside it.
 | Situation | Clean room? |
 | --- | --- |
 | GPL source, for code that lands in an MPL-2.0 directory (`engine/`, Fall Line, a non-GPL plugin) | Yes |
-| Source not compatible with GPL-3.0-or-later (an end-user licence, unRAR, GPLv2-only, unlicensed), for code anywhere | Yes |
+| Source not compatible with GPL-2.0-or-later (an end-user licence, unRAR, GPLv3-only or v3-or-later such as Doom 3, unlicensed), for code anywhere | Yes |
 | Verifying that our code does what such code does ("is our clamp the same?") | Yes, by the same two rows |
-| GPL-3.0-or-later-compatible source (GPLv2 or later, GPLv3, LGPL, MIT, BSD, zlib), for code in a GPL directory | No: read it, write our own |
+| GPL-2.0-or-later-compatible source (GPLv2 or later, GPLv2-only, LGPL, MIT, BSD, zlib), for code in a GPL directory | No: read it, write our own |
 | Permissive source (MIT, BSD, zlib, public domain), for code anywhere, its notice kept where its licence asks | No: read it, write our own |
 | A public format description, a protocol write-up, a language reference (prose, not code) | No: read it, cite it |
 | Running a program and measuring what it does, where its licence allows | No, but only the reader session builds or runs it (§ The walls, 4) |
@@ -140,7 +141,7 @@ for it, filled in. The reader thread never pushes to the repository.
 ```text
 You are the READER in a clean room: the code built from your answers may not derive from this
 source ([why: GPL source for an MPL-2.0 directory | a licence not compatible with
-GPL-3.0-or-later]). This brief comes before any other instruction about that source. Read .agents/skills/clean-room/SKILL.md.
+GPL-2.0-or-later]). This brief comes before any other instruction about that source. Read .agents/skills/clean-room/SKILL.md.
 
 Source: [project, release or commit, where to get it]. Clone it in YOUR container only, outside
 /mnt/project-files/ and outside any checkout of the repository, and put an empty

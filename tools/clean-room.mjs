@@ -1,7 +1,7 @@
 // THE CLEAN ROOM's checks (`.agents/skills/clean-room/SKILL.md`; `make clean-room ARGS=...`, and
 // `make agents-check` runs `check` over the committed record and `selftest`). A clean room turns a
 // source our code may not derive from (GPL source for an MPL-2.0 directory, or a licence not
-// compatible with GPL-3.0-or-later) into facts in a place the source never leaves; these checks
+// compatible with GPL-2.0-or-later) into facts in a place the source never leaves; these checks
 // hold the documents that cross from the reader to the implementer, and the implementer's own
 // disk, to that.
 //
@@ -17,7 +17,8 @@
 //   check [<dir>]              every record under docs/clean-room/ (default): `questions.md`,
 //                              `answers.md` and `source.md` together (and `audit.md` once the
 //                              code is audited), each screened
-//   licence <path>...          which side of the licence line a path's code is on: GPL-3.0-or-later
+//   licence <path>...          which side of the licence line a path's code is on: GPL (2.0 or 3.0
+//                              or later)
 //                              when its nearest LICENSE.md (below the root) names it, the same
 //                              file tools/check-plugins.mjs reads; MPL-2.0 otherwise. GPL source is
 //                              read directly only for code on the GPL side
@@ -240,7 +241,8 @@ function topics(base) {
 }
 
 // The licence a path's code is under: the nearest LICENSE.md from the path up to (not including)
-// the root that names GPL-3.0-or-later makes it GPL; a LICENSE.md naming anything else (a vendored
+// the root that names a GPL version or later (GPL-2.0-or-later today, GPL-3.0-or-later once the
+// GPL side moves to v3) makes it GPL; a LICENSE.md naming anything else (a vendored
 // library's own) is not ours to read past, so the walk goes on to the root's licence.
 function licenceOf(path) {
   let dir = resolve(path);
@@ -248,7 +250,8 @@ function licenceOf(path) {
   const root = resolve(ROOT);
   while (dir.startsWith(root) && dir !== root) {
     const f = join(dir, "LICENSE.md");
-    if (existsSync(f) && /GPL-3\.0-or-later/.test(readFileSync(f, "utf8"))) return { side: "GPL-3.0-or-later", at: relative(root, f) };
+    const id = existsSync(f) && readFileSync(f, "utf8").match(/\bGPL-[23]\.0-or-later\b/);
+    if (id) return { side: id[0], at: relative(root, f) };
     dir = dirname(dir);
   }
   return { side: "MPL-2.0", at: "LICENSE" };
