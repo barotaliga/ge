@@ -134,6 +134,20 @@ TEST(hud_style_picks_a_look_and_only_its_elements_show) {
 }
 
 // Under Quake II's own bar the HUD keeps only the chat lines on screen.
+// A spectator following nobody shows no figures of his own (his strip takes the bar's place,
+// client/scores.hpp): only the crosshair and the words stay.
+TEST(a_free_spectator_shows_no_figures_of_his_own) {
+  se::Hud hud = se::make_hud();
+  se::Status s = armed();
+  s.free_spectator = true;
+  se::fill_hud(hud, s, art());
+  CHECK(!content(hud, "sbar").on && !content(hud, "sbar_health").on && !content(hud, "ibar").on);
+  CHECK(content(hud, "crosshair").on);
+  s.free_spectator = false;  // following a player: his figures again
+  se::fill_hud(hud, s, art());
+  CHECK(content(hud, "sbar").on && content(hud, "sbar_health").on);
+}
+
 TEST(keep_chat_only_leaves_the_chat_lines_alone_on) {
   se::Hud hud = se::make_hud();
   gh::Feed feed{4, -1, 1, 0.15};

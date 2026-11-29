@@ -63,7 +63,7 @@ TEST(a_platform_that_rises_is_waited_for_clear_of_its_whole_way_and_a_ferry_is_n
   CHECK(!pp::rises(ferry, lo, hi));
 }
 
-TEST(a_ride_whose_plat_stands_raised_over_its_rider_is_waited_for_off_its_shaft) {
+TEST(a_ride_whose_plat_stands_raised_over_its_rider_is_waited_for_off_its_shaft_unless_it_sinks) {
   // e1m3's named plat t82: raised until fired, and a walker standing at its foot in the shaft
   // holds it up for good. The ride waits (and the wait takes him off the shaft) with
   // `ride_out_from_under`, without the rest of `under_plat`.
@@ -101,6 +101,11 @@ TEST(a_ride_whose_plat_stands_raised_over_its_rider_is_waited_for_off_its_shaft)
   // Back at its rest it is boarded and ridden.
   const std::vector<sb::NavMover> down = {rest};
   s.movers = down;
+  CHECK(!pp::mover_in_way(p, s, l, 0, 1));
+  // A floor that sinks only when its button is pressed (e1m1's start lift) stands raised whoever
+  // waits under it: not waited for off its shaft, so his way goes on to its button.
+  g.movers[0].sinks = true;
+  s.movers = movers;
   CHECK(!pp::mover_in_way(p, s, l, 0, 1));
 }
 

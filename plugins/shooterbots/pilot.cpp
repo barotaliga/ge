@@ -32,6 +32,14 @@ constexpr float kLiftStop_s = 0.35f, kLiftStopPad = 16;
 
 using namespace pilot_parts;
 
+// Whether mover `m` is a floor that sinks when its button is pressed (`NavMover::sinks`): raised
+// till then whoever waits under it, so it is never waited out from off its shaft (e1m1's start
+// lift, waited for at its foot for six minutes while its button went unpressed).
+bool sinks(const NavGraph& g, int32_t m) {
+  const NavMover* rest = mover_of(g.movers, m);
+  return rest != nullptr && rest->sinks;
+}
+
 // (`hopland`) THE HOP'S SIDE SWAPPED AT THE LANDING, the maintainer's way: the strafe key and the
 // mouse turn one way the whole flight; just before the landing (`hop_swap_s`), once the heading
 // has come round past the aim, they swap with the jump. The turn is paced so the flight lands
@@ -1307,7 +1315,8 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
           away = {away.x < 0 ? -1.0f : 1.0f, 0, 0};
         else
           away = {0, away.y < 0 ? -1.0f : 1.0f, 0};
-        if ((p.set.under_plat || (p.set.ride_out_from_under && under_raised(p, s, l.mover))) &&
+        if ((p.set.under_plat ||
+             (p.set.ride_out_from_under && !sinks(g, l.mover) && under_raised(p, s, l.mover))) &&
             s.waterlevel < 2 && crush == nullptr) {
           // Toward the nearest node off it, outside its box (a plat in a shaft is walled on some
           // sides: under base2's raised lift to bunk1 he pressed the nearer side, a wall, and
