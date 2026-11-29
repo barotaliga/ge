@@ -5,7 +5,8 @@
 // Quake II's arsenal: its rows, its items and a player's numbers read through it (M18v8b).
 //
 // ge:summary Test: the bots' nav on a version 38 map under Quake II's rules (M18v8)
-// ge:keywords test map-nav q2 version-38 brushes plat teleporter-pad either-family
+// ge:keywords test map-nav q2 version-38 brushes plat teleporter-pad either-family crawl_trace
+// ge:keywords crawlway plain-wall func_wall jail1
 // ge:skill bots shooter testing
 #include <algorithm>
 #include <iterator>
@@ -77,7 +78,56 @@ std::shared_ptr<const br::Map> hall() {
   return map;
 }
 
+// One room with a plain wall (model 1, a `func_wall` no one fires) across it at x = 0.
+std::shared_ptr<const br::Map> walled() {
+  br::BrushWorld w;
+  w.models.resize(2);
+  auto& m = w.models[0];
+  m.push_back(box(-256, -128, -16, 256, 128, 0));    // floor
+  m.push_back(box(-256, -128, 128, 256, 128, 144));  // ceiling
+  m.push_back(box(-272, -128, 0, -256, 128, 128));   // walls round
+  m.push_back(box(256, -128, 0, 272, 128, 128));
+  m.push_back(box(-256, -144, 0, 256, -128, 128));
+  m.push_back(box(-256, 128, 0, 256, 144, 128));
+  w.models[1].push_back(box(-8, -128, 0, 8, 128, 128));  // the plain wall
+  w.entities.push_back(entity({{"classname", "info_player_deathmatch"}, {"origin", "-128 0 24"}}));
+  w.entities.push_back(entity({{"classname", "func_wall"}, {"model", "*1"}}));
+  std::vector<uint8_t> bytes;
+  std::string error;
+  auto map = std::make_shared<br::Map>();
+  CHECK_MSG(br::write_brush_world(w, &bytes, &error), error);
+  CHECK_MSG(br::read_bsp(bytes, map.get(), &error), error);
+  return map;
+}
+
 }  // namespace
+
+// A crawl is searched through the plain walls the nav keeps as well as the world (`crawl_trace`):
+// through the world solid alone, jail1's crawl ran through the wall that seals a deathmatch way,
+// and he tried it for minutes.
+TEST(a_crawl_is_traced_through_the_plain_walls_and_not_only_the_world) {
+  sv::RulesRunner r = sv::q2_runner(sv::make_q2_server({}));
+  r.console("deathmatch 1");
+  sv::MapSpec spec;
+  spec.name = "walled";
+  spec.brushes = walled();
+  std::string error;
+  CHECK_MSG(r.start(spec, error), error);
+  auto nav = std::make_unique<bt::MapNav>();
+  CHECK_MSG(bt::build_map_nav(*r, spec, bt::quake_maps(), "info_player_deathmatch", *nav, error),
+            error);
+  CHECK(nav->world.count >= 2);  // the wall stands in the nav's world
+  const sh::Vec3f west{-64, 0, 24}, east{64, 0, 24}, mn{-16, -16, -24}, mx{16, 16, 4};
+  const sh::HullTrace across = sb::crawl_trace(nav->world, west, east, mn, mx);
+  CHECK(across.fraction < 1 && across.endpos.x < -8);
+  // The world solid alone lets the crawl through: what it was searched by before.
+  sh::MoveWorld bare;
+  bare.solids[0] = nav->world.solids[0];
+  bare.count = 1;
+  CHECK(sb::crawl_trace(bare, west, east, mn, mx).fraction == 1);
+  // And one along the wall, clear of it, is not stopped.
+  CHECK(sb::crawl_trace(nav->world, {-64, -64, 24}, {-64, 64, 24}, mn, mx).fraction == 1);
+}
 
 TEST(the_nav_builds_on_a_version_38_map) {
   sv::RulesRunner r = sv::q2_runner(sv::make_q2_server({}));

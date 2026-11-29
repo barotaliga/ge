@@ -53,6 +53,7 @@ namespace ge::shooterbots {
 constexpr double kWayPlan_s = 0.5;      // he plans again this often, s
 constexpr double kWayGiveUp_s = 25;     // a step not done in this long past twice its walk is left
 constexpr double kWayPreySpent_s = 90;  // a monster chased this long in all, spells added, is left
+constexpr double kWayPreyGap_s = 4;     // and a spell's time runs on through a break this short, s
 constexpr double kWayRetry_s = 60;      // and tried again after this
 constexpr double kWayNoRoute_s = 5;     // an exit his pilot finds no route to this long is left
 constexpr double kWayCall_s = 1.5;      // waited this long for a lift its button calls: pressed
@@ -266,6 +267,7 @@ struct WayThrough {
   std::vector<uint8_t> prey_tries;
   std::vector<double> prey_spent;  // the time each has been chased since it was last left, s
   double prey_tick = -1;           // the last frame a monster was chased (-1: none)
+  int prey_last = -1;              // and the monster it was
   // (`complete`) THE TOUR (tour.hpp): the stops open now (a step's index, or -1 - a monster's
   // entity) in the quickest order through them all and out, worked out again every kWayTour_s or
   // when the first stop is gone; the time from each to each, and its own search.
@@ -418,5 +420,10 @@ bool way_edge(const MapNav& nav, const Fighter& f, const ge::shooterbots::BotVie
 constexpr float kTouchReach = 64;
 constexpr float kTouchNear = 96;
 bool way_touch(const WayThrough& w, const ge::shooterbots::BotView& s, int me, sh::MoveCmd& cmd);
+// The time a monster's chase since `tick` (its last plan, -1: none) adds to its spent clock at
+// `t`: all of it when that plan chased `last` = `prey` under kWayPreyGap_s ago, else none. One he
+// turns to and from every plan (jail1's infantry behind the bars, an explore between) is chased
+// all along; one who was another's moment ago starts at nothing.
+double way_prey_run(double tick, int last, int prey, double t);
 
 }  // namespace ge::shooterbots
