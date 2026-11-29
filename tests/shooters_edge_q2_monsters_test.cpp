@@ -216,6 +216,18 @@ TEST(a_waiting_monster_appears_on_a_use_and_turns_on_the_user) {
   CHECK(!h->r->world.entities[size_t(sv::map_row(h->m().entity))].free);
 }
 
+TEST(a_waiting_monster_waits_on_the_floor) {
+  // Placed 8 units above the floor and hidden until a use: it waits standing on the floor, so it
+  // appears there and not in the air.
+  Pairs g = guard("0 0 32", "0");
+  g.push_back({"spawnflags", "2"});
+  g.push_back({"targetname", "ambush"});
+  auto h = open_hall({g});
+  run(*h, 2);
+  CHECK(h->m().waiting);
+  CHECK_MSG(h->e().origin.z < 24.5f && h->e().origin.z > 23.5f, std::to_string(h->e().origin.z));
+}
+
 // ---- The full game's (q2-monsters-full.md) ----
 
 namespace {
