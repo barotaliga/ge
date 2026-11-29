@@ -244,6 +244,32 @@ TEST(snap_asks_a_player_for_a_screenshot_kept_in_blocks_or_refused) {
   fs::remove_all(dir, ec);
 }
 
+// A screenshot past `sv_snap_maxsize` bytes is stopped and nothing is kept.
+TEST(a_screenshot_past_its_cap_is_stopped) {
+  namespace fs = std::filesystem;
+  auto owned = std::make_unique<Rig>();
+  Rig& rig = *owned;
+  const fs::path dir = fs::temp_directory_path() / "se_admin_snap_cap";
+  std::error_code ec;
+  fs::remove_all(dir, ec);
+  cn::ServerConfig cfg;
+  cfg.snap_dir = dir.string();
+  cfg.snap_max_bytes = 2000;
+  CHECK(rig.start(cfg));
+  CHECK(rig.play());
+  CHECK(has(rig.admin("snap anna"), "Asked anna for a screenshot"));
+  rig.frames(20);
+  std::vector<uint8_t> picture(3000, 7);
+  picture[0] = 0xff;
+  picture[1] = 0xd8;
+  cn::client_upload_start(rig.c[0], picture);
+  rig.frames(200);
+  CHECK(!fs::exists(dir / (std::to_string(rig.id_of(0)) + "-00.jpg")));
+  CHECK(!rig.server.clients[0].up.wanted);
+  CHECK(any_has(rig.server.log, "past 2000 bytes (sv_snap_maxsize)"));
+  fs::remove_all(dir, ec);
+}
+
 TEST(a_server_with_no_folder_for_them_asks_for_no_screenshots) {
   auto owned = std::make_unique<Rig>();
   Rig& rig = *owned;

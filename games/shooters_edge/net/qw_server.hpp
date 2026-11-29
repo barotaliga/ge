@@ -198,6 +198,7 @@ struct ServerConfig {
   int maxfps = 77;             // maxfps: the moves a second clients are told they may send
   int info_flood_count = 300;  // sv_infoflood's first word
   int chunks_per_frame = 30;   // sv_download_chunks
+  int snap_max_bytes = 4 << 20;  // sv_snap_maxsize: a screenshot past it is stopped
   // sv_download_server: the web address (or `github:<owner>/<repo>`) a client may fetch the
   // server's files from instead, said in the server info as `*dlserver` (classic/content/
   // web_downloads.hpp); "": none.
@@ -256,12 +257,12 @@ struct ServerFrame {
 };
 
 // A REMOTE SCREENSHOT the server asked a client for (`snap`, qw_admin.hpp): its blocks as they
-// come (clc::upload), each next one asked for with "nextul", kept in `ServerConfig::snap_dir`.
+// come (clc::upload), each next one asked for with "nextul", kept in `ServerConfig::snap_dir`;
+// one past `sv_snap_maxsize` bytes is stopped ("stopul").
 struct ServerUpload {
   bool wanted = false;
   std::vector<uint8_t> data;
 };
-constexpr size_t kMaxSnapBytes = 4u << 20;  // a picture past this is stopped ("stopul")
 
 struct ServerDownload {
   bool active = false, chunked = false;

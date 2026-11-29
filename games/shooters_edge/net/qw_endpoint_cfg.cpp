@@ -75,6 +75,8 @@ constexpr gs::GameRule kEndpointRules[] = {
      "0: not offered (the default); 1: offered"},
     {"sv_download_chunks", "The 1 KB chunks a downloading client gets a frame.", nullptr,
      "1..30: that many (30 the default)"},
+    {"sv_snap_maxsize", "The largest screenshot a player's client may send the server, in bytes.",
+     nullptr, "4194304: 4 MB (the default); 65536..67108864: that many", false},
     {"sv_download_server", "A web address clients may fetch the server's files from instead.",
      nullptr, "\"\": none (the default); TEXT: a URL ending in /, or github:<owner>/<repo>"},
     {"sv_loadentfiles",
@@ -327,6 +329,7 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
       !endpoint_int(c, "sv_download_maps", 0, 1, maps, error) ||
       !endpoint_int(c, "sv_download_others", 0, 1, other, error) ||
       !endpoint_int(c, "sv_download_chunks", 1, 30, cfg.chunks_per_frame, error) ||
+      !endpoint_int(c, "sv_snap_maxsize", 65536, 67108864, cfg.snap_max_bytes, error) ||
       !endpoint_flag(c, "sv_unfake", cfg.unfake, error) ||
       !endpoint_flag(c, "sv_colorkick", cfg.colour_kick, error) ||
       !endpoint_int(c, "sv_watervis", 0, 1, watervis, error) ||
