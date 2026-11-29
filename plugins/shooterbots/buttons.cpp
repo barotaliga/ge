@@ -181,6 +181,16 @@ std::vector<std::string> button_fires(const std::vector<sb::EntityBlock>& blocks
   return names;
 }
 
+bool button_opens(const std::vector<std::string>& fired, const sb::EntityBlock& d) {
+  const char* dc = sb::block_value(d, "classname");
+  const char* dn = sb::block_value(d, "targetname");
+  if (!dc || !dn || (std::strcmp(dc, "func_door") != 0 && std::strcmp(dc, "func_door_secret") != 0))
+    return false;
+  for (const std::string& n : fired)
+    if (n == dn) return true;
+  return false;
+}
+
 bool door_is_lever(const std::vector<sb::EntityBlock>& blocks, const sb::EntityBlock& b) {
   const char* cn = sb::block_value(b, "classname");
   const char* target = sb::block_value(b, "target");
@@ -302,13 +312,8 @@ void buttons_init(Fighter& f, const sb::NavGraph& g, const ge::shooterbots::BotV
     bs.node = button_node(g, s, bs, bs.shoot ? 900.f : 256.f);
     const std::vector<std::string> fired = button_fires(blocks, target);
     const auto fires = [&](const sb::EntityBlock& d) {
-      const char* dc = sb::block_value(d, "classname");
-      const char* dn = sb::block_value(d, "targetname");
       const char* dm = sb::block_value(d, "model");
-      if (!dc || std::strcmp(dc, "func_door") != 0 || !dn || !dm) return -1;
-      for (const std::string& n : fired)
-        if (n == dn) return entity_on(dm);
-      return -1;
+      return dm && button_opens(fired, d) ? entity_on(dm) : -1;
     };
     // (`doorway`) What the spawns reach with this button's doors all shut.
     std::vector<uint8_t> shut_reach;
