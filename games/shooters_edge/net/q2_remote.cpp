@@ -48,10 +48,11 @@ Q2ClientConfig q2_config(Remote& r, const ClientConfig& cfg) {
   s.gender = cfg.gender_auto ? client::auto_gender(s.skin) : cfg.gender;
   s.speedjump = cfg.speedjump;
   s.ruleset = cfg.ruleset;
-  s.ask_login = true;   // our server's logins' key, to log in by an account file
-  s.ask_feel = true;    // the feel our server runs the move on, to predict the same
-  s.ask_frames = true;  // every frame our server's rules run (`sv_fps`), not only the tenths
-  s.voice = cfg.voice;  // cl_voip: voice on our server, as Quake's join asks for it
+  s.ask_login = true;     // our server's logins' key, to log in by an account file
+  s.ask_feel = true;      // the feel our server runs the move on, to predict the same
+  s.ask_frames = true;    // every frame our server's rules run (`sv_fps`), not only the tenths
+  s.native = cfg.native;  // cl_native: through our server's node when it offers one
+  s.voice = cfg.voice;    // cl_voip: voice on our server, as Quake's join asks for it
   s.live_mic = cfg.live_mic;
   s.voice_to = cfg.voice_to;
   s.spectator = cfg.spectator;

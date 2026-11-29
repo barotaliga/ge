@@ -206,9 +206,7 @@ void handle_connect(QwServer& s, const gn::Address& from, const std::string& tex
     return;
   }
   if (s.cfg.native_only && (!s.tunnel || !gn::tunnel_carried(*s.tunnel, from))) {
-    reject(s, from,
-           "This server takes only Shooter's Edge players on its own protocol. Join it with "
-           "an up-to-date Shooter's Edge.");
+    reject(s, from, kNativeRefusal);
     return;
   }
   const auto qport = static_cast<uint16_t>(std::atoi(pg::word(w, 2)));
