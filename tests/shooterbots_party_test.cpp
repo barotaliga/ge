@@ -1,11 +1,12 @@
 // A party of bots splitting a campaign map's work (plugins/shooterbots/party.hpp): each stop to
 // the nearest bot, a stop a bot is on kept by him, a held stop skipped by the others, the people's
 // leash, what one bot saw or walked through told to the rest, and what heals left to a hurt person,
-// a member stranded far from everyone asking for a new start, and a lift taken one at a time.
+// a member stranded far from everyone asking for a new start, a lift taken one at a time, and a
+// member out of the field of a door he holds open.
 //
 // ge:summary The party's share: nearest takes the stop, knowledge shared, the people's leash
 // ge:keywords party party_share co-op split mates leash test party_leave_items heal-tally
-// ge:keywords party_stranded party_lift_turns lift-turns
+// ge:keywords party_stranded party_lift_turns lift-turns party_clear_door
 // ge:skill shooterbots bots testing
 #include <memory>
 #include <string>
@@ -338,4 +339,70 @@ TEST(a_lift_is_taken_one_member_at_a_time) {
   cmd.buttons = sh::kButtonJump;
   sb::party_hold_back(cmd);
   CHECK(cmd.forward == 0 && cmd.buttons == 0);
+}
+
+TEST(a_member_waiting_in_the_field_of_a_door_he_holds_open_steps_out_of_it) {
+  std::unique_ptr<Rules> r = rules_with(2, 5);
+  sh::Edict& me = r->sv.edicts[2];
+  me.free = false;
+  me.health = 100;
+  me.origin = {25, 120, 24};  // in the doorway, the door slid open into the pocket at y 8..108
+  sh::Edict& door = r->sv.edicts[4];
+  door.free = false;
+  sb::MapNav nav;
+  sb::NavMover mv;  // a sliding door: no model, no stops; at rest across x 0..50, y 100..200
+  mv.ent = 4;
+  mv.absmin = {0, 100, 0};
+  mv.absmax = {50, 200, 128};
+  nav.graph.movers.push_back(mv);
+  nav.graph.nodes.resize(4);
+  nav.graph.nodes[0].origin = {25, 40, 24};    // in the pocket
+  nav.graph.nodes[1].origin = {200, 40, 24};   // clear of the door's field
+  nav.graph.nodes[2].origin = {25, 340, 24};   // past the doorway, farther
+  nav.graph.nodes[3].origin = {25, -900, 24};  // far off
+  sb::Fighter f;
+  f.bot.pilot.pilot.mode = sb::PilotMode::wait;
+  f.bot.pilot.pilot.route = {2, 0};  // his way on runs into the pocket
+  sb::PartyDoorOut out;
+  sh::MoveCmd cmd;
+  cmd.buttons = sh::kButtonJump;
+  const sb::BotView s(*r);
+  // At rest: nothing held.
+  door.absmin = mv.absmin;
+  door.absmax = mv.absmax;
+  CHECK(!sb::party_clear_door(out, f, 2, nav, s, cmd));
+  // Open and still across the link: the wait starts; kPartyDoorHeld_s on he steps out to the
+  // nearest node clear of the field (+x on a view of yaw 0), the jump let go.
+  door.absmin = {0, 8, 0};
+  door.absmax = {50, 108, 128};
+  r->sv.time = 10;
+  CHECK(!sb::party_clear_door(out, f, 2, nav, s, cmd));
+  r->sv.time = 10 + sb::kPartyDoorHeld_s / 2;
+  CHECK(!sb::party_clear_door(out, f, 2, nav, s, cmd));
+  r->sv.time = 10 + sb::kPartyDoorHeld_s;
+  CHECK(sb::party_clear_door(out, f, 2, nav, s, cmd));
+  CHECK(out.door == 4 && out.to == 1 && out.steps == 1);
+  CHECK(cmd.forward > 0 && cmd.side > 0 && cmd.buttons == 0);  // ahead, and right (-y)
+  // Still out while it stands open; let go once it is back at rest.
+  r->sv.time = 14;
+  CHECK(sb::party_clear_door(out, f, 2, nav, s, cmd));
+  door.absmin = mv.absmin;
+  door.absmax = mv.absmax;
+  CHECK(!sb::party_clear_door(out, f, 2, nav, s, cmd) && out.door == -1);
+  // Not waiting (walking on), or a door on its way: never held.
+  door.absmin = {0, 8, 0};
+  door.absmax = {50, 108, 128};
+  sb::PartyDoorOut walking;
+  f.bot.pilot.pilot.mode = sb::PilotMode::walk;
+  for (double t : {20.0, 30.0}) {
+    r->sv.time = t;
+    CHECK(!sb::party_clear_door(walking, f, 2, nav, s, cmd));
+  }
+  sb::PartyDoorOut on_its_way;
+  f.bot.pilot.pilot.mode = sb::PilotMode::wait;
+  door.velocity = {0, -400, 0};
+  for (double t : {40.0, 50.0}) {
+    r->sv.time = t;
+    CHECK(!sb::party_clear_door(on_its_way, f, 2, nav, s, cmd));
+  }
 }

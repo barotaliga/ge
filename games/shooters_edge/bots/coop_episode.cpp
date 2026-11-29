@@ -402,6 +402,7 @@ EpisodeReport run_coop_episode(const EpisodeOptions& opt) {
     std::vector<sb::PartyHeld> held(static_cast<size_t>(partners) + 1), held_after = held;
     sb::PartyHealTally heals;
     std::vector<sb::PartyStrand> strands(static_cast<size_t>(partners) + 1);
+    std::vector<sb::PartyDoorOut> door_outs(static_cast<size_t>(partners) + 1);
     int64_t near = 0, counted = 0;
     int64_t helper_near = 0, helper_counted = 0;
     sb::PartyOptions people;
@@ -485,6 +486,14 @@ EpisodeReport run_coop_episode(const EpisodeOptions& opt) {
           if (opt.beside && k > 0 &&
               exits_keep_off(m.players[static_cast<size_t>(k)], now, k + 1, rc.cmds[2]))
             em.helper_exits_turned++;
+          // Out of the field of a door he holds open (party.hpp).
+          if (opt.beside && k > 0) {
+            sb::PartyDoorOut& dout = door_outs[static_cast<size_t>(k)];
+            const int64_t was = dout.steps;
+            sb::party_clear_door(dout, m.players[static_cast<size_t>(k)], k + 1, *m.nav, now,
+                                 rc.cmds[2]);
+            em.helper_door_steps += dout.steps - was;
+          }
           // Stuck where nothing leads out: a new start, as a person asks for one (party.hpp).
           if (opt.beside && opt.unstick && k > 0 &&
               sb::party_stranded(strands[static_cast<size_t>(k)], m.players[static_cast<size_t>(k)],
