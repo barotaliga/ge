@@ -327,6 +327,36 @@ ChaseState chase_of(A& q, int32_t me) {
   return c;
 }
 
+// A monster of the other game's whose box does not fit where the map placed it (a bigger box than
+// the monster the map was made for: a gladiator in a knight's corner) is moved to the nearest spot
+// within 48 units where it does, a walker dropped to the floor again. When no spot fits (a niche a
+// door opens, made for a smaller monster) it takes the smaller monsters' box (a man's: 32 wide, 64
+// tall) where it stands, so it can walk out when the door opens, rather than stay stuck in the
+// wall. Only the map's brushes are asked, not the monsters beside it.
+void fit_where_placed(A& q, int32_t me, bool walker) {
+  const Vec3 at = q.v(me, q.L.f.origin), lo = q.v(me, q.L.f.mins), hi = q.v(me, q.L.f.maxs);
+  const auto fits = [&](Vec3 p) {
+    q.tracebox(p, lo, hi, p, 1, me);
+    return q.gf(q.L.g.trace_startsolid) == 0 && q.gf(q.L.g.trace_allsolid) == 0;
+  };
+  if (fits(at)) return;
+  constexpr float kD = 0.70710678f;  // the diagonals' share of a step
+  constexpr float kWays[8][2] = {{1, 0},  {kD, kD},   {0, 1},  {-kD, kD},
+                                 {-1, 0}, {-kD, -kD}, {0, -1}, {kD, -kD}};
+  for (const float r : {8.0f, 16.0f, 24.0f, 32.0f, 40.0f, 48.0f})
+    for (const auto& w : kWays) {
+      const Vec3 p{at.x + w[0] * r, at.y + w[1] * r, at.z};
+      if (!fits(p)) continue;
+      q.setorigin(me, p);
+      if (walker) q.droptofloor();
+      return;
+    }
+  const Vec3 small_lo{-16, -16, -24}, small_hi{16, 16, 40};
+  q.tracebox(at, small_lo, small_hi, at, 1, me);
+  if (q.gf(q.L.g.trace_startsolid) == 0 && q.gf(q.L.g.trace_allsolid) == 0)
+    q.setsize(me, small_lo, small_hi);
+}
+
 // The kind's spawn: its numbers, model, frames and sounds, over the campaign's minds.
 void spawn(A& q, int run) {
   if (no_monsters_here(q)) return;
@@ -372,6 +402,7 @@ void spawn(A& q, int run) {
     swimmonster_start(q, word(q, run, kSqModel), hp, lo, hi);
   else
     walkmonster_start(q, word(q, run, kSqModel), hp, lo, hi);
+  fit_where_placed(q, me, !k.flies && !k.swims);
 }
 
 // A body a medic may raise: a monster's corpse lying still (its fall over), not torn apart.
