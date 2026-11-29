@@ -1436,8 +1436,10 @@ void monster_spawn(Q2Server& s) {
   }
   beams_spawn(s);
   for (Q2Monster& m : s.monsters) reckoning_monster_spawn(s, m);
-  for (Q2Monster& m : s.monsters) {  // walkers to the floor
-    if (afloat(kKinds[m.kind]) || m.waiting || m.gravity == 0) continue;
+  // Walkers to the floor, those waiting hidden for a use too: one stands on the ground where it
+  // will appear, not where the map's editor left it a few units up (base1's soldiers on t55).
+  for (Q2Monster& m : s.monsters) {
+    if (afloat(kKinds[m.kind]) || m.gravity == 0) continue;
     Q2Entity& e = s.entities[size_t(m.entity)];
     const float sky = m.gravity < 0 ? -1.0f : 1.0f;  // a ceiling's walker up to its ceiling
     const ge::classic::Q2Trace t =
