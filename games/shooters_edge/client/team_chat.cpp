@@ -887,6 +887,11 @@ void team_event(con::Console& c, std::string_view alias) {
   if (on(c, "tp_triggers")) run_alias(c, alias);
 }
 
+void demo_event(con::Console& c, TeamChat& chat, bool start) {
+  chat.demo = start;
+  team_event(c, start ? "f_demostart" : "f_demoend");
+}
+
 void spectate_event(con::Console& c, std::string_view alias) { run_alias(c, alias); }
 
 bool carries_flag(const DemoState& s) {

@@ -58,7 +58,7 @@
 
 #include "console/console.hpp"
 #include "render/view.hpp"
-#include "shooter/hull.hpp"
+#include "shooter/bsp_world.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_lerp.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -317,6 +317,6 @@ hud::Status demo_status(const DemoState& s, double t);
 // The liquid the player stands in, read off the level's point hull where the stream does not say
 // it (Quake's and QuakeWorld's: Quake II's frame does): `water_level` 1 at the feet, 2 at the
 // waist, 3 over the eyes, and `liquid` 1 water, 2 slime, 3 lava, as a local game counts them.
-void demo_liquid(hud::Status& h, const DemoState& s, const ge::shooter::Hull& world);
+void demo_liquid(hud::Status& h, const DemoState& s, const ge::shooter::BspWorld& world);
 
 }  // namespace shooters_edge::client

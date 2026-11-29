@@ -1106,14 +1106,16 @@ TEST(the_liquid_a_recordings_player_stands_in) {
   pool.planes = {{{1, 0, 0}, 256},  {{-1, 0, 0}, 256}, {{0, 1, 0}, 256},
                  {{0, -1, 0}, 256}, {{0, 0, 1}, 40},   {{0, 0, -1}, 64}};
   const sh::HullData data = sh::build_point_hull({pool});
-  const sh::Hull hull = data.hull();
+  sh::BspWorld world;
+  world.models.emplace_back();
+  world.models[0].hulls[0] = data.hull();
   cl::DemoState s;
   s.protocol = 28;
   s.view_height = 22;
   const auto level = [&](float origin_z) {
     s.eye = {0, 0, origin_z + 22};
     shooters_edge::hud::Status h;
-    cl::demo_liquid(h, s, hull);
+    cl::demo_liquid(h, s, world);
     return std::to_string(h.water_level) + " " + std::to_string(h.liquid);
   };
   CHECK_MSG(level(100) == "0 0", level(100));  // above it

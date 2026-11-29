@@ -83,14 +83,11 @@ struct TeamChat {
 
   // What the codes read, kept by `team_frame`.
   hud::Status status;
-  bool known = false;            // a frame's state has come
   std::string map;               // the map the events were run for
   std::string game;              // q1, qw or q2: the game the last frame was of ("": none)
   double level_from = 0;         // the state's clock when that map's first frame came ($cl_timer)
-  int last_health = 0;           // the health the last frame had
-  int last_weapon = -1;          // the weapon in hand (-1: none yet this map)
+  double time_limit_s = 0;       // the server's timelimit in seconds (0: none)
   int64_t bonuses = 0;           // the items taken the server told of, as last seen
-  bool flag = false;             // the player carried a flag (or a key) in the last frame
   std::string died_at;           // where the player died this map ("": not yet)
   double died_t = -1e9;          // when, the state's clock
   mutable std::string reported;  // %r: the last place a code named
@@ -107,20 +104,24 @@ struct TeamChat {
   TeamItems items;  // tp_took, tp_pickup, tp_point (client/team_items.hpp)
   // What the server joined or the recording watched said last (team_frame's `state`), for
   // $matchstatus, $team1, $team2 and the match's events.
-  bool joined = false;        // a frame came with a state ($matchstatus "disconnected" else)
-  bool intermission = false;  // its level has ended
-  std::string match_status;   // the server's `status` ("countdown", "standby", ...)
-  std::string team1, team2;   // the first two teams by name (with teamplay off, players)
+  std::string match_status;  // the server's `status` ("countdown", "standby", ...)
+  std::string team1, team2;  // the first two teams by name (with teamplay off, players)
   // Scripts' match values (game_values.hpp), from the server's state: the player's team ("" none)
-  // and how many play on it, and the mode the server states ("dm", "team", "coop"; "" not told).
+  // and how many play on it (`team_size` below), and the mode the server states ("dm", "team",
+  // "coop"; "" not told).
   std::string team, mode;
-  int team_size = 0;
-  double time_limit_s = 0;
-  bool demo = false;  // a recording is played (scripts' `demo`: the window sets it)  // the
-                      // server's timelimit in seconds (0: none)
   // When the last lines were sent (cl_floodprot), a ring of ten.
   std::array<double, 10> sent_at{-1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9};
   int sent_next = 0;
+  // The numbers and flags, packed together.
+  int last_health = 0;        // the health the last frame had
+  int last_weapon = -1;       // the weapon in hand (-1: none yet this map)
+  int team_size = 0;          // the players on the player's team (scripts' `team_size`)
+  bool known = false;         // a frame's state has come
+  bool flag = false;          // the player carried a flag (or a key) in the last frame
+  bool joined = false;        // a frame came with a state ($matchstatus "disconnected" else)
+  bool intermission = false;  // its level has ended
+  bool demo = false;          // a recording is played (scripts' `demo`: the window sets it)
 };
 
 // The `say`/`say_team` commands and every setting the codes read, on `con` (`chat` outlives it).
@@ -149,6 +150,9 @@ std::string hand_weapon_word(const ge::console::Console& con, const hud::Status&
 
 // The player's `alias` ("f_exit") queued, unless `tp_triggers` is 0.
 void team_event(ge::console::Console& con, std::string_view alias);
+// A recording started (`f_demostart`) or ended (`f_demoend`): scripts' `demo` set and the event's
+// alias queued.
+void demo_event(ge::console::Console& con, TeamChat& chat, bool start);
 
 // The player's `alias` queued whenever it exists, `tp_triggers` or not: the spectator's camera
 // locked on a player (`f_trackspectate`) or let go of one (`f_freeflyspectate`).

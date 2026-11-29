@@ -658,8 +658,10 @@ bool bench_end_report(ge::console::Console& c, const Timedemo& bench, const std:
   return true;
 }
 
-void demo_liquid(hud::Status& h, const DemoState& s, const ge::shooter::Hull& world) {
-  if (s.protocol == 34 || world.nodes == nullptr) return;  // Quake II's frame says it
+void demo_liquid(hud::Status& h, const DemoState& s, const ge::shooter::BspWorld& level) {
+  if (s.protocol == 34 || level.models.empty()) return;  // Quake II's frame says it
+  const ge::shooter::Hull& world = level.models[0].hulls[0];
+  if (world.nodes == nullptr) return;
   // The feet, the waist and the eyes of a player's box (-24 to 32 under a 22-unit eye).
   constexpr float kFeet = -24 + 1, kWaist = (-24 + 32) * 0.5f;
   ge::shooter::Vec3f at = s.eye;

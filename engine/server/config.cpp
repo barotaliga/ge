@@ -99,7 +99,7 @@ bool load_server_cfg(cn::Console& con, ServerCfg& cfg, const std::vector<std::st
   // The layers as the engine's startup order (console/cfg.hpp's `start`): each a step of its own,
   // none after the first that fails.
   bool failed = false;
-  const auto layer = [&](std::function<bool()> run) {
+  const auto layer = [&](const std::function<bool()>& run) {
     return cn::StartStep{cn::StartStep::Kind::own, {}, [&failed, &con, &error, run] {
                            if (!failed) failed = !run() || first_error(con, error);
                          }};

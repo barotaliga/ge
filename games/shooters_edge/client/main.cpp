@@ -340,8 +340,7 @@ int run_main(int argc, char** argv) {
   cl::choose_folder(args, copy_first.empty() ? base : cl::BaseGame{},
                     cl::own_game_folder(data_root));  // Shooter's Edge's own: <data folder>/se
   const cl::BaseGame chosen = cl::bind_base_game(console.cvars(), &base);  // set again below
-  // The player's settings (client/settings.hpp), then the install's configs in its own order, its
-  // folders on `exec`'s path (install_configs.hpp).
+  // The player's settings (client/settings.hpp), then the install's configs (install_configs.hpp).
   const auto content_row = [&]() -> const ge::classicenhance::Profile& {
     const ge::classicenhance::Profile* c = ge::classicenhance::find_profile(args.profile);
     return c != nullptr ? *c : ge::classicenhance::q1_profile();
@@ -920,8 +919,7 @@ int run_main(int argc, char** argv) {
     attract = false;
     if (std::exchange(demo_hold, false) && !game_start.loading)  // the next demo holds it again
       con_view.set_full(false);
-    chat.demo = false;
-    cl::team_event(console, "f_demoend");
+    cl::demo_event(console, chat, false);
     cl::tv_watch_stop(tv_watch);
     const std::string setup = std::to_string(w) + "x" + std::to_string(h) +
                               ", drawn offscreen, shown at 30 Hz, r_look " + picture.look + ", " +
@@ -1454,8 +1452,7 @@ int run_main(int argc, char** argv) {
         bench.hear = play_ask;  // its sounds and lines gathered for the draw (demo_heard.hpp)
         bench.demo.track = playback.track;
         console.print(cl::demo_asked_by(false, play_ask) + bench.found);
-        chat.demo = true;  // scripts' `demo`
-        cl::team_event(console, "f_demostart");
+        cl::demo_event(console, chat, true);
         if (play_ask && !cl::playback_begin(playback, bench, error))
           console.print("playdemo: no highlights: " + error);
         if (!attract) con_view.set_open(false);
@@ -1689,8 +1686,7 @@ int run_main(int argc, char** argv) {
         slm::watch_frame(live_map, bench_folder.path ? *bench_folder.path : files, bench_map->file,
                          ds, overlay, w, h, playback.bar_bottom_px);
       se::Status hud_status = cl::demo_status(ds, t);
-      if (bench_map && !bench_map->bsp.world.models.empty())  // the liquid, off the level's hull
-        cl::demo_liquid(hud_status, ds, bench_map->bsp.world.models[0].hulls[0]);
+      if (bench_map) cl::demo_liquid(hud_status, ds, bench_map->bsp.world);  // off the level
       if (drawn_remote) cl::team_frame(console, chat, hud_status, ds.map, ds.bonuses, &ds);
       if (drawn_remote) cl::group_status(controls.groups, hud_status, t);  // the weapon group
       cl::q2_bar_net(q2_bar, drawn_remote ? sn::remote_net(remote) : nullptr,
