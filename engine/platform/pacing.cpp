@@ -114,12 +114,15 @@ void add_pacing_cvars(console::Console& con, Pacing& p) {
                               "times as a graph, the refresh's interval a line"},
                    &p.show);
   // $r_fps: the frames drawn in the last second (the last frames' mean rate while under one).
-  con.add_macro("r_fps", [&p] {
-    double sum = 0;
-    size_t n = 0;
-    while (n < p.times.size() && sum < 1) sum += p.times.recent(n++);
-    return std::to_string(sum > 0 ? std::lround(static_cast<double>(n) / sum) : 0L);
-  });
+  con.add_macro(
+      "r_fps",
+      [&p] {
+        double sum = 0;
+        size_t n = 0;
+        while (n < p.times.size() && sum < 1) sum += p.times.recent(n++);
+        return std::to_string(sum > 0 ? std::lround(static_cast<double>(n) / sum) : 0L);
+      },
+      console::MacroKind::plain, "The frames drawn in the last second.");
   con.add_command("framestats",
                   "the last frames' pacing in one line (rate, percentiles, jitter, hitches, "
                   "waits); `framestats clear` starts the record again",

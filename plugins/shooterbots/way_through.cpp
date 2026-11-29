@@ -107,6 +107,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   w.arm_spent.assign(s.sv.edicts.size(), 0);
   w.arm_left.assign(s.sv.edicts.size(), 0);
   w.prey_tick = -1;
+  w.prey_last = -1;
   const sb::NavGraph& g = nav.graph;
   w.seen.assign(g.nodes.size(), 0);
   w.node_door.assign(g.nodes.size(), -1);
@@ -1676,11 +1677,16 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   if (chase && prey >= 0 && static_cast<size_t>(prey) < w.prey_spent.size()) {
     double& sp = w.prey_spent[static_cast<size_t>(prey)];
     if (hurting) sp = 0;
-    if (w.prey_tick >= 0 && t - w.prey_tick < 1) sp += t - w.prey_tick;
+    // The time since it was last chased, when that was this one a moment ago: one he turns to and
+    // from every plan (jail1's infantry behind the bars, an explore between) is chased all along.
+    sp += way_prey_run(w.prey_tick, w.prey_last, prey, t);
     spent = sp > kWayPreySpent_s;
     if (spent) sp = 0;
   }
-  w.prey_tick = chase ? t : -1;
+  if (chase) {
+    w.prey_tick = t;
+    w.prey_last = prey;
+  }
   if (!spent && (!chase || prey != w.prey || hurting)) {
     w.prey = chase ? prey : -1;
     w.prey_since = t;
@@ -1957,6 +1963,10 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     w.log->push_back(said);
   }
   w.stats.by_kind[static_cast<int>(w.kind)]++;
+}
+
+double way_prey_run(double tick, int last, int prey, double t) {
+  return tick >= 0 && prey == last && t - tick < kWayPreyGap_s ? t - tick : 0;
 }
 
 }  // namespace ge::shooterbots

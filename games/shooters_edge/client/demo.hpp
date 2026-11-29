@@ -369,7 +369,11 @@ struct DemoState {
   // trail); empty when none fly.
   std::vector<DemoEntity> own_missiles;
   std::vector<int> own_missile_ids;
-  std::array<int32_t, 32> frags{};      // client, multiview: each slot's frags (updatefrags)
+  std::array<int32_t, 32> frags{};  // client, multiview: each slot's frags (updatefrags)
+  // Client, multiview: each slot's ping in ms (updateping), packet loss in percent (updatepl) and
+  // when it entered the game on the stream's clock (updateentertime), for the scores key's board.
+  std::array<int, 32> ping{}, loss{};
+  std::array<double, 32> entered{};
   std::array<std::string, 32> names;    // client, multiview: each slot's name (its userinfo)
   std::array<std::string, 32> teams;    // client, multiview: each slot's team ("": none)
   std::array<bool, 32> spectator{};     // client, multiview: the slot watches (`*spectator`)
@@ -513,6 +517,9 @@ struct Demo {
   // stuffed (each with its newline; the reader appends, its owner takes them), the server's
   // reconnect message seen, the server data's count, and the newest frame read whole (-1: none,
   // or the last one deltaed from a frame this reader did not hold).
+  // A Quake II stream's server info at each level's start: the replay file's (`kQ2InfoMeta`), else
+  // none; each level's stuffed info lines (server/q2_wire.hpp's `kStuffedInfo`) set over it.
+  std::vector<std::pair<std::string, std::string>> q2_info_base;
   std::vector<std::string> stuffed;
   // Off a live connection too: each download piece the server sent (size -1: refused; percent 100
   // ends the file) and each download's archive (the game's svc 123, before the file's first piece:

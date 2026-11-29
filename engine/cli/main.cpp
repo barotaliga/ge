@@ -493,6 +493,7 @@ Outcome run(const Args& a) {
     mo.out = flag_value(a, "out", mo.out);
     mo.title = flag_value(a, "title", mo.title);
     mo.intro = flag_value(a, "intro");
+    mo.guide_note = flag_value(a, "guide-note");
     mo.version = flag_value(a, "version");
     return run_manual(mo);
   }

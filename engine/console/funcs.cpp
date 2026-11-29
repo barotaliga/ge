@@ -199,10 +199,33 @@ bool Console::define_func(std::string_view name, Func f, std::string& why) {
 
 bool Console::remove_func(std::string_view name) { return funcs_.erase(lower(name)) != 0; }
 
+std::vector<ValueDoc> Console::builtin_func_docs() {
+  return {
+      {.name = "min", .args = "a, b, ...", .help = "The smallest of the numbers.", .team = false},
+      {.name = "max", .args = "a, b, ...", .help = "The largest of the numbers.", .team = false},
+      {.name = "clamp",
+       .args = "x, low, high",
+       .help = "x held between low and high.",
+       .team = false},
+      {.name = "abs", .args = "x", .help = "x without its sign.", .team = false},
+      {.name = "len", .args = "text", .help = "How many letters the text has.", .team = false},
+      {.name = "lower", .args = "text", .help = "The text in small letters.", .team = false},
+      {.name = "contains",
+       .args = "text, part",
+       .help = "1 when the text holds the part (in any case), else 0.",
+       .team = false},
+      {.name = "exists",
+       .args = "name",
+       .help = "1 when a command, setting, alias, function, variable or game value has the name.",
+       .team = false},
+  };
+}
+
 bool Console::builtin_func(std::string_view name) {
-  static const char* const kNames[] = {"min", "max",   "clamp",    "abs",
-                                       "len", "lower", "contains", "exists"};
-  return std::find(std::begin(kNames), std::end(kNames), name) != std::end(kNames);
+  static const std::vector<ValueDoc> kDocs = builtin_func_docs();
+  for (const ValueDoc& d : kDocs)
+    if (d.name == name) return true;
+  return false;
 }
 
 bool Console::call_func(std::string_view name, const std::vector<std::string>& args,
@@ -411,7 +434,8 @@ void register_func_commands(Console& con) {
         out = integer(b != nullptr && b->down());
         return true;
       },
-      MacroKind::team);
+      MacroKind::team, "button",
+      "1 while the button is held down (held('attack'), with a + or without), else 0.");
   con.add_game_func(
       "is_firing",
       [self](const std::vector<ExprValue>& a, ExprValue& out, std::string& why) {
@@ -423,7 +447,7 @@ void register_func_commands(Console& con) {
         out = integer(b != nullptr && b->down());
         return true;
       },
-      MacroKind::team);
+      MacroKind::team, "", "1 while the attack button is held, else 0.");
   con.add_game_func(
       "key_down",
       [self, one_word](const std::vector<ExprValue>& a, ExprValue& out, std::string& why) {
@@ -432,7 +456,7 @@ void register_func_commands(Console& con) {
         out = integer(self->key_down(w));
         return true;
       },
-      MacroKind::team);
+      MacroKind::team, "key", "1 while the key is held down (key_down('mouse1')), else 0.");
   con.add_command(
       "func", "func <name>(<a>, <b>) { <commands> }: a command that answers what return gives",
       [](Console& c, const Args& a) {

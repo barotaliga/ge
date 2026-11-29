@@ -862,7 +862,19 @@ void q2_signon_parts(Q2Wire& w, const RulesCommon& c, int slot, const Q2WireOpti
     o.str(opt.show.empty() ? w.sent[kCsName] : opt.show);
   }
   q2_server_data_tail(out.server_data, opt);
-  if (!opt.show.empty()) return;  // a cinematic or a picture: nothing more
+  if (!opt.show.empty()) return;                   // a cinematic or a picture: nothing more
+  for (const auto& [key, value] : c.serverinfo) {  // the server info its protocol lacks
+    std::vector<uint8_t> one;
+    Out o{one};
+    o.u8(kStuffText);
+    std::string line(kStuffedInfo);
+    line += key;
+    line += ' ';
+    line += value;
+    line += '\n';
+    o.str(line);
+    out.info.push_back(std::move(one));
+  }
   for (int i = 0; i < out.config_end; i++) {
     const std::string& s = w.sent[size_t(i)];
     if (s.empty()) continue;
@@ -898,6 +910,10 @@ void q2_signon(Q2Wire& w, const RulesCommon& c, int slot, const Q2WireOptions& o
   }
   for (const auto& [n, one] : parts.baselines) {
     if (blocks.back().size() + one.size() + 64 > size_t(kQ2MaxBlock)) blocks.emplace_back();
+    blocks.back().insert(blocks.back().end(), one.begin(), one.end());
+  }
+  for (const std::vector<uint8_t>& one : parts.info) {
+    if (blocks.back().size() + one.size() + 16 > size_t(kQ2MaxBlock)) blocks.emplace_back();
     blocks.back().insert(blocks.back().end(), one.begin(), one.end());
   }
   for (const std::string& line : opt.stuffed) {

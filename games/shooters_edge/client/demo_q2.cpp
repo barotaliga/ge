@@ -32,10 +32,30 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/q2_flash_fx.hpp"
 #include "shooters_edge/client/q2_temp_fx.hpp"
+#include "shooters_edge/server/q2_wire.hpp"
 
 namespace shooters_edge::client {
 
 namespace {
+
+// A server info line stuffed at the signon ("//info cr_items q1\n", server/q2_wire.hpp's
+// `kStuffedInfo`) set in `info`: true; false when the line is not one.
+bool read_stuffed_info(std::string_view text,
+                       std::vector<std::pair<std::string, std::string>>& info) {
+  if (text.substr(0, server::kStuffedInfo.size()) != server::kStuffedInfo) return false;
+  text.remove_prefix(server::kStuffedInfo.size());
+  while (!text.empty() && (text.back() == '\n' || text.back() == '\r')) text.remove_suffix(1);
+  const size_t space = text.find(' ');
+  if (space == std::string_view::npos || space == 0) return true;  // a damaged one: dropped
+  std::string key(text.substr(0, space)), value(text.substr(space + 1));
+  for (auto& [k, v] : info)
+    if (k == key) {
+      v = std::move(value);
+      return true;
+    }
+  info.emplace_back(std::move(key), std::move(value));
+  return true;
+}
 
 // The message ids.
 enum : uint8_t {
@@ -1070,6 +1090,7 @@ bool read_message(Demo& d, DemoMsg& m, bool& framed, std::string& error) {
       case kStuffText: {  // a place name the recording kept read; the rest kept for the caller
         std::string text = m.str();
         if (ge::classic::read_recorded_loc(text, s.places)) break;
+        if (read_stuffed_info(text, s.serverinfo)) break;
         if (d.stuffed.size() < kQ2StuffedKept) d.stuffed.push_back(std::move(text));
         break;
       }
@@ -1103,6 +1124,7 @@ bool read_message(Demo& d, DemoMsg& m, bool& framed, std::string& error) {
         s.centre = m.str();
         break;
       case kServerData:
+        s.serverinfo = d.q2_info_base;  // a new level: its own server info follows
         server_data(d, m);
         break;
       case kConfigString: {

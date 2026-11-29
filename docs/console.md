@@ -664,13 +664,22 @@ programs' own registrations, never kept by hand, so it cannot fall behind the co
    settings (`deathmatch`, `coop`, `skill`: the game's rules' cvars, made with each map and set
    through the same hook) join a pass through `ManualInfo::more`: Shooter's Edge makes each
    game's rules with no map (`server/rules_manual.hpp`) and describes them in the game's layer.
+   The SCRIPT'S WORDS join every pass too: each game value (a `$` macro: `add_macro`'s `help`),
+   each function an expression calls (the expressions' own, `Console::builtin_func_docs`, and
+   the game's, `add_game_func`'s `args` and `help`), each marked `team` when it reads the player's
+   own state (a strict ruleset's limit holds it). A game's MISSION PACKS are games of the source
+   that take in their game's rows (`# game q1-hipnotic Scourge of Armagon | q1`) with a NOTE that
+   says how to play one (`# note q1-hipnotic ...`): a pack brings no settings of its own.
 2. **`ge manual <source>...`** merges the passes into rows: a name's COMMON definition (the layer
    under the games'), each game's own where its layer met the name (`same`: the game's default and
    words; `own`: the game's own meaning under the same name), its spellings per game, the games it
    is in (none named: all) and the programs that have it.
 3. **The page** (`user-manual.html`, one file with no outside script, and `manual.json` beside
-   it) searches names, spellings and help, filters by game, kind, layer and program, shows the
-   picked game's own default and meaning in place, and links every row (`#setting-gamma`).
+   it) opens with the console language's guide (`console/script_guide.hpp`, the same words as a
+   game CLI's `script help`), then searches names, spellings and help, filters by game (a mission
+   pack's filter says its note), kind (settings, commands, launch flags, game values, functions),
+   layer and program, shows the picked game's own default and meaning in place, and links every
+   row (`#setting-gamma`, `#function-has_weapon`).
 
 `make manual` runs all three into `build/manual/` (`tools/manual.sh`). The window needs one game to
 start: Quake's shareware release, fetched once and checked by the classicenhance tool
@@ -678,5 +687,6 @@ start: Quake's shareware release, fetched once and checked by the classicenhance
 files. Each release carries the page as one of its files
 (`shooters-edge-<version>-user-manual.html`, the `release` workflow's `manual` job). A new setting, command or flag needs nothing
 more than its registration, its help and, for a flag, its row in the program's flag table; a
-dedicated server's game word, its row in the game's words.
+dedicated server's game word, its row in the game's words; a game value or function, its words
+in `add_macro` or `add_game_func` (a test fails Shooter's Edge's value left without them).
 
