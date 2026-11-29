@@ -102,7 +102,7 @@ struct SwimNavSettings {
   MoveSettings move;       // the move the climbs out and the falls in are proven on (the game's)
 };
 struct SwimNavCounts {
-  int64_t cells = 0, cell_links = 0, floor_links = 0, exits = 0, falls = 0, proofs = 0;
+  int64_t cells = 0, cell_links = 0, floor_links = 0, exits = 0, falls = 0, sinks = 0, proofs = 0;
 };
 // Adds the water of `world` inside the graph's bounds to `g` as above; `wet_floor` marks the floor
 // nodes standing in water (one byte a node of `g` as it was). Call once, after every other node.
