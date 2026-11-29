@@ -1700,8 +1700,8 @@ int run_main(int argc, char** argv) {
       } else {
         q2_chat_lines(q2_bar, hud_status);
       }
-      if (drawn_remote)
-        cl::draw_joined_level_end(overlay, ds, game_menu.art(), w, h, win.print_speed);
+      cl::draw_watched_screens(overlay, ds, game_menu.art(), w, h, win.print_speed, controls,
+                               board_view, se::status_bar_unit(hud));
       if (bench.active && bench.paced && !attract && !game_menu.open())  // none on a game joined
         cl::playback_draw(overlay, playback, bench, w, h, t);
       cl::draw_corners(overlay, w, h, pacing, hud.readouts, cl::corner_readings(nullptr, t),

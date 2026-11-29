@@ -177,12 +177,12 @@ help fov
 help nothing_like_it
 ---
 [mine.cfg]
-  // written by cfg_save: every archived cvar, alias and bind
+  // written by cfg_save: binds, aliases, settings by name, the player's own with seta
   unbindall
   bind w "+forward"
   bind -menu escape "togglemenu"
   alias go "echo $fov"
-  seta fov "105"
+  fov "105"
   seta sensitivity "4"
   setinfo team "red"
 wrote mine.cfg
@@ -200,10 +200,10 @@ fov
 bindlist
 ---
 [config.cfg]
-  // written by cfg_save: every archived cvar, alias and bind
+  // written by cfg_save: binds, aliases, settings by name, the player's own with seta
   unbindall
   bind f1 "echo $fov"
-  seta fov "120"
+  fov "120"
 wrote config.cfg
 "fov" is "120" (default "90")
 f1 "echo $fov"

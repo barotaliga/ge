@@ -294,7 +294,7 @@ bool server_info(Demo& d, DemoMsg& m, std::string& error) {
   m.single_flags = d.single_flags;
   s.max_clients = m.u8();  // the most clients: the players' entities
   m.u8();                  // the game type
-  m.str();                 // the level's title
+  s.title = m.str();       // the level's title
   s.models.assign(1, "");
   for (std::string name = m.str(); !name.empty() && !m.bad; name = m.str())
     s.models.push_back(name);
@@ -305,6 +305,8 @@ bool server_info(Demo& d, DemoMsg& m, std::string& error) {
   s.levels++;
   s.light_styles = {};
   s.intermission = false;
+  s.ended_at = s.finale_at = -1;
+  s.finale.clear();
   s.stats[kStatMonsters] = s.stats[kStatSecrets] = 0;  // the new level's counts start over
   s.entities.clear();
   s.statics.clear();
@@ -437,6 +439,12 @@ bool read_single_messages(Demo& d, DemoMsg& m, std::string& error) {
         case kFinale:
         case kCutscene:
           s.centre = m.str();
+          if (id == kFinale) {  // the finale's text, typed over the level's end (scores.hpp)
+            s.finale = s.centre;
+            s.finale_at = s.time;
+            s.intermission = true;
+            if (s.ended_at < 0) s.ended_at = s.time;
+          }
           break;
         case kStuffText:
           s.bonuses += bonus_lines(m.str());
@@ -557,6 +565,7 @@ bool read_single_messages(Demo& d, DemoMsg& m, std::string& error) {
         }
         case kIntermission:
           s.intermission = true;
+          if (s.ended_at < 0) s.ended_at = s.time;
           break;
         case kCdTrack:
           m.skip(2);

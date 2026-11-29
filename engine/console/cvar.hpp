@@ -172,6 +172,9 @@ struct Cvar {
   double min = 0, max = 0;
   uint32_t revision = 0;  // bumped by every change of value
   bool has_latched = false;
+  // `kArchive` given by a `seta` on a setting the code did not archive: cfg_save writes it with
+  // `seta` so it stays archived (a setting the code archives is written by its name alone).
+  bool archived_by_seta = false;
   CvarTarget target;
   // META-CVARS (above): the value the layers under every meta give it; the meta whose level set
   // the value now ("" none); and whether anything but code and a meta has set it (explicit).

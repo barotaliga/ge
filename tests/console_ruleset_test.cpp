@@ -58,8 +58,8 @@ TEST(a_ruleset_holds_its_settings_and_gives_them_back) {
   CHECK(fps.value == "77");
   // The player's own values are what cfg_save writes.
   const std::string saved = c.save_text();
-  CHECK(saved.find("seta cl_hud \"1\"") != std::string::npos);
-  CHECK(saved.find("seta cl_maxfps \"200\"") != std::string::npos);
+  CHECK(saved.find("\ncl_hud \"1\"") != std::string::npos);
+  CHECK(saved.find("\ncl_maxfps \"200\"") != std::string::npos);
   // Refused commands: always, and only during a match.
   c.clear_output();
   c.execute("packet x");
