@@ -3,7 +3,7 @@
 // a browser's status query lists it as coop, and the server's table hands every call to it.
 //
 // ge:summary Tests: the dedicated coop server: companions, a client joining, listed as coop
-// ge:keywords test coop co-op dedicated-coop sv_coop sv_coopbots status server-browser
+// ge:keywords test coop co-op dedicated-coop sv_coop sv_coop_bots status server-browser
 // ge:skill net shooter testing
 #include <cstdint>
 #include <filesystem>
@@ -78,7 +78,7 @@ gs::ServerConfig coop_config(int bots) {
   c.map = "start";
   c.seed = 7;
   c.rules["sv_coop"] = "1";
-  c.rules["sv_coopbots"] = std::to_string(bots);
+  c.rules["sv_coop_bots"] = std::to_string(bots);
   c.rules["skill"] = "2";
   return c;
 }

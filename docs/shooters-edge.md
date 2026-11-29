@@ -1286,7 +1286,7 @@ A campaign in coop is the campaign host (`server/campaign.hpp`) with more than o
 spawn parms, takes keys the others still find, and comes back on a coop start with a fresh
 inventory when he dies, the map going on, on a coop start no one stands on. Teammates are spared:
 one player's blows never harm another unless `sv_friendlyfire 1`, and a spared teammate's blow
-does not push him either unless `sv_friendlypush 1` (then a rocket at a friend boosts him without
+does not push him either unless `sv_friendlyfire_push 1` (then a rocket at a friend boosts him without
 harm); his own blast still harms himself. Monsters choose among the players. On the start map the
 episodes open one at a time, alone or in coop: the first always, each next once the one before
 is done, and a done one shuts (`sv_episodes_done`, a rune's bit each, recorded by the campaign
@@ -1320,7 +1320,7 @@ beside him, map after map, and draws each map with the tracks, the exits and whe
 
 In the window, `sv_coop 1` makes the campaign a coop game (`client/coop_mode.hpp`): set in a cfg
 or on the command line the game starts as one on the start map, set in the console one starts at
-once, with `sv_coopbots` companions (1 by default, at most seven: eight players); `skill` is the
+once, with `sv_coop_bots` companions (1 by default, at most seven: eight players); `skill` is the
 monsters' for everyone. `coopgame [bots] [novice|average|expert] [map]` starts one by hand, and
 `addbot` and `removebot` change the party during it (`client/coop_party.hpp`). `addbot` in a
 single-player game seats a companion too, at any time: the game turns cooperative there and then

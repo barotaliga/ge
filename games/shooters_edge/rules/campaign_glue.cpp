@@ -76,8 +76,8 @@ bool same_team(A& q, int32_t a, int32_t b) {
   return (band(q.f(a, q.L.f.flags), kFlClient) != 0) & (band(q.f(b, q.L.f.flags), kFlClient) != 0);
 }
 
-// A teammate's blow that does not harm him pushes him only with `sv_friendlypush` on.
-bool team_shoves(A& q, int32_t, int32_t) { return on(q.cvar(q.s(s_sv_friendlypush))); }
+// A teammate's blow that does not harm him pushes him only with `sv_friendlyfire_push` on.
+bool team_shoves(A& q, int32_t, int32_t) { return on(q.cvar(q.s(s_sv_friendlyfire_push))); }
 void drop_on_death(A&) {}
 
 // A taken item is gone for good in single player and co-op; only a deathmatch brings it back.

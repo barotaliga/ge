@@ -2,7 +2,7 @@
 // (server/campaign.hpp) in place of a match, with nobody's window behind it, and serves it over
 // the QuakeWorld protocol through the coop door (qw_coop.hpp) as the window's coop game is
 // served. Clients who connect enter the campaign on a free coop start and are carried from map
-// to map; `sv_coopbots` companions (client/coop_party.hpp: 0 to 7) play beside them from the
+// to map; `sv_coop_bots` companions (client/coop_party.hpp: 0 to 7) play beside them from the
 // start, as the endpoint's local seats every client sees as players; a coop game takes eight
 // players, the companions counted. When nobody has joined yet the companions play on alone (they
 // never take an exit), so the first player arrives in a running game.
@@ -10,7 +10,7 @@
 // THE GAME: the game folder's single-player program (the packs' own, through the game's adapter:
 // client/game_folder.hpp's `load_programs`) on its maps; `sv_map` is the first map (the default,
 // `arena`, means the profile's start map); `skill` (0..3) is the monsters' for everyone;
-// `sv_friendlyfire`, `sv_friendlypush` and `sv_episodes_done` as in the window's coop mode
+// `sv_friendlyfire`, `sv_friendlyfire_push` and `sv_episodes_done` as in the window's coop mode
 // (client/coop_mode.hpp). A folder with no single-player program is refused, naming it.
 //
 // LISTED AS COOP: the server info a browser's status query reads says `coop 1`, `deathmatch 0`,
@@ -21,7 +21,7 @@
 // moves; on the network it is the endpoint's frame at the network's time.
 //
 // ge:summary The dedicated coop server: the campaign in coop served on the QuakeWorld protocol
-// ge:keywords dedicated-server coop co-op sv_coop sv_coopbots companions campaign qw_coop_game
+// ge:keywords dedicated-server coop co-op sv_coop sv_coop_bots companions campaign qw_coop_game
 // ge:keywords dedicated-coop coop-server listed-coop server-browser status
 // ge:skill net shooter
 // ge:test tests/shooters_edge_coop_server_test.cpp
@@ -53,7 +53,7 @@ struct CoopGame {
   std::unique_ptr<client::LoadedMap> map;  // the map playing: the spec's models point into it
   server::Campaign campaign;
   client::Party party;
-  int bots = 0;          // sv_coopbots
+  int bots = 0;          // sv_coop_bots
   void* door = nullptr;  // the endpoint (qw_coop()), once served
   size_t entered = 0;    // the campaign's history the companions have entered
   std::string hostname;
