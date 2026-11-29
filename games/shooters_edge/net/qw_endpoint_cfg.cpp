@@ -75,6 +75,11 @@ constexpr gs::GameRule kEndpointRules[] = {
      "0: not offered (the default); 1: offered"},
     {"sv_download_chunks", "The 1 KB chunks a downloading client gets a frame.", nullptr,
      "1..30: that many (30 the default)"},
+    {"sv_coords_float",
+     "Whether every position goes to players as a float, for maps reaching past 4096 units.",
+     nullptr,
+     "0: positions in eighths of a unit (the default); 1: floats, and a client that cannot read "
+     "them is refused"},
     {"sv_entities_max", "How many entities a map may hold, the players and the world among them.",
      "1024",
      "1024: the default; 512..2048: that many (a client sees those past 512 only with the "
@@ -355,6 +360,7 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
       !endpoint_int(c, "sv_minping", 0, 1000, cfg.min_ping_ms, error) ||
       !endpoint_flag(c, "sv_minpingcmd", cfg.min_ping_cmd, error) ||
       !endpoint_flag(c, "sv_sound_reliable", cfg.reliable_sound, error) ||
+      !endpoint_flag(c, "sv_coords_float", cfg.float_coords, error) ||
       !endpoint_int(c, "sv_entities_max", 512, 2048, entities_max, error) ||
       !endpoint_int(c, "sv_reconnectwait", 0, 3600, reconnect_wait, error) ||
       !info_flood(c, cfg, error))

@@ -332,7 +332,7 @@ TEST(classic_game_each_game_s_names_for_the_server_s_settings) {
   for (const ge::console::Synonym& n : con.cvars().synonyms())
     CHECK_MSG(n.target != nullptr && n.target->name != n.name, n.name);
   CHECK_MSG(
-      con.cvars().synonyms().size() == 63,
+      con.cvars().synonyms().size() == 64,
       std::to_string(
           con.cvars().synonyms().size()));  // sv_port among them (server.cpp); qtv_ the relay's
   Server s;                                 // a classic map leaves Quake II's dmflags alone

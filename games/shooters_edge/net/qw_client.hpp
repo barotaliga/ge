@@ -118,7 +118,7 @@ struct ClientConfig {
   // ("host:port@host:port"); `client_start`'s address is then the first forwarder's. "": direct.
   std::string prx;
   ClientExtMode mode = ClientExtMode::lines;
-  Ext ask = first_tier();          // what it understands
+  Ext ask = first_tier(true);      // what it understands (float coordinates too)
   std::vector<std::string> files;  // the files it already has ("skins/base.pcx")
   // THE LOOKS FETCHED: during the signon it asks for each player's skin (`skins/<skin>.pcx`) and
   // named figure (`players/<model>/tris.md2`, else `tris.mdl`, and its `<skin>.pcx`) that it
