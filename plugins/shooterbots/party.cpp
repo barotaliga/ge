@@ -225,9 +225,17 @@ bool party_stranded(PartyStrand& st, const Fighter& f, const MapNav& nav, const 
   return true;
 }
 
-bool party_give_way(const BotView& s, int me, const std::vector<sh::Vec3f>& humans,
-                    sh::MoveCmd& cmd) {
+bool party_give_way(const MapNav& nav, const BotView& s, int me,
+                    const std::vector<sh::Vec3f>& humans, sh::MoveCmd& cmd) {
   const sh::Vec3f self = s.sv.edicts[static_cast<size_t>(me)].origin;
+  for (const NavMover& m : nav.graph.movers) {
+    if (!ridden(m) || m.ent <= 0 || static_cast<size_t>(m.ent) >= s.sv.edicts.size()) continue;
+    const sh::Edict& d = s.sv.edicts[static_cast<size_t>(m.ent)];
+    if (self.x + sh::kPlayerMaxs.x > d.absmin.x && self.x + sh::kPlayerMins.x < d.absmax.x &&
+        self.y + sh::kPlayerMaxs.y > d.absmin.y && self.y + sh::kPlayerMins.y < d.absmax.y &&
+        d.absmin.z >= self.z + sh::kPlayerMins.z && d.absmin.z < self.z + kPartyOverhead)
+      return false;
+  }
   for (const sh::Vec3f& h : humans) {
     const float dx = self.x - h.x, dy = self.y - h.y;
     const float d = std::sqrt(dx * dx + dy * dy);
@@ -522,7 +530,7 @@ void party_work_command(PartyWork& w, Fighter& f, const MapNav& nav, const BotVi
     way_edge(nav, f, s, me, cmd);
     way_hold_on_mover(f, s, me, cmd);
   }
-  if (party_give_way(s, me, opt.humans, cmd)) w.gave_way++;
+  if (party_give_way(nav, s, me, opt.humans, cmd)) w.gave_way++;
   if (exits_keep_off(f, s, me, cmd)) w.exits_turned++;
   party_clear_door(w.door, f, me, nav, s, cmd);
 }
