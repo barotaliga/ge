@@ -186,6 +186,10 @@ std::vector<std::string> price_report(std::span<const PriceRun> bases, std::span
   return out;
 }
 
+std::string demo_asked_by(bool for_attract, bool play) {
+  return for_attract ? "menu_attract: " : play ? "playdemo: " : "timedemo: ";
+}
+
 bool find_demo(const SearchPath& files, const std::string& name,
                std::span<const std::string_view> extensions, std::vector<uint8_t>& out,
                std::string& found, std::string& error) {

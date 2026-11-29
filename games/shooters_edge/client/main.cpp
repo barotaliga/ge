@@ -1435,7 +1435,7 @@ int run_main(int argc, char** argv) {
       const bool quit_after = bench_ask == args.timedemo || bench_ask == args.playdemo;
       const bool for_attract = std::exchange(attract_asked, false);
       if (!cl::timedemo_start(files, bench_ask, bench, error, adapter)) {
-        console.print((for_attract ? "menu_attract: " : "timedemo: ") + error);
+        console.print(cl::demo_asked_by(for_attract, play_ask) + error);
         // None of the game's recordings plays: the title's night, the first map loading behind.
         if (for_attract && next_map.empty() && !listen.map) next_map = game_content.first_map;
         if (std::exchange(demo_hold, false) && !game_start.loading) con_view.set_full(false);
@@ -1452,7 +1452,7 @@ int run_main(int argc, char** argv) {
         bench.paced = play_ask;
         bench.hear = play_ask;  // its sounds and lines gathered for the draw (demo_heard.hpp)
         bench.demo.track = playback.track;
-        console.print((play_ask ? "playdemo: " : "timedemo: ") + bench.found);
+        console.print(cl::demo_asked_by(false, play_ask) + bench.found);
         cl::team_event(console, "f_demostart");
         if (play_ask && !cl::playback_begin(playback, bench, error))
           console.print("playdemo: no highlights: " + error);
