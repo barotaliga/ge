@@ -17,6 +17,10 @@
 //   check [<dir>]              every record under docs/clean-room/ (default): `questions.md`,
 //                              `answers.md` and `source.md` together (and `audit.md` once the
 //                              code is audited), each screened
+//   licence <path>...          which side of the licence line a path's code is on: GPL-3.0-or-later
+//                              when its nearest LICENSE.md (below the root) names it, the same
+//                              file tools/check-plugins.mjs reads; MPL-2.0 otherwise. GPL source is
+//                              read directly only for code on the GPL side
 //   selftest                   the rules against fixtures that must pass and fail
 //
 // A finding prints `file:line: rule: what was found; next: what to do` and the command exits 1.
@@ -29,7 +33,7 @@
 // ge:keywords non-gpl provenance taint spec-lint
 // ge:skill clean-room
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { basename, join, relative } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { homedir } from "node:os";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -235,6 +239,21 @@ function topics(base) {
   return out;
 }
 
+// The licence a path's code is under: the nearest LICENSE.md from the path up to (not including)
+// the root that names GPL-3.0-or-later makes it GPL; a LICENSE.md naming anything else (a vendored
+// library's own) is not ours to read past, so the walk goes on to the root's licence.
+function licenceOf(path) {
+  let dir = resolve(path);
+  if (existsSync(dir) && !statSync(dir).isDirectory()) dir = dirname(dir);
+  const root = resolve(ROOT);
+  while (dir.startsWith(root) && dir !== root) {
+    const f = join(dir, "LICENSE.md");
+    if (existsSync(f) && /GPL-3\.0-or-later/.test(readFileSync(f, "utf8"))) return { side: "GPL-3.0-or-later", at: relative(root, f) };
+    dir = dirname(dir);
+  }
+  return { side: "MPL-2.0", at: "LICENSE" };
+}
+
 function selftest() {
   const names = ["Example Engine", "exengine"];
   const good = `# Step-up: answers\n\n## 1\n\nThe step is 18 units high (read). Friction applies before the jump (read); ours is in plugins/shooter/slide.hpp and engine/move/step.cpp (read), the server at quake.example:27500 (measured), "Line 2" of the board (seen). Run it with --seed=3 (measured).\n\n## 2\n\nThe console prints "Sys_Error: bad step" (printed) when it fails (read).\n\n## 3\n\nOpen: the reference does not settle it.\n`;
@@ -295,13 +314,21 @@ switch (cmd) {
   case "check":
     ok = check(args[0]);
     break;
+  case "licence":
+    ok = args.length > 0;
+    for (const a of args) {
+      const l = licenceOf(a);
+      console.log(`${a}: ${l.side} (${l.at}); ${l.side === "MPL-2.0" ? "GPL source reaches this code only through a clean room" : "GPL source may be read directly for this code"}`);
+    }
+    if (!ok) console.error("clean-room licence: name a path; next: node tools/clean-room.mjs licence plugins/brush");
+    break;
   case "selftest":
     ok = selftest();
     break;
   default:
-    console.error("clean-room: unknown command; next: one of screen, questions, guard, check, selftest (tools/clean-room.mjs's header)");
+    console.error("clean-room: unknown command; next: one of screen, questions, guard, check, licence, selftest (tools/clean-room.mjs's header)");
     ok = false;
 }
 for (const f of findings) console.error(f);
-if (ok && cmd !== "selftest") console.log(`clean-room ${cmd}: ok`);
+if (ok && cmd !== "selftest" && cmd !== "licence") console.log(`clean-room ${cmd}: ok`);
 process.exit(ok ? 0 : 1);

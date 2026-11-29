@@ -1,17 +1,18 @@
 ---
 name: clean-room
-description: "Use BEFORE any answer you need comes from source that the code you write may not derive from: GPL source when our code lands in an MPL-2.0 directory (the engine, Fall Line, the format readers and every other non-GPL plugin), or source whose licence is not compatible with GPL-3.0-or-later anywhere (the Quake 4 SDK, unRAR, GPLv2-only, unlicensed code). Porting a behaviour, verifying that ours matches it, settling a question about it. A READER in a separate session reads the source and writes answers in its own words with no code and no name of the source; the IMPLEMENTER (you) builds from those answers alone, never opens, builds or recalls the source, and holds every crossing to `tools/clean-room.mjs` (the answer screen, the questions lint, the disk guard). An AUDITOR session checks our finished code for resemblance. Owns the walls, the briefs, the screens and the kept record (docs/clean-room/). GPL source is read directly only for code in the GPL directories (plugins/shooter, shooterbots, classic, progs, classicenhance, games/shooters_edge)."
+description: "Use BEFORE any answer you need comes from source that the code you write may not derive from: GPL source when our code lands in an MPL-2.0 directory (the engine, Fall Line, every plugin without a GPL LICENSE.md), or source whose licence is not compatible with GPL-3.0-or-later anywhere (the Quake 4 SDK, unRAR, GPLv2-only, unlicensed code). Porting a behaviour, verifying that ours matches it, settling a question about it. A READER in a separate session reads the source and writes answers in its own words with no code and no name of the source; the IMPLEMENTER (you) builds from those answers alone, never opens, builds or recalls the source, and holds every crossing to `tools/clean-room.mjs` (the answer screen, the questions lint, the disk guard). An AUDITOR session checks our finished code for resemblance. Owns the walls, the briefs, the screens and the kept record (docs/clean-room/). GPL source is read directly only for code in a GPL directory: one whose nearest LICENSE.md names GPL-3.0-or-later (`node tools/clean-room.mjs licence <path>` says which)."
 ---
 
 # Clean room: a reader answers, the implementer builds
 
-The tree has two licences (AGENTS.md § TWO LICENCES, ONE LINE): the engine, Fall Line and the
-genre plugins are MPL-2.0; `plugins/shooter`, `shooterbots`, `classic`, `progs`, `classicenhance`
-and `games/shooters_edge` are GPL-3.0-or-later. Code in a GPL directory may be written from GPL
-source read directly: we learn how it works by reading it, and write our own code in our own
-structure and standards. **This skill is for everything else**: GPL source whose behaviour lands
-in an MPL directory (a format reader in `plugins/brush` or `plugins/morph`, anything in `engine/`),
-and source whose licence does not let its code enter even the GPL directories (a game's SDK under
+The tree has two licences (AGENTS.md § TWO LICENCES, ONE LINE). A directory is GPL-3.0-or-later
+when its nearest `LICENSE.md` (itself or a parent below the root) names GPL-3.0-or-later, which is
+what `tools/check-plugins.mjs` reads; everything else is MPL-2.0. `node tools/clean-room.mjs
+licence <path>` answers it for any path, so no list here goes stale. Code in a GPL directory may be
+written from GPL source read directly: we learn how it works by reading it, and write our own code
+in our own structure and standards. **This skill is for everything else**: GPL source whose
+behaviour lands in an MPL directory (anything in `engine/`, Fall Line, a plugin without a GPL
+`LICENSE.md`), and source whose licence does not let its code enter even the GPL directories (a game's SDK under
 an end-user licence such as the Quake 4 SDK, unRAR, GPLv2-only code, a non-free, unknown or absent
 licence). Copyright
 protects code, not facts: a format, a protocol, a number, an order of events. The clean room
@@ -23,7 +24,7 @@ source's EXPRESSION: its lines, its names, its structure, its comments, and the 
 memory of them. Hiding the game's name protects nothing; the walls below do.
 
 **Where the code lands decides.** Before the first question, name the directory the code goes
-in. A fact a GPL directory took by reading GPL source may not move into an MPL directory later:
+in and run `node tools/clean-room.mjs licence <dir>`. A fact a GPL directory took by reading GPL source may not move into an MPL directory later:
 moving it is a clean-room round of its own (`plugins` skill).
 
 Read the lessons first: `make lessons ARGS=clean-room`. Load the skill of the subsystem you
