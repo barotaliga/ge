@@ -214,6 +214,7 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
       if (c.binds().get(m, key).empty()) c.binds().set(m, key, "toggleconsole");
 
   c.set_sink([this](std::string_view line) { add(LineKind::output, line); });
+  c.set_typist([this](std::string_view line) { type_line(line); });
   c.add_command("toggleconsole", "toggleconsole: the console up or down",
                 [this](Console&, const Args&) { toggle(); });
   c.add_command("clear", "clear: empty the console's scrollback",
@@ -255,6 +256,16 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
                   else
                     con.print(why);
                 });
+}
+
+void ConsoleView::type_line(std::string_view line) {
+  // As Enter on a typed command, but run next, before the rest of the recipe that typed it (a
+  // screenshot after it shows its answer).
+  set_open(true);
+  const std::string text(line);
+  remember(text);
+  add(LineKind::command, "] " + text);
+  c_.insert(text, Source::local, {"console", 0});
 }
 
 int ConsoleView::chat_mode() const {

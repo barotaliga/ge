@@ -1,7 +1,7 @@
 // A setting's words (words.hpp states the grammar).
 //
 // ge:summary The values grammar parsed, a value matched against it, the words checked
-// ge:keywords parse_values pattern_fits value_fits words_fault
+// ge:keywords parse_values pattern_fits value_fits words_fault cvar_answer command_answer
 // ge:skill console
 // ge:test tests/console_words_test.cpp
 #include "console/words.hpp"
@@ -108,16 +108,68 @@ std::string value_meaning(const Cvar& cvar, std::string_view value) {
   return "";
 }
 
+int sentence_count(std::string_view help) {
+  if (help.empty()) return 0;
+  int n = 1;
+  for (size_t i = 0; i + 2 < help.size(); i++)
+    if ((help[i] == '.' || help[i] == '?' || help[i] == '!') && help[i + 1] == ' ' &&
+        std::isupper(static_cast<unsigned char>(help[i + 2])))
+      n++;
+  return n;
+}
+
+std::vector<std::string> cvar_answer(const Cvar& cvar, std::string_view shown_name) {
+  const std::string name = shown_name.empty() ? cvar.name : std::string(shown_name);
+  std::vector<std::string> out;
+  out.push_back(
+      "\"" + name + "\" is \"" + cvar.value + "\"" +
+      (cvar.is_default() ? std::string(" (default)") : " (default \"" + cvar.fallback + "\")") +
+      (cvar.has_latched ? " (latched \"" + cvar.latched + "\")" : std::string()));
+  if (!cvar.help.empty()) out.push_back(cvar.help);
+  std::vector<ValueEntry> entries;
+  if (!parse_values(cvar.values, entries)) return out;
+  bool marked = false;  // only the first entry that fits is the value's meaning
+  for (const ValueEntry& e : entries) {
+    const bool now = !marked && pattern_fits(e.pattern, cvar.value);
+    marked = marked || now;
+    out.push_back(std::string(now ? "> " : "  ") + e.pattern + ": " + e.meaning);
+  }
+  return out;
+}
+
+std::vector<std::string> command_answer(std::string_view name, std::string_view help,
+                                        std::string_view values, std::string_view current) {
+  std::vector<std::string> out;
+  std::string_view usage, text = help;
+  // "bind <key> [command]: Ties a key ..." : the usage before the first ": " when it starts with
+  // the command's own name.
+  if (const size_t colon = help.find(": ");
+      colon != std::string_view::npos && help.substr(0, name.size()) == name &&
+      (help.size() == name.size() || help[name.size()] == ' ' || help[name.size()] == ':')) {
+    usage = help.substr(0, colon);
+    text = help.substr(colon + 2);
+  }
+  out.push_back(usage.empty() ? std::string(name) : std::string(usage));
+  if (!text.empty()) out.push_back(std::string(text));
+  std::vector<ValueEntry> entries;
+  if (!parse_values(values, entries)) return out;
+  for (const ValueEntry& e : entries) {
+    const bool now = !current.empty() && pattern_fits(e.pattern, current);
+    out.push_back(std::string(now ? "> " : "  ") + e.pattern + ": " + e.meaning);
+  }
+  return out;
+}
+
 std::string words_fault(const Cvar& cvar) {
   const std::string_view h = cvar.help;
   if (h.empty()) return "no help: say what it does in one sentence";
   const auto first = static_cast<unsigned char>(h.front());
   if (!std::isupper(first) && !std::isdigit(first) && first != '"')
     return "the help starts with \"" + std::string(1, h.front()) + "\": start it with a capital";
-  if (h.back() != '.') return "the help does not end with a full stop: end its one sentence";
-  for (size_t i = 0; i + 2 < h.size(); i++)
-    if (h[i] == '.' && h[i + 1] == ' ' && std::isupper(static_cast<unsigned char>(h[i + 2])))
-      return "the help has more than one sentence: say it in one, the values say the rest";
+  if (h.back() != '.') return "the help does not end with a full stop: end its last sentence";
+  if (sentence_count(h) > kMostSentences)
+    return "the help has more than three sentences: say it in one, three at most, and let the "
+           "values say the rest";
   if (cvar.values.empty()) return "no values: say what each value does (\"0: off; 1: on\")";
   std::vector<ValueEntry> entries;
   if (!parse_values(cvar.values, entries))

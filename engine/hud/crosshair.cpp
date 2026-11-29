@@ -133,7 +133,8 @@ void add_crosshair_cvars(gc::Cvars& cvars, CrosshairSettings& s) {
   cvars.bind({.name = "crosshair",
               .fallback = mark,
               .flags = gc::kArchive,
-              .help = "The crosshair's mark.",
+              .help = "The mark drawn in the middle of the screen, where your shots go. "
+                      "crosshair_color, crosshair_size and crosshair_image change how it looks.",
               .kind = gc::CvarKind::integer,
               .min = 0,
               .max = kCrosshairMarks,

@@ -296,8 +296,9 @@ void register_builtin_commands(Console& con) {
                   });
   con.add_command(
       "cfg_save",
-      "cfg_save [<file>]: write every archived cvar, alias and bind (config.cfg); a named file "
-      "under a loaded game also writes the game's own values to <file>.<game>.cfg",
+      "cfg_save [<file>]: Saves your settings, aliases and key binds to config.cfg, or to the "
+      "file you name. With a name, the settings this game means its own way go beside it in "
+      "<file>.<game>.cfg.",
       [](Console& c, const Args& a) {
         std::string file = a.size() > 1 ? a[1] : std::string(kConfigFile);
         if (std::filesystem::path(file).extension().empty()) file += ".cfg";
@@ -329,10 +330,12 @@ void register_builtin_commands(Console& con) {
                   "others",
                   meta_cmd);
   // With no name, the game's help pages where it has them (`menu_help`: the classic games' F1).
-  con.add_command("help", "help <name>: what a cvar, command or alias is; help: the help pages",
+  con.add_command("help",
+                  "help [<name>]: Says what a setting, command or alias does and what its values "
+                  "mean. With no name it opens the game's help pages.",
                   [](Console& c, const Args& a) {
                     if (a.size() >= 2)
-                      c.print(describe(c, a[1]));
+                      for (const std::string& line : help_answer(c, a[1])) c.print(line);
                     else if (c.has_command("menu_help"))
                       c.insert("menu_help");
                     else
@@ -341,6 +344,17 @@ void register_builtin_commands(Console& con) {
 }
 
 void add_recipe_commands(Console& con) {
+  con.add_command("con_type",
+                  "con_type <line>: Opens the console and types the line into it as a player "
+                  "would, then presses Enter.",
+                  [](Console& c, const Args& a) {
+                    if (a.size() < 2)
+                      c.print("Usage: con_type <line>");
+                    else if (c.typist())
+                      c.typist()(a.size() == 2 ? a[1] : a.rest(1));
+                    else
+                      c.print("con_type: this game has no console to type into");
+                  });
   con.add_command(
       "sleep",
       "sleep <seconds>: the rest of the buffer runs once that many seconds have passed (a "

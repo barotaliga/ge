@@ -176,6 +176,10 @@ class ConsoleView {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   // SLIDING. `frame` moves the drop toward open or closed at con_speed and advances the clock.
   // Opening or closing it lets the notify lines so far go while `con_clearnotify` is 1.
   void toggle() { set_open(!open_); }
+  // A line typed into the console as a player would and Enter pressed, the console opened first:
+  // the line echoed, its answer under it, the line in the history; it runs next, before the rest
+  // of the buffer. A recipe's `con_type` (the console's typist, console.hpp) reaches it.
+  void type_line(std::string_view line);
   void set_open(bool open);
   bool open() const { return open_; }
   void frame(double dt_s);

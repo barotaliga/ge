@@ -16,6 +16,7 @@
 
 #include "console/cfg.hpp"
 #include "console/lex.hpp"
+#include "console/words.hpp"
 #include "core/output.hpp"
 
 namespace ge::console {
@@ -41,11 +42,18 @@ Console::~Console() = default;
 
 void Console::add_command(std::string_view name, std::string_view help, CommandFn fn,
                           uint32_t flags) {
-  commands_[lower(name)] = Command{std::string(help), std::move(fn), flags, cvars_.layer()};
+  commands_[lower(name)] = Command{std::string(help), std::move(fn), flags, cvars_.layer(), {}};
 }
 
 bool Console::has_command(std::string_view name) const {
   return commands_.count(lower(name)) != 0 || command_synonyms_.count(lower(name)) != 0;
+}
+
+bool Console::set_command_values(std::string_view name, std::string_view values) {
+  const auto it = commands_.find(lower(name));
+  if (it == commands_.end()) return false;
+  it->second.values = std::string(values);
+  return true;
 }
 
 bool Console::remove_command(std::string_view name) { return commands_.erase(lower(name)) != 0; }
@@ -497,9 +505,7 @@ void Console::dispatch(Entry& e) {
     }
   } else if (Cvar* c = cvars_.find(name)) {
     if (args.size() == 1) {
-      print("\"" + c->name + "\" is \"" + c->value + "\"" +
-            (c->is_default() ? std::string(" (default)") : " (default \"" + c->fallback + "\")") +
-            (c->has_latched ? " (latched \"" + c->latched + "\")" : std::string()));
+      for (const std::string& line : setting_answer(*this, *c)) print(line);  // console/cfg.hpp
     } else {
       const SetResult r = cvars_.set(name, args[1], e.source);
       if (r == SetResult::latched)

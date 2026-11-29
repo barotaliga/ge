@@ -183,6 +183,9 @@ class Console {
   // A command; a second registration of a name replaces the first.
   void add_command(std::string_view name, std::string_view help, CommandFn fn, uint32_t flags = 0);
   bool has_command(std::string_view name) const;
+  // What each value a command takes does, in the values grammar (console/words.hpp): `help
+  // <name>` and the reference manual show them under its help. False when no command has the name.
+  bool set_command_values(std::string_view name, std::string_view values);
   // COMMAND GATES (above): `name` refused while the gate holds; a second gate replaces the first.
   void gate_command(std::string_view name, CommandGate gate);
   // Every gate `owner` set taken away; returns how many.
@@ -320,6 +323,10 @@ class Console {
 
   // OUTPUT: every printed line goes to the sink (default: kept in `output()`).
   void set_sink(std::function<void(std::string_view)> sink);
+  // THE TYPIST: what types a line into the console as a player would (the drop-down console's
+  // view sets it); a recipe's `con_type <line>` calls it, and does nothing without one.
+  void set_typist(std::function<void(std::string_view)> typist) { typist_ = std::move(typist); }
+  const std::function<void(std::string_view)>& typist() const { return typist_; }
   const std::function<void(std::string_view)>& sink() const { return sink_; }
   // A TAP sees every printed line too, before the sink (a log of a stretch of play); one at a
   // time, cleared by an empty function.
@@ -448,7 +455,8 @@ class Console {
     std::string help;
     CommandFn fn;
     uint32_t flags = 0;
-    std::string layer;  // the cvars' layer when it was added (cvar.hpp § LAYERS)
+    std::string layer;   // the cvars' layer when it was added (cvar.hpp § LAYERS)
+    std::string values;  // what each value it takes does (set_command_values); "" none
   };
   const std::map<std::string, Command>& commands() const { return commands_; }
 
@@ -545,6 +553,7 @@ class Console {
   std::map<std::string, ArgValues, std::less<>> arg_values_;
   Writer writer_;
   std::function<void(std::string_view)> sink_;
+  std::function<void(std::string_view)> typist_;
   std::function<void(std::string_view)> tap_;
   std::vector<std::string> output_;
   std::vector<Problem> problems_;

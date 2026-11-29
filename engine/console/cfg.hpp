@@ -91,6 +91,12 @@ void split_command_line(const std::vector<std::string>& args, std::vector<std::s
 // `name` described for `help`: a cvar's value, default, range, flags and help; a command's help;
 // an alias's body.
 std::string describe(const Console& c, std::string_view name);
+// What `help <name>` prints, in a player's words (console/words.hpp § THE ANSWER): a cvar's
+// value, help and values; a command's usage, help and values; an alias's body.
+std::vector<std::string> help_answer(const Console& c, std::string_view name);
+// A cvar's answer (console/words.hpp `cvar_answer`) with what a meta-cvar adds: the meta that set
+// it, or a meta's levels. What its name typed alone prints.
+std::vector<std::string> setting_answer(const Console& c, const Cvar& v);
 
 // A cfg of every cvar a player may set, each commented with its help and range and set to its
 // default (`ge cfg dump`): the starting point for a config of one's own.

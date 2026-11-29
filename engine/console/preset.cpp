@@ -8,6 +8,8 @@
 
 #include <cmath>
 
+#include "console/words.hpp"
+
 namespace ge::console {
 
 std::string_view preset_value(const PresetRow& row, int level) {
@@ -83,22 +85,32 @@ int nearest_level(const Cvars& cvars, const PresetTable& table,
   return best;
 }
 
-void add_preset_command(Console& con, const PresetTable& table, std::string_view help) {
+void add_preset_command(Console& con, const PresetTable& table, std::string_view help,
+                        std::string_view values) {
   con.add_command(table.name, help, [&table](Console& k, const Args& a) {
     const std::string name(table.name);
     const std::string top = std::to_string(table.levels - 1);
     if (a.words.size() < 2) {
+      // The level now, then its help and what each level does, the level now marked (the answer
+      // a setting's name gives alone: console/words.hpp).
       const int level = preset_level(k.cvars(), table);
       if (level >= 0) {
         k.print(name + " is " + std::to_string(level) + ".");
-        return;
+      } else {
+        std::vector<std::string_view> away;
+        const int near = nearest_level(k.cvars(), table, &away);
+        std::string rows;
+        for (size_t i = 0; i < away.size(); ++i)
+          rows += (i == 0 ? "" : i + 1 == away.size() ? " and " : ", ") + std::string(away[i]);
+        k.print(name + " is custom: nearest is " + std::to_string(near) + ", but for " + rows +
+                ".");
       }
-      std::vector<std::string_view> away;
-      const int near = nearest_level(k.cvars(), table, &away);
-      std::string rows;
-      for (size_t i = 0; i < away.size(); ++i)
-        rows += (i == 0 ? "" : i + 1 == away.size() ? " and " : ", ") + std::string(away[i]);
-      k.print(name + " is custom: nearest is " + std::to_string(near) + ", but for " + rows + ".");
+      if (const auto it = k.commands().find(name); it != k.commands().end()) {
+        const std::vector<std::string> lines =
+            command_answer(name, it->second.help, it->second.values,
+                           level >= 0 ? std::to_string(level) : std::string());
+        for (size_t i = 1; i < lines.size(); ++i) k.print(lines[i]);  // its usage left out
+      }
       return;
     }
     double x = 0;
@@ -113,6 +125,7 @@ void add_preset_command(Console& con, const PresetTable& table, std::string_view
     k.print(name + " " + a.words[1] + ": " + std::to_string(changed) +
             (changed == 1 ? " setting" : " settings") + " changed.");
   });
+  if (!values.empty()) con.set_command_values(table.name, values);
 }
 
 }  // namespace ge::console

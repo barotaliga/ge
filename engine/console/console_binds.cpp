@@ -117,7 +117,9 @@ void register_bind_commands(Console& con) {
       },
       kNoExpand);
   con.add_command(
-      "bind", "bind [-<mode>] <key> [<command>]: what a key runs",
+      "bind",
+      "bind [-<mode>] <key> [<command>]: Makes a key run a command when you press it; with no "
+      "command it says what the key runs now. A mode (-menu, -chat) binds the key only there.",
       [](Console& c, const Args& a) {
         BindMode mode;
         const size_t i = read_mode(c, a, mode);

@@ -50,18 +50,21 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
   c.bind({.name = "r_viewmodel",
           .fallback = "1",
           .flags = con::kArchive,
-          .help = "Whether the held weapon is drawn.",
+          .help = "Whether you see the weapon in your hands.",
           .kind = con::CvarKind::boolean,
-          .values = "0: not drawn; 1: drawn (the default)"},
+          .values = "0: hidden, for a clear view of the room; 1: drawn (the default)"},
          &out.draw);
   c.bind({.name = "r_viewmodel_fov",
           .fallback = "0",
           .flags = con::kArchive,
-          .help = "The held weapon's own lens, in degrees across at 4:3 as fov is.",
+          .help = "How wide a lens the weapon in your hands is drawn through, in degrees across "
+                  "a 4:3 screen as fov is. A narrower lens draws the weapon bigger, a wider one "
+                  "smaller and further off; the room around you does not change.",
           .kind = con::CvarKind::number,
           .min = 0,
           .max = 170,
-          .values = "0: the view's (the default); 1..170: that many degrees across"},
+          .values = "0: the same lens as your view, fov (the default); 1..170: that many degrees "
+                    "across"},
          &out.fov_deg);
   // The weapon's place in game units, every game's: Quake II's cl_gun_x/y/z and QuakeWorld's
   // r_viewmodel_offset are their spellings of these (client/cvar_layers.cpp).

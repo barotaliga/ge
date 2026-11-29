@@ -1,9 +1,20 @@
 // A SETTING'S WORDS: what every cvar says about itself, so `help`, a commented cfg and a cfg check
 // all read one source (docs/console.md § A setting's words).
 //
-// THE HELP is ONE SENTENCE: it starts with a capital letter (or a digit) and ends with a full stop,
-// with no other sentence inside it, and says what the setting does with its unit: "The most
-// players the server seats at once."
+// THE HELP is ONE SENTENCE where one will do, two where the setting needs them and THREE AT MOST
+// (`kMostSentences`) for the few whose working is truly hard: it starts with a capital letter (or
+// a digit), ends with a full stop and says what the setting does with its unit, in a player's
+// words: "The most players the server seats at once." A second sentence says what a player would
+// otherwise have to guess (when it takes effect, what it costs, what a change looks like).
+//
+// THE ANSWER (`cvar_answer`): a setting's name typed alone in the console prints its value and
+// default, the help, then each value's meaning, the one its value takes now marked with "> ":
+//   "r_viewmodel_fov" is "64" (default "0")
+//   The held weapon's own lens, in degrees across at 4:3 as fov is. ...
+//     0: the view's (the default)
+//   > 1..170: that many degrees across
+// `help <name>` prints the same; a command's is `command_answer`: its usage, its help, and what
+// each value does where it takes values of its own (`Console::set_command_values`).
 //
 // THE VALUES say what each value does, entries separated by "; ", each "<pattern>: <meaning>":
 //   0: off; 1: on                     a literal value, then what it does
@@ -19,12 +30,16 @@
 // applies, as a game's rules have) also fits the empty value. A meaning marks the default with
 // "(the default)". The meanings are fragments, read after the pattern ("0: off").
 //
+// The most sentences a help may have (THE HELP above).
+inline constexpr int kMostSentences = 3;
+
 // `words_fault` names what is wrong with a cvar's words (an empty help, two sentences, values
 // that do not parse), or "" when they are right; a game's test runs it over every cvar it has.
 //
-// ge:summary A setting's words: one-sentence help, what each value does, and whether a value fits
+// ge:summary A setting's words: help of one to three sentences, what each value does, the answer
 // ge:keywords help values cvar-help explanation value-pattern value_fits words_fault sentence
 // ge:keywords setting-words cfg-check cfg-comments stated_default value_choices few-values
+// ge:keywords cvar_answer command_answer sentence_count bare-name describe-setting
 // ge:skill console
 // ge:test tests/console_words_test.cpp
 #pragma once
@@ -52,6 +67,18 @@ bool pattern_fits(std::string_view pattern, std::string_view value);
 bool value_fits(const Cvar& cvar, std::string_view value);
 // What each entry means for the cvar's value now ("" when none matches).
 std::string value_meaning(const Cvar& cvar, std::string_view value);
+// The sentences in a help: a full stop, question or exclamation mark, a space and a capital end
+// one.
+int sentence_count(std::string_view help);
+// THE ANSWER (above): the lines a setting's name typed alone prints; `shown_name` the name the
+// player typed when it is another game's spelling ("" the cvar's own).
+std::vector<std::string> cvar_answer(const Cvar& cvar, std::string_view shown_name = {});
+// A command's answer: its usage (`help` up to its first ": " when that starts with the command's
+// name), the rest of its help, then `values` (the values grammar) with the entry `current` fits
+// marked ("" none marked).
+std::vector<std::string> command_answer(std::string_view name, std::string_view help,
+                                        std::string_view values = {},
+                                        std::string_view current = {});
 // What is wrong with a cvar's words, or "" when nothing is.
 std::string words_fault(const Cvar& cvar);
 // The default the values text names: a literal entry whose meaning says "(the default)" ("1"

@@ -76,10 +76,13 @@ TEST(a_level_writes_the_settings_and_they_stay_the_players) {
   CHECK(w.picture.look == "classic" && !w.picture.ce.textures);
   w.con.execute("r_textures_upscale 1");  // the player's own change holds: no override
   CHECK(w.picture.ce.textures);
-  w.con.execute("r_quality");
+  const size_t before = w.con.output().size();
+  w.con.execute("r_quality");  // the level, then its help and each level's words
+  CHECK(w.con.output().size() > before + 1);
   CHECK_MSG(
-      w.con.output().back() == "r_quality is custom: nearest is 0, but for r_textures_upscale.",
-      w.con.output().back());
+      w.con.output()[before] == "r_quality is custom: nearest is 0, but for r_textures_upscale.",
+      w.con.output()[before]);
+  CHECK(w.con.output().back().find("10: every map light") != std::string::npos);
 }
 
 TEST(the_menu_row_shows_the_level_or_custom) {

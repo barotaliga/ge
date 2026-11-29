@@ -54,7 +54,7 @@ void add_server_commands(ge::console::Console& con, client::Listen& l, Remote& r
   if (const auto it = con.commands().find("help"); it != con.commands().end()) {
     const Con::Command ours = it->second;
     con.add_command(
-        "help", ours.help + "; alone in Quake II, the help computer",
+        "help", ours.help + " In Quake II, help alone opens the help computer.",
         [&l, &r, fn = ours.fn](Con& c, const Args& a) {
           const bool q2 = r.active ? r.q2 != nullptr : client::listen_is_q2(l);
           if (a.size() == 1 && q2 && send_game_command(l, r, "help")) return;

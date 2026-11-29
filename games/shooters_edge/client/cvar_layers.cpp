@@ -1188,11 +1188,14 @@ void add_q2(con::Console& c, const GameBindings& b) {
   v.add({.name = "r_viewmodel_fov",
          .fallback = "90",
          .flags = con::kArchive,
-         .help = "The held weapon's own lens, in degrees across at 4:3 as fov is.",
+         .help = "How wide a lens the weapon in your hands is drawn through, in degrees across "
+                 "a 4:3 screen as fov is. A narrower lens draws the weapon bigger, a wider one "
+                 "smaller and further off; the room around you does not change.",
          .kind = con::CvarKind::number,
          .min = 0,
          .max = 170,
-         .values = "90: the default; 1..170: that many degrees across; 0: the view's",
+         .values = "0: the same lens as your view, fov; 1..170: that many degrees across (90 the "
+                   "default)",
          .overlap = con::Overlap::same});
   // Its spellings of the weapon's place (right, forward, up) and lens: ours under its names.
   for (const auto& [name, ours] :

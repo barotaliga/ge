@@ -2,7 +2,7 @@
 // the faults a cvar's words can have.
 //
 // ge:summary Tests: the values grammar, value_fits over patterns and ranges, words_fault
-// ge:keywords test values help words_fault value_fits pattern sentence
+// ge:keywords test values help words_fault value_fits pattern sentence cvar_answer command_answer
 // ge:skill console testing
 #include <string>
 #include <vector>
@@ -62,7 +62,9 @@ TEST(words_fault_names_what_is_wrong) {
   CHECK(fault("a", "", "x: y", "").find("no help") != std::string::npos);
   CHECK(fault("b", "the slots.", "x: y", "").find("capital") != std::string::npos);
   CHECK(fault("c", "The slots", "x: y", "").find("full stop") != std::string::npos);
-  CHECK(fault("d", "The slots. More here.", "x: y", "").find("one sentence") != std::string::npos);
+  CHECK(fault("d", "The slots. More here. And here. And more.", "x: y", "").find("three") !=
+        std::string::npos);
+  CHECK(fault("d2", "The slots. More here. And here.", "x: y", "").empty());
   CHECK(fault("e", "The slots.", "", "").find("no values") != std::string::npos);
   CHECK(fault("f", "The slots.", "nothing", "").find("do not parse") != std::string::npos);
   CHECK(fault("g", "The slots.", "1: one", "2").find("default") != std::string::npos);
@@ -124,4 +126,26 @@ TEST(value_choices_spells_out_a_few_values_and_nothing_for_many) {
   CHECK((con::value_choices(c) == std::vector<std::string>{"-1", "0", "1"}));
   c.max = 100;
   CHECK(con::value_choices(c).empty());
+}
+
+TEST(a_name_alone_answers_its_value_help_and_values) {
+  con::Cvar c;
+  c.name = "r_viewmodel_fov";
+  c.value = "64";
+  c.fallback = "0";
+  c.help = "The held weapon's own lens. A narrower one draws it bigger.";
+  c.values = "0: the view's lens (the default); 1..170: that many degrees";
+  CHECK((con::cvar_answer(c) ==
+         std::vector<std::string>{"\"r_viewmodel_fov\" is \"64\" (default \"0\")", c.help,
+                                  "  0: the view's lens (the default)",
+                                  "> 1..170: that many degrees"}));
+  c.value = "0";
+  CHECK(con::cvar_answer(c)[0] == "\"r_viewmodel_fov\" is \"0\" (default)");
+  CHECK(con::cvar_answer(c)[2] == "> 0: the view's lens (the default)");
+  CHECK(con::sentence_count(c.help) == 2);
+  // A command: the usage before its first ": ", the help after it, its values with one marked.
+  CHECK((con::command_answer("bind", "bind <key> [command]: Ties a key to a command.") ==
+         std::vector<std::string>{"bind <key> [command]", "Ties a key to a command."}));
+  CHECK((con::command_answer("quit", "Leaves the game.", "0: now; 1: later", "1") ==
+         std::vector<std::string>{"quit", "Leaves the game.", "  0: now", "> 1: later"}));
 }

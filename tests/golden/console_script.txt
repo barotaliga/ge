@@ -186,7 +186,7 @@ help nothing_like_it
   seta sensitivity "4"
   setinfo team "red"
 wrote mine.cfg
-fov "105" (default "90", a number 10 to 140, flags A.......)
+"fov" is "105" (default "90")
 nothing is called 'nothing_like_it'
 
 === cfg-load-reads-back
@@ -339,13 +339,13 @@ pro 0
 echo pro 0: fov $fov rate "$comp_rate" hud "$pro_hud"
 ---
 pro 1: fov 120 rate 60 hud 1 comp 0
-comp "0" (default "0", text, flags .......*)
-  a meta-cvar: each level sets the others below unless something set them
-  level 0: nothing (each member as under it)
-  level 1: fov 120; comp_rate 30
-  level 2: comp 1; comp_rate 60
-fov "120" (default "90", a number 10 to 140, flags A.......)
-  set by pro 1 (under it: "90")
+"comp" is "0" (default)
+Each level sets the settings below, unless something else set them:
+> 0: nothing
+  1: fov 120; comp_rate 30
+  2: comp 1; comp_rate 60
+"fov" is "120" (default "90")
+Set by pro 1 (without it: "90").
 .......* comp "0" [meta]
 .......* comp_rate "60" [by pro]
 2 cvars

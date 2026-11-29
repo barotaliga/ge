@@ -57,10 +57,11 @@ void add_control_cvars(console::Console& con, Controls& c) {
   con.cvars().bind({.name = "sensitivity",
                     .fallback = "3",
                     .flags = console::kArchive,
-                    .help = "The mouse's speed: its turn is this times m_yaw degrees a count.",
+                    .help = "How fast the mouse turns you. Each step the mouse reports turns you "
+                            "this many times m_yaw degrees sideways and m_pitch up or down.",
                     .min = 0.001,
                     .max = 100,
-                    .values = "0.5..100: the speed (3 the default); under 0.5: degrees a count"},
+                    .values = "0.001..100: that speed, higher turns faster (3 the default)"},
                    &c.sensitivity);
   con.cvars().bind(
       {.name = "m_yaw",

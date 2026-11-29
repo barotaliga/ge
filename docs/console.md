@@ -122,12 +122,17 @@ other games' own) to `<file>.cfg` and the loaded game's own values to `<file>.<g
 
 ### A setting's words
 
-Every cvar says what it does in ONE SENTENCE (`help`: a capital first, a full stop last, no other
-sentence inside) and what each value does (`values`), in one grammar `engine/console/words.hpp`
+Every cvar says what it does in ONE SENTENCE where one will do, two where it needs them and THREE
+AT MOST for the hardest (`help`: a capital first, a full stop last; `kMostSentences`) and what each
+value does (`values`), in one grammar `engine/console/words.hpp`
 reads: entries `<pattern>: <meaning>` separated by `; `, a pattern a literal (`0`), a range
 (`1..32`), `""` (the empty value), `N` (any number), `TEXT` (any text) or several of them
-(`N N`), the default's meaning marked `(the default)`. `help <name>` prints the values under the
-sentence, a saved cfg writes them as comments, and `value_fits` is what a cfg check asks of each
+(`N N`), the default's meaning marked `(the default)`. A setting's name typed alone, and `help
+<name>`, print the same ANSWER (`cvar_answer`): its value and default, the help, then each value's
+meaning, the one its value takes now marked `> `; a command's `help` prints its usage (its help up
+to the first `: `), the rest of its help, and what each value does where it has values of its own
+(`Console::set_command_values`, as `r_quality`'s levels). `format_cfg` writes the same words as
+a cfg's comments, and `value_fits` is what a cfg check asks of each
 line. `words_fault` names what is wrong with a cvar's words; a game's test runs it over every
 cvar it has (Shooter's Edge's server: `classic_game_every_server_setting_explains_itself`).
 
@@ -620,6 +625,7 @@ ruleset's wait limit (`add_recipe_commands`, `GameMenu::add_cvars(con, true)`).
 | Command | Home | What it does |
 | --- | --- | --- |
 | `sleep <seconds>` | engine (`console_builtins.cpp`) | The rest of the buffer runs once that many seconds of the host's clock have passed. A host with a clock hands it in with `Console::set_time` each frame (a window's wall time); with none, `sleep` is a `wait`. A host's own line (`execute`) runs past a sleep and leaves the held commands where they were |
+| `con_type <line>` | engine (`console_builtins.cpp`; the console's typist, set by `ConsoleView`) | The console opened and the line typed into it as a player would, then Enter: the line echoed, its answer under it. How a recipe pictures what a typed name or `help` prints |
 | `menu_press <key>...` | Shooter's Edge's menu (`engine/ui` `menu_key` names the keys) | Keys pressed on the menu, one a frame: `up` `down` `left` `right` `enter` `escape` `del` `refresh` or a letter. `escape` on a closed menu opens it, as the key does |
 | `menu_select <item>` | Shooter's Edge's menu | The item with that id on the page up focused and pressed |
 | `menu_list` | Shooter's Edge's menu (`engine/ui` `describe_page`) | The page up printed: its id and title, then a line an item: `>` the focus, `-` disabled, the id, the words, `= value`, `-> page` it opens |
