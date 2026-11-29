@@ -386,10 +386,13 @@ bool way_hold_on_mover(const Fighter& f, const ge::shooterbots::BotView& s, int 
   return true;
 }
 
-bool way_link_in_box(sh::Vec3f a, sh::Vec3f b, sh::Vec3f lo, sh::Vec3f hi) {
+bool way_link_in_box(sh::Vec3f a, sh::Vec3f b, sh::Vec3f lo, sh::Vec3f hi, bool rim_free) {
   const float len = dist(a, b);
   const int steps = 1 + static_cast<int>(len / 8);
-  for (int i = 1; i < steps; i++) {
+  // The start counts unless it stands at the box's rim, within kWayRim of a side.
+  const bool rim = rim_free && std::fmin(std::fmin(a.x - lo.x, hi.x - a.x),
+                                         std::fmin(a.y - lo.y, hi.y - a.y)) < kWayRim;
+  for (int i = rim ? 1 : 0; i <= steps; i++) {
     const float u = static_cast<float>(i) / static_cast<float>(steps);
     const sh::Vec3f p = a + (b - a) * u;
     if (p.x > lo.x && p.x < hi.x && p.y > lo.y && p.y < hi.y && p.z > lo.z && p.z < hi.z)

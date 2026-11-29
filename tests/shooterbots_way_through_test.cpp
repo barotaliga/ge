@@ -69,10 +69,23 @@ TEST(the_closet_is_no_trap_once_its_door_is_not_barred) {
 TEST(a_link_away_from_a_shut_walls_rim_is_open_and_one_through_it_is_not) {
   const ge::shooter::Vec3f lo{-1188 - 15, -130 - 15, 1120 - 31}, hi{-1176 + 15, 2 + 15, 1220 + 23};
   const ge::shooter::Vec3f rim{-1200, -112, 1144};
-  CHECK_MSG(!sb::way_link_in_box(rim, {-1232, -112, 1144}, lo, hi),
+  CHECK_MSG(!sb::way_link_in_box(rim, {-1232, -112, 1144}, lo, hi, true),
             "a link from a node at a shut wall's rim away from the wall was shut: its start is "
             "not the wall's (way_link_in_box in way_hands.cpp)");
-  CHECK_MSG(sb::way_link_in_box(rim, {-1168, -112, 1144}, lo, hi),
+  CHECK_MSG(sb::way_link_in_box(rim, {-1168, -112, 1144}, lo, hi, true),
             "a link through a shut wall was let be (way_link_in_box in way_hands.cpp)");
-  CHECK(sb::way_link_in_box({-1232, -112, 1144}, {-1168, -112, 1144}, lo, hi));
+  CHECK(sb::way_link_in_box({-1232, -112, 1144}, {-1168, -112, 1144}, lo, hi, true));
+  // A short link into the rim node (shorter than the 8 units between the points looked at) is
+  // into the box: shut.
+  CHECK_MSG(sb::way_link_in_box({-1206, -112, 1144}, rim, lo, hi, true),
+            "a link into a node inside a shut wall's box was let be: its end counts "
+            "(way_link_in_box in way_hands.cpp)");
+  // A link out of a node deep in the box (past the rim) is shut: it stands where the wall is.
+  CHECK_MSG(sb::way_link_in_box({-1182, -60, 1144}, {-1182, -92, 1144}, lo, hi, true),
+            "a link out of a node deep in a shut wall's box was let be: only a start at the rim "
+            "is left out (way_link_in_box in way_hands.cpp)");
+  // A door's rim (not a wall that goes) keeps its start: the link out of it is shut.
+  CHECK_MSG(sb::way_link_in_box(rim, {-1232, -112, 1144}, lo, hi, false),
+            "a link out of a shut door's rim was let be: only a wall that goes frees its rim "
+            "(way_link_in_box in way_hands.cpp)");
 }

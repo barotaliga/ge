@@ -14,8 +14,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <string_view>
 #include <utility>
@@ -73,6 +71,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
               const ge::shooter::MapSpec& spec) {
   w.steps.clear();
   w.locked.clear();
+  w.fields.clear();
   w.plats.clear();
   w.locked_at.clear();
   w.locked_turns.clear();
@@ -146,7 +145,8 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     const bool wall = std::strcmp(dc, "func_wall") == 0;
     const bool blast = std::strcmp(dc, "func_explosive") == 0;
     const bool train = std::strcmp(dc, "func_train") == 0 && (flags & 1) == 0;
-    if (!wall && !blast && !train) return -1;
+    const bool hurt = sb::hurt_gate(blocks, d);  // a killing field something removes
+    if (!wall && !blast && !train && !hurt) return -1;
     if (wall ? (flags & 3) != 0 && (flags & 4) == 0 : blast && (flags & 1) != 0) return -1;
     const int dmi = std::atoi(dm + 1);
     const size_t models = !spec.models.empty() ? spec.models.size()
@@ -163,7 +163,9 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       ghi = {gm.maxs[0], gm.maxs[1], gm.maxs[2]};
     }
     if (blast && std::fmax(ghi.x - glo.x, ghi.y - glo.y) < kGateWide) return -1;
-    const int e = edict_of(s, dm);
+    int e = edict_of(s, dm);
+    // A trigger keeps no model to the server's view (Quake II's): found by its box instead.
+    if (e < 0 && hurt) e = way_edict_by_box(s, glo, ghi);
     return e >= 0 && !s.sv.edicts[static_cast<size_t>(e)].free ? e : -1;
   };
   // What opens a door only something else opens: its name, or a counter's, relay's or door's on.
@@ -291,7 +293,8 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   };
   const bool quake_keys = way_quake_keys(blocks);  // keys are items: their doors open to a touch
   w.key_doors.clear();
-  std::vector<int> gates;  // the shut doors barred by the links through their shut boxes
+  std::vector<int> gates;       // the shut doors barred by the links through their shut boxes
+  std::vector<int> gone_walls;  // those of them that go (`gate_of`'s): their rims open out
   way_key_hatches(w, s, blocks, gates);
   // The links that pass through secret wall `e` (shut while it is barred).
   // One lying flat (e2m1's slab over the pool's shaft) is crossed through its floor.
@@ -456,6 +459,8 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       // name is shut the same way until it moves (bunk1's over the pit of a secret: a drop through
       // it stood him still for minutes). What fires one opens it (`names_door`).
       const int e = gate_of(b);
+      if (sb::hurt_gate(blocks, b)) w.fields.push_back(e);
+      gone_walls.push_back(e);
       {  // (its rest)
         // A train rests with its least corner on its first corner's place: it may not stand
         // there yet when he starts (it finds its corner a moment after the map spawns).
@@ -803,9 +808,17 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     if (is_lift(w, f, e)) continue;
     const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
     // A player's box (feet 24 below his origin, head 32 above) overlapping the door's, a hair
-    // inside.
-    const sh::Vec3f lo = d.absmin + sh::Vec3f{-15, -15, -31}, hi = d.absmax + sh::Vec3f{15, 15, 23};
-    const auto hits = [&](sh::Vec3f a, sh::Vec3f b) { return way_link_in_box(a, b, lo, hi); };
+    // inside; a killing field's (`hurt_gate`) `kHurtMargin` wider across, as the nav's harm is
+    // (boss1's field before its wall button: the button's node stands 24 off it, the press goes
+    // into it).
+    const bool field = std::find(w.fields.begin(), w.fields.end(), e) != w.fields.end();
+    const float across = field ? 15 + sb::kHurtMargin : 15;
+    const sh::Vec3f lo = d.absmin + sh::Vec3f{-across, -across, -31},
+                    hi = d.absmax + sh::Vec3f{across, across, 23};
+    const bool rim_free = std::find(gone_walls.begin(), gone_walls.end(), e) != gone_walls.end();
+    const auto hits = [&](sh::Vec3f a, sh::Vec3f b) {
+      return way_link_in_box(a, b, lo, hi, rim_free);
+    };
     for (size_t a = 0; a < g.nodes.size(); a++) {
       const sb::NavNode& n = g.nodes[a];
       for (int32_t k = 0; k < n.links; k++) {
@@ -1082,7 +1095,9 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
         held = held || (items & kd.bit) != 0;
       }
     held = held || way_touch_opened(w, s.sv.edicts[static_cast<size_t>(w.locked[k])], w.locked[k]);
-    if (!held && (t >= w.hopeful_until || keyed)) w.barred.push_back(w.locked[k]);
+    // A killing field is never hoped open (boss1's before its wall button: walked into, he died).
+    const bool field = std::find(w.fields.begin(), w.fields.end(), w.locked[k]) != w.fields.end();
+    if (!held && (t >= w.hopeful_until || keyed || field)) w.barred.push_back(w.locked[k]);
   }
   // A current a breakable still standing calms, and a lid over a way (`way_shot_currents`):
   // barred till it is shot.
@@ -1947,49 +1962,6 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     w.log->push_back(said);
   }
   w.stats.by_kind[static_cast<int>(w.kind)]++;
-}
-
-std::vector<uint8_t> way_shut_trap(const sb::NavGraph& g, const std::vector<uint8_t>& core,
-                                   const std::vector<int32_t>& barred) {
-  const size_t nn = g.nodes.size();
-  std::vector<uint8_t> out(nn, 0);
-  if (barred.empty() || core.size() != nn) return out;
-  const auto open = [&](const sb::NavLink& l) {
-    if (sb::nav_blast(l.kind)) return false;
-    for (const int32_t b : barred)
-      if (l.mover == b) return false;
-    return true;
-  };
-  // Each node's links in, then a walk backward from the core over the open ones.
-  std::vector<int32_t> start(nn + 1, 0);
-  for (const sb::NavLink& l : g.links)
-    if (open(l)) start[static_cast<size_t>(l.to) + 1]++;
-  for (size_t n = 0; n < nn; n++) start[n + 1] += start[n];
-  std::vector<int32_t> from(static_cast<size_t>(start.back())),
-      fill(start.begin(), start.end() - 1);
-  for (size_t a = 0; a < nn; a++) {
-    const sb::NavNode& n = g.nodes[a];
-    for (int32_t k = 0; k < n.links; k++) {
-      const sb::NavLink& l = g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
-      if (open(l))
-        from[static_cast<size_t>(fill[static_cast<size_t>(l.to)]++)] = static_cast<int32_t>(a);
-    }
-  }
-  std::vector<uint8_t> back = core;
-  std::vector<int32_t> queue;
-  for (size_t n = 0; n < nn; n++)
-    if (back[n]) queue.push_back(static_cast<int32_t>(n));
-  for (size_t q = 0; q < queue.size(); q++) {
-    const auto n = static_cast<size_t>(queue[q]);
-    for (int32_t x = start[n]; x < start[n + 1]; x++) {
-      const int32_t a = from[static_cast<size_t>(x)];
-      if (back[static_cast<size_t>(a)]) continue;
-      back[static_cast<size_t>(a)] = 1;
-      queue.push_back(a);
-    }
-  }
-  for (size_t n = 0; n < nn; n++) out[n] = back[n] ? 0 : 1;
-  return out;
 }
 
 }  // namespace ge::shooterbots

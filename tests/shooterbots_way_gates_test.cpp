@@ -2,12 +2,13 @@
 // buttons.hpp): a trigger that waits to be made live wakes when the monster whose death fires its
 // name dies (biggun's boss arms the strip by the only door north; the bot, never told, stood south
 // of it until the base blew up), and a button whose relays reach a killbox or a blast no one lives
-// through is one that dooms (biggun's evacuate button, pressed last and then run from).
+// through is one that dooms (biggun's evacuate button, pressed last and then run from). A killing
+// field something removes is a gate, not the nav's harm (boss1's fields before its wall buttons).
 //
 // ge:summary Tests for gates woken by a monster's death and the buttons that blow a map up
 // ge:keywords test way_gates way_gate_names way_wake_gates gate_dead deathtarget
 // ge:keywords button_dooms killbox biggun button_spins func_rotating boss2
-// ge:keywords door_is_lever lever mine4
+// ge:keywords door_is_lever lever mine4 hurt_gate killing-field boss1
 // ge:skill shooterbots testing
 #include <memory>
 #include <string>
@@ -18,6 +19,7 @@
 #include "shooter/server.hpp"
 #include "shooterbots/buttons.hpp"
 #include "shooterbots/entities.hpp"
+#include "shooterbots/map_nav.hpp"
 #include "shooterbots/way_gates.hpp"
 
 namespace sh = ge::shooter;
@@ -224,4 +226,54 @@ TEST(a_turning_door_touched_open_that_starts_the_carts_is_a_lever) {
   CHECK(!sb::door_is_lever(blocks, blocks[3]));  // only its portal
   CHECK(!sb::door_is_lever(blocks, blocks[5]));  // named: something else opens it
   CHECK(!sb::door_is_lever(blocks, blocks[6]));  // shot open
+}
+
+// boss1's field before a wall button the exit counts: a named killing trigger_hurt that a relay
+// (fired by the floor plate across the floor) removes is a gate; one nothing removes, one that
+// starts off, and one that only stings are not.
+TEST(a_killing_field_something_removes_is_a_gate_and_one_nothing_removes_is_not) {
+  const std::vector<sb::EntityBlock> blocks = blocks_of(R"({
+"classname" "worldspawn"
+}
+{
+"classname" "trigger_hurt"
+"targetname" "ge2"
+"dmg" "1000"
+"spawnflags" "2056"
+}
+{
+"classname" "trigger_relay"
+"targetname" "t121"
+"killtarget" "ge2"
+}
+{
+"classname" "trigger_hurt"
+"targetname" "pit"
+"dmg" "1000"
+}
+{
+"classname" "trigger_hurt"
+"targetname" "later"
+"dmg" "1000"
+"spawnflags" "1"
+}
+{
+"classname" "trigger_relay"
+"killtarget" "later"
+}
+{
+"classname" "trigger_hurt"
+"targetname" "sting"
+"dmg" "5"
+}
+{
+"classname" "trigger_relay"
+"killtarget" "sting"
+}
+)");
+  CHECK(sb::hurt_gate(blocks, blocks[1]));
+  CHECK(!sb::hurt_gate(blocks, blocks[3]));  // nothing removes it: the nav's harm
+  CHECK(!sb::hurt_gate(blocks, blocks[4]));  // starts off
+  CHECK(!sb::hurt_gate(blocks, blocks[6]));  // does not kill
+  CHECK(!sb::hurt_gate(blocks, blocks[2]));  // not a field
 }
