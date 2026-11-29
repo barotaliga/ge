@@ -664,14 +664,17 @@ bool read_client_messages(Demo& d, DemoMsg& m, std::string& error) {
         if (s.ended_at < 0) s.ended_at = s.time;
         break;
       }
-      case 36:
-        m.u8();
-        m.i16();
-        break;  // updateping
-      case 37:
-        m.u8();
-        m.f32();
-        break;    // updateentertime
+      case 36: {  // updateping: a slot's ping, ms
+        const int slot = m.u8(), ms = m.i16();
+        if (slot < 32) s.ping[size_t(slot)] = ms;
+        break;
+      }
+      case 37: {  // updateentertime: how long ago a slot entered the game, s
+        const int slot = m.u8();
+        const float ago = m.f32();
+        if (slot < 32) s.entered[size_t(slot)] = s.time - static_cast<double>(ago);
+        break;
+      }
       case 38: {  // updatestatlong
         const int k = m.u8();
         const int32_t v = m.i32();
@@ -769,9 +772,11 @@ bool read_client_messages(Demo& d, DemoMsg& m, std::string& error) {
         set_key(s.serverinfo, key, value);
         break;
       }
-      case 53:
-        m.skip(2);
-        break;  // updatepl
+      case 53: {  // updatepl: a slot's packet loss, percent
+        const int slot = m.u8(), pl = m.u8();
+        if (slot < 32) s.loss[size_t(slot)] = pl;
+        break;
+      }
       case 55:
         sound_extended(s, m, w);
         break;

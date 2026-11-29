@@ -55,8 +55,8 @@ bool draw_joined_level_end(ge::ui::DrawList& dl, const DemoState& ds, const menu
 
 // A DEMO WATCHED OR A GAME JOINED: the scores key off what the stream carries. Whether it is a
 // match (the server's `deathmatch`, else more than one client); its players' board (each named
-// slot's frags, team, colours, the recording's own slot marked; no pings or minutes, which the
-// stream does not keep).
+// slot's frags, team, colours, ping, packet loss and minutes on the server, the recording's own
+// slot marked).
 bool watched_match(const DemoState& ds);
 menu::Scoreboard scores_of(const DemoState& ds);
 // While `held` (or `teams_held`): a single-player game's solo strip (its kills and secrets, the

@@ -151,6 +151,8 @@ struct EpisodeMap {
   // God mode's crushes: a crusher pinned him (it never kills a god, nor lets go) and he was put
   // back where he stood free before, as a person crushed there plays on (`kCrushed_s`).
   int64_t crushes = 0;
+  // And its burns: lava held him `kBurned_s` (it never kills a god) and he was put back the same.
+  int64_t burns = 0;
   // Where the leader stood at the end, and since when (s into the map) he had not moved
   // kStillAway from there: a map that times out with him still for long names its blocker's place.
   ge::shooter::Vec3f end_at;

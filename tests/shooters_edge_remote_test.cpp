@@ -49,6 +49,7 @@
 #include "net/sim_network.hpp"
 #include "progs/file.hpp"
 #include "shooter/server.hpp"
+#include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/net/qw_mapsum.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/net/qw_server.hpp"
@@ -192,6 +193,43 @@ TEST(the_remote_client_signs_on_and_draws_the_server_s_player_as_a_demo) {
   CHECK_MSG(std::fabs(ds.eye.x - at.x) < 1 && std::fabs(ds.eye.y - at.y) < 1,
             "the eye is not over the player");
   CHECK(cn::remote_status(rig.remote) == "playing on sim:0:27500");
+}
+
+// The console says each stage of a join once: the challenge and the connect are both "connecting
+// to", so the step between them is no news (it was said twice on every join).
+TEST(a_join_says_connecting_once) {
+  using cn::ClientStage;
+  CHECK(!cn::remote_stage_news(ClientStage::challenge, ClientStage::connect));
+  CHECK(cn::remote_stage_news(ClientStage::connect, ClientStage::signon));
+  CHECK(cn::remote_stage_news(ClientStage::signon, ClientStage::active));
+  CHECK(cn::remote_stage_news(ClientStage::connect, ClientStage::dropped));
+  Rig rig;
+  CHECK(rig.start());
+  CHECK(rig.join());
+  int connecting = 0;
+  for (const std::string& s : rig.said) connecting += s.starts_with("connecting to ") ? 1 : 0;
+  CHECK_MSG(connecting <= 1, std::to_string(connecting) + " lines say connecting");
+}
+
+// The scores key's board on a server joined shows each player's ping, packet loss and minutes as
+// the server tells them (updateping, updatepl, updateentertime), never zeros.
+TEST(a_joined_server_s_board_shows_the_pings_and_minutes_it_sends) {
+  Rig rig;
+  CHECK(rig.start());
+  CHECK(rig.join());
+  for (int f = 0; f < 400; f++) rig.frame();  // past the server's ping round (every 2 s)
+  const shooters_edge::client::DemoState& ds = rig.remote.demo.state;
+  const int slot = rig.remote.end.playernum;
+  CHECK(slot >= 0 && slot < 32);
+  if (slot < 0 || slot >= 32) return;
+  const shooters_edge::menu::Scoreboard b = shooters_edge::client::scores_of(ds);
+  const shooters_edge::menu::ScoreRow* me = nullptr;
+  for (const shooters_edge::menu::ScoreRow& r : b.rows)
+    if (r.self) me = &r;
+  CHECK(me != nullptr);
+  if (me == nullptr) return;
+  CHECK_MSG(me->ping > 0, "ping " + std::to_string(me->ping));
+  CHECK(ds.entered[size_t(slot)] > 0 && ds.entered[size_t(slot)] <= ds.time);
 }
 
 TEST(the_view_takes_the_server_s_turn_and_walking_moves_the_eye_the_way_it_faces) {

@@ -369,7 +369,11 @@ struct DemoState {
   // trail); empty when none fly.
   std::vector<DemoEntity> own_missiles;
   std::vector<int> own_missile_ids;
-  std::array<int32_t, 32> frags{};      // client, multiview: each slot's frags (updatefrags)
+  std::array<int32_t, 32> frags{};  // client, multiview: each slot's frags (updatefrags)
+  // Client, multiview: each slot's ping in ms (updateping), packet loss in percent (updatepl) and
+  // when it entered the game on the stream's clock (updateentertime), for the scores key's board.
+  std::array<int, 32> ping{}, loss{};
+  std::array<double, 32> entered{};
   std::array<std::string, 32> names;    // client, multiview: each slot's name (its userinfo)
   std::array<std::string, 32> teams;    // client, multiview: each slot's team ("": none)
   std::array<bool, 32> spectator{};     // client, multiview: the slot watches (`*spectator`)
