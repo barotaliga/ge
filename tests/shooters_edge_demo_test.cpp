@@ -491,6 +491,8 @@ TEST(a_demo_plays_from_the_game_folder_its_server_ran_unless_another_was_asked) 
   // A folder that is not there: the window's, with a line saying what to do.
   CHECK(cl::demo_game_dir(base, "id1", "ctf", note) == "id1");
   CHECK(note.find("ctf") != std::string::npos && note.find("-game ctf") != std::string::npos);
+  // QuakeWorld's own folder missing: the base plays the demo whole, and nothing is said.
+  CHECK(cl::demo_game_dir(base, "id1", "qw", note) == "id1" && note.empty());
   // A recording naming a path is never followed out of the base folder.
   CHECK(cl::demo_game_dir(base, "id1", "../fortress", note) == "id1");
   CHECK(cl::demo_game_dir(base, "id1", "..", note) == "id1");
