@@ -8,6 +8,9 @@
 #include "server/config.hpp"
 
 #include <algorithm>
+#include <functional>
+
+#include "console/cfg.hpp"
 
 namespace ge::server {
 
@@ -93,40 +96,57 @@ bool load_server_cfg(cn::Console& con, ServerCfg& cfg, const std::vector<std::st
   if (const cn::Cvar* mod = con.cvars().find("sv_mod"); mod && !mod->value.empty())
     cfg.history["sv_mod"].push_back({Layer::command_line, "--mod", 0, mod->value});
   con.clear_problems();
-  run_file(con, cfg, cfg.base + "/server.cfg", Layer::base);
-  if (first_error(con, error)) return false;
-  for (const std::string& mod : cfg.mods) {
-    run_file(con, cfg, mod + "/server.cfg", Layer::mod);
-    if (first_error(con, error)) return false;
-  }
-  if (!cfg.profile.empty()) {
-    // The winning copy: the highest directory that has one.
-    std::vector<std::string> dirs(cfg.mods.rbegin(), cfg.mods.rend());
-    dirs.push_back(cfg.base);
-    const std::string file = cfg.profile + ".cfg";
-    std::string found;
-    std::string text;
-    for (const std::string& d : dirs) {
-      std::string path = d;
-      path.append("/").append(file);
-      if (con.read_file(path, text)) {
-        found = std::move(path);
-        break;
+  // The layers as the engine's startup order (console/cfg.hpp's `start`): each a step of its own,
+  // none after the first that fails.
+  bool failed = false;
+  const auto layer = [&](std::function<bool()> run) {
+    return cn::StartStep{cn::StartStep::Kind::own, {}, [&failed, &con, &error, run] {
+                           if (!failed) failed = !run() || first_error(con, error);
+                         }};
+  };
+  std::vector<cn::StartStep> order;
+  order.push_back(layer([&] {
+    run_file(con, cfg, cfg.base + "/server.cfg", Layer::base);
+    return true;
+  }));
+  for (const std::string& mod : cfg.mods)
+    order.push_back(layer([&con, &cfg, mod] {
+      run_file(con, cfg, mod + "/server.cfg", Layer::mod);
+      return true;
+    }));
+  if (!cfg.profile.empty())
+    order.push_back(layer([&] {
+      // The winning copy: the highest directory that has one.
+      std::vector<std::string> dirs(cfg.mods.rbegin(), cfg.mods.rend());
+      dirs.push_back(cfg.base);
+      const std::string file = cfg.profile + ".cfg";
+      std::string found;
+      std::string text;
+      for (const std::string& d : dirs) {
+        std::string path = d;
+        path.append("/").append(file);
+        if (con.read_file(path, text)) {
+          found = std::move(path);
+          break;
+        }
       }
-    }
-    if (found.empty()) {
-      error = "profile '" + cfg.profile + "': no " + file + " in ";
-      for (size_t i = 0; i < dirs.size(); i++) error.append(i ? ", " : "").append(dirs[i]);
-      error += ". Check the name, or write " + cfg.base + "/" + file + ".";
-      return false;
-    }
-    run_file(con, cfg, found, Layer::profile);
-    if (first_error(con, error)) return false;
-  }
-  cfg.layer = Layer::command_line;
-  con.append_command_line(line);
-  drain(con);
-  if (first_error(con, error)) return false;
+      if (found.empty()) {
+        error = "profile '" + cfg.profile + "': no " + file + " in ";
+        for (size_t i = 0; i < dirs.size(); i++) error.append(i ? ", " : "").append(dirs[i]);
+        error += ". Check the name, or write " + cfg.base + "/" + file + ".";
+        return false;
+      }
+      run_file(con, cfg, found, Layer::profile);
+      return true;
+    }));
+  order.push_back(layer([&] {
+    cfg.layer = Layer::command_line;
+    con.append_command_line(line);
+    drain(con);
+    return true;
+  }));
+  cn::start(con, order, {});
+  if (failed) return false;
   cfg.layer = Layer::run_time;
   return true;
 }

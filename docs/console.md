@@ -206,6 +206,14 @@ A game reads, in order:
 A missing file is skipped. A dedicated server reads `server.cfg` in place of the first three. A
 latched value set during startup is applied once it is over.
 
+**One startup path.** Every program starts through the engine's `start` (`engine/console/cfg.hpp`),
+which runs an order given as data: files, the command line's `+set` pairs, its other commands, and
+steps of the program's own. The order above is `client_order`, a bare server's `server_order`; a
+classic game passes its own (Quake runs its bundled client's config with `autoexec.cfg` before and
+after it, Quake II its mod's and base folder's files and `postinit.cfg` last:
+`plugins/classic/content/load_order.hpp`), and a server with layers passes its base, mods,
+profile and command line (`docs/servers.md` § The settings).
+
 **A saved config cleans itself.** `cfg_save` writes a setting the game archives by its name alone
 (`r_bloom "0.5"`), and only what a `seta` made (a player's own variable, as a HUD layout kept in
 cvars) or archived with `seta`. So when a setting is renamed or taken away, its line in a saved
