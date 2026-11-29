@@ -1336,6 +1336,20 @@ int64_t mark_crusher_harm(const NavGraph& g, const std::vector<NavMover>& movers
   return marked;
 }
 
+bool hurt_gate(std::span<const EntityBlock> blocks, const EntityBlock& b) {
+  const char* cn = block_value(b, "classname");
+  const char* name = block_value(b, "targetname");
+  const char* dmg = block_value(b, "dmg");
+  const char* sf = block_value(b, "spawnflags");
+  if (!cn || std::strcmp(cn, "trigger_hurt") != 0 || !name || !name[0] || !dmg ||
+      std::atof(dmg) < kHurtKills || (sf && (std::atoi(sf) & 1) != 0))
+    return false;
+  for (const EntityBlock& d : blocks)
+    if (const char* kt = block_value(d, "killtarget"); kt && std::strcmp(kt, name) == 0)
+      return true;
+  return false;
+}
+
 int64_t mark_hurt_harm(const NavGraph& g, const std::vector<HurtBox>& boxes,
                        std::vector<uint8_t>& harm) {
   int64_t marked = 0;
@@ -1423,6 +1437,16 @@ int64_t cut_hurt_links(NavGraph& g, const std::vector<HurtBox>& boxes) {
 
 namespace {
 
+// How far apart boxes `alo`..`ahi` and `blo`..`bhi` stand: the longest gap along an axis, 0 when
+// they meet.
+float box_gap(sh::Vec3f alo, sh::Vec3f ahi, sh::Vec3f blo, sh::Vec3f bhi) {
+  const auto gap = [](float al, float ah, float bl, float bh) {
+    return std::fmax(0.f, std::fmax(bl - ah, al - bh));
+  };
+  return std::fmax(gap(alo.x, ahi.x, blo.x, bhi.x),
+                   std::fmax(gap(alo.y, ahi.y, blo.y, bhi.y), gap(alo.z, ahi.z, blo.z, bhi.z)));
+}
+
 // The killing triggers' boxes (`HurtBox`): a `trigger_hurt` brush whose `dmg` reaches
 // `kHurtKills`, not one that starts off (flag 1) waiting for its name.
 std::vector<sb::HurtBox> hurt_boxes(const ge::shooter::MapSpec& spec,
@@ -1435,6 +1459,7 @@ std::vector<sb::HurtBox> hurt_boxes(const ge::shooter::MapSpec& spec,
     if (!dmg || std::atof(dmg) < sb::kHurtKills) continue;
     const char* sf = sb::block_value(b, "spawnflags");
     if (sf && (std::atoi(sf) & 1) && sb::block_value(b, "targetname")) continue;
+    if (sb::hurt_gate(blocks, b)) continue;  // the way through's to shut while it stands
     const char* model = sb::block_value(b, "model");
     if (!model || model[0] != '*' || std::atoi(model + 1) <= 0) continue;
     const ModelBox box = model_box(spec, std::atoi(model + 1));
@@ -1484,7 +1509,19 @@ std::vector<sb::HurtBox> hurt_boxes(const ge::shooter::MapSpec& spec,
         !sb::button_spins(blocks, sb::block_value(b, "target")))
       continue;
     const ModelBox box = model_box(spec, std::atoi(model + 1));
-    if (box.ok)
+    // Only one by its blade: boss1's plates also set fans turning high over the hall, far from
+    // them, and remove the killing fields before its wall buttons (the only way to the exit).
+    bool near = false;
+    for (const sb::EntityBlock& d : blocks) {
+      const char* dc = sb::block_value(d, "classname");
+      const char* dm = sb::block_value(d, "model");
+      if (!dc || std::strcmp(dc, "func_rotating") != 0 || !dm || dm[0] != '*' ||
+          std::atoi(dm + 1) <= 0)
+        continue;
+      const ModelBox blade = model_box(spec, std::atoi(dm + 1));
+      near = near || (blade.ok && box_gap(box.mins, box.maxs, blade.mins, blade.maxs) < kBladeNear);
+    }
+    if (box.ok && near)
       out.push_back({{box.mins.x - 16, box.mins.y - 16, box.mins.z},
                      {box.maxs.x + 16, box.maxs.y + 16, box.maxs.z},
                      false});

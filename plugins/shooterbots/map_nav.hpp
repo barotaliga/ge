@@ -226,6 +226,9 @@ struct HurtBox {
 // end corridors whose floor slopes in, so a node at the box's edge slid him in. How many nodes it
 // marked.
 constexpr float kHurtMargin = 32;
+// A floor plate that starts a blade harms only within this of the blade's box (units): boss2's
+// gallery plate stands 80 off its blade; boss1's plates start fans 360 over them.
+constexpr float kBladeNear = 160;
 // A pit's lip and sides: a node over a killing box or within `kHurtMargin` of it across harms up
 // to this high over its top (rboss's strips lie 64 to 150 under the floor round their pits; he
 // fell in off the lip and slid in down the side). A bridge higher over it is free.
@@ -239,6 +242,12 @@ constexpr float kHurtOnTop = 8;
 constexpr float kHurtFloor = 128;
 int64_t mark_hurt_harm(const NavGraph& g, const std::vector<HurtBox>& boxes,
                        std::vector<uint8_t>& harm);
+// (`hurtgate`) Whether `b` is a killing trigger something takes away (a named `trigger_hurt` of
+// `kHurtKills` or more, on from the start, that a `killtarget` in `blocks` names): boss1's fields
+// in front of the two wall buttons the exit counts, each removed by the floor plate across the
+// floor. The nav keeps its ways (no harm, no cut); the way through shuts them while it stands
+// (way_through.cpp's gates) and makes what removes it a step.
+bool hurt_gate(std::span<const EntityBlock> blocks, const EntityBlock& b);
 // Whether a level `trigger_push` (its box, its `angle` in degrees) carries whoever stands in it
 // into `kill`: its box moved on along the push by its own length meets it (one the push runs
 // away from, even touching its back, carries nobody in). Only pushes along an

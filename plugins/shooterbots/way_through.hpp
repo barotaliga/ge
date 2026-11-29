@@ -151,6 +151,7 @@ struct WayThrough {
   std::vector<std::string> avoid;  // maps an exit to is no way on (a secret level; before way_init)
   std::vector<WayStep> steps;
   std::vector<int> locked;           // doors something else opens: their entities
+  std::vector<int> fields;           // those of them that kill (`hurt_gate`): never taken as open
   std::vector<sh::Vec3f> locked_at;  // and where each stands shut (a turning bridge: its angles)
   std::vector<uint8_t>
       locked_turns;  // and whether each is a turning bridge (map_nav.hpp; 2: slid out)
