@@ -474,7 +474,7 @@ and the directories agree.
 | `skill-reflection` | At the start and end of a session: read and record a skill's lessons |
 | `determinism` | Anything in `engine/core`, any floating-point or RNG question, a golden failure |
 | `port` | Carrying a module over from its reference source (the working area's skill: `porting/`) |
-| `clean-room` | Any answer that needs source whose licence is not compatible with GPL-3.0-or-later (the Quake 4 SDK, GPLv2-only code): a reader in a separate session writes the facts, you never read, build or recall the source |
+| `clean-room` | GPL source for code in an MPL directory, or source not compatible with GPL-3.0-or-later anywhere (the Quake 4 SDK): a reader in a separate session writes the facts, you never read, build or recall the source |
 | `classic-compare` | Checking ours against the original Quake or Quake II black-box: the same scenario staged in the original's agent tools and in ours (`se-original`), pictures, monster places and moves compared; learnt by watching, never by reading the source |
 | `port-from-ledger` | Building any piece of a classic game from its checklist ledger; writing the ledger first for a game that has none |
 | `gap-analysis` | The occasional audit of a ported game's ledger against its reference: rows re-checked, rows added, the missing count before and after |
