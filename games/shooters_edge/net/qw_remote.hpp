@@ -98,6 +98,7 @@
 #include "shooters_edge/net/q2_predict.hpp"
 #include "shooters_edge/net/q2_weapon.hpp"
 #include "shooters_edge/net/qw_client.hpp"
+#include "shooters_edge/net/qw_follow.hpp"
 #include "shooters_edge/net/qw_match_record.hpp"
 #include "shooters_edge/net/qw_record.hpp"
 #include "shooters_edge/net/qw_remote_sheet.hpp"
@@ -267,7 +268,8 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   ge::classic::OriginalPrediction original;
   const std::vector<sh::BrushModel>* original_for = nullptr;
   int original_level = -1;
-  sh::MoveCmd hands;  // the window's command, sent at the next tick (an impulse held to it)
+  sh::MoveCmd hands;    // the window's command, sent at the next tick (an impulse held to it)
+  QwHandFollow follow;  // joined as a spectator: the player followed by hand (qw_follow.hpp)
   // The game's files as the server's game folder holds them (ClientConfig::read_file: the map's
   // checksum and the model checks a server asks for); unset, they are sent as 0 and unsent.
   std::function<std::vector<uint8_t>(const std::string& gamedir, const std::string& path)>

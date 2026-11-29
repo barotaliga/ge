@@ -578,7 +578,7 @@ and the campaign on our own host hands the client the same events without the wi
 | C497 | Pitch drift (q1) | walking with keys levels the view toward the slope | done | plugins/shooter/controls.cpp (B20 landed) |  |
 | C498 | Death view (both) | the view rolls 80 and drops, the weapon gone | done | client/present.cpp (B10 landed) |  |
 | C499 | Chase camera (q1) | chase_active behind yourself | done | cam_thirdperson |  |
-| C500 | Spectator tracking (qw) | a spectator rides a player (jump cycles), tracks the top fragger | done | client/demo_eyes.cpp, demo_autotrack.hpp |  |
+| C500 | Spectator tracking (qw) | a spectator rides a player (jump cycles), tracks the top fragger | done | client/demo_eyes.cpp, demo_autotrack.hpp; joined to a server, attack and jump pick by hand: net/qw_follow.cpp `follow_by_hand` (M64 B95) |  |
 | C501 | Dynamic lights and trails (both) | rocket, grenade and blood trails; muzzle, quad and pentagram glows; flag glows (qw) | done | client/world_draw.cpp, plugins/classic/app/effects.cpp |  |
 | C502 | Skins (qw) | player skins downloaded, colour-translated by top and bottom colour | done | plugins/classic/app/look.cpp, net/qw_client.cpp |  |
 | C503 | Prediction (qw) | your own move predicted, the others' run ahead | done | net/qw_remote.cpp |  |
