@@ -587,6 +587,16 @@ name> [reason]` (the address kept out 30 seconds), and QuakeWorld's own `forcest
 count, then the unready dropped and the match counted down) and `lock` (joiners watch for 15
 seconds). A mod's own program keeps its own admin: the words go to it untouched.
 
+**The standby words** (`engine/server/standby.hpp`) step the next match's settings while the
+server waits for it, on every game's own server alike: `timeup` and `timedown` (0, 1, 3, 5, then
+fives, held under `sv_timelimit_max` or 30), `timeup1` and `timedown1`, `time5` to `time30`;
+`fragsup` and `fragsdown` (tens, 1 to 100, down from 1 is none); `overtime` (round the five
+`sv_overtime` modes) and `overtimeup` (`sv_overtime_minutes` round 1 to 10); `silence`
+(`sv_spectalk` turned over; in a match, a referee's) and `prewar` (round the three `sv_prewar`
+levels; a referee's). A step that leaves no limit is refused, and every word waits while a match is
+on. The warmup holds the limits for the match as it holds a vote's. QuakeWorld and Quake II take
+them after the referee's words; a mod's own program keeps its own.
+
 ## Player aids: help for one chosen player
 
 Some players need help the rest do not: a player with a disability that makes fast hand motion
