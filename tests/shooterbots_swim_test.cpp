@@ -186,3 +186,37 @@ TEST(a_sham_world_box_gets_no_swim_grid) {
   const sb::SwimNavCounts c = sb::nav_add_swim(pool().world, g, wet_floor);
   CHECK(c.cells == 0);
 }
+
+// Water hanging over a room (a well whose water stops over the room under it, r2m3's way to its
+// lower floor): its bottom cells sink out of it onto the floor under them, so the floor is on a
+// route from the water.
+TEST(water_over_open_air_is_left_by_sinking_out_of_its_bottom) {
+  const std::vector<sh::Brush> brushes = {
+      box(sh::kContentsSolid, {-512, -512, -320}, {512, 512, -256}),
+      box(sh::kContentsWater, {-96, -96, -64}, {96, 96, 128})};
+  const sh::HullData point = sh::build_point_hull(brushes);
+  const sh::HullData clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld world;
+  world.solids[0].point_hull = point.hull();
+  world.solids[0].clip_hull = clip.hull();
+  world.count = 1;
+  sb::NavGraph g;
+  g.lo = {-512, -512, -320};
+  g.hi = {512, 512, 256};
+  g.cols = g.rows = 32;  // 32 units a column
+  g.col_first.assign(size_t{32} * 32, 0);
+  g.col_n.assign(size_t{32} * 32, 0);
+  sb::NavNode floor;
+  floor.origin = {0, 0, -232};  // standing on the room's floor under the water's middle
+  floor.col = floor.row = 16;
+  g.nodes.push_back(floor);
+  g.col_n[16 * 32 + 16] = 1;
+  const std::vector<uint8_t> wet_floor(g.nodes.size(), 0);
+  const sb::SwimNavCounts c = sb::nav_add_swim(world, g, wet_floor);
+  CHECK_MSG(c.sinks > 0, "no bottom cell of the hanging water sinks out onto the floor");
+  const int32_t wet = sb::nav_nearest(g, {0, 0, 64});
+  CHECK(wet >= g.swim_first);
+  ge::ai::Search search;
+  CHECK_MSG(!sb::nav_route(g, wet, 0, search).nodes.empty(),
+            "no route out of the hanging water down onto the floor under it");
+}
