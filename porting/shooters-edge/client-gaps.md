@@ -100,6 +100,11 @@ cvar-layers thread before a round lands.
 | `cl_maxfps` (Quake II's), `r_maxfps` | the same (`client-net-pacing.md` § 8): its `cl_maxfps` is the moves a second, 62 by default, 0 the top (125), at least 10, whole milliseconds apart (62 is 16 ms); declared `own` over our frame cap, which comes back with its value when another game loads. Its `r_maxfps` is the frame cap: one thing with our `cl_maxfps` under another name while it is loaded, started at the cap in force and saved with its own settings. Our client is always the asynchronous kind (`cl_async` 1); `cl_maxpackets` and `cl_packetdup` wait for its batched protocol | `game:q2` (`cvar_layers.cpp`, `net/q2_remote.cpp`) | 12 |
 | `cvar_reset`, `viewalias` | the first game's spellings of our `reset` and `alias <name>` (command synonyms) | `game:classic` | 5 |
 | `set_ex`, `set_ex2`, `set_tp`, `macrolist` | the same: `set_ex` fills the percent codes and fun characters as `echo` does, `set_ex2` leaves the fun characters, `set_tp` sets a `tp_` setting only (the strict rulesets' safe buffer, which allows only it, is not built) | game (`client/team_chat.hpp`) | 5 |
+| `s_ambientlevel`, `s_ambientfade` | synonyms of Quake's own `ambient_level`, `ambient_fade` | `game:classic` (`client/cvar_layers.cpp`) | 67 |
+| `cl_staticSounds` | a synonym of our `s_level_sounds` (1: the level's fixed sounds heard; 0: stopped at once, started again where they stand when back on) | `game:classic`, played by `client/demo_sound.cpp` on every path | 67 |
+| `cl_voip_send`, `cl_voip_vad_delay`, `cl_voip_play`, `+voip`, `-voip` | the engine's voice: `voice_mode` (its 0 sends only while the talk key is held, as ours), `voice_hangover`, `voice_volume` by its 0 and 1, `+voice` | `game:classic` | 67 |
+| `s_nosound`, `sys_inactivesound` | value-mapped spellings of the engine's `s_enable` (1 is 0) and `s_autofocus` (1 is 0: heard from another window; 0 is 2: only from the game's) | `game:classic` | 67 |
+| the rest of the modern client's sound, network and menu settings (§ 1.8, 1.10, 1.17, 2.9, 2.10 of `client-inventory.md`) | not taken, each group with its reason in the list below | | 67 |
 
 ## Ranked candidates
 
@@ -151,3 +156,46 @@ Gameplay and the configs players carry first; each row is a round or part of one
     demo watcher's settings (rounds 26 to 29); the server browser's and the screenshots' (round
     30); proxy routes, the browser's caches and the remote screenshot (round 31); the rest of the broadcast and
     match-tool settings, the console's own looks.
+
+## Round 67: the modern client's sound, network and menu settings counted
+
+Every name of `client-inventory.md` § 1.8 (network), § 1.10 (sound), § 1.17 (configs, menus,
+system), § 2.9 and § 2.10 (their commands) matched without case against every name the tree
+registers. Taken: the rows above. Not taken, by group:
+
+- **Voice, the rest** (`cl_voip_capturingvol`, `cl_voip_micamp`, `cl_voip_vad_threshhold` (its
+  level is not our dBFS), `cl_voip_showmeter*`, `cl_voip_demorecord`, `s_raw_volume`,
+  `demo_voice_*`, `ignore_voip`, `unignore_voip`, `s_linearresample_stream`): the engine's voice
+  keeps its own threshold, meter and volume (`voice_*`); voice is not kept in recordings.
+- **The mixer's internals** (`s_khz`, `s_desiredsamples`, `s_linearresample`, `s_loadas8bit`,
+  `s_precache`, `s_listdrivers`): ours mixes at 48 kHz with cubic reads, the device's thread pulls,
+  a sound is read as it is first named.
+- **Effects of other programs** (`s_qizmo_enhanced_stereo*`, `s_silent_racing`, `qizmo_dir`,
+  `qwdtools_dir`, `toggleproxymenu`, `cl_useproxy`): a proxy's stereo and a racing mod's switch.
+- **Developer views** (`s_show`, `stopsound_script`, `r_netstats`, `cl_debug_antilag_send`,
+  `cl_remote_capabilities`): our `scr_netgraph` and the labs show the traffic and the sounds.
+- **The protocol's offers** (`cl_pext`, `cl_pext_*` but the ones built, `cl_c2sdupe`,
+  `cl_chunksperframe`, `mtu`, `cl_sv_packetsync`, `cl_portpingprobe_*`, `net_tcp_timeout`,
+  `cl_crypt_rcon`): the window offers every extension it reads and paces its own packets; a
+  player has no reason to turn one off.
+- **Prediction knobs no league uses** (`cl_predict_half`, `cl_predict_beam`, `cl_lerp_monsters`,
+  `cl_sproj_xerp`, `cl_independentPhysics`, `cl_earlypackets`, `cl_nolerp_on_entity`): our
+  prediction and pacing are always on (rounds 7, 21).
+- **The added ping** (`cl_delay_packet`, `_deviation`, `_target`): ours is the engine's
+  `net_fakelag`, one way and every game; a synonym would mean another thing.
+- **Downloads by kind** (`cl_allow_downloads`, `cl_allow_uploads`): the window fetches only what a
+  map and its players need (M18i19), and `noskins` stops the figures.
+- **The config manager's switches** (`cfg_backup`, `cfg_save_*`, `cfg_use_gamedir`,
+  `cfg_use_home`, `cfg_legacy_exec`): our config is one file saved whole, the local over the
+  global (`cfg_save`, `cfg_save_global`), every user change and nothing else.
+- **The window and the system** (`cl_window_caption*`, `sys_yieldcpu`, `sys_inactivesleep`,
+  `sys_disable_alt_enter`, `sys_disableWinKeys`, `sys_fontsdir`, `sys_update_check`,
+  `cl_mediaroot`, `fs_cache`, `fs_savegame_home`, `log_dir`, `log_readable`, `cl_cmdline`,
+  `allow_f_*`, `cl_onload`, `cl_warnexec`, `cl_curlybraces`, `cl_restrictions`,
+  `cl_verify_qwprotocol`, `cl_username`, `cl_www_address`, `sv_www_*`, `cl_parseFrags`,
+  `cl_loadFragfiles`, `railcolor`, `cl_filterdrawviewmodel`): the platform layer paces and names
+  the window, the menus own the first screen, and the rest serve another program's services.
+- **The menus' own looks** (`menu_advanced`, `menu_ingame`, `menu_marked_*`, `menu_botmatch_*`,
+  `menu_slist`, `cvar_view*`, `cl_confirmquit`, `cl_maxfps_menu`): our menus are the classic
+  pages (M18k1) and the window's frame cap covers the menus too.
+
