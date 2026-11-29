@@ -177,11 +177,20 @@ struct MapNav {
   double build_ms = 0;           // wall time, never in a digest
 };
 
-// (Quake II's maps) The crawlways under roofs too low to stand under, found through world solid
-// `w` (a `brushes` solid) from the graph's nodes and added as scripted ways walked ducked, one
-// each way between places the graph does not already join; how many links. Each crawl searched
+// A box from `mn` to `mx` swept from `a` to `b` through world `w`: its world solid and every brush
+// solid standing in it (the plain walls `add_walls` puts there), the nearest hit of them all and
+// started or all in solid if in any. What a crawl is searched by: through the world solid alone,
+// jail1's ran through the plain wall that seals a deathmatch way and he tried it for minutes.
+ge::shooter::HullTrace crawl_trace(const ge::shooter::MoveWorld& w, ge::shooter::Vec3f a,
+                                   ge::shooter::Vec3f b, ge::shooter::Vec3f mn,
+                                   ge::shooter::Vec3f mx);
+
+// (Quake II's maps) The crawlways under roofs too low to stand under, found through world `w`
+// (`crawl_trace`) from the graph's nodes and added as scripted ways walked ducked, one each way
+// between places the graph does not already join; how many links. Each crawl searched
 // is kept in `keep` (null: none), for what lies in one (base1's silencer, under a floor).
-int add_crawlways(const ge::shooter::Solid& w, NavGraph& g, std::vector<MapCrawl>* keep = nullptr);
+int add_crawlways(const ge::shooter::MoveWorld& w, NavGraph& g,
+                  std::vector<MapCrawl>* keep = nullptr);
 // The ducked way through crawl `c` from its cell `a` to its cell `b` (the cells' origins).
 std::vector<ge::shooter::Vec3f> crawl_path(const MapCrawl& c, int a, int b);
 

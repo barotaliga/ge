@@ -513,6 +513,9 @@ struct Demo {
   // stuffed (each with its newline; the reader appends, its owner takes them), the server's
   // reconnect message seen, the server data's count, and the newest frame read whole (-1: none,
   // or the last one deltaed from a frame this reader did not hold).
+  // A Quake II stream's server info at each level's start: the replay file's (`kQ2InfoMeta`), else
+  // none; each level's stuffed info lines (server/q2_wire.hpp's `kStuffedInfo`) set over it.
+  std::vector<std::pair<std::string, std::string>> q2_info_base;
   std::vector<std::string> stuffed;
   // Off a live connection too: each download piece the server sent (size -1: refused; percent 100
   // ends the file) and each download's archive (the game's svc 123, before the file's first piece:
