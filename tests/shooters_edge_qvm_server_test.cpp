@@ -321,8 +321,9 @@ TEST(the_runner_table_is_the_modules) {
 }
 
 // The module's movetogoal (call 92) runs the progs' chase on its record: a player stood on the
-// arena's floor (marked on the ground, as a monster's walk would) steps toward the world's origin, turning by its yaw speed, the coins drawn from the
-// server's own stream, and two servers walk it to the same bits.
+// arena's floor (marked on the ground, as a monster's walk would) steps toward the world's origin,
+// turning by its yaw speed, the coins drawn from the server's own stream, and two servers walk it
+// to the same bits.
 static sh::Vec3f chased(int calls, uint32_t& draws_after) {
   std::string error;
   auto s = started(error);
