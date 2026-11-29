@@ -329,3 +329,35 @@ TEST(a_protocol_extension_s_marker_is_refused_in_words) {
   CHECK(last == cl::DemoRead::error);
   CHECK_MSG(error.find("extension") != std::string::npos, error);
 }
+
+TEST(a_level_s_title_and_its_end_are_kept_for_the_screens_over_it) {
+  // The server data names the level's title (the scores key's strip); the intermission marks the
+  // level's end at the clock it came on, so the intermission's figures are drawn over the demo.
+  std::vector<uint8_t> file = {'-', '1', '\n'};
+  Bytes w{{15, 0}, {}};
+  w.u8(11);
+  w.i32(15);
+  w.u8(1);
+  w.u8(0);
+  w.text("the Grey Hall");
+  w.text("maps/hall.bsp");
+  w.text("");
+  w.text("");
+  w.u8(25);  // the signon
+  w.u8(3);
+  w.u8(7);  // the clock
+  w.f32(42.0f);
+  w.u8(30);  // the intermission
+  block(file, w);
+  Bytes end{{15, 0}, {}};
+  end.u8(2);
+  block(file, end);
+  std::string error;
+  cl::DemoRead last{};
+  const std::vector<Frame> frames = read_all(file, error, last);
+  CHECK_MSG(last == cl::DemoRead::end, error);
+  CHECK(frames.size() == 1);
+  const cl::DemoState& s = frames[0].s;
+  CHECK(s.title == "the Grey Hall");
+  CHECK(s.intermission && s.ended_at == 42.0);
+}

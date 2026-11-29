@@ -387,7 +387,7 @@ bool server_data(Demo& d, DemoMsg& m, std::string& error) {
     d.recorder_watches = (slot & 128) != 0;
     d.unmatched_since = -1;
   }
-  m.str();                 // the level's title
+  s.title = m.str();       // the level's title
   m.skip(size_t{10} * 4);  // the movement settings
   s.levels++;
   s.light_styles = {};
