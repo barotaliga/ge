@@ -238,8 +238,8 @@ void lobby_join(Lobby& l, int slot, const std::string& name, bool bot, double no
   s.ready = bot && l.settings.bots_ready;
   s.warm = bot || l.settings.warm_on_join;
   say(l, {LobbyNoteKind::joined, slot},
-      name + " joins team " + team_name(s.team) + (s.ready ? ", ready" : "") +
-          (s.warm ? "" : ", in the lobby"));
+      name + (l.settings.teams ? " joins team " + std::string(team_name(s.team)) : " joins") +
+          (s.ready ? ", ready" : "") + (s.warm ? "" : ", in the lobby"));
   if (!s.ready) stop_countdown(l, name + " is not ready");
   check(l, now);
 }
