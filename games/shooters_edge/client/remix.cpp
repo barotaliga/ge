@@ -314,6 +314,12 @@ std::string_view heard_game(const RemixSettings& s, const RemixState& state,
   return items_game(of_sounds, played);
 }
 
+bool rules_keep_own(const GameContent& content, const RemixFiles& r, const ListenOptions& next) {
+  if (!content.module.empty() || !content.native_library.empty()) return true;
+  const bool campaign = !listen_rules_set(next) || wants_campaign(next);  // start_map's rule
+  return campaign && content.campaign != nullptr && !r.pack.empty();
+}
+
 bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played) {
   const profiles::RemixArsenal* worn = r.mod_rules ? nullptr : worn_arsenal(s, r.state, played);
   const profiles::RemixLooks* looks = r.mod_rules ? nullptr : worn_looks(s, r.state, played);

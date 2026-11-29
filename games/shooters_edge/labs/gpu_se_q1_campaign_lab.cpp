@@ -487,10 +487,12 @@ void run(gl::Lab& lab) {
       for (const fb::EpisodeMap& m : r.maps)
         std::fprintf(stderr,
                      "se-q1-campaign: %s done: out %s, kills %d/%d, secrets %d/%d, %.0f s, %s, "
-                     "crushed %lld\n",
+                     "crushed %lld, ended at %.0f %.0f %.0f, still from %.0f s\n",
                      m.name.c_str(), m.finished ? "yes" : "no", m.killed_monsters, m.total_monsters,
                      m.found_secrets, m.total_secrets, m.exit_s >= 0 ? m.exit_s : m.seconds,
-                     m.end.c_str(), static_cast<long long>(m.crushes));
+                     m.end.c_str(), static_cast<long long>(m.crushes),
+                     static_cast<double>(m.end_at.x), static_cast<double>(m.end_at.y),
+                     static_cast<double>(m.end_at.z), m.still_since_s);
       std::fflush(stderr);
       if (!r.ok) {
         lab.fail("se-q1-campaign: " + leg.first + ": " + r.error,

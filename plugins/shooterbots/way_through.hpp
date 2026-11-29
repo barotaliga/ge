@@ -151,6 +151,7 @@ struct WayThrough {
   std::vector<std::string> avoid;  // maps an exit to is no way on (a secret level; before way_init)
   std::vector<WayStep> steps;
   std::vector<int> locked;           // doors something else opens: their entities
+  std::vector<int> fields;           // those of them that kill (`hurt_gate`): never taken as open
   std::vector<sh::Vec3f> locked_at;  // and where each stands shut (a turning bridge: its angles)
   std::vector<uint8_t>
       locked_turns;  // and whether each is a turning bridge (map_nav.hpp; 2: slid out)
@@ -321,10 +322,14 @@ void way_fall_steps(WayThrough& w, const MapNav& nav, const ge::shooterbots::Bot
 // over the door, a player's half width allowed.
 bool way_through_floor(sh::Vec3f a, sh::Vec3f b, sh::Vec3f lo, sh::Vec3f hi);
 // A link from `a` to `b` passes inside the box from `lo` to `hi` (a shut door's, grown by the
-// player's box): a point every 8 units along it inside, its two ends not counted. A node at the
-// box's rim (boss1's, 4 units into the wall before the lift, where he stood) kept every link out
-// of it shut while the wall stood, the way away from the wall too, and he stood there for good.
-bool way_link_in_box(sh::Vec3f a, sh::Vec3f b, sh::Vec3f lo, sh::Vec3f hi);
+// player's box): a point every 8 units along it inside, its two ends too. With `rim_free` (a wall
+// that goes, `gate_of`'s) a start standing at the box's rim (within `kWayRim` of a side across) is
+// left out: a node there (boss1's, 4 units into the wall before the lift, where he stood) kept
+// every link out of it shut while the wall stood, the way away from the wall too, and he stood
+// there for good. A door's rim keeps its start: there he waits for it, or shoots it from afar
+// (Dissolution's r2m5, its rim left out for every door, lost the way to its first key).
+constexpr float kWayRim = 8;
+bool way_link_in_box(sh::Vec3f a, sh::Vec3f b, sh::Vec3f lo, sh::Vec3f hi, bool rim_free);
 // The brush mover player `me` of `s` stands on (its top at his feet, his box over it), or -1.
 // Read off the boxes: Quake II's rules leave the player's `groundentity` unset.
 constexpr float kGroundMoverGap = 2;  // its top this near his feet, units
