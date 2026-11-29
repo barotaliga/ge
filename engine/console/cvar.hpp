@@ -19,15 +19,12 @@
 // the game calls `apply_latched` (a new map, a restart); `kReadOnly` only code sets; `kUserInfo`
 // cvars ride in the user info a client sends the server.
 //
-// BINDING: a cvar either owns its value or is BOUND to a field of a subsystem's settings struct
-// (`bind`): a set parses, clamps and writes straight into the field, so the subsystem reads its
-// own struct each frame with no lookup and no dependency on the console. `revision` counts the
-// changes, for a reader that re-derives something only when its input moved.
+// BINDING: a cvar owns its value or is BOUND to a field of a subsystem's struct (`bind`): a set
+// parses, clamps and writes into the field, read each frame with no lookup and no console.
+// `revision` counts the changes, for a reader that re-derives only when its input moved.
 //
-// DETERMINISM: a value is text first; its number is read as plain decimal with `strtod` (correctly
-// rounded by every platform's C library, in the C locale the engine never leaves) and a number
-// written back as text with `core::num::to_string` (shortest round trip), so a cfg sets the
-// same bits everywhere.
+// DETERMINISM: a value is text first, read as decimal by `strtod` (correctly rounded, in the C
+// locale) and written back by `core::num::to_string` (shortest round trip): the same bits anywhere.
 //
 // SYNONYMS: another name for a setting (`add_synonym`): a game's own name for one of the engine's,
 // such as a classic mod's `maxclients` for the server's `sv_maxclients`. A WHOLE synonym is the
@@ -35,7 +32,8 @@
 // reads and writes all reach it. A PART synonym is one word of a target that holds several ("N S
 // T"): `set` by its name replaces that word and `synonym_value` reads it. A MAPPED synonym is a
 // game's spelling with its own values (`add_mapped_synonym`), a SCALED one in its own unit
-// (`add_scaled_synonym`: `fixedtime` ms). Synonyms are not listed by `sorted`.
+// (`add_scaled_synonym`: `fixedtime` ms), a SPLIT one several as one value of words
+// (`add_split_synonym`). Synonyms are not listed by `sorted`.
 //
 // META-CVARS (`add_meta`, docs/servers.md § Meta-cvars): a cvar whose value names a LEVEL that
 // sets a group of others, declared as data beside the feature that owns it (`sv_modern 1`: the
@@ -50,13 +48,14 @@
 // LAYERS AND ONE NAME, ONE MEANING: below, beside `Overlap`.
 //
 // ge:summary Console variables: named, typed, flagged settings, owned or bound to a struct field
-// ge:keywords cvar cvars console-variable setting settings config cfg flag archive server-info
-// ge:keywords user-info cheat latch read-only bind tier sv_ cl_ r_ info-string apply_info revision
-// ge:keywords clamp sv_cheats set_watch watch synonym add_synonym other-name setting-alias
-// ge:keywords add_mapped_synonym mapped-synonym value-map meta-cvar meta add_meta level implied
-// ge:keywords explicit restore include cycle meta_members cvar-layer layer drop_layer overlap clash
-// ge:keywords same-name one-name-one-meaning own same game-scope per-game-cvar shadow set-aside
-// ge:keywords retired lock unlock locked held-value clamp-range ruleset competition-lock
+// ge:keywords cvar cvars console-variable setting config cfg flag archive server-info user-info
+// ge:keywords cheat latch read-only bind tier sv_ cl_ r_ info-string apply_info revision sv_cheats
+// ge:keywords set_watch watch synonym add_synonym other-name setting-alias add_mapped_synonym
+// ge:keywords mapped-synonym value-map add_split_synonym split-synonym meta-cvar meta add_meta
+// ge:keywords level implied explicit restore include cycle meta_members cvar-layer layer drop_layer
+// ge:keywords overlap clash same-name one-name-one-meaning own same game-scope per-game-cvar shadow
+// ge:keywords set-aside retired lock unlock locked held-value clamp clamp-range ruleset
+// ge:keywords competition-lock
 // ge:skill console
 // ge:test tests/console_cvar_test.cpp
 #pragma once
@@ -206,6 +205,12 @@ struct SynonymValue {
   std::string ours;    // the target's value it sets
 };
 
+// One word of a split synonym (SYNONYMS above): the cvar it sets and its value's scale.
+struct SynonymPart {
+  Cvar* target = nullptr;
+  double scale = 1;  // the word is the target's value times this (-1: the sign turned over)
+};
+
 struct Synonym {
   std::string name;  // lower case
   Cvar* target = nullptr;
@@ -214,8 +219,9 @@ struct Synonym {
   std::vector<SynonymValue> values;  // a mapped synonym's values (SYNONYMS above); empty: none
   double scale = 0;    // a scaled synonym: its value is the target's times this; 0: not scaled
   bool cheat = false;  // set by this name only while cheats are on; the target reset with them
-  // Its values differ from the target's (mapped or scaled): `set` and the console translate.
-  bool mapped() const { return !values.empty() || scale != 0; }
+  std::vector<SynonymPart> parts;  // a split synonym's words, one cvar each; empty: not split
+  // Its values differ from the target's (mapped, scaled or split): `set` and the console translate.
+  bool mapped() const { return !values.empty() || scale != 0 || !parts.empty(); }
   // The target under another name, its values its own: what `find` answers.
   bool whole() const { return part < 0 && !mapped(); }
 };
@@ -358,6 +364,13 @@ class Cvars {
   // for a scale that is 0 or not finite.
   bool add_scaled_synonym(std::string_view name, std::string_view target, double scale,
                           bool cheat = false);
+  // A game's spelling of several settings as one value of words ("N N N"): word k sets
+  // `targets[k]` to the word times its scale (missing words 0, extra ones ignored), and the
+  // synonym reads back as the targets' values over their scales. `target` is the first. `set`
+  // refuses a word that is not a number (`SetResult::unmapped`). False as add_synonym, or for
+  // fewer than two targets, an unknown one or a scale that is 0 or not finite.
+  bool add_split_synonym(std::string_view name,
+                         const std::vector<std::pair<std::string_view, double>>& targets);
   // A mapped or scaled synonym's value as the target's ("" when its map lacks it).
   std::string mapped_value(const Synonym& s, std::string_view theirs) const;
   // The words a mapped synonym's help shows: "1 (scr_draw2d 2); 0 (scr_draw2d 0)"; a scaled one's

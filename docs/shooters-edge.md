@@ -372,7 +372,7 @@ while the models' one atlas holds them all, read when the map loads); the weapon
 models, switched with the number keys, kicked and lit by its muzzle flash as the mod fires it,
 lit by the map's baked light under the player, every shot firing the engine's muzzle flame and
 sparks, no smoke (`app/muzzle.hpp`; `r_muzzleflash_smoke 0` leaves the light alone); `r_viewmodel`,
-`r_viewmodel_fov`, `cl_gunx`, `cl_guny`, `cl_gunz`, `r_viewmodel_sway`, `r_viewmodel_center` (1 by
+`r_viewmodel_fov`, `r_viewmodel_x`, `r_viewmodel_y`, `r_viewmodel_z`, `r_viewmodel_sway`, `r_viewmodel_center` (1 by
 default: centred under the crosshair; 0 to the right) and `r_viewmodel_hands` (0: the weapon
 without its hands) in the console); the HUD (`hud_style
 classic|modern|compact|arena|tactical|minimal`, the classic status bar by default; `hud_sbar 0`

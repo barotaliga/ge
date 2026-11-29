@@ -12,14 +12,15 @@
 //     frame each 1/30 s, and the time from the change to the new weapon up.
 //   - CVARS: the shotgun as the player's cvars move it, set through a real cvar registry: the
 //     game's place (centred), r_viewmodel_center 0 (to the right), r_viewmodel_hands 0 (the
-//     weapon alone), r_viewmodel_fov 50 (a narrower lens: a bigger gun), r_viewmodel_sway 0 on a
-//     turn, cl_guny -0.03, r_viewmodel 0.
+//     weapon alone), r_viewmodel_fov 64 (a narrower lens: a bigger gun), r_viewmodel_sway 0 on a
+//     turn, r_viewmodel_y -1.2, r_viewmodel 0.
 //
 // CPU pictures from the engine's own arithmetic, so in the digest.
 //
 // ge:summary Lab: Shooter's Edge's held weapons: every one held, fired with its light, switched
 // ge:keywords lab se-viewmodel shooters-edge viewmodel held-weapon first-person mount switch
-// ge:keywords muzzle-flash flash-light cvars r_viewmodel r_viewmodel_fov cl_gunx r_viewmodel_sway
+// ge:keywords muzzle-flash flash-light cvars r_viewmodel r_viewmodel_fov r_viewmodel_y
+// ge:keywords r_viewmodel_sway
 // ge:keywords r_viewmodel_center r_viewmodel_hands centred hide-hands
 // ge:skill render labs
 // ge:test tests/shooters_edge_view_test.cpp
@@ -332,15 +333,15 @@ void run(ge::lab::Lab& lab) {
     const Case cases[] = {{"GAME'S PLACE (CENTRED)", nullptr, nullptr, 0},
                           {"R_VIEWMODEL_CENTER 0", "r_viewmodel_center", "0", 0},
                           {"R_VIEWMODEL_HANDS 0", "r_viewmodel_hands", "0", 0},
-                          {"R_VIEWMODEL_FOV 50", "r_viewmodel_fov", "50", 0},
+                          {"R_VIEWMODEL_FOV 64", "r_viewmodel_fov", "64", 0},
                           {"TURNING, SWAY 1", nullptr, nullptr, 3.0},
                           {"TURNING, R_VIEWMODEL_SWAY 0", "r_viewmodel_sway", "0", 3.0},
-                          {"CL_GUNY -0.03", "cl_guny", "-0.03", 0},
+                          {"R_VIEWMODEL_Y -1.2", "r_viewmodel_y", "-1.2", 0},
                           {"R_VIEWMODEL 0", "r_viewmodel", "0", 0}};
     std::vector<Picture> panels;
     std::vector<std::string> labels;
     for (const Case& c : cases) {
-      for (const char* n : {"cl_guny", "r_viewmodel_fov", "r_viewmodel_sway", "r_viewmodel",
+      for (const char* n : {"r_viewmodel_y", "r_viewmodel_fov", "r_viewmodel_sway", "r_viewmodel",
                             "r_viewmodel_center", "r_viewmodel_hands"})
         cvars.reset(*cvars.find(n), ge::console::Source::local);
       if (c.name && cvars.set(c.name, c.value, ge::console::Source::local) !=
@@ -357,18 +358,19 @@ void run(ge::lab::Lab& lab) {
       panels.push_back(draw(f, vm::stage_lights(vm::StageLight::day, v, mv), v));
       labels.emplace_back(c.label);
     }
-    lab.shot({"cvars", "THE PLAYER'S CVARS",
-              "The shotgun at the game's place, then moved by the player's cvars, each set "
-              "through a cvar registry: to the right (r_viewmodel_center 0), without the hands "
-              "and arms (r_viewmodel_hands 0), a narrower lens of its own (r_viewmodel_fov, so "
-              "it is drawn bigger), half a second into a turn with the sway and without it "
-              "(r_viewmodel_sway), lowered 3 cm (cl_guny), and not drawn (r_viewmodel).",
-              "to the right, the muzzle sits right of the middle; without hands the weapon alone "
-              "floats in the same place; at 50 degrees it is bigger and its muzzle still points "
-              "down the corridor; with no sway it does not lag the turn; the last panel is the "
-              "room alone",
-              inputs},
-             sheet(panels, labels, 4));
+    lab.shot(
+        {"cvars", "THE PLAYER'S CVARS",
+         "The shotgun at the game's place, then moved by the player's cvars, each set "
+         "through a cvar registry: to the right (r_viewmodel_center 0), without the hands "
+         "and arms (r_viewmodel_hands 0), a narrower lens of its own (r_viewmodel_fov, so "
+         "it is drawn bigger), half a second into a turn with the sway and without it "
+         "(r_viewmodel_sway), lowered 3 cm (r_viewmodel_y), and not drawn (r_viewmodel).",
+         "to the right, the muzzle sits right of the middle; without hands the weapon alone "
+         "floats in the same place; at 64 degrees across it is bigger and its muzzle still points "
+         "down the corridor; with no sway it does not lag the turn; the last panel is the "
+         "room alone",
+         inputs},
+        sheet(panels, labels, 4));
   }
 
   lab.metric("problems", problems, "count");
