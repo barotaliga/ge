@@ -142,23 +142,45 @@ void GamesPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
   list.text(bold, title, margin, title_base, kTitle, style.text, ui::Align::left, style.tracking);
 
   // A card a game: its name's picture (the game playing in the accent's colour, the one remixed
-  // half way to it, the rest grey), its edition under it.
-  const float card_h = std::max(108 * s, word * 4.8f);
-  const float name_h = card_h * 0.46f;
-  float y = title_base + line * 1.4f;
+  // half way to it, the rest grey), its edition under it. Each row's height at its ease and at
+  // its tightest: when the games and their packs at ease run into the foot, every row gives up
+  // the same share of its slack, so two games with all their packs end above it on a 720-line
+  // screen.
+  const float foot_base = h - margin * 0.6f;
+  const float top = title_base + line * 1.4f, bottom = foot_base - line * 2.3f;
+  const auto kind = [&](int i) {
+    const bool game = i < static_cast<int>(rows_.size());
+    return !game ? 2 : rows_[static_cast<size_t>(i)].pack.empty() ? 0 : 1;  // game, pack, add
+  };
+  const auto tall = [&](int k, float share) {
+    const float ease = k == 0 ? std::max(108 * s, word * 4.8f) : std::max(word * 2.6f, 52 * s);
+    const float tight = k == 0 ? word * 3.4f : word * 2.0f;
+    return tight + (ease - tight) * share;
+  };
+  const auto gap = [&](float share) { return (4 + 6 * share) * s; };
+  float at_ease = 0, at_tightest = 0;
+  for (int i = 0; i < count(); i++) {
+    at_ease += tall(kind(i), 1) + gap(1);
+    at_tightest += tall(kind(i), 0) + gap(0);
+  }
+  const float room = bottom - top;
+  const float share = at_ease <= room       ? 1.0f
+                      : at_tightest >= room ? 0.0f
+                                            : (room - at_tightest) / (at_ease - at_tightest);
+  float y = top;
   for (int i = 0; i < count(); i++) {
     const bool game = i < static_cast<int>(rows_.size());
     const bool pack = game && !rows_[static_cast<size_t>(i)].pack.empty();
-    const float ch = game && !pack ? card_h : std::max(word * 2.6f, 52 * s);
+    const float ch = tall(kind(i), share);
     const ui::Rect cell{margin, y, inner, ch};
     cells_.push_back(cell);
     const bool on = i == selected_;
     list.rect(cell, on ? style.accent : style.slab, style.radius * s);
     const float pad = 22 * s;
+    y += ch + gap(share);
     if (!game) {
       list.text(bold, word * 1.1f, cell.x + pad, cell.y + ch * 0.5f + word * 0.4f, kAdd,
                 on ? style.text_focus : style.text, ui::Align::left, style.tracking);
-      y += ch + 10 * s;
       continue;
     }
     const GameRow& g = rows_[static_cast<size_t>(i)];
@@ -168,9 +190,10 @@ void GamesPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
                 : g.playing ? style.accent_hi
                             : style.text,
                 ui::Align::left, style.tracking);
-      y += ch + 10 * s;
       continue;
     }
+    // The name in the card's upper part, the edition's line in its lower: both inside the card
+    // at any height between its tightest and its ease.
     const ui::Image& name = game_name_picture(g.id);
     const ui::Color grey{0.62f, 0.62f, 0.62f, 1};
     const ui::Color c = style.accent_hi;
@@ -178,23 +201,21 @@ void GamesPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
         g.playing   ? c
         : g.remixed ? ui::Color{(c.r + grey.r) / 2, (c.g + grey.g) / 2, (c.b + grey.b) / 2, 1}
                     : grey;
-    const float ny = cell.y + pad;
+    const float ny = cell.y + ch * 0.16f, name_h = ch * 0.44f;
     const float nw = picture(list, name, cell.x + pad, ny, name_h, 1, tint);
     if (nw <= 0) list.text(bold, title, cell.x + pad, ny + title, g.id, tint);
     if (!g.edition.empty())
-      list.text(small, word, cell.x + pad, ny + name_h + line * 1.1f, g.edition,
+      list.text(small, word, cell.x + pad, cell.y + ch * 0.86f, g.edition,
                 on ? style.text_focus : style.text_dim);
-    y += ch + 10 * s;
   }
 
   // The foot: why the last folder did not load, over whose the games are.
-  const float foot_base = h - margin * 0.6f;
   list.text(small, word, margin, foot_base, fit(small, kNotTheirs, word, w - 2 * margin),
             style.text_dim);
   if (!note_.empty())
     list.text(small, word, margin, foot_base - line * 1.3f, fit(small, note_, word, w - 2 * margin),
               style.accent_hi);
-  if (y > foot_base - line * 2.3f)
+  if (y > bottom + gap(share) + 0.5f)
     problems_.push_back("the games run into the foot at " + std::to_string(width) + "x" +
                         std::to_string(height));
 }

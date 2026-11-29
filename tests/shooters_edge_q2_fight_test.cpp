@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "brush/read.hpp"
@@ -1172,17 +1173,19 @@ bool said_to_all(const sv::Q2Server& s, const std::string& text) {
 }  // namespace
 
 // In deathmatch each player placed (on joining and on every new map) is said to everyone, and so is
-// one leaving; outside deathmatch only a server with room for more than one says it.
+// one leaving; in co-op only a server with room for more than one says it, in single player none.
 TEST(entering_and_leaving_are_said_to_everyone) {
   auto a = arena("1");
   CHECK(said_to_all(a->s(), "Ana entered the game\n"));
   CHECK(said_to_all(a->s(), "Ben entered the game\n"));
   a->r.drop(1);
   CHECK(said_to_all(a->s(), "Ben disconnected\n"));
-  for (const int most : {1, 4}) {
+  // Co-op with room for one or four; single player on a server with room for 32 (the window's).
+  for (const auto& [most, co] : {std::pair{1, true}, {4, true}, {32, false}}) {
     auto g = std::make_unique<Arena>();
     g->r = sv::q2_runner(sv::make_q2_server({}));
     g->r.console("deathmatch 0");
+    g->r.console(co ? "coop 1" : "coop 0");
     g->s().sv.set.maxclients = most;
     sv::MapSpec map;
     map.name = "hall";
@@ -1190,7 +1193,7 @@ TEST(entering_and_leaving_are_said_to_everyone) {
     std::string error;
     CHECK_MSG(g->r.start(map, error), error);
     g->r.connect(0, "Ana", false, false);
-    CHECK(said_to_all(g->s(), "Ana entered the game\n") == (most > 1));
+    CHECK(said_to_all(g->s(), "Ana entered the game\n") == (co && most > 1));
   }
 }
 
