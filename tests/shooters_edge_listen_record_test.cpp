@@ -230,12 +230,12 @@ TEST(record_and_stop_write_a_file_that_plays_by_name) {
   play(l, [&] { cl::record_tick(r, l, 1, con); });
   con.execute("stop");
   CHECK(!r.on);
-  CHECK_MSG(con.output().back().find("recorded ") == 0 &&
-                con.output().back().find("2 levels") != std::string::npos &&
-                con.output().back().find("Type \"playdemo match1\" to watch it.") !=
-                    std::string::npos &&
-                con.output().back().find('`') == std::string::npos,  // a player's words
-            con.output().back());
+  CHECK_MSG(
+      con.output().back().find("recorded ") == 0 &&
+          con.output().back().find("2 levels") != std::string::npos &&
+          con.output().back().find("Type \"playdemo match1\" to watch it.") != std::string::npos &&
+          con.output().back().find('`') == std::string::npos,  // a player's words
+      con.output().back());
   CHECK(fs::file_size(r.path) == static_cast<uintmax_t>(r.written));
   std::vector<uint8_t> bytes;
   {
