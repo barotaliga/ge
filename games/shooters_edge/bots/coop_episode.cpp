@@ -43,8 +43,11 @@ constexpr int kFlagGodmode = 64;  // the program's `flags` bit for `god`
 // walls) never kills a god and never lets him go: pinned against a wall, he stood wedged for the
 // rest of the map. A person crushed there dies and plays on, so he is put back where he last
 // stood free: held still kCrushed_s, to the latest of the places he stood (kept every
-// kCrushEvery_s, none touching a crusher) that is kCrushAway from where he is pinned and clear now.
-constexpr double kCrushed_s = 4, kCrushEvery_s = 0.5;
+// kCrushEvery_s on the ground, none touching a crusher) that is kCrushAway from where he is pinned
+// and clear now. LAVA the same: a god in lava burns for good (r1m4's lift shaft, hip1m3's sunk
+// bridge, no way out), a person dies in it, so kBurned_s in lava puts him back too (none of the
+// places kept in it).
+constexpr double kCrushed_s = 4, kCrushEvery_s = 0.5, kBurned_s = 6;
 constexpr float kCrushAway = 96;
 constexpr size_t kCrushKept = 24;
 constexpr float kStillAway = 64;  // moved this far, he is not still (EpisodeMap::still_since_s)
@@ -52,6 +55,7 @@ struct Crush {
   std::vector<sh::Vec3f> free;  // where he stood, oldest first
   double kept_s = -1;           // when the last was kept
   double pinned_s = -1;         // since when a crusher has held him still (-1 none)
+  double burning_s = -1;        // since when he has been in lava (-1 out of it)
   sh::Vec3f pinned_at;          // and where
 };
 
@@ -78,26 +82,34 @@ int crusher_on(const sv::QcServer& q, int dmg, int e) {
   return -1;
 }
 
-// Keeps player `e`'s free place and puts him back when a crusher has pinned him long enough;
-// true when he was put back.
-bool crush_rule(Crush& c, sv::QcServer& q, int dmg, int e, double t) {
+// Keeps player `e`'s free place and puts him back when a crusher has pinned him, or lava held
+// him, long enough: 1 when a crusher's, 2 when the lava's, else 0.
+int crush_rule(Crush& c, sv::QcServer& q, int dmg, int e, double t) {
   const sh::Edict& p = q.sv.edicts[static_cast<size_t>(e)];
-  if (p.health <= 0) return false;
-  if (crusher_on(q, dmg, e) < 0) {
+  if (p.health <= 0) return 0;
+  const bool burning = p.watertype == sh::kContentsLava && p.waterlevel >= 1;
+  if (!burning)
+    c.burning_s = -1;
+  else if (c.burning_s < 0)
+    c.burning_s = t;
+  const bool burned = burning && t - c.burning_s >= kBurned_s;
+  if (!burned && crusher_on(q, dmg, e) < 0) {
     c.pinned_s = -1;
-    if (t - c.kept_s >= kCrushEvery_s) {
+    if (burning) return 0;
+    if (t - c.kept_s >= kCrushEvery_s && (p.flags & sh::kFlagOnGround) != 0) {  // not falling
       c.free.push_back(p.origin);
       if (c.free.size() > kCrushKept) c.free.erase(c.free.begin());
       c.kept_s = t;
     }
-    return false;
+    return 0;
   }
   const sh::Vec3f moved = p.origin - c.pinned_at;
-  if (c.pinned_s < 0 || moved.x * moved.x + moved.y * moved.y + moved.z * moved.z > 16 * 16) {
+  if (!burned &&
+      (c.pinned_s < 0 || moved.x * moved.x + moved.y * moved.y + moved.z * moved.z > 16 * 16)) {
     c.pinned_s = t;  // held still by it from now
     c.pinned_at = p.origin;
   }
-  if (t - c.pinned_s < kCrushed_s) return false;
+  if (!burned && t - c.pinned_s < kCrushed_s) return 0;
   for (size_t k = c.free.size(); k-- > 0;) {
     const sh::Vec3f at = c.free[k];
     const sh::Vec3f d = at - p.origin;
@@ -115,10 +127,10 @@ bool crush_rule(Crush& c, sv::QcServer& q, int dmg, int e, double t) {
     sh::set_origin(q.sv, e, at);
     q.sv.edicts[static_cast<size_t>(e)].velocity = {};
     c.free.resize(k);
-    c.pinned_s = -1;
-    return true;
+    c.pinned_s = c.burning_s = -1;
+    return burned ? 2 : 1;
   }
-  return false;
+  return 0;
 }
 
 uint64_t fold(uint64_t h, uint32_t w) { return (h ^ w) * 1099511628211ull; }
@@ -449,10 +461,11 @@ EpisodeReport run_coop_episode(const EpisodeOptions& opt) {
           still_s = static_cast<double>(frame) / 72;
         }
       }
-      for (int k = 0; opt.god && q && dmg_field >= 0 && k <= partners; k++)
-        if (crush_rule(m.crushes[static_cast<size_t>(k)], *sv::qc_of(c.server), dmg_field, k + 1,
-                       t))
-          em.crushes++;
+      for (int k = 0; opt.god && q && dmg_field >= 0 && k <= partners; k++) {
+        const int back = crush_rule(m.crushes[static_cast<size_t>(k)], *sv::qc_of(c.server),
+                                    dmg_field, k + 1, t);
+        (back == 1 ? em.crushes : em.burns) += back != 0 ? 1 : 0;
+      }
       // The party splits the map's work between the leader and his partners (party.hpp).
       if (partners > 0) {
         for (sb::PartyMember& pm : m.members)

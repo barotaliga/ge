@@ -339,8 +339,15 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       way_note_closer(w, s, edict_of(s, model), sb::block_value(b, "spawnflags"),
                       name != nullptr && name[0] != 0);
     WayStep st;
+    // Whether the mode spawned this brush entity (a trigger keeps no model once spawned, so it is
+    // known by its box): r1m5's deathmatch trigger by the silver door stood him there for good.
+    const auto live = [&] {
+      return spec.models.empty() || way_edict_by_box(s, spec.models[static_cast<size_t>(m)].mins,
+                                                     spec.models[static_cast<size_t>(m)].maxs) >= 0;
+    };
     const bool trigger =
-        std::strcmp(cn, "trigger_once") == 0 || std::strcmp(cn, "trigger_multiple") == 0;
+        (std::strcmp(cn, "trigger_once") == 0 || std::strcmp(cn, "trigger_multiple") == 0) &&
+        brush && live();
     if (std::strcmp(cn, "trigger_changelevel") == 0 && brush) {
       st.kind = WayKind::exit;
       const char* map = sb::block_value(b, "map");
@@ -349,18 +356,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       // One the mode never spawns is no exit (hip2m2's deathmatch way out beside the start, the
       // campaign's down through the floor: he stood at the first for minutes). A trigger keeps no
       // model once spawned, so it is known by its box.
-      if (!spec.models.empty()) {
-        const sh::Vec3f lo = spec.models[static_cast<size_t>(m)].mins,
-                        hi = spec.models[static_cast<size_t>(m)].maxs;
-        bool live = false;
-        for (int e = s.sv.set.maxclients + 1; e < s.sv.num_edicts && !live; e++) {
-          const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
-          live = !d.free && std::fabs(d.absmin.x - lo.x) < 2 && std::fabs(d.absmin.y - lo.y) < 2 &&
-                 std::fabs(d.absmin.z - lo.z) < 2 && std::fabs(d.absmax.x - hi.x) < 2 &&
-                 std::fabs(d.absmax.y - hi.y) < 2 && std::fabs(d.absmax.z - hi.z) < 2;
-        }
-        if (!live) continue;
-      }
+      if (!live()) continue;
     } else if (w.complete && std::strcmp(cn, "trigger_secret") == 0 && brush) {
       st.kind = WayKind::secret;  // Quake's: walked into, it counts
       st.name = cn;
@@ -377,8 +373,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       goes = goes.substr(0, goes.find('$'));
       for (const std::string& was : w.been) st.revisit = st.revisit || goes == was;
       if (avoided(goes)) continue;
-    } else if ((std::strcmp(cn, "trigger_once") == 0 || std::strcmp(cn, "trigger_multiple") == 0) &&
-               brush && target && (!fired(name) || trigger_waits(b)) && !way_shot_only(b)) {
+    } else if (trigger && target && (!fired(name) || trigger_waits(b)) && !way_shot_only(b)) {
       st.kind = WayKind::trigger;  // one fired by something else is not walked into, but one
       st.target = target;          // made live by it is, once it is
       st.repeats = std::strcmp(cn, "trigger_multiple") == 0;
