@@ -171,3 +171,45 @@ TEST(ptrack_is_a_spectators_and_a_bad_slot_is_refused) {
   for (int i = 0; i < 20; i++) r.tick();
   CHECK(r.server.clients[w].track == -1);
 }
+
+// A window's spectator by hand: attack follows the player after the last one, jump the next (move
+// down held: the one before), attack again flies free; nobody to follow is said.
+TEST(a_spectator_follows_by_hand_with_attack_and_jump) {
+  auto c = std::make_unique<cn::QwClientEnd>();
+  c->stage = cn::ClientStage::active;
+  c->playernum = 0;  // the spectator himself, never followed
+  cn::QwHandFollow h;
+  ge::shooter::Vec3f view{0, 90, 0};
+  const auto press = [&](uint8_t buttons, int16_t up = 0) {
+    ge::shooter::MoveCmd cmd;
+    cmd.buttons = buttons, cmd.up = up, cmd.angles = view;
+    const bool on = cn::follow_by_hand(h, *c, cmd, view);
+    ge::shooter::MoveCmd none;
+    none.angles = view;
+    cn::follow_by_hand(h, *c, none, view);  // let go
+    return on;
+  };
+  CHECK(!press(ge::shooter::kButtonAttack));  // nobody in the game
+  CHECK(h.said.size() == 1 && h.said[0] == "No target found ...\n");
+  c->userinfos[0] = "\\name\\watcher\\*spectator\\1";
+  c->userinfos[2] = "\\name\\runner";
+  c->userinfos[5] = "\\name\\circler";
+  c->userinfos[7] = "\\name\\other\\*spectator\\1";
+  c->player_seen[2] = true;
+  c->players[2].has_command = true;
+  c->players[2].command.angles = {10, 45, 0};
+  c->players[2].origin = {100, 200, 24};
+  CHECK(press(ge::shooter::kButtonAttack));
+  CHECK(h.camera.slot == 2 && h.camera.told == 2);
+  CHECK(view.x == 10 && view.y == 45);  // his view
+  CHECK(c->tmove && c->tmove_to.x == 100);
+  CHECK(press(ge::shooter::kButtonJump) && h.camera.slot == 5);
+  CHECK(press(ge::shooter::kButtonJump) && h.camera.slot == 2);        // wraps, spectators passed
+  CHECK(press(ge::shooter::kButtonJump, -200) && h.camera.slot == 5);  // move down: back
+  CHECK(!press(ge::shooter::kButtonAttack) && h.camera.slot == -1 && h.camera.told == -1);
+  CHECK(h.said.size() == 1);
+  CHECK(press(ge::shooter::kButtonAttack) && h.camera.slot == 2);  // after the last one, 5
+  c->userinfos[2].clear();                                         // he leaves: the next one
+  ge::shooter::MoveCmd idle;
+  CHECK(cn::follow_by_hand(h, *c, idle, view) && h.camera.slot == 5);
+}

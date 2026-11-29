@@ -396,7 +396,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
           if (way_edge(*m.nav, b.f, s, me, b.cmds[2])) um.edges++;
           way_hold_on_mover(b.f, s, me, b.cmds[2]);
         }
-        if (opt.beside && k > 0 && sb::party_give_way(s, me, people.humans, b.cmds[2]))
+        if (opt.beside && k > 0 && sb::party_give_way(*m.nav, s, me, people.humans, b.cmds[2]))
           um.helper_gave_way++;
         if (opt.beside && k > 0 && exits_keep_off(b.f, s, me, b.cmds[2])) um.helper_exits_turned++;
         // Out of the field of a door he holds open (party.hpp).

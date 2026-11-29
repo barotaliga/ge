@@ -75,8 +75,22 @@ constexpr gs::GameRule kEndpointRules[] = {
      "0: not offered (the default); 1: offered"},
     {"sv_download_chunks", "The 1 KB chunks a downloading client gets a frame.", nullptr,
      "1..30: that many (30 the default)"},
+    {"sv_sound_reliable",
+     "Whether every sound goes to players on the channel that never loses a message.", nullptr,
+     "0: only the sounds the game marks (the default); 1: every sound, to each player whose "
+     "client has not set rsnd 0",
+     false},
+    {"sv_snap_maxsize", "The largest screenshot a player's client may send the server, in bytes.",
+     nullptr, "4194304: 4 MB (the default); 65536..67108864: that many", false},
     {"sv_download_server", "A web address clients may fetch the server's files from instead.",
      nullptr, "\"\": none (the default); TEXT: a URL ending in /, or github:<owner>/<repo>"},
+    {"sv_loadentfiles",
+     "Whether a map's entities come from an entity file when the server has one for it.", "1",
+     "1: maps/<sv_loadentfiles_dir>/<map>.ent, else maps/<map>.ent, else the map's own (the "
+     "default); 0: always the map's own",
+     false},
+    {"sv_loadentfiles_dir", "A folder in maps/ searched first for entity files.", nullptr,
+     "\"\": none (the default); TEXT: that folder", false},
     {"sv_watervis", "Whether clients are told they may see through water.", nullptr,
      "0: not told (the default); 1: told"},
     {"sv_fullspectate",
@@ -320,6 +334,7 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
       !endpoint_int(c, "sv_download_maps", 0, 1, maps, error) ||
       !endpoint_int(c, "sv_download_others", 0, 1, other, error) ||
       !endpoint_int(c, "sv_download_chunks", 1, 30, cfg.chunks_per_frame, error) ||
+      !endpoint_int(c, "sv_snap_maxsize", 65536, 67108864, cfg.snap_max_bytes, error) ||
       !endpoint_flag(c, "sv_unfake", cfg.unfake, error) ||
       !endpoint_flag(c, "sv_colorkick", cfg.colour_kick, error) ||
       !endpoint_int(c, "sv_watervis", 0, 1, watervis, error) ||
@@ -327,6 +342,7 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
       !endpoint_int(c, "sv_maxping", 0, 10000, cfg.max_ping_ms, error) ||
       !endpoint_int(c, "sv_minping", 0, 1000, cfg.min_ping_ms, error) ||
       !endpoint_flag(c, "sv_minpingcmd", cfg.min_ping_cmd, error) ||
+      !endpoint_flag(c, "sv_sound_reliable", cfg.reliable_sound, error) ||
       !endpoint_int(c, "sv_reconnectwait", 0, 3600, reconnect_wait, error) ||
       !info_flood(c, cfg, error))
     return false;

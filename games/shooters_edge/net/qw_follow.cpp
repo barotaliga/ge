@@ -7,6 +7,7 @@
 #include "shooters_edge/net/qw_follow.hpp"
 
 #include <string>
+#include <utility>
 
 #include "shooters_edge/net/protocol.hpp"
 
@@ -75,6 +76,48 @@ sh::MoveCmd follow_command(QwFollow& f, QwClientEnd& c) {
     f.moved = true;
   }
   return cmd;
+}
+
+int follow_next(const QwClientEnd& c, int from, int step) {
+  const int start = from < 0 ? (step > 0 ? -1 : 0) : from;
+  for (int n = 1; n <= 32; n++) {
+    const int k = ((start + step * n) % 32 + 32) % 32;
+    if (follow_candidate(c, k)) return k;
+  }
+  return -1;
+}
+
+bool follow_by_hand(QwHandFollow& h, QwClientEnd& c, sh::MoveCmd& cmd, sh::Vec3f& view) {
+  QwFollow& f = h.camera;
+  const uint8_t was = std::exchange(h.buttons, cmd.buttons);
+  if (c.stage != ClientStage::active) {
+    f.told = -2;  // a new level: the server is told again once in
+    return false;
+  }
+  const auto pressed = [&](uint8_t bit) { return (cmd.buttons & bit) != 0 && (was & bit) == 0; };
+  if (pressed(sh::kButtonAttack)) {
+    const bool free = f.slot < 0;
+    f.slot = free ? follow_next(c, h.last, 1) : -1;
+    if (free && f.slot < 0) h.said.push_back("No target found ...\n");
+  } else if (f.slot >= 0 && pressed(sh::kButtonJump)) {
+    f.slot = follow_next(c, f.slot, cmd.up < 0 ? -1 : 1);
+  }
+  if (f.slot >= 0 && !follow_candidate(c, f.slot)) f.slot = follow_next(c, f.slot, 1);
+  if (f.slot >= 0) h.last = f.slot;
+  if (f.slot != f.told) {
+    client_command(c, f.slot >= 0 ? "ptrack " + std::to_string(f.slot) : "ptrack");
+    f.told = f.slot;
+    f.moved = false;
+  }
+  if (f.slot < 0) return false;
+  sh::MoveCmd follow = follow_command(f, c);
+  const PlayerState& p = c.players[f.slot];
+  if (c.player_seen[f.slot] && p.has_command) view = p.command.angles;
+  follow.angles = view;
+  follow.msec = cmd.msec;
+  follow.impulse = cmd.impulse;
+  cmd = follow;
+  return true;
 }
 
 }  // namespace shooters_edge::net

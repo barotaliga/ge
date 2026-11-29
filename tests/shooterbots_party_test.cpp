@@ -341,6 +341,32 @@ TEST(a_lift_is_taken_one_member_at_a_time) {
   CHECK(cmd.forward == 0 && cmd.buttons == 0);
 }
 
+TEST(a_member_by_a_person_steps_away_unless_a_lift_stands_over_him) {
+  std::unique_ptr<Rules> r = rules_with(2, 5);
+  for (int e : {1, 2}) r->sv.edicts[static_cast<size_t>(e)].free = false;
+  r->sv.edicts[1].origin = {841, 264, -424};  // the person, at the lift's foot
+  r->sv.edicts[2].origin = {776, 289, -432};  // the helper, 69 from him
+  sh::Edict& lift = r->sv.edicts[4];          // base3's east lift, raised over the helper
+  lift.free = false;
+  lift.absmin = {760, 272, -448};
+  lift.absmax = {904, 408, -128};
+  static const sh::BrushModel kModel{};
+  sb::MapNav nav;
+  sb::NavMover m;
+  m.ent = 4;
+  m.model = &kModel;
+  nav.graph.movers = {m};
+  const std::vector<sh::Vec3f> people = {r->sv.edicts[1].origin};
+  const sb::BotView s(*r);
+  sh::MoveCmd cmd;
+  CHECK(!sb::party_give_way(nav, s, 2, people, cmd));  // the pilot steps him clear of it
+  CHECK(cmd.forward == 0 && cmd.side == 0);
+  lift.absmin.z = -636;  // down: its top level with the floor he stands on
+  lift.absmax.z = -316;
+  CHECK(sb::party_give_way(nav, s, 2, people, cmd));
+  CHECK(cmd.forward != 0 || cmd.side != 0);
+}
+
 TEST(a_member_waiting_in_the_field_of_a_door_he_holds_open_steps_out_of_it) {
   std::unique_ptr<Rules> r = rules_with(2, 5);
   sh::Edict& me = r->sv.edicts[2];

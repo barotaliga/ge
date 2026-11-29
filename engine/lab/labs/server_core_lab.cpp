@@ -120,7 +120,7 @@ gl::Picture admin_picture(const gs::AdminTrial& t, const std::string& preset) {
   dl.text(bold, 24, 44, 60, "THE PLAYERS' CONSOLES", ink);
   dl.text(body, 16, 44, 84, "what each typed (>) and what the server sent back, " + preset, dim);
   dl.text(bold, 24, lx + 20, 60, "THE SERVER LOG", ink);
-  dl.text(body, 16, lx + 20, 84, "sv_logfile's lines, stamped with the server's time", dim);
+  dl.text(body, 16, lx + 20, 84, "sv_log_file's lines, stamped with the server's time", dim);
   float y = 116;
   for (const gs::AdminLine& l : t.lines) {
     if (y > kH - 40) break;

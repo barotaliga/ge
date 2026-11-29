@@ -307,10 +307,10 @@ void qw_upload_block(QwServer& s, int slot, const ClcMsg& m) {
     return;
   }
   c.up.data.insert(c.up.data.end(), m.data.begin(), m.data.end());
-  if (c.up.data.size() > kMaxSnapBytes) {
+  if (c.up.data.size() > static_cast<size_t>(s.cfg.snap_max_bytes)) {
     stuff(s, slot, "stopul\n");
-    s.log.push_back("snap " + c.name + ": stopped, past " + std::to_string(kMaxSnapBytes) +
-                    " bytes");
+    s.log.push_back("snap " + c.name + ": stopped, past " + std::to_string(s.cfg.snap_max_bytes) +
+                    " bytes (sv_snap_maxsize)");
     c.up = ServerUpload{};
     return;
   }

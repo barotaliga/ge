@@ -171,7 +171,9 @@ void route_event(QwServer& s, const sv::NetEvent& ev) {
         m.ints = {ev.ent, ev.level, static_cast<int>(ev.values[0]),
                   static_cast<int>(ev.values[1] * 64), snd};
         m.floats = {ev.origin.x, ev.origin.y, ev.origin.z};
-        if (ev.reliable)
+        // sv_sound_reliable: every sound on the reliable channel to a client that has not said
+        // rsnd 0 (read only while the setting is on: it is off by default).
+        if (ev.reliable || (s.cfg.reliable_sound && info_get(c.userinfo, "rsnd") != "0"))
           reliable_svc(s, j, m);
         else
           unreliable_svc(s, j, m);

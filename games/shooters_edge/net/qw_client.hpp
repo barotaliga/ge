@@ -295,6 +295,10 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   // (held while `prespawn_held`), so a server's map the player has not got is played.
   std::vector<std::string> wanted_content;
   bool prespawn_held = false;
+  // The level's sound and model lists have come whole (`prespawn` sent): until then the server may
+  // still be sending the model list in pieces, and a level loaded on the first piece is loaded
+  // again.
+  bool lists_done = false;
   // The map's version sent: its path ("" the player's own copy), its checksum; `fetch_version`
   // while the server's own is being fetched. `map_refused`: the server dropped the client because
   // its map did not match (the window joins again with another version, ClientConfig::refused).

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <limits>
 
@@ -332,15 +333,35 @@ bool rcon_command(void* self, Features& f, int player, const std::vector<std::st
 void log_attach(void* self, Features& f) {
   AdminFeatures* a = &of(self);
   constexpr double kAny = std::numeric_limits<double>::infinity();
-  f.console->cvars().bind({.name = "sv_logfile",
-                           .fallback = a->log_file,
-                           .flags = cn::kServer,
-                           .help = "The file the server log is added to, in the game's folder.",
-                           .kind = cn::CvarKind::text,
-                           .min = -kAny,
-                           .max = kAny,
-                           .values = "\"\": no file (the default); FILE: that file"},
-                          &a->log_file);
+  cn::Cvars& cv = f.console->cvars();
+  cv.bind({.name = "sv_log_file",
+           .fallback = a->log_file,
+           .flags = cn::kServer,
+           .help = "The file the server log is added to, in sv_log_dir.",
+           .kind = cn::CvarKind::text,
+           .min = -kAny,
+           .max = kAny,
+           .values = "\"\": no file (the default); FILE: that file"},
+          &a->log_file);
+  cv.bind({.name = "sv_log_dir",
+           .fallback = a->log_dir,
+           .flags = cn::kServer,
+           .help = "The folder in the game's folder the server log is written to.",
+           .kind = cn::CvarKind::text,
+           .min = -kAny,
+           .max = kAny,
+           .values = "\"\": the game's folder itself (the default); FOLDER: that folder in it"},
+          &a->log_dir);
+  cv.bind({.name = "sv_log_maxsize",
+           .fallback = "0",
+           .flags = cn::kServer,
+           .help = "The bytes a log file may grow to before the log goes on in a new one.",
+           .kind = cn::CvarKind::integer,
+           .min = 0,
+           .max = 2147483647,
+           .values = "0: no limit (the default); N: past N bytes the next line starts NAME_0001 "
+                     "and so on"},
+          &a->log_max_bytes);
 }
 
 void log_connect(void* self, Features& f, int player) {
@@ -373,14 +394,51 @@ void log_phase(void* self, Features& f, gn::SessionPhase phase) {
   admin_log(of(self), f, std::string("phase ") + gn::phase_name(phase));
 }
 
+// The log's file for `part` (0: the name itself; N: the name's stem with _NNNN before its
+// extension).
+std::filesystem::path log_part_path(const std::filesystem::path& dir, const std::string& name,
+                                    int part) {
+  if (part == 0) return dir / name;
+  const std::filesystem::path n(name);
+  char num[16];
+  std::snprintf(num, sizeof num, "_%04d", part);
+  return dir / (n.stem().string() + num + n.extension().string());
+}
+
+bool log_dir_inside(const std::string& dir) {
+  const std::filesystem::path rel(dir);
+  if (rel.is_absolute() || rel.has_root_name() || rel.has_root_directory()) return false;
+  for (const std::filesystem::path& part : rel)
+    if (part == "..") return false;
+  return true;
+}
+
 }  // namespace
 
 void admin_log(AdminFeatures& a, const Features& f, std::string_view line) {
   const double t = f.server ? static_cast<double>(f.server->now_us) / 1e6 : 0;
   std::string stamped = core::num::to_fixed(t, 2) + " " + std::string(line);
   if (!a.log_file.empty() && f.console && !f.console->search_path().empty()) {
-    std::ofstream out(f.console->search_path().front() / a.log_file, std::ios::app);
-    if (out) out << stamped << '\n';
+    if (!log_dir_inside(a.log_dir)) {
+      if (a.log_dir_refused != a.log_dir) {
+        a.log_dir_refused = a.log_dir;
+        f.console->print("sv_log_dir \"" + a.log_dir +
+                         "\" leaves the game's folder, so the server log is not written: name a "
+                         "folder inside it, such as logs");
+      }
+    } else {
+      std::error_code ec;
+      const std::filesystem::path dir = f.console->search_path().front() / a.log_dir;
+      std::filesystem::create_directories(dir, ec);
+      std::filesystem::path at = log_part_path(dir, a.log_file, a.log_part);
+      while (a.log_max_bytes > 0 && std::filesystem::exists(at, ec) &&
+             std::filesystem::file_size(at, ec) + stamped.size() + 1 >
+                 static_cast<uintmax_t>(a.log_max_bytes) &&
+             a.log_part < 9999)
+        at = log_part_path(dir, a.log_file, ++a.log_part);
+      std::ofstream out(at, std::ios::app);
+      if (out) out << stamped << '\n';
+    }
   }
   a.log.push_back(std::move(stamped));
   if (a.log.size() > kLogKept) a.log.pop_front();

@@ -82,12 +82,14 @@ void take_turn(Remote& r) {
 
 void start(Remote& r, const ClientConfig& cfg) {
   r.kept = false;
+  r.follow = QwHandFollow{};
   ClientConfig c = cfg;
   c.brain = [&r](int) {
     take_turn(r);
     sh::MoveCmd m = r.hands;
     m.angles = r.view;
     r.hands.impulse = 0;  // an impulse goes once
+    if (r.end.cfg.spectator && follow_by_hand(r.follow, r.end, m, r.view)) return m;
     // The easy jump: the client strafes for the player off its newest prediction
     // (shooter/speedjump_assist.hpp), at the share the server granted this player alone (his
     // own `*speedjump`, qw_admin.hpp), else its stated pm_speedjump, else kStockShare.
@@ -1252,6 +1254,7 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
   // A listing asked for the settings page (qw_remote_sheet.hpp), on the tick clock its asks keep.
   remote_sheet_step(r, prints, static_cast<double>(r.now_us) * 1e-6 + r.owed_s);
   remote_fair_step(r, prints, wall_s);  // f_ruleset answered (qw_remote_rulesets.hpp)
+  for (std::string& line : std::exchange(r.follow.said, {})) prints.push_back({2, std::move(line)});
   client::drop_ignored(r.ignore, d.state, prints, wall_s, &centre);  // chat_ignore.hpp
   d.state.prints = std::move(prints);
   d.state.effects = std::move(effects);
@@ -1327,8 +1330,9 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
   own_ahead(r, d.state, draw_s);
   if (!any || d.state.map.empty()) return RemoteStep::waiting;
   // The level is loaded once the files it needs are here: while its map or models still come
-  // (the content fetched before prespawn) the window shows the console and the download's bar.
-  if (r.end.prespawn_held) return RemoteStep::waiting;
+  // (the content fetched before prespawn, or the model list in pieces) the window shows the
+  // console.
+  if (r.end.prespawn_held || !r.end.lists_done) return RemoteStep::waiting;
   if (d.state.levels != r.levels || (r.kept && r.end.begun)) {
     r.levels = d.state.levels;
     if (r.end.begun) r.kept = false;  // what was fetched joining is read with the level

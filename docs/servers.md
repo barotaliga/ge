@@ -219,6 +219,8 @@ so an agent or an owner can answer "why is this server set like this" without re
 | `sv_countdown` | with `sv_lobby`: seconds from everyone ready to the match (5) | server |
 | `sv_intermission` | with `sv_lobby`: seconds the scores stay up after a match before the next map (0: none) | server |
 | `sv_autorecord` | 1: every match recorded by itself to `demos/<map>-<date>-<time>.ged` in the game's folder, a clan fight's matches (the same line-up, one after another) kept together in one series `.geds`; 2: every match a file of its own (§ Every match kept); never voted on | server |
+| `sv_demo_dir`, `sv_demo_prefix`, `sv_demo_suffix` | the folder in the game's folder every server recording goes to (`demos`), and text put before and after each recording's name (§ Every match kept) | server |
+| `sv_demo_maxsize`, `sv_demo_maxdirsize`, `sv_demo_clearold` | kilobytes: a recording past the first is ended there; a folder over the second when one starts loses up to `sv_demo_clearold` of its oldest recordings, else the recording is refused (0: no limit, none removed) | server |
 | `sv_mod` | the mod's game directory, mounted over the base | server, latched |
 | `sv_admin` | how to reach the server's owner, shown in its info | server info |
 | `sv_timeout` | seconds a client may go unheard before it is dropped (65): a dead link, not an idle player | server |
@@ -834,11 +836,15 @@ The core is built so each is an addition, not a rewrite:
   the ban list in `sv_banfile` (`addip`, `removeip`, `listip`, `writeip`, `ban <seat|name>
   [minutes]`; a refused address gets no seat, a seated player an entry comes to match is removed),
   `rcon <password> <line>` (the console's printout sent back; wrong passwords counted, three in a
-  row make the seat's tries wait), and the log (`sv_logfile`, never a password). A game that speaks
+  row make the seat's tries wait), and the log (`sv_log_file`, never a password). A game that speaks
   its own protocol answers its own clients' words (Shooter's Edge's classic endpoint,
   `qw_admin.hpp`) and runs the log alone: what its console prints (joins, drops, refusals,
-  bans, a mended map, the rules' lines) goes to the terminal and to `sv_logfile`, each line stamped
-  with the server's time (Quake II's server, M18v). The `server-core` lab's
+  bans, a mended map, the rules' lines) goes to the terminal and to `sv_log_file`, each line stamped
+  with the server's time (Quake II's server, M18v). The file is in `sv_log_dir` in the game's
+  folder (made when needed; one with a `..` part is refused, said once on the console), and past
+  `sv_log_maxsize` bytes the log goes on in NAME_0001, NAME_0002 and so on. A game's own spelling
+  of a feature's setting (QuakeWorld's `sv_logdir`, `sv_maxlogsize`) takes hold once the features
+  have attached (`add_feature_names`). The `server-core` lab's
   admin trial runs it all over the simulated network and adds a feature of its own to the list.
 - **Recording and broadcasting.** A match recorded from the server (every player's view, not one
   client's), relayed to watchers with a delay, and watched by spectators: features over the same

@@ -523,6 +523,7 @@ struct Pilot {
   float yaw = 0;                 // the view's yaw last pressed, degrees, unwrapped
   float best = 0, best_s = 0;    // the nearest the target has been and when (the stuck check)
   float wait_s = 0;              // waiting at a mover this long
+  Vec3f wait_at{};               // where the mover waited for stood when the wait began
   int32_t strafe_end_node = -1;  // the route index a strafe or hop stretch ends at
   int8_t strafe_side = 0;        // the side axis's sign in the air, -1 left, 1 right
   float side_s = 0;              // the hop's side held this long, s
