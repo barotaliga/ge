@@ -578,7 +578,8 @@ void run(gl::Lab& lab) {
   auto device = ge::gpu::create_device({.label = "se-original", .validation = 1});
   if (!device) {
     lab.note("no GPU device: no picture of ours (install Mesa's Vulkan drivers)");
-    lab.shot({"side", "NO GPU", "No adapter here.", "", {}},
+    // The same shot id as the drawn branch, so a row with no adapter keeps the digest.
+    lab.shot({their_shot ? "side" : "ours", "NO GPU", "No adapter here.", "", {}},
              gl::create_picture(8, 8, {0, 0, 0, 255}), gl::Det::measured);
     return;
   }
