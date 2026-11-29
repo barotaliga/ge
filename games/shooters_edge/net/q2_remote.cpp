@@ -297,10 +297,11 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   for (std::string& line : std::exchange(c.to_run, {})) r.stuffed_run.push_back(std::move(line));
   for (std::string& line : std::exchange(c.http.said, {})) said.push_back(std::move(line));
   if (c.stage != r.said) {
+    const bool news = remote_stage_news(r.said, c.stage);
     r.said = c.stage;
     std::string line = remote_stage_words(r.said) + r.server_name;
     if (r.said == ClientStage::dropped && !c.refused.empty()) line += ": " + c.refused;
-    said.push_back(line);
+    if (news) said.push_back(line);
   }
   if (c.stage == ClientStage::dropped) {
     r.why = c.refused.empty() ? "the connection was lost" : c.refused;
