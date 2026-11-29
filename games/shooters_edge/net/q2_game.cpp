@@ -27,6 +27,7 @@
 #include "brush/read.hpp"
 #include "classic/content/downloads.hpp"
 #include "classic/content/fs_words.hpp"
+#include "classic/content/open.hpp"
 #include "classic/content/load_order.hpp"
 #include "classic/content/web_downloads.hpp"
 #include "classic/content/web_serve.hpp"
@@ -540,33 +541,18 @@ void mend(Game& g, cl::LoadedMap& m) {
   if (g.vis_patch && sv::q2_vis_patch(m.bsp.map, sv::q2_map_checksum(m.file)))
     say("maps/" + m.name + ".bsp: its visibility mended (sv_vispatch)");
   if (g.ent_path.empty()) return;
-  for (const std::string& file :
-       {g.ent_path + "/" + sv::q2_entity_file_name(m.name, m.bsp.map.entity_text),
-        g.ent_path + "/" + m.name + ".ent"}) {
-    std::vector<uint8_t> store;
-    const std::span<const uint8_t> got = cl::find_file(g.files, file, store);
-    if (got.empty()) continue;
-    if (got.size() < 2) {
-      say("Couldn't load entity string from " + file + ": File too small");
-      return;
-    }
-    // The rules spawn from the map's parsed entities, a hosted library from its text: both.
-    std::string text(got.begin(), got.end());
-    std::vector<ge::brush::Entity> parsed;
-    std::string why;
-    if (!ge::brush::parse_entities(text, &parsed, &why)) {
-      std::string line = "Couldn't load entity string from " + file;
-      line += ": ";
-      line += why;
-      say(std::move(line));
-      return;
-    }
+  const std::string files[] = {
+      g.ent_path + "/" + sv::q2_entity_file_name(m.name, m.bsp.map.entity_text),
+      g.ent_path + "/" + m.name + ".ent"};
+  std::string text, said;
+  std::vector<ge::brush::Entity> parsed;
+  // The rules spawn from the map's parsed entities, a hosted library from its text: both.
+  if (ge::classic::content::open_entity_file(g.files, files, text, parsed, said)) {
     m.bsp.map.entities = std::move(parsed);
     m.bsp.map.entity_text = text;
     m.spec.entities = std::move(text);
-    say("Loaded entity string from " + file);
-    return;
   }
+  if (!said.empty()) say(std::move(said));
 }
 
 void* create(const gs::ServerConfig& c, std::string& error) {

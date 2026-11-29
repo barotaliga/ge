@@ -77,6 +77,13 @@ constexpr gs::GameRule kEndpointRules[] = {
      "1..30: that many (30 the default)"},
     {"sv_download_server", "A web address clients may fetch the server's files from instead.",
      nullptr, "\"\": none (the default); TEXT: a URL ending in /, or github:<owner>/<repo>"},
+    {"sv_loadentfiles",
+     "Whether a map's entities come from an entity file when the server has one for it.", "1",
+     "1: maps/<sv_loadentfiles_dir>/<map>.ent, else maps/<map>.ent, else the map's own (the "
+     "default); 0: always the map's own",
+     false},
+    {"sv_loadentfiles_dir", "A folder in maps/ searched first for entity files.", nullptr,
+     "\"\": none (the default); TEXT: that folder", false},
     {"sv_watervis", "Whether clients are told they may see through water.", nullptr,
      "0: not told (the default); 1: told"},
     {"sv_fullspectate",
