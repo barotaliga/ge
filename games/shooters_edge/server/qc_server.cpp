@@ -49,7 +49,7 @@ constexpr ModSetting kModSettings[] = {
      false},
     {"sv_friendlyfire", "0", "Whether one player's shots harm another in coop.",
      "0: teammates are spared (the default); 1: harmed", con::CvarKind::number, true},
-    {"sv_friendlypush", "0",
+    {"sv_friendlyfire_push", "0",
      "Whether a spared teammate's blow pushes you in coop, such as a rocket boost off a friend.",
      "0: no push (the default); 1: pushed, harmlessly", con::CvarKind::number, true},
     // Both classic games' coop settings (classic/coop.hpp), played by our campaign's rules.

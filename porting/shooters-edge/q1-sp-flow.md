@@ -372,7 +372,7 @@ Original [read]: the host frame is the real time since the last, at most 72 a se
   and with a dead player; 12 menu slots s0 to s11; no quicksave keys and no autosave in either,
   and `load` from the console stops a demo playing and loads [read both].
 - Friendly fire in coop is the program's own rule in both: our `sv_friendlyfire` and
-  `sv_friendlypush` are read only by our own campaign rules, never with the pack's program
+  `sv_friendlyfire_push` are read only by our own campaign rules, never with the pack's program
   [read].
 - A `changelevel` takes every player at once, nobody waits; a player joining mid-level gets
   SetNewParms [read both].

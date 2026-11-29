@@ -2,7 +2,7 @@
 // with, and the frame that starts it and keeps friendly fire and the episodes in step.
 //
 // ge:summary Co-op as a window mode: sv_coop starts the game, friendly fire and episodes kept
-// ge:keywords coop co-op sv_coop sv_coopbots sv_friendlyfire sv_friendlypush sv_episodes_done
+// ge:keywords coop co-op sv_coop sv_coop_bots sv_friendlyfire sv_friendlyfire_push sv_episodes_done
 // ge:skill shooter bots
 // ge:test tests/shooters_edge_coop_mode_test.cpp
 #include "shooters_edge/client/coop_mode.hpp"
@@ -38,7 +38,7 @@ void add_coop_cvars(con::Console& c, CoopMode& m) {
                    .kind = con::CvarKind::boolean,
                    .values = "0: on your own (the default); 1: coop, started at once from the "
                              "console or at the game's start from a cfg"});
-  m.bots = &v.add({.name = "sv_coopbots",
+  m.bots = &v.add({.name = "sv_coop_bots",
                    .fallback = "1",
                    .flags = con::kArchive,
                    .help = "The companion bots beside you when sv_coop starts a game.",
@@ -52,7 +52,7 @@ void add_coop_cvars(con::Console& c, CoopMode& m) {
                             .help = "Whether one player's shots harm another in coop.",
                             .kind = con::CvarKind::boolean,
                             .values = "0: teammates are spared (the default); 1: harmed"});
-  m.friendly_push = &v.add({.name = "sv_friendlypush",
+  m.friendly_push = &v.add({.name = "sv_friendlyfire_push",
                             .fallback = "0",
                             .flags = con::kArchive,
                             .help = "Whether a spared teammate's blow still pushes you in coop, "
@@ -85,7 +85,7 @@ void coop_game_lines(const CoopMode& m, ListenOptions& opt) {
   opt.console.emplace_back("deathmatch 0");
   opt.console.emplace_back("coop 1");
   opt.console.emplace_back("sv_friendlyfire " + m.friendly_fire->value);
-  opt.console.emplace_back("sv_friendlypush " + m.friendly_push->value);
+  opt.console.emplace_back("sv_friendlyfire_push " + m.friendly_push->value);
   opt.console.emplace_back("sv_episodes_in_order " + m.in_order->value);
   opt.console.emplace_back("sv_episodes_done " + m.episodes->value);
 }

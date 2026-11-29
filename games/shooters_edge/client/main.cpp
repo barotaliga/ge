@@ -1094,9 +1094,7 @@ int run_main(int argc, char** argv) {
     in_hand = {};
     in_hand.hand.at_eye = at_eye;
     held_fire.shots = {};
-    user_info.sent_to = nullptr;
-    remix.undress(), picture.all_figures.clear();  // the remix's worked out again for the new game
-    remix_for.clear();
+    user_info.sent_to = nullptr;  // the remix stays as worn for this map (dressed before it)
   };
   // The window's own game heard this frame (`dt` s), at the player's volume.
   const auto hear_here = [&](double dt) {

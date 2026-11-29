@@ -53,6 +53,7 @@
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/server/q2_combat.hpp"
+#include "shooters_edge/view/weapons.hpp"
 #include "vfs/pak.hpp"
 
 namespace cl = shooters_edge::client;
@@ -588,8 +589,13 @@ TEST(the_games_own_held_weapons_are_its_first_person_models_in_the_number_keys_o
   cl::SearchPath files;
   CHECK_MSG(cl::add_archive(files, "pak0.pak", std::move(pak), error), error);
   CHECK_MSG(a.held_weapons(a, files, held, why), why);
-  CHECK(held.size() == g.held_weapons.size() && g.held_weapons.size() == 8);
-  for (size_t i = 0; i < held.size(); ++i) {
+  // After them the mission packs' own, each the weapon of its kind while the files lack it.
+  CHECK(g.held_weapons.size() == 8 &&
+        held.size() == g.held_weapons.size() + g.pack_held_weapons.size());
+  for (size_t k = 0; k < g.pack_held_weapons.size() && 8 + k < held.size(); ++k)
+    CHECK(held[8 + k].clips.size() ==
+          held[size_t(shooters_edge::view::kPackKinds[k])].clips.size());
+  for (size_t i = 0; i < g.held_weapons.size(); ++i) {
     const ge::viewmodel::HeldModel& h = held[i];
     CHECK(h.frames.size() == ge::morph::sample_model().frames.size() && !h.skin.image.rgba.empty());
     const int firing = int(h.frames.size()) - 1;

@@ -23,6 +23,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -36,9 +37,12 @@
 #include "save/file.hpp"
 #include "shooterbots/party.hpp"
 #include "shooters_edge/client/controls.hpp"
+#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demo_mvd2.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/client/listen_sound.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/remix_bar.hpp"
@@ -52,6 +56,7 @@
 #include "shooters_edge/server/q2_server.hpp"
 #include "shooters_edge/server/qvm_server.hpp"
 #include "shooters_edge/server/qvm_test_mod.hpp"
+#include "shooters_edge/view/weapons.hpp"
 #include "shooters_edge_campaign_fixture.hpp"
 #include "vfs/pak.hpp"
 
@@ -199,6 +204,24 @@ const Rjump& the_jump() {
 }
 
 }  // namespace
+
+TEST(a_mission_pack_s_own_weapon_is_held_as_itself_not_the_axe) {
+  namespace view = shooters_edge::view;
+  const auto& base = shooters_edge::profiles::q1_game().held_weapons;
+  const auto& packs = shooters_edge::profiles::q1_game().pack_held_weapons;
+  // Each pack's weapon has a kind of ours to look like and stand in for.
+  CHECK(packs.size() == std::size(view::kPackKinds));
+  const size_t set = base.size() + packs.size();
+  // Dissolution of Eternity's multi rocket launcher, Scourge of Armagon's Mjolnir: after the eight.
+  CHECK(cl::pack_held_weapon("progs/v_multi2.mdl", set) == view::kWeapons + 6);
+  CHECK(cl::pack_held_weapon("progs/v_hammer.mdl", set) == view::kWeapons + 1);
+  CHECK(&view::weapon_look(static_cast<view::Weapon>(view::kWeapons + 6)) ==
+        &view::weapon_look(view::Weapon::rocket_launcher));
+  // The base game's weapons keep their own number; a set without the packs' (a remix's) has none.
+  CHECK(cl::pack_held_weapon("progs/v_rock2.mdl", set) == -1);
+  CHECK(cl::pack_held_weapon("progs/v_multi2.mdl", base.size()) == -1);
+  CHECK(cl::pack_held_weapon("", set) == -1);
+}
 
 TEST(the_search_path_takes_the_newest_pack_s_file) {
   cl::SearchPath files;
@@ -1107,6 +1130,56 @@ TEST(a_companion_joins_q2_s_single_player_game_and_follows_through_a_level_chang
   CHECK(!l.server->clients[1].active);
   CHECK(!coop());
   CHECK_MSG(said("You play alone again."), "no word that the game is single player again");
+}
+
+// `record` in Quake II's single-player game writes the player's view alone; a companion seated
+// while it records ends that level's entry, and the level goes on as Quake II's multiview
+// recording of every player, so a viewer can follow the companion's view.
+TEST(a_q2_coop_game_records_every_player_s_view) {
+  std::string error;
+  cl::SearchPath files;
+  CHECK(cl::add_archive(files, "pak0.pak", pack({{"maps/hall.bsp", brush_hall()}}), error));
+  files.folder = (std::filesystem::temp_directory_path() / "ge_q2_coop_record").string();
+  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  opt.console = {"deathmatch 0", "coop 0"};
+  cl::Listen l;
+  std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, "hall", error);
+  CHECK_MSG(map != nullptr, error);
+  if (!map) return;
+  CHECK_MSG(cl::listen_start(l, baseline(), std::move(map), opt, error), error);
+  if (l.rules == nullptr) return;
+  cl::ListenRecorder r;
+  CHECK_MSG(cl::record_open(r, l, files, "coop1", {}, error), error);
+  ge::console::Console con{false};
+  const auto play = [&](int frames) {
+    for (int i = 0; i < frames; i++) {
+      cl::listen_frame(l, {});
+      cl::record_tick(r, l, 1, con);
+    }
+  };
+  play(20);
+  CHECK(r.q2 != nullptr && r.q2_multiview == nullptr);
+  CHECK(cl::listen_lobby(l, "addbot expert"));
+  play(300);
+  CHECK(r.q2 == nullptr && r.q2_multiview != nullptr);
+  const std::string path = r.path;
+  con.print(cl::record_close(r));
+  CHECK_MSG(con.output().back().find("2 levels,") != std::string::npos, con.output().back());
+  std::ifstream in(path, std::ios::binary);
+  const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), {});
+  cl::Demo d;
+  CHECK_MSG(cl::open_demo(bytes, d, error), error);
+  CHECK(d.series != nullptr && d.multiview_source.empty());  // the player's view alone
+  while (cl::next_frame(d, error) == cl::DemoRead::frame) {
+  }
+  CHECK_MSG(cl::demo_series_next(d, error) == 1, error);
+  CHECK(!d.multiview_source.empty());  // every player's: the companion's view followed
+  int frames = 0;
+  for (; frames < 20 && cl::next_frame(d, error) == cl::DemoRead::frame; frames++) {
+  }
+  CHECK_MSG(frames == 20, std::to_string(frames) + " " + error);
+  CHECK_MSG(cl::mvd2_follow(d, 1, error), error);
+  std::filesystem::remove_all(files.folder);
 }
 
 // A HELPER (`addbot expert helper`) works the level near the people rather than at the player's

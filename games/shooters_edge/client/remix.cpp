@@ -439,6 +439,7 @@ bool load_worn_held(const GameAdapter& game, const RemixFiles& remix, const Sear
     return load_held_set(q2_adapter(), remix.files, dirs, out);
   if (remix.worn == nullptr && remix.looks == nullptr) return load_held_set(game, own, dirs, out);
   profiles::GameProfile dressed = *game.game;
+  dressed.pack_held_weapons = {};  // the worn game's weapons only: no mission pack's after them
   // The renamed rules' own view models, in their weapon order, by the names the players are told.
   std::vector<std::string_view> renamed;
   if (remix.worn != nullptr) {

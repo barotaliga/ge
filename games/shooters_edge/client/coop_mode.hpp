@@ -2,9 +2,10 @@
 // in the console) that make the campaign a cooperative game, and keep it so from game to game:
 //
 // - `sv_coop 1` starts a coop game on the start map (at the game's start when a cfg sets it, at
-//   once when the console does) with `sv_coopbots` companions beside the player (0 to 7: eight
+//   once when the console does) with `sv_coop_bots` companions beside the player (0 to 7: eight
 //   players at most); `skill` is the monsters' for everyone;
-// - `sv_friendlyfire` (0: teammates are spared) and `sv_friendlypush` (0: a spared teammate's blow
+// - `sv_friendlyfire` (0: teammates are spared) and `sv_friendlyfire_push` (0: a spared teammate's
+// blow
 //   does not push either, so no rocket boost off a friend) are the window's, kept in its settings
 //   and written to the campaign's server whenever they differ there;
 // - `sv_episodes_in_order` (0 by default: every episode open, as the original game) turns the
@@ -16,7 +17,7 @@
 //   player game starts with it too.
 //
 // ge:summary Co-op as a window mode: sv_coop, the bots, friendly fire and push, episodes unlocked
-// ge:keywords coop co-op sv_coop sv_coopbots sv_friendlyfire sv_friendlypush sv_episodes_done
+// ge:keywords coop co-op sv_coop sv_coop_bots sv_friendlyfire sv_friendlyfire_push sv_episodes_done
 // ge:keywords sv_episodes_in_order
 // ge:keywords friendly-fire rocket-boost episode-unlock coop_frame
 // ge:skill shooter bots

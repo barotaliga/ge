@@ -19,6 +19,7 @@
 #include "replay/series.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/match_name.hpp"
+#include "shooters_edge/server/q2_mvd2.hpp"
 #include "shooters_edge/server/q2_server.hpp"
 
 namespace shooters_edge::client {
@@ -358,6 +359,25 @@ void take_ready(ListenRecorder& r) {
   r.ready.clear();
 }
 
+// Whether Quake II's game `l` has company: coop on, or a companion (a bot) seated.
+bool company(const Listen& l) {
+  const ge::console::Cvar* coop = l.server->cvars.find("coop");
+  if (coop != nullptr && coop->on()) return true;
+  for (const auto& c : l.server->clients)
+    if (c.active && c.bot) return true;
+  return false;
+}
+
+// Who Quake II's multiview recording of `l` holds: every player, the companions with them (they
+// are bots, which a server's own recorder leaves out by default), each from his own move.
+sv::Mvd2Capture capture(const Listen& l) {
+  sv::Mvd2Capture cap;
+  cap.flags = 4;
+  if (sv::Q2Server* sq = sv::q2_of(*l.rules))
+    for (int i = 0; i < sh::kMaxClients; i++) cap.moves[i] = &sq->players[i].move;
+  return cap;
+}
+
 // A level's recording begun on the map `l` plays now.
 void level_begin(ListenRecorder& r, const Listen& l) {
   r.level.clear();
@@ -370,6 +390,19 @@ void level_begin(ListenRecorder& r, const Listen& l) {
     if (l.map) opt.map_checksum = sv::q2_map_checksum(l.map->file);
     if (l.map && l.map->spec.brushes) sv::q2_sky(*l.map->spec.brushes, opt);
     if (r.places != nullptr) opt.stuffed = ge::classic::recorded_loc_lines(*r.places);
+    if (company(l)) {  // every player's view, the companions' too
+      auto m = std::make_unique<ListenQ2Multiview>();
+      m->opt = opt;
+      sv::Mvd2Level level;
+      sv::q2_mvd2_level(*l.server, opt, capture(l), m->live, level);
+      sv::mvd2_write_magic(m->bytes);
+      sv::mvd2_write_level(m->bytes, level);
+      m->last = std::move(level.base);
+      if (const sv::Q2Server* sq = sv::q2_of(*l.rules)) m->at = sq->frame_number;
+      r.q2_multiview = std::move(m);
+      r.on = true;
+      return;
+    }
     r.q2 = std::make_unique<sv::Q2Recorder>();
     sv::q2_record_start(*r.q2, *l.server, 0, opt);
     r.on = true;
@@ -384,7 +417,13 @@ void level_begin(ListenRecorder& r, const Listen& l) {
 std::string level_end(ListenRecorder& r) {
   std::vector<uint8_t> plain;
   int64_t frames = r.frames;
-  if (r.q2) {
+  if (r.q2_multiview) {
+    sv::mvd2_write_end(r.q2_multiview->bytes);
+    plain = std::move(r.q2_multiview->bytes);
+    frames = r.q2_multiview->frames;
+    r.q2_multiview.reset();
+    r.on = false;
+  } else if (r.q2) {
     sv::q2_record_stop(*r.q2);
     plain = std::move(r.q2->bytes);
     frames = r.q2->frames;
@@ -470,8 +509,8 @@ std::string record_close(ListenRecorder& r) {
   const long kib = std::lround(static_cast<double>(r.written) / 1024);
   std::string line = "recorded " + r.path + ": " + std::to_string(r.entries) +
                      (r.entries == 1 ? " level, " : " levels, ") + std::to_string(r.total_frames) +
-                     " frames, " + std::to_string(kib) + " KiB; play it with `playdemo " + r.path +
-                     "`";
+                     " frames, " + std::to_string(kib) + " KiB. Type \"playdemo " +
+                     std::filesystem::path(r.path).stem().string() + "\" to watch it.";
   if (!kept.empty() && kept.rfind("record: ", 0) == 0 &&
       kept.find(" kept in ") == std::string::npos)
     line = kept + "\n" + line;
@@ -491,6 +530,23 @@ void record_tick(ListenRecorder& r, const Listen& l, int frames, ge::console::Co
     return;
   }
   if (frames <= 0) return;
+  if (r.q2_multiview) {
+    ListenQ2Multiview& m = *r.q2_multiview;
+    const sv::Q2Server* sq = l.rules ? sv::q2_of(*l.rules) : nullptr;
+    if (sq == nullptr || sq->frame_number == m.at) return;
+    sv::Mvd2Frame now;
+    sv::q2_mvd2_frame(*l.server, m.opt, capture(l), m.live, now);
+    sv::mvd2_write_frame(m.bytes, m.last, now);
+    m.last = std::move(now);
+    m.at = sq->frame_number;
+    m.frames++;
+    return;
+  }
+  if (r.q2 && company(l)) {  // a companion came in: the level goes on as a multiview recording
+    if (const std::string kept = level_end(r); !kept.empty()) console.print(kept);
+    level_begin(r, l);
+    return;
+  }
   if (r.q2) {
     if (sv::Q2Server* sq = l.rules ? sv::q2_of(*l.rules) : nullptr)
       sv::q2_record_frame(*r.q2, *l.server, static_cast<int32_t>(sq->frame_number),
