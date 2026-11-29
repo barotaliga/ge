@@ -568,7 +568,12 @@ of time waits 30 s. A coach is in his team's team chat both ways (his lines read
 `engine/server/chat.hpp`) and his chase camera follows only his team's players; nothing else: no
 captain's word. He stops with `coach` again, by leaving or by taking a seat; he stays through the
 match and the map's change. The referee names one with no vote (`coach <team> <player>`) and takes
-one off (`uncoach <team>`); `coaches` lists them. Quake II's server plays it.
+one off (`uncoach <team>`); `coaches` lists them. Quake II's server plays it, and so does our
+QuakeWorld server under its own program (`games/shooters_edge/net/qw_coach.hpp`): its two sides are
+the first two team names the seated players carry, a coach's tracking of the other side moves on to
+his own, and a `vote` waits while an election is open. A spectator takes no lobby seat there, so he
+never holds a countdown back. The `se-matchmod` lab plays it with the vote, the ready and a
+timeout under `sv_modern 1`.
 
 ## The referee
 
