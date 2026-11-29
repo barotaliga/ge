@@ -13,6 +13,7 @@
 // ge:keywords test qvm server compiled-module game-data-block entity-token think connect
 // ge:keywords client-command runner qvm_test_mod determinism
 // ge:skill progs shooter testing
+#include <cstring>
 #include <memory>
 #include <string>
 #include <vector>
@@ -317,6 +318,42 @@ TEST(the_runner_table_is_the_modules) {
   r.connect(0, "carol", false, false);
   r.frame(nullptr, 0);
   CHECK(r->world.clients[0].active);
+}
+
+// The module's movetogoal (call 92) runs the progs' chase on its record: a player stood on the
+// arena's floor (marked on the ground, as a monster's walk would) steps toward the world's origin,
+// turning by its yaw speed, the coins drawn from the server's own stream, and two servers walk it
+// to the same bits.
+static sh::Vec3f chased(int calls, uint32_t& draws_after) {
+  std::string error;
+  auto s = started(error);
+  if (!s) return {};
+  sv::qvm_connect(*s, 0, "alice", false, false);
+  for (int f = 0; f < 40; f++) sv::qvm_frame(*s, nullptr, 0);
+  const pg::LayoutFields& F = pg::kMultiplayerLayout.f;
+  sim::set_field_f(s->q, 1, F.yaw_speed, 20);
+  s->sv.edicts[1].flags |= sh::kFlagOnGround;  // a walker
+  sim::set_field_i(s->q, 1, F.goalentity, sim::entity_value(s->q, 0));
+  sim::set_global_i(s->q, pg::kMultiplayerLayout.g.self, sim::entity_value(s->q, 1));
+  const float dist = 8;
+  int32_t args[2] = {92, 0};
+  std::memcpy(&args[1], &dist, sizeof dist);
+  for (int i = 0; i < calls; i++) sv::qvm_syscall(s.get(), s->q.vm, args);
+  draws_after = s->rng.a;
+  return s->q.faults == 0 ? s->sv.edicts[1].origin : sh::Vec3f{};
+}
+
+TEST(a_modules_movetogoal_runs_the_chase) {
+  uint32_t a = 0, b = 0;
+  const sh::Vec3f start = chased(0, a);
+  CHECK(start.x == -416);
+  const sh::Vec3f once = chased(12, a);
+  CHECK_MSG(once.x > start.x + 40, "x " + std::to_string(once.x));
+  CHECK(a != ge::core::make_rng(1).a);
+  const sh::Vec3f twice = chased(12, b);
+  CHECK_BITS(once.x, twice.x);
+  CHECK_BITS(once.y, twice.y);
+  CHECK(a == b);
 }
 
 TEST(a_module_with_no_game_data_block_is_refused) {
