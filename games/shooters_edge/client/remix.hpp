@@ -280,6 +280,10 @@ std::string remix_off_line(const std::string& why);
 // The console's line when what the rules wear changes to `r`'s, in the game's words.
 std::string worn_line(const RemixFiles& r);
 
+// `worn_line` when it differs from the line last `said` (the game's own before any), and `said`
+// set to it; "" when nothing the players see changed (the window's first open of its files).
+std::string worn_news(const RemixFiles& r, std::string& said);
+
 // The held weapons the window draws while `remix` wears the other game's things: their view
 // models through the remix's files, else the game's own from `own` (held.hpp's `load_held_set`).
 // True when they are authored at the eye.
