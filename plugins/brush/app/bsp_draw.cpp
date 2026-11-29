@@ -945,7 +945,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   // The map's sky box: on, and half a texel of the atlas (each face's edge is inset by it).
   const bool box = !s.sky_box.levels.empty() && s.sky_box_face > 0;
   const double inset = box ? 0.5 / double(s.sky_box_face) : 0;
-  // w: how strongly a face reflects the room (ce_reflections; v2 only).
+  // w: how strongly a face reflects the room (r_reflections; v2 only).
   set4(d.staged.sky_box, box ? 1 : 0, inset, inset, o.mode == Mode::v2 ? o.reflections : 0);
   // Its turn by the level's clock (the map's skyaxis and skyrotate).
   double turn[3][3];

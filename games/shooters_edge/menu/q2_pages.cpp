@@ -250,7 +250,7 @@ constexpr Entry kQ2[] = {
     opens("options", "downloads", "download options", "downloads"),
     {.page = "options", .id = "screenshots", .text = "screenshots", .needs = "screenshot"},
     opens("options", "remix", "CLASSIC REMIX", "remix", "cr_enabled"),
-    opens("options", "classic", "CLASSIC ENHANCED", "enhanced", "ce_textures"),
+    opens("options", "classic", "CLASSIC ENHANCED", "enhanced", "r_textures_upscale"),
     spin("options", "ruleset", "ruleset", kRulesets),         // changed only while not on a server
     opens("options", "server", "server settings", "server"),  // server_page.hpp
     {.page = "options",
@@ -498,7 +498,7 @@ constexpr PageTitle kQ2Pages[] = {
     {"ce_light", "LIGHT AND SHADOW"},
     {"ce_liquids", "LIQUIDS AND SKY"},
     {"ce_fire", "FIRE AND WIND"},
-    {"ce_weather", "WEATHER"},
+    {"r_weather", "WEATHER"},
     {"server", "Server Settings"},
     {"help", "HELP"},
     {"quit", "QUIT"},

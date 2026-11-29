@@ -23,7 +23,7 @@ void say_hud_pictures(const hud::HudArt& art, const SearchPath& files, const std
   namespace out = ge::core::output;
   if (!art.bar.empty())
     out::status("shooters_edge: the HUD draws the packs' own status bar pictures" +
-                std::string(art.density > 1 ? ", enhanced (ce_pictures)" : ""));
+                std::string(art.density > 1 ? ", enhanced (scr_upscale)" : ""));
   else if (!archive_paths(files).empty())
     out::status("shooters_edge: the HUD has no status bar pictures: " + why);
 }

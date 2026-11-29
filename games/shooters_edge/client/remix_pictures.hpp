@@ -7,7 +7,7 @@
 // the played game's: only how they are drawn changes. (`RemixFiles::charset` is kept apart from
 // `menu` so the letters may one day be named on their own; today it is always the menu's.)
 //
-// A glyph sheet taken from a set at another density (one enhanced, `ce_pictures`, the other not)
+// A glyph sheet taken from a set at another density (one enhanced, `scr_upscale`, the other not)
 // is scaled to the set's when it divides it, else the set keeps its own letters.
 //
 // ge:summary Classic remix's cr_menu: another game's menu pictures and its letters

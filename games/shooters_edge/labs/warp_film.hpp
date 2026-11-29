@@ -1,7 +1,7 @@
 // A PLAYER'S WARP FILMED for the labs: a figure blown in as ash or crumbling into it (client/
 // world_fx.hpp's player dust, app/effects.hpp's dust_in and dust_off, the morph pass's warp) drawn
 // as the window draws it, a thirtieth of a second a frame, a picture at each moment asked; or the
-// original (ce_warps off: the teleport's classic specks, the figure there or gone at once). Seen
+// original (r_warps off: the teleport's classic specks, the figure there or gone at once). Seen
 // from aside (another player arriving or leaving) or from his own eyes (`first_person`: his own
 // arrival: the view's edges touched for a moment at r_arrival, the weapon whole, no ash).
 //
@@ -38,7 +38,7 @@ struct WarpTake {
   client::Placed figure;  // who warps, where and how turned (map units, degrees)
   bool arriving = true;
   bool first_person = false;  // his own arrival through his eyes: the figure is not drawn
-  bool enhanced = true;      // the dust (ce_warps); false: the original, fog and the figure at once
+  bool enhanced = true;       // the dust (r_warps); false: the original, fog and the figure at once
   effects::Palette palette;  // the pack's (gfx/palette.lmp) for the original's specks; empty: greys
   std::vector<double> moments;  // s into the warp, rising
   uint32_t seed = 1;

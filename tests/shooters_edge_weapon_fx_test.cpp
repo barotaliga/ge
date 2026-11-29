@@ -407,7 +407,7 @@ TEST(blood_sprays_by_the_weapon_red_falling_and_the_same_for_the_same_seed) {
   CHECK(nail.first > pellet.first + 1);
   const auto lodged = spray(fx::BloodBy::nail, 1, a);
   CHECK(lodged.first < nail.first);
-  // More blood (ce_blood_amount) throws more; none, nothing.
+  // More blood (r_blood_amount) throws more; none, nothing.
   spray(fx::BloodBy::pellet, 1, a, false, 2);
   CHECK(a.size() > one + one / 2);
   spray(fx::BloodBy::pellet, 1, a, false, 0);

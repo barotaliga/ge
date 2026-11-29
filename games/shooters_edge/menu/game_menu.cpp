@@ -4,7 +4,7 @@
 // ge:summary The main menu over the game: open, close, presses, the looks, classic enhance
 // ge:keywords menu game-menu escape togglemenu menu_look draw update enhance job pointer
 // ge:keywords pushmenu popmenu forcemenuoff
-// ge:keywords load-game enhance_game take_ended ce_auto screenshots gallery
+// ge:keywords load-game enhance_game take_ended fs_enhance_auto screenshots gallery
 // ge:skill ui console classicenhance
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/menu/game_menu.hpp"
@@ -96,7 +96,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                     .values = "0: the game's own pages; 1: the script's pages over them (the "
                               "default)"},
                    &use_script_);
-  con.cvars().bind({.name = "ce_auto",
+  con.cvars().bind({.name = "fs_enhance_auto",
                     .fallback = "1",
                     .flags = ge::console::kArchive,
                     .help = "Whether a game loaded by LOAD GAME or basedir is enhanced in the "
@@ -105,7 +105,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                     .values = "0: only by CLASSIC ENHANCED > ENHANCE; 1: at once (the default)"},
                    &auto_);
   // The picture's switches too (classic/app/look.cpp registers them first): one setting each, so a
-  // cfg's or the console's ce_ line reaches the menu's and the bake's copy as well.
+  // cfg's or the console's switch line reaches the menu's and the bake's copy as well.
   ce::bind_switches(con.cvars(), &switches_, ge::console::Overlap::same);
   ce::sync_switches(enhance_, switches_);
   add_quality(con);  // r_quality 0..10 over the picture's cvars, the VIDEO page's QUALITY row

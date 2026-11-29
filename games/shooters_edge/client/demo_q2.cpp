@@ -327,7 +327,7 @@ void server_data(Demo& d, DemoMsg& m) {
   m.u8();  // the recording's kind
   s.game = m.str();
   s.player = std::max(0, m.i16());
-  m.str();  // the level's full name
+  s.title = m.str();  // the level's full name
   s.levels++;
   s.light_styles = {};
   s.places = {};

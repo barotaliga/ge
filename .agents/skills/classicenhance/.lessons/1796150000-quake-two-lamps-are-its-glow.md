@@ -13,7 +13,7 @@ valid.
 
 A Quake II lamp face is already lit past 1 by its own lightmap, so the classic and modern looks'
 `max(lit, 1)` glow barely shows. The glow only shows under the rebake, which adds `albedo * glow`.
-So judge a lamp change with `ce_rebake` on, and with the rebake's emission (value over 250,
+So judge a lamp change with `r_rebake` on, and with the rebake's emission (value over 250,
 colour squared) beside it.
 
 The full game's cache takes more than two hours in the debug build (textures plus every map's

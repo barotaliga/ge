@@ -42,7 +42,7 @@ std::vector<std::string> print_lines(const std::string& text);
 
 class DemoHearing {
  public:
-  // `enhanced` the switch that plays the enhanced cache's copy of a sound (ce_sounds; DemoSounds's
+  // `enhanced` the switch that plays the enhanced cache's copy of a sound (s_upscale; DemoSounds's
   // enhance_from).
   // `q2`: Quake II's sound switches (DemoSounds::switches_from; null: all on).
   explicit DemoHearing(ge::audio::Synth& synth, const bool* enhanced = nullptr,

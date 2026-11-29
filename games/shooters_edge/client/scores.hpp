@@ -19,6 +19,7 @@
 
 #include <cstdint>
 
+#include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/menu/level_screens.hpp"
 #include "shooters_edge/menu/scoreboard.hpp"
@@ -51,5 +52,23 @@ void draw_scores(ge::ui::DrawList& dl, const Listen& l, const menu::ClassicArt& 
 // picture too while the server has the game paused.
 bool draw_joined_level_end(ge::ui::DrawList& dl, const DemoState& ds, const menu::ClassicArt& art,
                            int w, int h, double print_speed = kPrintSpeed);
+
+// A DEMO WATCHED OR A GAME JOINED: the scores key off what the stream carries. Whether it is a
+// match (the server's `deathmatch`, else more than one client); its players' board (each named
+// slot's frags, team, colours, the recording's own slot marked; no pings or minutes, which the
+// stream does not keep).
+bool watched_match(const DemoState& ds);
+menu::Scoreboard scores_of(const DemoState& ds);
+// While `held` (or `teams_held`): a single-player game's solo strip (its kills and secrets, the
+// level's clock and title); a match's players' board, or the teams' board, with its strip.
+// Nothing at the level's end or for Quake II's recordings, whose layouts are their own.
+void draw_watched_scores(ge::ui::DrawList& dl, const DemoState& ds, const menu::ClassicArt& art,
+                         int w, int h, bool held, bool teams_held, menu::BoardView& board,
+                         float bar_unit = 0);
+// Both over a watched stream, a demo or a game joined: the level's end (the intermission, the
+// finale), else what the score keys (`keys`: +showscores, +showteamscores) hold up.
+void draw_watched_screens(ge::ui::DrawList& dl, const DemoState& ds, const menu::ClassicArt& art,
+                          int w, int h, double print_speed, const ControlSettings& keys,
+                          menu::BoardView& board, float bar_unit);
 
 }  // namespace shooters_edge::client

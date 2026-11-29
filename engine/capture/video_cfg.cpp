@@ -54,9 +54,6 @@ std::string video_defaults(const con::Cvars& cvars, const VideoLook& look) {
   std::string out = "// video.cfg's built-in defaults: the newer look, as the engine ships it\n";
   for (std::string_view name : look.cvars)
     if (cvars.find(name) != nullptr) out += "reset " + std::string(name) + "\n";
-  if (!look.prefix.empty())
-    for (const con::Cvar* v : cvars.sorted())
-      if (v->name.rfind(look.prefix, 0) == 0) out += "reset " + v->name + "\n";
   return out;
 }
 

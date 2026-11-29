@@ -31,7 +31,7 @@ is the family of those games and the layers they share.
 | Quake II: its content, campaign, client, server, protocol and demos | Quake II | `q2` |
 | Quake III Arena | Quake III Arena | `q3` |
 | Doom, the sector-based sprite shooter (M61) | Doom | `doom` |
-| The family and the layers shared by these games: `plugins/classic`, classic enhance and its `ce_` cvars, the classic look, `hud_style classic`, the `classic_arena` move preset | the classic games | `classic` |
+| The family and the layers shared by these games: `plugins/classic`, classic enhance and its switches, the classic look, `hud_style classic`, the `classic_arena` move preset | the classic games | `classic` |
 
 - **Names say what, never who we are.** The names are id Software's trademarks. We use them to say
   what a player's own copy is and what the game is compatible with ("load your Quake II folder").
@@ -144,7 +144,7 @@ ENHANCED ▸ LOAD GAME and pick the folder your game is installed in (the one ho
 `id1/pak0.pak`; picking `id1` itself works too). Only an install of Quake is taken: a
 folder without `id1` and its first pack is refused, and LOAD GAME's line says what it lacks. The
 game is opened at once (its start map), its packs are enhanced in the
-background (`ce_auto 1`, the default; the enhancing page shows every stage, and the run goes on
+background (`fs_enhance_auto 1`, the default; the enhancing page shows every stage, and the run goes on
 with the menu closed), and when the run ends having written anything the world is made again
 from the cache, behind the one drawn. Loading it sets `fs_basegame` and the game's
 `fs_basedir_<id>`, which the series config keeps, so the next start opens it again
@@ -303,10 +303,10 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/games/classic +map dm6
   with the player's settings), `menu_look auto|classic|modern`, `togglemenu`, `r_look classic`
   (the pack's own picture; `modern`, the default, is our sky, filtered textures, real-time
   lights, water, lava, slime, torch flames and weather) with the picture's other cvars
-  (`r_fx_lights`, `r_fx_glow`, `r_bloom`, `r_lava_glow`, `r_slime_glow`; the bloom's from the next
-  map), every classic-enhance switch (`ce_water 0`, `ce_flames 0`, `ce_shadows 0`, ...;
-  `ce_textures` and `ce_bloom` from the next map), the three dearest switches' levels
-  (`ce_shadows_quality`, `ce_water_quality`, `ce_skies_quality`: `low`, `medium` or `high`),
+  (`r_fx_lights`, `r_fx_glow`, `r_bloom_strength`, `r_lava_glow`, `r_slime_glow`; the bloom's from the next
+  map), every classic-enhance switch (`r_water 0`, `r_flames 0`, `r_shadows_live 0`, ...;
+  `r_textures_upscale` and `r_bloom` from the next map), the three dearest switches' levels
+  (`r_shadows_live_quality`, `r_water_quality`, `r_skies_quality`: `low`, `medium` or `high`),
   `r_quality 0`..`10` over the whole picture (a command that writes the settings each level owns,
   0 the classic look, 9 the defaults, 10 every enhancement; alone, the level they make or custom:
   `menu/quality.hpp`, the VIDEO page's QUALITY row), the
@@ -366,12 +366,12 @@ map, then drawn each frame where the server's entities and its static ones stand
 lying about, armour, health and ammo boxes, the torches and their flames, the powers, the other
 players in their own top and bottom colours; a group of frames plays at its intervals, an item
 flagged to spin turns, each lit by the lightmap on the floor under it, shaded from above, its
-fullbright texels glowing; with `ce_models` on and the pack enhanced, each skin is the
+fullbright texels glowing; with `r_models_upscale` on and the pack enhanced, each skin is the
 cache's upscaled copy, raised to twice the pack's size and then toward the cache's own scale
 while the models' one atlas holds them all, read when the map loads); the weapon in hand (`client/held.hpp`: the game's free
 models, switched with the number keys, kicked and lit by its muzzle flash as the mod fires it,
 lit by the map's baked light under the player, every shot firing the engine's muzzle flame and
-sparks, no smoke (`app/muzzle.hpp`; `ce_muzzles 0` leaves the light alone); `r_viewmodel`,
+sparks, no smoke (`app/muzzle.hpp`; `r_muzzleflash_smoke 0` leaves the light alone); `r_viewmodel`,
 `r_viewmodel_fov`, `cl_gunx`, `cl_guny`, `cl_gunz`, `r_viewmodel_sway`, `r_viewmodel_center` (1 by
 default: centred under the crosshair; 0 to the right) and `r_viewmodel_hands` (0: the weapon
 without its hands) in the console); the HUD (`hud_style
@@ -393,7 +393,7 @@ the damage dealt) and the shield (`item_artifact_invulnerability`, no damage tak
 back 60 s after they are taken. A power held glows round its holder (`effects`: blue the quad's,
 red the shield's; the window lights the walls round him and tints his own screen). The torches
 and flames (`light_torch_small_walltorch`, `light_flame_*`) are static things the clients draw. In
-the modern look with `ce_flames` on, the torch's model is drawn without its painted flame and the
+the modern look with `r_flames` on, the torch's model is drawn without its painted flame and the
 engine's burning gas is the flame.
 
 **What a pickup says.** The baseline mod names an item in the loaded game's own words: the game's
@@ -484,7 +484,7 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/Games/classic --size=2
   frame: the CPU's part of the world's frame is about 0.6 ms at 720p, most of it Dawn's submit
   (the frame's commands made into Metal's) and the BSP's prepare.
 - **The price** (`ARGS="... --look=modern --price=1"`): the demo played again with each drawn
-  `ce_` switch off in turn and once without the HUD, each run between two runs with everything on;
+  classic-enhance switch off in turn and once without the HUD, each run between two runs with everything on;
   a switch's saving is read against the mean of the all-on runs either side (so a machine warming
   or getting busier over the minutes reads as no saving), and the largest gap between neighbouring
   all-on runs is the noise. The lab charts each run's frames as a box and lists what each switch
@@ -505,7 +505,7 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/Games/classic --size=2
   torches costs no frame more than two cubes, and it waits DARK until then and fades in over a
   quarter of a second (`Options::light_fade_s`): a light never shines through a wall, the pop the
   eye catches. A light past the slots (more than 96 that could show at once) waits dark until one
-  is free. `ce_shadows off` casts none: every light then shines unshadowed. A dynamic light (a
+  is free. `r_shadows_live off` casts none: every light then shines unshadowed. A dynamic light (a
   flash, a rocket) lights without a shadow.
 - **The light grid** (the modern look): the frame's lights are binned on the CPU into
   4 m world cells round the eye (32 x 16 x 32), each cell listing the lights whose reach touches
@@ -696,7 +696,7 @@ packs' own console font when they carry one (`conchars` in `gfx.wad`, or classic
 the pack's cache, `pictures/enhanced/conchars.png` first, which wins, so an enhanced font is what a
 video shows), else the engine's charset, a whole number of screen pixels to a font pixel (8 px a
 line at 360 lines, 24 at 1080). The status bar is drawn in the packs' pictures when they have them
-(enhanced when `ce_pictures` is on and the cache has them), as in the window.
+(enhanced when `scr_upscale` is on and the cache has them), as in the window.
 
 **The messages.** Under the words go the notify lines the recorded player read, as the classic
 client showed them: the pickups, the deaths, the server's words and the chat (`say` and
@@ -709,7 +709,7 @@ and centre message.
 **video.cfg.** A video is drawn in the newer look whatever the player plays with
 (`client/video_cfg.hpp`). After the usual startup (`default.cfg`, `config.cfg`, `autoexec.cfg`,
 the `+` lines), `-demovideo` resets `r_look` (modern), the look's other `r_` cvars and every
-`ce_` switch to the engine's defaults, then reads the player's own `video.cfg` from the game
+classic-enhance switch to the engine's defaults, then reads the player's own `video.cfg` from the game
 folder (`<basedir>/<game>/video.cfg`), or else the current folder, then runs the `+` lines again,
 and the flags `--resolution`, `--fps` and `--codec` win over the cvars a video.cfg sets:
 
@@ -725,8 +725,8 @@ and the flags `--resolution`, `--fps` and `--codec` win over the cvars a video.c
 ```
 // ~/Games/classic/id1/video.cfg: 1440p at 60, more bloom, the map's own sky
 demo_video_size 1440p
-r_bloom 0.45
-ce_skies 0
+r_bloom_strength 0.45
+r_skies 0
 ```
 
 **A clip.** `--from=m:ss --to=m:ss` cuts the part between two times on the play bar's clock (the
@@ -814,13 +814,13 @@ server's frames go on under it). Its pages are Quake's:
 | OPTIONS | CUSTOMIZE CONTROLS, GO TO CONSOLE, RESET TO DEFAULTS, SCREEN SIZE, BRIGHTNESS (`gamma`), MOUSE SPEED (`sensitivity`), MUSIC VOLUME, SOUND VOLUME, INVERT MOUSE (`m_invert`), LOOKSPRING, LOOKSTRAFE, VIDEO OPTIONS, CLASSIC ENHANCED |
 | CUSTOMIZE CONTROLS | ATTACK, MOVE FORWARD, MOVE BACK, STEP LEFT, STEP RIGHT, JUMP, WALK / RUN (`+speed`), SIDESTEP (`+strafe`), TURN LEFT, TURN RIGHT, NEXT WEAPON: each the keys bound to it; ENTER, then the key (BACKSPACE clears, ESCAPE leaves it, a third key replaces both) |
 | VIDEO | WORLD LOOK (`r_look`), HUD (`hud_style`), MENU LOOK (`menu_look`), FULLSCREEN, HELD WEAPON |
-| HELD WEAPON | SHOW WEAPON (`r_viewmodel`), HANDS AND ARMS, CENTRED, SWAY (`r_viewmodel_sway`), MUZZLE FIRE (`ce_muzzles`), SPENT SHELLS (`ce_shells`) |
+| HELD WEAPON | SHOW WEAPON (`r_viewmodel`), HANDS AND ARMS, CENTRED, SWAY (`r_viewmodel_sway`), MUZZLE FIRE (`r_muzzleflash_smoke`), SPENT SHELLS (`r_shells`) |
 | CLASSIC ENHANCED | LOAD GAME (the desktop's folder chooser: your install), ENHANCE (the loaded game's enhancing, stage by stage), TEXTURES AND MODELS, LIGHT AND SHADOW, WATER, LAVA AND SKY, FIRE AND WIND, WEATHER |
-| TEXTURES AND MODELS | `ce_textures`, `ce_relief`, `ce_parallax`, `ce_models`, `ce_smooth`, `ce_pictures`, `ce_weapons` |
-| LIGHT AND SHADOW | `ce_rebake`, `ce_shadows`, `ce_ao`, `ce_ao_strength`, `ce_flicker`, `ce_reflections`, `ce_reflections_strength`, `r_fx_lights`, `r_fx_glow`, `ce_bloom`, `r_bloom` |
-| WATER, LAVA AND SKY | `ce_water`, `ce_lava`, `r_lava_glow`, `ce_slime`, `r_slime_glow`, `ce_teleports`, `ce_warps`, `r_arrival`, `ce_respawns`, `ce_skies`, `ce_clouds` |
-| FIRE AND WIND | `ce_flames`, `ce_bonfires`, `ce_wind` |
-| WEATHER | `sv_weather`, `sv_rain` (snow, sleet, rain), `sv_precip`, `sv_wind`, `r_lightning`, `r_snowcover`, `r_wet`, `ce_fog` |
+| TEXTURES AND MODELS | `r_textures_upscale`, `r_relief`, `r_parallax`, `r_models_upscale`, `r_models_smooth`, `scr_upscale`, `r_viewmodel_light` |
+| LIGHT AND SHADOW | `r_rebake`, `r_shadows_live`, `r_ao`, `r_ao_strength`, `r_flicker`, `r_reflections`, `r_reflections_strength`, `r_fx_lights`, `r_fx_glow`, `r_bloom`, `r_bloom_strength` |
+| WATER, LAVA AND SKY | `r_water`, `r_lava`, `r_lava_glow`, `r_slime`, `r_slime_glow`, `r_teleports`, `r_warps`, `r_arrival`, `r_respawns`, `r_skies`, `r_clouds` |
+| FIRE AND WIND | `r_flames`, `r_bonfires`, `r_wind` |
+| WEATHER | `sv_weather`, `sv_rain` (snow, sleet, rain), `sv_precip`, `sv_wind`, `r_lightning`, `r_snowcover`, `r_wet`, `r_fog` |
 | HELP | no row: the free episode's end shows it (in the classic look, the pack's help pages) |
 | QUIT | YES (`quit`), NO |
 
@@ -833,10 +833,10 @@ server's frames go on under it). Its pages are Quake's:
   console has it (`connect`, `volume`, `maxclients` ...). Dimmed today: JOIN A GAME and MAX
   PLAYERS (network play), MUSIC VOLUME and SOUND VOLUME (the window plays no sound yet).
 - **CLASSIC ENHANCED is the modern picture's page**: only what a player will want to change, a
-  page a subject; every other `ce_`, `r_` and `sv_` setting stays the console's (`cvarlist ce_`).
-  A switch the window does not draw yet (`ce_decals` ...) is left off the pages until it does;
-  `ce_acoustics` (the room's echo) is the console's. `ce_textures`, `ce_models`, `ce_rebake`,
-  `ce_bloom` and `r_bloom` are read when the world is made, so the window makes it again when the menu closes.
+  page a subject; every other `r_`, `s_` and `sv_` setting stays the console's (`cvarlist r_`).
+  A switch the window does not draw yet (`r_decals` ...) is left off the pages until it does;
+  `s_acoustics` (the room's echo) is the console's. `r_textures_upscale`, `r_models_upscale`, `r_rebake`,
+  `r_bloom` and `r_bloom_strength` are read when the world is made, so the window makes it again when the menu closes.
 - **The settings are kept**: every archived cvar and bind goes to `<game folder>/settings/config.cfg`
   when the menu closes and when the game quits, and is read back at the next start.
 - **Two looks** (`menu_look`): with `auto` (the default) the menu is drawn in the pack's own
@@ -1366,7 +1366,7 @@ step lands with its test and its lab. The source of any GPL program is read only
 8. **Classic-enhance on it**: every stage of `plugins/classicenhance` run on the row, each
    stage's count checked against the packs (a stage that reports zero is a gap, not a pass: the
    Quake II's textures were outside its maps, its models all shared one file name, its palette was
-   a picture). Then the window draws every stage's output under the same `ce_` switches.
+   a picture). Then the window draws every stage's output under the same classic-enhance switches.
 9. **Its rules** (Quake II's in `server/q2_*.hpp`: items, combat, the map's movers and
    targets, monsters, the campaign, the help screens), as C++ on the rules runner, never QC of our
    own; played by bots with a golden digest. Labs as `se-q2-fight` and `se-q2-coop`.
@@ -1715,14 +1715,14 @@ every pass, and judged by captioned screenshots:
   pack's shot models named in classic-enhance's replacement table (`missile.<kind>`), or a model's
   tracer bits, are drawn by `client/world_fx.cpp`'s `monster_missiles`. The classic look lays the
   classic tracer specks (green, orange or purple either side of the line, the lava ball the
-  rocket's trail) and the spit's coloured splash (codes 7 and 8). Under `ce_monsters` in the modern
+  rocket's trail) and the spit's coloured splash (codes 7 and 8). Under `r_missiles` in the modern
   look: the flier's acid drips and glows green and splashes off the wall, the knight's fire bolt
   streams flame and embers and bursts, the caster's ball is a knot of violet light with motes
   spiralling off it, the boss's lava ball burns, smokes and drips molten drops, the enforcer's
   laser is a red streak that lights the walls and sparks where it ends, a zombie's flesh drips dark
   drops; each shot carries a bright head and its light. Lab `se-monster-fx`.
 - **Effects, enhanced** (`games/shooters_edge/app/weapon_fx.hpp`, the modern look, each behind
-  its `ce_` switch: `ce_muzzles`, `ce_explosions`, `ce_trails`, `ce_hits`, `ce_beams`): a
+  its classic-enhance switch: `r_muzzleflash_smoke`, `r_explosions`, `r_trails`, `r_hits`, `r_beams`): a
   LAYERED fireball of the engine's (`render/explosion.hpp`: the main ball, then three smaller
   billows born round it a few hundredths of a second later, a dome when it goes off against a
   surface), the classic's ember ball kept as glowing embers that cool from yellow to a dull red,
@@ -1740,7 +1740,7 @@ every pass, and judged by captioned screenshots:
   day and in a dark room at night, rooted on the gun's own muzzle, and the brightest light in the
   room along it and where it lands (`bolt_lights`, boosted over `r_fx_lights`' share). While it fires, the same bolt crackles
   across the gun's two prongs (`prong_arc_look`, between the ends `find_arc` reads off the pack's
-  own arc), in place of the file's flash. Under `ce_decals` the weapons leave
+  own arc), in place of the file's flash. Under `r_decals` the weapons leave
   their MARKS (`client/world_fx.hpp`): engine/detail's decals pressed onto the map's own faces, a
   scorch where a blast went off against a surface (its embers glowing for a second and a half), a
   bullet hole where each pellet hit a face (a classic program's one message for a shot spread over
@@ -1766,7 +1766,7 @@ every pass, and judged by captioned screenshots:
   real-time lights with shadows, our sky and liquids, bloom). In the window
   (`client/world_extras.hpp`) the modern look also draws the water, the lava and the slime as
   real liquids, the torches' burning gas and the weather through the open sky, and the map's
-  textures come from classic-enhance's cache when the pack was enhanced, each behind its `ce_`
+  textures come from classic-enhance's cache when the pack was enhanced, each behind its
   switch. A mission pack is enhanced laid over its base game (`ge tool classicenhance -- run
   <install>/hipnotic` finds `id1` beside it): its cache is keyed by the base game's packs then the
   pack's, the key the window reads with the pack mounted (`content_cache`), falling back to the
@@ -1775,7 +1775,7 @@ every pass, and judged by captioned screenshots:
   both looks, for private pictures only. The `se-world` lab pictures every named view in both. The player sets the picture with
   cvars: `r_look` (classic or modern), and for the modern look `r_fx_lights` (the light the
   effects throw, default 0.2 of the classic's), `r_fx_glow` (a spark's glow, default 0.15) and
-  `r_bloom` (default 0.3), `r_lava_glow` (the lava's light on the walls round it, default 0.2)
+  `r_bloom_strength` (default 0.3), `r_lava_glow` (the lava's light on the walls round it, default 0.2)
   and `r_slime_glow` (the slime's faint green light, default 1); the modern's exposure and bloom
   wash a room out at the classic's strengths, so its defaults turn them down. The classic keeps
   its own, with the pools' light baked in its lightmaps. The lab takes the same cvars:

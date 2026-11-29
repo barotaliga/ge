@@ -66,11 +66,11 @@ spent shells' bounce and the surfaces their landings are heard on).
 | `classicenhance/sound.hpp/.cpp` | The sound enhancer: `read_wav`, `write_wav` (the loop start in a `cue ` chunk), `reduce_noise`, `extend_band`, `enhance_sound` |
 | `classicenhance/models.hpp/.cpp` | The models stage: `enhance_models` (every model as glTF with enhanced skins, sprites' frames as PNGs, the index and `replaced.txt`), `drop_glowing` |
 | `classicenhance/replace.hpp` | `kReplacements`: the pack files the engine draws its own effect in place of (file, effect id, keep the glowing parts, why) |
-| `classicenhance/pictures.hpp/.cpp` | The pictures stage: `pack_pictures` (the wad's pictures and font sheet, the `gfx/` pictures; the palette and colour map left out), `picture_rgba` (index 255 see-through, index 0 in the font sheet), `enhance_picture` (upscaled by the textures' upscaler, the see-through texels kept: colours bled out, edge-padded, the font a cell at a time, the mask filtered apart); read back by `cached_picture` under `ce_pictures` |
+| `classicenhance/pictures.hpp/.cpp` | The pictures stage: `pack_pictures` (the wad's pictures and font sheet, the `gfx/` pictures; the palette and colour map left out), `picture_rgba` (index 255 see-through, index 0 in the font sheet), `enhance_picture` (upscaled by the textures' upscaler, the see-through texels kept: colours bled out, edge-padded, the font a cell at a time, the mask filtered apart); read back by `cached_picture` under `scr_upscale` |
 | `classicenhance/pipeline.hpp/.cpp` | `run_pipeline`: the stages pack → textures → lightmaps → sounds → models → pictures, each skipped when its recorded key is current; `pack_textures` |
 | `classicenhance/weapons.hpp/.cpp` | The held weapons (M48b): `held_from_morph` (the eye frame into the held frame, wound back out, the fullbright skin texels as glow), `classic_weapon_row`, `probe_under` (the lightmap under the player, 128 = 1), `muzzle_flash_light`, `flame_lights`, `pack_weapons`, `classic_fire_of` and `classic_fire_frame` (each weapon's muzzle-fire look and rate, the firing frames); the labs `classic-weapons` and `classic-weapons-fire` (GPU) |
-| `classicenhance/cached.hpp/.cpp` | The cache read back by a game: `find_cache`, `cached_texture` (the albedo, glow in alpha), `cached_surface` (normal x, y, height and roughness in one texel, for the BSP scene's surface atlas: `ce_relief`, `ce_parallax`), `cached_skins`, `cached_picture`, `cached_rebake`, `cached_sound` (a sound's WAV, played in place of the pack's under `ce_sounds`) |
-| `classicenhance/shells.hpp/.cpp` | The spent cases (`ce_shells`): the hull, brass and heavy brass; each one's bounce (`engine/detail/debris.hpp`'s shapes), its model coloured from the game's palette (`casing_model`), its landing sound by the surface's class (`casing_sound`, named `ce/shell/<case>/<class>/<variant>`); which gun throws which is each game's |
+| `classicenhance/cached.hpp/.cpp` | The cache read back by a game: `find_cache`, `cached_texture` (the albedo, glow in alpha), `cached_surface` (normal x, y, height and roughness in one texel, for the BSP scene's surface atlas: `r_relief`, `r_parallax`), `cached_skins`, `cached_picture`, `cached_rebake`, `cached_sound` (a sound's WAV, played in place of the pack's under `s_upscale`) |
+| `classicenhance/shells.hpp/.cpp` | The spent cases (`r_shells`): the hull, brass and heavy brass; each one's bounce (`engine/detail/debris.hpp`'s shapes), its model coloured from the game's palette (`casing_model`), its landing sound by the surface's class (`casing_sound`, named `ce/shell/<case>/<class>/<variant>`); which gun throws which is each game's |
 | `classicenhance/tool/main.cpp` | The `classicenhance` executable (`verify`, `run`, `status`), one JSON object an answer |
 
 Beside it in the engine: `engine/vfs/zip.hpp` (the zip reader, also the `.pk3` container),
@@ -97,7 +97,7 @@ into the tree); in this repository's container fetch them into the scratchpad an
 
 In Shooter's Edge the player runs none of this: OPTIONS ▸ CLASSIC ENHANCED ▸ LOAD GAME (or
 `basedir <folder>`) opens their install and runs the pipeline on it in the background at once
-(`ce_auto`), the game mounting only the menu's enhancing page (`games/shooters_edge/menu/
+(`fs_enhance_auto`), the game mounting only the menu's enhancing page (`games/shooters_edge/menu/
 game_menu.hpp`, `client/game_folder.hpp`). The window's run upscales by the trained network on the CPU when the cache already holds the
 published weights (the tool fetched them: `open_cached_upscaler`, `RunOptions::cached_network`,
 TRAINED UPSCALER on), else by the kernel; it never fetches. The tool's default is the network.
@@ -146,5 +146,5 @@ work's (rows M40a and M40b); this plugin only wires them to the cache. `light_ma
 and a light drawn live agree) and no sun or sky (the game draws both live, at the map's hour), and
 writes `write_rebaked`'s bytes (GERB version 2: irradiance, direction and the bounce alone). The
 stage's key carries its `LightmapOptions` and the textures stage's key, so new textures rebake.
-The game reads the file with `cached_rebake` (`ce_rebake`), and the modern look adds only its
+The game reads the file with `cached_rebake` (`r_rebake`), and the modern look adds only its
 bounce under the live lights (`bsp_draw.hpp`'s `rebake_bounce`).

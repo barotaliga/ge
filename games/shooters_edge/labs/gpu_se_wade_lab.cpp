@@ -9,11 +9,11 @@
 //   PRIVATE pictures only; either game's folder, its pools found by the map's own cells): the
 //   window (client/world_draw.hpp, the modern look) draws a player walking through the map's lava
 //   pool and its slime pool and stopping, as it draws another player, from over the bank: pictures
-//   at `--moments` with ce_wade 0 (the still surface) and 1, the same moments, an animated film of
+//   at `--moments` with r_wade 0 (the still surface) and 1, the same moments, an animated film of
 //   each, and the liquid pass's GPU time with the wading off and on (`--frames` each).
 //
 // ge:summary Lab: a player wading through lava and slime on real maps; the furrow, bow and rings
-// ge:keywords lab se-wade wade wading lava slime viscosity furrow bow rings crust-torn ce_wade
+// ge:keywords lab se-wade wade wading lava slime viscosity furrow bow rings crust-torn r_wade
 // ge:skill render shooter labs
 // ge:test tests/render_liquid_wade_test.cpp
 #include <algorithm>
@@ -499,7 +499,7 @@ void run_pool(gl::Lab& lab, const cl::SearchPath& files, const std::string& map_
   // Each run from the same start: the light settled, then the walk, the pictures at the moments.
   auto run = [&](bool on, std::vector<gl::Picture>* shots, std::vector<gl::Picture>* film,
                  cl::PassTimes* times) {
-    con.execute(on ? "ce_wade 1" : "ce_wade 0");
+    con.execute(on ? "r_wade 1" : "r_wade 0");
     t = 10;
     fx.models.clear();
     for (int i = 0; i < 20; i++) draw(nullptr);  // a jump back clears the tracks; the light settles
@@ -529,15 +529,15 @@ void run_pool(gl::Lab& lab, const cl::SearchPath& files, const std::string& map_
                gl::Det::measured);
     const std::string where = std::string(name).append(" on ").append(map_name);
     lab.shot({std::string(name) + "-" + std::to_string(k) + "-still",
-              std::string(where).append(", ce_wade 0: ").append(when),
+              std::string(where).append(", r_wade 0: ").append(when),
               std::string("A player walking waist deep through the ")
                   .append(name)
-                  .append(" at 3 m/s, then standing; ce_wade 0, the surface still round him."),
+                  .append(" at 3 m/s, then standing; r_wade 0, the surface still round him."),
               "the surface as if nobody were in it", inputs},
              still[k], gl::Det::measured);
     lab.shot({std::string(name) + "-" + std::to_string(k) + "-waded",
-              std::string(where).append(", ce_wade 1: ").append(when),
-              std::string("The same moment with ce_wade 1: the furrow behind him, the bow ahead, "
+              std::string(where).append(", r_wade 1: ").append(when),
+              std::string("The same moment with r_wade 1: the furrow behind him, the bow ahead, "
                           "the rings (changes ")
                   .append(fixed(share * 100, 1))
                   .append("% of the picture)."),
@@ -558,7 +558,7 @@ void run_pool(gl::Lab& lab, const cl::SearchPath& files, const std::string& map_
             std::min(255, 4 * std::abs(int(waded[k].rgba[i + c]) - int(still[k].rgba[i + c]))));
     lab.shot({std::string(name) + "-difference",
               std::string(name) + " on " + map_name + ": what the wading changed",
-              "The difference between ce_wade 1 and 0 at the middle moment, four times over: "
+              "The difference between r_wade 1 and 0 at the middle moment, four times over: "
               "every pixel the furrow, the bow and the rings moved.",
               "a track behind the body, rings round it; black elsewhere", inputs},
              d, gl::Det::measured);
@@ -579,7 +579,7 @@ void run_pool(gl::Lab& lab, const cl::SearchPath& files, const std::string& map_
 
 // A BALL OF LAVA hurled out of a map's fire spout (its first `misc_fireball`: straight up at its
 // `speed`, 1000 units a second when it has none, under the classic gravity of 800) and falling
-// back: drawn with ce_wade off and on at moments round its leaving and its coming down.
+// back: drawn with r_wade off and on at moments round its leaving and its coming down.
 void run_fireball(gl::Lab& lab, const cl::SearchPath& files, const std::string& map_name,
                   std::vector<Cost>& costs) {
   std::string error;
@@ -712,7 +712,7 @@ void run_fireball(gl::Lab& lab, const cl::SearchPath& files, const std::string& 
   const int frames = static_cast<int>(total_s / kDt);
   auto run = [&](bool on, std::vector<gl::Picture>* shots, std::vector<gl::Picture>* film,
                  cl::PassTimes* times) {
-    con.execute(on ? "ce_wade 1" : "ce_wade 0");
+    con.execute(on ? "r_wade 1" : "r_wade 0");
     t = 10;
     fx.models.clear();
     for (int i = 0; i < 20; i++) draw(nullptr);
@@ -737,13 +737,13 @@ void run_fireball(gl::Lab& lab, const cl::SearchPath& files, const std::string& 
     const double share = changed_share(still[k], hit[k]);
     lab.metric("fireball.changed-share." + std::to_string(k), share, "ratio", gl::Det::measured);
     lab.shot({"fireball-" + std::to_string(k) + "-still",
-              std::string("fireball on ").append(map_name).append(", ce_wade 0: ").append(when),
-              "A ball of lava hurled out of the fire spout and falling back; ce_wade 0.",
+              std::string("fireball on ").append(map_name).append(", r_wade 0: ").append(when),
+              "A ball of lava hurled out of the fire spout and falling back; r_wade 0.",
               "the lava still where the ball leaves and lands", inputs},
              still[k], gl::Det::measured);
     lab.shot({"fireball-" + std::to_string(k) + "-plunged",
-              std::string("fireball on ").append(map_name).append(", ce_wade 1: ").append(when),
-              std::string("The same moment with ce_wade 1 (changes ")
+              std::string("fireball on ").append(map_name).append(", r_wade 1: ").append(when),
+              std::string("The same moment with r_wade 1 (changes ")
                   .append(fixed(share * 100, 1))
                   .append("% of the picture)."),
               k < 2 ? "a mound heaved where it left, slow broad rings running out"
@@ -761,7 +761,7 @@ void run_fireball(gl::Lab& lab, const cl::SearchPath& files, const std::string& 
               std::min(255, 4 * std::abs(int(hit[k].rgba[i + c]) - int(still[k].rgba[i + c]))));
       lab.shot({"fireball-difference-" + std::to_string(k),
                 "fireball on " + map_name + ": what the plunge changed, " + moments[k].second,
-                "The difference between ce_wade 1 and 0, four times over.",
+                "The difference between r_wade 1 and 0, four times over.",
                 "rings round where it left or landed; black elsewhere", inputs},
                d, gl::Det::measured);
     }

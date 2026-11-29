@@ -134,24 +134,24 @@ lights, shadows), the world (round arches, bevels, decals), the liquids and the
 sky (water, lava, slime, teleporters, skies), the effects (fire, bonfires, muzzle fire, explosions,
 flares, bubbles, lightning beams), the air (fog, low clouds, wind, weather), the picture (reflections,
 bloom), the models (enhanced skins, smooth shading, rounded models, lit weapons) and the sound
-(enhanced sounds, room acoustics). Each is a cvar `ce_<id>` (`bind_switches`: boolean, saved with
-the player's settings), so the console and a config set it as the menu does (`ce_decals 0`); the
+(enhanced sounds, room acoustics). Each is a cvar named in the picture's or the sound's own pattern, `r_decals`, `r_textures_upscale`, `s_upscale` (`bind_switches`: boolean, saved with
+the player's settings), so the console and a config set it as the menu does (`r_decals 0`); the
 menu's `switches` pages hold a toggle a switch, a page a group, with every switch of the group on
 or off together and the defaults. Most switches change only what is drawn and played, read by
 whatever draws or plays the thing; two change the cache (`apply_bakes`: the trained upscaler off
-leaves the kernel, rounding on rounds the models) and want ENHANCE again. `ce_skies` is read by
+leaves the kernel, rounding on rounds the models) and want ENHANCE again. `r_skies` is read by
 the modern look (`brush/app/bsp_draw.hpp`'s `pack_sky`): on, the sky faces show our sky, its
 clouds and its night; off, the pack's own two scrolling layers under the modern look's lights.
-`ce_bonfires` burns the braziers (a map's large flames on the floor) as bonfires throwing sparks
+`r_bonfires` burns the braziers (a map's large flames on the floor) as bonfires throwing sparks
 into the wind and the lanterns' caged flames bigger (`brush/app/bsp_flames.hpp`, M41l); off,
 they burn at the pack's flame sizes. The wall torches are torches either way.
-`ce_relief` and `ce_parallax` light the enhanced textures with their maps under the modern look
+`r_relief` and `r_parallax` light the enhanced textures with their maps under the modern look
 (`brush/app/bsp_draw.hpp`'s `relief`, `specular` and `parallax`; the game reads the maps beside
-each albedo with `cached.hpp`'s `cached_surface` into the scene's surface atlas). `ce_relief` puts
+each albedo with `cached.hpp`'s `cached_surface` into the scene's surface atlas). `r_relief` puts
 each texel's normal under every light (the torches, the lamps, the sun and the sky) and gives each
 lamp and torch a highlight by the texel's roughness (GGX, widened for a near flame and dimmed at
 glancing angles: the metal shines, the stone barely); off, flat
-faces. `ce_parallax` marches the eye's ray into the height map (parallax occlusion, 3 cm deep from
+faces. `r_parallax` marches the eye's ray into the height map (parallax occlusion, 3 cm deep from
 the top to the deepest, within 10 m of the eye and faded out before it), so mortar and cracks sink
 into the wall and shift as the player moves, and shades the crevices on the room's light; off, the
 bumps lie flat. Neither changes the cache.
@@ -159,7 +159,7 @@ Under a lava's or a slime's level the modern look draws the liquid round the eye
 (`render/liquid.hpp`, seen from below, with a least view of 3 m) and leaves out the screen's flat
 tint for it.
 
-`ce_rebake` reads the map's rebake from the cache (`cached.hpp`'s `cached_rebake`, for a map of the
+`r_rebake` reads the map's rebake from the cache (`cached.hpp`'s `cached_rebake`, for a map of the
 same vertices only) and, under the modern look, adds the light bounced round the rooms from it
 (`brush/app/bsp_draw.hpp`'s `rebake_bounce`) in place of the stand-in the look otherwise uses (a
 share, `r_bounce`, of the pack's own lightmaps). The bake leaves out the sun and the open sky,
@@ -318,11 +318,11 @@ The `pictures` stage writes the pack's 2D art twice: the status bar, its digits 
 the portraits, the weapon, key and powerup icons, the 128x128 font sheet, and the menus' pictures.
 
 - **As it is**, under `pictures/`: unscaled, for a HUD that draws them at a whole number of screen
-  pixels a pixel, sampled nearest (`ce_pictures 0`). Index 255 is see-through in a picture and
+  pixels a pixel, sampled nearest (`scr_upscale 0`). Index 255 is see-through in a picture and
   index 0 in the font sheet.
 - **Enhanced**, under `pictures/enhanced/` (`enhance_picture`, `plugins/classicenhance/pictures.hpp`):
   upscaled at the textures' scale (4) by the textures' upscaler (the trained network under
-  `ce_upscaler`, else the edge-aware kernel; `upscale_albedo` in `texture.hpp`). Before the
+  `r_upscaler`, else the edge-aware kernel; `upscale_albedo` in `texture.hpp`). Before the
   upscale the opaque texels' colours are spread into the see-through ones round them, so the
   see-through index's colour never bleeds into an edge, and the picture is padded by its own edge
   texels, so it is not read as a tile that wraps; the font sheet is done a glyph cell at a time, so
@@ -331,7 +331,7 @@ the portraits, the weapon, key and powerup icons, the 128x128 font sheet, and th
   becomes a smooth edge, and the edge is about a pixel and a quarter soft.
 
 Shooter's Edge's window reads them by their names (`cached_picture` in `cached.hpp`) when
-`ce_pictures` is on (the default): its classic status bar, the counts and the crosshair in the
+`scr_upscale` is on (the default): its classic status bar, the counts and the crosshair in the
 glyph sheet, the classic menu's plaque, titles, strips, cursor, help pages and text box, the
 glyph text of the menu pages, the intermission and the scoreboard all come from four times the
 pixels, drawn at their classic sizes and filtered (`client/classic_pictures.hpp`). A picture the

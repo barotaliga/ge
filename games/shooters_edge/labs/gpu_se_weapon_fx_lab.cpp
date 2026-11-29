@@ -698,7 +698,7 @@ void run(gl::Lab& lab) {
                "vertices");
     lab.metric(std::string(kLooks[k]) + ".wounds", static_cast<double>(fx_state[k].wounds.size()),
                "count");
-    // The most spent shells lying or flying at once (ce_shells): a case rests, then fades, so
+    // The most spent shells lying or flying at once (r_shells): a case rests, then fades, so
     // the count at the end can be nought though the pictures show them. Measured.
     lab.metric(std::string(kLooks[k]) + ".cases", static_cast<double>(cases_most[k]), "count",
                gl::Det::measured);

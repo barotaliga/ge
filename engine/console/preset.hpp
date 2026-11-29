@@ -12,7 +12,7 @@
 //   `<name>` alone answers the level the cvars make, or that they make none and which rows keep
 //   the nearest level away.
 // - THE TABLE IS DATA, read as a grid: a row's values are one string of words, level 0 first
-//   (`{"ce_ao", "0 0 0 0 0 0 1 1 1 1 1"}`), so a level is a column and a rename of a cvar is one
+//   (`{"r_ao", "0 0 0 0 0 0 1 1 1 1 1"}`), so a level is a column and a rename of a cvar is one
 //   word in one place. `check_preset` holds a table to a console: every row's cvar registered,
 //   every row a word for each level, every value one the cvar keeps as written.
 //

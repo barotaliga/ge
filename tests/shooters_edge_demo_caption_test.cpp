@@ -173,19 +173,19 @@ TEST(video_cfg_puts_back_the_newer_look_then_reads_the_players_file_then_the_com
   CHECK(video.size == "1080p" && video.fps == 60 && video.text && video.hud);
 
   // The player's config for play: the classic look, the decals and the flames off.
-  con.execute("r_look classic\nce_decals 0\nce_flames 0\n");
+  con.execute("r_look classic\nr_decals 0\nr_flames 0\n");
   CHECK(look == "classic" && !ce.decals && !ce.flames);
 
   const std::string defaults = cl::video_defaults(con.cvars());
   CHECK(defaults.find("reset r_look\n") != std::string::npos);
-  CHECK(defaults.find("reset ce_decals\n") != std::string::npos);
-  CHECK(defaults.find("reset r_bloom") == std::string::npos);  // not registered here
+  CHECK(defaults.find("reset r_decals\n") != std::string::npos);
+  CHECK(defaults.find("reset r_bloom_strength") == std::string::npos);  // not registered here
 
   const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_video_cfg_test";
   std::filesystem::create_directories(dir);
   {
     std::ofstream f(dir / "video.cfg");
-    f << "demo_video_fps 30\ndemo_video_size 720p\nce_flames 0\n";
+    f << "demo_video_fps 30\ndemo_video_size 720p\nr_flames 0\n";
   }
   const std::filesystem::path read =
       cl::apply_video_cfg(con, {std::filesystem::path(), dir}, {"+demo_video_text", "0"});

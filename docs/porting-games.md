@@ -41,7 +41,7 @@ Dependencies run down only: shell → game module → plugins → engine.
 | --- | --- | --- | --- |
 | **Engine** | `engine/` | Any genre: the picture, sound, input, the window, files and packs (`vfs`), the network, the dedicated server and lobby, the console, saves, replays, mods, labs, `ge`. The sky, clouds, weather and wind. The live map's drawing (`engine/overview`; a game brings only an adapter, `docs/shooters-edge.md` § the checklist, step 13) | `r_`, `s_`, `vid_`, `in_`, `m_`, `net_`, `con_`, `scr_`, the sky's and weather's cvars |
 | **Shooter plugin** | `plugins/shooter/` (with the readers `plugins/brush`, `plugins/morph`, the VMs `plugins/progs`) | What every shooter shares: the move, the loop, the protocol family, the content layer (search path, open calls), weapons and projectiles as mechanisms, the HUD's parts, demos and recording, the scoreboard, match state, movers (doors, lifts, trains), item roles; the bots any shooter links are `plugins/shooterbots` beside it | The move and loop (`sv_`, `pm_`, `plugins/shooter/settings.hpp`), the shared HUD, demo and view settings |
-| **Classic enhance** | `plugins/classicenhance/` | Better looks and sound for the player's own packs | One `ce_` switch per effect (`switches.hpp`); every effect can be turned off |
+| **Classic enhance** | `plugins/classicenhance/` | Better looks and sound for the player's own packs | One classic-enhance switch per effect (`switches.hpp`); every effect can be turned off |
 | **Game module** | Each classic game's own files: its profile row, adapter, rules, poses, bar, demo and net files (Quake II's are the `q2_*` files under `games/shooters_edge/`) | That game's rules, items, weapons' numbers, monsters, file formats as the game reads them, protocol version, demo format, menus' art | Settings only that game has, registered by its module |
 | **Shell** | `games/shooters_edge/` | The menus, the game picker and pack loading, the server browser, remix | The shell's own (`hud_style`, the menus) |
 
@@ -51,7 +51,7 @@ Ask in order, and stop at the first yes:
 
 1. Would a game of another genre want it, meaning the same thing? **Engine.**
 2. Does every shooter want it, meaning the same thing in each? **Shooter plugin.**
-3. Is it an upgrade over how the original looked or sounded? **Classic enhance**, as a `ce_` switch.
+3. Is it an upgrade over how the original looked or sounded? **Classic enhance**, as a classic-enhance switch.
 4. Otherwise it is **the game's module**.
 
 The prefix follows the subject, not the layer (`docs/console.md` § Names). A demo command

@@ -38,7 +38,7 @@
 // ge:summary Wading through lava and slime: the furrow, the bow, the rings, viscosity as a knob
 // ge:keywords render liquid wade wading wake furrow trough bow rings ripples viscosity viscous
 // ge:keywords lava slime crust-torn scum-parted wade_liquids wade_waves wade_height wade_look
-// ge:keywords liquid_wader liquid_wading stamps track body-in-liquid ce_wade
+// ge:keywords liquid_wader liquid_wading stamps track body-in-liquid r_wade
 // ge:skill render water
 // ge:test tests/render_liquid_wade_test.cpp
 #pragma once

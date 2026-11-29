@@ -112,14 +112,15 @@ std::span<const ge::brush::app::PointLight> world_lights(const WorldDraw& w);
 std::vector<ge::render::Particle> world_particles(ge::gpu::Device& device, const WorldDraw& w);
 // With `own` the frame's sky is the view's as the caller dressed it (the title's), not the map's.
 void own_sky(WorldDraw& w, bool own);
-// The synth every world drawn gives its listener's room to (ce_acoustics; client/room_ear.hpp);
+// The synth every world drawn gives its listener's room to (s_acoustics; client/room_ear.hpp);
 // null (the default) hears none.
 void hear_worlds_on(ge::audio::Synth* synth, const UnderEar* under = nullptr);
 // With `on` the level is seen from above (the live map's fly-down, engine/overview/fly.hpp): the
 // ceilings and the sky faces over the rooms left out so the floors show, every leaf drawn.
 void from_above(WorldDraw& w, bool on);
-// Whether a setting read only when the world is made changed since it was made (`ce_textures`,
-// `ce_models`, `ce_rebake`, `ce_bloom`, `r_bloom`): the window makes it again (the menu closed).
+// Whether a setting read only when the world is made changed since it was made
+// (`r_textures_upscale`, `r_models_upscale`, `r_rebake`, `r_bloom`, `r_bloom_strength`): the window
+// makes it again (the menu closed).
 bool world_stale(const WorldDraw& w);
 
 // One frame of `dt` s from `view` (its eye and look set; the sky is the map's own) with this

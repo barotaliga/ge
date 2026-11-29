@@ -6,7 +6,7 @@
 // player WARPING (client/warps.hpp, client/world_fx.hpp, labs/warp_film.hpp): blown in as ash
 // from ahead of him at three moments, then crumbling into ash the wind takes at three; and the
 // player with a rocket's glow beside him (the dynamic lights on the models). The armour and the
-// weapon also COMING BACK (ce_respawns): taken, then their last half second as a blue hologram
+// weapon also COMING BACK (r_respawns): taken, then their last half second as a blue hologram
 // filling in to solid.
 //
 // With `--pak` (a pack holding the map, its models and `gfx/palette.lmp`) it is the pack's own
@@ -19,7 +19,7 @@
 // ge:summary Lab: the window's models on a map (armour, health, ammo, weapons, flames), both looks
 // ge:keywords lab se-models world-models items armour health ammo weapons flames torches statics
 // ge:keywords classic modern r_look pak warp spawn-effect teleport-effect dust ash iqm
-// ge:keywords skeletal-model respawn-hologram ce_respawns item-respawn
+// ge:keywords skeletal-model respawn-hologram r_respawns item-respawn
 // ge:skill shooter render labs
 #include <algorithm>
 #include <bit>
@@ -157,12 +157,12 @@ constexpr Subject kSubjects[] = {
     {"globe", "A GLOBE LAMP",
      "A globe lamp where the map hangs one: the pack's flare sprite in the classic look; in the "
      "enhanced look the engine's flare in its place (classic-enhance's replacement table, "
-     "ce_flares), a soft added glow, its light the map's own.",
+     "r_flares), a soft added glow, its light the map's own.",
      "the classic's flat sprite beside a round warm glow fading to nothing, no square edge"},
     {"bubbles", "BUBBLES UNDER WATER",
      "Air bubbles rising from a water's floor (the campaign's air_bubbles: pass "
      "--progs=campaign): the pack's bubble sprite in the classic "
-     "look; in the enhanced look the engine's bubbles in its place (ce_bubbles), each a clear "
+     "look; in the enhanced look the engine's bubbles in its place (r_bubbles), each a clear "
      "ball wobbling off its path as it rises.",
      "the classic's flat sprite beside small clear balls with a bright rim and a highlight"},
     {"quad", "THE QUAD DAMAGE",
@@ -402,7 +402,7 @@ void run(gl::Lab& lab) {
                 "and 550 ms: ash blown in from ahead of him, each flake landing where his body "
                 "appears, his face and head first, the band at the cut grey as ash. Below, leaving "
                 "(a teleport's near end) at 200, 400 and 600 ms: crumbling from his back, the ash "
-                "streaming behind him on the wind. The classic look (and ce_warps 0) shows the "
+                "streaming behind him on the wind. The classic look (and r_warps 0) shows the "
                 "original: the teleport's fog at his feet, the figure there or gone at once.",
                 "modern: grey flakes converging on a partly formed figure, whole soon after; then "
                 "the figure eaten away from behind, flakes drifting off behind it. classic: the "
@@ -411,7 +411,7 @@ void run(gl::Lab& lab) {
                es::sheet_of(film.pics, film.names, 3), gl::Det::measured);
     }
   };
-  // AN ITEM COMING BACK (ce_respawns, classicenhance/hologram.hpp): the item taken as the rules
+  // AN ITEM COMING BACK (r_respawns, classicenhance/hologram.hpp): the item taken as the rules
   // take it (its model hidden, its think set for its return) at each moment of its last half
   // second, the window's own path from the rules' world's `back_in` to the drawn hologram; then
   // back, solid. Each moment drawn over a few frames so the see-through pattern resolves.
@@ -460,7 +460,7 @@ void run(gl::Lab& lab) {
                   " taken, at 500, 400, 300, 200 and 100 ms before it comes back, then back: drawn "
                   "where it will lie as a blue hologram, fully see-through at first and filling "
                   "in, its blue light turning to the room's over the last third, until it is the "
-                  "solid item (ce_respawns, the modern look). Off, it appears at once.",
+                  "solid item (r_respawns, the modern look). Off, it appears at once.",
               "nothing at 500 ms, a faint blue ghost of the item filling in and turning solid, "
               "the last picture the plain item in the room's light; no jump between the last two",
               {{"map", map_name}, {"look", "modern"}, {"size", lab.arg("size")}}},

@@ -33,10 +33,10 @@
 // ge:keywords items armour health weapons flames torches players statics entity-models morph
 // ge:keywords sprites bare-flames topcolor bottomcolor place_brushes doors plats
 // ge:keywords rotating-brush-models func_rotating rotate_object
-// ge:keywords ce_models enhanced-skins cached_skins replacement-skin skin-stand-in
+// ge:keywords r_models_upscale enhanced-skins cached_skins replacement-skin skin-stand-in
 // ge:keywords body_triangles shapes warp-ash dynamic-lights model-lighting filtered_models
 // ge:keywords player-figures choose_look worn_slot drawn_kind carried-weapons skin-files
-// ge:keywords place_returning hologram_of returning-items item-hologram ce_respawns
+// ge:keywords place_returning hologram_of returning-items item-hologram r_respawns
 // ge:skill render shooter morph
 #pragma once
 
@@ -114,7 +114,7 @@ struct Placed {
   float alpha = 1;  // how much of it shows, 0..1 (a mod's or the map's `alpha`; 1 solid)
   float scale = 1;  // its size about the origin (a mod's `scale`)
   float colormod[3] = {1, 1, 1};  // its light tinted, glowing texels kept (a mod's `colormod`)
-  // An item coming back as a hologram (ce_respawns, classicenhance/hologram.hpp): the share of its
+  // An item coming back as a hologram (r_respawns, classicenhance/hologram.hpp): the share of its
   // light that is the hologram's blue, and the blue shell over it (0: none).
   float holo_blue = 0, holo_shell = 0;
   sh::Vec3f origin, angles;
@@ -146,11 +146,11 @@ inline constexpr float kBoxLowUnits = -24, kBoxHighUnits = 32;
 // pack has only its own, so the other draws nothing).
 // `figure_q2`: what a Quake II player's model 255 ("the client's own") is drawn as, in the look his
 // slot names (`Placed::skin_name`), when a recording or a joined server sends one.
-// `case_hull`, `case_brass`, `case_heavy`: the guns' spent cases (ce_shells, shells.hpp), made by
+// `case_hull`, `case_brass`, `case_heavy`: the guns' spent cases (r_shells, shells.hpp), made by
 // classic enhance (classicenhance/shells.hpp's `casing_model`, in the game's palette), in
 // classicenhance::Casing's order; never read from the packs.
 // `q2_fx` on: Quake II's model effects (q2_model_fx.hpp's Q2FxModel, in its order).
-// `bubble` after them: the bubble the engine draws under ce_bubbles (classicenhance's replace.hpp),
+// `bubble` after them: the bubble the engine draws under r_bubbles (classicenhance's replace.hpp),
 // made at load when the pack has no such sprite, so a game whose bubbles are specks on the wire
 // (Quake II's trails) draws the same bubble as a game whose bubbles are sprites.
 enum class EffectModel : uint8_t {
@@ -218,7 +218,7 @@ Placed hologram_of(const Placed& item, const ge::classicenhance::HologramLook& h
 
 struct ModelLoad {
   std::span<const std::string> names;  // the server's model list
-  // The enhanced cache (`ce_models`: classicenhance/cached.hpp's `find_cache`), or empty: a
+  // The enhanced cache (`r_models_upscale`: classicenhance/cached.hpp's `find_cache`), or empty: a
   // model's skins drawn from its enhanced copies when they are all there and the atlas holds them.
   std::filesystem::path cache;
   // The visible weapons' list as the server named it (`//vwep`, classic/vweps.hpp), entry 0 the
@@ -413,10 +413,10 @@ void place_brushes(const WorldModels& m, std::span<const Placed> placed, double 
 // This frame's draws of `placed` at `view` (its time the animations' clock), lit `brightness`
 // times the lightmap under each and never under `minlight` (the world's own: ba::Options's
 // brightness and minlight), `smooth` texels; with `in_place` the pack's effects the engine draws
-// instead: a torch's flame drawn bare (the modern look's burning gas, `ce_flames`, is the flame),
-// a flare a soft added glow (`ce_flares`), a bubble a clear ball with a bright rim that wobbles as
-// it rises (`ce_bubbles`); of the bubbles the game blows only `bubbles_share` is drawn, the pack's
-// sprites and the made ones alike (`ce_bubbles_share`).
+// instead: a torch's flame drawn bare (the modern look's burning gas, `r_flames`, is the flame),
+// a flare a soft added glow (`r_flares`), a bubble a clear ball with a bright rim that wobbles as
+// it rises (`r_bubbles`); of the bubbles the game blows only `bubbles_share` is drawn, the pack's
+// sprites and the made ones alike (`r_bubbles_share`).
 struct InPlace {
   // explosions: the engine's blast is drawn where the game shows the pack's explosion sprite (an
   // entity the game's own logic turns into one as its shot bursts), so the sprite is left out.
@@ -437,7 +437,7 @@ struct InPlace {
   int shadows = 0;
   // gl_flashblend: each of the moment's lights drawn as a glow disc (classic/flash_blend.hpp).
   bool flash_blend = false;
-  // The modern look (ce_beams): Quake II's blaster bolt drawn in its painted colour at the eye's
+  // The modern look (r_beams): Quake II's blaster bolt drawn in its painted colour at the eye's
   // white, its glowing texels not added again on top, so the picture's tone keeps its yellow and
   // red instead of washing a doubled red to pink and white (its streak and glow are the beam's).
   bool full_lit_once = false;

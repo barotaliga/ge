@@ -97,7 +97,7 @@ constexpr int kPrinted = 5;
 // from their letters are cut only from the plates they were measured on. The status bar is the
 // Quake II's own, drawn from the program its rules send (q2_bar.hpp).
 //
-// ENHANCED (`ce_pictures`): each picture is classic-enhance's upscaled copy from the packs' cache
+// ENHANCED (`scr_upscale`): each picture is classic-enhance's upscaled copy from the packs' cache
 // (`pics/<name>`, its pictures stage), at the glyph sheet's density; one the cache lacks is the
 // pack's scaled up nearest to the same density, as Quake's are (menu/classic_art.cpp).
 ClassicPictures pictures(const GameAdapter&, const SearchPath& files, bool enhance,

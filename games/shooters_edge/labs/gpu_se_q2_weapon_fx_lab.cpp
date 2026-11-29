@@ -84,7 +84,7 @@ struct Shot {
   // Let go after `hold` frames though not at a wall: a thrown mine, a single shot watched land.
   bool release = false;
   // With `wall`: the picture from half a metre above the spent shells the gun threw, wherever
-  // they came to lie (ce_shells).
+  // they came to lie (r_shells).
   bool shells = false;
   int after = 1;  // `eye`: the picture this many frames after the shot left the muzzle
 };
@@ -137,7 +137,7 @@ constexpr Shot kShots[] = {
      sv::SqWeapon::bfg, true, false, false, 2},
     {"bfg-marks-cool", "the flames out, thin smoke off the large mark as it cools", 420,
      sv::SqWeapon::bfg, true, false, false, 2},
-    // The spent shells (ce_shells): the brass a burst throws, the hulls a break drops.
+    // The spent shells (r_shells): the brass a burst throws, the hulls a break drops.
     {"machinegun-shells", "the burst's brass thrown out to the right, bounced and lying", 160,
      sv::SqWeapon::machinegun, true, false, false, 50, false, true},
     {"chaingun-shells", "the chain gun's brass, a heap of it beside the player", 160,
@@ -453,7 +453,7 @@ void run(gl::Lab& lab) {
         cl::step_fx(l, shown, fx_state, t, kTic, fx);
         hand = cl::step_held(l, shown, held, {}, weapons, t, kTic);
         cl::fire_held(held_fire, hand, fx_state.on.muzzles, t, fx);
-        cl::held_cases(fx_state.cases, held_fire, hand, fx_state.on.shells, t);  // ce_shells
+        cl::held_cases(fx_state.cases, held_fire, hand, fx_state.on.shells, t);  // r_shells
         cl::draw_world(*device, *frame, v, fx, &hand, kTic, {}, out.view);
       };
       sh::MoveCmd aim;

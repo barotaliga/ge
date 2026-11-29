@@ -1,4 +1,4 @@
-// THE ROOM ROUND THE EAR (ce_acoustics): the map's own structure probed from the listener every
+// THE ROOM ROUND THE EAR (s_acoustics): the map's own structure probed from the listener every
 // kProbeEveryS seconds through engine/audio's room probe (audio/room.hpp: a fixed fan of rays, the
 // mean free path, the open share, the decay), and the synth's room glided to the answer, so a shot
 // rings in a stone hall, is short in a corridor and dies away under an open sky. Either classic
@@ -16,7 +16,7 @@
 //
 // ge:summary Room acoustics on a classic map: the listener's room probed by rays through the BSP's
 // leaves, the synth's reverb glided to it
-// ge:keywords ce_acoustics acoustics room-sound reverb echo room-probe bsp-acoustics listener
+// ge:keywords s_acoustics acoustics room-sound reverb echo room-probe bsp-acoustics listener
 // ge:keywords room_ear hear_room bsp_ray stone-hall corridor open-sky s_underwater
 // ge:keywords s_underwater_treble underwater-muffle hear_under s_swapstereo hear_swap s_hrtf
 // ge:keywords al_hrtf hrtf binaural headphones hear_ears s_mixahead snd_mixahead

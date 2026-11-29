@@ -92,7 +92,7 @@ struct Options {
   double dynamic_strength = 1;  // the dynamic lights' (set_dynamic_lights) against the classic's
   // The lights that cast shadows: the cubes kept (light_pick.hpp). Every map light a frame draws
   // casts one; one with no cube yet waits dark and fades in over `light_fade_s` once it has one.
-  // 0: none casts, every light shines unshadowed (ce_shadows off).
+  // 0: none casts, every light shines unshadowed (r_shadows_live off).
   int shadowed = kMaxShadowedLights;
   double light_fade_s = 0.25;
   // A map's light near it softened over this share of its half reach (0: over its source's size
@@ -118,13 +118,13 @@ struct Options {
   // before). The walls' own shadows are every shadowed light's either way: they keep its light in
   // its room, as the map's own lightmaps do.
   bool fill_shadows = false;
-  // THE FIGURES' SHADOWS ON THE LIGHTMAPS (v2 under `Lighting::lightmaps` or `rebaked`, ce_shadows
-  // on a map lit by its own light): the map's nearest `kOverlayLights` lights are picked as the
-  // real-time lights would be, their walls' cubes and the moving casters' drawn, and each face's
-  // lightmap is dimmed by the share of those lights' light the casters hide there. The light stays
-  // the map's own; only the figures' shadows are added to it.
+  // THE FIGURES' SHADOWS ON THE LIGHTMAPS (v2 under `Lighting::lightmaps` or `rebaked`,
+  // r_shadows_live on a map lit by its own light): the map's nearest `kOverlayLights` lights are
+  // picked as the real-time lights would be, their walls' cubes and the moving casters' drawn, and
+  // each face's lightmap is dimmed by the share of those lights' light the casters hide there. The
+  // light stays the map's own; only the figures' shadows are added to it.
   bool lightmap_shadows = false;
-  // REFLECTIONS (ce_reflections): the scene kept a frame (render/mirror.hpp) mirrored in the solid
+  // REFLECTIONS (r_reflections): the scene kept a frame (render/mirror.hpp) mirrored in the solid
   // faces by their gloss (the relief's roughness, else a polished stone's), at this strength; 0
   // none. The frame group must bind the kept scene.
   double reflections = 0;
@@ -162,13 +162,13 @@ struct Options {
   // a white face's as the map lights it (the classic's fullbright: 1; the lightmaps' paths keep 1).
   double glow = 1;
   bool portal_lights = true;  // each teleporter's panel lights its room with a slow pulse
-  // A large flame's light as a bonfire's or a lantern's (bsp_flames.hpp, ce_bonfires): from higher
+  // A large flame's light as a bonfire's or a lantern's (bsp_flames.hpp, r_bonfires): from higher
   // up, softer and brighter (`fire_light_gain`).
   bool bonfires = false;
-  // ce_flicker: the flames' lights waver with their puffs and the light styles glide from step to
+  // r_flicker: the flames' lights waver with their puffs and the light styles glide from step to
   // step; off, a flame's light is steady at its mean and the styles step ten times a second.
   bool flicker = true;
-  // The sky faces as the pack's own scrolling sky under v2 too (ce_skies off): they write their
+  // The sky faces as the pack's own scrolling sky under v2 too (r_skies off): they write their
   // depth and no mask, so our sky and clouds do not fill them; the rooms keep our sky's light.
   bool pack_sky = false;
   // r_texfilter: the map's textures filtered (between texels, between mip levels and along a

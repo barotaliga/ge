@@ -2,17 +2,17 @@
 // status bar's (hud/classic_art.hpp), read by the game's adapter (game_adapter.hpp's `pictures`:
 // Quake's from the packs on the search path, a PNG or TGA of a picture's name standing
 // in for it) and, when
-// `ce_pictures` is on, swapped for classic-enhance's upscaled copies in the packs' cache
+// `scr_upscale` is on, swapped for classic-enhance's upscaled copies in the packs' cache
 // (`cached_picture`, its pictures stage), so the menus, the status bar and the glyph sheet's text
 // are drawn from four times the pixels.
 //
 // The cache is the first pack's, as the world's textures read it (world_draw.cpp); a pack never
 // enhanced, or a cache from before the pictures stage, leaves the pack's own pictures. The window
-// loads them at start and again when `ce_pictures` flips or a map loads (after an enhance run
+// loads them at start and again when `scr_upscale` flips or a map loads (after an enhance run
 // from the menu, the next map shows its pictures).
 //
 // ge:summary The window's classic menu and status bar pictures, enhanced when cached
-// ge:keywords classic-pictures menu hud status-bar glyph-sheet conchars ce_pictures enhanced
+// ge:keywords classic-pictures menu hud status-bar glyph-sheet conchars scr_upscale enhanced
 // ge:keywords cache cached_picture upgrade density load reload hud_art_of classic-assets-only
 // ge:skill classicenhance ui
 // ge:test tests/shooters_edge_menu_test.cpp
@@ -32,7 +32,7 @@ struct ClassicPictures {
   hud::HudArt hud;               // empty (`bar` empty) when the packs lack the status bar's
   std::string hud_why;           // why `hud` is empty
   std::filesystem::path cache;   // the packs' enhanced cache read from, empty: the packs' own
-  bool enhanced = false;         // asked for the enhanced copies (ce_pictures)
+  bool enhanced = false;         // asked for the enhanced copies (scr_upscale)
   bool letters_swapped = false;  // `menu.glyphs` is another game's (classic remix's cr_charset)
 };
 

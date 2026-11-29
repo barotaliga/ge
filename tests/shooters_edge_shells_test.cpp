@@ -6,7 +6,7 @@
 // cases'.
 //
 // ge:summary Test: the guns' spent shells per game, the throw, the drawn angles, the sounds' names
-// ge:keywords test shells spent-case eject ejection angles_of_turn ce_shells
+// ge:keywords test shells spent-case eject ejection angles_of_turn r_shells
 // ge:skill shooter testing
 #include <cmath>
 

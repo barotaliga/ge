@@ -1,7 +1,7 @@
 // THE MONSTERS' ATTACKS AS THE MODERN LOOK DRAWS THEM (docs/shooters-edge.md § The picture): what a
 // classic game's monsters throw and spit, on the engine's effects (the particle pool,
 // render/particles.hpp; the flame, render/muzzle.hpp; the fireball, render/explosion.hpp; the
-// world's dynamic lights), under the classic-enhance switch `ce_monsters` in the modern look, the
+// world's dynamic lights), under the classic-enhance switch `r_missiles` in the modern look, the
 // way the player's weapons are drawn by app/weapon_fx.hpp. Off, or in the classic look: the
 // classic specks (`classic_tracer`, `classic_spit_hit`), as the classic client drew them.
 //
@@ -33,7 +33,7 @@
 //
 // ge:summary The monsters' missiles and spit in the modern look: acid, flame, void, lava, laser
 // ge:keywords monster-fx monsters missile acid spit flier flame knight void-ball vore lava-ball
-// ge:keywords boss laser enforcer flesh zombie tracer tracer-trail wizspike knightspike ce_monsters
+// ge:keywords boss laser enforcer flesh zombie tracer tracer-trail wizspike knightspike r_missiles
 // ge:keywords monster-attacks splash cable drain parasite medic heal monster-flash q2
 // ge:skill render shooter
 // ge:test tests/shooters_edge_monster_fx_test.cpp

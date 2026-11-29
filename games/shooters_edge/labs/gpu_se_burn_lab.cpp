@@ -3,12 +3,12 @@
 // each, for PRIVATE pictures only; either game's folder, its pools found by the map's own cells)
 // the window draws (client/world_draw.hpp, the modern look):
 //
-// - THE AIR with nobody in it: across the pool from its bank, with ce_heathaze and ce_fumes off,
+// - THE AIR with nobody in it: across the pool from its bank, with r_heathaze and r_fumes off,
 //   then on (render/liquid.hpp's shimmer and fumes), and the share of the picture they change;
 //   the pool again a tenth of a second later (the shimmer wavers, the wisps drift).
 // - A BODY IN IT: a player stood waist deep in the pool for `--inside` seconds, then on its bank
 // for
-//   `--after` seconds, drawn as the window draws another player (client/burning.hpp, ce_burning):
+//   `--after` seconds, drawn as the window draws another player (client/burning.hpp, r_burning):
 //   in lava the body smokes, chars and burns in small flames, the crust breaks round it and a
 //   plume of hot air and smoke rises over it; in slime fumes rise off it and its skin is etched;
 //   once out it wears off over a few seconds. Pictures at `--moments` through it, and a film (an
@@ -24,7 +24,7 @@
 //
 // ge:summary Lab: lava's heat haze, slime's fumes and a player burning in them on real maps
 // ge:keywords lab se-burn heat-haze shimmer fumes smoke burning charred scorch lava slime acid
-// ge:keywords ce_heathaze ce_fumes ce_burning liquid-cost body-in-lava
+// ge:keywords r_heathaze r_fumes r_burning liquid-cost body-in-lava
 // ge:skill render shooter labs
 // ge:test tests/render_body_burn_test.cpp
 #include <algorithm>
@@ -433,7 +433,7 @@ void run_pool(gl::Lab& lab, const cl::SearchPath& files, const std::string& map_
                                                                    {"liquid", name}};
 
   // THE AIR, nobody in it: off, then on, timed; and the same view a tenth of a second on.
-  con.execute("ce_heathaze 0; ce_fumes 0; ce_burning 1");
+  con.execute("r_heathaze 0; r_fumes 0; r_burning 1");
   for (int i = 0; i < 30; i++) draw(false, nullptr);  // the light settles, the timers start
   cl::PassTimes off;
   for (int i = 0; i < frames; i++) draw(true, &off);
@@ -441,7 +441,7 @@ void run_pool(gl::Lab& lab, const cl::SearchPath& files, const std::string& map_
   draw(false, nullptr);
   const gl::Picture bare = grab();
   cost("air-off", off);
-  con.execute("ce_heathaze 1; ce_fumes 1");
+  con.execute("r_heathaze 1; r_fumes 1");
   t = t_shot;
   draw(false, nullptr);
   const gl::Picture air = grab();
@@ -450,8 +450,8 @@ void run_pool(gl::Lab& lab, const cl::SearchPath& files, const std::string& map_
   cost("air-on", on);
   const double span_off = costs[costs.size() - 2].span;
   // Each half alone: what the heat haze and the fumes cost apiece.
-  for (const auto& [what, cvars] : {std::pair<const char*, const char*>{"haze-only", "ce_fumes 0"},
-                                    {"fumes-only", "ce_heathaze 0; ce_fumes 1"}}) {
+  for (const auto& [what, cvars] : {std::pair<const char*, const char*>{"haze-only", "r_fumes 0"},
+                                    {"fumes-only", "r_heathaze 0; r_fumes 1"}}) {
     con.execute(cvars);
     cl::PassTimes one;
     for (int i = 0; i < frames; i++) draw(true, &one);
@@ -466,7 +466,7 @@ void run_pool(gl::Lab& lab, const cl::SearchPath& files, const std::string& map_
     lab.note(costs[i].what + ": " + fixed(per, 2) + " ms a draw of the air (" +
              std::to_string(air_draws) + " a frame)");
   }
-  con.execute("ce_heathaze 1; ce_fumes 1");
+  con.execute("r_heathaze 1; r_fumes 1");
   const double share = changed_share(bare, air);
   lab.metric(std::string(name) + ".air.changed-share", share, "ratio", gl::Det::measured);
   t = t_shot + 0.1;
@@ -477,12 +477,12 @@ void run_pool(gl::Lab& lab, const cl::SearchPath& files, const std::string& map_
   const std::string air_what = kind == kLava ? "the heat haze over the melt and its thin soot"
                                              : "the acid fumes hanging over it";
   lab.shot({std::string(name) + "-air-off", std::string(name) + " on " + map_name + ", still air",
-            "Across the pool from 1.6 m over it, 6 to 9 m off, ce_heathaze 0 and ce_fumes 0: the "
+            "Across the pool from 1.6 m over it, 6 to 9 m off, r_heathaze 0 and r_fumes 0: the "
             "liquid alone.",
             "the pool and the walls past it sharp and still", inputs},
            bare, gl::Det::measured);
   lab.shot({std::string(name) + "-air-on", std::string(name) + " on " + map_name + ", its air",
-            "The same with ce_heathaze 1 and ce_fumes 1: " + air_what + ". It changes " +
+            "The same with r_heathaze 1 and r_fumes 1: " + air_what + ". It changes " +
                 fixed(share * 100, 1) + "% of the picture.",
             kind == kLava ? "the walls across the lava wavering, most just over it; a faint dark "
                             "haze lit orange from below"

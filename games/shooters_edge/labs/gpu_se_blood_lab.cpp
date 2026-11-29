@@ -2,7 +2,7 @@
 // folder holding the game's packs; `--classic=q1|q2`, `--map`) a player stands a step off a wall
 // and is hit again and again for `--fight` seconds, a pellet's blood a hit as a match sends it
 // (Effect blood, its count of pellets), seen from a camera off to the side of the line of fire;
-// the window draws it (client/world_draw.hpp, the modern look, ce_blood on): the spray, the
+// the window draws it (client/world_draw.hpp, the modern look, r_blood on): the spray, the
 // spatter on the wall behind him, the drips running down it, the pool gathering on the floor
 // under him and mirroring the room while it is wet, and all of it darkening as it dries.
 // The blow is `--weapon`'s (pellet, nail or axe), struck from a shooter in front of him: the wounds
@@ -18,8 +18,8 @@
 // decals, its colour, opacity, gloss and spread at ages through its life (deterministic).
 //
 // ge:summary Lab: a fight's blood on a real map over time: spatter, drips, pools, drying
-// ge:keywords lab se-blood blood pool drip dry darken reflection ce_blood ce_blood_time
-// ge:keywords ce_blood_reflect blood-pool blood-drip time-lapse wound exit-wound boot-print
+// ge:keywords lab se-blood blood pool drip dry darken reflection r_blood r_blood_time
+// ge:keywords r_blood_reflect blood-pool blood-drip time-lapse wound exit-wound boot-print
 // ge:keywords blood-on-body by-weapon blood-cost decal-cost gpu-span
 // ge:skill render shooter labs
 // ge:test tests/detail_decals_test.cpp

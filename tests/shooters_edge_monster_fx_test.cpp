@@ -4,7 +4,7 @@
 // and leaves a splash off the face it hits; a splash's light is gone by kSplashLightS.
 //
 // ge:summary Tests the monsters' missiles in the modern look: kinds, trails, glows, splashes
-// ge:keywords test monster-fx acid flame void lava laser flesh tracer splash ce_monsters shooter
+// ge:keywords test monster-fx acid flame void lava laser flesh tracer splash r_missiles shooter
 // ge:skill shooter
 #include <cstring>
 #include <vector>

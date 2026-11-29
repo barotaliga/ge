@@ -9,7 +9,7 @@
 //     pages and the quit box. The lab's pictures are the fixture set painted in code
 //     (classic_art.hpp); `--pack=<path>` (the release zip, an installed folder or its pack) draws
 //     them again in the player's own pack, and once more enhanced when classic-enhance's pictures
-//     stage has run on that pack on this machine (`ce_pictures`: its cache's upscaled copies).
+//     stage has run on that pack on this machine (`scr_upscale`: its cache's upscaled copies).
 //     Those pictures are the pack's: they stay on this machine and on a private page, and are
 //     left out of the digest.
 //
@@ -19,8 +19,9 @@
 // large game.
 //
 // The console is set up as the window sets it up (the mouse's cvars, the HUD's style, the menu's
-// own cvars and the ce_ switches, `map`, `sv`, `quit` and `toggleconsole`), so the rows dimmed in
-// the pictures are the rows dimmed in the game. Every layout is held to the view's problems check
+// own cvars and the classic-enhance switches, `map`, `sv`, `quit` and `toggleconsole`), so the rows
+// dimmed in the pictures are the rows dimmed in the game. Every layout is held to the view's
+// problems check
 // (`layout_problems`, `classic_problems`).
 //
 // ge:summary Lab: the main menu's pages in the modern and the classic look at three viewports
@@ -173,10 +174,14 @@ ge::lab::Picture picture_of(ui::Image img) {
 // The window's cvars the lab cannot register from their owners (those are GPU code), at the
 // window's defaults: so the rows the window lights are lit here too.
 constexpr std::pair<const char*, const char*> kWindowCvars[] = {
-    {"r_look", "modern"},   {"r_fx_lights", "0.2"}, {"r_fx_glow", "0.15"}, {"r_bloom", "0.3"},
-    {"r_lava_glow", "0.2"}, {"r_slime_glow", "1"},  {"gamma", "1"},        {"vid_fullscreen", "0"},
-    {"sv_weather", "0"},    {"sv_rain", "1"},       {"sv_precip", "0.5"},  {"sv_wind", "4"},
-    {"r_lightning", "1"},   {"r_snowcover", "1"},   {"r_wet", "1"},        {"topcolor", "4"},
+    {"r_look", "modern"},   {"r_fx_lights", "0.2"},
+    {"r_fx_glow", "0.15"},  {"r_bloom_strength", "0.3"},
+    {"r_lava_glow", "0.2"}, {"r_slime_glow", "1"},
+    {"gamma", "1"},         {"vid_fullscreen", "0"},
+    {"sv_weather", "0"},    {"sv_rain", "1"},
+    {"sv_precip", "0.5"},   {"sv_wind", "4"},
+    {"r_lightning", "1"},   {"r_snowcover", "1"},
+    {"r_wet", "1"},         {"topcolor", "4"},
     {"bottomcolor", "12"},  {"ruleset", "default"},
 };
 
@@ -271,7 +276,7 @@ constexpr PageShot kPages[] = {
     {"enhanced", "art",
      "CLASSIC ENHANCED: LOAD GAME (the folder the game is installed in) and ENHANCE, then a page "
      "a subject."},
-    {"ce_art", "ce_relief",
+    {"ce_art", "r_relief",
      "TEXTURES, MODELS: the enhanced textures and skins, the relief and the depth, smooth "
      "shading, the 2D art."},
     {"ce_light", "r_fx_lights",
@@ -280,8 +285,8 @@ constexpr PageShot kPages[] = {
     {"ce_liquids", "r_lava_glow",
      "LIQUIDS AND SKY: each liquid on or off with its light, the teleporters, the sky and "
      "the low clouds."},
-    {"ce_fire", "ce_bonfires", "FIRE AND WIND: the live fire, the bonfires and the wind."},
-    {"ce_weather", "sv_rain",
+    {"ce_fire", "r_bonfires", "FIRE AND WIND: the live fire, the bonfires and the wind."},
+    {"r_weather", "sv_rain",
      "WEATHER: on or off, rain or snow, how hard, the wind, the lightning, the snow cover, the "
      "wet and the fog."},
     {"help", "",

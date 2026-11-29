@@ -6,7 +6,7 @@ concepts: [cvar-layer, overlap, clash, same-name, bind-twice, ce-switches, per-g
 ---
 
 `Cvars::bind` of a name already registered returned the first cvar and never wrote the second
-field. The menu bound every `ce_` switch after the picture had, so a cfg's `ce_upscaler 0` never
+field. The menu bound every classic-enhance switch after the picture had, so a cfg's `r_upscaler 0` never
 reached the bake's copy, and nothing said so. Registrations now carry a layer (`CvarLayer`), and a
 name a later layer meets must be declared `Overlap::same` (both fields written, its default) or
 `Overlap::own` (the game's own meaning); an undeclared one is recorded in `clashes()`. The census

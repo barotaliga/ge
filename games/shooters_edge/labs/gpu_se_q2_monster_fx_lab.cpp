@@ -21,7 +21,7 @@
 //
 // ge:summary Lab: Quake II's monsters' drain, cable and gun flashes filmed, classic beside modern
 // ge:keywords lab se-q2-monster-fx q2 monsters parasite drain medic cable monster-flash
-// ge:keywords classic-vs-enhanced gif side-view ce_monsters xatrix reckoning gekk fixbot gladb
+// ge:keywords classic-vs-enhanced gif side-view r_missiles xatrix reckoning gekk fixbot gladb
 // ge:skill shooter labs render
 // ge:test tests/shooters_edge_monster_fx_test.cpp
 #include <algorithm>

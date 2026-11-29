@@ -38,7 +38,7 @@ void check_book(std::span<const gc::Ruleset> book) {
   CHECK(book.front().name == "default");
   CHECK(book.front().locks.empty() && book.front().refused.empty());
   for (const gc::Ruleset& r : book.subspan(1)) {
-    for (const char* ours : {"ce_enabled", "cr_enabled", "cl_speedjump"}) {
+    for (const char* ours : {"r_enhance", "cr_enabled", "cl_speedjump"}) {
       const gc::RuleLock* l = lock_of(r, ours);
       CHECK(l != nullptr && l->value == "0");
     }
@@ -111,18 +111,18 @@ TEST(one_answer_every_twenty_seconds) {
 
 TEST(a_classic_book_holds_the_window_settings) {
   gc::Console con{false};
-  gc::Cvar& ce = con.cvars().add({.name = "ce_enabled", .fallback = "1", .flags = gc::kArchive});
+  gc::Cvar& ce = con.cvars().add({.name = "r_enhance", .fallback = "1", .flags = gc::kArchive});
   gc::Rulesets r(con);
   r.set_book(cl::q2_rulesets());
   con.execute("ruleset duel");
   r.update();
   CHECK(ce.value == "0");
   con.clear_output();
-  con.execute("ce_enabled 1");
+  con.execute("r_enhance 1");
   CHECK(ce.value == "0");
   bool said = false;
   for (const std::string& l : con.output())
-    said = said || l.find("ce_enabled is locked by the duel ruleset.") != std::string::npos;
+    said = said || l.find("r_enhance is locked by the duel ruleset.") != std::string::npos;
   CHECK(said);
 }
 

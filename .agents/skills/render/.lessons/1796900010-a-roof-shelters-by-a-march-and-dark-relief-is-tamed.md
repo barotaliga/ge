@@ -15,4 +15,4 @@ concepts: [shelter, precip, pcss, roof, indoor, depth-map, march, acne, bias, re
   lower Fresnel's grazing end with roughness, give the sun no highlight. With no stored tangents,
   the frame comes from screen derivatives of the texture coordinates: flip the geometric normal
   toward the eye first. Judge on the real pack at grazing angles beside a torch; the public before
-  and after is `se-client --game=fixture --before="ce_relief 0"`.
+  and after is `se-client --game=fixture --before="r_relief 0"`.

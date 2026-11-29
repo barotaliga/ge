@@ -30,13 +30,13 @@ one game had and another did not is on in its own game and off in the others
 | Feature | Shared | Hook | Games | Default |
 | --- | --- | --- | --- | --- |
 | Weapons in other players' hands (`r_drawvweps`, `cl_novweps`) | `plugins/morph/carry.hpp`, `plugins/classic/vweps.hpp`, `client/world_models.cpp` | its model list and weapon index; stand-ins from its pack | both | on |
-| Arrivals: spawn, respawn, teleport effects | `client/warps.hpp`, `app/effects.hpp`, `render/morph.hpp`'s `MorphWarp` | its own arrival effect (Quake II's lattice of specks, never another game's fog); `ce_warps` adds dust | both | the game's own |
+| Arrivals: spawn, respawn, teleport effects | `client/warps.hpp`, `app/effects.hpp`, `render/morph.hpp`'s `MorphWarp` | its own arrival effect (Quake II's lattice of specks, never another game's fog); `r_warps` adds dust | both | the game's own |
 | An item's return | `app/effects.hpp` | its item-return event | Quake II (a burst of greens) | the game's own |
 | A power's shell, an item's pulse (`r_powershells`, `r_itempulse`) | `client/q2_look.hpp` | its powers' bits | both | on in Quake II, off in the first |
 | The landing dip (`v_landdip`) | `engine/camera/first_person.hpp` | its fall kick | both | 0 in Quake |
 | Gib, body and flame filters (`cl_gibfilter`, `cl_deadbodyfilter`) | `client/model_filters.hpp`, `plugins/classic/app/look.hpp` | its gib bit and death frames | both | off |
-| Bodies burning in lava and slime (`ce_burning`) | `client/burning.hpp`, `render/body_burn.hpp` | its contents codes through `brush::cell_at` | both | the switch |
-| Bullet holes, scorch, blood (`ce_decals`, `ce_hits`, `ce_blood`) | `engine/detail/decals.hpp`, `hits.hpp` | its shots' events | both | the switches |
+| Bodies burning in lava and slime (`r_burning`) | `client/burning.hpp`, `render/body_burn.hpp` | its contents codes through `brush::cell_at` | both | the switch |
+| Bullet holes, scorch, blood (`r_decals`, `r_hits`, `r_blood`) | `engine/detail/decals.hpp`, `hits.hpp` | its shots' events | both | the switches |
 | Crosshair marks, colour, size | `engine/hud/crosshair.hpp`, `hud/crosshair.hpp` | its own crosshair meaning (`own` in Quake II) | both | the game's own |
 | Speed, clock, frame rate, net graph (`scr_showspeed`, `scr_clock`, `scr_showfps`, `scr_netgraph`) | `engine/hud/corner_readouts.hpp`, `frame_graph.hpp`, `net_graph.hpp` | nothing | both | off |
 | The HUD's layout and looks (`hud_style`, `hud_` cvars) | `engine/hud/layout.hpp`, `hud/layout.hpp` | its status snapshot | both | its classic bar |
