@@ -1,0 +1,167 @@
+// The game's values and functions for scripts (game_values.hpp).
+//
+// ge:summary Shooter's Edge's game values and functions defined over team chat's state
+// ge:keywords game-values game-functions has_weapon can_fire best_weapon scripting
+// ge:skill shooter console
+// ge:test tests/shooters_edge_team_chat_test.cpp
+#include "shooters_edge/client/game_values.hpp"
+
+#include <cmath>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+#include "shooters_edge/client/team_macros.hpp"
+
+namespace shooters_edge::client {
+
+namespace {
+
+namespace con = ge::console;
+
+con::ExprValue whole(double v) { return {con::ExprValue::Kind::integer, v, {}}; }
+
+bool one_number(const std::vector<con::ExprValue>& a, const char* name, int& n, std::string& why) {
+  if (a.size() != 1) {
+    why = std::string(name) + " takes 1 value, the weapon's number";
+    return false;
+  }
+  const con::ExprValue v =
+      a[0].kind == con::ExprValue::Kind::text ? con::expr_from_text(a[0].text) : a[0];
+  if (v.kind == con::ExprValue::Kind::text) {
+    why = std::string(name) + " needs a weapon's number, and \"" + a[0].text + "\" is not one";
+    return false;
+  }
+  n = static_cast<int>(v.num);
+  return true;
+}
+
+// The weapon on number key `n` carried and, with `shot`, with the ammunition for one shot.
+bool weapon_on_key(const hud::Status& s, int n, bool shot) {
+  if (s.keyed.set) {  // Quake II's keys
+    if (n < 0 || n >= 32) return false;
+    return ((shot ? s.keyed.ready : s.keyed.carried) >> n & 1) != 0;
+  }
+  if (n < 1 || n > 8) return false;
+  const auto w = static_cast<hud::Weapon>(n - 1);
+  if (!s.has(w)) return false;
+  if (!shot || hud::ammo_of(w) == hud::Ammo::none) return true;
+  return s.ammo_for(w) >= (w == hud::Weapon::double_shotgun ? 2 : 1);
+}
+
+}  // namespace
+
+void add_game_values(con::Console& con, TeamChat& chat) {
+  const TeamChat* ch = &chat;
+  const auto team = [&con](std::string_view name, std::function<std::string()> fn) {
+    con.add_macro(name, std::move(fn), con::MacroKind::team);
+  };
+  const auto power = [ch](hud::Power p) {
+    return [ch, p] {
+      return std::to_string(
+          static_cast<int>(std::ceil(ch->status.power_s[static_cast<size_t>(p)])));
+    };
+  };
+  team("armor_type", [ch] { return std::to_string(static_cast<int>(ch->status.armour_class)); });
+  team("weapon_num", [&con, ch] {
+    int n = 0;
+    hand_weapon_word(con, ch->status, n);
+    return std::to_string(n);
+  });
+  team("dead", [ch] { return std::string(ch->status.dead ? "1" : "0"); });
+  team("frags", [ch] { return std::to_string(ch->status.frags); });
+  team("players", [ch] { return std::to_string(std::max<size_t>(1, ch->status.board.size())); });
+  team("rank", [ch] {
+    for (size_t i = 0; i < ch->status.board.size(); ++i)
+      if (ch->status.board[i].me) return std::to_string(i + 1);
+    return std::string("1");
+  });
+  // The four powerups by their Quake names; Quake II's invulnerability and environment suit are
+  // the same two slots.
+  team("quad", power(hud::Power::damage));
+  team("pent", power(hud::Power::shield));
+  team("ring", power(hud::Power::cloak));
+  team("suit", power(hud::Power::suit));
+  team("invuln", power(hud::Power::shield));
+  team("enviro", power(hud::Power::suit));
+  team("death_location", [ch] { return ch->died_at; });
+  // The body: where the client is told it (a local game, Quake II's stream; QuakeWorld's speed).
+  team("speed", [ch] { return std::to_string(static_cast<int>(std::lround(ch->status.speed))); });
+  team("in_air", [ch] { return std::string(ch->status.in_air ? "1" : "0"); });
+  team("crouched", [ch] { return std::string(ch->status.crouched ? "1" : "0"); });
+  team("water_level", [ch] { return std::to_string(ch->status.water_level); });
+  const auto in = [ch](int liquid) {
+    return [ch, liquid] { return std::string(ch->status.liquid == liquid ? "1" : "0"); };
+  };
+  team("in_water", in(1));
+  team("in_slime", in(2));
+  team("in_lava", in(3));
+  con.add_macro("map", [ch] { return ch->map; });
+  con.add_macro("game", [ch] { return ch->game; });
+  con.add_macro("connected", [ch] { return std::string(ch->joined ? "1" : "0"); });
+  // The match: a server's state says it; a local game reads its own server's settings.
+  team("team", [ch] { return ch->team; });
+  team("team_size", [ch] { return std::to_string(ch->joined ? ch->team_size : 1); });
+  con.add_macro("mode", [&con, ch] {
+    if (ch->joined) return ch->mode;
+    const auto on = [&con](const char* name) {
+      const con::Cvar* v = con.cvars().find(name);
+      return v != nullptr && std::atof(v->value.c_str()) != 0;
+    };
+    return std::string(on("coop")         ? "coop"
+                       : on("teamplay")   ? "team"
+                       : on("deathmatch") ? "dm"
+                                          : "sp");
+  });
+
+  con.add_game_func(
+      "has_weapon",
+      [ch](const std::vector<con::ExprValue>& a, con::ExprValue& out, std::string& why) {
+        int n = 0;
+        if (!one_number(a, "has_weapon", n, why)) return false;
+        out = whole(weapon_on_key(ch->status, n, false) ? 1 : 0);
+        return true;
+      },
+      con::MacroKind::team);
+  con.add_game_func(
+      "can_fire",
+      [ch](const std::vector<con::ExprValue>& a, con::ExprValue& out, std::string& why) {
+        int n = 0;
+        if (!one_number(a, "can_fire", n, why)) return false;
+        out = whole(weapon_on_key(ch->status, n, true) ? 1 : 0);
+        return true;
+      },
+      con::MacroKind::team);
+  con.add_game_func(
+      "ammo",
+      [ch](const std::vector<con::ExprValue>& a, con::ExprValue& out, std::string& why) {
+        if (a.size() != 1) {
+          why = "ammo takes 1 value: shells, nails, rockets or cells";
+          return false;
+        }
+        const std::string kind = con::lower(con::expr_text(a[0]));
+        constexpr const char* kKinds[] = {"shells", "nails", "rockets", "cells"};
+        for (size_t k = 0; k < 4; ++k)
+          if (kind == kKinds[k]) {
+            out = whole(ch->status.ammo[k]);
+            return true;
+          }
+        out = whole(0);  // a kind this game has not
+        return true;
+      },
+      con::MacroKind::team);
+  con.add_game_func(
+      "best_weapon",
+      [&con](const std::vector<con::ExprValue>& a, con::ExprValue& out, std::string& why) {
+        if (!a.empty()) {
+          why = "best_weapon takes no values";
+          return false;
+        }
+        const auto m = con.macros().find("bestweapon");
+        out = {con::ExprValue::Kind::text, 0, m == con.macros().end() ? "" : m->second()};
+        return true;
+      },
+      con::MacroKind::team);
+}
+
+}  // namespace shooters_edge::client

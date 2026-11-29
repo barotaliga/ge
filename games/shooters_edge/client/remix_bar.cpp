@@ -7,11 +7,14 @@
 #include "shooters_edge/client/remix_bar.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 
+#include "classic/q2_move.hpp"
+#include "shooter/brush_contents.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/server/q2_bar.hpp"
@@ -175,6 +178,18 @@ hud::Status worn_status(const server::Q2Server& sq, double t) {
     if (server::sq_holds(b, k) && kWorn[k] != hud::Weapon::melee)
       s.owned = static_cast<uint8_t>(s.owned | (1u << (static_cast<int>(kWorn[k]) - 1)));
   s.weapon = kWorn[w];
+  // The body (scripts' values): the move's velocity in eighths of a unit a second.
+  const float vx = static_cast<float>(p.move.velocity[0]) * 0.125f,
+              vy = static_cast<float>(p.move.velocity[1]) * 0.125f;
+  s.speed = std::sqrt(vx * vx + vy * vy);
+  s.in_air = !p.on_ground && p.alive;
+  s.crouched = (p.move.flags & ge::classic::kSqDucked) != 0;
+  s.water_level = p.water_level;
+  s.liquid = p.water_level == 0                            ? 0
+             : (p.water_type & ge::shooter::kSqLava) != 0  ? 3
+             : (p.water_type & ge::shooter::kSqSlime) != 0 ? 2
+             : (p.water_type & ge::shooter::kSqWater) != 0 ? 1
+                                                           : 0;
   // Quake II's own weapon keys (key k + 1 asks for weapon k): the quick weapon and the groups;
   // with Quake's weapons fired whole, Quake's own eight keys (unset).
   s.keyed.set = !b.quake;

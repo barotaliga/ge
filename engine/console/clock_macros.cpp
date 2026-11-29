@@ -94,6 +94,25 @@ void add_clock_macros(Console& con, Clock clock) {
   auto rng = std::make_shared<core::Rng>(core::make_rng(c->seed));
   con.keep(rng);
   con.add_macro("random", [rng] { return std::to_string(core::int_in(*rng, 0, 9)); });
+  // random(a, b) in an expression: a whole number from a to b, off the same stream.
+  con.add_game_func("random", [rng](const std::vector<ExprValue>& a, ExprValue& out,
+                                    std::string& why) {
+    if (a.size() != 2) {
+      why = "random takes 2 values, the lowest and the highest";
+      return false;
+    }
+    const ExprValue lo = a[0].kind == ExprValue::Kind::text ? expr_from_text(a[0].text) : a[0];
+    const ExprValue hi = a[1].kind == ExprValue::Kind::text ? expr_from_text(a[1].text) : a[1];
+    if (lo.kind == ExprValue::Kind::text || hi.kind == ExprValue::Kind::text || hi.num < lo.num) {
+      why = "random needs two numbers, the lowest first";
+      return false;
+    }
+    out = {ExprValue::Kind::integer,
+           static_cast<double>(
+               core::int_in(*rng, static_cast<int32_t>(lo.num), static_cast<int32_t>(hi.num))),
+           {}};
+    return true;
+  });
   // The older clients' fixed forms: $time 14:05, $date 22.11.26, $timestamp 20261122-1405,
   // $dateiso 2026-11-22_14-05; $rand a number from 0 to 1 with six decimals.
   const auto fixed = [c](const char* format) {
