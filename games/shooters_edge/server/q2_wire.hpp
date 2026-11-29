@@ -92,6 +92,11 @@ struct Q2PlayerState {
   int16_t stats[64] = {};
 };
 
+// A server info key (classic remix's `cr_items`, ...) stuffed at the signon as a comment line,
+// "//info <key> <value>\n", since Quake II's protocol has no server info: our client reads it
+// (`DemoState::serverinfo`), a classic client runs it as a comment and does nothing.
+inline constexpr std::string_view kStuffedInfo = "//info ";
+
 struct Q2WireOptions {
   int32_t server_count = 1;
   int32_t map_checksum = 0;  // configstring 31 (see above); a real client refuses another
@@ -262,6 +267,8 @@ struct Q2Signon {
   int config_end = kQ2ConfigStrings;  // the configstring count: the streams' end word
   std::vector<uint8_t> server_data;
   std::vector<std::pair<int, std::vector<uint8_t>>> config_strings, baselines;
+  // The server info as stuffed comment lines (`kStuffedInfo`), sent after the server data.
+  std::vector<std::vector<uint8_t>> info;
 };
 void q2_signon_parts(Q2Wire& w, const RulesCommon& c, int slot, const Q2WireOptions& opt,
                      Q2Signon& out);

@@ -543,6 +543,7 @@ void start_signon(Q2NetServer& s, int slot) {
   ask_settings(s, c);  // setting bans and user info bans at every `new` (server/settingban.hpp)
   if (judge_userinfo(s, slot)) return;
   reliable(c, c.signon.server_data);
+  for (const std::vector<uint8_t>& one : c.signon.info) reliable(c, one);  // remix's keys
   c.signon_queue.clear();
   if (c.protocol == kQ2NetProtocol && s.cfg.wire.show.empty())  // a show: the server data alone
     stuff(c, "cmd configstrings " + std::to_string(s.count) + " 0\n");
