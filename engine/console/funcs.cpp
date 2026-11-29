@@ -138,11 +138,13 @@ bool parse_func(std::string_view s, std::string& name, Console::Func& f, std::st
       if (comma == std::string::npos) comma = list.size();
       const std::string p = lower(trimmed(std::string_view(list).substr(at, comma - at)));
       if (!name_ok(p)) {
-        why = "func " + name + ": '" + p + "' is not a name for a value it takes";
+        why = "func ";
+        why.append(name).append(": '").append(p).append("' is not a name for a value it takes");
         return false;
       }
       if (std::find(f.params.begin(), f.params.end(), p) != f.params.end()) {
-        why = "func " + name + ": it takes '" + p + "' twice";
+        why = "func ";
+        why.append(name).append(": it takes '").append(p).append("' twice");
         return false;
       }
       f.params.push_back(p);
@@ -533,20 +535,20 @@ void register_func_commands(Console& con) {
     if (!c.remove_var(a[1]))
       c.error("there is no variable '" + lower(a[1]) + "'", "type vars to list them");
   });
-  con.add_command("vars", "vars: every variable, the running function's first",
-                  [](Console& c, const Args&) {
-                    size_t n = 0;
-                    if (const auto* mine = c.call_vars())
-                      for (const auto& [k, v] : *mine) {
-                        c.print(k + " = \"" + v + "\" (this function's)");
-                        ++n;
-                      }
-                    for (const auto& [k, v] : c.session_vars()) {
-                      c.print(k + " = \"" + v + "\"");
-                      ++n;
-                    }
-                    c.print(std::to_string(n) + " variables");
-                  });
+  con.add_command(
+      "vars", "vars: every variable, the running function's first", [](Console& c, const Args&) {
+        size_t n = 0;
+        if (const auto* mine = c.call_vars())
+          for (const auto& [k, v] : *mine) {
+            c.print(std::string(k).append(" = \"").append(v).append("\" (this function's)"));
+            ++n;
+          }
+        for (const auto& [k, v] : c.session_vars()) {
+          c.print(std::string(k).append(" = \"").append(v).append("\""));
+          ++n;
+        }
+        c.print(std::to_string(n) + " variables");
+      });
 }
 
 }  // namespace ge::console

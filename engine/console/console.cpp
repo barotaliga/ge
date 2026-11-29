@@ -69,6 +69,7 @@ bool Console::has_game_func(std::string_view name) const {
 
 std::vector<std::pair<std::string, bool>> Console::game_funcs() const {
   std::vector<std::pair<std::string, bool>> out;
+  out.reserve(game_funcs_.size());
   for (const auto& [n, f] : game_funcs_) out.emplace_back(n, f.team);
   return out;
 }

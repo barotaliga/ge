@@ -122,7 +122,7 @@ Lists read_lists(const Ctx& ctx) {
 
 std::string commands_text(const Lists& l) {
   std::string t;
-  for (const auto& [name, help] : l.commands) t += name + "  " + help + "\n";
+  for (const auto& [name, help] : l.commands) t.append(name).append("  ").append(help).append("\n");
   return t;
 }
 
@@ -155,6 +155,7 @@ std::string rulesets_text(const Lists& l) {
 
 std::string rows_json(const std::vector<std::pair<std::string, bool>>& rows) {
   std::vector<std::string> out;
+  out.reserve(rows.size());
   for (const auto& [name, team] : rows)
     out.push_back(json_obj({{"name", json_str(name)}, {"team", json_bool(team)}}));
   return json_arr(out);
@@ -187,6 +188,7 @@ int cmd_script_help(Ctx& ctx) {
                   std::string(ctx.spec.cli) + " script help values");
   const Lists l = read_lists(ctx);
   std::vector<std::string> cmds;
+  cmds.reserve(l.commands.size());
   for (const auto& [name, help] : l.commands)
     cmds.push_back(json_obj({{"name", json_str(name)}, {"help", json_str(help)}}));
   const std::string result = json_obj({{"topic", json_str(topic)},
