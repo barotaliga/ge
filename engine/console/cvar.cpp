@@ -153,7 +153,12 @@ bool Cvars::add_synonym(std::string_view name, std::string_view target, int part
   if (t == nullptr) return false;
   for (const Synonym& s : synonyms_)
     if (s.name == key) return s.target == t && s.part == part;
-  synonyms_.push_back({key, t, part < 0 ? -1 : part, layer_, {}});
+  Synonym s;
+  s.name = key;
+  s.target = t;
+  s.part = part < 0 ? -1 : part;
+  s.layer = layer_;
+  synonyms_.push_back(std::move(s));
   return true;
 }
 
@@ -188,6 +193,22 @@ bool Cvars::add_scaled_synonym(std::string_view name, std::string_view target, d
   return true;
 }
 
+bool Cvars::add_split_synonym(std::string_view name,
+                              const std::vector<std::pair<std::string_view, double>>& targets) {
+  if (targets.size() < 2) return false;
+  std::vector<SynonymPart> parts;
+  for (const auto& [target, scale] : targets) {
+    Cvar* t = find(target);
+    if (t == nullptr || scale == 0 || !std::isfinite(scale)) return false;
+    parts.push_back({t, scale});
+  }
+  if (!add_synonym(name, targets.front().first)) return false;
+  Synonym& s = synonyms_.back();
+  if (s.name != lower(name)) return false;  // named before, not split
+  s.parts = std::move(parts);
+  return true;
+}
+
 std::string Cvars::mapped_value(const Synonym& s, std::string_view theirs) const {
   if (s.scale != 0) {
     double x = 0;
@@ -199,6 +220,14 @@ std::string Cvars::mapped_value(const Synonym& s, std::string_view theirs) const
 }
 
 std::string Cvars::mapped_words(const Synonym& s) {
+  if (!s.parts.empty()) {
+    std::string out = "numbers for ";
+    for (size_t k = 0; k < s.parts.size(); k++) {
+      out.append(k == 0 ? "" : ", ").append(s.parts[k].target->name);
+      if (s.parts[k].scale != 1) out.append(" times " + core::num::to_string(s.parts[k].scale));
+    }
+    return out;
+  }
   if (s.scale != 0)
     return "a number (" + (s.target != nullptr ? s.target->name : std::string()) + "'s times " +
            core::num::to_string(s.scale) + ")";
@@ -234,6 +263,15 @@ std::vector<std::string> words_of(std::string_view v) {
 }  // namespace
 
 std::string Cvars::synonym_value(const Synonym& s) const {
+  if (!s.parts.empty()) {
+    std::string out;
+    for (const SynonymPart& p : s.parts) {
+      double x = 0;
+      parse_number(p.target->value, x);
+      out.append(out.empty() ? "" : " ").append(core::num::to_string(x / p.scale + 0.0));
+    }
+    return out;
+  }
   if (s.scale != 0) {
     double x = 0;
     return parse_number(s.target->value, x) ? core::num::to_string(x * s.scale) : s.target->value;
@@ -467,6 +505,19 @@ SetResult Cvars::set(std::string_view name, std::string_view value, Source sourc
     }
   }
   if (c == nullptr) {
+    if (const Synonym* s = synonym(name); s != nullptr && !s->parts.empty()) {
+      const std::vector<std::string> w = words_of(value);
+      std::vector<double> x(s->parts.size(), 0);
+      for (size_t k = 0; k < x.size() && k < w.size(); k++)
+        if (!parse_number(w[k], x[k])) return SetResult::unmapped;
+      SetResult out = SetResult::same;
+      for (size_t k = 0; k < x.size(); k++)
+        if (const SetResult r = set(*s->parts[k].target,
+                                    core::num::to_string(x[k] * s->parts[k].scale + 0.0), source);
+            r != SetResult::same && (out == SetResult::same || out == SetResult::changed))
+          out = r;
+      return out;
+    }
     if (const Synonym* s = synonym(name); s != nullptr && s->mapped()) {
       if (s->cheat && source != Source::code && !cheats()) return SetResult::cheat;
       const std::string ours = mapped_value(*s, value);  // mapped or scaled: its value as ours

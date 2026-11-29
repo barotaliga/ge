@@ -18,6 +18,7 @@
 
 #include "assets/gltf.hpp"
 #include "assets/pose.hpp"
+#include "camera/pose.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
 #include "console/cvar.hpp"
@@ -265,7 +266,7 @@ TEST(the_cvars_move_the_row) {
   CHECK(game.offset_m[0] == 0 && game.fov_y == 0);
   CHECK(std::fabs(game.offset_m[1] - (look.offset_m[1] + se::kCentreRiseM)) < 1e-12);
   CHECK(std::fabs(game.offset_m[2] - (look.offset_m[2] - se::kCentreNearM)) < 1e-12);
-  CHECK(cvars.set("cl_gunx", "-0.1", ge::console::Source::local) ==
+  CHECK(cvars.set("r_viewmodel_x", "-4", ge::console::Source::local) ==
         ge::console::SetResult::changed);
   CHECK(cvars.set("r_viewmodel_fov", "60", ge::console::Source::local) ==
         ge::console::SetResult::changed);
@@ -275,7 +276,8 @@ TEST(the_cvars_move_the_row) {
         ge::console::SetResult::changed);
   const vm::PlaceRow moved = se::held_row(look, s);
   CHECK(std::fabs(moved.offset_m[0] - (-0.1)) < 1e-12);
-  CHECK(std::fabs(moved.fov_y - 60 * 3.14159265358979 / 180) < 1e-9);
+  CHECK(std::fabs(moved.fov_y - ge::camera::fov_y_of(60 * 3.14159265358979 / 180, 4.0 / 3.0)) <
+        1e-9);  // across at 4:3, as fov is
   CHECK(moved.sway_max == 0 && moved.bob_side == 0 && moved.breath_m == 0 &&
         moved.breath_wander_m == 0);
   CHECK(!s.draw);
@@ -408,10 +410,11 @@ TEST(the_muzzle_rides_the_gun_into_the_world) {
 
 TEST(a_classic_games_own_weapon_is_held_at_the_eye) {
   se::ViewSettings s;
-  s.gun_m[1] = -0.02;
-  s.idle = 0;  // no breath: the place alone
+  s.gun_units[1] = -0.8;  // 2 cm down at the brush maps' unit
+  s.idle = 0;             // no breath: the place alone
   const vm::PlaceRow eye_row = se::eye_row(s);
-  CHECK(eye_row.offset_m[0] == 0 && eye_row.offset_m[1] == -0.02 && eye_row.offset_m[2] == 0);
+  CHECK(eye_row.offset_m[0] == 0 && std::fabs(eye_row.offset_m[1] + 0.02) < 1e-12 &&
+        eye_row.offset_m[2] == 0);
   // The same weapon at rest: at the eye it sits where its file put it, on a look it is moved out.
   const std::vector<vm::HeldModel>& m = models();
   se::Hand at_eye, on_look;

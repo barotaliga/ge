@@ -461,54 +461,51 @@ TEST(autosens_slows_the_mouse_by_the_lens) {
   CHECK(v.find("fov")->value == "0");
 }
 
-TEST(each_games_own_gun_place_adds_to_ours_and_its_lens_stands_in) {
+TEST(each_games_gun_place_and_lens_are_its_spellings_of_ours) {
   Window w(pr::kGameProfiles[0]);
   con::Cvars& v = w.console.cvars();
   CHECK(w.view.unit_m == ge::brush::kUnitM);
-  v.set("cl_gunx", "0.1", con::Source::local);
-  v.set("r_viewmodel_offset", "4 2", con::Source::local);  // right 4, down 2, forward missing: 0
+  // Quake's "right down forward" over our three, its second word ours turned over.
+  CHECK(v.set("r_viewmodeloffset", "4 2", con::Source::local) == con::SetResult::changed);
+  CHECK(w.view.gun_units[0] == 4 && w.view.gun_units[1] == -2 && w.view.gun_units[2] == 0);
+  const con::Synonym* offset = v.synonym("r_viewmodeloffset");
+  CHECK(offset != nullptr && v.synonym_value(*offset) == "4 2 0");
   v.set("r_viewmodel_size", "0.5", con::Source::local);
-  double add[3];
-  shooters_edge::view::game_offset_m(w.view, add);
-  CHECK(std::fabs(add[0] - 4 * ge::brush::kUnitM) < 1e-12);
-  CHECK(std::fabs(add[1] + 2 * ge::brush::kUnitM) < 1e-12 && add[2] == 0);
   const ge::viewmodel::PlaceRow row = shooters_edge::view::eye_row(w.view);
-  CHECK(std::fabs(row.offset_m[0] - (0.1 + 4 * ge::brush::kUnitM)) < 1e-12);  // the sum
-  CHECK(row.depth == 0.75);
-  // Quake II: its offset by its axes (x right, y forward, z up) and its lens across.
+  CHECK(std::fabs(row.offset_m[0] - 4 * ge::brush::kUnitM) < 1e-12);
+  CHECK(std::fabs(row.offset_m[1] + 2 * ge::brush::kUnitM) < 1e-12 && row.offset_m[2] == 0);
+  CHECK(row.depth == 0.75 && row.fov_y == 0);  // Quake's lens the view's
+  CHECK(v.synonym("cl_gun_x") == nullptr && v.synonym("cl_gunfov") == nullptr);  // Quake II's
+  // Quake II: its axes (x right, y forward, z up) and its lens, 90 across while it is loaded.
   Window q(*pr::find_game("q2"));
   con::Cvars& u = q.console.cvars();
-  CHECK(u.find("r_viewmodel_offset") != nullptr && u.find("cl_gun_y") != nullptr);  // every game's
+  CHECK(u.synonym("r_viewmodeloffset") == nullptr);  // Quake's
   u.set("cl_gun_y", "3", con::Source::local);
   u.set("cl_gun_z", "-1", con::Source::local);
-  shooters_edge::view::game_offset_m(q.view, add);
-  CHECK(add[0] == 0 && std::fabs(add[1] + ge::brush::kUnitM) < 1e-12);
-  CHECK(std::fabs(add[2] - 3 * ge::brush::kUnitM) < 1e-12);
+  CHECK(q.view.gun_units[0] == 0 && q.view.gun_units[1] == -1 && q.view.gun_units[2] == 3);
+  CHECK(u.find("cl_gunfov") == u.find("r_viewmodel_fov") && q.view.fov_deg == 90);
   CHECK(std::fabs(shooters_edge::view::eye_row(q.view).fov_y -
-                  ge::camera::fov_y_of(ge::core::kPi / 2, 4.0 / 3.0)) < 1e-12);  // cl_gunfov 90
-  u.set("r_viewmodel_fov", "50", con::Source::local);                            // ours set wins
-  CHECK(std::fabs(shooters_edge::view::eye_row(q.view).fov_y - 50 * ge::core::kPi / 180) < 1e-12);
+                  ge::camera::fov_y_of(ge::core::kPi / 2, 4.0 / 3.0)) < 1e-12);
+  u.set("cl_gunfov", "60", con::Source::local);  // one setting under two names
+  CHECK(q.view.fov_deg == 60 && u.find("r_viewmodel_fov")->value == "60");
   // r_viewmodel_alpha: how solid the weapon is drawn, every game's.
   CHECK(q.view.alpha == 1);
   u.set("r_viewmodel_alpha", "0.4", con::Source::local);
   CHECK(q.view.alpha == 0.4);
-  v.set("r_viewmodel_alpha", "0.5", con::Source::local);
-  CHECK(w.view.alpha == 0.5 && w.view.gun_fov_h == 0);  // Quake's lens the view's
 }
 
-TEST(the_weapons_place_and_lens_are_kept_across_a_game_change) {
+TEST(the_weapons_place_is_kept_across_a_game_change_and_the_lens_default_is_the_games) {
   Window w(pr::kGameProfiles[0]);
   con::Cvars& v = w.console.cvars();
-  v.set("cl_gun_x", "2", con::Source::local);
-  v.set("r_viewmodel_offset", "1 0 0", con::Source::local);
+  v.set("r_viewmodel_x", "2", con::Source::local);
   const pr::GameProfile* q2 = pr::find_game("q2");
   CHECK(q2 != nullptr);
   if (q2 == nullptr) return;
   cl::switch_game_cvars(w.console, w.game, *q2, {.view = &w.view});
-  CHECK(w.view.gun_units[0] == 2 && w.view.offset_text == "1 0 0" && w.view.gun_fov_h == 90);
+  CHECK(w.view.gun_units[0] == 2 && w.view.fov_deg == 90);
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], {.view = &w.view});
-  CHECK(w.view.gun_units[0] == 2 && w.view.offset_text == "1 0 0" && w.view.gun_fov_h == 0);
-  CHECK(v.find("cl_gun_x")->layer == cl::kLayerClassic && v.clashes().empty());
+  CHECK(w.view.gun_units[0] == 2 && w.view.fov_deg == 0);
+  CHECK(v.clashes().empty());
 }
 
 TEST(quake_twos_cl_maxfps_is_its_move_rate_and_r_maxfps_its_frame_cap) {
@@ -682,14 +679,13 @@ TEST(the_competitive_settings_are_every_classic_games) {
   // flat walls, the plain sky, the liquids seen through, the team's and the enemy's skins, the
   // flames and power glows, the crosshair's picture, the tints' strengths and the weapon's place.
   const char* names[] = {
-      "r_drawflat",        "r_drawflat_wall",    "r_drawflat_floor", "r_fastsky",
-      "r_fastsky_color",   "r_skyname",          "r_skyfog",         "r_wateralpha",
-      "r_slimealpha",      "r_lavaalpha",        "r_telealpha",      "teamskin",
-      "enemyskin",         "r_fullbrightskins",  "r_drawflame",      "r_powerupglow",
-      "crosshair_image",   "v_contentblend",     "v_damagecshift",   "v_quadcshift",
-      "v_pentcshift",      "v_suitcshift",       "v_ringcshift",     "v_cshiftpercent",
-      "r_viewmodel_size",  "r_viewmodel_offset", "cl_gun_x",         "cl_gunfov",
-      "r_viewmodel_alpha", "v_bob_head"};
+      "r_drawflat",       "r_drawflat_wall",   "r_drawflat_floor", "r_fastsky",
+      "r_fastsky_color",  "r_skyname",         "r_skyfog",         "r_wateralpha",
+      "r_slimealpha",     "r_lavaalpha",       "r_telealpha",      "teamskin",
+      "enemyskin",        "r_fullbrightskins", "r_drawflame",      "r_powerupglow",
+      "crosshair_image",  "v_contentblend",    "v_damagecshift",   "v_quadcshift",
+      "v_pentcshift",     "v_suitcshift",      "v_ringcshift",     "v_cshiftpercent",
+      "r_viewmodel_size", "r_viewmodel_alpha", "v_bob_head"};
   for (const pr::GameProfile& g : pr::kGameProfiles) {
     Window w(g);
     for (const char* n : names) {

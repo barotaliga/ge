@@ -328,14 +328,12 @@ void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
 // `alias`. `cl_novweps` keeps its servers from showing the weapons players carry (the connect
 // leaves the visible weapons' bit out: net/qw_remote.cpp). Its servers' switch rules, `w_switch`
 // and `b_switch`, are user info a server reads on a pickup (the Quake II has none). Its weapon's
-// `r_viewmodel_size` and `r_viewmodel_offset` (units, added to ours), and `r_viewmodel_lastfired`
-// (a recording's weapon the one that last fired). Its `r_lerpframes` (the models' and the held
-// weapon's frames blended) is `r_lerpmodels`. The held weapon's place, size, lens and see-through,
-// every classic game's (docs/porting/settings.md § The common names): QuakeWorld's and Quake II's
-// settings for it, both kept, both added up.
+// `r_viewmodel_size`, `r_viewmodeloffset` (its "right down forward" over r_viewmodel_x/y/z) and
+// `r_viewmodel_lastfired` (a recording's weapon the one that last fired). Its `r_lerpframes` (the
+// models' and the held weapon's frames blended) is `r_lerpmodels`. The held weapon's place, size,
+// lens and see-through, every classic game's (docs/porting/settings.md § The common names).
 void add_shared_gun_cvars(con::Cvars& v, const GameBindings& b) {
-  // The weapon's depth and offset in game units (QuakeWorld's spellings); the offset adds to
-  // cl_gunx/y/z.
+  // The weapon's depth (QuakeWorld's spelling of it).
   const con::CvarSpec size{
       .name = "r_viewmodel_size",
       .fallback = "1",
@@ -346,17 +344,6 @@ void add_shared_gun_cvars(con::Cvars& v, const GameBindings& b) {
       .min = 0,
       .max = 1,
       .values = "1: its full length (the default); 0..1: down to half as long"};
-  const con::CvarSpec offset{
-      .name = "r_viewmodel_offset",
-      .fallback = "",
-      .flags = con::kArchive,
-      .help =
-          "Moves the held weapon by up to three numbers in game units: right, down and "
-          "forward; added to cl_gunx, cl_guny and cl_gunz.",
-      .kind = con::CvarKind::text,
-      .values =
-          "\"\": where the game holds it (the default); \"x y z\": that far right, down and "
-          "forward, missing numbers 0"};
   // A recording's weapon: the one that last fired, kept while the player flicks through others.
   const con::CvarSpec last_fired{
       .name = "r_viewmodel_lastfired",
@@ -371,46 +358,11 @@ void add_shared_gun_cvars(con::Cvars& v, const GameBindings& b) {
           "one fires"};
   if (b.view != nullptr) {
     v.bind(size, &b.view->size);
-    v.bind(offset, &b.view->offset_text);
     v.bind(last_fired, &b.view->last_fired);
   } else {
     v.add(size);
-    v.add(offset);
     v.add(last_fired);
   }
-  // The weapon's place and lens in game units (Quake II's spellings), added to the same.
-  const char* gun_names[3] = {"cl_gun_x", "cl_gun_y", "cl_gun_z"};
-  const char* gun_helps[3] = {"Moves the held weapon right, in game units; added to cl_gunx.",
-                              "Moves the held weapon forward, in game units; added to cl_gunz.",
-                              "Moves the held weapon up, in game units; added to cl_guny."};
-  for (int k = 0; k < 3; ++k) {
-    const con::CvarSpec gun{
-        .name = gun_names[k],
-        .fallback = "0",
-        .flags = con::kArchive,
-        .help = gun_helps[k],
-        .min = -20,
-        .max = 20,
-        .values = "-20..20: that many units, negative the other way (0 the default)"};
-    if (b.view != nullptr)
-      v.bind(gun, &b.view->gun_units[k]);
-    else
-      v.add(gun);
-  }
-  const con::CvarSpec gun_fov{
-      .name = "cl_gunfov",
-      .fallback = "0",
-      .flags = con::kArchive,
-      .help = "The held weapon's own lens, in degrees across; r_viewmodel_fov wins when set.",
-      .min = 0,
-      .max = 160,
-      .values =
-          "0: the view's (the default); 30..160: that many degrees across at 4:3, less held "
-          "at 30"};
-  if (b.view != nullptr)
-    v.bind(gun_fov, &b.view->gun_fov_h);
-  else
-    v.add(gun_fov);
   const con::CvarSpec gun_alpha{
       .name = "r_viewmodel_alpha",
       .fallback = "1",
@@ -547,7 +499,6 @@ void add_first(con::Console& c, const GameBindings& b) {
         std::pair{"r_wallcolor", "r_drawflat_wall"}, std::pair{"r_floorcolor", "r_drawflat_floor"},
         std::pair{"r_skycolor", "r_fastsky_color"}, std::pair{"r_drawviewmodel", "r_viewmodel"},
         std::pair{"r_viewmodelsize", "r_viewmodel_size"},
-        std::pair{"r_viewmodeloffset", "r_viewmodel_offset"},
         std::pair{"r_viewmodellastfired", "r_viewmodel_lastfired"},
         std::pair{"cl_muzzleflash", "r_muzzleflash"},
         // the view's motion and tints are v_, the cameras watching others cam_
@@ -592,6 +543,11 @@ void add_first(con::Console& c, const GameBindings& b) {
         std::pair{"s_otherchat_volume", "s_chat_other_volume"},
         std::pair{"s_spec_file", "s_chat_spec"}, std::pair{"s_spec_volume", "s_chat_spec_volume"}})
     if (c.cvars().find(ours) != nullptr) c.cvars().add_synonym(name, ours);
+  // Its weapon's place, "right down forward" in game units, over our three (its second word ours
+  // turned over).
+  if (c.cvars().find("r_viewmodel_x") != nullptr)
+    c.cvars().add_split_synonym(
+        "r_viewmodeloffset", {{"r_viewmodel_x", 1}, {"r_viewmodel_y", -1}, {"r_viewmodel_z", 1}});
   // Its switches named for what they turn off, ours for what they turn on: its 1 is our 0.
   for (const auto& [name, ours] :
        {std::pair{"cl_nopred", "cl_predict"}, std::pair{"cl_nopred_weapon", "cl_predict_weapon"},
@@ -681,8 +637,8 @@ void add_first(con::Console& c, const GameBindings& b) {
 // - its player's user info: `hand`, `gender` and `gender_auto`; its own `m_accel` (per frame);
 //   `cl_nolerp` (our `cl_lerp` the other way round) and `cl_predict_crouch` (the eye's height
 //   predicted with the moves; Quake never ducks);
-// - its weapon's place and lens in its units: `cl_gun_x/y/z` (added to ours) and `cl_gunfov`
-//   (across at 4:3; our `r_viewmodel_fov` wins when set); its own `cl_gun`, the weapon drawn and
+// - its weapon's place and lens: `cl_gun_x/y/z` and `cl_gunfov`, its spellings of ours
+//   (`r_viewmodel_fov` 90 by default while it is loaded); its own `cl_gun`, the weapon drawn and
 //   its side (`hand` 1 or `cl_gun` 3 draw it mirrored on the left);
 // - its own `cl_maxfps`, the moves a second (ours, the frame cap, set aside while it is loaded),
 //   and `r_maxfps`, the frame cap, kept with its own settings;
@@ -1199,16 +1155,21 @@ void add_q2(con::Console& c, const GameBindings& b) {
   else
     v.add(gun_drawn);
   if (b.flash_blend != nullptr) *b.flash_blend = false;  // Quake's glow discs set aside
-  // Its weapon's own lens, 90 degrees across, where Quake's takes the view's (the classic layer's).
-  v.add({.name = "cl_gunfov",
+  // Its weapon's own lens, 90 degrees across, where Quake's takes the view's.
+  v.add({.name = "r_viewmodel_fov",
          .fallback = "90",
          .flags = con::kArchive,
-         .help = "The held weapon's own lens, in degrees across; r_viewmodel_fov wins when set.",
+         .help = "The held weapon's own lens, in degrees across at 4:3 as fov is.",
+         .kind = con::CvarKind::number,
          .min = 0,
-         .max = 160,
-         .values = "90: the default; 30..160: that many degrees across at 4:3, less held at 30; 0: "
-                   "the view's",
+         .max = 170,
+         .values = "90: the default; 1..170: that many degrees across; 0: the view's",
          .overlap = con::Overlap::same});
+  // Its spellings of the weapon's place (right, forward, up) and lens: ours under its names.
+  for (const auto& [name, ours] :
+       {std::pair{"cl_gun_x", "r_viewmodel_x"}, std::pair{"cl_gun_y", "r_viewmodel_z"},
+        std::pair{"cl_gun_z", "r_viewmodel_y"}, std::pair{"cl_gunfov", "r_viewmodel_fov"}})
+    if (c.cvars().find(ours) != nullptr) c.cvars().add_synonym(name, ours);
   // Its move rate and its frame cap: its `cl_maxfps` is the moves a second (ours, the frame cap, is
   // set aside while it is loaded and comes back with its value after), its `r_maxfps` the frame
   // cap, starting at the cap in force when the game loads and kept with the game's own settings.

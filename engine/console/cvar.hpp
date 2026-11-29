@@ -35,7 +35,9 @@
 // reads and writes all reach it. A PART synonym is one word of a target that holds several ("N S
 // T"): `set` by its name replaces that word and `synonym_value` reads it. A MAPPED synonym is a
 // game's spelling with its own values (`add_mapped_synonym`), a SCALED one in its own unit
-// (`add_scaled_synonym`: `fixedtime` ms). Synonyms are not listed by `sorted`.
+// (`add_scaled_synonym`: `fixedtime` ms), a SPLIT one several settings as one value of words
+// (`add_split_synonym`: a game's "right down forward" over three). Synonyms are not listed by
+// `sorted`.
 //
 // META-CVARS (`add_meta`, docs/servers.md § Meta-cvars): a cvar whose value names a LEVEL that
 // sets a group of others, declared as data beside the feature that owns it (`sv_modern 1`: the
@@ -206,6 +208,12 @@ struct SynonymValue {
   std::string ours;    // the target's value it sets
 };
 
+// One word of a split synonym (SYNONYMS above): the cvar it sets and its value's scale.
+struct SynonymPart {
+  Cvar* target = nullptr;
+  double scale = 1;  // the word is the target's value times this (-1: the sign turned over)
+};
+
 struct Synonym {
   std::string name;  // lower case
   Cvar* target = nullptr;
@@ -214,8 +222,9 @@ struct Synonym {
   std::vector<SynonymValue> values;  // a mapped synonym's values (SYNONYMS above); empty: none
   double scale = 0;    // a scaled synonym: its value is the target's times this; 0: not scaled
   bool cheat = false;  // set by this name only while cheats are on; the target reset with them
-  // Its values differ from the target's (mapped or scaled): `set` and the console translate.
-  bool mapped() const { return !values.empty() || scale != 0; }
+  std::vector<SynonymPart> parts;  // a split synonym's words, one cvar each; empty: not split
+  // Its values differ from the target's (mapped, scaled or split): `set` and the console translate.
+  bool mapped() const { return !values.empty() || scale != 0 || !parts.empty(); }
   // The target under another name, its values its own: what `find` answers.
   bool whole() const { return part < 0 && !mapped(); }
 };
@@ -358,6 +367,13 @@ class Cvars {
   // for a scale that is 0 or not finite.
   bool add_scaled_synonym(std::string_view name, std::string_view target, double scale,
                           bool cheat = false);
+  // A game's spelling of several settings as one value of words ("N N N"): word k sets
+  // `targets[k]` to the word times its scale (missing words 0, extra ones ignored), and the
+  // synonym reads back as the targets' values over their scales. `target` is the first. `set`
+  // refuses a word that is not a number (`SetResult::unmapped`). False as add_synonym, or for
+  // fewer than two targets, an unknown one or a scale that is 0 or not finite.
+  bool add_split_synonym(std::string_view name,
+                         const std::vector<std::pair<std::string_view, double>>& targets);
   // A mapped or scaled synonym's value as the target's ("" when its map lacks it).
   std::string mapped_value(const Synonym& s, std::string_view theirs) const;
   // The words a mapped synonym's help shows: "1 (scr_draw2d 2); 0 (scr_draw2d 0)"; a scaled one's
