@@ -103,6 +103,9 @@ struct QwReferee {
 const ge::server::RefereeWords& qw_referee_words();
 // A client's line: true when it was the admin's (said and done).
 bool qw_referee_line(QwReferee& r, const QwRefereeGame& g, int slot, const std::string& line);
+// A client's standby word (`timeup`, `fragsup`, `overtime`, `silence`, `prewar`;
+// server/standby.hpp): true when it was one, the setting stepped and everyone told.
+bool qw_standby_line(QwReferee& r, const QwRefereeGame& g, int slot, const std::string& line);
 // Once a frame: a referee who left forgotten, forcestart's count, the lock's end.
 void qw_referee_frame(QwReferee& r, const QwRefereeGame& g);
 // The line a joining player reads while `lock` holds ("": open).

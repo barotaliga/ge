@@ -454,6 +454,24 @@ TEST(a_referee_sets_the_time_limit_mutes_and_kicks_without_a_vote) {
   CHECK(r->server.clients[1].stage != cn::Q2Slot::active);
 }
 
+TEST(the_standby_words_step_the_next_match_and_wait_while_it_is_on) {
+  auto r = rig(lobby_config());
+  r->rules.console("timelimit 20");
+  cn::Q2ClientEnd& a = join(*r, "ana");
+  cn::Q2ClientEnd& b = join(*r, "ben");
+  run(*r, 200);
+  cn::q2_client_command(a, "timeup");
+  run(*r, 20);
+  CHECK(heard(b, "Match length set to 25 minutes."));
+  CHECK(r->match.hold.timelimit == "25");  // the warmup holds it for the match
+  cn::q2_client_command(b, "prewar");
+  run(*r, 20);
+  CHECK(heard(b, "Only an admin or a referee may change prewar."));
+  cn::q2_client_command(a, "overtime");
+  run(*r, 20);
+  CHECK(heard(a, "Overtime: extra time"));
+}
+
 TEST(the_stats_count_a_match_into_the_columns_every_classic_game_shares) {
   auto a = arena({});
   sv::Q2Server& s = a->s();

@@ -150,7 +150,10 @@ bool find_demo(const SearchPath& files, const std::string& name,
 // (the `-game` asked, the base folder when none was) under `basedir`: `recorded` when the window
 // is on the base folder and `<basedir>/<recorded>` exists (the base kept under it, as `-game`
 // mounts it); else `opened`, so a `-game` asked wins. `note` is the console's line when the
-// recorded folder is not there (empty otherwise): the demo then plays on the folder opened.
+// recorded folder is not there (empty otherwise, and for `kQuakeWorldDir`): the demo then plays on
+// the folder opened.
+// QuakeWorld's own game folder ("qw"), named by every QuakeWorld server and its demos.
+inline constexpr std::string_view kQuakeWorldDir = "qw";
 std::string demo_game_dir(const std::string& basedir, const std::string& opened,
                           const std::string& recorded, std::string& note);
 
