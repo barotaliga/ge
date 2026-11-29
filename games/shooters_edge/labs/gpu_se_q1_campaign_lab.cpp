@@ -483,10 +483,12 @@ void run(gl::Lab& lab) {
         gear.rows.push_back({leg.first, from, r.arrived});
       }
       for (const fb::EpisodeMap& m : r.maps)
-        std::fprintf(
-            stderr, "se-q1-campaign: %s done: out %s, kills %d/%d, secrets %d/%d, %.0f s, %s\n",
-            m.name.c_str(), m.finished ? "yes" : "no", m.killed_monsters, m.total_monsters,
-            m.found_secrets, m.total_secrets, m.exit_s >= 0 ? m.exit_s : m.seconds, m.end.c_str());
+        std::fprintf(stderr,
+                     "se-q1-campaign: %s done: out %s, kills %d/%d, secrets %d/%d, %.0f s, %s, "
+                     "crushed %lld\n",
+                     m.name.c_str(), m.finished ? "yes" : "no", m.killed_monsters, m.total_monsters,
+                     m.found_secrets, m.total_secrets, m.exit_s >= 0 ? m.exit_s : m.seconds,
+                     m.end.c_str(), static_cast<long long>(m.crushes));
       std::fflush(stderr);
       if (!r.ok) {
         lab.fail("se-q1-campaign: " + leg.first + ": " + r.error,

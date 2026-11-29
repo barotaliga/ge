@@ -173,6 +173,44 @@ void shut_crossings(WayThrough& w, const std::vector<int32_t>& barred, size_t li
   for (const int32_t li : w.closed_shut) w.link_shut[static_cast<size_t>(li)] = 1;
 }
 
+void way_trap_floor(WayThrough& w, const std::vector<sb::NavBridge>& bridges, int e) {
+  for (const sb::NavBridge& br : bridges)
+    if (br.ent == e && !w.locked_at.empty()) {
+      w.locked_at.back() = br.out_at;
+      w.locked_turns.back() = kLockedOut;
+      for (const int32_t n : br.nodes) w.node_door[static_cast<size_t>(n)] = e;
+    }
+}
+
+void way_car_shut(WayThrough& w, sb::Pilot& p) {
+  w.car_shut.clear();
+  sb::pilot_cars_away(p, nullptr, &w.car_shut);
+  w.hatch_shut.insert(w.hatch_shut.end(), w.car_shut.begin(), w.car_shut.end());
+}
+
+void way_car_back(WayThrough& w, const sb::NavGraph& g, int32_t from, const sb::NavJumper& jumper) {
+  w.car_back.clear();
+  if (w.car_shut.empty() || from < 0) return;
+  // Where he gets to with every elevator's car left where it stands (its nodes barred).
+  std::vector<int32_t> bar = w.barred;
+  for (const int32_t li : w.car_shut) {
+    const int32_t car = g.nodes[static_cast<size_t>(g.links[static_cast<size_t>(li)].to)].mover;
+    if (std::find(bar.begin(), bar.end(), car) == bar.end()) bar.push_back(car);
+  }
+  ge::ai::Search walked;
+  reach_past(g, from, bar, w.node_door, jumper, walked, &w);
+  for (const int32_t li : w.car_shut) {
+    // The node the link leaves: the last whose links start at or before it.
+    size_t lo = 0, hi = g.nodes.size();
+    while (hi - lo > 1) {
+      const size_t mid = (lo + hi) / 2;
+      (g.nodes[mid].first_link <= li ? lo : hi) = mid;
+    }
+    if (!walked.reached(static_cast<int32_t>(lo))) w.car_back.push_back(li);
+  }
+  shut_crossings(w, w.barred, g.links.size());  // the crossings as the plan's own again
+}
+
 bool is_wall(const WayThrough& w, int32_t e) {
   for (const int x : w.walls)
     if (x == e) return true;
@@ -263,6 +301,8 @@ void reach_back(const sb::NavGraph& g, int32_t to, const std::vector<int32_t>& b
   }
   w.returns.assign(nn, 0);
   if (to < 0) return;
+  for (const int32_t li : w.car_back)  // open on the way back (way_car_back), shut again after
+    if (!w.link_shut.empty()) w.link_shut[static_cast<size_t>(li)] = 0;
   w.back_stack.clear();
   w.returns[static_cast<size_t>(to)] = 1;
   w.back_stack.push_back(to);
@@ -279,6 +319,8 @@ void reach_back(const sb::NavGraph& g, int32_t to, const std::vector<int32_t>& b
       w.back_stack.push_back(a);
     }
   }
+  for (const int32_t li : w.car_back)
+    if (!w.link_shut.empty()) w.link_shut[static_cast<size_t>(li)] = 1;
 }
 
 // What his way to `node` looks like from where he stands, for the plan's log: the fighter's and the

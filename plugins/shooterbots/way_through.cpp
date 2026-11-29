@@ -166,8 +166,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     const int e = edict_of(s, dm);
     return e >= 0 && !s.sv.edicts[static_cast<size_t>(e)].free ? e : -1;
   };
-  // What opens a door only something else opens: a name a shut door answers to, or a counter's,
-  // a relay's or a door's whose own target does (two hops).
+  // What opens a door only something else opens: its name, or a counter's, relay's or door's on.
   const auto names_door = [&](const std::string& t, std::vector<int>& out) {
     bool any = false;
     for (const sb::EntityBlock& d : blocks) {
@@ -223,6 +222,13 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
         any = names_door(dt, out) || any;
       // What a counter or a relay removes opens too (boss1's wall before the lift to the boss).
       if (dk && relays) any = names_door(dk, out) || any;
+      for (const sb::EntityBlock& c : blocks) {  // a relay into a counter (r1m7's floor)
+        const char *cc = sb::block_value(c, "classname"), *cn = sb::block_value(c, "targetname");
+        const char* ct = sb::block_value(c, "target");
+        if (dt && relays && cc && cn && ct && !std::strcmp(cn, dt) &&
+            !std::strcmp(cc, "trigger_counter"))
+          any = names_door(ct, out) || any;
+      }
     }
     return any;
   };
@@ -473,6 +479,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
         w.locked_at.push_back(rest);
         w.locked_turns.push_back(0);
         gates.push_back(e);
+        way_trap_floor(w, nav.bridges, e);  // a trap's floor where it rests for good
       }
       continue;
     } else if (std::strcmp(cn, "func_togglewall") == 0 && name && brush) {
@@ -1061,12 +1068,11 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     for (const int p : w.plats) plat = plat || p == w.locked[k];
     if (plat && locked_moved(w, s, k)) w.locked_at[k] = {1e9f, 1e9f, 1e9f};
   }
-  // The drops through a floor door still resting over its hole.
-  w.hatch_shut.clear();
+  w.hatch_shut.clear();  // the drops through a floor door still resting over its hole
   for (const MapNav::Hatch& h : nav.hatches)
     if (dist(s.sv.edicts[static_cast<size_t>(h.door)].origin, h.rest) < 1)
       w.hatch_shut.push_back(h.link);
-  sb::pilot_cars_away(f.bot.pilot.pilot, nullptr, &w.hatch_shut);  // and an elevator's, away
+  way_car_shut(w, f.bot.pilot.pilot);  // and an elevator's, away
   const bool closed_now = way_closed_floors(w, nav, s);
   // The doors shut now that only something else opens.
   w.barred.clear();
@@ -1237,9 +1243,9 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   way_trigger_sides(w, g);
   if (f.features[sb::Feature::shotplace]) way_shot_sides(w, f, g, s, t);
   // A place is gone to while he can come back from it, or go on from it to an exit: a one-way drop
-  // into a pit to touch a trigger or look about held him there for the rest of the map (e1m6's
-  // pit, from 13 s; e1m1's flooded secret). Only with nothing else to do is a one-way place gone
-  // to (the drop that is the way on).
+  // into a pit held him there for the rest of the map (e1m6's pit, from 13 s; e1m1's flooded
+  // secret; r1m7's ground under an elevator left upstairs). With nothing else to do, one is too.
+  way_car_back(w, g, from, f.bot.pilot.pilot.set.jumper);
   reach_back(g, from, w.barred, w.node_door, f.bot.pilot.pilot.set.jumper, w);
   w.back_here.swap(w.returns);
   std::fill(w.back_exit.begin(), w.back_exit.end(), uint8_t{0});

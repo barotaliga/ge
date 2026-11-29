@@ -141,6 +141,9 @@ struct EpisodeMap {
   double helper_heal_needed = 0, helper_armour_needed = 0, leader_healed = 0;
   int64_t helper_left_items = 0;
   int leader_deaths = 0, mate_deaths = 0;
+  // God mode's crushes: a crusher pinned him (it never kills a god, nor lets go) and he was put
+  // back where he stood free before, as a person crushed there plays on (`kCrushed_s`).
+  int64_t crushes = 0;
   double near_share = 0;  // the companions' share of the time within kEscortFar of him
   float farthest = 0;
   int64_t mate_buttons = 0, mate_threats = 0, mate_idle = 0;
