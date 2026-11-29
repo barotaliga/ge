@@ -97,8 +97,11 @@ struct ListenRecorder {
   int64_t written = 0;         // bytes written to the file
   std::vector<uint8_t> level;  // the level's recording so far (plain)
   std::string level_map;       // the level's map
-  int entries = 0;             // levels added to the series
-  int64_t total_frames = 0;    // frames of the levels added
+  // Quake II's rules: the server info the level began with (classic remix's `cr_` keys), kept in
+  // the replay file's header (`kQ2InfoMeta`) since Quake II's stream has no place for it.
+  std::vector<std::pair<std::string, std::string>> level_info;
+  int entries = 0;           // levels added to the series
+  int64_t total_frames = 0;  // frames of the levels added
   // Quake II's rules playing: its own recording (server/q2_wire.hpp) from the player's
   // view, kept whole and written as a replay file (`.ged`) at the stop.
   std::unique_ptr<sv::Q2Recorder> q2;
