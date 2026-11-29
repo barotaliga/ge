@@ -13,8 +13,10 @@
 #include "core/output.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/view.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/server/q2_native.hpp"
 #include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/view/weapons.hpp"
 
 namespace shooters_edge::client {
 
@@ -282,7 +284,11 @@ view::HandFrame step_held(const Listen& l, const ViewState& v, HeldState& s,
     if (hidden) f.drawn = false;
     return f;
   }
-  const auto game = static_cast<view::Weapon>(status_of(l, t).weapon);
+  auto game = static_cast<view::Weapon>(status_of(l, t).weapon);
+  if (const int pack =
+          pack_held_weapon(string_field_named(l, p.entity, "weaponmodel"), models.size());
+      pack >= 0)
+    game = static_cast<view::Weapon>(pack);
   in.weapon = s.show >= 0 ? static_cast<view::Weapon>(s.show) : game;
   in.dead = p.dead;  // the weapon sinks out of view (view/hand.hpp)
   const float attack = field_named(l, p.entity, "attack_finished");
@@ -306,6 +312,14 @@ view::HandFrame step_held(const Listen& l, const ViewState& v, HeldState& s,
   view::HandFrame f = view::step_hand(s.hand, in, settings, models, v.pose, dt);
   if (hidden) f.drawn = false;
   return f;
+}
+
+int pack_held_weapon(std::string_view model, size_t held) {
+  const auto& packs = profiles::q1_game().pack_held_weapons;
+  if (held != size_t{view::kWeapons} + packs.size()) return -1;  // not a Quake set with the packs'
+  for (size_t k = 0; k < packs.size(); ++k)
+    if (packs[k] == model) return view::kWeapons + static_cast<int>(k);
+  return -1;
 }
 
 int q2_demo_weapon(const DemoState& s) {
@@ -333,6 +347,11 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
                                                                    : 0;
   auto game = static_cast<view::Weapon>(demo_status(s, t).weapon);
   if (s.format == DemoFormat::q2) game = static_cast<view::Weapon>(q2_demo_weapon(s));
+  if (const int gun = s.stats[kStatWeapon];
+      s.format != DemoFormat::q2 && gun > 0 && static_cast<size_t>(gun) < s.models.size())
+    if (const int pack = pack_held_weapon(s.models[static_cast<size_t>(gun)], models.size());
+        pack >= 0)
+      game = static_cast<view::Weapon>(pack);
   // r_viewmodel_lastfired, played back: the weapon that last fired stays drawn while the player
   // flicks through others, until another one fires (or the watched player changes).
   if (!settings.last_fired || !h.recording || s.stats[kStatWeapon] == 0 ||

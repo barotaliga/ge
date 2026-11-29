@@ -1,10 +1,10 @@
 // Tests: co-op as the window's mode (client/coop_mode.hpp): `sv_coop 1` starts a coop game on the
-// start map with `sv_coopbots` companions, only when the game has a campaign; the window's
+// start map with `sv_coop_bots` companions, only when the game has a campaign; the window's
 // friendly-fire settings are written to the campaign's server; the episodes done are merged both
 // ways, so one finished in a game is kept for the next.
 //
 // ge:summary Tests: sv_coop starts a coop game; friendly fire and episodes kept in step
-// ge:keywords test coop sv_coop sv_coopbots sv_friendlyfire sv_friendlypush sv_episodes_done
+// ge:keywords test coop sv_coop sv_coop_bots sv_friendlyfire sv_friendlyfire_push sv_episodes_done
 // ge:skill shooter testing
 #include <algorithm>
 #include <memory>
@@ -46,12 +46,12 @@ TEST(sv_coop_starts_a_coop_game_on_the_start_map_with_its_bots) {
   std::string next;
   cl::coop_frame(m, l, true, "start", next);
   CHECK(next.empty());  // off: nothing
-  con.execute("sv_coopbots 3");
+  con.execute("sv_coop_bots 3");
   con.execute("sv_coop 1");
   cl::coop_frame(m, l, true, "start", next);
   CHECK(next == "start");
   CHECK(has_line(l.opt, "deathmatch 0") && has_line(l.opt, "coop 1"));
-  CHECK(has_line(l.opt, "sv_friendlyfire 0") && has_line(l.opt, "sv_friendlypush 0"));
+  CHECK(has_line(l.opt, "sv_friendlyfire 0") && has_line(l.opt, "sv_friendlyfire_push 0"));
   CHECK(l.opt.companions == 3);
   CHECK(cl::wants_campaign(l.opt));
   CHECK(l.opt.new_game);  // a new game even when a campaign runs: coop on, the bots seated
@@ -76,7 +76,7 @@ TEST(the_bots_are_seven_at_most_for_eight_players) {
   ge::console::Console con(false);
   cl::CoopMode m;
   cl::add_coop_cvars(con, m);
-  con.execute("sv_coopbots 12");
+  con.execute("sv_coop_bots 12");
   CHECK(m.bots->integer() == 7);
   CHECK(cl::kCoopPlayers == 8);
 }
@@ -88,7 +88,7 @@ TEST(the_windows_friendly_fire_and_the_episodes_reach_the_coop_game) {
   ge::console::Console con(false);
   cl::CoopMode m;
   cl::add_coop_cvars(con, m);
-  con.execute("sv_friendlypush 1");
+  con.execute("sv_friendlyfire_push 1");
   con.execute("sv_episodes_done 1");
   cl::Listen l;
   cl::ListenOptions opt;
@@ -96,7 +96,7 @@ TEST(the_windows_friendly_fire_and_the_episodes_reach_the_coop_game) {
   CHECK_MSG(cl::listen_start(l, stub, stub_map("start"), opt, error), error);
   std::string next;
   cl::coop_frame(m, l, true, "start", next);
-  CHECK(l.server->cvars.find("sv_friendlypush")->value == "1");
+  CHECK(l.server->cvars.find("sv_friendlyfire_push")->value == "1");
   CHECK(l.server->cvars.find("sv_friendlyfire")->value == "0");
   CHECK(l.server->cvars.find("sv_episodes_done")->integer() == 1);
   // An episode the game finished (its rune's bit set by the program) is the window's to keep.

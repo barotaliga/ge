@@ -26,6 +26,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <utility>
@@ -40,8 +43,11 @@
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "progs/vm.hpp"
+#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demo_mvd2.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/server/q2_items.hpp"
@@ -159,7 +165,32 @@ struct Escorted {
   std::vector<double> apart;  // between them, every sample
   float player_score = 0, mate_score = 0;
   int mate_health = 0;
+  // The walk recorded (`record` from the first step): Quake II's multiview recording, and the
+  // companion's view read back from it (its eye each frame, the demo player following him).
+  bool multiview = false;
+  int recorded = 0;  // the companion's frames read back
+  Path replayed;
+  std::string record_error;
 };
+
+// The recording `path` read back following slot `slot`: his eye every frame, into `out`.
+int read_back(const std::string& path, int slot, Path& out, bool& multiview, std::string& error) {
+  std::ifstream in(path, std::ios::binary);
+  const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), {});
+  cl::Demo d;
+  if (!cl::open_demo(bytes, d, error)) return 0;
+  multiview = !d.multiview_source.empty();
+  if (!multiview) {
+    error = "the recording holds the player's view alone";
+    return 0;
+  }
+  if (!cl::mvd2_follow(d, slot, error)) return 0;
+  int frames = 0;
+  while (cl::next_frame(d, error) == cl::DemoRead::frame) {
+    if (frames++ % 8 == 0) out.at.push_back(d.state.eye);
+  }
+  return frames;
+}
 
 Escorted escort(const cl::SearchPath& files, const std::string& first, int frames,
                 std::string& error) {
@@ -192,6 +223,15 @@ Escorted escort(const cl::SearchPath& files, const std::string& first, int frame
   }
   out.player = {{}, {255, 210, 60}, "PLAYER"};
   out.mate = {{}, {230, 90, 230}, "COMPANION"};
+  // Recorded from the first step into a scratch folder of its own.
+  const std::filesystem::path scratch =
+      std::filesystem::temp_directory_path() / "ge_se_q2_coop_record";
+  cl::SearchPath rec_files;
+  rec_files.folder = scratch.string();
+  cl::ListenRecorder rec;
+  if (!cl::record_open(rec, l, rec_files, "walk", {}, out.record_error))
+    out.record_error = "record: " + out.record_error;
+  ge::console::Console con{false};
   float yaw = l.view.y;
   sh::Vec3f last = l.server->sv.edicts[1].origin;
   for (int f = 0; f < frames; f++) {
@@ -199,6 +239,7 @@ Escorted escort(const cl::SearchPath& files, const std::string& first, int frame
     cmd.forward = 300;
     l.view.y = yaw;
     cl::listen_frame(l, cmd);
+    cl::record_tick(rec, l, 1, con);
     if (l.server == nullptr) break;
     const sh::Vec3f me = l.server->sv.edicts[1].origin, mate = l.server->sv.edicts[2].origin;
     if (f % 24 == 23) {  // a wall stopped him: a quarter turn left
@@ -217,6 +258,14 @@ Escorted escort(const cl::SearchPath& files, const std::string& first, int frame
     error = "the game stopped";
     return out;
   }
+  const std::string path = rec.path;
+  if (rec.on) {
+    cl::record_close(rec);
+    out.replayed = {{}, {80, 220, 230}, "RECORDED"};
+    out.recorded = read_back(path, 1, out.replayed, out.multiview, out.record_error);
+  }
+  std::error_code ec;
+  std::filesystem::remove_all(scratch, ec);
   const sv::Q2Server* sq = sv::q2_of(*l.rules);
   out.player_score = sq->players[0].frags;
   out.mate_score = sq->players[1].frags;
@@ -417,29 +466,41 @@ void run(gl::Lab& lab) {
               {"samples within 400 units", ge::core::num::to_fixed(share, 0) + "%"},
               {"player's score", ge::core::num::to_fixed(e.player_score, 0)},
               {"companion's score", ge::core::num::to_fixed(e.mate_score, 0)},
-              {"companion's health at the end", std::to_string(e.mate_health)}};
+              {"companion's health at the end", std::to_string(e.mate_health)},
+              {"recorded as every player's view", e.multiview ? "yes" : "no"},
+              {"companion's frames read back", std::to_string(e.recorded)}};
     lab.table(c, own ? gl::Det::deterministic : gl::Det::measured);
     lab.metric("companion.turned_coop", e.turned_coop ? 1 : 0, "bool");
     lab.metric("companion.apart_median", median, "units",
                own ? gl::Det::deterministic : gl::Det::measured);
     lab.metric("companion.near_share", share, "%",
                own ? gl::Det::deterministic : gl::Det::measured);
+    lab.metric("record.multiview", e.multiview ? 1 : 0, "bool");
+    lab.metric("record.companion_frames", e.recorded, "count",
+               own ? gl::Det::deterministic : gl::Det::measured);
+    if (!e.multiview || e.recorded == 0)
+      lab.fail("the co-op walk's recording: " + e.record_error,
+               "Quake II's co-op game records every player's view (client/listen_record.cpp's "
+               "multiview branch); read the reason above. Skill: replay.");
     if (!e.turned_coop)
       lab.fail("the companion did not turn the single-player game co-op",
                "Check net/qw_game.cpp's mate_words. Skill: bots.");
     std::unique_ptr<cl::LoadedMap> m = cl::load_named_map(files, first, error);
     br::Map read;
     if (m && br::read_bsp(m->file, &read, &error))
-      lab.shot({first + "-companion",
-                "a companion beside the player on " + first,
-                "The player (yellow) walks " + first +
-                    " by a simple rule, straight on and a quarter turn left at a wall; the "
-                    "companion (magenta), seated by addbot in the single-player game, keeps to "
-                    "his shoulder. The dots are where each stood at the end.",
-                "the two paths close together",
-                {{"map", first}, {"game", own ? "fixture" : "local packs"}}},
-               overhead(read, first + ": player and companion", nullptr, {e.player, e.mate}),
-               own ? gl::Det::deterministic : gl::Det::measured);
+      lab.shot(
+          {first + "-companion",
+           "a companion beside the player on " + first,
+           "The player (yellow) walks " + first +
+               " by a simple rule, straight on and a quarter turn left at a wall; the "
+               "companion (magenta), seated by addbot in the single-player game, keeps to "
+               "his shoulder. The walk is recorded with `record`; the cyan line is the "
+               "companion's eye read back from that recording, the demo player following "
+               "his view. The dots are where each stood at the end.",
+           "the two paths close together, the cyan line over the magenta one",
+           {{"map", first}, {"game", own ? "fixture" : "local packs"}}},
+          overhead(read, first + ": player and companion", nullptr, {e.player, e.mate, e.replayed}),
+          own ? gl::Det::deterministic : gl::Det::measured);
   }
   for (const auto& [name, came] :
        {std::pair<std::string, const sh::Vec3f*>{first, nullptr},

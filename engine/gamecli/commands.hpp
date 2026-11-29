@@ -1,7 +1,8 @@
 // The engine's commands of a player's game CLI, one function each, defined by subject:
 // settings.cpp (the player's config and the server's server.cfg), servers.cpp (the browser, one
 // server's info and players, the remote console), launch.cpp (hosting, joining, the logs) and
-// account.cpp (a player's account at a master's account service), toolkit.cpp (the toolkit's
+// account.cpp (a player's account at a master's account service), script.cpp (the console
+// language's guide and live lists), toolkit.cpp (the toolkit's
 // groups, engine/toolkit, which ge runs too).
 // gamecli.cpp's table names them; nothing else calls them.
 //
@@ -26,6 +27,7 @@ std::span<const Flag> toolkit_flags(std::string_view command);
 bool toolkit_offers(const Spec& spec, std::string_view command);
 
 int cmd_settings_list(Ctx& ctx);
+int cmd_script_help(Ctx& ctx);  // script.cpp
 int cmd_settings_get(Ctx& ctx);
 int cmd_settings_set(Ctx& ctx);
 int cmd_settings_reset(Ctx& ctx);

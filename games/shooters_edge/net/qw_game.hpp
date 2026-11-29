@@ -32,7 +32,7 @@
 // Bots alone never count down. Without `sv_lobby` the bots play every map as a match.
 //
 // COOP (`sv_coop 1`, a dedicated server only): the game folder's campaign in coop in place of a
-// match, with `sv_coopbots` companions, listed as coop (qw_coop_game.hpp).
+// match, with `sv_coop_bots` companions, listed as coop (qw_coop_game.hpp).
 //
 // A LISTEN SERVER is the same game in the window's process (client/listen.hpp's `ListenHost` in
 // `ServerConfig::host`): the window's program, map and lines, its player slot 0 (a local seat

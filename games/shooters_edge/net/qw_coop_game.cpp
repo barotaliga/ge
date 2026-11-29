@@ -1,7 +1,7 @@
 // The dedicated coop server (qw_coop_game.hpp).
 //
 // ge:summary The dedicated coop server: the campaign, its companions, the door, the status
-// ge:keywords dedicated-coop coop-server sv_coop sv_coopbots campaign companions status
+// ge:keywords dedicated-coop coop-server sv_coop sv_coop_bots campaign companions status
 // ge:skill net shooter
 // ge:test tests/shooters_edge_coop_server_test.cpp
 #include "shooters_edge/net/qw_coop_game.hpp"
@@ -96,9 +96,9 @@ std::unique_ptr<CoopGame> coop_open(const gs::ServerConfig& c, std::string& erro
     registered = g->content.registered;
     if (start_map) g->first_map = g->content.first_map;
   }
-  g->bots = std::atoi(rule(c, "sv_coopbots", "0").c_str());
+  g->bots = std::atoi(rule(c, "sv_coop_bots", "0").c_str());
   if (g->bots < 0 || g->bots > cl::kPartyMost) {
-    error = "sv_coopbots " + std::to_string(g->bots) + ": 0 to " + std::to_string(cl::kPartyMost) +
+    error = "sv_coop_bots " + std::to_string(g->bots) + ": 0 to " + std::to_string(cl::kPartyMost) +
             " companions";
     return nullptr;
   }
@@ -117,7 +117,7 @@ std::unique_ptr<CoopGame> coop_open(const gs::ServerConfig& c, std::string& erro
                  "coop 1",
                  "skill " + rule(c, "skill", "1"),
                  "sv_friendlyfire " + rule(c, "sv_friendlyfire", "0"),
-                 "sv_friendlypush " + rule(c, "sv_friendlypush", "0"),
+                 "sv_friendlyfire_push " + rule(c, "sv_friendlyfire_push", "0"),
                  "sv_episodes_in_order " + rule(c, "sv_episodes_in_order", "0"),
                  "sv_episodes_done " + rule(c, "sv_episodes_done", "0")};
   for (const ge::classic::CoopSetting& s : ge::classic::kCoopSettings)  // both games' (coop.hpp)

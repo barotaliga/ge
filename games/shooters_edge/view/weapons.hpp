@@ -105,7 +105,15 @@ struct WeaponLook {
   std::string_view muzzle_knobs;  // turned on it, "knob=value,...", at the true size
 };
 
+// A classic game's mission-pack weapons, held after the eight (the profile's pack_held_weapons, in
+// its order): the weapon of ours each looks like and stands in for when the packs lack its model.
+inline constexpr Weapon kPackKinds[] = {Weapon::beam_gun,         Weapon::melee,
+                                        Weapon::grenade_launcher, Weapon::nailgun,
+                                        Weapon::heavy_nailgun,    Weapon::grenade_launcher,
+                                        Weapon::rocket_launcher,  Weapon::beam_gun};
+
 std::span<const WeaponLook> weapon_looks();
+// Its kick, refire and shot's light; a pack's weapon (past the eight) its kind's (kPackKinds).
 const WeaponLook& weapon_look(Weapon w);
 // Quake II's weapon `w` (its rules' weapon order): its kick and its shot's light.
 const WeaponLook& q2_weapon_look(int w);
