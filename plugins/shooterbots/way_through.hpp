@@ -50,13 +50,14 @@
 
 namespace ge::shooterbots {
 
-constexpr double kWayPlan_s = 0.5;      // he plans again this often, s
-constexpr double kWayGiveUp_s = 25;     // a step not done in this long past twice its walk is left
-constexpr double kWayPreySpent_s = 90;  // a monster chased this long in all, spells added, is left
-constexpr double kWayPreyGap_s = 4;     // and a spell's time runs on through a break this short, s
-constexpr double kWayRetry_s = 60;      // and tried again after this
-constexpr double kWayNoRoute_s = 5;     // an exit his pilot finds no route to this long is left
-constexpr double kWayCall_s = 1.5;      // waited this long for a lift its button calls: pressed
+constexpr double kWayPlan_s = 0.5;       // he plans again this often, s
+constexpr double kWayGiveUp_s = 25;      // a step not done in this long past twice its walk is left
+constexpr double kWayPreySpent_s = 90;   // a monster chased this long in all, spells added, is left
+constexpr double kWayPreyGap_s = 4;      // and a spell's time runs on through a break this short, s
+constexpr double kWayRetry_s = 60;       // and tried again after this
+constexpr double kWayNoRoute_s = 5;      // an exit his pilot finds no route to this long is left
+constexpr double kWayCall_s = 1.5;       // waited this long for a lift its button calls: pressed
+constexpr double kWayButtonAway_s = 20;  // a button's node not reached this long: another
 constexpr double kWayDone_s = 10;  // (`complete`) the exit waits this long past the last thing left
 constexpr float kWayTouchBy = 48;  // (`complete`) a node this near a step's box stands by it, units
 constexpr float kWayTouchFrom = 96;  // and from this near its node he goes into the box, units
@@ -117,6 +118,7 @@ struct WayStep {
                          // blown up 22 s on): pressed last, then straight out by the exit
   bool ever = false;     // (`complete`) done once: a lift's button shut again is not pressed again
   int tries = 0;         // (`complete`) times it was left
+  double away_since = -1;        // a button's node not reached since then, s (-1: reached)
   int32_t given_from = -1;       // (`complete`) the node he stood on when it was given up for good
   bool forgiven = false;         // (`complete`) and given one more try once, from somewhere else
   bool first = false;            // (`complete`) taken before the tour's stops (a blast weapon)

@@ -385,4 +385,31 @@ void say_way(WayThrough& w, const Fighter& f, const sb::NavGraph& g,
   w.log->push_back(line);
 }
 
+void way_button_nodes(WayThrough& w, const Fighter& f, double t) {
+  if (w.complete) return;
+  for (WayStep& st : w.steps) {
+    if (st.kind != WayKind::button || st.done || st.button < 0 ||
+        static_cast<size_t>(st.button) >= f.button_spots.size())
+      continue;
+    if (st.node < 0 || w.search.reached(st.node)) {
+      st.away_since = -1;
+      continue;
+    }
+    if (st.away_since < 0) st.away_since = t;
+    if (t - st.away_since < kWayButtonAway_s) continue;
+    // Only one that opens a door worth opening (`WayThrough::gain`).
+    bool worth = false;
+    for (const int d : st.doors)
+      for (size_t k = 0; k < w.locked.size() && k < w.gain.size(); k++)
+        worth = worth || (w.locked[k] == d && w.gain[k] > 0);
+    if (!worth) continue;
+    for (const int32_t n : f.button_spots[static_cast<size_t>(st.button)].press_nodes)
+      if (w.search.reached(n)) {
+        st.node = n;
+        st.away_since = -1;
+        break;
+      }
+  }
+}
+
 }  // namespace ge::shooterbots::way_parts

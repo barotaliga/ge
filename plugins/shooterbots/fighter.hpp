@@ -133,7 +133,10 @@ struct ButtonSpot {
   std::vector<int> doors;      // the door entities it opens
   std::vector<int32_t> opens;  // the items behind them (indices into the fighter's items)
   int ent = -1;
-  int32_t node = -1;   // where it is pressed (or shot) from
+  int32_t node = -1;  // where it is pressed (or shot) from
+  // And every node it could be, nearest first (`node` the first): the way takes the nearest one
+  // he reaches when `node` is out of reach (`way_button_nodes`).
+  std::vector<int32_t> press_nodes;
   bool shoot = false;  // opened by a shot (health over 0), not a touch
   // The way a touch presses it in, on the floor plan (its `angle`: the way it moves when pressed),
   // a unit vector; zero for one pressed up or down. Its face is on the other side.
