@@ -2,10 +2,10 @@
 // of: a server may name a web address its files are fetched from (Quake II's ` dlserver=<url>` in
 // its answer to `connect`; our QuakeWorld server's `*dlserver` in its server info), and the client
 // then fetches the files it lacks from there rather than in pieces over the game's channel,
-// several at once (`cl_http_max_connections`, 1 to 4), while the level waits.
+// several at once (`cl_http_maxconnections`, 1 to 4), while the level waits.
 //
-// - THE ADDRESS: the server's; none: `cl_http_default_url` (the player's own repository). Off
-//   with `cl_http_downloads 0`, `allow_download -1` or no address; an address not `http://`,
+// - THE ADDRESS: the server's; none: `cl_http_url` (the player's own repository). Off
+//   with `cl_http 0`, `allow_download -1` or no address; an address not `http://`,
 //   `https://` or a GitHub repository is ignored, as is one of 512 characters or more. Each is
 //   said ("[HTTP] Download server at <url>").
 // - A GITHUB REPOSITORY (`web_base`, which says how its address is read) is read as its raw files.
@@ -41,19 +41,19 @@
 //   game's channel.
 // - RESUMED: a fetch cut short (a partial file, a stall) asks again for the rest (`Range`) from the
 //   bytes it holds, up to three times (`kWebTries`), then fails as above.
-// - HELD TO A SPEED (`cl_http_max_rate`, kB a second, 0 none): shared evenly by the fetches
-//   running; a file larger than `cl_http_max_size` (MB) is refused ("Maximum file size exceeded").
+// - HELD TO A SPEED (`cl_http_maxrate`, kB a second, 0 none): shared evenly by the fetches
+//   running; a file larger than `cl_http_maxsize` (MB) is refused ("Maximum file size exceeded").
 // - THE PROGRESS (`web_progress`): the file, its bytes so far, its size, the files left (the bar).
 //
 // The window's own game (a listen server) never joins through here, so its files are never asked.
 //
 // ge:summary A classic game's downloads from a web address or a GitHub repository, UDP behind
-// ge:keywords web-downloads http-download dlserver cl_http_downloads cl_http_filelists filelist
-// ge:keywords cl_http_max_connections cl_http_proxy cl_http_default_url cl_http_insecure
-// ge:keywords cl_http_debug cl_http_blocking_timeout download-http web_size_text github
+// ge:keywords web-downloads http-download dlserver cl_http cl_http_filelists filelist
+// ge:keywords cl_http_maxconnections cl_http_proxy cl_http_url cl_http_insecure
+// ge:keywords cl_http_debug cl_http_timeout download-http web_size_text github
 // ge:keywords github-repository raw-githubusercontent web_base packed-download xz zstd gzip bzip2
-// ge:keywords content-encoding accept-encoding kwebpackings dlpin cl_http_max_rate
-// ge:keywords cl_http_max_size web_progress resume repr-digest checksum-mismatch
+// ge:keywords content-encoding accept-encoding kwebpackings dlpin cl_http_maxrate
+// ge:keywords cl_http_maxsize web_progress resume repr-digest checksum-mismatch
 // ge:skill classic net
 // ge:test tests/classic_content_web_downloads_test.cpp
 #pragma once
@@ -72,7 +72,7 @@ namespace ge::classic::content {
 // The player's `cl_http_*` settings as the window reads them at connect, and the game's own.
 struct WebConfig {
   std::string proxy;        // cl_http_proxy ("": none)
-  std::string default_url;  // cl_http_default_url ("": none)
+  std::string default_url;  // cl_http_url ("": none)
   std::string gamedir;      // the server's game folder ("": `base_folder`)
   std::string base_folder = "baseq2";
   std::string referer_scheme = "quake2";
@@ -80,13 +80,13 @@ struct WebConfig {
   // The kinds of file a file list may name (its packs aside), lower case.
   std::vector<std::string> kinds = {"bsp", "dm2", "ent", "jpg", "loc", "md2", "md3", "ogg",
                                     "pcx", "png", "sp2", "tga", "txt", "wal", "wav"};
-  int max_connections = 2;    // cl_http_max_connections, held to 1..4
-  bool downloads = true;      // cl_http_downloads
+  int max_connections = 2;    // cl_http_maxconnections, held to 1..4
+  bool downloads = true;      // cl_http
   bool filelists = true;      // cl_http_filelists
   bool debug = false;         // cl_http_debug: each fetch's address said as it starts
   bool insecure = false;      // cl_http_insecure: a secure address's certificate unchecked
-  int64_t max_rate_kb = 0;    // cl_http_max_rate: kB a second for every fetch together (0: no cap)
-  int64_t max_size_mb = 512;  // cl_http_max_size: the largest file taken, MB
+  int64_t max_rate_kb = 0;    // cl_http_maxrate: kB a second for every fetch together (0: no cap)
+  int64_t max_size_mb = 512;  // cl_http_maxsize: the largest file taken, MB
 };
 
 inline constexpr int kWebTries = 3;  // a file cut short asked again for its rest this often

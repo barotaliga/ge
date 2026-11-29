@@ -25,7 +25,7 @@
 // THE KEYS are binds (controls.hpp: W A S D, SPACE jumps, the left button fires, SHIFT walks, 1..8
 // and the wheel the weapons, F12 a screenshot; OPTIONS ▸ CUSTOMIZE CONTROLS); TAB held shows the
 // scores (client/scores.hpp; `scr_levelstats 0|1`); the mouse looks (taken on focus;
-// `in_mouse_release` frees it); ESCAPE opens the main menu (menu/game_menu.hpp: drawn in the pack's
+// `m_release` frees it); ESCAPE opens the main menu (menu/game_menu.hpp: drawn in the pack's
 // own pictures when the packs carry them, the rows the game cannot do yet dimmed), and ESCAPE again
 // goes back out of it; the key under ESCAPE drops the console, where `map <name>` changes the map,
 // `sv <line>` is a line for the server's console (`sv timelimit 10`) and `save <name>` and `load
@@ -37,14 +37,14 @@
 //
 // THE BENCHMARK: `timedemo <demo>` (`-timedemo`, which quits when done) plays a recorded game one
 // demo frame a drawn frame, most drawn offscreen, and prints the frame rates and the GPU's dearest
-// passes (client/timedemo.hpp). `playdemo <demo>` plays one at its own pace (`cl_demospeed`,
+// passes (client/timedemo.hpp). `playdemo <demo>` plays one at its own pace (`demo_speed`,
 // `demo_track <slot>` for a multiview's view; every format, `.gz` and the voice formats too),
 // watched like a video (client/demo_playback.hpp); `-demovideo <demo> <file>` turns one into a
 // video or a GIF with no window and quits (client/demo_video.hpp, client/video_cfg.hpp).
 // ge:summary Shooter's Edge's window: the listen server, the keys and mouse, the world and the HUD
 // ge:keywords app main window listen-server basedir game-folder plus-commands map console relative-
 // ge:keywords mouse mouse-look hud first-person effects r_look quit shooters-edge benchmark title
-// ge:keywords timedemo demo vsync-off fps playdemo demo_track cl_demospeed demovideo main-menu
+// ge:keywords timedemo demo vsync-off fps playdemo demo_track demo_speed demovideo main-menu
 // ge:keywords escape vid_fullscreen offscreen vid_display vid_displays lobby scores-key cinematic
 // ge:keywords scoreboard scr_levelstats settings config-cfg topcolor bottomcolor gamma binds f12
 // ge:skill platform input camera render ui shooter
@@ -234,7 +234,7 @@ int run_main(int argc, char** argv) {
   console.cvars().set_layer(cl::kLayerEngine);
   shooters_edge::view::ViewSettings view_settings;
   shooters_edge::view::add_view_cvars(console.cvars(), view_settings);
-  ge::camera::CameraCvars camera_cvars;  // cl_bob, cl_rollangle, v_kick... at the classic look's
+  ge::camera::CameraCvars camera_cvars;  // v_bob, v_rollangle, v_kick... at the classic look's
   cl::add_view_camera_cvars(console.cvars(), camera_cvars);
   controls.lens_fov = &camera_cvars.fov;  // m_autosens slows the mouse by the lens
   // `quit [reason]` and `recycle [reason]`: a match hosted here tells its players first (quit:
@@ -327,7 +327,7 @@ int run_main(int argc, char** argv) {
                                           std::chrono::system_clock::now().time_since_epoch())
                                           .count());
         });
-  // A game pointed at is copied into the data folder (`+set homedir`) and played from there.
+  // A game pointed at is copied into the data folder (`+set fs_homedir`) and played from there.
   const std::string placed = cl::placed_folder(ge::platform::app_dir());  // relative paths' start
   const std::string data_root = cl::data_root(placed, prefs, cl::take_home_dir(&args.plus));
   // The series config, the program's own over the player's (client/settings.hpp); in it the game
@@ -372,7 +372,7 @@ int run_main(int argc, char** argv) {
   cl::GameCvarValues game_cvars;
   cl::SearchPath files;
   cl::Q2Screen& q2_screen = game_cvars.screen;  // Quake II's view and 2D (client/q2_view.hpp)
-  cl::ScreenGraph screen_graph;  // timegraph in every other game (client/screen_2d.hpp)
+  cl::ScreenGraph screen_graph;  // scr_timegraph in every other game (client/screen_2d.hpp)
   cl::UnderEar under_ear;        // the muffle under water (s_underwater, client/room_ear.hpp)
   cl::add_under_cvars(console, under_ear);
   const cl::GameBindings bindings{.files = &files,
@@ -502,7 +502,7 @@ int run_main(int argc, char** argv) {
   pacing.present = surface.present_mode();
   // Every frame the player watches is acquired and presented through these two, so the pacing
   // sees each one: the acquire timed (framestats' image wait; one that blocked marks a refresh
-  // for vid_vsync_lag_fix), and after the present the gate told and, while the lag fix is on,
+  // for vid_vsync_lagfix), and after the present the gate told and, while the lag fix is on,
   // the frame's cost to its GPU's last work measured.
   const auto acquire_frame = [&] {
     GE_ZONE("frame.acquire");
@@ -731,7 +731,7 @@ int run_main(int argc, char** argv) {
     if (console.cvars().find("scr_chathud_x") == nullptr) se::restore_chat(hud, kept);  // remix
     hud.layout.draw(overlay, f, se::hud_style(chat_art)), se::restore_chat(hud, kept);
   };
-  std::vector<cl::BehindMover> behind_scratch;  // cl_thirdperson's doors and platforms
+  std::vector<cl::BehindMover> behind_scratch;  // cam_chase's doors and platforms
   const auto behind_movers = [&](const std::vector<ge::shooter::BrushModel>* models) {
     return cl::behind_movers(world.get(), models, behind_scratch);
   };
@@ -814,10 +814,10 @@ int run_main(int argc, char** argv) {
   bool mic_tried = false;
   std::vector<float> mic_samples(static_cast<size_t>(sn::kMicMostSamples));
   // Who has the mouse (input/mouse_capture.hpp): the look, whenever the window has the focus and
-  // nothing in `in_mouse_release` asks for the pointer. Taken below on the first frame.
+  // nothing in `m_release` asks for the pointer. Taken below on the first frame.
   ge::input::MouseCapture mouse;
   bool focused = ge::platform::has_focus(*window);
-  const auto heard = [&] {  // the player's volume, unless s_auto_focus silences the window
+  const auto heard = [&] {  // the player's volume, unless s_autofocus silences the window
     return ge::platform::heard_volume(win, focused, ge::platform::minimised(*window));
   };
   bool paused_before_menu = false;  // a played demo's pause when the menu opened over it
@@ -841,7 +841,7 @@ int run_main(int argc, char** argv) {
   uint64_t bench_shown_ns = 0;     // when the benchmark last showed a frame
   wgpu::Future bench_in_flight{};  // the frame before this one, waited before the next
   if (!args.timedemo.empty()) bench_ask = args.timedemo;
-  if (!args.playdemo.empty() || (on_title && !playback.startup.empty())) {  // or cl_startupdemo
+  if (!args.playdemo.empty() || (on_title && !playback.startup.empty())) {  // or demo_startup
     bench_ask = args.playdemo.empty() ? playback.startup : args.playdemo;
     play_ask = true;
     attract_at_start = false;
@@ -961,7 +961,7 @@ int run_main(int argc, char** argv) {
   con_keys.paste = [] { return ge::platform::clipboard_text(); };  // Command-V in the console
   con_keys.copy = [](const std::string& text) { ge::platform::set_clipboard_text(text); };
   bool selecting_text = false;  // the mouse's left button went down on the console's text
-  double hand_paused = 0;       // s the game was paused: the held weapon's clock stood still
+  double game_paused = 0;       // s the game stood paused: its effects', view's, hand's clock held
   bool text_on = false;
   ge::platform::InputSnapshot input;
   cl::ViewState shown;
@@ -1263,7 +1263,7 @@ int run_main(int argc, char** argv) {
       if (std::exchange(demo_hold, false) && !game_start.loading) con_view.set_full(false);
     }
     // The mouse is the look's whenever the window has the focus: a click on the window or on the
-    // app's icon in the Dock takes it, no click in the window needed. Only what `in_mouse_release`
+    // app's icon in the Dock takes it, no click in the window needed. Only what `m_release`
     // names lets it go: by default the console, a menu (its pointer hovers and clicks) and a demo
     // watched at its pace (its play bar); without the menu's bit the keys drive the menu.
     if (input.focus_lost) focused = false;
@@ -1672,7 +1672,7 @@ int run_main(int argc, char** argv) {
       if (free_look.held != was_free)
         cl::spectate_event(console, free_look.held ? "f_freeflyspectate" : "f_trackspectate");
       cl::free_look_apply(free_look, view);
-      const double own_behind =  // cl_thirdperson: the player's own view from behind him
+      const double own_behind =  // cam_chase: the player's own view from behind him
           demo_eyes.behind > 0
               ? 0
               : cl::q2_third_person(game_cvars.q2, view, ground,
@@ -1780,9 +1780,9 @@ int run_main(int argc, char** argv) {
       continue;
     }
     cl::release_load_line(loader, load_line, con_view, game_start.loading);
-    // The title (no world of the server's map yet, or the menu still up over the title): the
-    // menu and the console over the night, the spinner while a map loads, the server waiting. A
-    // save loaded from it is its world made behind the window.
+    // The title (no map's world yet, or the menu up over the title): the menu and console over
+    // the night, the spinner while a map loads, the server waiting; a save's world made behind.
+    on_title = cl::still_on_title(on_title, game_menu.open(), world && world_current && listen.map);
     if (!world || !world_current || listen.server == nullptr || (on_title && game_menu.open())) {
       if (listen.map_changed && listen.map && listen.server != nullptr) {
         listen.map_changed = false;
@@ -1839,18 +1839,19 @@ int run_main(int argc, char** argv) {
                         (cmd.buttons & ge::shooter::kButtonAttack) != 0, wall);
     }
     if (cmd.impulse != 0) listen.impulse = cmd.impulse;
-    // A single-player game waits while the console or the menu is up (a co-op game with
-    // another player in it runs on, as the original's does), or a movie plays.
+    // Played alone, the game and what it draws wait under the console or menu (cl_autopause).
     const bool ui_up = con_view.open() || game_menu.open();
     if (!listen.cinematic.empty()) cl::cinematic_start(cine, std::exchange(listen.cinematic, {}));
     const bool movie = cl::cinematic_frame(cine, files, synth, cmd.buttons != 0, ui_up,
                                            !listen.pending_map.empty(), t);
     for (const std::string& line : std::exchange(cine.said, {})) tell(line, t);
-    const bool paused = movie || (game_cvars.q2.autopause && listen.campaign_host && ui_up &&
-                                  cl::listen_players(listen) <= 1);                // cl_autopause
+    const bool paused = movie || (game_cvars.q2.autopause && listen.server != nullptr && ui_up &&
+                                  cl::listen_players(listen) <= 1);
     const double moved = cl::q2_game_dt(game_cvars.q2, win.host_framerate, wall);  // its clock
     cl::q2_session_frame(console, game_cvars.q2, remote, listen, paused);  // cl_beginmapcmd ...
     const int frames = paused ? 0 : cl::listen_advance(listen, moved, cmd);
+    const bool frozen = paused || (listen.server != nullptr && listen.server->paused);  // `pause`
+    const double drawn_dt = frozen ? 0 : wall, drawn_t = t - (game_paused += wall - drawn_dt);
     cl::record_tick(recorder, listen, frames, console);
     hear_here(wall);
     // What the program stuffed into the player's console runs there, as the original's does.
@@ -1888,8 +1889,8 @@ int run_main(int argc, char** argv) {
     shown.lerp = picture.lerp_move;  // r_lerpmove: the eye between the server's frames too
     shown.aspect = h > 0 ? static_cast<double>(w) / h : shown.aspect;  // cl_adjustfov 0's
     cl::apply_view_cvars(camera_cvars, shown);
-    ge::render::FrameView view = cl::frame_view(listen, shown, frames, t, wall);
-    const double behind = cl::q2_third_person(  // cl_thirdperson
+    ge::render::FrameView view = cl::frame_view(listen, shown, frames, drawn_t, drawn_dt);
+    const double behind = cl::q2_third_person(  // cam_chase
         game_cvars.q2, view,
         listen.map && !listen.map->spec.models.empty() ? &listen.map->spec.models[0] : nullptr,
         behind_movers(listen.map ? &listen.map->spec.models : nullptr));
@@ -1897,7 +1898,7 @@ int run_main(int argc, char** argv) {
     fx_state.models = world ? &cl::world_models(*world) : nullptr;
     ready_fx(fx_state);
     fx_state.on = cl::fx_switches(picture);  // the enhanced weapon effects, by their ce_ switches
-    cl::step_fx(listen, shown, fx_state, t, wall, fx);
+    cl::step_fx(listen, shown, fx_state, drawn_t, drawn_dt, fx);
     if (behind > cl::kOwnFigureUnits && fx.has_self) {  // fading as a wall pushes the camera in
       fx.models.push_back(fx.self);
       fx.models.back().alpha *= float(cl::own_figure_alpha(behind));
@@ -1909,12 +1910,10 @@ int run_main(int argc, char** argv) {
     // The quick weapon's preview held in place of the game's weapon (quick_fire.hpp).
     in_hand.show =
         listen.server != nullptr ? cl::quick_show(controls.quick, cl::status_of(listen, t), t) : -1;
-    if (paused) hand_paused += wall;  // a paused game holds the hand: its bob is the frozen run's
-    shooters_edge::view::HandFrame hand = cl::step_held(
-        listen, shown, in_hand, view_settings, weapons, t - hand_paused, paused ? 0 : wall);
+    auto hand = cl::step_held(listen, shown, in_hand, view_settings, weapons, drawn_t, drawn_dt);
     if (listen.server != nullptr) cl::quick_hand(controls.quick, hand);
     // The hand's flash lit (r_muzzleflash 1), its fire (ce_muzzles) and cases (ce_shells).
-    cl::hand_fx(fx_state, held_fire, hand, picture.muzzle_flash == 1, view.time_s, t, fx,
+    cl::hand_fx(fx_state, held_fire, hand, picture.muzzle_flash == 1, view.time_s, drawn_t, fx,
                 listen.sounds, cl::kMostListenSounds);
     overlay.begin(w, h);
     const shooters_edge::server::Q2Server* q2 =
@@ -1953,7 +1952,7 @@ int run_main(int argc, char** argv) {
         !con_keys.held && !was_open && cl::shows_scores(q2_screen);
     cl::draw_scores(overlay, listen, game_menu.art(), w, h, scores_on && cl::scores_held(controls),
                     win.level_stats, board_view, scores_on && cl::team_scores_held(controls),
-                    win.show_pause, win.print_speed);
+                    win.show_pause, win.print_speed, se::status_bar_unit(hud));
     cl::draw_corners(overlay, w, h, pacing, hud.readouts, cl::corner_readings(&listen));
     cl::draw_trouble_icons(overlay, w, h, cl::hud_art_of(files, classic_art, free_art),
                            pacing.times, win.show_turtle, false);
@@ -1966,7 +1965,8 @@ int run_main(int argc, char** argv) {
     if (!target) continue;
     cl::apply_view_from(view_from, view,
                         std::string(adapter.game->id) + " " + (listen.map ? listen.map->name : ""));
-    cl::draw_world(*device, *world, view, fx, behind > 0 ? nullptr : &hand, wall, overlay, target);
+    cl::draw_world(*device, *world, view, fx, behind > 0 ? nullptr : &hand, drawn_dt, overlay,
+                   target);
     ge::render::gpu_watch_frame(gpu_debug.watch, cl::world_stats(*world), wall, console);
     shot_copy.frame(*device, surface.frame_target(), shots, console);
     present_frame();

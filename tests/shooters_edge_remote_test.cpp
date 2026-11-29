@@ -4,15 +4,16 @@
 // on the player, the server's turn (setangle) is taken by the view, walking forward moves the eye
 // the way the view faces, an impulse is sent once, and leaving frees the server's slot. With the
 // level's solids handed over, the player's own moves are predicted: over a 50 ms link each
-// prediction lands where the server later says the player was, and `cl_nopred` draws the server's
-// place instead. Beside a scripted player, the other player is run ahead every window frame from
-// his newest record, so he moves between the server's frames and sits nearer the server's place
-// than the frame put him; missiles are drawn between the last two frames. A mod's named effects
-// reach the window by name over the game's own set and are never sent to a client without it.
-// On a server with voice the window hears the other player's talk, never its own, and while
+// prediction lands where the server later says the player was, and `cl_predict 0` draws the
+// server's place instead. Beside a scripted player, the other player is run ahead every window
+// frame from his newest record, so he moves between the server's frames and sits nearer the
+// server's place than the frame put him; missiles are drawn between the last two frames. A mod's
+// named effects reach the window by name over the game's own set and are never sent to a client
+// without it. On a server with voice the window hears the other player's talk, never its own, and
+// while
 // `+voip` is held the microphone's samples it is handed reach the other player.
 // Not joined, rcon goes to rcon_address and the answers are said until it falls quiet;
-// showpackets, showdrop and cl_solid_players are bound to the window. `record` begun late keeps the
+// showpackets, showdrop and cl_predict_solid are bound to the window. `record` begun late keeps the
 // level from its server data, so the file plays from the signon; a match records itself from the
 // status leaving standby to 4 s into the intermission, and one cut short waits for match_save;
 // the match's console log beside it. A map change on the server joined is followed: the window
@@ -22,7 +23,7 @@
 //
 // ge:summary Tests: the remote client signs on, draws the server's state, walks, and leaves
 // ge:keywords test remote-client connect disconnect classic-server live-demo setangle walk
-// ge:keywords prediction cl_nopred latency predict_other cl_predict_players cl_nolerp lerp
+// ge:keywords prediction cl_predict latency predict_other cl_predict_players cl_lerp lerp
 // ge:keywords item-back items_back map-change changing qw_change
 // ge:keywords native-protocol tunnel cl_native sv_native
 // ge:keywords named-effects ge-ext pointparticles trailparticles voice cl_voip push-to-talk
@@ -328,14 +329,14 @@ TEST(the_player_s_own_moves_are_predicted_where_the_server_later_puts_him) {
   CHECK(std::fabs(ds.eye.x - rig.remote.prediction.x) < 1);
 }
 
-TEST(cl_nopred_draws_the_player_where_the_server_last_put_him) {
+TEST(cl_predict_0_draws_the_player_where_the_server_last_put_him) {
   Rig rig;
   rig.latency_ms = 50;
   CHECK(rig.start());
   CHECK(rig.join());
   const std::vector<sh::BrushModel> models = sv::arena_models();
   cn::remote_world(rig.remote, &models);
-  rig.remote.nopred = true;
+  rig.remote.predict = false;
   rig.remote.view = {0, 0, 0};
   rig.remote.hands.forward = 400;
   for (int f = 0; f < 40; f++) rig.frame();
@@ -465,7 +466,7 @@ TEST(missiles_are_drawn_between_the_last_two_frames) {
     if (rig.remote.lerped > 0) lerped++;
   }
   CHECK_MSG(lerped > 0, "no entity was drawn between frames in " + std::to_string(frames));
-  rig.remote.nolerp = true;
+  rig.remote.lerp = false;
   for (int i = 0; i < 40; i++) rig.frame();
   CHECK(rig.remote.lerped == 0);
 }
@@ -740,7 +741,7 @@ TEST(showpackets_showdrop_and_cl_solid_players_are_the_classic_layer_s) {
   CHECK(r.trace.packets == 3 && r.trace.drop);
   CHECK(con.cvars().find("showpackets")->layer == "classic");
   CHECK(con.cvars().find("rcon_address")->value.empty());
-  con.cvars().set("cl_solid_players", "0", ge::console::Source::local);
+  con.cvars().set("cl_predict_solid", "0", ge::console::Source::local);
   CHECK(!r.solid_players);
   r.trace.print("a line");  // printed on the console
 }
@@ -951,15 +952,15 @@ TEST(net_clientport_binds_the_client_s_socket_and_moves_it_at_once) {
 TEST(an_ipv6_server_is_joined_from_an_ipv6_socket) {
   cn::Remote remote;
   remote.q2_game = [] { return true; };
-  std::string enable = "0";  // Quake II's net_enable_ipv6 0: IPv4 only, refused before any socket
+  std::string enable = "0";  // Quake II's net_ipv6 0: IPv4 only, refused before any socket
   remote.setting = [&enable](const std::string& name) {
-    return name == "net_enable_ipv6" ? enable : std::string();
+    return name == "net_ipv6" ? enable : std::string();
   };
   std::string error;
   CHECK(!cn::remote_connect(remote, "[::1]:27911", {}, error));
-  CHECK(error == "IPv6 is turned off; set net_enable_ipv6 to 1 to join [::1]:27911.");
+  CHECK(error == "IPv6 is turned off; set net_ipv6 to 1 to join [::1]:27911.");
   CHECK(!cn::remote_connect(remote, "::1", {}, error));  // a bare address read as IPv6
-  CHECK(error == "IPv6 is turned off; set net_enable_ipv6 to 1 to join ::1.");
+  CHECK(error == "IPv6 is turned off; set net_ipv6 to 1 to join ::1.");
   enable = "1";
   {
     gn::Transport probe;  // the rest needs IPv6 on this machine (a container may have none)

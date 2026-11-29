@@ -283,7 +283,7 @@ struct Q2ClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   std::vector<Q2Cmd> batch_now;
   double last_packet = -1;
   double latency = 0;       // the newest acknowledged move's round trip, s
-  ge::hud::NetHistory net;  // each packet as it came, or not (scr_lag_draw, r_netgraph)
+  ge::hud::NetHistory net;  // each packet as it came, or not (scr_lag_draw, scr_netgraph)
   double moves_at = -1;     // the network's time the newest other players' moves came (-1: none)
   int64_t moves_read = 0;   // the other players' moves read so far
   int64_t frames = 0, moves = 0, datagrams_in = 0, bytes_in = 0, bytes_out = 0;
@@ -313,6 +313,10 @@ void q2_client_start(Q2ClientEnd& c, gn::Transport& t, const gn::Address& server
 void q2_client_tick(Q2ClientEnd& c, int64_t now_us);
 // Queues a string command on the reliable channel (`say hello`).
 void q2_client_command(Q2ClientEnd& c, const std::string& line);
+// The command a weapon key's number asks a Quake II server for: a server picks a weapon by its
+// name, never by an impulse, so 1..9 are `use <name>` by Quake II's number keys (1 the blaster, 7
+// the rocket launcher, 9 the railgun), 10 and 12 the next and the last; "" for any other.
+std::string q2_weapon_command(int impulse);
 // `download <file>` asked while playing: the path checked and queued behind any fetch under way,
 // "" when queued, else the reason it is not ("Invalid quake path", "File exists", "Operation not
 // permitted"): a path of at most 63 characters with a folder, no `..`, starting and ending in a

@@ -8,7 +8,7 @@
 // While silenced every line is dropped and the player is told how long is left; talking while
 // silenced neither extends the silence nor counts. N is 1..kMostFloodLines, S and T at least 1.
 //
-// WHAT A PLAYER IS TOLD (`flood_text`): on the line that trips the rule, `sv_floodprotmsg` when
+// WHAT A PLAYER IS TOLD (`flood_text`): on the line that trips the rule, `sv_floodprot_msg` when
 // one is set, else "You can't talk for T seconds."; on a line while silenced, "You can't talk for
 // N more seconds" (the time left, whole seconds, rounded down). Nobody else is told.
 //
@@ -17,7 +17,7 @@
 // with the seat and cleared when the seat is freed; nothing allocates.
 //
 // ge:summary A server's chat flood rule: N lines in S seconds, else silent for T; the words
-// ge:keywords flood-protection floodprot sv_floodprot sv_floodprotmsg chat-flood silence mute
+// ge:keywords flood-protection floodprot sv_floodprot sv_floodprot_msg chat-flood silence mute
 // ge:keywords flood_rule parse_flood_rule flood_check flood_text sliding-window say say_team
 // ge:skill net
 // ge:test tests/server_guards_test.cpp
@@ -59,7 +59,7 @@ enum class FloodVerdict : unsigned char {
 // The verdict on a line sent at `now_s` (the server's time, s), the guard updated.
 FloodVerdict flood_check(FloodGuard& guard, const FloodRule& rule, double now_s);
 
-// What the player is told for `verdict` (empty for `allowed`): `message` (sv_floodprotmsg) or the
+// What the player is told for `verdict` (empty for `allowed`): `message` (sv_floodprot_msg) or the
 // silence's length on a trip, the time left while silenced. Ends in a newline.
 std::string flood_text(FloodVerdict verdict, const FloodGuard& guard, const FloodRule& rule,
                        std::string_view message, double now_s);

@@ -185,7 +185,7 @@ void demo_placed(const DemoState& s, std::vector<Placed>& out, bool draw_own, fl
     for (int c = 0; c < 3; c++) p.colormod[c] = e.colormod[c];
     p.origin = e.origin;
     p.angles = e.angles;
-    if (entity == listener) p.alpha *= own_alpha;  // cl_thirdperson's fade near a wall
+    if (entity == listener) p.alpha *= own_alpha;  // cam_chase's fade near a wall
     int carried = 0;
     if (q2) q2_own_look(s, e, p, &carried);
     out.push_back(p);
@@ -708,7 +708,7 @@ int demo_video_main(ge::console::Console& console, const Args& args, const Searc
   // The flags given win; video.cfg's cvars (video_cfg.hpp) fill the rest.
   int width = args.width, height = args.height;
   if (!args.size_given && !size_named(video.size, width, height)) {
-    out::error("shooters_edge: demovideo_size \"" + video.size +
+    out::error("shooters_edge: demo_video_size \"" + video.size +
                "\" is not WxH or 480p, 720p, 1080p, 1440p, 4k; next: fix it in video.cfg");
     return 2;
   }

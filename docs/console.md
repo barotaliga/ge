@@ -27,7 +27,10 @@ prefix comes the thing in one word, abbreviated when it is long: `r_shadowsize`,
 | Prefix | Owner | Examples |
 | --- | --- | --- |
 | `sv_` | the server's rules, decided for everyone | `sv_seed`, `sv_hour`, `sv_weather`, `sv_maxclients`, `sv_cheats` |
-| `cl_` | the client: the camera, prediction, what it asks of the server | `cl_view`, `cl_fov`, `cl_updaterate` |
+| `cl_` | the client: prediction, what it asks of the server, its weapon keys, chat | `cl_view`, `cl_run`, `cl_updaterate` |
+| `v_` | the first-person view's motion and tints: bob, roll, kicks, sway, the tints | `v_bob`, `v_rollangle`, `v_kickpitch`, `v_blend` |
+| `cam_` | every camera but your own eyes: the chase camera, the one following a player watched | `cam_chase`, `cam_dist`, `cam_autotrack` |
+| `demo_` | demos watched and recorded, and the video made of one (the relay is `tv_`) | `demo_clock`, `demo_info`, `demo_speed`, `demo_video_fps` |
 | `r_` | the picture, the held weapon among it (`gl_` is not used) | `r_bloom`, `r_taa`, `r_scale`, `r_picmip`, `r_viewmodel_fov` |
 | `s_` | the sound | `s_wind`, `s_effects`, `s_mute` |
 | `vid_` | the window and the display | `vid_width`, `vid_height`, `vid_vsync` |
@@ -52,9 +55,9 @@ synonym reach the target. `add_synonym(name, target, part)` names one word of a 
 holds several, space-separated (`flood_persecond` for the second word of `sv_floodprot`'s
 `"N S T"`): setting it replaces that word and sets the whole, and querying it shows the word and
 the setting it is part of. `add_mapped_synonym(name, target, values)` names a setting whose values a
-game writes its own way: each of the game's values stands for one of ours (Quake II's `cl_predict`
-1 is our `cl_nopred` 0). Setting it writes the mapped value and prints both, `cl_predict 0
-(cl_nopred: 1)`, so the player sees the setting it reached; querying it reads ours back in the
+game writes its own way: each of the game's values stands for one of ours (QuakeWorld's
+`cl_nopred` 1 is our `cl_predict` 0). Setting it writes the mapped value and prints both,
+`cl_nopred 1 (cl_predict: 0)`, so the player sees the setting it reached; querying it reads ours back in the
 game's words and lists the map; a value the map lacks is refused with the values it takes. A
 config's line sets it silently. `add_scaled_synonym(name, target, scale, cheat)` names a game's
 spelling in another unit (Quake II's `fixedtime` in milliseconds is `host_framerate` in seconds
@@ -202,6 +205,14 @@ A game reads, in order:
 A missing file is skipped. A dedicated server reads `server.cfg` in place of the first three. A
 latched value set during startup is applied once it is over.
 
+**A saved config cleans itself.** `cfg_save` writes a setting the game archives by its name alone
+(`r_bloom "0.5"`), and only what a `seta` made (a player's own variable, as a HUD layout kept in
+cvars) or archived with `seta`. So when a setting is renamed or taken away, its line in a saved
+`config.cfg` is an unknown command once, with the nearest name suggested, and the next save is
+without it; no old name is kept as an alias. A config saved before this (its first line `// written
+by cfg_save: every archived cvar, alias and bind`) has its `seta` lines of names no game has left
+out as it is read, in one line that names them.
+
 **A session's own config.** Every game window's `-config <file>` (`engine/play/session_flags.hpp`,
 `Console::set_config_file`) puts that file in
 place of `config.cfg`: it is read at startup, every save of the settings (`cfg_save`, the menu
@@ -288,6 +299,8 @@ start and again when another game is loaded.
 | `setinfo [<key> <value>]` | Shows or sets a key of this player's user info. |
 | `serverinfo [<key> <value>]` | Shows or sets a key of the server's info. |
 | `help <name>` | What a cvar, command or alias is: its value, default, range and help; a meta-cvar's levels, and the meta behind a value it set. |
+| `undo` | Puts back every setting the last line changed and prints each with the value it leaves and the one it had (`  r_scale 1 (was 0.5)`). One typed line is one step, whatever it ran: `r_quality 3` (dozens of settings), an alias, an exec'd file, several commands with `;`. Again goes a step further back; 64 steps are kept. Lines from the startup config, the command line, the server and the game are no steps. |
+| `redo` | Changes again the settings the last `undo` put back, printed the same way. A new change forgets what was undone. |
 
 ### Aliases and files
 
@@ -298,7 +311,7 @@ start and again when another game is loaded.
 | `unalias <name>` / `unaliasall` | Removes one alias, or every alias. |
 | `aliaslist` | Every alias and its body. |
 | `exec <file>` | Runs a cfg file's commands (`.cfg` is added when there is no extension). |
-| `cfg_save [<file>]` | Writes every bind, alias and archived cvar (default `config.cfg`); a named file under a loaded game also writes `<file>.<game>.cfg` (§ Scopes). |
+| `cfg_save [<file>]` | Writes every bind, alias and archived cvar (default `config.cfg`), each setting the game archives by its name alone and a player's own with `seta` (§ Startup); a named file under a loaded game also writes `<file>.<game>.cfg` (§ Scopes). |
 | `writeconfig [-a] [-b] [-c] [-m] <file>` | A cfg of the player's own: binds (`-b`) and archived cvars (`-c`) by default, aliases with `-a`, every changed cvar with `-m` in place of the archived; `// generated by writeconfig` on top, `.cfg` added. |
 | `cfg_load [<file>]` | Runs a saved config (default `config.cfg`), and its `<file>.<game>.cfg` when there is one. |
 | `unset <name>` | Takes away a setting `set` made (a setting the game registered stays: `reset` sets it back). |
@@ -336,7 +349,7 @@ start and again when another game is loaded.
 | `re_trigger <name> <pattern>` | A game line a regular expression finds runs the alias `<name>` at once; `re_trigger_options`, `_delete`, `_enable`, `_disable`, `_match` and `re_trigger_match_0..9` (`console/re_triggers.hpp`). |
 
 **Clock macros** (`engine/console/clock_macros.hpp`, a game adds them with its clock):
-`$com_date` and `$com_time` by `com_date_format` (`%Y-%m-%d`) and `com_time_format` (`%H:%M`),
+`$com_date` and `$com_time` by `con_dateformat` (`%Y-%m-%d`) and `con_timeformat` (`%H:%M`),
 the date letters of the C library; `$com_uptime` (`MM.SS`, `H:MM.SS`, `D+H:MM.SS`),
 `$com_uptime_long` ("1 day, 2 hours, 5 secs") and `$random` (a digit from the console's seed);
 the older clients' fixed forms `$time` (14:05), `$date` (22.11.26), `$timestamp` (20261122-1405),
@@ -362,6 +375,50 @@ zero) is a problem naming it.
 reports and triggers, a HUD layout kept as cvars, an old config with no `then` and upper-case
 keys, computed scripts) are run from startup through a script of keys and game lines and held
 golden with the config they save: `tests/golden/console_configs/`, `tests/console_configs_test.cpp`.
+
+### Functions, conditions, variables and game values (planned, M21h)
+
+The design agreed with the owner on 2026-11-28; nothing below is built yet. It grows the language
+a config is written in, and stays a config language: a call always ends in the frame it started.
+
+- **Variables** (`var <name> <value>`): a value a script keeps, never a cvar, so it is not in
+  `cvarlist` and never saved. Inside a function it is that call's own; outside, the session's.
+  `seta` stays the way to keep a value from one session to the next.
+- **Functions** (`func <name>(<params>) { ... }`, over several lines): the console's commands, `if`
+  and `return <expression>` (none: an empty value). A call is an expression, `if (lead(3) > 2)`,
+  or a command line. A function never `wait`s, so a call finishes in the frame it is made; a
+  function that calls itself is stopped at the 64 nested calls every alias is.
+- **Blocks** (`{ ... }`): `if (...) { ... } else { ... }` over several lines, in a function, an
+  alias's body and a cfg alike.
+- **Conditions** (`cond <name> <expression>`): a function of no arguments that answers true or
+  false, named so a bind can name it and Tab and `help` list it.
+- **Conditional binds** (`bindif <key> <cond or expression> <commands> [else <commands>]`): the
+  branch is chosen on the press, and the release runs the `-` of the branch the press took, so
+  `bindif mouse1 can_fire(7) +attack else +jump` never leaves a button held. An alias needs
+  no `aliasif`: `alias x "if (...) ..."` is the same thing.
+- **No loops but bounded ones.** A config cannot hang a frame.
+
+**Game values**, read only, filled by every game from its own state (a value a game has not is 0
+or ""), from the same source as the team macros, so `$health` and `health` always agree:
+
+| Group | Values |
+| --- | --- |
+| The player | `health`, `armor`, `armor_type`, `weapon`, `weapon_num`, `ammo` (the weapon in hand's), `dead`, `spectator`, `speed`, `crouched` |
+| Where | `in_air`, `in_water`, `in_slime`, `in_lava`, `water_level` (0 to 3), `location`, `death_location` |
+| Powerups | seconds left: `quad`, `pent`, `ring`, `suit`; Quake II's `invuln`, `silencer`, `rebreather`, `enviro` |
+| The match | `map`, `game` (q1, qw, q2), `mode` (sp, coop, dm, team), `team`, `team_size`, `players`, `frags`, `rank`, `time_left`, `warmup`, `connected`, `demo` |
+| The client | `ping`, `fps`, `time` |
+
+**Functions built in**: `has_weapon(n)`, `ammo(kind)`, `can_fire(n)` (the weapon held and the
+ammunition for one shot), `has_item(name)`, `best_weapon()`, `held(button)` (a `+` button down;
+`is_firing()` is `held(attack)`), `weapon_ready()` (the next shot can go), `key_down(key)`, and
+`min`, `max`, `clamp`, `abs`, `random(a, b)`, `len`, `lower`, `contains`, `exists(name)`.
+
+**Rulesets.** Every game has every value and function. Only a ruleset limits them, and only for
+what that competition's rules forbid: each ruleset names the kinds of scripting it holds (a
+script acting on the player's own state, as `if (health < 50) impulse 7`, is the team macros'
+class: under such a ruleset it feeds team reports and `say_team` only). Single player, coop and
+the default ruleset hold nothing. A refused line names the ruleset and why.
 
 ### Binds
 
@@ -487,8 +544,8 @@ Its cvars:
 | `con_lines` | 1024 | the lines of scrollback kept |
 | `con_notify` | 1 | 0: no notify lines at all |
 | `con_clearnotify` | 1 | 1: opening or closing the console lets the notify lines so far go (the scrollback keeps them) |
-| `con_notifylines` | 4 | the newest lines shown at the top while it is closed (0: none) |
-| `con_notifytime` | 4 | how long a notify line stays, s |
+| `con_notify_lines` | 4 | the newest lines shown at the top while it is closed (0: none) |
+| `con_notify_time` | 4 | how long a notify line stays, s |
 | `con_chat` | 0 | a line typed without a `/`: 0 a command, 1 said to everyone, 2 a command when its first word is known, else said, 3 said to the team |
 | `con_clock` | 0 | 1: the local time in the panel's lower right corner |
 | `con_scale` | 0 | the text's size against the console's own (0: 1) |

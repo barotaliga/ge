@@ -289,6 +289,9 @@ fn paint_mirror(rel: vec3f, r: vec3f) -> vec4f {
 // A wet pool's mirror head on: more than a still liquid's 2 %, the sheen of its film and its rim
 // catching the room, so a pool seen from where a player stands reads as wet.
 const kPaintSheen = 0.25;
+// The room's light a pool shows where its mirror has nothing to show: a share of its light's brightest
+// channel, grey (the pool's own colour taken out).
+const kPaintRoom = 0.45;
 fn paint_fs(in: BurnOut, m: vec4f, cover_in: f32) -> vec4f {
   let spread = in.look.z;
   let reached = smoothstep(m.b, m.b + 0.04, spread * 1.04);
@@ -306,8 +309,14 @@ fn paint_fs(in: BurnOut, m: vec4f, cover_in: f32) -> vec4f {
     let seen = paint_mirror(in.rel, r);
     let cos_i = clamp(dot(n, -eye_dir), 0.0, 1.0);
     let fresnel = kPaintSheen + (1.0 - kPaintSheen) * pow(1.0 - cos_i, 5.0);
-    let k = clamp(bp.more.z * gloss * fresnel * seen.a, 0.0, 1.0);
-    col = mix(col, seen.rgb, k);
+    // Where the march found nothing it may take (the ray off the kept picture, as it is above a
+    // floor looked down on; the sky; hidden), the film still shines: the room's light it lies in,
+    // its own colour taken out, so the pool keeps one sheen as the view turns rather than losing
+    // its mirror whenever the ray leaves the screen.
+    let room = vec3f(max(max(in.lit.r, in.lit.g), in.lit.b)) * kPaintRoom * white_luminance();
+    let mirrored = mix(room, seen.rgb, seen.a);
+    let k = clamp(bp.more.z * gloss * fresnel, 0.0, 1.0);
+    col = mix(col, mirrored, k);
   }
   return vec4f(min(col * a, vec3f(60000.0)), 1.0 - a);
 }

@@ -78,7 +78,7 @@ void add_view_camera_cvars(ge::console::Cvars& c, ge::camera::CameraCvars& out) 
             .values = "0: that way still; 0..30: that many degrees"},
            &out.idle_level[k]);
   }
-  c.bind({.name = "cl_bobhead",
+  c.bind({.name = "v_bob_head",
           .fallback = "0",
           .flags = ge::console::kArchive,
           .help = "Whether your head carries the weapon's bob as well as its own.",
@@ -104,7 +104,7 @@ void apply_view_cvars(const ge::camera::CameraCvars& c, ViewState& v) {
   v.row.idle_roll_period_s = period(c.idle_cycle[2]);
   v.viewheight_m = c.viewheight * c.unit_m;
   // v_viewheight: the eye raised or dropped by a few units, its own bob given up for it (the
-  // weapon keeps its bob); cl_bobhead: the weapon's bob carried by the eye as well.
+  // weapon keeps its bob); v_bob_head: the weapon's bob carried by the eye as well.
   v.row.eye_lift_m = c.viewlift * c.unit_m;
   v.row.bob_eye = (c.viewlift != 0 ? 0 : 1) + (c.bobhead ? 1 : 0);
   if (c.fov > 0) v.row.fov_y = v.row.zoom_fov_y = ge::camera::fov_y_of(c.fov * kDeg, 4.0 / 3.0);

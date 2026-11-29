@@ -296,6 +296,7 @@ Cvar& Cvars::make(const CvarSpec& spec, CvarTarget target) {
   c->earlier.clear();
   c->layer = layer_;
   define(*c, spec, target);
+  c->archived_by_seta = (archive & ~c->flags) != 0;
   c->flags |= archive;
   if (kept) {
     c->explicit_set = was_explicit;
@@ -364,6 +365,15 @@ void write_fields(const Cvar& c) {
 
 // The value through its kind: a number clamped, an integer rounded, a boolean made 0 or 1; text
 // that is not a number reads as 0 for every kind but text.
+void Cvars::note(const Cvar& c, const std::string& now) {
+  for (CvarChange& x : *changes_)
+    if (x.name == c.name) {
+      x.now = now;
+      return;
+    }
+  changes_->push_back({c.name, c.value, now});
+}
+
 void Cvars::store(Cvar& c, std::string_view text) {
   double v = 0;
   std::string out;
@@ -383,6 +393,7 @@ void Cvars::store(Cvar& c, std::string_view text) {
     out = number_text(v);
   }
   const bool moved = out != c.value;
+  if (moved && changes_ != nullptr) note(c, out);
   c.value = std::move(out);
   c.number = v;
   if (moved) ++c.revision;
@@ -428,6 +439,17 @@ int Cvars::unlock(std::string_view owner) {
   return n;
 }
 
+namespace {
+
+// `kArchive` from a `seta` (in `extra`) on `c`; one the code did not give is remembered.
+void mark_archived(Cvar& c, uint32_t extra) {
+  if ((extra & kArchive) == 0 || (c.flags & kArchive) != 0) return;
+  c.flags |= kArchive;
+  c.archived_by_seta = (c.flags & kCreated) == 0;
+}
+
+}  // namespace
+
 SetResult Cvars::set(std::string_view name, std::string_view value, Source source, bool create,
                      uint32_t extra_flags) {
   if (std::string scope, base; split_scoped(name, scope, base))
@@ -440,7 +462,7 @@ SetResult Cvars::set(std::string_view name, std::string_view value, Source sourc
       return set_scoped(scope_, c->name, value, source);
     if (!scope_.empty() && c->scoped.count(scope_) != 0) {
       c->common = std::string(value);
-      c->flags |= extra_flags & kArchive;
+      mark_archived(*c, extra_flags);
       return SetResult::same;
     }
   }
@@ -464,7 +486,7 @@ SetResult Cvars::set(std::string_view name, std::string_view value, Source sourc
     store(*c, value);
     return SetResult::changed;
   }
-  c->flags |= extra_flags & kArchive;
+  mark_archived(*c, extra_flags);
   return set(*c, value, source);
 }
 

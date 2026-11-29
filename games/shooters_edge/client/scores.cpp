@@ -102,7 +102,7 @@ ScoresScreen scores_screen(const Listen& l, bool held, bool teams_held) {
 
 void draw_scores(ge::ui::DrawList& dl, const Listen& l, const shooters_edge::menu::ClassicArt& art,
                  int w, int h, bool held, bool level_stats, shooters_edge::menu::BoardView& board,
-                 bool teams_held, bool show_pause, double print_speed) {
+                 bool teams_held, bool show_pause, double print_speed, float bar_unit) {
   const CampaignView& c = l.campaign;
   // The game paused (`pause`): its picture, over whatever else is drawn below.
   if (show_pause && l.campaign_host && l.server != nullptr && l.server->paused)
@@ -122,19 +122,19 @@ void draw_scores(ge::ui::DrawList& dl, const Listen& l, const shooters_edge::men
       if (level_stats) menu::draw_level_stats(dl, art, w, h, map_title(l), st);
       // The modern look's level card already holds the strip's figures.
       if (!level_stats || !art.glyphs.empty())
-        menu::draw_solo_scorebar(dl, art, w, h, map_title(l), st);
+        menu::draw_solo_scorebar(dl, art, w, h, map_title(l), st, bar_unit);
       break;
     }
     case ScoresScreen::players: {
       const menu::Scoreboard b = scores_of(l);
       menu::draw_scoreboard(dl, art, w, h, b, board);
-      menu::draw_scorebar(dl, art, w, h, b);
+      menu::draw_scorebar(dl, art, w, h, b, bar_unit);
       break;
     }
     case ScoresScreen::teams: {
       const menu::Scoreboard b = scores_of(l);
       menu::draw_team_scoreboard(dl, art, w, h, b, board);
-      menu::draw_scorebar(dl, art, w, h, b);
+      menu::draw_scorebar(dl, art, w, h, b, bar_unit);
       break;
     }
     case ScoresScreen::none:

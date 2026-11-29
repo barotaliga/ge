@@ -98,7 +98,7 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
           .help = "whether opening or closing the console lets the notify lines so far go",
           .kind = CvarKind::boolean},
          &clear_notify_);
-  v.bind({.name = "con_notifylines",
+  v.bind({.name = "con_notify_lines",
           .fallback = "4",
           .flags = kArchive,
           .help = "the newest lines shown at the top while the console is up (0: none)",
@@ -106,7 +106,7 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
           .min = 0,
           .max = 32},
          &notify_lines_);
-  v.bind({.name = "con_notifytime",
+  v.bind({.name = "con_notify_time",
           .fallback = "4",
           .flags = kArchive,
           .help = "how long a notify line stays, s",

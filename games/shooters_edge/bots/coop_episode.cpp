@@ -220,6 +220,7 @@ bool enter(OnMap& m, const sv::Campaign& c, const EpisodeOptions& opt, EpisodeMa
     if (nav.swim.leading > 0) f.swim = &nav.swim;
     f.trap = &nav.trap;
     f.wet = &nav.wet;
+    f.bot.pilot.pilot.set.swim_waits = opt.swim_waits;  // a parked lift waited for in the water
     if (k <= partners) {
       // The way through keeps its own doors and buttons (way_through.hpp), not `locked`'s.
       WayThrough& way = m.ways[static_cast<size_t>(k)];
@@ -400,6 +401,7 @@ EpisodeReport run_coop_episode(const EpisodeOptions& opt) {
     std::vector<bool> alive(static_cast<size_t>(mates) + 1, true);
     std::vector<sb::PartyHeld> held(static_cast<size_t>(partners) + 1), held_after = held;
     sb::PartyHealTally heals;
+    std::vector<sb::PartyStrand> strands(static_cast<size_t>(partners) + 1);
     int64_t near = 0, counted = 0;
     int64_t helper_near = 0, helper_counted = 0;
     sb::PartyOptions people;
@@ -483,6 +485,13 @@ EpisodeReport run_coop_episode(const EpisodeOptions& opt) {
           if (opt.beside && k > 0 &&
               exits_keep_off(m.players[static_cast<size_t>(k)], now, k + 1, rc.cmds[2]))
             em.helper_exits_turned++;
+          // Stuck where nothing leads out: a new start, as a person asks for one (party.hpp).
+          if (opt.beside && opt.unstick && k > 0 &&
+              sb::party_stranded(strands[static_cast<size_t>(k)], m.players[static_cast<size_t>(k)],
+                                 *m.nav, now, k + 1, t, people)) {
+            c.server.client_command(k, "kill");
+            em.helper_strand_kills++;
+          }
         }
         if (!m.players[static_cast<size_t>(k)].bot.pilot.pilot.climbing)  // held to his ladder
           unwedge(m.wedges[static_cast<size_t>(k)], now, k + 1, t, rc.cmds[2]);

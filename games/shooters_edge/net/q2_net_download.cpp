@@ -28,7 +28,7 @@ void reliable(Q2NetClient& c, const std::vector<uint8_t>& b) {
   if (!b.empty()) channel_reliable(c.ch, b.data(), b.size());
 }
 
-// The most `sv_max_download_size` may allow: 128 MiB and 4 KiB.
+// The most `sv_download_maxsize` may allow: 128 MiB and 4 KiB.
 constexpr int64_t kQ2DownloadCap = 134221824;
 
 }  // namespace
@@ -106,9 +106,9 @@ std::string q2_start_download(Q2NetServer& s, Q2NetClient& c, const std::string&
              s.cfg.read_deflated && s.cfg.read_deflated(path, &c.download)) {
     // A `.pkz`'s deflated file goes as it lies; its size and the limit are the stream's.
     c.download_deflated = true;
-    if (static_cast<int64_t>(c.download.size()) > most) why = "larger than sv_max_download_size";
+    if (static_cast<int64_t>(c.download.size()) > most) why = "larger than sv_download_maxsize";
   } else if (static_cast<int64_t>(c.download.size()) > most) {
-    why = "larger than sv_max_download_size";
+    why = "larger than sv_download_maxsize";
   } else {
     packed = s.cfg.file_origin && s.cfg.file_origin(path, &origin);
     if (packed && path.rfind("maps/", 0) == 0 && !c.told_origins) why = "the map is in an archive";

@@ -9,7 +9,7 @@
 // DETERMINISTIC and allocation free: the probe's directions are fixed and the walk is the map's
 // tree; it changes only what is heard, never the game.
 //
-// UNDER WATER (`s_underwater`, `s_underwater_gain_hf`): while the eye is in a liquid the whole mix
+// UNDER WATER (`s_underwater`, `s_underwater_treble`): while the eye is in a liquid the whole mix
 // is heard through the synth's muffle, its treble over 5 kHz cut to the setting's share; out of it
 // the mix is dry again at once. One setting of the classic games', on in Quake II as its own client
 // has it and off in Quake, which never muffled.
@@ -18,7 +18,7 @@
 // leaves, the synth's reverb glided to it
 // ge:keywords ce_acoustics acoustics room-sound reverb echo room-probe bsp-acoustics listener
 // ge:keywords room_ear hear_room bsp_ray stone-hall corridor open-sky s_underwater
-// ge:keywords s_underwater_gain_hf underwater-muffle hear_under s_swapstereo hear_swap s_hrtf
+// ge:keywords s_underwater_treble underwater-muffle hear_under s_swapstereo hear_swap s_hrtf
 // ge:keywords al_hrtf hrtf binaural headphones hear_ears s_mixahead snd_mixahead
 // ge:skill audio shooter
 // ge:test tests/shooters_edge_room_ear_test.cpp
@@ -53,7 +53,7 @@ struct RoomEar {
 // The muffle under water's settings.
 struct UnderEar {
   bool on = false;       // s_underwater (Quake II's default 1)
-  double treble = 0.25;  // s_underwater_gain_hf: the treble's share heard, 0.001..1
+  double treble = 0.25;  // s_underwater_treble: the treble's share heard, 0.001..1
   bool swap = false;     // s_swapstereo: left and right swapped at the output
   int swap_sent = -1;    // what the synth was last told (-1: nothing yet)
   // s_hrtf (Quake II's al_hrtf): 0 off, 1 as the sound device chooses (it names no headphones:
@@ -63,7 +63,7 @@ struct UnderEar {
 };
 inline constexpr float kUnderCornerHz = 5000;  // the muffle's corner
 
-// s_underwater, s_underwater_gain_hf, s_swapstereo and s_hrtf in the classic games' layer, bound
+// s_underwater, s_underwater_treble, s_swapstereo and s_hrtf in the classic games' layer, bound
 // to `s`; and s_mixahead (Quake's `_snd_mixahead`), kept for configs and read by nothing.
 void add_under_cvars(ge::console::Console& c, UnderEar& s);
 // One frame: the synth muffled while `under` (the eye in a liquid) and `s.on`, dry otherwise; told

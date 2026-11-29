@@ -51,8 +51,8 @@ struct FrameMoveSettings {
   float accelerate = 10;   // sv_accelerate: ground, air and water
   float maxspeed = 320;    // sv_maxspeed
   bool nostep = false;     // sv_nostep
-  float rollangle = 2;     // cl_rollangle, degrees
-  float rollspeed = 200;   // cl_rollspeed, units/s
+  float rollangle = 2;     // v_rollangle, degrees
+  float rollspeed = 200;   // v_rollspeed, units/s
 };
 
 // A command as the step reads it: the view and the three movement axes.

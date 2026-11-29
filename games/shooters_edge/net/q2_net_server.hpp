@@ -120,8 +120,10 @@ struct Q2NetConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   // `vip_passwords` (sv_vippassword, `sv_reserved_password`; it is asked no other password) or the
   // server's own password: "Server and reserved slots are full." to anyone else.
   int vip_slots = 0;
-  ge::server::SkewRule skew;  // sv_speedwindow, sv_speedwarn, sv_speedkick (server/skew.hpp)
-  double idle_time = 0;  // sv_idletime: s of no buttons, move or chat before a drop (server/idle)
+  ge::server::SkewRule
+      skew;  // sv_speedcheck_window, sv_speedcheck_warn, sv_speedcheck_kick (server/skew.hpp)
+  double idle_time =
+      0;  // sv_idlekick_time: s of no buttons, move or chat before a drop (server/idle)
   ge::server::NameRule names;  // sv_namelimit, sv_shownames (server/names.hpp)
   // sv_rconrate, sv_passwordrate (server/limit.hpp): one a second, five at once, a good password's
   // try given back; a try past them is not answered.
@@ -197,7 +199,7 @@ struct Q2NetConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   bool voice = false;
   bool voice_echo = false;
   int earshot = 1000;  // sv_earshot: how near `say_near` and the near voice reach, map units
-  // LAG COMPENSATION (sv_antilag 1 or 2, off unless set; sv_antilagexact, as on
+  // LAG COMPENSATION (sv_antilag 1 or 2, off unless set; sv_antilag_exact, as on
   // Quake's server, net/qw_antilag.hpp): a client's bullets and rail meet each other client's
   // player where its screen showed him, box and all (a crouch): his place at the network time the
   // frame its newest move acknowledged was sent, plus 20 ms (or 1/77 s under a 20 ms ping;
@@ -214,13 +216,13 @@ struct Q2NetConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   bool antilag_interp = false;
   bool allow_download = true, allow_players = true, allow_models = true, allow_sounds = true;
   bool allow_maps = true, allow_textures = true, allow_pics = true, allow_others = false;
-  // sv_max_download_size: the largest file sent, bytes (0 or past 128 MiB and 4 KiB: that cap).
+  // sv_download_maxsize: the largest file sent, bytes (0 or past 128 MiB and 4 KiB: that cap).
   int64_t max_download_size = 8388608;
-  // sv_downloadserver: the web address a client may fetch content from instead (` dlserver=` in
+  // sv_download_server: the web address a client may fetch content from instead (` dlserver=` in
   // the connect answer); empty: none.
   std::string download_server;
   // The server's own web files (engine/server/web_files.hpp, sv_http_*): their settings, and once
-  // served the address told when sv_downloadserver is not set (`{server}` for the host the client
+  // served the address told when sv_download_server is not set (`{server}` for the host the client
   // joined) and their certificate's digest (` dlpin=` beside it; "": none).
   ge::server::WebFilesConfig web;
   std::string web_url, web_pin;
@@ -303,10 +305,10 @@ struct Q2NetClient {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   bool told_arsenal = false;              // agreed its weapons and ammunition (`*ge_ext` bit 4096)
   std::vector<uint8_t> arsenal_sent;      // the arsenal's message last sent (empty: none yet)
   std::vector<double> back_told;          // the rules' time each item told of comes back; -1 none
-  ge::classic::Q2Cmd last_cmd;    // the newest move the rules ran of this player, as they ran it
-  double last_cmd_at = -1;        // the network's time it came, s (-1: none yet)
-  ge::server::IdleWatch idle;     // sv_idletime: when he last pressed, moved or spoke
-  ge::server::SkewWatch skew;     // sv_speedwarn, sv_speedkick: his move time against ours
+  ge::classic::Q2Cmd last_cmd;  // the newest move the rules ran of this player, as they ran it
+  double last_cmd_at = -1;      // the network's time it came, s (-1: none yet)
+  ge::server::IdleWatch idle;   // sv_idlekick_time: when he last pressed, moved or spoke
+  ge::server::SkewWatch skew;  // sv_speedcheck_warn, sv_speedcheck_kick: his move time against ours
   ge::server::NameWatch renames;  // sv_namelimit: his last renames
   double moves_sent = -1;         // the network's time its newest moves message went, s
   std::vector<uint8_t> download;  // the file being sent
@@ -372,7 +374,7 @@ struct Q2NetServer {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   sv::NativeQ2* native = nullptr;  // a hosted game library's runner (q2_native.hpp)
   gn::Transport* transport = nullptr;
   Q2NetClient clients[sh::kMaxClients];
-  Q2Mvd mvd;               // the multiview recorder (sv_mvd_enable)
+  Q2Mvd mvd;               // the multiview recorder (sv_mvd)
   int64_t mvd_frame = -1;  // the rules frame last recorded
   bool mvd_level = true;   // a level waits for its game state
   // The challenges (classic/protocol/challenges.hpp), each used once.

@@ -4,7 +4,7 @@
 // a warmup and a server with none are refused with the reason.
 //
 // ge:summary Tests: timeouts called, run out, ended early, counted per side, refused
-// ge:keywords test timeout timein sv_timeouts per-side pause
+// ge:keywords test timeout timein sv_pauses per-side pause
 // ge:skill net testing
 #include <string>
 

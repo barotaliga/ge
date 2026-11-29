@@ -57,6 +57,7 @@ void make(Q2Party& p, const sv::RulesCommon& s, int slot) {
   sb::exits_init(f, p.nav->graph, s, p.entities.c_str(), p.map);  // the exits' boxes
   f.bot.yaw = s.sv.edicts[static_cast<size_t>(slot) + 1].v_angle.y;
   f.bot.pilot.world = &p.nav->world;
+  f.bot.pilot.pilot.set.swim_waits = true;  // a parked lift waited for in the water
   if (p.nav->swim.leading > 0) f.swim = &p.nav->swim;
   f.trap = &p.nav->trap;
   if (m.work && p.map != nullptr)
@@ -164,6 +165,10 @@ void q2_party_packets(Q2Party& p, const sv::RulesRunner& rules, int msec,
     if (m.work)
       sb::party_work_command(*m.work, m.fighter, *p.nav, s, i + 1, s.sv.time, p.round.people,
                              m.cmds[2]);
+    // Stuck where nothing leads out: a new start, as a person asks for one (party.hpp).
+    if (m.work &&
+        sb::party_stranded(m.work->strand, m.fighter, *p.nav, s, i + 1, s.sv.time, p.round.people))
+      rules.client_command(i, "kill");
     // A turned view is sent back as it is, whatever turned him this step: the rules let go of the
     // turn only then (else he walks half round from where he means at a spot facing back).
     if (forced) m.cmds[2].angles = view;

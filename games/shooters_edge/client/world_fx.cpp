@@ -754,6 +754,7 @@ void fx_scene(const Listen& l, const ViewState& v, FxScene& out) {
   out.own = 0;
   out.placed_of = nullptr;
   out.health_of = nullptr;
+  out.corpse_of = nullptr;
   if (!l.server) return;
   const int clients = std::min(l.server->sv.num_edicts - 1, int(sh::kMaxClients));
   for (int e = 1; e <= clients; e++) {
@@ -787,6 +788,9 @@ void fx_scene(const Listen& l, const ViewState& v, FxScene& out) {
     return m;
   };
   out.health_of = [lp](int e) { return field_named(*lp, e, "health"); };
+  out.corpse_of = [lp](int e) {
+    return e > sh::kMaxClients && field_named(*lp, e, "deadflag") > 0;
+  };
 }
 
 void step_fx(const Listen& l, const ViewState& v, FxState& s, double t, double dt, FxFrame& out) {
@@ -903,6 +907,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
           break;
         }
   out.births.clear();
+  out.liquid_hits.clear();
   out.areas = l.areas;
   for (size_t k = 0; k < out.light_styles.size();
        k++)  // assigned in place: no allocation once warm
@@ -1254,7 +1259,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
       if (against && s.on.decals && ge::render::scorch_of(s.blasts[first], sc)) {
         const double on[3] = {p[0] - normal[0] * off, p[1] - normal[1] * off,
                               p[2] - normal[2] * off};
-        mark(s, ge::detail::DecalKind::scorch, on, normal, sc.size_m, sc.spin_rad, sc.variant, t);
+        blast_scorch(s, on, normal, p, sc, t);  // on every face round it that looks at it
       }
       s.mains.push_back(s.blasts[first]);   // its light
       if (no_ball) s.blasts.resize(first);  // and no ball of fire
@@ -1374,7 +1379,11 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
                              me.origin.z + me.view_ofs.z};
   const ge::brush::Map* map = l.map ? &l.map->bsp.map : nullptr;
   for (; s.effects_seen < l.effects.size(); s.effects_seen++) {
-    const Effect& e = l.effects[s.effects_seen];
+    const Effect* sent = &l.effects[s.effects_seen];
+    // The viewer's round through a dead body stops there, and the body bleeds (corpse_struck).
+    Effect struck;
+    if (corpse_struck(l, s, eye_map, *sent, t, struck)) sent = &struck;
+    const Effect& e = *sent;
     const ge::camera::Vec3 at = engine_point(e.kind == EffectKind::beam ? e.end : e.at);
     double p[3], to_eye[3] = {eye.x - at.x, eye.y - at.y, eye.z - at.z};
     put(at, p);
@@ -1404,6 +1413,9 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
       case EffectKind::impact:
       case EffectKind::spike: {
         if (monster_spit_hit(l, s, e, p, t, out)) break;
+        // A round of the viewer's through a liquid's surface on its way: its splash.
+        if (map != nullptr && sent != &struck && own_aim_at(l, eye_map, e.at))
+          shot_into_liquid(s, *map, eye_map, e.at, out);
         double normal[3], dir[3];
         ge::detail::SurfaceClass sc = ge::detail::SurfaceClass::unknown;
         if (s.on.hits || s.on.decals) sc = face(eye_map, normal, dir);
@@ -1444,7 +1456,9 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
           if (on_face && map != nullptr) hole_colour(s, *map, face_texture, face_st, w.colour);
           // The light on the face where it hit (its own lightmap there).
           for (int k = 0; k < 3; ++k) w.light[k] = face_light[k] >= 0 ? 2 * face_light[k] : -1;
-          if (l.map) w.floor_y = floor_under(*l.map, e.at, eye_map);
+          if (l.map)  // the face's normal in map units (engine x, y up, z: map x, z, y)
+            w.floor_y = wall_floor_under(
+                *l.map, e.at, {float(normal[0]), float(normal[2]), float(normal[1])}, eye_map);
           const int hits = nail ? 1 : std::clamp(e.count, 1, 4);
           for (int i = 0; i < hits; ++i) fx::hit(w, s.seed++, &out.births);
           // A nail off metal strikes sparks, and their flick lights the face round it.

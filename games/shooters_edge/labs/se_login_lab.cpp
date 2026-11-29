@@ -541,7 +541,7 @@ void run(gl::Lab& lab) {
        "the name refused, the chat held, the warning, the drop"},
       {"wrong-code", "A WRONG CODE, THEN THE RIGHT ONE, THEN A RENAME",
        "Ann types a code that is not hers, then her own, then tries to change her name, which "
-       "sv_loginname 1 keeps as her account's.",
+       "sv_login_name 1 keeps as her account's.",
        "the refusal in plain words, then logged in, then the rename refused"},
       {"two-step", "THE TWO-STEP LOGIN ON A COMMUNITY'S SERVER",
        "A server with sv_login 2 that asks a community's master over its own sealed channel. The "
@@ -598,7 +598,7 @@ const gl::LabSpec kSpec{
     {
         {"seed", "1", "the network's and the codes' stream"},
         {"seconds", "45", "server time to run, s"},
-        {"logintime", "30", "sv_logintime, s"},
+        {"logintime", "30", "sv_login_time, s"},
         {"width", "960", "each console picture's width, px"},
         {"height", "540", "each console picture's height, px"},
     },

@@ -218,7 +218,7 @@ bool q2_user_info_moved(Q2ClientConfig& q,
   if (const std::string n = text("name"); !n.empty()) q.name = n;
   if (const std::string s = text("skin"); !s.empty()) q.skin = q2_skin_word(text("model"), s);
   if (const std::string h = text("hand"); !h.empty()) q.hand = std::atoi(h.c_str());
-  if (const std::string f = text("cl_fov"); !f.empty()) {
+  if (const std::string f = text("fov"); !f.empty()) {
     const double fov = std::atof(f.c_str());
     q.fov = fov > 0 ? static_cast<int>(std::lround(fov)) : 90;
   }
@@ -362,7 +362,7 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   ahead.teleports = r.predict_teleports;  // cl_predict_teleport
   ahead.pushes = r.predict_pushes;        // cl_predict_push
   ahead.movers = r.predict_movers;        // cl_predict_movers
-  const bool predicted = !r.nopred && q2_predict_step(ahead, c, d, wall_s, drawn);
+  const bool predicted = r.predict && q2_predict_step(ahead, c, d, wall_s, drawn);
   if (!predicted) ahead.predicted = false;
   // A teleport the prediction foresaw turns the view with it (the server's own delta angles,
   // classic/teleporters.hpp), not a round trip later.
@@ -380,7 +380,7 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   }
   // Everything between the last two frames, one frame behind the newest.
   r.lerped = 0;
-  if (!r.nolerp && r.frame_old_s >= 0 && r.frame_new_s > r.frame_old_s) {
+  if (r.lerp && r.frame_old_s >= 0 && r.frame_new_s > r.frame_old_s) {
     const double f = (now_s - r.frame_new_s) / (r.frame_new_s - r.frame_old_s);
     const auto t = static_cast<float>(std::clamp(f, 0.0, 1.0));
     const sh::Vec3f eye_up = st.player >= 0 && static_cast<size_t>(st.player) < st.players.size()
@@ -404,7 +404,7 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   r.predicted = predicted;
   // The held weapon run ahead of the newest frame (q2_weapon.hpp): its frame, shots and ammo.
   if (st.player >= 0 && static_cast<size_t>(st.player) < st.players.size())
-    q2_weapon_predict(r.q2_weapon, r.weapon, r.nopred, c, d,
+    q2_weapon_predict(r.q2_weapon, r.weapon, r.predict, c, d,
                       st.players[static_cast<size_t>(st.player)].origin);
   q2_own_missiles(r, st, now_s, turn, ahead.eye_up);
   // The other players run forward from the moves our server sent (none from a stock server).

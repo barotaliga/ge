@@ -167,8 +167,8 @@ std::vector<Row> table() {
     put(id, c, kClassic);
     return c;
   };
-  on_bar(sbar_armour_icon, "sbar_armour_icon", Kind::picture, 0, "the bar's armour icon");
-  on_bar(sbar_armour, "sbar_armour", Kind::digits, 24, "the bar's armour figure");
+  on_bar(sbar_armour_icon, "sbar_armor_icon", Kind::picture, 0, "the bar's armour icon");
+  on_bar(sbar_armour, "sbar_armor", Kind::digits, 24, "the bar's armour figure");
   on_bar(sbar_face, "sbar_face", Kind::picture, 112, "the bar's portrait");
   on_bar(sbar_health, "sbar_health", Kind::digits, 136, "the bar's health figure");
   on_bar(sbar_ammo_icon, "sbar_ammo_icon", Kind::picture, 224, "the bar's ammunition icon");
@@ -265,22 +265,22 @@ std::vector<Row> table() {
              "the health bar");
   e.bar = {.w = 190, .h = 6};
   put(health_bar, e, kModern);
-  e = {.id = "armour_icon",
+  e = {.id = "armor_icon",
        .kind = Kind::picture,
        .anchor = Anchor::bottom_left,
        .y = -0.03,
        .help = "the armour icon"};
   e.unit = 2;
   put(armour_icon, e, kModern);
-  e = beside("armour", Kind::big, "armour_icon", Anchor::right, Anchor::left, 8, 0,
+  e = beside("armor", Kind::big, "armor_icon", Anchor::right, Anchor::left, 8, 0,
              "the armour figure");
   e.scale = 0.62;
   put(armour, e, kModern);
-  e = beside("armour_bar", Kind::bar, "armour_icon", Anchor::top_left, Anchor::bottom_left, 0, -5,
+  e = beside("armor_bar", Kind::bar, "armor_icon", Anchor::top_left, Anchor::bottom_left, 0, -5,
              "the armour bar");
   e.bar = {.w = 190, .h = 6};
   put(armour_bar, e, kModern);
-  e = beside("keys", Kind::strip, "armour_icon", Anchor::top_left, Anchor::bottom_left, 0, -16,
+  e = beside("keys", Kind::strip, "armor_icon", Anchor::top_left, Anchor::bottom_left, 0, -16,
              "the keys");
   e.unit = 2, e.strip = strip(16, 16, 2);
   put(keys, e, kModern);
@@ -317,28 +317,28 @@ std::vector<Row> table() {
        .help = "the health arc, the arch's left half"};
   e.ring = {.radius = 110, .width = 6, .from_deg = 242, .to_deg = 354};
   put(ring_health, e, kCompact);
-  e = beside("ring_armour", Kind::ring, "ring_health", Anchor::center, Anchor::center, 0, 0,
+  e = beside("ring_armor", Kind::ring, "ring_health", Anchor::center, Anchor::center, 0, 0,
              "the armour arc, the arch's right half");
   e.ring = {.radius = 110, .width = 6, .from_deg = 6, .to_deg = 118, .reverse = true};
   put(ring_armour, e, kCompact);
   // The figures hang from the armour's arc, which hangs from health's: the arch is one piece.
-  e = beside("ring_health_value", Kind::readout, "ring_armour", Anchor::center,
-             Anchor::bottom_right, -44, -4, "the health figure inside the arch, left");
+  e = beside("ring_health_value", Kind::readout, "ring_armor", Anchor::center, Anchor::bottom_right,
+             -44, -4, "the health figure inside the arch, left");
   e.scale = 0.75;
   put(ring_health_value, e, kCompact);
-  e = beside("ring_armour_value", Kind::readout, "ring_armour", Anchor::center, Anchor::bottom_left,
+  e = beside("ring_armor_value", Kind::readout, "ring_armor", Anchor::center, Anchor::bottom_left,
              44, -4, "the armour figure inside the arch, right");
   e.scale = 0.75;
   put(ring_armour_value, e, kCompact);
-  e = beside("ring_ammo", Kind::readout, "ring_armour", Anchor::bottom_right, Anchor::bottom_left,
-             6, 0, "the rounds by the arch's right foot");
+  e = beside("ring_ammo", Kind::readout, "ring_armor", Anchor::bottom_right, Anchor::bottom_left, 6,
+             0, "the rounds by the arch's right foot");
   e.scale = 0.75;
   put(ring_ammo, e, kCompact);
-  e = beside("ring_keys", Kind::strip, "ring_armour", Anchor::top, Anchor::bottom_right, -4, -2,
+  e = beside("ring_keys", Kind::strip, "ring_armor", Anchor::top, Anchor::bottom_right, -4, -2,
              "the keys over the arch, left of its top");
   e.unit = 1.5f, e.strip = strip(16, 16, 2);
   put(ring_keys, e, kCompact);
-  e = beside("ring_powers", Kind::strip, "ring_armour", Anchor::top, Anchor::bottom_left, 4, -2,
+  e = beside("ring_powers", Kind::strip, "ring_armor", Anchor::top, Anchor::bottom_left, 4, -2,
              "the powerups over the arch, right of its top");
   e.unit = 1.5f, e.strip = strip(16, 16, 12);
   e.strip.text_at = Anchor::right, e.strip.text_dx = 9;
@@ -371,18 +371,18 @@ std::vector<Row> table() {
               -4, 0, 2.5f, "the arena look's health figure");
   e.digit_cells = 0;
   put(arena_health, e, kArena);
-  e = by_face(arena_armour, "arena_armour", Kind::digits, "arena_face", Anchor::right, Anchor::left,
+  e = by_face(arena_armour, "arena_armor", Kind::digits, "arena_face", Anchor::right, Anchor::left,
               4, 0, 2.5f, "the arena look's armour figure");
   e.digit_cells = 0;
   put(arena_armour, e, kArena);
-  by_face(arena_armour_icon, "arena_armour_icon", Kind::picture, "arena_armour", Anchor::right,
+  by_face(arena_armour_icon, "arena_armor_icon", Kind::picture, "arena_armor", Anchor::right,
           Anchor::left, 3, 0, 2.5f, "the arena look's armour icon");
   // The bars start at the portrait's side and run outwards, clear of the keys over it.
   e = by_face(arena_health_bar, "arena_health_bar", Kind::bar, "arena_health", Anchor::top_right,
               Anchor::bottom_right, 0, -3, 1, "the arena look's health bar");
   e.bar = {.w = 170, .h = 6};
   put(arena_health_bar, e, kArena);
-  e = by_face(arena_armour_bar, "arena_armour_bar", Kind::bar, "arena_armour", Anchor::top_left,
+  e = by_face(arena_armour_bar, "arena_armor_bar", Kind::bar, "arena_armor", Anchor::top_left,
               Anchor::bottom_left, 0, -3, 1, "the arena look's armour bar");
   e.bar = {.w = 170, .h = 6};
   put(arena_armour_bar, e, kArena);
@@ -433,19 +433,19 @@ std::vector<Row> table() {
              14, -12, "the tactical look's health bar");
   e.bar = {.ticks = 4, .w = 260, .h = 12};
   tac(tac_health_bar, e);
-  e = beside("tac_armour_bar", Kind::bar, "tac_health_bar", Anchor::top_left, Anchor::bottom_left,
-             0, -5, "the tactical look's armour as a shield over the health bar");
+  e = beside("tac_armor_bar", Kind::bar, "tac_health_bar", Anchor::top_left, Anchor::bottom_left, 0,
+             -5, "the tactical look's armour as a shield over the health bar");
   e.bar = {.ticks = 4, .w = 260, .h = 7};
   tac(tac_armour_bar, e);
-  e = beside("tac_armour_icon", Kind::picture, "tac_armour_bar", Anchor::top_left,
+  e = beside("tac_armor_icon", Kind::picture, "tac_armor_bar", Anchor::top_left,
              Anchor::bottom_left, 0, -6, "the tactical look's armour icon");
   e.unit = 1.25f;
   tac(tac_armour_icon, e);
-  e = beside("tac_armour", Kind::readout, "tac_armour_bar", Anchor::top_left, Anchor::bottom_left,
-             38, -4, "the tactical look's armour figure");
+  e = beside("tac_armor", Kind::readout, "tac_armor_bar", Anchor::top_left, Anchor::bottom_left, 38,
+             -4, "the tactical look's armour figure");
   e.scale = 0.8;
   tac(tac_armour, e);
-  e = beside("tac_keys", Kind::strip, "tac_armour_bar", Anchor::top_right, Anchor::bottom_right, 0,
+  e = beside("tac_keys", Kind::strip, "tac_armor_bar", Anchor::top_right, Anchor::bottom_right, 0,
              -6, "the tactical look's keys");
   e.unit = 1.5f, e.strip = strip(16, 16, 3);
   tac(tac_keys, e);
@@ -484,10 +484,10 @@ std::vector<Row> table() {
        .help = "the minimal look's health"};
   e.scale = 0.9;
   put(min_health, e, kMinimal);
-  e = beside("min_armour", Kind::readout, "min_health", Anchor::right, Anchor::left, 22, 0,
+  e = beside("min_armor", Kind::readout, "min_health", Anchor::right, Anchor::left, 22, 0,
              "the minimal look's armour");
   put(min_armour, e, kMinimal);
-  e = beside("min_armour_icon", Kind::picture, "min_armour", Anchor::right, Anchor::left, 4, 0,
+  e = beside("min_armor_icon", Kind::picture, "min_armor", Anchor::right, Anchor::left, 4, 0,
              "the minimal look's armour type");
   e.unit = 1.25f, e.scale = 1 / 0.9;
   put(min_armour_icon, e, kMinimal);
@@ -526,15 +526,19 @@ std::vector<Row> table() {
        .help = "the last chat lines (scr_chathud)"};
   e.feed_size = 16, e.feed_w = 520, e.feed_share = 0.4f;
   put(chat, e, kAll);
-  e = {.id = "centre",
+  e = {.id = "center",
        .kind = Kind::banner,
        .anchor = Anchor::top,
        .y = 0.12,
+       .scale = 0.5,
        .help = "the centre message"};
+  // Half the banners' size and no plate: a level's words over the view, the world seen round them.
+  e.banner_plate = false;
   e.under_corners = true;
   put(centre, e, kAll & ~kClassic);
-  // The classic look's: 35% down the screen, as the classic games print it.
-  e.id = "classic_centre";
+  // The classic look's: 35% down the screen, as the classic games print it (the same size, no
+  // plate).
+  e.id = "classic_center";
   e.y = 0.35;
   put(classic_centre, e, kClassic);
   // The weapon group a number key opens (cl_weapongroups 1): a column on the right edge over the
@@ -1365,6 +1369,11 @@ float status_lift(const Hud& hud, int height) {
   float top = bar.drawn.y;
   if (L[ibar].shown) top = std::min(top, L[ibar].drawn.y);
   return std::clamp((static_cast<float>(height) - top) / static_cast<float>(height), 0.0f, 1.0f);
+}
+
+float status_bar_unit(const Hud& hud) {
+  const gh::Element& bar = hud.layout[sbar];
+  return hud.sbar != 0 && bar.shown ? bar.drawn_unit : 0;
 }
 
 double view_over_bars(Hud& hud, int height) {

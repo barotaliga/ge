@@ -1,6 +1,6 @@
 // Quake II's user info kept up to date (games/shooters_edge/net/q2_remote.hpp's
 // q2_user_info_moved): the settings as joined send nothing; a new skin (with the model's folder),
-// hand, fov (cl_fov rounded) and msg move the user info once. The rename reaching a server is held
+// hand, fov (fov rounded) and msg move the user info once. The rename reaching a server is held
 // by tests/shooters_edge_q2_net_test.cpp.
 //
 // ge:summary Tests Quake II's user info moved by the player's settings while joined
@@ -27,7 +27,7 @@ TEST(the_user_info_moves_once_when_a_setting_in_it_changes) {
   set["skin"] = "base";
   set["model"] = "female";
   set["hand"] = "2";
-  set["cl_fov"] = "105.6";
+  set["fov"] = "105.6";
   set["msg"] = "3";
   CHECK(cn::q2_user_info_moved(q, setting));
   CHECK(q.skin == "female/base" && q.hand == 2 && q.fov == 106 && q.msg == 3);

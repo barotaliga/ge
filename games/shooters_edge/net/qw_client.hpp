@@ -349,14 +349,14 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   int64_t setangles = 0;       // turns read
   int lightstyles = 0, statics = 0, static_sounds = 0;
   int valid_frame = -1;     // the newest frame's sequence held (-1: none)
-  ge::hud::NetHistory net;  // each packet as it came, or not (the net graph, r_netgraph)
+  ge::hud::NetHistory net;  // each packet as it came, or not (the net graph, scr_netgraph)
 
   ClientDownload dl;
   int downloads_started =
       0;  // the download number of the last one asked for (each starts one more)
   std::map<std::string, std::vector<uint8_t>> downloaded;
   // From a web address (classic/content/web_downloads.hpp): with the server's `*dlserver` or the
-  // player's `cl_http_default_url`, the files lacked are fetched from it first, `begin` held, the
+  // player's `cl_http_url`, the files lacked are fetched from it first, `begin` held, the
   // channel taking what it gives back; its lines for the player in `web.said`.
   ge::classic::content::WebDownloads web;
 

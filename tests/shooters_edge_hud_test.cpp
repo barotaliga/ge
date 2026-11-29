@@ -219,15 +219,20 @@ TEST(the_classic_bar_sits_flush_on_the_bottom_and_lifts_the_gun_only_while_drawn
     CHECK(bar.drawn.y + bar.drawn.h == static_cast<float>(h));  // no row of the world below it
     const float lift = se::status_lift(hud, h);
     CHECK(lift > 0.05f && lift < 0.5f);
+    // The score strip's size: the bar's own, a whole number of px a pixel.
+    const float unit = se::status_bar_unit(hud);
+    CHECK(unit >= 1 && unit == static_cast<float>(static_cast<int>(unit)));
   }
   con.execute("hud_sbar 0");
   se::fill_hud(hud, armed(), art());
   draw(hud, 1280, 720);
   CHECK(se::status_lift(hud, 720) == 0.0f);
+  CHECK(se::status_bar_unit(hud) == 0.0f);
   con.execute("hud_sbar 1; hud_style arena");
   se::fill_hud(hud, armed(), art());
   draw(hud, 1280, 720);
   CHECK(se::status_lift(hud, 720) == 0.0f);
+  CHECK(se::status_bar_unit(hud) == 0.0f);
 }
 
 TEST(hud_vitals_right_mirrors_every_look_but_the_classic_bars) {
@@ -327,12 +332,12 @@ TEST(the_classic_figures_turn_to_the_alarm_sheet_when_low_and_the_shield_shows_6
   CHECK(!content(hud, "sbar_health").alt && !content(hud, "sbar_ammo").alt);
   s.health = 25, s.armour = 10, s.ammo[2] = 10;
   se::fill_hud(hud, s, art());
-  CHECK(content(hud, "sbar_health").alt && content(hud, "sbar_armour").alt);
+  CHECK(content(hud, "sbar_health").alt && content(hud, "sbar_armor").alt);
   CHECK(content(hud, "sbar_ammo").alt);
   s.power_s[1] = 20;  // the shield
   se::fill_hud(hud, s, art());
-  CHECK(content(hud, "sbar_armour").value == "666" && !content(hud, "sbar_armour").alt);
-  CHECK(content(hud, "sbar_armour_icon").image == &art().armour_shield);
+  CHECK(content(hud, "sbar_armor").value == "666" && !content(hud, "sbar_armor").alt);
+  CHECK(content(hud, "sbar_armor_icon").image == &art().armour_shield);
 }
 
 TEST(the_portrait_follows_the_health_bands_winces_and_takes_a_powerups_look) {
@@ -524,7 +529,7 @@ TEST(the_crosshair_cvars_pick_its_mark_colour_size_and_opacity) {
   CHECK(c.on && c.image == &art().crosshair);  // the set's own, untinted, by default
   CHECK(c.color.r == 1 && c.color.g == 1 && c.color.b == 1 && c.color.a == 1);
   CHECK(c.density == art().density);
-  con.execute("crosshair 4; crosshaircolor \"255 0 51\"; crosshairsize 2; crosshairalpha 0.5");
+  con.execute("crosshair 4; crosshair_color \"255 0 51\"; crosshair_size 2; crosshair_alpha 0.5");
   se::fill_hud(hud, armed(), art());
   CHECK(c.on && c.image == &gh::crosshair_mark(4) && !c.image->empty());
   CHECK(c.color.r == 1 && c.color.g == 0 && std::fabs(c.color.b - 0.2f) < 1e-6f);
@@ -536,7 +541,7 @@ TEST(the_crosshair_cvars_pick_its_mark_colour_size_and_opacity) {
   se::HudArt pal = art();
   pal.palette.assign(768, 0);
   pal.palette[size_t{12} * 3] = 255;
-  con.execute("crosshair 1; crosshaircolor 12");
+  con.execute("crosshair 1; crosshair_color 12");
   se::fill_hud(hud, armed(), pal);
   const gh::Content& red = content(hud, "crosshair");
   CHECK(red.on && red.color.r == 1 && red.color.g == 0 && red.color.b == 0);
@@ -645,7 +650,7 @@ TEST(dissolution_of_eternity_draws_its_guns_bars_ammo_items_and_team_border) {
   CHECK(content(hud, "ibar").image == &a.eternity_bar[0]);
   CHECK(content(hud, "ibar_guns").cells.size() == 7);
   CHECK(content(hud, "ibar_guns").cells[2].image == &a.eternity_gun[0]);
-  CHECK(content(hud, "sbar_armour_icon").image == &a.armour[1]);
+  CHECK(content(hud, "sbar_armor_icon").image == &a.armour[1]);
   CHECK(content(hud, "sbar_ammo_icon").image == &a.eternity_ammo[0]);
   CHECK(content(hud, "sbar_ammo").value == "7" && content(hud, "sbar_ammo").alt);
   const auto& items = content(hud, "ibar_items").cells;

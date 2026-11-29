@@ -138,18 +138,18 @@ only with Shooter's Edge's own content (`client/classic_pictures.hpp`'s `hud_art
 
 `hud/crosshair.hpp` is any game's crosshair as the player sets it: `crosshair` (0 none, 1 the
 game's own mark, 2..7 marks painted in code: a dot, a cross, a cross open at the middle, a ring, a
-ring and a dot, an X), `crosshaircolor` (empty the mark's own colours, one number a colour of the
-game's palette, or "R G B"), `crosshairsize` and `crosshairalpha`. A game registers the cvars over
+ring and a dot, an X), `crosshair_color` (empty the mark's own colours, one number a colour of the
+game's palette, or "R G B"), `crosshair_size` and `crosshair_alpha`. A game registers the cvars over
 its `CrosshairSettings` (`add_crosshair_cvars`), and the values the settings hold at that call are
 the cvars' defaults, so each game keeps its own. `crosshair_picture` turns the settings, the game's
 own mark and its palette into a `Picture` any screen draws: Shooter's Edge's HUD element
 (`hud/crosshair.hpp` in the game) and Quake II's status screen (`client/q2_bar.hpp`) both go
-through it. `cl_crossx` and `cl_crossy` move it from the middle, right and down, in the HUD's art
+through it. `crosshair_x` and `crosshair_y` move it from the middle, right and down, in the HUD's art
 pixels (a picture element's `Content::shift_x` and `shift_y`, which any element may take); a game
 may shade it by its own shares of red, green and blue or colour it by the player's health
 (`crosshair_health`: Quake II's `ch_red`, `ch_green`, `ch_blue` and `ch_health`).
-`crosshairimage <name>` draws a picture of the player's own in place of every mark, at its own
-pixels (one art pixel each) times `crosshairsize`, tinted and faded alike, even under `crosshair 0`.
+`crosshair_image <name>` draws a picture of the player's own in place of every mark, at its own
+pixels (one art pixel each) times `crosshair_size`, tinted and faded alike, even under `crosshair 0`.
 The game reads it by name (`CrosshairSettings::read_image`; Shooter's Edge's
 `client/picture_files.hpp`: `crosshairs/<name>` as a TGA, PNG, JPEG or PCX), once each time the
 name changes; a name that does not read leaves the mark, with one line on the console.
@@ -157,13 +157,13 @@ name changes; a name that does not read leaves the mark, with one line on the co
 ### The corner readouts
 
 `hud/frame_graph.hpp` draws the frame rate (`scr_showfps`) in the top-right corner, and
-`hud/corner_readouts.hpp` stacks any game's readouts under it: `show_speed` (1 the speed over the
+`hud/corner_readouts.hpp` stacks any game's readouts under it: `scr_showspeed` (1 the speed over the
 ground, 2 the whole speed) and `scr_clock` (1 the time of day, 2 the game's time). The game fills a
 `Readings` each frame (its player's speed in its units a second, the clock); `add_readout_cvars`
 takes the `ReadoutSettings` it is handed as the defaults, as the crosshair's do.
 
 Under them, in a game joined on a server, `hud/net_graph.hpp` draws the **net graph**
-(`r_netgraph 1`, registered with the readouts): one bar for each of the last 64 packets from the
+(`scr_netgraph 1`, registered with the readouts): one bar for each of the last 64 packets from the
 server, newest on the right. A bar's height is the round trip the client had measured when the
 packet came, with 300 ms at the top. A red bar to the top marks a packet that never came, a yellow
 one a packet that named a frame the client no longer held, and a short grey one a packet that came
@@ -175,8 +175,8 @@ client records each packet into a `NetHistory` as it reads it (`net_arrived`, `n
 Along the bottom of the screen, `hud/bottom_graph.hpp` draws a **development graph**: one column a
 sample in its own colour across the whole width, newest at the right, a column `value x scale +
 shift` units of the game's 2D screen tall, held to the graph's height. A game feeds it and owns
-its settings: Quake II's `timegraph` feeds each frame's time (a unit a millisecond), `debuggraph`
-draws it whatever feeds it, and `graphheight`, `graphscale` and `graphshift` size it.
+its settings: Quake II's `scr_timegraph` feeds each frame's time (a unit a millisecond), `scr_debuggraph`
+draws it whatever feeds it, and `scr_debuggraph_height`, `scr_debuggraph_scale` and `scr_debuggraph_shift` size it.
 
 ## Skins: the player's and the game's own textures
 

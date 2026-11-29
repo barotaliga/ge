@@ -74,6 +74,11 @@ struct EpisodeOptions {
   // (`beside`) the helpers leave what heals to him when he needs it more (party.hpp
   // `party_leave_items`); off: they take it as a bot alone does (the lab's before)
   bool share_heals = true;
+  // A helper stranded far from everyone asks for a new start (party_stranded); false: as before.
+  bool unstick = true;
+  // Every bot in the water waits clear of a lift parked over the node it swims to (the pilot's
+  // `swim_waits`); false: it swims on into the lift as before (the lab's before).
+  bool swim_waits = true;
   sb::AimSkill leader = sb::AimSkill::expert;
   int skill = 1;  // the campaign's `skill`
   uint32_t seed = 1;
@@ -140,6 +145,7 @@ struct EpisodeMap {
   // left an item to him.
   double helper_heal_needed = 0, helper_armour_needed = 0, leader_healed = 0;
   int64_t helper_left_items = 0;
+  int64_t helper_strand_kills = 0;  // new starts a stranded helper asked for (party_stranded)
   int leader_deaths = 0, mate_deaths = 0;
   // God mode's crushes: a crusher pinned him (it never kills a god, nor lets go) and he was put
   // back where he stood free before, as a person crushed there plays on (`kCrushed_s`).

@@ -170,10 +170,16 @@ struct DecalAt {
   double now_s = 0;
   uint32_t variant = 0;
   DecalKind kind = DecalKind::scorch;
+  // A BLAST'S MARK (`blast`): every face within half the size of the blast's `centre` that looks at
+  // it takes the mark, each pressed along its own normal round the point of it nearest the centre
+  // and fainter the further the face lies from it: a wall and the side of the stair beside the
+  // blast both soot, the stair's fronts turned from it none. `normal` stays the struck surface's.
+  bool blast = false;
   // A long mark: `length_m` along `along` (the surface's own direction is taken from it; zero:
   // `spin_rad` turns it), `size_m` across. 0: square.
   double length_m = 0;
   Vec3 along{0, 0, 0};
+  Vec3 centre{0, 0, 0};  // a blast's (`blast`)
   // Pressed again in place: slot `slot` is taken when it still holds the decal placed as
   // `serial` (a melt grown larger in its own slot), else a slot as any new decal's.
   int slot = -1;

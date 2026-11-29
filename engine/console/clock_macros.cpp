@@ -64,14 +64,14 @@ void add_clock_macros(Console& con, Clock clock) {
   auto time = std::make_shared<std::string>();
   con.keep(date);
   con.keep(time);
-  con.cvars().bind({.name = "com_date_format",
+  con.cvars().bind({.name = "con_dateformat",
                     .fallback = "%Y-%m-%d",
                     .flags = kArchive,
                     .help = "How $com_date writes today's date.",
                     .kind = CvarKind::text,
                     .values = "the date letters: %Y year, %m month, %d day, %a %b names, ..."},
                    date.get());
-  con.cvars().bind({.name = "com_time_format",
+  con.cvars().bind({.name = "con_timeformat",
                     .fallback = "%H:%M",
                     .flags = kArchive,
                     .help = "How $com_time writes the time of day.",

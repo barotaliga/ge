@@ -1,7 +1,7 @@
 // The speed and the clock in a corner (corner_readouts.hpp).
 //
 // ge:summary The corner readouts' cvars, words and plates
-// ge:keywords show_speed scr_clock corner-readouts
+// ge:keywords scr_showspeed scr_clock corner-readouts
 // ge:skill ui
 // ge:test tests/hud_corner_readouts_test.cpp
 #include "hud/corner_readouts.hpp"
@@ -17,7 +17,7 @@ namespace gc = ge::console;
 
 void add_readout_cvars(gc::Cvars& cvars, ReadoutSettings& s) {
   const std::string speed = std::to_string(s.speed), clock = std::to_string(s.clock);
-  cvars.bind({.name = "show_speed",
+  cvars.bind({.name = "scr_showspeed",
               .fallback = speed,
               .flags = gc::kArchive,
               .help = "Whether your speed is shown in a corner.",
@@ -36,7 +36,7 @@ void add_readout_cvars(gc::Cvars& cvars, ReadoutSettings& s) {
               .max = 2,
               .values = "0: off; 1: the time of day; 2: the game's time"},
              &s.clock);
-  cvars.bind({.name = "r_netgraph",
+  cvars.bind({.name = "scr_netgraph",
               .fallback = std::to_string(s.net),
               .flags = gc::kArchive,
               .help = "Whether a graph of the packets from the server is shown in a corner.",

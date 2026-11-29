@@ -3,7 +3,8 @@
 // net/qw_weapon.hpp, Quake II's in net/q2_weapon.hpp), so a shot is drawn and heard when the
 // button goes down. The rules are the game's; what is decided here is the same in every game:
 //
-// - THE SHOWN COMMAND (`weapon_shown_command`): the one `cl_predict_buffer` + 1 before the next to
+// - THE SHOWN COMMAND (`weapon_shown_command`): the one `cl_predict_weapon_buffer` + 1 before the
+// next to
 //   make (1: the second newest), never past the newest, never before the second after the last
 //   one the server answered. The weapon drawn, its frame and the ammunition are the prediction's
 //   at that command; each pass rebuilds them from the server's state, so the server corrects a
@@ -13,7 +14,8 @@
 //   same kind within `gap` of game time of the last is the same shot. One a correction moves back
 //   onto a command already shown plays then, unless one of its kind was played beside it
 //   (`weapon_played_near`).
-// - WHICH SOUNDS THE PREDICTION PLAYS (`weapon_sound_plays`, `cl_predict_weaponsound`): 0 none (the
+// - WHICH SOUNDS THE PREDICTION PLAYS (`weapon_sound_plays`, `cl_predict_weapon_sound`): 0 none
+// (the
 //   server's are heard), 1 every one; above 1 its bits name the weapons left to the server, bit
 //   2^n the weapon on key n (QuakeWorld: 2 the axe .. 256 the lightning gun; Quake II: 2 the
 //   blaster .. 512 the railgun, 1024 the BFG10K).
@@ -29,8 +31,8 @@
 //
 // ge:summary The held weapon predicted, the part every game shares: the shown command, a shot
 // ge:summary played once, the server's copies matched, the sound mask by weapon key, the hand fired
-// ge:keywords weapon-prediction shown-command cl_predict_buffer cl_predict_weaponsound
-// ge:keywords cl_nopred_weapon same-shot played_to own_shots weapon-key sound-mask
+// ge:keywords weapon-prediction shown-command cl_predict_weapon_buffer cl_predict_weapon_sound
+// ge:keywords cl_predict_weapon same-shot played_to own_shots weapon-key sound-mask
 // ge:keywords server-copies late-fill
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q2_weapon_test.cpp
@@ -43,14 +45,14 @@
 namespace shooters_edge::net {
 
 // The shown command: `next` is the next command to make (not yet made), `answered` the newest the
-// server has answered; `buffer` the commands held back (`cl_predict_buffer`).
+// server has answered; `buffer` the commands held back (`cl_predict_weapon_buffer`).
 inline uint32_t weapon_shown_command(uint32_t answered, uint32_t next, int buffer) {
   uint32_t shown = next - 1 - static_cast<uint32_t>(buffer > 0 ? buffer : 0);
   if (static_cast<int32_t>(shown - (answered + 2)) < 0) shown = next - 1;
   return shown;
 }
 
-// Whether the prediction plays a sound of the weapon on key `key` under `cl_predict_weaponsound`
+// Whether the prediction plays a sound of the weapon on key `key` under `cl_predict_weapon_sound`
 // `mask` (above).
 inline bool weapon_sound_plays(int mask, int key) {
   return mask == 1 || (mask > 1 && (mask & (1 << key)) == 0);

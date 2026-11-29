@@ -1,7 +1,7 @@
 // A TIMEOUT IN THE MATCH: a player calls one (`timeout`), the game stops for everyone for
-// `length_s` (`sv_timeoutlength`), and play resumes after a short count (`resume_s`,
-// `sv_timeoutresume`), or sooner when the side that called it says `timein`. Each SIDE (a team in a
-// team game, else the player himself) has `per_side` (`sv_timeouts`) for the map. The same for
+// `length_s` (`sv_pauses_length`), and play resumes after a short count (`resume_s`,
+// `sv_pauses_resume`), or sooner when the side that called it says `timein`. Each SIDE (a team in a
+// team game, else the player himself) has `per_side` (`sv_pauses`) for the map. The same for
 // every game on the engine (docs/servers.md § Timeouts); the game says who the caller is and
 // whether its match is on, and stops and starts its world as `timeout_paused` says.
 //
@@ -17,8 +17,8 @@
 // A pure function of the acts in order on the clock given: no wall clock, no randomness.
 //
 // ge:summary Timeouts in a match: called by a side, the game paused, resumed after a count
-// ge:keywords timeout timein pause match-pause break sv_timeouts sv_timeoutlength
-// ge:keywords sv_timeoutresume timeout_command timeout_tick timeout_paused per-side
+// ge:keywords timeout timein pause match-pause break sv_pauses sv_pauses_length
+// ge:keywords sv_pauses_resume timeout_command timeout_tick timeout_paused per-side
 // ge:skill net
 // ge:test tests/server_timeout_test.cpp
 #pragma once
@@ -32,9 +32,9 @@
 namespace ge::server {
 
 struct TimeoutSettings {
-  int per_side = 1;      // sv_timeouts: timeouts each side may call a map (0: none)
-  double length_s = 60;  // sv_timeoutlength: how long one stops the game, s
-  double resume_s = 5;   // sv_timeoutresume: the count from its end back to play, s
+  int per_side = 1;      // sv_pauses: timeouts each side may call a map (0: none)
+  double length_s = 60;  // sv_pauses_length: how long one stops the game, s
+  double resume_s = 5;   // sv_pauses_resume: the count from its end back to play, s
 };
 
 enum class TimeoutPhase : uint8_t { none, out, resuming };

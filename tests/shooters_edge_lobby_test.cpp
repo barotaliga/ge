@@ -340,7 +340,7 @@ TEST(the_lobby_words_are_console_commands) {
   ge::console::Console con;
   cl::Listen l;
   cl::add_lobby_commands(con, l);
-  CHECK(l.opt.lobby);  // sv_lobby's fallback
+  CHECK(!l.opt.lobby);  // sv_lobby's fallback: the match starts with the map
   con.run_now("sv_countdown 7");
   CHECK(l.opt.lobby_settings.countdown_s == 7);
   con.run_now("ready");  // no lobby yet: said so, not an unknown command

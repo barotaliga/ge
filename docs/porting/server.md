@@ -13,7 +13,7 @@ what clients send. The design is `docs/servers.md`; this page places a game's pi
 | Engine | `engine/server/config.hpp` | `server.cfg` in layers (base, each mod's, a profile, the command line), `--explain` |
 | Engine | `engine/server/rate.hpp` | `sv_minrate`, `sv_maxrate`: a client's send rate held, the player told |
 | Engine | `engine/server/admission.hpp` | `sv_iplimit` and VIP slots (`sv_vipslots`, `sv_vippassword`) |
-| Engine | `engine/server/idle.hpp`, `names.hpp`, `skew.hpp` | Idle seats dropped (`sv_idletime`), renames limited (`sv_namelimit`, `sv_shownames`), clocks running fast (`sv_speedwarn`, `sv_speedkick`) |
+| Engine | `engine/server/idle.hpp`, `names.hpp`, `skew.hpp` | Idle seats dropped (`sv_idlekick_time`), renames limited (`sv_namelimit`, `sv_shownames`), clocks running fast (`sv_speedcheck_warn`, `sv_speedcheck_kick`) |
 | Engine | `engine/server/admin.hpp`, `bans.hpp`, `guards.hpp`, `chat.hpp`, `feature.hpp` | Status, kick, bans in a file, rcon, the log; the chat flood rule; the chat route with spectators; the feature seam |
 | Engine | `engine/server/operator.hpp` | The operator's words any endpoint mounts: a player picked by slot, name or a part of it (`sv_partialnames`), a line's raw rest (`stuff`, `stuffall`, `printall`), the connect and begin stuff lists |
 | Classic | `plugins/classic/protocol/info.hpp`, `masters.hpp` | The strict user info rule (`info_strict`); the masters and `listmasters` |
@@ -47,7 +47,7 @@ within what that game's client reads. The menu page is the shell's and needs not
 | The endpoint | `net/qw_server.hpp`, its own settings `net/qw_endpoint_cfg.hpp` | `net/q2_net_server.hpp` | its own |
 | Admin words | `net/qw_admin.hpp` | `net/q2_admin.hpp`: the modern server's `status` and its letters, kick, kickban, dumpuser, stuff, stuffcvar, printall, killserver, pickclient; `dumpents` and `listmasters` in `net/q2_game.cpp` | its own, over `engine/server/operator.hpp` |
 | A player's queries | (the mod's) | `info`, `sinfo`, `lag`, `packetdup`, `stopdl`, `nogamedata` in `net/q2_net_server.cpp` | its own |
-| The multiview recorder | (none) | `mvdrecord`, `mvdstop`, the relay stream over TCP on the game port (`sv_mvd_enable 2`), `addgtvhost` and `addgtvban` (`net/q2_mvd_server.hpp`); frames from the rules (`server/q2_mvd2_live.hpp`) | its own |
+| The multiview recorder | (none) | `mvdrecord`, `mvdstop`, the relay stream over TCP on the game port (`sv_mvd 2`), `addgtvhost` and `addgtvban` (`net/q2_mvd_server.hpp`); frames from the rules (`server/q2_mvd2_live.hpp`) | its own |
 | The multiview relay | (none) | `mvdconnect`, `mvdplay` and the channel words, the Waiting Room, a view per viewer forked off the channel's reader, the viewers' words and chat (`net/q2_mvd_relay.hpp`) | its own; the TV face (`net/q2_tv_face.hpp`) serves each view |
 | Later protocols | (none) | 35 and 36: the connect's tail (`sv_maxmsglen`), the newer channel, the packed frame, the streamed and compressed signon, batched moves, the client's settings (`net/q2_net_ext.hpp`, `server/q2_wire_ext.cpp`) | its own |
 | Connect checks | the endpoint's | the strict user info, a name to show, the name cut to 15, the version probe, the forced reconnect (`sv_forcereconnect`) | its own |
@@ -167,7 +167,7 @@ Every dedicated server can write its traffic as text (`engine/net/packet_log.hpp
 `net_log_name`, `net_log_flush`; a transport's `log`, beside its capture and tap). A game's
 recoverable error (`ServerGame::drop_error`, Quake II's hosted library calling its error) drops
 every player with `Server crashed:` and leaves the server idle until the next map; with
-`com_fatal_error` the process ends with a failure instead, for its supervisor to start again.
+`sv_fatalerror` the process ends with a failure instead, for its supervisor to start again.
 `fs_autoexec` 0 makes a mod switch change the folders alone.
 
 Quake II's frame is cut by the areas as well as the sets (`server/q2_wire.hpp`'s cut): an entity
@@ -181,7 +181,7 @@ entity as it moves. The frame is sized to the room the packet has after the reli
 carries (`channel_unreliable_room`), so a long reliable message costs a frame its last entities,
 effects and sounds rather than the whole frame.
 
-A dedicated server listens on IPv6 as well with `net_enable_ipv6` 2: a second socket on `net_ip6`
+A dedicated server listens on IPv6 as well with `net_ipv6` 2: a second socket on `net_ip6`
 and the same port, IPv6 only, read and written through the one transport (`open_udp6_beside`,
 `open_ipv6`); when it cannot be had the server says why and runs on IPv4. A Quake II client of
 protocol 36 at minor 1021 or later with zlib gets a file stored deflated in a `.pkz` as the stream
@@ -212,12 +212,12 @@ to rank against.
 Quake II's downloads (`net/q2_net_download.cpp`, facts in `porting/shooters-edge/
 q2-downloads-facts.md` and `q2-downloads-pace.md`) make the asked name plain first (slashes, `.` and `..`), then offer each
 kind by its own setting (`sv_download_textures` for textures and skies, `sv_download_pics`,
-`sv_download_others` off by default), refuse a file past `sv_max_download_size`, tell a resume past
+`sv_download_others` off by default), refuse a file past `sv_download_maxsize`, tell a resume past
 the end that the file size differs, and send a downloading client reliable data alone. Each piece
 fills the packet less its 4 bytes (1386 on 1390), one for each `nextdl`, the next held for the last
 packet's bytes over the rate; the piece rule is the classic layer's (`plugins/classic/protocol/
 download_pace.hpp`), shared with Quake's server, which keeps its own pieces of the rate over 25. The connect
-answer names `sv_downloadserver`'s web copy and the map. A long rcon answer comes in packets of
+answer names `sv_download_server`'s web copy and the map. A long rcon answer comes in packets of
 1384 bytes, whole lines where they fit; a wrong password is noted without the guess.
 
 A hosted game library with the extended interface (`server/q2_native.cpp`, the calls in
@@ -230,8 +230,8 @@ clearing, and at version 3 what each client sees of each entity, through `Q2Raw:
 client's frame is written. `sv_features` offers what our server honours (proper in-use, every
 disconnect, enhanced saves, the extra user info, IPv6 addresses, the index lists' overflow); the
 client number, the recorder's dummy (the recorder records our rules only), a variable frame rate
-and the protocol extensions are not offered. The dedicated terminal prints `console_prefix` before each line; a relay tells a channel a
-viewer's new name and leaving, and with `mvd_filter_version` hides the version trigger in the
+and the protocol extensions are not offered. The dedicated terminal prints `con_prefix` before each line; a relay tells a channel a
+viewer's new name and leaving, and with `tv_filterversion` hides the version trigger in the
 players' chat.
 
 What exists only in the reference's debug builds (`fs_stats`, `sv_debug`, `sv_pad_packets`,
@@ -256,8 +256,8 @@ lists. Its own spectator `[MVDSPEC]` (`net/q2_mvd_dummy.hpp`) is a slot the endp
 out of `status` and the browser's count; it runs a command buffer each 10 Hz frame before the
 recorder's block, and the capture (`server/q2_mvd2_live.cpp`) names it the observer, keeps its
 layouts and prints alone and tells its scoreboard's state back. A relay (below) treats it as no one
-to chase, copies `mvd_stats_hack`'s stats from it and takes it frozen as the intermission
-(`mvd_freeze_hack`), through the converter's `touch_observer`.
+to chase, copies `tv_statshack`'s stats from it and takes it frozen as the intermission
+(`tv_freezehack`), through the converter's `touch_observer`.
 
 A movie or picture between maps (`.cin`, `.pcx` in a level string) is a level of its own on the
 network (`net/q2_game.cpp`'s shows): the rules wait on the map that follows while the endpoint's
@@ -271,9 +271,9 @@ serves each channel to stock clients. A channel keeps one reader of the stream; 
 the player it chases is that reader forked (`client/demo_convert.hpp`'s `convert_fork`) and served
 by its own TV face, so a new target is a fresh signon (the client reconnects, as at a level
 change). The views are frozen moves with no prediction and the attract loop off, so viewers type
-their words. `mvd_stats_score` chooses the frags a viewer's status bar shows (none, the channel's
+their words. `tv_statsscore` chooses the frags a viewer's status bar shows (none, the channel's
 number, the followed player's). Not taken yet: free flight, the dummy's stats and intermission
-rewrites, `mvd_filter_version`.
+rewrites, `tv_filterversion`.
 
 ## Labs and tests
 

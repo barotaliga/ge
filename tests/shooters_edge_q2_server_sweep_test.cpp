@@ -5,7 +5,7 @@
 // whose user info grows past the limit with the address added is refused in so many words.
 //
 // ge:summary Tests: Quake II server rows checked end to end against joined clients
-// ge:keywords test q2 server stopdl rename-log time-skew sv_speedkick oversize-userinfo
+// ge:keywords test q2 server stopdl rename-log time-skew sv_speedcheck_kick oversize-userinfo
 // ge:skill net shooter testing
 #include <memory>
 #include <string>

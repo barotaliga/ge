@@ -282,14 +282,14 @@ TEST(a_host_takes_the_lines_no_command_names) {
 
 TEST(cfg_save_keeps_the_players_value_under_a_meta) {
   Console c;
-  c.cvars().add({.name = "cl_fov", .fallback = "90", .flags = kArchive, .min = 10, .max = 140});
-  c.execute("cl_fov 100; meta cl_comp 1 \"cl_fov 120\"; cl_comp 1");
-  CHECK(c.cvars().find("cl_fov")->value == "100");  // the player's own stands
-  c.execute("cl_comp 0; reset cl_fov");
-  c.cvars().find("cl_fov")->explicit_set = false;  // as a fresh start would have it
+  c.cvars().add({.name = "fov", .fallback = "90", .flags = kArchive, .min = 10, .max = 140});
+  c.execute("fov 100; meta cl_comp 1 \"fov 120\"; cl_comp 1");
+  CHECK(c.cvars().find("fov")->value == "100");  // the player's own stands
+  c.execute("cl_comp 0; reset fov");
+  c.cvars().find("fov")->explicit_set = false;  // as a fresh start would have it
   c.execute("cl_comp 1");
-  CHECK(c.cvars().find("cl_fov")->value == "120");
-  CHECK_MSG(c.save_text().find("seta cl_fov \"90\"\n") != std::string::npos, c.save_text());
+  CHECK(c.cvars().find("fov")->value == "120");
+  CHECK_MSG(c.save_text().find("\nfov \"90\"\n") != std::string::npos, c.save_text());
 }
 
 TEST(a_tap_sees_every_line_printed_and_the_sink_still_gets_it) {

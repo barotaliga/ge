@@ -1,4 +1,4 @@
-// A PLAYER LEFT IDLE IS DROPPED (`sv_idletime`), the same rule for every game's server
+// A PLAYER LEFT IDLE IS DROPPED (`sv_idlekick_time`), the same rule for every game's server
 // (docs/servers.md § The settings): a seat whose player has done nothing for that many seconds is
 // freed, so a full server does not keep slots for players who walked away.
 //
@@ -14,8 +14,8 @@
 // The rule is `kIdleRules` (an endpoint's, read when the server starts); 0 (the default) never
 // drops. (The engine's `sv_idlekick` is the lobby's other rule: the unready's time.)
 //
-// ge:summary sv_idletime: a seat with no buttons, move or chat for that long is dropped
-// ge:keywords sv_idletime idle idling idle-drop afk inactivity idle_start idle_move idle_chat
+// ge:summary sv_idlekick_time: a seat with no buttons, move or chat for that long is dropped
+// ge:keywords sv_idlekick_time idle idling idle-drop afk inactivity idle_start idle_move idle_chat
 // ge:keywords idle_over
 // ge:skill net
 // ge:test tests/server_idle_test.cpp
@@ -28,7 +28,7 @@
 namespace ge::server {
 
 inline constexpr GameRule kIdleRules[] = {
-    {"sv_idletime", "The seconds a player may do nothing before being dropped.", nullptr,
+    {"sv_idlekick_time", "The seconds a player may do nothing before being dropped.", nullptr,
      "0: never (the default); N: that many seconds with no button, move or chat"},
 };
 

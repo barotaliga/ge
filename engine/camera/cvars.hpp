@@ -1,20 +1,20 @@
 // THE CAMERA'S CVARS: every camera setting a player turns, registered on a console (engine/console)
 // with a game's own defaults and its WORLD UNIT, and applied to a camera stack once a frame.
 //
-//   cl_fov                         deg   the first-person lens, horizontal at 4:3 (0: the rows')
-//   cl_viewheight                  wu    the eyes over the body, first person (0: the rows')
-//   cl_bob cl_bobcycle cl_bobup    share, s, share   the stride's height a unit of speed, its
+//   fov                         deg   the first-person lens, horizontal at 4:3 (0: the rows')
+//   v_eyeheight                  wu    the eyes over the body, first person (0: the rows')
+//   v_bob v_bob_cycle v_bob_up    share, s, share   the stride's height a unit of speed, its
 //                                        period, its rising share
-//   cl_rollangle cl_rollspeed      deg, wu/s   the strafe roll and the sideways speed reaching it
+//   v_rollangle v_rollspeed      deg, wu/s   the strafe roll and the sideways speed reaching it
 //   v_kicktime v_kickpitch v_kickroll   s, deg, deg   the view punch of a hit
 //   v_idlescale                    deg   the idle sway at its most (0 off)
-//   cl_landdip                     share of the rows' landing dip
+//   v_landdip                     share of the rows' landing dip
 //   cl_camera                      name  the rung (the game's ladder); only when a game asks
-//   cl_chasedist cl_chaseheight    wu    the chase boom's arm (0: the rows')
-//   cl_fovspeed                    0..1  how much a boom's lens widens with speed
-//   cl_camblend                    share every transition's length; 0 cuts
-//   cl_motion                      0..1  comfort: every motion the player did not command
-//   cl_shake                       0..1  the shakes alone
+//   cam_chase_dist cam_chase_up    wu    the chase boom's arm (0: the rows')
+//   fov_speed                    0..1  how much a boom's lens widens with speed
+//   cam_blend                    share every transition's length; 0 cuts
+//   v_motion                      0..1  comfort: every motion the player did not command
+//   v_shake                       0..1  the shakes alone
 //
 // The cvars are BOUND to a `CameraCvars` in their own units, so a set (a cfg, the console, the
 // command line) writes a field and the camera never looks a name up. `apply_camera_cvars` turns
@@ -23,9 +23,9 @@
 // `chase`. A length or a lens of 0 leaves the row's own, so a game's ladder stands as it was cut
 // until a player turns it. `cl_camera` changes the rung by the edit the game names when it moves.
 //
-// ge:summary The camera's cvars: cl_fov, cl_bob, v_kick, cl_chase, cl_motion; units and defaults
-// ge:keywords camera cvars cvar settings cfg cl_fov cl_viewheight cl_bob cl_rollangle v_kickpitch
-// ge:keywords cl_camera cl_chasedist cl_fovspeed cl_camblend cl_motion cl_shake comfort world-unit
+// ge:summary The camera's cvars: fov, v_bob, v_kick, cl_chase, v_motion; units and defaults
+// ge:keywords camera cvars cvar settings cfg fov v_eyeheight v_bob v_rollangle v_kickpitch
+// ge:keywords cl_camera cam_chase_dist fov_speed cam_blend v_motion v_shake comfort world-unit
 // ge:keywords add_camera_cvars apply_camera_cvars apply_first_person_cvars camera-cvars
 // ge:keywords camera-defaults
 // ge:skill camera console

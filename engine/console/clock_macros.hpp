@@ -1,5 +1,5 @@
 // THE CLOCK'S MACROS: `$com_date` and `$com_time` (today's date and the time of day by
-// `com_date_format`, default `%Y-%m-%d`, and `com_time_format`, default `%H:%M`, the C library's
+// `con_dateformat`, default `%Y-%m-%d`, and `con_timeformat`, default `%H:%M`, the C library's
 // date letters), `$com_uptime` (how long the program has run: `MM.SS` under an hour, `H:MM.SS`
 // under a day, else `D+H:MM.SS`), `$com_uptime_long` (the same in words: "1 day, 2 hours, 5 secs",
 // each part only when not zero, "0 secs" at zero), `$random` (a digit 0..9), and the older
@@ -9,7 +9,7 @@
 // its uptime becomes the console's clock, the one `sleep` counts on (console.hpp).
 //
 // ge:summary The clock's macros: $com_date, $com_time, $com_uptime, $com_uptime_long, $random
-// ge:keywords macros com_date com_time com_date_format com_time_format com_uptime uptime
+// ge:keywords macros com_date com_time con_dateformat con_timeformat com_uptime uptime
 // ge:keywords com_uptime_long random clock time-of-day level_clock tenths_clock
 // ge:skill console
 // ge:test tests/console_more_test.cpp

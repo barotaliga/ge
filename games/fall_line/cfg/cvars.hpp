@@ -14,14 +14,14 @@
 //   r_contrast r_saturation r_temperature r_tint r_gamma
 //                                       the lens, the film and the grade's knobs (A, latched)
 //   cl_view                             the camera: a rung or a still view (A)
-//   cl_chasedist cl_chaseheight cl_fovspeed cl_camblend cl_motion cl_shake, and the first
-//   person's (cl_fov cl_viewheight cl_bob* cl_roll* v_kick* v_idlescale cl_landdip, read by no
+//   cam_chase_dist cam_chase_up fov_speed cam_blend v_motion v_shake, and the first
+//   person's (fov v_eyeheight v_bob* cl_roll* v_kick* v_idlescale v_landdip, read by no
 //   rung of Fall Line's)                 the camera's settings (engine/camera/cvars.hpp, A)
 //   volume s_wind s_effects s_mute s_thunder
 //                                       the sound's faders, and the storm's thunder heard (A)
 //   scr_format scr_quality scr_chroma   F12's screenshots (engine/capture/screenshot.hpp, A)
 //   sv_seed sv_hour                     the run's map and hour (the server's, server info)
-//   sv_weather sv_snowfall sv_snowline sv_fog sv_wind sv_winddir sv_cover sv_clouddensity
+//   sv_weather sv_snowfall sv_snowline sv_fog sv_wind sv_wind_dir sv_cover sv_clouddensity
 //   sv_skyrate sv_cloudheight sv_cloudthickness sv_cloudspeed sv_storm
 //                                       the sky over the run, picked by hand, and how fast its
 //                                       hour runs (the server's, server info; sim/sky.hpp)
@@ -36,9 +36,9 @@
 // ge:summary Fall Line's cvars: the window, the picture, the camera, the sound, the map, the hunt
 // ge:keywords fall-line cvars settings cfg vid_width r_taa r_bloom r_shadowsize cl_view volume
 // ge:keywords s_mute sv_seed sv_hour add_cvars register_cvars sv_weather sv_snowfall sv_fog
-// ge:keywords sv_wind sv_winddir sv_cover sv_clouddensity sv_skyrate r_clouds
+// ge:keywords sv_wind sv_wind_dir sv_cover sv_clouddensity sv_skyrate r_clouds
 // ge:keywords r_lights r_light_shadows lamps
-// ge:keywords sv_cloudthickness sv_skytype sky-type sky-knobs cl_chasedist cl_motion r_precip
+// ge:keywords sv_cloudthickness sv_skytype sky-type sky-knobs cam_chase_dist v_motion r_precip
 // ge:keywords r_precip_density r_splashes r_wet sv_snowline rain sv_cloudheight sv_cloudspeed
 // ge:keywords sv_storm r_lightning s_thunder thunderstorm
 // ge:keywords r_sunsize r_moonsize disc-size

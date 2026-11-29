@@ -1,7 +1,7 @@
 // The net graph (net_graph.hpp).
 //
 // ge:summary The net graph's record of packets, its words and its bars
-// ge:keywords net_arrived net_lost draw_net_graph r_netgraph
+// ge:keywords net_arrived net_lost draw_net_graph scr_netgraph
 // ge:skill ui
 // ge:test tests/hud_net_graph_test.cpp
 #include "hud/net_graph.hpp"

@@ -323,7 +323,7 @@ void run(gl::Lab& lab) {
   lc.marks.push_back({t - t0, "key 1"});
   step(1, false, 30);
   record("key1", "key 1: the launchers' group opens, the rocket launcher taken",
-         "Key 1 picks the best ready weapon of its group (cl_weapongroup1 empty: the game's own, "
+         "Key 1 picks the best ready weapon of its group (cl_weapongroups_1 empty: the game's own, "
          "\"7 6\"): the rocket launcher, lit and framed, the grenade launcher under it.",
          "two launchers stacked on the right edge, the upper one framed");
   lc.marks.push_back({t - t0, "key 1 again"});
@@ -406,7 +406,7 @@ const gl::LabSpec kSpec{
      {"game", "", "a game folder of packs (private pictures); empty: the fixture halls"},
      {"map", "start", "with --game: the map's name"},
      {"hudcvars", "", "the HUD's cvars (hud_style modern, say)"},
-     {"groups", "", "the weapon groups' cvars (cl_weapongroup1 \"6 7\", say)"}},
+     {"groups", "", "the weapon groups' cvars (cl_weapongroups_1 \"6 7\", say)"}},
     "--size=240,135",
     run,
 };

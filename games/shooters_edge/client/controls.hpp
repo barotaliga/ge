@@ -33,7 +33,7 @@
 // ge:keywords lookstrafe attack2
 // ge:keywords buttons binds default_binds forward attack speed strafe impulse key_moves
 // ge:keywords movedown moveup swim-down
-// ge:keywords in_mouse_release mouse-capture
+// ge:keywords m_release mouse-capture
 // ge:skill input shooter
 // ge:test tests/shooters_edge_listen_test.cpp
 #pragma once

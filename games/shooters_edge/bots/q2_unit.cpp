@@ -133,6 +133,7 @@ bool enter(OnMap& m, const sv::RulesRunner& r, const sv::MapSpec& map, const Uni
     f.wet = &nav.wet;
     f.dry_pockets = false;                    // the way through leaves a pocket by its doors
     f.bot.pilot.pilot.set.under_plat = true;  // a raised lift is waited for out from under it
+    f.bot.pilot.pilot.set.swim_waits = opt.swim_waits;  // a parked lift waited for in the water
     // The way through keeps its own doors and buttons (way_through.hpp), not `locked`'s.
     f.features.set(sb::Feature::locked, false);
     f.features.set(sb::Feature::pressface, true);  // a button set in a wall, from its face
@@ -322,6 +323,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
     int64_t helper_near = 0, helper_counted = 0;
     std::vector<sb::PartyHeld> held(static_cast<size_t>(n)), held_after = held;
     sb::PartyHealTally heals;
+    std::vector<sb::PartyStrand> strands(static_cast<size_t>(n));
     for (; frame < frames && !changed; frame++) {
       const sv::RulesCommon& s = *rules;
       const double t = s.sv.time;
@@ -391,6 +393,12 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
         if (opt.beside && k > 0 && sb::party_give_way(s, me, people.humans, b.cmds[2]))
           um.helper_gave_way++;
         if (opt.beside && k > 0 && exits_keep_off(b.f, s, me, b.cmds[2])) um.helper_exits_turned++;
+        // Stuck where nothing leads out: a new start, as a person asks for one (party.hpp).
+        if (opt.beside && opt.unstick && k > 0 &&
+            sb::party_stranded(strands[static_cast<size_t>(k)], b.f, *m.nav, s, me, t, people)) {
+          rules.client_command(k, "kill");
+          um.helper_strand_kills++;
+        }
         // A turned view is taken as sent, whatever else turned him this step: the rules let go of
         // the turn only when the command's view is the one they set (a helper at a co-op spot
         // facing back, else ever turned half round from what he sends).

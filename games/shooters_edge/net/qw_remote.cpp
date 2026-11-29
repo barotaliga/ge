@@ -263,7 +263,7 @@ sh::NetPlayer net_of(const PlayerState& p) { return client_net_player(p); }
 // Whether the level's solids are there to predict over (a level loaded, playing).
 bool can_predict(const Remote& r) {
   const QwClientEnd& c = r.end;
-  return !r.nopred && r.world != nullptr && !r.world->empty() && c.stage == ClientStage::active &&
+  return r.predict && r.world != nullptr && !r.world->empty() && c.stage == ClientStage::active &&
          c.playernum >= 0;
 }
 
@@ -295,7 +295,7 @@ bool predict_from(Remote& r, const PlayerState& own, uint32_t acked, sh::Vec3f& 
   const float* timed = remote_mover_times(r, acked, seqs, cmds, count, mover_at);
   if (full != nullptr) remote_movers_keep(r, movers, mover_at, count);
   std::vector<sh::Vec3f> others;
-  for (size_t i = 0; r.solid_players && i < st.players.size(); i++)  // cl_solid_players
+  for (size_t i = 0; r.solid_players && i < st.players.size(); i++)  // cl_predict_solid
     if (static_cast<int>(i) != c.playernum && st.players[i].present && !st.players[i].dead)
       others.push_back(st.players[i].origin);
   sh::MoveState ahead;
@@ -626,10 +626,10 @@ bool remote_connect(Remote& r, const std::string& address, const ClientConfig& c
             "example.org:27500) or localhost.";
     return false;
   }
-  // Quake II's `net_enable_ipv6` 0 keeps the client on IPv4 (unset: allowed in every game).
-  const std::string v6 = r.setting ? r.setting("net_enable_ipv6") : std::string();
+  // Quake II's `net_ipv6` 0 keeps the client on IPv4 (unset: allowed in every game).
+  const std::string v6 = r.setting ? r.setting("net_ipv6") : std::string();
   if (to.family == gn::Family::ipv6 && !v6.empty() && std::atoi(v6.c_str()) == 0) {
-    error = "IPv6 is turned off; set net_enable_ipv6 to 1 to join " + address + ".";
+    error = "IPv6 is turned off; set net_ipv6 to 1 to join " + address + ".";
     return false;
   }
   r.own_v6 = to.family == gn::Family::ipv6;
@@ -1357,6 +1357,13 @@ void remote_hands(Remote& r, const client::Moves& m, const ge::input::InputState
   }
   client::aim_turn_view(c, r.aim_turn, r.view, st.eye, at, (cmd.buttons & sh::kButtonAttack) != 0,
                         dt);
+  // A Quake II server takes a weapon by its name: the number a weapon key chose (`weapon 7 8 6`,
+  // a group, the quick weapon) goes as `use <name>`, as any Quake II server reads it.
+  if (r.q2 && cmd.impulse != 0)
+    if (const std::string use = q2_weapon_command(cmd.impulse); !use.empty()) {
+      remote_command(r, use);
+      cmd.impulse = 0;
+    }
   if (cmd.impulse == 0) cmd.impulse = r.hands.impulse;
   r.hands = cmd;
 }
@@ -1422,15 +1429,15 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     cfg.q2_instantpacket = cvar("cl_instantpacket", "1") != "0";
     // Quake II's downloads over HTTP (classic/content/web_downloads.hpp), registered while it is
     // the game.
-    cfg.web.downloads = cvar("cl_http_downloads", "1") != "0";
+    cfg.web.downloads = cvar("cl_http", "1") != "0";
     cfg.web.filelists = cvar("cl_http_filelists", "1") != "0";
-    cfg.web.max_connections = std::atoi(cvar("cl_http_max_connections", "2").c_str());
+    cfg.web.max_connections = std::atoi(cvar("cl_http_maxconnections", "2").c_str());
     cfg.web.proxy = cvar("cl_http_proxy", "");
-    cfg.web.default_url = cvar("cl_http_default_url", "");
+    cfg.web.default_url = cvar("cl_http_url", "");
     cfg.web.debug = cvar("cl_http_debug", "0") != "0";
     cfg.web.insecure = cvar("cl_http_insecure", "0") != "0";
-    cfg.web.max_rate_kb = std::atoll(cvar("cl_http_max_rate", "0").c_str());
-    cfg.web.max_size_mb = std::atoll(cvar("cl_http_max_size", "512").c_str());
+    cfg.web.max_rate_kb = std::atoll(cvar("cl_http_maxrate", "0").c_str());
+    cfg.web.max_size_mb = std::atoll(cvar("cl_http_maxsize", "512").c_str());
     cfg.rate = std::atoi(cvar("rate", "25000").c_str());  // the loaded game's default (classic)
     cfg.msg = std::atoi(cvar("msg", "1").c_str());
     cfg.noaim = cvar("noaim", "0") == "1";
@@ -1450,8 +1457,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     // cl_predict_teleport 1: the teleport foreseen, its moves made the new way from the first, so
     // the server must not turn them again: the high-lag teleport is not asked for.
     if (cvar("cl_predict_teleport", "1") != "0") cfg.ask[ExtFamily::mvd] &= ~kMvdTeleport;
-    // The lens Quake II's user info carries (`fov`): cl_fov rounded, 0 (the rig's own) its 90.
-    const double fov = std::atof(cvar("cl_fov", "0").c_str());
+    // The lens Quake II's user info carries (`fov`): fov rounded, 0 (the rig's own) its 90.
+    const double fov = std::atof(cvar("fov", "0").c_str());
     cfg.fov = fov > 0 ? static_cast<int>(std::lround(fov)) : 90;
     // Quake II's hand and gender (its layer's; gender_auto picks it from the skin's figure).
     cfg.hand = std::atoi(cvar("hand", "0").c_str());
@@ -1643,20 +1650,20 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                   });
   r.trace.print = [&con](const std::string& line) { con.print(line); };
   add_match_record_commands(con, r);  // match_*, match_save; record while joined
-  con.cvars().bind({.name = "cl_nopred",
-                    .fallback = "0",
-                    .help = "1: on a server joined, draw the player where the server last put him "
-                            "(a round trip late); 0: his own moves predicted",
+  con.cvars().bind({.name = "cl_predict",
+                    .fallback = "1",
+                    .help = "1: on a server joined, your own moves predicted; 0: drawn where the "
+                            "server last put you (a round trip late)",
                     .kind = ge::console::CvarKind::boolean},
-                   &r.nopred);
+                   &r.predict);
   // The held weapon predicted (qw_weapon.hpp).
-  con.cvars().bind({.name = "cl_nopred_weapon",
-                    .fallback = "0",
+  con.cvars().bind({.name = "cl_predict_weapon",
+                    .fallback = "1",
                     .help = "1: on a server joined, your weapon's shots, frames and ammunition "
-                            "shown as the server sends them (a round trip late); 0: predicted",
+                            "predicted; 0: shown as the server sends them (a round trip late)",
                     .kind = ge::console::CvarKind::boolean},
-                   &r.weapon.off);
-  con.cvars().bind({.name = "cl_predict_weaponsound",
+                   &r.weapon.predict);
+  con.cvars().bind({.name = "cl_predict_weapon_sound",
                     .fallback = "1",
                     .help = "0: your weapon's sounds heard from the server; 1: every one played "
                             "as you fire; above 1, the weapons left to the server, 2 to the power "
@@ -1667,7 +1674,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                     .min = 0,
                     .max = 2047},
                    &r.weapon.sound_mask);
-  con.cvars().bind({.name = "cl_predict_buffer",
+  con.cvars().bind({.name = "cl_predict_weapon_buffer",
                     .fallback = "1",
                     .help = "How many commands behind the newest your predicted weapon is shown "
                             "(0 the newest)",
@@ -1718,12 +1725,12 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                             "command to the drawn time; 0: drawn where the last frame put them",
                     .kind = ge::console::CvarKind::boolean},
                    &r.predict_players);
-  con.cvars().bind({.name = "cl_nolerp",
-                    .fallback = "0",
-                    .help = "1: on a server joined, missiles and movers drawn where the newest "
-                            "frame put them; 0: drawn between the last two frames",
+  con.cvars().bind({.name = "cl_lerp",
+                    .fallback = "1",
+                    .help = "1: on a server joined, missiles and movers drawn between the last "
+                            "two frames; 0: where the newest frame put them",
                     .kind = ge::console::CvarKind::boolean},
-                   &r.nolerp);
+                   &r.lerp);
   {  // Quake's move rate, its servers' `maxfps` lowered (qw_client.hpp)
     const ge::console::CvarLayer qw(con.cvars(), "classic");
     con.cvars().add({.name = "cl_timeout",
@@ -1735,8 +1742,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                      .max = 86400,
                      .values = "0: never; 1..86400: that many seconds (60 the default)"});
     // Downloads from a web address (classic/content/web_downloads.hpp), read at each `connect`;
-    // the server list's web lists read `cl_http_blocking_timeout` (menu/servers_page.hpp).
-    con.cvars().add({.name = "cl_http_downloads",
+    // the server list's web lists read `cl_http_timeout` (menu/servers_page.hpp).
+    con.cvars().add({.name = "cl_http",
                      .fallback = "1",
                      .flags = ge::console::kArchive,
                      .help = "Whether joining fetches files from the web address a server names.",
@@ -1749,7 +1756,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
          .help = "Whether a server's web lists of further files are fetched and followed.",
          .kind = ge::console::CvarKind::boolean,
          .values = "1: followed (the default); 0: not"});
-    con.cvars().add({.name = "cl_http_max_connections",
+    con.cvars().add({.name = "cl_http_maxconnections",
                      .fallback = "2",
                      .flags = ge::console::kArchive,
                      .help = "How many files are fetched from the web at once.",
@@ -1764,7 +1771,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                      .kind = ge::console::CvarKind::text,
                      .values = "\"\": none (the default); TEXT: host:port"});
     con.cvars().add(
-        {.name = "cl_http_default_url",
+        {.name = "cl_http_url",
          .fallback = "",
          .flags = ge::console::kArchive,
          .help = "Your own web address files are fetched from when a server names none.",
@@ -1776,7 +1783,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                      .help = "Whether a secure web address's certificate goes unchecked.",
                      .kind = ge::console::CvarKind::boolean,
                      .values = "0: checked (the default); 1: not"});
-    con.cvars().add({.name = "cl_http_max_rate",
+    con.cvars().add({.name = "cl_http_maxrate",
                      .fallback = "0",
                      .flags = ge::console::kArchive,
                      .help = "The fastest web downloads come, in kilobytes a second, all together.",
@@ -1785,7 +1792,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                      .max = 10000000,
                      .values = "0: as fast as the server sends (the default); N: that many kB a "
                                "second"});
-    con.cvars().add({.name = "cl_http_max_size",
+    con.cvars().add({.name = "cl_http_maxsize",
                      .fallback = "512",
                      .flags = ge::console::kArchive,
                      .help = "The largest file taken from the web, in megabytes.",
@@ -1798,7 +1805,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                      .help = "Whether each web download's address is said as it starts.",
                      .kind = ge::console::CvarKind::boolean,
                      .values = "0: not said (the default); 1: said"});
-    con.cvars().add({.name = "cl_http_blocking_timeout",
+    con.cvars().add({.name = "cl_http_timeout",
                      .fallback = "15",
                      .flags = ge::console::kArchive,
                      .help = "Seconds of silence before a web list of servers is given up.",
@@ -1857,7 +1864,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                       .kind = ge::console::CvarKind::boolean},
                      &r.trace.drop);
     con.cvars().bind(
-        {.name = "cl_solid_players",
+        {.name = "cl_predict_solid",
          .fallback = "1",
          .flags = ge::console::kArchive,
          .help = "Whether the other players block your predicted moves on a QuakeWorld "
@@ -1956,8 +1963,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
           c.print(r.q2_ahead.predicted
                       ? "  predicting " + std::to_string(r.q2_ahead.replayed) +
                             " moves ahead of the server"
-                      : (r.nopred ? "  not predicting (cl_nopred 1)"
-                                  : "  not predicting yet (no level loaded or not playing)"));
+                      : (!r.predict ? "  not predicting (cl_predict 0)"
+                                    : "  not predicting yet (no level loaded or not playing)"));
           return;
         }
         c.print("  in " + std::to_string(r.end.datagrams_in) + " packets, " +
@@ -1968,8 +1975,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                   std::to_string(static_cast<int>(sh::length(r.smooth.correction))) +
                   " units of correction left");
         else
-          c.print(r.nopred ? "  not predicting (cl_nopred 1)"
-                           : "  not predicting yet (no level loaded or not playing)");
+          c.print(!r.predict ? "  not predicting (cl_predict 0)"
+                             : "  not predicting yet (no level loaded or not playing)");
         c.print("  " + std::to_string(r.others) + " other players run ahead (at most " +
                 std::to_string(r.others_msec) + " ms), " + std::to_string(r.lerped) +
                 " entities drawn between frames; round trip " +

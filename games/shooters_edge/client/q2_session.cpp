@@ -1,7 +1,7 @@
 // Quake II's session settings: the map commands, the clock and the state (q2_session.hpp).
 //
 // ge:summary Quake II's map commands run on a change, its game clock, its read-only state cvars
-// ge:keywords cl_thirdperson cl_thirdperson_angle cl_thirdperson_range cam_dist chase_active
+// ge:keywords cam_chase cam_chase_angle cl_thirdperson_range cam_dist chase_active
 // ge:keywords third-person view_behind
 // ge:keywords q2 cl_beginmapcmd cl_changemapcmd cl_disconnectcmd timescale fixedtime cl_paused
 // ge:skill console shooter
@@ -64,7 +64,7 @@ void add_shared_session_cvars(con::Cvars& v, Q2Session& s) {
          .kind = con::CvarKind::integer,
          .min = 0,
          .values = "0: they are left out (the default); 1 or more: printed"});
-  v.bind({.name = "in_grab",
+  v.bind({.name = "m_grab",
           .fallback = "1",
           .flags = con::kArchive,
           .help = "Whether the game takes the mouse while it is in a window.",
@@ -73,19 +73,19 @@ void add_shared_session_cvars(con::Cvars& v, Q2Session& s) {
           .max = 2,
           .values = "1: it does (the default), as 2; 0: only while it covers the screen"},
          &s.grab);
-  // Yourself seen from behind, in every game (Quake's chase_active, Quake II's cl_thirdperson):
+  // Yourself seen from behind, in every game (Quake's chase_active, Quake II's cam_chase):
   // a cheat, so a server that allows none keeps you in your own eyes.
-  v.bind({.name = "cl_thirdperson",
+  v.bind({.name = "cam_chase",
           .fallback = "0",
           .flags = con::kCheat,
           .help = "Whether you see yourself from behind, only while the server allows cheats.",
           .kind = con::CvarKind::boolean,
           .values = "0: through your own eyes (the default); 1: from behind you"},
          &s.third_person);
-  v.bind({.name = "cl_thirdperson_angle",
+  v.bind({.name = "cam_chase_angle",
           .fallback = "0",
           .flags = con::kArchive,
-          .help = "Where round you the camera sits with cl_thirdperson 1, in degrees.",
+          .help = "Where round you the camera sits with cam_chase 1, in degrees.",
           .min = -360,
           .max = 360,
           .values = "0: behind you (the default); 90: to your right; 180: in front, looking back "

@@ -35,14 +35,14 @@ void add_control_cvars(console::Console& con, Controls& c) {
   con.add_command("+zoom", "+zoom: narrow the view while held, the mouse slowed to match",
                   [&c](console::Console& k, const console::Args&) {
                     console::Cvars& v = k.cvars();
-                    const console::Cvar* fov = v.find("cl_fov");
+                    const console::Cvar* fov = v.find("fov");
                     const console::Cvar* sens = v.find("sensitivity");
                     if (c.zoom.on || fov == nullptr || sens == nullptr) return;
                     c.zoom = {.on = true, .fov = fov->value, .sensitivity = sens->value};
                     double was = std::atof(c.zoom.fov.c_str());
-                    if (was <= 0) was = 90;  // cl_fov 0: the rig's own 90
+                    if (was <= 0) was = 90;  // fov 0: the rig's own 90
                     const double scaled = std::atof(c.zoom.sensitivity.c_str()) * kZoomFov / was;
-                    v.set("cl_fov", core::num::to_string(kZoomFov), console::Source::local);
+                    v.set("fov", core::num::to_string(kZoomFov), console::Source::local);
                     // m_autosens on slows the mouse by the lens itself: not twice.
                     if (c.autosens != 0) return;
                     v.set("sensitivity", core::num::to_string(scaled), console::Source::local);
@@ -51,7 +51,7 @@ void add_control_cvars(console::Console& con, Controls& c) {
                   [&c](console::Console& k, const console::Args&) {
                     if (!c.zoom.on) return;
                     c.zoom.on = false;
-                    k.cvars().set("cl_fov", c.zoom.fov, console::Source::local);
+                    k.cvars().set("fov", c.zoom.fov, console::Source::local);
                     k.cvars().set("sensitivity", c.zoom.sensitivity, console::Source::local);
                   });
   con.cvars().bind({.name = "sensitivity",
@@ -149,7 +149,7 @@ void add_control_cvars(console::Console& con, Controls& c) {
        .values = "0: they turn (the default); 1: they sidestep"},
       &c.lookstrafe);
   con.cvars().bind(
-      {.name = "in_mouse_release",
+      {.name = "m_release",
        .fallback = "7",
        .flags = console::kArchive,
        .help = "What frees the mouse while the window has the focus, as bits added together.",

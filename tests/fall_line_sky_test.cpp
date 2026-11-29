@@ -61,7 +61,7 @@ TEST(the_server_cvars_reach_the_map) {
   Settings s;
   fall_line::cfg::add_cvars(c, s);
   c.execute(
-      "sv_weather snow; sv_wind 12; sv_winddir 90; sv_cover 0.6; sv_clouddensity 0.25; sv_skyrate "
+      "sv_weather snow; sv_wind 12; sv_wind_dir 90; sv_cover 0.6; sv_clouddensity 0.25; sv_skyrate "
       "60; "
       "sv_cloudheight 300; sv_cloudthickness 450; sv_cloudspeed 1");
   CHECK(c.problems().empty());

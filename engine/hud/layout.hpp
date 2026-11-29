@@ -95,6 +95,7 @@ struct ElementSpec {
   float feed_size = 21;        // kind feed: the type, reference px
   float feed_w = 330;          // kind feed: the column's width at most, reference px
   float feed_share = 1;        // kind feed: and at most this share of the safe area's width
+  bool banner_plate = true;    // kind banner: on its soft plate (false: the shadowed text alone)
   Dial dial = {};              // kind dial: its range, knee, red band, ticks, size, settling
   WindGauge wind = {};         // kind wind: its size, the arrow's full length, gale and calm
   Compass compass = {};        // kind compass: its size, span and tick step
@@ -151,7 +152,7 @@ struct Content {
   const Face* face = nullptr;
   float density = 1;  // the pictures' pixels per art pixel (pictures.hpp)
   // The picture kinds: moved this many art pixels right and down from its place (the player's
-  // own nudge, as the crosshair's cl_crossx and cl_crossy).
+  // own nudge, as the crosshair's crosshair_x and crosshair_y).
   float shift_x = 0, shift_y = 0;
   ui::Color over{1, 1, 1, 1};
   double t = 0;  // s, the frame's clock: the feed's, and the dial's needle eases by it

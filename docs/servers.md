@@ -215,18 +215,18 @@ so an agent or an owner can answer "why is this server set like this" without re
 | `sv_master` | the masters a community's hub reads (`docs/hub.md`), space-separated, port 27900 when none is given; the server beats to each and answers status asks on its own port, a game on its own protocol too; a game's server browser lists them from there (Shooter's Edge's `sb_hubmasters`) | server, latched |
 | `sv_map`, `sv_maprotation` | the first map and the rotation | server info |
 | `sv_bots` | seats the game's bots fill at the start | server, latched |
-| `sv_lobby` | 1: every map warms up until everyone is ready, then the countdown and the match | server info, latched |
+| `sv_lobby` | 1: every map warms up until everyone is ready, then the countdown and the match (0, the default: the match starts with the map) | server info, latched |
 | `sv_countdown` | with `sv_lobby`: seconds from everyone ready to the match (5) | server |
 | `sv_intermission` | with `sv_lobby`: seconds the scores stay up after a match before the next map (0: none) | server |
 | `sv_autorecord` | 1: every match recorded by itself to `demos/<map>-<date>-<time>.ged` in the game's folder, a clan fight's matches (the same line-up, one after another) kept together in one series `.geds`; 2: every match a file of its own (§ Every match kept); never voted on | server |
 | `sv_mod` | the mod's game directory, mounted over the base | server, latched |
 | `sv_admin` | how to reach the server's owner, shown in its info | server info |
 | `sv_timeout` | seconds a client may go unheard before it is dropped (65): a dead link, not an idle player | server |
-| `sv_floodprot`, `sv_floodprotmsg` | the chat flood rule, `"N S T"`: N lines in any S seconds, else silent for T (`10 1 1`), and what a flooder is told (`engine/server/guards.hpp`) | server |
+| `sv_floodprot`, `sv_floodprot_msg` | the chat flood rule, `"N S T"`: N lines in any S seconds, else silent for T (`10 1 1`), and what a flooder is told (`engine/server/guards.hpp`) | server |
 | `sv_vote` | 1: players may vote on the settings for the map (`vote <setting> <value>`, § Votes) | server |
 | `sv_vote_time`, `sv_vote_wait` | seconds a vote stays open (30); seconds a player whose vote failed waits before calling another (30) | server |
 | `sv_vote_allow`, `sv_vote_deny` | the settings a vote may change (empty: every one but the deny list's), and those it never may (`*` any characters; the default keeps passwords, rcon, the name, the slots, the address, the vote's own, the mod, the seed, the rotation and the frame rate out) | server |
-| `sv_timeouts`, `sv_timeoutlength`, `sv_timeoutresume` | timeouts each side may call in a map (1; 0 none), how long one stops the game (60 s), the count from its end back to play (5 s) (§ Timeouts) | server |
+| `sv_pauses`, `sv_pauses_length`, `sv_pauses_resume` | timeouts each side may call in a map (1; 0 none), how long one stops the game (60 s), the count from its end back to play (5 s) (§ Timeouts) | server |
 
 and the flags `--port`, `--ip`, `--maxclients`, `--name`, `--description`, `--cfg`, `--mod`,
 `--map`, `--bots`, `--lobby`, which are the same cvars set at layer 6. The game adds its own (`fraglimit`, a mountain's
@@ -248,7 +248,7 @@ do not clash with each other, only with ours:
 | `sv_timeout` | `timeout` | `timeout` |
 | `sv_maprotation` | | `sv_maplist` |
 | `sv_floodprot` | `floodprot` | `flood_msgs`, `flood_persecond`, `flood_waitdelay` (its three words) |
-| `sv_floodprotmsg` | `floodprotmsg` | |
+| `sv_floodprot_msg` | `floodprotmsg` | |
 | `sv_admin` | `sv_admininfo` | |
 | `sv_country`, `sv_city`, `sv_coords` | `countrycode`, `city`, `coords` | |
 | `sv_publicaddr` | `hostport` | |
@@ -262,7 +262,7 @@ rules unless marked engine:
 | Ours | Classic | What |
 | --- | --- | --- |
 | `sv_download`, `sv_download_skins`, `_models`, `_sounds`, `_maps`, `_other` | `allow_download*` | which folders a client may download |
-| `sv_downloadchunks` | `sv_downloadchunksperframe` | 1 KB chunks a downloading client gets a frame, 1..30 |
+| `sv_download_chunks` | `sv_downloadchunksperframe` | 1 KB chunks a downloading client gets a frame, 1..30 |
 | `sv_country`, `sv_city`, `sv_coords`, `sv_publicaddr` (engine) | `countrycode`, `city`, `coords`, `hostport` | where the server is and the address a browser shows, in the server info |
 | `sv_watervis` | `watervis` | 1: clients are told they may see through water |
 | `sv_defaultname` | `sv_default_name` | the name a client with an empty or unusable name gets (`player`) |
@@ -295,7 +295,7 @@ rules unless marked engine:
 | `sv_minrate` | `k_minrate` (the mod's own; no synonym) | the fewest bytes a second a client may ask for; a rate out of `sv_minrate`..`sv_maxrate` is reported and set back; Quake's defaults 0 and 0 (none), Quake II's 15000 and 60000 (its `sv_min_rate`, `sv_max_rate`) (`engine/server/rate.hpp`) |
 | `sv_lanrate` | (none) | 1: a client from a private, loopback or link-local address held to neither `sv_minrate` nor `sv_maxrate`, so a LAN plays at each client's own rate; 0 (the default) every client alike (`engine/server/rate.hpp`; Quake II's `sv_lan_force_rate`) |
 | `sv_safestrafe` | `sv_safestrafe` | N: a reversed sideways move is zeroed until N commands of none lie between; in the server info |
-| `sv_antilagexact` | `sv_antilag_no_pred` | 1: the rewind goes to exactly the frame the shooter saw, no lead |
+| `sv_antilag_exact` | `sv_antilag_no_pred` | 1: the rewind goes to exactly the frame the shooter saw, no lead |
 | `sv_antilag` | `sv_antilag` | 1: the shots the game marks are traced where the shooter saw the others (ours mark every hitscan); 2: every shot's line; in the server info |
 | `sv_antilag_projectiles` | `sv_antilag_projectiles` | 1, with `sv_antilag 2`: a player's missiles in flight meet the others where he saw them too |
 | `sv_antilag_max` | — | no rewind further back than this many ms (0: as far as the history goes, the default; Quake II's 250) |
@@ -313,8 +313,8 @@ rules unless marked engine:
 | `sv_vippassword`, `sv_vipvalues` | `vip_password`, `vip_values` | words that make a client a VIP, and the level each gives; a VIP skips the passwords and carries `*VIP <level>`. The VIP address list is `vip_addip <pattern> [level]`, `vip_removeip`, `vip_listip`, `vip_writeip` (saved to `vip_ip.cfg`) |
 | `sv_maxvipspectators` | `maxvip_spectators` | spectator slots only a VIP may take |
 | `sv_vipslots` | (none) | the players' last slots only a VIP may take (Quake II's `sv_reserved_slots`, whose `sv_reserved_password` is `sv_vippassword` and whose server password counts as a VIP's there); 0 (the default) none (`engine/server/admission.hpp`) |
-| `sv_idletime` | (none) | seconds a player may press, move and say nothing before being dropped ("<name> was dropped for idling."); 0 (the default) never (`engine/server/idle.hpp`; the engine's `sv_idlekick` is the lobby's unready time) |
-| `sv_speedwindow`, `sv_speedwarn`, `sv_speedkick` | (none) | a client's asked move time over real time per window (16 s): logged above warn, dropped above kick ("<name> was dropped for a fast clock."); both 0 (the default) off, meaningful above 1 (`engine/server/skew.hpp`; Quake II's `sv_timescale_time`, `_warn`, `_kick`) |
+| `sv_idlekick_time` | (none) | seconds a player may press, move and say nothing before being dropped ("<name> was dropped for idling."); 0 (the default) never (`engine/server/idle.hpp`; the engine's `sv_idlekick` is the lobby's unready time) |
+| `sv_speedcheck_window`, `sv_speedcheck_warn`, `sv_speedcheck_kick` | (none) | a client's asked move time over real time per window (16 s): logged above warn, dropped above kick ("<name> was dropped for a fast clock."); both 0 (the default) off, meaningful above 1 (`engine/server/skew.hpp`; Quake II's `sv_timescale_time`, `_warn`, `_kick`) |
 | `sv_namelimit`, `sv_shownames` | (none) | how often a player in the game may rename: "N S" is N renames in any S seconds (5 60 the default, "N/min" read too, 0 no limit), past which the old name is kept ("You can't change your name too often."); who hears "<old> changed name to <new>.": 0 (the default) nobody, 1 everyone of a player, 2 of a spectator too (`engine/server/names.hpp`; Quake II's `sv_namechange_limit`, `sv_show_name_changes`) |
 
 With `sv_maxspectators` above 0 the spectators have their own slots beside `sv_maxclients`'s
@@ -508,10 +508,10 @@ grammar (`0: no limit; 1..N: that many frags`), `line` the words that change it 
 ## Timeouts: the match stopped for a while
 
 `engine/server/timeout.hpp`. A player in the match says `timeout` and the game stops for everyone
-for `sv_timeoutlength` seconds; the time left is said at 30 and 10 seconds, then the server counts
-`sv_timeoutresume` seconds back to play. The side that called it (the team in a team game, else
+for `sv_pauses_length` seconds; the time left is said at 30 and 10 seconds, then the server counts
+`sv_pauses_resume` seconds back to play. The side that called it (the team in a team game, else
 the player) may say `timein` to start that count at once; nobody else may, and a player's own
-`pause` is refused while it lasts. Each side has `sv_timeouts` a map, and gets them back at the
+`pause` is refused while it lasts. Each side has `sv_pauses` a map, and gets them back at the
 next. Spectators, bots and a warmup are refused with the reason. The clock is the server's own,
 which runs on through the pause; the game stops and starts its world as the book says (Shooter's
 Edge pauses its rules as the server's own pause, which no player's word undoes). The status line
@@ -765,15 +765,15 @@ folder, the kinds of file the game's servers send (never a pack), and the server
 backslash, a colon, an empty part) is refused before the lookup sees it.
 
 **The address told.** `sv_http_url` when set; else `https://<sv_publicaddr's host>:<port>/`; else
-`https://{server}:<port>/`, which our client reads as the host it joined. When `sv_downloadserver`
+`https://{server}:<port>/`, which our client reads as the host it joined. When `sv_download_server`
 names an outside host (a CDN, a GitHub repository) that is told instead. A real address is also put
 in the server info as `sv_dlURL`, the key other QuakeWorld clients read, and Quake II's stock
 clients read ` dlserver=`; a client of another engine cannot check a pin, so to serve them too an
 operator sets a public certificate and `sv_http_url`.
 
-**The client** asks several files at once (`cl_http_max_connections`), resumes a file cut short
+**The client** asks several files at once (`cl_http_maxconnections`), resumes a file cut short
 from where it stopped (a `Range` request, three tries), holds every fetch together to
-`cl_http_max_rate` kB a second (0: no cap) and refuses a file larger than `cl_http_max_size` MB.
+`cl_http_maxrate` kB a second (0: no cap) and refuses a file larger than `cl_http_maxsize` MB.
 The console's download bar follows the fetch (`web_progress`).
 
 The `se-fastdl` lab times both ways on a real map: `make lab LAB=se-fastdl

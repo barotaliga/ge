@@ -3,7 +3,7 @@ type: Added
 title: Your own crosshair picture, the team's item sets, team tags, regular-expression triggers, map groups and two network settings
 ---
 
-`crosshairimage <name>` draws a picture of your own from the game's `crosshairs` folder (TGA, PNG, JPEG or PCX) as the crosshair, sized by `crosshairsize`.
+`crosshair_image <name>` draws a picture of your own from the game's `crosshairs` folder (TGA, PNG, JPEG or PCX) as the crosshair, sized by `crosshair_size`.
 
 `tp_took`, `tp_pickup` and `tp_point` choose which items count when you take one and which you can point at for team messages. `filter #tag ...` shows only the team messages ending with one of your tags.
 

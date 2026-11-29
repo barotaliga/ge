@@ -282,7 +282,7 @@ double q2_phase_offset(const Q2FramePhase& p) {
   return (from + to) * 0.5;
 }
 
-void q2_weapon_predict(Q2Weapon& p, const RemoteWeapon& w, bool nopred, const Q2ClientEnd& c,
+void q2_weapon_predict(Q2Weapon& p, const RemoteWeapon& w, bool predict, const Q2ClientEnd& c,
                        dc::Demo& d, const ge::shooter::Vec3f& origin) {
   dc::DemoState& st = d.state;
   const int me = st.player;
@@ -298,8 +298,8 @@ void q2_weapon_predict(Q2Weapon& p, const RemoteWeapon& w, bool nopred, const Q2
     p.played_to = first - 1;
     return;
   };
-  if (w.off || nopred || c.stage != ClientStage::active || d.last_frame < 0 || st.intermission ||
-      me < 0 || static_cast<size_t>(me) >= st.players.size() || c.cfg.spectator)
+  if (!w.predict || !predict || c.stage != ClientStage::active || d.last_frame < 0 ||
+      st.intermission || me < 0 || static_cast<size_t>(me) >= st.players.size() || c.cfg.spectator)
     return off();
   const dc::Q2View& v = d.views[static_cast<size_t>(d.last_frame & 15)];
   const bool dead = v.stats[kStatHealthSent] <= 0;

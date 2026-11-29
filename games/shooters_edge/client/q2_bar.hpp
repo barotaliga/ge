@@ -69,7 +69,8 @@ struct Q2Bar {
   // pack's `net` picture blinks in the graph's place); null and 0 when nothing is joined.
   const ge::hud::NetHistory* lag = nullptr;
   int unanswered = 0;
-  // The graph along the bottom (timegraph): each frame's time from `now`, the last frame's time.
+  // The graph along the bottom (scr_timegraph): each frame's time from `now`, the last frame's
+  // time.
   ScreenGraph graph{};
   int width = 0, height = 0;  // the window the last `run_q2_bar` drew for, px
   // The last frame had a screen of the rules up (the help computer, a scoreboard or the
@@ -160,12 +161,12 @@ void add_q2_screen(Q2Bar& bar, int crosshair, std::string_view centre, int width
 // neither): what the chat lines on screen are written in too.
 const ge::ui::Image* q2_font_image(Q2Bar& bar);
 
-// Draws the crosshair as the player sets it (hud/crosshair.hpp: `crosshair`, `crosshaircolor`,
-// `crosshairsize`, `crosshairalpha`) centred on a `width` x `height` screen, at the bar's scale:
+// Draws the crosshair as the player sets it (hud/crosshair.hpp: `crosshair`, `crosshair_color`,
+// `crosshair_size`, `crosshair_alpha`) centred on a `width` x `height` screen, at the bar's scale:
 // mark 1 the pack's own `ch1` (with Quake II loaded, `s.pictures`: mark N its `chN`, the game's
 // own meaning), palette numbers from that picture's own colours. Draw it before the bar, so it lies
 // under it. Nothing when the settings hide it or the pack has no such picture.
-// It stands off the middle by cl_crossx and cl_crossy (its ch_x and ch_y) in bar pixels, and
+// It stands off the middle by crosshair_x and crosshair_y (its ch_x and ch_y) in bar pixels, and
 // takes the colour of `health` when ch_health asks.
 // The hit marker over `dl`: `hits` (DemoState::hits) more than last seen starts its fade at
 // `bar.now`; drawn while `bar.fx`'s cl_hit_markers and scr_hit_marker_time keep it.

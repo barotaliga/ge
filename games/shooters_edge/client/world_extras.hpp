@@ -20,7 +20,7 @@
 // map's visibility, which the map's tools often worked out with the liquids opaque.
 //
 // The water mirrors the room it lies in (the map drawn again in its plane,
-// brush/app/bsp_views.hpp), its waves grown by the weather's wind (sv_wind, sv_winddir) as far as
+// brush/app/bsp_views.hpp), its waves grown by the weather's wind (sv_wind, sv_wind_dir) as far as
 // the pool is open to it (brush/app/bsp_liquids.hpp's pool site; ce_wind 0: still air), and the eye
 // is in it when the map says so (the leaf at the eye), at any depth and in a flooded passage beyond
 // the top.
@@ -55,6 +55,7 @@
 namespace shooters_edge::client {
 
 struct WorldExtras;
+struct LiquidHit;  // world_fx.hpp
 struct WorldExtrasDeleter {
   void operator()(WorldExtras* x) const;
 };
@@ -99,6 +100,9 @@ void prepare_extras(ge::gpu::Device& device, WorldExtras& x, const ge::brush::ap
 // crossed a lava's or a slime's surface since the frame before (a ball of lava hurled out of it)
 // a plunge: a heave going out, a crater and a splash coming down.
 void wade_extras(WorldExtras& x, std::span<const Placed> models, const Placed* self, double t_s);
+// This frame's rounds into the liquids (after wade_extras): a ring on the water where each went in,
+// a crater and its drops in lava or slime, at `t_s` (the frame's clock).
+void shot_extras(WorldExtras& x, std::span<const LiquidHit> hits, double t_s);
 // Before prepare_extras: this frame's stirs over the liquids round the bodies burning or fuming in
 // them (client/burning.hpp), and where one has just fallen into lava (its crust broken there at
 // `t_s`).

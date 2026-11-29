@@ -24,7 +24,7 @@ pgdn "impulse 10"
 10 binds (game)
 wrote config.cfg
 --- config.cfg as saved
-// written by cfg_save: every archived cvar, alias and bind
+// written by cfg_save: binds, aliases, settings by name, the player's own with seta
 unbindall
 bind ` "toggleconsole"
 bind alt "+use"
@@ -39,12 +39,12 @@ bind pgdn "impulse 10"
 alias +mlookjump "+mlook; +jump"
 alias -mlookjump "-jump"
 alias louder "if $loud = 1 volume 1 else volume 0.5; toggle loud"
-seta cl_rollangle "0"
-seta crosshair "1"
-seta fov "90"
-seta m_pitch "-0.022"
-seta r_viewmodel "0"
-seta sensitivity "3"
-seta volume "0.7"
-seta name "player"
-seta team ""
+crosshair "1"
+fov "90"
+m_pitch "-0.022"
+r_viewmodel "0"
+sensitivity "3"
+v_rollangle "0"
+volume "0.7"
+name "player"
+team ""

@@ -33,6 +33,7 @@ Console::Console(bool is_server) : cvars_(is_server) {
   register_pattern_commands(*this);
   register_more_commands(*this);
   register_bind_commands(*this);
+  register_undo_commands(*this);
 }
 
 Console::~Console() = default;
@@ -144,11 +145,50 @@ void Console::note_created(std::string_view name, const Origin& where) {
 
 // ---- the buffer ----
 
+std::string Console::without_gone_settings(std::string_view text, const Origin& where) {
+  if (!text.starts_with(kOldSavedHeader)) return std::string(text);
+  std::string out, gone;
+  int dropped = 0;
+  for (size_t at = 0; at < text.size();) {
+    size_t end = text.find('\n', at);
+    if (end == std::string_view::npos) end = text.size();
+    const std::string_view line = text.substr(at, end - at);
+    at = end + 1;
+    std::vector<std::string> w = tokenize(line);
+    std::string scope, base;
+    if (w.size() >= 2 && lower(w[0]) == "seta" && cvars_.find(w[1]) == nullptr &&
+        cvars_.synonym(w[1]) == nullptr && !cvars_.split_scoped(w[1], scope, base)) {
+      gone.append(gone.empty() ? "" : ", ").append(lower(w[1]));
+      ++dropped;
+      out += "\n";  // the line kept as an empty one, so later lines keep their numbers
+      continue;
+    }
+    out.append(line).append("\n");
+  }
+  if (dropped > 0)
+    print(where.file + ": " + std::to_string(dropped) +
+          (dropped == 1 ? " setting the game no longer has was"
+                        : " settings the game no longer has were") +
+          " left out: " + gone + ".");
+  return out;
+}
+
 void Console::append(std::string_view text, Source source, const Origin& where) {
-  for (Line& l : split_commands(text)) {
+  // UNDO: a line typed (or a host's `execute`) is a step; a file's, the command line's and the
+  // server's are not.
+  const bool step = source == Source::local && (where.file.empty() || where.file == "console");
+  if (step) ++last_step_;
+  const std::string kept =
+      where.file.empty() ? std::string(text) : without_gone_settings(text, where);
+  for (Line& l : split_commands(kept)) {
     Origin o = where;
     if (!o.file.empty()) o.line = where.line + l.line - 1;
-    buffer_.push_back({std::move(l.text), source, std::move(o), 0, {}});
+    Entry e{std::move(l.text), source, std::move(o), 0, {}, false, 0, {}};
+    if (step) {
+      e.step = last_step_;
+      e.line = std::string(text);
+    }
+    buffer_.push_back(std::move(e));
   }
 }
 
@@ -158,7 +198,8 @@ void Console::queue_front(std::string_view text, Source source, const Origin& wh
   for (auto it = lines.rbegin(); it != lines.rend(); ++it) {
     Origin o = where;
     if (keep_lines) o.line = it->line;
-    buffer_.push_front({std::move(it->text), source, std::move(o), depth, via, held_by_team()});
+    buffer_.push_front({std::move(it->text), source, std::move(o), depth, via, held_by_team(),
+                        current_step_, current_line_});
   }
 }
 
@@ -188,10 +229,12 @@ int Console::run() {
     buffer_.pop_front();
     // A line from a file is a config's (cvar.hpp § SCOPES: a game's spelling scopes its value).
     cvars_.set_reading_config(!e.where.file.empty());
+    if (e.step != open_id_) open_step(e);
     dispatch(e);
     cvars_.set_reading_config(false);
     ++n;
   }
+  if (open_id_ != 0 && (buffer_.empty() || buffer_.front().step != open_id_)) close_step();
   // A ruleset's wait limit: a script may not spread itself over frames past it.
   waits_in_row_ = waiting_ && !buffer_.empty() ? waits_in_row_ + 1 : 0;
   if (wait_limit_ > 0 && waits_in_row_ > wait_limit_) {
@@ -232,6 +275,8 @@ void Console::run_now(std::string_view command, Source source) {
   e.depth = current_depth_;
   e.via = current_via_;
   e.team = held_by_team();
+  e.step = current_step_;
+  e.line = current_line_;
   dispatch(e);
 }
 
@@ -346,9 +391,13 @@ void Console::dispatch(Entry& e) {
   const int outer_depth = current_depth_;
   const std::string outer_via = current_via_;
   const bool outer_team = current_team_;
+  const uint32_t outer_step = current_step_;
+  std::string outer_line = std::move(current_line_);
   current_ = &args;
   current_depth_ = e.depth;
   current_via_ = e.via;
+  current_step_ = e.step;
+  current_line_ = e.line;
 
   const TeamMacroLimit* limit =
       used_team && e.source != Source::server ? team_macro_limit() : nullptr;
@@ -440,6 +489,8 @@ void Console::dispatch(Entry& e) {
   current_ = outer;
   current_depth_ = outer_depth;
   current_via_ = outer_via;
+  current_step_ = outer_step;
+  current_line_ = std::move(outer_line);
   current_team_ = outer_team;
   expanded_team_ = outer_expanded;
 }
@@ -527,7 +578,8 @@ bool Console::exec_file(std::string_view name, Source source, const Origin& from
     if (read_file(own, mine))
       queue_front(mine, source, Origin{own, 1}, current_depth_ + 1, own, true);
   }
-  queue_front(text, source, Origin{file, 1}, current_depth_ + 1, file, true);
+  queue_front(without_gone_settings(text, Origin{file, 1}), source, Origin{file, 1},
+              current_depth_ + 1, file, true);
   return true;
 }
 

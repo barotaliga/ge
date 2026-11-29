@@ -172,6 +172,9 @@ struct Cvar {
   double min = 0, max = 0;
   uint32_t revision = 0;  // bumped by every change of value
   bool has_latched = false;
+  // `kArchive` given by a `seta` on a setting the code did not archive: cfg_save writes it with
+  // `seta` so it stays archived (a setting the code archives is written by its name alone).
+  bool archived_by_seta = false;
   CvarTarget target;
   // META-CVARS (above): the value the layers under every meta give it; the meta whose level set
   // the value now ("" none); and whether anything but code and a meta has set it (explicit).
@@ -265,6 +268,13 @@ enum class SetResult : uint8_t {
 std::string set_result_text(SetResult r, std::string_view name);
 // The same for a cvar in hand: a locked one answers its lock's own words.
 std::string set_result_text(SetResult r, const Cvar& cvar);
+
+// A value that moved while changes were noted (`Cvars::note_changes`): the cvar, its value before
+// and after. Undo puts `was` back (console.hpp § UNDO).
+struct CvarChange {
+  std::string name;
+  std::string was, now;
+};
 
 // The registry. Addresses are stable: a `Cvar&` held at startup stays valid.
 class Cvars {
@@ -399,6 +409,10 @@ class Cvars {
   // `<scope>:<name>` split (`game` the loaded scope); false when `name` has no scope.
   bool split_scoped(std::string_view name, std::string& scope, std::string& base) const;
   void set_reading_config(bool on) { config_ = on; }
+  // UNDO: while a list is given, every value that moves is noted in it, a cvar once (its first
+  // `was`, its last `now`); null stops noting.
+  void note_changes(std::vector<CvarChange>* list) { changes_ = list; }
+  std::vector<CvarChange>* noting() const { return changes_; }
   bool reading_config() const { return config_; }
 
   // Every cvar, sorted by name (a fresh vector: for listing, not for a frame).
@@ -419,7 +433,8 @@ class Cvars {
   bool applying_ = false;  // a scope's value going live: not the player's common value
   bool locking_ = false;   // a lock putting its value in place (LOCKS)
   void store(Cvar& cvar, std::string_view text);
-  void put(Cvar& cvar, std::string_view text);  // a meta's value: latched when the cvar is
+  void note(const Cvar& cvar, const std::string& now);  // UNDO: a move noted in changes_
+  void put(Cvar& cvar, std::string_view text);          // a meta's value: latched when the cvar is
   void apply_meta(const Meta& meta);
   std::vector<std::unique_ptr<Cvar>> all_;
   std::vector<Meta> metas_;
@@ -429,6 +444,7 @@ class Cvars {
   Cvar* sv_cheats_ = nullptr;
   bool cheats_held_ = false;
   Watch watch_;
+  std::vector<CvarChange>* changes_ = nullptr;  // UNDO: where moved values are noted, or null
 };
 
 // Registers into `layer` while it lives, then gives the registry back its layer before.

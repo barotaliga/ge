@@ -66,14 +66,16 @@ struct Window {
   int moves = 62;            // the remote's q2_maxfps (Quake II's cl_maxfps)
   double frame_cap = 0;      // the pacing's frame cap (our cl_maxfps, Quake II's r_maxfps)
   cl::ChatExtras chat;       // the chat's extras (Quake II's cl_chat_sound)
-  bool show_pause = true;    // window_cvars.cpp's showpause (Quake II's scr_showpause)
-  bool minimize = true;      // platform/window_cvars.cpp's vid_minimize_on_focus_loss
+  bool show_pause = true;    // window_cvars.cpp's scr_showpause (Quake II's scr_showpause)
+  bool minimize = true;      // platform/window_cvars.cpp's vid_minimize
 
   explicit Window(const pr::GameProfile& g) {
     cl::add_coop_cvars(console, coop);
     cl::add_cvars(console, controls);
-    // The remote's cl_nopred as net/qw_remote.cpp registers it (Quake II's cl_predict maps on it).
-    console.cvars().add({.name = "cl_nopred", .fallback = "0", .kind = con::CvarKind::boolean});
+    // The remote's cl_predict and cl_lerp as net/qw_remote.cpp registers them (each game's
+    // negative spelling maps on them).
+    console.cvars().add({.name = "cl_predict", .fallback = "1", .kind = con::CvarKind::boolean});
+    console.cvars().add({.name = "cl_lerp", .fallback = "1", .kind = con::CvarKind::boolean});
     console.cvars().set_layer(cl::kLayerClassic);
     shooters_edge::look::add_cvars(console, picture);
     console.cvars().set_layer(cl::kLayerEngine);
@@ -84,8 +86,8 @@ struct Window {
     shooters_edge::hud::add_cvars(console, hud);
     console.cvars().set_layer(cl::kLayerShell);
     menu.add_cvars(console);
-    // showpause as window_cvars.cpp registers it (that file links the platform).
-    console.cvars().bind({.name = "showpause",
+    // scr_showpause as window_cvars.cpp registers it (that file links the platform).
+    console.cvars().bind({.name = "scr_showpause",
                           .fallback = "1",
                           .flags = con::kArchive,
                           .help = "Whether a paused campaign shows the pause picture.",
@@ -98,7 +100,7 @@ struct Window {
     // The window's minimising as platform/window_cvars.cpp registers it (that file links the
     // platform).
     console.cvars().bind(
-        {.name = "vid_minimize_on_focus_loss",
+        {.name = "vid_minimize",
          .fallback = "1",
          .flags = con::kArchive,
          .help = "Whether the full-screen game minimises when you switch to "
@@ -171,8 +173,8 @@ TEST(q2_crosshair_is_its_own_and_the_first_games_comes_back) {
   v.set("vid_gamma", "0.8", con::Source::local);  // its spelling of gamma
   CHECK(w.picture.gamma == 0.8);
   CHECK(v.find("scr_centertime")->value == "2.5");
-  CHECK(v.find("vid_minimize_on_focus_loss")->value == "0" && !w.minimize);  // stays full screen
-  v.set("vid_flip_on_switch", "1", con::Source::local);  // its spelling of the same setting
+  CHECK(v.find("vid_minimize")->value == "0" && !w.minimize);  // stays full screen
+  v.set("vid_flip_on_switch", "1", con::Source::local);        // its spelling of the same setting
   CHECK(w.minimize);
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], {.crosshair = &w.hud.crosshair});
   CHECK(v.find("crosshair")->layer != "game:q2" && v.find("crosshair")->value == "5");
@@ -187,7 +189,7 @@ TEST(each_games_fov_and_move_speeds) {
   Window w(pr::kGameProfiles[0]);
   con::Cvars& v = w.console.cvars();
   v.set("fov", "110", con::Source::local);  // Quake's spelling of the lens
-  CHECK(v.find("cl_fov")->value == "110");
+  CHECK(v.find("fov")->value == "110");
   CHECK(v.find("cl_forwardspeed")->value == "400");
   CHECK(v.find("rate")->value == "2500" && (v.find("rate")->flags & con::kUserInfo) != 0);
   CHECK(v.find("password")->value.empty());
@@ -220,19 +222,20 @@ TEST(each_games_fov_and_move_speeds) {
   CHECK(w.view.hand == 1);
   v.set("cl_gun", "3", con::Source::local);  // its own: 3 always on the left, not r_viewmodel
   CHECK(w.view.gun == 3 && w.view.draw);
-  v.set("ch_x", "8", con::Source::local);  // its crosshair's place is our cl_crossx
-  CHECK(v.find("cl_crossx")->value == "8" && w.hud.crosshair.offset[0] == 8);
+  v.set("ch_x", "8", con::Source::local);  // its crosshair's place is our crosshair_x
+  CHECK(v.find("crosshair_x")->value == "8" && w.hud.crosshair.offset[0] == 8);
   v.set("ch_green", "0.25", con::Source::local);
   v.set("ch_health", "1", con::Source::local);
   CHECK(w.hud.crosshair.shade[1] == 0.25 && w.hud.crosshair.by_health);
   CHECK(v.find("gender")->value == "male" && v.find("gender_auto")->value == "1");
   CHECK(cl::auto_gender("Female/athena") == "female" && cl::auto_gender("cyborg/oni911") == "male");
   CHECK(cl::auto_gender("crakhor/x") == "none" && cl::auto_gender("crackhor") == "female");
-  CHECK(w.controls.mouse.per_frame);             // its own m_accel
-  v.set("cl_predict", "0", con::Source::local);  // our cl_nopred the other way round
-  CHECK(v.find("cl_nopred")->value == "1");
-  v.set("cl_predict", "1", con::Source::local);
-  CHECK(v.find("cl_nopred")->value == "0");
+  CHECK(w.controls.mouse.per_frame);            // its own m_accel
+  v.set("cl_nolerp", "1", con::Source::local);  // our cl_lerp the other way round
+  CHECK(v.find("cl_lerp")->value == "0");
+  v.set("cl_nolerp", "0", con::Source::local);
+  CHECK(v.find("cl_lerp")->value == "1");
+  CHECK(v.synonym("cl_nopred") == nullptr);  // Quake's spelling only while Quake is loaded
   v.set("cl_predict_crouch", "2", con::Source::local);  // the eye's height on every server
   CHECK(w.crouch == 2);
   v.set("cl_noskins", "2", con::Source::local);  // its own, beside the shared noskins
@@ -245,7 +248,7 @@ TEST(each_games_fov_and_move_speeds) {
   CHECK(w.menu.menu_scale() == 2 && w.menu.servers().game_sort == -4 &&
         w.menu.servers().game_ping_rate == 20);
   v.set("fov", "100", con::Source::local);
-  CHECK(v.find("cl_fov")->value == "100");
+  CHECK(v.find("fov")->value == "100");
   v.set("cl_sidespeed", "300", con::Source::local);  // the player's own stays across the switch
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0],
                         {.crosshair = &w.hud.crosshair,
@@ -258,10 +261,12 @@ TEST(each_games_fov_and_move_speeds) {
   CHECK(v.find("cl_forwardspeed")->value == "400");
   CHECK(v.find("rate")->value == "2500");  // Quake's default again
   CHECK(!w.controls.mouse.per_frame && v.find("hand") == nullptr);
-  CHECK(v.find("cl_predict") == nullptr);                            // its spelling gone
-  CHECK(v.find("cl_predict_crouch") == nullptr);                     // and never ducks
-  CHECK(v.find("cl_noskins") == nullptr && w.noskins == 0);          // its figures its own
-  CHECK(v.find("cl_nobob") == nullptr && !w.items_still);            // nothing floats in Quake
+  v.set("cl_nopred", "1", con::Source::local);  // Quake's spelling: its 1 is our cl_predict 0
+  CHECK(v.find("cl_predict")->value == "0");
+  CHECK(v.synonym("cl_nolerp") != nullptr);                  // Quake's own spelling of the same
+  CHECK(v.find("cl_predict_crouch") == nullptr);             // and never ducks
+  CHECK(v.find("cl_noskins") == nullptr && w.noskins == 0);  // its figures its own
+  CHECK(v.find("cl_nobob") == nullptr && !w.items_still);    // nothing floats in Quake
   CHECK(w.menu.menu_scale() == 0 && v.find("ui_scale") == nullptr);  // its menus fill the window
   CHECK(w.menu.servers().game_sort == shooters_edge::menu::ServersPage::kNoGameSort &&
         w.menu.servers().game_ping_rate == -1);
@@ -322,12 +327,12 @@ TEST(the_series_config_keeps_our_names_and_the_game_file_its_own_meanings) {
   const auto outside = [](std::string_view l) { return !cl::is_game_layer(l); };
   const std::string series = w.console.save_text({.binds = true, .layers = outside});
   const std::string own = w.console.save_text({.binds = false, .layers = cl::is_game_layer});
-  CHECK_MSG(series.find("seta crosshair \"5\"") != std::string::npos, series);
-  CHECK_MSG(series.find("seta gamma \"0.8\"") != std::string::npos, series);
+  CHECK_MSG(series.find("\ncrosshair \"5\"") != std::string::npos, series);
+  CHECK_MSG(series.find("\ngamma \"0.8\"") != std::string::npos, series);
   CHECK(series.find("vid_gamma") == std::string::npos);
   // Not set by the player: Quake's own default, never Quake II's 2.5.
-  CHECK_MSG(series.find("seta scr_centertime \"2\"") != std::string::npos, series);
-  CHECK_MSG(own.find("seta crosshair \"3\"") != std::string::npos, own);
+  CHECK_MSG(series.find("\nscr_centertime \"2\"") != std::string::npos, series);
+  CHECK_MSG(own.find("\ncrosshair \"3\"") != std::string::npos, own);
   CHECK(own.find("gamma") == std::string::npos && own.find("\nbind ") == std::string::npos);
   CHECK(own.find("scr_centertime") == std::string::npos);
 
@@ -377,7 +382,7 @@ TEST(a_games_spelling_in_a_config_is_its_own_value_over_the_common_one) {
   const auto others = [&scope](std::string_view s) { return s != scope; };
   const std::string series =
       w.console.save_text({.binds = true, .layers = outside, .scopes = others});
-  CHECK_MSG(series.find("seta gamma \"1.1\"") != std::string::npos, series);
+  CHECK_MSG(series.find("\ngamma \"1.1\"") != std::string::npos, series);
   CHECK(series.find(":gamma") == std::string::npos);
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], {.crosshair = &w.hud.crosshair});
   CHECK(w.picture.gamma == 1.1);
@@ -395,21 +400,21 @@ TEST(zoom_narrows_the_view_and_slows_the_mouse_while_held) {
   Window w(pr::kGameProfiles[0]);
   con::Cvars& v = w.console.cvars();
   v.set("sensitivity", "4", con::Source::local);
-  v.set("fov", "100", con::Source::local);  // Quake's spelling of cl_fov
+  v.set("fov", "100", con::Source::local);  // Quake's spelling of fov
   w.console.execute("+zoom");
-  CHECK(v.find("cl_fov")->value == "35");
+  CHECK(v.find("fov")->value == "35");
   CHECK_MSG(v.find("sensitivity")->value == "1.4", v.find("sensitivity")->value);  // 4 * 35 / 100
   w.console.execute("+zoom");  // a second key down changes nothing
   CHECK(v.find("sensitivity")->value == "1.4");
   w.console.execute("-zoom");
-  CHECK(v.find("cl_fov")->value == "100" && v.find("sensitivity")->value == "4");
+  CHECK(v.find("fov")->value == "100" && v.find("sensitivity")->value == "4");
   w.console.execute("-zoom");  // nothing held: nothing to put back
-  CHECK(v.find("cl_fov")->value == "100");
-  v.set("cl_fov", "0", con::Source::local);  // the rig's own 90
+  CHECK(v.find("fov")->value == "100");
+  v.set("fov", "0", con::Source::local);  // the rig's own 90
   w.console.execute("+zoom");
   CHECK(std::atof(v.find("sensitivity")->value.c_str()) == 4 * 35.0 / 90);
   w.console.execute("-zoom");
-  CHECK(v.find("cl_fov")->value == "0" && v.find("sensitivity")->value == "4");
+  CHECK(v.find("fov")->value == "0" && v.find("sensitivity")->value == "4");
 }
 
 TEST(view_height_lifts_the_eye_and_stops_the_bob) {
@@ -425,9 +430,9 @@ TEST(view_height_lifts_the_eye_and_stops_the_bob) {
   CHECK(st.row.bob_eye == 0 && st.row.bob > 0);    // the eye's bob given up, the weapon's kept
   v.set("v_viewheight", "9", con::Source::local);  // past the range: held at 4
   CHECK(w.camera.viewlift == 4);
-  // cl_bobhead: the weapon's bob carried by the eye too (Quake's, gone in Quake II).
-  CHECK(v.find("cl_bobhead")->layer == "classic");
-  v.set("cl_bobhead", "1", con::Source::local);
+  // v_bob_head: the weapon's bob carried by the eye too (Quake's, gone in Quake II).
+  CHECK(v.find("v_bob_head")->layer == "classic");
+  v.set("v_bob_head", "1", con::Source::local);
   cl::apply_view_cvars(w.camera, st);
   CHECK(st.row.bob_eye == 1);  // the weapon's bob alone, over v_viewheight
   v.set("v_viewheight", "0", con::Source::local);
@@ -441,19 +446,19 @@ TEST(autosens_slows_the_mouse_by_the_lens) {
   w.controls.lens_fov = &w.camera.fov;
   CHECK(ge::shooter::auto_sens(w.controls).x == 1);  // off by default
   v.set("m_autosens", "1", con::Source::local);      // tuned at 90
-  v.set("cl_fov", "45", con::Source::local);
+  v.set("fov", "45", con::Source::local);
   const ge::shooter::AutoSens half = ge::shooter::auto_sens(w.controls);
   CHECK(half.x == 0.5);
   CHECK(std::fabs(half.y - 34.52 / 73.74) < 1e-3);  // the 4:3 heights: 2 atan(0.75 tan(fov / 2))
   v.set("m_autosens", "120", con::Source::local);   // tuned at 120
-  v.set("cl_fov", "0", con::Source::local);         // the rig's own 90
+  v.set("fov", "0", con::Source::local);            // the rig's own 90
   CHECK(ge::shooter::auto_sens(w.controls).x == 0.75);
   // With it on, +zoom narrows the lens and leaves the sensitivity to it.
   v.set("sensitivity", "4", con::Source::local);
   w.console.execute("+zoom");
-  CHECK(v.find("cl_fov")->value == "35" && v.find("sensitivity")->value == "4");
+  CHECK(v.find("fov")->value == "35" && v.find("sensitivity")->value == "4");
   w.console.execute("-zoom");
-  CHECK(v.find("cl_fov")->value == "0");
+  CHECK(v.find("fov")->value == "0");
 }
 
 TEST(each_games_own_gun_place_adds_to_ours_and_its_lens_stands_in) {
@@ -527,10 +532,10 @@ TEST(quake_twos_cl_maxfps_is_its_move_rate_and_r_maxfps_its_frame_cap) {
   const auto outside = [](std::string_view l) { return !cl::is_game_layer(l); };
   const std::string series = w.console.save_text({.binds = false, .layers = outside});
   const std::string own = w.console.save_text({.binds = false, .layers = cl::is_game_layer});
-  CHECK_MSG(own.find("seta r_maxfps \"200\"") != std::string::npos, own);
-  CHECK_MSG(own.find("seta cl_maxfps \"125\"") != std::string::npos, own);
+  CHECK_MSG(own.find("\nr_maxfps \"200\"") != std::string::npos, own);
+  CHECK_MSG(own.find("\ncl_maxfps \"125\"") != std::string::npos, own);
   CHECK(series.find("r_maxfps") == std::string::npos);
-  CHECK_MSG(series.find("seta cl_maxfps \"144\"") != std::string::npos, series);  // ours kept
+  CHECK_MSG(series.find("\ncl_maxfps \"144\"") != std::string::npos, series);  // ours kept
   // Left: our cl_maxfps comes back with its value, the cap with it.
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], b);
   CHECK(v.find("r_maxfps") == nullptr || v.find("r_maxfps")->layer != cl::game_layer(q2->id));
@@ -597,7 +602,7 @@ TEST(the_names_every_game_shares_reach_one_setting_in_both) {
   v.set("in_grab_windowed_mouse", "0", con::Source::local);
   CHECK(v.find("net_clientport")->value == "27001" && w.game.q2.grab == 0);
   CHECK(v.find("r_modulate")->layer == cl::kLayerClassic && w.picture.anisotropy == 0);
-  CHECK(v.find("gl_damageblend_frac")->value == "0" && w.picture.damage_frac == 0);  // Quake's
+  CHECK(v.find("v_damagecshift_frac")->value == "0" && w.picture.damage_frac == 0);  // Quake's
   v.set("r_modulate", "1.5", con::Source::local);
   CHECK(w.picture.light_modulate == 1.5);
   v.set("show_fps", "1", con::Source::local);  // QuakeWorld's spelling of the frame rate shown
@@ -614,18 +619,18 @@ TEST(the_names_every_game_shares_reach_one_setting_in_both) {
   if (q2 == nullptr) return;
   cl::switch_game_cvars(w.console, w.game, *q2, {});
   CHECK(v.find("scr_consize") == nullptr && v.find("cl_net_clientport") == nullptr);
-  CHECK(v.find("in_grab")->value == "0" && w.game.q2.grab == 0);  // the player's, kept
+  CHECK(v.find("m_grab")->value == "0" && w.game.q2.grab == 0);  // the player's, kept
   CHECK(v.find("net_clientport")->value == "27001" && w.picture.light_modulate == 1.5);
   CHECK(v.find("r_anisotropy")->value == "1" && w.picture.anisotropy == 1);  // Quake II's 1
-  // gl_damageblend_frac: Quake's flash flat (0), Quake II's a frame a fifth of the view deep.
-  CHECK(v.find("gl_damageblend_frac")->value == "0.2" && w.picture.damage_frac == 0.2);
+  // v_damagecshift_frac: Quake's flash flat (0), Quake II's a frame a fifth of the view deep.
+  CHECK(v.find("v_damagecshift_frac")->value == "0.2" && w.picture.damage_frac == 0.2);
   v.set("gl_swapinterval", "1", con::Source::local);  // its spelling of the window's vsync
   CHECK(v.find("vid_vsync")->value == "1");
   CHECK(w.console.has_command("demo"));  // its spelling of playdemo
   CHECK(!w.console.has_command("s_restart"));
   CHECK(v.find("maxplayers") == nullptr && v.synonym("maxplayers") == nullptr);
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], {});
-  CHECK(v.find("gl_swapinterval") == nullptr && v.find("in_grab")->value == "0");
+  CHECK(v.find("gl_swapinterval") == nullptr && v.find("m_grab")->value == "0");
   CHECK(!w.console.has_command("demo"));
   CHECK(v.clashes().empty());
 }
@@ -638,7 +643,7 @@ TEST(one_camera_behind_the_player_in_every_game) {
   CHECK(v.find("cam_dist")->value == "80" && w.playback.behind == 80);
   v.set("sv_cheats", "1", con::Source::server);  // the server allows cheats
   v.set("chase_active", "1", con::Source::local);
-  CHECK(v.find("cl_thirdperson")->value == "1" && w.game.q2.third_person);
+  CHECK(v.find("cam_chase")->value == "1" && w.game.q2.third_person);
   const pr::GameProfile* q2 = pr::find_game("q2");
   CHECK(q2 != nullptr);
   if (q2 == nullptr) return;
@@ -646,14 +651,14 @@ TEST(one_camera_behind_the_player_in_every_game) {
   CHECK(v.find("chase_back") == nullptr && w.game.q2.third_person);  // the switch is kept
   v.set("cl_thirdperson_range", "40", con::Source::local);  // Quake II's spelling of the distance
   CHECK(v.find("cam_dist")->value == "40" && w.game.q2.dist->number == 40);
-  CHECK(v.find("cl_thirdperson")->layer == cl::kLayerClassic);
+  CHECK(v.find("cam_chase")->layer == cl::kLayerClassic);
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], {});
   CHECK(v.find("cl_thirdperson_range") == nullptr && v.find("chase_active") != nullptr);
   CHECK(v.clashes().empty());
 }
 
 TEST(the_2d_switch_and_the_frame_graph_are_every_games) {
-  // scr_draw2d and timegraph in the classic layer (screen_2d.hpp): Quake's r_timegraph the same
+  // scr_draw2d and scr_timegraph in the classic layer (screen_2d.hpp): Quake's r_timegraph the same
   // graph, and a value set in one game held in the next.
   Window w(pr::kGameProfiles[0]);
   con::Cvars& v = w.console.cvars();
@@ -681,10 +686,10 @@ TEST(the_competitive_settings_are_every_classic_games) {
       "r_fastsky_color",   "r_skyname",          "r_skyfog",         "r_wateralpha",
       "r_slimealpha",      "r_lavaalpha",        "r_telealpha",      "teamskin",
       "enemyskin",         "r_fullbrightskins",  "r_drawflame",      "r_powerupglow",
-      "crosshairimage",    "v_contentblend",     "v_damagecshift",   "v_quadcshift",
-      "v_pentcshift",      "v_suitcshift",       "v_ringcshift",     "gl_cshiftpercent",
+      "crosshair_image",   "v_contentblend",     "v_damagecshift",   "v_quadcshift",
+      "v_pentcshift",      "v_suitcshift",       "v_ringcshift",     "v_cshiftpercent",
       "r_viewmodel_size",  "r_viewmodel_offset", "cl_gun_x",         "cl_gunfov",
-      "r_viewmodel_alpha", "cl_bobhead"};
+      "r_viewmodel_alpha", "v_bob_head"};
   for (const pr::GameProfile& g : pr::kGameProfiles) {
     Window w(g);
     for (const char* n : names) {
@@ -727,7 +732,7 @@ TEST(q2_chat_sound_and_auto_chat_are_its_own_and_go_with_it) {
   Window w(pr::kGameProfiles[0]);
   con::Cvars& v = w.console.cvars();
   ge::console::ConsoleView con_view(w.console);  // its game_chat and stamps, as the window's
-  CHECK(w.chat.named_sound.empty() && con_view.game_chat == -1);  // Quake: s_chat_custom, con_chat
+  CHECK(w.chat.named_sound.empty() && con_view.game_chat == -1);  // Quake: s_chat, con_chat
   CHECK(v.find("cl_chat_sound") == nullptr && v.find("con_auto_chat") == nullptr);
   CHECK(v.find("cl_chat_notify") != nullptr && v.find("scr_chathud") != nullptr);  // both games
   const pr::GameProfile* q2 = pr::find_game("q2");
@@ -784,7 +789,7 @@ TEST(q2_spells_our_effect_switches_and_runs_its_own_session_settings) {
   v.set("cl_entities", "0", con::Source::local);   // our r_drawentities
   v.set("cl_particles", "0", con::Source::local);  // our r_particles
   v.set("cl_lights", "0", con::Source::local);     // our r_dynamic
-  v.set("cl_blend", "0", con::Source::local);      // our gl_polyblend
+  v.set("cl_blend", "0", con::Source::local);      // our v_blend
   CHECK(!w.picture.draw_entities && !w.picture.particles && !w.picture.dynamic);
   CHECK(!w.picture.poly_blend);
   const cl::GameBindings gibs{
@@ -816,7 +821,7 @@ TEST(q2_spells_our_effect_switches_and_runs_its_own_session_settings) {
   CHECK(ge::classic::q2_colour("magenta", rgb) && rgb[0] == 1 && rgb[1] == 0 && rgb[2] == 1);
   CHECK(ge::classic::q2_colour("#336699", rgb) && rgb[0] == 0.2f && rgb[2] == 0.6f);
   CHECK(!ge::classic::q2_colour("purple", rgb) && !ge::classic::q2_colour("#12345z", rgb));
-  v.set("scr_showpause", "0", con::Source::local);  // its spelling of our showpause
+  v.set("scr_showpause", "0", con::Source::local);  // its spelling of our scr_showpause
   CHECK(!w.show_pause && w.picture.q2fx.footsteps == 0 && w.picture.q2fx.ambient == 3);
   const ge::classic::Q2FxSwitches& fx = w.picture.q2fx;
   CHECK(fx.no_particles == 24 && fx.no_explosions == 2 && fx.light_hacks == 6);
@@ -859,7 +864,7 @@ TEST(q2_spells_our_effect_switches_and_runs_its_own_session_settings) {
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], gibs);
   CHECK(w.picture.gib_filter && !w.picture.no_glow);  // one setting: the player's kept
   CHECK(w.picture.q2fx.no_particles == 0 && w.picture.q2fx.muzzle_models);  // set aside
-  CHECK(v.find("cl_disable_particles") == nullptr && v.find("scr_showpause") == nullptr);
+  CHECK(v.find("cl_disable_particles") == nullptr && v.synonym("netgraph") == nullptr);
   CHECK(w.picture.q2fx.footsteps == 1 && w.picture.q2fx.ambient == 1 && w.music.enabled);
   CHECK(!w.music.shuffle && w.music.menu_track == 0);
   CHECK(w.picture.q2fx.rail_type == 0 && w.picture.q2fx.core_colour == "red");

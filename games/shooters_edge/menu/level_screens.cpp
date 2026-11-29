@@ -178,12 +178,13 @@ void draw_level_stats(ui::DrawList& dl, const ClassicArt& art, int width, int he
 }
 
 void draw_solo_scorebar(ui::DrawList& dl, const ClassicArt& art, int width, int height,
-                        std::string_view title, const LevelStats& s) {
+                        std::string_view title, const LevelStats& s, float bar_unit) {
   if (art.glyphs.empty()) {
     draw_modern_solo_strip(dl, width, height, title, s);
     return;
   }
-  const ClassicLayout l = classic_screen(width, height, 200, art.scores_scale, 1);
+  const ClassicLayout l =
+      classic_screen_on_foot(width, height, art.scores_scale > 0 ? art.scores_scale : bar_unit);
   const ClassicPen pen{dl, art, l};
   const ClassicType type{pen, !art.glyphs.empty()};
   if (const ui::Image* bar = art.find("scorebar"))

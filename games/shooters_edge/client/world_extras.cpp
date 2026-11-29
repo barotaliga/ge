@@ -21,6 +21,8 @@
 #include "render/water.hpp"
 #include "shooter/server.hpp"
 #include "shooters_edge/client/view.hpp"
+#include "shooters_edge/client/world_fx.hpp"
+#include "water/float.hpp"
 
 namespace shooters_edge::client {
 
@@ -31,6 +33,8 @@ constexpr double kDegree = 3.14159265358979323846 / 180;
 // The rms slope of the swell the pools keep from the players in them (rad): low, so a pool no one
 // is in lies nearly still, the way a hall's water does.
 constexpr double kPoolChop = 0.02;
+// A round's ring goes on the water body whose level is within this of where it went in, m.
+constexpr double kWaterLevelReachM = 0.5;
 
 struct WorldExtras {
   const ba::Scene* scene = nullptr;
@@ -67,7 +71,10 @@ struct WorldExtras {
     double at[3] = {0, 0, 0};
     uint32_t seed = 0;
   };
-  std::vector<Splash> splashes;        // this frame's, thrown by extras_births
+  std::vector<Splash> splashes;  // this frame's, thrown by extras_births
+  // The water bodies a round set a ring off on this frame (slot, world index): their rings sent
+  // to the draw as the frame is prepared.
+  std::vector<std::pair<int, int>> rung;
   std::vector<ba::Kind> liquid_kinds;  // each liquid slot's: kLava or kSlime
   gr::Flames flames;
   std::vector<gr::Flame> fires;
@@ -253,7 +260,7 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, const ba::BspDraw& bsp,
     const bool shown = x.liquid_kinds[i] == ba::kLava ? on.lava : on.slime;
     x.liquids.bodies[i].hidden = !v2 || !shown;
   }
-  // The weather's wind changed (sv_wind, sv_winddir, ce_wind): the waves laid again under it.
+  // The weather's wind changed (sv_wind, sv_wind_dir, ce_wind): the waves laid again under it.
   const double wind = on.wind ? x.weather->wind : 0, from = x.weather->wind_from * kDegree;
   if (wind != x.wind || from != x.from) {
     x.wind = wind;
@@ -295,6 +302,12 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, const ba::BspDraw& bsp,
     gr::set_water_views(d, x.water, x.handed);
   }
   gr::set_water_up_view(x.water, handed.up_view_proj);
+  for (const auto& [ring_slot, ring_body] : x.rung) {
+    // Rings outlive their frame: older ones fade on the water's own clock (Wakes::life).
+    if (ring_slot < static_cast<int>(x.water.bodies.size()))
+      gr::set_water_wakes(d, x.water, ring_slot, x.world.world.wakes, ring_body);
+  }
+  x.rung.clear();
   gr::prepare_water(d, x.water, view, eye_in);
   // The specks suspended in the water, as many as ce_water_specks keeps (round a swimmer they
   // read as bubbles).
@@ -345,7 +358,7 @@ void wade_extras(WorldExtras& x, std::span<const Placed> models, const Placed* s
   // back): out of the liquid it heaves it, into it it punches a crater and splashes. Crossed
   // between the frame before and this one at the height where the line between them meets the
   // contents' change, found by halving it.
-  constexpr float kJumpUnits = 128;  // moved further in a frame: another thing in that slot
+  constexpr float kThrownJumpUnits = 128;  // moved further in a frame: another thing in that slot
   // A ball hurled out of the lava heaves it half again a wader's stride; one coming down hits it
   // two and a half times as hard.
   constexpr double kOutStrength = 1.5, kDownStrength = 2.5;
@@ -371,7 +384,8 @@ void wade_extras(WorldExtras& x, std::span<const Placed> models, const Placed* s
     k->origin = b;
     k->in = in;
     const float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
-    if (was == in || !on || dx * dx + dy * dy + dz * dz > kJumpUnits * kJumpUnits) continue;
+    if (was == in || !on || dx * dx + dy * dy + dz * dz > kThrownJumpUnits * kThrownJumpUnits)
+      continue;
     float lo = 0, hi = 1;  // `was` at lo, `in` at hi
     for (int i = 0; i < 8; ++i) {
       const float m = 0.5f * (lo + hi);
@@ -387,6 +401,46 @@ void wade_extras(WorldExtras& x, std::span<const Placed> models, const Placed* s
   }
   std::erase_if(x.thrown, [](const WorldExtras::Thrown& h) { return !h.seen; });
   gr::wade_liquids(x.liquids, x.wading, x.waders, t_s, on);
+}
+
+void shot_extras(WorldExtras& x, std::span<const LiquidHit> hits, double t_s) {
+  // A round is a small, fast body: a ring the size of a hand, and a light crater.
+  constexpr double kRingM = 0.25, kRingSpeed = 6, kRingStrength = 2, kCraterStrength = 0.6;
+  for (const LiquidHit& h : hits) {
+    if (h.lava || h.slime) {
+      const bool shown = h.lava ? x.on->lava : x.on->slime;
+      if (!shown) continue;
+      const int body = gr::plunge_liquid(x.liquids, x.wading, h.at[0], h.at[1], h.at[2], t_s, false,
+                                         kCraterStrength);
+      if (body >= 0)
+        x.splashes.push_back({body,
+                              {h.at[0], h.at[1], h.at[2]},
+                              uint32_t(t_s * 1000) * 2654435761u ^ uint32_t(x.splashes.size())});
+      continue;
+    }
+    // The water body the round went into: the world's index (its rings) and its slot (its draw),
+    // the one whose box holds the point and whose level is nearest it.
+    int slot = 0, best = -1, best_slot = -1;
+    double best_d = kWaterLevelReachM;
+    for (size_t i = 0; i < x.world.world.bodies.size() && slot < gr::kWaterBodies; ++i) {
+      if (x.world.kinds[i] != ba::kWater) continue;
+      const ge::water::Body& b = x.world.world.bodies[i];
+      const bool inside =
+          h.at[0] >= b.box[0] && h.at[0] <= b.box[2] && h.at[2] >= b.box[1] && h.at[2] <= b.box[3];
+      const double d = std::abs(b.level - h.at[1]);
+      if (inside && d < best_d) {
+        best_d = d;
+        best = static_cast<int>(i);
+        best_slot = slot;
+      }
+      ++slot;
+    }
+    if (best < 0) continue;
+    const ge::water::Splash sp{
+        .x = h.at[0], .y = h.at[1], .z = h.at[2], .speed = kRingSpeed, .size = kRingM};
+    ge::water::splash_ring(x.world.world.wakes, best, sp, t_s, kRingStrength);
+    x.rung.push_back({best_slot, best});
+  }
 }
 
 void set_extras_air_draws(WorldExtras& x, int n) { x.liquids.air_draws = n; }

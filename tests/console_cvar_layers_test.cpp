@@ -167,22 +167,22 @@ TEST(a_layer_stack_unwinds_in_order) {
   double e = 0, p = 0, g = 0;
   {
     CvarLayer l(cv, "engine");
-    cv.bind({.name = "cl_bob", .fallback = "0.01"}, &e);
+    cv.bind({.name = "v_bob", .fallback = "0.01"}, &e);
   }
   {
     CvarLayer l(cv, "shooter");
-    cv.bind({.name = "cl_bob", .fallback = "0.02", .overlap = Overlap::same}, &p);
+    cv.bind({.name = "v_bob", .fallback = "0.02", .overlap = Overlap::same}, &p);
   }
   {
     CvarLayer l(cv, "game:second");
-    cv.bind({.name = "cl_bob", .fallback = "0", .overlap = Overlap::own}, &g);
+    cv.bind({.name = "v_bob", .fallback = "0", .overlap = Overlap::own}, &g);
   }
-  CHECK(cv.find("cl_bob")->value == "0" && e == 0.02 && p == 0.02);
+  CHECK(cv.find("v_bob")->value == "0" && e == 0.02 && p == 0.02);
   cv.drop_layer("game:second");
-  CHECK(cv.find("cl_bob")->value == "0.02" && cv.find("cl_bob")->layer == "shooter");
+  CHECK(cv.find("v_bob")->value == "0.02" && cv.find("v_bob")->layer == "shooter");
   cv.drop_layer("shooter");
-  CHECK(cv.find("cl_bob")->value == "0.01" && cv.find("cl_bob")->layer == "engine");
-  cv.set("cl_bob", "0.03", Source::local);
+  CHECK(cv.find("v_bob")->value == "0.01" && cv.find("v_bob")->layer == "engine");
+  cv.set("v_bob", "0.03", Source::local);
   CHECK(e == 0.03 && p == 0.02);
   CHECK(cv.clashes().empty());
 }
@@ -235,7 +235,7 @@ TEST(a_games_own_value_stands_over_the_common_one_in_a_config_in_any_order) {
   CHECK(c.cvars().find("gamma")->common == "0.5");
   CHECK(c.cvars().find("sensitivity")->value == "3");  // another game's: kept for it
   const std::string text = c.save_text();
-  CHECK_MSG(text.find("seta gamma \"0.5\"") != std::string::npos, text);
+  CHECK_MSG(text.find("\ngamma \"0.5\"") != std::string::npos, text);
   CHECK(text.find("seta second:gamma \"0.9\"") != std::string::npos);
   CHECK(text.find("seta first:sensitivity \"7\"") != std::string::npos);
   CHECK(c.save_text({.scopes = [](std::string_view s) {
@@ -289,7 +289,7 @@ TEST(a_named_save_under_a_game_is_a_pair_and_exec_reads_both) {
   std::string common;
   std::string own;
   CHECK(c.read_file("empezar.cfg", common) && c.read_file("empezar.baseq2.cfg", own));
-  CHECK_MSG(common.find("seta gamma \"1.1\"") != std::string::npos &&
+  CHECK_MSG(common.find("\ngamma \"1.1\"") != std::string::npos &&
                 common.find("first:gamma") != std::string::npos &&
                 common.find("baseq2:gamma") == std::string::npos,
             common);

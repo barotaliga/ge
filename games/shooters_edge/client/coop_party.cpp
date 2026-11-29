@@ -47,6 +47,7 @@ void make(Party& p, const sv::RulesCommon& s, const sv::MapSpec& map, int slot) 
                      p.seed + 31u * static_cast<uint32_t>(slot), bots::first_arsenal());
   m.fighter.bot.yaw = s.world.entities[static_cast<size_t>(slot) + 1].view_angles.y;
   m.fighter.bot.pilot.world = &p.nav->world;
+  m.fighter.bot.pilot.pilot.set.swim_waits = true;  // a parked lift waited for in the water
   if (p.nav->swim.leading > 0) m.fighter.swim = &p.nav->swim;
   m.fighter.trap = &p.nav->trap;
   if (m.work)
@@ -121,6 +122,7 @@ void party_enter(Party& p, sv::Campaign& c, const sv::MapSpec& map, std::string&
 }
 
 void party_packets(Party& p, const sv::RulesCommon& s, int msec, std::vector<sh::Packet>& out) {
+  p.stranded.clear();
   // The helpers' split of the map, round the people (every player not a companion).
   std::array<bool, sh::kMaxClients> bot{};
   std::array<sb::WayThrough*, sh::kMaxClients> helpers{};
@@ -143,6 +145,11 @@ void party_packets(Party& p, const sv::RulesCommon& s, int msec, std::vector<sh:
     if (m.work)
       sb::party_work_command(*m.work, m.fighter, *p.nav, s, i + 1, s.sv.time, p.round.people,
                              m.cmds[2]);
+    // Stuck where nothing leads out: a new start, as a person asks for one (party.hpp); the
+    // window sends the word (`stranded`).
+    if (m.work &&
+        sb::party_stranded(m.work->strand, m.fighter, *p.nav, s, i + 1, s.sv.time, p.round.people))
+      p.stranded.push_back(i);
     sh::Packet pk;
     pk.client = i;
     pk.sequence = ++m.sequence;

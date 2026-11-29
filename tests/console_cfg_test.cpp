@@ -31,15 +31,15 @@ void use_files(Console& c, const std::map<std::string, std::string>& files) {
 
 TEST(startup_order) {
   Console c;
-  c.cvars().add({.name = "cl_fov", .fallback = "90", .flags = kArchive});
-  use_files(c, {{"default.cfg", "cl_fov 80\necho default"},
-                {"config.cfg", "cl_fov 100\necho config"},
-                {"autoexec.cfg", "echo autoexec $cl_fov\nalias t \"wait; echo late\"; t"}});
-  start(c, {"+echo", "cmdline", "+cl_fov", "110"});
+  c.cvars().add({.name = "fov", .fallback = "90", .flags = kArchive});
+  use_files(c, {{"default.cfg", "fov 80\necho default"},
+                {"config.cfg", "fov 100\necho config"},
+                {"autoexec.cfg", "echo autoexec $fov\nalias t \"wait; echo late\"; t"}});
+  start(c, {"+echo", "cmdline", "+fov", "110"});
   CHECK(c.output().size() >= 4);
   CHECK(c.output()[0] == "default" && c.output()[1] == "config");
   CHECK(c.output()[2] == "autoexec 100");
-  CHECK(c.cvars().find("cl_fov")->number == 110);
+  CHECK(c.cvars().find("fov")->number == 110);
   CHECK(c.problems().empty());
 }
 
@@ -47,12 +47,12 @@ TEST(startup_order) {
 // autoexec.cfg skipped, and every save of config.cfg written to it; the player's files untouched.
 TEST(a_session_config_is_read_and_saved_in_place_of_the_players) {
   Console c;
-  c.cvars().add({.name = "cl_fov", .fallback = "90", .flags = kArchive});
+  c.cvars().add({.name = "fov", .fallback = "90", .flags = kArchive});
   bool player_written = false;
   c.set_files(
       [](std::string_view name, std::string& text) {
         if (name == "config.cfg")
-          text = "cl_fov 100\necho player config";
+          text = "fov 100\necho player config";
         else if (name == "autoexec.cfg")
           text = "echo player autoexec";
         else
@@ -70,15 +70,15 @@ TEST(a_session_config_is_read_and_saved_in_place_of_the_players) {
   c.set_config_file(file);
   start(c, {});  // no session file yet: the defaults, nothing of the player's
   CHECK(c.output().empty());
-  CHECK(c.cvars().find("cl_fov")->number == 90);
-  c.execute("cl_fov 105; cfg_save");
+  CHECK(c.cvars().find("fov")->number == 90);
+  c.execute("fov 105; cfg_save");
   CHECK(!player_written);
   CHECK(std::filesystem::exists(file));
   Console again;
-  again.cvars().add({.name = "cl_fov", .fallback = "90", .flags = kArchive});
+  again.cvars().add({.name = "fov", .fallback = "90", .flags = kArchive});
   again.set_config_file(file);
   start(again, {});
-  CHECK(again.cvars().find("cl_fov")->number == 105);
+  CHECK(again.cvars().find("fov")->number == 105);
   std::filesystem::remove_all(file.parent_path(), ec);
 }
 
@@ -100,7 +100,7 @@ TEST(server_reads_server_cfg) {
 
 TEST(dump_lists_only_what_a_player_may_set) {
   Console c;
-  c.cvars().add({.name = "cl_fov",
+  c.cvars().add({.name = "fov",
                  .fallback = "90",
                  .flags = kArchive,
                  .help = "field of view",
@@ -109,7 +109,7 @@ TEST(dump_lists_only_what_a_player_may_set) {
   c.cvars().add({.name = "sv_fps", .fallback = "77", .flags = kServer});
   c.cvars().add({.name = "net_fakelag", .fallback = "0", .flags = kCheat});
   const std::string d = dump_text(c);
-  CHECK(d.find("// field of view [a number 10 to 140]\nseta cl_fov \"90\"") != std::string::npos);
+  CHECK(d.find("// field of view [a number 10 to 140]\nseta fov \"90\"") != std::string::npos);
   CHECK(d.find("sv_fps") == std::string::npos && d.find("net_fakelag") == std::string::npos);
 }
 
@@ -137,18 +137,18 @@ TEST(saving_one_part_writes_each_setting_with_its_value_there) {
   const std::string series =
       c.save_text({.binds = true, .layers = [&](std::string_view l) { return !game(l); }});
   const std::string own = c.save_text({.binds = false, .layers = game});
-  CHECK_MSG(series.find("seta crosshair \"5\"") != std::string::npos, series);  // set aside
-  CHECK(series.find("seta gamma \"0.8\"") != std::string::npos);
-  CHECK(series.find("seta centertime \"2\"") != std::string::npos);  // unset: the engine's
+  CHECK_MSG(series.find("\ncrosshair \"5\"") != std::string::npos, series);  // set aside
+  CHECK(series.find("\ngamma \"0.8\"") != std::string::npos);
+  CHECK(series.find("\ncentertime \"2\"") != std::string::npos);  // unset: the engine's
   CHECK(series.find("railtrail") == std::string::npos);
   CHECK(series.find("\nbind x") != std::string::npos);
-  CHECK_MSG(own.find("seta crosshair \"3\"") != std::string::npos, own);
-  CHECK(own.find("seta railtrail") != std::string::npos);
+  CHECK_MSG(own.find("\ncrosshair \"3\"") != std::string::npos, own);
+  CHECK(own.find("\nrailtrail") != std::string::npos);
   CHECK(own.find("centertime") == std::string::npos && own.find("\nbind ") == std::string::npos);
   v.set("centertime", "4", Source::local);  // one setting: the player's value is the series'
   CHECK(c.save_text({.layers = [&](std::string_view l) {
            return !game(l);
-         }}).find("seta centertime \"4\"") != std::string::npos);
+         }}).find("\ncentertime \"4\"") != std::string::npos);
   CHECK(c.save_text() == c.save_text({}));
 }
 
@@ -157,10 +157,10 @@ TEST(saving_one_part_writes_each_setting_with_its_value_there) {
 TEST(an_archived_cheat_is_left_out_of_the_saved_config) {
   Console c;
   c.cvars().add({.name = "cl_kick", .fallback = "1", .flags = kArchive | kCheat});
-  c.cvars().add({.name = "cl_fov", .fallback = "90", .flags = kArchive});
+  c.cvars().add({.name = "fov", .fallback = "90", .flags = kArchive});
   const std::string saved = c.save_text();
   CHECK_MSG(saved.find("cl_kick") == std::string::npos, saved);
-  CHECK(saved.find("seta cl_fov \"90\"") != std::string::npos);
+  CHECK(saved.find("\nfov \"90\"") != std::string::npos);
 }
 
 // Only the player's changes to the binds: no `unbindall`, the defaults left out, a key bound
@@ -209,4 +209,57 @@ TEST(saving_only_the_changes_leaves_the_game_s_aliases_out) {
   CHECK(c.drop_default_aliases() == 1);
   CHECK(c.aliases().count("d1") == 0 && c.aliases().count("zoom") == 1 &&
         c.aliases().count("newgame") == 1);
+}
+
+// A NAME NO GAME HAS ANY MORE LEAVES THE SAVED CONFIG: a setting the code archives is saved by its
+// name alone, so once it is renamed or taken away its line is unknown when read, and the next
+// save is without it. A player's own variable (made by `seta`) and a setting only a `seta`
+// archived keep `seta`, which makes them again.
+TEST(a_setting_no_game_has_drops_out_of_the_next_save) {
+  Console c;
+  c.cvars().add({.name = "r_bloom", .fallback = "1", .flags = kArchive});
+  c.cvars().add({.name = "cl_bob", .fallback = "0"});
+  c.execute("r_bloom 0.5");
+  c.execute("seta cl_bob 1");      // archived by seta: the code did not archive it
+  c.execute("seta my_counter 3");  // a player's own variable
+  const std::string saved = c.save_text();
+  CHECK_MSG(saved.starts_with(kSavedHeader), saved);
+  CHECK_MSG(saved.find("\nr_bloom \"0.5\"\n") != std::string::npos, saved);
+  CHECK_MSG(saved.find("\nseta cl_bob \"1\"\n") != std::string::npos, saved);
+  CHECK_MSG(saved.find("\nseta my_counter \"3\"\n") != std::string::npos, saved);
+
+  // The next version of the game renamed r_bloom to r_glow: the old line is unknown and gone.
+  Console next;
+  next.cvars().add({.name = "r_glow", .fallback = "1", .flags = kArchive});
+  next.cvars().add({.name = "cl_bob", .fallback = "0"});
+  use_files(next, {{"config.cfg", saved}});
+  start(next, {});
+  CHECK(next.cvars().find("r_bloom") == nullptr);
+  CHECK(next.cvars().find("cl_bob")->number == 1);
+  CHECK(next.cvars().find("my_counter")->value == "3");
+  const std::string again = next.save_text();
+  CHECK_MSG(again.find("r_bloom") == std::string::npos, again);
+  CHECK_MSG(again.find("\nseta cl_bob \"1\"\n") != std::string::npos, again);
+  CHECK_MSG(again.find("\nseta my_counter \"3\"\n") != std::string::npos, again);
+}
+
+// A config saved before settings were written by name (every one with `seta`): its `seta` lines
+// of names no game has are left out as it is read, said in one line, and not made again.
+TEST(an_older_saved_config_leaves_out_the_settings_no_game_has) {
+  Console c;
+  c.cvars().add({.name = "r_glow", .fallback = "1", .flags = kArchive});
+  const std::string old = std::string(kOldSavedHeader) +
+                          "\nunbindall\nseta r_bloom \"0.5\"\nseta r_glow \"0.25\"\n"
+                          "seta cl_oldthing \"2\"\n";
+  use_files(c, {{"config.cfg", old}});
+  start(c, {});
+  CHECK(c.cvars().find("r_bloom") == nullptr && c.cvars().find("cl_oldthing") == nullptr);
+  CHECK(c.cvars().find("r_glow")->number == 0.25);
+  CHECK_MSG(c.output().size() == 1 &&
+                c.output()[0] ==
+                    "config.cfg: 2 settings the game no longer has were left out: r_bloom, "
+                    "cl_oldthing.",
+            c.output().empty() ? std::string() : c.output()[0]);
+  CHECK(c.problems().empty());
+  CHECK(c.save_text().find("r_bloom") == std::string::npos);
 }

@@ -45,11 +45,11 @@ void add_lobby_words(console::Console& con, const std::function<void(const std::
 }
 
 void add_listen_cvars(console::Cvars& cvars, const ListenTargets& t) {
-  t.lobby = true;
+  t.lobby = false;
   cvars.bind({.name = "sv_lobby",
-              .fallback = "1",
+              .fallback = "0",
               .help = "1: a match opens every map in the lobby's warmup (ready, teams, the "
-                      "countdown), 0: the match starts with the map",
+                      "countdown), 0 (the default): the match starts with the map",
               .kind = console::CvarKind::boolean},
              &t.lobby);
   cvars.bind({.name = "sv_countdown",
@@ -88,12 +88,12 @@ void add_listen_cvars(console::Cvars& cvars, const ListenTargets& t) {
                       "1 players, 2 everyone); takes effect with the next map",
               .kind = console::CvarKind::integer},
              &t.login.login);
-  cvars.bind({.name = "sv_logintime",
+  cvars.bind({.name = "sv_login_time",
               .fallback = "60",
               .help = "how long a player who must log in has to do it, s",
               .kind = console::CvarKind::number},
              &t.login.time_s);
-  cvars.bind({.name = "sv_loginwelcome",
+  cvars.bind({.name = "sv_login_welcome",
               .fallback = "",
               .help = "a line shown before the login prompt, such as where to get a code",
               .kind = console::CvarKind::text},

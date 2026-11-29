@@ -41,7 +41,7 @@ std::string hex64(uint64_t v) {
 
 std::string at(double s) { return s < 0 ? "never" : to_fixed(s, 2); }
 
-// The net graph (r_netgraph) each preset's first playing client would draw over its last packets,
+// The net graph (scr_netgraph) each preset's first playing client would draw over its last packets,
 // one above the other, the preset named beside it, through the CPU raster the game's HUD draws by.
 void shoot_graphs(gl::Lab& lab,
                   const std::vector<std::pair<std::string, ge::hud::NetHistory>>& graphs,
@@ -71,18 +71,19 @@ void shoot_graphs(gl::Lab& lab,
   pic.width = img.width;
   pic.height = img.height;
   pic.rgba = std::move(img.rgba);
-  lab.shot({"net-graph", "THE NET GRAPH UNDER EACH PRESET",
-            "What r_netgraph draws for the first scripted client playing (else the last) over its "
-            "last 64 packets under each condition preset: one bar a packet, its height the round "
-            "trip the client had "
-            "measured when it came (300 ms to the top), a red bar to the top for each packet that "
-            "never came, yellow for one that named a frame the client no longer held, grey while "
-            "no round trip is measured yet (signing on); the ping "
-            "and the loss over the same packets above.",
-            "low even green bars on lan, taller ones as the presets worsen, more red gaps on the "
-            "lossy presets, and the loss figure close to the preset's",
-            in},
-           pic);
+  lab.shot(
+      {"net-graph", "THE NET GRAPH UNDER EACH PRESET",
+       "What scr_netgraph draws for the first scripted client playing (else the last) over its "
+       "last 64 packets under each condition preset: one bar a packet, its height the round "
+       "trip the client had "
+       "measured when it came (300 ms to the top), a red bar to the top for each packet that "
+       "never came, yellow for one that named a frame the client no longer held, grey while "
+       "no round trip is measured yet (signing on); the ping "
+       "and the loss over the same packets above.",
+       "low even green bars on lan, taller ones as the presets worsen, more red gaps on the "
+       "lossy presets, and the loss figure close to the preset's",
+       in},
+      pic);
 }
 
 void run(gl::Lab& lab) {
