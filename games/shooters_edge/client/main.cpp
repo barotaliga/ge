@@ -742,9 +742,8 @@ int run_main(int argc, char** argv) {
   in_hand.hand.at_eye = weapons_at_eye;
   cl::ServerRemix told;  // a server's or a demo's remix, not the player's own (remix.hpp)
   const auto remix_now = [&]() -> const auto& { return told.of(remix_settings); };
-  // `cr_items` (remix.hpp's `worn_arsenal`): the other game's things worn, from the next map.
-  // `reopened`: the files opened again forget what was worn, so it is put on again even when the
-  // parts compare the same (a demo recorded without a remix: everything back to the game's own).
+  // `cr_items` (remix.hpp's `worn_arsenal`): worn from the next map; `reopened`: worn again.
+  std::string worn_said;                        // the last worn_line printed (worn_news)
   const auto remix_wear = [&](bool reopened) {  // true: the remix is worn as its settings say
     remix.mod_rules = !game_content.module.empty() || !game_content.native_library.empty();
     const bool dressed = cl::remix_dress(remix, remix_now(), args.profile);
@@ -757,7 +756,8 @@ int run_main(int argc, char** argv) {
     in_hand = {};
     in_hand.hand.at_eye = cl::load_worn_held(adapter, remix, files, model_dirs, weapons);
     picture.all_figures = remix.figure != nullptr ? std::string(remix.figure->folder) : "";
-    console.print(cl::worn_line(remix));
+    if (const std::string news = cl::worn_news(remix, worn_said); !news.empty())
+      console.print(news);
     return true;
   };
   std::pair<bool, bool> remix_open{false, true};  // cr_enabled and cr_expansions as opened
@@ -1435,7 +1435,7 @@ int run_main(int argc, char** argv) {
       const bool quit_after = bench_ask == args.timedemo || bench_ask == args.playdemo;
       const bool for_attract = std::exchange(attract_asked, false);
       if (!cl::timedemo_start(files, bench_ask, bench, error, adapter)) {
-        console.print((for_attract ? "menu_attract: " : "timedemo: ") + error);
+        console.print(cl::demo_asked_by(for_attract, play_ask) + error);
         // None of the game's recordings plays: the title's night, the first map loading behind.
         if (for_attract && next_map.empty() && !listen.map) next_map = game_content.first_map;
         if (std::exchange(demo_hold, false) && !game_start.loading) con_view.set_full(false);
@@ -1452,7 +1452,7 @@ int run_main(int argc, char** argv) {
         bench.paced = play_ask;
         bench.hear = play_ask;  // its sounds and lines gathered for the draw (demo_heard.hpp)
         bench.demo.track = playback.track;
-        console.print((play_ask ? "playdemo: " : "timedemo: ") + bench.found);
+        console.print(cl::demo_asked_by(false, play_ask) + bench.found);
         cl::team_event(console, "f_demostart");
         if (play_ask && !cl::playback_begin(playback, bench, error))
           console.print("playdemo: no highlights: " + error);

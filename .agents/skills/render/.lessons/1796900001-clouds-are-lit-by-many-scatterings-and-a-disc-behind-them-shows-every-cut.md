@@ -12,7 +12,7 @@ concepts: [clouds, multiple-scattering, diffusion, deck, cover, lightning, glow,
 - A cover is a quantile of the noise (`cloud_cut`), measured over whole noise tiles.
 - Compare a kind with photographs from the valley, sun behind and to one side (the `clouds`
   view), never from the summit; stamp the eye's height against each layer, judge the in-cloud
-  look at `sv_clouddensity` 0.5 up, and shoot wind across the view (`sv_wind_dir`), not along it.
+  look at `sv_clouds_density` 0.5 up, and shoot wind across the view (`sv_wind_dir`), not along it.
 - The sun's disc (up to 60 000 against white near 1) shows through transmittance over 1e-5: keep
   T itself (not 1 - T) in half-float targets, and take the rest of a stopped march as thick as the
   ray so far. A kind that must hide the sun needs about 1.7 times its column opacity.

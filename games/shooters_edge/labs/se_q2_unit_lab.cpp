@@ -299,6 +299,7 @@ void run(gl::Lab& lab) {
   opt.share_heals = lab.arg("share") != "0";
   opt.unstick = lab.arg("unstick") != "0";
   opt.swim_waits = lab.arg("swim-waits") != "0";
+  opt.lift_turns = lab.arg("lift-turns") != "0";
   opt.god = lab.arg("god") != "0";
   // Gear on arrival: the campaign's maps in the order a playthrough first enters them, read off
   // the maps' level changes from its first map; the ones before this map's are the earlier maps.
@@ -536,7 +537,10 @@ const gl::LabSpec kSpec{
       "a new start (the before of party.hpp `party_stranded`)"},
      {"swim-waits", "1",
       "0: a bot in the water swims on into a lift parked over the node it swims to, never "
-      "waiting clear of it (the before of the pilot's `swim_waits`)"}},
+      "waiting clear of it (the before of the pilot's `swim_waits`)"},
+     {"lift-turns", "1",
+      "0: a party's members crowd a lift at once, never taking it one at a time (the before of "
+      "party.hpp `party_lift_turns`)"}},
     "",
     run,
 };

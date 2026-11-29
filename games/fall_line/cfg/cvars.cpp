@@ -161,7 +161,7 @@ void add_cvars(con::Console& c, Settings& s) {
           .kind = CvarKind::boolean,
           .values = "0: dark; 1: lit (the default)"},
          &s.lights);
-  v.bind({.name = "r_light_shadows",
+  v.bind({.name = "r_lights_shadows",
           .fallback = "1",
           .flags = kStartup,
           .help = "Whether the nearest, brightest lamps cast shadows, with r_lights on.",
@@ -450,7 +450,7 @@ void add_cvars(con::Console& c, Settings& s) {
           .values = "-1: the map's (the default); 0..1: that share of the sky"},
          &s.cover);
   v.bind(
-      {.name = "sv_clouddensity",
+      {.name = "sv_clouds_density",
        .fallback = "-1",
        .flags = kRun,
        .help = "How dense the clouds are, the sun and the moon shining through their thin patches.",
@@ -458,7 +458,7 @@ void add_cvars(con::Console& c, Settings& s) {
        .max = 1,
        .values = "-1: the map's (the default); 0: thin; 1: dense; 0..1: between"},
       &s.thick);
-  v.bind({.name = "sv_cloudheight",
+  v.bind({.name = "sv_clouds_height",
           .fallback = "-1",
           .flags = kRun,
           .help = "How high the lowest cloud layer's base is over the valley floor in metres, a "
@@ -468,7 +468,7 @@ void add_cvars(con::Console& c, Settings& s) {
           .values = "-1: the map's (the default); 0..12000: that many metres, the layers above "
                     "moved with it"},
          &s.cloud_height);
-  v.bind({.name = "sv_cloudthickness",
+  v.bind({.name = "sv_clouds_thickness",
           .fallback = "-1",
           .flags = kRun,
           .help = "How tall the lowest cloud layer stands from its base to its top in metres, a "
@@ -477,7 +477,7 @@ void add_cvars(con::Console& c, Settings& s) {
           .max = 12000,
           .values = "-1: the map's (the default); 0..12000: that many metres"},
          &s.cloud_thickness);
-  v.bind({.name = "sv_cloudspeed",
+  v.bind({.name = "sv_clouds_speed",
           .fallback = "-1",
           .flags = kRun,
           .help = "How fast the clouds drift, as a share of the wind aloft at their height.",
@@ -531,8 +531,8 @@ void add_cvars(con::Console& c, Settings& s) {
   knob("sv_sun2", "How bright a second sun is against the sun, 0 none.", 2, &s.sun2);
   knob("sv_planet", "How large a planet looks, its angular radius in degrees, 0 none.", 60,
        &s.planet);
-  knob("sv_planetdir", "The planet's heading in degrees.", 360, &s.planet_dir);
-  knob("sv_planetel", "The planet's elevation in degrees.", 90, &s.planet_el);
+  knob("sv_planet_dir", "The planet's heading in degrees.", 360, &s.planet_dir);
+  knob("sv_planet_el", "The planet's elevation in degrees.", 90, &s.planet_el);
   knob("sv_ring", "How far the planet's ring reaches, its outer radius in the planet's, 0 none.", 4,
        &s.ring);
   knob("sv_nebula", "How bright a nebula is against the snow's white, 0 none.", 2, &s.nebula);

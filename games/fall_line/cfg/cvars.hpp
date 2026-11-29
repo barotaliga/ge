@@ -7,7 +7,7 @@
 //   vid_width vid_height vid_vsync      the window (A, latched: read at startup)
 //   r_taa r_scale r_occlusion r_shadowsize r_bloom r_snow r_trails r_spray r_precip
 //   r_precip_density r_splashes r_wet r_lightning r_weather r_clouds r_sunsize r_moonsize
-//   r_lights r_light_shadows r_fog r_fog_quality
+//   r_lights r_lights_shadows r_fog r_fog_quality
 //                                       the picture (A, latched: the frame is made once)
 //   r_sharpen r_sunrays r_flare r_vignette r_chromatic r_grain r_lensdirt r_motionblur r_ao
 //   r_ao_radius r_dof r_dof_focus
@@ -21,11 +21,11 @@
 //                                       the sound's faders, and the storm's thunder heard (A)
 //   scr_format scr_quality scr_chroma   F12's screenshots (engine/capture/screenshot.hpp, A)
 //   sv_seed sv_hour                     the run's map and hour (the server's, server info)
-//   sv_weather sv_snowfall sv_snowline sv_fog sv_wind sv_wind_dir sv_cover sv_clouddensity
-//   sv_skyrate sv_cloudheight sv_cloudthickness sv_cloudspeed sv_storm
+//   sv_weather sv_snowfall sv_snowline sv_fog sv_wind sv_wind_dir sv_cover sv_clouds_density
+//   sv_skyrate sv_clouds_height sv_clouds_thickness sv_clouds_speed sv_storm
 //                                       the sky over the run, picked by hand, and how fast its
 //                                       hour runs (the server's, server info; sim/sky.hpp)
-//   sv_skytype sv_skyair sv_skydust sv_sunsize sv_sun2 sv_planet sv_planetdir sv_planetel
+//   sv_skytype sv_skyair sv_skydust sv_sunsize sv_sun2 sv_planet sv_planet_dir sv_planet_el
 //   sv_ring sv_nebula sv_skystars sv_skyglow
 //                                       the kind of sky (render/sky_style.hpp's types) and its
 //                                       knobs (the server's, server info; app/sky_type.hpp)
@@ -36,10 +36,10 @@
 // ge:summary Fall Line's cvars: the window, the picture, the camera, the sound, the map, the hunt
 // ge:keywords fall-line cvars settings cfg vid_width r_taa r_bloom r_shadowsize cl_view volume
 // ge:keywords s_mute sv_seed sv_hour add_cvars register_cvars sv_weather sv_snowfall sv_fog
-// ge:keywords sv_wind sv_wind_dir sv_cover sv_clouddensity sv_skyrate r_clouds
-// ge:keywords r_lights r_light_shadows lamps
-// ge:keywords sv_cloudthickness sv_skytype sky-type sky-knobs cam_chase_dist v_motion r_precip
-// ge:keywords r_precip_density r_splashes r_wet sv_snowline rain sv_cloudheight sv_cloudspeed
+// ge:keywords sv_wind sv_wind_dir sv_cover sv_clouds_density sv_skyrate r_clouds
+// ge:keywords r_lights r_lights_shadows lamps
+// ge:keywords sv_clouds_thickness sv_skytype sky-type sky-knobs cam_chase_dist v_motion r_precip
+// ge:keywords r_precip_density r_splashes r_wet sv_snowline rain sv_clouds_height sv_clouds_speed
 // ge:keywords sv_storm r_lightning s_thunder thunderstorm
 // ge:keywords r_sunsize r_moonsize disc-size
 // ge:keywords sv_lethal sv_armyfire sv_helis sv_paras hunt army

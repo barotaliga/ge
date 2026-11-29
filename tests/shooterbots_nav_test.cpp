@@ -18,6 +18,7 @@
 #include "check.hpp"
 #include "golden.hpp"
 #include "shooter/brush_hull.hpp"
+#include "shooterbots/map_nav.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooterbots/nav_script.hpp"
 #include "shooters_edge/sim/arena.hpp"
@@ -630,4 +631,29 @@ TEST(an_elevator_has_a_stop_a_floor_and_each_button_sends_it_from_its_own_floor)
   ge::shooterbots::NavMover none;
   CHECK(!ge::shooterbots::make_elevator(none, 3, 200, false, 0, -128, {}));
   CHECK(none.stops.empty() && !ge::shooterbots::elevator(none));
+}
+
+TEST(a_crusher_that_rests_for_good_is_a_floor_there_shut_till_it_comes) {
+  // r2m2's boulder: fired once, rolled down a ramp and into a pit, where it stays (its last
+  // corner's wait -1) as the floor across the pit. A lift beside it (no `dmg`) stays a mover.
+  sh::BrushModel bm;
+  sb::NavMover boulder;
+  boulder.ent = 7;
+  boulder.model = &bm;
+  boulder.rest = {0, 0, 0};
+  boulder.stops = {{0, 0, 0}, {0, -400, -240}, {0, -580, -340}};
+  boulder.end_stop = 2;
+  boulder.dmg = 200;
+  sb::NavMover lift = boulder;
+  lift.ent = 8;
+  lift.dmg = 0;
+  std::vector<sb::NavMover> movers = {boulder, lift};
+  sh::MoveWorld world;
+  world.count = 1;
+  std::vector<sb::NavBridge> bridges;
+  CHECK(sb::nav_trap_floors(movers, world, bridges) == 1);
+  CHECK(movers.size() == 1 && movers[0].ent == 8);              // the lift still rides
+  CHECK(world.count == 2 && world.solids[1].origin.z == -340);  // the floor where it rests
+  CHECK(bridges.size() == 1 && bridges[0].ent == 7 && bridges[0].out_at.y == -580 &&
+        bridges[0].spawn.z == 0 && bridges[0].wait == 0);  // shut till it is there, for good
 }

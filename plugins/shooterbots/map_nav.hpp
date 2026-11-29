@@ -95,6 +95,13 @@ struct NavBridge {
   ge::shooter::Vec3f out_at;
 };
 
+// (`trapfloor`, nav_trap_floor.cpp) Each crushing train of `movers` that comes to rest for good
+// (a `dmg` and an `end_stop`: r2m2's boulder fills its pit to the rim) made a floor where it rests:
+// its box there put in `world`, a bridge out there for good in `bridges` (its nodes shut till it
+// comes), and the train taken out of `movers`. How many it made.
+int64_t nav_trap_floors(std::vector<NavMover>& movers, MoveWorld& world,
+                        std::vector<NavBridge>& bridges);
+
 // A crawl (`add_crawlways`): a region under a roof too low to stand under, searched as a tree of
 // ducked cells (16 units apart) from where it was first entered; its ends where he stands again,
 // each by the node there.

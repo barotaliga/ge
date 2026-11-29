@@ -297,6 +297,10 @@ TEST(the_search_path_finds_a_demo_with_or_without_its_extension) {
   cl::Timedemo none;
   CHECK(!cl::timedemo_start(files, "demo9", none, error));
   CHECK(error.find("demo9") != std::string::npos);
+  // The line is named for what asked: a playdemo that finds nothing says playdemo.
+  CHECK(cl::demo_asked_by(false, true) == "playdemo: ");
+  CHECK(cl::demo_asked_by(false, false) == "timedemo: ");
+  CHECK(cl::demo_asked_by(true, true) == "menu_attract: ");
 
   // A file's path is read from disk and reported as that path.
   const std::string path = (std::filesystem::temp_directory_path() / "se_demo_test.dem").string();
@@ -487,6 +491,8 @@ TEST(a_demo_plays_from_the_game_folder_its_server_ran_unless_another_was_asked) 
   // A folder that is not there: the window's, with a line saying what to do.
   CHECK(cl::demo_game_dir(base, "id1", "ctf", note) == "id1");
   CHECK(note.find("ctf") != std::string::npos && note.find("-game ctf") != std::string::npos);
+  // QuakeWorld's own folder missing: the base plays the demo whole, and nothing is said.
+  CHECK(cl::demo_game_dir(base, "id1", "qw", note) == "id1" && note.empty());
   // A recording naming a path is never followed out of the base folder.
   CHECK(cl::demo_game_dir(base, "id1", "../fortress", note) == "id1");
   CHECK(cl::demo_game_dir(base, "id1", "..", note) == "id1");

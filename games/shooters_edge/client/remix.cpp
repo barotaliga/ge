@@ -420,6 +420,13 @@ std::string worn_line(const RemixFiles& r) {
   return line;
 }
 
+std::string worn_news(const RemixFiles& r, std::string& said) {
+  std::string line = worn_line(r);
+  if (line == (said.empty() ? worn_line(RemixFiles{}) : said)) return "";
+  said = line;
+  return line;
+}
+
 bool load_worn_held(const GameAdapter& game, const RemixFiles& remix, const SearchPath& own,
                     std::span<const std::string> dirs, std::vector<ge::viewmodel::HeldModel>& out) {
   // A game library of Quake II's in the game's folder plays the match: Quake II's held set by

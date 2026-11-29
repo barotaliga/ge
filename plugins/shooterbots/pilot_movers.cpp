@@ -141,6 +141,14 @@ const NavMover* over_him(const Pilot& p, const PilotSense& s, float margin) {
   return nullptr;
 }
 
+bool boards_platform(const NavGraph& g, const NavLink& l, int32_t a, int32_t b) {
+  if (l.kind != NavKind::walk || l.mover < 0 || node(g, b).mover != l.mover ||
+      node(g, a).mover == l.mover)
+    return false;
+  const NavMover* m = mover_of(g.movers, l.mover);
+  return m != nullptr && moving_platform(*m);
+}
+
 bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b) {
   return mover_in_way(p, s, l, a, b, p.set.under_plat);
 }

@@ -9,11 +9,14 @@
 #include "shooters_edge/net/q2_match.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
 #include <vector>
 
 #include "core/num.hpp"
 #include "core/num_text.hpp"
 #include "server/overtime.hpp"
+#include "server/standby.hpp"
 #include "shooters_edge/server/chat_rules.hpp"
 #include "shooters_edge/server/q2_server.hpp"
 #include "shooters_edge/server/q2_spectate.hpp"
@@ -454,6 +457,41 @@ void coach_cameras(Q2Match& m) {
   }
 }
 
+// A setting the standby words read: the limits the warmup holds for the match, else the rules'
+// own; NaN for one this server has not got (no cap on the time limit is kept: the words' own).
+double standby_number(void* ctx, std::string_view name) {
+  const Q2Match& m = *static_cast<const Q2Match*>(ctx);
+  if (name == "sv_prewar")
+    return m.on ? static_cast<double>(m.lobby.settings.prewar) : std::nan("");
+  if (m.hold.held && name == "timelimit") return std::strtod(m.hold.timelimit.c_str(), nullptr);
+  if (m.hold.held && name == "fraglimit") return std::strtod(m.hold.fraglimit.c_str(), nullptr);
+  const ge::console::Cvar* c = (*m.rules)->cvars.find(name);
+  return c != nullptr ? c->number : std::nan("");
+}
+
+// `timeup`, `fragsup`, `overtime`, `silence`, `prewar` (server/standby.hpp): the setting stepped
+// as the referee's limit is, held for the match in the warmup, and everyone told.
+bool standby_words(Q2Match& m, int slot, const std::string& line) {
+  gs::StandbyCaller who;
+  who.admin = gs::referee_is(m.referee, slot);
+  who.in_match = in_match(m);
+  gs::StandbyAnswer out;
+  if (!gs::standby_command(line, who, {&m, standby_number}, out)) return false;
+  for (const gs::StandbyChange& c : out.changes) {
+    if (c.name == "sv_prewar")
+      m.lobby.settings.prewar = std::atoi(c.value.c_str());
+    else if (m.hold.held && c.name == "timelimit")
+      m.hold.timelimit = c.value;
+    else if (m.hold.held && c.name == "fraglimit")
+      m.hold.fraglimit = c.value;
+    else
+      m.rules->console(c.name + " \"" + c.value + "\"");
+  }
+  if (!out.everyone.empty()) say(m, -1, out.everyone);
+  if (!out.caller.empty()) say(m, slot, out.caller);
+  return true;
+}
+
 bool hook(void* ctx, int slot, const std::string& line) {
   Q2Match& m = *static_cast<Q2Match*>(ctx);
   if (m.rules != nullptr && slot >= 0 && slot < kSlots && slot < sh::kMaxClients) {
@@ -475,6 +513,7 @@ bool hook(void* ctx, int slot, const std::string& line) {
       referee_turn(m);
       return true;
     }
+    if (standby_words(m, slot, line)) return true;
     if (stats_word(m, slot, line)) return true;
     if (line == "pause" && gs::timeout_paused(m.timeout)) {
       say(m, slot, "The game is in a timeout. Type timein to end yours early.");
