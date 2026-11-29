@@ -110,4 +110,18 @@ TEST(the_spray_follows_the_discharge_and_the_seed) {
   CHECK(splash.empty());
   r::splash_spray({.speed = 6, .size = 0.5}, c, splash);
   CHECK(splash.size() == 80);
+  // A look of its own: half as many drops, drawn as it says.
+  std::vector<r::Particle> watery;
+  const r::SprayLook look{.share = 0.5,
+                          .size = 0.025,
+                          .opacity = 0.55,
+                          .albedo = 0.75,
+                          .tint = {0.7f, 0.85f, 1.0f},
+                          .glow = 0.5,
+                          .streak = 0.07};
+  r::splash_spray({.speed = 6, .size = 0.5}, c, watery, look);
+  CHECK(watery.size() == 40);
+  for (const r::Particle& p : watery)
+    CHECK(p.size == 0.025f && p.opacity == 0.55f && p.glow == 0.5f && p.tint[2] == 1.0f &&
+          p.tint[0] == 0.7f && p.streak == 0.07f);
 }
