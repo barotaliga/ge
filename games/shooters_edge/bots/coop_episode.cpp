@@ -47,6 +47,7 @@ constexpr int kFlagGodmode = 64;  // the program's `flags` bit for `god`
 constexpr double kCrushed_s = 4, kCrushEvery_s = 0.5;
 constexpr float kCrushAway = 96;
 constexpr size_t kCrushKept = 24;
+constexpr float kStillAway = 64;  // moved this far, he is not still (EpisodeMap::still_since_s)
 struct Crush {
   std::vector<sh::Vec3f> free;  // where he stood, oldest first
   double kept_s = -1;           // when the last was kept
@@ -411,6 +412,8 @@ EpisodeReport run_coop_episode(const EpisodeOptions& opt) {
     std::vector<sh::Vec3f> blast;  // the leader's blast jump in the air (empty: none)
     int blast_frame = 0;
     bool in_grenade = false;
+    sh::Vec3f still_at = c.server->world.entities[1].origin;
+    double still_s = 0;
     for (; frame < frames && !changed; frame++) {
       const sv::RulesCommon& now = *c.server;
       const double t = now.sv.time;
@@ -436,6 +439,13 @@ EpisodeReport run_coop_episode(const EpisodeOptions& opt) {
         if ((had & kFlagGodmode) == 0) {
           *fl = pg::as_word(static_cast<float>(had | kFlagGodmode));
           qs->sv.edicts[static_cast<size_t>(k) + 1].flags = had | kFlagGodmode;
+        }
+      }
+      {  // the leader's stillness (EpisodeMap::still_since_s)
+        const sh::Vec3f d = now.world.entities[1].origin - still_at;
+        if (d.x * d.x + d.y * d.y + d.z * d.z > kStillAway * kStillAway) {
+          still_at = now.world.entities[1].origin;
+          still_s = static_cast<double>(frame) / 72;
         }
       }
       for (int k = 0; opt.god && q && dmg_field >= 0 && k <= partners; k++)
@@ -642,6 +652,8 @@ EpisodeReport run_coop_episode(const EpisodeOptions& opt) {
       }
     }
     em.seconds = static_cast<double>(frame) / 72;
+    em.end_at = c.server->world.entities[1].origin;
+    em.still_since_s = still_s;
     // An intermission that leads to no map is the game's end (Scourge's hipend: Armagon dead, the
     // finale): the map is finished.
     if (!changed && em.exit_s >= 0) {

@@ -1,7 +1,7 @@
 // The way out of the water (swim.hpp): the wet cells, the exits, the breadth-first field.
 //
 // ge:summary The swim field's build and its query: wet cells, exit seeds, BFS, the next waypoint
-// ge:keywords swim water pool escape flow-field build_swim swim_next bfs
+// ge:keywords swim water pool escape flow-field build_swim swim_next bfs sink well hanging-water
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_swim_test.cpp
 #include "shooterbots/swim.hpp"
@@ -15,6 +15,8 @@
 namespace ge::shooterbots {
 
 namespace {
+
+constexpr float kSinkPitch = 89;  // a swimmer's view pitched down to sink out of the water
 
 bool wet_at(const MoveWorld& world, Vec3f p) {
   return box_free(world, p) && water_contents(world, p) <= kContentsWater;
@@ -262,6 +264,42 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
           extra.push_back({a, b, NavKind::swim, set.cell_s});
           extra.push_back({b, a, NavKind::swim, set.cell_s});
           out.cell_links += 2;
+        }
+      }
+  // OUT OF THE WATER'S BOTTOM: a bottom wet cell with open air under it (r2m3's well, its water
+  // hanging over the room under it) is left by sinking out of it, down onto the floor it falls to
+  // (the fall run on the move; the floor node within 24 of where it lands, in its column).
+  for (int32_t k = 1; k < nz; k++)
+    for (int32_t j = 0; j < ny; j++)
+      for (int32_t i = 0; i < nx; i++) {
+        const int32_t a = g.swim_node[index(i, j, k)];
+        if (a < 0 || g.swim_node[index(i, j, k - 1)] >= 0) continue;
+        const Vec3f under = centre(i, j, k - 1);
+        if (!box_free(world, under) || water_contents(world, under) <= kContentsWater) continue;
+        out.proofs++;
+        MoveState ms;
+        ms.origin = centre(i, j, k);
+        MoveCmd c;
+        c.msec = 13;
+        c.angles = {kSinkPitch, 0, 0};
+        c.forward = 320;  // pitched straight down: a swimmer sinks
+        int steps = 0;
+        const int most = static_cast<int>(set.prove_s * 1000 / 13);
+        for (; steps < most && ms.ground < 0; steps++) run_command(ms, c, set.move, world);
+        if (ms.ground < 0 || ms.waterlevel > 0) continue;
+        const Vec3f at = ms.origin;
+        const auto ci = static_cast<int32_t>((at.x - g.lo.x) / g.set.spacing);
+        const auto cj = static_cast<int32_t>((at.y - g.lo.y) / g.set.spacing);
+        if (ci < 0 || cj < 0 || ci >= g.cols || cj >= g.rows) continue;
+        const size_t col =
+            static_cast<size_t>(ci) * static_cast<size_t>(g.rows) + static_cast<size_t>(cj);
+        for (int32_t q = 0; q < g.col_n[col]; q++) {
+          const int32_t f = g.col_first[col] + q;
+          const Vec3f d = g.nodes[static_cast<size_t>(f)].origin - at;
+          if (d.x * d.x + d.y * d.y > 24 * 24 || std::fabs(d.z) > 24) continue;
+          extra.push_back({a, f, NavKind::swim, static_cast<float>(steps) * 0.013f});
+          out.sinks++;
+          break;
         }
       }
   // A pool's floor and the water it stands in (the cell it is in, else the one above it).
