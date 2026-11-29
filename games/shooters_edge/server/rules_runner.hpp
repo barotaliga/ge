@@ -94,6 +94,7 @@ struct StaticEntity {
   float frame = 0, colormap = 0, skin = 0;
   sh::Vec3f origin, angles;
   pg::EntityExtras extras;
+  float scale = 1;  // the program's size for it at makestatic (1 as built)
 };
 
 // A map as a runner starts it: the shooter plugin's (shooter/map_spec.hpp).

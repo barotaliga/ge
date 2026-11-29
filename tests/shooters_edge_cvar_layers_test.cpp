@@ -21,6 +21,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "console/view.hpp"
+#include "net/net_cvars.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/coop_mode.hpp"
@@ -34,6 +35,7 @@
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/menu_script.hpp"
 #include "shooters_edge/net/q2_remote.hpp"
+#include "shooters_edge/sound/ambience.hpp"
 #include "shooters_edge/view/hand.hpp"
 
 namespace cl = shooters_edge::client;
@@ -60,14 +62,18 @@ struct Window {
   ge::audio::MusicConsole music;  // bgmvolume and cd, the window's before the game's
   cl::GameStart start;
   cl::GameCvarValues game;
-  int crouch = 1;            // the remote's cl_predict_crouch
-  int noskins = 0;           // the picture's stock_figures (Quake II's cl_noskins)
-  bool items_still = false;  // the picture's items_still (Quake II's cl_nobob)
-  int moves = 62;            // the remote's q2_maxfps (Quake II's cl_maxfps)
-  double frame_cap = 0;      // the pacing's frame cap (our cl_maxfps, Quake II's r_maxfps)
-  cl::ChatExtras chat;       // the chat's extras (Quake II's cl_chat_sound)
-  bool show_pause = true;    // window_cvars.cpp's scr_showpause (Quake II's scr_showpause)
-  bool minimize = true;      // platform/window_cvars.cpp's vid_minimize
+  int crouch = 1;                     // the remote's cl_predict_crouch
+  int noskins = 0;                    // the picture's stock_figures (Quake II's cl_noskins)
+  bool items_still = false;           // the picture's items_still (Quake II's cl_nobob)
+  int moves = 62;                     // the remote's q2_maxfps (Quake II's cl_maxfps)
+  double frame_cap = 0;               // the pacing's frame cap (our cl_maxfps, Quake II's r_maxfps)
+  cl::ChatExtras chat;                // the chat's extras (Quake II's cl_chat_sound)
+  bool show_pause = true;             // window_cvars.cpp's scr_showpause (Quake II's scr_showpause)
+  bool minimize = true;               // platform/window_cvars.cpp's vid_minimize
+  bool sound_on = true;               // platform/window_cvars.cpp's s_enable
+  int auto_focus = 0;                 // platform/window_cvars.cpp's s_autofocus
+  ge::net::VoiceConfig voice_config;  // the engine's voice (net/net_cvars.hpp)
+  ge::net::VoiceCvars voice;
 
   explicit Window(const pr::GameProfile& g) {
     cl::add_coop_cvars(console, coop);
@@ -109,6 +115,23 @@ struct Window {
          .values = "1: minimised (the default, but on a Mac); 0: it stays full "
                    "screen behind the other window (the default on a Mac)"},
         &minimize);
+    voice.config = &voice_config;
+    ge::net::add_voice_cvars(console.cvars(), voice);
+    // The sound's switches as platform/window_cvars.cpp registers them.
+    console.cvars().bind({.name = "s_enable",
+                          .fallback = "1",
+                          .flags = con::kArchive,
+                          .help = "Whether the game makes any sound.",
+                          .kind = con::CvarKind::boolean},
+                         &sound_on);
+    console.cvars().bind({.name = "s_autofocus",
+                          .fallback = "0",
+                          .flags = con::kArchive,
+                          .help = "When the game is heard while you are in another window.",
+                          .kind = con::CvarKind::integer,
+                          .min = 0,
+                          .max = 2},
+                         &auto_focus);
     // The pacing's frame cap as platform/pacing.cpp registers it (that file links the platform).
     console.cvars().bind({.name = "cl_maxfps",
                           .fallback = "0",
@@ -672,6 +695,38 @@ TEST(the_2d_switch_and_the_frame_graph_are_every_games) {
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], {});
   CHECK(w.game.screen.draw2d == 3 && v.find("scr_draw2d")->value == "3");
   CHECK(v.clashes().empty());
+}
+
+TEST(quakes_modern_sound_spellings_reach_our_sound_settings) {
+  // The modern client's sound lines in a Quake config: the ambience by its s_ names, the level's
+  // fixed sounds, no sound at all and the sound in another window by their values.
+  Window w(pr::kGameProfiles[0]);
+  con::Cvars& v = w.console.cvars();
+  v.set("s_ambientlevel", "0.5", con::Source::local);
+  v.set("s_ambientfade", "40", con::Source::local);
+  CHECK(v.find("ambient_level")->value == "0.5" && v.find("ambient_fade")->value == "40");
+  CHECK(shooters_edge::ambient_settings().statics);
+  v.set("cl_staticSounds", "0", con::Source::local);
+  CHECK(!shooters_edge::ambient_settings().statics && v.find("s_level_sounds")->value == "0");
+  v.set("cl_staticsounds", "1", con::Source::local);
+  CHECK(shooters_edge::ambient_settings().statics);
+  v.set("s_nosound", "1", con::Source::local);
+  CHECK(!w.sound_on);
+  v.set("s_nosound", "0", con::Source::local);
+  CHECK(w.sound_on);
+  v.set("sys_inactivesound", "0", con::Source::local);
+  CHECK(w.auto_focus == 2);  // heard only from the game's own window
+  v.set("sys_inactivesound", "1", con::Source::local);
+  CHECK(w.auto_focus == 0);
+  v.set("cl_voip_send", "1", con::Source::local);  // sent when they speak
+  CHECK(v.find("voice_mode")->value == "1");
+  v.set("cl_voip_vad_delay", "0.5", con::Source::local);
+  CHECK(v.find("voice_hangover")->value == "0.5");
+  v.set("cl_voip_play", "0", con::Source::local);
+  CHECK(v.find("voice_volume")->value == "0");
+  CHECK(v.clashes().empty());
+  v.set("ambient_level", "0.3", con::Source::local);  // the shared settings as they were
+  v.set("ambient_fade", "100", con::Source::local);
 }
 
 TEST(the_competitive_settings_are_every_classic_games) {

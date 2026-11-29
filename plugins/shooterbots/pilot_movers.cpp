@@ -216,7 +216,9 @@ bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t
   }
   if (l.kind == NavKind::ride) {
     const float up = now->absmin.z - rest->absmin.z;
-    if (p.set.under_plat && !aboard(p, s, l.mover) && under_raised(p, s, l.mover)) return true;
+    if ((p.set.under_plat || p.set.ride_out_from_under) && !aboard(p, s, l.mover) &&
+        under_raised(p, s, l.mover))
+      return true;
     return p.set.floor_swim && s.waterlevel >= 2 && (up > kRideRest || up < -kRideRest) &&
            s.origin.z + kPlayerMins.z < now->absmax.z - kStandUp;
   }

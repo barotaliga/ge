@@ -519,7 +519,12 @@ void DemoSounds::frame(const DemoState& s, std::span<const DemoSound> started,
   // s_upscale turned since the list was read: each sound read again from the copy it now names
   // (already playing ones finish as they are).
   if ((enhanced_ != nullptr && *enhanced_) != listed_enhanced_) relist(false);
-  static_loops(s);
+  if (ambient_settings().statics) {
+    static_loops(s);
+  } else if (!static_ever_.empty()) {  // cl_staticsounds 0: the level's fixed sounds stopped
+    for (size_t i = 0; i < static_ever_.size(); i++) channels_.stop(static_entity(i));
+    static_ever_.clear();  // so they start again where they stand once it is 1
+  }
   for (const auto& [entity, channel] : stopped) channels_.stop(entity, channel);
   // The delayed ones due: each counts down by the frame's time (a shotgun's pump after its shot).
   for (DemoSound& d : later_) d.delay -= dt;
