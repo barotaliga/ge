@@ -13,8 +13,10 @@
 //   - the programs that have it (the window, the dedicated server).
 // A synonym whose target no pass has stays a row of its own.
 //
-// THE PAGE: a search over names, spellings and help; filters by game (each game's own filter takes
-// in the games it names), by kind (settings, commands, flags), by layer and by program; every row
+// THE PAGE: the console language's guide (how a config is written), then a search over names,
+// spellings and help; filters by game (each game's own filter takes in the games it names, and says
+// the game's note: a mission pack and how to play it), by kind (settings, commands, flags, game
+// values, functions), by layer and by program; every row
 // a link (`#setting-sv_hostname`); the data embedded as JSON (`manual_json`, also written beside it
 // as `manual.json` for any other tool).
 //
@@ -47,12 +49,12 @@ struct ManualSpelling {
 };
 
 struct ManualRow {
-  ManualKind kind = ManualKind::setting;  // setting, command or flag (synonyms fold into these)
+  ManualKind kind = ManualKind::setting;  // not a synonym: synonyms fold into these
   std::string name;
   std::vector<std::string> programs;
   std::vector<std::string> games;  // empty: in every pass of its programs
   std::string layer, type, fallback, min, max, flags, help, values;
-  std::string arg;  // a flag's argument
+  std::string arg;  // a flag's argument; a function's arguments
   std::vector<ManualOwn> own;
   std::vector<ManualSpelling> spellings;
 };
@@ -62,6 +64,9 @@ struct ManualPage {
   std::string title = "Reference manual";
   std::string intro;    // a line under the title
   std::string version;  // the build's, shown at the foot ("" none)
+  // The console language's guide (script_guide.hpp: paragraphs split by a blank line, each led by
+  // its subject in capitals), shown above the rows; "" none. `guide_note` a line under its title.
+  std::string guide, guide_note;
 };
 
 // Every source's entries merged into rows (THE MERGE above), sorted by kind, then name.

@@ -204,7 +204,9 @@ void add_chat_extras(con::Console& c, ChatExtras& x) {
           .help = "Whether you answer f_version, !version and f_server asked in chat.",
           .kind = con::CvarKind::boolean},
          &x.queries);
-  c.add_macro("lastip", [&x] { return x.seen.empty() ? std::string() : x.seen.back(); });
+  c.add_macro(
+      "lastip", [&x] { return x.seen.empty() ? std::string() : x.seen.back(); },
+      con::MacroKind::plain, "The last address a game line named.");
   c.add_command("clearchathud", "clearchathud: the chat lines on screen taken away",
                 [&x](con::Console&, const con::Args&) { x.feed.clear(); });
   c.add_command("followip",

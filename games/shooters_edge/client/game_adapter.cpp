@@ -50,12 +50,15 @@ void add_adapter_commands(ge::console::Console& con, const GameAdapter& adapter,
                   });
   ge::vfs::add_search_commands(con, files.vfs);  // path, dir, fdir, whereis
   // $com_maplist: every map the files hold, by name, a space between.
-  con.add_macro("com_maplist", [&adapter, &files] {
-    std::string all;
-    for (const std::string& name : adapter.list_maps(adapter, files))
-      all += (all.empty() ? "" : " ") + name;
-    return all;
-  });
+  con.add_macro(
+      "com_maplist",
+      [&adapter, &files] {
+        std::string all;
+        for (const std::string& name : adapter.list_maps(adapter, files))
+          all += (all.empty() ? "" : " ") + name;
+        return all;
+      },
+      ge::console::MacroKind::plain, "Every map the game's files hold, by name, a space between.");
   con.add_command("demos", "demos: the recordings the game's files hold (playdemo <it>)",
                   [&adapter, &files](Con& c, const Args&) {
                     const std::vector<std::string> demos = adapter.list_demos(adapter, files);

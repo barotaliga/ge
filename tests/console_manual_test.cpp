@@ -36,8 +36,8 @@ struct Rig {
         {.name = "fov", .fallback = "90", .flags = kArchive, .help = "the view's width in degrees"},
         &fov);
     con.add_command("screenshot", "screenshot: the picture kept", [](Console&, const Args&) {});
-    con.set_manual({.program = {"se", "Shooter's Edge", {}},
-                    .games = {{"q1", "Quake", {}}, {"q2", "Quake II", {}}},
+    con.set_manual({.program = {"se", "Shooter's Edge", {}, {}},
+                    .games = {{"q1", "Quake", {}, {}}, {"q2", "Quake II", {}, {}}},
                     .pass = "",
                     .flags = {{"-game", "<folder>", "Play a mod."}}});
   }
@@ -130,7 +130,7 @@ TEST(settings_outside_the_console_join_the_pass) {
   Console con(true);
   con.cvars().add({.name = "hostname", .fallback = "a", .help = "the console's"});
   ManualInfo info;
-  info.program = {"sv", "Server", {}};
+  info.program = {"sv", "Server", {}, {}};
   info.pass = "q2";
   info.more = [](std::string_view games, std::vector<ManualEntry>& out) {
     Cvars rules(true);
@@ -170,12 +170,43 @@ TEST(the_source_text_reads_back_field_for_field) {
 
 TEST(a_game_line_keeps_the_games_its_filter_takes_in) {
   ManualSource s;
-  s.games = {{"qw", "QuakeWorld", {"q1"}}};
+  s.games = {{"qw", "QuakeWorld", {"q1"}, {}},
+             {"q1-hipnotic", "Scourge of Armagon", {"q1"}, "Start it with -game hipnotic."}};
   ManualSource back;
   std::string error;
   CHECK(read_manual(manual_text(s), back, error));
-  CHECK(back.games.size() == 1 && back.games[0].takes_in.size() == 1 &&
+  CHECK(back.games.size() == 2 && back.games[0].takes_in.size() == 1 &&
         back.games[0].takes_in[0] == "q1" && back.games[0].name == "QuakeWorld");
+  CHECK(back.games[0].note.empty() && back.games[1].note == "Start it with -game hipnotic.");
+  // A note for a game no line names is refused.
+  ManualSource bad;
+  CHECK(!read_manual("# manual 1\n# note q9 A game.\n", bad, error));
+  CHECK(error.find("line 2") != std::string::npos);
+}
+
+// The script's words join every pass: the console's game values and functions with their
+// arguments, the expressions' own functions, each marked when it reads the player's own state.
+TEST(a_pass_lists_the_game_values_and_functions) {
+  Rig r;
+  r.con.add_macro("health", [] { return std::string("100"); }, MacroKind::team, "Your health.");
+  r.con.add_game_func(
+      "has_weapon", [](const std::vector<ExprValue>&, ExprValue&, std::string&) { return true; },
+      MacroKind::team, "n", "1 when you carry it.");
+  const std::vector<ManualEntry> q1 = r.pass("q1");
+  const ManualEntry* health = find(q1, ManualKind::value, "health");
+  CHECK(health != nullptr && health->flags == "team" && health->help == "Your health.");
+  const ManualEntry* has = find(q1, ManualKind::function, "has_weapon");
+  CHECK(has != nullptr && has->target == "n" && has->flags == "team");
+  const ManualEntry* clamp = find(q1, ManualKind::function, "clamp");
+  CHECK(clamp != nullptr && clamp->target == "x, low, high" && clamp->flags.empty());
+  const ManualSource s = both_passes(r);
+  ManualSource back;
+  std::string error;
+  CHECK(read_manual(manual_text(s), back, error));
+  CHECK(find(back.entries, ManualKind::function, "has_weapon") != nullptr);
+  const std::vector<ManualRow> rows = manual_rows(back);
+  const ManualRow* row_has = row(rows, ManualKind::function, "has_weapon");
+  CHECK(row_has != nullptr && row_has->arg == "n" && row_has->games.empty());
 }
 
 TEST(a_damaged_line_is_refused_with_its_number) {
@@ -244,7 +275,13 @@ TEST(the_page_carries_its_data_and_never_closes_its_script_early) {
                      .kind = CvarKind::text});
   const ManualSource s = both_passes(r);
   const std::vector<ManualRow> rows = manual_rows(s);
-  const ManualPage page{"Shooter's Edge manual", "Every setting.", "1.2.3"};
+  const ManualPage page{.title = "Shooter's Edge manual",
+                        .intro = "Every setting.",
+                        .version = "1.2.3",
+                        .guide =
+                            "LINES. A command ends at a new line.\n\nFUNCTIONS. func name(a) {\n  "
+                            "return a\n}\nruns at once.",
+                        .guide_note = "In a terminal: secli script help."};
   const std::string html = manual_html(s, rows, page);
   CHECK(html.starts_with("<!doctype html>"));
   CHECK(html.find("<title>Shooter&#39;s Edge manual</title>") != std::string::npos ||
@@ -255,6 +292,12 @@ TEST(the_page_carries_its_data_and_never_closes_its_script_early) {
   const std::string json = manual_json(s, rows, page);
   CHECK(json.find("\"games\":[{\"id\":\"q1\"") != std::string::npos);
   CHECK(json.find("\"version\":\"1.2.3\"") != std::string::npos);
+  // The guide above the rows: each paragraph led by its subject, an example kept as written.
+  CHECK(html.find("<summary>How a config is written</summary><p>In a terminal: secli script "
+                  "help.</p><p><span class=\"lead\">Lines.</span> A command ends") !=
+        std::string::npos);
+  CHECK(html.find("<p><span class=\"lead\">Functions.</span></p><pre>func name(a) {\n  return "
+                  "a\n}</pre><p>runs at once.</p>") != std::string::npos);
 }
 
 TEST(writemanual_writes_the_consoles_pass) {

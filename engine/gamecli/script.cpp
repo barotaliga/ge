@@ -17,6 +17,7 @@
 
 #include "console/console.hpp"
 #include "console/ruleset.hpp"
+#include "console/script_guide.hpp"
 #include "core/json_write.hpp"
 #include "gamecli/commands.hpp"
 
@@ -30,49 +31,11 @@ using core::json_bool;
 using core::json_obj;
 using core::json_str;
 
-constexpr const char* kGuide =
-    R"(THE CONSOLE LANGUAGE: what config.cfg, autoexec.cfg and every cfg file is written in.
-
-LINES. A command ends at a new line or a ; outside double quotes; // starts a comment. Words are
-split on blanks; "two words" is one word (no escapes: a word cannot hold a double quote).
-$name is a setting's or game value's value, $$ a $. In an alias, $1..$9 are its arguments.
-
-SETTINGS. name value sets one; name alone says its value. seta also keeps a value the game does
-not know, as the player's own; set makes one for this session only.
-
-ALIASES AND BINDS. alias name "commands" makes a command; alias name { ... } over several lines.
-bind key "commands" runs them on the key; a bind starting with + runs the - on its release.
-bindif key <condition> <commands> [else <commands>] chooses on the press, and the release lets
-go of the + button the press took. Write text inside a bindif's condition in single quotes.
-
-IF. if <a> [<op> <b>] then <commands> [else <commands>], op one of == != < <= > >= isin eq ne
-=~ (a regular expression). if (<expression>) then ... tests an expression. Blocks run over
-several lines: if <condition> { ... } else { ... }, with } else { on one line, and else if.
-
-EXPRESSIONS. Numbers, 'text' or "text", + - * / (+ joins text), comparisons, and or, ( ).
-%name reads a setting; a bare name is a variable, then a game value, then a condition, else
-text, so quote a word that names a value: ammo('rockets'). name(a, b) calls a function.
-eval <expression> prints one; set_eval <setting> <expression> stores one.
-
-VARIABLES. var name value, or var name = <expression>; unvar name; vars lists them. A variable is
-never a setting and is never saved. Inside a function var sets the call's own (its parameters
-are), else the session's when that has the name, else a new one of the call's.
-
-FUNCTIONS. func name(a, b) {
-  commands, if, and return <expression>
+// The language's guide (console/script_guide.hpp) and where this command's other topics are.
+std::string guide_text() {
+  return std::string(con::kScriptGuide) +
+         "\n\nSee also: script help commands | values | functions | rulesets.";
 }
-runs at once when called, as a command line (name 1 2) or in an expression (name(1, 2)), and
-answers what return gives ("" without one). A function never waits: a wait in one stops it. One
-that calls itself is stopped at 64 calls deep. unfunc name; funcs lists them.
-
-CONDITIONS. cond name <expression> is a test with no arguments: if name { ... }, bindif mouse1
-name +attack, if (name and health > 10) ...
-
-LIMITS. No loop runs past a frame: wait spreads a script over frames, and a ruleset may limit how
-many frames in a row may end on one. Under a strict ruleset a line that read the player's own state
-(a team value or function, below) runs only the team's commands, such as say_team.
-
-See also: script help commands | values | functions | rulesets.)";
 
 // The language's own commands, in the guide's order; those the game has are listed with its help.
 constexpr const char* kLanguage[] = {"set",         "seta",
@@ -95,12 +58,9 @@ constexpr const char* kLanguage[] = {"set",         "seta",
                                      "re_trigger",  "cfg_save",
                                      "undo",        "redo"};
 
-constexpr const char* kBuiltins[] = {"min", "max",   "clamp",    "abs",
-                                     "len", "lower", "contains", "exists"};
-
 struct Lists {
-  std::vector<std::pair<std::string, std::string>> commands;    // name, help
-  std::vector<std::pair<std::string, bool>> values, functions;  // name, of the team kind
+  std::vector<std::pair<std::string, std::string>> commands;  // name, help
+  std::vector<con::ValueDoc> values, functions;
   std::span<const con::Ruleset> rulesets;
 };
 
@@ -113,9 +73,9 @@ Lists read_lists(const Ctx& ctx) {
   for (const char* name : kLanguage)
     if (const auto it = c.commands().find(name); it != c.commands().end())
       out.commands.emplace_back(name, it->second.help);
-  for (const auto& [name, fn] : c.macros()) out.values.emplace_back(name, c.is_team_macro(name));
-  for (const char* name : kBuiltins) out.functions.emplace_back(name, false);
-  for (const auto& f : c.game_funcs()) out.functions.push_back(f);
+  out.values = c.value_docs();
+  out.functions = con::Console::builtin_func_docs();
+  for (con::ValueDoc& f : c.game_func_docs()) out.functions.push_back(std::move(f));
   if (ctx.spec.rulesets != nullptr) out.rulesets = ctx.spec.rulesets(ctx);
   return out;
 }
@@ -126,11 +86,14 @@ std::string commands_text(const Lists& l) {
   return t;
 }
 
-std::string names_text(const std::vector<std::pair<std::string, bool>>& rows, bool calls) {
+std::string names_text(const std::vector<con::ValueDoc>& rows, bool calls) {
   std::string t;
-  for (const auto& [name, team] : rows)
-    t += name + (calls ? "()" : "") +
-         (team ? "  (the player's own state: a strict ruleset holds it)" : "") + "\n";
+  for (const con::ValueDoc& d : rows) {
+    t += d.name + (calls ? "(" + d.args + ")" : "");
+    if (!d.help.empty()) t += "  " + d.help;
+    if (d.team) t += "  (the player's own state: a strict ruleset holds it)";
+    t += "\n";
+  }
   return t;
 }
 
@@ -153,11 +116,14 @@ std::string rulesets_text(const Lists& l) {
   return t;
 }
 
-std::string rows_json(const std::vector<std::pair<std::string, bool>>& rows) {
+std::string rows_json(const std::vector<con::ValueDoc>& rows) {
   std::vector<std::string> out;
   out.reserve(rows.size());
-  for (const auto& [name, team] : rows)
-    out.push_back(json_obj({{"name", json_str(name)}, {"team", json_bool(team)}}));
+  for (const con::ValueDoc& d : rows)
+    out.push_back(json_obj({{"name", json_str(d.name)},
+                            {"args", json_str(d.args)},
+                            {"help", json_str(d.help)},
+                            {"team", json_bool(d.team)}}));
   return json_arr(out);
 }
 
@@ -192,13 +158,13 @@ int cmd_script_help(Ctx& ctx) {
   for (const auto& [name, help] : l.commands)
     cmds.push_back(json_obj({{"name", json_str(name)}, {"help", json_str(help)}}));
   const std::string result = json_obj({{"topic", json_str(topic)},
-                                       {"guide", json_str(kGuide)},
+                                       {"guide", json_str(guide_text())},
                                        {"commands", json_arr(cmds)},
                                        {"values", rows_json(l.values)},
                                        {"functions", rows_json(l.functions)},
                                        {"rulesets", rulesets_json(l)}});
   std::string text;
-  if (topic == "language") text = std::string(kGuide) + "\n";
+  if (topic == "language") text = guide_text() + "\n";
   if (topic == "commands") text = commands_text(l);
   if (topic == "values") text = names_text(l.values, false);
   if (topic == "functions") text = names_text(l.functions, true);
