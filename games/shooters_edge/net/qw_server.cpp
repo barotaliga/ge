@@ -849,7 +849,7 @@ bool bind_map(QwServer& s, const sv::RulesRunner& rules, std::string& error) {
     if (const ge::console::Cvar* c = qc.cvars.find(rule); c != nullptr && !c->value.empty())
       info_set(s.serverinfo, rule, c->value, kServerInfoBytes);
   if (!s.cfg.progs_crc.empty()) info_set(s.serverinfo, "*progs", s.cfg.progs_crc, kServerInfoBytes);
-  // The web address files come from: the operator's own (sv_downloadserver), else the server's own
+  // The web address files come from: the operator's own (sv_download_server), else the server's own
   // web files with their certificate's digest. `sv_dlURL` says a real address to clients that read
   // that key instead.
   const std::string web = !s.cfg.download_server.empty() ? s.cfg.download_server : s.cfg.web_url;

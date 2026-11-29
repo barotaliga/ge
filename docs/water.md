@@ -695,7 +695,7 @@ A classic map's water lies level in rooms, so its pools are drawn as rooms make 
   map's wind is 0.8 of the second plus a quarter of the square of the first, so a closed hall's pool
   gets none of it (only the stir and the game's chop move it), a courtyard's a little, a pool under
   a window facing the wind most of it.
-- **The wind** is the weather's (`sv_wind`, `sv_winddir`; `ce_wind 0` still air) times each pool's
+- **The wind** is the weather's (`sv_wind`, `sv_wind_dir`; `ce_wind 0` still air) times each pool's
   share, laid by `water::lay_waves`'s own-wind form, and laid again when the cvars change.
 - **The room's light** (`light_rooms`) is what the lightmaps say the pool's bed is lit by (the
   light probe), floored like the walls; the water's colour is that light in it, the day only by

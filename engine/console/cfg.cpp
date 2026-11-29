@@ -99,7 +99,7 @@ bool value_in(const Cvar& v, const std::function<bool(std::string_view)>& keep,
 }  // namespace
 
 std::string Console::save_text(const SaveScope& scope) const {
-  std::string out = "// written by cfg_save: every archived cvar, alias and bind\n";
+  std::string out = std::string(kSavedHeader) + "\n";
   if (scope.binds) {
     const auto flag = [](BindMode mode) {
       return mode == BindMode::game ? std::string() : "-" + std::string(mode_name(mode)) + " ";
@@ -143,11 +143,17 @@ std::string Console::save_text(const SaveScope& scope) const {
     if (!value_in(*v, scope.layers, cvars_.scope(), &value, &flags) ||
         (flags & (kArchive | kCheat)) != kArchive)
       continue;
+    // A setting the code archives is written by its name alone, so a name no game has any more
+    // (one renamed or taken away) is an unknown line when read and drops out of the next save;
+    // `seta` keeps what only a `seta` made or archived (a player's own variable).
+    const bool by_name = (flags & kCreated) == 0 && !v->archived_by_seta && !known_name(v->name);
     if ((flags & kUserInfo) == 0)
-      out += "seta " + v->name + " " + saved(value) + "\n";
+      out += (by_name ? "" : "seta ") + v->name + " " + saved(value) + "\n";
     else
-      info +=
-          ((flags & kCreated) != 0 ? "setinfo " : "seta ") + v->name + " " + saved(value) + "\n";
+      info += ((flags & kCreated) != 0 ? "setinfo "
+               : by_name               ? ""
+                                       : "seta ") +
+              v->name + " " + saved(value) + "\n";
   }
   // Each game's own values (cvar.hpp § SCOPES), after the common ones they stand over.
   std::string scoped;

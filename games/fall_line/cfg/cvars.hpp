@@ -21,7 +21,7 @@
 //                                       the sound's faders, and the storm's thunder heard (A)
 //   scr_format scr_quality scr_chroma   F12's screenshots (engine/capture/screenshot.hpp, A)
 //   sv_seed sv_hour                     the run's map and hour (the server's, server info)
-//   sv_weather sv_snowfall sv_snowline sv_fog sv_wind sv_winddir sv_cover sv_clouddensity
+//   sv_weather sv_snowfall sv_snowline sv_fog sv_wind sv_wind_dir sv_cover sv_clouddensity
 //   sv_skyrate sv_cloudheight sv_cloudthickness sv_cloudspeed sv_storm
 //                                       the sky over the run, picked by hand, and how fast its
 //                                       hour runs (the server's, server info; sim/sky.hpp)
@@ -36,7 +36,7 @@
 // ge:summary Fall Line's cvars: the window, the picture, the camera, the sound, the map, the hunt
 // ge:keywords fall-line cvars settings cfg vid_width r_taa r_bloom r_shadowsize cl_view volume
 // ge:keywords s_mute sv_seed sv_hour add_cvars register_cvars sv_weather sv_snowfall sv_fog
-// ge:keywords sv_wind sv_winddir sv_cover sv_clouddensity sv_skyrate r_clouds
+// ge:keywords sv_wind sv_wind_dir sv_cover sv_clouddensity sv_skyrate r_clouds
 // ge:keywords r_lights r_light_shadows lamps
 // ge:keywords sv_cloudthickness sv_skytype sky-type sky-knobs cam_chase_dist v_motion r_precip
 // ge:keywords r_precip_density r_splashes r_wet sv_snowline rain sv_cloudheight sv_cloudspeed

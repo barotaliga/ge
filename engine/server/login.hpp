@@ -19,8 +19,8 @@
 //
 // `sv_login` 0 asks nobody (a login still counts); 1 asks every player, a spectator may watch as a
 // guest; 2 asks everyone. A seat that must log in is told how on joining (after
-// `sv_loginwelcome`), sends no chat until it has, and is dropped after `sv_logintime` seconds.
-// Logged in, the seat's login key is the account's name and, with `sv_loginname 1`, so is its
+// `sv_login_welcome`), sends no chat until it has, and is dropped after `sv_login_time` seconds.
+// Logged in, the seat's login key is the account's name and, with `sv_login_name 1`, so is its
 // name, which it may not change. `sv_reservednames 1`: a guest whose name folds (account/names.hpp,
 // the game's `NameRules`) to an account's on the server's own store, or to a seat's logged in
 // here, plays under the game's default name; a name logged in on another seat is refused.
@@ -28,7 +28,7 @@
 // Every line a player reads is a game's words (docs/architecture.md § Player text).
 //
 // ge:summary Logins on a game server: settings, the console login line, own or remote master
-// ge:keywords login logins sv_login sv_logintime sv_loginname sv_loginwelcome sv_accountmaster
+// ge:keywords login logins sv_login sv_login_time sv_login_name sv_login_welcome sv_accountmaster
 // ge:keywords sv_accountkey sv_reservednames sv_accountport login-code one-time-code
 // ge:keywords classic-login reserved-names auth-key login-prompt own-master account-master
 // ge:skill net
@@ -51,12 +51,12 @@ constexpr int kLoginSeats = 32;
 
 // The server's login settings (ServerConfig's sv_login... fields, copied).
 struct LoginSettings {
-  std::string welcome;   // sv_loginwelcome: the line before the prompt
+  std::string welcome;   // sv_login_welcome: the line before the prompt
   std::string master;    // sv_accountmaster: "" the server is its own master
   std::string key;       // sv_accountkey: the master's public key, 64 hex digits
-  double time_s = 60;    // sv_logintime: a seat that must log in has this long
+  double time_s = 60;    // sv_login_time: a seat that must log in has this long
   int32_t login = 0;     // sv_login: 0 none asked, 1 players, 2 everyone
-  int32_t name = 1;      // sv_loginname: 1 a logged-in seat is shown by its account's name
+  int32_t name = 1;      // sv_login_name: 1 a logged-in seat is shown by its account's name
   int32_t reserved = 1;  // sv_reservednames: 1 guests may not use an account's name
   int32_t port = 0;      // sv_accountport: the own master's service port (0: kAccountPort)
   int32_t stats = 1;     // sv_stats: 1 each finished match's report goes to the master
@@ -163,7 +163,7 @@ void logins_frame(Logins& l, double now_s, int64_t unix_us);
 enum class NameVerdict : uint8_t {
   free,      // the name as wanted
   reserved,  // an account's (own store) or another seat's login: the game's default name instead
-  account    // the seat is logged in with sv_loginname 1: `name` is set to its account's
+  account    // the seat is logged in with sv_login_name 1: `name` is set to its account's
 };
 // The name the player at `slot` wants (on joining or renaming). A refusal tells the player why,
 // unless `quiet` (a seat still connecting, which reads nothing yet). With a master elsewhere a name

@@ -122,8 +122,7 @@ bool write_player(Player& p) {
   std::string series, own;
   std::istringstream in(all);
   for (std::string line; std::getline(in, line);) {
-    const std::string n =
-        line.starts_with("seta ") || line.starts_with("setinfo ") ? set_name(line) : "";
+    const std::string n = set_name(line);  // a setting's line, `seta` or by its name alone
     const auto it = n.empty() ? p.owned.end() : p.owned.find(n);
     if (line.starts_with("//")) {
       series += line + "\n";

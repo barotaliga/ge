@@ -35,7 +35,7 @@ constexpr gs::GameRule kEndpointRules[] = {
      nullptr, "0: off (the default); 1: on"},
     {"sv_antilag_max", "How far back a shot may see the others, in milliseconds.", nullptr,
      "0: as far as the history goes (the default); 1..1000: that many"},
-    {"sv_antilagexact",
+    {"sv_antilag_exact",
      "Whether the rewind goes to exactly the frame the shooter saw, not a little further.", nullptr,
      "0: a little further (the default); 1: exactly"},
     {"sv_safestrafe", "Commands of no sideways move put between a player's reversed strafes.",
@@ -71,11 +71,11 @@ constexpr gs::GameRule kEndpointRules[] = {
      "0: not offered; 1: offered (the default)"},
     {"sv_download_maps", "Whether files in maps/ are offered.", nullptr,
      "0: not offered; 1: offered (the default)"},
-    {"sv_download_other", "Whether files outside those folders are offered too.", nullptr,
+    {"sv_download_others", "Whether files outside those folders are offered too.", nullptr,
      "0: not offered (the default); 1: offered"},
-    {"sv_downloadchunks", "The 1 KB chunks a downloading client gets a frame.", nullptr,
+    {"sv_download_chunks", "The 1 KB chunks a downloading client gets a frame.", nullptr,
      "1..30: that many (30 the default)"},
-    {"sv_downloadserver", "A web address clients may fetch the server's files from instead.",
+    {"sv_download_server", "A web address clients may fetch the server's files from instead.",
      nullptr, "\"\": none (the default); TEXT: a URL ending in /, or github:<owner>/<repo>"},
     {"sv_watervis", "Whether clients are told they may see through water.", nullptr,
      "0: not told (the default); 1: told"},
@@ -104,17 +104,17 @@ constexpr gs::GameRule kEndpointRules[] = {
      "N N: more changes than the first in the second's seconds is kicked, 0 in either no limit "
      "(300 3 the default)"},
     // The stream port for QuakeWorld relays (qw_qtv.hpp).
-    {"qtv_streamport", "The TCP port QuakeWorld relays take the match from.", nullptr,
+    {"tv_streamport", "The TCP port QuakeWorld relays take the match from.", nullptr,
      "0: none (the default); 1..65534: that port"},
-    {"qtv_maxstreams", "The relays streamed at once.", nullptr,
+    {"tv_maxstreams", "The relays streamed at once.", nullptr,
      "N: that many, 0 or less no limit (1 the default)"},
-    {"qtv_password", "The password a relay must give.", nullptr,
+    {"tv_password", "The password a relay must give.", nullptr,
      "\"\": none (the default); TEXT: that password", false},
-    {"qtv_pendingtimeout", "The seconds a relay has to finish its request.", nullptr,
+    {"tv_pendingtimeout", "The seconds a relay has to finish its request.", nullptr,
      "1..60: that many seconds (5 the default)"},
-    {"qtv_streamtimeout", "The seconds a relay may send nothing before it is dropped.", nullptr,
+    {"tv_streamtimeout", "The seconds a relay may send nothing before it is dropped.", nullptr,
      "5..600: that many seconds (45 the default)"},
-    {"qtv_sayenabled", "Whether a relay's viewers' chat reaches the players.", nullptr,
+    {"tv_chat", "Whether a relay's viewers' chat reaches the players.", nullptr,
      "0: only the spectators (the default); 1: the players too"},
     // The admin in the game (qw_referee.hpp): `admin <code>`, then forcestart, forcemap, kick.
     {"k_admins", "Whether a player may become the match's admin in the game with the code.",
@@ -199,13 +199,13 @@ bool endpoint_int(const gs::ServerConfig& c, const char* name, int low, int high
 bool qtv_settings(const gs::ServerConfig& c, int& port, QtvConfig& q, std::string& error) {
   int pending = static_cast<int>(q.pending_s), timeout = static_cast<int>(q.stream_timeout_s);
   int say = q.say_enabled ? 1 : 0;
-  if (!endpoint_int(c, "qtv_streamport", 0, 65534, port, error) ||
-      !endpoint_int(c, "qtv_maxstreams", -1, 1024, q.max_streams, error) ||
-      !endpoint_int(c, "qtv_pendingtimeout", 1, 60, pending, error) ||
-      !endpoint_int(c, "qtv_streamtimeout", 5, 600, timeout, error) ||
-      !endpoint_int(c, "qtv_sayenabled", 0, 1, say, error))
+  if (!endpoint_int(c, "tv_streamport", 0, 65534, port, error) ||
+      !endpoint_int(c, "tv_maxstreams", -1, 1024, q.max_streams, error) ||
+      !endpoint_int(c, "tv_pendingtimeout", 1, 60, pending, error) ||
+      !endpoint_int(c, "tv_streamtimeout", 5, 600, timeout, error) ||
+      !endpoint_int(c, "tv_chat", 0, 1, say, error))
     return false;
-  if (const auto it = c.rules.find("qtv_password"); it != c.rules.end()) q.password = it->second;
+  if (const auto it = c.rules.find("tv_password"); it != c.rules.end()) q.password = it->second;
   q.pending_s = pending;
   q.stream_timeout_s = timeout;
   q.say_enabled = say != 0;
@@ -299,7 +299,7 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
       !endpoint_flag(c, "sv_voipecho", cfg.voice_echo, error) ||
       !endpoint_flag(c, "sv_native", cfg.native, error) ||
       !endpoint_int(c, "sv_earshot", 0, 65536, cfg.earshot, error) ||
-      !endpoint_flag(c, "sv_antilagexact", cfg.antilag_exact, error) ||
+      !endpoint_flag(c, "sv_antilag_exact", cfg.antilag_exact, error) ||
       !endpoint_int(c, "sv_safestrafe", 0, 100, safe_strafe, error) ||
       !endpoint_flag(c, "sv_rconcrypt", cfg.rcon_crypt, error) ||
       !endpoint_int(c, "sv_rcontime", 0, 3600, cfg.rcon_time_s, error) ||
@@ -309,7 +309,7 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
       !endpoint_int(c, "sv_iplimit", 0, 32, cfg.ip_limit, error) ||
       !endpoint_int(c, "sv_locked", 0, 1, locked, error) ||
       !endpoint_int(c, "sv_vipslots", 0, 32, cfg.vip_slots, error) ||
-      !endpoint_int(c, "sv_idletime", 0, 86400, cfg.idle_time, error) ||
+      !endpoint_int(c, "sv_idlekick_time", 0, 86400, cfg.idle_time, error) ||
       !gs::skew_settings(c, cfg.skew, error) || !gs::name_settings(c, cfg.names, error) ||
       !endpoint_int(c, "sv_maxvipspectators", 0, 32, cfg.max_vip_spectators, error) ||
       !vip_words(c, cfg, error) || !endpoint_int(c, "maxfps", 20, 1000, cfg.maxfps, error) ||
@@ -318,8 +318,8 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
       !endpoint_int(c, "sv_download_models", 0, 1, models, error) ||
       !endpoint_int(c, "sv_download_sounds", 0, 1, sounds, error) ||
       !endpoint_int(c, "sv_download_maps", 0, 1, maps, error) ||
-      !endpoint_int(c, "sv_download_other", 0, 1, other, error) ||
-      !endpoint_int(c, "sv_downloadchunks", 1, 30, cfg.chunks_per_frame, error) ||
+      !endpoint_int(c, "sv_download_others", 0, 1, other, error) ||
+      !endpoint_int(c, "sv_download_chunks", 1, 30, cfg.chunks_per_frame, error) ||
       !endpoint_flag(c, "sv_unfake", cfg.unfake, error) ||
       !endpoint_flag(c, "sv_colorkick", cfg.colour_kick, error) ||
       !endpoint_int(c, "sv_watervis", 0, 1, watervis, error) ||
@@ -341,7 +341,7 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
     cfg.default_name = n->second;
   }
   cfg.reconnect_wait_s = reconnect_wait;
-  if (const auto it = c.rules.find("sv_downloadserver"); it != c.rules.end())
+  if (const auto it = c.rules.find("sv_download_server"); it != c.rules.end())
     cfg.download_server = it->second;
   if (!gs::web_files_config(c, cfg.web, error)) return false;
   cfg.locked = locked != 0;

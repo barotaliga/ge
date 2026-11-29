@@ -10,7 +10,7 @@
 // 20 ms; a maxfps outside 20..1000 counts as 77), less `back` (the Quake II server's
 // sv_antilag_interp: one frame more for the client's interpolation), never later than now and,
 // with `max_back` above 0 (sv_antilag_max), never earlier than now less that; with `exact`
-// (sv_antilagexact) the acknowledged frame's own time, no lead.
+// (sv_antilag_exact) the acknowledged frame's own time, no lead.
 // A PLAYER AT THE TARGET TIME (`antilag_place`): later than his newest sample, extrapolated
 // from it by his velocity times min(gap, 0.02 s); with one sample, that sample; earlier than his
 // oldest, the oldest; otherwise interpolated between the samples on either side, his box the

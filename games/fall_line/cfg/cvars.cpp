@@ -433,7 +433,7 @@ void add_cvars(con::Console& c, Settings& s) {
           .max = 40,
           .values = "-1: the sky's (the default); 0..40: that speed"},
          &s.air);
-  v.bind({.name = "sv_winddir",
+  v.bind({.name = "sv_wind_dir",
           .fallback = "-1",
           .flags = kRun,
           .help = "The heading the wind blows from, in degrees clockwise from the map's +z.",

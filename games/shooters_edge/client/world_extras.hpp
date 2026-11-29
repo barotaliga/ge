@@ -20,7 +20,7 @@
 // map's visibility, which the map's tools often worked out with the liquids opaque.
 //
 // The water mirrors the room it lies in (the map drawn again in its plane,
-// brush/app/bsp_views.hpp), its waves grown by the weather's wind (sv_wind, sv_winddir) as far as
+// brush/app/bsp_views.hpp), its waves grown by the weather's wind (sv_wind, sv_wind_dir) as far as
 // the pool is open to it (brush/app/bsp_liquids.hpp's pool site; ce_wind 0: still air), and the eye
 // is in it when the map says so (the leaf at the eye), at any depth and in a flooded passage beyond
 // the top.

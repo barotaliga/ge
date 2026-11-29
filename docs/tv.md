@@ -248,21 +248,21 @@ lines of text (`QTV`, `VERSION: 1`, `RECEIVE`, its user info, its auth offers) a
 a multiview recording written as it is played. Each relay has its own recorder hung on the server's
 `streams`, started when it is let in, so its first frame is the whole signon (its catch-up) and
 every map change another; a stream's signon also stuffs the full server info and the `skins` line a
-relay waits for. With `qtv_password` set the server asks for the strongest method both sides know:
+relay waits for. With `tv_password` set the server asks for the strongest method both sides know:
 SHA3-512 of the challenge and the password (written here from FIPS 202), or the plain password.
 Up from a relay come chat (`say`, `say_team`, `say_game`, printed to the spectators, or everyone with
-`qtv_sayenabled`, and into every relay's stream) and its viewer list (`qul`: joins, renames and
+`tv_chat`, and into every relay's stream) and its viewer list (`qul`: joins, renames and
 leaves told to the players, and stuffed to clients with `qul 1`). A relay that takes nothing for
-`qtv_streamtimeout` seconds, or lets 16 MiB pile up, is dropped.
+`tv_streamtimeout` seconds, or lets 16 MiB pile up, is dropped.
 
 | Setting | Default | What |
 | --- | --- | --- |
-| `qtv_streamport` | 0 | The TCP port (0: none) |
-| `qtv_maxstreams` | 1 | Relays at once (0 or less: no limit); three over it are told so and closed |
-| `qtv_password` | empty | The password a relay gives |
-| `qtv_pendingtimeout` | 5 | Seconds to finish the request |
-| `qtv_streamtimeout` | 45 | Seconds a relay may take nothing |
-| `qtv_sayenabled` | 0 | 1: viewers' chat reaches the players too |
+| `tv_streamport` | 0 | The TCP port (0: none) |
+| `tv_maxstreams` | 1 | Relays at once (0 or less: no limit); three over it are told so and closed |
+| `tv_password` | empty | The password a relay gives |
+| `tv_pendingtimeout` | 5 | Seconds to finish the request |
+| `tv_streamtimeout` | 45 | Seconds a relay may take nothing |
+| `tv_chat` | 0 | 1: viewers' chat reaches the players too |
 
 The `se-tv` lab serves a two-player match to relays that join at 0, 4 and 8 seconds: a relay's
 catch-up on the test arena is under 1 KB and the match about 4.5 KB a second, and every stream

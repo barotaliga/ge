@@ -1,8 +1,11 @@
 // engine/server/skew: the move time a client asks for against real time over a window; a fast
-// clock logged past sv_speedwarn and dropped past sv_speedkick; lost packets' commands counted.
+// clock logged past sv_speedcheck_warn and dropped past sv_speedcheck_kick; lost packets' commands
+// counted.
 //
-// ge:summary Test: sv_speedwarn and sv_speedkick on an honest, a fast and a lossy client
-// ge:keywords test sv_speedwarn sv_speedkick sv_speedwindow time-skew skew_packet skew_check
+// ge:summary Test: sv_speedcheck_warn and sv_speedcheck_kick on an honest, a fast and a lossy
+// ge:summary client
+// ge:keywords test sv_speedcheck_warn sv_speedcheck_kick sv_speedcheck_window time-skew skew_packet
+// ge:keywords skew_check
 // ge:skill net testing
 #include "check.hpp"
 #include "server/skew.hpp"
@@ -49,10 +52,10 @@ TEST(a_fast_clock_is_logged_then_dropped) {
 
 TEST(the_settings_are_read_and_refused_out_of_range) {
   ServerConfig c;
-  c.rules["sv_speedkick"] = "1.15";
+  c.rules["sv_speedcheck_kick"] = "1.15";
   SkewRule r;
   std::string error;
   CHECK(skew_settings(c, r, error) && r.kick == 1.15 && r.window_s == 16);
-  c.rules["sv_speedwindow"] = "0";
-  CHECK(!skew_settings(c, r, error) && error.find("sv_speedwindow") != std::string::npos);
+  c.rules["sv_speedcheck_window"] = "0";
+  CHECK(!skew_settings(c, r, error) && error.find("sv_speedcheck_window") != std::string::npos);
 }

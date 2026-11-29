@@ -390,7 +390,7 @@ bool play(Rig& rig, gn::Transport* ct, cn::QwClientEnd* c, int n) {
 
 }  // namespace
 
-// sv_idletime 2: a client that presses nothing is dropped and the others told; one that keeps
+// sv_idlekick_time 2: a client that presses nothing is dropped and the others told; one that keeps
 // moving stays.
 TEST(an_idle_client_is_dropped) {
   auto owned = std::make_unique<Rig>();
@@ -790,7 +790,7 @@ TEST(a_downloaded_file_is_told_the_archive_it_came_out_of) {
 }
 
 TEST(a_client_fetches_skins_from_the_server_web_address) {
-  // sv_downloadserver: the server info says `*dlserver`; our client fetches a skin it lacks from
+  // sv_download_server: the server info says `*dlserver`; our client fetches a skin it lacks from
   // that web address (`<game folder>/skins/<skin>.pcx`) before it begins.
   gn::TcpListener web;
   std::string error;

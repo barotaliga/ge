@@ -161,7 +161,7 @@ TEST(the_solo_scorebar_takes_the_status_bars_place) {
   const std::vector<ui::Rect> at_bar = boxes_of(dl, art.find("scorebar"));
   CHECK(at_bar.size() == 1 && at_bar[0].w == 1280 && at_bar[0].x == 640);
   CHECK(at_bar[0].y + at_bar[0].h == 1080);
-  // The player's own `scores_scale` still wins.
+  // The player's own `hud_scores_scale` still wins.
   mn::ClassicArt sized = fixture_art();
   sized.scores_scale = 2;
   dl.begin(2560, 1080);

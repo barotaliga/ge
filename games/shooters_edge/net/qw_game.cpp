@@ -139,7 +139,7 @@ struct Game {
   bool timeout_held = false;  // the rules paused for it
   QwReferee referee;  // the admin in the game (qw_referee.hpp), on a program of the server's own
   double now_s = 0;
-  // The stream port for QuakeWorld relays (qw_qtv.hpp; qtv_streamport 0: none).
+  // The stream port for QuakeWorld relays (qw_qtv.hpp; tv_streamport 0: none).
   int qtv_port = 0;
   QtvConfig qtv_cfg;
   std::unique_ptr<QtvPort> qtv;
@@ -236,7 +236,7 @@ constexpr gs::GameRule kModRules[] = {
      nullptr, "0: anyone joins; 1: only the server's map (the default)"},
     {"sv_highchars", "Whether a joining player's name and info may hold coloured characters.",
      nullptr, "0: only plain letters, digits and signs are kept; 1: any (the default)"},
-    {"zombietime",
+    {"sv_zombietime",
      "Seconds a dropped player's packets are still answered with the goodbye, so his game learns "
      "it was dropped.",
      nullptr, "0: none; 2: two seconds (the default)"},
@@ -620,7 +620,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     g->cfg.high_chars = false;
   if (const auto w = c.rules.find("sv_mapcheck"); w != c.rules.end() && w->second == "0")
     g->cfg.map_check = false;
-  if (const auto z = c.rules.find("zombietime"); z != c.rules.end())
+  if (const auto z = c.rules.find("sv_zombietime"); z != c.rules.end())
     g->cfg.zombie_s = std::max(0.0, std::atof(z->second.c_str()));
   g->cfg.progs_crc = g->progs_crc;
   g->cfg.password = c.password;

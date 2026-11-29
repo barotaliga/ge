@@ -5,7 +5,7 @@
 // switch rules) and the operator's words list, pause, skip and end it. A relay dials our live
 // server's recorder over TCP (`mvdconnect`), says hello, starts the stream and lists its channel;
 // a wrong password destroys the connection in the server's words. A viewer's new name and leaving
-// are told to the channel, and `mvd_filter_version` hides the version trigger in the players' chat.
+// are told to the channel, and `tv_filterversion` hides the version trigger in the players' chat.
 //
 // ge:summary Test: Quake II's multiview relay: mvdplay, mvdconnect, the Waiting Room, viewers
 // ge:keywords test mvd-relay mvdplay mvdconnect waiting-room channel viewer chat flood follow

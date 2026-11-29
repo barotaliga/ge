@@ -5,21 +5,21 @@
 //
 // THE UPSTREAM: a connection sends the magic and its hello (the version 0xED04, string commands
 // asked; no deflate: the relay reads the stream as it is), asks for the stream while the relay is
-// active (a viewer did something within `mvd_suspend_time` minutes) and stops it while not. Faults
+// active (a viewer did something within `tv_suspendtime` minutes) and stops it while not. Faults
 // either DROP it (a retry after a backoff: 15 s more each time before the connect completed, 5 s
 // once the server's hello came, at most 5 hours) or DESTROY it. Every line the console prints is
 // the server's words, "[<name>] -=- ..." for progress, "=X=" for an end.
 //
-// A CHANNEL holds what came in a delay buffer (`mvd_buffer_size` × 32 KiB) and starts playing once
-// `mvd_wait_delay` seconds of frames are in or the buffer is `mvd_wait_percent` full, then plays a
+// A CHANNEL holds what came in a delay buffer (`tv_buffersize` × 32 KiB) and starts playing once
+// `tv_waitdelay` seconds of frames are in or the buffer is `tv_waitpercent` full, then plays a
 // block every 10 Hz frame; running dry it waits again (50 frames, 5 more for each time before). A
 // played file is read at the same pace, gzipped or not, and may be paused, skipped and sought
-// (back through a snapshot kept every `mvd_snaps` seconds). A channel is read by one reader that
+// (back through a snapshot kept every `tv_snapshots` seconds). A channel is read by one reader that
 // keeps the match as it stands, and a VIEW of one player is forked off it when a viewer chases him
 // (client/demo_convert.hpp's `convert_fork`): every view is a TV face (q2_tv_face.hpp) on the
 // relay's one port, and a viewer moves between faces as a client moves between levels.
 //
-// THE WAITING ROOM is where a viewer lands: `mvd_default_map` from above its intermission spot, the
+// THE WAITING ROOM is where a viewer lands: `tv_waitmap` from above its intermission spot, the
 // Channel Chooser on the screen (`invnext`, `invprev`, `invuse`). With one channel a viewer goes
 // straight to it. The viewer's words: `follow`/`chase`, `autofollow`, `observe`, `inven`/`menu`,
 // `invnext`, `invprev`, `invuse`, `help`/`score`, `oldscore`, `putaway`, `channels`, `clients`,
@@ -28,14 +28,14 @@
 // `flood_mute`).
 //
 // A viewer's new name and leaving are told to the channel (`[MVD] <old> changed name to <new>`,
-// `[MVD] <name> disconnected`), as its comings are, under `mvd_part_filter` and the `uf` mute; with
-// `mvd_filter_version` a chat line from the recorded server has each `!version` made `!versi0n`, so
+// `[MVD] <name> disconnected`), as its comings are, under `tv_partfilter` and the `uf` mute; with
+// `tv_filterversion` a chat line from the recorded server has each `!version` made `!versi0n`, so
 // the viewers' scripts do not answer it.
 //
 // THE RECORDER'S SPECTATOR (the stream's observer, q2_mvd_dummy.hpp) is no one to chase: a view
-// of no one follows the lowest player, else it. `mvd_stats_hack` is a mask of stats (0 to 31) a
-// chaser sees from the spectator's (its scoreboard's numbers), before `mvd_stats_score`. With
-// `mvd_freeze_hack` (1 the default) a frozen spectator is the intermission: every viewer of the
+// of no one follows the lowest player, else it. `tv_statshack` is a mask of stats (0 to 31) a
+// chaser sees from the spectator's (its scoreboard's numbers), before `tv_statsscore`. With
+// `tv_freezehack` (1 the default) a frozen spectator is the intermission: every viewer of the
 // channel follows it (each one's player kept), with the scoreboard up unless another screen was;
 // no `follow`, `observe`, `autofollow` or next and previous player meanwhile; when it moves again
 // (or the level changes) the scoreboard goes and each goes back to his player, or to no one.
@@ -46,7 +46,7 @@
 // ge:summary Quake II's multiview relay: mvdconnect, mvdplay, channels, the Waiting Room, viewers
 // ge:keywords mvd-relay mvdconnect mvdplay mvdchannels mvdservers mvdkill mvdspawn mvdseek
 // ge:keywords mvdskip mvdpause mvdcontrol mvdisconnect waiting-room channel-chooser gtv-client
-// ge:keywords mvd_wait_delay mvd_buffer_size mvd_suspend_time chase autofollow mvdadmin
+// ge:keywords tv_waitdelay tv_buffersize tv_suspendtime chase autofollow mvdadmin
 // ge:skill net shooter replay
 // ge:test tests/shooters_edge_q2_mvd_relay_test.cpp
 #pragma once
@@ -74,23 +74,23 @@ struct Q2RelayConfig {
   std::string hostname = "Shooter's Edge TV";
   std::string version = "Shooter's Edge";  // the relay's version, in its hello and on the chooser
   int max_viewers = 32;
-  std::string password;              // what a viewer must bring
-  double timeout = 90;               // mvd_timeout, s
-  int suspend_min = 5;               // mvd_suspend_time, minutes (0: always active)
-  int wait_delay = 20;               // mvd_wait_delay, s
-  int wait_percent = 50;             // mvd_wait_percent
-  int buffer_size = 8;               // mvd_buffer_size, 32 KiB
-  std::string username = "unnamed";  // mvd_username
-  std::string upstream_password;     // mvd_password
-  int snaps = 10;                    // mvd_snaps, s
-  std::string admin_password;        // mvd_admin_password
-  int part_filter = 0;               // mvd_part_filter
-  int stats_score = 0;               // mvd_stats_score: 0 none, 1 the channel, else frags
-  bool filter_version = false;       // mvd_filter_version: `!version` in chat made inert
-  uint32_t stats_hack = 0;           // mvd_stats_hack: the stats a chaser sees from the spectator's
-  bool freeze_hack = true;           // mvd_freeze_hack: a frozen spectator is the intermission
-  std::string default_map = "q2dm1";         // mvd_default_map
-  std::string chase_prefix = "xv 0 yb -64";  // mvd_chase_prefix
+  std::string password;               // what a viewer must bring
+  double timeout = 90;                // tv_timeout, s
+  int suspend_min = 5;                // tv_suspendtime, minutes (0: always active)
+  int wait_delay = 20;                // tv_waitdelay, s
+  int wait_percent = 50;              // tv_waitpercent
+  int buffer_size = 8;                // tv_buffersize, 32 KiB
+  std::string username = "unnamed";   // tv_username
+  std::string upstream_password;      // tv_serverpassword
+  int snaps = 10;                     // tv_snapshots, s
+  std::string admin_password;         // tv_adminpassword
+  int part_filter = 0;                // tv_partfilter
+  int stats_score = 0;                // tv_statsscore: 0 none, 1 the channel, else frags
+  bool filter_version = false;        // tv_filterversion: `!version` in chat made inert
+  uint32_t stats_hack = 0;            // tv_statshack: the stats a chaser sees from the spectator's
+  bool freeze_hack = true;            // tv_freezehack: a frozen spectator is the intermission
+  std::string default_map = "q2dm1";  // tv_waitmap
+  std::string chase_prefix = "xv 0 yb -64";  // tv_chaseprefix
   int flood_msgs = 4;
   double flood_persecond = 4, flood_waitdelay = 10;
   bool flood_mute = false;
@@ -156,7 +156,7 @@ struct Q2Channel {
   bool have_state = false;
   std::string map;
   std::string oldscore;       // the last level's scoreboard, as a layout
-  bool intermission = false;  // the recorder's spectator is frozen (mvd_freeze_hack)
+  bool intermission = false;  // the recorder's spectator is frozen (tv_freezehack)
   int64_t frame = 0, level_frame = 0;
   // A played file.
   std::vector<std::string> files;
