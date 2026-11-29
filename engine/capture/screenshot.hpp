@@ -38,6 +38,7 @@
 // ge:test tests/capture_screenshot_test.cpp
 #pragma once
 
+#include <algorithm>
 #include <condition_variable>
 #include <cstdint>
 #include <ctime>
@@ -102,7 +103,11 @@ class Screenshots {
   ~Screenshots();  // the pictures still waiting are written first
 
   // The key was pressed: the next frame drawn is taken.
-  void request() { asked_ = file_asked_ = true; }
+  void request() {
+    if (std::find(asked_names_.begin(), asked_names_.end(), "") == asked_names_.end())
+      asked_names_.emplace_back();  // pressed twice before a frame: one picture
+    asked_ = file_asked_ = true;
+  }
   // A GRAB: the next frame drawn kept in memory instead of a file (a server asked for a picture
   // of the player's screen), scaled to `width` x `height` and packed as JPEG at `quality`; read
   // it with `take_grab` once the worker has it. False when one is already waiting.
@@ -111,8 +116,9 @@ class Screenshots {
   // packed.
   bool take_grab(std::vector<uint8_t>& out);
   // The same, named `name` (`screenshot <name>`, a match's scoreboard): `<folder>/<name>.<ext>`,
-  // `-2`, `-3` ... when that is taken; a folder in the name is made. False, with the reason in
-  // `why`, for a name that leaves the folder (`..`, a path from the root) or is empty.
+  // `-2`, `-3` ... when that is taken; several named before the next frame are each written from
+  // it; a folder in the name is made. False, with the reason in `why`, for a name that leaves the
+  // folder (`..`, a path from the root) or is empty.
   bool request(std::string name, std::string* why);
   // The next picture asked for in `format` (png, jpg, tga) and, above 0, at `quality`, whatever
   // the settings say (screenshotpng, screenshotjpg).
@@ -164,7 +170,9 @@ class Screenshots {
   int grab_width_ = 0, grab_height_ = 0, grab_quality_ = 70;
   bool grab_ready_ = false;
   std::vector<uint8_t> grabbed_;
-  std::string asked_name_;    // the next picture's name ("": by the time)
+  // The names asked for since the last frame taken, each written from that frame ("": by the
+  // time); two asked before a frame is drawn are both kept, never the first lost.
+  std::vector<std::string> asked_names_;
   std::string asked_format_;  // the next picture's own format ("": the settings')
   int asked_quality_ = 0;
   std::vector<std::string> handed_;  // the paths handed to the worker, written or not yet
