@@ -67,6 +67,10 @@ struct Q2Party {
   bool turned_coop = false;          // the game was single player until the first one came
   const sv::MapSpec* map = nullptr;  // the map the helpers' ways were read off
   sb::PartyRound round;  // the helpers' people and split this frame (shooterbots/party.hpp)
+  // The companions taking a lift in turns (party.hpp `party_lift_turns`): this frame's scratch.
+  std::vector<const sb::Fighter*> lift_members;
+  std::vector<int> lift_ents;
+  std::vector<uint8_t> lift_hold;
 };
 
 // How many companions are seated.
