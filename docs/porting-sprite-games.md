@@ -34,8 +34,9 @@ are a different family, not a new version of one. The hard parts are named in §
 
 Every format above has a public specification; read those freely. The behaviour (what each line
 special does, the monsters' thinking, the weapons' numbers, the move) comes from the original
-program, which is GPL: it is read only by a reader subagent (`clean-room` skill), into notes under
-`porting/` with no code in them. The first round of those notes is kept: the move, blocking,
+program, whose source is GPL (id's later release of it says version 3 or any later version), so it
+is read directly (AGENTS.md § GPL-3.0-OR-LATER) and what was learned goes into notes under
+`porting/`. The first round of those notes is kept: the move, blocking,
 auto-aim, every line and sector special with its speeds and waits, sight and sound, randomness,
 demos, the lockstep network play, the drawing rules, the held weapon and every monster's size,
 health and attacks, for Quake and Quake II.
@@ -162,11 +163,11 @@ that only block monsters or only the player. Each is a rule in the converter wit
 | Maps played with jumps and free aim break their intended routes | Medium | Clip brushes over sky areas; accepted as remix |
 | Music without an FM chip emulator | Medium | Our own FM voice; General MIDI as the fallback |
 | Licensing of the data | Low | The player brings the game's files; the free shareware file may sit in the project folder for labs, never in the tree |
-| The original's source is GPL | Known | The clean room, as for the first two classic games |
+| The original's source is GPL | Resolved | The tree is GPL-3.0-or-later; the source is read directly, code copied closely keeps its notice |
 
 ## The plan, if the port is approved
 
-1. **Notes**: the reader subagent's answers on the specials, the move, the monsters and the
+1. **Notes**: what the source says about the specials, the move, the monsters and the
    weapons, kept in `porting/`.
 2. **The map in 3D**: the reader and converter, a lab that draws a real map of the player's files
    from inside, walked with the first classic game's move.

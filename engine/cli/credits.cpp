@@ -63,9 +63,17 @@ std::vector<CreditSection> parse_credits(std::string_view text) {
 Severity licence_verdict(std::string_view licence) {
   const std::string l = lower(licence);
   if (l.empty()) return Severity::error;
-  for (std::string_view bad : {"-sa", " sa ", "sharealike", "share-alike", "share alike", "-nc",
-                               "noncommercial", "non-commercial", "-nd", "noderiv", "gpl"}) {
-    if (l.find(bad) != std::string::npos) return Severity::error;
+  const auto has = [&](std::string_view s) { return l.find(s) != std::string::npos; };
+  // Never GPL-3.0-compatible: noncommercial, no-derivatives, version 2 only.
+  for (std::string_view bad : {"-nc", "noncommercial", "non-commercial", "-nd", "noderiv",
+                               "2.0-only", "2.0 only", "v2 only", "version 2 only"}) {
+    if (has(bad)) return Severity::error;
+  }
+  // Copyleft the engine's GPL-3.0-or-later can sit beside: any GPL or LGPL that is not v2 only,
+  // and CC BY-SA 4.0 (one-way compatible with GPL v3). Earlier BY-SA versions are not.
+  if (has("gpl")) return Severity::note;
+  if (has("-sa") || has(" sa ") || has("sharealike") || has("share-alike") || has("share alike")) {
+    return has("4.0") ? Severity::note : Severity::error;
   }
   for (std::string_view good :
        {"cc0", "public domain", "cc-by", "cc by", "mit", "the repository"}) {

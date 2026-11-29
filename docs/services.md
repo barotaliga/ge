@@ -72,6 +72,9 @@ any store (its progress kept on disk), and headless in a test, with no change.
   location kept in a GitHub secret. Everything else (the interface, the simulated and offline
   stores, every test and lab) builds and runs without it on the GPU-less Linux container. Only
   the store's runtime library is shipped, beside the game's executable, as its licence allows.
+  The engine is GPL-3.0-or-later, and a proprietary SDK linked into a binary that holds anyone
+  else's GPL code breaks that licence: a store backend runs as its own process, or ships only in
+  binaries with no third-party GPL code (`docs/shooters-edge.md` § Licensing and the clean room).
 - **The engine owns the mechanism; the game owns the words.** The engine says achievement, board,
   presence; Fall Line says which medals are achievements, which record is which board, what
   its presence line reads (`games/fall_line`, M20g).

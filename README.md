@@ -176,7 +176,21 @@ has the details.
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE): the source is open to read, use, change and share for
-any noncommercial purpose; commercial use is reserved to the copyright holder. Vendored code keeps
-its own licence beside it (`engine/core/libm/LICENSE.md`), and data baked into the engine is
-listed with its source and terms in [docs/rendering.md](docs/rendering.md) § Dependencies.
+Copyright 2026 Niclas Lindstedt (https://github.com/barotaliga/ge)\
+SPDX-License-Identifier: GPL-3.0-or-later
+
+gameengine2 is free software: you can redistribute it and/or modify it under the terms of the
+[GNU General Public License](LICENSE) as published by the Free Software Foundation, either
+version 3 of the License, or (at your option) any later version. It is distributed in the hope
+that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
+details.
+
+The statement covers every file in the tree that does not carry its own notice; files do not
+repeat it in their headers. A game built on the engine links it and is a work based on it, so it
+is under GPL-3.0-or-later too. Vendored code keeps its own (GPL-compatible) licence beside it
+(`engine/core/libm/LICENSE.md`); code carried over from another GPL program keeps that program's
+copyright line in its header. Data baked into the engine is listed with its source and terms in
+[docs/rendering.md](docs/rendering.md) § Dependencies, and the version choice, the licence of
+every game the engine plays and what the licence means for stores and SDKs are in
+[docs/shooters-edge.md](docs/shooters-edge.md) § Licensing and the clean room.

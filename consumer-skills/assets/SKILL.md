@@ -92,7 +92,7 @@ meshes, triangles, clips and size (a warning over `--budget-kib`, default 300). 
 the `models` lab before committing it.
 
 ffmpeg on the PATH decodes the sources. Take only what may be redistributed, changed and sold
-(CC0 first; no share-alike, noncommercial or no-derivatives licence), name every file by what it
+(CC0 first; a GPL-3.0-compatible share-alike licence such as CC BY-SA 4.0 or GPL is allowed, as a game on the engine is GPL-3.0-or-later; no noncommercial or no-derivatives licence), name every file by what it
 is in this game rather than its pack's name, and record the pack, author, URL and licence of each
 one in the directory's CREDITS.md in the same commit (one `## <pack>` section with a `- Licence:`
 line and a table whose first column is each file's path in backquotes); `ge credits check <dir>`

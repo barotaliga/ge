@@ -15,17 +15,17 @@ find them, which ones the repository may carry, and how one becomes ours.
 
 ## The licence rule
 
-The repository is public and under the PolyForm Noncommercial licence, with commercial use kept
-for its owner. So an asset we COMMIT must allow redistribution, modification and commercial
-use, with nothing that binds the code around it:
+The repository is public and under GPL-3.0-or-later (README § License). So an asset we COMMIT
+must allow redistribution, modification and commercial use, under terms the GPL can sit beside:
 
 | Licence | Commit? | Why |
 | --- | --- | --- |
 | CC0 1.0, public domain | Yes, first choice | No conditions. Credit anyway in CREDITS.md |
 | CC-BY 3.0/4.0, OGA-BY | Yes, with its credit line | Attribution only; the credit row is the condition |
 | BSD, MIT, zlib (content packs under a code licence) | Yes, with the notice | Keep the copyright notice in CREDITS.md |
-| CC-BY-SA, GPL, LGPL | No | Share-alike would bind the derived asset (and argued over, the game) to a licence this repository cannot take |
-| Any NC (noncommercial) licence | No | The owner's commercial use is reserved; an NC asset forbids it |
+| CC-BY-SA 4.0, GPL-2.0-or-later, GPL-3.0, LGPL | Yes, with its credit line and licence | Share-alike compatible with GPL v3 (CC BY-SA 4.0 is one-way compatible with it); the converted asset keeps that licence |
+| CC-BY-SA 3.0 or earlier, GPL-2.0-only | No | Not compatible with GPL v3 |
+| Any NC (noncommercial) licence | No | The GPL lets anyone sell the game; an NC asset forbids it |
 | Any ND (no derivatives) | No | Converting, trimming and renaming are derivatives |
 | "Royalty-free" bundles (the yearly game-audio giveaways and the like) | No, fetch only | Use in a game is allowed, redistributing the raw files is not, and a public repository is redistribution |
 | Shareware or retail game data | Never | Read it for facts in scratch; never commit, never publish its audio or images |

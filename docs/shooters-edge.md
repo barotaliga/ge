@@ -15,8 +15,8 @@ the plans in `content/maps/`, the free sounds and the eight built held weapons i
 player starts it, and nothing of it is ever shown in place of a classic game's own content.
 
 The game lives in `games/shooters_edge/`. The games it plays are called by their names (§ The
-games' names); the community clients, servers and tools whose source is GPL are named only in the
-`porting/` working area, so the clean room stays visible (§ Licensing and the clean room).
+games' names); the community clients, servers and tools whose source is read are named only in the
+`porting/` working area, so the code speaks in its own terms (§ Licensing and the clean room).
 
 ## The games' names
 
@@ -51,8 +51,8 @@ is the family of those games and the layers they share.
 - **Functionality, never code.** The game does what Quake does (the movement a player's
   hands know, the QC a mod runs, the packets a server sends), written fresh in this engine's
   C++ from the file formats, the protocol and the language's reference, and from measured
-  behaviour. No existing implementation's source is copied, translated or paraphrased
-  (§ Licensing and the clean room).
+  behaviour. Existing GPL implementations are read to learn how; what lands is our own code in
+  our own structure, and code carried over keeps its notice (§ Licensing and the clean room).
 - **Compatible where it counts.** Existing content runs unchanged: pak and pk3 archives, a game
   directory per mod, BSP maps, the model, sprite, texture and sound formats, QC bytecode (the multiplayer and single-player `progs`), config files, and recorded demos. Our client joins the servers
   people run today and their clients join ours (§ The network).
@@ -1387,40 +1387,99 @@ step lands with its test and its lab. The source of any GPL program is read only
 
 ## Licensing and the clean room
 
-**The engine.** gameengine2 is under the PolyForm Noncommercial License 1.0.0 (`LICENSE`): open to
-read, change and share for noncommercial use, with commercial use reserved to its copyright
-holder. That is exactly why no GPL code may enter it: the GPL forbids adding restrictions such as
-"noncommercial only", so a derived work of GPL code could not carry this licence. A clean-room
-rewrite is not a derived work: copyright protects code, not functionality, file formats or
-protocols, and reimplementing them for compatibility is lawful.
+**The engine.** gameengine2 is under the GNU General Public License, version 3 or (at your option)
+any later version (`LICENSE`, README § License; SPDX `GPL-3.0-or-later`). Version 3 is the one
+licence every game the engine plays can flow into, checked against each source's own notice:
 
-**The existing implementations.** The original game's source, the community clients and servers
-and their mods are released under the GNU GPL. Copying, translating or closely paraphrasing any
-of it would make this tree a derived work bound by the GPL, which this tree's licence cannot be. The plan avoids that by building
-from specifications, not source:
+| Source | Its licence, as its files state it | Flows into GPL-3.0-or-later? |
+| --- | --- | --- |
+| Quake and QuakeWorld (id Software's release) | GPL v2 "or (at your option) any later version", every file | Yes |
+| Quake II (id Software's release) | GPL v2 or any later version, every file | Yes |
+| Q2PRO | GPL v2 or any later version | Yes |
+| Quake III Arena (id Software's release), ioquake3 | GPL v2 or any later version | Yes |
+| CNQ3 | GPL v2 or any later version (on Quake III's code) | Yes |
+| fpsclasico | Not checked: no public source found yet. A Quake III fork inherits v2-or-later; check its own additions before reading them | Check first (M65) |
+| ezQuake, MVDSV, KTX | GPL v2 or any later version, every file | Yes |
+| Frogbot | Released as "GPL" with no version (a forum post); GPL v2 §9 then lets a user pick any version | Yes |
+| Doom and Doom II (id's linuxdoom release) | The GPL v2 text in `LICENSE.TXT`; id's own later release of the same code in Doom 3 BFG's `doomclassic/` says GPL v3 or any later version | Yes (read the BFG copy) |
+| Doom 3 (id Software's release) | GPL v3 or any later version, plus id's additional terms (warranty, liability, notices and trademarks, origin, indemnification: all of the kinds GPL v3 § 7 allows) | Yes; a file derived from it carries the additional terms |
+| Quake 4 | Only the game code's SDK, under id/Raven's proprietary licence; its engine is Doom 3's | No: the clean room (below) |
 
-1. **The specification is written in our own words.** Every format, message and behaviour the
-   game needs is described in a working note under `porting/shooters-edge/` before it is built:
-   from the public descriptions of the file formats and the protocol, the QC language's
-   reference, and measurements of running programs. A note states facts (a lump's offset, a
-   message's bytes, a builtin's number and what it returns, a measured acceleration curve);
-   it never quotes source.
-2. **The builder reads the note, not the source.** An agent writing engine or game code works
-   from the note and from the black-box measurements (step 3). It does not open GPL source while
-   building that subsystem. Research that needs to read source to answer a question is done by a
-   separate reader agent, which writes the answer as facts in the note with no code; the
-   building agent reads only the note (the `clean-room` skill holds the procedure).
-3. **Behaviour is matched by measurement.** Where the feel must match (the player's movement,
-   the timing of a weapon, what a server sends after a given input), a lab runs an existing
-   server or client as a separate program, never linked and never committed (fetched and built
-   in the lab's own cache), feeds it scripted inputs, and records what comes out: positions,
-   velocities, packets. Those recordings are facts about a program's output, and our code is
-   held to them by a lab with a tolerance (`se-parity`). Running a GPL program as a tool is not
-   distributing it.
-4. **Nothing GPL enters the tree.** No source, no patch, no compiled `progs` built from
-   GPL QC, no shader or table copied out of one. Tables a format defines (the packed vertex
-   normals, the default palette's role) are data the format specifies; where a table's values
-   come only from GPL code, the note derives or measures them instead, and says how.
+Version 2 alone would shut out Doom 3 (v3 or later only), and a "version 2 only" tree could not
+take it at all; every v2 source above says "or any later version", so v3 takes all of them. "Or
+later" keeps the tree open to a future version the same way the sources are.
+
+**GPL source is read.** Source under a GPL-3.0-or-later-compatible licence (the table's "Yes" rows,
+and permissive code) is read directly: an agent clones it beside this checkout (read-only, the
+WRITE ONLY rule), opens it, greps it and runs it to learn how a format, a message or a behaviour
+works. What goes in the tree is still our own code: our structure, names, layers and standards,
+decided for this engine (AGENTS.md § C++ ONLY, AND NO INHERITED ARCHITECTURE), described in our
+own terms, never by where it came from. The notes under `porting/` remain the place for what was
+learned and from which file.
+
+**Code carried over keeps its notice.** Where a file copies or closely translates GPL code (a
+table of values, a routine kept line for line because its bits must match), the file's header
+keeps the origin's copyright line beside ours, and the file says what it changed, as the GPL
+requires:
+
+```
+// Copyright (C) 1996-1997 Id Software, Inc. (GPL-2.0-or-later, here under GPL-3.0-or-later)
+// Changed for gameengine2: <one line on what changed>.
+```
+
+A file derived from Doom 3's code also names id's additional terms, which ship as
+`LICENSES/doom3-additional-terms.txt` beside `LICENSE` with the first such file. The copyright
+line names an author, not a design, so it is the one place a file mentions its origin
+(AGENTS.md § A CLEAN SLATE).
+
+**Behaviour is still matched by measurement.** Reading source tells how; a lab proves we match.
+Where the feel must match (the player's movement, a weapon's timing, what a server sends after an
+input), a lab runs an existing server or client as a separate program, never linked and never
+committed (fetched and built in the lab's own cache), feeds it scripted inputs and records what
+comes out; our code is held to those recordings by a lab with a tolerance (`se-parity`).
+
+**Anything else goes through the clean room.** Source whose licence is not compatible with
+GPL-3.0-or-later (Quake 4's SDK, unRAR's source, a platform's SDK, GPL v2-only code, code with no
+licence) may not be copied, so it is read only by a READER in a separate session, and the
+implementer builds from the reader's facts and black-box measurements alone (the `clean-room`
+skill). Copyright protects code, not functionality, file formats or protocols, so a clean
+reimplementation of them is ours to license.
+
+**Stores and SDKs.** What the GPL means for where a game ships (none blocks Linux, Windows,
+macOS outside the App Store, Steam's and itch's downloads or Google Play):
+
+- **Apple's App Store (iOS, iPadOS, Mac App Store)**: Apple's terms add usage rules the GPL
+  forbids, and the FSF holds that GPL code cannot ship there. The copyright holder may still
+  publish code that is wholly their own there, but a binary holding code carried over from id's or
+  another's GPL code cannot go to the App Store. Fall Line can, while no file its binary links
+  carries another's copyright line; Shooter's Edge's classic games cannot once they hold
+  carried-over code.
+- **Steamworks**: the SDK is proprietary and cannot be linked into a GPL program by anyone but
+  the copyright holder of every line. The Steam backend (`engine/steam`, not built yet,
+  `docs/services.md`) must either run as a separate process the game talks to, or be shipped
+  only in binaries with no third-party GPL code under an exception the copyright holder grants.
+- **Discord**: the engine speaks Discord's local IPC itself (`engine/services/discord.cpp`); no
+  SDK is linked, so nothing conflicts.
+- **Consoles**: their SDKs and stores are closed, the same as the App Store's case.
+- **Exceptions**: GPL v3 § 7 lets the copyright holder add permissions (a store or SDK
+  exception) to their own code. It cannot be added to code carried over from others, so it covers
+  only files with no other copyright line.
+
+**The dependencies.** Every library the build fetches is GPL-3.0-compatible except one:
+
+| Library | Licence | GPL-3.0-or-later |
+| --- | --- | --- |
+| Dawn and Tint | BSD-3-Clause | Yes |
+| SDL3 | zlib | Yes |
+| cgltf, stb, ngtcp2, picotls | MIT (stb: MIT or public domain) | Yes |
+| zstd | BSD-3-Clause (dual with GPL-2.0) | Yes |
+| LZMA SDK, bzip2 | public domain; bzip2's BSD-style licence | Yes |
+| Opus, libaom | BSD-3-Clause; BSD-2-Clause with the AOM patent licence | Yes |
+| Mbed TLS | Apache-2.0 or GPL-2.0-or-later | Yes (Apache-2.0 is GPL v3-compatible) |
+| Monocypher | CC0 or BSD-2-Clause | Yes |
+| fdlibm (by V8), Arm optimized-routines' pow | Sun's notice and BSD-3-Clause; MIT | Yes |
+| Barlow Condensed (the UI font) | SIL Open Font License 1.1 | Yes, as bundled data |
+| **unRAR** (`engine/vfs/rar.cpp`, `cmake/Archives.cmake`) | unRAR's own licence: may not be used to rebuild a RAR compressor | **No.** It is not GPL-compatible; RAR reading must move to a reader of our own (from RAR's published format notes through the clean room) or a compatible library before a GPL release ships it |
 
 **Mods.** A mod a player loads keeps its own licence, GPL included: the VM executes its bytecode as
 data, which makes neither work a derivative of the other. The game never bundles a GPL mod.

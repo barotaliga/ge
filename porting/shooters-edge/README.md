@@ -145,19 +145,18 @@ retired. Every fact marked `verify` is checked by a lab before code depends on i
 
 ## The rules for a note
 
-The implementations surveyed here are GPL. A note is how their behaviour reaches this tree
-without their code (`docs/shooters-edge.md` § Licensing and the clean room):
+The implementations surveyed here are GPL (v2 or any later version), which the tree's
+GPL-3.0-or-later can take, so they are read directly (`docs/shooters-edge.md` § Licensing and the
+clean room). A note keeps what was learned so the next session does not read it all again:
 
 - **Facts, in our words.** Byte layouts, numbers, message orders, measured curves, what a
-  command does. Never a quotation of source, never a function transcribed into prose step by
-  step, never a table copied out of source that the format itself does not define.
+  command does, and the file and function in the source where it lives. Not pasted source: a
+  note is a summary, and code that must be copied goes into the engine file with its notice.
 - **Say where each fact came from**: a public format description, the language reference, a
-  measurement (name the lab and its recording), or a research session that read source (named
-  as such, so the building session knows not to look further).
-- **Separate agents.** A reader agent that reads GPL source to answer a question writes only the
-  note (or a scratch answer document) with no code. The agent that builds or verifies the
-  subsystem reads the note and the measurements, never the source, not even a grep hit. The
-  `clean-room` skill is the procedure: the questions, the reader's brief, the screen for code.
+  measurement (name the lab and its recording), or the source (its repository, commit and file).
+- **Non-GPL sources keep the clean room.** A source whose licence is not GPL-compatible (Quake 4's
+  SDK, unRAR) is read only by a reader in a separate session, and its note holds facts with no
+  code (`clean-room` skill).
 - **Running is fine; shipping is not.** A lab may fetch and build an existing server or client
   into its cache to measure it. Nothing of it is committed, linked or distributed.
 
