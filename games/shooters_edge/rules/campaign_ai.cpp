@@ -452,7 +452,9 @@ void throw_gib_at(A& q, int32_t mdl, Vec3 org, float dm) {
 void corpse_fall(A& q) {
   anim_tick(q);
   const int32_t me = q.self();
-  if (q.f(me, f_anim_step) > q.f(me, f_death_solid)) q.set_f(me, q.L.f.solid, kSolidNot);
+  if (sq_runs(q, me)) sq_dying_shot(q);  // a Quake II soldier fires as it falls
+  const bool kept = q.i(me, f_th_hurt) == q.fn(fn_corpse_hit);  // a corpse shots still meet
+  if (!kept & (q.f(me, f_anim_step) > q.f(me, f_death_solid))) q.set_f(me, q.L.f.solid, kSolidNot);
   if ((q.f(me, f_anim_step) == 3) & (q.f(me, f_drop_ammo) != 0)) {
     const float drop = q.f(me, f_drop_ammo);
     if (drop == kDropShells) q.set_f(me, q.L.f.ammo_shells, 5);
@@ -462,6 +464,26 @@ void corpse_fall(A& q) {
   }
   if (q.f(q.self(), q.L.f.frame) >= q.v(q.self(), f_fr_now).y) return;
   set_think(q, q.self(), fn_corpse_fall, q.time() + 0.1f);
+}
+
+// The body torn apart: the gib's cry, its pieces thrown and its head left where it stood.
+void tear_apart(A& q) {
+  const int32_t me = q.self();
+  if (!q.is(q.i(me, f_gib_noise), ""))
+    q.sound(me, kChanVoice, q.i(me, f_gib_noise), 1, kAttnNorm);
+  else
+    q.sound(me, kChanVoice, q.s(s_udeath_wav), 1, kAttnNorm);
+  if (on(q.f(me, f_gib_first))) throw_pieces(q);
+  become_head(q, q.i(me, f_head_model));
+  if (q.f(me, f_gib_first) == 0) throw_pieces(q);
+}
+
+// A blow on a corpse that takes them (`th_hurt` of Quake II's kinds once dead; the blow already
+// off its health, common_combat.cpp): torn apart once its health is at its gib health or under.
+void corpse_hit(A& q) {
+  const int32_t me = q.self();
+  if (q.f(me, q.L.f.health) < -999) q.set_f(me, q.L.f.health, -999);
+  if (q.f(me, q.L.f.health) <= q.f(me, f_gib_health)) tear_apart(q);
 }
 
 // Counted and told, its targets fired for its enemy, then the body: gibbed when the blow left it
@@ -479,14 +501,11 @@ void monster_die(A& q) {
   const float flags = q.f(me, q.L.f.flags);
   q.set_f(me, q.L.f.flags, flags - band(flags, kFlMonster));
   set_think(q, me, fn_noop, -1);
-  if (q.f(me, q.L.f.health) < q.f(me, f_gib_health)) {
-    if (!q.is(q.i(me, f_gib_noise), ""))
-      q.sound(me, kChanVoice, q.i(me, f_gib_noise), 1, kAttnNorm);
-    else
-      q.sound(me, kChanVoice, q.s(s_udeath_wav), 1, kAttnNorm);
-    if (on(q.f(me, f_gib_first))) throw_pieces(q);
-    become_head(q, q.i(me, f_head_model));
-    if (q.f(me, f_gib_first) == 0) throw_pieces(q);
+  // Quake II's kinds gib at their gib health or under, and keep a corpse that takes blows.
+  const bool q2 = sq_runs(q, me);
+  const float hp = q.f(me, q.L.f.health), gib = q.f(me, f_gib_health);
+  if (q2 ? hp <= gib : hp < gib) {
+    tear_apart(q);
     return;
   }
   if (!q.is(q.i(me, q.L.f.noise1), ""))
@@ -506,6 +525,7 @@ void monster_die(A& q) {
     anim_begin(q, q.v(me, f_fr_death2));
   else
     anim_begin(q, q.v(me, f_fr_death));
+  if (q2) sq_corpse(q);
   corpse_fall(q);
 }
 

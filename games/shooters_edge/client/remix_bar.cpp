@@ -275,9 +275,13 @@ void run_worn_bar(Q2Bar& bar, const hud::Status& st, bool match, int64_t frame, 
 }
 
 bool draw_worn_bar(ge::ui::DrawList& dl, Q2Bar& bar, const profiles::RemixArsenal* worn,
-                   const hud::Status& st, bool match, int width, int height) {
+                   const hud::Status& st, bool match, int width, int height,
+                   const ge::hud::CrosshairSettings* crosshair, std::string_view centre) {
   if (worn == nullptr || worn->items != "q2") return false;
   run_worn_bar(bar, st, match, static_cast<int64_t>(st.t * 10), width, height);
+  // The game's own HUD is not drawn under this bar, so its crosshair and centre print are here.
+  if (crosshair != nullptr) draw_q2_crosshair(dl, bar, *crosshair, width, height, st.health);
+  add_q2_screen(bar, 0, centre, width, height);
   draw_q2_bar(dl, bar, q2_bar_scale(bar, width, height));
   return true;
 }
@@ -311,7 +315,7 @@ bool draw_q2_bars(ge::ui::DrawList& dl, Q2Bar& own, Q2Bar& worn, const server::R
     own.pictures.clear();  // read again from the other packs
   }
   if (world == nullptr || remix.looks != nullptr)
-    return draw_worn_bar(dl, worn, remix.worn, st, match, width, height);
+    return draw_worn_bar(dl, worn, remix.worn, st, match, width, height, crosshair, centre);
   own.now = t;  // the inventory's cursor blinks by it
   run_q2_bar(own, *world, 0, frame, width, height);
   if (crosshair != nullptr) draw_q2_crosshair(dl, own, *crosshair, width, height, st.health);

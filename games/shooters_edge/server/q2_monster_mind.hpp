@@ -369,6 +369,27 @@ inline constexpr int kRunShootFires = 3;        // its step that fires
 inline constexpr int kRunShootLast = 13;        // its last step
 inline constexpr int kRunShootAgain = 2;        // the step it goes round again from
 inline constexpr double kRunShootChance = 0.5;
+// A soldier's shots as it falls: the frames of its first death that each fire its gun once.
+inline constexpr int kDyingShotFirst = 293;
+inline constexpr int kDyingShotSecond = 296;
+
+// A corpse's box, which shots meet and a blow tears apart: the kind's own where it has one, else
+// its box (`mins`, `maxs`, rewritten) with the top at -8 (a body lying on the floor).
+inline void corpse_box(std::string_view looks_like, float mins[3], float maxs[3]) {
+  const auto set = [&](float x0, float y0, float z0, float x1, float y1, float z1) {
+    mins[0] = x0, mins[1] = y0, mins[2] = z0, maxs[0] = x1, maxs[1] = y1, maxs[2] = z1;
+  };
+  if (looks_like == "monster_tank" || looks_like == "monster_tank_commander")
+    set(-16, -16, -16, 16, 16, 0);
+  else if (looks_like == "monster_chick")
+    set(-16, -16, 0, 16, 16, 16);
+  else if (looks_like == "monster_makron")
+    set(-60, -60, 0, 60, 60, 72);
+  else if (looks_like == "monster_stalker")
+    maxs[2] = -4;
+  else if (maxs[2] > -8)
+    maxs[2] = -8;
+}
 
 // Whether a player's shot is offered to the monster its line meets: always but at skill 0, where
 // one in four is (a draw only there).

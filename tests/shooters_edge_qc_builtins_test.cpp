@@ -318,8 +318,12 @@ TEST(precaching_is_for_the_load_only) {
   CHECK(fx.fault);
   fx.call(76, {"misc/two.wav"});  // precache_sound2
   CHECK(fx.s->sounds.size() == 4);
+  fx.call(75, {"progs/two.mdl"});  // precache_model2
+  CHECK(!fx.fault && fx.rs == "progs/two.mdl" && fx.s->models.size() == 6);
   fx.call(68, {"maps/x.bsp"});
   CHECK(fx.rs == "maps/x.bsp");
+  fx.call(77, {"maps/y.bsp"});  // precache_file2
+  CHECK(!fx.fault && fx.rs == "maps/y.bsp");
 }
 
 TEST(cvars_from_the_mod) {

@@ -8,7 +8,9 @@
 // keeps its height and spits at the player, and near him slides square to him by its own test,
 // waiting a flat 2 s after each spit and crying without the flinch at a small blow. Quake II's
 // guard hears where a shot lands and steps aside round what blocks its way to where it last saw the
-// player; Quake II's soldier and tank take their pains by Quake II's table. The big and late kinds:
+// player; Quake II's soldier and tank take their pains by Quake II's table, and the soldier fires
+// as it falls in its first death and its corpse is torn apart by more blows. The big and late
+// kinds:
 // each counts at spawn and hurts a player in front of it, the giant takes half of a blast, and a
 // spawn bursts when it dies. The bosses: the lava boss rises when used, throws, and falls to three
 // strikes; arriving inside the final boss kills it and ends the game; a teleport train rides its
@@ -19,7 +21,7 @@
 // ge:keywords notice show-hostile swordsman brute ghoul flyer eel knockdown leaper giant caster
 // ge:keywords trooper spawn heavy-swordsman blast-share lava-boss final-boss telefrag
 // ge:keywords teleport-train event-lightning animation-frames death-frames impact-heard side-step
-// ge:keywords pains-as-data scrag-slide scrag_check
+// ge:keywords pains-as-data scrag-slide scrag_check dying-shot corpse-gib
 // ge:skill progs shooter testing
 #include <algorithm>
 #include <string>
@@ -190,6 +192,72 @@ TEST(a_q2_soldier_and_tank_take_their_pains_by_quake_iis_table) {
     CHECK(g.named(tank, "fr_now_x") < 197);
     CHECK(g.s().q.faults == 0);
   }
+}
+
+// Quake II's soldier (classic remix) killed facing the player: as it falls through its first death
+// it fires its shotgun at him twice, at the frames Quake II's soldier does (it has not fired
+// before); its second death fires nothing.
+TEST(a_q2_soldier_fires_as_it_falls_in_its_first_death) {
+  for (const bool first : {true, false}) {
+    Game g(R"({
+"classname" "monster_soldier"
+"origin" "-100 0 24"
+"angle" "180"
+}
+)");
+    const int soldier = g.find("monster_soldier");
+    CHECK(soldier > 0);
+    CHECK_MSG(g.frame(), g.error);
+    CHECK(g.field(1, g.f().health) == 100);
+    // The death it falls through chosen: its first alone, or its second in the first's place.
+    const pg::Def* d1 = pg::find_field(mod(), "fr_death");
+    const pg::Def* d2 = pg::find_field(mod(), "fr_death2");
+    CHECK(d1 != nullptr && d2 != nullptr);
+    if (d1 == nullptr || d2 == nullptr) return;
+    if (!first)
+      for (int k = 0; k < 3; k++) g.set(soldier, d1->offset + k, g.field(soldier, d2->offset + k));
+    g.set(soldier, d2->offset + 2, 0);
+    CHECK_MSG(g.hit(soldier, 1, 35), g.error);
+    CHECK(g.field(soldier, g.f().health) <= 0);
+    CHECK(g.named(soldier, "fr_now_x") == (first ? 272 : 308));
+    for (int i = 0; i < kFrames * 4; i++) CHECK_MSG(g.frame(), g.error);
+    CHECK_MSG((g.field(1, g.f().health) < 100) == first,
+              std::to_string(first) + " " + std::to_string(g.field(1, g.f().health)));
+    CHECK(g.s().q.faults == 0);
+  }
+}
+
+// Quake II's soldier (classic remix) killed short of its gib health: its corpse lies in Quake
+// II's corpse box, still solid when its fall is over, and takes blows until its health is at its
+// gib health (-30) or under, when it is torn apart (its head left, no longer solid).
+TEST(a_q2_soldier_s_corpse_is_torn_apart_by_more_blows) {
+  Game g(R"({
+"classname" "monster_soldier"
+"origin" "-100 0 24"
+"angle" "0"
+}
+)");
+  const int soldier = g.find("monster_soldier");
+  CHECK(soldier > 0);
+  CHECK_MSG(g.frame(), g.error);
+  const float model = g.field(soldier, g.f().modelindex);
+  const float gib = g.named(soldier, "gib_health");
+  CHECK(gib == -30);
+  CHECK_MSG(g.hit(soldier, 1, g.field(soldier, g.f().health) + 5), g.error);  // -5
+  for (int i = 0; i < kFrames * 4; i++) CHECK_MSG(g.frame(), g.error);
+  CHECK(g.field(soldier, g.f().deadflag) == 2);
+  CHECK(g.field(soldier, g.f().solid) == 2);      // a box shots meet
+  CHECK(g.field(soldier, g.f().maxs + 2) == -8);  // lying on the floor
+  CHECK(g.field(soldier, g.f().takedamage) == 1);
+  CHECK_MSG(g.hit(soldier, 1, 20), g.error);  // -25: still a corpse
+  CHECK(g.field(soldier, g.f().modelindex) == model);
+  CHECK(g.field(soldier, g.f().solid) == 2);
+  CHECK_MSG(g.hit(soldier, 1, 10), g.error);  // -35: torn apart
+  CHECK(g.field(soldier, g.f().modelindex) != model);
+  CHECK(g.field(soldier, g.f().solid) == 0);
+  CHECK(g.field(soldier, g.f().takedamage) == 0);
+  CHECK(g.global("killed_monsters") == 1);  // counted once
+  CHECK(g.s().q.faults == 0);
 }
 
 TEST(a_death_counts_and_fires_the_monsters_targets) {
