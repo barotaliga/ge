@@ -150,11 +150,16 @@ bool boards_platform(const NavGraph& g, const NavLink& l, int32_t a, int32_t b) 
 }
 
 bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b) {
+  return mover_in_way(p, s, l, a, b, p.set.under_plat);
+}
+
+bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b,
+                  bool under) {
   // (`under_plat`) Another ridden mover on its way, away from its rest, whose box takes the place
   // the link goes to: waited for out of its reach (bunk1's floor that sinks, called by its button
   // beside the pit: walked into as it came down, along nodes of the pit's rim the mover does not
   // hold, he was pinned under it in its recess and it stalled on him for good).
-  if (p.set.under_plat) {
+  if (under) {
     // One on its way near him now (`over_him`): no link is his until he is clear of it (the next
     // link's place outside it, his way there crossed under it).
     if (p.crushing) return true;

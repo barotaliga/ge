@@ -219,7 +219,7 @@ community's master, and a server joins that master by setting `sv_accountmaster`
 `sv_reservednames 1` (the default when `sv_login` is on) reserves every account's name on the
 server: a guest whose folded name is an account's plays under `sv_defaultname` (with a number when it
 is taken) and is told the name is registered and to log in to use it; a logged-in player is always shown by their account's name when
-`sv_loginname` is 1. A player may not take a name while another seat holds it logged in.
+`sv_login_name` is 1. A player may not take a name while another seat holds it logged in.
 
 A server whose master is elsewhere does not hold the accounts, so it asks the master (`name`: the
 name folded by the game's rules, answered with the account that reserves it). The name is let go
@@ -231,7 +231,7 @@ asked again the next time it is used.
 ## On the window's own game
 
 A game's own window serving others (a match on `sv_port`, or a coop campaign opened to others)
-keeps logins as a dedicated server does: `sv_login`, `sv_logintime`, `sv_loginwelcome`,
+keeps logins as a dedicated server does: `sv_login`, `sv_login_time`, `sv_login_welcome`,
 `sv_accountmaster` and `sv_accountkey` in the window's console, taking effect with the next map.
 With no master the window is its own: its accounts are kept in the game's own folder
 (`<prefs>/accounts`) and served on `sv_accountport`. The window's player is never asked to log in.
@@ -245,9 +245,9 @@ classic names as synonyms (`docs/servers.md` § A game's own names):
 | Ours | Classic | What |
 | --- | --- | --- |
 | `sv_login` | `sv_login` | 0: no logins asked (a ticket still logs a player in); 1: players must log in, spectators may watch as guests; 2: everyone must |
-| `sv_logintime` | | seconds a seat that must log in has before it is dropped (60) |
-| `sv_loginname` | `sv_forcenick` | 1: a logged-in player's name is the account's, and a rename is refused |
-| `sv_loginwelcome` | `sv_registrationinfo` | the line shown before the prompt (where to get a code) |
+| `sv_login_time` | | seconds a seat that must log in has before it is dropped (60) |
+| `sv_login_name` | `sv_forcenick` | 1: a logged-in player's name is the account's, and a rename is refused |
+| `sv_login_welcome` | `sv_registrationinfo` | the line shown before the prompt (where to get a code) |
 | `sv_accountmaster` | covers `sv_login_web` | the account master's address; empty (the default): the server is its own master (§ A server is its own master) |
 | `sv_accountkey` | | the master's public key tickets are checked with; with no master, the server's own |
 | `sv_reservednames` | | 1: guests may not use an account's name |

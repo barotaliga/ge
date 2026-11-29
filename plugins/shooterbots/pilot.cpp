@@ -435,6 +435,10 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
     const NavLink l = lp ? *lp : NavLink{b, NavKind::walk, 0, -1, 0};
     const Vec3f A = node(g, a).origin, B = node(g, b).origin;
     const NavLink* l2 = p.k + 2 < p.route.size() ? link_of(g, b, p.route[p.k + 2]) : nullptr;
+    // (`swim_waits`) In the water with a lift over the node swum to (parked over the pool's floor
+    // it is boarded from): waited for clear of it as a walker does, never swum round.
+    const bool wet_wait =
+        p.set.swim_waits && s.waterlevel >= 2 && mover_in_way(p, s, l, a, b, true);
     // A teleporter's link: into its trigger, where the link starts (B is where it sends).
     Vec3f target = l.teleport ? A : B;
 
@@ -1119,10 +1123,10 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         if (w.jump) p.stats.jumps++;
         because = k.jump ? "a scripted way: a hop up" : "a scripted way";
       }
-    } else if (l.kind == NavKind::swim || node(g, b).swim ||
-               (s.waterlevel >= 2 && node(g, a).swim) ||
-               (p.set.floor_swim && s.waterlevel >= 2 && !s.onground && l.mover < 0 &&
-                pool_floor(node(g, a)) && pool_floor(node(g, b)))) {
+    } else if (!wet_wait && (l.kind == NavKind::swim || node(g, b).swim ||
+                             (s.waterlevel >= 2 && node(g, a).swim) ||
+                             (p.set.floor_swim && s.waterlevel >= 2 && !s.onground && l.mover < 0 &&
+                              pool_floor(node(g, a)) && pool_floor(node(g, b))))) {
       // Swimming: the view pitched at the next node, forward, and jump held to rise; out of the
       // water onto a dry node by the climb the nav proved; into it off a dry edge, walked. A
       // pool's floor swum over (`floor_swim`): level, off the floor (where its friction slows a
@@ -1259,7 +1263,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       replanned = true;
       replan(p, s);
       because = "under a raised plat: plan again from off it";
-    } else if (mover_in_way(p, s, l, a, b) && p.mode != PilotMode::air) {
+    } else if ((wet_wait || mover_in_way(p, s, l, a, b)) && p.mode != PilotMode::air) {
       if (p.mode != PilotMode::wait) {
         p.mode = PilotMode::wait;
         p.wait_s = 0;

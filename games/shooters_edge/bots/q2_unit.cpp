@@ -134,6 +134,7 @@ bool enter(OnMap& m, const sv::RulesRunner& r, const sv::MapSpec& map, const Uni
     f.dry_pockets = false;                    // the way through leaves a pocket by its doors
     f.bot.pilot.pilot.set.under_plat = true;  // a raised lift is waited for out from under it
     f.bot.pilot.pilot.set.board_free = true;  // the movers are in none of the guards' traces
+    f.bot.pilot.pilot.set.swim_waits = opt.swim_waits;  // a parked lift waited for in the water
     // The way through keeps its own doors and buttons (way_through.hpp), not `locked`'s.
     f.features.set(sb::Feature::locked, false);
     f.features.set(sb::Feature::pressface, true);  // a button set in a wall, from its face

@@ -6,10 +6,11 @@
 // whole way; a ferry on the level is not. The route on or onto a mover is known (its floor unseen
 // by the guards that read the static world), but not while it is waited for. A walk onto a moving
 // platform from off it boards it (`board_free`); a walk across its top, a jump, or a plat does not.
+// A lift parked up over the pool floor it is boarded from is in a swimmer's way (`swim_waits`).
 //
 // ge:summary Tests for the pilot's door check: sunk doors walked over and jumped from
 // ge:keywords test pilot door leaf sunk jump drop take-off leaf_in_way mover_in_way trap lift rises
-// ge:keywords route_on_mover ferry boards_platform board_free
+// ge:keywords route_on_mover ferry boards_platform board_free swim_waits pool swimmer parked-lift
 // ge:skill shooterbots testing
 #include "check.hpp"
 #include "shooterbots/pilot_movers.hpp"
@@ -107,4 +108,43 @@ TEST(a_walk_onto_a_moving_platform_from_off_it_boards_it_and_one_across_its_top_
   CHECK(!pp::boards_platform(g, jump, 0, 1));  // a jump is the gap's to guard
   g.movers[0].stops.resize(1);                 // one stop: a plat, not a moving platform
   CHECK(!pp::boards_platform(g, onto, 0, 1));
+}
+
+TEST(a_lift_parked_over_the_pool_floor_it_is_boarded_from_is_in_a_swimmers_way) {
+  // e1m2's pool under the middle lift: the lift is boarded from the pool's floor, its rest down
+  // there (the nav's box), and it stands raised now, its box over the floor node swum to.
+  static const ge::shooter::BrushModel kModel{};
+  sb::NavMover rest;
+  rest.ent = 189;
+  rest.model = &kModel;
+  rest.absmin = {1200, 0, -120};
+  rest.absmax = {1330, 130, 82};
+  sb::NavMover now = rest;
+  now.absmin.z += 192;
+  now.absmax.z += 192;
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {1360, 64, 104};  // a swim node beside the shaft
+  g.nodes[0].swim = g.nodes[0].wet = true;
+  g.nodes[1].origin = {1264, 64, 92};  // the floor node on the lift's top at its rest
+  g.nodes[1].wet = true;
+  g.nodes[1].mover = 189;
+  g.movers = {rest};
+  sb::Pilot p;
+  p.g = &g;
+  sb::PilotSense s;
+  s.origin = {1360, 64, 120};
+  s.waterlevel = 3;
+  const std::vector<sb::NavMover> movers = {now};
+  s.movers = movers;
+  sb::NavLink l;
+  l.to = 1;
+  l.kind = sb::NavKind::swim;
+  CHECK(pp::mover_in_way(p, s, l, 0, 1, true));    // the swimmer's look: the lift is in the way
+  CHECK(!pp::mover_in_way(p, s, l, 0, 1, false));  // without it (Quake's walkers) it is not
+  CHECK(!pp::mover_in_way(p, s, l, 0, 1));         // the settings' own (under_plat off)
+  // Back at its rest, the floor is free to swim down onto.
+  const std::vector<sb::NavMover> down = {rest};
+  s.movers = down;
+  CHECK(!pp::mover_in_way(p, s, l, 0, 1, true));
 }

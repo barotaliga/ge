@@ -9,13 +9,13 @@
 // removebot. The keys their help names (F1, F2, F4, F5, F6, ENTER) are the game's to bind.
 //
 // THE SETTINGS (read when a map starts): `sv_lobby`, `sv_countdown`, `sv_minplayers`, `sv_port`,
-// `sv_maxclients`, and the logins (`sv_login`, `sv_logintime`, `sv_loginwelcome`,
+// `sv_maxclients`, and the logins (`sv_login`, `sv_login_time`, `sv_login_welcome`,
 // `sv_accountmaster`, `sv_accountkey`; login.hpp).
 //
 // ge:summary A hosting window's lobby words and settings: ready, team, sv_lobby, sv_port, sv_login
 // ge:keywords lobby console ready break notready toggleready team start addbot removebot warmup
 // ge:keywords sitout togglewarmup sv_lobby sv_countdown sv_minplayers sv_port sv_maxclients
-// ge:keywords sv_login sv_logintime sv_loginwelcome sv_accountmaster sv_accountkey listen-server
+// ge:keywords sv_login sv_login_time sv_login_welcome sv_accountmaster sv_accountkey listen-server
 // ge:keywords hosting add_lobby_words add_listen_cvars
 // ge:skill net console
 // ge:test tests/shooters_edge_lobby_test.cpp

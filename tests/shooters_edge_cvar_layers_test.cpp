@@ -327,12 +327,12 @@ TEST(the_series_config_keeps_our_names_and_the_game_file_its_own_meanings) {
   const auto outside = [](std::string_view l) { return !cl::is_game_layer(l); };
   const std::string series = w.console.save_text({.binds = true, .layers = outside});
   const std::string own = w.console.save_text({.binds = false, .layers = cl::is_game_layer});
-  CHECK_MSG(series.find("seta crosshair \"5\"") != std::string::npos, series);
-  CHECK_MSG(series.find("seta gamma \"0.8\"") != std::string::npos, series);
+  CHECK_MSG(series.find("\ncrosshair \"5\"") != std::string::npos, series);
+  CHECK_MSG(series.find("\ngamma \"0.8\"") != std::string::npos, series);
   CHECK(series.find("vid_gamma") == std::string::npos);
   // Not set by the player: Quake's own default, never Quake II's 2.5.
-  CHECK_MSG(series.find("seta scr_centertime \"2\"") != std::string::npos, series);
-  CHECK_MSG(own.find("seta crosshair \"3\"") != std::string::npos, own);
+  CHECK_MSG(series.find("\nscr_centertime \"2\"") != std::string::npos, series);
+  CHECK_MSG(own.find("\ncrosshair \"3\"") != std::string::npos, own);
   CHECK(own.find("gamma") == std::string::npos && own.find("\nbind ") == std::string::npos);
   CHECK(own.find("scr_centertime") == std::string::npos);
 
@@ -382,7 +382,7 @@ TEST(a_games_spelling_in_a_config_is_its_own_value_over_the_common_one) {
   const auto others = [&scope](std::string_view s) { return s != scope; };
   const std::string series =
       w.console.save_text({.binds = true, .layers = outside, .scopes = others});
-  CHECK_MSG(series.find("seta gamma \"1.1\"") != std::string::npos, series);
+  CHECK_MSG(series.find("\ngamma \"1.1\"") != std::string::npos, series);
   CHECK(series.find(":gamma") == std::string::npos);
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], {.crosshair = &w.hud.crosshair});
   CHECK(w.picture.gamma == 1.1);
@@ -532,10 +532,10 @@ TEST(quake_twos_cl_maxfps_is_its_move_rate_and_r_maxfps_its_frame_cap) {
   const auto outside = [](std::string_view l) { return !cl::is_game_layer(l); };
   const std::string series = w.console.save_text({.binds = false, .layers = outside});
   const std::string own = w.console.save_text({.binds = false, .layers = cl::is_game_layer});
-  CHECK_MSG(own.find("seta r_maxfps \"200\"") != std::string::npos, own);
-  CHECK_MSG(own.find("seta cl_maxfps \"125\"") != std::string::npos, own);
+  CHECK_MSG(own.find("\nr_maxfps \"200\"") != std::string::npos, own);
+  CHECK_MSG(own.find("\ncl_maxfps \"125\"") != std::string::npos, own);
   CHECK(series.find("r_maxfps") == std::string::npos);
-  CHECK_MSG(series.find("seta cl_maxfps \"144\"") != std::string::npos, series);  // ours kept
+  CHECK_MSG(series.find("\ncl_maxfps \"144\"") != std::string::npos, series);  // ours kept
   // Left: our cl_maxfps comes back with its value, the cap with it.
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], b);
   CHECK(v.find("r_maxfps") == nullptr || v.find("r_maxfps")->layer != cl::game_layer(q2->id));

@@ -470,6 +470,7 @@ void run(gl::Lab& lab) {
       o.beside = beside;
       o.share_heals = lab.arg("share") != "0";
       o.unstick = lab.arg("unstick") != "0";
+      o.swim_waits = lab.arg("swim-waits") != "0";
       // Each leg and each map's result said as it happens (stderr, flushed): a run that dies
       // part way still names the map it died on and what the maps before it scored.
       std::fprintf(stderr, "se-q1-campaign: playing from %s (party of %d)\n", leg.first.c_str(),
@@ -701,6 +702,9 @@ const gl::LabSpec kSpec{
         {"unstick", "1",
          "with --beside=1, 0: a helper stranded far from everyone stays where he is, never asking "
          "for a new start (the before of party.hpp `party_stranded`)"},
+        {"swim-waits", "1",
+         "0: a bot in the water swims on into a lift parked over the node it swims to, never "
+         "waiting clear of it (the before of the pilot's `swim_waits`)"},
     },
     "--map-seconds=60",
     run,

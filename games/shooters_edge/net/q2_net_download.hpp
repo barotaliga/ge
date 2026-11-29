@@ -11,7 +11,7 @@
 //
 // ge:summary Quake II server downloads: the file checked and read, pieces filling the packet
 // ge:keywords q2-download download nextdl svc-download svc-zdownload piece-size download-pace
-// ge:keywords sv_max_download_size allow_download_maps file-size-differs plain-download-path
+// ge:keywords sv_download_maxsize allow_download_maps file-size-differs plain-download-path
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q2_download_pace_test.cpp
 #pragma once

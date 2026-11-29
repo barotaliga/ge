@@ -11,7 +11,7 @@
 //                          heavy, a storm)
 //   sv_rain         0..1   the share that is rain (0 dry snow, 0.5 sleet, 1 rain)
 //   sv_wind         m/s    the mean wind, 10 m over open ground
-//   sv_winddir      deg    the bearing it blows FROM (0 the map's +z, clockwise from above)
+//   sv_wind_dir      deg    the bearing it blows FROM (0 the map's +z, clockwise from above)
 //   sv_gust         0..1   the gusts' strength (the speed's deviation over its mean)
 //   sv_hour         -1..24 the hour the sun stands at (-1: the map's own, picked from its sky)
 //   r_precip        0/1    the falling rain and snow drawn
@@ -26,7 +26,7 @@
 //
 // ge:summary The weather over a BSP map: cvars, the wet and the snow stepped, the fall's frame
 // ge:keywords weather bsp rain snow sleet storm wind lightning puddles wet cvars sv_weather
-// ge:keywords sv_precip sv_rain sv_wind sv_winddir sv_gust r_precip r_splashes r_wet r_snowcover
+// ge:keywords sv_precip sv_rain sv_wind sv_wind_dir sv_gust r_precip r_splashes r_wet r_snowcover
 // ge:keywords sv_hour time-of-day
 // ge:keywords r_lightning add_weather_cvars step_weather apply_weather
 // ge:skill brush render
@@ -93,7 +93,7 @@ WeatherFrame step_weather(const WeatherCvars& c, WeatherState& s, const double e
 void apply_weather(const WeatherFrame& w, const WeatherCvars& c, render::FrameView& view,
                    Options& options, bool fog = true);
 
-// The wind's velocity at `t` s over the open map (m/s: the mean from sv_winddir, its gusts and
+// The wind's velocity at `t` s over the open map (m/s: the mean from sv_wind_dir, its gusts and
 // veer), whether or not anything falls: what a fire's flames and sparks are blown by.
 void wind_air(const WeatherCvars& c, double t, double out[3]);
 

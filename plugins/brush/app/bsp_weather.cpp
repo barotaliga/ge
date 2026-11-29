@@ -36,7 +36,7 @@ void add_weather_cvars(con::Cvars& cvars, WeatherCvars& out) {
        "0: dry snow; 0..1: that share, 0.5 sleet; 1: rain (the default)", &out.rain},
       {"sv_wind", out.wind, 0, 60, server, "The mean wind, in m/s.",
        "0..60: that speed (4 the default)", &out.wind},
-      {"sv_winddir", out.wind_from, 0, 360, server,
+      {"sv_wind_dir", out.wind_from, 0, 360, server,
        "The bearing the wind blows from, in degrees clockwise from the map's +z.",
        "0..360: that bearing (210 the default)", &out.wind_from},
       {"sv_gust", out.gust, 0, 1, server,

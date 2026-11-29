@@ -252,7 +252,7 @@ TEST(classic_game_the_shooter_s_and_the_endpoint_s_settings) {
   std::string error;
   CHECK_MSG(server_configure(con,
                              {"--map=arena", "+set", "pm_ktjump", "0", "+set", "sv_maxrate", "8000",
-                              "+set", "sv_floodprot", "2 5 3", "+set", "sv_floodprotmsg", "hush",
+                              "+set", "sv_floodprot", "2 5 3", "+set", "sv_floodprot_msg", "hush",
                               "+set", "maxfps", "100"},
                              c, cfg, se::qw_game(), error),
             error);
@@ -283,7 +283,7 @@ TEST(classic_game_the_shooter_s_and_the_endpoint_s_settings) {
   // Out of range: refused with the range and the next step.
   for (const auto& [name, value] : {std::pair<std::string, std::string>{"sv_mintic", "0.5"},
                                     {"pm_airstep", "2"},
-                                    {"sv_downloadchunks", "99"}}) {
+                                    {"sv_download_chunks", "99"}}) {
     ServerConfig bad = arena();
     bad.rules[name] = value;
     Server refused;
@@ -329,7 +329,7 @@ TEST(classic_game_each_game_s_names_for_the_server_s_settings) {
   // Every game name is a synonym, none a setting of its own: the two never disagree.
   for (const ge::console::Synonym& n : con.cvars().synonyms())
     CHECK_MSG(n.target != nullptr && n.target->name != n.name, n.name);
-  CHECK(con.cvars().synonyms().size() == 46);  // sv_port among them (server.cpp)
+  CHECK(con.cvars().synonyms().size() == 54);  // sv_port among them (server.cpp); qtv_ the relay's
   Server s;                                    // a classic map leaves Quake II's dmflags alone
   CHECK_MSG(server_open(s, se::qw_game(), c, nullptr, nullptr, error), error);
 }
@@ -369,7 +369,7 @@ TEST(classic_game_the_server_s_place_is_in_its_info) {
                              c, cfg, se::qw_game(), error),
             error);
   CHECK(c.country == "se" && c.city == "Lund" && c.public_addr == "edge.example:27500");
-  CHECK(c.rules["sv_antilagexact"] == "1");  // by its classic name
+  CHECK(c.rules["sv_antilag_exact"] == "1");  // by its classic name
   Session r;
   run_session(r, c, 400);
   const std::string& info = r.client.serverinfo;

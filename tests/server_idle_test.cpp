@@ -1,8 +1,8 @@
-// engine/server/idle: sv_idletime: a change of buttons or move, or a chat line, is activity; the
-// same keys held or nothing pressed is idle; past the limit the seat is over, never at 0.
+// engine/server/idle: sv_idlekick_time: a change of buttons or move, or a chat line, is activity;
+// the same keys held or nothing pressed is idle; past the limit the seat is over, never at 0.
 //
-// ge:summary Test: sv_idletime's activity and limit
-// ge:keywords test sv_idletime idle idle_move idle_chat idle_over
+// ge:summary Test: sv_idlekick_time's activity and limit
+// ge:keywords test sv_idlekick_time idle idle_move idle_chat idle_over
 // ge:skill net testing
 #include "check.hpp"
 #include "server/idle.hpp"
