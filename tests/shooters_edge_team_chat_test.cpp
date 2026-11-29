@@ -302,7 +302,9 @@ TEST(the_match_runs_f_mapend_and_the_countdowns) {
   expect(f.con.expand_text("$time_left $warmup"), "1200 1");
   s.serverinfo[1].second = "";
   cl::team_frame(f.con, f.chat, st, "dm6", 0, &s);
-  expect(f.con.expand_text("$warmup"), "0");
+  expect(f.con.expand_text("$warmup $demo"), "0 0");
+  f.chat.demo = true;  // the window's playdemo
+  expect(f.con.expand_text("$demo"), "1");
 }
 
 TEST(a_made_up_name_and_flood_protection) {

@@ -114,6 +114,7 @@ void add_game_values(con::Console& con, TeamChat& chat) {
     const double left = limit - (ch->status.t - ch->level_from);
     return std::to_string(left <= 0 ? 0 : static_cast<int>(std::ceil(left)));
   });
+  con.add_macro("demo", [ch] { return std::string(ch->demo ? "1" : "0"); });
   con.add_macro("warmup", [ch] {
     return std::string(ch->match_status == "standby" || ch->match_status == "countdown" ? "1"
                                                                                         : "0");

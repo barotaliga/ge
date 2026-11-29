@@ -920,6 +920,7 @@ int run_main(int argc, char** argv) {
     attract = false;
     if (std::exchange(demo_hold, false) && !game_start.loading)  // the next demo holds it again
       con_view.set_full(false);
+    chat.demo = false;
     cl::team_event(console, "f_demoend");
     cl::tv_watch_stop(tv_watch);
     const std::string setup = std::to_string(w) + "x" + std::to_string(h) +
@@ -1453,6 +1454,7 @@ int run_main(int argc, char** argv) {
         bench.hear = play_ask;  // its sounds and lines gathered for the draw (demo_heard.hpp)
         bench.demo.track = playback.track;
         console.print(cl::demo_asked_by(false, play_ask) + bench.found);
+        chat.demo = true;  // scripts' `demo`
         cl::team_event(console, "f_demostart");
         if (play_ask && !cl::playback_begin(playback, bench, error))
           console.print("playdemo: no highlights: " + error);

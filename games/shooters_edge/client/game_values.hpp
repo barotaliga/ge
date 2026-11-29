@@ -11,8 +11,8 @@
 //   (`q1`, `qw` or `q2`), `connected` (a server joined or a recording watched), `death_location`.
 // - **The match**: `mode` (`sp`, `coop`, `dm`, `team`: the server's settings), `team` (the
 //   player's, "" with teamplay off), `team_size` (its players; 1 in a local game), `time_left`
-//   (seconds of the time limit left, 0 with none) and `warmup` (1 while the server stands by or
-//   counts down).
+//   (seconds of the time limit left, 0 with none), `warmup` (1 while the server stands by or
+//   counts down) and `demo` (1 while a recording is played).
 // - **The body** (hud::Status's, where the client is told it: a local game in every game, Quake
 //   II's stream, QuakeWorld's speed; else 0): `speed` (along the ground, units a second),
 //   `in_air`, `crouched` (Quake II), `water_level` (0 to 3), `in_water`, `in_slime`, `in_lava`.
@@ -25,6 +25,7 @@
 // ge:keywords game-values game-functions has_weapon can_fire best_weapon armor_type weapon_num
 // ge:keywords quad pent ring suit invuln enviro players rank connected death_location scripting
 // ge:keywords speed in_air crouched water_level in_water in_slime in_lava time_left warmup
+// ge:keywords demo
 // ge:skill shooter console
 // ge:test tests/shooters_edge_team_chat_test.cpp
 #pragma once

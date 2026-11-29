@@ -115,7 +115,9 @@ struct TeamChat {
   // and how many play on it, and the mode the server states ("dm", "team", "coop"; "" not told).
   std::string team, mode;
   int team_size = 0;
-  double time_limit_s = 0;  // the server's timelimit in seconds (0: none)
+  double time_limit_s = 0;
+  bool demo = false;  // a recording is played (scripts' `demo`: the window sets it)  // the
+                      // server's timelimit in seconds (0: none)
   // When the last lines were sent (cl_floodprot), a ring of ten.
   std::array<double, 10> sent_at{-1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9};
   int sent_next = 0;
