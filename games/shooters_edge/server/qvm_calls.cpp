@@ -580,6 +580,36 @@ int32_t walkmove(QvmServer& s, int e, float yaw, float dist) {
   return ok ? 1 : 0;
 }
 
+// MOVETOGOAL on `self`: the one chase (builtins.hpp's move_to_goal) over the module's record.
+int32_t movetogoal(QvmServer& s, float dist) {
+  const int self = sim::global_entity(s.q, G.self);
+  if (self <= 0) return 0;
+  const int goal = sim::entity_from_value(s.q, sim::field_i(s.q, self, F.goalentity));
+  sim::qvm_flush(s.q);
+  const ChaseFields f{
+      &s.q,
+      [](void* c, int e) {
+        return sim::field_f(*static_cast<sim::QvmProgram*>(c), e, F.ideal_yaw);
+      },
+      [](void* c, int e, float yaw) {
+        sim::set_field_f(*static_cast<sim::QvmProgram*>(c), e, F.ideal_yaw, yaw);
+      },
+      [](void* c, int e) {
+        return sim::field_f(*static_cast<sim::QvmProgram*>(c), e, F.yaw_speed);
+      },
+      [](void* c, int e) {
+        auto& q = *static_cast<sim::QvmProgram*>(c);
+        const int n = sim::entity_from_value(q, sim::field_i(q, e, F.enemy));
+        return n < 0 ? 0 : n;
+      },
+  };
+  const Kept k = keep(s);
+  move_to_goal(s.sv, s.rng, f, self, goal < 0 ? 0 : goal, dist);
+  sim::qvm_refresh(s.q);
+  restore(s, k);
+  return 0;
+}
+
 int32_t droptofloor(QvmServer& s, int e) {
   sim::qvm_flush(s.q);
   sh::Edict& ed = s.sv.edicts[static_cast<size_t>(e)];
@@ -1769,7 +1799,7 @@ int32_t dispatch(QvmServer& s, int number, const int32_t* a) {
       setuserinfo(s, a[1], a[2], a[3], a[4]);
       return 0;
     case 92:
-      return 0;  // movetogoal: the module's own monsters' chase is not run here
+      return movetogoal(s, fa(a, 1));
     case 93: {
       const int viewer = number_arg(s, a[1], "visibleto");
       return viewer < 0 ? 0 : visibleto(s, viewer, a[2], a[3], a[4]);
