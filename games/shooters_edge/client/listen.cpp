@@ -21,6 +21,7 @@
 #include <utility>
 #include <vector>
 
+#include "classic/content/open.hpp"
 #include "classic/q1_arms.hpp"
 #include "classic/q2_fx_switches.hpp"
 #include "core/num.hpp"
@@ -850,6 +851,18 @@ std::unique_ptr<LoadedMap> map_from_bytes(std::span<const uint8_t> bytes, const 
   if (!sv::read_bsp_map(m->file, name, &m->bsp, &m->spec, error)) return nullptr;
   m->from_file = true;
   return m;
+}
+
+bool use_entity_file(const SearchPath& files, std::span<const std::string> candidates, LoadedMap& m,
+                     std::string& said) {
+  std::string text;
+  std::vector<ge::brush::Entity> parsed;
+  if (!ge::classic::content::open_entity_file(files, candidates, text, parsed, said)) return false;
+  // The rules spawn from the map's parsed entities, a hosted library from its text: both.
+  m.bsp.map.entities = std::move(parsed);
+  m.bsp.map.entity_text = text;
+  m.spec.entities = std::move(text);
+  return true;
 }
 
 std::unique_ptr<LoadedMap> load_named_map(const SearchPath& files, const std::string& name,

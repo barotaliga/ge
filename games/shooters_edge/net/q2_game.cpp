@@ -540,33 +540,12 @@ void mend(Game& g, cl::LoadedMap& m) {
   if (g.vis_patch && sv::q2_vis_patch(m.bsp.map, sv::q2_map_checksum(m.file)))
     say("maps/" + m.name + ".bsp: its visibility mended (sv_vispatch)");
   if (g.ent_path.empty()) return;
-  for (const std::string& file :
-       {g.ent_path + "/" + sv::q2_entity_file_name(m.name, m.bsp.map.entity_text),
-        g.ent_path + "/" + m.name + ".ent"}) {
-    std::vector<uint8_t> store;
-    const std::span<const uint8_t> got = cl::find_file(g.files, file, store);
-    if (got.empty()) continue;
-    if (got.size() < 2) {
-      say("Couldn't load entity string from " + file + ": File too small");
-      return;
-    }
-    // The rules spawn from the map's parsed entities, a hosted library from its text: both.
-    std::string text(got.begin(), got.end());
-    std::vector<ge::brush::Entity> parsed;
-    std::string why;
-    if (!ge::brush::parse_entities(text, &parsed, &why)) {
-      std::string line = "Couldn't load entity string from " + file;
-      line += ": ";
-      line += why;
-      say(std::move(line));
-      return;
-    }
-    m.bsp.map.entities = std::move(parsed);
-    m.bsp.map.entity_text = text;
-    m.spec.entities = std::move(text);
-    say("Loaded entity string from " + file);
-    return;
-  }
+  const std::string files[] = {
+      g.ent_path + "/" + sv::q2_entity_file_name(m.name, m.bsp.map.entity_text),
+      g.ent_path + "/" + m.name + ".ent"};
+  std::string said;
+  cl::use_entity_file(g.files, files, m, said);
+  if (!said.empty()) say(std::move(said));
 }
 
 void* create(const gs::ServerConfig& c, std::string& error) {
@@ -1576,7 +1555,7 @@ bool console_line(void* g, const std::string& line) {
 
 // What the server printed since the last call: the endpoint's lines (joins, drops, refusals, bans,
 // the maps mended), then the rules' (a new map's from its first). The dedicated server prints them
-// and adds them to `sv_logfile`.
+// and adds them to `sv_log_file`.
 void console_lines(void* g, std::vector<std::string>& out) {
   Game& game = *static_cast<Game*>(g);
   std::vector<std::string>& endpoint = game.net ? game.net->log : game.said;

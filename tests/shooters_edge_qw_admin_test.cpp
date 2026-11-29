@@ -244,6 +244,61 @@ TEST(snap_asks_a_player_for_a_screenshot_kept_in_blocks_or_refused) {
   fs::remove_all(dir, ec);
 }
 
+// A screenshot past `sv_snap_maxsize` bytes is stopped and nothing is kept.
+TEST(a_screenshot_past_its_cap_is_stopped) {
+  namespace fs = std::filesystem;
+  auto owned = std::make_unique<Rig>();
+  Rig& rig = *owned;
+  const fs::path dir = fs::temp_directory_path() / "se_admin_snap_cap";
+  std::error_code ec;
+  fs::remove_all(dir, ec);
+  cn::ServerConfig cfg;
+  cfg.snap_dir = dir.string();
+  cfg.snap_max_bytes = 2000;
+  CHECK(rig.start(cfg));
+  CHECK(rig.play());
+  CHECK(has(rig.admin("snap anna"), "Asked anna for a screenshot"));
+  rig.frames(20);
+  std::vector<uint8_t> picture(3000, 7);
+  picture[0] = 0xff;
+  picture[1] = 0xd8;
+  cn::client_upload_start(rig.c[0], picture);
+  rig.frames(200);
+  CHECK(!fs::exists(dir / (std::to_string(rig.id_of(0)) + "-00.jpg")));
+  CHECK(!rig.server.clients[0].up.wanted);
+  CHECK(any_has(rig.server.log, "past 2000 bytes (sv_snap_maxsize)"));
+  fs::remove_all(dir, ec);
+}
+
+// `sv_sound_reliable 1`: every sound goes on the reliable channel to a client that has not said
+// rsnd 0; off (the default), a sound the game does not mark goes unreliable.
+TEST(sv_sound_reliable_sends_every_sound_on_the_reliable_channel) {
+  auto owned = std::make_unique<Rig>();
+  Rig& rig = *owned;
+  CHECK(rig.start(cn::ServerConfig{}));
+  CHECK(rig.play());
+  sv::NetEvent ev;
+  ev.kind = sv::EventKind::sound;
+  ev.to = 1u;  // the first slot
+  ev.ent = 1;
+  ev.values[0] = 1;
+  ev.values[1] = 1;
+  ev.text = "misc/null.wav";
+  cn::QwClient& anna = rig.server.clients[0];
+  auto queued = [&](bool on) {
+    rig.server.cfg.reliable_sound = on;
+    const size_t before = cn::channel_reliable_backlog(anna.ch);
+    rig.server.game->out.events = {ev};
+    cn::route_events(rig.server);
+    rig.server.game->out.events.clear();
+    return cn::channel_reliable_backlog(anna.ch) > before;
+  };
+  CHECK(!queued(false));
+  CHECK(queued(true));
+  CHECK(cn::info_set(anna.userinfo, "rsnd", "0"));
+  CHECK(!queued(true));
+}
+
 TEST(a_server_with_no_folder_for_them_asks_for_no_screenshots) {
   auto owned = std::make_unique<Rig>();
   Rig& rig = *owned;

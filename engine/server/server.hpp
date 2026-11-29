@@ -93,22 +93,29 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   int32_t lobby = 0;                // sv_lobby: 1 warms up every map until the lobby's match
   uint32_t seed = 1;                // sv_seed: the run's seed
   int32_t autorecord = 0;           // sv_autorecord: 1 records every match (autorecord.hpp)
-  std::string password;             // sv_password: joining takes it (the advert says locked)
-  std::string visibility = "lan";   // sv_visibility: lan, invite or listed (net/hosting.hpp)
-  std::string motd;                 // sv_motd: the message a player sees on joining
-  std::string admin;                // sv_admin: how to reach the server's owner
-  std::string country;              // sv_country: where the server is, a two-letter code ("se")
-  std::string city;                 // sv_city: its city, for browsers and the hub
-  std::string coords;               // sv_coords: "latitude,longitude", for maps of servers
-  std::string public_addr;          // sv_publicaddr: the "host:port" a browser should show
-  std::string maprotation;          // sv_maprotation: the maps after the first, space-separated
-  std::string mapcmd;               // sv_mapcmd: a console line run after each map loads
-  std::string console_prefix;       // con_prefix: before each terminal line (macros.hpp)
-  int32_t con_history = 128;        // con_history: typed lines kept and saved (terminal.hpp)
-  int32_t con_tab_mode = 1;         // con_completion_mode: how Tab lists matches (tab_list.hpp)
-  int32_t con_tab_threshold = 50;   // con_completion_threshold: matches listed before asking
-  int32_t con_logfile = 0;          // con_logfile: the console log (console_log.hpp) 0 off, 1, 2
-  int32_t con_logfile_flush = 0;    // con_logfile_flush: 0 buffered, 1 each line, 2 unbuffered
+  // Where the server's recordings go and how much they may take (demo_folder.hpp).
+  std::string demo_dir = "demos";  // sv_demo_dir: the folder in the game's folder
+  std::string demo_prefix;         // sv_demo_prefix: put in front of every recording's name
+  std::string demo_suffix;         // sv_demo_suffix: put after it, before the extension
+  int32_t demo_max_kib = 0;        // sv_demo_maxsize: a recording past it is ended (0: none)
+  int32_t demo_max_dir_kib = 0;    // sv_demo_maxdirsize: the folder's most (0: no limit)
+  int32_t demo_clear_old = 0;      // sv_demo_clearold: the oldest removed when the folder is full
+  std::string password;            // sv_password: joining takes it (the advert says locked)
+  std::string visibility = "lan";  // sv_visibility: lan, invite or listed (net/hosting.hpp)
+  std::string motd;                // sv_motd: the message a player sees on joining
+  std::string admin;               // sv_admin: how to reach the server's owner
+  std::string country;             // sv_country: where the server is, a two-letter code ("se")
+  std::string city;                // sv_city: its city, for browsers and the hub
+  std::string coords;              // sv_coords: "latitude,longitude", for maps of servers
+  std::string public_addr;         // sv_publicaddr: the "host:port" a browser should show
+  std::string maprotation;         // sv_maprotation: the maps after the first, space-separated
+  std::string mapcmd;              // sv_mapcmd: a console line run after each map loads
+  std::string console_prefix;      // con_prefix: before each terminal line (macros.hpp)
+  int32_t con_history = 128;       // con_history: typed lines kept and saved (terminal.hpp)
+  int32_t con_tab_mode = 1;        // con_completion_mode: how Tab lists matches (tab_list.hpp)
+  int32_t con_tab_threshold = 50;  // con_completion_threshold: matches listed before asking
+  int32_t con_logfile = 0;         // con_logfile: the console log (console_log.hpp) 0 off, 1, 2
+  int32_t con_logfile_flush = 0;   // con_logfile_flush: 0 buffered, 1 each line, 2 unbuffered
   std::string con_logfile_name = "console";              // con_logfile_name: logs/<name>.log
   std::string con_logfile_prefix = "[%Y-%m-%d %H:%M] ";  // con_logfile_prefix: before each line
   int32_t fs_autoexec = 1;    // fs_autoexec: a mod switch runs the configs again
@@ -422,6 +429,11 @@ struct Server {
 // The settings' cvars bound to `config` (which must outlive `cvars`), its values the fallbacks;
 // the game's limits on them (the most clients, the default port and map) from `game`.
 void add_server_cvars(console::Cvars& cvars, ServerConfig& config, const ServerGame& game);
+// The game's names (`ServerGame::names`) `add_server_cvars` left because their setting was not
+// registered yet (a feature's, such as the log's `sv_log_dir`), once `features_attach` has run
+// (a server with no features takes none of them); a name whose setting is still missing is an
+// error on stderr.
+void add_feature_names(console::Cvars& cvars, const ServerGame& game);
 
 // The vote's settings from the server's (`sv_vote`, `sv_vote_time`, `sv_vote_wait`,
 // `sv_vote_allow`, `sv_vote_deny`).
