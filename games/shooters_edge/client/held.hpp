@@ -25,6 +25,7 @@
 #include <span>
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "render/view.hpp"
@@ -86,6 +87,12 @@ bool load_held_set(const GameAdapter& game, const SearchPath& files,
 view::HandFrame step_held(const Listen& l, const ViewState& v, HeldState& s,
                           const view::ViewSettings& settings,
                           std::span<const ge::viewmodel::HeldModel> models, double t, double dt);
+
+// A Quake mission pack's own weapon by its view model's name (`weaponmodel`, a recording's view
+// model): its place in a held set of `held` models that carries the packs' after the eight
+// (profiles' pack_held_weapons, view::kPackKinds); -1 for any other name or set. The weapon bits
+// do not say it: the packs reuse the base game's bits for their own guns.
+int pack_held_weapon(std::string_view model, size_t held);
 
 // The weapon a Quake II recording's player holds, by its view model's name (the level's model the
 // frame names): its row in the rules' table, the held set's order; 0, the blaster, for none known.
