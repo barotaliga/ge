@@ -643,6 +643,10 @@ bool frame(Demo& d, DemoMsg& m, std::string& error) {
                   static_cast<float>(v.gun_offset[2]) * 0.25f};
   s.fov = static_cast<float>(v.fov);
   s.rdflags = v.rdflags;
+  s.q2_velocity = {static_cast<float>(v.velocity[0]) * 0.125f,
+                   static_cast<float>(v.velocity[1]) * 0.125f,
+                   static_cast<float>(v.velocity[2]) * 0.125f};
+  s.q2_move_flags = v.pm_flags;
   std::copy(std::begin(v.blend), std::end(v.blend), std::begin(s.q2_blend));
   std::copy(std::begin(v.damage_blend), std::end(v.damage_blend), std::begin(s.q2_damage));
   s.teleport_bit = ext_of(s.protocol) > 0 ? (v.rdflags & 16) != 0 : (v.pm_flags & 128) != 0;

@@ -17,8 +17,11 @@
 
 #include "brush/cli/commands.hpp"
 #include "capture/screenshot.hpp"
+#include "classic/rulesets.hpp"
 #include "classicenhance/cli/commands.hpp"
 #include "classicenhance/profile.hpp"
+#include "console/clock_macros.hpp"
+#include "console/ruleset.hpp"
 #include "console/view.hpp"
 #include "core/json_write.hpp"
 #include "progs/cli/commands.hpp"
@@ -37,6 +40,7 @@
 #include "shooters_edge/client/install_search.hpp"
 #include "shooters_edge/client/settings.hpp"
 #include "shooters_edge/client/take_in.hpp"
+#include "shooters_edge/client/team_chat.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/net/qw_browse.hpp"
@@ -150,6 +154,20 @@ void add_cvars(ge::console::Console& con) {
   r->menu.add_cvars(con);
   ge::capture::add_screenshot_cvars(con.cvars(), r->shots);
   con.keep(r);
+}
+
+// `script help`'s lists: the team macros and the game's values and functions (game_values.hpp),
+// read over a team chat that has seen no frame, and the clock's macros with random(a, b).
+void add_script(const gc::Ctx&, ge::console::Console& con) {
+  auto chat = std::make_shared<cl::TeamChat>();
+  cl::add_team_chat(con, *chat);
+  ge::console::add_clock_macros(con, {});
+  con.keep(chat);
+}
+
+// The rulesets the game `--fs_basegame` names plays under: Quake II's, else QuakeWorld's.
+std::span<const ge::console::Ruleset> rulesets_of(const gc::Ctx& ctx) {
+  return base_game(ctx).game == "q2" ? ge::classic::q2_rulesets() : ge::classic::qw_rulesets();
 }
 
 bool locate(const gc::Ctx& ctx, gc::Places& out, std::string& error) {
@@ -705,6 +723,8 @@ gc::Spec make() {
   s.rcon = shooters_edge::net::qw_rcon;
   s.read_rcon = shooters_edge::net::qw_read_print;
   s.add_cvars = add_cvars;
+  s.add_script = add_script;
+  s.rulesets = rulesets_of;
   s.locate = locate;
   s.join_words = join_words;
   s.listen_words = listen_words;

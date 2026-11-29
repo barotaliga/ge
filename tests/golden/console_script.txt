@@ -452,3 +452,37 @@ help at ya
 nobody home
 trigger "nobody" has no matching alias
 
+=== functions-conditions-variables-blocks
+func best(a, b) {
+  if (a > b) {
+    return a
+  }
+  return b
+}
+cond hurt best(3, 7) > 5
+var shots 0
+func fire() {
+  var shots = shots + 1
+  echo shot $shots
+}
+fire; fire
+if hurt then {
+  echo hurt after $shots shots
+} else {
+  echo fine
+}
+eval best(2, 9) * 2
+funcs
+vars
+---
+shot 1
+shot 2
+hurt after 2 shots
+Result: 18 (integer)
+func best(a, b)
+func fire()
+cond hurt() : best(3, 7) > 5
+3 functions
+shots = "2"
+1 variables
+

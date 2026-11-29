@@ -2,6 +2,12 @@
 //
 //   - A COMMAND ends at a newline or at a `;` outside double quotes. `//` outside quotes starts a
 //     comment to the end of the line. A command is at most kMaxCommand characters.
+//   - A BLOCK is a `{` written as a word of its own (a blank or the line's start before it, a
+//     blank, a `;` or the line's end after it) up to its matching `}` written the same way: the
+//     lines and `;`s inside it stay in the one command, which is then at most kMaxBlock characters
+//     (`func f() {`, `if %x then {`, `} else {`). A `{` inside a word (`say {red}`) or inside
+//     quotes is text. A block never closed runs to the end of the text, and the command that
+//     holds it says so.
 //   - WORDS are split on blanks; a double-quoted run is one word with its quotes removed (no
 //     escapes: a word cannot hold a `"`). An unclosed quote runs to the end of the command.
 //   - EXPANSION, done when a command runs (never when an alias or a bind is defined, whose bodies
@@ -15,7 +21,7 @@
 // ge:summary The console language's text: commands split on ; and lines, words, $ expansion
 // ge:keywords console lexer tokenize split_commands words quotes comment semicolon expand
 // ge:keywords dollar cvar-expansion macro alias-arguments substitute_args
-// ge:keywords fit_width tp_length tp_align fixed-width
+// ge:keywords fit_width tp_length tp_align fixed-width block braces multi-line
 // ge:skill console
 // ge:test tests/console_lex_test.cpp
 #pragma once
@@ -28,6 +34,7 @@
 namespace ge::console {
 
 inline constexpr size_t kMaxCommand = 4096;
+inline constexpr size_t kMaxBlock = 65536;  // a command holding a block
 
 struct Line {
   std::string text;  // the command, trimmed, comments removed
@@ -53,6 +60,13 @@ std::string fit_width(std::string_view text, int width, char align);
 
 // An alias body with its arguments put in (above; args[0] is the alias's name).
 std::string substitute_args(std::string_view body, const std::vector<std::string>& args);
+
+// The first `{` at or after `from` that opens a block (above), outside quotes; npos when none.
+size_t find_block_open(std::string_view text, size_t from = 0);
+// The `}` that closes the block opened at `open`; npos when it is never closed.
+size_t find_block_close(std::string_view text, size_t open);
+// The text between a block's braces, trimmed of blanks and newlines.
+std::string block_body(std::string_view text, size_t open, size_t close);
 
 // `word` quoted for writing back into a command: as is when it needs no quotes.
 std::string quote(std::string_view word);

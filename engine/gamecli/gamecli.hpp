@@ -45,6 +45,10 @@
 #include "server/server.hpp"
 #include "toolkit/call.hpp"
 
+namespace ge::console {
+struct Ruleset;
+}
+
 namespace ge::gamecli {
 
 // Where a game keeps what its CLI reads and writes, as the game's `locate` works it out.
@@ -118,6 +122,11 @@ struct Spec {
   // The settings the CLI registers itself from the game's libraries it links (those without a
   // window), so they are described before the game has written its catalog; may be null.
   void (*add_cvars)(console::Console& con) = nullptr;
+  // The game's own scripting on a console, for the game `ctx` names (its game values, its
+  // functions, the commands its configs use: `script help`); may be null.
+  void (*add_script)(const Ctx& ctx, console::Console& con) = nullptr;
+  // The rulesets' book of the game `ctx` names (`script help rulesets`); may be null.
+  std::span<const console::Ruleset> (*rulesets)(const Ctx& ctx) = nullptr;
   // The places; false with `error` (what is missing and the next action).
   bool (*locate)(const Ctx& ctx, Places& out, std::string& error) = nullptr;
   // The window's command line to join `address`, and to host a listen server on `ask`.

@@ -28,6 +28,11 @@ TEST(words_and_quotes) {
   CHECK(e.size() == 3 && e[2].empty());
   CHECK(tokenize("echo \"open").back() == "open");
   CHECK(rest_after("alias a \"b c\" d", 2) == "\"b c\" d");
+  // A line's end is a word's own text outside a block (a trigger's message keeps it), and parts
+  // words only in a command a block spreads over several lines.
+  CHECK(tokenize("echo got: quad up\n").back() == "up\n");
+  const auto b = tokenize("func f() {\necho hi\n}");
+  CHECK(b.size() == 6 && b[3] == "echo" && b[5] == "}");
 }
 
 TEST(expansion) {
