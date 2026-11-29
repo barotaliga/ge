@@ -34,6 +34,7 @@
 // ge:keywords humans support campaign 100-percent party_share divide-work walk route-cost
 // ge:keywords helper hosted party_stay party_work exit_held share-health leave-items
 // ge:keywords party_leave_items left_to_people hurt-person armour stranded kill respawn unstuck
+// ge:keywords lift-turns party_lift_turns lift plat take-turns
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_party_test.cpp
 #pragma once
@@ -141,6 +142,19 @@ struct PartyStrand {
 };
 bool party_stranded(PartyStrand& st, const Fighter& f, const MapNav& nav, const BotView& s, int me,
                     double t, const PartyOptions& opt);
+
+// LIFT TURNS: members of a party whose routes go onto the same ridden mover (a lift) within
+// their next few nodes take it one at a time. The one aboard it, else the one nearest it, has
+// the turn; the others within kPartyLiftBack of its box hold back where they stand until it has
+// carried him (base3's east lift: two members waiting for it at once kept stepping into its
+// field, so it rose and fell empty and neither boarded it for 70 s). A member inside its box is
+// never held (the pilot's own wait steps him clear). `ents[i]` is member i's entity, `members[i]`
+// its fighter (null: not in the party now); `hold` is filled, one per member.
+constexpr float kPartyLiftBack = 192;  // a member this near a lift not his turn holds back, units
+void party_lift_turns(std::span<const Fighter* const> members, std::span<const int> ents,
+                      const MapNav& nav, const BotView& s, std::vector<uint8_t>& hold);
+// The command of a member held back: still, no jump.
+void party_hold_back(sh::MoveCmd& cmd);
 
 // A PARTY MEMBER BESIDE PEOPLE (a "helper" in a hosted co-op game): a fighter playing the map's
 // way through (`complete`) as one of a party leashed to the people, with what the way bot's

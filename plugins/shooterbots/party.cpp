@@ -243,6 +243,57 @@ bool party_give_way(const BotView& s, int me, const std::vector<sh::Vec3f>& huma
   return false;
 }
 
+void party_lift_turns(std::span<const Fighter* const> members, std::span<const int> ents,
+                      const MapNav& nav, const BotView& s, std::vector<uint8_t>& hold) {
+  const size_t n = members.size();
+  hold.assign(n, 0);
+  const NavGraph& g = nav.graph;
+  std::vector<int32_t> lift(n, -1);
+  std::vector<float> dist(n, 0);
+  std::vector<uint8_t> aboard(n, 0);
+  for (size_t i = 0; i < n; i++) {
+    const Fighter* f = members[i];
+    if (f == nullptr) continue;
+    const sh::Edict& e = s.sv.edicts[static_cast<size_t>(ents[i])];
+    if (e.health <= 0) continue;
+    const Pilot& p = f->bot.pilot.pilot;
+    for (size_t k = p.k; k < p.route.size() && k <= p.k + 3; k++) {
+      const int32_t m = g.nodes[static_cast<size_t>(p.route[k])].mover;
+      if (m < 0 || static_cast<size_t>(m) >= s.sv.edicts.size()) continue;
+      lift[i] = m;
+      aboard[i] = k == p.k ? 1 : 0;
+      break;
+    }
+    if (lift[i] < 0) continue;
+    const sh::Edict& me = s.sv.edicts[static_cast<size_t>(lift[i])];
+    const float dx = e.origin.x < me.absmin.x   ? me.absmin.x - e.origin.x
+                     : e.origin.x > me.absmax.x ? e.origin.x - me.absmax.x
+                                                : 0.0f;
+    const float dy = e.origin.y < me.absmin.y   ? me.absmin.y - e.origin.y
+                     : e.origin.y > me.absmax.y ? e.origin.y - me.absmax.y
+                                                : 0.0f;
+    dist[i] = std::sqrt(dx * dx + dy * dy);
+  }
+  for (size_t i = 0; i < n; i++) {
+    if (lift[i] < 0 || aboard[i] || dist[i] <= 0 || dist[i] >= kPartyLiftBack) continue;
+    for (size_t j = 0; j < n; j++) {
+      if (j == i || lift[j] != lift[i]) continue;
+      // His turn: aboard, or nearer (the lower index on a tie).
+      if (aboard[j] || dist[j] < dist[i] || (dist[j] == dist[i] && j < i)) {
+        hold[i] = 1;
+        break;
+      }
+    }
+  }
+}
+
+void party_hold_back(sh::MoveCmd& cmd) {
+  cmd.forward = 0;
+  cmd.side = 0;
+  cmd.up = 0;
+  cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~sh::kButtonJump);
+}
+
 void party_work_init(PartyWork& w, Fighter& f, const MapNav& nav, const BotView& s,
                      const sh::MapSpec& spec) {
   w.way = WayThrough();

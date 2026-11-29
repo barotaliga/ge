@@ -324,6 +324,9 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
     std::vector<sb::PartyHeld> held(static_cast<size_t>(n)), held_after = held;
     sb::PartyHealTally heals;
     std::vector<sb::PartyStrand> strands(static_cast<size_t>(n));
+    std::vector<const sb::Fighter*> lift_fighters(static_cast<size_t>(n));
+    std::vector<int> lift_ents(static_cast<size_t>(n));
+    std::vector<uint8_t> lift_hold;
     for (; frame < frames && !changed; frame++) {
       const sv::RulesCommon& s = *rules;
       const double t = s.sv.time;
@@ -409,6 +412,20 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
         pk.client = k;
         pk.sequence = ++sequence;
         for (int i = 0; i < 3; i++) pk.cmds[i] = b.cmds[i];
+      }
+      // A lift taken one at a time (party.hpp): the others hold back from it.
+      if (n > 1 && opt.lift_turns) {
+        for (int k = 0; k < n; k++) {
+          lift_fighters[static_cast<size_t>(k)] = &m.bots[static_cast<size_t>(k)].f;
+          lift_ents[static_cast<size_t>(k)] = k + 1;
+        }
+        sb::party_lift_turns(lift_fighters, lift_ents, *m.nav, s, lift_hold);
+        for (int k = 0; k < n; k++) {
+          if (!lift_hold[static_cast<size_t>(k)]) continue;
+          sb::party_hold_back(m.bots[static_cast<size_t>(k)].cmds[2]);
+          packets[static_cast<size_t>(k)].cmds[2] = m.bots[static_cast<size_t>(k)].cmds[2];
+          um.lift_holds++;
+        }
       }
       for (int k = 0; opt.beside && k < n; k++)
         held[static_cast<size_t>(k)] = sb::party_held(s, k + 1);
