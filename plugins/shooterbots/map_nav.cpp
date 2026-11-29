@@ -433,25 +433,50 @@ constexpr float kCrawlCell = 16;    // the crawl's grid, units
 constexpr int kCrawlCells = 1500;   // cells one crawl visits at most
 constexpr float kCrawlSpeed = 100;  // ducked, units/s (the move's own crawl, less a little)
 
-sh::HullTrace duck_trace(const sh::Solid& w, sh::Vec3f a, sh::Vec3f b, sh::Vec3f mn, sh::Vec3f mx) {
-  return sh::solid_box_trace(w, a, mn, mx, b);
+}  // namespace
+
+sh::HullTrace crawl_trace(const sh::MoveWorld& w, sh::Vec3f a, sh::Vec3f b, sh::Vec3f mn,
+                          sh::Vec3f mx) {
+  sh::HullTrace best = sh::solid_box_trace(w.solids[0], a, mn, mx, b);
+  const sh::Vec3f lo{std::min(a.x, b.x) + mn.x - 1, std::min(a.y, b.y) + mn.y - 1,
+                     std::min(a.z, b.z) + mn.z - 1};
+  const sh::Vec3f hi{std::max(a.x, b.x) + mx.x + 1, std::max(a.y, b.y) + mx.y + 1,
+                     std::max(a.z, b.z) + mx.z + 1};
+  for (int i = 1; i < w.count; i++) {
+    const sh::Solid& so = w.solids[i];
+    if (so.kind != sh::SolidKind::brushes) continue;
+    const sh::Vec3f smin = so.origin + so.mins, smax = so.origin + so.maxs;
+    if (smin.x > hi.x || smin.y > hi.y || smin.z > hi.z || smax.x < lo.x || smax.y < lo.y ||
+        smax.z < lo.z)
+      continue;
+    const sh::HullTrace tr = sh::solid_box_trace(so, a, mn, mx, b);
+    const bool started = best.startsolid || tr.startsolid;
+    const bool all = best.allsolid || tr.allsolid;
+    if (tr.fraction < best.fraction) best = tr;
+    best.startsolid = started;
+    best.allsolid = all;
+  }
+  return best;
 }
 
+namespace {
+
 // A crawl's step from `o` to the cell at (x, y): up a step, across ducked, down onto a floor.
-bool crawl_step(const sh::Solid& w, sh::Vec3f o, float x, float y, sh::Vec3f& to) {
+bool crawl_step(const sh::MoveWorld& w, sh::Vec3f o, float x, float y, sh::Vec3f& to) {
   o.z += 0.25f;  // off the floor it stands on (a box touching a brush starts in it)
   // Straight across first (a roof that slopes down takes no step up), then up a step and across.
   for (const float rise : {0.0f, 18.0f}) {
     sh::Vec3f u = o;
     if (rise > 0) {
-      const sh::HullTrace up = duck_trace(w, o, {o.x, o.y, o.z + rise}, kDuckMins, kDuckMaxs);
+      const sh::HullTrace up = crawl_trace(w, o, {o.x, o.y, o.z + rise}, kDuckMins, kDuckMaxs);
       if (up.startsolid) return false;
       u = up.endpos;
       if (up.fraction < 1) u.z = std::max(o.z, u.z - 0.25f);  // off the roof it rose to
     }
-    const sh::HullTrace across = duck_trace(w, u, {x, y, u.z}, kDuckMins, kDuckMaxs);
+    const sh::HullTrace across = crawl_trace(w, u, {x, y, u.z}, kDuckMins, kDuckMaxs);
     if (across.startsolid || across.fraction < 1) continue;
-    const sh::HullTrace down = duck_trace(w, across.endpos, {x, y, u.z - 64}, kDuckMins, kDuckMaxs);
+    const sh::HullTrace down =
+        crawl_trace(w, across.endpos, {x, y, u.z - 64}, kDuckMins, kDuckMaxs);
     if (down.startsolid || down.fraction >= 1 || down.plane.normal.z < 0.7f) continue;
     to = down.endpos;
     return true;
@@ -459,9 +484,9 @@ bool crawl_step(const sh::Solid& w, sh::Vec3f o, float x, float y, sh::Vec3f& to
   return false;
 }
 
-bool stands_at(const sh::Solid& w, sh::Vec3f p) {
+bool stands_at(const sh::MoveWorld& w, sh::Vec3f p) {
   p.z += 0.25f;
-  return !duck_trace(w, p, p, sh::kPlayerMins, sh::kPlayerMaxs).startsolid;
+  return !crawl_trace(w, p, p, sh::kPlayerMins, sh::kPlayerMaxs).startsolid;
 }
 
 }  // namespace
@@ -482,7 +507,7 @@ std::vector<sh::Vec3f> crawl_path(const MapCrawl& cr, int a, int b) {
   return out;
 }
 
-int add_crawlways(const sh::Solid& w, sb::NavGraph& g, std::vector<MapCrawl>* keep) {
+int add_crawlways(const sh::MoveWorld& w, sb::NavGraph& g, std::vector<MapCrawl>* keep) {
   // One crawl (a region under the roof) is searched once, as a tree from where it was first
   // entered; a node that steps into it is joined through the tree to a node it comes out by.
   using Crawl = MapCrawl;
@@ -1609,7 +1634,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   // not, the crawl is followed cell by cell (a step up, across ducked, down to a floor) to where
   // he stands again by another node: a scripted way each way, its steps ducked.
   if (spec.brushes && out.tracer != nullptr && out.world.count > 0)
-    out.crawlways = add_crawlways(out.world.solids[0], out.graph, &out.crawls);
+    out.crawlways = add_crawlways(out.world, out.graph, &out.crawls);
   // LAVA AND SLIME: a floor node standing in either (a shallow pool at the feet too: it burns
   // there as well) harms whoever goes there; no way leads into one (the links out are kept: a
   // player knocked in walks out).
