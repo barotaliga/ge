@@ -19,6 +19,7 @@
 #include <iterator>
 #include <utility>
 
+#include "classic/q2_move.hpp"
 #include "classicenhance/profile.hpp"
 #include "console/lex.hpp"
 #include "shooters_edge/client/view.hpp"
@@ -264,6 +265,9 @@ std::string demo_game_dir(const std::string& basedir, const std::string& opened,
   const fs::path dir = fs::path(basedir.empty() ? "." : basedir) / recorded;
   std::error_code ec;
   if (fs::is_directory(dir, ec)) return recorded;
+  // QuakeWorld's own folder, which every QuakeWorld server names: it adds only skins and the
+  // server's program, so the base folder plays its demos whole and nothing is said.
+  if (recorded == kQuakeWorldDir) return opened;
   note = "the demo was recorded in the game folder " + recorded + ", and " + dir.string() +
          " is not there, so a model or sound of its own may be missing. Put the mod's "
          "folder beside " +
@@ -611,6 +615,15 @@ hud::Status demo_status(const DemoState& s, double t) {
   const size_t me = static_cast<size_t>(std::clamp(s.player, 0, 31));
   h.frags = s.frags[me];
   h.shirt = s.top[me], h.pants = s.bottom[me];
+  // The body, where the stream tells it (scripts' values): Quake II's move, else the velocity a
+  // client's recording or a single player's keeps.
+  if (s.protocol == 34) {
+    h.speed = std::sqrt(s.q2_velocity.x * s.q2_velocity.x + s.q2_velocity.y * s.q2_velocity.y);
+    h.in_air = (s.q2_move_flags & ge::classic::kSqOnGround) == 0 && !h.dead;
+    h.crouched = (s.q2_move_flags & ge::classic::kSqDucked) != 0;
+  } else if (s.velocity_read) {
+    h.speed = std::sqrt(s.velocity.x * s.velocity.x + s.velocity.y * s.velocity.y);
+  }
   h.multiplayer = true;  // a server a client joins seats more than one unless it says otherwise
   for (const auto& [key, value] : s.serverinfo) {
     if (key == "teamplay") h.teamplay = std::atoi(value.c_str());

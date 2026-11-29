@@ -7,6 +7,7 @@
 #include "shooters_edge/net/qw_referee.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <string>
@@ -16,6 +17,7 @@
 #include "net/address.hpp"
 #include "server/bans.hpp"
 #include "server/election.hpp"
+#include "server/standby.hpp"
 #include "shooters_edge/net/qw_server.hpp"
 
 namespace shooters_edge::net {
@@ -558,6 +560,50 @@ bool qw_referee_line(QwReferee& r, const QwRefereeGame& g, int slot, const std::
   if (!was && gs::referee_is(r.book, slot))
     r.ids[static_cast<size_t>(slot)] = g.qw->clients[slot].userid;
   turn(r, g);
+  return true;
+}
+
+namespace {
+// A setting the standby words read: the value the server holds for the next match (a vote's in
+// the warmup), else the rules' own; NaN for one this server has not got.
+double standby_number(void* ctx, std::string_view name) {
+  const QwRefereeGame& g = *static_cast<const QwRefereeGame*>(ctx);
+  if (name == "sv_prewar")
+    return g.lobby != nullptr ? static_cast<double>(g.lobby->settings.prewar) : std::nan("");
+  if (name == "sv_timelimit_max")
+    return g.settings != nullptr ? g.settings->timelimit_max : std::nan("");
+  if (g.settings != nullptr)
+    if (const auto it = g.settings->rules.find(std::string(name)); it != g.settings->rules.end())
+      return std::strtod(it->second.c_str(), nullptr);
+  const ge::console::Cvar* v =
+      g.rules && g.rules->common ? g.rules->common->cvars.find(name) : nullptr;
+  return v != nullptr ? v->number : std::nan("");
+}
+
+}  // namespace
+
+bool qw_standby_line(QwReferee& r, const QwRefereeGame& g, int slot, const std::string& line) {
+  if (g.qw == nullptr || g.rules == nullptr || slot < 0 || slot >= gs::kLobbySeats) return false;
+  gs::StandbyCaller who;
+  who.admin = gs::referee_is(r.book, slot);
+  who.in_match = g.in_match;
+  gs::StandbyAnswer out;
+  QwRefereeGame view = g;
+  if (!gs::standby_command(line, who, {&view, standby_number}, out)) return false;
+  for (const gs::StandbyChange& c : out.changes) {
+    if (c.name == "sv_prewar") {
+      const int level = std::atoi(c.value.c_str());
+      if (g.lobby != nullptr) g.lobby->settings.prewar = level;
+      if (g.settings != nullptr) g.settings->prewar = level;
+      continue;
+    }
+    if (g.settings != nullptr) g.settings->rules[c.name] = c.value;
+    // The limits wait in the warmup for the match to take them, as a passed vote's do.
+    const bool held = g.lobby != nullptr && (c.name == "timelimit" || c.name == "fraglimit");
+    if (!held) g.rules->console(c.name + " \"" + c.value + "\"");
+  }
+  if (!out.everyone.empty()) tell(*g.qw, -1, out.everyone);
+  if (!out.caller.empty()) tell(*g.qw, slot, out.caller);
   return true;
 }
 

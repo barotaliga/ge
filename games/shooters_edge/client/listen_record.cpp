@@ -470,8 +470,8 @@ std::string record_close(ListenRecorder& r) {
   const long kib = std::lround(static_cast<double>(r.written) / 1024);
   std::string line = "recorded " + r.path + ": " + std::to_string(r.entries) +
                      (r.entries == 1 ? " level, " : " levels, ") + std::to_string(r.total_frames) +
-                     " frames, " + std::to_string(kib) + " KiB; play it with `playdemo " + r.path +
-                     "`";
+                     " frames, " + std::to_string(kib) + " KiB. Type \"playdemo " +
+                     std::filesystem::path(r.path).stem().string() + "\" to watch it.";
   if (!kept.empty() && kept.rfind("record: ", 0) == 0 &&
       kept.find(" kept in ") == std::string::npos)
     line = kept + "\n" + line;

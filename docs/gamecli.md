@@ -98,6 +98,14 @@ player's agent installs it with `secli skill > ~/.claude/skills/shooters-edge/SK
   the file leaves alone (a player's saved settings, a server's own), each at its default;
   every comment is the setting's sentence, the values it names with what each does, and
   "(Default: x)."; `--write` rewrites the file in place.
+- **How scripts are written** (`engine/gamecli/script.cpp`): `script help [<topic>]` prints the
+  console language's guide (lines, settings, aliases and binds, `bindif`, `if` and its blocks,
+  expressions, variables, functions, conditions, the limits), and its topics list what this game
+  runs, read live off a console with the game's own scripting registered (`Spec::add_script`):
+  `commands` (the language's, with their help), `values` and `functions` (the game's and the
+  built-in ones, those of the player's own state marked: a strict ruleset holds them) and
+  `rulesets` (the book of the game `Spec::rulesets` names, each saying what it limits). `--json`
+  gives every topic's rows at once, for an agent helping a player write an `autoexec.cfg`.
 
 ## Servers
 

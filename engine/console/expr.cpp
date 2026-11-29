@@ -17,11 +17,12 @@ namespace ge::console {
 namespace {
 
 struct Token {
-  enum class Kind : unsigned char { value, op, open, close };
+  enum class Kind : unsigned char { value, op, open, close, comma };
   Kind kind = Kind::value;
   std::string text;  // an operator's spelling, or a value's text
   bool quoted = false;
   bool cvar = false;  // %name
+  bool call = false;  // a name right before `(`: a function's call
 };
 
 bool is_op_char(char ch) {
@@ -35,12 +36,26 @@ bool word_op(const std::string& w) {
 
 bool tokenize(std::string_view s, std::vector<Token>& out, std::string& error) {
   size_t i = 0;
+  std::vector<bool> calls;  // each open bracket: a call's (its commas split arguments) or not
   while (i < s.size()) {
     const char ch = s[i];
     if (ch == ' ' || ch == '\t') {
       ++i;
-    } else if (ch == '(' || ch == ')') {
-      out.push_back({ch == '(' ? Token::Kind::open : Token::Kind::close, std::string(1, ch)});
+    } else if (ch == '(') {
+      // A name written right against the bracket calls a function: `lead(3)`.
+      const bool call = i > 0 && s[i - 1] != ' ' && s[i - 1] != '\t' && !out.empty() &&
+                        out.back().kind == Token::Kind::value && !out.back().quoted &&
+                        !out.back().cvar;
+      if (call) out.back().call = true;
+      calls.push_back(call);
+      out.push_back({Token::Kind::open, "("});
+      ++i;
+    } else if (ch == ')') {
+      if (!calls.empty()) calls.pop_back();
+      out.push_back({Token::Kind::close, ")"});
+      ++i;
+    } else if (ch == ',' && !calls.empty() && calls.back()) {
+      out.push_back({Token::Kind::comma, ","});
       ++i;
     } else if (ch == '"' || ch == '\'') {
       const size_t end = s.find(ch, i + 1);
@@ -72,8 +87,9 @@ bool tokenize(std::string_view s, std::vector<Token>& out, std::string& error) {
       }
     } else {
       size_t end = i;
+      const bool in_call = !calls.empty() && calls.back();
       while (end < s.size() && s[end] != ' ' && s[end] != '\t' && s[end] != '(' && s[end] != ')' &&
-             !(is_op_char(s[end]) && end > i && s[end] != '!'))
+             !(in_call && s[end] == ',') && !(is_op_char(s[end]) && end > i && s[end] != '!'))
         ++end;
       // A number keeps its point and its exponent's sign; a word stops at an operator.
       std::string w(s.substr(i, end - i));
@@ -106,8 +122,8 @@ bool is_num(const ExprValue& v) { return v.kind != ExprValue::Kind::text; }
 
 class Parser {
  public:
-  Parser(const std::vector<Token>& t, const Cvars* cvars, std::string& error)
-      : t_(t), cvars_(cvars), error_(error) {}
+  Parser(const std::vector<Token>& t, const ExprEnv& env, std::string& error)
+      : t_(t), env_(env), error_(error) {}
 
   bool parse(ExprValue& out) {
     if (t_.empty()) {
@@ -264,12 +280,45 @@ class Parser {
       return false;
     }
     if (tk.cvar) {
-      const Cvar* c = cvars_ == nullptr ? nullptr : cvars_->find(tk.text);
-      v = from_text(c == nullptr ? std::string() : c->value, false);
+      std::string text;
+      if (!env_.percent || !env_.percent(tk.text, text)) text.clear();
+      v = from_text(text, false);
       return true;
     }
+    if (tk.call) return call(tk.text, v);
     v = from_text(tk.text, tk.quoted);
+    if (!tk.quoted && v.kind == ExprValue::Kind::text && env_.word) env_.word(tk.text, v);
     return true;
+  }
+
+  // `name(a, b)`: at the open bracket after the name.
+  bool call(const std::string& name, ExprValue& v) {
+    ++at_;  // the open bracket
+    std::vector<ExprValue> args;
+    if (at_ < t_.size() && t_[at_].kind == Token::Kind::close) {
+      ++at_;
+    } else {
+      for (;;) {
+        ExprValue a;
+        if (!logic_or(a)) return false;
+        args.push_back(std::move(a));
+        if (at_ < t_.size() && t_[at_].kind == Token::Kind::comma) {
+          ++at_;
+          continue;
+        }
+        if (at_ < t_.size() && t_[at_].kind == Token::Kind::close) {
+          ++at_;
+          break;
+        }
+        error_ = "the call to " + name + " is not closed with ')'";
+        return false;
+      }
+    }
+    if (!env_.call) {
+      error_ = name + "(...) calls a function, and none can be called here";
+      return false;
+    }
+    return env_.call(name, args, v, error_);
   }
 
   bool numbers(const ExprValue& a, const ExprValue& b, const std::string& op) {
@@ -284,19 +333,33 @@ class Parser {
   }
 
   const std::vector<Token>& t_;
-  const Cvars* cvars_;
+  const ExprEnv& env_;
   std::string& error_;
   size_t at_ = 0;
 };
 
 }  // namespace
 
-bool eval_expr(std::string_view src, const Cvars* cvars, ExprValue& out, std::string& error) {
+bool eval_expr(std::string_view src, const ExprEnv& env, ExprValue& out, std::string& error) {
   std::vector<Token> tokens;
   if (!tokenize(src, tokens, error)) return false;
-  Parser p(tokens, cvars, error);
+  Parser p(tokens, env, error);
   return p.parse(out);
 }
+
+bool eval_expr(std::string_view src, const Cvars* cvars, ExprValue& out, std::string& error) {
+  ExprEnv env;
+  if (cvars != nullptr)
+    env.percent = [cvars](std::string_view name, std::string& text) {
+      const Cvar* c = cvars->find(name);
+      if (c == nullptr) return false;
+      text = c->value;
+      return true;
+    };
+  return eval_expr(src, env, out, error);
+}
+
+ExprValue expr_from_text(const std::string& text) { return from_text(text, false); }
 
 bool expr_truthy(const ExprValue& v) {
   return v.kind == ExprValue::Kind::text ? !v.text.empty() : v.num != 0;

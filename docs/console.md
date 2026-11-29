@@ -376,49 +376,77 @@ reports and triggers, a HUD layout kept as cvars, an old config with no `then` a
 keys, computed scripts) are run from startup through a script of keys and game lines and held
 golden with the config they save: `tests/golden/console_configs/`, `tests/console_configs_test.cpp`.
 
-### Functions, conditions, variables and game values (planned, M21h)
+### Functions, conditions, variables and game values (M21h)
 
-The design agreed with the owner on 2026-11-28; nothing below is built yet. It grows the language
-a config is written in, and stays a config language: a call always ends in the frame it started.
+The language a config is written in grows here and stays a config language: a call always ends in
+the frame it started. Variables, functions, conditions and blocks are built (`engine/console/
+funcs.cpp`, `tests/console_funcs_test.cpp`, the `functions-conditions-variables-blocks` fixture);
+conditional binds too (`engine/console/console_binds.cpp`), and the game values and functions
+marked built below (Shooter's Edge's: `games/shooters_edge/client/game_values.hpp`).
 
-- **Variables** (`var <name> <value>`): a value a script keeps, never a cvar, so it is not in
-  `cvarlist` and never saved. Inside a function it is that call's own; outside, the session's.
-  `seta` stays the way to keep a value from one session to the next.
-- **Functions** (`func <name>(<params>) { ... }`, over several lines): the console's commands, `if`
-  and `return <expression>` (none: an empty value). A call is an expression, `if (lead(3) > 2)`,
-  or a command line. A function never `wait`s, so a call finishes in the frame it is made; a
-  function that calls itself is stopped at the 64 nested calls every alias is.
-- **Blocks** (`{ ... }`): `if (...) { ... } else { ... }` over several lines, in a function, an
-  alias's body and a cfg alike.
-- **Conditions** (`cond <name> <expression>`): a function of no arguments that answers true or
-  false, named so a bind can name it and Tab and `help` list it.
-- **Conditional binds** (`bindif <key> <cond or expression> <commands> [else <commands>]`): the
-  branch is chosen on the press, and the release runs the `-` of the branch the press took, so
-  `bindif mouse1 can_fire(7) +attack else +jump` never leaves a button held. An alias needs
-  no `aliasif`: `alias x "if (...) ..."` is the same thing.
+- **Blocks** (`{ ... }`): a `{` written as a word of its own opens a block that runs to its
+  matching `}`, over as many lines as it needs; the lines and `;`s inside stay one command, at most
+  64 KB (`lex.hpp`). `if <condition> [then] { ... } [else { ... } | else if ... | else <command>]`,
+  with `} else {` on one line; `alias <name> { ... }` (saved back as a block); `func`. A `{` inside
+  a word (`say {red}`) or in quotes is text, so classic configs read as before. A block never closed
+  swallows the rest of the file, and the command holding it says so.
+- **Variables** (`var <name> <value>`, `var <name> = <expression>`, `unvar`, `vars`): a value a
+  script keeps, never a cvar, so it is not in `cvarlist` and never saved (`seta` keeps a value from
+  one session to the next). A name is a-z 0-9 _ (a letter first) that no command, setting, alias,
+  function or game value has. Read as `$name` in any command, or by its bare name in an
+  expression. Inside a function, `var` sets the call's own variable when it has one (its
+  parameters are), else the session's when that has one, else makes the call's own, which ends with
+  the call.
+- **Functions** (`func <name>(<a>, <b>) { ... }`, `unfunc`, `funcs`): the console's commands, `if`
+  and `return [<expression>]` (none: an empty value). A call is a command line (`greet bob`, the
+  words its parameters, a missing one empty) or an expression (`if (half(%x) > 2)`). It runs at
+  once in a buffer of its own: the commands its body queues (an alias, an `if`'s branch) run inside
+  it, and the caller's buffer waits untouched. A function never waits: a `wait` or `sleep` in one
+  stops it and says so. One that calls itself is stopped at 64 nested calls, and one that runs
+  100,000 commands is stopped too. A server's stuffed text runs no player function.
+- **Conditions** (`cond <name> <expression>`): a function of no parameters whose body is one
+  expression, answering 1 or 0. Its bare name is its value: `if low { ... }`, `if (low and
+  %health > 10)`, `if low then ...`.
+- **Functions built in**, in any expression: `min` and `max` (any number of values), `clamp(x, lo,
+  hi)`, `abs`, `len`, `lower`, `contains(text, part)` (any case), `exists(name)` (a command, alias,
+  function, setting or variable). No function or variable may take their names.
+- **Conditional binds** (`bindif [-<mode>] <key> <condition> <commands> [else <commands>]`): the
+  key's bind becomes `if <condition> then <commands> [else <commands>]`, and any bind that is an
+  `if` takes its branch as the key goes down: the release lets go of the `+` button that branch
+  held, so `bindif mouse1 (ready == 1) +attack else +jump` never leaves a button held when the
+  condition changes in between. The condition is a condition's or variable's name, a word, or an
+  expression in brackets; write text inside it in single quotes, since the bind is saved in
+  double ones. An alias needs no `aliasif`: `alias x "if (...) ..."` is the same thing.
 - **No loops but bounded ones.** A config cannot hang a frame.
 
 **Game values**, read only, filled by every game from its own state (a value a game has not is 0
-or ""), from the same source as the team macros, so `$health` and `health` always agree:
+or ""): a game value is a macro (`Console::add_macro`), so `$health` in a line and `health` in an
+expression are one value. The body's values are what the client is told: every game's local
+play has them all, Quake II's stream its speed, air and crouch, QuakeWorld's its speed; the rest
+read 0 there. A bare name in an expression is a variable first, then a game value,
+then a condition, else text: write a word that names a value in quotes (`ammo('rockets')`, since
+a bare `rockets` is `$rockets`).
 
-| Group | Values |
-| --- | --- |
-| The player | `health`, `armor`, `armor_type`, `weapon`, `weapon_num`, `ammo` (the weapon in hand's), `dead`, `spectator`, `speed`, `crouched` |
-| Where | `in_air`, `in_water`, `in_slime`, `in_lava`, `water_level` (0 to 3), `location`, `death_location` |
-| Powerups | seconds left: `quad`, `pent`, `ring`, `suit`; Quake II's `invuln`, `silencer`, `rebreather`, `enviro` |
-| The match | `map`, `game` (q1, qw, q2), `mode` (sp, coop, dm, team), `team`, `team_size`, `players`, `frags`, `rank`, `time_left`, `warmup`, `connected`, `demo` |
-| The client | `ping`, `fps`, `time` |
+| Group | Built | Next |
+| --- | --- | --- |
+| The player | `health`, `armor`, `armor_type` (0 none, 1 green, 2 yellow, 3 red), `weapon`, `weapon_num`, `ammo` (the weapon in hand's), `dead`, `speed`, `in_air`, `crouched` (Quake II) | `spectator` |
+| Where | `location`, `death_location`, `water_level` (0 to 3), `in_water`, `in_slime`, `in_lava` | the liquid in QuakeWorld online and in recordings of Quake |
+| Powerups | seconds left: `quad`, `pent`, `ring`, `suit`; Quake II's `invuln` and `enviro` | Quake II's `silencer`, `rebreather` |
+| The match | `map`, `game` (q1, qw, q2), `frags`, `players`, `rank`, `connected`, `mode` (sp, coop, dm, team), `team`, `team_size` | `time_left`, `warmup`, `demo` |
+| The client | `time` (the clock, as ever) | `ping`, `fps` (today `$cl_ping`, `$cl_fps`) |
 
-**Functions built in**: `has_weapon(n)`, `ammo(kind)`, `can_fire(n)` (the weapon held and the
-ammunition for one shot), `has_item(name)`, `best_weapon()`, `held(button)` (a `+` button down;
-`is_firing()` is `held(attack)`), `weapon_ready()` (the next shot can go), `key_down(key)`, and
-`min`, `max`, `clamp`, `abs`, `random(a, b)`, `len`, `lower`, `contains`, `exists(name)`.
+**The game's functions** (`Console::add_game_func`): `has_weapon(n)` and `can_fire(n)` (carried,
+and with the ammunition for one shot) by the weapon's number key, `ammo(kind)`, `best_weapon()`,
+`held(button)` (a `+` button down; `is_firing()` is `held('attack')`), `key_down(key)`, and
+`random(a, b)` (a whole number, off the console's own seeded stream, where the clock macros are).
+Next: `has_item(name)`, `weapon_ready()` (the next shot can go).
 
 **Rulesets.** Every game has every value and function. Only a ruleset limits them, and only for
-what that competition's rules forbid: each ruleset names the kinds of scripting it holds (a
-script acting on the player's own state, as `if (health < 50) impulse 7`, is the team macros'
-class: under such a ruleset it feeds team reports and `say_team` only). Single player, coop and
-the default ruleset hold nothing. A refused line names the ruleset and why.
+what that competition's rules forbid: a value or function of the team kind (the player's own
+state and hands) is what a ruleset's team macro limit (`Ruleset::team_macro_commands`) holds, so a
+line that read one, itself, through a function or condition it called, or in a `bindif`'s press,
+runs only the team's commands (`if (health < 50) { impulse 7 }` is refused, `say_team` is not).
+Single player, coop and the default ruleset hold nothing. A refused line names the ruleset.
 
 ### Binds
 
