@@ -9,6 +9,8 @@
 #   - every source file carries its ge: tag block (docs/index.md is written)
 #     (tools/agents-index.mjs), and every lesson fragment is well formed
 #     (tools/skill-lessons.mjs);
+#   - the clean room's checks pass their selftest, and every kept record under docs/clean-room/
+#     passes the answer screen (tools/clean-room.mjs);
 #   - every plugin keeps the plugin contract (tools/check-plugins.mjs);
 #   - every roadmap row's file has its header, and no table lists the rows (tools/check-goals.mjs,
 #     which writes docs/roadmap.md);
@@ -78,6 +80,8 @@ node tools/check-plugins.mjs || fail=1
 node tools/check-goals.mjs || fail=1
 node tools/check-labs.mjs || fail=1
 node tools/skill-lessons.mjs --check || fail=1
+node tools/clean-room.mjs selftest >/dev/null || fail=1
+node tools/clean-room.mjs check >/dev/null || fail=1
 
 (( fail == 0 )) && echo "agents-check: ok (${#skills[@]} skills)"
 exit $fail
