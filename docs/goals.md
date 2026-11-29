@@ -94,6 +94,11 @@ Notes: what is built and measured so far.
 ```
 
 **Status** is one of `done`, `in progress` or `open`. Other header keys are allowed and kept.
+**Priority** says the order the rows left are worked in, as the maintainer set it: a whole number
+from 1 (first; rows sharing a number go together), `thread` for a row a thread of its own drives
+(the bots, the mission packs), or `parked` for one nobody works on until the maintainer lifts it.
+A task takes the lowest number left. A row with no line is an umbrella, closed when its child rows
+are; a done row drops its line. `docs/roadmap.md` lists the rows left in that order first.
 Nothing else lists the rows: `make index` (and `make agents-check`) write the whole table, in
 roadmap order, to `docs/roadmap.md`, which is generated in every checkout and never committed,
 as `docs/index.md` is. `tools/check-goals.mjs` holds every file's header. Rows sort by id,
