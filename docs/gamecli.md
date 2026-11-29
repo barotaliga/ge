@@ -138,9 +138,12 @@ forwarders to go through, nearest first, with the chain the game's route setting
   names the router when the default route's is not it). The answer is the server's own line: the
   public address friends join, or why no router answered (`router` and `forwarded` in the JSON).
   A listen server is refused the flag: the window does not ask the router yet.
-- `host send <port> <line>` sends a console line to a dedicated server the CLI started, through
-  the console file beside its record: `host send 27500 mod arena` switches its mods (the
-  settings' layers read again, the match restarted under them).
+- `host send <port> <line>` sends a console line to a dedicated server or a hosting window the
+  CLI started, through the console file beside its record (`console-<port>.txt`, read by
+  `engine/console/commands_file.hpp`: the server's `--commands`, the window's `-commands`).
+  `host send 27500 mod arena` switches a server's mods (the settings' layers read again, the
+  match restarted under them); `host send 27500 sv_bots 4` changes the window's setting live, as
+  if typed on its console. Either prints its answer to its log (`logs listen-<port>`).
 - `host` alone starts the window as a listen server, with the game's own words
   (`Spec::listen_words`: Shooter's Edge's `+sv_port`, `+sv deathmatch 1`, `+map`). `--name`,
   `--password` and `--bots` reach the window's hosting settings (`+sv_hostname`, `+sv_password`,
@@ -220,5 +223,5 @@ is each command's exit code; the terminals carry pings and ports, so they are me
 
 - A listen server's port opened on the router (the dedicated server's is, `--open-port`), and
   listing with a rendezvous.
-- Talking to a running window (a setting changed live, the console's output read): the CLI
-  works on files and the network today.
+- Talking to a window the CLI did not start (one a player opened): `host send` reaches only the
+  windows `host` started, which were handed their console file.

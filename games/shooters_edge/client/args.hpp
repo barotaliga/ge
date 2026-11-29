@@ -59,7 +59,10 @@ struct Args {
   long frames = 0;       // 0: until quit
   bool hidden = false;   // -hidden: the window never shown (a run that takes screenshots)
   bool recipes = false;  // -recipes: a recipe's commands (docs/console.md § Recipes)
-  bool help = false;     // -h, -help, --help: the usage printed, nothing started
+  // -commands <file>: console lines another program appends there, run as typed
+  // (console/commands_file.hpp; the player's CLI's `host send`)
+  std::string commands;
+  bool help = false;  // -h, -help, --help: the usage printed, nothing started
   int width = 1280, height = 720;
   // Whether --fps, --codec and --size (--resolution) were given: -demovideo takes video.cfg's
   // demo_video_fps, demo_video_codec and demo_video_size for those that were not (video_cfg.hpp).
@@ -90,6 +93,9 @@ inline constexpr Flag kFlags[] = {
     {"-recipes", "",
      "Give the console a recipe's commands (sleep, menu_press, menu_select, menu_list, entlist, "
      "enthide, entshow), for a script that drives the window."},
+    {"-commands", "<file>",
+     "Run each console line another program adds to this file, as if typed (the player's CLI "
+     "changes a setting this way)."},
     {"-manual", "<file>",
      "Write every setting, command and flag of every game for the reference manual, then quit."},
     {"--frames=", "N", "Quit after drawing this many frames."},
