@@ -479,6 +479,7 @@ std::vector<uint8_t> game_file(const QwClientEnd& c, const std::string& path) {
 // The model checks (the player's and the eyes' whole files, CRC-16), then the map's checksum on
 // the first `prespawn`.
 void send_prespawn(QwClientEnd& c) {
+  c.lists_done = true;
   if (c.cfg.use_map && c.models.size() >= 2) c.cfg.use_map(c.models[1], c.map_version);
   for (const auto& [key, path] :
        {std::pair{"pmodel", "progs/player.mdl"}, std::pair{"emodel", "progs/eyes.mdl"}}) {
@@ -683,6 +684,7 @@ void apply(QwClientEnd& c, const SvcMsg& m) {
       c.level = m.strings[1];
       c.sounds.clear();
       c.models.clear();
+      c.lists_done = false;
       client_command(c, "soundlist " + std::to_string(c.spawncount) + " 0");
       break;
     case svc::soundlist:

@@ -1330,8 +1330,9 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
   own_ahead(r, d.state, draw_s);
   if (!any || d.state.map.empty()) return RemoteStep::waiting;
   // The level is loaded once the files it needs are here: while its map or models still come
-  // (the content fetched before prespawn) the window shows the console and the download's bar.
-  if (r.end.prespawn_held) return RemoteStep::waiting;
+  // (the content fetched before prespawn, or the model list in pieces) the window shows the
+  // console.
+  if (r.end.prespawn_held || !r.end.lists_done) return RemoteStep::waiting;
   if (d.state.levels != r.levels || (r.kept && r.end.begun)) {
     r.levels = d.state.levels;
     if (r.end.begun) r.kept = false;  // what was fetched joining is read with the level
