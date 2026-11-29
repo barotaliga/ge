@@ -10,7 +10,10 @@
 //     directory whose target it lists under APP; from cli/, the game CLI's engine/gamecli too);
 //     never games/ or tools/;
 //   - the PLUGINS graph has no cycle;
-//   - nothing under engine/ includes a plugin, and no plugin's name is a games/ directory.
+//   - nothing under engine/ includes a plugin, and no plugin's name is a games/ directory;
+//   - THE LICENCE LINE: a plugin or game whose directory holds a LICENSE.md naming
+//     GPL-3.0-or-later is GPL; everything else is MPL-2.0 (README § License). An MPL plugin never
+//     lists a GPL plugin, and an MPL game never includes one, so no MPL binary links GPL code.
 //
 // ge:summary Checks the plugin contract: names, skills, declared dependencies, no cycles
 // ge:keywords plugin plugins check depends include direction engine-plugin-game ge_add_plugin
@@ -133,6 +136,28 @@ const visit = (n, path) => {
   state.set(n, 2);
 };
 for (const n of plugins.keys()) visit(n, []);
+
+// The licence line: MPL-2.0 code never depends on GPL-3.0-or-later code.
+const isGpl = (dir) => {
+  const f = join(ROOT, dir, "LICENSE.md");
+  return existsSync(f) && readFileSync(f, "utf8").includes("GPL-3.0-or-later");
+};
+const gplPlugins = new Set([...plugins.keys()].filter((n) => isGpl(`plugins/${n}`)));
+for (const [name, decl] of plugins) {
+  if (gplPlugins.has(name)) continue;
+  for (const p of decl.plugins) {
+    if (gplPlugins.has(p)) err(`plugins/${name} (MPL-2.0) lists the GPL plugin ${p}: an MPL binary would link GPL code. Move the shared part into an MPL plugin, or make plugins/${name} GPL with a LICENSE.md (README § License).`);
+  }
+}
+for (const game of dirs("games")) {
+  if (isGpl(`games/${game}`)) continue;
+  for (const f of files(`games/${game}`)) {
+    if (!/\.(cpp|hpp|h)$/.test(f)) continue;
+    for (const root of includes(f)) {
+      if (gplPlugins.has(root)) err(`${f} includes the GPL plugin "${root}/" from an MPL-2.0 game. Keep the game free of GPL code, or make games/${game} GPL with a LICENSE.md (README § License).`);
+    }
+  }
+}
 
 // The engine never reaches up into a plugin.
 for (const f of files("engine")) {

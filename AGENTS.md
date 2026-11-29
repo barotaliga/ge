@@ -80,7 +80,7 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   reference language or its files and identifiers, or treats the reference as the
   authority, and no file is described by where it came from; nothing justifies a choice by
   what a reference runtime does (the one exception: the copyright line of GPL code a file copies,
-  which the licence requires; the GPL bullet below). Say what the code does and why in
+  which the licence requires; the TWO LICENCES bullet below). Say what the code does and why in
   the engine's own terms: "rounds halves toward +inf", "held bit-exact by
   `tests/golden/core_num.txt`". The link from an engine file to its reference is a row in
   `porting/map.md`; porting procedure and research go elsewhere in `porting/`. `make
@@ -113,18 +113,21 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   them) are read-only: clone them beside this checkout, read them and run them, but never
   commit, push, open issues or comment there. If a reference has a bug, the engine
   reproduces it and you tell the user.
-- **GPL-3.0-OR-LATER: GPL SOURCE IS READ; ANYTHING ELSE GOES THROUGH THE CLEAN ROOM.** The tree
-  is under the GNU GPL, version 3 or any later version (`LICENSE`, README § License), so source
-  under a compatible licence (the classic games' and community clients' "GPL v2 or any later
-  version", GPLv3, permissive code) may be READ directly to learn how it works: an agent opens it,
-  greps it and runs it, then writes our own code in our own structure, names and standards
-  (nothing about its architecture carries over, the rule above). Code carried over closely enough
-  to be a copy (a table, a routine translated line by line) keeps its origin's copyright line in
-  the file's header beside ours (`docs/shooters-edge.md` § Licensing and the clean room).
-  **CLEAN ROOM FOR NON-GPL SOURCE.** Source whose licence is not compatible with GPL-3.0-or-later
-  (a proprietary SDK such as Quake 4's game code, unRAR's source, GPLv2-only code, code with no
-  licence) is read only by a READER in a separate session; the implementer never opens it, never
-  builds it, and never writes from its memory of it (`clean-room` skill).
+- **TWO LICENCES, ONE LINE.** The engine, Fall Line and the genre plugins are MPL-2.0 (`LICENSE`),
+  so a game on the engine keeps its own licence; the classic-game port (`plugins/shooter`,
+  `shooterbots`, `classic`, `progs`, `classicenhance`, `games/shooters_edge`, each with a
+  `LICENSE.md`) is GPL-3.0-or-later (README § License). MPL code never depends on GPL code
+  (`tools/check-plugins.mjs`); a new directory is MPL unless it holds a `LICENSE.md`.
+  **GPL SOURCE IS READ FOR GPL CODE.** Code that lands in a GPL directory may be written by reading
+  GPL-compatible source directly (the classic games' and community clients' "GPL v2 or any later
+  version", GPLv3, permissive code): open it, grep it, run it, then write our own code in our own
+  structure, names and standards (nothing about its architecture carries over, the rule above).
+  Code copied closely (a table, a routine translated line by line) keeps its origin's copyright
+  line in the file's header beside ours (`docs/shooters-edge.md` § Licensing and the clean room).
+  **CLEAN ROOM FOR EVERYTHING ELSE.** GPL source for MPL code, and any source whose licence is not
+  GPL-compatible (Quake 4's game SDK, unRAR's source, GPLv2-only code, code with no licence), is
+  read only by a READER in a separate session; the implementer never opens it, never builds it,
+  and never writes from its memory of it (`clean-room` skill).
 - **THIS REPOSITORY IS PUBLIC.** Nothing sensitive goes in the tree, in workflow files or
   in repository variables: no tokens, keys, passwords, e-mail addresses, account or
   device ids, or paths under a home directory. Credentials live only in **GitHub
@@ -153,7 +156,7 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   game); a game that registers a name a lower layer has declares it `same` (one setting, the
   game's default) or `own` (the game's meaning, the lower one set aside while it is loaded), and
   an undeclared meeting is a clash a test fails. Settle a name's meaning in each game by reading
-  its source before declaring it. Two games' names for ONE thing are one setting in our
+  its source (a GPL directory's rule) before declaring it. Two games' names for ONE thing are one setting in our
   name with each game's spelling a synonym (settings and commands alike), and a game's spellings
   and defaults exist only while it is the game loaded, so one config serves the whole series
   (`docs/porting-games.md` § One name, one meaning; `docs/console.md` § Layers).

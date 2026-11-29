@@ -1,9 +1,8 @@
 // engine/cli/credits.hpp, held on a content directory written for the test:
 //
 //   * THE PARSE: sections, their licences and their tables' quoted paths, each with its line.
-//   * THE LICENCES: CC0, public domain, CC BY, MIT, GPL (not v2 only), CC BY-SA 4.0 and the
-//     repository's own pass; noncommercial, no-derivatives, GPL v2 only and older share-alike
-//     fail; anything else is a warning.
+//   * THE LICENCES: CC0, public domain, CC BY, MIT and the repository's own pass; share-alike,
+//     noncommercial, no-derivatives and GPL fail; anything else is a warning.
 //   * THE CHECK: an uncredited asset, a credit with no file and a missing licence each an error;
 //     a clean directory none.
 //
@@ -51,10 +50,7 @@ TEST(licences_this_repository_can_carry) {
   CHECK(c::licence_verdict("CC-BY-SA 3.0") == S::error);
   CHECK(c::licence_verdict("CC BY-NC 4.0") == S::error);
   CHECK(c::licence_verdict("CC BY-ND 4.0") == S::error);
-  CHECK(c::licence_verdict("GPL 3.0") == S::note);
-  CHECK(c::licence_verdict("GPL-2.0-or-later") == S::note);
-  CHECK(c::licence_verdict("GPL-2.0-only") == S::error);
-  CHECK(c::licence_verdict("CC BY-SA 4.0") == S::note);
+  CHECK(c::licence_verdict("GPL 3.0") == S::error);
   CHECK(c::licence_verdict("") == S::error);
   CHECK(c::licence_verdict("Royalty-free bundle") == S::warn);
 }

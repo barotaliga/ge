@@ -10,10 +10,9 @@
 //   * a sound, model, image or font under the directory that no table row names (an asset with no
 //     known source);
 //   * a row whose file is not there (a credit for something removed or renamed);
-//   * a section with no licence line, or one a GPL-3.0-or-later game cannot carry: noncommercial,
-//     no-derivatives, GPL v2 only, or share-alike older than CC BY-SA 4.0. CC0, public domain,
-//     CC BY, MIT, GPL and LGPL (not v2 only), CC BY-SA 4.0 and the repository's own pass; anything
-//     else is a warning to read.
+//   * a section with no licence line, or one this repository cannot carry: share-alike,
+//     noncommercial, no-derivatives or GPL. CC0, public domain, CC BY, MIT and the repository's own
+//     pass; anything else is a warning to read.
 //
 // ge:summary ge credits check: every asset credited, every credit's file there, licences allowed
 // ge:keywords cli ge credits credits-check licence license cc0 attribution free-assets content

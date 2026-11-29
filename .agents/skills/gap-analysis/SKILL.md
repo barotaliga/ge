@@ -13,8 +13,8 @@ a kind of thing was never listed. **A gap analysis audits the ledger.** It never
 system-by-system comparison: those find only what their questions name, and each new one finds
 "more gaps" the last one never looked for (`docs/porting-games.md` § Port from a ledger).
 
-The classic references are GPL (v2 or any later version), so read their source directly (AGENTS.md
-§ GPL-3.0-OR-LATER); a reader subagent below is for size, a fresh pair of eyes on a long table,
+The classic references are GPL (v2 or any later version) and their ports land in the tree's GPL
+directories, so read their source directly (AGENTS.md § TWO LICENCES); a reader subagent below is for size, a fresh pair of eyes on a long table,
 not for the licence. Load `clean-room` only for a reference whose licence is not GPL-compatible.
 Read the lessons first: `make lessons ARGS=gap-analysis`.
 

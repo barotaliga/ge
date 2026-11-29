@@ -17,8 +17,9 @@ documents its tools.
   tools print, the numbers measured from runs. A comparison says "as in the original" only from
   what both games did in the same scenario.
 - **Read their source to explain a difference.** The originals are GPL v2 or any later version,
-  which this tree's GPL-3.0-or-later can take, so open and grep their source directly to learn
-  why they behave as they do (AGENTS.md § GPL-3.0-OR-LATER). Write our fix in our own structure
+  and the classic games' code lives in the tree's GPL-3.0-or-later directories, so open and grep
+  their source directly to learn
+  why they behave as they do (AGENTS.md § TWO LICENCES). Write our fix in our own structure
   and terms; code copied closely keeps its notice (`docs/shooters-edge.md` § Licensing and the
   clean room). Source under a licence that is not GPL-compatible still goes through the
   `clean-room` skill.

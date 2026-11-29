@@ -176,21 +176,28 @@ has the details.
 
 ## License
 
-Copyright 2026 Niclas Lindstedt (https://github.com/barotaliga/ge)\
-SPDX-License-Identifier: GPL-3.0-or-later
+Copyright 2026 Niclas Lindstedt (https://github.com/barotaliga/ge)
 
-gameengine2 is free software: you can redistribute it and/or modify it under the terms of the
-[GNU General Public License](LICENSE) as published by the Free Software Foundation, either
-version 3 of the License, or (at your option) any later version. It is distributed in the hope
-that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
-details.
+The tree has two licences, split by directory so that a game built on the engine stays its own:
 
-The statement covers every file in the tree that does not carry its own notice; files do not
-repeat it in their headers. A game built on the engine links it and is a work based on it, so it
-is under GPL-3.0-or-later too. Vendored code keeps its own (GPL-compatible) licence beside it
-(`engine/core/libm/LICENSE.md`); code carried over from another GPL program keeps that program's
-copyright line in its header. Data baked into the engine is listed with its source and terms in
-[docs/rendering.md](docs/rendering.md) § Dependencies, and the version choice, the licence of
-every game the engine plays and what the licence means for stores and SDKs are in
+| Directories | Licence | SPDX |
+| --- | --- | --- |
+| Everything not listed below: `engine/`, `games/fall_line/`, the plugins `brush`, `helicopter`, `morph`, `mountain`, `paramotor`, `racing`, `rooms`, `skier`, `snowmobile`, the tools, docs, templates and scaffold | [Mozilla Public License 2.0](LICENSE) | `MPL-2.0` |
+| `plugins/shooter/`, `plugins/shooterbots/`, `plugins/classic/`, `plugins/progs/`, `plugins/classicenhance/`, `games/shooters_edge/` and their tests (`tests/<name>_*`): each holds a `LICENSE.md` | [GNU GPL, version 3 or any later version](LICENSES/GPL-3.0.txt) | `GPL-3.0-or-later` |
+
+**A game may use the engine under any licence of its own, closed or commercial.** MPL-2.0 is
+file-level: changes to the engine's files are shared under MPL-2.0, and a game's own files are
+the game's. A game that links a GPL plugin (the classic shooter kit) becomes GPL-3.0-or-later as a
+whole. MPL-2.0 is compatible with the GPL, so Shooter's Edge links the engine and is GPL.
+
+**The line holds by a check.** No MPL-2.0 plugin lists a GPL plugin and no MPL-2.0 game includes
+one (`tools/check-plugins.mjs`, in `make agents-check`); the engine never depends on a plugin at all.
+The GPL directories are where the classic games are ported: their code may be written by reading
+the games' GPL source directly, and code copied from it keeps its copyright line. MPL-2.0 code
+never takes GPL code, so GPL source reaches it only through the clean room (AGENTS.md).
+
+Files do not repeat their licence in a header: the directory says it. Vendored code keeps its own
+(compatible) licence beside it (`engine/core/libm/LICENSE.md`). Data baked into the engine is
+listed with its source and terms in [docs/rendering.md](docs/rendering.md) § Dependencies, and
+the licence of every game the engine plays and what the licences mean for stores and SDKs are in
 [docs/shooters-edge.md](docs/shooters-edge.md) § Licensing and the clean room.

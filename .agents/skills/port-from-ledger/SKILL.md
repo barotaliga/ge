@@ -18,8 +18,9 @@ is asked, nothing more. A complete list from the reference ends that: the missin
 go down, and nobody has to ask "what else is there?" again (`docs/porting-games.md` § Port from a
 ledger).
 
-A GPL reference (every classic game so far) is read directly, by you or by readers working
-through its tables (AGENTS.md § GPL-3.0-OR-LATER); load `clean-room` only for a reference whose
+A GPL reference (every classic game so far) is read directly when the port lands in a GPL
+directory (the shooter plugins, `games/shooters_edge`), by you or by readers working through its
+tables (AGENTS.md § TWO LICENCES); load `clean-room` only for a reference whose
 licence is not GPL-compatible (Quake 4's SDK). Load the skill of the subsystem you build. Read the lessons first: `make lessons ARGS=port-from-ledger`.
 
 ## 1. Find your rows

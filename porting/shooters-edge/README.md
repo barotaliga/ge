@@ -145,8 +145,9 @@ retired. Every fact marked `verify` is checked by a lab before code depends on i
 
 ## The rules for a note
 
-The implementations surveyed here are GPL (v2 or any later version), which the tree's
-GPL-3.0-or-later can take, so they are read directly (`docs/shooters-edge.md` § Licensing and the
+The implementations surveyed here are GPL (v2 or any later version), and what is built from them
+lands in the tree's GPL-3.0-or-later directories, so they are read directly for that code (an
+engine file, MPL-2.0, still gets them through the clean room) (`docs/shooters-edge.md` § Licensing and the
 clean room). A note keeps what was learned so the next session does not read it all again:
 
 - **Facts, in our words.** Byte layouts, numbers, message orders, measured curves, what a
