@@ -8,6 +8,7 @@
 #include "shooterbots/party.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 
 #include "core/libm/libm.hpp"
@@ -15,6 +16,7 @@
 #include "shooterbots/companion.hpp"
 #include "shooterbots/features.hpp"
 #include "shooterbots/nav.hpp"
+#include "shooterbots/pilot_movers.hpp"
 
 namespace ge::shooterbots {
 
@@ -294,6 +296,138 @@ void party_hold_back(sh::MoveCmd& cmd) {
   cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~sh::kButtonJump);
 }
 
+namespace {
+
+struct Box {
+  sh::Vec3f lo, hi;
+};
+Box box_union(const Box& a, const Box& b) {
+  return {{std::min(a.lo.x, b.lo.x), std::min(a.lo.y, b.lo.y), std::min(a.lo.z, b.lo.z)},
+          {std::max(a.hi.x, b.hi.x), std::max(a.hi.y, b.hi.y), std::max(a.hi.z, b.hi.z)}};
+}
+bool box_overlap(const Box& a, const Box& b, float pad) {
+  return a.lo.x < b.hi.x + pad && a.hi.x > b.lo.x - pad && a.lo.y < b.hi.y + pad &&
+         a.hi.y > b.lo.y - pad && a.lo.z < b.hi.z + pad && a.hi.z > b.lo.z - pad;
+}
+Box player_box(sh::Vec3f at) { return {at + sh::kPlayerMins, at + sh::kPlayerMaxs}; }
+
+// Walk toward `to` on the view's yaw (still within 12 units of it), the jump let go.
+void steer_to(sh::Vec3f self, sh::Vec3f to, sh::MoveCmd& cmd) {
+  const float dx = to.x - self.x, dy = to.y - self.y;
+  const float len = std::sqrt(dx * dx + dy * dy);
+  cmd.up = 0;
+  cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~sh::kButtonJump);
+  if (len < 12) {
+    cmd.forward = 0;
+    cmd.side = 0;
+    return;
+  }
+  const double yaw = static_cast<double>(cmd.angles.y) * (core::kPi / 180);
+  const auto c = static_cast<float>(core::libm::cos(yaw));
+  const auto sn = static_cast<float>(core::libm::sin(yaw));
+  // The view's forward is (cos, sin) across; its right (sin, -cos).
+  cmd.forward = sh::quantize_axis(320 * (dx * c + dy * sn) / len);
+  cmd.side = sh::quantize_axis(320 * (dx * sn - dy * c) / len);
+}
+
+}  // namespace
+
+bool party_clear_door(PartyDoorOut& out, const Fighter& f, int ent, const MapNav& nav,
+                      const BotView& s, sh::MoveCmd& cmd) {
+  const sh::Edict& e = s.sv.edicts[static_cast<size_t>(ent)];
+  const NavGraph& g = nav.graph;
+  const Pilot& p = f.bot.pilot.pilot;
+  const double now = static_cast<double>(s.sv.time);
+  if (e.health <= 0) {
+    out.door = -1;
+    out.held = -1;
+    return false;
+  }
+  const auto moving = [](const sh::Edict& d) {
+    return d.velocity.x != 0 || d.velocity.y != 0 || d.velocity.z != 0;
+  };
+  const auto at_rest = [](const NavMover& mv, const sh::Edict& d) {
+    return d.absmin.x == mv.absmin.x && d.absmin.y == mv.absmin.y && d.absmin.z == mv.absmin.z;
+  };
+  const auto door_of = [&](int ent_no) -> const NavMover* {
+    for (const NavMover& mv : g.movers)
+      if (mv.ent == ent_no) return &mv;
+    return nullptr;
+  };
+  if (out.door >= 0) {
+    const sh::Edict& d = s.sv.edicts[static_cast<size_t>(out.door)];
+    const NavMover* mv = door_of(out.door);
+    // Let go when it is back at rest, or at the latest kPartyDoorOut_s on.
+    if (mv == nullptr || at_rest(*mv, d) || now >= out.until || out.to < 0) {
+      out.door = -1;
+    } else {
+      steer_to(e.origin, g.nodes[static_cast<size_t>(out.to)].origin, cmd);
+      return true;
+    }
+  }
+  // The nearest floor node at his height whose box is clear of `keep` by `pad`.
+  const auto clear_node = [&](const Box& keep, float pad) {
+    float best = 0;
+    int32_t to = -1;
+    for (size_t i = 0; i < g.nodes.size(); i++) {
+      const NavNode& n = g.nodes[i];
+      if (n.mover >= 0 || n.swim) continue;
+      if (std::abs(n.origin.z - e.origin.z) > pilot_parts::kStepHeight) continue;
+      if (box_overlap(player_box(n.origin), keep, pad)) continue;
+      const float dx = n.origin.x - e.origin.x, dy = n.origin.y - e.origin.y;
+      const float dd = dx * dx + dy * dy;
+      if (to < 0 || dd < best) {
+        best = dd;
+        to = static_cast<int32_t>(i);
+      }
+    }
+    return to;
+  };
+  const auto step_out = [&](int door, int32_t to) {
+    out.door = door;
+    out.to = to;
+    out.until = now + kPartyDoorOut_s;
+    out.held = -1;
+    out.steps++;
+    steer_to(e.origin, g.nodes[static_cast<size_t>(to)].origin, cmd);
+    return true;
+  };
+  const Box me = player_box(e.origin);
+  const auto is_door = [](const NavMover& mv) {
+    return mv.model == nullptr && mv.tracer == nullptr && mv.stops.empty() && mv.calls.empty() &&
+           mv.ent > 0;
+  };
+  // Waiting on a link an open door still stands across, in its field: he holds it open himself.
+  int held = -1;
+  if (p.mode == PilotMode::wait && p.k + 1 < p.route.size()) {
+    const sh::Vec3f a = g.nodes[static_cast<size_t>(p.route[p.k])].origin;
+    const sh::Vec3f b = g.nodes[static_cast<size_t>(p.route[p.k + 1])].origin;
+    for (const NavMover& mv : g.movers) {
+      if (!is_door(mv) || static_cast<size_t>(mv.ent) >= s.sv.edicts.size()) continue;
+      const sh::Edict& d = s.sv.edicts[static_cast<size_t>(mv.ent)];
+      if (moving(d) || at_rest(mv, d) || !pilot_parts::leaf_in_way(a, b, false, d.absmin, d.absmax))
+        continue;
+      if (!box_overlap(me, box_union({mv.absmin, mv.absmax}, {d.absmin, d.absmax}),
+                       kPartyDoorField))
+        continue;
+      held = mv.ent;
+      break;
+    }
+  }
+  if (held < 0 || held != out.held) {
+    out.held = held;
+    out.held_since = now;
+    return false;
+  }
+  if (now - out.held_since < kPartyDoorHeld_s) return false;
+  const NavMover* mv = door_of(held);
+  const sh::Edict& d = s.sv.edicts[static_cast<size_t>(held)];
+  const int32_t to =
+      clear_node(box_union({mv->absmin, mv->absmax}, {d.absmin, d.absmax}), kPartyDoorField + 8);
+  if (to < 0) return false;
+  return step_out(held, to);
+}
+
 void party_work_init(PartyWork& w, Fighter& f, const MapNav& nav, const BotView& s,
                      const sh::MapSpec& spec) {
   w.way = WayThrough();
@@ -390,6 +524,7 @@ void party_work_command(PartyWork& w, Fighter& f, const MapNav& nav, const BotVi
   }
   if (party_give_way(s, me, opt.humans, cmd)) w.gave_way++;
   if (exits_keep_off(f, s, me, cmd)) w.exits_turned++;
+  party_clear_door(w.door, f, me, nav, s, cmd);
 }
 
 void party_round(PartyRound& r, const MapNav* nav, const BotView& s, std::span<const bool> bot,

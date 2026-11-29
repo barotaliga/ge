@@ -45,6 +45,7 @@
 #include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/client/listen_sound.hpp"
 #include "shooters_edge/client/present.hpp"
+#include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/remix_bar.hpp"
 #include "shooters_edge/client/settings.hpp"
 #include "shooters_edge/client/view.hpp"
@@ -1163,6 +1164,44 @@ TEST(a_companion_joins_q2_s_single_player_game_and_follows_through_a_level_chang
   CHECK(!l.server->clients[1].active);
   CHECK(!coop());
   CHECK_MSG(said("You play alone again."), "no word that the game is single player again");
+}
+
+// A Quake II game recorded under classic remix keeps the server info it played with (the cr_
+// keys), which Quake II's stream has no place for, in the replay file: played back, the window
+// wears what the server wore.
+TEST(a_q2_recording_keeps_the_remix_its_server_played_with) {
+  std::string error;
+  cl::SearchPath files;
+  CHECK(cl::add_archive(files, "pak0.pak", pack({{"maps/hall.bsp", brush_hall()}}), error));
+  files.folder = (std::filesystem::temp_directory_path() / "ge_q2_remix_record").string();
+  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  opt.console = {"deathmatch 1"};
+  opt.remix_info = {"serverinfo cr_enabled 1", "serverinfo cr_items q1"};
+  cl::Listen l;
+  std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, "hall", error);
+  CHECK_MSG(map != nullptr, error);
+  if (!map) return;
+  CHECK_MSG(cl::listen_start(l, baseline(), std::move(map), opt, error), error);
+  if (l.rules == nullptr) return;
+  cl::ListenRecorder r;
+  CHECK_MSG(cl::record_open(r, l, files, "remix1", {}, error), error);
+  ge::console::Console con{false};
+  for (int i = 0; i < 20; i++) {
+    cl::listen_frame(l, {});
+    cl::record_tick(r, l, 1, con);
+  }
+  const std::string path = r.path;
+  con.print(cl::record_close(r));
+  std::ifstream in(path, std::ios::binary);
+  const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), {});
+  cl::Demo d;
+  CHECK_MSG(cl::open_demo(bytes, d, error), error);
+  while (cl::next_frame(d, error) == cl::DemoRead::frame) {
+  }
+  const cl::RemixSettings told = cl::remix_told(d.state.serverinfo);
+  CHECK(told.enabled);
+  CHECK_MSG(told.items == "q1", told.items);
+  std::filesystem::remove_all(files.folder);
 }
 
 // `record` in Quake II's single-player game writes the player's view alone; a companion seated

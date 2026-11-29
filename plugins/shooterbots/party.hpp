@@ -35,6 +35,7 @@
 // ge:keywords helper hosted party_stay party_work exit_held share-health leave-items
 // ge:keywords party_leave_items left_to_people hurt-person armour stranded kill respawn unstuck
 // ge:keywords lift-turns party_lift_turns lift plat take-turns
+// ge:keywords party_clear_door door-field held-open-door
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_party_test.cpp
 #pragma once
@@ -156,6 +157,30 @@ void party_lift_turns(std::span<const Fighter* const> members, std::span<const i
 // The command of a member held back: still, no jump.
 void party_hold_back(sh::MoveCmd& cmd);
 
+// OUT OF A DOOR'S FIELD: a member waiting (the pilot's wait) on a link an open door stands across,
+// still and away from its rest, inside its field (kPartyDoorField round its boxes at rest and
+// now), holds it open himself while he waits for it to clear: e1m1's first doors slide into
+// pockets, a helper who came through as the others went on found his way on running through the
+// pocket the open door filled, and stood in its field from 7 s to the end of the map. After
+// kPartyDoorHeld_s of it he walks to the nearest floor node clear of the field (`cmd`'s forward and
+// side set toward it on its view's yaw, still within 12 units of it, the jump let go) until the
+// door is back at rest, or kPartyDoorOut_s at most. False (`cmd` as it was) otherwise. A door is a
+// mover of the nav with no ride (no model, no stops, no calls). Only the field: stepping clear of
+// a door's path while it moved too cost e1m5 its finish on two seeds of three, and freed no one.
+struct PartyDoorOut {
+  int door = -1;          // the door he keeps out of the field of (its entity), or -1
+  int32_t to = -1;        // the node he walks to
+  double until = 0;       // let go then at the latest, s
+  int held = -1;          // the open door he has waited on in its field, or -1
+  double held_since = 0;  // since, s
+  int64_t steps = 0;      // times he stepped out of one's field
+};
+constexpr float kPartyDoorField = 60;   // a door's field reaches this far round its box
+constexpr double kPartyDoorHeld_s = 3;  // waited this long in an open door's field, he steps out
+constexpr double kPartyDoorOut_s = 8;   // the longest he keeps out of one's field, s
+bool party_clear_door(PartyDoorOut& out, const Fighter& f, int ent, const MapNav& nav,
+                      const BotView& s, sh::MoveCmd& cmd);
+
 // A PARTY MEMBER BESIDE PEOPLE (a "helper" in a hosted co-op game): a fighter playing the map's
 // way through (`complete`) as one of a party leashed to the people, with what the way bot's
 // command needs after its own.
@@ -167,6 +192,7 @@ struct PartyWork {
   int64_t gave_way = 0;      // commands he stepped away from a person
   int64_t left_items = 0;    // plans that left an item to a person who needed it more
   PartyStrand strand;        // stuck with no way out (party_stranded)
+  PartyDoorOut door;         // out of the field of a door he holds open (party_clear_door)
 };
 // The fighter `f` (set up by `fighter_init` on `nav`) made a party member for `spec`'s map.
 void party_work_init(PartyWork& w, Fighter& f, const MapNav& nav, const BotView& s,
