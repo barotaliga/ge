@@ -383,7 +383,9 @@ void level_begin(ListenRecorder& r, const Listen& l) {
   r.level.clear();
   r.level_map = l.map ? l.map->name : std::string("map");
   r.frames = 0;
+  r.level_info.clear();
   if (l.rules && sv::q2_of(*l.rules) != nullptr) {
+    r.level_info = l.server->serverinfo;
     // Quake II's own recording from the player's view (slot 0), packed at the level's end.
     sv::Q2WireOptions opt;
     opt.server_count = static_cast<int32_t>(l.maps_started) + 1;
@@ -438,7 +440,14 @@ std::string level_end(ListenRecorder& r) {
   if (frames <= 0) return "";
   std::vector<uint8_t> ged, entry;
   std::string error;
-  if (!pack_demo(plain, ged, error))
+  DemoPackOptions pack;
+  for (const auto& [key, value] : r.level_info) {
+    std::string line = key;
+    line += '\t';
+    line += value;
+    pack.meta.emplace_back(kQ2InfoMeta, std::move(line));
+  }
+  if (!pack_demo(plain, ged, error, pack))
     return "record: " + r.level_map + " was not kept: it did not pack (" + error + ")";
   const std::string n = (r.entries < 9 ? "0" : "") + std::to_string(r.entries + 1);
   if (!ge::replay::series_entry(n + "-" + r.level_map, ged, entry, error))
