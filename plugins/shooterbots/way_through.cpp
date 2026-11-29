@@ -1019,9 +1019,14 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       case WayKind::key:
         if (st.ent >= 0) {
           // Once gone, taken for good: its slot is free for the next thing spawned (a shot, a
-          // gib), which would bring the key back as one not taken.
+          // gib), which would bring the key back as one not taken. In a co-op game a key stays
+          // where it lies for the next player and is theirs once touched, where it lies now
+          // (base3's rides a lift up out of the floor: a party member stood on it to the end).
           const sh::Edict& k = s.sv.edicts[static_cast<size_t>(st.ent)];
-          st.done = st.done || k.free || k.modelindex <= 0;
+          // (Its box from its origin: the view of an item gives no bounds.)
+          constexpr sh::Vec3f kItem{16, 16, 16};
+          st.done = st.done || k.free || k.modelindex <= 0 ||
+                    touches(self, k.origin - kItem, k.origin + kItem);
         } else {
           st.done = (items & st.key_bit) != 0;
         }

@@ -77,6 +77,9 @@ struct UnitOptions {
   // Every bot in the water waits clear of a lift parked over the node it swims to (the pilot's
   // `swim_waits`); false: it swims on into the lift as before (the lab's before).
   bool swim_waits = true;
+  // A party's members take a lift one at a time (party.hpp `party_lift_turns`); false: all
+  // crowd it at once as before (the lab's before).
+  bool lift_turns = true;
   // GEAR ON ARRIVAL (arrival_gear.hpp): the maps a playthrough plays before `first`, in order.
   // Each one's pickups are taken and its monsters paid for out of the ammunition on a scratch
   // server, and he enters `first` with that body. Empty: the new game's.
@@ -120,6 +123,7 @@ struct UnitMap {
   double leader_healed = 0, helper_heal_needed = 0, helper_armour_needed = 0;
   int64_t helper_left_items = 0;
   int64_t helper_strand_kills = 0;  // new starts a stranded helper asked for (party_stranded)
+  int64_t lift_holds = 0;  // a member's frames held back from a lift a mate had the turn at
 };
 
 struct UnitReport {

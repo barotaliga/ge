@@ -949,7 +949,7 @@ the sun's cascades; the floods, the street lamps and the headlamps' spots are ke
 lamps that light the eye most cast into the atlas. The eye adapts to 0.4 of the geometric mean
 of the lamps' light on the snow at 5, 10, 18 and 30 m along the view (`eye_lamp_lux`), so the lit
 snow reads bright and the moonlit mountain past the lamps is still there, if dim. `r_lights` and
-`r_light_shadows` switch them; the `world` lab at `--hour=22` and the `village-look` lab's
+`r_lights_shadows` switch them; the `world` lab at `--hour=22` and the `village-look` lab's
 evening, night and small-hours looks (`--lights=0` for a before) picture them.
 
 **As built (M39e): lamps everywhere.** The lamps light everything a frame draws, not only the
@@ -1464,7 +1464,7 @@ layer's frame block (`CloudLayer::anvil`, `erode`, `fibre`, `patch`); its LIGHT 
 - THE THICKNESS (`cloud_thickness` in `wgsl/frame.wgsl`, mirrored by `render/clouds.hpp`): a
   layer's extinction is not even across it. A read of the noise a patch wide (`thick_cells`
   cells, set off from the column's read), a share of the column itself (so it thins toward its
-  gaps) and the sky's lean (`thick_bias`, dealt per map in ±0.4, or `sv_clouddensity` in Fall Line)
+  gaps) and the sky's lean (`thick_bias`, dealt per map in ±0.4, or `sv_clouds_density` in Fall Line)
   give each column a share of its kind's full optical depth between its thinnest patches
   (`thin`) and 1. The kinds that vary are the sheets: an altostratus from 1.6 (the sun as
   through frosted glass) to 32 (hidden), a stratus from 3.4 (a watery disc) to 28, a
@@ -1535,14 +1535,14 @@ layer's frame block (`CloudLayer::anvil`, `erode`, `fibre`, `patch`); its LIGHT 
   over it and blows across a lit moon. `Aloft` carries the picked height and speed (`base`, the
   lowest layer's base, every layer over it in proportion; `speed`, a share of the true wind in
   place of the true wind's whole; the layers drifted at a quarter of it before M8f9, and a low
-  cloud hung still where a real one races), and Fall Line's `sv_cloudheight` and `sv_cloudspeed` set them.
+  cloud hung still where a real one races), and Fall Line's `sv_clouds_height` and `sv_clouds_speed` set them.
   The drift is the wind times the clock, not integrated, so with the sky's clock running
   (`sv_skyrate`) a jet winding up moves the layers on a little as it does.
 - CLOUDS SKIED THROUGH (M8f13). A layer is a slab of the world's air at its height over the
   valley floor, so a deck lower than the mountain lies across its slopes: the skier skis down
   onto its top, through it and out of its base, and the march, walking each ray from the eye
   through the slab to the scene's depth, puts the cloud round him and between him and the
-  ground. `Aloft::thickness` (Fall Line's `sv_cloudthickness`, m) is how tall the lowest layer
+  ground. `Aloft::thickness` (Fall Line's `sv_clouds_thickness`, m) is how tall the lowest layer
   stands from its base to its top. Its cloud keeps its kind's density a metre, so a taller layer
   is the darker under it and hides more of the sun (its shadow's optical depth grows with it).
   Every layer, dealt or picked, starts at the top of the one under it, so a layer's top is
@@ -1554,7 +1554,7 @@ Fall Line picks a stack with `sv_clouds` (kinds joined by '+', such as `cumulus+
 four; `map`, the default, keeps the map's own), each kind's bands dealt off the map's seed by
 `cloud_layers_of`; a stack whose lowest kind is a thick, full, low sheet (`lid_under`; a middle
 altostratus, its thin patches the sun shows through, is none) turns the day grey under it as a
-lid would. `sv_clouddensity` (0 thin .. 1 dense, -1 the map's) leans every layer between its kind's
+lid would. `sv_clouds_density` (0 thin .. 1 dense, -1 the map's) leans every layer between its kind's
 thin patches and its cores. The `world` lab's `clouds` view stands at the finish in the
 valley and looks up the sky with the sun behind and to one side, the way a photograph of a sky
 is taken.
