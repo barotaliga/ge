@@ -38,7 +38,8 @@ build beside it.
 | GPL source, for code that lands in an MPL-2.0 directory (`engine/`, Fall Line, a non-GPL plugin) | Yes |
 | Source not compatible with GPL-2.0-or-later (an end-user licence, unRAR, GPLv3-only or v3-or-later such as Doom 3, unlicensed), for code anywhere | Yes |
 | Verifying that our code does what such code does ("is our clamp the same?") | Yes, by the same two rows |
-| GPL-2.0-or-later-compatible source (GPLv2 or later, GPLv2-only, LGPL, MIT, BSD, zlib), for code in a GPL directory | No: read it, write our own |
+| GPL-2.0-or-later-compatible source (GPLv2 or later, LGPL-2.1, MIT, BSD, zlib), for code in a GPL directory | No: read it, write our own |
+| GPLv2-only source, for code in a GPL directory | No, but it pins that code to v2: say so in the PR, since the move to v3 must replace it |
 | Permissive source (MIT, BSD, zlib, public domain), for code anywhere, its notice kept where its licence asks | No: read it, write our own |
 | A public format description, a protocol write-up, a language reference (prose, not code) | No: read it, cite it |
 | Running a program and measuring what it does, where its licence allows | No, but only the reader session builds or runs it (§ The walls, 4) |
