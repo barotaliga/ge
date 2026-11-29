@@ -220,6 +220,15 @@ TEST(the_rereleases_program_gets_its_own_builtins) {
   CHECK(fx.events(sv::EventKind::print).back()->text == "$qc_got_item and more");
   fx.call(79, {});
   CHECK(!fx.fault && fx.rf == 0);
+  // The debug drawing (81..89) draws nothing and returns 0, whatever it is handed.
+  const size_t events = fx.s->out.events.size();
+  for (int n = 81; n <= 89; n++) {
+    CHECK_MSG(std::string(fx.s->q.vm.builtins[static_cast<size_t>(n)].name).rfind("draw_", 0) == 0,
+              "builtin #" + std::to_string(n) + " is " + fx.s->q.vm.builtins[static_cast<size_t>(n)].name);
+    fx.call(n, {});
+    CHECK_MSG(!fx.fault && fx.rf == 0, "builtin #" + std::to_string(n));
+  }
+  CHECK(fx.s->out.events.size() == events);
 }
 
 TEST(a_spectator_tracking_a_player_gets_the_copies_both_ask_for) {

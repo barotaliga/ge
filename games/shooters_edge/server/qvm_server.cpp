@@ -348,6 +348,7 @@ bool qvm_load_map(QvmServer& s, const MapSpec& map, std::string& error) {
   s.check_client = 0;
   s.check_time = -1;
   s.frames = 0;
+  s.rng = ge::core::make_rng(s.opt.seed);
   s.cvars.set("sv_pr2references", "0", con::Source::code);
 
   // Init: the level time in ms and the seed. The module may not touch entities yet.

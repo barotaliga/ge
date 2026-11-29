@@ -93,6 +93,8 @@ struct QvmServer : RulesCommon {
   bool capturing = false;
   std::string capture;
 
+  ge::core::Rng rng{1};  // movetogoal's coins (seeded with the game at each map)
+
   int64_t syscall_counts[kQvmSyscalls] = {};
   int64_t frames = 0;
   double paused_seconds = 0;
