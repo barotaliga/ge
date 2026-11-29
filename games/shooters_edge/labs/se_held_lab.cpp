@@ -127,9 +127,14 @@ void run(ge::lab::Lab& lab) {
   const cl::GameAdapter& game = cl::qw_adapter();
   std::vector<vm::HeldModel> models;
   const bool at_eye = cl::load_held_set(game, files, {}, models);
-  lab.metric("weapons", double(models.size()), "count");
+  // The eight of the number keys, then the mission packs' (each its kind's while the files lack
+  // it).
+  const size_t packs = shooters_edge::profiles::q1_game().pack_held_weapons.size();
+  lab.metric("weapons", double(std::min(models.size(), size_t(se::kWeapons))), "count");
+  lab.metric("pack weapons", double(models.size() - std::min(models.size(), size_t(se::kWeapons))),
+             "count");
   lab.metric("at-eye", at_eye ? 1 : 0, "bool");
-  if (!at_eye || models.size() != size_t(se::kWeapons)) {
+  if (!at_eye || models.size() != size_t(se::kWeapons) + packs) {
     lab.fail("the game's held weapons did not load (the status line above says why)",
              "next: check the game folder holds every progs/v_*.mdl. Skill: shooter.");
     return;
