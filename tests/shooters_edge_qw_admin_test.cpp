@@ -47,6 +47,7 @@ struct Rig {
   cn::QwClientEnd c[2];
   std::vector<uint8_t> maps[2];  // client i's maps/arena.bsp, none when empty
   int64_t now = 0;
+  bool old_coords = false;  // bert's client cannot read float coordinates
 
   bool start(const cn::ServerConfig& cfg) {
     std::string error;
@@ -87,6 +88,7 @@ struct Rig {
     cc.qport = static_cast<uint16_t>(100 + i);
     cc.seed = i + 1;
     cc.speedjump = i == 1;
+    if (i == 1 && old_coords) cc.ask[cn::ExtFamily::x] &= ~cn::kXFloatCoords;
     if (!maps[i].empty())
       cc.read_file = [bsp = maps[i]](const std::string&, const std::string& path) {
         return path == "maps/arena.bsp" ? bsp : std::vector<uint8_t>{};
@@ -297,6 +299,22 @@ TEST(sv_sound_reliable_sends_every_sound_on_the_reliable_channel) {
   CHECK(queued(true));
   CHECK(cn::info_set(anna.userinfo, "rsnd", "0"));
   CHECK(!queued(true));
+}
+
+// `sv_coords_float 1`: every position goes as a float; our client reads them and plays, and a
+// client that cannot is refused with what to do.
+TEST(sv_coords_float_refuses_a_client_that_cannot_read_floats) {
+  auto owned = std::make_unique<Rig>();
+  Rig& rig = *owned;
+  cn::ServerConfig cfg;
+  cfg.float_coords = true;
+  rig.old_coords = true;
+  CHECK(rig.start(cfg));
+  CHECK(!rig.play());
+  CHECK(rig.c[0].stage == cn::ClientStage::active);
+  CHECK(rig.server.clients[0].coords == cn::Coords::all);
+  CHECK(rig.c[1].stage != cn::ClientStage::active);
+  CHECK_MSG(rig.c[1].refused.find("float coordinates") != std::string::npos, rig.c[1].refused);
 }
 
 TEST(a_server_with_no_folder_for_them_asks_for_no_screenshots) {
