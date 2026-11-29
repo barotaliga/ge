@@ -189,6 +189,8 @@ const std::vector<CommandFlags>& flag_table() {
         {"pretty", "", "sections in a fixed order, values aligned, and the comments"},
         {"defaults", "", "with --pretty: every setting the file leaves alone too, at its default"},
         {"write", "", "rewrite the file in place (default: print it)"}}},
+      {"settings import",
+       {{"write", "<file>", "save the result to this new file (default: print it)"}}},
       {"server format",
        {{"comments", "", "each setting's one sentence of help above it"},
         {"pretty", "", "sections in a fixed order, values aligned, and the comments"},
