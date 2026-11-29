@@ -12,10 +12,12 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <memory>
 
+#include "shooter/trace.hpp"
 #include "shooterbots/map_nav.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/bots/quake_maps.hpp"
@@ -36,6 +38,87 @@ constexpr int kMsec = 14;         // a command's length on the 1/72 s host
 constexpr int kSampleEvery = 14;  // frames between the pictures' points (a fifth of a second)
 constexpr double kHz = 1000.0 / kMsec;
 constexpr int kFlagGodmode = 64;  // the program's `flags` bit for `god`
+
+// GOD'S CRUSH RULE. A crusher (a train with a `dmg`: r2m2's boulders, r1m7's bars, hip3m4's
+// walls) never kills a god and never lets him go: pinned against a wall, he stood wedged for the
+// rest of the map. A person crushed there dies and plays on, so he is put back where he last
+// stood free: held still kCrushed_s, to the latest of the places he stood (kept every
+// kCrushEvery_s, none touching a crusher) that is kCrushAway from where he is pinned and clear now.
+constexpr double kCrushed_s = 4, kCrushEvery_s = 0.5;
+constexpr float kCrushAway = 96;
+constexpr size_t kCrushKept = 24;
+struct Crush {
+  std::vector<sh::Vec3f> free;  // where he stood, oldest first
+  double kept_s = -1;           // when the last was kept
+  double pinned_s = -1;         // since when a crusher has held him still (-1 none)
+  sh::Vec3f pinned_at;          // and where
+};
+
+// The crusher touching player `e`'s box (not one he stands on), or -1.
+int crusher_on(const sv::QcServer& q, int dmg, int e) {
+  const sh::Edict& p = q.sv.edicts[static_cast<size_t>(e)];
+  const sh::Vec3f lo = p.origin + p.mins, hi = p.origin + p.maxs;
+  for (int k = q.sv.set.maxclients + 1; k < q.sv.num_edicts && dmg >= 0; k++) {
+    const sh::Edict& o = q.sv.edicts[static_cast<size_t>(k)];
+    if (o.free || o.movetype != sh::kMovetypePush || o.solid != sh::kSolidBsp ||
+        p.groundentity == k || pg::as_float(*pg::entity_field(q.q.vm, k, dmg)) <= 0)
+      continue;
+    // A train, as its spawn names it (a door or a plat that meets him turns back: no pin).
+    const char* cn = pg::vm_string(
+        q.q.vm, static_cast<int32_t>(*pg::entity_field(q.q.vm, k, q.q.layout->f.classname)));
+    if (cn == nullptr ||
+        (std::strncmp(cn, "train", 5) != 0 && std::strncmp(cn, "func_train", 10) != 0))
+      continue;
+    constexpr float kTouch = 2;
+    if (o.absmin.x < hi.x + kTouch && o.absmax.x > lo.x - kTouch && o.absmin.y < hi.y + kTouch &&
+        o.absmax.y > lo.y - kTouch && o.absmin.z < hi.z + kTouch && o.absmax.z > lo.z - kTouch)
+      return k;
+  }
+  return -1;
+}
+
+// Keeps player `e`'s free place and puts him back when a crusher has pinned him long enough;
+// true when he was put back.
+bool crush_rule(Crush& c, sv::QcServer& q, int dmg, int e, double t) {
+  const sh::Edict& p = q.sv.edicts[static_cast<size_t>(e)];
+  if (p.health <= 0) return false;
+  if (crusher_on(q, dmg, e) < 0) {
+    c.pinned_s = -1;
+    if (t - c.kept_s >= kCrushEvery_s) {
+      c.free.push_back(p.origin);
+      if (c.free.size() > kCrushKept) c.free.erase(c.free.begin());
+      c.kept_s = t;
+    }
+    return false;
+  }
+  const sh::Vec3f moved = p.origin - c.pinned_at;
+  if (c.pinned_s < 0 || moved.x * moved.x + moved.y * moved.y + moved.z * moved.z > 16 * 16) {
+    c.pinned_s = t;  // held still by it from now
+    c.pinned_at = p.origin;
+  }
+  if (t - c.pinned_s < kCrushed_s) return false;
+  for (size_t k = c.free.size(); k-- > 0;) {
+    const sh::Vec3f at = c.free[k];
+    const sh::Vec3f d = at - p.origin;
+    if (d.x * d.x + d.y * d.y + d.z * d.z < kCrushAway * kCrushAway) continue;
+    if (ge::shooter::trace_move(q.sv, at, sh::kPlayerMins, sh::kPlayerMaxs, at,
+                                ge::shooter::kTraceNoMonsters, e)
+            .startsolid)
+      continue;
+    pg::Vm& vm = q.q.vm;
+    const pg::Layout& L = pg::vm_layout(vm);
+    for (int i = 0; i < 3; i++) {
+      *pg::entity_field(vm, e, L.f.origin + i) = pg::as_word((&at.x)[i]);
+      *pg::entity_field(vm, e, L.f.velocity + i) = pg::as_word(0.f);
+    }
+    sh::set_origin(q.sv, e, at);
+    q.sv.edicts[static_cast<size_t>(e)].velocity = {};
+    c.free.resize(k);
+    c.pinned_s = -1;
+    return true;
+  }
+  return false;
+}
 
 uint64_t fold(uint64_t h, uint32_t w) { return (h ^ w) * 1099511628211ull; }
 
@@ -82,6 +165,7 @@ struct OnMap {
   sb::Party party;
   std::vector<sb::PartyMember> members;
   std::vector<Wedge> wedges;     // everyone's shove at a corner
+  std::vector<Crush> crushes;    // god's crush rule, the leader's and his partners'
   std::vector<uint8_t> monster;  // entities that were monsters alive at the start
 };
 
@@ -115,6 +199,7 @@ bool enter(OnMap& m, const sv::Campaign& c, const EpisodeOptions& opt, EpisodeMa
   m.players.clear();
   m.players.resize(static_cast<size_t>(n));
   m.wedges.assign(static_cast<size_t>(n), {});
+  m.crushes.assign(static_cast<size_t>(n), {});
   m.ways.clear();
   m.ways.resize(static_cast<size_t>(partners) + 1);
   m.party = {};
@@ -285,6 +370,8 @@ EpisodeReport run_coop_episode(const EpisodeOptions& opt) {
   if (!opt.before.empty()) r.arrived = q1_gear_text(c, 0);
   for (int k = 1; k <= mates; k++) sv::campaign_join(c, k, "mate" + std::to_string(k));
   const pg::Def* inter = pg::find_global(*progs, "intermission_running");
+  const pg::Def* dmg_def = pg::find_field(*progs, "dmg");
+  const int dmg_field = dmg_def ? static_cast<int>(dmg_def->offset) : -1;
   const pg::Def* counts[4] = {
       pg::find_global(*progs, "total_monsters"), pg::find_global(*progs, "killed_monsters"),
       pg::find_global(*progs, "total_secrets"), pg::find_global(*progs, "found_secrets")};
@@ -351,6 +438,10 @@ EpisodeReport run_coop_episode(const EpisodeOptions& opt) {
           qs->sv.edicts[static_cast<size_t>(k) + 1].flags = had | kFlagGodmode;
         }
       }
+      for (int k = 0; opt.god && q && dmg_field >= 0 && k <= partners; k++)
+        if (crush_rule(m.crushes[static_cast<size_t>(k)], *sv::qc_of(c.server), dmg_field, k + 1,
+                       t))
+          em.crushes++;
       // The party splits the map's work between the leader and his partners (party.hpp).
       if (partners > 0) {
         for (sb::PartyMember& pm : m.members)

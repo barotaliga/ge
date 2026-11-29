@@ -178,6 +178,9 @@ struct WayThrough {
   // The drops through a floor door (MapNav::hatches) shut now (it rests over its hole): their
   // links, and at the last plan.
   std::vector<int32_t> hatch_shut, hatch_shut_was;
+  // An elevator's boarding links away from its car (in hatch_shut), and those of them open on the
+  // way back (a floor reached only by riding it, where he leaves it: `way_car_back`).
+  std::vector<int32_t> car_shut, car_back;
   // The links into an exit's box from outside it (way_exits.hpp): each with its from node and its
   // exit's step, shut to his routes while another step is his; and his step at the last rebuild.
   struct ExitLink {

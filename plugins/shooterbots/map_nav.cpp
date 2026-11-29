@@ -1536,6 +1536,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   open_doors_as_floor(s, spec, out.tracer.get(), blocks, out.world, out.bridges);
   add_walls(s, spec, out.tracer.get(), blocks, out.world);
   out.movers = movers_of(s, spec, out.tracer.get(), blocks);
+  sb::nav_trap_floors(out.movers, out.world, out.bridges);
   sb::build_nav(out.world, out.movers, out.move, set, out.graph);
   std::vector<sb::NavExtraLink> teleports = teleport_links(s, out.graph, spec, blocks);
   const std::vector<sb::NavExtraLink> pushes =
