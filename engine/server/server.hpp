@@ -93,6 +93,13 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   int32_t lobby = 0;                // sv_lobby: 1 warms up every map until the lobby's match
   uint32_t seed = 1;                // sv_seed: the run's seed
   int32_t autorecord = 0;           // sv_autorecord: 1 records every match (autorecord.hpp)
+  // Where the server's recordings go and how much they may take (demo_folder.hpp).
+  std::string demo_dir = "demos";  // sv_demo_dir: the folder in the game's folder
+  std::string demo_prefix;         // sv_demo_prefix: put in front of every recording's name
+  std::string demo_suffix;         // sv_demo_suffix: put after it, before the extension
+  int32_t demo_max_kib = 0;        // sv_demo_maxsize: a recording past it is ended (0: none)
+  int32_t demo_max_dir_kib = 0;    // sv_demo_maxdirsize: the folder's most (0: no limit)
+  int32_t demo_clear_old = 0;      // sv_demo_clearold: the oldest removed when the folder is full
   std::string password;             // sv_password: joining takes it (the advert says locked)
   std::string visibility = "lan";   // sv_visibility: lan, invite or listed (net/hosting.hpp)
   std::string motd;                 // sv_motd: the message a player sees on joining

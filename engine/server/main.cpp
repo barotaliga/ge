@@ -43,6 +43,7 @@
 #include "server/admin.hpp"
 #include "server/autorecord.hpp"
 #include "server/console_log.hpp"
+#include "server/demo_folder.hpp"
 #include "server/hand_record.hpp"
 #include "server/macros.hpp"
 #include "server/net_restart.hpp"
@@ -589,10 +590,28 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     std::string why;
     switch (match_record_frame(matches, s, why)) {
       case MatchRecord::started: {
-        const std::filesystem::path dir = std::filesystem::path(c.root) / game.base_dir / "demos";
+        // The recordings' folder, its cap and the name's prefix and suffix (demo_folder.hpp).
+        const DemoFolder folder = demo_folder(s.config);
+        std::filesystem::path dir;
+        std::string room;
+        if (!demo_dir(std::filesystem::path(c.root) / game.base_dir, folder, dir, room)) {
+          std::fprintf(stderr, "%s: sv_autorecord: %s\n", game.binary, room.c_str());
+          match_record_stop(matches, s);
+          return;
+        }
         std::error_code ec;
         std::filesystem::create_directories(dir, ec);
-        match_path = (dir / match_record_name(s.config.map, wall_unix_us() / 1000000)).string();
+        if (!demo_room(dir, folder, room)) {
+          std::fprintf(stderr, "%s: sv_autorecord: %s\n", game.binary, room.c_str());
+          match_record_stop(matches, s);
+          return;
+        }
+        if (!room.empty()) std::printf("autorecord: %s\n", room.c_str());
+        const std::filesystem::path named =
+            match_record_name(s.config.map, wall_unix_us() / 1000000);
+        match_path =
+            (dir / (demo_name(folder, named.stem().string()) + named.extension().string()))
+                .string();
         match_out.open(match_path, std::ios::binary);
         if (!match_out) {
           std::fprintf(stderr, "%s: cannot record the match to %s: check the directory\n",
@@ -607,6 +626,11 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
       }
       case MatchRecord::recording:
         match_write();
+        if (demo_full(demo_folder(s.config), matches.rec.bytes.size())) {  // sv_demo_maxsize
+          std::printf("autorecord: %s passed sv_demo_maxsize; the recording ends here\n",
+                      match_path.c_str());
+          if (match_record_stop(matches, s)) match_done();
+        }
         return;
       case MatchRecord::finished:
         match_done();
@@ -650,18 +674,31 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
       });
   // `serverrecord <name>` and `serverstop` (hand_record.hpp): the operator's own recording.
   HandRecording hand;
-  const std::filesystem::path demos = std::filesystem::path(c.root) / game.base_dir / "demos";
-  con.add_command("serverrecord",
-                  "serverrecord NAME: record the match from now, every player's part, to "
-                  "demos/NAME.ged in the game's folder; serverstop ends it",
-                  [&](console::Console& cn, const console::Args& a) {
-                    std::string said;
-                    if (a.size() < 2)
-                      said = "serverrecord: name the file (serverrecord NAME)";
-                    else
-                      hand_record_start(hand, s, demos, a[1], said);
-                    cn.print(said);
-                  });
+  con.add_command(
+      "serverrecord",
+      "serverrecord NAME: record the match from now, every player's part, to NAME.ged in the "
+      "recordings folder (sv_demo_dir, demos/ in the game's folder); serverstop ends it",
+      [&](console::Console& cn, const console::Args& a) {
+        std::string said;
+        const DemoFolder folder = demo_folder(s.config);
+        std::filesystem::path dir;
+        if (a.size() < 2) {
+          said = "serverrecord: name the file (serverrecord NAME)";
+        } else if (demo_dir(std::filesystem::path(c.root) / game.base_dir, folder, dir, said)) {
+          std::error_code ec;
+          std::filesystem::create_directories(dir, ec);
+          std::string room;
+          if (!demo_room(dir, folder, room)) {
+            said = "serverrecord: " + room;
+          } else {
+            if (!room.empty()) cn.print("serverrecord: " + room);
+            hand_record_start(hand, s, dir, demo_name(folder, a[1]), said);
+          }
+        } else {
+          said = "serverrecord: " + said;
+        }
+        cn.print(said);
+      });
   con.add_command("serverstop", "serverstop: end the recording serverrecord began",
                   [&](console::Console& cn, const console::Args&) {
                     std::string said;
@@ -974,6 +1011,11 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
       rec_write();
     }
     hand_record_frame(hand, s);
+    if (!hand.path.empty() && demo_full(demo_folder(s.config), hand.rec.bytes.size())) {
+      std::string said;  // sv_demo_maxsize: the operator's recording ends there too
+      hand_record_stop(hand, s, said);
+      std::printf("serverrecord: passed sv_demo_maxsize; %s\n", said.c_str());
+    }
     if (!c.offline) gn::rates_step(rates, static_cast<double>(s.now_us) / 1e6, sock, 0, 3);
     match_frame();
     if (quit_asked) {

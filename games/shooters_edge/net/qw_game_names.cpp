@@ -59,6 +59,13 @@ constexpr gs::SettingName kSettingNames[] = {
     {"qtv_streamport", "tv_streamport"},
     {"qtv_streamtimeout", "tv_streamtimeout"},
     {"sv_maplist", "sv_maprotation"},
+    // the recordings' folder and caps are sv_demo_ (server/demo_folder.hpp)
+    {"sv_demoDir", "sv_demo_dir"},
+    {"sv_demoPrefix", "sv_demo_prefix"},
+    {"sv_demoSuffix", "sv_demo_suffix"},
+    {"sv_demoMaxSize", "sv_demo_maxsize"},
+    {"sv_demoMaxDirSize", "sv_demo_maxdirsize"},
+    {"sv_demoClearOld", "sv_demo_clearold"},
     {"flood_msgs", "sv_floodprot", 0},
     {"flood_persecond", "sv_floodprot", 1},
     {"flood_waitdelay", "sv_floodprot", 2},
