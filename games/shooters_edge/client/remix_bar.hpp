@@ -79,10 +79,14 @@ std::string_view worn_image(int index);
 void run_worn_bar(Q2Bar& bar, const hud::Status& st, bool match, int64_t frame, int width,
                   int height);
 
-// Runs and draws Quake II's bar over `st` while the rules wear Quake II's things (`worn`);
-// false, drawing nothing, otherwise (the game's own HUD is drawn instead).
+// Runs and draws Quake II's bar over `st` while the rules wear Quake II's things (`worn`), with
+// the crosshair as the player sets it (`crosshair`, null: none) and the centre print `centre`
+// (the game's own HUD, which draws those otherwise, is not drawn under it); false, drawing
+// nothing, otherwise (the game's own HUD is drawn instead).
 bool draw_worn_bar(ge::ui::DrawList& dl, Q2Bar& bar, const profiles::RemixArsenal* worn,
-                   const hud::Status& st, bool match, int width, int height);
+                   const hud::Status& st, bool match, int width, int height,
+                   const ge::hud::CrosshairSettings* crosshair = nullptr,
+                   std::string_view centre = {});
 
 // The world whose own bar the window draws, and its frame: Quake II's rules', or a hosted
 // game library's (a mod of Quake II's, on either game's maps: its layout program and its

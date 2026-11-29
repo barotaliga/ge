@@ -418,6 +418,11 @@ void raise(A& q, int32_t c) {
   q.set_f(c, q.L.f.deadflag, 0);
   q.set_f(c, q.L.f.takedamage, kDamageAim);
   q.set_f(c, q.L.f.solid, kSolidSlidebox);
+  q.set_i(c, f_th_hurt, q.fn(fn_monster_hurt));  // its corpse's blows done with
+  {
+    const roster::Kind& k = kind_of(run_of(q, c));
+    q.setsize(c, {k.mins.x, k.mins.y, k.mins.z}, {k.maxs.x, k.maxs.y, k.maxs.z});
+  }
   q.set_f(c, q.L.f.flags, bor(q.f(c, q.L.f.flags), kFlMonster));
   q.set_f(c, q.L.f.frame, q.v(c, f_fr_stand).x);
   q.setorigin(c, q.v(c, q.L.f.origin));
@@ -1025,6 +1030,46 @@ void sq_run_shoot(A& q) {
       q2_mind::run_shoot_next(at, skill_of(q), q.f(enemy, q.L.f.health) > 0, distance_to(q, enemy));
   q.set_f(me, f_sq_run_step, static_cast<float>(next + 1));
   if (next < 0) think_again(q, fn_monster_run);
+}
+
+// Quake II's monster dead but not torn apart: a corpse in the kind's corpse box that shots still
+// meet (solid, its fall never makes it not), each blow on it taken by `corpse_hit` until it is
+// torn apart at its gib health. Called as it starts to fall (monster_die).
+void sq_corpse(A& q) {
+  const int32_t me = q.self();
+  const roster::Kind& k = kind_of(run_of(q, me));
+  float lo[3] = {k.mins.x, k.mins.y, k.mins.z}, hi[3] = {k.maxs.x, k.maxs.y, k.maxs.z};
+  q2_mind::corpse_box(kSqRuns[run_of(q, me)].classname, lo, hi);
+  q.set_f(me, q.L.f.takedamage, kDamageYes);
+  q.set_i(me, f_th_hurt, q.fn(fn_corpse_hit));
+  q.set_f(me, q.L.f.solid, kSolidBbox);
+  q.setsize(me, {lo[0], lo[1], lo[2]}, {hi[0], hi[1], hi[2]});
+}
+
+// A soldier's shots as it falls: its first death's frames 293 and 296 each fire its gun once
+// straight along its facing, with its shot's sound and no aim of its own (the pellets keep their
+// spread). Called on each step of the fall (corpse_fall).
+void sq_dying_shot(A& q) {
+  const int32_t me = q.self();
+  const int run = run_of(q, me);
+  if (!soldier(run)) return;
+  const SqMonsterPoses* p = poses_of(run);
+  if ((p == nullptr) || (q.v(me, f_fr_now).x != static_cast<float>(p->death[0].first))) return;
+  const auto frame = static_cast<int>(q.f(me, q.L.f.frame));
+  if ((frame != q2_mind::kDyingShotFirst) & (frame != q2_mind::kDyingShotSecond)) return;
+  const roster::Attack& a = attack_of(kind_of(run), 2);
+  q.sound(me, kChanWeapon, word(q, run, kSqShot), 1, kAttnNorm);
+  q.makevectors({0, q.v(me, q.L.f.angles).y, 0});
+  if (a.fire == Fire::bolt) {
+    const int32_t m = launch(q, shared(q, kSqLaser), kMovetypeFlymissile, a.speed, 5);
+    q.set_i(m, q.L.f.classname, q.s(s_monster_missile));
+    q.set_f(m, f_dmg, points(q, a));
+    q.set_i(m, f_deathtype, q.s(s_lasered));
+    q.set_i(m, q.L.f.touch, q.fn(fn_monster_missile_touch));
+    return;
+  }
+  fire_pellets(q, a.fire == Fire::pellets ? static_cast<float>(a.count) : 1, points(q, a),
+               a.h / 8192);
 }
 
 // What goes before Quake II's monster's run: a duck it is in, or its shot on the run. True when one
