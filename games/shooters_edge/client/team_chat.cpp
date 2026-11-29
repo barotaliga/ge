@@ -921,17 +921,25 @@ void add_team_chat(con::Console& c, TeamChat& chat) {
   // weapon in hand's), and $cl_mapname, as the last frame's state had them; the figures are team
   // macros (console.hpp).
   c.add_macro(
-      "cl_health", [&chat] { return std::to_string(chat.status.health); }, con::MacroKind::team);
+      "cl_health", [&chat] { return std::to_string(chat.status.health); }, con::MacroKind::team,
+      "Your health, as the last frame had it.");
   c.add_macro(
-      "cl_armor", [&chat] { return std::to_string(chat.status.armour); }, con::MacroKind::team);
+      "cl_armor", [&chat] { return std::to_string(chat.status.armour); }, con::MacroKind::team,
+      "Your armour, as the last frame had it.");
   c.add_macro(
       "cl_ammo", [&chat] { return std::to_string(chat.status.ammo_for(chat.status.weapon)); },
-      con::MacroKind::team);
-  c.add_macro("cl_mapname", [&chat] { return chat.map; });
+      con::MacroKind::team, "The ammunition of the weapon in your hand, as the last frame had it.");
+  c.add_macro(
+      "cl_mapname", [&chat] { return chat.map; }, con::MacroKind::plain,
+      "The map being played, by its file name.");
   // $cl_timer: the level's time, "4:05" ("0:00" before a level).
-  c.add_macro("cl_timer", [&chat] {
-    return con::level_clock(chat.map.empty() || !chat.known ? 0 : chat.status.t - chat.level_from);
-  });
+  c.add_macro(
+      "cl_timer",
+      [&chat] {
+        return con::level_clock(chat.map.empty() || !chat.known ? 0
+                                                                : chat.status.t - chat.level_from);
+      },
+      con::MacroKind::plain, "The level's time, as 4:05 (0:00 before a level).");
   auto& v = c.cvars();
   for (const Word& w : kWords)
     if (v.find(w.name) == nullptr)

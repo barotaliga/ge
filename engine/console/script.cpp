@@ -584,9 +584,15 @@ void register_script(Console& con) {
                     if (t.size() == before)
                       c.error("no trigger '" + lower(a[1]) + "'", "type msg_trigger to list them");
                   });
-  con.add_macro("triggermatch", [&con] { return con.trigger_match(); });
-  con.add_macro("qt", [] { return std::string("\""); });
-  con.add_macro("sc", [] { return std::string(";"); });
+  con.add_macro(
+      "triggermatch", [&con] { return con.trigger_match(); }, MacroKind::plain,
+      "The game line the last trigger fired on (a chat line's words after its speaker).");
+  con.add_macro(
+      "qt", [] { return std::string("\""); }, MacroKind::plain,
+      "A double quote, for text that needs one.");
+  con.add_macro(
+      "sc", [] { return std::string(";"); }, MacroKind::plain,
+      "A semicolon, for text that needs one.");
   register_script_strings(con);
 }
 

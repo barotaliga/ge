@@ -28,6 +28,7 @@ constexpr FlagSpec kManualFlags[] = {
     {"out", "<file>", "the page (default user-manual.html; manual.json is written beside it)"},
     {"title", "<text>", "the page's title (default Reference manual)"},
     {"intro", "<text>", "a line under the title"},
+    {"guide-note", "<text>", "a line under the console language's guide"},
     {"version", "<text>", "the build's version, at the page's foot"},
 };
 constexpr FlagSpec kNewFlags[] = {

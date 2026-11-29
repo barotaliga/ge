@@ -7,8 +7,10 @@
 #                                         (QuakeWorld, then Quake II with +set fs_basegame q2), offline;
 #   2. se -hidden -manual <file>         the window's console once everything is registered, every
 #                                         game's own layer loaded in turn (client/manual.hpp);
-#   3. ge manual <sources> --out=...     the sources merged into one searchable page with filters
-#                                         by game, kind, layer and program, and manual.json beside it.
+#   3. ge manual <sources> --out=...     the sources merged into one searchable page (the console
+#                                         language's guide above it) with filters by game (each
+#                                         mission pack's too), kind, layer and program, and
+#                                         manual.json beside it.
 #
 # The window opens hidden, so it needs a GPU adapter (lavapipe draws on the CPU in a container;
 # with no display, xvfb-run gives it one) and a game to load: GE_MANUAL_GAME is the source the
@@ -54,7 +56,8 @@ HOME="${home}" XDG_DATA_HOME="${home}" SDL_AUDIO_DRIVER=dummy ${display[@]+"${di
 version="$(cat VERSION 2>/dev/null || echo dev)"
 "${bin}/ge" manual "${src}/se.txt" "${src}/sesv-qw.txt" "${src}/sesv-q2.txt" --out="${out}/user-manual.html" \
   --title="Shooter's Edge reference manual" \
-  --intro="Every setting, console command and launch flag of the game and its dedicated server, per game." \
+  --intro="Every setting, console command, launch flag, game value and script function of the game and its dedicated server, per game." \
+  --guide-note="Every config file (config.cfg, autoexec.cfg) is written in the console's language. In a terminal, secli script help prints this guide and the lists below; add --json for a tool." \
   --version="${version} ($(git rev-parse --short HEAD 2>/dev/null || echo local))"
 # A static host serves the folder's index.html first: the same page.
 cp "${out}/user-manual.html" "${out}/index.html"

@@ -46,11 +46,13 @@ TEST(the_lists_are_the_games_own) {
             out);
   out.clear();
   CHECK(run({"script", "help", "values"}, out) == 0);
-  CHECK_MSG(has(out, "health  (the player's own state") && has(out, "\nmap\n"), out);
+  CHECK_MSG(has(out, "\nhealth  Your health.  (the player's own state") &&
+                has(out, "\nmap  The map being played"),
+            out);
   out.clear();
   CHECK(run({"script", "help", "functions"}, out) == 0);
-  CHECK_MSG(has(out, "has_weapon()  (the player's own state") && out.rfind("min()\n", 0) == 0 &&
-                has(out, "random()"),
+  CHECK_MSG(has(out, "has_weapon(n)  1 when you carry") && has(out, "(the player's own state") &&
+                out.rfind("min(a, b, ...)  The smallest", 0) == 0 && has(out, "random(a, b)  "),
             out);
 }
 

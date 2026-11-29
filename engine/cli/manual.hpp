@@ -23,6 +23,7 @@ struct ManualOptions {
   std::string title = "Reference manual";
   std::string intro;
   std::string version;
+  std::string guide_note;  // a line under the console language's guide
 };
 
 Outcome run_manual(const ManualOptions& o);

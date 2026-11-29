@@ -93,6 +93,10 @@ const char* kind_word(ManualKind kind) {
       return "command";
     case ManualKind::flag:
       return "flag";
+    case ManualKind::value:
+      return "value";
+    case ManualKind::function:
+      return "function";
     case ManualKind::setting_synonym:
       return "setting-synonym";
     case ManualKind::command_synonym:
@@ -102,8 +106,9 @@ const char* kind_word(ManualKind kind) {
 }
 
 bool kind_named(std::string_view word, ManualKind& out) {
-  for (const ManualKind k : {ManualKind::setting, ManualKind::command, ManualKind::flag,
-                             ManualKind::setting_synonym, ManualKind::command_synonym})
+  for (const ManualKind k :
+       {ManualKind::setting, ManualKind::command, ManualKind::flag, ManualKind::value,
+        ManualKind::function, ManualKind::setting_synonym, ManualKind::command_synonym})
     if (word == kind_word(k)) {
       out = k;
       return true;
@@ -172,6 +177,19 @@ std::vector<ManualEntry> describe(const Console& console, std::string_view progr
       e.layer = it->second.layer;
     }
   }
+  // The script's words: the game values, the expressions' functions and the game's.
+  for (const ValueDoc& d : console.value_docs()) {
+    ManualEntry& e = entry(ManualKind::value, d.name, "");
+    e.flags = d.team ? "team" : "";
+    e.help = d.help;
+  }
+  for (const std::vector<ValueDoc>& docs : {Console::builtin_func_docs(), console.game_func_docs()})
+    for (const ValueDoc& d : docs) {
+      ManualEntry& e = entry(ManualKind::function, d.name, "");
+      e.flags = d.team ? "team" : "";
+      e.target = d.args;
+      e.help = d.help;
+    }
   for (const FlagDoc& f : console.manual().flags) {
     ManualEntry& e = entry(ManualKind::flag, f.name, "");
     e.target = f.arg;
@@ -197,6 +215,8 @@ std::string manual_text(const ManualSource& source) {
   std::string out = "# manual 1\n";
   for (const ManualName& p : source.programs) out += name_line("program", p);
   for (const ManualName& g : source.games) out += name_line("game", g);
+  for (const ManualName& g : source.games)
+    if (!g.note.empty()) out += "# note " + flat(g.id) + ' ' + flat(g.note) + '\n';
   for (const ManualEntry& e : source.entries) {
     const std::string* f[] = {&e.program,  &e.games, &e.name,  &e.layer, &e.type,
                               &e.fallback, &e.min,   &e.max,   &e.flags, &e.target,
@@ -236,6 +256,15 @@ bool read_manual(std::string_view text, ManualSource& out, std::string& error) {
       } else if (rest.starts_with("game ")) {
         if (!read_name(rest.substr(5), n)) return bad("names no game");
         out.games.push_back(std::move(n));
+      } else if (rest.starts_with("note ")) {
+        if (!read_name(rest.substr(5), n)) return bad("notes no game");
+        bool found = false;
+        for (ManualName& g : out.games)
+          if (g.id == n.id) {
+            g.note = n.name;
+            found = true;
+          }
+        if (!found) return bad("notes a game no line before it names ('" + n.id + "')");
       }
       continue;
     }

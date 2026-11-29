@@ -223,3 +223,22 @@ TEST(the_players_hands_read_as_functions) {
   f.con.run();
   CHECK(f.con.eval("is_firing() + key_down('mouse1')", v, why) && expr_text(v) == "0");
 }
+
+// The reference manual and `script help` read every value's and function's description off the
+// console: the expressions' own functions and the console's game functions carry one each.
+TEST(every_builtin_and_engine_function_says_what_it_answers) {
+  Fixture f;
+  for (const ValueDoc& d : Console::builtin_func_docs()) {
+    CHECK_MSG(!d.help.empty() && !d.args.empty(), d.name);
+    CHECK(Console::builtin_func(d.name));
+  }
+  CHECK(!Console::builtin_func("health"));
+  const std::vector<ValueDoc> funcs = f.con.game_func_docs();
+  CHECK(!funcs.empty());
+  for (const ValueDoc& d : funcs) CHECK_MSG(!d.help.empty(), d.name);
+  f.con.add_macro("health", [] { return std::string("7"); }, MacroKind::team, "Your health.");
+  bool found = false;
+  for (const ValueDoc& d : f.con.value_docs())
+    found = found || (d.name == "health" && d.team && d.help == "Your health.");
+  CHECK(found);
+}

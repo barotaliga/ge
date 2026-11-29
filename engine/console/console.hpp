@@ -138,6 +138,16 @@ struct CommandGate {
 // weapons, powerups, places), the words a strict ruleset keeps scripts from acting on.
 enum class MacroKind : uint8_t { plain, team };
 
+// What the reference manual (manual.hpp) and `script help` say about a game value or a function:
+// its arguments as a script writes them ("n", "kind"; "" none) and what it answers, in a player's
+// words.
+struct ValueDoc {
+  std::string name;
+  std::string args;
+  std::string help;
+  bool team = false;  // MacroKind::team
+};
+
 // A TEAM MACRO LIMIT (console/ruleset.hpp): while `when` holds (always when empty), a command line
 // that expanded a team macro may run only the `allowed` commands; any other command or setting
 // prints its name followed by `why`. `owner` names who set it, for `ungate`.
@@ -200,8 +210,9 @@ class Console {
   // synonyms. Returns how many moved.
   int drop_layer(std::string_view layer);
   // `$name` expands to `fn()` at run time (a team message's $health), ahead of a cvar's value.
+  // `help` is what it reads, in a player's words, for the reference manual and `script help`.
   void add_macro(std::string_view name, std::function<std::string()> fn,
-                 MacroKind kind = MacroKind::plain);
+                 MacroKind kind = MacroKind::plain, std::string_view help = {});
   // Whether `$name` is a team macro (`MacroKind::team`).
   bool is_team_macro(std::string_view name) const;
   // GAME VALUES AND THE GAME'S FUNCTIONS (docs/console.md § Functions, conditions, variables and
@@ -211,11 +222,16 @@ class Console {
   // called too) runs only the limit's commands.
   using GameFn =
       std::function<bool(const std::vector<ExprValue>& args, ExprValue& out, std::string& why)>;
-  void add_game_func(std::string_view name, GameFn fn, MacroKind kind = MacroKind::plain);
+  // `args` the arguments as a script writes them ("n"), `help` what it answers (ValueDoc).
+  void add_game_func(std::string_view name, GameFn fn, MacroKind kind = MacroKind::plain,
+                     std::string_view args = {}, std::string_view help = {});
   bool has_game_func(std::string_view name) const;
   const std::map<std::string, std::function<std::string()>>& macros() const { return macros_; }
   // The game's functions' names, and whether each is of the team kind.
   std::vector<std::pair<std::string, bool>> game_funcs() const;
+  // Every game value (a `$` macro) and every game function documented, sorted by name.
+  std::vector<ValueDoc> value_docs() const;
+  std::vector<ValueDoc> game_func_docs() const;
   // TEAM MACRO LIMIT (above): a second replaces the first; `ungate(owner)` takes it away.
   void limit_team_macros(TeamMacroLimit limit);
   // The limit in force now, or null.
@@ -375,6 +391,8 @@ class Console {
   // One of the pure functions every expression may call (min, max, clamp, abs, len, lower,
   // contains, exists): no function, variable or alias may take its name.
   static bool builtin_func(std::string_view name);
+  // Those functions documented, in the order a guide lists them.
+  static std::vector<ValueDoc> builtin_func_docs();
   // `name` called with `args`: its result in `result`; false with `why` when it cannot run (none
   // of that name, too deep, a `wait` in it, a fault in its body's `return`).
   bool call_func(std::string_view name, const std::vector<std::string>& args, std::string& result,
@@ -505,8 +523,9 @@ class Console {
   std::vector<Frame> frames_;                          // the functions running, innermost last
   std::map<std::string, std::string> alias_defaults_;  // keep_alias_defaults: name to body
   std::map<std::string, std::function<std::string()>> macros_;
-  std::string width_prefix_, align_prefix_;  // set_macro_widths
-  std::set<std::string> team_macros_;        // MacroKind::team
+  std::string width_prefix_, align_prefix_;        // set_macro_widths
+  std::map<std::string, std::string> macro_help_;  // add_macro's help, by name
+  std::set<std::string> team_macros_;              // MacroKind::team
   std::optional<TeamMacroLimit> macro_limit_;
   std::optional<TriggerQuiet> trigger_quiet_;
   std::string wait_owner_, wait_why_;  // limit_waits
@@ -543,6 +562,7 @@ class Console {
   struct GameFunc {
     GameFn fn;
     bool team = false;
+    std::string args, help;
   };
   std::map<std::string, GameFunc> game_funcs_;
   bool current_team_ = false;  // the running line is held by a team macro limit

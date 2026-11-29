@@ -12,17 +12,20 @@
 //   # manual 1
 //   # program <id> <name a player reads>
 //   # game <id> <name a player reads> [| <id this game's filter shows too>...]
+//   # note <game id> <a line about the game: how to play it>
 //   <kind> <TAB> <program> <TAB> <games> <TAB> <name> <TAB> <layer> <TAB> <type> <TAB>
 //   <default> <TAB> <min> <TAB> <max> <TAB> <flags> <TAB> <target> <TAB> <overlap> <TAB> <help>
 //   <TAB> <values>
 //
-// `kind` is setting, command, flag, setting-synonym or command-synonym; `games` the pass's game
-// ids, split by commas ("" a program with no games); `layer` the console layer that registered it
-// (cvar.hpp § LAYERS: "engine", "shooter", "classic", "shell", "game:q2"); `type`, `min`, `max`
-// and `flags` a setting's as the catalog writes them (catalog.hpp); `target` a synonym's name of
-// ours, or a flag's argument ("<demo>"); `overlap` how a game's layer met the name (`same`: the
-// game's default and words for one setting; `own`: the game's own meaning) and `home` the layer
-// under it, written as "same:engine". A tab or a line break in a field is written as a space.
+// `kind` is setting, command, flag, value, function, setting-synonym or command-synonym; `games`
+// the pass's game ids, split by commas ("" a program with no games); `layer` the console layer that
+// registered it (cvar.hpp § LAYERS: "engine", "shooter", "classic", "shell", "game:q2"); `type`,
+// `min`, `max` and `flags` a setting's as the catalog writes them (catalog.hpp); `target` a
+// synonym's name of ours, or a flag's argument ("<demo>"); `overlap` how a game's layer met the
+// name (`same`: the game's default and words for one setting; `own`: the game's own meaning) and
+// `home` the layer under it, written as "same:engine". A value's or a function's `flags` is "team"
+// when it reads the player's own state (a strict ruleset's team macro limit holds it), a function's
+// `target` its arguments ("n"; "" none). A tab or a line break in a field is written as a space.
 // Created cvars (made by `set` at run time) are left out.
 //
 // ge:summary The reference manual's source: a console's settings, commands and flags as entries
@@ -51,7 +54,15 @@ struct FlagDoc {
   std::string help;
 };
 
-enum class ManualKind : uint8_t { setting, command, flag, setting_synonym, command_synonym };
+enum class ManualKind : uint8_t {
+  setting,
+  command,
+  flag,
+  value,     // a game value: `$health` in a line, `health` in an expression
+  function,  // a function an expression calls: `has_weapon(7)`
+  setting_synonym,
+  command_synonym
+};
 
 // One line of the manual's source (the format above).
 struct ManualEntry {
@@ -71,6 +82,7 @@ struct ManualEntry {
 struct ManualName {
   std::string id, name;
   std::vector<std::string> takes_in;  // a game's: the other ids its filter shows too
+  std::string note;                   // a game's: a line about it ("" none)
 };
 
 // What a program tells its console about itself for the manual (`Console::set_manual`): its id and
@@ -95,7 +107,8 @@ struct ManualSource {
 const char* kind_word(ManualKind kind);
 bool kind_named(std::string_view word, ManualKind& out);
 
-// Every live setting, synonym, command, command synonym and documented flag of `console`, for
+// Every live setting, synonym, command, command synonym, documented flag, game value and function
+// (the expressions' own and the game's) of `console`, for
 // `program` in the pass of `games` (the ids split by commas, "" none).
 std::vector<ManualEntry> describe(const Console& console, std::string_view program,
                                   std::string_view games);
