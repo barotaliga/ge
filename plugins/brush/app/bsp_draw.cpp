@@ -17,6 +17,7 @@
 #include "brush/app/bsp_fix.wgsl.hpp"
 #include "brush/app/bsp_flames.hpp"
 #include "brush/app/bsp_shadow.wgsl.hpp"
+#include "render/room_probe.hpp"
 #include "render/sky.hpp"
 #include "render/view.hpp"
 #include "water/glow.hpp"
@@ -230,6 +231,27 @@ std::vector<PointLight> portal_lights(const Scene& scene) {
   return out;
 }
 
+namespace {
+
+// Group 1 over the draw's inputs and its room probe (set_bsp_probe makes it again).
+void make_bsp_group(gpu::Device& device, BspDraw& d) {
+  d.group = r::make_group(
+      device, "bsp", d.layout,
+      {d.uniform, d.atlas.CreateView(), d.light.CreateView(), d.light_sampler, d.lights,
+       d.cubes_view, d.compare, d.orthos_view, d.rebake_rgb.CreateView(), d.rebake_dir.CreateView(),
+       d.frames, d.movers, d.surface.CreateView(), d.rebake_bounce.CreateView(),
+       d.cover.CreateView(), d.grid, d.caster_cubes_view, d.sky_box.CreateView(), d.probe_view});
+}
+
+}  // namespace
+
+void set_bsp_probe(gpu::Device& device, BspDraw& d, const wgpu::TextureView* cube) {
+  const wgpu::TextureView& v = cube != nullptr ? *cube : d.probe_blank_view;
+  if (v.Get() == d.probe_view.Get()) return;
+  d.probe_view = v;
+  make_bsp_group(device, d);
+}
+
 void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, const Scene& scene,
                 const wgpu::BindGroupLayout& frame) {
   d.scene = &scene;
@@ -407,14 +429,11 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
       {Slot::uniform, Slot::texture, Slot::texture, Slot::sampler, Slot::storage_read,
        Slot::depth_array, Slot::compare, Slot::depth_array, Slot::texture, Slot::texture,
        Slot::storage_read, Slot::storage_read, Slot::texture, Slot::texture, Slot::texture,
-       Slot::storage_read, Slot::depth_array, Slot::texture},
+       Slot::storage_read, Slot::depth_array, Slot::texture, Slot::cube},
       both);
-  d.group = r::make_group(
-      device, "bsp", d.layout,
-      {d.uniform, d.atlas.CreateView(), d.light.CreateView(), d.light_sampler, d.lights,
-       d.cubes_view, d.compare, d.orthos_view, d.rebake_rgb.CreateView(), d.rebake_dir.CreateView(),
-       d.frames, d.movers, d.surface.CreateView(), d.rebake_bounce.CreateView(),
-       d.cover.CreateView(), d.grid, d.caster_cubes_view, d.sky_box.CreateView()});
+  d.probe_blank = r::make_blank_cube(device, "bsp.probe.blank", d.probe_blank_view);
+  d.probe_view = d.probe_blank_view;
+  make_bsp_group(device, d);
   d.fix_layout = r::make_layout(device, "bsp.sky", {Slot::texture, Slot::uniform},
                                 wgpu::ShaderStage::Fragment);
   d.shadow_layout = r::make_layout(device, "bsp.shadows", {Slot::storage_read}, both);
