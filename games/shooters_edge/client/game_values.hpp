@@ -8,7 +8,8 @@
 //   `armor_type` (0 none, 1 green, 2 yellow, 3 red), `weapon_num` (1..8; Quake II's key, 1..11),
 //   `dead` (1 or 0), `frags`, `players` and `rank` (the frag board's), `quad`, `pent`, `ring`,
 //   `suit` (seconds left; Quake II's `invuln` and `enviro` are its own two of them), `map`, `game`
-//   (`q1`, `qw` or `q2`), `rebreather` and `silencer` (Quake II's timer), `connected` (a server joined or a recording watched), `death_location`.
+//   (`q1`, `qw` or `q2`), `rebreather` and `silencer` (Quake II's timer), `connected` (a server
+//   joined or a recording watched), `death_location`.
 // - **The match**: `mode` (`sp`, `coop`, `dm`, `team`: the server's settings), `team` (the
 //   player's, "" with teamplay off), `team_size` (its players; 1 in a local game), `time_left`
 //   (seconds of the time limit left, 0 with none), `warmup` (1 while the server stands by or
