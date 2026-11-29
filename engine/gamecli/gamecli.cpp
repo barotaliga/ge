@@ -55,6 +55,10 @@ constexpr Command kEngine[] = {
      "default; "
      "--write: in place)",
      "settings format --pretty --write", "engine", cmd_settings_format},
+    {"script help", "[<topic>]",
+     "how the console language configs are written in works: the guide, then the live lists "
+     "(topics: language, commands, values, functions, rulesets; --json: every topic's rows)",
+     "script help functions --json", "engine", cmd_script_help},
     {"server check", "[<file>]",
      "a server cfg's mistakes, as settings check finds them (server.cfg when no file is named)",
      "server check", "engine", cmd_server_check},

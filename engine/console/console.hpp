@@ -54,6 +54,7 @@
 
 #include "console/binds.hpp"
 #include "console/cvar.hpp"
+#include "console/expr.hpp"
 #include "console/manual.hpp"
 
 namespace ge::console {
@@ -203,6 +204,18 @@ class Console {
                  MacroKind kind = MacroKind::plain);
   // Whether `$name` is a team macro (`MacroKind::team`).
   bool is_team_macro(std::string_view name) const;
+  // GAME VALUES AND THE GAME'S FUNCTIONS (docs/console.md § Functions, conditions, variables and
+  // game values): a macro is a game value, `$health` in a line and `health` in an expression. A
+  // game's function answers `name(args)` in an expression. Either of the team kind is what a
+  // ruleset's team macro limit holds: a line that read one (inside a function or a condition it
+  // called too) runs only the limit's commands.
+  using GameFn =
+      std::function<bool(const std::vector<ExprValue>& args, ExprValue& out, std::string& why)>;
+  void add_game_func(std::string_view name, GameFn fn, MacroKind kind = MacroKind::plain);
+  bool has_game_func(std::string_view name) const;
+  const std::map<std::string, std::function<std::string()>>& macros() const { return macros_; }
+  // The game's functions' names, and whether each is of the team kind.
+  std::vector<std::pair<std::string, bool>> game_funcs() const;
   // TEAM MACRO LIMIT (above): a second replaces the first; `ungate(owner)` takes it away.
   void limit_team_macros(TeamMacroLimit limit);
   // The limit in force now, or null.
@@ -230,6 +243,10 @@ class Console {
   void keep(std::shared_ptr<void> block) { kept_.push_back(std::move(block)); }
   // `+name` and `-name`; the button stays at its address.
   Button& add_button(std::string_view name, std::string_view help);
+  // The button `name` (`attack` for +attack), or null.
+  const Button* button(std::string_view name) const;
+  // Whether the key `name` is down now, as `key` was told.
+  bool key_down(std::string_view name) const;
 
   // THE BUFFER.
   void append(std::string_view text, Source source = Source::local, const Origin& where = {});
@@ -337,6 +354,47 @@ class Console {
   void keep_alias_defaults();
   int drop_default_aliases();
 
+  // FUNCTIONS, CONDITIONS AND VARIABLES (funcs.cpp, docs/console.md § Functions, conditions and
+  // variables). A function is a body of commands with named parameters, run at once when called
+  // (as a command, or as `name(args)` in an expression) with a frame of its own variables, and
+  // answering what its `return` gives ("" without one). A function never waits: a call ends in
+  // the frame it is made in. A condition is a function of no parameters whose body is one
+  // expression. A variable is a value a script keeps: in a function, that call's own; outside
+  // one, the session's. Variables are never cvars, never listed by cvarlist and never saved.
+  struct Func {
+    std::vector<std::string> params;
+    std::string body;   // the commands, or a condition's expression
+    bool cond = false;  // `cond`: the body is one expression
+    Origin where;       // where it was defined
+  };
+  const std::map<std::string, Func>& funcs() const { return funcs_; }
+  // `name` defined (replacing one of that name); false with `why` when the name is taken by a
+  // command, a cvar or an alias.
+  bool define_func(std::string_view name, Func f, std::string& why);
+  bool remove_func(std::string_view name);
+  // One of the pure functions every expression may call (min, max, clamp, abs, len, lower,
+  // contains, exists): no function, variable or alias may take its name.
+  static bool builtin_func(std::string_view name);
+  // `name` called with `args`: its result in `result`; false with `why` when it cannot run (none
+  // of that name, too deep, a `wait` in it, a fault in its body's `return`).
+  bool call_func(std::string_view name, const std::vector<std::string>& args, std::string& result,
+                 std::string& why);
+  // `text` evaluated as an expression (expr.hpp) where a bare word is a variable or a condition,
+  // `name(...)` calls a function and `%name` reads a variable or a cvar.
+  bool eval(std::string_view text, ExprValue& out, std::string& why);
+  // The variable `name` as a script sees it here (the call's own, then the session's); null when
+  // there is none.
+  const std::string* var(std::string_view name) const;
+  // `name` set where the running script is: in the call's frame inside a function, else the
+  // session's. False with `why` when the name belongs to a command, cvar, macro or function.
+  bool set_var(std::string_view name, std::string_view value, std::string& why);
+  bool remove_var(std::string_view name);
+  const std::map<std::string, std::string>& session_vars() const { return vars_; }
+  // Inside a function: its own variables; null outside one.
+  const std::map<std::string, std::string>* call_vars() const;
+  // `return`: the running function's result, and the rest of its body left; false outside one.
+  bool set_return(std::string value);
+
   // `wait`: the running `run` stops after this command.
   void wait() { waiting_ = true; }
   // The host's clock in seconds (a window's wall time). Until one is set, `sleep` waits one frame.
@@ -411,6 +469,7 @@ class Console {
   void open_step(const Entry& e);  // UNDO: its step noting, the one before closed
   void close_step();
   friend void register_undo_commands(Console&);
+  friend void register_func_commands(Console&);
   void dispatch(Entry& e);
   // A command or an alias of that (lower-case) name.
   bool known_name(const std::string& name) const;
@@ -436,6 +495,14 @@ class Console {
   std::map<std::string, CommandSynonym> command_synonyms_;
   ManualInfo manual_;
   std::map<std::string, Alias> aliases_;
+  std::map<std::string, Func> funcs_;
+  std::map<std::string, std::string> vars_;  // the session's variables
+  struct Frame {
+    std::map<std::string, std::string> vars;
+    std::string result;
+    bool returned = false;
+  };
+  std::vector<Frame> frames_;                          // the functions running, innermost last
   std::map<std::string, std::string> alias_defaults_;  // keep_alias_defaults: name to body
   std::map<std::string, std::function<std::string()>> macros_;
   std::string width_prefix_, align_prefix_;  // set_macro_widths
@@ -445,6 +512,7 @@ class Console {
   std::string wait_owner_, wait_why_;  // limit_waits
   std::map<std::string, std::unique_ptr<Button>> buttons_;
   std::map<std::string, std::string> held_;  // key → the + command it went down with
+  std::set<std::string> keys_down_;          // every key down now (`key_down`)
   std::vector<Trigger> triggers_;
   std::string trigger_match_;  // $triggermatch: the line the last trigger fired on
   std::vector<std::shared_ptr<void>> kept_;
@@ -471,7 +539,13 @@ class Console {
   std::function<double()> clock_;  // set_clock: the host's clock, when it has one
   double wake_s_ = 0;              // a `sleep` holds the buffer until the host's time reaches it
   mutable bool expanded_team_ = false;  // the last expansion used a team macro
-  bool current_team_ = false;           // the running line is held by a team macro limit
+  mutable uint64_t team_reads_ = 0;     // team values read, ever: a call's own reads carried out
+  struct GameFunc {
+    GameFn fn;
+    bool team = false;
+  };
+  std::map<std::string, GameFunc> game_funcs_;
+  bool current_team_ = false;  // the running line is held by a team macro limit
   // UNDO: the steps kept each way, the one noting now, the last step's number and the running
   // command's.
   std::deque<UndoStep> undo_, redo_;
@@ -500,5 +574,11 @@ void register_bind_commands(Console& c);     // console_binds.cpp
 void register_pattern_commands(Console& c);  // console_patterns.cpp
 void register_more_commands(Console& c);     // console_more.cpp
 void register_undo_commands(Console& c);     // undo.cpp
+void register_func_commands(Console& c);     // funcs.cpp
+
+// The branch an `if` command (`command`, its first word `if`) takes now, its condition tested as
+// `if` tests it; false, the fault printed, when it cannot be tested (script.cpp). A bind whose
+// command is an `if` (`bindif`) chooses so on the press.
+bool if_branch(Console& c, std::string_view command, std::string& branch);
 
 }  // namespace ge::console

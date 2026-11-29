@@ -149,6 +149,9 @@ void q2_party_packets(Q2Party& p, const sv::RulesRunner& rules, int msec,
       helpers[static_cast<size_t>(i)] = m->work ? &m->work->way : nullptr;
     }
   sb::party_round(p.round, p.nav.get(), s, bot, helpers);
+  const size_t first = out.size();
+  p.lift_members.clear();
+  p.lift_ents.clear();
   for (int i = 1; i < sh::kMaxClients; i++) {
     if (!p.mates[static_cast<size_t>(i)] || !s.clients[i].active) continue;
     Q2Mate& m = *p.mates[static_cast<size_t>(i)];
@@ -177,6 +180,18 @@ void q2_party_packets(Q2Party& p, const sv::RulesRunner& rules, int msec,
     pk.sequence = ++m.sequence;
     for (int k = 0; k < 3; k++) pk.cmds[k] = m.cmds[k];
     out.push_back(pk);
+    p.lift_members.push_back(&m.fighter);
+    p.lift_ents.push_back(i + 1);
+  }
+  // Two or more companions bound for one lift take it in turns: the others hold back where they
+  // stand until it has carried the one nearest (party.hpp).
+  if (p.lift_members.size() < 2 || p.nav == nullptr) return;
+  sb::party_lift_turns(p.lift_members, p.lift_ents, *p.nav, s, p.lift_hold);
+  for (size_t k = 0; k < p.lift_hold.size(); k++) {
+    if (!p.lift_hold[k]) continue;
+    Q2Mate& m = *p.mates[static_cast<size_t>(p.lift_ents[k] - 1)];
+    sb::party_hold_back(m.cmds[2]);
+    out[first + k].cmds[2] = m.cmds[2];
   }
 }
 

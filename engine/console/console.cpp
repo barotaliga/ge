@@ -34,6 +34,7 @@ Console::Console(bool is_server) : cvars_(is_server) {
   register_more_commands(*this);
   register_bind_commands(*this);
   register_undo_commands(*this);
+  register_func_commands(*this);
 }
 
 Console::~Console() = default;
@@ -56,6 +57,21 @@ void Console::add_macro(std::string_view name, std::function<std::string()> fn, 
   else
     team_macros_.erase(key);
   macros_[std::move(key)] = std::move(fn);
+}
+
+void Console::add_game_func(std::string_view name, GameFn fn, MacroKind kind) {
+  game_funcs_[lower(name)] = {std::move(fn), kind == MacroKind::team};
+}
+
+bool Console::has_game_func(std::string_view name) const {
+  return game_funcs_.count(lower(name)) != 0;
+}
+
+std::vector<std::pair<std::string, bool>> Console::game_funcs() const {
+  std::vector<std::pair<std::string, bool>> out;
+  out.reserve(game_funcs_.size());
+  for (const auto& [n, f] : game_funcs_) out.emplace_back(n, f.team);
+  return out;
 }
 
 bool Console::is_team_macro(std::string_view name) const {
@@ -90,6 +106,16 @@ std::vector<std::string> Console::macro_names() const {
   out.reserve(macros_.size());
   for (const auto& [name, fn] : macros_) out.push_back(name);
   return out;
+}
+
+const Button* Console::button(std::string_view name) const {
+  const auto it = buttons_.find(lower(name));
+  return it == buttons_.end() ? nullptr : it->second.get();
+}
+
+bool Console::key_down(std::string_view name) const {
+  std::string k;
+  return normalize_key(name, k) && keys_down_.count(k) != 0;
 }
 
 Button& Console::add_button(std::string_view name, std::string_view help) {
@@ -284,9 +310,16 @@ std::string Console::expand_text(std::string_view text) const {
   return expand(text, [this](std::string_view name, std::string& out) {
     const std::string key = lower(name);
     const auto m = macros_.find(key);
+    if (const std::string* v = var(key); v != nullptr) {  // a script's variable
+      out = *v;
+      return true;
+    }
     if (m != macros_.end()) {
       out = m->second();
-      if (team_macros_.count(key) != 0) expanded_team_ = true;
+      if (team_macros_.count(key) != 0) {
+        expanded_team_ = true;
+        ++team_reads_;
+      }
     } else if (const Cvar* c = cvars_.find(key); c != nullptr) {
       out = c->value;
     } else {
@@ -424,6 +457,15 @@ void Console::dispatch(Entry& e) {
       // The body runs before what followed the call, one level deeper.
       const std::string body = substitute_args(al->second.body, args.words);
       queue_front(body, e.source, e.where, e.depth + 1, name, false);
+    }
+  } else if (funcs_.count(name) != 0) {
+    if (e.source == Source::server) {
+      quiet_error("the server may not run the function '" + name + "'",
+                  "nothing to do: a server's stuffed text runs no player function");
+    } else {
+      std::string result, why;
+      const std::vector<std::string> given(args.words.begin() + 1, args.words.end());
+      if (!call_func(name, given, result, why)) error(why, "check the function " + name);
     }
   } else if (Cvar* c = cvars_.find(name)) {
     if (args.size() == 1) {
@@ -595,7 +637,7 @@ std::string game_file(std::string_view file, std::string_view scope) {
 
 bool Console::known_name(const std::string& name) const {
   return commands_.count(name) != 0 || aliases_.count(name) != 0 ||
-         command_synonyms_.count(name) != 0;
+         command_synonyms_.count(name) != 0 || funcs_.count(name) != 0;
 }
 
 void Console::add_command_synonym(std::string_view name, std::string_view target) {
@@ -710,6 +752,10 @@ void Console::quiet_error(std::string_view what, std::string_view next) {
 void Console::key(std::string_view name, bool down, BindMode mode) {
   std::string k;
   if (!normalize_key(name, k)) return;
+  if (down)
+    keys_down_.insert(k);
+  else
+    keys_down_.erase(k);
   if (!down) {
     const auto it = held_.find(k);
     if (it == held_.end()) return;
@@ -726,6 +772,27 @@ void Console::key(std::string_view name, bool down, BindMode mode) {
       cmd = binds_.get(mode, k.substr(plus + 1));
   }
   if (cmd.empty()) return;
+  // A bind that is an `if` (`bindif`) takes its branch now, so a `+` branch is released as the
+  // press took it, whatever the condition says by then.
+  if (const std::vector<std::string> head = tokenize(cmd);
+      !head.empty() && lower(head[0]) == "if") {
+    if (held_.count(k) != 0) return;  // a repeat of a held key
+    std::string branch;
+    const uint64_t reads = team_reads_;
+    if (!if_branch(*this, cmd, branch) || branch.empty()) return;
+    cmd = std::move(branch);
+    if (team_reads_ != reads && team_macro_limit() != nullptr) {
+      // The press read a team value: what it runs is held to the ruleset's limit.
+      const size_t before = buffer_.size();
+      append(cmd[0] == '+' ? cmd + " " + k : cmd);
+      for (size_t i = before; i < buffer_.size(); ++i) buffer_[i].team = true;
+      if (cmd[0] == '+') {
+        const std::vector<std::string> w = tokenize(cmd);
+        held_[k] = w.empty() ? cmd : w[0];
+      }
+      return;
+    }
+  }
   if (cmd[0] == '+') {
     if (held_.count(k) != 0) return;  // a repeat of a held key
     const std::vector<std::string> w = tokenize(cmd);
@@ -746,6 +813,7 @@ std::vector<std::string> Console::complete(std::string_view prefix) const {
   };
   for (const auto& [n, c] : commands_) take(n);
   for (const auto& [n, a] : aliases_) take(n);
+  for (const auto& [n, f] : funcs_) take(n);
   for (const Cvar* c : cvars_.sorted()) take(c->name);
   std::sort(out.begin(), out.end());
   out.erase(std::unique(out.begin(), out.end()), out.end());
