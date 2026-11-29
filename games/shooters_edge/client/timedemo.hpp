@@ -247,6 +247,10 @@ bool bench_end_report(ge::console::Console& c, const Timedemo& bench, const std:
 // clock (demo_lerp.hpp), else the last frame as read.
 const DemoState& demo_drawn(Timedemo& t);
 
+// The word before a demo's console line, named for what asked: the title's own run
+// (`menu_attract`), `playdemo` or `timedemo`.
+std::string demo_asked_by(bool for_attract, bool play);
+
 // `name` found and opened by the game's adapter (game_adapter.hpp); the run begins at the next
 // step.
 bool timedemo_start(const SearchPath& files, const std::string& name, Timedemo& t,

@@ -297,6 +297,10 @@ TEST(the_search_path_finds_a_demo_with_or_without_its_extension) {
   cl::Timedemo none;
   CHECK(!cl::timedemo_start(files, "demo9", none, error));
   CHECK(error.find("demo9") != std::string::npos);
+  // The line is named for what asked: a playdemo that finds nothing says playdemo.
+  CHECK(cl::demo_asked_by(false, true) == "playdemo: ");
+  CHECK(cl::demo_asked_by(false, false) == "timedemo: ");
+  CHECK(cl::demo_asked_by(true, true) == "menu_attract: ");
 
   // A file's path is read from disk and reported as that path.
   const std::string path = (std::filesystem::temp_directory_path() / "se_demo_test.dem").string();

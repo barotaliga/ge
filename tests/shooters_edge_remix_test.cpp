@@ -492,6 +492,13 @@ TEST(cr_models_names_the_figure_every_player_is_drawn_as) {
   r.undress();
   CHECK(!r.wearing() && cl::worn_line(r).ends_with("the players are the game's own and move as "
                                                    "its own."));
+  // The console hears of a change, never of the game's own things at the window's first open.
+  std::string said;
+  CHECK(cl::worn_news(r, said).empty() && said.empty());
+  CHECK(cl::remix_dress(r, s, "q2") && cl::worn_news(r, said) == cl::worn_line(r));
+  CHECK(cl::worn_news(r, said).empty());  // told once
+  r.undress();
+  CHECK(cl::worn_news(r, said).find("the players are the game's own") != std::string::npos);
 }
 
 // `cr_sounds`: each multiplayer sound is heard as the chosen game's by its row, a sound that
