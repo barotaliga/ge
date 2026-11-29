@@ -439,7 +439,7 @@ a bare `rockets` is `$rockets`).
 | Group | Built | Next |
 | --- | --- | --- |
 | The player | `health`, `armor`, `armor_type` (0 none, 1 green, 2 yellow, 3 red), `weapon`, `weapon_num`, `ammo` (the weapon in hand's), `dead`, `speed`, `in_air`, `crouched` (Quake II) | `spectator` |
-| Where | `location`, `death_location`, `water_level` (0 to 3), `in_water`, `in_slime`, `in_lava` | the liquid in QuakeWorld online and in recordings of Quake |
+| Where | `location`, `death_location`, `water_level` (0 to 3), `in_water`, `in_slime`, `in_lava` (in QuakeWorld online and in recordings of Quake, read off the level at the player's feet, waist and eyes) | |
 | Powerups | seconds left: `quad`, `pent`, `ring`, `suit`; Quake II's `invuln` and `enviro` | Quake II's `silencer`, `rebreather` |
 | The match | `map`, `game` (q1, qw, q2), `frags`, `players`, `rank`, `connected`, `mode` (sp, coop, dm, team), `team`, `team_size`, `time_left`, `warmup`, `demo` | |
 | The client | `time` (the clock, as ever) | `ping`, `fps` (today `$cl_ping`, `$cl_fps`) |

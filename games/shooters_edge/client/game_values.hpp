@@ -15,7 +15,8 @@
 //   counts down) and `demo` (1 while a recording is played).
 // - **The body** (hud::Status's, where the client is told it: a local game in every game, Quake
 //   II's stream, QuakeWorld's speed; else 0): `speed` (along the ground, units a second),
-//   `in_air`, `crouched` (Quake II), `water_level` (0 to 3), `in_water`, `in_slime`, `in_lava`.
+//   `in_air`, `crouched` (Quake II), `water_level` (0 to 3), `in_water`, `in_slime`, `in_lava`
+//   (where a stream does not say the liquid, read off the level: timedemo.hpp's `demo_liquid`).
 // - **Functions**: `has_weapon(n)` and `can_fire(n)` (carried, and with the ammunition for one
 //   shot) by the weapon's number key, `ammo(kind)` (`'shells'`, `'nails'`, `'rockets'`, `'cells'`,
 //   quoted: a bare `rockets` is the value `$rockets`),

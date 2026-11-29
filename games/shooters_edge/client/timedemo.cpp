@@ -658,4 +658,26 @@ bool bench_end_report(ge::console::Console& c, const Timedemo& bench, const std:
   return true;
 }
 
+void demo_liquid(hud::Status& h, const DemoState& s, const ge::shooter::Hull& world) {
+  if (s.protocol == 34 || world.nodes == nullptr) return;  // Quake II's frame says it
+  // The feet, the waist and the eyes of a player's box (-24 to 32 under a 22-unit eye).
+  constexpr float kFeet = -24 + 1, kWaist = (-24 + 32) * 0.5f;
+  ge::shooter::Vec3f at = s.eye;
+  const float origin_z = s.eye.z - s.view_height;
+  const auto liquid = [&](float z) {
+    at.z = z;
+    const int c = ge::shooter::point_contents(world, at);
+    return c <= ge::shooter::kContentsWater && c >= ge::shooter::kContentsLava ? c : 0;
+  };
+  const int feet = liquid(origin_z + kFeet);
+  h.water_level = 0;
+  h.liquid = 0;
+  if (feet == 0) return;
+  h.liquid = static_cast<uint8_t>(ge::shooter::kContentsWater - feet + 1);  // -3 1, -4 2, -5 3
+  h.water_level = 1;
+  if (liquid(origin_z + kWaist) == 0) return;
+  h.water_level = 2;
+  if (liquid(s.eye.z) != 0) h.water_level = 3;
+}
+
 }  // namespace shooters_edge::client
