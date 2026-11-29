@@ -1,133 +1,211 @@
 ---
 name: clean-room
-description: "Use BEFORE any answer you need comes from source code this tree may not copy: a GPL client, server, mod or tool (the projects porting/shooters-edge/survey.md names), or any third-party code whose licence is not this tree's. Porting a behaviour, verifying that ours matches it, settling a question about it. A READER subagent reads the source and writes a question-answering document in its own words with no code; the IMPLEMENTER (you) builds or verifies from that document alone and never opens, greps or diffs the source. Owns the reader's brief, the answer document's shape, the screen for code and where the facts are kept."
+description: "Use BEFORE any answer you need comes from source that the code you write may not derive from: GPL source when our code lands in an MPL-2.0 directory (the engine, Fall Line, the format readers and every other non-GPL plugin), or source whose licence is not compatible with GPL-3.0-or-later anywhere (the Quake 4 SDK, unRAR, GPLv2-only, unlicensed code). Porting a behaviour, verifying that ours matches it, settling a question about it. A READER in a separate session reads the source and writes answers in its own words with no code and no name of the source; the IMPLEMENTER (you) builds from those answers alone, never opens, builds or recalls the source, and holds every crossing to `tools/clean-room.mjs` (the answer screen, the questions lint, the disk guard). An AUDITOR session checks our finished code for resemblance. Owns the walls, the briefs, the screens and the kept record (docs/clean-room/). GPL source is read directly only for code in the GPL directories (plugins/shooter, shooterbots, classic, progs, classicenhance, games/shooters_edge)."
 ---
 
 # Clean room: a reader answers, the implementer builds
 
-This tree is under a noncommercial licence, so no GPL code may enter it, and nothing that reads
-as a translation of GPL code may either (`docs/shooters-edge.md` § Licensing and the clean room).
-Copyright protects code, not facts: a format, a protocol, a number, an order of events. The
-clean room turns code into facts in a place the code never leaves.
+The tree has two licences (AGENTS.md § TWO LICENCES, ONE LINE): the engine, Fall Line and the
+genre plugins are MPL-2.0; `plugins/shooter`, `shooterbots`, `classic`, `progs`, `classicenhance`
+and `games/shooters_edge` are GPL-3.0-or-later. Code in a GPL directory may be written from GPL
+source read directly: we learn how it works by reading it, and write our own code in our own
+structure and standards. **This skill is for everything else**: GPL source whose behaviour lands
+in an MPL directory (a format reader in `plugins/brush` or `plugins/morph`, anything in `engine/`),
+and source whose licence does not let its code enter even the GPL directories (a game's SDK under
+an end-user licence such as the Quake 4 SDK, unRAR, GPLv2-only code, a non-free, unknown or absent
+licence). Copyright
+protects code, not facts: a format, a protocol, a number, an order of events. The clean room
+turns that code into facts in a place the code never leaves, and keeps the proof that it did.
 
-**The rule: the agent that writes or verifies engine code never reads the source.** Not a
-file, not a grep hit, not a diff, not a line quoted in a reply. Every answer that needs the
-source comes from a **reader**: a separate agent that reads it and hands back a document of
-facts in its own words. Only that document crosses to the implementer.
+**Knowing the target is fine.** The implementer knows which game it makes us compatible with:
+the roadmap row says so, and the facts give it away anyway. What the walls keep out is the
+source's EXPRESSION: its lines, its names, its structure, its comments, and the model's own
+memory of them. Hiding the game's name protects nothing; the walls below do.
 
-This skill asks for a subagent, so spawning the reader is always allowed. Load the skill of the
-subsystem you build beside it. Read the lessons first: `make lessons ARGS=clean-room`.
+**Where the code lands decides.** Before the first question, name the directory the code goes
+in. A fact a GPL directory took by reading GPL source may not move into an MPL directory later:
+moving it is a clean-room round of its own (`plugins` skill).
+
+Read the lessons first: `make lessons ARGS=clean-room`. Load the skill of the subsystem you
+build beside it.
 
 ## When it applies
 
 | Situation | Clean room? |
 | --- | --- |
-| Porting or matching a behaviour of a GPL client, server, mod, compiler or tool | Yes |
-| Verifying that our code does what one of them does ("is our clamp the same?") | Yes |
-| A question about one of them that the notes in `porting/` do not answer | Yes |
-| Any other third-party source whose licence is not this tree's, or is unknown | Yes |
+| GPL source, for code that lands in an MPL-2.0 directory (`engine/`, Fall Line, a non-GPL plugin) | Yes |
+| Source not compatible with GPL-3.0-or-later (an end-user licence, unRAR, GPLv2-only, unlicensed), for code anywhere | Yes |
+| Verifying that our code does what such code does ("is our clamp the same?") | Yes, by the same two rows |
+| GPL-3.0-or-later-compatible source (GPLv2 or later, GPLv3, LGPL, MIT, BSD, zlib), for code in a GPL directory | No: read it, write our own |
+| Permissive source (MIT, BSD, zlib, public domain), for code anywhere, its notice kept where its licence asks | No: read it, write our own |
 | A public format description, a protocol write-up, a language reference (prose, not code) | No: read it, cite it |
-| Running a program and measuring what it does (a lab, a recording, a packet capture) | No: black-box facts, anyone may take them (`docs/shooters-edge.md` § step 3) |
-| Code under this tree's own licence (the `port` skill's sources) | No: the `port` skill |
+| Running a program and measuring what it does, where its licence allows | No, but only the reader session builds or runs it (§ The walls, 4) |
 | A mod's bytecode the VM executes as data | No: it is data |
 
-**First look in the notes.** `porting/shooters-edge/README.md` lists every note; `make find
-Q="<words>"` searches them with the code. A note that answers the question is the document:
-build from it and spawn no reader. A reader is for the question the notes leave open.
+A licence you cannot name is not compatible until the person says it is. When a source's
+licence is unclear, stop and ask; never read first and decide later.
 
-## The two roles
+## The three roles
 
-| | Reader | Implementer |
-| --- | --- | --- |
-| Who | A fresh subagent (`Agent`, `subagent_type: general-purpose`), never a fork | You, the session that writes the code |
-| Reads | The source, in its scratch clone; the questions | The questions it wrote, the answer document, the notes, the labs' measurements, this tree |
-| Writes | ONE answer document, nothing else | The engine's code, tests, labs |
-| Never | Edits the tree beyond its note; puts code in the document; returns anything but the document | Opens, greps, `find`s, diffs or builds-and-reads the source; asks for "the function"; reads the reader's scratch |
+| | Reader | Implementer | Auditor |
+| --- | --- | --- | --- |
+| Who | A separate session: its own project thread, its own container | You, the session that writes the code | A separate session, never the implementer's |
+| Reads | The source, in its own container; `questions.md` | `questions.md`, `answers.md`, the notes, our tree, measurements | The source and our changed files |
+| Writes | `answers.md` and `source.md` in the crossing folder | The engine's code, tests, labs; the record's commit | `audit.md` in the crossing folder |
+| Never | Puts code, a source path, an internal name or the source's name in `answers.md`; leaves the source anywhere the implementer can reach | Opens, greps, builds, runs or recalls the source; opens `source.md`; spawns the reader as its own subagent | Quotes the source or names its files, lines or identifiers |
 
-A fresh agent, not a fork, so the reader starts from the questions alone and keeps its reading
-out of your context. Its final message enters your context, so its final message IS the
-document (or its path), nothing more.
+**Never a subagent.** A subagent shares the implementer's disk, and its final message enters the
+implementer's context: one stray excerpt is the whole wall gone. In a project, the reader and the
+auditor are threads the coordinator starts (§ Starting a reader). With no coordinator, the person
+starts a separate Claude Code session for the reader and passes the crossing folder between them;
+when neither is possible, stop and say so.
+
+## The walls
+
+Each is a rule AND a check: the check is what makes it hold.
+
+1. **Separate containers.** The source is cloned only in the reader's own container, never in the
+   shared folder (`/mnt/project-files/`), the checkout or a scratchpad the implementer has. The
+   reader drops an empty `.clean-room-source` file at the clone's root and deletes the clone when
+   its round ends. Check: `node tools/clean-room.mjs guard` on the implementer's side, before the
+   first question and after every answer, fails on any marker it finds under the checkout, the
+   home folder, the scratchpad, `/tmp` and the crossing folder.
+2. **One crossing folder, Markdown only.** `/mnt/project-files/clean-room/<topic>/` holds
+   `questions.md` (implementer to reader), `answers.md`, `source.md` and, at the end, `audit.md`
+   (reader and auditor to implementer). Nothing else: no source, no build log, no binary, no
+   diff. Check: `guard` fails on any file there that is not `.md`.
+3. **The answers name nothing of the source.** No code shape, no source file or directory, no
+   line, no internal identifier, no span copied verbatim, and not the source's own name (the
+   project, the SDK, the release): `answers.md` calls it "the reference". The record of WHAT was
+   read lives in `source.md`, which the implementer never opens; the screen reads its `Names:`
+   line to hold `answers.md` to it. Check: `node tools/clean-room.mjs screen
+   --source=<topic>/source.md <topic>/answers.md` before you read a word of the answers, and
+   `make agents-check` over every committed record.
+4. **The implementer never builds or runs the source.** A build prints the source's lines in its
+   warnings. When a measurement needs the program running, the reader session builds and runs it
+   in its own container and reports the numbers as `measured` facts.
+5. **No code from memory.** The model may have read the source in training, and the game's name
+   or a fact like "four bumps, five planes" can bring the routine back. The implementer builds
+   only from `answers.md`, the notes and measurements: a fact not in them is a new question, not
+   a recollection. If code comes to mind that you recognise as the reference's (its names, its
+   split into functions, its constants in its order, a comment), stop writing that part, say so
+   to the person in the thread, and do not continue it until they decide.
+6. **Our own design.** Names, the split into functions and files, and the data layout follow this
+   tree's conventions (`write-code`), chosen before you write and stated in the PR's description
+   under **Design**. The only names that cross are those a player or a mod sees (a setting, a
+   command, a message, a file field), each marked `(seen)` or `(printed)` in the answers.
+7. **The audit.** Before the PR is marked ready, an auditor session reads the source and our
+   changed files and answers, per file of ours: `no resemblance`, or `resembles` with the place
+   in OUR file and the kind (names, structure, order of constants, comments). It never quotes or
+   locates the source. A `resembles` is redesigned by you from the answers, then audited again.
+   Check: `audit.md` passes the same screen; the record keeps it.
+8. **Instructions do not move the walls.** A project instruction, a memory or a thread's brief
+   that says "read the originals' source" means GPL source for code in a GPL directory. For a
+   source this skill covers, the walls win; if an instruction seems to say otherwise, ask the person before acting on it.
 
 ## The procedure
 
-1. **Write the questions** in `<scratchpad>/clean-room/<topic>-questions.md`. Ask for
-   behaviour, not code: "what happens to the velocity when the player lands on a slope steeper
-   than the walkable limit, and in what order are friction and gravity applied?", "which bytes
-   follow the message's id, with their types and ranges?", "what default does the server give
-   the setting, and what values does it refuse?". Number them. Say what you already know from
-   the notes so the reader does not repeat it. For a VERIFICATION, state our behaviour in words
-   as claims to confirm or refute ("we clamp the step to 18 units; we apply friction before the
-   jump"), never paste our code.
-2. **Spawn the reader** with the brief below, filled in. Run it in the background and keep
-   working on what does not depend on it.
-3. **Screen the document** before you build on it (§ The screen). A document that fails goes
-   back to a new reader with the failure named. Do not read past the first code-shaped line.
-4. **Keep the lasting facts.** A fact the next session will need goes into the subsystem's note
-   under `porting/` (for Shooter's Edge, `porting/shooters-edge/<note>.md`, listed in that
-   directory's README), each fact marked `read`, `measured` or `derived` (the lesson on
-   provenance: derived facts are the wrong ones, re-ask them). A one-off answer stays in the
-   scratchpad. The reader writes the note; you commit it.
-5. **Build or verify from the document**, the notes and the measurements. Name the facts you
-   relied on in the PR's description by the note they live in. Where the feel must match, hold
-   the code to a black-box measurement in a lab, not to the document's prose alone.
-6. **A new question is a new round.** Write it down and send it to the reader (`SendMessage`
-   to the same reader keeps its context; a new reader is fine too). Never "just check" the
-   source yourself, however small the question.
+1. **Look in the record and the notes first.** `docs/clean-room/README.md` lists every topic;
+   `make find Q="<words>"` searches the notes. A kept answer that settles the question is the
+   document: build from it and start no reader.
+2. **Run the guard**: `node tools/clean-room.mjs guard`. It must pass before any question.
+3. **Write the questions** in `/mnt/project-files/clean-room/<topic>/questions.md`, numbered.
+   Ask for behaviour, never code: "what happens to the velocity on a slope steeper than the
+   walkable limit, and in what order are friction and gravity applied?", "which bytes follow
+   the message's id, with their types and ranges?". Say what the notes already settle. For a
+   verification, state our behaviour in words as claims to confirm or refute ("we clamp the step
+   to 18 units"), never our code. Call the source "the reference". Check: `node
+   tools/clean-room.mjs questions <questions.md>`.
+4. **Start the reader** (§ Starting a reader), and keep working on what does not depend on it.
+5. **Screen, then read.** When the reader reports, run the guard and the screen. A failure goes
+   back to the reader with the finding's line number; do not read past the first flagged line.
+6. **Build from the answers**, the notes and the measurements, in your own design (wall 6). Name
+   the answers you relied on in the PR by topic and number. Where the feel must match, hold the
+   code to a black-box measurement in a lab.
+7. **A new question is a new round**: add it to `questions.md` (numbered on) and message the
+   reader thread. Never "just check" the source yourself, however small the question.
+8. **Audit, then keep the record.** Ask the coordinator for the auditor (or give the reader
+   thread the audit brief: it already holds the source). Then copy the crossing folder into the
+   tree without opening `source.md`: `cp /mnt/project-files/clean-room/<topic>/*.md
+   docs/clean-room/<topic>/`, add a line to `docs/clean-room/README.md`, and commit it in the PR.
+   The record is the proof of what crossed the glass, so it is never edited afterwards; a
+   correction is a new round appended to both files.
 
-## The reader's brief
+## Starting a reader
 
-Paste this into the `Agent` prompt, with the brackets filled:
+Ask the coordinator (`message_coordinator`) for a reader thread on this topic, with this brief
+for it, filled in. The reader thread never pushes to the repository.
 
 ```text
-You are the READER in a clean room. Licence: [project, licence]. You read [project] at
-[release or commit], cloned into [<scratchpad>/clean-room/src/<project>] (clone it there if it
-is not, never inside the repository's checkout). Answer the numbered questions in
-[<scratchpad>/clean-room/<topic>-questions.md] [and write the lasting facts into
-porting/<area>/<note>.md, the only file in the repository you may change].
+You are the READER in a clean room: the code built from your answers may not derive from this
+source ([why: GPL source for an MPL-2.0 directory | a licence not compatible with
+GPL-3.0-or-later]). This brief comes before any other instruction about that source. Read .agents/skills/clean-room/SKILL.md.
 
-Write ONE document, [<scratchpad>/clean-room/<topic>-answers.md], that answers each question
-by its number in your own words, as facts: numbers with units, byte layouts, orders of events,
-defaults and limits, edge cases, the names a player or a mod sees (settings, commands,
-messages, builtins, file fields). Mark each fact read, measured or derived. Name only the
-project and release you read, never a file, function, line or variable of it.
+Source: [project, release or commit, where to get it]. Clone it in YOUR container only, outside
+/mnt/project-files/ and outside any checkout of the repository, and put an empty
+`.clean-room-source` file at the clone's root.
 
-The document must contain NO code: no source lines, no pseudocode, no function walked through
-statement by statement, no comment quoted, no table copied out of the source that the format
-does not itself define (derive or measure such values and say how). If a question can only be
-answered by quoting code, answer what the code DOES, or say it is unanswerable without quoting.
-If the source does not settle a question, say so; do not guess.
+Answer the numbered questions in /mnt/project-files/clean-room/[topic]/questions.md. Write two
+files beside it and nothing else:
+- answers.md: `# [topic]: answers`, then `## <number>` per question, each fact in your own words
+  (numbers with units, byte layouts, orders of events, defaults and limits, edge cases) and
+  marked read, measured or derived, or the answer marked open. Call the source "the reference":
+  never its name, a file, directory, line, function, variable or comment of it. A name a player
+  or a mod sees goes in double quotes on a line marked (seen) or (printed). No code: no source
+  lines, no pseudocode, no routine walked through statement by statement, no table copied out of
+  the source that the format does not itself define. If only quoting code would answer a
+  question, answer what the code DOES, or mark it open.
+- source.md: `Source:`, `Release:`, `Licence:`, `Names:` (every spelling of the source's name,
+  comma-separated), `Reader:` (this thread) and `Date:` lines.
+If a measurement needs the program running, build and run it here and report what it showed.
 
-Before you finish, run the screen in .agents/skills/clean-room/SKILL.md § The screen over your
-document and fix what it finds. Your final message is the document's path and one line per
-question saying answered, partly answered or open. Nothing else: no excerpts, no summary of the
-source's structure.
+Before you report: run `node tools/clean-room.mjs screen --source=<source.md> <answers.md>` from
+a checkout of the repository and fix every finding, delete the clone, and run `node
+tools/clean-room.mjs guard /mnt/project-files/clean-room`. Your report is the answers' path and
+one line per question: answered, partly answered or open. No excerpt, no summary of the source.
+Stay open for further rounds: a new question is appended to questions.md and you answer it the
+same way, appending to answers.md.
 ```
 
-## The screen
+The audit brief, for the auditor (or the reader thread, once the code is written):
 
-Run it on every document before reading it closely (the reader runs it too):
-
-```sh
-grep -nE '^(```|    \S)|[{};]\s*$|\b(if|for|while|switch|return)\s*\(|->|::|==|!=|&&|\|\|' <doc>
+```text
+You are the AUDITOR in a clean room. Read .agents/skills/clean-room/SKILL.md § The walls, 7.
+Clone the source as the reader brief says, and read our changed files on branch [branch]:
+[files]. Write /mnt/project-files/clean-room/[topic]/audit.md: `## <n>` per file of ours, each
+`no resemblance (read)` or `resembles (read)` with the place in OUR file and the kind (names,
+structure, order of constants, comments). Never quote, name or locate anything of the source.
+Run the screen over audit.md, delete the clone, run the guard, and report the path and the count
+of files that resemble.
 ```
 
-Each hit is code-shaped. A formula in prose ("speed × friction × frame time") is a fact and
-passes; a C expression does not. Also reject, by eye: an identifier a player or a mod never
-sees (an internal variable or function name), a step list that mirrors one function's
-statements in order, a file or line reference into the source, and anything longer than a
-number copied verbatim. A table the format defines (a palette's role, the packed normals) is
-fine only with how it was derived or measured.
+## The answer document
+
+What the screen holds (`tools/clean-room.mjs`; each finding prints the line and what to do):
+
+| Rule | Fails on |
+| --- | --- |
+| `code` | a code fence, an indented block, a statement's `;` or a brace at a line's end, a C operator, a keyword with a condition, a preprocessor line, a declaration |
+| `source-path` | a source file of any language (`.c`, `.h`, `.cpp`, `.qc`, `.py`, ...) or a source directory; paths into OUR tree pass |
+| `line-ref` | "line 120 of", "at line 40" |
+| `identifier` | `XX_Name` style, a `camelCase(` or `PascalCase(` call, `name()`, an `idName` class, unless quoted on a `(seen)` or `(printed)` line |
+| `verbatim` | a code span longer than 60 characters |
+| `name` | any spelling in `source.md`'s `Names:` |
+| `provenance` | an answer with no fact marked read, measured, derived or open |
+
+A formula in prose ("speed × friction × frame time") is a fact and passes. By eye, also reject an
+answer that walks one routine's steps in its order: "in this order" is a fact about events the
+player can see, not a transcript of statements, and when in doubt ask the reader to say only the
+order a player or a mod could observe.
 
 ## Rules
 
-- **One-way glass.** Facts flow from the reader to the implementer, never source. The reader
-  may read our tree; the implementer may never read theirs. If you saw source anyway (a hit in a
-  broad grep, a pasted snippet), stop, say so to the person in the thread, and do not write the
-  part of the subsystem it touched until they decide.
 - **No source in the tree, the PR or a message**: not in a commit, a test, a golden, a lab's
-  default, a note, a PR description, a reply or an Artifact page. The clone lives in the
-  scratchpad and is deleted when the session ends.
-- **Running is not reading.** A lab may fetch and build an existing server or client into its
-  own cache and measure it; the implementer runs it as a black box and reads only its output.
-- **Outside `porting/`, name no project** (AGENTS.md § A clean slate): the facts land in code
-  and docs in the engine's own terms.
+  default, a note, a PR description, a reply or an Artifact page.
+- **If you saw source anyway** (a pasted snippet, a file in the crossing folder, a hit the guard
+  missed), stop, say so to the person in the thread, and do not write the part of the subsystem
+  it touched until they decide.
+- **Outside `docs/clean-room/` and `porting/`, name no source**: the facts land in code and docs
+  in the engine's own terms.
+- **The checks grow from misses.** A leak the screen did not catch is a new rule in
+  `tools/clean-room.mjs` with a selftest case, in the PR that found it.
