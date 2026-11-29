@@ -296,6 +296,8 @@ TEST(the_match_runs_f_mapend_and_the_countdowns) {
   for (const std::string& l : f.con.output()) got += l + "|";
   expect(got, "count|break|end|");
   expect(f.con.expand_text("$team1 $team2 $matchstatus"), "Blue red standby");
+  // Scripts' match values: the player's team, its size and the mode the server states.
+  expect(f.con.expand_text("$team $team_size $mode $game $connected"), "red 2 team q1 1");
 }
 
 TEST(a_made_up_name_and_flood_protection) {
@@ -397,4 +399,54 @@ TEST(a_strict_ruleset_keeps_scripts_off_the_team_macros_and_quiets_the_events) {
   cl::team_frame(f.con, f.chat, s, "dm6");
   f.con.run();
   CHECK(f.con.output().back() == "back");
+}
+
+TEST(the_game_values_and_functions_read_what_the_team_macros_read) {
+  Fixture f;
+  f.con.add_command("impulse", "",
+                    [](Console& c, const ge::console::Args& a) { c.print("impulse " + a[1]); });
+  hud::Status s = rocketeer();
+  s.frags = 9;
+  cl::team_frame(f.con, f.chat, s, "dm6");
+  const auto eval = [&](const char* e) {
+    ge::console::ExprValue v;
+    std::string why;
+    CHECK_MSG(f.con.eval(e, v, why), why);
+    return ge::console::expr_text(v);
+  };
+  expect(eval("health"), "34");
+  expect(eval("armor_type"), "2");
+  expect(eval("weapon_num"), "7");
+  expect(eval("quad"), "20");
+  expect(eval("pent + ring + dead"), "0");
+  expect(eval("frags"), "9");
+  expect(eval("map"), "dm6");
+  expect(eval("has_weapon(7) and not_a_word"), "1");
+  expect(eval("has_weapon(8)"), "0");
+  expect(eval("can_fire(7) + can_fire(2)"), "2");
+  expect(eval("ammo('rockets') + ammo('cells')"), "53");  // bare, rockets is $rockets
+  expect(eval("ammo(slugs)"), "0");                       // a kind this game has not
+  expect(eval("best_weapon()"), "rl");
+  s.speed = 319.6f;
+  s.water_level = 2;
+  s.liquid = 3;
+  cl::team_frame(f.con, f.chat, s, "dm6");
+  expect(eval("speed"), "320");
+  expect(eval("water_level * 10 + in_lava + in_water + in_air"), "21");
+  f.con.execute("bindif mouse1 (can_fire(7) and health > 20) \"impulse 7\" else impulse 2");
+  f.con.key("mouse1", true);
+  f.con.run();
+  expect(f.con.output().back(), "impulse 7");
+  // Under a strict ruleset a line that read one runs only the team's commands.
+  bool in_match = true;
+  ge::console::Rulesets rules(f.con, [&in_match] { return in_match; });
+  rules.set_book(ge::classic::qw_rulesets());
+  f.con.execute("ruleset smackdown");
+  rules.update();
+  f.con.execute("if (has_weapon(7)) { impulse 7 }");
+  expect(f.con.output().back(),
+         "impulse cannot be used with team macros under the smackdown ruleset.");
+  f.con.execute("cond hurt health < 50\nif hurt then impulse 5");
+  expect(f.con.output().back(),
+         "impulse cannot be used with team macros under the smackdown ruleset.");
 }

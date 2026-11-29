@@ -2,9 +2,13 @@
 //
 //   bind [-<mode>] <key> [<command>]   bind a key (no command: print its bind)
 //   unbind [-<mode>] <key>             unbindall                bindlist [-<mode>]
+//   bindif [-<mode>] <key> <condition> <commands> [else <commands>]
+//       the key's bind becomes `if <condition> then <commands> [else <commands>]`: the condition
+//       (a condition's or variable's name, a word, or an expression in brackets) is tested on the
+//       press, and the release lets go of the `+` button the press's branch held
 //
-// ge:summary The console's bind commands: bind, unbind, unbindall, bindlist
-// ge:keywords console bind unbind unbindall bindlist mode key
+// ge:summary The console's bind commands: bind, bindif, unbind, unbindall, bindlist
+// ge:keywords console bind unbind unbindall bindlist mode key bindif conditional-bind
 // ge:skill console
 // ge:test tests/console_binds_test.cpp
 #include "console/console.hpp"
@@ -40,9 +44,78 @@ bool read_key(Console& c, const Args& a, size_t i, std::string& key) {
   return true;
 }
 
+// `bindif`'s words after the key, as the `if` its bind runs: "" with `why` when they are not one.
+std::string bindif_text(std::string_view rest, std::string& why) {
+  size_t end = 0;
+  if (!rest.empty() && rest[0] == '(') {  // an expression: to its closing bracket
+    int depth = 0;
+    char quote_ch = 0;
+    for (; end < rest.size(); ++end) {
+      const char ch = rest[end];
+      if (quote_ch != 0) {
+        if (ch == quote_ch) quote_ch = 0;
+      } else if (ch == '\'' || ch == '"') {
+        quote_ch = ch;
+      } else if (ch == '(') {
+        ++depth;
+      } else if (ch == ')' && --depth == 0) {
+        ++end;
+        break;
+      }
+    }
+    if (depth != 0) {
+      why = "bindif: the condition's ( has no )";
+      return {};
+    }
+  }
+  std::string cond(rest.substr(0, end));
+  if (end == 0 && !rest.empty() && rest[0] == '"') {  // a quoted word: its text
+    end = rest.find('"', 1);
+    end = end == std::string_view::npos ? rest.size() : end + 1;
+    cond = std::string(rest.substr(1, end - 1 - (rest[end - 1] == '"' ? 1 : 0)));
+  } else if (end == 0) {
+    while (end < rest.size() && rest[end] != ' ' && rest[end] != '\t') ++end;
+    cond = std::string(rest.substr(0, end));
+  }
+  std::vector<std::string> w = tokenize(rest.substr(end));
+  if (!w.empty() && lower(w[0]) == "then") w.erase(w.begin());
+  std::string yes, no;
+  bool in_else = false;
+  for (const std::string& word : w) {
+    if (!in_else && lower(word) == "else") {
+      in_else = true;
+      continue;
+    }
+    std::string& to = in_else ? no : yes;
+    to += (to.empty() ? "" : " ") + word;
+  }
+  if (cond.empty() || yes.empty()) {
+    why = "bindif needs a condition and the commands it runs";
+    return {};
+  }
+  return "if " + cond + " then " + yes + (in_else ? " else " + no : "");
+}
+
 }  // namespace
 
 void register_bind_commands(Console& con) {
+  con.add_command(
+      "bindif",
+      "bindif [-<mode>] <key> <condition> <commands> [else <commands>]: a key whose command is "
+      "chosen as it goes down",
+      [](Console& c, const Args& a) {
+        BindMode mode;
+        const size_t i = read_mode(c, a, mode);
+        std::string key, why;
+        if (i == 0 || !read_key(c, a, i, key)) return;
+        const std::string text = bindif_text(rest_after(a.raw, i + 1), why);
+        if (text.empty()) {
+          c.error(why, "usage: bindif <key> <condition> <commands> [else <commands>]");
+          return;
+        }
+        c.binds().set(mode, key, text);
+      },
+      kNoExpand);
   con.add_command(
       "bind", "bind [-<mode>] <key> [<command>]: what a key runs",
       [](Console& c, const Args& a) {

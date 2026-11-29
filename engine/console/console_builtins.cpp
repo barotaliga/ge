@@ -94,7 +94,22 @@ void alias_cmd(Console& c, const Args& a, bool temp) {
     c.error("'" + name + "' is a cvar and cannot be an alias", "pick another name");
     return;
   }
-  c.set_alias(name, a.rest(1).front() == '"' ? a[2] : a.rest(1), temp);
+  if (c.funcs().count(name) != 0 || Console::builtin_func(name)) {
+    c.error("'" + name + "' is a function and cannot be an alias", "pick another name");
+    return;
+  }
+  const std::string body = a.rest(1);
+  if (find_block_open(body) == 0) {  // `alias name { ... }`: the lines in the braces
+    const size_t close = find_block_close(body, 0);
+    if (close == std::string::npos) {
+      c.error("alias " + name + ": the { has no }; every line after it was read into the alias",
+              "close the alias with a } on a line of its own");
+      return;
+    }
+    c.set_alias(name, block_body(body, 0, close), temp);
+    return;
+  }
+  c.set_alias(name, body.front() == '"' ? a[2] : body, temp);
 }
 
 // A level's body, "sv_fps 77; sv_maxrate 0", as its sets: each part a name and the rest as its

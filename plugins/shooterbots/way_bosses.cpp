@@ -83,7 +83,8 @@ void way_shot_triggers(Fighter& f, const MapNav& nav, const ge::shooterbots::Bot
     const char* health = sb::block_value(b, "health");
     const char* target = sb::block_value(b, "target");
     if (!cn || !model || model[0] != '*' || !health || std::atof(health) <= 0 || !target ||
-        (std::strcmp(cn, "trigger_once") != 0 && std::strcmp(cn, "trigger_multiple") != 0))
+        (std::strcmp(cn, "trigger_once") != 0 && std::strcmp(cn, "trigger_multiple") != 0 &&
+         std::strcmp(cn, "trigger_damagethreshold") != 0))  // Scourge's, by the harm a hit does
       continue;
     const int m = std::atoi(model + 1);
     sh::Vec3f lo, hi;

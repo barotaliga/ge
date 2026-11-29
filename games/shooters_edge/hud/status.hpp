@@ -111,6 +111,11 @@ struct Status {
   // not known).
   int teamplay = 0;
   int shirt = -1, pants = -1;
+  // The player's body, for scripts' values (client/game_values.hpp): the speed along the ground in
+  // units a second and how deep he is in a liquid (0 out, 3 the eyes under); 0 where the client
+  // is not told.
+  float speed = 0;
+  int water_level = 0;
   std::array<int, kAmmoKinds> ammo{};
   GroupShow group;
   KeyedWeapons keyed;
@@ -121,6 +126,8 @@ struct Status {
   uint8_t runes = 0;  // bit k: rune k + 1
   bool dead = false;
   bool multiplayer = false;
+  uint8_t liquid = 0;  // what he is in: 0 none, 1 water, 2 slime, 3 lava
+  bool in_air = false, crouched = false;
 
   bool has(Weapon w) const {
     return w == Weapon::melee || (owned >> (static_cast<int>(w) - 1) & 1) != 0;

@@ -12,6 +12,17 @@ namespace {
 
 bool blank(char c) { return c == ' ' || c == '\t' || c == '\r'; }
 
+// A blank, or a line's end inside a block.
+bool gap(char c) { return blank(c) || c == '\n'; }
+
+// A brace at `i` written as a word of its own: a blank (or the start) before it, a blank, a `;`
+// or the end after it.
+bool brace_word(std::string_view s, size_t i) {
+  const bool before = i == 0 || gap(s[i - 1]) || s[i - 1] == ';';
+  const bool after = i + 1 >= s.size() || gap(s[i + 1]) || s[i + 1] == ';';
+  return before && after;
+}
+
 std::string trim(std::string_view s) {
   while (!s.empty() && blank(s.front())) s.remove_prefix(1);
   while (!s.empty() && blank(s.back())) s.remove_suffix(1);
@@ -31,26 +42,39 @@ std::vector<Line> split_commands(std::string_view text) {
   std::string cur;
   int line = 1, start = 1;
   bool quoted = false;
+  int depth = 0;  // the blocks open in this command
   auto flush = [&] {
     std::string t = trim(cur);
     if (!t.empty()) {
-      if (t.size() > kMaxCommand) t.resize(kMaxCommand);
+      const size_t cap = t.find('\n') == std::string::npos ? kMaxCommand : kMaxBlock;
+      if (t.size() > cap) t.resize(cap);
       out.push_back({std::move(t), start});
     }
     cur.clear();
+    depth = 0;
   };
   for (size_t i = 0; i < text.size(); ++i) {
     const char c = text[i];
     if (c == '\n') {
-      flush();
       quoted = false;
       ++line;
+      if (depth > 0) {  // a block's line: kept in the command
+        cur += '\n';
+        continue;
+      }
+      flush();
       start = line;
       continue;
     }
     if (cur.empty() || trim(cur).empty()) start = line;
     if (c == '"') quoted = !quoted;
-    if (!quoted && c == ';') {
+    if (!quoted && (c == '{' || c == '}') && brace_word(text, i)) {
+      if (c == '{')
+        ++depth;
+      else if (depth > 0)
+        --depth;
+    }
+    if (!quoted && depth == 0 && c == ';') {
       flush();
       continue;
     }
@@ -64,11 +88,45 @@ std::vector<Line> split_commands(std::string_view text) {
   return out;
 }
 
+size_t find_block_open(std::string_view s, size_t from) {
+  bool quoted = false;
+  for (size_t i = 0; i < s.size(); ++i) {
+    if (s[i] == '"') quoted = !quoted;
+    if (s[i] == '\n') quoted = false;
+    if (i >= from && !quoted && s[i] == '{' && brace_word(s, i)) return i;
+  }
+  return std::string_view::npos;
+}
+
+size_t find_block_close(std::string_view s, size_t open) {
+  bool quoted = false;
+  int depth = 0;
+  for (size_t i = open; i < s.size(); ++i) {
+    if (s[i] == '"') quoted = !quoted;
+    if (s[i] == '\n') quoted = false;
+    if (quoted || (s[i] != '{' && s[i] != '}') || !brace_word(s, i)) continue;
+    depth += s[i] == '{' ? 1 : -1;
+    if (depth == 0) return i;
+  }
+  return std::string_view::npos;
+}
+
+std::string block_body(std::string_view s, size_t open, size_t close) {
+  std::string_view b = s.substr(open + 1, close - open - 1);
+  while (!b.empty() && gap(b.front())) b.remove_prefix(1);
+  while (!b.empty() && gap(b.back())) b.remove_suffix(1);
+  return std::string(b);
+}
+
 std::vector<std::string> tokenize(std::string_view s) {
   std::vector<std::string> out;
+  // A line's end parts words only in a command over several lines (a block's); elsewhere it is
+  // text, as a message a trigger passes on keeps its own.
+  const bool lines = find_block_open(s, 0) != std::string_view::npos;
+  const auto sep = [lines](char c) { return lines ? gap(c) : blank(c); };
   size_t i = 0;
   while (i < s.size()) {
-    while (i < s.size() && blank(s[i])) ++i;
+    while (i < s.size() && sep(s[i])) ++i;
     if (i >= s.size()) break;
     std::string word;
     if (s[i] == '"') {
@@ -76,7 +134,7 @@ std::vector<std::string> tokenize(std::string_view s) {
       while (i < s.size() && s[i] != '"') word += s[i++];
       if (i < s.size()) ++i;
     } else {
-      while (i < s.size() && !blank(s[i])) word += s[i++];
+      while (i < s.size() && !sep(s[i])) word += s[i++];
     }
     out.push_back(std::move(word));
   }
@@ -84,19 +142,24 @@ std::vector<std::string> tokenize(std::string_view s) {
 }
 
 std::string rest_after(std::string_view s, size_t skip) {
+  const bool lines = find_block_open(s, 0) != std::string_view::npos;
+  const auto sep = [lines](char c) { return lines ? gap(c) : blank(c); };
   size_t i = 0;
   for (size_t w = 0; w < skip; ++w) {
-    while (i < s.size() && blank(s[i])) ++i;
+    while (i < s.size() && sep(s[i])) ++i;
     if (i >= s.size()) return {};
     if (s[i] == '"') {
       ++i;
       while (i < s.size() && s[i] != '"') ++i;
       if (i < s.size()) ++i;
     } else {
-      while (i < s.size() && !blank(s[i])) ++i;
+      while (i < s.size() && !sep(s[i])) ++i;
     }
   }
-  return trim(s.substr(i));
+  std::string_view rest = s.substr(i);
+  while (!rest.empty() && sep(rest.front())) rest.remove_prefix(1);
+  while (!rest.empty() && sep(rest.back())) rest.remove_suffix(1);
+  return std::string(rest);
 }
 
 std::string expand(std::string_view s,

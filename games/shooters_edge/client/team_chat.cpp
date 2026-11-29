@@ -6,6 +6,7 @@
 // ge:skill shooter console
 // ge:test tests/shooters_edge_team_chat_test.cpp
 #include "shooters_edge/client/team_chat.hpp"
+#include "shooters_edge/client/game_values.hpp"
 #include "shooters_edge/client/team_macros.hpp"
 
 #include "console/cfg.hpp"
@@ -908,6 +909,8 @@ bool carries_flag(const DemoState& s) {
 
 void add_team_chat(con::Console& c, TeamChat& chat) {
   add_team_macros(c, chat);  // $health, $bestweapon, $location and the rest (team_macros.hpp)
+  add_game_values(c,
+                  chat);  // health in an expression, has_weapon(7) and the rest (game_values.hpp)
   add_item_commands(c, chat.items);
   // The player's figures as macros for binds, draw and say: $cl_health, $cl_armor, $cl_ammo (the
   // weapon in hand's), and $cl_mapname, as the last frame's state had them; the figures are team
@@ -1068,6 +1071,11 @@ void team_frame(con::Console& c, TeamChat& chat, const hud::Status& status, std:
                 int64_t bonuses, const DemoState* state) {
   const bool fire = on(c, "tp_triggers");
   chat.joined = state != nullptr;
+  // The game, for scripts' `game`: the stream's own protocol, else the game loaded.
+  if (state != nullptr)
+    chat.game = state->protocol == 34 ? "q2" : state->protocol == 28 ? "qw" : "q1";
+  else if (const con::Cvar* base = c.cvars().find("fs_basegame"); base != nullptr)
+    chat.game = base->value;
   // A strict ruleset's match keeps the events that would script a reaction quiet (triggers_quiet).
   const bool quiet = c.triggers_quiet();
   if (bonuses > chat.bonuses && fire && !quiet)
@@ -1123,6 +1131,16 @@ void team_frame(con::Console& c, TeamChat& chat, const hud::Status& status, std:
               [&key](const std::string& a, const std::string& b) { return key(a) < key(b); });
     chat.team1 = sides.size() > 0 ? sides[0] : "team1";
     chat.team2 = sides.size() > 1 ? sides[1] : "team2";
+    // The player's own team and its size, and the mode (scripts' `team`, `team_size`, `mode`).
+    const size_t me = static_cast<size_t>(std::clamp(state->player, 0, 31));
+    chat.team = teams ? state->teams[me] : std::string();
+    chat.team_size = 0;
+    for (size_t k = 0; k < state->names.size(); ++k) {
+      if (state->names[k].empty() || state->spectator[k]) continue;
+      if (teams ? key(state->teams[k]) == key(chat.team) : k == me) ++chat.team_size;
+    }
+    const bool coop = number_text_of(server_info(*state, "coop")) != 0;
+    chat.mode = coop ? "coop" : teams ? "team" : "dm";
   }
   const bool first = !chat.known;
   const int was_health = chat.last_health;

@@ -85,6 +85,7 @@ struct TeamChat {
   hud::Status status;
   bool known = false;            // a frame's state has come
   std::string map;               // the map the events were run for
+  std::string game;              // q1, qw or q2: the game the last frame was of ("": none)
   double level_from = 0;         // the state's clock when that map's first frame came ($cl_timer)
   int last_health = 0;           // the health the last frame had
   int last_weapon = -1;          // the weapon in hand (-1: none yet this map)
@@ -110,6 +111,10 @@ struct TeamChat {
   bool intermission = false;  // its level has ended
   std::string match_status;   // the server's `status` ("countdown", "standby", ...)
   std::string team1, team2;   // the first two teams by name (with teamplay off, players)
+  // Scripts' match values (game_values.hpp), from the server's state: the player's team ("" none)
+  // and how many play on it, and the mode the server states ("dm", "team", "coop"; "" not told).
+  std::string team, mode;
+  int team_size = 0;
   // When the last lines were sent (cl_floodprot), a ring of ten.
   std::array<double, 10> sent_at{-1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9};
   int sent_next = 0;
