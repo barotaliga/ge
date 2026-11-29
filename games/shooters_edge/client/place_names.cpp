@@ -186,7 +186,8 @@ void add_place_commands(con::Console& con, PlaceNames& p, const GameAdapter& ada
           const std::string name = ge::classic::loc_name_at(p.locs, at, range_of(p), sight_of(p));
           return name.empty() ? std::string("unknown") : name;
         },
-        con::MacroKind::team);
+        con::MacroKind::team,
+        "The place you stand in, by the map's place names (unknown when none is near).");
     con.add_macro(
         "loc_there",
         [&p] {
@@ -195,7 +196,8 @@ void add_place_commands(con::Console& con, PlaceNames& p, const GameAdapter& ada
           const std::string name = ge::classic::loc_name_at(p.locs, at, range_of(p), sight_of(p));
           return name.empty() ? std::string("unknown") : name;
         },
-        con::MacroKind::team);
+        con::MacroKind::team,
+        "The place you look at, by the map's place names (unknown when none is near).");
   }
   // Each command under its name and its older short name, the same command either way.
   const auto both = [&con](const char* name, const char* old_name, const std::string& help,

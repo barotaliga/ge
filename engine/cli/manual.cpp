@@ -9,6 +9,7 @@
 #include "cli/json.hpp"
 #include "console/manual.hpp"
 #include "console/manual_page.hpp"
+#include "console/script_guide.hpp"
 
 namespace ge::cli {
 
@@ -40,7 +41,11 @@ Outcome run_manual(const ManualOptions& o) {
   once(all.programs);
   once(all.games);
   const std::vector<console::ManualRow> rows = console::manual_rows(all);
-  const console::ManualPage page{o.title, o.intro, o.version};
+  const console::ManualPage page{.title = o.title,
+                                 .intro = o.intro,
+                                 .version = o.version,
+                                 .guide = std::string(console::kScriptGuide),
+                                 .guide_note = o.guide_note};
   const fs::path html(o.out);
   const fs::path json = html.parent_path() / "manual.json";
   std::string error;
@@ -50,18 +55,22 @@ Outcome run_manual(const ManualOptions& o) {
     return out;
   }
   out.written = {html.string(), json.string()};
-  int settings = 0, commands = 0, flags = 0;
+  int settings = 0, commands = 0, flags = 0, values = 0, functions = 0;
   for (const console::ManualRow& r : rows) {
     settings += r.kind == console::ManualKind::setting ? 1 : 0;
     commands += r.kind == console::ManualKind::command ? 1 : 0;
     flags += r.kind == console::ManualKind::flag ? 1 : 0;
+    values += r.kind == console::ManualKind::value ? 1 : 0;
+    functions += r.kind == console::ManualKind::function ? 1 : 0;
   }
   out.summary = std::to_string(settings) + " settings, " + std::to_string(commands) +
-                " commands and " + std::to_string(flags) + " flags from " +
+                " commands, " + std::to_string(flags) + " flags, " + std::to_string(values) +
+                " game values and " + std::to_string(functions) + " functions from " +
                 std::to_string(o.sources.size()) + " sources written to " + o.out;
   out.result = "{\"settings\":" + std::to_string(settings) +
                ",\"commands\":" + std::to_string(commands) + ",\"flags\":" + std::to_string(flags) +
-               ",\"out\":" + json_str(o.out) + "}";
+               ",\"values\":" + std::to_string(values) +
+               ",\"functions\":" + std::to_string(functions) + ",\"out\":" + json_str(o.out) + "}";
   return out;
 }
 

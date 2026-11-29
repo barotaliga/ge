@@ -66,7 +66,14 @@ TEST(each_game_is_described_in_its_own_pass) {
   cl::add_game_cvars(c, v, q1, {});
   const con::ManualSource s = cl::describe_games(c, v, {}, start, q1);
   CHECK(s.programs.size() == 1 && s.programs[0].id == "se");
-  CHECK(s.games.size() == 3);  // Quake, QuakeWorld, Quake II
+  // Quake, QuakeWorld, Quake II, then the mission packs, each taking in its game's rows.
+  CHECK(s.games.size() == 7);
+  bool armagon = false;
+  for (const con::ManualName& g : s.games)
+    armagon = armagon || (g.id == "q1-hipnotic" && g.name == "Scourge of Armagon" &&
+                          g.takes_in == std::vector<std::string>{"q1"} &&
+                          g.note.find("-game hipnotic") != std::string::npos);
+  CHECK(armagon);
   bool q1_pass = false, q2_pass = false, q2_own = false;
   for (const con::ManualEntry& e : s.entries) {
     q1_pass = q1_pass || e.games == "q1,qw";

@@ -177,7 +177,7 @@ void cmd_prespawn(QwServer& s, int slot, int n) {
         r.state.origin = st.origin;
         r.state.angles = st.angles;
         const sv::WorldStatic look = sv::world_static(st);
-        entity_look(r.state, look.alpha, 1, look.colormod);
+        entity_look(r.state, look.alpha, look.scale, look.colormod);
         m.ents.push_back(r);
       } else {
         m.id = svc::spawnstatic;

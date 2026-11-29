@@ -204,8 +204,8 @@ bool Screenshots::request(std::string name, std::string* why) {
                           : "A screenshot's name can't leave its folder: " + name + ".";
     return false;
   }
+  if (static_cast<int>(asked_names_.size()) < kMaxQueued) asked_names_.push_back(std::move(name));
   asked_ = file_asked_ = true;
-  asked_name_ = std::move(name);
   return true;
 }
 
@@ -350,17 +350,25 @@ bool Screenshots::write(uint32_t width, uint32_t height, std::span<const uint8_t
       asked_quality_ = 0;
     }
     const StillOptions o = still_options(settings, note);
-    std::string named;
-    named.swap(asked_name_);
-    jobs_.push_back(
-        {next_path(still_extension(still_writable(o.format)), named, settings.name_template),
-         0,
-         0,
-         width,
-         height,
-         {rgba.begin(), rgba.end()},
-         o,
-         std::move(note)});
+    if (asked_names_.empty()) asked_names_.emplace_back();
+    for (const std::string& named : asked_names_) {
+      if (static_cast<int>(jobs_.size()) >= kMaxQueued) {
+        lines_.push_back("screenshot: " + std::to_string(jobs_.size()) +
+                         " still being written, so " + (named.empty() ? "one" : named) +
+                         " was not taken; ask for it again in a moment");
+        break;
+      }
+      jobs_.push_back(
+          {next_path(still_extension(still_writable(o.format)), named, settings.name_template),
+           0,
+           0,
+           width,
+           height,
+           {rgba.begin(), rgba.end()},
+           o,
+           note});
+    }
+    asked_names_.clear();
   }
   file_asked_ = false;
   if (!worker_.joinable()) worker_ = std::thread([this] { work(); });

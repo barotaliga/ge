@@ -50,17 +50,45 @@ bool Console::has_command(std::string_view name) const {
 
 bool Console::remove_command(std::string_view name) { return commands_.erase(lower(name)) != 0; }
 
-void Console::add_macro(std::string_view name, std::function<std::string()> fn, MacroKind kind) {
+void Console::add_macro(std::string_view name, std::function<std::string()> fn, MacroKind kind,
+                        std::string_view help) {
   std::string key = lower(name);
   if (kind == MacroKind::team)
     team_macros_.insert(key);
   else
     team_macros_.erase(key);
+  if (help.empty())
+    macro_help_.erase(key);
+  else
+    macro_help_[key] = std::string(help);
   macros_[std::move(key)] = std::move(fn);
 }
 
-void Console::add_game_func(std::string_view name, GameFn fn, MacroKind kind) {
-  game_funcs_[lower(name)] = {std::move(fn), kind == MacroKind::team};
+void Console::add_game_func(std::string_view name, GameFn fn, MacroKind kind, std::string_view args,
+                            std::string_view help) {
+  game_funcs_[lower(name)] = {std::move(fn), kind == MacroKind::team, std::string(args),
+                              std::string(help)};
+}
+
+std::vector<ValueDoc> Console::value_docs() const {
+  std::vector<ValueDoc> out;
+  out.reserve(macros_.size());
+  for (const auto& [n, fn] : macros_) {
+    const auto h = macro_help_.find(n);
+    out.push_back({.name = n,
+                   .args = {},
+                   .help = h == macro_help_.end() ? std::string() : h->second,
+                   .team = team_macros_.count(n) != 0});
+  }
+  return out;
+}
+
+std::vector<ValueDoc> Console::game_func_docs() const {
+  std::vector<ValueDoc> out;
+  out.reserve(game_funcs_.size());
+  for (const auto& [n, f] : game_funcs_)
+    out.push_back({.name = n, .args = f.args, .help = f.help, .team = f.team});
+  return out;
 }
 
 bool Console::has_game_func(std::string_view name) const {

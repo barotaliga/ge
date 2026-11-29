@@ -5,9 +5,9 @@
 // opens only from a trigger down in the pit. And a link from a node at a shut wall's rim:
 // away from the wall it is open, through it shut (`way_link_in_box`).
 //
-// ge:summary Tests for the way's traps while doors stay shut: a closet behind a barred door
+// ge:summary Tests for the way: a closet behind a barred door is a trap; the chase clock runs on
 // ge:keywords test way_through way_shut_trap shuttrap trap closet barred door drop core e1m4
-// ge:keywords way_link_in_box rim boss1
+// ge:keywords way_link_in_box rim boss1 way_prey_run prey chase-clock jail1
 // ge:skill shooterbots testing
 #include <cstdint>
 #include <vector>
@@ -88,4 +88,15 @@ TEST(a_link_away_from_a_shut_walls_rim_is_open_and_one_through_it_is_not) {
   CHECK_MSG(sb::way_link_in_box(rim, {-1232, -112, 1144}, lo, hi, false),
             "a link out of a shut door's rim was let be: only a wall that goes frees its rim "
             "(way_link_in_box in way_hands.cpp)");
+}
+
+// A monster's chase clock runs on through a short break (`way_prey_run`): jail1's infantry behind
+// the bars was turned to and from every plan, an explore between, and the old one-second gap
+// started the clock again each time, so he chased it for minutes.
+TEST(a_chase_runs_on_through_a_short_break_and_not_through_another_monster_or_a_long_one) {
+  CHECK(sb::way_prey_run(10, 7, 7, 10.5) == 0.5);  // chased last plan
+  CHECK(sb::way_prey_run(10, 7, 7, 11.5) == 1.5);  // an explore between: still the same spell
+  CHECK(sb::way_prey_run(10, 7, 7, 10 + sb::kWayPreyGap_s + 1) == 0);  // a long break: anew
+  CHECK(sb::way_prey_run(10, 3, 7, 10.5) == 0);   // another monster a moment ago
+  CHECK(sb::way_prey_run(-1, -1, 7, 10.5) == 0);  // none chased yet
 }

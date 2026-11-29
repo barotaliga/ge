@@ -133,6 +133,7 @@ WorldStatic world_static(const StaticEntity& st) {
                 st.extras.has_alpha ? st.extras.alpha : 1.0f};
   if (st.extras.has_colormod)
     for (int i = 0; i < 3; i++) w.colormod[i] = st.extras.colormod[i];
+  w.scale = st.scale;
   return w;
 }
 

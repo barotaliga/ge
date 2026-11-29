@@ -33,6 +33,7 @@
 #include "net/sim_network.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/listen_record.hpp"
+#include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/net/q2_admin.hpp"
 #include "shooters_edge/net/q2_client.hpp"
 #include "shooters_edge/net/q2_game.hpp"
@@ -245,6 +246,31 @@ TEST(a_client_joins_through_the_signon_and_plays_on_deltas) {
   while ((got = cl::next_frame(d, error)) == cl::DemoRead::frame) frames++;
   CHECK_MSG(got == cl::DemoRead::end, error);
   CHECK(frames == c.frames);
+}
+
+// The server info Quake II's protocol has no place for (classic remix's cr_ keys) is stuffed at
+// the signon as comment lines: our client takes it as the server's, so it wears the remix the
+// server plays, and so does the recording it keeps.
+TEST(a_client_is_told_the_server_info_its_protocol_lacks) {
+  auto r = rig({});
+  CHECK(r->rules.console("serverinfo cr_enabled 1"));
+  CHECK(r->rules.console("serverinfo cr_items q1"));
+  cn::Q2ClientConfig cfg;
+  cfg.name = "eve";
+  cn::Q2ClientEnd& c = join(*r, cfg);
+  run(*r, 120);
+  CHECK_MSG(c.stage == cn::ClientStage::active, c.refused);
+  const cl::RemixSettings told = cl::remix_told(c.demo.state.serverinfo);
+  CHECK(told.enabled);
+  CHECK_MSG(told.items == "q1", told.items);
+  for (const std::string& line : c.stuffed)  // read, never run as a command
+    CHECK_MSG(line.rfind("//info ", 0) != 0, line);
+  cl::Demo d;
+  std::string error;
+  CHECK_MSG(cl::open_demo(c.demo.bytes, d, error), error);
+  while (cl::next_frame(d, error) == cl::DemoRead::frame) {
+  }
+  CHECK(cl::remix_told(d.state.serverinfo).items == "q1");
 }
 
 // Protocols 35 and 36 (net/q2_proto_in.hpp): each joins, walks on deltas and keeps a recording
