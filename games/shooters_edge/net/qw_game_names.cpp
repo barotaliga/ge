@@ -81,6 +81,7 @@ constexpr gs::SettingName kSettingNames[] = {
     {"sv_downloadchunksperframe", "sv_download_chunks"},
     {"sv_maxuploadsize", "sv_snap_maxsize"},
     {"sv_reliable_sound", "sv_sound_reliable"},
+    {"sv_maxedicts", "sv_entities_max"},
     {"sv_default_name", "sv_defaultname"},
     {"sv_forcenick", "sv_login_name"},
     {"sv_registrationinfo", "sv_login_welcome"},
