@@ -254,14 +254,16 @@ bool open_entity_file(const SearchPath& files, std::span<const std::string> cand
     const std::span<const uint8_t> got = find_file(files, file, store);
     if (got.empty()) continue;
     if (got.size() < 2) {
-      said = "Couldn't load entity string from " + file + ": File too small";
+      said = "Couldn't load entity string from " + file;
+      said.append(": File too small");
       return false;
     }
     std::string read(got.begin(), got.end());
     std::vector<brush::Entity> ents;
     std::string why;
     if (!brush::parse_entities(read, &ents, &why)) {
-      said = "Couldn't load entity string from " + file + ": " + why;
+      said = "Couldn't load entity string from " + file;
+      said.append(": ").append(why);
       return false;
     }
     text = std::move(read);

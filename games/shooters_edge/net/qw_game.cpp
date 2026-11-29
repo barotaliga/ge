@@ -331,8 +331,10 @@ bool open_map(const Game& g, const std::string& name, std::shared_ptr<cl::Loaded
     map = std::move(supplied);
   else if (g.host != nullptr && g.map && g.map->name == name)
     map = g.map;
-  else if ((map = cl::load_remixed_map(g.files, name, &g.remix, error, &said)))  // remix off: own
-    entity_file(c, g.files, *map, ent_said);
+  else {
+    map = cl::load_remixed_map(g.files, name, &g.remix, error, &said);  // remix off: the game's own
+    if (map) entity_file(c, g.files, *map, ent_said);
+  }
   if (!map) return false;
   const float speedjump = g.host != nullptr ? g.host->speedjump : 0.0f;  // pm_speedjump
   // A map of the family that carries brushes runs on the rules that trace them (Quake II's),

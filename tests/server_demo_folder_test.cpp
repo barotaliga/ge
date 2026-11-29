@@ -60,10 +60,10 @@ TEST(a_full_folder_loses_its_oldest_recordings_or_refuses) {
   put(d / "new.ged", 4, 10);
   put(d / "notes.txt", 1, 900);  // not a recording: counted, never removed
   gs::DemoFolder f;
-  f.max_dir_bytes = 20 * 1024;
+  f.max_dir_bytes = int64_t{20} * 1024;
   std::string said;
   CHECK(gs::demo_room(d, f, said) && said.empty());  // 13 KiB under 20
-  f.max_dir_bytes = 6 * 1024;
+  f.max_dir_bytes = int64_t{6} * 1024;
   CHECK(!gs::demo_room(d, f, said));  // nothing may be removed
   CHECK_MSG(said.find("sv_demo_clearold") != std::string::npos, said);
   CHECK(fs::exists(d / "older.geds"));
