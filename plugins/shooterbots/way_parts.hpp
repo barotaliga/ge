@@ -110,6 +110,15 @@ void reach_past(const NavGraph& g, int32_t from, const std::vector<int32_t>& bar
 void reach_back(const NavGraph& g, int32_t to, const std::vector<int32_t>& barred,
                 const std::vector<int32_t>& node_door, const NavJumper& jumper, WayThrough& w);
 
+// (The way through alone, not `complete`) A button's step that opens a door worth opening
+// (`WayThrough::gain`) and whose node he has not reached (`w.search`) for kWayButtonAway_s moves to
+// the nearest node of the button's he does reach (`ButtonSpot::press_nodes`): e1m1's pool button
+// was pressed from a sill over it that nothing reaches, so the person's stand-in never pressed it
+// and the door its counter opens stayed shut. A node out of reach only for a moment (r2m5's start,
+// in the air) is kept. Not in the 100% run, which finishes e1m1 without it: there r2m5's button
+// that opens the outside walks, pressed from below, sent him round them till the time ran out.
+void way_button_nodes(WayThrough& w, const Fighter& f, double t);
+
 // What his way to `node` looks like from where he stands, for the plan's log: the fighter's and the
 // pilot's state, what a straight trace to the next node meets, the next links.
 void say_way(WayThrough& w, const Fighter& f, const NavGraph& g, const ge::shooterbots::BotView& s,
