@@ -271,6 +271,7 @@ struct ListenOptions {
   std::vector<std::string> remix_info;
   std::string player = "player";
   std::string hostname = "Shooter's Edge";
+  std::string password;  // what a player joining the match gives (sv_password; "": anyone)
   std::string accounts_dir;
   // The window's lobby: two seats (a bot counts) before a match may start, and the player waits
   // on the lobby's own screen until he joins the warmup (F4).
@@ -281,6 +282,9 @@ struct ListenOptions {
   // Others join the match on this UDP port (0: nobody: the match is the window's alone).
   int port = 0;
   int maxclients = 32;
+  // A match opens with this many bots seated beside the player (sv_bots; a campaign's companions
+  // are `companions`'), as many as the slots after the player's hold.
+  int bots = 0;
   // A campaign in coop starts with this many companions beside the player (coop_party.hpp).
   int companions = 0;
   bool registered = false;  // a campaign's content is the full game (gfx/pop.lmp)
@@ -300,13 +304,16 @@ struct ListenOptions {
 };
 
 // What the console set on the window's listen (`from`: the lobby, its settings, sv_port,
-// maxclients, sv_hostname, sv_login and the rest) copied onto the options a new game opens with.
+// maxclients, sv_hostname, sv_password, sv_bots, sv_login and the rest) copied onto the options a
+// new game opens with.
 inline void take_console_settings(ListenOptions& to, const ListenOptions& from) {
   to.lobby = from.lobby;
   to.lobby_settings = from.lobby_settings;
   to.port = from.port;
   to.maxclients = from.maxclients;
   to.hostname = from.hostname;
+  to.password = from.password;
+  to.bots = from.bots;
   to.login = from.login;
 }
 

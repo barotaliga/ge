@@ -249,6 +249,10 @@ void listen_words(const gc::Ctx& ctx, const gc::HostAsk& ask, std::vector<std::s
   w = game_words(ctx);
   w.insert(w.end(), {"+sv_port", std::to_string(ask.port), "+sv", "deathmatch", "1"});
   if (ask.maxclients > 0) w.insert(w.end(), {"+sv", "maxclients", std::to_string(ask.maxclients)});
+  // The window's own hosting settings (server/listen_console.hpp), the dedicated server's names.
+  if (!ask.name.empty()) w.insert(w.end(), {"+sv_hostname", ask.name});
+  if (!ask.password.empty()) w.insert(w.end(), {"+sv_password", ask.password});
+  if (ask.bots >= 0) w.insert(w.end(), {"+sv_bots", std::to_string(ask.bots)});
   const std::string map =
       ask.map.empty() ? std::string(ge::classicenhance::q1_profile().start_map) : ask.map;
   w.insert(w.end(), {"+map", map});

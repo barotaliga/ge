@@ -264,6 +264,15 @@ TEST(host_and_join_as_dry_runs) {
   const std::string listen = parse(out)["result.command"].text;
   CHECK_MSG(listen.find("+sv deathmatch 1 +sv maxclients 4 +map e1m2") != std::string::npos,
             listen);
+  // The window's own server takes the name, the password and the bots as its hosting settings.
+  CHECK(run({"host", "--map=dm6", "--name=Friday night", "--password=moon", "--bots=3", "--dry-run",
+             "--json"},
+            out, root) == 0);
+  const std::string named = parse(out)["result.command"].text;
+  CHECK_MSG(named.find("+sv_hostname \"Friday night\" +sv_password *** +sv_bots 3 +map dm6") !=
+                std::string::npos,
+            named);
+  CHECK_MSG(named.find("moon") == std::string::npos, named);
   CHECK(run({"join", "10.0.0.5:27500", "--dry-run", "--json"}, out, root) == 0);
   CHECK(parse(out)["result.command"].text.find("+connect 10.0.0.5:27500") != std::string::npos);
   CHECK(run({"host", "--port=70000"}, out, root) == 2);
