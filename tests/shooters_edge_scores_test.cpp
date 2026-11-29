@@ -138,12 +138,18 @@ TEST(the_scores_key_over_a_watched_demo_shows_its_strip_or_its_board) {
   std::vector<std::string> t = texts();
   CHECK(std::find(t.begin(), t.end(), "the Necropolis") != t.end());
   CHECK(std::find(t.begin(), t.end(), "2:05") != t.end());
-  // The level's end draws its own screen: nothing from the key.
+  // The level's end draws its own screen: nothing from the key, and the intermission's figures
+  // over a demo as over a game joined.
   ds.intermission = true;
+  ds.ended_at = 130;
   dl.begin(640, 400);
   cl::draw_watched_scores(dl, ds, art, 640, 400, true, false, board);
   CHECK(dl.cmds().empty());
+  const cl::ControlSettings keys;  // no key held
+  cl::draw_watched_screens(dl, ds, art, 640, 400, cl::kPrintSpeed, keys, board, 0);
+  CHECK(!dl.cmds().empty());
   ds.intermission = false;
+  ds.ended_at = -1;
   // A match: the players' board of every named slot, the recording's own marked.
   ds.serverinfo = {{"deathmatch", "1"}, {"teamplay", "0"}};
   ds.names[0] = "anna";

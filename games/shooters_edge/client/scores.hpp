@@ -65,10 +65,10 @@ menu::Scoreboard scores_of(const DemoState& ds);
 void draw_watched_scores(ge::ui::DrawList& dl, const DemoState& ds, const menu::ClassicArt& art,
                          int w, int h, bool held, bool teams_held, menu::BoardView& board,
                          float bar_unit = 0);
-// Both over a watched stream: a joined game's level end (`joined`), else what the score keys
-// (`keys`: +showscores, +showteamscores) hold up.
+// Both over a watched stream, a demo or a game joined: the level's end (the intermission, the
+// finale), else what the score keys (`keys`: +showscores, +showteamscores) hold up.
 void draw_watched_screens(ge::ui::DrawList& dl, const DemoState& ds, const menu::ClassicArt& art,
-                          int w, int h, double print_speed, bool joined,
-                          const ControlSettings& keys, menu::BoardView& board, float bar_unit);
+                          int w, int h, double print_speed, const ControlSettings& keys,
+                          menu::BoardView& board, float bar_unit);
 
 }  // namespace shooters_edge::client

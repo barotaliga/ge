@@ -211,9 +211,9 @@ void draw_watched_scores(ge::ui::DrawList& dl, const DemoState& ds, const menu::
 }
 
 void draw_watched_screens(ge::ui::DrawList& dl, const DemoState& ds, const menu::ClassicArt& art,
-                          int w, int h, double print_speed, bool joined,
-                          const ControlSettings& keys, menu::BoardView& board, float bar_unit) {
-  if (joined && draw_joined_level_end(dl, ds, art, w, h, print_speed)) return;
+                          int w, int h, double print_speed, const ControlSettings& keys,
+                          menu::BoardView& board, float bar_unit) {
+  if (draw_joined_level_end(dl, ds, art, w, h, print_speed)) return;
   draw_watched_scores(dl, ds, art, w, h, scores_held(keys), team_scores_held(keys), board,
                       bar_unit);
 }
