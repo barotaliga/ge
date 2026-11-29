@@ -116,9 +116,15 @@ std::string describe_ext(const Ext& e);
 
 // THE NATIVE LINK (kGeNative, M18x): the node both ends run when our client joins our server, the
 // QuakeWorld stream carried inside it (engine/net/tunnel.hpp) on the server's one port.
+// The native protocol's version. It is ours to change as we please, with no promise to older
+// clients yet (docs/goals/M18x.md): raise it with every change to what the link carries, and a
+// client of another version fails the node's handshake, so it joins the classic way where the
+// server is hybrid and is refused with what to do where it speaks only its own (sv_protocol).
+inline constexpr uint32_t kNativeVersion = 1;
+
 inline ge::net::TunnelConfig native_config(uint64_t seed) {
   ge::net::TunnelConfig c;
-  c.protocol = ge::net::protocol_id("shooters_edge-native", 1);
+  c.protocol = ge::net::protocol_id("shooters_edge-native", kNativeVersion);
   c.seed = seed;
   return c;
 }

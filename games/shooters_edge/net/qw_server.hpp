@@ -229,10 +229,13 @@ struct ServerConfig {
   bool antilag_projectiles = false;  // sv_antilag_projectiles: with 2, missiles in flight too
   int antilag_max_ms = 0;            // sv_antilag_max: no further back than this; 0 the history
   bool voice = false;                // offer the voice bit and relay voice
-  // sv_native: the socket runs the engine's node (net/tunnel.hpp), and the challenge answers our
-  // client's `getchallenge native` with the ge family's native bit; our clients then join through
-  // the node, everyone else as before on the same port.
+  // sv_protocol hybrid or native: the socket runs the engine's node (net/tunnel.hpp), and the
+  // challenge answers our client's `getchallenge native` with the ge family's native bit; our
+  // clients then join through the node, everyone else as before on the same port (hybrid).
   bool native = false;
+  // sv_protocol native: a client that connects the classic way (a classic client, or ours with
+  // its own protocol off or of another version) is refused with what to do.
+  bool native_only = false;
   bool voice_echo = false;                    // sv_voipecho: a speaker is sent his own voice back
   VoiceRoute voice_route = VoiceRoute::team;  // the target a connection starts with
   int earshot =
