@@ -175,6 +175,7 @@ TEST(the_lobby_speaks_the_classic_words_ready_break_and_begun) {
 
 TEST(the_lobby_says_its_own_lines_without_a_games_words) {
   sv::Lobby l;
+  l.settings.teams = true;  // a match in teams names the seat's team
   sv::lobby_join(l, 0, "ann", false, 0);
   sv::lobby_ready(l, 0, true, 0);
   CHECK(l.notes.size() == l.said.size());
