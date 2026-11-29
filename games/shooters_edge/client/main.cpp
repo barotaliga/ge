@@ -680,7 +680,6 @@ int run_main(int argc, char** argv) {
   // `sv_coop 1` from a cfg or the command line: the game starts as a coop game on the start map.
   cl::coop_frame(coop_mode, listen, game_content.campaign != nullptr, game_content.start_map,
                  next_map);
-
   // The held weapons (held.hpp): a classic game's own, else ours (the folder given, or the tree's).
   std::vector<ge::viewmodel::HeldModel> weapons;
   std::vector<std::string> model_dirs;
@@ -701,7 +700,6 @@ int run_main(int argc, char** argv) {
                "; next: fix the weapon's fire in games/shooters_edge/view/weapons.cpp");
     return 1;
   }
-
   cl::WorldDrawPtr world;      // the map's, made behind the window (client/map_load.hpp)
   bool world_current = false;  // the world is the server's map's (not the last map's)
   cl::MapLoad loader;
@@ -941,6 +939,7 @@ int run_main(int argc, char** argv) {
   // A demo or a server left: the listen server's world again, vsync back.
   back_to_listen = [&] {
     bench_map.reset();
+    cl::cancel_load(demo_load);  // its threads read the demo's folder, let go next
     bench_folder = {};
     bench_models = 0;
     hearing.stop();
@@ -1580,6 +1579,7 @@ int run_main(int argc, char** argv) {
       if (step == cl::TimedemoStep::new_level) {
         std::vector<std::string> lines;
         told.follow(ds.serverinfo), remix_sync();  // its server's remix: the level read from it
+        cl::cancel_load(demo_load);  // the last level's reads may hold the folder replaced here
         const cl::SearchPath& from = remix.state.on ? remix.files
                                                     : cl::demo_folder(bench_folder, args.basedir,
                                                                       args.game, ds, files, lines);

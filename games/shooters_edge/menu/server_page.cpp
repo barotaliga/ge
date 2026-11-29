@@ -95,7 +95,10 @@ void ServerPage::fill(ge::ui::Menu& menu, const gs::SettingsSheet* sheet,
       it.hint = r.help;
       if (r.how == gs::SheetHow::vote)
         it.hint += (it.hint.empty() ? "" : " ") + std::string("Changing it calls a vote.");
-      if (r.how == gs::SheetHow::fixed || r.how == gs::SheetHow::admin) {
+      if (r.how == gs::SheetHow::admin && owner_) {
+        it.hint += (it.hint.empty() ? "" : " ") +
+                   std::string("Changed over the remote console with your password.");
+      } else if (r.how == gs::SheetHow::fixed || r.how == gs::SheetHow::admin) {
         it.disabled = true;
         it.hint += (it.hint.empty() ? "" : " ") + std::string("The server's owner sets it.");
       }
@@ -125,7 +128,8 @@ void ServerPage::fill(ge::ui::Menu& menu, const gs::SettingsSheet* sheet,
 
 void ServerPage::send(const gs::SheetRow& row, const std::string& value,
                       ge::console::Console& con) {
-  for (const std::string& line : gs::sheet_change_lines(row, value)) con.execute("cmd " + line);
+  const char* how = row.how == gs::SheetHow::admin ? "rcon " : "cmd ";
+  for (const std::string& line : gs::sheet_change_lines(row, value)) con.execute(how + line);
   con.execute("serversheet changed");
 }
 
@@ -193,7 +197,8 @@ void ServerPage::event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, ge::conso
     pending_ = Pending{e.page, row->name, value, row->words, said(row->value), said(value)};
     return;
   }
-  if (row->how == gs::SheetHow::direct) send(*row, value, con);
+  if (row->how == gs::SheetHow::direct || (row->how == gs::SheetHow::admin && owner_))
+    send(*row, value, con);
 }
 
 void ServerPage::after(ge::ui::Menu& menu, std::string_view page_before,
