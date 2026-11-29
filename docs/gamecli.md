@@ -142,7 +142,9 @@ forwarders to go through, nearest first, with the chain the game's route setting
   the console file beside its record: `host send 27500 mod arena` switches its mods (the
   settings' layers read again, the match restarted under them).
 - `host` alone starts the window as a listen server, with the game's own words
-  (`Spec::listen_words`: Shooter's Edge's `+sv_port`, `+sv deathmatch 1`, `+map`).
+  (`Spec::listen_words`: Shooter's Edge's `+sv_port`, `+sv deathmatch 1`, `+map`). `--name`,
+  `--password` and `--bots` reach the window's hosting settings (`+sv_hostname`, `+sv_password`,
+  `+sv_bots`: the dedicated server's names), so either kind of server takes the same flags.
 - Each is recorded in the state folder (`hosted-<port>.txt`): `host list` says which still run,
   `host stop <port>` (or `--all`) ends them. A second server on a port the CLI runs is refused.
 - `join <address>` starts the window on a server (`Spec::join_words`: `+connect <address>`).
@@ -216,7 +218,6 @@ is each command's exit code; the terminals carry pings and ports, so they are me
 
 ## Not yet
 
-- The listen server's name and password from `host` (the window has no setting for them yet).
 - A listen server's port opened on the router (the dedicated server's is, `--open-port`), and
   listing with a rendezvous.
 - Talking to a running window (a setting changed live, the console's output read): the CLI

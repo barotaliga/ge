@@ -571,6 +571,10 @@ bool start_map(Listen& l, std::string& error) {
   c.map = l.map->name;
   c.seed = l.opt.seed;
   c.maxclients = l.opt.maxclients;
+  c.password = l.opt.password;
+  // The bots beside the player in a match (a campaign's companions are its party's), as many as
+  // the slots after the player's hold.
+  c.bots = wants_campaign(l.opt) ? 0 : std::clamp(l.opt.bots, 0, std::max(0, c.maxclients - 1));
   c.lobby = lobby ? 1 : 0;
   c.port = l.opt.port;
   if (l.opt.voice) c.rules.emplace("sv_voip", "1");

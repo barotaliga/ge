@@ -266,11 +266,14 @@ int cmd_host(Ctx& ctx) {
   const std::string log =
       (fs::path(ctx.places.logs) / ("listen-" + std::to_string(ask.port) + ".log")).string();
   // The password is the host's to share, never kept in the record or printed back.
-  std::string shown = joined(argv);
-  if (!ask.password.empty()) {
-    const size_t at = shown.find("--password=" + ask.password);
-    if (at != std::string::npos) shown.replace(at + 11, ask.password.size(), "***");
+  // The game's words may carry it as a flag (`--password=<it>`) or a setting's value
+  // (`+sv_password <it>`): either is shown as ***.
+  std::vector<std::string> masked = argv;
+  for (size_t i = 0; i < masked.size() && !ask.password.empty(); i++) {
+    if (masked[i] == "--password=" + ask.password) masked[i] = "--password=***";
+    if (masked[i] == "+sv_password" && i + 1 < masked.size()) masked[++i] = "***";
   }
+  const std::string shown = joined(masked);
   if (ctx.has("dry-run"))
     return answer(ctx,
                   json_obj({{"kind", json_str("listen")},

@@ -36,7 +36,8 @@ struct DedicatedHost {
   int port = 27500;
 };
 
-// What starting a server for `map` with the page's `settings` asks (the settings as cfg lines).
+// What starting a server for `map` with the page's `settings` asks: `sv_hostname`, `sv_password`
+// and `sv_bots` as its flags (the password kept out of the cfg file), the rest as cfg lines.
 ge::server::SpawnAsk dedicated_ask(
     const DedicatedHost& host, const std::string& map,
     const std::vector<std::pair<std::string, std::string>>& settings);
