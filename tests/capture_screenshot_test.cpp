@@ -221,6 +221,21 @@ TEST(a_named_screenshot_keeps_its_name_and_never_overwrites) {
   CHECK(gc::still_options(set, note).format == gc::StillFormat::kJpg && note.empty());
 }
 
+// Two named before the next frame is drawn (a script on a slow machine): both are written from
+// that frame, the first never lost to the second.
+TEST(two_named_before_a_frame_are_both_written) {
+  const fs::path dir = fresh_dir("ge_screenshot_two") / "screenshots";
+  gc::ScreenshotSettings set = kPng;
+  gc::Screenshots shots(dir.string(), "game", &set);
+  std::string why;
+  CHECK(shots.request("first", &why) && shots.request("second", &why));
+  CHECK(shots.due() && shots.write(8, 8, frame(8, 8)));
+  CHECK(!shots.due());
+  shots.flush();
+  CHECK(fs::exists(dir / "first.png") && fs::exists(dir / "second.png"));
+  CHECK(pngs(dir).size() == 2);
+}
+
 // A template (`scr_template`) names each screenshot by the first free number in its X's; one with
 // no X is a plain name; one leaving the folder is passed over for the time's name. Compression 0
 // stores a png's rows unpacked.

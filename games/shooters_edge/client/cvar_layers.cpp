@@ -453,6 +453,34 @@ void add_first(con::Console& c, const GameBindings& b) {
                   .max = 10000,
                   .values = "1..10000: that fast (100 the default: silence to full in 2.55 s)"},
                  &ambient_settings().fade);
+  c.cvars().bind({.name = "s_level_sounds",
+                  .fallback = "1",
+                  .help = "Whether the level's own fixed sounds are heard: a torch's crackle, a "
+                          "machine's hum, the wind at a window.",
+                  .kind = con::CvarKind::boolean,
+                  .values = "1: heard (the default); 0: not heard, those playing stopped at once"},
+                 &ambient_settings().statics);
+  // The modern client's spellings of these: its s_ names for the ambience, its cl_ for the level's
+  // own sounds, and two switches over the engine's sound (s_enable, s_autofocus) by their values.
+  c.cvars().add_synonym("s_ambientlevel", "ambient_level");
+  c.cvars().add_synonym("s_ambientfade", "ambient_fade");
+  c.cvars().add_synonym("cl_staticsounds", "s_level_sounds");
+  if (c.cvars().find("s_enable") != nullptr)  // its "no sound at all" is our sound off
+    c.cvars().add_mapped_synonym("s_nosound", "s_enable", {{"1", "0"}, {"0", "1"}});
+  if (c.cvars().find("s_autofocus") != nullptr)  // its 1 heard from another window, 0 not
+    c.cvars().add_mapped_synonym("sys_inactivesound", "s_autofocus", {{"1", "0"}, {"0", "2"}});
+  // Its voice settings over the engine's voice (net/net_cvars.cpp): when the microphone is sent
+  // (its 0 sends only while the talk key is held, as ours), how long it stays open after speech,
+  // whether others are heard at all, and its talk key.
+  if (c.cvars().find("voice_mode") != nullptr) {
+    c.cvars().add_synonym("cl_voip_send", "voice_mode");
+    c.cvars().add_synonym("cl_voip_vad_delay", "voice_hangover");
+    c.cvars().add_mapped_synonym("cl_voip_play", "voice_volume", {{"1", "1"}, {"0", "0"}});
+  }
+  if (c.has_command("+voice")) {
+    c.add_command_synonym("+voip", "+voice");
+    c.add_command_synonym("-voip", "-voice");
+  }
   if (b.noskins != nullptr) *b.noskins = 0;  // its figures are its own (choose_figure)
   if (b.screen != nullptr) {  // Quake II's view and 2D settings set aside, the shared ones kept
     const Screen2D shared = *b.screen;

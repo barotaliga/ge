@@ -694,6 +694,7 @@ void place_models(const Listen& l, std::vector<Placed>& out) {
     p.alpha = st.extras.has_alpha ? st.extras.alpha : 1.0f;
     if (st.extras.has_colormod)
       for (int c = 0; c < 3; c++) p.colormod[c] = st.extras.colormod[c];
+    p.scale = st.scale;
     p.origin = st.origin;
     p.angles = st.angles;
     out.push_back(p);

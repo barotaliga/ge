@@ -286,6 +286,14 @@ void bi_checkclient(pg::Vm& vm) {
   pg::return_int(vm, sees(s, from, eye_of(s, self)) ? pg::entity_value(vm, c) : 0);
 }
 
+// hears(from, to): 1 when the point `to` is in the hearing set of the point `from` (the map's PHS:
+// a sound made at `from` can reach `to`, round corners and through open doors); 1 on a map with no
+// sets, where every point hears every other.
+void bi_hears(pg::Vm& vm) {
+  const QcServer& s = server_of(vm);
+  pg::return_float(vm, hears(s, vec_arg(vm, 0), vec_arg(vm, 1)) ? 1.0f : 0.0f);
+}
+
 void bi_find(pg::Vm& vm) {
   QcServer& s = server_of(vm);
   const int start = any_entity(vm, 0, "find");
@@ -598,7 +606,8 @@ void bi_makestatic(pg::Vm& vm) {
     st.origin = field_v(vm, e, pg::vm_layout(vm).f.origin);
     st.angles = field_v(vm, e, pg::vm_layout(vm).f.angles);
     st.extras = s.extras[static_cast<size_t>(e)];
-    // The mod's own see-through and tint fields are kept with it, as the map's keys are.
+    st.scale = entity_scale(s, e);
+    // The mod's own size, see-through and tint fields are kept with it, as the map's keys are.
     const float alpha = entity_alpha(s, e);
     st.extras.has_alpha = alpha != 1;
     st.extras.alpha = alpha;

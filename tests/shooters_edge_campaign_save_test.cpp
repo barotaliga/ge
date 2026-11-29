@@ -124,6 +124,10 @@ TEST(strings_parms_and_settings_come_back) {
   a.c.players[0].parms[3] = 42;
   a.c.serverflags = 5;
   s.lightstyles[3] = "abcz";
+  sv::StaticEntity big;  // a static the program grew before makestatic keeps its size
+  big.modelindex = 1;
+  big.scale = 2.5f;
+  s.statics.push_back(big);
   std::vector<uint8_t> file;
   std::string error;
   CHECK_MSG(sv::campaign_save(a.c, file, error), error);
@@ -136,6 +140,7 @@ TEST(strings_parms_and_settings_come_back) {
   CHECK(b.c.players[0].parms[3] == 42 && b.c.players[0].active);
   CHECK(b.c.serverflags == 5);
   CHECK(t.lightstyles[3] == "abcz");
+  CHECK(!t.statics.empty() && t.statics.back().scale == 2.5f);
   CHECK(t.cvars.find("skill")->number == 3);
   CHECK(t.clients[0].active && t.sv.clients[0].active);
 }

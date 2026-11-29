@@ -406,6 +406,9 @@ void remote_rcon_step(Remote& r, double now_s, std::vector<std::string>& said);
 std::string remote_status(const Remote& r);
 // The words before the server's name for a stage ("playing on ").
 const char* remote_stage_words(ClientStage s);
+// Whether a step from stage `was` to `now` is news for the console: its words change (the
+// challenge and the connect both say "connecting to", said once), or the server dropped us.
+bool remote_stage_news(ClientStage was, ClientStage now);
 // The console's foot while a game is joined but not yet played (console/view.hpp's set_foot): the
 // file coming and its share ("maps/dm2.bsp", `progress` 0.4: the console draws the charset's bar
 // and "40%" after the name), or "Loading dm2..." while signing on; "" (and `progress` -1) once

@@ -1307,7 +1307,8 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
           away = {away.x < 0 ? -1.0f : 1.0f, 0, 0};
         else
           away = {0, away.y < 0 ? -1.0f : 1.0f, 0};
-        if (p.set.under_plat && s.waterlevel < 2 && crush == nullptr) {
+        if ((p.set.under_plat || (p.set.ride_out_from_under && under_raised(p, s, l.mover))) &&
+            s.waterlevel < 2 && crush == nullptr) {
           // Toward the nearest node off it, outside its box (a plat in a shaft is walled on some
           // sides: under base2's raised lift to bunk1 he pressed the nearer side, a wall, and
           // standing in its field held it up for good; a trace from inside its box starts solid,

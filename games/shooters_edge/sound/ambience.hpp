@@ -30,10 +30,13 @@ inline constexpr float kAmbientFloor = 0.03f;  // a target under this is silence
 
 // THE PLAYER'S AMBIENCE SETTINGS (`ambient_level`, `ambient_fade`), one set for the window: the
 // volume a leaf's full level plays at, and how fast a level moves, in 255ths of full a second.
-// `ambient_level` 0 silences the ambience at once.
+// `ambient_level` 0 silences the ambience at once. `statics` (`cl_staticsounds`): whether the
+// level's fixed sounds (a torch's crackle, a machine's hum, placed by the map) are heard; turned
+// off, those playing stop at once, and turned on again they start where they stand.
 struct AmbientSettings {
   float level = kAmbientVolume;
   float fade = 100;
+  bool statics = true;
 };
 AmbientSettings& ambient_settings();
 

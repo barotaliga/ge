@@ -138,6 +138,7 @@ struct WorldStatic {
   Vec3f origin, angles;
   float alpha = 1;
   float colormod[3] = {1, 1, 1};
+  float scale = 1;
 };
 
 struct RulesWorld {
