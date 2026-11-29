@@ -9,6 +9,7 @@
 // ge:keywords test way_gates way_gate_names way_wake_gates gate_dead deathtarget
 // ge:keywords button_dooms killbox biggun button_spins func_rotating boss2
 // ge:keywords door_is_lever lever mine4 hurt_gate killing-field boss1
+// ge:keywords button_opens func_door_secret secret-door hip1m1
 // ge:skill shooterbots testing
 #include <memory>
 #include <string>
@@ -155,6 +156,51 @@ TEST(a_button_whose_relays_reach_a_killbox_dooms_and_one_that_opens_a_door_does_
   CHECK(!sb::button_dooms(blocks, "t5"));
   CHECK(!sb::button_dooms(blocks, "t7"));  // a blast a player lives through
   CHECK(!sb::button_dooms(blocks, nullptr));
+}
+
+// hip1m1's exit, cut down: the shot button fires t685, whose relays open the secret walls (t686)
+// and toggle the doors beside them (t687). Every one of them is the button's door.
+TEST(a_button_opens_the_secret_doors_its_relays_name_as_well_as_its_doors) {
+  const std::vector<sb::EntityBlock> blocks = blocks_of(R"({
+"classname" "worldspawn"
+}
+{
+"classname" "trigger_relay"
+"targetname" "t685"
+"target" "t686"
+}
+{
+"classname" "trigger_relay"
+"targetname" "t685"
+"target" "t687"
+"delay" "2"
+}
+{
+"classname" "func_door_secret"
+"targetname" "t686"
+"model" "*71"
+}
+{
+"classname" "func_door"
+"targetname" "t687"
+"model" "*72"
+}
+{
+"classname" "func_wall"
+"targetname" "t686"
+"model" "*80"
+}
+{
+"classname" "func_door_secret"
+"targetname" "t900"
+"model" "*81"
+}
+)");
+  const std::vector<std::string> fired = sb::button_fires(blocks, "t685");
+  CHECK(sb::button_opens(fired, blocks[3]));   // the secret wall, through a relay
+  CHECK(sb::button_opens(fired, blocks[4]));   // the door, through the other
+  CHECK(!sb::button_opens(fired, blocks[5]));  // a wall by that name is no door
+  CHECK(!sb::button_opens(fired, blocks[6]));  // a secret door it does not name
 }
 
 TEST(a_button_that_sets_a_blade_spinning_spins_through_its_relays_and_a_door_button_does_not) {

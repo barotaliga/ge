@@ -133,17 +133,42 @@ void way_trigger_sides(WayThrough& w, const NavGraph& g) {
 
 void way_shot_sides(WayThrough& w, Fighter& f, const NavGraph& g, const BotView& s, double t) {
   constexpr double kSoughtEvery_s = 5;  // the search traces many lines: not at every plan
+  // Each node: 1 when the way to it rides a door the step at hand opens, 0 when not, -1 not known.
+  std::vector<int8_t> via;
   for (WayStep& st : w.steps) {
     if (st.kind != WayKind::button || st.done || st.button < 0 || st.node < 0 ||
-        w.search.reached(st.node) || t - st.shot_sought < kSoughtEvery_s)
+        t - st.shot_sought < kSoughtEvery_s)
       continue;
-    st.shot_sought = t;
     ButtonSpot& bs = f.button_spots[static_cast<size_t>(st.button)];
     if (!bs.shoot) continue;
+    // Reached only by riding what the shot opens (hip1m5's pillar, sunk by a shot at the ceiling
+    // above its top): no way there, so shot from a place he reaches without it.
+    via.assign(g.nodes.size(), -1);
+    const auto rides_door = [&](int32_t n) {
+      int32_t a = n;
+      std::vector<int32_t> walk;
+      while (a >= 0 && via[static_cast<size_t>(a)] < 0) {
+        walk.push_back(a);
+        a = w.search.prev(a);
+      }
+      int8_t v = a >= 0 ? via[static_cast<size_t>(a)] : 0;
+      for (size_t k = walk.size(); k-- > 0;) {
+        const int32_t mv = g.nodes[static_cast<size_t>(walk[k])].mover;
+        for (const int d : st.doors) v = static_cast<int8_t>(v | (mv >= 0 && mv == d ? 1 : 0));
+        via[static_cast<size_t>(walk[k])] = v;
+      }
+      return v != 0;
+    };
+    if (w.search.reached(st.node) && !rides_door(st.node)) continue;
+    st.shot_sought = t;
     int32_t best = -1;
     float best_d = kShotFrom * kShotFrom;
     for (size_t n = 0; n < g.nodes.size(); n++) {
-      if (!w.search.reached(static_cast<int32_t>(n))) continue;
+      // Nor from a mover's top (hip1m1's exit button, seen only from a lift's floor at its foot:
+      // with the lift up he stood over its shaft for good).
+      if (!w.search.reached(static_cast<int32_t>(n)) || g.nodes[n].mover >= 0 ||
+          rides_door(static_cast<int32_t>(n)))
+        continue;
       const sh::Vec3f o = g.nodes[n].origin;
       const sh::Vec3f d = o - bs.at;
       const float dd = d.x * d.x + d.y * d.y + d.z * d.z;
