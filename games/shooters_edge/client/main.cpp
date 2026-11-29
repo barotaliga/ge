@@ -744,7 +744,7 @@ int run_main(int argc, char** argv) {
   // `cr_items` (remix.hpp's `worn_arsenal`): worn from the next map; `reopened`: worn again.
   std::string worn_said;                        // the last worn_line printed (worn_news)
   const auto remix_wear = [&](bool reopened) {  // true: the remix is worn as its settings say
-    remix.mod_rules = !game_content.module.empty() || !game_content.native_library.empty();
+    remix.mod_rules = cl::rules_keep_own(game_content, remix, listen.opt);
     const bool dressed = cl::remix_dress(remix, remix_now(), args.profile);
     listen.opt.remix_info = cl::remix_info_lines(remix);  // told to everyone who joins
     if (!dressed && !reopened) return true;
@@ -767,7 +767,9 @@ int run_main(int argc, char** argv) {
     remix.balance = remix_settings.balance;  // the next map read weighs by them
     const auto open = std::pair(remix_now().enabled, remix_now().expansions);
     const bool same_files = open == remix_open && remix_for == args.basedir;
-    if (same_files && cl::remix_parts(remix_now()) == remix_items) return true;
+    if (same_files && cl::remix_parts(remix_now()) == remix_items &&
+        remix.mod_rules == cl::rules_keep_own(game_content, remix, listen.opt))
+      return true;
     if (cl::busy(loader)) return false;  // its threads may read the other game's files: next frame
     remix_items = cl::remix_parts(remix_now());
     // A cr_ setting changed while the remix is off takes nothing: the console says why.
