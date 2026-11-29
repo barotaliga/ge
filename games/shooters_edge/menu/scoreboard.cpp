@@ -208,4 +208,19 @@ void draw_scorebar(ui::DrawList& dl, const ClassicArt& art, int width, int heigh
             184, kBarY + 4);
 }
 
+void draw_spectator_bar(ui::DrawList& dl, const ClassicArt& art, int width, int height,
+                        float bar_unit) {
+  if (art.glyphs.empty()) return;
+  const ClassicLayout l =
+      classic_screen_on_foot(width, height, art.scores_scale > 0 ? art.scores_scale : bar_unit);
+  const ClassicPen pen{dl, art, l};
+  const ClassicType type{pen, true};
+  if (const ui::Image* bar = art.find("scorebar"))
+    pen.picture(bar, 0, kBarY);
+  else
+    dl.rect(pen.at(0, kBarY, 320, 24), ui::hex(0x000000, 0.75f));
+  type.text("SPECTATOR MODE", 104, kBarY + 4);
+  type.text("Press [ATTACK] for AutoCamera", 52, kBarY + 12);
+}
+
 }  // namespace shooters_edge::menu
