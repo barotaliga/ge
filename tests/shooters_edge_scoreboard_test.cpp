@@ -222,6 +222,24 @@ TEST(the_scorebar_shows_the_maps_clock) {
   CHECK(at(wide, 160 + 184 * 3, 660) != nullptr && at(wide, 160 + 184 * 3, 660)->code == 'T');
 }
 
+// A spectator following nobody: the scorebar with what he is and how to follow, at the classic
+// strip's places; nothing in the modern look.
+TEST(a_free_spectators_strip_says_how_to_follow) {
+  const mn::ClassicArt art = fixture_art();
+  ui::DrawList dl;
+  dl.begin(320, 200);
+  mn::draw_spectator_bar(dl, art, 320, 200);
+  const std::vector<Glyph> g = glyphs_of(dl, art);
+  CHECK(row_text(g, 180) == "SPECTATORMODE");
+  CHECK(at(g, 104, 180) != nullptr && at(g, 104, 180)->code == 'S');
+  CHECK(row_text(g, 188) == "Press[ATTACK]forAutoCamera");
+  CHECK(at(g, 52, 188) != nullptr && at(g, 52, 188)->code == 'P');
+  const mn::ClassicArt none;
+  dl.begin(1280, 720);
+  mn::draw_spectator_bar(dl, none, 1280, 720);
+  CHECK(dl.cmds().empty());
+}
+
 TEST(without_the_packs_pictures_the_board_is_the_games_own_card) {
   const mn::ClassicArt none;
   ui::DrawList dl;

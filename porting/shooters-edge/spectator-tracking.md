@@ -271,3 +271,71 @@ eyes") and `cl_hightrack` (default 0, follow the top fragger). [read]
   damage-flash tint is NOT given to trackers by mvdsv. [read]
 - Team colours: a tracking ezQuake treats the tracked player's slot as "my teammate" for forced
   colours. [read]
+
+## What a spectator's screen shows
+
+Read: the QuakeWorld client in id Software's Quake source release (latest commit), called
+"stock" below, and ezQuake release 3.6.9. Positions are in the bar's 320 pixel wide strip
+(stock: at the screen's left edge; ezQuake: centred while `scr_centerSbar` is 1, the default),
+in rows above the bottom of the screen; text is 8 by 8 pixel characters. The bar claims 48 rows
+below `viewsize` 110 (inventory row plus main line), 24 rows from 110 to 119, none from 120,
+the default `viewsize` 100 with `cl_sbar` 0 is head-up mode (numbers over the view, no
+backdrops). [read]
+
+### Free (not tracking)
+
+- Neither client draws the main line's numbers or the inventory row. [read]
+- The main line shows the solo scoreboard's backdrop picture over the bottom 24 rows (head-up
+  mode too) with two fixed lines: `SPECTATOR MODE` from x 104, top 20 rows up (centred on 160),
+  and `Press [ATTACK] for AutoCamera` from x 52, top 12 rows up (8 pixels right of centre).
+  `[ATTACK]` is literal: no key name is looked up. [read; spans derived]
+- Stock always draws it. ezQuake draws it only while `scr_spectatorMessage` is non-zero
+  (default 1); at 0 the main line is left empty. ezQuake's new HUD (`scr_newhud` 1) draws neither
+  bar nor message. [read]
+- ezQuake with the opaque bar fills the inventory row's area with the tiled console backdrop for
+  a free spectator, covering the frag boxes; in head-up mode they show. [read; covering derived]
+
+### Tracking
+
+- The main line and inventory row are drawn as for a player, from the tracked player's stats.
+  While the scoreboard key is held, or the tracked player's health is 0 or less, the main line
+  shows the solo scoreboard instead. [read]
+- Stock: `Tracking <name>, [JUMP] for next`, the name cut to 13 characters, at x 0, top 32 rows
+  up (just above the main line; with a 48 row bar it overlaps the bottom 8 rows of the weapon
+  icons). [read; overlap derived]
+- ezQuake: the text is `scr_tracking`, `%n` the tracked player's full name, `%t` his team in
+  teamplay (else empty). Default `Tracking: %t %n, JUMP for next` with `Tracking:` and `JUMP` in
+  the font's coloured half, no brackets. At x 0, 8 rows above the main line in head-up mode, and
+  8 rows above the whole bar with the opaque bar (56 rows up with 48 rows). The new HUD's
+  `tracking` element (format `hud_tracking_format`, same default) sits centred just above the
+  `face` element. [read]
+
+### The frag boxes
+
+- Up to 4 boxes, 28 pixels wide, from x 194, 32 pixels apart, frag counts on the band's top
+  text row; spectators are skipped. [read; x derived]
+- Stock: drawn free and tracking (not in head-up mode on screens 512 or more wide); no box is
+  bracketed for a spectator. [read]
+- ezQuake: deathmatch only, `scr_drawHFrags` (default 1), hidden while a scoreboard key is held.
+  Tracking, the tracked player counts as "you": his box is bracketed and replaces the last box
+  when he is not in the top 4; in teamplay his team's box is bracketed. [read]
+
+### The scoreboard key
+
+- A dead tracked player does not bring the scoreboard up for a spectator, in either client; only
+  the key does. [read]
+- Stock tracking: the main line becomes the backdrop with `Time :` and minutes and seconds at
+  x 184; the inventory row and tracking line stay. Free: the bar is unchanged. [read]
+- ezQuake: the frag boxes and inventory row are hidden for everyone while held; tracking, the
+  main line is the solo scoreboard, empty in deathmatch by default (`scr_scoreboard_showclock`
+  and `scr_scoreboard_showmapname` both 0); the tracking line stays. [read]
+
+### Other differences
+
+- No view bob for a spectator in either client. [read]
+- The held weapon is never drawn free; tracking, only once locked and with `cl_chasecam` 1
+  (default 0 in stock, 1 in ezQuake). [read]
+- The crosshair follows `crosshair` as for a player. [read]
+- ezQuake only: name tags (`scr_autoid`, default 5) for spectators and demo playback: the name
+  of each visible, living, non-spectator player except the tracked one, centred over a point 28
+  units above his origin; health and armour bars only in recorded-demo playback. [read]

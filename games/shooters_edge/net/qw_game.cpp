@@ -1255,6 +1255,10 @@ void sync_seats(Game& g) {
     }
     if (i == 0) sync_host(g);
     if (!c.rules_active) continue;
+    if (!c.local && c.spectator) {  // no seat: a spectator never holds a countdown back
+      if (seat.used && !seat.bot) gs::lobby_leave(r.lobby, i, now), g.applied[at] = nullptr;
+      continue;
+    }
     if (!c.local && !seat.used) {
       gs::lobby_join(r.lobby, i, c.name, false, now);
       seat.warm = true;  // a client who joined over the network is on the map already
@@ -1393,6 +1397,7 @@ QwRefereeGame referee_game(Game& g) {
       g.qw.get(),  &g.rules,   room ? &room->lobby : nullptr, room ? &room->announcer : nullptr,
       &g.overtime, &g.settings};
   f.in_match = !room || room->lobby.phase == gs::LobbyPhase::match;
+  f.vote_open = g.vote.open;
   f.now = g.now_s;
   f.map_known = [](const void* c, std::string_view m) {
     gs::VoteCheck out;

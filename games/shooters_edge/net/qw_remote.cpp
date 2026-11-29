@@ -1268,6 +1268,7 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
   d.bytes.erase(d.bytes.begin(), d.bytes.begin() + static_cast<std::ptrdiff_t>(d.pos));
   d.pos = 0;
   d.state.angles = r.view;  // the drawn view is the hands', never a tick behind
+  d.state.following = r.end.cfg.spectator && r.follow.camera.slot >= 0;  // qw_follow.hpp
   d.state.angles.y = d.state.angles.y + r.jump_aid.shown;  // and the easy jump's swing as shown
   // The other players run forward to the drawn time, then the player's own place predicted round
   // them (the last correction decaying over it), then the other entities drawn between frames.

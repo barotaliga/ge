@@ -156,13 +156,16 @@ TEST(rows_dim_until_the_console_knows_what_they_need) {
   CHECK(!item(m, "host", "fraglimit")->disabled);
   CHECK(item(m, "host", "fraglimit")
             ->choices[static_cast<size_t>(item(m, "host", "fraglimit")->choice)] == "20");
-  // HOST NAME shows the server's name beside it once the server has one.
-  CHECK(item(m, "host", "hostname")->disabled);
-  server.add({.name = "hostname", .fallback = "Frag Hall", .kind = ge::console::CvarKind::text});
+  // HOST NAME is the window's hosting setting (sv_hostname): dimmed until the window hosts, then
+  // its name beside it.
+  CHECK(item(m, "host", "sv_hostname")->disabled);
+  std::string name = "Arena";
+  w.con.cvars().bind({.name = "sv_hostname", .fallback = name, .kind = ge::console::CvarKind::text},
+                     &name);
   sm::refresh(m, host);
-  CHECK_MSG(!item(m, "host", "hostname")->disabled &&
-                item(m, "host", "hostname")->text == "HOST NAME  Frag Hall",
-            item(m, "host", "hostname")->text);
+  CHECK_MSG(!item(m, "host", "sv_hostname")->disabled &&
+                item(m, "host", "sv_hostname")->text == "HOST NAME  Arena",
+            item(m, "host", "sv_hostname")->text);
 }
 
 TEST(quakes_episodes_follow_the_maps_the_packs_hold) {

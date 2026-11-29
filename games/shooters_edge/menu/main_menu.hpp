@@ -50,6 +50,10 @@ enum class Target : uint8_t {
   none,    // an action or a heading: nothing stored
   client,  // a client cvar, set at once (`<cvar> <value>`)
   server,  // a listen server cvar, set by START (`sv <cvar> <value>`)
+  // A hosting setting of the window's (`sv_bots`, `sv_lobby`, `sv_hostname`, `sv_password`): set
+  // by START on the window (`<cvar> <value>`) before the map loads, or handed to the dedicated
+  // server program under the same name. A text one (`field`) is typed in the console.
+  host,
 };
 
 // One choice of a choice entry: the words shown and the value written.

@@ -6,8 +6,10 @@
 //
 // THE TABLE, a map a row: how long he took and where its exit led; the keys on the map and the ones
 // he took; the objectives and secrets the level counts and those found; the help messages; the
-// monsters and those killed; the plan's steps done. THE PICTURES, a map each: its floors from above
-// with his track in yellow, the keys (green, ringed red once taken) and the exits (blue).
+// monsters and those killed; the plan's steps done. THE PICTURES, a map each: the map on the live
+// map's plate (livemap/route.hpp, as every campaign lab draws a run; the fixture's untextured
+// halls outlined instead) with his track, the keys (green, ringed red once taken) and the exits.
+// It links the live map, so it builds with the GPU, as Quake's campaign lab does.
 //
 // Without `--game` the unit is our own: three floored halls of brushes in a pack, so CI needs no
 // game data and the run is a digest. The first is split by a wall whose door only opens for the
@@ -19,13 +21,14 @@
 // the release preset a map's run takes seconds, not the debug build's minutes.
 //
 // ge:summary Lab: a unit of Quake II played start to end by a script: exits, keys, objectives
-// ge:keywords lab se-q2-unit q2 unit play-through scripted-playthrough run_q2_unit
+// ge:keywords lab se-q2-unit q2 unit play-through scripted-playthrough run_q2_unit route-picture
 // ge:keywords exit key trigger_key objective target_goal secret target_help way-through
 // ge:skill shooter labs bots
 // ge:test tests/shooters_edge_q2_unit_test.cpp
 #include <algorithm>
 #include <cstdio>
 #include <memory>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -41,6 +44,7 @@
 #include "shooters_edge/bots/q2_unit.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/livemap/route.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "vfs/pak.hpp"
 
@@ -53,6 +57,7 @@ namespace sv = shooters_edge::server;
 namespace cl = shooters_edge::client;
 namespace pf = shooters_edge::profiles;
 namespace bt = shooters_edge::bots;
+namespace lv = shooters_edge::livemap;
 
 using Pairs = std::vector<std::pair<std::string, std::string>>;
 
@@ -161,6 +166,7 @@ bool unit(std::vector<uint8_t>& pak, std::string& error) {
 struct Loader {
   const cl::SearchPath* files = nullptr;
   std::vector<std::shared_ptr<const br::Map>> read;  // each map read, by the order asked
+  std::vector<std::vector<uint8_t>> bytes;           // each map file's bytes, the same order
   bool keep = true;  // false: none kept (the gear's earlier maps, read once)
 };
 
@@ -173,12 +179,16 @@ bool load(void* ctx, const std::string& name, sv::MapSpec& out, std::string& err
   out = sv::MapSpec();
   out.name = name;
   out.brushes = read;
-  if (l.keep) l.read.push_back(read);
+  if (l.keep) {
+    l.read.push_back(read);
+    l.bytes.push_back(std::move(m->file));
+  }
   return true;
 }
 
-// The map from above: its floors, his track, the keys and the exits.
-gl::Picture overhead(const br::Map& map, const bt::UnitMap& um) {
+// The map from above with no plate to draw on (the fixture's halls, untextured): its floors
+// outlined, his track, the keys and the exits.
+gl::Picture sketch(const br::Map& map, const bt::UnitMap& um) {
   constexpr int kSize = 560, kPad = 24;
   gl::Picture p = gl::create_picture(kSize, kSize + 40, {18, 18, 22});
   if (map.models.empty()) return p;
@@ -255,6 +265,42 @@ gl::Picture overhead(const br::Map& map, const bt::UnitMap& um) {
   return p;
 }
 
+// The map from above on the live map's plate (its floors shaded by its own textures, its liquids,
+// as every bot picture is drawn): his track, the party's, the exits and the keys (green, ringed
+// red once taken). No plate (no palette, or a map that does not draw): the sketch.
+gl::Picture overhead(const br::Map& map, const bt::UnitMap& um, std::span<const uint8_t> bytes,
+                     std::span<const uint8_t> palette, const cl::SearchPath& files) {
+  lv::Plate plate;
+  std::string why;
+  if (palette.empty() || bytes.empty() ||
+      !lv::build_plate(bytes, um.name, palette, 1400, &plate, &why, &files))
+    return sketch(map, um);
+  lv::RouteMarks marks;
+  const auto put = [](std::vector<std::array<float, 3>>& to, const std::vector<sh::Vec3f>& from) {
+    for (const sh::Vec3f& v : from) to.push_back({v.x, v.y, v.z});
+  };
+  put(marks.track, um.track);
+  for (const std::vector<sh::Vec3f>& t : um.party) {
+    marks.party.emplace_back();
+    put(marks.party.back(), t);
+  }
+  put(marks.exits, um.exits);
+  const ge::ui::Image img = lv::draw_route(plate, marks);
+  gl::Picture p;
+  p.width = img.width;
+  p.height = img.height;
+  p.rgba = img.rgba;
+  const double r = std::max(5.0, static_cast<double>(img.width) / 120.0);
+  for (size_t k = 0; k < um.keys_at.size(); k++) {
+    const double x = plate.frame.px(um.keys_at[k].x), y = plate.frame.py(um.keys_at[k].y);
+    gl::fill_disc(p, x, y, r + 2, {20, 20, 20});
+    gl::fill_disc(p, x, y, r, {90, 220, 110});
+    if (static_cast<int>(k) < um.keys_taken)
+      for (int ring = 0; ring < 3; ring++) gl::draw_ring(p, x, y, r + 3 + ring, {255, 70, 70});
+  }
+  return p;
+}
+
 void run(gl::Lab& lab) {
   const pf::GameProfile& game = *pf::find_game("q2");
   const ge::classicenhance::Profile& content = pf::content_of(game);
@@ -281,6 +327,9 @@ void run(gl::Lab& lab) {
     first = pack == sv::Q2Pack::base ? "base1" : std::string(sv::q2_pack_start_map(pack));
   }
   if (!lab.arg("first").empty()) first = lab.arg("first");
+  // The game's palette, which the plate shades a map's own textures by (none: the sketch).
+  std::vector<uint8_t> palette_store;
+  const std::span<const uint8_t> palette = cl::game_palette(files, palette_store, content);
   Loader loader;
   loader.files = &files;
   bt::UnitOptions opt;
@@ -381,6 +430,7 @@ void run(gl::Lab& lab) {
     opt.first = run.first;
     opt.before = run.before;
     loader.read.clear();
+    loader.bytes.clear();
     const bt::UnitReport r = bt::run_q2_unit(opt);
     if (!r.ok) {
       lab.fail(r.error, "Read the reason above. Skill: bots.");
@@ -449,15 +499,20 @@ void run(gl::Lab& lab) {
       shots.emplace_back(
           gl::Shot{m.name,
                    m.name + (m.finished ? " played through" : " not finished"),
-                   "The floors of " + m.name +
-                       " from above with the way the script took in yellow from "
-                       "his start (ringed white), the keys in green (ringed red once he took them) "
-                       "and the exits in blue.",
-                   "a yellow line from the white ring to a blue exit",
+                   m.name +
+                       " from above as the live map draws it, with the way he took from "
+                       "his start (a blue square): blue at the start to red at the end, or with "
+                       "partners each bot in its own colour (red the first). The keys are green, "
+                       "ringed red once taken, and the exits are gold rings.",
+                   "a line from the blue square to a gold ring",
                    {{"map", m.name}, {"game", own ? "fixture" : "local packs"}}},
-          overhead(*loader.read[k], m));
+          overhead(*loader.read[k], m,
+                   k < loader.bytes.size() ? std::span<const uint8_t>(loader.bytes[k])
+                                           : std::span<const uint8_t>(),
+                   palette, files));
     }
     loader.read.clear();
+    loader.bytes.clear();
   }
   t.title = each ? "Each map of the campaign on its own"
                  : "The unit from " + first + (unit_done ? " out to " + out_to : ", not finished");

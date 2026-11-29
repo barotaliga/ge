@@ -614,6 +614,7 @@ hud::Status demo_status(const DemoState& s, double t) {
   h.current_ammo = s.stats[kStatAmmo];
   const size_t me = static_cast<size_t>(std::clamp(s.player, 0, 31));
   h.frags = s.frags[me];
+  h.free_spectator = s.protocol != 34 && s.spectator[me] && !s.following;
   h.shirt = s.top[me], h.pants = s.bottom[me];
   // The body, where the stream tells it (scripts' values): Quake II's move, else the velocity a
   // client's recording or a single player's keeps.
