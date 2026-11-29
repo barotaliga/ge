@@ -35,7 +35,8 @@
 //
 // ge:summary Cfg files: the startup order (default, config, autoexec, +commands), saving, help
 // ge:keywords cfg config cfg_save config-cfg autoexec default-cfg server-cfg start
-// ge:keywords start-order client_order server_order start-step split_command_line save_text describe help command-line dump template
+// ge:keywords start-order client_order server_order start-step split_command_line save_text
+// ge:keywords describe help command-line dump template
 // ge:keywords save-scope series-config one-config per-game-config
 // ge:skill console
 // ge:test tests/console_cfg_test.cpp

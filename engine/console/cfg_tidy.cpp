@@ -112,10 +112,10 @@ struct Setting {
   const Cvar* cvar = nullptr;
   std::string name, value, verb;
   bool has_value = false;
-  bool is_setting = false;  // a set, or a word that names a cvar
-  int part = -1;            // a part synonym's word of its target (its value is one word)
-  bool synonym = false;     // the name is another name for the cvar
-  bool mapped = false;      // a mapped synonym: its values its game's, kept under its own name
+  bool is_setting = false;       // a set, or a word that names a cvar
+  int part = -1;                 // a part synonym's word of its target (its value is one word)
+  bool synonym = false;          // the name is another name for the cvar
+  bool mapped = false;           // a mapped synonym: its values its game's, kept under its own name
   const Synonym* syn = nullptr;  // the synonym the name is, or null
 };
 

@@ -115,7 +115,8 @@ void add_game_values(con::Console& con, TeamChat& chat) {
     return std::to_string(left <= 0 ? 0 : static_cast<int>(std::ceil(left)));
   });
   con.add_macro("warmup", [ch] {
-    return std::string(ch->match_status == "standby" || ch->match_status == "countdown" ? "1" : "0");
+    return std::string(ch->match_status == "standby" || ch->match_status == "countdown" ? "1"
+                                                                                        : "0");
   });
   con.add_macro("mode", [&con, ch] {
     if (ch->joined) return ch->mode;

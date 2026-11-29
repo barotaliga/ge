@@ -299,9 +299,9 @@ TEST(settings_import_writes_a_classic_config_in_our_names) {
   CHECK_MSG(run(s, {"settings", "import", old.string()}, out) == 0, out);
   CHECK_MSG(out.find("seta sensitivity \"4.5\"\ncl_run \"0\"\n") != std::string::npos, out);
   const fs::path made = root / "ours.cfg";
-  CHECK_MSG(run(s, {"settings", "import", old.string(), "--write=" + made.string(), "--json"},
-                out) == 0,
-            out);
+  CHECK_MSG(
+      run(s, {"settings", "import", old.string(), "--write=" + made.string(), "--json"}, out) == 0,
+      out);
   CHECK_MSG(out.find("-> sensitivity") != std::string::npos, out);
   CHECK(slurp(made).find("cl_run \"0\"") != std::string::npos);
   CHECK(slurp(old).find("m_speed") != std::string::npos);  // the original left alone
