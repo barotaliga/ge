@@ -1391,8 +1391,10 @@ step lands with its test and its lab. The source of any GPL program is read only
 **Two licences.** The engine, Fall Line and the genre plugins are under the Mozilla Public License
 2.0 (`LICENSE`), so a game on the engine keeps its own licence. The classic-game port is under the
 GNU General Public License, version 3 or (at your option) any later version
-(`LICENSES/GPL-3.0.txt`): `plugins/shooter`, `shooterbots`, `classic`, `progs`, `classicenhance`
-and this game, `games/shooters_edge`, each with a `LICENSE.md` (README § License). MPL-2.0 is
+(`LICENSES/GPL-3.0.txt`): the classic formats and the first-person move (`plugins/brush`, `morph`,
+`move`, `rooms`), the shooter kit (`plugins/shooter`, `shooterbots`, `classic`, `progs`,
+`classicenhance`) and this game, `games/shooters_edge`, each with a `LICENSE.md` (README §
+License). MPL-2.0 is
 GPL-compatible, so Shooter's Edge links the engine and the whole program is GPL; MPL code never
 depends on GPL code (`tools/check-plugins.mjs`). Version 3 or later is the one GPL every game the
 port plays can flow into, checked against each source's own notice:
@@ -1421,8 +1423,8 @@ WRITE ONLY rule), opens it, greps it and runs it to learn how a format, a messag
 works. What goes in the tree is still our own code: our structure, names, layers and standards,
 decided for this engine (AGENTS.md § C++ ONLY, AND NO INHERITED ARCHITECTURE), described in our
 own terms, never by where it came from. The notes under `porting/` remain the place for what was
-learned and from which file. Code that lands in an MPL directory (the engine, the format readers
-in `plugins/brush` and `plugins/morph`) never takes GPL code: what it needs from GPL source comes
+learned and from which file. Code that lands in an MPL directory (the engine, Fall Line, the
+genre plugins) never takes GPL code: what it needs from GPL source comes
 through the clean room. A piece that needs GPL code is built in a GPL directory instead.
 
 **Code carried over keeps its notice.** Where a file copies or closely translates GPL code (a
@@ -1539,7 +1541,7 @@ AGENTS.md and the non-goals in `docs/goals.md` state this exception.
 | Files and archives | Embedded blobs; the labs' inflater | `engine/vfs`, inflate shipped (M18a) |
 | A map format with visibility and collision | A heightfield world (`plugins/mountain`) | `plugins/brush` (reading: M32b; clip hulls, PHS: M18b), `plugins/shooter/bsp_world.hpp` (the hulls as the server's brush models) |
 | Scripting for mods | `plugins/progs` (M18c), the stated exception: the VM runs assembled bytecode to the bit and drives the loop's seam through `games/shooters_edge/sim/qc_program.hpp` (`qc` lab) | The builtin catalogue, the map's entity text and the allocate rules (M18p); the compiler (M18d) |
-| Player movement and weapons | `engine/move` (M28): the mover for any genre, the classic arena row among its presets, strafe jumping charted (`docs/movement.md`); `plugins/shooter` (M18o1): the classic player move in floats over clip hulls, held to its recordings on every scenario (`pmove` lab); (M18e) the engine's mover and swimmer on the classic numbers (`row.hpp`) over a brush world's hulls (`hull_world.hpp`, its water, slime and lava laid as `engine/water` volumes), held to the same recordings within their own tolerance on 28 of the 35 scenarios (`pmove` lab, `docs/movement.md` § The classic row) | The weapons: `plugins/shooter` (M18e) |
+| Player movement and weapons | `plugins/move` (M28): the mover for any genre, the classic arena row among its presets, strafe jumping charted (`docs/movement.md`); `plugins/shooter` (M18o1): the classic player move in floats over clip hulls, held to its recordings on every scenario (`pmove` lab); (M18e) the engine's mover and swimmer on the classic numbers (`row.hpp`) over a brush world's hulls (`hull_world.hpp`, its water, slime and lava laid as `engine/water` volumes), held to the same recordings within their own tolerance on 28 of the 35 scenarios (`pmove` lab, `docs/movement.md` § The classic row) | The weapons: `plugins/shooter` (M18e) |
 | A server with many clients | `engine/net` links, channels, sessions, NAT, the simulated network, captures; `plugins/shooter` (M18o2): the classic loop (the server's frame on the run clock, entities by movetype, thinking, pushers, touches, the area tree, a player's packet and commands) behind a game-program seam, and `games/shooters_edge/sim`'s native program playing a scripted match that replays to the bit (`se-loop` lab) | The bytecode program on that seam (M18p); the server's clients and bots (M18f); the compatible protocol (M18g); the native one on M17f's replication (M18h) |
 | Client prediction and interpolation | Planned in M17f; `plugins/shooter` (M18o2): the client's commands (rate, lengths, key shares, the protocol's grids) and its prediction from the protocol's quantized state, with error smoothing and other players run forward | M17f lands the generic layer; the game's interpolation of other entities and its client over `plugins/shooter` (M18h) |
 | Demos | The input log (`play/inputs`), recordings (`ge record`) | Client demos and MVD read and written, seek by snapshot (M18h) |

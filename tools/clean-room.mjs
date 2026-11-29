@@ -237,7 +237,7 @@ function topics(base) {
 
 function selftest() {
   const names = ["Example Engine", "exengine"];
-  const good = `# Step-up: answers\n\n## 1\n\nThe step is 18 units high (read). Friction applies before the jump (read); ours is in plugins/shooter/slide.hpp and engine/move/step.cpp (read), the server at quake.example:27500 (measured), "Line 2" of the board (seen). Run it with --seed=3 (measured).\n\n## 2\n\nThe console prints "Sys_Error: bad step" (printed) when it fails (read).\n\n## 3\n\nOpen: the reference does not settle it.\n`;
+  const good = `# Step-up: answers\n\n## 1\n\nThe step is 18 units high (read). Friction applies before the jump (read); ours is in plugins/shooter/slide.hpp and plugins/move/step.cpp (read), the server at quake.example:27500 (measured), "Line 2" of the board (seen). Run it with --seed=3 (measured).\n\n## 2\n\nThe console prints "Sys_Error: bad step" (printed) when it fails (read).\n\n## 3\n\nOpen: the reference does not settle it.\n`;
   const bad = [
     ["code", "## 1\n\nif (x == 1) { y = 2; } (read)\n"],
     ["source-path", "## 1\n\nIn game/physics.cpp the step is 18 (read).\n"],

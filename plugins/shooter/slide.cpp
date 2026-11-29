@@ -1,3 +1,6 @@
+// Copyright (C) 1996-1997 Id Software, Inc. (GPL-2.0-or-later, here under GPL-3.0-or-later)
+// Changed for gameengine2: rewritten in C++ in this engine's structure, names and number rules.
+//
 // The slide's bumps and the step's two tries (slide.hpp states the rules).
 //
 // ge:summary The slide's bump loop, the crease, and the step-slide's raised try

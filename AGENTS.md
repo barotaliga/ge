@@ -39,7 +39,7 @@ updates that row's status file (`docs/goals/<row>.md`) in its PR.
 | [`docs/hud.md`](docs/hud.md) | The HUD as data: elements and channels, the layout as `hud_` cvars the game sets and the player tunes, skins, the instruments, the minimap, the edit mode (M10d–M10h) |
 | [`docs/input.md`](docs/input.md) | Input devices: the layers, the model, actions and bindings, raw mouse, wheels and force feedback, gamepads, touch, players, recording, the labs and the decisions |
 | [`docs/camera.md`](docs/camera.md) | The camera: the pose, the followers, the subject, the rigs (first person, boom, mounted, orbit, planted, free), the modifiers, the world's queries, the transitions, the stack, the cvars, the labs and the research |
-| [`docs/movement.md`](docs/movement.md) | Character movement for any genre: the knobs and presets, the step's model (friction, the acceleration rule and strafe jumping, jumps, steps, slopes, crouch, slide), the world's trace, cvars, what a camera reads, water, the labs |
+| [`docs/movement.md`](docs/movement.md) | Character movement for the first-person games (`plugins/move`, GPL): the knobs and presets, the step's model (friction, the acceleration rule and strafe jumping, jumps, steps, slopes, crouch, slide), the world's trace, cvars, what a camera reads, water, the labs |
 | [`docs/levels.md`](docs/levels.md) | The level formats: the engine's own room format (rooms in a few bytes, surfaces and caves grown from each room's seed, the text form an agent writes) and the classic BSP families |
 | [`docs/networking.md`](docs/networking.md) | Multiplayer: what each kind of game asks of the network, the layers of `engine/net`, the decisions, the wire format, the simulated network, the tools, and Fall Line's pilot (M17) |
 | [`docs/services.md`](docs/services.md) | Platform services: what a store gives a game behind one interface, the simulated and offline stores, Steam call by call, the SDK kept out of the tree (M20) |
@@ -114,9 +114,9 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   commit, push, open issues or comment there. If a reference has a bug, the engine
   reproduces it and you tell the user.
 - **TWO LICENCES, ONE LINE.** The engine, Fall Line and the genre plugins are MPL-2.0 (`LICENSE`),
-  so a game on the engine keeps its own licence; the classic-game port (`plugins/shooter`,
-  `shooterbots`, `classic`, `progs`, `classicenhance`, `games/shooters_edge`, each with a
-  `LICENSE.md`) is GPL-3.0-or-later (README § License). MPL code never depends on GPL code
+  so a game on the engine keeps its own licence; the first-person games' code (`plugins/brush`,
+  `morph`, `move`, `rooms`, `shooter`, `shooterbots`, `classic`, `progs`, `classicenhance`,
+  `games/shooters_edge`, each with a `LICENSE.md`) is GPL-3.0-or-later (README § License). MPL code never depends on GPL code
   (`tools/check-plugins.mjs`); a new directory is MPL unless it holds a `LICENSE.md`.
   **GPL SOURCE IS READ FOR GPL CODE.** Code that lands in a GPL directory may be written by reading
   GPL-compatible source directly (the classic games' and community clients' "GPL v2 or any later
@@ -352,7 +352,6 @@ characters.
 | `engine/web/` | The web (`ge::web`, `docs/hub.md` § Watching in a browser): a game's viewer in the browser: its arguments from the hub's page, the page's calls (fetch, paint, canvas, status line); `ge_add_web_viewer` | `net` |
 | `engine/texgen/` | Procedural textures (`ge::texgen`, `docs/textures.md`): the `.tex` recipe, tileable noise, the layer kinds, the bake to maps and its disk cache; `library/` the specimens | `textures` |
 | `engine/snow/` | Snow over any ground (`ge::snow`, `docs/snow.md`): the layer and its cover, sparse fixed-point tiles, `sample`, `press` and imprint records, reference contacts, the snapshot | `snow` |
-| `engine/move/` | Character movement (`ge::move`, `docs/movement.md`): the knobs and presets, the step over a trace callback, the box world, the strafer, the scenarios | `move` |
 | `engine/vfs/` | Content files (`ge::vfs`): packs, zips, the search path, wads; the one file inside gzip, zstd, xz, bzip2, tar, zip, 7z, LHA or RAR; the zstd stream recordings are packed with (M18a, M23j) | `vfs` |
 | `engine/input/` | Input devices (`ge::input`, `docs/input.md`): the device model, events, state, dead zones, actions and bindings, rebinding, wheels' roles, touch, players, feedback, the event log, simulated devices | `input` |
 | `engine/camera/` | The camera (`ge::camera`, `docs/camera.md`): poses, followers, the rigs (first person, boom, mounted, orbit, planted, free), shake, transitions, the stack, the scripted subjects | `camera` |
@@ -386,6 +385,7 @@ characters.
 | `plugins/brush/` | The classic BSP families (`ge::brush`, `docs/levels.md`): 29, BSP2, 38 and 46 read into one map view, refused when damaged; fixture writers for each | `brush` |
 | `plugins/morph/` | Classic vertex-animated models and sprites (`ge::morph`): skins, the seam split, every frame a morph target, refused when damaged; fixture writers; smooth normals and optional rounding | `morph` |
 | `plugins/rooms/` | The engine's own level format (`ge::rooms`, `docs/levels.md`): rooms, openings and solids in a few bytes, the .gelv bytes and text form, rooms grown from seeds | `rooms` |
+| `plugins/move/` | Character movement for the first-person games (`ge::move`, `docs/movement.md`, GPL): the knobs and presets, the step over a trace callback, the box world, the strafer, the scenarios | `move` |
 | `plugins/shooter/` | The first-person shooter's simulation (`ge::shooter`): the classic player move in floats, clip hulls and their trace, hulls from brushes, the recorded scenarios | `shooter` |
 | `plugins/shooterbots/` | The shooter's bots (`ge::shooterbots`): the pilot and nav, senses, aim, dodge, the fighter and its mind, what it knows, the map's plan and nav, team talk, a game's arsenal and maps' book | `shooterbots`, `bots` |
 | `plugins/classic/` | Playing the classic games on the shooter kit (`ge::classic`): content layer, protocol family, place names, item and role tables, Quake II's move and view, the classic look | `shooter`, `vfs`, `net` |
@@ -512,7 +512,7 @@ and the directories agree.
 | `platform` | `engine/platform`: SDL3, the window, input, the gamepad, the audio device, files |
 | `textures` | `engine/texgen`: a procedural texture's `.tex` recipe and its layer kinds (bricks, planks, panels, noise, dirt, dust, grime, wear, rust, moss, snow, glow), tileable noise, texture references a level stores, the bake to albedo, normal, ORM, glow and height and its cache, `ge texture`, the `texgen-*` labs; the M31 rows |
 | `texture-references` | Growing `engine/texgen` from reference textures as inspiration (another game's walls, photographs): fetch to scratch, sheet, name the techniques, build them, steer recipes with `texgen-compare`, publish, delete; no pixel or source name enters the tree; M31d |
-| `move` | `engine/move`: a moving character's knobs, presets and step (ground and air acceleration, friction, jumps, strafe jumping, steps, slopes, crouch, slide, flight), the trace a world answers, the box world, the strafer, the scenarios, the `move-*` labs; the M28 rows |
+| `move` | `plugins/move`: a moving character's knobs, presets and step (ground and air acceleration, friction, jumps, strafe jumping, steps, slopes, crouch, slide, flight), the trace a world answers, the box world, the strafer, the scenarios, the `move-*` labs; the M28 rows |
 | `input` | `engine/input`: keyboards, raw mice, gamepads, joysticks, wheels and pedals, touch; actions, contexts, the bindings file, rebinding, the device database, players and hot-plug, rumble and force feedback, the event log, the simulated backend; `play/devices`; the M19 rows |
 | `camera` | `engine/camera`: the pose and its roll, the followers, the subject and the world's queries, the rigs (first person with bob, roll and kick; the boom; the mounted head; orbit, planted, free), shake and comfort, cut, blend and inertialize, the camera stack, the scripted subjects and the camera labs; the M26 rows |
 | `gpu` | `engine/gpu`: the native GPU device over Dawn (Dawn's `webgpu.h`), feature tiers, buffers, pipelines and the manifest, WGSL and `make shaders-check` |

@@ -106,7 +106,7 @@ edges. `docs/shooters-edge.md` is the design;
 - **The engine mover's row is held two ways too.** `tests/shooter_row_recording_test.cpp` holds
   every covered scenario's lines within the recordings' own tolerance, step by step and as runs;
   `tests/shooter_row_test.cpp` holds the row's own bits (`tests/golden/shooter_row.txt`). A
-  change to `engine/move/step.cpp` or `engine/water/swim.cpp` can move the second: rewrite it
+  change to `plugins/move/step.cpp` or `engine/water/swim.cpp` can move the second: rewrite it
   only when the first stays green. A classic behaviour the row lacks is a new engine KNOB, off
   by default (the `move` skill), never a branch on the classic in `engine/`.
 - **The easy jump is the client's hands, never the move's rule.** `assisted_command`

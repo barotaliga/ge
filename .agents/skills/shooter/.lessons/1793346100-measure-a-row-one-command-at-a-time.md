@@ -1,7 +1,7 @@
 ---
 title: Measure the engine mover's row one command at a time; each gap was one quirk and one knob
 date: 2026-10-30
-scope: plugins/shooter/row.cpp, plugins/shooter/row_recording.cpp, engine/move/step.cpp
+scope: plugins/shooter/row.cpp, plugins/shooter/row_recording.cpp, plugins/move/step.cpp
 concepts: [classic-row, engine-mover, step-error, run-error, gravity-lead, clip-from-start, friction-whole, recordings]
 ---
 

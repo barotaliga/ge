@@ -7,7 +7,7 @@ description: "Use for plugins/rooms in gameengine2: the engine's own level forma
 
 `plugins/rooms/` (`ge_rooms`, namespace `ge::rooms`) is the engine's own level format: a level is
 a few plain shapes and every room carries the seed its surfaces grow from. It depends on the
-engine's core, on `engine/move` and `engine/ai` for a body walking it, and on the `brush` plugin
+engine's core, on `plugins/move` and `engine/ai` for a body walking it, and on the `brush` plugin
 for the classic maps it clones. The design is [`docs/levels.md`](../../../docs/levels.md); each file's header
 states its part once.
 
