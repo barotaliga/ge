@@ -186,6 +186,9 @@ class Console {
   // What each value a command takes does, in the values grammar (console/words.hpp): `help
   // <name>` and the reference manual show them under its help. False when no command has the name.
   bool set_command_values(std::string_view name, std::string_view values);
+  // The settings and commands related to a command, names split by spaces: `help <name>` lists
+  // them last. False when no command has the name.
+  bool set_command_related(std::string_view name, std::string_view related);
   // COMMAND GATES (above): `name` refused while the gate holds; a second gate replaces the first.
   void gate_command(std::string_view name, CommandGate gate);
   // Every gate `owner` set taken away; returns how many.
@@ -455,8 +458,9 @@ class Console {
     std::string help;
     CommandFn fn;
     uint32_t flags = 0;
-    std::string layer;   // the cvars' layer when it was added (cvar.hpp § LAYERS)
-    std::string values;  // what each value it takes does (set_command_values); "" none
+    std::string layer;    // the cvars' layer when it was added (cvar.hpp § LAYERS)
+    std::string values;   // what each value it takes does (set_command_values); "" none
+    std::string related;  // related settings and commands (set_command_related); "" none
   };
   const std::map<std::string, Command>& commands() const { return commands_; }
 

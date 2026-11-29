@@ -13,6 +13,7 @@
 #include <cstdlib>
 
 #include "console/cfg.hpp"
+#include "console/cfg_tidy.hpp"
 #include "console/console.hpp"
 #include "console/lex.hpp"
 
@@ -297,8 +298,8 @@ void register_builtin_commands(Console& con) {
   con.add_command(
       "cfg_save",
       "cfg_save [<file>]: Saves your settings, aliases and key binds to config.cfg, or to the "
-      "file you name. With a name, the settings this game means its own way go beside it in "
-      "<file>.<game>.cfg.",
+      "file you name, each setting with its description beside it. With a name, the settings "
+      "this game means its own way go beside it in <file>.<game>.cfg.",
       [](Console& c, const Args& a) {
         std::string file = a.size() > 1 ? a[1] : std::string(kConfigFile);
         if (std::filesystem::path(file).extension().empty()) file += ".cfg";
@@ -308,20 +309,22 @@ void register_builtin_commands(Console& con) {
         const std::string own = a.size() > 1 ? game_file(file, game) : std::string();
         const auto mine = [&game](std::string_view s) { return s == game; };
         const auto others = [&game](std::string_view s) { return s != game; };
+        const auto pretty = [&c](const std::string& text) { return saved_pretty(c, text); };
         const bool ok =
             own.empty()
-                ? c.write_file(file, c.save_text())
-                : c.write_file(file, c.save_text({.scopes = others})) &&
-                      c.write_file(own,
-                                   c.save_text({.binds = false,
-                                                .layers = [](std::string_view) { return false; },
-                                                .scopes = mine}));
+                ? c.write_file(file, pretty(c.save_text()))
+                : c.write_file(file, pretty(c.save_text({.scopes = others}))) &&
+                      c.write_file(
+                          own, pretty(c.save_text({.binds = false,
+                                                   .layers = [](std::string_view) { return false; },
+                                                   .scopes = mine})));
         if (ok) {
           c.print("wrote " + file + (own.empty() ? std::string() : " and " + own));
         } else {
           c.error("couldn't write " + file, "check the directory exists and is writable");
         }
       });
+  con.set_command_related("cfg_save", "exec");
   con.add_command(
       "wait", "wait: the rest of the buffer runs on the next frame",
       [](Console& c, const Args&) { c.wait(); }, kStuffable);
@@ -341,6 +344,7 @@ void register_builtin_commands(Console& con) {
                     else
                       c.print("Usage: help <name>: what a setting, command or alias is");
                   });
+  con.set_command_related("help", "cvarlist cmdlist");
 }
 
 void add_recipe_commands(Console& con) {

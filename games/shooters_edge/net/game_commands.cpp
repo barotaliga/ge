@@ -61,6 +61,8 @@ void add_server_commands(ge::console::Console& con, client::Listen& l, Remote& r
           fn(c, a);
         },
         ours.flags);
+    con.set_command_values("help", ours.values);
+    con.set_command_related("help", ours.related);
   }
   // Quake II's words, to its rules: the server joined's, else the window's own game's.
   for (const char* word : kQ2Words) {

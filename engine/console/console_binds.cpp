@@ -155,6 +155,7 @@ void register_bind_commands(Console& con) {
     }
     c.print(std::to_string(n) + " binds (" + std::string(mode_name(mode)) + ")");
   });
+  con.set_command_related("bind", "unbind unbindall bindlist");
 }
 
 }  // namespace ge::console

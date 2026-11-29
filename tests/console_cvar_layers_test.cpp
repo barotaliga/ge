@@ -289,7 +289,8 @@ TEST(a_named_save_under_a_game_is_a_pair_and_exec_reads_both) {
   std::string common;
   std::string own;
   CHECK(c.read_file("empezar.cfg", common) && c.read_file("empezar.baseq2.cfg", own));
-  CHECK_MSG(common.find("\ngamma \"1.1\"") != std::string::npos &&
+  CHECK_MSG(common.find("\ngamma ") != std::string::npos &&
+                common.find("\"1.1\"") != std::string::npos &&
                 common.find("first:gamma") != std::string::npos &&
                 common.find("baseq2:gamma") == std::string::npos,
             common);

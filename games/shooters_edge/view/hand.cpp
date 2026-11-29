@@ -52,7 +52,8 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
           .flags = con::kArchive,
           .help = "Whether you see the weapon in your hands.",
           .kind = con::CvarKind::boolean,
-          .values = "0: hidden, for a clear view of the room; 1: drawn (the default)"},
+          .values = "0: hidden, for a clear view of the room; 1: drawn (the default)",
+          .related = "r_viewmodel_fov r_viewmodel_x r_viewmodel_y r_viewmodel_z"},
          &out.draw);
   c.bind({.name = "r_viewmodel_fov",
           .fallback = "0",
@@ -64,7 +65,8 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
           .min = 0,
           .max = 170,
           .values = "0: the same lens as your view, fov (the default); 1..170: that many degrees "
-                    "across"},
+                    "across",
+          .related = "fov r_viewmodel r_viewmodel_x r_viewmodel_y r_viewmodel_z"},
          &out.fov_deg);
   // The weapon's place in game units, every game's: Quake II's cl_gun_x/y/z and QuakeWorld's
   // r_viewmodel_offset are their spellings of these (client/cvar_layers.cpp).

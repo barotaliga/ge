@@ -61,15 +61,15 @@ TEST(the_command_applies_and_answers) {
   con.execute("r_quality");
   // The level, the help, then each level's words with the level now marked.
   const auto& out = con.output();
-  CHECK_MSG(out.size() >= 5 && out[out.size() - 5] == "r_quality is 2.", out.back());
-  CHECK_MSG(out[out.size() - 4] == "The picture's quality, 0 to 2.", out[out.size() - 4]);
+  CHECK_MSG(out.size() >= 7 && out[out.size() - 7] == "r_quality is 2.", out.back());
+  CHECK_MSG(out[out.size() - 5] == "The picture's quality, 0 to 2.", out[out.size() - 5]);
   CHECK_MSG(out.back() == "> 2: the most", out.back());
   CHECK_MSG(out[out.size() - 3] == "  0: the least", out[out.size() - 3]);
   con.execute("r_quality 0");
   CHECK_MSG(con.output().back() == "r_quality 0: 3 settings changed.", con.output().back());
   CHECK(con.cvars().find("r_scale")->value == "0.5");
   con.execute("r_shade 1; r_scale 1; r_quality");
-  CHECK_MSG(con.output()[con.output().size() - 5] ==
+  CHECK_MSG(con.output()[con.output().size() - 7] ==
                 "r_quality is custom: nearest is 2, but for r_water.",
             con.output().back());
   CHECK_MSG(con.output().back() == "  2: the most", con.output().back());  // none marked

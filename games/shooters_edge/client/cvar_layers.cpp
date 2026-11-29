@@ -1196,7 +1196,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
          .max = 170,
          .values = "0: the same lens as your view, fov; 1..170: that many degrees across (90 the "
                    "default)",
-         .overlap = con::Overlap::same});
+         .overlap = con::Overlap::same,
+         .related = "fov r_viewmodel r_viewmodel_x r_viewmodel_y r_viewmodel_z"});
   // Its spellings of the weapon's place (right, forward, up) and lens: ours under its names.
   for (const auto& [name, ours] :
        {std::pair{"cl_gun_x", "r_viewmodel_x"}, std::pair{"cl_gun_y", "r_viewmodel_z"},

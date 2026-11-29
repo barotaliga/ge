@@ -131,8 +131,11 @@ reads: entries `<pattern>: <meaning>` separated by `; `, a pattern a literal (`0
 <name>`, print the same ANSWER (`cvar_answer`): its value and default, the help, then each value's
 meaning, the one its value takes now marked `> `; a command's `help` prints its usage (its help up
 to the first `: `), the rest of its help, and what each value does where it has values of its own
-(`Console::set_command_values`, as `r_quality`'s levels). `format_cfg` writes the same words as
-a cfg's comments, and `value_fits` is what a cfg check asks of each
+(`Console::set_command_values`, as `r_quality`'s levels); a blank line sets the help apart, and a
+last `Related:` line names the settings and commands that go with it (`CvarSpec::related`,
+`Console::set_command_related`): a help never sends the player to another name itself.
+`cfg_save` and a game's own save write the config pretty (`saved_pretty`, below), each setting's
+words beside it, and `format_cfg` writes the same words as a cfg's comments, and `value_fits` is what a cfg check asks of each
 line. `words_fault` names what is wrong with a cvar's words; a game's test runs it over every
 cvar it has (Shooter's Edge's server: `classic_game_every_server_setting_explains_itself`).
 

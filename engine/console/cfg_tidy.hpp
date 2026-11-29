@@ -74,6 +74,10 @@ struct CfgFormat {
 
 // `text` written back tidy (above), each setting's words from `c`.
 std::string format_cfg(const Console& c, std::string_view text, const CfgFormat& how);
+// A SAVED CONFIG as a player reads it: `save_text`'s output with its first line (the header that
+// says cfg_save wrote it) kept first and the rest written pretty, so every setting saved carries
+// its description beside it. What cfg_save and a game's own save write.
+std::string saved_pretty(const Console& c, std::string_view saved);
 
 // The section a setting's name belongs to in a pretty cfg ("Server", "Picture", ...).
 std::string_view cfg_section(std::string_view name);

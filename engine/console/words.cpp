@@ -118,6 +118,44 @@ int sentence_count(std::string_view help) {
   return n;
 }
 
+namespace {
+
+// "Related: a, b and c", or "" when `related` names none.
+std::string related_line(std::string_view related) {
+  const std::vector<std::string_view> names = words_of(related);
+  if (names.empty()) return "";
+  std::string out = "Related: ";
+  for (size_t i = 0; i < names.size(); ++i)
+    out.append(i == 0 ? "" : i + 1 == names.size() ? " and " : ", ").append(names[i]);
+  return out;
+}
+
+// The answer's body after its first line: a blank line, the help, a blank line, the values (the
+// entry `current` fits first marked, when `mark`), and the related names after a blank line.
+void answer_body(std::vector<std::string>& out, std::string_view help, std::string_view values,
+                 std::string_view related, std::string_view current, bool mark) {
+  if (!help.empty()) {
+    out.emplace_back();
+    out.emplace_back(help);
+  }
+  std::vector<ValueEntry> entries;
+  if (parse_values(values, entries) && !entries.empty()) {
+    out.emplace_back();
+    bool marked = false;  // only the first entry that fits is the value's meaning
+    for (const ValueEntry& e : entries) {
+      const bool now = mark && !marked && pattern_fits(e.pattern, current);
+      marked = marked || now;
+      out.push_back(std::string(now ? "> " : "  ") + e.pattern + ": " + e.meaning);
+    }
+  }
+  if (const std::string line = related_line(related); !line.empty()) {
+    out.emplace_back();
+    out.push_back(line);
+  }
+}
+
+}  // namespace
+
 std::vector<std::string> cvar_answer(const Cvar& cvar, std::string_view shown_name) {
   const std::string name = shown_name.empty() ? cvar.name : std::string(shown_name);
   std::vector<std::string> out;
@@ -125,20 +163,13 @@ std::vector<std::string> cvar_answer(const Cvar& cvar, std::string_view shown_na
       "\"" + name + "\" is \"" + cvar.value + "\"" +
       (cvar.is_default() ? std::string(" (default)") : " (default \"" + cvar.fallback + "\")") +
       (cvar.has_latched ? " (latched \"" + cvar.latched + "\")" : std::string()));
-  if (!cvar.help.empty()) out.push_back(cvar.help);
-  std::vector<ValueEntry> entries;
-  if (!parse_values(cvar.values, entries)) return out;
-  bool marked = false;  // only the first entry that fits is the value's meaning
-  for (const ValueEntry& e : entries) {
-    const bool now = !marked && pattern_fits(e.pattern, cvar.value);
-    marked = marked || now;
-    out.push_back(std::string(now ? "> " : "  ") + e.pattern + ": " + e.meaning);
-  }
+  answer_body(out, cvar.help, cvar.values, cvar.related, cvar.value, true);
   return out;
 }
 
 std::vector<std::string> command_answer(std::string_view name, std::string_view help,
-                                        std::string_view values, std::string_view current) {
+                                        std::string_view values, std::string_view current,
+                                        std::string_view related) {
   std::vector<std::string> out;
   std::string_view usage, text = help;
   // "bind <key> [command]: Ties a key ..." : the usage before the first ": " when it starts with
@@ -150,15 +181,11 @@ std::vector<std::string> command_answer(std::string_view name, std::string_view 
     text = help.substr(colon + 2);
   }
   out.push_back(usage.empty() ? std::string(name) : std::string(usage));
-  if (!text.empty()) out.push_back(std::string(text));
-  std::vector<ValueEntry> entries;
-  if (!parse_values(values, entries)) return out;
-  for (const ValueEntry& e : entries) {
-    const bool now = !current.empty() && pattern_fits(e.pattern, current);
-    out.push_back(std::string(now ? "> " : "  ") + e.pattern + ": " + e.meaning);
-  }
+  answer_body(out, text, values, related, current, !current.empty());
   return out;
 }
+
+std::string related_text(std::string_view related) { return related_line(related); }
 
 std::string words_fault(const Cvar& cvar) {
   const std::string_view h = cvar.help;

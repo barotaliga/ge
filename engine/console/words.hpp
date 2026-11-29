@@ -8,11 +8,18 @@
 // otherwise have to guess (when it takes effect, what it costs, what a change looks like).
 //
 // THE ANSWER (`cvar_answer`): a setting's name typed alone in the console prints its value and
-// default, the help, then each value's meaning, the one its value takes now marked with "> ":
+// default, the help, each value's meaning (the one its value takes now marked with "> ") and the
+// RELATED settings and commands (`CvarSpec::related`, names split by spaces), a blank line
+// between the parts:
 //   "r_viewmodel_fov" is "64" (default "0")
+//
 //   The held weapon's own lens, in degrees across at 4:3 as fov is. ...
+//
 //     0: the view's (the default)
 //   > 1..170: that many degrees across
+//
+//   Related: fov, r_viewmodel and r_viewmodel_x
+// A help names no other setting to send the player to one: that is what `related` is for.
 // `help <name>` prints the same; a command's is `command_answer`: its usage, its help, and what
 // each value does where it takes values of its own (`Console::set_command_values`).
 //
@@ -77,8 +84,10 @@ std::vector<std::string> cvar_answer(const Cvar& cvar, std::string_view shown_na
 // name), the rest of its help, then `values` (the values grammar) with the entry `current` fits
 // marked ("" none marked).
 std::vector<std::string> command_answer(std::string_view name, std::string_view help,
-                                        std::string_view values = {},
-                                        std::string_view current = {});
+                                        std::string_view values = {}, std::string_view current = {},
+                                        std::string_view related = {});
+// "Related: a, b and c" from names split by spaces; "" when there are none.
+std::string related_text(std::string_view related);
 // What is wrong with a cvar's words, or "" when nothing is.
 std::string words_fault(const Cvar& cvar);
 // The default the values text names: a literal entry whose meaning says "(the default)" ("1"

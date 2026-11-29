@@ -271,7 +271,7 @@ std::vector<std::string> help_answer(const Console& c, std::string_view name) {
   for (const auto& [syn, target] : c.command_synonyms())
     if (syn == n) command = target;
   if (const auto it = c.commands().find(command); it != c.commands().end())
-    return command_answer(it->first, it->second.help, it->second.values);
+    return command_answer(it->first, it->second.help, it->second.values, {}, it->second.related);
   return {describe(c, n)};
 }
 

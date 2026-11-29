@@ -42,7 +42,7 @@ Console::~Console() = default;
 
 void Console::add_command(std::string_view name, std::string_view help, CommandFn fn,
                           uint32_t flags) {
-  commands_[lower(name)] = Command{std::string(help), std::move(fn), flags, cvars_.layer(), {}};
+  commands_[lower(name)] = Command{std::string(help), std::move(fn), flags, cvars_.layer(), {}, {}};
 }
 
 bool Console::has_command(std::string_view name) const {
@@ -53,6 +53,13 @@ bool Console::set_command_values(std::string_view name, std::string_view values)
   const auto it = commands_.find(lower(name));
   if (it == commands_.end()) return false;
   it->second.values = std::string(values);
+  return true;
+}
+
+bool Console::set_command_related(std::string_view name, std::string_view related) {
+  const auto it = commands_.find(lower(name));
+  if (it == commands_.end()) return false;
+  it->second.related = std::string(related);
   return true;
 }
 

@@ -61,7 +61,8 @@ void add_control_cvars(console::Console& con, Controls& c) {
                             "this many times m_yaw degrees sideways and m_pitch up or down.",
                     .min = 0.001,
                     .max = 100,
-                    .values = "0.001..100: that speed, higher turns faster (3 the default)"},
+                    .values = "0.001..100: that speed, higher turns faster (3 the default)",
+                    .related = "m_yaw m_pitch m_accel +zoom"},
                    &c.sensitivity);
   con.cvars().bind(
       {.name = "m_yaw",

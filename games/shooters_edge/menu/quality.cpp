@@ -122,6 +122,7 @@ void add_quality(ge::console::Console& con) {
       "clouds, rippling water and reflections; 8: soft contact shadows and the figures' shadows; "
       "9: soft shadows from every light, the water's mirror and the far land (the default); 10: "
       "every map light casting the figures' shadows");
+  con.set_command_related("r_quality", "r_scale r_look r_shadows_live r_water r_skies");
 }
 
 }  // namespace shooters_edge::menu

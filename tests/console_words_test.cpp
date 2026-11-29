@@ -135,17 +135,23 @@ TEST(a_name_alone_answers_its_value_help_and_values) {
   c.fallback = "0";
   c.help = "The held weapon's own lens. A narrower one draws it bigger.";
   c.values = "0: the view's lens (the default); 1..170: that many degrees";
-  CHECK((con::cvar_answer(c) ==
-         std::vector<std::string>{"\"r_viewmodel_fov\" is \"64\" (default \"0\")", c.help,
-                                  "  0: the view's lens (the default)",
-                                  "> 1..170: that many degrees"}));
+  c.related = "fov r_viewmodel";
+  CHECK(
+      (con::cvar_answer(c) ==
+       std::vector<std::string>{"\"r_viewmodel_fov\" is \"64\" (default \"0\")", "", c.help, "",
+                                "  0: the view's lens (the default)", "> 1..170: that many degrees",
+                                "", "Related: fov and r_viewmodel"}));
   c.value = "0";
   CHECK(con::cvar_answer(c)[0] == "\"r_viewmodel_fov\" is \"0\" (default)");
-  CHECK(con::cvar_answer(c)[2] == "> 0: the view's lens (the default)");
+  CHECK(con::cvar_answer(c)[4] == "> 0: the view's lens (the default)");
+  CHECK(con::related_text("a b c") == "Related: a, b and c");
+  CHECK(con::related_text("").empty());
   CHECK(con::sentence_count(c.help) == 2);
   // A command: the usage before its first ": ", the help after it, its values with one marked.
-  CHECK((con::command_answer("bind", "bind <key> [command]: Ties a key to a command.") ==
-         std::vector<std::string>{"bind <key> [command]", "Ties a key to a command."}));
+  CHECK((con::command_answer("bind", "bind <key> [command]: Ties a key to a command.", "", "",
+                             "unbind") == std::vector<std::string>{"bind <key> [command]", "",
+                                                                   "Ties a key to a command.", "",
+                                                                   "Related: unbind"}));
   CHECK((con::command_answer("quit", "Leaves the game.", "0: now; 1: later", "1") ==
-         std::vector<std::string>{"quit", "Leaves the game.", "  0: now", "> 1: later"}));
+         std::vector<std::string>{"quit", "", "Leaves the game.", "", "  0: now", "> 1: later"}));
 }

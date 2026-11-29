@@ -82,7 +82,8 @@ TEST(a_level_writes_the_settings_and_they_stay_the_players) {
   CHECK_MSG(
       w.con.output()[before] == "r_quality is custom: nearest is 0, but for r_textures_upscale.",
       w.con.output()[before]);
-  CHECK(w.con.output().back().find("10: every map light") != std::string::npos);
+  CHECK(w.con.output().back().starts_with("Related: "));  // after the levels
+  CHECK(w.con.output()[w.con.output().size() - 3].find("10: every map light") != std::string::npos);
 }
 
 TEST(the_menu_row_shows_the_level_or_custom) {

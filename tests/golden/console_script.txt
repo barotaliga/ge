@@ -178,12 +178,20 @@ help nothing_like_it
 ---
 [mine.cfg]
   // written by cfg_save: binds, aliases, settings by name, the player's own with seta
-  unbindall
-  bind w "+forward"
-  bind -menu escape "togglemenu"
-  alias go "echo $fov"
-  fov "105"
+  
+  // OTHER SETTINGS - Settings of no section above
+  fov              "105"
   seta sensitivity "4"
+  
+  // BINDS - The keys and what each one does
+  unbindall
+  bind -menu escape "togglemenu"
+  bind w "+forward"
+  
+  // ALIASES - Words that run a line of commands
+  alias go "echo $fov"
+  
+  // COMMANDS - The other commands, in the order written
   setinfo team "red"
 wrote mine.cfg
 "fov" is "105" (default "90")
@@ -201,9 +209,13 @@ bindlist
 ---
 [config.cfg]
   // written by cfg_save: binds, aliases, settings by name, the player's own with seta
+  
+  // OTHER SETTINGS - Settings of no section above
+  fov "120"
+  
+  // BINDS - The keys and what each one does
   unbindall
   bind f1 "echo $fov"
-  fov "120"
 wrote config.cfg
 "fov" is "120" (default "90")
 f1 "echo $fov"

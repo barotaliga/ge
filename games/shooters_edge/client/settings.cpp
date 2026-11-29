@@ -15,6 +15,7 @@
 #include "console/binds.hpp"
 #include "console/catalog.hpp"
 #include "console/cfg.hpp"
+#include "console/cfg_tidy.hpp"
 #include "core/num_text.hpp"
 #include "core/output.hpp"
 #include "shooters_edge/client/q2_view.hpp"
@@ -66,13 +67,14 @@ bool save_settings(ge::console::Console& con, const std::filesystem::path& serie
   const auto mine = [&game](std::string_view s) { return s == game; };
   const auto others = [&game](std::string_view s) { return s != game; };
   const auto outside = [](std::string_view l) { return !is_game_layer(l); };
-  const std::string own =
-      split ? con.save_text({.binds = false, .layers = is_game_layer, .scopes = mine})
-            : con.save_text();
-  if (split && !write_series(series, con.save_text({.binds = true,
-                                                    .bind_changes = true,
-                                                    .layers = outside,
-                                                    .scopes = others}))) {
+  // Each written pretty, every setting with its description beside it (console/cfg_tidy.hpp).
+  const std::string own = con_::saved_pretty(
+      con, split ? con.save_text({.binds = false, .layers = is_game_layer, .scopes = mine})
+                 : con.save_text());
+  if (split && !write_series(series, con_::saved_pretty(con, con.save_text({.binds = true,
+                                                                            .bind_changes = true,
+                                                                            .layers = outside,
+                                                                            .scopes = others})))) {
     ge::core::output::status("shooters_edge: the settings were not saved: " + series.string() +
                              " cannot be written; next: check the data folder's permissions");
     return false;
