@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <ranges>
 #include <string_view>
@@ -207,26 +208,6 @@ void restore_console_keys(con::Console& c, const KeptKeys& k) {
     if (c.binds().get(at.first, at.second).empty()) c.binds().set(at.first, at.second, command);
 }
 
-// The command line's words cut into its `+set` pairs and the rest, each group in order.
-void split_plus(const std::vector<std::string>& plus, std::vector<std::string>& sets,
-                std::vector<std::string>& rest) {
-  std::vector<std::string> line;
-  const auto flush = [&] {
-    if (line.empty()) return;
-    std::string head = line[0];
-    if (!head.empty() && head[0] == '+') head.erase(0, 1);
-    std::vector<std::string>& to = lower(head) == "set" ? sets : rest;
-    if (!line[0].empty() && line[0][0] != '+') line[0].insert(0, "+");
-    to.insert(to.end(), line.begin(), line.end());
-    line.clear();
-  };
-  for (const std::string& w : plus) {
-    if (!w.empty() && w[0] == '+') flush();
-    line.push_back(w);
-  }
-  flush();
-}
-
 // The text of `name` in the packs of the game folder `folder` (the winner first); false when none
 // holds it.
 bool folder_pack_text(const fs::path& root, std::string_view folder, const LoadOrder& order,
@@ -354,7 +335,7 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
                          const std::vector<std::string>& plus, const SeriesConfig& series) {
   ConfigsRun out;
   if (!c.config_file().empty()) {  // a session's own config: the engine's order
-    con::start(c, plus);
+    con::start(c, con::client_order(c), plus);
     return out;
   }
   const fs::path root = basedir.empty() ? fs::path(".") : fs::path(basedir);
@@ -368,7 +349,7 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
     break;
   }
   std::vector<std::string> sets, rest;
-  split_plus(plus, sets, rest);
+  con::split_command_line(plus, sets, rest);
   // While the files run, a line no command takes is counted and passed over; the host's own
   // handler for such lines comes back after.
   const std::function<bool(const con::Args&)> host = c.unknown();
@@ -398,49 +379,64 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
       run_series();
     run_file(own);
   };
-  counting(true);
+  // The game's order as the engine's steps (console/cfg.hpp's `start`), each of its own kind.
+  using Kind = con::StartStep::Kind;
+  const auto own_step = [](std::function<void()> run) {
+    return con::StartStep{Kind::own, {}, std::move(run)};
+  };
+  std::vector<con::StartStep> steps;
   for (const StartStep step : order.start) {
     switch (step) {
       case StartStep::defaults:
-        if (defaults_wanted(c, sets)) run_defaults(c, root, game, content, order, out);
+        steps.push_back(own_step([&] {
+          if (defaults_wanted(c, sets)) run_defaults(c, root, game, content, order, out);
+        }));
         break;
       case StartStep::autoexec_before_main:
-        if (!main.empty()) run_named(c, con::kAutoexecFile, out);
+        steps.push_back(own_step([&] {
+          if (!main.empty()) run_named(c, con::kAutoexecFile, out);
+        }));
         break;
       case StartStep::main:
-        if (main.empty())
-          run_own();
-        else
-          run_file(main);
+        steps.push_back(own_step([&] {
+          if (main.empty())
+            run_own();
+          else
+            run_file(main);
+        }));
         break;
       case StartStep::autoexec:
-        run_named(c, con::kAutoexecFile, out);
+        steps.push_back(own_step([&] { run_named(c, con::kAutoexecFile, out); }));
         break;
       case StartStep::folder_autoexecs:
-        run_folder_autoexecs(c, root, game, content, out);
+        steps.push_back(own_step([&] { run_folder_autoexecs(c, root, game, content, out); }));
         break;
       case StartStep::postexec:
-        run_named(c, kPostexecFile, out);
+        steps.push_back(own_step([&] { run_named(c, kPostexecFile, out); }));
         break;
       case StartStep::own:
-        if (!main.empty()) run_own();
+        steps.push_back(own_step([&] {
+          if (!main.empty()) run_own();
+        }));
         break;
-      case StartStep::command_sets:
-        counting(false);
-        c.append_command_line(sets);
-        c.run();
+      case StartStep::command_sets:  // the command line's lines are the player's: none counted
+        steps.push_back(own_step([&] { counting(false); }));
+        steps.push_back({Kind::command_sets, {}, {}});
         break;
       case StartStep::command_rest:
-        counting(false);
-        c.append_command_line(rest);
-        c.run();
+        steps.push_back(own_step([&] { counting(false); }));
+        steps.push_back({Kind::command_rest, {}, {}});
         break;
       case StartStep::postinit:
-        counting(true);
-        run_named(c, kPostinitFile, out);
+        steps.push_back(own_step([&] {
+          counting(true);
+          run_named(c, kPostinitFile, out);
+        }));
         break;
     }
   }
+  counting(true);
+  con::start(c, steps, plus);
   counting(false);
   return out;
 }

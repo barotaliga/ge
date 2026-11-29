@@ -1,12 +1,18 @@
 // CFG FILES: the player's config as data, and the order a game reads its cfgs at startup.
 //
-// STARTUP (`start`): `default.cfg` (the game's shipped defaults and binds), then `config.cfg`
-// (what `cfg_save` last wrote), then `autoexec.cfg` (the player's own, never written by the game),
-// then the command line's `+commands`; with a session's own config (`Console::set_config_file`)
-// that file is the config.cfg read and written, and autoexec.cfg is skipped. A file that is not
-// there is skipped silently; every other
-// problem is the console's (file and line). A dedicated server reads `server.cfg` in place of the
-// first three (`start_server`).
+// STARTUP (`start`): every program starts through one function, from an ORDER given as data: the
+// steps in turn, each a file run when it is there (to its end, waits and all), the command line's
+// `+set` pairs, its other `+commands`, the whole line, or a step of the program's own (a classic
+// install's main config, a pack's default.cfg, a server's layer). A file that is not there is
+// skipped silently; every other problem is the console's (file and line).
+// - `client_order`: `default.cfg` (the game's shipped defaults and binds), then `config.cfg` (what
+//   `cfg_save` last wrote), then `autoexec.cfg` (the player's own, never written by the game), then
+//   the command line; with a session's own config (`Console::set_config_file`) that file is the
+//   config.cfg read and written, and autoexec.cfg is skipped.
+// - `server_order`: a dedicated server's `server.cfg`, then the command line (a server with
+//   layers passes its own: server/config.hpp).
+// - A classic game passes its own order (plugins/classic/content/load_order.hpp, run by Shooter's
+//   Edge's `start_configs`).
 //
 // SAVING (`Console::save_text`, the `cfg_save` command) writes, in a stable order a diff can
 // read: a header line (`kSavedHeader`), `unbindall`, every bind (mode, then key), every alias but
@@ -29,12 +35,16 @@
 //
 // ge:summary Cfg files: the startup order (default, config, autoexec, +commands), saving, help
 // ge:keywords cfg config cfg_save config-cfg autoexec default-cfg server-cfg start
-// ge:keywords start_server save_text describe help command-line dump template
+// ge:keywords start-order client_order server_order start-step split_command_line save_text
+// ge:keywords describe help command-line dump template
 // ge:keywords save-scope series-config one-config per-game-config
 // ge:skill console
 // ge:test tests/console_cfg_test.cpp
 #pragma once
 
+#include <cstdint>
+#include <functional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -55,10 +65,28 @@ inline constexpr std::string_view kSavedHeader =
 inline constexpr std::string_view kOldSavedHeader =
     "// written by cfg_save: every archived cvar, alias and bind";
 
-// The client's startup order queued and run; `args` the command line's words.
-void start(Console& c, const std::vector<std::string>& args);
-// A dedicated server's: server.cfg, then the command line.
-void start_server(Console& c, const std::vector<std::string>& args);
+// One step of a startup order (STARTUP above).
+struct StartStep {
+  enum class Kind : uint8_t {
+    file,          // `file`, run to its end when it is there
+    command_sets,  // the command line's `+set` pairs
+    command_rest,  // its other `+commands`
+    command_line,  // the whole command line, in its own order
+    own,           // `run`: the program's own step
+  };
+  Kind kind = Kind::file;
+  std::string file;
+  std::function<void()> run;
+};
+// The engine's client order and a dedicated server's (STARTUP above).
+std::vector<StartStep> client_order(const Console& c);
+std::vector<StartStep> server_order();
+// `order` run on `c`, each step to its end before the next; `args` the command line's words.
+void start(Console& c, std::span<const StartStep> order, const std::vector<std::string>& args);
+// The command line's words split into its `+set` pairs and its other `+commands`, each with its
+// `+` (a first word without one given it).
+void split_command_line(const std::vector<std::string>& args, std::vector<std::string>& sets,
+                        std::vector<std::string>& rest);
 
 // `name` described for `help`: a cvar's value, default, range, flags and help; a command's help;
 // an alias's body.

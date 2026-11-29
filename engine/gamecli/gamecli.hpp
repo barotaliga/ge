@@ -125,6 +125,9 @@ struct Spec {
   // The game's own scripting on a console, for the game `ctx` names (its game values, its
   // functions, the commands its configs use: `script help`); may be null.
   void (*add_script)(const Ctx& ctx, console::Console& con) = nullptr;
+  // The game's own spellings of settings on a console, for the game `ctx` names (its layer: the
+  // synonyms a classic config's names reach ours by: `settings import`); may be null.
+  void (*add_game_layer)(const Ctx& ctx, console::Console& con) = nullptr;
   // The rulesets' book of the game `ctx` names (`script help rulesets`); may be null.
   std::span<const console::Ruleset> (*rulesets)(const Ctx& ctx) = nullptr;
   // The places; false with `error` (what is missing and the next action).

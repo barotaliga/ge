@@ -27,11 +27,12 @@
 // commands themselves are never changed, so a formatted cfg sets exactly what the original did.
 // With `defaults` (pretty only) the settings the text leaves alone are written in their sections
 // too, each at its default, which changes nothing either: a setting at its default is set to it.
+// With `ours` (the importer, `settings import`) a classic config's spellings become our names.
 //
 // ge:summary A cfg checked against a console's settings and written back tidy, commented or pretty
 // ge:keywords cfg-check cfg-format check_cfg format_cfg config-validator config-formatter tidy
 // ge:keywords pretty comments sections align unknown-setting invalid-value cfg-lint
-// ge:keywords defaults every-setting
+// ge:keywords defaults every-setting config-import importer our-names
 // ge:skill console
 // ge:test tests/console_cfg_tidy_test.cpp
 #pragma once
@@ -64,6 +65,11 @@ struct CfgFormat {
   // setting's owner (a game's rule), is written as the one its words name (console/words.hpp's
   // `stated_default`). 0: only what the text sets.
   uint32_t defaults = 0;
+  // THE IMPORT: every setting a game's spelling sets (a whole, mapped or scaled synonym) written by
+  // the setting's own name, a mapped or scaled value as the setting's own; a part synonym, and a
+  // value its map lacks, kept as written. `renamed` (when given) gets "old -> new" for each.
+  bool ours = false;
+  std::vector<std::string>* renamed = nullptr;
 };
 
 // `text` written back tidy (above), each setting's words from `c`.
