@@ -59,7 +59,7 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                    &w.modelist);
   con.cvars().bind({.name = "vid_hwgamma",
                     .fallback = "0",
-                    .help = "Whether the brightness (vid_gamma) is set by the display's gamma "
+                    .help = "Whether the brightness (gamma) is set by the display's gamma "
                             "ramp rather than in the picture.",
                     .kind = console::CvarKind::boolean,
                     .values = "0: in the picture (the default); 1: by the display, where it has "
