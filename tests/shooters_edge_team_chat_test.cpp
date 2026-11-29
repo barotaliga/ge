@@ -307,6 +307,31 @@ TEST(the_match_runs_f_mapend_and_the_countdowns) {
   expect(f.con.expand_text("$demo"), "1");
 }
 
+// A server's stream says a powerup is held, not for how long: Quake's items word counts it from the
+// frame it came, Quake II's timer names the one it shows and its seconds.
+TEST(the_powerups_a_stream_tells_count_down_for_scripts) {
+  Fixture f;
+  cl::DemoState s;
+  s.names[0] = "me";
+  hud::Status st = rocketeer();
+  st.power_s = {};  // a stream's status counts none
+  st.t = 10;
+  s.stats[cl::kStatItems] = 4194304;  // quad damage
+  cl::team_frame(f.con, f.chat, st, "dm6", 0, &s);
+  st.t = 22;
+  cl::team_frame(f.con, f.chat, st, "dm6", 0, &s);
+  expect(f.con.expand_text("$quad $pent"), "18 0");
+  s.stats[cl::kStatItems] = 0;
+  cl::team_frame(f.con, f.chat, st, "dm6", 0, &s);
+  expect(f.con.expand_text("$quad"), "0");
+  s.protocol = 34;
+  s.images = {"", "i_health", "p_rebreather"};
+  s.stats[9] = 2;
+  s.stats[10] = 17;
+  cl::team_frame(f.con, f.chat, st, "q2dm1", 0, &s);
+  expect(f.con.expand_text("$rebreather $silencer $enviro"), "17 0 0");
+}
+
 TEST(a_made_up_name_and_flood_protection) {
   Fixture f;
   cl::team_frame(f.con, f.chat, rocketeer(), "dm6");

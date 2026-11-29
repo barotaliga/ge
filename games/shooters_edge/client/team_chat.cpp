@@ -1160,6 +1160,7 @@ void team_frame(con::Console& c, TeamChat& chat, const hud::Status& status, std:
                                ? std::string()
                                : picked_up(chat.status, status);
   chat.status = status;
+  if (state != nullptr) stream_powers(chat, *state);  // the powerups' seconds, scripts' values
   // tp_took or tp_pickup: remembered for the codes; tp_took alone runs f_took (team_items.hpp).
   const int dm = took.empty() || !chat.scene ? 1 : chat.scene().deathmatch;
   if (!took.empty() &&

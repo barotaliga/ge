@@ -8,7 +8,7 @@
 //   `armor_type` (0 none, 1 green, 2 yellow, 3 red), `weapon_num` (1..8; Quake II's key, 1..11),
 //   `dead` (1 or 0), `frags`, `players` and `rank` (the frag board's), `quad`, `pent`, `ring`,
 //   `suit` (seconds left; Quake II's `invuln` and `enviro` are its own two of them), `map`, `game`
-//   (`q1`, `qw` or `q2`), `connected` (a server joined or a recording watched), `death_location`.
+//   (`q1`, `qw` or `q2`), `rebreather` and `silencer` (Quake II's timer), `connected` (a server joined or a recording watched), `death_location`.
 // - **The match**: `mode` (`sp`, `coop`, `dm`, `team`: the server's settings), `team` (the
 //   player's, "" with teamplay off), `team_size` (its players; 1 in a local game), `time_left`
 //   (seconds of the time limit left, 0 with none), `warmup` (1 while the server stands by or
@@ -26,7 +26,7 @@
 // ge:keywords game-values game-functions has_weapon can_fire best_weapon armor_type weapon_num
 // ge:keywords quad pent ring suit invuln enviro players rank connected death_location scripting
 // ge:keywords speed in_air crouched water_level in_water in_slime in_lava time_left warmup
-// ge:keywords demo
+// ge:keywords demo rebreather silencer stream_powers
 // ge:skill shooter console
 // ge:test tests/shooters_edge_team_chat_test.cpp
 #pragma once
@@ -39,5 +39,11 @@ namespace shooters_edge::client {
 // The values and functions above, reading `chat` (kept by reference: it outlives the console's
 // use of them).
 void add_game_values(ge::console::Console& con, TeamChat& chat);
+
+// The powerups' seconds a server's stream does not count, onto `chat.status` (`team_frame` calls
+// it with the frame's state): Quake's and QuakeWorld's items word says one is held, each lasting
+// 30 s from the frame it came; Quake II's timer (stats 9 and 10) names the one it shows and its
+// seconds, the rebreather's and the silencer's shots among them.
+void stream_powers(TeamChat& chat, const DemoState& s);
 
 }  // namespace shooters_edge::client

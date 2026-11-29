@@ -83,10 +83,13 @@ struct TeamChat {
 
   // What the codes read, kept by `team_frame`.
   hud::Status status;
-  std::string map;               // the map the events were run for
-  std::string game;              // q1, qw or q2: the game the last frame was of ("": none)
-  double level_from = 0;         // the state's clock when that map's first frame came ($cl_timer)
-  double time_limit_s = 0;       // the server's timelimit in seconds (0: none)
+  std::string map;          // the map the events were run for
+  std::string game;         // q1, qw or q2: the game the last frame was of ("": none)
+  double level_from = 0;    // the state's clock when that map's first frame came ($cl_timer)
+  double time_limit_s = 0;  // the server's timelimit in seconds (0: none)
+  // When each powerup came in a stream that does not count its seconds (-1: not held;
+  // game_values.hpp's `stream_powers`).
+  std::array<double, hud::kPowers> power_from{-1, -1, -1, -1};
   int64_t bonuses = 0;           // the items taken the server told of, as last seen
   std::string died_at;           // where the player died this map ("": not yet)
   double died_t = -1e9;          // when, the state's clock
@@ -117,6 +120,8 @@ struct TeamChat {
   int last_health = 0;        // the health the last frame had
   int last_weapon = -1;       // the weapon in hand (-1: none yet this map)
   int team_size = 0;          // the players on the player's team (scripts' `team_size`)
+  int rebreather_s = 0;       // Quake II's timer: the rebreather's seconds left
+  int silencer_shots = 0;     // and the silencer's shots left
   bool known = false;         // a frame's state has come
   bool flag = false;          // the player carried a flag (or a key) in the last frame
   bool joined = false;        // a frame came with a state ($matchstatus "disconnected" else)
