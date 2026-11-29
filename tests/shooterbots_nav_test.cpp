@@ -657,3 +657,53 @@ TEST(a_crusher_that_rests_for_good_is_a_floor_there_shut_till_it_comes) {
   CHECK(bridges.size() == 1 && bridges[0].ent == 7 && bridges[0].out_at.y == -580 &&
         bridges[0].spawn.z == 0 && bridges[0].wait == 0);  // shut till it is there, for good
 }
+
+namespace {
+
+sh::Brush solid_box(sh::Vec3f lo, sh::Vec3f hi) {
+  sh::Brush b;
+  b.contents = sh::kContentsSolid;
+  b.planes = {{{1, 0, 0}, hi.x},   {{-1, 0, 0}, -lo.x}, {{0, 1, 0}, hi.y},
+              {{0, -1, 0}, -lo.y}, {{0, 0, 1}, hi.z},   {{0, 0, -1}, -lo.z}};
+  return b;
+}
+
+}  // namespace
+
+TEST(a_stepping_stone_no_floor_walks_onto_is_jumped_onto_and_off) {
+  // r1m2's raft in the lava: a floor south and one north, a pit 240 wide between them, and a raft
+  // in its middle that bobs between level with the floors and sunk 200 under them. No floor walks
+  // onto it at either stop, so the only way north is a jump onto it and a jump off.
+  const std::vector<sh::Brush> brushes = {solid_box({-256, -512, -64}, {256, -120, 0}),
+                                          solid_box({-256, 120, -64}, {256, 512, 0}),
+                                          solid_box({-256, -120, -512}, {256, 120, -448}),
+                                          solid_box({-256, -512, 256}, {256, 512, 320})};  // roof
+  const sh::ModelData map = sh::build_brush_model(brushes);
+  const sh::BrushModel world_model = map.model();
+  sh::MoveWorld world;
+  sb::map_world(world_model, world);
+  const sh::ModelData raft_data = sh::build_brush_model({solid_box({-40, -40, -16}, {40, 40, 0})});
+  const sh::BrushModel raft_model = raft_data.model();
+  sb::NavMover raft;
+  raft.ent = 9;
+  raft.model = &raft_model;
+  raft.absmin = raft_model.mins;
+  raft.absmax = raft_model.maxs;
+  raft.stops = {{0, 0, 0}, {0, 0, -200}};
+  raft.stop_wait_s = {3, 0};
+  raft.speed = 70;
+  sb::NavGraph g;
+  sb::build_nav(world, std::span<const sb::NavMover>(&raft, 1), sh::MoveSettings{},
+                sb::NavSettings{}, g);
+  ge::ai::Search search;
+  const sb::NavRoute r =
+      sb::nav_route(g, sb::nav_nearest(g, {0, -200, 24}), sb::nav_nearest(g, {0, 200, 24}), search);
+  CHECK_MSG(!r.nodes.empty(), "no way north across the pit by the raft");
+  int jumps_by_raft = 0;
+  for (size_t i = 0; i + 1 < r.nodes.size(); i++)
+    for (const sb::NavLink& l : links_of(g, r.nodes[i]))
+      if (l.to == r.nodes[i + 1] && l.mover == raft.ent && l.kind == sb::NavKind::jump)
+        jumps_by_raft++;
+  CHECK_MSG(jumps_by_raft == 2,
+            "the way north jumps " + std::to_string(jumps_by_raft) + " times by the raft, not 2");
+}

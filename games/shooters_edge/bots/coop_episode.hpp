@@ -146,10 +146,15 @@ struct EpisodeMap {
   double helper_heal_needed = 0, helper_armour_needed = 0, leader_healed = 0;
   int64_t helper_left_items = 0;
   int64_t helper_strand_kills = 0;  // new starts a stranded helper asked for (party_stranded)
+  int64_t helper_door_steps = 0;    // times a helper stepped out of an open door's field
   int leader_deaths = 0, mate_deaths = 0;
   // God mode's crushes: a crusher pinned him (it never kills a god, nor lets go) and he was put
   // back where he stood free before, as a person crushed there plays on (`kCrushed_s`).
   int64_t crushes = 0;
+  // Where the leader stood at the end, and since when (s into the map) he had not moved
+  // kStillAway from there: a map that times out with him still for long names its blocker's place.
+  ge::shooter::Vec3f end_at;
+  double still_since_s = 0;
   double near_share = 0;  // the companions' share of the time within kEscortFar of him
   float farthest = 0;
   int64_t mate_buttons = 0, mate_threats = 0, mate_idle = 0;

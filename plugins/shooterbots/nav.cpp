@@ -670,7 +670,7 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
   // How many columns from a moving platform's top node a jump across a gap on or off it reaches,
   // the run-up it needs (a short ledge's), and how near a node of its top a jump onto it lands.
   constexpr int32_t kDockSpan = 3;
-  constexpr float kDockRunUp = 16, kDockLand = 24;
+  constexpr float kDockRunUp = 16, kDockLand = 24, kStoneDrop = 160;  // jumped off a stone down to
   constexpr float kElevatorPress_s = 3;  // an elevator's button pressed and its 2 s lock-out
   constexpr float kDockRisk_s = 2;  // its price over a walk on: a miss is a fall (into lava there)
   // MOVING PLATFORMS: each placed at every stop in turn; the columns over its top there traced
@@ -682,6 +682,7 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
     if (!moving_platform(m)) continue;
     const size_t ns = m.stops.size();
     std::vector<std::vector<std::pair<Vec3f, int32_t>>> tops(ns);  // (spot on its top, node)
+    std::vector<char> docked(ns, 0);  // a stop some floor walks on at (else a stepping stone)
     for (size_t k = 0; k < ns; k++) {
       MoveWorld there = world;
       if (there.count >= kMaxSolids) break;
@@ -737,6 +738,7 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
               if (out[from].size() > before) {
                 out[from].back().mover = m.ent;
                 out[from].back().stop = static_cast<int32_t>(k);
+                docked[k] |= out[from].back().kind == NavKind::walk;
               }
             }
           });
@@ -745,7 +747,7 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
     // Across a gap at each stop: a running jump off its top to a floor a few columns off that
     // nothing else reaches, and back onto its top, landing anywhere on it (boss1's ferries over
     // lava to the two buttons' ledges: each ledge stands 72 units off the ferry's end, its one node
-    // three columns from the ferry's last; a ledge 48 units deep leaves a short run).
+    // three columns from the ferry's last). A stepping stone's (r1m2's raft in lava) twice as far.
     for (size_t k = 0; k < ns; k++) {
       MoveWorld there = world;
       if (there.count >= kMaxSolids) break;
@@ -753,6 +755,7 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
       const Vec3f shift = m.stops[k] - m.rest;
       const Vec3f lo = m.absmin + shift, hi = m.absmax + shift;
       const float stand = hi.z - kPlayerMins.z;
+      const int32_t reach = docked[k] ? kDockSpan : 2 * kDockSpan;
       // The top's node nearest where a jump came down on it, or -1 when it came down elsewhere.
       const auto landed_on = [&](Vec3f end) {
         if (end.z < stand - 2 || end.z > stand + 2 || end.x < lo.x || end.x > hi.x ||
@@ -772,11 +775,11 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
       };
       for (const auto& [spot, ti] : tops[k]) {
         const NavNode t = g.nodes[static_cast<size_t>(ti)];
-        each_column(t, kDockSpan, [&](int32_t ci, int32_t cj, int32_t b) {
+        each_column(t, reach, [&](int32_t ci, int32_t cj, int32_t b) {
           if (ci >= t.col - 1 && ci <= t.col + 1 && cj >= t.row - 1 && cj <= t.row + 1) return;
           const NavNode& nb = g.nodes[static_cast<size_t>(b)];
           if (nb.mover >= 0 || nb.origin.z - t.origin.z > kStepHeight ||
-              t.origin.z - nb.origin.z > kStepHeight)
+              t.origin.z - nb.origin.z > (docked[k] ? kStepHeight : kStoneDrop))
             return;
           // Walked across where the floor it docks at keeps its top's nodes in (boss1's ferry
           // slides out from under the floor's edge: the top's first node under that edge, the
@@ -790,7 +793,7 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
             const size_t from = dir == 0 ? static_cast<size_t>(b) : static_cast<size_t>(ti);
             const Vec3f a0 = g.nodes[from].origin;
             const Vec3f to = dir == 0 ? t.origin : nb.origin;
-            for (int q = -1; q < (island ? njumps : 0); q++) {
+            for (int q = -1; q < (island || !docked[k] ? njumps : 0); q++) {
               const bool walking = q < 0;
               const float speed = walking ? 0.f : jumps[q].speed;
               const NavProof pr = prove_link(there, move, a0, to,

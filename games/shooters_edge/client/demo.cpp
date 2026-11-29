@@ -420,7 +420,11 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error) {
     out.series_at = 0;
     return true;
   }
+  std::vector<std::pair<std::string, std::string>> q2_info;  // kQ2InfoMeta's keys
   if (ge::replay::is_stream(bytes)) {  // the replay file version 2 (.ged): back to the recording
+    for (const auto& [key, value] : ge::replay::ged_meta(bytes))
+      if (key == kQ2InfoMeta && value.find('\t') != std::string::npos)
+        q2_info.emplace_back(value.substr(0, value.find('\t')), value.substr(value.find('\t') + 1));
     std::vector<uint8_t> plain;
     std::string cut;
     if (!unpack_demo(bytes, plain, cut)) {
@@ -455,6 +459,7 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error) {
   }
   if (voice_base == 0 && is_q2_demo(bytes)) {
     q2_stream_begin(out);
+    out.state.serverinfo = std::move(q2_info);  // its server's, as the replay file kept them
   } else if (is_multiview(bytes)) {
     out.state.format = DemoFormat::multiview;
     out.state.view_height = 22;
