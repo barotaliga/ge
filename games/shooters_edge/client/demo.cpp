@@ -459,7 +459,8 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error) {
   }
   if (voice_base == 0 && is_q2_demo(bytes)) {
     q2_stream_begin(out);
-    out.state.serverinfo = std::move(q2_info);  // its server's, as the replay file kept them
+    out.q2_info_base = std::move(q2_info);  // its server's, as the replay file kept them
+    out.state.serverinfo = out.q2_info_base;
   } else if (is_multiview(bytes)) {
     out.state.format = DemoFormat::multiview;
     out.state.view_height = 22;
