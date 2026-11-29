@@ -340,8 +340,7 @@ int run_main(int argc, char** argv) {
   cl::choose_folder(args, copy_first.empty() ? base : cl::BaseGame{},
                     cl::own_game_folder(data_root));  // Shooter's Edge's own: <data folder>/se
   const cl::BaseGame chosen = cl::bind_base_game(console.cvars(), &base);  // set again below
-  // The player's settings (client/settings.hpp), then the install's configs in its own order, its
-  // folders on `exec`'s path (install_configs.hpp).
+  // The player's settings (client/settings.hpp), then the install's configs (install_configs.hpp).
   const auto content_row = [&]() -> const ge::classicenhance::Profile& {
     const ge::classicenhance::Profile* c = ge::classicenhance::find_profile(args.profile);
     return c != nullptr ? *c : ge::classicenhance::q1_profile();
@@ -745,7 +744,7 @@ int run_main(int argc, char** argv) {
   // `cr_items` (remix.hpp's `worn_arsenal`): worn from the next map; `reopened`: worn again.
   std::string worn_said;                        // the last worn_line printed (worn_news)
   const auto remix_wear = [&](bool reopened) {  // true: the remix is worn as its settings say
-    remix.mod_rules = !game_content.module.empty() || !game_content.native_library.empty();
+    remix.mod_rules = cl::rules_keep_own(game_content, remix, listen.opt);
     const bool dressed = cl::remix_dress(remix, remix_now(), args.profile);
     listen.opt.remix_info = cl::remix_info_lines(remix);  // told to everyone who joins
     if (!dressed && !reopened) return true;
@@ -768,7 +767,9 @@ int run_main(int argc, char** argv) {
     remix.balance = remix_settings.balance;  // the next map read weighs by them
     const auto open = std::pair(remix_now().enabled, remix_now().expansions);
     const bool same_files = open == remix_open && remix_for == args.basedir;
-    if (same_files && cl::remix_parts(remix_now()) == remix_items) return true;
+    if (same_files && cl::remix_parts(remix_now()) == remix_items &&
+        remix.mod_rules == cl::rules_keep_own(game_content, remix, listen.opt))
+      return true;
     if (cl::busy(loader)) return false;  // its threads may read the other game's files: next frame
     remix_items = cl::remix_parts(remix_now());
     // A cr_ setting changed while the remix is off takes nothing: the console says why.
@@ -920,7 +921,7 @@ int run_main(int argc, char** argv) {
     attract = false;
     if (std::exchange(demo_hold, false) && !game_start.loading)  // the next demo holds it again
       con_view.set_full(false);
-    cl::team_event(console, "f_demoend");
+    cl::demo_event(console, chat, false);
     cl::tv_watch_stop(tv_watch);
     const std::string setup = std::to_string(w) + "x" + std::to_string(h) +
                               ", drawn offscreen, shown at 30 Hz, r_look " + picture.look + ", " +
@@ -1451,7 +1452,7 @@ int run_main(int argc, char** argv) {
         bench.hear = play_ask;  // its sounds and lines gathered for the draw (demo_heard.hpp)
         bench.demo.track = playback.track;
         console.print(cl::demo_asked_by(false, play_ask) + bench.found);
-        cl::team_event(console, "f_demostart");
+        cl::demo_event(console, chat, true);
         if (play_ask && !cl::playback_begin(playback, bench, error))
           console.print("playdemo: no highlights: " + error);
         if (!attract) con_view.set_open(false);
@@ -1685,6 +1686,7 @@ int run_main(int argc, char** argv) {
         slm::watch_frame(live_map, bench_folder.path ? *bench_folder.path : files, bench_map->file,
                          ds, overlay, w, h, playback.bar_bottom_px);
       se::Status hud_status = cl::demo_status(ds, t);
+      if (bench_map) cl::demo_liquid(hud_status, ds, bench_map->bsp.world);  // off the level
       if (drawn_remote) cl::team_frame(console, chat, hud_status, ds.map, ds.bonuses, &ds);
       if (drawn_remote) cl::group_status(controls.groups, hud_status, t);  // the weapon group
       cl::q2_bar_net(q2_bar, drawn_remote ? sn::remote_net(remote) : nullptr,

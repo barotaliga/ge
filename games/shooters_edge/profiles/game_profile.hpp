@@ -95,6 +95,9 @@ struct GameProfile {
   ItemTables tables;  // its items, their words and the sounds a bot reads (items.hpp)
   // Its first-person weapons' model files, in the order of the number keys (view::Weapon's).
   std::span<const std::string_view> held_weapons;
+  // Its mission packs' own first-person weapons, held after `held_weapons` in this order (each one
+  // at its place here plus held_weapons' size; view::kPackKinds says what each stands in for).
+  std::span<const std::string_view> pack_held_weapons;
   Arsenal arsenal;  // its weapons and armour as data, which our programs read (arsenal.hpp)
   std::span<const WordRow> words;  // what its server prints (words.hpp)
   // Each episode's first map, in order: the start map opens them one at a time, each once the
@@ -136,6 +139,12 @@ inline constexpr std::string_view kQ1Held[] = {
     "progs/v_axe.mdl",   "progs/v_shot.mdl", "progs/v_shot2.mdl", "progs/v_nail.mdl",
     "progs/v_nail2.mdl", "progs/v_rock.mdl", "progs/v_rock2.mdl", "progs/v_light.mdl"};
 
+// The mission packs': Scourge of Armagon's laser cannon, Mjolnir and proximity gun; Dissolution of
+// Eternity's lava nailguns, multi grenade and multi rocket launchers and plasma gun.
+inline constexpr std::string_view kQ1PackHeld[] = {
+    "progs/v_laserg.mdl", "progs/v_hammer.mdl", "progs/v_prox.mdl",   "progs/v_lava.mdl",
+    "progs/v_lava2.mdl",  "progs/v_multi.mdl",  "progs/v_multi2.mdl", "progs/v_plasma.mdl"};
+
 // 1 the launchers (rockets, then grenades), 2 the beam gun, 3 the shotguns (double first, by the
 // movement keys: the shotguns are used more), 4 the nailguns (heavy first), 5 the melee weapon.
 inline constexpr std::string_view kQ1Groups[] = {"7 6", "8", "3 2", "5 4", "1"};
@@ -176,6 +185,7 @@ inline constexpr GameProfile kGameProfiles[] = {
      .demo_folder = "",
      .tables = kQ1Tables,
      .held_weapons = kQ1Held,
+     .pack_held_weapons = kQ1PackHeld,
      .arsenal = kQ1Arsenal,
      .words = kQ1ServerWords,
      .episode_maps = kQ1Episodes,
@@ -192,6 +202,7 @@ inline constexpr GameProfile kGameProfiles[] = {
      .demo_folder = "demos/",
      .tables = {},
      .held_weapons = kQ2Held,
+     .pack_held_weapons = {},
      .arsenal = {},
      .words = {},
      .episode_maps = {},

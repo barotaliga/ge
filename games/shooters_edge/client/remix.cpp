@@ -314,6 +314,12 @@ std::string_view heard_game(const RemixSettings& s, const RemixState& state,
   return items_game(of_sounds, played);
 }
 
+bool rules_keep_own(const GameContent& content, const RemixFiles& r, const ListenOptions& next) {
+  if (!content.module.empty() || !content.native_library.empty()) return true;
+  const bool campaign = !listen_rules_set(next) || wants_campaign(next);  // start_map's rule
+  return campaign && content.campaign != nullptr && !r.pack.empty();
+}
+
 bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played) {
   const profiles::RemixArsenal* worn = r.mod_rules ? nullptr : worn_arsenal(s, r.state, played);
   const profiles::RemixLooks* looks = r.mod_rules ? nullptr : worn_looks(s, r.state, played);
@@ -439,6 +445,7 @@ bool load_worn_held(const GameAdapter& game, const RemixFiles& remix, const Sear
     return load_held_set(q2_adapter(), remix.files, dirs, out);
   if (remix.worn == nullptr && remix.looks == nullptr) return load_held_set(game, own, dirs, out);
   profiles::GameProfile dressed = *game.game;
+  dressed.pack_held_weapons = {};  // the worn game's weapons only: no mission pack's after them
   // The renamed rules' own view models, in their weapon order, by the names the players are told.
   std::vector<std::string_view> renamed;
   if (remix.worn != nullptr) {

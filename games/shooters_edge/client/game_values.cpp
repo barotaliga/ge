@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_team_chat_test.cpp
 #include "shooters_edge/client/game_values.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <string>
@@ -51,6 +52,38 @@ bool weapon_on_key(const hud::Status& s, int n, bool shot) {
 
 }  // namespace
 
+void stream_powers(TeamChat& chat, const DemoState& s) {
+  hud::Status& h = chat.status;
+  chat.rebreather_s = 0;
+  chat.silencer_shots = 0;
+  if (s.protocol == 34) {  // Quake II: the timer's picture and number
+    const int icon = s.stats[9], left = s.stats[10];
+    const std::string name =
+        icon > 0 && static_cast<size_t>(icon) < s.images.size() ? s.images[size_t(icon)] : "";
+    const auto is = [&name](std::string_view pic) {
+      return name.size() >= pic.size() &&
+             name.compare(name.size() - pic.size(), pic.size(), pic) == 0;
+    };
+    if (is("p_quad")) h.power_s[size_t(hud::Power::damage)] = left;
+    if (is("p_invulnerability")) h.power_s[size_t(hud::Power::shield)] = left;
+    if (is("p_envirosuit")) h.power_s[size_t(hud::Power::suit)] = left;
+    if (is("p_rebreather")) chat.rebreather_s = left;
+    if (is("p_silencer")) chat.silencer_shots = left;
+    return;
+  }
+  // Quake's items word: invisibility, invulnerability, the suit, quad damage.
+  constexpr int kBits[hud::kPowers] = {524288, 1048576, 2097152, 4194304};
+  constexpr double kLasts = 30;
+  for (size_t k = 0; k < size_t(hud::kPowers); ++k) {
+    if ((s.stats[kStatItems] & kBits[k]) == 0) {
+      chat.power_from[k] = -1;
+      continue;
+    }
+    if (chat.power_from[k] < 0) chat.power_from[k] = h.t;
+    h.power_s[k] = std::max(0.0, kLasts - (h.t - chat.power_from[k]));
+  }
+}
+
 void add_game_values(con::Console& con, TeamChat& chat) {
   const TeamChat* ch = &chat;
   const auto team = [&con](std::string_view name, std::function<std::string()> fn) {
@@ -84,6 +117,8 @@ void add_game_values(con::Console& con, TeamChat& chat) {
   team("suit", power(hud::Power::suit));
   team("invuln", power(hud::Power::shield));
   team("enviro", power(hud::Power::suit));
+  team("rebreather", [ch] { return std::to_string(ch->rebreather_s); });  // Quake II's seconds
+  team("silencer", [ch] { return std::to_string(ch->silencer_shots); });  // and shots left
   team("death_location", [ch] { return ch->died_at; });
   // The body: where the client is told it (a local game, Quake II's stream; QuakeWorld's speed).
   team("speed", [ch] { return std::to_string(static_cast<int>(std::lround(ch->status.speed))); });
@@ -102,6 +137,23 @@ void add_game_values(con::Console& con, TeamChat& chat) {
   // The match: a server's state says it; a local game reads its own server's settings.
   team("team", [ch] { return ch->team; });
   team("team_size", [ch] { return std::to_string(ch->joined ? ch->team_size : 1); });
+  // The match's clock: seconds left of the time limit (0 with none; a local game reads its own
+  // server's timelimit), and warmup (1 while the server stands by or counts down to the start).
+  con.add_macro("time_left", [&con, ch] {
+    double limit = ch->time_limit_s;
+    if (!ch->joined) {
+      const con::Cvar* v = con.cvars().find("timelimit");
+      limit = v == nullptr ? 0 : std::max(0.0, std::atof(v->value.c_str()) * 60);
+    }
+    if (limit <= 0 || !ch->known) return std::string("0");
+    const double left = limit - (ch->status.t - ch->level_from);
+    return std::to_string(left <= 0 ? 0 : static_cast<int>(std::ceil(left)));
+  });
+  con.add_macro("demo", [ch] { return std::string(ch->demo ? "1" : "0"); });
+  con.add_macro("warmup", [ch] {
+    return std::string(ch->match_status == "standby" || ch->match_status == "countdown" ? "1"
+                                                                                        : "0");
+  });
   con.add_macro("mode", [&con, ch] {
     if (ch->joined) return ch->mode;
     const auto on = [&con](const char* name) {

@@ -81,8 +81,10 @@ const WeaponLook& q2_weapon_look(int w) {
 }
 
 const WeaponLook& weapon_look(Weapon w) {
-  // Past our own set (another game's weapon, held at the eye: its look is not read): the first.
+  // A mission pack's weapon: its kind's. Past those (another game's weapon): the first.
   const int k = static_cast<int>(w);
+  if (k >= kWeapons && k < kWeapons + static_cast<int>(std::size(kPackKinds)))
+    return kLooks[static_cast<size_t>(kPackKinds[static_cast<size_t>(k - kWeapons)])];
   return kLooks[k < kWeapons ? k : 0];
 }
 

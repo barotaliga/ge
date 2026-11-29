@@ -16,6 +16,7 @@
 #include <array>
 #include <cstring>
 #include <filesystem>
+#include <iterator>
 #include <optional>
 #include <set>
 #include <span>
@@ -40,6 +41,7 @@
 #include "shooters_edge/hud/classic_art.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/view/weapons.hpp"
 #include "vfs/search.hpp"
 
 namespace shooters_edge::client {
@@ -82,22 +84,15 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
     return false;
   }
   std::copy_n(lmp.begin(), palette.rgb.size(), palette.rgb.begin());
-  int found = 0;
-  std::string missing;
-  for (const std::string_view name : self.game->held_weapons) {
+  // One held weapon read from the files, its fire clips made; false with why when it does not read.
+  const auto read = [&](std::string_view name, ge::viewmodel::HeldModel& h, std::string& error) {
     OpenedModel m;
-    std::string error;
-    if (!open_model_(self, files, std::string(name), m, error) || m.form != ModelForm::morph) {
-      missing += missing.empty() ? "" : ", ";
-      missing.append(name);
-      if (!error.empty()) missing += " (" + error + ")";
-      continue;
-    }
-    found++;
+    if (!open_model_(self, files, std::string(name), m, error) || m.form != ModelForm::morph)
+      return false;
     // A view model of Quake II's (classic remix's `cr_items q2`): Quake II's weapon whole, every
     // frame kept, drawn on the frame its hand is on (the rules' `weaponframe`, client/held.cpp).
     const bool whole = pf::held_frames(name) != nullptr;
-    ge::viewmodel::HeldModel h = ge::classicenhance::held_from_morph(m.morph, palette, 0);
+    h = ge::classicenhance::held_from_morph(m.morph, palette, 0);
     if (!m.skins.empty() && m.skins[0].width > 0) {  // a picture beside it, alpha and all
       h.skin.image = std::move(m.skins[0]);
       h.skin.glow.clear();
@@ -130,12 +125,36 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
            .count = firing / takes,
            .fps = 1.0 / ge::classicenhance::kFrameSeconds,
            .frame_a_shot = fire != nullptr && fire->refire_s <= ge::classicenhance::kFrameSeconds});
+    return true;
+  };
+  int found = 0;
+  std::string missing;
+  for (const std::string_view name : self.game->held_weapons) {
+    ge::viewmodel::HeldModel h;
+    if (std::string error; !read(name, h, error)) {
+      missing += missing.empty() ? "" : ", ";
+      missing.append(name);
+      if (!error.empty()) missing += " (" + error + ")";
+      continue;
+    }
+    found++;
     out.push_back(std::move(h));
   }
-  if (missing.empty()) return true;
-  if (found > 0) why = "the game's files lack held weapons: " + missing;
-  out.clear();
-  return false;
+  if (!missing.empty()) {
+    if (found > 0) why = "the game's files lack held weapons: " + missing;
+    out.clear();
+    return false;
+  }
+  // The mission packs' own after them, each where the profile lists it: the one its kind stands
+  // for in its place when the files lack it (no pack loaded), so every index holds a weapon.
+  const auto& packs = self.game->pack_held_weapons;
+  for (size_t k = 0; k < packs.size() && k < std::size(view::kPackKinds); ++k) {
+    ge::viewmodel::HeldModel h;
+    if (std::string error; !read(packs[k], h, error))
+      h = out[static_cast<size_t>(view::kPackKinds[k])];
+    out.push_back(std::move(h));
+  }
+  return true;
 }
 
 const shooters_edge::menu::MenuTable& menu(const GameAdapter&) {

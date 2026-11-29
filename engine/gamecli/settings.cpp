@@ -551,6 +551,48 @@ int cmd_settings_format(Ctx& ctx) {
   return format_file(ctx, *p.console, file, con::kArchive);
 }
 
+// A classic config read through the game's spellings and written in our names (cfg_tidy.hpp's
+// `ours`), printed, or saved with --write=<file> (never over the file it read).
+int cmd_settings_import(Ctx& ctx) {
+  if (ctx.words.size() != 1)
+    return refuse(ctx, 2, "settings import takes the config to import",
+                  std::string(ctx.spec.cli) + " settings import autoexec.cfg");
+  Player p;
+  if (!load_player(ctx, p, false)) return 1;
+  if (ctx.spec.add_game_layer != nullptr) ctx.spec.add_game_layer(ctx, *p.console);
+  const fs::path file = ctx.words[0];
+  std::string text;
+  if (!read_text(file, text))
+    return refuse(ctx, 1, "no cfg file at " + file.string(), "check the path");
+  std::vector<std::string> renamed;
+  const std::string ours = con::format_cfg(*p.console, text, {.ours = true, .renamed = &renamed});
+  const std::string out = ctx.has("write") ? ctx.flag("write") : std::string();
+  if (!out.empty()) {
+    std::error_code ec;
+    if (fs::equivalent(file, out, ec))
+      return refuse(ctx, 2, "--write names the file being imported",
+                    "name a new file, then exec it from autoexec.cfg");
+    std::ofstream f(out, std::ios::binary);
+    if (!(f << ours))
+      return refuse(ctx, 1, out + " cannot be written", "check the folder's permissions");
+  }
+  std::vector<std::string> rows;
+  std::string lines;
+  for (const std::string& r : renamed) {
+    rows.push_back(json_str(r));
+    lines += r + "\n";
+  }
+  return answer(ctx,
+                json_obj({{"file", json_str(file.string())},
+                          {"renamed", json_arr(rows)},
+                          {"written", out.empty() ? "null" : json_str(out)},
+                          {"text", json_str(ours)}}),
+                out.empty() ? ours : lines,
+                std::to_string(renamed.size()) + " settings written in our names" +
+                    (out.empty() ? "" : " to " + out),
+                out.empty() ? "--write=<file> saves it" : "");
+}
+
 int cmd_server_check(Ctx& ctx) {
   ServerSide s;
   if (!load_server(ctx, s)) return 1;

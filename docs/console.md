@@ -144,7 +144,8 @@ another, then binds by key, aliases and the other commands in
 the order written; with `defaults` (pretty only) every setting of the given flags the cfg leaves
 alone joins its section at its default, so the file lists everything it could set. Formatting a
 formatted cfg changes nothing. A player's CLI runs both
-(`settings check`, `settings format`, `server check`, `server format`: `docs/gamecli.md`).
+(`settings check`, `settings format`, `settings import`, `server check`, `server format`:
+`docs/gamecli.md`).
 
 ## Tiers
 
@@ -204,6 +205,14 @@ A game reads, in order:
 
 A missing file is skipped. A dedicated server reads `server.cfg` in place of the first three. A
 latched value set during startup is applied once it is over.
+
+**One startup path.** Every program starts through the engine's `start` (`engine/console/cfg.hpp`),
+which runs an order given as data: files, the command line's `+set` pairs, its other commands, and
+steps of the program's own. The order above is `client_order`, a bare server's `server_order`; a
+classic game passes its own (Quake runs its bundled client's config with `autoexec.cfg` before and
+after it, Quake II its mod's and base folder's files and `postinit.cfg` last:
+`plugins/classic/content/load_order.hpp`), and a server with layers passes its base, mods,
+profile and command line (`docs/servers.md` § The settings).
 
 **A saved config cleans itself.** `cfg_save` writes a setting the game archives by its name alone
 (`r_bloom "0.5"`), and only what a `seta` made (a player's own variable, as a HUD layout kept in
@@ -429,11 +438,11 @@ a bare `rockets` is `$rockets`).
 
 | Group | Built | Next |
 | --- | --- | --- |
-| The player | `health`, `armor`, `armor_type` (0 none, 1 green, 2 yellow, 3 red), `weapon`, `weapon_num`, `ammo` (the weapon in hand's), `dead`, `speed`, `in_air`, `crouched` (Quake II) | `spectator` |
-| Where | `location`, `death_location`, `water_level` (0 to 3), `in_water`, `in_slime`, `in_lava` | the liquid in QuakeWorld online and in recordings of Quake |
-| Powerups | seconds left: `quad`, `pent`, `ring`, `suit`; Quake II's `invuln` and `enviro` | Quake II's `silencer`, `rebreather` |
-| The match | `map`, `game` (q1, qw, q2), `frags`, `players`, `rank`, `connected`, `mode` (sp, coop, dm, team), `team`, `team_size` | `time_left`, `warmup`, `demo` |
-| The client | `time` (the clock, as ever) | `ping`, `fps` (today `$cl_ping`, `$cl_fps`) |
+| The player | `health`, `armor`, `armor_type` (0 none, 1 green, 2 yellow, 3 red), `weapon`, `weapon_num`, `ammo` (the weapon in hand's), `dead`, `speed`, `in_air`, `crouched` (Quake II), `spectating` (joined to watch) | |
+| Where | `location`, `death_location`, `water_level` (0 to 3), `in_water`, `in_slime`, `in_lava` (in QuakeWorld online and in recordings of Quake, read off the level at the player's feet, waist and eyes) | |
+| Powerups | seconds left: `quad`, `pent`, `ring`, `suit`; Quake II's `invuln`, `enviro`, `rebreather` and `silencer` (its shots); joined to a server, Quake's count 30 s from the frame one came and Quake II's read its timer | |
+| The match | `map`, `game` (q1, qw, q2), `frags`, `players`, `rank`, `connected`, `mode` (sp, coop, dm, team), `team`, `team_size`, `time_left`, `warmup`, `demo` | |
+| The client | `time` (the clock, as ever), `cl_ping`, `cl_fps` (the connection's, 0 with nothing joined) | |
 
 **The game's functions** (`Console::add_game_func`): `has_weapon(n)` and `can_fire(n)` (carried,
 and with the ammunition for one shot) by the weapon's number key, `ammo(kind)`, `best_weapon()`,

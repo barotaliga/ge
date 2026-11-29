@@ -21,6 +21,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -53,6 +54,7 @@
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/server/q2_combat.hpp"
+#include "shooters_edge/view/weapons.hpp"
 #include "vfs/pak.hpp"
 
 namespace cl = shooters_edge::client;
@@ -588,8 +590,13 @@ TEST(the_games_own_held_weapons_are_its_first_person_models_in_the_number_keys_o
   cl::SearchPath files;
   CHECK_MSG(cl::add_archive(files, "pak0.pak", std::move(pak), error), error);
   CHECK_MSG(a.held_weapons(a, files, held, why), why);
-  CHECK(held.size() == g.held_weapons.size() && g.held_weapons.size() == 8);
-  for (size_t i = 0; i < held.size(); ++i) {
+  // After them the mission packs' own, each the weapon of its kind while the files lack it.
+  CHECK(g.held_weapons.size() == 8 &&
+        held.size() == g.held_weapons.size() + g.pack_held_weapons.size());
+  for (size_t k = 0; k < g.pack_held_weapons.size() && 8 + k < held.size(); ++k)
+    CHECK(held[8 + k].clips.size() ==
+          held[size_t(shooters_edge::view::kPackKinds[k])].clips.size());
+  for (size_t i = 0; i < g.held_weapons.size(); ++i) {
     const ge::viewmodel::HeldModel& h = held[i];
     CHECK(h.frames.size() == ge::morph::sample_model().frames.size() && !h.skin.image.rgba.empty());
     const int firing = int(h.frames.size()) - 1;
@@ -627,6 +634,43 @@ TEST(q2_s_own_held_weapons_load_from_its_packs_with_no_quake_weapon_asked_for) {
   CHECK_MSG(a.held_weapons(a, files, held, why), why);
   CHECK_MSG(held.size() == size_t(shooters_edge::server::kSqWeaponCount),
             std::to_string(held.size()));
+  for (const ge::viewmodel::HeldModel& h : held) CHECK(!h.frames.empty());
+}
+
+TEST(a_remix_in_quake_ii_holds_quake_s_weapons_with_no_mission_pack_loaded) {
+  // Quake II wearing Quake's things (`cr_items q1`) lists every row of its weapons, the mission
+  // packs' by their own names. With the base game's packs and Quake's alone, the set still loads:
+  // the packs' rows kept by the blaster's model, never drawn, and every other row its own.
+  namespace sv = shooters_edge::server;
+  pf::GameProfile dressed = *pf::find_game("q2");
+  std::vector<std::string_view> every;
+  for (const sv::SqWeaponRow& row : sv::kSqWeapons) every.push_back(row.view_model);
+  dressed.held_weapons = every;
+  ge::assets::IndexedImage colormap;
+  colormap.width = colormap.height = 1;
+  colormap.indices = {0};
+  colormap.palette.assign(768, 90);
+  std::vector<std::pair<std::string, std::vector<uint8_t>>> listed = {
+      {"pics/colormap.pcx", ge::assets::encode_pcx(colormap)},
+      {"gfx/palette.lmp", std::vector<uint8_t>(768, 90)}};
+  for (const sv::SqWeaponRow& row : sv::kSqWeapons) {
+    if (row.pack != sv::Q2Pack::base) continue;
+    const std::string name = row.view_model;
+    listed.push_back({name, name.ends_with(".mdl")
+                                ? ge::morph::write_model(ge::morph::sample_model())
+                                : ge::morph::write_model2(ge::morph::sample_model())});
+  }
+  std::vector<uint8_t> pak;
+  std::string error;
+  CHECK(ge::vfs::write_pak(listed, &pak, &error));
+  cl::SearchPath files;
+  CHECK_MSG(cl::add_archive(files, "pak0.pak", std::move(pak), error), error);
+  cl::GameAdapter wearing = cl::q2_adapter();
+  wearing.game = &dressed;
+  std::vector<ge::viewmodel::HeldModel> held;
+  std::string why;
+  CHECK_MSG(wearing.held_weapons(wearing, files, held, why), why);
+  CHECK(held.size() == size_t(sv::kSqWeaponCount));
   for (const ge::viewmodel::HeldModel& h : held) CHECK(!h.frames.empty());
 }
 

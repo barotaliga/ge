@@ -55,6 +55,12 @@ constexpr Command kEngine[] = {
      "default; "
      "--write: in place)",
      "settings format --pretty --write", "engine", cmd_settings_format},
+    {"settings import", "<file>",
+     "a classic config written in this game's own names: each game's spelling of a setting by "
+     "the setting's name and value, the rest as written (--fs_basegame=<game>: whose spellings; "
+     "--write=<file>: the result saved there)",
+     "settings import autoexec.cfg --fs_basegame=q2 --write=imported.cfg", "engine",
+     cmd_settings_import},
     {"script help", "[<topic>]",
      "how the console language configs are written in works: the guide, then the live lists "
      "(topics: language, commands, values, functions, rulesets; --json: every topic's rows)",
@@ -183,6 +189,8 @@ const std::vector<CommandFlags>& flag_table() {
         {"pretty", "", "sections in a fixed order, values aligned, and the comments"},
         {"defaults", "", "with --pretty: every setting the file leaves alone too, at its default"},
         {"write", "", "rewrite the file in place (default: print it)"}}},
+      {"settings import",
+       {{"write", "<file>", "save the result to this new file (default: print it)"}}},
       {"server format",
        {{"comments", "", "each setting's one sentence of help above it"},
         {"pretty", "", "sections in a fixed order, values aligned, and the comments"},

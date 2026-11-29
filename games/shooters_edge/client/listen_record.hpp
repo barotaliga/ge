@@ -1,12 +1,13 @@
 // RECORDING THE GAME BEING PLAYED: the console's `record <name>` writes the listen server's game
 // (listen.hpp) as a demo series, `<game folder>/<name>.geds` (engine/replay/series.hpp): each level
 // recorded as a multiview recording while it plays (Quake II's maps: its own recording from the
-// player's view), packed as a replay file (`.ged`, demo_v2.hpp) when the level ends and added to
-// the series' file then. A map change or the match's restart ends the level and the next one goes
-// on in the same file; `stop`, a disconnect or quitting the game end the last level and close the
-// file. `playdemo <name>` plays the levels in order (demo.hpp), and `secli demos split` gives the
-// levels back as replay files. A crash loses the level being played: the levels before it are in
-// the file whole.
+// player's view alone, or with company, coop or a companion seated, its multiview recording of
+// every player, server/q2_mvd2_live.hpp, so a viewer follows any of them), packed as a replay file
+// (`.ged`, demo_v2.hpp) when the level ends and added to the series' file then. A map change or the
+// match's restart ends the level and the next one goes on in the same file; `stop`, a disconnect or
+// quitting the game end the last level and close the file. `playdemo <name>` plays the levels in
+// order (demo.hpp), and `secli demos split` gives the levels back as replay files. A crash loses
+// the level being played: the levels before it are in the file whole.
 //
 // WHAT A RECORDING HOLDS, the multiview form demo.hpp reads:
 //
@@ -33,7 +34,7 @@
 // ge:keywords record stop listen-record mvdz mvd multiview packed zstd demo_pack signon frame
 // ge:keywords packetentities playerinfo record_listen_begin record_listen_frame record_listen_end
 // ge:keywords record_tick add_record_commands ready recorded-places loc-lines geds demo-series
-// ge:keywords record-across-levels
+// ge:keywords record-across-levels q2-coop-record mvd2 companions-recorded
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_listen_record_test.cpp
 #pragma once
@@ -52,6 +53,7 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/record_cvars.hpp"
+#include "shooters_edge/server/q2_mvd2_live.hpp"
 #include "shooters_edge/server/q2_wire.hpp"
 #include "vfs/zstd.hpp"
 
@@ -61,6 +63,16 @@ namespace shooters_edge::client {
 // time, whichever comes first: a crash loses at most the last few seconds.
 inline constexpr int64_t kListenFlushBytes = int64_t{1} << 20;
 inline constexpr double kListenFlushSeconds = 2;
+
+// Quake II's multiview recording of a listen game, while it is made.
+struct ListenQ2Multiview {
+  sv::Q2WireOptions opt;
+  sv::Mvd2Live live;
+  sv::Mvd2Frame last;          // the frame written last (the game state's at the start)
+  std::vector<uint8_t> bytes;  // the recording so far
+  int64_t frames = 0;
+  int64_t at = -1;  // the rules frame written last
+};
 
 struct ListenRecorder {
   bool on = false;
@@ -90,6 +102,11 @@ struct ListenRecorder {
   // Quake II's rules playing: its own recording (server/q2_wire.hpp) from the player's
   // view, kept whole and written as a replay file (`.ged`) at the stop.
   std::unique_ptr<sv::Q2Recorder> q2;
+  // Quake II's rules playing with company (coop on, or a companion seated): every player's view
+  // as Quake II's multiview recording, kept whole and written at the level's end. A companion
+  // seated while the player's view alone is recorded ends that level's entry and starts a
+  // multiview one.
+  std::unique_ptr<ListenQ2Multiview> q2_multiview;
   // The map's place names as they are when the recording begins, kept in it (`//loc` lines,
   // plugins/classic/locs.hpp) so it plays back with them; null: none kept.
   const ge::classic::Locs* places = nullptr;

@@ -1,6 +1,6 @@
 // Cfg files, defined: the startup order, cfg_save's text, help's description and the dump.
 //
-// ge:summary The cfg definitions: start, start_server, save_text, describe, dump_text
+// ge:summary The cfg definitions: start and its orders, save_text, describe, dump_text
 // ge:keywords cfg start save_text describe dump_text
 // ge:skill console
 // ge:test tests/console_cfg_test.cpp
@@ -42,18 +42,62 @@ std::string range_text(const Cvar& v) {
 
 }  // namespace
 
-void start(Console& c, const std::vector<std::string>& args) {
-  exec_if_there(c, kDefaultFile);
-  exec_if_there(c, kConfigFile);  // a session's own file when one is set (set_config_file)
-  if (c.config_file().empty()) exec_if_there(c, kAutoexecFile);
-  c.append_command_line(args);
-  c.run();
+std::vector<StartStep> client_order(const Console& c) {
+  using K = StartStep::Kind;
+  std::vector<StartStep> order{{K::file, std::string(kDefaultFile), {}},
+                               {K::file, std::string(kConfigFile), {}}};  // or a session's own
+  if (c.config_file().empty()) order.push_back({K::file, std::string(kAutoexecFile), {}});
+  order.push_back({K::command_line, {}, {}});
+  return order;
 }
 
-void start_server(Console& c, const std::vector<std::string>& args) {
-  exec_if_there(c, kServerFile);
-  c.append_command_line(args);
-  c.run();
+std::vector<StartStep> server_order() {
+  using K = StartStep::Kind;
+  return {{K::file, std::string(kServerFile), {}}, {K::command_line, {}, {}}};
+}
+
+void split_command_line(const std::vector<std::string>& args, std::vector<std::string>& sets,
+                        std::vector<std::string>& rest) {
+  std::vector<std::string> line;
+  const auto flush = [&] {
+    if (line.empty()) return;
+    std::string head = line[0];
+    if (!head.empty() && head[0] == '+') head.erase(0, 1);
+    std::vector<std::string>& to = lower(head) == "set" ? sets : rest;
+    if (!line[0].empty() && line[0][0] != '+') line[0].insert(0, "+");
+    to.insert(to.end(), line.begin(), line.end());
+    line.clear();
+  };
+  for (const std::string& w : args) {
+    if (!w.empty() && w[0] == '+') flush();
+    line.push_back(w);
+  }
+  flush();
+}
+
+void start(Console& c, std::span<const StartStep> order, const std::vector<std::string>& args) {
+  std::vector<std::string> sets, rest;
+  split_command_line(args, sets, rest);
+  for (const StartStep& step : order) {
+    switch (step.kind) {
+      case StartStep::Kind::file:
+        exec_if_there(c, step.file);
+        break;
+      case StartStep::Kind::command_sets:
+        c.append_command_line(sets);
+        break;
+      case StartStep::Kind::command_rest:
+        c.append_command_line(rest);
+        break;
+      case StartStep::Kind::command_line:
+        c.append_command_line(args);
+        break;
+      case StartStep::Kind::own:
+        if (step.run) step.run();
+        break;
+    }
+    c.run();
+  }
 }
 
 std::string Console::save_text() const { return save_text(SaveScope{}); }
