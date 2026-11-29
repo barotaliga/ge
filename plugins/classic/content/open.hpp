@@ -15,6 +15,9 @@
 //   and a skeletal `.iqm` (or a file whose first bytes say it is one) posed into frames.
 // - **open_sound**: a sound under the content row's sound folder (`sound/`), read from its WAV.
 // - **find_config**: a config file `exec` names, from the files (never a path climbing out).
+// - **open_entity_file**: the first of a list of entity files (`.ent`, a map's entities as text)
+//   the files hold, parsed: the text that replaces a map's own. A file too small or one that does
+//   not parse stops the search, said in `said`; none found leaves the map's own.
 // - **open_locations**: a map's place names, `locs/<map>.loc`, into `Locs` (locs.hpp).
 // - **stand_in**: the first PNG or TGA of a list of stems the files hold, read; one that will not
 //   read is named on the status line and the next is tried.
@@ -24,7 +27,7 @@
 // ge:summary The open calls every shooter game shares: models by kind, sounds, map textures, maps
 // ge:keywords content open_model open_sound map_textures map_info find_config open_locations
 // ge:keywords stand_in replacement-texture replacement-skin model-form opened-model wal iqm
-// ge:keywords mixed-files remix load-time
+// ge:keywords mixed-files remix load-time open_entity_file entity-file ent-file
 // ge:skill classic shooter
 // ge:test tests/classic_content_open_test.cpp
 #pragma once
@@ -90,6 +93,12 @@ bool open_sound(const SearchPath& files, const classicenhance::Profile& content,
                 const std::string& name, audio::Pcm& out, std::string& error);
 bool find_config(const SearchPath& files, std::string_view name, std::string& text);
 bool open_locations(const SearchPath& files, std::string_view map, ge::classic::Locs& out);
+// The first of `candidates` (paths in the files) the files hold, its text in `text` and its
+// entities in `parsed`: true with `said` "Loaded entity string from <file>". False with nothing in
+// `said` when none is there; false with what failed in `said` when the first found is too small
+// or will not parse (the search stops there: the map keeps its own).
+bool open_entity_file(const SearchPath& files, std::span<const std::string> candidates,
+                      std::string& text, std::vector<brush::Entity>& parsed, std::string& said);
 // The first picture file of `stems` the files hold, each tried as .png then .tga, read; one that
 // will not read is named (`own` says what is drawn instead) and the next is tried.
 std::optional<assets::Image> stand_in(const SearchPath& files, std::span<const std::string> stems,

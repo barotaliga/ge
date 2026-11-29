@@ -75,8 +75,32 @@ constexpr gs::GameRule kEndpointRules[] = {
      "0: not offered (the default); 1: offered"},
     {"sv_download_chunks", "The 1 KB chunks a downloading client gets a frame.", nullptr,
      "1..30: that many (30 the default)"},
+    {"sv_coords_float",
+     "Whether every position goes to players as a float, for maps reaching past 4096 units.",
+     nullptr,
+     "0: positions in eighths of a unit (the default); 1: floats, and a client that cannot read "
+     "them is refused"},
+    {"sv_entities_max", "How many entities a map may hold, the players and the world among them.",
+     "1024",
+     "1024: the default; 512..2048: that many (a client sees those past 512 only with the "
+     "entity extensions)",
+     false},
+    {"sv_sound_reliable",
+     "Whether every sound goes to players on the channel that never loses a message.", nullptr,
+     "0: only the sounds the game marks (the default); 1: every sound, to each player whose "
+     "client has not set rsnd 0",
+     false},
+    {"sv_snap_maxsize", "The largest screenshot a player's client may send the server, in bytes.",
+     nullptr, "4194304: 4 MB (the default); 65536..67108864: that many", false},
     {"sv_download_server", "A web address clients may fetch the server's files from instead.",
      nullptr, "\"\": none (the default); TEXT: a URL ending in /, or github:<owner>/<repo>"},
+    {"sv_loadentfiles",
+     "Whether a map's entities come from an entity file when the server has one for it.", "1",
+     "1: maps/<sv_loadentfiles_dir>/<map>.ent, else maps/<map>.ent, else the map's own (the "
+     "default); 0: always the map's own",
+     false},
+    {"sv_loadentfiles_dir", "A folder in maps/ searched first for entity files.", nullptr,
+     "\"\": none (the default); TEXT: that folder", false},
     {"sv_watervis", "Whether clients are told they may see through water.", nullptr,
      "0: not told (the default); 1: told"},
     {"sv_fullspectate",
@@ -166,6 +190,12 @@ std::span<const gs::GameRule> endpoint_rules() {
     return out;
   }();
   return rules;
+}
+
+int endpoint_entities_max(const gs::ServerConfig& c) {
+  const auto it = c.rules.find("sv_entities_max");
+  const int n = it == c.rules.end() || it->second.empty() ? 1024 : std::atoi(it->second.c_str());
+  return n < 512 ? 512 : n > 2048 ? 2048 : n;
 }
 
 bool is_endpoint_rule(const std::string& name) {
@@ -285,6 +315,7 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
   int antilag = cfg.antilag, voice = cfg.voice ? 1 : 0;
   int safe_strafe = cfg.safe_strafe;
   int locked = cfg.locked ? 1 : 0, lan_rate = cfg.lan_rate ? 1 : 0;
+  int entities_max = 1024;  // read again at each map's load (qw_game.cpp), checked here
   int all = cfg.allow_download ? 1 : 0, skins = cfg.allow_skins ? 1 : 0;
   int models = cfg.allow_models ? 1 : 0, sounds = cfg.allow_sounds ? 1 : 0;
   int maps = cfg.allow_maps ? 1 : 0, other = cfg.allow_other ? 1 : 0;
@@ -320,6 +351,7 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
       !endpoint_int(c, "sv_download_maps", 0, 1, maps, error) ||
       !endpoint_int(c, "sv_download_others", 0, 1, other, error) ||
       !endpoint_int(c, "sv_download_chunks", 1, 30, cfg.chunks_per_frame, error) ||
+      !endpoint_int(c, "sv_snap_maxsize", 65536, 67108864, cfg.snap_max_bytes, error) ||
       !endpoint_flag(c, "sv_unfake", cfg.unfake, error) ||
       !endpoint_flag(c, "sv_colorkick", cfg.colour_kick, error) ||
       !endpoint_int(c, "sv_watervis", 0, 1, watervis, error) ||
@@ -327,6 +359,9 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
       !endpoint_int(c, "sv_maxping", 0, 10000, cfg.max_ping_ms, error) ||
       !endpoint_int(c, "sv_minping", 0, 1000, cfg.min_ping_ms, error) ||
       !endpoint_flag(c, "sv_minpingcmd", cfg.min_ping_cmd, error) ||
+      !endpoint_flag(c, "sv_sound_reliable", cfg.reliable_sound, error) ||
+      !endpoint_flag(c, "sv_coords_float", cfg.float_coords, error) ||
+      !endpoint_int(c, "sv_entities_max", 512, 2048, entities_max, error) ||
       !endpoint_int(c, "sv_reconnectwait", 0, 3600, reconnect_wait, error) ||
       !info_flood(c, cfg, error))
     return false;

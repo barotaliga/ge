@@ -55,11 +55,13 @@
 namespace ge::shooterbots {
 
 constexpr float kPartyKeep = 64;  // a stop a bot is nearer by less than this stays its holder's
-constexpr double kPartyKeep_s = 0.25;     // the same by the walk, s
-constexpr float kPartyRun = 320;          // units a second: a straight distance as a walk's time
-constexpr float kPartyLeash = 768;        // a hosted co-op game's leash round the people, units
-constexpr float kPartyNear = 160;         // a bot sent back to the people stops this near one
-constexpr float kPartyClear = 72;         // nearer a person than this a bot steps away from him
+constexpr double kPartyKeep_s = 0.25;  // the same by the walk, s
+constexpr float kPartyRun = 320;       // units a second: a straight distance as a walk's time
+constexpr float kPartyLeash = 768;     // a hosted co-op game's leash round the people, units
+constexpr float kPartyNear = 160;      // a bot sent back to the people stops this near one
+constexpr float kPartyClear = 72;      // nearer a person than this a bot steps away from him
+constexpr float kPartyOverhead =
+    256;  // a ridden mover's bottom this far over his feet stands over him
 constexpr double kPartyStranded_s = 20;   // no way to his goal this long, far from all: stranded
 constexpr double kPartyKillEvery_s = 60;  // and asks for a new start at most this often
 constexpr float kPartyOwnNeed = 40;  // at or under this health a bot heals beside a hurt person
@@ -207,9 +209,13 @@ void party_work_command(PartyWork& w, Fighter& f, const MapNav& nav, const BotVi
                         double t, const PartyOptions& opt, sh::MoveCmd& cmd);
 // A bot (entity `me`) nearer one of `humans` than kPartyClear (and on his floor) steps straight
 // away from him: in a corridor or a doorway a bot standing by a person is in his way, and a bot
-// that waits there blocks him for good. True when it turned the keys.
-bool party_give_way(const BotView& s, int me, const std::vector<sh::Vec3f>& humans,
-                    sh::MoveCmd& cmd);
+// that waits there blocks him for good. True when it turned the keys. Not while a ridden mover
+// stands over him (in a raised lift's shaft): his pilot's own wait steps him clear of it, and
+// shoved away from the person instead he stood pressed into the shaft's corner, so the lift
+// turned back up off him on every way down and the person waited at its foot for good (base3's
+// east lift, from 300 s to the end).
+bool party_give_way(const MapNav& nav, const BotView& s, int me,
+                    const std::vector<sh::Vec3f>& humans, sh::MoveCmd& cmd);
 
 // A HOSTED GAME'S HELPERS, ONE FRAME'S ROUND: the people (every active client whose slot `bot`
 // does not mark: where each stands and looks), the helpers as the party (`helpers[i]`: slot i's

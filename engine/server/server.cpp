@@ -334,6 +334,34 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
        "folder, a match with the last one's line-up joining it in one series (.geds); 2: every "
        "match a file of its own",
        &c.autorecord);
+  const std::string demo_max = std::to_string(c.demo_max_kib);
+  const std::string demo_dir_max = std::to_string(c.demo_max_dir_kib);
+  const std::string demo_clear = std::to_string(c.demo_clear_old);
+  bind("sv_demo_dir", c.demo_dir, cn::kServer,
+       "The folder in the game's folder the server's recordings are written to.", CvarKind::text,
+       -kAny, kAny, "demos: the default; NAME: that folder (no .. and no drive or root)",
+       &c.demo_dir);
+  bind("sv_demo_prefix", c.demo_prefix, cn::kServer,
+       "Text put in front of the name of every recording the server makes.", CvarKind::text, -kAny,
+       kAny, "\"\": none (the default); TEXT: that text", &c.demo_prefix);
+  bind("sv_demo_suffix", c.demo_suffix, cn::kServer,
+       "Text put after the name of every recording the server makes, before its extension.",
+       CvarKind::text, -kAny, kAny, "\"\": none (the default); TEXT: that text", &c.demo_suffix);
+  bind("sv_demo_maxsize", demo_max, cn::kServer,
+       "The size at which the server ends a recording it is making, in kilobytes.",
+       CvarKind::integer, 0, kAny, "0: no limit (the default); N: ended past N kilobytes",
+       &c.demo_max_kib);
+  bind("sv_demo_maxdirsize", demo_dir_max, cn::kServer,
+       "The most the recordings folder may hold when a recording starts, in kilobytes.",
+       CvarKind::integer, 0, kAny,
+       "0: no limit (the default); N: over N kilobytes, the oldest are removed by "
+       "sv_demo_clearold, else the recording is refused",
+       &c.demo_max_dir_kib);
+  bind("sv_demo_clearold", demo_clear, cn::kServer,
+       "How many of the oldest recordings are removed when the folder is over sv_demo_maxdirsize.",
+       CvarKind::integer, 0, kAny,
+       "0: none, the new recording is refused instead (the default); N: up to N of the oldest",
+       &c.demo_clear_old);
   const std::string tv_port = std::to_string(c.tv_port);
   const std::string tv_delay = core::num::to_string(c.tv_delay_s);
   const std::string tv_viewers = std::to_string(c.tv_max_viewers);
@@ -530,13 +558,27 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
   }
   for (int i = 0; i < game.name_count; i++) {
     const SettingName& n = game.names[i];
+    // A setting not registered yet may be a feature's: `add_feature_names` takes it after attach.
+    if (cvars.find(n.setting) == nullptr) continue;
     if (!cvars.add_synonym(n.name, n.setting, n.part))
       std::fprintf(stderr,
-                   "error: the game's name %s for %s is refused: it is a setting of its own, or "
-                   "there is no such setting. Fix its row in the game's ServerGame::names.\n",
+                   "error: the game's name %s for %s is refused: it is a setting of its own. Fix "
+                   "its row in the game's ServerGame::names.\n",
                    n.name, n.setting);
   }
   add_game_metas(cvars, c, game);
+}
+
+void add_feature_names(console::Cvars& cvars, const ServerGame& game) {
+  for (int i = 0; i < game.name_count; i++) {
+    const SettingName& n = game.names[i];
+    // add_synonym is true again for a name the first pass took.
+    if (cvars.find(n.setting) == nullptr || !cvars.add_synonym(n.name, n.setting, n.part))
+      std::fprintf(stderr,
+                   "error: the game's name %s for %s is refused: there is no such setting, from "
+                   "the server or a feature. Fix its row in the game's ServerGame::names.\n",
+                   n.name, n.setting);
+  }
 }
 
 VoteSettings vote_settings(const ServerConfig& c) {

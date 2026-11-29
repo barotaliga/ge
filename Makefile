@@ -4,7 +4,7 @@ PRESET ?= debug
 # Tracked AND new (untracked, not ignored) files, so a file not yet `git add`ed is formatted too.
 SOURCES := $(shell git ls-files --cached --others --exclude-standard '*.cpp' '*.hpp' 2>/dev/null)
 
-.PHONY: setup run build test fmt fmt-check lint agents-check index find lessons labs lab sim play labs-smoke \
+.PHONY: setup run build test fmt fmt-check lint agents-check clean-room index find lessons labs lab sim play labs-smoke \
 	bot-video bot-why \
 	labs-digests libm-check release-check manual mapsdk-check shaders-check precheck ge clean
 
@@ -144,6 +144,11 @@ find:
 
 lessons:
 	node tools/skill-lessons.mjs $(ARGS)
+
+# The clean room's checks (skill: clean-room): ARGS="screen --source=<source.md> <answers.md>",
+# "questions <questions.md>", "guard", "check" or "selftest".
+clean-room:
+	node tools/clean-room.mjs $(ARGS)
 
 # The ge command line (engine/cli, skill: agent-interface), the tool game repos run:
 #   make ge ARGS="new ../snow-racer"     scaffold a game repo against this engine's version

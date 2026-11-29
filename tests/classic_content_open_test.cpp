@@ -45,7 +45,10 @@ ct::SearchPath make_files(const ge::assets::Image& skin0) {
        {"progs/odd.md9", {1, 2, 3}},
        {"sound/misc/tone.wav", ge::audio::wav_bytes(tone)},
        {"autoexec.cfg", bytes_of("echo hi\n")},
-       {"locs/room.loc", bytes_of("0 0 0 hall\n")}},
+       {"locs/room.loc", bytes_of("0 0 0 hall\n")},
+       {"maps/room.ent", bytes_of("{\n\"classname\" \"worldspawn\"\n}\n")},
+       {"maps/tiny.ent", bytes_of("x")},
+       {"maps/broken.ent", bytes_of("{ \"classname\"")}},
       &pak, &error));
   ct::SearchPath files;
   CHECK_MSG(ct::add_archive(files, "pak0.pak", std::move(pak), error), error);
@@ -104,6 +107,20 @@ TEST(sounds_configs_and_places_are_read_from_the_files) {
   CHECK(locs.points.size() == 1 && locs.points[0].name == "hall" && locs.from == "locs/room.loc");
   ge::classic::Locs none;
   CHECK(!ct::open_locations(files, "nowhere", none));
+  // An entity file: the first of the list the files hold; one too small or broken stops there.
+  std::string ents, said;
+  std::vector<ge::brush::Entity> parsed;
+  const std::string first[] = {"maps/alt/room.ent", "maps/room.ent"};
+  CHECK(ct::open_entity_file(files, first, ents, parsed, said));
+  CHECK(parsed.size() == 1 && said == "Loaded entity string from maps/room.ent");
+  const std::string tiny[] = {"maps/tiny.ent", "maps/room.ent"};
+  CHECK(!ct::open_entity_file(files, tiny, ents, parsed, said));
+  CHECK_MSG(said == "Couldn't load entity string from maps/tiny.ent: File too small", said);
+  const std::string broken[] = {"maps/broken.ent"};
+  CHECK(!ct::open_entity_file(files, broken, ents, parsed, said) &&
+        said.starts_with("Couldn't load entity string from maps/broken.ent: "));
+  const std::string missing[] = {"maps/none.ent", "../maps/room.ent"};
+  CHECK(!ct::open_entity_file(files, missing, ents, parsed, said) && said.empty());
 }
 
 TEST(every_games_content_row_reads_the_same_files) {

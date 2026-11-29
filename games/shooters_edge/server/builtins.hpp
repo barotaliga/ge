@@ -58,6 +58,22 @@ float turned_yaw(float yaw, float ideal, float speed);
 bool check_bottom(sh::Server& sv, int e);
 bool step_move(sh::Server& sv, int e, sh::Vec3f move, int enemy, bool relink);
 
+// The mover's fields a chase reads and writes, wherever its rules keep them (a progs' entity, a
+// compiled module's record): the ideal yaw, the turn speed, the enemy's entity (0 none).
+struct ChaseFields {
+  void* ctx;
+  float (*ideal_yaw)(void* ctx, int e);
+  void (*set_ideal_yaw)(void* ctx, int e, float yaw);
+  float (*yaw_speed)(void* ctx, int e);
+  int (*enemy)(void* ctx, int e);
+};
+// MOVETOGOAL by `dist` toward `goal`, on the loop's entities (the caller flushed the rules' copy
+// to them first): nothing for an entity neither on ground, flying nor swimming, or with an enemy
+// and within `dist` of the goal; otherwise one in four (else when the step along the ideal yaw
+// fails) a new chase direction. The coins come from `rng`; both mod servers run this one chase.
+void move_to_goal(sh::Server& sv, ge::core::Rng& rng, const ChaseFields& f, int self, int goal,
+                  float dist);
+
 // Messages, prints and sounds (bi_message.cpp).
 void bi_sound(pg::Vm& vm);
 void bi_stuffcmd(pg::Vm& vm);

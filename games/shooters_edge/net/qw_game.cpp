@@ -295,6 +295,21 @@ bool ask_load(const Game& g, const sv::RulesRunner& rules, std::string& error) {
   return !sv::q2_load_ask(*sq, bytes, g.host->load_name, error).empty();
 }
 
+// A map's entities from an entity file when `sv_loadentfiles` is on (the default): the first of
+// maps/<sv_loadentfiles_dir>/<map>.ent and maps/<map>.ent the files hold replaces the map's own.
+void entity_file(const gs::ServerConfig& c, const cl::SearchPath& files, cl::LoadedMap& m,
+                 std::string& said) {
+  if (const auto on = c.rules.find("sv_loadentfiles");
+      !m.from_file || (on != c.rules.end() && on->second == "0"))
+    return;
+  const auto dir = c.rules.find("sv_loadentfiles_dir");
+  std::vector<std::string> candidates;
+  if (dir != c.rules.end() && !dir->second.empty())
+    candidates.push_back("maps/" + dir->second + "/" + m.name + ".ent");
+  candidates.push_back("maps/" + m.name + ".ent");
+  cl::use_entity_file(files, candidates, m, said);
+}
+
 // The mod's rules on the map `name`, set from the settings: into `map` and `rules`.
 // A listen server's map is the one the window read (`supplied`), or the one playing again.
 // A dedicated server's next map keeps what the mod kept (`carry_from`), not the server's settings.
@@ -303,13 +318,16 @@ bool open_map(const Game& g, const std::string& name, std::shared_ptr<cl::Loaded
               std::shared_ptr<cl::LoadedMap> supplied = nullptr,
               const sv::RulesRunner* carry_from = nullptr) {
   const gs::ServerConfig& c = g.settings;
-  std::string said;  // classic remix's line for another game's map
+  std::string said;      // classic remix's line for another game's map
+  std::string ent_said;  // the entity file's line (sv_loadentfiles)
   if (supplied)
     map = std::move(supplied);
   else if (g.host != nullptr && g.map && g.map->name == name)
     map = g.map;
-  else
+  else {
     map = cl::load_remixed_map(g.files, name, &g.remix, error, &said);  // remix off: the game's own
+    if (map) entity_file(c, g.files, *map, ent_said);
+  }
   if (!map) return false;
   const float speedjump = g.host != nullptr ? g.host->speedjump : 0.0f;  // pm_speedjump
   // A map of the family that carries brushes runs on the rules that trace them (Quake II's),
@@ -345,7 +363,7 @@ bool open_map(const Game& g, const std::string& name, std::shared_ptr<cl::Loaded
     sv::QvmServerOptions so;
     so.seed = c.seed;
     so.loop.maxclients = qw_slots(c);
-    so.loop.max_edicts = 1024;
+    so.loop.max_edicts = endpoint_entities_max(c);
     so.loop.move.speedjump = speedjump;
     so.read_file = &read_game_file;
     so.files_ctx = const_cast<cl::SearchPath*>(&g.files);
@@ -359,7 +377,7 @@ bool open_map(const Game& g, const std::string& name, std::shared_ptr<cl::Loaded
     sv::QcServerOptions so;
     so.seed = c.seed;
     so.loop.maxclients = qw_slots(c);
-    so.loop.max_edicts = 1024;
+    so.loop.max_edicts = endpoint_entities_max(c);
     so.loop.move.speedjump = speedjump;
     std::unique_ptr<sv::QcServer> qc = sv::make_qc_server(*g.program, so, error);
     if (!qc) return false;
@@ -424,6 +442,7 @@ bool open_map(const Game& g, const std::string& name, std::shared_ptr<cl::Loaded
   }
   if (map->from_file) sv::use_map_sets(*rules, map->bsp);
   if (!said.empty()) rules->console.push_back(said);
+  if (!ent_said.empty()) rules->console.push_back(ent_said);
   return true;
 }
 

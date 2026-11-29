@@ -179,48 +179,51 @@ bool step_move(sh::Server& sv, int e, sh::Vec3f move, int enemy, bool relink) {
 
 namespace {
 
+float chase_ideal(const ChaseFields& f, int e) { return f.ideal_yaw(f.ctx, e); }
+
 // Steps `self` toward `yaw` by `dist`: ideal_yaw set, turned, moved without relinking; a move
 // that leaves the yaw more than 45 degrees off the ideal is undone (turned, not moved). Relinked.
-bool step_direction(QcServer& s, pg::Vm& vm, int self, float yaw, float dist) {
-  vm_set_f(vm, self, pg::vm_layout(vm).f.ideal_yaw, yaw);
-  sh::Edict& ed = s.sv.edicts[static_cast<size_t>(self)];
-  ed.angles.y = turned_yaw(ed.angles.y, yaw, vm_f(vm, self, pg::vm_layout(vm).f.yaw_speed));
+bool step_direction(sh::Server& sv, const ChaseFields& f, int self, float yaw, float dist) {
+  f.set_ideal_yaw(f.ctx, self, yaw);
+  sh::Edict& ed = sv.edicts[static_cast<size_t>(self)];
+  ed.angles.y = turned_yaw(ed.angles.y, yaw, f.yaw_speed(f.ctx, self));
   const double r = static_cast<double>(yaw) * kRadians;
   const sh::Vec3f move{static_cast<float>(ge::core::libm::cos(r) * dist),
                        static_cast<float>(ge::core::libm::sin(r) * dist), 0};
   const sh::Vec3f old = ed.origin;
-  const bool ok = step_move(s.sv, self, move, vm_e(vm, self, pg::vm_layout(vm).f.enemy), false);
-  sh::Edict& now = s.sv.edicts[static_cast<size_t>(self)];
+  const bool ok = step_move(sv, self, move, f.enemy(f.ctx, self), false);
+  sh::Edict& now = sv.edicts[static_cast<size_t>(self)];
   if (ok) {
-    const float delta = now.angles.y - vm_f(vm, self, pg::vm_layout(vm).f.ideal_yaw);
+    const float delta = now.angles.y - chase_ideal(f, self);
     if (delta > 45 && delta < 315) now.origin = old;
   }
-  sh::link_edict(s.sv, self, true);
+  sh::link_edict(sv, self, true);
   return ok;
 }
 
-bool draw_is(QcServer& s, int32_t hi, int32_t want) {
-  return ge::core::int_in(s.q.rng, 0, hi) == want;
+bool draw_is(ge::core::Rng& rng, int32_t hi, int32_t want) {
+  return ge::core::int_in(rng, 0, hi) == want;
 }
 
-void new_chase_dir(QcServer& s, pg::Vm& vm, int self, int goal, float dist) {
+void new_chase_dir(sh::Server& sv, ge::core::Rng& rng, const ChaseFields& f, int self, int goal,
+                   float dist) {
   constexpr float kNone = -1;
-  const float olddir = wrap_angle(static_cast<float>(
-      static_cast<int>(vm_f(vm, self, pg::vm_layout(vm).f.ideal_yaw) / 45) * 45));
+  const float olddir =
+      wrap_angle(static_cast<float>(static_cast<int>(chase_ideal(f, self) / 45) * 45));
   const float turnaround = wrap_angle(olddir - 180);
-  const sh::Edict& me = s.sv.edicts[static_cast<size_t>(self)];
-  const sh::Edict& g = s.sv.edicts[static_cast<size_t>(goal)];
+  const sh::Edict& me = sv.edicts[static_cast<size_t>(self)];
+  const sh::Edict& g = sv.edicts[static_cast<size_t>(goal)];
   const float dx = g.origin.x - me.origin.x, dy = g.origin.y - me.origin.y;
   float d1 = dx > 10 ? 0.0f : dx < -10 ? 180.0f : kNone;
   float d2 = dy < -10 ? 270.0f : dy > 10 ? 90.0f : kNone;
   if (d1 != kNone && d2 != kNone) {
     // The diagonal; 215 rather than 225 for south-west, as the rule has it.
     const float tdir = d1 == 0 ? (d2 == 90 ? 45.0f : 315.0f) : (d2 == 90 ? 135.0f : 215.0f);
-    if (tdir != turnaround && step_direction(s, vm, self, tdir, dist)) return;
+    if (tdir != turnaround && step_direction(sv, f, self, tdir, dist)) return;
   }
-  const bool coin = draw_is(s, 1, 1);
+  const bool coin = draw_is(rng, 1, 1);
   // A single-player program's chase compares the distances in whole units.
-  const bool whole = s.sv.set.single_player_clock;
+  const bool whole = sv.set.single_player_clock;
   const float ay = whole ? std::fabs(std::trunc(dy)) : std::fabs(dy);
   const float ax = whole ? std::fabs(std::trunc(dx)) : std::fabs(dx);
   if (coin || ay > ax) {
@@ -228,24 +231,42 @@ void new_chase_dir(QcServer& s, pg::Vm& vm, int self, int goal, float dist) {
     d1 = d2;
     d2 = t;
   }
-  if (d1 != kNone && d1 != turnaround && step_direction(s, vm, self, d1, dist)) return;
-  if (d2 != kNone && d2 != turnaround && step_direction(s, vm, self, d2, dist)) return;
-  if (step_direction(s, vm, self, olddir, dist)) return;
-  if (draw_is(s, 1, 1)) {
+  if (d1 != kNone && d1 != turnaround && step_direction(sv, f, self, d1, dist)) return;
+  if (d2 != kNone && d2 != turnaround && step_direction(sv, f, self, d2, dist)) return;
+  if (step_direction(sv, f, self, olddir, dist)) return;
+  if (draw_is(rng, 1, 1)) {
     for (int t = 0; t <= 315; t += 45)
       if (static_cast<float>(t) != turnaround &&
-          step_direction(s, vm, self, static_cast<float>(t), dist))
+          step_direction(sv, f, self, static_cast<float>(t), dist))
         return;
   } else {
     for (int t = 315; t >= 0; t -= 45)
       if (static_cast<float>(t) != turnaround &&
-          step_direction(s, vm, self, static_cast<float>(t), dist))
+          step_direction(sv, f, self, static_cast<float>(t), dist))
         return;
   }
-  if (step_direction(s, vm, self, turnaround, dist)) return;
-  vm_set_f(vm, self, pg::vm_layout(vm).f.ideal_yaw, olddir);
-  if (!check_bottom(s.sv, self)) s.sv.edicts[static_cast<size_t>(self)].flags |= kFlagPartialGround;
+  if (step_direction(sv, f, self, turnaround, dist)) return;
+  f.set_ideal_yaw(f.ctx, self, olddir);
+  if (!check_bottom(sv, self)) sv.edicts[static_cast<size_t>(self)].flags |= kFlagPartialGround;
 }
+
+}  // namespace
+
+void move_to_goal(sh::Server& sv, ge::core::Rng& rng, const ChaseFields& f, int self, int goal,
+                  float dist) {
+  const sh::Edict& ed = sv.edicts[static_cast<size_t>(self)];
+  if ((ed.flags & (sh::kFlagOnGround | sh::kFlagFly | sh::kFlagSwim)) == 0) return;
+  // With an enemy, close enough (its box grown by dist meets the goal's): stop.
+  const sh::Edict& g = sv.edicts[static_cast<size_t>(goal)];
+  bool close = f.enemy(f.ctx, self) != 0;
+  for (int i = 0; i < 3 && close; i++)
+    if (g.absmin[i] > ed.absmax[i] + dist || g.absmax[i] < ed.absmin[i] - dist) close = false;
+  if (close) return;
+  if (draw_is(rng, 3, 1) || !step_direction(sv, f, self, chase_ideal(f, self), dist))
+    new_chase_dir(sv, rng, f, self, goal, dist);
+}
+
+namespace {
 
 // `self` for a monster move; -1 after a fault.
 int self_of(pg::Vm& vm, const char* name) {
@@ -303,20 +324,27 @@ void bi_movetogoal(pg::Vm& vm) {
   const float dist = pg::arg_float(vm, 0);
   const int goal = vm_e(vm, self, pg::vm_layout(vm).f.goalentity);
   flush_to_world(qc_of(vm));
-  const sh::Edict& ed = s.sv.edicts[static_cast<size_t>(self)];
   pg::return_float(vm, 0);
-  if ((ed.flags & (sh::kFlagOnGround | sh::kFlagFly | sh::kFlagSwim)) == 0) return;
+  const ChaseFields f{
+      &vm,
+      [](void* c, int e) {
+        return vm_f(*static_cast<pg::Vm*>(c), e,
+                    pg::vm_layout(*static_cast<pg::Vm*>(c)).f.ideal_yaw);
+      },
+      [](void* c, int e, float yaw) {
+        auto& v = *static_cast<pg::Vm*>(c);
+        vm_set_f(v, e, pg::vm_layout(v).f.ideal_yaw, yaw);
+      },
+      [](void* c, int e) {
+        return vm_f(*static_cast<pg::Vm*>(c), e,
+                    pg::vm_layout(*static_cast<pg::Vm*>(c)).f.yaw_speed);
+      },
+      [](void* c, int e) {
+        return vm_e(*static_cast<pg::Vm*>(c), e, pg::vm_layout(*static_cast<pg::Vm*>(c)).f.enemy);
+      },
+  };
   const SavedGlobals saved = save_globals(vm);
-  // With an enemy, close enough (its box grown by dist meets the goal's): stop.
-  const sh::Edict& g = s.sv.edicts[static_cast<size_t>(goal)];
-  bool close = vm_e(vm, self, pg::vm_layout(vm).f.enemy) != 0;
-  for (int i = 0; i < 3 && close; i++)
-    if (g.absmin[i] > ed.absmax[i] + dist || g.absmax[i] < ed.absmin[i] - dist) close = false;
-  if (!close) {
-    if (draw_is(s, 3, 1) ||
-        !step_direction(s, vm, self, vm_f(vm, self, pg::vm_layout(vm).f.ideal_yaw), dist))
-      new_chase_dir(s, vm, self, goal, dist);
-  }
+  move_to_goal(s.sv, s.q.rng, f, self, goal, dist);
   restore_globals(vm, saved);
   refresh_from_world(qc_of(vm));
 }

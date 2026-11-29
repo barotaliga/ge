@@ -217,6 +217,30 @@ Left in their game, and why:
 - **The help computer and the pickup icon** (Quake II): its single-player objectives have no
   counterpart in Quake, which says its pickups in the feed.
 
+## Extend, lift, alias: taking a game's community programs
+
+(Asked by the maintainer on 2026-11-29.) Each classic game has community clients and servers that
+grew it after its release: QuakeWorld's competitive client and server, Quake II's modern client
+and server, and Quake III's competitive engines (named in the working notes). A port takes their
+FEATURES, not their visuals: multi-view demos, protocol extensions, teamplay, competitive play.
+Three rules decide what happens to each:
+
+- **Extend, never duplicate.** A feature close to one we already have is not ported a second
+  time beside it. Ours is extended until it also covers what the new game's program adds (a
+  demo format becomes another track of our recordings; a protocol extension, another bit of the
+  family's negotiation; a teamplay macro, another word of the shared macros).
+- **Lift what we lack.** A good, useful feature no game here has is built in the lowest layer all
+  the games share and offered to every game (§ Improvements one game had: on in the game it came
+  from, off in one that never had it).
+- **Their configs work.** A player's config for the new game's program runs here: each setting
+  and command it names is one of ours with that spelling a synonym, mapped by value where the
+  values differ (§ One name, one meaning), or counted as not taken with the reason
+  (`docs/porting/settings.md`). A setting of ours that the new game's names fit better is
+  renamed, never given a second meaning.
+
+A reader settles each feature first (`clean-room` skill), and the game's ledger records where it
+went: extended, lifted, mapped or not taken.
+
 ## Remix
 
 Remix plays one game with another's maps, items, figures, movement or mod. So every piece of a

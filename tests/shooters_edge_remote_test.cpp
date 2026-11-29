@@ -82,6 +82,7 @@ struct Rig {
   // Each config made as the test asks, before the server starts and the window joins.
   std::function<void(cn::ServerConfig&)> serve;
   std::function<void(cn::ClientConfig&)> join_with;
+  std::function<void(sv::MapSpec&)> map_with;  // the level changed before it loads
   cn::QwServer server;
   cn::Remote remote;
   std::vector<std::string> said;
@@ -99,6 +100,7 @@ struct Rig {
     map.name = "arena";
     map.models = sv::arena_models();
     map.entities = sv::kArenaEntities;
+    if (map_with) map_with(map);
     if (!sv::load_map(*qc, map, error)) return false;
     gn::LinkConditions lan;
     gn::conditions_preset("lan", lan);
@@ -209,6 +211,29 @@ TEST(a_join_says_connecting_once) {
   int connecting = 0;
   for (const std::string& s : rig.said) connecting += s.starts_with("connecting to ") ? 1 : 0;
   CHECK_MSG(connecting <= 1, std::to_string(connecting) + " lines say connecting");
+}
+
+// A level whose model list comes in pieces (more names than one message holds) is loaded once,
+// when the list is whole: it was loaded on the first piece and again for the rest.
+TEST(a_model_list_in_pieces_loads_the_level_once) {
+  Rig rig;
+  rig.map_with = [](sv::MapSpec& map) {
+    const sh::BrushModel last = map.models.back();
+    while (map.models.size() < 400) map.models.push_back(last);  // "*1" .. "*399"
+  };
+  CHECK(rig.start());
+  int levels = 0;
+  size_t first_models = 0;
+  for (int f = 0; f < 800 && rig.remote.end.stage != cn::ClientStage::active; f++)
+    if (rig.frame() == cn::RemoteStep::new_level && levels++ == 0)
+      first_models = rig.remote.demo.state.models.size();
+  for (int f = 0; f < 40; f++) levels += rig.frame() == cn::RemoteStep::new_level ? 1 : 0;
+  CHECK(rig.remote.end.stage == cn::ClientStage::active);
+  CHECK_MSG(rig.remote.end.models.size() >= 400, std::to_string(rig.remote.end.models.size()));
+  CHECK_MSG(levels == 1, std::to_string(levels) + " levels loaded");
+  CHECK_MSG(first_models == rig.remote.end.models.size(),
+            std::to_string(first_models) + " models when the level loaded, of " +
+                std::to_string(rig.remote.end.models.size()));
 }
 
 // The scores key's board on a server joined shows each player's ping, packet loss and minutes as

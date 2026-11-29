@@ -892,7 +892,8 @@ stays for community mods' sources.
   path; its file writes go only to the mod's folder. Classic clients join it unmodified. The
   `se-qvm` lab is the front end: `make lab LAB=se-qvm ARGS="--root=<game> --mod=<folder>
   --map=dm4 --seconds=10"` lists the exports and system calls it made, its entities by class,
-  its console lines and any fault, and draws the entities from above.
+  its console lines and any fault, and draws the entities from above. A module's monsters chase
+  through `movetogoal` (system call 92) on the same chase a progs' do.
 - **A match mod's own bots** on the dedicated server: the mod adds them itself (system calls
   78..81) and they take a slot every client sees, run in bot frames at the server's `maxfps`
   and steer off walls through the mod's blocked handler. For the common match mod: put its route

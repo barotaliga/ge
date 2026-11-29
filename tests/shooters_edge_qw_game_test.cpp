@@ -30,6 +30,7 @@
 #include <utility>
 #include <vector>
 
+#include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "console/cfg_tidy.hpp"
@@ -44,6 +45,7 @@
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/q2_game.hpp"
 #include "shooters_edge/net/qw_client.hpp"
+#include "shooters_edge/net/qw_endpoint_cfg.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/net/qw_server.hpp"
 #include "shooters_edge/server/chat_rules.hpp"
@@ -329,9 +331,36 @@ TEST(classic_game_each_game_s_names_for_the_server_s_settings) {
   // Every game name is a synonym, none a setting of its own: the two never disagree.
   for (const ge::console::Synonym& n : con.cvars().synonyms())
     CHECK_MSG(n.target != nullptr && n.target->name != n.name, n.name);
-  CHECK(con.cvars().synonyms().size() == 54);  // sv_port among them (server.cpp); qtv_ the relay's
-  Server s;                                    // a classic map leaves Quake II's dmflags alone
+  CHECK_MSG(
+      con.cvars().synonyms().size() == 64,
+      std::to_string(
+          con.cvars().synonyms().size()));  // sv_port among them (server.cpp); qtv_ the relay's
+  Server s;                                 // a classic map leaves Quake II's dmflags alone
   CHECK_MSG(server_open(s, se::qw_game(), c, nullptr, nullptr, error), error);
+}
+
+// A map's entity capacity is `sv_entities_max` (QuakeWorld's `sv_maxedicts`): 1024 unless set,
+// 512 to 2048 (the protocol's most), a value past that refused when the server starts.
+TEST(classic_game_sv_entities_max_sets_a_maps_entity_capacity) {
+  ServerConfig c = arena();
+  CHECK(se::endpoint_entities_max(c) == 1024);
+  c.rules["sv_entities_max"] = "2048";
+  CHECK(se::endpoint_entities_max(c) == 2048);
+  Server s;
+  std::string error;
+  CHECK_MSG(server_open(s, se::qw_game(), c, nullptr, nullptr, error), error);
+  server_close(s);
+  c.rules["sv_entities_max"] = "4096";
+  Server too_many;
+  CHECK(!server_open(too_many, se::qw_game(), c, nullptr, nullptr, error));
+  CHECK_MSG(error.find("sv_entities_max") != std::string::npos, error);
+  ge::console::Console con{true};
+  ServerConfig named;
+  ServerCfg cfg;
+  CHECK_MSG(server_configure(con, {"--map=arena", "+set", "sv_maxedicts", "600"}, named, cfg,
+                             se::qw_game(), error),
+            error);
+  CHECK(named.rules["sv_entities_max"] == "600");
 }
 
 // The name and chat guards: a public line's carriage returns turn into '#', a client changing its
@@ -541,6 +570,56 @@ TEST(classic_game_a_map_from_the_game_folder_s_pack) {
   CHECK(server_status(s).find("map=halls") != std::string::npos);
   for (int f = 0; f < 800; f++) server_frame(s);  // 10.4 s
   CHECK_MSG(server_status(s).find("map=arena") != std::string::npos, server_status(s));
+  fs::remove_all(root);
+}
+
+// An entity file in the game's files replaces a map's own entities (`sv_loadentfiles`, on by
+// default): maps/<sv_loadentfiles_dir>/<map>.ent first, then maps/<map>.ent; 0 plays the map's own.
+TEST(classic_game_a_map_plays_the_entities_of_its_entity_file) {
+  namespace fs = std::filesystem;
+  const fs::path root = fs::temp_directory_path() / "ge_se_classic_game_ent";
+  fs::remove_all(root);
+  fs::create_directories(root / se::kGameFolder);
+  std::string error;
+  std::vector<uint8_t> bsp, pak;
+  CHECK_MSG(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error),
+            error);
+  ge::brush::Map own;
+  CHECK_MSG(ge::brush::read_bsp(bsp, &own, &error), error);
+  const std::string text = own.entity_text;
+  const std::vector<uint8_t> ent(text.begin(), text.end());
+  CHECK_MSG(ge::vfs::write_pak(
+                {{"maps/halls.bsp", bsp}, {"maps/halls.ent", ent}, {"maps/cup/halls.ent", ent}},
+                &pak, &error),
+            error);
+  {
+    std::ofstream out(root / se::kGameFolder / "pak0.pak", std::ios::binary);
+    out.write(reinterpret_cast<const char*>(pak.data()), static_cast<std::streamsize>(pak.size()));
+  }
+  auto printed = [&](const char* on, const char* dir) {
+    ServerConfig c = arena();
+    c.map = "halls";
+    c.root = root.string();
+    c.rules["sv_loadentfiles"] = on;
+    c.rules["sv_loadentfiles_dir"] = dir;
+    Server s;
+    std::string why;
+    CHECK_MSG(server_open(s, se::qw_game(), c, nullptr, nullptr, why), why);
+    std::string all;
+    if (s.state == nullptr) return all;
+    server_frame(s);
+    std::vector<std::string> lines;
+    se::qw_game().console_lines(s.state, lines);
+    for (const std::string& l : lines) all += l + "\n";
+    server_close(s);
+    return all;
+  };
+  const std::string plain = printed("1", "");
+  CHECK_MSG(plain.find("Loaded entity string from maps/halls.ent") != std::string::npos, plain);
+  const std::string cup = printed("1", "cup");
+  CHECK_MSG(cup.find("Loaded entity string from maps/cup/halls.ent") != std::string::npos, cup);
+  const std::string off = printed("0", "cup");
+  CHECK_MSG(off.find("entity string") == std::string::npos, off);
   fs::remove_all(root);
 }
 

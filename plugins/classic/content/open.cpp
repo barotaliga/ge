@@ -245,6 +245,35 @@ bool find_config(const SearchPath& files, std::string_view name, std::string& te
   return true;
 }
 
+bool open_entity_file(const SearchPath& files, std::span<const std::string> candidates,
+                      std::string& text, std::vector<brush::Entity>& parsed, std::string& said) {
+  said.clear();
+  for (const std::string& file : candidates) {
+    if (file.find("..") != std::string::npos) continue;  // in the files
+    std::vector<uint8_t> store;
+    const std::span<const uint8_t> got = find_file(files, file, store);
+    if (got.empty()) continue;
+    if (got.size() < 2) {
+      said = "Couldn't load entity string from " + file;
+      said.append(": File too small");
+      return false;
+    }
+    std::string read(got.begin(), got.end());
+    std::vector<brush::Entity> ents;
+    std::string why;
+    if (!brush::parse_entities(read, &ents, &why)) {
+      said = "Couldn't load entity string from " + file;
+      said.append(": ").append(why);
+      return false;
+    }
+    text = std::move(read);
+    parsed = std::move(ents);
+    said = "Loaded entity string from " + file;
+    return true;
+  }
+  return false;
+}
+
 bool open_locations(const SearchPath& files, std::string_view map, ge::classic::Locs& out) {
   std::string path = "locs/";
   path.append(map).append(".loc");

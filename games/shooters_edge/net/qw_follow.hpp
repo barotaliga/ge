@@ -17,11 +17,22 @@
 //   QwFollow f;   cfg.brain = [&] { return follow_command(f, client); };
 //   every tick, before client_tick: follow_tick(f, client)
 //
+// BY HAND (`follow_by_hand`): a window joined as a spectator picks for itself. The first press of
+// attack while free follows a player (the one after the last followed, slot order upward and
+// wrapping), the next press lets go and flies free again; while following, jump moves to the
+// next player, and jump with move down held to the one before. Nobody to follow says "No target
+// found ..."; one who leaves or turns spectator hands the camera to the next. The server is told
+// and the moves are made as above, the view taking the followed player's angles.
+//
 // ge:summary A spectator following the play: the top fragger tracked by ptrack, tmove and his view
 // ge:keywords follow spectator ptrack tmove track camera watcher top-fragger dwell deathwait
+// follow-by-hand spectate
 // ge:skill net shooter
 // ge:test tests/shooters_edge_qw_follow_test.cpp
 #pragma once
+
+#include <string>
+#include <vector>
 
 #include "shooter/pmove.hpp"
 #include "shooters_edge/net/qw_client.hpp"
@@ -48,5 +59,21 @@ void follow_tick(QwFollow& f, QwClientEnd& c);
 // The move to send: no movement, the followed player's view angles; and the teleport to his origin
 // queued on the client when he has moved.
 sh::MoveCmd follow_command(QwFollow& f, QwClientEnd& c);
+
+// The next player to follow after slot `from` going by `step` (1 up, -1 down), wrapping, `from`
+// itself last; -1 when nobody is in the game.
+int follow_next(const QwClientEnd& c, int from, int step);
+
+// A window's spectator choosing by hand (BY HAND above).
+struct QwHandFollow {
+  QwFollow camera;                // the player followed (`camera.slot`, -1 flying free)
+  int last = -1;                  // the last one followed: the next attack starts after him
+  uint8_t buttons = 0;            // the last command's buttons (a press is a new bit)
+  std::vector<std::string> said;  // the lines for the console, taken by the window
+};
+// One move of a spectator: the presses in `cmd` taken; while following, `cmd` made the followed
+// player's (no movement, his angles, the teleport queued) and `view` turned to his, true. False
+// (`cmd` left as it was) while flying free or until the client is active.
+bool follow_by_hand(QwHandFollow& h, QwClientEnd& c, sh::MoveCmd& cmd, sh::Vec3f& view);
 
 }  // namespace shooters_edge::net
