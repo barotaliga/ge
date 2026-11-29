@@ -10,13 +10,16 @@ namespace ge::console {
 
 namespace {
 
-bool blank(char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
+bool blank(char c) { return c == ' ' || c == '\t' || c == '\r'; }
+
+// A blank, or a line's end inside a block.
+bool gap(char c) { return blank(c) || c == '\n'; }
 
 // A brace at `i` written as a word of its own: a blank (or the start) before it, a blank, a `;`
 // or the end after it.
 bool brace_word(std::string_view s, size_t i) {
-  const bool before = i == 0 || blank(s[i - 1]) || s[i - 1] == ';';
-  const bool after = i + 1 >= s.size() || blank(s[i + 1]) || s[i + 1] == ';';
+  const bool before = i == 0 || gap(s[i - 1]) || s[i - 1] == ';';
+  const bool after = i + 1 >= s.size() || gap(s[i + 1]) || s[i + 1] == ';';
   return before && after;
 }
 
@@ -109,14 +112,21 @@ size_t find_block_close(std::string_view s, size_t open) {
 }
 
 std::string block_body(std::string_view s, size_t open, size_t close) {
-  return trim(s.substr(open + 1, close - open - 1));
+  std::string_view b = s.substr(open + 1, close - open - 1);
+  while (!b.empty() && gap(b.front())) b.remove_prefix(1);
+  while (!b.empty() && gap(b.back())) b.remove_suffix(1);
+  return std::string(b);
 }
 
 std::vector<std::string> tokenize(std::string_view s) {
   std::vector<std::string> out;
+  // A line's end parts words only in a command over several lines (a block's); elsewhere it is
+  // text, as a message a trigger passes on keeps its own.
+  const bool lines = find_block_open(s, 0) != std::string_view::npos;
+  const auto sep = [lines](char c) { return lines ? gap(c) : blank(c); };
   size_t i = 0;
   while (i < s.size()) {
-    while (i < s.size() && blank(s[i])) ++i;
+    while (i < s.size() && sep(s[i])) ++i;
     if (i >= s.size()) break;
     std::string word;
     if (s[i] == '"') {
@@ -124,7 +134,7 @@ std::vector<std::string> tokenize(std::string_view s) {
       while (i < s.size() && s[i] != '"') word += s[i++];
       if (i < s.size()) ++i;
     } else {
-      while (i < s.size() && !blank(s[i])) word += s[i++];
+      while (i < s.size() && !sep(s[i])) word += s[i++];
     }
     out.push_back(std::move(word));
   }
@@ -132,19 +142,24 @@ std::vector<std::string> tokenize(std::string_view s) {
 }
 
 std::string rest_after(std::string_view s, size_t skip) {
+  const bool lines = find_block_open(s, 0) != std::string_view::npos;
+  const auto sep = [lines](char c) { return lines ? gap(c) : blank(c); };
   size_t i = 0;
   for (size_t w = 0; w < skip; ++w) {
-    while (i < s.size() && blank(s[i])) ++i;
+    while (i < s.size() && sep(s[i])) ++i;
     if (i >= s.size()) return {};
     if (s[i] == '"') {
       ++i;
       while (i < s.size() && s[i] != '"') ++i;
       if (i < s.size()) ++i;
     } else {
-      while (i < s.size() && !blank(s[i])) ++i;
+      while (i < s.size() && !sep(s[i])) ++i;
     }
   }
-  return trim(s.substr(i));
+  std::string_view rest = s.substr(i);
+  while (!rest.empty() && sep(rest.front())) rest.remove_prefix(1);
+  while (!rest.empty() && sep(rest.back())) rest.remove_suffix(1);
+  return std::string(rest);
 }
 
 std::string expand(std::string_view s,
