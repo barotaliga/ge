@@ -270,6 +270,35 @@ TEST(a_screenshot_past_its_cap_is_stopped) {
   fs::remove_all(dir, ec);
 }
 
+// `sv_sound_reliable 1`: every sound goes on the reliable channel to a client that has not said
+// rsnd 0; off (the default), a sound the game does not mark goes unreliable.
+TEST(sv_sound_reliable_sends_every_sound_on_the_reliable_channel) {
+  auto owned = std::make_unique<Rig>();
+  Rig& rig = *owned;
+  CHECK(rig.start(cn::ServerConfig{}));
+  CHECK(rig.play());
+  sv::NetEvent ev;
+  ev.kind = sv::EventKind::sound;
+  ev.to = 1u;  // the first slot
+  ev.ent = 1;
+  ev.values[0] = 1;
+  ev.values[1] = 1;
+  ev.text = "misc/null.wav";
+  cn::QwClient& anna = rig.server.clients[0];
+  auto queued = [&](bool on) {
+    rig.server.cfg.reliable_sound = on;
+    const size_t before = cn::channel_reliable_backlog(anna.ch);
+    rig.server.game->out.events = {ev};
+    cn::route_events(rig.server);
+    rig.server.game->out.events.clear();
+    return cn::channel_reliable_backlog(anna.ch) > before;
+  };
+  CHECK(!queued(false));
+  CHECK(queued(true));
+  CHECK(cn::info_set(anna.userinfo, "rsnd", "0"));
+  CHECK(!queued(true));
+}
+
 TEST(a_server_with_no_folder_for_them_asks_for_no_screenshots) {
   auto owned = std::make_unique<Rig>();
   Rig& rig = *owned;
