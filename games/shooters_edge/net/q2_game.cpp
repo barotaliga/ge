@@ -28,7 +28,6 @@
 #include "classic/content/downloads.hpp"
 #include "classic/content/fs_words.hpp"
 #include "classic/content/load_order.hpp"
-#include "classic/content/open.hpp"
 #include "classic/content/web_downloads.hpp"
 #include "classic/content/web_serve.hpp"
 #include "classicenhance/profile.hpp"
@@ -544,14 +543,8 @@ void mend(Game& g, cl::LoadedMap& m) {
   const std::string files[] = {
       g.ent_path + "/" + sv::q2_entity_file_name(m.name, m.bsp.map.entity_text),
       g.ent_path + "/" + m.name + ".ent"};
-  std::string text, said;
-  std::vector<ge::brush::Entity> parsed;
-  // The rules spawn from the map's parsed entities, a hosted library from its text: both.
-  if (ge::classic::content::open_entity_file(g.files, files, text, parsed, said)) {
-    m.bsp.map.entities = std::move(parsed);
-    m.bsp.map.entity_text = text;
-    m.spec.entities = std::move(text);
-  }
+  std::string said;
+  cl::use_entity_file(g.files, files, m, said);
   if (!said.empty()) say(std::move(said));
 }
 

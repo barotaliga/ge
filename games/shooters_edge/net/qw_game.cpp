@@ -22,7 +22,6 @@
 #include <vector>
 
 #include "classic/content/downloads.hpp"
-#include "classic/content/open.hpp"
 #include "classic/content/web_downloads.hpp"
 #include "classic/content/web_serve.hpp"
 #include "classic/protocol/masters.hpp"
@@ -300,21 +299,15 @@ bool ask_load(const Game& g, const sv::RulesRunner& rules, std::string& error) {
 // maps/<sv_loadentfiles_dir>/<map>.ent and maps/<map>.ent the files hold replaces the map's own.
 void entity_file(const gs::ServerConfig& c, const cl::SearchPath& files, cl::LoadedMap& m,
                  std::string& said) {
-  if (!m.from_file) return;
-  const auto on = c.rules.find("sv_loadentfiles");
-  if (on != c.rules.end() && on->second == "0") return;
+  if (const auto on = c.rules.find("sv_loadentfiles");
+      !m.from_file || (on != c.rules.end() && on->second == "0"))
+    return;
   const auto dir = c.rules.find("sv_loadentfiles_dir");
   std::vector<std::string> candidates;
   if (dir != c.rules.end() && !dir->second.empty())
     candidates.push_back("maps/" + dir->second + "/" + m.name + ".ent");
   candidates.push_back("maps/" + m.name + ".ent");
-  std::string text;
-  std::vector<ge::brush::Entity> parsed;
-  if (ge::classic::content::open_entity_file(files, candidates, text, parsed, said)) {
-    m.bsp.map.entities = std::move(parsed);
-    m.bsp.map.entity_text = text;
-    m.spec.entities = std::move(text);
-  }
+  cl::use_entity_file(files, candidates, m, said);
 }
 
 // The mod's rules on the map `name`, set from the settings: into `map` and `rules`.
