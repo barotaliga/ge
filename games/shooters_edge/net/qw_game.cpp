@@ -1255,12 +1255,8 @@ void sync_seats(Game& g) {
     }
     if (i == 0) sync_host(g);
     if (!c.rules_active) continue;
-    // A spectator takes no seat: he never readies, so he never holds the countdown back.
-    if (!c.local && c.spectator) {
-      if (seat.used && !seat.bot) {
-        gs::lobby_leave(r.lobby, i, now);
-        g.applied[at] = nullptr;
-      }
+    if (!c.local && c.spectator) {  // no seat: a spectator never holds a countdown back
+      if (seat.used && !seat.bot) gs::lobby_leave(r.lobby, i, now), g.applied[at] = nullptr;
       continue;
     }
     if (!c.local && !seat.used) {
