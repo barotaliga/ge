@@ -211,17 +211,24 @@ void waterfall_spray(const water::Flow& flow, double dt, core::Rng& rng,
   }
 }
 
-void splash_spray(const water::Splash& splash, core::Rng& rng, std::vector<Particle>& out) {
+void splash_spray(const water::Splash& splash, core::Rng& rng, std::vector<Particle>& out,
+                  const SprayLook& look) {
   if (!splash.entering || splash.speed <= 0) return;
-  const int n = static_cast<int>(core::clamp(splash.speed * splash.size * 40, 4, 80));
+  const double whole = core::clamp(splash.speed * splash.size * 40, 4, 80);
+  const int n = std::max(1, static_cast<int>(whole * look.share));
   for (int i = 0; i < n; ++i) {
     const double a = core::range(rng, 0, 2 * kPi);
     const double up = core::range(rng, 0.3, 0.8) * splash.speed;
     const double side = core::range(rng, 0.1, 0.4) * splash.speed;
     const double r = core::range(rng, 0.6, 1.0) * splash.size;
-    out.push_back(drop(splash.x + r * lm::cos(a), splash.y, splash.z + r * lm::sin(a),
-                       side * lm::cos(a), up, side * lm::sin(a), core::range(rng, 0.7, 1.4), 0.06,
-                       0.3, 1.0, 0.8));
+    Particle p =
+        drop(splash.x + r * lm::cos(a), splash.y, splash.z + r * lm::sin(a), side * lm::cos(a), up,
+             side * lm::sin(a), core::range(rng, 0.7, 1.4), look.size, 0.3, 1.0, look.opacity);
+    p.albedo = static_cast<float>(look.albedo);
+    for (int c = 0; c < 3; ++c) p.tint[c] = look.tint[c];
+    p.glow = static_cast<float>(look.glow);
+    p.streak = static_cast<float>(look.streak);
+    out.push_back(p);
   }
 }
 

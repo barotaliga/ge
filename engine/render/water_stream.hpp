@@ -66,8 +66,21 @@ void build_water_streams(const water::World& world, double t, StreamMesh& out, d
 // number by the discharge.
 void waterfall_spray(const water::Flow& flow, double dt, core::Rng& rng,
                      std::vector<Particle>& out);
-// A splash's spray: drops thrown up and out by its speed and size.
-void splash_spray(const water::Splash& splash, core::Rng& rng, std::vector<Particle>& out);
+// How a splash's drops look: their number's share, size (m), opacity, whiteness and the colour it
+// reflects, the share drawn as a soft round drop (Particle::glow) and the streak of motion drawn
+// (s). The defaults are bright white flecks.
+struct SprayLook {
+  double share = 1;
+  double size = 0.06;
+  double opacity = 0.8;
+  double albedo = 0.95;
+  float tint[3] = {1.0f, 1.0f, 1.0f};
+  double glow = 0;
+  double streak = 0.04;
+};
+// A splash's spray: drops thrown up and out by its speed and size, as `look` draws them.
+void splash_spray(const water::Splash& splash, core::Rng& rng, std::vector<Particle>& out,
+                  const SprayLook& look = {});
 // A body through the surface (water/entry.hpp): going in, the crown of drops off the crater's rim
 // and a little mist, more of them, taller and flung on ahead when it came in moving across;
 // coming out, the curtain falling off it.
