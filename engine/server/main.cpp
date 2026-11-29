@@ -693,16 +693,21 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   // second it sent and received over the last three seconds.
   gn::add_net_commands(con, [&]() -> const gn::Transport* { return c.offline ? nullptr : &sock; });
   gn::Rates rates;
-  con.add_macro("net_uprate",
-                [&] { return std::to_string(static_cast<int64_t>(rates.sent_bytes)); });
-  con.add_macro("net_dnrate",
-                [&] { return std::to_string(static_cast<int64_t>(rates.received_bytes)); });
+  con.add_macro(
+      "net_uprate", [&] { return std::to_string(static_cast<int64_t>(rates.sent_bytes)); },
+      console::MacroKind::plain, "The bytes the server sent in the last second.");
+  con.add_macro(
+      "net_dnrate", [&] { return std::to_string(static_cast<int64_t>(rates.received_bytes)); },
+      console::MacroKind::plain, "The bytes the server received in the last second.");
   // `$com_maplist`: the maps the game finds, by name ignoring case, each once, by single spaces.
-  con.add_macro("com_maplist", [&] {
-    std::vector<std::string> maps;
-    if (game.maps != nullptr && s.state != nullptr) game.maps(s.state, maps);
-    return server_map_list(maps);
-  });
+  con.add_macro(
+      "com_maplist",
+      [&] {
+        std::vector<std::string> maps;
+        if (game.maps != nullptr && s.state != nullptr) game.maps(s.state, maps);
+        return server_map_list(maps);
+      },
+      console::MacroKind::plain, "Every map the server's files hold, by name, a space between.");
   // `net_restart`: the server's socket closed and opened again on net_ip and net_port, a value
   // waiting on either (latched) taken now; when that cannot be had, the last port that opened.
   std::string good_ip = c.ip;
@@ -1070,7 +1075,7 @@ int main_body(int argc, char** argv, const ServerGame& game, const console::Manu
   // THE MANUAL (`--manual`): the program, its game and every flag, its own main's first.
   console::ManualInfo info = manual;
   if (info.program.id.empty())
-    info.program = {game.binary, std::string(game.title) + " server", {}};
+    info.program = {game.binary, std::string(game.title) + " server", {}, {}};
   for (console::FlagDoc& f : server_flag_docs(game)) info.flags.push_back(std::move(f));
   con.set_manual(std::move(info));
   con.set_sink([](std::string_view line) {

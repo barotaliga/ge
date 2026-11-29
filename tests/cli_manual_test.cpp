@@ -40,7 +40,9 @@ TEST(two_programs_sources_make_one_page) {
   write(kDir / "se.txt",
         "# manual 1\n# program se Shooter's Edge\n# game q1 Quake\n"
         "setting\tse\tq1\tsv_hostname\tengine\ttext\tunnamed\t\t\tA.......\t\t\tthe name\t\n"
-        "command\tse\tq1\tconnect\tengine\t\t\t\t\t\t\t\tconnect <server>: join it\t\n");
+        "command\tse\tq1\tconnect\tengine\t\t\t\t\t\t\t\tconnect <server>: join it\t\n"
+        "value\tse\tq1\thealth\t\t\t\t\t\tteam\t\t\tYour health.\t\n"
+        "function\tse\tq1\tclamp\t\t\t\t\t\t\tx, low, high\t\tx held between them.\t\n");
   write(kDir / "sesv.txt",
         "# manual 1\n# program sesv Dedicated server\n# game qw QuakeWorld | q1\n"
         "setting\tsesv\tqw\tsv_hostname\tengine\ttext\tunnamed\t\t\tA.......\t\t\tthe name\t\n"
@@ -51,10 +53,15 @@ TEST(two_programs_sources_make_one_page) {
   o.title = "Shooter's Edge manual";
   const c::Outcome out = c::run_manual(o);
   CHECK(errors(out) == 0);
-  CHECK(out.summary.find("1 settings, 1 commands and 1 flags") != std::string::npos);
+  CHECK_MSG(out.summary.find("1 settings, 1 commands, 1 flags, 1 game values and 1 functions") !=
+                std::string::npos,
+            out.summary);
   const std::string html = read(kDir / "site" / "user-manual.html");
   CHECK(html.find("\"n\":\"sv_hostname\",\"p\":[\"se\",\"sesv\"]") != std::string::npos);
   CHECK(html.find("\"takes_in\":[\"q1\"]") != std::string::npos);
+  // The console language's guide sits above the rows.
+  CHECK(html.find("<summary>How a config is written</summary>") != std::string::npos);
+  CHECK(html.find("\"k\":\"function\",\"n\":\"clamp\"") != std::string::npos);
   CHECK(read(kDir / "site" / "manual.json").find("\"n\":\"--port=\"") != std::string::npos);
   fs::remove_all(kDir);
 }

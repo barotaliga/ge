@@ -108,8 +108,8 @@ int main(int argc, char** argv) {
       number == 2 ? shooters_edge::net::q2_game() : shooters_edge::net::qw_game();
   // The reference manual (`--manual=PATH`): the server's games, this run's pass and its own flags.
   ge::console::ManualInfo manual;
-  manual.program = {"sesv", "Dedicated server", {}};
-  manual.games = {{"qw", "QuakeWorld", {}}, {"q2", "Quake II", {}}};
+  manual.program = {"sesv", "Dedicated server", {}, {}};
+  manual.games = {{"qw", "QuakeWorld", {}, {}}, {"q2", "Quake II", {}, {}}};
   manual.pass = number == 2 ? "q2" : "qw";
   manual.flags = {
       {"-game", "<folder>", "Run a mod's folder over the base game (the same as --mod=<folder>)."}};

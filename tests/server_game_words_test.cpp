@@ -36,8 +36,8 @@ gs::ServerGame game() {
 
 TEST(a_games_words_run_the_game_with_the_whole_line) {
   cn::Console con(true);
-  con.set_manual({.program = {"sv", "Server", {}},
-                  .games = {{"ring", "Ring", {}}},
+  con.set_manual({.program = {"sv", "Server", {}, {}},
+                  .games = {{"ring", "Ring", {}, {}}},
                   .pass = "ring",
                   .flags = {}});
   const gs::ServerGame g = game();
@@ -69,8 +69,8 @@ TEST(a_games_words_run_the_game_with_the_whole_line) {
 
 TEST(a_games_words_are_its_own_layers_in_the_manual) {
   cn::Console con(true);
-  con.set_manual({.program = {"sv", "Server", {}},
-                  .games = {{"ring", "Ring", {}}},
+  con.set_manual({.program = {"sv", "Server", {}, {}},
+                  .games = {{"ring", "Ring", {}, {}}},
                   .pass = "ring",
                   .flags = {}});
   gs::add_game_words(con, game(), [](const std::string&) { return gs::GameWordRun::taken; });

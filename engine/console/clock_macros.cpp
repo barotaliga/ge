@@ -87,32 +87,43 @@ void add_clock_macros(Console& con, Clock clock) {
       return std::string(buf, n);
     };
   };
-  con.add_macro("com_date", stamp(date));
-  con.add_macro("com_time", stamp(time));
-  con.add_macro("com_uptime", [c] { return uptime_short(c->uptime_s ? c->uptime_s() : 0); });
-  con.add_macro("com_uptime_long", [c] { return uptime_long(c->uptime_s ? c->uptime_s() : 0); });
+  con.add_macro("com_date", stamp(date), MacroKind::plain,
+                "Today's date, written as con_dateformat says (2026-11-22).");
+  con.add_macro("com_time", stamp(time), MacroKind::plain,
+                "The time of day, written as con_timeformat says (14:05).");
+  con.add_macro(
+      "com_uptime", [c] { return uptime_short(c->uptime_s ? c->uptime_s() : 0); }, MacroKind::plain,
+      "How long the game has run: 12.05, 1:12.05 or 2+1:12.05.");
+  con.add_macro(
+      "com_uptime_long", [c] { return uptime_long(c->uptime_s ? c->uptime_s() : 0); },
+      MacroKind::plain, "How long the game has run, in words: 1 day, 2 hours, 5 secs.");
   auto rng = std::make_shared<core::Rng>(core::make_rng(c->seed));
   con.keep(rng);
-  con.add_macro("random", [rng] { return std::to_string(core::int_in(*rng, 0, 9)); });
+  con.add_macro(
+      "random", [rng] { return std::to_string(core::int_in(*rng, 0, 9)); }, MacroKind::plain,
+      "A digit from 0 to 9, a new one each time it is read.");
   // random(a, b) in an expression: a whole number from a to b, off the same stream.
-  con.add_game_func("random", [rng](const std::vector<ExprValue>& a, ExprValue& out,
-                                    std::string& why) {
-    if (a.size() != 2) {
-      why = "random takes 2 values, the lowest and the highest";
-      return false;
-    }
-    const ExprValue lo = a[0].kind == ExprValue::Kind::text ? expr_from_text(a[0].text) : a[0];
-    const ExprValue hi = a[1].kind == ExprValue::Kind::text ? expr_from_text(a[1].text) : a[1];
-    if (lo.kind == ExprValue::Kind::text || hi.kind == ExprValue::Kind::text || hi.num < lo.num) {
-      why = "random needs two numbers, the lowest first";
-      return false;
-    }
-    out = {ExprValue::Kind::integer,
-           static_cast<double>(
-               core::int_in(*rng, static_cast<int32_t>(lo.num), static_cast<int32_t>(hi.num))),
-           {}};
-    return true;
-  });
+  con.add_game_func(
+      "random",
+      [rng](const std::vector<ExprValue>& a, ExprValue& out, std::string& why) {
+        if (a.size() != 2) {
+          why = "random takes 2 values, the lowest and the highest";
+          return false;
+        }
+        const ExprValue lo = a[0].kind == ExprValue::Kind::text ? expr_from_text(a[0].text) : a[0];
+        const ExprValue hi = a[1].kind == ExprValue::Kind::text ? expr_from_text(a[1].text) : a[1];
+        if (lo.kind == ExprValue::Kind::text || hi.kind == ExprValue::Kind::text ||
+            hi.num < lo.num) {
+          why = "random needs two numbers, the lowest first";
+          return false;
+        }
+        out = {ExprValue::Kind::integer,
+               static_cast<double>(
+                   core::int_in(*rng, static_cast<int32_t>(lo.num), static_cast<int32_t>(hi.num))),
+               {}};
+        return true;
+      },
+      MacroKind::plain, "a, b", "A whole number from a to b, a new one each call.");
   // The older clients' fixed forms: $time 14:05, $date 22.11.26, $timestamp 20261122-1405,
   // $dateiso 2026-11-22_14-05; $rand a number from 0 to 1 with six decimals.
   const auto fixed = [c](const char* format) {
@@ -124,15 +135,20 @@ void add_clock_macros(Console& con, Clock clock) {
       return std::string(buf, n);
     };
   };
-  con.add_macro("time", fixed("%H:%M"));
-  con.add_macro("date", fixed("%d.%m.%y"));
-  con.add_macro("timestamp", fixed("%Y%m%d-%H%M"));
-  con.add_macro("dateiso", fixed("%Y-%m-%d_%H-%M"));
-  con.add_macro("rand", [rng] {
-    char buf[32];
-    std::snprintf(buf, sizeof buf, "%.6f", core::int_in(*rng, 0, 1000000) / 1e6);
-    return std::string(buf);
-  });
+  con.add_macro("time", fixed("%H:%M"), MacroKind::plain, "The time of day as 14:05.");
+  con.add_macro("date", fixed("%d.%m.%y"), MacroKind::plain, "Today's date as 22.11.26.");
+  con.add_macro("timestamp", fixed("%Y%m%d-%H%M"), MacroKind::plain,
+                "The date and time as 20261122-1405.");
+  con.add_macro("dateiso", fixed("%Y-%m-%d_%H-%M"), MacroKind::plain,
+                "The date and time as 2026-11-22_14-05.");
+  con.add_macro(
+      "rand",
+      [rng] {
+        char buf[32];
+        std::snprintf(buf, sizeof buf, "%.6f", core::int_in(*rng, 0, 1000000) / 1e6);
+        return std::string(buf);
+      },
+      MacroKind::plain, "A number from 0 to 1 with six decimals, a new one each time it is read.");
 }
 
 }  // namespace ge::console

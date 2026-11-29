@@ -140,9 +140,11 @@ bool playback_pause_word(DemoPlayback& p, const Timedemo& bench, const std::stri
 void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timedemo& bench) {
   p.hooks = &console;
   // $cl_demopos: how far the demo playing is, to the tenth ("3:07.4"; "0:00.0" with none).
-  console.add_macro("cl_demopos", [&bench] {
-    return ge::console::tenths_clock(bench.active ? bench.timeline.t : 0);
-  });
+  console.add_macro(
+      "cl_demopos",
+      [&bench] { return ge::console::tenths_clock(bench.active ? bench.timeline.t : 0); },
+      ge::console::MacroKind::plain,
+      "How far the recording playing is, to the tenth: 3:07.4 (0:00.0 with none).");
   {
     ge::console::CvarLayer shell(console.cvars(), kLayerShell);
     bind_record_cvars(console, p.record);

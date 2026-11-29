@@ -482,3 +482,15 @@ TEST(the_game_values_and_functions_read_what_the_team_macros_read) {
   expect(f.con.output().back(),
          "impulse cannot be used with team macros under the smackdown ruleset.");
 }
+
+// The reference manual lists every game value and function with what it reads: none is left
+// without its words.
+TEST(every_game_value_and_function_says_what_it_reads) {
+  Fixture f;
+  const std::vector<ge::console::ValueDoc> values = f.con.value_docs();
+  CHECK(values.size() > 40);
+  for (const ge::console::ValueDoc& d : values)
+    CHECK_MSG(!d.help.empty(), "$" + d.name + " has no help: give add_macro its words");
+  for (const ge::console::ValueDoc& d : f.con.game_func_docs())
+    CHECK_MSG(!d.help.empty(), d.name + "() has no help: give add_game_func its words");
+}

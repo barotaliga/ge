@@ -40,11 +40,16 @@ struct Def {
 };
 
 Def def_of(const ManualEntry& e) {
-  return {e.layer,    e.type,
-          e.fallback, e.min,
-          e.max,      e.flags,
-          e.help,     e.values,
-          e.overlap,  e.kind == ManualKind::flag ? e.target : std::string()};
+  return {e.layer,
+          e.type,
+          e.fallback,
+          e.min,
+          e.max,
+          e.flags,
+          e.help,
+          e.values,
+          e.overlap,
+          e.kind == ManualKind::flag || e.kind == ManualKind::function ? e.target : std::string()};
 }
 
 struct Group {
@@ -278,7 +283,9 @@ std::string manual_json(const ManualSource& source, const std::vector<ManualRow>
   for (const ManualName& g : source.games) {
     if (!games_seen.insert(g.id).second) continue;
     out += std::string(first ? "" : ",") + "{\"id\":" + json_text(g.id) +
-           ",\"name\":" + json_text(g.name) + ",\"takes_in\":" + json_list(g.takes_in) + '}';
+           ",\"name\":" + json_text(g.name) + ",\"takes_in\":" + json_list(g.takes_in);
+    field(out, "note", g.note);
+    out += '}';
     first = false;
   }
   out += "],\"rows\":[";
@@ -368,7 +375,15 @@ main{padding:8px 16px 40px}
 .name:hover{color:var(--accent)}
 .arg{font:14px var(--mono);color:var(--muted)}
 .tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 6px}
-.tag.k-command{color:var(--accent)}
+.tag.k-command{color:var(--accent)}.tag.k-value,.tag.k-function{color:var(--same)}
+.tag.k-team{color:var(--own)}
+#note{margin:8px 0 0;font-size:14px;color:var(--fg);background:var(--code);border-radius:6px;padding:6px 10px}
+details.guide{border-bottom:1px solid var(--line);padding:10px 2px 14px}
+details.guide summary{cursor:pointer;font-weight:600}
+details.guide p{margin:8px 0 0;max-width:80ch}
+details.guide pre{font:13px/1.45 var(--mono);background:var(--code);border-radius:6px;padding:8px 10px;
+margin:8px 0 0;overflow-x:auto;max-width:80ch}
+details.guide .lead{font-weight:600}
 .def{font:13px var(--mono);background:var(--code);border-radius:4px;padding:1px 6px}
 .help{margin:4px 0 0}
 .more{margin:6px 0 0;font-size:13px;color:var(--muted)}
@@ -382,7 +397,8 @@ footer{color:var(--muted);font-size:12px;padding:0 16px 24px}
 // The page's behaviour: the search, the filters, the rows drawn from the JSON.
 constexpr std::string_view kScript = R"JS(
 const M=JSON.parse(document.getElementById('data').textContent);
-const KINDS=[['setting','Settings'],['command','Commands'],['flag','Launch flags']];
+const KINDS=[['setting','Settings'],['command','Commands'],['flag','Launch flags'],['value','Game values'],['function','Functions']];
+const KIND_TAG={setting:'setting',command:'command',flag:'flag',value:'game value',function:'function'};
 const LAYERS={engine:'Engine',shooter:'Shooter',classic:'Classic games',shell:'Shell',game:"A game's own"};
 const st={q:'',game:'',kind:'',layer:'',program:''};
 try{const h=new URLSearchParams(location.search);for(const k in st)if(h.get(k))st[k]=h.get(k)}catch(e){}
@@ -406,10 +422,11 @@ function matches(r){
  if(st.q){for(const w of st.q.toLowerCase().split(/\s+/))if(w&&!r.hay.includes(w))return false}
  return true}
 function row(r0){const r=view(r0);const d=el('div','row');d.id=r.k+'-'+r.n;
- const h=el('div','head');const a=el('a','name',r.n);a.href='#'+d.id;h.append(a);
- if(r.arg)h.append(el('span','arg',r.arg));
+ const h=el('div','head');const a=el('a','name',r.k==='function'?r.n+'('+(r.arg||'')+')':r.k==='value'?'$'+r.n:r.n);a.href='#'+d.id;h.append(a);
+ if(r.arg&&r.k!=='function')h.append(el('span','arg',r.arg));
  if(r.k==='setting'&&r.d!==undefined){const s=el('span','def',r.d===''?'""':r.d);s.title='default';h.append(s)}
- h.append(el('span','tag k-'+r.k,r.k==='flag'?'flag':r.k));
+ h.append(el('span','tag k-'+r.k,KIND_TAG[r.k]||r.k));
+ if((r.k==='value'||r.k==='function')&&r.f==='team'){const t=el('span','tag k-team','your own state');t.title='A strict ruleset limits what a line that reads it may run';h.append(t)}
  if(r.l)h.append(el('span','tag',layerName(r.ol||r.l)));
  if(r.g)h.append(el('span','tag',r.g.map(gameName).join(', ')+' only'));
  if(M.programs.length>1)h.append(el('span','tag',r.p.map(progName).join(', ')));
@@ -424,6 +441,7 @@ function row(r0){const r=view(r0);const d=el('div','row');d.id=r.k+'-'+r.n;
  return d}
 let shown=0;
 function draw(){const f=document.getElementById('filters');f.textContent='';
+ const n=document.getElementById('note');const gm=M.games.find(g=>g.id===st.game);n.textContent=gm&&gm.note?gm.note:'';n.hidden=!n.textContent;
  if(M.games.length)chips(f,'Game',M.games.map(g=>[g.id,g.name]),'game');
  chips(f,'Kind',KINDS,'kind');
  const ls=[...new Set(M.rows.map(r=>layerKey(r.l)).filter(Boolean))];
@@ -439,6 +457,72 @@ document.addEventListener('keydown',e=>{if(e.key==='/'&&document.activeElement!=
 draw();if(location.hash){const t=document.getElementById(location.hash.slice(1));if(t)t.scrollIntoView()}
 )JS";
 
+// A paragraph's lead: its first words when they are a subject in capitals ("LINES. ...", "THE
+// CONSOLE LANGUAGE: ..."), written in sentence case and bold; then the rest.
+std::string lead_html(const std::string& text) {
+  size_t end = text.find_first_of(".:");
+  bool lead =
+      end != std::string::npos && end > 0 && (end + 1 == text.size() || text[end + 1] == ' ');
+  for (size_t i = 0; lead && i < end; ++i)
+    lead = (text[i] >= 'A' && text[i] <= 'Z') || text[i] == ' ';
+  if (!lead) return html_text(text);
+  std::string word = text.substr(0, end + 1);
+  for (size_t i = 1; i < word.size(); ++i)
+    if (word[i] >= 'A' && word[i] <= 'Z') word[i] = static_cast<char>(word[i] - 'A' + 'a');
+  const std::string rest = end + 2 < text.size() ? text.substr(end + 2) : std::string();
+  return "<span class=\"lead\">" + html_text(word) + "</span>" +
+         (rest.empty() ? "" : " " + html_text(rest));
+}
+
+// The guide as HTML: paragraphs split by a blank line, their lines joined; an example (a line
+// ending in "{" to the line "}") kept as written between them.
+std::string guide_html(const ManualPage& page) {
+  std::string out = "<details class=\"guide\"><summary>How a config is written</summary>";
+  if (!page.guide_note.empty()) out += "<p>" + html_text(page.guide_note) + "</p>";
+  std::string_view g = page.guide;
+  while (!g.empty()) {
+    const size_t end = g.find("\n\n");
+    std::string_view para = g.substr(0, end);
+    g = end == std::string_view::npos ? std::string_view{} : g.substr(end + 2);
+    std::string prose, code;
+    bool first = true, in_code = false;
+    const auto flush = [&] {
+      if (!prose.empty()) out += "<p>" + (first ? lead_html(prose) : html_text(prose)) + "</p>";
+      if (!prose.empty()) first = false;
+      prose.clear();
+    };
+    while (!para.empty()) {
+      const size_t nl = para.find('\n');
+      std::string_view line = para.substr(0, nl);
+      para = nl == std::string_view::npos ? std::string_view{} : para.substr(nl + 1);
+      if (!in_code && line.ends_with("{")) {
+        // The words before the example's first line are prose; the line itself code.
+        in_code = true;
+        const size_t open = line.rfind(". ");
+        if (open != std::string_view::npos && line.find(' ', open + 2) != std::string_view::npos) {
+          prose += (prose.empty() ? "" : " ") + std::string(line.substr(0, open + 1));
+          line = line.substr(open + 2);
+        }
+        flush();
+      }
+      if (in_code) {
+        code += std::string(line) + "\n";
+        if (line == "}") {
+          out += "<pre>" + html_text(code.substr(0, code.size() - 1)) + "</pre>";
+          code.clear();
+          in_code = false;
+        }
+        continue;
+      }
+      if (line.find_first_not_of(' ') == std::string_view::npos) continue;
+      prose += (prose.empty() ? "" : " ") + std::string(line);
+    }
+    if (!code.empty()) out += "<pre>" + html_text(code) + "</pre>";
+    flush();
+  }
+  return out + "</details>";
+}
+
 }  // namespace
 
 std::string manual_html(const ManualSource& source, const std::vector<ManualRow>& rows,
@@ -453,7 +537,10 @@ std::string manual_html(const ManualSource& source, const std::vector<ManualRow>
   out +=
       "<input id=\"q\" type=\"search\" placeholder=\"Search names and descriptions  ( / )\" "
       "aria-label=\"Search\" autocomplete=\"off\"><div id=\"filters\" class=\"filters\"></div>"
-      "</div></header>\n<main><div class=\"wrap\" id=\"rows\"></div></main>\n<footer><div "
+      "<p id=\"note\" hidden></p></div></header>\n<main><div class=\"wrap\">";
+  if (!page.guide.empty()) out += guide_html(page);
+  out +=
+      "<div id=\"rows\"></div></div></main>\n<footer><div "
       "class=\"wrap\">Generated from the programs' own registrations";
   if (!page.version.empty()) out += " · " + html_text(page.version);
   out += "</div></footer>\n<script type=\"application/json\" id=\"data\">" +

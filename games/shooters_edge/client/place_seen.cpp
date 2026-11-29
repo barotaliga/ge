@@ -84,21 +84,29 @@ void add_place_queries(ge::console::Console& con, PlaceNames& places, const List
                             ") : " + whole(angles.y));
                   });
   // $cl_surface: the texture straight ahead and its flags ("" outside a level).
-  con.add_macro("cl_surface", [&places, &listen, &seen] {
-    const server::BspMap* map = seen.on ? seen.map : (listen.map ? &listen.map->bsp : nullptr);
-    V at;
-    if (map == nullptr || !places.looked_at || !places.looked_at(at)) return std::string();
-    V from;
-    if (!places.where || !places.where(from)) return std::string();
-    return surface_ahead(map->map, from, at);
-  });
+  con.add_macro(
+      "cl_surface",
+      [&places, &listen, &seen] {
+        const server::BspMap* map = seen.on ? seen.map : (listen.map ? &listen.map->bsp : nullptr);
+        V at;
+        if (map == nullptr || !places.looked_at || !places.looked_at(at)) return std::string();
+        V from;
+        if (!places.where || !places.where(from)) return std::string();
+        return surface_ahead(map->map, from, at);
+      },
+      ge::console::MacroKind::plain,
+      "The surface straight ahead: its texture and flags (\"\" outside a level).");
   // $cl_ups: the player's speed along the ground, units a second (0 for a view watched).
-  con.add_macro("cl_ups", [&listen, &seen] {
-    if (seen.on || listen.server == nullptr || listen.server->world.entities.size() < 2)
-      return std::string("0");
-    const V v = listen.server->world.entities[1].velocity;
-    return std::to_string(std::lround(std::sqrt(v.x * v.x + v.y * v.y)));
-  });
+  con.add_macro(
+      "cl_ups",
+      [&listen, &seen] {
+        if (seen.on || listen.server == nullptr || listen.server->world.entities.size() < 2)
+          return std::string("0");
+        const V v = listen.server->world.entities[1].velocity;
+        return std::to_string(std::lround(std::sqrt(v.x * v.x + v.y * v.y)));
+      },
+      ge::console::MacroKind::plain,
+      "Your speed along the ground, in units a second (0 for a view watched).");
 }
 
 void see_from(PlaceSeen& seen, const DemoState& drawn) {
