@@ -1052,6 +1052,39 @@ TEST(a_coop_level_change_on_brush_maps_carries_the_players_body) {
   }
 }
 
+// The window's sv_cheats (Quake II's `cheats`) is its own server's: on before the map, `give` works
+// in deathmatch; turned off during the match, the next map's rules refuse it again.
+TEST(the_window_s_sv_cheats_reaches_its_own_server_on_the_next_map) {
+  std::string error;
+  cl::SearchPath files;
+  const std::vector<uint8_t> hall = brush_hall();
+  CHECK(cl::add_archive(files, "pak0.pak", pack({{"maps/hall.bsp", hall}, {"maps/next.bsp", hall}}),
+                        error));
+  cl::Listen l;
+  l.opt = shooters_edge::net::listen_options();
+  l.opt.console = {"deathmatch 1"};
+  cl::listen_cheats(l, true);
+  std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, "hall", error);
+  CHECK_MSG(map != nullptr, error);
+  if (!map) return;
+  CHECK_MSG(cl::listen_start(l, baseline(), std::move(map), l.opt, error), error);
+  if (l.rules == nullptr) return;
+  const auto cheats = [&l] {
+    const shooters_edge::server::Q2Server* s = shooters_edge::server::q2_of(*l.rules);
+    return s != nullptr ? s->cvars.find("cheats")->integer() : -1;
+  };
+  CHECK(cheats() == 1);
+  cl::listen_cheats(l, false);
+  cl::listen_cheats(l, false);  // one line, replaced: never a pile of them
+  CHECK(std::count_if(l.host->lines.begin(), l.host->lines.end(),
+                      [](const std::string& s) { return s.rfind("sv_cheats ", 0) == 0; }) == 1);
+  std::unique_ptr<cl::LoadedMap> next = cl::load_named_map(files, "next", error);
+  CHECK_MSG(next != nullptr, error);
+  if (!next) return;
+  CHECK_MSG(cl::listen_change(l, std::move(next), error), error);
+  CHECK(cheats() == 0);
+}
+
 // In Quake II's single-player game `addbot` seats a companion beside the player: the game turns
 // cooperative for it, the companion keeps near him as he walks off, stays seated through a level
 // change (the same rules), and the last one sent away makes the game single player again.

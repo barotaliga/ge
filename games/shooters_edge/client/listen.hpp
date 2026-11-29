@@ -475,6 +475,11 @@ bool listen_rules_set(const ListenOptions& opt);
 // The value the server's lines last set `name` to (`deathmatch 1`), else `fallback`.
 std::string listen_setting(const ListenOptions& opt, std::string_view name,
                            std::string_view fallback);
+// Server lines set `name` to `value`: the last line setting it replaced, else one added.
+void set_line(std::vector<std::string>& lines, std::string_view name, std::string_view value);
+// The window's sv_cheats taken by its own server for the next map (map_load.cpp's, at each map):
+// in the lines a new server starts on and those a running match replays before each map.
+void listen_cheats(Listen& l, bool on);
 // The map's title: the world's message, else the map's name.
 std::string map_title(const Listen& l);
 // The server's frame length now: the match's `sv_mintic`, or the campaign's step, s.

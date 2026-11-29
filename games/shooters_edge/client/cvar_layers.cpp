@@ -784,6 +784,7 @@ void add_q2(con::Console& c, const GameBindings& b) {
   if (c.has_command("playdemo")) c.add_command_synonym("demo", "playdemo");  // its demo's name
   if (v.find("sv_maxclients") != nullptr)  // the player count of the next game, its spelling
     v.add_synonym("maxclients", "sv_maxclients");
+  v.add_synonym("cheats", "sv_cheats");  // its spelling: the cheats its own server allows
   v.add({.name = "rate",  // the bytes a second its servers may send: more than Quake's
          .fallback = "15000",
          .flags = con::kArchive | con::kUserInfo,
