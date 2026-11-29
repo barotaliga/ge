@@ -77,9 +77,13 @@ std::string value_meaning(const Cvar& cvar, std::string_view value);
 // The sentences in a help: a full stop, question or exclamation mark, a space and a capital end
 // one.
 int sentence_count(std::string_view help);
+// How much a setting's name typed alone answers (`con_describe`, the drop-down console's): its
+// value line alone, with its help, or everything (the help, the values and the related names).
+inline constexpr int kAnswerValue = 0, kAnswerHelp = 1, kAnswerFull = 2;
 // THE ANSWER (above): the lines a setting's name typed alone prints; `shown_name` the name the
-// player typed when it is another game's spelling ("" the cvar's own).
-std::vector<std::string> cvar_answer(const Cvar& cvar, std::string_view shown_name = {});
+// player typed when it is another game's spelling ("" the cvar's own); `detail` how much of it.
+std::vector<std::string> cvar_answer(const Cvar& cvar, std::string_view shown_name = {},
+                                     int detail = kAnswerFull);
 // A command's answer: its usage (`help` up to its first ": " when that starts with the command's
 // name), the rest of its help, then `values` (the values grammar) with the entry `current` fits
 // marked ("" none marked).

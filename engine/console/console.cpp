@@ -512,7 +512,11 @@ void Console::dispatch(Entry& e) {
     }
   } else if (Cvar* c = cvars_.find(name)) {
     if (args.size() == 1) {
-      for (const std::string& line : setting_answer(*this, *c)) print(line);  // console/cfg.hpp
+      // As much as con_describe asks (the drop-down console's; all where there is none).
+      const Cvar* detail = cvars_.find("con_describe");
+      for (const std::string& line :
+           setting_answer(*this, *c, detail != nullptr ? detail->integer() : kAnswerFull))
+        print(line);
     } else {
       const SetResult r = cvars_.set(name, args[1], e.source);
       if (r == SetResult::latched)

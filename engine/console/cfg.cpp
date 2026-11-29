@@ -244,8 +244,9 @@ std::string describe(const Console& c, std::string_view name) {
   return "nothing is called '" + n + "'" + (near.empty() ? "" : "; did you mean '" + near + "'?");
 }
 
-std::vector<std::string> setting_answer(const Console& c, const Cvar& v) {
-  std::vector<std::string> out = cvar_answer(v);
+std::vector<std::string> setting_answer(const Console& c, const Cvar& v, int detail) {
+  std::vector<std::string> out = cvar_answer(v, {}, detail);
+  if (detail < kAnswerFull) return out;
   if (!v.implied_by.empty()) {
     const Cvar* m = c.cvars().find(v.implied_by);
     out.push_back("Set by " + v.implied_by + " " + (m ? m->value : "") + " (without it: \"" +

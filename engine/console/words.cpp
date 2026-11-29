@@ -133,11 +133,13 @@ std::string related_line(std::string_view related) {
 // The answer's body after its first line: a blank line, the help, a blank line, the values (the
 // entry `current` fits first marked, when `mark`), and the related names after a blank line.
 void answer_body(std::vector<std::string>& out, std::string_view help, std::string_view values,
-                 std::string_view related, std::string_view current, bool mark) {
+                 std::string_view related, std::string_view current, bool mark, int detail) {
+  if (detail <= 0) return;
   if (!help.empty()) {
     out.emplace_back();
     out.emplace_back(help);
   }
+  if (detail == 1) return;
   std::vector<ValueEntry> entries;
   if (parse_values(values, entries) && !entries.empty()) {
     out.emplace_back();
@@ -156,14 +158,14 @@ void answer_body(std::vector<std::string>& out, std::string_view help, std::stri
 
 }  // namespace
 
-std::vector<std::string> cvar_answer(const Cvar& cvar, std::string_view shown_name) {
+std::vector<std::string> cvar_answer(const Cvar& cvar, std::string_view shown_name, int detail) {
   const std::string name = shown_name.empty() ? cvar.name : std::string(shown_name);
   std::vector<std::string> out;
   out.push_back(
       "\"" + name + "\" is \"" + cvar.value + "\"" +
       (cvar.is_default() ? std::string(" (default)") : " (default \"" + cvar.fallback + "\")") +
       (cvar.has_latched ? " (latched \"" + cvar.latched + "\")" : std::string()));
-  answer_body(out, cvar.help, cvar.values, cvar.related, cvar.value, true);
+  answer_body(out, cvar.help, cvar.values, cvar.related, cvar.value, true, detail);
   return out;
 }
 
@@ -181,7 +183,7 @@ std::vector<std::string> command_answer(std::string_view name, std::string_view 
     text = help.substr(colon + 2);
   }
   out.push_back(usage.empty() ? std::string(name) : std::string(usage));
-  answer_body(out, text, values, related, current, !current.empty());
+  answer_body(out, text, values, related, current, !current.empty(), kAnswerFull);
   return out;
 }
 

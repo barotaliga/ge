@@ -63,6 +63,18 @@ std::string_view line_kind_name(LineKind k) {
 
 ConsoleView::ConsoleView(Console& c) : c_(c) {
   Cvars& v = c.cvars();
+  // Read by the console when a setting's name is typed alone (console/words.hpp § THE ANSWER).
+  v.add({.name = "con_describe",
+         .fallback = "2",
+         .flags = kArchive,
+         .help = "How much a setting's name typed alone tells you besides its value. help "
+                 "<name> always tells you everything.",
+         .kind = CvarKind::integer,
+         .min = 0,
+         .max = 2,
+         .values = "0: the value alone; 1: the value and what the setting does; 2: also what each "
+                   "value means and the related settings and commands (the default)",
+         .related = "help cvarlist"});
   v.bind({.name = "con_height",
           .fallback = "0.5",
           .flags = kArchive,
