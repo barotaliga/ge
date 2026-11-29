@@ -182,6 +182,9 @@ menu::Scoreboard scores_of(const DemoState& ds) {
     r.top = ds.top[slot];
     r.bottom = ds.bottom[slot];
     r.spectator = ds.spectator[slot];
+    r.ping = ds.ping[slot];
+    r.loss = ds.loss[slot];
+    r.minutes = static_cast<int>(std::max(0.0, ds.time - ds.entered[slot]) / 60);
     r.self = static_cast<int>(slot) == ds.player;
     b.rows.push_back(r);
   }
