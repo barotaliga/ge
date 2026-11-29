@@ -332,12 +332,12 @@ TEST(the_classic_figures_turn_to_the_alarm_sheet_when_low_and_the_shield_shows_6
   CHECK(!content(hud, "sbar_health").alt && !content(hud, "sbar_ammo").alt);
   s.health = 25, s.armour = 10, s.ammo[2] = 10;
   se::fill_hud(hud, s, art());
-  CHECK(content(hud, "sbar_health").alt && content(hud, "sbar_armour").alt);
+  CHECK(content(hud, "sbar_health").alt && content(hud, "sbar_armor").alt);
   CHECK(content(hud, "sbar_ammo").alt);
   s.power_s[1] = 20;  // the shield
   se::fill_hud(hud, s, art());
-  CHECK(content(hud, "sbar_armour").value == "666" && !content(hud, "sbar_armour").alt);
-  CHECK(content(hud, "sbar_armour_icon").image == &art().armour_shield);
+  CHECK(content(hud, "sbar_armor").value == "666" && !content(hud, "sbar_armor").alt);
+  CHECK(content(hud, "sbar_armor_icon").image == &art().armour_shield);
 }
 
 TEST(the_portrait_follows_the_health_bands_winces_and_takes_a_powerups_look) {
@@ -650,7 +650,7 @@ TEST(dissolution_of_eternity_draws_its_guns_bars_ammo_items_and_team_border) {
   CHECK(content(hud, "ibar").image == &a.eternity_bar[0]);
   CHECK(content(hud, "ibar_guns").cells.size() == 7);
   CHECK(content(hud, "ibar_guns").cells[2].image == &a.eternity_gun[0]);
-  CHECK(content(hud, "sbar_armour_icon").image == &a.armour[1]);
+  CHECK(content(hud, "sbar_armor_icon").image == &a.armour[1]);
   CHECK(content(hud, "sbar_ammo_icon").image == &a.eternity_ammo[0]);
   CHECK(content(hud, "sbar_ammo").value == "7" && content(hud, "sbar_ammo").alt);
   const auto& items = content(hud, "ibar_items").cells;
