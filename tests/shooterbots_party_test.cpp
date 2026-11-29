@@ -1,11 +1,11 @@
 // A party of bots splitting a campaign map's work (plugins/shooterbots/party.hpp): each stop to
 // the nearest bot, a stop a bot is on kept by him, a held stop skipped by the others, the people's
 // leash, what one bot saw or walked through told to the rest, and what heals left to a hurt person,
-// and a member stranded far from everyone asking for a new start.
+// a member stranded far from everyone asking for a new start, and a lift taken one at a time.
 //
 // ge:summary The party's share: nearest takes the stop, knowledge shared, the people's leash
 // ge:keywords party party_share co-op split mates leash test party_leave_items heal-tally
-// ge:keywords party_stranded
+// ge:keywords party_stranded party_lift_turns lift-turns
 // ge:skill shooterbots bots testing
 #include <memory>
 #include <string>
@@ -296,4 +296,46 @@ TEST(a_member_stuck_far_from_everyone_asks_for_a_new_start_now_and_then) {
   f.bot.pilot.pilot.route.clear();
   e.health = 0;
   for (t = 0; t <= 100; t++) CHECK(!sb::party_stranded(dead, f, nav, s, 2, t, opt));
+}
+
+TEST(a_lift_is_taken_one_member_at_a_time) {
+  std::unique_ptr<Rules> r = rules_with(3, 5);
+  sh::Edict& lift = r->sv.edicts[4];
+  lift.free = false;
+  lift.absmin = {0, 0, -100};
+  lift.absmax = {128, 128, 0};
+  for (int e : {1, 2, 3}) {
+    r->sv.edicts[static_cast<size_t>(e)].free = false;
+    r->sv.edicts[static_cast<size_t>(e)].health = 100;
+  }
+  r->sv.edicts[1].origin = {-60, 64, 24};   // 60 off the lift's edge
+  r->sv.edicts[2].origin = {-100, 64, 24};  // 100 off
+  r->sv.edicts[3].origin = {-400, 64, 24};  // far off
+  sb::MapNav nav;
+  nav.graph.nodes.resize(2);
+  nav.graph.nodes[1].mover = 4;  // the lift's top
+  std::vector<sb::Fighter> fs(3);
+  for (sb::Fighter& f : fs) f.bot.pilot.pilot.route = {0, 1};
+  const std::vector<const sb::Fighter*> members = {&fs[0], &fs[1], &fs[2]};
+  const std::vector<int> ents = {1, 2, 3};
+  std::vector<uint8_t> hold;
+  const sb::BotView s(*r);
+  sb::party_lift_turns(members, ents, nav, s, hold);
+  CHECK(hold[0] == 0);  // the nearest: his turn
+  CHECK(hold[1] == 1);  // the next holds back
+  CHECK(hold[2] == 0);  // far off: walks on
+  // The second aboard (his route's node on the lift): his turn now, the first waits.
+  fs[1].bot.pilot.pilot.route = {1, 0};
+  r->sv.edicts[2].origin = {64, 64, 24};
+  sb::party_lift_turns(members, ents, nav, s, hold);
+  CHECK(hold[0] == 1 && hold[1] == 0);
+  // A member alone at a lift, or one whose route has no lift, is never held.
+  fs[1].bot.pilot.pilot.route = {0};
+  sb::party_lift_turns(members, ents, nav, s, hold);
+  CHECK(hold[0] == 0 && hold[1] == 0);
+  sh::MoveCmd cmd;
+  cmd.forward = 320;
+  cmd.buttons = sh::kButtonJump;
+  sb::party_hold_back(cmd);
+  CHECK(cmd.forward == 0 && cmd.buttons == 0);
 }
