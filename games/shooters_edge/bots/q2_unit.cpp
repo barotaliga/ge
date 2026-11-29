@@ -325,6 +325,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
     std::vector<sb::PartyHeld> held(static_cast<size_t>(n)), held_after = held;
     sb::PartyHealTally heals;
     std::vector<sb::PartyStrand> strands(static_cast<size_t>(n));
+    std::vector<sb::PartyDoorOut> door_outs(static_cast<size_t>(n));
     std::vector<const sb::Fighter*> lift_fighters(static_cast<size_t>(n));
     std::vector<int> lift_ents(static_cast<size_t>(n));
     std::vector<uint8_t> lift_hold;
@@ -398,6 +399,13 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
         if (opt.beside && k > 0 && sb::party_give_way(s, me, people.humans, b.cmds[2]))
           um.helper_gave_way++;
         if (opt.beside && k > 0 && exits_keep_off(b.f, s, me, b.cmds[2])) um.helper_exits_turned++;
+        // Out of the field of a door he holds open (party.hpp).
+        if (opt.beside && k > 0) {
+          sb::PartyDoorOut& dout = door_outs[static_cast<size_t>(k)];
+          const int64_t was = dout.steps;
+          sb::party_clear_door(dout, b.f, me, *m.nav, s, b.cmds[2]);
+          um.helper_door_steps += dout.steps - was;
+        }
         // Stuck where nothing leads out: a new start, as a person asks for one (party.hpp).
         if (opt.beside && opt.unstick && k > 0 &&
             sb::party_stranded(strands[static_cast<size_t>(k)], b.f, *m.nav, s, me, t, people)) {
