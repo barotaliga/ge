@@ -1,11 +1,11 @@
 // Tests: our campaign mod in coop, the rules a coop game is set by: a teammate's blow neither harms
-// nor pushes by default; `sv_friendlypush 1` lets it push without harm (a rocket boost); and
+// nor pushes by default; `sv_friendlyfire_push 1` lets it push without harm (a rocket boost); and
 // `sv_friendlyfire 1` lets it harm; a player's own blast always harms himself. Players joining
 // spawn on coop starts no one stands on. On the start map an episode after the first stays shut
 // until the one before is done (`sv_episodes_done`), and a rune taken in coop sets its bit.
 //
 // ge:summary Tests: our campaign in coop: friendly fire and push, free coop starts, episodes opened
-// ge:keywords test coop co-op friendly-fire sv_friendlyfire sv_friendlypush rocket-boost
+// ge:keywords test coop co-op friendly-fire sv_friendlyfire sv_friendlyfire_push rocket-boost
 // ge:keywords coop-start episode-unlock sv_episodes_done rune
 // ge:skill progs shooter testing
 #include <filesystem>
@@ -146,7 +146,7 @@ TEST(a_teammates_blow_neither_harms_nor_pushes_by_default) {
 }
 
 TEST(friendly_push_lets_a_teammates_blow_push_without_harm) {
-  Game g(2, {"sv_friendlypush 1"});
+  Game g(2, {"sv_friendlyfire_push 1"});
   float health = 0, speed = 0;
   g.blow_on_mate(health, speed);
   CHECK_MSG(health == 100, std::to_string(health));
