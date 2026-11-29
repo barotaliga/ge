@@ -45,8 +45,7 @@ constexpr gs::GameRule kEndpointRules[] = {
     {"sv_voipecho", "Whether a speaker hears his own voice back, to test it.", nullptr,
      "0: off (the default); 1: on"},
     {"sv_protocol",
-     "Which protocols the server speaks: the classic one, Shooter's Edge's own, or both.",
-     "hybrid",
+     "Which protocols the server speaks: the classic one, Shooter's Edge's own, or both.", "hybrid",
      "classic: everyone the classic way; hybrid: Shooter's Edge's players through its own "
      "protocol, the others the classic way (the default); native: Shooter's Edge's players alone"},
     {"sv_earshot", "How near a player must stand to read nearby chat and hear a nearby voice.",
