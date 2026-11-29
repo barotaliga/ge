@@ -282,6 +282,34 @@ TEST(settings_check_and_format) {
   fs::remove_all(root);
 }
 
+// `settings import`: a classic config read through the game's layer (`Spec::add_game_layer`) and
+// written in our names, printed or saved to a new file (never over the one it read).
+void toy_layer(const gc::Ctx&, ge::console::Console& con) {
+  con.cvars().add_scaled_synonym("m_speed", "sensitivity", 10);
+  con.cvars().add_synonym("cl_alwaysrun", "cl_run");
+}
+
+TEST(settings_import_writes_a_classic_config_in_our_names) {
+  const fs::path root = with_catalog("ge_gamecli_import");
+  gc::Spec s = toy();
+  s.add_game_layer = toy_layer;
+  const fs::path old = root / "old.cfg";
+  write(old, "bind w +forward\nseta m_speed 45\ncl_alwaysrun 0\nseta name \"Ann\"\n");
+  std::string out;
+  CHECK_MSG(run(s, {"settings", "import", old.string()}, out) == 0, out);
+  CHECK_MSG(out.find("seta sensitivity \"4.5\"\ncl_run \"0\"\n") != std::string::npos, out);
+  const fs::path made = root / "ours.cfg";
+  CHECK_MSG(run(s, {"settings", "import", old.string(), "--write=" + made.string(), "--json"},
+                out) == 0,
+            out);
+  CHECK_MSG(out.find("-> sensitivity") != std::string::npos, out);
+  CHECK(slurp(made).find("cl_run \"0\"") != std::string::npos);
+  CHECK(slurp(old).find("m_speed") != std::string::npos);  // the original left alone
+  CHECK(run(s, {"settings", "import", old.string(), "--write=" + old.string()}, out) == 2);
+  CHECK(run(s, {"settings", "import"}, out) == 2);
+  fs::remove_all(root);
+}
+
 // A game of a series: the series' one config read first, the game's own file over it; a change to
 // a name the game's file sets goes there, any other to the series'.
 TEST(settings_of_a_series_go_to_the_series_config_or_the_games_own) {

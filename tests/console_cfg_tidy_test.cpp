@@ -171,3 +171,24 @@ TEST(the_pretty_format_with_defaults_writes_every_setting) {
   // Without it, only what the cfg sets.
   CHECK(con::format_cfg(c, text, {.pretty = true}).find("sv_maxclients") == std::string::npos);
 }
+
+// THE IMPORT (`ours`): a game's spellings written by our names, a mapped value as ours, the order
+// and every other line kept; a part synonym and a value the map lacks stay as written.
+TEST(the_import_writes_a_classic_config_in_our_names) {
+  con::Console c{false};
+  settings(c);
+  c.cvars().add_mapped_synonym("gl_texturemode", "r_look",
+                               {{"gl_nearest", "classic"}, {"gl_linear", "modern"}});
+  c.cvars().add_scaled_synonym("m_speed", "sensitivity", 10);
+  std::vector<std::string> renamed;
+  const std::string text =
+      "// mine\nseta maxclients 16\nbind x +jump\ngl_texturemode gl_nearest\nm_speed 45\n"
+      "flood_msgs 6\ngl_texturemode gl_odd\n";
+  const std::string ours = con::format_cfg(c, text, {.ours = true, .renamed = &renamed});
+  CHECK_MSG(ours ==
+                "// mine\nseta sv_maxclients \"16\"\nbind x +jump\nr_look \"classic\"\n"
+                "sensitivity \"4.5\"\nflood_msgs \"6\"\ngl_texturemode \"gl_odd\"\n",
+            ours);
+  CHECK(renamed.size() == 3);
+  CHECK_MSG(renamed[1] == "gl_texturemode \"gl_nearest\" -> r_look \"classic\"", renamed[1]);
+}

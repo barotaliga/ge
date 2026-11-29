@@ -98,6 +98,13 @@ player's agent installs it with `secli skill > ~/.claude/skills/shooters-edge/SK
   the file leaves alone (a player's saved settings, a server's own), each at its default;
   every comment is the setting's sentence, the values it names with what each does, and
   "(Default: x)."; `--write` rewrites the file in place.
+- **Imported** (`settings import <file>`): a classic config read through the layer of the game
+  `--fs_basegame` names (`Spec::add_game_layer`: Quake's when it names none) and written in our
+  names: each game's spelling of a setting by the setting's own name, a mapped or scaled value as
+  ours (Quake II's `cl_gibs 0` becomes our `cl_gibfilter "1"`), every other line as written, so
+  it sets what the original did. It prints the result, or with `--write=<file>` saves it to a new
+  file (never over the one it read) and lists what it renamed. Classic configs still run as they are:
+  importing is a choice, for a player who wants one config in one set of names.
 - **How scripts are written** (`engine/gamecli/script.cpp`): `script help [<topic>]` prints the
   console language's guide (lines, settings, aliases and binds, `bindif`, `if` and its blocks,
   expressions, variables, functions, conditions, the limits), and its topics list what this game

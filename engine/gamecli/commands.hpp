@@ -34,6 +34,7 @@ int cmd_settings_reset(Ctx& ctx);
 int cmd_server_settings(Ctx& ctx);
 int cmd_settings_check(Ctx& ctx);
 int cmd_settings_format(Ctx& ctx);
+int cmd_settings_import(Ctx& ctx);
 int cmd_server_check(Ctx& ctx);
 int cmd_server_format(Ctx& ctx);
 int cmd_server_set(Ctx& ctx);

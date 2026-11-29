@@ -116,6 +116,7 @@ struct Setting {
   int part = -1;            // a part synonym's word of its target (its value is one word)
   bool synonym = false;     // the name is another name for the cvar
   bool mapped = false;      // a mapped synonym: its values its game's, kept under its own name
+  const Synonym* syn = nullptr;  // the synonym the name is, or null
 };
 
 // The cvar a name sets: its own, or a synonym's target (a part synonym's too, which `find` does
@@ -125,6 +126,7 @@ const Cvar* cvar_named(const Console& c, std::string_view name, Setting& s) {
     s.synonym = true;
     s.part = syn->part;
     s.mapped = syn->mapped();
+    s.syn = syn;
     return syn->target;
   }
   const Cvar* v = c.cvars().find(name);
@@ -540,6 +542,23 @@ void put_comments(std::string& out, const std::vector<std::string>& lines) {
   for (const std::string& l : lines) out += l + "\n";
 }
 
+// The import: a game's spelling of a setting written as the setting's own name and value.
+void in_our_name(const Console& c, Setting& s, std::vector<std::string>* renamed) {
+  if (!s.synonym || s.syn == nullptr || s.part >= 0 || s.cvar == nullptr) return;
+  std::string value = s.value;
+  if (s.mapped && s.has_value) {
+    value = c.cvars().mapped_value(*s.syn, s.value);
+    if (value.empty() && !s.value.empty()) return;  // a value its map lacks: kept as written
+  }
+  if (renamed != nullptr)
+    renamed->push_back(s.name + (s.has_value ? " \"" + s.value + "\"" : "") + " -> " +
+                       s.cvar->name + (s.has_value ? " \"" + value + "\"" : ""));
+  s.name = s.cvar->name;
+  s.value = value;
+  s.synonym = s.mapped = false;
+  s.syn = nullptr;
+}
+
 std::string with_beside(const std::string& line, const Item& it) {
   return it.beside.empty() ? line : line + " " + it.beside;
 }
@@ -555,7 +574,8 @@ std::string format_cfg(const Console& c, std::string_view text, const CfgFormat&
     for (size_t i = 0; i < items.size(); ++i) {
       const Item& it = items[i];
       if (it.blank_before > 0 && !out.empty()) out += "\n";
-      const Setting s = setting_of(c, tokenize(it.text));
+      Setting s = setting_of(c, tokenize(it.text));
+      if (how.ours) in_our_name(c, s, how.renamed);
       const std::string help = s.cvar != nullptr ? help_comment(*s.cvar) : "";
       put_comments(out, kept_above(it, comments ? s.cvar : nullptr, false));
       if (comments && !help.empty()) out += help + "\n";
@@ -578,6 +598,7 @@ std::string format_cfg(const Console& c, std::string_view text, const CfgFormat&
     const std::vector<std::string> words = tokenize(items[i].text);
     const std::string head = words.empty() ? "" : lower(words[0]);
     Placed p{&items[i], setting_of(c, words), i};
+    if (how.ours) in_our_name(c, p.s, how.renamed);
     if (p.s.synonym && p.s.part < 0 && !p.s.mapped) p.s.name = p.s.cvar->name;  // its own name
     if (p.s.is_setting && p.s.cvar != nullptr) {
       const std::string_view sec = cfg_section(p.s.cvar->name);

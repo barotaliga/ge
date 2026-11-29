@@ -144,7 +144,8 @@ another, then binds by key, aliases and the other commands in
 the order written; with `defaults` (pretty only) every setting of the given flags the cfg leaves
 alone joins its section at its default, so the file lists everything it could set. Formatting a
 formatted cfg changes nothing. A player's CLI runs both
-(`settings check`, `settings format`, `server check`, `server format`: `docs/gamecli.md`).
+(`settings check`, `settings format`, `settings import`, `server check`, `server format`:
+`docs/gamecli.md`).
 
 ## Tiers
 
@@ -432,7 +433,7 @@ a bare `rockets` is `$rockets`).
 | The player | `health`, `armor`, `armor_type` (0 none, 1 green, 2 yellow, 3 red), `weapon`, `weapon_num`, `ammo` (the weapon in hand's), `dead`, `speed`, `in_air`, `crouched` (Quake II) | `spectator` |
 | Where | `location`, `death_location`, `water_level` (0 to 3), `in_water`, `in_slime`, `in_lava` | the liquid in QuakeWorld online and in recordings of Quake |
 | Powerups | seconds left: `quad`, `pent`, `ring`, `suit`; Quake II's `invuln` and `enviro` | Quake II's `silencer`, `rebreather` |
-| The match | `map`, `game` (q1, qw, q2), `frags`, `players`, `rank`, `connected`, `mode` (sp, coop, dm, team), `team`, `team_size` | `time_left`, `warmup`, `demo` |
+| The match | `map`, `game` (q1, qw, q2), `frags`, `players`, `rank`, `connected`, `mode` (sp, coop, dm, team), `team`, `team_size`, `time_left`, `warmup` | `demo` |
 | The client | `time` (the clock, as ever) | `ping`, `fps` (today `$cl_ping`, `$cl_fps`) |
 
 **The game's functions** (`Console::add_game_func`): `has_weapon(n)` and `can_fire(n)` (carried,

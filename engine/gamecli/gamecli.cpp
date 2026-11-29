@@ -55,6 +55,12 @@ constexpr Command kEngine[] = {
      "default; "
      "--write: in place)",
      "settings format --pretty --write", "engine", cmd_settings_format},
+    {"settings import", "<file>",
+     "a classic config written in this game's own names: each game's spelling of a setting by "
+     "the setting's name and value, the rest as written (--fs_basegame=<game>: whose spellings; "
+     "--write=<file>: the result saved there)",
+     "settings import autoexec.cfg --fs_basegame=q2 --write=imported.cfg", "engine",
+     cmd_settings_import},
     {"script help", "[<topic>]",
      "how the console language configs are written in works: the guide, then the live lists "
      "(topics: language, commands, values, functions, rulesets; --json: every topic's rows)",
