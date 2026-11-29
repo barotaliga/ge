@@ -2,7 +2,7 @@
 // nothing joined, and `$cl_lag` is the packets lost over those that came, with two decimals.
 //
 // ge:summary Test: the connection's macros unjoined and the lag's words
-// ge:keywords test cl_lag cl_ping cl_pps net_uprate macros remote-macros
+// ge:keywords test cl_lag cl_ping cl_pps net_uprate macros remote-macros spectating
 // ge:skill net testing
 #include "shooters_edge/net/qw_remote_macros.hpp"
 
@@ -32,4 +32,16 @@ TEST(macros_read_nothing_with_nothing_joined) {
         "0 0.00% 0 0 0 0");
   CHECK(con.expand_text("[$cl_server]") == "[]");
   CHECK(con.expand_text("$cl_fps $cl_numentities [$cl_weaponmodel]") == "0 0 []");
+}
+
+TEST(spectating_is_one_while_joined_to_watch) {
+  ge::console::Console con{false};
+  cn::Remote r;
+  cn::add_remote_commands(con, r);
+  CHECK(con.expand_text("$spectating $connectiontype") == "0 disconnected");
+  r.active = true;
+  r.demo.state.player = 0;
+  CHECK(con.expand_text("$spectating $connectiontype") == "0 player");
+  r.demo.state.spectator[0] = true;
+  CHECK(con.expand_text("$spectating $connectiontype") == "1 spectator");
 }

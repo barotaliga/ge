@@ -35,7 +35,7 @@ TEST(startup_order) {
   use_files(c, {{"default.cfg", "fov 80\necho default"},
                 {"config.cfg", "fov 100\necho config"},
                 {"autoexec.cfg", "echo autoexec $fov\nalias t \"wait; echo late\"; t"}});
-  start(c, {"+echo", "cmdline", "+fov", "110"});
+  start(c, client_order(c), {"+echo", "cmdline", "+fov", "110"});
   CHECK(c.output().size() >= 4);
   CHECK(c.output()[0] == "default" && c.output()[1] == "config");
   CHECK(c.output()[2] == "autoexec 100");
@@ -68,7 +68,7 @@ TEST(a_session_config_is_read_and_saved_in_place_of_the_players) {
   std::error_code ec;
   std::filesystem::remove_all(file.parent_path(), ec);
   c.set_config_file(file);
-  start(c, {});  // no session file yet: the defaults, nothing of the player's
+  start(c, client_order(c), {});  // no session file yet: the defaults, nothing of the player's
   CHECK(c.output().empty());
   CHECK(c.cvars().find("fov")->number == 90);
   c.execute("fov 105; cfg_save");
@@ -77,7 +77,7 @@ TEST(a_session_config_is_read_and_saved_in_place_of_the_players) {
   Console again;
   again.cvars().add({.name = "fov", .fallback = "90", .flags = kArchive});
   again.set_config_file(file);
-  start(again, {});
+  start(again, client_order(again), {});
   CHECK(again.cvars().find("fov")->number == 105);
   std::filesystem::remove_all(file.parent_path(), ec);
 }
@@ -85,7 +85,7 @@ TEST(a_session_config_is_read_and_saved_in_place_of_the_players) {
 TEST(missing_files_are_skipped_quietly) {
   Console c;
   use_files(c, {});
-  start(c, {});
+  start(c, client_order(c), {});
   CHECK(c.output().empty() && c.problems().empty());
 }
 
@@ -93,7 +93,7 @@ TEST(server_reads_server_cfg) {
   Console c(true);
   c.cvars().add({.name = "sv_fps", .fallback = "77", .flags = kServer | kServerInfo});
   use_files(c, {{"server.cfg", "sv_fps 60\nserverinfo hostname \"a test\""}});
-  start_server(c, {});
+  start(c, server_order(), {});
   CHECK(c.cvars().find("sv_fps")->number == 60);
   CHECK(c.cvars().info_string(kServerInfo) == "\\hostname\\a test\\sv_cheats\\0\\sv_fps\\60");
 }
@@ -233,7 +233,7 @@ TEST(a_setting_no_game_has_drops_out_of_the_next_save) {
   next.cvars().add({.name = "r_glow", .fallback = "1", .flags = kArchive});
   next.cvars().add({.name = "cl_bob", .fallback = "0"});
   use_files(next, {{"config.cfg", saved}});
-  start(next, {});
+  start(next, client_order(next), {});
   CHECK(next.cvars().find("r_bloom") == nullptr);
   CHECK(next.cvars().find("cl_bob")->number == 1);
   CHECK(next.cvars().find("my_counter")->value == "3");
@@ -252,7 +252,7 @@ TEST(an_older_saved_config_leaves_out_the_settings_no_game_has) {
                           "\nunbindall\nseta r_bloom \"0.5\"\nseta r_glow \"0.25\"\n"
                           "seta cl_oldthing \"2\"\n";
   use_files(c, {{"config.cfg", old}});
-  start(c, {});
+  start(c, client_order(c), {});
   CHECK(c.cvars().find("r_bloom") == nullptr && c.cvars().find("cl_oldthing") == nullptr);
   CHECK(c.cvars().find("r_glow")->number == 0.25);
   CHECK_MSG(c.output().size() == 1 &&

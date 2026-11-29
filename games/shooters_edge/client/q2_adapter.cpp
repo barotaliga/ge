@@ -287,9 +287,13 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
     if (!open_model(self, files, name, m, error) || m.form != ModelForm::morph) {
       // A mission pack's weapon is held only under that pack, whose files have it, and Quake's
       // weapons only while the rules wear them, whose files have those: elsewhere its place in
-      // the order is kept by the blaster's model, never drawn.
-      if ((server::kSqWeapons[w].pack != server::Q2Pack::base || server::kSqWeapons[w].quake) &&
-          (!worn || w >= self.game->held_weapons.size())) {
+      // the order is kept by the blaster's model, never drawn. A remix's list names every row,
+      // the packs' by their own names: one the files lack is kept the same way.
+      const server::SqWeaponRow& row = server::kSqWeapons[w];
+      const bool pack_own = row.pack != server::Q2Pack::base && name == row.view_model;
+      if (((row.pack != server::Q2Pack::base || row.quake) &&
+           (!worn || w >= self.game->held_weapons.size())) ||
+          pack_own) {
         out.emplace_back();
         continue;
       }
