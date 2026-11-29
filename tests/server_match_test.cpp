@@ -75,6 +75,14 @@ TEST(server_match_seats_take_the_smaller_team) {
   CHECK(lobby_team(l, 2, Team::blue, 0) == LobbyWhy::same);
   CHECK(lobby_seated(l) == 3);
   CHECK(lobby_leader(l) == 0);
+  // A match in teams names the seat's team; a match of each for their own does not.
+  l.settings.teams = true;
+  l.said.clear();
+  lobby_join(l, 3, "fourth", true, 0);
+  CHECK(!l.said.empty() && l.said.front().starts_with("fourth joins team "));
+  Lobby ffa;
+  lobby_join(ffa, 0, "bot1", true, 0);
+  CHECK(!ffa.said.empty() && ffa.said.front() == "bot1 joins, ready");
 }
 
 TEST(server_match_ready_counts_down_into_the_match_and_back) {

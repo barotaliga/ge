@@ -264,6 +264,9 @@ std::string demo_game_dir(const std::string& basedir, const std::string& opened,
   const fs::path dir = fs::path(basedir.empty() ? "." : basedir) / recorded;
   std::error_code ec;
   if (fs::is_directory(dir, ec)) return recorded;
+  // QuakeWorld's own folder, which every QuakeWorld server names: it adds only skins and the
+  // server's program, so the base folder plays its demos whole and nothing is said.
+  if (recorded == kQuakeWorldDir) return opened;
   note = "the demo was recorded in the game folder " + recorded + ", and " + dir.string() +
          " is not there, so a model or sound of its own may be missing. Put the mod's "
          "folder beside " +

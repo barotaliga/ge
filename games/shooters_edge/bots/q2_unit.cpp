@@ -133,6 +133,7 @@ bool enter(OnMap& m, const sv::RulesRunner& r, const sv::MapSpec& map, const Uni
     f.wet = &nav.wet;
     f.dry_pockets = false;                    // the way through leaves a pocket by its doors
     f.bot.pilot.pilot.set.under_plat = true;  // a raised lift is waited for out from under it
+    f.bot.pilot.pilot.set.board_free = true;  // the movers are in none of the guards' traces
     f.bot.pilot.pilot.set.swim_waits = opt.swim_waits;  // a parked lift waited for in the water
     // The way through keeps its own doors and buttons (way_through.hpp), not `locked`'s.
     f.features.set(sb::Feature::locked, false);
@@ -324,6 +325,9 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
     std::vector<sb::PartyHeld> held(static_cast<size_t>(n)), held_after = held;
     sb::PartyHealTally heals;
     std::vector<sb::PartyStrand> strands(static_cast<size_t>(n));
+    std::vector<const sb::Fighter*> lift_fighters(static_cast<size_t>(n));
+    std::vector<int> lift_ents(static_cast<size_t>(n));
+    std::vector<uint8_t> lift_hold;
     for (; frame < frames && !changed; frame++) {
       const sv::RulesCommon& s = *rules;
       const double t = s.sv.time;
@@ -389,6 +393,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
           const sb::Pilot& bp = b.f.bot.pilot.pilot;
           if (!bp.climbing) unwedge(b.wedge, s, me, t, b.cmds[2], way_held(bp));
           if (way_edge(*m.nav, b.f, s, me, b.cmds[2])) um.edges++;
+          way_hold_on_mover(b.f, s, me, b.cmds[2]);
         }
         if (opt.beside && k > 0 && sb::party_give_way(s, me, people.humans, b.cmds[2]))
           um.helper_gave_way++;
@@ -409,6 +414,20 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
         pk.client = k;
         pk.sequence = ++sequence;
         for (int i = 0; i < 3; i++) pk.cmds[i] = b.cmds[i];
+      }
+      // A lift taken one at a time (party.hpp): the others hold back from it.
+      if (n > 1 && opt.lift_turns) {
+        for (int k = 0; k < n; k++) {
+          lift_fighters[static_cast<size_t>(k)] = &m.bots[static_cast<size_t>(k)].f;
+          lift_ents[static_cast<size_t>(k)] = k + 1;
+        }
+        sb::party_lift_turns(lift_fighters, lift_ents, *m.nav, s, lift_hold);
+        for (int k = 0; k < n; k++) {
+          if (!lift_hold[static_cast<size_t>(k)]) continue;
+          sb::party_hold_back(m.bots[static_cast<size_t>(k)].cmds[2]);
+          packets[static_cast<size_t>(k)].cmds[2] = m.bots[static_cast<size_t>(k)].cmds[2];
+          um.lift_holds++;
+        }
       }
       for (int k = 0; opt.beside && k < n; k++)
         held[static_cast<size_t>(k)] = sb::party_held(s, k + 1);
