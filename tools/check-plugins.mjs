@@ -12,7 +12,7 @@
 //   - the PLUGINS graph has no cycle;
 //   - nothing under engine/ includes a plugin, and no plugin's name is a games/ directory;
 //   - THE LICENCE LINE: a plugin or game whose directory holds a LICENSE.md naming
-//     GPL-3.0-or-later is GPL; everything else is MPL-2.0 (README § License). An MPL plugin never
+//     GPL-2.0-or-later is GPL; everything else is MPL-2.0 (README § License). An MPL plugin never
 //     lists a GPL plugin, and an MPL game never includes one, so no MPL binary links GPL code.
 //
 // ge:summary Checks the plugin contract: names, skills, declared dependencies, no cycles
@@ -137,10 +137,10 @@ const visit = (n, path) => {
 };
 for (const n of plugins.keys()) visit(n, []);
 
-// The licence line: MPL-2.0 code never depends on GPL-3.0-or-later code.
+// The licence line: MPL-2.0 code never depends on GPL-2.0-or-later code.
 const isGpl = (dir) => {
   const f = join(ROOT, dir, "LICENSE.md");
-  return existsSync(f) && readFileSync(f, "utf8").includes("GPL-3.0-or-later");
+  return existsSync(f) && readFileSync(f, "utf8").includes("GPL-2.0-or-later");
 };
 const gplPlugins = new Set([...plugins.keys()].filter((n) => isGpl(`plugins/${n}`)));
 for (const [name, decl] of plugins) {

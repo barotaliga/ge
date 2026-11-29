@@ -2,7 +2,7 @@
 
 Every round of questions and answers that crossed from a clean-room reader to an implementer, kept
 as the proof of what crossed and nothing more (`clean-room` skill). A source the code may not derive from (GPL source for an MPL-2.0
-directory, or a licence not compatible with GPL-3.0-or-later) is read only by a reader in a separate session; these files are all that reached
+directory, or a licence not compatible with GPL-2.0-or-later) is read only by a reader in a separate session; these files are all that reached
 the implementer, plus the record of what was read.
 
 One folder per topic, `docs/clean-room/<topic>/`, copied unchanged from the crossing folder

@@ -146,7 +146,7 @@ retired. Every fact marked `verify` is checked by a lab before code depends on i
 ## The rules for a note
 
 The implementations surveyed here are GPL (v2 or any later version), and what is built from them
-lands in the tree's GPL-3.0-or-later directories, so they are read directly for that code (an
+lands in the tree's GPL-2.0-or-later directories, so they are read directly for that code (an
 engine file, MPL-2.0, still gets them through the clean room) (`docs/shooters-edge.md` § Licensing and the
 clean room). A note keeps what was learned so the next session does not read it all again:
 

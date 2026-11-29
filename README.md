@@ -183,11 +183,11 @@ The tree has two licences, split by directory so that a game built on the engine
 | Directories | Licence | SPDX |
 | --- | --- | --- |
 | Everything not listed below: `engine/`, `games/fall_line/`, the plugins `helicopter`, `mountain`, `paramotor`, `racing`, `skier`, `snowmobile`, the tools, docs, templates and scaffold | [Mozilla Public License 2.0](LICENSE) | `MPL-2.0` |
-| The first-person games' code: `plugins/brush/`, `plugins/morph/`, `plugins/move/`, `plugins/rooms/`, `plugins/shooter/`, `plugins/shooterbots/`, `plugins/classic/`, `plugins/progs/`, `plugins/classicenhance/`, `games/shooters_edge/` and their tests (`tests/<name>_*`): each holds a `LICENSE.md` | [GNU GPL, version 3 or any later version](LICENSES/GPL-3.0.txt) | `GPL-3.0-or-later` |
+| The first-person games' code: `plugins/brush/`, `plugins/morph/`, `plugins/move/`, `plugins/rooms/`, `plugins/shooter/`, `plugins/shooterbots/`, `plugins/classic/`, `plugins/progs/`, `plugins/classicenhance/`, `games/shooters_edge/` and their tests (`tests/<name>_*`): each holds a `LICENSE.md` | [GNU GPL, version 2 or any later version](LICENSES/GPL-2.0.txt) | `GPL-2.0-or-later` |
 
 **A game may use the engine under any licence of its own, closed or commercial.** MPL-2.0 is
 file-level: changes to the engine's files are shared under MPL-2.0, and a game's own files are
-the game's. A game that links a GPL plugin (the classic shooter kit) becomes GPL-3.0-or-later as a
+the game's. A game that links a GPL plugin (the classic shooter kit) becomes GPL-2.0-or-later as a
 whole. MPL-2.0 is compatible with the GPL, so Shooter's Edge links the engine and is GPL. The
 classic map and model formats, the first-person move and its trace are on the GPL side: a game of
 another kind writes its own movement (Fall Line's skier, sled and others already do).

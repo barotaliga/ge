@@ -34,7 +34,7 @@ are a different family, not a new version of one. The hard parts are named in §
 
 Every format above has a public specification; read those freely. The behaviour (what each line
 special does, the monsters' thinking, the weapons' numbers, the move) comes from the original
-program, whose source is GPL (id's later release of it says version 3 or any later version), so it
+program, whose source is GPL (its release carries the GPL v2 text, so any version applies), so it
 is read directly for the port's code, which lands in the GPL directories (AGENTS.md § TWO
 LICENCES), and what was learned goes into notes under
 `porting/`. The first round of those notes is kept: the move, blocking,
@@ -164,7 +164,7 @@ that only block monsters or only the player. Each is a rule in the converter wit
 | Maps played with jumps and free aim break their intended routes | Medium | Clip brushes over sky areas; accepted as remix |
 | Music without an FM chip emulator | Medium | Our own FM voice; General MIDI as the fallback |
 | Licensing of the data | Low | The player brings the game's files; the free shareware file may sit in the project folder for labs, never in the tree |
-| The original's source is GPL | Resolved | The port lands in the GPL-3.0-or-later directories; the source is read directly, code copied closely keeps its notice |
+| The original's source is GPL | Resolved | The port lands in the GPL-2.0-or-later directories; the source is read directly, code copied closely keeps its notice |
 
 ## The plan, if the port is approved
 

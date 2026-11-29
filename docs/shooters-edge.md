@@ -1390,16 +1390,16 @@ step lands with its test and its lab. The source of any GPL program is read only
 
 **Two licences.** The engine, Fall Line and the genre plugins are under the Mozilla Public License
 2.0 (`LICENSE`), so a game on the engine keeps its own licence. The classic-game port is under the
-GNU General Public License, version 3 or (at your option) any later version
-(`LICENSES/GPL-3.0.txt`): the classic formats and the first-person move (`plugins/brush`, `morph`,
+GNU General Public License, version 2 or (at your option) any later version
+(`LICENSES/GPL-2.0.txt`): the classic formats and the first-person move (`plugins/brush`, `morph`,
 `move`, `rooms`), the shooter kit (`plugins/shooter`, `shooterbots`, `classic`, `progs`,
 `classicenhance`) and this game, `games/shooters_edge`, each with a `LICENSE.md` (README §
 License). MPL-2.0 is
 GPL-compatible, so Shooter's Edge links the engine and the whole program is GPL; MPL code never
-depends on GPL code (`tools/check-plugins.mjs`). Version 3 or later is the one GPL every game the
-port plays can flow into, checked against each source's own notice:
+depends on GPL code (`tools/check-plugins.mjs`). Version 2 or later is what the classic games
+themselves say, checked against each source's own notice:
 
-| Source | Its licence, as its files state it | Flows into GPL-3.0-or-later? |
+| Source | Its licence, as its files state it | Into GPL-2.0-or-later? |
 | --- | --- | --- |
 | Quake and QuakeWorld (id Software's release) | GPL v2 "or (at your option) any later version", every file | Yes |
 | Quake II (id Software's release) | GPL v2 or any later version, every file | Yes |
@@ -1409,16 +1409,20 @@ port plays can flow into, checked against each source's own notice:
 | fpsclasico | Not checked: no public source found yet. A Quake III fork inherits v2-or-later; check its own additions before reading them | Check first (M65) |
 | ezQuake, MVDSV, KTX | GPL v2 or any later version, every file | Yes |
 | Frogbot | Released as "GPL" with no version (a forum post); GPL v2 §9 then lets a user pick any version | Yes |
-| Doom and Doom II (id's linuxdoom release) | The GPL v2 text in `LICENSE.TXT`; id's own later release of the same code in Doom 3 BFG's `doomclassic/` says GPL v3 or any later version | Yes (read the BFG copy) |
-| Doom 3 (id Software's release) | GPL v3 or any later version, plus id's additional terms (warranty, liability, notices and trademarks, origin, indemnification: all of the kinds GPL v3 § 7 allows) | Yes; a file derived from it carries the additional terms |
+| Doom and Doom II (id's linuxdoom release) | The GPL v2 text in `LICENSE.TXT` with no version in the files (GPL v2 § 9: any version); id's later copy in Doom 3 BFG's `doomclassic/` says v3 or later | Yes: read the linuxdoom release, not the BFG copy |
+| Doom 3 (id Software's release) | GPL v3 or any later version, plus id's additional terms (warranty, liability, notices and trademarks, origin, indemnification: all of the kinds GPL v3 § 7 allows) | Not yet: when its port starts (M66), the GPL side moves to v3 (below) |
 | Quake 4 | Only the game code's SDK, under id/Raven's proprietary licence; its engine is Doom 3's | No: the clean room (below) |
 
-Version 2 alone would shut out Doom 3 (v3 or later only), and a "version 2 only" tree could not
-take it at all; every v2 source above says "or any later version", so v3 takes all of them. "Or
-later" keeps the tree open to a future version the same way the sources are.
+Every source but Doom 3 says "version 2, or any later version", so the GPL side is
+GPL-2.0-or-later, the same terms as the games it plays. "Or later" is what keeps Doom 3 open: when
+its port starts (M66), the GPL side's notices move to GPL-3.0-or-later (the `LICENSE.md` files,
+`LICENSES/`, `tools/check-plugins.mjs`) and Doom 3's code comes in under v3 with its additional
+terms; every file we wrote, and every v2-or-later source, already allows that. Until then two
+kinds of source stay out: Doom 3's own code (v3 only) and GPL v2-only code (it would close the
+door to v3).
 
 **GPL source is read, for GPL code.** For code that lands in a GPL directory, source under a
-GPL-3.0-or-later-compatible licence (the table's "Yes" rows, and permissive code) is read directly: an agent clones it beside this checkout (read-only, the
+GPL-2.0-or-later-compatible licence (the table's "Yes" rows, and permissive code) is read directly: an agent clones it beside this checkout (read-only, the
 WRITE ONLY rule), opens it, greps it and runs it to learn how a format, a message or a behaviour
 works. What goes in the tree is still our own code: our structure, names, layers and standards,
 decided for this engine (AGENTS.md § C++ ONLY, AND NO INHERITED ARCHITECTURE), described in our
@@ -1433,7 +1437,7 @@ keeps the origin's copyright line beside ours, and the file says what it changed
 requires:
 
 ```
-// Copyright (C) 1996-1997 Id Software, Inc. (GPL-2.0-or-later, here under GPL-3.0-or-later)
+// Copyright (C) 1996-1997 Id Software, Inc. (GPL-2.0-or-later)
 // Changed for gameengine2: <one line on what changed>.
 ```
 
@@ -1449,7 +1453,7 @@ committed (fetched and built in the lab's own cache), feeds it scripted inputs a
 comes out; our code is held to those recordings by a lab with a tolerance (`se-parity`).
 
 **Anything else goes through the clean room.** GPL source for MPL code, and source whose licence is
-not compatible with GPL-3.0-or-later (Quake 4's SDK, unRAR's source, a platform's SDK, GPL v2-only
+not compatible with GPL-2.0-or-later (Quake 4's SDK, unRAR's source, a platform's SDK, GPL v2-only
 code, code with no licence), may not be copied, so it is read only by a READER in a separate session, and the
 implementer builds from the reader's facts and black-box measurements alone (the `clean-room`
 skill). Copyright protects code, not functionality, file formats or protocols, so a clean
@@ -1477,7 +1481,7 @@ the engine alone may ship anywhere. The limits are Shooter's Edge's, as a GPL pr
 | zstd | BSD-3-Clause (dual with GPL-2.0) | Yes |
 | LZMA SDK, bzip2 | public domain; bzip2's BSD-style licence | Yes |
 | Opus, libaom | BSD-3-Clause; BSD-2-Clause with the AOM patent licence | Yes |
-| Mbed TLS | Apache-2.0 or GPL-2.0-or-later | Yes (Apache-2.0 is GPL v3-compatible) |
+| Mbed TLS | Apache-2.0 or GPL-2.0-or-later | Yes (taken under GPL-2.0-or-later on the GPL side) |
 | Monocypher | CC0 or BSD-2-Clause | Yes |
 | fdlibm (by V8), Arm optimized-routines' pow | Sun's notice and BSD-3-Clause; MIT | Yes |
 | Barlow Condensed (the UI font) | SIL Open Font License 1.1 | Yes, as bundled data |

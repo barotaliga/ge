@@ -16,7 +16,7 @@ find them, which ones the repository may carry, and how one becomes ours.
 ## The licence rule
 
 The repository is public; the engine and Fall Line are MPL-2.0 and Shooter's Edge is
-GPL-3.0-or-later (README § License). So an asset we COMMIT must allow redistribution,
+GPL-2.0-or-later (README § License). So an asset we COMMIT must allow redistribution,
 modification and commercial use, with nothing that binds the code around it:
 
 | Licence | Commit? | Why |

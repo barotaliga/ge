@@ -1,4 +1,4 @@
-// Copyright (C) 1996-1997 Id Software, Inc. (GPL-2.0-or-later, here under GPL-3.0-or-later)
+// Copyright (C) 1996-1997 Id Software, Inc. (GPL-2.0-or-later)
 // Changed for gameengine2: rewritten in C++ in this engine's structure, names and number rules.
 //
 // THE SLIDE AND THE STEP: how the classic move carries the player's box along its velocity for

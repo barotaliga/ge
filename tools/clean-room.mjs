@@ -1,7 +1,7 @@
 // THE CLEAN ROOM's checks (`.agents/skills/clean-room/SKILL.md`; `make clean-room ARGS=...`, and
 // `make agents-check` runs `check` over the committed record and `selftest`). A clean room turns a
 // source our code may not derive from (GPL source for an MPL-2.0 directory, or a licence not
-// compatible with GPL-3.0-or-later) into facts in a place the source never leaves; these checks
+// compatible with GPL-2.0-or-later) into facts in a place the source never leaves; these checks
 // hold the documents that cross from the reader to the implementer, and the implementer's own
 // disk, to that.
 //

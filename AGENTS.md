@@ -114,18 +114,19 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   commit, push, open issues or comment there. If a reference has a bug, the engine
   reproduces it and you tell the user.
 - **TWO LICENCES, ONE LINE.** The engine, Fall Line and the genre plugins are MPL-2.0 (`LICENSE`),
-  so a game on the engine keeps its own licence; the first-person games' code (`plugins/brush`,
-  `morph`, `move`, `rooms`, `shooter`, `shooterbots`, `classic`, `progs`, `classicenhance`,
-  `games/shooters_edge`, each with a `LICENSE.md`) is GPL-3.0-or-later (README § License). MPL code never depends on GPL code
+  so a game on the engine keeps its own licence; a directory whose nearest `LICENSE.md` names
+  GPL-2.0-or-later is GPL (today the first-person games' code: the classic formats, the move, the
+  shooter kit and `games/shooters_edge`; README § License lists them). MPL code never depends on GPL code
   (`tools/check-plugins.mjs`); a new directory is MPL unless it holds a `LICENSE.md`.
   **GPL SOURCE IS READ FOR GPL CODE.** Code that lands in a GPL directory may be written by reading
-  GPL-compatible source directly (the classic games' and community clients' "GPL v2 or any later
-  version", GPLv3, permissive code): open it, grep it, run it, then write our own code in our own
+  source that GPL-2.0-or-later can take (the classic games' and community clients' "GPL v2 or any
+  later version", permissive code; Doom 3's v3 code waits for the move to v3 at M66): open it, grep it, run it, then write our own code in our own
   structure, names and standards (nothing about its architecture carries over, the rule above).
   Code copied closely (a table, a routine translated line by line) keeps its origin's copyright
   line in the file's header beside ours (`docs/shooters-edge.md` § Licensing and the clean room).
   **CLEAN ROOM FOR EVERYTHING ELSE.** GPL source for MPL code, and any source whose licence is not
-  GPL-compatible (Quake 4's game SDK, unRAR's source, GPLv2-only code, code with no licence), is
+  GPL-2.0-or-later can take (Quake 4's game SDK, unRAR's source, GPLv2-only code, code with no
+  licence), is
   read only by a READER in a separate session; the implementer never opens it, never builds it,
   and never writes from its memory of it (`clean-room` skill).
 - **THIS REPOSITORY IS PUBLIC.** Nothing sensitive goes in the tree, in workflow files or
@@ -484,7 +485,7 @@ and the directories agree.
 | `skill-reflection` | At the start and end of a session: read and record a skill's lessons |
 | `determinism` | Anything in `engine/core`, any floating-point or RNG question, a golden failure |
 | `port` | Carrying a module over from its reference source (the working area's skill: `porting/`) |
-| `clean-room` | GPL source for code in an MPL directory, or source not compatible with GPL-3.0-or-later anywhere (the Quake 4 SDK): a reader in a separate session writes the facts, you never read, build or recall the source |
+| `clean-room` | GPL source for code in an MPL directory, or source not compatible with GPL-2.0-or-later anywhere (the Quake 4 SDK): a reader in a separate session writes the facts, you never read, build or recall the source |
 | `classic-compare` | Checking ours against the original Quake or Quake II black-box: the same scenario staged in the original's agent tools and in ours (`se-original`), pictures, monster places and moves compared; proved by running both, the original's GPL source read to explain a difference |
 | `port-from-ledger` | Building any piece of a classic game from its checklist ledger; writing the ledger first for a game that has none |
 | `gap-analysis` | The occasional audit of a ported game's ledger against its reference: rows re-checked, rows added, the missing count before and after |
