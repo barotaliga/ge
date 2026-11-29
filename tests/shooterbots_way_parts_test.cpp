@@ -4,9 +4,13 @@
 // off his graph on the way to a button, and he waited at the secret door the button opens instead.
 // A step given up for good gets one more try from somewhere far from where it was given up, once
 // (hangar1's secret wall, left twice from the pool under it while the climb out failed).
+// A button whose node he has not reached for a while is pressed from another node that sees it,
+// but only for a door worth opening and never on the full run (e1m1's pool button, r2m5's high
+// one).
 //
 // ge:summary Tests for the way through's idle clock and the step given up and tried again
 // ge:keywords test way_parts way_idle idle hopeful city1 way_forgive given-up hangar1
+// ge:keywords way_button_nodes press-nodes e1m1
 // ge:skill shooterbots testing
 #include "check.hpp"
 #include "shooterbots/way_parts.hpp"
@@ -66,4 +70,53 @@ TEST(a_step_only_left_a_while_or_given_up_from_nowhere_is_not_forgiven) {
   CHECK(!wp::way_forgive(st, g, 2));
   st.given_from = 0;
   CHECK(!wp::way_forgive(st, g, -1));
+}
+
+namespace {
+
+// e1m1's pool button: its node 0 is on the sill he cannot reach once he is in the water; node 1, by
+// the pool's side, presses it as well.
+struct PoolButton {
+  ge::shooterbots::WayThrough w;
+  ge::shooterbots::Fighter f;
+  PoolButton() {
+    ge::shooterbots::WayStep st;
+    st.kind = ge::shooterbots::WayKind::button;
+    st.button = 0;
+    st.node = 0;
+    st.doors = {7};
+    w.steps.push_back(st);
+    w.locked = {7};
+    w.gain = {12};
+    w.search.reset(2);
+    w.search.seed(1);  // he reaches node 1 only
+    f.button_spots.resize(1);
+    f.button_spots[0].press_nodes = {0, 1};
+  }
+};
+
+}  // namespace
+
+TEST(a_button_out_of_reach_a_while_moves_to_another_node_it_is_pressed_from) {
+  PoolButton p;
+  wp::way_button_nodes(p.w, p.f, 100);
+  CHECK(p.w.steps[0].node == 0);  // the clock starts
+  wp::way_button_nodes(p.w, p.f, 100 + ge::shooterbots::kWayButtonAway_s - 1);
+  CHECK(p.w.steps[0].node == 0);  // not yet: he may only be falling past it
+  wp::way_button_nodes(p.w, p.f, 100 + ge::shooterbots::kWayButtonAway_s);
+  CHECK(p.w.steps[0].node == 1);
+  CHECK(p.w.steps[0].away_since < 0);
+}
+
+TEST(a_button_is_not_moved_for_a_door_worth_nothing_or_on_the_full_run) {
+  PoolButton p;
+  p.w.gain = {0};  // its door opens on nothing new
+  wp::way_button_nodes(p.w, p.f, 0);
+  wp::way_button_nodes(p.w, p.f, 2 * ge::shooterbots::kWayButtonAway_s);
+  CHECK(p.w.steps[0].node == 0);
+  PoolButton q;
+  q.w.complete = true;  // the 100% run presses every button where it stands
+  wp::way_button_nodes(q.w, q.f, 0);
+  wp::way_button_nodes(q.w, q.f, 2 * ge::shooterbots::kWayButtonAway_s);
+  CHECK(q.w.steps[0].node == 0);
 }

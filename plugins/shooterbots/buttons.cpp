@@ -10,10 +10,12 @@
 
 #include "core/prng.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/libm/libm.hpp"
@@ -60,23 +62,39 @@ bool sees(const ge::shooterbots::BotView& s, sh::Vec3f eye, const ButtonSpot& b)
 // by touch is pressed from a node a standing body reaches it from (its middle within
 // kPressRise of the node's): a floor under a raised button sees it but cannot touch it.
 constexpr float kPressRise = 72;
+constexpr size_t kPressNodes = 16;  // the nodes kept for a button, nearest first
+constexpr float kPressNear = 40;    // and a touch button's middle this near one but the first
+// Every node that would do is kept in `press_nodes`, nearest first: the nearest may stand on a
+// ledge the rest of the map never reaches (e1m1's pool button, nearest from a sill above it).
 int32_t button_node(const sb::NavGraph& g, const ge::shooterbots::BotView& s, const ButtonSpot& b,
-                    float reach) {
+                    float reach, std::vector<int32_t>* press_nodes) {
   // A shot button from a node off any mover first: one on a door's or a stair's travel may stand
   // where nothing is until the button itself is fired (e1m3's shot button that lowers the stairs
   // was given a node on their far side, never reached). A pressed one keeps the nearest (a lift's
   // button is pressed from on the lift).
   for (const bool on_mover : {!b.shoot, true}) {
-    int32_t best = -1;
-    float best_d = reach;
+    std::vector<std::pair<float, int32_t>> near;
     for (size_t n = 0; n < g.nodes.size(); n++) {
       if (!on_mover && g.nodes[n].mover >= 0) continue;
       const sh::Vec3f o = g.nodes[n].origin;
       const float d = dist(o, b.at);
-      if (d >= best_d || !sees(s, {o.x, o.y, o.z + 22}, b)) continue;
-      if (!b.shoot && std::fabs(b.at.z - o.z) > kPressRise) continue;
-      best = static_cast<int32_t>(n);
-      best_d = d;
+      if (d >= reach || (!b.shoot && std::fabs(b.at.z - o.z) > kPressRise)) continue;
+      near.push_back({d, static_cast<int32_t>(n)});
+    }
+    std::stable_sort(near.begin(), near.end(),
+                     [](const auto& x, const auto& y) { return x.first < y.first; });
+    int32_t best = -1;
+    if (press_nodes) press_nodes->clear();
+    for (const auto& [d, n] : near) {
+      const sh::Vec3f o = g.nodes[static_cast<size_t>(n)].origin;
+      if (!sees(s, {o.x, o.y, o.z + 22}, b)) continue;
+      if (best < 0) best = n;
+      if (!press_nodes) break;
+      // Another one, pressed by touch, has it at a standing body's middle: r2m5's button set high
+      // in a ceiling's lip, seen from the floor 68 under it, was walked under for minutes.
+      if (n != best && !b.shoot && std::fabs(b.at.z - o.z) > kPressNear) continue;
+      press_nodes->push_back(n);
+      if (press_nodes->size() >= kPressNodes) break;
     }
     if (best >= 0) return best;
   }
@@ -299,7 +317,7 @@ void buttons_init(Fighter& f, const sb::NavGraph& g, const ge::shooterbots::BotV
       bs.push = {static_cast<float>(ge::core::libm::cos(a)),
                  static_cast<float>(ge::core::libm::sin(a)), 0};
     }
-    bs.node = button_node(g, s, bs, bs.shoot ? 900.f : 256.f);
+    bs.node = button_node(g, s, bs, bs.shoot ? 900.f : 256.f, &bs.press_nodes);
     const std::vector<std::string> fired = button_fires(blocks, target);
     const auto fires = [&](const sb::EntityBlock& d) {
       const char* dc = sb::block_value(d, "classname");
