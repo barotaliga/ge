@@ -558,13 +558,27 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
   }
   for (int i = 0; i < game.name_count; i++) {
     const SettingName& n = game.names[i];
+    // A setting not registered yet may be a feature's: `add_feature_names` takes it after attach.
+    if (cvars.find(n.setting) == nullptr) continue;
     if (!cvars.add_synonym(n.name, n.setting, n.part))
       std::fprintf(stderr,
-                   "error: the game's name %s for %s is refused: it is a setting of its own, or "
-                   "there is no such setting. Fix its row in the game's ServerGame::names.\n",
+                   "error: the game's name %s for %s is refused: it is a setting of its own. Fix "
+                   "its row in the game's ServerGame::names.\n",
                    n.name, n.setting);
   }
   add_game_metas(cvars, c, game);
+}
+
+void add_feature_names(console::Cvars& cvars, const ServerGame& game) {
+  for (int i = 0; i < game.name_count; i++) {
+    const SettingName& n = game.names[i];
+    // add_synonym is true again for a name the first pass took.
+    if (cvars.find(n.setting) == nullptr || !cvars.add_synonym(n.name, n.setting, n.part))
+      std::fprintf(stderr,
+                   "error: the game's name %s for %s is refused: there is no such setting, from "
+                   "the server or a feature. Fix its row in the game's ServerGame::names.\n",
+                   n.name, n.setting);
+  }
 }
 
 VoteSettings vote_settings(const ServerConfig& c) {

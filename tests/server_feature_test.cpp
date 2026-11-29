@@ -142,8 +142,8 @@ TEST(admin_ban_words_on_the_console) {
 }
 
 // A game that answers its own clients runs the log alone: what its console prints goes in, stamped
-// with the server's time, and into `sv_logfile` in the game's folder when it is named.
-TEST(the_log_alone_takes_a_games_own_lines_into_sv_logfile) {
+// with the server's time, and into `sv_log_file` in the game's folder when it is named.
+TEST(the_log_alone_takes_a_games_own_lines_into_sv_log_file) {
   const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_server_log";
   std::filesystem::remove_all(dir);
   std::filesystem::create_directories(dir);
@@ -156,7 +156,7 @@ TEST(the_log_alone_takes_a_games_own_lines_into_sv_logfile) {
   f.list.push_back(gs::admin_log_feature(admin));
   gs::features_attach(f, con);
   gs::features_log(f, "before the file is named");
-  con.execute("sv_logfile server.log");
+  con.execute("sv_log_file server.log");
   gs::features_log(f, "eve connected");
   CHECK(admin.log.size() == 2);
   CHECK_MSG(admin.log.back() == "0.00 eve connected", admin.log.back());
@@ -166,5 +166,56 @@ TEST(the_log_alone_takes_a_games_own_lines_into_sv_logfile) {
   // Features without the log take no line.
   gs::Features none;
   gs::features_log(none, "nobody keeps this");
+  std::filesystem::remove_all(dir);
+}
+
+// The log's folder and its cap: `sv_log_dir` is made in the game's folder (one with `..` is
+// refused, said once, and no file is written), and past `sv_log_maxsize` bytes the log goes on in
+// NAME_0001. A game's own spellings for them (ServerGame::names) take hold once the features have
+// attached (`add_feature_names`).
+TEST(the_log_keeps_to_its_folder_and_goes_on_in_a_new_file_past_its_cap) {
+  const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_server_log_dir";
+  std::filesystem::remove_all(dir);
+  std::filesystem::create_directories(dir);
+  ge::console::Console con(true);
+  con.set_search_path({dir});
+  std::string printed;
+  con.set_sink([&](std::string_view l) { printed.append(l).push_back('\n'); });
+  static const gs::SettingName kNames[] = {{"sv_logdir", "sv_log_dir"},
+                                           {"sv_maxlogsize", "sv_log_maxsize"}};
+  gs::ServerGame game = gs::sample_game();
+  game.names = kNames;
+  game.name_count = 2;
+  gs::ServerConfig c;
+  gs::add_server_cvars(con.cvars(), c, game);
+  gs::AdminFeatures admin;
+  gs::Features f;
+  f.list.push_back(gs::admin_log_feature(admin));
+  gs::features_attach(f, con);
+  gs::add_feature_names(con.cvars(), game);
+  con.execute("sv_log_file server.log; sv_logdir logs; sv_maxlogsize 30");
+  CHECK(admin.log_dir == "logs" && admin.log_max_bytes == 30);
+  gs::features_log(f, "eve connected");   // 19 bytes with the stamp and the newline
+  gs::features_log(f, "bob connected");   // would pass 30: the next file
+  gs::features_log(f, "eve says hello");  // 20 more would pass it again
+  auto text = [](const std::filesystem::path& p) {
+    std::ifstream in(p);
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  };
+  CHECK_MSG(text(dir / "logs" / "server.log") == "0.00 eve connected\n",
+            text(dir / "logs" / "server.log"));
+  CHECK(text(dir / "logs" / "server_0001.log") == "0.00 bob connected\n");
+  CHECK(text(dir / "logs" / "server_0002.log") == "0.00 eve says hello\n");
+  // Out of the game's folder: refused, said once, the line still kept in memory.
+  con.execute("sv_log_dir ../elsewhere");
+  gs::features_log(f, "one");
+  gs::features_log(f, "two");
+  CHECK(!std::filesystem::exists(dir.parent_path() / "elsewhere" / "server.log"));
+  size_t said = 0;
+  for (size_t at = printed.find("leaves the game's folder"); at != std::string::npos;
+       at = printed.find("leaves the game's folder", at + 1))
+    said++;
+  CHECK_MSG(said == 1, printed);
+  CHECK(admin.log.back() == "0.00 two");
   std::filesystem::remove_all(dir);
 }

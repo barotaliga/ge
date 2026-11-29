@@ -1168,7 +1168,7 @@ int main_body(int argc, char** argv, const ServerGame& game, const console::Manu
   if (game.serve == nullptr)
     features.list = admin_features(admin);
   else
-    features.list.push_back(admin_log_feature(admin));  // the game's own: its lines, sv_logfile
+    features.list.push_back(admin_log_feature(admin));  // the game's own: its lines, sv_log_file
   std::string error;
   if (!server_configure(con, args, c, cfg, game, error, &features)) {
     std::fprintf(stderr, "%s: %s\n", game.binary, error.c_str());
@@ -1191,6 +1191,7 @@ bool server_configure(console::Console& con, const std::vector<std::string>& arg
                       Features* features) {
   add_server_cvars(con.cvars(), c, game);
   if (features) features_attach(*features, con);
+  add_feature_names(con.cvars(), game);
   cfg.base = game.base_dir;
   std::vector<std::string> line;  // the command line as `+commands`, flags first
   std::vector<std::string> rest;  // the `+commands` given, after the flags

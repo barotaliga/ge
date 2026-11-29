@@ -429,6 +429,10 @@ struct Server {
 // The settings' cvars bound to `config` (which must outlive `cvars`), its values the fallbacks;
 // the game's limits on them (the most clients, the default port and map) from `game`.
 void add_server_cvars(console::Cvars& cvars, ServerConfig& config, const ServerGame& game);
+// The game's names (`ServerGame::names`) `add_server_cvars` left because their setting was not
+// registered yet (a feature's, such as the log's `sv_log_dir`), once `features_attach` has run;
+// a name whose setting is still missing is an error on stderr.
+void add_feature_names(console::Cvars& cvars, const ServerGame& game);
 
 // The vote's settings from the server's (`sv_vote`, `sv_vote_time`, `sv_vote_wait`,
 // `sv_vote_allow`, `sv_vote_deny`).

@@ -1576,7 +1576,7 @@ bool console_line(void* g, const std::string& line) {
 
 // What the server printed since the last call: the endpoint's lines (joins, drops, refusals, bans,
 // the maps mended), then the rules' (a new map's from its first). The dedicated server prints them
-// and adds them to `sv_logfile`.
+// and adds them to `sv_log_file`.
 void console_lines(void* g, std::vector<std::string>& out) {
   Game& game = *static_cast<Game*>(g);
   std::vector<std::string>& endpoint = game.net ? game.net->log : game.said;

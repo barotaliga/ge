@@ -66,6 +66,9 @@ constexpr gs::SettingName kSettingNames[] = {
     {"sv_demoMaxSize", "sv_demo_maxsize"},
     {"sv_demoMaxDirSize", "sv_demo_maxdirsize"},
     {"sv_demoClearOld", "sv_demo_clearold"},
+    // the server log's folder and cap (server/admin.hpp)
+    {"sv_logdir", "sv_log_dir"},
+    {"sv_maxlogsize", "sv_log_maxsize"},
     {"flood_msgs", "sv_floodprot", 0},
     {"flood_persecond", "sv_floodprot", 1},
     {"flood_waitdelay", "sv_floodprot", 2},

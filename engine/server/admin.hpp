@@ -18,8 +18,9 @@
 //   after kRconTries wrong ones in a row the seat's tries wait kRconLockSeconds of server time.
 // - THE LOG. Who joined from where and left why, chat, commands (an rcon line without its
 //   password), kicks, bans and phases, a line each stamped with the server's time: the last
-//   kLogKept kept (`AdminFeatures::log`) and, with `sv_logfile` set, appended to that file in the
-//   game's directory. A game that answers its own clients runs the log alone
+//   kLogKept kept (`AdminFeatures::log`) and, with `sv_log_file` set, appended to that file in
+//   `sv_log_dir` in the game's directory (a folder with a `..` part refused, said once on the
+//   console). Past `sv_log_maxsize` bytes the log goes on in NAME_0001, NAME_0002 and so on. A game that answers its own clients runs the log alone
 //   (`admin_log_feature`), filled with what its console prints (`features_log`).
 //
 // The clock bans expire by is the server's `ServerConfig::unix_us` (none: 0, so timed entries
@@ -28,7 +29,7 @@
 // ge:summary The administrator's features: status, kick, bans in a file, rcon, the server log
 // ge:keywords server admin administrator status kick ban bans banfile sv_banfile sv_banmode addip
 // ge:keywords removeip listip writeip rcon remote-console rcon_password rcon-lockout server-log
-// ge:keywords sv_logfile log admin_features
+// ge:keywords sv_log_file sv_log_dir sv_log_maxsize log-rotation log admin_features
 // ge:skill net
 // ge:test tests/server_feature_test.cpp
 #pragma once
@@ -49,10 +50,12 @@ constexpr double kRconLockSeconds = 30.0;  // how long it waits (server time)
 constexpr size_t kLogKept = 256;           // log lines kept in memory
 
 struct AdminFeatures {
-  // Settings (cvars `sv_banfile`, `sv_banmode`, `sv_logfile`).
+  // Settings (cvars `sv_banfile`, `sv_banmode`, `sv_log_file`, `sv_log_dir`, `sv_log_maxsize`).
   std::string ban_file = "listip.cfg";
   int ban_mode = 1;
   std::string log_file;
+  std::string log_dir;
+  int log_max_bytes = 0;
   // State.
   BanList bans;
   bool bans_read = false;
@@ -60,13 +63,15 @@ struct AdminFeatures {
   int64_t rcon_until_us[kMaxClients] = {};
   uint64_t rcon_runs = 0, rcon_refused = 0, kicks = 0;
   std::deque<std::string> log;
+  int log_part = 0;              // the file the log is on (sv_log_maxsize)
+  std::string log_dir_refused;   // the sv_log_dir last refused, said once
 };
 
 // The log, status, kick, bans, rcon: in that order (the log first sees every line), each over `a`
 // (which must outlive the list).
 std::vector<Feature> admin_features(AdminFeatures& a);
 
-// One line in the server log (`AdminFeatures::log` and `sv_logfile`), stamped with the time.
+// One line in the server log (`AdminFeatures::log` and `sv_log_file`), stamped with the time.
 void admin_log(AdminFeatures& a, const Features& f, std::string_view line);
 
 // The log alone: the feature a game that answers its own clients (ServerGame::serve) runs, whose
