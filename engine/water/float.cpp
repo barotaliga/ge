@@ -127,7 +127,8 @@ Push step_floater(const World& world, std::span<const Probe> probes, Floater& bo
   return push;
 }
 
-void splash_ring(Wakes& wakes, int body, const Splash& splash, double t, double strength) {
+void splash_ring(Wakes& wakes, int body, const Splash& splash, double t, double strength,
+                 double life) {
   Ring ring;
   ring.x = splash.x;
   ring.z = splash.z;
@@ -136,6 +137,7 @@ void splash_ring(Wakes& wakes, int body, const Splash& splash, double t, double 
   ring.volume = strength * (2.0 / 3.0) * kPi * r * r * r * splash.speed;
   ring.size = r;
   ring.body = body;
+  ring.life = life;
   emit_ring(wakes, ring);
 }
 
