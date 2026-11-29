@@ -23,3 +23,8 @@ concepts: [hurt-gate, trigger-hurt, killtarget, way-gates, hopeful, quake2-mirro
 - Many Quake II maps don't finish (bunk1, jail1, mine1, mine4, ware1, waste3, space, jail4,
   boss1), and switching a change off with a temporary environment switch is the cheapest way to
   tell a regression from what was already there.
+- A rule bent for one map's wall can break another map's door. #1655 left a link's ends out of
+  every shut door's box so boss1's node at a wall's rim could get out, and Dissolution's r2m5 lost
+  the way to its first key (the bot stood at a shot door's rim instead of shooting it from afar).
+  The rim's start is now left out only for walls that go (`gate_of`'s, `rim_free`). Run the other
+  game's campaign (`se-q1-campaign --mod=rogue`) on any change to the way's shared door rules.

@@ -293,7 +293,8 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   };
   const bool quake_keys = way_quake_keys(blocks);  // keys are items: their doors open to a touch
   w.key_doors.clear();
-  std::vector<int> gates;  // the shut doors barred by the links through their shut boxes
+  std::vector<int> gates;       // the shut doors barred by the links through their shut boxes
+  std::vector<int> gone_walls;  // those of them that go (`gate_of`'s): their rims open out
   way_key_hatches(w, s, blocks, gates);
   // The links that pass through secret wall `e` (shut while it is barred).
   // One lying flat (e2m1's slab over the pool's shaft) is crossed through its floor.
@@ -459,6 +460,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       // it stood him still for minutes). What fires one opens it (`names_door`).
       const int e = gate_of(b);
       if (sb::hurt_gate(blocks, b)) w.fields.push_back(e);
+      gone_walls.push_back(e);
       {  // (its rest)
         // A train rests with its least corner on its first corner's place: it may not stand
         // there yet when he starts (it finds its corner a moment after the map spawns).
@@ -813,7 +815,10 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     const float across = field ? 15 + sb::kHurtMargin : 15;
     const sh::Vec3f lo = d.absmin + sh::Vec3f{-across, -across, -31},
                     hi = d.absmax + sh::Vec3f{across, across, 23};
-    const auto hits = [&](sh::Vec3f a, sh::Vec3f b) { return way_link_in_box(a, b, lo, hi); };
+    const bool rim_free = std::find(gone_walls.begin(), gone_walls.end(), e) != gone_walls.end();
+    const auto hits = [&](sh::Vec3f a, sh::Vec3f b) {
+      return way_link_in_box(a, b, lo, hi, rim_free);
+    };
     for (size_t a = 0; a < g.nodes.size(); a++) {
       const sb::NavNode& n = g.nodes[a];
       for (int32_t k = 0; k < n.links; k++) {
