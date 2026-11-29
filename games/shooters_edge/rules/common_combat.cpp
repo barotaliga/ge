@@ -136,6 +136,20 @@ bool quake_damage(A& q, int32_t targ, int32_t inflictor, int32_t attacker, float
 // damage(targ, inflictor, attacker, damage): `damage` points from `attacker` through `inflictor`.
 void damage(A& q, int32_t targ, int32_t inflictor, int32_t attacker, float points) {
   float amount = points;
+  // A body that still takes blows after its death (Quake II's monsters' corpses in the campaign,
+  // campaign_q2_kinds.cpp): the blow off its health, then its own `th_hurt` (a gib past its gib
+  // health). Nothing else is done to it: no armour, push or pain.
+  if (on(q.f(targ, q.L.f.takedamage)) & (q.f(targ, q.L.f.health) <= 0) &
+      (q.f(targ, q.L.f.deadflag) == kDeadDead) & (q.i(targ, f_th_hurt) != 0)) {
+    if (on(q.g(g_match_over))) return;
+    q.set_f(targ, q.L.f.health, q.f(targ, q.L.f.health) - q.ceil(amount));
+    q.set_ge(g_damage_attacker, attacker);
+    const int32_t was = q.self();
+    q.set_self(targ);
+    q.call(q.i(targ, f_th_hurt));
+    q.set_self(was);
+    return;
+  }
   if ((q.f(targ, q.L.f.takedamage) == 0) | (q.f(targ, q.L.f.health) <= 0)) return;
   if (on(q.g(g_match_over))) return;
   if (quake_rules(q) && !midair_on(q) && (q.deathmatch() != 4)) {

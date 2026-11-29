@@ -55,6 +55,36 @@ struct ClientToSingle final : ConvertStream {
   }
 };
 
+// A single-player demo through two stages: its levels made protocol 15's first (the larger limits
+// rewritten, a protocol 15 level as it is), then that converted to the target.
+struct SingleThrough15 final : ConvertStream {
+  DemoConvert first, second;
+  explicit SingleThrough15(std::unique_ptr<ConvertStream> target) {
+    first.stream = single_to_15_stream();
+    second.stream = std::move(target);
+  }
+  std::vector<uint8_t> between;
+
+  bool step(DemoConvert& c, std::vector<uint8_t>& out, std::string& error) override {
+    first.from = second.from = DemoFormat::single;
+    second.to = c.to;
+    second.options = c.options;
+    first.in.insert(first.in.end(), c.in.begin(), c.in.end());
+    c.in.clear();
+    first.ended = c.ended;
+    between.clear();
+    if (!first.stream->step(first, between, error)) return false;
+    second.in.insert(second.in.end(), between.begin(), between.end());
+    second.ended = first.ended;
+    if (!second.stream->step(second, out, error)) return false;
+    c.recorder = second.recorder;
+    c.notes = second.notes;
+    for (const auto& [k, n] : first.notes.dropped) c.notes.dropped[k] += n;
+    for (const auto& [k, n] : first.notes.rewritten) c.notes.rewritten[k] += n;
+    return true;
+  }
+};
+
 }  // namespace
 
 std::unique_ptr<ConvertStream> client_to_single_stream() {
@@ -63,7 +93,7 @@ std::unique_ptr<ConvertStream> client_to_single_stream() {
 
 bool convert_supported(DemoFormat from, DemoFormat to) {
   return (from == DemoFormat::single &&
-          (to == DemoFormat::multiview || to == DemoFormat::client)) ||
+          (to == DemoFormat::multiview || to == DemoFormat::client || to == DemoFormat::single)) ||
          (from == DemoFormat::multiview &&
           (to == DemoFormat::client || to == DemoFormat::single)) ||
          (from == DemoFormat::client &&
@@ -93,12 +123,16 @@ bool convert_begin(DemoConvert& c, DemoFormat from, DemoFormat to, const Convert
   c.from = from;
   c.to = to;
   c.options = options;
+  if (from == DemoFormat::single && to == DemoFormat::single) {
+    c.stream = single_to_15_stream();
+    return true;
+  }
   if (from == DemoFormat::single && to == DemoFormat::multiview) {
-    c.stream = single_to_multiview_stream();
+    c.stream = std::make_unique<SingleThrough15>(single_to_multiview_stream());
     return true;
   }
   if (from == DemoFormat::single && to == DemoFormat::client) {
-    c.stream = single_to_client_stream();
+    c.stream = std::make_unique<SingleThrough15>(single_to_client_stream());
     return true;
   }
   if (from == DemoFormat::client && to == DemoFormat::multiview) {
@@ -127,7 +161,7 @@ bool convert_begin(DemoConvert& c, DemoFormat from, DemoFormat to, const Convert
   }
   const std::string cl = plain_extension(DemoFormat::client);
   error = "a " + format_words(from) + " does not convert to a " + format_words(to) +
-          " yet: a .dem converts to a .mvd or a " + cl + ", a .mvd to a " + cl +
+          " yet: a .dem converts to a .mvd, a " + cl + " or a protocol 15 .dem, a .mvd to a " + cl +
           " or a .dem of one player's view, a " + cl + " to a .mvd or a .dem, and a .dm2 to a" +
           " protocol 34 .dm2, and a .mvd2 to a .dm2 of one player's view";
   return false;
