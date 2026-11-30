@@ -543,10 +543,11 @@ bool listen_own_screens(const Listen& l);
 // own commands to its server (Quake II's: `use`, `drop`, `weapnext`, `weapprev`, `help`, `kill`
 // ...) as slot 0 says it; false when no such game is playing or its rules refuse it.
 bool listen_rules_word(Listen& l, const std::string& line);
-// A console line the window does not know, in a single-player program's game: the original's
-// cheats and `kill` (god, notarget, noclip, fly, give, kill) go to the server as slot 0's own
-// command, its level commands (restart, changelevel) to the server's console; false for any other
-// line or game. On any Quake server (deathmatch too), `tell` and `ping` go to it as slot 0's.
+// A console line the window does not know, given to the game it hosts: the level commands
+// (restart, changelevel) to the server's console in any game; in a single-player program's game,
+// the original's cheats and `kill` (god, notarget, noclip, fly, give, kill) to the server as slot
+// 0's own command; false for any other line or game. On any Quake server (deathmatch too), `tell`
+// and `ping` go to it as slot 0's.
 bool listen_campaign_word(Listen& l, const std::string& line);
 // A line the server printed to the player at `level` (0 low .. 3 chat), its level kept beside it.
 void listen_print(Listen& l, int level, const std::string& text);
