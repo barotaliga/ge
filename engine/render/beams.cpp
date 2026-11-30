@@ -10,6 +10,7 @@
 #include <cmath>
 
 #include "render/beams.wgsl.hpp"
+#include "render/room_probe.hpp"
 
 namespace ge::render {
 
@@ -70,9 +71,12 @@ void create_beams(gpu::Device& device, gpu::PipelineSet& pipelines, Beams& beams
   beams.atlas_view = beams.atlas.CreateView();
 
   const auto vf = wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment;
-  beams.layout = make_layout(
-      device, "beams",
-      {Slot::uniform, Slot::storage_read, Slot::storage_read, Slot::depth, Slot::texture}, vf);
+  beams.layout = make_layout(device, "beams",
+                             {Slot::uniform, Slot::storage_read, Slot::storage_read, Slot::depth,
+                              Slot::texture, Slot::cube},
+                             vf);
+  beams.probe_blank = make_blank_cube(device, "beams.probe.blank", beams.probe_blank_view);
+  beams.probe_view = beams.probe_blank_view;
   const wgpu::PipelineLayout pl = make_pipeline_layout(device, "beams", {frame, beams.layout});
   const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::beams, "beams");
 
@@ -137,9 +141,20 @@ void create_beams(gpu::Device& device, gpu::PipelineSet& pipelines, Beams& beams
 }
 
 void bind_beam_targets(gpu::Device& device, Beams& beams, const FrameTargets& targets) {
-  beams.group =
-      make_group(device, "beams", beams.layout,
-                 {beams.params, beams.segs, beams.burns, targets.depth_view, beams.atlas_view});
+  beams.depth_view = targets.depth_view;
+  beams.group = make_group(device, "beams", beams.layout,
+                           {beams.params, beams.segs, beams.burns, targets.depth_view,
+                            beams.atlas_view, beams.probe_view});
+}
+
+void set_beam_probe(gpu::Device& device, Beams& beams, const wgpu::TextureView* cube) {
+  const wgpu::TextureView& v = cube != nullptr ? *cube : beams.probe_blank_view;
+  if (v.Get() == beams.probe_view.Get()) return;
+  beams.probe_view = v;
+  if (!beams.depth_view) return;
+  beams.group = make_group(device, "beams", beams.layout,
+                           {beams.params, beams.segs, beams.burns, beams.depth_view,
+                            beams.atlas_view, beams.probe_view});
 }
 
 void stage_beams(Beams& beams, std::span<const BeamDraw> draws, std::span<const BurnVertex> burns,

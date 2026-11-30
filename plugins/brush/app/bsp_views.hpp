@@ -34,6 +34,7 @@
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
 #include "render/frame.hpp"
+#include "render/room_probe.hpp"
 #include "render/sky.hpp"
 #include "render/water.hpp"
 
@@ -59,6 +60,21 @@ struct BspViews {
   float up_shift[2] = {0, 0};  // m: the eye's plan place less the view up's (x, z)
 };
 
+// THE ROOM ROUND THE EYE (render/room_probe.hpp, r_reflections_probe): the map drawn from the eye
+// into the cube's faces (`size` square, the models left out), kProbeFacesAFrame faces a frame in
+// turn (all six the first frame it is on), each kept into the room's cube with its distances; the
+// shiny floors, the wet pools and the water march it where the screen's picture ends. The faces
+// are second views: no mirror and no room in their faces.
+inline constexpr int kProbeFacesAFrame = 2;
+struct BspProbe {
+  BspView faces[6];
+  render::RoomProbe room;
+  bool on = false;    // this frame's: drawn
+  int first = 0;      // this frame's: the first face drawn
+  int count = 0;      // and how many, in turn from it
+  uint64_t turn = 0;  // the frames drawn since it came on
+};
+
 // The views' frame blocks and groups (beside the frame's own, over the same sky).
 void create_bsp_views(gpu::Device& device, BspViews& views, const wgpu::BindGroupLayout& layout,
                       const render::Sky& sky);
@@ -75,6 +91,19 @@ void prepare_bsp_views(gpu::Device& device, BspViews& views, const render::Frame
 // "bsp.views": the map into the views prepared (an empty row when none is).
 void encode_bsp_views(const BspDraw& draw, const BspViews& views, const gpu::PipelineSet& pipelines,
                       render::FrameRecorder& rec, wgpu::CommandEncoder& encoder);
+// The room's cube, its faces' blocks, groups and targets (once: the cube's size does not follow
+// the render's).
+void create_bsp_probe(gpu::Device& device, gpu::PipelineSet& pipelines, BspProbe& probe,
+                      const wgpu::BindGroupLayout& layout, const render::Sky& sky);
+// This frame's faces (kProbeFacesAFrame in turn) from `main`'s eye, or none when not `on`.
+void prepare_bsp_probe(gpu::Device& device, BspProbe& probe, const render::FrameUniforms& main,
+                       bool on);
+// "bsp.probe": the six faces drawn and kept (an empty row when the probe is off). Encoded before
+// the passes that read the cube.
+void encode_bsp_probe(const BspDraw& draw, const BspProbe& probe, const gpu::PipelineSet& pipelines,
+                      render::FrameRecorder& rec, wgpu::CommandEncoder& encoder);
+// The cube the readers bind: the room's while it is drawn, else nullptr (each reader's blank).
+const wgpu::TextureView* probe_cube(const BspProbe& probe);
 // What the water reads of them (render/water.hpp's set_water_views; the view up's matrix moves
 // with the eye, render/water.hpp's set_water_up_view), for this frame's body.
 render::WaterViews water_views(const BspViews& views);

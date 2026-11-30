@@ -115,6 +115,9 @@ struct DemoVideoReport {
   int64_t voice_messages = 0, voice_frames = 0, voice_concealed = 0;
   uint32_t talkers = 0;  // a bit a slot heard
   int64_t bytes = 0;
+  // The marks the clip's gunfire and hits left on the walls (r_decals, r_blood), live in the pool
+  // at its end: bullet and nail holes, and blood of every kind.
+  int64_t holes = 0, blood = 0;
   std::string container;  // mp4, webm, matroska
   std::string codec;
   std::string adapter;

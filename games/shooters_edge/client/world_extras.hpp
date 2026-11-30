@@ -95,6 +95,8 @@ void dress_extras(WorldExtras& x, ge::render::FrameView& view, ge::brush::app::O
 void prepare_extras(ge::gpu::Device& device, WorldExtras& x, const ge::brush::app::BspDraw& bsp,
                     const ge::render::FrameView& view, const ge::brush::app::Options& options,
                     const ge::render::FrameUniforms& uniforms);
+// The room's cube (render/room_probe.hpp) the water falls back to off its mirror; nullptr none.
+void set_extras_probe(ge::gpu::Device& device, WorldExtras& x, const wgpu::TextureView* cube);
 // Before prepare_extras: the players wading in lava or slime this frame (`models`' players and
 // `self`, the local player, when not null) stamped onto the surface they stand in (r_wade,
 // render/liquid_wade.hpp), at the frame's time `t_s`; and every other thing in `models` that

@@ -69,6 +69,9 @@ struct Ring {
 @group(1) @binding(6) var mirror: texture_2d<f32>;  // the planar mirror (a 0: sky), or a blank
 @group(1) @binding(7) var mirror_depth: texture_depth_2d;
 @group(1) @binding(8) var up_view: texture_2d<f32>;  // the view straight up (a 0: sky), or a blank
+// The room round the eye (render/room_probe.hpp), or a 1-texel blank cube: where the reflected
+// ray's image falls off the planar mirror's picture.
+@group(1) @binding(9) var room_probe: texture_cube<f32>;
 
 #include "render/wgsl/water_light.wgsl"
 #include "render/wgsl/water_body.wgsl"
