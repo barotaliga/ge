@@ -637,8 +637,8 @@ void add_record_commands(ge::console::Console& console, ListenRecorder& r, const
   if (joined != nullptr) joined->folder = [&files] { return files.folder; };
   console.add_command(
       "record",
-      "record <name>: the game recorded as <game folder>/<name>.geds, level after level, until "
-      "stop, a disconnect or quitting (a server joined: <name>.qwd, Quake II's <name>.dm2)",
+      "record <name>: Records the game until stop, a disconnect or quitting, level after level. A "
+      "server you joined is kept in its own format, .qwd or Quake II's .dm2.",
       [&r, &listen, &files, &s, joined](Con& c, const CArgs& a) {
         const bool on_server = joined_now(joined);
         if (a.size() < 2) {
@@ -681,7 +681,7 @@ void add_record_commands(ge::console::Console& console, ListenRecorder& r, const
         else
           c.print("Recording to " + file.string() + ".");
       });
-  console.add_command("stop", "stop: ends the recording and closes its file",
+  console.add_command("stop", "stop: Stops the recording and closes its file.",
                       [&r, joined](Con& c, const CArgs&) {
                         if (joined != nullptr && joined->path && !joined->path().empty()) {
                           const std::string line = joined->close();
@@ -695,8 +695,8 @@ void add_record_commands(ge::console::Console& console, ListenRecorder& r, const
                       });
   console.add_command(
       "easyrecord",
-      "easyrecord [name]: the server joined recorded, the file named by the match "
-      "(match_format_*) or by the name, with the first free _NNN",
+      "easyrecord [name]: Records the server you are on, the file named by the match or by the "
+      "name you give, numbered so nothing is overwritten.",
       [joined](Con& c, const CArgs& a) {
         if (!joined_now(joined)) {
           c.print("You must be connected to a server to easyrecord.");

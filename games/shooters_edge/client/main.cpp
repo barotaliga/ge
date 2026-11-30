@@ -247,14 +247,13 @@ int run_main(int argc, char** argv) {
     quit = true;
   };
   console.add_command("quit",
-                      "quit [reason]: the game closed; a match hosted here tells its "
-                      "players why",
+                      "quit [reason]: Closes the game. A match hosted here tells its players why.",
                       [farewell](Con&, const CArgs& a) { farewell(a, false); });
-  console.add_command("recycle",
-                      "recycle [reason]: the game closed; a match hosted here tells "
-                      "its players to reconnect",
-                      [farewell](Con&, const CArgs& a) { farewell(a, true); });
-  console.add_command("net_restart", "net_restart: a match hosted here opened again on sv_port",
+  console.add_command(
+      "recycle",
+      "recycle [reason]: Closes the game. A match hosted here tells its players to reconnect.",
+      [farewell](Con&, const CArgs& a) { farewell(a, true); });
+  console.add_command("net_restart", "net_restart: Opens a match hosted here again on sv_port.",
                       [&](Con& c, const CArgs&) {
                         std::string said;
                         cl::listen_net_restart(listen, listen.opt.port, said);
@@ -794,7 +793,7 @@ int run_main(int argc, char** argv) {
   // A demo's sounds, voices and lines; the window's own game's (cl_footsteps, s_ambient over both).
   cl::DemoHearing hearing(synth, &picture.ce.sounds, &picture.q2fx);
   cl::ListenHearing heard_here(synth, &picture.ce.sounds, &picture.q2fx);
-  console.add_command("soundlist", "soundlist: the sounds read, each with its length and rate",
+  console.add_command("soundlist", "soundlist: Lists each sound read, its length and rate.",
                       [&](Con& c, const CArgs&) {
                         const cl::DemoSounds* read =
                             bench.active || remote.active ? hearing.sounds() : heard_here.sounds();
@@ -906,14 +905,15 @@ int run_main(int argc, char** argv) {
   // `startdemos <names>` sets the list and starts it with nothing else up; `stopdemo` stops one.
   bool stop_demo = false;
   cl::PitchDrift drift;  // the campaign's pitch drift (controls.hpp)
-  console.add_command("startdemos", "startdemos <demo>...: the recordings the title plays in turn",
+  console.add_command("startdemos",
+                      "startdemos <demo>...: Sets the recordings the title plays in turn.",
                       [&](Con& c, const CArgs& a) {
                         c.cvars().set("menu_attract", a.rest(0), ge::console::Source::local);
                         attract_next = 0;
                         if (!listen.map && !remote.active && !bench.active && next_map.empty())
                           start_attract();
                       });
-  console.add_command("stopdemo", "stopdemo: the recording playing stopped",
+  console.add_command("stopdemo", "stopdemo: Stops the recording playing.",
                       [&](Con&, const CArgs&) { stop_demo = true; });
   cl::add_path_command(console, files);
   const auto end_bench = [&](const std::string& why, double now_s, bool by_player = false) {

@@ -35,7 +35,7 @@ void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
                       const std::function<bool(const std::string& line)>* first) {
   using CArgs = ge::console::Args;
   using Con = ge::console::Console;
-  con.add_command("map", "map <name>: play the map (\"map arena\" is built in)",
+  con.add_command("map", "map <name>: Plays the map. map arena is the built-in arena.",
                   [&](Con& c, const CArgs& a) {
                     if (a.size() < 2)
                       c.print(listen.map ? "map: " + listen.map->name : "map: none");
@@ -47,34 +47,36 @@ void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
   // `map e1m1` with both 0 (as a window starts) plays the game's single player. A line for the
   // server, read when the next map starts (game_folder.hpp's `start_map`).
   for (const char* word : {"deathmatch", "coop"})
-    con.add_command(word,
-                    std::string(word) + " [<value>]: the next map's rules (" + word +
-                        " 0 and coop 0: single player where the game has one)",
-                    [&listen, word](Con& c, const CArgs& a) {
-                      if (a.size() >= 2) {
-                        listen.opt.console.push_back(std::string(word) + " " + a[1]);
-                        return;
-                      }
-                      // Until rules are set the next map is the single player's: 0.
-                      const bool set =
-                          std::string_view(word) == "coop" || client::listen_rules_set(listen.opt);
-                      c.print("\"" + std::string(word) + "\" is \"" +
-                              (set ? client::listen_setting(listen.opt, word, "0") : "0") + "\"");
-                    });
+    con.add_command(
+        word,
+        std::string(word) + " [<value>]: Sets whether the next map is played " +
+            (std::string_view(word) == "coop" ? "in coop" : "as deathmatch") +
+            ". With deathmatch 0 and coop 0 it is single player, where the game has one.",
+        [&listen, word](Con& c, const CArgs& a) {
+          if (a.size() >= 2) {
+            listen.opt.console.push_back(std::string(word) + " " + a[1]);
+            return;
+          }
+          // Until rules are set the next map is the single player's: 0.
+          const bool set = std::string_view(word) == "coop" || client::listen_rules_set(listen.opt);
+          c.print("\"" + std::string(word) + "\" is \"" +
+                  (set ? client::listen_setting(listen.opt, word, "0") : "0") + "\"");
+        });
 
-  con.add_command("sv", "sv <line>: a line for the server's console", [&](Con& c, const CArgs& a) {
-    std::string out;  // the administrator's words first (users, speedjump)
-    if (client::listen_admin(listen, a.rest(0), out)) {
-      for (size_t at = 0; at < out.size();) {
-        const size_t end = std::min(out.find('\n', at), out.size());
-        c.print(out.substr(at, end - at));
-        at = end + 1;
-      }
-      return;
-    }
-    listen.opt.console.push_back(a.rest(0));
-    if (listen.server) listen.rules->console(a.rest(0));
-  });
+  con.add_command("sv", "sv <line>: Sends a line to the server's console.",
+                  [&](Con& c, const CArgs& a) {
+                    std::string out;  // the administrator's words first (users, speedjump)
+                    if (client::listen_admin(listen, a.rest(0), out)) {
+                      for (size_t at = 0; at < out.size();) {
+                        const size_t end = std::min(out.find('\n', at), out.size());
+                        c.print(out.substr(at, end - at));
+                        at = end + 1;
+                      }
+                      return;
+                    }
+                    listen.opt.console.push_back(a.rest(0));
+                    if (listen.server) listen.rules->console(a.rest(0));
+                  });
 
   view.set_chat([&](ge::console::ChatTo to, std::string_view, std::string_view text) {
     using ge::console::ChatTo;
@@ -99,8 +101,8 @@ void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
 
   // A mod's own tint over the view in open air (it stuffs it; a player may type it too).
   con.add_command("v_cshift",
-                  "v_cshift <red> <green> <blue> <strength>: a tint over the view in open air, "
-                  "each 0 to 255; v_cshift 0 0 0 0 clears it",
+                  "v_cshift <red> <green> <blue> <strength>: Tints the view in open air, each part "
+                  "0 to 255. v_cshift 0 0 0 0 clears it.",
                   [&](Con&, const CArgs& a) {
                     for (size_t k = 0; k < 4; k++)
                       listen.cshift[k] = std::clamp(
@@ -117,8 +119,8 @@ void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
   // The vote on a setting (engine/server/vote.hpp): to the server joined, else the window's own.
   for (const char* word : {"vote", "yes", "no"})
     con.add_command(word,
-                    "vote <setting> <value>: ask everyone to change a setting for this map; "
-                    "vote yes, vote no (or yes, no): answer; vote: what is open; vote rules",
+                    "vote <setting> <value>: Asks everyone to change a setting for this map. vote "
+                    "yes and vote no (or yes and no) answer it; alone, it says what is open.",
                     [&](Con&, const CArgs& a) {
                       std::string line = a[0];
                       if (const std::string rest = a.rest(0); !rest.empty()) line += " " + rest;

@@ -66,7 +66,10 @@ int nearest_level(const Cvars& cvars, const PresetTable& table,
 
 // The command `table.name` on `con` (EVERY PRESET above): with a level it applies it from the
 // command's source, without one it answers the level the cvars make. `help` is its help phrase.
-void add_preset_command(Console& con, const PresetTable& table, std::string_view help);
+// `values` what each level does (console/words.hpp's grammar: "0: the classic look; ..."), shown
+// under the help when the command is typed alone and in `help`.
+void add_preset_command(Console& con, const PresetTable& table, std::string_view help,
+                        std::string_view values = {});
 
 // Faults in `table` against `cvars`, one line each naming the row and the next action: a cvar
 // nothing registered, a row without a word for each level, a value the cvar would not keep as

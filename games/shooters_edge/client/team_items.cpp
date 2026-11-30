@@ -133,9 +133,10 @@ void add_item_commands(con::Console& c, TeamItems& items) {
                                                             {"tp_pickup", ItemSetKind::pickup},
                                                             {"tp_point", ItemSetKind::point}};
   const std::string_view helps[] = {
-      "tp_took [+|-]<item> ...: the items a pickup is told of for (f_took and the took codes)",
-      "tp_pickup [+|-]<item> ...: more items a pickup is remembered for, with no f_took",
-      "tp_point [+|-]<item> ...: the items and players you can point at"};
+      "tp_took [+|-]<item> ...: Adds or takes away the items whose pickup tells your team.",
+      "tp_pickup [+|-]<item> ...: Adds or takes away the items a pickup is remembered for, without "
+      "telling the team.",
+      "tp_point [+|-]<item> ...: Adds or takes away the items and players you can point at."};
   for (size_t k = 0; k < 3; ++k) {
     const ItemSetKind kind = kinds[k].second;
     ItemSet* set = kind == ItemSetKind::took     ? &items.took

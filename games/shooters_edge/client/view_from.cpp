@@ -25,8 +25,8 @@ void add_view_from(ge::console::Console& con, ViewFrom& v) {
                               "(y up) and degrees, the place a picture is taken from"},
                    &v.asked);
   con.add_command("viewfrom",
-                  "viewfrom: the place you look from, as an r_viewfrom line (the game and the map "
-                  "after it)",
+                  "viewfrom: Prints the place you look from as an r_viewfrom line, with the game "
+                  "and the map after it.",
                   [&v](ge::console::Console& c, const ge::console::Args&) {
                     c.print(view_from_line(v.last, v.place));
                   });

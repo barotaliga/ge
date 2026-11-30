@@ -18,7 +18,7 @@ namespace ge::net {
 void add_net_commands(console::Console& con, std::function<const Transport*()> socket) {
   using Con = console::Console;
   using Args = console::Args;
-  con.add_command("dns", "dns <name>: the address a host name stands for",
+  con.add_command("dns", "dns <name>: Prints the address a host name stands for.",
                   [](Con& c, const Args& a) {
                     if (a.size() < 2) {
                       c.print("Usage: dns <name>");
@@ -35,7 +35,8 @@ void add_net_commands(console::Console& con, std::function<const Transport*()> s
                       c.print("Couldn't resolve " + a[1] + ": " + why);
                     }
                   });
-  con.add_command("net_stats", "net_stats: what the game's connection has sent and received",
+  con.add_command("net_stats",
+                  "net_stats: Prints what the game's connection has sent and received.",
                   [socket = std::move(socket)](Con& c, const Args&) {
                     const Transport* t = socket ? socket() : nullptr;
                     if (t == nullptr || t->kind == TransportKind::none) {
@@ -51,7 +52,8 @@ void add_net_commands(console::Console& con, std::function<const Transport*()> s
 }
 
 void add_client_showip(console::Console& con, std::function<const Transport*()> socket) {
-  con.add_command("showip", "showip: this machine's addresses and the socket the game plays on",
+  con.add_command("showip",
+                  "showip: Prints this computer's addresses and the port the game plays on.",
                   [socket = std::move(socket)](console::Console& c, const console::Args&) {
                     std::string name, canonical, why;
                     std::vector<HostAddress> addresses;

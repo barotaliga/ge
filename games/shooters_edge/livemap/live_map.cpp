@@ -887,46 +887,50 @@ void add_live_map_cvars(ge::console::Cvars& cvars, LiveMapSettings& s) {
   cvars.bind({.name = "demo_map",
               .fallback = "0",
               .flags = ge::console::kArchive,
-              .help = "the live map of a match watched on TV or in a recording (never on a server "
-                      "joined): M cycles it",
+              .help = "The live map of a match watched on TV or in a recording, never on a server "
+                      "joined. M cycles it.",
               .kind = CvarKind::integer,
               .min = 0,
               .max = 2,
-              .values = "0: off; 1: the whole screen, the HUD under it; 2: in the top right corner "
-                        "of the view"},
+              .values = "0: off (the default); 1: the whole screen, the HUD under it; 2: in the "
+                        "top right corner of the view"},
              &s.mode);
   cvars.bind({.name = "demo_map_scale",
               .fallback = "0.34",
               .flags = ge::console::kArchive,
-              .help = "the corner map's height, a share of the screen's",
+              .help = "How tall the corner live map is.",
               .kind = CvarKind::number,
               .min = 0.1,
-              .max = 0.9},
+              .max = 0.9,
+              .values = "0.1..0.9: that share of the screen's height (0.34 the default)"},
              &s.scale);
   cvars.bind({.name = "demo_map_names",
               .fallback = "1",
               .flags = ge::console::kArchive,
-              .help = "the players' names under them on the whole-screen live map: 1 on, 0 off",
+              .help = "Whether the players' names show under them on the whole-screen live map.",
               .kind = CvarKind::integer,
               .min = 0,
-              .max = 1},
+              .max = 1,
+              .values = "0: off; 1: on (the default)"},
              &s.names);
   cvars.bind({.name = "demo_map_figures",
               .fallback = "2.4",
               .flags = ge::console::kArchive,
-              .help = "the live map's players and items drawn this many times their size",
+              .help = "How large the live map draws the players and items.",
               .kind = CvarKind::number,
               .min = 1,
-              .max = 6},
+              .max = 6,
+              .values = "1..6: that many times their size (2.4 the default)"},
              &s.figures);
   cvars.bind({.name = "demo_map_timers",
               .fallback = "0",
               .flags = ge::console::kArchive,
-              .help = "on the whole-screen live map, a taken armour, weapon or powerup counts "
-                      "down to its return where it lay: 1 on, 0 off",
+              .help = "Whether a taken armour, weapon or power-up counts down to its return where "
+                      "it lay, on the whole-screen live map.",
               .kind = CvarKind::integer,
               .min = 0,
-              .max = 1},
+              .max = 1,
+              .values = "0: off (the default); 1: on"},
              &s.timers);
 }
 

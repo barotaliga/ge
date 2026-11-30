@@ -106,8 +106,8 @@ std::vector<std::string> gpu_watch_report(const GpuWatch& w, size_t passes) {
 
 void add_gpustats(console::Console& con, GpuWatch& w) {
   con.add_command("gpustats",
-                  "gpustats [frames] [all]: what the next frames cost on the GPU (60 by default), "
-                  "the dearest passes first (all: every pass, not the dearest dozen)",
+                  "gpustats [frames] [all]: Prints what the next frames cost on the GPU, the most "
+                  "costly parts first. all lists every part.",
                   [&w](console::Console& c, const console::Args& a) {
                     start_gpu_watch(w, a.size() > 1 ? std::atoi(a[1].c_str()) : 60, false,
                                     a.size() > 2 && a[2] == "all");

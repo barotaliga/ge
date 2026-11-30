@@ -124,8 +124,8 @@ void add_pacing_cvars(console::Console& con, Pacing& p) {
       },
       console::MacroKind::plain, "The frames drawn in the last second.");
   con.add_command("framestats",
-                  "the last frames' pacing in one line (rate, percentiles, jitter, hitches, "
-                  "waits); `framestats clear` starts the record again",
+                  "framestats [clear]: Prints the last frames' pacing in one line: the rate, its "
+                  "spread, the hitches and the waits. clear starts the record again.",
                   [&p](console::Console& c, const console::Args& a) {
                     if (a.size() > 1 && a[1] == "clear") {
                       p.times.clear();
@@ -135,9 +135,9 @@ void add_pacing_cvars(console::Console& con, Pacing& p) {
                     c.print(pacing_text(p));
                   });
   con.add_command("profile",
-                  "the next frames timed part by part (600 unless a count is given): each "
-                  "part's median, 99th percentile and worst, and what made the slowest frames "
-                  "slow; profile stop reports at once",
+                  "profile [count|stop]: Times the next frames part by part, 600 unless you give a "
+                  "count. It reports each part's typical and worst cost and what made the slowest "
+                  "frames slow; stop reports at once.",
                   [&p](console::Console& c, const console::Args& a) {
                     if (a.size() > 1 && a[1] == "stop") {
                       prof::frames_stop(p.profile);

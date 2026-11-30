@@ -67,8 +67,8 @@ void replay(Console& con, const Console::UndoStep& step, bool back) {
 
 void register_undo_commands(Console& con) {
   con.add_command("undo",
-                  "undo: the settings the last line changed put back, each printed; again for "
-                  "the line before",
+                  "undo: Puts back the settings the last line changed, printing each; again for "
+                  "the line before.",
                   [](Console& c, const Args&) {
                     if (c.undo_.empty()) {
                       c.print("Nothing to undo.");
@@ -79,7 +79,7 @@ void register_undo_commands(Console& con) {
                     replay(c, step, true);
                     c.redo_.push_back(std::move(step));
                   });
-  con.add_command("redo", "redo: the settings the last undo put back changed again, each printed",
+  con.add_command("redo", "redo: Changes back the settings the last undo put back, printing each.",
                   [](Console& c, const Args&) {
                     if (c.redo_.empty()) {
                       c.print("Nothing to redo.");

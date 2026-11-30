@@ -354,6 +354,7 @@ void Cvars::define(Cvar& c, const CvarSpec& spec, CvarTarget target) {
   c.fallback = std::string(spec.fallback);
   c.help = std::string(spec.help);
   c.values = std::string(spec.values);
+  c.related = std::string(spec.related);
   c.flags = spec.flags;
   c.kind = spec.kind;
   c.min = spec.min;

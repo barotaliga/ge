@@ -168,6 +168,7 @@ std::vector<ManualEntry> describe(const Console& console, std::string_view progr
   for (const auto& [name, c] : console.commands()) {
     ManualEntry& e = entry(ManualKind::command, name, c.layer);
     e.help = c.help;
+    e.values = c.values;
   }
   for (const auto& [name, target] : console.command_synonyms()) {
     ManualEntry& e = entry(ManualKind::command_synonym, name, "");

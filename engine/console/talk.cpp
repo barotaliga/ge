@@ -25,22 +25,22 @@ void add_talk(Console& c, ConsoleView& view, Talk& talk, const TalkSpec& spec) {
     c.add_command(
         "say", "say <text>: a chat line to everyone",
         [v](Console&, const Args& a) { v->say(ChatTo::all, "", a.rest(0)); }, kStuffable);
-    c.add_command("messagemode", "messagemode: type a chat line to everyone",
+    c.add_command("messagemode", "messagemode: Opens a chat line to everyone.",
                   [v](Console&, const Args&) { v->open_chat(ChatTo::all); });
     if (spec.bind_keys) bind_free(c, "t", "messagemode");
     if (spec.team) {
       c.add_command(
           "say_team", "say_team <text>: a chat line to your team",
           [v](Console&, const Args& a) { v->say(ChatTo::team, "", a.rest(0)); }, kStuffable);
-      c.add_command("messagemode2", "messagemode2: type a chat line to your team",
+      c.add_command("messagemode2", "messagemode2: Opens a chat line to your team.",
                     [v](Console&, const Args&) { v->open_chat(ChatTo::team); });
       if (spec.bind_keys) bind_free(c, "y", "messagemode2");
     }
     if (spec.nearby) {
       c.add_command(
-          "say_near", "say_near <text>: a chat line to the players near you",
+          "say_near", "say_near <text>: Says the words to the players near you.",
           [v](Console&, const Args& a) { v->say(ChatTo::nearby, "", a.rest(0)); }, kStuffable);
-      c.add_command("messagemode3", "messagemode3: type a chat line to the players near you",
+      c.add_command("messagemode3", "messagemode3: Opens a chat line to the players near you.",
                     [v](Console&, const Args&) { v->open_chat(ChatTo::nearby); });
       if (spec.bind_keys) bind_free(c, "u", "messagemode3");
     }
@@ -57,15 +57,17 @@ void add_talk(Console& c, ConsoleView& view, Talk& talk, const TalkSpec& spec) {
     }
   }
   if (spec.voice) {
-    talk.voice_all = &c.add_button("voice", "+voice: talk to everyone while held");
+    talk.voice_all =
+        &c.add_button("voice", "+voice: Talks to everyone over voice chat while held.");
     if (spec.bind_keys) bind_free(c, "v", "+voice");
     if (spec.team) {
-      talk.voice_team = &c.add_button("voice_team", "+voice_team: talk to your team while held");
+      talk.voice_team = &c.add_button(
+          "voice_team", "+voice_team: Talks to your team over voice chat while held.");
       if (spec.bind_keys) bind_free(c, "b", "+voice_team");
     }
     if (spec.nearby) {
-      talk.voice_near =
-          &c.add_button("voice_near", "+voice_near: talk to the players near you while held");
+      talk.voice_near = &c.add_button(
+          "voice_near", "+voice_near: Talks to the players near you over voice chat while held.");
       if (spec.bind_keys) bind_free(c, "n", "+voice_near");
     }
   }

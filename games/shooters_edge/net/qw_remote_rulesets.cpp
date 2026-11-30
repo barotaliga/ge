@@ -40,18 +40,20 @@ bool remote_playing(const Remote& r) {
 void add_remote_rulesets(gc::Console& con, Remote& r) {
   r.rulesets = std::make_unique<gc::Rulesets>(con, [&r] { return remote_playing(r); });
   r.rulesets->set_book(ge::classic::qw_rulesets());
-  con.add_command("f_ruleset", "f_ruleset [check]: what the answers say, or ask everyone now",
-                  [&r](gc::Console& c, const gc::Args& a) {
-                    if (a.size() >= 2 && gc::lower(a[1]) == "check") {
-                      if (!r.active) {
-                        c.print("You are not connected to a server.");
-                        return;
-                      }
-                      remote_command(r, "say f_ruleset");
-                      return;
-                    }
-                    c.print(ge::classic::fair_help());
-                  });
+  con.add_command(
+      "f_ruleset",
+      "f_ruleset [check]: Says what the players' rulesets are, or asks everyone again now.",
+      [&r](gc::Console& c, const gc::Args& a) {
+        if (a.size() >= 2 && gc::lower(a[1]) == "check") {
+          if (!r.active) {
+            c.print("You are not connected to a server.");
+            return;
+          }
+          remote_command(r, "say f_ruleset");
+          return;
+        }
+        c.print(ge::classic::fair_help());
+      });
 }
 
 void remote_rulesets_frame(Remote& r, gc::Console& con) {

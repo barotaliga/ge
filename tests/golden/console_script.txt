@@ -178,15 +178,23 @@ help nothing_like_it
 ---
 [mine.cfg]
   // written by cfg_save: binds, aliases, settings by name, the player's own with seta
-  unbindall
-  bind w "+forward"
-  bind -menu escape "togglemenu"
-  alias go "echo $fov"
-  fov "105"
+  
+  // OTHER SETTINGS - Settings of no section above
+  fov              "105"
   seta sensitivity "4"
+  
+  // BINDS - The keys and what each one does
+  unbindall
+  bind -menu escape "togglemenu"
+  bind w "+forward"
+  
+  // ALIASES - Words that run a line of commands
+  alias go "echo $fov"
+  
+  // COMMANDS - The other commands, in the order written
   setinfo team "red"
 wrote mine.cfg
-fov "105" (default "90", a number 10 to 140, flags A.......)
+"fov" is "105" (default "90")
 nothing is called 'nothing_like_it'
 
 === cfg-load-reads-back
@@ -201,9 +209,13 @@ bindlist
 ---
 [config.cfg]
   // written by cfg_save: binds, aliases, settings by name, the player's own with seta
+  
+  // OTHER SETTINGS - Settings of no section above
+  fov "120"
+  
+  // BINDS - The keys and what each one does
   unbindall
   bind f1 "echo $fov"
-  fov "120"
 wrote config.cfg
 "fov" is "120" (default "90")
 f1 "echo $fov"
@@ -339,13 +351,13 @@ pro 0
 echo pro 0: fov $fov rate "$comp_rate" hud "$pro_hud"
 ---
 pro 1: fov 120 rate 60 hud 1 comp 0
-comp "0" (default "0", text, flags .......*)
-  a meta-cvar: each level sets the others below unless something set them
-  level 0: nothing (each member as under it)
-  level 1: fov 120; comp_rate 30
-  level 2: comp 1; comp_rate 60
-fov "120" (default "90", a number 10 to 140, flags A.......)
-  set by pro 1 (under it: "90")
+"comp" is "0" (default)
+Each level sets the settings below, unless something else set them:
+> 0: nothing
+  1: fov 120; comp_rate 30
+  2: comp 1; comp_rate 60
+"fov" is "120" (default "90")
+Set by pro 1 (without it: "90").
 .......* comp "0" [meta]
 .......* comp_rate "60" [by pro]
 2 cvars

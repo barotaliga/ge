@@ -77,7 +77,8 @@ void add_home_dir(ge::console::Console& con, const std::string& root) {
                        "The folder the game writes in: the games taken in, your settings, "
                        "screenshots, recordings and downloads. Choose it with +set fs_homedir on "
                        "the command line.",
-                   .kind = ge::console::CvarKind::text});
+                   .kind = ge::console::CvarKind::text,
+                   .values = "TEXT: that folder"});
 }
 
 bool inside(const std::string& path, const std::string& root) {
@@ -230,8 +231,8 @@ void add_take_in_commands(ge::console::Console& con, std::string* ask, const std
   using Con = ge::console::Console;
   using CArgs = ge::console::Args;
   con.add_command("import",
-                  "import <folder or disc image>: copy your game into this game's data folder and "
-                  "load it",
+                  "import <folder or disc image>: Copies your game from a folder or a disc image "
+                  "into this game's data folder and loads it.",
                   [ask](Con& c, const CArgs& a) {
                     if (a.size() < 2)
                       c.print("import: give your game's folder, its disc or its disc image");

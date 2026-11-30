@@ -118,8 +118,8 @@ void add_screenshot_cvars(console::Cvars& cvars, ScreenshotSettings& s) {
 void add_screenshot_command(console::Console& console, Screenshots& writer,
                             std::string_view where) {
   console.add_command("screenshot",
-                      "screenshot [name]: the next frame shown written to " + std::string(where) +
-                          " in scr_format, named by the time or by the name given (bound to F12)",
+                      "screenshot [name]: Saves the next frame to " + std::string(where) +
+                          " in scr_format, named by the time or the name you give. Bound to F12.",
                       [&writer](console::Console& c, const console::Args& a) {
                         if (a.size() < 2) {
                           writer.request();
@@ -138,33 +138,34 @@ void add_screenshot_format_commands(console::Console& console, Screenshots& writ
     const char* word;
     const char* format;
     const char* usage;
+    const char* name;  // the format's name in the help
   };
-  static constexpr Kind kKinds[] = {{"screenshotjpg", "jpg", " [name] [quality]"},
-                                    {"screenshotpng", "png", " [name] [compression]"},
-                                    {"screenshottga", "tga", " [name]"}};
+  static constexpr Kind kKinds[] = {{"screenshotjpg", "jpg", " [name] [quality]", "a JPEG"},
+                                    {"screenshotpng", "png", " [name] [compression]", "a PNG"},
+                                    {"screenshottga", "tga", " [name]", "a TGA"}};
   for (const Kind& k : kKinds) {
-    console.add_command(
-        k.word, std::string(k.word) + k.usage + ": the next frame shown written as " + k.format,
-        [&writer, k](console::Console& c, const console::Args& a) {
-          const size_t most = std::string_view(k.format) == "tga" ? 2 : 3;
-          if (a.size() > most) {
-            c.print(std::string("Usage: ") + k.word + k.usage);
-            return;
-          }
-          int quality = 0;
-          if (a.size() > 2 && std::string_view(k.format) == "jpg")
-            quality = std::atoi(a[2].c_str());
-          if (a.size() < 2) {
-            writer.request();
-          } else {
-            std::string why;
-            if (!writer.request(a[1], &why)) {
-              c.print(why);
-              return;
-            }
-          }
-          writer.request_format(k.format, quality);
-        });
+    console.add_command(k.word,
+                        std::string(k.word) + k.usage + ": Saves the next frame as " + k.name + ".",
+                        [&writer, k](console::Console& c, const console::Args& a) {
+                          const size_t most = std::string_view(k.format) == "tga" ? 2 : 3;
+                          if (a.size() > most) {
+                            c.print(std::string("Usage: ") + k.word + k.usage);
+                            return;
+                          }
+                          int quality = 0;
+                          if (a.size() > 2 && std::string_view(k.format) == "jpg")
+                            quality = std::atoi(a[2].c_str());
+                          if (a.size() < 2) {
+                            writer.request();
+                          } else {
+                            std::string why;
+                            if (!writer.request(a[1], &why)) {
+                              c.print(why);
+                              return;
+                            }
+                          }
+                          writer.request_format(k.format, quality);
+                        });
   }
 }
 

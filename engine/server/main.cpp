@@ -596,8 +596,8 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   std::vector<std::string> asked;
   con.add_command(
       "mod",
-      "mod NAME[,NAME]: switch the mods, lowest first (mod - for the base game alone); the match "
-      "restarts under their settings",
+      "mod NAME[,NAME]: Switches the mods, the lowest first; mod - plays the base game alone. The "
+      "match restarts under their settings.",
       [&](console::Console& cn, const console::Args& a) {
         if (a.size() < 2) {
           cn.print(cfg.mods.empty() ? "mods: none, the base game alone"
@@ -621,8 +621,8 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   HandRecording hand;
   con.add_command(
       "serverrecord",
-      "serverrecord NAME: record the match from now, every player's part, to NAME.ged in the "
-      "recordings folder (sv_demo_dir, demos/ in the game's folder); serverstop ends it",
+      "serverrecord NAME: Records the match from now, every player's part, to a file in the "
+      "recordings folder. serverstop ends it.",
       [&](console::Console& cn, const console::Args& a) {
         std::string said;
         const DemoFolder folder = demo_folder(s.config);
@@ -644,7 +644,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
         }
         cn.print(said);
       });
-  con.add_command("serverstop", "serverstop: end the recording serverrecord began",
+  con.add_command("serverstop", "serverstop: Ends the recording serverrecord began.",
                   [&](console::Console& cn, const console::Args&) {
                     std::string said;
                     hand_record_stop(hand, s, said);

@@ -354,7 +354,8 @@ void add_match_cvars(con::Console& c) {
                  .fallback = "0",
                  .flags = con::kArchive,
                  .help = "Whether matches you only watch are recorded on their own too.",
-                 .kind = con::CvarKind::boolean});
+                 .kind = con::CvarKind::boolean,
+                 .values = "0: not recorded (the default); 1: recorded"});
   c.cvars().add({.name = "match_auto_logconsole",
                  .fallback = "1",
                  .flags = con::kArchive,

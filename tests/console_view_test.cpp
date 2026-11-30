@@ -765,3 +765,32 @@ TEST(the_typed_lines_are_kept_across_runs) {
   }
   std::filesystem::remove_all(dir);
 }
+
+TEST(con_describe_says_how_much_a_name_typed_alone_answers) {
+  Console c;
+  ConsoleView v(c);
+  c.cvars().add({.name = "r_thing",
+                 .fallback = "1",
+                 .help = "A thing drawn.",
+                 .kind = CvarKind::boolean,
+                 .values = "0: not drawn; 1: drawn (the default)",
+                 .related = "r_other"});
+  const auto said = [&c, &v](const std::string& line) {  // what the console shows for it
+    const size_t from = v.lines().size();
+    c.execute(line);
+    std::vector<std::string> out;
+    for (size_t i = from; i < v.lines().size(); ++i) out.push_back(v.lines()[i].text);
+    return out;
+  };
+  const auto answer = [&](const char* detail) {
+    c.execute(std::string("con_describe ") + detail);
+    return said("r_thing");
+  };
+  CHECK((answer("0") == std::vector<std::string>{"\"r_thing\" is \"1\" (default)"}));
+  CHECK((answer("1") ==
+         std::vector<std::string>{"\"r_thing\" is \"1\" (default)", "", "A thing drawn."}));
+  CHECK(answer("2").back() == "Related: r_other");
+  c.execute("con_describe 0");
+  const std::vector<std::string> help = said("help r_thing");  // everything, whatever it is set to
+  CHECK(help.size() > 4 && help.back() == "Related: r_other");
+}

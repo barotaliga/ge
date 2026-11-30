@@ -425,7 +425,7 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
 }
 
 void add_q2_download_command(ge::console::Console& con, Remote& r) {
-  con.add_command("download", "download <file>: a file asked of the server you are on",
+  con.add_command("download", "download <file>: Asks the server you are on for a file.",
                   [&r](ge::console::Console& c, const ge::console::Args& a) {
                     if (!r.active || r.watch || !r.q2 || r.q2->stage != ClientStage::active) {
                       c.print("Must be connected to a server.");
@@ -448,7 +448,7 @@ void add_q2_download_command(ge::console::Console& con, Remote& r) {
 void add_q2_skins_command(ge::console::Console& con, Remote& r) {
   // Every game's (QuakeWorld's and Quake II's word alike): the level read again, so every figure
   // and skin fetched since is drawn; each player's look listed as it is now.
-  con.add_command("skins", "skins: every player's model and skin read again",
+  con.add_command("skins", "skins: Reads every player's model and skin again.",
                   [&r](ge::console::Console& c, const ge::console::Args&) {
                     const client::DemoState& st = r.demo.state;
                     if (!r.active || r.watch || st.map.empty()) {

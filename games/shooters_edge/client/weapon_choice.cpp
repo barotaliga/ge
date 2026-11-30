@@ -115,8 +115,8 @@ void add_choice_cvars(con::Console& c, WeaponChoice& w) {
                     "chosen, then the shotgun and the axe"},
          &w.forget);
   c.add_command("weapon",
-                "weapon <n> [n ...]: the first weapon of the list you can fire (10 the next up, "
-                "12 the next down)",
+                "weapon <n> [n ...]: Switches to the first weapon of the list you can fire; 10 is "
+                "the next up, 12 the next down.",
                 [&w](con::Console& k, const con::Args& a) {
                   if (!set_list(w, a))
                     k.print("weapon: weapon <1..8> [more ...], the best first");

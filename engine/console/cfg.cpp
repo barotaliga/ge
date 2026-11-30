@@ -244,6 +244,38 @@ std::string describe(const Console& c, std::string_view name) {
   return "nothing is called '" + n + "'" + (near.empty() ? "" : "; did you mean '" + near + "'?");
 }
 
+std::vector<std::string> setting_answer(const Console& c, const Cvar& v, int detail) {
+  std::vector<std::string> out = cvar_answer(v, {}, detail);
+  if (detail < kAnswerFull) return out;
+  if (!v.implied_by.empty()) {
+    const Cvar* m = c.cvars().find(v.implied_by);
+    out.push_back("Set by " + v.implied_by + " " + (m ? m->value : "") + " (without it: \"" +
+                  v.below + "\").");
+  }
+  if (const Meta* m = c.cvars().meta(v.name)) {
+    out.push_back("Each level sets the settings below, unless something else set them:");
+    for (const MetaLevel& l : m->levels) {
+      std::string sets;
+      for (const MetaSet& e : l.sets)
+        sets.append(sets.empty() ? "" : "; ").append(e.name + " " + e.value);
+      out.push_back(std::string(l.value == v.value ? "> " : "  ") + l.value + ": " +
+                    (sets.empty() ? "nothing" : sets));
+    }
+  }
+  return out;
+}
+
+std::vector<std::string> help_answer(const Console& c, std::string_view name) {
+  const std::string n = lower(name);
+  if (const Cvar* v = c.cvars().find(n)) return setting_answer(c, *v);
+  std::string command = n;
+  for (const auto& [syn, target] : c.command_synonyms())
+    if (syn == n) command = target;
+  if (const auto it = c.commands().find(command); it != c.commands().end())
+    return command_answer(it->first, it->second.help, it->second.values, {}, it->second.related);
+  return {describe(c, n)};
+}
+
 std::string dump_text(const Console& c) {
   std::string out =
       "// every setting a player may change, at its default. Copy the lines you want into\n"

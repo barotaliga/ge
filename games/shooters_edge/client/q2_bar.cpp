@@ -373,12 +373,13 @@ void add_q2_bar_commands(ge::console::Console& con, Q2Bar& bar) {
     bar.asked.push_back(a.words);
     bar.asked_by = &c;
   };
-  con.add_command("dumpclients", "dumpclients: each player's slot and name", ask);
+  con.add_command("dumpclients", "dumpclients: Lists each player's slot and name.", ask);
   for (const char* word : {"dumpstatusbar", "dumplayout"})
     con.add_command(word,
-                    std::string(word) + " <file>: the " +
-                        (std::string_view(word) == "dumplayout" ? "layout up" : "status bar") +
-                        "'s program written to layouts/<file>.txt",
+                    std::string(word) + " <file>: Writes the " +
+                        (std::string_view(word) == "dumplayout" ? "program of the layout on screen"
+                                                                : "status bar's program") +
+                        " to layouts/<file>.txt.",
                     [ask](ge::console::Console& c, const ge::console::Args& a) {
                       if (a.size() != 2) {
                         c.print("Usage: " + a[0] + " <filename>");
@@ -386,10 +387,11 @@ void add_q2_bar_commands(ge::console::Console& con, Q2Bar& bar) {
                       }
                       ask(c, a);
                     });
-  con.add_command("aashot",
-                  "aashot [name]: the status bar and the scores as text, to scoreshots/<name>.txt",
+  con.add_command(
+      "aashot",
+      "aashot [name]: Writes the status bar and the scores as text to scoreshots/<name>.txt.", ask);
+  con.add_command("aadump", "aadump: Prints the status bar and the scores as text in the console.",
                   ask);
-  con.add_command("aadump", "aadump: the status bar and the scores as text, in the console", ask);
   const auto items = [&bar] {
     std::vector<std::string> out;
     for (const std::string& name : bar.item_names)
