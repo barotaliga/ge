@@ -835,6 +835,36 @@ TEST(showpackets_showdrop_and_cl_solid_players_are_the_classic_layer_s) {
   r.trace.print("a line");  // printed on the console
 }
 
+// Leaving the server joined (`disconnect`, or `reconnect` to watch it instead) ends the player's
+// own recording with its line, never silently: `stop` after it would say there was none.
+TEST(leaving_the_server_joined_ends_the_recording_with_its_line) {
+  namespace fs = std::filesystem;
+  const fs::path dir = fs::temp_directory_path() / "ge_remote_record_leave_test";
+  fs::remove_all(dir);
+  for (const char* leave : {"disconnect", "reconnect"}) {
+    Rig rig;
+    CHECK(rig.start());
+    ge::console::Console con{false};
+    cn::Remote& r = rig.remote;
+    cn::add_remote_commands(con, r);
+    CHECK(rig.join());
+    for (int f = 0; f < 30; f++) rig.frame();
+    std::string error;
+    const fs::path file = dir / (std::string(leave) + ".qwd");
+    CHECK_MSG(cn::remote_record_open(r, file, error), error);
+    for (int f = 0; f < 30; f++) rig.frame();
+    con.run_now(leave);
+    bool said = false;
+    for (const std::string& line : con.output()) said = said || line.rfind("Recorded ", 0) == 0;
+    CHECK_MSG(said, leave);
+    CHECK(r.file.path.empty());
+    CHECK(fs::file_size(file) > 1000);
+    if (r.active) cn::remote_disconnect(r);
+  }
+  std::error_code ec;
+  fs::remove_all(dir, ec);
+}
+
 TEST(record_while_joined_keeps_the_level_from_its_start_and_a_match_records_itself) {
   namespace fs = std::filesystem;
   const fs::path dir = fs::temp_directory_path() / "ge_remote_record_test";

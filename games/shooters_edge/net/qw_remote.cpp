@@ -1407,7 +1407,14 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
       return con.cvars().synonym_value(*s);
     return std::string();
   };
-  const auto join = [&r](Con& c, const std::string& address) {
+  // The player's own `record` of the server joined ends when the window leaves it (a disconnect,
+  // a reconnect to watch instead, another server): closed here with its line, never silently.
+  const auto own_recording_ends = [&r](Con& c) {
+    if (r.file.path.empty() || r.match.recording) return;
+    c.print(remote_record_close(r, c, static_cast<double>(r.now_us) * 1e-6 + r.owed_s));
+  };
+  const auto join = [&r, own_recording_ends](Con& c, const std::string& address) {
+    own_recording_ends(c);
     ClientConfig cfg;
     const auto cvar = [&c](const char* name, const std::string& fallback) {
       const ge::console::Cvar* v = c.cvars().find(name);
@@ -1687,11 +1694,12 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                   });
   con.set_command_related("reconnect", "connect disconnect rerecord");
   con.add_command("disconnect", "disconnect: Leaves the server and goes back to your own game.",
-                  [&r](Con& c, const Args&) {
+                  [&r, own_recording_ends](Con& c, const Args&) {
                     if (!r.active) {
                       c.print("disconnect: not connected");
                       return;
                     }
+                    own_recording_ends(c);
                     remote_disconnect(r);
                     c.print("disconnected from " + r.server_name);
                   });
