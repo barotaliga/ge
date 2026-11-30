@@ -459,8 +459,12 @@ struct DemoSeries {
   std::string cut;  // "": whole; else where its last entry was cut or damaged
 };
 
+struct ClientModule;
+
 struct Demo {
   std::vector<uint8_t> bytes;
+  // The game module whose format this recording is (client_module.hpp); null: Quake's own.
+  const ClientModule* module = nullptr;
   // Opened from a demo series: the series and the entry these bytes are (null: a lone recording).
   std::shared_ptr<const DemoSeries> series;
   size_t series_at = 0;
@@ -631,18 +635,6 @@ bool read_client_messages(Demo& d, DemoMsg& m, std::string& error);
 // The multiview format: whether `bytes` opens as one, and its next frame.
 bool is_multiview(std::span<const uint8_t> bytes);
 DemoRead next_multiview(Demo& d, std::string& error);
-// Quake II format (q2_demo_dm2.cpp): whether `bytes` opens as one (its first block's length and
-// the server data's protocol; the rest may still be on its way), and its next frame.
-bool is_q2_demo(std::span<const uint8_t> bytes);
-DemoRead next_q2(Demo& d, std::string& error);
-// `d` set up to read Quake II format from blocks appended to `d.bytes` as they come (a live
-// connection's payloads); open_demo does the same for a file.
-void q2_stream_begin(Demo& d);
-// The end of the one protocol 34 message at `at` in `b` (its id first), found by reading it into
-// `scratch` (a stream begun with q2_stream_begin, never shown): what Quake II's later protocols
-// copy as they are (q2/net/q2_proto_in.hpp). False with the reason.
-bool q2_message_end(Demo& scratch, std::span<const uint8_t> b, size_t at, size_t& end,
-                    std::string& error);
 // What reading into a scratch stream left that would otherwise pile up (effects, prints, sounds).
 void q2_scratch_clear(Demo& d);
 inline constexpr size_t kQ2StuffedKept = 256;

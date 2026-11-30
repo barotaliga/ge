@@ -29,7 +29,9 @@
 #include <vector>
 
 #include "classic/protocol/directions.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/q2/client/q2_flash_fx.hpp"
 #include "shooters_edge/q2/client/q2_temp_fx.hpp"
 #include "shooters_edge/q2/server/q2_wire.hpp"
@@ -1339,7 +1341,10 @@ int32_t i32_at(std::span<const uint8_t> b, size_t at) {
 
 }  // namespace
 
+extern const ClientModule q2_client_module;
+
 void q2_stream_begin(Demo& d) {
+  d.module = &q2_client_module;
   d.state.format = DemoFormat::q2;
   d.state.protocol = 34;
   d.ring.resize(16);

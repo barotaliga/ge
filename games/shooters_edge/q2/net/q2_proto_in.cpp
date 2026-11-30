@@ -5,6 +5,7 @@
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q2_proto_in_test.cpp
 #include "shooters_edge/q2/net/q2_proto_in.hpp"
+#include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 
 #include <algorithm>
 #include <cstring>

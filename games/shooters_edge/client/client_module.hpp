@@ -6,6 +6,9 @@
 //
 // - **A gun's flash** (`flash_ejection`): the spent cases a flash value throws, for the game whose
 //   effects carry flash values (shells.hpp). A null entry: the game has none.
+// - **Its recordings** (demo.hpp's open_demo and next_frame): a container of its own unwrapped to
+//   the one view the reader plays, a recording of its format begun, its next frame, and the
+//   player a multiview recording follows.
 //
 // Rows grow as the shared client's questions move onto the table (docs/goals/M60.md, slice (b)).
 //
@@ -15,17 +18,31 @@
 // ge:test tests/shooters_edge_game_module_test.cpp
 #pragma once
 
+#include <cstdint>
 #include <span>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace shooters_edge::client {
 
 struct Ejection;
+struct Demo;
+enum class DemoRead : uint8_t;
 
 struct ClientModule {
   const char* id;  // "q2": the game module's id (server/game_module.hpp)
   // The cases a gun's flash value throws (`monster`: a monster's flash), null for none.
   const Ejection* (*flash_ejection)(int value, bool monster) = nullptr;
+  // A container of the game's own in `bytes` replaced by the one view the reader plays (the
+  // container kept in `out.multiview_source`): 1 done, 0 not its container, -1 refused (`error`).
+  int (*demo_unwrap)(std::vector<uint8_t>& bytes, Demo& out, std::string& error) = nullptr;
+  // `out` begun as a recording of the game's format when `bytes` is one; false: it is not.
+  bool (*demo_begin)(std::span<const uint8_t> bytes, Demo& out) = nullptr;
+  // The next frame of a recording `demo_begin` began.
+  DemoRead (*demo_next)(Demo& d, std::string& error) = nullptr;
+  // A multiview recording's view moved to the player in `slot`; false with the reason.
+  bool (*demo_follow)(Demo& d, int slot, std::string& error) = nullptr;
 };
 
 // The rows SE_GAMES built (written at configure time from client_modules.cpp.in).
