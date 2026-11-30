@@ -46,6 +46,7 @@ TEST(a_server_that_is_its_own_master_has_its_host_key_at_once) {
       gs::server_accounts_open(a, c, fresh_dir("ge_server_accounts_own"), now_us, said, error),
       error);
   CHECK(c.join_key != nullptr && c.join_key->ready);
+  if (c.join_key == nullptr) return;
   uint64_t id = 0;
   gn::Key key{};
   ga::service_host_key(a.host.svc, ga::service_key(a.host.svc), id, key);
@@ -72,6 +73,7 @@ TEST(a_server_asks_its_master_elsewhere_for_its_host_key) {
       gs::server_accounts_open(a, c, fresh_dir("ge_server_accounts_linked"), now_us, said, error),
       error);
   CHECK(c.join_key != nullptr && !c.join_key->ready);
+  if (c.join_key == nullptr) return;
   for (int i = 0; i < 400 && !c.join_key->ready; i++) {
     g_now += 5000;
     gs::server_accounts_update(a, g_now);
