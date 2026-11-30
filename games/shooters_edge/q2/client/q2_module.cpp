@@ -23,6 +23,7 @@
 #include "shooters_edge/q2/client/q2_held.hpp"
 #include "shooters_edge/q2/client/q2_listen.hpp"
 #include "shooters_edge/q2/client/q2_look.hpp"
+#include "shooters_edge/q2/client/q2_record.hpp"
 #include "shooters_edge/q2/client/q2_session.hpp"
 #include "shooters_edge/q2/client/q2_shells.hpp"
 #include "shooters_edge/q2/client/q2_view.hpp"
@@ -116,6 +117,9 @@ const ClientModule q2_client_module{
     .make_screen = &make_q2_screen,
     .joined_status = &joined_status,
     .add_cvars = &add_q2_cvars,
+    .listen_recording = &q2_listen_recording,
+    .recording_extension = "dm2",
+    .joined_record = &q2_joined_record,
     .party = true,
 };
 

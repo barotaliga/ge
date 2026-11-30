@@ -274,11 +274,11 @@ std::string match_name(const MatchFacts& f, const MatchWords& w,
 }
 
 std::string free_match_file(const std::filesystem::path& folder, const std::string& name,
-                            std::initializer_list<const char*> exts) {
+                            const std::vector<std::string>& exts) {
   for (int n = 0; n < 1000; n++) {
     const std::string stem = name + "_" + two(n, 3);
     bool free = true;
-    for (const char* ext : exts) {
+    for (const std::string& ext : exts) {
       std::error_code ec;
       if (std::filesystem::exists(folder / (stem + "." + ext), ec)) free = false;
     }

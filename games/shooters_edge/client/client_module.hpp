@@ -29,6 +29,7 @@
 #include <string_view>
 #include <vector>
 
+#include "shooter/places.hpp"
 #include "shooter/vec.hpp"
 
 namespace ge::brush {
@@ -37,6 +38,7 @@ struct Map;
 
 namespace ge::console {
 class Console;
+struct Args;
 }  // namespace ge::console
 
 namespace ge::viewmodel {
@@ -74,6 +76,9 @@ struct Missile;
 struct Listen;
 struct Effect;
 enum class DemoRead : uint8_t;
+
+class GameRecording;
+struct JoinedRecord;
 
 struct ClientModule {
   const char* id;  // "q2": the game module's id (server/game_module.hpp)
@@ -136,12 +141,24 @@ struct ClientModule {
   // ITS SETTINGS (cvar_layers.cpp's add_game_cvars): its own layer on the console while it is the
   // game loaded, over the session's values and the window's structs.
   void (*add_cvars)(ge::console::Console& c, GameCvarValues& v, const GameBindings& b) = nullptr;
+  // ITS RECORDINGS (listen_record.cpp): the listen game's own recording when its rules play `l`
+  // (the map's place names `places` in its signon), begun now; null under other rules. A joined
+  // server's recording's extension ("dm2") and its own words for `record` there.
+  std::unique_ptr<GameRecording> (*listen_recording)(const Listen& l,
+                                                     const ge::shooter::Locs* places) = nullptr;
+  const char* recording_extension = nullptr;
+  void (*joined_record)(ge::console::Console& c, const ge::console::Args& a,
+                        JoinedRecord& j) = nullptr;
   // Its rules seat companions of their own (`addbot` in a single-player or coop game).
   bool party = false;
 };
 
 // The first module's map_version line for these (""; none says the map differs).
 std::string map_version(std::string_view stated, std::span<const uint8_t> file, bool server);
+
+// `exts` with every module's recording extension after them: the names a match's file may not
+// take (match_name.hpp's free_match_file).
+std::vector<std::string> recording_extensions(std::vector<std::string> exts);
 
 // The rows SE_GAMES built (written at configure time from client_modules.cpp.in).
 std::span<const ClientModule* const> client_modules();

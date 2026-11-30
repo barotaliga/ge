@@ -33,7 +33,6 @@
 
 #include <filesystem>
 #include <functional>
-#include <initializer_list>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -77,7 +76,7 @@ std::string match_name(const MatchFacts& f, const MatchWords& w,
 // `<name>_NNN` with the first number free in `folder` for every one of `exts` ("" when all 1000
 // are taken).
 std::string free_match_file(const std::filesystem::path& folder, const std::string& name,
-                            std::initializer_list<const char*> exts);
+                            const std::vector<std::string>& exts);
 
 // The patterns (`match_format_*`), the words (`match_name_*`) and the automatic recording's
 // settings (`match_auto_record`, `match_auto_minlength`, `match_auto_spectating`), in the classic

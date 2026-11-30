@@ -1380,10 +1380,10 @@ TEST(a_q2_coop_game_records_every_player_s_view) {
     }
   };
   play(20);
-  CHECK(r.q2 != nullptr && r.q2_multiview == nullptr);
+  CHECK(r.game != nullptr && !r.game->everyone());  // the player's view alone
   CHECK(cl::listen_lobby(l, "addbot expert"));
   play(300);
-  CHECK(r.q2 == nullptr && r.q2_multiview != nullptr);
+  CHECK(r.game != nullptr && r.game->everyone());  // every player's view
   const std::string path = r.path;
   con.print(cl::record_close(r));
   CHECK_MSG(con.output().back().find("2 levels,") != std::string::npos, con.output().back());

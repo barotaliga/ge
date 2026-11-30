@@ -17,31 +17,13 @@
 #include <system_error>
 
 #include "replay/series.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/match_name.hpp"
-#include "shooters_edge/q2/server/q2_mvd2.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::client {
 
 namespace fs = std::filesystem;
-
-// `n` bytes as Quake II says a recording's size: decimal units, a tenth below ten of them.
-std::string q2_demo_size(int64_t n) {
-  char text[32];
-  if (n >= 1000000000)
-    std::snprintf(text, sizeof text, "%.1f GB", static_cast<double>(n) / 1e9);
-  else if (n >= 10000000)
-    std::snprintf(text, sizeof text, "%lld MB", static_cast<long long>(n / 1000000));
-  else if (n >= 1000000)
-    std::snprintf(text, sizeof text, "%.1f MB", static_cast<double>(n) / 1e6);
-  else if (n >= 1000)
-    std::snprintf(text, sizeof text, "%lld kB", static_cast<long long>(n / 1000));
-  else
-    std::snprintf(text, sizeof text, n == 1 ? "%lld byte" : "%lld bytes",
-                  static_cast<long long>(n));
-  return text;
-}
 
 namespace {
 
@@ -359,56 +341,20 @@ void take_ready(ListenRecorder& r) {
   r.ready.clear();
 }
 
-// Whether Quake II's game `l` has company: coop on, or a companion (a bot) seated.
-bool company(const Listen& l) {
-  const ge::console::Cvar* coop = l.server->cvars.find("coop");
-  if (coop != nullptr && coop->on()) return true;
-  for (const auto& c : l.server->clients)
-    if (c.active && c.bot) return true;
-  return false;
-}
-
-// Who Quake II's multiview recording of `l` holds: every player, the companions with them (they
-// are bots, which a server's own recorder leaves out by default), each from his own move.
-sv::Mvd2Capture capture(const Listen& l) {
-  sv::Mvd2Capture cap;
-  cap.flags = 4;
-  if (sv::Q2Server* sq = sv::q2_of(*l.rules))
-    for (int i = 0; i < sh::kMaxClients; i++) cap.moves[i] = &sq->players[i].move;
-  return cap;
-}
-
 // A level's recording begun on the map `l` plays now.
 void level_begin(ListenRecorder& r, const Listen& l) {
   r.level.clear();
   r.level_map = l.map ? l.map->name : std::string("map");
   r.frames = 0;
   r.level_info.clear();
-  if (l.rules && sv::q2_of(*l.rules) != nullptr) {
-    r.level_info = l.server->serverinfo;
-    // Quake II's own recording from the player's view (slot 0), packed at the level's end.
-    sv::Q2WireOptions opt;
-    opt.server_count = static_cast<int32_t>(l.maps_started) + 1;
-    if (l.map) opt.map_checksum = sv::q2_map_checksum(l.map->file);
-    if (l.map && l.map->spec.brushes) sv::q2_sky(*l.map->spec.brushes, opt);
-    if (r.places != nullptr) opt.stuffed = ge::classic::recorded_loc_lines(*r.places);
-    if (company(l)) {  // every player's view, the companions' too
-      auto m = std::make_unique<ListenQ2Multiview>();
-      m->opt = opt;
-      sv::Mvd2Level level;
-      sv::q2_mvd2_level(*l.server, opt, capture(l), m->live, level);
-      sv::mvd2_write_magic(m->bytes);
-      sv::mvd2_write_level(m->bytes, level);
-      m->last = std::move(level.base);
-      if (const sv::Q2Server* sq = sv::q2_of(*l.rules)) m->at = sq->frame_number;
-      r.q2_multiview = std::move(m);
+  for (const ClientModule* m : client_modules()) {
+    if (m->listen_recording == nullptr) continue;
+    r.game = m->listen_recording(l, r.places);
+    if (r.game) {
+      r.level_info = l.server->serverinfo;
       r.on = true;
       return;
     }
-    r.q2 = std::make_unique<sv::Q2Recorder>();
-    sv::q2_record_start(*r.q2, *l.server, 0, opt);
-    r.on = true;
-    return;
   }
   record_listen_begin(r, l, 0);
   take_ready(r);
@@ -419,17 +365,9 @@ void level_begin(ListenRecorder& r, const Listen& l) {
 std::string level_end(ListenRecorder& r) {
   std::vector<uint8_t> plain;
   int64_t frames = r.frames;
-  if (r.q2_multiview) {
-    sv::mvd2_write_end(r.q2_multiview->bytes);
-    plain = std::move(r.q2_multiview->bytes);
-    frames = r.q2_multiview->frames;
-    r.q2_multiview.reset();
-    r.on = false;
-  } else if (r.q2) {
-    sv::q2_record_stop(*r.q2);
-    plain = std::move(r.q2->bytes);
-    frames = r.q2->frames;
-    r.q2.reset();
+  if (r.game) {
+    r.game->end(plain, frames);
+    r.game.reset();
     r.on = false;
   } else {
     record_listen_end(r);
@@ -542,27 +480,11 @@ void record_tick(ListenRecorder& r, const Listen& l, int frames, ge::console::Co
     return;
   }
   if (frames <= 0) return;
-  if (r.q2_multiview) {
-    ListenQ2Multiview& m = *r.q2_multiview;
-    const sv::Q2Server* sq = l.rules ? sv::q2_of(*l.rules) : nullptr;
-    if (sq == nullptr || sq->frame_number == m.at) return;
-    sv::Mvd2Frame now;
-    sv::q2_mvd2_frame(*l.server, m.opt, capture(l), m.live, now);
-    sv::mvd2_write_frame(m.bytes, m.last, now);
-    m.last = std::move(now);
-    m.at = sq->frame_number;
-    m.frames++;
-    return;
-  }
-  if (r.q2 && company(l)) {  // a companion came in: the level goes on as a multiview recording
-    if (const std::string kept = level_end(r); !kept.empty()) console.print(kept);
-    level_begin(r, l);
-    return;
-  }
-  if (r.q2) {
-    if (sv::Q2Server* sq = l.rules ? sv::q2_of(*l.rules) : nullptr)
-      sv::q2_record_frame(*r.q2, *l.server, static_cast<int32_t>(sq->frame_number),
-                          &sq->players[0].move);
+  if (r.game) {
+    if (!r.game->frame(l)) {  // its level's entry ends here and the next begins
+      if (const std::string kept = level_end(r); !kept.empty()) console.print(kept);
+      level_begin(r, l);
+    }
     return;
   }
   record_listen_frame(r, l);
@@ -581,55 +503,6 @@ bool record_name_fits(const std::string& name) {
 }
 
 bool joined_now(const JoinedRecord* j) { return j != nullptr && j->joined && j->joined(); }
-
-// Quake II's `record [-z] [-e] [-s] <name>` on a joined server, in its own words: the name gets
-// `.dm2` (and `.gz` with -z, the file then written through gzip); a recording already going is
-// left as it is. -e and -s set the original's frame buffer; ours copies the server's messages
-// whole, so they change nothing.
-void q2_record(ge::console::Console& c, const ge::console::Args& a, JoinedRecord& j) {
-  bool gzip = false;
-  std::string name;
-  for (size_t i = 1; i < a.size(); i++) {
-    const std::string& w = a[i];
-    if (w == "-h" || w == "--help") {
-      c.print(
-          "Usage: record [-h] [-z] [-e] [-s] <filename>\nBegin client demo recording.\n"
-          "-h | --help: display this message\n-z | --compress: compress demo with gzip\n"
-          "-e | --extended: use extended packet size\n-s | --standard: use standard packet "
-          "size");
-      return;
-    }
-    if (w == "-z" || w == "--compress") {
-      gzip = true;
-    } else if (w == "-e" || w == "--extended" || w == "-s" || w == "--standard") {
-    } else if (w.size() > 1 && w[0] == '-') {
-      c.print("Unknown option: " + w + ".\nTry record --help for more information.");
-      return;
-    } else {
-      name = w;
-    }
-  }
-  if (const std::string now = j.path(); !now.empty()) {
-    c.print("Already recording (" + q2_demo_size(j.bytes ? j.bytes() : 0) + ").");
-    return;
-  }
-  if (name.empty()) {
-    c.print("Missing filename argument.\nTry record --help for more information.");
-    return;
-  }
-  for (char& ch : name)  // what a file's name may not hold becomes an underscore
-    if (ch == '/' || ch == '\\' || ch == ':' || ch == '*' || ch == '?' || ch == '"' || ch == '<' ||
-        ch == '>' || ch == '|' || static_cast<unsigned char>(ch) < 32)
-      ch = '_';
-  if (name.size() < 4 || name.compare(name.size() - 4, 4, ".dm2") != 0) name += ".dm2";
-  if (gzip) name += ".gz";
-  const std::filesystem::path file = std::filesystem::path(j.folder()) / name;
-  std::string error;
-  if (!j.open(file, error))
-    c.print("Couldn't open " + name + ": " + error);
-  else
-    c.print("Recording client demo to " + file.string() + ".");
-}
 
 }  // namespace
 
@@ -654,10 +527,12 @@ void add_record_commands(ge::console::Console& console, ListenRecorder& r, const
             c.print("Not recording. Type record and a name to start (record match1).");
           return;
         }
-        if (on_server && joined->extension() == "dm2" && !joined->automatic()) {
-          q2_record(c, a, *joined);
-          return;
-        }
+        if (on_server && !joined->automatic())
+          for (const ClientModule* m : client_modules())
+            if (m->joined_record != nullptr && m->recording_extension == joined->extension()) {
+              m->joined_record(c, a, *joined);  // the game's own words
+              return;
+            }
         if (!on_server) {
           std::string error;
           if (!record_open(r, listen, files, a[1], s, error))
@@ -733,7 +608,8 @@ void add_record_commands(ge::console::Console& console, ListenRecorder& r, const
             a.size() == 2 ? clean_match_text(a[1], true) : joined->match_name();
         const std::filesystem::path folder = joined->folder();
         const std::string ext = joined->extension();
-        const std::string stem = free_match_file(folder, name, {"qwd", "qwz", "mvd", "dm2"});
+        const std::string stem =
+            free_match_file(folder, name, recording_extensions({"qwd", "qwz", "mvd"}));
         if (stem.empty()) {
           c.print("Every name from " + name + "_000 to _999 is taken.");
           return;
