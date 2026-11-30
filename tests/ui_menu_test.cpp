@@ -211,3 +211,32 @@ TEST(a_recipe_presses_keys_by_name_and_reads_the_page) {
   CHECK(page.find("\n  volume \"VOLUME\" = 0.8") != std::string::npos);
   CHECK(page.find("camera \"CAMERA\" = CHASE") != std::string::npos);
 }
+
+TEST(a_text_row_takes_typed_words_and_backspace) {
+  Menu m;
+  Page& p = m.add_page("join");
+  p.items = {{.id = "address", .text = "ADDRESS", .kind = ItemKind::text},
+             {.id = "back", .text = "BACK", .kind = ItemKind::back}};
+  CHECK(m.focus("address") && m.wants_text());
+  std::vector<MenuEvent> ev = m.input(MenuInput{.typed = "10.0.0.2:2750"});
+  CHECK(ev.size() == 1 && ev[0].kind == EventKind::changed && ev[0].item == "address");
+  CHECK(item_value(*m.focused()) == "10.0.0.2:2750");
+  ev = m.input(MenuInput{.typed = "0\x01\n"});  // control codes left out
+  CHECK(item_value(*m.focused()) == "10.0.0.2:27500");
+  m.input(MenuInput{.erase = true});
+  m.input(MenuInput{.typed = "\xc3\xa9"});  // one two-byte character, then taken off whole
+  CHECK(m.focused()->entry == "10.0.0.2:2750\xc3\xa9");
+  m.input(MenuInput{.erase = true});
+  CHECK(m.focused()->entry == "10.0.0.2:2750");
+  ev = m.input(MenuInput{.accept = true});
+  CHECK(ev.size() == 1 && ev[0].kind == EventKind::activated);
+  p.items[0].most = 4;
+  p.items[0].entry.clear();
+  m.input(MenuInput{.typed = "abcdef"});
+  CHECK(m.focused()->entry == "abcd");
+  MenuInput in;
+  CHECK(menu_key("backspace", in) && in.erase);
+  m.move_focus(1);
+  CHECK(!m.wants_text());
+  CHECK(describe_page(m).find("address \"ADDRESS\" = abcd") != std::string::npos);
+}

@@ -271,6 +271,9 @@ void MenuView::draw(DrawList& dl, const Menu& menu, const MenuLayout& L,
       const std::string v = item_value(it, st.on, st.off);
       const std::string shown = is_focus ? "< " + v + " >" : v;
       dl.text(f, size, right, base, shown, is_focus ? c : fade(st.text_dim), Align::right);
+    } else if (it.kind == ItemKind::text) {  // the words typed, a caret after them while focused
+      const std::string shown = it.entry + (is_focus ? "_" : "");
+      dl.text(f, size, right, base, shown, is_focus ? c : fade(st.text_dim), Align::right);
     }
   }
 
