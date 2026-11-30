@@ -613,10 +613,12 @@ void qtv_close(QtvPort& p, QwServer& s) {
       mvd_stop(r->rec);
       r->out.insert(r->out.end(), r->rec.bytes.begin(), r->rec.bytes.end());
       gn::tcp_send_bytes(r->tcp, r->out.data(), std::min(r->out.size(), gn::kStreamBacklog));
-      gn::tcp_pump(r->tcp);
     }
-    gn::tcp_close(r->tcp);
   }
+  std::vector<gn::TcpStream*> streams;
+  for (const auto& r : p.relays) streams.push_back(&r->tcp);
+  gn::tcp_flush(streams);  // the recording's end reaches a slow relay too, for a second at most
+  for (const auto& r : p.relays) gn::tcp_close(r->tcp);
   p.relays.clear();
   gn::tcp_close_listener(p.listener);
 }

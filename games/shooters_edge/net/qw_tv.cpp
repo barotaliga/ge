@@ -494,12 +494,14 @@ void tv_update(TvNode& n, double now) {
 }
 
 void tv_close(TvNode& n) {
+  std::vector<gn::TcpStream*> streams;
   for (const auto& v : n.viewers) {
     if (!v->out.empty())
       gn::tcp_send_bytes(v->tcp, v->out.data(), std::min(v->out.size(), gn::kStreamBacklog));
-    gn::tcp_pump(v->tcp);
-    gn::tcp_close(v->tcp);
+    streams.push_back(&v->tcp);
   }
+  gn::tcp_flush(streams);  // their last bytes reach a slow viewer too, for a second at most
+  for (const auto& v : n.viewers) gn::tcp_close(v->tcp);
   n.viewers.clear();
   gn::tcp_close(n.up);
   gn::tcp_close_listener(n.listener);

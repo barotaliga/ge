@@ -472,10 +472,12 @@ void q2_mvd_shutdown(Q2Mvd& m, bool restart) {
       ge::core::deflate_finish(v.z, tail);
       gn::tcp_send_bytes(v.stream, tail.data(), tail.size());
     }
-    for (int k = 0; k < 64 && v.stream.out.size() > v.stream.out_head && !v.stream.closed; k++)
-      gn::tcp_pump(v.stream);
-    gn::tcp_close(v.stream);
   }
+  // Their last words reach a slow relay too: flushed for a second at most, then closed.
+  std::vector<gn::TcpStream*> streams;
+  for (Q2MvdViewer& v : m.viewers) streams.push_back(&v.stream);
+  gn::tcp_flush(streams);
+  for (Q2MvdViewer& v : m.viewers) gn::tcp_close(v.stream);
   m.viewers.clear();
   m.on = false;
   m.active = false;
