@@ -37,6 +37,30 @@ TEST(udp_loopback_round_trip) {
   CHECK(os_entropy() != os_entropy());
 }
 
+// A probe to the limited broadcast (255.255.255.255) goes out as each interface's own broadcast,
+// which every system takes (macOS refuses the limited one on an unbound socket), and a socket
+// listening on every address of this machine hears it. A sandbox with no broadcast skips.
+TEST(udp_a_limited_broadcast_reaches_a_listener_on_this_machine) {
+  UdpSocket a, b;
+  std::string err;
+  if (!udp_open(b, ipv4(0, 0, 0, 0, 0), &err) || !udp_open(a, ipv4(0, 0, 0, 0, 0), &err)) {
+    ge::test::skip("no UDP socket here: " + err);
+    return;
+  }
+  const uint8_t m[3] = {7, 8, 9};
+  if (!udp_send(a, ipv4(255, 255, 255, 255, b.local.port), m, sizeof m, &err)) {
+    ge::test::skip("this machine sends no broadcast: " + err);
+    return;
+  }
+  uint8_t buf[64];
+  Address from;
+  int got = -1;
+  for (int i = 0; i < 200000 && got < 0; i++) got = udp_receive(b, buf, sizeof buf, from);
+  CHECK_MSG(got == 3 && buf[0] == 7, "the broadcast was not heard on this machine");
+  udp_close(a);
+  udp_close(b);
+}
+
 TEST(udp_two_nodes_talk) {
   Transport ht, ct;
   std::string err;

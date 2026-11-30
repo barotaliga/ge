@@ -169,6 +169,10 @@ game's discovery port; each host listening answers with an advert (its session's
 maximum, phase, the session's id at the rendezvous, a locked flag, name). Over UDP the probe goes
 to a broadcast address; on the simulated network to `sim_broadcast(port)`, which reaches every
 socket bound on that port on the sender's own LAN (a router does not forward a broadcast).
+A send to the limited broadcast (255.255.255.255) goes out as each up interface's own broadcast
+(`udp_send`, read off `getifaddrs`): macOS refuses the limited one on a socket bound to no
+interface, and other systems send it out of one interface alone. Only a machine with no such
+interface (or Windows, which sends it out of every one) sends the limited broadcast itself.
 
 ## Reaching a host (M17e1)
 
