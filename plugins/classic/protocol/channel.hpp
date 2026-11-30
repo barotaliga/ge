@@ -38,6 +38,8 @@
 // throws the message away, and a lost piece loses the whole datagram (its reliable part goes again
 // as a new one). Acknowledgements are taken from every piece.
 //
+// CARRIED: a link the native protocol's node carries keeps a compact header (`Channel::carried`).
+//
 // SHOWING THE PACKETS (`trace`, a client's `showpackets` and `showdrop`): each packet sent is a
 // line `<ms> --> s=<sequence>(<reliable>) a=<last received>(<its reliable bit>) <bytes>`, each
 // accepted `<ms> <-- ...` the same (`packets` 1 both ways, 2 sent only, 3 received only), the
@@ -80,6 +82,15 @@ struct MsgBuf {
   uint8_t data[kMaxMsgLen];
 };
 
+// CARRIED (`carried`, set by the endpoint after `channel_setup` on both ends): a link carried by
+// the native protocol's node (net/native.hpp), which already numbers, acknowledges and checks every
+// datagram, keeps a COMPACT HEADER of 4 bytes and no qport. A u16: bits 0 to 12 the sequence's
+// low bits, bit 13 always 0 (so no packet reads as out of band), bit 14 the newer channel's piece
+// bit, bit 15 the reliable bit; then a u16: bits 0 to 14 the last sequence received's low bits,
+// bit 15 its reliable bit. The receiver widens the sequence to the one nearest its newest (4096
+// either side) and the acknowledgement to the newest it sent or before (32768 back): the node
+// drops a link long before either wraps. `channel_whole_header` writes the last accepted packet's
+// header as an uncarried one has it, for a recording.
 struct Channel {
   bool client = false;  // a client's channel writes its qport; a server's reads it
   uint16_t qport = 0;
@@ -110,7 +121,9 @@ struct Channel {
   // Quake II's later protocols (above); `channel_setup` resets them.
   uint8_t qport_bytes = 2;
   bool fragments = false;
-  size_t packet_len = kMaxPacket;  // the newer channel's piece and the datagram's payload, at most
+  bool carried = false;             // the compact header (above); `channel_setup` resets it
+  uint32_t last_words[2] = {0, 0};  // the last accepted packet's header words, whole
+  size_t packet_len = kMaxPacket;   // the newer channel's piece and the datagram's payload, at most
   std::vector<uint8_t> big_pending, big_reliable;  // waiting, in flight
   std::vector<uint8_t> frag_out;                   // the datagram going out in pieces
   size_t frag_out_at = 0;
@@ -152,6 +165,9 @@ bool channel_read(Channel& c, const uint8_t* data, size_t size, double now,
                   std::span<const uint8_t>& payload);
 // The newer channel is still sending a datagram's pieces (the next transmit sends one).
 bool channel_sending_pieces(const Channel& c);
+// The last accepted packet's header as an uncarried channel writes it (8 bytes: the sequence and
+// the acknowledgement with their reliable bits), for a recording of a carried link.
+void channel_whole_header(const Channel& c, uint8_t out[8]);
 // The qport a client's packet carries (after the 8 header bytes); false when too short.
 bool peek_qport(const uint8_t* data, size_t size, uint16_t& qport);
 // True when a datagram is out of band (its first word 0xFFFFFFFF).

@@ -40,6 +40,48 @@ void skip_qport(gn::Reader& r, const Channel& c) {
   if (c.qport_bytes == 1) gn::read_u8(r);
 }
 
+// The header's two words (the sequence and the last received, each with its flag bits): whole,
+// with a client's qport after them, or compact on a carried link (channel.hpp § CARRIED).
+void write_header(gn::Writer& w, const Channel& c, uint32_t seq_word, uint32_t ack_word) {
+  if (c.carried) {
+    gn::write_u16(w, static_cast<uint16_t>((seq_word & 0x1fffu) | ((seq_word >> 16) & 0xc000u)));
+    gn::write_u16(w, static_cast<uint16_t>((ack_word & 0x7fffu) | ((ack_word >> 16) & 0x8000u)));
+    return;
+  }
+  gn::write_u32(w, seq_word);
+  gn::write_u32(w, ack_word);
+  if (c.client) write_qport(w, c);
+}
+
+// The bytes before a received packet's payload.
+size_t read_header_size(const Channel& c) {
+  if (c.carried) return 4;
+  return c.client ? kServerHeader : kServerHeader + c.qport_bytes;
+}
+
+// Reads the header written by `write_header`, a compact one widened to whole words (the sequence
+// nearest the newest received, the acknowledgement at or before the newest sent).
+void read_header(gn::Reader& r, const Channel& c, uint32_t& seq_word, uint32_t& ack_word) {
+  if (!c.carried) {
+    seq_word = gn::read_u32(r);
+    ack_word = gn::read_u32(r);
+    if (!c.client) skip_qport(r, c);  // the qport: the endpoint found the client by it already
+    return;
+  }
+  const uint16_t s = gn::read_u16(r), a = gn::read_u16(r);
+  const int64_t near = c.incoming_sequence;
+  int64_t d =
+      static_cast<int64_t>((static_cast<uint32_t>(s & 0x1fffu) - c.incoming_sequence) & 0x1fffu);
+  if (d >= 0x1000) d -= 0x2000;
+  const int64_t seq = near + d < 0 ? 0 : near + d;
+  const uint32_t newest = c.outgoing_sequence;
+  const uint32_t back = (newest - static_cast<uint32_t>(a & 0x7fffu)) & 0x7fffu;
+  const uint32_t ack = back > newest ? 0 : newest - back;
+  seq_word =
+      (static_cast<uint32_t>(seq) & 0x3fffffffu) | (static_cast<uint32_t>(s & 0xc000u) << 16);
+  ack_word = ack | (static_cast<uint32_t>(a & 0x8000u) << 16);
+}
+
 // The bytes a newer channel's datagram carries after its header: `packet_len`, within a packet.
 size_t piece_room(const Channel& c) {
   return std::min(c.packet_len, kMaxPacket - kServerHeader - 2 - c.qport_bytes);
@@ -51,9 +93,8 @@ size_t send_piece(Channel& c, double now, uint8_t* out) {
   const size_t piece = std::min(left, piece_room(c));
   const bool more = piece < left;
   gn::Writer w = gn::make_writer(out, kMaxPacket);
-  gn::write_u32(w, c.outgoing_sequence | 0x40000000u | (c.frag_out_reliable ? 0x80000000u : 0u));
-  gn::write_u32(w, c.incoming_sequence | (c.incoming_reliable_sequence ? 0x80000000u : 0u));
-  if (c.client) write_qport(w, c);
+  write_header(w, c, c.outgoing_sequence | 0x40000000u | (c.frag_out_reliable ? 0x80000000u : 0u),
+               c.incoming_sequence | (c.incoming_reliable_sequence ? 0x80000000u : 0u));
   gn::write_u16(w, static_cast<uint16_t>(c.frag_out_at | (more ? 0x8000u : 0u)));
   gn::write_bytes(w, c.frag_out.data() + c.frag_out_at, piece);
   if (c.trace != nullptr && c.trace->print && shows_sent(*c.trace))
@@ -102,9 +143,8 @@ size_t newer_transmit(Channel& c, const uint8_t* unreliable, size_t size, double
     return send_piece(c, now, out);
   }
   gn::Writer w = gn::make_writer(out, kMaxPacket);
-  gn::write_u32(w, c.outgoing_sequence | (send_reliable ? 0x80000000u : 0u));
-  gn::write_u32(w, c.incoming_sequence | (c.incoming_reliable_sequence ? 0x80000000u : 0u));
-  if (c.client) write_qport(w, c);
+  write_header(w, c, c.outgoing_sequence | (send_reliable ? 0x80000000u : 0u),
+               c.incoming_sequence | (c.incoming_reliable_sequence ? 0x80000000u : 0u));
   if (send_reliable) gn::write_bytes(w, c.big_reliable.data(), rel);
   if (size > 0) gn::write_bytes(w, unreliable, size);
   if (c.trace != nullptr && c.trace->print && shows_sent(*c.trace))
@@ -212,9 +252,8 @@ size_t channel_transmit(Channel& c, const uint8_t* unreliable, size_t size, doub
   }
 
   gn::Writer w = gn::make_writer(out, kMaxPacket);
-  gn::write_u32(w, c.outgoing_sequence | (send_reliable ? 0x80000000u : 0u));
-  gn::write_u32(w, c.incoming_sequence | (c.incoming_reliable_sequence ? 0x80000000u : 0u));
-  if (c.client) write_qport(w, c);
+  write_header(w, c, c.outgoing_sequence | (send_reliable ? 0x80000000u : 0u),
+               c.incoming_sequence | (c.incoming_reliable_sequence ? 0x80000000u : 0u));
   if (send_reliable) {
     gn::write_bytes(w, c.reliable.data, c.reliable.size);
     c.last_reliable_sequence = c.outgoing_sequence;
@@ -232,12 +271,11 @@ size_t channel_transmit(Channel& c, const uint8_t* unreliable, size_t size, doub
 }
 
 bool channel_process(Channel& c, const uint8_t* data, size_t size, double now, size_t& payload) {
-  const size_t header = c.client ? kServerHeader : kServerHeader + c.qport_bytes;
-  if (size < header) return false;
+  if (size < read_header_size(c)) return false;
   gn::Reader r = gn::make_reader(data, size);
-  uint32_t sequence = gn::read_u32(r);
-  uint32_t ack = gn::read_u32(r);
-  if (!c.client) skip_qport(r, c);  // the qport: the endpoint found the client by it already
+  uint32_t sequence = 0, ack = 0;
+  read_header(r, c, sequence, ack);
+  const uint32_t words[2] = {sequence, ack};
   const bool reliable_message = (sequence >> 31) != 0;
   const bool reliable_ack = (ack >> 31) != 0;
   sequence &= 0x7fffffffu;
@@ -263,6 +301,8 @@ bool channel_process(Channel& c, const uint8_t* data, size_t size, double now, s
   c.incoming_reliable_acknowledged = reliable_ack;
   if (reliable_message) c.incoming_reliable_sequence = !c.incoming_reliable_sequence;
   c.accepted++;
+  c.last_words[0] = words[0];
+  c.last_words[1] = words[1];
   c.bytes_in += size;
   c.last_received = now;
   payload = r.at;
@@ -277,12 +317,11 @@ bool channel_read(Channel& c, const uint8_t* data, size_t size, double now,
     payload = std::span<const uint8_t>(data + at, size - at);
     return true;
   }
-  const size_t header = c.client ? kServerHeader : kServerHeader + c.qport_bytes;
-  if (size < header) return false;
+  if (size < read_header_size(c)) return false;
   gn::Reader r = gn::make_reader(data, size);
-  uint32_t sequence = gn::read_u32(r);
-  uint32_t ack = gn::read_u32(r);
-  if (!c.client) skip_qport(r, c);
+  uint32_t sequence = 0, ack = 0;
+  read_header(r, c, sequence, ack);
+  const uint32_t words[2] = {sequence, ack};
   const bool reliable_message = (sequence >> 31) != 0;
   const bool piece = ((sequence >> 30) & 1u) != 0;
   const bool reliable_ack = (ack >> 31) != 0;
@@ -334,8 +373,16 @@ bool channel_read(Channel& c, const uint8_t* data, size_t size, double now,
   c.incoming_sequence = sequence;
   if (reliable_message) c.incoming_reliable_sequence = !c.incoming_reliable_sequence;
   c.accepted++;
+  c.last_words[0] = words[0];
+  c.last_words[1] = words[1];
   c.bytes_in += size;
   return true;
+}
+
+void channel_whole_header(const Channel& c, uint8_t out[8]) {
+  gn::Writer w = gn::make_writer(out, 8);
+  gn::write_u32(w, c.last_words[0]);
+  gn::write_u32(w, c.last_words[1]);
 }
 
 bool channel_sending_pieces(const Channel& c) { return !c.frag_out.empty(); }
