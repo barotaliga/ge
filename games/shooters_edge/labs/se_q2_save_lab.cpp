@@ -181,6 +181,7 @@ struct Run {
 };
 
 bool change(cl::Listen& l, const cl::SearchPath& files, const std::string& to, std::string& error) {
+  l.pending_map.clear();  // an exit the blind walk ran into (rlava1's back to rmine1) is not taken
   l.rules->console("changelevel " + to);
   for (int i = 0; i < 60 && l.pending_map.empty(); i++) cl::listen_frame(l, {});
   if (l.pending_map != to) {
@@ -193,7 +194,7 @@ bool change(cl::Listen& l, const cl::SearchPath& files, const std::string& to, s
 }
 
 Run play(const cl::SearchPath& files, const std::string& first, const std::string& second,
-         int frames, std::string& error) {
+         int frames, bool god, std::string& error) {
   Run out;
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, first, error);
   if (!map) return out;
@@ -205,6 +206,9 @@ Run play(const cl::SearchPath& files, const std::string& first, const std::strin
     error = first + " did not play on Quake II's rules (no brushes?)";
     return out;
   }
+  // On a game's own maps the walk is blind: lava or a monster may kill him before the save, so
+  // he walks them in god mode (taken off again before the death the load menu follows).
+  sq->players[0].god = god;
   std::vector<bool> left_out;  // the items the map started without
   left_out.reserve(sq->entities.size());
   for (const sv::Q2Entity& e : sq->entities) left_out.push_back(e.item >= 0 && e.gone);
@@ -262,6 +266,7 @@ Run play(const cl::SearchPath& files, const std::string& first, const std::strin
   if (!change(l, files, first, error)) return out;
   out.found = seen(*sv::q2_of(*l.rules), left_out);
   // Death alone: a button a second on asks for the load menu.
+  sv::q2_of(*l.rules)->players[0].god = false;
   sv::fight_hurt(*sv::q2_of(*l.rules), 0, -1, {}, 10000, 0, 0, 0);
   for (int i = 0; i < 160 && !l.load_menu_asked; i++) {
     sh::MoveCmd cmd;
@@ -390,7 +395,7 @@ void run(gl::Lab& lab) {
     second = asked.substr(comma + 1);
   }
   const gl::Det det = own ? gl::Det::deterministic : gl::Det::measured;
-  const Run r = play(files, first, second, static_cast<int>(lab.arg_num("frames")), error);
+  const Run r = play(files, first, second, static_cast<int>(lab.arg_num("frames")), !own, error);
   if (!r.ok) {
     lab.fail(error, "Read the reason above. Skill: shooter.");
     return;

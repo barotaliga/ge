@@ -698,6 +698,20 @@ void add_record_commands(ge::console::Console& console, ListenRecorder& r, const
                         c.print(line.empty() ? "Not recording a demo." : line);
                       });
   console.set_command_related("stop", "record");
+  // `disconnect` from the game the window hosts ends it, and the recording of it with it: closed
+  // now, while the title is up, never carried on into the next game started.
+  if (const auto it = console.commands().find("disconnect"); it != console.commands().end()) {
+    const Con::Command ours = it->second;
+    console.add_command(
+        "disconnect", ours.help,
+        [&r, &listen, fn = ours.fn](Con& c, const CArgs& a) {
+          fn(c, a);
+          if (r.on && listen.server == nullptr) record_tick(r, listen, 0, c);
+        },
+        ours.flags);
+    console.set_command_values("disconnect", ours.values);
+    console.set_command_related("disconnect", ours.related);
+  }
   console.add_command(
       "easyrecord",
       "easyrecord [name]: Records the server you are on, the file named by the match or by the "

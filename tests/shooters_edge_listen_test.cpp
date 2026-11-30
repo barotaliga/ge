@@ -643,6 +643,24 @@ TEST(setup_s_name_and_colours_reach_the_server_as_they_change) {
   CHECK(shooters_edge::server::info_value(l.server->clients[0].userinfo, "topcolor") == "13");
 }
 
+// The hosted game stopped (`disconnect`) and another started: the lines printed so far stay, so
+// the window, reading on from where it was, sees every line the next game prints from its first.
+TEST(the_next_game_s_lines_follow_the_stopped_one_s) {
+  cl::Listen l;
+  if (!start(l)) return;
+  for (int i = 0; i < 30; i++) cl::listen_frame(l, {});
+  const size_t read = l.prints.size();  // the window has read them all
+  CHECK(read > 0);
+  cl::listen_stop(l);
+  CHECK(l.prints.size() == read && l.print_levels.size() == read);
+  if (!start(l)) return;
+  for (int i = 0; i < 30; i++) cl::listen_frame(l, {});
+  CHECK_MSG(l.prints.size() > read, std::to_string(l.prints.size()));
+  std::string next;
+  for (size_t i = read; i < l.prints.size(); i++) next += l.prints[i];
+  CHECK_MSG(next.find("entered the game") != std::string::npos, next);
+}
+
 // A slow wall frame runs several server frames: the impulse goes in the first one alone, so a
 // toggle (the next weapon, a pack's alternate rockets) is not flipped once a frame.
 TEST(an_impulse_is_sent_once_however_many_frames_a_wall_frame_runs) {
@@ -1112,6 +1130,32 @@ TEST(changelevel_in_a_hosted_deathmatch_changes_the_map) {
   for (int i = 0; i < 30 && l.pending_map.empty(); i++) cl::listen_frame(l, {});
   CHECK_MSG(l.pending_map == "next", l.pending_map);
   CHECK(!cl::listen_campaign_word(l, "god"));  // the cheats stay single player's
+}
+
+// A line the window does not know reaches the hosted game's level commands before Quake II's rules,
+// which would say it as chat: `changelevel` typed by the host of a co-op game changes the map.
+TEST(changelevel_typed_in_a_hosted_q2_coop_game_is_not_said_as_chat) {
+  std::string error;
+  cl::SearchPath files;
+  const std::vector<uint8_t> hall = brush_hall();
+  CHECK(cl::add_archive(files, "pak0.pak", pack({{"maps/hall.bsp", hall}, {"maps/next.bsp", hall}}),
+                        error));
+  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  opt.console = {"deathmatch 0", "coop 1"};
+  cl::Listen l;
+  std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, "hall", error);
+  CHECK_MSG(map != nullptr, error);
+  if (!map) return;
+  CHECK_MSG(cl::listen_start(l, baseline(), std::move(map), opt, error), error);
+  if (l.rules == nullptr) return;
+  for (int i = 0; i < 30; i++) cl::listen_frame(l, {});
+  const size_t said = l.prints.size();
+  CHECK(cl::listen_unknown_word(l, "changelevel next"));
+  for (int i = 0; i < 30 && l.pending_map.empty(); i++) cl::listen_frame(l, {});
+  CHECK_MSG(l.pending_map == "next", l.pending_map);
+  for (size_t i = said; i < l.prints.size(); i++)
+    CHECK_MSG(l.prints[i].find("changelevel") == std::string::npos, l.prints[i]);
+  CHECK(cl::listen_unknown_word(l, "inven"));  // the rules' own words still reach them
 }
 
 TEST(a_coop_level_change_on_brush_maps_carries_the_players_body) {

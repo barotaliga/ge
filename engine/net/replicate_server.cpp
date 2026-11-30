@@ -221,16 +221,38 @@ void send_snapshot(ReplicateServer& s, int client, uint8_t* buffer, size_t budge
   if (!base) s.stats.full++;
 }
 
+static_assert(kMaxInputBytes == static_cast<size_t>(kMaxInputSize));
+
 void on_input(ReplicateServer& s, int client, const uint8_t* data, size_t size) {
   ReplicateClientSlot& c = s.clients[static_cast<size_t>(client)];
   Reader r = make_reader(data, size);
   if (read_u8(r) != kInput) return;
-  const uint32_t ack = read_u32(r), view = read_u32(r), rate = read_u32(r);
-  const uint16_t update_rate = read_u16(r);
-  const uint32_t newest = read_u32(r);
+  const uint64_t ack64 = read_varint(r), view64 = read_varint(r), rate64 = read_varint(r);
+  const uint64_t update64 = read_varint(r), newest64 = read_varint(r);
   const uint8_t count = read_u8(r);
   const auto n = static_cast<size_t>(s.schema.input_size);
-  if (r.bad || remaining(r) != count * (n + kInputTiming) || count == 0 || newest < count) return;
+  if (r.bad || count == 0 || ack64 > UINT32_MAX || view64 > UINT32_MAX || rate64 > UINT32_MAX ||
+      update64 > 65535 || newest64 > UINT32_MAX || newest64 < count)
+    return;
+  const auto ack = static_cast<uint32_t>(ack64), view = static_cast<uint32_t>(view64),
+             rate = static_cast<uint32_t>(rate64), newest = static_cast<uint32_t>(newest64);
+  const auto update_rate = static_cast<uint16_t>(update64);
+  // Every input read before any is taken, so a message cut short changes nothing.
+  uint8_t decoded[255 * kMaxInputBytes];
+  uint32_t backs[255];
+  for (uint32_t k = 0; k < count; k++) {
+    uint8_t* in = decoded + k * n;
+    if (k == 0) {
+      read_bytes(r, in, n);
+    } else {
+      read_input_change(r, in - n, in, n);
+    }
+    const uint64_t b = read_varint(r);
+    const int64_t back = k == 0 ? static_cast<int64_t>(b) : int64_t{backs[k - 1]} + unzigzag(b);
+    if (r.bad || back < 0 || back > 65535) return;
+    backs[k] = static_cast<uint32_t>(back);
+  }
+  if (remaining(r) != 0) return;
   c.active = true;
   if (ack && (!c.has_ack || ack > c.acked) && ack <= s.tick) {
     c.acked = ack;
@@ -239,11 +261,9 @@ void on_input(ReplicateServer& s, int client, const uint8_t* data, size_t size) 
   c.view_tick = s.guard ? guard_view(*s.guard, client, view, s.tick) : view;
   c.rate = rate;
   c.update_rate = update_rate;
-  const uint8_t* inputs = data + r.at;
-  const size_t stride = n + kInputTiming;
   for (uint32_t k = 0; k < count; k++) {
-    const uint8_t* in = inputs + k * stride;
-    const uint32_t back = static_cast<uint32_t>(in[n] | (in[n + 1] << 8));
+    const uint8_t* in = decoded + k * n;
+    const uint32_t back = backs[k];
     const uint32_t drawn = c.view_tick > back ? c.view_tick - back : 0;
     const uint32_t seq = newest - count + 1 + k;
     const uint32_t expect = c.queue_seq.empty() ? c.next_seq : c.queue_seq.back() + 1;

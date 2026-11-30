@@ -53,6 +53,7 @@
 #include "shooters_edge/net/qw_mapsum.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/net/qw_server.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/server/messages.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/qc_server.hpp"
@@ -835,6 +836,36 @@ TEST(showpackets_showdrop_and_cl_solid_players_are_the_classic_layer_s) {
   r.trace.print("a line");  // printed on the console
 }
 
+// Leaving the server joined (`disconnect`, or `reconnect` to watch it instead) ends the player's
+// own recording with its line, never silently: `stop` after it would say there was none.
+TEST(leaving_the_server_joined_ends_the_recording_with_its_line) {
+  namespace fs = std::filesystem;
+  const fs::path dir = fs::temp_directory_path() / "ge_remote_record_leave_test";
+  fs::remove_all(dir);
+  for (const char* leave : {"disconnect", "reconnect"}) {
+    Rig rig;
+    CHECK(rig.start());
+    ge::console::Console con{false};
+    cn::Remote& r = rig.remote;
+    cn::add_remote_commands(con, r);
+    CHECK(rig.join());
+    for (int f = 0; f < 30; f++) rig.frame();
+    std::string error;
+    const fs::path file = dir / (std::string(leave) + ".qwd");
+    CHECK_MSG(cn::remote_record_open(r, file, error), error);
+    for (int f = 0; f < 30; f++) rig.frame();
+    con.run_now(leave);
+    bool said = false;
+    for (const std::string& line : con.output()) said = said || line.rfind("Recorded ", 0) == 0;
+    CHECK_MSG(said, leave);
+    CHECK(r.file.path.empty());
+    CHECK(fs::file_size(file) > 1000);
+    if (r.active) cn::remote_disconnect(r);
+  }
+  std::error_code ec;
+  fs::remove_all(dir, ec);
+}
+
 TEST(record_while_joined_keeps_the_level_from_its_start_and_a_match_records_itself) {
   namespace fs = std::filesystem;
   const fs::path dir = fs::temp_directory_path() / "ge_remote_record_test";
@@ -1012,7 +1043,7 @@ TEST(net_clientport_binds_the_client_s_socket_and_moves_it_at_once) {
   CHECK(first != 0);
   if (first == 0) return;
   cn::Remote remote;
-  remote.q2_game = [] { return true; };
+  remote.game = [] { return cn::net_module("q2"); };
   std::string port = std::to_string(first);
   remote.setting = [&port](const std::string& name) {
     return name == "net_clientport" ? port : std::string();
@@ -1040,7 +1071,7 @@ TEST(net_clientport_binds_the_client_s_socket_and_moves_it_at_once) {
 
 TEST(an_ipv6_server_is_joined_from_an_ipv6_socket) {
   cn::Remote remote;
-  remote.q2_game = [] { return true; };
+  remote.game = [] { return cn::net_module("q2"); };
   std::string enable = "0";  // Quake II's net_ipv6 0: IPv4 only, refused before any socket
   remote.setting = [&enable](const std::string& name) {
     return name == "net_ipv6" ? enable : std::string();
@@ -1150,6 +1181,20 @@ TEST(a_refused_map_with_no_other_version_to_fetch_is_told_in_plain_words) {
   for (int f = 0; f < 800 && rig.remote.active; f++) rig.frame();
   CHECK(!rig.remote.active);
   CHECK_MSG(said_has(rig.said, "plays another version of arena than yours"), "no plain words");
+}
+
+// A server that turns the window away before it ever joined (here: a password it was not given)
+// is told as a join that failed, never as a drop.
+TEST(a_server_that_refuses_the_join_is_told_as_one_never_joined) {
+  Rig rig;
+  rig.serve = [](cn::ServerConfig& sc) { sc.password = "door"; };
+  CHECK(rig.start());
+  for (int f = 0; f < 400 && rig.remote.end.stage != cn::ClientStage::dropped; f++) rig.frame();
+  rig.frame();
+  std::string all;
+  for (const std::string& line : rig.said) all += line + "\n";
+  CHECK_MSG(said_has(rig.said, "couldn't join") && said_has(rig.said, "requires a password"), all);
+  CHECK_MSG(!said_has(rig.said, "dropped by"), all);
 }
 
 TEST(connect_reads_the_windows_files_as_they_are_when_the_join_needs_them) {

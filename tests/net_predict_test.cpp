@@ -17,6 +17,7 @@
 // ge:skill net testing
 #include <algorithm>
 #include <string>
+#include <vector>
 
 #include "check.hpp"
 #include "lab/stats.hpp"
@@ -93,10 +94,19 @@ TEST(predict_smoothing_lowers_the_drawn_paths_jerk) {
     CHECK(b.snaps == 0);  // snap_distance off: nothing is shown at once
   }
   // The spring keeps a correction's velocity: on a lossy link the own path's jerk falls by more
-  // than half.
-  const ReplicateTrial a = run_replicate_trial(plain(trial("bad", true, 0)));
-  const ReplicateTrial b = run_replicate_trial(trial("bad", true, 0));
-  CHECK(ge::lab::summarize(b.own_jerk).p99 < ge::lab::summarize(a.own_jerk).p99 / 2);
+  // than half. One run's p99 is a handful of corrections, so it swings with the network's draws
+  // (a run may draw almost none for the plain client): the claim is held on the median of five
+  // seeds' p99s.
+  std::vector<double> smoothed, plain_p99;
+  for (uint32_t seed = 1; seed <= 5; seed++) {
+    ReplicateTrialConfig ka = plain(trial("bad", true, 0)), kb = trial("bad", true, 0);
+    ka.seed = kb.seed = seed;
+    plain_p99.push_back(ge::lab::summarize(run_replicate_trial(ka).own_jerk).p99);
+    smoothed.push_back(ge::lab::summarize(run_replicate_trial(kb).own_jerk).p99);
+  }
+  const double s50 = ge::lab::summarize(smoothed).p50, p50 = ge::lab::summarize(plain_p99).p50;
+  CHECK_MSG(s50 < p50 / 2, "the median own-path jerk p99: smoothed " + std::to_string(s50) +
+                               ", plain " + std::to_string(p50));
 }
 
 TEST(predict_late_snapshots_are_carried_on_not_held) {

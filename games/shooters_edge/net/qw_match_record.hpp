@@ -46,6 +46,7 @@
 #include "core/deflate.hpp"
 #include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/client/match_name.hpp"
+#include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/qw_record.hpp"
 
 namespace shooters_edge::net {
@@ -57,10 +58,10 @@ inline constexpr double kMatchEndHoldS = 4;  // the recording's end after the in
 struct JoinedFile {
   ClientRecorder level;  // the level so far (plain)
   std::ofstream out;
-  std::filesystem::path path;  // the file written ("" when none)
-  size_t written = 0;          // of `level.bytes`
-  int64_t bytes = 0;           // written to the file
-  bool q2 = false;             // Quake II's recording (.dm2): its blocks, ended by a -1 length
+  std::filesystem::path path;         // the file written ("" when none)
+  size_t written = 0;                 // of `level.bytes`
+  int64_t bytes = 0;                  // written to the file
+  const NetModule* module = nullptr;  // a module's recording (Quake II's .dm2), null: Quake's
   // A file named `.gz`: written through gzip, `bytes` counting what went in (not the file's size).
   bool gzip = false;
   ge::core::DeflateStream zip;

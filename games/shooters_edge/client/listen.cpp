@@ -917,12 +917,19 @@ bool listen_start(Listen& l, const pg::Progs& progs, std::unique_ptr<LoadedMap> 
 
 void listen_stop(Listen& l) {
   ListenOptions opt = std::move(l.opt);
+  // What the game printed stays: the window reads on from where it was, so the next game's first
+  // lines (a player's name before " entered the game") are not taken as read already.
+  std::vector<std::string> prints = std::move(l.prints), centres = std::move(l.centres);
+  std::vector<int> levels = std::move(l.print_levels);
   close_match(l);  // the rules' views into the maps go before the maps do
   l.campaign_host.reset();
   l.next.reset();
   l.map.reset();
   l = Listen{};
   l.opt = std::move(opt);
+  l.prints = std::move(prints);
+  l.print_levels = std::move(levels);
+  l.centres = std::move(centres);
 }
 
 void listen_farewell(Listen& l, const std::string& reason, bool restart) {
@@ -1497,6 +1504,10 @@ bool listen_campaign_word(Listen& l, const std::string& line) {
       return true;
     }
   return false;
+}
+
+bool listen_unknown_word(Listen& l, const std::string& line) {
+  return listen_campaign_word(l, line) || listen_rules_word(l, line);
 }
 
 bool listen_admin(Listen& l, const std::string& line, std::string& out) {

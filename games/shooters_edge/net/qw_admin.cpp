@@ -745,8 +745,8 @@ void add_admin_commands(ge::console::Console& con, client::Listen& l, Remote& r)
         // A QuakeWorld server is sent the password's time-stamped hash (cl_crypt_rcon); a Quake
         // II server knows only the password itself.
         const ge::console::Cvar* crypt = c.cvars().find("cl_crypt_rcon");
-        const bool q2 = r.active ? r.q2 != nullptr : r.q2_game && r.q2_game();
-        const bool hashed = !q2 && (crypt == nullptr || crypt->value != "0");
+        const bool module = r.active ? r.joined != nullptr : window_module(r) != nullptr;
+        const bool hashed = !module && (crypt == nullptr || crypt->value != "0");
         const std::string text =
             hashed ? "rcon " + rcon_digest_field(password, line, unix_now()) + " " + line
                    : "rcon \"" + password + "\" " + line;

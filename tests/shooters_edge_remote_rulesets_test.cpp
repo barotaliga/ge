@@ -13,6 +13,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
 
 namespace cn = shooters_edge::net;
 
@@ -30,7 +31,7 @@ TEST(the_book_follows_the_loaded_game) {
   ge::console::Console con{false};
   cn::Remote r;
   bool q2 = false;
-  r.q2_game = [&q2] { return q2; };
+  r.game = [&q2] { return q2 ? cn::net_module("q2") : nullptr; };
   cn::add_remote_commands(con, r);
   con.execute("ruleset smackdown");
   cn::remote_rulesets_frame(r, con);
@@ -89,7 +90,7 @@ TEST(f_ruleset_alone_explains_the_answers) {
 TEST(a_change_of_cl_fakeshaft_in_a_match_is_said_to_everyone) {
   ge::console::Console con{false};
   cn::Remote r;
-  r.q2_game = [] { return false; };
+  r.game = []() -> const cn::NetModule* { return nullptr; };
   cn::add_remote_commands(con, r);
   con.cvars().add({.name = "cl_fakeshaft", .fallback = "1"});
   std::vector<std::string> said;

@@ -136,6 +136,8 @@ class ServersPage {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
     lan_first_ = first;
     lan_last_ = last;
   }
+  // The port a master listens on when its address names none (the loaded game's masters').
+  void set_master_port(uint16_t port) { master_port_ = port; }
 
   // The sources the next open asks in place of the configured ones ("" none: the configured):
   // `http://...` and `+http://...` lists, `favorites://` (the address book), `broadcast://`
@@ -217,6 +219,7 @@ class ServersPage {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   bool listing_ = false;  // this open reads the rendezvous's list
   bool inited_ = false;
   uint16_t lan_first_ = 27500, lan_last_ = 27505;
+  uint16_t master_port_ = 27000;
   int64_t now_us_ = 0;
   double carry_us_ = 0;
   std::vector<int> rows_;

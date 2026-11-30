@@ -60,13 +60,34 @@ void add_server_commands(ge::console::Console& con, client::Listen& l, Remote& r
     con.add_command(
         "help", ours.help + " In Quake II, help alone opens the help computer.",
         [&l, &r, fn = ours.fn](Con& c, const Args& a) {
-          const bool q2 = r.active ? r.q2 != nullptr : client::listen_is_q2(l);
+          const bool q2 = r.active ? r.joined != nullptr : client::listen_is_q2(l);
           if (a.size() == 1 && q2 && send_game_command(l, r, "help")) return;
           fn(c, a);
         },
         ours.flags);
     con.set_command_values("help", ours.values);
     con.set_command_related("help", ours.related);
+  }
+  // `disconnect` with no server joined leaves the game the window hosts (a deathmatch, a coop
+  // game, single player): its server stops, the others on it are dropped and the title comes
+  // back, as the classic games do; joined, it leaves the server as before.
+  if (const auto it = con.commands().find("disconnect"); it != con.commands().end()) {
+    const Con::Command ours = it->second;
+    con.add_command(
+        "disconnect",
+        "disconnect: Leaves the server joined, or ends the game you are hosting and goes back to "
+        "the title.",
+        [&l, &r, fn = ours.fn](Con& c, const Args& a) {
+          if (r.active || l.server == nullptr) {
+            fn(c, a);
+            return;
+          }
+          client::listen_stop(l);
+          c.print("You left the game.");
+        },
+        ours.flags);
+    con.set_command_values("disconnect", ours.values);
+    con.set_command_related("disconnect", ours.related);
   }
   // Quake II's words, to its rules: the server joined's, else the window's own game's.
   static constexpr const char* kQ2WordsHelp[] = {
@@ -89,7 +110,7 @@ void add_server_commands(ge::console::Console& con, client::Listen& l, Remote& r
     const char* word = kQ2Words[i];
     const std::string w(word);
     con.add_command(word, w + ": " + kQ2WordsHelp[i], [&l, &r](Con& c, const Args& a) {
-      const bool q2 = r.active ? r.q2 != nullptr : client::listen_is_q2(l);
+      const bool q2 = r.active ? r.joined != nullptr : client::listen_is_q2(l);
       if (q2)
         send_game_command(l, r, a[0]);
       else if (a[0] == "weapnext" || a[0] == "weapprev")  // Quake's impulses

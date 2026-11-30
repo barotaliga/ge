@@ -20,6 +20,7 @@
 #include "shooters_edge/net/weapon_shown.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/q2/net/q2_weapon.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -292,7 +293,7 @@ std::unique_ptr<Joined> join(bool predict) {
   gn::open_sim_transport(j->st, j->net, gn::sim_address(0, cn::kPortQ2));
   CHECK_MSG(cn::q2_net_start(j->server, j->rules, j->st, {}, error), error);
   gn::open_sim_transport(j->ct, j->net, gn::sim_address(9, 27901));
-  j->remote.q2_game = [] { return true; };
+  j->remote.game = [] { return cn::net_module("q2"); };
   j->remote.read_file = [](const std::string&, const std::string&) {
     return std::vector<uint8_t>{1};
   };
@@ -324,7 +325,9 @@ bool frame(Joined& j) {
 std::pair<int, int> press(bool predict) {
   auto j = join(predict);
   for (int i = 0; i < 400; i++) frame(*j);  // in, and the blaster up
-  CHECK_MSG(j->remote.q2 && j->remote.q2->stage == cn::ClientStage::active, j->remote.q2->refused);
+  CHECK_MSG(cn::q2_remote(j->remote).end &&
+                cn::q2_remote(j->remote).end->stage == cn::ClientStage::active,
+            cn::q2_remote(j->remote).end->refused);
   const int shots0 = j->remote.demo.state.own_shots;
   j->remote.hands.buttons = sh::kButtonAttack;
   int first = -1, heard = 0;
@@ -335,7 +338,7 @@ std::pair<int, int> press(bool predict) {
       if (first < 0) first = i * 8;
     }
   }
-  CHECK(j->remote.q2_weapon.on == predict);
+  CHECK(cn::q2_remote(j->remote).weapon.on == predict);
   CHECK((j->remote.demo.state.own_shots > shots0) == predict);
   return {first, heard};
 }

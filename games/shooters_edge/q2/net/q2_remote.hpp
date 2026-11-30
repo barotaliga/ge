@@ -8,7 +8,11 @@
 // the window does not ask for is the QuakeWorld join's (qw_remote.hpp): the tick clock, the
 // console's `connect`, `disconnect`, `reconnect` and `netstatus`, the stages said on the console.
 //
-// THE MOVE RATE: Quake II's own `cl_maxfps` (`Remote::q2_maxfps`, 62 by default; 0 the top, 125;
+// ITS STATE ON THE REMOTE (`Q2Remote`, the module's: net_module.hpp's `remote_state`): the client
+// end while joined, the prediction and the held weapon run ahead, the join's settings read from
+// Quake II's cvars, `pingservers` and `passive`; made on the first ask and kept across joins.
+//
+// THE MOVE RATE: Quake II's own `cl_maxfps` (`Q2Remote::maxfps`, 62 by default; 0 the top, 125;
 // at least 10), as whole milliseconds between moves (`q2_move_ms`: 62 a second is 16 ms apart).
 // THE HANDS: a move a tick with the window's view angles (`+use` as Quake II's use button, the
 // buttons byte's second bit). Quake II's game draws the view as those angles plus the turn the
@@ -36,14 +40,54 @@
 // ge:test tests/shooters_edge_q2_net_test.cpp
 #pragma once
 
+#include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_downloads.hpp"
+#include "shooters_edge/q2/net/q2_pingservers.hpp"
+#include "shooters_edge/q2/net/q2_predict.hpp"
+#include "shooters_edge/q2/net/q2_weapon.hpp"
 
 namespace shooters_edge::net {
+
+inline constexpr int kQ2LeastMoves = 10, kQ2MostMoves = 125;  // Quake II's cl_maxfps range
+
+// The join's settings, read from Quake II's cvars just before each join (`q2_remote_settings`).
+struct Q2JoinSettings {
+  Q2Downloads downloads;  // allow_download and its kinds
+  bool nodelta = false;   // cl_nodelta: every frame asked for whole
+  // cl_protocol, net_maxmsglen, net_chantype, cl_batchcmds, cl_packetdup, cl_maxpackets (its
+  // cl_c2spps), cl_instantpacket.
+  int protocol = 0, msglen = 1390, chantype = 1;
+  bool batch = true;
+  int packetdup = 1, maxpackets = 30;
+  bool instantpacket = true;
+};
+
+struct Q2Remote {
+  std::unique_ptr<Q2ClientEnd> end;  // joined to a server of Quake II (null: not)
+  Q2Predict ahead;                   // its own moves run ahead (q2_predict.hpp)
+  Q2Weapon weapon;                   // its held weapon predicted (q2_weapon.hpp)
+  int64_t frames = 0;                // its frames read, drawn
+  int maxfps = 62;                   // cl_maxfps: its moves a second
+  int shownet = 0;                   // cl_shownet: each message's size printed (q2_client.hpp)
+  bool showpackets = false;          // cl_showpackets: each packet sent shown (`trace.sent`)
+  Q2JoinSettings join;
+  PingSweep ping;         // `pingservers`' asks (q2_pingservers.hpp)
+  PassiveListen passive;  // `passive` waiting for a server's call
+};
+
+// Quake II's state on `r`, made on the first ask.
+Q2Remote& q2_remote(Remote& r);
+const Q2Remote& q2_remote(const Remote& r);
+// Quake II's settings for the next join read from the console (`cvar(name, fallback)`).
+void q2_remote_settings(Remote& r,
+                        const std::function<std::string(const char*, const char*)>& cvar);
 
 // Milliseconds between Quake II's moves at `cl_maxfps` `rate` moves a second: 1000 over the rate
 // held to 10..125 (0: 125), rounded down.
@@ -64,9 +108,5 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
 // `allow_download -1`, "Usage: download <filename>" without exactly one file, and "Couldn't
 // download <file>: <reason>" when it is refused.
 void add_q2_download_command(ge::console::Console& con, Remote& r);
-// `skins`, every game's: every player's figure and skin read again ("Must be in a level to load
-// skins." when none is joined), a line each, "client <n>: <name>\<look> --> <look>" (Quake II's
-// model/skin, QuakeWorld's skin).
-void add_q2_skins_command(ge::console::Console& con, Remote& r);
 
 }  // namespace shooters_edge::net

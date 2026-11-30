@@ -278,6 +278,32 @@ TEST(classic_game_behind_a_router_is_joined_through_the_rendezvous) {
     joined_through_the_rendezvous(kind);
 }
 
+// A listing whose match has ended: the rendezvous knows no such session, and the client gives up
+// with that said in the player's words instead of asking a router that answers nobody forever.
+TEST(classic_game_a_reach_to_a_match_no_longer_listed_says_so) {
+  gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
+  const gn::Address rv_at = gn::sim_address(9, gn::kRendezvousPort);
+  gn::Transport rv_port, client_port;
+  gn::open_sim_transport(rv_port, net, rv_at);
+  gn::Rendezvous rv;
+  gn::rendezvous_init(rv, {}, rv_port);
+  gn::open_sim_transport(client_port, net, gn::sim_address(1, kClientPort));
+  se::ClientConfig cc;
+  cc.name = "visitor";
+  cc.native = true;
+  cc.reach_session = 0x5eed;  // a session the rendezvous never had
+  cc.rendezvous = rv_at;
+  se::QwClientEnd client;
+  se::client_start(client, client_port, gn::sim_address(0, kPort), cc, 0);
+  for (int64_t now = 0; now < 15000000 && client.stage != se::ClientStage::dropped; now += 13000) {
+    gn::sim_advance(net, now);
+    gn::rendezvous_update(rv, now);
+    se::client_tick(client, now);
+  }
+  CHECK_MSG(client.stage == se::ClientStage::dropped, "the client still waits for the match");
+  CHECK_MSG(client.refused == "the match is no longer listed, it may have ended", client.refused);
+}
+
 TEST(classic_game_a_client_connects_and_plays) {
   Session r;
   run_session(r, arena(), 600);  // 7.8 s

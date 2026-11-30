@@ -32,6 +32,7 @@
 #include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"
 #include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
@@ -279,7 +280,7 @@ TEST(a_window_joined_to_a_q2_server_of_many_slots_holds_its_cheats) {
   gn::Transport t;
   gn::open_sim_transport(t, r->net, gn::sim_address(9, 27901));
   cn::Remote remote;
-  remote.q2_game = [] { return true; };
+  remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) {  // it has every file
     return std::vector<uint8_t>{1};
   };
@@ -294,7 +295,9 @@ TEST(a_window_joined_to_a_q2_server_of_many_slots_holds_its_cheats) {
     cn::remote_step(remote, 0.0131, said);
     cn::q2_net_frame(r->server, r->now);
   }
-  CHECK_MSG(remote.q2 != nullptr && remote.q2->stage == cn::ClientStage::active, "not joined");
+  CHECK_MSG(cn::q2_remote(remote).end != nullptr &&
+                cn::q2_remote(remote).end->stage == cn::ClientStage::active,
+            "not joined");
   CHECK(con.cvars().cheats_held() && !con.cvars().cheats());
   CHECK(con.cvars().find("test_cheat")->value == "0");
   CHECK(con.cvars().set("test_cheat", "1", ge::console::Source::local) ==

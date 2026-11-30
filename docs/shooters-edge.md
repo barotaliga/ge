@@ -1664,7 +1664,9 @@ node with the host key its master gives it, and our window joins it with a conne
 player's account buys (secure joins, `docs/goals/M18x.md` slice 2); a player with no account there
 joins classically. The native protocol has a
 version of its own (`kNativeVersion`, `net/native.hpp`), raised on every change with no promise to older builds until
-there are players to keep. Snapshots,
+there are players to keep: our client asks with its version, and a server of another one offers no
+node, telling the player in words which side is behind (joined classically in `hybrid`, refused in
+`native`). Snapshots,
 secure joins, NAT traversal and the replicated moves come in the later slices (`docs/goals/M18x.md`):
 on QuakeWorld's server the window's entities come on the node's snapshots and its moves go up as
 the node's inputs, run as they arrive, the server stamping each datagram with the newest move run.

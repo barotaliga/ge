@@ -30,6 +30,7 @@
 #include "console/cvar.hpp"
 #include "forward/forward.hpp"
 #include "net/conditions.hpp"
+#include "net/rendezvous.hpp"
 #include "net/sim_network.hpp"
 #include "net/tunnel.hpp"
 #include "shooters_edge/client/demo.hpp"
@@ -40,6 +41,7 @@
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/net/qw_wire.hpp"
 #include "shooters_edge/q2/net/q2_admin.hpp"
+#include "shooters_edge/q2/net/q2_browse.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"
@@ -684,6 +686,49 @@ TEST(a_competition_server_refuses_a_player_on_another_ruleset) {
   CHECK(cn::q2_status_text(r->server).find("\\ruleset\\duel") != std::string::npos);
 }
 
+// A listed match behind a router is joined through the rendezvous by its session; one whose
+// match has ended (the rendezvous knows no such session) is given up with that said, never asked
+// forever at an address that answers nobody.
+TEST(a_q2_reach_to_a_match_no_longer_listed_says_so) {
+  gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
+  const gn::Address rv_at = gn::sim_address(9, gn::kRendezvousPort);
+  gn::Transport rv_port, client_port;
+  gn::open_sim_transport(rv_port, net, rv_at);
+  gn::Rendezvous rv;
+  gn::rendezvous_init(rv, {}, rv_port);
+  gn::open_sim_transport(client_port, net, gn::sim_address(1, 27901));
+  cn::Q2ClientConfig cc;
+  cc.native = true;
+  cc.reach_session = 0x5eed;  // a session the rendezvous never had
+  cc.rendezvous = rv_at;
+  cn::Q2ClientEnd client;
+  cn::q2_client_start(client, client_port, gn::sim_address(0, cn::kPortQ2), cc, 0);
+  CHECK(client.tunnel && client.tunnel->reach);  // the reach begins at once
+  for (int64_t now = 0; now < 15000000 && client.stage != cn::ClientStage::dropped; now += 13000) {
+    gn::sim_advance(net, now);
+    gn::rendezvous_update(rv, now);
+    cn::q2_client_tick(client, now);
+  }
+  CHECK_MSG(client.stage == cn::ClientStage::dropped, "the client still waits for the match");
+  CHECK_MSG(client.refused == "the match is no longer listed, it may have ended", client.refused);
+}
+
+// JOIN A GAME reads our own Quake II server's status reply as it reads any other's.
+TEST(the_browser_reads_our_servers_status_reply) {
+  cn::Q2NetConfig cfg;
+  auto r = rig(cfg);
+  cn::Q2ClientConfig plain;
+  cn::Q2ClientEnd& a = join(*r, plain);
+  run(*r, 80);
+  CHECK_MSG(a.stage == cn::ClientStage::active, a.refused);
+  const std::string reply = std::string("\xff\xff\xff\xffprint\n") + cn::q2_status_text(r->server);
+  gn::ServerInfo info;
+  CHECK_MSG(cn::q2_read_status(reinterpret_cast<const uint8_t*>(reply.data()), reply.size(), info),
+            reply);
+  CHECK_MSG(info.players == 1 && info.roster.size() == 1, reply);
+  CHECK_MSG(!info.map.empty() && info.max_players > 0, reply);
+}
+
 TEST(renames_past_the_limit_are_refused_and_the_rest_told) {
   cn::Q2NetConfig cfg;
   cfg.names = {2, 60, 1};  // two renames a minute, everyone told
@@ -778,14 +823,14 @@ TEST(the_window_joins_a_server_of_q2_and_plays) {
   gn::Transport t;
   gn::open_sim_transport(t, r->net, gn::sim_address(9, 27901));
   cn::Remote remote;
-  remote.q2_game = [] { return true; };
+  remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) {  // it has every file
     return std::vector<uint8_t>{1};
   };
   cn::ClientConfig cfg;
   cfg.name = "eve";
   cn::remote_start(remote, t, gn::sim_address(0, cn::kPortQ2), cfg);
-  CHECK(remote.q2 != nullptr);
+  CHECK(cn::q2_remote(remote).end != nullptr);
   std::vector<std::string> said;
   std::vector<std::string> heard;
   int frames = 0, levels = 0;
@@ -801,7 +846,8 @@ TEST(the_window_joins_a_server_of_q2_and_plays) {
     }
   };
   steps(150);
-  CHECK_MSG(remote.q2->stage == cn::ClientStage::active, remote.q2->refused);
+  CHECK_MSG(cn::q2_remote(remote).end->stage == cn::ClientStage::active,
+            cn::q2_remote(remote).end->refused);
   CHECK(levels == 1);
   CHECK(frames > 5);
   CHECK(remote.demo.state.map == "hall");
@@ -831,7 +877,7 @@ TEST(the_window_joins_a_server_of_q2_and_plays) {
   CHECK(heard_line("Out of item: Railgun\n"));
   // Leaving tells the server.
   cn::remote_disconnect(remote);
-  CHECK(!remote.active && remote.q2 == nullptr);
+  CHECK(!remote.active && cn::q2_remote(remote).end == nullptr);
   steps(10);
   CHECK(cn::q2_net_clients(r->server) == 0);
 }
@@ -852,7 +898,7 @@ TEST(a_recording_of_a_q2_server_joined_late_plays_from_its_server_data) {
   gn::Transport t;
   gn::open_sim_transport(t, r->net, gn::sim_address(9, 27902));
   cn::Remote remote;
-  remote.q2_game = [] { return true; };
+  remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
   cn::ClientConfig cfg;
   cfg.name = "eve";
@@ -867,13 +913,17 @@ TEST(a_recording_of_a_q2_server_joined_late_plays_from_its_server_data) {
     }
   };
   steps(150);
-  CHECK_MSG(remote.q2->stage == cn::ClientStage::active, remote.q2->refused);
+  CHECK_MSG(cn::q2_remote(remote).end->stage == cn::ClientStage::active,
+            cn::q2_remote(remote).end->refused);
   const std::filesystem::path file =
       std::filesystem::temp_directory_path() / "ge_q2_joined_record.dm2";
   std::string error;
   CHECK_MSG(cn::remote_record_open(remote, file, error), error);
-  steps(60);
   ge::console::Console con{false};
+  for (int i = 0; i < 6; i++) {  // the window's frames between the steps keep the file open
+    steps(10);
+    cn::remote_match_frame(remote, con, i);
+  }
   const std::string line = cn::remote_record_close(remote, con, 0);
   CHECK_MSG(
       line.starts_with("Stopped demo (") && line.ends_with(").") && !line.ends_with("(0 bytes)."),
@@ -1084,7 +1134,7 @@ TEST(the_window_predicts_its_moves_on_a_server_of_the_q2) {
   gn::Transport t;
   gn::open_sim_transport(t, r->net, gn::sim_address(9, 27901));
   cn::Remote remote;
-  remote.q2_game = [] { return true; };
+  remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
   cn::ClientConfig cfg;
   cfg.name = "eve";
@@ -1099,7 +1149,7 @@ TEST(the_window_predicts_its_moves_on_a_server_of_the_q2) {
       if (cn::remote_step(remote, 0.0131, said) == cn::RemoteStep::new_level)
         cn::remote_world(remote, nullptr, r->map.get());  // as the window does, the level loaded
       cn::q2_net_frame(r->server, r->now);
-      const cn::Q2Predict& p = remote.q2_ahead;
+      const cn::Q2Predict& p = cn::q2_remote(remote).ahead;
       if (!p.predicted) continue;
       predicted++;
       most_replayed = std::max(most_replayed, p.replayed);
@@ -1108,11 +1158,12 @@ TEST(the_window_predicts_its_moves_on_a_server_of_the_q2) {
     }
   };
   steps(200);
-  CHECK_MSG(remote.q2->stage == cn::ClientStage::active, remote.q2->refused);
+  CHECK_MSG(cn::q2_remote(remote).end->stage == cn::ClientStage::active,
+            cn::q2_remote(remote).end->refused);
   CHECK(predicted > 0);
   // Walking and jumping: the drawn place leads the server's by the moves in flight, and the
   // server's frames prove every prediction right (the same move, bit for bit): no correction.
-  const sh::Vec3f start = remote.q2_ahead.origin;
+  const sh::Vec3f start = cn::q2_remote(remote).ahead.origin;
   remote.hands.forward = 300;
   remote.hands.buttons = sh::kButtonJump;
   steps(150);
@@ -1120,25 +1171,27 @@ TEST(the_window_predicts_its_moves_on_a_server_of_the_q2) {
   steps(100);
   CHECK_MSG(most_replayed >= 2, std::to_string(most_replayed) + " moves ahead at most");
   CHECK_MSG(most_correction == 0, std::to_string(most_correction) + " units corrected");
-  const sh::Vec3f moved = remote.q2_ahead.origin - start;
+  const sh::Vec3f moved = cn::q2_remote(remote).ahead.origin - start;
   CHECK_MSG(sh::length(moved) > 100, "walked " + std::to_string(sh::length(moved)));
   CHECK_MSG(highest > start.z + 20, "rose " + std::to_string(highest - start.z));  // it jumped
   // Standing still, the prediction is the server's place exactly.
   const cl::DemoState& st = remote.demo.state;
   const cl::Q2View& v = remote.demo.views[static_cast<size_t>(remote.demo.last_frame & 15)];
-  CHECK(remote.q2_ahead.origin.x == static_cast<float>(v.origin[0]) * 0.125f);
-  CHECK(remote.q2_ahead.origin.y == static_cast<float>(v.origin[1]) * 0.125f);
-  CHECK(remote.q2_ahead.origin.z == static_cast<float>(v.origin[2]) * 0.125f);
-  CHECK(st.eye.z > remote.q2_ahead.origin.z);
+  CHECK(cn::q2_remote(remote).ahead.origin.x == static_cast<float>(v.origin[0]) * 0.125f);
+  CHECK(cn::q2_remote(remote).ahead.origin.y == static_cast<float>(v.origin[1]) * 0.125f);
+  CHECK(cn::q2_remote(remote).ahead.origin.z == static_cast<float>(v.origin[2]) * 0.125f);
+  CHECK(st.eye.z > cn::q2_remote(remote).ahead.origin.z);
   // cl_showmiss: none so far; a base knocked 10 units aside is a miss the next frame shows and the
   // window prints, once.
-  CHECK(remote.q2_ahead.misses == 0);
+  CHECK(cn::q2_remote(remote).ahead.misses == 0);
   std::vector<std::string> printed;
   remote.trace.print = [&printed](const std::string& line) { printed.push_back(line); };
-  remote.q2_ahead.show_misses = true;
-  remote.q2_ahead.base.origin[0] = static_cast<int16_t>(remote.q2_ahead.base.origin[0] + 80);
+  cn::q2_remote(remote).ahead.show_misses = true;
+  cn::q2_remote(remote).ahead.base.origin[0] =
+      static_cast<int16_t>(cn::q2_remote(remote).ahead.base.origin[0] + 80);
   steps(20);
-  CHECK_MSG(remote.q2_ahead.misses == 1, std::to_string(remote.q2_ahead.misses) + " misses");
+  CHECK_MSG(cn::q2_remote(remote).ahead.misses == 1,
+            std::to_string(cn::q2_remote(remote).ahead.misses) + " misses");
   CHECK_MSG(printed.size() == 1 && printed[0].rfind("prediction miss on ", 0) == 0 &&
                 printed[0].substr(printed[0].size() - 4) == ": 10",
             printed.empty() ? "nothing printed" : printed[0]);
@@ -1146,14 +1199,14 @@ TEST(the_window_predicts_its_moves_on_a_server_of_the_q2) {
   // cl_predict_crouch 2: a duck lowers the eye the frame it goes down, ahead of the server's
   // frames, which catch up; 0: the eye stays the server's.
   const auto crouch = [&](int mode) {
-    remote.q2_ahead.crouch = mode;
+    cn::q2_remote(remote).ahead.crouch = mode;
     remote.hands.up = -400;
     float lowest = 0;
     for (int i = 0; i < 40; i++) {
       steps(1);
-      lowest = std::min(lowest, remote.q2_ahead.eye_shift);
+      lowest = std::min(lowest, cn::q2_remote(remote).ahead.eye_shift);
     }
-    const float last = remote.q2_ahead.eye_shift;
+    const float last = cn::q2_remote(remote).ahead.eye_shift;
     remote.hands = {};
     steps(40);
     return std::pair{lowest, last};
@@ -1166,7 +1219,7 @@ TEST(the_window_predicts_its_moves_on_a_server_of_the_q2) {
   // cl_predict 0: the server's place drawn.
   remote.predict = false;
   steps(5);
-  CHECK(!remote.q2_ahead.predicted && !remote.predicted);
+  CHECK(!cn::q2_remote(remote).ahead.predicted && !remote.predicted);
 }
 
 TEST(the_window_runs_the_other_players_forward_on_our_server_of_the_q2) {
@@ -1183,7 +1236,7 @@ TEST(the_window_runs_the_other_players_forward_on_our_server_of_the_q2) {
   gn::Transport t;
   gn::open_sim_transport(t, r->net, gn::sim_address(9, 27901));
   cn::Remote remote;
-  remote.q2_game = [] { return true; };
+  remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
   cn::ClientConfig cfg;
   cfg.name = "eve";
@@ -1217,8 +1270,10 @@ TEST(the_window_runs_the_other_players_forward_on_our_server_of_the_q2) {
     }
   };
   steps(200);
-  CHECK_MSG(remote.q2->stage == cn::ClientStage::active, remote.q2->refused);
-  CHECK(remote.q2->moves_read > 0);  // our server sends the moves to a client that asks
+  CHECK_MSG(cn::q2_remote(remote).end->stage == cn::ClientStage::active,
+            cn::q2_remote(remote).end->refused);
+  CHECK(cn::q2_remote(remote).end->moves_read >
+        0);  // our server sends the moves to a client that asks
   go = true;
   steps(30);  // up to speed
   off = 0;
@@ -1257,7 +1312,7 @@ double circling_off(bool between, int* moves_read) {
   gn::Transport t;
   gn::open_sim_transport(t, r->net, gn::sim_address(9, 27901));
   cn::Remote remote;
-  remote.q2_game = [] { return true; };
+  remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
   cn::ClientConfig cfg;
   cfg.name = "eve";
@@ -1292,7 +1347,7 @@ double circling_off(bool between, int* moves_read) {
   go = true;
   steps(30, false);
   steps(150, true);
-  *moves_read = static_cast<int>(remote.q2->moves_read);
+  *moves_read = static_cast<int>(cn::q2_remote(remote).end->moves_read);
   CHECK(drawn > 0);
   return off / std::max(drawn, 1);
 }
@@ -1322,7 +1377,7 @@ TEST(a_stock_server_s_players_run_on_from_its_frames) {
   gn::Transport t;
   gn::open_sim_transport(t, r->net, gn::sim_address(9, 27901));
   cn::Remote remote;
-  remote.q2_game = [] { return true; };
+  remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
   cn::ClientConfig cfg;
   cfg.name = "eve";
@@ -1357,14 +1412,15 @@ TEST(a_stock_server_s_players_run_on_from_its_frames) {
     }
   };
   steps(200);
-  CHECK_MSG(remote.q2->stage == cn::ClientStage::active, remote.q2->refused);
+  CHECK_MSG(cn::q2_remote(remote).end->stage == cn::ClientStage::active,
+            cn::q2_remote(remote).end->refused);
   go = true;
   steps(30);
   off = 0;
   drawn = 0;
   steps(70);
   const double run_on = off / std::max(drawn, 1);
-  CHECK(remote.q2->moves_read == 0);
+  CHECK(cn::q2_remote(remote).end->moves_read == 0);
   CHECK_MSG(most_others >= 1, "no other player run on");
   remote.predict_players = false;
   off = 0;
@@ -1406,7 +1462,7 @@ TEST(an_item_taken_reaches_the_window_with_when_it_comes_back) {
   gn::Transport t;
   gn::open_sim_transport(t, r->net, gn::sim_address(9, 27901));
   cn::Remote remote;
-  remote.q2_game = [] { return true; };
+  remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
   cn::ClientConfig cfg;
   cfg.name = "eve";
@@ -1421,7 +1477,8 @@ TEST(an_item_taken_reaches_the_window_with_when_it_comes_back) {
     }
   };
   steps(150);
-  CHECK_MSG(remote.q2->stage == cn::ClientStage::active, remote.q2->refused);
+  CHECK_MSG(cn::q2_remote(remote).end->stage == cn::ClientStage::active,
+            cn::q2_remote(remote).end->refused);
   sv::Q2Server& s = *sv::q2_of(r->rules);
   int at = -1;
   for (size_t i = 0; i < s.entities.size(); i++)
@@ -1456,7 +1513,7 @@ JumpRun easy_jump_run(const char* share, bool aid) {
   gn::Transport t;
   gn::open_sim_transport(t, r->net, gn::sim_address(9, 27901));
   cn::Remote remote;
-  remote.q2_game = [] { return true; };
+  remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
   cn::ClientConfig cfg;
   cfg.name = "eve";
@@ -1471,13 +1528,14 @@ JumpRun easy_jump_run(const char* share, bool aid) {
       if (cn::remote_step(remote, 0.0131, said) == cn::RemoteStep::new_level)
         cn::remote_world(remote, nullptr, r->map.get());
       cn::q2_net_frame(r->server, r->now);
-      const sh::Vec3f v = remote.q2_ahead.velocity;
-      if (remote.q2_ahead.predicted)
+      const sh::Vec3f v = cn::q2_remote(remote).ahead.velocity;
+      if (cn::q2_remote(remote).ahead.predicted)
         out.fastest = std::max(out.fastest, std::sqrt(v.x * v.x + v.y * v.y));
     }
   };
   steps(200);
-  CHECK_MSG(remote.q2->stage == cn::ClientStage::active, remote.q2->refused);
+  CHECK_MSG(cn::q2_remote(remote).end->stage == cn::ClientStage::active,
+            cn::q2_remote(remote).end->refused);
   out.fastest = 0;
   remote.hands.forward = 300;
   remote.hands.buttons = sh::kButtonJump;
@@ -1510,7 +1568,7 @@ TEST(a_joined_server_hears_a_new_name_skin_hand_fov_and_msg_at_once) {
   gn::Transport t;
   gn::open_sim_transport(t, r->net, gn::sim_address(9, 27901));
   cn::Remote remote;
-  remote.q2_game = [] { return true; };
+  remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
   cn::ClientConfig cfg;
   cfg.name = "eve";
@@ -1531,7 +1589,8 @@ TEST(a_joined_server_hears_a_new_name_skin_hand_fov_and_msg_at_once) {
     }
   };
   steps(200);
-  CHECK_MSG(remote.q2->stage == cn::ClientStage::active, remote.q2->refused);
+  CHECK_MSG(cn::q2_remote(remote).end->stage == cn::ClientStage::active,
+            cn::q2_remote(remote).end->refused);
   live["name"] = "zed";
   live["msg"] = "2";
   steps(20);
@@ -1672,7 +1731,7 @@ TEST(the_window_predicts_on_the_feel_our_server_of_q2_tells) {
   gn::Transport t;
   gn::open_sim_transport(t, r->net, gn::sim_address(9, 27901));
   cn::Remote remote;
-  remote.q2_game = [] { return true; };
+  remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
   cn::ClientConfig cfg;
   cfg.name = "eve";
@@ -1686,23 +1745,25 @@ TEST(the_window_predicts_on_the_feel_our_server_of_q2_tells) {
       if (cn::remote_step(remote, 0.0131, said) == cn::RemoteStep::new_level)
         cn::remote_world(remote, nullptr, r->map.get());
       cn::q2_net_frame(r->server, r->now);
-      if (remote.q2_ahead.predicted)
-        most_correction = std::max(most_correction, sh::length(remote.q2_ahead.smooth.correction));
+      if (cn::q2_remote(remote).ahead.predicted)
+        most_correction =
+            std::max(most_correction, sh::length(cn::q2_remote(remote).ahead.smooth.correction));
     }
   };
   steps(200);
-  CHECK_MSG(remote.q2->stage == cn::ClientStage::active, remote.q2->refused);
+  CHECK_MSG(cn::q2_remote(remote).end->stage == cn::ClientStage::active,
+            cn::q2_remote(remote).end->refused);
   CHECK(remote.demo.feel_told);
   CHECK(remote.demo.feel.max_speed == 320 && remote.demo.feel.friction == 4);
   CHECK(!remote.demo.feel.land_pause && !remote.demo.feel.air_step);
-  const sh::Vec3f start = remote.q2_ahead.origin;
+  const sh::Vec3f start = cn::q2_remote(remote).ahead.origin;
   remote.hands.forward = 400;
   remote.hands.buttons = sh::kButtonJump;
   steps(150);
   remote.hands = {};
   steps(100);
   CHECK_MSG(most_correction == 0, std::to_string(most_correction) + " units corrected");
-  const sh::Vec3f moved = remote.q2_ahead.origin - start;
+  const sh::Vec3f moved = cn::q2_remote(remote).ahead.origin - start;
   CHECK_MSG(sh::length(moved) > 100, "walked " + std::to_string(sh::length(moved)));
 }
 
@@ -1832,7 +1893,7 @@ TEST(the_landing_and_surfacing_settings_reach_a_client_told_the_feel) {
   gn::Transport t;
   gn::open_sim_transport(t, r->net, gn::sim_address(9, 27901));
   cn::Remote remote;
-  remote.q2_game = [] { return true; };
+  remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
   cn::ClientConfig cfg;
   cfg.name = "eve";
@@ -1846,12 +1907,14 @@ TEST(the_landing_and_surfacing_settings_reach_a_client_told_the_feel) {
       if (cn::remote_step(remote, 0.0131, said) == cn::RemoteStep::new_level)
         cn::remote_world(remote, nullptr, r->map.get());
       cn::q2_net_frame(r->server, r->now);
-      if (remote.q2_ahead.predicted)
-        most_correction = std::max(most_correction, sh::length(remote.q2_ahead.smooth.correction));
+      if (cn::q2_remote(remote).ahead.predicted)
+        most_correction =
+            std::max(most_correction, sh::length(cn::q2_remote(remote).ahead.smooth.correction));
     }
   };
   steps(200);
-  CHECK_MSG(remote.q2->stage == cn::ClientStage::active, remote.q2->refused);
+  CHECK_MSG(cn::q2_remote(remote).end->stage == cn::ClientStage::active,
+            cn::q2_remote(remote).end->refused);
   CHECK(remote.demo.feel_told);
   CHECK(!remote.demo.feel.land_pause && !remote.demo.feel.surface_lift);
   sv::Q2Server& game = *sv::q2_of(r->rules);
