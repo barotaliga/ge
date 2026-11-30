@@ -90,6 +90,22 @@ inline std::string tag_text(uint64_t n) {
   return s;
 }
 
+// Why a match behind a router could not be reached through the rendezvous, in a player's words
+// (a join's refusal, said after "couldn't join <address>: ").
+inline std::string reach_refusal(ge::net::ReachWhy why) {
+  switch (why) {
+    case ge::net::ReachWhy::unknown_session:
+      return "the match is no longer listed, it may have ended";
+    case ge::net::ReachWhy::no_answer:
+      return "the rendezvous that lists the match did not answer";
+    case ge::net::ReachWhy::no_relay:
+    case ge::net::ReachWhy::timed_out:
+    case ge::net::ReachWhy::none:
+      break;
+  }
+  return "could not get through to the match's router";
+}
+
 // The server's node on `socket`, opened once it can be: at once with no accounts (`join` null,
 // unsealed), else sealed with the host key once `join->ready`, its clock set to the tokens' Unix
 // one. `opened` false: not yet (call again next frame). False with `error` when the socket
