@@ -16,7 +16,7 @@
 // ge:summary The server browser page's refresh, keys, table, footer and empty states
 // ge:keywords server-browser servers page table rows footer sort refresh join draw filter
 // ge:skill ui net
-// ge:test tests/shooters_edge_menu_test.cpp
+// ge:test tests/shooters_edge_servers_page_test.cpp
 #include "shooters_edge/menu/servers_page.hpp"
 
 #include <algorithm>
@@ -29,6 +29,7 @@
 #include <utility>
 
 #include "console/console.hpp"
+#include "net/rendezvous.hpp"
 #include "ui/font.hpp"
 
 namespace shooters_edge::menu {
@@ -127,6 +128,7 @@ std::string printable(const std::string& s) {
 ServersPage::~ServersPage() {
   gn::close_transport(own_);
   gn::close_transport(route_own_);
+  gn::close_transport(listing_own_);
 }
 
 void ServersPage::add_cvars(ge::console::Console& con) {
@@ -156,6 +158,15 @@ void ServersPage::add_cvars(ge::console::Console& con) {
        .values = "\"\": none (the default); TEXT: host:port words with spaces between (port "
                  "27900 when none is given)"},
       &hub_masters_);
+  con.cvars().bind(
+      {.name = "sb_rendezvous",
+       .fallback = "",
+       .flags = ge::console::kArchive,
+       .help = "The rendezvous whose list JOIN A GAME reads: the matches our own servers and "
+               "windows list there (sv_visibility listed), even behind a home router.",
+       .kind = ge::console::CvarKind::text,
+       .values = "\"\": none (the default); TEXT: host:port (port 3478 when none is given)"},
+      &rendezvous_);
   con.cvars().bind(
       {.name = "sb_servers",
        .fallback = "",
@@ -620,6 +631,28 @@ bool ServersPage::open(std::string* why) {
   if (query_.protocol != 0 && hub)
     for (const std::string& m : split_words(hub_masters_))
       resolve(m, gn::kMasterPort, config_.own_masters);
+  // The rendezvous's list, on a socket of its own (a directory reads every datagram it gets).
+  listing_ = false;
+  std::vector<gn::Address> rendezvous;
+  if (query_.listing != 0 && hub && !rendezvous_.empty())
+    resolve(rendezvous_, gn::kRendezvousPort, rendezvous);
+  gn::Transport* lt = listing_borrowed_;
+  if (!rendezvous.empty() && lt == nullptr) {
+    if (listing_own_.kind == gn::TransportKind::none &&
+        !gn::open_udp_transport(listing_own_, gn::ipv4(0, 0, 0, 0, 0), nullptr)) {
+      if (note_.empty()) note_ = "the rendezvous's socket did not open";
+    } else {
+      lt = &listing_own_;
+    }
+  }
+  if (!rendezvous.empty() && lt != nullptr) {
+    gn::DirectoryConfig dc;
+    dc.protocol = query_.listing;
+    dc.rendezvous = rendezvous[0];  // no LAN: the list's broadcast is the page's own
+    dc.seed = static_cast<uint64_t>(now_us_) * 2654435761u + 7u;
+    gn::directory_init(listing_dir_, dc, *lt);
+    listing_ = true;
+  }
   for (const std::string& s : servers) resolve(s, lan_first_, config_.servers);
   // The address book a game keeps (Quake II's `adr0`, `adr1`, ...): read in order until one is
   // not registered, the empty ones skipped.
@@ -733,6 +766,7 @@ void ServersPage::tell_done() {
 
 void ServersPage::refresh() {
   gn::server_list_refresh(list_, now_us_);
+  if (listing_) gn::directory_refresh(listing_dir_, now_us_);
   // The web lists asked again: no redirect followed, given up after `cl_http_timeout` s
   // of silence (15 when the game has none).
   double wait_s = 15;
@@ -773,6 +807,10 @@ void ServersPage::frame(double dt) {
     live_s_ = 0;
   }
   web_frame();
+  if (listing_) {
+    gn::directory_update(listing_dir_, now_us_);
+    gn::server_list_take_listed(list_, listing_dir_, now_us_);
+  }
   gn::server_list_update(list_, now_us_);
   write_caches();
   tell_done();
