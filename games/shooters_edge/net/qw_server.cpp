@@ -211,8 +211,7 @@ void handle_connect(QwServer& s, const gn::Address& from, const std::string& tex
     return;
   }
   if (s.cfg.native_only && (!s.tunnel || !gn::tunnel_carried(*s.tunnel, from))) {
-    const uint32_t theirs = native_ask_other(s.native_asks, from);
-    reject(s, from, theirs != 0 ? native_version_refusal(theirs) : std::string(kNativeRefusal));
+    reject(s, from, native_refusal(s.native_asks, from));
     return;
   }
   const auto qport = static_cast<uint16_t>(std::atoi(pg::word(w, 2)));

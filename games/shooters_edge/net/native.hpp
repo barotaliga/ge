@@ -158,6 +158,12 @@ inline uint32_t native_ask_other(const NativeAsks& a, const ge::net::Address& fr
     if (k.version != 0 && k.from == from) return k.version;
   return 0;
 }
+// What a native-only server tells a client that connected the classic way: which side is behind
+// when it asked with another version, else the general refusal.
+inline std::string native_refusal(const NativeAsks& a, const ge::net::Address& from) {
+  const uint32_t theirs = native_ask_other(a, from);
+  return theirs != 0 ? native_version_refusal(theirs) : std::string(kNativeRefusal);
+}
 
 // The server's node on `socket`, opened once it can be: at once with no accounts (`join` null,
 // unsealed), else sealed with the host key once `join->ready`, its clock set to the tokens' Unix

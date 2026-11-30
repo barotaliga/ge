@@ -272,11 +272,8 @@ void connect(Q2NetServer& s, const gn::Address& from, const std::vector<std::str
   if (ge::server::ban_refuses(s.bans, s.cfg.ban_mode, from,
                               s.cfg.unix_time ? s.cfg.unix_time() : 0))
     return refuse(s, from, "Banned.");
-  if (s.cfg.native_only && (!s.tunnel || !gn::tunnel_carried(*s.tunnel, from))) {  // sv_protocol
-    const uint32_t theirs = native_ask_other(s.native_asks, from);                 // native
-    return refuse(s, from,
-                  theirs != 0 ? native_version_refusal(theirs) : std::string(kNativeRefusal));
-  }
+  if (s.cfg.native_only && (!s.tunnel || !gn::tunnel_carried(*s.tunnel, from)))
+    return refuse(s, from, native_refusal(s.native_asks, from));  // sv_protocol native
   std::string userinfo = w[4];
   // A connect from a held slot's address and port: a repeat while the slot waits for its first
   // `new` (told again it is connected), else the client starting over: the old one dropped
