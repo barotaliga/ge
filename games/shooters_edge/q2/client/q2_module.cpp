@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "brush/map.hpp"
+#include "classic/q2_look.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -23,7 +24,7 @@
 #include "shooters_edge/q2/client/q2_game_screen.hpp"
 #include "shooters_edge/q2/client/q2_held.hpp"
 #include "shooters_edge/q2/client/q2_listen.hpp"
-#include "shooters_edge/q2/client/q2_look.hpp"
+#include "shooters_edge/q2/client/q2_missile.hpp"
 #include "shooters_edge/q2/client/q2_record.hpp"
 #include "shooters_edge/q2/client/q2_session.hpp"
 #include "shooters_edge/q2/client/q2_shells.hpp"

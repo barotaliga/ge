@@ -23,6 +23,7 @@
 #include "camera/first_person.hpp"
 #include "capture/av_export.hpp"
 #include "classic/enhance/cached.hpp"
+#include "classic/q2_look.hpp"
 #include "classic/vweps.hpp"
 #include "core/output.hpp"
 #include "gpu/target.hpp"
@@ -40,7 +41,6 @@
 #include "shooters_edge/hud/classic_art.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/q2/client/q2_bar.hpp"
-#include "shooters_edge/q2/client/q2_look.hpp"
 
 namespace shooters_edge::client {
 
@@ -105,13 +105,14 @@ void caption_type(const SearchPath& files, ge::ui::Image& glyphs, std::string& f
 // A Quake II entity's look bits (q2_look.hpp) onto its placing; its effect bits are the
 // Quake II's own, so none of them reaches the effects that read Quake's.
 void q2_placed(const DemoEntity& e, Placed& p) {
-  const Q2Look look = q2_look(static_cast<uint32_t>(e.effects), static_cast<uint32_t>(e.render_fx));
+  const ge::classic::Q2Look look =
+      ge::classic::q2_look(static_cast<uint32_t>(e.effects), static_cast<uint32_t>(e.render_fx));
   p.effects = 0;
   p.turns = look.turns;
   p.spinning = look.spinning;
   p.bobs = look.bobs;
   p.full_bright = look.full_bright;
-  p.bolt = look.missile == Q2Look::Missile::bolt;
+  p.bolt = look.missile == ge::classic::Q2Look::Missile::bolt;
   p.min_light = look.min_light;
   p.no_shadow = look.no_shadow;
   p.alpha *= look.alpha;
@@ -120,7 +121,8 @@ void q2_placed(const DemoEntity& e, Placed& p) {
   p.bleeds = look.bleeds;
   p.green_blood = look.green_blood;
   p.flies = look.flies;
-  p.q2_anim = e.effects & 0x3c00;  // its frames cycled by the picture's clock (q2_texture_frame)
+  p.q2_anim = e.effects &
+              0x3c00;  // its frames cycled by the picture's clock (ge::classic::q2_texture_frame)
   for (int c = 0; c < 3; c++) p.shell_rgb[c] = look.shell_rgb[c];
 }
 
@@ -136,8 +138,8 @@ int q2_own_look(const DemoState& s, const DemoEntity& e, Placed& p, int* carried
   p.modelindex = effect_model(listed, EffectModel::figure_q2);
   p.skin = 0;
   p.skin_name = slot < s.looks.size() ? s.looks[slot] : std::string();
-  if ((static_cast<uint32_t>(e.render_fx) & kRfUseDisguise) != 0)
-    p.skin_name = q2_disguised(p.skin_name);
+  if ((static_cast<uint32_t>(e.render_fx) & ge::classic::kRfUseDisguise) != 0)
+    p.skin_name = ge::classic::q2_disguised(p.skin_name);
   if (e.more[0] == kQ2OwnLook) {
     const int place = (e.skin >> 8) & 0xff;
     for (int i = 1, seen = 0; i < listed && place > 0; i++)
@@ -175,11 +177,12 @@ void demo_placed(const DemoState& s, std::vector<Placed>& out, bool draw_own, fl
     if (s.format == DemoFormat::q2) {
       q2_placed(e, p);
       if (q2_extended(s.protocol)) {  // a picture of the server's list worn as its skin
-        p.skin_picture = q2_custom_skin(static_cast<uint32_t>(e.render_fx), e.skin, s.images);
+        p.skin_picture =
+            ge::classic::q2_custom_skin(static_cast<uint32_t>(e.render_fx), e.skin, s.images);
         if (!p.skin_picture.empty()) p.skin = 0;
       }
-      p.infra_red =
-          q2_infra_red(s.rdflags, static_cast<uint32_t>(e.render_fx), p.shell, p.full_bright);
+      p.infra_red = ge::classic::q2_infra_red(s.rdflags, static_cast<uint32_t>(e.render_fx),
+                                              p.shell, p.full_bright);
     }
     p.scale = e.scale;
     for (int c = 0; c < 3; c++) p.colormod[c] = e.colormod[c];
