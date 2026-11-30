@@ -7,9 +7,11 @@
 #
 # usage: original.sh --game=q1|q2 --map=<map> --out=<dir> [--skill=1] [--times=0.1,3]
 #                    [--filter=monster_] [--pos="x y z"] [--angles="pitch yaw roll"]
-#                    [--renderer=soft|gl] [--cmd="<console line>"]...
+#                    [--renderer=soft|gl] [--mod=xatrix|rogue] [--cmd="<console line>"]...
 #   --renderer  Quake II only: gl (the default: coloured light, run under xvfb-run when there is no
 #               display) or soft (its software renderer, which draws the light grey)
+#   --mod       Quake II only: a mission pack's folder (xatrix or rogue) laid over baseq2, passed to
+#               the original's tool as its --game
 #
 # ge:summary The classic-compare skill: the original game run by its own tools, outputs normalised
 # ge:keywords classic-compare original vanilla agentshot agent_ents entity-dump fixed-step
@@ -18,7 +20,7 @@ set -euo pipefail
 
 root="$(git rev-parse --show-toplevel)"
 into="${GE_ORIGINALS:-$(dirname "$root")}"
-game="" map="" out="" renderer="" skill=1 times="0.1,3" filter="monster_" pos="" angles=""
+game="" map="" out="" renderer="" mod="" skill=1 times="0.1,3" filter="monster_" pos="" angles=""
 cmds=()
 for a in "$@"; do
   case "$a" in
@@ -31,6 +33,7 @@ for a in "$@"; do
     --pos=*) pos="${a#*=}" ;;
     --angles=*) angles="${a#*=}" ;;
     --renderer=*) renderer="${a#*=}" ;;
+    --mod=*) mod="${a#*=}" ;;
     --cmd=*) cmds+=(--cmd "${a#*=}") ;;
     *) echo "original.sh: unknown argument $a; next: see the usage at the top of this script" >&2; exit 2 ;;
   esac
@@ -44,6 +47,8 @@ case "$game" in
   q2) dir="$into/quake2"; first=0.2; nogun="cl_gun 0" ;;
   *) echo "original.sh: --game=$game is not q1 or q2" >&2; exit 2 ;;
 esac
+[[ -z "$mod" || "$game" == q2 ]] ||
+  { echo "original.sh: --mod is a Quake II mission pack; next: drop --mod for --game=$game" >&2; exit 2; }
 [[ -x "$dir/tools/agentshot.py" ]] ||
   { echo "original.sh: no $dir/tools/agentshot.py; next: run scripts/setup.sh" >&2; exit 2; }
 
@@ -62,6 +67,7 @@ rm -f "$out"/raw.* "$out"/ents.*.json
 args=(--map "$map" --skill "$skill" --fixed --ents "$list" --shot-at "$last" --nohud
       --cmd "$nogun" --out "$out/raw")
 [[ -n "$filter" ]] && args+=(--ents-filter "$filter")
+[[ -n "$mod" ]] && args+=(--game "$mod")
 # shellcheck disable=SC2206  # the pose is three numbers, split on purpose
 [[ -n "$pos" ]] && args+=(--pos $pos)
 # shellcheck disable=SC2206

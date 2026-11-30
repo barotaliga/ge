@@ -6,7 +6,9 @@
 #
 # usage: compare.sh <scenario.env> [--packs=<folder holding id1/ or baseq2/>] [--preset=debug]
 #                   [--out=<dir>] [-- <more lab flags>]
-#   <scenario.env>  a scenario (this skill's scenarios/): GAME MAP SKILL TIMES FILTER POS ANGLES
+#   <scenario.env>  a scenario (this skill's scenarios/): GAME MAP SKILL TIMES FILTER POS ANGLES,
+#                   and MOD for a Quake II mission pack (xatrix or rogue: its folder sits in --packs
+#                   beside baseq2/ and is laid over it, in ours and in the original)
 #   --packs         the folder the original's packs came from, holding id1/ (q1) or baseq2/ (q2);
 #                   default: the original's own checkout
 #
@@ -31,7 +33,7 @@ while (($#)); do
   esac
   shift
 done
-GAME="" RENDERER="" MAP="" SKILL=1 TIMES="0.1,3" FILTER="monster_" POS="" ANGLES="" CMDS=() CVARS=""
+GAME="" RENDERER="" MAP="" SKILL=1 TIMES="0.1,3" FILTER="monster_" POS="" ANGLES="" CMDS=() CVARS="" MOD=""
 # shellcheck disable=SC1090
 source "$scenario"
 name="$(basename "$scenario" .env)"
@@ -41,11 +43,17 @@ case "$GAME" in
   q2) folder="baseq2"; packs="${packs:-$into/quake2}" ;;
   *) echo "compare.sh: the scenario's GAME=$GAME is not q1 or q2" >&2; exit 2 ;;
 esac
+if [[ -n "$MOD" ]]; then
+  [[ "$GAME" == q2 ]] ||
+    { echo "compare.sh: MOD=$MOD is a Quake II mission pack, but GAME=$GAME; next: drop MOD from $scenario" >&2; exit 2; }
+  folder="$MOD"
+fi
 orig=(--game="$GAME" --map="$MAP" --skill="$SKILL" --times="$TIMES" --filter="$FILTER"
       --out="$out/original")
 [[ -n "$POS" ]] && orig+=(--pos="$POS")
 [[ -n "$ANGLES" ]] && orig+=(--angles="$ANGLES")
 [[ -n "$RENDERER" ]] && orig+=(--renderer="$RENDERER")
+[[ -n "$MOD" ]] && orig+=(--mod="$MOD")
 for c in "${CMDS[@]}"; do orig+=(--cmd="$c"); done
 "$root/.agents/skills/classic-compare/scripts/original.sh" "${orig[@]}"
 
