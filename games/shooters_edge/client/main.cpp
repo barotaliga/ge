@@ -713,11 +713,9 @@ int run_main(int argc, char** argv) {
                    listen.server->vwep);
   };
   loader.remix = &remix;
-  // Under a game's own bar (game_screen.hpp): the chat lines on screen (scr_chathud) alone of the
-  // HUD, in the bar's letters (scr_font).
-  se::HudArt chat_art;  // its letters, copied again when scr_font's picture changes
-  const ge::ui::Image* chat_font = nullptr;
-  const auto bar_chat_lines = [&](cl::GameScreen& bar, const se::Status& status) {
+  // Under a game's own bar (game_screen.hpp): its chat lines (scr_chathud) alone, its letters.
+  auto bar_chat_lines = [&, chat_art = se::HudArt{}, chat_font = (const ge::ui::Image*)nullptr](
+                            cl::GameScreen& bar, const se::Status& status) mutable {
     const ge::ui::Image* font = bar.chat_font();
     if (font != chat_font) {
       chat_font = font;

@@ -280,7 +280,10 @@ std::string free_match_file(const std::filesystem::path& folder, const std::stri
     bool free = true;
     for (const std::string& ext : exts) {
       std::error_code ec;
-      if (std::filesystem::exists(folder / (stem + "." + ext), ec)) free = false;
+      std::string file = stem;
+      file += '.';
+      file += ext;
+      if (std::filesystem::exists(folder / file, ec)) free = false;
     }
     if (free) return stem;
   }
