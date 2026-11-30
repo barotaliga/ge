@@ -1383,7 +1383,8 @@ TEST(the_window_joins_through_the_node_beside_a_classic_player_on_one_port) {
 
 // ENTITIES ON THE NODE'S SNAPSHOTS (M18x slice 3): the window through the node is sent no
 // packet entities; the rockets it fires reach it on the node's snapshots, each row in its frame
-// the server's own for that snapshot's tick, while the classic player beside it sees them in its
+// the server's own for that snapshot's tick, and its view draws them (the live recording gets the
+// snapshot's entities as the packet's list), while the classic player beside it sees them in its
 // packet entities.
 TEST(the_window_through_the_node_reads_its_entities_off_the_snapshots) {
   Rig rig;
@@ -1393,13 +1394,20 @@ TEST(the_window_through_the_node_reads_its_entities_off_the_snapshots) {
   CHECK(rig.start());
   CHECK_MSG(rig.join(), "the window never played through the node");
   const gn::Schema schema = cn::native_ents_schema();
-  int seen = 0, other_seen = 0, rows = 0, off = 0;
+  int seen = 0, other_seen = 0, drawn = 0, rows = 0, off = 0;
   for (int f = 0; f < 3 * 77; f++) {
     rig.remote.hands.buttons = f % 70 < 4 ? sh::kButtonAttack : 0;
     rig.frame();
     const cn::QwClientEnd& w = rig.remote.end;
     const cn::QwClientEnd& o = rig.other;
     if (o.valid_frame >= 0 && !o.frames[o.valid_frame & 63].ents.empty()) other_seen++;
+    // What the window's view draws (it reads the live recording): the rockets there too.
+    const auto& view = rig.remote.demo.state.entities;
+    for (size_t n = sh::kMaxClients + 1; n < view.size(); n++)
+      if (view[n].model != 0) {
+        drawn++;
+        break;
+      }
     if (!w.native_ents.on || !w.native_ents.rep.has_snapshot) continue;
     const gn::ReplicateClient& rc = w.native_ents.rep;
     const gn::Snap& snap = rc.ring[rc.newest % rc.ring.size()];
@@ -1417,6 +1425,8 @@ TEST(the_window_through_the_node_reads_its_entities_off_the_snapshots) {
         w.svc_counts[cn::svc::deltapacketentities] == 0);
   CHECK_MSG(seen > 10, "frames with a rocket through the node: " + std::to_string(seen));
   CHECK_MSG(other_seen > 10, "frames with a rocket classically: " + std::to_string(other_seen));
+  CHECK_MSG(drawn > 10,
+            "frames whose view drew a rocket through the node: " + std::to_string(drawn));
   CHECK_MSG(rows > 10 && off == 0, std::to_string(off) + " of " + std::to_string(rows) +
                                        " rows' fields differ from the server's own");
   CHECK(w.valid_frame >= 0 && w.entities_last >= 0);

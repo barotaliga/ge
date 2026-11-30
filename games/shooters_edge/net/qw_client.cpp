@@ -655,15 +655,16 @@ void on_entities(QwClientEnd& c, gn::Reader& r, bool delta) {
 // A packet's frame through the node: its entities the newest snapshot's (qw_native_ents.hpp), in
 // the list the classic frame fills; counted with the delta frames, as each snapshot is a delta
 // against the one acked.
-void native_frame(QwClientEnd& c) {
+bool native_frame(QwClientEnd& c) {
   const uint32_t seq = c.ch.incoming_sequence;
   ClientFrame& f = c.frames[seq & 63];
-  if (!native_ents_read(c.native_ents, f.ents)) return;
+  if (!native_ents_read(c.native_ents, f.ents)) return false;
   f.sequence = seq;
   f.valid = true;
   c.valid_frame = static_cast<int>(seq);
   c.entities_last = static_cast<int64_t>(f.ents.size());
   c.delta_frames++;
+  return true;
 }
 
 sh::MoveType move_type_of(const PlayerState& p) {
@@ -848,9 +849,12 @@ void read_payload(QwClientEnd& c, const uint8_t* data, size_t size, size_t at) {
   r.at = at;
   WireCtx ctx;
   std::vector<std::pair<size_t, size_t>> messages;  // each message's bytes, for a recording
+  const uint8_t* kept = data;  // what a recording keeps: through the node, with the entities added
+  size_t kept_size = size;
   const auto recorded = [&] {
-    if (c.record) record_packet(*c.record, c.now, {data, at}, {data, size}, messages);
-    if (c.level_record) record_packet(*c.level_record, c.now, {data, at}, {data, size}, messages);
+    if (c.record) record_packet(*c.record, c.now, {kept, at}, {kept, kept_size}, messages);
+    if (c.level_record)
+      record_packet(*c.level_record, c.now, {kept, at}, {kept, kept_size}, messages);
   };
   while (remaining(r) > 0 && c.stage != ClientStage::dropped) {
     const size_t from = r.at;
@@ -872,7 +876,23 @@ void read_payload(QwClientEnd& c, const uint8_t* data, size_t size, size_t at) {
       c.voice_heard[m.ints[0]]++;
     apply(c, m);
   }
-  if (c.native_ents.on) native_frame(c);
+  // Through the node the frame's entities came on the snapshots: the recording (and the window's
+  // view, which reads it live) gets them as the packet's full entity list, as the classic road
+  // would have carried them.
+  std::vector<uint8_t> with;
+  if (c.native_ents.on && native_frame(c) && (c.record || c.level_record)) {
+    with.assign(data, data + size);
+    with.resize(size + kMaxMsgLen);
+    gn::Writer w = gn::make_writer(with.data() + size, kMaxMsgLen);
+    gn::write_u8(w, svc::packetentities);
+    write_packet_entities(w, nullptr, c.frames[c.valid_frame & 63].ents, c.baselines, c.ext);
+    if (!w.overflow) {
+      with.resize(size + w.size);
+      messages.emplace_back(size, with.size());
+      kept = with.data();
+      kept_size = with.size();
+    }
+  }
   recorded();
 }
 
