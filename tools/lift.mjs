@@ -14,15 +14,27 @@
 //
 //   node tools/lift.mjs plan <from>... --to=<dir>         code in this tree
 //   node tools/lift.mjs plan --from-licence=<spdx> --to=<dir>   code from outside (its SPDX id)
+//   node tools/lift.mjs read <spdx> --source=<name>      THIS SESSION READ SOURCE UNDER <spdx>
+//   node tools/lift.mjs check [--base=<ref>]                 the change writes only code of what it read
 //   node tools/lift.mjs selftest
 //
-// Exit 0 for direct, 3 for clean-room, 4 for ask, 2 for a usage error.
+// A session that reads GPL source may write code only under that same licence: GPL-2.0-or-later
+// source for the GPL-2.0-or-later directories, GPL-3.0-or-later source for GPL-3.0-or-later ones,
+// and nothing on the MPL-2.0 side. `read` records it in the checkout (.cache/lift/read.json, never
+// committed: a new checkout is a new session); `check` (in `make precheck`) fails every changed
+// code file whose licence is not the one this session read: after reading GPL code, nothing is
+// implemented outside the GPL modules of that licence. Prose (docs, skills, Markdown) and the
+// build's file lists are not implementations and pass; prose carries facts in our own words only.
+//
+// plan exits 0 for direct, 3 for clean-room, 4 for ask; check exits 1 on a write outside the
+// licence read; every command exits 2 on a usage error.
 //
 // ge:summary Licence gate for moving code between directories: direct, clean room or ask, from
 // ge:summary each side's LICENSE.md, with the copyright lines the code carries
 // ge:keywords lift, licence, gpl, mpl, clean-room, move-code, relicense, taint, gate
 // ge:skill lift
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { licenceOf } from "./clean-room.mjs";
 
@@ -93,6 +105,51 @@ function plan(args, paths) {
   return { direct: 0, "clean-room": 3, ask: 4 }[worst];
 }
 
+// ---- the session's reads: GPL source read here binds what this checkout may write -------------
+const READ_FILE = join(ROOT, ".cache/lift/read.json");
+const reads = () => (existsSync(READ_FILE) ? JSON.parse(readFileSync(READ_FILE, "utf8")).reads : []);
+// The code files a change writes: not prose, which carries facts in our words.
+// The build's lists (CMakeLists.txt, .cmake) only name files and implement nothing, so they pass.
+const CODE = /\.(c|h|cc|cpp|hpp|inc|inl|mjs|js|py|wgsl|sh|qc)$/;
+export function mayWrite(read, fileSide) {
+  if (!read.length) return true;
+  return read.every((r) => r === fileSide); // the same licence as every source this session read
+}
+function recordRead(args, paths) {
+  const spdx = paths[0];
+  if (!spdx || !args.source) {
+    console.error("lift read: name the licence and the source; next: node tools/lift.mjs read GPL-2.0-or-later --source=<project>");
+    return 2;
+  }
+  if (!GPL.test(spdx) && !GPL_COMPATIBLE.has(spdx) && !NEVER.has(spdx)) {
+    console.log(`lift read: ${spdx} binds nothing (permissive); keep its notice where its licence asks`);
+    return 0;
+  }
+  const list = reads().filter((r) => !(r.licence === spdx && r.source === args.source));
+  list.push({ licence: spdx, source: args.source, at: new Date().toISOString() });
+  mkdirSync(join(ROOT, ".cache/lift"), { recursive: true });
+  writeFileSync(READ_FILE, JSON.stringify({ reads: list }, null, 1) + "\n");
+  const sides = [...new Set(list.map((r) => r.licence))];
+  console.log(`lift read: this checkout read ${sides.join(" and ")} source; it may write code only in ${sides.length > 1 ? "no directory (two licences read: use another session)" : sides[0] + " directories"}`);
+  return 0;
+}
+function check(args) {
+  const list = reads();
+  if (!list.length) { console.log("lift check: no GPL source read in this checkout"); return 0; }
+  const sides = [...new Set(list.map((r) => r.licence))];
+  const base = args.base ?? "origin/main";
+  let mb = "HEAD";
+  try { mb = execFileSync("git", ["merge-base", base, "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim(); } catch {}
+  const changed = execFileSync("git", ["diff", "--name-only", mb], { cwd: ROOT, encoding: "utf8" }).split("\n")
+    .concat(execFileSync("git", ["ls-files", "--others", "--exclude-standard"], { cwd: ROOT, encoding: "utf8" }).split("\n"))
+    .filter((f) => f && CODE.test(f));
+  const bad = changed.filter((f) => !mayWrite(sides, licenceOf(join(ROOT, f)).side));
+  for (const f of bad)
+    console.error(`lift check: ${f} is ${licenceOf(join(ROOT, f)).side} code, but this checkout read ${sides.join(" and ")} source; next: revert it here and write it in a session that has not read that source (lift skill § One licence per session)`);
+  if (!bad.length) console.log(`lift check: ok (${changed.length} code files, all ${sides.join(" and ")})`);
+  return bad.length ? 1 : 0;
+}
+
 function selftest() {
   const cases = [
     ["MPL-2.0", "MPL-2.0", "direct"], ["MPL-2.0", "GPL-2.0-or-later", "direct"],
@@ -107,6 +164,11 @@ function selftest() {
     const got = road(f, t).road;
     if (got !== want) { console.error(`lift selftest: ${f} -> ${t} is ${got}, want ${want}`); ok = false; }
   }
+  for (const [read, side, want] of [[[], "MPL-2.0", true], [["GPL-2.0-or-later"], "GPL-2.0-or-later", true],
+    [["GPL-2.0-or-later"], "MPL-2.0", false], [["GPL-3.0-or-later"], "GPL-2.0-or-later", false],
+    [["GPL-3.0-or-later"], "GPL-3.0-or-later", true], [["GPL-2.0-or-later", "GPL-3.0-or-later"], "GPL-3.0-or-later", false]]) {
+    if (mayWrite(read, side) !== want) { console.error(`lift selftest: after reading ${read.join("+") || "nothing"}, writing ${side} is ${!want}, want ${want}`); ok = false; }
+  }
   if (licenceOf(join(ROOT, "plugins/shooter")).side === "MPL-2.0" || licenceOf(join(ROOT, "engine/core")).side !== "MPL-2.0") {
     console.error("lift selftest: the tree's licence line moved (plugins/shooter should be GPL, engine/core MPL-2.0); next: update the selftest with the line");
     ok = false;
@@ -120,7 +182,9 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.
   const args = Object.fromEntries(rest.filter((a) => a.startsWith("--")).map((a) => { const m = a.match(/^--([\w-]+)(?:=(.*))?$/); return [m[1], m[2] ?? ""]; }));
   const paths = rest.filter((a) => !a.startsWith("--"));
   if (cmd === "plan") process.exit(plan(args, paths));
+  if (cmd === "read") process.exit(recordRead(args, paths));
+  if (cmd === "check") process.exit(check(args));
   if (cmd === "selftest") process.exit(selftest() ? 0 : 1);
-  console.error("lift: unknown command; next: node tools/lift.mjs plan <from>... --to=<dir> (or selftest)");
+  console.error("lift: unknown command; next: node tools/lift.mjs plan <from>... --to=<dir> (or read, check, selftest)");
   process.exit(2);
 }

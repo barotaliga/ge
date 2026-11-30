@@ -1,6 +1,6 @@
 ---
 name: lift
-description: "Use before moving or rewriting code from one directory into another in gameengine2 (lifting a game's or a plugin's code up into a shared plugin or the engine, pushing it down, or bringing code in from outside), and for the GPL audit. The licence gate (`tools/lift.mjs plan`: direct, clean room or ask, from each side's LICENSE.md), the clean-room lift for GPL code going to an MPL-2.0 directory (the source files are off limits even though they are on disk), the similarity gate that proves a rewrite is far enough from what it replaces (`tools/similarity.mjs compare`: struct, rename, names, numbers, comments, translation; blind by default), the whole-tree audit of every MPL file against the GPL sources (`make gpl-audit`, CI's gpl-audit job), the sources' manifest (gpl-sources.json) and the reviewed list (gpl-reviewed.json)."
+description: "Use before reading GPL source in a session (one licence per session: `tools/lift.mjs read` and `check`), and before moving or rewriting code from one directory into another in gameengine2 (lifting a game's or a plugin's code up into a shared plugin or the engine, pushing it down, or bringing code in from outside), and for the GPL audit. The licence gate (`tools/lift.mjs plan`: direct, clean room or ask, from each side's LICENSE.md), the clean-room lift for GPL code going to an MPL-2.0 directory (the source files are off limits even though they are on disk), the similarity gate that proves a rewrite is far enough from what it replaces (`tools/similarity.mjs compare`: struct, rename, names, numbers, comments, translation; blind by default), the whole-tree audit of every MPL file against the GPL sources (`make gpl-audit`, CI's gpl-audit job), the sources' manifest (gpl-sources.json) and the reviewed list (gpl-reviewed.json)."
 ---
 
 # Lift: move code, or rewrite it, by what its licence allows
@@ -18,6 +18,28 @@ the piece.
 
 Read the lessons first: `make lessons ARGS=lift`. Load `plugins` beside it for any move, and
 `clean-room` for a clean-room lift.
+
+## 0. One licence per session
+
+**A session that reads GPL source implements nothing outside the GPL modules of that same
+licence.** GPL-2.0-or-later source (the classic Quake games) is read only for code in the
+GPL-2.0-or-later directories; GPL-3.0-or-later source (Doom 3) only for GPL-3.0-or-later modules,
+never for GPL-2.0 code; and no GPL source for anything on the MPL-2.0 side, in that session or
+later in it. The tree's own GPL directories are GPL source too: a session that opens
+`plugins/shooter/` to work there records it like any other. The session is the unit, because what it has read stays in its context: a session
+that has read one licence's source and is then asked for work elsewhere hands that work to
+another session (the coordinator starts one), never does it "from the facts".
+
+```sh
+node tools/lift.mjs read GPL-2.0-or-later --source=<project>   # BEFORE the first file of it is opened
+node tools/lift.mjs check                                       # in make precheck: changed code of that licence only
+```
+
+`read` records the licence in this checkout (`.cache/lift/read.json`, never committed); `check`
+fails every changed code file (C, C++, WGSL, scripts) whose directory is under another licence,
+and two licences read fail everything. Prose (docs, skills) and the build's file lists implement
+nothing and pass. Reading permissive source needs no record. Planning work for another session
+is not implementing: a GPL session may write a brief, never the code.
 
 ## 1. The gate: `tools/lift.mjs plan`
 
