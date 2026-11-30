@@ -3,6 +3,7 @@
 // ge:summary A hosting window's lobby words and settings: ready, team, sv_lobby, sv_port, sv_bots
 // ge:keywords lobby console add_lobby_words add_listen_cvars sv_lobby sv_port sv_login hosting
 // ge:keywords sv_hostname net_port sv_password sv_bots sv_login sv_open_port sv_gateway
+// ge:keywords sv_master
 // ge:skill net console
 // ge:test tests/shooters_edge_lobby_test.cpp
 #include "server/listen_console.hpp"
@@ -100,6 +101,13 @@ void add_listen_cvars(console::Cvars& cvars, const ListenTargets& t) {
                       "else a search for one)",
               .kind = console::CvarKind::text},
              &t.gateway);
+  cvars.bind({.name = "sv_master",
+              .fallback = "",
+              .help = "the master servers the next match others join reports itself to, so "
+                      "server browsers list it (host:port words; \"\": none); takes effect with "
+                      "the next map",
+              .kind = console::CvarKind::text},
+             &t.masters);
   cvars.bind({.name = "sv_maxclients",
               .fallback = "32",
               .help = "the match's slots: the player, the bots and who joins (1..32)",
