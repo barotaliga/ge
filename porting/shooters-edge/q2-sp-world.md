@@ -1,7 +1,7 @@
 # Quake II single player: what a player would notice (audit A)
 
 Source read: id Software's Quake II game library, the GPL-2.0 source release. Where Yamagi Quake II
-differs in a way that matters, it is noted. Our side is games/shooters_edge/server/q2_*.cpp and
+differs in a way that matters, it is noted. Our side is games/shooters_edge/q2/server/q2_*.cpp and
 q2_*.hpp, q2/net/q2_game.cpp and the notes porting/shooters-edge/q2-movers.md, q2-rules.md and
 q2-campaign.md.
 

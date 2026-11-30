@@ -34,7 +34,7 @@ missed there).**
   save into `save1`.
 
 Every line is one thing a player, a server admin or a game library can see, marked against our
-tree: `games/shooters_edge/net/q2_*` (the protocol endpoint), `games/shooters_edge/server/q2_*`
+tree: `games/shooters_edge/q2/net/q2_*` (the protocol endpoint), `games/shooters_edge/q2/server/q2_*`
 (our rules and the hosted game library), `engine/server` (every game's server core),
 `engine/console`. Notes cross-referenced: `porting/shooters-edge/q2-gaps2-server.md` (gaps S1 to
 S41; it was read against the fork, so S32's extended queries do not apply upstream),

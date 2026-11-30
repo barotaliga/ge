@@ -2,7 +2,7 @@
 
 Clean-room reader's checklist, 2026-11-21. Reference read: the Yamagi Quake II game library
 (baseq2), every file of its game directory. No code; messages players see are quoted exactly.
-Ours read from this tree (games/shooters_edge/server/q2_*, net/q2_*, rules/, the q2-*.md
+Ours read from this tree (games/shooters_edge/q2/server/q2_*, net/q2_*, rules/, the q2-*.md
 notes). Rank-1 rows R1 to R7 and R13 of `porting/shooters-edge/q2-gaps2-rules.md` are treated as
 landed. Row cross-references: R = q2-gaps2-rules.md, S = q2-gaps2-server.md, C =
 q2-gaps2-client.md; "world NN" / "monsters NN" = q2-sp-world.md / q2-sp-monsters.md (all landed per

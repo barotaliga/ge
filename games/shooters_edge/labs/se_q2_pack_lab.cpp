@@ -129,7 +129,7 @@ const gl::LabSpec kSpec{
     "se-q2-pack",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/client/q2_demo: Quake II's client recordings on the replay file",
+    "games/shooters_edge/q2/client/q2_demo: Quake II's client recordings on the replay file",
     "replay",
     "Does a recording of Quake II pack into the replay file and come back byte for byte, every "
     "block walked, and how much smaller than the recording and than zstd is it?",

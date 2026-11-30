@@ -167,7 +167,7 @@ const gl::LabSpec kSpec{
     "se-q2-tv",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/client/q2_tv: Quake II's match broadcast live through a TV node",
+    "games/shooters_edge/q2/client/q2_tv: Quake II's match broadcast live through a TV node",
     "replay",
     "Broadcast through our TV node to viewers who join at different times, what does Quake II's "
     "match cost a second, and does every viewer get the whole recording back exactly?",

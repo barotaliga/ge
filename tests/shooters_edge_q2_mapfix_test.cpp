@@ -1,4 +1,4 @@
-// shooters_edge/server/q2_mapfix: the visibility patch by map checksum (rows only gain bits, both
+// shooters_edge/q2/server/q2_mapfix: the visibility patch by map checksum (rows only gain bits, both
 // sets, a map it does not know untouched) and the entity file's name by the CRC-16 of the entities;
 // a server of Quake II plays a map with the entities of its file under sv_entpath; the dedicated
 // server's terminal runs status, listmaps, gamemode and say on it; a movie between maps is a level

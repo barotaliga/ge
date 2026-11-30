@@ -1,7 +1,7 @@
 ---
 title: Quake II mover teams move as one; split near-cap files by vocabulary headers
 date: 2026-11-20
-scope: games/shooters_edge/server/q2_map*.cpp
+scope: games/shooters_edge/q2/server/q2_map*.cpp
 concepts: [team-movers, door-team, train-team, blocked, undo, line-cap, precheck]
 ---
 

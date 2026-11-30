@@ -1,4 +1,4 @@
-// games/shooters_edge/net/q2_match and the match switches of Quake II's rules: our Quake II server
+// games/shooters_edge/q2/net/q2_match and the match switches of Quake II's rules: our Quake II server
 // warms up until both players are ready (fraglimit held at 0 meanwhile), `unready` takes a ready
 // back, the countdown restarts the map as the match with the limits back; `time` calls a timeout
 // that pauses the rules and from the caller ends it; a newcomer to a closed match is kept on the

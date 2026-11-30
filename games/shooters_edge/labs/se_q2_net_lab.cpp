@@ -1,4 +1,4 @@
-// LAB `se-q2-net`: QUAKE II'S LIVE PROTOCOL (games/shooters_edge/net/q2_*.hpp). Without
+// LAB `se-q2-net`: QUAKE II'S LIVE PROTOCOL (games/shooters_edge/q2/net/q2_*.hpp). Without
 // `--server` our scripted client joins our Quake II net server on the simulated network
 // (deterministic: the smoke run) and a second player walks; with `--server=<host:port>` the client
 // joins a live server of Quake II's protocol over UDP by the wall clock. It answers whether the
@@ -252,7 +252,7 @@ const gl::LabSpec kSpec{
     "se-q2-net",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/net/q2_*: Quake II's live protocol, client and server",
+    "games/shooters_edge/q2/net/q2_*: Quake II's live protocol, client and server",
     "net",
     "Our Quake II client through a server's signon, on our server simulated or a live one: does it "
     "get frames as deltas, do its moves move it, and does its recording walk whole?",

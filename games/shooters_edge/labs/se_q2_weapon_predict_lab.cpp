@@ -675,7 +675,7 @@ const gl::LabSpec kSpec{
     "se-q2-weapon-predict",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/net/q2_weapon: the joined window's own Quake II weapon predicted from the "
+    "games/shooters_edge/q2/net/q2_weapon: the joined window's own Quake II weapon predicted from the "
     "newest frame's gun",
     "net",
     "How soon does the window joined to a server of Quake II hear and show its own shot, with "

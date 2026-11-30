@@ -338,7 +338,7 @@ const gl::LabSpec kSpec{
     "se-remix-q1-arms",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/server/q2_quake_arms: Quake's weapons fired whole by Quake II's rules",
+    "games/shooters_edge/q2/server/q2_quake_arms: Quake's weapons fired whole by Quake II's rules",
     "shooter",
     "Does each of Quake's weapons fire on Quake II's rules at Quake's own period, spend Quake's "
     "ammunition, and send Quake's own looks, where the renamed Quake II weapon did not?",

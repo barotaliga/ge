@@ -1,4 +1,4 @@
-// games/shooters_edge/net/q2_net*.hpp, q2_client.hpp, q2_net_server.hpp: Quake II's
+// games/shooters_edge/q2/net/q2_net*.hpp, q2_client.hpp, q2_net_server.hpp: Quake II's
 // live protocol. A move and its checksum come back as written; the scripted client joins the
 // Quake II's net server on the simulated network through the whole signon, its frames are deltas,
 // its recording walks whole, and a client that walks forward is seen to move; refusals read as a

@@ -238,7 +238,7 @@ const gl::LabSpec kSpec{
     "se-q2-record",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/server/q2_wire: a match on Quake II's rules recorded as its demo",
+    "games/shooters_edge/q2/server/q2_wire: a match on Quake II's rules recorded as its demo",
     "replay",
     "Two players on Quake II's rules recorded through the server-side wire: how many frames and "
     "bytes, does Quake II's reader walk it whole, does the .ged give the .dm2 back, and do two "

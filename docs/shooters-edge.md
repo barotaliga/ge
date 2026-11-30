@@ -1617,7 +1617,7 @@ session (`qw_trial`):
 `se-net` runs the session under every preset. `se-interop` is a stub until the dedicated
 server's classic flag and existing programs are at hand.
 
-**Quake II's protocol** (`games/shooters_edge/net/q2_*`, protocol 34, M18v9) is spoken the
+**Quake II's protocol** (`games/shooters_edge/q2/net/q2_*`, protocol 34, M18v9) is spoken the
 same way, beside the classic one and sharing its net channel:
 
 - **Out of band**: the challenge (one number per address), the connect with the protocol, qport,
