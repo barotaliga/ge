@@ -217,7 +217,7 @@ TEST(a_shot_during_a_switch_rushes_the_new_weapon_up) {
   CHECK(rushed <= s.switch_s * (1 - se::kSwitchDownShare) / s.switch_fire + 3 * dt);
 }
 
-TEST(cl_gunswitch_0_changes_the_weapon_at_once) {
+TEST(r_viewmodel_switch_0_changes_the_weapon_at_once) {
   se::ViewSettings s;
   s.switch_s = 0;
   se::Hand hand;
