@@ -247,10 +247,9 @@ const std::vector<gs::GameRule>& all_rules() {
   static const std::vector<gs::GameRule> rules = [] {
     std::vector<gs::GameRule> out(std::begin(kModRules), std::end(kModRules));
     int count = 0;
-    const sh::Setting* table = sh::settings_table(count);
+    const sh::Setting* t = sh::settings_table(count);
     for (int i = 0; i < count; i++)
-      out.push_back(
-          {table[i].name, table[i].help, nullptr, table[i].values, true, table[i].related});
+      out.push_back({t[i].name, t[i].help, nullptr, t[i].values, true, t[i].related});
     for (const gs::GameRule& r : endpoint_rules()) out.push_back(r);
     out.insert(out.end(), std::begin(gs::kOvertimeRules), std::end(gs::kOvertimeRules));
     for (const gs::GameRule& r : cl::remix_rules()) out.push_back(r);  // the server's remix
