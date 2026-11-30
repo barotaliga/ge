@@ -1,0 +1,108 @@
+// The GPU's clock tied to the CPU's (engine/gpu/clock.hpp): the bound's arithmetic on made samples,
+// then a calibration on the device, whose offset places a later submit's timestamp between the
+// steady clock's reading before that submit and after its work was done.
+//
+// ge:summary Tests for the GPU clock's calibration: the offset's bounds, and a timestamp placed
+// ge:keywords test gpu clock calibration offset spread drift timestamp
+// ge:skill gpu testing
+#include <array>
+#include <chrono>
+#include <cstdint>
+
+#include "check.hpp"
+#include "gpu/clock.hpp"
+#include "gpu/pipeline.hpp"
+#include "gpu/target.hpp"
+#include "gpu/test_scene.hpp"
+#include "gpu/timer.hpp"
+#include "gpu_support.hpp"
+
+namespace {
+
+int64_t steady_ns() {
+  return std::chrono::duration_cast<std::chrono::nanoseconds>(
+             std::chrono::steady_clock::now().time_since_epoch())
+      .count();
+}
+
+}  // namespace
+
+TEST(the_offset_is_the_tightest_upper_bound_and_the_spread_its_width) {
+  // gpu - before: 1000, 900, 950 (the upper bounds); gpu - after: 700, 600, 820 (the lower).
+  const std::array<ge::gpu::ClockSample, 3> s{{
+      {.cpu_before_ns = 100, .cpu_after_ns = 400, .gpu_ns = 1100},
+      {.cpu_before_ns = 1000, .cpu_after_ns = 1300, .gpu_ns = 1900},
+      {.cpu_before_ns = 2000, .cpu_after_ns = 2130, .gpu_ns = 2950},
+  }};
+  const ge::gpu::GpuClock c = ge::gpu::clock_from(s);
+  CHECK(c.valid);
+  CHECK(c.offset_ns == 900);
+  CHECK(c.spread_ns == 80);  // 900 - 820
+  CHECK(c.samples == 3);
+  // Every sample's timestamp maps to the CPU's clock at or after its submit.
+  for (const auto& x : s) CHECK(c.to_cpu_ns(x.gpu_ns) >= x.cpu_before_ns);
+}
+
+TEST(a_sample_whose_clocks_run_backwards_or_without_a_stamp_gives_no_clock) {
+  CHECK(!ge::gpu::clock_from({}).valid);
+  const std::array<ge::gpu::ClockSample, 1> back{
+      {{.cpu_before_ns = 50, .cpu_after_ns = 40, .gpu_ns = 90}}};
+  CHECK(!ge::gpu::clock_from(back).valid);
+  const std::array<ge::gpu::ClockSample, 1> none{
+      {{.cpu_before_ns = 50, .cpu_after_ns = 60, .gpu_ns = 0}}};
+  CHECK(!ge::gpu::clock_from(none).valid);
+}
+
+TEST(samples_that_disagree_give_no_negative_spread) {
+  const std::array<ge::gpu::ClockSample, 2> s{{
+      {.cpu_before_ns = 0, .cpu_after_ns = 10, .gpu_ns = 100},     // offset in [90, 100]
+      {.cpu_before_ns = 500, .cpu_after_ns = 505, .gpu_ns = 700},  // in [195, 200]: drifted
+  }};
+  const ge::gpu::GpuClock c = ge::gpu::clock_from(s);
+  CHECK(c.valid && c.offset_ns == 100 && c.spread_ns == 0);
+}
+
+TEST(drift_is_the_offsets_difference) {
+  ge::gpu::GpuClock a, b;
+  a.valid = b.valid = true;
+  a.offset_ns = 1000;
+  b.offset_ns = 1250;
+  CHECK(ge::gpu::drift_ns(a, b) == 250);
+  b.valid = false;
+  CHECK(ge::gpu::drift_ns(a, b) == 0);
+}
+
+TEST(a_calibrated_clock_places_a_later_pass_inside_its_submit_and_its_wait) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  if (!d->features.has(ge::gpu::Feature::timestamp_query)) return;  // nothing to tie
+  const ge::gpu::GpuClock clock = ge::gpu::calibrate_clock(*d, 6);
+  CHECK(clock.valid);
+  if (!clock.valid) return;
+  CHECK(clock.samples == 6);
+  CHECK(clock.spread_ns >= 0);
+
+  ge::gpu::PipelineSet manifest;
+  const uint32_t scene = ge::gpu::add_test_scene(*d, manifest, wgpu::TextureFormat::RGBA8Unorm);
+  CHECK(manifest.finish(*d));
+  ge::gpu::end_load(*d);
+  const ge::gpu::Target target = ge::gpu::create_target(*d, "clock.final", 64, 32);
+  ge::gpu::PassTimer timer;
+  CHECK(timer.init(*d, "clock.pass", 1));
+  wgpu::CommandEncoder encoder = d->device.CreateCommandEncoder();
+  ge::gpu::draw_test_scene(encoder, manifest.render(scene), target.view, timer.writes(0));
+  timer.resolve(encoder);
+  const wgpu::CommandBuffer commands = encoder.Finish();
+  const int64_t before = steady_ns();
+  d->queue.Submit(1, &commands);
+  timer.request(*d);
+  timer.wait(*d);
+  const int64_t after = steady_ns();
+  CHECK(timer.begin_ns() != 0);
+  const int64_t began = clock.to_cpu_ns(timer.begin_ns());
+  // The offset is an upper bound, so the pass is placed no earlier than it ran: at or after the
+  // submit. It ran before the readback came back, and the placement may be late by the spread.
+  CHECK(began >= before);
+  CHECK(began <= after + clock.spread_ns);
+  CHECK(began + static_cast<int64_t>(timer.ms(0) * 1e6) <= after + clock.spread_ns);
+}

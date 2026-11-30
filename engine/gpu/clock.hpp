@@ -1,0 +1,64 @@
+// THE GPU'S CLOCK ON THE CPU'S: a timestamp query reads the GPU's own clock, which has no known
+// offset to the CPU's steady clock, so a pass's time cannot be placed beside the CPU's work
+// without one. `calibrate_clock` measures it: with the GPU idle, it notes the steady clock, submits
+// a command buffer holding only an empty compute pass that writes a timestamp, and notes the clock
+// again once that work is done. The timestamp was written between the two, so each sample bounds
+// the offset (gpu - cpu) from both sides:
+//
+//   gpu - after  <=  offset  <=  gpu - before
+//
+// `clock_from` keeps the tightest upper bound (the smallest gpu - before), so every sample's
+// timestamp maps to a CPU time at or after its submit: a GPU lane drawn with it never starts
+// before the work was handed over. `spread_ns` is how far the true offset may lie below it (the
+// largest gpu - after): the placement's uncertainty, which is the submit's latency on an idle GPU.
+//
+// The two clocks drift apart slowly (each runs on its own crystal); calibrate again before a long
+// recording is read, and compare the two (`drift_ns`). Without the `timestamp-query` tier the
+// clock is invalid and nothing is placed by it.
+//
+// ge:summary The GPU's timestamp clock tied to the CPU's steady clock by a calibration submit
+// ge:keywords gpu clock calibration offset timestamp steady-clock gpu-lane queue-time drift
+// ge:keywords calibrate_clock clock_from to_cpu_ns load-monitor
+// ge:skill gpu perf
+// ge:test tests/gpu_clock_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <span>
+
+#include "gpu/device.hpp"
+
+namespace ge::gpu {
+
+// One calibration submit: the steady clock (ns) just before it and once its work was done, and
+// the timestamp the GPU wrote in between (ns on the GPU's clock).
+struct ClockSample {
+  int64_t cpu_before_ns = 0;
+  int64_t cpu_after_ns = 0;
+  uint64_t gpu_ns = 0;
+};
+
+struct GpuClock {
+  bool valid = false;
+  int64_t offset_ns = 0;  // gpu - cpu: the tightest upper bound the samples give
+  int64_t spread_ns = 0;  // the true offset lies in [offset_ns - spread_ns, offset_ns]
+  int samples = 0;
+  // A GPU timestamp as the CPU's steady clock read it (ns, the clock prof::now_ns reads).
+  int64_t to_cpu_ns(uint64_t gpu_ns) const { return static_cast<int64_t>(gpu_ns) - offset_ns; }
+};
+
+// The clock from its samples (pure: the calibration's arithmetic, tested without a GPU). Invalid
+// when there is none, or a sample whose clocks run backwards (after before before).
+GpuClock clock_from(std::span<const ClockSample> samples);
+
+// Measures the offset on `device` by `count` calibration submits (8 by default), each waited for.
+// For load and labs only: it blocks. Invalid without the timestamp-query tier.
+GpuClock calibrate_clock(Device& device, int count = 8);
+
+// How far the offset moved between two calibrations (b's offset minus a's), ns; 0 when either is
+// invalid.
+inline int64_t drift_ns(const GpuClock& a, const GpuClock& b) {
+  return a.valid && b.valid ? b.offset_ns - a.offset_ns : 0;
+}
+
+}  // namespace ge::gpu
