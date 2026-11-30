@@ -1,4 +1,4 @@
-// games/shooters_edge/server/q2_wire.hpp: Quake II's runner on a test hall recorded as the
+// games/shooters_edge/q2/server/q2_wire.hpp: Quake II's runner on a test hall recorded as the
 // Quake II's own client recording. The signon opens with protocol 34's server data and names the
 // map where the game looks for it; every frame deltas from the one before; the recording is one
 // Quake II's reader walks whole, block by block, and it comes back byte for byte from the replay
@@ -8,7 +8,7 @@
 // ge:keywords test q2 wire record dm2 ged signon frame delta configstring walk round-trip
 // ge:keywords tv-node broadcast live-match late-viewer
 // ge:skill shooter replay testing
-#include "shooters_edge/server/q2_wire.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -28,11 +28,11 @@
 #include "classic/locs.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/q2_bar.hpp"
-#include "shooters_edge/client/q2_demo.hpp"
-#include "shooters_edge/client/q2_tv.hpp"
-#include "shooters_edge/server/q2_map.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/client/q2_bar.hpp"
+#include "shooters_edge/q2/client/q2_demo.hpp"
+#include "shooters_edge/q2/client/q2_tv.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 #include "tv/node.hpp"
 
 namespace {

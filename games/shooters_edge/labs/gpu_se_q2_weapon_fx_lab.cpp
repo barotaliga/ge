@@ -53,10 +53,10 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/server/q2_combat.hpp"
-#include "shooters_edge/server/q2_items.hpp"
-#include "shooters_edge/server/q2_pack.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_pack.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 
@@ -149,7 +149,7 @@ constexpr Shot kShots[] = {
     {"super-shotgun-shells", "the two red hulls dropped as the gun broke open", 140,
      sv::SqWeapon::super_shotgun, true, false, false, 4, false, true},
 };
-// Ground Zero's weapons (`--mod=rogue`): the shots its own rules fire (server/q2_gz.hpp).
+// Ground Zero's weapons (`--mod=rogue`): the shots its own rules fire (q2/server/q2_gz.hpp).
 constexpr Shot kGroundZeroShots[] = {
     {"etf-rifle", "a stream of flechettes in flight down the line", 16, sv::SqWeapon::etf_rifle},
     {"plasma-beam", "the beam's spinning segments from the gun to the wall, its rings sliding", 16,

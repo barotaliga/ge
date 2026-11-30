@@ -36,22 +36,22 @@ the vote's lists; Shooter's Edge's `net/sheet.hpp` is the pattern), a wire for i
 channel), and readers for the stock servers of that game in `plugins/classic/server_sheet.hpp`
 (what a joined client can ask without a word the server would echo as chat). A protocol whose
 server never answers the client's extension bits offers the sheet instead, as Quake II's does
-(`net/q2_votes.hpp`: an empty sheet as the player enters, then `ge_sheet`), and keeps each packet
+(`q2/net/q2_votes.hpp`: an empty sheet as the player enters, then `ge_sheet`), and keeps each packet
 within what that game's client reads. The menu page is the shell's and needs nothing from the game.
 
 ## Each game's
 
 | | Quake | Quake II | Next |
 | --- | --- | --- | --- |
-| The `ServerGame` | `net/qw_game.hpp` | `net/q2_game.hpp` | `net/<game>_game.hpp` |
-| The endpoint | `net/qw_server.hpp`, its own settings `net/qw_endpoint_cfg.hpp` | `net/q2_net_server.hpp` | its own |
-| Admin words | `net/qw_admin.hpp` | `net/q2_admin.hpp`: the modern server's `status` and its letters, kick, kickban, dumpuser, stuff, stuffcvar, printall, killserver, pickclient; `dumpents` and `listmasters` in `net/q2_game.cpp` | its own, over `engine/server/operator.hpp` |
-| A player's queries | (the mod's) | `info`, `sinfo`, `lag`, `packetdup`, `stopdl`, `nogamedata` in `net/q2_net_server.cpp` | its own |
-| The multiview recorder | (none) | `mvdrecord`, `mvdstop`, the relay stream over TCP on the game port (`sv_mvd 2`), `addgtvhost` and `addgtvban` (`net/q2_mvd_server.hpp`); frames from the rules (`server/q2_mvd2_live.hpp`) | its own |
-| The multiview relay | (none) | `mvdconnect`, `mvdplay` and the channel words, the Waiting Room, a view per viewer forked off the channel's reader, the viewers' words and chat (`net/q2_mvd_relay.hpp`) | its own; the TV face (`net/q2_tv_face.hpp`) serves each view |
-| Later protocols | (none) | 35 and 36: the connect's tail (`sv_maxmsglen`), the newer channel, the packed frame, the streamed and compressed signon, batched moves, the client's settings (`net/q2_net_ext.hpp`, `server/q2_wire_ext.cpp`) | its own |
+| The `ServerGame` | `net/qw_game.hpp` | `q2/net/q2_game.hpp` | `net/<game>_game.hpp` |
+| The endpoint | `net/qw_server.hpp`, its own settings `net/qw_endpoint_cfg.hpp` | `q2/net/q2_net_server.hpp` | its own |
+| Admin words | `net/qw_admin.hpp` | `q2/net/q2_admin.hpp`: the modern server's `status` and its letters, kick, kickban, dumpuser, stuff, stuffcvar, printall, killserver, pickclient; `dumpents` and `listmasters` in `q2/net/q2_game.cpp` | its own, over `engine/server/operator.hpp` |
+| A player's queries | (the mod's) | `info`, `sinfo`, `lag`, `packetdup`, `stopdl`, `nogamedata` in `q2/net/q2_net_server.cpp` | its own |
+| The multiview recorder | (none) | `mvdrecord`, `mvdstop`, the relay stream over TCP on the game port (`sv_mvd 2`), `addgtvhost` and `addgtvban` (`q2/net/q2_mvd_server.hpp`); frames from the rules (`q2/server/q2_mvd2_live.hpp`) | its own |
+| The multiview relay | (none) | `mvdconnect`, `mvdplay` and the channel words, the Waiting Room, a view per viewer forked off the channel's reader, the viewers' words and chat (`q2/net/q2_mvd_relay.hpp`) | its own; the TV face (`q2/net/q2_tv_face.hpp`) serves each view |
+| Later protocols | (none) | 35 and 36: the connect's tail (`sv_maxmsglen`), the newer channel, the packed frame, the streamed and compressed signon, batched moves, the client's settings (`q2/net/q2_net_ext.hpp`, `q2/server/q2_wire_ext.cpp`) | its own |
 | Connect checks | the endpoint's | the strict user info, a name to show, the name cut to 15, the version probe, the forced reconnect (`sv_forcereconnect`) | its own |
-| Logins | `net/qw_login.hpp` | `net/q2_login.hpp` | its own |
+| Logins | `net/qw_login.hpp` | `q2/net/q2_login.hpp` | its own |
 | Match rules | `net/qw_match_rules.hpp` (overtime over the mod's clock, prewar, the lock) | the engine's rules over its runner | the engine's |
 | Its own server settings | the endpoint's table | its move feel (`sv_landjump`, `sv_waterjump`), powerup drops, the biosuit | its own |
 | Defaults | off where the feature never existed | the modern server fork's | the game's own |
@@ -138,7 +138,7 @@ Every classic game's search path answers the file words in the classic layer
 and gives `fs_restart` its banner; Quake II's server wires them with `path` and the game folder's
 name check. A game whose own words are another game's wires the same calls. Quake II's `sv addip`
 and its other filter words are the engine's ban list under the game's words
-(`net/q2_admin.cpp`, `sv_filter`), and its status answer's keys come from the rules' live settings,
+(`q2/net/q2_admin.cpp`, `sv_filter`), and its status answer's keys come from the rules' live settings,
 the build and the administrator's `sets` keys (`q2_status_keys`, through `ServerConfig::admin_info`).
 
 The dedicated process (`engine/server/main.cpp`) gives every game `quit [reason]` and `recycle
@@ -161,7 +161,7 @@ printed meanwhile goes above the one being typed. Every printed line can be kept
 `con_logfile_prefix`, `con_logfile_flush`). Quake II's names for these six are synonyms
 (`sys_history`, `com_completion_mode`, `com_completion_treshold`, `logfile` and its three).
 Quake II's dedicated server saves a single player's or co-op game (`save <dir>`, `autosave`,
-`load <dir>`, net/q2_game.cpp's `save_words`) where the window keeps it, `saves/<dir>.save`, and
+`load <dir>`, q2/net/q2_game.cpp's `save_words`) where the window keeps it, `saves/<dir>.save`, and
 keeps each level's autosave as `save0`.
 Every dedicated server can write its traffic as text (`engine/net/packet_log.hpp`, `net_log`,
 `net_log_name`, `net_log_flush`; a transport's `log`, beside its capture and tap). A game's
@@ -170,7 +170,7 @@ every player with `Server crashed:` and leaves the server idle until the next ma
 `sv_fatalerror` the process ends with a failure instead, for its supervisor to start again.
 `fs_autoexec` 0 makes a mod switch change the folders alone.
 
-Quake II's frame is cut by the areas as well as the sets (`server/q2_wire.hpp`'s cut): an entity
+Quake II's frame is cut by the areas as well as the sets (`q2/server/q2_wire.hpp`'s cut): an entity
 is sent only when the viewer's area is joined through the open area portals to one of its two
 areas, so a shut door hides the room behind it, and the frame's area bits mark the joined areas
 for the client to leave the rest undrawn. Area 0 (a solid, outside) is joined to nothing. Sounds
@@ -209,7 +209,7 @@ and stops a box that stays inside a brush where it stands; players and projectil
 step and ladder events. The low-priority render flag is not taken: a hosted game's frames have no cap
 to rank against.
 
-Quake II's downloads (`net/q2_net_download.cpp`, facts in `porting/shooters-edge/
+Quake II's downloads (`q2/net/q2_net_download.cpp`, facts in `porting/shooters-edge/
 q2-downloads-facts.md` and `q2-downloads-pace.md`) make the asked name plain first (slashes, `.` and `..`), then offer each
 kind by its own setting (`sv_download_textures` for textures and skies, `sv_download_pics`,
 `sv_download_others` off by default), refuse a file past `sv_download_maxsize`, tell a resume past
@@ -220,7 +220,7 @@ download_pace.hpp`), shared with Quake's server, which keeps its own pieces of t
 answer names `sv_download_server`'s web copy and the map. A long rcon answer comes in packets of
 1384 bytes, whole lines where they fit; a wrong password is noted without the guess.
 
-A hosted game library with the extended interface (`server/q2_native.cpp`, the calls in
+A hosted game library with the extended interface (`q2/server/q2_native.cpp`, the calls in
 `q2_native_calls.cpp` and `q2_native_files.cpp`) is found by its second entry point and handed our
 table at version 3: a sound to one client, a configstring read, a trace against one entity, the
 visibility test of a chosen kind, a block grown under its tag, and the file extension (loose files
@@ -239,33 +239,33 @@ What exists only in the reference's debug builds (`fs_stats`, `sv_debug`, `sv_pa
 taken: our servers are debugged with the log channels and the labs (`docs/debugging.md`), never a
 separate build with its own words.
 
-Quake II's later protocols are the endpoint's (`net/q2_net_server.cpp`, the connect's tail and the
-later moves in `net/q2_net_ext.hpp`, the frame's top and the streamed signon in
-`server/q2_wire_ext.cpp`); the newer channel (30-bit sequences, a message in pieces, a one-byte
+Quake II's later protocols are the endpoint's (`q2/net/q2_net_server.cpp`, the connect's tail and the
+later moves in `q2/net/q2_net_ext.hpp`, the frame's top and the streamed signon in
+`q2/server/q2_wire_ext.cpp`); the newer channel (30-bit sequences, a message in pieces, a one-byte
 qport) is the classic layer's channel behind fields that default to the older form
 (`plugins/classic/protocol/channel.hpp`), and the deflater that packs the signon is the engine's
 (`engine/core/deflate.hpp`).
 
-Quake II's multiview recorder (`net/q2_mvd_server.hpp`, facts in
+Quake II's multiview recorder (`q2/net/q2_mvd_server.hpp`, facts in
 `porting/shooters-edge/q2-mvd-relay.md`) writes the `.mvd2` our demo player reads and serves the
 same blocks live to relays over TCP, deflated as one zlib stream with the engine's streaming
 deflater. Its access lists are the classic layer's address list (`plugins/classic/protocol/
 addr_list.hpp`: masks, comments, hits and the last hit), ready for any modern classic server's
-lists. Its own spectator `[MVDSPEC]` (`net/q2_mvd_dummy.hpp`) is a slot the endpoint marks
+lists. Its own spectator `[MVDSPEC]` (`q2/net/q2_mvd_dummy.hpp`) is a slot the endpoint marks
 `Q2Slot::dummy`: in the rules as a spectator, past the players' seats, never sent a packet, left
 out of `status` and the browser's count; it runs a command buffer each 10 Hz frame before the
-recorder's block, and the capture (`server/q2_mvd2_live.cpp`) names it the observer, keeps its
+recorder's block, and the capture (`q2/server/q2_mvd2_live.cpp`) names it the observer, keeps its
 layouts and prints alone and tells its scoreboard's state back. A relay (below) treats it as no one
 to chase, copies `tv_statshack`'s stats from it and takes it frozen as the intermission
 (`tv_freezehack`), through the converter's `touch_observer`.
 
 A movie or picture between maps (`.cin`, `.pcx` in a level string) is a level of its own on the
-network (`net/q2_game.cpp`'s shows): the rules wait on the map that follows while the endpoint's
+network (`q2/net/q2_game.cpp`'s shows): the rules wait on the map that follows while the endpoint's
 signon is the server data alone, naming no slot and the file (`Q2WireOptions::show`); a client's
 `nextserver <count>` runs the `nextserver` setting. The window plays the same chain itself
 (`client/cinematic.hpp`).
 
-The relay side (`net/q2_mvd_relay.hpp`) is the same server switched into relay mode: it takes the
+The relay side (`q2/net/q2_mvd_relay.hpp`) is the same server switched into relay mode: it takes the
 game's port, dials other servers' recorders (`mvdconnect`) or plays `.mvd2` files (`mvdplay`), and
 serves each channel to stock clients. A channel keeps one reader of the stream; a viewer's view of
 the player it chases is that reader forked (`client/demo_convert.hpp`'s `convert_fork`) and served

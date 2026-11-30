@@ -8,9 +8,9 @@
 #include "shooters_edge/client/demo.hpp"
 
 #include "shooters_edge/client/demo_dzip.hpp"
-#include "shooters_edge/client/demo_mvd2.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
+#include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
 
 #include <algorithm>
 #include <cmath>

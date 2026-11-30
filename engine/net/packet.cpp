@@ -7,6 +7,7 @@
 #include "net/packet.hpp"
 
 #include <cstdio>
+#include <cstring>
 
 namespace ge::net {
 
@@ -80,7 +81,7 @@ void write_handshake(Writer& w, uint32_t protocol, PacketType type, const Handsh
 void write_payload_header(Writer& w, uint32_t protocol, const PayloadHeader& h) {
   write_u32(w, protocol);
   write_u8(w, static_cast<uint8_t>(PacketType::payload));
-  write_u64(w, h.key);
+  write_u32(w, h.key);
   write_u16(w, h.seq);
   write_u16(w, h.ack);
   write_u32(w, h.ack_bits);
@@ -93,6 +94,29 @@ void write_message(Writer& w, uint8_t channel, bool has_id, uint16_t id, const u
   if (has_id) write_u16(w, id);
   write_varint(w, size);
   write_bytes(w, data, size);
+}
+
+uint64_t widen_counter(uint64_t newest, uint32_t low) {
+  uint64_t c = (newest & ~uint64_t{0xffffffff}) | low;
+  if (c + 0x80000000u < newest) {
+    c += uint64_t{1} << 32;
+  } else if (c > newest + 0x80000000u && c >= uint64_t{1} << 32) {
+    c -= uint64_t{1} << 32;
+  }
+  return c;
+}
+
+size_t close_last_message(uint8_t* packet, size_t size, size_t at) {
+  Reader r = make_reader(packet + at, size - at);
+  const uint8_t c = read_u8(r);
+  if (c & kMessageHasId) read_u16(r);
+  const size_t length_at = r.at;
+  read_varint(r);
+  if (r.bad) return size;
+  const size_t length_bytes = r.at - length_at;
+  packet[at] = static_cast<uint8_t>(c | kMessageLast);
+  std::memmove(packet + at + length_at, packet + at + r.at, size - at - r.at);
+  return size - length_bytes;
 }
 
 bool read_packet_start(Reader& r, uint32_t& protocol, PacketType& type) {
@@ -136,7 +160,7 @@ bool read_handshake(Reader& r, PacketType type, Handshake& h) {
 }
 
 bool read_payload_header(Reader& r, PayloadHeader& h) {
-  h.key = read_u64(r);
+  h.key = read_u32(r);
   h.seq = read_u16(r);
   h.ack = read_u16(r);
   h.ack_bits = read_u32(r);
@@ -150,7 +174,7 @@ bool read_message(Reader& r, MessageView& m) {
   m.has_id = (c & kMessageHasId) != 0;
   m.more = (c & kMessageMore) != 0;
   m.id = m.has_id ? read_u16(r) : 0;
-  const uint64_t n = read_varint(r);
+  const uint64_t n = (c & kMessageLast) ? remaining(r) : read_varint(r);
   if (r.bad || m.channel >= kMaxChannels || (m.more && !m.has_id) || n > remaining(r)) {
     r.bad = true;
     return false;

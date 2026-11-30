@@ -155,7 +155,7 @@ void attackers_tick(Attackers& a, SimNetwork& net, int64_t now_us,
   }
   for (uint64_t k = a.sent[3]; !a.payload.empty() && k < due_by(now_us, at.forgeries_per_s); k++) {
     std::vector<uint8_t> f = a.payload;
-    f[12] ^= static_cast<uint8_t>(1 + k % 127);  // the counter far ahead: the window lets it in
+    f[8] ^= static_cast<uint8_t>(1 + k % 127);  // the counter far ahead: the window lets it in
     f[kSealedHeader + k % (f.size() - kSealedHeader)] ^= 0x20;
     sim_send(net, client0, a.host, f.data(), f.size());
     a.sent[3] = k + 1;

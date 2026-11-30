@@ -1,6 +1,6 @@
-// Tests: Ground Zero's rules (games/shooters_edge/server/q2_gz.hpp): the chainfist, the ETF rifle,
-// the plasma beam, the disruptor, the prox mine, the tesla and the A-M bomb on a hall, double
-// damage's multiplier, the obituaries' words and the ammo a dry body turns to.
+// Tests: Ground Zero's rules (games/shooters_edge/q2/server/q2_gz.hpp): the chainfist, the ETF
+// rifle, the plasma beam, the disruptor, the prox mine, the tesla and the A-M bomb on a hall,
+// double damage's multiplier, the obituaries' words and the ammo a dry body turns to.
 //
 // ge:summary Tests: Ground Zero's weapons, mines and bomb, double damage, obituaries
 // ge:keywords test q2 ground-zero rogue chainfist etf-rifle plasma-beam disruptor prox-mine tesla
@@ -16,13 +16,13 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "classic/content/load_order.hpp"
-#include "shooters_edge/server/q2_bar.hpp"
-#include "shooters_edge/server/q2_fight.hpp"
-#include "shooters_edge/server/q2_fight_kit.hpp"
-#include "shooters_edge/server/q2_gz.hpp"
-#include "shooters_edge/server/q2_map.hpp"
-#include "shooters_edge/server/q2_save.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_bar.hpp"
+#include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_fight_kit.hpp"
+#include "shooters_edge/q2/server/q2_gz.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_save.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

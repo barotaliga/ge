@@ -177,7 +177,8 @@ if(PROJECT_IS_TOP_LEVEL AND GE_HOST_TOOLS)
   file(GLOB GE_LAB_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/engine/lab/labs/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/plugins/*/labs/*.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/games/*/labs/*.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/games/*/labs/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/games/*/*/labs/*.cpp)
   # GPU and window labs (gpu_*_lab.cpp, platform_*_lab.cpp, in any labs/ directory) build only
   # with the layer they measure; a game's GPU labs link its app library (<game>_app).
   set(GE_LAB_EXTRA "")

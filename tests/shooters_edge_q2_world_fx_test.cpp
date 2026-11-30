@@ -1,5 +1,5 @@
 // Tests: the marks a Quake II entity's effect bits leave in the world as the window draws them
-// (games/shooters_edge/client/world_fx_q2.cpp's q2_mark_fx, fed by client/demo_fx.hpp's
+// (games/shooters_edge/q2/client/q2_world_fx.cpp's q2_mark_fx, fed by client/demo_fx.hpp's
 // q2_missile): the mission packs' ion ripper's specks and light, the blue hyperblaster's blue
 // light, the phalanx's plasma, the trap's glow over it, the tracker's dark strands, and spinning
 // lights' red light turning ahead; the flags' columns beside them.
@@ -13,8 +13,8 @@
 #include "brush/map.hpp"
 #include "check.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
-#include "shooters_edge/client/q2_look.hpp"
 #include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/q2/client/q2_look.hpp"
 
 namespace {
 

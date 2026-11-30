@@ -128,13 +128,14 @@ endian; `engine/net/wire.hpp` writes and reads them.
 | `response` | the client's salt, the cookie, zeros to 1200 bytes | the node connecting |
 | `accept` | the client's salt, the session key (the two salts mixed), the slot, the maximum | the host |
 | `deny` | the client's salt, the reason (`full`, `closed`) | the host |
-| `payload` | the session key, sequence (16 bits), ack, ack bits (32), then messages | both, once connected |
+| `payload` | the session tag (the session key's low 32 bits), sequence (16 bits), ack, ack bits (32), then messages: 17 bytes before the first | both, once connected |
 | `disconnect` | the session key | either, three times |
 
 A message inside a payload is its channel byte (the channel in the low bits; the top bit set
 when a 16-bit id follows, as on a sequenced or reliable channel; the next bit set on a big
-message's piece when more pieces follow), the id, its length (a varint) and its bytes. A payload with no messages is a
-keepalive. `describe_packet` decodes any packet into one line for the tools.
+message's piece when more pieces follow; the third set on the packet's last message), the id, its
+length (a varint) and its bytes. The packet's last message has no length: it runs to the end of
+the packet (or to the tag, sealed). A payload with no messages is a keepalive. `describe_packet` decodes any packet into one line for the tools.
 
 The round-trip time is smoothed as TCP does (RFC 6298: SRTT and RTTVAR, gains 1/8 and 1/4) off
 each acked packet's send time; loss is the share of the packets sent over the last window that
@@ -524,9 +525,11 @@ plain lab digest is unchanged).
   tag, so the same token from another address (a stolen one) is refused, as is a second
   connection by a client id already in. The challenge's cookie is bound to the token.
 - **The sealed wire.** Once connected, a secure peer's accept, deny, payloads and disconnects are
-  sealed: the 64-bit session key's place carries a packet counter, the first 13 bytes (protocol,
-  type, sequence and counter) are the associated data, everything after is encrypted, and a
-  16-byte tag follows. The nonce is the counter and the packet's type, so no nonce is ever used
+  sealed: a payload's session tag carries the low 32 bits of a 64-bit packet counter (the
+  receiver widens it to the one nearest the newest it opened, 2^31 either side) and its first 9
+  bytes (protocol, type and the counter's bits) are the associated data; a disconnect carries the
+  whole counter in the session key's place, and it, the accept and the deny take their first 13
+  bytes as the associated data. Everything after is encrypted, and a 16-byte tag follows. The nonce is the counter and the packet's type, so no nonce is ever used
   twice under one key. A receiver keeps a window of the last 256 counters: a counter seen
   before, or too old, is a replay and dropped before it is opened; one that does not open is a
   forgery. Either way the connection is untouched.

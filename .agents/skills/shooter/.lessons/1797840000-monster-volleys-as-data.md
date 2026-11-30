@@ -1,7 +1,7 @@
 ---
 title: A Quake II monster's volley is data in its Attack row; frame numbers from the notes rarely match the pose table's
 date: 2026-11-20
-scope: games/shooters_edge/server/q2_monster_kinds.hpp
+scope: games/shooters_edge/q2/server/q2_monster_kinds.hpp
 concepts: [monster, attack, volley, every, loop, shots, again, again-skill, windup, pain-hold, frames]
 ---
 

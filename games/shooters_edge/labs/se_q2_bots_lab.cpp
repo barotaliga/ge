@@ -33,7 +33,7 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 
@@ -305,7 +305,7 @@ void run(gl::Lab& lab) {
     lab.fail(
         "no bot held anything but the blaster",
         "Read choose_weapon in shooterbots/fighter.cpp and the weapon numbers Quake II's rules "
-        "take (server/q2_combat.cpp). Skill: bots.");
+        "take (q2/server/q2_combat.cpp). Skill: bots.");
 
   // The paths over the plan: the walls as lines, each bot's trail its own colour.
   gl::LineChart plan;

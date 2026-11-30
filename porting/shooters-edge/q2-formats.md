@@ -255,7 +255,7 @@ A server frame is 100 ms; every frame number below is an index into the model's 
 Each monster model's frames, grouped by the stem of their names (the frames sharing a name in
 order), read from the full game's first pack by a scratch script (measured). Which run plays which
 action is derived from the names where the reader's note gives no table (all but the soldier):
-`server/q2_poses.cpp` holds the runs it uses. Notable bends: the infantry's and the gunner's
+`q2/server/q2_poses.cpp` holds the runs it uses. Notable bends: the infantry's and the gunner's
 `stand` run is one long run (its fidget and its stand are not told apart by name); the boss2
 model's stand begins with stand30–50 before stand1–29; the flyer has no death run (it explodes);
 the flipper's swim is `flphor`, its bite `flpbit`; the hover's move is `forwrd`; the mutant's

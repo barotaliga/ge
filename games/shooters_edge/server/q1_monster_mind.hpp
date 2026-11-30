@@ -35,8 +35,6 @@
 #include <cstdint>
 #include <string_view>
 
-#include "shooters_edge/server/q2_monster_kinds.hpp"
-
 namespace shooters_edge::server::q1_mind {
 
 enum class Range : uint8_t { melee, near, mid, far };
@@ -178,9 +176,7 @@ bool shrugs(std::string_view classname, float health, Roll&& roll) {
   return strong && shrug;
 }
 
-// Whether a kind of the roster is one of Quake's (its model one of Quake's).
-constexpr bool runs(const roster::Kind& k) {
-  return std::string_view(k.model).starts_with("progs/");
-}
+// Whether a monster of this model is one of Quake's (a remix's roster mixes both games' kinds).
+constexpr bool runs(std::string_view model) { return model.starts_with("progs/"); }
 
 }  // namespace shooters_edge::server::q1_mind

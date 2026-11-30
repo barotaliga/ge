@@ -20,10 +20,10 @@
 #include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/net/game_commands.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q2/server/q2_save.hpp"
+#include "shooters_edge/q2/server/q2_screens.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/messages.hpp"
-#include "shooters_edge/server/q2_save.hpp"
-#include "shooters_edge/server/q2_screens.hpp"
-#include "shooters_edge/server/q2_server.hpp"
 
 namespace {
 
@@ -185,7 +185,7 @@ TEST(the_classic_board_stays_off_in_the_q2) {
 TEST(a_line_the_window_does_not_know_goes_to_q2_rules) {
   // As the window wires it (client/main.cpp): `players`, which no console command takes, reaches
   // the rules; a word the rules do not know either is said to everyone, as Quake II's rules
-  // take any line (server/q2_commands.hpp).
+  // take any line (q2/server/q2_commands.hpp).
   Window w(true);
   w.con.set_unknown([&w](const ge::console::Args& a) { return cl::listen_rules_word(w.l, a.raw); });
   w.con.run_now("players");

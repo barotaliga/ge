@@ -16,12 +16,12 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/server/q2_combat.hpp"
-#include "shooters_edge/server/q2_map.hpp"
-#include "shooters_edge/server/q2_monster_ai.hpp"
-#include "shooters_edge/server/q2_monster_pain.hpp"
-#include "shooters_edge/server/q2_monsters.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_monster_ai.hpp"
+#include "shooters_edge/q2/server/q2_monster_pain.hpp"
+#include "shooters_edge/q2/server/q2_monsters.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

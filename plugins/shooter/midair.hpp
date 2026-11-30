@@ -1,6 +1,6 @@
 // MIDAIR, FOR ANY ARENA SHOOTER: the rocket duel where only a hit on a player in the air counts,
 // and counts for more the higher he flew above the shooter. One set of rules every game's rules
-// call (Quake II's today, server/q2_fight.cpp; the classic arena's once they are C++), so the
+// call (Quake II's today, q2/server/q2_fight.cpp; the classic arena's once they are C++), so the
 // mode plays alike on every map family and a game adds only its glue: where a hit lands, a trace
 // down, the spawn's kit in its own items, a line printed.
 //

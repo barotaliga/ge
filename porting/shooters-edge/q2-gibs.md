@@ -1,7 +1,7 @@
 # Quake II's gibs (M18v3e)
 
 Clean-room answers, written by a reader and screened (`clean-room` skill). Built on in
-`games/shooters_edge/server/q2_gibs.hpp`.
+`games/shooters_edge/q2/server/q2_gibs.hpp`.
 
 Source read: id Software's Quake 2 source release (GPL v2), the id-Software/Quake-2 repository on
 GitHub, master branch; the base game's server module, the shared player move and the client.

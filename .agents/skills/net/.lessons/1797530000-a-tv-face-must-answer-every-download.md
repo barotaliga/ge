@@ -1,7 +1,7 @@
 ---
 title: A TV face must answer every download, in both games
 date: 2026-11-14
-scope: games/shooters_edge/net/q2_tv_face.cpp
+scope: games/shooters_edge/q2/net/q2_tv_face.cpp
 concepts: [q2-tv, download, signon, stock-client, older-recording, black-box]
 ---
 

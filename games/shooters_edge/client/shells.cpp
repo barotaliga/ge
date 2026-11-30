@@ -14,7 +14,7 @@
 #include "brush/map.hpp"
 #include "core/prng.hpp"
 #include "detail/surfaces.hpp"
-#include "shooters_edge/server/q2_flash.hpp"
+#include "shooters_edge/q2/server/q2_flash.hpp"
 #include "shooters_edge/view/weapons.hpp"
 
 namespace shooters_edge::client {

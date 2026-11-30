@@ -34,7 +34,7 @@
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/menu_script.hpp"
-#include "shooters_edge/net/q2_remote.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/sound/ambience.hpp"
 #include "shooters_edge/view/hand.hpp"
 

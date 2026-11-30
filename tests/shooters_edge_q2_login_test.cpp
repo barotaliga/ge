@@ -1,4 +1,4 @@
-// games/shooters_edge/net/q2_login.hpp: logins on Quake II's server. A stock client of the
+// games/shooters_edge/q2/net/q2_login.hpp: logins on Quake II's server. A stock client of the
 // Quake II is told how to log in in lines its console shows whole, logs in with a one-time code by
 // a console line the rules never see, is shown by its account's name; a guest under a registered
 // name plays as "player"; a seat that must log in and does not is dropped; with `sv_ranked` the
@@ -23,10 +23,10 @@
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "server/login.hpp"
-#include "shooters_edge/net/q2_client.hpp"
-#include "shooters_edge/net/q2_login.hpp"
-#include "shooters_edge/net/q2_net_server.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_login.hpp"
+#include "shooters_edge/q2/net/q2_net_server.hpp"
 
 namespace {
 

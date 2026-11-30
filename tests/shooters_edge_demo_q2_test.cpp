@@ -1,6 +1,6 @@
-// client/demo_q2.cpp: Quake II's client recording read frame by frame into the demo state the
-// window plays: the map off the settings strings, the eye off the player's state, the players by
-// slot and the other entities by number, each a delta from the frame before; sounds, prints and
+// q2/client/q2_demo_dm2.cpp: Quake II's client recording read frame by frame into the demo state
+// the window plays: the map off the settings strings, the eye off the player's state, the players
+// by slot and the other entities by number, each a delta from the frame before; sounds, prints and
 // effects for their frame alone; a cut recording ending at its last whole block, damage refused
 // with its place, a stuffed command before the server data, each game's adapter opening only its
 // own recordings, a recording packed as a replay file version 2 read the same, and an extended
@@ -18,7 +18,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/q2_demo.hpp"
+#include "shooters_edge/q2/client/q2_demo.hpp"
 
 namespace cl = shooters_edge::client;
 

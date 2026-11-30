@@ -1,5 +1,5 @@
 // Tests: Ground Zero's pushers, gravity triggers, barrels and plats
-// (games/shooters_edge/server/q2_gz_triggers.cpp): a pusher switched by its uses and one that is
+// (games/shooters_edge/q2/server/q2_gz_triggers.cpp): a pusher switched by its uses and one that is
 // a wall, a gravity trigger's fraction reaching a player and its toggle, a barrel set off by lava,
 // a rising plat's bad area and a monster sending a plat its way; the base game's unchanged.
 //
@@ -16,9 +16,9 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/server/q2_map.hpp"
-#include "shooters_edge/server/q2_map_kinds.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_map_kinds.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 
@@ -227,7 +227,7 @@ TEST(in_the_pack_a_walker_with_its_enemy_above_sends_the_plat_it_stands_on_up) {
 }
 
 TEST(in_the_pack_co_op_spawns_its_own_entities_and_leaves_out_the_not_in_co_op_ones) {
-  const auto hall = [](bool pack, std::vector<std::string> lines) {
+  const auto hall = [](bool pack, const std::vector<std::string>& lines) {
     return open_hall(
         pack, {},
         {{{"classname", "misc_explobox"}, {"origin", "0 0 0"}, {"spawnflags", "4096"}},

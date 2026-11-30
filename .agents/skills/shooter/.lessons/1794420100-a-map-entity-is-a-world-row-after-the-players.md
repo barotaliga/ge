@@ -1,7 +1,7 @@
 ---
 title: In Quake II a map entity's world row follows the world and the players, and fields are entities too
 date: 2026-11-11
-scope: games/shooters_edge/server/q2_map.cpp, games/shooters_edge/server/q2_server.cpp, tests/shooters_edge_q2_server_test.cpp
+scope: games/shooters_edge/q2/server/q2_map.cpp, games/shooters_edge/q2/server/q2_server.cpp, tests/shooters_edge_q2_server_test.cpp
 concepts: [q2, movers, world-rows, map-row, door-field, plat-field, trace, entity-count]
 ---
 

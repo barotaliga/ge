@@ -1,4 +1,4 @@
-// Tests: Quake II's monsters (games/shooters_edge/server/q2_monsters.cpp) in a hall built
+// Tests: Quake II's monsters (games/shooters_edge/q2/server/q2_monsters.cpp) in a hall built
 // here: removed in deathmatch; a guard facing a player sees him, turns on him and shoots him; one
 // facing away does not, until the player's weapon is heard; shot dead it leaves a corpse shots
 // pass, counts as killed, fires its targets and drops its item; a big blow throws it apart; one
@@ -21,14 +21,14 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "classic/q2_move.hpp"
-#include "shooters_edge/server/q2_combat.hpp"
-#include "shooters_edge/server/q2_fight.hpp"
-#include "shooters_edge/server/q2_items.hpp"
-#include "shooters_edge/server/q2_map.hpp"
-#include "shooters_edge/server/q2_monster_kinds.hpp"
-#include "shooters_edge/server/q2_monster_pain_rules.hpp"
-#include "shooters_edge/server/q2_monsters.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_monster_kinds.hpp"
+#include "shooters_edge/q2/server/q2_monster_pain_rules.hpp"
+#include "shooters_edge/q2/server/q2_monsters.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

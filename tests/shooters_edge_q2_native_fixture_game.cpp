@@ -1,5 +1,5 @@
 // A GAME LIBRARY OF QUAKE II'S INTERFACE, OUR OWN, for the native host's test
-// (tests/shooters_edge_q2_native_test.cpp, server/q2_native.hpp): built as a loadable
+// (tests/shooters_edge_q2_native_test.cpp, q2/server/q2_native.hpp): built as a loadable
 // library named as a mod's is, it makes the calls an existing game library makes, so the host is
 // held to the interface without one. A small deathmatch:
 //
@@ -40,7 +40,7 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "shooters_edge/server/q2_native_abi.hpp"
+#include "shooters_edge/q2/server/q2_native_abi.hpp"
 
 #if defined(_WIN32)
 #define FIXTURE_EXPORT extern "C" __declspec(dllexport)

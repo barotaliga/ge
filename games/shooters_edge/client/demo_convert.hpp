@@ -43,7 +43,7 @@
 // - SINGLE OF THE LARGER LIMITS (protocols 666 and 999) TO SINGLE (protocol 15):
 //   demo_convert_single_wide.cpp, message by message; the two pairs above read their source
 //   through it, so a 666 or 999 demo converts to a `.mvd` and a client recording too.
-// - QUAKE II TO QUAKE II (`.dm2` to `.dm2`): demo_convert_q2.cpp. Any protocol the reader takes
+// - QUAKE II TO QUAKE II (`.dm2` to `.dm2`): q2_demo_convert.cpp. Any protocol the reader takes
 //   (26 to 34) written as protocol 34, which every stock client and the TV's viewers take; a
 //   protocol 34 recording comes back byte for byte.
 //
@@ -66,7 +66,7 @@
 #include <vector>
 
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/server/q2_wire.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 
 namespace shooters_edge::client {
 
@@ -81,7 +81,7 @@ struct ConvertOptions {
   // lowest slot playing, -2 none yet (nothing is written until `convert_set_pov` names one).
   int pov = -1;
   // A Quake II multiview source's view for the demo player only: after each frame, every player's
-  // state the demo's scan and autotrack read (the game's own message, demo_mvd2.hpp), which a
+  // state the demo's scan and autotrack read (the game's own message, q2_demo_mvd2.hpp), which a
   // stock client could not play.
   bool player_stats = false;
   // A Quake II view's player state touched before it is written (a relay's view: its viewer's
@@ -171,15 +171,15 @@ std::unique_ptr<ConvertStream> single_to_client_stream();
 std::unique_ptr<ConvertStream> single_to_15_stream();
 std::unique_ptr<ConvertStream> q2_to_34_stream();
 // One block of an extended Quake II recording (3434 to 3436), its messages `spans` already read
-// into `d`, rewritten as protocol 34's blocks (demo_convert_q2_ext.cpp). False with the reason.
+// into `d`, rewritten as protocol 34's blocks (q2_demo_convert_ext.cpp). False with the reason.
 bool extended_block_to_34(const Demo& d, std::span<const uint8_t> body,
                           const std::vector<DemoSpan>& spans, ConvertNotes& notes,
                           std::vector<std::vector<uint8_t>>& blocks, std::string& error);
 std::unique_ptr<ConvertStream> multiview_to_client_stream();
-// Quake II's multiview recording (.mvd2) as one player's view, protocol 34 (demo_mvd2.cpp).
+// Quake II's multiview recording (.mvd2) as one player's view, protocol 34 (q2_demo_mvd2.cpp).
 std::unique_ptr<ConvertStream> mvd2_to_q2_stream();
 // A Quake II recording of one view to a multiview recording (.mvd2), its source made protocol 34
-// first (demo_convert_q2_mvd2.cpp).
+// first (q2_demo_convert_mvd2.cpp).
 std::unique_ptr<ConvertStream> q2_to_mvd2_stream();
 std::unique_ptr<ConvertStream> client_to_multiview_stream();
 std::unique_ptr<ConvertStream> multiview_to_single_stream();

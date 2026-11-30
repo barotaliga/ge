@@ -1,6 +1,6 @@
 # Quake II's render effects and effect bits (M18v3d)
 
-Clean-room answers, written by a reader and screened (`clean-room` skill). Each fact marked read, derived or measured. Built on in `games/shooters_edge/client/q2_look.hpp`.
+Clean-room answers, written by a reader and screened (`clean-room` skill). Each fact marked read, derived or measured. Built on in `games/shooters_edge/q2/client/q2_look.hpp`.
 
 Source read: id Software's GPL v2 source release of Quake II game (the `quake2` repository on
 GitHub): its base game module, its capture-the-flag game module, its client, and both of its

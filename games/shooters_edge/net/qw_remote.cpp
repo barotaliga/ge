@@ -23,7 +23,6 @@
 #include "shooter/speedjump_assist.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/q1_remote.hpp"
-#include "shooters_edge/net/q2_remote.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/net/qw_login.hpp"
 #include "shooters_edge/net/qw_remote_macros.hpp"
@@ -31,6 +30,7 @@
 #include "shooters_edge/net/qw_remote_predict.hpp"
 #include "shooters_edge/net/qw_remote_rulesets.hpp"
 #include "shooters_edge/net/qw_wire.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
 
 namespace shooters_edge::net {
 

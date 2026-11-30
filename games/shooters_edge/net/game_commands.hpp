@@ -2,7 +2,7 @@
 // that go to the game's rules as the player's command, on the server joined or the window's own.
 //
 // - `cmd <line>`: the line as it is, to whichever game is played (a mod's own commands).
-// - Quake II's screens and inventory (server/q2_screens.hpp): `score`, `inven`, `putaway`,
+// - Quake II's screens and inventory (q2/server/q2_screens.hpp): `score`, `inven`, `putaway`,
 //   `invnext`, `invprev`, `invnextw`, `invprevw`, `invnextp`, `invprevp`, `invuse` and `invdrop`.
 //   They go to Quake II's rules only, the server joined's or the window's own game's; in another
 //   game they do nothing, so a key Quake II's own config binds to one (TAB to `inven`) costs

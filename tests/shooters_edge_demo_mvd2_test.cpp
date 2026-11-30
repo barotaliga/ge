@@ -1,4 +1,4 @@
-// Quake II's multiview recording (games/shooters_edge/client/demo_mvd2.hpp): a match of two
+// Quake II's multiview recording (games/shooters_edge/q2/client/q2_demo_mvd2.hpp): a match of two
 // players written as `.mvd2` opens through `open_demo` as the lowest player's view and plays frame
 // by frame with his eye, every player's entity placed from his own state (origin, a third of the
 // pitch, the yaw); `mvd2_follow` changes the view to the other player at the frame it is at;
@@ -18,10 +18,10 @@
 #include "shooters_edge/client/demo_autotrack.hpp"
 #include "shooters_edge/client/demo_convert.hpp"
 #include "shooters_edge/client/demo_highlights.hpp"
-#include "shooters_edge/client/demo_mvd2.hpp"
 #include "shooters_edge/client/demo_radar.hpp"
 #include "shooters_edge/client/demo_scan.hpp"
-#include "shooters_edge/server/q2_mvd2.hpp"
+#include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
+#include "shooters_edge/q2/server/q2_mvd2.hpp"
 
 namespace cl = shooters_edge::client;
 namespace sv = shooters_edge::server;

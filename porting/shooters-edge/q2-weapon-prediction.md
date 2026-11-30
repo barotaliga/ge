@@ -1,6 +1,6 @@
 # Quake II's held weapon: what the protocols carry, when a stock server fires
 
-Clean-room facts for the client's weapon prediction (`games/shooters_edge/net/q2_weapon.hpp`), written by a reader from the questions in this thread; the implementer never read the source. Built from: § 1 (no protocol carries weapon state: the prediction derives it from the gun model, gun frame and STAT_AMMO), § 3 (a new press steps the weapon at once, once per frame; the press is dropped at each frame's start), § 4 (the shot reaches the client with the next frame packet), § 7 (bit 128 alone says silenced).
+Clean-room facts for the client's weapon prediction (`games/shooters_edge/q2/net/q2_weapon.hpp`), written by a reader from the questions in this thread; the implementer never read the source. Built from: § 1 (no protocol carries weapon state: the prediction derives it from the gun model, gun frame and STAT_AMMO), § 3 (a new press steps the weapon at once, once per frame; the press is dropped at each frame's start), § 4 (the shot reaches the client with the next frame packet), § 7 (bit 128 alone says silenced).
 
 
 Read: Q2PRO at its current master (commit 601a8df, December 2025): its client, its server and the

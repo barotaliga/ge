@@ -139,7 +139,7 @@ struct ListenHost {
   const ge::progs::Progs* progs = nullptr;  // the program (outlives the server)
   // A mod's compiled module (its qwprogs.qvm) that plays in place of `progs`; null or empty: none.
   const std::vector<uint8_t>* module = nullptr;
-  // A mod's game library of Quake II's interface (server/q2_native.hpp) that plays in place
+  // A mod's game library of Quake II's interface (q2/server/q2_native.hpp) that plays in place
   // of `progs` and `module`, on any map; empty: none.
   std::string native_library;
   std::shared_ptr<LoadedMap> map;     // the first map, read
@@ -169,7 +169,7 @@ struct ListenHost {
   Room* room = nullptr;  // null: no lobby and no bots
   int changes = 0;       // maps the game moved to (a lobby's restart too)
   std::string asked;     // a map the mod asked for that the window reads (then `change`)
-  // A save of Quake II's game (server/q2_save.hpp) the next map's rules load, then cleared,
+  // A save of Quake II's game (q2/server/q2_save.hpp) the next map's rules load, then cleared,
   // and its name for a refusal.
   std::vector<uint8_t> load;
   std::string load_name;
@@ -477,7 +477,7 @@ bool listen_save(const Listen& l, std::vector<uint8_t>& out, std::string& error,
 bool listen_load(Listen& l, const ge::progs::Progs& progs, const ListenOptions& opt,
                  std::span<const uint8_t> bytes, std::string_view name, std::string& error,
                  std::unique_ptr<LoadedMap> map = nullptr);
-// The save `bytes` (named `name`) of Quake II's game (server/q2_save.hpp) loaded as the game
+// The save `bytes` (named `name`) of Quake II's game (q2/server/q2_save.hpp) loaded as the game
 // now playing: onto Quake II's game the window plays (its next map the save's), or a new one
 // started on `opt`; its map read from `opt.files`. False with `error` when the save or its map
 // does not load.
@@ -526,7 +526,7 @@ bool listen_lobby(Listen& l, std::string_view line);
 // The player's chat line (`say "..."` or `say_team "..."`) on the window's own server, as slot 0
 // says it: false when no game is playing.
 bool listen_say(Listen& l, const std::string& line);
-// True when the window's own game runs Quake II's rules (server/q2_server.hpp).
+// True when the window's own game runs Quake II's rules (q2/server/q2_server.hpp).
 bool listen_is_q2(const Listen& l);
 // True when the window's own game fires Quake II's weapons whole (classic remix's `cr_items q2` on
 // the classic rules, rules/common_q2_arms.cpp): their hits, blasts and trails are drawn as Quake
@@ -626,7 +626,7 @@ struct Missile {
   float yaw = 0;
 };
 void missiles_of(const Listen& l, std::vector<Missile>& out);
-// Quake II's areas the player's eye sees into, one bit an area (server/q2_map.hpp's
+// Quake II's areas the player's eye sees into, one bit an area (q2/server/q2_map.hpp's
 // `map_area_bits`); empty when the game is not Quake II's or its map has no areas.
 void listen_area_bits(const Listen& l, std::vector<uint8_t>& out);
 

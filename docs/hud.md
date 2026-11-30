@@ -143,7 +143,7 @@ game's palette, or "R G B"), `crosshair_size` and `crosshair_alpha`. A game regi
 its `CrosshairSettings` (`add_crosshair_cvars`), and the values the settings hold at that call are
 the cvars' defaults, so each game keeps its own. `crosshair_picture` turns the settings, the game's
 own mark and its palette into a `Picture` any screen draws: Shooter's Edge's HUD element
-(`hud/crosshair.hpp` in the game) and Quake II's status screen (`client/q2_bar.hpp`) both go
+(`hud/crosshair.hpp` in the game) and Quake II's status screen (`q2/client/q2_bar.hpp`) both go
 through it. `crosshair_x` and `crosshair_y` move it from the middle, right and down, in the HUD's art
 pixels (a picture element's `Content::shift_x` and `shift_y`, which any element may take); a game
 may shade it by its own shares of red, green and blue or colour it by the player's health

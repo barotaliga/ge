@@ -1,7 +1,7 @@
 ---
 title: A word's argument completes by Console::set_arg_values, even a word the console forwards
 date: 2026-11-23
-scope: engine/console/console.hpp, engine/console/tab_list.cpp, engine/console/view.cpp, games/shooters_edge/client/q2_bar.cpp
+scope: engine/console/console.hpp, engine/console/tab_list.cpp, engine/console/view.cpp, games/shooters_edge/q2/client/q2_bar.cpp
 concepts: [arg-values, argument-completion, tab-completion, forwarded-words, item-completion]
 ---
 

@@ -84,6 +84,39 @@ TEST(packet_payload_messages_round_trip) {
         kMaxPacket);
 }
 
+TEST(packet_the_last_message_runs_to_the_end_without_a_length) {
+  uint8_t buf[kMaxPacket];
+  Writer w = make_writer(buf, sizeof buf);
+  write_payload_header(w, 9, {42, 17, 15, 0});
+  const uint8_t a[24] = {1}, b[200] = {2};
+  write_message(w, 0, false, 0, a, sizeof a);
+  const size_t last = w.size;
+  write_message(w, 2, true, 5, b, sizeof b);
+  const size_t closed = close_last_message(buf, w.size, last);
+  CHECK(closed == w.size - 2);  // 200 takes a two-byte varint
+  CHECK((buf[last] & kMessageLast) != 0 && (buf[last] & kMessageChannel) == 2);
+  Reader r = make_reader(buf, closed);
+  uint32_t p;
+  PacketType t;
+  read_packet_start(r, p, t);
+  PayloadHeader h;
+  CHECK(read_payload_header(r, h));
+  MessageView m;
+  CHECK(read_message(r, m) && m.channel == 0 && m.size == 24);
+  CHECK(read_message(r, m) && m.channel == 2 && m.id == 5 && m.size == 200 && m.data[199] == 0 &&
+        m.data[0] == 2);
+  CHECK(!read_message(r, m) && !r.bad);
+}
+
+TEST(packet_a_sealed_payload_s_short_counter_widens_to_the_one_nearest_the_newest) {
+  CHECK(widen_counter(0, 1) == 1);
+  CHECK(widen_counter(5, 3) == 3);  // behind: the window refuses it later, not here
+  CHECK(widen_counter(0xfffffff0ull, 0x10) == 0x100000010ull);         // past the wrap
+  CHECK(widen_counter(0x100000010ull, 0xfffffff0u) == 0xfffffff0ull);  // late, from before it
+  CHECK(widen_counter(0x300000005ull, 0x7) == 0x300000007ull);
+  CHECK(widen_counter(0, 0xffffffffu) == 0xffffffffull);  // nothing below 0 to fall back to
+}
+
 TEST(packet_a_big_message_s_piece_carries_its_more_bit) {
   uint8_t buf[kMaxPacket];
   Writer w = make_writer(buf, sizeof buf);

@@ -113,7 +113,7 @@ std::vector<std::string> host_package(ModHost& h, const ge::mod::LoadedMod& pack
                                       const sh::Program& base, uint32_t seed);
 
 // The same for rules that keep their own entities off the loop's seam (Quake II's,
-// server/q2_mods.hpp): `services` (each taking the host's `ctx`, the ModHost) over `rules`.
+// q2/server/q2_mods.hpp): `services` (each taking the host's `ctx`, the ModHost) over `rules`.
 std::vector<std::string> create_mod_host_over(ModHost& h, const ge_mod_v1* table,
                                               const se_mod_services_v1& services, void* rules,
                                               uint32_t seed);

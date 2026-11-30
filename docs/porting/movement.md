@@ -23,7 +23,7 @@ move". The move's knobs for any genre are `docs/movement.md`.
 | Classic plugin | `plugins/classic/q2_move.hpp` | Quake II's move: packed integer state over brushes, its own rules (`Q2Feel`: top speed, friction, air acceleration, swim, landing pause, air step) |
 | Classic plugin | `plugins/classic/predict_original.hpp`, `q2_view.hpp` | The client's prediction on the original move; Quake II's view by the server (bob, run tilt, kicks) |
 | Engine | `engine/camera/first_person.hpp` | View height, step smoothing, bob, strafe roll, kick, landing dip |
-| Shell | `games/shooters_edge/net/q2_predict.hpp` | The player's own moves predicted ahead of a Quake II server, over its brushes and movers |
+| Shell | `games/shooters_edge/q2/net/q2_predict.hpp` | The player's own moves predicted ahead of a Quake II server, over its brushes and movers |
 | Shell | `games/shooters_edge/server/rjump_rules.hpp` | The blast-jump helper on a server: `sv_rjump`, the grant |
 
 ## Each game's

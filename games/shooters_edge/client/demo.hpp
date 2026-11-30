@@ -26,9 +26,9 @@
 //   default): his origin and his view's angles, his stats, the messages sent to him alone.
 // - QUAKE II (Quake II's client recording, `.dm2`): blocks of an i32 length and one server
 //   packet's messages, ended by -1; a block with a `frame` is one of the game's 10 Hz frames,
-//   deltas off a ring of 16 (demo_q2.cpp).
+//   deltas off a ring of 16 (q2_demo_dm2.cpp).
 // - QUAKE II MULTIVIEW (Quake II's server recording of every player, `.mvd2`, the magic `MVD2`):
-//   opened as the view of one player written as Quake II's recording (demo_mvd2.hpp), which is
+//   opened as the view of one player written as Quake II's recording (q2_demo_mvd2.hpp), which is
 //   what plays; `Demo::multiview_source` keeps the recording so `mvd2_follow` can follow another.
 //
 // THE AXES are the map's: units, z up, angles in degrees with the pitch down positive and the
@@ -154,7 +154,7 @@ struct DemoSound {
   float delay = 0;             // s after the frame it starts in (a shotgun's pump after its shot)
   bool step = false;  // a footstep: Quake II's heard by the surface under it (classic/q2_footsteps)
   // Quake II: the player muzzle flash value it is a sound of, its silenced bit kept (-1 none), so
-  // the weapon prediction knows the server's copies of the shots it plays (net/q2_weapon.hpp).
+  // the weapon prediction knows the server's copies of the shots it plays (q2/net/q2_weapon.hpp).
   int16_t flash = -1;
 };
 
@@ -335,7 +335,7 @@ struct DemoState {
   // Client: the player's velocity came in his last player state; single: in the clientdata.
   bool velocity_read = false;
   // Quake II: what went wrong with the last frame read (kQ2Frame* bits; `scr_showturtle` writes
-  // them on the screen, client/q2_bar.hpp's `add_q2_turtle`).
+  // them on the screen, q2/client/q2_bar.hpp's `add_q2_turtle`).
   uint8_t q2_trouble = 0;
   int view_entity = 1;        // single: the entity the eye rides
   int max_clients = 1;        // single: the players, entities 1 to this
@@ -352,7 +352,7 @@ struct DemoState {
   std::vector<std::string> vweps;
   std::vector<std::string> images;  // Quake II: the pictures it names (`pics/<name>.pcx`)
   std::string sky;                  // Quake II: the sky's name (its sides `env/<sky><side>`)
-  // Quake II: what its own status bar runs (client/q2_bar.hpp): the bar's program, the item
+  // Quake II: what its own status bar runs (q2/client/q2_bar.hpp): the bar's program, the item
   // names by number, the player state's 32 stats as sent, the last screen the server put up (a
   // scoreboard's or the help computer's program) and the last inventory's counts by item number.
   std::string status_bar;
@@ -472,7 +472,7 @@ struct Demo {
   // than a block, q2_proto_in.hpp); a recording's are 1400 unless its server data says extended.
   bool wide_blocks = false;
   // A later protocol's server data said its landing takes no pause (its strafe-jump hack; a
-  // joined client sets it, net/q2_proto_in.hpp): what the prediction runs when no feel is told.
+  // joined client sets it, q2/net/q2_proto_in.hpp): what the prediction runs when no feel is told.
   bool strafe_hack = false;
   bool replay_v2 = false;  // it came out of a replay file version 2 (.ged)
   size_t pos = 0;
@@ -514,12 +514,12 @@ struct Demo {
   std::array<Q2View, 16> views;
   int max_clients = 0;
   bool framed = false;
-  // Quake II format read off a live connection (net/q2_client.hpp): the lines the server
+  // Quake II format read off a live connection (q2/net/q2_client.hpp): the lines the server
   // stuffed (each with its newline; the reader appends, its owner takes them), the server's
   // reconnect message seen, the server data's count, and the newest frame read whole (-1: none,
   // or the last one deltaed from a frame this reader did not hold).
   // A Quake II stream's server info at each level's start: the replay file's (`kQ2InfoMeta`), else
-  // none; each level's stuffed info lines (server/q2_wire.hpp's `kStuffedInfo`) set over it.
+  // none; each level's stuffed info lines (q2/server/q2_wire.hpp's `kStuffedInfo`) set over it.
   std::vector<std::pair<std::string, std::string>> q2_info_base;
   std::vector<std::string> stuffed;
   // Off a live connection too: each download piece the server sent (size -1: refused; percent 100
@@ -533,7 +533,7 @@ struct Demo {
   std::vector<std::pair<std::string, ge::vfs::ArchiveOrigin>> download_origins;
   // Off a live connection to our server that agreed it (the game's svc 124, after a frame): each
   // other player's state as Quake II's move holds it, the milliseconds since the server last ran
-  // his move, and that move (net/q2_net_server.hpp); each message replaces the list and counts.
+  // his move, and that move (q2/net/q2_net_server.hpp); each message replaces the list and counts.
   struct OtherMove {
     int slot = 0, msec = 0;
     ge::classic::Q2State state;
@@ -545,7 +545,7 @@ struct Demo {
   float speedjump_share = -1;
   // The tag of our server's logins' key (svc 127; "" none told).
   std::string account_tag;
-  // The settings sheet our server of Quake II sends (svc 120, net/q2_votes.hpp), and whether it
+  // The settings sheet our server of Quake II sends (svc 120, q2/net/q2_votes.hpp), and whether it
   // offered one (any part came): the server settings page asks it only then.
   ge::server::SettingsSheet sheet;
   bool sheet_offered = false;
@@ -568,7 +568,7 @@ struct Demo {
   int32_t server_count = 0;
   int32_t last_frame = -1;
   // When set, Quake II reader lists each block's messages here (cleared at each block): what a
-  // relay that passes the blocks on reads them by (net/q2_tv_face.hpp). The multiplayer
+  // relay that passes the blocks on reads them by (q2/net/q2_tv_face.hpp). The multiplayer
   // readers append each message they read (never cleared: the caller clears; offsets within the
   // packet or record read): what a converter passes on (demo_convert_multiview.cpp).
   std::vector<DemoSpan>* spans = nullptr;
@@ -576,7 +576,7 @@ struct Demo {
   // list too): what a test of a joined client or a recording reads to know each kind arrived.
   int64_t q2_read[256] = {};
   // A Quake II multiview recording (.mvd2): its bytes; what plays (`bytes`) is one player's view
-  // of it (`track`), written as Quake II's recording (demo_mvd2.hpp). Empty for any other.
+  // of it (`track`), written as Quake II's recording (q2_demo_mvd2.hpp). Empty for any other.
   std::vector<uint8_t> multiview_source;
 };
 
@@ -609,7 +609,7 @@ struct DemoMsg {
   // When set, read_single_messages pushes each message's offset in `b` (where its id is), so a
   // caller can cut a block at its messages (net/q1_tv_netgame.hpp).
   std::vector<uint32_t>* marks = nullptr;
-  // A Quake II stream of protocol 3435 on: its points are int23 (demo_q2.cpp).
+  // A Quake II stream of protocol 3435 on: its points are int23 (q2_demo_dm2.cpp).
   bool int23 = false;
   // A single-player stream of protocol 999: its coordinate and angle encodings (demo_single.cpp).
   uint32_t single_flags = 0;
@@ -631,7 +631,7 @@ bool read_client_messages(Demo& d, DemoMsg& m, std::string& error);
 // The multiview format: whether `bytes` opens as one, and its next frame.
 bool is_multiview(std::span<const uint8_t> bytes);
 DemoRead next_multiview(Demo& d, std::string& error);
-// Quake II format (demo_q2.cpp): whether `bytes` opens as one (its first block's length and
+// Quake II format (q2_demo_dm2.cpp): whether `bytes` opens as one (its first block's length and
 // the server data's protocol; the rest may still be on its way), and its next frame.
 bool is_q2_demo(std::span<const uint8_t> bytes);
 DemoRead next_q2(Demo& d, std::string& error);
@@ -640,7 +640,7 @@ DemoRead next_q2(Demo& d, std::string& error);
 void q2_stream_begin(Demo& d);
 // The end of the one protocol 34 message at `at` in `b` (its id first), found by reading it into
 // `scratch` (a stream begun with q2_stream_begin, never shown): what Quake II's later protocols
-// copy as they are (net/q2_proto_in.hpp). False with the reason.
+// copy as they are (q2/net/q2_proto_in.hpp). False with the reason.
 bool q2_message_end(Demo& scratch, std::span<const uint8_t> b, size_t at, size_t& end,
                     std::string& error);
 // What reading into a scratch stream left that would otherwise pile up (effects, prints, sounds).

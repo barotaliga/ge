@@ -404,7 +404,7 @@ constexpr size_t kPhaseChangesKept = 16;  // the last changes a server keeps, ne
 
 constexpr size_t kReportsKept = 16;  // a server's last match reports, newest last
 
-struct Server {
+struct Server {  // NOLINT(clang-analyzer-optin.performance.Padding): one a process
   Server() = default;
   Server(const Server&) = delete;
   Server& operator=(const Server&) = delete;

@@ -46,15 +46,24 @@ bool carry(Tunnel& t, int peer, const uint8_t* data, size_t size) {
     t.stats.refused++;
     return false;
   }
-  const uint16_t number = t.next_number[static_cast<size_t>(peer)]++;
   uint8_t piece[kMaxMessage];
+  if (size + kTunnelWhole <= kMaxMessage) {  // whole: one byte, a 0
+    piece[0] = 0;
+    std::memcpy(piece + kTunnelWhole, data, size);
+    if (!node_send(*t.node, peer, kChannel, piece, kTunnelWhole + size)) {
+      t.stats.refused++;
+      return false;
+    }
+    t.stats.carried_out++;
+    return true;
+  }
+  const uint16_t number = t.next_number[static_cast<size_t>(peer)]++;
   for (size_t i = 0; i < count; i++) {
     const size_t at = i * kTunnelPiece;
     const size_t n = size - at < kTunnelPiece ? size - at : kTunnelPiece;
-    piece[0] = static_cast<uint8_t>(number & 0xff);
-    piece[1] = static_cast<uint8_t>(number >> 8);
-    piece[2] = static_cast<uint8_t>(i);
-    piece[3] = static_cast<uint8_t>(count);
+    piece[0] = static_cast<uint8_t>(i << 4 | count);
+    piece[1] = static_cast<uint8_t>(number & 0xff);
+    piece[2] = static_cast<uint8_t>(number >> 8);
     std::memcpy(piece + kTunnelHeader, data + at, n);
     if (!node_send(*t.node, peer, kChannel, piece, kTunnelHeader + n)) {
       t.stats.refused++;
@@ -98,17 +107,18 @@ int inner_receive(void* ctx, uint8_t* buffer, size_t capacity, Address& from) {
 
 // A piece from `peer`: put into its datagram, which is handed on once whole.
 void piece_came(Tunnel& t, int peer, const uint8_t* data, size_t size) {
-  if (size <= kTunnelHeader) return;
-  const auto number = static_cast<uint16_t>(data[0] | (data[1] << 8));
-  const int index = data[2], count = data[3];
-  if (count < 1 || count > kTunnelPieces || index >= count) return;
-  const size_t n = size - kTunnelHeader;
+  if (size <= kTunnelWhole) return;
   const Address& from = t.host ? t.node->peers[static_cast<size_t>(peer)].address : t.server;
-  if (count == 1) {
+  if (data[0] == 0) {  // whole
     t.stats.carried_in++;
-    queue_came(t, from, data + kTunnelHeader, n);
+    queue_came(t, from, data + kTunnelWhole, size - kTunnelWhole);
     return;
   }
+  if (size <= kTunnelHeader) return;
+  const int index = data[0] >> 4, count = data[0] & 0x0f;
+  const auto number = static_cast<uint16_t>(data[1] | (data[2] << 8));
+  if (count < 2 || count > kTunnelPieces || index >= count) return;
+  const size_t n = size - kTunnelHeader;
   Tunnel::Partial& p = t.partial[static_cast<size_t>(peer)];
   if (p.count == 0 || p.number != number) {
     if (p.count != 0) t.stats.lost++;  // the one being put together never finished

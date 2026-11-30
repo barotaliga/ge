@@ -1,4 +1,4 @@
-// Tests: Quake II's server downloads paced (net/q2_net_download.hpp): pieces fill the packet
+// Tests: Quake II's server downloads paced (q2/net/q2_net_download.hpp): pieces fill the packet
 // (1386 bytes on a 1390-byte one), one for each `nextdl`, the file comes down whole, the rate
 // spaces them, and a resume at the very end is one empty piece at 100.
 //
@@ -16,11 +16,11 @@
 #include "classic/protocol/channel.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "shooters_edge/net/q2_client.hpp"
-#include "shooters_edge/net/q2_net.hpp"
-#include "shooters_edge/net/q2_net_download.hpp"
-#include "shooters_edge/net/q2_net_server.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_net.hpp"
+#include "shooters_edge/q2/net/q2_net_download.hpp"
+#include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

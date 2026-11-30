@@ -1,4 +1,4 @@
-// Tests: Quake II's poses (games/shooters_edge/server/q2_poses.cpp) in a hall built here: a
+// Tests: Quake II's poses (games/shooters_edge/q2/server/q2_poses.cpp) in a hall built here: a
 // spawned player brings his weapon up, then stands, runs, shoots, flinches at a blow, dies on a
 // death held to its last frame and leaves it to his corpse; a guard stands, attacks the player it
 // sees and dies on a death it holds; items turn where they lie, but not ammo, health or one placed
@@ -17,11 +17,11 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "classic/q2_move.hpp"
-#include "shooters_edge/server/q2_fight.hpp"
-#include "shooters_edge/server/q2_items.hpp"
-#include "shooters_edge/server/q2_map.hpp"
-#include "shooters_edge/server/q2_poses.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_poses.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

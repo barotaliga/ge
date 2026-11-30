@@ -96,10 +96,10 @@
 #include "shooters_edge/client/own_beam.hpp"
 #include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/q2_model_fx.hpp"
 #include "shooters_edge/client/shells.hpp"
 #include "shooters_edge/client/warps.hpp"
 #include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/q2/client/q2_model_fx.hpp"
 #include "shooters_edge/view/hand.hpp"
 
 namespace shooters_edge::client {
@@ -654,7 +654,7 @@ void land_drops(FxState& s, double t);
 // Each body of `placed` standing in a wet pool takes blood on its soles; walking on, it leaves
 // kPrints prints a stride apart, fainter each step.
 void tread_blood(const FxScene& l, FxState& s, std::span<const Placed> placed, double t);
-// QUAKE II'S OWN (client/world_fx_q2.cpp): a named `sq_*` effect `e` at `p` (engine m; `dust`:
+// QUAKE II'S OWN (q2/client/q2_world_fx.cpp): a named `sq_*` effect `e` at `p` (engine m; `dust`:
 // a warp's dust already covers it), a trail `sq_bubbles`/`sq_force_wall` over `from`..`to` (false
 // for any other name; the bubbles as the engine's own under r_bubbles), and a flying entity's
 // effect-bit mark (`Q2Look::Missile`) and spinning lights at `to` (`moved`: it has a stretch from
@@ -665,7 +665,7 @@ bool q2_named_trail(FxState& s, const Effect& e, const double from[3], const dou
 // Quake II's bubbles under r_bubbles (the trail above made them into `own_bubbles`): each live
 // one placed as the engine's bubble sprite (EffectModel::bubble), the spent ones dropped.
 void q2_place_bubbles(FxState& s, int effect_models, double t, FxFrame& out);
-// QUAKE II'S MODEL EFFECTS in the classic look (client/world_fx_q2.cpp, q2_model_fx.hpp): the
+// QUAKE II'S MODEL EFFECTS in the classic look (q2/client/q2_world_fx.cpp, q2_model_fx.hpp): the
 // pool's effects of kind `code` at `at` off a face along `way` (map units); a blast of kind `code`
 // (its specks unless `no_specks`, its ball or burst and its light; false: not one of Quake II's
 // own, drawn as any game's); a monster's or the grapple's cable held for 0.2 s by its source (false
@@ -691,7 +691,7 @@ void q2_enhance_heat_beam(FxState& s, const Effect& e, double t);
 void q2_draw_model_fx(FxState& s, int effect_models, const PlayerState& me, int me_entity, double t,
                       FxFrame& out);
 // The widow beam-outs and the A-M bomb's blasts still growing at `t`: a sphere of specks each frame
-// (client/world_fx_q2.cpp).
+// (q2/client/q2_world_fx.cpp).
 void q2_sustains(FxState& s, double t, FxFrame& out);
 void q2_mark_fx(FxState& s, const Missile& m, bool moved, const double from[3], const double to[3],
                 double t, FxFrame& out);

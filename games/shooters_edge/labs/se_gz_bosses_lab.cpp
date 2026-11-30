@@ -1,5 +1,5 @@
 // LAB `se-gz-bosses`: GROUND ZERO'S BOSSES ON THE QUAKE II RUNNER, under the pack's switch
-// (server/q2_gz_bosses.cpp, their rows in q2_monster_kinds.hpp), in a hall built here (no game
+// (q2/server/q2_gz_bosses.cpp, their rows in q2_monster_kinds.hpp), in a hall built here (no game
 // files):
 //
 // - **Their fights**: the carrier, the black widow and her second stage each face a sturdy, still
@@ -26,10 +26,10 @@
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
-#include "shooters_edge/server/q2_combat.hpp"
-#include "shooters_edge/server/q2_map.hpp"
-#include "shooters_edge/server/q2_monsters.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_monsters.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 
@@ -171,7 +171,7 @@ void fights(gl::Lab& lab, double seconds) {
     const int row = boss_row(s, b.classname);
     if (row < 0) {
       lab.fail(std::string(b.classname) + " did not spawn under the pack",
-               "Read kind_named in server/q2_monster_kinds.hpp. Skill: shooter.");
+               "Read kind_named in q2/server/q2_monster_kinds.hpp. Skill: shooter.");
       return;
     }
     const int health = s.entities[size_t(s.monsters[size_t(row)].entity)].health;
@@ -312,7 +312,7 @@ const gl::LabSpec kSpec{
     gl::LabKind::scenario,
     "game:shooters_edge",
     "Ground Zero's carrier and black widow (both stages) on Quake II's runner under the pack's "
-    "switch (server/q2_gz_bosses.cpp)",
+    "switch (q2/server/q2_gz_bosses.cpp)",
     "shooter",
     "Do Ground Zero's bosses fight, bring their brood within their slots and die as the pack's "
     "notes say?",

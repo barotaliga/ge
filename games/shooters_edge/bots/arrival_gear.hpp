@@ -32,9 +32,9 @@
 #include <string>
 #include <vector>
 
+#include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_pack.hpp"
 #include "shooters_edge/server/campaign.hpp"
-#include "shooters_edge/server/q2_items.hpp"
-#include "shooters_edge/server/q2_pack.hpp"
 
 namespace shooters_edge::bots {
 

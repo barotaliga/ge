@@ -1,5 +1,5 @@
 // Tests: Ground Zero's temporary entities as the window draws them in Quake II's own look
-// (games/shooters_edge/client/world_fx_q2.cpp, q2_model_fx.hpp, q2_temp_fx.hpp): the green
+// (games/shooters_edge/q2/client/q2_world_fx.cpp, q2_model_fx.hpp, q2_temp_fx.hpp): the green
 // blaster's and the flechette's hits (specks, the flare's skin, the light), more blood, electric
 // sparks, the heat beam's sparks and steam, the plain, big and speckless explosions, the
 // disruptor's burst and its darkening light, the A-M bomb's growing blast, the tesla's bolt and the
@@ -14,10 +14,10 @@
 #include <string_view>
 
 #include "check.hpp"
-#include "shooters_edge/client/q2_model_fx.hpp"
-#include "shooters_edge/client/q2_temp_fx.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/q2/client/q2_model_fx.hpp"
+#include "shooters_edge/q2/client/q2_temp_fx.hpp"
 
 namespace {
 

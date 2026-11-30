@@ -1,5 +1,5 @@
 // LAB `se-remix-q1-arms`: QUAKE'S WEAPONS FIRED WHOLE BY QUAKE II'S RULES (classic remix's
-// `cr_items q1`, server/q2_quake_arms.hpp). Each of Quake's eight is held for three seconds by a
+// `cr_items q1`, q2/server/q2_quake_arms.hpp). Each of Quake's eight is held for three seconds by a
 // player on Quake II's rules wearing Quake (`sv_wear q1`), a target standing ahead, and measured:
 // the shots, the time between them, the ammunition, the damage the target took, the sound each
 // shot made and the looks its hits were drawn by. Beside each, the weapon of Quake II that stood
@@ -24,11 +24,11 @@
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
-#include "shooters_edge/server/q2_combat.hpp"
-#include "shooters_edge/server/q2_fight.hpp"
-#include "shooters_edge/server/q2_quake_arms.hpp"
-#include "shooters_edge/server/q2_server.hpp"
-#include "shooters_edge/server/q2_wire.hpp"
+#include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_quake_arms.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 
 namespace {
 
@@ -338,7 +338,7 @@ const gl::LabSpec kSpec{
     "se-remix-q1-arms",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/server/q2_quake_arms: Quake's weapons fired whole by Quake II's rules",
+    "games/shooters_edge/q2/server/q2_quake_arms: Quake's weapons fired whole by Quake II's rules",
     "shooter",
     "Does each of Quake's weapons fire on Quake II's rules at Quake's own period, spend Quake's "
     "ammunition, and send Quake's own looks, where the renamed Quake II weapon did not?",

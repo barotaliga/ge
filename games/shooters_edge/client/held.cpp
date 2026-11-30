@@ -14,8 +14,8 @@
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/server/q2_native.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_native.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/view/weapons.hpp"
 
 namespace shooters_edge::client {
@@ -27,7 +27,7 @@ constexpr double kDegRad = 0.017453292519943295;
 
 // The frame to draw of a whole view model (one resting past frame 0, its raise first) sent
 // `frame`: its own frame from Quake II's hand, or Quake's frames as its rest and fire run
-// (q2_arms_kick.hpp's `WholeFrames`). Any other model's frame as sent.
+// (arms_kick.hpp's `WholeFrames`). Any other model's frame as sent.
 int whole_drawn(const ge::viewmodel::HeldModel& m, WholeFrames& w, int frame, double t) {
   if (m.rest <= 0) return frame;
   read_whole_frames(w, frame, t);
@@ -211,7 +211,7 @@ namespace {
 // Quake II's weapons fired whole by our rules (classic remix's `cr_items q2`): the rules step
 // Quake II's hand and keep its frame in `weaponframe`, so the view model (every frame kept,
 // qw_adapter.cpp) is drawn on that frame; the frames carry the firing; the view's kick is
-// Quake II's, read off the same frames (q2_arms_kick.hpp, client/present.cpp).
+// Quake II's, read off the same frames (arms_kick.hpp, client/present.cpp).
 view::HandFrame step_q2_arms_held(const Listen& l, const PlayerState& p, const ViewState& v,
                                   HeldState& s, const view::ViewSettings& settings,
                                   std::span<const ge::viewmodel::HeldModel> models, double t,

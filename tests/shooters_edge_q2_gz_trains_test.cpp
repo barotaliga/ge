@@ -1,4 +1,4 @@
-// Tests: Ground Zero's trains and fans (games/shooters_edge/server/q2_gz_trains.cpp): a corner's
+// Tests: Ground Zero's trains and fans (games/shooters_edge/q2/server/q2_gz_trains.cpp): a corner's
 // own speed taken by the train leaving it, a train's team riding with it, a fan that ramps up and
 // down and fires its targets at full speed and at rest; the base game's trains and fans unchanged
 // outside the pack.
@@ -15,8 +15,8 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/server/q2_map.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

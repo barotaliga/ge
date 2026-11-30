@@ -1,4 +1,4 @@
-// Tests: Quake II's fight on its runner (games/shooters_edge/server/q2_fight.cpp): two
+// Tests: Quake II's fight on its runner (games/shooters_edge/q2/server/q2_fight.cpp): two
 // players face each other down a floored hall. The railgun's line kills through the armour and
 // scores the obituary; a rocket flies and hits for its direct damage (its blast leaves the one it
 // hit out); a rocket fired at the floor lifts its shooter and hurts him by half (the rocket jump);
@@ -28,8 +28,8 @@
 #include "check.hpp"
 #include "classic/q2_move.hpp"
 #include "core/num.hpp"
-#include "shooters_edge/server/q2_fight.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

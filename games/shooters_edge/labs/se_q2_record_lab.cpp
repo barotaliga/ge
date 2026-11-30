@@ -1,9 +1,9 @@
 // LAB `se-q2-record`: A MATCH ON QUAKE II'S RULES RECORDED AS QUAKE II'S OWN DEMO
-// (games/shooters_edge/server/q2_wire.hpp). Two players run and fire round a map on the
+// (games/shooters_edge/q2/server/q2_wire.hpp). Two players run and fire round a map on the
 // Quake II's rules (the demo pack's map with `--pak` and `--map`, else a test hall), recorded from
 // the first's view through the server-side wire. The recording is attached twice: packed as the
 // replay file (match.ged) and as Quake II's own client demo (match.dm2), the file a stock client
-// of that game plays. The match is also broadcast as it is recorded (client/q2_tv.hpp) through
+// of that game plays. The match is also broadcast as it is recorded (q2/client/q2_tv.hpp) through
 // a TV node held 2 s, to a viewer there from the start and one who joins half way. It answers how
 // many frames and bytes the match took, whether Quake II's reader walks every block, whether the
 // replay file unpacks to the same bytes, and whether both viewers get the whole match.
@@ -25,10 +25,10 @@
 #include "lab/lab.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/q2_demo.hpp"
-#include "shooters_edge/client/q2_tv.hpp"
-#include "shooters_edge/server/q2_server.hpp"
-#include "shooters_edge/server/q2_wire.hpp"
+#include "shooters_edge/q2/client/q2_demo.hpp"
+#include "shooters_edge/q2/client/q2_tv.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 #include "tv/node.hpp"
 #include "vfs/pak.hpp"
 
@@ -238,7 +238,7 @@ const gl::LabSpec kSpec{
     "se-q2-record",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/server/q2_wire: a match on Quake II's rules recorded as its demo",
+    "games/shooters_edge/q2/server/q2_wire: a match on Quake II's rules recorded as its demo",
     "replay",
     "Two players on Quake II's rules recorded through the server-side wire: how many frames and "
     "bytes, does Quake II's reader walk it whole, does the .ged give the .dm2 back, and do two "
