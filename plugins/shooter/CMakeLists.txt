@@ -7,5 +7,5 @@
 # (bsp_world: a read map's clip hulls as the server's brush models). What only an imported classic
 # game needs (its files, protocol, tables, Quake II's move, the classic look) is plugins/classic;
 # the bots that play through the kit are plugins/shooterbots.
-ge_add_plugin(shooter ENGINE core assets audio console input water net save vfs PLUGINS brush move
+ge_add_plugin(shooter ENGINE core assets audio console input lab water net save vfs PLUGINS brush move
   APP gpu render water wind console)

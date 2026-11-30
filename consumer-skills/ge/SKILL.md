@@ -94,6 +94,7 @@ ge pak convert <in> <out>        # .pak to .pk3 and back (a written .pk3 is stor
 ge pak sum <a> [<file>...] [--out=<sums>|--check=<sums>]  # SHA-256s kept, or held to a sums file
 ge map info <map>                # a BSP map's family and counts; --root=<dir> --game=id1 reads one from a pak
 ge map ents <map> [--class=<glob>] [--near=x,y,z]  # its entities; map liquids, map slice --z=<h>, map check
+ge pmove [<scenario>] [--chart=<prefix>]  # a recorded move's path and errors against its recording; none: the list (skill: debug)
 ge demo pack <rec> [--level=19]   # a recording packed to <rec>z (zstd, as a game records), checked, with its ratio
 ge demo unpack <file> [--out=<f>]  # the one recording in a .mvdz, .gz, .tar.gz, .zip, .7z or .xz written plain
 ge texture kinds                 # every procedural texture layer kind and key (skill: textures)
