@@ -118,7 +118,8 @@ constexpr float kBeamEdge_s = 10;  // a walk hanging off a beam's edge costs thi
 // wall stops it first or it stands all the way.
 float side_room_(const MoveWorld& w, Vec3f p, float dx, float dy, float deep, float most) {
   constexpr float kStep = 4;
-  for (float d = 0; d <= most; d += kStep) {
+  for (int i = 0; static_cast<float>(i) * kStep <= most; i++) {
+    const float d = static_cast<float>(i) * kStep;
     const Vec3f at{p.x + dx * d, p.y + dy * d, p.z};
     if (d > 0 && player_trace(w, p, at).fraction < 1) return -1;
     const HullTrace down = player_trace(w, at, {at.x, at.y, at.z - 400});
