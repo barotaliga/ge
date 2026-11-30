@@ -16,6 +16,8 @@
 #include "core/num.hpp"
 #include "core/num_text.hpp"
 #include "net/packet.hpp"
+#include "net/rendezvous.hpp"
+#include "net/udp_socket.hpp"
 #include "prof/zones.hpp"
 #include "server/feature.hpp"
 #include "server/guards.hpp"
@@ -80,6 +82,25 @@ bool own_public(void* ctx, const uint8_t* data, size_t size, const gn::Address& 
   if (n) {
     gn::transport_send(*s.port, from, out, n, now_us);
     s.status_answers++;
+  }
+  return true;
+}
+
+// sv_rendezvous read: "" none, else host[:port] (the rendezvous's port when left out); false with
+// `error` when it names no address.
+bool rendezvous_of(const std::string& text, gn::Address& out, std::string& error) {
+  out = gn::Address{};
+  if (text.empty() || gn::parse_address(text, out)) return true;
+  const size_t colon = text.rfind(':');
+  const std::string host = colon == std::string::npos ? text : text.substr(0, colon);
+  const int port =
+      colon == std::string::npos ? gn::kRendezvousPort : std::atoi(text.c_str() + colon + 1);
+  std::string why;
+  if (port <= 0 || port > 65535 ||
+      !gn::resolve_ipv4(host, static_cast<uint16_t>(port), out, &why)) {
+    error = "sv_rendezvous '" + text + "' is not an address (" + (why.empty() ? "bad port" : why) +
+            "): write host:port, or leave it empty for none";
+    return false;
   }
   return true;
 }
@@ -660,6 +681,28 @@ bool server_open(Server& s, const ServerGame& game, const ServerConfig& config,
     }
     s.networked = s.own_protocol = true;
     s.port = transport;
+    // Its own node registered and listed at the rendezvous (no session: its slots and seats).
+    gn::Node* node = game.native_node != nullptr ? game.native_node(s.state) : nullptr;
+    gn::Address rv;
+    if (!rendezvous_of(config.rendezvous, rv, error)) {
+      server_close(s);
+      return false;
+    }
+    if (node != nullptr && vis != gn::Visibility::lan && rv.family != gn::Family::none) {
+      gn::HostingConfig hc;
+      hc.protocol = node->config.protocol;
+      hc.name = config.hostname;
+      hc.visibility = vis;
+      hc.locked = !config.password.empty();
+      hc.rendezvous = rv;
+      hc.open_port = false;  // sv_open_port's forward is the router keeper's (router.hpp)
+      hc.seed = uint64_t{config.seed} * 104729u + 11u;
+      hc.max_players = config.maxclients;
+      hc.seated = game_seated;
+      hc.seated_ctx = &s;
+      gn::hosting_start(s.hosting, hc, *node, nullptr, nullptr, 0);
+      s.listing = true;
+    }
     // Only with masters to beat to: the hook and the bye touch the socket, which must then outlive
     // the server (a dedicated process's does; a listen game may free its socket first).
     if (!s.beat.config.masters.empty()) {
@@ -694,6 +737,10 @@ bool server_open(Server& s, const ServerGame& game, const ServerConfig& config,
   hc.name = config.hostname;
   hc.visibility = vis;
   hc.locked = !config.password.empty();
+  if (!rendezvous_of(config.rendezvous, hc.rendezvous, error)) {
+    server_close(s);
+    return false;
+  }
   hc.open_port = false;  // the router's forward comes with the rendezvous (M53d)
   hc.seed = uint64_t{config.seed} * 104729u + 11u;
   hc.seated = game_seated;
@@ -741,6 +788,7 @@ void server_frame(Server& s) {
       s.game->net_frame(s.state, s.now_us);
     }
     take_report(s);
+    if (s.listing) gn::hosting_update(s.hosting, s.now_us);  // after the game's node's update
     if (!s.beat.config.masters.empty()) gn::master_beat_update(s.beat, *s.port, s.now_us);
     s.now_us = server_next_us(s);
     s.frame++;
@@ -775,6 +823,10 @@ void server_close(Server& s) {
     gn::hosting_stop(s.hosting, s.now_us);
     gn::master_beat_stop(s.beat, *s.port, s.now_us);
     gn::node_flush(s.node, s.now_us);
+  }
+  if (s.listing) {  // unlisted at once (asked again only while the server lives)
+    gn::hosting_stop(s.hosting, s.now_us);
+    s.listing = false;
   }
   if (s.networked && s.own_protocol && !s.beat.config.masters.empty()) {
     gn::master_beat_stop(s.beat, *s.port, s.now_us);

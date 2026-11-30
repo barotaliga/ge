@@ -149,8 +149,11 @@ bool loaded(const Stats& st, const BotWeapon& w);
 // The farthest any weapon carried and loaded fires (`BotWeapon::range`; 0 none): a blade's alone
 // is a reach of 72 units (`outreach`).
 float loaded_reach(const Stats& st);
-// How good the weapon is at range `d` (higher better).
-double weapon_score(const BotWeapon& w, float d);
+// How good the weapon is at range `d` (higher better). With `far` (the campaign's bots, against
+// monsters) each falls off where it stops hitting: the spikers' slow nails past 600 units (a
+// walker steps out of a nail's way in its flight), the plain scatter's spread past 600 and 1000,
+// the machine guns' past 800; so far off the scatter and the launcher beat them, as people play.
+double weapon_score(const BotWeapon& w, float d, bool far = false);
 // The launcher's ammunition in hand (0 when the game has no launcher).
 float launcher_rounds(const Stats& st);
 // The launcher held.

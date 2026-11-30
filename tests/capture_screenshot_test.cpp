@@ -236,6 +236,29 @@ TEST(two_named_before_a_frame_are_both_written) {
   CHECK(pngs(dir).size() == 2);
 }
 
+// A name asked while the last copy is still coming back (a script's two shots a frame apart on a
+// slow machine) is written from the next copy: each picture once, and no extra one by the time
+// for the copy whose names the first took.
+TEST(a_name_asked_between_two_copies_is_written_once_from_the_second) {
+  const fs::path dir = fresh_dir("ge_screenshot_between") / "screenshots";
+  gc::ScreenshotSettings set = kPng;
+  gc::Screenshots shots(dir.string(), "game", &set);
+  std::string why;
+  CHECK(shots.request("first", &why) && shots.due());   // the first copy starts
+  CHECK(shots.request("second", &why) && shots.due());  // the next frame's, the first not back
+  CHECK(shots.write(8, 8, frame(8, 8)));                // the first comes back
+  CHECK(shots.write(8, 8, frame(8, 8)));                // then the second
+  shots.flush();
+  CHECK(fs::exists(dir / "first.png") && fs::exists(dir / "second.png"));
+  CHECK_MSG(pngs(dir).size() == 2, std::to_string(pngs(dir).size()));
+  // A copy that could not be made hands its name to the next one.
+  CHECK(shots.request("third", &why) && shots.due());
+  shots.retry();
+  CHECK(shots.due() && shots.write(8, 8, frame(8, 8)));
+  shots.flush();
+  CHECK(fs::exists(dir / "third.png") && pngs(dir).size() == 3);
+}
+
 // A template (`scr_template`) names each screenshot by the first free number in its X's; one with
 // no X is a plain name; one leaving the folder is passed over for the time's name. Compression 0
 // stores a png's rows unpacked.

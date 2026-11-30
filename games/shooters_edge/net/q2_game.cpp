@@ -692,6 +692,8 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                      g->cfg.native_only, error))
     return nullptr;
   g->cfg.seed = c.seed;
+  g->cfg.join_key = c.join_key;  // secure joins: the host key the server's accounts give it
+  g->cfg.unix_us = c.unix_us;
   int lan_rate = 0;
   if (!endpoint_number(c, "sv_maxrate", 1000000, g->cfg.max_rate, error) ||
       !endpoint_number(c, "sv_minrate", 100000, g->cfg.min_rate, error) ||
@@ -1620,6 +1622,10 @@ const gs::ServerGame& make() {
     s.fill_status = fill_status;
     s.serve = serve;
     s.net_frame = net_frame;
+    s.native_node = [](void* game) -> ge::net::Node* {  // listed at sv_rendezvous by the core
+      const Game& gm = *static_cast<const Game*>(game);
+      return gm.net && gm.net->tunnel ? gm.net->tunnel->node.get() : nullptr;
+    };
     s.reopened = reopened;
     s.tv_frame = tv_state;
     s.tv_keyframe = tv_state;

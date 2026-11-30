@@ -279,6 +279,9 @@ struct ListenOptions {
   std::string hostname = "Shooter's Edge";
   std::string password;  // what a player joining the match gives (sv_password; "": anyone)
   std::string gateway;   // the home router `open_port` asks (sv_gateway; "": the default route's)
+  std::string masters;   // the masters a match others join reports itself to (sv_master; "": none)
+  std::string rendezvous;          // where it registers and is listed (sv_rendezvous; "": none)
+  std::string visibility = "lan";  // sv_visibility: lan, invite or listed
   std::string accounts_dir;
   // The window's lobby: two seats (a bot counts) before a match may start, and the player waits
   // on the lobby's own screen until he joins the warmup (F4).
@@ -314,8 +317,8 @@ struct ListenOptions {
 };
 
 // What the console set on the window's listen (`from`: the lobby, its settings, sv_port,
-// maxclients, sv_hostname, sv_password, sv_bots, sv_open_port, sv_login and the rest) copied onto
-// the options a new game opens with.
+// maxclients, sv_hostname, sv_password, sv_bots, sv_open_port, sv_master, sv_login and the rest)
+// copied onto the options a new game opens with.
 inline void take_console_settings(ListenOptions& to, const ListenOptions& from) {
   to.lobby = from.lobby;
   to.lobby_settings = from.lobby_settings;
@@ -326,6 +329,9 @@ inline void take_console_settings(ListenOptions& to, const ListenOptions& from) 
   to.bots = from.bots;
   to.open_port = from.open_port;
   to.gateway = from.gateway;
+  to.masters = from.masters;
+  to.rendezvous = from.rendezvous;
+  to.visibility = from.visibility;
   to.login = from.login;
 }
 
@@ -343,10 +349,11 @@ struct Listen {
   sv::RulesRunner* rules = nullptr;   // the rules playing: the match server's, or the campaign's
   sv::RulesCommon* server = nullptr;  // what they keep (`*rules`'s): the loop, the lists, the sink
   // A match: the engine's server on `opt.game` and the window's content it was opened with; its
-  // socket (closed when nobody may join).
+  // socket (closed when nobody may join), declared first so the server, which says goodbye to its
+  // masters on it, goes before it.
+  std::unique_ptr<ge::net::Transport> port;
   std::unique_ptr<ge::server::Server> match;
   std::unique_ptr<ListenHost> host;
-  std::unique_ptr<ge::net::Transport> port;
   std::unique_ptr<ge::server::ServerAccounts> accounts;  // a match's logins' (`opt.login`)
   std::unique_ptr<sv::Campaign> campaign_host;           // a campaign's host (null in a match)
   std::unique_ptr<LoadedMap> next;  // a map read ahead for the campaign's loader

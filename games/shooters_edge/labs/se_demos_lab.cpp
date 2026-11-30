@@ -234,7 +234,7 @@ void run(ge::lab::Lab& lab) {
   for (const Viewport& v : viewports) {
     Game g;
     places(g);
-    const auto press = [&](ui::MenuInput in) { g.menu.update(in, false, g.host, 0.016); };
+    const auto press = [&](const ui::MenuInput& in) { g.menu.update(in, false, g.host, 0.016); };
     const auto snap = [&](const std::string& id, const std::string& title,
                           const std::string& caption, const std::string& look_for) {
       g.menu.settle();

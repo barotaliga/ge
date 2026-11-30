@@ -262,9 +262,36 @@ bool Screenshots::take_grab(std::vector<uint8_t>& out) {
 }
 
 bool Screenshots::due() {
-  const bool now = asked_;
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (!asked_) return false;
   asked_ = false;
-  return now;
+  Taken k;
+  k.names = std::move(asked_names_);
+  asked_names_.clear();
+  k.file = file_asked_;
+  k.grab = grab_wanted_;
+  k.format = std::move(asked_format_);
+  asked_format_.clear();
+  k.quality = asked_quality_;
+  file_asked_ = grab_wanted_ = false;
+  asked_quality_ = 0;
+  taken_.push_back(std::move(k));
+  return true;
+}
+
+void Screenshots::retry() {
+  std::lock_guard<std::mutex> lock(mutex_);
+  asked_ = true;
+  if (taken_.empty()) return;
+  Taken k = std::move(taken_.back());
+  taken_.pop_back();
+  asked_names_.insert(asked_names_.begin(), k.names.begin(), k.names.end());
+  file_asked_ = file_asked_ || k.file;
+  grab_wanted_ = grab_wanted_ || k.grab;
+  if (asked_format_.empty()) {
+    asked_format_ = std::move(k.format);
+    asked_quality_ = k.quality;
+  }
 }
 
 bool Screenshots::taken(const std::string& path) const {
@@ -329,21 +356,38 @@ std::string Screenshots::next_path(std::string_view ext, const std::string& name
 
 bool Screenshots::write(uint32_t width, uint32_t height, std::span<const uint8_t> rgba) {
   std::lock_guard<std::mutex> lock(mutex_);
+  // The asks of the copy this frame is (`due`'s, oldest first); a frame handed in with no copy
+  // asked for takes whatever is asked now, a file by the time when nothing is.
+  Taken k;
+  if (!taken_.empty()) {
+    k = std::move(taken_.front());
+    taken_.pop_front();
+  } else {
+    k.names = std::move(asked_names_);
+    asked_names_.clear();
+    k.grab = grab_wanted_;
+    k.file = !k.grab || file_asked_;
+    k.format = std::move(asked_format_);
+    asked_format_.clear();
+    k.quality = asked_quality_;
+    grab_wanted_ = file_asked_ = false;
+    asked_quality_ = 0;
+  }
   if (static_cast<int>(jobs_.size()) >= kMaxQueued) {
     lines_.push_back("screenshot: " + std::to_string(jobs_.size()) +
                      " still being written, so this one was not taken; next: press the key again "
                      "in a moment");
+    if (k.grab) grab_out_ = false;  // the grab is lost: the next one may be asked
     return false;
   }
   if (rgba.size() != static_cast<size_t>(width) * height * 4 || width == 0 || height == 0) {
+    if (k.grab) grab_out_ = false;
     lines_.push_back("screenshot: the frame came back as " + std::to_string(rgba.size()) +
                      " bytes, not " + std::to_string(width) + "x" + std::to_string(height) +
                      " RGBA; this is a bug in the game's copy of its frame");
     return false;
   }
-  const bool grab = grab_wanted_;
-  if (grab) {
-    grab_wanted_ = false;
+  if (k.grab) {
     Job g;
     g.grab_width = grab_width_;
     g.grab_height = grab_height_;
@@ -353,18 +397,16 @@ bool Screenshots::write(uint32_t width, uint32_t height, std::span<const uint8_t
     g.options = {StillFormat::kJpg, grab_quality_, false};
     jobs_.push_back(std::move(g));
   }
-  if (!grab || file_asked_) {
+  if (k.file) {
     std::string note;
     ScreenshotSettings settings = settings_ ? *settings_ : ScreenshotSettings{};
-    if (!asked_format_.empty()) {  // screenshotpng, screenshotjpg: this picture's own format
-      settings.format = asked_format_;
-      if (asked_quality_ > 0) settings.quality = asked_quality_;
-      asked_format_.clear();
-      asked_quality_ = 0;
+    if (!k.format.empty()) {  // screenshotpng, screenshotjpg: this picture's own format
+      settings.format = k.format;
+      if (k.quality > 0) settings.quality = k.quality;
     }
     const StillOptions o = still_options(settings, note);
-    if (asked_names_.empty()) asked_names_.emplace_back();
-    for (const std::string& named : asked_names_) {
+    if (k.names.empty()) k.names.emplace_back();
+    for (const std::string& named : k.names) {
       if (static_cast<int>(jobs_.size()) >= kMaxQueued) {
         lines_.push_back("screenshot: " + std::to_string(jobs_.size()) +
                          " still being written, so " + (named.empty() ? "one" : named) +
@@ -381,9 +423,7 @@ bool Screenshots::write(uint32_t width, uint32_t height, std::span<const uint8_t
            o,
            note});
     }
-    asked_names_.clear();
   }
-  file_asked_ = false;
   if (!worker_.joinable()) worker_ = std::thread([this] { work(); });
   wake_.notify_one();
   return true;

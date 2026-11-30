@@ -41,6 +41,7 @@
 #include "net/transport.hpp"
 #include "net/tunnel.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/q2_downloads.hpp"
 #include "shooters_edge/net/q2_net.hpp"
@@ -209,6 +210,9 @@ struct Q2ClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   gn::Transport* outer = nullptr;      // the socket it was started on
   // The native link's tunnel, started when our server's challenge offered it (`native`).
   std::unique_ptr<gn::Tunnel> tunnel;
+  // A sealed node's offer (net/native.hpp): the window's remote sets `token` (or `skip`) from the
+  // player's account before the node connects.
+  NativeJoin join;
   gn::Address server;
   ClientStage stage = ClientStage::challenge;
   std::string refused;  // the server's reason when refused or dropped

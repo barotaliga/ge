@@ -11,16 +11,18 @@
 // THE SETTINGS (read when a map starts): `sv_lobby`, `sv_countdown`, `sv_minplayers`, `sv_port`,
 // `sv_maxclients`, `sv_hostname`, `sv_password` (joining takes it), `sv_bots` (the bots seated
 // beside the player when a match opens), `sv_open_port` and `sv_gateway` (the home router asked to
-// forward the port while a match is hosted: router.hpp's `RouterKeep`; the same names a dedicated
-// server reads), and the logins (`sv_login`, `sv_login_time`, `sv_login_welcome`,
-// `sv_accountmaster`, `sv_accountkey`; login.hpp).
+// forward the port while a match is hosted: router.hpp's `RouterKeep`), `sv_master` (the masters a
+// hosted match reports itself to, so a server browser lists it), `sv_rendezvous` and
+// `sv_visibility` (`listed`: the match registered and listed there, found and reached from behind
+// any home router; the same names a dedicated server reads), and the logins (`sv_login`,
+// `sv_login_time`, `sv_login_welcome`, `sv_accountmaster`, `sv_accountkey`; login.hpp).
 //
 // ge:summary A hosting window's lobby words and settings: ready, team, sv_lobby, sv_port, sv_login
 // ge:keywords lobby console ready break notready toggleready team start addbot removebot warmup
 // ge:keywords sitout togglewarmup sv_lobby sv_countdown sv_minplayers sv_port sv_maxclients
 // ge:keywords sv_login sv_login_time sv_login_welcome sv_accountmaster sv_accountkey listen-server
 // ge:keywords hosting add_lobby_words add_listen_cvars sv_hostname sv_password sv_bots
-// ge:keywords sv_open_port sv_gateway
+// ge:keywords sv_open_port sv_gateway sv_master sv_rendezvous sv_visibility
 // ge:skill net console
 // ge:test tests/shooters_edge_lobby_test.cpp
 #pragma once
@@ -44,11 +46,14 @@ struct ListenTargets {
   int& port;
   int& maxclients;
   LoginSettings& login;
-  std::string& hostname;  // sv_hostname: the match's name in the browser and the lobby
-  std::string& password;  // sv_password: joining the match takes it ("": anyone joins)
-  int& bots;              // sv_bots: the bots seated beside the player when a match opens
-  int& open_port;         // sv_open_port: 1 asks the home router to forward `port` (router.hpp)
-  std::string& gateway;   // sv_gateway: the router it asks ("": the default route's)
+  std::string& hostname;    // sv_hostname: the match's name in the browser and the lobby
+  std::string& password;    // sv_password: joining the match takes it ("": anyone joins)
+  int& bots;                // sv_bots: the bots seated beside the player when a match opens
+  int& open_port;           // sv_open_port: 1 asks the home router to forward `port` (router.hpp)
+  std::string& gateway;     // sv_gateway: the router it asks ("": the default route's)
+  std::string& masters;     // sv_master: the masters the hosted match reports itself to
+  std::string& rendezvous;  // sv_rendezvous: where the hosted match registers and is listed
+  std::string& visibility;  // sv_visibility: lan, invite or listed (net/hosting.hpp)
 };
 
 // The settings over `t`; `lobby` is set on (a window's match opens in the lobby).

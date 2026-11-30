@@ -104,6 +104,14 @@ One direction of dependency, held by `tools/check-agents.sh` once each layer exi
   with a responsive view. It depends on `engine/core` only and holds no GPU: the draw list is data,
   and the 2D pass in `engine/render` (M22b) draws the same commands. A menu never calls the game;
   it hands back events, so the game's state stays the game's and a menu replays from its inputs.
+  A text row takes the words typed (a name, a server's address) as the frame's input.
+- **`engine/menupages`**: the menu pages that read other systems (`ge::menupages`, M22d), which any
+  game adds to its menu model and drives from its events: the KEYS page over the console's binds
+  (ENTER then a key binds it, DEL clears, a third key replaces both), the REPLAYS page over the
+  replay index (newest first, picked to play), the SERVERS page over the server directory (sort,
+  find by name, picked as a route to join) and the LOBBY page over a session's seats (READY, TEAM
+  and the leader's START asked of the host). Each page fills from the system as it stands and
+  hands its asks straight to it; the `menu` lab drives every one by script.
 - **`engine/texgen`**: procedural textures (`ge::texgen`, M31; `docs/textures.md` is the design):
   a recipe an agent writes as text (`.tex`), its layers painted over float planes (colour,
   height, roughness, metal, glow) in order, the maps derived off them, and the bake cached on
