@@ -33,9 +33,9 @@
 #include "brush/read.hpp"
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
+#include "classic/content/profile.hpp"
+#include "classic/enhance_switches.hpp"
 #include "classic/q2_move.hpp"
-#include "classicenhance/profile.hpp"
-#include "classicenhance/switches.hpp"
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
@@ -338,7 +338,7 @@ void run(gl::Lab& lab) {
   std::string error;
   const pf::GameProfile& game = *pf::find_game("q2");
   const cl::GameAdapter& adapter = cl::adapter_of(game);
-  const ge::classicenhance::Profile& content = pf::content_of(game);
+  const ge::classic::content::Profile& content = pf::content_of(game);
   cl::SearchPath files;
   const std::string mod = lab.arg("mod");
   if (!cl::open_game_dir(lab.arg("game"), mod.empty() ? std::string(content.base_dir) : mod, files,
@@ -420,8 +420,7 @@ void run(gl::Lab& lab) {
       shooters_edge::look::Picture look;
       look.look = look_name;
       if (std::string_view(look_name) == "classic")
-        for (const ge::classicenhance::SwitchSpec& sw : ge::classicenhance::switches())
-          look.ce.*sw.field = false;
+        for (const ge::classic::SwitchSpec& sw : ge::classic::switches()) look.ce.*sw.field = false;
       if (std::string_view(look_name) == "modern" && !lab.cvars().empty()) {
         // --cvars: the modern side's settings (`r_shadows_live_quality high`), the classic's kept.
         ge::console::Console con;

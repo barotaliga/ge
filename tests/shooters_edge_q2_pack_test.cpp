@@ -9,7 +9,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_pack.hpp"
@@ -34,14 +34,14 @@ TEST(each_pack_plays_from_its_own_folder) {
 }
 
 // The rules' switch and the content's list of packs agree: every Quake II pack the import knows
-// (classicenhance/profile.hpp) plays its own rules under the same name, and no Quake pack's folder
+// (classic/content/profile.hpp) plays its own rules under the same name, and no Quake pack's folder
 // (Dissolution of Eternity is `rogue` too) is read by Quake II's switch from Quake's list.
 TEST(the_rules_switch_knows_every_pack_the_import_knows) {
-  const ge::classicenhance::Profile* q2 = ge::classicenhance::find_profile("q2");
+  const ge::classic::content::Profile* q2 = ge::classic::content::find_profile("q2");
   CHECK(q2 != nullptr);
   if (q2 == nullptr) return;
   CHECK(!q2->packs.empty());
-  for (const ge::classicenhance::MissionPack& p : q2->packs) {
+  for (const ge::classic::content::MissionPack& p : q2->packs) {
     const Q2Pack pack = sv::q2_pack_of_folder(p.folder);
     CHECK_MSG(pack != Q2Pack::base, std::string(p.folder));
     CHECK_MSG(sv::q2_pack_name(pack) == p.name, std::string(p.name));

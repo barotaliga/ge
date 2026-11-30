@@ -34,7 +34,7 @@
 #include <string_view>
 #include <vector>
 
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 
 namespace ge::console {
 class Console;
@@ -85,16 +85,16 @@ inline constexpr KnownReleasePack kKnownReleasePacks[] = {
 
 // A classic install found.
 struct FoundInstall {
-  const ge::classicenhance::Profile* content = nullptr;
+  const ge::classic::content::Profile* content = nullptr;
   std::string basedir;  // the install's folder
   std::string release;  // "shareware", "registered", "demo", "full game", or "your own copy"
   bool full = false;    // the whole game
   // Its mission packs found beside its base folder, in the profile's order.
-  std::vector<const ge::classicenhance::MissionPack*> packs = {};
+  std::vector<const ge::classic::content::MissionPack*> packs = {};
 };
 
 // The release the install at `basedir` holds, played as `content`, into `out`.
-void release_of(const ge::classicenhance::Profile& content, const std::string& basedir,
+void release_of(const ge::classic::content::Profile& content, const std::string& basedir,
                 FoundInstall& out);
 
 // The install `folder` is or lies inside (up to kInstallDepth folders up): true with it.

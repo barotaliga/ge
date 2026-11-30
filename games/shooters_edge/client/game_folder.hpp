@@ -42,7 +42,7 @@
 #include <string>
 #include <vector>
 
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "console/console.hpp"
 #include "progs/file.hpp"
 #include "shooters_edge/client/args.hpp"
@@ -58,19 +58,19 @@ namespace shooters_edge::client {
 // `*basedir`; false with what is missing and the next step in `*error`.
 bool check_game_folder(
     const std::string& folder, std::string* basedir, std::string* error,
-    const ge::classicenhance::Profile& content = ge::classicenhance::q1_profile());
+    const ge::classic::content::Profile& content = ge::classic::content::q1_profile());
 
 // Which classic game the install at `folder` (or its base folder picked) is: the first content
 // profile whose folders it holds, with the install's folder in `*basedir`; null when it is none
 // of them, with why in `*error` (what the first profile's install would hold, and the others
 // named).
-const ge::classicenhance::Profile* install_of(const std::string& folder, std::string* basedir,
-                                              std::string* error);
+const ge::classic::content::Profile* install_of(const std::string& folder, std::string* basedir,
+                                                std::string* error);
 
 // The game folder played over the install at `basedir`: the multiplayer folder when it has one,
 // else the base folder.
-std::string game_of(const std::string& basedir,
-                    const ge::classicenhance::Profile& content = ge::classicenhance::q1_profile());
+std::string game_of(const std::string& basedir, const ge::classic::content::Profile& content =
+                                                    ge::classic::content::q1_profile());
 
 // The install the window opens, into `args`: the game `base.game` names, from its
 // `fs_basedir_<id>` when that still checks, else `args.ask_install` (the chooser asks for it);

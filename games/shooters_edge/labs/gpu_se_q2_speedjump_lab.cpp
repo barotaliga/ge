@@ -36,8 +36,8 @@
 #include "brush/read.hpp"
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
+#include "classic/content/profile.hpp"
 #include "classic/q2_move.hpp"
-#include "classicenhance/profile.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "gpu/device.hpp"
@@ -469,7 +469,7 @@ void in_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   if (lab.arg("game").empty()) return;
   const pf::GameProfile& game = *pf::find_game("q2");
   const cl::GameAdapter& adapter = cl::adapter_of(game);
-  const ge::classicenhance::Profile& content = pf::content_of(game);
+  const ge::classic::content::Profile& content = pf::content_of(game);
   cl::SearchPath files;
   if (!cl::open_game_dir(lab.arg("game"), std::string(content.base_dir), files, error, content)) {
     lab.fail(error, "Pass --game=<the folder holding " + std::string(content.base_dir) +
@@ -479,7 +479,7 @@ void in_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   const std::string name = lab.arg("map");
   std::vector<uint8_t> store;
   const std::span<const uint8_t> bytes =
-      cl::find_file(files, ge::classicenhance::asset_path(content.maps, name), store);
+      cl::find_file(files, ge::classic::content::asset_path(content.maps, name), store);
   const std::vector<uint8_t> file(bytes.begin(), bytes.end());
   auto device = ge::gpu::create_device({.label = "se-q2-speedjump", .validation = 1});
   if (!device) {

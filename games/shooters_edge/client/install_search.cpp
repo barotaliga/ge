@@ -36,7 +36,7 @@ size_t name_rank(const std::string& name) {
 
 bool found_at(const std::string& folder, FoundInstall& out) {
   std::string basedir, why;
-  const ge::classicenhance::Profile* content = install_of(folder, &basedir, &why);
+  const ge::classic::content::Profile* content = install_of(folder, &basedir, &why);
   if (content == nullptr) return false;
   out = {};
   out.content = content;
@@ -47,7 +47,7 @@ bool found_at(const std::string& folder, FoundInstall& out) {
 
 }  // namespace
 
-void release_of(const ge::classicenhance::Profile& content, const std::string& basedir,
+void release_of(const ge::classic::content::Profile& content, const std::string& basedir,
                 FoundInstall& out) {
   std::error_code ec;
   fs::path base;
@@ -58,11 +58,11 @@ void release_of(const ge::classicenhance::Profile& content, const std::string& b
   // (`find_pack`, any case), in the folder's order.
   out.packs.clear();
   for (const fs::directory_entry& e : fs::directory_iterator(basedir, ec)) {
-    const ge::classicenhance::MissionPack* m =
-        ge::classicenhance::find_pack(content, e.path().filename().string());
+    const ge::classic::content::MissionPack* m =
+        ge::classic::content::find_pack(content, e.path().filename().string());
     if (m == nullptr) continue;
     for (const fs::directory_entry& f : fs::directory_iterator(e.path(), ec))
-      if (lower(f.path().filename().string()) == ge::classicenhance::pack_name(content, 0)) {
+      if (lower(f.path().filename().string()) == ge::classic::content::pack_name(content, 0)) {
         out.packs.push_back(m);
         break;
       }
@@ -123,7 +123,7 @@ std::vector<FoundInstall> installs_below(const std::string& parent) {
     FoundInstall one;
     std::string basedir, why;
     // Only a folder that is an install itself (its base folder in it), never its parent's.
-    const ge::classicenhance::Profile* content = install_of(f.string(), &basedir, &why);
+    const ge::classic::content::Profile* content = install_of(f.string(), &basedir, &why);
     if (content == nullptr || !fs::equivalent(basedir, f, ec)) continue;
     one.content = content;
     one.basedir = basedir;

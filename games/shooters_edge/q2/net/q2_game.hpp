@@ -4,7 +4,7 @@
 // connects to `sesv +set fs_basegame q2` and plays.
 //
 // THE MAP is `sv_map` (default `q2dm1`) read from Quake II's game folder under `--root`
-// (`baseq2`, loose or in its packs: the content row `q2`, classicenhance/profile.hpp). The
+// (`baseq2`, loose or in its packs: the content row `q2`, classic/content/profile.hpp). The
 // rules run deathmatch; `sv_hostname`, `sv_password` and `sv_maxclients` are the endpoint's. The
 // map's checksum and sky go in its configstrings, as a client checks its own copy of the map.
 // THE LEVEL CHANGES when the rules ask (an intermission's end after the frag or time limit, an

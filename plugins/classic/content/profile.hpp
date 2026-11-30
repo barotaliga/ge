@@ -20,7 +20,7 @@
 //   folder, its title, and its first pack's size and SHA-256 (`MissionPack`, `find_pack`,
 //   `known_pack`);
 // - **the material words**: the words of a texture's name that say it is metal, wood or stone
-//   (`MaterialWords`, texture.hpp), the base of its enhanced roughness, each game's own since
+//   (`MaterialWords`), the base of its enhanced roughness, each game's own since
 //   each names its textures its own way (a sky or a liquid is told by the map's marks instead).
 //
 // The rows are `kProfiles`; `q1_profile()` is the first, which every function taking a
@@ -33,8 +33,8 @@
 // ge:keywords profile content-profile game-profile layout base-dir pack asset-kind maps sounds
 // ge:keywords models sprites pictures palette wad start-map full-game registered classic-games
 // ge:keywords multiplayer-dir mission-pack mission-packs find_pack known_pack add-on expansion
-// ge:skill classicenhance
-// ge:test tests/classicenhance_profile_test.cpp
+// ge:skill classic
+// ge:test tests/classic_content_profile_test.cpp
 #pragma once
 
 #include <cstdint>
@@ -43,10 +43,9 @@
 #include <string_view>
 #include <vector>
 
-#include "classicenhance/texture.hpp"
 #include "vfs/pak.hpp"
 
-namespace ge::classicenhance {
+namespace ge::classic::content {
 
 // Files of one kind inside the packs: a path starting `dir` and ending `ext`, matched ignoring
 // letter case (Quake II's packs hold `sound/weapons/RAILGF1A.WAV` beside lower-case names).
@@ -63,6 +62,14 @@ struct MissionPack {
   std::string_view name;    // its title, for the player
   uint64_t size = 0;        // its first pack's bytes as the release ships it
   std::string_view sha256;  // that pack's SHA-256, lower-case hex
+};
+
+// The words of a texture's name that say what it is made of, each list one material's, tried in
+// the order metal, wood, stone; lower case, matched anywhere in the lower-cased name. Each game
+// names its textures its own way, so each row holds its own (classic enhance's texture stage reads
+// them for a texture's roughness).
+struct MaterialWords {
+  std::span<const std::string_view> metal, wood, stone;
 };
 
 struct Profile {
@@ -180,6 +187,8 @@ inline constexpr Profile kProfiles[] = {
 
 // The first row: the profile used when none is named.
 const Profile& q1_profile();
+// Quake's material words (the first row's).
+const MaterialWords& classic_words();
 // The row with id `id`, or nullptr.
 const Profile* find_profile(std::string_view id);
 // `p`'s mission pack whose folder is `folder` (any case), or nullptr.
@@ -211,9 +220,4 @@ std::vector<const vfs::PakEntry*> assets_of(const vfs::Pak& pak, const AssetKind
 // PCX picture's trailing palette (behind its 0x0C marker). Empty when it holds none.
 std::span<const uint8_t> palette_of(const Profile& p, std::span<const uint8_t> file);
 
-// The profile's palette from the pack `bytes` (its directory `pak`); false with the reason when
-// the pack has none of 768 bytes.
-bool read_palette(const Profile& p, const vfs::Pak& pak, std::span<const uint8_t> bytes,
-                  Palette* out, std::string* error);
-
-}  // namespace ge::classicenhance
+}  // namespace ge::classic::content

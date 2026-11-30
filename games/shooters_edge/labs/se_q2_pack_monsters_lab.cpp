@@ -26,7 +26,7 @@
 #include <vector>
 
 #include "brush/trace.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
@@ -292,7 +292,7 @@ void run(gl::Lab& lab) {
     return;
   }
   const pf::GameProfile& game = *pf::find_game("q2");
-  const ge::classicenhance::Profile& content = pf::content_of(game);
+  const ge::classic::content::Profile& content = pf::content_of(game);
   cl::SearchPath files;
   std::string error;
   if (!cl::open_game_dir(lab.arg("game"), mod, files, error, content)) {

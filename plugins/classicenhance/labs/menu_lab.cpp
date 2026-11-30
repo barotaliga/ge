@@ -160,8 +160,8 @@ void run(ge::lab::Lab& lab) {
 
   // The menu, the switches bound to cvars.
   ge::console::Cvars cvars;
-  ce::Switches values;
-  ce::bind_switches(cvars, &values);
+  ge::classic::Switches values;
+  ge::classic::bind_switches(cvars, &values);
   const std::vector<std::string> packs = {"installed game", "release zip"};
   MenuStyle st;
   st.logo = "CLASSIC";
@@ -181,7 +181,7 @@ void run(ge::lab::Lab& lab) {
       std::string what = id;
       what.append(": ").append(p);
       lab.fail(what,
-               "fix the words in plugins/classicenhance/switches.cpp or menu.cpp; rerun `make lab "
+               "fix the words in plugins/classic/enhance_switches.cpp or menu.cpp; rerun `make lab "
                "LAB=classic-menu`. Skill: classicenhance.");
     }
     MenuView view;
@@ -239,9 +239,9 @@ void run(ge::lab::Lab& lab) {
     }
     {
       // EFFECTS with MUZZLE FIRE and BUBBLES turned off through the menu's own events.
-      ce::Switches local;
+      ge::classic::Switches local;
       ge::console::Cvars cv;
-      ce::bind_switches(cv, &local);
+      ge::classic::bind_switches(cv, &local);
       Menu m = ce::classic_menu(packs, local);
       m.open("switches.effects");
       m.input({});
@@ -299,7 +299,7 @@ void run(ge::lab::Lab& lab) {
   lab.metric("textures", double(textures), "count");
   lab.metric("fraction.mid", mid.fraction(), "ratio");
   lab.metric("seconds.total", done.elapsed, "s");
-  lab.metric("switches", double(ce::kSwitchCount), "count");
+  lab.metric("switches", double(ge::classic::kSwitchCount), "count");
   lab.metric("layout.problems", problems, "count");
   lab.metric("panel.cramped", cramped, "count");
 }
@@ -309,7 +309,7 @@ const ge::lab::LabSpec kSpec{
     ge::lab::LabKind::picture,
     "plugin:classicenhance",
     "plugins/classicenhance/menu.hpp, plugins/classicenhance/progress.hpp, "
-    "plugins/classicenhance/switches.hpp",
+    "plugins/classic/enhance_switches.hpp",
     "classicenhance",
     "Does the classic-enhance menu read at a desktop's and a phone's size, can the player watch "
     "every stage of the enhancing until it is done, and is every enhancement a switch?",

@@ -69,9 +69,9 @@
 #include <vector>
 
 #include "capture/gallery.hpp"
+#include "classic/enhance_switches.hpp"
 #include "classicenhance/menu.hpp"
 #include "classicenhance/progress.hpp"
-#include "classicenhance/switches.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/classic_view.hpp"
@@ -266,7 +266,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   bool waiting_fresh_ = false;                // it started this frame
 
   bool in_enhance_ = false;
-  ge::classicenhance::Switches switches_;
+  ge::classic::Switches switches_;
   bool auto_ = true;         // fs_enhance_auto
   bool load_asked_ = false;  // LOAD GAME pressed, the window not told yet
   std::string game_;         // the install loaded

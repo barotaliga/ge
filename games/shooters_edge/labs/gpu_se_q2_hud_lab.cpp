@@ -29,8 +29,8 @@
 
 #include "brush/read.hpp"
 #include "brush/write.hpp"
+#include "classic/content/profile.hpp"
 #include "classic/q2_move.hpp"
-#include "classicenhance/profile.hpp"
 #include "console/console.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
@@ -291,7 +291,7 @@ void run(gl::Lab& lab) {
   }
   const pf::GameProfile& game = *pf::find_game("q2");
   const cl::GameAdapter& adapter = cl::adapter_of(game);
-  const ge::classicenhance::Profile& content = pf::content_of(game);
+  const ge::classic::content::Profile& content = pf::content_of(game);
   cl::SearchPath files;
   if (!cl::open_game_dir(lab.arg("game"), std::string(content.base_dir), files, error, content)) {
     lab.fail(error, "Pass --game=<the folder holding " + std::string(content.base_dir) +
@@ -315,7 +315,7 @@ void run(gl::Lab& lab) {
   const std::string map_name = lab.arg("map");
   cl::ClassicPictures letters;  // `--letters`: Quake's glyph sheet, as cr_charset q1 sets
   if (const std::string& other = lab.arg("letters"); !other.empty()) {
-    const ge::classicenhance::Profile& first = pf::content_of(pf::q1_game());
+    const ge::classic::content::Profile& first = pf::content_of(pf::q1_game());
     cl::SearchPath of;
     if (!cl::open_game_dir(other, std::string(first.base_dir), of, error, first)) {
       lab.fail(error, "Pass --letters=<the folder holding Quake's base folder>. Skill: shooter.");

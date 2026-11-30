@@ -1341,7 +1341,7 @@ Each step names where Quake II's work lives, so the third's is a file of its own
 step lands with its test and its lab. The source of any GPL program is read only by a reader
 (the `clean-room` skill).
 
-1. **The content row** (`plugins/classicenhance/profile.hpp`'s `Profile`): the base folder, the
+1. **The content row** (`plugins/classic/content/profile.hpp`'s `Profile`): the base folder, the
    multiplayer folder, the pack names, the asset kinds (folders and extensions), the palette in
    the form the game keeps it, its picture wad or none, the start map, the file only the full game
    has, and the material words its texture names use. The packs are named by SHA-256 in the

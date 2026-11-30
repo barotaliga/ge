@@ -18,7 +18,7 @@
 #include <vector>
 
 #include "capture/video_cfg.hpp"
-#include "classicenhance/switches.hpp"
+#include "classic/enhance_switches.hpp"
 #include "console/console.hpp"
 
 namespace shooters_edge::client {
@@ -53,8 +53,7 @@ inline constexpr std::string_view kVideoLookCvars[] = {"r_look",
 inline const ge::capture::VideoLook& video_look() {
   static const std::vector<std::string_view> names = [] {
     std::vector<std::string_view> n(std::begin(kVideoLookCvars), std::end(kVideoLookCvars));
-    for (const ge::classicenhance::SwitchSpec& s : ge::classicenhance::switches())
-      n.push_back(s.id);
+    for (const ge::classic::SwitchSpec& s : ge::classic::switches()) n.push_back(s.id);
     return n;
   }();
   static const ge::capture::VideoLook look{names};

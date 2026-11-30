@@ -60,9 +60,9 @@ LoadOrder q2() {
 
 }  // namespace
 
-const LoadOrder& load_order_of(const ge::classicenhance::Profile& content) {
+const LoadOrder& load_order_of(const ge::classic::content::Profile& content) {
   static const LoadOrder kFirst = first_game(), kQ2 = q2();
-  return content.id == ge::classicenhance::kProfiles[1].id ? kQ2 : kFirst;
+  return content.id == ge::classic::content::kProfiles[1].id ? kQ2 : kFirst;
 }
 
 namespace {

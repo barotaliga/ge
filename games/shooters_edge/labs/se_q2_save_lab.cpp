@@ -34,8 +34,8 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "classic/content/load_order.hpp"
+#include "classic/content/profile.hpp"
 #include "classic/q2_move.hpp"
-#include "classicenhance/profile.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
@@ -338,7 +338,7 @@ gl::Picture overhead(const br::Map& map, const std::string& title, const Seen& s
 
 void run(gl::Lab& lab) {
   const pf::GameProfile& game = *pf::find_game("q2");
-  const ge::classicenhance::Profile& content = pf::content_of(game);
+  const ge::classic::content::Profile& content = pf::content_of(game);
   std::string error;
   cl::SearchPath files;
   const bool own = lab.arg("game").empty();

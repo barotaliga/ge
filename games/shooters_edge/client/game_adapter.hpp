@@ -4,7 +4,7 @@
 // demos. Each game's adapter (`qw_adapter()`, `q2_adapter()`) is a table of the shared
 // calls (client/adapter_parts.hpp: a file read by its kind) and the few that are its own.
 // The data that is only names (folders, packs, file names, extensions) stays in the profile rows
-// (profiles/game_profile.hpp, classicenhance/profile.hpp) the calls read; the readers a family of
+// (profiles/game_profile.hpp, classic/content/profile.hpp) the calls read; the readers a family of
 // files shares stay below (engine/vfs: folders, packs and zips; plugins/brush: every map family).
 //
 // THE CALLS, and Quake's answer to each:

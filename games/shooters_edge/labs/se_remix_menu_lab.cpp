@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "console/console.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -80,7 +80,7 @@ void run(ge::lab::Lab& lab) {
     const size_t cut = folder.find_last_of('/');
     const std::string base = cut == std::string::npos ? "." : folder.substr(0, cut);
     const std::string leaf = cut == std::string::npos ? folder : folder.substr(cut + 1);
-    for (const ge::classicenhance::Profile& p : ge::classicenhance::kProfiles)
+    for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles)
       if (p.base_dir == leaf) played = p.id;
     if (!cl::open_game_dir(base, leaf, files, error)) {
       lab.fail(error, "Read the reason above. Skill: shooter.");

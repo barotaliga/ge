@@ -36,7 +36,7 @@
 #include "brush/read.hpp"
 #include "brush/wal.hpp"
 #include "brush/write.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "gpu/device.hpp"
@@ -329,7 +329,7 @@ void run(gl::Lab& lab) {
   const uint32_t h = size.size() > 1 ? static_cast<uint32_t>(size[1]) : 360;
   const pf::GameProfile& game = *pf::find_game("q2");
   const cl::GameAdapter& adapter = cl::adapter_of(game);
-  const ge::classicenhance::Profile& content = pf::content_of(game);
+  const ge::classic::content::Profile& content = pf::content_of(game);
   std::string error;
   cl::SearchPath files;
   const bool own = lab.arg("game").empty();
@@ -384,7 +384,7 @@ void run(gl::Lab& lab) {
     map->from_file = true;
     std::vector<uint8_t> store;
     const std::span<const uint8_t> bytes =
-        cl::find_file(files, ge::classicenhance::asset_path(content.maps, name), store);
+        cl::find_file(files, ge::classic::content::asset_path(content.maps, name), store);
     map->file.assign(bytes.begin(), bytes.end());
     ge::brush::Map read;
     if (!ge::brush::read_bsp(map->file, &read, &error)) {

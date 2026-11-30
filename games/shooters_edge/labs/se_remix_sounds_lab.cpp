@@ -16,7 +16,7 @@
 #include <vector>
 
 #include "audio/pcm.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -27,7 +27,6 @@ namespace {
 
 namespace gl = ge::lab;
 namespace cl = shooters_edge::client;
-namespace ce = ge::classicenhance;
 namespace pf = shooters_edge::profiles;
 
 constexpr int kWidth = 1400;
@@ -49,7 +48,7 @@ std::optional<cl::SearchPath> open_files(gl::Lab& lab, const std::string& dir,
   if (dir.empty()) return std::nullopt;
   cl::SearchPath files;
   std::string error;
-  if (!cl::open_game_dir(dir, "", files, error, *ce::find_profile(id))) {
+  if (!cl::open_game_dir(dir, "", files, error, *ge::classic::content::find_profile(id))) {
     lab.note(std::string(id) + ": " + error);
     return std::nullopt;
   }

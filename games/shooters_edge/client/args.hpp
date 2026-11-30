@@ -20,7 +20,7 @@
 #include <string_view>
 #include <vector>
 
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "console/manual.hpp"
 
 namespace shooters_edge::client {
@@ -29,14 +29,14 @@ struct Args {
   // The install opened (client/game_folder.hpp's `choose_folder`, from `fs_basedir_<id>`).
   std::string basedir = ".";
   // The game folder played over the install (`-game <folder>`; else the profile's own).
-  std::string game{ge::classicenhance::q1_profile().base_dir};
+  std::string game{ge::classic::content::q1_profile().base_dir};
   bool game_set = false;  // `-game` given on the command line (not the default)
   // Set by `choose_folder` when the game `fs_basegame` names (`profile`) has no install set that
   // still checks: the window asks for the folder it is installed in and checks it is that game.
   bool ask_install = false;
-  // The content profile the install is (classicenhance/profile.hpp's `kProfiles` row id), found
+  // The content profile the install is (classic/content/profile.hpp's `kProfiles` row id), found
   // by its folders (client/game_folder.hpp's `install_of`); the first row's until one is found.
-  std::string profile{ge::classicenhance::q1_profile().id};
+  std::string profile{ge::classic::content::q1_profile().id};
   std::string progs;             // a mod's progs file ("": the baseline mod)
   std::string models;            // the held weapons' folder ("": the tree's)
   std::string timedemo;          // a demo to benchmark, then quit ("": none)

@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "shooterbots/ears.hpp"
 #include "shooterbots/knowledge.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
@@ -23,8 +23,8 @@ namespace pf = shooters_edge::profiles;
 
 TEST(every_game_row_has_its_content_row) {
   for (const pf::GameProfile& g : pf::kGameProfiles) {
-    CHECK(ge::classicenhance::find_profile(g.id) != nullptr);
-    CHECK(&pf::content_of(g) == ge::classicenhance::find_profile(g.id));
+    CHECK(ge::classic::content::find_profile(g.id) != nullptr);
+    CHECK(&pf::content_of(g) == ge::classic::content::find_profile(g.id));
     CHECK(!g.multiplayer_programs.empty() && !g.single_player_programs.empty());
   }
   CHECK(pf::find_game(pf::q1_game().id) == &pf::q1_game());
@@ -33,7 +33,7 @@ TEST(every_game_row_has_its_content_row) {
   CHECK(pf::q1_game().fallback_map.empty());  // no start map: the title, never the arena
   CHECK(pf::q1_game().demo_extensions[0] == ".dem");
   CHECK(std::string(shooters_edge::server::dedicated_game().base_dir) ==
-        std::string(ge::classicenhance::q1_profile().base_dir));
+        std::string(ge::classic::content::q1_profile().base_dir));
 }
 
 TEST(the_item_rows_read_a_maps_items_and_their_words) {
