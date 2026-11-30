@@ -10,6 +10,7 @@
 #include <cstring>
 
 #include "account/friends_service.hpp"
+#include "account/join_service.hpp"
 #include "account/matchmaker_service.hpp"
 #include "net/wire.hpp"
 
@@ -140,6 +141,8 @@ net::Key fresh_key(Service& svc) {
 // The op's answer from the store.
 Answer run(Service& svc, Op op, const std::vector<std::string>& f, const net::Address& from,
            int64_t now_us, Ticket* ticket, std::vector<uint8_t>& listed) {
+  if (static_cast<uint8_t>(op) >= static_cast<uint8_t>(Op::host_key))
+    return join_run(svc, op, f, now_us, listed);
   if (static_cast<uint8_t>(op) >= static_cast<uint8_t>(Op::queue))
     return matchmaker_run(svc, op, f, from, now_us / 1000000, listed);
   if (static_cast<uint8_t>(op) >= static_cast<uint8_t>(Op::friend_))
@@ -275,6 +278,10 @@ const char* op_name(Op op) {
       return "offer";
     case Op::invites:
       return "invites";
+    case Op::host_key:
+      return "host-key";
+    case Op::join_token:
+      return "join-token";
   }
   return "?";
 }
@@ -286,6 +293,7 @@ void service_init(Service& svc, const ServiceConfig& config, Store&& store,
   svc.keys = net::sign_keys(config.seed);
   svc.box_secret = net::box_secret(config.seed);
   svc.box_public = net::box_public(svc.box_secret);
+  svc.join_master = join_master_key(config.seed);
   net::wipe(svc.config.seed.data(), svc.config.seed.size());  // the keys are all it was for
   svc.transport = &transport;
   svc.fresh = fresh;
