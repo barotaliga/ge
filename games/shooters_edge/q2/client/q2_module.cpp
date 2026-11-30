@@ -13,12 +13,18 @@
 
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/remix_bar.hpp"
 #include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
+#include "shooters_edge/q2/client/q2_held.hpp"
 #include "shooters_edge/q2/client/q2_listen.hpp"
 #include "shooters_edge/q2/client/q2_look.hpp"
 #include "shooters_edge/q2/client/q2_shells.hpp"
+#include "shooters_edge/q2/client/q2_view.hpp"
 #include "shooters_edge/q2/server/q2_mvd2.hpp"
+#include "shooters_edge/q2/server/q2_native.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::client {
 
@@ -44,6 +50,23 @@ bool demo_begin(std::span<const uint8_t> bytes, Demo& out) {
   return true;
 }
 
+// Quake II's own player on the HUD, its weapon keys too.
+bool status(const Listen& l, double t, hud::Status& out) {
+  const server::Q2Server* sq = l.rules != nullptr ? server::q2_of(*l.rules) : nullptr;
+  if (sq == nullptr) return false;
+  out = worn_status(*sq, t);
+  return true;
+}
+
+// Quake II's rules and its game libraries hold the view to the field of view they are told.
+bool sent_fov(const Listen& l, double fov, double& sent) {
+  if (l.rules == nullptr ||
+      (server::q2_of(*l.rules) == nullptr && server::native_q2_of(*l.rules) == nullptr))
+    return false;
+  sent = q2_own_fov(fov);
+  return true;
+}
+
 }  // namespace
 
 extern const ClientModule q2_client_module;
@@ -61,6 +84,10 @@ const ClientModule q2_client_module{
     .listen_puff = &q2_listen_puff,
     .listen_point = &q2_listen_point,
     .listen_frame_fx = &q2_listen_frame_fx,
+    .held = &q2_held,
+    .status = &status,
+    .sent_fov = &sent_fov,
+    .demo_weapon = &q2_demo_weapon,
     .party = true,
 };
 

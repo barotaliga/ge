@@ -36,6 +36,7 @@
 #include "progs/vm.hpp"
 #include "save/file.hpp"
 #include "shooterbots/party.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -52,6 +53,7 @@
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
+#include "shooters_edge/q2/client/q2_held.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -836,6 +838,7 @@ TEST(a_demo_s_hand_holds_the_recorder_s_weapon_none_without_a_view_model_and_sin
 TEST(a_quake_ii_recording_s_hand_holds_the_weapon_its_view_model_names) {
   cl::DemoState s;
   s.format = cl::DemoFormat::q2;
+  s.module = cl::client_module("q2");  // as a Quake II recording begins (q2_stream_begin)
   s.models = {"",
               "maps/base1.bsp",
               "models/weapons/v_blast/tris.md2",

@@ -11,6 +11,8 @@
 //   player a multiview recording follows, and what its entities fly as by their effect bits.
 // - **The listen server** (listen.cpp): its own events, its blasts' and hits' look, its world's
 //   effects once a rules frame, its companions.
+// - **The player's view**: the held weapon, the HUD's snapshot and the field of view its rules
+//   keep themselves, and a recording's held weapon.
 //
 // Rows grow as the shared client's questions move onto the table (docs/goals/M60.md, slice (b)).
 //
@@ -28,6 +30,19 @@
 
 #include "shooter/vec.hpp"
 
+namespace ge::viewmodel {
+struct HeldModel;
+}  // namespace ge::viewmodel
+
+namespace shooters_edge::hud {
+struct Status;
+}  // namespace shooters_edge::hud
+
+namespace shooters_edge::view {
+struct ViewSettings;
+struct HandFrame;
+}  // namespace shooters_edge::view
+
 namespace shooters_edge::server {
 struct NetEvent;
 struct RulesCommon;
@@ -36,6 +51,10 @@ struct RulesCommon;
 namespace shooters_edge::client {
 
 struct Ejection;
+struct DemoState;
+struct HeldState;
+struct PlayerState;
+struct ViewState;
 struct Demo;
 struct Missile;
 struct Listen;
@@ -73,6 +92,17 @@ struct ClientModule {
   bool (*listen_point)(Listen& l, const server::NetEvent& ev, Effect& e) = nullptr;
   // Once a rules frame of its game: what its world throws (an item's glow, a pad's specks).
   void (*listen_frame_fx)(Listen& l, const server::RulesCommon& s) = nullptr;
+  // THE PLAYER'S VIEW under the rules that run (each asked of every module, the first that
+  // answers taken): the held weapon when its rules keep the hand themselves (held.cpp's
+  // step_held), the HUD's snapshot of its own player (view.cpp's status_of), and the field of
+  // view its rules are told from the player's `fov` (settings.cpp's send_user_info).
+  bool (*held)(const Listen& l, const PlayerState& p, const ViewState& v, HeldState& s,
+               const view::ViewSettings& settings, std::span<const ge::viewmodel::HeldModel> models,
+               double t, double dt, view::HandFrame& out) = nullptr;
+  bool (*status)(const Listen& l, double t, hud::Status& out) = nullptr;
+  bool (*sent_fov)(const Listen& l, double fov, double& sent) = nullptr;
+  // A recording of its format's held weapon (DemoState::module's): its place in the held set.
+  int (*demo_weapon)(const DemoState& s) = nullptr;
   // Its rules seat companions of their own (`addbot` in a single-player or coop game).
   bool party = false;
 };
