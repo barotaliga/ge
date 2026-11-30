@@ -1077,6 +1077,19 @@ void client_start(QwClientEnd& c, gn::Transport& t, const gn::Address& server,
   c.outer = &t;
   c.server = server;
   c.now = now;
+  if (cfg.native && cfg.reach_session != 0 && cfg.rendezvous.family != gn::Family::none) {
+    gn::ReachConfig rc;
+    rc.rendezvous = cfg.rendezvous;
+    rc.session = cfg.reach_session;
+    rc.seed = static_cast<uint64_t>(cfg.seed) * 40503u + 3u;
+    c.tunnel = std::make_unique<gn::Tunnel>();
+    if (gn::tunnel_reach(*c.tunnel, t, server, rc,
+                         native_config(static_cast<uint64_t>(cfg.seed) * 2654435761u + 7u),
+                         static_cast<int64_t>(now * 1e6)))
+      c.transport = &c.tunnel->inner;
+    else
+      c.tunnel.reset();
+  }
   if (cfg.voice) {
     c.cfg.ask[ExtFamily::x2] |= kX2Voice;
     cl::voice_out_open(c.voice);

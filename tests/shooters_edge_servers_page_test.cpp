@@ -123,6 +123,7 @@ TEST(join_a_game_lists_a_match_the_rendezvous_lists_before_it_answers) {
   con.add_command("connect", "", [&](ge::console::Console&, const ge::console::Args& a) {
     joined = a.size() > 1 ? a[1] : "";
   });
+  con.cvars().add({.name = "cl_reach", .kind = ge::console::CvarKind::text});  // the connect's
   sm::GameMenu menu;
   menu.add_cvars(con);
   con.execute("sb_lan 0");
@@ -162,6 +163,9 @@ TEST(join_a_game_lists_a_match_the_rendezvous_lists_before_it_answers) {
   CHECK(e.info.locked);
   menu.update(accept, false, host, 0.016);
   CHECK(joined == "sim:5:27500");
+  // The join goes through the rendezvous by the session (the connect reads cl_reach).
+  CHECK_MSG(con.cvars().find("cl_reach")->value == std::to_string(e.session) + "@sim:5:27500",
+            con.cvars().find("cl_reach")->value);
 }
 
 TEST(join_a_game_s_colours_grey_a_locked_server_and_green_a_near_one) {

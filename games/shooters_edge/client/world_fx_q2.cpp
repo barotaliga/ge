@@ -54,12 +54,16 @@ void put_point(const sh::Vec3f& at, double p[3]) {
 void q2_draw_held(FxState& s, int first, const PlayerState& me, int me_entity, double t,
                   int& entity, FxFrame& out);
 
-// A light of `reach` units in `rgb` at `at` (map units).
+// A light of `reach` units in `rgb` at `at` (map units): an explosion's or a flash's, which asks
+// to cast the walls' shadows (at the high shadow stop the nearest one does, so a blast in the next
+// room lights only what it sees of this one).
 void q2_light(const float at[3], float reach, const float rgb[3], FxFrame& out) {
   if (reach <= 0) return;
   double p[3];
   put_point({at[0], at[1], at[2]}, p);
-  out.lights.push_back(fx::q2_point_light(p, reach, rgb[0], rgb[1], rgb[2]));
+  fx::Light l = fx::q2_point_light(p, reach, rgb[0], rgb[1], rgb[2]);
+  l.casts = true;
+  out.lights.push_back(l);
 }
 }  // namespace
 

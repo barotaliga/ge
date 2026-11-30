@@ -972,8 +972,16 @@ ServersAction ServersPage::input(const ui::MenuInput& in, bool refresh_key) {
     }
   }
   if (join && selected_ < n) {
-    chosen_ = gn::to_string(
-        list_.entries[static_cast<size_t>(rows_[static_cast<size_t>(selected_)])].address);
+    const gn::ServerEntry& e =
+        list_.entries[static_cast<size_t>(rows_[static_cast<size_t>(selected_)])];
+    chosen_ = gn::to_string(e.address);
+    // A listed match that never answered is behind a home router: joined through the rendezvous
+    // by its session (cl_reach, read by the connect); any other join goes straight.
+    if (con_ != nullptr && con_->cvars().find("cl_reach") != nullptr)
+      con_->cvars().set(
+          "cl_reach",
+          e.session != 0 && !e.answered ? std::to_string(e.session) + "@" + chosen_ : std::string(),
+          ge::console::Source::local);
     return ServersAction::join;
   }
   return ServersAction::none;

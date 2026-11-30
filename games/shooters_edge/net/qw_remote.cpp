@@ -18,6 +18,7 @@
 
 #include "net/crypto.hpp"
 #include "net/net_commands.hpp"
+#include "net/rendezvous.hpp"
 #include "net/udp_socket.hpp"
 #include "shooter/speedjump_assist.hpp"
 #include "shooters_edge/net/protocol.hpp"
@@ -1482,6 +1483,17 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     cfg.gender = c.cvars().find("gender") != nullptr ? cvar("gender", "male") : "";
     cfg.gender_auto = !cfg.gender.empty() && cvar("gender_auto", "0") == "1";
     cfg.native = cvar("cl_native", "1") != "0";  // through our server's node when it offers
+    // cl_reach "<session>@<address>" (JOIN A GAME's, for a match the rendezvous lists that never
+    // answered it): this address joined through sb_rendezvous by the session's id.
+    const std::string reach = cvar("cl_reach", "");
+    if (const size_t at = reach.find('@');
+        at != std::string::npos && reach.substr(at + 1) == address) {
+      std::string why;
+      const std::string rv = cvar("sb_rendezvous", "");
+      if (!rv.empty() && (gn::parse_address(rv, cfg.rendezvous) ||
+                          gn::resolve_ipv4(rv, gn::kRendezvousPort, cfg.rendezvous, &why)))
+        cfg.reach_session = std::strtoull(reach.c_str(), nullptr, 10);
+    }
     cfg.voice = r.voip;
     cfg.live_mic = true;  // the window's microphone (remote_mic), while a voice key is held
     // qport: the number the server knows this client by when a NAT moves its port; 0 one
@@ -1791,6 +1803,13 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                          "\"\": straight to the server (the default); HOST:PORT[@HOST:PORT...]: "
                          "through those forwarders",
                      .related = "connect sb_findroutes"});
+    con.cvars().add({.name = "cl_reach",
+                     .help = "The match behind a home router that JOIN A GAME joins through the "
+                             "rendezvous (sb_rendezvous), set by the browser as you join it.",
+                     .kind = ge::console::CvarKind::text,
+                     .values = "\"\": none (the default); NUMBER@HOST:PORT: connecting to that "
+                               "address goes through the rendezvous by that session",
+                     .related = "connect sb_rendezvous"});
     con.cvars().add({.name = "rcon_address",
                      .flags = ge::console::kArchive,
                      .help = "The server rcon goes to while you are not joined to one.",
