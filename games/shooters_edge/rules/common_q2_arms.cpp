@@ -249,7 +249,7 @@ void fire_rail(A& q, int a) {
   q.traceline(eye(q, me), start, 0, me);
   if (q.gf(q.L.g.trace_fraction) < 1) start = q.gv(q.L.g.trace_endpos) - q.v_forward();
   const Vec3 end = start + q.v_forward() * gc::kQ2ShotRange;
-  const float kick = in_deathmatch(q) ? gc::kQ2RailKickDm : gc::kQ2RailKickSp;
+  const float kick = static_cast<float>(in_deathmatch(q) ? gc::kQ2RailKickDm : gc::kQ2RailKickSp);
   Vec3 from = start;
   int32_t ignore = me;
   Vec3 last = end;

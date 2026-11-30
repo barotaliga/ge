@@ -728,8 +728,7 @@ bool aid_vote_check(const Game& g, const gs::AidKind& kind, std::string_view val
 // The aid a vote's change is about (its name), or null.
 const gs::AidKind* vote_aid(std::string_view name) { return gs::aid_find(qw_aids(), name); }
 
-// A passed or put-back aid change made: the grant set on the user id its key names, while he is on
-// the server.
+// A passed or put-back aid change made: the grant set on the user id its key names while they play.
 void aid_vote_apply(Game& g, const gs::AidKind& kind, const gs::VoteChange& c) {
   if (!g.qw) return;
   const int userid = std::atoi(c.key.c_str() + std::string_view(kind.name).size() + 1);
@@ -1971,6 +1970,7 @@ gs::ServerGame make() {
   g.serve = serve;
   g.net_frame = net_frame;
   g.native_node = [](void* p) { return native_node(static_cast<Game*>(p)->qw.get()); };
+  g.listing = listing_protocol("qw");
   g.match_report = match_report;
   g.phase = phase;
   g.sheet = [](const void* game, int, gs::SettingsSheet& out) {

@@ -642,6 +642,21 @@ TEST(setup_s_name_and_colours_reach_the_server_as_they_change) {
   CHECK(shooters_edge::server::info_value(l.server->clients[0].userinfo, "topcolor") == "13");
 }
 
+// A slow wall frame runs several server frames: the impulse goes in the first one alone, so a
+// toggle (the next weapon, a pack's alternate rockets) is not flipped once a frame.
+TEST(an_impulse_is_sent_once_however_many_frames_a_wall_frame_runs) {
+  cl::Listen l;
+  if (!start(l)) return;
+  for (int i = 0; i < 80; i++) cl::listen_frame(l, {});
+  sh::MoveCmd cmd;
+  cmd.impulse = 10;
+  l.impulse = 10;  // as the window sets it: kept for a wall frame that runs none
+  const int n = cl::listen_advance(l, cl::listen_tic(l) * 3.5, cmd);
+  CHECK_MSG(n == 3, std::to_string(n));
+  CHECK(l.cmds[0].impulse == 10 && l.cmds[1].impulse == 0 && l.cmds[2].impulse == 0);
+  CHECK(l.impulse == 0);
+}
+
 TEST(the_hud_reads_the_launcher_and_its_rockets) {
   cl::Listen l;
   if (!start(l)) return;

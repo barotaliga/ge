@@ -690,7 +690,7 @@ bool server_open(Server& s, const ServerGame& game, const ServerConfig& config,
     }
     if (node != nullptr && vis != gn::Visibility::lan && rv.family != gn::Family::none) {
       gn::HostingConfig hc;
-      hc.protocol = node->config.protocol;
+      hc.protocol = game.listing != 0 ? game.listing : node->config.protocol;
       hc.name = config.hostname;
       hc.visibility = vis;
       hc.locked = !config.password.empty();

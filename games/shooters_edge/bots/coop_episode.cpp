@@ -491,6 +491,7 @@ EpisodeReport run_coop_episode(const EpisodeOptions& opt) {
                 ? sb::party_leave_items(m.players[static_cast<size_t>(k)], now, k + 1, people)
                 : 0;
         way_plan(way, m.players[static_cast<size_t>(k)], *m.nav, now, k + 1, t);
+        if (way.boxed) way_break_out(way, *m.nav, now, k + 1, t);
         if (left > 0 && way.stats.plans != plans) em.helper_left_items++;
         if (opt.beside && k > 0 &&
             sb::party_stay(m.players[static_cast<size_t>(k)], *m.nav, now, k + 1, people) &&

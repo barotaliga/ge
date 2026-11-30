@@ -350,6 +350,9 @@ struct ServerGame {
   // no session: the slots `sv_maxclients`, the count `seated`), so a player behind another home
   // router finds it and crosses both. Read once, after `serve`. May be null.
   net::Node* (*native_node)(void* game) = nullptr;
+  // The protocol its game is listed under at the rendezvous (0: its node's), so one game's browser
+  // lists that game's servers alone where several games share one node protocol.
+  uint32_t listing = 0;
   // The game's socket opened again (`net_restart`, perhaps on another port): the game's own
   // listeners beside it (a TCP port at the same address) opened again too. May be null.
   void (*reopened)(void* game, net::Transport& port) = nullptr;

@@ -53,7 +53,8 @@ it read, its lines, its player), the player a local seat whose moves the window 
 prints and effects the endpoint hands back; `sv_port` lets others join it, and `sv_master` (the
 dedicated server's name) has a match others may join report itself to those masters, so a server
 browser's `sb_hubmasters` lists it (a match played alone reports to nobody); `sv_rendezvous` with
-`sv_visibility listed` registers and lists it at a rendezvous, the same way. Running one:
+`sv_visibility listed` registers and lists it at a rendezvous, the same way, where JOIN A GAME's
+`sb_rendezvous` finds it even behind a home router. Running one:
 
 ```
 make build
