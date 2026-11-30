@@ -1333,6 +1333,12 @@ void fill_hud(Hud& hud, const Status& s, const HudArt& art) {
   }
   at(classic_centre).value = cut;
   at(classic_centre).on &= !hud.centre.empty() && s.t < hud.centre_until;
+  // A spectator flying free has no body of his own: none of a player's figures, only the
+  // crosshair and the words (his strip is drawn in the bar's place, client/scores.hpp).
+  if (s.free_spectator)
+    for (size_t i = 0; i < L.size(); ++i)
+      if (i != crosshair && i != notify && i != chat && i != centre && i != classic_centre)
+        L[i].content.on = false;
 }
 
 void keep_chat_only(Hud& hud) {

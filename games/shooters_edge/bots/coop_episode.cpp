@@ -506,7 +506,8 @@ EpisodeReport run_coop_episode(const EpisodeOptions& opt) {
           WayThrough& way = m.ways[static_cast<size_t>(k)];
           way_dive(way, *m.nav, now, k + 1, rc.cmds[2]);
           way_touch(way, now, k + 1, rc.cmds[2]);  // its keys turned or not, he goes on
-          if (opt.beside && k > 0 && sb::party_give_way(now, k + 1, people.humans, rc.cmds[2]))
+          if (opt.beside && k > 0 &&
+              sb::party_give_way(*m.nav, now, k + 1, people.humans, rc.cmds[2]))
             em.helper_gave_way++;
           if (opt.beside && k > 0 &&
               exits_keep_off(m.players[static_cast<size_t>(k)], now, k + 1, rc.cmds[2]))

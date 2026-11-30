@@ -13,8 +13,8 @@
 // origin, item back and the settings sheet; x scale, transparency, colour-mod, sound-double,
 // model-double, entity-double and entity-double2, spawnstatic2, 256 packet entities and chunked
 // downloads; mvd float coords, the teleport kind on setangle and weapon prediction. Everything else
-// is refused. x float coords (only with sv_bigcoords) and the rest exist in the table so they can
-// be named, never offered.
+// is refused. x float coords are offered only with sv_coords_float (our client always asks for
+// them); the rest exist in the table so they can be named, never offered.
 //
 // ge:summary The QuakeWorld protocol's extension families and bits as a table; the first tier
 // ge:keywords extensions pext z_ext fte-bits mvd-bits negotiate offered first-tier transparency
@@ -116,9 +116,15 @@ std::string describe_ext(const Ext& e);
 
 // THE NATIVE LINK (kGeNative, M18x): the node both ends run when our client joins our server, the
 // QuakeWorld stream carried inside it (engine/net/tunnel.hpp) on the server's one port.
+// The native protocol's version. It is ours to change as we please, with no promise to older
+// clients yet (docs/goals/M18x.md): raise it with every change to what the link carries, and a
+// client of another version fails the node's handshake, so it joins the classic way where the
+// server is hybrid and is refused with what to do where it speaks only its own (sv_protocol).
+inline constexpr uint32_t kNativeVersion = 1;
+
 inline ge::net::TunnelConfig native_config(uint64_t seed) {
   ge::net::TunnelConfig c;
-  c.protocol = ge::net::protocol_id("shooters_edge-native", 1);
+  c.protocol = ge::net::protocol_id("shooters_edge-native", kNativeVersion);
   c.seed = seed;
   return c;
 }

@@ -246,10 +246,18 @@ TEST(the_port_answers_to_both_names) {
   LobbySettings lobby_settings;
   int port = 0, maxclients = 0;
   LoginSettings login;
-  std::string hostname = "host";
-  add_listen_cvars(window, {lobby, lobby_settings, port, maxclients, login, hostname});
+  std::string hostname = "host", password;
+  int bots = 0;
+  add_listen_cvars(window,
+                   {lobby, lobby_settings, port, maxclients, login, hostname, password, bots});
   window.set("net_port", "27511", ge::console::Source::local);
   CHECK(port == 27511 && window.find("net_port") == window.find("sv_port"));
+  // The password and the bots are the dedicated server's names too, so a cfg line serves both.
+  for (const char* name : {"sv_password", "sv_bots", "sv_hostname"})
+    CHECK_MSG(window.find(name) != nullptr && dedicated.find(name) != nullptr, name);
+  window.set("sv_password", "moon", ge::console::Source::local);
+  window.set("sv_bots", "3", ge::console::Source::local);
+  CHECK(password == "moon" && bots == 3);
 }
 
 // sv_mapcmd runs once after each map loads: the first map, then each the game's status names anew.

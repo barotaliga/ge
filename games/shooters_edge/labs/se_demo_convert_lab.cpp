@@ -142,11 +142,13 @@ void run(gl::Lab& lab) {
              ? std::vector<cl::DemoFormat>{cl::DemoFormat::client, cl::DemoFormat::single}
          : fa == cl::DemoFormat::client
              ? std::vector<cl::DemoFormat>{cl::DemoFormat::multiview, cl::DemoFormat::single}
-             : std::vector<cl::DemoFormat>{fa}) {
+         : fa == cl::DemoFormat::q2 ? std::vector<cl::DemoFormat>{fa, cl::DemoFormat::q2_multiview}
+                                    : std::vector<cl::DemoFormat>{fa}) {
       b.clear();
-      const std::string key = std::to_string(i) + (to == cl::DemoFormat::client   ? "c"
-                                                   : to == cl::DemoFormat::single ? "s"
-                                                                                  : "");
+      const std::string key = std::to_string(i) + (to == cl::DemoFormat::client         ? "c"
+                                                   : to == cl::DemoFormat::single       ? "s"
+                                                   : to == cl::DemoFormat::q2_multiview ? "m"
+                                                                                        : "");
       std::vector<uint8_t> out;
       cl::ConvertNotes notes;
       cl::ConvertOptions opt;

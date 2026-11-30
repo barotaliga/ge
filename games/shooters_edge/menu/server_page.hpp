@@ -9,6 +9,9 @@
 //   player cannot change is shown dimmed with its value.
 // - A setting a player changes AT ONCE (a match mod's own words, before its match) is sent as he
 //   turns it.
+// - A setting only the server's OWNER may change (`admin`) is dimmed, unless the player holds the
+//   remote console's password (`rcon_password` set: `owner(true)`); then it is sent as he turns
+//   it, over the remote console (`rcon <line>`).
 // - A setting a VOTE decides is only shown turned until the player leaves it: moving to another
 //   row, going back a page or closing the menu asks "CALL A VOTE?" on a page of its own (the
 //   setting, its value now and the one asked; YES calls the vote, NO puts it back).
@@ -49,6 +52,9 @@ class ServerPage {
   // vote not yet asked keeps its row turned. `maps`: the maps a map row offers.
   void fill(ge::ui::Menu& menu, const ge::server::SettingsSheet* sheet,
             const std::vector<std::string>& maps, bool lower, bool classic);
+  // Whether the player holds the remote console's password, so may change the owner's settings;
+  // takes effect at the next `fill`.
+  void owner(bool yes) { owner_ = yes; }
   // An event on one of its pages, the lines it sends run on `con`.
   void event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, ge::console::Console& con);
   // After a frame's presses: the focus left a row turned for a vote (`page_before`, `item_before`
@@ -77,6 +83,7 @@ class ServerPage {
   std::optional<Pending> pending_;
   bool open_ = false;
   bool lower_ = false;
+  bool owner_ = false;
   double since_ = 0;
   std::string empty_;
 };

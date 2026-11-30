@@ -56,6 +56,12 @@ constexpr double kDoorAvoid_s = 20;   // and a door whose button only it leads t
 std::vector<std::string> button_fires(const std::vector<ge::shooterbots::EntityBlock>& blocks,
                                       const char* target);
 
+// Whether door block `d` is one a button opens, given what its target fires (`button_fires`): a
+// sliding door or a secret door with one of those names. A secret door counts (hip1m1's exit: a
+// shot at the button over the slipgate's hall slides its two walls aside through a relay;
+// uncounted, the button stayed done once shot and its walls were never opened again).
+bool button_opens(const std::vector<std::string>& fired, const ge::shooterbots::EntityBlock& d);
+
 constexpr float kDoomDmg = 1000;  // a blast that hurts this much kills anyone in its reach
 
 // Whether a button's target, or what that fires in turn, sets a `func_rotating` spinning (boss2's

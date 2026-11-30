@@ -174,15 +174,27 @@ ge::lab::Picture picture_of(ui::Image img) {
 // The window's cvars the lab cannot register from their owners (those are GPU code), at the
 // window's defaults: so the rows the window lights are lit here too.
 constexpr std::pair<const char*, const char*> kWindowCvars[] = {
-    {"r_look", "modern"},   {"r_fx_lights", "0.2"},
-    {"r_fx_glow", "0.15"},  {"r_bloom_strength", "0.3"},
-    {"r_lava_glow", "0.2"}, {"r_slime_glow", "1"},
-    {"gamma", "1"},         {"vid_fullscreen", "0"},
-    {"sv_weather", "0"},    {"sv_rain", "1"},
-    {"sv_precip", "0.5"},   {"sv_wind", "4"},
-    {"r_lightning", "1"},   {"r_snowcover", "1"},
-    {"r_wet", "1"},         {"topcolor", "4"},
-    {"bottomcolor", "12"},  {"ruleset", "default"},
+    {"r_look", "modern"},
+    {"r_fx_lights", "0.2"},
+    {"r_fx_glow", "0.15"},
+    {"r_bloom_strength", "0.3"},
+    {"r_lava_glow", "0.2"},
+    {"r_slime_glow", "1"},
+    {"gamma", "1"},
+    {"vid_fullscreen", "0"},
+    {"sv_weather", "0"},
+    {"sv_rain", "1"},
+    {"sv_precip", "0.5"},
+    {"sv_wind", "4"},
+    {"r_lightning", "1"},
+    {"r_snowcover", "1"},
+    {"r_wet", "1"},
+    {"topcolor", "4"},
+    {"bottomcolor", "12"},
+    {"ruleset", "default"},
+    // The hosting settings (server/listen_console.hpp, bound on the window's listen server).
+    {"sv_bots", "3"},
+    {"sv_lobby", "1"},
 };
 
 // The window's console: what the menu's rows read and run.
@@ -209,6 +221,9 @@ struct Game {
     // and client/main.cpp register them on the GPU's side) as stand-ins at their defaults.
     for (const auto& [name, value] : kWindowCvars)
       con.cvars().add({.name = name, .fallback = value});
+    for (const auto& [name, value] :
+         {std::pair{"sv_hostname", "Friday night"}, std::pair{"sv_password", "moon"}})
+      con.cvars().add({.name = name, .fallback = value, .kind = ge::console::CvarKind::text});
     for (const char* c : {"deathmatch", "fraglimit", "timelimit", "teamplay", "skill"})
       server.add({.name = c, .fallback = "0"});
     server.set("deathmatch", "1", ge::console::Source::local);
@@ -255,9 +270,10 @@ constexpr PageShot kPages[] = {
      "the console for the duo's name; STOP LOOKING leaves the queue."},
     {"host", "teamplay",
      "NEW GAME: the server's rules read from its cvars (deathmatch 1, 20 frags, 15 minutes), "
-     "TEAMPLAY and SKILL with them; MAX PLAYERS dimmed until others can join over the network; "
-     "SERVER hosts in THIS WINDOW or starts the game's own DEDICATED server, which STOP YOUR "
-     "SERVER ends."},
+     "TEAMPLAY and SKILL with them; BOTS (three beside you from the start), LOBBY (the warmup "
+     "until everyone is ready), HOST NAME and PASSWORD (shown only as SET); SERVER hosts in "
+     "THIS WINDOW or starts the game's own DEDICATED server with the same settings, which STOP "
+     "YOUR SERVER ends."},
     {"setup", "topcolor",
      "SETUP: the name, and the shirt's and pants' colours (`topcolor`, `bottomcolor`) the "
      "player's model wears."},

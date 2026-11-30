@@ -45,6 +45,7 @@
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/q2_game.hpp"
 #include "shooters_edge/net/qw_client.hpp"
+#include "shooters_edge/net/qw_endpoint_cfg.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/net/qw_server.hpp"
 #include "shooters_edge/server/chat_rules.hpp"
@@ -331,11 +332,56 @@ TEST(classic_game_each_game_s_names_for_the_server_s_settings) {
   for (const ge::console::Synonym& n : con.cvars().synonyms())
     CHECK_MSG(n.target != nullptr && n.target->name != n.name, n.name);
   CHECK_MSG(
-      con.cvars().synonyms().size() == 62,
+      con.cvars().synonyms().size() == 64,
       std::to_string(
           con.cvars().synonyms().size()));  // sv_port among them (server.cpp); qtv_ the relay's
   Server s;                                 // a classic map leaves Quake II's dmflags alone
   CHECK_MSG(server_open(s, se::qw_game(), c, nullptr, nullptr, error), error);
+}
+
+// A map's entity capacity is `sv_entities_max` (QuakeWorld's `sv_maxedicts`): 1024 unless set,
+// 512 to 2048 (the protocol's most), a value past that refused when the server starts.
+TEST(classic_game_sv_entities_max_sets_a_maps_entity_capacity) {
+  ServerConfig c = arena();
+  CHECK(se::endpoint_entities_max(c) == 1024);
+  c.rules["sv_entities_max"] = "2048";
+  CHECK(se::endpoint_entities_max(c) == 2048);
+  Server s;
+  std::string error;
+  CHECK_MSG(server_open(s, se::qw_game(), c, nullptr, nullptr, error), error);
+  server_close(s);
+  c.rules["sv_entities_max"] = "4096";
+  Server too_many;
+  CHECK(!server_open(too_many, se::qw_game(), c, nullptr, nullptr, error));
+  CHECK_MSG(error.find("sv_entities_max") != std::string::npos, error);
+  ge::console::Console con{true};
+  ServerConfig named;
+  ServerCfg cfg;
+  CHECK_MSG(server_configure(con, {"--map=arena", "+set", "sv_maxedicts", "600"}, named, cfg,
+                             se::qw_game(), error),
+            error);
+  CHECK(named.rules["sv_entities_max"] == "600");
+}
+
+// `sv_protocol` is classic, hybrid (the default) or native; any other word is refused when the
+// server starts, naming the setting and the words it takes.
+TEST(classic_game_sv_protocol_takes_its_three_modes) {
+  for (const char* mode : {"classic", "hybrid", "native"}) {
+    ServerConfig c = arena();
+    c.rules["sv_protocol"] = mode;
+    Server s;
+    std::string error;
+    CHECK_MSG(server_open(s, se::qw_game(), c, nullptr, nullptr, error), error);
+    server_close(s);
+  }
+  ServerConfig c = arena();
+  c.rules["sv_protocol"] = "both";
+  Server s;
+  std::string error;
+  CHECK(!server_open(s, se::qw_game(), c, nullptr, nullptr, error));
+  CHECK_MSG(error.find("sv_protocol") != std::string::npos &&
+                error.find("classic, hybrid or native") != std::string::npos,
+            error);
 }
 
 // The name and chat guards: a public line's carriage returns turn into '#', a client changing its

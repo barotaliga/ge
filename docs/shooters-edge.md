@@ -809,7 +809,7 @@ server's frames go on under it). Its pages are Quake's:
 | main | SELECT GAME, SINGLE PLAYER, MULTIPLAYER, DEMOS, OPTIONS, QUIT |
 | SINGLE PLAYER | NEW GAME (`newgame`: the packs' campaign from `start`), LOAD and SAVE (twelve slots `s0`..`s11`, each its save's line: `load s<i>`, `save s<i>`) |
 | MULTIPLAYER | JOIN A GAME, NEW GAME (the rules, then START), SETUP (name, shirt and pants colours) |
-| NEW GAME | MAX PLAYERS, GAME TYPE (`deathmatch`), TEAMPLAY, SKILL, FRAG LIMIT, TIME LIMIT, MAP, START |
+| NEW GAME | MAX PLAYERS, GAME TYPE (`deathmatch`), TEAMPLAY, SKILL, FRAG LIMIT, TIME LIMIT, MAP, BOTS (`sv_bots`), LOBBY (`sv_lobby`), HOST NAME (`sv_hostname`), PASSWORD (`sv_password`), SERVER (this window or dedicated), START |
 | SETUP | NAME, SHIRT COLOUR (`topcolor`), PANTS COLOUR (`bottomcolor`): the player's user info, sent to the server as it changes |
 | OPTIONS | CUSTOMIZE CONTROLS, GO TO CONSOLE, RESET TO DEFAULTS, SCREEN SIZE, BRIGHTNESS (`gamma`), MOUSE SPEED (`sensitivity`), MUSIC VOLUME, SOUND VOLUME, INVERT MOUSE (`m_invert`), LOOKSPRING, LOOKSTRAFE, VIDEO OPTIONS, CLASSIC ENHANCED |
 | CUSTOMIZE CONTROLS | ATTACK, MOVE FORWARD, MOVE BACK, STEP LEFT, STEP RIGHT, JUMP, WALK / RUN (`+speed`), SIDESTEP (`+strafe`), TURN LEFT, TURN RIGHT, NEXT WEAPON: each the keys bound to it; ENTER, then the key (BACKSPACE clears, ESCAPE leaves it, a third key replaces both) |
@@ -892,7 +892,8 @@ stays for community mods' sources.
   path; its file writes go only to the mod's folder. Classic clients join it unmodified. The
   `se-qvm` lab is the front end: `make lab LAB=se-qvm ARGS="--root=<game> --mod=<folder>
   --map=dm4 --seconds=10"` lists the exports and system calls it made, its entities by class,
-  its console lines and any fault, and draws the entities from above.
+  its console lines and any fault, and draws the entities from above. A module's monsters chase
+  through `movetogoal` (system call 92) on the same chase a progs' do.
 - **A match mod's own bots** on the dedicated server: the mod adds them itself (system calls
   78..81) and they take a slot every client sees, run in bot frames at the server's `maxfps`
   and steer off walls through the mod's blocked handler. For the common match mod: put its route
@@ -1589,9 +1590,13 @@ which protocol a client speaks, and one server serves both kinds of client at on
 **The native link (M18x, slice 1).** The classic stream is carried inside the engine's node
 (`engine/net/tunnel.hpp`): the node's handshake and channel wrap the same datagrams, and the
 datagrams that are not the node's are handed to the classic endpoint as they came, so one port
-serves both kinds of client. Our window asks `getchallenge native`; a server with `sv_native 1`
-(the default) adds the `native` word to its challenge, the window connects its node and asks again
-through it, and a server without one is joined classically (`cl_native 0` always does). Snapshots,
+serves both kinds of client. Our window asks `getchallenge native`; a server's `sv_protocol` picks
+what it speaks: `hybrid` (the default) adds the `native` word to its challenge, the window connects
+its node and asks again through it, and a classic client joins beside it on the same port;
+`classic` offers no node, so every client joins classically (`cl_native 0` always does); `native`
+refuses any client that did not come through the node, in a game's words. The native protocol has a
+version of its own (`kNativeVersion`), raised on every change with no promise to older builds until
+there are players to keep. Snapshots,
 secure joins, NAT traversal and the replicated moves come in the later slices (`docs/goals/M18x.md`).
 
 **Held by labs on the simulated network**: a compatible client and our server, our client and
