@@ -30,7 +30,7 @@ TEST(every_client_setting_explains_itself) {
   cl::ControlSettings controls;
   cl::add_cvars(console, controls);
   shooters_edge::look::Picture picture;
-  shooters_edge::look::add_cvars(console, picture);
+  shooters_edge::look::add_picture_cvars(console, picture);
   shooters_edge::view::ViewSettings view;
   shooters_edge::view::add_view_cvars(console.cvars(), view);
   cl::UserInfo info;

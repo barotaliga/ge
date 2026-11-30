@@ -31,6 +31,7 @@
 #include <string>
 
 #include "classic/content/profile.hpp"
+#include "classic/enhance/models.hpp"
 #include "classicenhance/texture.hpp"
 #include "morph/model.hpp"
 
@@ -39,10 +40,6 @@ namespace ge::classicenhance {
 // The stage's version: a rerun redoes the stage when it moves.
 // 2: each skin also as models/<name>/skin<k>.png; 3: named by `model_name`, outside skins read.
 inline constexpr int kModelStageVersion = 3;
-
-// A model's or sprite's name in the cache, from its path in the game's files: the path without
-// its first folder and its extension ("progs/armor.mdl" -> "armor").
-std::string model_name(std::string_view path);
 
 struct ModelOptions {
   // Called with done 0 and the file count before the first file, then after each file with its
@@ -56,15 +53,9 @@ struct ModelStats {
   uint32_t models = 0, sprites = 0, files = 0, replaced = 0;
 };
 
-// The model without its glowing pieces: a piece is a set of triangles joined through shared
-// vertices, and it glows when the first skin is fullbright at the middle of at least a quarter of
-// its triangles (a painted flame's pieces glow over half; a torch's stick and cage not at all).
-// Vertices no triangle uses any more are dropped.
-morph::Model drop_glowing(const morph::Model& m);
-
 // Every model and sprite in the pack (the profile's kinds) into `dir` (the pack's cache folder);
 // false with the reason.
-bool enhance_models(std::span<const uint8_t> pack, const Palette& palette,
+bool enhance_models(std::span<const uint8_t> pack, const classic::Palette& palette,
                     const std::filesystem::path& dir, const ModelOptions& opts,
                     const EnhanceOptions& textures, ModelStats* stats, std::string* error,
                     const classic::content::Profile& profile = classic::content::q1_profile());

@@ -13,7 +13,7 @@
 #include <map>
 
 #include "assets/sha256.hpp"
-#include "classicenhance/cache.hpp"
+#include "classic/enhance/cache.hpp"
 #include "vfs/lha.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"
@@ -188,7 +188,7 @@ bool merge_later(Source* out, std::string* error) {
     digests.push_back(p.sha256);
   }
   if (!vfs::write_pak(files, &out->merged, error)) return false;
-  out->set_sha256 = set_key(digests);
+  out->set_sha256 = classic::set_key(digests);
   return true;
 }
 

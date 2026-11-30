@@ -48,8 +48,8 @@
 // ge:keywords find_arc arc prongs lightning-gun
 // ge:keywords firing-frames barrels alternating classic_shot_barrel classic_stream_frame puff
 // ge:keywords axe-swing two-swings takes
-// ge:skill classicenhance
-// ge:test tests/classicenhance_weapons_test.cpp
+// ge:skill classic classicenhance
+// ge:test tests/classic_enhance_weapons_test.cpp
 #pragma once
 
 #include <cstdint>
@@ -59,13 +59,13 @@
 #include <vector>
 
 #include "brush/map.hpp"
-#include "classicenhance/texture.hpp"
+#include "classic/enhance/palette.hpp"
 #include "morph/model.hpp"
 #include "viewmodel/held.hpp"
 #include "viewmodel/light.hpp"
 #include "viewmodel/place.hpp"
 
-namespace ge::classicenhance {
+namespace ge::classic {
 
 // The least light on the held weapon, as a share of white: the classic 24 of a luxel's 128.
 inline constexpr float kClassicFloor = 24.0f / 128.0f;
@@ -145,4 +145,4 @@ struct PackWeapon {
 std::vector<PackWeapon> pack_weapons(std::span<const uint8_t> pack,
                                      std::vector<std::string>* skipped = nullptr);
 
-}  // namespace ge::classicenhance
+}  // namespace ge::classic

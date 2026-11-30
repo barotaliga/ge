@@ -357,7 +357,7 @@ void run(gl::Lab& lab) {
                  h = static_cast<uint32_t>(lab.arg_num("height"));
   shooters_edge::look::Picture look;
   ge::console::Console con;
-  shooters_edge::look::add_cvars(con, look);
+  shooters_edge::look::add_picture_cvars(con, look);
   con.execute(lab.cvars());
   cl::WorldDrawPtr world =
       cl::create_world_draw(*device, files, *l.map, w, h, wgpu::TextureFormat::RGBA8Unorm, look, {},

@@ -444,7 +444,7 @@ void run(gl::Lab& lab) {
     if (!device) lab.note("no GPU device: no pictures (install Mesa's Vulkan drivers; skill: gpu)");
     s.device = device.get();
     ge::console::Console con;
-    shooters_edge::look::add_cvars(con, s.look);
+    shooters_edge::look::add_picture_cvars(con, s.look);
     con.execute(lab.arg("cvars"));
     con.execute(lab.cvars());
   }

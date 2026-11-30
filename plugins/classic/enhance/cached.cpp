@@ -3,9 +3,9 @@
 // ge:summary Reads the enhanced cache back: the pack's folder, textures, skins and pictures by name
 // ge:keywords classicenhance cache read find_cache cached_texture cached_skins albedo emissive
 // ge:keywords cached_surface relief cached_picture pictures enhanced hud menu conchars
-// ge:skill classicenhance
-// ge:test tests/classicenhance_cached_test.cpp
-#include "classicenhance/cached.hpp"
+// ge:skill classic classicenhance
+// ge:test tests/classic_enhance_cached_test.cpp
+#include "classic/enhance/cached.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -17,10 +17,10 @@
 #include <system_error>
 
 #include "assets/sha256.hpp"
-#include "classicenhance/cache.hpp"
+#include "classic/enhance/cache.hpp"
 #include "lab/png.hpp"
 
-namespace ge::classicenhance {
+namespace ge::classic {
 
 namespace fs = std::filesystem;
 
@@ -244,4 +244,4 @@ std::filesystem::path content_cache(const classic::content::SearchPath& path,
   return find_cache(base, root);
 }
 
-}  // namespace ge::classicenhance
+}  // namespace ge::classic

@@ -23,7 +23,7 @@
 #include "audio/synth.hpp"
 #include "audio/wav.hpp"
 #include "check.hpp"
-#include "classicenhance/cached.hpp"
+#include "classic/enhance/cached.hpp"
 #include "core/inflate.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooters_edge/client/demo.hpp"
@@ -982,15 +982,15 @@ TEST(s_upscale_plays_the_enhanced_cache_s_copy_and_the_pack_s_without_it) {
   CHECK_MSG(sounds.stats().started == 1, std::to_string(sounds.stats().started));
   // A name that climbs out of the cache's folder is never read there.
   std::vector<uint8_t> wav;
-  CHECK(!ge::classicenhance::cached_sound(cache, "../sounds/b.wav", &wav));
-  CHECK(ge::classicenhance::cached_sound(cache, "b.wav", &wav) && !wav.empty());
+  CHECK(!ge::classic::cached_sound(cache, "../sounds/b.wav", &wav));
+  CHECK(ge::classic::cached_sound(cache, "b.wav", &wav) && !wav.empty());
   // The cache keeps the pack's spelling; the game's name may differ in case.
   std::filesystem::create_directories(cache / "sounds" / "Weapons");
   std::filesystem::copy_file(cache / "sounds" / "b.wav",
                              cache / "sounds" / "Weapons" / "Rock1.wav");
   wav.clear();
-  CHECK(ge::classicenhance::cached_sound(cache, "weapons/rock1.wav", &wav) && !wav.empty());
-  CHECK(!ge::classicenhance::cached_sound(cache, "weapons/rock2.wav", &wav));
+  CHECK(ge::classic::cached_sound(cache, "weapons/rock1.wav", &wav) && !wav.empty());
+  CHECK(!ge::classic::cached_sound(cache, "weapons/rock2.wav", &wav));
   std::filesystem::remove_all(cache);
 }
 

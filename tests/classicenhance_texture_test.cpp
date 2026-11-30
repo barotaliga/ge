@@ -19,8 +19,8 @@ namespace ce = ge::classicenhance;
 
 namespace {
 
-ce::Palette palette() {
-  ce::Palette p;
+ge::classic::Palette palette() {
+  ge::classic::Palette p;
   for (int i = 0; i < 256; i++) {
     p.rgb[size_t(i) * 3] = uint8_t(i);
     p.rgb[size_t(i) * 3 + 1] = uint8_t(i);
@@ -99,7 +99,7 @@ TEST(texture_glow_by_the_game_s_fullbright_range) {
   const ge::classic::content::Profile* q2 = ge::classic::content::find_profile("q2");
   CHECK(q1 && q2);
   if (!q1 || !q2) return;
-  CHECK(q1->fullbright_first == ce::kFullbrightFirst);
+  CHECK(q1->fullbright_first == ge::classic::kFullbrightFirst);
   CHECK(q2->fullbright_first == 256);
   const std::vector<uint8_t> lamp(size_t{16} * 16, 230);
   ce::EnhanceOptions o;

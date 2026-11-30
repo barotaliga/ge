@@ -38,20 +38,10 @@
 
 #include "assets/image.hpp"
 #include "classic/content/profile.hpp"
+#include "classic/enhance/palette.hpp"
 #include "vfs/pak.hpp"
 
 namespace ge::classicenhance {
-
-// 256 RGB triples, as the content's palette file stores them.
-struct Palette {
-  std::array<uint8_t, 768> rgb{};
-};
-// The palette's entries from here on are drawn at full brightness by the classic renderer.
-inline constexpr int kFullbrightFirst = 224;
-// The content row's palette from the pack `bytes` (its directory `pak`); false with the reason
-// when the pack has none of 768 bytes.
-bool read_palette(const classic::content::Profile& p, const vfs::Pak& pak,
-                  std::span<const uint8_t> bytes, Palette* out, std::string* error);
 
 enum class Material : uint8_t { stone, metal, wood, liquid, sky, other };
 const char* material_name(Material m);
@@ -90,7 +80,7 @@ struct EnhanceOptions {
   // CPU).
   UpscaleDevice* device = nullptr;
   // The first fullbright palette index (`Profile::fullbright_first`): those texels glow. 256: none.
-  int fullbright_first = kFullbrightFirst;
+  int fullbright_first = classic::kFullbrightFirst;
 };
 
 struct Enhanced {
@@ -99,18 +89,15 @@ struct Enhanced {
   Material material = Material::other;
 };
 
-// The picture as the classic renderer shows it: each index through the palette, opaque.
-assets::Image to_rgba(std::span<const uint8_t> indexed, int width, int height,
-                      const Palette& palette);
-
 // The surface set for texture `name` of `material`; `indexed` holds width × height palette
 // indices. The name seeds the grain.
 Enhanced enhance_texture(std::string_view name, Material material, std::span<const uint8_t> indexed,
-                         int width, int height, const Palette& palette,
+                         int width, int height, const classic::Palette& palette,
                          const EnhanceOptions& options = {});
 // The same with the material `material_of(name)` gives.
 Enhanced enhance_texture(std::string_view name, std::span<const uint8_t> indexed, int width,
-                         int height, const Palette& palette, const EnhanceOptions& options = {});
+                         int height, const classic::Palette& palette,
+                         const EnhanceOptions& options = {});
 
 // A picture's colours (`rgb`'s alpha ignored) upscaled `options.scale` times the way a texture's
 // albedo is: the trained network's picture when it is set at that factor, else the kernel's with

@@ -20,7 +20,6 @@ namespace shooters_edge::client {
 
 namespace {
 
-namespace ce = ge::classicenhance;
 namespace gs = ge::server;
 
 // The window's cr_ settings, bound once: their words and defaults are the rules'.

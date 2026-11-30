@@ -11,6 +11,8 @@ ge_add_plugin(classicenhance ENGINE core assets audio camera console detail lab 
   APP gpu render)
 if(TARGET ge_classicenhance_app)
   ge_embed_wgsl(ge_classicenhance_app app/upscaler.wgsl)
+  # Its settings over the classic look's Picture (app/look_cvars.hpp).
+  target_link_libraries(ge_classicenhance_app PUBLIC ge_classic_app)
 endif()
 # The tool is a host tool (not built for a mobile target).
 if(TARGET ge_classicenhance_app AND TARGET classicenhance)

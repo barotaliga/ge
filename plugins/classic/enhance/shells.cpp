@@ -2,9 +2,9 @@
 //
 // ge:summary Spent cases: sizes, bounce shapes, the palette-coloured model, the landing sounds
 // ge:keywords classicenhance shells casing model sound modes palette
-// ge:skill classicenhance
-// ge:test tests/classicenhance_shells_test.cpp
-#include "classicenhance/shells.hpp"
+// ge:skill classic classicenhance
+// ge:test tests/classic_enhance_shells_test.cpp
+#include "classic/enhance/shells.hpp"
 
 #include <algorithm>
 #include <array>
@@ -14,7 +14,7 @@
 #include "core/math.hpp"
 #include "core/prng.hpp"
 
-namespace ge::classicenhance {
+namespace ge::classic {
 
 namespace {
 
@@ -274,4 +274,4 @@ bool parse_casing_sound(std::string_view name, Casing* c, detail::SurfaceClass* 
   return true;
 }
 
-}  // namespace ge::classicenhance
+}  // namespace ge::classic

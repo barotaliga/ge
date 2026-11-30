@@ -21,7 +21,7 @@
 #include "assets/sha256.hpp"
 #include "check.hpp"
 #include "classic/content/profile.hpp"
-#include "classicenhance/cache.hpp"
+#include "classic/enhance/cache.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"
@@ -224,9 +224,9 @@ TEST(the_content_packs_key_the_cache_as_the_pipeline_does) {
   std::vector<std::string> digests;
   digests.reserve(packs.size());
   for (const auto p : packs) digests.push_back(ge::assets::sha256_hex(p));
-  const std::string key = ge::classicenhance::set_key(digests);
+  const std::string key = ge::classic::set_key(digests);
   CHECK(key.size() == 64 && key != digests[0]);
-  CHECK(ge::classicenhance::set_key({&digests[0], 1}) == digests[0]);
+  CHECK(ge::classic::set_key({&digests[0], 1}) == digests[0]);
   fs::remove_all(root);
 }
 
@@ -246,15 +246,15 @@ TEST(a_mission_pack_keys_its_cache_laid_over_the_base_game) {
     std::vector<std::string> digests;
     digests.reserve(packs.size());
     for (const auto p : packs) digests.push_back(ge::assets::sha256_hex(p));
-    return ge::classicenhance::set_key(digests);
+    return ge::classic::set_key(digests);
   };
   const fs::path cache = root / "cache";
   CHECK(cl::content_cache(sp, cache).empty());  // nothing enhanced yet
-  const fs::path base_dir = ge::classicenhance::pack_dir(cache, key_of(base));
-  CHECK(ge::classicenhance::write_record(base_dir, "textures", "k"));
+  const fs::path base_dir = ge::classic::pack_dir(cache, key_of(base));
+  CHECK(ge::classic::write_record(base_dir, "textures", "k"));
   CHECK(cl::content_cache(sp, cache) == base_dir);  // the base game's, until the pack's is made
-  const fs::path laid_dir = ge::classicenhance::pack_dir(cache, key_of(laid));
-  CHECK(ge::classicenhance::write_record(laid_dir, "textures", "k"));
+  const fs::path laid_dir = ge::classic::pack_dir(cache, key_of(laid));
+  CHECK(ge::classic::write_record(laid_dir, "textures", "k"));
   CHECK(cl::content_cache(sp, cache) == laid_dir);
   // Another game folder (not a mission pack) keys the base's cache alone.
   cl::SearchPath mod;

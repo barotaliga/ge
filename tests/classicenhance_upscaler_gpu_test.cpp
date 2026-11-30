@@ -62,7 +62,7 @@ TEST(texture_enhancer_runs_the_network_on_the_device_it_is_handed) {
   auto gpu = ce::GpuUpscaler::create(*device, u, error);
   CHECK_MSG(gpu != nullptr, error.c_str());
   if (!gpu) return;
-  ce::Palette palette;
+  ge::classic::Palette palette;
   for (int i = 0; i < 256; i++) {
     for (int c = 0; c < 3; c++)
       palette.rgb[size_t(i) * 3 + size_t(c)] = uint8_t((i * (c + 3)) & 255);
