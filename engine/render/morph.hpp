@@ -5,7 +5,8 @@
 //
 // - THE MODEL (`MorphModel`): its frames, its triangles, its texture coordinates and its SKIN.
 //   Every model a scene draws is uploaded once (`create_morph`): every frame of every model in
-//   one storage buffer (a vertex two vec4: the position, the normal), the triangles and the
+//   one storage buffer (a vertex 16 bytes, `pack_morph_vertex`: the position's three floats and
+//   the normal folded onto an octahedron in two snorm16), the triangles and the
 //   coordinates in two more, and the skins packed into one atlas (`pack_morph_atlas`), so a frame
 //   writes nothing but its draws.
 // - THE SKIN is a colour a texel (sRGB) and a MARK a texel: plain, GLOW (it lights itself: an
@@ -55,6 +56,7 @@
 // ge:keywords morph-warp dissolve materialize dematerialize spawn teleport fade-in fade-out
 // ge:keywords warp_vertex warp_field warp_cut pack_warp ash dust crumble burning-edge shimmer
 // ge:keywords pinch create_morph prepare_morph encode_morph pose_morph morph_texel lazy-skin
+// ge:keywords fold_normal unfold_normal octahedron octahedral-normal snorm16 pack_morph_vertex
 // ge:keywords pack_morph_atlas skin-slots set_morph_slot slot_texels worn-skin shadow blob-shadow
 // ge:skill render
 // ge:test tests/render_morph_test.cpp
@@ -220,6 +222,14 @@ bool pack_morph_atlas(std::span<const MorphModel> models, std::vector<AtlasRect>
 // The CPU twins. Frames `a` and `b` of `model` blended by `t`: positions and renormalised normals.
 void pose_morph(const MorphModel& model, uint32_t a, uint32_t b, float t,
                 std::vector<float>& positions, std::vector<float>& normals);
+// A unit normal folded onto the octahedron and kept as two snorm16 in one word (x in the low
+// half, as WGSL's pack2x16snorm lays them), and the word unfolded again (unit, within 1e-4 of the
+// normal it came from). The shader's unfold is morph.wgsl's `unfold_normal`.
+uint32_t fold_normal(const float n[3]);
+void unfold_normal(uint32_t word, float n[3]);
+// One vertex as the vertex buffer holds it: the position's float bits, then the folded normal.
+void pack_morph_vertex(const float position[3], const float normal[3], uint32_t out[4]);
+
 // Texel (x, y) of `skin` as drawn: linear rgb, and 1 in `glow` when it lights itself.
 void morph_texel(const MorphSkin& skin, const TintRamps& ramps, const uint32_t tint[2], uint32_t x,
                  uint32_t y, float rgb[3], float* glow);
@@ -250,7 +260,9 @@ struct Morph {
   uint32_t dropped = 0;  // past kMaxMorphDraws this frame
 };
 
-// Upload `models` and `ramps` (at least one row) once. False when the skins do not fit the atlas.
+// Upload `models` and `ramps` (at least one row) once. False when the skins do not fit the atlas,
+// or when the vertices or the triangles of every model together pass the device's largest storage
+// binding (`maxStorageBufferBindingSize`; said on the error channel): the models are not drawn.
 // `slot_count` slots are made for skins worn later (none: one unused).
 bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph,
                   const wgpu::BindGroupLayout& frame, std::span<const MorphModel> models,
