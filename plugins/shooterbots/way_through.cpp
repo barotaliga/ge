@@ -115,6 +115,8 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   w.seen.assign(g.nodes.size(), 0);
   w.node_door.assign(g.nodes.size(), -1);
   w.barred_was.clear();
+  w.held_shut_was.clear();
+  w.held_trap.clear();
   w.crossings.clear();
   w.walls.clear();
   w.closers.clear();
@@ -1083,6 +1085,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   const bool closed_now = way_closed_floors(w, nav, s);
   // The doors shut now that only something else opens.
   w.barred.clear();
+  w.held_shut.clear();
   for (size_t k = 0; k < w.locked.size(); k++) {
     if (locked_moved(w, s, k)) continue;
     // A key door with its key held opens to his touch; without it never, hopeful or not (e4m5's
@@ -1097,6 +1100,11 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     // A killing field is never hoped open (boss1's before its wall button: walked into, he died).
     const bool field = std::find(w.fields.begin(), w.fields.end(), w.locked[k]) != w.fields.end();
     if (!held && (t >= w.hopeful_until || keyed || field)) w.barred.push_back(w.locked[k]);
+    if (!held) w.held_shut.push_back(w.locked[k]);
+  }
+  if (w.held_shut != w.held_shut_was) {
+    w.held_trap = way_shut_trap(g, nav.core, w.held_shut);
+    w.held_shut_was = w.held_shut;
   }
   // A current a breakable still standing calms, and a lid over a way (`way_shot_currents`):
   // barred till it is shot.
@@ -1375,13 +1383,9 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       // One on no node he reaches (a ledge, behind bars) is shot from a reached node that sees it.
       if (n < 0 || !reach(n)) n = w.spots_on ? way_shot_spot(w, g, s, e, reach, t) : -1;
       if (n < 0) continue;
-      // One in a trap (a pool he cannot climb out of) waits, as a step there does, until he is in
-      // it himself.
-      const auto trap_at = [&](int32_t x) {
-        return x >= 0 && static_cast<size_t>(x) < nav.trap.size() &&
-               nav.trap[static_cast<size_t>(x)];
-      };
-      if (trap_at(n) && !trap_at(from)) continue;
+      // One in a trap (a pool he cannot climb out of, a pit whose door out is still shut) waits,
+      // as a step there does, until he is in it himself.
+      if (way_prey_trapped(nav.trap, w.held_trap, n, from)) continue;
       if (mate_has_prey(e)) {
         held_left = true;
         if (!w.mates_help || w.mates_prey[static_cast<size_t>(e)] > 1) continue;

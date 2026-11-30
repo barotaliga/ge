@@ -72,12 +72,13 @@ void add_save_global_command(ge::console::Console& con,
                              const std::vector<std::filesystem::path>& series);
 
 struct UserInfo {
-  int top = 0, bottom = 0;                                      // topcolor, bottomcolor
-  int rate = 2500;                                              // rate (the loaded game's)
-  std::string password;                                         // password: a closed server's
-  int msg = 1;                                                  // msg: the lowest print level
-  bool noaim = false;                                           // noaim: no aim help asked
-  bool speedjump = false;                                       // cl_speedjump
+  int top = 0, bottom = 0;  // topcolor, bottomcolor
+  int rate = 2500;          // rate (the loaded game's)
+  std::string password;     // password: a closed server's
+  std::string spectator;    // spectator: join to watch ("" or 0: play; 1 or a server's password)
+  int msg = 1;              // msg: the lowest print level
+  bool noaim = false;       // noaim: no aim help asked
+  bool speedjump = false;   // cl_speedjump
   float speedjump_view = 0.5f;                                  // cl_speedjump_view
   const shooters_edge::server::RulesCommon* sent_to = nullptr;  // null: send again
   std::string name;
@@ -89,7 +90,7 @@ struct UserInfo {
   std::string sent_fov = "-";
 };
 // `topcolor`, `bottomcolor`, `skin`, `model` and `cl_speedjump` over `info` (it must outlive
-// `con`), and the classic layer's `rate` and `password` and the `color` command.
+// `con`), and the classic layer's `rate`, `password` and `spectator` and the `color` command.
 void add_user_info_cvars(ge::console::Console& con, UserInfo& info);
 // The name and colours sent to the server playing when they changed or it is a new server; to
 // Quake II's rules the field of view too (`fov`), which they send back for the view.

@@ -1459,8 +1459,11 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     cfg.extra_info = r.extra_info;
     cfg.ruleset = cvar("ruleset", "default");  // the competition ruleset (qw_remote_rulesets.hpp)
     cfg.password = cvar("password", "");       // a closed server's password
-    cfg.spectator = cvar("spectator", "0") == "1";  // `set spectator 1`: join to watch
-    cfg.w_switch = cvar("w_switch", "");            // Quake's switch rules on a pickup
+    // `spectator 1` joins to watch; any other word but 0 is a spectators' password as well.
+    const std::string watch = cvar("spectator", "");
+    cfg.spectator = !watch.empty() && watch != "0";
+    cfg.spectator_password = cfg.spectator && watch != "1" ? watch : "";
+    cfg.w_switch = cvar("w_switch", "");  // Quake's switch rules on a pickup
     cfg.b_switch = cvar("b_switch", "");
     // cl_novweps 1: the visible weapons not asked for, so the server sends neither list nor index.
     if (cvar("cl_novweps", "0") != "0") cfg.ask[ExtFamily::z] &= ~kZVwep;

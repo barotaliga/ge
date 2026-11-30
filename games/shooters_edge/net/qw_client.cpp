@@ -72,7 +72,8 @@ std::string userinfo_of(const QwClientEnd& c) {
   if (!c.cfg.team.empty()) info_set(u, "team", c.cfg.team);
   if (!c.cfg.w_switch.empty()) info_set(u, "w_switch", c.cfg.w_switch);
   if (!c.cfg.b_switch.empty()) info_set(u, "b_switch", c.cfg.b_switch);
-  if (c.cfg.spectator) info_set(u, "spectator", "1");
+  if (c.cfg.spectator)
+    info_set(u, "spectator", c.cfg.spectator_password.empty() ? "1" : c.cfg.spectator_password);
   if (c.cfg.speedjump)
     info_set(u, "cl_speedjump", "1");  // a server that does not know it ignores it
   if (!c.cfg.password.empty()) info_set(u, "password", c.cfg.password);
