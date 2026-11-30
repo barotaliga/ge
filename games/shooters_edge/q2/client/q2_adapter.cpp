@@ -23,9 +23,9 @@
 #include <vector>
 
 #include "assets/pcx.hpp"
-#include "classicenhance/cached.hpp"
-#include "classicenhance/texture.hpp"
-#include "classicenhance/weapons.hpp"
+#include "classic/enhance/cached.hpp"
+#include "classic/enhance/palette.hpp"
+#include "classic/enhance/weapons.hpp"
 #include "shooters_edge/client/adapter_parts.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -110,11 +110,11 @@ ClassicPictures pictures(const GameAdapter&, const SearchPath& files, bool enhan
   const auto picture = [&](std::string_view name, ge::ui::Image img) {
     if (img.empty()) return img;
     ge::assets::Image big;
-    const uint32_t k = out.cache.empty() ? 0
-                                         : ge::classicenhance::cached_picture(
-                                               out.cache, "pics/" + std::string(name),
-                                               static_cast<uint32_t>(img.width),
-                                               static_cast<uint32_t>(img.height), &big);
+    const uint32_t k = out.cache.empty()
+                           ? 0
+                           : ge::classic::cached_picture(out.cache, "pics/" + std::string(name),
+                                                         static_cast<uint32_t>(img.width),
+                                                         static_cast<uint32_t>(img.height), &big);
     if (density == 0) density = k == 0 ? 1 : k;
     if (k > 0 && density % k == 0) {  // a copy at the set's density, or a whole step under it
       ge::ui::Image up;
@@ -158,7 +158,7 @@ const shooters_edge::menu::MenuTable& menu(const GameAdapter&) {
 
 // A palette of the files: Quake's (`gfx/palette.lmp`) or Quake II's (the one its
 // colour map picture carries); false when the files hold none.
-bool classic_palette(const SearchPath& files, ge::classicenhance::Palette& out) {
+bool classic_palette(const SearchPath& files, ge::classic::Palette& out) {
   std::vector<uint8_t> store;
   const std::span<const uint8_t> lmp = find_file(files, "gfx/palette.lmp", store);
   if (lmp.size() < out.rgb.size()) return false;
@@ -166,7 +166,7 @@ bool classic_palette(const SearchPath& files, ge::classicenhance::Palette& out) 
   return true;
 }
 
-bool own_palette(const SearchPath& files, ge::classicenhance::Palette& out) {
+bool own_palette(const SearchPath& files, ge::classic::Palette& out) {
   std::vector<uint8_t> store;
   const std::span<const uint8_t> bytes = find_file(files, "pics/colormap.pcx", store);
   ge::assets::IndexedImage img;
@@ -184,7 +184,7 @@ bool own_palette(const SearchPath& files, ge::classicenhance::Palette& out) {
 // palette, each index the nearest colour, since a brush model has no stand-in: a glowing index
 // (from `kFullbrightFirst`) the nearest glowing one, any other the nearest that does not glow.
 void own_colours(const SearchPath& files, const std::string& name, OpenedModel& out) {
-  ge::classicenhance::Palette classic;
+  ge::classic::Palette classic;
   if (!classic_palette(files, classic)) return;
   if (out.form == ModelForm::morph && name.ends_with(".mdl")) {
     out.skins.resize(out.morph.skins.size());
@@ -202,10 +202,10 @@ void own_colours(const SearchPath& files, const std::string& name, OpenedModel& 
       out.skins[k] = std::move(img);
     }
   }
-  ge::classicenhance::Palette own;
+  ge::classic::Palette own;
   if (out.form != ModelForm::brush || !own_palette(files, own)) return;
   std::array<uint8_t, 256> nearest{};
-  constexpr int kGlow = ge::classicenhance::kFullbrightFirst;
+  constexpr int kGlow = ge::classic::kFullbrightFirst;
   for (int c = 0; c < 256; c++) {
     int best = 0, best_d = 1 << 30;
     for (int o = c < kGlow ? 0 : kGlow; o < (c < kGlow ? kGlow : 256); o++) {
@@ -261,7 +261,7 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
                   std::vector<ge::viewmodel::HeldModel>& out, std::string& why) {
   out.clear();
   why.clear();
-  ge::classicenhance::Palette palette, classic;
+  ge::classic::Palette palette, classic;
   if (!own_palette(files, palette)) {
     why = "no pics/colormap.pcx in the game's files to colour the held weapons' skins";
     return false;
@@ -305,7 +305,7 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
     found++;
     const bool first_family = name.ends_with(".mdl");
     ge::viewmodel::HeldModel h =
-        ge::classicenhance::held_from_morph(m.morph, first_family ? classic : palette, 0);
+        ge::classic::held_from_morph(m.morph, first_family ? classic : palette, 0);
     if (!m.skins.empty() && m.skins[0].width > 0) h.skin.image = std::move(m.skins[0]);
     h.skin.glow.clear();
     out.push_back(std::move(h));

@@ -48,7 +48,7 @@ renderer (its tool picks it when there is no display). Our side needs `make buil
 
 1. **Write the scenario** (`scenarios/<name>.env`, sourced by bash): `GAME` (`q1` or `q2`), `MAP`,
    `SKILL`, `TIMES` (game seconds after the level's first frame, `,` between), `FILTER` (a class
-   name's start; `monster_`), and optionally `POS` and `ANGLES` (the eye's place: the player's
+   name's start; `monster_`), `MOD` (a mission pack's folder: `hipnotic`, `rogue`), and optionally `POS` and `ANGLES` (the eye's place: the player's
    origin and pitch yaw roll), `CMDS=( "<console line>" ...)` for the original and `CVARS` for ours.
 2. **Run it**: `.agents/skills/classic-compare/scripts/compare.sh
    .agents/skills/classic-compare/scenarios/<name>.env --packs=/mnt/project-files/paks/quake1`

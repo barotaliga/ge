@@ -28,8 +28,8 @@
 #include "assets/pcx.hpp"
 #include "assets/tga.hpp"
 #include "brush/read.hpp"
-#include "classicenhance/cached.hpp"
-#include "classicenhance/weapons.hpp"
+#include "classic/enhance/cached.hpp"
+#include "classic/enhance/weapons.hpp"
 #include "core/output.hpp"
 #include "morph/read.hpp"
 #include "morph/skeletal.hpp"
@@ -78,7 +78,7 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
   why.clear();
   std::vector<uint8_t> store;
   const std::span<const uint8_t> lmp = find_file(files, "gfx/palette.lmp", store);
-  ge::classicenhance::Palette palette;
+  ge::classic::Palette palette;
   if (lmp.size() < palette.rgb.size()) {
     why = "no gfx/palette.lmp in the game's files to colour the held weapons' skins";
     return false;
@@ -92,7 +92,7 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
     // A view model of Quake II's (classic remix's `cr_items q2`): Quake II's weapon whole, every
     // frame kept, drawn on the frame its hand is on (the rules' `weaponframe`, client/held.cpp).
     const bool whole = pf::held_frames(name) != nullptr;
-    h = ge::classicenhance::held_from_morph(m.morph, palette, 0);
+    h = ge::classic::held_from_morph(m.morph, palette, 0);
     if (!m.skins.empty() && m.skins[0].width > 0) {  // a picture beside it, alpha and all
       h.skin.image = std::move(m.skins[0]);
       h.skin.glow.clear();
@@ -102,9 +102,9 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
     // from the barrel its frame shows firing; the others play them through on each shot, or, for
     // firing frames that are several takes (the axe's two swings), one take a shot: each its own
     // `fire` clip, which the hand picks between.
-    const ge::classicenhance::ClassicFire* fire = ge::classicenhance::classic_fire_of(name);
+    const ge::classic::ClassicFire* fire = ge::classic::classic_fire_of(name);
     // The lightning gun's flash is an arc across its prongs: its ends, for the enhanced arc.
-    if (fire != nullptr && fire->arc) ge::classicenhance::find_arc(h);
+    if (fire != nullptr && fire->arc) ge::classic::find_arc(h);
     const int firing = int(h.frames.size()) - 1;
     const int takes =
         fire != nullptr && fire->takes > 1 && firing % fire->takes == 0 ? fire->takes : 1;
@@ -116,15 +116,15 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
       h.clips.push_back({.name = "fire",
                          .first = own->fire_first,
                          .count = own->fire_last - own->fire_first + 1,
-                         .fps = 1.0 / ge::classicenhance::kFrameSeconds});
+                         .fps = 1.0 / ge::classic::kFrameSeconds});
     }
     for (int k = 0; k < takes && firing > 0 && !whole; ++k)
       h.clips.push_back(
           {.name = "fire",
            .first = 1 + k * (firing / takes),
            .count = firing / takes,
-           .fps = 1.0 / ge::classicenhance::kFrameSeconds,
-           .frame_a_shot = fire != nullptr && fire->refire_s <= ge::classicenhance::kFrameSeconds});
+           .fps = 1.0 / ge::classic::kFrameSeconds,
+           .frame_a_shot = fire != nullptr && fire->refire_s <= ge::classic::kFrameSeconds});
     return true;
   };
   int found = 0;
@@ -194,8 +194,8 @@ ClassicPictures pictures(const GameAdapter&, const SearchPath& files, bool enhan
     }
     if (dir.empty()) return uint32_t{0};
     ge::assets::Image big;
-    const uint32_t k = ge::classicenhance::cached_picture(dir, name, static_cast<uint32_t>(w),
-                                                          static_cast<uint32_t>(h), &big);
+    const uint32_t k = ge::classic::cached_picture(dir, name, static_cast<uint32_t>(w),
+                                                   static_cast<uint32_t>(h), &big);
     if (k == 0) return k;
     img->width = big.width;
     img->height = big.height;

@@ -30,7 +30,7 @@
 #include <string>
 #include <vector>
 
-#include "classicenhance/cache.hpp"
+#include "classic/enhance/cache.hpp"
 #include "classicenhance/labs/enhance_map.hpp"
 #include "classicenhance/labs/fixtures.hpp"
 #include "classicenhance/pipeline.hpp"
@@ -55,7 +55,7 @@ struct Tex {
 Picture pic(const ge::assets::Image& img) { return {img.width, img.height, img.rgba}; }
 
 // Catmull-Rom in linear light, wrapping, `scale` times larger.
-Picture cubic(const Tex& t, const ce::Palette& p, int scale) {
+Picture cubic(const Tex& t, const ge::classic::Palette& p, int scale) {
   const int ow = t.w * scale, oh = t.h * scale;
   Picture out{ow, oh, std::vector<uint8_t>(size_t(ow) * size_t(oh) * 4, 255)};
   auto w = [](double x) {
@@ -88,8 +88,8 @@ Picture cubic(const Tex& t, const ce::Palette& p, int scale) {
   return out;
 }
 
-Picture nearest(const Tex& t, const ce::Palette& p, int scale) {
-  const auto img = ce::to_rgba(t.indexed, t.w, t.h, p);
+Picture nearest(const Tex& t, const ge::classic::Palette& p, int scale) {
+  const auto img = ge::classic::to_rgba(t.indexed, t.w, t.h, p);
   return ge::lab::resized({img.width, img.height, img.rgba}, t.w * scale, t.h * scale);
 }
 
@@ -114,7 +114,7 @@ Picture lit(const ce::Enhanced& e) {
 
 // The texture at a quarter of its size, each texel the palette colour nearest the mean of the
 // 4 × 4 it covers (in linear light): the picture the enhancer gets back to full size from.
-Tex quarter(const Tex& t, const ce::Palette& p) {
+Tex quarter(const Tex& t, const ge::classic::Palette& p) {
   Tex q{t.name, t.w / 4, t.h / 4, {}};
   q.indexed.resize(size_t(q.w) * size_t(q.h));
   for (int y = 0; y < q.h; y++) {
@@ -135,7 +135,7 @@ Tex quarter(const Tex& t, const ce::Palette& p) {
   return q;
 }
 
-double psnr(const Picture& a, const Tex& t, const ce::Palette& p) {
+double psnr(const Picture& a, const Tex& t, const ge::classic::Palette& p) {
   double se = 0;
   for (size_t i = 0; i < size_t(t.w) * size_t(t.h); i++) {
     const uint8_t k = t.indexed[i];
@@ -157,7 +157,7 @@ std::string f2(double v) {
 void run(ge::lab::Lab& lab) {
   const int scale = std::clamp(int(lab.arg_num("scale")), 1, 8);
   const std::string path = lab.arg("source");
-  ce::Palette palette;
+  ge::classic::Palette palette;
   std::vector<Tex> textures;
   if (path.empty()) {
     palette = ce::labs::fixture_palette();
@@ -247,7 +247,7 @@ void run(ge::lab::Lab& lab) {
       ge::lab::draw_text(sheet, x + 2, 3, cols[i].first, {230, 230, 230});
       ge::lab::blit(sheet, cols[i].second, x, label);
     }
-    const std::string id = ce::safe_name(t.name);
+    const std::string id = ge::classic::safe_name(t.name);
     lab.shot(
         {id,
          t.name + " ENHANCED " + std::to_string(scale) + "X",

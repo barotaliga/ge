@@ -18,8 +18,8 @@
 // ge:summary Spent cases: their kinds, bounce, palette-coloured model and landing sounds
 // ge:keywords classicenhance shells spent-case casing shotgun-shell brass eject r_shells
 // ge:keywords casing_model casing_sound casing_shapes landing-sound tink
-// ge:skill classicenhance
-// ge:test tests/classicenhance_shells_test.cpp
+// ge:skill classic classicenhance
+// ge:test tests/classic_enhance_shells_test.cpp
 #pragma once
 
 #include <cstdint>
@@ -32,7 +32,7 @@
 #include "detail/surfaces.hpp"
 #include "morph/model.hpp"
 
-namespace ge::classicenhance {
+namespace ge::classic {
 
 enum class Casing : uint8_t { hull, brass, heavy };
 inline constexpr int kCasings = 3;
@@ -62,4 +62,4 @@ audio::Pcm casing_sound(Casing c, detail::SurfaceClass on, int variant);
 std::string casing_sound_name(Casing c, detail::SurfaceClass on, int variant);
 bool parse_casing_sound(std::string_view name, Casing* c, detail::SurfaceClass* on, int* variant);
 
-}  // namespace ge::classicenhance
+}  // namespace ge::classic

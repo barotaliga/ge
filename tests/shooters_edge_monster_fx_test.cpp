@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classicenhance/replace.hpp"
+#include "classic/enhance/replace.hpp"
 #include "shooters_edge/app/monster_fx.hpp"
 
 namespace {
@@ -31,7 +31,7 @@ constexpr fx::MonsterShot kModern[] = {fx::MonsterShot::acid,      fx::MonsterSh
 
 TEST(the_packs_shot_models_and_the_tracer_bits_name_the_kinds) {
   const auto kind = [](const char* path) {
-    const ge::classicenhance::Replacement* r = ge::classicenhance::replacement_of(path);
+    const ge::classic::Replacement* r = ge::classic::replacement_of(path);
     return r == nullptr ? fx::MonsterShot::none : fx::monster_shot_of(r->effect);
   };
   CHECK(kind("progs/w_spike.mdl") == fx::MonsterShot::acid);

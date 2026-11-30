@@ -18,8 +18,6 @@
 #include "classicenhance/texture.hpp"
 #include "vfs/pak.hpp"
 
-namespace ce = ge::classicenhance;
-
 TEST(the_first_row_is_the_default_and_found_by_id) {
   const ge::classic::content::Profile& p = ge::classic::content::q1_profile();
   CHECK(&p == &ge::classic::content::kProfiles[0]);
@@ -80,14 +78,14 @@ TEST(the_palette_comes_from_the_profiles_path) {
   CHECK_MSG(ge::vfs::write_pak({{std::string(p.palette), rgb}}, &bytes, &error), error);
   ge::vfs::Pak pak;
   CHECK_MSG(ge::vfs::read_pak(bytes, &pak, &error), error);
-  ce::Palette palette;
-  CHECK_MSG(ge::classicenhance::read_palette(p, pak, bytes, &palette, &error), error);
+  ge::classic::Palette palette;
+  CHECK_MSG(ge::classic::read_palette(p, pak, bytes, &palette, &error), error);
   CHECK(palette.rgb[3] == 21 && palette.rgb[767] == rgb[767]);
 
   std::vector<uint8_t> none;
   CHECK_MSG(ge::vfs::write_pak({{"gfx/other.lmp", rgb}}, &none, &error), error);
   CHECK_MSG(ge::vfs::read_pak(none, &pak, &error), error);
-  CHECK(!ge::classicenhance::read_palette(p, pak, none, &palette, &error));
+  CHECK(!ge::classic::read_palette(p, pak, none, &palette, &error));
   CHECK(error.find(std::string(p.palette)) != std::string::npos);
   CHECK(error.find(std::string(p.id)) != std::string::npos);
 }
@@ -112,8 +110,8 @@ TEST(q2_s_palette_is_the_one_at_the_end_of_its_pcx_picture) {
   CHECK_MSG(ge::vfs::write_pak({{std::string(q->palette), pcx}}, &bytes, &error), error);
   ge::vfs::Pak pak;
   CHECK_MSG(ge::vfs::read_pak(bytes, &pak, &error), error);
-  ce::Palette palette;
-  CHECK_MSG(ge::classicenhance::read_palette(*q, pak, bytes, &palette, &error), error);
+  ge::classic::Palette palette;
+  CHECK_MSG(ge::classic::read_palette(*q, pak, bytes, &palette, &error), error);
   CHECK(palette.rgb[2] == 10);
 }
 

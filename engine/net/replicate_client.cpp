@@ -699,26 +699,43 @@ void replicate_client_input(ReplicateClient& c, const uint8_t* input, int press)
           ? std::max(1, (c.config.tick_hz + c.config.cmd_rate - 1) / c.config.cmd_rate)
           : 1;
   if (c.unsent < every) return;
-  const auto room = static_cast<uint32_t>(
-      std::min<size_t>(255, (kMaxMessage - kInputHeader) / (n + kInputTiming)));
+  const auto room = static_cast<uint32_t>(std::min<size_t>(
+      255,
+      (kMaxMessage - kInputHeader - n - kInputTiming) / (input_change_most(n) + kInputTiming) + 1));
   const auto want = static_cast<uint32_t>(std::max(1, c.config.redundancy) + c.unsent - 1);
   const uint32_t count = std::min({c.seq, want, room, kInputRing});
   c.unsent = 0;
   uint8_t out[kMaxMessage];
   Writer w = make_writer(out, sizeof out);
   write_u8(w, kInput);
-  write_u32(w, c.has_snapshot ? c.newest : 0);
-  write_u32(w, replicate_client_render_tick(c));
-  write_u32(w, c.config.rate);
-  write_u16(w, static_cast<uint16_t>(std::clamp(c.config.update_rate, 0, 65535)));
-  write_u32(w, c.seq);
+  write_varint(w, c.has_snapshot ? c.newest : 0);
+  write_varint(w, replicate_client_render_tick(c));
+  write_varint(w, c.config.rate);
+  write_varint(w, static_cast<uint64_t>(std::clamp(c.config.update_rate, 0, 65535)));
+  write_varint(w, c.seq);
   write_u8(w, static_cast<uint8_t>(count));
-  // Each input with how far behind the message's view it was drawn (x256, saturated).
+  // The oldest input whole, each after it as a change against the one before; each with how far
+  // behind the message's view it was drawn (x256, saturated), the oldest's whole and the rest's
+  // as the difference from the one before.
   const uint32_t view = replicate_client_render_tick(c);
+  const uint8_t* before = nullptr;
+  int64_t back_before = 0;
   for (uint32_t s = c.seq - count + 1; s <= c.seq; s++) {
-    write_bytes(w, &c.history[(s % kInputRing) * n], n);
+    const uint8_t* each = &c.history[(s % kInputRing) * n];
+    if (before) {
+      write_input_change(w, before, each, n);
+    } else {
+      write_bytes(w, each, n);
+    }
     const uint32_t at = c.views[s % kInputRing];
-    write_u16(w, static_cast<uint16_t>(std::min<uint32_t>(at <= view ? view - at : 0, 65535)));
+    const int64_t back = std::min<uint32_t>(at <= view ? view - at : 0, 65535);
+    if (before) {
+      write_varint(w, zigzag(back - back_before));
+    } else {
+      write_varint(w, static_cast<uint64_t>(back));
+    }
+    before = each;
+    back_before = back;
   }
   if (!w.overflow) node_send(*c.node, c.server, c.config.input_channel, out, w.size);
 }

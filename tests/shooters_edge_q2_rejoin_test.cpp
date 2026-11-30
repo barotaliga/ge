@@ -14,6 +14,7 @@
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge_q2_rig.hpp"
 
 namespace {
@@ -39,13 +40,14 @@ TEST(joining_again_from_the_same_window_is_not_ended_by_the_last_join) {
   gn::Transport t1;
   gn::open_sim_transport(t1, r->net, gn::sim_address(9, 27902));
   cn::Remote first;
-  first.q2_game = [] { return true; };
+  first.game = [] { return cn::net_module("q2"); };
   first.read_file = read;
   cn::ClientConfig cfg;
   cfg.name = "eve";
   cn::remote_start(first, t1, gn::sim_address(0, cn::kPortQ2), cfg);
   steps(first, 150);
-  CHECK_MSG(first.q2->stage == cn::ClientStage::active, first.q2->refused);
+  CHECK_MSG(cn::q2_remote(first).end->stage == cn::ClientStage::active,
+            cn::q2_remote(first).end->refused);
   cn::remote_disconnect(first);
   gn::Transport t2;
   gn::open_sim_transport(t2, r->net, gn::sim_address(9, 27903));
@@ -53,8 +55,9 @@ TEST(joining_again_from_the_same_window_is_not_ended_by_the_last_join) {
   cfg.spectator = true;       // as a watcher this time
   cn::remote_start(again, t2, gn::sim_address(0, cn::kPortQ2), cfg);
   steps(again, 300);
-  CHECK_MSG(again.q2 != nullptr && again.q2->stage == cn::ClientStage::active,
-            again.q2 ? again.q2->refused : "gone");
+  CHECK_MSG(cn::q2_remote(again).end != nullptr &&
+                cn::q2_remote(again).end->stage == cn::ClientStage::active,
+            cn::q2_remote(again).end ? cn::q2_remote(again).end->refused : "gone");
   cn::remote_disconnect(again);
 }
 

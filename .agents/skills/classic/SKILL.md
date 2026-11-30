@@ -10,7 +10,7 @@ module: everything a classic game needs that a shooter of our own would not. Dep
 one way: `classic` uses `shooter`, `brush`, `morph` and `progs`; `shooter` never includes
 `classic`, and `classicenhance` sits OVER `classic` (it reads the content row and the switches),
 so `classic` never includes `classicenhance`: a game links classic enhance only for the cache it
-bakes and reads (`classicenhance/cached.hpp`'s `content_cache`). Shooter's Edge links all three;
+bakes and reads (`classic/enhance/cached.hpp`'s `content_cache`). Shooter's Edge links all three;
 a new pure game links only `shooter`.
 
 ## What lives here

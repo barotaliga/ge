@@ -124,7 +124,7 @@ struct FxSwitches {
   // r_blood_amount: how much a body bleeds, 1 as drawn (0: none).
   double blood_amount = 1;
   // r_respawns: an item about to come back drawn as a blue hologram filling in to solid
-  // (classicenhance/hologram.hpp); off, it appears at once.
+  // (classic/enhance/hologram.hpp); off, it appears at once.
   bool respawns = false;
   // r_shells: the guns throw out their spent cases (shells.hpp); off, none.
   bool shells = false;
@@ -142,7 +142,7 @@ struct FxSwitches {
 };
 // The switches `picture` asks for: each classic-enhance switch, in the modern look only.
 // The explosion is the engine's where classic-enhance's replacement table names `explosion` for the
-// pack's explosion sprite (classicenhance/replace.hpp), so the table, not this code, says so.
+// pack's explosion sprite (classic/enhance/replace.hpp), so the table, not this code, says so.
 FxSwitches fx_switches(const look::Picture& picture);
 
 // An arc gun's beam the program keeps sending: its shot, the beam's owner and when it last came.
@@ -745,7 +745,7 @@ struct HeldFire {
 
 // Each built weapon's fire from its row (view/weapons.hpp) at kBuiltScale; or, when `at_eye`
 // names a classic game's own held weapons (its files, in the weapons' order), each one's fire from
-// the classic table (classicenhance/weapons.hpp's `classic_fire_of`) at its true size. False with
+// the classic table (classic/enhance/weapons.hpp's `classic_fire_of`) at its true size. False with
 // `error` naming the row when a row's knobs do not read.
 bool load_held_fire(HeldFire& f, std::string* error, std::span<const std::string_view> at_eye = {});
 

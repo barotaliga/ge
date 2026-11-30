@@ -2,9 +2,9 @@
 //
 // ge:summary The local cache's root, records and whole-file writes
 // ge:keywords cache root records write rename temporary safe-name
-// ge:skill classicenhance
+// ge:skill classic classicenhance
 // ge:test tests/classicenhance_pipeline_test.cpp
-#include "classicenhance/cache.hpp"
+#include "classic/enhance/cache.hpp"
 
 #include <cstdlib>
 #include <fstream>
@@ -12,7 +12,7 @@
 
 #include "assets/sha256.hpp"
 
-namespace ge::classicenhance {
+namespace ge::classic {
 
 namespace fs = std::filesystem;
 
@@ -130,4 +130,4 @@ std::string safe_name(const std::string& name) {
   return out.empty() ? "_" : out;
 }
 
-}  // namespace ge::classicenhance
+}  // namespace ge::classic

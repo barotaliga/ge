@@ -68,6 +68,7 @@ TEST(a_recipe_drives_the_menu_only_in_a_window_started_for_recipes) {
   CHECK(!w.con.problems().empty());
 }
 
+#if SE_CLASSIC_ENHANCE  // classic enhance's settings and pages exist only when it is built in
 TEST(a_recipe_reads_and_presses_classic_enhances_own_rows) {
   World w;
   sm::GameMenu g;
@@ -88,6 +89,7 @@ TEST(a_recipe_reads_and_presses_classic_enhances_own_rows) {
   CHECK(!g.in_enhance());
   CHECK(g.main().top().id == "enhanced");
 }
+#endif
 
 // CUSTOMIZE CONTROLS rebound by a recipe: `menu_select` presses a row, which waits for a key, and
 // `menu_bind` gives it one the next frame, as a key pressed in the window would; escape leaves

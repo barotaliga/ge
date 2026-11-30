@@ -117,13 +117,13 @@ void enhance_cell(const assets::Image& img, int x0, int y0, int cw, int ch, std:
 
 }  // namespace
 
-bool pack_pictures(std::span<const uint8_t> pack_bytes, Palette* palette,
+bool pack_pictures(std::span<const uint8_t> pack_bytes, classic::Palette* palette,
                    std::vector<PackPicture>* out, std::string* error,
                    const classic::content::Profile& profile) {
   out->clear();
   vfs::Pak pak;
   if (!vfs::read_pak(pack_bytes, &pak, error)) return false;
-  if (!read_palette(profile, pak, pack_bytes, palette, error)) return false;
+  if (!classic::read_palette(profile, pak, pack_bytes, palette, error)) return false;
   const std::string wad_name(profile.wad);
   const vfs::PakEntry* wad_entry = wad_name.empty() ? nullptr : vfs::pak_find(pak, wad_name);
   if (!wad_name.empty() && wad_entry == nullptr) {
@@ -183,7 +183,7 @@ bool pack_pictures(std::span<const uint8_t> pack_bytes, Palette* palette,
   return true;
 }
 
-assets::Image picture_rgba(const vfs::IndexedPicture& picture, const Palette& palette,
+assets::Image picture_rgba(const vfs::IndexedPicture& picture, const classic::Palette& palette,
                            int transparent) {
   assets::Image img;
   img.width = picture.width;
@@ -197,7 +197,7 @@ assets::Image picture_rgba(const vfs::IndexedPicture& picture, const Palette& pa
   return img;
 }
 
-assets::Image enhance_picture(const PackPicture& p, const Palette& palette,
+assets::Image enhance_picture(const PackPicture& p, const classic::Palette& palette,
                               const EnhanceOptions& o) {
   const int scale = std::clamp(o.scale, 1, 8);
   const assets::Image img = picture_rgba(p.picture, palette, p.transparent);

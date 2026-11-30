@@ -106,7 +106,7 @@ void run(ge::lab::Lab& lab) {
   }
 
   // The fixture pack, verified as a known pack so the pipeline takes it; or the player's own.
-  const ce::Palette palette = ce::labs::fixture_palette();
+  const ge::classic::Palette palette = ce::labs::fixture_palette();
   ce::Source src;
   std::string error;
   // The source keeps a pointer to its known entry, so the entry lives as long as the source.

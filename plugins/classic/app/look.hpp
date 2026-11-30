@@ -123,7 +123,8 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // player's.
   ge::classic::Switches ce;
   // r_enhance: classic enhance as a whole, 0 the pack as it is whatever each classic-enhance switch
-  // says.
+  // says. Classic enhance registers it with the switches (classicenhance/app/look_cvars.hpp); a
+  // build without it sets it 0, so every switch reads off.
   bool enhance = true;
   bool enhance_applied = true;  // r_enhance as `apply_enhance` last applied it
   // r_shadows_live_quality, r_water_quality, r_skies_quality: low, medium or high, each its
@@ -297,11 +298,15 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
 // r_farland, r_farland_warm, r_skyname, r_skyfog, r_drawflat, r_drawflat_wall, r_drawflat_floor,
 // r_fastsky, r_fastsky_color, r_lightmap, r_fullbright, r_dynamic, r_rocketlight, r_explosionlight,
 // r_powerupglow, r_waterwarp, r_fullbrightskins, r_lerpmodels, r_lerpmove, r_arrival, cl_fakeshaft,
-// cl_gibfilter, cl_deadbodyfilter, r_bubbles_share, r_water_specks, every
-// classic-enhance switch, the three <switch>_quality levels, r_wateralpha and its kin, noskins,
-// baseskin and the weather's cvars over `picture` (it must outlive `con`), and the `fog` and
-// `allskins` commands. Each cvar's default is the value `picture` holds now (a game's own; above).
+// cl_gibfilter, cl_deadbodyfilter, r_bubbles_share, r_water_specks, r_wateralpha and its kin,
+// noskins, baseskin and the weather's cvars over `picture` (it must outlive `con`), and the `fog`
+// and `allskins` commands. Each cvar's default is the value `picture` holds now (a game's own;
+// above).
 void add_cvars(ge::console::Console& con, Picture& picture);
+// Binds `spec` over `field`, its default the value `field` holds now: for a plugin that adds its
+// own settings over the Picture (classic enhance's switches, classicenhance/app/look_cvars.hpp).
+void bind_setting(ge::console::Cvars& cv, const ge::console::CvarSpec& spec, bool* field);
+void bind_setting(ge::console::Cvars& cv, const ge::console::CvarSpec& spec, std::string* field);
 // CE_ENABLED, once a frame: off, every classic-enhance switch in `picture.ce` reads off; turned on
 // again, each reads its cvar in `cvars` again (what the player set meanwhile too). The switches'
 // cvars themselves never change, so a saved config keeps every switch as the player set it.

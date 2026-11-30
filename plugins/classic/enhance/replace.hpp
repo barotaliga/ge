@@ -19,13 +19,13 @@
 // ge:summary The pack's effects the engine replaces with its own: file, effect id, why
 // ge:keywords replace effect explosion flare bubbles fire torch flame sprite model glow
 // ge:keywords missile monster-shot acid laser lava-ball monster-gun muzzle
-// ge:skill classicenhance
+// ge:skill classic classicenhance
 // ge:test tests/classicenhance_pipeline_test.cpp
 #pragma once
 
 #include <string_view>
 
-namespace ge::classicenhance {
+namespace ge::classic {
 
 struct Replacement {
   std::string_view path;    // the pack file, as the pack names it
@@ -83,4 +83,4 @@ inline const Replacement* replacement_of(std::string_view path) {
   return nullptr;
 }
 
-}  // namespace ge::classicenhance
+}  // namespace ge::classic

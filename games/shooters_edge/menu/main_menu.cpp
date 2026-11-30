@@ -1427,13 +1427,26 @@ std::string host_value(const Host& host, std::string_view name) {
   return {};
 }
 
+namespace {
+
+// Classic enhance's pages (CLASSIC ENHANCED and its subjects), the OPTIONS row that opens them and
+// the VIDEO page's QUALITY (r_quality sets its switches): left out of a build without it.
+bool enhance_page(std::string_view page) { return page == "enhanced" || page.starts_with("ce_"); }
+bool enhance_entry(const Entry& e) {
+  return enhance_page(e.page) || enhance_page(e.opens) || e.needs == "r_quality";
+}
+
+}  // namespace
+
 ge::ui::Menu build_menu(const MenuTable& table) {
   ge::ui::Menu m;
   for (const PageTitle& p : table.pages) {
     const std::string_view id = p.id;
+    if (!SE_CLASSIC_ENHANCE && enhance_page(id)) continue;
     ge::ui::Page& page = m.add_page(std::string(id), std::string(p.title));
     for (const Entry& e : table.entries) {
       if (e.page != id) continue;
+      if (!SE_CLASSIC_ENHANCE && enhance_entry(e)) continue;
       ge::ui::Item it{.id = std::string(e.id), .text = std::string(e.text), .kind = e.kind};
       it.hint = std::string(e.hint);
       it.opens = std::string(e.opens);

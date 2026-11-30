@@ -668,7 +668,7 @@ bool ServersPage::open(std::string* why) {
       web_lists_.push_back({.url = std::string(w), .record = record, .fetch = {}, .over = true});
       continue;
     }
-    resolve(m, 27000, config_.masters);
+    resolve(m, master_port_, config_.masters);
   }
   if (query_.protocol != 0 && hub)
     for (const std::string& m : split_words(hub_masters_))
@@ -1278,7 +1278,7 @@ void ServersPage::connect_by_route(ge::console::Console& c, const std::string& a
                                    bool observe) {
   gn::Address to;
   std::string text = address;
-  if (text.find(':') == std::string::npos) text += ":27500";
+  if (text.find(':') == std::string::npos) text += ":" + std::to_string(lan_first_);
   int index = -1;
   const bool parsed = gn::parse_address(text, to);
   for (size_t i = 0; i < list_.entries.size(); i++)

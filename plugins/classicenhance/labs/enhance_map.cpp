@@ -15,7 +15,7 @@
 #include "brush/labs/textured_view.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
-#include "classicenhance/cached.hpp"
+#include "classic/enhance/cached.hpp"
 #include "classicenhance/labs/fixtures.hpp"
 #include "classicenhance/source.hpp"
 #include "lab/raster.hpp"
@@ -88,7 +88,7 @@ bool map_views(lab::Lab& lab, const std::string& source, const std::string& maps
 
   if (source.empty()) {
     // The brush plugin's fixture map in the lab's painted textures, enhanced here.
-    const Palette pal = fixture_palette();
+    const classic::Palette pal = fixture_palette();
     palette.assign(pal.rgb.begin(), pal.rgb.end());
     std::vector<FixtureTexture> painted = fixture_textures(pal);
     // Walls and floors only: the painted water is a liquid's, which keeps the pack's picture.
@@ -120,7 +120,7 @@ bool map_views(lab::Lab& lab, const std::string& source, const std::string& maps
     }
     std::vector<std::span<const uint8_t>> packs = {src.pack};
     for (const LaterPack& p : src.later) packs.push_back(p.bytes);
-    const std::filesystem::path dir = find_cache(packs, cache_root);
+    const std::filesystem::path dir = classic::find_cache(packs, cache_root);
     if (dir.empty()) {
       lab.fail("enhance: no enhanced cache of these packs under " +
                    (cache_root.empty() ? std::string("the default cache root") : cache_root),
@@ -159,7 +159,7 @@ bool map_views(lab::Lab& lab, const std::string& source, const std::string& maps
         const br::Texture& t = l.map.textures[k];
         if (!replaceable(t)) continue;
         std::vector<uint8_t> rgba;
-        if (!cached_texture(dir, t.name, t.width, t.height, &rgba)) continue;
+        if (!classic::cached_texture(dir, t.name, t.width, t.height, &rgba)) continue;
         // The cache's multiple of the pack's size: 1, 2, 4 or 8.
         const size_t area = rgba.size() / 4 / (size_t(t.width) * size_t(t.height));
         uint32_t m = 1;

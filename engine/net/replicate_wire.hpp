@@ -14,10 +14,14 @@
 //   snapshot with inputs  kind 3: a snapshot (as kind 1), then a TRAILER: for each other player
 //             near the client's entity (THE PREDICTED WORLD), id u16 and the last input the server
 //             applied for it (input_size), then the trailer's byte count u16, last
-//   input     kind 2, acked snapshot u32 (0: none), view tick x256 u32, rate u32 (bytes a
-//             second, 0: no cap), update rate u16 (snapshots a second, 0: the server's), newest
-//             input u32, count u8, then the last `count` inputs, oldest first, input_size each
-//             and how far behind the view tick it was drawn when made (x256 u16, saturated)
+//   input     kind 2, then as varints: acked snapshot (0: none), view tick x256, rate (bytes a
+//             second, 0: no cap), update rate (snapshots a second, 0: the server's), newest
+//             input; count u8, then the last `count` inputs, oldest first. The oldest is whole
+//             (input_size bytes); each after it is a CHANGE against the one before: a mask of
+//             the bytes that differ (a bit a byte, ceil(input_size / 8) bytes), then those bytes,
+//             so a held stick costs the mask alone. After each input, how far behind the view
+//             tick it was drawn when made (x256, saturated at 65535): a varint for the oldest, a
+//             zigzag varint of the difference from the one before for the rest
 //   event     kind 4 (reliable, server to the client that caused it), event kind u8, the input
 //             that caused it u32, payload size u8, then the payload (at most kMaxEventPayload)
 //
@@ -32,16 +36,21 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "net/wire.hpp"
+
 namespace ge::net::replicate_wire {
 
+constexpr size_t kMaxInputBytes = 32;  // replicate.hpp's kMaxInputSize, which a test holds equal
 constexpr uint8_t kSnapshot = 1, kInput = 2, kSnapshotInputs = 3, kEvent = 4;
 constexpr uint8_t kUpdate = 0, kNew = 1, kGone = 2, kEnd = 3;
 constexpr uint8_t kHasOwn = 1, kHasSlack = 2;      // a snapshot's flags
 constexpr size_t kSnapshotHeader = 1 + 4 + 1 + 1;  // the least: kind, tick, back, flags
 constexpr size_t kSnapshotHeaderMax = kSnapshotHeader + 2 + 4 + 1;
 constexpr uint32_t kMaxBack = 255;  // the oldest baseline a snapshot names, in ticks
-constexpr size_t kInputHeader = 1 + 4 + 4 + 4 + 2 + 4 + 1;
-constexpr size_t kInputTiming = 2;     // after each input: how far behind the view it was drawn
+constexpr size_t kInputHeader = 1 + 5 + 5 + 5 + 3 + 5 + 1;  // the most: kind, varints, count
+constexpr size_t kInputTiming = 3;  // the most after each input: how far behind the view, a varint
+// The most one input takes after the oldest: its mask and every byte changed.
+constexpr size_t input_change_most(size_t n) { return (n + 7) / 8 + n; }
 constexpr size_t kSnapshotFloor = 64;  // the least a rate leaves a snapshot
 
 // Bits written least significant first into a caller's buffer; a write past its end sets
@@ -91,6 +100,36 @@ inline uint32_t get_bits(BitReader& r, int n) {
   }
   r.bits += static_cast<size_t>(n);
   return v;
+}
+
+// An input as a change against `before` (input_size `n`): the mask, then the bytes that differ.
+inline void write_input_change(Writer& w, const uint8_t* before, const uint8_t* input, size_t n) {
+  for (size_t at = 0; at < n; at += 8) {
+    uint8_t mask = 0;
+    for (size_t k = 0; k < 8 && at + k < n; k++) {
+      if (input[at + k] != before[at + k]) mask = static_cast<uint8_t>(mask | (1u << k));
+    }
+    write_u8(w, mask);
+  }
+  for (size_t k = 0; k < n; k++) {
+    if (input[k] != before[k]) write_u8(w, input[k]);
+  }
+}
+// The input a change against `before` names, into `input`; false when the message ran out.
+inline bool read_input_change(Reader& r, const uint8_t* before, uint8_t* input, size_t n) {
+  uint8_t masks[(kMaxInputBytes + 7) / 8];
+  for (size_t at = 0; at < n; at += 8) masks[at / 8] = read_u8(r);
+  for (size_t k = 0; k < n; k++) {
+    input[k] = (masks[k / 8] >> (k % 8) & 1) ? read_u8(r) : before[k];
+  }
+  return !r.bad;
+}
+
+inline uint64_t zigzag(int64_t v) {
+  return (static_cast<uint64_t>(v) << 1) ^ static_cast<uint64_t>(v >> 63);
+}
+inline int64_t unzigzag(uint64_t v) {
+  return static_cast<int64_t>(v >> 1) ^ -static_cast<int64_t>(v & 1);
 }
 
 }  // namespace ge::net::replicate_wire

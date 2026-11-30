@@ -1,4 +1,4 @@
-// The cache read back by a game (plugins/classicenhance/cached.hpp): a texture's enhanced copy
+// The cache read back by a game (plugins/classic/enhance/cached.hpp): a texture's enhanced copy
 // at a multiple of the pack's size, its glowing texels marked in alpha; a size that fits no
 // multiple, a liquid's or the sky's name, and a missing file all leave the pack's own; a model's
 // skins in order; its relief (normal, height, roughness) packed at the albedo's size; and a pack
@@ -14,11 +14,10 @@
 
 #include "assets/sha256.hpp"
 #include "check.hpp"
-#include "classicenhance/cache.hpp"
-#include "classicenhance/cached.hpp"
+#include "classic/enhance/cache.hpp"
+#include "classic/enhance/cached.hpp"
 #include "lab/png.hpp"
 
-namespace ce = ge::classicenhance;
 namespace fs = std::filesystem;
 
 namespace {
@@ -36,10 +35,10 @@ TEST(textures_and_skins_come_back_at_a_multiple_of_the_packs_size) {
   const fs::path root = fs::temp_directory_path() / "ge_classicenhance_cached";
   fs::remove_all(root);
   const std::vector<uint8_t> pack = {1, 2, 3, 4};
-  CHECK(ce::find_cache(pack, root).empty());
-  const fs::path dir = ce::pack_dir(root, ge::assets::sha256_hex(pack));
-  CHECK(ce::write_record(dir, "textures", "k"));
-  CHECK(ce::find_cache(pack, root) == dir);
+  CHECK(ge::classic::find_cache(pack, root).empty());
+  const fs::path dir = ge::classic::pack_dir(root, ge::assets::sha256_hex(pack));
+  CHECK(ge::classic::write_record(dir, "textures", "k"));
+  CHECK(ge::classic::find_cache(pack, root) == dir);
 
   picture(dir / "textures" / "wall1" / "albedo.png", 32, 16, 100);
   picture(dir / "textures" / "lamp" / "albedo.png", 16, 16, 90);
@@ -51,35 +50,37 @@ TEST(textures_and_skins_come_back_at_a_multiple_of_the_packs_size) {
     CHECK(ge::lab::write_png((dir / "textures" / "lamp" / "emissive.png").string(), g));
   }
   std::vector<uint8_t> rgba;
-  CHECK(ce::cached_texture(dir, "WALL1", 16, 8, &rgba));  // 2x, by its folder's name
+  CHECK(ge::classic::cached_texture(dir, "WALL1", 16, 8, &rgba));  // 2x, by its folder's name
   CHECK(rgba.size() == size_t{32} * 16 * 4 && rgba[0] == 100 && rgba[3] == 0);
-  CHECK(ce::cached_texture(dir, "lamp", 4, 4, &rgba));  // 4x
+  CHECK(ge::classic::cached_texture(dir, "lamp", 4, 4, &rgba));  // 4x
   CHECK(rgba[3] == 255 && rgba[(15 * 4) + 3] == 0);
   rgba.clear();
-  CHECK(!ce::cached_texture(dir, "wall1", 10, 8, &rgba) && rgba.empty());  // fits no multiple
-  CHECK(!ce::cached_texture(dir, "none", 16, 8, &rgba));
-  CHECK(!ce::cached_texture(dir, "*water", 16, 8, &rgba));
-  CHECK(!ce::cached_texture(dir, "sky4", 16, 8, &rgba));
+  CHECK(!ge::classic::cached_texture(dir, "wall1", 10, 8, &rgba) &&
+        rgba.empty());  // fits no multiple
+  CHECK(!ge::classic::cached_texture(dir, "none", 16, 8, &rgba));
+  CHECK(!ge::classic::cached_texture(dir, "*water", 16, 8, &rgba));
+  CHECK(!ge::classic::cached_texture(dir, "sky4", 16, 8, &rgba));
 
   // The relief: the normal's x, y, the height and the roughness in one texel, at the albedo's size.
-  CHECK(!ce::cached_surface(dir, "wall1", 32, 16, &rgba));  // no maps yet
+  CHECK(!ge::classic::cached_surface(dir, "wall1", 32, 16, &rgba));  // no maps yet
   picture(dir / "textures" / "wall1" / "normal.png", 32, 16, 128);
   picture(dir / "textures" / "wall1" / "height.png", 32, 16, 200);
-  CHECK(!ce::cached_surface(dir, "wall1", 32, 16, &rgba));  // no roughness
+  CHECK(!ge::classic::cached_surface(dir, "wall1", 32, 16, &rgba));  // no roughness
   picture(dir / "textures" / "wall1" / "roughness.png", 32, 16, 190);
-  CHECK(ce::cached_surface(dir, "WALL1", 32, 16, &rgba));
+  CHECK(ge::classic::cached_surface(dir, "WALL1", 32, 16, &rgba));
   CHECK(rgba.size() == size_t{32} * 16 * 4 && rgba[0] == 128 && rgba[1] == 128 && rgba[2] == 200 &&
         rgba[3] == 190);
-  CHECK(!ce::cached_surface(dir, "wall1", 16, 8, &rgba));  // the albedo's size, not the pack's
-  CHECK(!ce::cached_surface(dir, "*water", 32, 16, &rgba));
+  CHECK(!ge::classic::cached_surface(dir, "wall1", 16, 8,
+                                     &rgba));  // the albedo's size, not the pack's
+  CHECK(!ge::classic::cached_surface(dir, "*water", 32, 16, &rgba));
 
   picture(dir / "models" / "soldier" / "skin0.png", 64, 32, 10);
   picture(dir / "models" / "soldier" / "skin1.png", 64, 32, 20);
   std::vector<ge::assets::Image> skins;
-  CHECK(ce::cached_skins(dir, "soldier", 16, 8, &skins));
+  CHECK(ge::classic::cached_skins(dir, "soldier", 16, 8, &skins));
   CHECK(skins.size() == 2 && skins[1].width == 64 && skins[1].rgba[0] == 20);
-  CHECK(!ce::cached_skins(dir, "soldier", 15, 8, &skins));
-  CHECK(!ce::cached_skins(dir, "dog", 16, 8, &skins));
+  CHECK(!ge::classic::cached_skins(dir, "soldier", 15, 8, &skins));
+  CHECK(!ge::classic::cached_skins(dir, "dog", 16, 8, &skins));
   fs::remove_all(root);
 }
 
@@ -95,15 +96,15 @@ TEST(a_rebake_comes_back_for_its_own_map_only) {
   r.dir.assign(8, 128);
   r.lm = {0.25f, 0.5f, -1, -1, 0.75f, 0.5f};  // three vertices
   ge::brush::Rebaked back;
-  CHECK(!ce::cached_rebake(dir, "e1m1", 3, &back));  // none yet
-  CHECK(ce::write_whole(dir / "lightmaps" / "e1m1.gerb", ge::brush::write_rebaked(r)));
-  CHECK(!ce::cached_rebake(dir, "e1m1", 4, &back));  // another map's
+  CHECK(!ge::classic::cached_rebake(dir, "e1m1", 3, &back));  // none yet
+  CHECK(ge::classic::write_whole(dir / "lightmaps" / "e1m1.gerb", ge::brush::write_rebaked(r)));
+  CHECK(!ge::classic::cached_rebake(dir, "e1m1", 4, &back));  // another map's
   CHECK(back.rgb9e5.empty());
-  CHECK(ce::cached_rebake(dir, "e1m1", 3, &back));
+  CHECK(ge::classic::cached_rebake(dir, "e1m1", 3, &back));
   CHECK(back.bounce == r.bounce && back.lm == r.lm);
   std::vector<uint8_t> cut = ge::brush::write_rebaked(r);
   cut.pop_back();
-  CHECK(ce::write_whole(dir / "lightmaps" / "e1m2.gerb", cut));
-  CHECK(!ce::cached_rebake(dir, "e1m2", 3, &back));
+  CHECK(ge::classic::write_whole(dir / "lightmaps" / "e1m2.gerb", cut));
+  CHECK(!ge::classic::cached_rebake(dir, "e1m2", 3, &back));
   fs::remove_all(dir);
 }

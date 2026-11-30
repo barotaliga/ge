@@ -686,6 +686,12 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
     const Placed& p = placed[sf.texture];
     const LmPlace* lp = sf.lightmap >= 0 && !glass ? &lm_at[size_t(sf.lightmap)] : nullptr;
     const Lightmap* lmap = sf.lightmap >= 0 && !glass ? &m.lightmaps[size_t(sf.lightmap)] : nullptr;
+    // A plain face the light step left without a lightmap, on a version 29 or BSP2 map that has
+    // lighting, gets no light at all: the light that reached it was none. Drawn black, as the
+    // original game draws it (e4m4's start looks into a dark hall lit only by its flames). Quake
+    // II's faces with no lightmap are its special ones, drawn lit full.
+    const bool unlit = sf.lightmap < 0 && kind == kSolid && !m.light_rgb.empty() &&
+                       (m.family == Family::v29 || m.family == Family::bsp2);
     // The surface's vertices: the indices are fanned over a face's own run of vertices.
     uint32_t lo = UINT32_MAX, hi = 0;
     for (uint32_t i = sf.first; i < sf.first + sf.count; ++i) {
@@ -710,6 +716,8 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
       if (lp && lmap) {
         d.lm[0] = (float(lp->x) + 1 + x.lm[0] * float(lmap->width)) / float(s.light.width);
         d.lm[1] = (float(lp->y) + 1 + x.lm[1] * float(lmap->height)) / float(s.light.height);
+      } else if (unlit) {
+        d.lm[0] = d.lm[1] = -2;  // a lit Quake map's plain face with no lightmap: dark
       } else {
         d.lm[0] = d.lm[1] = -1;  // no lightmap: lit full (a liquid, the sky)
       }
