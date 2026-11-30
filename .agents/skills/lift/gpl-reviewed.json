@@ -1,0 +1,83 @@
+{
+  "about": "Units of MPL code that tools/similarity.mjs audit flags and a reviewer found to be an idiom or a coincidence, never a copy (lift skill \u00a7 The audit). Each says why in words about OUR code. A unit is matched by file and name; one that rises above its listed level is flagged again. Never list a unit to make a rewrite pass.",
+  "reviewed": [
+    {
+      "file": "engine/input/names.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: USB HID usage ids in the key-name table, defined by the HID usage tables"
+    },
+    {
+      "file": "engine/capture/jpeg.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: the 8x8 DCT's cosine basis scaled by 2^13 and the JPEG standard's tables, values of a formula and a standard"
+    },
+    {
+      "file": "engine/mod/wasm/interp.cpp",
+      "name": "run",
+      "level": "warn",
+      "why": "numbers: WebAssembly opcode values in the interpreter's dispatch, defined by the WebAssembly specification"
+    },
+    {
+      "file": "engine/webtransport/h3_tables.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: the HTTP/3 QPACK static table's indices, defined by RFC 9204"
+    },
+    {
+      "file": "tests/shooter_usercmd_test.cpp",
+      "name": "TEST",
+      "level": "warn",
+      "why": "numbers: angles and the 65536 steps of a sixteen-bit angle in a test's checks"
+    },
+    {
+      "file": "tests/render_frame_test.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "names: a test's table of pass names and the targets they read and write (sky, depth, hdr)"
+    },
+    {
+      "file": "engine/console/lex.hpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "comments: two everyday phrases about the end of a command line"
+    },
+    {
+      "file": "engine/render/sprites.cpp",
+      "name": "normalise",
+      "level": "warn",
+      "why": "names: a vector normalised by its length, a formula"
+    },
+    {
+      "file": "engine/core/inflate.cpp",
+      "name": "inflate_blocks",
+      "level": "warn",
+      "why": "struct: bytes read little-endian by shifts and ors, an idiom"
+    },
+    {
+      "file": "engine/detail/decals.cpp",
+      "name": "mask_at",
+      "level": "warn",
+      "why": "struct: a switch over kinds, each case a short assignment, an idiom"
+    },
+    {
+      "file": "engine/charset/pixel.cpp",
+      "name": "segment",
+      "level": "warn",
+      "why": "struct: a switch over segment kinds, each case a short assignment, an idiom"
+    },
+    {
+      "file": "engine/cli/json_tree.cpp",
+      "name": "hex4",
+      "level": "warn",
+      "why": "names: four hex digits parsed by range checks on the character, an idiom"
+    },
+    {
+      "file": "tests/mountain_cloud_field_test.cpp",
+      "name": "TEST",
+      "level": "warn",
+      "why": "struct: a test's run of near-identical checks"
+    }
+  ]
+}

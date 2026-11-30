@@ -1,0 +1,669 @@
+#!/usr/bin/env node
+// THE SIMILARITY GATE: is our rewrite far enough from the code it replaces? (`lift` skill, and the
+// `clean-room` skill's audit). It splits both sides into functions (and each file's code outside
+// any function, where tables live), finds for each function of OURS the source function nearest to
+// it, and scores the pair five ways:
+//
+//   struct    greedy string tiling over tokens with every name blanked: the share of either
+//             function covered by common runs of 10 tokens or more (a copy, renamed and reformatted)
+//   rename    over those runs, how consistently one of our names stands for one of the source's:
+//             near 1 is a systematic rename, the mark of a copy rather than a convergence
+//   names     the same tiling with the names kept (case and underscores folded)
+//   numbers   the longest run of the same distinctive constants in the same order (a table)
+//   comments  comment phrases of five words in common
+//   skeleton  the control flow alone (if, for, while, return, calls, nesting) as a sequence; shown
+//             as context, never failing alone: two loops over an array look alike in any hands
+//
+// and gives each function of ours a verdict:
+//
+//   fail  struct or names cover >= 0.40 of either function with >= 60 tokens matched, or 150
+//         tokens matched however long the functions; or a run of >= 6 distinctive constants (no
+//         small integers, powers of two or round numbers; a step that only continues a count
+//         adds nothing) in the same order with nothing between; or >= 4 comment phrases in common
+//         or a translation: a skeleton >= 0.70 alike over >= 30 steps with struct >= 0.20 over
+//         >= 80 tokens and a rename >= 0.85 (the routine carried into another language's idiom)
+//   warn  struct or names cover >= 0.25 with >= 35 tokens matched, or a run of >= 4 constants,
+//         or a translation's skeleton with struct >= 0.12 over >= 40 tokens,
+//         or >= 2 comment phrases, or a skeleton >= 0.85 alike with struct >= 0.20
+// Tokens matched count by evidence: a run that is an idiom (in 8 functions or more across both
+// sides) counts for nothing, and a run repeating one pattern counts once.
+//   pass  otherwise
+//
+//   node tools/similarity.mjs compare --source=<path>[,<path>...] --ours=<path>[,<path>...]
+//        [--show-source] [--json=<file>] [--md=<file>] [--html=<file>] [--top=<n>]
+//        [--fail=<coverage>] [--warn=<coverage>]
+//   node tools/similarity.mjs selftest
+//
+// The report is BLIND by default: it names our files, lines and functions and calls each source
+// function `src#<n>`, so the implementer of a clean room may run it and read it without reading
+// anything of the source (the tool reads it; nothing of it is printed). `--show-source` names the
+// source's files and functions, for an auditor only: that report never enters the tree, a
+// crossing folder or a message to the implementer. Exit 0 when nothing fails, 1 on a fail, 2 on a
+// usage error.
+//
+// ge:summary Per-function similarity gate of our rewrite against the source it replaces: token,
+// ge:summary renamed, name, constant and comment scores with pass/warn/fail, blind by default
+// ge:keywords similarity, clone-detection, greedy-string-tiling, winnowing, lift, clean-room
+// ge:keywords licence, rename, plagiarism, audit, gate, report
+// ge:skill lift
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { licenceOf } from "./clean-room.mjs";
+import { DROP, KEEP, ONE, ZERO, fold, lex } from "./code-tokens.mjs";
+
+const ROOT = resolve(new URL("..", import.meta.url).pathname);
+const EXT = /\.(c|h|cc|cpp|cxx|hpp|hh|hxx|inc|inl)$/i;
+const MML = { struct: 10, names: 8 }; // the shortest run a tile counts, in tokens
+const K = 10; // the gram of the candidate filter and of a tile's evidence, in struct tokens
+const T = {
+  fail: 0.4, warn: 0.25, failTokens: 60, warnTokens: 35, failRun: 150,
+  failNumbers: 6, warnNumbers: 4,
+  failComments: 4, warnComments: 2, skeleton: 0.85, skeletonSteps: 16,
+};
+const CTRL = new Set(["if", "for", "while", "switch", "catch", "sizeof", "return", "alignof",
+  "decltype", "static_assert", "defined", "else", "do", "case", "new", "delete", "throw"]);
+const TRAIL = new Set(["const", "noexcept", "override", "final", "mutable", "&", "&&", "volatile"]);
+const TYPES = new Set(["int", "float", "double", "char", "short", "long", "unsigned", "signed",
+  "bool", "void", "size_t", "int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t",
+  "uint32_t", "uint64_t", "byte", "qboolean", "vec_t", "float32_t", "double_t"]);
+const SKEL = new Set(["if", "else", "for", "while", "do", "switch", "case", "return", "break",
+  "continue", "goto"]);
+
+// ---- units: every function, and each file's code outside them -------------------------------
+function matchBack(toks, close) { // index of the "(" matching the ")" at close
+  let d = 0;
+  for (let j = close; j >= 0; j--) {
+    if (toks[j].v === ")") d++;
+    else if (toks[j].v === "(" && --d === 0) return j;
+  }
+  return -1;
+}
+function matchForward(toks, open) { // index of the "}" matching the "{" at open
+  let d = 0;
+  for (let j = open; j < toks.length; j++) {
+    if (toks[j].v === "{") d++;
+    else if (toks[j].v === "}" && --d === 0) return j;
+  }
+  return toks.length - 1;
+}
+// The function whose body opens at toks[b] ("{"), or null: `name ( ... ) [const ...] {`,
+// `name ( ... ) : member(x), member{y} {` and `name ( ... ) -> type {` alike.
+function headerAt(toks, b) {
+  let j = b - 1;
+  for (let guard = 0; guard < 40 && j >= 0; guard++) {
+    const v = toks[j].v;
+    if (TRAIL.has(v)) { j--; continue; }
+    if (v === ")") {
+      const open = matchBack(toks, j);
+      if (open <= 0) return null;
+      const name = toks[open - 1];
+      if (name.k !== "i" || CTRL.has(name.v)) return null;
+      const before = toks[open - 2]?.v;
+      if (before === "," || before === ":") { j = open - 3; continue; } // a member initializer
+      return open - 1;
+    }
+    if (v === "}" && toks[j - 1]) { // a member initializer with braces: x{1}
+      let d = 0, k = j;
+      for (; k >= 0; k--) { if (toks[k].v === "}") d++; else if (toks[k].v === "{" && --d === 0) break; }
+      const sep = toks[k - 2]?.v;
+      if (toks[k - 1]?.k !== "i" || (sep !== "," && sep !== ":")) return null;
+      j = k - 3;
+      continue;
+    }
+    if (toks[j].k === "i" && toks[j - 1]?.v === "->") { j -= 2; continue; } // a trailing return type
+    if (toks[j].k === "i" && toks[j - 1]?.v === "::" ) { j -= 2; continue; }
+    return null;
+  }
+  return null;
+}
+export function units(text, file) {
+  const { toks, comments } = lex(text);
+  const out = [];
+  const inside = new Uint8Array(toks.length);
+  for (let i = 0; i < toks.length; i++) {
+    if (toks[i].v !== "{") continue;
+    const start = headerAt(toks, i);
+    if (start === null) continue;
+    const end = matchForward(toks, i);
+    let s = start; // take a qualified name whole: Class::name
+    while (toks[s - 1]?.v === "::" && toks[s - 2]?.k === "i") s -= 2;
+    const name = toks.slice(s, start + 1).map((t) => t.v).join("");
+    out.push(makeUnit(file, name, toks.slice(start, end + 1), comments));
+    inside.fill(1, start, end + 1);
+    i = end;
+  }
+  const rest = toks.filter((_, i) => !inside[i]);
+  if (rest.length >= 20) out.push(makeUnit(file, "(file scope)", rest, comments));
+  return out;
+}
+function makeUnit(file, name, toks, comments) {
+  const struct = [], names = [], idents = [], skeleton = [], numbers = [];
+  for (let t = 0; t < toks.length; t++) {
+    const { k, v } = toks[t];
+    if (k === "i" && toks[t + 1]?.v === "::") { t++; continue; } // ns::f -> f
+    if (k === "o" && (v === "{" || v === "}")) { skeleton.push(v); continue; }
+    if (k === "i" && DROP.has(v)) continue;
+    if (k === "i" && SKEL.has(v)) skeleton.push(v);
+    else if (k === "i" && toks[t + 1]?.v === "(" && !CTRL.has(v)) skeleton.push("call");
+    let s, nm, id = null;
+    if (k === "i" && ZERO.has(v)) s = nm = "0";
+    else if (k === "i" && ONE.has(v)) s = nm = "1";
+    else if (k === "i" && KEEP.has(v)) s = nm = v;
+    else if (k === "i" && TYPES.has(v)) s = nm = "T";
+    else if (k === "i") { s = "I"; nm = fold(v); id = v; }
+    else if (k === "n") {
+      s = nm = "#" + v;
+      if (distinctive(v)) numbers.push(v);
+    } else if (k === "o" && v === "->") s = nm = ".";
+    else s = nm = v;
+    struct.push(s); names.push(nm); idents.push(id);
+  }
+  const line = toks[0]?.line ?? 1;
+  const lastLine = toks[toks.length - 1]?.line ?? line;
+  const words = name === "(file scope)" ? comments.map((c) => c.w)
+    : comments.filter((c) => c.line >= line - 3 && c.line <= lastLine).map((c) => c.w);
+  const st = struct.map(id), nm = names.map(id);
+  return { file, name, line, struct: st, names: nm, hs: hashes(st, K), hn: hashes(nm, MML.names), idents, skeleton: skeleton.map(id), numbers, words };
+}
+// The hash of the k tokens starting at each position (FNV-1a over token ids).
+function hashes(seq, k) {
+  const out = new Float64Array(Math.max(0, seq.length - k + 1));
+  for (let p = 0; p < out.length; p++) {
+    let h = 2166136261, g = 5381;
+    for (let q = 0; q < k; q++) { h = Math.imul(h ^ seq[p + q], 16777619); g = (Math.imul(g, 33) + seq[p + q]) | 0; }
+    out[p] = (h >>> 0) * 4294967296 + (g >>> 0); // two 32-bit hashes in one exact double
+  }
+  return out;
+}
+// A constant that could identify its source: not a small integer, a power of two, a round decimal
+// or a common fraction, which any code is full of.
+function distinctive(v) {
+  const x = Number(v);
+  if (!Number.isFinite(x)) return false;
+  const a = Math.abs(x);
+  if (Number.isInteger(a) && (a <= 64 || (a & (a - 1)) === 0 || (a & (a + 1)) === 0 || a % 100 === 0)) return false;
+  if (!Number.isInteger(a) && [0.5, 0.25, 0.75, 0.125, 0.1, 0.01, 0.001, 0.2, 0.05].includes(a)) return false;
+  return true;
+}
+// A run's evidence: its length less the steps that only continue a count (65, 66, 67 or 0x10,
+// 0x20, 0x30: an enumeration, a key code range), and nothing unless it holds three different values.
+function evidence(run) {
+  if (new Set(run).size < 3) return 0;
+  let n = Math.min(run.length, 2);
+  for (let i = 2; i < run.length; i++) if (Number(run[i]) - Number(run[i - 1]) !== Number(run[i - 1]) - Number(run[i - 2])) n++;
+  return n;
+}
+// The longest run of the same values in the same order with nothing between, holding at least
+// three different values (a table copied, not a row of one number).
+function commonRun(a, b) {
+  let best = 0;
+  const prev = new Uint16Array(b.length + 1), cur = new Uint16Array(b.length + 1);
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] + 1 : 0;
+      if (cur[j] > best && evidence(a.slice(i - cur[j], i)) > best) best = evidence(a.slice(i - cur[j], i));
+    }
+    prev.set(cur);
+  }
+  return best;
+}
+const interned = new Map();
+const id = (s) => { let v = interned.get(s); if (v === undefined) interned.set(s, (v = interned.size)); return v; };
+
+// ---- greedy string tiling: maximal common runs, longest first, each token in one tile at most --
+// ha, hb: each side's hashes of mml tokens; ea: our side's hashes of K tokens, for the evidence.
+function tiles(a, b, mml, ha, hb, ea, common = null) {
+  if (a.length < mml || b.length < mml) return [];
+  const ma = new Uint8Array(a.length), mb = new Uint8Array(b.length);
+  const at = new Map();
+  for (let j = 0; j < hb.length; j++) { let l = at.get(hb[j]); if (!l) at.set(hb[j], (l = [])); l.push(j); }
+  const aKeys = ha;
+  const out = [];
+  for (;;) {
+    let best = mml, found = [];
+    for (let i = 0; i < aKeys.length; i++) {
+      if (ma[i]) continue;
+      const l = at.get(aKeys[i]);
+      if (!l) continue;
+      for (const j of l) {
+        if (mb[j]) continue;
+        let n = 0;
+        while (i + n < a.length && j + n < b.length && a[i + n] === b[j + n] && !ma[i + n] && !mb[j + n]) n++;
+        if (n > best) { best = n; found = [[i, j, n]]; } else if (n === best) found.push([i, j, n]);
+      }
+    }
+    let any = false;
+    for (const [i, j, n] of found) {
+      let free = true;
+      for (let q = 0; q < n && free; q++) if (ma[i + q] || mb[j + q]) free = false;
+      if (!free) continue;
+      ma.fill(1, i, i + n); mb.fill(1, j, j + n);
+      // A tile counts by its evidence: the distinct 10-token runs in it that are not idioms (common
+      // across many functions of either side). A switch of `case X: return "x";` repeats one run;
+      // a cross product is in every code base. Each counts for little; a copied routine for its length.
+      const seen = new Set();
+      for (let q = i; q + K <= i + n; q++) if (!common?.has(ea[q])) seen.add(ea[q]);
+      const weight = seen.size ? Math.min(n, seen.size + K - 1) : 0;
+      if (weight >= mml && new Set(a.slice(i, i + n)).size >= 5) out.push([i, j, n, weight]);
+      any = true;
+    }
+    if (!any) break;
+  }
+  return out;
+}
+function lcs(a, b) {
+  if (!a.length || !b.length) return 0;
+  let prev = new Uint16Array(b.length + 1), cur = new Uint16Array(b.length + 1);
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]);
+    [prev, cur] = [cur, prev];
+  }
+  return prev[b.length];
+}
+const grams = (words, n) => { const s = new Set(); for (let i = 0; i + n <= words.length; i++) s.add(words.slice(i, i + n).join(" ")); return s; };
+
+// One pair's scores, ours against one source function.
+function score(o, s, common) {
+  const r = {};
+  const st = tiles(o.struct, s.struct, MML.struct, o.hs, s.hs, o.hs, common);
+  const sm = st.reduce((n, t) => n + t[3], 0);
+  const cov = (m, a, b) => Math.max(m / Math.max(a, 1), b >= 40 ? m / b : 0);
+  r.struct = cov(sm, o.struct.length, s.struct.length);
+  r.structTokens = sm;
+  // rename: over the tiled names, does one of ours always stand for the same one of theirs?
+  const pairs = new Map(); let total = 0, same = 0;
+  for (const [i, j, n] of st) for (let q = 0; q < n; q++) {
+    const a = o.idents[i + q], b = s.idents[j + q];
+    if (a === null || b === null) continue;
+    total++;
+    if (fold(a) === fold(b)) same++;
+    let m = pairs.get(a); if (!m) pairs.set(a, (m = new Map())); m.set(b, (m.get(b) ?? 0) + 1);
+  }
+  let agree = 0;
+  for (const m of pairs.values()) agree += Math.max(...m.values());
+  r.rename = total ? agree / total : 0;
+  r.renamedNames = pairs.size;
+  r.keptNames = total ? same / total : 0;
+  const nt = tiles(o.names, s.names, MML.names, o.hn, s.hn, o.hs, null);
+  const nm = nt.reduce((n, t) => n + t[3], 0);
+  r.names = cov(nm, o.names.length, s.names.length);
+  r.namesTokens = nm;
+  r.numbers = commonRun(o.numbers, s.numbers);
+  const cg = grams(s.words, 5);
+  r.comments = [...grams(o.words, 5)].filter((g) => cg.has(g)).length;
+  const ls = lcs(o.skeleton, s.skeleton);
+  r.skeleton = o.skeleton.length >= T.skeletonSteps && s.skeleton.length >= T.skeletonSteps
+    ? (2 * ls) / (o.skeleton.length + s.skeleton.length) : 0;
+  r.skeletonSteps = ls;
+  r.verdict = verdict(r);
+  r.score = Math.max(r.structTokens >= T.warnTokens ? r.struct : 0, r.namesTokens >= T.warnTokens ? r.names : 0,
+    r.numbers >= T.warnNumbers ? Math.min(1, r.numbers / T.failNumbers) : 0, Math.min(1, r.comments / T.failComments));
+  return r;
+}
+function verdict(r) {
+  const why = [];
+  if ((r.struct >= T.fail && r.structTokens >= T.failTokens) || r.structTokens >= T.failRun) why.push("struct");
+  if (r.names >= T.fail && r.namesTokens >= T.failTokens) why.push("names");
+  if (r.numbers >= T.failNumbers) why.push("numbers");
+  if (r.comments >= T.failComments) why.push("comments");
+  // a translation: the same control flow, step for step, with the runs between kept and renamed
+  if (r.skeleton >= 0.7 && r.skeletonSteps >= 30 && r.struct >= 0.2 && r.structTokens >= 80 && r.rename >= 0.85) why.push("translation");
+  if (why.length) return { level: "fail", why };
+  if (r.skeleton >= 0.7 && r.skeletonSteps >= 30 && r.struct >= 0.12 && r.structTokens >= 40) why.push("translation");
+  if (r.struct >= T.warn && r.structTokens >= T.warnTokens) why.push("struct");
+  if (r.names >= T.warn && r.namesTokens >= T.warnTokens) why.push("names");
+  if (r.numbers >= T.warnNumbers) why.push("numbers");
+  if (r.skeleton >= T.skeleton && r.struct >= 0.2) why.push("skeleton");
+  if (r.comments >= T.warnComments) why.push("comments");
+  return why.length ? { level: "warn", why } : { level: "pass", why };
+}
+
+// ---- the comparison ---------------------------------------------------------------------------
+const COMMON = 8; // a struct run in this many functions is an idiom
+function gramSet(seq, k) { const s = new Set(); for (let i = 0; i + k <= seq.length; i++) s.add(seq.slice(i, i + k).join(",")); return s; }
+const hashSet = (u) => new Set(u.hs);
+export function compare(ourUnits, srcUnits) {
+  const index = new Map(); // struct gram -> source units holding it
+  const numIndex = new Map();
+  srcUnits.forEach((u, n) => {
+    for (const g of hashSet(u)) { let l = index.get(g); if (!l) index.set(g, (l = [])); l.push(n); }
+    for (const g of gramSet(u.numbers, 3)) { let l = numIndex.get(g); if (!l) numIndex.set(g, (l = [])); l.push(n); }
+  });
+  const popular = Math.max(25, srcUnits.length / 20);
+  // Idioms: a struct run in many functions (of either side, counted once per function) is how the
+  // language is written, not evidence of copying.
+  const freq = new Map();
+  for (const u of [...ourUnits, ...srcUnits]) for (const g of hashSet(u)) freq.set(g, (freq.get(g) ?? 0) + 1);
+  const common = new Set([...freq].filter(([, n]) => n >= COMMON).map(([g]) => g));
+  const results = [];
+  for (const o of ourUnits) {
+    const votes = new Map();
+    const vote = (ix, gs, w) => {
+      for (const g of gs) {
+        const l = ix.get(g);
+        if (!l || l.length > popular) continue;
+        for (const n of l) votes.set(n, (votes.get(n) ?? 0) + w);
+      }
+    };
+    vote(index, hashSet(o), 1);
+    vote(numIndex, gramSet(o.numbers, 3), 2);
+    const cands = [...votes.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map((e) => e[0]);
+    let best = null;
+    for (const n of cands) {
+      const r = score(o, srcUnits[n], common);
+      const rank = { fail: 2, warn: 1, pass: 0 };
+      if (!best || rank[r.verdict.level] > rank[best.r.verdict.level] ||
+          (rank[r.verdict.level] === rank[best.r.verdict.level] && r.score > best.r.score)) best = { n, r };
+    }
+    results.push({ ours: o, src: best ? best.n : -1, r: best?.r ?? null, level: best?.r.verdict.level ?? "pass" });
+  }
+  return results;
+}
+
+// ---- files and the report ------------------------------------------------------------------------
+function walk(p, acc) {
+  const st = statSync(p);
+  if (!st.isDirectory()) { if (EXT.test(p)) acc.push(p); return acc; }
+  for (const e of readdirSync(p, { withFileTypes: true })) {
+    if (e.name.startsWith(".")) continue;
+    walk(join(p, e.name), acc);
+  }
+  return acc;
+}
+function load(list, label) {
+  const out = [];
+  for (const p of list.split(",").filter(Boolean)) {
+    const abs = resolve(p);
+    try { statSync(abs); } catch {
+      console.error(`similarity: ${label} path "${p}" does not exist; next: name a file or directory that does`);
+      process.exit(2);
+    }
+    for (const f of walk(abs, [])) {
+      const rel = f.startsWith(ROOT + "/") ? relative(ROOT, f) : relative(resolve(abs, abs === f ? ".." : "."), f) || f;
+      out.push(...units(readFileSync(f, "latin1"), rel));
+    }
+  }
+  return out;
+}
+const fmt = (x) => x.toFixed(2);
+function describe(res, srcUnits, show) {
+  const src = res.src < 0 ? "-" : show ? `${srcUnits[res.src].file}:${srcUnits[res.src].line} ${srcUnits[res.src].name}` : `src#${res.src + 1}`;
+  if (!res.r) return { src, text: "no source function shares a run" };
+  const r = res.r;
+  return {
+    src,
+    text: `struct ${fmt(r.struct)} (${r.structTokens} tok, rename ${fmt(r.rename)}, names kept ${fmt(r.keptNames)})  ` +
+      `names ${fmt(r.names)}  numbers ${r.numbers}  comments ${r.comments}  skeleton ${fmt(r.skeleton)}`,
+  };
+}
+function htmlReport(results, srcUnits, show, summary) {
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const bar = (v, lim) => `<span class="bar"><i style="width:${Math.round(Math.min(1, v) * 100)}%" class="${v >= lim[0] ? "f" : v >= lim[1] ? "w" : "p"}"></i></span>`;
+  const rows = results.map((x) => {
+    const d = describe(x, srcUnits, show);
+    const r = x.r ?? { struct: 0, names: 0, numbers: 0, comments: 0, skeleton: 0, rename: 0 };
+    return `<tr class="${x.level}"><td><b class="v ${x.level}">${x.level}</b></td><td><code>${esc(x.ours.file)}:${x.ours.line}</code><br>${esc(x.ours.name)}</td>` +
+      `<td>${bar(r.struct, [T.fail, T.warn])} ${fmt(r.struct)}</td><td>${fmt(r.rename)}</td><td>${bar(r.names, [T.fail, T.warn])} ${fmt(r.names)}</td>` +
+      `<td>${r.numbers}</td><td>${r.comments}</td><td>${fmt(r.skeleton)}</td><td><code>${esc(d.src)}</code></td></tr>`;
+  }).join("\n");
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Similarity report</title><style>
+:root{--bg:#fbfaf8;--fg:#1d1c1a;--mut:#6b675f;--line:#e3dfd6;--fail:#c2410c;--warn:#b7791f;--pass:#3f7d4e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#181715;--fg:#eceae4;--mut:#a29d92;--line:#34312c;--fail:#f08a5d;--warn:#e3b341;--pass:#7cc48d}}
+body{background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif;margin:0;padding:16px}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:600}.wrap{overflow-x:auto}.v{text-transform:uppercase;font-size:12px}
+.v.fail{color:var(--fail)}.v.reviewed{color:var(--mut)}.v.warn{color:var(--warn)}.v.pass{color:var(--pass)}
+.bar{display:inline-block;width:70px;height:8px;background:var(--line);border-radius:4px;vertical-align:middle}
+.bar i{display:block;height:100%;border-radius:4px}.bar i.f{background:var(--fail)}.bar i.w{background:var(--warn)}.bar i.p{background:var(--pass)}
+</style></head><body><h1>Similarity: ${esc(summary.level.toUpperCase())}</h1><p>${esc(summary.line)}</p>
+<div class="wrap"><table><tr><th></th><th>Ours</th><th>struct</th><th>rename</th><th>names</th><th>numbers</th><th>comments</th><th>skeleton</th><th>nearest source</th></tr>
+${rows}</table></div></body></html>\n`;
+}
+
+function run(args) {
+  if (!args.source || !args.ours) {
+    console.error("similarity compare: name both sides; next: node tools/similarity.mjs compare --source=<path> --ours=<path>");
+    return 2;
+  }
+  const srcUnits = load(args.source, "--source");
+  const ourUnits = load(args.ours, "--ours");
+  return report(compare(ourUnits, srcUnits), srcUnits, args, { title: "" });
+}
+function report(results, srcUnits, args, { title, stale = [], strict = false }) {
+  const show = "show-source" in args;
+  const order = { fail: 0, warn: 1, reviewed: 2, pass: 3 };
+  results.sort((a, b) => order[a.level] - order[b.level] || (b.r?.score ?? 0) - (a.r?.score ?? 0));
+  const count = (l) => results.filter((x) => x.level === l).length;
+  // strict (the audit of the MPL tree): an unreviewed warn fails too
+  const level = count("fail") || (strict && count("warn")) ? "fail" : count("warn") ? "warn" : "pass";
+  const fns = (n) => `${n} unit${n === 1 ? "" : "s"}`;
+  const line = `${title ? title + ": " : ""}${fns(results.length)} of ours against ${fns(srcUnits.length)} of the source: ` +
+    `${count("fail")} fail, ${count("warn")} warn, ${count("reviewed")} reviewed, ${count("pass")} pass`;
+  console.log(`similarity: ${level.toUpperCase()}  ${line}${show ? "" : " (blind: the source is named src#<n>)"}`);
+  const top = Number(args.top ?? 40);
+  for (const x of results.slice(0, top)) {
+    if ((x.level === "pass" || x.level === "reviewed") && !("all" in args)) continue;
+    const d = describe(x, srcUnits, show);
+    console.log(`${x.level.toUpperCase().padEnd(5)} ${x.ours.file}:${x.ours.line} ${x.ours.name}  [${x.r?.verdict.why.join(",")}]\n      ${d.text}  ~ ${d.src}`);
+  }
+  for (const k of stale)
+    console.log(`STALE ${k.file} ${k.name}: listed as reviewed but no longer flagged; next: delete its entry from .agents/skills/lift/gpl-reviewed.json`);
+  if (strict && level === "fail")
+    console.log("next: for each line above, read OUR function only (never the source) and either rewrite it from the facts in a structure of our own, or, when it is plainly an idiom or a coincidence (a formula, a standard's table, a switch of names), list it in .agents/skills/lift/gpl-reviewed.json with the reason (lift skill § The audit)");
+  else if (level === "fail")
+    console.log("next: rewrite each failing function in a structure of our own (its split, its order, its names, its data), from the facts alone (clean-room answers or the behaviour), then run this again");
+  const json = {
+    level, line, thresholds: T, blind: !show,
+    units: results.filter((x) => x.level !== "pass" || "all" in args).map((x) => ({
+      ours: { file: x.ours.file, line: x.ours.line, name: x.ours.name }, level: x.level, why: x.r?.verdict.why ?? [],
+      source: describe(x, srcUnits, show).src, scores: x.r && Object.fromEntries(Object.entries(x.r).filter(([k]) => k !== "verdict")) })),
+  };
+  if (args.json) writeFileSync(args.json, JSON.stringify(json, null, 1) + "\n");
+  if (args.md) {
+    const rows = json.units.map((u) => `| ${u.level} | \`${u.ours.file}:${u.ours.line}\` ${u.ours.name} | ${u.scores ? fmt(u.scores.struct) : "-"} | ${u.scores ? fmt(u.scores.rename) : "-"} | ${u.scores ? fmt(u.scores.names) : "-"} | ${u.scores?.numbers ?? 0} | ${u.scores?.comments ?? 0} | ${u.source} |`);
+    writeFileSync(args.md, `# Similarity: ${level}\n\n${line}.\n\n| Verdict | Ours | struct | rename | names | numbers | comments | nearest |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n${rows.join("\n")}\n`);
+  }
+  if (args.html) writeFileSync(args.html, htmlReport(results.filter((x) => x.level !== "pass" || "all" in args), srcUnits, show, { level, line }));
+  return level === "fail" || stale.length ? 1 : 0;
+}
+
+
+// ---- audit: every MPL file of the tree against every GPL source in the manifest -----------------
+const MANIFEST = join(ROOT, ".agents/skills/lift/gpl-sources.json");
+const REVIEWED = join(ROOT, ".agents/skills/lift/gpl-reviewed.json");
+const NOT_OURS = ["engine/core/libm/", "third_party/", "build/", "tests/golden/", ".cache/"];
+function fetchSource(src, dir) {
+  mkdirSync(dir, { recursive: true });
+  const git = (...a) => execFileSync("git", ["-C", dir, ...a], { stdio: ["ignore", "ignore", "inherit"] });
+  git("init", "-q");
+  git("fetch", "-q", "--depth=1", src.repo, src.commit);
+  git("checkout", "-q", "FETCH_HEAD");
+}
+export function manifestSources() {
+  return JSON.parse(readFileSync(MANIFEST, "utf8")).sources;
+}
+function mplFiles() {
+  const side = new Map();
+  return execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).split("\n")
+    .filter((f) => EXT.test(f) && !NOT_OURS.some((x) => f.startsWith(x)))
+    .filter((f) => {
+      const d = dirname(f);
+      if (!side.has(d)) side.set(d, licenceOf(join(ROOT, f)).side);
+      return side.get(d) === "MPL-2.0";
+    });
+}
+function audit(args) {
+  const cache = resolve(args.cache ?? join(ROOT, ".cache/gpl-sources"));
+  const srcUnits = [];
+  for (const src of manifestSources()) {
+    const dir = join(cache, `${src.name}@${src.commit.slice(0, 12)}`);
+    if (!existsSync(join(dir, ".git"))) {
+      if (!("fetch" in args)) {
+        console.error(`similarity audit: ${src.name} is not in ${relative(ROOT, cache) || cache}; next: add --fetch to clone it at ${src.commit.slice(0, 12)}`);
+        return 2;
+      }
+      fetchSource(src, dir);
+    }
+    const skip = (src.exclude ?? []).map((x) => join(dir, x) + "/");
+    for (const f of walk(dir, []).filter((f) => !skip.some((x) => f.startsWith(x)))) srcUnits.push(...units(readFileSync(f, "latin1"), `${src.name}/${relative(dir, f)}`));
+  }
+  const files = args.ours ? args.ours.split(",").flatMap((p) => walk(resolve(ROOT, p), [])).map((f) => relative(ROOT, f)) : mplFiles();
+  const gpl = files.filter((f) => licenceOf(join(ROOT, f)).side !== "MPL-2.0");
+  if (gpl.length) console.log(`similarity audit: skipping ${gpl.length} file(s) on the GPL side (${gpl[0]}...): GPL code may resemble its GPL sources`);
+  const ourUnits = files.filter((f) => !gpl.includes(f)).flatMap((f) => units(readFileSync(join(ROOT, f), "latin1"), f));
+  const results = compare(ourUnits, srcUnits);
+  // A warn or a fail a person has looked at and found a coincidence is listed, with the reason;
+  // anything else that is not a pass stops the audit. A unit that rises above its listed level
+  // is new again.
+  const reviewed = existsSync(REVIEWED) ? JSON.parse(readFileSync(REVIEWED, "utf8")).reviewed ?? [] : [];
+  const key = (u) => `${u.file}|${u.name}`;
+  const byKey = new Map(reviewed.map((k) => [`${k.file}|${k.name}`, k]));
+  const rank = { pass: 0, warn: 1, fail: 2 };
+  for (const x of results) {
+    const k = byKey.get(key(x.ours));
+    if (x.level !== "pass" && k && rank[x.level] <= rank[k.level]) x.level = "reviewed";
+  }
+  const stale = args.ours ? [] : reviewed.filter((k) => !results.some((x) => x.level === "reviewed" && key(x.ours) === `${k.file}|${k.name}`));
+  return report(results, srcUnits, args, {
+    title: `${files.length - gpl.length} MPL files against ${manifestSources().map((s) => s.name).join(", ")}`,
+    stale, strict: true,
+  });
+}
+
+// ---- selftest: a ladder of disguises over one function, and honest rewrites -------------------
+const FIXTURE_SOURCE = `
+/* spread the samples over the bins, counting the ones outside the range */
+int fill_histogram(const float *samples, int count, float lo, float hi, int *bins, int nbins, int *outside)
+{
+    int i, b;
+    float scale;
+    if (hi <= lo || nbins <= 0)
+        return 0;
+    scale = nbins / (hi - lo);
+    for (b = 0; b < nbins; b++)
+        bins[b] = 0;
+    *outside = 0;
+    for (i = 0; i < count; i++) {
+        float v = samples[i];
+        if (v < lo || v >= hi) {
+            (*outside)++;
+            continue;
+        }
+        b = (int)((v - lo) * scale);
+        if (b >= nbins)
+            b = nbins - 1;
+        bins[b]++;
+    }
+    return count - *outside;
+}
+static const float ramp_table[12] = {0.031f, 0.072f, 0.118f, 0.169f, 0.227f, 0.291f, 0.362f, 0.441f, 0.529f, 0.627f, 0.736f, 0.857f};
+`;
+const LADDER = [
+  ["verbatim copy", "fail", FIXTURE_SOURCE],
+  ["renamed and reformatted", "fail", `
+namespace ge::stats {
+auto bucketize(const double* xs, int n, double low, double high, int* counts, int slots, int* dropped) -> int {
+  int k, s; double inv;
+  if (high <= low || slots <= 0) { return 0; }
+  inv = slots / (high - low);
+  for (s = 0; s < slots; s++) { counts[s] = 0; }
+  *dropped = 0;
+  for (k = 0; k < n; k++) { double x = xs[k];
+    if (x < low || x >= high) { (*dropped)++; continue; }
+    s = (int)((x - low) * inv);
+    if (s >= slots) { s = slots - 1; }
+    counts[s]++; }
+  return n - *dropped;
+}
+}  // namespace ge::stats
+`],
+  ["renamed, statements reordered", "fail", `
+int bucketize(const double* xs, int n, double low, double high, int* counts, int slots, int* dropped) {
+  if (high <= low || slots <= 0) return 0;
+  *dropped = 0;
+  for (int s = 0; s < slots; s++) counts[s] = 0;
+  double inv = slots / (high - low);
+  for (int k = 0; k < n; k++) {
+    double x = xs[k];
+    if (x < low || x >= high) { (*dropped)++; continue; }
+    int s = (int)((x - low) * inv);
+    if (s >= slots) s = slots - 1;
+    counts[s]++;
+  }
+  return n - *dropped;
+}
+`],
+  ["the table copied with new names", "fail", `
+constexpr float kEaseCurve[12] = {0.031f, 0.072f, 0.118f, 0.169f, 0.227f, 0.291f, 0.362f, 0.441f, 0.529f, 0.627f, 0.736f, 0.857f};
+`],
+  ["rewritten from the behaviour", "pass", `
+// The histogram of a sample set: each bin's count, and how many samples fell outside [lo, hi).
+struct Histogram {
+  std::vector<int> bins;
+  int outside = 0;
+};
+Histogram histogram_of(std::span<const double> samples, double lo, double hi, int bin_count) {
+  Histogram h;
+  h.bins.assign(std::max(bin_count, 0), 0);
+  if (bin_count <= 0 || !(lo < hi)) return h;
+  const double width = (hi - lo) / bin_count;
+  for (double v : samples) {
+    if (!(v >= lo && v < hi)) { ++h.outside; continue; }
+    const int at = std::min(bin_count - 1, static_cast<int>((v - lo) / width));
+    ++h.bins[static_cast<size_t>(at)];
+  }
+  return h;
+}
+`],
+  ["unrelated code", "pass", `
+uint32_t mix_hash(uint32_t seed, const uint8_t* bytes, size_t length) {
+  uint32_t h = seed ^ 2166136261u;
+  for (size_t i = 0; i < length; ++i) {
+    h ^= bytes[i];
+    h *= 16777619u;
+  }
+  h ^= h >> 15;
+  return h;
+}
+`],
+];
+function selftest() {
+  let ok = true;
+  const src = units(FIXTURE_SOURCE, "source.c");
+  if (src.length !== 2 || src[0].name !== "fill_histogram")
+    (console.error(`similarity selftest: the source splits into ${src.map((u) => u.name).join(", ")}, not fill_histogram and (file scope)`), (ok = false));
+  for (const [what, want, code] of LADDER) {
+    const res = compare(units(code, "ours.cpp"), src);
+    const got = res.some((x) => x.level === "fail") ? "fail" : res.some((x) => x.level === "warn") ? "warn" : "pass";
+    if (got !== want) {
+      const r = res.map((x) => `${x.ours.name}: ${x.level} ${JSON.stringify(x.r && { struct: fmt(x.r.struct), names: fmt(x.r.names), numbers: x.r.numbers, skeleton: fmt(x.r.skeleton) })}`);
+      console.error(`similarity selftest: "${what}" is ${got}, want ${want}: ${r.join("; ")}`);
+      ok = false;
+    }
+  }
+  const head = units("struct A { int x; A(int v) : x(v), y{2} { f(); } int get() const noexcept { return x; } };", "a.cpp");
+  const names = head.filter((u) => u.name !== "(file scope)").map((u) => u.name).join(",");
+  if (names !== "A,get") (console.error(`similarity selftest: headers read as "${names}", want "A,get"`), (ok = false));
+  if (ok) console.log("similarity selftest: ok");
+  return ok;
+}
+
+const [cmd, ...rest] = process.argv.slice(2);
+const args = Object.fromEntries(rest.map((a) => {
+  const m = a.match(/^--([\w-]+)(?:=(.*))?$/);
+  if (!m) { console.error(`similarity: unknown argument "${a}"; next: node tools/similarity.mjs compare --source=<path> --ours=<path>`); process.exit(2); }
+  return [m[1], m[2] ?? ""];
+}));
+if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname)) {
+  if (args.fail) T.fail = Number(args.fail);
+  if (args.warn) T.warn = Number(args.warn);
+  if (cmd === "compare") process.exit(run(args));
+  else if (cmd === "audit") process.exit(audit(args));
+  else if (cmd === "selftest") process.exit(selftest() ? 0 : 1);
+  else {
+    console.error("similarity: unknown command; next: node tools/similarity.mjs compare --source=<path> --ours=<path> (or selftest)");
+    process.exit(2);
+  }
+}

@@ -129,6 +129,14 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   licence), is
   read only by a READER in a separate session; the implementer never opens it, never builds it,
   and never writes from its memory of it (`clean-room` skill).
+  **THE ENGINE IS NEVER TAINTED BY GPL.** Reading GPL code and writing MPL code from it without the
+  clean room's walls is never allowed, however small the piece: that includes the GPL code in this
+  tree. Moving or lifting code between directories starts at the licence gate (`node tools/lift.mjs
+  plan <from> --to=<dir>`, `lift` skill): GPL code bound for an MPL directory is rewritten through
+  the clean room, never moved, and the rewrite passes `tools/similarity.mjs compare` against it.
+  `make gpl-audit` (CI's `gpl-audit` job, and precheck) holds every MPL file, function by function,
+  against every GPL source in `.agents/skills/lift/gpl-sources.json` (id Software's Quake and
+  Quake II today); a source is listed there before it is read for this tree.
 - **THIS REPOSITORY IS PUBLIC.** Nothing sensitive goes in the tree, in workflow files or
   in repository variables: no tokens, keys, passwords, e-mail addresses, account or
   device ids, or paths under a home directory. Credentials live only in **GitHub
@@ -487,6 +495,7 @@ and the directories agree.
 | `determinism` | Anything in `engine/core`, any floating-point or RNG question, a golden failure |
 | `port` | Carrying a module over from its reference source (the working area's skill: `porting/`) |
 | `clean-room` | GPL source for code in an MPL directory, or source not compatible with GPL-2.0-or-later anywhere (the Quake 4 SDK): a reader in a separate session writes the facts, you never read, build or recall the source |
+| `lift` | Moving or rewriting code from one directory into another (a game's or a plugin's code lifted into a plugin or the engine, code brought in from outside): the licence gate, the clean-room lift for GPL code bound for MPL, the similarity gate and the GPL audit (`make gpl-audit`) |
 | `classic-compare` | Checking ours against the original Quake or Quake II black-box: the same scenario staged in the original's agent tools and in ours (`se-original`), pictures, monster places and moves compared; proved by running both, the original's GPL source read to explain a difference |
 | `port-from-ledger` | Building any piece of a classic game from its checklist ledger; writing the ledger first for a game that has none |
 | `gap-analysis` | The occasional audit of a ported game's ledger against its reference: rows re-checked, rows added, the missing count before and after |

@@ -196,7 +196,10 @@ another kind writes its own movement (Fall Line's skier, sled and others already
 one (`tools/check-plugins.mjs`, in `make agents-check`); the engine never depends on a plugin at all.
 The GPL directories are where the classic games are ported: their code may be written by reading
 the games' GPL source directly, and code copied from it keeps its copyright line. MPL-2.0 code
-never takes GPL code, so GPL source reaches it only through the clean room (AGENTS.md).
+never takes GPL code, so GPL source reaches it only through the clean room (AGENTS.md). And every
+MPL-2.0 file is compared, function by function, with every GPL source the tree knows (id
+Software's Quake and Quake II, listed in `.agents/skills/lift/gpl-sources.json`) on every pull
+request: `make gpl-audit`, CI's `gpl-audit` job, which fails a change that resembles one.
 
 Files do not repeat their licence in a header: the directory says it. Vendored code keeps its own
 (compatible) licence beside it (`engine/core/libm/LICENSE.md`). Data baked into the engine is

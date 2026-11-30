@@ -61,6 +61,9 @@ mechanism's (vehicle, checkpoint, track).
 
 ## Move code between homes
 
+0. **The licence gate first**: `node tools/lift.mjs plan <files> --to=<dir>` (`lift` skill). Only
+   a `direct` answer continues here; GPL code bound for an MPL directory is rewritten through the
+   clean room, never moved.
 1. `git mv` the files (so history follows), then rewrite includes and namespaces with one `sed`
    over the moved files and their tests.
 2. Retag: `ge:skill` names the new owner; test and golden files take the new prefix

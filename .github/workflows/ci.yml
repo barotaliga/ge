@@ -517,9 +517,38 @@ jobs:
       linux: ${{ needs.gates.outputs.full == 'true' }}
       scaffold: ${{ needs.gates.outputs.scaffold == 'true' }}
 
+  # THE ENGINE STAYS FREE OF GPL CODE: every MPL-2.0 file of the tree against every GPL source in
+  # .agents/skills/lift/gpl-sources.json, function by function (tools/similarity.mjs audit, lift
+  # skill). An unreviewed warn or fail stops the PR. The sources are fetched at their pinned
+  # commits and cached by the manifest's hash. Runs on every event the gates run on: it reads
+  # the whole tree, so a change anywhere can only be judged with all of it.
+  gpl-audit:
+    needs: gates
+    if: needs.gates.outputs.skip != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: .cache/gpl-sources
+          key: gpl-sources-${{ hashFiles('.agents/skills/lift/gpl-sources.json') }}
+      - run: make gpl-audit ARGS="--html=gpl-audit.html"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpl-audit
+          path: gpl-audit.html
+          if-no-files-found: ignore
+
   # The one check the ruleset requires: every job above passed, or was skipped by the rules.
   required:
-    needs: [gates, test, linux-gcc, windows, lint, packaging]
+    needs: [gates, gpl-audit, test, linux-gcc, windows, lint, packaging]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10

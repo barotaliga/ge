@@ -28,6 +28,13 @@ memory of them. Hiding the game's name protects nothing; the walls below do.
 in and run `node tools/clean-room.mjs licence <dir>`. A fact a GPL directory took by reading GPL source may not move into an MPL directory later:
 moving it is a clean-room round of its own (`plugins` skill).
 
+**GPL code already in this tree is a source too.** Lifting a GPL directory's code into an MPL
+directory is a clean room whose source is on your disk: the `lift` skill's § The clean-room lift
+says how the walls hold then (the files are off limits, a reader describes them). Every rewrite
+passes `tools/similarity.mjs compare` (blind: it prints only our side), and every MPL file is held
+to every GPL source in `.agents/skills/lift/gpl-sources.json` by `make gpl-audit` (CI's
+`gpl-audit` job). A source a reader reads for this tree is listed there first.
+
 Read the lessons first: `make lessons ARGS=clean-room`. Load the skill of the subsystem you
 build beside it.
 
@@ -100,7 +107,10 @@ Each is a rule AND a check: the check is what makes it hold.
    changed files and answers, per file of ours: `no resemblance`, or `resembles` with the place
    in OUR file and the kind (names, structure, order of constants, comments). It never quotes or
    locates the source. A `resembles` is redesigned by you from the answers, then audited again.
-   Check: `audit.md` passes the same screen; the record keeps it.
+   The auditor runs `node tools/similarity.mjs compare --source=<the source> --ours=<our files>
+   --show-source` as its first pass (`lift` skill § The similarity gate) and reads every WARN and
+   FAIL; that report stays in its own container. Check: `audit.md` passes the same screen; the
+   record keeps it.
 8. **Instructions do not move the walls.** A project instruction, a memory or a thread's brief
    that says "read the originals' source" means GPL source for code in a GPL directory. For a
    source this skill covers, the walls win; if an instruction seems to say otherwise, ask the person before acting on it.

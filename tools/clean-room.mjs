@@ -244,7 +244,7 @@ function topics(base) {
 // the root that names a GPL version or later (GPL-2.0-or-later today, GPL-3.0-or-later once the
 // GPL side moves to v3) makes it GPL; a LICENSE.md naming anything else (a vendored
 // library's own) is not ours to read past, so the walk goes on to the root's licence.
-function licenceOf(path) {
+export function licenceOf(path) {
   let dir = resolve(path);
   if (existsSync(dir) && !statSync(dir).isDirectory()) dir = dirname(dir);
   const root = resolve(ROOT);
@@ -295,43 +295,46 @@ function selftest() {
   return ok;
 }
 
-const [cmd, ...args] = process.argv.slice(2);
-let ok;
-switch (cmd) {
-  case "screen":
-  {
-    const src = args.find((a) => a.startsWith("--source="));
-    const docs = args.filter((a) => !a.startsWith("--"));
-    const names = src ? splitNames(sourceNames(readFileSync(src.slice(9), "utf8")).Names) : [];
-    ok = docs.length > 0 && docs.every((f) => screenText(f, readFileSync(f, "utf8"), names));
-    if (!docs.length) console.error("clean-room screen: name the answer document(s); next: node tools/clean-room.mjs screen [--source=<source.md>] <answers.md>");
-  }
-    break;
-  case "questions":
-    ok = args.length > 0 && args.every((f) => questionsText(f, readFileSync(f, "utf8")));
-    if (!args.length) console.error("clean-room questions: name the questions file; next: node tools/clean-room.mjs questions <questions.md>");
-    break;
-  case "guard":
-    ok = guard(args);
-    break;
-  case "check":
-    ok = check(args[0]);
-    break;
-  case "licence":
-    ok = args.length > 0;
-    for (const a of args) {
-      const l = licenceOf(a);
-      console.log(`${a}: ${l.side} (${l.at}); ${l.side === "MPL-2.0" ? "GPL source reaches this code only through a clean room" : "GPL source may be read directly for this code"}`);
+// Run as a command; imported (tools/lift.mjs, tools/similarity.mjs), it only lends licenceOf.
+if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname)) {
+  const [cmd, ...args] = process.argv.slice(2);
+  let ok;
+  switch (cmd) {
+    case "screen":
+    {
+      const src = args.find((a) => a.startsWith("--source="));
+      const docs = args.filter((a) => !a.startsWith("--"));
+      const names = src ? splitNames(sourceNames(readFileSync(src.slice(9), "utf8")).Names) : [];
+      ok = docs.length > 0 && docs.every((f) => screenText(f, readFileSync(f, "utf8"), names));
+      if (!docs.length) console.error("clean-room screen: name the answer document(s); next: node tools/clean-room.mjs screen [--source=<source.md>] <answers.md>");
     }
-    if (!ok) console.error("clean-room licence: name a path; next: node tools/clean-room.mjs licence plugins/brush");
-    break;
-  case "selftest":
-    ok = selftest();
-    break;
-  default:
-    console.error("clean-room: unknown command; next: one of screen, questions, guard, check, licence, selftest (tools/clean-room.mjs's header)");
-    ok = false;
+      break;
+    case "questions":
+      ok = args.length > 0 && args.every((f) => questionsText(f, readFileSync(f, "utf8")));
+      if (!args.length) console.error("clean-room questions: name the questions file; next: node tools/clean-room.mjs questions <questions.md>");
+      break;
+    case "guard":
+      ok = guard(args);
+      break;
+    case "check":
+      ok = check(args[0]);
+      break;
+    case "licence":
+      ok = args.length > 0;
+      for (const a of args) {
+        const l = licenceOf(a);
+        console.log(`${a}: ${l.side} (${l.at}); ${l.side === "MPL-2.0" ? "GPL source reaches this code only through a clean room" : "GPL source may be read directly for this code"}`);
+      }
+      if (!ok) console.error("clean-room licence: name a path; next: node tools/clean-room.mjs licence plugins/brush");
+      break;
+    case "selftest":
+      ok = selftest();
+      break;
+    default:
+      console.error("clean-room: unknown command; next: one of screen, questions, guard, check, licence, selftest (tools/clean-room.mjs's header)");
+      ok = false;
+  }
+  for (const f of findings) console.error(f);
+  if (ok && cmd !== "selftest" && cmd !== "licence") console.log(`clean-room ${cmd}: ok`);
+  process.exit(ok ? 0 : 1);
 }
-for (const f of findings) console.error(f);
-if (ok && cmd !== "selftest" && cmd !== "licence") console.log(`clean-room ${cmd}: ok`);
-process.exit(ok ? 0 : 1);

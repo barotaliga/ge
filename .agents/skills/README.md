@@ -24,6 +24,7 @@ router's Skills table and the directories against each other.
 | `determinism` | Bits, not closeness: FP flags, the libm rule, number semantics, golden failures |
 | `port` | WORKING skill (deleted with `porting/`): carrying a module over from its reference, bottom-up, bit-exact |
 | `clean-room` | GPL source for an MPL directory, or source not compatible with GPL-2.0-or-later anywhere: a reader in a separate session answers in a document with no code and no source names; the implementer builds from it, never reads or recalls the source, and holds every crossing to `tools/clean-room.mjs` |
+| `lift` | Moving code between directories by its licence: the gate (direct, clean room or ask), the clean-room lift, the similarity gate, the whole-tree GPL audit and its manifest |
 | `classic-compare` | Ours against the original game, black-box: one scenario staged in both, pictures and entities compared by script |
 | `port-from-ledger` | A classic game's piece built from its checklist ledger, rows marked in the same PR; the ledger written first when there is none |
 | `gap-analysis` | The occasional audit of a ported game's ledger: every row re-checked against main, missing rows added, the count reported |

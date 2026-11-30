@@ -9,6 +9,8 @@
 #   3. libm-check    no <cmath> transcendental in simulation code
 #   4. release       the changeset fragments valid
 #      mapsdk        the map SDK's Python tests (tools/mapsdk), all but the real builds
+#      gpl-audit     when the change reaches C or C++ or the audit: every MPL-2.0 file against
+#                    the GPL sources (`make gpl-audit`, about a minute; CI's gpl-audit job)
 #   5. build         every object and every program but the test executables, incremental
 #                    (PRECHECK_FULL_BUILD=1: the whole build); a change no build reads (prose,
 #                    the gates' Node and Python tools) stops after step 4; under PRECHECK_MIN_FREE_GB
@@ -83,6 +85,10 @@ gate_only='^(docs/|\.agents/|\.changes/|porting/.*\.md$|[^/]*\.md$|LICENSE$|\.gi
 # The list is taken whole first: under pipefail, grep -q quitting at its first match would kill
 # the listing with SIGPIPE and fail the pipe, and the build would be skipped.
 touched="$(git diff --name-only "$merge_base" --; git ls-files --others --exclude-standard)"
+# The GPL audit, when the change reaches C or C++ or the audit itself (its tool, its lists).
+if grep -Eq '\.(c|h|cc|cpp|hpp|inc|inl)$|^tools/(similarity|code-tokens)\.mjs$|^\.agents/skills/lift/' <<<"$touched"; then
+  gate gpl-audit make -s gpl-audit || true
+fi
 if ! grep -Evq "$gate_only" <<<"$touched"; then
   if ((${#failed[@]})); then
     echo "precheck: red: ${failed[*]} (each above; every gate's output in $log). Fix them, then" \
