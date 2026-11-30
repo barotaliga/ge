@@ -374,6 +374,45 @@ TEST(a_hosted_deathmatch_s_map_change_starts_the_next_level_of_the_recording) {
   fs::remove_all(root, ec);
 }
 
+// `disconnect` ends the hosted game, and the recording with it, at once: closed while the title is
+// up, never carried on into the next game the player starts.
+TEST(a_disconnect_from_the_hosted_game_closes_its_recording) {
+  const fs::path root = fs::temp_directory_path() / "ge_listen_record_dc_test";
+  std::error_code stale;
+  fs::remove_all(root, stale);
+  fs::create_directories(root / "id1");
+  {
+    std::vector<uint8_t> pak;
+    std::string error;
+    CHECK_MSG(ge::vfs::write_pak({{"maps/halls.bsp", halls()}}, &pak, &error), error);
+    std::ofstream(root / "id1" / "pak0.pak", std::ios::binary)
+        .write(reinterpret_cast<const char*>(pak.data()), static_cast<std::streamsize>(pak.size()));
+  }
+  cl::SearchPath files;
+  std::string error;
+  CHECK_MSG(cl::open_game_dir(root.string(), "", files, error), error);
+  cl::Listen l;
+  if (!start(l, files)) return;
+  ge::console::Console con;
+  con.add_command("disconnect", "disconnect: the game left",  // the window's: the game stopped
+                  [&l](ge::console::Console&, const ge::console::Args&) { cl::listen_stop(l); });
+  cl::ListenRecorder r;
+  cl::RecordSettings s;
+  cl::add_record_commands(con, r, l, files, s);
+  con.execute("record left2");
+  CHECK(r.on);
+  for (int i = 0; i < 20; i++) {
+    cl::listen_frame(l, {});
+    cl::record_tick(r, l, 1, con);
+  }
+  con.execute("disconnect");
+  CHECK(l.server == nullptr);
+  CHECK(!r.on && !r.file.is_open());
+  CHECK_MSG(con.output().back().find("1 level,") != std::string::npos, con.output().back());
+  std::error_code ec;
+  fs::remove_all(root, ec);
+}
+
 TEST(a_recording_keeps_the_place_names_it_was_played_with) {
   ge::classic::Locs places;
   ge::classic::add_loc(places, {256, 192, 64}, "hall");
