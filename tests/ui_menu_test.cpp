@@ -154,6 +154,30 @@ TEST(a_page_too_long_for_the_screen_is_scaled_to_fit) {
   CHECK(layout_problems(m, L, st).empty());
 }
 
+// A page of 21 rows (a game's OPTIONS) at 1280x720 closes its slabs up before it shrinks them,
+// so its words stay readable, and the hint and the small print in the corners keep the screen's
+// size however far the column shrank.
+TEST(a_long_page_closes_up_before_it_shrinks) {
+  Menu m;
+  Page& p = m.add_page("long", "OPTIONS");
+  for (int i = 0; i < 21; i++)
+    p.items.push_back({.id = "i" + std::to_string(i), .text = "ITEM", .hint = "What it does."});
+  MenuStyle st;
+  st.help = "ENTER SELECT   ESC BACK";
+  const MenuLayout L = layout_menu(m, 1280, 720, st);
+  CHECK(L.squeeze < 1);
+  CHECK_MSG(L.scale >= 0.5f, std::to_string(L.scale));  // the style's heights alone: about 0.4
+  CHECK(L.print_scale == 1);
+  CHECK(layout_problems(m, L, st).empty());
+  CHECK(L.items.back().bottom() < L.hint.y && L.hint.bottom() <= L.help.y);
+  for (size_t i = 1; i < L.items.size(); i++) CHECK(L.items[i].y >= L.items[i - 1].bottom());
+  // A short page keeps the style's heights.
+  Menu shortm;
+  shortm.add_page("few", "FEW").items = {{.id = "a", .text = "A"}, {.id = "b", .text = "B"}};
+  const MenuLayout S = layout_menu(shortm, 1280, 720, st);
+  CHECK(S.squeeze == 1 && S.scale == 1 && S.items[0].h == st.item_height);
+}
+
 TEST(layout_problems_name_text_too_wide_for_its_slab) {
   Menu m;
   m.add_page("root").items = {
