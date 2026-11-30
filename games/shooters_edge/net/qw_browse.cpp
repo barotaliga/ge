@@ -16,6 +16,7 @@
 #include <string_view>
 
 #include "net/packet.hpp"
+#include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 
 namespace shooters_edge::net {
@@ -180,6 +181,7 @@ gn::ServerQuery qw_query() {
   q.master = qw_master_query;
   q.read_master = qw_read_master;
   q.protocol = gn::protocol_id("shooters_edge", 1);  // our servers' beats (sv_master)
+  q.listing = listing_protocol("qw");                // the rendezvous's list (sv_rendezvous)
   return q;
 }
 

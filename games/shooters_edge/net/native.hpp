@@ -133,4 +133,11 @@ struct NativeJoin {
   double since = 0;  // when the offer came
 };
 
+// The protocol a game's servers are listed under at the rendezvous (`ServerGame::listing`) and its
+// browser asks for (`ServerQuery::listing`): one per game ("qw", "q2"), so JOIN A GAME in
+// QuakeWorld lists QuakeWorld's matches alone though both games' links are one protocol.
+inline uint32_t listing_protocol(const char* game) {
+  return ge::net::protocol_id(std::string("shooters_edge-native-") + game, kNativeVersion);
+}
+
 }  // namespace shooters_edge::net

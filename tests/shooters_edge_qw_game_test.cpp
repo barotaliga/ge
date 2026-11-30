@@ -47,6 +47,7 @@
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/q2_game.hpp"
+#include "shooters_edge/net/qw_browse.hpp"
 #include "shooters_edge/net/qw_client.hpp"
 #include "shooters_edge/net/qw_endpoint_cfg.hpp"
 #include "shooters_edge/net/qw_game.hpp"
@@ -171,7 +172,7 @@ TEST(classic_game_is_listed_at_the_rendezvous_on_its_native_node) {
   CHECK(!q.listing);
   gn::open_sim_transport(browser_port, net, gn::sim_address(1, kClientPort));
   gn::DirectoryConfig dc;
-  dc.protocol = se::native_config(0).protocol;
+  dc.protocol = se::qw_query().listing;  // what JOIN A GAME asks for, QuakeWorld's alone
   dc.rendezvous = rv_at;
   dc.seed = 5;
   gn::Directory d;

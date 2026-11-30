@@ -213,6 +213,26 @@ int server_list_add(ServerList& l, const Address& address, uint8_t from, int64_t
   return static_cast<int>(l.entries.size() - 1);
 }
 
+int server_list_take_listed(ServerList& l, const Directory& d, int64_t now_us) {
+  int added = 0;
+  for (const DirectoryEntry& de : d.entries) {
+    if (!(de.from & kFoundListed) || de.internet.family == Family::none) continue;
+    const size_t had = l.entries.size();
+    const int i = server_list_add(l, de.internet, kServerFromRendezvous, now_us);
+    if (i < 0) continue;
+    added += l.entries.size() > had ? 1 : 0;
+    ServerEntry& e = l.entries[static_cast<size_t>(i)];
+    e.session = de.advert.session;
+    if (e.answered) continue;  // its own answer says more than its advert
+    e.info.name = de.advert.name;
+    e.info.players = de.advert.seated;
+    e.info.max_players = de.advert.max_players;
+    e.info.locked = (de.advert.flags & kAdvertLocked) != 0;
+    e.ping_ms = de.ping_ms;
+  }
+  return added;
+}
+
 void server_list_update(ServerList& l, int64_t now_us) {
   if (l.transport == nullptr || l.refreshed_us < 0) return;
   Address from;
@@ -274,7 +294,7 @@ void server_list_view(const ServerList& l, const ServerFilter& filter, ServerSor
     const ServerEntry& e = l.entries[i];
     const ServerInfo& s = e.info;
     if (!(e.from & filter.from)) continue;
-    if (filter.hide_silent && !e.answered) continue;
+    if (filter.hide_silent && !e.answered && e.session == 0) continue;
     if (filter.hide_full && s.max_players > 0 && s.players >= s.max_players) continue;
     const bool empty = s.players + s.spectators == 0;
     if (filter.hide_empty && empty) continue;
