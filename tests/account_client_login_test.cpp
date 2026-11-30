@@ -11,9 +11,11 @@
 #include <filesystem>
 #include <string>
 
+#include "account/join_service.hpp"
 #include "account/ticket.hpp"
 #include "check.hpp"
 #include "net/crypto.hpp"
+#include "net/packet.hpp"
 #include "net/sim_network.hpp"
 
 namespace fs = std::filesystem;
@@ -113,6 +115,26 @@ TEST(client_login_trades_the_saved_ticket_for_a_code_a_server_spends) {
   CHECK(t.account == 1);
   CHECK(ga::service_login(w.svc, "niclas", c.code, "10.0.0.7:27001", w.now, t).refusal !=
         ga::Refusal::none);
+}
+
+// A secure join: the same file's ticket traded for a connect token to one host, which opens under
+// that host's key.
+TEST(client_join_trades_the_saved_ticket_for_a_connect_token) {
+  World w;
+  w.signed_in();
+  ga::ClientLogin c;
+  std::string why;
+  CHECK_MSG(ga::client_login_load(c, w.path, w.now / 1000000, why), why);
+  uint64_t id = 0;
+  gn::Key key{};
+  ga::service_host_key(w.svc, key_of(40), id, key);
+  const uint32_t protocol = gn::protocol_id("join-test", 1);
+  ga::client_join_ask(c, id, protocol, key_of(32), w.now);
+  w.run(c);
+  CHECK(c.step == ga::ClientLoginStep::code);
+  CHECK(c.token.host_id == id && c.token.client_id == 1);
+  gn::OpenedToken opened;
+  CHECK(gn::token_open(key, protocol, c.token.sealed.data(), opened));
 }
 
 TEST(client_login_refuses_no_file_and_a_ticket_run_out_in_a_players_words) {

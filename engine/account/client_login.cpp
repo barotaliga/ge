@@ -6,6 +6,7 @@
 // ge:test tests/account_client_login_test.cpp
 #include "account/client_login.hpp"
 
+#include "account/join_service.hpp"
 #include "account/ticket.hpp"
 #include "net/crypto.hpp"
 #include "net/udp_socket.hpp"
@@ -59,6 +60,13 @@ void client_login_ask(ClientLogin& c, const net::Key& fresh, int64_t now_us) {
   c.step = ClientLoginStep::asking;
 }
 
+void client_join_ask(ClientLogin& c, uint64_t host_id, uint32_t protocol, const net::Key& fresh,
+                     int64_t now_us) {
+  ask_start(c.ask, Op::join_token, c.master, c.key, join_token_fields(c.ticket, host_id, protocol),
+            fresh, now_us);
+  c.step = ClientLoginStep::asking;
+}
+
 bool client_login_update(ClientLogin& c, net::Transport& t, int64_t now_us) {
   if (c.step != ClientLoginStep::asking) return c.step != ClientLoginStep::idle;
   ask_update(c.ask, t, now_us);
@@ -72,6 +80,13 @@ bool client_login_update(ClientLogin& c, net::Transport& t, int64_t now_us) {
   if (!c.ask.done) return false;
   if (!c.ask.answered) {
     c.step = ClientLoginStep::silent;
+  } else if (c.ask.op == Op::join_token) {
+    const bool got =
+        c.ask.reply.refusal == Refusal::none && join_token_read(c.ask.reply.ticket, c.token);
+    c.step = got ? ClientLoginStep::code : ClientLoginStep::refused;
+    if (!got)
+      c.words = c.ask.reply.words.empty() ? "The account server gave no pass for this server."
+                                          : c.ask.reply.words;
   } else if (c.ask.reply.refusal != Refusal::none || c.ask.reply.code.empty()) {
     c.step = ClientLoginStep::refused;
     c.words = c.ask.reply.words;
