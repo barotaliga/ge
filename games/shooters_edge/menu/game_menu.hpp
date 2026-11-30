@@ -102,7 +102,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // (docs/console.md § Recipes); a player's window has none.
   void add_cvars(ge::console::Console& con, bool recipes = false);
   // A page that draws and reads its own rows is up (the server browser, the gallery, the demos,
-  // the games, classic enhance): a recipe's `menu_select` and `menu_list` refuse it.
+  // the games, classic enhance). A recipe's `menu_select` and `menu_list` refuse it, except
+  // classic enhance's pages, which are a menu of rows of their own (`recipe_menu`).
   bool on_own_page() const {
     return in_gallery_ || in_servers_ || in_demos_ || in_games_ || in_enhance_;
   }
