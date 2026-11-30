@@ -1970,6 +1970,11 @@ gs::ServerGame make() {
   g.version = 1;
   g.serve = serve;
   g.net_frame = net_frame;
+  // The native link's node, registered and listed at sv_rendezvous by the core.
+  g.native_node = [](void* game) -> ge::net::Node* {
+    const Game& gm = *static_cast<const Game*>(game);
+    return gm.qw && gm.qw->tunnel ? gm.qw->tunnel->node.get() : nullptr;
+  };
   g.match_report = match_report;
   g.phase = phase;
   g.sheet = [](const void* game, int, gs::SettingsSheet& out) {

@@ -114,11 +114,13 @@ const char* hosting_state_name(HostingState s) {
   return "?";
 }
 
-void hosting_start(Hosting& h, const HostingConfig& config, Node& node, SessionHost& session,
-                   Transport* lan, Transport* router, int64_t now_us) {
+namespace {
+
+void start(Hosting& h, const HostingConfig& config, Node& node, SessionHost* session,
+           Transport* lan, Transport* router, int64_t now_us) {
   h.config = config;
   h.node = &node;
-  h.session = &session;
+  h.session = session;
   h.lan = lan;
   h.router = router;
   h.state = HostingState::open;
@@ -148,17 +150,39 @@ void hosting_start(Hosting& h, const HostingConfig& config, Node& node, SessionH
     portmap_init(h.portmap, pc, *router);
     portmap_start(h.portmap, now_us);
   }
-  h.advert = advert_of(session, config.protocol, node.transport->local.port, config.name.c_str());
+  if (session != nullptr) {
+    h.advert =
+        advert_of(*session, config.protocol, node.transport->local.port, config.name.c_str());
+  } else {
+    h.advert = Advert{};
+    h.advert.protocol = config.protocol;
+    h.advert.port = node.transport->local.port;
+    h.advert.max_players = config.max_players;
+    h.advert.phase = SessionPhase::playing;
+    advert_name(h.advert, config.name.c_str());
+  }
   h.advert.session = h.config.session;
   h.advert.flags = config.locked ? kAdvertLocked : 0;
+}
+
+}  // namespace
+
+void hosting_start(Hosting& h, const HostingConfig& config, Node& node, SessionHost& session,
+                   Transport* lan, Transport* router, int64_t now_us) {
+  start(h, config, node, &session, lan, router, now_us);
+}
+
+void hosting_start(Hosting& h, const HostingConfig& config, Node& node, Transport* lan,
+                   Transport* router, int64_t now_us) {
+  start(h, config, node, nullptr, lan, router, now_us);
 }
 
 void hosting_update(Hosting& h, int64_t now_us) {
   if (!h.node || h.state == HostingState::idle || h.state == HostingState::closed) return;
   const bool open = h.state == HostingState::open;
-  h.advert.seated = session_player_count(*h.session, false);
+  h.advert.seated = h.session != nullptr ? session_player_count(*h.session, false) : 0;
   if (h.config.seated) h.advert.seated += h.config.seated(h.config.seated_ctx);
-  h.advert.phase = h.session->phase;
+  if (h.session != nullptr) h.advert.phase = h.session->phase;
   // Pings on the node's own socket, and the LAN's probes on the discovery socket.
   for (const Foreign& f : h.node->foreign) {
     uint8_t out[kProbeSize];
