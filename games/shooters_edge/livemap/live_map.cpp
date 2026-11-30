@@ -18,7 +18,7 @@
 #include "brush/map.hpp"
 #include "brush/pictures.hpp"
 #include "classic/content/open.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "console/cvar.hpp"
 #include "shooters_edge/client/demo_highlights.hpp"
 #include "ui/font.hpp"
@@ -572,7 +572,7 @@ ui::Rect live_map_rect(const Plate& p, ui::Rect area) { return ov::fit_rect(p, a
 
 std::span<const uint8_t> recording_palette(const cl::SearchPath& files, const cl::DemoState& s,
                                            std::vector<uint8_t>& store) {
-  const ge::classicenhance::Profile* q2 = ge::classicenhance::find_profile("q2");
+  const ge::classic::content::Profile* q2 = ge::classic::content::find_profile("q2");
   if (from_q2(s) && q2 != nullptr) return cl::game_palette(files, store, *q2);
   return cl::game_palette(files, store);
 }

@@ -15,7 +15,7 @@
 #include "assets/pcx.hpp"
 #include "audio/synth.hpp"
 #include "classic/content/cin.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/client/cinematic.hpp"
 #include "ui/raster.hpp"
@@ -100,7 +100,7 @@ void run(ge::lab::Lab& lab) {
     const size_t cut = folder.find_last_of('/');
     const std::string base = cut == std::string::npos ? "." : folder.substr(0, cut);
     const std::string game = cut == std::string::npos ? folder : folder.substr(cut + 1);
-    const ge::classicenhance::Profile* q2 = ge::classicenhance::find_profile("q2");
+    const ge::classic::content::Profile* q2 = ge::classic::content::find_profile("q2");
     if (q2 == nullptr || !cl::open_game_dir(base, game, files, error, *q2)) {
       lab.fail("se-cinematic: " + error, "Pass --game=<basedir>/baseq2. Skill: classic.");
       return;

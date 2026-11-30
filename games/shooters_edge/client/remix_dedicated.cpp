@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "console/cvar.hpp"
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/installs.hpp"
@@ -35,7 +35,7 @@ const Bound& bound() {
   return b;
 }
 
-std::string whose(const ce::Profile* p, std::string_view id) {
+std::string whose(const ge::classic::content::Profile* p, std::string_view id) {
   return p != nullptr ? std::string(p->what) : std::string(id);
 }
 
@@ -57,7 +57,7 @@ std::span<const gs::GameRule> remix_rules() {
     helps.emplace_back("The game the server serves, given on its command line.");
     for (const auto& [id, dir] : base.dirs) {
       names.push_back(basedir_setting(id));
-      const ce::Profile* p = ce::find_profile(id);
+      const ge::classic::content::Profile* p = ge::classic::content::find_profile(id);
       helps.push_back("The folder " + whose(p, id) +
                       " is installed in: served from there when the command line names no root, "
                       "and read by classic remix while the other game is served.");
@@ -100,11 +100,11 @@ std::string open_server_remix(RemixFiles& r, const std::map<std::string, std::st
     return line;
   };
   if (!s.enabled) return off("");
-  const ce::Profile* mine = ce::find_profile(played);
+  const ge::classic::content::Profile* mine = ge::classic::content::find_profile(played);
   // The other game: the first whose install is set and is not the one served.
-  const ce::Profile* other = nullptr;
+  const ge::classic::content::Profile* other = nullptr;
   std::string other_at, other_base;
-  for (const ce::Profile& p : ce::kProfiles) {
+  for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles) {
     const auto at = rules.find(basedir_setting(p.id));
     if (p.id == played || at == rules.end() || at->second.empty()) continue;
     other_at = at->second;

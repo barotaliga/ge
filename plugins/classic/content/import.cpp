@@ -176,10 +176,10 @@ constexpr const char* kTakenFile = "taken.txt";
 
 // The taken file of a take-in: `taken.txt` when the source held the base game, else
 // `taken-<pack folders>.txt`, so taking a pack in alone never sets the base game's claim aside.
-std::string taken_name(const std::vector<const classicenhance::MissionPack*>& packs, bool base) {
+std::string taken_name(const std::vector<const classic::content::MissionPack*>& packs, bool base) {
   if (base || packs.empty()) return kTakenFile;
   std::string n = "taken";
-  for (const classicenhance::MissionPack* m : packs) n += "-" + std::string(m->folder);
+  for (const classic::content::MissionPack* m : packs) n += "-" + std::string(m->folder);
   return n + ".txt";
 }
 
@@ -187,8 +187,8 @@ std::string taken_name(const std::vector<const classicenhance::MissionPack*>& pa
 // `music`) and every file it put in place is still there at its size; with the profile `game`,
 // the packs it took in (`*packs`) and whether it held the base game (`*base`).
 bool taken_before(const fs::path& dir, const std::string& print, bool music,
-                  const classicenhance::Profile& game,
-                  std::vector<const classicenhance::MissionPack*>* packs, bool* base) {
+                  const classic::content::Profile& game,
+                  std::vector<const classic::content::MissionPack*>* packs, bool* base) {
   std::error_code ec;
   for (auto it = fs::directory_iterator(dir, ec); !ec && it != fs::directory_iterator();
        it.increment(ec)) {
@@ -198,7 +198,7 @@ bool taken_before(const fs::path& dir, const std::string& print, bool music,
     std::string line;
     if (!in || !std::getline(in, line) || line != "taken 2") continue;
     bool print_ok = false, music_ok = !music, any = false, files_ok = true;
-    std::vector<const classicenhance::MissionPack*> found;
+    std::vector<const classic::content::MissionPack*> found;
     bool held_base = true;
     while (files_ok && std::getline(in, line)) {
       if (line.starts_with("fingerprint ")) {
@@ -208,7 +208,7 @@ bool taken_before(const fs::path& dir, const std::string& print, bool music,
       } else if (line.starts_with("base ")) {
         held_base = line.substr(5) == "1";
       } else if (line.starts_with("pack ")) {
-        if (const auto* m = classicenhance::find_pack(game, line.substr(5))) found.push_back(m);
+        if (const auto* m = classic::content::find_pack(game, line.substr(5))) found.push_back(m);
       } else if (line.starts_with("file ")) {
         const size_t sp = line.find(' ', 5);
         if (sp == std::string::npos) {
@@ -238,7 +238,7 @@ void write_taken(const fs::path& dir, const std::string& from, const std::string
   std::string text = "taken 2\nsource " + fs::weakly_canonical(from, ec).generic_string() +
                      "\nfingerprint " + print + "\nmusic " + (music ? "1" : "0") + "\nbase " +
                      (r.base ? "1" : "0") + "\n";
-  for (const classicenhance::MissionPack* m : r.packs)
+  for (const classic::content::MissionPack* m : r.packs)
     text += "pack " + std::string(m->folder) + "\n";
   std::vector<std::string> files = r.copied;
   files.insert(files.end(), r.same.begin(), r.same.end());
@@ -330,7 +330,7 @@ bool open_seven(const std::string& path, const std::string& scratch, Tree* out,
 
 // Whether the folder `l` (lower case, ending in '/') is a base or multiplayer folder of a profile.
 bool base_like(std::string_view folder) {
-  for (const classicenhance::Profile& p : classicenhance::kProfiles)
+  for (const classic::content::Profile& p : classic::content::kProfiles)
     if (folder == lower(p.base_dir) ||
         (!p.multiplayer_dir.empty() && folder == lower(p.multiplayer_dir)))
       return true;
@@ -387,13 +387,13 @@ bool open_tree(const std::string& path, Tree* out, std::string* error, const std
   return true;
 }
 
-const classicenhance::Profile* find_game(const Tree& tree, std::string* prefix) {
-  const classicenhance::Profile* best = nullptr;
+const classic::content::Profile* find_game(const Tree& tree, std::string* prefix) {
+  const classic::content::Profile* best = nullptr;
   size_t best_depth = ~size_t(0);
-  for (const classicenhance::Profile& p : classicenhance::kProfiles) {
+  for (const classic::content::Profile& p : classic::content::kProfiles) {
     const std::string base = lower(p.base_dir) + "/";
-    const std::string firsts[] = {base + classicenhance::pack_name(p, 0),
-                                  base + classicenhance::zip_name(p, 0)};
+    const std::string firsts[] = {base + classic::content::pack_name(p, 0),
+                                  base + classic::content::zip_name(p, 0)};
     for (const TreeFile& f : tree.files) {
       const std::string l = lower(f.path);
       for (const std::string& want : firsts) {
@@ -411,10 +411,10 @@ const classicenhance::Profile* find_game(const Tree& tree, std::string* prefix) 
   return best;
 }
 
-std::vector<FoundPack> find_packs(const Tree& tree, const classicenhance::Profile* game,
+std::vector<FoundPack> find_packs(const Tree& tree, const classic::content::Profile* game,
                                   const PackIdentifier& identify) {
   std::vector<FoundPack> out;
-  const auto have = [&](const classicenhance::MissionPack* m) {
+  const auto have = [&](const classic::content::MissionPack* m) {
     return std::any_of(out.begin(), out.end(), [&](const FoundPack& f) { return f.pack == m; });
   };
   std::set<std::string> folders;  // every folder in the tree, lower case, '/' at the end
@@ -427,7 +427,8 @@ std::vector<FoundPack> find_packs(const Tree& tree, const classicenhance::Profil
   }
   std::vector<const TreeFile*> unnamed;  // first packs in no pack's folder
   struct Undecided {
-    std::vector<std::pair<const classicenhance::Profile*, const classicenhance::MissionPack*>> by;
+    std::vector<std::pair<const classic::content::Profile*, const classic::content::MissionPack*>>
+        by;
     std::string root;
   };
   std::vector<Undecided> undecided;  // in a folder two games' packs are named, neither told apart
@@ -443,17 +444,18 @@ std::vector<FoundPack> find_packs(const Tree& tree, const classicenhance::Profil
     if (name != "pak0.pak" || base_like(folder)) continue;
     // In a folder named after a pack: the game whose pack it is, told by the base folder beside
     // it, then by its digest, then by the one game with a pack of that name.
-    std::vector<std::pair<const classicenhance::Profile*, const classicenhance::MissionPack*>> by;
-    for (const classicenhance::Profile& p : classicenhance::kProfiles)
-      if (const auto* m = classicenhance::find_pack(p, folder)) by.emplace_back(&p, m);
+    std::vector<std::pair<const classic::content::Profile*, const classic::content::MissionPack*>>
+        by;
+    for (const classic::content::Profile& p : classic::content::kProfiles)
+      if (const auto* m = classic::content::find_pack(p, folder)) by.emplace_back(&p, m);
     if (by.empty()) {
       unnamed.push_back(&f);
       continue;
     }
     const std::string above = parent_of(parent_of(l));
     const std::string up = above.empty() ? "" : above + "/";
-    const classicenhance::Profile* pick = nullptr;
-    const classicenhance::MissionPack* pack = nullptr;
+    const classic::content::Profile* pick = nullptr;
+    const classic::content::MissionPack* pack = nullptr;
     for (const auto& [p, m] : by) {
       if (folders.contains(up + lower(p->base_dir) + "/") || (game == p && by.size() > 1)) {
         pick = p;
@@ -465,7 +467,7 @@ std::vector<FoundPack> find_packs(const Tree& tree, const classicenhance::Profil
       std::vector<uint8_t> bytes;
       std::string why;
       if (f.read(&bytes, &why)) {
-        const classicenhance::Profile* g = nullptr;
+        const classic::content::Profile* g = nullptr;
         if (const auto* m = identify(bytes.size(), assets::sha256_hex(bytes), &g)) {
           pick = g;
           pack = m;
@@ -484,7 +486,7 @@ std::vector<FoundPack> find_packs(const Tree& tree, const classicenhance::Profil
   // A pack two games name alike with neither base folder beside it and an unknown digest (the
   // Quake packs' disc, its second pack patched): the game of the other packs beside it, when they
   // all agree on one.
-  const classicenhance::Profile* beside = nullptr;
+  const classic::content::Profile* beside = nullptr;
   bool agreed = !out.empty();
   for (const FoundPack& f : out) {
     agreed = agreed && (beside == nullptr || beside == f.game);
@@ -503,8 +505,8 @@ std::vector<FoundPack> find_packs(const Tree& tree, const classicenhance::Profil
     std::vector<uint8_t> bytes;
     std::string why;
     if (!f->read(&bytes, &why)) continue;
-    const classicenhance::Profile* g = nullptr;
-    const classicenhance::MissionPack* m = identify(bytes.size(), assets::sha256_hex(bytes), &g);
+    const classic::content::Profile* g = nullptr;
+    const classic::content::MissionPack* m = identify(bytes.size(), assets::sha256_hex(bytes), &g);
     if (m == nullptr || have(m)) continue;
     FoundPack found{g, m, "", f->path, "", "", false};
     for (const std::string& d : folders) {
@@ -541,14 +543,14 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
   if (!open_tree(from, &tree, error, scratch.string())) return false;
   tree.source = from;
   std::string prefix;
-  const classicenhance::Profile* game = find_game(tree, &prefix);
+  const classic::content::Profile* game = find_game(tree, &prefix);
   const PackIdentifier identify =
-      opts.identify ? opts.identify : PackIdentifier(classicenhance::known_pack);
+      opts.identify ? opts.identify : PackIdentifier(classic::content::known_pack);
   // Taken in before and unchanged since: nothing to read (import.hpp § Taken in once). Only the
   // base game's folder and the packs' folders named after them are known before the packs are
   // read, so a source of packs alone is checked against every game's taken files.
   const std::string print = fingerprint(tree);
-  for (const classicenhance::Profile& p : classicenhance::kProfiles) {
+  for (const classic::content::Profile& p : classic::content::kProfiles) {
     if (game != nullptr && game != &p) continue;
     const fs::path dir = fs::path(data_root) / std::string(p.id);
     if (taken_before(dir, print, opts.music, p, &out->packs, &out->base) &&
@@ -567,7 +569,7 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
   const std::vector<FoundPack> packs = find_packs(tree, game, identify);
   if (game == nullptr && packs.empty()) {
     *error = "no game this knows is in " + from + " (looked for " +
-             classicenhance::first_pack_path(classicenhance::q1_profile()) +
+             classic::content::first_pack_path(classic::content::q1_profile()) +
              ", the other games' first packs and their mission packs at any depth); point at the "
              "game's own folder, its disc, its disc image or its release archive";
     return false;
@@ -610,7 +612,7 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
     if (!f.pack_file.empty())
       for (const TreeFile& t : tree.files)
         if (t.path == f.pack_file)
-          singles.emplace_back(folder + "/" + classicenhance::pack_name(*game, 0), &t);
+          singles.emplace_back(folder + "/" + classic::content::pack_name(*game, 0), &t);
   }
   const auto put = [&](const std::string& rel, const std::vector<uint8_t>& bytes) {
     say("copying " + rel);
@@ -666,7 +668,7 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
   for (const TreeFile& f : tree.files) {
     if (!out->base) break;
     const std::string l = lower(f.path);
-    if (!l.starts_with(lp) || last_part(l) != classicenhance::pack_name(*game, 0)) continue;
+    if (!l.starts_with(lp) || last_part(l) != classic::content::pack_name(*game, 0)) continue;
     const std::string folder = parent_of(l.substr(lp.size()));
     if (folder.empty() || folder.find('/') != std::string::npos || base_like(folder) ||
         std::any_of(packs.begin(), packs.end(),
@@ -825,7 +827,7 @@ std::vector<Offer> find_offers(const std::vector<std::string>& roots,
   // The sources games were taken in from look for packs too: a pack beside a base game taken in
   // before packs were known.
   std::vector<std::string> all = roots;
-  for (const classicenhance::Profile& g : classicenhance::kProfiles) {
+  for (const classic::content::Profile& g : classic::content::kProfiles) {
     const fs::path dir = fs::path(data_root) / std::string(g.id);
     for (const fs::directory_entry& e : fs::directory_iterator(dir, ec)) {
       const std::string n = e.path().filename().string();
@@ -837,12 +839,13 @@ std::vector<Offer> find_offers(const std::vector<std::string>& roots,
           all.push_back(line.substr(7));
     }
   }
-  const auto taken = [&](const classicenhance::Profile& g, const classicenhance::MissionPack& m) {
+  const auto taken = [&](const classic::content::Profile& g,
+                         const classic::content::MissionPack& m) {
     return fs::is_regular_file(fs::path(data_root) / std::string(g.id) / std::string(m.folder) /
-                                   classicenhance::pack_name(g, 0),
+                                   classic::content::pack_name(g, 0),
                                ec);
   };
-  const auto offered = [&](const classicenhance::MissionPack* m) {
+  const auto offered = [&](const classic::content::MissionPack* m) {
     return std::any_of(out.begin(), out.end(), [&](const Offer& o) { return o.pack == m; });
   };
   const auto child = [&](const fs::path& dir, std::string_view name) {
@@ -862,13 +865,13 @@ std::vector<Offer> find_offers(const std::vector<std::string>& roots,
     for (const auto& [n, size] : names) {
       const std::string l = lower(n);
       const std::string folder = last_part(parent_of(l));
-      for (const classicenhance::Profile& g : classicenhance::kProfiles) {
-        if (last_part(l) != lower(classicenhance::pack_name(g, 0))) continue;
+      for (const classic::content::Profile& g : classic::content::kProfiles) {
+        if (last_part(l) != lower(classic::content::pack_name(g, 0))) continue;
         bool other_base = false;
-        for (const classicenhance::Profile& o : classicenhance::kProfiles)
+        for (const classic::content::Profile& o : classic::content::kProfiles)
           other_base = other_base || (&o != &g && has_folder(o.base_dir));
         const bool named_here = !other_base || has_folder(g.base_dir);
-        for (const classicenhance::MissionPack& m : g.packs) {
+        for (const classic::content::MissionPack& m : g.packs) {
           if (size != m.size && (folder != lower(m.folder) || !named_here)) continue;
           if (offered(&m) || taken(g, m)) continue;
           out.push_back({file.string(), &g, &m});
@@ -922,24 +925,24 @@ std::vector<Offer> find_offers(const std::vector<std::string>& roots,
       const fs::path dir = it->path();
       const std::string name = lower(dir.filename().string());
       if (!inside_data(dir, data_root)) {
-        for (const classicenhance::Profile& g : classicenhance::kProfiles) {
-          const classicenhance::MissionPack* m = classicenhance::find_pack(g, name);
+        for (const classic::content::Profile& g : classic::content::kProfiles) {
+          const classic::content::MissionPack* m = classic::content::find_pack(g, name);
           if (m == nullptr || offered(m) || taken(g, *m)) continue;
-          const fs::path held = child(dir, classicenhance::pack_name(g, 0));
+          const fs::path held = child(dir, classic::content::pack_name(g, 0));
           if (held.empty()) continue;
           // Two games name a pack's folder alike (rogue): a first pack the size of another
           // game's known release is that one, not this game's.
           const uint64_t held_size = fs::file_size(held, ec);
           bool known_other = false;
-          for (const classicenhance::Profile& o : classicenhance::kProfiles)
-            for (const classicenhance::MissionPack& p : o.packs)
+          for (const classic::content::Profile& o : classic::content::kProfiles)
+            for (const classic::content::MissionPack& p : o.packs)
               known_other = known_other || (&p != m && held_size != m->size && p.size == held_size);
           if (known_other) continue;
           // The pack beside this game's base folder: the install; another game's base folder
           // beside it: not this game's pack.
           const bool with_base = !child(dir.parent_path(), lower(g.base_dir)).empty();
           bool other_base = false;
-          for (const classicenhance::Profile& o : classicenhance::kProfiles)
+          for (const classic::content::Profile& o : classic::content::kProfiles)
             other_base =
                 other_base || (&o != &g && !child(dir.parent_path(), lower(o.base_dir)).empty());
           if (other_base && !with_base) continue;
@@ -947,8 +950,8 @@ std::vector<Offer> find_offers(const std::vector<std::string>& roots,
         }
         const fs::path first = child(dir, "pak0.pak");
         const uint64_t size = first.empty() ? 0 : fs::file_size(first, ec);
-        for (const classicenhance::Profile& g : classicenhance::kProfiles)
-          for (const classicenhance::MissionPack& m : g.packs) {
+        for (const classic::content::Profile& g : classic::content::kProfiles)
+          for (const classic::content::MissionPack& m : g.packs) {
             if (size != m.size || offered(&m) || taken(g, m) || base_like(name)) continue;
             fs::path top = dir;  // the folder under the root that holds it
             while (top.has_parent_path() && top.parent_path() != root && top != root)

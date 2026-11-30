@@ -65,8 +65,8 @@
 #include <string_view>
 #include <vector>
 
+#include "classic/content/profile.hpp"
 #include "classic/content/soundtrack.hpp"
-#include "classicenhance/profile.hpp"
 #include "vfs/disc.hpp"
 
 namespace ge::classic::content {
@@ -94,17 +94,17 @@ bool open_tree(const std::string& path, Tree* out, std::string* error,
 
 // The game the tree holds: its content profile and the folder above its base folder ("" the top);
 // null when none.
-const classicenhance::Profile* find_game(const Tree& tree, std::string* prefix);
+const classic::content::Profile* find_game(const Tree& tree, std::string* prefix);
 
 // Which mission pack, of which game, a first pack of `size` bytes with SHA-256 `sha256` is; null
-// when none (`classicenhance::known_pack` by default).
-using PackIdentifier = std::function<const classicenhance::MissionPack*(
-    uint64_t size, std::string_view sha256, const classicenhance::Profile** game)>;
+// when none (`classic::content::known_pack` by default).
+using PackIdentifier = std::function<const classic::content::MissionPack*(
+    uint64_t size, std::string_view sha256, const classic::content::Profile** game)>;
 
 // A mission pack found in a tree.
 struct FoundPack {
-  const classicenhance::Profile* game = nullptr;
-  const classicenhance::MissionPack* pack = nullptr;
+  const classic::content::Profile* game = nullptr;
+  const classic::content::MissionPack* pack = nullptr;
   std::string root;       // its own folder, lower case with '/' at the end ("" the tree's top)
   std::string pack_file;  // its first pack's path when it lies under another folder's name
   std::string loose;      // another folder named after it whose content folders go with it
@@ -117,7 +117,7 @@ struct FoundPack {
 // `.iso`, `.img` or `.bin`) has it unpacked into `<data>/.unpacking/`, read as a disc image above,
 // and removed when the take-in ends (a 7z is unpacked again on each take-in, unchanged or not).
 //
-// **Mission packs** (`find_packs`): a game's official add-ons (classicenhance/profile.hpp's
+// **Mission packs** (`find_packs`): a game's official add-ons (classic/content/profile.hpp's
 // `MissionPack`) are found beside its base folder or alone, and copied into
 // `<data>/<profile id>/<pack folder>/` beside the base folder, where the game plays them over it:
 // - by name: a `pak0.pak` in a folder named after one of the game's packs (`hipnotic` beside
@@ -134,17 +134,17 @@ struct FoundPack {
 // reads its music files and its packs' music.
 //
 // The mission packs in the tree, of `game` when it is not null (as above).
-std::vector<FoundPack> find_packs(const Tree& tree, const classicenhance::Profile* game,
+std::vector<FoundPack> find_packs(const Tree& tree, const classic::content::Profile* game,
                                   const PackIdentifier& identify);
 
 struct ImportReport {
-  const classicenhance::Profile* game = nullptr;
+  const classic::content::Profile* game = nullptr;
   std::string game_dir;             // <data>/<profile id>: the install the game opens
   std::vector<std::string> copied;  // written, relative to game_dir
   std::vector<std::string> same;    // already there, unchanged
   std::vector<StoredTrack> tracks;  // the music kept (soundtrack.hpp)
   std::vector<std::string> notes;   // what was found and left (a track that did not decode ...)
-  std::vector<const classicenhance::MissionPack*> packs;  // the mission packs taken in with it
+  std::vector<const classic::content::MissionPack*> packs;  // the mission packs taken in with it
   bool base = true;          // the source held the base game itself, not only its packs
   std::string music_folder;  // the tracks' folder under game_dir: "" the game's, else a pack's
   // The source was taken in before and has not changed since (`taken.txt` below): nothing was
@@ -180,8 +180,8 @@ std::vector<std::string> store_folders();
 // A mission pack found on this machine and not yet in the data folder: offered to the player.
 struct Offer {
   std::string source;  // what to take in: the install holding it, its own folder, or the volume
-  const classicenhance::Profile* game = nullptr;
-  const classicenhance::MissionPack* pack = nullptr;
+  const classic::content::Profile* game = nullptr;
+  const classic::content::MissionPack* pack = nullptr;
 };
 
 // THE PACKS OFFERED WITHOUT BEING ASKED (`find_offers`): under each of `roots` (`store_folders`),

@@ -42,7 +42,7 @@
 #include <vector>
 
 #include "brush/write.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/num_text.hpp"
@@ -1922,7 +1922,7 @@ const gl::LabSpec kSpec{
          "replaced per run"},
         {"jobs", "0", "a set's matches at once (0: one a hardware thread)"},
         {"basedir", "", "a folder holding a game folder: play one of its maps"},
-        {"game", ge::classicenhance::kProfiles[0].base_dir.data(),
+        {"game", ge::classic::content::kProfiles[0].base_dir.data(),
          "the game folder under --basedir"},
         {"map", "", "with --basedir: the map (e1m2 when empty)"},
         {"save", "", "also write the recording to this path (ending in z, .mvdz: packed)"},

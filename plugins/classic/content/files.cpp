@@ -15,8 +15,7 @@
 
 #include "classic/content/fs_words.hpp"
 #include "classic/content/load_order.hpp"
-#include "classicenhance/cached.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "save/file.hpp"
 #include "vfs/zip.hpp"
 
@@ -47,7 +46,7 @@ bool add_archive(SearchPath& path, const std::string& name, std::vector<uint8_t>
 }
 
 bool open_game_dir(const std::string& basedir, const std::string& game, SearchPath& out,
-                   std::string& error, const ge::classicenhance::Profile& content) {
+                   std::string& error, const ge::classic::content::Profile& content) {
   std::shared_ptr<MapGroups> groups = std::move(out.groups);
   std::shared_ptr<FileLinks> links = std::move(out.links);
   out = SearchPath{};
@@ -59,7 +58,7 @@ bool open_game_dir(const std::string& basedir, const std::string& game, SearchPa
   if (!fs::is_directory(root / game, ec)) {
     error = "the game folder " + (root / game).string() +
             " does not exist. Point the game at the folder that holds " + base + "/" +
-            ge::classicenhance::pack_name(content, 0) + ".";
+            ge::classic::content::pack_name(content, 0) + ".";
     return false;
   }
   std::string why;
@@ -95,7 +94,7 @@ bool open_game_dir(const std::string& basedir, const std::string& game, SearchPa
   return true;
 }
 
-fs::path client_folder(const fs::path& root, const ge::classicenhance::Profile& content) {
+fs::path client_folder(const fs::path& root, const ge::classic::content::Profile& content) {
   const std::string_view name = load_order_of(content).client_folder;
   if (name.empty()) return {};
   std::error_code ec;
@@ -193,14 +192,14 @@ std::span<const uint8_t> find_file(const SearchPath& path, std::string_view name
 }
 
 std::span<const uint8_t> game_palette(const SearchPath& path, std::vector<uint8_t>& store,
-                                      const ge::classicenhance::Profile& content) {
-  return ge::classicenhance::palette_of(content, find_file(path, content.palette, store));
+                                      const ge::classic::content::Profile& content) {
+  return ge::classic::content::palette_of(content, find_file(path, content.palette, store));
 }
 
 std::span<const uint8_t> map_lit(const SearchPath& path, std::string_view map,
                                  std::vector<uint8_t>& store, std::string* found,
-                                 const ge::classicenhance::Profile& content) {
-  std::string beside = ge::classicenhance::asset_path(content.maps, map);
+                                 const ge::classic::content::Profile& content) {
+  std::string beside = ge::classic::content::asset_path(content.maps, map);
   if (const size_t dot = beside.rfind('.'); dot != std::string::npos) beside.resize(dot);
   beside += ".lit";
   const std::string kept = "lits/" + std::string(map) + ".lit";
@@ -258,11 +257,11 @@ bool sky_box_files(const SearchPath& path, std::string_view name, SkyBoxFiles* o
 }
 
 std::vector<std::string> map_names(const SearchPath& path,
-                                   const ge::classicenhance::Profile& content) {
-  const ge::classicenhance::AssetKind& maps = content.maps;
+                                   const ge::classic::content::Profile& content) {
+  const ge::classic::content::AssetKind& maps = content.maps;
   std::set<std::string> names;
   for (const ge::vfs::Listed& l : ge::vfs::list(path.vfs)) {
-    const std::string_view n = ge::classicenhance::asset_name(maps, l.name);
+    const std::string_view n = ge::classic::content::asset_name(maps, l.name);
     if (!n.empty() && n.find('/') == std::string_view::npos) names.emplace(n);
   }
   std::vector<std::string> out;
@@ -298,7 +297,7 @@ std::string search_path_text(const SearchPath& path, bool totals) {
 }
 
 std::vector<std::span<const uint8_t>> content_packs(const SearchPath& path) {
-  const ge::classicenhance::Profile& p = ge::classicenhance::q1_profile();
+  const ge::classic::content::Profile& p = ge::classic::content::q1_profile();
   const auto name_of = [](const std::string& at) {
     std::string n = fs::path(at).filename().string();
     for (char& c : n) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
@@ -326,8 +325,8 @@ std::vector<std::span<const uint8_t>> content_packs(const SearchPath& path) {
     const std::string n = name_of(s.path);
     if (s.kind == ge::vfs::SourceKind::pack && numbered(n)) {
       out.emplace_back(s.bytes);
-      first = first || n == ge::classicenhance::pack_name(p, 0);
-    } else if (s.kind == ge::vfs::SourceKind::zip && n == ge::classicenhance::zip_name(p, 0)) {
+      first = first || n == ge::classic::content::pack_name(p, 0);
+    } else if (s.kind == ge::vfs::SourceKind::zip && n == ge::classic::content::zip_name(p, 0)) {
       zip = s.bytes;
     }
   }
@@ -340,30 +339,19 @@ std::vector<std::span<const uint8_t>> content_packs(const SearchPath& path) {
 std::vector<std::span<const uint8_t>> content_packs_with_mission(const SearchPath& path) {
   std::vector<std::span<const uint8_t>> out = content_packs(path);
   if (out.empty()) return out;
-  const ge::classicenhance::Profile& q1 = ge::classicenhance::q1_profile();
-  const ge::classicenhance::Profile* q2 = ge::classicenhance::find_profile("q2");
+  const ge::classic::content::Profile& q1 = ge::classic::content::q1_profile();
+  const ge::classic::content::Profile* q2 = ge::classic::content::find_profile("q2");
   const std::string& game = path.vfs.sources.front().game;
   for (const ge::vfs::Source& s : path.vfs.sources) {
     if (s.game == game || s.kind != ge::vfs::SourceKind::pack) continue;
-    if (ge::classicenhance::find_pack(q1, s.game) == nullptr &&
-        (q2 == nullptr || ge::classicenhance::find_pack(*q2, s.game) == nullptr))
+    if (ge::classic::content::find_pack(q1, s.game) == nullptr &&
+        (q2 == nullptr || ge::classic::content::find_pack(*q2, s.game) == nullptr))
       continue;
     std::string n = fs::path(s.path).filename().string();
     for (char& c : n) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
     if (n.starts_with(q1.pack_stem) && n.ends_with(q1.pack_ext)) out.emplace_back(s.bytes);
   }
   return out;
-}
-
-std::filesystem::path content_cache(const SearchPath& path, const std::filesystem::path& root) {
-  const std::vector<std::span<const uint8_t>> base = content_packs(path);
-  if (base.empty()) return {};
-  const std::vector<std::span<const uint8_t>> laid = content_packs_with_mission(path);
-  if (laid.size() > base.size()) {
-    const std::filesystem::path dir = ge::classicenhance::find_cache(laid, root);
-    if (!dir.empty()) return dir;
-  }
-  return ge::classicenhance::find_cache(base, root);
 }
 
 namespace {

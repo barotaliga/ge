@@ -30,7 +30,7 @@
 #include <string_view>
 #include <vector>
 
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "vfs/search.hpp"
 
 namespace ge::classic::content {
@@ -66,7 +66,7 @@ struct LoadOrder {
 };
 
 // The load order of the game whose content profile is `content` (Quake's for any other).
-const LoadOrder& load_order_of(const ge::classicenhance::Profile& content);
+const LoadOrder& load_order_of(const ge::classic::content::Profile& content);
 
 // The map a game's own `newgame` starts on, read off a config's `newgame` alias: Quake II's
 // default.cfg (`alias newgame "killserver ; ... ; map *ntro.cin+base1"`) gives `base1`, and a

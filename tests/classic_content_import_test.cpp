@@ -95,13 +95,13 @@ std::vector<int32_t> flac_samples(const fs::path& p) {
 std::vector<uint8_t> reckoning_pak() { return pak("xswamp"); }
 
 content::PackIdentifier knows_the_fixture() {
-  return [](uint64_t size, std::string_view sha, const ge::classicenhance::Profile** game) {
+  return [](uint64_t size, std::string_view sha, const ge::classic::content::Profile** game) {
     const std::vector<uint8_t> want = reckoning_pak();
-    const auto* q2 = ge::classicenhance::find_profile("q2");
+    const auto* q2 = ge::classic::content::find_profile("q2");
     if (size != want.size() || sha != ge::assets::sha256_hex(want))
-      return static_cast<const ge::classicenhance::MissionPack*>(nullptr);
+      return static_cast<const ge::classic::content::MissionPack*>(nullptr);
     *game = q2;
-    return ge::classicenhance::find_pack(*q2, "xatrix");
+    return ge::classic::content::find_pack(*q2, "xatrix");
   };
 }
 
@@ -365,16 +365,16 @@ TEST(import_gives_a_discs_tracks_to_each_pack_on_it) {
                                     << at(data_sectors) << "\n";
   content::ImportOptions opts;
   opts.identify = [](uint64_t size, std::string_view sha,
-                     const ge::classicenhance::Profile** game) {
-    const auto* q1 = ge::classicenhance::find_profile("q1");
+                     const ge::classic::content::Profile** game) {
+    const auto* q1 = ge::classic::content::find_profile("q1");
     *game = q1;
     for (const auto& [map, folder] :
          {std::pair{"hip1m1", "hipnotic"}, std::pair{"r1m1", "rogue"}}) {
       const std::vector<uint8_t> want = pak(map);
       if (size == want.size() && sha == ge::assets::sha256_hex(want))
-        return ge::classicenhance::find_pack(*q1, folder);
+        return ge::classic::content::find_pack(*q1, folder);
     }
-    return static_cast<const ge::classicenhance::MissionPack*>(nullptr);
+    return static_cast<const ge::classic::content::MissionPack*>(nullptr);
   };
   content::ImportReport r;
   std::string error;
@@ -446,8 +446,8 @@ TEST(a_pack_folder_two_games_name_alike_is_offered_as_the_game_its_size_says) {
   // Alone (no base folder beside it), Dissolution's first pack at its release's size is offered
   // as Quake's pack, never as Quake II's.
   const fs::path lib = fresh("same_name"), data = fresh("same_name_data");
-  const auto* q1 = ge::classicenhance::find_profile("q1");
-  const auto* dissolution = ge::classicenhance::find_pack(*q1, "rogue");
+  const auto* q1 = ge::classic::content::find_profile("q1");
+  const auto* dissolution = ge::classic::content::find_pack(*q1, "rogue");
   save(lib / "quake1/rogue/pak0.pak", {'P'});
   fs::resize_file(lib / "quake1/rogue/pak0.pak", dissolution->size);
   const std::vector<content::Offer> offers = content::find_offers({lib.string()}, data.string());

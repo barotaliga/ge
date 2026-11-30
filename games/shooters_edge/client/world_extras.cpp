@@ -38,7 +38,7 @@ constexpr double kWaterLevelReachM = 0.5;
 
 struct WorldExtras {
   const ba::Scene* scene = nullptr;
-  const ge::classicenhance::Switches* on = nullptr;
+  const ge::classic::Switches* on = nullptr;
   const ba::WeatherCvars* weather = nullptr;
   const shooters_edge::look::Stops* stops = nullptr;
   bool flames_drawn = true;  // r_drawflame
@@ -90,7 +90,7 @@ struct WorldExtras {
 
 void WorldExtrasDeleter::operator()(WorldExtras* x) const { delete x; }
 
-WorldExtrasPtr new_extras(const ba::Scene& scene, const ge::classicenhance::Switches& switches,
+WorldExtrasPtr new_extras(const ba::Scene& scene, const ge::classic::Switches& switches,
                           const ba::WeatherCvars& weather,
                           const shooters_edge::look::Stops& stops) {
   WorldExtrasPtr x(new WorldExtras);
@@ -144,8 +144,7 @@ void create_extras_part(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines,
 
 WorldExtrasPtr create_extras(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines,
                              const wgpu::BindGroupLayout& frame, const ba::Scene& scene,
-                             const ge::classicenhance::Switches& switches,
-                             const ba::WeatherCvars& weather,
+                             const ge::classic::Switches& switches, const ba::WeatherCvars& weather,
                              const shooters_edge::look::Stops& stops, const gr::Sky& sky) {
   WorldExtrasPtr x = new_extras(scene, switches, weather, stops);
   for (int part = 0; part < kExtrasParts; ++part)
@@ -166,7 +165,7 @@ void bind_extras_targets(ge::gpu::Device& d, WorldExtras& x, const gr::FrameTarg
 }
 
 void dress_extras(WorldExtras& x, gr::FrameView& view, ba::Options& options, double dt) {
-  const ge::classicenhance::Switches& on = *x.on;
+  const ge::classic::Switches& on = *x.on;
   const bool v2 = options.mode == ba::Mode::v2;
   options.portal_lights = options.portal_lights && on.teleports;
   options.bonfires = v2 && on.flames && on.bonfires && x.flames_drawn;
@@ -252,7 +251,7 @@ int view_body(const WorldExtras& x, const gr::FrameView& view, int eye_in, bool&
 void prepare_extras(ge::gpu::Device& d, WorldExtras& x, const ba::BspDraw& bsp,
                     const gr::FrameView& view, const ba::Options& options,
                     const gr::FrameUniforms& uniforms) {
-  const ge::classicenhance::Switches& on = *x.on;
+  const ge::classic::Switches& on = *x.on;
   const bool v2 = options.mode == ba::Mode::v2;
   x.bsp = &bsp;
   for (gr::Water::Slot& s : x.water.bodies) s.hidden = !v2 || !on.water;

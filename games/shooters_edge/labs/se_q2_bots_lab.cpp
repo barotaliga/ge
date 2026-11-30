@@ -17,8 +17,8 @@
 
 #include "brush/read.hpp"
 #include "brush/write.hpp"
+#include "classic/content/profile.hpp"
 #include "classic/q2_move.hpp"
-#include "classicenhance/profile.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
@@ -146,7 +146,7 @@ std::shared_ptr<const br::Map> lab_map(gl::Lab& lab, std::string& name, std::str
     return hall(error);
   }
   const pf::GameProfile& game = *pf::find_game("q2");
-  const ge::classicenhance::Profile& content = pf::content_of(game);
+  const ge::classic::content::Profile& content = pf::content_of(game);
   cl::SearchPath files;
   const std::string& mod = lab.arg("pack");  // a mission pack's folder beside the base one
   if (!cl::open_game_dir(lab.arg("game"), mod.empty() ? std::string(content.base_dir) : mod, files,

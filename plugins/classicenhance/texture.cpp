@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -330,7 +331,8 @@ bool any_in(const std::string& name, std::span<const std::string_view> words) {
 
 }  // namespace
 
-Material material_of(std::string_view raw, const TextureMarks& marks, const MaterialWords& words) {
+Material material_of(std::string_view raw, const TextureMarks& marks,
+                     const classic::content::MaterialWords& words) {
   if (marks.liquid) return Material::liquid;
   if (marks.sky) return Material::sky;
   const std::string name = lower(raw);
@@ -477,6 +479,21 @@ assets::Image upscale_albedo(const assets::Image& rgb, std::string_view name,
   back_project(big, src, scale, 1);
   finish(big, src, src_lum, scale, o, name_seed(name));
   return colour(big, nullptr);
+}
+
+bool read_palette(const classic::content::Profile& p, const vfs::Pak& pak,
+                  std::span<const uint8_t> bytes, Palette* out, std::string* error) {
+  const vfs::PakEntry* pal = vfs::pak_find(pak, p.palette);
+  const std::span<const uint8_t> rgb =
+      pal == nullptr ? std::span<const uint8_t>{}
+                     : classic::content::palette_of(p, vfs::pak_file(bytes, *pal));
+  if (rgb.size() < out->rgb.size()) {
+    *error = "the pack has no palette in " + std::string(p.palette) + "; it is not " +
+             std::string(p.what) + "'s pack (profile " + std::string(p.id) + ")";
+    return false;
+  }
+  std::memcpy(out->rgb.data(), rgb.data(), out->rgb.size());
+  return true;
 }
 
 }  // namespace ge::classicenhance

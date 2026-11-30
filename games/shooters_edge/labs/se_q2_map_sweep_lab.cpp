@@ -30,7 +30,7 @@
 #include "brush/map.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "lab/lab.hpp"
 #include "progs/vm.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -162,7 +162,7 @@ Row sweep(const cl::SearchPath& files, const std::string& name, int frames) {
 
 void run(gl::Lab& lab) {
   const pf::GameProfile& game = *pf::find_game("q2");
-  const ge::classicenhance::Profile& content = pf::content_of(game);
+  const ge::classic::content::Profile& content = pf::content_of(game);
   std::string error;
   cl::SearchPath files;
   std::vector<std::string> maps;

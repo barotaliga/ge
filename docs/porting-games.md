@@ -271,7 +271,7 @@ image's own) unchanged in `taken.txt` and opens the copy without reading the sou
 
 What a new game brings, and where:
 
-- **Its content profile** (`plugins/classicenhance/profile.hpp`): the base folder and the first
+- **Its content profile** (`plugins/classic/content/profile.hpp`): the base folder and the first
   pack's name are how a source is recognised (at any depth: a disc keeps the game under an
   install folder, a store under the game's own name) and what is copied. Nothing else to add for
   the files: archives (`*.pak`, `*.pk3`, `*.pkz`) and loose files under the folders a game reads

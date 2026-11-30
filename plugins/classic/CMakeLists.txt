@@ -1,15 +1,16 @@
 # Playing the classic games (skill: shooter): what only an imported classic game needs on top of
 # the shooter kit (plugins/shooter), so a shooter of our own links the kit without it. Its
 # content/ is a classic game's files: the search path over an install and each game's load order
-# (save: the save file; progs: the release's words by key; classicenhance: the content row) and
+# (save: the save file; progs: the release's words by key; the content row each game's, profile.hpp) and
 # the open calls (maps through brush, models by kind through morph and assets, sounds through
 # audio). Its protocol/ is the classic protocol family every classic game's own protocol shares:
 # the net channel, the info strings, the wire's fields, quantization and CRC-16 (net).
 # Its app/ half is the picture every shooter on classic maps shares (app/look.hpp: r_look, the r_
-# cvars and the classic-enhance switches with a game's defaults, the world's and the post's options), drawn through the brush
-# plugin's renderer (ge_brush_app, linked below) with the classic enhance switches.
+# cvars and the classic-enhance switches (enhance_switches.hpp) with a game's defaults, the world's and the post's options), drawn through the brush
+# plugin's renderer (ge_brush_app, linked below) with the classic enhance switches. Classic enhance
+# (plugins/classicenhance) sits over this plugin, never under it: a game links it for the cache.
 ge_add_plugin(classic ENGINE core assets audio console net overview save server ui vfs PLUGINS shooter shooterbots brush
-  classicenhance morph progs
+  morph progs
   APP gpu render water wind console)
 if(TARGET ge_classic_app)
   target_link_libraries(ge_classic_app PUBLIC ge_brush_app)

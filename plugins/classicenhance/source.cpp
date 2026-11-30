@@ -85,7 +85,7 @@ bool pack_from_content_zip(std::span<const uint8_t> bytes, const vfs::Zip& zip,
 // Whether the zip holds a profile's palette at its top: a content zip, not a release's.
 bool is_content_zip(const vfs::Zip& zip) {
   for (const vfs::ZipEntry& e : zip.entries) {
-    for (const Profile& p : kProfiles) {
+    for (const classic::content::Profile& p : classic::content::kProfiles) {
       if (vfs::same_name(e.name, p.palette)) return true;
     }
   }
@@ -95,16 +95,17 @@ bool is_content_zip(const vfs::Zip& zip) {
 // What to give instead, naming every profile's first pack ("id1/pak0.pak").
 std::string what_to_give() {
   std::string packs;
-  for (const Profile& p : kProfiles) packs += (packs.empty() ? "" : " or ") + first_pack_path(p);
+  for (const classic::content::Profile& p : classic::content::kProfiles)
+    packs += (packs.empty() ? "" : " or ") + classic::content::first_pack_path(p);
   return "give a release zip as published, an installed game folder, or its " + packs +
          " (or the content zip in its place) (skill: classicenhance)";
 }
 
 // Whether the archive path `name` (any case, '/' or '\\') is a profile's first pack in an install;
 // sets `*profile` to it.
-bool first_pack_in(std::string_view name, const Profile** profile) {
-  for (const Profile& p : kProfiles) {
-    const std::string at = first_pack_path(p);
+bool first_pack_in(std::string_view name, const classic::content::Profile** profile) {
+  for (const classic::content::Profile& p : classic::content::kProfiles) {
+    const std::string at = classic::content::first_pack_path(p);
     if (vfs::same_name(name, at) ||
         (name.size() > at.size() && vfs::same_name(name.substr(name.size() - at.size()), at) &&
          (name[name.size() - at.size() - 1] == '/' || name[name.size() - at.size() - 1] == '\\'))) {
@@ -139,7 +140,7 @@ bool add_later_packs(const std::string& dir, Source* out, std::string* error,
   const std::string first = out->content_zip ? out->zip_sha256 : out->pack_sha256;
   out->set_sha256 = first;
   for (int n = 1;; n++) {
-    const fs::path at = child_any_case(dir, lower(pack_name(*out->profile, n)));
+    const fs::path at = child_any_case(dir, lower(classic::content::pack_name(*out->profile, n)));
     if (at.empty()) break;
     LaterPack p;
     p.name = at.filename().string();
@@ -210,7 +211,7 @@ bool verify_pack(Source* out, std::string* error, std::span<const KnownFile> pac
   // A pack found by its install's or its archive's path keeps that profile; a pack alone is the
   // first row whose palette it holds.
   if (vfs::pak_find(pak, out->profile->palette) == nullptr) {
-    for (const Profile& p : kProfiles) {
+    for (const classic::content::Profile& p : classic::content::kProfiles) {
       if (vfs::pak_find(pak, p.palette) != nullptr) {
         out->profile = &p;
         break;
@@ -293,10 +294,10 @@ bool open_any(const std::string& path, Source* out, std::string* error,
     out->route = Route::folder;
     fs::path found;
     // An install: a profile's base folder holding its first pack.
-    for (const Profile& p : kProfiles) {
+    for (const classic::content::Profile& p : classic::content::kProfiles) {
       if (const fs::path base = child_any_case(file, lower(std::string(p.base_dir)));
           !base.empty()) {
-        found = child_any_case(base, lower(pack_name(p, 0)));
+        found = child_any_case(base, lower(classic::content::pack_name(p, 0)));
       }
       if (!found.empty()) {
         out->profile = &p;
@@ -304,17 +305,18 @@ bool open_any(const std::string& path, Source* out, std::string* error,
       }
     }
     // The first pack itself, of any profile.
-    for (size_t i = 0; found.empty() && i < std::size(kProfiles); i++) {
-      found = child_any_case(file, lower(pack_name(kProfiles[i], 0)));
+    for (size_t i = 0; found.empty() && i < std::size(classic::content::kProfiles); i++) {
+      found = child_any_case(file,
+                             lower(classic::content::pack_name(classic::content::kProfiles[i], 0)));
     }
     // No first pack: the content zip in its place, in an install or the folder itself.
-    for (size_t i = 0; found.empty() && i < std::size(kProfiles); i++) {
-      const Profile& p = kProfiles[i];
+    for (size_t i = 0; found.empty() && i < std::size(classic::content::kProfiles); i++) {
+      const classic::content::Profile& p = classic::content::kProfiles[i];
       if (const fs::path base = child_any_case(file, lower(std::string(p.base_dir)));
           !base.empty()) {
-        found = child_any_case(base, lower(zip_name(p, 0)));
+        found = child_any_case(base, lower(classic::content::zip_name(p, 0)));
       }
-      if (found.empty()) found = child_any_case(file, lower(zip_name(p, 0)));
+      if (found.empty()) found = child_any_case(file, lower(classic::content::zip_name(p, 0)));
       if (!found.empty()) out->profile = &p;
     }
     if (found.empty()) {
@@ -387,16 +389,18 @@ bool open_source(const std::string& path, Source* out, std::string* error,
   // A mission pack: laid over its base game, found beside the pack's folder.
   // By its first pack's digest, or by its folder's name when the pack has no palette of its own
   // (a copy of the pack the player changed).
-  const Profile* game = nullptr;
-  const MissionPack* mission =
-      out->content_zip ? nullptr : known_pack(out->pack.size(), out->pack_sha256, &game);
+  const classic::content::Profile* game = nullptr;
+  const classic::content::MissionPack* mission =
+      out->content_zip ? nullptr
+                       : classic::content::known_pack(out->pack.size(), out->pack_sha256, &game);
   const fs::path mod_dir = fs::path(out->path).parent_path();
   if (mission == nullptr && !out->content_zip && !out->pack.empty()) {
     vfs::Pak pak;
     std::string why;
-    for (const Profile& p : kProfiles) {
+    for (const classic::content::Profile& p : classic::content::kProfiles) {
       if (mission != nullptr) break;
-      const MissionPack* m = find_pack(p, mod_dir.filename().string());
+      const classic::content::MissionPack* m =
+          classic::content::find_pack(p, mod_dir.filename().string());
       if (m != nullptr && vfs::read_pak(out->pack, &pak, &why) &&
           vfs::pak_find(pak, p.palette) == nullptr) {
         mission = m;
@@ -486,11 +490,11 @@ bool lay_out_game(const Source& src, const std::string& basedir, std::vector<std
       *error = "could not read " + src.path + " again to copy it; check it is still there";
       return false;
     }
-    const fs::path to = game / zip_name(*src.profile, 0);
+    const fs::path to = game / classic::content::zip_name(*src.profile, 0);
     if (!write_whole(to, zip, error)) return false;
     written->push_back(to.string());
   } else {
-    const fs::path to = game / pack_name(*src.profile, 0);
+    const fs::path to = game / classic::content::pack_name(*src.profile, 0);
     if (!write_whole(to, src.pack, error)) return false;
     written->push_back(to.string());
   }

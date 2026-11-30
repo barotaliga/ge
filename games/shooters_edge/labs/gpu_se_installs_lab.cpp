@@ -26,7 +26,7 @@
 #include <vector>
 
 #include "brush/read.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "console/console.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
@@ -62,8 +62,8 @@ void sized(const fs::path& p, uintmax_t size) {
 fs::path fixture_parent() {
   const fs::path root = fs::temp_directory_path() / "ge_lab_se_installs";
   fs::remove_all(root);
-  const ge::classicenhance::Profile& one = ge::classicenhance::kProfiles[0];
-  const ge::classicenhance::Profile& two = ge::classicenhance::kProfiles[1];
+  const ge::classic::content::Profile& one = ge::classic::content::kProfiles[0];
+  const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
   for (const cl::KnownReleasePack& k : cl::kKnownReleasePacks) {
     const bool first = k.profile == one.id;
     const std::string folder = std::string(first ? "game-one-" : "game-two-") +
@@ -149,7 +149,7 @@ void run(gl::Lab& lab) {
     const std::string name(f.content->start_map);
     std::vector<uint8_t> store;
     const std::span<const uint8_t> bytes =
-        cl::find_file(files, ge::classicenhance::asset_path(f.content->maps, name), store);
+        cl::find_file(files, ge::classic::content::asset_path(f.content->maps, name), store);
     auto map = std::make_unique<cl::LoadedMap>();
     map->name = name;
     map->from_file = true;
