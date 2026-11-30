@@ -363,6 +363,9 @@ void GameMenu::show(Host& host, std::string_view page) {
 
 void GameMenu::fill_server(const Host& host) {
   sheet_seen_ = host.sheet != nullptr ? host.sheet->revision : 0;
+  const ge::console::Cvar* pw =
+      host.console != nullptr ? host.console->cvars().find("rcon_password") : nullptr;
+  server_page_.owner(pw != nullptr && !pw->value.empty());
   server_page_.fill(main_, host.sheet, host.maps, &game_table(*table_) == &q2_menu(), classic());
 }
 

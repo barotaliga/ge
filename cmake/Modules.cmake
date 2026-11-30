@@ -2,7 +2,7 @@
 # is included by the root CMakeLists.txt (in name order, before the plugins), defines its target
 # with plain CMake and ends with one call:
 #
-#   ge_module(ge_move EXPORT move SIMULATION)
+#   ge_module(ge_snow EXPORT snow SIMULATION)
 #
 # Everything that used to list the engine's targets by hand reads that registration instead: the
 # tests and the labs link every exported module, the package exports each under ge::<name>

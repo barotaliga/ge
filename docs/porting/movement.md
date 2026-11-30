@@ -10,7 +10,7 @@ move". The move's knobs for any genre are `docs/movement.md`.
 
 | Layer | File | What it gives |
 | --- | --- | --- |
-| Engine | `engine/move/` | The mover for any genre: knobs and presets (`classic_arena`, `strafe_arena`, ...), the step over a trace callback (`docs/movement.md`) |
+| Engine | `plugins/move/` | The mover for any genre: knobs and presets (`classic_arena`, `strafe_arena`, ...), the step over a trace callback (`docs/movement.md`) |
 | Shooter kit | `plugins/shooter/pmove.hpp`, `framemove.hpp`, `slide.hpp`, `vec.hpp` | Quake's move in 32-bit floats over clip hulls, every move type; the original frame move; the slide and step |
 | Shooter kit | `plugins/shooter/ladder.hpp` | The ladder of a version 38 map (a brush with the ladder bit): taking hold, the wish on the rungs, holding on; one rule both moves run, so Quake's move climbs Quake II's ladders in remix |
 | Shooter kit | `plugins/shooter/row.hpp`, `row_recording.hpp` | The classic numbers as rows of the engine's mover, held to the recordings |

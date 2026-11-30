@@ -1,4 +1,4 @@
-// LAB `move-predict`: a moving body (engine/move) played over the network (engine/net's
+// LAB `move-predict`: a moving body (plugins/move) played over the network (engine/net's
 // replication) under each condition preset: the server steps it from the client's commands, the
 // client predicts it from the same commands and reconciles with each snapshot, the commands the
 // server has not acknowledged replayed over its word and a correction smoothed out by the spring.
@@ -273,7 +273,7 @@ void run_push(gl::Lab& lab, const RunOptions& base, const std::string& preset) {
   k.sc = mv::find_move_scenario(lab.arg("push-scenario").c_str());
   if (k.sc == nullptr) {
     lab.fail("no movement scenario " + lab.arg("push-scenario"),
-             "Name one of engine/move/scenarios.cpp's ids with --push-scenario; skill: move.");
+             "Name one of plugins/move/scenarios.cpp's ids with --push-scenario; skill: move.");
     return;
   }
   gn::conditions_preset(preset, k.link);
@@ -429,7 +429,7 @@ void run(gl::Lab& lab) {
       k.sc = mv::find_move_scenario(id.c_str());
       if (k.sc == nullptr || k.sc->animate != nullptr) {
         lab.fail("no static movement scenario " + id,
-                 "Name one of engine/move/scenarios.cpp's ids whose world stands still with "
+                 "Name one of plugins/move/scenarios.cpp's ids whose world stands still with "
                  "--scenarios; skill: move.");
         continue;
       }
@@ -453,7 +453,7 @@ void run(gl::Lab& lab) {
         lab.fail("lan " + id + ": a prediction on a clean link was corrected (" +
                      std::to_string(o.corrections) + ", worst " + fmt(e, 6) + " m)",
                  "The server and the client stepped the same command apart: read step_wire and "
-                 "pack_body in engine/move/wire.cpp (a field the step reads left out); skill: "
+                 "pack_body in plugins/move/wire.cpp (a field the step reads left out); skill: "
                  "move.");
     }
     lab.metric("gap-" + preset + "-worst", preset_worst, "m");
@@ -501,7 +501,7 @@ const gl::LabSpec kSpec{
     "move-predict",
     gl::LabKind::sim,
     "engine",
-    "engine/move (wire) over engine/net (replicate)",
+    "plugins/move (wire) over engine/net (replicate)",
     "move",
     "Played over each network preset, how far does a predicted moving body stray from the "
     "server's, how is a misprediction corrected, and does a long frame split under the cap step "

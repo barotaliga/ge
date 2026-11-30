@@ -1,4 +1,4 @@
-// A ROOM LEVEL AS A BODY MEETS IT: the triangles a mover (engine/move) sweeps its hull through,
+// A ROOM LEVEL AS A BODY MEETS IT: the triangles a mover (plugins/move) sweeps its hull through,
 // answered by a mesh world (move/mesh_world.hpp), so a character walks the level the renderer
 // draws without collision of the level's own.
 //

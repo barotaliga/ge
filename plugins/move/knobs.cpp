@@ -184,7 +184,7 @@ bool apply_knobs(MoveSpec& spec, std::string_view text, std::string& error) {
     const Knob* k = find_knob(name);
     if (eq == std::string_view::npos || k == nullptr) {
       error = "move knobs: '" + std::string(pair) +
-              "' is not name=value with a known name; the names are in engine/move/knobs.cpp "
+              "' is not name=value with a known name; the names are in plugins/move/knobs.cpp "
               "(skill: move)";
       return false;
     }

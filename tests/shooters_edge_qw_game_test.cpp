@@ -363,6 +363,27 @@ TEST(classic_game_sv_entities_max_sets_a_maps_entity_capacity) {
   CHECK(named.rules["sv_entities_max"] == "600");
 }
 
+// `sv_protocol` is classic, hybrid (the default) or native; any other word is refused when the
+// server starts, naming the setting and the words it takes.
+TEST(classic_game_sv_protocol_takes_its_three_modes) {
+  for (const char* mode : {"classic", "hybrid", "native"}) {
+    ServerConfig c = arena();
+    c.rules["sv_protocol"] = mode;
+    Server s;
+    std::string error;
+    CHECK_MSG(server_open(s, se::qw_game(), c, nullptr, nullptr, error), error);
+    server_close(s);
+  }
+  ServerConfig c = arena();
+  c.rules["sv_protocol"] = "both";
+  Server s;
+  std::string error;
+  CHECK(!server_open(s, se::qw_game(), c, nullptr, nullptr, error));
+  CHECK_MSG(error.find("sv_protocol") != std::string::npos &&
+                error.find("classic, hybrid or native") != std::string::npos,
+            error);
+}
+
 // The name and chat guards: a public line's carriage returns turn into '#', a client changing its
 // top colour too often is kicked, as is one changing its user info past sv_infoflood; each one's
 // classic name sets it, and a bad value is refused naming the setting.
