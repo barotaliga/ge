@@ -1044,7 +1044,7 @@ void read_oob(QwClientEnd& c, const uint8_t* data, size_t size) {
     c.connected_at = c.now;
     c.ch.trace = c.cfg.trace;
     channel_setup(c.ch, true, c.cfg.qport, c.now);
-    c.ch.carried = c.tunnel != nullptr && c.transport == &c.tunnel->inner;  // the compact header
+    c.ch.carried = c.tunnel != nullptr && !c.tunnel->failed;  // through the node: compact header
     channel_set_rate(c.ch, 0);
     client_command(c, "new");
   } else if (type == 'n' && c.stage == ClientStage::connect) {

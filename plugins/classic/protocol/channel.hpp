@@ -38,15 +38,7 @@
 // throws the message away, and a lost piece loses the whole datagram (its reliable part goes again
 // as a new one). Acknowledgements are taken from every piece.
 //
-// CARRIED (`carried`, set by the endpoint after `channel_setup` on both ends): a link carried by
-// the native protocol's node (net/native.hpp), which already numbers, acknowledges and checks every
-// datagram, keeps a COMPACT HEADER of 4 bytes and no qport. A u16: bits 0 to 12 the sequence's
-// low bits, bit 13 always 0 (so no packet reads as out of band), bit 14 the newer channel's piece
-// bit, bit 15 the reliable bit; then a u16: bits 0 to 14 the last sequence received's low bits,
-// bit 15 its reliable bit. The receiver widens the sequence to the one nearest its newest (4096
-// either side) and the acknowledgement to the newest it sent or before (32768 back): the node
-// drops a link long before either wraps. `channel_whole_header` writes the last accepted packet's
-// header as an uncarried one has it, for a recording.
+// CARRIED: a link the native protocol's node carries keeps a compact header (`Channel::carried`).
 //
 // SHOWING THE PACKETS (`trace`, a client's `showpackets` and `showdrop`): each packet sent is a
 // line `<ms> --> s=<sequence>(<reliable>) a=<last received>(<its reliable bit>) <bytes>`, each
@@ -90,6 +82,15 @@ struct MsgBuf {
   uint8_t data[kMaxMsgLen];
 };
 
+// CARRIED (`carried`, set by the endpoint after `channel_setup` on both ends): a link carried by
+// the native protocol's node (net/native.hpp), which already numbers, acknowledges and checks every
+// datagram, keeps a COMPACT HEADER of 4 bytes and no qport. A u16: bits 0 to 12 the sequence's
+// low bits, bit 13 always 0 (so no packet reads as out of band), bit 14 the newer channel's piece
+// bit, bit 15 the reliable bit; then a u16: bits 0 to 14 the last sequence received's low bits,
+// bit 15 its reliable bit. The receiver widens the sequence to the one nearest its newest (4096
+// either side) and the acknowledgement to the newest it sent or before (32768 back): the node
+// drops a link long before either wraps. `channel_whole_header` writes the last accepted packet's
+// header as an uncarried one has it, for a recording.
 struct Channel {
   bool client = false;  // a client's channel writes its qport; a server's reads it
   uint16_t qport = 0;
