@@ -224,7 +224,7 @@ int run_main(int argc, char** argv) {
   cl::add_cvars(console, controls);  // the shooter's controls in their layer, then the shell's
   cl::default_binds(console);        // before the configs, which rebind what the player changed
   console.cvars().set_layer(cl::kLayerClassic);
-  shooters_edge::look::add_cvars(console, picture);
+  shooters_edge::look::add_picture_cvars(console, picture);
   cl::ViewFrom view_from;  // r_viewfrom and viewfrom: a picture of one spot (client/view_from.hpp)
   ge::render::GpuDebug gpu_debug;  // gpustats and gpudebug (render/gpu_debug.hpp)
   cl::add_view_from(console, view_from);
@@ -415,7 +415,9 @@ int run_main(int argc, char** argv) {
                 .uptime_s =
                     [first_ns] {
                       return static_cast<double>(ge::platform::now_ns() - first_ns) * 1e-9;
-                    }});  // $com_date, $com_time, $com_uptime, $random
+                    }});             // $com_date, $com_time, $com_uptime, $random
+  cl::RemixSettings remix_settings;  // bound before the configs and `+cr_enabled 1` run
+  cl::bind_remix(console.cvars(), &remix_settings);
   if (const cl::ConfigsRun ran = cl::start_configs(console, args.basedir, args.game, content_row(),
                                                    args.plus, {series, outside});
       ran.passed_over > 0)
@@ -706,8 +708,6 @@ int run_main(int argc, char** argv) {
     cl::load_world(loader, files, *listen.map, picture, listen.server->models, adapter, at,
                    listen.server->vwep);
   };
-  cl::RemixSettings remix_settings;  // opened again as cr_enabled or the played game changes
-  cl::bind_remix(console.cvars(), &remix_settings);
   loader.remix = &remix;
   // Quake II's bar over the classic status while the rules wear its weapons (remix_bar.hpp).
   // Under it: the chat lines on screen (scr_chathud) alone of the HUD, in its letters (scr_font).
@@ -1381,13 +1381,9 @@ int run_main(int argc, char** argv) {
       folder_ask.clear();
     }
     // A run of the enhancing ended: the world drawn again from what it wrote (when it wrote any).
-    if (game_menu.take_ended()) {
-      const ge::classicenhance::BoardView b = game_menu.job()->view();
-      console.print(b.finished ? "classic enhance: " + game_menu.game() + " enhanced"
-                               : "classic enhance: stopped: " + b.error);
-      const ge::classicenhance::RunReport report = game_menu.job()->report();
-      if (std::any_of(report.stages.begin(), report.stages.end(),
-                      [](const ge::classicenhance::StageResult& r) { return r.ran; })) {
+    if (const std::optional<shooters_edge::menu::RunEnded> ended = game_menu.take_ended()) {
+      console.print(ended->said);
+      if (ended->wrote) {
         pictures_enhanced = load_pictures(false);
         if (world && listen.server != nullptr && listen.map && !bench.active) load_listen_world(t);
       }

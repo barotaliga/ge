@@ -8,7 +8,7 @@
 // ge:summary Tests: the brink guard's keys by a lava pit, and the nav's brink links
 // ge:keywords test brink brink_guard over_harm nav_mark_harm nav_harm_near lava-lip lava pit
 // ge:keywords fall_into_harm stair-fall nav_hurt_at hurt_boxes dry-pit trigger_hurt
-// ge:keywords nav_on_mover_top ferry moving-platform-floor
+// ge:keywords nav_on_mover_top ferry moving-platform-floor nav_mark_beams beam
 // ge:skill shooter testing
 #include <algorithm>
 #include <vector>
@@ -174,6 +174,34 @@ TEST(a_walk_whose_side_step_falls_into_lava_far_below_is_marked_and_one_further_
   CHECK(sb::nav_mark_side_harm(g, world) == 1);
   CHECK(g.links[0].brink_side);   // 24 from the edge: a side step off it falls in
   CHECK(!g.links[1].brink_side);  // 120 in: a side step lands on the ledge
+}
+
+TEST(a_walk_along_a_beam_over_a_deep_pit_is_a_lip_and_one_on_a_wide_floor_or_by_a_wall_is_not) {
+  // e1m6's spike pit: a beam 16 wide (x -8..8, its top at 0) over a pit 200 deep, a wide floor
+  // west of x -256 (top at 0), and a ledge 16 wide along a wall (x 248..264, the wall east of it).
+  const std::vector<sh::Brush> brushes = {
+      box({-512, -512, -256}, {512, 512, -200}),  // the pit's floor
+      box({-8, -256, -200}, {8, 256, 0}),         // the beam
+      box({-512, -512, -200}, {-256, 512, 0}),    // the wide floor
+      box({248, -256, -200}, {264, 256, 0}),      // the ledge
+      box({264, -256, -200}, {512, 256, 200})};   // its wall
+  const sh::HullData point = sh::build_point_hull(brushes);
+  const sh::HullData clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld world;
+  world.solids[0].point_hull = point.hull();
+  world.solids[0].clip_hull = clip.hull();
+  world.solids[0].mins = {-512, -512, -256};
+  world.solids[0].maxs = {512, 512, 200};
+  world.count = 1;
+  // Column order: the wide floor's (-320,-64) 0 and (-320,64) 1, the beam's (0,-64) 2 and (0,64)
+  // 3, the ledge's (256,-64) 4 and (256,64) 5; each a walk to the next along y.
+  sb::NavGraph g = graph(
+      {{-320, -64, 24}, {-320, 64, 24}, {0, -64, 24}, {0, 64, 24}, {256, -64, 24}, {256, 64, 24}},
+      {{0, 1}, {2, 3}, {4, 5}});
+  CHECK(sb::nav_mark_beams(g, world) == 1);
+  CHECK(!g.links[0].brink_side);  // the wide floor
+  CHECK(g.links[1].brink_side);   // the beam: a fall on both sides
+  CHECK(!g.links[2].brink_side);  // the ledge: its wall on one side
 }
 
 namespace {

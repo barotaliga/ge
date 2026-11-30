@@ -5,7 +5,7 @@
 // A replaced texture's relief lands in the surface atlas at its rectangle and mips, flat elsewhere.
 // A light is seen by its fire, its globe or a glowing face within kFixtureM; a fill light is not.
 // A `.lit` file colours the map's light (and the lightmap atlas); one from another build is
-// refused.
+// refused. A plain face the light never reached is dark on a Quake map, lit full on a 38 map.
 //
 // ge:summary Tests the BSP scene's texture source: upscaled textures, their rects, st and mips
 // ge:keywords test brush scene load_scene texture-source upscaled atlas mips st rect lit
@@ -13,6 +13,7 @@
 // ge:skill brush testing
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -452,4 +453,38 @@ TEST(a_38_map_s_liquid_and_sky_are_never_replaced) {
     read_sky = read_sky || (t.name.find("sky1") != std::string::npos && t.sky);
   }
   CHECK(read_water && read_sky);
+}
+
+TEST(a_plain_face_the_light_never_reached_is_dark_on_a_quake_map_only) {
+  // The sample's first face stripped of its lightmap (offset -1, no styles), as the light step
+  // leaves a face no light reaches: on a version 29 map it is drawn unlit (lightmap -2), as the
+  // original game draws it black; on a 38 map a face with no lightmap stays lit full (-1).
+  for (const ge::brush::Family fam : {ge::brush::Family::v29, ge::brush::Family::v38}) {
+    std::vector<uint8_t> map;
+    std::string error;
+    CHECK_MSG(ge::brush::write_bsp(ge::brush::sample_fixture(), fam, &map, &error), error);
+    const int faces_lump = fam == ge::brush::Family::v29 ? 7 : 6;
+    const size_t dir = fam == ge::brush::Family::v29 ? 4 : 8;  // 38 has its magic first
+    uint32_t at = 0;
+    std::memcpy(&at, map.data() + dir + 8 * size_t(faces_lump), 4);
+    for (int k = 0; k < 4; ++k) map[at + 12 + size_t(k)] = 255;
+    const int32_t none = -1;
+    std::memcpy(map.data() + at + 16, &none, 4);
+    ba::Pack pack;
+    pack.bytes = map;
+    pack.files.push_back({"maps/dark.bsp", 0, uint32_t(map.size())});
+    ba::Scene s;
+    CHECK_MSG(ba::load_scene(pack, "maps/dark.bsp", grey_palette(), &s, &error), error);
+    size_t dark = 0, full = 0;
+    for (const ba::DrawVertex& v : s.vertices) {
+      if (v.kind != ba::kSolid) continue;
+      dark += v.lm[0] < -1.5f ? 1 : 0;
+      full += v.lm[0] < 0 && v.lm[0] > -1.5f ? 1 : 0;
+    }
+    if (fam == ge::brush::Family::v29) {
+      CHECK(dark > 0 && full == 0);
+    } else {
+      CHECK(dark == 0 && full > 0);
+    }
+  }
 }

@@ -598,7 +598,7 @@ void run(gl::Lab& lab) {
   const uint32_t h = their_shot ? static_cast<uint32_t>(their_shot->height) : 480;
   shooters_edge::look::Picture look;
   ge::console::Console con;
-  shooters_edge::look::add_cvars(con, look);
+  shooters_edge::look::add_picture_cvars(con, look);
   con.execute("r_look classic");
   con.execute(lab.arg("cvars"));
   const cl::GameAdapter& adapter = q2 != nullptr ? cl::q2_adapter() : cl::qw_adapter();

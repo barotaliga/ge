@@ -38,7 +38,7 @@
 #include <utility>
 #include <vector>
 
-#include "classicenhance/cached.hpp"
+#include "classic/enhance/cached.hpp"
 #include "classicenhance/source.hpp"
 #include "console/console.hpp"
 #include "lab/lab.hpp"
@@ -367,12 +367,12 @@ void run(ge::lab::Lab& lab) {
     else
       sets.push_back({"pack", std::move(art), ge::lab::Det::measured});
     // And enhanced, when classic-enhance's pictures stage has run on the pack here.
-    const std::filesystem::path cache = ge::classicenhance::find_cache(pack.src.pack);
+    const std::filesystem::path cache = ge::classic::find_cache(pack.src.pack);
     const sm::PictureUpgrade upgrade = [&cache](std::string_view name, int w, int h,
                                                 ui::Image* out) {
       ge::assets::Image big;
-      const uint32_t k = ge::classicenhance::cached_picture(cache, name, static_cast<uint32_t>(w),
-                                                            static_cast<uint32_t>(h), &big);
+      const uint32_t k = ge::classic::cached_picture(cache, name, static_cast<uint32_t>(w),
+                                                     static_cast<uint32_t>(h), &big);
       if (k != 0) *out = {big.width, big.height, std::move(big.rgba)};
       return k;
     };

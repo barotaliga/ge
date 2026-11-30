@@ -21,8 +21,8 @@
 #include <string>
 #include <vector>
 
+#include "classic/enhance/cache.hpp"
 #include "classicenhance/app/upscaler_gpu.hpp"
-#include "classicenhance/cache.hpp"
 #include "classicenhance/labs/fixtures.hpp"
 #include "classicenhance/pipeline.hpp"
 #include "classicenhance/source.hpp"
@@ -64,7 +64,7 @@ void run(ge::lab::Lab& lab) {
              "fetches it into the cache's weights/ folder).");
     return;
   }
-  ce::Palette palette;
+  ge::classic::Palette palette;
   std::vector<Tex> textures;
   const std::string path = lab.arg("source");
   const size_t limit = size_t(std::max(1.0, lab.arg_num("limit")));
@@ -121,7 +121,7 @@ void run(ge::lab::Lab& lab) {
     const ce::Enhanced a = ce::enhance_texture(t.name, t.indexed, t.w, t.h, palette, on_cpu);
     cpu_s += since(t0);
     std::vector<std::pair<std::string, Picture>> cols;
-    const auto src = ce::to_rgba(t.indexed, t.w, t.h, palette);
+    const auto src = ge::classic::to_rgba(t.indexed, t.w, t.h, palette);
     cols.push_back({"SOURCE", ge::lab::resized({src.width, src.height, src.rgba}, a.albedo.width,
                                                a.albedo.height)});
     cols.push_back({"CPU", pic(a.albedo)});
@@ -147,7 +147,7 @@ void run(ge::lab::Lab& lab) {
       ge::lab::draw_text(sheet, x + 2, 3, cols[i].first, {230, 230, 230});
       ge::lab::blit(sheet, cols[i].second, x, label);
     }
-    lab.shot({ce::safe_name(t.name),
+    lab.shot({ge::classic::safe_name(t.name),
               t.name + " UPSCALED ON CPU AND GPU",
               "Texture '" + t.name + "' upscaled " + std::to_string(net.scale) + "x by the " +
                   (weights.empty() ? "small seeded" : "trained") +

@@ -16,6 +16,8 @@
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/quality.hpp"
 
+// r_quality sets classic enhance's switches, so it exists only when classic enhance is built in.
+#if SE_CLASSIC_ENHANCE
 namespace gc = ge::console;
 namespace sm = shooters_edge::menu;
 
@@ -25,7 +27,7 @@ struct Window {
   shooters_edge::look::Picture picture;
   gc::Console con;
   Window() {
-    shooters_edge::look::add_cvars(con, picture);
+    shooters_edge::look::add_picture_cvars(con, picture);
     sm::add_quality(con);
   }
 };
@@ -103,3 +105,4 @@ TEST(the_menu_row_shows_the_level_or_custom) {
   sm::refresh(m, host);
   CHECK(row->choice == 6 && row->choices.size() == sm::kQualityLevels);
 }
+#endif  // SE_CLASSIC_ENHANCE

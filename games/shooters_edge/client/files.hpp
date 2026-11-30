@@ -12,11 +12,12 @@
 #pragma once
 
 #include "classic/content/files.hpp"
-#include "classicenhance/cached.hpp"
+#include "classic/enhance/cached.hpp"
 #include "shooters_edge/client/load_order.hpp"
 
 namespace shooters_edge::client {
 
+using ge::classic::content_cache;  // the enhanced cache over the search path
 using ge::classic::content::add_archive;
 using ge::classic::content::archive_paths;
 using ge::classic::content::classic_save_name;
@@ -37,6 +38,5 @@ using ge::classic::content::SearchPath;
 using ge::classic::content::sky_box_files;
 using ge::classic::content::SkyBoxFiles;
 using ge::classic::content::write_save;
-using ge::classicenhance::content_cache;  // the enhanced cache over the search path
 
 }  // namespace shooters_edge::client

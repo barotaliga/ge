@@ -1779,6 +1779,21 @@ uint32_t sq_last_sequence(const void* r, int slot) {
   return static_cast<const Q2Server*>(r)->players[slot].last_sequence;
 }
 
+std::string sq_take_cinematic(void* r) {
+  return std::exchange(static_cast<Q2Server*>(r)->cinematic, {});
+}
+
+void sq_clock(const void* r, int slot, int64_t& frame, double& age, sh::Vec3f& pushed) {
+  const Q2Server& s = *static_cast<const Q2Server*>(r);
+  frame = s.frame_number;
+  age = s.host_time - s.level_time;
+  pushed = s.players[slot].pushed;
+}
+
+void sq_area_bits(const void* r, const sh::Vec3f& eye, std::vector<uint8_t>& out) {
+  map_area_bits(*static_cast<const Q2Server*>(r), eye, out);
+}
+
 constexpr RunnerCalls kQ2Calls = {"q2",
                                   &sq_start,
                                   &sq_connect,
@@ -1798,7 +1813,10 @@ constexpr RunnerCalls kQ2Calls = {"q2",
                                   &sq_save_problem,
                                   &sq_save,
                                   &sq_take_autosave,
-                                  &sq_last_sequence};
+                                  &sq_last_sequence,
+                                  &sq_take_cinematic,
+                                  &sq_clock,
+                                  &sq_area_bits};
 
 }  // namespace
 

@@ -7,10 +7,10 @@
 // ge:test tests/shooters_edge_demo_test.cpp
 #include "shooters_edge/client/demo.hpp"
 
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_dzip.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -435,15 +435,12 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error) {
     out.replay_v2 = true;
     out.truncated = out.truncated || !cut.empty();
   }
-  if (is_mvd2(bytes)) {  // Quake II's multiview recording: the lowest playing player's view
-    std::vector<uint8_t> view;
-    if (!mvd2_view(bytes, -1, view, error, true)) {
-      error = "the multiview recording does not open: " + error;
-      return false;
+  for (const ClientModule* m : client_modules())  // a module's own container: the view it plays
+    if (m->demo_unwrap != nullptr) {
+      const int unwrapped = m->demo_unwrap(bytes, out, error);
+      if (unwrapped < 0) return false;
+      if (unwrapped > 0) break;
     }
-    out.multiview_source = std::move(bytes);
-    bytes = std::move(view);
-  }
   int voice_base = 0;  // the voice header's base format (1 client, 2 multiview), 0: none
   if (bytes.size() >= kVoiceHeader && std::equal(kVoiceMagic, kVoiceMagic + 4, bytes.begin())) {
     if (bytes[4] != 1 || (bytes[5] != 1 && bytes[5] != 2) || bytes[6] != kVoiceOpus) {
@@ -457,8 +454,14 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error) {
     voice_base = bytes[5];
     bytes.erase(bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(kVoiceHeader));
   }
-  if (voice_base == 0 && is_q2_demo(bytes)) {
-    q2_stream_begin(out);
+  const ClientModule* begun = nullptr;  // a game module's own format
+  if (voice_base == 0)
+    for (const ClientModule* m : client_modules())
+      if (m->demo_begin != nullptr && m->demo_begin(bytes, out)) {
+        begun = m;
+        break;
+      }
+  if (begun != nullptr) {
     out.q2_info_base = std::move(q2_info);  // its server's, as the replay file kept them
     out.state.serverinfo = out.q2_info_base;
   } else if (is_multiview(bytes)) {
@@ -540,9 +543,10 @@ void take_item_back(DemoState& s, const DemoItemBack& b) {
 DemoRead next_frame(Demo& d, std::string& error) {
   if (d.ended) return DemoRead::end;
   // A Quake II multiview recording follows the player `track` names (`demo_track`), from here.
-  if (!d.multiview_source.empty() && d.track >= 0 && d.track != d.state.player && d.framed) {
+  if (!d.multiview_source.empty() && d.track >= 0 && d.track != d.state.player && d.framed &&
+      d.state.module != nullptr && d.state.module->demo_follow != nullptr) {
     std::string why;
-    if (!mvd2_follow(d, d.track, why)) d.track = d.state.player;  // not in the game: stay
+    if (!d.state.module->demo_follow(d, d.track, why)) d.track = d.state.player;  // not in the game
   }
   d.state.started.clear();
   d.state.stopped.clear();
@@ -553,7 +557,8 @@ DemoRead next_frame(Demo& d, std::string& error) {
   d.state.set_angles = 0;
   d.state.aim_bend = -1;
   if (d.state.format == DemoFormat::client) return next_client(d, error);
-  if (d.state.format == DemoFormat::q2) return next_q2(d, error);
+  if (d.state.module != nullptr && d.state.module->demo_next != nullptr)
+    return d.state.module->demo_next(d, error);
   if (d.state.format == DemoFormat::multiview) {
     const DemoRead r = next_multiview(d, error);
     if (r == DemoRead::frame) finish_frame(d);

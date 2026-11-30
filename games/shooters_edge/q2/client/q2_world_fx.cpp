@@ -25,6 +25,7 @@
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/q2/client/q2_enhance_fx.hpp"
+#include "shooters_edge/q2/client/q2_fx_state.hpp"
 #include "shooters_edge/q2/client/q2_look.hpp"
 #include "shooters_edge/q2/client/q2_model_fx.hpp"
 #include "shooters_edge/q2/client/q2_temp_fx.hpp"
@@ -32,6 +33,13 @@
 namespace shooters_edge::client {
 
 namespace fx = shooters_edge::effects;
+
+Q2FxState& q2_fx(FxState& s) {
+  if (s.game_fx == nullptr)
+    s.game_fx = std::unique_ptr<void, GameFxFree>(
+        new Q2FxState(), {[](void* p) { delete static_cast<Q2FxState*>(p); }});
+  return *static_cast<Q2FxState*>(s.game_fx.get());
+}
 
 namespace {
 constexpr double kSqBeamOutS = 2.1;  // a widow beam-out's life
@@ -72,12 +80,12 @@ void q2_model_fx(FxState& s, int code, const sh::Vec3f& at, const sh::Vec3f& way
   const float a[3] = {at.x, at.y, at.z}, w[3] = {way.x, way.y, way.z};
   const int n = q2_model_fx_of(code, s.seed++ * 2654435761u, a, w, t, s.on.q2, m);
   for (int i = 0; i < n; ++i) {
-    if (s.q2_models.size() < FxState::kQ2ModelFx) {
-      s.q2_models.push_back(m[i]);
+    if (q2_fx(s).models.size() < Q2FxState::kModels) {
+      q2_fx(s).models.push_back(m[i]);
       continue;
     }
-    s.q2_models[s.q2_models_next] = m[i];  // full: the oldest taken
-    s.q2_models_next = (s.q2_models_next + 1) % FxState::kQ2ModelFx;
+    q2_fx(s).models[q2_fx(s).models_next] = m[i];  // full: the oldest taken
+    q2_fx(s).models_next = (q2_fx(s).models_next + 1) % Q2FxState::kModels;
   }
 }
 
@@ -110,11 +118,11 @@ bool q2_classic_blast(FxState& s, int code, const sh::Vec3f& at, const double p[
       q2_model_fx(s, code, at, {0, 0, 1}, t);
       return true;
     case 51:  // the A-M bomb's blast: a sphere of specks growing for a second (q2_sustains)
-      if (s.q2_nukes.size() < kQ2Nukes) {
-        FxState::Q2Nuke n;
+      if (q2_fx(s).nukes.size() < kQ2Nukes) {
+        Q2FxState::Nuke n;
         for (int k = 0; k < 3; ++k) n.at[k] = p[k];
         n.born = t;
-        s.q2_nukes.push_back(n);
+        q2_fx(s).nukes.push_back(n);
       }
       return true;
     default:
@@ -136,12 +144,12 @@ bool q2_enhance_pack_hit(FxState& s, int code, const double p[3], const double n
 bool q2_cable(FxState& s, const Effect& e, double t) {
   const bool ctf = e.name == "te_grapple_cable";
   if (!ctf && e.name != "te_parasite_attack" && e.name != "te_medic_cable_attack") return false;
-  auto c = std::find_if(s.q2_cables.begin(), s.q2_cables.end(),
-                        [&](const FxState::Q2Cable& k) { return k.entity == e.entity; });
-  if (c == s.q2_cables.end()) {
-    if (s.q2_cables.size() >= 128) return true;  // the classic's 128: a new one dropped
-    s.q2_cables.emplace_back();
-    c = s.q2_cables.end() - 1;
+  auto c = std::find_if(q2_fx(s).cables.begin(), q2_fx(s).cables.end(),
+                        [&](const Q2FxState::Cable& k) { return k.entity == e.entity; });
+  if (c == q2_fx(s).cables.end()) {
+    if (q2_fx(s).cables.size() >= 128) return true;  // the classic's 128: a new one dropped
+    q2_fx(s).cables.emplace_back();
+    c = q2_fx(s).cables.end() - 1;
   }
   c->entity = e.entity;
   c->from = e.at;
@@ -157,20 +165,21 @@ bool q2_held_line(FxState& s, const Effect& e, double t) {
   const bool monster = e.name == "te_monster_heatbeam";
   if (!bolt && !monster && e.name != "te_heatbeam") return false;
   // A bolt is one a pair (its source and what it strikes), a heat beam one a source.
-  auto h = std::find_if(s.q2_held.begin(), s.q2_held.end(), [&](const FxState::Q2HeldLine& k) {
-    return k.bolt == bolt && k.entity == e.entity && (!bolt || k.struck == e.colour);
-  });
+  auto h =
+      std::find_if(q2_fx(s).held.begin(), q2_fx(s).held.end(), [&](const Q2FxState::HeldLine& k) {
+        return k.bolt == bolt && k.entity == e.entity && (!bolt || k.struck == e.colour);
+      });
   double life = kQ2HeldLineS;
-  if (h == s.q2_held.end()) {
+  if (h == q2_fx(s).held.end()) {
     // A new one takes a free or a spent place; none: dropped.
-    h = std::find_if(s.q2_held.begin(), s.q2_held.end(),
-                     [&](const FxState::Q2HeldLine& k) { return k.bolt == bolt && t > k.until; });
-    if (h == s.q2_held.end()) {
-      const auto n = std::count_if(s.q2_held.begin(), s.q2_held.end(),
-                                   [&](const FxState::Q2HeldLine& k) { return k.bolt == bolt; });
+    h = std::find_if(q2_fx(s).held.begin(), q2_fx(s).held.end(),
+                     [&](const Q2FxState::HeldLine& k) { return k.bolt == bolt && t > k.until; });
+    if (h == q2_fx(s).held.end()) {
+      const auto n = std::count_if(q2_fx(s).held.begin(), q2_fx(s).held.end(),
+                                   [&](const Q2FxState::HeldLine& k) { return k.bolt == bolt; });
       if (static_cast<size_t>(n) >= kQ2HeldLines) return true;
-      s.q2_held.emplace_back();
-      h = s.q2_held.end() - 1;
+      q2_fx(s).held.emplace_back();
+      h = q2_fx(s).held.end() - 1;
     }
     if (!bolt) life = kQ2HeldLineFirstS;  // a beam's first message: it is not stacked
   }
@@ -214,7 +223,7 @@ bool q2_pack_point(FxState& s, const Effect& e, const double p[3], double t, FxF
 }
 
 void q2_laser(FxState& s, const Effect& e, double t) {
-  FxState::Q2Laser z;
+  Q2FxState::Laser z;
   z.from = e.at;
   z.to = e.end;
   z.born = t;
@@ -224,17 +233,18 @@ void q2_laser(FxState& s, const Effect& e, double t) {
                    ? static_cast<float>(s.palette[3 * index + size_t(k)]) / 255.0f
                : k == 1 ? 1.0f
                         : 0.0f;
-  if (s.q2_lasers.size() < 256) s.q2_lasers.push_back(z);  // the classic's 256: one more dropped
+  if (q2_fx(s).lasers.size() < 256)
+    q2_fx(s).lasers.push_back(z);  // the classic's 256: one more dropped
 }
 
 void q2_enhance_heat_beam(FxState& s, const Effect& e, double t) {
-  FxState::Q2Laser z;
+  Q2FxState::Laser z;
   z.from = e.at;
   z.to = e.end;
   z.born = t;
   for (int k = 0; k < 3; ++k) z.rgb[k] = kQ2HeatBeamRgb[k];
   z.width_u = kQ2HeatBeamU;
-  if (s.q2_lasers.size() < 256) s.q2_lasers.push_back(z);
+  if (q2_fx(s).lasers.size() < 256) q2_fx(s).lasers.push_back(z);
 }
 
 void q2_place_bubbles(FxState& s, int effect_models, double t, FxFrame& out) {
@@ -255,11 +265,11 @@ void q2_draw_model_fx(FxState& s, int effect_models, const PlayerState& me, int 
                       FxFrame& out) {
   const int first = effect_models + static_cast<int>(EffectModel::q2_fx);
   int entity = kQ2FxEntities;
-  std::erase_if(s.q2_models, [&](const Q2ModelFx& m) {
+  std::erase_if(q2_fx(s).models, [&](const Q2ModelFx& m) {
     return !q2_model_fx_pose(m, t, s.on.q2.smooth_explosions).alive;
   });
-  if (s.q2_models_next >= s.q2_models.size()) s.q2_models_next = 0;
-  for (const Q2ModelFx& m : s.q2_models) {
+  if (q2_fx(s).models_next >= q2_fx(s).models.size()) q2_fx(s).models_next = 0;
+  for (const Q2ModelFx& m : q2_fx(s).models) {
     const Q2FxPose pose = q2_model_fx_pose(m, t, s.on.q2.smooth_explosions);
     q2_light(m.at, pose.light, m.rgb, out);
     if (!m.drawn || pose.alpha <= 0) continue;
@@ -279,10 +289,10 @@ void q2_draw_model_fx(FxState& s, int effect_models, const PlayerState& me, int 
     out.models.push_back(d);
   }
   // The cables: a segment every 30 units, each at a new roll this frame.
-  std::erase_if(s.q2_cables, [&](const FxState::Q2Cable& c) { return t > c.until; });
+  std::erase_if(q2_fx(s).cables, [&](const Q2FxState::Cable& c) { return t > c.until; });
   // Their roll's seed taken only while one is up: another game's effects keep their own seeds.
-  ge::core::Rng roll = ge::core::make_rng(s.q2_cables.empty() ? 0 : s.seed++);
-  for (const FxState::Q2Cable& c : s.q2_cables) {
+  ge::core::Rng roll = ge::core::make_rng(q2_fx(s).cables.empty() ? 0 : s.seed++);
+  for (const Q2FxState::Cable& c : q2_fx(s).cables) {
     sh::Vec3f from = c.from;
     if (me_entity > 0 && c.entity == me_entity)  // the player's own: from him as drawn
       from = {me.origin.x + c.offset.x, me.origin.y + c.offset.y, me.origin.z + c.offset.z};
@@ -294,8 +304,9 @@ void q2_draw_model_fx(FxState& s, int effect_models, const PlayerState& me, int 
   }
   q2_draw_held(s, first, me, me_entity, t, entity, out);
   // The BFG's lasers: a strip 4 units wide in their shade, a tenth of a second each.
-  std::erase_if(s.q2_lasers, [&](const FxState::Q2Laser& z) { return t - z.born >= kQ2BfgLaserS; });
-  for (const FxState::Q2Laser& z : s.q2_lasers) {
+  std::erase_if(q2_fx(s).lasers,
+                [&](const Q2FxState::Laser& z) { return t - z.born >= kQ2BfgLaserS; });
+  for (const Q2FxState::Laser& z : q2_fx(s).lasers) {
     HeldBeam b;
     b.entity = entity--;
     b.laser = true;
@@ -328,13 +339,13 @@ void q2_link(int modelindex, int frame, const sh::Vec3f& at, float pitch, float 
 namespace {
 void q2_draw_held(FxState& s, int first, const PlayerState& me, int me_entity, double t,
                   int& entity, FxFrame& out) {
-  std::erase_if(s.q2_held, [&](const FxState::Q2HeldLine& h) { return t > h.until; });
+  std::erase_if(q2_fx(s).held, [&](const Q2FxState::HeldLine& h) { return t > h.until; });
   constexpr double kDeg = 180 / 3.14159265358979323846;
   // The bolts' rolls: a new draw every 16 ms of the clock, the same within one.
   ge::core::Rng roll = ge::core::make_rng(static_cast<uint32_t>(t * 1000 / 16));
   const sh::Vec3f eye = {me.origin.x + me.view_ofs.x, me.origin.y + me.view_ofs.y,
                          me.origin.z + me.view_ofs.z};
-  for (const FxState::Q2HeldLine& h : s.q2_held) {
+  for (const Q2FxState::HeldLine& h : q2_fx(s).held) {
     const bool own = me_entity > 0 && h.entity == me_entity;
     sh::Vec3f from = h.from;
     sh::Vec3f d;
@@ -461,8 +472,8 @@ void q2_named_fx(FxState& s, const Effect& e, const double p[3], bool dust, doub
 }
 
 void q2_sustains(FxState& s, double t, FxFrame& out) {
-  std::erase_if(s.q2_nukes, [&](const FxState::Q2Nuke& n) { return t - n.born > kQ2NukeS; });
-  for (const FxState::Q2Nuke& n : s.q2_nukes)
+  std::erase_if(q2_fx(s).nukes, [&](const Q2FxState::Nuke& n) { return t - n.born > kQ2NukeS; });
+  for (const Q2FxState::Nuke& n : q2_fx(s).nukes)
     fx::q2_nuke_blast(n.at, std::clamp((t - n.born) / kQ2NukeS, 0.0, 1.0), s.seed++, s.palette,
                       &out.births);
   std::erase_if(s.beam_outs, [&](const FxState::BeamOut& b) { return t - b.born > kSqBeamOutS; });

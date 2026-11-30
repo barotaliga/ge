@@ -276,6 +276,16 @@ struct RunnerCalls {
                int64_t saved_unix) = nullptr;
   std::vector<uint8_t> (*take_autosave)(void* rules) = nullptr;
   uint32_t (*last_sequence)(const void* rules, int slot) = nullptr;
+  // A cinematic the rules asked to play (taken: emptied; empty: none); the world waits while it
+  // plays. Null: the rules play none.
+  std::string (*take_cinematic)(void* rules) = nullptr;
+  // The rules' own clock as a player's view reads it: their frame, the seconds since it, and how
+  // far their movers carried player `slot` in it. Null: the loop's.
+  void (*clock)(const void* rules, int slot, int64_t& frame, double& age,
+                sh::Vec3f& pushed) = nullptr;
+  // The areas seen from `eye` as the map's area bits (a client's frame); null: the rules keep no
+  // areas.
+  void (*area_bits)(const void* rules, const sh::Vec3f& eye, std::vector<uint8_t>& out) = nullptr;
 };
 
 // After a runner's own `start`: each mod's seam laid over the loop's program and its

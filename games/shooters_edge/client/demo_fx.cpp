@@ -9,8 +9,8 @@
 #include <cstddef>
 
 #include "classic/q2_fx_switches.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/own_missiles.hpp"
-#include "shooters_edge/q2/client/q2_look.hpp"
 
 namespace shooters_edge::client {
 
@@ -78,20 +78,6 @@ bool missile_model(std::string_view name, Missile& kind) {
   return true;
 }
 
-bool q2_missile(int effects, Missile& m) {
-  using Kind = Q2Look::Missile;
-  const Q2Look look = q2_look(static_cast<uint32_t>(effects), 0);
-  const Kind kind = look.missile;
-  m.q2_spin = look.spinning;
-  if (kind == Kind::none) return m.q2_spin;
-  m.rocket = kind == Kind::rocket || kind == Kind::grenade;
-  m.grenade = kind == Kind::grenade;
-  m.bolt = kind == Kind::bolt;
-  m.bfg = kind == Kind::bfg;
-  if (kind >= Kind::flag1) m.q2_mark = static_cast<uint8_t>(kind);
-  return true;
-}
-
 void demo_fx_frame(const DemoState& s, DemoFx& fx) {
   if (s.levels != fx.levels) {  // a new level: the effects start again
     fx.levels = s.levels;
@@ -120,8 +106,8 @@ void demo_fx_frame(const DemoState& s, DemoFx& fx) {
     if (!d.present || d.model <= 0 || static_cast<std::size_t>(d.model) >= s.models.size())
       continue;
     Missile m;
-    if (s.format == DemoFormat::q2) {  // Quake II's by their effect bits
-      if (!q2_missile(d.effects, m)) continue;
+    if (s.module != nullptr && s.module->effects_missile != nullptr) {  // a module's, by its bits
+      if (!s.module->effects_missile(d.effects, m)) continue;
     } else if (!missile_model(s.models[static_cast<std::size_t>(d.model)], m)) {
       continue;
     }
@@ -135,8 +121,9 @@ void demo_fx_frame(const DemoState& s, DemoFx& fx) {
     const DemoEntity& d = s.own_missiles[k];
     Missile m;
     if (d.model <= 0 || static_cast<std::size_t>(d.model) >= s.models.size()) continue;
-    if (s.format == DemoFormat::q2 ? !q2_missile(d.effects, m)  // Quake II's by their bits
-                                   : !missile_model(s.models[static_cast<std::size_t>(d.model)], m))
+    if (s.module != nullptr && s.module->effects_missile != nullptr  // a module's, by its bits
+            ? !s.module->effects_missile(d.effects, m)
+            : !missile_model(s.models[static_cast<std::size_t>(d.model)], m))
       continue;
     m.entity = kOwnMissileEntity + s.own_missile_ids[k];
     m.origin = d.origin;

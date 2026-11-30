@@ -14,9 +14,9 @@
 
 #include "assets/pcx.hpp"
 #include "check.hpp"
-#include "classicenhance/cached.hpp"
+#include "classic/enhance/cached.hpp"
+#include "classic/enhance/replace.hpp"
 #include "classicenhance/models.hpp"
-#include "classicenhance/replace.hpp"
 #include "morph/write.hpp"
 #include "vfs/pak.hpp"
 
@@ -59,7 +59,7 @@ mo::Model stick_and_flame() {
 TEST(drop_glowing_removes_the_glowing_piece_only) {
   const mo::Model m = stick_and_flame();
   const mo::Model one = mo::sample_model();
-  const mo::Model d = ce::drop_glowing(m);
+  const mo::Model d = ge::classic::drop_glowing(m);
   // The dull piece is kept whole, as it was; the fullbright piece is gone.
   CHECK(d.indices == one.indices);
   CHECK(d.vertex_count() == one.vertex_count() && d.source_vertex == one.source_vertex);
@@ -80,33 +80,33 @@ TEST(drop_glowing_removes_the_glowing_piece_only) {
   skin.indices[size_t(int(v * float(skin.height))) * size_t(skin.width) +
                size_t(int(u * float(skin.width)))] = 240;
   CHECK(one.indices.size() / 3 >= 4);
-  CHECK(ce::drop_glowing(spotted).indices.size() == spotted.indices.size());
+  CHECK(ge::classic::drop_glowing(spotted).indices.size() == spotted.indices.size());
 }
 
 TEST(drop_glowing_keeps_a_model_without_glow) {
   mo::Model m = mo::sample_model();
   for (uint8_t& i : m.skins[0].indices) i = 12;
-  const mo::Model d = ce::drop_glowing(m);
+  const mo::Model d = ge::classic::drop_glowing(m);
   CHECK(d.indices == m.indices && d.st == m.st);
   CHECK(d.frames[1].positions == m.frames[1].positions);
 }
 
 TEST(replacements_name_each_file_once) {
   std::set<std::string> paths;
-  for (const ce::Replacement& r : ce::kReplacements) {
+  for (const ge::classic::Replacement& r : ge::classic::kReplacements) {
     CHECK(paths.insert(std::string(r.path)).second);
     CHECK(!r.effect.empty() && !r.why.empty());
-    CHECK(ce::replacement_of(r.path) == &r);
+    CHECK(ge::classic::replacement_of(r.path) == &r);
   }
-  CHECK(ce::replacement_of("progs/flame.mdl")->effect == "fire.wall_torch");
-  CHECK(ce::replacement_of("progs/player.mdl") == nullptr);
+  CHECK(ge::classic::replacement_of("progs/flame.mdl")->effect == "fire.wall_torch");
+  CHECK(ge::classic::replacement_of("progs/player.mdl") == nullptr);
 }
 
 TEST(model_name_is_the_path_under_its_kinds_folder) {
-  CHECK(ce::model_name("progs/armor.mdl") == "armor");
-  CHECK(ce::model_name("progs/s_light.spr") == "s_light");
-  CHECK(ce::model_name("models/items/armor/tris.md2") == "items/armor/tris");
-  CHECK(ce::model_name("sprites/s_bfg1.sp2") == "s_bfg1");
+  CHECK(ge::classic::model_name("progs/armor.mdl") == "armor");
+  CHECK(ge::classic::model_name("progs/s_light.spr") == "s_light");
+  CHECK(ge::classic::model_name("models/items/armor/tris.md2") == "items/armor/tris");
+  CHECK(ge::classic::model_name("sprites/s_bfg1.sp2") == "s_bfg1");
 }
 
 TEST(q2_models_keep_their_own_names_and_their_outside_skins_and_frames) {
@@ -143,7 +143,7 @@ TEST(q2_models_keep_their_own_names_and_their_outside_skins_and_frames) {
   std::vector<uint8_t> pack;
   std::string error;
   CHECK_MSG(ge::vfs::write_pak(files, &pack, &error), error);
-  ce::Palette palette;
+  ge::classic::Palette palette;
   for (size_t i = 0; i < palette.rgb.size(); i++) palette.rgb[i] = uint8_t(i);
   const fs::path dir = fs::temp_directory_path() / "ge_ce_q2_models_test";
   fs::remove_all(dir);
@@ -160,8 +160,8 @@ TEST(q2_models_keep_their_own_names_and_their_outside_skins_and_frames) {
   CHECK(fs::exists(dir / "models" / "items_armor_tris" / "skin0.png"));
   CHECK(!fs::exists(dir / "models" / "items_health_tris" / "skin0.png"));
   std::vector<ge::assets::Image> big;
-  CHECK(ce::cached_skins(dir, ce::model_name("models/items/armor/tris.md2"), uint32_t(skin.width),
-                         uint32_t(skin.height), &big) &&
+  CHECK(ge::classic::cached_skins(dir, ge::classic::model_name("models/items/armor/tris.md2"),
+                                  uint32_t(skin.width), uint32_t(skin.height), &big) &&
         big.size() == 1);
   for (size_t f = 0; f < sp.frames.size(); f++) {
     CHECK(
@@ -175,8 +175,9 @@ TEST(q2_models_keep_their_own_names_and_their_outside_skins_and_frames) {
 TEST(quake_two_s_explosions_are_the_engine_s) {
   for (const char* path : {"models/objects/r_explode/tris.md2", "models/objects/explode/tris.md2",
                            "sprites/s_bfg2.sp2"}) {
-    const ce::Replacement* r = ce::replacement_of(path);
+    const ge::classic::Replacement* r = ge::classic::replacement_of(path);
     CHECK(r != nullptr && r->effect == "explosion" && r->keep_glowing);
   }
-  CHECK(ce::replacement_of("models/objects/smoke/tris.md2") == nullptr);  // a hit's puff: its own
+  CHECK(ge::classic::replacement_of("models/objects/smoke/tris.md2") ==
+        nullptr);  // a hit's puff: its own
 }

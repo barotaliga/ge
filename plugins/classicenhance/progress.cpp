@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <chrono>
 
-#include "classicenhance/cache.hpp"
+#include "classic/enhance/cache.hpp"
 
 namespace ge::classicenhance {
 
@@ -187,8 +187,8 @@ bool EnhanceJob::start_at(std::string path, std::filesystem::path root, RunOptio
         if (!opts.cached_network.empty() && opts.textures.network == nullptr &&
             opts.textures.scale == 4) {
           std::string why;
-          if (open_cached_upscaler(root.empty() ? default_cache_root() : root, network_, &why,
-                                   opts.cached_network))
+          if (open_cached_upscaler(root.empty() ? classic::default_cache_root() : root, network_,
+                                   &why, opts.cached_network))
             opts.textures.network = &network_;
         }
         if (!path.empty() && !open_source(path, &source_, &error)) {

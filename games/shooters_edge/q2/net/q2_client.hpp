@@ -45,6 +45,7 @@
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/qw_client.hpp"
+#include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/q2/net/q2_downloads.hpp"
 #include "shooters_edge/q2/net/q2_native_ents.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"
@@ -135,7 +136,7 @@ struct Q2ClientConfig {
   // `sv_fps` is past 10, rather than the tenths a stock client gets.
   bool ask_frames = false;
   // `ask_back`: asks our server for the items taken and when each comes back (`*ge_ext` bit 512),
-  // so the window draws one coming back ahead of time (classicenhance/hologram.hpp).
+  // so the window draws one coming back ahead of time (classic/enhance/hologram.hpp).
   bool ask_back = false;
   // `ask_hits`: asks our server for the damage the player dealt (`*ge_ext` bit 1024), the hit
   // marker's (`cl_hit_markers`); a stock client is sent none of it.

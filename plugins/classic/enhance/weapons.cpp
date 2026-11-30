@@ -4,9 +4,9 @@
 //
 // ge:summary The classic held weapons into view models; the floor's light under the player
 // ge:keywords viewmodel held-weapon morph palette fullbright probe lightmap muzzle-flash torch
-// ge:skill classicenhance
-// ge:test tests/classicenhance_weapons_test.cpp
-#include "classicenhance/weapons.hpp"
+// ge:skill classic classicenhance
+// ge:test tests/classic_enhance_weapons_test.cpp
+#include "classic/enhance/weapons.hpp"
 
 #include <algorithm>
 #include <array>
@@ -18,7 +18,7 @@
 #include "morph/smooth.hpp"
 #include "vfs/pak.hpp"
 
-namespace ge::classicenhance {
+namespace ge::classic {
 
 namespace {
 
@@ -480,4 +480,4 @@ std::vector<PackWeapon> pack_weapons(std::span<const uint8_t> pack,
   return out;
 }
 
-}  // namespace ge::classicenhance
+}  // namespace ge::classic

@@ -1,6 +1,6 @@
 // THE GUNS' SPENT SHELLS (r_shells, the modern look): each classic game's guns that throw out a
 // case as they fire, and when and how, as the game's own data; the cases themselves (their kinds,
-// model and sound) are classic enhance's (classicenhance/shells.hpp) and their flight the engine's
+// model and sound) are classic enhance's (classic/enhance/shells.hpp) and their flight the engine's
 // thrown debris (detail/debris.hpp).
 //
 // - WHO THROWS. The player's own gun (the hand's shot: `held_cases`, by the held weapon's model or,
@@ -27,14 +27,14 @@
 #include <unordered_map>
 #include <vector>
 
-#include "classicenhance/shells.hpp"
+#include "classic/enhance/shells.hpp"
 #include "core/quat.hpp"
 #include "detail/debris.hpp"
 #include "shooter/vec.hpp"
 
 namespace shooters_edge::client {
 
-using ge::classicenhance::Casing;
+using ge::classic::Casing;
 
 // How a gun throws its spent cases.
 struct Ejection {
@@ -49,6 +49,20 @@ struct Ejection {
   float right_mps = 1.6f, up_mps = 1.6f, back_mps = 0.3f;
 };
 
+// The guns' ejections, by kind. A pump throws its hull as the slide comes back; a break drops both
+// as it opens, down and back.
+inline constexpr Ejection kPump{Casing::hull, 1, 0.3f, 0.03f, 8, 2, 1, 1.4f, 1.6f, 0.3f};
+inline constexpr Ejection kBreak{Casing::hull, 2, 0.5f, 0.04f, 4, 1, 3, 0.8f, 0.6f, 1.6f};
+inline constexpr Ejection kQ2Pump{Casing::hull, 1, 0.35f, 0.03f, 8, 2, 1, 1.4f, 1.6f, 0.3f};
+inline constexpr Ejection kQ2Break{Casing::hull, 2, 0.55f, 0.04f, 4, 1, 3, 0.8f, 0.6f, 1.6f};
+// A machine gun throws its brass at once, out to the right.
+inline constexpr Ejection kBrass{Casing::brass, 1, 0, 0.03f, 8, 2, 1, 1.8f, 1.6f, 0.3f};
+inline constexpr Ejection kBrass2{Casing::brass, 2, 0, 0.03f, 8, 2, 1, 1.8f, 1.6f, 0.3f};
+inline constexpr Ejection kBrass3{Casing::brass, 3, 0, 0.025f, 8, 2, 1, 1.8f, 1.6f, 0.3f};
+inline constexpr Ejection kHeavy{Casing::heavy, 1, 0, 0.03f, 16, 4, 2, 1.8f, 1.6f, 0.3f};
+// A monster's shotgun: its pump a moment after.
+inline constexpr Ejection kMonsterPump{Casing::hull, 1, 0.25f, 0.03f, 4, 2, 2, 1.4f, 1.6f, 0.3f};
+
 // A held weapon's model's ejection (Quake's and Quake II's own held weapons by their files); null
 // for a gun that throws none.
 const Ejection* held_ejection(std::string_view model);
@@ -58,8 +72,9 @@ const Ejection* own_set_ejection(int weapon);
 // frames); a monster's by its model's file.
 const Ejection* q1_player_ejection(std::string_view frame);
 const Ejection* q1_monster_ejection(std::string_view model);
-// Quake II: a flash value's, a player's (the silenced bit stripped) or a monster's; null for none.
-const Ejection* q2_flash_ejection(int value, bool monster);
+// A gun's flash value's (a player's or, `monster`, a monster's), answered by the game module whose
+// effects carry flash values (client_module.hpp); null for none.
+const Ejection* flash_ejection(int value, bool monster);
 
 // The pool's size, the gravity the cases fall under (the classic games' 800 units a second
 // squared), how long a case lies before it fades, and the landings heard in one frame at most.

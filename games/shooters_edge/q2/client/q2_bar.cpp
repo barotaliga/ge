@@ -15,7 +15,7 @@
 #include <utility>
 
 #include "assets/pcx.hpp"
-#include "classicenhance/cached.hpp"
+#include "classic/enhance/cached.hpp"
 
 namespace shooters_edge::client {
 
@@ -56,8 +56,8 @@ const BarPicture* picture(Q2Bar& bar, const std::string& path) {
       ge::assets::Image big;
       const std::string name = path.ends_with(".pcx") ? path.substr(0, path.size() - 4) : path;
       if (const uint32_t k =
-              ge::classicenhance::cached_picture(bar.cache, name, static_cast<uint32_t>(img.width),
-                                                 static_cast<uint32_t>(img.height), &big);
+              ge::classic::cached_picture(bar.cache, name, static_cast<uint32_t>(img.width),
+                                          static_cast<uint32_t>(img.height), &big);
           k > 1) {
         out.image.width = big.width;
         out.image.height = big.height;

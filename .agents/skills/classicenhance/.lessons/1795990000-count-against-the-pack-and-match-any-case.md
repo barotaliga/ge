@@ -1,7 +1,7 @@
 ---
 title: Count a stage's files against the pack's, and match names in any letter case
 date: 2026-11-14
-scope: plugins/classic/content/profile.cpp, plugins/classicenhance/cached.cpp
+scope: plugins/classic/content/profile.cpp, plugins/classic/enhance/cached.cpp
 concepts: [sounds-stage, asset-name, letter-case, q2, cached-sound, ce-sounds, any-case]
 ---
 
