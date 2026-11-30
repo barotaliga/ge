@@ -489,6 +489,12 @@ struct QwServer {
   FragLog frags;  // the frag log, its file and the buffer the `log` query reads (qw_fraglog.hpp)
 };
 
+// The native link's node a server runs (null: none, or no server), which the server core registers
+// and lists at sv_rendezvous (ServerGame::native_node).
+inline gn::Node* native_node(QwServer* s) {
+  return s && s->tunnel ? s->tunnel->node.get() : nullptr;
+}
+
 // Serves `rules` (its map already started) over `t`. False with `error` when it cannot.
 bool qw_start(QwServer& s, const sv::RulesRunner& rules, gn::Transport& t, const ServerConfig& cfg,
               std::string& error);
