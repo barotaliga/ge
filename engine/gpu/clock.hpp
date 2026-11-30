@@ -1,9 +1,8 @@
 // THE GPU'S CLOCK ON THE CPU'S: a timestamp query reads the GPU's own clock, which has no known
 // offset to the CPU's steady clock, so a pass's time cannot be placed beside the CPU's work
 // without one. `calibrate_clock` measures it: with the GPU idle, it notes the steady clock, submits
-// a command buffer holding only a render pass that clears one texel and writes a timestamp (an
-// empty pass may be dropped with its timestamps: Metal's is), and notes the clock again once that
-// work is done. The timestamp was written between the two, so each sample bounds
+// a command buffer holding only an empty compute pass that writes a timestamp, and notes the clock
+// again once that work is done. The timestamp was written between the two, so each sample bounds
 // the offset (gpu - cpu) from both sides:
 //
 //   gpu - after  <=  offset  <=  gpu - before
@@ -44,10 +43,6 @@ struct GpuClock {
   int64_t offset_ns = 0;  // gpu - cpu: the tightest upper bound the samples give
   int64_t spread_ns = 0;  // the true offset lies in [offset_ns - spread_ns, offset_ns]
   int samples = 0;
-  // The last sample as read (its timestamp and the steady clock before its submit), for a report
-  // that checks the two clocks run at one rate from one calibration to the next.
-  uint64_t last_gpu_ns = 0;
-  int64_t last_cpu_ns = 0;
   // A GPU timestamp as the CPU's steady clock read it (ns, the clock prof::now_ns reads).
   int64_t to_cpu_ns(uint64_t gpu_ns) const { return static_cast<int64_t>(gpu_ns) - offset_ns; }
 };

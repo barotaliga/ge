@@ -1,10 +1,9 @@
 // REPLICATION'S MESSAGES, stated once for the server (replicate_server.cpp) and the client
 // (replicate_client.cpp), and not installed: a game replicates through replicate.hpp.
 //
-//   snapshot  a byte: kind 1 in its low 4 bits, the flags in its high 4; tick as a varint, back
-//             u8 (the tick less its baseline's; 0: whole, so a baseline is at most 255 ticks
-//             old), then by the flags: own entity u16 (kHasEntity), applied input as a varint
-//             (kHasApplied), slack i8 (kHasSlack: the fewest inputs the client's queue held
+//   snapshot  kind 1, tick u32, back u8 (the tick less its baseline's; 0: whole, so a baseline is
+//             at most 255 ticks old), flags u8, then by the flags: own entity u16 and applied
+//             input u32 (kHasOwn), slack i8 (kHasSlack: the fewest inputs the client's queue held
 //             over the last window when one was applied; -1: a tick went without), then the
 //             entries as BITS (least significant first), each its op first:
 //               op 2, id 16:  update  a field mask, then each changed field in its bits
@@ -44,11 +43,9 @@ namespace ge::net::replicate_wire {
 constexpr size_t kMaxInputBytes = 32;  // replicate.hpp's kMaxInputSize, which a test holds equal
 constexpr uint8_t kSnapshot = 1, kInput = 2, kSnapshotInputs = 3, kEvent = 4;
 constexpr uint8_t kUpdate = 0, kNew = 1, kGone = 2, kEnd = 3;
-// A snapshot's flags, in its first byte's high 4 bits above the kind.
-constexpr uint8_t kHasEntity = 1, kHasSlack = 2, kHasApplied = 4;
-constexpr uint8_t kKindMask = 0x0f, kFlagsShift = 4;
-constexpr size_t kSnapshotHeader = 1 + 1 + 1;  // the least: kind and flags, tick, back
-constexpr size_t kSnapshotHeaderMax = 1 + 5 + 1 + 2 + 5 + 1;
+constexpr uint8_t kHasOwn = 1, kHasSlack = 2;      // a snapshot's flags
+constexpr size_t kSnapshotHeader = 1 + 4 + 1 + 1;  // the least: kind, tick, back, flags
+constexpr size_t kSnapshotHeaderMax = kSnapshotHeader + 2 + 4 + 1;
 constexpr uint32_t kMaxBack = 255;  // the oldest baseline a snapshot names, in ticks
 constexpr size_t kInputHeader = 1 + 5 + 5 + 5 + 3 + 5 + 1;  // the most: kind, varints, count
 constexpr size_t kInputTiming = 3;  // the most after each input: how far behind the view, a varint
