@@ -99,7 +99,6 @@
 #include "shooters_edge/client/map_line.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/client/remix_bar.hpp"
 #include "shooters_edge/client/team_chat.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw.hpp"
@@ -113,6 +112,7 @@
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q2/client/q2_adapter.hpp"
+#include "shooters_edge/q2/client/q2_worn_bar.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
@@ -957,7 +957,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       view = cl::frame_view(l, shown, 0, t, 0);
       ge::ui::DrawList overlay;
       overlay.begin(static_cast<int>(w), static_cast<int>(h));
-      // The window's choice (remix_bar.hpp): Quake II's own bar, Quake II's over the classic
+      // The window's choice (q2_worn_bar.hpp): Quake II's own bar, Quake II's over the classic
       // status, or the game's HUD (the classic bar over Quake II's player wearing its things).
       const shooters_edge::server::Q2Server* sq =
           l.rules ? shooters_edge::server::q2_of(*l.rules) : nullptr;

@@ -33,10 +33,10 @@
 
 namespace shooters_edge::client {
 
-// cl_adjustfov and cl_kickangles bind RulesView's two (present.cpp draws the rules' view by them).
-// The 2D switch and the graph (scr_draw2d, scr_timegraph...) are every game's: Screen2D, registered
-// in the classic layer, which a game change keeps.
-struct Q2Screen : Screen2D, RulesView {
+// Quake II's own 2D settings. cl_adjustfov and cl_kickangles bind the shared RulesView (present.cpp
+// draws the rules' view by them); the 2D switch and the graph (scr_draw2d, scr_timegraph...) are
+// every game's: Screen2D, registered in the classic layer, which a game change keeps.
+struct Q2Screen {
   int scale = 0;        // scr_scale: 0 by the window's size (q2_bar_scale), else 1..10
   double alpha = 1;     // scr_alpha: every element's opacity but the crosshair's
   int lag_draw = 0;     // scr_lag_draw: 0 off, 1 the lag graph, 2 on a dark box
@@ -72,10 +72,10 @@ double q2_shown_fov(double sent, double own, bool recording, int uf_flags);
 // The window's field of view (rad, vertical) for the recording or joined game `ds` on a `width` x
 // `height` window: Quake II's by the rules above (`recording` false: a joined server's own); any
 // other game's the camera's default.
-double q2_demo_fov_y(const DemoState& ds, double own, bool recording, const Q2Screen& s, int width,
-                     int height);
+double q2_demo_fov_y(const DemoState& ds, double own, bool recording, const Q2Screen& s,
+                     const RulesView& view, int width, int height);
 
-// Quake II's view and 2D cvars, bound to `s`, in its layer.
-void add_q2_screen_cvars(ge::console::Cvars& v, Q2Screen& s);
+// Quake II's view and 2D cvars, bound to `s` and the shared `view`, in its layer.
+void add_q2_screen_cvars(ge::console::Cvars& v, Q2Screen& s, RulesView& view);
 
 }  // namespace shooters_edge::client

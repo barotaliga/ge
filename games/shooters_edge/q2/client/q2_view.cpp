@@ -37,15 +37,15 @@ double q2_shown_fov(double sent, double own, bool recording, int uf_flags) {
   return sent >= 90 ? mine : sent;
 }
 
-double q2_demo_fov_y(const DemoState& ds, double own, bool recording, const Q2Screen& s, int width,
-                     int height) {
+double q2_demo_fov_y(const DemoState& ds, double own, bool recording, const Q2Screen& s,
+                     const RulesView& view, int width, int height) {
   if (ds.format != DemoFormat::q2) return ge::camera::FirstPersonRow{}.fov_y;
   const int uf = static_cast<int>(std::strtol(s.uf.c_str(), nullptr, 10));
   const double aspect = height > 0 ? static_cast<double>(width) / height : kClassicAspect;
-  return rules_fov_y(q2_shown_fov(ds.fov, own, recording, uf), s.adjust_fov != 0, aspect);
+  return rules_fov_y(q2_shown_fov(ds.fov, own, recording, uf), view.adjust_fov != 0, aspect);
 }
 
-void add_q2_screen_cvars(con::Cvars& v, Q2Screen& s) {
+void add_q2_screen_cvars(con::Cvars& v, Q2Screen& s, RulesView& view) {
   v.bind(
       {.name = "scr_scale",
        .fallback = "0",
@@ -191,7 +191,7 @@ void add_q2_screen_cvars(con::Cvars& v, Q2Screen& s) {
           .max = 1,
           .values = "1: the same height, more at the sides (the default); 0: the same angle across",
           .related = "fov"},
-         &s.adjust_fov);
+         &view.adjust_fov);
   v.bind(
       {.name = "uf",
        .fallback = "",
@@ -209,7 +209,7 @@ void add_q2_screen_cvars(con::Cvars& v, Q2Screen& s) {
           .kind = con::CvarKind::boolean,
           .values = "1: kicked (the default); 0: steady, only while the server allows cheats",
           .related = "v_kickpitch"},
-         &s.kick_angles);
+         &view.kick_angles);
 }
 
 }  // namespace shooters_edge::client

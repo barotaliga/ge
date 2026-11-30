@@ -685,15 +685,15 @@ TEST(the_2d_switch_and_the_frame_graph_are_every_games) {
   CHECK(v.find("scr_draw2d") != nullptr && v.find("scr_draw2d")->layer == cl::kLayerClassic);
   v.set("r_timegraph", "1", con::Source::local);
   v.set("scr_draw2d", "1", con::Source::local);
-  CHECK(w.game.screen.time_graph && w.game.screen.draw2d == 1);
+  CHECK(w.game.screen_2d.time_graph && w.game.screen_2d.draw2d == 1);
   const pr::GameProfile* q2 = pr::find_game("q2");
   CHECK(q2 != nullptr);
   if (q2 == nullptr) return;
   cl::switch_game_cvars(w.console, w.game, *q2, {});
-  CHECK(w.game.screen.time_graph && w.game.screen.draw2d == 1);  // kept
+  CHECK(w.game.screen_2d.time_graph && w.game.screen_2d.draw2d == 1);  // kept
   v.set("scr_draw2d", "3", con::Source::local);
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], {});
-  CHECK(w.game.screen.draw2d == 3 && v.find("scr_draw2d")->value == "3");
+  CHECK(w.game.screen_2d.draw2d == 3 && v.find("scr_draw2d")->value == "3");
   CHECK(v.clashes().empty());
 }
 

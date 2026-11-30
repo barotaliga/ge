@@ -107,4 +107,12 @@ ViewRect view_rect(int width, int height, int percent) {
   return {(width - w) / 2, (height - h) / 2, w, h};
 }
 
+int screen_scale(int width, int height, int setting) {
+  if (setting > 0) return std::min(setting, 10);
+  // A window's short side: 2 from 720 lines (1280 across a tall one), 4 from 2160 (3840).
+  const bool wide = width >= height;
+  const int side = wide ? height : width;
+  return side >= (wide ? 2160 : 3840) ? 4 : side >= (wide ? 720 : 1280) ? 2 : 1;
+}
+
 }  // namespace shooters_edge::client

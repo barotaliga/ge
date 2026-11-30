@@ -41,10 +41,12 @@
 #include "shooters_edge/client/chat_lines.hpp"
 #include "shooters_edge/client/console_log.hpp"
 #include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/game_screen.hpp"
+#include "shooters_edge/client/rules_view.hpp"
+#include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/client/session.hpp"
 #include "shooters_edge/menu/classic_console.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q2/client/q2_view.hpp"
 #include "shooters_edge/view/hand.hpp"
 
 namespace shooters_edge::menu {
@@ -99,10 +101,6 @@ struct GameBindings {
   // game, our `con_chat` rules) and its stamps on every line (`con_timestamps`,
   // `con_timestampsformat`, `con_timestampscolor`; off in every other game).
   ge::console::ConsoleView* console_view = nullptr;
-  // Quake II's view and 2D settings (q2_view.hpp: scr_scale, scr_alpha, scr_lag_*,
-  // cl_adjustfov, uf, cl_kickangles); their defaults in every other game. add_game_cvars binds its
-  // own GameCvarValues::screen when this is null.
-  Q2Screen* screen = nullptr;
   // The music (audio/music_console.hpp): Quake II's `ogg_enable` (its switch, `cd on|off`),
   // `ogg_shuffle` and `ogg_menu_track`; on, unshuffled and no menu track in every other game.
   ge::audio::MusicConsole* music = nullptr;
@@ -126,7 +124,13 @@ struct GameCvarValues {
   // The session round the game (session.hpp): every game's map commands, chase view and mouse
   // (classic layer); a game's own settings over it (Quake II's clock, cl_autopause, state cvars).
   Session session;
-  Q2Screen screen;  // Quake II's view and 2D settings (q2_view.hpp), bound as GameBindings::screen
+  // Every game's 2D switch and graph (screen_2d.hpp) and the rules' view (rules_view.hpp): the
+  // classic layer's, a game's own spellings over them.
+  Screen2D screen_2d;
+  RulesView rules_view;
+  // The game modules' own screens (game_screen.hpp), made once by the window: their settings bound
+  // while their game is loaded and set aside when another is.
+  std::vector<std::unique_ptr<GameScreen>> screens;
   // Quake II's console log (console_log.hpp): written by the console's sink, wrapped once (when it
   // has one) by the first add_game_cvars, which shares it; off in every other game.
   std::shared_ptr<ConsoleLog> log;

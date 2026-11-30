@@ -23,6 +23,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -61,6 +62,8 @@ namespace shooters_edge::client {
 struct Ejection;
 struct GameAdapter;
 struct GameBindings;
+class GameScreen;
+struct ScreenSetup;
 struct GameCvarValues;
 struct DemoState;
 struct HeldState;
@@ -125,6 +128,11 @@ struct ClientModule {
   const GameAdapter& (*adapter)() = nullptr;
   // A recording of its format's held weapon (DemoState::module's): its place in the held set.
   int (*demo_weapon)(const DemoState& s) = nullptr;
+  // ITS OWN SCREEN (game_screen.hpp): the 2D it draws itself, made once by the window.
+  std::unique_ptr<GameScreen> (*make_screen)(const ScreenSetup& setup) = nullptr;
+  // The HUD's status of the player on a server of its own joined (`s` the client's recording, read
+  // as it comes) at time `t` s; false: not its server.
+  bool (*joined_status)(const DemoState& s, double t, hud::Status& out) = nullptr;
   // ITS SETTINGS (cvar_layers.cpp's add_game_cvars): its own layer on the console while it is the
   // game loaded, over the session's values and the window's structs.
   void (*add_cvars)(ge::console::Console& c, GameCvarValues& v, const GameBindings& b) = nullptr;

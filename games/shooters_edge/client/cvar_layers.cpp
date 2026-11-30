@@ -208,12 +208,7 @@ void add_first(con::Console& c, const GameBindings& b) {
     c.add_command_synonym("+voip", "+voice");
     c.add_command_synonym("-voip", "-voice");
   }
-  if (b.noskins != nullptr) *b.noskins = 0;  // its figures are its own (choose_figure)
-  if (b.screen != nullptr) {  // Quake II's view and 2D settings set aside, the shared ones kept
-    const Screen2D shared = *b.screen;
-    *b.screen = Q2Screen{};
-    static_cast<Screen2D&>(*b.screen) = shared;
-  }
+  if (b.noskins != nullptr) *b.noskins = 0;              // its figures are its own (choose_figure)
   c.cvars().add_synonym("_snd_mixahead", "s_mixahead");  // its spelling (client/room_ear.hpp)
   c.cvars().add_synonym("ignore_qtv", "ignore_tv");      // its spelling of the TV viewers' chat
   c.cvars().add_synonym("cl_chatmode", "con_chat");      // what a typed line is: command or chat
@@ -437,7 +432,7 @@ void add_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProf
     add_shared_session_cvars(c.cvars(), v.session);
     add_shared_gun_cvars(c.cvars(), b);
     // the 2D switch and the graph along the bottom (screen_2d.hpp)
-    add_screen_2d_cvars(c.cvars(), b.screen != nullptr ? *b.screen : v.screen);
+    add_screen_2d_cvars(c.cvars(), v.screen_2d);
   }
   con::CvarLayer layer(c.cvars(), v.layer);
   if (b.chat != nullptr) b.chat->named_sound.clear();  // only Quake II's cl_chat_sound sets it
@@ -478,7 +473,11 @@ void add_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProf
     });
   }
   GameBindings bound = b;
-  if (bound.screen == nullptr) bound.screen = &v.screen;
+  // Every other game's own screen settings, and the rules' view, back to their defaults: the
+  // loaded game's own (if it has them) are bound again below.
+  for (const std::unique_ptr<GameScreen>& s : v.screens)
+    if (game.id != s->module->id) s->set_aside();
+  v.rules_view = RulesView{};
   for (const GameRows& row : kGameCvars)
     if (row.game == game.id) row.add(c, bound);
   if (const ClientModule* m = client_module(game.id); m != nullptr && m->add_cvars != nullptr)

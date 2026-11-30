@@ -35,16 +35,16 @@ std::string placed(const cl::Q2Bar& bar) {
 }  // namespace
 
 TEST(the_2d_scale_is_picked_by_the_window) {
-  CHECK(cl::q2_bar_scale(640, 480) == 1);
-  CHECK(cl::q2_bar_scale(1280, 719) == 1);
-  CHECK(cl::q2_bar_scale(1280, 720) == 2);  // twice from 720 lines (was from 1080)
-  CHECK(cl::q2_bar_scale(1920, 1080) == 2);
-  CHECK(cl::q2_bar_scale(2560, 1440) == 2);  // was 3 by 400 px a step
-  CHECK(cl::q2_bar_scale(3840, 2160) == 4);
-  CHECK(cl::q2_bar_scale(1920, 2400) == 2);  // a tall window: by its width
-  CHECK(cl::q2_bar_scale(1080, 1920) == 1);
-  CHECK(cl::q2_bar_scale(640, 480, 3) == 3);  // scr_scale as given
-  CHECK(cl::q2_bar_scale(640, 480, 40) == 10);
+  CHECK(cl::screen_scale(640, 480) == 1);
+  CHECK(cl::screen_scale(1280, 719) == 1);
+  CHECK(cl::screen_scale(1280, 720) == 2);  // twice from 720 lines (was from 1080)
+  CHECK(cl::screen_scale(1920, 1080) == 2);
+  CHECK(cl::screen_scale(2560, 1440) == 2);  // was 3 by 400 px a step
+  CHECK(cl::screen_scale(3840, 2160) == 4);
+  CHECK(cl::screen_scale(1920, 2400) == 2);  // a tall window: by its width
+  CHECK(cl::screen_scale(1080, 1920) == 1);
+  CHECK(cl::screen_scale(640, 480, 3) == 3);  // scr_scale as given
+  CHECK(cl::screen_scale(640, 480, 40) == 10);
   cl::Q2Screen s;
   s.scale = 2;
   cl::Q2Bar bar;
@@ -54,9 +54,9 @@ TEST(the_2d_scale_is_picked_by_the_window) {
 }
 
 TEST(scr_draw2d_0_draws_no_centre_print_and_1_keeps_it) {
-  cl::Q2Screen s;
+  cl::Screen2D s;
   cl::Q2Bar bar;
-  bar.screen = &s;
+  bar.shared_2d = &s;
   s.draw2d = 0;
   cl::add_q2_screen(bar, 0, "Hidden", 640, 480);
   CHECK(bar.ops.empty());
@@ -282,9 +282,9 @@ TEST(timegraph_draws_each_frames_time_along_the_bottom_held_to_graphheight) {
   // A column a frame, a unit tall a millisecond (scr_debuggraph_scale 1, scr_debuggraph_shift 0),
   // held to scr_debuggraph_height; the newest at the bottom right of the bar's screen.
   // scr_debuggraph draws it without feeding it.
-  cl::Q2Screen screen;
+  cl::Screen2D screen;
   cl::Q2Bar bar;
-  bar.screen = &screen;
+  bar.shared_2d = &screen;
   bar.width = 640;
   bar.height = 480;
   ge::ui::DrawList dl;
@@ -366,8 +366,9 @@ TEST(scr_demobar_is_quake_iis_play_bar_setting_one_by_default) {
   // Every other game leaves it at -1 (demo_bar rules); Quake II's layer binds it to 1, 0..2.
   CHECK(cl::Q2Screen{}.demo_bar == -1);
   cl::Q2Screen screen;
+  cl::RulesView view;
   ge::console::Console con;
-  cl::add_q2_screen_cvars(con.cvars(), screen);
+  cl::add_q2_screen_cvars(con.cvars(), screen, view);
   CHECK(screen.demo_bar == 1);
   con.execute("scr_demobar 2");
   CHECK(screen.demo_bar == 2);

@@ -47,6 +47,8 @@
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q2/client/q2_bar.hpp"
+#include "shooters_edge/q2/client/q2_game_screen.hpp"
+#include "shooters_edge/q2/client/q2_worn_bar.hpp"
 #include "shooters_edge/q2/hud/q2_layout.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
@@ -330,9 +332,13 @@ void run(gl::Lab& lab) {
   ge::console::Console crosshair_con;
   ge::hud::add_crosshair_cvars(crosshair_con.cvars(), crosshair);
   cl::GameCvarValues game_cvars;
-  cl::Q2Screen screen;  // its view and 2D settings (--hudcvars: scr_scale, scr_lag_draw...)
-  cl::add_game_cvars(crosshair_con, game_cvars, game,
-                     {.files = &files, .crosshair = &crosshair, .screen = &screen});
+  game_cvars.screens = cl::make_game_screens({.files = &files,
+                                              .shared_2d = &game_cvars.screen_2d,
+                                              .rules_view = &game_cvars.rules_view,
+                                              .console = &crosshair_con});
+  cl::add_game_cvars(crosshair_con, game_cvars, game, {.files = &files, .crosshair = &crosshair});
+  // Its view and 2D settings (--hudcvars: scr_scale, scr_lag_draw...), Quake II's own screen's.
+  const cl::Q2Screen& screen = cl::q2_screen_of(game_cvars.screens)->screen;
   crosshair_con.execute(lab.arg("hudcvars"));
   // A joined server's last packets for the lag graph: round trips rising and falling about 60 ms,
   // one lost in every twelve; with --trouble, its moves unanswered past the `net` picture's 128.
@@ -386,6 +392,7 @@ void run(gl::Lab& lab) {
     bar.binds = &kBinds;
     bar.now = 0.15;  // the cursor's on half
     bar.screen = &screen;
+    bar.shared_2d = &game_cvars.screen_2d;
     bar.lag = &lag;
     bar.unanswered = lab.arg("trouble") == "1" ? 200 : 0;
     cl::run_q2_bar(bar, s.world, 0, s.frame_number, w, h);

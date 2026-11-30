@@ -15,7 +15,6 @@
 #include "progs/vm.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/hull.hpp"
-#include "shooters_edge/client/remix_bar.hpp"
 
 namespace shooters_edge::client {
 

@@ -1,10 +1,10 @@
-// Classic remix's worn bar (remix_bar.hpp).
+// Classic remix's worn bar (q2_worn_bar.hpp).
 //
 // ge:summary Classic remix's worn bar: the classic status as Quake II's stats, its bar run
 // ge:keywords remix worn-bar worn_stats run_worn_bar q2-hud
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_remix_test.cpp
-#include "shooters_edge/client/remix_bar.hpp"
+#include "shooters_edge/q2/client/q2_worn_bar.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -322,6 +322,15 @@ bool draw_q2_bars(ge::ui::DrawList& dl, Q2Bar& own, Q2Bar& worn, const server::R
   add_q2_screen(own, 0, centre, width, height);
   draw_q2_bar(dl, own, q2_bar_scale(own, width, height));
   return true;
+}
+
+void bar_pictures(Q2Bar& bar, const ClassicPictures& pics) {
+  bar.pictures.clear();
+  bar.cache = pics.cache;
+  if (!pics.letters_swapped || pics.menu.glyphs.empty()) return;
+  BarPicture& letters = bar.pictures["pics/conchars.pcx"];  // drawn before the pack's is read
+  letters.image = pics.menu.glyphs;
+  letters.k = static_cast<int>(pics.menu.density);
 }
 
 }  // namespace shooters_edge::client

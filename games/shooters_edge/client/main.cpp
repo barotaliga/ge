@@ -111,6 +111,7 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/game_folder.hpp"
+#include "shooters_edge/client/game_screen.hpp"
 #include "shooters_edge/client/game_start.hpp"
 #include "shooters_edge/client/gpu_debug.hpp"
 #include "shooters_edge/client/held.hpp"
@@ -130,7 +131,6 @@
 #include "shooters_edge/client/place_seen.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/client/remix_bar.hpp"
 #include "shooters_edge/client/remix_pictures.hpp"
 #include "shooters_edge/client/render_words.hpp"
 #include "shooters_edge/client/scores.hpp"
@@ -160,7 +160,6 @@
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/net/window_words.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q2/client/q2_bar.hpp"
 #include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/commands.hpp"
@@ -370,7 +369,15 @@ int run_main(int argc, char** argv) {
   // The loaded game's own settings in its layer (client/cvar_layers.hpp), meaning a shared name.
   cl::GameCvarValues game_cvars;
   cl::SearchPath files;
-  cl::Q2Screen& q2_screen = game_cvars.screen;  // Quake II's view and 2D (q2/client/q2_view.hpp)
+  // The game modules' own screens (game_screen.hpp: Quake II's status bar from its rules' program).
+  game_cvars.screens =
+      cl::make_game_screens({.files = &files,
+                             .binds = &console.binds().table(ge::console::BindMode::game),
+                             .shared_2d = &game_cvars.screen_2d,
+                             .rules_view = &game_cvars.rules_view,
+                             .fx = &picture.q2fx,
+                             .gamma = &picture.gamma,
+                             .console = &console});
   cl::ScreenGraph screen_graph;  // scr_timegraph in every other game (client/screen_2d.hpp)
   cl::UnderEar under_ear;        // the muffle under water (s_underwater, client/room_ear.hpp)
   cl::add_under_cvars(console, under_ear);
@@ -428,14 +435,6 @@ int run_main(int argc, char** argv) {
   std::string base_seen = cl::set_base_game(console.cvars(), chosen);  // last opened (installs.hpp)
   console.cvars().apply_latched();
 
-  // Quake II's status bar, drawn from its rules' own program (q2_bar.hpp).
-  cl::Q2Bar q2_bar{.files = &files,
-                   .binds = &console.binds().table(ge::console::BindMode::game),
-                   .screen = &q2_screen,
-                   .fx = &picture.q2fx,
-                   .gamma = &picture.gamma,
-                   .console = &console};
-  cl::add_q2_bar_commands(console, q2_bar);  // dumpstatusbar, dumplayout, aashot, aadump
   // The HUD's type: the loaded classic game's glyph sheet writes its messages (hud/layout.hpp).
   const auto hud_look = [&] { return se::hud_style(cl::hud_art_of(files, classic_art, free_art)); };
   cl::ListenRecorder recorder;  // `record` and `stop` (listen_record.hpp)
@@ -609,7 +608,7 @@ int run_main(int argc, char** argv) {
                          remix.state.on ? remix.state.other : "", args.game);
   });
   const auto use_pictures = [&](cl::ClassicPictures pics, bool say) {
-    cl::bar_pictures(q2_bar, pics);  // read again; its words in cr_menu's letters
+    for (auto& sc : game_cvars.screens) sc->pictures(pics);  // its words in cr_menu's letters
     // The loaded game's own, or cr_menu's game's (client/remix_pictures.hpp).
     game_menu.set_art(std::move(pics.menu));
     shooters_edge::menu::classic_console(game_menu.art(), con_look);
@@ -710,12 +709,12 @@ int run_main(int argc, char** argv) {
                    listen.server->vwep);
   };
   loader.remix = &remix;
-  // Quake II's bar over the classic status while the rules wear its weapons (remix_bar.hpp).
-  // Under it: the chat lines on screen (scr_chathud) alone of the HUD, in its letters (scr_font).
+  // Under a game's own bar (game_screen.hpp): the chat lines on screen (scr_chathud) alone of the
+  // HUD, in the bar's letters (scr_font).
   se::HudArt chat_art;  // its letters, copied again when scr_font's picture changes
   const ge::ui::Image* chat_font = nullptr;
-  const auto q2_chat_lines = [&](cl::Q2Bar& bar, const se::Status& status) {
-    const ge::ui::Image* font = cl::q2_font_image(bar);
+  const auto bar_chat_lines = [&](cl::GameScreen& bar, const se::Status& status) {
+    const ge::ui::Image* font = bar.chat_font();
     if (font != chat_font) {
       chat_font = font;
       chat_art.glyphs = font != nullptr ? *font : ge::ui::Image{};
@@ -724,7 +723,7 @@ int run_main(int argc, char** argv) {
     se::keep_chat_only(hud);
     const ge::hud::Frame f = hud.layout.frame(w, h, se::hud_style());
     const cl::ChatExtras& x = remote.ignore.chat;  // at Quake II's scr_chathud_x and _y
-    const auto kept = se::place_chat_px(hud, f, x.hud_x, x.hud_y, cl::q2_bar_scale(bar, w, h));
+    const auto kept = se::place_chat_px(hud, f, x.hud_x, x.hud_y, bar.chat_scale(w, h));
     if (console.cvars().find("scr_chathud_x") == nullptr) se::restore_chat(hud, kept);  // remix
     hud.layout.draw(overlay, f, se::hud_style(chat_art)), se::restore_chat(hud, kept);
   };
@@ -732,9 +731,6 @@ int run_main(int argc, char** argv) {
   const auto behind_movers = [&](const std::vector<ge::shooter::BrushModel>* models) {
     return cl::behind_movers(world.get(), models, behind_scratch);
   };
-  cl::WornHud worn_hud;
-  worn_hud.bar.files = &remix.files;
-  worn_hud.bar.screen = &q2_screen;
   cl::HeldState in_hand;
   in_hand.hand.at_eye = weapons_at_eye;
   cl::ServerRemix told;  // a server's or a demo's remix, not the player's own (remix.hpp)
@@ -746,7 +742,7 @@ int run_main(int argc, char** argv) {
     const bool dressed = cl::remix_dress(remix, remix_now(), args.profile);
     listen.opt.remix_info = cl::remix_info_lines(remix);  // told to everyone who joins
     if (!dressed && !reopened) return true;
-    cl::worn_hud_reset(worn_hud, remix);       // read again from the files now open
+    for (auto& sc : game_cvars.screens) sc->remix_reset(remix);  // read again from the files
     pictures_enhanced = !picture.ce.pictures;  // the pictures read again (cr_menu)
     cl::wear_lines(listen.opt, remix, game_content.arsenal);
     listen.opt.files = remix.from_files() ? &remix.files : &files;
@@ -968,10 +964,11 @@ int run_main(int argc, char** argv) {
   bool text_on = false;
   ge::platform::InputSnapshot input;
   cl::ViewState shown;
-  shown.rules_settings = &q2_screen;  // Quake II's cl_adjustfov and cl_kickangles
-  bool mouse_off_said = false;        // the system refused the mouse once: said, never again
-  cl::DemoFreeLook free_look;         // SHIFT held over a demo (demo_free_look.hpp)
-  cl::DemoEyes demo_eyes{.gun_kick = &remote.gunkick, .view_kick = &q2_screen.kick_angles};
+  shown.rules_settings = &game_cvars.rules_view;  // the rules' view (Quake II's cl_adjustfov)
+  bool mouse_off_said = false;  // the system refused the mouse once: said, never again
+  cl::DemoFreeLook free_look;   // SHIFT held over a demo (demo_free_look.hpp)
+  cl::DemoEyes demo_eyes{.gun_kick = &remote.gunkick,
+                         .view_kick = &game_cvars.rules_view.kick_angles};
   ge::ui::Vec2 last_pointer;
   cl::FxState fx_state = cl::fx_state_for(&places);  // loc_draw's markers among the effects
   cl::FxFrame fx;
@@ -1213,10 +1210,10 @@ int run_main(int argc, char** argv) {
       }
       menu_host.server = listen.server ? &listen.server->cvars : nullptr;
       menu_host.in_level = (listen.server || remote.active) && !attract;  // ESCAPE's in-game page
-      menu_host.screen_up = q2_bar.layout_up;  // ESCAPE puts the help computer away first
       menu_host.escape_held = ge::input::key_held(held, ge::input::key::escape);  // held: the menu
-      q2_bar.f1 = ge::input::key_held(held, 58) ? (bench.active ? 2 : 1) : 0;     // F1: the layout
-      picture.view_size = q2_screen.viewsize;  // Quake II's viewsize (100 for every other game)
+      cl::screens_frame(game_cvars.screens,  // F1: the layout; ESCAPE puts it away first
+                        ge::input::key_held(held, 58) ? (bench.active ? 2 : 1) : 0,
+                        menu_host.screen_up, picture.view_size);  // a game's viewsize
       // A benchmark's Escape stops the run (below) and opens nothing.
       const bool opening = (!con_keys.held && !was_open && (!bench.active || watched) &&
                             input.tapped(Key::escape)) ||
@@ -1503,8 +1500,11 @@ int run_main(int argc, char** argv) {
       cl::Moves moves = hands ? cl::button_moves(controls) : cl::Moves{};
       if (remote.active) {  // the weapon groups and the quick weapon off what the server last
                             // said (weapon_groups.hpp, quick_fire.hpp)
-        const se::Status said = remote.joined ? cl::q2_joined_status(remote.demo.state, t)
-                                              : cl::demo_status(remote.demo.state, t);
+        se::Status said = cl::demo_status(remote.demo.state, t);
+        if (const cl::ClientModule* m =
+                remote.joined ? cl::client_module(remote.joined->id) : nullptr;
+            m != nullptr && m->joined_status != nullptr)
+          m->joined_status(remote.demo.state, t, said);
         cl::weapon_moves(controls, adapter.game->weapon_groups, said, t, moves);
       }
       sn::remote_hands(remote, moves, played, controls, wall);
@@ -1661,7 +1661,8 @@ int run_main(int argc, char** argv) {
       cl::third_person_eyes(playback, !drawn_remote || remote.end.cfg.spectator, demo_eyes);
       ge::render::FrameView view = cl::demo_eyes_view(
           ds, ds_read, demo_eyes, shown.row, ground, body,
-          cl::q2_demo_fov_y(ds, camera_cvars.fov, !drawn_remote, q2_screen, w, h),
+          cl::screens_demo_fov_y(game_cvars.screens, ds, camera_cvars.fov, !drawn_remote, w, h,
+                                 ge::camera::FirstPersonRow{}.fov_y),
           drawn_remote      ? t
           : bench.clock < 0 ? ds.time
                             : bench.clock,
@@ -1690,16 +1691,16 @@ int run_main(int argc, char** argv) {
       if (bench_map) cl::demo_liquid(hud_status, ds, bench_map->bsp.world);  // off the level
       if (drawn_remote) cl::team_frame(console, chat, hud_status, ds.map, ds.bonuses, &ds);
       if (drawn_remote) cl::group_status(controls.groups, hud_status, t);  // the weapon group
-      cl::q2_bar_net(q2_bar, drawn_remote ? sn::remote_net(remote) : nullptr,
-                     sn::remote_unanswered(remote), t);  // scr_lag_draw's packets
-      if (!cl::draw_recorded_q2_bar(  // its own bar, the centre print in its letters
-              overlay, q2_bar, ds_read, w, h,
-              t < hud.centre_until ? std::string_view(hud.centre) : std::string_view())) {
+      cl::GameScreen* own_bar = cl::draw_recorded_bar(  // its own bar, the centre in its letters
+          game_cvars.screens, overlay, ds_read, drawn_remote ? sn::remote_net(remote) : nullptr,
+          sn::remote_unanswered(remote), t, w, h,
+          t < hud.centre_until ? std::string_view(hud.centre) : std::string_view());
+      if (own_bar == nullptr) {
         se::fill_hud(hud, hud_status, cl::hud_art_of(files, classic_art, free_art));
         playback.bar_bottom_px = cl::hud_inset(
             hud.layout.draw(overlay, hud.layout.frame(w, h, se::hud_style()), hud_look()), h);
       } else {
-        q2_chat_lines(q2_bar, hud_status);
+        bar_chat_lines(*own_bar, hud_status);
       }
       cl::draw_watched_screens(overlay, ds, game_menu.art(), w, h, win.print_speed, controls,
                                board_view, se::status_bar_unit(hud));
@@ -1918,28 +1919,31 @@ int run_main(int argc, char** argv) {
     cl::hand_fx(fx_state, held_fire, hand, picture.muzzle_flash == 1, view.time_s, drawn_t, fx,
                 listen.sounds, cl::kMostListenSounds);
     overlay.begin(w, h);
-    const shooters_edge::server::Q2Server* q2 =
-        listen.rules ? shooters_edge::server::q2_of(*listen.rules) : nullptr;
     if (listen.campaign.end == cl::LevelEnd::none) {
       se::Status hud_status = cl::status_of(listen, t);
       cl::team_frame(console, chat, hud_status, listen.map ? listen.map->name : "", listen.bonuses);
-      // Quake II's bars (its own, or over the classic status while wearing its things) or ours.
+      // A game's own bar (its own, or over the classic status while wearing its things) or ours.
       const int cross = hud.layout.find("crosshair");
-      if (!cl::draw_q2_bars(
-              overlay, q2_bar, worn_hud.bar, listen.rules, files, remix, hud_status,
-              !listen.campaign_host,
-              cross >= 0 && hud.layout[static_cast<size_t>(cross)].place.show ? &hud.crosshair
-                                                                              : nullptr,
-              t < hud.centre_until ? std::string_view(hud.centre) : std::string_view(), t, w, h)) {
+      const se::HudArt* worn_art = nullptr;
+      cl::GameScreen* own_bar = cl::draw_listen_bar(
+          game_cvars.screens, overlay, listen.rules, files, remix, hud_status,
+          !listen.campaign_host,
+          cross >= 0 && hud.layout[static_cast<size_t>(cross)].place.show ? &hud.crosshair
+                                                                          : nullptr,
+          t < hud.centre_until ? std::string_view(hud.centre) : std::string_view(), t, w, h,
+          worn_art);
+      if (own_bar == nullptr) {
         cl::group_status(controls.groups, hud_status, t);  // the weapon group (weapon_groups.hpp)
-        se::fill_hud(hud, hud_status,
-                     q2 ? worn_hud.art : cl::hud_art_of(files, classic_art, free_art));
+        se::fill_hud(
+            hud, hud_status,
+            worn_art != nullptr ? *worn_art : cl::hud_art_of(files, classic_art, free_art));
         const ge::hud::Frame hf = hud.layout.frame(w, h, se::hud_style());
-        cl::draw_hud_2d(overlay, hud.layout, hf, hud_look(), q2_screen);  // scr_draw2d
-        cl::draw_screen_graph(overlay, screen_graph, &q2_screen, t, w, h, cl::q2_bar_scale(w, h));
+        cl::draw_hud_2d(overlay, hud.layout, hf, hud_look(), game_cvars.screen_2d);  // scr_draw2d
+        cl::draw_screen_graph(overlay, screen_graph, &game_cvars.screen_2d, t, w, h,
+                              cl::screen_scale(w, h));
         view.shift_y = se::view_over_bars(hud, h);  // the view over the classic status bars
       } else {
-        q2_chat_lines(q2 ? q2_bar : worn_hud.bar, hud_status);
+        bar_chat_lines(*own_bar, hud_status);
       }
     }
     if (listen.room && listen.server != nullptr) {
@@ -1951,7 +1955,7 @@ int run_main(int argc, char** argv) {
                                          false);
     }
     const bool scores_on =  // the score keys (TAB: +showscores), unless scr_draw2d hides them
-        !con_keys.held && !was_open && cl::shows_scores(q2_screen);
+        !con_keys.held && !was_open && cl::shows_scores(game_cvars.screen_2d);
     cl::draw_scores(overlay, listen, game_menu.art(), w, h, scores_on && cl::scores_held(controls),
                     win.level_stats, board_view, scores_on && cl::team_scores_held(controls),
                     win.show_pause, win.print_speed, se::status_bar_unit(hud));

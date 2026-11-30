@@ -17,6 +17,7 @@
 #include "core/num_text.hpp"
 #include "shooters_edge/client/picture_files.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/q2/client/q2_game_screen.hpp"
 #include "shooters_edge/q2/client/q2_session.hpp"
 #include "shooters_edge/q2/client/q2_view.hpp"
 #include "shooters_edge/sound/ambience.hpp"
@@ -367,7 +368,7 @@ void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
 //   `sb_infospersec`); `ui_scale`, the menus' size; `al_device` its spelling of `s_device`;
 // - its words for the menu's pages (`menu_savegame`, `menu_loadgame`, `menu_startserver`...: its
 //   default F2, F3 and F5 keys run them), spellings of ours.
-void add_q2(con::Console& c, const GameBindings& b) {
+void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
   con::Cvars& v = c.cvars();
   // Its whole set of configs run again on a game change (client/install_configs.cpp's
   // run_game_settings), autoexec.cfg after config.cfg.
@@ -490,7 +491,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
          .kind = con::CvarKind::boolean,
          .values = "1: muffled (the default); 0: as in the air",
          .overlap = con::Overlap::same});
-  if (b.screen != nullptr) add_q2_screen_cvars(v, *b.screen);
+  if (Q2GameScreen* s = q2_screen_of(values.screens))
+    add_q2_screen_cvars(v, s->screen, values.rules_view);
   // Its cl_gibs, our cl_gibfilter the other way round: its 1 (drawn) is our 0.
   if (v.find("cl_gibfilter") != nullptr)
     v.add_mapped_synonym("cl_gibs", "cl_gibfilter", {{"1", "0"}, {"0", "1"}});
@@ -999,7 +1001,7 @@ void add_q2(con::Console& c, const GameBindings& b) {
 void add_q2_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   add_q2_session_cvars(c.cvars(), v.session);
   add_console_log_cvars(c.cvars(), *v.log);
-  add_q2(c, b);
+  add_q2(c, v, b);
 }
 
 }  // namespace shooters_edge::client

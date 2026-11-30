@@ -15,17 +15,18 @@
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/remix_bar.hpp"
 #include "shooters_edge/q2/client/q2_adapter.hpp"
 #include "shooters_edge/q2/client/q2_cvars.hpp"
 #include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
+#include "shooters_edge/q2/client/q2_game_screen.hpp"
 #include "shooters_edge/q2/client/q2_held.hpp"
 #include "shooters_edge/q2/client/q2_listen.hpp"
 #include "shooters_edge/q2/client/q2_look.hpp"
 #include "shooters_edge/q2/client/q2_session.hpp"
 #include "shooters_edge/q2/client/q2_shells.hpp"
 #include "shooters_edge/q2/client/q2_view.hpp"
+#include "shooters_edge/q2/client/q2_worn_bar.hpp"
 #include "shooters_edge/q2/server/q2_mvd2.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -83,6 +84,11 @@ bool map_sky(const ge::brush::Map& map, std::string& name, std::string& axis, st
   return true;
 }
 
+bool joined_status(const DemoState& s, double t, hud::Status& out) {
+  out = q2_joined_status(s, t);
+  return true;
+}
+
 }  // namespace
 
 extern const ClientModule q2_client_module;
@@ -107,6 +113,8 @@ const ClientModule q2_client_module{
     .map_sky = &map_sky,
     .adapter = &q2_adapter,
     .demo_weapon = &q2_demo_weapon,
+    .make_screen = &make_q2_screen,
+    .joined_status = &joined_status,
     .add_cvars = &add_q2_cvars,
     .party = true,
 };

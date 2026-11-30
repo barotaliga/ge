@@ -12,6 +12,7 @@
 // ge:keywords scr_draw2d r_drawhud scr_timegraph r_timegraph scr_debuggraph
 // ge:keywords scr_debuggraph_height scr_debuggraph_scale scr_debuggraph_shift
 // ge:keywords bottom-graph hud-switch screenshot frame-time viewsize view_rect
+// ge:keywords screen_scale scr_scale
 // ge:skill ui console
 // ge:test tests/shooters_edge_screen_2d_test.cpp
 #pragma once
@@ -67,5 +68,11 @@ struct ViewRect {
   int x = 0, y = 0, w = 0, h = 0;
 };
 ViewRect view_rect(int width, int height, int percent);
+
+// The whole number every 2D element is drawn larger by on a `width` x `height` window: `setting`
+// (a game's scr_scale) 1..10 as given, past 10 held to it; 0 by the window: by the height on a
+// wide window (4 from 2160 px, 2 from 720, else 1), by the width on a tall one (3840 and 1280).
+// Twice from 720 lines, so a 1280 x 720 window's 2D reads at the size a 640 x 480 screen gave it.
+int screen_scale(int width, int height, int setting = 0);
 
 }  // namespace shooters_edge::client
