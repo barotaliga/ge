@@ -1403,9 +1403,9 @@ TEST(the_window_joins_through_the_node_beside_a_classic_player_on_one_port) {
   const gn::TunnelStats& ts = rig.server.tunnel->stats;
   // The moves ride the node's inputs, so the window's classic datagrams go up only for what they
   // carry (reliable commands, the server's acks), at least 20 a second: two seconds' worth.
-  CHECK_MSG(ts.carried_in > 30 && ts.carried_out > 100,
-            "carried in " + std::to_string(ts.carried_in) + ", out " +
-                std::to_string(ts.carried_out));
+  CHECK_MSG(
+      ts.carried_in > 30 && ts.carried_out > 100,
+      "carried in " + std::to_string(ts.carried_in) + ", out " + std::to_string(ts.carried_out));
   CHECK(rig.server.clients[0].native_moves || rig.server.clients[1].native_moves);
   CHECK(ts.plain_in > 100);  // the classic player's
   CHECK(rig.remote.end.tunnel->stats.plain_out == 0);
