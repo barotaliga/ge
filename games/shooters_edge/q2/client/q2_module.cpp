@@ -17,6 +17,7 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/q2/client/q2_adapter.hpp"
 #include "shooters_edge/q2/client/q2_cvars.hpp"
+#include "shooters_edge/q2/client/q2_demo_convert.hpp"
 #include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
 #include "shooters_edge/q2/client/q2_game_screen.hpp"
@@ -120,6 +121,10 @@ const ClientModule q2_client_module{
     .listen_recording = &q2_listen_recording,
     .recording_extension = "dm2",
     .joined_record = &q2_joined_record,
+    .convert_stream = &q2_convert_stream,
+    .convert_words =
+        "a .dm2 to a protocol 34 .dm2 or a .mvd2, and a .mvd2 to a .dm2 of one "
+        "player's view",
     .party = true,
 };
 
