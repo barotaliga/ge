@@ -65,7 +65,7 @@ void add_place_queries(ge::console::Console& con, PlaceNames& places, const List
     return true;
   });
   // viewpos: where the view stands and its yaw, in whole units and degrees.
-  con.add_command("viewpos", "viewpos: where the view stands, and the way it faces",
+  con.add_command("viewpos", "viewpos: Prints where the view stands and the way it faces.",
                   [&listen, &seen](ge::console::Console& c, const ge::console::Args&) {
                     V at, angles;
                     if (seen.on) {

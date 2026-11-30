@@ -261,6 +261,8 @@ void listen_words(const gc::Ctx& ctx, const gc::HostAsk& ask, std::vector<std::s
   if (!ask.name.empty()) w.insert(w.end(), {"+sv_hostname", ask.name});
   if (!ask.password.empty()) w.insert(w.end(), {"+sv_password", ask.password});
   if (ask.bots >= 0) w.insert(w.end(), {"+sv_bots", std::to_string(ask.bots)});
+  if (ask.open_port) w.insert(w.end(), {"+sv_open_port", "1"});
+  if (!ask.gateway.empty()) w.insert(w.end(), {"+sv_gateway", ask.gateway});
   const std::string map =
       ask.map.empty() ? std::string(ge::classicenhance::q1_profile().start_map) : ask.map;
   w.insert(w.end(), {"+map", map});

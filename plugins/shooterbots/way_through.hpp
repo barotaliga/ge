@@ -270,6 +270,13 @@ struct WayThrough {
   std::vector<double> prey_spent;  // the time each has been chased since it was last left, s
   double prey_tick = -1;           // the last frame a monster was chased (-1: none)
   int prey_last = -1;              // and the monster it was
+  // (`complete`) A monster on no node he reaches: the reached node it is shot from (-1 none), and
+  // when that was looked for (`way_parts::way_shot_spot`), by entity.
+  // Only once nothing is left to explore: before, Armagon, off the graph, was fought with the
+  // scatter from the first second instead of the guns the map holds (hipend lost its finish).
+  bool spots_on = false;
+  std::vector<int32_t> prey_spot;
+  std::vector<double> prey_spot_at;
   // (`complete`) THE TOUR (tour.hpp): the stops open now (a step's index, or -1 - a monster's
   // entity) in the quickest order through them all and out, worked out again every kWayTour_s or
   // when the first stop is gone; the time from each to each, and its own search.

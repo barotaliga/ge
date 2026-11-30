@@ -149,13 +149,16 @@ void add_place_commands(con::Console& con, PlaceNames& p, const GameAdapter& ada
   p.load = &v.add({.name = "tp_loadlocs",
                    .fallback = "1",
                    .flags = con::kArchive,
-                   .help = "1: each map's place names are read when it starts",
-                   .kind = con::CvarKind::boolean});
+                   .help = "Whether each map's place names are read when it starts.",
+                   .kind = con::CvarKind::boolean,
+                   .values = "0: not read; 1: read (the default)"});
   p.someplace = &v.add({.name = "tp_name_someplace",
                         .fallback = "someplace",
                         .flags = con::kArchive,
-                        .help = "where you are when the map has no place names",
-                        .kind = con::CvarKind::text});
+                        .help = "The word for where you are in a team message when the map has no "
+                                "place names.",
+                        .kind = con::CvarKind::text,
+                        .values = "TEXT: that word (someplace the default)"});
   p.range = &v.add({.name = "loc_dist",
                     .fallback = adapter.game != nullptr ? adapter.game->place_range : "500",
                     .flags = con::kArchive,
@@ -163,17 +166,21 @@ void add_place_commands(con::Console& con, PlaceNames& p, const GameAdapter& ada
                     .kind = con::CvarKind::number,
                     .min = 0,
                     .values = "0: no limit; NUMBER: a point farther than this is no place"});
-  p.trace = &v.add({.name = "loc_trace",
-                    .fallback = "0",
-                    .flags = con::kArchive,
-                    .help = "1: a place's point behind a wall is not where you are",
-                    .kind = con::CvarKind::boolean});
+  p.trace = &v.add(
+      {.name = "loc_trace",
+       .fallback = "0",
+       .flags = con::kArchive,
+       .help =
+           "Whether a named place behind a wall is passed over when the game says where you are.",
+       .kind = con::CvarKind::boolean,
+       .values = "0: the nearest place, walls or not (the default); 1: only places in sight"});
   p.draw = &v.add({.name = "loc_draw",
                    .fallback = "0",
                    .flags = con::kArchive,
-                   .help = "1: a marker stands at every place point within reach, the nearest "
-                           "bobbing in a white light",
-                   .kind = con::CvarKind::boolean});
+                   .help = "Whether a marker stands at every named place within reach, the nearest "
+                           "bobbing in a white light.",
+                   .kind = con::CvarKind::boolean,
+                   .values = "0: none (the default); 1: drawn"});
   // The place macros, in every game (Quake II's client brought them): where the player is and
   // where the view looks, `unknown` when no place is within reach or no game is playing. Team
   // macros (console.hpp): a strict ruleset keeps scripts from acting on them.
@@ -218,7 +225,8 @@ void add_place_commands(con::Console& con, PlaceNames& p, const GameAdapter& ada
     ge::classic::add_loc(p.locs, at, a[1]);
     c.print("Added place \"" + a[1] + "\" at " + at_text(at));
   };
-  both("locations_add", "addloc", "locations_add <name>: name the place where you stand", add);
+  both("locations_add", "addloc",
+       "locations_add <name>: Names the place where you stand, for the team's place codes.", add);
   const auto remove = [&p, where](con::Console& c, const CArgs&) {
     sh::Vec3f at{0, 0, 0};
     if (where) where(at);
@@ -230,8 +238,10 @@ void add_place_commands(con::Console& con, PlaceNames& p, const GameAdapter& ada
     c.print("Removed place \"" + (gone.raw.empty() ? gone.name : gone.raw) + "\" at " +
             at_text(gone.at));
   };
-  both("locations_remove", "removeloc", "locations_remove: forget the place nearest you", remove);
-  both("locations_clearall", "clearlocs", "locations_clearall: forget every place on this map",
+  both("locations_remove", "removeloc", "locations_remove: Forgets the named place nearest you.",
+       remove);
+  both("locations_clearall", "clearlocs",
+       "locations_clearall: Forgets every named place on this map.",
        [&p](con::Console& c, const CArgs&) {
          const size_t n = p.locs.points.size();
          p.locs.points.clear();
@@ -251,7 +261,7 @@ void add_place_commands(con::Console& con, PlaceNames& p, const GameAdapter& ada
             " left. Save them with saveloc.");
   };
   both("locations_prune", "pruneloc",
-       "locations_prune: take out every place whose going changes no spot's name", prune);
+       "locations_prune: Takes out every named place whose removal changes no spot's name.", prune);
   const auto save = [&p](con::Console& c, const CArgs& a) {
     if (a.size() != 2) {
       c.print("Usage: saveloc <name>");
@@ -279,8 +289,8 @@ void add_place_commands(con::Console& con, PlaceNames& p, const GameAdapter& ada
     c.print("Saved " + std::to_string(p.locs.points.size()) + " places in locs/" + file + ".");
   };
   both("locations_savefile", "saveloc",
-       "locations_savefile <name>: save this map's places (saveloc $mapname)", save);
-  both("locations_loadfile", "loadloc", "locations_loadfile <name>: read a place file",
+       "locations_savefile <name>: Saves this map's named places to a file.", save);
+  both("locations_loadfile", "loadloc", "locations_loadfile <name>: Reads a file of named places.",
        [&p, &files](con::Console& c, const CArgs& a) {
          if (a.size() != 2) {
            c.print("Usage: loadloc <name>");
@@ -302,8 +312,10 @@ void add_place_commands(con::Console& con, PlaceNames& p, const GameAdapter& ada
   // mapgroup and skygroup (classic/content/map_groups.hpp): the groups the path's lookups use.
   for (const bool sky : {false, true})
     con.add_command(sky ? "skygroup" : "mapgroup",
-                    sky ? "skygroup [<group> [+|-]<map> ...|clear]: maps that draw the group's sky"
-                        : "mapgroup [<group> [+|-]<map> ...|clear]: maps that share files",
+                    sky ? "skygroup [<group> [+|-]<map> ...|clear]: Lists or changes the groups of "
+                          "maps that draw one group's sky."
+                        : "mapgroup [<group> [+|-]<map> ...|clear]: Lists or changes the groups of "
+                          "maps that share files.",
                     [&files, sky](con::Console& c, const CArgs& a) {
                       if (!files.groups) return;
                       std::vector<std::string> words;
@@ -321,7 +333,8 @@ void add_place_commands(con::Console& con, PlaceNames& p, const GameAdapter& ada
     return false;
   };
   con.add_command(
-      "loc", "loc: the place you are in; loc add|del|set|list|save|prune edits the places",
+      "loc",
+      "loc: Says the place you are in. add, del, set, list, save and prune edit the named places.",
       [&p, in_game, add, remove, save, prune](con::Console& c, const CArgs& a) {
         const std::string sub = a.size() > 1 ? lower(a[1]) : "";
         const auto shifted = [&a](const char* name, bool joined) {

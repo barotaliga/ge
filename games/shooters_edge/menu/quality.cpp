@@ -111,8 +111,18 @@ const ge::console::PresetTable& quality_table() { return kTable; }
 void add_quality(ge::console::Console& con) {
   ge::console::add_preset_command(
       con, kTable,
-      "The picture's quality from 0 (the classic look) to 10, each level writing the picture's "
-      "settings; alone, the level they make now.");
+      "r_quality <level>: The picture's quality, from the game as it first looked at 0 to every "
+      "effect at 10, each level about a sixth slower to draw than the one under it. A level sets "
+      "every picture setting at once; change one of them yourself and the level reads custom.",
+      "0: the classic look, drawn at a quarter of the window's size; 1: the modern look, enhanced "
+      "textures, models and light, still a quarter size; 2: drawn at half the window's size; 3: "
+      "smoothed and sharpened, with relief, fog, weather, bloom and the walls' shadows; 4: "
+      "clouds, rippling water, reflections and the figures' shadows, at half size; 5: the full "
+      "window's size, without the costly effects; 6: the walls' shadows, water and sky again; 7: "
+      "clouds, rippling water and reflections; 8: soft contact shadows and the figures' shadows; "
+      "9: soft shadows from every light, the water's mirror and the far land (the default); 10: "
+      "every map light casting the figures' shadows");
+  con.set_command_related("r_quality", "r_scale r_look r_shadows_live r_water r_skies");
 }
 
 }  // namespace shooters_edge::menu

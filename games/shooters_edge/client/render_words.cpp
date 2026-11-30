@@ -17,7 +17,7 @@ namespace gc = ge::console;
 
 void add_render_words(gc::Console& c, RenderWords& words, ge::classic::SkyTyped& sky,
                       std::function<std::string()> map) {
-  c.add_command("sky", "sky <name> [rotate] [axis x y z]: a sky box through the map's sky",
+  c.add_command("sky", "sky <name> [rotate] [axis x y z]: Draws a sky box through the map's sky.",
                 [&words, &sky, map](gc::Console& k, const gc::Args& a) {
                   if (a.size() < 2) {
                     k.print("Usage: sky <basename> [rotate] [axis x y z]");
@@ -37,7 +37,7 @@ void add_render_words(gc::Console& c, RenderWords& words, ge::classic::SkyTyped&
                   ++sky.serial;
                   words.sky_asked = true;
                 });
-  c.add_command("r_reload", "r_reload: the level's textures and models read again from the files",
+  c.add_command("r_reload", "r_reload: Reads the level's textures and models again from the files.",
                 [&words, map](gc::Console& k, const gc::Args&) {
                   if (!map || map().empty()) {
                     k.print("No map loaded.");
@@ -46,7 +46,7 @@ void add_render_words(gc::Console& c, RenderWords& words, ge::classic::SkyTyped&
                   words.reload_asked = true;
                 });
   c.add_command("timerefresh",
-                "timerefresh [one]: the view drawn 128 times turning a circle, timed",
+                "timerefresh [one]: Draws the view 128 times turning a full circle, and times it.",
                 [&words, map = std::move(map)](gc::Console& k, const gc::Args& a) {
                   if (!map || map().empty()) {
                     k.print("No map loaded.");

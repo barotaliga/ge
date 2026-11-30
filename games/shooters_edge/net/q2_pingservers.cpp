@@ -27,7 +27,7 @@ gn::Transport& socket_of(PingSweep& s) { return s.link != nullptr ? *s.link : s.
 
 void add_pingservers_command(ge::console::Console& con, PingSweep& sweep, double (*now_s)()) {
   con.add_command(
-      "pingservers", "pingservers: the servers on the LAN and in the address book, each one's line",
+      "pingservers", "pingservers: Lists the servers on your network and in the address book.",
       [&sweep, now_s](ge::console::Console& c, const ge::console::Args&) {
         if (sweep.link == nullptr && !sweep.opened) {
           if (!gn::open_udp_transport(sweep.own, gn::ipv4(0, 0, 0, 0, 0), nullptr)) {
@@ -86,7 +86,8 @@ void pingservers_step(PingSweep& s, double now_s, int64_t now_us, std::vector<st
 
 void add_passive_command(ge::console::Console& con, PassiveListen& p) {
   con.add_command(
-      "passive", "passive: wait for a server to call and join it (typed again: stop waiting)",
+      "passive",
+      "passive: Waits for a server to call and then joins it; typed again, it stops waiting.",
       [&p](ge::console::Console& c, const ge::console::Args&) {
         if (p.on) {
           p.on = false;

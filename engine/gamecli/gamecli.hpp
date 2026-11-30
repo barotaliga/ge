@@ -93,7 +93,7 @@ struct CommandFlags {
 struct HostAsk {
   std::string map, name, password;
   int port = 0, maxclients = 0, bots = -1;  // 0 / -1: the game's own default
-  bool open_port = false;  // ask the home router to forward the port (sv_open_port; dedicated)
+  bool open_port = false;  // ask the home router to forward the port (sv_open_port)
   std::string gateway;     // the router to ask (sv_gateway; "": the default route's)
   // A window hosting: the console file it runs the lines `host send` appends to
   // (server/spawn.hpp's hosted_commands_path), for the game's words to hand it.

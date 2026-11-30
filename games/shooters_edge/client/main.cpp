@@ -247,14 +247,13 @@ int run_main(int argc, char** argv) {
     quit = true;
   };
   console.add_command("quit",
-                      "quit [reason]: the game closed; a match hosted here tells its "
-                      "players why",
+                      "quit [reason]: Closes the game. A match hosted here tells its players why.",
                       [farewell](Con&, const CArgs& a) { farewell(a, false); });
-  console.add_command("recycle",
-                      "recycle [reason]: the game closed; a match hosted here tells "
-                      "its players to reconnect",
-                      [farewell](Con&, const CArgs& a) { farewell(a, true); });
-  console.add_command("net_restart", "net_restart: a match hosted here opened again on sv_port",
+  console.add_command(
+      "recycle",
+      "recycle [reason]: Closes the game. A match hosted here tells its players to reconnect.",
+      [farewell](Con&, const CArgs& a) { farewell(a, true); });
+  console.add_command("net_restart", "net_restart: Opens a match hosted here again on sv_port.",
                       [&](Con& c, const CArgs&) {
                         std::string said;
                         cl::listen_net_restart(listen, listen.opt.port, said);
@@ -794,7 +793,7 @@ int run_main(int argc, char** argv) {
   // A demo's sounds, voices and lines; the window's own game's (cl_footsteps, s_ambient over both).
   cl::DemoHearing hearing(synth, &picture.ce.sounds, &picture.q2fx);
   cl::ListenHearing heard_here(synth, &picture.ce.sounds, &picture.q2fx);
-  console.add_command("soundlist", "soundlist: the sounds read, each with its length and rate",
+  console.add_command("soundlist", "soundlist: Lists each sound read, its length and rate.",
                       [&](Con& c, const CArgs&) {
                         const cl::DemoSounds* read =
                             bench.active || remote.active ? hearing.sounds() : heard_here.sounds();
@@ -906,14 +905,15 @@ int run_main(int argc, char** argv) {
   // `startdemos <names>` sets the list and starts it with nothing else up; `stopdemo` stops one.
   bool stop_demo = false;
   cl::PitchDrift drift;  // the campaign's pitch drift (controls.hpp)
-  console.add_command("startdemos", "startdemos <demo>...: the recordings the title plays in turn",
+  console.add_command("startdemos",
+                      "startdemos <demo>...: Sets the recordings the title plays in turn.",
                       [&](Con& c, const CArgs& a) {
                         c.cvars().set("menu_attract", a.rest(0), ge::console::Source::local);
                         attract_next = 0;
                         if (!listen.map && !remote.active && !bench.active && next_map.empty())
                           start_attract();
                       });
-  console.add_command("stopdemo", "stopdemo: the recording playing stopped",
+  console.add_command("stopdemo", "stopdemo: Stops the recording playing.",
                       [&](Con&, const CArgs&) { stop_demo = true; });
   cl::add_path_command(console, files);
   const auto end_bench = [&](const std::string& why, double now_s, bool by_player = false) {
@@ -1123,9 +1123,11 @@ int run_main(int argc, char** argv) {
   int quit_frames = 0;  // frames drawn after `quit` for a screenshot asked before it (at most 3)
   // -commands: a launcher's lines (`secli host send`), run as typed four times a second.
   ge::console::CommandsFeed commands{ge::console::commands_file_open(args.commands)};
+  ge::server::RouterKeep router;  // sv_open_port: a hosted match's port forwarded by the router
   while ((args.frames == 0 || presented < args.frames) &&
          (!quit || (shots.asked() && quit_frames++ < 3))) {
     commands.feed(console, ge::platform::now_ns());
+    cl::listen_router(listen, router, static_cast<int64_t>(ge::platform::now_ns() / 1000));
     ge::platform::profile_tick(console, pacing);  // `profile N`: before any zone opens
     cl::start_apply_speed(console, game_start);
     shooters_edge::look::apply_enhance(picture, console.cvars());  // r_enhance 0: none of it
@@ -1986,6 +1988,7 @@ int run_main(int argc, char** argv) {
     console.run();
     save_settings();
   }
+  ge::server::router_keep_end(router, static_cast<int64_t>(ge::platform::now_ns() / 1000));
   const double seconds = static_cast<double>(ge::platform::now_ns() - first_ns) * 1e-9;
   out::status(cl::run_line(presented, seconds, longest, w, h, device->errors.load()));
   return device->errors.load() == 0 && !device->lost.load() && bench_failed == 0 ? 0 : 1;

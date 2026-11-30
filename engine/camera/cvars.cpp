@@ -35,8 +35,10 @@ void add_camera_cvars(con::Cvars& c, CameraCvars& out, const CameraDefaults& d) 
     double* field;
   };
   const Row rows[] = {
-      {"fov", d.fov, 0, 170, "The first-person lens's horizontal angle at 4:3, in degrees.",
-       "0: the rig's own; 0..170: that many degrees", &out.fov},
+      {"fov", d.fov, 0, 170,
+       "How wide you see, in degrees across a 4:3 screen; a wider screen sees more at the sides. "
+       "A wider view shows more of the room but draws everything in it smaller.",
+       "0: the game's own; 1..170: that many degrees across", &out.fov},
       {"v_eyeheight", d.viewheight, 0, 1e4,
        "How high the first-person eyes sit over the body, in world units.",
        "0: the rig's own; 0..10000: that many units", &out.viewheight},

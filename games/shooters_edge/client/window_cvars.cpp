@@ -61,7 +61,7 @@ void add_window_cvars(ge::console::Console& con, WindowCvars& w) {
                    &w.print_speed);
   // vid_restart: the window applies its video settings the moment they change, so a typed one is
   // refused and says why (a server's stuffed one is dropped quietly).
-  con.add_command("vid_restart", "vid_restart: not needed; video settings apply at once",
+  con.add_command("vid_restart", "vid_restart: Not needed: video settings take effect at once.",
                   [said = false](ge::console::Console& c, const ge::console::Args& a) mutable {
                     if (a.source != ge::console::Source::local) return;
                     c.print("Manual 'vid_restart' command ignored.");
@@ -72,7 +72,8 @@ void add_window_cvars(ge::console::Console& con, WindowCvars& w) {
                         "restart is never needed.");
                   });
   // in_restart: the input devices are found as they come and go, so it needs no restart by hand.
-  con.add_command("in_restart", "in_restart: not needed; input devices are found as they come",
+  con.add_command("in_restart",
+                  "in_restart: Not needed: new input devices are found as they are plugged in.",
                   [](ge::console::Console& c, const ge::console::Args& a) {
                     if (a.source != ge::console::Source::local) return;
                     c.print(

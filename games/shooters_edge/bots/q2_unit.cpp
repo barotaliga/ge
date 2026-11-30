@@ -139,6 +139,7 @@ bool enter(OnMap& m, const sv::RulesRunner& r, const sv::MapSpec& map, const Uni
     f.features.set(sb::Feature::locked, false);
     f.features.set(sb::Feature::pressface, true);  // a button set in a wall, from its face
     f.features.set(sb::Feature::shotplace, true);  // a shot button, from where it is seen
+    f.range_fall = true;                           // weapons judged for monsters at range
     hunt_init(f, s);
     b.way.been = been;
     b.way.complete = opt.complete;

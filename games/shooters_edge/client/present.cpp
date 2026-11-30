@@ -35,7 +35,9 @@ void add_view_camera_cvars(ge::console::Cvars& c, ge::camera::CameraCvars& out) 
   d.kickpitch = d.kickroll = 0.6;
   d.idlescale = 0;
   d.landdip = 0;
+  d.fov = 90;  // the classic games' lens, 90 degrees across, shown as such
   ge::camera::add_camera_cvars(c, out, d);
+  if (ge::console::Cvar* lens = c.find("fov")) lens->related = "r_viewmodel_fov +zoom";
   c.bind({.name = "v_viewheight",
           .fallback = "0",
           .flags = ge::console::kArchive,
@@ -82,7 +84,8 @@ void add_view_camera_cvars(ge::console::Cvars& c, ge::camera::CameraCvars& out) 
           .fallback = "0",
           .flags = ge::console::kArchive,
           .help = "Whether your head carries the weapon's bob as well as its own.",
-          .kind = ge::console::CvarKind::boolean},
+          .kind = ge::console::CvarKind::boolean,
+          .values = "0: only its own (the default); 1: the weapon's too"},
          &out.bobhead);
 }
 

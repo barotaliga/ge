@@ -53,6 +53,7 @@ Cvar& Cvars::meet(Cvar& c, const CvarSpec& spec, CvarTarget target) {
     c.fallback = std::string(spec.fallback);
     c.help = std::string(spec.help);
     c.values = std::string(spec.values);
+    c.related = std::string(spec.related);
     c.flags = spec.flags | (c.flags & kArchive);
     c.min = c.kind == CvarKind::boolean ? 0 : spec.min;
     c.max = c.kind == CvarKind::boolean ? 1 : spec.max;

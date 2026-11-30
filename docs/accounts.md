@@ -207,6 +207,15 @@ community's master, and a server joins that master by setting `sv_accountmaster`
   code and the player's address; a ticket for the seat) and `recover` (the recovery code and a new
   password). The throttle's address for `login` is the server's and the player's together, so one
   player's wrong codes do not hold the server's other players.
+- **Secure joins** (`engine/account/join_service.hpp`, M18x). `host_key` gives a game server the
+  key its node opens connect tokens with: the server signs the ask with its own key, the master
+  folds that key to the server's host id and derives the host key from a token key of its own
+  (grown from the same seed, never stored), and the sealed answer carries both. `join_token` gives
+  a signed-in player a connect token for one host id and one game protocol, good for 30 seconds,
+  its client id the account and its user bytes the account's name; a blocked or banned account
+  gets none. The player's client sends the token's sealed half in its node's handshake, the server
+  opens it with its host key, and every packet after is sealed with the token's two keys, so a
+  native join carries the master's word and a token from elsewhere is refused.
 - **Hosted.** `account::Host` runs the service on a UDP socket (port 27901 by default) over the
   store and key in a folder: the hub's `--accounts=<dir>` (beside `--serve-master` and
   `--rendezvous`, so the accounts, the friends, the matchmaker, the rendezvous and its relay are

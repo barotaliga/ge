@@ -25,6 +25,7 @@
 #include "server/admission.hpp"
 #include "server/operator.hpp"
 #include "server/rate.hpp"
+#include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/q2_admin.hpp"
 #include "shooters_edge/net/q2_mvd_dummy.hpp"
@@ -271,6 +272,8 @@ void connect(Q2NetServer& s, const gn::Address& from, const std::vector<std::str
   if (ge::server::ban_refuses(s.bans, s.cfg.ban_mode, from,
                               s.cfg.unix_time ? s.cfg.unix_time() : 0))
     return refuse(s, from, "Banned.");
+  if (s.cfg.native_only && (!s.tunnel || !gn::tunnel_carried(*s.tunnel, from)))
+    return refuse(s, from, kNativeRefusal);  // sv_protocol native
   std::string userinfo = w[4];
   // A connect from a held slot's address and port: a repeat while the slot waits for its first
   // `new` (told again it is connected), else the client starting over: the old one dropped
@@ -445,7 +448,12 @@ void read_oob(Q2NetServer& s, const gn::Address& from, const uint8_t* data, size
       s.next_challenge = s.next_challenge * 1103515245u + 12345u;
       return static_cast<int32_t>(((high << 16) | (s.next_challenge >> 16)) & 0x7FFFFFFFu) | 1;
     });
-    send_oob(s, from, "challenge " + std::to_string(number) + " p=34,35,36");
+    // Our client asked for the native link and is not on it yet: the word says the server has
+    // it (a classic client never asks, so never sees the word).
+    const bool ask_native = std::find(w.begin() + 1, w.end(), "native") != w.end();
+    const bool offer = ask_native && s.tunnel && !gn::tunnel_carried(*s.tunnel, from);
+    send_oob(s, from,
+             "challenge " + std::to_string(number) + " p=34,35,36" + (offer ? " native" : ""));
   } else if (w[0] == "connect") {
     connect(s, from, w);
   } else if (w[0] == "info") {
@@ -1627,6 +1635,14 @@ bool q2_net_start(Q2NetServer& s, const sv::RulesRunner& rules, gn::Transport& t
     error = "the runner is not Quake II's: Quake II's net server serves only its rules";
     return false;
   }
+  if (cfg.native) {  // our clients through the node, the rest plainly, on the one socket
+    s.tunnel = std::make_unique<gn::Tunnel>();
+    if (!gn::tunnel_host(*s.tunnel, t, native_config(cfg.seed))) {
+      error = "the server's socket could not take the native protocol's node";
+      return false;
+    }
+    s.transport = &s.tunnel->inner;
+  }
   s.count = 0x10000 + cfg.wire.server_count;
   s.force_reconnect = cfg.force_reconnect;
   s.mvd.cfg = cfg.mvd;
@@ -1640,7 +1656,18 @@ bool q2_net_start(Q2NetServer& s, const sv::RulesRunner& rules, gn::Transport& t
   return true;
 }
 
+namespace {
+void frame_body(Q2NetServer& s, int64_t now_us);
+}  // namespace
+
 void q2_net_frame(Q2NetServer& s, int64_t now_us) {
+  if (s.tunnel) gn::tunnel_update(*s.tunnel, now_us);
+  frame_body(s, now_us);
+  if (s.tunnel) gn::tunnel_flush(*s.tunnel, now_us);
+}
+
+namespace {
+void frame_body(Q2NetServer& s, int64_t now_us) {
   s.now = static_cast<double>(now_us) / 1e6;
   if (s.started < 0) s.started = s.now;
   gn::transport_pump(*s.transport, now_us);
@@ -1743,6 +1770,7 @@ void q2_net_frame(Q2NetServer& s, int64_t now_us) {
   }
   s.ticks++;
 }
+}  // namespace
 
 void q2_net_level(Q2NetServer& s, const sv::Q2WireOptions& wire) {
   s.killed = false;
