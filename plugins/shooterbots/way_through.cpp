@@ -1913,6 +1913,13 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       w.plan_at = -1;
       w.stats.retried += any ? 1 : 0;
       w.stats.hopeful++;
+      // Boxed in as much: the hope's routes keep the idle clock from ever reaching kWayBoxedIdle_s
+      // (e1m8's floor under the bars, hoped open every 25 s for eleven minutes), so the longer ways
+      // out are looked for now too.
+      if (t - w.boxed_at > kWayBoxed_s) {
+        w.boxed = true;
+        w.boxed_at = t;
+      }
     }
     // Out of the water on the far side: the swim back is over.
     if (w.out >= 0 && !w.trapped[static_cast<size_t>(from >= 0 ? from : 0)] &&

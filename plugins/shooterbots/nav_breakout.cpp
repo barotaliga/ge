@@ -77,24 +77,34 @@ NavBreakout nav_break_out(const MoveWorld& world, const MoveSettings& move, cons
     const float dz = pr.end.z - o.z;
     return across_of(pr.end, o) <= 24 && dz <= kStepHeight && dz >= -kStepHeight ? q : -1;
   };
+  // A flight under a lighter gravity lasts longer (e1m8's, an eighth: a jump over a wall flies
+  // five seconds): the proof's time limit grows with it.
+  NavSettings proof = g.set;
+  constexpr float kUsualGravity = 800;
+  if (move.gravity > 0 && move.gravity < kUsualGravity)
+    proof.limit_s *= kUsualGravity / move.gravity;
   std::vector<Vec3f> taken;
-  for (const Pair& p : pairs) {
-    if (out.tried >= set.tries) break;
+  // One landing tried (its pair `p`): whether it was (not skipped as near another or not clear).
+  const auto attempt = [&](const Pair& p) {
     const Vec3f from = g.nodes[static_cast<size_t>(p.from)].origin;
     const Vec3f to = g.nodes[static_cast<size_t>(p.to)].origin;
-    bool near = false;
     for (const Vec3f& x : taken) {
       const Vec3f d = x - to;
-      near = near || dot(d, d) < set.spread * set.spread;
+      if (dot(d, d) < set.spread * set.spread) return false;
     }
-    if (near) continue;
+    // Up over its rim and across, clear in a straight line: a floor straight over or under
+    // another (e1m8's stacked ledges, 0 across) is tried no more, and its try goes to the next.
+    if (clear) {
+      const Vec3f top{from.x, from.y, std::max(from.z, to.z) + kStepHeight};
+      if (!clear(from, top) || !clear(top, to)) return false;
+    }
     taken.push_back(to);
     out.tried++;
     for (const NavKind kind : {NavKind::drop, NavKind::jump}) {
       out.proofs++;
       const float speed = kind == NavKind::jump ? move.maxspeed : 0;
       std::vector<Vec3f> path;
-      const NavProof pr = prove_link(world, move, from, to, kind, speed, g.set, &path);
+      const NavProof pr = prove_link(world, move, from, to, kind, speed, proof, &path);
       const int32_t q = landed(pr);
       if (q < 0) continue;
       bool open = true;
@@ -104,6 +114,40 @@ NavBreakout nav_break_out(const MoveWorld& world, const MoveSettings& move, cons
       out.links.push_back({p.from, q, kind, pr.time_s + set.cost_s, speed});
       break;
     }
+    return true;
+  };
+  // The wanted first: each unreached one, from the reached nodes nearest across within the
+  // heights, a few tries each.
+  for (const int32_t b : set.wanted) {
+    if (b < 0 || static_cast<size_t>(b) >= g.nodes.size() || reached[static_cast<size_t>(b)])
+      continue;
+    const Vec3f to = g.nodes[static_cast<size_t>(b)].origin;
+    std::vector<Pair> near;
+    for (const int32_t a : in) {
+      const Vec3f from = g.nodes[static_cast<size_t>(a)].origin;
+      const float rise = to.z - from.z;
+      if (rise > set.up || rise < -set.down) continue;
+      const float d = across_of(from, to);
+      if (d <= set.across) near.push_back({d, a, b});
+    }
+    std::sort(near.begin(), near.end(), [](const Pair& x, const Pair& y) {
+      return x.d != y.d ? x.d < y.d : x.from < y.from;
+    });
+    int k = 0;
+    for (const Pair& p : near) {
+      if (k >= set.wanted_tries) break;
+      taken.clear();  // its tries from different places, all to the one landing
+      const size_t had = out.links.size();
+      if (!attempt(p)) continue;
+      k++;
+      out.wanted_tried++;
+      if (out.links.size() > had) break;
+    }
+  }
+  taken.clear();
+  for (const Pair& p : pairs) {
+    if (out.tried >= set.tries + out.wanted_tried) break;
+    attempt(p);
   }
   return out;
 }

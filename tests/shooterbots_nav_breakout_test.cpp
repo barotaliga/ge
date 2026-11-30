@@ -4,7 +4,8 @@
 // not reached was; `nav_append_links` adds it with every other link left at its index.
 //
 // ge:summary Tests: a balcony's long jump over a pit found when boxed in, added in place
-// ge:keywords test boxed-in break-out long-jump nav_break_out nav_append_links
+// ge:keywords test boxed-in break-out long-jump nav_break_out nav_append_links low-gravity
+// ge:keywords wanted e1m8
 // ge:skill shooterbots testing
 #include <string>
 #include <vector>
@@ -90,4 +91,65 @@ TEST(a_balcony_boxed_in_by_the_graph_gets_its_long_jump_out_and_no_link_moves) {
     same = same && h.g.links[i].to == before[i].to && h.g.links[i].kind == before[i].kind;
   CHECK_MSG(same, "a link moved");
   CHECK_MSG(h.reaches_far_floor(balcony), "the long jump is not in the graph's reach");
+}
+
+namespace {
+
+// A ledge 200 over the floor (the floor's top 0 west of x 160, the ledge's top 200 east of it),
+// walled round: no jump at the usual gravity climbs it, one at an eighth of it (e1m8's) does.
+struct Ledge {
+  sh::HullData point, clip;
+  sh::MoveWorld world;
+  sb::NavGraph g;
+  Ledge() {
+    const std::vector<sh::Brush> brushes = {
+        box({-512, -128, -64}, {160, 128, 0}),    box({160, -128, -64}, {512, 128, 200}),
+        box({-544, -160, -64}, {-512, 160, 800}), box({512, -160, -64}, {544, 160, 800}),
+        box({-544, -160, -64}, {544, -128, 800}), box({-544, 128, -64}, {544, 160, 800}),
+        box({-544, -160, 800}, {544, 160, 832})};
+    point = sh::build_point_hull(brushes);
+    clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
+    world.solids[0].point_hull = point.hull();
+    world.solids[0].clip_hull = clip.hull();
+    world.solids[0].mins = {-544, -160, -64};
+    world.solids[0].maxs = {544, 160, 832};
+    world.count = 1;
+    sb::build_nav(world, {}, sh::MoveSettings{}, sb::NavSettings{}, g);
+  }
+};
+
+}  // namespace
+
+TEST(a_ledge_only_a_low_gravity_jump_climbs_is_proven_at_that_gravity_and_tried_first) {
+  Ledge h;
+  ge::ai::Search search;
+  const int32_t start = sb::nav_nearest(h.g, {-200, 0, 24});
+  sb::nav_reach(h.g, start, search);
+  std::vector<uint8_t> reached(h.g.nodes.size(), 0);
+  int32_t ledge = -1;
+  for (size_t n = 0; n < h.g.nodes.size(); n++) {
+    reached[n] = search.reached(static_cast<int32_t>(n));
+    const sh::Vec3f o = h.g.nodes[n].origin;
+    if (o.z > 200 && o.x > 300 && ledge < 0) ledge = static_cast<int32_t>(n);
+  }
+  CHECK_MSG(ledge >= 0 && !reached[static_cast<size_t>(ledge)],
+            "the graph climbs the ledge already, or has no node on it");
+  const std::vector<int32_t> wanted{ledge};
+  sb::NavBreakoutSettings set;
+  set.up = 291;  // what a jump rises at an eighth of the gravity, a margin under (way_break_out)
+  set.wanted = wanted;
+  const sb::NavBreakout usual =
+      sb::nav_break_out(h.world, sh::MoveSettings{}, h.g, reached, {}, {}, set);
+  CHECK_MSG(usual.links.empty(), "a jump at the usual gravity climbed a ledge 200 high");
+  CHECK(usual.wanted_tried > 0);
+  sh::MoveSettings low;
+  low.gravity = 100;
+  const sb::NavBreakout light = sb::nav_break_out(h.world, low, h.g, reached, {}, {}, set);
+  CHECK_MSG(!light.links.empty(),
+            "no jump at an eighth of the gravity proven up the ledge: tried " +
+                std::to_string(light.tried) + " (" + std::to_string(light.wanted_tried) +
+                " toward the wanted node) in " + std::to_string(light.proofs) +
+                " proofs (nav_break_out in nav_breakout.cpp)");
+  for (const sb::NavExtraLink& l : light.links)
+    CHECK(h.g.nodes[static_cast<size_t>(l.to)].origin.z > 200);
 }
