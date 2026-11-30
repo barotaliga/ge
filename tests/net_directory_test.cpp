@@ -1,7 +1,7 @@
 // engine/net/directory.hpp and the rendezvous's list over the simulated network: nine listed
 // games read over two pages, each pinged; the view's filters and sorts; an invite-only game never
 // listed; an advertise from anyone but the session's host refused; an unpadded list ask refused;
-// the route to a LAN game and to a listed one.
+// the route to a LAN game and to a listed one; a game hosted with no session (a tunnel's) listed.
 //
 // ge:summary Test: the server directory: the list's pages, pings, filters, sorts, refusals, routes
 // ge:keywords test net directory server-browser listing page ping filter sort advertise refuse
@@ -187,4 +187,62 @@ TEST(directory_route_to_a_lan_game_is_its_address) {
   e.advert.session = 9;
   const JoinRoute r = directory_route(e);
   CHECK(r.lan && r.address == sim_address(3, 7000));
+}
+
+// A game whose players are not the node's session (an older protocol in a tunnel) hosts with no
+// session: listed with the slots it names and the count its callback gives, playing.
+TEST(directory_lists_a_game_hosted_with_no_session) {
+  SimNetwork net = make_sim_network(3, LinkConditions{});
+  Transport st, ht, bt;
+  open_sim_transport(st, net, kServer);
+  Rendezvous rv;
+  rendezvous_init(rv, {}, st);
+  open_sim_transport(ht, net, sim_address(40, 27500));
+  NodeConfig nc;
+  nc.protocol = kGame;
+  nc.accept = true;
+  nc.seed = 40;
+  Node n;
+  node_init(n, nc, ht);
+  static int players = 5;
+  HostingConfig hc;
+  hc.protocol = kGame;
+  hc.name = "tunnel arena";
+  hc.rendezvous = kServer;
+  hc.seed = 40;
+  hc.max_players = 16;
+  hc.seated = [](const void*) { return players; };
+  Hosting h;
+  hosting_start(h, hc, n, nullptr, nullptr, 0);
+  CHECK(n.config.keep_foreign);
+  open_sim_transport(bt, net, sim_address(1, 27600));
+  DirectoryConfig dc;
+  dc.protocol = kGame;
+  dc.rendezvous = kServer;
+  dc.seed = 5;
+  Directory d;
+  directory_init(d, dc, bt);
+  const auto run = [&](int64_t from, int64_t to) {
+    for (int64_t now = from; now <= to; now += 10000) {
+      sim_advance(net, now);
+      rendezvous_update(rv, now);
+      node_update(n, now);
+      hosting_update(h, now);
+      node_flush(n, now);
+      directory_update(d, now);
+    }
+  };
+  run(10000, 2000000);
+  directory_refresh(d, 2000000);
+  run(2010000, 5000000);
+  CHECK(directory_done(d, 5000000));
+  CHECK(d.entries.size() == 1);
+  if (d.entries.size() != 1) return;
+  const DirectoryEntry& e = d.entries[0];
+  CHECK(std::string(e.advert.name) == "tunnel arena");
+  CHECK(e.advert.max_players == 16 && e.advert.seated == 5);
+  CHECK(e.advert.phase == SessionPhase::playing && e.ping_ms > 0);
+  hosting_stop(h, 5000000);
+  run(5010000, 6000000);
+  CHECK(h.state == HostingState::closed);
 }

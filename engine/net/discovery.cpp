@@ -95,10 +95,14 @@ Advert advert_of(const SessionHost& host, uint32_t protocol, uint16_t port, cons
   a.seated = session_player_count(host, false);
   a.max_players = host.config.max_players;
   a.phase = host.phase;
+  advert_name(a, name);
+  return a;
+}
+
+void advert_name(Advert& a, const char* name) {
   const size_t n = session_wire::clean_text(reinterpret_cast<const uint8_t*>(name),
                                             std::strlen(name), kMaxAdvertName, a.name);
   a.name[n] = 0;
-  return a;
 }
 
 bool lan_probe(Transport& t, const Address& to, uint32_t protocol, uint64_t nonce, int64_t now_us) {
