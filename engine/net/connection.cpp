@@ -295,9 +295,10 @@ size_t connection_write(Connection& c, uint32_t protocol, uint8_t* out, int64_t 
                         bool force) {
   Writer w = make_writer(out, kMaxPacket);
   const uint16_t seq = c.next_seq;
-  write_payload_header(w, protocol,
-                       {static_cast<uint32_t>(c.key), seq, c.any_received ? c.recv_newest : uint16_t{0},
-                        c.any_received ? c.recv_bits : 0u});
+  write_payload_header(
+      w, protocol,
+      {static_cast<uint32_t>(c.key), seq, c.any_received ? c.recv_newest : uint16_t{0},
+       c.any_received ? c.recv_bits : 0u});
   Connection::Sent s;
   s.used = true;
   s.seq = seq;

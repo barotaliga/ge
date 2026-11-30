@@ -62,8 +62,9 @@
 
 namespace ge::net {
 
-constexpr size_t kTunnelWhole = 1;   // a whole datagram's header: a 0
-constexpr size_t kTunnelHeader = 3;  // a piece's: its place and the count (1), the datagram's number (2)
+constexpr size_t kTunnelWhole = 1;  // a whole datagram's header: a 0
+constexpr size_t kTunnelHeader =
+    3;  // a piece's: its place and the count (1), the datagram's number (2)
 constexpr size_t kTunnelPiece = kMaxMessage - kTunnelHeader;
 constexpr int kTunnelPieces = 4;
 constexpr int kTunnelHeld = 16;  // datagrams a client holds until its node is accepted

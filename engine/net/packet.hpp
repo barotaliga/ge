@@ -102,8 +102,8 @@ void write_handshake(Writer& w, uint32_t protocol, PacketType type, const Handsh
 void write_payload_header(Writer& w, uint32_t protocol, const PayloadHeader& h);
 
 constexpr uint8_t kMessageHasId = 0x80;
-constexpr uint8_t kMessageMore = 0x40;     // a big message's piece, and more pieces follow
-constexpr uint8_t kMessageLast = 0x20;     // the packet's last message: no length, it runs to the end
+constexpr uint8_t kMessageMore = 0x40;  // a big message's piece, and more pieces follow
+constexpr uint8_t kMessageLast = 0x20;  // the packet's last message: no length, it runs to the end
 constexpr uint8_t kMessageChannel = 0x1f;  // the channel's bits of the channel byte
 inline size_t message_wire_size(bool has_id, size_t size) {
   return 1 + (has_id ? 2 : 0) + varint_size(size) + size;

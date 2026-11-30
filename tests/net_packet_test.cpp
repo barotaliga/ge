@@ -111,7 +111,7 @@ TEST(packet_the_last_message_runs_to_the_end_without_a_length) {
 TEST(packet_a_sealed_payload_s_short_counter_widens_to_the_one_nearest_the_newest) {
   CHECK(widen_counter(0, 1) == 1);
   CHECK(widen_counter(5, 3) == 3);  // behind: the window refuses it later, not here
-  CHECK(widen_counter(0xfffffff0ull, 0x10) == 0x100000010ull);       // past the wrap
+  CHECK(widen_counter(0xfffffff0ull, 0x10) == 0x100000010ull);         // past the wrap
   CHECK(widen_counter(0x100000010ull, 0xfffffff0u) == 0xfffffff0ull);  // late, from before it
   CHECK(widen_counter(0x300000005ull, 0x7) == 0x300000007ull);
   CHECK(widen_counter(0, 0xffffffffu) == 0xffffffffull);  // nothing below 0 to fall back to
