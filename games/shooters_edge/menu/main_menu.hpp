@@ -179,9 +179,11 @@ std::span<const std::string_view> slots_of(const MenuTable& table, bool load);
 std::vector<std::string> slot_names(const MenuTable& table);
 inline constexpr std::string_view kEmptySlot = "- EMPTY -";
 inline constexpr std::string_view kUnusedSlot = "--- UNUSED SLOT ---";  // Quake's
-// A slot's line cut to what a row holds: the classic look's label column, and the modern look's
-// slab on a phone (the title shortened before the kills are).
+// A slot's line cut to what a row holds: Quake II's classic label column, Quake's classic
+// page (the whole comment line, 39 characters from x 16, as its saves write it), and the modern
+// look's slab on a phone (the title shortened before the kills are).
 inline constexpr size_t kSlotChars = 22;
+inline constexpr size_t kSlotCharsQuake = 39;
 inline constexpr size_t kSlotCharsModern = 28;
 
 // Whether `name` is a cvar or a command of the console or a cvar of the server.

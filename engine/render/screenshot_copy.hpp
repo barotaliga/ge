@@ -6,7 +6,9 @@
 // `frame` asks the writer whether a screenshot is due; when one is, the frame is copied into a ring
 // of two readbacks (gpu/readback_ring.hpp: its own command buffer, after the frame's work), and a
 // copy that has come back (a frame or two later) is handed to the writer. Both slots in flight:
-// the screenshot is asked for again on the next frame rather than lost. The writer's lines (a file
+// the screenshot waits for the next frame rather than being lost. Each copy carries what was asked
+// for before it (the writer's `due`), so a name asked while a copy is coming back is written from
+// the next frame, never twice nor as an extra picture. The writer's lines (a file
 // written, or why not) are printed to the console. Make it after the GPU device, so its buffers
 // go before the device does; the writer and its `screenshot` command are made before the console
 // runs the command line (capture/screenshot.hpp). Destroyed with a copy still in flight (the
@@ -54,7 +56,14 @@ class ScreenshotCopy {
     write_ = [](void* w, gpu::Image& img) {
       static_cast<Writer*>(w)->write(img.width, img.height, img.rgba);
     };
-    if (writer.due() && !ring_.capture(device, shown, 0)) writer.request();
+    // A copy is started only with a slot free for it, so what the writer gives this copy (its
+    // names) goes to the picture this frame is; a copy that cannot be made hands it back.
+    if (ring_.in_flight() < ring_.slots() && writer.due() && !ring_.capture(device, shown, 0)) {
+      if constexpr (requires { writer.retry(); })
+        writer.retry();
+      else
+        writer.request();
+    }
     ring_.poll(device, picture_, [&writer](gpu::Image& img, uint64_t) {
       writer.write(img.width, img.height, img.rgba);
     });

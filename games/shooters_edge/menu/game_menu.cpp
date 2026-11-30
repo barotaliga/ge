@@ -197,7 +197,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
   con.add_command(
       "menu_press",
       "menu_press <key> [<key> ...]: keys pressed on the menu, one a frame (up down left right "
-      "enter escape del refresh, or a letter)",
+      "enter escape del refresh backspace, or a letter)",
       [this](Con& c, const CArgs& a) {
         if (a.size() < 2) {
           c.print("Usage: menu_press <key> [<key> ...]");
@@ -207,7 +207,8 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
           ui::MenuInput in;
           if (!ui::menu_key(a[i], in)) {
             c.error("menu_press: no key named '" + a[i] + "'",
-                    "use up, down, left, right, enter, escape, del, refresh or a letter a..z");
+                    "use up, down, left, right, enter, escape, del, refresh, backspace or a letter "
+                    "a..z");
             return;
           }
           // A closed menu takes only escape (it opens it); nothing is opening it either.
@@ -220,6 +221,16 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
           pressed_.push_back(in);
         }
       });
+  con.add_command("menu_type",
+                  "menu_type <text>: the words typed into the text row with the focus, one frame",
+                  [this](Con& c, const CArgs& a) {
+                    if (a.size() < 2 || !open_ || !main_.wants_text()) {
+                      c.error("menu_type: no text row has the focus",
+                              "menu_list names the page's rows; focus one that takes words");
+                      return;
+                    }
+                    pressed_.push_back(ui::MenuInput{.typed = a.rest(0)});
+                  });
   con.add_command("menu_select",
                   "menu_select <item>: the item with that id on the page up focused and pressed",
                   [this](Con& c, const CArgs& a) {

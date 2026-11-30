@@ -1697,6 +1697,7 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
     if (page->focus >= 0 && !page->items[static_cast<size_t>(page->focus)].stop()) page->focus = -1;
   }
   const std::vector<std::string> names = slot_names(table_of(host));
+  const bool quake = table_of(host).empty_slot == kUnusedSlot;  // Quake's own slot pages
   for (const auto& [id, title] : kSlotPages) {
     ge::ui::Page* page = menu.page(id);
     if (page == nullptr) continue;
@@ -1712,7 +1713,9 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
       const size_t i = static_cast<size_t>(at - names.begin());
       const std::string line = i < host.saves.size() ? host.saves[i] : std::string();
       it.text = line.empty() ? std::string(table_of(host).empty_slot)
-                             : slot_text(line, hide_back ? kSlotChars : kSlotCharsModern);
+                             : slot_text(line, !hide_back ? kSlotCharsModern
+                                               : quake    ? kSlotCharsQuake
+                                                          : kSlotChars);
       it.disabled = !known || (load && line.empty());
     }
     if (page->focus >= 0 && !page->items[static_cast<size_t>(page->focus)].stop()) page->focus = -1;

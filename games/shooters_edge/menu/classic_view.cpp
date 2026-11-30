@@ -235,6 +235,8 @@ std::string value_of(const ui::Item& it) {
       return it.on ? "on" : "off";
     case ui::ItemKind::choice:
       return it.choices.empty() ? std::string() : lower(it.choices[static_cast<size_t>(it.choice)]);
+    case ui::ItemKind::text:
+      return it.entry;
     default:
       return {};
   }
