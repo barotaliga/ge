@@ -10,12 +10,22 @@
 // transparency, scale, tint (three bytes in one field), place on the classic eighth of a unit over
 // +-16384 and its angles in 16 bits each, so every value the classic codec carries comes through.
 //
-// The moves still go the classic way (slice 4); the client acks each snapshot with a one-byte input
-// every tick, which the server steps nothing with.
+// THE MOVES (slice 4) are the replication's inputs: each one the classic move (its milliseconds,
+// view on the classic 16-bit angles, the three axes, buttons, impulse) with the sequence of the
+// classic packet it belongs to and the newest server frame the client had then (its low 16 bits:
+// the server widens them by its own count), every input message carrying the last three, as a
+// classic packet carries its three, so two lost in a row cost nothing. The snapshots' acks ride
+// them. The server takes them as they come (no buffer: the classic move's own speed and skew
+// checks guard the clock) and runs them through the same loop as the classic moves, under their
+// classic sequences; a client whose moves came this way has its classic moves ignored, so each
+// move is run once. The server tells it, in each datagram, the newest move the frame has run
+// (svc ge_moved), and the client predicts from there.
 //
-//   server: native_ents_start(e, node) once the tunnel is up; each frame native_ents_frame(e, s)
+//   server: native_ents_start(e, node) once the tunnel is up; after the tunnel's update
+//           native_ents_receive(e, moves); after the frame native_ents_frame(e, s)
 //   client: native_ents_join(e, node, peer) once the tunnel joins; each tick native_ents_tick(e),
-//           native_ents_read(e, out) for a frame's entity list
+//           native_ents_move(e, move) for each move sent, native_ents_read(e, out) for a frame's
+//           entity list
 //
 // ge:summary The native protocol's entities: replication snapshots in place of packet entities
 // ge:keywords native-protocol native-entities replication snapshot entity-row packet-entities
@@ -28,6 +38,7 @@
 #include <vector>
 
 #include "net/replicate.hpp"
+#include "shooter/pmove.hpp"
 #include "shooters_edge/net/qw_delta.hpp"
 
 namespace shooters_edge::net {
@@ -35,7 +46,8 @@ namespace shooters_edge::net {
 struct QwServer;
 
 inline constexpr int kNativeRowFields = 15;
-inline constexpr int kNativeTickHz = 77;  // the server's frames a second, which tick replication
+inline constexpr int kNativeMoveBytes = 21;  // the move 15, its sequence 4, the frame it had 2
+inline constexpr int kNativeTickHz = 77;     // the server's frames a second, which tick replication
 
 // The row's schema (no step: the server sets every row from the rules' world).
 ge::net::Schema native_ents_schema();
@@ -44,17 +56,35 @@ ge::net::ReplicateConfig native_ents_config();
 void native_row(const EntityState& st, double* row);
 EntityState native_row_state(const double* row);
 
+// A move as it rides an input.
+struct NativeMove {
+  ge::shooter::MoveCmd cmd;
+  uint32_t sequence = 0;  // the classic packet's it belongs to
+  uint32_t acked = 0;     // the newest server frame the client had (read: its low 16 bits)
+};
+void native_move_write(const NativeMove& m, uint8_t* out);  // kNativeMoveBytes
+NativeMove native_move_read(const uint8_t* in);
+// A move as the server's loop takes it: the client's peer, the move.
+struct NativeMoveIn {
+  int peer = -1;
+  NativeMove move;
+};
+
 struct NativeEntsServer {
   bool on = false;
   ge::net::ReplicateServer rep;
   std::vector<uint16_t> id_of;             // by edict number: its row's id (kNoEntity: none)
   std::vector<std::vector<uint8_t>> seen;  // by peer, by row index: sent to that peer now
   std::vector<EntityState> scratch;
+  std::vector<uint32_t> taken;  // by peer: the newest move's classic sequence taken (0: none)
 };
 
 void native_ents_start(NativeEntsServer& e, ge::net::Node& node);
-// After the tunnel's update and the rules' frame: the clients' acks read, every entity's row set,
-// each carried client's sight taken, the snapshots due sent.
+// After the tunnel's update: the clients' inputs read, every move that came appended to `moves`
+// in its client's order (the repeats the replication fills a long loss with left out).
+void native_ents_receive(NativeEntsServer& e, std::vector<NativeMoveIn>& moves);
+// After the rules' frame: every entity's row set, each carried client's sight taken, the
+// snapshots due sent.
 void native_ents_frame(NativeEntsServer& e, const QwServer& s);
 
 struct NativeEntsClient {
@@ -63,8 +93,10 @@ struct NativeEntsClient {
 };
 
 void native_ents_join(NativeEntsClient& e, ge::net::Node& node, int server_peer);
-// After the tunnel's update: the snapshots read and acked.
+// After the tunnel's update: the snapshots read.
 void native_ents_tick(NativeEntsClient& e);
+// A move sent up (with the acks), the two before it again beside it.
+void native_ents_move(NativeEntsClient& e, const NativeMove& m);
 // The newest snapshot's entities, by number; false when none has come yet.
 bool native_ents_read(const NativeEntsClient& e, std::vector<EntityState>& out);
 

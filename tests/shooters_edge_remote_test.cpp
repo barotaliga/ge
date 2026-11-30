@@ -347,9 +347,17 @@ TEST(a_server_that_drops_the_window_lets_it_go) {
   CHECK(cn::remote_status(rig.remote) == "not connected");
 }
 
-TEST(the_player_s_own_moves_are_predicted_where_the_server_later_puts_him) {
+namespace {
+
+// `native`: the window joins through the node, its moves the node's inputs (qw_native_ents.hpp),
+// and its prediction starts after the move the server says it ran (svc ge_moved).
+void own_moves_predicted(bool native) {
   Rig rig;
   rig.latency_ms = 50;
+  if (native) {
+    rig.serve = [](cn::ServerConfig& sc) { sc.native = true; };
+    rig.join_with = [](cn::ClientConfig& cc) { cc.native = true; };
+  }
   CHECK(rig.start());
   CHECK(rig.join());
   const std::vector<sh::BrushModel> models = sv::arena_models();
@@ -371,7 +379,7 @@ TEST(the_player_s_own_moves_are_predicted_where_the_server_later_puts_him) {
     const uint32_t newest = c.ch.outgoing_sequence - 1;
     predicted[newest & 0xffff] = rig.remote.prediction;
     kept[newest & 0xffff] = true;
-    const uint32_t acked = c.ch.incoming_acknowledged;
+    const uint32_t acked = cn::moves_applied(c);
     if (kept[acked & 0xffff]) {
       const sh::Vec3f d = predicted[acked & 0xffff] - c.players[slot].origin;
       worst = std::fmax(worst, sh::length(d));
@@ -390,6 +398,24 @@ TEST(the_player_s_own_moves_are_predicted_where_the_server_later_puts_him) {
   // The drawn eye is the prediction (the correction aside, which a clean link never makes).
   const shooters_edge::client::DemoState& ds = rig.remote.demo.state;
   CHECK(std::fabs(ds.eye.x - rig.remote.prediction.x) < 1);
+  // Through the node every move came as an input, none on a classic packet, and the window was
+  // told which ran.
+  const cn::QwClient& on_server = rig.server.clients[slot];
+  CHECK(on_server.native_moves == native);
+  CHECK(on_server.classic_moves_ignored == 0);
+  CHECK(rig.remote.end.native_moved == native);
+  if (native) {
+    CHECK_MSG(on_server.moves > uint64_t{154},
+              std::to_string(on_server.moves));  // two seconds of 77 a second
+    CHECK(rig.remote.end.tunnel != nullptr && rig.remote.end.tunnel->stats.plain_out == 0);
+  }
+}
+
+}  // namespace
+
+TEST(the_player_s_own_moves_are_predicted_where_the_server_later_puts_him) {
+  own_moves_predicted(false);
+  own_moves_predicted(true);
 }
 
 TEST(cl_predict_0_draws_the_player_where_the_server_last_put_him) {
@@ -1366,7 +1392,7 @@ TEST(the_window_joins_through_the_node_beside_a_classic_player_on_one_port) {
     const uint32_t newest = c.ch.outgoing_sequence - 1;
     predicted[newest & 0xffff] = rig.remote.prediction;
     kept[newest & 0xffff] = true;
-    const uint32_t acked = c.ch.incoming_acknowledged;
+    const uint32_t acked = cn::moves_applied(c);  // the move the server stamped as applied
     if (kept[acked & 0xffff]) {
       worst = std::fmax(worst, sh::length(predicted[acked & 0xffff] - c.players[slot].origin));
       compared++;
@@ -1376,7 +1402,12 @@ TEST(the_window_joins_through_the_node_beside_a_classic_player_on_one_port) {
   CHECK_MSG(worst < 1, "a prediction through the node missed by " + std::to_string(worst));
   CHECK_MSG(rig.other.stage == cn::ClientStage::active, "the classic player never played");
   const gn::TunnelStats& ts = rig.server.tunnel->stats;
-  CHECK(ts.carried_in > 100 && ts.carried_out > 100);
+  // The moves ride the node's inputs, so the window's classic datagrams go up only for what they
+  // carry (reliable commands, the server's acks), at least 20 a second: two seconds' worth.
+  CHECK_MSG(
+      ts.carried_in > 30 && ts.carried_out > 100,
+      "carried in " + std::to_string(ts.carried_in) + ", out " + std::to_string(ts.carried_out));
+  CHECK(rig.server.clients[0].native_moves || rig.server.clients[1].native_moves);
   CHECK(ts.plain_in > 100);  // the classic player's
   CHECK(rig.remote.end.tunnel->stats.plain_out == 0);
 }

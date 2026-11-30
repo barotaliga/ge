@@ -128,8 +128,9 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   v2 or any later version", permissive code; GPL-3.0-or-later also v3 code, in its own module
   only): open it, grep it, run it, then write our own code in our own
   structure, names and standards (nothing about its architecture carries over, the rule above).
-  A session that reads GPL source writes only to directories of a tier that source may enter
-  (Doom 3's GPL-3.0 source: Doom 3's own module and nowhere else), so it taints nothing else.
+  A session that reads GPL source writes only to directories of that same licence (Quake's
+  GPL-2.0-or-later source: GPL-2.0-or-later code, never a GPL-3.0 module; Doom 3's GPL-3.0 source:
+  Doom 3's own module and nowhere else), so it taints nothing else.
   Code copied closely (a table, a routine translated line by line) keeps its origin's copyright
   line in the file's header beside ours (`docs/shooters-edge.md` § Licensing and the clean room).
   **CLEAN ROOM FOR EVERYTHING ELSE.** GPL source for MPL code, and any source whose licence the
@@ -137,6 +138,19 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   licence, v3 code for anything below the GPL-3.0 tier), is
   read only by a READER in a separate session; the implementer never opens it, never builds it,
   and never writes from its memory of it (`clean-room` skill).
+  **THE ENGINE IS NEVER TAINTED BY GPL.** Reading GPL code and writing MPL code from it without the
+  clean room's walls is never allowed, however small the piece: that includes the GPL code in this
+  tree. Moving or lifting code between directories starts at the licence gate (`node tools/lift.mjs
+  plan <from> --to=<dir>`, `lift` skill): GPL code bound for an MPL directory is rewritten through
+  the clean room, never moved, and the rewrite passes `tools/similarity.mjs compare` against it.
+  **ONE LICENCE PER SESSION:** a session that reads GPL source implements nothing outside the GPL
+  modules of that same licence (GPL-2.0-or-later source for GPL-2.0-or-later code, GPL-3.0-or-later
+  source such as Doom 3's only for GPL-3.0-or-later modules, never MPL code); it records the read
+  first (`node tools/lift.mjs read <spdx> --source=<project>`) and precheck's `lift.mjs check`
+  refuses code it changes elsewhere. Work elsewhere goes to another session.
+  `make gpl-audit` (CI's `gpl-audit` job, and precheck) holds every MPL file, function by function,
+  against every GPL source in `.agents/skills/lift/gpl-sources.json` (id Software's Quake and
+  Quake II today); a source is listed there before it is read for this tree.
 - **THIS REPOSITORY IS PUBLIC.** Nothing sensitive goes in the tree, in workflow files or
   in repository variables: no tokens, keys, passwords, e-mail addresses, account or
   device ids, or paths under a home directory. Credentials live only in **GitHub
@@ -495,6 +509,7 @@ and the directories agree.
 | `determinism` | Anything in `engine/core`, any floating-point or RNG question, a golden failure |
 | `port` | Carrying a module over from its reference source (the working area's skill: `porting/`) |
 | `clean-room` | GPL source for code in an MPL directory, or source not compatible with GPL-2.0-or-later anywhere (the Quake 4 SDK): a reader in a separate session writes the facts, you never read, build or recall the source |
+| `lift` | Moving or rewriting code from one directory into another (a game's or a plugin's code lifted into a plugin or the engine, code brought in from outside): the licence gate, the clean-room lift for GPL code bound for MPL, the similarity gate and the GPL audit (`make gpl-audit`) |
 | `classic-compare` | Checking ours against the original Quake or Quake II black-box: the same scenario staged in the original's agent tools and in ours (`se-original`), pictures, monster places and moves compared; proved by running both, the original's GPL source read to explain a difference |
 | `port-from-ledger` | Building any piece of a classic game from its checklist ledger; writing the ledger first for a game that has none |
 | `gap-analysis` | The occasional audit of a ported game's ledger against its reference: rows re-checked, rows added, the missing count before and after |
