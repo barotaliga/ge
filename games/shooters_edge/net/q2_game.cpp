@@ -46,6 +46,7 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/remix_dedicated.hpp"
+#include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/q2_admin.hpp"
 #include "shooters_edge/net/q2_game_tv.hpp"
 #include "shooters_edge/net/q2_login.hpp"
@@ -164,6 +165,7 @@ constexpr gs::GameRule kRules[] = {
      nullptr,
      "0: it does not until setmaster is used (the default); 1: from the map's start; read when "
      "a map starts"},
+    {"sv_protocol", kProtocolHelp, "hybrid", kProtocolValues},
     {"sv_banmode", "How the ban list made by addip is read.", nullptr,
      "0: only the addresses on it may join; 1: the addresses on it are refused (the default)"},
     {"sv_antilag", "Whether a shot sees the others where the shooter saw them.", nullptr,
@@ -681,6 +683,12 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     }
     g->cfg.ban_mode = b->second == "1" ? 1 : 0;
   }
+  // sv_protocol (net/native.hpp): hybrid unless set.
+  const auto mode = c.rules.find("sv_protocol");
+  if (!protocol_mode(mode != c.rules.end() ? mode->second : std::string(), g->cfg.native,
+                     g->cfg.native_only, error))
+    return nullptr;
+  g->cfg.seed = c.seed;
   int lan_rate = 0;
   if (!endpoint_number(c, "sv_maxrate", 1000000, g->cfg.max_rate, error) ||
       !endpoint_number(c, "sv_minrate", 100000, g->cfg.min_rate, error) ||
