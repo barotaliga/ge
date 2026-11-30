@@ -143,14 +143,14 @@ void send_future(Player& p, const ReplicateConfig& k, int hz) {
   uint8_t out[64];
   Writer w = make_writer(out, sizeof out);
   write_u8(w, rw::kInput);
-  write_u32(w, p.r.has_snapshot ? p.r.newest : 0);
-  write_u32(w, replicate_client_render_tick(p.r) + static_cast<uint32_t>(hz) * 3 * 256);
-  write_u32(w, k.rate);
-  write_u16(w, static_cast<uint16_t>(std::clamp(k.update_rate, 0, 65535)));
-  write_u32(w, p.raw_seq);
+  write_varint(w, p.r.has_snapshot ? p.r.newest : 0);
+  write_varint(w, replicate_client_render_tick(p.r) + static_cast<uint32_t>(hz) * 3 * 256);
+  write_varint(w, k.rate);
+  write_varint(w, static_cast<uint64_t>(std::clamp(k.update_rate, 0, 65535)));
+  write_varint(w, p.raw_seq);
   write_u8(w, 1);
   write_bytes(w, p.held, kInputBytes);
-  write_u16(w, 0);
+  write_varint(w, 0);
   if (!w.overflow) node_send(p.n, p.peer, k.input_channel, out, w.size);
 }
 
