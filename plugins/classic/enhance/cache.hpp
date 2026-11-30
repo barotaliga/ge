@@ -19,7 +19,7 @@
 //
 // ge:summary The local cache's root, its per-pack folder layout, stage records and whole writes
 // ge:keywords cache local folder root xdg localappdata stage record key rerun atomic write
-// ge:skill classicenhance
+// ge:skill classic classicenhance
 // ge:test tests/classicenhance_pipeline_test.cpp
 #pragma once
 
@@ -29,7 +29,7 @@
 #include <string>
 #include <vector>
 
-namespace ge::classicenhance {
+namespace ge::classic {
 
 // The cache's root on this machine (see above); an empty path when no home folder is known.
 std::filesystem::path default_cache_root();
@@ -57,4 +57,4 @@ bool write_text(const std::filesystem::path& path, const std::string& text);
 // anything but letters, digits, '_' and '-' as '_'.
 std::string safe_name(const std::string& name);
 
-}  // namespace ge::classicenhance
+}  // namespace ge::classic

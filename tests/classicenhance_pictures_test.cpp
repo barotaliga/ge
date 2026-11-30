@@ -22,8 +22,8 @@ namespace ce = ge::classicenhance;
 namespace {
 
 // Grey ramp palette, with the see-through index 255 a loud magenta that must never show.
-ce::Palette palette() {
-  ce::Palette p;
+ge::classic::Palette palette() {
+  ge::classic::Palette p;
   for (int i = 0; i < 256; i++) {
     p.rgb[size_t(i) * 3] = uint8_t(i);
     p.rgb[size_t(i) * 3 + 1] = uint8_t(i);
@@ -127,7 +127,7 @@ TEST(q2_pictures_are_its_pcx_files_with_no_wad) {
                                 {"pics/inventory.pcx", ge::assets::encode_pcx(pic)}},
                                &pack, &error),
             error);
-  ce::Palette palette;
+  ge::classic::Palette palette;
   std::vector<ce::PackPicture> out;
   CHECK_MSG(ce::pack_pictures(pack, &palette, &out, &error, q2), error);
   // The palette's own picture is a table here, not art: left out.

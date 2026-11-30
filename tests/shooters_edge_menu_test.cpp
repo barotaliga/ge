@@ -104,8 +104,13 @@ TEST(menu_has_the_classic_pages_and_rows) {
     CHECK_MSG(m.page(p) != nullptr, std::string("no page ") + p);
   CHECK(m.page("single")->items.size() == 4);  // three rows, as the classic strip, and BACK
   CHECK(m.page("multi")->items.size() == 5);   // the strip's three, RANKED GAME and BACK
-  for (const sm::Entry& e : sm::entries())
-    CHECK_MSG(item(m, e.page, e.id) != nullptr, std::string(e.page) + "." + std::string(e.id));
+  for (const sm::Entry& e : sm::entries()) {
+    // Without classic enhance its pages, the rows opening them and QUALITY are left out.
+    const auto ce = [](std::string_view p) { return p == "enhanced" || p.starts_with("ce_"); };
+    const bool built = SE_CLASSIC_ENHANCE || !(ce(e.page) || ce(e.opens) || e.needs == "r_quality");
+    CHECK_MSG((item(m, e.page, e.id) != nullptr) == built,
+              std::string(e.page) + "." + std::string(e.id));
+  }
 }
 
 TEST(play_rows_dim_until_a_game_is_open) {
@@ -136,7 +141,11 @@ TEST(rows_dim_until_the_console_knows_what_they_need) {
   CHECK(item(m, "options", "volume")->disabled);
   CHECK(!item(m, "options", "sensitivity")->disabled);
   CHECK(!item(m, "options", "m_invert")->disabled);
+#if SE_CLASSIC_ENHANCE
   CHECK(item(m, "options", "classic")->disabled);  // no classic-enhance switches registered
+#else
+  CHECK(m.page("options")->find("classic") == nullptr);  // no classic enhance: no row at all
+#endif
   // The day a `load` command lands, LOAD lights up by itself.
   w.con.add_command("load", "", [](ge::console::Console&, const ge::console::Args&) {});
   sm::refresh(m, host);
@@ -388,8 +397,10 @@ TEST(escape_opens_the_menu_and_backs_out_of_it) {
   g.update({}, true, host, 0.016);
   CHECK(g.open());
   CHECK(!g.classic());  // no pictures: the modern look
+#if SE_CLASSIC_ENHANCE
   CHECK(!item(g.main(), "options", "classic")
              ->disabled);  // the classic-enhance switches are registered
+#endif
   MenuInput accept;
   accept.accept = true;
   g.update(accept, false, host, 0.016);  // SELECT GAME, the root's first row
@@ -539,6 +550,7 @@ TEST(brightness_is_gamma_drawn_brighter_to_the_right) {
   CHECK(item(m, "options", "gamma")->value == 100);
 }
 
+#if SE_CLASSIC_ENHANCE  // its pages exist only when classic enhance is built in
 TEST(classic_enhanced_pages_set_their_cvars_and_open_the_enhance_menu) {
   World w;
   sm::GameMenu g;
@@ -572,6 +584,7 @@ TEST(classic_enhanced_pages_set_their_cvars_and_open_the_enhance_menu) {
   CHECK(!g.in_enhance());
   CHECK(g.main().top().id == "enhanced");
 }
+#endif
 
 TEST(select_game_opens_a_kept_install_and_asks_for_a_folder_otherwise) {
   World w;
@@ -615,6 +628,7 @@ TEST(select_game_opens_a_kept_install_and_asks_for_a_folder_otherwise) {
   CHECK(ask.asked && ask.browse && ask.id.empty());
 }
 
+#if SE_CLASSIC_ENHANCE  // classic enhance's settings and pages exist only when it is built in
 TEST(load_game_asks_the_window_for_a_folder_and_says_why_one_was_refused) {
   World w;
   w.con.add_command("basedir", "", [](ge::console::Console&, const ge::console::Args&) {});
@@ -639,6 +653,7 @@ TEST(load_game_asks_the_window_for_a_folder_and_says_why_one_was_refused) {
   CHECK(!item(g.main(), "enhanced", "enhance")->disabled);
   CHECK(g.game() == "/a/game");
 }
+#endif
 
 TEST(classic_pictures_are_read_from_the_packs_files) {
   const auto files = sm::fixture_files();

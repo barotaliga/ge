@@ -592,7 +592,7 @@ void run_one(gl::Lab& lab, const std::string& folder, bool q2_fixture) {
     if (!device) lab.note("no GPU device: no pictures (install Mesa's Vulkan drivers; skill: gpu)");
     pics.device = device.get();
     ge::console::Console con;
-    shooters_edge::look::add_cvars(con, pics.look);
+    shooters_edge::look::add_picture_cvars(con, pics.look);
     con.execute(lab.cvars());
   }
   std::vector<Row> rows;

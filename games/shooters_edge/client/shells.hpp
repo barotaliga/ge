@@ -1,6 +1,6 @@
 // THE GUNS' SPENT SHELLS (r_shells, the modern look): each classic game's guns that throw out a
 // case as they fire, and when and how, as the game's own data; the cases themselves (their kinds,
-// model and sound) are classic enhance's (classicenhance/shells.hpp) and their flight the engine's
+// model and sound) are classic enhance's (classic/enhance/shells.hpp) and their flight the engine's
 // thrown debris (detail/debris.hpp).
 //
 // - WHO THROWS. The player's own gun (the hand's shot: `held_cases`, by the held weapon's model or,
@@ -27,14 +27,14 @@
 #include <unordered_map>
 #include <vector>
 
-#include "classicenhance/shells.hpp"
+#include "classic/enhance/shells.hpp"
 #include "core/quat.hpp"
 #include "detail/debris.hpp"
 #include "shooter/vec.hpp"
 
 namespace shooters_edge::client {
 
-using ge::classicenhance::Casing;
+using ge::classic::Casing;
 
 // How a gun throws its spent cases.
 struct Ejection {

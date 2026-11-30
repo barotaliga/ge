@@ -10,6 +10,7 @@
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/quality.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <optional>
@@ -18,9 +19,11 @@
 #include <utility>
 #include <vector>
 
-#include "classicenhance/cache.hpp"
+#if SE_CLASSIC_ENHANCE
+#include "classic/enhance/cache.hpp"
 #include "classicenhance/source.hpp"
 #include "classicenhance/switches.hpp"
+#endif
 #include "console/binds.hpp"
 #include "console/cvar.hpp"
 #include "core/output.hpp"
@@ -31,7 +34,9 @@ namespace shooters_edge::menu {
 namespace {
 
 namespace ui = ge::ui;
+#if SE_CLASSIC_ENHANCE
 namespace ce = ge::classicenhance;
+#endif
 
 ui::MenuStyle modern_style() {
   ui::MenuStyle s;
@@ -47,7 +52,9 @@ ui::MenuStyle modern_style() {
 }  // namespace
 
 GameMenu::GameMenu() : main_(build_menu()), style_(modern_style()) {
+#if SE_CLASSIC_ENHANCE
   enhance_ = ce::classic_menu({}, switches_);
+#endif
 }
 
 GameMenu::~GameMenu() = default;
@@ -103,6 +110,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                               "default)",
                     .related = "menu_look"},
                    &use_script_);
+#if SE_CLASSIC_ENHANCE
   con.cvars().bind({.name = "fs_enhance_auto",
                     .fallback = "1",
                     .flags = ge::console::kArchive,
@@ -117,6 +125,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
   ge::classic::bind_switches(con.cvars(), &switches_, ge::console::Overlap::same);
   ce::sync_switches(enhance_, switches_);
   add_quality(con);  // r_quality 0..10 over the picture's cvars, the VIDEO page's QUALITY row
+#endif
   using CArgs = ge::console::Args;
   using Con = ge::console::Console;
   const auto opener = [this](std::string_view page) {  // a page's id, a literal
@@ -364,7 +373,9 @@ void GameMenu::set_game(std::string basedir) {
   load_note_.clear();
   std::vector<std::string> one;
   if (!game_.empty()) one.push_back(game_);
+#if SE_CLASSIC_ENHANCE
   enhance_ = ce::classic_menu(one, switches_);
+#endif
   pack_ = 0;
 }
 
@@ -585,6 +596,7 @@ void GameMenu::refresh_main(const Host& host) {
   }
 }
 
+#if SE_CLASSIC_ENHANCE
 ce::BoardView GameMenu::board() const {
   if (start_error_.empty() && job_) return job_->view();
   ce::BoardView refused;  // a run that did not start shows why, as a failed run does
@@ -627,7 +639,7 @@ bool GameMenu::enhance_game(bool watch, std::string* error) {
     std::string why;
     if (!ce::open_source(game_, &src, &why)) return refuse(why);
   }
-  const std::filesystem::path root = ce::default_cache_root();
+  const std::filesystem::path root = ge::classic::default_cache_root();
   if (root.empty())
     return refuse("There is no folder on this computer to keep the enhanced files in.");
   ce::RunOptions opts;
@@ -641,10 +653,17 @@ bool GameMenu::enhance_game(bool watch, std::string* error) {
   return true;
 }
 
-bool GameMenu::take_ended() {
-  if (!job_ || !job_live_ || job_->running()) return false;
+std::optional<RunEnded> GameMenu::take_ended() {
+  if (!job_ || !job_live_ || job_->running()) return std::nullopt;
   job_live_ = false;
-  return true;
+  const ce::BoardView b = job_->view();
+  const ce::RunReport report = job_->report();
+  RunEnded ended;
+  ended.said = b.finished ? "classic enhance: " + game_ + " enhanced"
+                          : "classic enhance: stopped: " + b.error;
+  ended.wrote = std::any_of(report.stages.begin(), report.stages.end(),
+                            [](const ce::StageResult& r) { return r.ran; });
+  return ended;
 }
 
 void GameMenu::apply_enhance(const ui::MenuEvent& e, Host& host) {
@@ -667,6 +686,19 @@ void GameMenu::apply_enhance(const ui::MenuEvent& e, Host& host) {
       break;
   }
 }
+#else
+// A build without classic enhance: no run to start, no page to show.
+void GameMenu::watch_enhancing() {}
+
+bool GameMenu::enhance_game(bool, std::string* error) {
+  *error = "This build has no classic enhance.";
+  return false;
+}
+
+std::optional<RunEnded> GameMenu::take_ended() { return std::nullopt; }
+
+void GameMenu::apply_enhance(const ui::MenuEvent&, Host&) {}
+#endif
 
 void GameMenu::press_key(std::string_view key, Host& host) {
   if (waiting_.empty() || waiting_fresh_ || host.console == nullptr) return;
@@ -788,7 +820,9 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
     update_games(in, host);
     return;
   }
+#if SE_CLASSIC_ENHANCE
   if (in_enhance_) ce::sync_enhancing(enhance_, board());
+#endif
   // The focus where it was before the presses: moved (by a key or the pointer) is a click.
   ui::Menu& driven = in_enhance_ ? enhance_ : main_;
   const std::string page_before = driven.top().id;
@@ -1011,12 +1045,14 @@ void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
     figure_box_ = {p.x, p.y, p.w, p.h - (colours ? sw / 7 + 8 : 0)};
     draw_figure(list);
   }
+#if SE_CLASSIC_ENHANCE
   if (in_enhance_ && m.top().id == "enhancing" && (job_ || !start_error_.empty())) {
     ce::PanelStyle ps;
     ps.scale = layout.scale;
     ce::draw_progress(list, board(), ce::panel_area(layout), ps, thumbs_,
                       start_error_.empty() ? job_game_ : game_);
   }
+#endif
 }
 
 }  // namespace shooters_edge::menu

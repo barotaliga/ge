@@ -16,11 +16,11 @@
 // ge:summary An item about to respawn drawn as a blue hologram filling in to solid: the look
 // ge:keywords hologram respawn item-respawn r_respawns item-back fade-in see-through shell
 // ge:keywords hologram_look hologram-lead returning-item
-// ge:skill classicenhance
-// ge:test tests/classicenhance_hologram_test.cpp
+// ge:skill classic classicenhance
+// ge:test tests/classic_enhance_hologram_test.cpp
 #pragma once
 
-namespace ge::classicenhance {
+namespace ge::classic {
 
 // How long before it comes back an item shows as a hologram, s.
 inline constexpr double kHologramLeadS = 0.5;
@@ -68,4 +68,4 @@ inline HologramLook hologram_look(double left_s, double time_s, double lead_s = 
   return h;
 }
 
-}  // namespace ge::classicenhance
+}  // namespace ge::classic

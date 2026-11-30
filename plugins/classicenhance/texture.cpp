@@ -355,25 +355,14 @@ bool never_drawn(std::string_view raw) {
          name == "origin";
 }
 
-assets::Image to_rgba(std::span<const uint8_t> indexed, int width, int height,
-                      const Palette& palette) {
-  assets::Image img{width, height, std::vector<uint8_t>(size_t(width) * size_t(height) * 4, 255)};
-  for (size_t i = 0; i < size_t(width) * size_t(height) && i < indexed.size(); i++) {
-    const size_t p = size_t(indexed[i]) * 3;
-    img.rgba[4 * i] = palette.rgb[p];
-    img.rgba[4 * i + 1] = palette.rgb[p + 1];
-    img.rgba[4 * i + 2] = palette.rgb[p + 2];
-  }
-  return img;
-}
-
 Enhanced enhance_texture(std::string_view name, std::span<const uint8_t> indexed, int width,
-                         int height, const Palette& palette, const EnhanceOptions& o) {
+                         int height, const classic::Palette& palette, const EnhanceOptions& o) {
   return enhance_texture(name, material_of(name), indexed, width, height, palette, o);
 }
 
 Enhanced enhance_texture(std::string_view name, Material material, std::span<const uint8_t> indexed,
-                         int width, int height, const Palette& palette, const EnhanceOptions& o) {
+                         int width, int height, const classic::Palette& palette,
+                         const EnhanceOptions& o) {
   Enhanced out;
   out.material = material;
   const int scale = std::clamp(o.scale, 1, 8);
@@ -398,7 +387,7 @@ Enhanced enhance_texture(std::string_view name, Material material, std::span<con
   Plane big_glow;
   upscale(src, glow, scale, big, big_glow);
   if (o.network != nullptr && o.network->scale == scale) {
-    big = network_albedo(*o.network, o.device, to_rgba(indexed, width, height, palette));
+    big = network_albedo(*o.network, o.device, classic::to_rgba(indexed, width, height, palette));
   } else {
     back_project(big, src, scale, 1);
     finish(big, src, src_lum, scale, o, name_seed(name));
@@ -479,21 +468,6 @@ assets::Image upscale_albedo(const assets::Image& rgb, std::string_view name,
   back_project(big, src, scale, 1);
   finish(big, src, src_lum, scale, o, name_seed(name));
   return colour(big, nullptr);
-}
-
-bool read_palette(const classic::content::Profile& p, const vfs::Pak& pak,
-                  std::span<const uint8_t> bytes, Palette* out, std::string* error) {
-  const vfs::PakEntry* pal = vfs::pak_find(pak, p.palette);
-  const std::span<const uint8_t> rgb =
-      pal == nullptr ? std::span<const uint8_t>{}
-                     : classic::content::palette_of(p, vfs::pak_file(bytes, *pal));
-  if (rgb.size() < out->rgb.size()) {
-    *error = "the pack has no palette in " + std::string(p.palette) + "; it is not " +
-             std::string(p.what) + "'s pack (profile " + std::string(p.id) + ")";
-    return false;
-  }
-  std::memcpy(out->rgb.data(), rgb.data(), out->rgb.size());
-  return true;
 }
 
 }  // namespace ge::classicenhance

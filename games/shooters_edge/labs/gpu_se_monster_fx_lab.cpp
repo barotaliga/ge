@@ -537,7 +537,7 @@ void run(gl::Lab& lab) {
   s.device = device.get();
   for (int v = 0; v < kLooks; ++v) {
     ge::console::Console con;
-    shooters_edge::look::add_cvars(con, s.looks[v]);
+    shooters_edge::look::add_picture_cvars(con, s.looks[v]);
     if (v == 0) con.execute("r_look classic");
     con.execute(lab.arg("cvars"));
     con.execute(lab.cvars());

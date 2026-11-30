@@ -86,7 +86,7 @@ bool draw_still(std::string_view content, std::string_view game, std::string_vie
   // The classic settings: the classic look, classic enhance off, everything else the defaults.
   shooters_edge::look::Picture picture;
   ge::console::Console con;
-  shooters_edge::look::add_cvars(con, picture);
+  shooters_edge::look::add_picture_cvars(con, picture);
   con.execute("r_look classic; r_enhance 0\n");
   shooters_edge::look::apply_enhance(picture, con.cvars());
 

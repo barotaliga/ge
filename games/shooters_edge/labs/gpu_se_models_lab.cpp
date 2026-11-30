@@ -291,7 +291,7 @@ void run(gl::Lab& lab) {
   shooters_edge::look::Picture look;
   {
     ge::console::Console con;
-    shooters_edge::look::add_cvars(con, look);
+    shooters_edge::look::add_picture_cvars(con, look);
     con.execute(lab.arg("cvars"));
     con.execute(lab.cvars());  // the runner's --cvars, after the lab's own (`ge lab pair`)
     for (const auto& p : con.problems()) lab.note("--cvars: " + p.what);
@@ -411,7 +411,7 @@ void run(gl::Lab& lab) {
                es::sheet_of(film.pics, film.names, 3), gl::Det::measured);
     }
   };
-  // AN ITEM COMING BACK (r_respawns, classicenhance/hologram.hpp): the item taken as the rules
+  // AN ITEM COMING BACK (r_respawns, classic/enhance/hologram.hpp): the item taken as the rules
   // take it (its model hidden, its think set for its return) at each moment of its last half
   // second, the window's own path from the rules' world's `back_in` to the drawn hologram; then
   // back, solid. Each moment drawn over a few frames so the see-through pattern resolves.

@@ -13,9 +13,9 @@
 #include <span>
 #include <vector>
 
+#include "classic/enhance/cached.hpp"
+#include "classic/enhance/shells.hpp"
 #include "classic/q2_loop_merge.hpp"
-#include "classicenhance/cached.hpp"
-#include "classicenhance/shells.hpp"
 #include "core/math.hpp"
 #include "shooters_edge/profiles/remix_sounds.hpp"
 #include "vfs/search.hpp"
@@ -93,8 +93,8 @@ const au::Pcm* DemoSounds::load(const std::string& named) {
       cache_known_ = true;
     }
     std::vector<uint8_t> wav;
-    read = ge::classicenhance::cached_sound(cache_, name, &wav) &&
-           au::read_wav(wav, name, pcm.get(), &error);
+    read =
+        ge::classic::cached_sound(cache_, name, &wav) && au::read_wav(wav, name, pcm.get(), &error);
   }
   if (!read && !game_.open_sound(game_, files_, name, *pcm, error)) pcm.reset();
   return loaded_.emplace(key, std::move(pcm)).first->second.get();
@@ -109,15 +109,15 @@ const au::Pcm* DemoSounds::by_name(const DemoState& s, const DemoSound& d) {
   const std::string name = d.name;
   if (!name.empty() && name[0] == '*') return own(s, name, d.entity);
   // A spent case landing (r_shells): made, not read, then kept by its name.
-  ge::classicenhance::Casing casing;
+  ge::classic::Casing casing;
   ge::detail::SurfaceClass on;
   int variant = 0;
-  if (ge::classicenhance::parse_casing_sound(name, &casing, &on, &variant)) {
+  if (ge::classic::parse_casing_sound(name, &casing, &on, &variant)) {
     auto it = loaded_.find(name);
     if (it == loaded_.end())
       it = loaded_
-               .emplace(name, std::make_unique<au::Pcm>(
-                                  ge::classicenhance::casing_sound(casing, on, variant)))
+               .emplace(name,
+                        std::make_unique<au::Pcm>(ge::classic::casing_sound(casing, on, variant)))
                .first;
     return it->second.get();
   }

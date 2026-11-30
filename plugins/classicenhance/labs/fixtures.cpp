@@ -71,7 +71,7 @@ double tile_noise(int x, int y, int cells, double seed) {
 double grit(int x, int y, double seed) { return core::hash2(x & 63, y & 63, seed); }
 
 struct Painter {
-  const Palette& pal;
+  const classic::Palette& pal;
   FixtureTexture t;
   void put(int x, int y, double r, double g, double b) {
     t.indexed[size_t(y) * 64 + size_t(x)] =
@@ -82,14 +82,14 @@ struct Painter {
 
 }  // namespace
 
-Palette fixture_palette() {
+classic::Palette fixture_palette() {
   // Each ramp's brightest colour; the ramp runs from near black up to it.
   static const int kRamps[16][3] = {
       {255, 255, 255}, {190, 150, 110}, {150, 160, 200}, {120, 170, 90},
       {210, 90, 70},   {230, 190, 90},  {170, 120, 70},  {140, 140, 120},
       {200, 110, 150}, {110, 190, 200}, {220, 150, 60},  {160, 100, 90},
       {100, 110, 130}, {200, 200, 160}, {255, 230, 120}, {255, 90, 60}};
-  Palette p;
+  classic::Palette p;
   for (int r = 0; r < 16; r++) {
     for (int s = 0; s < 16; s++) {
       const double k = r >= 14 ? 0.55 + 0.45 * s / 15.0 : (s + 1) / 16.0;
@@ -102,10 +102,10 @@ Palette fixture_palette() {
   return p;
 }
 
-uint8_t nearest_index(const Palette& palette, int r, int g, int b) {
+uint8_t nearest_index(const classic::Palette& palette, int r, int g, int b) {
   int best = 0;
   int best_d = 1 << 30;
-  for (int i = 0; i < kFullbrightFirst; i++) {
+  for (int i = 0; i < classic::kFullbrightFirst; i++) {
     const int dr = palette.rgb[size_t(i) * 3] - r, dg = palette.rgb[size_t(i) * 3 + 1] - g,
               db = palette.rgb[size_t(i) * 3 + 2] - b;
     const int d = 3 * dr * dr + 4 * dg * dg + 2 * db * db;
@@ -117,7 +117,7 @@ uint8_t nearest_index(const Palette& palette, int r, int g, int b) {
   return uint8_t(best);
 }
 
-std::vector<FixtureTexture> fixture_textures(const Palette& pal) {
+std::vector<FixtureTexture> fixture_textures(const classic::Palette& pal) {
   std::vector<FixtureTexture> out;
   auto begin = [&](const char* name) {
     return Painter{pal, {name, 64, 64, std::vector<uint8_t>(size_t{64} * 64)}};
@@ -238,7 +238,7 @@ std::vector<FixtureTexture> fixture_textures(const Palette& pal) {
 // The lab's held weapon: a receiver, a barrel and a glowing sight, authored at the eye as the
 // classic files author theirs; a rest frame and a recoiled one. Written as a classic model file
 // and read back, so the lab goes through the reader the pack's weapons go through.
-morph::Model fixture_weapon(const Palette& palette) {
+morph::Model fixture_weapon(const classic::Palette& palette) {
   morph::Model m;
   morph::Skin skin{8, 8, std::vector<uint8_t>(64), 0, 0};
   const uint8_t metal = nearest_index(palette, 92, 96, 108);
@@ -278,7 +278,7 @@ morph::Model fixture_weapon(const Palette& palette) {
   return back;
 }
 
-std::vector<uint8_t> fixture_pack(const Palette& palette) {
+std::vector<uint8_t> fixture_pack(const classic::Palette& palette) {
   const std::vector<uint8_t> pal(palette.rgb.begin(), palette.rgb.end());
   std::vector<uint8_t> map, wad, out;
   std::string error;

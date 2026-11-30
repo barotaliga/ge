@@ -463,7 +463,7 @@ void run(gl::Lab& lab) {
     // The runner's --cvars ("r_scale 0.75"), on every run: the timed one, its pictures and each
     // priced row's base.
     ge::console::Console con;
-    shooters_edge::look::add_cvars(con, picture);
+    shooters_edge::look::add_picture_cvars(con, picture);
     con.execute(lab.cvars());
     for (const auto& p : con.problems()) lab.note("--cvars: " + p.what);
   }
@@ -666,7 +666,7 @@ void run(gl::Lab& lab) {
       const std::string label(item.substr(0, eq));
       shooters_edge::look::Picture at = picture;  // the runner's --cvars under the set's
       ge::console::Console con;
-      shooters_edge::look::add_cvars(con, at);
+      shooters_edge::look::add_picture_cvars(con, at);
       shooters_edge::menu::add_quality(con);  // "q5=r_quality 5": a level of the quality preset
       con.execute(eq == std::string_view::npos ? item : item.substr(eq + 1));
       if (!row(label, at, false)) return;

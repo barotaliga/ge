@@ -139,7 +139,7 @@ std::vector<std::string> archive_paths(const SearchPath& path);
 std::string search_path_text(const SearchPath& path, bool totals = false);
 // The numbered packs of the first folder mounted (the base game's: pak0, pak1, ...), in order,
 // with its content zip `pak0.pk3` first when it has no `pak0.pak` (the zip standing in for it):
-// what classic-enhance keys its cache by (classicenhance/cached.hpp's `find_cache`).
+// what classic-enhance keys its cache by (classic/enhance/cached.hpp's `find_cache`).
 std::vector<std::span<const uint8_t>> content_packs(const SearchPath& path);
 // The same, then each mission pack's folder mounted over the base (profile.hpp's
 // `find_pack`, Quake's and Quake II's) with its numbered packs in order: the key of the cache made

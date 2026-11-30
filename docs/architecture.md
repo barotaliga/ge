@@ -261,6 +261,12 @@ first line is written (the `plugins` skill has the questions):
   cycle; the engine never includes a plugin. `tools/check-plugins.mjs` (`make agents-check`)
   holds the includes to the lists; the compiler holds the rest, since a target only sees the
   include roots it links.
+- **Left out.** `GE_PLUGINS_OFF` (a CMake list) leaves a plugin out of the build: its directory is
+  not added, and every lab and test under it or including one of its headers is left out with it
+  (`ge_without_off_plugins`). A game that can do without one takes it by `if(TARGET ge_<name>)`
+  and tells its code by a definition of its own (Shooter's Edge's `SE_CLASSIC_ENHANCE`); what the
+  game reads whether or not the plugin is there lives below it (classic enhance's readers are
+  `plugins/classic/enhance/`).
 - **Registration is the build.** No run-time registry, no static-initializer
   self-registration, no virtual plugin interface: they cost a pointer chase on hot paths,
   static libraries drop unreferenced self-registering objects, and their order is

@@ -30,9 +30,9 @@
 #include "brush/map.hpp"
 #include "brush/survey.hpp"
 #include "camera/pose.hpp"
+#include "classic/enhance/cached.hpp"
 #include "classic/flash_blend.hpp"
 #include "classic/q2_fx_switches.hpp"
-#include "classicenhance/cached.hpp"
 #include "core/output.hpp"
 #include "prof/zones.hpp"
 #include "render/ao.hpp"
@@ -253,15 +253,15 @@ void make_targets(ge::gpu::Device& d, WorldDraw& f) {
 bool from_cache(void* user, std::string_view name, uint32_t w, uint32_t h,
                 std::span<const uint8_t> /*indexed*/, std::span<const uint8_t> /*palette*/,
                 std::vector<uint8_t>* rgba) {
-  return ge::classicenhance::cached_texture(*static_cast<const std::filesystem::path*>(user), name,
-                                            w, h, rgba);
+  return ge::classic::cached_texture(*static_cast<const std::filesystem::path*>(user), name, w, h,
+                                     rgba);
 }
 
 // Their relief (normal, height, roughness) beside them, for the modern look to light them by.
 bool surface_from_cache(void* user, std::string_view name, uint32_t w, uint32_t h,
                         std::vector<uint8_t>* rgba) {
-  return ge::classicenhance::cached_surface(*static_cast<const std::filesystem::path*>(user), name,
-                                            w, h, rgba);
+  return ge::classic::cached_surface(*static_cast<const std::filesystem::path*>(user), name, w, h,
+                                     rgba);
 }
 
 // THE WEAPON LIT BY THE ROOM (r_viewmodel_light): the moment's lights (a rocket going by, a blast,
@@ -554,7 +554,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   // adds its bounce under the live lights (look.cpp).
   if (picture.ce.rebake && !cache.empty()) {
     ge::brush::Rebaked baked;
-    if (ge::classicenhance::cached_rebake(cache, map.name, r->scene.map.vertices.size(), &baked)) {
+    if (ge::classic::cached_rebake(cache, map.name, r->scene.map.vertices.size(), &baked)) {
       ba::attach_rebake(r->scene, std::move(baked));
       ge::core::output::status("shooters_edge: the rebaked light of " + map.name + " from " +
                                cache.string());

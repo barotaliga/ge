@@ -135,7 +135,7 @@ struct Q2ClientConfig {
   // `sv_fps` is past 10, rather than the tenths a stock client gets.
   bool ask_frames = false;
   // `ask_back`: asks our server for the items taken and when each comes back (`*ge_ext` bit 512),
-  // so the window draws one coming back ahead of time (classicenhance/hologram.hpp).
+  // so the window draws one coming back ahead of time (classic/enhance/hologram.hpp).
   bool ask_back = false;
   // `ask_hits`: asks our server for the damage the player dealt (`*ge_ext` bit 1024), the hit
   // marker's (`cl_hit_markers`); a stock client is sent none of it.
