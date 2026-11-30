@@ -1156,3 +1156,64 @@ TEST(a_flyer_is_knocked_back_and_wears_the_push_off) {
   run(*h, 2 * kSecond);
   CHECK(h->e().origin.x > was.x + 1);
 }
+
+// ---- Where the map's load stands them ----
+
+namespace {
+
+// The hall with a block over its middle, from `low` to 130 above the floor.
+std::unique_ptr<Hall> open_low_roof(const std::vector<Pairs>& monsters, float low) {
+  br::BrushWorld w;
+  w.models.resize(1);
+  const float lo[3] = {-1024, -256, -16}, hi[3] = {1024, 256, 0};
+  w.models[0].push_back(br::box_brush(lo, hi, sh::kSqSolid, "world/floor"));
+  const float blo[3] = {-64, -64, low}, bhi[3] = {64, 64, 130};
+  w.models[0].push_back(br::box_brush(blo, bhi, sh::kSqSolid, "world/block"));
+  w.entities.push_back(
+      entity({{"classname", "info_player_start"}, {"origin", "-600 0 24"}, {"angle", "0"}}));
+  for (const Pairs& m : monsters) w.entities.push_back(entity(m));
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK_MSG(br::write_brush_world(w, &bytes, &error), error);
+  auto map = std::make_shared<br::Map>();
+  CHECK_MSG(br::read_bsp(bytes, map.get(), &error), error);
+  auto h = std::make_unique<Hall>();
+  h->r = sv::q2_runner(sv::make_q2_server({}));
+  h->r.console("deathmatch 0");
+  sv::MapSpec spec;
+  spec.name = "low_roof";
+  spec.brushes = map;
+  CHECK_MSG(h->r.start(spec, error), error);
+  h->r.connect(0, "Ana", false, false);
+  return h;
+}
+
+}  // namespace
+
+TEST(a_monster_placed_with_its_head_in_the_roof_still_drops_to_the_floor) {
+  // Its top in the block and its feet below it: the block it starts in does not hold it, and on
+  // the floor it is clear of the block and stands.
+  auto h = open_low_roof({guard("0 0 60", "0")}, 70);
+  CHECK_MSG(h->e().origin.z < 24.5f && h->e().origin.z > 23.5f, std::to_string(h->e().origin.z));
+  CHECK(h->m().on_ground && !h->m().start_solid);
+}
+
+TEST(a_monster_left_stuck_in_a_block_has_no_footing) {
+  // A block too low for it: it drops to the floor still inside the block, so it is stuck there
+  // and stands on nothing (a monster placed in a crate), and stays so.
+  auto h = open_low_roof({guard("0 0 60", "0")}, 40);
+  CHECK_MSG(h->e().origin.z < 24.5f && h->e().origin.z > 23.5f, std::to_string(h->e().origin.z));
+  CHECK(h->m().start_solid && !h->m().on_ground);
+  run(*h, kSecond);
+  CHECK(!h->m().on_ground);
+}
+
+TEST(a_fish_placed_in_the_pool_sinks_toward_its_floor) {
+  // Not dropped like a walker: two frames of gravity at the load, then it sinks on through the
+  // water, which slows it.
+  auto h = open_pool({monster("monster_flipper", "0 0 60", "0")}, sh::kSqWater);
+  CHECK_MSG(h->e().origin.z < 60 - 23.5f, std::to_string(h->e().origin.z));
+  CHECK(h->m().water_level > 0);
+  run(*h, 3 * kSecond);
+  CHECK_MSG(h->e().origin.z < 8.0f, std::to_string(h->e().origin.z));
+}

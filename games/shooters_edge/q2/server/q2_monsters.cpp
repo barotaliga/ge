@@ -185,6 +185,26 @@ sh::Vec3f foot(const Q2Entity& e, sh::Vec3f origin) {
   return origin + sh::Vec3f{0, 0, e.mins.z + 1};
 }
 
+// Monster `m`'s liquid where it stands: its level (1 above its feet, then 26 and 22 higher) and
+// the liquid's kind.
+void liquids_level(const Q2Server& s, Q2Monster& m) {
+  const Q2Entity& e = s.entities[size_t(m.entity)];
+  sh::Vec3f p = foot(e, e.origin);
+  int level = 0;
+  const int type = map_contents(s, p) & sh::kSqMaskWater;
+  if (type != 0) {
+    level = 1;
+    p.z += 26;
+    if ((map_contents(s, p) & sh::kSqMaskWater) != 0) {
+      level = 2;
+      p.z += 22;
+      if ((map_contents(s, p) & sh::kSqMaskWater) != 0) level = 3;
+    }
+  }
+  m.water_level = level;
+  m.water_type = type;
+}
+
 // A box swept for monster `m` from `start` to `end`: the map, the movers, the other monsters and
 // the players.
 ge::classic::Q2Trace sweep(const Q2Server& s, const Q2Monster& m, sh::Vec3f start, sh::Vec3f end) {
@@ -221,7 +241,9 @@ bool on_floor(const Q2Server& s, const Q2Monster& m) {
   const Q2Entity& e = s.entities[size_t(m.entity)];
   const float up = m.gravity < 0 ? -1.0f : 1.0f;
   const ge::classic::Q2Trace t = sweep(s, m, e.origin, e.origin - sh::Vec3f{0, 0, 0.25f * up});
-  return t.fraction < 1 && t.normal.z * up > 0.7f;
+  // One stuck in solid stands on nothing, though the floor under it stops the probe (hangar1's
+  // infantry in their crates).
+  return !t.start_solid && t.fraction < 1 && t.normal.z * up > 0.7f;
 }
 
 // A walker's step of `move` along the floor: up a step of 18 when blocked, never off a ledge
@@ -284,6 +306,26 @@ void fall(Q2Server& s, Q2Monster& m) {
     const ge::classic::Q2Trace t = sweep(s, m, e.origin, e.origin + m.velocity * kStep);
     e.origin = t.end;
     if (t.fraction < 1) m.velocity = {};
+    return;
+  }
+  if (k.swims && !m.dead && m.water_level > 0 && m.velocity.z != 0) {
+    // A swimmer still sinking from its spawn (below): no gravity in the water, its sink worn off
+    // by the water, 100 a second at least, times its level (1 to 3) each 0.1 s.
+    const float speed = std::abs(m.velocity.z);
+    const float slower =
+        std::max(0.0f, speed - kStep * std::max(speed, 100.0f) * static_cast<float>(m.water_level));
+    m.velocity.z *= slower / speed;
+    const ge::classic::Q2Trace t =
+        sweep(s, m, e.origin, e.origin + sh::Vec3f{0, 0, m.velocity.z * kStep});
+    if (t.all_solid) {
+      m.velocity = {};
+      return;
+    }
+    e.origin = t.end;
+    if (t.fraction < 1) {
+      m.velocity = {};
+      m.on_ground = t.normal.z > 0.7f;
+    }
     return;
   }
   if ((k.swims || m.swimming) && wet(s, foot(e, e.origin))) return;
@@ -1426,18 +1468,52 @@ void monster_spawn(Q2Server& s) {
   }
   beams_spawn(s);
   for (Q2Monster& m : s.monsters) reckoning_monster_spawn(s, m);
-  // Walkers to the floor, those waiting hidden for a use too: one stands on the ground where it
-  // will appear, not where the map's editor left it a few units up (base1's soldiers on t55).
+  // Walkers to the floor. One waiting hidden for a use is not: it keeps the place the map gave it
+  // less the spawn frame's fall (8 units: 0.1 s of gravity from rest, or onto a floor nearer), and
+  // falls from there when it appears (city1's soldiers dropping into the yard from 372). A swimmer
+  // is not dropped but falls for the two frames before its first look at the water (8 units, then
+  // 16), and sinks on from there at 160 a second, which the water wears off (fall): bunk1's fish on
+  // the pool's floor, fact1's a few feet under where they were placed.
+  for (Q2Monster& m : s.monsters) {
+    if (!kKinds[m.kind].swims || m.gravity == 0 || m.waiting || m.spare) continue;
+    Q2Entity& e = s.entities[size_t(m.entity)];
+    for (const float v : {-80.0f, -160.0f}) {
+      const ge::classic::Q2Trace t = sweep(s, m, e.origin, e.origin + sh::Vec3f{0, 0, v * kStep});
+      if (t.start_solid) break;
+      e.origin = t.end;
+      m.velocity.z = v;
+      if (t.fraction < 1) {
+        m.velocity = {};
+        m.on_ground = t.normal.z > 0.7f;
+        break;
+      }
+    }
+    liquids_level(s, m);
+  }
   for (Q2Monster& m : s.monsters) {
     if (afloat(kKinds[m.kind]) || m.gravity == 0) continue;
     Q2Entity& e = s.entities[size_t(m.entity)];
     const float sky = m.gravity < 0 ? -1.0f : 1.0f;  // a ceiling's walker up to its ceiling
+    if (m.waiting && !m.spare) {
+      const ge::classic::Q2Trace t = sweep(s, m, e.origin, e.origin - sh::Vec3f{0, 0, 8 * sky});
+      if (!t.start_solid) e.origin = t.end;
+      // Footing only from a fall that ended on a floor: one placed touching it starts in it and
+      // is left as placed, not standing.
+      m.on_ground = !t.start_solid && t.fraction > 0 && t.fraction < 1;
+      continue;
+    }
     const ge::classic::Q2Trace t =
         sweep(s, m, e.origin + sh::Vec3f{0, 0, sky}, e.origin - sh::Vec3f{0, 0, 256 * sky});
-    m.start_solid = t.start_solid;
-    if (t.start_solid) continue;
+    // Started in solid, it still drops: the brush it starts in does not stop the sweep (city3's
+    // iron maiden, placed with her head in the ceiling). Only one wholly in solid stays.
+    if (t.all_solid) {
+      m.start_solid = true;
+      continue;
+    }
     e.origin = t.end;
-    m.on_ground = t.fraction < 1;
+    // Still stuck where it landed, it has no footing: hangar1's infantry in their crates.
+    m.start_solid = sweep(s, m, e.origin, e.origin).start_solid;
+    m.on_ground = t.fraction < 1 && !m.start_solid;
   }
   for (Q2Monster& m : s.monsters) {  // standing, where they were placed
     m.pose.last = s.entities[size_t(m.entity)].origin;
@@ -1453,30 +1529,15 @@ void monster_spawn(Q2Server& s) {
 
 namespace {
 
-// The contents at `p` (none without a map).
-int contents_at(const Q2Server& s, sh::Vec3f p) { return map_contents(s, p); }
-
 // Monster `m` in liquid this think: its level (1 above its feet, then 26 and 22 higher), the
 // sounds going in and out, lava's 10 a level every 0.2 s and slime's 4 a level every second, and
 // drowning: 12 s of air under, then 2 more a second from 2 up to 15, at most once a second (by the
 // pain's wait, which it shares). A swimmer drowns out of the water instead, after 9 s. Hurt by the
 // world, with no push.
 void liquids(Q2Server& s, Q2Monster& m) {
-  const Q2Entity& e = body(s, m);
-  sh::Vec3f p = foot(e, e.origin);
-  int level = 0;
-  const int type = contents_at(s, p) & sh::kSqMaskWater;
-  if (type != 0) {
-    level = 1;
-    p.z += 26;
-    if ((contents_at(s, p) & sh::kSqMaskWater) != 0) {
-      level = 2;
-      p.z += 22;
-      if ((contents_at(s, p) & sh::kSqMaskWater) != 0) level = 3;
-    }
-  }
-  m.water_level = level;
-  m.water_type = type;
+  liquids_level(s, m);
+  const int level = m.water_level;
+  const int type = m.water_type;
   const Kind& k = kind(m);
   const double now = s.level_time;
   if (k.amphibian || (k.swims ? level > 0 : level < 3)) m.air_until = now + (k.swims ? 9 : 12);
@@ -1795,6 +1856,8 @@ bool monster_use(Q2Server& s, int e, int activator) {
   m.air_until = s.level_time + 12;
   ent.hidden = false;
   ent.box = true;
+  if (!afloat(kind(m)) && m.gravity != 0)  // a unit up, to fall from where it was left
+    ent.origin.z += m.gravity < 0 ? -1.0f : 1.0f;
   for (int p = 0; p < sh::kMaxClients; p++) {  // whoever stands there dies
     if (!hunted(s, p)) continue;
     const sh::Vec3f at = unpack(s.players[p].move.origin);
