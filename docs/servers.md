@@ -50,7 +50,9 @@ clients have no lobby screen, so there `warm_on_join` stays on and they join the
 M53a part four: Shooter's Edge's listen server is the same `Server` on the same game, opened in
 the window's process (`ServerConfig::host` carries what the window prepared: its program, the map
 it read, its lines, its player), the player a local seat whose moves the window puts in and whose
-prints and effects the endpoint hands back; `sv_port` lets others join it. Running one:
+prints and effects the endpoint hands back; `sv_port` lets others join it, and `sv_master` (the
+dedicated server's name) has a match others may join report itself to those masters, so a server
+browser's `sb_hubmasters` lists it (a match played alone reports to nobody). Running one:
 
 ```
 make build

@@ -108,6 +108,9 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   w.arm_left.assign(s.sv.edicts.size(), 0);
   w.prey_tick = -1;
   w.prey_last = -1;
+  w.spots_on = false;
+  w.prey_spot.assign(s.sv.edicts.size(), -1);
+  w.prey_spot_at.assign(s.sv.edicts.size(), -kWayForever);
   const sb::NavGraph& g = nav.graph;
   w.seen.assign(g.nodes.size(), 0);
   w.node_door.assign(g.nodes.size(), -1);
@@ -1369,7 +1372,9 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
           }
         }
       }
-      if (n < 0 || !reach(n)) continue;
+      // One on no node he reaches (a ledge, behind bars) is shot from a reached node that sees it.
+      if (n < 0 || !reach(n)) n = w.spots_on ? way_shot_spot(w, g, s, e, reach, t) : -1;
+      if (n < 0) continue;
       // One in a trap (a pool he cannot climb out of) waits, as a step there does, until he is in
       // it himself.
       const auto trap_at = [&](int32_t x) {
@@ -1862,6 +1867,10 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     // doors only open from the other side): back into the water, where the swim field leads him
     // out to the map's main part.
     w.idle_since = way_idle(w.idle_since, far >= 0, t);
+    // The map walked (nothing to explore for kWayIdle_s, not only the first plan's empty search,
+    // which on hipend sent him at its boss from a spot in the first second): the monsters off the
+    // graph are shot from spots.
+    if (far < 0 && w.idle_since >= 0 && t - w.idle_since > kWayIdle_s) w.spots_on = true;
     // (`complete`) Nothing at all to do for kWayIdle_s: what was left for a while is tried again
     // now rather than at its time (e1m1's lift button, pressed once, left while its car stood at
     // the top: the rest of the map lay below it, and he stood up there for a minute and a half).

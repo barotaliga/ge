@@ -1485,7 +1485,7 @@ the engine alone may ship anywhere. The limits are Shooter's Edge's, as a GPL pr
 | Monocypher | CC0 or BSD-2-Clause | Yes |
 | fdlibm (by V8), Arm optimized-routines' pow | Sun's notice and BSD-3-Clause; MIT | Yes |
 | Barlow Condensed (the UI font) | SIL Open Font License 1.1 | Yes, as bundled data |
-| **unRAR** (`engine/vfs/rar.cpp`, `cmake/Archives.cmake`) | unRAR's own licence: may not be used to rebuild a RAR compressor | **Not with the GPL.** MPL games may link it; Shooter's Edge links `ge_vfs`, so RAR reading moves to a reader of our own (from RAR's published format notes through the clean room) or a compatible library before a Shooter's Edge release ships (M69) |
+| libarchive's RAR readers (`engine/vfs/rar.cpp`, `cmake/Archives.cmake`) | BSD-2-Clause (its PPMd model public domain, its BLAKE2 CC0) | Yes. They replaced unRAR, whose licence (no rebuilding a RAR compressor from it) the GPL cannot take (M69) |
 
 **Mods.** A mod a player loads keeps its own licence, GPL included: the VM executes its bytecode as
 data, which makes neither work a derivative of the other. The game never bundles a GPL mod.

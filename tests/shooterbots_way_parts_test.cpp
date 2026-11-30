@@ -10,9 +10,15 @@
 //
 // ge:summary Tests for the way through's idle clock and the step given up and tried again
 // ge:keywords test way_parts way_idle idle hopeful city1 way_forgive given-up hangar1
-// ge:keywords way_button_nodes press-nodes e1m1
+// ge:keywords way_button_nodes press-nodes e1m1 way_shot_spot shot-spot flyer
 // ge:skill shooterbots testing
+#include <memory>
+#include <string>
+#include <vector>
+
 #include "check.hpp"
+#include "shooter/rules_world.hpp"
+#include "shooter/server.hpp"
 #include "shooterbots/way_parts.hpp"
 
 namespace wp = ge::shooterbots::way_parts;
@@ -119,4 +125,48 @@ TEST(a_button_is_not_moved_for_a_door_worth_nothing_or_on_the_full_run) {
   wp::way_button_nodes(q.w, q.f, 0);
   wp::way_button_nodes(q.w, q.f, 2 * ge::shooterbots::kWayButtonAway_s);
   CHECK(q.w.steps[0].node == 0);
+}
+
+namespace {
+
+// The least a BotView reads: the server's entities and the names.
+struct Rules {
+  ge::shooter::Server sv;
+  ge::shooter::RulesWorld world;
+  std::vector<std::string> models{""}, sounds{""};
+  std::string map_name = "test";
+};
+
+std::unique_ptr<Rules> one_monster(int flags) {
+  auto r = std::make_unique<Rules>();
+  r->sv.set.maxclients = 1;
+  r->sv.edicts.assign(4, ge::shooter::Edict{});
+  r->sv.num_edicts = 4;
+  ge::shooter::Edict& m = r->sv.edicts[3];
+  m.solid = ge::shooter::kSolidSlidebox;
+  m.flags = flags | ge::shooter::kFlagMonster;
+  m.health = 50;
+  return r;
+}
+
+}  // namespace
+
+TEST(a_monster_on_no_reached_node_is_shot_from_the_spot_found_and_a_flyer_is_not_chased) {
+  ge::shooterbots::NavGraph g = two_places();
+  ge::shooterbots::WayThrough w;
+  w.prey_spot.assign(4, -1);
+  w.prey_spot_at.assign(4, -ge::shooterbots::kWayForever);
+  const auto reach = [](int32_t n) { return n == 2; };
+  // A scrag (it flies): never given a spot, so he fights it where it comes.
+  auto r = one_monster(ge::shooter::kFlagFly);
+  const ge::shooterbots::BotView flyer(*r);
+  CHECK(wp::way_shot_spot(w, g, flyer, 3, reach, 10) == -1);
+  // One on a ledge whose spot was found a moment ago: that spot, while he still reaches it, and
+  // none once he no longer does, until it is looked for again.
+  auto q = one_monster(0);
+  const ge::shooterbots::BotView ledge(*q);
+  w.prey_spot[3] = 2;
+  w.prey_spot_at[3] = 20;
+  CHECK(wp::way_shot_spot(w, g, ledge, 3, reach, 21) == 2);
+  CHECK(wp::way_shot_spot(w, g, ledge, 3, [](int32_t) { return false; }, 22) == -1);
 }

@@ -629,6 +629,9 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   int32_t landing = -1;       // the exit node it climbed out to, walked onto first (-1: none)
   // Which behaviours it has (shooterbots/features.hpp): set before `fighter_init`, which reads it.
   sb::Features features = sb::features_all();
+  // Weapons judged for monsters at range (`weapon_score`'s `far`): the campaign's runners set it;
+  // the matches keep the curves they were tuned on.
+  bool range_fall = false;
   double landing_until = 0;
   // THE COMMITMENT (fighter.cpp `think`): its item goal is chosen again only on news (a new
   // sighting, an item seen or heard taken, a spawn heard, a team line read, a blow taken, a

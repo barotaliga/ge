@@ -27,7 +27,8 @@ void add_lobby_commands(ge::console::Console& con, Listen& l, const LobbyElsewhe
                                              .password = l.opt.password,
                                              .bots = l.opt.bots,
                                              .open_port = l.opt.open_port,
-                                             .gateway = l.opt.gateway});
+                                             .gateway = l.opt.gateway,
+                                             .masters = l.opt.masters});
 }
 
 std::vector<uint16_t> lobby_taken_keys(const Listen& l) {
