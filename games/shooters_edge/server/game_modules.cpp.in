@@ -1,0 +1,18 @@
+// The game module table's rows: the modules SE_GAMES built (game_module.hpp). WRITTEN BY CMAKE at
+// configure time from games/shooters_edge/server/game_modules.cpp.in; edit that, never this.
+#include <span>
+
+#include "shooters_edge/server/game_module.hpp"
+
+namespace shooters_edge::server {
+
+@SE_MODULE_EXTERNS@
+namespace {
+const GameModule* const kModules[] = {@SE_MODULE_ROWS@nullptr};
+}  // namespace
+
+std::span<const GameModule* const> game_modules() {
+  return {kModules, sizeof(kModules) / sizeof(kModules[0]) - 1};
+}
+
+}  // namespace shooters_edge::server

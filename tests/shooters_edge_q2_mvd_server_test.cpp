@@ -24,7 +24,7 @@
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "net/tcp_socket.hpp"
-#include "shooters_edge/client/demo_mvd2.hpp"
+#include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
 #include "shooters_edge/q2/net/q2_admin.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"

@@ -320,7 +320,7 @@ void fall(Q2Server& s, Q2Monster& m) {
   // from 80): it drops off him as if landed, rather than hanging there for good. (Quake II's own
   // leapers keep their landing; the Reckoning's gekk can lodge the same way,
   // se-reckoning-monsters.)
-  const bool lodged = m.leaping && q1_mind::runs(k) && t.fraction <= 0 && t.entity >= 1 &&
+  const bool lodged = m.leaping && q1_mind::runs(k.model) && t.fraction <= 0 && t.entity >= 1 &&
                       t.entity <= sh::kMaxClients;
   if ((t.fraction < 1 && t.normal.z * sky > 0.7f) || lodged) {
     m.on_ground = true;
@@ -417,7 +417,7 @@ bool in_dark(const Q2Server& s, int slot) {
 bool sees(const Q2Server& s, const Q2Monster& m, int foe) {
   const Q2Entity& e = s.entities[size_t(m.entity)];
   const sh::Vec3f at = foe_at(s, foe);
-  if (q1_mind::runs(kind(m))) {
+  if (q1_mind::runs(kind(m).model)) {
     q1_mind::Sighting look;
     look.range = q1_mind::range_of(sh::length(foe_eye(s, foe) - eye(e, kind(m))));
     look.clear = look.range != q1_mind::Range::far && reaches(s, m, foe, kOpaque);
@@ -454,7 +454,7 @@ void notice(Q2Server& s, Q2Monster& m) {
   // 2. a player's noise heard (hearable, through open doors; an ambusher must see where), within
   // 1000; 3. his shot's impact, by one with no enemy and no ambush. It goes to where it was.
   const Q2Entity& e = body(s, m);
-  bool heard = q1_mind::runs(kind(m));  // one of Quake's hears nothing
+  bool heard = q1_mind::runs(kind(m).model);  // one of Quake's hears nothing
   for (int pass = 0; pass < 2 && !heard; pass++) {
     if (pass == 1 && !q2_mind::hears_impact(m.ambush, m.enemy != -1)) break;
     for (int i = 0; i < sh::kMaxClients; i++) {
@@ -479,7 +479,8 @@ void notice(Q2Server& s, Q2Monster& m) {
   }
   // 4. the frame's player in turn, seen (not in the dark).
   const int slot = s.sight_client;
-  if (targetable(s, slot) && sees(s, m, slot) && (q1_mind::runs(kind(m)) || !in_dark(s, slot)))
+  if (targetable(s, slot) && sees(s, m, slot) &&
+      (q1_mind::runs(kind(m).model) || !in_dark(s, slot)))
     found(s, m, slot, true);  // (Quake's see him in the dark too)
 }
 
@@ -696,7 +697,7 @@ void choose(Q2Server& s, Q2Monster& m) {
     turn(e, k, want);
     return;
   }
-  if (q1_mind::runs(k)) {  // one of Quake's: Quake's choice
+  if (q1_mind::runs(k.model)) {  // one of Quake's: Quake's choice
     quake_choose(s, m);
     return;
   }
@@ -1114,7 +1115,7 @@ void think(Q2Server& s, Q2Monster& m) {
     gz_seen(s, m);  // blind fire's mark
   } else {
     if (gz_hints(s, m)) return;  // Ground Zero's hint paths toward him
-    if (q1_mind::runs(k))
+    if (q1_mind::runs(k.model))
       m.lost = m.on_trail = false;  // one of Quake's makes for him, seen or not
     else
       pursue(s, m);  // out of sight: the last sighting, then his trail; it never gives him up
@@ -1162,7 +1163,7 @@ void think(Q2Server& s, Q2Monster& m) {
     turn(e, k, to);
     m.ideal_yaw = to;
     const float step_len =
-        q1_mind::runs(k) ? q1_mind::kScragSlide : gz_slide_step(s, m, k.run * kStep);
+        q1_mind::runs(k.model) ? q1_mind::kScragSlide : gz_slide_step(s, m, k.run * kStep);
     for (int tries = 0; tries < 2; tries++) {
       const sh::Vec3f side = forward_of(to + (m.slide_left ? 90.0f : -90.0f)) * step_len;
       if (step(s, m, side)) return;
@@ -1605,7 +1606,8 @@ void react(Q2Server& s, Q2Monster& m, int attacker) {
   // Shots between a boss (or a monster a spawner brought) and another start no fight.
   if (ak.ignore_shots || k.ignore_shots || a->commander >= 0 || m.commander >= 0) return;
   if (gz_ignores_shots(s, *a) || gz_ignores_shots(s, m)) return;  // Ground Zero's flag
-  if (q1_mind::runs(k)) {  // one of Quake's: on any of another kind (a rifleman on its own too)
+  if (q1_mind::runs(
+          k.model)) {  // one of Quake's: on any of another kind (a rifleman on its own too)
     if (!q1_mind::turns_on(std::string_view(ak.classname) != k.classname, named(m, "monster_army")))
       return;
     if (m.enemy >= 0) m.old_enemy = m.enemy;
@@ -1716,7 +1718,7 @@ bool monster_damage(Q2Server& s, int e, int attacker, int damage, sh::Vec3f dir,
   if (gz_pain(s, m, damage)) return true;  // Ground Zero's kinds' own (a turret's none)
   if (gz_base_pain(s, m)) return true;     // and its base kinds' (none in the air)
   const bool waiting = s.level_time + 0.001 < m.pain_at + kPainEvery;
-  if (q1_mind::runs(k)) {  // Quake's kinds: Quake's pains (q1_monster_mind.hpp)
+  if (q1_mind::runs(k.model)) {  // Quake's kinds: Quake's pains (q1_monster_mind.hpp)
     quake_pain(s, m, e, static_cast<float>(ent.health), float(damage), waiting);
     return true;
   }

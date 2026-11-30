@@ -1062,7 +1062,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
       h.seed = static_cast<uint32_t>(m.entity);
       s.haze.push_back(h);
     }
-    // Quake II's other marks by their bits (client/world_fx_q2.cpp).
+    // Quake II's other marks by their bits (q2/client/q2_world_fx.cpp).
     if (m.q2_mark != 0 || m.q2_spin) {
       double from[3] = {0, 0, 0};
       if (was != s.last.end()) put(was->second, from);
@@ -1442,7 +1442,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
           }
         }
         if (s.on.hits && l.q2 && q2_enhance_pack_hit(s, e.code, p, normal, t, out)) {
-          // a mission pack's hit in its own colour (world_fx_q2.cpp)
+          // a mission pack's hit in its own colour (q2_world_fx.cpp)
         } else if (s.on.hits) {
           // A gunshot's count is its pellets (a match's); each its own hit.
           fx::WallHit w;
@@ -1590,12 +1590,12 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
           q2_named_fx(s, e, p, s.on.warps && near_warp(s.warps, e.at, t), t, out);
           break;
         }
-        if (s.on.hits && l.q2) {  // a mission pack's hit in its own colour (world_fx_q2.cpp)
+        if (s.on.hits && l.q2) {  // a mission pack's hit in its own colour (q2_world_fx.cpp)
           const double off_face[3] = {e.way.x, e.way.y, e.way.z};
           const int code = q2_pack_te_code(e.name);
           if (code != 0 && q2_enhance_pack_hit(s, code, p, off_face, t, out)) break;
         }
-        if (l.q2 && q2_pack_point(s, e, p, t, out)) break;  // Ground Zero's (world_fx_q2.cpp)
+        if (l.q2 && q2_pack_point(s, e, p, t, out)) break;  // Ground Zero's (q2_world_fx.cpp)
         if (e.name == "te_blaster" && l.q2_arms &&
             !s.on.hits) {  // the classic: its specks, its flare
           const double off_face[3] = {e.way.x, e.way.y, e.way.z};
@@ -1633,13 +1633,13 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
         double from[3], to[3];
         put(engine_point(e.at), from);
         put(engine_point(e.end), to);
-        // Quake II's bubbles and force walls along their lines (client/world_fx_q2.cpp).
+        // Quake II's bubbles and force walls along their lines (q2/client/q2_world_fx.cpp).
         if (q2_named_trail(s, e, from, to, t, out)) break;
         if (l.q2 && s.on.beams && (e.name == "te_heatbeam" || e.name == "te_monster_heatbeam")) {
           q2_enhance_heat_beam(s, e, t);  // a hot strip under r_beams
           break;
         }
-        // Ground Zero's tesla bolts and heat beams, held by their sources (world_fx_q2.cpp).
+        // Ground Zero's tesla bolts and heat beams, held by their sources (q2_world_fx.cpp).
         if (l.q2 && q2_held_line(s, e, t)) break;
         // Quake II's cables in the classic look: a segment model every 30 units (q2_model_fx.hpp).
         if (l.q2 && !s.on.monsters && q2_cable(s, e, t)) break;

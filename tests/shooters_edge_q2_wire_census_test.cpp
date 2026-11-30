@@ -2,7 +2,7 @@
 // clients join Quake II's dedicated server (the server core,
 // games/shooters_edge/q2/net/q2_game.hpp) on the simulated network, turn to face each other and
 // fire, talk, ask for the scoreboard and the inventory, and the server quits; the client's reader
-// (client/demo_q2.cpp) counts each message it read by its id, and every kind the match makes
+// (q2/client/q2_demo_dm2.cpp) counts each message it read by its id, and every kind the match makes
 // arrived and read clean. The recording the client kept, read again as a file, reads the same
 // messages in the same counts. Beside it: a monster's flash, the window's cheat lock, and
 // `dumpents` on the dedicated server.

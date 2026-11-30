@@ -1185,8 +1185,14 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
     r.end.cfg.keep_choice(r.server_name, r.end.models[1], r.end.map_sum);
   if (r.end.stage != r.said) {
     const bool news = remote_stage_news(r.said, r.end.stage);
+    const bool never_joined = r.said == ClientStage::challenge || r.said == ClientStage::connect;
     r.said = r.end.stage;
-    std::string line = remote_stage_words(r.said) + r.server_name;
+    // Turned away before ever joining (refused, or a match that could not be reached) is not a
+    // drop.
+    std::string line =
+        (r.said == ClientStage::dropped && never_joined ? std::string("couldn't join ")
+                                                        : std::string(remote_stage_words(r.said))) +
+        r.server_name;
     if (r.said == ClientStage::dropped && !r.end.refused.empty()) line += ": " + r.end.refused;
     if (news) said.push_back(line);
   }

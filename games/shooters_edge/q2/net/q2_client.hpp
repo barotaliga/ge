@@ -76,6 +76,12 @@ struct Q2ClientConfig {
   // NATIVE (cl_native, M18x): ask our server for its native link, and join through its node when
   // it offers one (net/native.hpp); never through forwarders.
   bool native = false;
+  // A MATCH BEHIND A ROUTER (`cl_reach`, set by JOIN A GAME for a listed match that never
+  // answered): with `reach_session`, the node joins that session through the rendezvous at
+  // `rendezvous` (punched straight or relayed) before the handshake; a sealed host
+  // (`reach_host`, its master's `reach_tag`) wants the account's token first.
+  gn::Address rendezvous;
+  uint64_t reach_session = 0, reach_host = 0, reach_tag = 0;
   // The command at a tick (msec set by the client); null: stands still.
   std::function<sh::MoveCmd(int tick)> brain;
   // How long the server may send nothing once connected before the client gives it up, s: a

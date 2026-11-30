@@ -10,7 +10,7 @@ concepts: [sphere, defender, hunter, vengeance, missile, shot-kind, blow-from, h
   loop sound and the snapshot, and `gz_missile` runs their whole frame (return true), so no new
   entity list or wire field was needed. Their drawn angles come from `Q2Missile::facing`, not the
   velocity. A new shot kind must be added to `kSqShotEffects`, `kSqShotRender`, `kSqShotPacks`,
-  `kMissileModels` and the client's `demo_mvd2.cpp` switch (`-Wswitch` catches the last).
+  `kMissileModels` and the client's `q2_demo_mvd2.cpp` switch (`-Wswitch` catches the last).
 - **A monster's blow on a player says who dealt it only through `Q2Server::blow_from`.** `hurt`
   takes a slot or -1; a monster's melee, bullet, hurt-foe, missile hit and blast set
   `FightBlowFrom` (q2_fight_kit.hpp) so a rule that must know the monster (the defender's target)

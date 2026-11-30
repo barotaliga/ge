@@ -30,6 +30,7 @@
 #include "console/cvar.hpp"
 #include "forward/forward.hpp"
 #include "net/conditions.hpp"
+#include "net/rendezvous.hpp"
 #include "net/sim_network.hpp"
 #include "net/tunnel.hpp"
 #include "shooters_edge/client/demo.hpp"
@@ -40,6 +41,7 @@
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/net/qw_wire.hpp"
 #include "shooters_edge/q2/net/q2_admin.hpp"
+#include "shooters_edge/q2/net/q2_browse.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"
@@ -682,6 +684,49 @@ TEST(a_competition_server_refuses_a_player_on_another_ruleset) {
   CHECK_MSG(b.stage == cn::ClientStage::active, b.refused);
   CHECK_MSG(c.refused.empty(), c.refused);
   CHECK(cn::q2_status_text(r->server).find("\\ruleset\\duel") != std::string::npos);
+}
+
+// A listed match behind a router is joined through the rendezvous by its session; one whose
+// match has ended (the rendezvous knows no such session) is given up with that said, never asked
+// forever at an address that answers nobody.
+TEST(a_q2_reach_to_a_match_no_longer_listed_says_so) {
+  gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
+  const gn::Address rv_at = gn::sim_address(9, gn::kRendezvousPort);
+  gn::Transport rv_port, client_port;
+  gn::open_sim_transport(rv_port, net, rv_at);
+  gn::Rendezvous rv;
+  gn::rendezvous_init(rv, {}, rv_port);
+  gn::open_sim_transport(client_port, net, gn::sim_address(1, 27901));
+  cn::Q2ClientConfig cc;
+  cc.native = true;
+  cc.reach_session = 0x5eed;  // a session the rendezvous never had
+  cc.rendezvous = rv_at;
+  cn::Q2ClientEnd client;
+  cn::q2_client_start(client, client_port, gn::sim_address(0, cn::kPortQ2), cc, 0);
+  CHECK(client.tunnel && client.tunnel->reach);  // the reach begins at once
+  for (int64_t now = 0; now < 15000000 && client.stage != cn::ClientStage::dropped; now += 13000) {
+    gn::sim_advance(net, now);
+    gn::rendezvous_update(rv, now);
+    cn::q2_client_tick(client, now);
+  }
+  CHECK_MSG(client.stage == cn::ClientStage::dropped, "the client still waits for the match");
+  CHECK_MSG(client.refused == "the match is no longer listed, it may have ended", client.refused);
+}
+
+// JOIN A GAME reads our own Quake II server's status reply as it reads any other's.
+TEST(the_browser_reads_our_servers_status_reply) {
+  cn::Q2NetConfig cfg;
+  auto r = rig(cfg);
+  cn::Q2ClientConfig plain;
+  cn::Q2ClientEnd& a = join(*r, plain);
+  run(*r, 80);
+  CHECK_MSG(a.stage == cn::ClientStage::active, a.refused);
+  const std::string reply = std::string("\xff\xff\xff\xffprint\n") + cn::q2_status_text(r->server);
+  gn::ServerInfo info;
+  CHECK_MSG(cn::q2_read_status(reinterpret_cast<const uint8_t*>(reply.data()), reply.size(), info),
+            reply);
+  CHECK_MSG(info.players == 1 && info.roster.size() == 1, reply);
+  CHECK_MSG(!info.map.empty() && info.max_players > 0, reply);
 }
 
 TEST(renames_past_the_limit_are_refused_and_the_rest_told) {

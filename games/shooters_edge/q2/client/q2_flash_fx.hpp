@@ -2,7 +2,7 @@
 // entity turned into the sounds it plays (the shot, then a tail such as a shotgun's pump, each
 // `DemoSound::delay` after) and the flash the look draws (a `te_monster_flash.<look>` effect at
 // the gun, which world_fx.cpp moves to the model's gun tip and lights). Read off the wire
-// (demo_q2.cpp: the protocol's messages 1 and 2) and off the listen server's events alike.
+// (q2_demo_dm2.cpp: the protocol's messages 1 and 2) and off the listen server's events alike.
 //
 // A player's flash is 18 units ahead of him and 16 to his right, turned by his angles; a
 // monster's at its gun's place by its value. The own player's flash plays its sounds only: the

@@ -1373,7 +1373,7 @@ step lands with its test and its lab. The source of any GPL program is read only
    own; played by bots with a golden digest. Labs as `se-q2-fight` and `se-q2-coop`.
 10. **Its bots** (`plugins/shooter`'s pilot and routes on the game's map; the companion,
     `shooterbots/companion.hpp`). Lab as `se-q2-bots`.
-11. **Its recordings and its network** (`client/demo_q2.cpp`, `q2/net/q2_game.hpp`,
+11. **Its recordings and its network** (`q2/client/q2_demo_dm2.cpp`, `q2/net/q2_game.hpp`,
     `q2/net/q2_client.hpp`, `q2/net/q2_net_server.hpp`): its demos played, converted (M18w) and
     sent to TV; our client joins its servers and its clients join ours, measured black-box
     against an unmodified client.
@@ -1627,7 +1627,7 @@ same way, beside the classic one and sharing its net channel:
   baselines the same way, then `precache`, answered with `begin`. Every prompt carries the
   level's count, and a wrong count starts the signon again.
 - **What a client reads** is Quake II's own recording format: each packet's payload is one
-  block, read by the recording's reader (`client/demo_q2.cpp`), so a client records as it
+  block, read by the recording's reader (`q2/client/q2_demo_dm2.cpp`), so a client records as it
   plays and its state is the demo player's.
 - **Moves** carry the newest frame the client read whole, which the server deltas the next frame
   from, and three commands each delta coded against the one before. The move's checksum uses

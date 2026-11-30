@@ -13,8 +13,8 @@
 #include <cstring>
 #include <utility>
 
-#include "shooters_edge/client/demo_mvd2.hpp"
 #include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
 #include "shooters_edge/q2/net/q2_mvd_relay.hpp"
 #include "shooters_edge/q2/net/q2_mvd_server.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"

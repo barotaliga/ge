@@ -38,7 +38,6 @@
 #include "shooterbots/party.hpp"
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_mvd2.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -52,6 +51,7 @@
 #include "shooters_edge/client/weapon_groups.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -641,6 +641,24 @@ TEST(setup_s_name_and_colours_reach_the_server_as_they_change) {
   con.execute("topcolor 99");       // clamped to the 14 colours
   cl::send_user_info(l, con, info);
   CHECK(shooters_edge::server::info_value(l.server->clients[0].userinfo, "topcolor") == "13");
+}
+
+// The hosted game stopped (`disconnect`) and another started: the lines printed so far stay, so
+// the window, reading on from where it was, sees every line the next game prints from its first.
+TEST(the_next_game_s_lines_follow_the_stopped_one_s) {
+  cl::Listen l;
+  if (!start(l)) return;
+  for (int i = 0; i < 30; i++) cl::listen_frame(l, {});
+  const size_t read = l.prints.size();  // the window has read them all
+  CHECK(read > 0);
+  cl::listen_stop(l);
+  CHECK(l.prints.size() == read && l.print_levels.size() == read);
+  if (!start(l)) return;
+  for (int i = 0; i < 30; i++) cl::listen_frame(l, {});
+  CHECK_MSG(l.prints.size() > read, std::to_string(l.prints.size()));
+  std::string next;
+  for (size_t i = read; i < l.prints.size(); i++) next += l.prints[i];
+  CHECK_MSG(next.find("entered the game") != std::string::npos, next);
 }
 
 // A slow wall frame runs several server frames: the impulse goes in the first one alone, so a

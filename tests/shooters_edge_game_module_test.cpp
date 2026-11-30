@@ -1,0 +1,36 @@
+// The game module table: a build with every game holds Quake II's row, found by its id and by a
+// map that carries brushes, and its rules made from the server's numbers.
+//
+// ge:summary Tests for the game module table: the rows, the lookups, a module's rules
+// ge:keywords game-module module-table game_module module_for_map make_rules test
+// ge:skill shooter testing
+#include <memory>
+
+#include "brush/map.hpp"
+#include "check.hpp"
+#include "shooters_edge/server/game_module.hpp"
+
+namespace sv = shooters_edge::server;
+
+TEST(a_build_of_every_game_holds_quake_ii_and_no_unknown_game) {
+  CHECK(sv::game_module("q2") != nullptr);
+  CHECK(sv::game_module("q9") == nullptr);
+  CHECK(sv::game_module("") == nullptr);
+  for (const sv::GameModule* m : sv::game_modules()) CHECK(sv::game_module(m->id) == m);
+}
+
+TEST(a_map_with_brushes_runs_on_quake_iis_rules_and_one_without_on_a_programs) {
+  sv::MapSpec hulls;
+  CHECK(sv::module_for_map(hulls) == nullptr);
+  sv::MapSpec brushes;
+  brushes.brushes = std::make_shared<const ge::brush::Map>();
+  CHECK(sv::module_for_map(brushes) == sv::game_module("q2"));
+}
+
+TEST(a_modules_rules_take_the_servers_numbers) {
+  sv::ModuleRules opt;
+  opt.max_clients = 12;
+  const sv::RulesRunner r = sv::game_module("q2")->make_rules(opt);
+  CHECK(static_cast<bool>(r));
+  CHECK(r->sv.set.maxclients == 12);
+}
