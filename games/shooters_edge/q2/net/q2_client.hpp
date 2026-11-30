@@ -45,6 +45,7 @@
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/qw_client.hpp"
+#include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/q2/net/q2_downloads.hpp"
 #include "shooters_edge/q2/net/q2_native_ents.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"

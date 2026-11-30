@@ -75,6 +75,28 @@ improvements would be wanted by every game that has it), never before, and never
 the game (`docs/porting-games.md` § The core rule). A port page says, for its system, which piece
 sits in which layer today.
 
+## Behaviour, not code
+
+Every port, whatever the source's language, age or technology (Quake III's, Doom's, Doom 3's, a
+community client's), brings the game's BEHAVIOUR here, never its code: what the game does, the
+numbers a player feels and the formats it reads, rebuilt in our structure, our names and our
+standards, and improved where the original was limited (the steps below). Nothing about the
+source's architecture carries over (AGENTS.md § C++ ONLY, AND NO INHERITED ARCHITECTURE), so the
+engine, the genre modules, Shooter's Edge and every classic game stay ONE cohesive codebase, each
+game written the way the last one was.
+
+- **A clever idea worth more than one game** (a technique, a data structure, a solution to a
+  problem every game has) found while porting is lifted UP: to the shooter's genre modules when
+  every shooter would want it, to the engine when any game would. Such a lift is its own roadmap
+  row in [`docs/goals.md`](../goals.md), built through the clean room when the layer it lands in
+  may not take the source's licence (the `clean-room` and `lift` skills): the engine and every
+  MPL-2.0 directory always.
+- **From a GPL-3.0 game into a GPL-2.0-or-later module** (an idea of Doom 3's that Quake's,
+  QuakeWorld's or Quake II's modules would use) is the same: its own roadmap row, and the clean
+  room, since GPL-2.0-or-later code may not derive from GPL-3.0 source.
+- **Inside the game's own module, at its own tier**, the source is read and our own code written
+  from it; the rest of this page says where each piece goes.
+
 ## How a game's best parts reach every game
 
 The point of porting many games into one shell is that each game's strengths become every game's,

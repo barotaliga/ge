@@ -1906,6 +1906,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   out.brink_links = sb::nav_mark_harm(graph, out.harm);
   graph.hurt_boxes = out.hurt_boxes;
   out.side_brink_links = sb::nav_mark_side_harm(graph, out.world);
+  if (set.beams) out.side_brink_links += sb::nav_mark_beams(graph, out.world);
   sb::nav_room(graph);  // the room either side a walker strays into (pilot.hpp's lane)
   out.build_ms =
       std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();

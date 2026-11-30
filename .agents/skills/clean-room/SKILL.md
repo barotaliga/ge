@@ -62,6 +62,12 @@ build beside it.
 | Running a program and measuring what it does, where its licence allows | No, but only the reader session builds or runs it (§ The walls, 4) |
 | A mod's bytecode the VM executes as data | No: it is data |
 
+Whatever the row, what crosses is BEHAVIOUR, rebuilt in our structure and names and improved
+where the original was limited, never code or its architecture (`docs/porting/README.md` §
+Behaviour, not code). A clever idea worth lifting from a source into the engine or a genre module,
+or from a GPL-3.0 game into a GPL-2.0-or-later module, is its own roadmap row (`docs/goals.md`),
+built through this skill.
+
 A licence you cannot name is not compatible until the person says it is. When a source's
 licence is unclear, stop and ask; never read first and decide later.
 

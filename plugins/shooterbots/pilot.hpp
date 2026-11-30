@@ -144,6 +144,10 @@ struct PilotSettings {
   // `liplook`: within reach of lava or slime the walk aims this long ahead at its speed (at
   // least `look`), s; 0: `look` always.
   float lip_look_s = 0;
+  // `lipwalk`: along a lip (`lip`: a walk over lava or slime, or with `brink_side` a beam over a
+  // deep fall) the forward key is this share of the run's (0: the whole run). The campaign's bots
+  // walk e1m6's zigzag beam at half the run; at the full run they cut its corners and fell off.
+  float lip_walk = 0;
   // `curvekeys`: the keys are a keyboard's (a caller's, held on `curve_keys`): the run to a gap's
   // lip rolled out as keys, forward and the side key full at once a command late, not through the
   // hands' slew of the side axis.
