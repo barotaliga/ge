@@ -123,11 +123,8 @@ constexpr Shot kShots[] = {
      200, sv::SqWeapon::super_shotgun, true},
     {"rocket-marks", "the black scorch the rocket's blast left on the floor", 160,
      sv::SqWeapon::rocket_launcher, true},
-    {"rocket-blast", "the blast's light on the floor, cut off by what stands in it", 22,
+    {"rocket-blast", "the blast's light on the floor, cut off by what stands in it", 40,
      sv::SqWeapon::rocket_launcher, true, false, false, 1},
-    {"rf30", "x", 30, sv::SqWeapon::rocket_launcher, false, false, false, 1, true},
-    {"rf45", "x", 45, sv::SqWeapon::rocket_launcher, false, false, false, 1, true},
-    {"rf60", "x", 60, sv::SqWeapon::rocket_launcher, false, false, false, 1, true},
     // The glowing marks (render/mark_fire.hpp): small flames on them while they are hot, then
     // thin smoke as they cool.
     {"hyperblaster-marks", "the bolts' small glowing marks, small flames standing on them", 85,
