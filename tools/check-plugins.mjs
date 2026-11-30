@@ -14,6 +14,12 @@
 //   - THE LICENCE LINE: a plugin or game whose directory holds a LICENSE.md naming
 //     GPL-2.0-or-later is GPL; everything else is MPL-2.0 (README § License). An MPL plugin never
 //     lists a GPL plugin, and an MPL game never includes one, so no MPL binary links GPL code.
+//   - THE LICENCE TIERS: every file's tier is its nearest LICENSE.md's (MPL-2.0 below
+//     GPL-2.0-or-later below GPL-3.0-or-later; no LICENSE.md, or one naming neither GPL, is
+//     MPL-2.0), and no file includes a file of a higher tier, so nothing GPL-2.0-or-later depends on
+//     GPL-3.0 code. A GAME MODULE is a directory games/<game>/<id>/ with a LICENSE.md of its own
+//     (one classic game's code, picked at build time: cmake/Licence.cmake), and no module
+//     includes another module's files.
 //
 // ge:summary Checks the plugin contract: names, skills, declared dependencies, no cycles
 // ge:keywords plugin plugins check depends include direction engine-plugin-game ge_add_plugin
@@ -156,6 +162,52 @@ for (const game of dirs("games")) {
     for (const root of includes(f)) {
       if (gplPlugins.has(root)) err(`${f} includes the GPL plugin "${root}/" from an MPL-2.0 game. Keep the game free of GPL code, or make games/${game} GPL with a LICENSE.md (README § License).`);
     }
+  }
+}
+
+// The licence tiers: no file includes one of a higher tier, and no game module another's files.
+const TIERS = ["MPL-2.0", "GPL-2.0-or-later", "GPL-3.0-or-later"];
+const tierCache = new Map();
+const licenceFile = (dir) => {
+  // The nearest directory at or above `dir` (repository-relative) holding a LICENSE.md, or "".
+  for (let d = dir; ; d = d.includes("/") ? d.slice(0, d.lastIndexOf("/")) : "") {
+    if (d && existsSync(join(ROOT, d, "LICENSE.md"))) return d;
+    if (!d) return "";
+  }
+};
+const tierOf = (dir) => {
+  if (tierCache.has(dir)) return tierCache.get(dir);
+  const at = licenceFile(dir);
+  let tier = 0;
+  if (at) {
+    const text = readFileSync(join(ROOT, at, "LICENSE.md"), "utf8");
+    tier = text.includes("GPL-3.0-or-later") ? 2 : text.includes("GPL-2.0-or-later") ? 1 : 0;
+  }
+  tierCache.set(dir, tier);
+  return tier;
+};
+const moduleOf = (dir) => {
+  const at = licenceFile(dir);
+  return /^games\/[^/]+\/[^/]+$/.test(at) ? at : "";
+};
+const dirOf = (f) => (f.includes("/") ? f.slice(0, f.lastIndexOf("/")) : "");
+const fullIncludes = (f) => [...readFileSync(join(ROOT, f), "utf8").matchAll(/^\s*#\s*include\s+"([^"]+\/[^"]+)"/gm)].map((m) => m[1]);
+const resolveInclude = (from, inc) => {
+  for (const base of [dirOf(from), "engine", "plugins", "games"]) {
+    const p = base ? `${base}/${inc}` : inc;
+    if (existsSync(join(ROOT, p))) return p;
+  }
+  return "";
+};
+for (const f of [...files("engine"), ...files("plugins"), ...files("games")]) {
+  if (!/\.(cpp|hpp|h)$/.test(f)) continue;
+  const myTier = tierOf(dirOf(f)), myModule = moduleOf(dirOf(f));
+  for (const inc of fullIncludes(f)) {
+    const target = resolveInclude(f, inc);
+    if (!target) continue;
+    const theirTier = tierOf(dirOf(target)), theirModule = moduleOf(dirOf(target));
+    if (theirTier > myTier) err(`${f} (${TIERS[myTier]}) includes ${target} (${TIERS[theirTier]}): a lower licence tier never depends on a higher one. Move the shared part down a tier, or move ${f} up (README § License).`);
+    if (myModule && theirModule && myModule !== theirModule) err(`${f} (game module ${myModule}) includes ${target} from the module ${theirModule}: no module includes another. Move the shared part into the game's shared code or a plugin (docs/goals/M60.md).`);
   }
 }
 

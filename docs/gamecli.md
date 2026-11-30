@@ -125,6 +125,12 @@ packets. `route <address>` runs the same refresh, then asks every forwarder it f
 and answers the lowest summed ping to the server (`engine/forward/routes.hpp`): straight, or the
 forwarders to go through, nearest first, with the chain the game's route setting takes.
 
+The rendezvous's list is read beside them when the game lists there (`ServerQuery::listing`): the
+player's `sb_rendezvous`, or `--rendezvous=<host:port>` (`engine/net/directory.hpp`). A match it
+lists is a row even when it never answers the status query, as one behind a home router does
+(`from` "rendezvous"); its `reach` (the session, and a sealed host's id and its master's tag) is
+what `join --reach` takes, and the answer's next step names the join for the first such row.
+
 ## Hosting and joining
 
 - `host --dedicated` starts the game's dedicated server detached through the engine's launcher
@@ -139,6 +145,10 @@ forwarders to go through, nearest first, with the chain the game's route setting
   window's own alike. The answer is the server's own line: the public address friends join, or
   why no router answered (`router` and `forwarded` in the JSON). The window asks once its match is
   up, which can be after the CLI's wait: `logs listen-<port>` then says it.
+- `host --listed=<rendezvous>` lists the game at that rendezvous (`sv_rendezvous`,
+  `sv_visibility listed`), for a dedicated server and the window's own alike, so players find it
+  with `servers --rendezvous` or JOIN A GAME and join it through the rendezvous, even when no port
+  is forwarded.
 - `host send <port> <line>` sends a console line to a dedicated server or a hosting window the
   CLI started, through the console file beside its record (`console-<port>.txt`, read by
   `engine/console/commands_file.hpp`: the server's `--commands`, the window's `-commands`).
@@ -152,6 +162,9 @@ forwarders to go through, nearest first, with the chain the game's route setting
 - Each is recorded in the state folder (`hosted-<port>.txt`): `host list` says which still run,
   `host stop <port>` (or `--all`) ends them. A second server on a port the CLI runs is refused.
 - `join <address>` starts the window on a server (`Spec::join_words`: `+connect <address>`).
+  `join <address> --reach=<reach>` joins a listed match through its rendezvous: Shooter's Edge's
+  words set `cl_reach` to `<reach>@<address>` (and `sb_rendezvous` when `--rendezvous` names one)
+  before the `+connect`, as JOIN A GAME does.
 - `--dry-run` says what would start and starts nothing. A password asked of a host is never
   printed back.
 

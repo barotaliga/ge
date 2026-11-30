@@ -163,6 +163,10 @@ int started(Ctx& ctx, const Hosted& h) {
     where = !router.empty() ? router
                             : "the router has not answered yet; " + std::string(ctx.spec.cli) +
                                   " logs " + h.kind + "-" + port + " says what came of it";
+  if (ctx.has("listed"))
+    where = "listed at " + ctx.flag("listed") + ": players find it with " + ctx.spec.cli +
+            " servers --rendezvous=" + ctx.flag("listed") +
+            " (or JOIN A GAME) and join it through there, even behind a home router";
   return answer(
       ctx,
       json_obj({{"kind", json_str(h.kind)},
@@ -196,6 +200,7 @@ int host_dedicated(Ctx& ctx, const HostAsk& ask) {
   sp.bots = ask.bots;
   sp.open_port = ask.open_port;
   sp.gateway = ask.gateway;
+  sp.rendezvous = ask.rendezvous;
   if (ctx.has("cfg")) {
     std::ifstream f(ctx.flag("cfg"), std::ios::binary);
     if (!f)
@@ -240,6 +245,7 @@ int cmd_host(Ctx& ctx) {
   ask.bots = int_flag(ctx, "bots", -1);
   ask.open_port = ctx.has("open-port") || ctx.has("gateway");
   ask.gateway = ctx.flag("gateway");
+  ask.rendezvous = ctx.flag("listed");
   if (ask.port <= 0 || ask.port > 65535)
     return refuse(
         ctx, 2, "--port=" + ctx.flag("port") + " is no port (1..65535)",
@@ -375,6 +381,9 @@ int cmd_join(Ctx& ctx) {
   if (ctx.spec.window[0] == '\0' || ctx.spec.join_words == nullptr)
     return refuse(ctx, 1, std::string(ctx.spec.title) + " has no window to join with",
                   std::string(ctx.spec.cli) + " help");
+  if (ctx.has("reach") && ctx.spec.query.listing == 0)
+    return refuse(ctx, 2, std::string(ctx.spec.title) + " lists no games at a rendezvous",
+                  std::string(ctx.spec.cli) + " join " + ctx.words[0]);
   if (!need_places(ctx)) return 1;
   std::vector<std::string> argv = {window_path(ctx)};
   ctx.spec.join_words(ctx, ctx.words[0], argv);

@@ -89,8 +89,8 @@ unchanged; PART: a piece exists; NONE: nothing yet.
 
 | System | The third classic game | The sector family |
 | --- | --- | --- |
-| Content | PART: zips in name order (`engine/vfs`); no content row | PART: its archive and palette read (`engine/vfs/wad.hpp`, `palette.hpp`); no content row |
-| Maps | PART: 46 read with patches; collision on patches NONE | NONE: the conversion to 3D is research (`docs/porting-sprite-games.md`) |
+| Content | PART: zips in name order (`engine/vfs`); no content row | NONE: `engine/vfs/wad.hpp` reads Quake's `WAD2`, not the family's `IWAD`/`PWAD`, and `palette.hpp` Quake's one palette, not its 14; no content row |
+| Maps | PART: 46 read with patches; collision on patches NONE | PART: the map compiler builds a brush map from source, so the converter (research, `docs/porting-sprite-games.md`) writes source only |
 | Picture | PART: the world renderer takes any family; its shaders NONE | NONE: sector light, sprites in the world |
 | Models | PART: its model family read; tags joined NONE | NONE: sprites in eight rotations |
 | Held weapons | NONE | NONE: a 2D path |

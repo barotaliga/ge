@@ -1,6 +1,7 @@
 // The game CLI's frame and its commands on Shooter's Edge's Spec: help, the catalog and the skill
 // cover every row, refusals keep the answer's shape, the browser, one server's players and the
-// remote console against a stand-in server on the loopback, hosting and joining as dry runs, a
+// remote console against a stand-in server on the loopback, a match a rendezvous on the loopback
+// lists found with its reach, hosting and joining as dry runs (listed too), a
 // started program asked after and stopped, a hosted server's record, the logs, the demos, and
 // classic enhance's content refusing a folder with no packs.
 //
@@ -20,10 +21,13 @@
 #include "check.hpp"
 #include "core/json_read.hpp"
 #include "gamecli/gamecli.hpp"
+#include "net/hosting.hpp"
+#include "net/rendezvous.hpp"
 #include "net/udp_socket.hpp"
 #include "server/process.hpp"
 #include "shooters_edge/cli/spec.hpp"
 #include "shooters_edge/client/demo_write.hpp"
+#include "shooters_edge/net/native.hpp"
 
 namespace fs = std::filesystem;
 namespace gc = ge::gamecli;
@@ -246,6 +250,94 @@ TEST(servers_players_and_rcon_on_the_loopback) {
   fs::remove_all(root);
 }
 
+namespace {
+
+// A rendezvous on the loopback and a QuakeWorld match listed there whose node answers no status
+// query (a home router's way), each updated on a thread of its own by the wall clock.
+struct ListedMatch {
+  gn::Transport rv_t, host_t;
+  gn::Rendezvous rv;
+  gn::Node n;
+  gn::Hosting h;
+  std::atomic<bool> stop{false};
+  std::thread thread;
+  bool open() {
+    std::string error;
+    if (!gn::open_udp_transport(rv_t, gn::loopback_v4(0), &error) ||
+        !gn::open_udp_transport(host_t, gn::loopback_v4(0), &error))
+      return false;
+    gn::rendezvous_init(rv, {}, rv_t);
+    gn::NodeConfig nc;
+    nc.protocol = shooters_edge::net::native_protocol();
+    nc.accept = true;
+    nc.seed = 7;
+    gn::node_init(n, nc, host_t);
+    gn::HostingConfig hc;
+    hc.protocol = shooters_edge::net::listing_protocol("qw");
+    hc.name = "behind the router";
+    hc.rendezvous = rv_t.local;
+    hc.seed = 7;
+    hc.max_players = 8;
+    gn::hosting_start(h, hc, n, nullptr, nullptr, 0);
+    thread = std::thread([this] {
+      const auto t0 = std::chrono::steady_clock::now();
+      while (!stop) {
+        const int64_t now = std::chrono::duration_cast<std::chrono::microseconds>(
+                                std::chrono::steady_clock::now() - t0)
+                                .count();
+        gn::rendezvous_update(rv, now);
+        gn::node_update(n, now);
+        gn::hosting_update(h, now);
+        gn::node_flush(n, now);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+      }
+    });
+    return true;
+  }
+  std::string address() const { return "127.0.0.1:" + std::to_string(rv_t.local.port); }
+  ~ListedMatch() {
+    stop = true;
+    if (thread.joinable()) thread.join();
+    gn::hosting_stop(h, 0);
+    gn::close_transport(host_t);
+    gn::close_transport(rv_t);
+  }
+};
+
+}  // namespace
+
+// `servers --rendezvous`: a match the rendezvous lists is shown though it never answers, with the
+// `reach` that `join --reach` takes; the join's words carry it to the window as cl_reach.
+TEST(servers_shows_a_listed_match_and_join_reaches_it) {
+  const fs::path root = fresh("ge_gamecli_listed");
+  ListedMatch m;
+  if (!m.open()) {
+    ge::test::skip("no loopback socket here");
+    return;
+  }
+  std::this_thread::sleep_for(std::chrono::milliseconds(300));  // registered and advertised
+  std::string out;
+  CHECK(run({"servers", "--lan=0", "--rendezvous=" + m.address(), "--wait=2", "--json"}, out,
+            root) == 0);
+  ge::core::FlatJson j = parse(out);
+  CHECK_MSG(j["result.servers.0.name"].text == "behind the router", out);
+  CHECK(j["result.servers.0.from"].text == "rendezvous");
+  CHECK(j.count("result.servers.0.sealed") == 1 && !j["result.servers.0.sealed"].boolean);
+  const std::string reach = j["result.servers.0.reach"].text;
+  CHECK_MSG(!reach.empty() && reach != "0", out);
+  CHECK(j["result.rendezvous"].text == m.address());
+  CHECK_MSG(j["next"].text.find("--reach=" + reach) != std::string::npos, j["next"].text);
+  const std::string address = j["result.servers.0.address"].text;
+  CHECK(run({"join", address, "--reach=" + reach, "--rendezvous=" + m.address(), "--dry-run",
+             "--json"},
+            out, root) == 0);
+  const std::string cmd = parse(out)["result.command"].text;
+  CHECK_MSG(cmd.find("+set sb_rendezvous " + m.address() + " +set cl_reach " + reach + "@" +
+                     address + " +connect " + address) != std::string::npos,
+            cmd);
+  fs::remove_all(root);
+}
+
 TEST(host_and_join_as_dry_runs) {
   const fs::path root = fresh("ge_gamecli_dry");
   std::string out;
@@ -299,6 +391,18 @@ TEST(host_open_port_asks_the_router_for_a_dedicated_server_and_the_window) {
   const std::string window = parse(out)["result.command"].text;
   CHECK_MSG(window.find("+sv_open_port 1 +sv_gateway 192.168.1.1 +map") != std::string::npos,
             window);
+  // --listed: both list the game at the rendezvous, found even behind a home router.
+  CHECK(run({"host", "--dedicated", "--listed=rv.example:3478", "--dry-run", "--json"}, out,
+            root) == 0);
+  const std::string listed = parse(out)["result.command"].text;
+  CHECK_MSG(listed.find("+set sv_rendezvous rv.example:3478 +set sv_visibility listed") !=
+                std::string::npos,
+            listed);
+  CHECK(run({"host", "--listed=rv.example:3478", "--dry-run", "--json"}, out, root) == 0);
+  const std::string own = parse(out)["result.command"].text;
+  CHECK_MSG(
+      own.find("+sv_rendezvous rv.example:3478 +sv_visibility listed +map") != std::string::npos,
+      own);
   fs::remove_all(root);
 }
 
