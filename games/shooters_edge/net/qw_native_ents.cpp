@@ -8,8 +8,10 @@
 #include "shooters_edge/net/qw_native_ents.hpp"
 
 #include <algorithm>
+#include <cstring>
 
 #include "shooters_edge/net/native.hpp"
+#include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/qw_server.hpp"
 
 namespace shooters_edge::net {
@@ -87,7 +89,7 @@ gn::Schema native_ents_schema() {
     a.angle = true;
     s.spec[kAngleX + k] = a;
   }
-  s.input_size = 1;  // an ack's carrier: the server steps nothing with it
+  s.input_size = kNativeMoveBytes;  // a move (no step: the server's loop runs it)
   return s;
 }
 
@@ -98,9 +100,9 @@ gn::ReplicateConfig native_ents_config() {
   c.max_entities = kMaxRows;
   c.send_every = 1;  // every frame, as the classic frame sends its entities
   c.tick_hz = kNativeTickHz;
-  c.redundancy = 1;
-  c.cmd_rate = 20;  // the acks: a snapshot's delta reaches back this far, not each tick
-  c.ring = 64;      // so the acked one is held under a slow link's round trip
+  c.redundancy = 3;  // a move and the two before it, as a classic packet carries them
+  c.cmd_rate = 0;    // every move as it is made
+  c.ring = 64;       // so the acked one is held under a slow link's round trip
   c.sync = false;
   c.spring = false;
   c.cubic = false;
@@ -149,18 +151,81 @@ EntityState native_row_state(const double* row) {
   return st;
 }
 
+void native_move_write(const NativeMove& m, uint8_t* out) {
+  gn::Writer w = gn::make_writer(out, kNativeMoveBytes);
+  gn::write_u8(w, m.cmd.msec);
+  gn::write_u16(w, angle16_to_wire(m.cmd.angles.x));
+  gn::write_u16(w, angle16_to_wire(m.cmd.angles.y));
+  gn::write_u16(w, angle16_to_wire(m.cmd.angles.z));
+  gn::write_u16(w, static_cast<uint16_t>(m.cmd.forward));
+  gn::write_u16(w, static_cast<uint16_t>(m.cmd.side));
+  gn::write_u16(w, static_cast<uint16_t>(m.cmd.up));
+  gn::write_u8(w, m.cmd.buttons);
+  gn::write_u8(w, m.cmd.impulse);
+  gn::write_u32(w, m.sequence);
+  gn::write_u16(w, static_cast<uint16_t>(m.acked & 0xffff));
+}
+
+NativeMove native_move_read(const uint8_t* in) {
+  gn::Reader r = gn::make_reader(in, kNativeMoveBytes);
+  NativeMove m;
+  m.cmd.msec = gn::read_u8(r);
+  m.cmd.angles.x = angle16_from_wire(gn::read_u16(r));
+  m.cmd.angles.y = angle16_from_wire(gn::read_u16(r));
+  m.cmd.angles.z = angle16_from_wire(gn::read_u16(r));
+  m.cmd.forward = static_cast<int16_t>(gn::read_u16(r));
+  m.cmd.side = static_cast<int16_t>(gn::read_u16(r));
+  m.cmd.up = static_cast<int16_t>(gn::read_u16(r));
+  m.cmd.buttons = gn::read_u8(r);
+  m.cmd.impulse = gn::read_u8(r);
+  m.sequence = gn::read_u32(r);
+  m.acked = gn::read_u16(r);
+  return m;
+}
+
 void native_ents_start(NativeEntsServer& e, gn::Node& node) {
   gn::ReplicateConfig c = native_ents_config();
   c.visible = sees;
   gn::replicate_server_init(e.rep, native_ents_schema(), c, node);
   e.id_of.assign(size_t{kMaxRows} * 2, gn::kNoEntity);
   e.seen.assign(gn::kMaxPeers, {});
+  e.taken.assign(gn::kMaxPeers, 0);
   e.on = true;
+}
+
+void native_ents_receive(NativeEntsServer& e, std::vector<NativeMoveIn>& moves) {
+  if (!e.on) return;
+  gn::replicate_server_receive(e.rep);
+  for (const gn::Event& ev : e.rep.node->events)  // a peer gone: its next client counts afresh
+    if (ev.type == gn::EventType::disconnected && ev.peer >= 0 &&
+        static_cast<size_t>(ev.peer) < e.taken.size())
+      e.taken[static_cast<size_t>(ev.peer)] = 0;
+  const auto n = static_cast<size_t>(e.rep.schema.input_size);
+  for (int peer = 0; peer < static_cast<int>(e.rep.clients.size()); peer++) {
+    gn::ReplicateClientSlot& c = e.rep.clients[static_cast<size_t>(peer)];
+    if (c.queue_seq.empty()) continue;
+    // Taken as they came: the queue emptied, the replication told they are applied.
+    for (size_t k = 0; k < c.queue_seq.size(); k++) {
+      const NativeMove m = native_move_read(&c.inputs[k * n]);
+      // A repeat the replication stood in for a long loss carries the move before it: the
+      // loop's own count of the moves lost stands in for those.
+      uint32_t& taken = e.taken[static_cast<size_t>(peer)];
+      if (taken != 0 && m.sequence <= taken) continue;
+      taken = m.sequence;
+      moves.push_back({peer, m});
+    }
+    std::memcpy(c.last, &c.inputs[c.inputs.size() - n], n);
+    c.applied = c.queue_seq.back();
+    c.next_seq = c.applied + 1;
+    c.fresh = true;
+    c.queue_seq.clear();
+    c.queue_view.clear();
+    c.inputs.clear();
+  }
 }
 
 void native_ents_frame(NativeEntsServer& e, const QwServer& s) {
   if (!e.on) return;
-  gn::replicate_server_receive(e.rep);
   const sh::Server& sv = s.game->sv;
   const int top = std::min(sv.num_edicts, static_cast<int>(e.id_of.size()));
   double row[kNativeRowFields];
@@ -210,8 +275,13 @@ void native_ents_join(NativeEntsClient& e, gn::Node& node, int server_peer) {
 void native_ents_tick(NativeEntsClient& e) {
   if (!e.on) return;
   gn::replicate_client_receive(e.rep);
-  const uint8_t ack = 0;
-  gn::replicate_client_input(e.rep, &ack);
+}
+
+void native_ents_move(NativeEntsClient& e, const NativeMove& m) {
+  if (!e.on) return;
+  uint8_t in[kNativeMoveBytes];
+  native_move_write(m, in);
+  gn::replicate_client_input(e.rep, in);
 }
 
 bool native_ents_read(const NativeEntsClient& e, std::vector<EntityState>& out) {

@@ -75,6 +75,9 @@ constexpr uint8_t updatestatfloat = 79, voice = 84, spawnstaticsound2 = 94;
 // engine/server/sheet.hpp; the ge set's `settings-sheet`, asked with `ge_sheet`).
 constexpr uint8_t ge_point = 120, ge_trail = 121, ge_aim = 122, ge_origin = 123, ge_back = 119;
 constexpr uint8_t ge_sheet = 125;
+// The newest of this client's moves the frame has run (a long: the move's sequence), sent to a
+// client whose moves come through the node (qw_native_ents.hpp), which predicts from it.
+constexpr uint8_t ge_moved = 126;
 }  // namespace svc
 
 namespace clc {

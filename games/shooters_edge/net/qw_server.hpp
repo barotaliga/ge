@@ -369,8 +369,15 @@ struct QwClient {  // NOLINT(clang-analyzer-optin.performance.Padding): fields b
   cp::LagTurn lag;
   float last_yaw = 0;
   int64_t moves_turned = 0;  // commands turned by `lag`
-  int colour_changes = 0;    // top colour changes in its window
-  int info_changes = 0;      // user info changes in its window
+  // MOVES THROUGH THE NODE (qw_native_ents.hpp): once one came, his classic moves are ignored
+  // (`native_moves`); `moved` the newest one's sequence, told back in each datagram; the two before
+  // it kept to stand in for a loss as a classic packet's do.
+  bool native_moves = false;
+  uint32_t moved = 0;
+  sh::MoveCmd moved_before[2];
+  int64_t classic_moves_ignored = 0;
+  int colour_changes = 0;  // top colour changes in its window
+  int info_changes = 0;    // user info changes in its window
 };
 
 struct ServerCounts {
@@ -411,7 +418,8 @@ struct QwServer {
   // NATIVE (`ServerConfig::native`): the tunnel the server's socket runs, `transport` its inner
   // side; our clients join through its node, the rest plainly, on the one port.
   std::unique_ptr<gn::Tunnel> tunnel;
-  NativeEntsServer native_ents;  // the carried clients' entities (qw_native_ents.hpp)
+  NativeEntsServer native_ents;         // the carried clients' entities (qw_native_ents.hpp)
+  std::vector<NativeMoveIn> native_in;  // their moves read with the tunnel's update, run next
   QwClient clients[sh::kMaxClients];
   ge::classic::ChallengeBook challenges;  // classic/protocol/challenges.hpp
   ge::core::Rng rng{1};
