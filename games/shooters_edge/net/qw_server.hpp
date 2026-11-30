@@ -418,7 +418,8 @@ struct QwServer {
   // NATIVE (`ServerConfig::native`): the tunnel the server's socket runs, `transport` its inner
   // side; our clients join through its node, the rest plainly, on the one port.
   std::unique_ptr<gn::Tunnel> tunnel;
-  NativeEntsServer native_ents;         // the carried clients' entities (qw_native_ents.hpp)
+  NativeAsks native_asks;        // our clients of another native version, for the connect's words
+  NativeEntsServer native_ents;  // the carried clients' entities (qw_native_ents.hpp)
   std::vector<NativeMoveIn> native_in;  // their moves read with the tunnel's update, run next
   QwClient clients[sh::kMaxClients];
   ge::classic::ChallengeBook challenges;  // classic/protocol/challenges.hpp

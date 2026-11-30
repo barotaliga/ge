@@ -211,7 +211,8 @@ void handle_connect(QwServer& s, const gn::Address& from, const std::string& tex
     return;
   }
   if (s.cfg.native_only && (!s.tunnel || !gn::tunnel_carried(*s.tunnel, from))) {
-    reject(s, from, kNativeRefusal);
+    const uint32_t theirs = native_ask_other(s.native_asks, from);
+    reject(s, from, theirs != 0 ? native_version_refusal(theirs) : std::string(kNativeRefusal));
     return;
   }
   const auto qport = static_cast<uint16_t>(std::atoi(pg::word(w, 2)));
@@ -439,8 +440,17 @@ void handle_oob(QwServer& s, const gn::Address& from, const uint8_t* data, size_
   } else if (cmd == "status") {  // sv_status 0 or past sv_statusrate: no answer
     if (s.cfg.status.show > 0 && gs::limit_take(s.status_tries, s.now, s.cfg.status.rate))
       send_oob_print(s, from, status_text(s, std::atoi(pg::word(w, 1))));
-  } else if (cmd == "getchallenge") {  // `getchallenge native`: our client asks for the link
-    reply_challenge(s, from, pg::word(w, 1) == std::string("native"));
+  } else if (cmd == "getchallenge") {  // `getchallenge native <n>`: our client asks for the link
+    bool ask_native = pg::word(w, 1) == std::string("native");
+    if (ask_native && s.tunnel) {  // another version's client: no node, the classic way told
+      const uint32_t theirs = native_asked_version(pg::word(w, 2));
+      native_ask_keep(s.native_asks, from, theirs == kNativeVersion ? 0 : theirs);
+      if (theirs != kNativeVersion) {
+        ask_native = false;
+        if (!s.cfg.native_only) send_oob_print(s, from, native_version_note(theirs) + "\n");
+      }
+    }
+    reply_challenge(s, from, ask_native);
   } else if (cmd == "connect") {
     handle_connect(s, from, text);
   } else if (cmd == "rcon") {

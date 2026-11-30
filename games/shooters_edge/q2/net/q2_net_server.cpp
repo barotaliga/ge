@@ -272,8 +272,11 @@ void connect(Q2NetServer& s, const gn::Address& from, const std::vector<std::str
   if (ge::server::ban_refuses(s.bans, s.cfg.ban_mode, from,
                               s.cfg.unix_time ? s.cfg.unix_time() : 0))
     return refuse(s, from, "Banned.");
-  if (s.cfg.native_only && (!s.tunnel || !gn::tunnel_carried(*s.tunnel, from)))
-    return refuse(s, from, kNativeRefusal);  // sv_protocol native
+  if (s.cfg.native_only && (!s.tunnel || !gn::tunnel_carried(*s.tunnel, from))) {  // sv_protocol
+    const uint32_t theirs = native_ask_other(s.native_asks, from);                 // native
+    return refuse(s, from,
+                  theirs != 0 ? native_version_refusal(theirs) : std::string(kNativeRefusal));
+  }
   std::string userinfo = w[4];
   // A connect from a held slot's address and port: a repeat while the slot waits for its first
   // `new` (told again it is connected), else the client starting over: the old one dropped
@@ -450,7 +453,17 @@ void read_oob(Q2NetServer& s, const gn::Address& from, const uint8_t* data, size
     });
     // Our client asked for the native link and is not on it yet: the word says the server has
     // it (a classic client never asks, so never sees the word).
-    const bool ask_native = std::find(w.begin() + 1, w.end(), "native") != w.end();
+    const auto native_word = std::find(w.begin() + 1, w.end(), "native");
+    bool ask_native = native_word != w.end();
+    if (ask_native && s.tunnel) {  // another version's client: no node, the classic way told
+      const uint32_t theirs =
+          native_asked_version(native_word + 1 != w.end() ? *(native_word + 1) : std::string());
+      native_ask_keep(s.native_asks, from, theirs == kNativeVersion ? 0 : theirs);
+      if (theirs != kNativeVersion) {
+        ask_native = false;
+        if (!s.cfg.native_only) send_oob(s, from, "print\n" + native_version_note(theirs) + "\n");
+      }
+    }
     const bool offer = ask_native && s.tunnel && !gn::tunnel_carried(*s.tunnel, from);
     std::string word = offer ? " native" : "";
     if (offer && s.cfg.join_key != nullptr)  // sealed: the host to ask for, and which master

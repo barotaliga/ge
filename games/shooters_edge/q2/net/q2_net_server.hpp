@@ -388,7 +388,8 @@ struct Q2NetServer {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   gn::Transport* transport = nullptr;  // the socket, or the native tunnel's inner side
   gn::Transport* socket = nullptr;     // the transport it was started on
   std::unique_ptr<gn::Tunnel> tunnel;  // the native link's node (cfg.native)
-  Q2NativeEntsServer native_ents;      // the entities as snapshots to the clients it carries
+  NativeAsks native_asks;          // our clients of another native version, for the connect's words
+  Q2NativeEntsServer native_ents;  // the entities as snapshots to the clients it carries
   Q2NetClient clients[sh::kMaxClients];
   Q2Mvd mvd;               // the multiview recorder (sv_mvd)
   int64_t mvd_frame = -1;  // the rules frame last recorded
