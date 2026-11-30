@@ -242,7 +242,21 @@ void run(gl::Lab& lab) {
         }
         windows.push_back({start - origin, pf::now_ns() - origin});
       }
-      report_clock(lab, clock, ge::gpu::calibrate_clock(*device), queue_ns, outside);
+      const ge::gpu::GpuClock after = ge::gpu::calibrate_clock(*device);
+      // The two clocks' rates from one calibration to the next: on an adapter whose timestamps
+      // are not nanoseconds on one steady base, the GPU's span between them differs from the CPU's.
+      if (clock.valid && after.valid) {
+        const double cpu_ms = static_cast<double>(after.last_cpu_ns - clock.last_cpu_ns) / 1e6;
+        const double gpu_ms =
+            (static_cast<double>(after.last_gpu_ns) - static_cast<double>(clock.last_gpu_ns)) / 1e6;
+        lab.metric("gpu-clock-rate", cpu_ms > 0 ? gpu_ms / cpu_ms : 0, "gpu ms a cpu ms",
+                   Det::measured);
+        lab.note("calibrations " + std::to_string(cpu_ms) + " ms apart on the CPU's clock, " +
+                 std::to_string(gpu_ms) + " ms on the GPU's (the first stamp " +
+                 std::to_string(clock.last_gpu_ns) + ", the last " +
+                 std::to_string(after.last_gpu_ns) + ")");
+      }
+      report_clock(lab, clock, after, queue_ns, outside);
       if (gpu_lane.slices.empty()) {
         lab.note(
             "the adapter has no timestamp queries: the GPU lane is empty and its waits are "

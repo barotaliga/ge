@@ -45,6 +45,8 @@ GpuClock clock_from(std::span<const ClockSample> samples) {
   // submit) can leave the lower bound above the upper: the spread is then 0, not negative.
   c.spread_ns = std::max<int64_t>(upper - lower, 0);
   c.samples = static_cast<int>(samples.size());
+  c.last_gpu_ns = samples.back().gpu_ns;
+  c.last_cpu_ns = samples.back().cpu_before_ns;
   return c;
 }
 
@@ -67,16 +69,32 @@ GpuClock calibrate_clock(Device& device, int count) {
   writes.querySet = queries;
   writes.beginningOfPassWriteIndex = 0;
   writes.endOfPassWriteIndex = 1;
+  // The pass clears one texel and keeps it: an empty pass, or one whose result is thrown away,
+  // may be dropped by the driver with its timestamps (Metal writes none for an empty compute pass).
+  wgpu::TextureDescriptor td{};
+  td.label = "clock.texel";
+  td.size = {1, 1, 1};
+  td.format = wgpu::TextureFormat::RGBA8Unorm;
+  td.usage = wgpu::TextureUsage::RenderAttachment;
+  const wgpu::Texture texel = device.device.CreateTexture(&td);
+  const wgpu::TextureView texel_view = texel.CreateView();
 
   std::vector<ClockSample> samples;
   samples.reserve(static_cast<size_t>(count));
   for (int i = 0; i < count; ++i) {
     wait_idle(device);  // an idle queue: the pass runs as soon as it is submitted
     wgpu::CommandEncoder encoder = device.device.CreateCommandEncoder();
-    wgpu::ComputePassDescriptor pd{};
+    wgpu::RenderPassColorAttachment colour{};
+    colour.view = texel_view;
+    colour.loadOp = wgpu::LoadOp::Clear;
+    colour.storeOp = wgpu::StoreOp::Store;
+    colour.clearValue = {0, 0, 0, static_cast<double>(i)};
+    wgpu::RenderPassDescriptor pd{};
     pd.label = "clock.calibration";
+    pd.colorAttachmentCount = 1;
+    pd.colorAttachments = &colour;
     pd.timestampWrites = &writes;
-    wgpu::ComputePassEncoder pass = encoder.BeginComputePass(&pd);
+    wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&pd);
     pass.End();
     encoder.ResolveQuerySet(queries, 0, 2, resolved, 0);
     encoder.CopyBufferToBuffer(resolved, 0, readback, 0, 2 * sizeof(uint64_t));
