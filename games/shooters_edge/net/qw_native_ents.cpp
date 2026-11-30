@@ -153,7 +153,7 @@ void native_ents_start(NativeEntsServer& e, gn::Node& node) {
   gn::ReplicateConfig c = native_ents_config();
   c.visible = sees;
   gn::replicate_server_init(e.rep, native_ents_schema(), c, node);
-  e.id_of.assign(kMaxRows * 2, gn::kNoEntity);
+  e.id_of.assign(size_t{kMaxRows} * 2, gn::kNoEntity);
   e.seen.assign(gn::kMaxPeers, {});
   e.on = true;
 }
@@ -220,9 +220,9 @@ bool native_ents_read(const NativeEntsClient& e, std::vector<EntityState>& out) 
   const gn::Snap& snap = e.rep.ring[e.rep.newest % e.rep.ring.size()];
   if (!snap.valid) return false;
   const gn::Schema& schema = e.rep.schema;
-  double row[kNativeRowFields];
+  double row[kNativeRowFields] = {};
   for (const gn::Row& r : snap.rows) {
-    for (int f = 0; f < schema.fields; f++) row[f] = gn::dequantize(schema.spec[f], r.q[f]);
+    for (int f = 0; f < kNativeRowFields; f++) row[f] = gn::dequantize(schema.spec[f], r.q[f]);
     out.push_back(native_row_state(row));
   }
   std::sort(out.begin(), out.end(),
