@@ -102,6 +102,7 @@ struct ClientConfig {
   std::string team;   // the user info's team ("": none)
   std::string w_switch, b_switch;  // the switch rules on a pickup ("": not sent)
   std::string gender;              // Quake II's user info `gender` ("": not sent)
+  std::string spectator_password;  // sent as the `spectator` key's value ("": 1)
   int topcolor = 0, bottomcolor = 0;
   int rate = 25000;
   int msg = 1;             // the user info's `msg`: the lowest print level wanted
