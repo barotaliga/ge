@@ -34,7 +34,8 @@ namespace shooters_edge::net {
 
 enum class ExtFamily : uint8_t { x, x2, mvd, z, ge, count };
 constexpr uint32_t kMagicX = 0x58455446, kMagicX2 = 0x32455446, kMagicMvd = 0x3144564d;
-// The challenge's word for the native link (`getchallenge native` answered: kGeNative its bits).
+// The challenge's word for the native link (`getchallenge native` answered: kGeNative its bits;
+// with kGeNativeSealed the host id u64 and the master's tag u64 follow, net/native.hpp).
 constexpr uint32_t kMagicNative = 0x4556544e;
 
 // The x family's bits.
@@ -81,7 +82,7 @@ constexpr uint32_t kZVwep = 0x80, kZSolid = 0x100, kZAll = 511;
 constexpr uint32_t kGeNamedEffects = 1, kGeAimBend = 2, kGeDownloadOrigin = 4, kGeOtherMoves = 8,
                    kGeSpeedJumpShare = 16, kGeAccountKey = 32, kGeMoveFeel = 64, kGeVoice = 128,
                    kGeEveryFrame = 256, kGeItemBack = 512, kGeHitReports = 1024, kGeSettings = 2048,
-                   kGeArsenal = 4096, kGeNative = 8192;
+                   kGeArsenal = 4096, kGeNative = 8192, kGeNativeSealed = 16384;
 
 struct ExtBit {
   ExtFamily family;

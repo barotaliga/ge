@@ -689,6 +689,8 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                      g->cfg.native_only, error))
     return nullptr;
   g->cfg.seed = c.seed;
+  g->cfg.join_key = c.join_key;  // secure joins: the host key the server's accounts give it
+  g->cfg.unix_us = c.unix_us;
   int lan_rate = 0;
   if (!endpoint_number(c, "sv_maxrate", 1000000, g->cfg.max_rate, error) ||
       !endpoint_number(c, "sv_minrate", 100000, g->cfg.min_rate, error) ||

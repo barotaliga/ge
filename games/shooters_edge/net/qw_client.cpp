@@ -956,14 +956,30 @@ void read_oob(QwClientEnd& c, const uint8_t* data, size_t size) {
     gn::Reader r = gn::make_reader(data, size);
     r.at = 5;
     c.challenge = static_cast<int32_t>(std::atol(read_string(r).c_str()));
-    bool native = false;  // the server has the native link (kMagicNative)
+    bool native = false, sealed = false;  // the server has the native link (kMagicNative)
+    uint64_t host_id = 0, tag = 0;
     while (remaining(r) >= 8) {
       const uint32_t magic = gn::read_u32(r), bits = gn::read_u32(r);
       ExtFamily f{};
       if (family_of_magic(magic, f)) c.offered[f] = bits;
-      if (magic == kMagicNative) native = (bits & kGeNative) != 0;
+      if (magic != kMagicNative) continue;
+      native = (bits & kGeNative) != 0;
+      sealed = (bits & kGeNativeSealed) != 0 && remaining(r) >= 16;
+      if (sealed) {  // the host to ask our master for a token to, and the server's master
+        host_id = gn::read_u64(r);
+        tag = gn::read_u64(r);
+      }
     }
-    if (c.cfg.native && !c.tunnel && native) {
+    if (c.cfg.native && !c.tunnel && native && sealed && !c.join.waiting) {
+      // A sealed node: the window's account asks for a token first (NativeJoin), then the node.
+      c.join = NativeJoin{};
+      c.join.waiting = true;
+      c.join.host_id = host_id;
+      c.join.tag = tag_text(tag);
+      c.join.since = c.now;
+      return;
+    }
+    if (c.cfg.native && !c.tunnel && native && !sealed) {
       // Our server: the handshake again through its node, which carries everything from now on.
       c.tunnel = std::make_unique<gn::Tunnel>();
       if (gn::tunnel_connect(*c.tunnel, *c.outer, c.server,
@@ -1219,6 +1235,28 @@ void tick_body(QwClientEnd& c, int64_t now_us) {
 
   switch (c.stage) {
     case ClientStage::challenge:
+      if (c.join.waiting) {  // a sealed offer: the token, or the classic way without one
+        if (c.join.have) {
+          c.join.waiting = false;
+          c.tunnel = std::make_unique<gn::Tunnel>();
+          if (gn::tunnel_connect(
+                  *c.tunnel, *c.outer, c.server,
+                  native_config(static_cast<uint64_t>(c.cfg.seed) * 2654435761u + 7u),
+                  static_cast<int64_t>(c.now * 1e6), &c.join.token)) {
+            c.transport = &c.tunnel->inner;
+            c.last_ask = -1;
+            return;
+          }
+          c.tunnel.reset();
+        } else if (!c.join.skip && c.now - c.join.since < kTokenWait_s) {
+          return;
+        }
+        c.join.waiting = false;
+        c.stage = ClientStage::connect;
+        c.last_ask = c.now;
+        send_connect(c);
+        return;
+      }
       if (c.last_ask < 0 || c.now - c.last_ask >= kRetry) {
         c.last_ask = c.now;
         // Asking for the native link too: a server without it reads the plain ask.

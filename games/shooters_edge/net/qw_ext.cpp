@@ -49,6 +49,8 @@ const ExtBit kExtBits[] = {
     {ExtFamily::ge, false, kGeArsenal, "arsenal"},                 // Quake II's server only
     {ExtFamily::ge, false, kGeNative,
      "native"},  // offered unless sv_protocol is classic: join through the node
+    {ExtFamily::ge, false, kGeNativeSealed,
+     "native-sealed"},  // with native on a server with accounts: a token to join with
 };
 const int kExtBitCount = static_cast<int>(sizeof kExtBits / sizeof kExtBits[0]);
 

@@ -452,8 +452,10 @@ void read_oob(Q2NetServer& s, const gn::Address& from, const uint8_t* data, size
     // it (a classic client never asks, so never sees the word).
     const bool ask_native = std::find(w.begin() + 1, w.end(), "native") != w.end();
     const bool offer = ask_native && s.tunnel && !gn::tunnel_carried(*s.tunnel, from);
-    send_oob(s, from,
-             "challenge " + std::to_string(number) + " p=34,35,36" + (offer ? " native" : ""));
+    std::string word = offer ? " native" : "";
+    if (offer && s.cfg.join_key != nullptr)  // sealed: the host to ask for, and which master
+      word += "=" + tag_text(s.cfg.join_key->host_id) + ":" + s.cfg.join_key->tag;
+    send_oob(s, from, "challenge " + std::to_string(number) + " p=34,35,36" + word);
   } else if (w[0] == "connect") {
     connect(s, from, w);
   } else if (w[0] == "info") {
@@ -1635,14 +1637,12 @@ bool q2_net_start(Q2NetServer& s, const sv::RulesRunner& rules, gn::Transport& t
     error = "the runner is not Quake II's: Quake II's net server serves only its rules";
     return false;
   }
-  if (cfg.native) {  // our clients through the node, the rest plainly, on the one socket
-    s.tunnel = std::make_unique<gn::Tunnel>();
-    if (!gn::tunnel_host(*s.tunnel, t, native_config(cfg.seed))) {
-      error = "the server's socket could not take the native protocol's node";
-      return false;
-    }
+  s.socket = &t;
+  if (cfg.native && cfg.join_key == nullptr) {  // ours through the node, the rest plainly
+    bool opened = false;
+    if (!native_host(s.tunnel, t, cfg.seed, nullptr, nullptr, 0, opened, error)) return false;
     s.transport = &s.tunnel->inner;
-  }
+  }  // sealed: opened in q2_net_frame once the host key is in
   s.count = 0x10000 + cfg.wire.server_count;
   s.force_reconnect = cfg.force_reconnect;
   s.mvd.cfg = cfg.mvd;
@@ -1661,6 +1661,14 @@ void frame_body(Q2NetServer& s, int64_t now_us);
 }  // namespace
 
 void q2_net_frame(Q2NetServer& s, int64_t now_us) {
+  if (s.cfg.native && !s.tunnel && s.cfg.join_key != nullptr) {
+    bool opened = false;
+    std::string error;
+    if (native_host(s.tunnel, *s.socket, s.cfg.seed, s.cfg.join_key, s.cfg.unix_us, now_us, opened,
+                    error) &&
+        opened)
+      s.transport = &s.tunnel->inner;
+  }
   if (s.tunnel) gn::tunnel_update(*s.tunnel, now_us);
   frame_body(s, now_us);
   if (s.tunnel) gn::tunnel_flush(*s.tunnel, now_us);

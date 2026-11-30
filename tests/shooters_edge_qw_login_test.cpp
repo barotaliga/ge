@@ -15,11 +15,13 @@
 
 #include <filesystem>
 
+#include "account/join_service.hpp"
 #include "account/service.hpp"
 #include "account/ticket.hpp"
 #include "check.hpp"
 #include "net/crypto.hpp"
 #include "net/sim_network.hpp"
+#include "net/tunnel.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/qw_client.hpp"
 #include "shooters_edge/net/qw_game.hpp"
@@ -145,8 +147,11 @@ struct OwnClient {
   se::Remote remote;
   std::vector<std::string> said;
   std::string path;
+  ga::JoinKey jk;  // a sealed server's host key (`sealed`)
 
-  bool start(bool same_master) {
+  // `sealed`: the server's native node sealed with its own master's host key, and the window
+  // asking for the native protocol.
+  bool start(bool same_master, bool sealed = false) {
     g_unix = kUnix0;
     gn::open_sim_transport(port, net, gn::sim_address(0, 27500));
     gn::open_sim_transport(ct, net, gn::sim_address(20, 27001));
@@ -188,9 +193,16 @@ struct OwnClient {
     c.login.login = 1;
     c.accounts = &own;
     c.unix_us = unix_now;
+    if (sealed) {
+      ga::service_host_key(own, ga::service_key(own), jk.host_id, jk.key);
+      jk.tag = gn::key_to_hex(ga::service_key(own)).substr(0, 16);
+      jk.ready = true;
+      c.join_key = &jk;
+    }
     std::string error;
     if (!gs::server_open(s, se::qw_game(), c, &port, nullptr, error)) return false;
     se::ClientConfig cc;
+    cc.native = sealed;
     cc.name = "nic";
     cc.files = {"skins/base.pcx"};
     se::remote_start(remote, ct, gn::sim_address(0, 27500), cc);
@@ -291,6 +303,30 @@ TEST(classic_login_our_client_with_another_masters_ticket_stays_a_guest) {
   CHECK(w.remote.end.stage == se::ClientStage::active);
   CHECK(!w.told("Logging in as"));
   CHECK(!w.told("logged in."));
+}
+
+// SECURE JOINS (M18x): on a server whose node is sealed with its master's host key, the window's
+// account buys a connect token for it and joins through the node, then logs in as before; with
+// another master's account it joins the classic way, at once.
+TEST(classic_login_our_client_joins_a_sealed_node_with_its_accounts_token) {
+  OwnClient w;
+  CHECK(w.start(true, true));
+  w.run(77 * 6);
+  CHECK(w.remote.end.stage == se::ClientStage::active);
+  CHECK_MSG(w.remote.end.tunnel != nullptr && gn::tunnel_joined(*w.remote.end.tunnel),
+            "the window did not join through the sealed node");
+  CHECK(w.remote.end.join.have);
+  CHECK(w.remote.end.tunnel->stats.plain_out == 0);
+  CHECK_MSG(w.told("Niclas logged in."), "the server did not log it in");
+}
+
+TEST(classic_login_another_masters_account_joins_a_sealed_server_classically) {
+  OwnClient w;
+  CHECK(w.start(false, true));
+  w.run(77 * 6);
+  CHECK(w.remote.end.stage == se::ClientStage::active);
+  CHECK(w.remote.end.tunnel == nullptr);
+  CHECK(w.remote.end.join.skip);
 }
 
 TEST(classic_login_on_the_window_s_own_match) {
