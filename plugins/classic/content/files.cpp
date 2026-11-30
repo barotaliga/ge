@@ -13,6 +13,7 @@
 #include <set>
 #include <system_error>
 
+#include "assets/pcx.hpp"
 #include "classic/content/fs_words.hpp"
 #include "classic/content/load_order.hpp"
 #include "classic/content/profile.hpp"
@@ -194,6 +195,24 @@ std::span<const uint8_t> find_file(const SearchPath& path, std::string_view name
 std::span<const uint8_t> game_palette(const SearchPath& path, std::vector<uint8_t>& store,
                                       const ge::classic::content::Profile& content) {
   return ge::classic::content::palette_of(content, find_file(path, content.palette, store));
+}
+
+std::vector<uint8_t> game_colormap(const SearchPath& path,
+                                   const ge::classic::content::Profile& content) {
+  constexpr size_t kRows = 64 * 256;
+  if (content.colormap.empty()) return {};
+  std::vector<uint8_t> store;
+  const std::span<const uint8_t> file = find_file(path, content.colormap, store);
+  const std::string_view name = content.colormap;
+  if (name.size() < 4 || name.substr(name.size() - 4) != ".pcx") {
+    if (file.size() < kRows) return {};
+    return {file.begin(), file.begin() + kRows};
+  }
+  ge::assets::IndexedImage image;
+  if (file.empty() || !ge::assets::decode_pcx(file, name, &image, nullptr) || image.width != 256 ||
+      image.indices.size() < kRows)
+    return {};
+  return {image.indices.begin(), image.indices.begin() + kRows};
 }
 
 std::span<const uint8_t> map_lit(const SearchPath& path, std::string_view map,

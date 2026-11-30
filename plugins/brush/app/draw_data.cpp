@@ -174,6 +174,21 @@ std::span<const uint8_t> pack_file(const Pack& pack, std::string_view name) {
   return {};
 }
 
+bool set_colormap(Scene& scene, std::span<const uint8_t> rows, std::span<const uint8_t> palette) {
+  scene.colormap = {};
+  if (rows.size() < size_t(kColormapRows) * 256 || palette.size() < 768) return false;
+  scene.colormap.width = 256;
+  scene.colormap.height = kColormapRows;
+  std::vector<uint8_t> level(size_t(256) * kColormapRows * 4);
+  for (size_t i = 0; i < size_t(256) * kColormapRows; ++i) {
+    const uint8_t idx = rows[i];
+    for (size_t c = 0; c < 3; ++c) level[i * 4 + c] = palette[size_t(idx) * 3 + c];
+    level[i * 4 + 3] = 255;
+  }
+  scene.colormap.levels.push_back(std::move(level));
+  return true;
+}
+
 double style_level(std::string_view pattern, double t) {
   if (pattern.empty()) return 1;
   const auto at = size_t(std::floor(std::max(t, 0.0) * kStyleRate)) % pattern.size();
@@ -468,6 +483,13 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
         if (!any) cover0[i].clear();
       }
     }
+    // The palette indices beside the colours, while every texture is the map's own (no picture
+    // replaced or scaled): the software look's (Scene::palette_indices).
+    const bool indexed =
+        !scaled && std::all_of(own.begin(), own.end(),
+                               [](const std::vector<uint8_t>& v) { return v.empty(); });
+    std::vector<std::vector<std::vector<uint8_t>>> index_of(
+        indexed ? placed.size() : 0, std::vector<std::vector<uint8_t>>(levels));
     for (size_t i = 0; i < placed.size(); ++i) {
       const Placed& p = placed[i];
       const bool replaced = !own[i].empty();
@@ -481,6 +503,7 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
           continue;
         }
         const bool has = i < mips.size() && mips[i].level[k];
+        if (indexed) index_of[i][k].assign(size_t(tw) * th, 0);
         for (uint32_t y = 0; y < th; ++y) {
           for (uint32_t x = 0; x < tw; ++x) {
             // A missing texture: a grey check.
@@ -491,6 +514,7 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
             t[1] = palette[idx * 3 + 1];
             t[2] = palette[idx * 3 + 2];
             t[3] = glows && idx >= 224 && idx != 255 ? 255 : idx == 0 ? 1 : 0;
+            if (indexed) index_of[i][k][size_t(y) * tw + x] = idx;
           }
         }
       }
@@ -512,6 +536,24 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
         }
       }
       s.textures.levels.push_back(std::move(level));
+    }
+    if (indexed) {
+      s.palette_indices.width = s.textures.width;
+      s.palette_indices.height = s.textures.height;
+      s.palette_indices.mips = levels;
+      for (uint32_t k = 0; k < levels; ++k) {
+        const uint32_t w = s.textures.width >> k, h = s.textures.height >> k;
+        std::vector<uint8_t> level(size_t(w) * h, 0);
+        for (size_t i = 0; i < placed.size(); ++i) {
+          const Placed& p = placed[i];
+          const uint32_t tw = std::max(p.w >> k, 1u), th = std::max(p.h >> k, 1u);
+          if (index_of[i][k].size() != size_t(tw) * th) continue;
+          for (uint32_t y = 0; y < th; ++y)
+            std::memcpy(&level[(size_t((p.y >> k) + y) * w) + (p.x >> k)],
+                        &index_of[i][k][size_t(y) * tw], tw);
+        }
+        s.palette_indices.levels.push_back(std::move(level));
+      }
     }
     // The cover in the same places: solid where a texture has none, each one's mips averaged.
     if (std::any_of(cover0.begin(), cover0.end(),

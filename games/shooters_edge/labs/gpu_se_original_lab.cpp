@@ -600,7 +600,7 @@ void run(gl::Lab& lab) {
   ge::console::Console con;
   shooters_edge::look::add_picture_cvars(con, look);
   con.execute("r_look classic");
-  con.execute(lab.arg("cvars"));
+  con.execute(lab.cvars());  // the runner's --cvars: our picture's r_ cvars
   const cl::GameAdapter& adapter = q2 != nullptr ? cl::q2_adapter() : cl::qw_adapter();
   cl::WorldDrawPtr world =
       cl::create_world_draw(*device, files, *l.map, w, h, wgpu::TextureFormat::RGBA8Unorm, look, {},
@@ -626,6 +626,9 @@ void run(gl::Lab& lab) {
              to_fixed(l.view.y, 1));
   }
   view.shift_y = 0;
+  // The light styles and the textures' frames on the game's clock, as the original's client plays
+  // them (its time is the server's), so a flickering light shows the same letter in both.
+  view.time_s = now();
   cl::draw_world(*device, *world, view, fx, nullptr, 1.0 / 30, {}, out.view);
   const ge::gpu::Image img = ge::gpu::read_now(*device, out);
   const gl::Picture mine{static_cast<int>(img.width), static_cast<int>(img.height), img.rgba};
@@ -676,8 +679,7 @@ const gl::LabSpec kSpec{
       "the folder scripts/original.sh wrote: ents.<n>.json for each time, state.json, shot.png"},
      {"tolerance", "2", "units a place may differ before the row DIFFERS"},
      {"pos", "", "x y z of the player (else the original's state.json, else the start)"},
-     {"angles", "", "pitch yaw roll of the view (else the original's state.json)"},
-     {"cvars", "", "our picture's r_ cvars, as the console takes them"}},
+     {"angles", "", "pitch yaw roll of the view (else the original's state.json)"}},
     "--times=0.1,1",
     run,
 };
