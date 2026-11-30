@@ -132,8 +132,15 @@ reads: entries `<pattern>: <meaning>` separated by `; `, a pattern a literal (`0
 meaning, the one its value takes now marked `> `; a command's `help` prints its usage (its help up
 to the first `: `), the rest of its help, and what each value does where it has values of its own
 (`Console::set_command_values`, as `r_quality`'s levels); a blank line sets the help apart, and a
-last `Related:` line names the settings and commands that go with it (`CvarSpec::related`,
-`Console::set_command_related`): a help never sends the player to another name itself.
+last `Related:` line names the settings and commands that go with it: a help never sends the player
+to another name itself. `related_names` (cfg.hpp) builds that line, at most eight names: the ones
+stored with it first (`CvarSpec::related`, `Console::set_command_related`, or `Console::set_related`
+for either, as a table registered in a loop sets them after it), then each setting or command its
+help or values name, its parent (`hud_ammo` of `hud_ammo_x`), its own sub-settings, and its family
+(the names that share its stem when the stem is more than a category's prefix). A table a game
+registers from carries the list in a field of its own (`server::GameWord::related`,
+`server::GameRule::related`, the shooter's `Setting::related`). The reference manual writes the same
+line for each entry (`ManualEntry::related`, the source's optional last field).
 `cfg_save` and a game's own save write the config pretty (`saved_pretty`, below), each setting's
 words beside it, and `format_cfg` writes the same words as a cfg's comments, and `value_fits` is what a cfg check asks of each
 line. `words_fault` names what is wrong with a cvar's words; a game's test runs it over every

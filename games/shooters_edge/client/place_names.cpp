@@ -396,7 +396,9 @@ void add_place_commands(con::Console& con, PlaceNames& p, const GameAdapter& ada
       {"locations_prune", "locations_remove"},
       {"locations_remove", "locations_add"},
       {"skygroup", "mapgroup"},
-      {"mapgroup", "skygroup maps"}};
+      {"mapgroup", "skygroup maps"},
+      {"locations_savefile", "locations_loadfile locations_add"},
+  };
   for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
 

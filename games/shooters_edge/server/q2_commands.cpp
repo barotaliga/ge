@@ -623,9 +623,14 @@ void commands_cvars(Q2Server& s) {
                .values = "N: that many seconds (10 the default)",
                .related = "floodprot"});
   // What a player reads next after each of these (the Related line in their help).
-  constexpr std::pair<const char*, const char*> kRelated[] = {{"gun_x", "gun_y gun_z gun_model"},
-                                                              {"gun_y", "gun_x gun_z gun_model"},
-                                                              {"gun_z", "gun_x gun_y gun_model"}};
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"gun_x", "gun_y gun_z gun_model"},
+      {"gun_y", "gun_x gun_z gun_model"},
+      {"gun_z", "gun_x gun_y gun_model"},
+      {"g_warmup_loadout", "sv_lobby warmup"},
+      {"map_noareas", "map"},
+      {"sv_rollspeed", "sv_rollangle"},
+  };
   for (const auto& [word, related] : kRelated)
     if (auto* cvar = s.cvars.find(word)) cvar->related = related;
 }

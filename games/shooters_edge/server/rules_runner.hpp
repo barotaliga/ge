@@ -206,8 +206,9 @@ struct ModSetting {
   const char* help = "";
   const char* values = "";
   ge::console::CvarKind kind = ge::console::CvarKind::number;
-  bool info = false;     // published in the server info
-  bool archive = false;  // kept in the config the window saves
+  bool info = false;              // published in the server info
+  bool archive = false;           // kept in the config the window saves
+  const char* related = nullptr;  // the related settings, split by spaces (null none)
 };
 
 // Those settings in the order they are registered, the move's and the loop's own at the row with

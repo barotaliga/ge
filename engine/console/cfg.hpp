@@ -108,6 +108,11 @@ std::vector<std::string> setting_answer(const Console& c, const Cvar& v, int det
 // all, never the name itself.
 std::string related_names(const Console& c, std::string_view name, std::string_view stored,
                           std::string_view help, std::string_view values, size_t most = 8);
+// The same over a table of settings alone (a game's rules outside any console); `c`, when not
+// null, adds its commands.
+std::string related_names(const Cvars& cvars, const Console* c, std::string_view name,
+                          std::string_view stored, std::string_view help, std::string_view values,
+                          size_t most = 8);
 
 // A cfg of every cvar a player may set, each commented with its help and range and set to its
 // default (`ge cfg dump`): the starting point for a config of one's own.

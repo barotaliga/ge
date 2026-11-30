@@ -54,7 +54,8 @@ struct ManualRow {
   std::vector<std::string> programs;
   std::vector<std::string> games;  // empty: in every pass of its programs
   std::string layer, type, fallback, min, max, flags, help, values;
-  std::string arg;  // a flag's argument; a function's arguments
+  std::string arg;                   // a flag's argument; a function's arguments
+  std::vector<std::string> related;  // its Related line's names, every pass's together
   std::vector<ManualOwn> own;
   std::vector<ManualSpelling> spellings;
 };

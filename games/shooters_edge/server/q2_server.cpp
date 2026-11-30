@@ -266,11 +266,12 @@ void register_cvars(Q2Server& s) {
   s.sv.set.move.speedjump = s.opt.speedjump;
   // What a player reads next after each of these (the Related line in their help).
   constexpr std::pair<const char*, const char*> kRelated[] = {
-      {"bob_pitch", "bob_roll bob_up run_pitch"},
-      {"bob_roll", "bob_pitch bob_up run_roll"},
-      {"bob_up", "bob_pitch bob_roll"},
-      {"run_pitch", "run_roll bob_pitch"},
-      {"run_roll", "run_pitch bob_roll"}};
+      {"bob_pitch", "bob_roll bob_up run_pitch"}, {"bob_roll", "bob_pitch bob_up run_roll"},
+      {"bob_up", "bob_pitch bob_roll"},           {"run_pitch", "run_roll bob_pitch"},
+      {"run_roll", "run_pitch bob_roll"},         {"sv_wear", "sv_physics"},
+      {"sv_physics", "sv_playermove sv_wear"},    {"sv_maplist", "map timelimit fraglimit"},
+      {"sv_rollspeed", "sv_rollangle"},           {"g_warmup_loadout", "sv_lobby warmup"},
+  };
   for (const auto& [word, related] : kRelated)
     if (auto* cvar = s.cvars.find(word)) cvar->related = related;
 }

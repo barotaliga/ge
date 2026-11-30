@@ -987,6 +987,10 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
                     .values = "0: the ammunition in hand alone; 1: all four (the default)"},
                    &hud.ammo_all);
   gh::add_hud_cvars(con, hud.layout);
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {{"sizeup", "sizedown viewsize"},
+                                                              {"sizedown", "sizeup viewsize"}};
+  for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
 
 void fill_hud(Hud& hud, const Status& s, const HudArt& art) {

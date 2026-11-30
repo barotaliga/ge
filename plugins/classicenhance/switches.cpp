@@ -241,7 +241,14 @@ void bind_switches(console::Cvars& cvars, Switches* values, console::Overlap ove
       {"r_explosions", "r_explosionlight r_trails"},
       {"r_flames", "r_drawflame r_flicker r_bonfires"},
       {"r_teleports", "r_warps"},
-      {"r_textures_upscale", "r_relief r_parallax r_upscaler"}};
+      {"r_textures_upscale", "r_relief r_parallax r_upscaler"},
+      {"r_clouds", "r_weather r_fog"},
+      {"r_fog", "r_clouds r_weather"},
+      {"r_trails", "r_missiles r_explosions"},
+      {"r_warps", "r_teleports r_respawns"},
+      {"r_weather", "r_clouds r_fog r_lightning r_wet r_splashes r_snowcover"},
+      {"s_acoustics", "volume"},
+  };
   for (const auto& [word, related] : kRelated)
     if (auto* cvar = cvars.find(word)) cvar->related = related;
 }

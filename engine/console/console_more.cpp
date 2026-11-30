@@ -336,6 +336,7 @@ void register_more_commands(Console& con) {
         std::string error;
         if (!write_manual(a[1], manual_of(c), error)) c.error(error, "");
       });
+  con.set_command_related("writemanual", "cmdlist cvarlist");
   con.add_command("writeconfig",
                   "writeconfig [-a] [-b] [-c] [-m] <file>: Writes the binds and saved settings to "
                   "a config of your own. -a writes the aliases too, -m every changed setting.",

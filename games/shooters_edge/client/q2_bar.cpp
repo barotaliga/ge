@@ -403,6 +403,10 @@ void add_q2_bar_commands(ge::console::Console& con, Q2Bar& bar) {
     return out;
   };
   for (const char* word : {"use", "drop", "give"}) con.set_arg_values(word, items);
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {{"dumplayout", "dumpstatusbar"},
+                                                              {"dumpstatusbar", "dumplayout"}};
+  for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
 
 void run_q2_bar(Q2Bar& bar, const server::RulesWorld& world, int slot, int64_t frame, int width,

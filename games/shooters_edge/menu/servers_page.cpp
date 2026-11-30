@@ -372,7 +372,12 @@ void ServersPage::add_cvars(ge::console::Console& con) {
       {"sb_showtimelimit", "sb_showfraglimit"},
       {"sb_status", "sb_liveupdate"},
       {"sb_colorservers", "sb_maxping"},
-      {"sb_infospersec", "sb_inforetries"}};
+      {"sb_infospersec", "sb_inforetries"},
+      {"sb_hidenotempty", "sb_hidedead sb_showplayers"},
+      {"sb_hubmasters", "sv_master sb_mastercache"},
+      {"sb_showplayers", "sb_hidenotempty sb_showping"},
+      {"sb_showproxies", "sb_findroutes"},
+  };
   for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
 

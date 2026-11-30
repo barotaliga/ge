@@ -757,7 +757,10 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
       {"cl_gibfilter", "cl_deadbodyfilter"},
       {"r_itempulse", "r_respawns"},
       {"r_waterwarp", "r_wateralpha"},
-      {"r_drawvweps", "cl_novweps"}};
+      {"r_drawvweps", "cl_novweps"},
+      {"r_powershells", "r_powerupglow"},
+      {"v_contentblend", "v_quadcshift v_suitcshift"},
+  };
   for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
 

@@ -283,6 +283,10 @@ void add_q2_session_cvars(con::Cvars& v, Q2Session& s) {
          &s.warn_fps);
   s.state = -1;
   s.fps_seen = 0;
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {{"cl_running", "cl_paused"}};
+  for (const auto& [word, related] : kRelated)
+    if (auto* cvar = v.find(word)) cvar->related = related;
 }
 
 std::string q2_map_version(std::string_view stated, std::span<const uint8_t> file, bool server) {

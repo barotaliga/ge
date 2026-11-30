@@ -752,6 +752,15 @@ void add_admin_commands(ge::console::Console& con, client::Listen& l, Remote& r)
                    : "rcon \"" + password + "\" " + line;
         if (!remote_rcon(r, to != nullptr ? to->value : "", text, error)) c.print(error);
       });
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"snap", "snapall sv_snap_maxsize"},
+      {"snapall", "snap sv_snap_maxsize"},
+      {"aimhelp", "rjump speedjump"},
+      {"rjump", "aimhelp speedjump sv_rjump"},
+      {"speedjump", "aimhelp rjump pm_speedjump"},
+      {"cl_crypt_rcon", "rcon rcon_password sv_rconcrypt"}};
+  for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
 
 }  // namespace shooters_edge::net

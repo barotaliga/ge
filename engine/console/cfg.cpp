@@ -248,9 +248,15 @@ std::string describe(const Console& c, std::string_view name) {
 
 std::string related_names(const Console& c, std::string_view name, std::string_view stored,
                           std::string_view help, std::string_view values, size_t most) {
+  return related_names(c.cvars(), &c, name, stored, help, values, most);
+}
+
+std::string related_names(const Cvars& cvars, const Console* c, std::string_view name,
+                          std::string_view stored, std::string_view help, std::string_view values,
+                          size_t most) {
   const std::string self = lower(name);
-  const auto known = [&c](const std::string& n) {
-    return c.cvars().find(n) != nullptr || c.commands().count(n) != 0;
+  const auto known = [&cvars, c](const std::string& n) {
+    return cvars.find(n) != nullptr || (c != nullptr && c->commands().count(n) != 0);
   };
   std::vector<std::string> out;
   const auto add = [&](std::string n) {
@@ -310,10 +316,11 @@ std::string related_names(const Console& c, std::string_view name, std::string_v
   const std::string stem = stem_of(self);
   const auto sibling = [&](const std::string& n) { return !stem.empty() && stem_of(n) == stem; };
   for (const auto& family : {child, std::function<bool(const std::string&)>(sibling)}) {
-    for (const Cvar* v : c.cvars().sorted())
+    for (const Cvar* v : cvars.sorted())
       if (family(v->name)) add(v->name);
-    for (const auto& [n, cmd] : c.commands())
-      if (family(n)) add(n);
+    if (c != nullptr)
+      for (const auto& [n, cmd] : c->commands())
+        if (family(n)) add(n);
   }
   std::string joined;
   for (const std::string& n : out) joined.append(joined.empty() ? "" : " ").append(n);

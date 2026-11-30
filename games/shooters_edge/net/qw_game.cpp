@@ -216,9 +216,9 @@ constexpr gs::GameRule kModRules[] = {
      "0: none; N: the sum of the bits, such as 8192 for infinite ammunition"},
     // The rocket jump helpers (server/rjump_rules.hpp): a mod's rule, live and voted per map.
     {"sv_rjump", "Whether players may use the rocket jump helper, +rjump.", nullptr,
-     "0: not allowed (the default); 1: allowed"},
+     "0: not allowed (the default); 1: allowed", true, "sv_rrjump +rjump rjump"},
     {"sv_rrjump", "Whether players may use the reverse rocket jump helper, +rrjump.", nullptr,
-     "0: not allowed (the default); 1: allowed"},
+     "0: not allowed (the default); 1: allowed", true, "sv_rjump +rrjump"},
     {"k_midair", "Whether rockets count only on a player in the air.", nullptr,
      "0: every hit counts (the default); 1: midair only, the map restarts"},
     {"k_midair_minheight", "The least height a midair hit counts at.", nullptr,
@@ -231,9 +231,9 @@ constexpr gs::GameRule kModRules[] = {
      "When spectators read the team messages of the team they follow (never a line typed by hand).",
      nullptr, "0: never; 1: during a match (the default); 2: outside a match; 3: always"},
     {"cheats", "Whether the server runs with cheats, which its info then says as *cheats ON.",
-     nullptr, "0: no cheats (the default); 1: cheats, set at start"},
+     nullptr, "0: no cheats (the default); 1: cheats, set at start", true, "sv_cheats"},
     {"sv_mapcheck", "Whether a player whose map file differs from the server's is turned away.",
-     nullptr, "0: anyone joins; 1: only the server's map (the default)"},
+     nullptr, "0: anyone joins; 1: only the server's map (the default)", true, "map"},
     {"sv_highchars", "Whether a joining player's name and info may hold coloured characters.",
      nullptr, "0: only plain letters, digits and signs are kept; 1: any (the default)"},
     {"sv_zombietime",
@@ -263,7 +263,7 @@ const std::vector<gs::GameRule>& all_rules() {
         continue;
       const auto same = [&m](const gs::GameRule& r) { return std::string_view(r.name) == m.name; };
       if (std::none_of(out.begin(), out.end(), same))
-        out.push_back({m.name, m.help, nullptr, m.values, m.info});
+        out.push_back({m.name, m.help, nullptr, m.values, m.info, m.related});
     }
     return out;
   }();

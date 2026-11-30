@@ -676,6 +676,15 @@ void add_first(con::Console& c, const GameBindings& b) {
                    .kind = con::CvarKind::text,
                    .values = "\"\": the server's own rule (the default); 1..8: up to that weapon's "
                              "number"});
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"b_switch", "w_switch"},
+      {"w_switch", "b_switch"},
+      {"topcolor", "bottomcolor color team"},
+      {"bottomcolor", "topcolor color team"},
+      {"fs_autoexec", "exec"},
+      {"+voip", "sv_voip"}};
+  for (const auto& [word, related] : kRelated) c.set_related(word, related);
 }
 
 // QUAKE II (porting/shooters-edge/cvar-meanings.md):
@@ -1335,6 +1344,13 @@ void add_q2(con::Console& c, const GameBindings& b) {
            .max = 2000,
            .values = "0..2000: units a second, the server capping it (200 the default)",
            .overlap = con::Overlap::same});
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"ch_red", "ch_green ch_blue crosshair"},
+      {"ch_green", "ch_red ch_blue crosshair"},
+      {"ch_blue", "ch_red ch_green crosshair"},
+      {"r_powershells", "r_powerupglow"}};
+  for (const auto& [word, related] : kRelated) c.set_related(word, related);
 }
 
 struct GameRows {
