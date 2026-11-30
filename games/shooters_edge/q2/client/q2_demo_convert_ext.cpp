@@ -1,5 +1,5 @@
 // AN EXTENDED QUAKE II RECORDING (protocols 3434 to 3436) REWRITTEN AS PROTOCOL 34
-// (demo_convert.hpp), block by block after Quake II reader has read it (demo_q2.cpp), so a
+// (demo_convert.hpp), block by block after Quake II reader has read it (q2_demo_dm2.cpp), so a
 // stock client that takes only protocol 34 plays a recording made on a server with the extended
 // limits. The facts are in porting/shooters-edge/demo-formats-q2.md § 1.6 and § 1.7.
 //

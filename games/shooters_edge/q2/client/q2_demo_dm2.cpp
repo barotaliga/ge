@@ -80,12 +80,12 @@ enum : uint8_t {
   kPacketEntities = 18,
   kDeltaPacketEntities = 19,
   kFrame = 20,
-  kGeVoice = 121,       // the game's own: a voice (net/voice_route.hpp)
-  kGeFeel = 122,        // the game's own: the move's feel (q2/net/q2_net_server.cpp)
-  kGeOrigin = 123,      // the game's own, only to a client that agreed it (q2_net_server.hpp)
-  kGeMoves = 124,       // the game's own too: the other players' moves
-  kGeStats = 125,       // and every player's state, in a multiview recording's view (demo_mvd2.hpp)
-  kGeShare = 126,       // and the easy jump's share (q2/net/q2_net_server.hpp)
+  kGeVoice = 121,   // the game's own: a voice (net/voice_route.hpp)
+  kGeFeel = 122,    // the game's own: the move's feel (q2/net/q2_net_server.cpp)
+  kGeOrigin = 123,  // the game's own, only to a client that agreed it (q2_net_server.hpp)
+  kGeMoves = 124,   // the game's own too: the other players' moves
+  kGeStats = 125,   // and every player's state, in a multiview recording's view (q2_demo_mvd2.hpp)
+  kGeShare = 126,   // and the easy jump's share (q2/net/q2_net_server.hpp)
   kGeAccountKey = 127,  // and the tag of its logins' key
   kGeBack = 119,        // and an item taken and when it comes back
   kGeSheet = 120,       // and a part of the settings sheet (q2/net/q2_votes.hpp)
@@ -893,7 +893,7 @@ bool temp_entity(DemoState& s, DemoMsg& m, std::string& error) {
       e.name = kind == 16 ? "te_parasite_attack" : "te_medic_cable_attack";
       break;
     case 38:
-    case 39:  // a heat beam, the player's or a monster's: entity, start, end (world_fx_q2.cpp)
+    case 39:  // a heat beam, the player's or a monster's: entity, start, end (q2_world_fx.cpp)
       e.entity = m.i16();
       line(DemoEffectKind::named_trail);
       e.name = kind == 38 ? "te_heatbeam" : "te_monster_heatbeam";
@@ -909,7 +909,7 @@ bool temp_entity(DemoState& s, DemoMsg& m, std::string& error) {
     case 33: {  // lightning: the source, what it strikes, start, end; the tesla's crackle heard on
                 // the source's weapon channel, each message anew
       e.entity = m.i16();
-      e.colour = m.i16();  // what it strikes: one bolt a pair (world_fx_q2.cpp)
+      e.colour = m.i16();  // what it strikes: one bolt a pair (q2_world_fx.cpp)
       line(DemoEffectKind::named_trail);
       e.name = "te_lightning";
       DemoSound o;

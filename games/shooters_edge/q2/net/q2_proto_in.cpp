@@ -36,7 +36,7 @@ enum : uint8_t {
   kConfigStream = 25,
   kBaselineStream = 26,
 };
-constexpr int kGameOwnFirst = 117, kGameOwnLast = 127;  // the game's own messages (demo_q2.cpp)
+constexpr int kGameOwnFirst = 117, kGameOwnLast = 127;  // the game's own messages (q2_demo_dm2.cpp)
 constexpr size_t kMostBlock = 1400;
 constexpr size_t kMostInflated = 32768;
 constexpr size_t kMostDownload = size_t(256) << 20;  // a compressed download's largest file

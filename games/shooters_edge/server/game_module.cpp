@@ -1,0 +1,23 @@
+// The game module table's lookups (game_module.hpp); the rows are game_modules.cpp's.
+//
+// ge:summary The game module table's lookups by id and by map
+// ge:keywords game-module module-table game_module module_for_map
+// ge:skill shooter
+// ge:test tests/shooters_edge_game_module_test.cpp
+#include "shooters_edge/server/game_module.hpp"
+
+namespace shooters_edge::server {
+
+const GameModule* game_module(std::string_view id) {
+  for (const GameModule* m : game_modules())
+    if (id == m->id) return m;
+  return nullptr;
+}
+
+const GameModule* module_for_map(const MapSpec& map) {
+  for (const GameModule* m : game_modules())
+    if (m->takes_map(map)) return m;
+  return nullptr;
+}
+
+}  // namespace shooters_edge::server

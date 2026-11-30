@@ -1,5 +1,5 @@
 // QUAKE II'S MISSION PACKS UNDER CLASSIC ENHANCE: what the enhanced effects draw for the packs'
-// own temporary entities, as data (world_fx_q2.cpp throws them). Every blast is a kin of the common
+// own temporary entities, as data (q2_world_fx.cpp throws them). Every blast is a kin of the common
 // one (app/weapon_fx.hpp's `BlastOf`): explosion1's big one (53) the same ball larger, the nuke's
 // (51) a white-hot ball that lights a hall, the tracker's (47) a dark ball that pulls black specks
 // in, the plain one (35) and explosion1 without particles (54) the ball alone. The hits that are

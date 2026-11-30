@@ -27,6 +27,25 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_sound)
 # shooter).
 file(GLOB SHOOTERS_EDGE_SERVER_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/server/*.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/q2/server/*.cpp)
+# The game module table's rows (server/game_module.hpp): one for each game SE_GAMES builds (every
+# game when it is not set) that has a row, `<id>/server/<id>_module.cpp`, written into
+# game_modules.cpp at configure time.
+if(DEFINED SE_GAMES)
+  set(se_module_ids ${SE_GAMES})
+else()
+  set(se_module_ids q1 q2)
+endif()
+set(SE_MODULE_EXTERNS "")
+set(SE_MODULE_ROWS "")
+foreach(id IN LISTS se_module_ids)
+  if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${id}/server/${id}_module.cpp)
+    string(APPEND SE_MODULE_EXTERNS "extern const GameModule ${id}_game_module;\n")
+    string(APPEND SE_MODULE_ROWS "&${id}_game_module, ")
+  endif()
+endforeach()
+configure_file(${CMAKE_CURRENT_SOURCE_DIR}/server/game_modules.cpp.in
+               ${CMAKE_CURRENT_BINARY_DIR}/game_modules.cpp @ONLY)
+list(APPEND SHOOTERS_EDGE_SERVER_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/game_modules.cpp)
 add_library(shooters_edge_server STATIC ${SHOOTERS_EDGE_SERVER_SOURCES})
 target_link_libraries(shooters_edge_server PUBLIC shooters_edge_sim shooters_edge_rules ge_save ge_server)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_server)
@@ -223,7 +242,7 @@ target_compile_definitions(shooters_edge_rules_campaign_package PRIVATE SE_RULES
 file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/client/*.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/q2/client/*.cpp)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
-     "/client/(main|crash_note|window_cvars|install_ask|bot_view|bot_client|world_draw|world_extras|world_fx|world_fx_book|world_fx_blood|world_fx_q2|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_models|burning|demo_video|title|map_load)\.cpp$")
+     "/client/(main|crash_note|window_cvars|install_ask|bot_view|bot_client|world_draw|world_extras|world_fx|world_fx_book|world_fx_blood|q2_world_fx|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_models|burning|demo_video|title|map_load)\.cpp$")
 add_library(shooters_edge_client STATIC ${SHOOTERS_EDGE_CLIENT_SOURCES})
 target_link_libraries(shooters_edge_client PUBLIC shooters_edge_server shooters_edge_bots shooters_edge_hud
                                                   shooters_edge_view shooters_edge_sound ge_vfs
@@ -250,7 +269,7 @@ if(TARGET ge_brush_app)
 endif()
 if(GE_GPU AND TARGET ge_brush_app)
   add_library(shooters_edge_client_gpu STATIC client/world_draw.cpp client/world_extras.cpp
-                                              client/world_fx.cpp client/world_fx_book.cpp client/world_fx_blood.cpp client/world_fx_q2.cpp
+                                              client/world_fx.cpp client/world_fx_book.cpp client/world_fx_blood.cpp q2/client/q2_world_fx.cpp
                                               client/world_fx_screen.cpp client/world_fx_shells.cpp client/world_fx_wounds.cpp client/world_fx_shot.cpp
                                               client/world_lasers.cpp
                                               client/world_models.cpp client/burning.cpp

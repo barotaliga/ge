@@ -1,7 +1,7 @@
 // q2/client/q2_model_fx.hpp: Quake II's model effects by age (an explosion's ball, its frames,
 // skins, share shown and light, smooth and stepped; a puff; a flash; the BFG's burst), each kind's
-// effects and the player's say over them, the cables' segments; and off the wire (demo_q2.cpp): a
-// splash's sparks heard, a laser's sparks in their exact colour, the grapple's cable from its
+// effects and the player's say over them, the cables' segments; and off the wire (q2_demo_dm2.cpp):
+// a splash's sparks heard, a laser's sparks in their exact colour, the grapple's cable from its
 // start plus its offset.
 //
 // ge:summary Test: Quake II's model effects by age and kind, cables, splash and laser sparks
