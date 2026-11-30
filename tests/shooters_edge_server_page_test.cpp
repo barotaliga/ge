@@ -2,7 +2,8 @@
 // page's rows and a row a subpage, the votes marked with an asterisk and a legend, the settings the
 // player cannot change dimmed; a row changed at once sends its words; a row a vote decides is
 // asked about when the focus leaves it or the page is left (YES sends the vote, NO sends nothing);
-// the page asks the window for the sheet as it opens and lets it go when the player leaves.
+// the page asks the window for the sheet as it opens and lets it go when the player leaves; an
+// owner's row is dimmed unless the player holds the remote console's password, then sent by it.
 //
 // ge:summary Test: the server settings pages, the vote question, the lines they send
 // ge:keywords test server-settings server-page vote-question serversheet asterisk
@@ -23,7 +24,7 @@ struct World {
   ge::console::Console con;
   std::vector<std::string> ran;
   World() {
-    for (const char* c : {"cmd", "serversheet"})
+    for (const char* c : {"cmd", "rcon", "serversheet"})
       con.add_command(c, "", [this, c](ge::console::Console&, const ge::console::Args& a) {
         ran.push_back(std::string(c) + (a.size() > 1 ? " " + a.rest(0) : ""));
       });
@@ -174,4 +175,31 @@ TEST(the_window_opens_a_page_of_it_directly) {
   CHECK(menu.main().top().find("speedjump:3") != nullptr);
   menu.hide();
   CHECK(w.sent("serversheet close"));
+}
+
+TEST(an_owners_row_is_changed_over_the_remote_console_by_its_password_holder) {
+  World w;
+  gs::SettingsSheet s;
+  s.whole = true;
+  s.revision = 1;
+  gs::SheetRow tl{.name = "timelimit",
+                  .words = "Time limit",
+                  .value = "10",
+                  .values = "0: no limit; 1..30: that many minutes"};
+  tl.how = gs::SheetHow::admin;
+  gs::sheet_put(s, tl);
+  Menu m = sm::build_menu();
+  m.open("server");
+  sm::ServerPage page;
+  page.event({EventKind::opened, "server", ""}, m, w.con);
+  page.fill(m, &s, {}, false, false);
+  CHECK(item(m, "server", "timelimit")->disabled);  // no password: the owner's alone
+  page.owner(true);
+  page.fill(m, &s, {}, false, false);
+  const Item* row = item(m, "server", "timelimit");
+  CHECK(row != nullptr && !row->disabled && row->text == "TIME LIMIT");  // at once: no mark
+  CHECK(m.focus("timelimit"));
+  for (const MenuEvent& e : m.input(MenuInput{.right = true})) page.event(e, m, w.con);
+  CHECK_MSG(w.sent("rcon timelimit 11"), w.ran.empty() ? "" : w.ran.back());
+  CHECK(!w.sent("cmd timelimit 11") && w.sent("serversheet changed"));
 }
