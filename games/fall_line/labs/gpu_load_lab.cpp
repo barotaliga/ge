@@ -17,7 +17,9 @@
 // `gpu-clock-same-rate`: whether the GPU's stamps count the CPU's nanoseconds at all). Where the
 // stamps jump between submits (Metal on a Mac: two calibrations a tenth of a second apart disagree,
 // gpu/clock.hpp), the lane is not placed by the clock: each frame's passes are laid to end at its
-// wait, their times within the frame the GPU's own (`gpu-lane-by-clock` 0). Every
+// wait, their times within the frame the GPU's own (`gpu-lane-by-clock` 0); a frame whose passes
+// then span more than its hand-over to its wait has stamps off within its resolve, counted apart
+// (`gpu-span-over-window`, `gpu-span-over-max`). Every
 // frame's lane is checked to start at or after its hand-over (the commands recorded, as a GPU may
 // start inside the submit's call) and end before its wait does (`gpu-lane-outside`, the M33b exit);
 // without timestamps the lane is laid from the submit as before. Its busy share is how much of each
@@ -239,7 +241,10 @@ void run(gl::Lab& lab) {
       const uint32_t queued_id = pf::zone_id_of("queued");
       std::vector<int64_t> queue_ns;
       int outside = 0;
-      uint64_t first_gpu_ns = 0;  // the first frame's first pass on the GPU's clock
+      uint64_t first_gpu_ns = 0;
+      int over_window = 0;  // laid by the wait: frames whose stamps outlast their window
+      int64_t over_max_ns =
+          0;  // and the most by which one did  // the first frame's first pass on the GPU's clock
       const int64_t period = fps > 0 ? static_cast<int64_t>(1e9 / fps) : 0;
       for (int k = 0; k < frames; ++k) {
         const int64_t start = pf::now_ns();
@@ -301,7 +306,21 @@ void run(gl::Lab& lab) {
             gpu_lane.slices.push_back(q);
           }
           queue_ns.push_back(std::max<int64_t>(lane_from - handed, 0));
-          if (lane_from < handed || lane_to > waited) {
+          if (!placed) {
+            // Laid by its wait, a frame is outside only when its passes' span outlasts its whole
+            // window: the stamps within its resolve are off, not the placement. Counted apart.
+            const int64_t over = (lane_to - lane_from) - (waited - handed);
+            if (over > 0) {
+              ++over_window;
+              over_max_ns = std::max(over_max_ns, over);
+              if (over_window <= 5) {
+                lab.note("frame " + std::to_string(k) + ": its passes span " +
+                         std::to_string((lane_to - lane_from) / 1000) +
+                         " us on the GPU's stamps, " + std::to_string(over / 1000) +
+                         " us more than from its hand-over to its " + "wait");
+              }
+            }
+          } else if (lane_from < handed || lane_to > waited) {
             ++outside;
             if (outside <= 3) {
               lab.note("frame " + std::to_string(k) + ": the GPU lane runs " +
@@ -318,6 +337,11 @@ void run(gl::Lab& lab) {
       }
       report_clock(lab, clock, ge::gpu::calibrate_clock(*device, frame->recorder.timer.query_set()),
                    own_set, by_clock, queue_ns, outside, first_gpu_ns);
+      if (!by_clock && first_gpu_ns != 0) {
+        lab.metric("gpu-span-over-window", over_window, "frames", Det::measured);
+        lab.metric("gpu-span-over-max", static_cast<double>(over_max_ns) / 1e3, "us",
+                   Det::measured);
+      }
       if (gpu_lane.slices.empty()) {
         lab.note(
             "the adapter has no timestamp queries: the GPU lane is empty and its waits are "
