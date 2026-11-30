@@ -99,6 +99,15 @@ std::vector<std::string> help_answer(const Console& c, std::string_view name);
 // it, or a meta's levels. What its name typed alone prints.
 // `detail` how much (console/words.hpp kAnswerValue..kAnswerFull); a meta's levels come with full.
 std::vector<std::string> setting_answer(const Console& c, const Cvar& v, int detail = kAnswerFull);
+// The RELATED names a setting's or command's answer lists, names split by spaces: the ones stored
+// with it (`CvarSpec::related`, `set_command_related`) first, then every setting or command its
+// help or values name (a word with a "_" or a leading "+"), then its parent (the name with its last
+// "_<word>" taken off, when that is a setting or command), its own sub-settings and commands (the
+// name, "_" and one more word), and its family (the names that share its stem, when the stem is
+// more than a category's prefix: hud_ammo_x and hud_ammo_y, adr0 and adr1), at most `most` in
+// all, never the name itself.
+std::string related_names(const Console& c, std::string_view name, std::string_view stored,
+                          std::string_view help, std::string_view values, size_t most = 8);
 
 // A cfg of every cvar a player may set, each commented with its help and range and set to its
 // default (`ge cfg dump`): the starting point for a config of one's own.

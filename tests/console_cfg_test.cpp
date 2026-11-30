@@ -263,3 +263,18 @@ TEST(an_older_saved_config_leaves_out_the_settings_no_game_has) {
   CHECK(c.problems().empty());
   CHECK(c.save_text().find("r_bloom") == std::string::npos);
 }
+
+TEST(related_names_come_from_the_stored_list_the_words_and_the_family) {
+  Console c{false};
+  for (const char* n : {"demo_map", "demo_map_scale", "demo_map_names", "hud_ammo_x", "hud_ammo_y",
+                        "cl_bob", "cl_roll", "adr0", "adr1", "fov"})
+    c.cvars().add({.name = n, .fallback = "0", .help = "A setting."});
+  // The stored list first, then the names the words name, then the sub-settings.
+  CHECK(related_names(c, "demo_map", "fov", "Draws the map; demo_map_scale sizes it.", "") ==
+        "fov demo_map_scale demo_map_names");
+  CHECK(related_names(c, "demo_map_scale", "", "", "") == "demo_map demo_map_names");
+  CHECK(related_names(c, "hud_ammo_x", "", "", "") == "hud_ammo_y");
+  CHECK(related_names(c, "adr0", "", "", "") == "adr1");
+  CHECK(related_names(c, "cl_bob", "", "", "").empty());  // "cl" is a category, not a family
+  CHECK(related_names(c, "cl_bob", "", "Like cl_roll, not fov.", "") == "cl_roll");
+}

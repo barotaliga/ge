@@ -8,6 +8,7 @@
 
 #include <cmath>
 
+#include "console/cfg.hpp"
 #include "console/words.hpp"
 
 namespace ge::console {
@@ -106,9 +107,10 @@ void add_preset_command(Console& con, const PresetTable& table, std::string_view
                 ".");
       }
       if (const auto it = k.commands().find(name); it != k.commands().end()) {
-        const std::vector<std::string> lines =
-            command_answer(name, it->second.help, it->second.values,
-                           level >= 0 ? std::to_string(level) : std::string(), it->second.related);
+        const std::vector<std::string> lines = command_answer(
+            name, it->second.help, it->second.values,
+            level >= 0 ? std::to_string(level) : std::string(),
+            related_names(k, name, it->second.related, it->second.help, it->second.values));
         for (size_t i = 1; i < lines.size(); ++i) k.print(lines[i]);  // its usage left out
       }
       return;
