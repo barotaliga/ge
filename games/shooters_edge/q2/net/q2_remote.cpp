@@ -237,6 +237,7 @@ bool q2_user_info_moved(Q2ClientConfig& q,
 
 void q2_remote_start(Remote& r, const ClientConfig& cfg) {
   r.q2 = std::make_unique<Q2ClientEnd>();
+  r.demo = client::Demo{};      // the last join's level and its end left behind
   if (!r.stuff_file.empty()) {  // the whitelist read again at each join
     std::ifstream in(r.stuff_file, std::ios::binary);
     std::ostringstream text;

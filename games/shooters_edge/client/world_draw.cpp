@@ -23,6 +23,7 @@
 #include "brush/app/bsp_draw.hpp"
 #include "brush/app/bsp_fog.hpp"
 #include "brush/app/bsp_sky.hpp"
+#include "brush/app/bsp_views.hpp"
 #include "brush/app/draw_data.hpp"
 #include "brush/app/sky_box.hpp"
 #include "brush/light_probe.hpp"
@@ -102,6 +103,9 @@ struct WorldDraw {
   // its march steps through.
   gr::Ao ao;  // the contact shade (r_ao): its passes run only while it is on
   gr::Mirror mirror;
+  // The room round the eye the reflections fall back to off the screen (r_reflections_probe):
+  // made with the map (its pipeline at load), drawn only while asked for.
+  ba::BspProbe room;
   gr::FrameHistory history;
   gr::Post post[2];
   // The classic look's grade to the palette (look.hpp's palette_grade; none: the identity), worked
@@ -650,6 +654,8 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
   } else if (step == 2) {
     GE_ZONE("load.bsp");
     ba::create_bsp(d, f.pipelines, f.bsp, f.scene, f.layout);
+    ba::create_bsp_probe(d, f.pipelines, f.room, f.layout,
+                         f.skypass);  // drawn under r_reflections_probe
     gr::create_far_land(d, f.pipelines, f.far, f.layout);
     if (read.far_kind != nullptr)
       gr::set_far_land(d, f.far, *read.far_kind, read.far_site, read.far_mesh);
@@ -999,6 +1005,17 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     prepare_extras(d, *f.extras, f.bsp, view, o, f.staged);
   }
   {
+    // The room round the eye (r_reflections_probe, under r_reflections and the modern look): its
+    // six faces drawn this frame before the map, and every reader bound to it, or to none.
+    const bool probe = f.has_map && o.mode == ba::Mode::v2 && o.reflections > 0 &&
+                       f.picture != nullptr && f.picture->reflect_probe > 0.5;
+    ba::prepare_bsp_probe(d, f.room, f.staged, probe);
+    const wgpu::TextureView* cube = ba::probe_cube(f.room);
+    if (f.has_map) ba::set_bsp_probe(d, f.bsp, cube);
+    gr::set_beam_probe(d, f.beams, cube);
+    if (f.extras) set_extras_probe(d, *f.extras, cube);
+  }
+  {
     GE_ZONE("world.effects");
     // The smoke lit as the room round it is: a puff (a particle that spreads) shines the light
     // where it was born, the blasts' and the flames' smoke the light where they are.
@@ -1169,6 +1186,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     gr::encode_particles_sim(f.particles, f.pipelines, f.rec, e);
     gr::encode_sky_tables(f.skypass, f.pipelines, f.rec, e);
     if (f.extras) encode_extras_sim(*f.extras, f.pipelines, f.rec, e);
+    if (f.has_map) ba::encode_bsp_probe(f.bsp, f.room, f.pipelines, f.rec, e);
     if (f.has_map) ba::encode_bsp(f.bsp, f.pipelines, f.rec, e, f.targets, f.frame);
     encode_models(f.models, f.pipelines, f.rec, e, f.targets, f.frame);
     if (ao) {  // over the map and its models as drawn, before the sky and what is see-through

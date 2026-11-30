@@ -279,6 +279,9 @@ struct Water {
   WaterViews views;                         // the game's (set_water_views)
   wgpu::Texture blank_colour, blank_depth;  // 1 x 1 stand-ins where a game hands in none
   wgpu::TextureView blank_colour_view, blank_depth_view;
+  // The room round the eye (render/room_probe.hpp; set_water_probe), else a 1-texel blank cube.
+  wgpu::Texture probe_blank;
+  wgpu::TextureView probe_blank_view, probe_view;
   WaterQuality quality;            // the caller's, each frame
   uint32_t width = 0, height = 0;  // the targets' (create_water_targets)
   int eye_under = -1;  // this frame's: the body the eye is under (render/underwater.hpp), or -1
@@ -307,6 +310,9 @@ void set_water_wakes(gpu::Device& device, Water& water, int index, const water::
 // The game's planar mirror and view up for one body (WaterViews; again whenever they are made
 // anew, as at a resize; a default WaterViews takes them away).
 void set_water_views(gpu::Device& device, Water& water, const WaterViews& views);
+// The room's cube (render/room_probe.hpp) the surface marches where its reflected ray's image falls
+// off the planar mirror's picture; the bodies' groups made again when it changes. nullptr: none.
+void set_water_probe(gpu::Device& device, Water& water, const wgpu::TextureView* cube);
 // The view up's matrix alone (WaterViews::up_view_proj), each frame its camera moves.
 void set_water_up_view(Water& water, const float up_view_proj[16]);
 // `prepare_water`'s eye: worked out from the bodies' boxes and levels, or the body the game says

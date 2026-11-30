@@ -236,6 +236,7 @@ enum class Slot : uint8_t {
   depth_array,    // a depth 2D-array texture (comparison sampling)
   compare,        // a comparison sampler
   texture_array,  // a filterable float 2D-array texture
+  cube,           // a filterable float cube texture
 };
 
 // `only` (a bit a binding) keeps just those bindings, each at its own number: a pass that reads

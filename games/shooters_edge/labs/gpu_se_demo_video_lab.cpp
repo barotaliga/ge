@@ -325,6 +325,9 @@ bool video(gl::Lab& lab, ge::gpu::Device* device, const cl::SearchPath& files,
                gl::Det::measured);
     lab.metric(tag + "-video.pictures", static_cast<double>(r.frames), "count", gl::Det::measured);
     lab.metric(tag + "-video.bytes", static_cast<double>(r.bytes), "count", gl::Det::measured);
+    lab.metric(tag + "-video.holes", static_cast<double>(r.holes), "count", gl::Det::measured);
+    lab.metric(tag + "-video.blood-marks", static_cast<double>(r.blood), "count",
+               gl::Det::measured);
   };
   if (!device) {
     ls::placeholders(lab, {ids[0].c_str(), ids[1].c_str(), ids[2].c_str()});
@@ -362,7 +365,8 @@ bool video(gl::Lab& lab, ge::gpu::Device* device, const cl::SearchPath& files,
            r.container + " " + r.codec + ", " + std::to_string(r.bytes) + " bytes; " +
            std::to_string(r.sounds) + " sounds, " + std::to_string(r.voice_frames) +
            " voice frames in " + std::to_string(r.voice_messages) + " messages, " +
-           std::to_string(r.voice_concealed) + " concealed");
+           std::to_string(r.voice_concealed) + " concealed; " + std::to_string(r.holes) +
+           " holes and " + std::to_string(r.blood) + " blood marks on the walls at its end");
   metrics(r);
   lab.attach(tag + ".mkv", std::move(video_bytes), gl::Det::measured);
   return true;

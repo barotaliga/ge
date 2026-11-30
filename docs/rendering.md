@@ -236,7 +236,9 @@ The order, with what each stage is for:
    Max), and `water.under` redraws the picture as seen through the water, the underside laid in where the
    eye's ray meets it first (`render/underwater.hpp`). A game that draws its world again for the
    water (a classic map's `bsp.views`: a planar mirror in the pool's plane, the view up from under
-   it; `brush/app/bsp_views.hpp`) encodes it before these and hands it in (`WaterViews`).
+   it; `brush/app/bsp_views.hpp`) encodes it before these and hands it in (`WaterViews`). A classic
+   map's room round the eye (`bsp.probe`, § The scene in a mirror) is drawn before the opaque
+   map, which reads it.
 8. **Transparent:** particles and glows, softened against the depth buffer.
 9. **Temporal resolve:** anti-aliasing and upscaling to the output size (§ Anti-aliasing).
 10. **Post:** one compute pass for exposure, bloom, the colour grade, tone mapping, dither
@@ -1936,8 +1938,27 @@ colour along its reflected ray and the share that colour counts for.
   blurred a little as it dries; only where the faces' reflections are on (`r_reflections`), since
   only then is the scene kept.
 
-Not yet: metal and slime in other games' materials (the helper is theirs to call), and a mirror for
-what the picture does not hold (a probe).
+- **The room round the eye** (`r_reflections_probe`, on only at `r_quality 10`;
+  `render/room_probe.hpp`, `render/wgsl/room_probe.wgsl`, `brush/app/bsp_views.hpp`'s
+  `BspProbe`): the screen holds only what the picture shows, so a floor looked down on mirrored
+  nothing of the wall button behind the picture's top, and the reflection vanished as the view
+  tilted (M64 B104). The map is drawn into a colour cube round the eye (`bsp.probe`), a 90 degree
+  face at a time at 128 texels a side, as a second view (no models, no mirror of its own), and each
+  face kept with the distance to what each texel shows in its alpha. Two faces a frame in turn (all
+  six the first frame on): every face from the eye of its own frame, at most two frames old, so the
+  readers take the eye as the cube's centre and need none of their own. Where the
+  screen's march misses, is hidden or fades at the picture's edge, the ray is marched on through
+  the cube (20 steps out to 30 m, a hit where the point lies at or past the distance the cube
+  keeps that way, four halvings), and the screen's share fades into the cube's: in a classic
+  map's shiny faces, in wet blood (in place of its flat sheen) and on the water where a ray's
+  image falls off the planar mirror (in place of the room's flat colour). Off, each reader binds a
+  blank cube of a texel a face and the march returns nothing, so the pictures are as before. Cost
+  (`se-blood --at=button --time=120`, e1m4, 2560x1440, M3 Max): `bsp.probe` 0.35 ms and the
+  frame's GPU span +0.20 ms at two faces a frame; all six a frame cost 0.9 ms (+0.73 ms), the
+  map's draw calls and vertices six times over rather than its 98 thousand texels.
+
+Not yet: metal and slime in other games' materials (the helper is theirs to call); the figures in
+the room's cube (the map alone is drawn into it).
 
 ## Anti-aliasing and resolution
 

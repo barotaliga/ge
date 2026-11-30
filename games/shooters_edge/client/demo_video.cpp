@@ -615,6 +615,11 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
   }
   report.seconds = static_cast<double>(report.frames) / o.fps;
   report.to_s = from + report.seconds;
+  for (const ge::detail::Decal& m : fx_state.marks.decals) {
+    if (!m.live) continue;
+    if (m.kind == ge::detail::DecalKind::bullet_hole) report.holes++;
+    if (ge::detail::is_blood(m.kind)) report.blood++;
+  }
   if (gif) {
     if (gif_frames.empty()) {
       error = "the clip from " + std::to_string(from) + " s has no pictures (the demo is " +
