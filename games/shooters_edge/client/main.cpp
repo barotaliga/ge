@@ -415,7 +415,9 @@ int run_main(int argc, char** argv) {
                 .uptime_s =
                     [first_ns] {
                       return static_cast<double>(ge::platform::now_ns() - first_ns) * 1e-9;
-                    }});  // $com_date, $com_time, $com_uptime, $random
+                    }});             // $com_date, $com_time, $com_uptime, $random
+  cl::RemixSettings remix_settings;  // bound before the configs and `+cr_enabled 1` run
+  cl::bind_remix(console.cvars(), &remix_settings);
   if (const cl::ConfigsRun ran = cl::start_configs(console, args.basedir, args.game, content_row(),
                                                    args.plus, {series, outside});
       ran.passed_over > 0)
@@ -706,8 +708,6 @@ int run_main(int argc, char** argv) {
     cl::load_world(loader, files, *listen.map, picture, listen.server->models, adapter, at,
                    listen.server->vwep);
   };
-  cl::RemixSettings remix_settings;  // opened again as cr_enabled or the played game changes
-  cl::bind_remix(console.cvars(), &remix_settings);
   loader.remix = &remix;
   // Quake II's bar over the classic status while the rules wear its weapons (remix_bar.hpp).
   // Under it: the chat lines on screen (scr_chathud) alone of the HUD, in its letters (scr_font).
