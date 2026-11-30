@@ -1,7 +1,7 @@
 ---
 title: A hosted game library's per-client calls ride Q2Raw::touch, and its fixture's statics outlive a load
 date: 2026-11-22
-scope: games/shooters_edge/server/q2_native.cpp
+scope: games/shooters_edge/q2/server/q2_native.cpp
 concepts: [game-library, getgameapiex, extended-game-interface, per-client, fixture, q2raw]
 ---
 

@@ -18,10 +18,10 @@
 #include "console/cfg_tidy.hpp"
 #include "core/num_text.hpp"
 #include "core/output.hpp"
-#include "shooters_edge/client/q2_view.hpp"
+#include "shooters_edge/q2/client/q2_view.hpp"
+#include "shooters_edge/q2/server/q2_native.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/commands.hpp"
-#include "shooters_edge/server/q2_native.hpp"
-#include "shooters_edge/server/q2_server.hpp"
 
 namespace shooters_edge::client {
 

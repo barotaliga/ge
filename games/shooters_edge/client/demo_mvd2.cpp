@@ -17,7 +17,7 @@
 
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_convert.hpp"
-#include "shooters_edge/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_combat.hpp"
 
 namespace shooters_edge::client {
 

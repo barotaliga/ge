@@ -1,11 +1,11 @@
 ---
 title: A remixed monster decides by its own game's mind, lifted as pure functions both rules call
 date: 2026-11-27
-scope: games/shooters_edge/server/q2_monster_mind.hpp, games/shooters_edge/rules/campaign_q2_kinds.cpp
+scope: games/shooters_edge/q2/server/q2_monster_mind.hpp, games/shooters_edge/rules/campaign_q2_kinds.cpp
 concepts: [remix, cr-monsters, monster-mind, lift-before-port, random-draw-order, sq-runs]
 ---
 
-Quake II's monster AI already existed for Quake II's own rules (`server/q2_monsters.cpp`), coupled
+Quake II's monster AI already existed for Quake II's own rules (`q2/server/q2_monsters.cpp`), coupled
 to `Q2Server`; the classic campaign wearing those monsters ran them on Quake's `check_attack` and
 `look_for_target`. The lift that keeps both honest: the decisions as header-only functions over
 plain facts (`q2_mind::Sighting`, `Loop`, `Attacker`) taking the caller's draw as a callable, so

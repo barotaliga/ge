@@ -1,8 +1,8 @@
 // CLASSIC REMIX'S WORN BAR: with `cr_items q2` Quake's rules wear Quake II's weapons,
 // and the HUD that shows them is Quake II's own status bar (docs/goals/M18u.md, M18u4). The
 // player's classic status (hud/status.hpp) is put into Quake II's 32 stats and its program
-// (server/q2_bar.hpp's `sq_bar_program`) is run over them as Quake II's own bar is
-// (client/q2_bar.hpp), its pictures read from the remix's files:
+// (q2/server/q2_bar.hpp's `sq_bar_program`) is run over them as Quake II's own bar is
+// (q2/client/q2_bar.hpp), its pictures read from the remix's files:
 //
 // - **Health** (stats 0, 1) and the blow just taken (15, bit 1).
 // - **Ammunition** (2, 3) by the weapon in hand, as Quake II's weapon it wears holds it: the
@@ -32,11 +32,11 @@
 #include <cstdint>
 #include <string_view>
 
-#include "shooters_edge/client/q2_bar.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/status.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q2/client/q2_bar.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 #include "ui/draw.hpp"
 

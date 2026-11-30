@@ -130,7 +130,7 @@ guest. The line the server takes, in each game:
   game, and its stock game turns an unknown word into public chat. So the seat enters as a guest
   (a spectator where `sv_login` asks it to log in), the server takes `login ...` before the game
   sees it, and while connecting the player types `cmd login ...`. Its prompt lines are at most 38
-  characters, the width its console shows (`games/shooters_edge/net/q2_login.hpp` cuts each
+  characters, the width its console shows (`games/shooters_edge/q2/net/q2_login.hpp` cuts each
   line the login tells at a space); a logged-in seat is shown by its account's name alone, and a
   guest under a registered name plays as `player`.
 
@@ -325,7 +325,7 @@ The stats are the same for every classic game (the maintainer, 2026-11-23): one 
 a player reads, and each game only finds its events. QuakeWorld (and Quake) reads them off the QC
 server every frame (`games/shooters_edge/net/qw_stats.hpp`, changing nothing there) and sends them
 as the report's columns; Quake II's rules call them as blows land, and its server reports each match the same way
-(`games/shooters_edge/server/q2_stats.hpp`), with its own eleven weapons (bl, sg, ssg, mg, cg, gl,
+(`games/shooters_edge/q2/server/q2_stats.hpp`), with its own eleven weapons (bl, sg, ssg, mg, cg, gl,
 rl, hb, rg, bfg, hg), its armours (`ja`, `ca`, `ba`) and power-ups (`quad`, `invuln`, `power`) in
 the same places. They are what a classic match's statistics keep (the facts in
 `porting/shooters-edge/match-stats.md`), plus mid-airs (the maintainer, 2026-11-13). QuakeWorld's

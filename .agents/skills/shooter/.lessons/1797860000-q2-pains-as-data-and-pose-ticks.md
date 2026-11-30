@@ -1,7 +1,7 @@
 ---
 title: Quake II monsters' pains and deaths are data; a pose changes only on a rules frame
 date: 2026-11-20
-scope: games/shooters_edge/server/q2_monster_pain.cpp
+scope: games/shooters_edge/q2/server/q2_monster_pain.cpp
 concepts: [pain, death, pain-animation, nightmare, pose, monster-test, test-hall, light-probe]
 ---
 

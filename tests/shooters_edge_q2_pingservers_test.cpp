@@ -1,9 +1,9 @@
-// pingservers (games/shooters_edge/net/q2_pingservers.hpp) on the simulated network.
+// pingservers (games/shooters_edge/q2/net/q2_pingservers.hpp) on the simulated network.
 //
 // ge:summary Tests pingservers: the address book asked, each answer printed once, the empty skipped
 // ge:keywords pingservers test
 // ge:skill net testing
-#include "shooters_edge/net/q2_pingservers.hpp"
+#include "shooters_edge/q2/net/q2_pingservers.hpp"
 
 #include <cstring>
 #include <string>

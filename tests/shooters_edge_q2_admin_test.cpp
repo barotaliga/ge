@@ -1,4 +1,4 @@
-// games/shooters_edge/net/q2_admin.hpp: Quake II server's administrator words over its remote
+// games/shooters_edge/q2/net/q2_admin.hpp: Quake II server's administrator words over its remote
 // console. No password and a wrong one are refused alike; `status` lists the clients; a rules
 // line runs on the rules' console; `kick` and `dumpuser` take a slot or a name and answer a bad
 // one in the server's words; `addip` drops a client it comes to refuse and refuses its next
@@ -30,11 +30,11 @@
 #include "net/packet.hpp"
 #include "net/sim_network.hpp"
 #include "server/bans.hpp"
-#include "shooters_edge/net/q2_admin.hpp"
-#include "shooters_edge/net/q2_client.hpp"
-#include "shooters_edge/net/q2_game.hpp"
-#include "shooters_edge/net/q2_net.hpp"
-#include "shooters_edge/net/q2_net_server.hpp"
+#include "shooters_edge/q2/net/q2_admin.hpp"
+#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_game.hpp"
+#include "shooters_edge/q2/net/q2_net.hpp"
+#include "shooters_edge/q2/net/q2_net_server.hpp"
 
 namespace {
 

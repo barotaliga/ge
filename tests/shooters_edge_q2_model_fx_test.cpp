@@ -1,5 +1,5 @@
-// client/q2_model_fx.hpp: Quake II's model effects by age (an explosion's ball, its frames, skins,
-// share shown and light, smooth and stepped; a puff; a flash; the BFG's burst), each kind's
+// q2/client/q2_model_fx.hpp: Quake II's model effects by age (an explosion's ball, its frames,
+// skins, share shown and light, smooth and stepped; a puff; a flash; the BFG's burst), each kind's
 // effects and the player's say over them, the cables' segments; and off the wire (demo_q2.cpp): a
 // splash's sparks heard, a laser's sparks in their exact colour, the grapple's cable from its
 // start plus its offset.
@@ -9,7 +9,7 @@
 // ge:keywords blaster-flare cable segment chain chain_share splash laser-sparks grapple
 // ge:keywords cl_smooth_explosions
 // ge:skill shooter render testing
-#include "shooters_edge/client/q2_model_fx.hpp"
+#include "shooters_edge/q2/client/q2_model_fx.hpp"
 
 #include <cmath>
 #include <cstdint>
@@ -20,8 +20,8 @@
 #include "shooters_edge/app/weapon_fx.hpp"
 #include "shooters_edge/client/chain.hpp"
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/q2_enhance_fx.hpp"
-#include "shooters_edge/client/q2_temp_fx.hpp"
+#include "shooters_edge/q2/client/q2_enhance_fx.hpp"
+#include "shooters_edge/q2/client/q2_temp_fx.hpp"
 
 namespace cl = shooters_edge::client;
 

@@ -483,7 +483,7 @@ coding 12%, so three copies coded cost about a third of one plain.
 ## Quake II's hops
 
 Quake II has no forwarder or proxy protocol of its own, so nothing about the hops goes in its
-connect: our Quake II client (`games/shooters_edge/net/q2_client.hpp`, `via` in its config) dials
+connect: our Quake II client (`games/shooters_edge/q2/net/q2_client.hpp`, `via` in its config) dials
 the forward route with `engine/forward`'s dial before it asks for a challenge, then runs the
 Quake II's handshake end to end to the first hop as if it were the server. The proxies need nothing
 from the client at all: the near proxy is the server's address to it, so a stock Quake II client
@@ -517,7 +517,7 @@ to our `sesv +set fs_basegame q2` and to an unmodified server alike:
 
 Quake II has no stream port and no TV of its own, and an unmodified client of Quake II knows
 only how to join a server. So our TV for it is a server to its viewers
-(`games/shooters_edge/net/q2_tv_relay.hpp`):
+(`games/shooters_edge/q2/net/q2_tv_relay.hpp`):
 
 ```
 watcher (34) -> broadcast (replay v2) -> TV node (delay) -> Quake II face (34) -> viewers
@@ -527,9 +527,9 @@ watcher (34) -> broadcast (replay v2) -> TV node (delay) -> Quake II face (34) -
   on an unmodified server alike. It is a camera: it flies after one player at a time, from behind
   and above, for 20 s each. Every 2 s it acknowledges no frame for 150 ms, so the server sends its
   next frame whole.
-- **The broadcast and the node** are the same as for any recording (`client/q2_tv.hpp`,
+- **The broadcast and the node** are the same as for any recording (`q2/client/q2_tv.hpp`,
   `engine/tv`). The node holds the match back by the delay.
-- **The face** (`net/q2_tv_face.hpp`) answers a viewer's challenge and connect as a server
+- **The face** (`q2/net/q2_tv_face.hpp`) answers a viewer's challenge and connect as a server
   would. It keeps the server data, every configstring as it stands, the baselines, and the blocks
   since the newest whole frame. Each viewer gets:
   - the signon, about 1 KB at a time. Each unit ends with a prompt the client echoes, since a
@@ -561,7 +561,7 @@ delay.
 ### A recording as the source
 
 `setv +set fs_basegame q2 --demo=<file.dm2> --port=27911` serves a recording to viewers in place
-of a live server (`net/q2_tv_demo.hpp`). It feeds the recording's blocks to the same face at
+of a live server (`q2/net/q2_tv_demo.hpp`). It feeds the recording's blocks to the same face at
 the game's pace: a block that holds a frame is 100 ms. At the end the recording starts again. Each
 time round, the server data's count goes up by one, and the face tells every viewer the level
 changed (`changing`, then `reconnect`, as a server does). A client keeps its loading picture up
@@ -723,7 +723,7 @@ transport's facts sign on, read every frame with the game's own reader, take the
 
 Quake II's client recording (a `.dm2`: blocks of a 32-bit length and one server packet's messages,
 ended by a length of -1) goes on the replay file through Shooter's Edge's face
-(`games/shooters_edge/client/q2_demo.hpp`, M57f), on a `q2` track of field-coded chunks, ten
+(`games/shooters_edge/q2/client/q2_demo.hpp`, M57f), on a `q2` track of field-coded chunks, ten
 blocks (a second of its 10 Hz frames) a chunk and a keyframe every 30. Every message is walked and
 every field coded as the residual from its prediction: origins from the line through their last two,
 angles, frames and stats from their last, the entity number from the one before it in the list, the
@@ -737,7 +737,7 @@ made-up one of a minute packs to 39% of zstd. The format's facts are in the work
 (`porting/shooters-edge/q2-demo.md`).
 
 Quake II's TV is built here on the native format, since Quake II has no broadcaster of its own
-(`games/shooters_edge/client/q2_tv.hpp`): a broadcast takes the recording's blocks as they are
+(`games/shooters_edge/q2/client/q2_tv.hpp`): a broadcast takes the recording's blocks as they are
 played and writes the replay file as it goes, the same bytes `pack_demo` writes for the finished
 recording (it is built on the broadcast). A TV node takes it as any game's stream. Quake II's
 frames are deltas against the frames before them and its level starts once, so a broadcast
@@ -746,7 +746,7 @@ bytes a second that is small. The `se-q2-tv` lab plays the demo pack's recording
 through a node with a 2 s delay: it is broadcast at 617 bytes a second against the recording's
 2164, and a viewer who joins at 30 s gets the whole recording back byte for byte, as the first does.
 
-Games played on Quake II's rules record in the same form (`games/shooters_edge/server/q2_wire.hpp`):
+Games played on Quake II's rules record in the same form (`games/shooters_edge/q2/server/q2_wire.hpp`):
 the server side writes protocol 34's messages from the runner's rows for one viewpoint (the signon
 as the game's recorder writes it, then a frame each 100 ms whose player state and entity list are
 deltas against the frame before), and `record <name>` in the window keeps each level as a `.ged` in `<name>.geds`.

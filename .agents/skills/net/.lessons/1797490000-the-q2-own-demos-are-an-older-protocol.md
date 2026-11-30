@@ -1,7 +1,7 @@
 ---
 title: Quake II's own demos are an older protocol; record one to test the TV
 date: 2026-11-13
-scope: games/shooters_edge/net/q2_tv_demo.cpp
+scope: games/shooters_edge/q2/net/q2_tv_demo.cpp
 concepts: [q2-tv, demo, dm2, protocol-34, black-box]
 ---
 

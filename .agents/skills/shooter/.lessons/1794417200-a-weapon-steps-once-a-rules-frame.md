@@ -1,7 +1,7 @@
 ---
 title: Quake II's weapon steps once a rules frame, by the first command that presses attack
 date: 2026-11-11
-scope: games/shooters_edge/server/q2_server.cpp, games/shooters_edge/server/q2_fight.cpp, games/shooters_edge/server/q2_combat.cpp
+scope: games/shooters_edge/q2/server/q2_server.cpp, games/shooters_edge/q2/server/q2_fight.cpp, games/shooters_edge/q2/server/q2_combat.cpp
 concepts: [q2, weapon-frames, hand-step, stepped, period, armour-save, float-rounding]
 ---
 

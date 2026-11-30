@@ -1,5 +1,5 @@
-// Quake II's net server (net/q2_net_server.hpp) to clients of its later protocols: a raw client of
-// protocol 36 on the newer channel and one of 35 on the old channel join over the simulated
+// Quake II's net server (q2/net/q2_net_server.hpp) to clients of its later protocols: a raw client
+// of protocol 36 on the newer channel and one of 35 on the old channel join over the simulated
 // network: the challenge lists every protocol, the connect is answered with the channel kind, the
 // signon comes whole (streams or batches, compressed), the frames come in the later form, the
 // batched or compact moves walk the player, and the client settings leave out what they ask.
@@ -23,10 +23,10 @@
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "server/settingban.hpp"
-#include "shooters_edge/net/q2_net.hpp"
-#include "shooters_edge/net/q2_net_ext.hpp"
-#include "shooters_edge/net/q2_net_server.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/net/q2_net.hpp"
+#include "shooters_edge/q2/net/q2_net_ext.hpp"
+#include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

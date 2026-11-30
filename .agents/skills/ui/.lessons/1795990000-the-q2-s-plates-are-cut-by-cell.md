@@ -1,7 +1,7 @@
 ---
 title: Quake II's menu plates are monospaced cells; build a missing word as a plate of whole-height cells
 date: 2026-11-13
-scope: games/shooters_edge/menu/classic_view.cpp, games/shooters_edge/client/q2_adapter.cpp, games/shooters_edge/labs/gpu_se_attract_lab.cpp
+scope: games/shooters_edge/menu/classic_view.cpp, games/shooters_edge/q2/client/q2_adapter.cpp, games/shooters_edge/labs/gpu_se_attract_lab.cpp
 concepts: [carved-letters, plates, q2-menu, strip-print, se-attract, demo-none]
 ---
 

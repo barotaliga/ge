@@ -129,7 +129,6 @@
 #include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/client/place_seen.hpp"
 #include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/q2_bar.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/remix_bar.hpp"
 #include "shooters_edge/client/remix_pictures.hpp"
@@ -161,9 +160,10 @@
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/net/window_words.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q2/client/q2_bar.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/commands.hpp"
 #include "shooters_edge/server/mod_match.hpp"
-#include "shooters_edge/server/q2_server.hpp"
 #include "shooters_edge/server/words.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "ui/console.hpp"
@@ -370,7 +370,7 @@ int run_main(int argc, char** argv) {
   // The loaded game's own settings in its layer (client/cvar_layers.hpp), meaning a shared name.
   cl::GameCvarValues game_cvars;
   cl::SearchPath files;
-  cl::Q2Screen& q2_screen = game_cvars.screen;  // Quake II's view and 2D (client/q2_view.hpp)
+  cl::Q2Screen& q2_screen = game_cvars.screen;  // Quake II's view and 2D (q2/client/q2_view.hpp)
   cl::ScreenGraph screen_graph;  // scr_timegraph in every other game (client/screen_2d.hpp)
   cl::UnderEar under_ear;        // the muffle under water (s_underwater, client/room_ear.hpp)
   cl::add_under_cvars(console, under_ear);

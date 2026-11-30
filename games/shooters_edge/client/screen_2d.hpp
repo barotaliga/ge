@@ -6,7 +6,7 @@
 // though nothing feeds it). Registered once in the classic layer (client/cvar_layers.cpp), so a
 // value set in one game holds in the next; Quake's `r_timegraph` is a synonym of `scr_timegraph`,
 // QuakeWorld's `r_drawhud` of `scr_draw2d` with its values mapped (0 to 0, 1 to 2). Quake II's bar
-// (client/q2_bar.cpp) and every other game's HUD (`draw_hud_2d`) honour the same switch.
+// (q2/client/q2_bar.cpp) and every other game's HUD (`draw_hud_2d`) honour the same switch.
 //
 // ge:summary The 2D switch and the frame-time graph every classic game shares, their cvars and draw
 // ge:keywords scr_draw2d r_drawhud scr_timegraph r_timegraph scr_debuggraph

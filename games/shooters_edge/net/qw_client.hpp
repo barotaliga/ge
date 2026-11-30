@@ -64,9 +64,9 @@
 #include "shooters_edge/net/client_stage.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/net/q2_downloads.hpp"
 #include "shooters_edge/net/qw_native_ents.hpp"
 #include "shooters_edge/net/qw_svc.hpp"
+#include "shooters_edge/q2/net/q2_downloads.hpp"
 #include "vfs/partial.hpp"
 
 namespace shooters_edge::net {

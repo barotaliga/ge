@@ -1,4 +1,4 @@
-// Tests: Ground Zero's map things (games/shooters_edge/server/q2_gz_things.cpp) in a hall built
+// Tests: Ground Zero's map things (games/shooters_edge/q2/server/q2_gz_things.cpp) in a hall built
 // here: a steam jet's puff and its lasting form, the reactor core shown and hidden by uses, the
 // black light and the orb turning and gone in deathmatch, the player killer, and the disguise a
 // trigger gives, a shot betrays and the pack's command gives.
@@ -15,10 +15,10 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/server/q2_gz.hpp"
-#include "shooters_edge/server/q2_map.hpp"
-#include "shooters_edge/server/q2_monsters.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_gz.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_monsters.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

@@ -41,7 +41,7 @@ asset. The player's own pack is read by `plugins/classicenhance`, into their cac
   (`Model::skin_paths`, `skin_width`/`skin_height`) and its sprite a picture a frame
   (`SpriteFrame::picture`); the reader leaves `skins` and the frames' `indices` empty and the
   game's adapter reads the pictures (Shooter's Edge's `client/adapter_parts.cpp` `open_model`, a
-  player's default skin in `client/q2_adapter.cpp`). Its seam is a second texture coordinate:
+  player's default skin in `q2/client/q2_adapter.cpp`). Its seam is a second texture coordinate:
   a view vertex is a (file vertex, coordinate) pair. Its frames have no groups or intervals.
 
 ## Testing

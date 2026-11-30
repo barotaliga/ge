@@ -1,4 +1,4 @@
-// Quake II's monsters' mind (server/q2_monster_mind.hpp): the decisions Quake II's rules and the
+// Quake II's monsters' mind (q2/server/q2_monster_mind.hpp): the decisions Quake II's rules and the
 // classic campaign wearing Quake II's monsters both take. Each rule is held on its own here; the
 // monsters at work are held by shooters_edge_q2_monsters_test.cpp and the campaign's by
 // shooters_edge_campaign_rules_test.cpp.
@@ -11,8 +11,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/server/q2_monster_kinds.hpp"
-#include "shooters_edge/server/q2_monster_mind.hpp"
+#include "shooters_edge/q2/server/q2_monster_kinds.hpp"
+#include "shooters_edge/q2/server/q2_monster_mind.hpp"
 
 namespace {
 

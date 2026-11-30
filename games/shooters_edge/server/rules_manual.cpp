@@ -9,7 +9,7 @@
 #include <memory>
 #include <string>
 
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::server {

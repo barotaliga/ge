@@ -53,10 +53,10 @@
 #include "shooters_edge/app/weapon_fx.hpp"
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/picture_files.hpp"
-#include "shooters_edge/client/q2_view.hpp"
 #include "shooters_edge/client/room_ear.hpp"
 #include "shooters_edge/client/world_extras.hpp"
-#include "shooters_edge/server/q2_wire.hpp"
+#include "shooters_edge/q2/client/q2_view.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 #include "viewmodel/light.hpp"
 
 namespace shooters_edge::client {

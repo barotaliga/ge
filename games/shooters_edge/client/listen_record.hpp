@@ -2,7 +2,8 @@
 // (listen.hpp) as a demo series, `<game folder>/<name>.geds` (engine/replay/series.hpp): each level
 // recorded as a multiview recording while it plays (Quake II's maps: its own recording from the
 // player's view alone, or with company, coop or a companion seated, its multiview recording of
-// every player, server/q2_mvd2_live.hpp, so a viewer follows any of them), packed as a replay file
+// every player, q2/server/q2_mvd2_live.hpp, so a viewer follows any of them), packed as a replay
+// file
 // (`.ged`, demo_v2.hpp) when the level ends and added to the series' file then. A map change or the
 // match's restart ends the level and the next one goes on in the same file; `stop`, a disconnect or
 // quitting the game end the last level and close the file. `playdemo <name>` plays the levels in
@@ -53,8 +54,8 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/record_cvars.hpp"
-#include "shooters_edge/server/q2_mvd2_live.hpp"
-#include "shooters_edge/server/q2_wire.hpp"
+#include "shooters_edge/q2/server/q2_mvd2_live.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 #include "vfs/zstd.hpp"
 
 namespace shooters_edge::client {
@@ -102,7 +103,7 @@ struct ListenRecorder {
   std::vector<std::pair<std::string, std::string>> level_info;
   int entries = 0;           // levels added to the series
   int64_t total_frames = 0;  // frames of the levels added
-  // Quake II's rules playing: its own recording (server/q2_wire.hpp) from the player's
+  // Quake II's rules playing: its own recording (q2/server/q2_wire.hpp) from the player's
   // view, kept whole and written as a replay file (`.ged`) at the stop.
   std::unique_ptr<sv::Q2Recorder> q2;
   // Quake II's rules playing with company (coop on, or a companion seated): every player's view

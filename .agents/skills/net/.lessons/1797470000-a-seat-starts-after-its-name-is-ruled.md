@@ -1,7 +1,7 @@
 ---
 title: Rule a connecting player's name before the login seat exists
 date: 2026-11-13
-scope: games/shooters_edge/net/q2_login.cpp, engine/server/login.cpp
+scope: games/shooters_edge/q2/net/q2_login.cpp, engine/server/login.cpp
 concepts: [login, reserved-names, login-seat, q2-login]
 ---
 

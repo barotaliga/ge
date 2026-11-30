@@ -14,7 +14,7 @@
 #include "shooter/brush_hull.hpp"
 #include "shooter/hull.hpp"
 #include "shooters_edge/client/remix_bar.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::client {
 

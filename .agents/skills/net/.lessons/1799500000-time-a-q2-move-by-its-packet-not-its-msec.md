@@ -1,7 +1,7 @@
 ---
 title: Place a Quake II move at its packet's arrival, and step the server on its tick
 date: 2026-11-23
-scope: games/shooters_edge/net/q2_weapon.cpp
+scope: games/shooters_edge/q2/net/q2_weapon.cpp
 concepts: [weapon-prediction, q2, frame-phase, move-timing, press-latch, host-tick, server-frame]
 ---
 

@@ -1,4 +1,4 @@
-// Tests: Ground Zero's monsters (games/shooters_edge/server/q2_gz_monsters.cpp and their roster
+// Tests: Ground Zero's monsters (games/shooters_edge/q2/server/q2_gz_monsters.cpp and their roster
 // rows): the daedalus's green bolts and screen, the medic commander's call for reinforcements and
 // its slots, the turret on a floor and in a wall, the hidden brain that fires a breach, and the
 // stalker on its ceiling and in its false death.
@@ -15,10 +15,10 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/server/q2_combat.hpp"
-#include "shooters_edge/server/q2_map.hpp"
-#include "shooters_edge/server/q2_monsters.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_monsters.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

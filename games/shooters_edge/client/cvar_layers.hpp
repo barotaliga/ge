@@ -41,10 +41,10 @@
 #include "shooters_edge/client/chat_lines.hpp"
 #include "shooters_edge/client/console_log.hpp"
 #include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/q2_session.hpp"
-#include "shooters_edge/client/q2_view.hpp"
 #include "shooters_edge/menu/classic_console.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q2/client/q2_session.hpp"
+#include "shooters_edge/q2/client/q2_view.hpp"
 #include "shooters_edge/view/hand.hpp"
 
 namespace shooters_edge::menu {

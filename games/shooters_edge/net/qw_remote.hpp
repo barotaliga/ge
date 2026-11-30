@@ -46,7 +46,7 @@
 // VOICE (`cl_voip 1` when joining): the client asks for voice; the voices the server routes to the
 // player are kept in the live recording (qw_record.hpp's `live`) and heard as a demo's are,
 // his own left out. While `+voip` is held he speaks the microphone the window hands to
-// `remote_mic`. Our server of Quake II alike (net/q2_client.hpp's voice).
+// `remote_mic`. Our server of Quake II alike (q2/net/q2_client.hpp's voice).
 //
 // ge:summary The window joined to a server: the QuakeWorld client driven by hands, drawn as a demo
 // ge:keywords remote-client connect disconnect join-server qw-client live-demo network-play
@@ -93,10 +93,6 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/own_missiles.hpp"
 #include "shooters_edge/net/q1_end.hpp"
-#include "shooters_edge/net/q2_client.hpp"
-#include "shooters_edge/net/q2_pingservers.hpp"
-#include "shooters_edge/net/q2_predict.hpp"
-#include "shooters_edge/net/q2_weapon.hpp"
 #include "shooters_edge/net/qw_client.hpp"
 #include "shooters_edge/net/qw_follow.hpp"
 #include "shooters_edge/net/qw_match_record.hpp"
@@ -105,6 +101,10 @@
 #include "shooters_edge/net/qw_serverstatus.hpp"
 #include "shooters_edge/net/qw_watch.hpp"
 #include "shooters_edge/net/remote_weapon.hpp"
+#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_pingservers.hpp"
+#include "shooters_edge/q2/net/q2_predict.hpp"
+#include "shooters_edge/q2/net/q2_weapon.hpp"
 
 namespace shooters_edge::net {
 
@@ -307,7 +307,7 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   std::function<void(const std::string& server, const std::string& map, uint32_t sum)> keep_choice;
   // A Quake II download cut short, held in the game's folder to be resumed (Q2ClientConfig::held).
   ge::classic::content::HeldDownloads held;
-  // What a server stuffed that the client does not answer itself (net/q2_client.hpp's and
+  // What a server stuffed that the client does not answer itself (q2/net/q2_client.hpp's and
   // net/qw_client.hpp's `to_run`), for the window's console to run as the server's; taken each
   // frame.
   std::vector<std::string> stuffed_run;

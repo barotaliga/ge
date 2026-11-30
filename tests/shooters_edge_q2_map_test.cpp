@@ -1,4 +1,4 @@
-// Tests: Quake II's movers and triggers on its runner (games/shooters_edge/server/q2_map.cpp)
+// Tests: Quake II's movers and triggers on its runner (games/shooters_edge/q2/server/q2_map.cpp)
 // over a hall built here. A plat sent down by a use follows the accelerated move frame by frame
 // (the clean-room note's worked example: 0, 5, 15, 30, 50, 70, 90, 107, 119, 126, 128); a player
 // who steps on it at the bottom rides it up; a door opens when a player walks into its field, stops
@@ -21,9 +21,9 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "classic/q2_move.hpp"
-#include "shooters_edge/server/q2_commands.hpp"
-#include "shooters_edge/server/q2_map.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_commands.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

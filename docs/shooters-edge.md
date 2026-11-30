@@ -637,7 +637,7 @@ at once, and each server frame corrects the prediction. `cl_predict_weapon 0` tu
 `cl_predict_weapon_sound` chooses which weapons' sounds are played ahead (0 none, 1 all, above 1 a
 mask of those left to the server), `cl_predict_weapon_buffer` how many commands behind the newest the
 weapon is shown, `cl_pext_weaponprediction 0` stops asking for the state. `make lab
-LAB=se-weapon-predict` measures the press to the first shot heard, off and on. On a Quake II server, any server, the window predicts the same way from the gun the frames show (`net/q2_weapon.hpp`: the shot's flash heard, the gun's frame and the ammunition drawn at the press) under the same three settings; `make lab LAB=se-q2-weapon-predict` measures it. Through a teleporter (or at
+LAB=se-weapon-predict` measures the press to the first shot heard, off and on. On a Quake II server, any server, the window predicts the same way from the gun the frames show (`q2/net/q2_weapon.hpp`: the shot's flash heard, the gun's frame and the ammunition drawn at the press) under the same three settings; `make lab LAB=se-q2-weapon-predict` measures it. Through a teleporter (or at
 a spawn) the server turns the player with a `setangle` in his next datagram; under the high-lag
 teleport (the demo family's bit 0x02, `cl_pext_lagteleport`, on by default;
 `classic/protocol/lag_turn.hpp`) it carries its kind, and the moves the player made before the
@@ -1074,7 +1074,7 @@ move (`plugins/classic/q2_move.hpp`): packed integer state, a third of the pitch
 the step slide that keeps the farther of two slides, ducking, ladders, currents and the landing
 pause, over any world's trace (`Q2BrushWorld` for a map's brushes). A player at rest stands an
 eighth above a floor: resting on the plane counts as touching it, which the trace calls solid, so
-the packing nudges the origin up. Then the runner itself (`server/q2_server.hpp`, form
+the packing nudges the origin up. Then the runner itself (`q2/server/q2_server.hpp`, form
 `"q2"`): a map started from its brushes (`MapSpec::brushes`, the version 38 map read whole),
 its entities spawned as data, players placed at deathmatch spots or the start and moved by every
 command as it arrives, the rules' frame every 100 ms of host time, `kill` and the respawn by
@@ -1134,7 +1134,7 @@ the last):
    VM state and the lobby's team field; each is a candidate for the world when a second runner
    needs it. Every lab's digest is the same.
 5. Quake II's rules as a second runner (M18t4), with its own program form; nothing in steps 1
-   to 4 names it. **Started**: `server/q2_server.hpp` runs the map, the spawns, the move and
+   to 4 names it. **Started**: `q2/server/q2_server.hpp` runs the map, the spawns, the move and
    the frame (golden `tests/golden/shooters_edge_q2_server.txt`).
 
 **What stays QC-only**: the QC VM's own tools (`ge qc`, the profile, the fault traces), the
@@ -1354,15 +1354,15 @@ step lands with its test and its lab. The source of any GPL program is read only
    family is read already), the model and sprite families into `plugins/morph`'s one form, the
    picture formats into `ge::ui::Image`. A damaged file is refused with what is wrong.
 4. **The adapter** (`client/game_adapter.hpp`, a file of the game's own beside
-   `client/q2_adapter.cpp`, the shared helpers in `client/adapter_parts.hpp`): every call in
+   `q2/client/q2_adapter.cpp`, the shared helpers in `client/adapter_parts.hpp`): every call in
    the table above. The window, the console, the menus and the labs ask through it alone.
 5. **The window plays a map**: the map drawn with its light, the move (a profile's own or the
    arena's), its sky, liquids and fog. Lab: the game's own, as `se-q2` walks Quake II's maps.
 6. **Models and their animation** (`client/world_models.cpp`, `client/model_lerp.hpp`; the
-   Quake II's poses in `server/q2_poses.hpp`): items turn, players and monsters pose, the held
+   Quake II's poses in `q2/server/q2_poses.hpp`): items turn, players and monsters pose, the held
    weapons fire. Labs as `se-q2-models` and `se-q2-weapon-fx`.
 7. **Pictures and sounds**: the status bar (Quake II's is a layout program,
-   `hud/q2_layout.hpp` and `client/q2_bar.hpp`), the console font and background, the
+   `q2/hud/q2_layout.hpp` and `q2/client/q2_bar.hpp`), the console font and background, the
    menus in the game's own art, its sounds by name. Lab as `se-q2-hud`.
 8. **Classic-enhance on it**: every stage of `plugins/classicenhance` run on the row, each
    stage's count checked against the packs (a stage that reports zero is a gap, not a pass: the
@@ -1373,8 +1373,8 @@ step lands with its test and its lab. The source of any GPL program is read only
    own; played by bots with a golden digest. Labs as `se-q2-fight` and `se-q2-coop`.
 10. **Its bots** (`plugins/shooter`'s pilot and routes on the game's map; the companion,
     `shooterbots/companion.hpp`). Lab as `se-q2-bots`.
-11. **Its recordings and its network** (`client/demo_q2.cpp`, `net/q2_game.hpp`,
-    `net/q2_client.hpp`, `net/q2_net_server.hpp`): its demos played, converted (M18w) and
+11. **Its recordings and its network** (`client/demo_q2.cpp`, `q2/net/q2_game.hpp`,
+    `q2/net/q2_client.hpp`, `q2/net/q2_net_server.hpp`): its demos played, converted (M18w) and
     sent to TV; our client joins its servers and its clients join ours, measured black-box
     against an unmodified client.
 12. **Remix** (§ Classic remix): its weapons, items, models and maps offered to the other games,
@@ -1617,7 +1617,7 @@ session (`qw_trial`):
 `se-net` runs the session under every preset. `se-interop` is a stub until the dedicated
 server's classic flag and existing programs are at hand.
 
-**Quake II's protocol** (`games/shooters_edge/net/q2_*`, protocol 34, M18v9) is spoken the
+**Quake II's protocol** (`games/shooters_edge/q2/net/q2_*`, protocol 34, M18v9) is spoken the
 same way, beside the classic one and sharing its net channel:
 
 - **Out of band**: the challenge (one number per address), the connect with the protocol, qport,
@@ -1635,7 +1635,7 @@ same way, beside the classic one and sharing its net channel:
   (`q2_checksum_table.cpp`): a live server names the byte it expected for a move it refuses,
   so one minute of moves solved all 960 non-zero bytes, one candidate each.
 - **Our server** (`q2_net_server.hpp`) serves Quake II's rules through the wire the
-  recordings use (`server/q2_wire.hpp`): the prints, centred prints, stuffed lines and changed
+  recordings use (`q2/server/q2_wire.hpp`): the prints, centred prints, stuffed lines and changed
   configstrings reliably, the frame and its sounds unreliably, whole when the client lost the frame
   it would delta from.
 
@@ -2023,7 +2023,7 @@ the menu, SELECT GAME, OPTIONS, the watched recording, the console, DEMOS and JO
 played recording (`--basedir` a player's install; `--demo=none` over the title's dark, for a game
 whose recordings cannot play yet).
 
-Quake II's menu is drawn in its own pictures too (`client/q2_adapter.cpp` reads its
+Quake II's menu is drawn in its own pictures too (`q2/client/q2_adapter.cpp` reads its
 `pics/*.pcx`; `ClassicArt::plates`, `menu/classic_view.hpp`). They are drawn on a 320 x 240
 screen with the 320 x 200 one in its middle. The root is its main menu: the plaque and the logo
 down the left, a plate for each row, the lit plate and the spinning cursor on the focused row.

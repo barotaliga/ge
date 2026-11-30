@@ -1,5 +1,5 @@
-// Tests: Quake II's muzzle flashes (games/shooters_edge/server/q2_flash.hpp, the window's
-// client/q2_flash_fx.hpp). A player's flash values: the shotgun's shot then its pump 0.1 s
+// Tests: Quake II's muzzle flashes (games/shooters_edge/q2/server/q2_flash.hpp, the window's
+// q2/client/q2_flash_fx.hpp). A player's flash values: the shotgun's shot then its pump 0.1 s
 // later on the auto channel, the chain gun's three shots in a frame, the machine gun's five
 // sounds picked among, the silenced shot at 0.2, a value with no case adding nothing. A monster's:
 // each kind's gun picks its value and the value its sound and its gun's place. The window's own
@@ -12,8 +12,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/q2_flash_fx.hpp"
-#include "shooters_edge/server/q2_flash.hpp"
+#include "shooters_edge/q2/client/q2_flash_fx.hpp"
+#include "shooters_edge/q2/server/q2_flash.hpp"
 
 namespace sv = shooters_edge::server;
 namespace cl = shooters_edge::client;

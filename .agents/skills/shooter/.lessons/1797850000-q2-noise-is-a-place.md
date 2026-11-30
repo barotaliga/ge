@@ -1,7 +1,7 @@
 ---
 title: A Quake II monster that hears a noise goes to it; only sight makes the player its enemy
 date: 2026-11-20
-scope: games/shooters_edge/server/q2_monsters.cpp
+scope: games/shooters_edge/q2/server/q2_monsters.cpp
 concepts: [hearing, noise, sound-target, trail, pursuit, monster-test, blaster]
 ---
 

@@ -29,8 +29,8 @@
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
 #include "proxy/proxy.hpp"
-#include "shooters_edge/net/q2_client.hpp"
-#include "shooters_edge/net/q2_net_server.hpp"
+#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_net_server.hpp"
 
 namespace {
 

@@ -12,7 +12,7 @@
 // by its number (the game's or the mod's), so a mod that takes over an entity's touch can still run
 // the game's after its own.
 //
-// ON QUAKE II'S RULES (games/shooters_edge/server/q2_mods.hpp), which keep their own
+// ON QUAKE II'S RULES (games/shooters_edge/q2/server/q2_mods.hpp), which keep their own
 // entities, the same tables reach them: the hooks at Quake II's points (match_start once its
 // map is spawned, start_frame each 100 ms rules frame, the pre- and post-think around each
 // command, put_client_in_server at every spawn, connect and disconnect, and `damage` and `death`,

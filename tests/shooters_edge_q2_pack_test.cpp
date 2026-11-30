@@ -1,6 +1,6 @@
-// Tests: Quake II's mission pack switch (games/shooters_edge/server/q2_pack.hpp): the game folder
-// each pack plays from, a pack's rows found only under that pack, and the base game's item numbers
-// unchanged now that they are looked up by name in each pack's list.
+// Tests: Quake II's mission pack switch (games/shooters_edge/q2/server/q2_pack.hpp): the game
+// folder each pack plays from, a pack's rows found only under that pack, and the base game's item
+// numbers unchanged now that they are looked up by name in each pack's list.
 //
 // ge:summary Tests: Quake II's pack switch, the folders, the rows each pack plays, the numbers
 // ge:keywords test q2 mission-pack pack-switch xatrix rogue item-number
@@ -10,10 +10,10 @@
 
 #include "check.hpp"
 #include "classic/content/profile.hpp"
-#include "shooters_edge/server/q2_bar.hpp"
-#include "shooters_edge/server/q2_items.hpp"
-#include "shooters_edge/server/q2_pack.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_bar.hpp"
+#include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_pack.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

@@ -1,7 +1,7 @@
 ---
 title: Widen a wire state struct without moving a digest by hashing the old widths
 date: 2026-11-23
-scope: games/shooters_edge/server/q2_wire.hpp
+scope: games/shooters_edge/q2/server/q2_wire.hpp
 concepts: [q2, extended-limits, wire-state, digest, hash, widen]
 ---
 
