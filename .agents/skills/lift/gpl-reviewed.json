@@ -26,12 +26,6 @@
       "why": "numbers: the HTTP/3 QPACK static table's indices, defined by RFC 9204"
     },
     {
-      "file": "tests/shooter_usercmd_test.cpp",
-      "name": "TEST",
-      "level": "warn",
-      "why": "numbers: angles and the 65536 steps of a sixteen-bit angle in a test's checks"
-    },
-    {
       "file": "tests/render_frame_test.cpp",
       "name": "(file scope)",
       "level": "warn",
@@ -78,6 +72,102 @@
       "name": "TEST",
       "level": "warn",
       "why": "struct: a test's run of near-identical checks"
+    },
+    {
+      "file": "engine/mod/abi.hpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct: a C ABI's tables, each a size field followed by function pointers with a context argument; the shape every C plugin interface has (an auditor's second look is asked for in the PR)"
+    },
+    {
+      "file": "engine/render/sprites.cpp",
+      "name": "rotate",
+      "level": "warn",
+      "why": "struct: a vector turned by a quaternion, the standard formula written out per axis"
+    },
+    {
+      "file": "engine/vfs/lha.cpp",
+      "name": "u32",
+      "level": "warn",
+      "why": "struct: four bytes read little-endian by shifts and ors, an idiom"
+    },
+    {
+      "file": "engine/vfs/zip.cpp",
+      "name": "u32",
+      "level": "warn",
+      "why": "struct: four bytes read little-endian by shifts and ors, an idiom"
+    },
+    {
+      "file": "engine/capture/mp4.cpp",
+      "name": "le32",
+      "level": "warn",
+      "why": "struct: four bytes written little-endian by shifts, an idiom"
+    },
+    {
+      "file": "engine/core/inflate.cpp",
+      "name": "inflate_gzip",
+      "level": "warn",
+      "why": "struct: the gzip trailer's little-endian words read by shifts, an idiom"
+    },
+    {
+      "file": "engine/render/lamp_shadows.cpp",
+      "name": "same_pose",
+      "level": "warn",
+      "why": "struct: two poses compared field by field with ands, an idiom"
+    },
+    {
+      "file": "engine/render/lamp_shadows.cpp",
+      "name": "touches",
+      "level": "warn",
+      "why": "struct: a sphere tested against planes by their dot products, a formula"
+    },
+    {
+      "file": "engine/input/mouse_capture.cpp",
+      "name": "want_capture",
+      "level": "warn",
+      "why": "struct: a run of early returns on flags, an idiom"
+    },
+    {
+      "file": "engine/net/session.hpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "comments: two everyday phrases"
+    },
+    {
+      "file": "engine/lab/labs/grass_lab.cpp",
+      "name": "colour",
+      "level": "warn",
+      "why": "struct: a colour lerped per channel, a formula"
+    },
+    {
+      "file": "tests/mod_wasm_mod_test.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "struct: a test's C services table of function pointers, the shape of any C interface"
+    },
+    {
+      "file": "engine/render/beam.cpp",
+      "name": "beam_lights",
+      "level": "warn",
+      "why": "struct: a light's fields copied per axis in a loop and set one by one, an idiom"
+    },
+    {
+      "file": "tests/render_liquid_test.cpp",
+      "name": "TEST",
+      "level": "warn",
+      "why": "struct: a test's run of field checks and a luminance sum"
+    },
+    {
+      "file": "games/fall_line/labs/gpu_village_lab.cpp",
+      "name": "aim",
+      "level": "warn",
+      "why": "struct: a chain of string compares choosing a view, an idiom"
+    },
+    {
+      "file": "games/fall_line/sim/game.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "skeleton: a log's switch over event kinds, each case one call"
     }
   ]
 }

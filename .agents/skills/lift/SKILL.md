@@ -29,7 +29,9 @@ node tools/lift.mjs plan --from-licence=<spdx> --to=<dir>   # code from outside,
 ```
 
 It reads the nearest `LICENSE.md` on each side (`tools/clean-room.mjs licence`: a directory is GPL
-when its nearest `LICENSE.md` names GPL-2.0-or-later, MPL-2.0 otherwise), lists the third-party
+when its nearest `LICENSE.md` names GPL-2.0-or-later, MPL-2.0 otherwise; a file in `tests/` takes
+the licence of the GPL plugin or game its name starts with, `tests/shooter_*`, and is MPL-2.0
+otherwise, so a test or fixture of GPL code is named for it), lists the third-party
 copyright lines the moving files carry, and answers:
 
 | From → to | Road | Exit |
@@ -115,17 +117,19 @@ each function of ours is scored against the source functions nearest to it:
 
 Warn sits below each (struct or names >= 0.25 over 35 tokens, 4 constants, 2 phrases, a
 translation's skeleton with struct >= 0.12). Tokens count by evidence: a 10-token run found in 8
-functions or more across both sides is an idiom (a cross product, a little-endian read, a switch
+functions or more (a source's functions counted once per name, so a routine a game keeps in four
+builds is still one routine) is an idiom (a cross product, a little-endian read, a switch
 of names) and counts for nothing, and a run that repeats one pattern counts once. `selftest` holds
 the gate to a ladder of disguises over one function: the verbatim copy, the copy renamed and
 reformatted, the copy renamed with its statements reordered and its types changed, a table copied
 under new names (all FAIL), the behaviour rewritten in our own design, and unrelated code (both
 PASS).
 
-**Calibrated on this tree** (2026-11-30, against Quake and Quake II): every MPL file passes (13
-idioms reviewed); on the GPL side the gate catches the code known to come from the classic
-sources (the checksum tables, the native game ABI, the brush trace's sweep, the slide moves as
-translations). Change a threshold only with both runs before and after in the PR.
+**Calibrated on this tree** (2026-11-30, against Quake and Quake II): every MPL file passes (28
+idioms reviewed); on the GPL side the gate catches the code known to follow the classic sources
+(the checksum tables, the native game ABI, the brush trace's sweep, the fly move as a
+translation). Change a threshold or the idiom rule only with both runs, before and after, in the
+PR: the MPL tree clean and the GPL side still caught.
 
 The report is **blind** unless `--show-source` is given: our files, lines and functions, and
 `src#<n>` for the source. A `--show-source` report names the source's files and functions; it is

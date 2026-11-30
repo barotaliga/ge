@@ -1,5 +1,5 @@
 // Quake II's game library hosted unchanged (server/q2_native.hpp), held to the interface by
-// a library of our own built as a mod's is (q2_native_fixture_game.cpp): found, loaded and
+// a library of our own built as a mod's is (shooters_edge_q2_native_fixture_game.cpp): found, loaded and
 // started, its lists and links, a player connected, moved and blocked by an entity, its messages,
 // a refusal, its commands, a level change asked for, an `error` that stops the map, a spark's way
 // by the table of directions, a turned brush entity traced in its own frame, and single player:

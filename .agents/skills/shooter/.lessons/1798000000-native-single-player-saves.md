@@ -1,7 +1,7 @@
 ---
 title: A game library's single player lives in q2_native_save.cpp; check it black-box with a built stock library
 date: 2026-11-21
-scope: games/shooters_edge/server/q2_native.cpp, games/shooters_edge/server/q2_native_save.cpp, tests/q2_native_fixture_game.cpp
+scope: games/shooters_edge/server/q2_native.cpp, games/shooters_edge/server/q2_native_save.cpp, tests/shooters_edge_q2_native_fixture_game.cpp
 concepts: [game-library, native-save, kept-level, unit, autosave, latched-setting, spawn-point]
 ---
 

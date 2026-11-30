@@ -240,11 +240,34 @@ function topics(base) {
   return out;
 }
 
+let gplCache = null;
+function gplDirs() {
+  if (gplCache) return gplCache;
+  gplCache = [];
+  for (const top of ["plugins", "games"]) {
+    const d = resolve(ROOT, top);
+    if (!existsSync(d)) continue;
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const f = join(d, e.name, "LICENSE.md");
+      if (e.isDirectory() && existsSync(f) && /\bGPL-[23]\.0-or-later\b/.test(readFileSync(f, "utf8"))) gplCache.push(join(d, e.name));
+    }
+  }
+  return gplCache;
+}
+
 // The licence a path's code is under: the nearest LICENSE.md from the path up to (not including)
 // the root that names a GPL version or later (GPL-2.0-or-later today, GPL-3.0-or-later once the
 // GPL side moves to v3) makes it GPL; a LICENSE.md naming anything else (a vendored
 // library's own) is not ours to read past, so the walk goes on to the root's licence.
 export function licenceOf(path) {
+  // A test file takes the licence of what it tests: tests/<dir>_*.cpp of a GPL plugin or game
+  // (README § License), named by its prefix; the longest GPL directory name that prefixes it wins.
+  const abs = resolve(path);
+  if (dirname(abs) === resolve(ROOT, "tests")) {
+    const base = basename(abs);
+    const gpl = gplDirs().filter((d) => base.startsWith(basename(d) + "_")).sort((a, b) => b.length - a.length)[0];
+    if (gpl) return licenceOf(join(gpl, "LICENSE.md"));
+  }
   let dir = resolve(path);
   if (existsSync(dir) && !statSync(dir).isDirectory()) dir = dirname(dir);
   const root = resolve(ROOT);

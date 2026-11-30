@@ -25,8 +25,8 @@
 //   warn  struct or names cover >= 0.25 with >= 35 tokens matched, or a run of >= 4 constants,
 //         or a translation's skeleton with struct >= 0.12 over >= 40 tokens,
 //         or >= 2 comment phrases, or a skeleton >= 0.85 alike with struct >= 0.20
-// Tokens matched count by evidence: a run that is an idiom (in 8 functions or more across both
-// sides) counts for nothing, and a run repeating one pattern counts once.
+// Tokens matched count by evidence: a run that is an idiom (in 8 functions or more, a source's
+// functions counted once per name) counts for nothing, and a run repeating one pattern counts once.
 //   pass  otherwise
 //
 //   node tools/similarity.mjs compare --source=<path>[,<path>...] --ours=<path>[,<path>...]
@@ -326,15 +326,28 @@ const hashSet = (u) => new Set(u.hs);
 export function compare(ourUnits, srcUnits) {
   const index = new Map(); // struct gram -> source units holding it
   const numIndex = new Map();
+  const skelIndex = new Map(); // control-flow runs: how a translated routine is still found
+  // A source often holds one function twice (two builds of one game side by side): only the first
+  // copy is a candidate, so the copies do not crowd the nearest different functions out.
+  const twins = new Set();
   srcUnits.forEach((u, n) => {
+    const twin = u.struct.join(",");
+    if (twins.has(twin)) return;
+    twins.add(twin);
     for (const g of hashSet(u)) { let l = index.get(g); if (!l) index.set(g, (l = [])); l.push(n); }
     for (const g of gramSet(u.numbers, 3)) { let l = numIndex.get(g); if (!l) numIndex.set(g, (l = [])); l.push(n); }
+    for (const g of gramSet(u.skeleton, 8)) { let l = skelIndex.get(g); if (!l) skelIndex.set(g, (l = [])); l.push(n); }
   });
   const popular = Math.max(25, srcUnits.length / 20);
-  // Idioms: a struct run in many functions (of either side, counted once per function) is how the
-  // language is written, not evidence of copying.
+  // Idioms: a struct run found in many functions is how the language is written, not evidence of
+  // copying. A source counts each run once per function NAME: a routine a game keeps in four places
+  // (two builds, a client and a server) is still one routine of that game, not an idiom, while a
+  // vector sum written out in forty differently named functions is.
   const freq = new Map();
-  for (const u of [...ourUnits, ...srcUnits]) for (const g of hashSet(u)) freq.set(g, (freq.get(g) ?? 0) + 1);
+  for (const u of ourUnits) for (const g of hashSet(u)) freq.set(g, (freq.get(g) ?? 0) + 1);
+  const named = new Map(); // run -> names of the source functions holding it
+  for (const u of srcUnits) for (const g of hashSet(u)) { let n = named.get(g); if (!n) named.set(g, (n = new Set())); n.add(u.name); }
+  for (const [g, n] of named) freq.set(g, (freq.get(g) ?? 0) + n.size);
   const common = new Set([...freq].filter(([, n]) => n >= COMMON).map(([g]) => g));
   const results = [];
   for (const o of ourUnits) {
@@ -347,8 +360,9 @@ export function compare(ourUnits, srcUnits) {
       }
     };
     vote(index, hashSet(o), 1);
+    vote(skelIndex, gramSet(o.skeleton, 8), 1);
     vote(numIndex, gramSet(o.numbers, 3), 2);
-    const cands = [...votes.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map((e) => e[0]);
+    const cands = [...votes.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map((e) => e[0]);
     let best = null;
     for (const n of cands) {
       const r = score(o, srcUnits[n], common);
@@ -489,7 +503,7 @@ function mplFiles() {
   return execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).split("\n")
     .filter((f) => EXT.test(f) && !NOT_OURS.some((x) => f.startsWith(x)))
     .filter((f) => {
-      const d = dirname(f);
+      const d = dirname(f) === "tests" ? f : dirname(f); // a test's licence is its own (by prefix)
       if (!side.has(d)) side.set(d, licenceOf(join(ROOT, f)).side);
       return side.get(d) === "MPL-2.0";
     });
@@ -533,7 +547,7 @@ function audit(args) {
 }
 
 // ---- selftest: a ladder of disguises over one function, and honest rewrites -------------------
-const FIXTURE_SOURCE = `
+export const FIXTURE_SOURCE = `
 /* spread the samples over the bins, counting the ones outside the range */
 int fill_histogram(const float *samples, int count, float lo, float hi, int *bins, int nbins, int *outside)
 {
@@ -560,7 +574,7 @@ int fill_histogram(const float *samples, int count, float lo, float hi, int *bin
 }
 static const float ramp_table[12] = {0.031f, 0.072f, 0.118f, 0.169f, 0.227f, 0.291f, 0.362f, 0.441f, 0.529f, 0.627f, 0.736f, 0.857f};
 `;
-const LADDER = [
+export const LADDER = [
   ["verbatim copy", "fail", FIXTURE_SOURCE],
   ["renamed and reformatted", "fail", `
 namespace ge::stats {
