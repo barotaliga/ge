@@ -10,10 +10,13 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "account/service.hpp"
 #include "check.hpp"
 #include "net/sim_network.hpp"
+#include "net/tunnel.hpp"
 #include "progs/qc_compile.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/net/protocol.hpp"
@@ -89,7 +92,8 @@ struct Coop {
   cl::Listen l;
   se::QwClientEnd visitor;
   explicit Coop(int companions, bool coop = true, bool ours = false,
-                ge::account::Service* accounts = nullptr) {
+                ge::account::Service* accounts = nullptr, bool native = false,
+                std::vector<std::string> remix = {}) {
     if (!ours) CHECK_MSG(sv::build_campaign_stub(stub, error), error);
     gn::open_sim_transport(port, net, gn::sim_address(0, kPort));
     gn::open_sim_transport(client_port, net, gn::sim_address(1, kClientPort));
@@ -98,6 +102,7 @@ struct Coop {
     opt.companions = companions;
     opt.transport = &port;
     opt.player = "host";
+    opt.remix_info = std::move(remix);  // what the window's remix tells (remix_info_lines)
     if (accounts != nullptr) {
       opt.login.login = 1;
       opt.accounts = accounts;
@@ -108,6 +113,7 @@ struct Coop {
               error);
     se::ClientConfig cc;
     cc.name = "visitor";
+    cc.native = native;
     se::client_start(visitor, client_port, gn::sim_address(0, kPort), cc, 0);
     l.next = stub_map("second");  // the stub changes level half a second in
   }
@@ -156,6 +162,42 @@ TEST(a_joined_client_is_carried_onto_the_next_map_with_everyone) {
   CHECK(g.visitor.models.size() > 1 && g.visitor.models[1] == "maps/second.bsp");
   CHECK(g.l.campaign_host->players[2].active && g.l.server->clients[2].active);
   CHECK(g.l.door_calls->joined(g.l.door) == 1);
+}
+
+// The door is on sv_protocol hybrid: our client joins through the node, takes the entities as
+// snapshots and is carried onto the next map with everyone; a classic one joins plainly (above).
+TEST(our_client_joins_the_coop_game_through_the_node_and_is_carried_on) {
+  Coop g(1, true, false, nullptr, true);
+  for (int f = 0; f < 400 && g.visitor.stage != se::ClientStage::active; f++) g.run(1);
+  CHECK_MSG(g.visitor.stage == se::ClientStage::active, g.visitor.refused);
+  CHECK(g.visitor.tunnel != nullptr && gn::tunnel_joined(*g.visitor.tunnel));
+  CHECK(g.visitor.native_ents.on);
+  int frames = 0;
+  while (!g.l.map_changed && frames < 400) {
+    g.run(1);
+    frames++;
+  }
+  CHECK_MSG(g.l.map_changed && g.l.failed.empty(), g.l.failed);
+  g.run(120);
+  CHECK_MSG(g.visitor.stage == se::ClientStage::active, g.visitor.refused);
+  CHECK(g.visitor.models.size() > 1 && g.visitor.models[1] == "maps/second.bsp");
+  CHECK(g.visitor.tunnel != nullptr && gn::tunnel_joined(*g.visitor.tunnel));
+  CHECK(g.l.campaign_host->players[2].active && g.l.server->clients[2].active);
+}
+
+// A remixed campaign in coop tells everyone who joins its remix in the server info, as a match
+// does, so our client plays it as the host does (`remix_told`), through the node or not.
+TEST(a_remixed_coop_game_tells_its_remix_to_whoever_joins) {
+  for (const bool native : {false, true}) {
+    Coop g(1, true, false, nullptr, native,
+           {"serverinfo cr_enabled 1", "serverinfo cr_items q2", "serverinfo cr_monsters q2"});
+    for (int f = 0; f < 400 && g.visitor.stage != se::ClientStage::active; f++) g.run(1);
+    CHECK_MSG(g.visitor.stage == se::ClientStage::active, g.visitor.refused);
+    const std::string& info = g.visitor.serverinfo;
+    CHECK_MSG(se::info_get(info, "cr_enabled") == "1", info);
+    CHECK_MSG(se::info_get(info, "cr_items") == "q2", info);
+    CHECK_MSG(se::info_get(info, "cr_monsters") == "q2", info);
+  }
 }
 
 TEST(a_coop_game_takes_eight_players_and_refuses_the_ninth) {
