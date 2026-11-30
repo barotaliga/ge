@@ -31,7 +31,7 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "classic/content/profile.hpp"
-#include "classicenhance/cache.hpp"
+#include "classic/enhance/cache.hpp"
 #include "classicenhance/pipeline.hpp"
 #include "classicenhance/progress.hpp"
 #include "classicenhance/sound.hpp"
@@ -111,7 +111,7 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
   opts.lightmaps.bounces = 1;
   ce::RunReport report;
   CHECK_MSG(ce::run_pipeline(src, root, opts, &report, &error), error);
-  const fs::path dir = ce::pack_dir(root, sha);
+  const fs::path dir = ge::classic::pack_dir(root, sha);
   CHECK(report.dir == dir);
   CHECK(report.stages.size() == 6);
   for (const ce::StageResult& r : report.stages) CHECK(r.ran && r.files > 0);
@@ -176,13 +176,13 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
 
   // Every drawn texture of the fixture once, its maps beside it, named in the index.
   std::vector<ce::PackTexture> textures;
-  ce::Palette pal;
+  ge::classic::Palette pal;
   CHECK_MSG(ce::pack_textures(src.pack, &pal, &textures, &error), error);
   CHECK(!textures.empty());
   const std::string index = read_text(dir / "textures" / "index.txt");
   for (const ce::PackTexture& t : textures) {
     CHECK(t.map == "a_copy");  // the first map, by path, that carries it
-    const fs::path at = dir / "textures" / ce::safe_name(t.name);
+    const fs::path at = dir / "textures" / ge::classic::safe_name(t.name);
     CHECK(fs::exists(at / "albedo.png"));
     CHECK(index.find(t.name + " ") != std::string::npos);
   }
@@ -200,7 +200,7 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
   CHECK(ce::run_pipeline(src, root, opts, &report, &error));
   CHECK(!report.stages[0].ran && !report.stages[1].ran && report.stages[2].ran &&
         !report.stages[3].ran && !report.stages[4].ran && !report.stages[5].ran);
-  CHECK(ce::read_records(dir).size() == 6);
+  CHECK(ge::classic::read_records(dir).size() == 6);
   fs::remove_all(root);
 }
 
@@ -213,8 +213,9 @@ TEST(pipeline_refuses_an_unopened_source) {
   fs::remove_all(root);
   CHECK(!ce::run_pipeline(src, root, {}, &report, &error));
   CHECK(!fs::exists(root));
-  CHECK(ce::safe_name("*Water0") == "liq_water0" && ce::safe_name("+0Slip") == "anim_0slip");
-  CHECK(ce::safe_name("a/b c") == "a_b_c");
+  CHECK(ge::classic::safe_name("*Water0") == "liq_water0" &&
+        ge::classic::safe_name("+0Slip") == "anim_0slip");
+  CHECK(ge::classic::safe_name("a/b c") == "a_b_c");
 }
 
 TEST(pipeline_reports_every_stage_and_stops_when_cancelled) {
@@ -276,7 +277,7 @@ TEST(pipeline_reports_every_stage_and_stops_when_cancelled) {
 
   // Run again with the same options: the textures stage resumes from its journal, keeping the
   // texture the cut-off run finished, and writes the index an uncut run wrote.
-  const fs::path dir = ce::pack_dir(root, sha);
+  const fs::path dir = ge::classic::pack_dir(root, sha);
   CHECK(fs::exists(dir / "textures.partial"));
   CHECK(read_text(dir / "textures.partial").starts_with("key "));
   opts.cancel = nullptr;
@@ -382,12 +383,12 @@ TEST(pipeline_leaves_a_release_with_remade_sounds_its_sounds_and_enhances_the_re
   // The models and the textures enhanced as for any pack: the textures at the asked scale.
   CHECK(fs::exists(dir / "models" / "thing.glb") && fs::exists(dir / "replaced.txt"));
   std::vector<ce::PackTexture> textures;
-  ce::Palette pal;
+  ge::classic::Palette pal;
   CHECK_MSG(ce::pack_textures(src.pack, &pal, &textures, &error), error);
   CHECK(!textures.empty());
   for (const ce::PackTexture& t : textures) {
-    const auto albedo =
-        ge::lab::read_png((dir / "textures" / ce::safe_name(t.name) / "albedo.png").string());
+    const auto albedo = ge::lab::read_png(
+        (dir / "textures" / ge::classic::safe_name(t.name) / "albedo.png").string());
     CHECK_MSG(albedo && albedo->width == 2 * t.width && albedo->height == 2 * t.height, t.name);
   }
   // A rerun skips every stage, the left one too.
@@ -434,7 +435,7 @@ TEST(pack_textures_reads_a_map_that_keeps_its_textures_outside_by_their_files_an
   std::vector<uint8_t> pack;
   CHECK_MSG(ge::vfs::write_pak(files, &pack, &error), error);
   std::vector<ce::PackTexture> textures;
-  ce::Palette pal;
+  ge::classic::Palette pal;
   CHECK_MSG(ce::pack_textures(pack, &pal, &textures, &error, q2), error);
   // Each drawn texture once with its file's pixels; the sky (the sky box is drawn there) and the
   // one with no file left out; the liquid told by the map's mark, not its name.

@@ -22,7 +22,6 @@ namespace shooters_edge::client {
 namespace {
 
 namespace gd = ge::detail;
-namespace ce = ge::classicenhance;
 
 // A pump throws its hull as the slide comes back; a break drops both as it opens, down and back.
 constexpr Ejection kPump{Casing::hull, 1, 0.3f, 0.03f, 8, 2, 1, 1.4f, 1.6f, 0.3f};
@@ -124,7 +123,7 @@ void case_port(const Ejection& e, const double at[3], const double fwd[3], const
 
 void throw_case(Cases& c, const Ejection& e, const double port[3], const double fwd[3],
                 const double up_in[3], const double carry[3], double now_s) {
-  if (c.pool.pieces.empty()) c.pool = gd::make_debris_pool(kCases, ce::casing_shapes());
+  if (c.pool.pieces.empty()) c.pool = gd::make_debris_pool(kCases, ge::classic::casing_shapes());
   ge::core::Rng rng = ge::core::make_rng(c.seed);
   c.seed = c.seed * 1664525u + 1013904223u;
   // The gun's top square to its way.
@@ -191,15 +190,15 @@ ge::shooter::Vec3f angles_of_turn(const ge::core::Quat& q) {
 const char* case_sound_name(Casing c, gd::SurfaceClass on, int variant) {
   static const std::vector<std::string> names = [] {
     std::vector<std::string> v;
-    for (int k = 0; k < ce::kCasings; ++k)
+    for (int k = 0; k < ge::classic::kCasings; ++k)
       for (int s = 0; s < gd::kSurfaceClasses; ++s)
-        for (int n = 0; n < ce::kCasingVariants; ++n)
-          v.push_back(
-              ce::casing_sound_name(static_cast<Casing>(k), static_cast<gd::SurfaceClass>(s), n));
+        for (int n = 0; n < ge::classic::kCasingVariants; ++n)
+          v.push_back(ge::classic::casing_sound_name(static_cast<Casing>(k),
+                                                     static_cast<gd::SurfaceClass>(s), n));
     return v;
   }();
-  const size_t at = (size_t(c) * gd::kSurfaceClasses + size_t(on)) * ce::kCasingVariants +
-                    size_t(std::abs(variant) % ce::kCasingVariants);
+  const size_t at = (size_t(c) * gd::kSurfaceClasses + size_t(on)) * ge::classic::kCasingVariants +
+                    size_t(std::abs(variant) % ge::classic::kCasingVariants);
   return names[std::min(at, names.size() - 1)].c_str();
 }
 

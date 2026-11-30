@@ -308,7 +308,7 @@ bool video(gl::Lab& lab, ge::gpu::Device* device, const cl::SearchPath& files,
   // The runner's `--cvars` set the look as the console would ("r_muzzleflash 0", "r_particles
   // 0": a setting's before).
   ge::console::Console con;
-  shooters_edge::look::add_cvars(con, look);
+  shooters_edge::look::add_picture_cvars(con, look);
   con.execute(lab.cvars());
   o.picture = &look;
   std::vector<uint8_t> video_bytes;

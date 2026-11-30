@@ -9,7 +9,7 @@
 # cvars and the classic-enhance switches (enhance_switches.hpp) with a game's defaults, the world's and the post's options), drawn through the brush
 # plugin's renderer (ge_brush_app, linked below) with the classic enhance switches. Classic enhance
 # (plugins/classicenhance) sits over this plugin, never under it: a game links it for the cache.
-ge_add_plugin(classic ENGINE core assets audio console net overview save server ui vfs PLUGINS shooter shooterbots brush
+ge_add_plugin(classic ENGINE core assets audio console detail lab net overview save server ui vfs viewmodel PLUGINS shooter shooterbots brush
   morph progs
   APP gpu render water wind console)
 if(TARGET ge_classic_app)

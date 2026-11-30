@@ -1,4 +1,4 @@
-// plugins/classicenhance/shells.hpp: each case's model is closed round its axis, wound outward and
+// plugins/classic/enhance/shells.hpp: each case's model is closed round its axis, wound outward and
 // coloured from the palette's plain colours only; its bounce is the debris pool's kind; its sound
 // lands loud and ends silent, the same variant the same sound, a soft floor duller than a hard one,
 // metal ringing longer; the sounds' names round-trip and a stranger's name is refused.
@@ -11,11 +11,10 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classicenhance/shells.hpp"
+#include "classic/enhance/shells.hpp"
 
 namespace {
 
-namespace ce = ge::classicenhance;
 namespace gd = ge::detail;
 
 // A palette whose every colour is a grey but a few: the glowing end bright brass, which a case
@@ -61,10 +60,10 @@ double bright(const ge::audio::Pcm& p) {
 
 TEST(each_case_is_a_closed_tube_wound_outward_in_plain_colours) {
   const std::vector<uint8_t> palette = test_palette();
-  for (int k = 0; k < ce::kCasings; ++k) {
-    const auto c = static_cast<ce::Casing>(k);
-    const ge::morph::Model m = ce::casing_model(c, palette);
-    const ce::CasingSize z = ce::casing_size(c);
+  for (int k = 0; k < ge::classic::kCasings; ++k) {
+    const auto c = static_cast<ge::classic::Casing>(k);
+    const ge::morph::Model m = ge::classic::casing_model(c, palette);
+    const ge::classic::CasingSize z = ge::classic::casing_size(c);
     CHECK(m.frames.size() == 1 && m.skins.size() == 1);
     const std::vector<float>& pos = m.frames[0].positions;
     CHECK(pos.size() / 3 == m.vertex_count() && m.indices.size() % 3 == 0);
@@ -90,61 +89,62 @@ TEST(each_case_is_a_closed_tube_wound_outward_in_plain_colours) {
     for (const float st : m.st) CHECK(st >= 0 && st <= 1);
   }
   // The hull is red past its brass head; a rifle's case brass.
-  const ge::morph::Model hull = ce::casing_model(ce::Casing::hull, palette);
-  const ge::morph::Model brass = ce::casing_model(ce::Casing::brass, palette);
+  const ge::morph::Model hull = ge::classic::casing_model(ge::classic::Casing::hull, palette);
+  const ge::morph::Model brass = ge::classic::casing_model(ge::classic::Casing::brass, palette);
   CHECK(hull.skins[0].indices[size_t(3) * 32 + 15] == 40);
   CHECK(brass.skins[0].indices[size_t(5) * 32 + 15] == 41);
 }
 
 TEST(each_case_bounces_as_its_kind) {
-  const auto shapes = ce::casing_shapes();
-  CHECK(shapes.size() == size_t(ce::kCasings));
-  for (int k = 0; k < ce::kCasings; ++k)
+  const auto shapes = ge::classic::casing_shapes();
+  CHECK(shapes.size() == size_t(ge::classic::kCasings));
+  for (int k = 0; k < ge::classic::kCasings; ++k)
     CHECK(std::fabs(shapes[size_t(k)].radius_m -
-                    ce::casing_size(static_cast<ce::Casing>(k)).radius_u * 0.025) < 1e-9);
-  CHECK(shapes[size_t(ce::Casing::hull)].restitution <
-        shapes[size_t(ce::Casing::brass)].restitution);
+                    ge::classic::casing_size(static_cast<ge::classic::Casing>(k)).radius_u *
+                        0.025) < 1e-9);
+  CHECK(shapes[size_t(ge::classic::Casing::hull)].restitution <
+        shapes[size_t(ge::classic::Casing::brass)].restitution);
 }
 
 TEST(a_case_lands_loud_rings_by_what_it_lands_on_and_ends_silent) {
-  for (int k = 0; k < ce::kCasings; ++k) {
-    const auto c = static_cast<ce::Casing>(k);
-    const ge::audio::Pcm stone = ce::casing_sound(c, gd::SurfaceClass::stone, 1);
-    CHECK(stone.rate == ce::kCasingRate && !stone.samples.empty());
+  for (int k = 0; k < ge::classic::kCasings; ++k) {
+    const auto c = static_cast<ge::classic::Casing>(k);
+    const ge::audio::Pcm stone = ge::classic::casing_sound(c, gd::SurfaceClass::stone, 1);
+    CHECK(stone.rate == ge::classic::kCasingRate && !stone.samples.empty());
     float peak = 0;
     for (const float s : stone.samples) peak = std::max(peak, std::fabs(s));
     CHECK(std::fabs(peak - 0.6f) < 1e-5f);
     CHECK(stone.samples.back() == 0);
     // The same variant is the same sound; another is not.
-    CHECK(ce::casing_sound(c, gd::SurfaceClass::stone, 1).samples == stone.samples);
-    CHECK(ce::casing_sound(c, gd::SurfaceClass::stone, 2).samples != stone.samples);
+    CHECK(ge::classic::casing_sound(c, gd::SurfaceClass::stone, 1).samples == stone.samples);
+    CHECK(ge::classic::casing_sound(c, gd::SurfaceClass::stone, 2).samples != stone.samples);
     // Dirt is duller than stone; brass on metal rings longer than on dirt.
-    const ge::audio::Pcm dirt = ce::casing_sound(c, gd::SurfaceClass::dirt, 1);
+    const ge::audio::Pcm dirt = ge::classic::casing_sound(c, gd::SurfaceClass::dirt, 1);
     CHECK(bright(dirt) < bright(stone));
-    const ge::audio::Pcm metal = ce::casing_sound(c, gd::SurfaceClass::metal, 1);
+    const ge::audio::Pcm metal = ge::classic::casing_sound(c, gd::SurfaceClass::metal, 1);
     CHECK(tail_share(metal) > tail_share(dirt));
   }
 }
 
 TEST(the_sounds_names_round_trip_and_a_strangers_is_refused) {
-  for (int k = 0; k < ce::kCasings; ++k)
+  for (int k = 0; k < ge::classic::kCasings; ++k)
     for (int s = 0; s < gd::kSurfaceClasses; ++s)
-      for (int v = 0; v < ce::kCasingVariants; ++v) {
-        const std::string name =
-            ce::casing_sound_name(static_cast<ce::Casing>(k), static_cast<gd::SurfaceClass>(s), v);
-        ce::Casing c{};
+      for (int v = 0; v < ge::classic::kCasingVariants; ++v) {
+        const std::string name = ge::classic::casing_sound_name(
+            static_cast<ge::classic::Casing>(k), static_cast<gd::SurfaceClass>(s), v);
+        ge::classic::Casing c{};
         gd::SurfaceClass on{};
         int variant = -1;
-        CHECK(ce::parse_casing_sound(name, &c, &on, &variant));
+        CHECK(ge::classic::parse_casing_sound(name, &c, &on, &variant));
         CHECK(int(c) == k && int(on) == s && variant == v);
       }
-  CHECK(ce::casing_sound_name(ce::Casing::brass, gd::SurfaceClass::metal, 6) ==
+  CHECK(ge::classic::casing_sound_name(ge::classic::Casing::brass, gd::SurfaceClass::metal, 6) ==
         "ce/shell/brass/metal/2");
-  ce::Casing c{};
+  ge::classic::Casing c{};
   gd::SurfaceClass on{};
   int v = 0;
   for (const char* bad :
        {"weapons/guncock.wav", "ce/shell/brass/metal", "ce/shell/tin/metal/1",
         "ce/shell/brass/glass/1", "ce/shell/brass/metal/9", "ce/shell/brass/metal/12"})
-    CHECK(!ce::parse_casing_sound(bad, &c, &on, &v));
+    CHECK(!ge::classic::parse_casing_sound(bad, &c, &on, &v));
 }

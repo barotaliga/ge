@@ -52,7 +52,7 @@
 
 #include "brush/app/bsp_draw.hpp"
 #include "brush/map.hpp"
-#include "classicenhance/hologram.hpp"
+#include "classic/enhance/hologram.hpp"
 #include "gpu/device.hpp"
 #include "render/frame.hpp"
 #include "render/morph.hpp"
@@ -148,7 +148,7 @@ inline constexpr float kBoxLowUnits = -24, kBoxHighUnits = 32;
 // slot names (`Placed::skin_name`), when a recording or a joined server sends one.
 // `case_hull`, `case_brass`, `case_heavy`: the guns' spent cases (r_shells, shells.hpp), made by
 // classic enhance (classicenhance/shells.hpp's `casing_model`, in the game's palette), in
-// classicenhance::Casing's order; never read from the packs.
+// classic::Casing's order; never read from the packs.
 // `q2_fx` on: Quake II's model effects (q2_model_fx.hpp's Q2FxModel, in its order).
 // `bubble` after them: the bubble the engine draws under r_bubbles (classicenhance's replace.hpp),
 // made at load when the pack has no such sprite, so a game whose bubbles are specks on the wire
@@ -214,7 +214,7 @@ struct Returning {
 // Every item coming back within `within_s` (none in a game whose rules cannot say).
 void place_returning(const Listen& l, double within_s, std::vector<Returning>& out);
 // `item` drawn as the hologram `h` (its see-through share, blue light and shell).
-Placed hologram_of(const Placed& item, const ge::classicenhance::HologramLook& h);
+Placed hologram_of(const Placed& item, const ge::classic::HologramLook& h);
 
 struct ModelLoad {
   std::span<const std::string> names;  // the server's model list

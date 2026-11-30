@@ -291,7 +291,7 @@ void run(gl::Lab& lab) {
   shooters_edge::look::Picture look;
   {
     ge::console::Console con;
-    shooters_edge::look::add_cvars(con, look);
+    shooters_edge::look::add_picture_cvars(con, look);
     con.execute(lab.arg("cvars"));
     con.execute(lab.cvars());  // the runner's --cvars, after the lab's own (`ge lab pair`)
     for (const auto& p : con.problems()) lab.note("--cvars: " + p.what);

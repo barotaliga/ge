@@ -14,6 +14,19 @@ maps) and `morph` (the models and sprites):
 `plugins/classicenhance/CMakeLists.txt`'s `ge_add_plugin` line is the list (`detail` for the
 spent shells' bounce and the surfaces their landings are heard on).
 
+**It is built in or left out** (`-DGE_PLUGINS_OFF=classicenhance`). What every game reads of it
+lives in the classic plugin, so a game draws without it: the cache's layout and its readers
+(`classic/enhance/cache.hpp`, `cached.hpp`), the pack's palette (`palette.hpp`), the held
+weapons from the pack (`weapons.hpp`), the spent shells (`shells.hpp`), the replaced models
+(`replace.hpp`), the hologram (`hologram.hpp`) and the models' cache names (`models.hpp`), beside
+the switches' catalog (`classic/enhance_switches.hpp`). This plugin is the enhancing itself (the
+source, the stages, the upscaler, the menu page, the tool, the CLI group) and it registers the
+settings (`app/look_cvars.hpp`: every switch, `r_enhance`, the three quality levels). A game takes
+it by `if(TARGET ge_classicenhance)` and says so to its code (Shooter's Edge: `SE_CLASSIC_ENHANCE`,
+`shooters_edge_enhance`); left out, `Picture::enhance` is 0 so every switch reads off, and no
+setting, page, row or command of its is built (`tests/shooters_edge_enhance_module_test.cpp`).
+A new piece a game must read goes in `plugins/classic/enhance/`, never here.
+
 ## The line that keeps it legal
 
 - **Ship the pipeline, never its output.** The shareware pack may be passed on only unchanged;

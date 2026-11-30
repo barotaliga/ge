@@ -301,7 +301,7 @@ void run(gl::Lab& lab) {
   const uint32_t kH = size.size() > 1 ? static_cast<uint32_t>(size[1]) : 250;
   shooters_edge::look::Picture look;
   ge::console::Console con;
-  shooters_edge::look::add_cvars(con, look);
+  shooters_edge::look::add_picture_cvars(con, look);
   con.execute(lab.arg("cvars"));
   con.execute(lab.cvars());
   cl::WorldDrawPtr worlds[2];

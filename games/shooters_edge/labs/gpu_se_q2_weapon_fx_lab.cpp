@@ -424,7 +424,7 @@ void run(gl::Lab& lab) {
       if (std::string_view(look_name) == "modern" && !lab.cvars().empty()) {
         // --cvars: the modern side's settings (`r_shadows_live_quality high`), the classic's kept.
         ge::console::Console con;
-        shooters_edge::look::add_cvars(con, look);
+        shooters_edge::look::add_picture_cvars(con, look);
         con.execute(lab.cvars());
       }
       const cl::ModelLoad load{l.server->models, {}, {}};
@@ -453,7 +453,7 @@ void run(gl::Lab& lab) {
                                                    ? adapter.game->held_weapons
                                                    : std::span<const std::string_view>{})) {
         lab.fail(why,
-                 "Fix the weapon's fire in plugins/classicenhance/weapons.cpp. Skill: render.");
+                 "Fix the weapon's fire in plugins/classic/enhance/weapons.cpp. Skill: render.");
         return;
       }
       shooters_edge::view::HandFrame hand;

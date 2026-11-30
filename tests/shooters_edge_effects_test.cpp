@@ -212,10 +212,11 @@ TEST(the_looks_switch_the_world_renderer_and_the_post) {
   CHECK(lk::effects_glow(lk::Look::classic) == 1 && lk::effects_glow(lk::Look::modern) < 1);
 }
 
+#if SE_CLASSIC_ENHANCE  // classic enhance's settings and pages exist only when it is built in
 TEST(the_picture_cvars_tune_the_modern_look_and_leave_the_classic) {
   ge::console::Console con;
   lk::Picture pic;
-  lk::add_cvars(con, pic);
+  lk::add_picture_cvars(con, pic);
   CHECK(lk::look_of(pic) == lk::Look::modern);  // the window opens on the modern look
   CHECK(pic.ce.water && pic.ce.flames);         // and every enhancement on
   con.execute("r_water 0; r_look classic");
@@ -233,11 +234,12 @@ TEST(the_picture_cvars_tune_the_modern_look_and_leave_the_classic) {
   con.execute("r_look retro");
   CHECK(lk::look_of(pic) == lk::Look::modern);
 }
+#endif
 
 TEST(r_bubbles_share_draws_a_third_of_the_bubbles_by_default_and_none_at_0) {
   ge::console::Console con;
   lk::Picture pic;
-  lk::add_cvars(con, pic);
+  lk::add_picture_cvars(con, pic);
   CHECK(pic.bubbles_share == 0.3);
   con.execute("r_bubbles_share 0");
   CHECK(pic.bubbles_share == 0);
@@ -248,26 +250,29 @@ TEST(r_bubbles_share_draws_a_third_of_the_bubbles_by_default_and_none_at_0) {
 TEST(r_water_specks_is_off_by_default_and_reaches_the_modern_worlds_options) {
   ge::console::Console con;
   lk::Picture pic;
-  lk::add_cvars(con, pic);
+  lk::add_picture_cvars(con, pic);
   CHECK(lk::world_options(lk::Look::modern, {}, pic).water_specks == 0);
   con.execute("r_water_specks 0.5");
   CHECK(lk::world_options(lk::Look::modern, {}, pic).water_specks == 0.5);
 }
 
+#if SE_CLASSIC_ENHANCE  // classic enhance's settings and pages exist only when it is built in
 TEST(r_skies_picks_our_sky_or_the_packs_in_the_modern_look) {
   ge::console::Console con;
   lk::Picture pic;
-  lk::add_cvars(con, pic);
+  lk::add_picture_cvars(con, pic);
   CHECK(!lk::world_options(lk::Look::modern, {}, pic).pack_sky);  // on: our sky
   con.execute("r_skies 0");
   CHECK(lk::world_options(lk::Look::modern, {}, pic).pack_sky);
   CHECK(!lk::world_options(lk::Look::classic, {}, pic).pack_sky);  // the classic's own already
 }
+#endif
 
+#if SE_CLASSIC_ENHANCE  // classic enhance's settings and pages exist only when it is built in
 TEST(r_enhance_0_turns_every_switch_off_and_1_gives_each_its_own_back) {
   ge::console::Console con;
   lk::Picture pic;
-  lk::add_cvars(con, pic);
+  lk::add_picture_cvars(con, pic);
   con.execute("r_decals 0");
   con.run();
   con.execute("r_enhance 0");
@@ -285,11 +290,13 @@ TEST(r_enhance_0_turns_every_switch_off_and_1_gives_each_its_own_back) {
   lk::apply_enhance(pic, con.cvars());
   CHECK(pic.ce.skies && pic.ce.textures && !pic.ce.decals && !pic.ce.flames);
 }
+#endif
 
+#if SE_CLASSIC_ENHANCE  // classic enhance's settings and pages exist only when it is built in
 TEST(r_relief_and_r_parallax_light_the_enhanced_textures_in_the_modern_look) {
   ge::console::Console con;
   lk::Picture pic;
-  lk::add_cvars(con, pic);
+  lk::add_picture_cvars(con, pic);
   const auto on = lk::world_options(lk::Look::modern, {}, pic);
   CHECK(on.relief && on.parallax > 0);
   con.execute("r_parallax 0");
@@ -298,16 +305,19 @@ TEST(r_relief_and_r_parallax_light_the_enhanced_textures_in_the_modern_look) {
   con.execute("r_relief 0");
   CHECK(!lk::world_options(lk::Look::modern, {}, pic).relief);
 }
+#endif
 
+#if SE_CLASSIC_ENHANCE  // classic enhance's settings and pages exist only when it is built in
 TEST(r_rebake_adds_the_cached_bounce_in_the_modern_look_only) {
   ge::console::Console con;
   lk::Picture pic;
-  lk::add_cvars(con, pic);
+  lk::add_picture_cvars(con, pic);
   CHECK(lk::world_options(lk::Look::modern, {}, pic).rebake_bounce);
   CHECK(!lk::world_options(lk::Look::classic, {}, pic).rebake_bounce);
   con.execute("r_rebake 0");
   CHECK(!lk::world_options(lk::Look::modern, {}, pic).rebake_bounce);
 }
+#endif
 
 double linear_land(double share) { return 0.7 * share; }
 
@@ -422,7 +432,7 @@ TEST(r_drawflat_and_r_fastsky_paint_walls_floors_and_sky_in_one_colour_each) {
   namespace lk = shooters_edge::look;
   ge::console::Console con;
   lk::Picture pic;
-  lk::add_cvars(con, pic);
+  lk::add_picture_cvars(con, pic);
   auto o = lk::world_options(lk::Look::classic, {}, pic);
   CHECK(!o.flat_walls && !o.flat_floors && !o.fast_sky);  // textured, the map's sky, by default
   con.execute("r_drawflat 1; r_drawflat_wall \"255 0 51\"; r_drawflat_floor 102; r_fastsky 1");
@@ -450,7 +460,7 @@ TEST(r_dynamic_0_puts_out_the_moments_lights_in_either_look) {
   namespace lk = shooters_edge::look;
   ge::console::Console con;
   lk::Picture pic;
-  lk::add_cvars(con, pic);
+  lk::add_picture_cvars(con, pic);
   CHECK(lk::world_options(lk::Look::classic, {}, pic).dynamic_strength == 1);
   CHECK(lk::world_options(lk::Look::modern, {}, pic).dynamic_strength == pic.fx_lights);
   con.execute("r_dynamic 0; r_fullbrightskins 0.5");
@@ -465,7 +475,7 @@ TEST(the_v_cvars_tone_each_layer_of_the_screens_tint) {
   namespace lk = shooters_edge::look;
   ge::console::Console con;
   lk::Picture pic;
-  lk::add_cvars(con, pic);
+  lk::add_picture_cvars(con, pic);
   CHECK(pic.content_blend == 1 && pic.damage_blend == 1 && pic.cshift_percent == 100);
   CHECK(pic.poly_blend);
   con.execute("v_contentblend 0; v_damagecshift 0.5; v_quadcshift 2; v_cshiftpercent 40");
@@ -501,7 +511,7 @@ TEST(an_item_taken_flashes_the_view_gold_for_half_a_second_unless_cl_bonusflash_
   CHECK(std::fabs(a[3] - 50 / 255.0) < 1e-12 && a[0] > a[1] && a[1] > a[2]);  // gold
   ge::console::Console con;
   lk::Picture pic;
-  lk::add_cvars(con, pic);
+  lk::add_picture_cvars(con, pic);
   CHECK(pic.bonus_flash);
   con.execute("v_bonusflash 0");
   CHECK(!pic.bonus_flash);
@@ -535,7 +545,7 @@ TEST(the_powers_tint_by_the_items_held_never_by_the_own_glow) {
 TEST(gl_damageblend_frac_moves_a_hit_s_flash_to_a_frame_round_the_view) {
   ge::console::Console con;
   lk::Picture pic;
-  lk::add_cvars(con, pic);
+  lk::add_picture_cvars(con, pic);
   CHECK(pic.damage_frac == 0);  // the classic look's own: Quake's flash over the whole view
   fx::Screen hit;
   hit.hurt = 100;
@@ -575,7 +585,7 @@ TEST(r_lightmap_draws_every_solid_face_grey_under_its_light) {
   namespace lk = shooters_edge::look;
   ge::console::Console con;
   lk::Picture pic;
-  lk::add_cvars(con, pic);
+  lk::add_picture_cvars(con, pic);
   con.execute("r_drawflat 2; r_lightmap 1");
   for (const auto look : {lk::Look::classic, lk::Look::modern}) {
     const auto o = lk::world_options(look, {}, pic);
@@ -589,7 +599,7 @@ TEST(r_rocketlight_r_explosionlight_and_r_powerupglow_put_out_their_own_kind) {
   namespace fx = shooters_edge::effects;
   ge::console::Console con;
   lk::Picture pic;
-  lk::add_cvars(con, pic);
+  lk::add_picture_cvars(con, pic);
   const double at[3] = {1, 2, 3};
   fx::Light explosion, power;
   CHECK(fx::explosion_light(at, 0.1, &explosion));
@@ -614,7 +624,7 @@ TEST(r_waterwarp_reaches_the_world_options_and_never_the_field_of_view) {
   namespace lk = shooters_edge::look;
   ge::console::Console con;
   lk::Picture pic;
-  lk::add_cvars(con, pic);
+  lk::add_picture_cvars(con, pic);
   CHECK(lk::world_options(lk::Look::modern, {}, pic).water_warp);
   con.execute("r_waterwarp 0");
   CHECK(!pic.water_warp);
@@ -625,7 +635,7 @@ TEST(r_drawentities_0_draws_no_model_but_the_map) {
   namespace lk = shooters_edge::look;
   ge::console::Console con;
   lk::Picture pic;
-  lk::add_cvars(con, pic);
+  lk::add_picture_cvars(con, pic);
   const std::vector<int> placed = {1, 2, 3};
   CHECK(lk::drawn_models(pic, std::span<const int>(placed)).size() == 3);
   con.execute("r_drawentities 0");
@@ -636,7 +646,7 @@ TEST(gl_texturemode_draws_the_textures_crisp_or_smooth_in_either_look) {
   namespace lk = shooters_edge::look;
   ge::console::Console con;
   lk::Picture pic;
-  lk::add_cvars(con, pic);
+  lk::add_picture_cvars(con, pic);
   // Empty: each look's own.
   CHECK(lk::world_options(lk::Look::classic, {}, pic).crisp);
   CHECK(!lk::world_options(lk::Look::modern, {}, pic).crisp);
@@ -655,7 +665,7 @@ TEST(gl_picmip_draws_the_textures_from_a_coarser_mip_in_either_look) {
   namespace lk = shooters_edge::look;
   ge::console::Console con;
   lk::Picture pic;
-  lk::add_cvars(con, pic);
+  lk::add_picture_cvars(con, pic);
   CHECK(lk::world_options(lk::Look::classic, {}, pic).picmip == 0);
   con.execute("r_picmip 2");
   for (const auto look : {lk::Look::classic, lk::Look::modern})

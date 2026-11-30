@@ -132,7 +132,9 @@ TEST(help_catalog_and_skill_cover_every_row) {
   for (const char* want : {"settings set", "servers", "players", "rcon", "host", "host stop",
                            "join", "logs", "content", "demos play", "demos pack", "demos unpack",
                            "pak ls", "pak extract", "pak build", "pak convert", "pak sum"})
-    CHECK_MSG(std::find(names.begin(), names.end(), want) != names.end(), want);
+    CHECK_MSG(std::find(names.begin(), names.end(), want) != names.end() ||
+                  (!SE_CLASSIC_ENHANCE && std::string_view(want) == "content"),
+              want);  // content is classic enhance's, left out with it
   CHECK(run({"skill"}, out, root) == 0);
   CHECK(out.rfind("---\nname: shooters-edge\n", 0) == 0);
   for (const std::string& n : names)
@@ -493,9 +495,11 @@ TEST(where_demos_and_content) {
   CHECK(j["result.demos.0.name"].text == "duel" || j["result.demos.0.name"].text == "final");
   CHECK(j.count("result.demos.1.name") == 1 && j.count("result.demos.2.name") == 0);
   CHECK(run({"demos", "play", "nothing"}, out, root) == 1);
+#if SE_CLASSIC_ENHANCE
   // No packs in the folder: refused with the next step.
   CHECK(run({"content", "--json"}, out, root) == 1);
   CHECK(parse(out)["ok"].boolean == false);
+#endif
   fs::remove_all(root);
 }
 

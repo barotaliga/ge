@@ -73,8 +73,8 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "classic/content/profile.hpp"
+#include "classic/enhance/cache.hpp"
 #include "classic/rulesets.hpp"
-#include "classicenhance/cache.hpp"
 #include "classicenhance/pipeline.hpp"
 #include "classicenhance/texture.hpp"
 #include "console/console.hpp"
@@ -170,13 +170,13 @@ bool fixture_game(std::vector<uint8_t>& out, std::string& error) {
 bool enhance_fixture(std::span<const uint8_t> pack, const std::filesystem::path& root,
                      std::string& error) {
   namespace ce = ge::classicenhance;
-  ce::Palette palette;
+  ge::classic::Palette palette;
   std::vector<ce::PackTexture> textures;
   if (!ce::pack_textures(pack, &palette, &textures, &error)) return false;
-  const std::filesystem::path dir = ce::pack_dir(root, ge::assets::sha256_hex(pack));
+  const std::filesystem::path dir = ge::classic::pack_dir(root, ge::assets::sha256_hex(pack));
   for (const ce::PackTexture& t : textures) {
     const ce::Enhanced e = ce::enhance_texture(t.name, t.indexed, t.width, t.height, palette);
-    const std::filesystem::path at = dir / "textures" / ce::safe_name(t.name);
+    const std::filesystem::path at = dir / "textures" / ge::classic::safe_name(t.name);
     std::filesystem::create_directories(at);
     const std::pair<const char*, const ge::assets::Image*> maps[] = {{"albedo", &e.albedo},
                                                                      {"height", &e.height},
@@ -191,7 +191,7 @@ bool enhance_fixture(std::span<const uint8_t> pack, const std::filesystem::path&
       }
     }
   }
-  if (!ce::write_record(dir, "textures", "se-client fixture")) return false;
+  if (!ge::classic::write_record(dir, "textures", "se-client fixture")) return false;
   // Each map's light rebaked (the lightmap stage's file), quickly: the halls are small.
   ge::vfs::Pak pak_dir;
   if (!ge::vfs::read_pak(pack, &pak_dir, &error)) return false;
@@ -664,7 +664,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   shooters_edge::look::Picture looks[2];
   ge::console::Console con[2];
   for (int k = 0; k < 2; ++k) {
-    shooters_edge::look::add_cvars(con[k], looks[k]);
+    shooters_edge::look::add_picture_cvars(con[k], looks[k]);
     shooters_edge::menu::add_quality(con[k]);  // `--cvars="r_quality 5"`: a level of the preset
     if (remix.figure != nullptr) looks[k].all_figures = remix.figure->folder;
   }

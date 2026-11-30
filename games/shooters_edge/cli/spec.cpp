@@ -19,7 +19,9 @@
 #include "capture/screenshot.hpp"
 #include "classic/content/profile.hpp"
 #include "classic/rulesets.hpp"
+#if SE_CLASSIC_ENHANCE
 #include "classicenhance/cli/commands.hpp"
+#endif
 #include "console/clock_macros.hpp"
 #include "console/ruleset.hpp"
 #include "console/view.hpp"
@@ -760,7 +762,9 @@ gc::Spec make() {
   s.spectate_words = spectate_words;
   s.tv_words = tv_words;
   s.demo_words = demo_words;
-  s.commands = ge::classicenhance::cli::commands();
+#if SE_CLASSIC_ENHANCE
+  s.commands = ge::classicenhance::cli::commands();  // classic enhance's group, when built
+#endif
   for (const ge::gamecli::Command& c : ge::brush::cli::commands()) s.commands.push_back(c);
   s.command_flags = ge::brush::cli::command_flags();
   // The toolkit's qc and map rows, their tools run in this process, and its mod rows: the game

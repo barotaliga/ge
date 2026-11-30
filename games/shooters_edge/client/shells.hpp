@@ -27,14 +27,14 @@
 #include <unordered_map>
 #include <vector>
 
-#include "classicenhance/shells.hpp"
+#include "classic/enhance/shells.hpp"
 #include "core/quat.hpp"
 #include "detail/debris.hpp"
 #include "shooter/vec.hpp"
 
 namespace shooters_edge::client {
 
-using ge::classicenhance::Casing;
+using ge::classic::Casing;
 
 // How a gun throws its spent cases.
 struct Ejection {

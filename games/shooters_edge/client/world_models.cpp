@@ -20,12 +20,12 @@
 #include "assets/image.hpp"
 #include "assets/tga.hpp"
 #include "brush/read.hpp"
+#include "classic/enhance/cached.hpp"
+#include "classic/enhance/models.hpp"
+#include "classic/enhance/replace.hpp"
+#include "classic/enhance/shells.hpp"
 #include "classic/flash_blend.hpp"
 #include "classic/vweps.hpp"
-#include "classicenhance/cached.hpp"
-#include "classicenhance/models.hpp"
-#include "classicenhance/replace.hpp"
-#include "classicenhance/shells.hpp"
 #include "core/output.hpp"
 #include "morph/read.hpp"
 #include "render/sprite_shapes.hpp"
@@ -727,12 +727,12 @@ void place_returning(const Listen& l, double within_s, std::vector<Returning>& o
 }
 
 int made_case(std::string_view name) {
-  for (int k = 0; k < ge::classicenhance::kCasings; ++k)
+  for (int k = 0; k < ge::classic::kCasings; ++k)
     if (name == kEffectModels[size_t(EffectModel::case_hull) + size_t(k)]) return k;
   return -1;
 }
 
-Placed hologram_of(const Placed& item, const ge::classicenhance::HologramLook& h) {
+Placed hologram_of(const Placed& item, const ge::classic::HologramLook& h) {
   Placed p = item;
   p.alpha = h.alpha;
   p.holo_blue = h.blue;
@@ -813,14 +813,13 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
     }
     if (i == 1 || name.empty()) continue;
     k.path = name;
-    const ge::classicenhance::Replacement* rep = ge::classicenhance::replacement_of(name);
+    const ge::classic::Replacement* rep = ge::classic::replacement_of(name);
     if (rep != nullptr) k.effect = rep->effect;
     OpenedModel opened;
     std::string error;
     if (const int made = own ? made_case(name) : -1; made >= 0) {  // the spent cases: made here
       opened.form = ModelForm::morph;
-      opened.morph =
-          ge::classicenhance::casing_model(static_cast<ge::classicenhance::Casing>(made), palette);
+      opened.morph = ge::classic::casing_model(static_cast<ge::classic::Casing>(made), palette);
     } else if (!game.open_model(game, files, name, opened, error)) {
       if (own && rep != nullptr && rep->effect == "bubbles") {
         // The engine's bubble with no pack sprite under it (Quake II's): its made frame alone,
@@ -874,10 +873,9 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
       }
       if (!load.cache.empty() && !model.skins.empty() && !any_stand_in) {
         std::vector<ge::assets::Image> big;
-        const std::string stem =
-            ge::classicenhance::model_name(skin_of[i].empty() ? name : skin_of[i]);
-        if (ge::classicenhance::cached_skins(load.cache, stem, uint32_t(model.skins[0].width),
-                                             uint32_t(model.skins[0].height), &big) &&
+        const std::string stem = ge::classic::model_name(skin_of[i].empty() ? name : skin_of[i]);
+        if (ge::classic::cached_skins(load.cache, stem, uint32_t(model.skins[0].width),
+                                      uint32_t(model.skins[0].height), &big) &&
             big.size() == model.skins.size()) {
           for (size_t s = 0; s < big.size(); s++) {
             const uint32_t from = scale_of(morphs[k.first + s].skin, big[s]);
@@ -889,7 +887,7 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
       }
       if (rep != nullptr &&
           !rep->keep_glowing) {  // the engine's fire burns in its painted flame's place
-        const mo::Model bare = ge::classicenhance::drop_glowing(model);
+        const mo::Model bare = ge::classic::drop_glowing(model);
         k.bare = uint32_t(morphs.size());
         for (size_t s = 0; s < std::max<size_t>(1, bare.skins.size()); s++)
           morphs.push_back(models::morph_from_alias(bare, palette, int(s)));
@@ -1257,7 +1255,7 @@ void add_shell(WorldModels& m, const Placed& p, const PowerLook& look, const gr:
 void hologram_light(gr::MorphDraw& g, float blue) {
   for (int c = 0; c < 3; c++) {
     const float own = g.ambient[c] + g.shade[c];
-    const float b = ge::classicenhance::kHologramBlue[c] * std::max(0.6f, own);
+    const float b = ge::classic::kHologramBlue[c] * std::max(0.6f, own);
     g.ambient[c] += blue * (b - g.ambient[c]);
     g.shade[c] *= 1 - blue;
   }
@@ -1269,7 +1267,7 @@ void add_hologram_shell(WorldModels& m, const Placed& p, const gr::MorphDraw& pl
   if (m.morph_draws.size() >= gr::kMaxMorphDraws) return;
   gr::MorphDraw shell = plain;
   shell.shell_push = float(kHologramShellUnits * br::kUnitM) * p.scale;
-  for (int c = 0; c < 3; c++) shell.shell[c] = ge::classicenhance::kHologramBlue[c];
+  for (int c = 0; c < 3; c++) shell.shell[c] = ge::classic::kHologramBlue[c];
   shell.alpha = p.holo_shell;
   shell.burn = {};
   shell.blood = {};

@@ -14,7 +14,7 @@
 // ge:keywords lab classicenhance viewmodel held-weapon first-person mdl lightmap probe floor
 // ge:keywords muzzle-flash torch lineup fire spots
 // ge:skill classicenhance labs
-// ge:test tests/classicenhance_weapons_test.cpp
+// ge:test tests/classic_enhance_weapons_test.cpp
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -25,8 +25,8 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "camera/pose.hpp"
+#include "classic/enhance/weapons.hpp"
 #include "classicenhance/source.hpp"
-#include "classicenhance/weapons.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "fixtures.hpp"
@@ -111,7 +111,7 @@ std::vector<Spot> spots_of(const br::Map& map) {
     bool found = false;
     float floor = 0;
     Spot s;
-    s.probe = ce::probe_under(map, o, &found, &floor);
+    s.probe = ge::classic::probe_under(map, o, &found, &floor);
     if (!found) continue;
     s.eye[0] = o[0];
     s.eye[1] = o[1];
@@ -131,7 +131,7 @@ std::vector<Spot> spots_of(const br::Map& map) {
 
 struct Scene {
   const br::Map* map = nullptr;
-  const ce::Palette* palette = nullptr;
+  const ge::classic::Palette* palette = nullptr;
   int width = 480, height = 360;
 };
 
@@ -159,7 +159,7 @@ Picture frame(const Scene& sc, const Spot& spot, const vm::HeldModel& gun, int f
   std::vector<float> gp, gn;
   vm::place_held(gun, place, fa, fb, ft, gp, gn);
   const float grip[3] = {float(place.m[3]), float(place.m[7]), float(place.m[11] + 0.4)};
-  vm::Lighting lit = vm::light_held(spot.probe, lights, view, grip, ce::kClassicFloor);
+  vm::Lighting lit = vm::light_held(spot.probe, lights, view, grip, ge::classic::kClassicFloor);
   lit.gloss = 0.25f;
   if (gun_level) *gun_level = (lit.ambient[0] + lit.ambient[1] + lit.ambient[2]) / 3.0;
   vm::DrawLit d;
@@ -237,7 +237,7 @@ void run(ge::lab::Lab& lab) {
   sc.width = width;
   sc.height = width * 3 / 4;
   const std::string path = lab.arg("source");
-  ce::Palette palette;
+  ge::classic::Palette palette;
   br::Map map;
   std::vector<Weapon> weapons;
   std::string error;
@@ -250,7 +250,8 @@ void run(ge::lab::Lab& lab) {
       lab.fail(error, "next: run tests/brush_read_test; skill: brush.");
       return;
     }
-    weapons.push_back({"fixture", ce::held_from_morph(ce::labs::fixture_weapon(palette), palette)});
+    weapons.push_back(
+        {"fixture", ge::classic::held_from_morph(ce::labs::fixture_weapon(palette), palette)});
   } else {
     ce::Source src;
     if (!ce::open_source(path, &src, &error)) {
@@ -278,8 +279,8 @@ void run(ge::lab::Lab& lab) {
       return;
     }
     std::vector<std::string> skipped;
-    for (ce::PackWeapon& w : ce::pack_weapons(src.pack, &skipped)) {
-      weapons.push_back({w.name, ce::held_from_morph(w.model, palette)});
+    for (ge::classic::PackWeapon& w : ge::classic::pack_weapons(src.pack, &skipped)) {
+      weapons.push_back({w.name, ge::classic::held_from_morph(w.model, palette)});
     }
     for (const std::string& s : skipped) lab.note("skipped: " + s);
     lab.note(
@@ -302,7 +303,7 @@ void run(ge::lab::Lab& lab) {
   std::sort(spots.begin(), spots.end(),
             [](const Spot& a, const Spot& b) { return a.level < b.level; });
 
-  const vm::PlaceRow row = ce::classic_weapon_row();
+  const vm::PlaceRow row = ge::classic::classic_weapon_row();
   vm::PlaceState rest_state;
   const vm::Placement rest = vm::frame_viewmodel(row, vm::PlaceInput{}, rest_state, 1.0 / 60);
 
@@ -451,9 +452,9 @@ void run(ge::lab::Lab& lab) {
     for (int f = 0; f < frames; f++) {
       vm::PlaceInput in;
       in.shot = f == 1 ? 1.0 : 0.0;
-      const vm::Placement p = vm::frame_viewmodel(row, in, st, ce::kFrameSeconds);
+      const vm::Placement p = vm::frame_viewmodel(row, in, st, ge::classic::kFrameSeconds);
       std::vector<vm::PointLight> lights;
-      if (f >= 1 && f <= 2) lights.push_back(ce::muzzle_flash_light(muzzle));
+      if (f >= 1 && f <= 2) lights.push_back(ge::classic::muzzle_flash_light(muzzle));
       panels.push_back(frame(sc, dark, gun.held, f, f, 0, p, lights));
       labels.push_back(gun.held.frames[size_t(f)].name + (lights.empty() ? "" : " +flash"));
     }
@@ -468,7 +469,7 @@ void run(ge::lab::Lab& lab) {
 
   {
     // The enhanced mode's live torches beside the baked light alone, where a torch is nearest.
-    const std::vector<vm::PointLight> flames = ce::flame_lights(map);
+    const std::vector<vm::PointLight> flames = ge::classic::flame_lights(map);
     lab.metric("flames", double(flames.size()), "count");
     if (!flames.empty()) {
       size_t best = 0;
@@ -510,7 +511,7 @@ const ge::lab::LabSpec kSpec{
     "classic-weapons",
     ge::lab::LabKind::picture,
     "plugin:classicenhance",
-    "plugins/classicenhance/weapons",
+    "plugins/classic/enhance/weapons",
     "classicenhance",
     "Do the classic held weapons sit where Quake holds them and take the light of the "
     "map round the player?",

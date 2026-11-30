@@ -63,6 +63,7 @@
 
 #include <deque>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -70,8 +71,10 @@
 
 #include "capture/gallery.hpp"
 #include "classic/enhance_switches.hpp"
+#if SE_CLASSIC_ENHANCE
 #include "classicenhance/menu.hpp"
 #include "classicenhance/progress.hpp"
+#endif
 #include "console/console.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/classic_view.hpp"
@@ -88,6 +91,12 @@
 #include "ui/menu_view.hpp"
 
 namespace shooters_edge::menu {
+
+// A run of classic enhance that ended (GameMenu::take_ended).
+struct RunEnded {
+  std::string said;    // "classic enhance: <game> enhanced", or stopped with the reason
+  bool wrote = false;  // a stage ran and wrote to the cache
+};
 
 class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by subject
  public:
@@ -122,16 +131,21 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // The install the window has open (its folder; "" none): what ENHANCE enhances.
   void set_game(std::string basedir);
   const std::string& game() const { return game_; }
-  // `fs_enhance_auto`: a game loaded is enhanced at once.
+  // `fs_enhance_auto`: a game loaded is enhanced at once (never in a build without classic
+  // enhance, SE_CLASSIC_ENHANCE 0, where `enhance_game` refuses).
   bool auto_enhance() const { return auto_; }
   // A run of the loaded install started (one of another install stopped first; one of this
   // install running is kept); with `watch` the menu, when open, shows it. False with the reason,
   // which the enhancing page shows too.
   bool enhance_game(bool watch, std::string* error);
+#if SE_CLASSIC_ENHANCE
   // The run, null before the first.
   const ge::classicenhance::EnhanceJob* job() const { return job_.get(); }
-  // True once, after a run ended (finished, failed or cancelled).
-  bool take_ended();
+#endif
+  // Once, after a run ended (finished, failed or cancelled): its line for the console and whether a
+  // stage wrote to the cache (the world is drawn again from it). Never in a build without classic
+  // enhance.
+  std::optional<RunEnded> take_ended();
 
   bool open() const { return open_; }
   // A command (`togglemenu`, `pushmenu`, a page's `menu_<page>`) opens or turns a page on the next
@@ -209,8 +223,10 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   const std::vector<std::string>& problems() const { return problems_; }
 
  private:
+#if SE_CLASSIC_ENHANCE
   // The run's board, or a failed one saying why the last run did not start.
   ge::classicenhance::BoardView board() const;
+#endif
   void watch_enhancing();
   void refresh_main(const Host& host);
   void apply_enhance(const ge::ui::MenuEvent& e, Host& host);
@@ -267,17 +283,19 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
 
   bool in_enhance_ = false;
   ge::classic::Switches switches_;
-  bool auto_ = true;         // fs_enhance_auto
-  bool load_asked_ = false;  // LOAD GAME pressed, the window not told yet
-  std::string game_;         // the install loaded
-  std::string attract_;      // menu_attract
-  std::string load_note_;    // why the last folder picked was not loaded
-  std::string job_game_;     // the install the run is of
-  std::string start_error_;  // why the last run did not start
-  bool job_live_ = false;    // a run started and its end not taken
-  int pack_ = 0;             // the classic-enhance menu's pack choice (one: the game)
+  bool auto_ = SE_CLASSIC_ENHANCE != 0;  // fs_enhance_auto
+  bool load_asked_ = false;              // LOAD GAME pressed, the window not told yet
+  std::string game_;                     // the install loaded
+  std::string attract_;                  // menu_attract
+  std::string load_note_;                // why the last folder picked was not loaded
+  std::string job_game_;                 // the install the run is of
+  std::string start_error_;              // why the last run did not start
+  bool job_live_ = false;                // a run started and its end not taken
+  int pack_ = 0;                         // the classic-enhance menu's pack choice (one: the game)
   ge::ui::Menu enhance_;
+#if SE_CLASSIC_ENHANCE
   std::unique_ptr<ge::classicenhance::EnhanceJob> job_;
+#endif
   std::vector<ge::ui::Image> thumbs_;
 
   ge::capture::Gallery gallery_;

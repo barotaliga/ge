@@ -38,8 +38,8 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "classic/content/profile.hpp"
+#include "classic/enhance/cache.hpp"
 #include "classic/locs.hpp"
-#include "classicenhance/cache.hpp"
 #include "console/console.hpp"
 #include "lab/png.hpp"
 #include "morph/write.hpp"
@@ -499,8 +499,8 @@ TEST(q2_s_menu_pictures_come_enhanced_from_the_packs_cache) {
                            &pak, &error));
   const fs::path root = fs::temp_directory_path() / "ge_se_q2_enhanced_pictures";
   fs::remove_all(root);
-  const fs::path dir = ge::classicenhance::pack_dir(root, ge::assets::sha256_hex(pak));
-  CHECK(ge::classicenhance::write_record(dir, "textures", "k"));
+  const fs::path dir = ge::classic::pack_dir(root, ge::assets::sha256_hex(pak));
+  CHECK(ge::classic::write_record(dir, "textures", "k"));
   const auto png = [&](const std::string& name, int w, int h) {
     fs::create_directories((dir / "pictures" / "enhanced" / name).parent_path());
     ge::lab::Picture p{w, h, std::vector<uint8_t>(size_t(w) * size_t(h) * 4, 200)};

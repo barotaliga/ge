@@ -224,7 +224,7 @@ int run_main(int argc, char** argv) {
   cl::add_cvars(console, controls);  // the shooter's controls in their layer, then the shell's
   cl::default_binds(console);        // before the configs, which rebind what the player changed
   console.cvars().set_layer(cl::kLayerClassic);
-  shooters_edge::look::add_cvars(console, picture);
+  shooters_edge::look::add_picture_cvars(console, picture);
   cl::ViewFrom view_from;  // r_viewfrom and viewfrom: a picture of one spot (client/view_from.hpp)
   ge::render::GpuDebug gpu_debug;  // gpustats and gpudebug (render/gpu_debug.hpp)
   cl::add_view_from(console, view_from);
@@ -1382,13 +1382,9 @@ int run_main(int argc, char** argv) {
       folder_ask.clear();
     }
     // A run of the enhancing ended: the world drawn again from what it wrote (when it wrote any).
-    if (game_menu.take_ended()) {
-      const ge::classicenhance::BoardView b = game_menu.job()->view();
-      console.print(b.finished ? "classic enhance: " + game_menu.game() + " enhanced"
-                               : "classic enhance: stopped: " + b.error);
-      const ge::classicenhance::RunReport report = game_menu.job()->report();
-      if (std::any_of(report.stages.begin(), report.stages.end(),
-                      [](const ge::classicenhance::StageResult& r) { return r.ran; })) {
+    if (const std::optional<shooters_edge::menu::RunEnded> ended = game_menu.take_ended()) {
+      console.print(ended->said);
+      if (ended->wrote) {
         pictures_enhanced = load_pictures(false);
         if (world && listen.server != nullptr && listen.map && !bench.active) load_listen_world(t);
       }
