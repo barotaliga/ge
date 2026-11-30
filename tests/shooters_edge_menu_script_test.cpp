@@ -107,7 +107,7 @@ end
   CHECK(s.pages() == 2);
   const sm::MenuTable& t = s.table();
   CHECK(title_of(t, "sound") == "My Sound");
-  CHECK(has_page(t, "mine") && has_page(t, "video") && has_page(t, "enhanced"));
+  CHECK(has_page(t, "mine") && has_page(t, "video") && has_page(t, "options"));
   CHECK(rows_of(t, "sound").size() == 15);  // the script's rows only, none of ours
   if (rows_of(t, "sound").size() != 15) return;
   const sm::Entry* e = row(t, "sound", "s_enable");

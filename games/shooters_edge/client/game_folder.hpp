@@ -1,6 +1,6 @@
 // THE GAME FOLDER THE WINDOW OPENS: the install of the game `fs_basegame` names, the folder its
-// `fs_basedir_<id>` holds (client/installs.hpp), set by SELECT GAME, OPTIONS ▸ CLASSIC ENHANCED ▸
-// LOAD GAME (the desktop's folder chooser) or the console, and what the window reads out of it
+// `fs_basedir_<id>` holds (client/installs.hpp), set by SELECT GAME (ADD GAME: the desktop's folder
+// chooser) or the console, and what the window reads out of it
 // once it is open.
 //
 // - **Which folder** (`check_game_folder`): the install's own folder, the one holding the content

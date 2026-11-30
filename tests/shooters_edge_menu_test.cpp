@@ -12,7 +12,7 @@
 //
 // ge:summary Tests the main menu: pages, dimming by the console, cvars, START, ESCAPE, both looks
 // ge:keywords test menu main-menu dimmed cvar console new-game start escape classic modern layout
-// ge:keywords load-game take_load load_refused screenshots gallery menu_screenshots
+// ge:keywords enhance-command load_refused screenshots gallery menu_screenshots
 // ge:keywords server-browser demos menu_demos take_demo
 // ge:skill ui testing
 #include <algorithm>
@@ -105,12 +105,18 @@ TEST(menu_has_the_classic_pages_and_rows) {
   CHECK(m.page("single")->items.size() == 4);  // three rows, as the classic strip, and BACK
   CHECK(m.page("multi")->items.size() == 5);   // the strip's three, RANKED GAME and BACK
   for (const sm::Entry& e : sm::entries()) {
-    // Without classic enhance its pages, the rows opening them and QUALITY are left out.
-    const auto ce = [](std::string_view p) { return p == "enhanced" || p.starts_with("ce_"); };
-    const bool built = SE_CLASSIC_ENHANCE || !(ce(e.page) || ce(e.opens) || e.needs == "r_quality");
+    // Classic enhance has no page or row of its own: only QUALITY on VIDEO, and only when it
+    // is built in. Its other settings are the console's and the config's.
+    CHECK_MSG(e.page != "enhanced" && !e.page.starts_with("ce_") && e.opens != "enhanced" &&
+                  !e.opens.starts_with("ce_"),
+              std::string(e.page) + "." + std::string(e.id));
+    const bool built = SE_CLASSIC_ENHANCE || e.needs != "r_quality";
     CHECK_MSG((item(m, e.page, e.id) != nullptr) == built,
               std::string(e.page) + "." + std::string(e.id));
   }
+  CHECK(m.page("enhanced") == nullptr);
+  CHECK(item(m, "options", "weather") != nullptr);  // WEATHER is OPTIONS's own row
+  CHECK((item(m, "video", "r_quality") != nullptr) == SE_CLASSIC_ENHANCE);
 }
 
 TEST(play_rows_dim_until_a_game_is_open) {
@@ -142,9 +148,9 @@ TEST(rows_dim_until_the_console_knows_what_they_need) {
   CHECK(!item(m, "options", "sensitivity")->disabled);
   CHECK(!item(m, "options", "m_invert")->disabled);
 #if SE_CLASSIC_ENHANCE
-  CHECK(item(m, "options", "classic")->disabled);  // no classic-enhance switches registered
+  CHECK(item(m, "video", "r_quality")->disabled);  // no classic-enhance switches registered
 #else
-  CHECK(m.page("options")->find("classic") == nullptr);  // no classic enhance: no row at all
+  CHECK(m.page("video")->find("r_quality") == nullptr);  // no classic enhance: no row at all
 #endif
   // The day a `load` command lands, LOAD lights up by itself.
   w.con.add_command("load", "", [](ge::console::Console&, const ge::console::Args&) {});
@@ -398,8 +404,7 @@ TEST(escape_opens_the_menu_and_backs_out_of_it) {
   CHECK(g.open());
   CHECK(!g.classic());  // no pictures: the modern look
 #if SE_CLASSIC_ENHANCE
-  CHECK(!item(g.main(), "options", "classic")
-             ->disabled);  // the classic-enhance switches are registered
+  CHECK(!item(g.main(), "video", "r_quality")->disabled);  // the classic-enhance switches are there
 #endif
   MenuInput accept;
   accept.accept = true;
@@ -550,39 +555,23 @@ TEST(brightness_is_gamma_drawn_brighter_to_the_right) {
   CHECK(item(m, "options", "gamma")->value == 100);
 }
 
-#if SE_CLASSIC_ENHANCE  // its pages exist only when classic enhance is built in
-TEST(classic_enhanced_pages_set_their_cvars_and_open_the_enhance_menu) {
+#if SE_CLASSIC_ENHANCE  // its settings exist only when classic enhance is built in
+TEST(classic_enhance_is_the_consoles_not_the_menus) {
   World w;
   sm::GameMenu g;
-  g.add_cvars(w.con);  // the classic-enhance switches
-  sm::Host host{.console = &w.con};
-  g.show(host, "enhanced");
-  for (const char* row : {"art", "light", "liquids", "fire"})
-    CHECK_MSG(!item(g.main(), "enhanced", row)->disabled, row);
-  CHECK(item(g.main(), "enhanced", "weather")->disabled);  // no sv_weather on this console
-  CHECK(item(g.main(), "enhanced", "load")->disabled);     // no `basedir`: the window's
-  CHECK(item(g.main(), "enhanced", "enhance")->disabled);  // no game loaded
-  g.show(host, "ce_liquids");
-  CHECK(item(g.main(), "ce_liquids", "r_water")->on);
-  CHECK(g.main().focus("r_water"));
-  MenuInput accept;
-  accept.accept = true;
-  g.update(accept, false, host, 0.016);
-  CHECK(w.con.cvars().find("r_water")->value == "0");
-  // A game loaded: ENHANCE shows its enhancing, here why it did not start (no install there).
-  g.set_game((std::filesystem::temp_directory_path() / "ge_se_menu_no_install").string());
-  g.show(host, "enhanced");
-  CHECK(g.main().focus("enhance"));
-  g.update(accept, false, host, 0.016);
-  CHECK(g.in_enhance());
-  CHECK(g.enhance().top().id == "enhancing");
-  CHECK(g.job() == nullptr && !g.take_ended());
-  // BACK returns to CLASSIC ENHANCED, never to classic-enhance's own pack page.
-  MenuInput back;
-  back.back = true;
-  g.update(back, false, host, 0.016);
-  CHECK(!g.in_enhance());
-  CHECK(g.main().top().id == "enhanced");
+  g.add_cvars(w.con);
+  // Its switches and `enhance` are on the console; no page of the menu shows them.
+  for (const char* name : {"r_water", "r_rebake", "fs_enhance_auto"})
+    CHECK_MSG(w.con.cvars().find(name) != nullptr, name);
+  CHECK(w.con.has_command("r_quality"));
+  CHECK(w.con.cvars().find("fs_enhance_auto")->value == "1");  // a game loaded is enhanced at once
+  CHECK(w.con.has_command("enhance"));
+  // With no game loaded, `enhance` says why it did nothing.
+  std::string why;
+  CHECK(!g.enhance_game(&why));
+  CHECK(why.find("SELECT GAME") != std::string::npos);
+  w.con.execute("enhance");
+  CHECK(g.job() == nullptr);
 }
 #endif
 
@@ -627,33 +616,6 @@ TEST(select_game_opens_a_kept_install_and_asks_for_a_folder_otherwise) {
   ask = g.take_game();
   CHECK(ask.asked && ask.browse && ask.id.empty());
 }
-
-#if SE_CLASSIC_ENHANCE  // classic enhance's settings and pages exist only when it is built in
-TEST(load_game_asks_the_window_for_a_folder_and_says_why_one_was_refused) {
-  World w;
-  w.con.add_command("basedir", "", [](ge::console::Console&, const ge::console::Args&) {});
-  sm::GameMenu g;
-  g.add_cvars(w.con);
-  CHECK(w.con.cvars().find("fs_enhance_auto")->value == "1");  // a game loaded is enhanced at once
-  sm::Host host{.console = &w.con};
-  g.show(host, "enhanced");
-  CHECK(!item(g.main(), "enhanced", "load")->disabled);
-  CHECK(!g.take_load());
-  CHECK(g.main().focus("load"));
-  MenuInput accept;
-  accept.accept = true;
-  g.update(accept, false, host, 0.016);
-  CHECK(g.take_load());
-  CHECK(!g.take_load());  // once
-  g.load_refused("no id1 folder");
-  CHECK(item(g.main(), "enhanced", "load")->hint == "NOT LOADED: no id1 folder");
-  g.set_game("/a/game");
-  g.show(host, "enhanced");
-  CHECK(item(g.main(), "enhanced", "load")->hint.find("NOT LOADED") == std::string::npos);
-  CHECK(!item(g.main(), "enhanced", "enhance")->disabled);
-  CHECK(g.game() == "/a/game");
-}
-#endif
 
 TEST(classic_pictures_are_read_from_the_packs_files) {
   const auto files = sm::fixture_files();
@@ -828,9 +790,8 @@ TEST(both_looks_lay_every_page_out_clean) {
   for (const char* look : {"modern", "classic"}) {
     if (std::string(look) == "classic") g.set_art(art);
     for (const char* page :
-         {"main",      "single",   "multi",    "host",   "setup",    "options",    "video",
-          "weapon",    "controls", "enhanced", "ce_art", "ce_light", "ce_liquids", "ce_fire",
-          "r_weather", "help",     "quit",     "load",   "save",     "games",      "ranked"}) {
+         {"main", "single", "multi", "host", "setup", "options", "video", "weapon", "controls",
+          "r_weather", "help", "quit", "load", "save", "games", "ranked"}) {
       for (const auto& [width, height] : {std::pair{1280, 720}, std::pair{390, 844}}) {
         g.show(host, page);
         CHECK(g.classic() == (std::string(look) == "classic"));
