@@ -11,10 +11,12 @@
 #include <utility>
 #include <vector>
 
+#include "brush/map.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/remix_bar.hpp"
+#include "shooters_edge/q2/client/q2_adapter.hpp"
 #include "shooters_edge/q2/client/q2_cvars.hpp"
 #include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
@@ -27,6 +29,7 @@
 #include "shooters_edge/q2/server/q2_mvd2.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 
 namespace shooters_edge::client {
 
@@ -69,6 +72,17 @@ bool sent_fov(const Listen& l, double fov, double& sent) {
   return true;
 }
 
+// A map of Quake II's family's sky: its world entity's keys, or the sky a Quake II server sends.
+bool map_sky(const ge::brush::Map& map, std::string& name, std::string& axis, std::string& rotate) {
+  if (map.family != ge::brush::Family::v38) return false;
+  server::Q2WireOptions sent;
+  server::q2_sky(map, sent);
+  name = sent.sky;
+  axis = sent.sky_axis;
+  rotate = sent.sky_rotate;
+  return true;
+}
+
 }  // namespace
 
 extern const ClientModule q2_client_module;
@@ -90,6 +104,8 @@ const ClientModule q2_client_module{
     .status = &status,
     .sent_fov = &sent_fov,
     .map_version = &q2_map_version,
+    .map_sky = &map_sky,
+    .adapter = &q2_adapter,
     .demo_weapon = &q2_demo_weapon,
     .add_cvars = &add_q2_cvars,
     .party = true,

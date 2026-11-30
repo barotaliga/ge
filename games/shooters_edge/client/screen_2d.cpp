@@ -7,6 +7,7 @@
 // ge:test tests/shooters_edge_screen_2d_test.cpp
 #include "shooters_edge/client/screen_2d.hpp"
 
+#include <algorithm>
 #include <vector>
 
 namespace shooters_edge::client {
@@ -97,6 +98,13 @@ std::vector<ge::hud::Placed> draw_hud_2d(ge::ui::DrawList& dl, ge::hud::Layout& 
   std::vector<ge::hud::Placed> placed = layout.draw(dl, f, st);
   for (size_t i = 0; i < layout.size(); ++i) layout[i].place.show = shown[i];
   return placed;
+}
+
+ViewRect view_rect(int width, int height, int percent) {
+  if (percent >= 100) return {0, 0, width, height};
+  const int p = std::max(percent, 1);
+  const int w = width * p / 100, h = height * p / 100;
+  return {(width - w) / 2, (height - h) / 2, w, h};
 }
 
 }  // namespace shooters_edge::client

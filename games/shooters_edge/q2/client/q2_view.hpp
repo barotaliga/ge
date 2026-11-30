@@ -62,13 +62,6 @@ struct Q2Screen : Screen2D, RulesView {
   std::string uf;                     // uf: the user info flags (4 own fov, 32 recorded fov)
 };
 
-// viewsize's rectangle of a `width` x `height` screen: `percent` of each, centred (100 and over:
-// all of it). The world is drawn in it and the border tiled round it.
-struct Q2ViewRect {
-  int x = 0, y = 0, w = 0, h = 0;
-};
-Q2ViewRect q2_view_rect(int width, int height, int percent);
-
 // The player's own field of view, degrees: `fov` under 1 (0, the rig's own) is 90, over 160 is
 // 160. The rules are told this, never the 0, which they would hold to one degree.
 double q2_own_fov(double own);

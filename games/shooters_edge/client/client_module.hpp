@@ -30,6 +30,10 @@
 
 #include "shooter/vec.hpp"
 
+namespace ge::brush {
+struct Map;
+}  // namespace ge::brush
+
 namespace ge::console {
 class Console;
 }  // namespace ge::console
@@ -55,6 +59,7 @@ struct RulesCommon;
 namespace shooters_edge::client {
 
 struct Ejection;
+struct GameAdapter;
 struct GameBindings;
 struct GameCvarValues;
 struct DemoState;
@@ -112,6 +117,12 @@ struct ClientModule {
   // the game's to say. Asked of every module.
   std::string (*map_version)(std::string_view stated, std::span<const uint8_t> file,
                              bool server) = nullptr;
+  // THE WORLD DRAWN: a map of its family's sky (its world entity's keys, or the game's default)
+  // into `name`, `axis` ("x y z") and `rotate` (degrees a second); false: not its family. And its
+  // adapter (game_adapter.hpp), for another game's map read as that game stores it.
+  bool (*map_sky)(const ge::brush::Map& map, std::string& name, std::string& axis,
+                  std::string& rotate) = nullptr;
+  const GameAdapter& (*adapter)() = nullptr;
   // A recording of its format's held weapon (DemoState::module's): its place in the held set.
   int (*demo_weapon)(const DemoState& s) = nullptr;
   // ITS SETTINGS (cvar_layers.cpp's add_game_cvars): its own layer on the console while it is the

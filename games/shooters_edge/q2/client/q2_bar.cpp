@@ -536,7 +536,7 @@ bool draw_tile_clear(ge::ui::DrawList& dl, Q2Bar& bar) {
   if (size >= 100 || bar.width <= 0 || bar.height <= 0) return false;
   const BarPicture* tile = picture(bar, "pics/backtile.pcx");
   if (tile == nullptr || tile->width() <= 0 || tile->height() <= 0) return false;
-  const Q2ViewRect r = q2_view_rect(bar.width, bar.height, size);
+  const ViewRect r = view_rect(bar.width, bar.height, size);
   const float tw = tile->width(), th = tile->height();
   const float sx = static_cast<float>(tile->image.width) / tw;
   const float sy = static_cast<float>(tile->image.height) / th;

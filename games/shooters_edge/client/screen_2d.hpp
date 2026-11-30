@@ -11,7 +11,7 @@
 // ge:summary The 2D switch and the frame-time graph every classic game shares, their cvars and draw
 // ge:keywords scr_draw2d r_drawhud scr_timegraph r_timegraph scr_debuggraph
 // ge:keywords scr_debuggraph_height scr_debuggraph_scale scr_debuggraph_shift
-// ge:keywords bottom-graph hud-switch screenshot frame-time
+// ge:keywords bottom-graph hud-switch screenshot frame-time viewsize view_rect
 // ge:skill ui console
 // ge:test tests/shooters_edge_screen_2d_test.cpp
 #pragma once
@@ -60,5 +60,12 @@ std::vector<ge::hud::Placed> draw_hud_2d(ge::ui::DrawList& dl, ge::hud::Layout& 
                                          const Screen2D& s);
 // Whether the scoreboard may be drawn: scr_draw2d 1 and 2.
 inline bool shows_scores(const Screen2D& s) { return s.draw2d == 1 || s.draw2d == 2; }
+
+// viewsize's rectangle of a `width` x `height` screen: `percent` of each, centred (100 and over:
+// all of it). The world is drawn in it and a game's border round it.
+struct ViewRect {
+  int x = 0, y = 0, w = 0, h = 0;
+};
+ViewRect view_rect(int width, int height, int percent);
 
 }  // namespace shooters_edge::client

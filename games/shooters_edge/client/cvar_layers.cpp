@@ -482,7 +482,7 @@ void add_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProf
   for (const GameRows& row : kGameCvars)
     if (row.game == game.id) row.add(c, bound);
   if (const ClientModule* m = client_module(game.id); m != nullptr && m->add_cvars != nullptr)
-    m->add_cvars(c, v, bound);  // a game module's own settings
+    m->add_cvars(c, v, bound);   // a game module's own settings
   if (b.crosshair != nullptr) {  // crosshair_image's picture read again from this game's files
     if (b.files != nullptr) add_crosshair_reader(*b.crosshair, *b.files);
     b.crosshair->picture_of.clear();

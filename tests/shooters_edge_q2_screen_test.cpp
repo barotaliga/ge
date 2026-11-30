@@ -246,8 +246,8 @@ TEST(scr_font_writes_the_bars_text_in_its_own_letters_and_falls_back_to_conchars
 }
 
 TEST(viewsize_under_100_tiles_backtile_round_the_smaller_view) {
-  CHECK(cl::q2_view_rect(320, 240, 100).w == 320);
-  const cl::Q2ViewRect r = cl::q2_view_rect(320, 240, 50);
+  CHECK(cl::view_rect(320, 240, 100).w == 320);
+  const cl::ViewRect r = cl::view_rect(320, 240, 50);
   CHECK(r.x == 80 && r.y == 60 && r.w == 160 && r.h == 120);
   cl::Q2Screen screen;
   cl::Q2Bar bar;

@@ -45,13 +45,6 @@ double q2_demo_fov_y(const DemoState& ds, double own, bool recording, const Q2Sc
   return rules_fov_y(q2_shown_fov(ds.fov, own, recording, uf), s.adjust_fov != 0, aspect);
 }
 
-Q2ViewRect q2_view_rect(int width, int height, int percent) {
-  if (percent >= 100) return {0, 0, width, height};
-  const int p = std::max(percent, 1);
-  const int w = width * p / 100, h = height * p / 100;
-  return {(width - w) / 2, (height - h) / 2, w, h};
-}
-
 void add_q2_screen_cvars(con::Cvars& v, Q2Screen& s) {
   v.bind(
       {.name = "scr_scale",
