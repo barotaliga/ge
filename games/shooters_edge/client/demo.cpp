@@ -544,9 +544,9 @@ DemoRead next_frame(Demo& d, std::string& error) {
   if (d.ended) return DemoRead::end;
   // A Quake II multiview recording follows the player `track` names (`demo_track`), from here.
   if (!d.multiview_source.empty() && d.track >= 0 && d.track != d.state.player && d.framed &&
-      d.module != nullptr && d.module->demo_follow != nullptr) {
+      d.state.module != nullptr && d.state.module->demo_follow != nullptr) {
     std::string why;
-    if (!d.module->demo_follow(d, d.track, why)) d.track = d.state.player;  // not in the game
+    if (!d.state.module->demo_follow(d, d.track, why)) d.track = d.state.player;  // not in the game
   }
   d.state.started.clear();
   d.state.stopped.clear();
@@ -557,7 +557,8 @@ DemoRead next_frame(Demo& d, std::string& error) {
   d.state.set_angles = 0;
   d.state.aim_bend = -1;
   if (d.state.format == DemoFormat::client) return next_client(d, error);
-  if (d.module != nullptr && d.module->demo_next != nullptr) return d.module->demo_next(d, error);
+  if (d.state.module != nullptr && d.state.module->demo_next != nullptr)
+    return d.state.module->demo_next(d, error);
   if (d.state.format == DemoFormat::multiview) {
     const DemoRead r = next_multiview(d, error);
     if (r == DemoRead::frame) finish_frame(d);

@@ -1344,7 +1344,7 @@ int32_t i32_at(std::span<const uint8_t> b, size_t at) {
 extern const ClientModule q2_client_module;
 
 void q2_stream_begin(Demo& d) {
-  d.module = &q2_client_module;
+  d.state.module = &q2_client_module;
   d.state.format = DemoFormat::q2;
   d.state.protocol = 34;
   d.ring.resize(16);

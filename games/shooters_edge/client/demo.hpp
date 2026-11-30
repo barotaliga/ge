@@ -275,7 +275,11 @@ inline std::array<double, 32> never_flashed() {
 inline constexpr uint8_t kQ2FrameNoDelta = 1, kQ2FrameBad = 2, kQ2FrameOld = 4,
                          kQ2FrameSuppressed = 8;
 
+struct ClientModule;
+
 struct DemoState {
+  // The game module whose format the recording is (client_module.hpp); null: Quake's own.
+  const ClientModule* module = nullptr;
   DemoFormat format = DemoFormat::single;
   bool voice_format = false;   // a `.qwdv` or `.mvdv` (the voice header)
   int protocol = 0;            // 15 single, 28 client and multiview, 34 Quake II
@@ -459,12 +463,8 @@ struct DemoSeries {
   std::string cut;  // "": whole; else where its last entry was cut or damaged
 };
 
-struct ClientModule;
-
 struct Demo {
   std::vector<uint8_t> bytes;
-  // The game module whose format this recording is (client_module.hpp); null: Quake's own.
-  const ClientModule* module = nullptr;
   // Opened from a demo series: the series and the entry these bytes are (null: a lone recording).
   std::shared_ptr<const DemoSeries> series;
   size_t series_at = 0;

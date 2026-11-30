@@ -15,6 +15,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
+#include "shooters_edge/q2/client/q2_look.hpp"
 #include "shooters_edge/q2/client/q2_shells.hpp"
 #include "shooters_edge/q2/server/q2_mvd2.hpp"
 
@@ -52,6 +53,7 @@ const ClientModule q2_client_module{
     .demo_begin = &demo_begin,
     .demo_next = &next_q2,
     .demo_follow = &mvd2_follow,
+    .effects_missile = &q2_missile,
 };
 
 }  // namespace shooters_edge::client

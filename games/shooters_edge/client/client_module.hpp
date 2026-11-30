@@ -8,7 +8,7 @@
 //   effects carry flash values (shells.hpp). A null entry: the game has none.
 // - **Its recordings** (demo.hpp's open_demo and next_frame): a container of its own unwrapped to
 //   the one view the reader plays, a recording of its format begun, its next frame, and the
-//   player a multiview recording follows.
+//   player a multiview recording follows, and what its entities fly as by their effect bits.
 //
 // Rows grow as the shared client's questions move onto the table (docs/goals/M60.md, slice (b)).
 //
@@ -28,6 +28,7 @@ namespace shooters_edge::client {
 
 struct Ejection;
 struct Demo;
+struct Missile;
 enum class DemoRead : uint8_t;
 
 struct ClientModule {
@@ -43,6 +44,8 @@ struct ClientModule {
   DemoRead (*demo_next)(Demo& d, std::string& error) = nullptr;
   // A multiview recording's view moved to the player in `slot`; false with the reason.
   bool (*demo_follow)(Demo& d, int slot, std::string& error) = nullptr;
+  // What an entity of a recording it began flies as, by its effect bits; false: no missile.
+  bool (*effects_missile)(int effects, Missile& m) = nullptr;
 };
 
 // The rows SE_GAMES built (written at configure time from client_modules.cpp.in).
