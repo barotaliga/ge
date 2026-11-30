@@ -1,10 +1,10 @@
-// The main menu over the game: opening and closing, the presses, the two looks and the
-// classic-enhance menu mounted under OPTIONS (game_menu.hpp).
+// The main menu over the game: opening and closing, the presses, the two looks, and the loaded
+// game's enhancing in the background (`enhance`, game_menu.hpp).
 //
-// ge:summary The main menu over the game: open, close, presses, the looks, classic enhance
+// ge:summary The main menu over the game: open, close, presses, the looks, background enhancing
 // ge:keywords menu game-menu escape togglemenu menu_look draw update enhance job pointer
 // ge:keywords pushmenu popmenu forcemenuoff
-// ge:keywords load-game enhance_game take_ended fs_enhance_auto screenshots gallery
+// ge:keywords enhance_game take_ended fs_enhance_auto screenshots gallery
 // ge:skill ui console classicenhance
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/menu/game_menu.hpp"
@@ -51,11 +51,7 @@ ui::MenuStyle modern_style() {
 
 }  // namespace
 
-GameMenu::GameMenu() : main_(build_menu()), style_(modern_style()) {
-#if SE_CLASSIC_ENHANCE
-  enhance_ = ce::classic_menu({}, switches_);
-#endif
-}
+GameMenu::GameMenu() : main_(build_menu()), style_(modern_style()) {}
 
 GameMenu::~GameMenu() = default;
 
@@ -114,17 +110,31 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
   con.cvars().bind({.name = "fs_enhance_auto",
                     .fallback = "1",
                     .flags = ge::console::kArchive,
-                    .help = "Whether a game loaded by LOAD GAME or basedir is enhanced in the "
+                    .help = "Whether a game loaded from SELECT GAME or basedir is enhanced in the "
                             "background at once.",
                     .kind = ge::console::CvarKind::boolean,
-                    .values = "0: only by CLASSIC ENHANCED > ENHANCE; 1: at once (the default)",
+                    .values = "0: only when you type enhance; 1: at once (the default)",
                     .related = "r_enhance"},
                    &auto_);
   // The picture's switches too (classic/app/look.cpp registers them first): one setting each, so a
   // cfg's or the console's switch line reaches the menu's and the bake's copy as well.
   ge::classic::bind_switches(con.cvars(), &switches_, ge::console::Overlap::same);
-  ce::sync_switches(enhance_, switches_);
   add_quality(con);  // r_quality 0..10 over the picture's cvars, the VIDEO page's QUALITY row
+  con.add_command("enhance",
+                  "enhance: Enhances the loaded game's packs in the background, stage by stage "
+                  "(a stage already done is skipped); the console says when it is done.",
+                  [this](ge::console::Console& c, const ge::console::Args&) {
+                    std::string why;
+                    if (!enhance_game(&why)) {
+                      c.print("enhance: " + why);
+                      return;
+                    }
+                    c.print("Enhancing " + game_ + " in the background.");
+                  });
+  con.set_command_related("enhance", "fs_enhance_auto r_quality r_enhance");
+#else
+  hold_level_zero(
+      con);  // no classic enhance: the picture is r_quality 0's, as the game first looked
 #endif
   using CArgs = ge::console::Args;
   using Con = ge::console::Console;
@@ -275,8 +285,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                       c.print("Usage: menu_select <item>");
                       return;
                     }
-                    ui::Menu& m = in_enhance_ ? enhance_ : main_;  // classic enhance's rows too
-                    if (!open_ || (on_own_page() && !in_enhance_) || !m.focus(a[1])) {
+                    if (!open_ || on_own_page() || !main_.focus(a[1])) {
                       c.error("menu_select: no item '" + a[1] + "' on the page up",
                               "menu_list names the page's items");
                       return;
@@ -311,7 +320,6 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                   "menu_list: the page up and its items (focus '>', disabled '-') printed",
                   [this](Con& c, const CArgs&) {
                     c.print(!open_          ? std::string("menu closed")
-                            : in_enhance_   ? ui::describe_page(enhance_)
                             : on_own_page() ? std::string("a page of its own is up (no rows)")
                                             : ui::describe_page(main_));
                   });
@@ -360,24 +368,9 @@ void GameMenu::set_art(ClassicArt art) {
   art_.scores_scale = scores;
 }
 
-void GameMenu::load_refused(std::string why) {
-  games_.set_note(why);
-  load_note_ = std::move(why);
-  if (ui::Page* p = main_.page("enhanced")) {
-    if (ui::Item* it = p->find("load")) it->hint = "NOT LOADED: " + load_note_;
-  }
-}
+void GameMenu::load_refused(std::string why) { games_.set_note(std::move(why)); }
 
-void GameMenu::set_game(std::string basedir) {
-  game_ = std::move(basedir);
-  load_note_.clear();
-  std::vector<std::string> one;
-  if (!game_.empty()) one.push_back(game_);
-#if SE_CLASSIC_ENHANCE
-  enhance_ = ce::classic_menu(one, switches_);
-#endif
-  pack_ = 0;
-}
+void GameMenu::set_game(std::string basedir) { game_ = std::move(basedir); }
 
 bool GameMenu::classic() const {
   if (!art_.menu_ready()) return false;
@@ -385,7 +378,6 @@ bool GameMenu::classic() const {
 }
 
 void GameMenu::show(Host& host, std::string_view page) {
-  in_enhance_ = false;
   in_gallery_ = false;
   in_servers_ = false;
   in_demos_ = false;
@@ -452,7 +444,6 @@ void GameMenu::hide() {
   open_ = false;
   quit_up_ = false;
   waiting_.clear();
-  in_enhance_ = false;
   in_gallery_ = false;
   in_servers_ = false;
   in_demos_ = false;
@@ -582,54 +573,19 @@ void GameMenu::update_gallery(const ui::MenuInput& in, Host& host) {
   gallery_.poll();
 }
 
-void GameMenu::refresh_main(const Host& host) {
-  refresh(main_, host, classic());
-  ui::Page* p = main_.page("enhanced");
-  if (p == nullptr) return;
-  // ENHANCE has nothing to enhance until a game is loaded; LOAD GAME says why one was not.
-  if (ui::Item* it = p->find("enhance"); it != nullptr && game_.empty()) it->disabled = true;
-  if (ui::Item* it = p->find("load")) {
-    const Entry* e = find_entry("enhanced", "load", table_of(host));
-    it->hint = !load_note_.empty() ? "NOT LOADED: " + load_note_
-               : e != nullptr      ? std::string(e->hint)
-                                   : it->hint;
-  }
-}
+void GameMenu::refresh_main(const Host& host) { refresh(main_, host, classic()); }
 
 #if SE_CLASSIC_ENHANCE
-ce::BoardView GameMenu::board() const {
-  if (start_error_.empty() && job_) return job_->view();
-  ce::BoardView refused;  // a run that did not start shows why, as a failed run does
-  refused.failed = true;
-  refused.error = start_error_;
-  return refused;
-}
-
-void GameMenu::watch_enhancing() {
-  in_enhance_ = true;
-  enhance_.reset();
-  enhance_.open("enhancing");
-  ce::sync_switches(enhance_, switches_);
-  ce::sync_enhancing(enhance_, board());
-  enhance_.top().focus = -1;
-  enhance_.move_focus(0);
-}
-
-bool GameMenu::enhance_game(bool watch, std::string* error) {
+bool GameMenu::enhance_game(std::string* error) {
   start_error_.clear();
   const auto refuse = [&](std::string why) {
     start_error_ = std::move(why);
     *error = start_error_;
-    if (watch && open_) watch_enhancing();
     return false;
   };
-  if (game_.empty())
-    return refuse("No game is loaded. Load one in OPTIONS > CLASSIC ENHANCED > LOAD GAME.");
+  if (game_.empty()) return refuse("No game is loaded. Pick one on SELECT GAME first.");
   if (job_ && job_->running()) {
-    if (job_game_ == game_) {
-      if (watch && open_) watch_enhancing();
-      return true;
-    }
+    if (job_game_ == game_) return true;
     job_.reset();  // a run of another install: stopped after the item it is on
   }
   // A path that is not there is refused at once, with the reason the open gives (no pack is read
@@ -649,7 +605,6 @@ bool GameMenu::enhance_game(bool watch, std::string* error) {
   job_->start_at(game_, root, std::move(opts));
   job_game_ = game_;
   job_live_ = true;
-  if (watch && open_) watch_enhancing();
   return true;
 }
 
@@ -666,38 +621,14 @@ std::optional<RunEnded> GameMenu::take_ended() {
   return ended;
 }
 
-void GameMenu::apply_enhance(const ui::MenuEvent& e, Host& host) {
-  if (con_ == nullptr) return;
-  switch (ce::apply_menu_event(e, enhance_, con_->cvars(), &switches_, &pack_)) {
-    case ce::MenuAction::back:
-      in_enhance_ = false;
-      refresh_main(host);
-      break;
-    case ce::MenuAction::enhance:
-      if (std::string why; !enhance_game(true, &why)) con_->print("classic enhance: " + why);
-      break;
-    case ce::MenuAction::cancel:
-      if (job_) job_->cancel();
-      break;
-    case ce::MenuAction::play:  // the game is loaded already, the world drawn from the cache
-      hide();
-      break;
-    case ce::MenuAction::none:
-      break;
-  }
-}
 #else
-// A build without classic enhance: no run to start, no page to show.
-void GameMenu::watch_enhancing() {}
-
-bool GameMenu::enhance_game(bool, std::string* error) {
+// A build without classic enhance: no run to start.
+bool GameMenu::enhance_game(std::string* error) {
   *error = "This build has no classic enhance.";
   return false;
 }
 
 std::optional<RunEnded> GameMenu::take_ended() { return std::nullopt; }
-
-void GameMenu::apply_enhance(const ui::MenuEvent&, Host&) {}
 #endif
 
 void GameMenu::press_key(std::string_view key, Host& host) {
@@ -820,27 +751,13 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
     update_games(in, host);
     return;
   }
-#if SE_CLASSIC_ENHANCE
-  if (in_enhance_) ce::sync_enhancing(enhance_, board());
-#endif
   // The focus where it was before the presses: moved (by a key or the pointer) is a click.
-  ui::Menu& driven = in_enhance_ ? enhance_ : main_;
+  ui::Menu& driven = main_;
   const std::string page_before = driven.top().id;
   const int focus_before = driven.top().focus;
   const auto moved = [&] {
     return driven.top().id == page_before && driven.top().focus != focus_before;
   };
-  if (in_enhance_) {
-    const std::vector<ui::MenuEvent> events = enhance_.input(in, hits_);
-    cue(ui::menu_cue(events, moved()));
-    for (const ui::MenuEvent& e : events) apply_enhance(e, host);
-    // BACK from the enhancing page: the game's own page, not classic-enhance's pack choice.
-    if (in_enhance_ && enhance_.top().id == "classic") {
-      in_enhance_ = false;
-      refresh_main(host);
-    }
-    return;
-  }
   const bool help = classic() && main_.top().id == "help" && help_pages(art_) > 0;
   if (help && (in.left || in.right || in.accept)) {
     help_page_ += in.left ? -1 : 1;
@@ -893,9 +810,6 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
           it->choice = 0;
         }
         return;
-      case Outcome::load_game:
-        load_asked_ = true;
-        return;
       case Outcome::screenshots:
         show_gallery();
         return;
@@ -907,10 +821,6 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
         return;
       case Outcome::games:
         show_games();
-        return;
-      case Outcome::classic_enhance:
-        if (std::string why; !enhance_game(true, &why) && con_ != nullptr)
-          con_->print("classic enhance: " + why);
         return;
       case Outcome::none:
         break;
@@ -1009,7 +919,7 @@ void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
     problems_ = games_.problems();
     return;
   }
-  if (classic() && !in_enhance_) {
+  if (classic()) {
     const ClassicLayout l = layout_classic(main_, art_, width, height);
     hits_ = l.items;
     problems_ = classic_problems(main_, l, width, height);
@@ -1023,7 +933,7 @@ void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
     if (setup) draw_figure(list);
     return;
   }
-  ui::Menu& m = in_enhance_ ? enhance_ : main_;
+  ui::Menu& m = main_;
   list.rect({0, 0, static_cast<float>(width), static_cast<float>(height)},
             ui::hex(0x000000, 0.55f));
   const ui::MenuLayout layout = ui::layout_menu(m, width, height, style_);
@@ -1035,7 +945,7 @@ void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
     view_.frame(m, layout, dt_);
   settle_ = false;
   view_.draw(list, m, layout, style_);
-  if (!in_enhance_ && m.top().id == "setup" && figure_.ready()) {
+  if (m.top().id == "setup" && figure_.ready()) {
     // The modern look: the figure where a row's picture stands, the swatches under it.
     const ui::Rect p = layout.preview;
     const bool colours = m.top().find("topcolor") != nullptr;
@@ -1045,14 +955,6 @@ void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
     figure_box_ = {p.x, p.y, p.w, p.h - (colours ? sw / 7 + 8 : 0)};
     draw_figure(list);
   }
-#if SE_CLASSIC_ENHANCE
-  if (in_enhance_ && m.top().id == "enhancing" && (job_ || !start_error_.empty())) {
-    ce::PanelStyle ps;
-    ps.scale = layout.scale;
-    ce::draw_progress(list, board(), ce::panel_area(layout), ps, thumbs_,
-                      start_error_.empty() ? job_game_ : game_);
-  }
-#endif
 }
 
 }  // namespace shooters_edge::menu

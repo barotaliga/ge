@@ -139,13 +139,12 @@ make run:shooters_edge                                         # the menu over t
 make run:shooters_edge ARGS="+set fs_basegame q1 +set fs_basedir_q1 ~/Games/classic +map dm6"
 ```
 
-**Or load the game from the menu**: `make run:shooters_edge`, then ESCAPE ▸ OPTIONS ▸ CLASSIC
-ENHANCED ▸ LOAD GAME and pick the folder your game is installed in (the one holding
-`id1/pak0.pak`; picking `id1` itself works too). Only an install of Quake is taken: a
-folder without `id1` and its first pack is refused, and LOAD GAME's line says what it lacks. The
-game is opened at once (its start map), its packs are enhanced in the
-background (`fs_enhance_auto 1`, the default; the enhancing page shows every stage, and the run goes on
-with the menu closed), and when the run ends having written anything the world is made again
+**Or load the game from the menu**: `make run:shooters_edge`, then SELECT GAME ▸ ADD GAME and
+pick the folder your game is installed in (the one holding `id1/pak0.pak`; picking `id1` itself
+works too). Only an install of a game we play is taken: a folder without its first pack is
+refused, and the page's line says what it lacks. The game is opened at once (its start map), its
+packs are enhanced in the background when classic enhance is built in (`fs_enhance_auto 1`, the
+default; `enhance` in the console starts it by hand, and the console says when it is done), and when the run ends having written anything the world is made again
 from the cache, behind the one drawn. Loading it sets `fs_basegame` and the game's
 `fs_basedir_<id>`, which the series config keeps, so the next start opens it again
 (`client/installs.hpp`, `client/game_folder.hpp`). Then `map dm3` plays that map.
@@ -156,7 +155,7 @@ plays and where its files go, in the shell's layer and kept in the series config
 | Setting | Values | What it does |
 | --- | --- | --- |
 | `fs_basegame` | `""` (the default), `q1`, `q2` | The game played: `""` is Shooter's Edge's own, else that classic game from its install. Set in the console, it opens that game |
-| `fs_basedir_q1`, `fs_basedir_q2` | a folder, `""` (the default) | Where each classic game is installed: the folder holding `id1` or `baseq2`. A relative folder starts from the program's own folder (the one holding the app on a Mac), never the folder it was started in. SELECT GAME, LOAD GAME and `games <n>` set it |
+| `fs_basedir_q1`, `fs_basedir_q2` | a folder, `""` (the default) | Where each classic game is installed: the folder holding `id1` or `baseq2`. A relative folder starts from the program's own folder (the one holding the app on a Mac), never the folder it was started in. SELECT GAME and `games <n>` set it |
 | `fs_artifacts_basedir` | `0` (the default), `1` | Where the player's own files go (saves, screenshots, recordings): `0` under the game in the data folder, `1` under the same game folder in its install (`fs_basedir_<id>`), so a copy beside the program carries them. Takes hold when a game opens |
 
 They are read before any config runs (the series config, then the command line's `+set` words), so
@@ -811,15 +810,10 @@ server's frames go on under it). Its pages are Quake's:
 | MULTIPLAYER | JOIN A GAME, NEW GAME (the rules, then START), SETUP (name, shirt and pants colours) |
 | NEW GAME | MAX PLAYERS, GAME TYPE (`deathmatch`), TEAMPLAY, SKILL, FRAG LIMIT, TIME LIMIT, MAP, BOTS (`sv_bots`), LOBBY (`sv_lobby`), HOST NAME (`sv_hostname`), PASSWORD (`sv_password`), SERVER (this window or dedicated), START |
 | SETUP | NAME, SHIRT COLOUR (`topcolor`), PANTS COLOUR (`bottomcolor`): the player's user info, sent to the server as it changes |
-| OPTIONS | CUSTOMIZE CONTROLS, GO TO CONSOLE, RESET TO DEFAULTS, SCREEN SIZE, BRIGHTNESS (`gamma`), MOUSE SPEED (`sensitivity`), MUSIC VOLUME, SOUND VOLUME, INVERT MOUSE (`m_invert`), LOOKSPRING, LOOKSTRAFE, VIDEO OPTIONS, CLASSIC ENHANCED |
+| OPTIONS | CUSTOMIZE CONTROLS, GO TO CONSOLE, RESET TO DEFAULTS, SCREEN SIZE, BRIGHTNESS (`gamma`), MOUSE SPEED (`sensitivity`), MUSIC VOLUME, SOUND VOLUME, INVERT MOUSE (`m_invert`), LOOKSPRING, LOOKSTRAFE, VIDEO OPTIONS, SCREENSHOTS, WEATHER, CLASSIC REMIX, RULESET, SERVER SETTINGS |
 | CUSTOMIZE CONTROLS | ATTACK, MOVE FORWARD, MOVE BACK, STEP LEFT, STEP RIGHT, JUMP, WALK / RUN (`+speed`), SIDESTEP (`+strafe`), TURN LEFT, TURN RIGHT, NEXT WEAPON: each the keys bound to it; ENTER, then the key (BACKSPACE clears, ESCAPE leaves it, a third key replaces both) |
-| VIDEO | WORLD LOOK (`r_look`), HUD (`hud_style`), MENU LOOK (`menu_look`), FULLSCREEN, HELD WEAPON |
+| VIDEO | QUALITY (`r_quality`, 0 to 10; only when classic enhance is built in), WORLD LOOK (`r_look`), HUD (`hud_style`), MENU LOOK (`menu_look`), FULLSCREEN, HELD WEAPON |
 | HELD WEAPON | SHOW WEAPON (`r_viewmodel`), HANDS AND ARMS, CENTRED, SWAY (`r_viewmodel_sway`), MUZZLE FIRE (`r_muzzleflash_smoke`), SPENT SHELLS (`r_shells`) |
-| CLASSIC ENHANCED | LOAD GAME (the desktop's folder chooser: your install), ENHANCE (the loaded game's enhancing, stage by stage), TEXTURES AND MODELS, LIGHT AND SHADOW, WATER, LAVA AND SKY, FIRE AND WIND, WEATHER |
-| TEXTURES AND MODELS | `r_textures_upscale`, `r_relief`, `r_parallax`, `r_models_upscale`, `r_models_smooth`, `scr_upscale`, `r_viewmodel_light` |
-| LIGHT AND SHADOW | `r_rebake`, `r_shadows_live`, `r_ao`, `r_ao_strength`, `r_flicker`, `r_reflections`, `r_reflections_strength`, `r_fx_lights`, `r_fx_glow`, `r_bloom`, `r_bloom_strength` |
-| WATER, LAVA AND SKY | `r_water`, `r_lava`, `r_lava_glow`, `r_slime`, `r_slime_glow`, `r_teleports`, `r_warps`, `r_arrival`, `r_respawns`, `r_skies`, `r_clouds` |
-| FIRE AND WIND | `r_flames`, `r_bonfires`, `r_wind` |
 | WEATHER | `sv_weather`, `sv_rain` (snow, sleet, rain), `sv_precip`, `sv_wind`, `r_lightning`, `r_snowcover`, `r_wet`, `r_fog` |
 | HELP | no row: the free episode's end shows it (in the classic look, the pack's help pages) |
 | QUIT | YES (`quit`), NO |
@@ -832,11 +826,15 @@ server's frames go on under it). Its pages are Quake's:
   or command it needs (`kEntries` in `menu/main_menu.cpp`) and lights up by itself the day the
   console has it (`connect`, `volume`, `maxclients` ...). Dimmed today: JOIN A GAME and MAX
   PLAYERS (network play), MUSIC VOLUME and SOUND VOLUME (the window plays no sound yet).
-- **CLASSIC ENHANCED is the modern picture's page**: only what a player will want to change, a
-  page a subject; every other `r_`, `s_` and `sv_` setting stays the console's (`cvarlist r_`).
-  A switch the window does not draw yet (`r_decals` ...) is left off the pages until it does;
-  `s_acoustics` (the room's echo) is the console's. `r_textures_upscale`, `r_models_upscale`, `r_rebake`,
-  `r_bloom` and `r_bloom_strength` are read when the world is made, so the window makes it again when the menu closes.
+- **Classic enhance has one row: QUALITY on VIDEO.** It is a build module
+  (`-DGE_PLUGINS_OFF=classicenhance` leaves it out), and the menu shows nothing else of it: its
+  switches (`r_water`, `r_rebake`, `r_bloom` ...) are the console's and the config's, each with its
+  help (`cvarlist r_`, `help r_water`), and the reference manual lists them all. A build without
+  it has no QUALITY row and no switch, and its picture is exactly QUALITY 0's (the classic look,
+  every enhancement off; the picture's size keeps the window's): the `se-world` lab draws the two
+  from every view and fails on one pixel's difference. `r_textures_upscale`, `r_models_upscale`,
+  `r_rebake`, `r_bloom` and `r_bloom_strength` are read when the world is made, so the window makes
+  it again when the menu closes.
 - **The settings are kept**: every archived cvar and bind goes to `<game folder>/settings/config.cfg`
   when the menu closes and when the game quits, and is read back at the next start.
 - **Two looks** (`menu_look`): with `auto` (the default) the menu is drawn in the pack's own
@@ -845,12 +843,9 @@ server's frames go on under it). Its pages are Quake's:
   with the spinning cursor, the glyph rows, the help pages and the quit box on the classic
   320 x 200 screen at a whole-number scale. Without them, or with `menu_look modern`, it is the
   engine's menu view over the darkened game. Nothing of the pack is copied or committed.
-- **CLASSIC ENHANCED ▸ LOAD GAME** shows the desktop's folder chooser; the folder picked is
-  loaded as § Playing it says, and the menu shows its enhancing. **ENHANCE** (dimmed until a game
-  is loaded) shows classic-enhance's enhancing page in the menu's place, starting a run of the
-  loaded game when none is running (each stage skipped when it is current): the panel stage by
-  stage beside CANCEL, PLAY (which closes the menu) and BACK. A run that cannot start says why in
-  the panel.
+- **Enhancing has no page**: a game loaded is enhanced in the background at once
+  (`fs_enhance_auto 1`), or when the player types `enhance`; the console says when a run starts,
+  when it ends and what failed.
 - `togglemenu`, `menu_main`, `menu_options` and `menu_quit` open it from the console or a bind.
   The `se-menu` lab pictures every page in both looks, and the campaign's screens.
 

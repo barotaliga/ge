@@ -2,8 +2,7 @@
 // layer over a painted arena standing in for the game under it, page by page at each viewport:
 //
 //   - MODERN: the engine's menu view, the game's name over the column, every row the game cannot
-//     do yet dimmed (the console knows no cvar or command it needs), and LOAD GAME and
-//     classic-enhance's enhancing page under OPTIONS ▸ CLASSIC ENHANCED;
+//     do yet dimmed (the console knows no cvar or command it needs);
 //   - CLASSIC: the same pages in the pack's own pictures on the 320 x 200 screen: the plaque, the
 //     titles, the strips with the spinning cursor, the glyph rows with their values, the help
 //     pages and the quit box. The lab's pictures are the fixture set painted in code
@@ -230,8 +229,7 @@ struct Game {
     server.set("fraglimit", "20", ge::console::Source::local);
     server.set("timelimit", "15", ge::console::Source::local);
     host = {.console = &con, .server = &server, .maps = {"start", "e1m1", "dm6", "arena"}};
-    menu.set_game(
-        "/games/classic");  // a game loaded (LOAD GAME), no install there: ENHANCE refused
+    menu.set_game("/games/classic");  // a game loaded (SELECT GAME), no install there
     host.saves.assign(sm::kSaveSlots, {});
     host.saves[0] = "the lower hall, kills 4/31";
     host.saves[1] = "the gate house kills: 0/12";  // a classic text save's comment
@@ -289,19 +287,6 @@ constexpr PageShot kPages[] = {
     {"weapon", "r_viewmodel_hands",
      "HELD WEAPON: shown or not, the hands and arms, centred or to the right, the sway, the "
      "muzzle fire."},
-    {"enhanced", "art",
-     "CLASSIC ENHANCED: LOAD GAME (the folder the game is installed in) and ENHANCE, then a page "
-     "a subject."},
-    {"ce_art", "r_relief",
-     "TEXTURES, MODELS: the enhanced textures and skins, the relief and the depth, smooth "
-     "shading, the 2D art."},
-    {"ce_light", "r_fx_lights",
-     "LIGHT AND SHADOW: the rebaked light, the shadows, the effects' light, the sparks' glow, "
-     "the bloom."},
-    {"ce_liquids", "r_lava_glow",
-     "LIQUIDS AND SKY: each liquid on or off with its light, the teleporters, the sky and "
-     "the low clouds."},
-    {"ce_fire", "r_bonfires", "FIRE AND WIND: the live fire, the bonfires and the wind."},
     {"r_weather", "sv_rain",
      "WEATHER: on or off, rain or snow, how hard, the wind, the lightning, the snow cover, the "
      "wet and the fog."},
@@ -489,25 +474,6 @@ void run(ge::lab::Lab& lab) {
         snap(g, v, "modern-controls-waiting-" + v.name(), "CUSTOMIZE CONTROLS: PRESS A KEY",
              "JUMP pressed: the row waits for the key (ESCAPE leaves it as it was, BACKSPACE "
              "clears it).",
-             look, art, det);
-        // LOAD GAME's folder refused, then ENHANCE: classic-enhance's enhancing page mounted under
-        // CLASSIC ENHANCED, here saying why the loaded game's run did not start.
-        g.menu.show(g.host, "enhanced");
-        g.menu.main().focus("load");
-        g.menu.load_refused(
-            "/home/player/Downloads holds no id1 folder; next: pick the folder "
-            "your game is installed in");
-        snap(g, v, "modern-load-refused-" + v.name(), "CLASSIC ENHANCED: LOAD GAME REFUSED",
-             "The folder picked holds no install: LOAD GAME's hint says what it lacks.", look, art,
-             det);
-        g.menu.set_game("/games/classic");
-        g.menu.show(g.host, "enhanced");
-        g.menu.main().focus("enhance");
-        g.menu.update(accept, false, g.host, 1.0 / 60);
-        snap(g, v, "modern-classic-enhance-" + v.name(), "CLASSIC ENHANCED: ENHANCE",
-             "Classic enhance's enhancing page in the main menu's place: CANCEL, PLAY, BACK and "
-             "the panel, here the loaded game's packs not readable. BACK returns to CLASSIC "
-             "ENHANCED.",
              look, art, det);
       }
       if (pass <= 0) lab.metric(look + "." + v.name() + ".dimmed-rows", dimmed, "count");

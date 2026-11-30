@@ -16,12 +16,17 @@
 namespace shooters_edge::look {
 
 void add_picture_cvars(ge::console::Console& con, Picture& picture) {
-  add_cvars(con, picture);
 #if SE_CLASSIC_ENHANCE
+  add_cvars(con, picture);
   ge::classicenhance::add_look_cvars(con, picture);
 #else
-  picture.enhance = false;
+  add_unenhanced_picture_cvars(con, picture);
 #endif
+}
+
+void add_unenhanced_picture_cvars(ge::console::Console& con, Picture& picture) {
+  add_cvars(con, picture);
+  picture.enhance = false;
 }
 
 std::span<const effects::Light> kept_lights(const Picture& picture,

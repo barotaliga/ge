@@ -15,7 +15,7 @@
 //
 // `fs_basegame` names the game played and `fs_basedir_<id>` its install (client/installs.hpp),
 // else the window asks for it (client/install_ask.hpp); `-game` a mod's folder over it. SELECT
-// GAME, LOAD GAME, `import <folder>` or the settings load another in place, enhanced in the
+// GAME, `import <folder>` or the settings load another in place, enhanced in the
 // background (client/game_folder.hpp). `-progs` runs a mod's progs in place of the baseline mod,
 // `-models` names the held weapons' folder (by default the game's `content/models/view`). The other
 // words are console lines run at start (a `+` before each after the first): `map dm6` loads that
@@ -553,7 +553,7 @@ int run_main(int argc, char** argv) {
   };
   title_frame(0, 0, "LOADING", 0);
   // The main menu's maps, its classic pictures when the packs carry them, and enhance's packs.
-  // The install's game's adapter, copied: LOAD GAME of another install swaps it for every reader.
+  // The install's game's adapter, copied: SELECT GAME of another install swaps it for every reader.
   cl::GameAdapter adapter = cl::adapter_of(sp::game_or_quake(args.profile));
   remote.game = [&adapter] { return sn::net_module(adapter.game->id); };
   shooters_edge::menu::Host menu_host{.console = &console,
@@ -668,12 +668,12 @@ int run_main(int argc, char** argv) {
     cl::keep_base_game(console.cvars(), base, sp::content_of(*adapter.game).id, basedir,
                        &base_seen);
     if (game_menu.auto_enhance() && !measured) {
-      if (game_menu.enhance_game(false, &why))
+      if (game_menu.enhance_game(&why))
         out::status("shooters_edge: enhancing " + basedir +
-                    " in the background (fs_enhance_auto 0: only from CLASSIC ENHANCED > ENHANCE)");
+                    " in the background (fs_enhance_auto 0: only when `enhance` is typed)");
       else
         out::warn("shooters_edge: the packs are not enhanced: " + why +
-                  "; next: CLASSIC ENHANCED > ENHANCE in the main menu");
+                  "; next: type `enhance` in the console");
     }
   }
   // The first map is started where every map change is (the loop below, behind the window).
@@ -992,7 +992,7 @@ int run_main(int argc, char** argv) {
     if (s.palette.empty()) s.palette = fx_palette;
     s.book = &fx_book;
   };
-  // LOAD GAME's folder, `import` or the settings (client/game_folder.hpp): the install opened in
+  // SELECT GAME's folder, `import` or the settings (client/game_folder.hpp): the install opened in
   // place of the one playing (the old world and servers let go first), its first map started where
   // the map changes, enhanced in the background, kept. False, nothing changed, when it does not
   // open. `pack_ask`: SELECT GAME's mission pack over it, or -game's over a copy still to come in
@@ -1085,7 +1085,7 @@ int run_main(int argc, char** argv) {
     cl::keep_base_game(console.cvars(), base, content->id, basedir, &base_seen);
     save_settings();  // the player's settings go on in the new folder
     out::status("shooters_edge: loaded " + basedir + " (" + files.folder + ")");
-    if (std::string why; game_menu.auto_enhance() && !game_menu.enhance_game(true, &why))
+    if (std::string why; game_menu.auto_enhance() && !game_menu.enhance_game(&why))
       console.print("classic enhance: " + why);
     return true;
   };
@@ -1331,9 +1331,6 @@ int run_main(int argc, char** argv) {
         cl::resize_world(*device, *world, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
       cl::resize_world(*device, *title, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
     }
-    // A game folder asked for: LOAD GAME's chooser answered, or the console's `import`.
-    if (game_menu.take_load())
-      ge::platform::pick_folder(*window, "Load game: the folder holding id1", args.basedir);
     // SELECT GAME: a game's install opened at once, or the folder chooser to find one.
     if (shooters_edge::menu::GameMenu::GameAsk ask = game_menu.take_game(); ask.asked) {
       if (ask.browse) ge::platform::pick_folder(*window, "Add game: a game's folder", args.basedir);

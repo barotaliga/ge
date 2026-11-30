@@ -14,12 +14,10 @@
 //   `skill`) is dimmed with the reason in its hint.
 // - **Events** (`apply_event`): a setting changed runs its line at once (the client's) or waits
 //   for START (the server's rules, run as `sv <cvar> <value>` before the map); an action runs its
-//   line and says whether the menu closes. CLASSIC ENHANCED ▸ LOAD GAME and ENHANCE, the help pages
-//   and CUSTOMIZE CONTROLS' waiting for a key are the game menu's (game_menu.hpp).
-// - **CLASSIC ENHANCED** starts with LOAD GAME (the game's install, lit by the console's `basedir`)
-//   and ENHANCE, then holds the modern picture's settings a player will want to change, page by
-//   subject (textures and models; light and shadow; water, lava and sky; fire and wind; weather):
-//   the classic-enhance switches, the `r_` cvars and the weather's; the rest stay console-only.
+//   line and says whether the menu closes. The help pages and CUSTOMIZE CONTROLS' waiting for a
+//   key are the game menu's (game_menu.hpp).
+// - **CLASSIC ENHANCE** has one row, VIDEO's QUALITY (`r_quality`), built only when the module is;
+//   its switches are the console's and the config's, never a page of the menu.
 //
 // ge:summary Shooter's Edge's main menu model: the classic pages, entries wired to cvars, dimming
 // ge:keywords menu main-menu escape single-player multiplayer options help quit new-game setup
@@ -194,12 +192,11 @@ std::string host_value(const Host& host, std::string_view name);
 // The pages: `main` (the root: SELECT GAME, SINGLE PLAYER, MULTIPLAYER, DEMOS, OPTIONS, HELP,
 // QUIT), `single`, `multi`, `host` (NEW GAME), `setup`, `ranked` (RANKED GAME: a duel looked for,
 // the console for a two-on-two's duo, the queue left), `options`, `video` and its `weapon`,
-// `enhanced` (CLASSIC ENHANCED) and its `ce_art`, `ce_light`, `ce_liquids`, `ce_fire` and
-// `r_weather`, `help`, `quit`; the slot pages `load` and `save` (a row a save, its id the save's
-// name: Quake's `s0`..`s11`, Quake II's autosave `save0`, a gap, `save1`..`save15` on LOAD and
-// `save1`..`save15` on SAVE; then BACK; a slot activated runs `load <name>` or `save <name>` and
-// closes the menu; an empty slot is dimmed on LOAD); and `controls` (CUSTOMIZE CONTROLS: a row
-// `c<i>` a move of `controls()`, its value the keys bound to it).
+// `r_weather` (WEATHER, from OPTIONS), `help`, `quit`; the slot pages `load` and `save` (a row a
+// save, its id the save's name: Quake's `s0`..`s11`, Quake II's autosave `save0`, a gap,
+// `save1`..`save15` on LOAD and `save1`..`save15` on SAVE; then BACK; a slot activated runs `load
+// <name>` or `save <name>` and closes the menu; an empty slot is dimmed on LOAD); and `controls`
+// (CUSTOMIZE CONTROLS: a row `c<i>` a move of `controls()`, its value the keys bound to it).
 ge::ui::Menu build_menu(const MenuTable& table = classic_menu());
 
 // Every entry's dimming and value read from the host (on opening, and after the console changed
@@ -214,15 +211,12 @@ size_t teamplay_choices(std::span<const std::string> maps);
 
 // What an event asks of the game menu.
 // `bind_key`: a CUSTOMIZE CONTROLS row was pressed; the game menu waits for the key (the event's
-// item names the row). `load_game`: LOAD GAME, the window shows the desktop's folder chooser.
-// `classic_enhance`: ENHANCE, the enhancing watched. `screenshots`: OPTIONS ▸ SCREENSHOTS, the
+// item names the row). `screenshots`: OPTIONS ▸ SCREENSHOTS, the
 // gallery's page shown (gallery_page.hpp). `servers`: JOIN A GAME's browser. `demos`: DEMOS, the
 // demos page (demos_page.hpp). `games`: SELECT GAME, the games page (games_page.hpp).
 enum class Outcome : uint8_t {
   none,
   close,
-  classic_enhance,
-  load_game,
   back_at_root,
   bind_key,
   screenshots,
