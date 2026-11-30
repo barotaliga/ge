@@ -848,7 +848,7 @@ TEST(a_quake_ii_recording_s_hand_holds_the_weapon_its_view_model_names) {
 }
 
 TEST(a_predicted_shot_or_the_server_s_shot_sound_fires_the_hand_once) {
-  // net/qw_weapon.hpp counts each predicted shot in own_shots: the hand fires on each, once.
+  // net/remote_weapon.hpp counts each predicted shot in own_shots: the hand fires on each, once.
   cl::DemoState s;
   s.stats[cl::kStatHealth] = 100;
   s.stats[cl::kStatWeapon] = 5;
@@ -1090,6 +1090,29 @@ std::vector<uint8_t> brush_hall() {
 // On Quake II's rules outside deathmatch (a single-player or coop game) a level change keeps the
 // server, so the body the player leaves with is the one he enters the next level with; in
 // deathmatch every map's rules are new and the body starts afresh.
+// `changelevel` typed by whoever hosts a deathmatch reaches the server as it does in single player.
+TEST(changelevel_in_a_hosted_deathmatch_changes_the_map) {
+  std::string error;
+  cl::SearchPath files;
+  const std::vector<uint8_t> hall = brush_hall();
+  CHECK(cl::add_archive(files, "pak0.pak", pack({{"maps/hall.bsp", hall}, {"maps/next.bsp", hall}}),
+                        error));
+  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  opt.console = {"deathmatch 1"};
+  cl::Listen l;
+  std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, "hall", error);
+  CHECK_MSG(map != nullptr, error);
+  if (!map) return;
+  CHECK_MSG(cl::listen_start(l, baseline(), std::move(map), opt, error), error);
+  if (l.rules == nullptr) return;
+  for (int i = 0; i < 30; i++) cl::listen_frame(l, {});
+  CHECK(l.campaign_host == nullptr);  // the deathmatch rules, no single-player program
+  CHECK(cl::listen_campaign_word(l, "changelevel next"));
+  for (int i = 0; i < 30 && l.pending_map.empty(); i++) cl::listen_frame(l, {});
+  CHECK_MSG(l.pending_map == "next", l.pending_map);
+  CHECK(!cl::listen_campaign_word(l, "god"));  // the cheats stay single player's
+}
+
 TEST(a_coop_level_change_on_brush_maps_carries_the_players_body) {
   std::string error;
   cl::SearchPath files;

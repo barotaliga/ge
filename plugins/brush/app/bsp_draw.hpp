@@ -449,6 +449,10 @@ struct BspDraw {
   wgpu::Sampler light_sampler, compare;
   wgpu::BindGroupLayout layout, fix_layout, shadow_layout;
   wgpu::BindGroup group, fix_group, shadow_group;
+  // The room round the eye the shiny faces fall back to (render/room_probe.hpp; set_bsp_probe),
+  // else a 1-texel blank cube, which they read as none.
+  wgpu::Texture probe_blank;
+  wgpu::TextureView probe_blank_view, probe_view;
   wgpu::Texture mask;
   wgpu::TextureView mask_view;
   // p_draw_lit: p_draw with only the real-time lights' path (v2, no weather; bsp.wgsl's kLitOnly)
@@ -512,6 +516,10 @@ void prepare_bsp(gpu::Device& device, BspDraw& draw, const render::FrameView& vi
                  const Options& options);
 // This frame's dynamic lights (before `prepare_bsp`); the classic draws at most kMaxDynamic.
 inline constexpr int kMaxDynamic = 32;
+// The room's cube the shiny faces march where the screen's picture ends (bsp_views.hpp's
+// `probe_cube`: the room's while it is drawn, else nullptr, the blank); the group made again
+// when it changes.
+void set_bsp_probe(gpu::Device& device, BspDraw& draw, const wgpu::TextureView* cube);
 void set_dynamic_lights(BspDraw& draw, std::span<const DynamicLight> lights);
 // The areas this frame shows (a version 38 map's, one bit an area: brush/map.hpp's
 // `potentially_visible`); empty, every area. A leaf in an unshown area draws none of its faces.

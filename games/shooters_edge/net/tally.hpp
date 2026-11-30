@@ -18,11 +18,11 @@
 //   tally_end(t, world, facts, out) -> false    when nothing was counted
 //   qw_mode(teamplay, coop, seats)         "1on1", "ffa", "2on2", "4on4" or "coop"
 //
-// ge:summary A QuakeWorld match's tally (frags, deaths, suicides, team kills)
+// ge:summary A match's tally on any game's server (frags, deaths, suicides, team kills)
 // ge:summary and its report at the end
 // ge:keywords match-report match-tally qw-report deaths suicides team-kills match-mode
 // ge:skill net shooter
-// ge:test tests/shooters_edge_qw_report_test.cpp
+// ge:test tests/shooters_edge_tally_test.cpp
 #pragma once
 
 #include <array>

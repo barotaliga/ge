@@ -1,10 +1,10 @@
-// The joined window's weapon predicted (qw_weapon.hpp).
+// The joined window's weapon predicted (remote_weapon.hpp).
 //
 // ge:summary The joined window's weapon predicted: the shown command, shots, sounds, ammo drawn
 // ge:keywords weapon-prediction shown-command predicted-sound own_shots weapon_restore
 // ge:skill net shooter
-// ge:test tests/shooters_edge_qw_weapon_test.cpp
-#include "shooters_edge/net/qw_weapon.hpp"
+// ge:test tests/shooters_edge_remote_weapon_test.cpp
+#include "shooters_edge/net/remote_weapon.hpp"
 #include "shooters_edge/net/weapon_shown.hpp"
 
 #include <algorithm>

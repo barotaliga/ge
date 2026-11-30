@@ -98,6 +98,7 @@ constexpr PresetRow kRows[] = {
     {"r_fumes",           "0      0      0      1      1      0      1      1      1      1      1"},
     {"r_clouds",          "0      0      0      0      1      0      0      1      1      1      1"},
     {"r_reflections",     "0      0      0      0      1      0      0      1      1      1      1"},
+    {"r_reflections_probe", "0     0      0      0      0      0      0      0      0      0      1"},
     {"r_ao",              "0      0      0      0      1      0      0      0      1      1      1"},
 };
 // clang-format on

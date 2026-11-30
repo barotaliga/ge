@@ -98,6 +98,11 @@ struct Beams {
   wgpu::Buffer params, segs, burns;
   wgpu::Texture atlas;
   wgpu::TextureView atlas_view;
+  // The room round the eye a wet pool falls back to where the screen's picture ends
+  // (render/room_probe.hpp; set_beam_probe), else a 1-texel blank cube, read as none.
+  wgpu::Texture probe_blank;
+  wgpu::TextureView probe_blank_view, probe_view;
+  wgpu::TextureView depth_view;  // the frame's, as bind_beam_targets was given it
   wgpu::BindGroupLayout layout;
   wgpu::BindGroup group;
   uint32_t p_burn = 0, p_beam = 0;
@@ -118,6 +123,9 @@ void bind_beam_targets(gpu::Device& device, Beams& beams, const FrameTargets& ta
 // `view`'s eye. Allocates nothing.
 // `paint_mirror`: how strongly wet paint on a floor mirrors the room (0 none; the frame group
 // must bind the kept scene for any).
+// The room's cube (render/room_probe.hpp) the wet paint marches where the screen ends; the group
+// made again when it changes. nullptr: none (the blank).
+void set_beam_probe(gpu::Device& device, Beams& beams, const wgpu::TextureView* cube);
 void stage_beams(Beams& beams, std::span<const BeamDraw> draws, std::span<const BurnVertex> burns,
                  const FrameView& view, float hot_ember_cd, float paint_mirror = 0);
 // stage_beams, then the staging uploaded.

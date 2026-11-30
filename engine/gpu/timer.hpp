@@ -11,7 +11,7 @@
 //
 // ge:summary GPU time per pass from timestamp query pairs, read back a frame late
 // ge:keywords gpu timer timestamp timestamp-query query-set resolve gpu-ms per-pass profile
-// ge:keywords pass-timestamp-writes measurement start_ms gpu-timeline gaps
+// ge:keywords pass-timestamp-writes measurement start_ms gpu-timeline gaps begin_ns
 // ge:skill gpu perf
 // ge:test tests/gpu_capture_test.cpp
 #pragma once
@@ -46,6 +46,9 @@ class PassTimer {
   // When pass `i` began, ms after the first pass began, on the GPU's own clock (its gaps are the
   // GPU's idle between passes; no offset to the CPU's clock is known); NaN as `ms`.
   double start_ms(uint32_t i) const;
+  // The GPU's clock (ns) when the last readings' first pass began; 0 when inert or not yet read.
+  // A calibrated clock (gpu/clock.hpp) places it on the CPU's: `start_ms` counts from it.
+  uint64_t begin_ns() const { return readings_->begin_ns; }
 
  private:
   wgpu::QuerySet queries_;
@@ -55,6 +58,7 @@ class PassTimer {
   struct Readings {
     std::vector<double> ms;
     std::vector<double> start_ms;
+    uint64_t begin_ns = 0;
     bool pending = false;
   };
   std::shared_ptr<Readings> readings_ = std::make_shared<Readings>();

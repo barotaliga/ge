@@ -238,12 +238,22 @@ could win that time back.
 
 ### The GPU's lane, and the Mac
 
-The `gpu` lane is built from each frame's pass timestamps (`gpu/timer.hpp`'s `start_ms`) and
-placed at the frame's submit time on the CPU's clock, because the engine does not yet know the
-offset between the GPU's clock and the CPU's (M33b). On the container's software adapter
-(llvmpipe) the lane is named `gpu (software)`: its passes run on the CPU, as the rasterizer's
-unmarked threads, so their cost also shows in the CPU's numbers. That is an honest picture of
-the container, not of a GPU. On a hardware adapter, run:
+The `gpu` lane is built from each frame's pass timestamps (`gpu/timer.hpp`'s `start_ms`, counted
+from the first pass's `begin_ns`) and placed on the CPU's steady clock by a calibration
+(`gpu/clock.hpp`, M33b). Before the frames, `calibrate_clock` submits an empty compute pass that
+writes a timestamp eight times, each on an idle queue, and reads the steady clock before the submit
+and after the work is done. Each sample bounds the offset from both sides, the engine keeps the
+tightest upper bound, so no pass is placed before its submit, and `gpu-clock-spread` is how late
+the placement may be. A second calibration after the frames gives `gpu-clock-drift`. The time from
+a frame's submit to its first pass is the queue's: a `queued` sleep on the lane, so the frame's
+`gpu` wait is split between the queue and the passes (`gpu-queue-median`). Every frame's lane must
+start at or after its submit and end before its wait does: `gpu-lane-outside` counts the ones that
+do not, and the lab fails on any. Without the timestamp tier the lane is laid from each submit, as
+before.
+
+On the container's software adapter (llvmpipe) the lane is named `gpu (software)`: its passes run
+on the CPU, as the rasterizer's unmarked threads, so their cost also shows in the CPU's numbers.
+That is an honest picture of the container, not of a GPU. On a hardware adapter, run:
 
 ```sh
 make lab LAB=gpu-load PRESET=release ARGS="--frames=120"

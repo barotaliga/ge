@@ -1,7 +1,7 @@
 // QUAKE II'S DEDICATED SERVER'S VOTES AND SETTINGS SHEET: the engine's votes
 // (engine/server/vote.hpp) on our Quake II server (q2_game.hpp), and the sheet the server settings
 // page reads (engine/server/sheet.hpp), as our QuakeWorld server has them (qw_game.cpp,
-// qw_sheet.hpp).
+// sheet.hpp).
 //
 // THE VOTES: a player's `vote <setting> <value>`, `vote yes|no|cancel`, `vote`, `vote rules` (and
 // `yes`, `no` alone while one is open) are the vote's before the rules see them: the hook sits on

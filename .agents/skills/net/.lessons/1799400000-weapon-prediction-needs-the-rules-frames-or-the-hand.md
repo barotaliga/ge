@@ -1,7 +1,7 @@
 ---
 title: Weapon prediction shows shots, not frames, when the rules never animate the weapon
 date: 2026-11-23
-scope: games/shooters_edge/net/qw_weapon.cpp
+scope: games/shooters_edge/net/remote_weapon.cpp
 concepts: [weapon-prediction, predicted-sound, own-shots, held-weapon, weaponframe, arena-rules, double-shot]
 ---
 

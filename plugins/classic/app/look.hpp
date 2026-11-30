@@ -101,6 +101,10 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // whole of what the gloss and the angle give; 0.1 by default, a hint of the room (Niclas's pick,
   // 2026-11-19)
   double reflect = 0.1;
+  // r_reflections_probe: 1 draws the room round the eye into a small cube each frame
+  // (render/room_probe.hpp) for the reflections to fall back to where the screen's picture ends
+  // (a floor looked down on mirrors the wall behind the eye's view); 0 (the default) none.
+  double reflect_probe = 0;
   // r_ao_radius: how far, in map units, a wall or a figure still shades a surface beside it under
   // r_ao; r_ao_strength: how much of the light the closed corners lose (0..1).
   double ao_radius = 48;

@@ -12,7 +12,10 @@
 // from in front of him (his wounds); `--time=N` prices each moment's frame on the GPU (N frames
 // timed from the side and over the pool: the span and each pass), the same scene every run.
 // The spot is found by the map's own spawns (`--spot` picks another of them), so no coordinates
-// are needed; PRIVATE pictures only (the game's own maps and models).
+// are needed; PRIVATE pictures only (the game's own maps and models). `--at=button` puts the pool
+// before one of the map's wall buttons instead, seen from one place looking level at the button
+// and tilted down at the floor (the button off the picture): whether the wet pool still mirrors
+// what the screen no longer holds (r_reflections_probe, render/room_probe.hpp).
 //
 // Without `--game` (the smoke run) it is the CPU half alone: every blood kind of engine/detail's
 // decals, its colour, opacity, gloss and spread at ages through its life (deterministic).
@@ -21,11 +24,13 @@
 // ge:keywords lab se-blood blood pool drip dry darken reflection r_blood r_blood_time
 // ge:keywords r_blood_reflect blood-pool blood-drip time-lapse wound exit-wound boot-print
 // ge:keywords blood-on-body by-weapon blood-cost decal-cost gpu-span
+// ge:keywords r_reflections_probe room-probe button-reflection reflection-off-screen
 // ge:skill render shooter labs
 // ge:test tests/detail_decals_test.cpp
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <vector>
@@ -114,6 +119,9 @@ struct Spot {
   float body[3] = {0, 0, 0};  // the player's origin (24 units over the floor)
   float wall_yaw = 0;         // the way from him to the wall, degrees
   Eye side, close, front;     // front: on the body, from where his shooter stands
+  // `--at=button`: two eyes in one place behind the pool, the button beyond it: looking level at
+  // the button, and tilted down at the floor past the pool (the button off the picture's top).
+  Eye level, down;
 };
 
 Eye eye_on(const float from[3], const float target[3]) {
@@ -213,6 +221,59 @@ bool find_spot(const br::Map& m, int pick, Spot& out) {
   return false;
 }
 
+// `--at=button`: the map's wall buttons in turn (func_button, a brush model): the side it shows
+// (of the four, the one open a few units past its face with the wall behind it), the pool
+// kButtonPool units out from it on a level floor, and the eyes kButtonEye units further out at a
+// standing player's eye height (46 over the floor), looking at the button level and kButtonDown
+// degrees down. `pick` skips that many good buttons.
+constexpr float kButtonPool = 64;
+constexpr float kButtonEye = 112;
+constexpr float kButtonDown = 42;
+bool find_button(const br::Map& m, int pick, Spot& out) {
+  for (const br::Entity& ent : m.entities) {
+    if (ent.get("classname") != "func_button") continue;
+    const std::string& model = ent.get("model");
+    if (model.size() < 2 || model[0] != '*') continue;
+    const int index = std::atoi(model.c_str() + 1);
+    if (index <= 0 || index >= static_cast<int>(m.models.size())) continue;
+    const br::Model& b = m.models[static_cast<size_t>(index)];
+    const float mid[3] = {0.5f * (b.mins[0] + b.maxs[0]), 0.5f * (b.mins[1] + b.maxs[1]),
+                          0.5f * (b.mins[2] + b.maxs[2])};
+    for (int a = 0; a < 360; a += 90) {
+      const float c = static_cast<float>(ge::core::libm::cos(a * kDegToRad)),
+                  sn = static_cast<float>(ge::core::libm::sin(a * kDegToRad));
+      const float half = std::fabs(c) * 0.5f * (b.maxs[0] - b.mins[0]) +
+                         std::fabs(sn) * 0.5f * (b.maxs[1] - b.mins[1]);
+      const float face[3] = {mid[0] + c * (half + 8), mid[1] + sn * (half + 8), mid[2]};
+      const float back[3] = {mid[0] - c * (half + 8), mid[1] - sn * (half + 8), mid[2]};
+      if (solid(m, face[0], face[1], face[2]) || !solid(m, back[0], back[1], back[2])) continue;
+      float fz;
+      const float px = mid[0] + c * (half + kButtonPool), py = mid[1] + sn * (half + kButtonPool);
+      if (!floor_at(m, px, py, mid[2], &fz) || mid[2] - fz > 96) continue;
+      bool level = true;
+      for (const float d : {-24.f, 24.f, kButtonEye}) {
+        float z;
+        level =
+            level && floor_at(m, px + c * d, py + sn * d, fz + 24, &z) && std::fabs(z - fz) <= 2;
+      }
+      if (!level) continue;
+      const float eye[3] = {px + c * kButtonEye, py + sn * kButtonEye, fz + 46};
+      if (solid(m, eye[0], eye[1], eye[2]) || !clear(m, eye, face)) continue;
+      if (pick-- > 0) continue;
+      out.body[0] = px, out.body[1] = py, out.body[2] = fz + 24;
+      out.wall_yaw = static_cast<float>(a + 180);  // from the pool toward the button
+      const float button[3] = {face[0], face[1], mid[2]};
+      out.level = eye_on(eye, button);
+      out.level.pitch = 0;
+      out.down = out.level;
+      out.down.pitch = kButtonDown;
+      out.side = out.close = out.front = out.level;
+      return true;
+    }
+  }
+  return false;
+}
+
 // THE CPU HALF: every blood kind's look through its life.
 void cpu_half(gl::Lab& lab) {
   gl::LabTable t{"the blood's look by its age (engine/detail's look_at)",
@@ -260,7 +321,14 @@ void run(gl::Lab& lab) {
     return;
   }
   Spot spot;
-  if (!find_spot(map->bsp.map, static_cast<int>(lab.arg_num("spot")), spot)) {
+  const bool at_button = lab.arg("at") == "button";
+  if (at_button) {
+    if (!find_button(map->bsp.map, static_cast<int>(lab.arg_num("spot")), spot)) {
+      lab.fail("se-blood: " + map_name + " has no wall button with a level floor before it",
+               "Pass another --map (e1m1 has several) or a lower --spot. Skill: shooter.");
+      return;
+    }
+  } else if (!find_spot(map->bsp.map, static_cast<int>(lab.arg_num("spot")), spot)) {
     lab.fail("se-blood: " + map_name + " has no spawn a step from a flat wall",
              "Pass another --map or a lower --spot. Skill: shooter.");
     return;
@@ -304,7 +372,13 @@ void run(gl::Lab& lab) {
   cl::fx_scene(l, shown, scene);
   scene.own = 0;  // no player of the eye's: each hit's blow from the eye
   scene.bodies.clear();
-  scene.models.clear();
+  // Before a button the map's own things stay (the button is a brush model of them), the players
+  // taken out; by a spawn none.
+  if (at_button)
+    std::erase_if(scene.models,
+                  [](const cl::Placed& p) { return p.entity >= 1 && p.entity <= 32; });
+  else
+    scene.models.clear();
   cl::Placed body;
   body.entity = 2;
   body.modelindex = l.server->sv.edicts[1].modelindex;
@@ -313,7 +387,9 @@ void run(gl::Lab& lab) {
   body.angles = {0, spot.wall_yaw + 180 + 28, 0};  // facing the side eye's way
   body.top = 4;
   body.bottom = 12;
-  if (body.modelindex > 0 && lab.arg("body") != "0") scene.models.push_back(body);
+  // He is the first model (the walk below moves scene.models[0]); without him, no model is.
+  const bool bleeding = body.modelindex > 0 && lab.arg("body") != "0";
+  if (bleeding) scene.models.insert(scene.models.begin(), body);
   const double yaw = (spot.wall_yaw + 180 + 28) * kDegToRad;
   const float face[2] = {static_cast<float>(ge::core::libm::cos(yaw)),
                          static_cast<float>(ge::core::libm::sin(yaw))};
@@ -407,13 +483,13 @@ void run(gl::Lab& lab) {
       next_hit += kHitEvery;
     }
     // Walking off out of the pool, his run's frames playing.
-    if (walk_s > 0 && t >= walk_s && t < walk_s + kWalkS && !scene.models.empty()) {
+    if (walk_s > 0 && t >= walk_s && t < walk_s + kWalkS && bleeding) {
       cl::Placed& b = scene.models[0];
       b.origin.x += walk[0] * static_cast<float>(kWalkU * kDt);
       b.origin.y += walk[1] * static_cast<float>(kWalkU * kDt);
       b.angles.y = static_cast<float>(walk_yaw);
       b.frame = (q2 ? 40 : 6) + static_cast<int>((t - walk_s) * 10) % 6;
-    } else if (walk_s > 0 && t >= walk_s + kWalkS && !scene.models.empty()) {
+    } else if (walk_s > 0 && t >= walk_s + kWalkS && bleeding) {
       scene.models[0].frame = 12;
     }
     scene.effects = effects;
@@ -427,10 +503,28 @@ void run(gl::Lab& lab) {
     if (t + 1e-9 < at) continue;
     const std::string when = fixed(at, 1) + " s";
     const bool fighting = at <= fight_s;
-    for (int cam = 0; cam < 3; cam++) {
+    // `--at=button`: the pool before the button, level and tilted down from one place.
+    for (int cam = 0; at_button && cam < 2; cam++) {
+      draw(cam == 0 ? spot.level : spot.down);
+      draw(cam == 0 ? spot.level : spot.down);
+      lab.shot({std::string(cam == 0 ? "level-" : "down-") + std::to_string(next),
+                cam == 0 ? "THE POOL BEFORE THE BUTTON, LOOKING LEVEL AT " + when
+                         : "THE POOL BEFORE THE BUTTON, LOOKING DOWN AT " + when,
+                "A pool of blood " + fixed(kButtonPool, 0) + " units out from a wall button on " +
+                    map_name + ", seen from " + fixed(kButtonEye, 0) + " units further out at " +
+                    (cam == 0 ? std::string("eye height, looking level at the button.")
+                              : "eye height, tilted " + fixed(kButtonDown, 0) +
+                                    " degrees down: the button is off the picture's top."),
+                cam == 0 ? "the button mirrored in the wet pool"
+                         : "the button still mirrored in the pool though it is off the picture "
+                           "(r_reflections_probe 1); with 0 the pool shows only its sheen",
+                inputs},
+               grab(), gl::Det::measured);
+    }
+    for (int cam = 0; !at_button && cam < 3; cam++) {
       Eye e = cam == 0 ? spot.side : cam == 1 ? spot.close : spot.front;
       if (cam == 1 && walk_s > 0 && at >= walk_s + kWalkS) e = tread_eye;
-      if (cam == 2 && !scene.models.empty()) {  // on him wherever he walked
+      if (cam == 2 && bleeding) {  // on him wherever he walked
         e.at[0] += scene.models[0].origin.x - spot.body[0];
         e.at[1] += scene.models[0].origin.y - spot.body[1];
       }
@@ -461,7 +555,8 @@ void run(gl::Lab& lab) {
     // that holds still (a played fight's blood differs run to run).
     if (frames_timed > 0) {
       for (int cam = 0; cam < 2; cam++) {
-        const Eye& e = cam == 0 ? spot.side : spot.close;
+        const Eye& e =
+            at_button ? (cam == 0 ? spot.level : spot.down) : (cam == 0 ? spot.side : spot.close);
         cl::PassTimes p;
         // Each frame waited for, so its timestamps are read back (one frame late) before the next.
         const auto drawn = [&] {
@@ -475,7 +570,9 @@ void run(gl::Lab& lab) {
           drawn();
           cl::record_span(*world, p);
         }
-        const std::string id = std::string(cam == 0 ? "side" : "pool") + "@" + fixed(at, 0);
+        const std::string id =
+            std::string(at_button ? (cam == 0 ? "level" : "down") : (cam == 0 ? "side" : "pool")) +
+            "@" + fixed(at, 0);
         if (p.span_ms.empty()) {
           lab.note("cost: this GPU has no timestamp queries: nothing timed");
           break;
@@ -519,7 +616,10 @@ const gl::LabSpec kSpec{
         {"game", "", "the folder holding the game's packs (id1, baseq2); empty: the CPU half"},
         {"classic", "q1", "with --game: the game (q1 or q2)"},
         {"map", "", "with --game: the map (empty: dm3, or q2dm1)"},
-        {"spot", "0", "with --game: skip this many spots found by the spawns"},
+        {"at", "spawn",
+         "with --game: spawn (a player a step off a wall by a spawn) or button (the pool before "
+         "a wall button, seen level and tilted down: the reflections off the screen)"},
+        {"spot", "0", "with --game: skip this many spots found (spawns, or buttons)"},
         {"body", "1", "with --game: 0 draws no player where the blood comes from"},
         {"fight", "15", "with --game: seconds the player is hit"},
         {"moments", "0.4,4,10,16,22,45,100", "with --game: the pictures, s from the first hit"},

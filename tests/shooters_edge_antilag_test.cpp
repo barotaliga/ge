@@ -1,4 +1,4 @@
-// Tests: lag compensation's arithmetic (games/shooters_edge/net/qw_antilag.hpp): the target
+// Tests: lag compensation's arithmetic (games/shooters_edge/net/antilag.hpp): the target
 // time a shot is traced at (the acknowledged frame plus the lead, a frame's time on a short ping,
 // never past now), a player's position interpolated between samples, held at the oldest, and
 // extrapolated past the newest by at most the lead, the ring keeping its newest samples, the cap
@@ -11,7 +11,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/net/qw_antilag.hpp"
+#include "shooters_edge/net/antilag.hpp"
 
 namespace cn = shooters_edge::net;
 namespace sh = ge::shooter;

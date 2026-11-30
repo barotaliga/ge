@@ -17,11 +17,11 @@
 // vote changes a setting or the map puts one back. A stock QuakeWorld client never agrees the bit,
 // so never asks.
 //
-// ge:summary Our QuakeWorld server's settings sheet: the rows and the svc that sends them
+// ge:summary Our servers' settings sheet (every game's): the rows and the svc that sends them
 // ge:keywords server-settings settings-sheet ge_sheet votable player-help qw_sheet_rows
 // ge:keywords qw_send_sheet settings-sheet-bit
 // ge:skill net shooter
-// ge:test tests/shooters_edge_qw_sheet_test.cpp
+// ge:test tests/shooters_edge_sheet_test.cpp
 #pragma once
 
 #include <functional>

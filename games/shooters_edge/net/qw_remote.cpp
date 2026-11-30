@@ -1467,7 +1467,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     cfg.b_switch = cvar("b_switch", "");
     // cl_novweps 1: the visible weapons not asked for, so the server sends neither list nor index.
     if (cvar("cl_novweps", "0") != "0") cfg.ask[ExtFamily::z] &= ~kZVwep;
-    // cl_pext_weaponprediction 0: the weapon's state not asked for (qw_weapon.hpp).
+    // cl_pext_weaponprediction 0: the weapon's state not asked for (remote_weapon.hpp).
     if (cvar("cl_pext_weaponprediction", "1") == "0") cfg.ask[ExtFamily::mvd] &= ~kMvdWeaponPred;
     // cl_pext_lagteleport 0: the teleport's kind not asked for, the moves in flight left as made.
     cfg.lag_turn = cvar("cl_pext_lagteleport", "1") != "0";
@@ -1483,16 +1483,21 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     cfg.gender = c.cvars().find("gender") != nullptr ? cvar("gender", "male") : "";
     cfg.gender_auto = !cfg.gender.empty() && cvar("gender_auto", "0") == "1";
     cfg.native = cvar("cl_native", "1") != "0";  // through our server's node when it offers
-    // cl_reach "<session>@<address>" (JOIN A GAME's, for a match the rendezvous lists that never
-    // answered it): this address joined through sb_rendezvous by the session's id.
+    // cl_reach "<session>[/<host>/<tag>]@<address>" (JOIN A GAME's, for a match the rendezvous
+    // lists that never answered it): this address joined through sb_rendezvous by the session's
+    // id; a sealed one's token first bought for the host from the master the tag names.
     const std::string reach = cvar("cl_reach", "");
     if (const size_t at = reach.find('@');
         at != std::string::npos && reach.substr(at + 1) == address) {
       std::string why;
       const std::string rv = cvar("sb_rendezvous", "");
       if (!rv.empty() && (gn::parse_address(rv, cfg.rendezvous) ||
-                          gn::resolve_ipv4(rv, gn::kRendezvousPort, cfg.rendezvous, &why)))
-        cfg.reach_session = std::strtoull(reach.c_str(), nullptr, 10);
+                          gn::resolve_ipv4(rv, gn::kRendezvousPort, cfg.rendezvous, &why))) {
+        char* end = nullptr;
+        cfg.reach_session = std::strtoull(reach.c_str(), &end, 10);
+        if (*end == '/') cfg.reach_host = std::strtoull(end + 1, &end, 10);
+        if (*end == '/') cfg.reach_tag = std::strtoull(end + 1, &end, 10);
+      }
     }
     cfg.voice = r.voip;
     cfg.live_mic = true;  // the window's microphone (remote_mic), while a voice key is held
@@ -1807,8 +1812,10 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                      .help = "The match behind a home router that JOIN A GAME joins through the "
                              "rendezvous (sb_rendezvous), set by the browser as you join it.",
                      .kind = ge::console::CvarKind::text,
-                     .values = "\"\": none (the default); NUMBER@HOST:PORT: connecting to that "
-                               "address goes through the rendezvous by that session",
+                     .values =
+                         "\"\": none (the default); SESSION[/HOST/TAG]@HOST:PORT: connecting to "
+                         "that address goes through the rendezvous by that session, with a "
+                         "token for that host from your account first when one is named",
                      .related = "connect sb_rendezvous"});
     con.cvars().add({.name = "rcon_address",
                      .flags = ge::console::kArchive,

@@ -41,7 +41,7 @@
 // listen server's own player hears through `local_voice` and talks by `qw_local_voice`. A
 // multiview recording running (`QwServer::mvd`) gets every relayed message, whoever heard it.
 //
-// LAG COMPENSATION (`ServerConfig::antilag`, qw_antilag.hpp): each player's origins are kept
+// LAG COMPENSATION (`ServerConfig::antilag`, antilag.hpp): each player's origins are kept
 // with their server times; a trace the level rewinds (1: the ones the mod marks; 2: every
 // traceline, and with `antilag_projectiles` the players' missiles in flight) sees the other
 // players where the shooter saw them, unless his userinfo says `cl_antilag 0`.
@@ -84,12 +84,12 @@
 #include "server/skew.hpp"
 #include "server/status.hpp"
 #include "server/web_files.hpp"
+#include "shooters_edge/net/antilag.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/net/qw_antilag.hpp"
 #include "shooters_edge/net/qw_native_ents.hpp"
 #include "shooters_edge/net/qw_svc.hpp"
-#include "shooters_edge/net/qw_voice_route.hpp"
+#include "shooters_edge/net/voice_route.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 #include "vfs/partial.hpp"
 

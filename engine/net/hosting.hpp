@@ -56,7 +56,11 @@ struct HostingConfig {
   uint32_t protocol = 0;
   std::string name = "game";  // the advert's (cut to kMaxAdvertName)
   Visibility visibility = Visibility::listed;
-  bool locked = false;             // the advert says a password is needed (the game checks it)
+  bool locked = false;  // the advert says a password is needed (the game checks it)
+  // The node takes only connects with a token (kAdvertSealed): which host the player's account
+  // asks its master for, and which master (`tag`); the name is cut to kSealedAdvertName.
+  bool sealed = false;
+  uint64_t host_id = 0, tag = 0;
   Address rendezvous;              // none: the LAN only, whatever the visibility
   uint64_t session = 0;            // the id at the rendezvous (0: drawn off `seed`)
   bool open_port = true;           // ask the router for a forward (needs the portmap transport)
