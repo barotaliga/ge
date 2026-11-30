@@ -236,6 +236,7 @@ struct ReplicateClientSlot {
   uint32_t rate = 0;                 // the bytes a second it asked for (0: no cap)
   int update_rate = 0;               // the snapshots a second it asked for (0: the server's)
   uint32_t last_sent = 0;            // the tick of the last snapshot sent it
+  bool hold = false;  // the game holds this tick's snapshot (its own frame paces it); the tick clears
   int slack_now = kNoSlack;          // TIME SYNC: the fewest waiting over this window, and the last
   int slack_before = kNoSlack;
   int slack_ticks = 0;
