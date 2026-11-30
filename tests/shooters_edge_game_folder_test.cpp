@@ -23,7 +23,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/client/coop_party.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -60,8 +60,8 @@ fs::path fresh(const std::string& name) {
   return root;
 }
 
-const std::string kBase(ge::classicenhance::q1_profile().base_dir);
-const std::string kMulti(ge::classicenhance::q1_profile().multiplayer_dir);
+const std::string kBase(ge::classic::content::q1_profile().base_dir);
+const std::string kMulti(ge::classic::content::q1_profile().multiplayer_dir);
 
 }  // namespace
 
@@ -105,7 +105,7 @@ TEST(the_game_opens_from_the_install_its_setting_names) {
   const fs::path root = fresh("kept");
   write_pack(root / kBase / "pak0.pak", {{"maps/start.bsp", {1}}});
   fs::create_directories(root / kMulti);
-  const std::string q1(ge::classicenhance::q1_profile().id);
+  const std::string q1(ge::classic::content::q1_profile().id);
   // fs_basegame q1, its fs_basedir_q1 set: that install, the multiplayer folder over it.
   cl::BaseGame base;
   base.game = q1;
@@ -133,7 +133,7 @@ TEST(the_game_opens_from_the_install_its_setting_names) {
 }
 
 TEST(a_game_whose_install_is_unset_gone_or_unknown_is_asked_for_or_passed_over) {
-  const std::string q1(ge::classicenhance::q1_profile().id);
+  const std::string q1(ge::classic::content::q1_profile().id);
   // Set to a folder that no longer holds the game: asked for.
   cl::BaseGame base;
   base.game = q1;
@@ -256,7 +256,7 @@ TEST(a_folder_with_no_game_loads_the_baseline_mod_and_no_map) {
   CHECK(c.campaign == nullptr);
   CHECK(!c.registered);
   CHECK(c.first_map.empty());  // nothing loads: the title and its menu
-  CHECK(c.start_map == ge::classicenhance::q1_profile().start_map);
+  CHECK(c.start_map == ge::classic::content::q1_profile().start_map);
   // Packs holding the start map start on it.
   std::vector<uint8_t> pack;
   CHECK(ge::vfs::write_pak({{"maps/start.bsp", {1, 2}}}, &pack, &error));
@@ -374,7 +374,7 @@ TEST(coopgame_in_a_running_campaign_starts_a_coop_game_that_takes_bots) {
 TEST(each_game_keeps_its_own_install_and_reads_as_its_edition) {
   const fs::path shareware = fresh("shareware");
   const fs::path full = fresh("full");
-  const ge::classicenhance::Profile& classic = ge::classicenhance::q1_profile();
+  const ge::classic::content::Profile& classic = ge::classic::content::q1_profile();
   write_pack(shareware / kBase / "pak0.pak", {{"maps/start.bsp", {1}}});
   write_pack(full / kBase / "pak0.pak", {{"maps/start.bsp", {1}}});
   write_pack(full / kBase / "pak1.pak", {{std::string(classic.full_game), {1}}});
@@ -419,7 +419,7 @@ TEST(select_game_lists_each_mission_pack_under_its_game) {
   fs::create_directories(install / "xatrix");  // another game's pack's name, empty
   cl::BaseGame base;
   base.dirs["q1"] = install.string();
-  const auto& q1 = ge::classicenhance::q1_profile();
+  const auto& q1 = ge::classic::content::q1_profile();
   CHECK(cl::packs_of(install.string(), q1).size() == 2);
   // Playing the game itself: its row in colour, a row a pack under it.
   auto rows = cl::game_rows(base, "q1", install.string(), {}, kMulti);

@@ -118,7 +118,8 @@ void enhance_cell(const assets::Image& img, int x0, int y0, int cw, int ch, std:
 }  // namespace
 
 bool pack_pictures(std::span<const uint8_t> pack_bytes, Palette* palette,
-                   std::vector<PackPicture>* out, std::string* error, const Profile& profile) {
+                   std::vector<PackPicture>* out, std::string* error,
+                   const classic::content::Profile& profile) {
   out->clear();
   vfs::Pak pak;
   if (!vfs::read_pak(pack_bytes, &pak, error)) return false;
@@ -159,7 +160,7 @@ bool pack_pictures(std::span<const uint8_t> pack_bytes, Palette* palette,
     }
     out->push_back(std::move(p));
   }
-  for (const vfs::PakEntry* e : assets_of(pak, profile.pictures)) {
+  for (const vfs::PakEntry* e : classic::content::assets_of(pak, profile.pictures)) {
     PackPicture p;
     std::string ignored;
     if (profile.pictures.ext == ".pcx") {

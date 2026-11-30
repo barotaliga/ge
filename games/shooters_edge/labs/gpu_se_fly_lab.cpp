@@ -28,7 +28,7 @@
 #include <vector>
 
 #include "brush/write.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
 #include "lab/chart.hpp"
@@ -326,7 +326,7 @@ const gl::LabSpec kSpec{
         {"fps", "30", "frames a second of the fly drawn"},
         {"hold", "0.6", "s on the map before M, and in the eye before M again"},
         {"basedir", "", "a folder holding a game folder: play its demo instead of the fixture"},
-        {"game", ge::classicenhance::kProfiles[0].base_dir.data(),
+        {"game", ge::classic::content::kProfiles[0].base_dir.data(),
          "the game folder under --basedir"},
         {"demo", "demo1", "the demo to play, by name or path"},
         {"at", "0", "s on the demo's timeline to start from"},

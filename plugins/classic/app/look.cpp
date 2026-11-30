@@ -710,7 +710,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                   "the default)",
         .related = "vid_hwgamma r_modulate"},
        &picture.gamma);
-  ge::classicenhance::bind_switches(cv, &picture.ce);
+  ge::classic::bind_switches(cv, &picture.ce);
   bind(cv,
        {.name = "r_enhance",
         .fallback = "1",
@@ -776,10 +776,9 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
 
 void apply_enhance(Picture& picture, const gc::Cvars& cvars) {
   if (!picture.enhance) {
-    for (const ge::classicenhance::SwitchSpec& s : ge::classicenhance::switches())
-      picture.ce.*s.field = false;
+    for (const ge::classic::SwitchSpec& s : ge::classic::switches()) picture.ce.*s.field = false;
   } else if (!picture.enhance_applied) {
-    for (const ge::classicenhance::SwitchSpec& s : ge::classicenhance::switches())
+    for (const ge::classic::SwitchSpec& s : ge::classic::switches())
       if (const gc::Cvar* c = cvars.find(s.id); c != nullptr) picture.ce.*s.field = c->on();
   }
   picture.enhance_applied = picture.enhance;

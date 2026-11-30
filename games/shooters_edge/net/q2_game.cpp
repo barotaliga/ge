@@ -28,9 +28,9 @@
 #include "classic/content/downloads.hpp"
 #include "classic/content/fs_words.hpp"
 #include "classic/content/load_order.hpp"
+#include "classic/content/profile.hpp"
 #include "classic/content/web_downloads.hpp"
 #include "classic/content/web_serve.hpp"
-#include "classicenhance/profile.hpp"
 #include "core/num.hpp"
 #include "net/tcp_socket.hpp"
 #include "server/admission.hpp"
@@ -555,7 +555,7 @@ void mend(Game& g, cl::LoadedMap& m) {
 
 void* create(const gs::ServerConfig& c, std::string& error) {
   auto g = std::make_unique<Game>();
-  const ge::classicenhance::Profile* q2 = ge::classicenhance::find_profile("q2");
+  const ge::classic::content::Profile* q2 = ge::classic::content::find_profile("q2");
   if (q2 == nullptr) {
     error = "this build has no content row for Quake II, so its game folder is unknown";
     return nullptr;
@@ -1120,7 +1120,7 @@ void quit(void* g, const std::string& reason, bool restart) {
 // `$com_maplist`'s maps: those the search path holds.
 void maps(const void* g, std::vector<std::string>& out) {
   const Game& game = *static_cast<const Game*>(g);
-  const ge::classicenhance::Profile* q2 = ge::classicenhance::find_profile("q2");
+  const ge::classic::content::Profile* q2 = ge::classic::content::find_profile("q2");
   if (q2 != nullptr) out = cl::map_names(game.files, *q2);
 }
 
@@ -1420,7 +1420,7 @@ bool console_line(void* g, const std::string& line) {
     return true;
   }
   if (w[0] == "fs_restart") {
-    const ge::classicenhance::Profile* q2 = ge::classicenhance::find_profile("q2");
+    const ge::classic::content::Profile* q2 = ge::classic::content::find_profile("q2");
     std::string why;
     if (q2 == nullptr || !cl::open_game_dir(game.root, game.folder, game.files, why, *q2)) {
       print_lines(game, "The game's files could not be opened again: " + why + "\n");
@@ -1537,7 +1537,7 @@ bool console_line(void* g, const std::string& line) {
     return true;
   }
   if (w[0] == "listmaps") {
-    const ge::classicenhance::Profile* q2 = ge::classicenhance::find_profile("q2");
+    const ge::classic::content::Profile* q2 = ge::classic::content::find_profile("q2");
     std::string list;
     for (const std::string& m : cl::map_names(game.files, *q2)) list += m + "\n";
     print_lines(game, list.empty() ? "No maps found.\n" : list);

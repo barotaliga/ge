@@ -71,7 +71,7 @@ struct WorldDraw {
   // This frame's stops of the dear rows (look.hpp's Stops: each switch and its level as set) and
   // the switches as drawn, which the extras read.
   look::Stops stops;
-  ge::classicenhance::Switches on;
+  ge::classic::Switches on;
   ba::Scene scene;
   ba::BspDraw bsp;
   gr::FarLand far;  // the land round the map, seen through its sky faces (r_farland)
@@ -483,7 +483,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   r->classic_grade = look::palette_grade({});
   if (!map.from_file) return r;
   std::vector<uint8_t> store;
-  const ge::classicenhance::Profile& content = profiles::content_of(*game.game);
+  const ge::classic::content::Profile& content = profiles::content_of(*game.game);
   std::span<const uint8_t> palette = game_palette(files, store, content);
   std::vector<uint8_t> grey;
   if (palette.size() < 768) {  // no palette in the packs: a grey ramp, so the map still shows
@@ -497,7 +497,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   // Another game's map (classic remix): its textures and sky in its own game's palette, the
   // played game's models in the played game's.
   std::vector<uint8_t> map_palette = palette_copy;
-  if (const ge::classicenhance::Profile* from = ge::classicenhance::find_profile(map.from_game);
+  if (const ge::classic::content::Profile* from = ge::classic::content::find_profile(map.from_game);
       from != nullptr && !map.from_game.empty()) {
     std::vector<uint8_t> other_store;
     const std::span<const uint8_t> other = game_palette(files, other_store, *from);

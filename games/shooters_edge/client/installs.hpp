@@ -3,7 +3,7 @@
 //
 // - **The settings** (`bind_base_game`): `fs_basegame`, the game played (`""` Shooter's Edge's
 //   own, else a content profile's id: `q1`, `q2`), and `fs_basedir_<id>` for each game the content
-//   profiles know (classicenhance/profile.hpp), the folder its install is in (`""` none). In the
+//   profiles know (classic/content/profile.hpp), the folder its install is in (`""` none). In the
 //   shell's layer, archived: the series config (client/settings.hpp) keeps them. Opening an
 //   install sets both; setting them in the console opens the game they name; a dedicated server
 //   takes them as its rules (client/remix_dedicated.hpp). A relative folder starts from the
@@ -35,7 +35,7 @@
 #include <string_view>
 #include <vector>
 
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "console/console.hpp"
 #include "console/cvar.hpp"
 #include "shooters_edge/menu/games_page.hpp"
@@ -105,11 +105,11 @@ void ask_base_game(const BaseGame& base, std::string* seen, std::string* folder,
 enum class Edition : uint8_t { unknown, shareware, full };
 
 // Which edition the install at `basedir` of `content` is: unknown when its base folder is missing.
-Edition edition_of(const std::string& basedir, const ge::classicenhance::Profile& content);
+Edition edition_of(const std::string& basedir, const ge::classic::content::Profile& content);
 
 // The edition in the game's words for the player ("Shareware", "Registered"; Quake II's "Demo",
 // "Full game").
-std::string_view edition_words(Edition e, const ge::classicenhance::Profile& content);
+std::string_view edition_words(Edition e, const ge::classic::content::Profile& content);
 
 // SELECT GAME's rows: each classic game added on this computer (its `fs_basedir_<id>` set in
 // `base`, the folder still holding it), in the profiles' order; the game `playing` (a profile id,
@@ -125,11 +125,11 @@ std::vector<shooters_edge::menu::GameRow> game_rows(const BaseGame& base, std::s
 
 // The game folder to play over the install at `basedir`: the mission pack `*pack` names when it is
 // one of `content`'s, else the game's own (`game_of`); `*pack` is cleared either way.
-std::string folder_over(const std::string& basedir, const ge::classicenhance::Profile& content,
+std::string folder_over(const std::string& basedir, const ge::classic::content::Profile& content,
                         std::string* pack);
 
 // The mission packs of `content` the install at `basedir` holds, in the profile's order.
-std::vector<const ge::classicenhance::MissionPack*> packs_of(
-    const std::string& basedir, const ge::classicenhance::Profile& content);
+std::vector<const ge::classic::content::MissionPack*> packs_of(
+    const std::string& basedir, const ge::classic::content::Profile& content);
 
 }  // namespace shooters_edge::client

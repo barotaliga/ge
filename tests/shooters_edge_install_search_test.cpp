@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/install_search.hpp"
 
@@ -51,8 +51,8 @@ void pack(const fs::path& p, uint64_t size = 64) {
   fs::resize_file(p, size);
 }
 
-const ge::classicenhance::Profile& first() { return ge::classicenhance::kProfiles[0]; }
-const ge::classicenhance::Profile& q2() { return ge::classicenhance::kProfiles[1]; }
+const ge::classic::content::Profile& first() { return ge::classic::content::kProfiles[0]; }
+const ge::classic::content::Profile& q2() { return ge::classic::content::kProfiles[1]; }
 
 }  // namespace
 

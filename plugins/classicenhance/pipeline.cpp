@@ -192,7 +192,7 @@ bool leave_as_held(const KnownSet& set, Reports& rep, StageResult& r) {
 bool run_pack(const Source& src, const fs::path& dir, Reports& rep, StageResult& r,
               std::string* error) {
   rep.started(1);
-  const std::string first = pack_name(*src.profile, 0);
+  const std::string first = classic::content::pack_name(*src.profile, 0);
   bool copied = write_whole(dir / "pack" / first, src.pack);
   for (const LaterPack& p : src.later)
     copied = copied && write_whole(dir / "pack" / p.name, p.bytes);
@@ -300,8 +300,8 @@ bool run_lightmaps(const Source& src, const fs::path& dir, const RunOptions& o, 
                    StageResult& r, std::string* error) {
   vfs::Pak pak;
   if (!vfs::read_pak(src.content(), &pak, error)) return false;
-  const Profile& profile = *src.profile;
-  const std::vector<const vfs::PakEntry*> maps = assets_of(pak, profile.maps);
+  const classic::content::Profile& profile = *src.profile;
+  const std::vector<const vfs::PakEntry*> maps = classic::content::assets_of(pak, profile.maps);
   // The game's palette, in whichever form its row keeps it (Quake II's at a PCX picture's end);
   // none read: the textures' means fall back to grey.
   Palette pal;
@@ -311,7 +311,7 @@ bool run_lightmaps(const Source& src, const fs::path& dir, const RunOptions& o, 
   rep.started(maps.size());
   uint64_t luxels = 0, bytes = 0;
   for (const vfs::PakEntry* e : maps) {
-    const std::string name(asset_name(profile.maps, e->path));
+    const std::string name(classic::content::asset_name(profile.maps, e->path));
     if (const std::string* kept = rep.resumed(name)) {
       unsigned long long l = 0, b = 0;
       if (std::sscanf(kept->c_str(), "%llu %llu", &l, &b) == 2) {
@@ -350,7 +350,8 @@ bool run_sounds(const Source& src, const fs::path& dir, const RunOptions& o, Rep
   vfs::Pak pak;
   if (!vfs::read_pak(src.content(), &pak, error)) return false;
   const size_t past = src.profile->sounds.dir.size();  // a sound's path below the sounds' folder
-  const std::vector<const vfs::PakEntry*> sounds = assets_of(pak, src.profile->sounds);
+  const std::vector<const vfs::PakEntry*> sounds =
+      classic::content::assets_of(pak, src.profile->sounds);
   reports.started(sounds.size());
   std::string index = "# path seconds loop-start source-hz noise-db removed-db added-db\n";
   for (const vfs::PakEntry* e : sounds) {
@@ -490,13 +491,14 @@ bool stage_named(const std::string& name, Stage* out) {
 }
 
 bool pack_textures(std::span<const uint8_t> pack_bytes, Palette* palette,
-                   std::vector<PackTexture>* out, std::string* error, const Profile& profile) {
+                   std::vector<PackTexture>* out, std::string* error,
+                   const classic::content::Profile& profile) {
   out->clear();
   vfs::Pak pak;
   if (!vfs::read_pak(pack_bytes, &pak, error)) return false;
   if (!read_palette(profile, pak, pack_bytes, palette, error)) return false;
   std::set<std::string> seen;
-  for (const vfs::PakEntry* e : assets_of(pak, profile.maps)) {
+  for (const vfs::PakEntry* e : classic::content::assets_of(pak, profile.maps)) {
     brush::Map map;
     if (!brush::read_bsp(vfs::pak_file(pack_bytes, *e), &map, error)) {
       *error = e->path + ": " + *error;
@@ -508,7 +510,7 @@ bool pack_textures(std::span<const uint8_t> pack_bytes, Palette* palette,
     for (const brush::Surface& s : map.surfaces) {
       if (s.texture < drawn.size()) drawn[s.texture] = true;
     }
-    const std::string map_name(asset_name(profile.maps, e->path));
+    const std::string map_name(classic::content::asset_name(profile.maps, e->path));
     for (const brush::Texture& t : map.textures) {
       if (never_drawn(t.name) || seen.count(t.name) != 0) continue;
       const TextureMarks marks{.sky = t.sky, .liquid = t.liquid != brush::Liquid::none};
