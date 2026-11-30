@@ -205,6 +205,12 @@ void handle_connect(QwServer& s, const gn::Address& from, const std::string& tex
     reject(s, from, "Server is version " + std::to_string(kProtocolVersion) + ".");
     return;
   }
+  if (s.cfg.native_only && (!s.tunnel || !gn::tunnel_carried(*s.tunnel, from))) {
+    reject(s, from,
+           "This server takes only Shooter's Edge players on its own protocol. Join it with "
+           "an up-to-date Shooter's Edge.");
+    return;
+  }
   const auto qport = static_cast<uint16_t>(std::atoi(pg::word(w, 2)));
   const int32_t challenge = std::atoi(pg::word(w, 3));
   std::string userinfo = pg::word(w, 4);

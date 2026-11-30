@@ -1590,9 +1590,13 @@ which protocol a client speaks, and one server serves both kinds of client at on
 **The native link (M18x, slice 1).** The classic stream is carried inside the engine's node
 (`engine/net/tunnel.hpp`): the node's handshake and channel wrap the same datagrams, and the
 datagrams that are not the node's are handed to the classic endpoint as they came, so one port
-serves both kinds of client. Our window asks `getchallenge native`; a server with `sv_native 1`
-(the default) adds the `native` word to its challenge, the window connects its node and asks again
-through it, and a server without one is joined classically (`cl_native 0` always does). Snapshots,
+serves both kinds of client. Our window asks `getchallenge native`; a server's `sv_protocol` picks
+what it speaks: `hybrid` (the default) adds the `native` word to its challenge, the window connects
+its node and asks again through it, and a classic client joins beside it on the same port;
+`classic` offers no node, so every client joins classically (`cl_native 0` always does); `native`
+refuses any client that did not come through the node, in a game's words. The native protocol has a
+version of its own (`kNativeVersion`), raised on every change with no promise to older builds until
+there are players to keep. Snapshots,
 secure joins, NAT traversal and the replicated moves come in the later slices (`docs/goals/M18x.md`).
 
 **Held by labs on the simulated network**: a compatible client and our server, our client and
