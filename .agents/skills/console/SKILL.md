@@ -34,8 +34,8 @@ whole language are [`docs/console.md`](../../../docs/console.md); the roadmap is
    game's. A name a lower layer already registers is `.overlap = Overlap::same` (one setting, the
    game's default) or `Overlap::own` (the game's own meaning), never left undeclared: that is a
    clash, nothing is merged, and a window's census test fails (Shooter's Edge's
-   `tests/shooters_edge_cvar_layers_test.cpp`). What a classic game means by a name comes from a
-   clean-room reader (`porting/shooters-edge/cvar-meanings.md`), not from the name.
+   `tests/shooters_edge_cvar_layers_test.cpp`). What a classic game means by a name comes from its
+   source, read (`porting/shooters-edge/cvar-meanings.md`), not from the name.
 6. Test it the way `tests/fall_line_cvars_test.cpp` does: a cfg line reaches the field (after
    `apply_latched` when latched), and a client refuses a server's cvar.
 

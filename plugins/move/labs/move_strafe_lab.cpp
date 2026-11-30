@@ -1,5 +1,5 @@
 // LAB `move-strafe`: how much speed each movement row lets a player gain by strafe jumping, and
-// why (engine/move/step.hpp's acceleration rule, strafe.hpp's best angle). Five charts: the
+// why (plugins/move/step.hpp's acceleration rule, strafe.hpp's best angle). Five charts: the
 // classic row's speed over a run for a plain run, jumps straight on, and the strafe jumper on
 // forward-and-strafe and on the strafe alone; every preset's strafe jumper as a share of its own
 // run speed; the gain one step of air gives against the wish's angle off the velocity at four
@@ -262,7 +262,7 @@ const gl::LabSpec kSpec{
     "move-strafe",
     gl::LabKind::sim,
     "engine",
-    "engine/move/step.hpp (the acceleration rule), engine/move/strafe.hpp",
+    "plugins/move/step.hpp (the acceleration rule), plugins/move/strafe.hpp",
     "move",
     "How much speed does each movement row let a strafe jumper gain, at which angle, at which "
     "step rate?",
@@ -271,8 +271,8 @@ const gl::LabSpec kSpec{
         {"seconds", "8", "the length of each run"},
         {"rates", "30,60,77,120,125,250", "the step rates of the rate chart"},
         {"cfg", "",
-         "a server cfg whose sv_ knobs retune the row before --set (engine/move/cvars.hpp)"},
-        {"set", "", "knobs set on every row, name=value,... (engine/move/knobs.cpp)"},
+         "a server cfg whose sv_ knobs retune the row before --set (plugins/move/cvars.hpp)"},
+        {"set", "", "knobs set on every row, name=value,... (plugins/move/knobs.cpp)"},
     },
     "--seconds=3 --rates=60,120",
     run,

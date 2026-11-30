@@ -1,4 +1,4 @@
-// The mesh world (engine/move/mesh_world.hpp): a box dropped onto a floor of two triangles stops a
+// The mesh world (plugins/move/mesh_world.hpp): a box dropped onto a floor of two triangles stops a
 // skin above it facing up; one swept at a wall of triangles stops short facing back; a box passing
 // beyond a triangle's slanted edge misses it where a face-only test would not; the inside of a
 // room of twelve triangles traces as the box world's room of six slabs does; and the grid answers
