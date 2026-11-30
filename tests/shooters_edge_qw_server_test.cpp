@@ -996,3 +996,39 @@ TEST(the_items_stat_carries_items2_for_a_program_with_it_else_the_runes) {
   w.items2 = false;
   CHECK(cn::items_word(w, n) == static_cast<int32_t>(4097u | (15u << 28)));
 }
+
+// Our client of another native version asks with its number: a hybrid server offers it no node
+// and says it joins the classic way, a native-only one refuses its connect with which side is
+// behind; the server's own version is still offered the node.
+TEST(a_native_ask_of_another_version_is_told_which_side_is_behind) {
+  const std::string magic("\x4e\x54\x56\x45", 4);  // kMagicNative, little-endian
+  for (const bool only : {false, true}) {
+    auto owned = std::make_unique<Rig>();
+    Rig& rig = *owned;
+    cn::ServerConfig cfg;
+    cfg.native = true;
+    cfg.native_only = only;
+    CHECK(rig.start(cfg));
+    rig.oob("getchallenge native " + std::to_string(cn::kNativeVersion) + "\n");
+    std::vector<std::string> a = rig.answers();
+    CHECK_MSG(any_has(a, magic), "the server's own version is offered the node");
+    rig.oob("getchallenge native " + std::to_string(cn::kNativeVersion - 1) + "\n");
+    a = rig.answers();
+    std::string challenge;
+    for (const std::string& s : a)
+      if (!s.empty() && s[0] == 'c') challenge = std::string(s.c_str() + 1);
+    CHECK(!challenge.empty());
+    CHECK_MSG(!any_has(a, magic), "another version is offered no node");
+    CHECK(any_has(a, "newer Shooter's Edge than yours, so you join it the classic way") != only);
+    rig.oob("connect 28 1 " + challenge + " \"\\name\\x\"\n");
+    a = rig.answers();
+    if (only) {
+      CHECK(any_has(a,
+                    "This server runs a newer Shooter's Edge than yours and takes only its "
+                    "own protocol. Update Shooter's Edge to join it."));
+      CHECK(cn::qw_count(rig.server, cn::ConnState::connected) == 0);
+    } else {
+      CHECK(cn::qw_count(rig.server, cn::ConnState::connected) == 1);  // joined the classic way
+    }
+  }
+}

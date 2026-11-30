@@ -18,7 +18,7 @@ bool remote_lobby(Remote& r, const std::string& line) {
   // On a classic QuakeWorld server `team` is the player's team in his user info, as Quake's
   // client has it: `team blue` sets it (the server tells everyone), `team` alone says it. Our own
   // server takes the lobby's word itself, and keeps the user info's meaning where no lobby runs.
-  const bool classic = !r.q2 && !r.nq && !r.end.ext.has(ExtFamily::ge, kGeSettings);
+  const bool classic = r.joined == nullptr && !r.nq && !r.end.ext.has(ExtFamily::ge, kGeSettings);
   const size_t gap = line.find_first_of(" \t");
   if (classic && line.substr(0, gap) == "team") {
     ClientConfig& c = r.end.cfg;
@@ -45,7 +45,8 @@ bool remote_rules_word(Remote& r, const std::string& line) {
     nq_command(*r.nq, line);
     return true;
   }
-  if (!r.q2) {  // Quake's client sends on only its server's own words, never any unknown one
+  if (r.joined ==
+      nullptr) {  // Quake's client sends on only its server's own words, never any unknown one
     const std::string word = line.substr(0, line.find_first_of(" \t"));
     // Our own server's match words (it agreed the ge set's settings bit): its stats.
     const bool ours = r.end.ext.has(ExtFamily::ge, kGeSettings);

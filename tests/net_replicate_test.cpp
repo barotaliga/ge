@@ -10,6 +10,7 @@
 // ge:keywords lag-compensation rewind-cap press sub-tick
 // ge:skill net testing
 #include "net/replicate.hpp"
+#include "net/replicate_wire.hpp"
 
 #include <memory>
 #include <vector>
@@ -161,6 +162,29 @@ double own_gap(const World& w, size_t k) {
 }
 
 }  // namespace
+
+TEST(replicate_an_input_change_carries_only_the_bytes_that_moved) {
+  namespace rw = ge::net::replicate_wire;
+  const uint8_t a[11] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+  uint8_t b[11] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+  uint8_t buf[64];
+  Writer w = make_writer(buf, sizeof buf);
+  rw::write_input_change(w, a, b, sizeof a);
+  CHECK(w.size == 2);  // held: the two mask bytes alone
+  b[0] = 99;
+  b[10] = 42;
+  Writer w2 = make_writer(buf, sizeof buf);
+  rw::write_input_change(w2, a, b, sizeof a);
+  CHECK(w2.size == 4 && w2.size <= rw::input_change_most(sizeof a));
+  uint8_t back[11] = {};
+  Reader r = make_reader(buf, w2.size);
+  CHECK(rw::read_input_change(r, a, back, sizeof a) && remaining(r) == 0);
+  for (size_t k = 0; k < sizeof a; k++) CHECK(back[k] == b[k]);
+  Reader cut = make_reader(buf, 3);  // a change cut short is refused
+  CHECK(!rw::read_input_change(cut, a, back, sizeof a));
+  for (const int64_t v : {int64_t{0}, int64_t{-1}, int64_t{1}, int64_t{-65535}, int64_t{65535}})
+    CHECK(rw::unzigzag(rw::zigzag(v)) == v);
+}
 
 TEST(replicate_quantize_round_trips_and_wraps_angles) {
   const FieldSpec x{-10, 10, 16, false};

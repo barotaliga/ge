@@ -549,6 +549,10 @@ bool listen_rules_word(Listen& l, const std::string& line);
 // 0's own command; false for any other line or game. On any Quake server (deathmatch too), `tell`
 // and `ping` go to it as slot 0's.
 bool listen_campaign_word(Listen& l, const std::string& line);
+// A console line the window does not know, to the hosted game: the level's commands and the
+// campaign's first (listen_campaign_word), then the rules' own words (listen_rules_word). In that
+// order, since Quake II's rules say any word they do not know as chat, `changelevel` included.
+bool listen_unknown_word(Listen& l, const std::string& line);
 // A line the server printed to the player at `level` (0 low .. 3 chat), its level kept beside it.
 void listen_print(Listen& l, int level, const std::string& text);
 // The people playing in the game the window hosts (its own player and those who joined; never

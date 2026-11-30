@@ -31,7 +31,8 @@ std::string lag_text(const ge::hud::NetHistory& h) {
 
 void remote_rates_step(Remote& r, double wall_s) {
   if (r.transport == nullptr) return;
-  const int moves = r.q2 ? r.q2->tick : r.end.tick;
+  const JoinedEnd* joined = joined_end(r);
+  const int moves = joined != nullptr ? joined->tick : r.end.tick;
   ge::net::rates_step(r.rates, wall_s, *r.transport, static_cast<uint64_t>(moves < 0 ? 0 : moves));
 }
 
@@ -110,7 +111,8 @@ void add_remote_macros(ge::console::Console& con, Remote& r) {
   con.add_macro(
       "cl_weaponmodel",
       [&r] {
-        if (!r.active || r.watch || !r.q2 || r.demo.last_frame < 0) return std::string();
+        if (!r.active || r.watch || r.joined == nullptr || r.demo.last_frame < 0)
+          return std::string();
         const int gun = r.demo.views[static_cast<size_t>(r.demo.last_frame & 15)].gun_model;
         const std::vector<std::string>& models = r.demo.state.models;
         return gun > 0 && static_cast<size_t>(gun) < models.size()

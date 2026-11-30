@@ -26,7 +26,9 @@ bool on(gc::Console& con, const char* name) {
   return v != nullptr && v->on();
 }
 
-bool watching(const Remote& r) { return r.q2 ? r.q2->cfg.spectator : r.end.cfg.spectator; }
+bool watching(const Remote& r) {
+  return r.joined != nullptr ? r.joined->remote_spectator(r) : r.end.cfg.spectator;
+}
 
 }  // namespace
 
@@ -59,8 +61,8 @@ void add_remote_rulesets(gc::Console& con, Remote& r) {
 
 void remote_rulesets_frame(Remote& r, gc::Console& con) {
   if (!r.rulesets) return;
-  const bool q2 = r.q2_game && r.q2_game();
-  const auto want = q2 ? ge::classic::q2_rulesets() : ge::classic::qw_rulesets();
+  const NetModule* module = window_module(r);
+  const auto want = module != nullptr ? module->rulesets() : ge::classic::qw_rulesets();
   if (r.rulesets->book().data() != want.data()) r.rulesets->set_book(want);
   r.rulesets->set_connected(r.active);
   r.rulesets->update();

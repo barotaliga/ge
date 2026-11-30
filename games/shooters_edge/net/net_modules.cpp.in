@@ -1,0 +1,18 @@
+// The game modules' network table's rows: the modules SE_GAMES built (net_module.hpp). WRITTEN BY
+// CMAKE at configure time from games/shooters_edge/net/net_modules.cpp.in; edit that, never this.
+#include <span>
+
+#include "shooters_edge/net/net_module.hpp"
+
+namespace shooters_edge::net {
+
+@SE_MODULE_EXTERNS@
+namespace {
+const NetModule* const kModules[] = {@SE_MODULE_ROWS@nullptr};
+}  // namespace
+
+std::span<const NetModule* const> net_modules() {
+  return {kModules, sizeof(kModules) / sizeof(kModules[0]) - 1};
+}
+
+}  // namespace shooters_edge::net
