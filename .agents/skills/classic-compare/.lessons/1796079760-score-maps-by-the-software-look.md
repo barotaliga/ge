@@ -2,7 +2,7 @@
 title: The software look is scored per map, and Quake II's worst maps are staging, not the look
 date: 2026-11-30
 scope: plugins/brush/app/
-concepts: [r_software, colormap, se-original, within4, quake2, staging, pixel-match]
+concepts: [r-software, colormap, se-original, within4, quake2, staging, pixel-match]
 ---
 
 With `r_software 1`, Quake's maps land at 90 to 97% within 4 levels and Quake II's city1 and jail1

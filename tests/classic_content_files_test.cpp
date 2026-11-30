@@ -333,7 +333,8 @@ TEST(the_colormap_is_read_raw_from_a_lump_or_from_the_top_of_a_picture) {
   const fs::path root = fs::temp_directory_path() / "ge_se_files_colormap";
   fs::remove_all(root);
   // Quake: 64 rows of 256 indices and one byte after them, as the lump has.
-  std::vector<uint8_t> lump(64 * 256 + 1);
+  constexpr size_t kRows = size_t(64) * 256;
+  std::vector<uint8_t> lump(kRows + 1);
   for (size_t i = 0; i < lump.size(); i++) lump[i] = uint8_t(i * 7);
   write_pack(root / std::string(cc::q1_profile().base_dir) / "pak0.pak",
              {{std::string(cc::q1_profile().colormap), lump}});
@@ -342,7 +343,7 @@ TEST(the_colormap_is_read_raw_from_a_lump_or_from_the_top_of_a_picture) {
   CHECK_MSG(cl::open_game_dir(root.string(), std::string(cc::q1_profile().base_dir), one, error),
             error);
   const std::vector<uint8_t> rows = cc::game_colormap(one);
-  CHECK(rows.size() == 64 * 256 && rows[0] == lump[0] && rows.back() == lump[64 * 256 - 1]);
+  CHECK(rows.size() == kRows && rows[0] == lump[0] && rows.back() == lump[kRows - 1]);
 
   // Quake II: a picture 256 wide; its first 64 rows.
   const cc::Profile& two = cc::kProfiles[1];
@@ -357,7 +358,7 @@ TEST(the_colormap_is_read_raw_from_a_lump_or_from_the_top_of_a_picture) {
   cl::SearchPath q2;
   CHECK_MSG(cl::open_game_dir(root.string(), std::string(two.base_dir), q2, error, two), error);
   const std::vector<uint8_t> top = cc::game_colormap(q2, two);
-  CHECK(top.size() == 64 * 256);
+  CHECK(top.size() == kRows);
   CHECK(std::equal(top.begin(), top.end(), picture.indices.begin()));
 
   // A lump too short for 64 rows is no colormap.
