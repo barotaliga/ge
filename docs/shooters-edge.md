@@ -1659,7 +1659,10 @@ server's `sv_protocol` picks
 what it speaks: `hybrid` (the default) adds the `native` word to its challenge, the window connects
 its node and asks again through it, and a classic client joins beside it on the same port;
 `classic` offers no node, so every client joins classically (`cl_native 0` always does); `native`
-refuses any client that did not come through the node, in a game's words. The native protocol has a
+refuses any client that did not come through the node, in a game's words. A server with accounts seals its
+node with the host key its master gives it, and our window joins it with a connect token the
+player's account buys (secure joins, `docs/goals/M18x.md` slice 2); a player with no account there
+joins classically. The native protocol has a
 version of its own (`kNativeVersion`, `net/native.hpp`), raised on every change with no promise to older builds until
 there are players to keep. Snapshots,
 secure joins, NAT traversal and the replicated moves come in the later slices (`docs/goals/M18x.md`).
@@ -2375,7 +2378,7 @@ during the work is added when it is found and recorded in `docs/goals/ge-backlog
 | `ge server --map=<m> --bots=<n> --for=<s>` | A headless dedicated server running bots, its input log and digest, for `ge replay`, `ge state` and `ge diverge` |
 | `ge demo info/frames/shot/diff <demo>` | A demo decoded to text frame by frame, a frame pictured, two demos compared to their first difference |
 | `ge net inspect --protocol=classic <pcap>` | A capture decoded as the classic protocol's messages (the net channel, every server and client message, the deltas) |
-| `ge pmove <scenario>` | A movement scenario's trajectory as a table and a chart, against the parity recording when one exists |
+| `ge pmove [<scenario>]` | A recorded movement scenario's trajectory as a table (each line's recorded origin beside the classic move's and the engine row's errors, the worst of each against the tolerance) and, with `--chart=<prefix>`, its path from above and from the side and the errors by command as SVG and PNG; no scenario lists the recording's (the shooter plugin's `shooter` tool, `plugins/shooter/pmove_tool.hpp`) |
 | `ge bot run/compare/sweep` | Bots on a map for a time, two bot builds or profiles against each other, a knob swept; frags, humanness and the decisions behind a fight |
 | `ge console <server> "<command>"` | A command or cvar run in a headless server or client, its output returned |
 | `ge play` with angle axes | An agent at the controls of a first-person game: look angles on the protocol's grid, the usercmd's milliseconds, several players a run |

@@ -1970,6 +1970,7 @@ gs::ServerGame make() {
   g.version = 1;
   g.serve = serve;
   g.net_frame = net_frame;
+  g.native_node = [](void* p) { return native_node(static_cast<Game*>(p)->qw.get()); };
   g.match_report = match_report;
   g.phase = phase;
   g.sheet = [](const void* game, int, gs::SettingsSheet& out) {

@@ -78,6 +78,8 @@ size_t lan_answer_probe(const uint8_t* data, size_t size, const Advert& advert, 
 int lan_answer(Transport& t, const Advert& advert, int64_t now_us);
 // An advert off a session host: its seats, its maximum, its phase.
 Advert advert_of(const SessionHost& host, uint32_t protocol, uint16_t port, const char* name);
+// `name` cleaned and cut into the advert's name.
+void advert_name(Advert& a, const char* name);
 
 // CLIENT: send a probe to `to`: the broadcast address on the discovery port (the LAN), or a
 // host's session address (a ping).

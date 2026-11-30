@@ -52,7 +52,8 @@ the window's process (`ServerConfig::host` carries what the window prepared: its
 it read, its lines, its player), the player a local seat whose moves the window puts in and whose
 prints and effects the endpoint hands back; `sv_port` lets others join it, and `sv_master` (the
 dedicated server's name) has a match others may join report itself to those masters, so a server
-browser's `sb_hubmasters` lists it (a match played alone reports to nobody). Running one:
+browser's `sb_hubmasters` lists it (a match played alone reports to nobody); `sv_rendezvous` with
+`sv_visibility listed` registers and lists it at a rendezvous, the same way. Running one:
 
 ```
 make build
@@ -213,7 +214,7 @@ so an agent or an owner can answer "why is this server set like this" without re
 | `sv_password`, `sv_spectatorpassword` | a password to play, to watch; the advert says locked | server |
 | `sv_tvport`, `sv_tvdelay`, `sv_tvmaxviewers` | the server's own TV (§ Spectators on the server): its port (0: none), how far behind the match it shows it (10 s), its viewers at most (32); never voted on | server, latched |
 | `sv_visibility` | `lan`, `invite` or `listed` (M17r) | server |
-| `sv_rendezvous` | the rendezvous to register and list with | server, latched |
+| `sv_rendezvous` | the rendezvous to register and list with (host:port, 3478 when none is given): with `sv_visibility` invite or listed, the core's node registers there, and a game on its own protocol registers the node it runs for its own clients (`ServerGame::native_node`, Shooter's Edge's native link), listed with its slots and seats | server, latched |
 | `sv_master` | the masters a community's hub reads (`docs/hub.md`), space-separated, port 27900 when none is given; the server beats to each and answers status asks on its own port, a game on its own protocol too; a game's server browser lists them from there (Shooter's Edge's `sb_hubmasters`) | server, latched |
 | `sv_map`, `sv_maprotation` | the first map and the rotation | server info |
 | `sv_bots` | seats the game's bots fill at the start | server, latched |

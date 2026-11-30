@@ -44,6 +44,16 @@ namespace ge::account {
 struct Service;
 enum class Op : uint8_t;
 
+// A server's key for secure native joins, as its accounts hold it (server/accounts.hpp): its host
+// id and key under its master's token key, and the master's tag (its key's first 16 hex digits)
+// a client checks its own master against. `ready` false: the master has not answered yet.
+struct JoinKey {
+  bool ready = false;
+  uint64_t host_id = 0;
+  net::Key key{};
+  std::string tag;
+};
+
 constexpr int64_t kJoinTokenLife_us = 30000000;  // a token starts a handshake within 30 s
 constexpr int64_t kHostKeySkew_s = 60;           // a host key ask's time against the master's
 
