@@ -15,6 +15,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/remix_bar.hpp"
+#include "shooters_edge/q2/client/q2_cvars.hpp"
 #include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
 #include "shooters_edge/q2/client/q2_held.hpp"
@@ -90,6 +91,7 @@ const ClientModule q2_client_module{
     .sent_fov = &sent_fov,
     .map_version = &q2_map_version,
     .demo_weapon = &q2_demo_weapon,
+    .add_cvars = &add_q2_cvars,
     .party = true,
 };
 

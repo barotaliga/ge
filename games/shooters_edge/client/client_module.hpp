@@ -30,6 +30,10 @@
 
 #include "shooter/vec.hpp"
 
+namespace ge::console {
+class Console;
+}  // namespace ge::console
+
 namespace ge::viewmodel {
 struct HeldModel;
 }  // namespace ge::viewmodel
@@ -51,6 +55,8 @@ struct RulesCommon;
 namespace shooters_edge::client {
 
 struct Ejection;
+struct GameBindings;
+struct GameCvarValues;
 struct DemoState;
 struct HeldState;
 struct PlayerState;
@@ -108,6 +114,9 @@ struct ClientModule {
                              bool server) = nullptr;
   // A recording of its format's held weapon (DemoState::module's): its place in the held set.
   int (*demo_weapon)(const DemoState& s) = nullptr;
+  // ITS SETTINGS (cvar_layers.cpp's add_game_cvars): its own layer on the console while it is the
+  // game loaded, over the session's values and the window's structs.
+  void (*add_cvars)(ge::console::Console& c, GameCvarValues& v, const GameBindings& b) = nullptr;
   // Its rules seat companions of their own (`addbot` in a single-player or coop game).
   bool party = false;
 };
