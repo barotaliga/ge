@@ -49,7 +49,7 @@
 // ge:keywords server-browser servers page join-a-game menu_servers sb_masters sb_servers sb_lan
 // ge:keywords sb_hubmasters hub-master sv-master address-book adr0 web-list use_sources
 // ge:keywords favorites broadcast servers-lst q2servers pushmenu-servers sb_rendezvous rendezvous
-// ge:keywords connect refresh sort ping players mode map skill coop shooters-edge
+// ge:keywords connect refresh sort ping players mode map skill coop shooters-edge cl_reach
 // ge:keywords filter sb_hidefull sb_hideempty sb_mode sb_maxping hide-full hide-empty
 // ge:keywords sb_hidenotempty sb_hidedead sb_hidehighping sb_pinglimit sb_info_filter sb_status
 // ge:keywords sb_showaddress sb_showping sb_showgamedir sb_showmap sb_showplayers sb_showfraglimit
