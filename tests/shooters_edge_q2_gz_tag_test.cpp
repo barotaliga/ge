@@ -1,4 +1,4 @@
-// Tests: Ground Zero's tag game and its random respawns (games/shooters_edge/server/q2_gz.hpp):
+// Tests: Ground Zero's tag game and its random respawns (games/shooters_edge/q2/server/q2_gz.hpp):
 // the token placed or made, taken with its prize, the holder's scores and quad, the token passed
 // by a kill or thrown, its wait and its move, the blows a quarter less, the holder's trail and
 // `tag3`; `randomrespawn` swapping a taken item for another of its kind.
@@ -14,10 +14,10 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/server/q2_fight.hpp"
-#include "shooters_edge/server/q2_gz.hpp"
-#include "shooters_edge/server/q2_powers.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_gz.hpp"
+#include "shooters_edge/q2/server/q2_powers.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

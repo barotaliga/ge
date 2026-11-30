@@ -1,5 +1,5 @@
 // LAB `se-reckoning-monsters`: THE RECKONING'S MONSTERS ON THE QUAKE II RUNNER, under the pack's
-// switch (server/q2_reckoning_monsters.cpp, the pack's rows in q2_monster_kinds.hpp), in a hall
+// switch (q2/server/q2_reckoning_monsters.cpp, the pack's rows in q2_monster_kinds.hpp), in a hall
 // built here (no game files):
 //
 // - **Their attacks**: each of the pack's fighting kinds faces a sturdy, still player 300 units
@@ -35,11 +35,11 @@
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
-#include "shooters_edge/server/q2_combat.hpp"
-#include "shooters_edge/server/q2_map.hpp"
-#include "shooters_edge/server/q2_monster_kinds.hpp"
-#include "shooters_edge/server/q2_monsters.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_monster_kinds.hpp"
+#include "shooters_edge/q2/server/q2_monsters.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
@@ -170,7 +170,7 @@ void attacks(gl::Lab& lab, double seconds) {
     sv::Q2Server& s = run->s();
     if (s.monsters.empty()) {
       lab.fail(std::string(f.classname) + " did not spawn under the pack",
-               "Read kind_named in server/q2_monster_kinds.hpp. Skill: shooter.");
+               "Read kind_named in q2/server/q2_monster_kinds.hpp. Skill: shooter.");
       return;
     }
     const sv::Q2Monster& m = s.monsters[0];
@@ -469,7 +469,7 @@ const gl::LabSpec kSpec{
     gl::LabKind::scenario,
     "game:shooters_edge",
     "The Reckoning's monsters on Quake II's runner under the pack's switch "
-    "(server/q2_reckoning_monsters.cpp)",
+    "(q2/server/q2_reckoning_monsters.cpp)",
     "shooter",
     "Does each of The Reckoning's monsters attack, take blows and do its work as the pack's notes "
     "say, and do the pack's maps play with them?",

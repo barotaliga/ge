@@ -26,7 +26,7 @@ split is the maintainer's (`docs/porting-games.md` § Bots); this page places th
 
 | | Quake | Quake II | Next |
 | --- | --- | --- | --- |
-| Movement tricks | the hop, gap and blast-jump tricks read off its people's recordings (`shooterbots/hop_start_book.hpp`; its maps' rows in `bots/quake_maps.hpp`) | its own air law; the fighter on its rules (`bots/q2_unit.hpp`) | its own tricks, from its own recordings |
+| Movement tricks | the hop, gap and blast-jump tricks read off its people's recordings (`shooterbots/hop_start_book.hpp`; its maps' rows in `bots/quake_maps.hpp`) | its own air law; the fighter on its rules (`q2/bots/q2_unit.hpp`) | its own tricks, from its own recordings |
 | Weapons and items | its arsenal (`bots/arsenals.cpp`) over `shooterbots/bot_arsenal.hpp` | its rows in the same shapes | its rows |
 | Team talk's words | `bots/talk.hpp`: its say lines, macros, loc file (`TeamWords`) | named off the map's items | its own wording |
 | Routes, item rules | its maps' book (`bots/quake_maps.hpp` over `shooterbots/map_book.hpp`) | its maps' | its maps' |

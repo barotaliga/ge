@@ -1,5 +1,5 @@
 // Tests: Quake II's effect and render bits read into the picture's look
-// (games/shooters_edge/client/q2_look.hpp): the shells' colours in their order (quad blue,
+// (games/shooters_edge/q2/client/q2_look.hpp): the shells' colours in their order (quad blue,
 // invulnerability red, both magenta, a power shield green, god mode white), the plain copy under a
 // shell, see-through (translucent alone, a beam, the BFG), an item's spin and glow, the glow's
 // pulse and its floor, the shots' trails by their bits, and a body's piece bleeding by its own.
@@ -16,7 +16,7 @@
 #include "check.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
-#include "shooters_edge/client/q2_look.hpp"
+#include "shooters_edge/q2/client/q2_look.hpp"
 
 namespace {
 

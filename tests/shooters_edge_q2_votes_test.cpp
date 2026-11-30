@@ -1,4 +1,4 @@
-// games/shooters_edge/net/q2_votes: our Quake II server's votes (a player alone passes one, the
+// games/shooters_edge/q2/net/q2_votes: our Quake II server's votes (a player alone passes one, the
 // owner's settings refused, the next map puts a change back) and its settings sheet (offered as a
 // window that asked the bit enters, sent when it asks, sent again when a vote changes a setting;
 // a client without the bit is offered nothing).
@@ -16,13 +16,13 @@
 #include "check.hpp"
 #include "net/sim_network.hpp"
 #include "server/sheet.hpp"
-#include "shooters_edge/net/q2_client.hpp"
-#include "shooters_edge/net/q2_net.hpp"
-#include "shooters_edge/net/q2_net_server.hpp"
-#include "shooters_edge/net/q2_votes.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/net/qw_remote_sheet.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_net.hpp"
+#include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/q2/net/q2_votes.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

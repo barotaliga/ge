@@ -1,7 +1,7 @@
 ---
 title: A Quake II level change carries the new count in the server data, not only the prompts
 date: 2026-11-13
-scope: games/shooters_edge/net/q2_net_server.cpp, games/shooters_edge/net/q2_game.cpp
+scope: games/shooters_edge/q2/net/q2_net_server.cpp, games/shooters_edge/q2/net/q2_game.cpp
 concepts: [level-change, server-count, loading-picture, map-list, cvar-kind]
 ---
 

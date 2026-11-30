@@ -383,7 +383,7 @@ Original: the server info carries every server-info setting: `dmflags`, `fraglim
 `set <key> <value> s`. (R)
 Ours: settled 2026-11-22 (batch 9): the rules' live `deathmatch`, `coop`, `dmflags`, `fraglimit`,
 `timelimit` and `cheats`, the build's `version`, `gamename`, `gamedir` (and `game` for a mod), `port`
-and every key an administrator added with `sets` (`net/q2_admin.cpp`, `q2_status_keys`). The
+and every key an administrator added with `sets` (`q2/net/q2_admin.cpp`, `q2_status_keys`). The
 engine's `serverinfo` word still lists our own names. (R)
 
 **S28 (rank 2, admin). No classic master heartbeat.**
@@ -402,7 +402,7 @@ one print packet, not cut into pieces. (R)
 Original: the stock game's `sv addip`, `sv removeip`, `sv listip`, `sv writeip` and the
 `listip.cfg` that `exec`s them. (R)
 Ours: settled 2026-11-22 (batch 9): the `sv` forms reach the engine's ban list in the game's own
-words (`net/q2_admin.cpp`, `sv_filter`), and a `listip.cfg` of `sv addip` lines and `set filterban`
+words (`q2/net/q2_admin.cpp`, `sv_filter`), and a `listip.cfg` of `sv addip` lines and `set filterban`
 is read back at the start with its mode. (R)
 
 **S31 (rank 2, admin). Missing operator commands.**

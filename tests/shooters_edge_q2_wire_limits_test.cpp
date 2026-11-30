@@ -1,5 +1,5 @@
 // Quake II's entity and player deltas under the extended limits
-// (games/shooters_edge/server/q2_wire_limits.cpp): the fifth flags byte, word model indexes, the
+// (games/shooters_edge/q2/server/q2_wire_limits.cpp): the fifth flags byte, word model indexes, the
 // looping sound's word, more effects, alpha and scale, the extended solid, 23-bit coordinates,
 // the split blend and 64 stats; level 0 is the ordinary wire.
 //
@@ -12,7 +12,7 @@
 #include "check.hpp"
 #include "classic/protocol/q2_limits.hpp"
 #include "net/wire.hpp"
-#include "shooters_edge/server/q2_wire.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 
 namespace sv = shooters_edge::server;
 namespace cp = ge::classic::protocol;

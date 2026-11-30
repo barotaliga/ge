@@ -68,7 +68,7 @@ build/debug/sesv +set fs_basegame q2 +set fs_basedir_q2 <install> --map=q2dm1 --
 ```
 
 `sesv +set fs_basegame q2` is the same process over Quake II's rules on its own protocol
-(`games/shooters_edge/net/q2_game.hpp`): `--root` (else `fs_basedir_q2`, the window's own
+(`games/shooters_edge/q2/net/q2_game.hpp`): `--root` (else `fs_basedir_q2`, the window's own
 setting for Quake II's install) holds Quake II's game folder, and an
 unmodified client of Quake II joins it. Its levels go round `sv_maprotation` after `sv_map`
 when `fraglimit` or `timelimit` ends one; every client stays connected and signs on again.
@@ -286,7 +286,7 @@ rules unless marked engine:
 | `sv_status` | (none) | what an out-of-band `status` query is answered with: 2 (the default) the server's info and a line per player, 1 the info alone, 0 no answer (`engine/server/status.hpp`; Quake II's `sv_status_show`) |
 | `sv_statusrate` | (none) | how often `status` is answered, `limit[/period][*burst]` as `sv_rconrate`; QuakeWorld's default 0 (no limit), Quake II's 15 (its `sv_status_limit`) (`engine/server/status.hpp`) |
 | `sv_uptime` | (none) | 1 adds `uptime` to a status answer's info, short (`MM.SS`, `H:MM.SS`, `D+H:MM.SS`), 2 in words ("1 day, 2 hours, 3 mins, 4 secs"); 0 (the default) none (`engine/server/status.hpp`) |
-| `sv_fps` (Quake II's rules) | `sv_fps` | the rules' frames a second from the next map, 10 (the default) to 60 by tens: doors, lifts, shots, drops and pieces step every frame, each mover's tenth spread over the frames so it stands at every tenth where it would at 10; monsters, items, the players' hands, bodies and views and the scoreboards keep ten; stock clients, demos and TV still get ten frames a second, our clients every frame (`*ge_ext` bit 256) (`games/shooters_edge/server/q2_server.cpp`). The engine's own `sv_fps` (`engine/net/net_cvars.cpp`) is not this one |
+| `sv_fps` (Quake II's rules) | `sv_fps` | the rules' frames a second from the next map, 10 (the default) to 60 by tens: doors, lifts, shots, drops and pieces step every frame, each mover's tenth spread over the frames so it stands at every tenth where it would at 10; monsters, items, the players' hands, bodies and views and the scoreboards keep ten; stock clients, demos and TV still get ten frames a second, our clients every frame (`*ge_ext` bit 256) (`games/shooters_edge/q2/server/q2_server.cpp`). The engine's own `sv_fps` (`engine/net/net_cvars.cpp`) is not this one |
 | `sv_ghosttime` (Quake II) | `sv_ghostime` | the seconds a slot taken by a connect waits for the player's first packet before it is free again, 6 the default (0: only `sv_timeout`) |
 | `sv_nodelta` (Quake II) | `sv_allow_nodelta` | 1 (the default) sends whole frames whenever a player's game asks; 0 drops one that asks for more than 64 ("too many nodelta frames") |
 | `sv_pingmethod` (Quake II) | `sv_calcpings_method` | the ping in the scores, `status` and status answers: 2 (the default) the least of the last 16 round trips, 1 their average, 0 none |
@@ -500,7 +500,7 @@ grammar (`0: no limit; 1..N: that many frags`), `line` the words that change it 
   sheet on svc 120 as it enters (begin, end), and only a window that saw that offer sends
   `ge_sheet` (a stock Quake II server would echo the word as chat). Its parts go as the reliable
   channel drains, so a packet stays within the 1400 bytes a Quake II client reads. Its votes
-  (`games/shooters_edge/net/q2_votes.hpp`) are the engine's: every rule but the owner's
+  (`games/shooters_edge/q2/net/q2_votes.hpp`) are the engine's: every rule but the owner's
   (`deathmatch`, `coop`, `skill`, `sv_maplist`, `nextserver`), `vote map`, `vote kick`, put back
   at the next map. A stock server is read, never extended
   (`plugins/classic/server_sheet.hpp`): a QuakeWorld server's serverinfo (a key missing is 0), a
@@ -534,7 +534,7 @@ which runs on through the pause; the game stops and starts its world as the book
 Edge pauses its rules as the server's own pause, which no player's word undoes). The status line
 says `timeout=out` or `timeout=resuming` while one is on.
 
-**Quake II's match** (`games/shooters_edge/net/q2_match.hpp`) plays the lobby, the timeouts,
+**Quake II's match** (`games/shooters_edge/q2/net/q2_match.hpp`) plays the lobby, the timeouts,
 overtime, prewar and the lock as QuakeWorld's server does, on the rules both share
 (`games/shooters_edge/server/match_rules.hpp`). Its players' own words are taken too: `unready`
 and `noready` for `notready`; `time`, `calltime`, `ctime` and `hold` call a timeout and, from the
@@ -725,7 +725,7 @@ and after 20 seeks, and every viewer through the 2 s delay and a relay whole and
 last views under every preset. A server with no port (offline) runs no endpoint and records an
 empty match.
 
-Quake II's game fills them too (`games/shooters_edge/net/q2_game_tv.hpp`). Its wire speaks
+Quake II's game fills them too (`games/shooters_edge/q2/net/q2_game_tv.hpp`). Its wire speaks
 for one viewpoint at a time, so its recording carries every player's state whole instead: each
 frame is a view for each of the 32 slots off the rules' world rows (place, angles, model, frame,
 health, frags, the held weapon and the 32 stats), and a keyframe is the same bytes, so a seek

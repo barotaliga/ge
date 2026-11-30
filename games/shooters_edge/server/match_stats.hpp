@@ -2,8 +2,8 @@
 // each player did with each weapon, the damage they gave and took, the armour and power-ups they
 // took, mid-airs, splash, streaks and spawn frags. Each game finds the events its own way (the
 // QuakeWorld server reads them off its QC program every frame, net/qw_stats.hpp; Quake II's rules
-// call them as they happen, server/q2_stats.hpp) and hands them here, so every game counts by the
-// same rules into the same columns and shows the same lines.
+// call them as they happen, q2/server/q2_stats.hpp) and hands them here, so every game counts by
+// the same rules into the same columns and shows the same lines.
 //
 // THE GAME'S PART (`StatsGame`): its weapons' short labels in its report's order (at most
 // `kStatWeaponsMost`), which of them is the rocket launcher and the grenade launcher (their blast

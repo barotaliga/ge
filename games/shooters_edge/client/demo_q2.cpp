@@ -30,15 +30,15 @@
 
 #include "classic/protocol/directions.hpp"
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/q2_flash_fx.hpp"
-#include "shooters_edge/client/q2_temp_fx.hpp"
-#include "shooters_edge/server/q2_wire.hpp"
+#include "shooters_edge/q2/client/q2_flash_fx.hpp"
+#include "shooters_edge/q2/client/q2_temp_fx.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 
 namespace shooters_edge::client {
 
 namespace {
 
-// A server info line stuffed at the signon ("//info cr_items q1\n", server/q2_wire.hpp's
+// A server info line stuffed at the signon ("//info cr_items q1\n", q2/server/q2_wire.hpp's
 // `kStuffedInfo`) set in `info`: true; false when the line is not one.
 bool read_stuffed_info(std::string_view text,
                        std::vector<std::pair<std::string, std::string>>& info) {
@@ -81,15 +81,15 @@ enum : uint8_t {
   kDeltaPacketEntities = 19,
   kFrame = 20,
   kGeVoice = 121,       // the game's own: a voice (net/voice_route.hpp)
-  kGeFeel = 122,        // the game's own: the move's feel (net/q2_net_server.cpp)
+  kGeFeel = 122,        // the game's own: the move's feel (q2/net/q2_net_server.cpp)
   kGeOrigin = 123,      // the game's own, only to a client that agreed it (q2_net_server.hpp)
   kGeMoves = 124,       // the game's own too: the other players' moves
   kGeStats = 125,       // and every player's state, in a multiview recording's view (demo_mvd2.hpp)
-  kGeShare = 126,       // and the easy jump's share (net/q2_net_server.hpp)
+  kGeShare = 126,       // and the easy jump's share (q2/net/q2_net_server.hpp)
   kGeAccountKey = 127,  // and the tag of its logins' key
   kGeBack = 119,        // and an item taken and when it comes back
-  kGeSheet = 120,       // and a part of the settings sheet (net/q2_votes.hpp)
-  kGeArsenal = 118,     // and the weapons held and the ammunition (net/q2_net_server.hpp)
+  kGeSheet = 120,       // and a part of the settings sheet (q2/net/q2_votes.hpp)
+  kGeArsenal = 118,     // and the weapons held and the ammunition (q2/net/q2_net_server.hpp)
 };
 
 // The settings strings' ranges: protocol 34's, and the extended limits' (3434 to 3436), whose
@@ -989,7 +989,7 @@ bool temp_entity(DemoState& s, DemoMsg& m, std::string& error) {
       point(DemoEffectKind::explosion);
       break;
     // Quake's own looks of Quake's weapons fired by Quake II's rules (classic remix; our server's,
-    // to our client alone: server/q2_wire.hpp's `quake_looks`), kept as a Quake match's are: a
+    // to our client alone: q2/server/q2_wire.hpp's `quake_looks`), kept as a Quake match's are: a
     // spike's and a big spike's hit, a pellet's and blood (a count, then the point), a blast, the
     // shaft (its owner, start and end). No Quake II puff or sound: the server sends Quake's.
     case 129:

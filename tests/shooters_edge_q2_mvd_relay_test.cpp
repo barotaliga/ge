@@ -1,4 +1,4 @@
-// games/shooters_edge/net/q2_mvd_relay.hpp: Quake II's multiview relay. A recording our server
+// games/shooters_edge/q2/net/q2_mvd_relay.hpp: Quake II's multiview relay. A recording our server
 // made plays on a channel (`mvdplay`) and a stock client joins the relay: it lands in the Waiting
 // Room, goes on to the only channel and watches the match; its words answer as the relay's do
 // (the list of commands, chat among the channel's viewers and its flood rule, admin, follow, the
@@ -23,13 +23,13 @@
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "net/tcp_socket.hpp"
-#include "shooters_edge/net/q2_admin.hpp"
-#include "shooters_edge/net/q2_client.hpp"
-#include "shooters_edge/net/q2_mvd_relay.hpp"
-#include "shooters_edge/net/q2_mvd_server.hpp"
-#include "shooters_edge/net/q2_net.hpp"
-#include "shooters_edge/net/q2_net_server.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/net/q2_admin.hpp"
+#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_mvd_relay.hpp"
+#include "shooters_edge/q2/net/q2_mvd_server.hpp"
+#include "shooters_edge/q2/net/q2_net.hpp"
+#include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

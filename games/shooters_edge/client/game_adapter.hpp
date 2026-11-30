@@ -178,7 +178,7 @@ struct GameAdapter {
 
 // Quake's adapter.
 const GameAdapter& qw_adapter();
-// Quake II's (client/q2_adapter.cpp).
+// Quake II's (q2/client/q2_adapter.cpp).
 const GameAdapter& q2_adapter();
 // The adapter of a game row (Quake's for a row with none of its own).
 const GameAdapter& adapter_of(const profiles::GameProfile& game);

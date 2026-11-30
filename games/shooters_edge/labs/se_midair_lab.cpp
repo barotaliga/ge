@@ -3,7 +3,7 @@
 //
 // - THE RULES: the least height by `k_midair_minheight`, the frags by the rise, and the push a
 //   rocket gives by its target's height above the floor, as a chart.
-// - QUAKE II'S RULES, STAGED: on Quake II's runner (server/q2_server.hpp, `k_midair 1`) a
+// - QUAKE II'S RULES, STAGED: on Quake II's runner (q2/server/q2_server.hpp, `k_midair 1`) a
 //   player holds a target still at a height above the floor (`--heights`) and fires one rocket at
 //   him from the floor: whether it counts, the frags it scores, the line everyone reads, and how
 //   fast the blow throws him; then one at the feet of a target standing on the floor (the lift).
@@ -32,9 +32,9 @@
 #include "lab/raster.hpp"
 #include "shooter/midair.hpp"
 #include "shooters_edge/client/files.hpp"
-#include "shooters_edge/server/q2_fight.hpp"
-#include "shooters_edge/server/q2_map.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 
@@ -464,7 +464,7 @@ const gl::LabSpec kSpec{
     gl::LabKind::scenario,
     "game:shooters_edge",
     "midair on the shared rules (plugins/shooter/midair.hpp), played by Quake II's runner "
-    "(server/q2_fight.cpp)",
+    "(q2/server/q2_fight.cpp)",
     "shooter",
     "Does a rocket count only on a player in the air, score by the rise, and throw as the rules "
     "say?",

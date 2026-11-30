@@ -21,7 +21,7 @@
 #include "shooters_edge/client/demo_mvd2.hpp"
 #include "shooters_edge/client/demo_radar.hpp"
 #include "shooters_edge/client/demo_scan.hpp"
-#include "shooters_edge/server/q2_mvd2.hpp"
+#include "shooters_edge/q2/server/q2_mvd2.hpp"
 
 namespace cl = shooters_edge::client;
 namespace sv = shooters_edge::server;

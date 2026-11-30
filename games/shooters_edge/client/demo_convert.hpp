@@ -66,7 +66,7 @@
 #include <vector>
 
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/server/q2_wire.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 
 namespace shooters_edge::client {
 

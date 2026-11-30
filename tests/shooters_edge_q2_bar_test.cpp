@@ -1,4 +1,4 @@
-// Tests: Quake II's status bar from the server (games/shooters_edge/server/q2_bar.cpp) in a
+// Tests: Quake II's status bar from the server (games/shooters_edge/q2/server/q2_bar.cpp) in a
 // hall built here: a fresh player's stats (health and its icon, the blaster selected, no ammo
 // readout), a weapon picked up (its icon and name for 3 s, its ammo, selected), armour, a blow's
 // flash, the deathmatch bar's frags, the item numbers, and the bar run through the layout language
@@ -16,11 +16,11 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "classic/q2_move.hpp"
-#include "shooters_edge/hud/q2_layout.hpp"
-#include "shooters_edge/server/q2_bar.hpp"
-#include "shooters_edge/server/q2_fight.hpp"
-#include "shooters_edge/server/q2_items.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/hud/q2_layout.hpp"
+#include "shooters_edge/q2/server/q2_bar.hpp"
+#include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

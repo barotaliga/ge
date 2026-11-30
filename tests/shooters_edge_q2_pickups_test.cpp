@@ -1,4 +1,4 @@
-// Tests: Quake II's items on its runner (games/shooters_edge/server/q2_server.hpp): an item
+// Tests: Quake II's items on its runner (games/shooters_edge/q2/server/q2_server.hpp): an item
 // is dropped onto the floor at the map's start, one that starts in a solid is removed, one flagged
 // out of deathmatch is not spawned there; a player walking into items takes them by their rule
 // (the HUD's numbers follow), a taken item hides and shows again after its respawn time in
@@ -15,8 +15,8 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "classic/q2_move.hpp"
-#include "shooters_edge/server/q2_items.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

@@ -32,9 +32,9 @@
 #include "shooters_edge/app/effects.hpp"
 #include "shooters_edge/app/figure_frames.hpp"
 #include "shooters_edge/client/model_shadow.hpp"
-#include "shooters_edge/client/q2_look.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/client/q2_look.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/qc_server.hpp"
 #include "vfs/search.hpp"
 

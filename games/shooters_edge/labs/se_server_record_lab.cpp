@@ -38,10 +38,10 @@
 #include "server/playback.hpp"
 #include "server/record.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/net/q2_client.hpp"
-#include "shooters_edge/net/q2_game.hpp"
-#include "shooters_edge/net/q2_net.hpp"
 #include "shooters_edge/net/qw_game.hpp"
+#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_game.hpp"
+#include "shooters_edge/q2/net/q2_net.hpp"
 #include "tv/trial.hpp"
 
 namespace {

@@ -40,8 +40,8 @@
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/q2_session.hpp"
 #include "shooters_edge/client/room_ear.hpp"
+#include "shooters_edge/q2/client/q2_session.hpp"
 
 namespace ge::audio {
 class Synth;

@@ -11,7 +11,7 @@
 #include <string_view>
 
 #include "shooterbots/bot_arsenal.hpp"
-#include "shooters_edge/server/q2_pack.hpp"
+#include "shooters_edge/q2/server/q2_pack.hpp"
 
 namespace shooters_edge::bots {
 

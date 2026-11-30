@@ -18,7 +18,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/q2_demo.hpp"
+#include "shooters_edge/q2/client/q2_demo.hpp"
 
 namespace cl = shooters_edge::client;
 

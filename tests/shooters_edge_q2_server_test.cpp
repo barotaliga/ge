@@ -1,4 +1,4 @@
-// Tests: Quake II's rules as a runner (games/shooters_edge/server/q2_server.hpp) over a
+// Tests: Quake II's rules as a runner (games/shooters_edge/q2/server/q2_server.hpp) over a
 // brush world written as a version 38 map. A map without brushes is refused with the fix; the
 // model list is the brush models and the player's; a player spawns 10 above a spot facing its
 // yaw, settles an eighth above the floor and walks where it looks; the rules' frame runs every
@@ -25,7 +25,7 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "golden.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/qc_server.hpp"
 
 namespace {

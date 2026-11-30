@@ -44,7 +44,7 @@
 #include "render/view.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/q2_arms_kick.hpp"
+#include "shooters_edge/q2/client/q2_arms_kick.hpp"
 
 namespace shooters_edge::client {
 

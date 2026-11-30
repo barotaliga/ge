@@ -1,6 +1,7 @@
-// Tests: Quake II's protocols 35 and 36 on the live connection (net/q2_net_ext.hpp): the connect's
-// tail and its refusals, the packet length, the move without a checksum and 35's compact form, the
-// batched moves both ways and their limits, and an extended server's refusal of older clients.
+// Tests: Quake II's protocols 35 and 36 on the live connection (q2/net/q2_net_ext.hpp): the
+// connect's tail and its refusals, the packet length, the move without a checksum and 35's compact
+// form, the batched moves both ways and their limits, and an extended server's refusal of older
+// clients.
 //
 // ge:summary Tests: Quake II's protocols 35 and 36: connect tails, compact and batched moves
 // ge:keywords test protocol-36 connect-tail batched-moves compact-move
@@ -11,7 +12,7 @@
 
 #include "check.hpp"
 #include "classic/protocol/wire.hpp"
-#include "shooters_edge/net/q2_net_ext.hpp"
+#include "shooters_edge/q2/net/q2_net_ext.hpp"
 
 namespace sn = shooters_edge::net;
 namespace gn = ge::net;

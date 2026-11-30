@@ -1,4 +1,4 @@
-// Quake II's player commands (server/q2_commands.hpp): chat and its flood guard, an unknown
+// Quake II's player commands (q2/server/q2_commands.hpp): chat and its flood guard, an unknown
 // word said, the cheat gate, give, god, noclip, weaplast, the gestures, the lists, the refusals of
 // use and drop, and the intermission's few words.
 //
@@ -15,12 +15,12 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "classic/q2_move.hpp"
-#include "shooters_edge/server/q2_combat.hpp"
-#include "shooters_edge/server/q2_commands.hpp"
-#include "shooters_edge/server/q2_fight.hpp"
-#include "shooters_edge/server/q2_items.hpp"
-#include "shooters_edge/server/q2_poses.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_commands.hpp"
+#include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_poses.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

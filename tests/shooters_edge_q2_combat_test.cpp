@@ -1,4 +1,4 @@
-// Tests: Quake II's weapons and damage as data (games/shooters_edge/server/q2_combat.hpp):
+// Tests: Quake II's weapons and damage as data (games/shooters_edge/q2/server/q2_combat.hpp):
 // a weapon fires at its period from ready, in the same step as the press; the machinegun fires
 // every step while held; the chaingun winds up from 1 to 3 bullets and loops; with no ammo a
 // click and the best weapon is chosen; a new weapon is dropped to and raised; armour saves its
@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_combat.hpp"
 
 namespace {
 

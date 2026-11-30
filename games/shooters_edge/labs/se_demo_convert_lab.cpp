@@ -34,7 +34,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_convert.hpp"
 #include "shooters_edge/client/demo_write.hpp"
-#include "shooters_edge/client/q2_demo.hpp"
+#include "shooters_edge/q2/client/q2_demo.hpp"
 
 namespace {
 

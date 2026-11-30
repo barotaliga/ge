@@ -1,7 +1,7 @@
 ---
 title: A second rules runner counts the host's time by the call and reads the map's own entities
 date: 2026-11-05
-scope: games/shooters_edge/server/q2_server.cpp, games/shooters_edge/server/rules_runner.hpp, tests/shooters_edge_q2_server_test.cpp
+scope: games/shooters_edge/q2/server/q2_server.cpp, games/shooters_edge/server/rules_runner.hpp, tests/shooters_edge_q2_server_test.cpp
 concepts: [rules-runner, q2-runner, frame-100ms, host-time, mintic, map-spec, entities]
 ---
 

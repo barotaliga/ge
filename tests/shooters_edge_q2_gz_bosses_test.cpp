@@ -1,4 +1,4 @@
-// Tests: Ground Zero's bosses (games/shooters_edge/server/q2_gz_bosses.cpp and their roster
+// Tests: Ground Zero's bosses (games/shooters_edge/q2/server/q2_gz_bosses.cpp and their roster
 // rows): health and power shields by skill, the carrier's attacks and the fliers it launches
 // within its slots, the widow's stalkers, her answer to a quad, her beam-out and her legs, the
 // second stage killing every stalker at her death and settling into a body that can be gibbed,
@@ -17,10 +17,10 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/server/q2_combat.hpp"
-#include "shooters_edge/server/q2_map.hpp"
-#include "shooters_edge/server/q2_monsters.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_monsters.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

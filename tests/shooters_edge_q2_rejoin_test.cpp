@@ -1,5 +1,5 @@
-// games/shooters_edge/net/q2_remote.hpp: the window's join of a Quake II server, joined again from
-// the same window (`reconnect`, or `connect` once more), as a player or a spectator.
+// games/shooters_edge/q2/net/q2_remote.hpp: the window's join of a Quake II server, joined again
+// from the same window (`reconnect`, or `connect` once more), as a player or a spectator.
 //
 // ge:summary Test: a Quake II server joined again from the same window
 // ge:keywords test q2 reconnect rejoin remote-start spectator join
@@ -11,9 +11,9 @@
 
 #include "check.hpp"
 #include "net/sim_network.hpp"
-#include "shooters_edge/net/q2_client.hpp"
-#include "shooters_edge/net/q2_net_server.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_net_server.hpp"
 #include "shooters_edge_q2_rig.hpp"
 
 namespace {

@@ -19,9 +19,9 @@
 
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/items.hpp"
-#include "shooters_edge/server/q2_combat.hpp"
-#include "shooters_edge/server/q2_items.hpp"
-#include "shooters_edge/server/q2_monster_kinds.hpp"
+#include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_monster_kinds.hpp"
 
 namespace shooters_edge::bots {
 
@@ -427,7 +427,7 @@ void q2_read(const ge::shooter::PlayerNumbers& n, Stats& st) {
   for (int k = 0; k < kMaxAmmo; k++) st.ammo[k] = n.stock[k];
 }
 
-// Quake II's items as the bots' rows, off its rules' own item table (server/q2_items.hpp):
+// Quake II's items as the bots' rows, off its rules' own item table (q2/server/q2_items.hpp):
 // armour by its tier, health (the mega health apart), the weapons by their bit, the ammunitions,
 // the quad and the shield; the rest (keys, the other powers, packs) left out. A mission pack's own
 // rows come in with `pack` (its weapons, its ammunitions; its other items as the rest).

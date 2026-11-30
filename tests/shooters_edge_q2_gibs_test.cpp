@@ -1,4 +1,4 @@
-// Tests: Quake II's gibs (games/shooters_edge/server/q2_gibs.hpp) on its runner in a floored
+// Tests: Quake II's gibs (games/shooters_edge/q2/server/q2_gibs.hpp) on its runner in a floored
 // hall: a player thrown apart leaves 4 small meats flying up and his head thrown and landing,
 // spinning and coming to rest on the floor, his row his head, every piece gone within 20 s; a
 // tank's metal bounces before it rests; each monster names its set; the pieces' rows carry the gib
@@ -16,10 +16,10 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "classic/q2_move.hpp"
-#include "shooters_edge/server/q2_fight.hpp"
-#include "shooters_edge/server/q2_gibs.hpp"
-#include "shooters_edge/server/q2_items.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_gibs.hpp"
+#include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

@@ -1,4 +1,4 @@
-// games/shooters_edge/net/q2_fetch.hpp, q2_downloads.hpp: what a Quake II client fetches on
+// games/shooters_edge/q2/net/q2_fetch.hpp, q2_downloads.hpp: what a Quake II client fetches on
 // joining. The level's files stage by stage (the map and models; the models' skins and frames,
 // sounds, pictures, figures and the sky; the map's wall textures), the paths a client may ask
 // for, the looks it replaces, and the download switches by kind of file.
@@ -16,8 +16,8 @@
 #include "morph/model.hpp"
 #include "morph/write.hpp"
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/net/q2_downloads.hpp"
-#include "shooters_edge/net/q2_fetch.hpp"
+#include "shooters_edge/q2/net/q2_downloads.hpp"
+#include "shooters_edge/q2/net/q2_fetch.hpp"
 
 namespace {
 
@@ -111,7 +111,7 @@ TEST(joining_fetches_the_level_stage_by_stage) {
 }
 
 TEST(the_download_switches_gate_each_kind_of_file) {
-  // allow_download and its kinds (net/q2_downloads.hpp): each folder its switch, the rest
+  // allow_download and its kinds (q2/net/q2_downloads.hpp): each folder its switch, the rest
   // `others` (off by default), and nothing at all once `allow_download` is 0 or -1.
   cn::Q2Downloads d;
   CHECK(cn::q2_download_allowed(d, "maps/q2dm1.bsp"));

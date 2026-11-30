@@ -1,6 +1,6 @@
 // Quake II's server on the native protocol (net/native.hpp): sv_protocol's three modes, a sealed
 // node joined with a token, and the entities as snapshots written back into each frame
-// (net/q2_native_ents.hpp), our client beside a classic one on the one port.
+// (q2/net/q2_native_ents.hpp), our client beside a classic one on the one port.
 //
 // ge:summary Test: Quake II's server on the native protocol: sv_protocol, sealed joins, entities
 // ge:keywords test q2 sv_protocol native-protocol hybrid tunnel sealed-node native-entities
@@ -14,8 +14,8 @@
 #include "net/token.hpp"
 #include "net/tunnel.hpp"
 #include "shooters_edge/net/native.hpp"
-#include "shooters_edge/net/q2_client.hpp"
-#include "shooters_edge/net/q2_net_server.hpp"
+#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_net_server.hpp"
 #include "shooters_edge_q2_rig.hpp"
 
 namespace {
@@ -65,9 +65,9 @@ TEST(sv_protocol_serves_ours_through_the_node_and_classic_clients_as_it_says) {
   CHECK_MSG(error.find("sv_protocol") != std::string::npos, error);
 }
 
-// Through the node our client's entities come as snapshots (net/q2_native_ents.hpp) and are written
-// back into each frame it reads: once the world is still, it holds every entity a classic client
-// beside it holds, each in the same place with the same model, and its frames carried none.
+// Through the node our client's entities come as snapshots (q2/net/q2_native_ents.hpp) and are
+// written back into each frame it reads: once the world is still, it holds every entity a classic
+// client beside it holds, each in the same place with the same model, and its frames carried none.
 TEST(a_q2_client_through_the_node_reads_its_entities_off_the_snapshots) {
   for (const int protocol : {34, 36}) {
     cn::Q2NetConfig cfg;

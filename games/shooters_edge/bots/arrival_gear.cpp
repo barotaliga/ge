@@ -18,8 +18,8 @@
 #include "core/num_text.hpp"
 #include "progs/file.hpp"
 #include "progs/vm.hpp"
-#include "shooters_edge/server/q2_combat.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/qc_server.hpp"
 
 namespace shooters_edge::bots {

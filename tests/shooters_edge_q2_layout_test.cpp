@@ -1,4 +1,4 @@
-// Tests: Quake II's layout language (games/shooters_edge/hud/q2_layout.cpp): the cursor's
+// Tests: Quake II's layout language (games/shooters_edge/q2/hud/q2_layout.cpp): the cursor's
 // six words, the big numbers (field, inset, cut, flashing, the hit's background), pictures by stat
 // and by name, the text words and centring, `if` without nesting, the score blocks, and the words
 // and values that draw nothing.
@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/hud/q2_layout.hpp"
+#include "shooters_edge/q2/hud/q2_layout.hpp"
 
 namespace {
 

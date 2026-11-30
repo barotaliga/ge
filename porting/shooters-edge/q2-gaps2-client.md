@@ -110,7 +110,7 @@ recorded field of 90 or more, so a recorded zoom (under 90) still shows; the use
 always uses the player's own, `uf` 32 always the recorded one. [R] Ours: our window draws its own
 `cl_fov` (with `fov` a synonym); the player state's field is read off the wire and from recordings
 but was not found to drive the view, so a mod's zoom, a server's fixed field of view and a recorded
-zoom are not shown. [D ours] **Done (M18k4 round 34)**: the field of view sent is drawn (joined, recorded with `uf` 4 and 32, hosted with our `cl_fov` sent as `fov`), between two frames, `cl_adjustfov` (`client/q2_view.cpp`). The user info is still sent only at the connect (C30).
+zoom are not shown. [D ours] **Done (M18k4 round 34)**: the field of view sent is drawn (joined, recorded with `uf` 4 and 32, hosted with our `cl_fov` sent as `fov`), between two frames, `cl_adjustfov` (`q2/client/q2_view.cpp`). The user info is still sent only at the connect (C30).
 
 **C4. Rank 2, HUD: the scale of the status bar and every 2D element.** The original draws all 2D
 (status bar, layouts, inventory, centre print, chat lines, crosshair, lag graph) on a virtual screen
@@ -228,7 +228,7 @@ milliseconds; a packet lost is a column in the "critical" colour, a frame the se
 the rate in the "warning" colour. `scr_lag_draw_scale` (1, the fork's) draws it larger. Whenever 128
 or more moves are unanswered (about 2 s at 62 moves a second), the pack's `net` picture is drawn in
 the graph's box, blinking: shown for 768 of every 1024 ms. [R] Ours: not found (no `net` picture, no
-lag graph for Quake II). [D ours] **Done (M18k4 round 34)**: `scr_lag_*` (`engine/hud/net_graph.cpp`'s `draw_lag_graph`, `client/q2_bar.cpp`) and the blinking `net` picture; a frame the server held back for the rate is not told apart from one that came.
+lag graph for Quake II). [D ours] **Done (M18k4 round 34)**: `scr_lag_*` (`engine/hud/net_graph.cpp`'s `draw_lag_graph`, `q2/client/q2_bar.cpp`) and the blinking `net` picture; a frame the server held back for the rate is not told apart from one that came.
 
 **C12. Rank 3, HUD: the network trouble words ("turtle").** `scr_showturtle` (1) writes, in the
 alternate colour, from 11 lines above the bottom at the left edge, one word a line for each trouble
@@ -276,7 +276,7 @@ an `own` row): [R]
 - `cl_footsteps` 1: 0 no footsteps, also telling the server not to send them; 2 only the classic
   four steps and the one classic landing (C34).
 Ours: the shells, the glow pulse, gibs and trails are landed (`q2-render-fx.md`,
-`q2-client-effects.md`); the switches are not. [R ours] **Done (M18k4 round 34)**: `cl_kickangles` (a cheat), on a joined server, in a recording and hosted (`client/q2_view.cpp`). **Done (M18k4 round 35)**: `cl_gibs`, `cl_noglow`, `cl_entities`, `cl_particles`, `cl_lights`, `cl_blend`. **Done (M18k4 round 36)**: `cl_disable_particles`, `cl_disable_explosions`, `cl_muzzleflashes` (others' guns), `cl_dlight_hacks` (2 and 4).
+`q2-client-effects.md`); the switches are not. [R ours] **Done (M18k4 round 34)**: `cl_kickangles` (a cheat), on a joined server, in a recording and hosted (`q2/client/q2_view.cpp`). **Done (M18k4 round 35)**: `cl_gibs`, `cl_noglow`, `cl_entities`, `cl_particles`, `cl_lights`, `cl_blend`. **Done (M18k4 round 36)**: `cl_disable_particles`, `cl_disable_explosions`, `cl_muzzleflashes` (others' guns), `cl_dlight_hacks` (2 and 4).
 
 **C17. Rank 3, effects: the railgun's trail settings.** `cl_railtrail_type` 0 (the classic spiral and
 core of particles), 1 a solid beam core only, 2 the core and a spiral; `cl_railtrail_time` 1.0 s; `cl_railcore_color` red, `cl_railcore_width` 2; `cl_railspiral_color` blue, `cl_railspiral_radius`
@@ -435,7 +435,7 @@ bar program or the current layout to a file), `sky <name> [speed] [axis]` (exist
 not compared), `timerefresh`, `setu` (set as user info), `resetall`, `cl_beginmapcmd`,
 `cl_changemapcmd`, `cl_disconnectcmd` (a command run on entering each map, at each map change, at
 each disconnect; empty by default), `cl_ignore_stufftext` (0; 1 refuses commands a server pushes
-unless a whitelist file names them). [R] Rank 3 each; `cl_beginmapcmd` is how players auto-record. **Done (M18k4 round 35)**: `cl_beginmapcmd`, `cl_changemapcmd`, `cl_disconnectcmd` (`client/q2_session.cpp`).
+unless a whitelist file names them). [R] Rank 3 each; `cl_beginmapcmd` is how players auto-record. **Done (M18k4 round 35)**: `cl_beginmapcmd`, `cl_changemapcmd`, `cl_disconnectcmd` (`q2/client/q2_session.cpp`).
 
 **C34. Rank 3, sound: footsteps by surface and the landings.** On each footstep event the original
 traces down from the entity (its box flattened, from 1 above its origin, 9 below plus its box's
@@ -476,7 +476,7 @@ icon, and the figure's own sounds for the level's `*` sounds; then the sky's six
 disk whose checksum differs from the server's is fetched again once per connection; a second
 mismatch ends the connection. All switches default 1 and are saved; `allow_download 0` (or a local
 server) fetches nothing, -1 refuses even the `download` command ("Downloads are permanently
-disabled."). [R] Ours (`net/q2_client.cpp`): the map, every model, every sound and each player's
+disabled."). [R] Ours (`q2/net/q2_client.cpp`): the map, every model, every sound and each player's
 `tris.md2` and skin; not the models' skins, sprite frames, pictures, weapon models, `weapon.pcx`, the
 icons, the figures' sounds, the sky or the wall textures; no resume, no checksum re-fetch, and no
 `allow_download` switches on the client. A server's custom map with its own textures draws with

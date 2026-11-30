@@ -1,7 +1,7 @@
 ---
 title: In Quake II a monster is a map entity whose box stops traces that carry the monster bit
 date: 2026-11-12
-scope: games/shooters_edge/server/q2_monsters.cpp, games/shooters_edge/server/q2_map.cpp, games/shooters_edge/server/q2_fight.cpp
+scope: games/shooters_edge/q2/server/q2_monsters.cpp, games/shooters_edge/q2/server/q2_map.cpp, games/shooters_edge/q2/server/q2_fight.cpp
 concepts: [q2, monsters, map-trace, monster-bit, sweep-box, skip-entity, shot-mask, opaque-mask]
 ---
 

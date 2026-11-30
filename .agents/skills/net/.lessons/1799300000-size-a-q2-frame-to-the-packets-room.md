@@ -1,7 +1,7 @@
 ---
 title: Size a Quake II frame to the room the packet has, never to a fixed block
 date: 2026-11-22
-scope: games/shooters_edge/net/q2_net_server.cpp
+scope: games/shooters_edge/q2/net/q2_net_server.cpp
 concepts: [q2, frame, reliable, channel, packet-size, overflow, area-portal, sounds]
 ---
 

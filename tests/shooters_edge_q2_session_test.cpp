@@ -1,10 +1,10 @@
-// Quake II's session settings (client/q2_session.hpp): the map commands run on a change, the game's
-// clock and the read-only state cvars.
+// Quake II's session settings (q2/client/q2_session.hpp): the map commands run on a change, the
+// game's clock and the read-only state cvars.
 //
 // ge:summary Tests Quake II's map commands, timescale, the state cvars and cam_chase
 // ge:keywords q2 cl_beginmapcmd cl_changemapcmd cl_disconnectcmd timescale fixedtime cl_paused
 // ge:skill console shooter
-#include "shooters_edge/client/q2_session.hpp"
+#include "shooters_edge/q2/client/q2_session.hpp"
 
 #include <cmath>
 #include <string>
@@ -15,7 +15,7 @@
 #include "console/console.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter_loop_bench.hpp"
-#include "shooters_edge/server/q2_wire.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 
 namespace cl = shooters_edge::client;
 namespace con = ge::console;

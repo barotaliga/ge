@@ -1,7 +1,7 @@
 ---
 title: In Quake II a released attack lands a rules frame after the last held one
 date: 2026-11-11
-scope: games/shooters_edge/server/q2_server.cpp, games/shooters_edge/server/q2_combat.cpp, tests/shooters_edge_q2_fight_test.cpp
+scope: games/shooters_edge/q2/server/q2_server.cpp, games/shooters_edge/q2/server/q2_combat.cpp, tests/shooters_edge_q2_fight_test.cpp
 concepts: [q2, hand-grenade, hand-step, stepped, release, intermission, test-timing]
 ---
 

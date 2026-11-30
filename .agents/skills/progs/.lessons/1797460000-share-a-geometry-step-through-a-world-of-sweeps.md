@@ -1,7 +1,7 @@
 ---
 title: Share a monster's geometry by passing a world of sweeps, and hide a test player by his eye
 date: 2026-11-27
-scope: games/shooters_edge/server/q2_monster_mind.hpp, games/shooters_edge/rules/campaign_q2_kinds.cpp, tests/shooters_edge_campaign_monsters_test.cpp
+scope: games/shooters_edge/q2/server/q2_monster_mind.hpp, games/shooters_edge/rules/campaign_q2_kinds.cpp, tests/shooters_edge_campaign_monsters_test.cpp
 concepts: [remix, side-step, chase, tracebox, shared-mind, campaign, test-fixture]
 ---
 
