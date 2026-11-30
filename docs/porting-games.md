@@ -412,7 +412,7 @@ the skill's lessons before the first edit.
   the same code; the swapped rows name only the slot, the ammunition that stands for its own and
   the files. A weapon's own sounds are never swapped by `cr_sounds`. What the played rules have no
   word for travels in what they do send: Quake II's idle rests are the shared hand step's own, its
-  view kick is read back off the hand's frames by the window (`q2/client/q2_arms_kick.hpp`, from the
+  view kick is read back off the hand's frames by the window (`client/arms_kick.hpp`, from the
   kick table both games read), and a pickup's lift is one more word in its row, its turn the
   window's by the model (Quake II's own item of that model turns or not).
 - The other way round is the same rule: Quake II's rules wearing Quake's weapons fire Quake's eight

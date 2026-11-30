@@ -12,6 +12,10 @@
 // - **What moves**: the kick's angles turn the view (and the gun, placed at the eye) unless
 //   `cl_kickangles` is 0; its move shifts the eye always.
 //
+// It is shared code, not part of Quake II's module, because it reads only the classic plugin's
+// weapon table and the profiles. A build without Quake II keeps remix's Quake II weapons on Quake's
+// rules.
+//
 // ge:summary Quake II's view kick drawn for its weapons on other rules: shots read off the frames
 // ge:keywords q2-kick view-kick kick-angles kick-origin recoil remix cr_items q2-arms
 // ge:keywords arms_kick_step machinegun-climb weapon-frames
