@@ -405,7 +405,8 @@ void own_moves_predicted(bool native) {
   CHECK(on_server.classic_moves_ignored == 0);
   CHECK(rig.remote.end.native_moved == native);
   if (native) {
-    CHECK_MSG(on_server.moves > 2 * 77, std::to_string(on_server.moves));
+    CHECK_MSG(on_server.moves > uint64_t{154},
+              std::to_string(on_server.moves));  // two seconds of 77 a second
     CHECK(rig.remote.end.tunnel != nullptr && rig.remote.end.tunnel->stats.plain_out == 0);
   }
 }
