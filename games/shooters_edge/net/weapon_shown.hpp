@@ -1,6 +1,6 @@
 // THE HELD WEAPON PREDICTED, WHAT EVERY GAME'S JOIN SHARES: a game's weapon rules run forward on
 // the client over the commands the server has not yet answered (QuakeWorld's in
-// net/qw_weapon.hpp, Quake II's in net/q2_weapon.hpp), so a shot is drawn and heard when the
+// net/remote_weapon.hpp, Quake II's in net/q2_weapon.hpp), so a shot is drawn and heard when the
 // button goes down. The rules are the game's; what is decided here is the same in every game:
 //
 // - THE SHOWN COMMAND (`weapon_shown_command`): the one `cl_predict_weapon_buffer` + 1 before the

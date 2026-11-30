@@ -99,7 +99,7 @@ the row when the file moves.
 | `games/fall_line/sound/mix.hpp` | `game5/pwa/src/game/settings.ts`, `audio/bus.ts` | mixOf setAudioVolumes |
 | `games/fall_line/sound/route.cpp` | `game5/pwa/src/game/audio/route.ts` | soundForEvent soundsForStep |
 | `games/fall_line/sound/route.hpp` | `game5/pwa/src/game/audio/route.ts` | soundForEvent soundsForStep |
-| `games/shooters_edge/net/qw_antilag.cpp` | `porting/shooters-edge/protocol.md` (clean room) | sv_antilag the antilag ring and target time (§ Lag compensation) |
+| `games/shooters_edge/net/antilag.cpp` | `porting/shooters-edge/protocol.md` (clean room) | sv_antilag the antilag ring and target time (§ Lag compensation) |
 | `games/shooters_edge/net/qw_checksum_table.cpp` | `porting/shooters-edge/vectors/checksum_table.txt` (a wire constant) | the move checksum key table (§ The move checksum) |
 | `games/shooters_edge/net/qw_delta.cpp` | `porting/shooters-edge/protocol.md` (clean room) | U_* PF_* packetentities deltapacketentities playerinfo (§ Entities, § Players) |
 | `games/shooters_edge/net/qw_ext.cpp` | `porting/shooters-edge/protocol.md` (clean room) | the extension families and bits, the first tier (§ Extensions) |

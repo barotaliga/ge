@@ -20,7 +20,7 @@
 #include "progs/file.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/net/qw_server.hpp"
-#include "shooters_edge/net/qw_weapon.hpp"
+#include "shooters_edge/net/remote_weapon.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 

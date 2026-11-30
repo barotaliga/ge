@@ -1,10 +1,10 @@
-// Who hears whom on every QuakeWorld server (qw_voice_route.hpp states the rules).
+// Who hears whom on every QuakeWorld server (voice_route.hpp states the rules).
 //
 // ge:summary Voice targets, mutes and routes shared by every QuakeWorld server; the voice message
 // ge:keywords voicetarg unmuteall muteall vignore talk_route talk_near earshot voice-message
 // ge:skill net shooter
 // ge:test tests/shooters_edge_qw_talk_test.cpp
-#include "shooters_edge/net/qw_voice_route.hpp"
+#include "shooters_edge/net/voice_route.hpp"
 
 #include <cstdlib>
 #include <cstring>

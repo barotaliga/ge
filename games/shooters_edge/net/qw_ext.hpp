@@ -27,6 +27,7 @@
 #include <cstdint>
 #include <string>
 
+#include "shooters_edge/net/ge_ext.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/qw_wire.hpp"
 
@@ -34,9 +35,6 @@ namespace shooters_edge::net {
 
 enum class ExtFamily : uint8_t { x, x2, mvd, z, ge, count };
 constexpr uint32_t kMagicX = 0x58455446, kMagicX2 = 0x32455446, kMagicMvd = 0x3144564d;
-// The challenge's word for the native link (`getchallenge native` answered: kGeNative its bits;
-// with kGeNativeSealed the host id u64 and the master's tag u64 follow, net/native.hpp).
-constexpr uint32_t kMagicNative = 0x4556544e;
 
 // The x family's bits.
 constexpr uint32_t kXScale = 0x2, kXTrans = 0x8, kXSoundDbl = 0x80, kXModelDbl = 0x1000,
@@ -54,35 +52,7 @@ constexpr uint32_t kMvdFloatCoords = 0x1, kMvdTeleport = 0x2, kMvdWeaponPred = 0
 constexpr uint32_t kZPmType = 1, kZPmTypeNew = 2, kZViewHeight = 4, kZServerTime = 8;
 constexpr uint32_t kZPitchLimits = 0x10, kZJoinObserve = 0x20, kZOnGround = 0x40;
 constexpr uint32_t kZVwep = 0x80, kZSolid = 0x100, kZAll = 511;
-// The game's own set (`*ge_ext`, as the z set travels): named effects, svc ids 120 and 121; the
-// aim help's bend told to the player it helped, svc id 122 (the client turns the view onto it);
-// a download's archive, svc id 123 before the download (the client keeps the file in a partial of
-// that archive: engine/vfs/partial.hpp); the other players' moves on Quake II's server, svc id
-// 124 after each frame (the client runs them forward as the QuakeWorld join does:
-// net/q2_predict.hpp); the easy jump's share on Quake II's server, svc id 126 when it
-// changes (the client strafes at it: net/q2_remote.hpp); the tag of the key its logins'
-// tickets are signed with, svc id 127 once known (Quake II has no server info to carry
-// `*accountkey`: our client logs itself in by it, net/qw_remote.hpp); the feel Quake II's
-// server runs every player's move on (classic/q2_move.hpp's Q2Feel), svc id 122 when it
-// changes (the client predicts on it: net/q2_predict.hpp); voice on Quake II's server, the
-// first game's voice message as svc id 121 down and clc id 83 up (net/qw_voice_route.hpp);
-// every rules frame of Quake II's server (`sv_fps` past 10), numbered by the frames the level has
-// run, where a stock client gets the tenths alone (net/q2_net_server.hpp); an item taken and
-// when it comes back, svc id 119 to a spawned client when it is taken and again as it changes (the
-// client draws it coming back ahead of time, classicenhance/hologram.hpp), on either server; the
-// damage the player dealt (Quake II's temporary entity 128, the hit marker's) on Quake II's server;
-// named effects (bit 1) on Quake II's server are Quake's looks of Quake's weapons fired by its
-// rules under classic remix, temporary entities 129 to 134 (server/q2_wire.hpp's `quake_looks`);
-// the server's settings sheet (engine/server/sheet.hpp), svc id 125 in answer to `ge_sheet`
-// (net/qw_sheet.hpp); the weapons the player holds and his ammunition of each kind on Quake II's
-// server, svc id 118 when they change (the window predicts a weapon change on them:
-// net/q2_weapon.hpp); the native link on the QuakeWorld server (`native_config`): our client asks
-// `getchallenge native`, and a server with the link answers kMagicNative with the bit in the
-// challenge, which sends the client back to join through the server's node; no one else sees it.
-constexpr uint32_t kGeNamedEffects = 1, kGeAimBend = 2, kGeDownloadOrigin = 4, kGeOtherMoves = 8,
-                   kGeSpeedJumpShare = 16, kGeAccountKey = 32, kGeMoveFeel = 64, kGeVoice = 128,
-                   kGeEveryFrame = 256, kGeItemBack = 512, kGeHitReports = 1024, kGeSettings = 2048,
-                   kGeArsenal = 4096, kGeNative = 8192, kGeNativeSealed = 16384;
+// The game's own set (`*ge_ext`): net/ge_ext.hpp.
 
 struct ExtBit {
   ExtFamily family;

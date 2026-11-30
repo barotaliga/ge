@@ -1,7 +1,7 @@
 ---
 title: A long answer on the QuakeWorld reliable channel is queued and paced, never sent at once
 date: 2026-11-22
-scope: games/shooters_edge/net/qw_sheet.cpp, games/shooters_edge/net/qw_game.cpp
+scope: games/shooters_edge/net/sheet.cpp, games/shooters_edge/net/qw_game.cpp
 concepts: [reliable-channel, kbackbuffers, ge-sheet, settings-sheet, paced-send, extension-bit]
 ---
 

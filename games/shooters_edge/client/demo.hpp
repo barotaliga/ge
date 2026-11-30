@@ -323,7 +323,7 @@ struct DemoState {
   int64_t match_starts = 0;
   sh::Vec3f velocity;  // client and single: the recording's player's, units/s (`velocity_read`)
   // Client, under weapon prediction: the player's weapon state from his last player state
-  // (`known` false when the server sent none); the client runs it forward (net/qw_weapon.hpp).
+  // (`known` false when the server sent none); the client runs it forward (net/remote_weapon.hpp).
   ge::classic::WeaponState own_weapon;
   // Client: the shots the weapon prediction fired for the player so far, and the weapon frame the
   // last one started on (the axe's swing); the window's hand fires on each (client/held.cpp).

@@ -8,7 +8,7 @@
 // the mod's own clock. A lobby's match only (`sv_lobby`), deathmatch only, and never under a mod
 // folder's own program, which keeps its own overtime.
 //
-// Each frame of the match, after the tally (qw_report.hpp): a death the tally counted is
+// Each frame of the match, after the tally (tally.hpp): a death the tally counted is
 // handed to `overtime_died`; one frame before the mod's clock would run out (`timelimit` minutes
 // of the rules' time) on a score the overtime keeps going, the time limit is raised by
 // `sv_overtime_minutes` (extra time) or set to 0 (sudden death, the tie-break, the golden frag);
@@ -35,8 +35,8 @@
 #include <vector>
 
 #include "server/overtime.hpp"
-#include "shooters_edge/net/qw_report.hpp"
 #include "shooters_edge/net/qw_server.hpp"
+#include "shooters_edge/net/tally.hpp"
 #include "shooters_edge/server/match_rules.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 

@@ -1,10 +1,10 @@
-// Lag compensation's history and rewind arithmetic (qw_antilag.hpp).
+// Lag compensation's history and rewind arithmetic (antilag.hpp).
 //
 // ge:summary The antilag ring, the target time and a player's position at a time, defined
 // ge:keywords antilag_record antilag_target antilag_position antilag_place antilag_wanted
 // ge:skill net shooter
-// ge:test tests/shooters_edge_qw_antilag_test.cpp
-#include "shooters_edge/net/qw_antilag.hpp"
+// ge:test tests/shooters_edge_antilag_test.cpp
+#include "shooters_edge/net/antilag.hpp"
 
 #include <cstdlib>
 

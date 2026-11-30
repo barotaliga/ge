@@ -10,8 +10,8 @@
 #include <string_view>
 
 #include "classic/protocol/info.hpp"
-#include "shooters_edge/net/qw_ext.hpp"
-#include "shooters_edge/net/qw_sheet.hpp"
+#include "shooters_edge/net/ge_ext.hpp"
+#include "shooters_edge/net/sheet.hpp"
 
 namespace shooters_edge::net {
 
