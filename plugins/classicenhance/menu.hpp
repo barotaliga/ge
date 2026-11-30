@@ -28,8 +28,8 @@
 #include <string>
 #include <vector>
 
+#include "classic/enhance_switches.hpp"
 #include "classicenhance/progress.hpp"
-#include "classicenhance/switches.hpp"
 #include "console/cvar.hpp"
 #include "ui/draw.hpp"
 #include "ui/menu.hpp"
@@ -39,7 +39,7 @@ namespace ge::classicenhance {
 
 // The menu over the packs found (`packs`: what the player reads for each, e.g. its folder) and
 // the switches' values.
-ui::Menu classic_menu(std::span<const std::string> packs, const Switches& values);
+ui::Menu classic_menu(std::span<const std::string> packs, const classic::Switches& values);
 
 enum class MenuAction : uint8_t { none, enhance, cancel, play, back };
 
@@ -47,10 +47,10 @@ enum class MenuAction : uint8_t { none, enhance, cancel, play, back };
 // `values`); a group's ALL ON, ALL OFF and DEFAULTS set each of its switches the same way and
 // the toggles follow. Returns what the game must do; `*pack` is the pack chosen.
 MenuAction apply_menu_event(const ui::MenuEvent& e, ui::Menu& menu, console::Cvars& cvars,
-                            Switches* values, int* pack);
+                            classic::Switches* values, int* pack);
 
 // Every toggle set from `values` (after a change from the console or a config).
-void sync_switches(ui::Menu& menu, const Switches& values);
+void sync_switches(ui::Menu& menu, const classic::Switches& values);
 
 // The enhancing page's PLAY enabled once the board is finished, CANCEL while it runs.
 void sync_enhancing(ui::Menu& menu, const BoardView& board);

@@ -42,7 +42,7 @@
 #include "brush/app/bsp_draw.hpp"
 #include "brush/app/bsp_weather.hpp"
 #include "brush/app/draw_data.hpp"
-#include "classicenhance/switches.hpp"
+#include "classic/enhance_switches.hpp"
 #include "gpu/device.hpp"
 #include "render/flame.hpp"
 #include "render/frame.hpp"
@@ -67,15 +67,14 @@ using WorldExtrasPtr = std::unique_ptr<WorldExtras, WorldExtrasDeleter>;
 // and must outlive the extras.
 WorldExtrasPtr create_extras(ge::gpu::Device& device, ge::gpu::PipelineSet& pipelines,
                              const wgpu::BindGroupLayout& frame, const ge::brush::app::Scene& scene,
-                             const ge::classicenhance::Switches& switches,
+                             const ge::classic::Switches& switches,
                              const ge::brush::app::WeatherCvars& weather,
                              const shooters_edge::look::Stops& stops, const ge::render::Sky& sky);
 // The same in parts, so a window can make one a frame (each parses its shaders: 10 to 20 ms):
 // `new_extras`, then every part from 0 to kExtrasParts - 1 in order (0 the water, 1 the lava and
 // slime, 2 the flames, the weather and the map's bodies laid out).
 inline constexpr int kExtrasParts = 3;
-WorldExtrasPtr new_extras(const ge::brush::app::Scene& scene,
-                          const ge::classicenhance::Switches& switches,
+WorldExtrasPtr new_extras(const ge::brush::app::Scene& scene, const ge::classic::Switches& switches,
                           const ge::brush::app::WeatherCvars& weather,
                           const shooters_edge::look::Stops& stops);
 void create_extras_part(ge::gpu::Device& device, ge::gpu::PipelineSet& pipelines,

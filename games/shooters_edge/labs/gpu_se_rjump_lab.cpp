@@ -29,8 +29,8 @@
 #include "brush/read.hpp"
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
+#include "classic/content/profile.hpp"
 #include "classic/q2_move.hpp"
-#include "classicenhance/profile.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "gpu/device.hpp"
@@ -370,7 +370,7 @@ void one_game(gl::Lab& lab, ge::gpu::Device* device, const std::string& game,
               uint32_t h) {
   const pf::GameProfile& profile = *pf::find_game(game);
   const cl::GameAdapter& adapter = cl::adapter_of(profile);
-  const ge::classicenhance::Profile& content = pf::content_of(profile);
+  const ge::classic::content::Profile& content = pf::content_of(profile);
   std::string err;
   cl::SearchPath files;
   const bool own = dir.empty();

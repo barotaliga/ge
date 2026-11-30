@@ -112,7 +112,7 @@ TEST(model_name_is_the_path_under_its_kinds_folder) {
 TEST(q2_models_keep_their_own_names_and_their_outside_skins_and_frames) {
   // Two models both called tris in their folders, their skins PCX pictures in the pack, and a
   // sprite whose frames are pictures too: each lands in its own place with its pictures.
-  const ce::Profile& q2 = *ce::find_profile("q2");
+  const ge::classic::content::Profile& q2 = *ge::classic::content::find_profile("q2");
   mo::Model m = mo::sample_model();
   const mo::Skin skin = m.skins[0];
   m.skins.clear();

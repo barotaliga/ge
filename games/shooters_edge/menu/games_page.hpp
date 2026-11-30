@@ -38,7 +38,7 @@ namespace shooters_edge::menu {
 
 // One game the page offers.
 struct GameRow {
-  std::string id = {};       // its content profile's id (classicenhance/profile.hpp)
+  std::string id = {};       // its content profile's id (classic/content/profile.hpp)
   std::string install = {};  // its install, as its fs_basedir_<id> names it
   std::string edition = {};  // that install's edition in the game's words ("Shareware"), "" unknown
   bool playing = false;      // the game loaded now: its name in colour

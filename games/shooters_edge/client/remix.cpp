@@ -15,7 +15,7 @@
 
 #include "brush/cells.hpp"
 #include "brush/read.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "progs/entity_text.hpp"
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/held.hpp"
@@ -30,7 +30,6 @@ namespace shooters_edge::client {
 
 namespace {
 
-namespace ce = ge::classicenhance;
 namespace pf = shooters_edge::profiles;
 
 // The value of `key` in a block ("" when it has none).
@@ -233,7 +232,7 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
 std::vector<KnownGame> known_games(const BaseGame& base, std::string_view played,
                                    const std::string& played_basedir) {
   std::vector<KnownGame> out;
-  for (const ce::Profile& p : ce::kProfiles) {
+  for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles) {
     KnownGame g;
     g.id = std::string(p.id);
     g.basedir = p.id == played ? played_basedir : base.dir(p.id);
@@ -259,7 +258,7 @@ RemixState remix_check(const RemixSettings& s, std::string_view played,
       other = &g;
     }
   }
-  const ce::Profile* mine = ce::find_profile(played);
+  const ge::classic::content::Profile* mine = ge::classic::content::find_profile(played);
   const std::string name = mine != nullptr ? std::string(mine->what) : std::string(played);
   if (!played_full) {
     st.why = "Classic remix needs the full game: " + name + " is loaded from its " +
@@ -280,7 +279,7 @@ RemixState remix_check(const RemixSettings& s, std::string_view played,
 }
 
 std::string_view items_game(const RemixSettings& s, std::string_view played) {
-  for (const ce::Profile& p : ce::kProfiles)
+  for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles)
     if (p.id == s.items) return p.id;
   return played;  // "" or an id no game has: the played game's own
 }
@@ -418,7 +417,7 @@ std::string worn_line(const RemixFiles& r) {
                                  : r.looks != nullptr ? r.looks->items
                                                       : std::string_view();
   const auto whose = [](std::string_view id) {
-    const ce::Profile* other = ce::find_profile(id);
+    const ge::classic::content::Profile* other = ge::classic::content::find_profile(id);
     return (other != nullptr ? std::string(other->what) : std::string(id)) + "'s";
   };
   std::string line = items.empty() ? "From the next map the weapons and armour are the game's own"
@@ -825,7 +824,7 @@ bool remix_entities(std::string_view text, std::string_view from, std::string_vi
 }
 
 std::string remix_line(const RemixReport& r, std::string_view to) {
-  const ce::Profile* p = ce::find_profile(to);
+  const ge::classic::content::Profile* p = ge::classic::content::find_profile(to);
   const std::string whose = p != nullptr ? std::string(p->what) : std::string(to);
   const int unmatched = r.dropped - r.pool_dropped;
   std::string line =
@@ -848,8 +847,8 @@ bool open_remix(RemixFiles& r, const RemixState& state, std::string_view played,
   r.balance = keep;
   r.played = std::string(played);
   if (!state.on) return true;
-  const ce::Profile* other = ce::find_profile(state.other);
-  const ce::Profile* mine = ce::find_profile(played);
+  const ge::classic::content::Profile* other = ge::classic::content::find_profile(state.other);
+  const ge::classic::content::Profile* mine = ge::classic::content::find_profile(played);
   if (other == nullptr || mine == nullptr) {
     error = "Classic remix does not know the game " + state.other + ".";
     return false;
@@ -865,7 +864,7 @@ bool open_remix(RemixFiles& r, const RemixState& state, std::string_view played,
   // The other game's mission packs first (`cr_expansions`), under its base game, so only what the
   // packs alone hold (their maps) comes from them; then the played game's over both.
   if (state.expansions)
-    for (const ce::MissionPack& p : other->packs) {
+    for (const ge::classic::content::MissionPack& p : other->packs) {
       const std::string dir = pack_folder(state.other_basedir, p.folder);
       if (!dir.empty() && !ge::vfs::add_game(&r.files.vfs, state.other_basedir, dir, &why,
                                              load_order_of(*other).layout)) {
@@ -877,7 +876,7 @@ bool open_remix(RemixFiles& r, const RemixState& state, std::string_view played,
   r.other_sources = r.files.vfs.sources.size() + base.vfs.sources.size();
   std::vector<ge::vfs::Source> sources = std::move(base.vfs.sources);
   for (ge::vfs::Source& src : own.vfs.sources) sources.push_back(std::move(src));
-  for (const ce::MissionPack& p : mine->packs)
+  for (const ge::classic::content::MissionPack& p : mine->packs)
     if (state.expansions && lower_ascii(game) == p.folder) r.pack = std::string(p.folder);
   for (ge::vfs::Source& src : sources) {  // the other's base, then the played game's over it
     const bool ok =
@@ -902,7 +901,7 @@ std::string open_remix_for(RemixFiles& r, const RemixSettings& s, const BaseGame
   std::string why;
   if (!open_remix(r, st, played, basedir, game, why)) return why;
   if (!st.on) return st.why;
-  const ce::Profile* other = ce::find_profile(st.other);
+  const ge::classic::content::Profile* other = ge::classic::content::find_profile(st.other);
   return "Classic remix is on: " + std::string(other != nullptr ? other->what : st.other) +
          "'s maps can be played too.";
 }
@@ -966,7 +965,7 @@ std::unique_ptr<LoadedMap> load_remixed_map(const SearchPath& files, const std::
   std::string why;
   std::unique_ptr<LoadedMap> m = load_named_map(remix->files, name, why);
   if (!m) return nullptr;  // the played game's own refusal stands
-  const ce::Profile* mine = ce::find_profile(remix->played);
+  const ge::classic::content::Profile* mine = ge::classic::content::find_profile(remix->played);
   const std::string whose = mine != nullptr ? std::string(mine->what) : remix->played;
   // Quake II's rules trace brushes: a map of the classic family is given them, its point
   // tree's cells made brushes (brush/cells.hpp).

@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classicenhance/switches.hpp"
+#include "classic/enhance_switches.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/client/demo_caption.hpp"
 #include "shooters_edge/client/video_cfg.hpp"
@@ -166,8 +166,8 @@ TEST(video_cfg_puts_back_the_newer_look_then_reads_the_players_file_then_the_com
   std::string look = "modern";
   con.cvars().bind({.name = "r_look", .fallback = "modern", .kind = ge::console::CvarKind::text},
                    &look);
-  ge::classicenhance::Switches ce;
-  ge::classicenhance::bind_switches(con.cvars(), &ce);
+  ge::classic::Switches ce;
+  ge::classic::bind_switches(con.cvars(), &ce);
   cl::VideoSettings video;
   cl::add_video_cvars(con, &video);
   CHECK(video.size == "1080p" && video.fps == 60 && video.text && video.hud);

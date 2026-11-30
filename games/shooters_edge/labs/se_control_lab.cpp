@@ -38,7 +38,7 @@
 #include "brush/map.hpp"
 #include "brush/read.hpp"
 #include "brush/survey.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "core/num.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
@@ -503,7 +503,7 @@ void run(gl::Lab& lab) {
   std::error_code ec;
   if (std::filesystem::is_directory(install + "/baseq2", ec)) {  // a Quake II install
     const pf::GameProfile& game = *pf::find_game("q2");
-    const ge::classicenhance::Profile& content = pf::content_of(game);
+    const ge::classic::content::Profile& content = pf::content_of(game);
     if (!cl::open_game_dir(install, std::string(content.base_dir), files, error, content)) {
       lab.fail("se-control: " + error,
                "Pass --basedir and --game naming a Quake II install. Skill: net.");

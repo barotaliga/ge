@@ -3,7 +3,7 @@
 // install it is (the content profile picks the base folder and the load order). The engine's search
 // path (engine/vfs/search.hpp) over Quake's folders under the base folder (the install
 // the game opens): the content profile's base folder first (`id1` for Quake,
-// classicenhance/profile.hpp), then the game folder
+// profile.hpp), then the game folder
 // `-game` names over it when that is another (a mod), so a mod's file of the same path wins and
 // everything else comes from the base. Each folder's files rank as the game's own client ranks
 // them (content/load_order.hpp): Quake's numbered packs in number order, then its zips
@@ -36,7 +36,7 @@
 #include <vector>
 
 #include "classic/content/map_groups.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "progs/localized.hpp"
 #include "vfs/search.hpp"
 
@@ -71,9 +71,9 @@ struct SearchPath {
 // fonts and pictures), and, when `game` names another, the mod folder `<basedir>/<game>` over
 // them. False with the reason and the next step when the game
 // folder is missing or an archive does not read.
-bool open_game_dir(const std::string& basedir, const std::string& game, SearchPath& out,
-                   std::string& error,
-                   const ge::classicenhance::Profile& content = ge::classicenhance::q1_profile());
+bool open_game_dir(
+    const std::string& basedir, const std::string& game, SearchPath& out, std::string& error,
+    const ge::classic::content::Profile& content = ge::classic::content::q1_profile());
 
 // Adds an archive held in memory (a pack or a zip: a test's, a lab's or a stand-in), searched
 // before the ones added earlier.
@@ -85,7 +85,7 @@ bool add_archive(SearchPath& path, const std::string& name, std::vector<uint8_t>
 // keeps its archives (place names, fonts) and its configs folder there, and the search path plays
 // it between the base folder and the game folder.
 std::filesystem::path client_folder(const std::filesystem::path& root,
-                                    const ge::classicenhance::Profile& content);
+                                    const ge::classic::content::Profile& content);
 
 // The file `name` ('/' separated) under the folder `dir` on disk, each part of it matched in any
 // letter case (`locs/DM2.LOC` for `locs/dm2.loc`): its path, or "" when there is none. The exact
@@ -99,18 +99,18 @@ std::span<const uint8_t> find_file(const SearchPath& path, std::string_view name
                                    std::vector<uint8_t>& store);
 
 // The game's palette (768 bytes) from its files, by the content row's palette file
-// (`gfx/palette.lmp`, or a PCX picture's palette: classicenhance/profile.hpp's `palette_of`),
+// (`gfx/palette.lmp`, or a PCX picture's palette: profile.hpp's `palette_of`),
 // viewing `store` or a pack. Empty when the files hold none.
 std::span<const uint8_t> game_palette(
     const SearchPath& path, std::vector<uint8_t>& store,
-    const ge::classicenhance::Profile& content = ge::classicenhance::q1_profile());
+    const ge::classic::content::Profile& content = ge::classic::content::q1_profile());
 
 // The map `map`'s coloured light: `maps/lits/<map>.lit`, else `<maps folder>/<map>.lit` beside
 // the map (`maps/dm6.lit`), else `lits/<map>.lit`, the folder players keep downloaded light files
 // in; viewing `store` or a pack, with its path in `found`. Empty when neither is there.
 std::span<const uint8_t> map_lit(
     const SearchPath& path, std::string_view map, std::vector<uint8_t>& store, std::string* found,
-    const ge::classicenhance::Profile& content = ge::classicenhance::q1_profile());
+    const ge::classic::content::Profile& content = ge::classic::content::q1_profile());
 
 // THE SKY BOX `name`'s six pictures, in the order rt, bk, lf, ft, up, dn (brush/app/sky_box.hpp):
 // each the first of `env/<name><suffix>`, `gfx/env/<name><suffix>`, `env/<name>_<suffix>` and
@@ -128,7 +128,7 @@ bool sky_box_files(const SearchPath& path, std::string_view name, SkyBoxFiles* o
 // loose or in an archive, by name, the row's start map first and the rest in order.
 std::vector<std::string> map_names(
     const SearchPath& path,
-    const ge::classicenhance::Profile& content = ge::classicenhance::q1_profile());
+    const ge::classic::content::Profile& content = ge::classic::content::q1_profile());
 
 // Every archive mounted (packs and zips), by its path, in mount order.
 std::vector<std::string> archive_paths(const SearchPath& path);
@@ -141,15 +141,11 @@ std::string search_path_text(const SearchPath& path, bool totals = false);
 // with its content zip `pak0.pk3` first when it has no `pak0.pak` (the zip standing in for it):
 // what classic-enhance keys its cache by (classicenhance/cached.hpp's `find_cache`).
 std::vector<std::span<const uint8_t>> content_packs(const SearchPath& path);
-// The same, then each mission pack's folder mounted over the base (classicenhance/profile.hpp's
+// The same, then each mission pack's folder mounted over the base (profile.hpp's
 // `find_pack`, Quake's and Quake II's) with its numbered packs in order: the key of the cache made
 // from the mission pack laid over the base game (`classicenhance run <the pack's folder>`).
 // Equal to `content_packs` with no mission pack mounted.
 std::vector<std::span<const uint8_t>> content_packs_with_mission(const SearchPath& path);
-// The enhanced cache the game reads (classicenhance/cached.hpp's `find_cache` under `root`, the
-// default root when empty): the mission pack's cache laid over the base game's when it was made,
-// else the base game's own, else an empty path.
-std::filesystem::path content_cache(const SearchPath& path, const std::filesystem::path& root = {});
 
 // The folder the player's own files go in: `path.own`, else the game folder.
 std::string own_folder(const SearchPath& path);

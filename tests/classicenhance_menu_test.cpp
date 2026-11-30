@@ -29,20 +29,20 @@ std::vector<MenuEvent> press(Menu& m, std::string_view id) {
 
 TEST(menu_has_a_page_for_every_group_and_a_toggle_for_every_switch) {
   const std::vector<std::string> packs = {"installed game"};
-  const ce::Switches values;
+  const ge::classic::Switches values;
   Menu m = ce::classic_menu(packs, values);
   for (const char* id : {"classic", "enhancing", "switches", "switches.effects",
                          "switches.liquids-and-sky", "switches.textures"}) {
     CHECK_MSG(m.page(id) != nullptr, std::string("no page ") + id);
   }
   size_t toggles = 0;
-  for (size_t g = 0; g < ce::kSwitchGroupCount; g++) {
+  for (size_t g = 0; g < ge::classic::kSwitchGroupCount; g++) {
     const Page* p = m.page(m.page("switches")->items[g].opens);
     CHECK(p != nullptr);
     if (p == nullptr) continue;
     for (const Item& it : p->items) toggles += it.kind == ItemKind::toggle;
   }
-  CHECK(toggles == ce::kSwitchCount);
+  CHECK(toggles == ge::classic::kSwitchCount);
   CHECK(!m.page("classic")->find("enhance")->disabled);
   // No pack found: nothing to enhance.
   Menu none = ce::classic_menu({}, values);
@@ -51,8 +51,8 @@ TEST(menu_has_a_page_for_every_group_and_a_toggle_for_every_switch) {
 
 TEST(toggles_set_their_cvars_and_follow_the_console) {
   ge::console::Cvars cvars;
-  ce::Switches values;
-  ce::bind_switches(cvars, &values);
+  ge::classic::Switches values;
+  ge::classic::bind_switches(cvars, &values);
   const std::vector<std::string> packs = {"a", "b"};
   Menu m = ce::classic_menu(packs, values);
   m.open("switches.effects");
@@ -74,8 +74,8 @@ TEST(toggles_set_their_cvars_and_follow_the_console) {
 
 TEST(enhance_cancel_and_play_are_actions_play_waits_for_ready) {
   ge::console::Cvars cvars;
-  ce::Switches values;
-  ce::bind_switches(cvars, &values);
+  ge::classic::Switches values;
+  ge::classic::bind_switches(cvars, &values);
   const std::vector<std::string> packs = {"a", "b"};
   Menu m = ce::classic_menu(packs, values);
   int pack = 0;
@@ -108,7 +108,7 @@ TEST(enhance_cancel_and_play_are_actions_play_waits_for_ready) {
 
 TEST(panel_stands_clear_of_the_column_and_draws) {
   const std::vector<std::string> packs = {"a"};
-  Menu m = ce::classic_menu(packs, ce::Switches{});
+  Menu m = ce::classic_menu(packs, ge::classic::Switches{});
   m.open("enhancing");
   MenuStyle st;
   st.footer = "STAMP";

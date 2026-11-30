@@ -7,12 +7,19 @@ description: "Use for plugins/classic in gameengine2: what only an imported clas
 
 `plugins/classic` (`ge::classic`) is the layer between the shooter kit and each classic game's
 module: everything a classic game needs that a shooter of our own would not. Dependencies run
-one way: `classic` uses `shooter`, `brush`, `morph`, `progs` and `classicenhance`; `shooter`
-never includes `classic`. Shooter's Edge links both; a new pure game links only `shooter`.
+one way: `classic` uses `shooter`, `brush`, `morph` and `progs`; `shooter` never includes
+`classic`, and `classicenhance` sits OVER `classic` (it reads the content row and the switches),
+so `classic` never includes `classicenhance`: a game links classic enhance only for the cache it
+bakes and reads (`classicenhance/cached.hpp`'s `content_cache`). Shooter's Edge links all three;
+a new pure game links only `shooter`.
 
 ## What lives here
 
-- `content/` (`ge::classic::content`): the search path, the load orders, the open calls.
+- `content/` (`ge::classic::content`): the search path, the load orders, the open calls, and
+  the content row (`profile.hpp`: each game's base folder, packs, asset kinds and named files).
+- `enhance_switches.hpp` (`ge::classic`): the classic-enhance switches (the catalog, the values,
+  the cvars), read by the look and whatever draws; classic enhance turns the bake ones into its
+  pipeline's options (`classicenhance/switches.hpp`'s `apply_bakes`).
 - `locs`, `item_tables`, `item_roles`, `predict_original`, `q2_view`, `q2_move`
   (`ge::classic`): the old
   games' formats, tables and views. A header names the kit types it reads by using-declarations

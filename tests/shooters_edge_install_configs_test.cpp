@@ -18,7 +18,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "console/console.hpp"
 #include "shooter/controls.hpp"
 #include "shooters_edge/client/controls.hpp"
@@ -37,7 +37,7 @@ void write(const fs::path& p, const std::string& text) {
   f << text;
 }
 
-const ge::classicenhance::Profile& first() { return ge::classicenhance::kProfiles[0]; }
+const ge::classic::content::Profile& first() { return ge::classic::content::kProfiles[0]; }
 const std::string kGame(first().multiplayer_dir);
 const std::string kClient = std::string("ezqu") + "ake";
 
@@ -85,7 +85,7 @@ TEST(an_install_s_configs_run_in_its_bundled_client_s_order) {
 }
 
 TEST(q2_s_install_runs_its_client_s_order) {
-  const ge::classicenhance::Profile& two = ge::classicenhance::kProfiles[1];
+  const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
   const std::string base(two.base_dir);
   const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_two";
   fs::remove_all(root);
@@ -115,7 +115,7 @@ TEST(q2_s_install_runs_its_client_s_order) {
 }
 
 TEST(a_game_change_runs_quake_ii_s_autoexecs_after_its_settings_when_fs_autoexec_is_on) {
-  const ge::classicenhance::Profile& two = ge::classicenhance::kProfiles[1];
+  const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
   const std::string base(two.base_dir);
   const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_change";
   fs::remove_all(root);
@@ -165,7 +165,7 @@ TEST(fs_default_on_the_command_line_keeps_default_cfg_from_the_start) {
 }
 
 TEST(q2_s_default_cfg_comes_from_its_pack_keeping_the_console_keys) {
-  const ge::classicenhance::Profile& two = ge::classicenhance::kProfiles[1];
+  const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
   const std::string base(two.base_dir);
   const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_pack";
   fs::remove_all(root);
@@ -193,7 +193,7 @@ TEST(q2_s_default_cfg_comes_from_its_pack_keeping_the_console_keys) {
 // the window's move keys, its number keys and its lookspring as they were; its other keys and its
 // mouse speed stand.
 TEST(q2_s_pack_defaults_keep_the_window_s_move_keys) {
-  const ge::classicenhance::Profile& two = ge::classicenhance::kProfiles[1];
+  const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
   const std::string base(two.base_dir);
   const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_moves";
   fs::remove_all(root);
@@ -334,7 +334,7 @@ TEST(a_mod_s_quake_rc_names_the_title_s_demos) {
 // A Quake II mission pack names its title's recordings in its own default.cfg's demo aliases,
 // the cinematics between them skipped.
 TEST(a_quake_ii_pack_s_default_cfg_names_the_title_s_demos) {
-  const ge::classicenhance::Profile& q2 = *ge::classicenhance::find_profile("q2");
+  const ge::classic::content::Profile& q2 = *ge::classic::content::find_profile("q2");
   const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_q2_demos";
   fs::remove_all(root);
   write_pack(root / std::string(q2.base_dir) / "pak0.pak", {{"default.cfg", "bind w +forward\n"}});
@@ -354,7 +354,7 @@ TEST(a_quake_ii_pack_s_default_cfg_names_the_title_s_demos) {
 // weapons on 1, SPACE on +moveup) never reach Quake, whose own defaults stand under the player's
 // one change, at the start and when the game changes to Quake II again.
 TEST(the_series_config_keeps_the_player_s_binds_never_a_game_s_defaults) {
-  const ge::classicenhance::Profile& two = ge::classicenhance::kProfiles[1];
+  const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
   const std::string base(two.base_dir);
   const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_binds";
   fs::remove_all(root);

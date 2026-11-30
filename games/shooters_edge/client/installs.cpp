@@ -79,7 +79,7 @@ bool take_setting(BaseGame& base, std::string_view name, const std::string& valu
 std::string basedir_setting(std::string_view id) { return "fs_basedir_" + std::string(id); }
 
 BaseGame::BaseGame() {
-  for (const ge::classicenhance::Profile& p : ge::classicenhance::kProfiles)
+  for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles)
     dirs[std::string(p.id)];
 }
 
@@ -114,7 +114,7 @@ BaseGame bind_base_game(ge::console::Cvars& cvars, BaseGame* out) {
   const BaseGame held = *out;                        // binding writes the fallbacks
   ge::console::CvarLayer shell(cvars, kLayerShell);  // every game's (cvar_layers.hpp)
   std::string ids = "\"\": Shooter's Edge's own game (the default)";
-  for (const ge::classicenhance::Profile& p : ge::classicenhance::kProfiles)
+  for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles)
     ids += "; " + std::string(p.id) + ": " + std::string(p.what);
   cvars.bind({.name = std::string(kBaseGame),
               .fallback = "",
@@ -124,7 +124,7 @@ BaseGame bind_base_game(ge::console::Cvars& cvars, BaseGame* out) {
               .kind = ge::console::CvarKind::text,
               .values = ids},
              &out->game);
-  for (const ge::classicenhance::Profile& p : ge::classicenhance::kProfiles)
+  for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles)
     cvars.bind(
         {.name = basedir_setting(p.id),
          .fallback = "",
@@ -168,12 +168,12 @@ std::string base_game_asked(const BaseGame& base, std::string* seen, std::string
   const std::string now = base.game + "\n" + base.dir(base.game);
   if (now == *seen) return "";
   *seen = now;
-  const ge::classicenhance::Profile* p = ge::classicenhance::find_profile(base.game);
+  const ge::classic::content::Profile* p = ge::classic::content::find_profile(base.game);
   if (base.game.empty()) {
     *why = "Shooter's Edge's own game opens at the next start.";
   } else if (p == nullptr) {
     *why = std::string(kBaseGame) + " " + base.game + " is no game here. The games are " +
-           ge::classicenhance::profile_ids() + ".";
+           ge::classic::content::profile_ids() + ".";
   } else if (base.dir(base.game).empty()) {
     *why = std::string(p->what) + " has no install set. Add it in SELECT GAME, or set " +
            basedir_setting(p->id) + " to its folder.";
@@ -205,7 +205,7 @@ BaseGame read_base_game(std::string_view config, const std::vector<std::string>&
   return base;
 }
 
-Edition edition_of(const std::string& basedir, const ge::classicenhance::Profile& content) {
+Edition edition_of(const std::string& basedir, const ge::classic::content::Profile& content) {
   // The places the base game's search path reads, asked by their directories alone: mounting
   // them read every pack whole, seconds at start-up for each install known.
   const fs::path root = basedir.empty() ? "." : basedir;
@@ -228,8 +228,8 @@ Edition edition_of(const std::string& basedir, const ge::classicenhance::Profile
   return full ? Edition::full : Edition::shareware;
 }
 
-std::string_view edition_words(Edition e, const ge::classicenhance::Profile& content) {
-  const bool q2 = content.id != ge::classicenhance::q1_profile().id;
+std::string_view edition_words(Edition e, const ge::classic::content::Profile& content) {
+  const bool q2 = content.id != ge::classic::content::q1_profile().id;
   switch (e) {
     case Edition::shareware:
       return q2 ? "Demo" : "Shareware";
@@ -241,22 +241,22 @@ std::string_view edition_words(Edition e, const ge::classicenhance::Profile& con
   return "";
 }
 
-std::string folder_over(const std::string& basedir, const ge::classicenhance::Profile& content,
+std::string folder_over(const std::string& basedir, const ge::classic::content::Profile& content,
                         std::string* pack) {
   const std::string asked = std::exchange(*pack, std::string());
-  return !asked.empty() && ge::classicenhance::find_pack(content, asked) != nullptr
+  return !asked.empty() && ge::classic::content::find_pack(content, asked) != nullptr
              ? asked
              : game_of(basedir, content);
 }
 
-std::vector<const ge::classicenhance::MissionPack*> packs_of(
-    const std::string& basedir, const ge::classicenhance::Profile& content) {
-  std::vector<const ge::classicenhance::MissionPack*> out;
+std::vector<const ge::classic::content::MissionPack*> packs_of(
+    const std::string& basedir, const ge::classic::content::Profile& content) {
+  std::vector<const ge::classic::content::MissionPack*> out;
   std::error_code ec;
-  for (const ge::classicenhance::MissionPack& m : content.packs) {
+  for (const ge::classic::content::MissionPack& m : content.packs) {
     const std::filesystem::path dir = std::filesystem::path(basedir) / std::string(m.folder);
-    if (std::filesystem::is_regular_file(dir / ge::classicenhance::pack_name(content, 0), ec) ||
-        std::filesystem::is_regular_file(dir / ge::classicenhance::zip_name(content, 0), ec))
+    if (std::filesystem::is_regular_file(dir / ge::classic::content::pack_name(content, 0), ec) ||
+        std::filesystem::is_regular_file(dir / ge::classic::content::zip_name(content, 0), ec))
       out.push_back(&m);
   }
   return out;
@@ -267,7 +267,7 @@ std::vector<shooters_edge::menu::GameRow> game_rows(const BaseGame& base, std::s
                                                     std::string_view remixed,
                                                     std::string_view playing_folder) {
   std::vector<shooters_edge::menu::GameRow> rows;
-  for (const ge::classicenhance::Profile& p : ge::classicenhance::kProfiles) {
+  for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles) {
     shooters_edge::menu::GameRow g;
     g.id = std::string(p.id);
     g.install = base.dir(p.id);
@@ -286,13 +286,13 @@ std::vector<shooters_edge::menu::GameRow> game_rows(const BaseGame& base, std::s
     g.remixed = !g.playing && remixed == p.id;
     const bool on = g.playing;
     const auto packs = there ? packs_of(basedir, p) : decltype(packs_of(basedir, p)){};
-    const auto pack_playing = [&](const ge::classicenhance::MissionPack* m) {
-      return on && ge::classicenhance::find_pack(p, playing_folder) == m;
+    const auto pack_playing = [&](const ge::classic::content::MissionPack* m) {
+      return on && ge::classic::content::find_pack(p, playing_folder) == m;
     };
     g.playing = on && std::none_of(packs.begin(), packs.end(), pack_playing);
     const std::string install = g.install;
     rows.push_back(std::move(g));
-    for (const ge::classicenhance::MissionPack* m : packs) {
+    for (const ge::classic::content::MissionPack* m : packs) {
       shooters_edge::menu::GameRow r;
       r.id = std::string(p.id);
       r.install = install;

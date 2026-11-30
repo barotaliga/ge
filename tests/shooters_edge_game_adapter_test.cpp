@@ -37,9 +37,9 @@
 #include "brush/wal.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "classic/content/profile.hpp"
 #include "classic/locs.hpp"
 #include "classicenhance/cache.hpp"
-#include "classicenhance/profile.hpp"
 #include "console/console.hpp"
 #include "lab/png.hpp"
 #include "morph/write.hpp"
@@ -73,7 +73,7 @@ void write(const fs::path& p, const std::vector<uint8_t>& b) {
 
 std::vector<uint8_t> program(const pg::Layout& form) { return pg::Assembler(form).bytes(); }
 
-std::string base_dir() { return std::string(ge::classicenhance::q1_profile().base_dir); }
+std::string base_dir() { return std::string(ge::classic::content::q1_profile().base_dir); }
 
 }  // namespace
 
@@ -750,7 +750,7 @@ TEST(a_mission_packs_own_console_and_quit_pictures_win_over_the_base_games) {
   };
   const fs::path root = fs::temp_directory_path() / "ge_se_q2_pack_pictures";
   fs::remove_all(root);
-  const ge::classicenhance::Profile& content = pf::content_of(*pf::find_game("q2"));
+  const ge::classic::content::Profile& content = pf::content_of(*pf::find_game("q2"));
   std::vector<uint8_t> base, pack;
   std::string error;
   CHECK(ge::vfs::write_pak({{"pics/conchars.pcx", pcx(128, 128)},

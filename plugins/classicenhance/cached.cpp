@@ -231,4 +231,17 @@ bool cached_sound(const fs::path& dir, std::string_view name, std::vector<uint8_
   return true;
 }
 
+std::filesystem::path content_cache(const classic::content::SearchPath& path,
+                                    const std::filesystem::path& root) {
+  const std::vector<std::span<const uint8_t>> base = classic::content::content_packs(path);
+  if (base.empty()) return {};
+  const std::vector<std::span<const uint8_t>> laid =
+      classic::content::content_packs_with_mission(path);
+  if (laid.size() > base.size()) {
+    const std::filesystem::path dir = find_cache(laid, root);
+    if (!dir.empty()) return dir;
+  }
+  return find_cache(base, root);
+}
+
 }  // namespace ge::classicenhance

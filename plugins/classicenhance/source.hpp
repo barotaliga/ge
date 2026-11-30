@@ -32,7 +32,7 @@
 // (`hipnotic/` next to `id1/`): the base game's packs first, then the mission pack's, read merged
 // like the full game's, and keyed by every pack's digest in that order (`Source::mission`). That
 // is the key a game reads with the mission pack mounted over the base
-// (classic/content/files.hpp's `content_cache`). A mission pack with no base game beside it is
+// (cached.hpp's `content_cache`). A mission pack with no base game beside it is
 // refused: its textures need the base game's palette.
 //
 // **A release by its files.** Whatever packs hold them, the packs' files read merged are matched
@@ -63,8 +63,8 @@
 #include <string_view>
 #include <vector>
 
+#include "classic/content/profile.hpp"
 #include "classicenhance/known_sets.hpp"
-#include "classicenhance/profile.hpp"
 
 namespace ge::classicenhance {
 
@@ -100,7 +100,7 @@ struct LaterPack {
 struct Source {
   // Quake the packs are (profile.hpp): found by the base folder an install keeps them
   // in, the path an archive stores the first pack under, or the files the pack holds.
-  const Profile* profile = &q1_profile();
+  const classic::content::Profile* profile = &classic::content::q1_profile();
   Route route = Route::pack_file;
   std::string path;                // the file the pack was read from (a zip or the pack itself)
   std::string zip_sha256;          // the zip's digest, when the route went through one
@@ -116,7 +116,7 @@ struct Source {
   std::string set_note;           // with no set: the nearest and what of it is missing or changed
   // A mission pack's folder was given: its packs follow the base game's in `later` (the base game
   // found beside its folder), so the cache is the pack laid over the base game.
-  const MissionPack* mission = nullptr;
+  const classic::content::MissionPack* mission = nullptr;
   // What the pipeline reads: the first pack alone, or every pack merged.
   const std::vector<uint8_t>& content() const { return merged.empty() ? pack : merged; }
 };

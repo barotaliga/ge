@@ -114,7 +114,7 @@ TEST(glyph_sheet_is_enhanced_a_cell_at_a_time) {
 }
 
 TEST(q2_pictures_are_its_pcx_files_with_no_wad) {
-  const ce::Profile& q2 = *ce::find_profile("q2");
+  const ge::classic::content::Profile& q2 = *ge::classic::content::find_profile("q2");
   ge::assets::IndexedImage pic;
   pic.width = 4, pic.height = 2;
   pic.indices = {1, 2, 255, 4, 5, 6, 7, 8};

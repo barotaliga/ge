@@ -51,9 +51,9 @@
 #include "brush/app/bsp_draw.hpp"
 #include "brush/app/bsp_weather.hpp"
 #include "brush/map.hpp"
+#include "classic/enhance_switches.hpp"
 #include "classic/q2_fx_switches.hpp"
 #include "classic/sky_typed.hpp"
-#include "classicenhance/switches.hpp"
 #include "console/console.hpp"
 #include "render/post.hpp"
 
@@ -121,7 +121,7 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // The classic-enhance switches: each enhancement the modern look draws over the pack, on or off;
   // with r_enhance 0 every one reads off (`apply_enhance`), the switches' cvars keeping the
   // player's.
-  ge::classicenhance::Switches ce;
+  ge::classic::Switches ce;
   // r_enhance: classic enhance as a whole, 0 the pack as it is whatever each classic-enhance switch
   // says.
   bool enhance = true;
