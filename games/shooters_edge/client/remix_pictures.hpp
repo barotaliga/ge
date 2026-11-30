@@ -18,7 +18,6 @@
 
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/q2/client/q2_bar.hpp"
 
 namespace shooters_edge::client {
 
@@ -27,10 +26,6 @@ namespace shooters_edge::client {
 // `remix.charset` name another game.
 ClassicPictures remixed_pictures(const SearchPath& files, const RemixFiles& remix, bool enhance,
                                  const GameAdapter& played);
-
-// Quake II's status bar read again from the packs now open (`pics`' cache), its words written in
-// `pics`' glyph sheet while that is another game's (`letters_swapped`), else in its own `conchars`.
-void bar_pictures(Q2Bar& bar, const ClassicPictures& pics);
 
 // `into`'s glyph sheet (a set at `density`) as `sheet` (from a set at `from`), scaled to the
 // density; false (and `into` kept) when the sheet is empty or its density does not divide it.

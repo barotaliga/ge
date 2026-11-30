@@ -21,6 +21,9 @@ namespace shooters_edge::client {
 
 namespace {
 
+// scr_draw2d 0: no 2D drawn (screen_2d.hpp; the defaults draw it).
+bool hidden_2d(const Q2Bar& bar) { return bar.shared_2d != nullptr && bar.shared_2d->draw2d == 0; }
+
 constexpr int kNetTroubleMoves = 128;  // moves unanswered before the `net` picture shows
 
 constexpr int kClear = 255;  // the pictures' see-through colour
@@ -149,7 +152,7 @@ struct Strings {
 // unanswered, the pack's `net` picture there, shown 768 ms of every 1024.
 bool draw_lag(ge::ui::DrawList& dl, Q2Bar& bar, float f, float alpha) {
   const Q2Screen* s = bar.screen;
-  if (s == nullptr || s->draw2d == 0 || bar.lag == nullptr || f <= 0) return false;
+  if (s == nullptr || hidden_2d(bar) || bar.lag == nullptr || f <= 0) return false;
   const int k = static_cast<int>(f);
   const int whole_w = bar.width / k, whole_h = bar.height / k;  // the smaller screen's, whole px
   const auto w = static_cast<float>(whole_w), h = static_cast<float>(whole_h);
@@ -227,7 +230,7 @@ void draw_q2_hit_marker(ge::ui::DrawList& dl, Q2Bar& bar, int64_t hits, int widt
   bar.hits_seen = hits;                            // (fewer: a new recording or a seek back)
   const float alpha =
       bar.fx != nullptr ? ge::classic::q2_hit_marker_alpha(*bar.fx, bar.now - bar.hit_at) : 0;
-  if (alpha <= 0 || (bar.screen != nullptr && bar.screen->draw2d == 0)) return;
+  if (alpha <= 0 || hidden_2d(bar)) return;
   const BarPicture* mark = picture(bar, hud::layout_picture_path("marker"));
   if (mark == nullptr) return;  // the pack has no marker picture: none drawn
   const auto u = static_cast<float>(q2_bar_scale(bar, width, height));
@@ -244,7 +247,7 @@ void draw_q2_hit_marker(ge::ui::DrawList& dl, Q2Bar& bar, int64_t hits, int widt
 
 void add_q2_turtle(Q2Bar& bar, uint8_t trouble, int width, int height) {
   const int turtle = bar.screen != nullptr ? bar.screen->turtle : 1;
-  if (turtle <= 0 || trouble == 0 || (bar.screen != nullptr && bar.screen->draw2d == 0)) return;
+  if (turtle <= 0 || trouble == 0 || hidden_2d(bar)) return;
   const int scale = q2_bar_scale(bar, width, height);
   int y = height / scale - 11 * 8;  // one word a line, eleven lines over the bottom
   // In the game's order. The words for packets lost each way and a move re-run come only with
@@ -273,14 +276,6 @@ bool draw_recorded_q2_bar(ge::ui::DrawList& dl, Q2Bar& bar, const DemoState& ds,
   return true;
 }
 
-int q2_bar_scale(int width, int height, int setting) {
-  if (setting > 0) return std::min(setting, 10);
-  // A window's short side: 2 from 720 lines (1280 across a tall one), 4 from 2160 (3840).
-  const bool wide = width >= height;
-  const int side = wide ? height : width;
-  return side >= (wide ? 2160 : 3840) ? 4 : side >= (wide ? 720 : 1280) ? 2 : 1;
-}
-
 void q2_bar_net(Q2Bar& bar, const ge::hud::NetHistory* lag, int unanswered, double now) {
   bar.lag = lag;
   bar.unanswered = unanswered;
@@ -288,7 +283,7 @@ void q2_bar_net(Q2Bar& bar, const ge::hud::NetHistory* lag, int unanswered, doub
 }
 
 int q2_bar_scale(const Q2Bar& bar, int width, int height) {
-  return q2_bar_scale(width, height, bar.screen != nullptr ? bar.screen->scale : 0);
+  return screen_scale(width, height, bar.screen != nullptr ? bar.screen->scale : 0);
 }
 
 namespace {
@@ -418,7 +413,7 @@ void run_q2_bar(Q2Bar& bar, const server::RulesWorld& world, int slot, int64_t f
   if (bar.item_names != world.item_names) bar.item_names = world.item_names;
   if (world.status_bar.empty() || slot < 0 || slot >= ge::shooter::kMaxClients) return;
   // scr_draw2d: 0 none of it; 1 no status bar; 3 no layouts (the scoreboard, the help computer).
-  const int draw2d = bar.screen != nullptr ? bar.screen->draw2d : 2;
+  const int draw2d = bar.shared_2d != nullptr ? bar.shared_2d->draw2d : 2;
   if (draw2d == 0) return;
   const int scale = q2_bar_scale(bar, width, height);
   Strings strings{world, {}};
@@ -459,7 +454,7 @@ void run_q2_bar(Q2Bar& bar, const server::RulesWorld& world, int slot, int64_t f
 }
 
 void add_q2_screen(Q2Bar& bar, int crosshair, std::string_view centre, int width, int height) {
-  if (bar.screen != nullptr && bar.screen->draw2d == 0) return;
+  if (hidden_2d(bar)) return;
   const int scale = q2_bar_scale(bar, width, height);
   const int w = width / scale, h = height / scale;
   if (crosshair >= 1 && crosshair <= 3) {
@@ -503,7 +498,7 @@ void draw_q2_crosshair(ge::ui::DrawList& dl, Q2Bar& bar, const ge::hud::Crosshai
       s, own != nullptr ? own->image : kNone, own != nullptr ? static_cast<float>(own->k) : 1,
       own != nullptr ? std::span<const uint8_t>(own->palette) : std::span<const uint8_t>(), &shown,
       health);
-  if (!shown || (bar.screen != nullptr && bar.screen->draw2d == 0)) return;
+  if (!shown || hidden_2d(bar)) return;
   const auto u = static_cast<float>(q2_bar_scale(bar, width, height));
   const ge::hud::Size z = ge::hud::measure(p, u);
   const float x = (static_cast<float>(width) - z.w) / 2 + static_cast<float>(s.offset[0]) * u;
@@ -529,14 +524,14 @@ const BarPicture* font_picture(Q2Bar& bar) {
   return picture(bar, "pics/conchars.pcx");
 }
 
-// viewsize under 100: the border round the smaller view (q2_view.hpp's `q2_view_rect`)
+// viewsize under 100: the border round the smaller view (screen_2d.hpp's `view_rect`)
 // tiled with pics/backtile, a tile its own size in the window's pixels from the top left.
 bool draw_tile_clear(ge::ui::DrawList& dl, Q2Bar& bar) {
   const int size = bar.screen != nullptr ? bar.screen->viewsize : 100;
   if (size >= 100 || bar.width <= 0 || bar.height <= 0) return false;
   const BarPicture* tile = picture(bar, "pics/backtile.pcx");
   if (tile == nullptr || tile->width() <= 0 || tile->height() <= 0) return false;
-  const Q2ViewRect r = q2_view_rect(bar.width, bar.height, size);
+  const ViewRect r = view_rect(bar.width, bar.height, size);
   const float tw = tile->width(), th = tile->height();
   const float sx = static_cast<float>(tile->image.width) / tw;
   const float sy = static_cast<float>(tile->image.height) / th;
@@ -571,7 +566,7 @@ bool draw_tile_clear(ge::ui::DrawList& dl, Q2Bar& bar) {
 
 // The graph along the bottom of the bar's screen (scr_timegraph, scr_debuggraph; screen_2d.hpp).
 bool draw_graph(ge::ui::DrawList& dl, Q2Bar& bar, float f, float alpha) {
-  return draw_screen_graph(dl, bar.graph, bar.screen, bar.now, bar.width, bar.height,
+  return draw_screen_graph(dl, bar.graph, bar.shared_2d, bar.now, bar.width, bar.height,
                            static_cast<int>(f), alpha);
 }
 

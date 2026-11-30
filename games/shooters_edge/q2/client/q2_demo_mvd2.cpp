@@ -16,7 +16,7 @@
 #include <vector>
 
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_convert.hpp"
+#include "shooters_edge/q2/client/q2_demo_convert.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 
 namespace shooters_edge::client {

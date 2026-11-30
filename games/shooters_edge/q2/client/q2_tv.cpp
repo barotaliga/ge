@@ -6,7 +6,9 @@
 // ge:test tests/shooters_edge_q2_tv_test.cpp
 #include "shooters_edge/q2/client/q2_tv.hpp"
 
+#include <memory>
 #include <string>
+#include <utility>
 
 namespace shooters_edge::client {
 
@@ -71,5 +73,41 @@ std::span<const uint8_t> q2_broadcast_fresh(Q2Broadcast& b) {
   b.taken = b.out.size();
   return fresh;
 }
+
+namespace {
+
+// The finished recording fed through the broadcast's writer: the same bytes a live one writes.
+void pack_q2(std::span<const uint8_t> recording, int keyframe_seconds, const ge::replay::Meta& meta,
+             const ge::replay::Meta& final_meta, std::vector<uint8_t>& out, DemoPackReport& rep) {
+  Q2Broadcast b;
+  q2_broadcast_begin(b, keyframe_seconds, recording.size(), meta);
+  for (const std::span<const uint8_t> block : q2_blocks(recording)) q2_broadcast_block(b, block);
+  q2_broadcast_end(b, final_meta);
+  out = std::move(b.out);
+  rep.records = b.report.blocks;
+  rep.walked = b.report.walked;
+  rep.kept = b.report.kept;
+  rep.blocks = b.report.chunks;
+  rep.keyframes = b.report.keyframes;
+}
+
+struct Q2Chunks final : ReplayChunks {
+  Q2Coder coder;
+  bool chunk(std::span<const uint8_t> bytes, bool keyframe, std::vector<uint8_t>& out,
+             std::string& error) override {
+    return unpack_q2_chunk(coder, bytes, keyframe, out, error);
+  }
+  void end(std::vector<uint8_t>& out) override { out.insert(out.end(), 4, 0xFF); }  // length -1
+};
+
+std::unique_ptr<ReplayChunks> q2_chunks() { return std::make_unique<Q2Chunks>(); }
+
+}  // namespace
+
+const ReplayFace kQ2Replay = {.format = "q2",
+                              .track = kQ2Track,
+                              .is = &is_q2_recording,
+                              .pack = &pack_q2,
+                              .unpacker = &q2_chunks};
 
 }  // namespace shooters_edge::client

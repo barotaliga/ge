@@ -32,6 +32,7 @@
 #include "assets/pcx.hpp"
 #include "brush/read.hpp"
 #include "classic/content/profile.hpp"
+#include "classic/q2_look.hpp"
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
@@ -48,7 +49,6 @@
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q2/client/q2_look.hpp"
 #include "shooters_edge/q2/server/q2_gibs.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_monster_kinds.hpp"
@@ -608,7 +608,7 @@ void run(gl::Lab& lab) {
       shots++;
       break;
     }
-    // THE SHELLS: the player as another sees him under each power (q2/client/q2_look.hpp).
+    // THE SHELLS: the player as another sees him under each power (plugins/classic/q2_look.hpp).
     float shell_eye[3];
     if (eye_for(me.origin, 72.0f, 16.0f, shell_eye)) {
       const ge::render::FrameView v = view_of(me, shell_eye, true);
@@ -618,17 +618,18 @@ void run(gl::Lab& lab) {
       };
       const Power powers[] = {
           {"none", 0, 0},
-          {"quad damage", cl::kSqQuad, 0},
-          {"invulnerability", cl::kSqInvulnerable, 0},
-          {"both", cl::kSqQuad | cl::kSqInvulnerable, 0},
-          {"a power shield's hit", cl::kSqColourShell, cl::kRfShellGreen},
-          {"god mode", cl::kSqColourShell, cl::kRfShellRed | cl::kRfShellGreen | cl::kRfShellBlue},
-          {"a power screen's hit", cl::kSqPowerScreen, 0}};
-      const auto plate = std::find(names.begin(), names.end(), cl::kSqPowerScreenModel);
+          {"quad damage", ge::classic::kSqQuad, 0},
+          {"invulnerability", ge::classic::kSqInvulnerable, 0},
+          {"both", ge::classic::kSqQuad | ge::classic::kSqInvulnerable, 0},
+          {"a power shield's hit", ge::classic::kSqColourShell, ge::classic::kRfShellGreen},
+          {"god mode", ge::classic::kSqColourShell,
+           ge::classic::kRfShellRed | ge::classic::kRfShellGreen | ge::classic::kRfShellBlue},
+          {"a power screen's hit", ge::classic::kSqPowerScreen, 0}};
+      const auto plate = std::find(names.begin(), names.end(), ge::classic::kSqPowerScreenModel);
       std::vector<ge::gpu::Image> tiles;
       std::string words;
       for (const Power& pw : powers) {
-        const cl::Q2Look lk = cl::q2_look(pw.effects, pw.render);
+        const ge::classic::Q2Look lk = ge::classic::q2_look(pw.effects, pw.render);
         me.shell = lk.shell;
         for (int c = 0; c < 3; c++) me.shell_rgb[c] = lk.shell_rgb[c];
         push_me();

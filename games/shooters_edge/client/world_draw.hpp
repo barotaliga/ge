@@ -41,7 +41,7 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/room_ear.hpp"
-#include "shooters_edge/q2/client/q2_session.hpp"
+#include "shooters_edge/client/view_behind.hpp"
 
 namespace ge::audio {
 class Synth;
@@ -99,7 +99,7 @@ void resize_world(ge::gpu::Device& device, WorldDraw& w, uint32_t width, uint32_
 const WorldModels& world_models(const WorldDraw& w);
 // Where the map's own brush models (doors, platforms) stood at the last frame drawn (engine m).
 std::span<const ge::brush::app::Mover> world_movers(const WorldDraw& w);
-// The same as cam_chase's camera stops at them (q2_session.hpp's `BehindMover`): each one
+// The same as cam_chase's camera stops at them (view_behind.hpp's `BehindMover`): each one
 // shown with its model among `models` and its offset in map units, written into `scratch`; empty
 // with no world or no models.
 std::span<const BehindMover> behind_movers(const WorldDraw* w,

@@ -28,13 +28,15 @@
 
 #include "console/console.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/rules_view.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
 
 namespace shooters_edge::client {
 
-// The 2D switch and the graph (scr_draw2d, scr_timegraph...) are every game's: Screen2D, registered
-// in the classic layer, which a game change keeps.
-struct Q2Screen : Screen2D {
+// Quake II's own 2D settings. cl_adjustfov and cl_kickangles bind the shared RulesView (present.cpp
+// draws the rules' view by them); the 2D switch and the graph (scr_draw2d, scr_timegraph...) are
+// every game's: Screen2D, registered in the classic layer, which a game change keeps.
+struct Q2Screen {
   int scale = 0;        // scr_scale: 0 by the window's size (q2_bar_scale), else 1..10
   double alpha = 1;     // scr_alpha: every element's opacity but the crosshair's
   int lag_draw = 0;     // scr_lag_draw: 0 off, 1 the lag graph, 2 on a dark box
@@ -57,17 +59,8 @@ struct Q2Screen : Screen2D {
   bool gamma_pics = false;
   int lag_x = -1, lag_y = -1;  // scr_lag_x, scr_lag_y: its corner; negative from the far edge
   double lag_min = 0, lag_max = 200;  // scr_lag_min, scr_lag_max: its bottom and top, ms
-  int adjust_fov = 1;                 // cl_adjustfov: 1 the 4:3 view's height kept, 0 its width
   std::string uf;                     // uf: the user info flags (4 own fov, 32 recorded fov)
-  bool kick_angles = true;            // cl_kickangles: the server's kick on the view
 };
-
-// viewsize's rectangle of a `width` x `height` screen: `percent` of each, centred (100 and over:
-// all of it). The world is drawn in it and the border tiled round it.
-struct Q2ViewRect {
-  int x = 0, y = 0, w = 0, h = 0;
-};
-Q2ViewRect q2_view_rect(int width, int height, int percent);
 
 // The player's own field of view, degrees: `fov` under 1 (0, the rig's own) is 90, over 160 is
 // 160. The rules are told this, never the 0, which they would hold to one degree.
@@ -76,15 +69,13 @@ double q2_own_fov(double own);
 // The field of view shown, degrees: the server's `sent` (0: none sent, the player's own,
 // q2_own_fov); in a `recording` the player's own in place of one of 90 or more, as `uf_flags` asks.
 double q2_shown_fov(double sent, double own, bool recording, int uf_flags);
-// The vertical angle (rad) of an angle across of `fov_deg`: at 4:3 (`adjust`) or at `aspect`.
-double q2_fov_y(double fov_deg, bool adjust, double aspect);
 // The window's field of view (rad, vertical) for the recording or joined game `ds` on a `width` x
 // `height` window: Quake II's by the rules above (`recording` false: a joined server's own); any
 // other game's the camera's default.
-double q2_demo_fov_y(const DemoState& ds, double own, bool recording, const Q2Screen& s, int width,
-                     int height);
+double q2_demo_fov_y(const DemoState& ds, double own, bool recording, const Q2Screen& s,
+                     const RulesView& view, int width, int height);
 
-// Quake II's view and 2D cvars, bound to `s`, in its layer.
-void add_q2_screen_cvars(ge::console::Cvars& v, Q2Screen& s);
+// Quake II's view and 2D cvars, bound to `s` and the shared `view`, in its layer.
+void add_q2_screen_cvars(ge::console::Cvars& v, Q2Screen& s, RulesView& view);
 
 }  // namespace shooters_edge::client

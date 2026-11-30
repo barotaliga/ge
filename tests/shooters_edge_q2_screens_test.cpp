@@ -245,9 +245,9 @@ TEST(f1_shows_the_last_layout_in_a_recording_and_past_scr_draw2d_3) {
   bar.f1 = 2;
   cl::run_q2_bar(bar, g->r->world, 0, g->s().frame_number, 640, 480);
   CHECK(bar.ops.size() > bare);
-  cl::Q2Screen screen;
+  cl::Screen2D screen;
   screen.draw2d = 3;
-  bar.screen = &screen;
+  bar.shared_2d = &screen;
   CHECK(g->r.client_command(0, "score") == sv::CommandResult::mod);  // up
   bar.f1 = 0;
   cl::run_q2_bar(bar, g->r->world, 0, g->s().frame_number, 640, 480);

@@ -1,0 +1,1007 @@
+// Quake II's own settings (q2_cvars.hpp).
+//
+// ge:summary Quake II's own settings: its layer of the window's cvars, names, spellings, switches
+// ge:keywords q2 game-cvars add_q2 add_q2_fx_cvars cl_disable_particles cl_dlight_hacks
+// ge:skill console shooter
+// ge:test tests/shooters_edge_cvar_layers_test.cpp
+#include "shooters_edge/q2/client/q2_cvars.hpp"
+
+#include <algorithm>
+#include <cstdlib>
+#include <string>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "classic/content/profile.hpp"
+#include "core/num_text.hpp"
+#include "shooters_edge/client/picture_files.hpp"
+#include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/q2/client/q2_game_screen.hpp"
+#include "shooters_edge/q2/client/q2_session.hpp"
+#include "shooters_edge/q2/client/q2_view.hpp"
+#include "shooters_edge/sound/ambience.hpp"
+
+namespace shooters_edge::client {
+
+namespace con = ge::console;
+
+namespace {
+
+// Quake II's effect switches (classic/q2_fx_switches.hpp) on `v`, bound to `x`.
+void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
+  v.bind({.name = "cl_disable_particles",
+          .fallback = "0",
+          .flags = con::kArchive,
+          .help = "Which specks are left out, as a sum.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 63,
+          .values = "0: none (the default); add 1 a grenade's explosion, 2 a grenade's trail, 4 a "
+                    "rocket's explosion, 8 a rocket's trail, 16 blood, 32 a blaster bolt's trail"},
+         &x.no_particles);
+  v.bind({.name = "cl_disable_explosions",
+          .fallback = "0",
+          .flags = con::kArchive,
+          .help = "Which explosions' balls of fire are left out, as a sum (their light stays).",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 3,
+          .values = "0: none (the default); add 1 a grenade's, 2 a rocket's"},
+         &x.no_explosions);
+  v.bind({.name = "cl_dlight_hacks",
+          .fallback = "0",
+          .flags = con::kArchive,
+          .help = "Changes to the lights the shots and explosions give, as a sum.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 7,
+          .values = "0: none (the default); add 2 for explosions lighting half as far, 4 for no "
+                    "light from a machine gun's or a chain gun's flash",
+          .related = "cl_muzzlelight_time gl_dlight_falloff"},
+         &x.light_hacks);
+  v.bind({.name = "cl_muzzlelight_time",
+          .fallback = "16",
+          .flags = con::kArchive,
+          .help = "How long a gun's flash lights the room, in milliseconds.",
+          .min = 0,
+          .max = 1000,
+          .values = "16: the default; 0: no light; 1..1000: that long, the light fading over it",
+          .related = "cl_muzzleflashes cl_dlight_hacks"},
+         &x.muzzle_light_ms);
+  v.bind({.name = "cl_muzzleflashes",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Whether fire shows at the guns of other players and monsters as they shoot.",
+          .kind = con::CvarKind::boolean,
+          .values = "1: it shows (the default); 0: only their light",
+          .related = "cl_muzzlelight_time"},
+         &x.muzzle_models);
+  v.bind({.name = "cl_footsteps",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Whether you hear the players' footsteps.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 2,
+          .values = "1: you do (the default); 0: none; 2: the same as 1, the game's own four "
+                    "steps",
+          .related = "g_footsteps"},
+         &x.footsteps);
+  v.bind({.name = "s_ambient",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Which of the sounds that go round and round as things move are heard.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 3,
+          .values = "1: all of them (the default); 0: none; 2: only those of a thing you can "
+                    "see; 3: only your own",
+          .related = "al_merge_looping"},
+         &x.ambient);
+  v.bind({.name = "al_merge_looping",
+          .fallback = "1",
+          .help = "Whether many things making the same looping sound are heard as one sound, so "
+                  "they are not louder together than the game meant.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 2,
+          .values = "1: merged, except with headphone sound (the default); 0: each heard on its "
+                    "own; 2: always merged",
+          .related = "s_ambient"},
+         &x.merge_looping);
+  v.bind({.name = "cl_railtrail_type",
+          .fallback = "0",
+          .flags = con::kArchive,
+          .help = "How a railgun's shot is drawn.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 2,
+          .values = "0: the game's own trail of specks (the default); 1: a beam; 2: a beam with a "
+                    "line spiralling round it"},
+         &x.rail_type);
+  v.bind({.name = "cl_railtrail_time",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Seconds a railgun's beam takes to fade.",
+          .kind = con::CvarKind::number,
+          .min = 0,
+          .max = 10,
+          .values = "0..10: seconds (1 the default)"},
+         &x.rail_time);
+  v.bind({.name = "cl_railcore_color",
+          .fallback = "red",
+          .flags = con::kArchive,
+          .help = "The colour of a railgun's beam.",
+          .kind = con::CvarKind::text,
+          .values = "a colour's name (red the default; black, green, yellow, blue, cyan, "
+                    "magenta, white) or #rgb or #rrggbb"},
+         &x.core_colour);
+  v.bind({.name = "cl_railcore_width",
+          .fallback = "2",
+          .flags = con::kArchive,
+          .help = "How wide a railgun's beam is.",
+          .kind = con::CvarKind::number,
+          .min = 0,
+          .max = 64,
+          .values = "0..64: the game's units (2 the default)"},
+         &x.core_width);
+  v.bind({.name = "cl_railspiral_color",
+          .fallback = "blue",
+          .flags = con::kArchive,
+          .help = "The colour of the line spiralling round a railgun's beam.",
+          .kind = con::CvarKind::text,
+          .values = "a colour's name (blue the default; black, red, green, yellow, cyan, "
+                    "magenta, white) or #rgb or #rrggbb"},
+         &x.spiral_colour);
+  v.bind({.name = "cl_railspiral_radius",
+          .fallback = "3",
+          .flags = con::kArchive,
+          .help = "How far the spiralling line keeps from a railgun's beam.",
+          .kind = con::CvarKind::number,
+          .min = 0,
+          .max = 64,
+          .values = "0..64: the game's units (3 the default)"},
+         &x.spiral_radius);
+  v.bind({.name = "cl_hit_markers",
+          .fallback = "2",
+          .flags = con::kArchive,
+          .help = "What shows when your shot hurts someone, on servers that tell.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 2,
+          .values = "2: a red mark at the centre and a sound (the default); 1: the mark alone; "
+                    "0: nothing",
+          .related = "scr_hit_marker_time"},
+         &x.hit_markers);
+  v.bind({.name = "scr_hit_marker_time",
+          .fallback = "500",
+          .flags = con::kArchive,
+          .help = "Milliseconds the hit mark takes to fade.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 10000,
+          .values = "500: the default; 0: no mark; 1..10000: that many milliseconds",
+          .related = "cl_hit_markers"},
+         &x.hit_marker_ms);
+  // The picture's switches: none saved in the config, as the game keeps them.
+  v.bind({.name = "gl_partscale",
+          .fallback = "2",
+          .help = "How big the specks are; the far ones are drawn larger, so they still show.",
+          .kind = con::CvarKind::number,
+          .min = 0,
+          .max = 100,
+          .values = "2: the default; a number: that size, twice the default at 4",
+          .related = "gl_partshape gl_partstyle"},
+         &x.part_scale);
+  v.bind({.name = "gl_partstyle",
+          .fallback = "0",
+          .help = "How the specks lie over what is behind them.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: laid over it (the default); 1: added to it, so they glow",
+          .related = "gl_partscale gl_partshape"},
+         &x.additive_parts);
+  v.bind({.name = "gl_partshape",
+          .fallback = "0",
+          .help = "The specks' shape.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 2,
+          .values = "0: a soft round dot (the default); 1: a hard square; 2: a sharp round dot",
+          .related = "gl_partscale gl_partstyle"},
+         &x.part_shape);
+  v.bind({.name = "gl_beamstyle",
+          .fallback = "0",
+          .help = "How the lasers and the railgun's beam are drawn.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: a soft glowing strip (the default); 1: a plain solid tube",
+          .related = "r_beams"},
+         &x.round_beams);
+  v.bind({.name = "gl_drawsky",
+          .fallback = "1",
+          .help = "Whether the sky is drawn.",
+          .kind = con::CvarKind::boolean,
+          .values = "1: the sky (the default); 0: solid black",
+          .related = "r_skyname"},
+         &x.draw_sky);
+  v.bind({.name = "gl_bilerp_skies",
+          .fallback = "1",
+          .help = "Whether the sky is smoothed.",
+          .kind = con::CvarKind::boolean,
+          .values = "1: smoothed (the default); 0: sharp pixels"},
+         &x.smooth_sky);
+  v.bind({.name = "gl_saturation",
+          .fallback = "1",
+          .help = "How much colour the walls and floors keep.",
+          .kind = con::CvarKind::number,
+          .min = 0,
+          .max = 1,
+          .values = "1: as painted (the default); 0..1: that share of it; 0: grey",
+          .related = "gl_coloredlightmaps"},
+         &x.saturation);
+  v.bind({.name = "gl_invert",
+          .fallback = "0",
+          .help = "Whether the walls and floors are drawn as a negative.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: as painted (the default); 1: their colours inverted",
+          .related = "gl_saturation"},
+         &x.invert);
+  v.bind({.name = "gl_waterwarp",
+          .fallback = "0",
+          .help = "Whether the view ripples while you are under water, slime or lava.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: still (the default); 1: it ripples",
+          .related = "r_waterwarp"},
+         &x.water_warp);
+  v.bind({.name = "gl_fog",
+          .fallback = "1",
+          .help = "Whether fog is drawn.",
+          .kind = con::CvarKind::boolean,
+          .values = "1: the fog the map or the fog command sets (the default); 0: none at all",
+          .related = "r_fog"},
+         &x.fog);
+  // The light on the walls and the models.
+  for (const auto& [name, help, field] :
+       {std::tuple{"gl_modulate_world", "How bright the walls' light is, times r_modulate.",
+                   &x.modulate_world},
+        std::tuple{"gl_modulate_entities",
+                   "How bright the light on the players, monsters and items is, times r_modulate.",
+                   &x.modulate_entities}})
+    v.bind({.name = name,
+            .fallback = "1",
+            .help = help,
+            .kind = con::CvarKind::number,
+            .min = 0,
+            .max = 1000000,
+            .values = "1: the default; a number: that many times as bright"},
+           field);
+  v.bind({.name = "gl_doublelight_entities",
+          .fallback = "1",
+          .help = "Whether the players, monsters and items take r_modulate's light twice.",
+          .kind = con::CvarKind::boolean,
+          .values = "1: twice, as the game always drew them (the default); 0: once"},
+         &x.double_light);
+  v.bind({.name = "gl_dotshading",
+          .fallback = "1",
+          .help = "Whether the players, monsters and items are shaded brighter on one side.",
+          .kind = con::CvarKind::boolean,
+          .values = "1: shaded (the default); 0: lit evenly all round",
+          .related = "gl_shadows"},
+         &x.dot_shading);
+  v.bind({.name = "gl_coloredlightmaps",
+          .fallback = "1",
+          .help = "How much colour the walls' light keeps.",
+          .kind = con::CvarKind::number,
+          .min = 0,
+          .max = 1,
+          .values = "1: its colours (the default); 0..1: that share; 0: white light",
+          .related = "gl_saturation"},
+         &x.lightmap_saturation);
+  v.bind({.name = "cl_lerp_lightstyles",
+          .fallback = "0",
+          .help = "Whether flickering and pulsing lights change smoothly.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: in steps, ten a second (the default); 1: smoothly"},
+         &x.lerp_styles);
+  v.bind({.name = "cl_rollhack",
+          .fallback = "1",
+          .help = "Which way the other players lean as they run sideways.",
+          .kind = con::CvarKind::boolean,
+          .values = "1: away from the way they move, as the game always drew it (the default); "
+                    "0: into it",
+          .related = "run_roll"},
+         &x.roll_hack);
+  v.bind({.name = "gl_dlight_falloff",
+          .fallback = "1",
+          .help = "Whether the edge of a flash's or a rocket's light on the walls is soft.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 1,
+          .values = "1: it fades out (the default); 0: a hard edge",
+          .related = "r_dynamic"},
+         &x.dlight_falloff);
+  v.bind({.name = "cl_smooth_explosions",
+          .fallback = "1",
+          .help = "Whether explosions fade smoothly, or move on frame by frame, ten a second.",
+          .kind = con::CvarKind::boolean,
+          .values = "1: smoothly (the default); 0: frame by frame",
+          .related = "r_explosions"},
+         &x.smooth_explosions);
+}
+
+// QUAKE II (porting/shooters-edge/cvar-meanings.md):
+// - `crosshair` is its own: 0 none, 1 to 3 its own pictures (ch1, ch2, ch3), never the engine's
+//   marks, so a Quake II player's config keeps its crosshair;
+// - `scr_centertime` is the same setting, 2.5 seconds by default where Quake's is 2, and
+//   `cl_timeout` 120 where Quake's is 60;
+// - its own spellings of settings we have under Quake's names, the same thing in each:
+//   `vid_gamma` (`gamma`: higher darker in both), `s_volume` (`volume`), `con_alpha`
+//   (`con_bgalpha`), `gl_dynamic` (`r_dynamic`), `gl_lightmap` (`r_lightmap`),
+//   `cl_vwep` (`r_drawvweps`: the weapon a figure carries, 1 in both), and its crosshair's `ch_x`,
+//   `ch_y` (`crosshair_x`, `crosshair_y`), `ch_scale` (`crosshair_size`) and `ch_alpha`
+//   (`crosshair_alpha`); its own `ch_red`, `ch_green`, `ch_blue` and `ch_health` colour it;
+//   `netgraph` (`scr_netgraph`) and `ogg_volume` (`bgmvolume`); its
+//   `ogg_enable` is the music's switch (`cd on|off`); `ogg` its spelling of `music`;
+// - the move keys' speeds are the same settings, 200 walking by default where Quake's
+//   are 400 (Quake II has no back speed of its own: `cl_backspeed` keeps the forward's 200);
+// - its player's user info: `hand`, `gender` and `gender_auto`; its own `m_accel` (per frame);
+//   `cl_nolerp` (our `cl_lerp` the other way round) and `cl_predict_crouch` (the eye's height
+//   predicted with the moves; Quake never ducks);
+// - its weapon's place and lens: `cl_gun_x/y/z` and `cl_gunfov`, its spellings of ours
+//   (`r_viewmodel_fov` 90 by default while it is loaded); its own `cl_gun`, the weapon drawn and
+//   its side (`hand` 1 or `cl_gun` 3 draw it mirrored on the left);
+// - its own `cl_maxfps`, the moves a second (ours, the frame cap, set aside while it is loaded),
+//   and `r_maxfps`, the frame cap, kept with its own settings;
+// - the maps' light: `intensity` and `gl_brightness` (Quake's stay 2 and 0; `r_modulate`, the
+//   lightmaps' scale, is every game's: the classic look's);
+// - `r_anisotropy` the classic look's, 1 (none) by default where Quake's is 0 (the renderer's
+//   own); `gl_swapinterval` its spelling of `vid_vsync`, `demo` its spelling of `playdemo`,
+//   `maxclients` of `sv_maxclients`;
+// - its chat: its own `cl_chat_sound` (one sound by number or name) and `con_auto_chat` (2 says a
+//   typed line to the team, where our `con_chat` 2 tells a command by its first word);
+// - its view and 2D (q2_view.hpp): `scr_scale`, `scr_alpha`, the lag graph's
+//   `scr_lag_*`, `cl_adjustfov`, `uf`, `cl_kickangles`; and `s_underwater` the same setting as
+//   Quake's (room_ear.hpp), on by default where Quake's is off;
+// - its browsers: `ui_sortdemos` (`menu_demo_sort`, by name by default where ours lists the newest
+//   first) and `ui_colorservers` (`sb_colorservers`); its own `ui_sortservers` (one column either
+//   way, in place of `sb_sortservers`) and `ui_pingrate` (from `rate`, in place of
+//   `sb_infospersec`); `ui_scale`, the menus' size; `al_device` its spelling of `s_device`;
+// - its words for the menu's pages (`menu_savegame`, `menu_loadgame`, `menu_startserver`...: its
+//   default F2, F3 and F5 keys run them), spellings of ours.
+void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
+  con::Cvars& v = c.cvars();
+  // Its whole set of configs run again on a game change (client/install_configs.cpp's
+  // run_game_settings), autoexec.cfg after config.cfg.
+  // Joining an IPv6 server (net/qw_remote.cpp's `own_v6`), the socket on `net_ip6`'s address.
+  v.add({.name = "net_ipv6",
+         .fallback = "1",
+         .help = "Whether the client may join a server by an IPv6 address.",
+         .kind = con::CvarKind::integer,
+         .min = 0,
+         .max = 2,
+         .values = "0: IPv4 only; 1: IPv6 too (the default); 2: the same"});
+  v.add({.name = "net_ip6",
+         .fallback = "",
+         .help = "The IPv6 address on this computer the client sends from when it joins by IPv6.",
+         .kind = con::CvarKind::text,
+         .values = "\"\": any of them (the default); ADDRESS: that one",
+         .related = "net_ip net_port"});
+  v.add({.name = "fs_autoexec",
+         .fallback = "1",
+         .help = "Whether autoexec.cfg runs again after config.cfg when another game is loaded.",
+         .kind = con::CvarKind::boolean,
+         .values = "0: config.cfg alone; 1: autoexec.cfg and postexec.cfg after it (the default)"});
+  // Its `m_accel` adds the frame's counts times the setting (held within 0..1), no time in it.
+  if (b.mouse != nullptr) b.mouse->per_frame = true;
+  if (b.crosshair != nullptr) {
+    b.crosshair->pictures = true;
+    v.bind({.name = "crosshair",
+            .fallback = "1",
+            .flags = con::kArchive,
+            .help = "The crosshair: one of the game's own pictures.",
+            .kind = con::CvarKind::integer,
+            .min = 0,
+            .max = 3,
+            .values = "0: none; 1, 2, 3: the game's crosshair pictures (1 the default)",
+            .overlap = con::Overlap::own},
+           &b.crosshair->mark);
+  }
+  // The maps' light, as its own renderer works it out: a wall shows its painted colour times its
+  // light / 255 plus gl_brightness, times r_modulate (the classic look's), times intensity (2: a
+  // light of 128 shows the colour as painted).
+  if (b.light_intensity != nullptr)
+    v.bind({.name = "intensity",
+            .fallback = "2",
+            .flags = con::kArchive,
+            .help = "How bright the walls are lit: their light times this.",
+            .min = 1,
+            .max = 5,
+            .values = "1..5: 2 the default, as the maps were lit; 3 a third brighter again",
+            .related = "gl_brightness r_modulate"},
+           b.light_intensity);
+  if (b.light_lift != nullptr)
+    v.bind({.name = "gl_brightness",
+            .fallback = "0",
+            .flags = con::kArchive,
+            .help = "Light added to every wall, so the darkest corners show.",
+            .min = -1,
+            .max = 1,
+            .values = "-1..1: 0 the default; 0.1 to 0.3 lifts the dark corners",
+            .related = "intensity gamma"},
+           b.light_lift);
+  v.add({.name = "r_anisotropy",  // the classic look's (classic/app/look.cpp): none by default
+         .fallback = "1",
+         .flags = con::kArchive,
+         .help = "How sharp the textures stay on surfaces seen at a slant, when they are smoothed.",
+         .min = 0,
+         .max = 16,
+         .values = "1: off (the default); 2..16: that many samples, sharper; 0: the renderer's own",
+         .overlap = con::Overlap::same,
+         .related = "r_texturemode r_picmip"});
+  v.add({.name = "v_damagecshift_frac",  // the classic look's: a frame here, flat in Quake
+         .fallback = "0.2",
+         .flags = con::kArchive,
+         .help = "How deep a hit's flash reaches in from the screen's edges, so the middle stays "
+                 "clear.",
+         .kind = con::CvarKind::number,
+         .min = 0,
+         .max = 0.5,
+         .values = "0.2: a frame a fifth of the screen's shorter side deep (the default); "
+                   "0..0.5: that share, fading inward; 0: over the whole view",
+         .overlap = con::Overlap::same});
+  if (v.find("vid_vsync") != nullptr)  // the window's (platform/pacing.cpp)
+    v.add_synonym("gl_swapinterval", "vid_vsync");
+  if (c.has_command("playdemo")) c.add_command_synonym("demo", "playdemo");  // its demo's name
+  if (v.find("sv_maxclients") != nullptr)  // the player count of the next game, its spelling
+    v.add_synonym("maxclients", "sv_maxclients");
+  v.add_synonym("cheats", "sv_cheats");  // its spelling: the cheats its own server allows
+  v.add({.name = "rate",  // the bytes a second its servers may send: more than Quake's
+         .fallback = "15000",
+         .flags = con::kArchive | con::kUserInfo,
+         .help = "How many bytes a second a joined server may send you.",
+         .kind = con::CvarKind::integer,
+         .min = 500,
+         .max = 1000000,
+         .values = "500..1000000: that many bytes a second, held to the server's own bounds "
+                   "(15000 the default)",
+         .overlap = con::Overlap::same,
+         .related = "cl_c2spps"});
+  v.add({.name = "cl_timeout",  // Quake II's servers are waited for longer
+         .fallback = "120",
+         .flags = con::kArchive,
+         .help = "How long a joined server may send nothing before you leave it, in seconds.",
+         .min = 0,
+         .max = 86400,
+         .values = "0: never; 1..86400: that many seconds (120 the default)",
+         .overlap = con::Overlap::same,
+         .related = "connect"});
+  v.add({.name = "m_side",  // the same sidestep as Quake's, a whole unit a count
+         .fallback = "1",
+         .flags = con::kArchive,
+         .help = "How far the mouse's sideways moves sidestep you when they do (+strafe held, or "
+                 "lookstrafe with +mlook).",
+         .min = -10,
+         .max = 10,
+         .values = "-10..10: units a count at sensitivity 1 (1 the default)",
+         .overlap = con::Overlap::same});
+  v.add({.name = "s_underwater",  // its own client muffles the world under water; Quake's never
+         .fallback = "1",
+         .flags = con::kArchive,
+         .help = "Whether the world sounds muffled while your head is under water.",
+         .kind = con::CvarKind::boolean,
+         .values = "1: muffled (the default); 0: as in the air",
+         .overlap = con::Overlap::same});
+  if (Q2GameScreen* s = q2_screen_of(values.screens))
+    add_q2_screen_cvars(v, s->screen, values.rules_view);
+  // Its cl_gibs, our cl_gibfilter the other way round: its 1 (drawn) is our 0.
+  if (v.find("cl_gibfilter") != nullptr)
+    v.add_mapped_synonym("cl_gibs", "cl_gibfilter", {{"1", "0"}, {"0", "1"}});
+  if (b.no_glow != nullptr)  // over r_itempulse
+    v.bind({.name = "cl_noglow",
+            .fallback = "0",
+            .flags = con::kArchive,
+            .help = "Whether the items lying about never pulse with light.",
+            .kind = con::CvarKind::boolean,
+            .values = "0: they pulse as r_itempulse says (the default); 1: never"},
+           b.no_glow);
+  if (b.q2fx != nullptr) add_q2_fx_cvars(v, *b.q2fx);
+  const con::CvarSpec music_on{.name = "ogg_enable",
+                               .fallback = "1",
+                               .flags = con::kArchive,
+                               .help = "Whether the game's music plays.",
+                               .kind = con::CvarKind::boolean,
+                               .values = "1: it plays (the default); 0: no music",
+                               .related = "ogg_shuffle music"};
+  const con::CvarSpec shuffle{.name = "ogg_shuffle",
+                              .fallback = "0",
+                              .flags = con::kArchive,
+                              .help =
+                                  "Whether the game's music plays every track in a random "
+                                  "order instead of each level's own.",
+                              .kind = con::CvarKind::boolean,
+                              .values = "0: each level's own track (the default); 1: shuffled",
+                              .related = "ogg_enable"};
+  const con::CvarSpec menu_track{.name = "ogg_menu_track",
+                                 .fallback = "0",
+                                 .flags = con::kArchive,
+                                 .help = "The track played while no game is running.",
+                                 .kind = con::CvarKind::integer,
+                                 .min = 0,
+                                 .max = 99,
+                                 .values = "0: none (the default); 1..99: that track",
+                                 .related = "ogg_enable"};
+  if (b.music != nullptr) {
+    v.bind(music_on, &b.music->enabled);
+    v.bind(shuffle, &b.music->shuffle);
+    v.bind(menu_track, &b.music->menu_track);
+    b.music->off_pauses = true;  // ogg_enable 0 pauses the music where it is, 1 resumes it
+  } else {
+    v.add(music_on), v.add(shuffle), v.add(menu_track);
+  }
+  // Its words for the main menu's pages (its default F2, F3 and F5 keys among them).
+  for (const auto& [theirs, ours] :
+       {std::pair<const char*, const char*>{"menu_game", "menu_singleplayer"},
+        {"menu_loadgame", "menu_load"},
+        {"menu_savegame", "menu_save"},
+        {"menu_startserver", "menu_host"},
+        {"menu_joinserver", "menu_servers"},
+        {"menu_playerconfig", "menu_setup"}})
+    c.add_command_synonym(theirs, ours);
+  c.add_command_synonym("ogg", "music");       // its music player (engine/audio/music_console.hpp)
+  c.add_command_synonym("seek", "demo_jump");  // its spelling: a time, or + or - and one
+  v.add({.name = "menu_demo_sort",             // its demo browser lists by name (demos_page.hpp)
+         .fallback = "1",
+         .flags = con::kArchive,
+         .help = "The order DEMOS lists the recordings in.",
+         .kind = con::CvarKind::integer,
+         .min = -3,
+         .max = 3,
+         .values = "1: by name, A to Z (the default); -1: Z to A; 2: oldest first; -2: newest "
+                   "first; 3: smallest first; -3: largest first; 0: by name",
+         .overlap = con::Overlap::same});
+  v.add_synonym("ui_sortdemos", "menu_demo_sort");
+  if (v.find("demo_snapshots") != nullptr)  // the demo transport's (shooter/demo_transport.hpp)
+    v.add_synonym("cl_demosnaps", "demo_snapshots");
+  if (v.find("s_device") != nullptr)  // the window's (platform/window_cvars.hpp)
+    v.add_synonym("al_device", "s_device");
+  if (v.find("s_hrtf") != nullptr)  // the classic games' (client/room_ear.hpp)
+    v.add_synonym("al_hrtf", "s_hrtf");
+  if (v.find("vid_minimize") != nullptr) {  // the window's (platform/window_cvars)
+    // Its full screen stays when another window takes the focus, unless asked to flip back.
+    v.add({.name = "vid_minimize",
+           .fallback = "0",
+           .flags = con::kArchive,
+           .help = "Whether the full-screen game minimises when you switch to another window, the "
+                   "screen going back to the desktop's own mode.",
+           .kind = con::CvarKind::boolean,
+           .values = "0: it stays full screen behind the other window (the default); 1: minimised",
+           .overlap = con::Overlap::same,
+           .related = "vid_alwaysontop"});
+    v.add_synonym("vid_flip_on_switch", "vid_minimize");
+  }
+  for (int k = 0; k < 16; k++)  // its address book, asked by JOIN A GAME (servers_page.hpp)
+    v.add({.name = "adr" + std::to_string(k),
+           .fallback = "",
+           .flags = con::kArchive,
+           .help = "A server in your address book, asked whenever the server list refreshes.",
+           .kind = con::CvarKind::text,
+           .values = "\"\": none (the default); TEXT: a server's address, host:port"});
+  v.add({.name = "scr_centertime",
+         .fallback = "2.5",
+         .flags = con::kArchive,
+         .help = "How long a message in the middle of the screen stays, in seconds.",
+         .min = 0,
+         .max = 30,
+         .values = "0..30: that many seconds (2.5 the default)",
+         .overlap = con::Overlap::same,
+         .related = "scr_printspeed"});
+  v.add({.name = "scr_template",  // its screenshots are numbered, quake000 up
+         .fallback = "quakeXXX",
+         .flags = con::kArchive,
+         .help = "The screenshot's file name, its X's numbered.",
+         .kind = con::CvarKind::text,
+         .values = "quakeXXX: quake000, quake001 ... (the default); \"\": named by the time; "
+                   "NAME: that name, its last run of X's the first free number",
+         .overlap = con::Overlap::same,
+         .related = "scr_folder"});
+  for (const auto& [name, ours] :
+       {std::pair{"vid_gamma", "gamma"}, std::pair{"s_volume", "volume"},
+        std::pair{"gl_dynamic", "r_dynamic"}, std::pair{"gl_lightmap", "r_lightmap"},
+        std::pair{"ch_x", "crosshair_x"}, std::pair{"ch_y", "crosshair_y"},
+        std::pair{"ch_scale", "crosshair_size"}, std::pair{"ch_alpha", "crosshair_alpha"},
+        std::pair{"cl_vwep", "r_drawvweps"}, std::pair{"con_alpha", "con_bgalpha"},
+        std::pair{"cl_entities", "r_drawentities"}, std::pair{"cl_particles", "r_particles"},
+        std::pair{"cl_lights", "r_dynamic"}, std::pair{"cl_blend", "v_blend"},
+        std::pair{"gl_screenshot_format", "scr_format"},
+        std::pair{"gl_screenshot_quality", "scr_quality"},
+        std::pair{"gl_screenshot_template", "scr_template"},
+        std::pair{"gl_screenshot_compression", "scr_compression"},
+        std::pair{"netgraph", "scr_netgraph"}, std::pair{"ogg_volume", "bgmvolume"},
+        std::pair{"ui_colorservers", "sb_colorservers"},
+        // its renderer's prefix (M21g: the picture is r_)
+        std::pair{"gl_anisotropy", "r_anisotropy"}, std::pair{"gl_modulate", "r_modulate"},
+        std::pair{"gl_picmip", "r_picmip"}, std::pair{"gl_texturemode", "r_texturemode"},
+        std::pair{"cl_gunalpha", "r_viewmodel_alpha"}, std::pair{"gl_polyblend", "v_blend"},
+        std::pair{"gl_damageblend_frac", "v_damagecshift_frac"},
+        std::pair{"cl_thirdperson", "cam_chase"},
+        std::pair{"cl_thirdperson_angle", "cam_chase_angle"},
+        // its downloads over HTTP under cl_http, its demos' pause under demo_
+        std::pair{"cl_http_downloads", "cl_http"},
+        std::pair{"cl_http_blocking_timeout", "cl_http_timeout"},
+        std::pair{"cl_http_default_url", "cl_http_url"},
+        std::pair{"cl_http_max_connections", "cl_http_maxconnections"},
+        std::pair{"cl_demowait", "demo_wait"},
+        // the screen's graphs scr_, the console's con_, the window's vid_, the mouse's m_
+        std::pair{"timegraph", "scr_timegraph"}, std::pair{"debuggraph", "scr_debuggraph"},
+        std::pair{"graphheight", "scr_debuggraph_height"},
+        std::pair{"graphscale", "scr_debuggraph_scale"},
+        std::pair{"graphshift", "scr_debuggraph_shift"}, std::pair{"r_netgraph", "scr_netgraph"},
+        std::pair{"com_date_format", "con_dateformat"},
+        std::pair{"com_time_format", "con_timeformat"}, std::pair{"console_prefix", "con_prefix"},
+        std::pair{"con_notifylines", "con_notify_lines"},
+        std::pair{"con_notifytime", "con_notify_time"},
+        std::pair{"win_alwaysontop", "vid_alwaysontop"}, std::pair{"win_noborder", "vid_noborder"},
+        std::pair{"win_noresize", "vid_noresize"}, std::pair{"win_notitle", "vid_notitle"},
+        std::pair{"_vid_fullscreen", "vid_fullscreen_last"},
+        std::pair{"vid_minimize_on_focus_loss", "vid_minimize"},
+        std::pair{"in_mouse_release", "m_release"}, std::pair{"in_grab", "m_grab"},
+        std::pair{"s_underwater_gain_hf", "s_underwater_treble"},
+        std::pair{"s_auto_focus", "s_autofocus"}, std::pair{"homedir", "fs_homedir"},
+        std::pair{"net_enable_ipv6", "net_ipv6"}})
+    v.add_synonym(name, ours);
+  // Its chat sound (0 none, 1 talk, 2 talk1, or a name) over s_chat (chat_lines.hpp), and
+  // what a line typed in the console is (0 a command, 1 said, 2 said to the team) over con_chat.
+  if (b.chat != nullptr) add_q2_chat_sound(c, *b.chat), add_q2_chat_place(c, *b.chat);
+  if (b.console_view != nullptr) {
+    v.bind({.name = "con_auto_chat",
+            .fallback = "0",
+            .flags = con::kArchive,
+            .help = "What a line typed in the console without a slash is.",
+            .kind = con::CvarKind::integer,
+            .min = 0,
+            .max = 2,
+            .values = "0: a command (the default); 1: said to everyone; 2: said to your team",
+            .related = "con_chat"},
+           &b.console_view->game_chat);
+    // Its stamps on every console line, not only chat's (the classic layer's `con_timestamps`).
+    v.bind({.name = "con_timestamps",
+            .fallback = "0",
+            .help = "Whether every console line begins with the time it came.",
+            .kind = con::CvarKind::boolean,
+            .values = "0: no time (the default); 1: the time, as con_timestampsformat writes it",
+            .overlap = con::Overlap::own,
+            .related = "con_timeformat"},
+           &b.console_view->stamps);
+    if (b.chat != nullptr) b.chat->timestamps = 0;  // its chat lines stamped as every line is
+    v.bind({.name = "con_timestampsformat",
+            .fallback = "%H:%M:%S ",
+            .help = "How the time before each console line is written, in strftime's words.",
+            .kind = con::CvarKind::text,
+            .values = "\"%H:%M:%S \": hours, minutes and seconds (the default); TEXT: that form",
+            .related = "con_timestampscolor con_timestamps"},
+           &b.console_view->stamp_format);
+    v.bind({.name = "con_timestampscolor",
+            .fallback = "#aaa",
+            .help = "The colour of the time before each console line.",
+            .kind = con::CvarKind::text,
+            .values = "#aaa: light grey (the default); #rgb, #rrggbb, #rrggbbaa, a colour's name "
+                      "or 0..7",
+            .related = "con_timestampsformat con_timestamps"},
+           &b.console_view->stamp_colour);
+    // Its Tab: the word completed to what the matches share, the matches listed.
+    v.bind({.name = "com_completion_mode",
+            .fallback = "1",
+            .help = "How Tab lists the commands and settings a word could be.",
+            .kind = con::CvarKind::integer,
+            .min = 0,
+            .max = 2,
+            .values = "0: one a line; 1: in columns (the default); 2: in columns, commands, "
+                      "settings and aliases apart"},
+           &b.console_view->list_mode);
+    v.bind({.name = "com_completion_treshold",
+            .fallback = "50",
+            .help = "How many matches Tab lists before it asks first.",
+            .kind = con::CvarKind::integer,
+            .min = 0,
+            .values = "50: fifty (the default); a number: that many"},
+           &b.console_view->list_threshold);
+  }
+  // Its cl_nolerp, our cl_lerp the other way round: its 1 (the newest frame's places) is our 0.
+  if (v.find("cl_lerp") != nullptr)
+    v.add_mapped_synonym("cl_nolerp", "cl_lerp", {{"1", "0"}, {"0", "1"}});
+  if (b.show_misses != nullptr)
+    v.bind({.name = "cl_showmiss",
+            .fallback = "0",
+            .help = "Whether each miss of your moves' prediction is printed, with its size.",
+            .kind = con::CvarKind::boolean,
+            .values = "0: not printed (the default); 1: the frame and how far off, in units",
+            .related = "cl_predict"},
+           b.show_misses);
+  if (b.shownet != nullptr)
+    v.bind({.name = "cl_shownet",
+            .fallback = "0",
+            .help = "Whether each message from the server you joined is printed, as its size.",
+            .kind = con::CvarKind::integer,
+            .min = 0,
+            .max = 3,
+            .values = "0: none (the default); 1..3: each message's size in bytes",
+            .related = "cl_showpackets showpackets"},
+           b.shownet);
+  if (b.showpackets != nullptr)
+    v.bind({.name = "cl_showpackets",
+            .fallback = "0",
+            .help = "Whether each packet you send to the server you joined is printed.",
+            .kind = con::CvarKind::boolean,
+            .values = "0: none (the default); 1: each one, its sequences and size",
+            .related = "cl_shownet"},
+           b.showpackets);
+  if (b.console != nullptr) {
+    if (b.files != nullptr)
+      b.console->read_back = [files = b.files](std::string_view name, ge::ui::Image* out) {
+        return read_console_back(*files, name, out);
+      };
+    v.bind({.name = "con_background",
+            .fallback = "conback",
+            .help = "The picture behind the console, one of the game's under pics/.",
+            .kind = con::CvarKind::text,
+            .values = "conback: the game's own (the default); NAME: that picture, the game's own "
+                      "when it is not there",
+            .related = "con_bgimage"},
+           &b.console->back_name);
+  }
+  if (b.menu != nullptr) {
+    v.bind({.name = "ui_sortservers",
+            .fallback = "0",
+            .help = "How JOIN A GAME sorts its servers: by one column, either way.",
+            .kind = con::CvarKind::integer,
+            .min = -5,
+            .max = 5,
+            .values = "0: as they are found (the default); 1 name, 2 game, 3 map, 4 players (the "
+                      "busiest first), 5 ping; -1..-5: the same the other way",
+            .related = "sb_sortservers"},
+           &b.menu->servers().game_sort);
+    v.bind({.name = "ui_pingrate",
+            .fallback = "0",
+            .help = "How many servers JOIN A GAME asks a second.",
+            .kind = con::CvarKind::integer,
+            .min = 0,
+            .max = 100,
+            .values = "0: from your rate (the default; 33 at 15000); 1..100: that many a second",
+            .related = "sb_infospersec"},
+           &b.menu->servers().game_ping_rate);
+  }
+  if (b.menu != nullptr)
+    v.bind({.name = "ui_scale",
+            .fallback = "0",
+            .help = "How large the menus are drawn.",
+            .min = 0,
+            .max = 10,
+            .values = "0: as large as fits the window (the default); 1..10: that many times the "
+                      "game's own size",
+            .related = "scr_scale"},
+           &b.menu->menu_scale());
+  if (b.items_still != nullptr)
+    v.bind({.name = "cl_nobob",
+            .fallback = "0",
+            .help = "Whether the items the game makes float rise and sink as they lie.",
+            .kind = con::CvarKind::boolean,
+            .values = "0: they float (the default); 1: they lie still"},
+           b.items_still);
+  if (b.model_shadows != nullptr)
+    v.bind({.name = "gl_shadows",
+            .fallback = "0",
+            .flags = con::kArchive,
+            .help = "Dark shadows on the floor under the figures, monsters and items.",
+            .kind = con::CvarKind::integer,
+            .min = 0,
+            .max = 2,
+            .values = "0: none (the default); 1: under each, half dark; 2: the same, fading as "
+                      "it rises off the floor",
+            .related = "gl_dotshading"},
+           b.model_shadows);
+  if (b.crouch != nullptr)
+    v.bind({.name = "cl_predict_crouch",
+            .fallback = "1",
+            .help = "Whether the eye's height is predicted with your moves on a server joined, so "
+                    "ducking lowers the view at once.",
+            .kind = con::CvarKind::integer,
+            .min = 0,
+            .max = 2,
+            .values = "0: the view follows the server; 1: on our servers, which say how they move "
+                      "you (the default); 2: on every server"},
+           b.crouch);
+  // Its own `cl_noskins`, beside the shared `noskins` (whose 2 keeps skins but fetches none).
+  if (b.noskins != nullptr)
+    v.bind({.name = "cl_noskins",
+            .fallback = "0",
+            .help = "Whether players are drawn in their own figures and skins.",
+            .kind = con::CvarKind::integer,
+            .min = 0,
+            .max = 2,
+            .values = "0: each in their own (the default); 1: everyone as the stock male; 2: "
+                      "women as the stock female, everyone else as the stock male",
+            .related = "noskins"},
+           b.noskins);
+  // Its powers' shells and its items' pulse are its own look, on in it (Quake's default
+  // is off, the shells and the pulse never in it).
+  for (const auto& [name, help] :
+       {std::pair{"r_powershells", "Whether a player with a power wears a coloured shell."},
+        std::pair{"r_itempulse", "Whether the items lying about pulse with light."}})
+    v.add({.name = name,
+           .fallback = "1",
+           .flags = con::kArchive,
+           .help = help,
+           .kind = con::CvarKind::boolean,
+           .values = "0: none; 1: on, as the game draws them (the default)",
+           .overlap = con::Overlap::same});
+  // The player as its servers read him: the hand his weapon is held in (the shot leaves from that
+  // side), and the words his own deaths are told in (gender_auto: picked from his skin's figure).
+  const con::CvarSpec hand{
+      .name = "hand",
+      .fallback = "0",
+      .flags = con::kArchive | con::kUserInfo,
+      .help = "The hand you hold your weapon in; the server fires from that side.",
+      .kind = con::CvarKind::integer,
+      .min = 0,
+      .max = 2,
+      .values =
+          "0: right (the default); 1: left, the weapon drawn on the left; 2: in the middle, "
+          "no weapon drawn",
+      .related = "cl_gun aimfix"};
+  if (b.view != nullptr)
+    v.bind(hand, &b.view->hand);
+  else
+    v.add(hand);
+  // Its crosshair's own colour: shares of red, green and blue over the picture, or the player's
+  // health (white at full, yellow at two thirds, red at a third).
+  if (b.crosshair != nullptr) {
+    const char* names[3] = {"ch_red", "ch_green", "ch_blue"};
+    const char* words[3] = {"red", "green", "blue"};
+    for (int k = 0; k < 3; ++k)
+      v.bind({.name = names[k],
+              .fallback = "1",
+              .flags = con::kArchive,
+              .help = std::string("How much ") + words[k] + " the crosshair shows.",
+              .min = 0,
+              .max = 1,
+              .values = "0..1: that share (1 the default)"},
+             &b.crosshair->shade[k]);
+    v.bind({.name = "ch_health",
+            .fallback = "0",
+            .flags = con::kArchive,
+            .help = "Whether the crosshair takes the colour of your health.",
+            .kind = con::CvarKind::boolean,
+            .values = "0: its own colour (the default); 1: red, green rising from 33 health to "
+                      "66 and blue from 66 to 99 (white at full health), black when dead",
+            .related = "ch_red ch_green ch_blue"},
+           &b.crosshair->by_health);
+  }
+  // Its own `cl_gun`, not our `r_viewmodel`: its 2 and 3 force the side, where Quake's 2 hides
+  // the weapon at a wide lens. Both have to allow the weapon for it to be drawn.
+  const con::CvarSpec gun_drawn{
+      .name = "cl_gun",
+      .fallback = "1",
+      .flags = con::kArchive,
+      .help = "Whether the held weapon is drawn, and on which side.",
+      .kind = con::CvarKind::integer,
+      .min = -1,
+      .max = 3,
+      .values =
+          "1: on the side of your hand (the default); 2: always on the right; 3: always on "
+          "the left; 0 or -1: not drawn",
+      .related = "hand"};
+  if (b.view != nullptr)
+    v.bind(gun_drawn, &b.view->gun);
+  else
+    v.add(gun_drawn);
+  if (b.flash_blend != nullptr) *b.flash_blend = false;  // Quake's glow discs set aside
+  // Its weapon's own lens, 90 degrees across, where Quake's takes the view's.
+  v.add({.name = "r_viewmodel_fov",
+         .fallback = "90",
+         .flags = con::kArchive,
+         .help = "How wide a lens the weapon in your hands is drawn through, in degrees across "
+                 "a 4:3 screen as fov is. A narrower lens draws the weapon bigger, a wider one "
+                 "smaller and further off; the room around you does not change.",
+         .kind = con::CvarKind::number,
+         .min = 0,
+         .max = 170,
+         .values = "0: the same lens as your view, fov; 1..170: that many degrees across (90 the "
+                   "default)",
+         .overlap = con::Overlap::same,
+         .related = "fov r_viewmodel r_viewmodel_x r_viewmodel_y r_viewmodel_z"});
+  // Its spellings of the weapon's place (right, forward, up) and lens: ours under its names.
+  for (const auto& [name, ours] :
+       {std::pair{"cl_gun_x", "r_viewmodel_x"}, std::pair{"cl_gun_y", "r_viewmodel_z"},
+        std::pair{"cl_gun_z", "r_viewmodel_y"}, std::pair{"cl_gunfov", "r_viewmodel_fov"}})
+    if (c.cvars().find(ours) != nullptr) c.cvars().add_synonym(name, ours);
+  // Its move rate and its frame cap: its `cl_maxfps` is the moves a second (ours, the frame cap, is
+  // set aside while it is loaded and comes back with its value after), its `r_maxfps` the frame
+  // cap, starting at the cap in force when the game loads and kept with the game's own settings.
+  const con::CvarSpec moves{
+      .name = "cl_maxfps",
+      .fallback = "62",
+      .flags = con::kArchive,
+      .help = "How many moves a second you send the server.",
+      .kind = con::CvarKind::integer,
+      .min = 0,
+      .max = 125,
+      .values = "62: the default; 10..125: that many, whole milliseconds apart; 0: 125",
+      .overlap = con::Overlap::own};
+  if (b.moves != nullptr)
+    v.bind(moves, b.moves);
+  else
+    v.add(moves);
+  const con::CvarSpec stuff{
+      .name = "cl_ignore_stufftext",
+      .fallback = "0",
+      .flags = con::kArchive,
+      .help = "Which console lines a server you join may run on your client.",
+      .kind = con::CvarKind::integer,
+      .min = 0,
+      .max = 2,
+      .values =
+          "0: every one (the default); 1: only those stufftext-whitelist.txt names; 2: the "
+          "same, each one refused said",
+      .related = "stuff"};
+  if (b.stuff_level != nullptr)
+    v.bind(stuff, b.stuff_level);
+  else
+    v.add(stuff);
+  const std::string cap = b.frame_cap != nullptr ? ge::core::num::to_string(*b.frame_cap) : "0";
+  const con::CvarSpec frames{
+      .name = "r_maxfps",
+      .fallback = cap,
+      .flags = con::kArchive,
+      .help =
+          "The most frames a second drawn; kept with this game's own settings (cl_maxfps in "
+          "the other games).",
+      .min = 0,
+      .max = 10000,
+      .values =
+          "0: no cap; 0..10000: that many (the cap in force when the game loaded, the "
+          "default)"};
+  if (b.frame_cap != nullptr)
+    v.bind(frames, b.frame_cap);
+  else
+    v.add(frames);
+  v.add({.name = "gender",
+         .fallback = "male",
+         .flags = con::kArchive | con::kUserInfo,
+         .help = "How the server words your own deaths: his, her or its.",
+         .kind = con::CvarKind::text,
+         .values = "male (the default), female or none"});
+  v.add({.name = "gender_auto",
+         .fallback = "1",
+         .flags = con::kArchive,
+         .help = "Whether your gender follows your skin's figure when you join.",
+         .kind = con::CvarKind::boolean,
+         .values = "1: male for the male and cyborg figures, female for the female ones, else "
+                   "none (the default); 0: as you set it"});
+  for (const char* name : {"cl_forwardspeed", "cl_backspeed", "cl_sidespeed", "cl_upspeed"})
+    v.add({.name = name,
+           .fallback = "200",
+           .flags = con::kArchive,
+           .help = "The speed a move key asks for, walking; running asks cl_movespeedkey times it.",
+           .kind = con::CvarKind::integer,
+           .min = 0,
+           .max = 2000,
+           .values = "0..2000: units a second, the server capping it (200 the default)",
+           .overlap = con::Overlap::same});
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"ch_red", "ch_green ch_blue crosshair"},
+      {"ch_green", "ch_red ch_blue crosshair"},
+      {"ch_blue", "ch_red ch_green crosshair"},
+      {"r_powershells", "r_powerupglow"}};
+  for (const auto& [word, related] : kRelated) c.set_related(word, related);
+}
+
+}  // namespace
+
+void add_q2_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
+  add_q2_session_cvars(c.cvars(), v.session);
+  add_console_log_cvars(c.cvars(), *v.log);
+  add_q2(c, v, b);
+}
+
+}  // namespace shooters_edge::client

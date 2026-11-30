@@ -11,6 +11,8 @@
 //   player a multiview recording follows, and what its entities fly as by their effect bits.
 // - **The listen server** (listen.cpp): its own events, its blasts' and hits' look, its world's
 //   effects once a rules frame, its companions.
+// - **The player's view**: the held weapon, the HUD's snapshot and the field of view its rules
+//   keep themselves, and a recording's held weapon.
 //
 // Rows grow as the shared client's questions move onto the table (docs/goals/M60.md, slice (b)).
 //
@@ -21,12 +23,36 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "shooter/places.hpp"
 #include "shooter/vec.hpp"
+
+namespace ge::brush {
+struct Map;
+}  // namespace ge::brush
+
+namespace ge::console {
+class Console;
+struct Args;
+}  // namespace ge::console
+
+namespace ge::viewmodel {
+struct HeldModel;
+}  // namespace ge::viewmodel
+
+namespace shooters_edge::hud {
+struct Status;
+}  // namespace shooters_edge::hud
+
+namespace shooters_edge::view {
+struct ViewSettings;
+struct HandFrame;
+}  // namespace shooters_edge::view
 
 namespace shooters_edge::server {
 struct NetEvent;
@@ -36,11 +62,26 @@ struct RulesCommon;
 namespace shooters_edge::client {
 
 struct Ejection;
+struct GameAdapter;
+struct GameBindings;
+class GameScreen;
+struct ScreenSetup;
+struct GameCvarValues;
+struct DemoState;
+struct HeldState;
+struct PlayerState;
+struct ViewState;
 struct Demo;
 struct Missile;
 struct Listen;
 struct Effect;
 enum class DemoRead : uint8_t;
+
+class GameRecording;
+struct ConvertStream;
+struct ReplayFace;
+enum class DemoFormat : uint8_t;
+struct JoinedRecord;
 
 struct ClientModule {
   const char* id;  // "q2": the game module's id (server/game_module.hpp)
@@ -73,9 +114,60 @@ struct ClientModule {
   bool (*listen_point)(Listen& l, const server::NetEvent& ev, Effect& e) = nullptr;
   // Once a rules frame of its game: what its world throws (an item's glow, a pad's specks).
   void (*listen_frame_fx)(Listen& l, const server::RulesCommon& s) = nullptr;
+  // THE PLAYER'S VIEW under the rules that run (each asked of every module, the first that
+  // answers taken): the held weapon when its rules keep the hand themselves (held.cpp's
+  // step_held), the HUD's snapshot of its own player (view.cpp's status_of), and the field of
+  // view its rules are told from the player's `fov` (settings.cpp's send_user_info).
+  bool (*held)(const Listen& l, const PlayerState& p, const ViewState& v, HeldState& s,
+               const view::ViewSettings& settings, std::span<const ge::viewmodel::HeldModel> models,
+               double t, double dt, view::HandFrame& out) = nullptr;
+  bool (*status)(const Listen& l, double t, hud::Status& out) = nullptr;
+  bool (*sent_fov)(const Listen& l, double fov, double& sent) = nullptr;
+  // A level's stated map checksum (`stated`, a recording's or a joined server's) against the map
+  // file's: the line that says they differ (`server`: joined), "" when they match or it is not
+  // the game's to say. Asked of every module.
+  std::string (*map_version)(std::string_view stated, std::span<const uint8_t> file,
+                             bool server) = nullptr;
+  // THE WORLD DRAWN: a map of its family's sky (its world entity's keys, or the game's default)
+  // into `name`, `axis` ("x y z") and `rotate` (degrees a second); false: not its family. And its
+  // adapter (game_adapter.hpp), for another game's map read as that game stores it.
+  bool (*map_sky)(const ge::brush::Map& map, std::string& name, std::string& axis,
+                  std::string& rotate) = nullptr;
+  const GameAdapter& (*adapter)() = nullptr;
+  // A recording of its format's held weapon (DemoState::module's): its place in the held set.
+  int (*demo_weapon)(const DemoState& s) = nullptr;
+  // ITS OWN SCREEN (game_screen.hpp): the 2D it draws itself, made once by the window.
+  std::unique_ptr<GameScreen> (*make_screen)(const ScreenSetup& setup) = nullptr;
+  // The HUD's status of the player on a server of its own joined (`s` the client's recording, read
+  // as it comes) at time `t` s; false: not its server.
+  bool (*joined_status)(const DemoState& s, double t, hud::Status& out) = nullptr;
+  // ITS SETTINGS (cvar_layers.cpp's add_game_cvars): its own layer on the console while it is the
+  // game loaded, over the session's values and the window's structs.
+  void (*add_cvars)(ge::console::Console& c, GameCvarValues& v, const GameBindings& b) = nullptr;
+  // ITS RECORDINGS (listen_record.cpp): the listen game's own recording when its rules play `l`
+  // (the map's place names `places` in its signon), begun now; null under other rules. A joined
+  // server's recording's extension ("dm2") and its own words for `record` there.
+  std::unique_ptr<GameRecording> (*listen_recording)(const Listen& l,
+                                                     const ge::shooter::Locs* places) = nullptr;
+  const char* recording_extension = nullptr;
+  void (*joined_record)(ge::console::Console& c, const ge::console::Args& a,
+                        JoinedRecord& j) = nullptr;
+  // ITS CONVERSIONS (demo_convert.cpp): the stream from `from` to `to` when the pair is its own,
+  // null when it is not; and the pairs it has, in a player's words, for the refusal of others.
+  std::unique_ptr<ConvertStream> (*convert_stream)(DemoFormat from, DemoFormat to) = nullptr;
+  const char* convert_words = nullptr;
+  // ITS RECORDINGS ON THE REPLAY FILE (demo_v2.cpp): packed on a track of its own, read back.
+  const ReplayFace* replay = nullptr;
   // Its rules seat companions of their own (`addbot` in a single-player or coop game).
   bool party = false;
 };
+
+// The first module's map_version line for these (""; none says the map differs).
+std::string map_version(std::string_view stated, std::span<const uint8_t> file, bool server);
+
+// `exts` with every module's recording extension after them: the names a match's file may not
+// take (match_name.hpp's free_match_file).
+std::vector<std::string> recording_extensions(std::vector<std::string> exts);
 
 // The rows SE_GAMES built (written at configure time from client_modules.cpp.in).
 std::span<const ClientModule* const> client_modules();

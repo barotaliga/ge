@@ -1,0 +1,62 @@
+// A game's own screen: game_screen.hpp.
+//
+// ge:summary A game's own screen: the screens of the game modules built
+// ge:keywords game-screen make_game_screens
+// ge:skill ui shooter
+// ge:test tests/shooters_edge_game_module_test.cpp
+#include "shooters_edge/client/game_screen.hpp"
+
+#include <algorithm>
+
+#include "shooters_edge/client/client_module.hpp"
+
+namespace shooters_edge::client {
+
+GameScreens make_game_screens(const ScreenSetup& setup) {
+  GameScreens out;
+  for (const ClientModule* m : client_modules())
+    if (m->make_screen != nullptr) out.push_back(m->make_screen(setup));
+  return out;
+}
+
+void screens_frame(const GameScreens& screens, int f1, bool& layout_up, int& view_size) {
+  layout_up = false;
+  view_size = 100;
+  for (const auto& s : screens) {
+    s->help_key(f1);
+    layout_up = layout_up || s->layout_up();
+    view_size = std::min(view_size, s->view_size());
+  }
+}
+
+double screens_demo_fov_y(const GameScreens& screens, const DemoState& ds, double own,
+                          bool recording, int width, int height, double fallback) {
+  double out = fallback;
+  for (const auto& s : screens)
+    if (s->demo_fov_y(ds, own, recording, width, height, out)) return out;
+  return fallback;
+}
+
+GameScreen* draw_recorded_bar(const GameScreens& screens, ge::ui::DrawList& dl, const DemoState& ds,
+                              const ge::hud::NetHistory* lag, int unanswered, double t, int width,
+                              int height, std::string_view centre) {
+  for (const auto& s : screens)
+    if (s->draw_recorded(dl, ds, lag, unanswered, t, width, height, centre)) return s.get();
+  return nullptr;
+}
+
+GameScreen* draw_listen_bar(const GameScreens& screens, ge::ui::DrawList& dl,
+                            const server::RulesRunner* rules, const SearchPath& files,
+                            const RemixFiles& remix, const hud::Status& st, bool match,
+                            const ge::hud::CrosshairSettings* crosshair, std::string_view centre,
+                            double t, int width, int height, const hud::HudArt*& worn_art) {
+  worn_art = nullptr;
+  for (const auto& s : screens)
+    if (worn_art == nullptr) worn_art = s->worn_art(rules);
+  for (const auto& s : screens)
+    if (s->draw_listen(dl, rules, files, remix, st, match, crosshair, centre, t, width, height))
+      return s.get();
+  return nullptr;
+}
+
+}  // namespace shooters_edge::client
