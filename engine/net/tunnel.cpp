@@ -8,6 +8,7 @@
 #include "net/tunnel.hpp"
 
 #include <cstring>
+#include <utility>
 
 namespace ge::net {
 
@@ -183,12 +184,55 @@ bool tunnel_connect(Tunnel& t, Transport& outer, const Address& host, const Tunn
   return !t.failed;
 }
 
+bool tunnel_reach(Tunnel& t, Transport& outer, const Address& listed, const ReachConfig& reach,
+                  const TunnelConfig& config, int64_t now_us) {
+  if (!start(t, outer, config, false)) return false;
+  t.server = listed;
+  t.server_peer = -1;
+  t.reach = std::make_unique<ReachClient>();
+  reach_client_init(*t.reach, reach, *t.node);
+  reach_client_start(*t.reach, now_us);
+  return true;
+}
+
 void tunnel_update(Tunnel& t, int64_t now_us) {
   if (!t.node) return;
   t.now_us = now_us;
   transport_pump(*t.outer, now_us);
   node_update(*t.node, now_us);
   Node& n = *t.node;
+  if (t.reach) {
+    // The reach drives the node's connect: its peer is the host's whichever path it took, and
+    // only the reach's own failure fails the tunnel (a direct connect that fails moves on to the
+    // relay). Its talk with the rendezvous and the host's punches are not the game's.
+    ReachClient& r = *t.reach;
+    reach_client_update(r, now_us);
+    t.server_peer = r.peer;
+    if (r.state == ReachState::failed && !t.failed) {
+      t.failed = true;
+      t.held.clear();
+    }
+    for (const Event& e : n.events) {
+      if (e.peer != r.peer) continue;
+      if (e.type == EventType::message && e.channel == kChannel) {
+        piece_came(t, e.peer, event_data(n, e), e.size);
+      } else if (e.type == EventType::disconnected && r.state == ReachState::connected) {
+        t.failed = true;  // the host dropped the node it had taken
+      }
+    }
+    if (r.state == ReachState::connected && !t.failed)
+      for (const std::vector<uint8_t>& d : std::exchange(t.held, {}))
+        carry(t, t.server_peer, d.data(), d.size());
+    for (const Foreign& f : n.foreign) {
+      // The rendezvous's talk is the reach's; and while the node stands, the host is heard only
+      // through it (its punches come from the address the game knows it by).
+      if (f.from == r.config.rendezvous) continue;
+      if (!t.failed && (f.from == t.server || f.from == r.host_address)) continue;
+      t.stats.plain_in++;
+      queue_came(t, f.from, n.foreign_bytes.data() + f.offset, f.size);
+    }
+    return;
+  }
   for (const Event& e : n.events) {
     if (e.type == EventType::message && e.channel == kChannel) {
       piece_came(t, e.peer, event_data(n, e), e.size);
