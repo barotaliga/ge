@@ -643,6 +643,24 @@ TEST(setup_s_name_and_colours_reach_the_server_as_they_change) {
   CHECK(shooters_edge::server::info_value(l.server->clients[0].userinfo, "topcolor") == "13");
 }
 
+// The hosted game stopped (`disconnect`) and another started: the lines printed so far stay, so
+// the window, reading on from where it was, sees every line the next game prints from its first.
+TEST(the_next_game_s_lines_follow_the_stopped_one_s) {
+  cl::Listen l;
+  if (!start(l)) return;
+  for (int i = 0; i < 30; i++) cl::listen_frame(l, {});
+  const size_t read = l.prints.size();  // the window has read them all
+  CHECK(read > 0);
+  cl::listen_stop(l);
+  CHECK(l.prints.size() == read && l.print_levels.size() == read);
+  if (!start(l)) return;
+  for (int i = 0; i < 30; i++) cl::listen_frame(l, {});
+  CHECK_MSG(l.prints.size() > read, std::to_string(l.prints.size()));
+  std::string next;
+  for (size_t i = read; i < l.prints.size(); i++) next += l.prints[i];
+  CHECK_MSG(next.find("entered the game") != std::string::npos, next);
+}
+
 // A slow wall frame runs several server frames: the impulse goes in the first one alone, so a
 // toggle (the next weapon, a pack's alternate rockets) is not flipped once a frame.
 TEST(an_impulse_is_sent_once_however_many_frames_a_wall_frame_runs) {
