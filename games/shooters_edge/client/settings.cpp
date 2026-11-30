@@ -131,6 +131,16 @@ void add_user_info_cvars(ge::console::Console& con, UserInfo& info) {
                       .values = "\"\": none (the default); TEXT: sent when you join",
                       .related = "connect"},
                      &info.password);
+    con.cvars().bind(
+        {.name = "spectator",
+         .fallback = "",
+         .flags = ge::console::kUserInfo,
+         .help = "Whether you join a server to watch rather than to play.",
+         .kind = ge::console::CvarKind::text,
+         .values = "\"\" or 0: play (the default); 1: watch; TEXT: watch a server that "
+                   "asks its spectators for that password",
+         .related = "connect password"},
+        &info.spectator);
     con.cvars().bind({.name = "msg",
                       .fallback = "1",
                       .flags = ge::console::kArchive | ge::console::kUserInfo,

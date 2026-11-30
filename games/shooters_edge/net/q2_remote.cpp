@@ -56,6 +56,7 @@ Q2ClientConfig q2_config(Remote& r, const ClientConfig& cfg) {
   s.live_mic = cfg.live_mic;
   s.voice_to = cfg.voice_to;
   s.spectator = cfg.spectator;
+  s.spectator_password = cfg.spectator_password;
   s.password = cfg.password;
   s.qport = cfg.qport;
   s.timeout = cfg.timeout;  // cl_timeout (0: never)
