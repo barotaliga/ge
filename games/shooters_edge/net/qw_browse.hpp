@@ -49,6 +49,7 @@ std::vector<std::string> qw_masters_in(const std::string& text);
 std::vector<std::string> qw_install_masters(const std::string& basedir);
 // The ports a LAN's servers are looked for on (the broadcast goes to each).
 inline constexpr uint16_t kLanFirstPort = 27500, kLanLastPort = 27505;
+inline constexpr uint16_t kQwMasterPort = 27000;  // a master's port when its address names none
 
 size_t qw_status_query(uint8_t* out, size_t cap);
 bool qw_read_status(const uint8_t* data, size_t size, ge::net::ServerInfo& out);

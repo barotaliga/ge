@@ -1,0 +1,29 @@
+// JOIN A GAME in the loaded game's words: the server list's queries, LAN ports, masters' port and
+// forwarders handed to the page (menu/servers_page.hpp) for the game a window has loaded, at its
+// start and again whenever another game is loaded.
+//
+// - Quake II (`q2`): its status and master queries (q2/net/q2_browse.hpp), the LAN broadcast to
+//   ports 27910 to 27915, a master's port 27900, no forwarders.
+// - Every other game: QuakeWorld's queries (net/qw_browse.hpp), ports 27500 to 27505, a master's
+//   port 27000, and the forwarders `sb_findroutes` asks.
+//
+// ge:summary JOIN A GAME set to the loaded game's queries, LAN ports, masters' port and routes
+// ge:keywords server-browser join-a-game browse_for q2 qw lan-ports master-port set_query
+// ge:skill net ui
+// ge:test tests/shooters_edge_q2_browse_test.cpp
+#pragma once
+
+#include <string>
+#include <string_view>
+
+namespace shooters_edge::menu {
+class ServersPage;
+}
+
+namespace shooters_edge::net {
+
+// With `basedir`, the masters that install lists too (`set_masters`); without, they are kept.
+void browse_for(menu::ServersPage& page, std::string_view game_id,
+                const std::string* basedir = nullptr);
+
+}  // namespace shooters_edge::net

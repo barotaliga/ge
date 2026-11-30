@@ -52,7 +52,11 @@ Q2ClientConfig q2_config(Remote& r, const ClientConfig& cfg) {
   s.ask_feel = true;      // the feel our server runs the move on, to predict the same
   s.ask_frames = true;    // every frame our server's rules run (`sv_fps`), not only the tenths
   s.native = cfg.native;  // cl_native: through our server's node when it offers one
-  s.voice = cfg.voice;    // cl_voip: voice on our server, as Quake's join asks for it
+  s.rendezvous = cfg.rendezvous;  // cl_reach: a listed match behind a router, by the rendezvous
+  s.reach_session = cfg.reach_session;
+  s.reach_host = cfg.reach_host;
+  s.reach_tag = cfg.reach_tag;
+  s.voice = cfg.voice;  // cl_voip: voice on our server, as Quake's join asks for it
   s.live_mic = cfg.live_mic;
   s.voice_to = cfg.voice_to;
   s.spectator = cfg.spectator;
