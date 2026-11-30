@@ -10,6 +10,15 @@
 // transparency, scale, tint (three bytes in one field), place on the classic eighth of a unit over
 // +-16384 and its angles in 16 bits each, so every value the classic codec carries comes through.
 //
+// THE PLAYERS (slice 3's end) ride the same snapshots: each other player a row numbered by his
+// entity (his slot + 1), his angles his move's view, beside them his velocity, the time since his
+// last move, that move's milliseconds and axes and his flags (dead, gibbed, on the ground, solid,
+// his move type), which mark the row a player's. Interest is the classic frame's: a player the
+// client would be sent a playerinfo of. His own state and the player he tracks stay on the classic
+// frame's playerinfo, in step with the moves his prediction starts from (svc ge_moved). The
+// client sets each as his playerinfo would (his time the snapshot's arrival) and writes them into
+// the recording as playerinfo, so what is drawn never knows the road.
+//
 // THE MOVES (slice 4) are the replication's inputs: each one the classic move (its milliseconds,
 // view on the classic 16-bit angles, the three axes, buttons, impulse) with the sequence of the
 // classic packet it belongs to and the newest server frame the client had then (its low 16 bits:
@@ -29,7 +38,8 @@
 //
 // ge:summary The native protocol's entities: replication snapshots in place of packet entities
 // ge:keywords native-protocol native-entities replication snapshot entity-row packet-entities
-// ge:keywords native_ents_frame native_ents_read interest delta
+// ge:keywords native_ents_frame native_ents_read interest delta native-players player-row
+// ge:keywords native_player_row playerinfo
 // ge:skill net shooter
 // ge:test tests/shooters_edge_remote_test.cpp
 #pragma once
@@ -45,7 +55,7 @@ namespace shooters_edge::net {
 
 struct QwServer;
 
-inline constexpr int kNativeRowFields = 15;
+inline constexpr int kNativeRowFields = 24;
 inline constexpr int kNativeMoveBytes = 21;  // the move 15, its sequence 4, the frame it had 2
 inline constexpr int kNativeTickHz = 77;     // the server's frames a second, which tick replication
 
@@ -55,6 +65,11 @@ ge::net::ReplicateConfig native_ents_config();
 // An entity's state as a row, and a row back as the state (on the row's grid).
 void native_row(const EntityState& st, double* row);
 EntityState native_row_state(const double* row);
+// A player's state as a row (number his slot + 1, his angles his move's view), whether a row is a
+// player's, and a player's row back (his msec and command known, no weapon frame).
+void native_player_row(const PlayerState& p, double* row);
+bool native_row_is_player(const double* row);
+PlayerState native_row_player(const double* row);
 
 // A move as it rides an input.
 struct NativeMove {
@@ -90,6 +105,8 @@ void native_ents_frame(NativeEntsServer& e, const QwServer& s);
 struct NativeEntsClient {
   bool on = false;
   ge::net::ReplicateClient rep;
+  std::vector<PlayerState> players;  // the newest snapshot's other players, by slot
+  uint32_t players_tick = 0;         // the snapshot they were read from
 };
 
 void native_ents_join(NativeEntsClient& e, ge::net::Node& node, int server_peer);
@@ -97,7 +114,9 @@ void native_ents_join(NativeEntsClient& e, ge::net::Node& node, int server_peer)
 void native_ents_tick(NativeEntsClient& e);
 // A move sent up (with the acks), the two before it again beside it.
 void native_ents_move(NativeEntsClient& e, const NativeMove& m);
-// The newest snapshot's entities, by number; false when none has come yet.
-bool native_ents_read(const NativeEntsClient& e, std::vector<EntityState>& out);
+// The newest snapshot's entities, by number, and (when `players` is given) its players, by slot;
+// false when none has come yet.
+bool native_ents_read(const NativeEntsClient& e, std::vector<EntityState>& out,
+                      std::vector<PlayerState>* players = nullptr);
 
 }  // namespace shooters_edge::net
