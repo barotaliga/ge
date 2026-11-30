@@ -351,8 +351,8 @@ void foresee_teleport(Remote& r, client::DemoState& st) {
   if (!r.predict_teleports || r.tele.tele.empty()) return;
   const QwClientEnd& c = r.end;
   const sh::Vec3f before = r.view;
-  sh::tele_guess_acked(r.tele_guess, r.tele.tele, c.ch.incoming_acknowledged,
-                       c.players[c.playernum].origin, sh::kPlayerMins, sh::kPlayerMaxs, r.view);
+  sh::tele_guess_acked(r.tele_guess, r.tele.tele, moves_applied(c), c.players[c.playernum].origin,
+                       sh::kPlayerMins, sh::kPlayerMaxs, r.view);
   if (r.tele_hit_cmd >= 0 && r.tele_hit_cmd < r.ahead_count) {
     const uint32_t seq = r.ahead_seq[r.tele_hit_cmd];
     sh::tele_guess_hit(r.tele_guess, r.tele.tele, seq, r.tele_hit_index, c.sent[seq & 63].angles,
@@ -401,7 +401,7 @@ void predict_others(Remote& r, double now_s) {
 void own_ahead(Remote& r, client::DemoState& d, double now_s) {
   const QwClientEnd& c = r.end;
   const int me = c.playernum;
-  const uint32_t acked = c.ch.incoming_acknowledged, next = c.ch.outgoing_sequence;
+  const uint32_t acked = moves_applied(c), next = c.ch.outgoing_sequence;
   if (r.missiles_level != d.levels) {
     client::own_missiles_clear(r.missiles);
     r.missiles_level = d.levels;
@@ -1136,7 +1136,7 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
   // What the player's place was before this frame's packets, for the correction they make.
   const int me = r.end.playernum;
   const PlayerState own_before = me >= 0 ? r.end.players[me] : PlayerState{};
-  const uint32_t acked_before = r.end.ch.incoming_acknowledged;
+  const uint32_t acked_before = moves_applied(r.end);
   int ticks = 0;
   r.end.cfg.physfps = r.physfps;  // cl_physfps, live
   r.end.localid = r.localid;      // a command packet with the wrong id clears it
@@ -1287,9 +1287,8 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
   // The movers the last step's prediction ran over: the newest command predicted from the old
   // frame again over them, not over the new frame's (which would count their move as a miss).
   remote_movers_turn(r);
-  r.predicted =
-      me >= 0 && me == r.end.playernum &&
-      predict_from(r, r.end.players[me], r.end.ch.incoming_acknowledged, now, r.replayed, &r.ahead);
+  r.predicted = me >= 0 && me == r.end.playernum &&
+                predict_from(r, r.end.players[me], moves_applied(r.end), now, r.replayed, &r.ahead);
   if (r.predicted) {
     sh::Vec3f before;
     int unused = 0;
@@ -1297,7 +1296,7 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
     r.smooth.off = r.smoothview <= 0;
     r.smooth.scale = static_cast<float>(std::clamp(2 - r.smoothview, 0.1, 2.0));
     r.smooth.drop = kSmoothDropU;
-    if (r.end.ch.incoming_acknowledged != acked_before &&
+    if (moves_applied(r.end) != acked_before &&
         predict_from(r, own_before, acked_before, before, unused, nullptr,
                      r.movers_prev_level == r.levels ? &r.movers_prev : nullptr)) {
       sh::smoothing_frame(r.smooth, before, now, r.end.latency);
@@ -1326,7 +1325,7 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
     weapon_predict(r.weapon, r.end, d.state, r.ahead.waterlevel, r.prediction, w_rank);
   } else {
     r.weapon.on = false;
-    r.weapon.played_to = r.end.ch.incoming_acknowledged;
+    r.weapon.played_to = moves_applied(r.end);
     r.weapon.fired.clear();
   }
   remote_lerp_entities(r, draw_s);

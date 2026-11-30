@@ -277,6 +277,7 @@ void record_packet(ClientRecorder& r, double time, std::span<const uint8_t> head
     // the download it is fetching): no window or file reads them, and the window's reader refuses
     // a message it does not know, dropping the join.
     if (payload[from] == svc::ge_sheet || payload[from] == svc::ge_origin ||
+        payload[from] == svc::ge_moved ||
         ((payload[from] == svc::ge_point || payload[from] == svc::ge_trail ||
           payload[from] == svc::ge_aim || payload[from] == svc::ge_back) &&
          !r.live)) {

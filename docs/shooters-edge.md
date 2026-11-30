@@ -1665,7 +1665,9 @@ player's account buys (secure joins, `docs/goals/M18x.md` slice 2); a player wit
 joins classically. The native protocol has a
 version of its own (`kNativeVersion`, `net/native.hpp`), raised on every change with no promise to older builds until
 there are players to keep. Snapshots,
-secure joins, NAT traversal and the replicated moves come in the later slices (`docs/goals/M18x.md`).
+secure joins, NAT traversal and the replicated moves come in the later slices (`docs/goals/M18x.md`):
+on QuakeWorld's server the window's entities come on the node's snapshots and its moves go up as
+the node's inputs, run as they arrive, the server stamping each datagram with the newest move run.
 
 **Held by labs on the simulated network**: a compatible client and our server, our client and
 a compatible server, under every condition preset; and, in `se-interop`, our client against an
