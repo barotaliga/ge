@@ -6,10 +6,12 @@
 // A light is seen by its fire, its globe or a glowing face within kFixtureM; a fill light is not.
 // A `.lit` file colours the map's light (and the lightmap atlas); one from another build is
 // refused. A plain face the light never reached is dark on a Quake map, lit full on a 38 map.
+// The palette indices sit beside the colours while every texture is the map's own, and a
+// colormap's rows are resolved through the palette (the classic software look).
 //
 // ge:summary Tests the BSP scene's texture source: upscaled textures, their rects, st and mips
 // ge:keywords test brush scene load_scene texture-source upscaled atlas mips st rect lit
-// ge:keywords surface-atlas relief seen-lights fill-light fixture
+// ge:keywords surface-atlas relief seen-lights fill-light fixture palette-indices colormap
 // ge:skill brush testing
 #include <algorithm>
 #include <cmath>
@@ -487,4 +489,69 @@ TEST(a_plain_face_the_light_never_reached_is_dark_on_a_quake_map_only) {
       CHECK(dark == 0 && full > 0);
     }
   }
+}
+
+TEST(the_palette_indices_sit_beside_the_colours_until_a_texture_is_replaced) {
+  const ba::Pack pack = fixture_pack();
+  const std::vector<uint8_t> palette = grey_palette();
+  ba::Scene own;
+  std::string error;
+  CHECK_MSG(ba::load_scene(pack, "maps/hall.bsp", palette, &own, &error), error);
+  const ba::Atlas& ix = own.palette_indices;
+  CHECK(ix.width == own.textures.width && ix.height == own.textures.height);
+  CHECK(ix.mips == own.textures.mips && ix.levels.size() == own.textures.levels.size());
+  // The map's own four mips: every texel's colour is its index's colour in the palette.
+  size_t lit = 0;
+  for (uint32_t k = 0; k < 4 && k < ix.levels.size(); ++k) {
+    const size_t n = size_t(ix.width >> k) * (ix.height >> k);
+    CHECK(ix.levels[k].size() == n);
+    for (size_t t = 0; t < n; ++t) {
+      const uint8_t idx = ix.levels[k][t];
+      for (size_t c = 0; c < 3; ++c)
+        CHECK(own.textures.levels[k][t * 4 + c] == palette[idx * 3 + c]);
+      lit += idx != 0;
+    }
+  }
+  CHECK(lit > 0);
+
+  // A texture replaced: there are no indices to draw by, so none are kept.
+  struct Once {
+    static bool replace(void*, std::string_view, uint32_t w, uint32_t h, std::span<const uint8_t>,
+                        std::span<const uint8_t>, std::vector<uint8_t>* rgba) {
+      rgba->assign(size_t(w) * h * 4, 90);
+      return true;
+    }
+  };
+  ba::Scene replaced;
+  CHECK_MSG(
+      ba::load_scene(pack, "maps/hall.bsp", palette, &replaced, &error, {&Once::replace, nullptr}),
+      error);
+  CHECK(replaced.palette_indices.levels.empty());
+}
+
+TEST(the_colormap_resolves_each_row_through_the_palette_and_refuses_a_short_one) {
+  ba::Scene s;
+  std::vector<uint8_t> palette(768);
+  for (size_t i = 0; i < 256; i++) {
+    palette[i * 3] = uint8_t(i);
+    palette[i * 3 + 1] = uint8_t(255 - i);
+    palette[i * 3 + 2] = uint8_t(i / 2);
+  }
+  std::vector<uint8_t> rows(size_t(ba::kColormapRows) * 256);
+  for (size_t r = 0; r < ba::kColormapRows; r++)
+    for (size_t i = 0; i < 256; i++) rows[r * 256 + i] = uint8_t((i + r) & 255);
+  CHECK(ba::set_colormap(s, rows, palette));
+  CHECK(s.colormap.width == 256 && s.colormap.height == ba::kColormapRows);
+  CHECK(s.colormap.levels.size() == 1);
+  const auto& px = s.colormap.levels[0];
+  for (size_t r : {size_t(0), size_t(31), size_t(63)})
+    for (size_t i : {size_t(0), size_t(7), size_t(255)}) {
+      const size_t at = (r * 256 + i) * 4;
+      const size_t idx = (i + r) & 255;
+      CHECK(px[at] == palette[idx * 3] && px[at + 1] == palette[idx * 3 + 1]);
+      CHECK(px[at + 2] == palette[idx * 3 + 2] && px[at + 3] == 255);
+    }
+  rows.resize(rows.size() - 1);
+  CHECK(!ba::set_colormap(s, rows, palette));
+  CHECK(s.colormap.levels.empty());
 }

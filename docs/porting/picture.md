@@ -48,6 +48,30 @@ player meets it in every frame, in the VIDEO and CLASSIC ENHANCE menus, and in `
 5. A strength beside a switch is an `r_` cvar named after its switch and `_` (the reflections' strength
    beside `r_reflections`), with a menu slider.
 
+## The software look (`r_software`)
+
+`r_software 1` (the classic look's default; `plugins/classic/app/look.hpp`) draws the world as the
+games' software renderers did, so quality 0 matches their pictures pixel for pixel. Where it lives:
+`plugins/brush/app/bsp.wgsl` (`soft_texel`, `soft_sky`), `bsp_draw.cpp` (`soft_face_mips`) and
+`draw_data.hpp` (`Scene::palette_indices`, `Scene::colormap`, `set_colormap`); each game's rule is
+data in its content row (`plugins/classic/content/profile.hpp`: `colormap`, `light_step`,
+`light_brightest`).
+
+- **Light through the colormap.** A texel keeps its palette index; the light at it is a row of the
+  game's 64-row colormap (Quake's `gfx/colormap.lmp`, Quake II's top rows of `pics/colormap.pcx`),
+  so dark areas band in 64 steps and light past normal brightens a colour to about twice itself.
+  Each luxel's light is the sum of its styles' bytes times the style's level in fixed point (22 a
+  letter step for Quake, 32 for Quake II), turned into a row `max((65280 - light) >> 2, 64)`.
+- **Stepped in 16-texel blocks.** The row is interpolated down a block's left and right edges and
+  stepped across each row of it, in integers, as the original's block filler: the blocks show.
+- **Quake II's light is grey:** its RGB lightmap becomes the brightest channel (ties to blue).
+- **One mip a face**, picked from the nearest point of the face inside the view and the texture's
+  scale on it (`soft_face_mips` on the CPU each frame, a byte per vertex); texels point-sampled.
+- **Quake's sky:** the two layers scrolled in the software sky's projection (the view ray's height
+  tripled), the front layer see-through at index 0.
+- Not yet: models through the colormap, the liquids' sine warp exact, Quake II's sky box. The
+  exit and each map's score: `docs/goals/M70.md`.
+
 ## Brought and left behind
 
 | Benefit, now every game's | From | Layer |
