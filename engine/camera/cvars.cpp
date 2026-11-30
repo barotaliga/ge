@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 
 #include "core/math.hpp"
 #include "core/num_text.hpp"
@@ -118,6 +119,20 @@ void add_camera_cvars(con::Cvars& c, CameraCvars& out, const CameraDefaults& d) 
                               &out.camera);
     out.camera_seen = out.camera_cvar->revision;
   }
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"cam_blend", "v_motion"},
+      {"v_idlescale", "v_motion"},
+      {"v_kickroll", "v_kickpitch v_kicktime"},
+      {"v_kicktime", "v_kickpitch v_kickroll"},
+      {"v_landdip", "v_motion"},
+      {"v_motion", "v_shake v_idlescale"},
+      {"v_shake", "v_motion"},
+      {"v_eyeheight", "v_viewheight"},
+      {"v_kickpitch", "v_kickroll v_kicktime"},
+      {"v_rollangle", "v_motion"}};
+  for (const auto& [word, related] : kRelated)
+    if (auto* cvar = c.find(word)) cvar->related = related;
 }
 
 CameraSettings camera_settings(const CameraCvars& v) {

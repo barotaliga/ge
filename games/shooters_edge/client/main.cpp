@@ -249,10 +249,12 @@ int run_main(int argc, char** argv) {
   console.add_command("quit",
                       "quit [reason]: Closes the game. A match hosted here tells its players why.",
                       [farewell](Con&, const CArgs& a) { farewell(a, false); });
+  console.set_command_related("quit", "recycle");
   console.add_command(
       "recycle",
       "recycle [reason]: Closes the game. A match hosted here tells its players to reconnect.",
       [farewell](Con&, const CArgs& a) { farewell(a, true); });
+  console.set_command_related("recycle", "quit");
   console.add_command("net_restart", "net_restart: Opens a match hosted here again on sv_port.",
                       [&](Con& c, const CArgs&) {
                         std::string said;
@@ -800,6 +802,7 @@ int run_main(int argc, char** argv) {
                         if (read == nullptr) return c.print("No sounds loaded.");
                         for (const std::string& line : read->list_lines()) c.print(line);
                       });
+  console.set_command_related("soundlist", "soundinfo");
   cl::Cinematic cine;                 // Quake II's movies (cinematic.hpp)
   cl::MenuSounds menu_sounds(synth);  // the main menu's clicks (menu_sound.hpp), play
   cl::add_local_sound_commands(console, menu_sounds, adapter, files, synth, music.player.bus());
@@ -913,8 +916,10 @@ int run_main(int argc, char** argv) {
                         if (!listen.map && !remote.active && !bench.active && next_map.empty())
                           start_attract();
                       });
+  console.set_command_related("startdemos", "stopdemo playdemo");
   console.add_command("stopdemo", "stopdemo: Stops the recording playing.",
                       [&](Con&, const CArgs&) { stop_demo = true; });
+  console.set_command_related("stopdemo", "playdemo startdemos");
   cl::add_path_command(console, files);
   const auto end_bench = [&](const std::string& why, double now_s, bool by_player = false) {
     attract = false;

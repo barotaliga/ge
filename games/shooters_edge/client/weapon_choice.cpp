@@ -88,7 +88,8 @@ void add_choice_cvars(con::Console& c, WeaponChoice& w) {
           .min = 0,
           .max = 4,
           .values = "0: the weapon at once (the default); 1: on the next attack; 2: as 1, but at "
-                    "once while attacking; 3, 4: as 1 and 2 in deathmatch mode 1 only"},
+                    "once while attacking; 3, 4: as 1 and 2 in deathmatch mode 1 only",
+          .related = "cl_weaponforgetorder weapon"},
          &w.preselect);
   v.bind({.name = "cl_weaponhide",
           .fallback = "0",
@@ -112,7 +113,8 @@ void add_choice_cvars(con::Console& c, WeaponChoice& w) {
           .help = "Whether a weapon key forgets its list once it has chosen.",
           .kind = con::CvarKind::boolean,
           .values = "0: the list stays the order to choose from (the default); 1: the weapon "
-                    "chosen, then the shotgun and the axe"},
+                    "chosen, then the shotgun and the axe",
+          .related = "cl_weaponpreselect weapon"},
          &w.forget);
   c.add_command("weapon",
                 "weapon <n> [n ...]: Switches to the first weapon of the list you can fire; 10 is "
@@ -123,6 +125,7 @@ void add_choice_cvars(con::Console& c, WeaponChoice& w) {
                   else
                     w.asked = true;
                 });
+  c.set_command_related("weapon", "impulse weapnext");
 }
 
 void choose_list(WeaponChoice& w, const con::Args& a) {

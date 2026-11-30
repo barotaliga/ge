@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <limits>
+#include <utility>
 #include <vector>
 
 #include "core/num.hpp"
@@ -553,7 +554,8 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
                 .flags = r.info ? info : static_cast<uint32_t>(cn::kServer),
                 .help = r.help,
                 .kind = CvarKind::text,
-                .values = r.values != nullptr ? r.values : ""},
+                .values = r.values != nullptr ? r.values : "",
+                .related = r.related != nullptr ? r.related : ""},
                &field);
   }
   for (int i = 0; i < game.name_count; i++) {
@@ -567,6 +569,11 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
                    n.name, n.setting);
   }
   add_game_metas(cvars, c, game);
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"net_ip", "net_ip6 net_port"}, {"net_port", "net_ip"}, {"con_prefix", "con_timestamps"}};
+  for (const auto& [word, related] : kRelated)
+    if (auto* cvar = cvars.find(word)) cvar->related = related;
 }
 
 void add_feature_names(console::Cvars& cvars, const ServerGame& game) {

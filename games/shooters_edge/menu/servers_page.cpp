@@ -135,7 +135,8 @@ void ServersPage::add_cvars(ge::console::Console& con) {
                     .flags = ge::console::kArchive,
                     .help = "Whether JOIN A GAME looks for servers on the LAN, by a broadcast.",
                     .kind = ge::console::CvarKind::boolean,
-                    .values = "0: no; 1: yes (the default)"},
+                    .values = "0: no; 1: yes (the default)",
+                    .related = "sb_masters"},
                    &lan_);
   con.cvars().bind(
       {.name = "sb_masters",
@@ -144,7 +145,8 @@ void ServersPage::add_cvars(ge::console::Console& con) {
        .help = "The masters JOIN A GAME asks for their servers, beside those the loaded game's own "
                "server lists name.",
        .kind = ge::console::CvarKind::text,
-       .values = "\"\": none of your own (the default); TEXT: host:port words with spaces between"},
+       .values = "\"\": none of your own (the default); TEXT: host:port words with spaces between",
+       .related = "sb_servers sb_mastercache"},
       &masters_);
   con.cvars().bind(
       {.name = "sb_hubmasters",
@@ -156,27 +158,29 @@ void ServersPage::add_cvars(ge::console::Console& con) {
        .values = "\"\": none (the default); TEXT: host:port words with spaces between (port "
                  "27900 when none is given)"},
       &hub_masters_);
-  con.cvars().bind(
-      {.name = "sb_servers",
-       .fallback = "",
-       .flags = ge::console::kArchive,
-       .help = "The servers JOIN A GAME always asks, your favourites.",
-       .kind = ge::console::CvarKind::text,
-       .values = "\"\": none (the default); TEXT: host:port words with spaces between"},
-      &servers_);
+  con.cvars().bind({.name = "sb_servers",
+                    .fallback = "",
+                    .flags = ge::console::kArchive,
+                    .help = "The servers JOIN A GAME always asks, your favourites.",
+                    .kind = ge::console::CvarKind::text,
+                    .values = "\"\": none (the default); TEXT: host:port words with spaces between",
+                    .related = "sb_masters"},
+                   &servers_);
   con.cvars().bind({.name = "sb_hidefull",
                     .fallback = "0",
                     .flags = ge::console::kArchive,
                     .help = "Whether JOIN A GAME hides the servers with every slot taken (F).",
                     .kind = ge::console::CvarKind::boolean,
-                    .values = "0: shows them (the default); 1: hides them"},
+                    .values = "0: shows them (the default); 1: hides them",
+                    .related = "sb_hideempty"},
                    &hide_full_);
   con.cvars().bind({.name = "sb_hideempty",
                     .fallback = "0",
                     .flags = ge::console::kArchive,
                     .help = "Whether JOIN A GAME hides the servers nobody is playing on (E).",
                     .kind = ge::console::CvarKind::boolean,
-                    .values = "0: shows them (the default); 1: hides them"},
+                    .values = "0: shows them (the default); 1: hides them",
+                    .related = "sb_hidenotempty sb_hidefull"},
                    &hide_empty_);
   con.cvars().bind(
       {.name = "sb_mode",
@@ -184,7 +188,8 @@ void ServersPage::add_cvars(ge::console::Console& con) {
        .flags = ge::console::kArchive,
        .help = "The one mode JOIN A GAME shows (M steps through those the servers name).",
        .kind = ge::console::CvarKind::text,
-       .values = "\"\": every mode (the default); TEXT: a mode, such as ffa, team, duel or coop"},
+       .values = "\"\": every mode (the default); TEXT: a mode, such as ffa, team, duel or coop",
+       .related = "sb_info_filter"},
       &mode_);
   con.cvars().bind({.name = "sb_maxping",
                     .fallback = "0",
@@ -193,7 +198,8 @@ void ServersPage::add_cvars(ge::console::Console& con) {
                     .kind = ge::console::CvarKind::integer,
                     .min = 0,
                     .max = 999,
-                    .values = "0: any ping (the default); 1-999: hide servers slower than this"},
+                    .values = "0: any ping (the default); 1-999: hide servers slower than this",
+                    .related = "sb_showping"},
                    &max_ping_);
   using ge::console::CvarKind;
   const auto flag = [&](const char* name, const char* fallback, const char* help,
@@ -235,7 +241,8 @@ void ServersPage::add_cvars(ge::console::Console& con) {
        .kind = CvarKind::text,
        .values =
            "\"\": every server (the default); TEXT: +key or -key words, each with =pattern if "
-           "you like, such as +map=dm or -*gamedir=fortress"},
+           "you like, such as +map=dm or -*gamedir=fortress",
+       .related = "sb_mode"},
       &info_filter_);
   flag("sb_showaddress", "0", "Whether JOIN A GAME shows each server's address.",
        "0: no (the default); 1: yes", &show_address_);
@@ -262,7 +269,8 @@ void ServersPage::add_cvars(ge::console::Console& con) {
        .values =
            "\"\": the busy servers first; TEXT: codes 1 name, 2 address, 3 ping, 4 game, 5 map, "
            "6 players, 7 frag limit, 8 time limit, m mode, s skill, a - before the ones to "
-           "sort high to low (32, the default: by ping, then address)"},
+           "sort high to low (32, the default: by ping, then address)",
+       .related = "sb_showping"},
       &sort_servers_);
   number("sb_inforetries", "3", "How many times JOIN A GAME asks a server before giving it up.",
          "3: the default; 1-10: that many queries", 1, 10, &info_retries_);
@@ -274,17 +282,17 @@ void ServersPage::add_cvars(ge::console::Console& con) {
          "3: the default; 1-10: that many asks", 1, 10, &master_retries_);
   number("sb_mastertimeout", "1000", "How long JOIN A GAME waits for a master before asking again.",
          "1000: the default; 100-10000: that many milliseconds", 100, 10000, &master_timeout_);
-  con.cvars().bind(
-      {.name = "sb_liveupdate",
-       .fallback = "2",
-       .flags = ge::console::kArchive,
-       .help = "How often JOIN A GAME asks the selected server again, so its players "
-               "and scores stay current.",
-       .kind = CvarKind::number,
-       .min = 0,
-       .max = 60,
-       .values = "0: never; 2: every 2 seconds (the default); 1-60: that many seconds"},
-      &live_update_);
+  con.cvars().bind({.name = "sb_liveupdate",
+                    .fallback = "2",
+                    .flags = ge::console::kArchive,
+                    .help = "How often JOIN A GAME asks the selected server again, so its players "
+                            "and scores stay current.",
+                    .kind = CvarKind::number,
+                    .min = 0,
+                    .max = 60,
+                    .values = "0: never; 2: every 2 seconds (the default); 1-60: that many seconds",
+                    .related = "sb_status"},
+                   &live_update_);
   number("sb_autohide", "1", "Whether joining a server from JOIN A GAME closes the menu.",
          "0: the menu stays open; 1: it closes (the default); 2: it closes too", 0, 2, &autohide_);
   flag("sb_colorservers", "0",
@@ -302,7 +310,8 @@ void ServersPage::add_cvars(ge::console::Console& con) {
                     .help = "Forwarders JOIN A GAME leaves out of its routes.",
                     .kind = CvarKind::text,
                     .values = "\"\": none (the default); TEXT: addresses, or parts of them, with "
-                              "spaces between"},
+                              "spaces between",
+                    .related = "sb_findroutes"},
                    &ignore_proxy_);
   number("sb_proxinfopersec", "10", "How many forwarders JOIN A GAME asks a second.",
          "10: the default; 1-100: that many a second", 1, 100, &prox_per_s_);
@@ -320,6 +329,7 @@ void ServersPage::add_cvars(ge::console::Console& con) {
         else
           connect_by_route(c, a[1], false);
       });
+  con.set_command_related("connectbr", "connect observebr");
   con.add_command(
       "observebr",
       "observebr <host>[:port]: Watches a server by the fastest route the server browser found.",
@@ -329,6 +339,7 @@ void ServersPage::add_cvars(ge::console::Console& con) {
         else
           connect_by_route(c, a[1], true);
       });
+  con.set_command_related("observebr", "connectbr");
   flag("sb_listcache", "0",
        "Whether JOIN A GAME keeps its list between sessions, shown at once the next time.",
        "0: no (the default); 1: yes, in sb/servers.txt in the game's folder", &list_cache_);
@@ -338,6 +349,31 @@ void ServersPage::add_cvars(ge::console::Console& con) {
   flag("sb_autoupdate", "1", "Whether JOIN A GAME looks for servers again each time it opens.",
        "0: the last list stays until you press R; 1: yes (the default)", &autoupdate_);
   con_ = &con;
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"sb_autohide", "sb_autoupdate"},
+      {"sb_autoupdate", "sb_autohide sb_listcache"},
+      {"sb_findroutes", "cl_proxyaddr sb_ignore_proxy"},
+      {"sb_hidedead", "sb_hideempty sb_hidefull"},
+      {"sb_inforetries", "sb_infotimeout sb_infospersec"},
+      {"sb_infotimeout", "sb_inforetries"},
+      {"sb_listcache", "sb_mastercache"},
+      {"sb_mastercache", "sb_listcache sb_masters"},
+      {"sb_masterretries", "sb_mastertimeout sb_masters"},
+      {"sb_mastertimeout", "sb_masterretries"},
+      {"sb_proxinfopersec", "sb_proxretries"},
+      {"sb_proxretries", "sb_proxtimeout"},
+      {"sb_proxtimeout", "sb_proxretries"},
+      {"sb_showaddress", "sb_showmap sb_showping"},
+      {"sb_showfraglimit", "sb_showtimelimit"},
+      {"sb_showgamedir", "sb_showmap"},
+      {"sb_showmap", "sb_showplayers"},
+      {"sb_showping", "sb_maxping"},
+      {"sb_showtimelimit", "sb_showfraglimit"},
+      {"sb_status", "sb_liveupdate"},
+      {"sb_colorservers", "sb_maxping"},
+      {"sb_infospersec", "sb_inforetries"}};
+  for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
 
 namespace {

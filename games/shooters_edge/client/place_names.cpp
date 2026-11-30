@@ -151,7 +151,8 @@ void add_place_commands(con::Console& con, PlaceNames& p, const GameAdapter& ada
                    .flags = con::kArchive,
                    .help = "Whether each map's place names are read when it starts.",
                    .kind = con::CvarKind::boolean,
-                   .values = "0: not read; 1: read (the default)"});
+                   .values = "0: not read; 1: read (the default)",
+                   .related = "locations_loadfile"});
   p.someplace = &v.add({.name = "tp_name_someplace",
                         .fallback = "someplace",
                         .flags = con::kArchive,
@@ -387,6 +388,16 @@ void add_place_commands(con::Console& con, PlaceNames& p, const GameAdapter& ada
           c.print("Usage: loc, or loc add|del|set|list|save|prune");
         }
       });
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"locations_add", "locations_remove locations_savefile"},
+      {"locations_clearall", "locations_loadfile locations_add"},
+      {"locations_loadfile", "locations_savefile tp_loadlocs"},
+      {"locations_prune", "locations_remove"},
+      {"locations_remove", "locations_add"},
+      {"skygroup", "mapgroup"},
+      {"mapgroup", "skygroup maps"}};
+  for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
 
 }  // namespace shooters_edge::client

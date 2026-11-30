@@ -188,7 +188,8 @@ void add_mod_settings(RulesCommon& s, const sh::ServerSettings& loop) {
                    .kind = t.flag ? con::CvarKind::boolean : con::CvarKind::number,
                    .min = t.low,
                    .max = t.high,
-                   .values = t.values});
+                   .values = t.values,
+                   .related = t.related != nullptr ? t.related : ""});
     }
   }
 }

@@ -58,7 +58,8 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                     .help = "The recordings a classic game plays in turn behind its main menu.",
                     .kind = ge::console::CvarKind::text,
                     .values = "auto: the game's own (the default); \"\": none, the title's night "
-                              "sky; TEXT: these recordings, by name"},
+                              "sky; TEXT: these recordings, by name",
+                    .related = "startdemos"},
                    &attract_);
   con.cvars().bind({.name = "menu_lobby_scale",
                     .fallback = "0",
@@ -67,7 +68,8 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                     .min = 0,
                     .max = 10,
                     .values = "0: by the window, a quarter smaller than the menu (the default); "
-                              "1..10: that many times the game's own size"},
+                              "1..10: that many times the game's own size",
+                    .related = "menu_look"},
                    &art_.lobby_scale);
   con.cvars().bind({.name = "hud_scores_scale",
                     .fallback = "0",
@@ -77,7 +79,8 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                     .min = 0,
                     .max = 10,
                     .values = "0: as large as fits the window (the default); 1..10: that many "
-                              "times the game's own size"},
+                              "times the game's own size",
+                    .related = "hud_scale"},
                    &art_.scores_scale);
   con.cvars().bind({.name = "menu_look",
                     .fallback = "auto",
@@ -85,7 +88,8 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                     .help = "The main menu's look.",
                     .kind = ge::console::CvarKind::text,
                     .values = "auto: the pack's own pictures when the packs have them (the "
-                              "default); classic: the pack's; modern: ours"},
+                              "default); classic: the pack's; modern: ours",
+                    .related = "menu_lobby_scale cr_menu"},
                    &look_);
   con.cvars().bind({.name = "menu_script",
                     .fallback = "1",
@@ -94,7 +98,8 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                             "pages, read when the game loads.",
                     .kind = ge::console::CvarKind::boolean,
                     .values = "0: the game's own pages; 1: the script's pages over them (the "
-                              "default)"},
+                              "default)",
+                    .related = "menu_look"},
                    &use_script_);
   con.cvars().bind({.name = "fs_enhance_auto",
                     .fallback = "1",
@@ -102,7 +107,8 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                     .help = "Whether a game loaded by LOAD GAME or basedir is enhanced in the "
                             "background at once.",
                     .kind = ge::console::CvarKind::boolean,
-                    .values = "0: only by CLASSIC ENHANCED > ENHANCE; 1: at once (the default)"},
+                    .values = "0: only by CLASSIC ENHANCED > ENHANCE; 1: at once (the default)",
+                    .related = "r_enhance"},
                    &auto_);
   // The picture's switches too (classic/app/look.cpp registers them first): one setting each, so a
   // cfg's or the console's switch line reaches the menu's and the bake's copy as well.
@@ -119,44 +125,61 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
   };
   con.add_command("togglemenu", "togglemenu: Opens or closes the main menu. The same as Escape.",
                   opener("main"));
+  con.set_command_related("togglemenu", "menu_main popmenu");
   con.add_command("menu_main", "menu_main: Opens the main menu at its first page.", opener("main"));
+  con.set_command_related("menu_main", "togglemenu");
   con.add_command("menu_options", "menu_options: Opens the main menu at OPTIONS.",
                   opener("options"));
+  con.set_command_related("menu_options", "menu_video menu_keys");
   con.add_command("menu_quit", "menu_quit: Opens the main menu at QUIT.", opener("quit"));
+  con.set_command_related("menu_quit", "quit");
   con.add_command("menu_help", "menu_help: Opens the main menu at HELP.", opener("help"));
+  con.set_command_related("menu_help", "help");
   // Quake's own words for the other pages (and Quake II's where they share one).
   con.add_command("menu_singleplayer", "menu_singleplayer: Opens the main menu at SINGLE PLAYER.",
                   opener("single"));
+  con.set_command_related("menu_singleplayer", "newgame");
   con.add_command("menu_load", "menu_load: Opens the main menu at LOAD.", opener("load"));
+  con.set_command_related("menu_load", "load");
   con.add_command("menu_save", "menu_save: Opens the main menu at SAVE.", opener("save"));
+  con.set_command_related("menu_save", "save");
   con.add_command("menu_multiplayer", "menu_multiplayer: Opens the main menu at MULTIPLAYER.",
                   opener("multi"));
+  con.set_command_related("menu_multiplayer", "menu_servers menu_host menu_setup");
   con.add_command(
       "menu_host",
       "menu_host: Opens the main menu at MULTIPLAYER, NEW GAME (START SERVER in Quake II).",
       opener("host"));
+  con.set_command_related("menu_host", "hostdedicated");
   con.add_command("menu_setup", "menu_setup: Opens the main menu at MULTIPLAYER, SETUP.",
                   opener("setup"));
+  con.set_command_related("menu_setup", "name skin");
   con.add_command("menu_keys", "menu_keys: Opens the main menu at OPTIONS, CUSTOMIZE CONTROLS.",
                   opener("controls"));
+  con.set_command_related("menu_keys", "bind");
   con.add_command("menu_video", "menu_video: Opens the main menu at OPTIONS, VIDEO.",
                   opener("video"));
+  con.set_command_related("menu_video", "r_quality");
   con.add_command(
       "menu_screenshots",
       "menu_screenshots: Opens the main menu at OPTIONS, SCREENSHOTS, the screenshots F12 took.",
       opener("screenshots"));
+  con.set_command_related("menu_screenshots", "screenshot");
   con.add_command(
       "menu_servers",
       "menu_servers: Opens the main menu at MULTIPLAYER, JOIN A GAME, the server browser.",
       opener("servers"));
+  con.set_command_related("menu_servers", "sb_masters sb_servers");
   con.add_command(
       "menu_demos",
       "menu_demos: Opens the main menu at DEMOS, the recordings anywhere on this computer.",
       opener("demos"));
+  con.set_command_related("menu_demos", "playdemo");
   con.add_command(
       "menu_games",
       "menu_games: Opens the main menu at SELECT GAME, the classic games and their installs.",
       opener("games"));
+  con.set_command_related("menu_games", "games");
   // pushmenu <name>: a page by its name, ours or Quake II's; popmenu one page back; forcemenuoff
   // every page closed.
   con.add_command(
@@ -183,11 +206,14 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
         toggle_open_ = true;
         toggle_page_ = page;
       });
+  con.set_command_related("pushmenu", "popmenu togglemenu");
   con.add_command("popmenu",
                   "popmenu: Goes back one page in the main menu, closing it from its first page.",
                   [this](Con&, const CArgs&) { pending_ = 1; });
+  con.set_command_related("popmenu", "pushmenu togglemenu");
   con.add_command("forcemenuoff", "forcemenuoff: Closes the main menu, whatever page is up.",
                   [this](Con&, const CArgs&) { pending_ = 2; });
+  con.set_command_related("forcemenuoff", "togglemenu");
   servers_.add_cvars(con);
   demos_.add_cvars(con);
   if (!recipes) return;

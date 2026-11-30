@@ -55,7 +55,8 @@ struct Setting {
   const char* values;  // what each value does (console/words.hpp's form)
   double (*get)(const ServerSettings& set);
   void (*put)(ServerSettings& set, double value);
-  bool always_info = false;  // told in the server info at every value (`pm_speedjump`)
+  bool always_info = false;       // told in the server info at every value (`pm_speedjump`)
+  const char* related = nullptr;  // the related settings, split by spaces (null none)
 };
 
 // Every setting, the loop's first, in the order a game registers them.

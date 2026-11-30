@@ -202,9 +202,9 @@ constexpr gs::GameRule kModRules[] = {
     {"timelimit", "The match's length in minutes.", nullptr,
      "0: no limit; 1..N: that many minutes"},
     {"samelevel", "Whether the map stays the same when the match ends.", nullptr,
-     "0: the next map follows; 1: the same map again"},
+     "0: the next map follows; 1: the same map again", true, "timelimit"},
     {"pausable", "Whether a player may pause the game.", nullptr,
-     "0: only unpausing; 1: players may pause"},
+     "0: only unpausing; 1: players may pause", true, "sv_pauses cl_autopause"},
     // The aim help's weapons (server/shot_help.hpp): names, spaces between, `*` any characters.
     {"sv_aimhelp_allow", "The weapons the aim help may bend, by name with spaces between.", nullptr,
      "\"\": every weapon but the denied (the default); TEXT: only these, * matching any "
@@ -249,7 +249,8 @@ const std::vector<gs::GameRule>& all_rules() {
     int count = 0;
     const sh::Setting* table = sh::settings_table(count);
     for (int i = 0; i < count; i++)
-      out.push_back({table[i].name, table[i].help, nullptr, table[i].values});
+      out.push_back(
+          {table[i].name, table[i].help, nullptr, table[i].values, true, table[i].related});
     for (const gs::GameRule& r : endpoint_rules()) out.push_back(r);
     out.insert(out.end(), std::begin(gs::kOvertimeRules), std::end(gs::kOvertimeRules));
     for (const gs::GameRule& r : cl::remix_rules()) out.push_back(r);  // the server's remix

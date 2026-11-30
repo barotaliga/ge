@@ -328,6 +328,7 @@ void rules_campaign_commands(ge::console::Console& con, Listen& listen, const Ga
                     next_map = content.first_map;
                     listen.cinematic = content.new_game_shows;  // the pack's movies first
                   });
+  con.set_command_related("newgame", "load save");
   con.add_command("coopgame",
                   "coopgame [bots] [novice|average|expert] [map]: a new coop game (everyone on "
                   "one team; each player comes back as he entered the level) with that many "
@@ -444,6 +445,7 @@ void campaign_commands(ge::console::Console& con, Listen& listen, const SearchPa
                     listen.opt.new_game = true;
                     next_map = content.start_map;
                   });
+  con.set_command_related("newgame", "load save");
   con.add_command(
       "coopgame",
       "coopgame [bots] [novice|average|expert] [map]: Starts a new coop game with companion bots "
@@ -576,6 +578,7 @@ void add_path_command(ge::console::Console& con, const SearchPath& files) {
           text.erase(0, nl == std::string::npos ? text.size() : nl + 1);
         }
       });
+  con.set_command_related("path", "whereis fs_restart");
   // The read-only links over the search path (classic/content/fs_words.hpp), and fs_restart's
   // listing of it; dir, fdir and whereis are the engine's (vfs/search_commands.hpp).
   const auto say = [](ge::console::Console& c, std::string text) {
@@ -607,6 +610,13 @@ void add_path_command(ge::console::Console& con, const SearchPath& files) {
                   [&files, say](ge::console::Console& c, const ge::console::Args&) {
                     say(c, ge::classic::content::fs_restart_text(files));
                   });
+  con.set_command_related("fs_restart", "path mod");
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {{"softlink", "softunlink link"},
+                                                              {"softunlink", "softlink unlink"},
+                                                              {"unlink", "link softunlink"},
+                                                              {"link", "unlink softlink"}};
+  for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
 
 }  // namespace shooters_edge::client

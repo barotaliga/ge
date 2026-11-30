@@ -152,10 +152,12 @@ void register_script_strings(Console& con) {
       "cvar_in",
       "cvar_in <cvar1> <cvar2> [<options>]: Puts the second setting's value into the first.",
       [](Console& c, const Args& a) { put_in(c, a, false); });
+  con.set_command_related("cvar_in", "cvar_out");
   con.add_command(
       "cvar_out",
       "cvar_out <cvar1> <cvar2> [<options>]: Takes the second setting's value out of the first.",
       [](Console& c, const Args& a) { take_out(c, a, false); });
+  con.set_command_related("cvar_out", "cvar_in");
   con.add_command("set_alias_str",
                   "set_alias_str <cvar> <alias>: Sets the setting to the alias's text.",
                   [](Console& c, const Args& a) {
@@ -190,6 +192,7 @@ void register_script_strings(Console& con) {
                     }
                     c.print(std::to_string(text_hash(a[1])));
                   });
+  con.set_command_related("hash", "eval");
 }
 
 }  // namespace ge::console

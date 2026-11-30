@@ -7,6 +7,7 @@
 #include "classicenhance/switches.hpp"
 
 #include <string>
+#include <utility>
 
 #include "classicenhance/upscaler.hpp"
 
@@ -215,6 +216,34 @@ void bind_switches(console::Cvars& cvars, Switches* values, console::Overlap ove
     spec.overlap = overlap;
     cvars.bind(spec, &(values->*s.field));
   }
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"r_burning", "r_fumes r_heathaze r_wade"},
+      {"r_decals", "r_hits"},
+      {"r_flares", "r_flames"},
+      {"r_fumes", "r_burning r_heathaze"},
+      {"r_heathaze", "r_fumes r_burning"},
+      {"r_hits", "r_decals r_shells"},
+      {"r_missiles", "r_trails"},
+      {"r_wade", "r_burning"},
+      {"r_flicker", "r_flames"},
+      {"r_parallax", "r_relief r_textures_upscale"},
+      {"r_rebake", "r_loadlit"},
+      {"r_respawns", "r_itempulse"},
+      {"r_shells", "r_hits"},
+      {"r_wind", "r_flames r_bonfires"},
+      {"scr_upscale", "r_upscaler s_upscale"},
+      {"r_bonfires", "r_flames r_wind"},
+      {"r_relief", "r_parallax r_textures_upscale"},
+      {"r_upscaler", "r_textures_upscale scr_upscale"},
+      {"s_upscale", "scr_upscale r_textures_upscale"},
+      {"r_beams", "cl_fakeshaft r_lightning"},
+      {"r_explosions", "r_explosionlight r_trails"},
+      {"r_flames", "r_drawflame r_flicker r_bonfires"},
+      {"r_teleports", "r_warps"},
+      {"r_textures_upscale", "r_relief r_parallax r_upscaler"}};
+  for (const auto& [word, related] : kRelated)
+    if (auto* cvar = cvars.find(word)) cvar->related = related;
 }
 
 void apply_bakes(const Switches& values, RunOptions* opts) {

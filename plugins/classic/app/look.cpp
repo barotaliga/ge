@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <string>
+#include <utility>
 
 #include "brush/map_fog.hpp"
 #include "console/words.hpp"
@@ -57,7 +58,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .help = "The picture's look.",
         .kind = gc::CvarKind::text,
         .values = "classic: crisp texels, the lightmaps, the palette; modern: filtered, "
-                  "real-time lights, bloom (the default)"},
+                  "real-time lights, bloom (the default)",
+        .related = "r_quality r_enhance"},
        &picture.look);
   // The modern look's real-time lights, exposure and bloom make a spark or a blast's light at the
   // classic's strength wash a room out, so its defaults turn them down.
@@ -74,7 +76,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .help = "How long a message in the middle of the screen stays, in seconds.",
         .min = 0,
         .max = 60,
-        .values = "0..60: the seconds it stays (2 the default)"},
+        .values = "0..60: the seconds it stays (2 the default)",
+        .related = "scr_printspeed"},
        &picture.centre_time);
   bind(cv,
        {.name = "r_fx_glow",
@@ -92,7 +95,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .help = "How strongly the maps' light shows: their light times this.",
         .min = 0,
         .max = 1000000,
-        .values = "1: as the maps were lit; 2: twice as bright"},
+        .values = "1: as the maps were lit; 2: twice as bright",
+        .related = "r_lightmap gamma"},
        &picture.light_modulate);
   bind(cv,
        {.name = "r_anisotropy",
@@ -100,7 +104,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .help = "How sharp the textures stay on surfaces seen at a slant, when they are smoothed.",
         .min = 0,
         .max = 16,
-        .values = "0: the renderer's own; 1: off; 2..16: that many samples, sharper"},
+        .values = "0: the renderer's own; 1: off; 2..16: that many samples, sharper",
+        .related = "r_texturemode r_picmip"},
        &picture.anisotropy);
   bind(cv,
        {.name = "r_bloom_strength",
@@ -122,7 +127,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .help = "Whether the models' animation is drawn between their frames, so a figure moves "
                 "smoothly.",
         .kind = gc::CvarKind::boolean,
-        .values = "0: each frame as the game steps it; 1: smoothly (the default)"},
+        .values = "0: each frame as the game steps it; 1: smoothly (the default)",
+        .related = "r_lerpmove"},
        &picture.lerp_models);
   bind(
       cv,
@@ -131,7 +137,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
        .help = "Whether the models' places in your own game are drawn between the server's frames.",
        .kind = gc::CvarKind::boolean,
        .values = "0: where each frame puts them; 1: smoothly, a monster's strides over their time "
-                 "(the default)"},
+                 "(the default)",
+       .related = "r_lerpmodels"},
       &picture.lerp_move);
   bind(cv,
        {.name = "r_arrival",
@@ -279,7 +286,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .max = 1,
         .values =
             "0: only lights whose source shows, flames, globes and lamps at their glowing fittings "
-            "(the default); 1: every light, and a figure darkens the light bounced round him"},
+            "(the default); 1: every light, and a figure darkens the light bounced round him",
+        .related = "r_dynamic"},
        &picture.fill_shadows);
   bind(cv,
        {.name = "r_reflections_strength",
@@ -324,7 +332,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .help = "A sky box drawn through every map's sky in place of the map's own.",
         .kind = gc::CvarKind::text,
         .values = "\"\": each map's own sky (the default); TEXT: the sky box of that name, "
-                  "its six pictures under env/ or gfx/env/"},
+                  "its six pictures under env/ or gfx/env/",
+        .related = "sky r_skyfog"},
        &picture.sky_name);
   bind(cv,
        {.name = "r_texturemode",
@@ -333,7 +342,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .kind = gc::CvarKind::text,
         .values = "\"\": as the look draws them (the default); TEXT: GL_NEAREST and the other "
                   "nearest modes for crisp square texels, GL_LINEAR_MIPMAP_LINEAR and the other "
-                  "linear modes for smooth ones"},
+                  "linear modes for smooth ones",
+        .related = "r_anisotropy r_picmip"},
        &picture.texture_mode);
   bind(cv,
        {.name = "r_loadlit",
@@ -341,7 +351,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .help = "Coloured light from a map's .lit file, fetched from a server when you lack it.",
         .kind = gc::CvarKind::boolean,
         .values = "1: each map in its coloured light where it has one (the default); 0: every "
-                  "map in its own grey light, and none fetched"},
+                  "map in its own grey light, and none fetched",
+        .related = "r_modulate"},
        &picture.load_lit);
   bind(cv,
        {.name = "r_drawflat",
@@ -370,7 +381,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .min = 0,
         .max = 1,
         .values = "1: it follows your view every frame (the default); 0: the server's line; "
-                  "between: part of the way"},
+                  "between: part of the way",
+        .related = "r_beams"},
        &picture.fake_shaft);
   bind(cv,
        {.name = "r_picmip",
@@ -379,7 +391,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .kind = gc::CvarKind::integer,
         .min = 0,
         .max = 4,
-        .values = "0: their full detail (the default); 1..4: each step halves it"},
+        .values = "0: their full detail (the default); 1..4: each step halves it",
+        .related = "r_texturemode"},
        &picture.picmip);
   const struct {
     const char* name;
@@ -403,7 +416,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .flags = gc::kArchive,
         .help = "Whether flashes, rockets and explosions light the walls and the models.",
         .kind = gc::CvarKind::boolean,
-        .values = "1: they do (the default); 0: none do"},
+        .values = "1: they do (the default); 0: none do",
+        .related = "r_rocketlight r_explosionlight"},
        &picture.dynamic);
   struct Kind {
     const char* name;
@@ -457,7 +471,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .min = 0,
         .max = 1,
         .values = "0: lit as the floor under them (the default); 0..1: lifted that far toward "
-                  "full light; 1: fully lit, unshaded"},
+                  "full light; 1: fully lit, unshaded",
+        .related = "r_powerupglow"},
        &picture.fullbright_skins);
   const struct {
     const char* name;
@@ -487,7 +502,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .flags = gc::kArchive,
         .help = "Whether taking an item flashes the view gold.",
         .kind = gc::CvarKind::boolean,
-        .values = "1: it does, as the game always did (the default); 0: never"},
+        .values = "1: it does, as the game always did (the default); 0: never",
+        .related = "v_blend"},
        &picture.bonus_flash);
   bind(cv,
        {.name = "v_cshiftpercent",
@@ -495,14 +511,16 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .help = "How strongly every tint of the view shows, in percent.",
         .min = 0,
         .max = 100,
-        .values = "0: none; 0..100: that percent of each; 100: all of it (the default)"},
+        .values = "0: none; 0..100: that percent of each; 100: all of it (the default)",
+        .related = "v_blend"},
        &picture.cshift_percent);
   bind(cv,
        {.name = "v_blend",
         .flags = gc::kArchive,
         .help = "Whether the view is tinted at all, by water, hits or powers.",
         .kind = gc::CvarKind::boolean,
-        .values = "1: it is (the default); 0: never"},
+        .values = "1: it is (the default); 0: never",
+        .related = "v_cshiftpercent v_contentblend"},
        &picture.poly_blend);
   bind(cv,
        {.name = "v_damagecshift_frac",
@@ -520,7 +538,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .flags = gc::kArchive,
         .help = "Every wall and floor drawn plain grey, so only the light on it shows.",
         .kind = gc::CvarKind::boolean,
-        .values = "0: textured (the default); 1: plain grey under its light"},
+        .values = "0: textured (the default); 1: plain grey under its light",
+        .related = "r_modulate"},
        &picture.lightmap_only);
   bind(cv,
        {.name = "r_fullbright",
@@ -544,7 +563,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .min = 0,
         .max = 1,
         .values = "0..1: that share of the fog's colour over the sky (0.5 the default), where "
-                  "the map does not set its own"},
+                  "the map does not set its own",
+        .related = "r_fog r_skyname"},
        &picture.sky_fog);
   bind(cv,
        {.name = "r_wateralpha",
@@ -553,7 +573,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .min = 0,
         .max = 1,
         .values = "0..1: 1 solid (the default), 0.5 half see-through, 0 not drawn (a server "
-                  "can keep water solid, and a map not made to be seen through shows less)"},
+                  "can keep water solid, and a map not made to be seen through shows less)",
+        .related = "r_waterwarp"},
        &picture.water_alpha);
   const struct {
     const char* name;
@@ -580,14 +601,16 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .min = 0,
         .max = 2,
         .values = "0: each in their own skin (the default); 1: everyone in the plain skin, in "
-                  "their colours; 2: their own skins, but none fetched from a server"},
+                  "their colours; 2: their own skins, but none fetched from a server",
+        .related = "allskins baseskin"},
        &picture.noskins);
   bind(cv,
        {.name = "baseskin",
         .flags = gc::kArchive,
         .help = "The skin of a player who names none, or one you do not have.",
         .kind = gc::CvarKind::text,
-        .values = "TEXT: the skin of that name (base, the default); \"\": the plain skin"},
+        .values = "TEXT: the skin of that name (base, the default); \"\": the plain skin",
+        .related = "allskins noskins"},
        &picture.base_skin);
   con.add_command(
       "allskins",
@@ -597,19 +620,22 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         k.print(picture.all_skins.empty() ? "Every player wears their own skin."
                                           : "Every player wears " + picture.all_skins + ".");
       });
+  con.set_command_related("allskins", "baseskin noskins enemyskin teamskin");
   bind(cv,
        {.name = "teamskin",
         .flags = gc::kArchive,
         .help = "The skin every teammate wears.",
         .kind = gc::CvarKind::text,
-        .values = "TEXT: that skin on every teammate; \"\": each their own (the default)"},
+        .values = "TEXT: that skin on every teammate; \"\": each their own (the default)",
+        .related = "enemyskin teamcolor"},
        &picture.team_skin);
   bind(cv,
        {.name = "enemyskin",
         .flags = gc::kArchive,
         .help = "The skin every enemy wears.",
         .kind = gc::CvarKind::text,
-        .values = "TEXT: that skin on every enemy; \"\": each their own (the default)"},
+        .values = "TEXT: that skin on every enemy; \"\": each their own (the default)",
+        .related = "teamskin enemycolor"},
        &picture.enemy_skin);
   const auto colours = [&con](const char* name, const char* help, const char* who, int* top,
                               int* bottom) {
@@ -655,6 +681,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         picture.fog = ge::brush::fog_words(f);
         ++picture.fog_serial;
       });
+  con.set_command_related("fog", "r_fog");
   bind(cv,
        {.name = "r_farland_warm",
         .help = "How much warmer the far land's air is than its own, in degrees C.",
@@ -670,7 +697,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .min = 0.3,
         .max = 1.5,
         .values = "0.3..1.5: that gamma, 1 as drawn and 0.5 the brightest the menu offers (1 "
-                  "the default)"},
+                  "the default)",
+        .related = "vid_hwgamma r_modulate"},
        &picture.gamma);
   ge::classicenhance::bind_switches(cv, &picture.ce);
   bind(cv,
@@ -685,7 +713,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .max = 1,
         .values = "0: none of it, every classic-enhance switch kept as set for when it is on "
                   "again; 1: each "
-                  "classic-enhance switch as set (the default)"},
+                  "classic-enhance switch as set (the default)",
+        .related = "r_quality r_look"},
        &picture.enhance);
   // Each dear switch's level when it is on (Stops), beside its classic-enhance switch.
   const auto level = [&](const char* name, const char* help, const char* values,
@@ -712,6 +741,24 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         "the far land round the map seen from high up (the default)",
         &picture.skies_quality);
   ge::brush::app::add_weather_cvars(cv, picture.weather);
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"cl_deadbodyfilter", "cl_gibfilter"},
+      {"enemycolor", "teamcolor enemyskin"},
+      {"r_drawflame", "r_flames"},
+      {"r_explosionlight", "r_dynamic r_explosions"},
+      {"r_powerupglow", "r_powershells"},
+      {"r_rocketlight", "r_dynamic r_trails"},
+      {"teamcolor", "enemycolor teamskin"},
+      {"v_pentcshift", "v_quadcshift v_ringcshift v_suitcshift"},
+      {"v_quadcshift", "v_pentcshift v_ringcshift v_suitcshift"},
+      {"v_ringcshift", "v_quadcshift v_pentcshift v_suitcshift"},
+      {"v_suitcshift", "v_quadcshift v_pentcshift v_ringcshift"},
+      {"cl_gibfilter", "cl_deadbodyfilter"},
+      {"r_itempulse", "r_respawns"},
+      {"r_waterwarp", "r_wateralpha"},
+      {"r_drawvweps", "cl_novweps"}};
+  for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
 
 void apply_enhance(Picture& picture, const gc::Cvars& cvars) {

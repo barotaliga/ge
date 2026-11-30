@@ -120,7 +120,8 @@ void add_chat_extras(con::Console& c, ChatExtras& x) {
           .min = 0,
           .max = 2,
           .values = "0: no time (the default); 1: hours and minutes; 2: seconds too while you "
-                    "watch or before the match"},
+                    "watch or before the match",
+          .related = "con_timeformat"},
          &x.timestamps);
   v.bind({.name = "con_highlight",
           .fallback = "0",
@@ -189,27 +190,31 @@ void add_chat_extras(con::Console& c, ChatExtras& x) {
           .min = 0,
           .max = 2,
           .values = "0: lines as sent; 1: line breaks shown as blanks in every chat line; 2: in "
-                    "every one but your own team's (the default)"},
+                    "every one but your own team's (the default)",
+          .related = "say"},
          &x.nofake);
   v.bind({.name = "tp_soundtrigger",
           .fallback = "~",
           .flags = con::kArchive,
           .help = "The characters that start a sound's name at the end of a teammate's line.",
           .kind = con::CvarKind::text,
-          .values = "\"\": off; CHARACTERS: any of them starts the name (~ the default)"},
+          .values = "\"\": off; CHARACTERS: any of them starts the name (~ the default)",
+          .related = "say_team"},
          &x.sound_trigger);
   v.bind({.name = "cl_queries",
           .fallback = "1",
           .flags = con::kArchive,
           .help = "Whether you answer f_version, !version and f_server when someone asks in chat.",
           .kind = con::CvarKind::boolean,
-          .values = "0: never; 1: answered (the default)"},
+          .values = "0: never; 1: answered (the default)",
+          .related = "f_ruleset"},
          &x.queries);
   c.add_macro(
       "lastip", [&x] { return x.seen.empty() ? std::string() : x.seen.back(); },
       con::MacroKind::plain, "The last address a game line named.");
   c.add_command("clearchathud", "clearchathud: Takes the chat lines off the screen.",
                 [&x](con::Console&, const con::Args&) { x.feed.clear(); });
+  c.set_command_related("clearchathud", "con_notify");
   c.add_command("followip",
                 "followip [n]: Joins the server whose address a chat line named last, or the one "
                 "named before that.",
@@ -226,6 +231,7 @@ void add_chat_extras(con::Console& c, ChatExtras& x) {
                   cc.print("Following " + to + "...");
                   cc.append("connect " + to);
                 });
+  c.set_command_related("followip", "connect");
   c.add_command("trigger",
                 "trigger [<command> <match>]: Runs a command when a server message matches. Alone, "
                 "it lists them.",
@@ -240,6 +246,7 @@ void add_chat_extras(con::Console& c, ChatExtras& x) {
                     if (t.command == a[1] && t.match == a[2]) return;  // set already
                   x.triggers.push_back({a[1], a[2]});
                 });
+  c.set_command_related("trigger", "untrigger");
   c.add_command("untrigger",
                 "untrigger <command> <match>: Takes away a message trigger, or every one with all.",
                 [&x](con::Console& cc, const con::Args& a) {
@@ -256,6 +263,7 @@ void add_chat_extras(con::Console& c, ChatExtras& x) {
                   });
                   if (n == 0) cc.print("No such message trigger.");
                 });
+  c.set_command_related("untrigger", "trigger");
 }
 
 void add_q2_chat_sound(con::Console& c, ChatExtras& x) {

@@ -661,6 +661,7 @@ void add_admin_commands(ge::console::Console& con, client::Listen& l, Remote& r)
                     if (!hosted(c, a))
                       c.print("users: you are not in a match. Start one with map, or connect.");
                   });
+  con.set_command_related("users", "user status");
   con.add_command(
       "status",
       "status: Lists every player in the match you host, with their id, ping, address and aids.",
@@ -670,6 +671,7 @@ void add_admin_commands(ge::console::Console& con, client::Listen& l, Remote& r)
                            "type users, or rcon <password> status"
                          : "status: you are not hosting a match");
       });
+  con.set_command_related("status", "kick users");
   con.add_command("kick", "kick <id|name>: Removes a player from the match you host.",
                   [&r, hosted](Con& c, const Args& a) {
                     if (hosted(c, a)) return;
@@ -677,6 +679,7 @@ void add_admin_commands(ge::console::Console& con, client::Listen& l, Remote& r)
                                        "Players can vote: vote kick <player>."
                                      : "You are not hosting a match.");
                   });
+  con.set_command_related("kick", "status users");
   for (const char* word : {"snap", "snapall"})
     con.add_command(word,
                     std::string(word) == "snap"

@@ -108,6 +108,7 @@ void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
                       listen.cshift[k] = std::clamp(
                           a.size() > k + 1 ? std::atof(a[k + 1].c_str()) : 0.0, 0.0, 255.0);
                   });
+  con.set_command_related("v_cshift", "gamma");
 
   // Any other line the window does not know goes to Quake II's rules (`use Railgun`, `drop`).
   con.set_unknown([&, first](const CArgs& a) {

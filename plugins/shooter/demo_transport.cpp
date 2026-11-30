@@ -107,6 +107,7 @@ void add_demo_transport(console::Console& console, DemoTransport& p, const DemoC
                         if (a.size() > 1) p.speed = std::clamp(std::atof(a[1].c_str()), 0.0, 20.0);
                         c.print("demo_speed " + std::to_string(p.speed));
                       });
+  console.set_command_related("demo_speed", "demo_pause");
   console.add_command(
       "demo_track",
       "demo_track <slot>: Makes a multiview demo's view follow the player in that slot.",
@@ -116,11 +117,13 @@ void add_demo_transport(console::Console& console, DemoTransport& p, const DemoC
         c.print("demo_track " + std::to_string(p.track) +
                 (p.track < 0 ? " (the lowest slot playing)" : ""));
       });
+  console.set_command_related("demo_track", "autotrack");
   console.add_command("demo_pause", "demo_pause: Pauses or plays the demo playing.",
                       [&p](Con& c, const CArgs&) {
                         p.paused = !p.paused;
                         c.print(p.paused ? "demo paused" : "demo playing");
                       });
+  console.set_command_related("demo_pause", "demo_speed demo_seek");
   console.add_command(
       "demo_seek",
       "demo_seek <time>: Moves the playing demo to a time, in seconds or minutes and seconds.",
@@ -131,6 +134,7 @@ void add_demo_transport(console::Console& console, DemoTransport& p, const DemoC
         else
           p.seek_ask = at;
       });
+  console.set_command_related("demo_seek", "demo_snapshots demo_pause");
   console.add_command(
       "demo_jump",
       "demo_jump [+|-][m:]<s>: Moves the playing demo to a time, or on or back by that much.",
@@ -167,9 +171,11 @@ void add_demo_transport(console::Console& console, DemoTransport& p, const DemoC
       });
   console.add_command("demo_next", "demo_next: Moves the playing demo to its next highlight.",
                       [&p](Con&, const CArgs&) { p.jump_ask++; });
+  console.set_command_related("demo_next", "demo_prev demo_highlights");
   console.add_command("demo_prev",
                       "demo_prev: Moves the playing demo back to the last highlight before now.",
                       [&p](Con&, const CArgs&) { p.jump_ask--; });
+  console.set_command_related("demo_prev", "demo_next demo_highlights");
   console.add_command("demo_highlights",
                       "demo_highlights [all]: Lists the playing demo's highlights, the tracked "
                       "player's or everyone's.",
@@ -178,6 +184,7 @@ void add_demo_transport(console::Console& console, DemoTransport& p, const DemoC
                         for (const std::string& line : calls.highlights(a[1] == "all"))
                           c.print(line);
                       });
+  console.set_command_related("demo_highlights", "demo_next demo_prev");
   console.cvars().bind({.name = "demo_skip_forward",
                         .fallback = "15",
                         .help = "How far forward Right (or L) moves a demo, in seconds.",
@@ -202,7 +209,8 @@ void add_demo_transport(console::Console& console, DemoTransport& p, const DemoC
        .min = 0,
        .max = 2,
        .values =
-           "0: hidden; 1: after the pointer moves or a key is pressed (the default); 2: always"},
+           "0: hidden; 1: after the pointer moves or a key is pressed (the default); 2: always",
+       .related = "demo_seek demo_pause"},
       &p.bar);
   console.cvars().bind(
       {.name = "demo_lerp",
@@ -211,7 +219,8 @@ void add_demo_transport(console::Console& console, DemoTransport& p, const DemoC
        .kind = console::CvarKind::integer,
        .min = 0,
        .max = 1,
-       .values = "0: each frame as read; 1: between frames (the default)"},
+       .values = "0: each frame as read; 1: between frames (the default)",
+       .related = "demo_speed"},
       &p.lerp);
   console.cvars().bind({.name = "demo_jump_skip_messages",
                         .fallback = "1",
@@ -230,7 +239,8 @@ void add_demo_transport(console::Console& console, DemoTransport& p, const DemoC
                         .min = 0,
                         .max = 3600,
                         .values = "0: none kept, a jump back reads from the beginning; 10: every "
-                                  "ten seconds (the default)"},
+                                  "ten seconds (the default)",
+                        .related = "demo_seek"},
                        &p.snap_every_s);
 }
 

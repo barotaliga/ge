@@ -64,7 +64,8 @@ void add_screenshot_cvars(console::Cvars& cvars, ScreenshotSettings& s) {
        .kind = console::CvarKind::text,
        .values =
            "png: lossless, the largest; jpg: smaller, a little lost (the default); avif: the "
-           "smallest, jpg without the encoders; heic: the platform's encoder, avif without it"},
+           "smallest, jpg without the encoders; heic: the platform's encoder, avif without it",
+       .related = "screenshot scr_quality scr_compression"},
       &s.format);
   cvars.bind({.name = "scr_quality",
               .fallback = "90",
@@ -73,7 +74,8 @@ void add_screenshot_cvars(console::Cvars& cvars, ScreenshotSettings& s) {
               .kind = console::CvarKind::integer,
               .min = 1,
               .max = 100,
-              .values = "1..100: 1 the smallest to 100 the best (90 the default)"},
+              .values = "1..100: 1 the smallest to 100 the best (90 the default)",
+              .related = "scr_format scr_chroma"},
              &s.quality);
   cvars.bind({.name = "scr_chroma",
               .fallback = "444",
@@ -83,7 +85,8 @@ void add_screenshot_cvars(console::Cvars& cvars, ScreenshotSettings& s) {
               .min = 420,
               .max = 444,
               .values = "420: halved each way, about a quarter smaller; 444: full, sharp coloured "
-                        "text (the default)"},
+                        "text (the default)",
+              .related = "scr_quality scr_format"},
              &s.chroma);
   cvars.bind({.name = "scr_folder",
               .fallback = "",
@@ -92,7 +95,8 @@ void add_screenshot_cvars(console::Cvars& cvars, ScreenshotSettings& s) {
               .kind = console::CvarKind::text,
               .values = "\"\": the game's screenshots folder (the default); NAME: a folder of "
                         "that name in the game's folder; PATH: a whole path (~/Desktop/quake, "
-                        "/Volumes/shots)"},
+                        "/Volumes/shots)",
+              .related = "scr_template screenshot"},
              &s.folder);
   cvars.bind({.name = "scr_template",
               .fallback = "",
@@ -101,7 +105,8 @@ void add_screenshot_cvars(console::Cvars& cvars, ScreenshotSettings& s) {
               .kind = console::CvarKind::text,
               .values = "\"\": named by the time it was taken (the default); NAME: that name, "
                         "its last run of X's the first free number (shotXXX: shot000, shot001 "
-                        "...)"},
+                        "...)",
+              .related = "scr_folder"},
              &s.name_template);
   cvars.bind({.name = "scr_compression",
               .fallback = "6",
@@ -111,7 +116,8 @@ void add_screenshot_cvars(console::Cvars& cvars, ScreenshotSettings& s) {
               .min = 0,
               .max = 9,
               .values = "0: stored, the largest and the fastest to write; 1..9: packed (6 the "
-                        "default)"},
+                        "default)",
+              .related = "scr_format"},
              &s.compression);
 }
 
@@ -167,6 +173,12 @@ void add_screenshot_format_commands(console::Console& console, Screenshots& writ
                           writer.request_format(k.format, quality);
                         });
   }
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"screenshotjpg", "screenshot scr_quality"},
+      {"screenshotpng", "screenshot scr_compression"},
+      {"screenshottga", "screenshot"}};
+  for (const auto& [word, related] : kRelated) console.set_related(word, related);
 }
 
 StillOptions still_options(const ScreenshotSettings& s, std::string& note) {

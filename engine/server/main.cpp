@@ -617,6 +617,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
         asked = std::move(want);
         switch_asked = true;
       });
+  con.set_command_related("mod", "mods fs_restart");
   // `serverrecord <name>` and `serverstop` (hand_record.hpp): the operator's own recording.
   HandRecording hand;
   con.add_command(
@@ -644,12 +645,14 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
         }
         cn.print(said);
       });
+  con.set_command_related("serverrecord", "serverstop");
   con.add_command("serverstop", "serverstop: Ends the recording serverrecord began.",
                   [&](console::Console& cn, const console::Args&) {
                     std::string said;
                     hand_record_stop(hand, s, said);
                     cn.print(said);
                   });
+  con.set_command_related("serverstop", "serverrecord");
   // `version`: the game's own build version.
   con.add_command(
       "version", "version: the server's version",
@@ -671,6 +674,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   };
   con.add_command("quit", "quit [reason]: end the server; every player is told and dropped",
                   [&](console::Console&, const console::Args& a) { ask_quit(a, false); });
+  con.set_command_related("quit", "recycle");
   // `dns` and `net_stats` over the server's socket; `$net_uprate` and `$net_dnrate`, the bytes a
   // second it sent and received over the last three seconds.
   gn::add_net_commands(con, [&]() -> const gn::Transport* { return c.offline ? nullptr : &sock; });
@@ -744,10 +748,12 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
         if (!text.empty() && text.back() == '\n') text.pop_back();
         cn.print(text);
       });
+  con.set_command_related("showip", "net_port dns");
   con.add_command("recycle",
                   "recycle [reason]: end the server and tell every player to reconnect; whatever "
                   "keeps it running starts it again",
                   [&](console::Console&, const console::Args& a) { ask_quit(a, true); });
+  con.set_command_related("recycle", "quit");
   const auto hand_stop = [&] {
     std::string said;
     if (hand_record_stop(hand, s, said)) std::printf("%s\n", said.c_str());
@@ -1097,6 +1103,7 @@ int main_body(int argc, char** argv, const ServerGame& game, const console::Manu
                   [](console::Console& cn, const console::Args& a) {
                     cn.print(server_macro_list(cn, a.size() > 1 ? a[1] : ""));
                   });
+  con.set_command_related("macrolist", "draw");
   ServerConfig c;
   // Each line the terminal prints, `con_prefix` before it (read at every line).
   con.set_sink([&c](std::string_view line) {
@@ -1318,7 +1325,11 @@ void add_game_words(console::Console& con, const ServerGame& game,
       std::make_shared<std::function<GameWordRun(const std::string&)>>(std::move(run));
   for (int i = 0; i < game.word_count; i++) {
     const GameWord& w = game.words[i];
-    if (con.commands().count(w.name) != 0) continue;
+    if (const auto had = con.commands().find(w.name); had != con.commands().end()) {
+      if (w.related != nullptr && had->second.related.empty())
+        con.set_command_related(w.name, w.related);
+      continue;
+    }
     con.add_command(w.name, w.help, [shared](console::Console& c, const console::Args& a) {
       switch ((*shared)(a.raw)) {
         case GameWordRun::taken:
@@ -1331,6 +1342,7 @@ void add_game_words(console::Console& con, const ServerGame& game,
           break;
       }
     });
+    if (w.related != nullptr) con.set_command_related(w.name, w.related);
     if (w.also != nullptr && con.commands().count(w.also) == 0)
       con.add_command_synonym(w.also, w.name);
   }

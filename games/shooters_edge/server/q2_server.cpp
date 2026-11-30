@@ -92,12 +92,14 @@ void register_cvars(Q2Server& s) {
                .fallback = "1",
                .flags = con::kServer,
                .help = "The deathmatch rules, with spawn points and respawns by attack.",
-               .values = "0: the single-player or coop game; 1: deathmatch (the default)"});
+               .values = "0: the single-player or coop game; 1: deathmatch (the default)",
+               .related = "coop teamplay fraglimit timelimit"});
   s.cvars.add({.name = "coop",
                .fallback = "0",
                .flags = con::kServer,
                .help = "Whether everyone plays on one team, cooperatively.",
-               .values = "0: not coop (the default); 1: coop"});
+               .values = "0: not coop (the default); 1: coop",
+               .related = "deathmatch skill"});
   // A dead player's running powerups left for others, off by default: Quake's quad drop by
   // the same name (`dmflags` 16384 drops it too), and one for each of Quake II's other timed
   // ones.
@@ -133,24 +135,28 @@ void register_cvars(Q2Server& s) {
                .fallback = "1",
                .flags = con::kServer,
                .help = "Which entities a map spawns and how many powerups are held.",
-               .values = "0: easy; 1: normal (the default); 2: hard; 3: hardest"});
+               .values = "0: easy; 1: normal (the default); 2: hard; 3: hardest",
+               .related = "coop"});
   s.cvars.add(
       {.name = "dmflags",
        .fallback = "0",
        .flags = con::kServer,
        .help = "Deathmatch's rule bits.",
        .values =
-           "0: none (the default); N: the sum of the bits, such as 8192 for infinite ammunition"});
+           "0: none (the default); N: the sum of the bits, such as 8192 for infinite ammunition",
+       .related = "deathmatch"});
   s.cvars.add({.name = "fraglimit",
                .fallback = "0",
                .flags = con::kServer,
                .help = "The frags that end the level.",
-               .values = "0: no limit (the default); 1..N: that many frags"});
+               .values = "0: no limit (the default); 1..N: that many frags",
+               .related = "timelimit deathmatch"});
   s.cvars.add({.name = "timelimit",
                .fallback = "0",
                .flags = con::kServer,
                .help = "The minutes that end the level.",
-               .values = "0: no limit (the default); 1..N: that many minutes"});
+               .values = "0: no limit (the default); 1..N: that many minutes",
+               .related = "fraglimit"});
   s.cvars.add(
       {.name = "sv_maplist",
        .fallback = "",
@@ -258,6 +264,15 @@ void register_cvars(Q2Server& s) {
                .max = 1,
                .values = "0: off; 0..1: that share"});
   s.sv.set.move.speedjump = s.opt.speedjump;
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"bob_pitch", "bob_roll bob_up run_pitch"},
+      {"bob_roll", "bob_pitch bob_up run_roll"},
+      {"bob_up", "bob_pitch bob_roll"},
+      {"run_pitch", "run_roll bob_pitch"},
+      {"run_roll", "run_pitch bob_roll"}};
+  for (const auto& [word, related] : kRelated)
+    if (auto* cvar = s.cvars.find(word)) cvar->related = related;
 }
 
 // The slots the loop's pool keeps (the endpoint and the listen read them by slot).

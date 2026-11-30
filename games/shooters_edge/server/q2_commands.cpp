@@ -392,18 +392,21 @@ void commands_cvars(Q2Server& s) {
                .fallback = "0",
                .flags = con::kServer,
                .help = "Whether a player may switch to a weapon with no ammunition for it.",
-               .values = "0: refused, and the player told (the default); 1: allowed"});
+               .values = "0: refused, and the player told (the default); 1: allowed",
+               .related = "g_quick_weap"});
   s.cvars.add({.name = "g_quick_weap",
                .fallback = "1",
                .flags = con::kServer,
                .help = "Whether the next and previous weapon keys step on from the weapon already "
                        "chosen, so presses skip ahead, its icon and name shown a moment.",
-               .values = "0: from the weapon in hand; 1: from the one chosen (the default)"});
+               .values = "0: from the weapon in hand; 1: from the one chosen (the default)",
+               .related = "g_fast_weap_switch weapnext"});
   s.cvars.add({.name = "g_swap_speed",
                .fallback = "1",
                .flags = con::kServer,
                .help = "How many frames a weapon's lowering and raising advance each frame.",
-               .values = "1: the classic pace (the default); 2..N: that many times faster"});
+               .values = "1: the classic pace (the default); 2..N: that many times faster",
+               .related = "g_fast_weap_switch"});
   // A match server's gameplay switches (q2_match.hpp's match; each 0 is the game as it was made).
   s.cvars.add({.name = "g_fast_weap_switch",
                .fallback = "0",
@@ -414,14 +417,16 @@ void commands_cvars(Q2Server& s) {
                .min = 0,
                .max = 2,
                .values = "0: both animations, as the game was made (the default); 1: no lowering; "
-                         "2: neither, the new weapon ready a tenth of a second after the switch"});
+                         "2: neither, the new weapon ready a tenth of a second after the switch",
+               .related = "g_swap_speed g_quick_weap"});
   s.cvars.add({.name = "g_teleporter_nofreeze",
                .fallback = "0",
                .flags = con::kServer,
                .help = "Whether a teleporter stops a player dead and holds him a moment, or sends "
                        "him out of the exit at the speed he came in.",
                .values = "0: stopped and held 160 ms, as the game was made (the default); 1: his "
-                         "speed along the ground kept, pointed the exit's way"});
+                         "speed along the ground kept, pointed the exit's way",
+               .related = "r_teleports"});
   s.cvars.add({.name = "g_spawn_mode",
                .fallback = "0",
                .flags = con::kServer,
@@ -429,7 +434,8 @@ void commands_cvars(Q2Server& s) {
                .min = 0,
                .max = 2,
                .values = "0: at random, not the spots near a player as the game picks them (the "
-                         "default); 1: at random, never the two nearest a player; 2: at random"});
+                         "default); 1: at random, never the two nearest a player; 2: at random",
+               .related = "deathmatch"});
   s.cvars.add({.name = "g_removed_weapons",
                .fallback = "0",
                .flags = con::kServer,
@@ -479,37 +485,43 @@ void commands_cvars(Q2Server& s) {
                .fallback = "4",
                .flags = con::kServer,
                .help = "The most players a team takes in a team match.",
-               .values = "0: no limit; N: N players (4, the default)"});
+               .values = "0: no limit; N: N players (4, the default)",
+               .related = "g_tdm_allow_pick"});
   s.cvars.add({.name = "g_tdm_allow_pick",
                .fallback = "0",
                .flags = con::kServer,
                .help = "Whether a team's captain may put a spectator on the team at once (pick); "
                        "else a pick is an invite the player accepts.",
-               .values = "0: an invite (the default); 1: at once"});
+               .values = "0: an invite (the default); 1: at once",
+               .related = "g_max_players_per_team g_locked_names"});
   s.cvars.add({.name = "g_locked_names",
                .fallback = "0",
                .flags = con::kServer,
                .help = "Whether the team names are fixed, so captains cannot rename their teams.",
-               .values = "0: captains rename them (the default); 1: fixed"});
+               .values = "0: captains rename them (the default); 1: fixed",
+               .related = "g_team_a_name g_team_b_name"});
   s.cvars.add({.name = "aimfix",
                .fallback = "0",
                .flags = con::kServer,
                .help = "Whether a player's shots fly from the gun to the point the crosshair is "
                        "on, rather than straight ahead from the gun.",
                .values = "0: straight ahead, as the game was made (the default); 1: onto the "
-                         "crosshair's point"});
+                         "crosshair's point",
+               .related = "hand"});
   s.cvars.add({.name = "g_machinegun_norecoil",
                .fallback = "0",
                .flags = con::kServer,
                .help = "Whether the machine gun's view stays level while it fires outside "
                        "deathmatch (it never climbs in deathmatch).",
-               .values = "0: it climbs 1.5 degrees a bullet, to 13.5 (the default); 1: level"});
+               .values = "0: it climbs 1.5 degrees a bullet, to 13.5 (the default); 1: level",
+               .related = "cl_kickangles"});
   s.cvars.add({.name = "g_footsteps",
                .fallback = "1",
                .flags = con::kServer,
                .help = "When players' footsteps sound.",
                .values = "0: never; 1: running on the ground faster than 225 units a second (the "
-                         "default); 2: on the ground at any pace; 3: always, in the air too"});
+                         "default); 2: on the ground at any pace; 3: always, in the air too",
+               .related = "cl_footsteps g_monsterfootsteps"});
   s.cvars.add({.name = "map_noareas",
                .fallback = "0",
                .flags = con::kServer,
@@ -539,18 +551,21 @@ void commands_cvars(Q2Server& s) {
                .flags = con::kServer,
                .help = "Whether a monster set to wait for a trigger that nothing can give (it has "
                        "no name) stands from the start instead of never appearing.",
-               .values = "0: it never appears, as the map was made (the default); 1: it stands"});
+               .values = "0: it never appears, as the map was made (the default); 1: it stands",
+               .related = "g_commanderbody_nogod"});
   s.cvars.add({.name = "g_monsterfootsteps",
                .fallback = "0",
                .flags = con::kServer,
                .help = "Whether walking monsters make footstep sounds as they walk, run and "
                        "stagger.",
-               .values = "0: silent feet, as the game was made (the default); 1: footsteps"});
+               .values = "0: silent feet, as the game was made (the default); 1: footsteps",
+               .related = "g_footsteps"});
   s.cvars.add({.name = "g_commanderbody_nogod",
                .fallback = "0",
                .flags = con::kServer,
                .help = "Whether the tank commander's body can be shot apart.",
-               .values = "0: it takes no harm (the default); 1: the first blow throws it apart"});
+               .values = "0: it takes no harm (the default); 1: the first blow throws it apart",
+               .related = "g_fix_triggered"});
   // Its `cheats` is the engine's sv_cheats under its name (one setting, so the status line and a
   // cheat setting read the same), latched as the game has it: a change takes hold on the next map.
   if (con::Cvar* cheats = s.cvars.find("sv_cheats"); cheats != nullptr) {
@@ -576,18 +591,21 @@ void commands_cvars(Q2Server& s) {
                .fallback = "baseq2",
                .flags = con::kServer | con::kServerInfo | con::kLatch,
                .help = "The game's name in the server info, for server browsers.",
-               .values = "baseq2 (the default)"});
+               .values = "baseq2 (the default)",
+               .related = "gamedate"});
   s.cvars.add({.name = "gamedate",
                .fallback = "Nov 22 2026",
                .flags = con::kServer | con::kServerInfo | con::kLatch,
                .help = "The date of the game's rules in the server info, for server browsers.",
-               .values = "a date, month day year"});
+               .values = "a date, month day year",
+               .related = "gamename"});
   s.cvars.add({.name = "maxentities",
                .fallback = "1024",
                .flags = con::kServer | con::kLatch,
                .help = "The entity slots a map may fill. This server makes room for every map, "
                        "so it is kept for configs that set it.",
-               .values = "N: slots (1024 the default)"});
+               .values = "N: slots (1024 the default)",
+               .related = "bsplist"});
   s.cvars.add({.name = "flood_msgs",
                .fallback = "4",
                .flags = con::kServer,
@@ -602,7 +620,14 @@ void commands_cvars(Q2Server& s) {
                .fallback = "10",
                .flags = con::kServer,
                .help = "The seconds a player who said too much is kept quiet.",
-               .values = "N: that many seconds (10 the default)"});
+               .values = "N: that many seconds (10 the default)",
+               .related = "floodprot"});
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {{"gun_x", "gun_y gun_z gun_model"},
+                                                              {"gun_y", "gun_x gun_z gun_model"},
+                                                              {"gun_z", "gun_x gun_y gun_model"}};
+  for (const auto& [word, related] : kRelated)
+    if (auto* cvar = s.cvars.find(word)) cvar->related = related;
 }
 
 void commands_spawn(Q2Server& s, int slot) {

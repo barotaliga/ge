@@ -443,6 +443,7 @@ void add_q2_download_command(ge::console::Console& con, Remote& r) {
                     const std::string why = q2_download(*r.q2, a[1]);
                     if (!why.empty()) c.print("Couldn't download " + a[1] + ": " + why);
                   });
+  con.set_command_related("download", "serverskins");
 }
 
 void add_q2_skins_command(ge::console::Console& con, Remote& r) {
@@ -465,6 +466,7 @@ void add_q2_skins_command(ge::console::Console& con, Remote& r) {
                               (look.empty() ? std::string("base") : look));
                     }
                   });
+  con.set_command_related("skins", "serverskins");
 }
 
 }  // namespace shooters_edge::net

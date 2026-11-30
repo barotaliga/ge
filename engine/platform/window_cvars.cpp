@@ -9,6 +9,7 @@
 #include "platform/window_cvars.hpp"
 
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/output.hpp"
@@ -63,7 +64,8 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                             "ramp rather than in the picture.",
                     .kind = console::CvarKind::boolean,
                     .values = "0: in the picture (the default); 1: by the display, where it has "
-                              "a ramp"},
+                              "a ramp",
+                    .related = "gamma"},
                    &w.hwgamma);
   // A Mac's full screen is a space of its own, which switching windows leaves rather than hides.
 #if defined(__APPLE__)
@@ -78,7 +80,8 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                             "window, the screen going back to the desktop's own mode.",
                     .kind = console::CvarKind::boolean,
                     .values = "1: minimised (the default, but on a Mac); 0: it stays full "
-                              "screen behind the other window (the default on a Mac)"},
+                              "screen behind the other window (the default on a Mac)",
+                    .related = "vid_alwaysontop"},
                    &w.minimize_on_focus_loss);
   con.cvars().bind({.name = "vid_display",
                     .fallback = "0",
@@ -93,7 +96,8 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                     .kind = console::CvarKind::number,
                     .min = 0,
                     .max = 1,
-                    .values = "0: silent; 0..1: that loudness (0.7 the default)"},
+                    .values = "0: silent; 0..1: that loudness (0.7 the default)",
+                    .related = "bgmvolume s_enable"},
                    &w.volume);
   con.cvars().bind({.name = "s_autofocus",
                     .fallback = "0",
@@ -103,7 +107,8 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                     .min = 0,
                     .max = 2,
                     .values = "0: always (the default); 1: not while the game is minimised; 2: "
-                              "only while the game's window is the one you are in"},
+                              "only while the game's window is the one you are in",
+                    .related = "s_enable volume"},
                    &w.auto_focus);
   const struct {
     const char* name;
@@ -135,7 +140,8 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                     .kind = console::CvarKind::text,
                     .values = "\"\": as the game opens it (the default); WxH: that size; "
                               "WxH+X+Y: that size, X and Y from the desktop's top left; +X+Y: "
-                              "that place alone"},
+                              "that place alone",
+                    .related = "vid_noborder vid_noresize"},
                    &w.geometry);
   con.cvars().bind({.name = "s_enable",
                     .fallback = "1",
@@ -144,7 +150,8 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                     .kind = console::CvarKind::integer,
                     .min = 0,
                     .max = 2,
-                    .values = "0: no sound at all; 1: the sound on (the default); 2: the same"},
+                    .values = "0: no sound at all; 1: the sound on (the default); 2: the same",
+                    .related = "volume"},
                    &w.sound);
   con.cvars().bind({.name = "s_device",
                     .fallback = "",
@@ -165,6 +172,13 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                       c.print(std::to_string(d.number) + ": " + d.name + ", " +
                               std::to_string(d.width_px) + "x" + std::to_string(d.height_px));
                   });
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"vid_alwaysontop", "vid_noborder"},
+      {"vid_noborder", "vid_notitle vid_geometry"},
+      {"vid_noresize", "vid_geometry"},
+      {"vid_notitle", "vid_noborder"}};
+  for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
 
 namespace {
