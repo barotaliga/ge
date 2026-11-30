@@ -114,7 +114,7 @@ struct Placed {
   float alpha = 1;  // how much of it shows, 0..1 (a mod's or the map's `alpha`; 1 solid)
   float scale = 1;  // its size about the origin (a mod's `scale`)
   float colormod[3] = {1, 1, 1};  // its light tinted, glowing texels kept (a mod's `colormod`)
-  // An item coming back as a hologram (r_respawns, classicenhance/hologram.hpp): the share of its
+  // An item coming back as a hologram (r_respawns, classic/enhance/hologram.hpp): the share of its
   // light that is the hologram's blue, and the blue shell over it (0: none).
   float holo_blue = 0, holo_shell = 0;
   sh::Vec3f origin, angles;
@@ -147,7 +147,7 @@ inline constexpr float kBoxLowUnits = -24, kBoxHighUnits = 32;
 // `figure_q2`: what a Quake II player's model 255 ("the client's own") is drawn as, in the look his
 // slot names (`Placed::skin_name`), when a recording or a joined server sends one.
 // `case_hull`, `case_brass`, `case_heavy`: the guns' spent cases (r_shells, shells.hpp), made by
-// classic enhance (classicenhance/shells.hpp's `casing_model`, in the game's palette), in
+// classic enhance (classic/enhance/shells.hpp's `casing_model`, in the game's palette), in
 // classic::Casing's order; never read from the packs.
 // `q2_fx` on: Quake II's model effects (q2_model_fx.hpp's Q2FxModel, in its order).
 // `bubble` after them: the bubble the engine draws under r_bubbles (classicenhance's replace.hpp),
@@ -218,7 +218,7 @@ Placed hologram_of(const Placed& item, const ge::classic::HologramLook& h);
 
 struct ModelLoad {
   std::span<const std::string> names;  // the server's model list
-  // The enhanced cache (`r_models_upscale`: classicenhance/cached.hpp's `find_cache`), or empty: a
+  // The enhanced cache (`r_models_upscale`: classic/enhance/cached.hpp's `find_cache`), or empty: a
   // model's skins drawn from its enhanced copies when they are all there and the atlas holds them.
   std::filesystem::path cache;
   // The visible weapons' list as the server named it (`//vwep`, classic/vweps.hpp), entry 0 the
@@ -243,7 +243,7 @@ struct ModelKind {
   uint32_t first = 0;  // its first morph model (a skin each) or sprite frame
   static constexpr uint32_t kNone = ~0u;
   uint32_t bare = kNone;  // a flame's first morph model without its painted flame
-  // The engine's effect drawn in its place (classicenhance/replace.hpp's table: "explosion",
+  // The engine's effect drawn in its place (classic/enhance/replace.hpp's table: "explosion",
   // "flare", "bubbles", "fire.<kind>"; empty: none), and for a flare or bubble sprite the made
   // frame drawn instead (render/sprite_shapes.hpp).
   std::string_view effect;

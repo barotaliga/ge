@@ -1,6 +1,6 @@
 // LAB `classic-weapons-fire`: the classic held weapons FIRING in the enhanced mode, on the
 // software adapter. Each weapon that throws a flame fires the engine's muzzle fire it is given
-// (classicenhance/weapons.hpp's `classic_fire_of`, a render/muzzle.hpp preset) from its real
+// (classic/enhance/weapons.hpp's `classic_fire_of`, a render/muzzle.hpp preset) from its real
 // model's muzzle: the shot plays the file's firing frames at ten a second, the placement kicks,
 // and the flame is staged every frame off the muzzle carried into the world through the gun's
 // lens (viewmodel's `muzzle_to_world`), so it rides the barrel. The flash the file draws is
@@ -333,7 +333,7 @@ void run(gl::Lab& lab) {
         lab.fail(
             "no muzzle look for " + g.name + " (\"" + std::string(f->muzzle) + "\" " +
                 std::string(f->knobs) + ")",
-            "next: name a render/muzzle.hpp preset and its knobs in classicenhance/weapons.cpp.");
+            "next: name a render/muzzle.hpp preset and its knobs in classic/enhance/weapons.cpp.");
         return;
       }
       guns.push_back(std::move(g));

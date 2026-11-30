@@ -33,7 +33,7 @@ constexpr uint32_t kMagicNative = 0x4556544e;
 // every rules frame of Quake II's server (`sv_fps` past 10), numbered by the frames the level has
 // run, where a stock client gets the tenths alone (q2/net/q2_net_server.hpp); an item taken and
 // when it comes back, svc id 119 to a spawned client when it is taken and again as it changes (the
-// client draws it coming back ahead of time, classicenhance/hologram.hpp), on either server; the
+// client draws it coming back ahead of time, classic/enhance/hologram.hpp), on either server; the
 // damage the player dealt (Quake II's temporary entity 128, the hit marker's) on Quake II's server;
 // named effects (bit 1) on Quake II's server are Quake's looks of Quake's weapons fired by its
 // rules under classic remix, temporary entities 129 to 134 (q2/server/q2_wire.hpp's `quake_looks`);

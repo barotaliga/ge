@@ -411,7 +411,7 @@ void run(gl::Lab& lab) {
                es::sheet_of(film.pics, film.names, 3), gl::Det::measured);
     }
   };
-  // AN ITEM COMING BACK (r_respawns, classicenhance/hologram.hpp): the item taken as the rules
+  // AN ITEM COMING BACK (r_respawns, classic/enhance/hologram.hpp): the item taken as the rules
   // take it (its model hidden, its think set for its return) at each moment of its last half
   // second, the window's own path from the rules' world's `back_in` to the drawn hologram; then
   // back, solid. Each moment drawn over a few frames so the see-through pattern resolves.

@@ -2,7 +2,7 @@
 title: A plugin left out of the build takes its settings, rows, tests and labs with it
 date: 2026-11-30
 scope: plugins/classicenhance/, plugins/classic/enhance/, games/shooters_edge/
-concepts: [build-module, GE_PLUGINS_OFF, SE_CLASSIC_ENHANCE, left-out, add_picture_cvars, menu]
+concepts: [build-module, plugins-off, left-out, picture-cvars, menu]
 ---
 
 Configure with `-DGE_PLUGINS_OFF=classicenhance` and build `se`, `secli`, `sesv` and `labs` to

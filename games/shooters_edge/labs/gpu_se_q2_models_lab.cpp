@@ -558,7 +558,7 @@ void run(gl::Lab& lab) {
       shots++;
       break;
     }
-    // AN ITEM COMING BACK (r_respawns, classicenhance/hologram.hpp): the armour taken (its row
+    // AN ITEM COMING BACK (r_respawns, classic/enhance/hologram.hpp): the armour taken (its row
     // hidden with its wait counted down, as the server's deathmatch keeps it) at each moment of its
     // last half second, through the window's own path from the row's `back_in` to the drawn
     // hologram; then back, solid. Each moment drawn over a few frames so the see-through resolves.

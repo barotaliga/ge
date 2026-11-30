@@ -520,7 +520,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       lab.fail(error, "Read the reason above. Skill: classicenhance.");
       return;
     }
-    // The window finds a pack's cache under this root (classicenhance/cache.hpp).
+    // The window finds a pack's cache under this root (classic/enhance/cache.hpp).
 #if defined(_WIN32)
     _putenv_s("GE_CLASSIC_CACHE", root.string().c_str());
 #else

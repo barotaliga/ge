@@ -1,6 +1,6 @@
 // LAB `classic-weapons`: the classic pack's held weapons in first person, inside a map of the
 // pack, lit by the map. Each weapon read by the classic model reader, put into the view-model
-// layer (classicenhance/weapons.hpp), placed by the classic row and drawn over the map as the
+// layer (classic/enhance/weapons.hpp), placed by the classic row and drawn over the map as the
 // player sees it from where they stand; the light is the lightmap under the player, the classic
 // floor, a shot's flash and (for the enhanced mode) the map's torches as live lights.
 //
