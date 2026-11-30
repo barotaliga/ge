@@ -1499,11 +1499,17 @@ std::string info_name(const Q2Server& s, int slot) {
   return "someone";
 }
 
+// A game for one: neither deathmatch nor co-op is single player, whatever room the server has
+// (the window hosts single player on a server with slots to spare).
+bool one_player(const Q2Server& s) {
+  return s.sv.set.maxclients <= 1 || (!deathmatch(s) && !coop(s));
+}
+
 // A player placed on the map, said to everyone at the high level with his login flash: in
-// deathmatch always (on joining and on every new map), in co-op and single player only when the
-// server has room for more than one.
+// deathmatch always (on joining and on every new map), in co-op only when the server has room for
+// more than one, in single player never.
 void announce_entry(Q2Server& s, int slot) {
-  if (!deathmatch(s) && s.sv.set.maxclients <= 1) return;
+  if (!deathmatch(s) && one_player(s)) return;
   if (!s.clients[slot].spectator) arrival_flash(s, slot, "sq_login");
   fight_print(s, -1, info_name(s, slot) + " entered the game\n", 2);
 }
@@ -1530,7 +1536,7 @@ void sq_connect(void* r, int slot, const std::string& name, bool spectator, bool
   }
   c = ClientInfo{};
   c.active = true;
-  if (s.sv.set.maxclients > 1) s.console.push_back(name + " connected");  // the console's alone
+  if (!one_player(s)) s.console.push_back(name + " connected");  // the console's alone
   c.spectator = spectator;
   c.bot = bot;
   c.userid = s.next_userid++;

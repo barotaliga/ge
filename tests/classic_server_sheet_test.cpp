@@ -1,7 +1,8 @@
 // plugins/classic/server_sheet: a stock QuakeWorld server's info gives its sheet (a missing limit
 // reads 0, the match mod's rules with their words, votes marked), the match mod's listings fill
-// the rules the info leaves out, and a Quake II server's `info` lines give its sheet (fixed rows,
-// a row a deathmatch flag; the match mod's votes and `settings` listing).
+// the rules the info leaves out, and a Quake II server's `info` lines give its sheet (a row a
+// deathmatch flag; the match mod's votes and `settings` listing). A stock server's own settings are
+// its owner's, each changed by its console line over the remote console.
 //
 // ge:summary Test: a stock classic server's settings sheet from its info and listings
 // ge:keywords test server-settings settings-sheet qw_sheet_from_info qw_match_listing_read
@@ -22,7 +23,7 @@ std::string value_of(const gs::SettingsSheet& s, std::string_view name) {
 
 }  // namespace
 
-TEST(a_plain_quakeworld_server_shows_its_info_fixed) {
+TEST(a_plain_quakeworld_server_shows_its_info_as_the_owners) {
   gs::SettingsSheet s;
   const std::string info = "\\maxfps\\77\\deathmatch\\3\\map\\dm3\\maxclients\\16\\hostname\\Arena";
   CHECK(qw_sheet_source(info, false) == SheetSource::qw_plain);
@@ -31,7 +32,17 @@ TEST(a_plain_quakeworld_server_shows_its_info_fixed) {
   CHECK(value_of(s, "map") == "dm3" && value_of(s, "deathmatch") == "3");
   CHECK(value_of(s, "timelimit") == "0" && value_of(s, "fraglimit") == "0");  // left out: 0
   CHECK(gs::sheet_find(s, "mode") == nullptr);
-  for (const gs::SheetRow& r : s.rows) CHECK(r.how == gs::SheetHow::fixed);
+  // No word a player may say: every setting is the owner's, its line the server's console's.
+  for (const gs::SheetRow& r : s.rows)
+    CHECK_MSG(r.how == (r.name == "*version" ? gs::SheetHow::fixed : gs::SheetHow::admin), r.name);
+  CHECK(gs::sheet_change_lines(*gs::sheet_find(s, "timelimit"), "20") ==
+        std::vector<std::string>{"timelimit 20"});
+  CHECK(gs::sheet_change_line(*gs::sheet_find(s, "map"), "dm4") == "map dm4");
+  CHECK(gs::sheet_change_line(*gs::sheet_find(s, "hostname"), "Big Arena") ==
+        "hostname \"Big Arena\"");
+  // The info sent again after the change: the new value.
+  qw_sheet_from_info(s, info + "\\timelimit\\20");
+  CHECK(value_of(s, "timelimit") == "20");
 }
 
 TEST(the_match_mod_shows_its_mode_and_its_words) {
@@ -100,7 +111,13 @@ TEST(a_quake_ii_server_shows_its_info_and_flags) {
   CHECK(value_of(s, "timelimit") == "0");
   CHECK(value_of(s, "dmflags:16") == "on" && value_of(s, "dmflags:1024") == "on");
   CHECK(value_of(s, "dmflags:4") == "off");
-  for (const gs::SheetRow& r : s.rows) CHECK(r.how == gs::SheetHow::fixed);
+  // The owner's over the remote console: the map, deathmatch, the limits, the name; the slots
+  // (taken at the next map), the program and the flags fixed.
+  for (const char* owners : {"map", "deathmatch", "timelimit", "fraglimit", "hostname"})
+    CHECK_MSG(gs::sheet_find(s, owners)->how == gs::SheetHow::admin, owners);
+  for (const char* fixed : {"maxclients", "version", "gamename", "dmflags:16"})
+    CHECK_MSG(gs::sheet_find(s, fixed)->how == gs::SheetHow::fixed, fixed);
+  CHECK(gs::sheet_change_line(*gs::sheet_find(s, "fraglimit"), "30") == "fraglimit 30");
 }
 
 TEST(quake_iis_match_mod_votes_and_lists_its_settings) {
