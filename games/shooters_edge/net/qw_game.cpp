@@ -65,6 +65,7 @@
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/commands.hpp"
 #include "shooters_edge/server/dedicated.hpp"
+#include "shooters_edge/server/game_module.hpp"
 #include "shooters_edge/server/lobby.hpp"
 #include "shooters_edge/server/qvm_server.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
@@ -330,11 +331,12 @@ bool open_map(const Game& g, const std::string& name, std::shared_ptr<cl::Loaded
   }
   if (!map) return false;
   const float speedjump = g.host != nullptr ? g.host->speedjump : 0.0f;  // pm_speedjump
-  // A map of the family that carries brushes runs on the rules that trace them (Quake II's),
-  // whatever the program: the programs' rules trace clip hulls (docs/goals/M18v.md, M18v2).
-  // Classic remix (client/remix.hpp) plays such a map on the program's rules instead, its models
-  // traced through their brushes (`program_rules`).
-  const bool brushes = map->spec.brushes != nullptr && !map->program_rules;
+  // A map of the family that carries brushes runs on the rules of the game module that takes it
+  // (Quake II's), whatever the program: the programs' rules trace clip hulls (docs/goals/M18v.md,
+  // M18v2). Classic remix (client/remix.hpp) plays such a map on the program's rules instead, its
+  // models traced through their brushes (`program_rules`).
+  const sv::GameModule* module = map->program_rules ? nullptr : sv::module_for_map(map->spec);
+  const bool brushes = module != nullptr;
   if (!g.native_library.empty()) {
     // The mod's own rules: its game library hosted unchanged, on the map's brushes or its clip
     // hulls (q2_native.hpp).
@@ -351,14 +353,12 @@ bool open_map(const Game& g, const std::string& name, std::shared_ptr<cl::Loaded
     if (!map->file.empty()) ns->map_checksum = sv::q2_map_checksum(map->file);
     rules = sv::native_q2_runner(std::move(ns));
   } else if (brushes) {
-    sv::Q2ServerOptions so;
-    so.seed = c.seed;
-    so.clients_take_view = true;  // the QuakeWorld protocol's clients take the server's view
-    so.speedjump = speedjump;
-    so.pack = sv::q2_pack_of_folder(g.files.folder);  // a mission pack's folder plays its rules
-    std::unique_ptr<sv::Q2Server> sq = sv::make_q2_server(so);
-    sq->sv.set.maxclients = qw_slots(c);
-    rules = sv::q2_runner(std::move(sq));
+    sv::ModuleRules mo;
+    mo.seed = c.seed;
+    mo.max_clients = qw_slots(c);
+    mo.speedjump = speedjump;
+    mo.folder = g.files.folder;  // a mission pack's folder plays its rules
+    rules = module->make_rules(mo);
   } else if (!g.module.empty()) {
     sv::QvmServerOptions so;
     so.seed = c.seed;
