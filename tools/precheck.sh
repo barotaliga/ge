@@ -10,7 +10,8 @@
 #      se-games-check Shooter's Edge's licence for every SE_GAMES subset (tools/check-se-games.cmake)
 #   4. release       the changeset fragments valid
 #      mapsdk        the map SDK's Python tests (tools/mapsdk), all but the real builds
-#      lift-check    a session that read GPL source (`tools/lift.mjs read`) changed code only of
+#      lift-check    a session that read GPL source (`tools/lift.mjs read`, the read hook, or
+#                    its transcript: `tools/licence-guard.mjs sweep`) changed code only of
 #                    that licence
 #      gpl-audit     when the change reaches C or C++ or the audit: every MPL-2.0 file against
 #                    the GPL sources (`make gpl-audit`, about a minute; CI's gpl-audit job)
@@ -89,7 +90,10 @@ gate_only='^(docs/|\.agents/|\.changes/|porting/.*\.md$|[^/]*\.md$|LICENSE$|\.gi
 # The list is taken whole first: under pipefail, grep -q quitting at its first match would kill
 # the listing with SIGPIPE and fail the pipe, and the build would be skipped.
 touched="$(git diff --name-only "$merge_base" --; git ls-files --others --exclude-standard)"
-# A session that read GPL source writes code only in directories of that licence (lift skill).
+# A session that read GPL source writes code only in directories of that licence (lift skill):
+# the reads in this session's transcript recorded first (the read hook misses a session started
+# above this checkout), then the change held to them.
+node tools/licence-guard.mjs sweep || true
 gate lift-check node tools/lift.mjs check --base="$base" || true
 # The GPL audit, when the change reaches C or C++ or the audit itself (its tool, its lists).
 if grep -Eq '\.(c|h|cc|cpp|hpp|inc|inl)$|^tools/(similarity|code-tokens)\.mjs$|^\.agents/skills/lift/' <<<"$touched"; then

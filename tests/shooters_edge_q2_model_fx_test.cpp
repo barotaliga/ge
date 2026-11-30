@@ -9,6 +9,7 @@
 // ge:keywords blaster-flare cable segment chain chain_share splash laser-sparks grapple
 // ge:keywords cl_smooth_explosions
 // ge:skill shooter render testing
+#include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/q2/client/q2_model_fx.hpp"
 
 #include <cmath>

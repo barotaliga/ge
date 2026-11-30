@@ -1,7 +1,8 @@
 // The UDP sockets over each OS's API (os_socket.hpp).
 //
 // ge:summary UDP sockets over BSD sockets and Winsock; the OS's entropy
-// ge:keywords net udp socket winsock sendto recvfrom
+// ge:keywords net udp socket winsock sendto recvfrom limited-broadcast directed-broadcast
+// ge:keywords getifaddrs lan-broadcast ehostunreach
 // ge:skill net
 // ge:test tests/net_udp_socket_test.cpp
 #include "net/udp_socket.hpp"
@@ -9,8 +10,14 @@
 #include <cstdlib>
 #include <cstring>
 #include <random>
+#include <vector>
 
 #include "net/os_socket.hpp"
+
+#if !defined(_WIN32)
+#include <ifaddrs.h>
+#include <net/if.h>
+#endif
 
 namespace ge::net {
 
@@ -55,7 +62,63 @@ void udp_close(UdpSocket& s) {
   s.local = Address{};
 }
 
+namespace {
+
+bool limited_broadcast(const Address& a) {
+  return a.family == Family::ipv4 && a.bytes[0] == 255 && a.bytes[1] == 255 && a.bytes[2] == 255 &&
+         a.bytes[3] == 255;
+}
+
+// Each up IPv4 interface's own broadcast (its subnet's, as 192.168.0.255), loopback left out.
+std::vector<Address> directed_broadcasts(uint16_t port) {
+  std::vector<Address> out;
+#if !defined(_WIN32)
+  ifaddrs* list = nullptr;
+  if (::getifaddrs(&list) != 0) return out;
+  for (const ifaddrs* i = list; i != nullptr; i = i->ifa_next) {
+    if (i->ifa_addr == nullptr || i->ifa_addr->sa_family != AF_INET) continue;
+    if ((i->ifa_flags & IFF_UP) == 0 || (i->ifa_flags & IFF_LOOPBACK) != 0 ||
+        (i->ifa_flags & IFF_BROADCAST) == 0 || i->ifa_broadaddr == nullptr ||
+        i->ifa_broadaddr->sa_family != AF_INET)
+      continue;
+    sockaddr_storage b{};
+    std::memcpy(&b, i->ifa_broadaddr, sizeof(sockaddr_in));
+    Address a = from_sockaddr(b);
+    a.port = port;
+    bool known = false;
+    for (const Address& k : out) known = known || k == a;
+    if (!known && !limited_broadcast(a)) out.push_back(a);
+  }
+  ::freeifaddrs(list);
+#else
+  (void)port;  // Windows sends the limited broadcast out of every interface itself
+#endif
+  return out;
+}
+
+bool send_one(UdpSocket& s, const Address& to, const uint8_t* data, size_t size,
+              std::string* error);
+
+}  // namespace
+
+// THE LIMITED BROADCAST (255.255.255.255): macOS refuses it on a socket bound to no interface
+// (EHOSTUNREACH), and other systems send it out of one interface alone. Sent instead to each
+// interface's own broadcast, so a LAN probe reaches every subnet the machine is on; the limited
+// one only when the machine has none (no network, or Windows, which sends it everywhere itself).
 bool udp_send(UdpSocket& s, const Address& to, const uint8_t* data, size_t size,
+              std::string* error) {
+  if (limited_broadcast(to)) {
+    const std::vector<Address> each = directed_broadcasts(to.port);
+    bool any = false;
+    for (const Address& b : each) any = send_one(s, b, data, size, error) || any;
+    if (any) return true;
+  }
+  return send_one(s, to, data, size, error);
+}
+
+namespace {
+
+bool send_one(UdpSocket& s, const Address& to, const uint8_t* data, size_t size,
               std::string* error) {
   sockaddr_storage sa;
   SockLen len = 0;
@@ -77,6 +140,8 @@ bool udp_send(UdpSocket& s, const Address& to, const uint8_t* data, size_t size,
   }
   return true;
 }
+
+}  // namespace
 
 int udp_receive(UdpSocket& s, uint8_t* buffer, size_t capacity, Address& from) {
   if (s.handle == -1) return -1;

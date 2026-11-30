@@ -52,6 +52,10 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 
+namespace shooters_edge::server {
+struct GameModule;
+}
+
 namespace shooters_edge::client {
 
 // The install at `folder` (or its base folder picked): true with the install's folder in
@@ -106,8 +110,9 @@ struct GameContent {
   // `rules_campaign`): NEW GAME and `coopgame` start the multiplayer program's game with
   // `deathmatch` 0 on the start map.
   bool rules_campaign = false;
-  bool registered = false;    // the packs are the full game
-  std::string start_map;      // the profile's start map
+  const sv::GameModule* rules_module = nullptr;  // that game's module, whose rules keep its saves
+  bool registered = false;                       // the packs are the full game
+  std::string start_map;                         // the profile's start map
   sv::EpisodeOrder episodes;  // the start map and each episode's first map (the profile's)
   // The first map NEW GAME starts: the map the packs' default.cfg names for `newgame` (a pack's
   // own first map) when they hold it, else the start map when they hold it, else the game's

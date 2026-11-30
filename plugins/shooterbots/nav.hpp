@@ -91,6 +91,10 @@ struct NavSettings {
   // pods). Off by default: both games' campaigns turn it on, apart from the squeezes (Quake II's
   // campaign keeps those off).
   bool pockets = false;
+  // A walk along a beam (a floor no wider than a player's box with a deep fall on both sides) is a
+  // lip as a walk over lava is (`nav_mark_beams`: `NavLink::brink_side`). Off by default: Quake's
+  // campaign turns it on (e1m6's zigzag beam over the spike pit).
+  bool beams = false;
 };
 
 // `ride`: stand on a mover's top at rest and be carried to its far end (a plat). `swim`: through
@@ -520,6 +524,19 @@ inline bool air_carries(const MoveSettings& m) { return m.air_wish_cap <= 0 && m
 // at its feet marks the link `brink_side`. Needs `NavGraph::harm` (`nav_mark_harm` first). Returns
 // how many links it marked.
 int64_t nav_mark_side_harm(NavGraph& g, const MoveWorld& world, float side = 72, float near = 320);
+// THE BEAMS (`nav_mark_beams`; `NavSettings::beams`): a walk along a floor hardly wider than a
+// player's box, the floor falling away on both sides (e1m6's zigzag beam over the spike pit, 16
+// units across, a fall back to the room's start), is walked as a lip. Along its line, every 16
+// units, the player's box is moved out to each side, across the walk and along each axis (4 units
+// at a time), until the floor under it comes down more than `deep` under the walk's height; where
+// both sides of one of those fall within `width` of each other (no wall met first), the link is
+// marked `brink_side`: its corners turned at, not cut,
+// and it costs a lip's share more. One such place is enough (a walk off a beam's corner has the
+// other arm under it at its ends). A marked walk on which the box hangs off the beam's edge (no
+// floor within 10 units of its middle somewhere along it: a diagonal across a corner, held by 3
+// units of the beam) costs 10 s more, so the route keeps to the beam's arms. Only level walks
+// (their ends within a step). Returns how many links it marked.
+int64_t nav_mark_beams(NavGraph& g, const MoveWorld& world, float width = 64, float deep = 64);
 // Whether the player's box swept from `p` toward `to` (a wall stops it; a stair's step or two
 // climbed), then dropped to the floor (400 units at most), stands in lava or slime.
 bool nav_falls_in_harm(const MoveWorld& world, Vec3f p, Vec3f to);

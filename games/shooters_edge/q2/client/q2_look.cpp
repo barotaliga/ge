@@ -169,4 +169,18 @@ std::string q2_disguised(std::string_view look) {
   return folder + "/disguise";
 }
 
+bool q2_missile(int effects, Missile& m) {
+  using Kind = Q2Look::Missile;
+  const Q2Look look = q2_look(static_cast<uint32_t>(effects), 0);
+  const Kind kind = look.missile;
+  m.q2_spin = look.spinning;
+  if (kind == Kind::none) return m.q2_spin;
+  m.rocket = kind == Kind::rocket || kind == Kind::grenade;
+  m.grenade = kind == Kind::grenade;
+  m.bolt = kind == Kind::bolt;
+  m.bfg = kind == Kind::bfg;
+  if (kind >= Kind::flag1) m.q2_mark = static_cast<uint8_t>(kind);
+  return true;
+}
+
 }  // namespace shooters_edge::client

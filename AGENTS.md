@@ -146,8 +146,9 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   **ONE LICENCE PER SESSION:** a session that reads GPL source implements nothing outside the GPL
   modules of that same licence (GPL-2.0-or-later source for GPL-2.0-or-later code, GPL-3.0-or-later
   source such as Doom 3's only for GPL-3.0-or-later modules, never MPL code); it records the read
-  first (`node tools/lift.mjs read <spdx> --source=<project>`) and precheck's `lift.mjs check`
-  refuses code it changes elsewhere. Work elsewhere goes to another session.
+  first (`node tools/lift.mjs read <spdx> --source=<project>`; the read hook,
+  `tools/licence-guard.mjs`, records it on its own and denies the write) and precheck's `lift.mjs
+  check` refuses code it changes elsewhere. Work elsewhere goes to another session.
   `make gpl-audit` (CI's `gpl-audit` job, and precheck) holds every MPL file, function by function,
   against every GPL source in `.agents/skills/lift/gpl-sources.json` (id Software's Quake and
   Quake II today); a source is listed there before it is read for this tree.
