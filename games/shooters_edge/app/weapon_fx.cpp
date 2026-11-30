@@ -514,6 +514,7 @@ bool blast_light(const gr::Blast& b, double now_s, Light* out) {
   const double level = 2.6 * k;
   for (int i = 0; i < 3; ++i) out->colour[i] = level * flash.colour[i];
   out->group = kLightExplosion;
+  out->casts = true;  // a blast round a corner lights only what it sees (the high shadow stop)
   return true;
 }
 
