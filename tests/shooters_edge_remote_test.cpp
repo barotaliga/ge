@@ -1508,6 +1508,84 @@ TEST(the_window_through_the_node_reads_its_entities_off_the_snapshots) {
   CHECK(w.valid_frame >= 0 && w.entities_last >= 0);
 }
 
+// Through the node the other players come on the snapshots too (qw_native_ents.hpp): the window is
+// sent no playerinfo but its own, yet knows the player beside it where the server has him (on the
+// eighth's grid), with his move and the time since it, and its view draws him from the recording.
+TEST(the_window_through_the_node_reads_the_other_players_off_the_snapshots) {
+  Rig rig;
+  rig.with_other = true;
+  rig.serve = [](cn::ServerConfig& sc) { sc.native = true; };
+  rig.join_with = [](cn::ClientConfig& cc) { cc.native = true; };
+  CHECK(rig.start());
+  CHECK_MSG(rig.join(), "the window never played through the node");
+  int known = 0, near = 0, drawn = 0;
+  for (int f = 0; f < 3 * 77; f++) {
+    rig.frame();
+    const cn::QwClientEnd& w = rig.remote.end;
+    const int other = rig.other.playernum;
+    if (other < 0 || !w.player_seen[other]) continue;
+    known++;
+    const sh::Vec3f at = rig.server.game->sv.edicts[static_cast<size_t>(other) + 1].origin;
+    if (sh::length(w.players[other].origin - at) < 40) near++;  // within a frame's run
+    const auto& view = rig.remote.demo.state.players;
+    if (static_cast<size_t>(other) < view.size() && view[static_cast<size_t>(other)].model != 0)
+      drawn++;
+  }
+  const cn::QwClientEnd& w = rig.remote.end;
+  const int other = rig.other.playernum;
+  CHECK_MSG(known > 100, "frames knowing the other player: " + std::to_string(known));
+  CHECK_MSG(near * 10 >= known * 9, std::to_string(near) + " of " + std::to_string(known) +
+                                        " frames had him near where the server has him");
+  CHECK_MSG(drawn > 100, "frames whose view drew him: " + std::to_string(drawn));
+  CHECK(other >= 0 && w.players[other].has_command && w.players[other].has_msec);
+  // Only his own came classically: one a frame, about the frames read.
+  CHECK_MSG(w.svc_counts[cn::svc::playerinfo] <= w.full_frames + w.delta_frames + 2,
+            std::to_string(w.svc_counts[cn::svc::playerinfo]) + " playerinfo for " +
+                std::to_string(w.full_frames + w.delta_frames) + " frames");
+}
+
+// A player's row carries what a playerinfo tells another player, on its grid.
+TEST(a_native_row_carries_a_players_state) {
+  cn::PlayerState p;
+  p.slot = 5;
+  p.origin = {-1200.125f, 300.5f, 24};
+  p.velocity = {-320, 280, -500};
+  p.frame = 12;
+  p.modelindex = 0;
+  p.skin = 1;
+  p.effects = 8;
+  p.msec = 13;
+  p.command.msec = 13;
+  p.command.angles = {350, 90, 0};
+  p.command.forward = -400;
+  p.command.side = 350;
+  p.command.up = 0;
+  p.dead = true;
+  p.onground = true;
+  p.solid = false;
+  p.pm = cn::PmType::fly;
+  p.alpha = 128;
+  p.scale = 60;
+  double row[cn::kNativeRowFields];
+  cn::native_player_row(p, row);
+  const gn::Schema schema = cn::native_ents_schema();
+  for (int f = 0; f < schema.fields; f++)
+    row[f] = gn::dequantize(schema.spec[f], gn::quantize(schema.spec[f], row[f]));
+  CHECK(cn::native_row_is_player(row));
+  const cn::PlayerState b = cn::native_row_player(row);
+  CHECK(b.slot == 5 && b.frame == 12 && b.modelindex == 0 && b.skin == 1 && b.effects == 8);
+  CHECK(sh::length(b.origin - p.origin) < 0.11f && sh::length(b.velocity - p.velocity) < 0.01f);
+  CHECK(b.has_msec && b.msec == 13 && b.has_command && b.command.msec == 13);
+  CHECK(b.command.forward == -400 && b.command.side == 350 && b.command.up == 0);
+  CHECK(std::fabs(b.command.angles.x - 350) < 0.01f && std::fabs(b.command.angles.y - 90) < 0.01f);
+  CHECK(b.dead && !b.gib && b.onground && !b.solid && b.pm == cn::PmType::fly);
+  CHECK(b.alpha == 128 && b.scale == 60);
+  cn::EntityState st;
+  st.number = 40;
+  cn::native_row(st, row);
+  CHECK(!cn::native_row_is_player(row));
+}
+
 // A row carries every value of an entity's classic state, on its grid.
 TEST(a_native_row_carries_an_entitys_whole_state) {
   cn::EntityState st;

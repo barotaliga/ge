@@ -128,6 +128,10 @@ struct GameProfile {
   // of that is a whole screen: lines a second of a 200-line screen, or screens a second.
   std::string_view conspeed = "300";
   double conspeed_screen = 200;
+  // The model its players are drawn as, by its name in the server's list; "": each player's own
+  // figure under players/ (Quake II's), so a Quake figure in the list is a set piece (classic
+  // remix's bodies, profiles/remix_arsenal.hpp).
+  std::string_view player_model = "progs/player.mdl";
 };
 
 inline constexpr ProgramFile kQ1Multiplayer[] = {{.name = "qwprogs.dat"}, {.name = "progs.dat"}};
@@ -213,7 +217,8 @@ inline constexpr GameProfile kGameProfiles[] = {
      .arena_rules = "",
      .palette_look = false,
      .conspeed = "3",
-     .conspeed_screen = 1},
+     .conspeed_screen = 1,
+     .player_model = ""},
 };
 
 // The first row: Quake, the one every reader uses until a choice of game is made.

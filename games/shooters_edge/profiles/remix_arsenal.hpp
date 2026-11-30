@@ -19,7 +19,7 @@
 // ge:keywords remix classic-remix cr_items remix-arsenal held-frames q2-weapons
 // ge:keywords view-model pickup-model fire-sound by-role remix_arsenal held_frames
 // ge:keywords cr_models remix_figure player-figure cr_physics remix_physics sv_physics
-// ge:keywords movement-feel body-physics
+// ge:keywords movement-feel body-physics misc_explobox misc_deadsoldier dead-body set-piece
 // ge:skill shooter
 // ge:test tests/shooters_edge_remix_test.cpp
 #pragma once
@@ -158,13 +158,21 @@ constexpr const RemixArsenal* remix_arsenal(std::string_view played, std::string
 // A THING RENAMED (`Look`): a rules engine of our own that names its models and sounds in code
 // (Quake II's) wears another game's by name: each name the rules register is sent to the
 // players as `to`, an entity drawn with that model takes `skin`, and is drawn `offset` units from
-// where the rules hold it (the other game measures its items from another point of their box).
+// where the rules hold it (the other game measures its items from another point of their box),
+// on `frames[f]` for each frame `f` of `from` (empty: the same frame).
 struct Look {
   std::string_view from;
   std::string_view to;
   int32_t skin = 0;
   float offset[3] = {0, 0, 0};
+  std::span<const uint8_t> frames = {};
 };
+
+// Quake II's body a map lays down (`misc_deadsoldier`'s six poses: on the back, on the face,
+// headless on the back, curled up, headless sitting, run through) as Quake's player figure on
+// the last frame of a death of its own: the flattest four for the bodies lying (deaths a, the
+// axe's, c and d: under 16 units high), the least flat for the one sitting (e), a's for the last.
+inline constexpr uint8_t kQ1BodyPoses[] = {60, 49, 84, 93, 102, 60};
 
 // Where Quake's items stand against Quake II's: Quake II's lie 15 units over the
 // floor, the classic weapons and armour on it, its boxes from their corner, its artifacts 24 over.
@@ -176,7 +184,8 @@ inline constexpr float kArtifact = 24 - kQ2Lift;
 // machinegun and chaingun the nailguns, the hyperblaster, railgun and BFG the lightning gun), the
 // armour, the boxes and packs by kind and size, the artifacts, what the monsters' missiles look
 // and sound like, the pickups' sounds. The weapons in the hand are not renamed: Quake's own eight
-// are fired whole (q2/server/q2_quake_arms.hpp), their models and sounds their own.
+// are fired whole (q2/server/q2_quake_arms.hpp), their models and sounds their own. The map's
+// set pieces are Quake's where Quake has one: the exploding box, the bodies a map lays down.
 inline constexpr Look kQ2AsQ1[] = {
     // On the floor.
     {"models/weapons/g_shotg/tris.md2", "progs/g_shot.mdl", 0, {0, 0, kOnFloor}},
@@ -204,6 +213,9 @@ inline constexpr Look kQ2AsQ1[] = {
     {"models/items/quaddama/tris.md2", "progs/quaddama.mdl", 0, {0, 0, kArtifact}},
     {"models/items/invulner/tris.md2", "progs/invulner.mdl", 0, {0, 0, kArtifact}},
     {"models/items/enviro/tris.md2", "progs/suit.mdl", 0, {0, 0, kArtifact}},
+    // Set pieces: the box from its corner, the body from its middle (Quake II's from the floor).
+    {"models/objects/barrels/tris.md2", "maps/b_explob.bsp", 0, {-16, -16, 0}},
+    {"models/deadbods/dude/tris.md2", "progs/player.mdl", 0, {0, 0, 24}, kQ1BodyPoses},
     // In flight.
     {"models/objects/rocket/tris.md2", "progs/missile.mdl"},
     {"models/objects/grenade/tris.md2", "progs/grenade.mdl"},

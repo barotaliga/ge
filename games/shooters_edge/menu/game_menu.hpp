@@ -6,17 +6,10 @@
 // - **modern**: the engine's menu view (ui/menu_view.hpp) over the darkened game, the game's name
 //   at the top of the column, the dimmed rows' reason in the footer.
 //
-// OPTIONS ▸ CLASSIC ENHANCED holds the game the player loads and its enhancing:
-//
-// - **LOAD GAME** asks the window for the desktop's folder chooser (`take_load`); the window
-//   checks the folder, opens the install (client/game_folder.hpp), says which one with `set_game`,
-//   and starts its enhancing with `enhance_game` when `fs_enhance_auto` is on (the default).
-// - **ENHANCE** shows the enhancing, starting a run of the loaded install when none is running
-//   (each stage skipped when it is current): classic-enhance's own page (plugins/classicenhance/
-//   menu.hpp) in the main menu's place, its progress panel beside CANCEL and PLAY (which closes
-//   the menu: the window draws the world again from the cache when a run ends, `take_ended`). BACK
-//   returns to CLASSIC ENHANCED. It keeps the modern look in both looks, since its progress panel
-//   is drawn for that view. The run goes on in the background with the menu closed.
+// Classic enhance has no page of its own: a game loaded is enhanced in the background when
+// `fs_enhance_auto` is on (the default), or when the player types `enhance` (`enhance_game`), and
+// the window draws the world again from the cache when a run ends (`take_ended`). Its settings
+// are the console's; the VIDEO page's QUALITY sets them all at once (quality.hpp).
 //
 // OPTIONS ▸ SCREENSHOTS shows the screenshots F12 took (gallery_page.hpp over the engine's
 // gallery, capture/gallery.hpp): the window names their folder with `set_screenshots`; the arrows
@@ -47,13 +40,14 @@
 //
 // The commands it registers: `togglemenu` (what ESCAPE does), `menu_main`, `menu_options`,
 // `menu_quit`, `menu_screenshots`, `menu_servers`, `menu_demos`, `menu_games` (the menu opened on
-// that page); the cvars `menu_look` (auto, classic, modern) and `fs_enhance_auto` (1: a game loaded
-// is enhanced in the background at once). The game runs on under the menu; the keys go to it.
+// that page) and `enhance`; the cvars `menu_look` (auto, classic, modern) and `fs_enhance_auto` (1:
+// a game loaded is enhanced in the background at once). The game runs on under the menu; the keys
+// go to it.
 //
 // ge:summary The main menu over the game: ESCAPE, the presses, the classic or modern look, enhance
 // ge:keywords menu main-menu escape togglemenu menu_look classic modern look overlay pointer
 // ge:keywords classic-enhance enhance job switches help-pages window shooters-edge press_key
-// ge:keywords waiting-key rebind controls load-game take_load enhance_game fs_enhance_auto
+// ge:keywords waiting-key rebind controls enhance_game fs_enhance_auto hold_level_zero
 // ge:keywords background-enhance take_ended screenshots gallery menu_screenshots set_screenshots
 // ge:keywords server-browser join-a-game menu_servers servers demos menu_demos take_demo recipe
 // ge:keywords select-game menu_games take_game games-page menu-sound menu-cue take_cue click
@@ -72,7 +66,6 @@
 #include "capture/gallery.hpp"
 #include "classic/enhance_switches.hpp"
 #if SE_CLASSIC_ENHANCE
-#include "classicenhance/menu.hpp"
 #include "classicenhance/progress.hpp"
 #endif
 #include "console/console.hpp"
@@ -111,11 +104,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // (docs/console.md § Recipes); a player's window has none.
   void add_cvars(ge::console::Console& con, bool recipes = false);
   // A page that draws and reads its own rows is up (the server browser, the gallery, the demos,
-  // the games, classic enhance). A recipe's `menu_select` and `menu_list` refuse it, except
-  // classic enhance's pages, which are a menu of rows of their own (`recipe_menu`).
-  bool on_own_page() const {
-    return in_gallery_ || in_servers_ || in_demos_ || in_games_ || in_enhance_;
-  }
+  // the games). A recipe's `menu_select` and `menu_list` refuse it.
+  bool on_own_page() const { return in_gallery_ || in_servers_ || in_demos_ || in_games_; }
   // `menu_attract`: the recordings a classic game plays behind its main menu ("auto" the game's
   // own, "" none).
   const std::string& attract() const { return attract_; }
@@ -124,20 +114,17 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // The menus' size the loaded game sets (ClassicArt::scale, kept across set_art).
   float& menu_scale() { return art_.scale; }
   const ClassicArt& art() const { return art_; }
-  // LOAD GAME was pressed since the last call: the window shows the desktop's folder chooser.
-  bool take_load() { return std::exchange(load_asked_, false); }
-  // The folder picked was not loaded: `why` shown as LOAD GAME's hint until a game loads.
+  // The folder picked was not loaded: `why` shown on SELECT GAME's page.
   void load_refused(std::string why);
-  // The install the window has open (its folder; "" none): what ENHANCE enhances.
+  // The install the window has open (its folder; "" none): what `enhance` enhances.
   void set_game(std::string basedir);
   const std::string& game() const { return game_; }
   // `fs_enhance_auto`: a game loaded is enhanced at once (never in a build without classic
   // enhance, SE_CLASSIC_ENHANCE 0, where `enhance_game` refuses).
   bool auto_enhance() const { return auto_; }
   // A run of the loaded install started (one of another install stopped first; one of this
-  // install running is kept); with `watch` the menu, when open, shows it. False with the reason,
-  // which the enhancing page shows too.
-  bool enhance_game(bool watch, std::string* error);
+  // install running is kept). False with the reason.
+  bool enhance_game(std::string* error);
 #if SE_CLASSIC_ENHANCE
   // The run, null before the first.
   const ge::classicenhance::EnhanceJob* job() const { return job_.get(); }
@@ -205,15 +192,12 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   void settle() { settle_ = true; }
   // The look the menu draws in now.
   bool classic() const;
-  // Whether classic-enhance's menu is the one up.
-  bool in_enhance() const { return in_enhance_; }
   ge::ui::Menu& main() { return main_; }
   // The game's own menu (its adapter's `menu`) in place of Quake's: the pages rebuilt. With
   // `files` and `menu_script` on, the table's menu script found there is read over it
   // (menu_script.hpp) and what it could not use told in the console. The host's `table` must
   // name the table returned.
   const MenuTable& set_table(const MenuTable& table, const ge::vfs::SearchPath* files = nullptr);
-  ge::ui::Menu& enhance() { return enhance_; }
   // The setup page's live figure (player_view.hpp) and where it was drawn last (screen px).
   PlayerView& figure() { return figure_; }
   const ge::ui::Rect& figure_box() const { return figure_box_; }
@@ -223,13 +207,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   const std::vector<std::string>& problems() const { return problems_; }
 
  private:
-#if SE_CLASSIC_ENHANCE
-  // The run's board, or a failed one saying why the last run did not start.
-  ge::classicenhance::BoardView board() const;
-#endif
-  void watch_enhancing();
   void refresh_main(const Host& host);
-  void apply_enhance(const ge::ui::MenuEvent& e, Host& host);
   void update_figure(const ge::ui::MenuInput& in, const Host& host, double dt);
   void draw_figure(ge::ui::DrawList& list);
   void show_gallery();
@@ -282,22 +260,16 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   bool waiting_fresh_ = false;                // it started this frame
   std::string bind_key_;  // a recipe's key for the row waiting (`menu_bind`), given next frame
 
-  bool in_enhance_ = false;
   ge::classic::Switches switches_;
   bool auto_ = SE_CLASSIC_ENHANCE != 0;  // fs_enhance_auto
-  bool load_asked_ = false;              // LOAD GAME pressed, the window not told yet
   std::string game_;                     // the install loaded
   std::string attract_;                  // menu_attract
-  std::string load_note_;                // why the last folder picked was not loaded
   std::string job_game_;                 // the install the run is of
   std::string start_error_;              // why the last run did not start
   bool job_live_ = false;                // a run started and its end not taken
-  int pack_ = 0;                         // the classic-enhance menu's pack choice (one: the game)
-  ge::ui::Menu enhance_;
 #if SE_CLASSIC_ENHANCE
   std::unique_ptr<ge::classicenhance::EnhanceJob> job_;
 #endif
-  std::vector<ge::ui::Image> thumbs_;
 
   ge::capture::Gallery gallery_;
   GalleryPage gallery_page_;

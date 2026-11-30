@@ -1343,6 +1343,13 @@ void targets_rows(Q2Server& s) {
       if (e.classname == "misc_satellite_dish")
         r.frame = e.state < 0 ? 0 : std::min(kDishLast, int(s.frame_number) - e.state);
     }
+    // Under classic remix, the other game's piece where it has one (`sv_wear`: its model's skin,
+    // place and frame; profiles/remix_arsenal.hpp's set pieces).
+    sq_dress(s, r);
+    const size_t model = size_t(std::max(r.modelindex, 0));
+    const profiles::Look* l = model < s.model_looks.size() ? s.model_looks[model] : nullptr;
+    if (l != nullptr && r.frame >= 0 && size_t(r.frame) < l->frames.size())
+      r.frame = l->frames[size_t(r.frame)];
   }
 }
 

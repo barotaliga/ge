@@ -662,7 +662,18 @@ void on_entities(QwClientEnd& c, gn::Reader& r, bool delta) {
 bool native_frame(QwClientEnd& c) {
   const uint32_t seq = c.ch.incoming_sequence;
   ClientFrame& f = c.frames[seq & 63];
-  if (!native_ents_read(c.native_ents, f.ents)) return false;
+  NativeEntsClient& e = c.native_ents;
+  if (!native_ents_read(e, f.ents, &e.players)) return false;
+  // The other players came on it too: each as his playerinfo would have set him, his time the
+  // snapshot's arrival (once, so the prediction of him counts from it).
+  const bool fresh = e.rep.newest != e.players_tick;
+  e.players_tick = e.rep.newest;
+  for (const PlayerState& p : e.players) {
+    if (p.slot < 0 || p.slot >= 32 || p.slot == c.playernum) continue;
+    c.players[p.slot] = p;
+    c.player_seen[p.slot] = true;
+    if (fresh) c.player_at[p.slot] = c.now;
+  }
   f.sequence = seq;
   f.valid = true;
   c.valid_frame = static_cast<int>(seq);
@@ -885,14 +896,18 @@ void read_payload(QwClientEnd& c, const uint8_t* data, size_t size, size_t at) {
       c.voice_heard[m.ints[0]]++;
     apply(c, m);
   }
-  // Through the node the frame's entities came on the snapshots: the recording (and the window's
-  // view, which reads it live) gets them as the packet's full entity list, as the classic road
-  // would have carried them.
+  // Through the node the frame's entities and other players came on the snapshots: the recording
+  // (and the window's view, which reads it live) gets them as the packet's playerinfo and full
+  // entity list, as the classic road would have carried them.
   std::vector<uint8_t> with;
   if (c.native_ents.on && native_frame(c) && (c.record || c.level_record)) {
     with.assign(data, data + size);
     with.resize(size + kMaxMsgLen);
     gn::Writer w = gn::make_writer(with.data() + size, kMaxMsgLen);
+    for (const PlayerState& p : c.native_ents.players) {
+      gn::write_u8(w, svc::playerinfo);
+      write_playerinfo(w, p, c.ext);
+    }
     gn::write_u8(w, svc::packetentities);
     write_packet_entities(w, nullptr, c.frames[c.valid_frame & 63].ents, c.baselines, c.ext);
     if (!w.overflow) {

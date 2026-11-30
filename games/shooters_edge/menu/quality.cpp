@@ -29,10 +29,13 @@
 // in less than 1 but its frame took longer (1.56 ms against 1.13).
 //
 // ge:summary Shooter's Edge's picture quality: the table of the eleven levels, the command
-// ge:keywords quality r_quality quality_table add_quality preset-table
+// ge:keywords quality r_quality quality_table add_quality hold_level_zero preset-table
 // ge:skill console render
 // ge:test tests/shooters_edge_quality_test.cpp
 #include "shooters_edge/menu/quality.hpp"
+
+#include <string>
+#include <string_view>
 
 namespace shooters_edge::menu {
 
@@ -124,6 +127,16 @@ void add_quality(ge::console::Console& con) {
       "9: soft shadows from every light, the water's mirror and the far land (the default); 10: "
       "every map light casting the figures' shadows");
   con.set_command_related("r_quality", "r_scale r_look r_shadows_live r_water r_skies");
+}
+
+void hold_level_zero(ge::console::Console& con) {
+  for (const PresetRow& r : kTable.rows) {
+    ge::console::Cvar* c = con.cvars().find(r.cvar);
+    // The picture's size is a frame-rate step, not a look: it keeps its own default (the window's).
+    if (c == nullptr || std::string_view(r.cvar).starts_with("r_scale")) continue;
+    c->fallback = std::string(ge::console::preset_value(r, 0));
+    con.cvars().reset(*c, ge::console::Source::code);
+  }
 }
 
 }  // namespace shooters_edge::menu
