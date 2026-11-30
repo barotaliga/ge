@@ -101,11 +101,19 @@ struct ClientModule {
                double t, double dt, view::HandFrame& out) = nullptr;
   bool (*status)(const Listen& l, double t, hud::Status& out) = nullptr;
   bool (*sent_fov)(const Listen& l, double fov, double& sent) = nullptr;
+  // A level's stated map checksum (`stated`, a recording's or a joined server's) against the map
+  // file's: the line that says they differ (`server`: joined), "" when they match or it is not
+  // the game's to say. Asked of every module.
+  std::string (*map_version)(std::string_view stated, std::span<const uint8_t> file,
+                             bool server) = nullptr;
   // A recording of its format's held weapon (DemoState::module's): its place in the held set.
   int (*demo_weapon)(const DemoState& s) = nullptr;
   // Its rules seat companions of their own (`addbot` in a single-player or coop game).
   bool party = false;
 };
+
+// The first module's map_version line for these (""; none says the map differs).
+std::string map_version(std::string_view stated, std::span<const uint8_t> file, bool server);
 
 // The rows SE_GAMES built (written at configure time from client_modules.cpp.in).
 std::span<const ClientModule* const> client_modules();

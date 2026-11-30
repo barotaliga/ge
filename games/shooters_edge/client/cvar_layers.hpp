@@ -41,9 +41,9 @@
 #include "shooters_edge/client/chat_lines.hpp"
 #include "shooters_edge/client/console_log.hpp"
 #include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/session.hpp"
 #include "shooters_edge/menu/classic_console.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q2/client/q2_session.hpp"
 #include "shooters_edge/q2/client/q2_view.hpp"
 #include "shooters_edge/view/hand.hpp"
 
@@ -123,9 +123,9 @@ std::string auto_gender(std::string_view skin);
 // The loaded game's layer.
 struct GameCvarValues {
   std::string layer;  // "game:<id>", or "" before a game is loaded
-  // Every game's map commands (classic layer); Quake II's clock, cl_autopause and state cvars
-  // (q2_session.hpp), their defaults in every other game.
-  Q2Session q2;
+  // The session round the game (session.hpp): every game's map commands, chase view and mouse
+  // (classic layer); a game's own settings over it (Quake II's clock, cl_autopause, state cvars).
+  Session session;
   Q2Screen screen;  // Quake II's view and 2D settings (q2_view.hpp), bound as GameBindings::screen
   // Quake II's console log (console_log.hpp): written by the console's sink, wrapped once (when it
   // has one) by the first add_game_cvars, which shares it; off in every other game.

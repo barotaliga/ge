@@ -20,6 +20,7 @@
 #include "shooters_edge/q2/client/q2_held.hpp"
 #include "shooters_edge/q2/client/q2_listen.hpp"
 #include "shooters_edge/q2/client/q2_look.hpp"
+#include "shooters_edge/q2/client/q2_session.hpp"
 #include "shooters_edge/q2/client/q2_shells.hpp"
 #include "shooters_edge/q2/client/q2_view.hpp"
 #include "shooters_edge/q2/server/q2_mvd2.hpp"
@@ -87,6 +88,7 @@ const ClientModule q2_client_module{
     .held = &q2_held,
     .status = &status,
     .sent_fov = &sent_fov,
+    .map_version = &q2_map_version,
     .demo_weapon = &q2_demo_weapon,
     .party = true,
 };

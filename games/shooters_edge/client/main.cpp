@@ -94,6 +94,7 @@
 #include "shooters_edge/client/bot_client.hpp"
 #include "shooters_edge/client/cinematic.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/coop_mode.hpp"
 #include "shooters_edge/client/corners.hpp"
@@ -1001,7 +1002,7 @@ int run_main(int argc, char** argv) {
   cl::TakeIn copy_in;
   cl::InstallAsk install_ask = cl::ask_install(*window, args, measured);
   cl::add_take_in_commands(console, &folder_ask, &args.basedir, &music, &args.game,
-                           &game_cvars.q2.remap_tracks);
+                           &game_cvars.session.remap_tracks);
   cl::add_home_dir(console, data_root);
   if (!measured) cl::offer_packs(console, data_root);    // the packs here not yet taken in
   cl::add_games_command(console, installs, folder_ask);  // `games`: the installs found, `games <n>`
@@ -1280,7 +1281,7 @@ int run_main(int argc, char** argv) {
                             (ge::input::key_held(held, ge::input::key::left_shift) ||
                              ge::input::key_held(held, ge::input::key::right_shift));
     const ge::input::CaptureFacts facts{
-        .focused = focused && cl::q2_takes_mouse(game_cvars.q2, win.fullscreen),
+        .focused = focused && cl::takes_mouse(game_cvars.session, win.fullscreen),
         .console = con_view.open(),
         .menu = game_menu.open(),
         .watching = bench.active && bench.paced && !shift_look};
@@ -1596,7 +1597,7 @@ int run_main(int argc, char** argv) {
           if (!end_bench("the demo's map " + ds.map + ": " + error, t)) return 1;
           continue;
         }
-        if (std::string v = cl::q2_map_version(ds.map_checksum, bench_map->file, drawn_remote);
+        if (std::string v = cl::map_version(ds.map_checksum, bench_map->file, drawn_remote);
             !v.empty()) {  // a server's other map drops the game; a recording's plays on
           console.print(v);
           if (drawn_remote) console.append("disconnect");
@@ -1677,8 +1678,8 @@ int run_main(int argc, char** argv) {
       const double own_behind =  // cam_chase: the player's own view from behind him
           demo_eyes.behind > 0
               ? 0
-              : cl::q2_third_person(game_cvars.q2, view, ground,
-                                    behind_movers(bench_map ? &bench_map->spec.models : nullptr));
+              : cl::third_person_view(game_cvars.session, view, ground,
+                                      behind_movers(bench_map ? &bench_map->spec.models : nullptr));
       bench_demo_fx.draw_own = demo_eyes.behind > 0 || own_behind > cl::kOwnFigureUnits;
       bench_demo_fx.own_alpha = demo_eyes.behind > 0 ? 1 : float(cl::own_figure_alpha(own_behind));
       view.frame = static_cast<uint64_t>(presented);
@@ -1848,10 +1849,11 @@ int run_main(int argc, char** argv) {
     const bool movie = cl::cinematic_frame(cine, files, synth, cmd.buttons != 0, ui_up,
                                            !listen.pending_map.empty(), t);
     for (const std::string& line : std::exchange(cine.said, {})) tell(line, t);
-    const bool paused = movie || (game_cvars.q2.autopause && listen.server != nullptr && ui_up &&
-                                  cl::listen_players(listen) <= 1);
-    const double moved = cl::q2_game_dt(game_cvars.q2, win.host_framerate, wall);  // its clock
-    cl::q2_session_frame(console, game_cvars.q2, remote, listen, paused);  // cl_beginmapcmd ...
+    const bool paused = movie || (game_cvars.session.autopause && listen.server != nullptr &&
+                                  ui_up && cl::listen_players(listen) <= 1);
+    const double moved =
+        cl::session_game_dt(game_cvars.session, win.host_framerate, wall);   // its clock
+    cl::session_frame(console, game_cvars.session, remote, listen, paused);  // cl_beginmapcmd ...
     const int frames = paused ? 0 : cl::listen_advance(listen, moved, cmd);
     const bool frozen = paused || (listen.server != nullptr && listen.server->paused);  // `pause`
     const double drawn_dt = frozen ? 0 : wall, drawn_t = t - (game_paused += wall - drawn_dt);
@@ -1893,8 +1895,8 @@ int run_main(int argc, char** argv) {
     shown.aspect = h > 0 ? static_cast<double>(w) / h : shown.aspect;  // cl_adjustfov 0's
     cl::apply_view_cvars(camera_cvars, shown);
     ge::render::FrameView view = cl::frame_view(listen, shown, frames, drawn_t, drawn_dt);
-    const double behind = cl::q2_third_person(  // cam_chase
-        game_cvars.q2, view,
+    const double behind = cl::third_person_view(  // cam_chase
+        game_cvars.session, view,
         listen.map && !listen.map->spec.models.empty() ? &listen.map->spec.models[0] : nullptr,
         behind_movers(listen.map ? &listen.map->spec.models : nullptr));
     view.frame = static_cast<uint64_t>(presented);

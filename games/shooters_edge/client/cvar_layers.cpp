@@ -27,6 +27,7 @@
 #include "core/num_text.hpp"
 #include "shooters_edge/client/picture_files.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/q2/client/q2_session.hpp"
 #include "shooters_edge/sound/ambience.hpp"
 
 #include <algorithm>
@@ -1399,7 +1400,7 @@ void add_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProf
   c.cvars().set_scope(game_scope(game));  // its own values over the common ones (cvar.hpp)
   if (c.cvars().find("cl_beginmapcmd") == nullptr) {  // every game's session cvars, once
     con::CvarLayer classic(c.cvars(), kLayerClassic);
-    add_shared_session_cvars(c.cvars(), v.q2);
+    add_shared_session_cvars(c.cvars(), v.session);
     add_shared_gun_cvars(c.cvars(), b);
     // the 2D switch and the graph along the bottom (screen_2d.hpp)
     add_screen_2d_cvars(c.cvars(), b.screen != nullptr ? *b.screen : v.screen);
@@ -1412,20 +1413,20 @@ void add_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProf
     b.console_view->list_mode = -1;  // our own Tab
   }
   {  // only Quake II's cvars set them; what the frames saw is kept
-    Q2Session fresh;
-    fresh.joined = v.q2.joined;
-    fresh.map = v.q2.map;
-    fresh.begin_cmd = v.q2.begin_cmd;  // the map commands are every game's (classic layer)
-    fresh.change_cmd = v.q2.change_cmd;
-    fresh.disconnect_cmd = v.q2.disconnect_cmd;
-    fresh.grab = v.q2.grab;  // m_grab is every game's too, and the camera behind you
-    fresh.third_person = v.q2.third_person;
-    fresh.third_angle = v.q2.third_angle;
-    fresh.third_range = v.q2.third_range;
-    fresh.dist = v.q2.dist;
-    v.q2 = fresh;
+    Session fresh;
+    fresh.joined = v.session.joined;
+    fresh.map = v.session.map;
+    fresh.begin_cmd = v.session.begin_cmd;  // the map commands are every game's (classic layer)
+    fresh.change_cmd = v.session.change_cmd;
+    fresh.disconnect_cmd = v.session.disconnect_cmd;
+    fresh.grab = v.session.grab;  // m_grab is every game's too, and the camera behind you
+    fresh.third_person = v.session.third_person;
+    fresh.third_angle = v.session.third_angle;
+    fresh.third_range = v.session.third_range;
+    fresh.dist = v.session.dist;
+    v.session = fresh;
   }
-  if (game.id == "q2") add_q2_session_cvars(c.cvars(), v.q2);
+  if (game.id == "q2") add_q2_session_cvars(c.cvars(), v.session);
   if (b.view != nullptr) {  // gun_next, gun_prev and gun_model over the game's own weapons
     b.view->gun_frame = 0;
     b.view->gun_model = -1;
