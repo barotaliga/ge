@@ -1,12 +1,12 @@
 // Quake II's game library hosted unchanged (server/q2_native.hpp), held to the interface by
-// a library of our own built as a mod's is (shooters_edge_q2_native_fixture_game.cpp): found, loaded and
-// started, its lists and links, a player connected, moved and blocked by an entity, its messages,
-// a refusal, its commands, a level change asked for, an `error` that stops the map, a spark's way
-// by the table of directions, a turned brush entity traced in its own frame, and single player:
-// the spawn point, levels kept within a unit, the autosave, a save and its load, the refusals,
-// a new game's held settings; the extended interface: the features, the extra user info, the
-// calls a game makes (configstrings, clip, visibility, files, memory, a sound to one client) and
-// those it answers (per client, its own end of frame, whether it may be saved).
+// a library of our own built as a mod's is (shooters_edge_q2_native_fixture_game.cpp): found,
+// loaded and started, its lists and links, a player connected, moved and blocked by an entity, its
+// messages, a refusal, its commands, a level change asked for, an `error` that stops the map, a
+// spark's way by the table of directions, a turned brush entity traced in its own frame, and single
+// player: the spawn point, levels kept within a unit, the autosave, a save and its load, the
+// refusals, a new game's held settings; the extended interface: the features, the extra user info,
+// the calls a game makes (configstrings, clip, visibility, files, memory, a sound to one client)
+// and those it answers (per client, its own end of frame, whether it may be saved).
 //
 // ge:summary Tests for hosting Quake II's game library: load, spawn, move, messages, error
 // ge:keywords game-library native-host fixture m18v10
