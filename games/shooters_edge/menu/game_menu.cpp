@@ -264,7 +264,8 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                       c.print("Usage: menu_select <item>");
                       return;
                     }
-                    if (!open_ || on_own_page() || !main_.focus(a[1])) {
+                    ui::Menu& m = in_enhance_ ? enhance_ : main_;  // classic enhance's rows too
+                    if (!open_ || (on_own_page() && !in_enhance_) || !m.focus(a[1])) {
                       c.error("menu_select: no item '" + a[1] + "' on the page up",
                               "menu_list names the page's items");
                       return;
@@ -275,6 +276,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                   "menu_list: the page up and its items (focus '>', disabled '-') printed",
                   [this](Con& c, const CArgs&) {
                     c.print(!open_          ? std::string("menu closed")
+                            : in_enhance_   ? ui::describe_page(enhance_)
                             : on_own_page() ? std::string("a page of its own is up (no rows)")
                                             : ui::describe_page(main_));
                   });

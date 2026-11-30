@@ -643,7 +643,11 @@ bool campaign_map(void* ctx, const std::string& name, sv::MapSpec& out, std::str
   }
   // The weapon and armour rows as the window has them now (`cr_items` may have changed during the
   // last map): the next map's rules fire what its hand shows.
-  if (l.campaign_host) l.campaign_host->opt.every_map = l.opt.arsenal;
+  if (l.campaign_host) {
+    std::vector<std::string>& every = l.campaign_host->opt.every_map;
+    every = l.opt.arsenal;
+    every.insert(every.end(), l.opt.remix_info.begin(), l.opt.remix_info.end());
+  }
   l.map = std::move(m);
   out = l.map->spec;
   l.map_changed = true;
@@ -745,6 +749,8 @@ sv::CampaignOptions campaign_options(Listen& l, const ListenOptions& opt) {
   co.episodes = opt.episodes;
   co.settings = opt.arsenal;
   co.every_map = opt.arsenal;
+  // The remix told to everyone who joins the coop game (`remix_info_lines`), as on a match.
+  co.every_map.insert(co.every_map.end(), opt.remix_info.begin(), opt.remix_info.end());
   co.settings.push_back("sv_rjump 1");  // the rocket jump helpers, as on the window's match
   co.settings.push_back("sv_rrjump 1");
   co.settings.insert(co.settings.end(), opt.console.begin(), opt.console.end());
