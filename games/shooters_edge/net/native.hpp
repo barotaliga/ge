@@ -34,7 +34,11 @@
 
 namespace shooters_edge::net {
 
-inline constexpr uint32_t kNativeVersion = 1;
+inline constexpr uint32_t kNativeVersion = 2;  // 2: entities on the node's snapshots
+
+// The node's channels beyond the tunnel's (net/tunnel.hpp § THE GAME'S OWN CHANNELS): the
+// entities' snapshots down and the acks up (replication, net/replicate.hpp).
+inline constexpr int kNativeSnapshotChannel = 1, kNativeInputChannel = 2;
 
 // What `sv_protocol native` tells a client that came the classic way.
 inline constexpr const char* kNativeRefusal =
@@ -66,6 +70,9 @@ inline ge::net::TunnelConfig native_config(uint64_t seed) {
   ge::net::TunnelConfig c;
   c.protocol = ge::net::protocol_id("shooters_edge-native", kNativeVersion);
   c.seed = seed;
+  c.channels = 2;
+  c.delivery[kNativeSnapshotChannel - 1] = ge::net::Delivery::unreliable;
+  c.delivery[kNativeInputChannel - 1] = ge::net::Delivery::unreliable;
   return c;
 }
 

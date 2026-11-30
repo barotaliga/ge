@@ -1270,9 +1270,15 @@ void qw_frame(QwServer& s, int64_t now_us) {
         opened)
       s.transport = &s.tunnel->inner;
   }
-  if (s.tunnel) gn::tunnel_update(*s.tunnel, now_us);
+  if (s.tunnel) {
+    gn::tunnel_update(*s.tunnel, now_us);
+    if (!s.native_ents.on) native_ents_start(s.native_ents, *s.tunnel->node);
+  }
   frame_body(s, now_us);
-  if (s.tunnel) gn::tunnel_flush(*s.tunnel, now_us);
+  if (s.tunnel) {
+    native_ents_frame(s.native_ents, s);
+    gn::tunnel_flush(*s.tunnel, now_us);
+  }
 }
 
 namespace {

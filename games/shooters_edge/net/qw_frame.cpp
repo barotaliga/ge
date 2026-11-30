@@ -412,7 +412,9 @@ bool entity_seen(const QwServer& s, sh::Vec3f me, const sh::Edict& ed) {
   return false;
 }
 
-// The visible entities for a client, sorted by number, on its grid.
+}  // namespace
+
+// The visible entities for a client, sorted by number, on its grid (qw_server.hpp).
 void visible_entities(const QwServer& s, int slot, std::vector<EntityState>& out) {
   const QwClient& c = s.clients[slot];
   out.clear();
@@ -440,6 +442,8 @@ void visible_entities(const QwServer& s, int slot, std::vector<EntityState>& out
               [](const EntityState& a, const EntityState& b) { return a.number < b.number; });
   }
 }
+
+namespace {
 
 void send_static_updates(QwServer& s) {
   const int n = static_cast<int>(s.game->statics.size());
@@ -571,7 +575,12 @@ void send_frames(QwServer& s) {
         write_byte(w, svc::playerinfo);
         write_playerinfo(w, player_state(s, k, j), c.ext);
       }
-      visible_entities(s, j, ents);
+      // A client through the node has its entities on the node's snapshots (qw_native_ents.hpp).
+      const bool snapshots = s.tunnel && gn::tunnel_carried(*s.tunnel, c.address);
+      if (snapshots)
+        ents.clear();
+      else
+        visible_entities(s, j, ents);
       const std::vector<EntityState>* from = nullptr;
       if (c.delta_byte >= 0) {
         const uint32_t full = seq - ((seq - static_cast<uint32_t>(c.delta_byte)) & 0xffu);
@@ -582,10 +591,12 @@ void send_frames(QwServer& s) {
           write_byte(w, static_cast<int>(full & 0xff));
         }
       }
-      if (from == nullptr) write_byte(w, svc::packetentities);
-      write_packet_entities(w, from, ents, s.baselines, c.ext);
+      if (!snapshots) {
+        if (from == nullptr) write_byte(w, svc::packetentities);
+        write_packet_entities(w, from, ents, s.baselines, c.ext);
+      }
       f.ents = ents;
-      f.entities = !w.overflow;
+      f.entities = !w.overflow && !snapshots;
       if (!w.overflow && w.size + c.datagram.size() <= w.capacity)
         gn::write_bytes(w, c.datagram.data(), c.datagram.size());
     }

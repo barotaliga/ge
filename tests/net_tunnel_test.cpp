@@ -3,7 +3,7 @@
 // came; a datagram past the node's message size goes in pieces and comes back whole; what a client
 // sends before its node is accepted is held and goes once it is; a host with no node fails the
 // client's connect, and the same inner transport carries the client's game plainly from then on; a
-// lost piece loses its datagram and is counted.
+// lost piece loses its datagram and is counted; the game's own channel rides beside the tunnel's.
 //
 // ge:summary Tests: the tunnel carries a game's datagrams inside a node beside plain ones
 // ge:keywords test tunnel native-protocol pieces keep_foreign one-port fallback
@@ -171,4 +171,58 @@ TEST(a_lost_piece_loses_its_datagram_and_is_counted) {
   CHECK(host.tunnel.stats.lost == 1);
   CHECK(heard_back(c, bytes(1450, 7)));
   CHECK(host.answered == 1);
+}
+
+// The game's own channel beside the tunnel's: a message on it reaches the far end's node events
+// after tunnel_update, and the tunnel's datagrams go on as before.
+TEST(the_games_own_channel_rides_beside_the_tunnels) {
+  LinkConditions lan;
+  lan.latency_ms = 10;
+  SimNetwork net = make_sim_network(4, lan);
+  Echo host;
+  CHECK(open_sim_transport(host.outer, net, sim_address(0, 1)));
+  TunnelConfig hc = config(1);
+  hc.channels = 1;
+  hc.delivery[0] = Delivery::reliable;
+  CHECK(tunnel_host(host.tunnel, host.outer, hc));
+  Client native;
+  CHECK(open_sim_transport(native.outer, net, sim_address(1, 1)));
+  native.tunneled = true;
+  int64_t now = 0;
+  TunnelConfig cc = config(2);
+  cc.channels = 1;
+  cc.delivery[0] = Delivery::reliable;
+  CHECK(tunnel_connect(native.tunnel, native.outer, sim_address(0, 1), cc, now));
+  native.say(bytes(20, 5), now);
+  now = run(net, host, {&native}, now, 300);
+  CHECK(tunnel_joined(native.tunnel));
+  const std::vector<uint8_t> word = bytes(12, 9);
+  int peer = -1;
+  for (int p = 0; p < static_cast<int>(host.tunnel.node->peers.size()); p++)
+    if (peer_connected(*host.tunnel.node, p)) peer = p;
+  CHECK(peer >= 0);
+  if (peer < 0) return;
+  CHECK(node_send(*host.tunnel.node, peer, 1, word.data(), word.size()));
+  bool heard = false;
+  for (int i = 0; i < 30 && !heard; i++) {
+    now += 10000;
+    sim_advance(net, now);
+    host.frame(now);
+    tunnel_update(native.tunnel, now);
+    const Node& n = *native.tunnel.node;
+    for (const Event& e : n.events)
+      if (e.type == EventType::message && e.channel == 1 && e.size == word.size() &&
+          std::memcmp(event_data(n, e), word.data(), word.size()) == 0)
+        heard = true;
+    tunnel_flush(native.tunnel, now);
+  }
+  CHECK_MSG(heard, "the message on the game's own channel never reached the client's node");
+  CHECK(heard_back(native, bytes(20, 5)));
+  // A channel count the node cannot hold is refused.
+  Tunnel bad;
+  Transport bad_outer;
+  CHECK(open_sim_transport(bad_outer, net, sim_address(2, 1)));
+  TunnelConfig too_many = config(3);
+  too_many.channels = kMaxChannels;
+  CHECK(!tunnel_host(bad, bad_outer, too_many));
 }
