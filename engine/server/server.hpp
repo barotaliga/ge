@@ -341,6 +341,12 @@ struct ServerGame {
   // offline. Both null: the core's own node, session and hosting round `frame`.
   bool (*serve)(void* game, net::Transport& port, std::string& error) = nullptr;
   void (*net_frame)(void* game, int64_t now_us) = nullptr;
+  // The engine's node such a game runs on its port for its own clients (a tunnel carrying its
+  // protocol, net/tunnel.hpp), or null: with `sv_rendezvous` and `sv_visibility` invite or
+  // listed, the core registers the game there and lists it on that node (net/hosting.hpp, with
+  // no session: the slots `sv_maxclients`, the count `seated`), so a player behind another home
+  // router finds it and crosses both. Read once, after `serve`. May be null.
+  net::Node* (*native_node)(void* game) = nullptr;
   // The game's socket opened again (`net_restart`, perhaps on another port): the game's own
   // listeners beside it (a TCP port at the same address) opened again too. May be null.
   void (*reopened)(void* game, net::Transport& port) = nullptr;
@@ -409,7 +415,8 @@ struct Server {
   net::Transport* port = nullptr;  // the game's socket (null offline)
   net::Node node;
   net::SessionHost session;
-  net::Hosting hosting;
+  net::Hosting hosting;  // the core's node's, or a game's own node's (ServerGame::native_node)
+  bool listing = false;  // a game of its own protocol registered at the rendezvous on its node
   net::MasterBeat beat;  // sv_master's masters (none: no beat)
   uint64_t status_answers = 0;
   uint64_t public_secret = 0;  // an own-protocol game's status cookies (the node's otherwise)

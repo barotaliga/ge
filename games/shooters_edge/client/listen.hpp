@@ -280,6 +280,8 @@ struct ListenOptions {
   std::string password;  // what a player joining the match gives (sv_password; "": anyone)
   std::string gateway;   // the home router `open_port` asks (sv_gateway; "": the default route's)
   std::string masters;   // the masters a match others join reports itself to (sv_master; "": none)
+  std::string rendezvous;          // where it registers and is listed (sv_rendezvous; "": none)
+  std::string visibility = "lan";  // sv_visibility: lan, invite or listed
   std::string accounts_dir;
   // The window's lobby: two seats (a bot counts) before a match may start, and the player waits
   // on the lobby's own screen until he joins the warmup (F4).
@@ -328,6 +330,8 @@ inline void take_console_settings(ListenOptions& to, const ListenOptions& from) 
   to.open_port = from.open_port;
   to.gateway = from.gateway;
   to.masters = from.masters;
+  to.rendezvous = from.rendezvous;
+  to.visibility = from.visibility;
   to.login = from.login;
 }
 

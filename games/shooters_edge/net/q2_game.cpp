@@ -1619,6 +1619,10 @@ const gs::ServerGame& make() {
     s.fill_status = fill_status;
     s.serve = serve;
     s.net_frame = net_frame;
+    s.native_node = [](void* game) -> ge::net::Node* {  // listed at sv_rendezvous by the core
+      const Game& gm = *static_cast<const Game*>(game);
+      return gm.net && gm.net->tunnel ? gm.net->tunnel->node.get() : nullptr;
+    };
     s.reopened = reopened;
     s.tv_frame = tv_state;
     s.tv_keyframe = tv_state;
