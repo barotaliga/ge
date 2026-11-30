@@ -1,6 +1,6 @@
 // Tests: Quake II's dedicated server recorded by the server core (engine/server/record.hpp) and
 // played back (engine/server/playback.hpp) through its broadcast and watch hooks
-// (games/shooters_edge/net/q2_game_tv.hpp). Two clients of Quake II play a hall served on the
+// (games/shooters_edge/q2/net/q2_game_tv.hpp). Two clients of Quake II play a hall served on the
 // simulated network while the core records it with a keyframe every 2 s; played back, every slot's
 // view equals the live server's at every frame, from the start and after a seek into the middle.
 //
@@ -21,9 +21,9 @@
 #include "server/playback.hpp"
 #include "server/record.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/net/q2_client.hpp"
-#include "shooters_edge/net/q2_game.hpp"
-#include "shooters_edge/net/q2_net.hpp"
+#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_game.hpp"
+#include "shooters_edge/q2/net/q2_net.hpp"
 
 namespace {
 

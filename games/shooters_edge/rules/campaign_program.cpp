@@ -14,9 +14,9 @@
 #include <cstdint>
 #include <iterator>
 
+#include "shooters_edge/q2/rules/q2_arm_strings.hpp"
 #include "shooters_edge/rules/campaign_decl.hpp"
 #include "shooters_edge/rules/campaign_q2.hpp"
-#include "shooters_edge/rules/q2_arm_strings.hpp"
 
 namespace shooters_edge::server {
 

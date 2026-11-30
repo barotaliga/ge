@@ -1,9 +1,9 @@
 // LAB `se-q2`: QUAKE II'S MAPS ENTERED. A game folder of Quake II (its base folder of
 // numbered packs, as an install lays it out) opened through the client's search path with the
-// Quake II's content row and adapter (client/q2_adapter.cpp: the calls every classic game shares,
-// client/adapter_parts.hpp), each map read (version 38: the textures named in the map, their
-// pixels in wall texture files, plugins/brush/wal.hpp, coloured by the palette at the end of a PCX
-// picture), its world made as the window makes it (client/world_draw.hpp) and drawn from the
+// Quake II's content row and adapter (q2/client/q2_adapter.cpp: the calls every classic game
+// shares, client/adapter_parts.hpp), each map read (version 38: the textures named in the map,
+// their pixels in wall texture files, plugins/brush/wal.hpp, coloured by the palette at the end of
+// a PCX picture), its world made as the window makes it (client/world_draw.hpp) and drawn from the
 // player's start looking four ways, each view the classic look on the left and the modern look
 // (every classic-enhance switch at its default) on the right. The counts (maps, textures, textures
 // found in their files, entities, starts) are deterministic metrics; the pictures are measured.
@@ -52,8 +52,8 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/server/q2_server.hpp"
-#include "shooters_edge/server/q2_wire.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 #include "vfs/pak.hpp"
 
 namespace {

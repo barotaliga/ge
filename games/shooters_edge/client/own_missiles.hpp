@@ -30,7 +30,7 @@
 //   four at once as a rocket does, turned -6.6, -3.3, 3.3 and 6.6 degrees in a deathmatch, or in
 //   single play with 80 and 40 units/s to each side; its plasma ball (progs/plasma.mdl) waits 0.1
 //   s 24 ahead and 16 up, then flies at 1250 along the aim.
-// - QUAKE II'S (off the rules our server runs, server/q2_combat.hpp's kSqWeapons and q2_fight's
+// - QUAKE II'S (off the rules our server runs, q2/server/q2_combat.hpp's kSqWeapons and q2_fight's
 //   launch): a shot leaves from 8 under the eye, 24 ahead and 8 to the side for a blaster or a
 //   hyperblaster bolt, 8 and 8 for a grenade, a rocket or the BFG's ball (the side by the `hand`
 //   the player holds his gun in: right, left, or none when centred); a bolt flies at 1000, a rocket

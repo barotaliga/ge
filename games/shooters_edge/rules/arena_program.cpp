@@ -11,8 +11,8 @@
 #include <cstddef>
 #include <iterator>
 
+#include "shooters_edge/q2/rules/q2_arm_strings.hpp"
 #include "shooters_edge/rules/arena_decl.hpp"
-#include "shooters_edge/rules/q2_arm_strings.hpp"
 
 namespace shooters_edge::server {
 

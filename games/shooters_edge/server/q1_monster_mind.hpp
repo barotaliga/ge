@@ -35,7 +35,7 @@
 #include <cstdint>
 #include <string_view>
 
-#include "shooters_edge/server/q2_monster_kinds.hpp"
+#include "shooters_edge/q2/server/q2_monster_kinds.hpp"
 
 namespace shooters_edge::server::q1_mind {
 

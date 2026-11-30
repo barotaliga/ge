@@ -112,9 +112,9 @@
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q2/server/q2_native.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
-#include "shooters_edge/server/q2_native.hpp"
-#include "shooters_edge/server/q2_server.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "vfs/pak.hpp"
 

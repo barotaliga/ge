@@ -1,7 +1,7 @@
 ---
 title: A Quake II monster's attack the window should draw is sent as a named line effect
 date: 2026-11-13
-scope: games/shooters_edge/server/q2_monsters.cpp
+scope: games/shooters_edge/q2/server/q2_monsters.cpp
 concepts: [q2, monster, line-effect, cable, muzzle-flash, named-trail, ce-monsters]
 ---
 

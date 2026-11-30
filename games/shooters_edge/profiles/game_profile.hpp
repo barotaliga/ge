@@ -152,7 +152,7 @@ inline constexpr std::string_view kQ1Groups[] = {"7 6", "8", "3 2", "5 4", "1"};
 inline constexpr std::string_view kQ1Episodes[] = {"e1m1", "e2m1", "e3m1", "e4m1"};
 
 // Quake II's rules are a native library for one platform, which this build never loads: each
-// is named when found and passed over (our own runner plays its maps: server/q2_server.hpp).
+// is named when found and passed over (our own runner plays its maps: q2/server/q2_server.hpp).
 inline constexpr ProgramFile kQ2Programs[] = {
     {.name = "gamex86.dll", .form = ProgramForm::game_library},
     {.name = "gamex86_64.so", .form = ProgramForm::game_library},

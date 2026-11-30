@@ -14,10 +14,10 @@
 #include <string_view>
 
 #include "check.hpp"
-#include "shooters_edge/client/q2_model_fx.hpp"
-#include "shooters_edge/client/q2_temp_fx.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/q2/client/q2_model_fx.hpp"
+#include "shooters_edge/q2/client/q2_temp_fx.hpp"
 
 namespace {
 

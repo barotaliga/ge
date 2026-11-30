@@ -1,4 +1,4 @@
-// LAB `se-q2-cut`: WHAT EACH CLIENT OF QUAKE II'S SERVER IS SENT (server/q2_wire.hpp §
+// LAB `se-q2-cut`: WHAT EACH CLIENT OF QUAKE II'S SERVER IS SENT (q2/server/q2_wire.hpp §
 // the viewer's cut). Quake II's rules start on a map (a split hall built here, or a map of
 // the player's own packs with `--game` and `--map`), every entity is linked by its box, and an eye
 // is put in every cluster of the map in turn: how many of the entities shown the cut keeps for it,
@@ -25,8 +25,8 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/server/q2_server.hpp"
-#include "shooters_edge/server/q2_wire.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 
 namespace {
 
@@ -235,7 +235,7 @@ const gl::LabSpec kSpec{
     "se-q2-cut",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "Quake II server's frame cut to what each client may see (server/q2_wire.hpp)",
+    "Quake II server's frame cut to what each client may see (q2/server/q2_wire.hpp)",
     "net",
     "How many of a map's entities does Quake II's server send an eye in each of its clusters, "
     "and what does a whole frame of them cost against sending every entity?",

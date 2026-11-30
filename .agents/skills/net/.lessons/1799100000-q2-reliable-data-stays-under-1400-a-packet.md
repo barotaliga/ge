@@ -1,7 +1,7 @@
 ---
 title: Pace a Quake II server's reliable bulk by the backlog's bytes, never by pending messages
 date: 2026-11-22
-scope: games/shooters_edge/net/q2_votes.cpp
+scope: games/shooters_edge/q2/net/q2_votes.cpp
 concepts: [q2, reliable, channel, packet-size, pacing, settings-sheet, svc-120, ge-ext]
 ---
 

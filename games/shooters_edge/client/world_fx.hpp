@@ -96,10 +96,10 @@
 #include "shooters_edge/client/own_beam.hpp"
 #include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/q2_model_fx.hpp"
 #include "shooters_edge/client/shells.hpp"
 #include "shooters_edge/client/warps.hpp"
 #include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/q2/client/q2_model_fx.hpp"
 #include "shooters_edge/view/hand.hpp"
 
 namespace shooters_edge::client {

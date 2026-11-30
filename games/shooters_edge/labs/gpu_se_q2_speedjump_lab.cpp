@@ -55,7 +55,7 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 
@@ -436,7 +436,7 @@ void in_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   lab.metric("game.on.top-speed", on.top, "u/s");
   if (on.top <= off.top + 100)
     lab.fail("in the game the easy jump gained too little: " + to_fixed(on.top, 1) + " u/s",
-             "Check the user info reached the slot (server/q2_server.cpp sq_user_info), the "
+             "Check the user info reached the slot (q2/server/q2_server.cpp sq_user_info), the "
              "jump button reached the move as the up move (q2_command) and the aid read the "
              "Quake II's player (client/listen.cpp). Skill: shooter.");
 

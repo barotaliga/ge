@@ -1,4 +1,4 @@
-// Quake II's user info kept up to date (games/shooters_edge/net/q2_remote.hpp's
+// Quake II's user info kept up to date (games/shooters_edge/q2/net/q2_remote.hpp's
 // q2_user_info_moved): the settings as joined send nothing; a new skin (with the model's folder),
 // hand, fov (fov rounded) and msg move the user info once. The rename reaching a server is held
 // by tests/shooters_edge_q2_net_test.cpp.
@@ -10,7 +10,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/net/q2_remote.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
 
 namespace cn = shooters_edge::net;
 

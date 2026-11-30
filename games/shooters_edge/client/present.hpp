@@ -38,8 +38,8 @@
 #include "camera/first_person.hpp"
 #include "render/view.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/q2_arms_kick.hpp"
-#include "shooters_edge/client/q2_view.hpp"
+#include "shooters_edge/q2/client/q2_arms_kick.hpp"
+#include "shooters_edge/q2/client/q2_view.hpp"
 
 namespace shooters_edge::client {
 

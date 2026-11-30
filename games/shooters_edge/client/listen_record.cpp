@@ -19,8 +19,8 @@
 #include "replay/series.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/match_name.hpp"
-#include "shooters_edge/server/q2_mvd2.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_mvd2.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::client {
 

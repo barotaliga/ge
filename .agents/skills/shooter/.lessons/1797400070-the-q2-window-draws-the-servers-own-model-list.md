@@ -1,7 +1,7 @@
 ---
 title: The window draws a Quake II listen server's own model list, so a rename belongs in that list
 date: 2026-11-14
-scope: games/shooters_edge/server/q2_server.cpp, games/shooters_edge/client/world_models.cpp, games/shooters_edge/client/q2_adapter.cpp, games/shooters_edge/client/held.cpp
+scope: games/shooters_edge/q2/server/q2_server.cpp, games/shooters_edge/client/world_models.cpp, games/shooters_edge/q2/client/q2_adapter.cpp, games/shooters_edge/client/held.cpp
 concepts: [classic-remix, cr-items, sv-wear, q2, model-list, brush-model, palette, held-weapons]
 ---
 

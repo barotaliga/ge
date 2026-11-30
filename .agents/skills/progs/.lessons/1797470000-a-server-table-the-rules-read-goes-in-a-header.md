@@ -1,7 +1,7 @@
 ---
 title: A server table the rules must read goes in a header, its rule a template on the caller's draw
 date: 2026-11-27
-scope: games/shooters_edge/server/q2_monster_pain_rules.hpp, games/shooters_edge/server/q2_monster_pain.cpp, games/shooters_edge/rules/campaign_q2.hpp, games/shooters_edge/rules/campaign_q2_kinds.cpp
+scope: games/shooters_edge/q2/server/q2_monster_pain_rules.hpp, games/shooters_edge/q2/server/q2_monster_pain.cpp, games/shooters_edge/rules/campaign_q2.hpp, games/shooters_edge/rules/campaign_q2_kinds.cpp
 concepts: [remix, pain, pains-as-data, campaign, link-order, strings, shared-mind]
 ---
 

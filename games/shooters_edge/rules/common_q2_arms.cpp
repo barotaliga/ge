@@ -30,7 +30,7 @@
 #include "classic/q2_arms.hpp"
 #include "classic/q2_view.hpp"
 #include "core/num.hpp"
-#include "shooters_edge/rules/q2_arm_strings.hpp"
+#include "shooters_edge/q2/rules/q2_arm_strings.hpp"
 #include "shooters_edge/rules/variant.hpp"
 #if defined(SE_RULES_CAMPAIGN)
 #include "shooters_edge/rules/campaign_q2.hpp"

@@ -51,12 +51,12 @@
 #include "shooters_edge/livemap/live_map.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/server/q2_campaign.hpp"
-#include "shooters_edge/server/q2_items.hpp"
-#include "shooters_edge/server/q2_native.hpp"
-#include "shooters_edge/server/q2_native_host.hpp"
-#include "shooters_edge/server/q2_server.hpp"
-#include "shooters_edge/server/q2_wire.hpp"
+#include "shooters_edge/q2/server/q2_campaign.hpp"
+#include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_native.hpp"
+#include "shooters_edge/q2/server/q2_native_host.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 #include "vfs/pak.hpp"
 
 namespace {

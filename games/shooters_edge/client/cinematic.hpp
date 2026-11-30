@@ -2,7 +2,8 @@
 // intro, and the picture the game ends on (`pics/victory.pcx`), shown full screen while the
 // window's own game waits behind them.
 //
-// THE CHAIN comes from the rules (server/q2_server.hpp's `cinematic`): one or more files joined by
+// THE CHAIN comes from the rules (q2/server/q2_server.hpp's `cinematic`): one or more files joined
+// by
 // `+` ("eou1_.cin", "end.cin+victory.pcx"), shown in turn; the map the level change named loads
 // once the last has played (the window holds it until then). A movie plays at 14 frames a second
 // on the wall clock with its own sound, fitted to the screen with its shape kept on black; it

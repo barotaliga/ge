@@ -33,7 +33,7 @@
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
 #include "shooters_edge/profiles/remix_sounds.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/qc_server.hpp"
 #include "vfs/pak.hpp"
 

@@ -17,8 +17,8 @@
 #pragma once
 
 #include "shooters_edge/client/classic_pictures.hpp"
-#include "shooters_edge/client/q2_bar.hpp"
 #include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/q2/client/q2_bar.hpp"
 
 namespace shooters_edge::client {
 

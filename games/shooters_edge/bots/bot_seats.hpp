@@ -1,7 +1,7 @@
 // THE BOTS IN A GAME'S SEATS, FOR EVERY CLASSIC GAME: fighters (shooterbots/fighter.hpp: each reads
 // only what a client is sent) seated in the rules' free slots, as a listen server's lobby
 // (client/lobby_room.hpp) and a dedicated server's `sv_bots` (QuakeWorld's net/qw_game.cpp, Quake
-// II's net/q2_game.cpp) both seat them:
+// II's q2/net/q2_game.cpp) both seat them:
 //
 // - `bot_seats_add` seats one in the lowest slot free on the rules, under their player limit and
 //   outside the slots held elsewhere (a dedicated server's clients), named `bot1`, `bot2`...;

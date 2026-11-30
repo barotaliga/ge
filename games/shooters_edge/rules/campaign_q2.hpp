@@ -1,9 +1,9 @@
 // QUAKE II'S MONSTERS IN THE CLASSIC CAMPAIGN (classic remix's `cr_monsters q2`): which of the
 // Quake II's kinds the campaign runs (profiles/remix_monsters.hpp's `kQ1RunsQ2`, in its
-// order), each with the roster's numbers (server/q2_monster_kinds.hpp) and the two sounds its
+// order), each with the roster's numbers (q2/server/q2_monster_kinds.hpp) and the two sounds its
 // shots and blows make, and the strings they add after the rules' own: per kind its model, sight,
 // first pain cry, death, shot, blow and up to two more pain cries (its pain table's,
-// server/q2_monster_pain_rules.hpp), then the missiles' models. Internal to
+// q2/server/q2_monster_pain_rules.hpp), then the missiles' models. Internal to
 // games/shooters_edge/rules.
 //
 // ge:summary Quake II's monsters the classic campaign runs: their roster rows and their strings
@@ -18,8 +18,8 @@
 #include <string_view>
 
 #include "shooters_edge/profiles/remix_monsters.hpp"
-#include "shooters_edge/server/q2_monster_kinds.hpp"
-#include "shooters_edge/server/q2_monster_pain_rules.hpp"
+#include "shooters_edge/q2/server/q2_monster_kinds.hpp"
+#include "shooters_edge/q2/server/q2_monster_pain_rules.hpp"
 
 namespace shooters_edge::server::rules::campaign {
 

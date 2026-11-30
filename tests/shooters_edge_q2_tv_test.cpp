@@ -1,4 +1,4 @@
-// Tests: Quake II's match broadcast (games/shooters_edge/client/q2_tv.hpp). Fed a made-up
+// Tests: Quake II's match broadcast (games/shooters_edge/q2/client/q2_tv.hpp). Fed a made-up
 // recording block by block, the broadcast (given the hub's words for the match) writes exactly the
 // bytes `pack_demo` writes for the finished recording; a live broadcast through a TV node
 // (engine/tv/node.hpp), held by a delay, is watched by a viewer from the start and one who joins
@@ -12,8 +12,8 @@
 
 #include "check.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/q2_demo.hpp"
-#include "shooters_edge/client/q2_tv.hpp"
+#include "shooters_edge/q2/client/q2_demo.hpp"
+#include "shooters_edge/q2/client/q2_tv.hpp"
 #include "tv/node.hpp"
 
 namespace cl = shooters_edge::client;

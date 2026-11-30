@@ -1,4 +1,4 @@
-// Quake II's unit played through by its script (bots/q2_unit.hpp): a map whose door opens
+// Quake II's unit played through by its script (q2/bots/q2_unit.hpp): a map whose door opens
 // only for the key lying behind the player, played to the exit out of the unit; a map with a button
 // and an objective; the same run twice to the same bits.
 //
@@ -15,7 +15,7 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "classic/q2_move.hpp"
-#include "shooters_edge/bots/q2_unit.hpp"
+#include "shooters_edge/q2/bots/q2_unit.hpp"
 
 namespace {
 

@@ -1,7 +1,7 @@
 ---
 title: A monster on another game's mind begins a blow only where its own world's blow lands
 date: 2026-11-27
-scope: games/shooters_edge/server/q2_monsters.cpp, games/shooters_edge/server/q1_monster_mind.hpp
+scope: games/shooters_edge/q2/server/q2_monsters.cpp, games/shooters_edge/server/q1_monster_mind.hpp
 concepts: [remix, cr-monsters, monster-mind, melee-reach, leap, lodged, se-q2-quake-monsters]
 ---
 

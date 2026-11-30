@@ -1,5 +1,5 @@
 // LAB `se-q2-pack`: QUAKE II'S RECORDINGS ON THE REPLAY FILE VERSION 2
-// (games/shooters_edge/client/q2_demo.hpp). A client recording of Quake II (the demo pack's
+// (games/shooters_edge/q2/client/q2_demo.hpp). A client recording of Quake II (the demo pack's
 // own with `--pak`, else a made-up one off `--seed`) is packed into a version 2 file and back: it
 // answers whether every block walked and the bytes came back exactly, and the packed size against
 // the recording and against zstd at its chosen level. The bytes are charted a second at a time as
@@ -18,7 +18,7 @@
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/q2_demo.hpp"
+#include "shooters_edge/q2/client/q2_demo.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zstd.hpp"
 
@@ -119,10 +119,10 @@ void run(gl::Lab& lab) {
              "next: run tests/shooters_edge_q2_demo_test.cpp; skill: replay.");
   if (rep.walked != rep.records)
     lab.fail(std::to_string(rep.kept) + " blocks did not walk and were kept as their bytes",
-             "next: read walk in games/shooters_edge/client/q2_demo.cpp; skill: replay.");
+             "next: read walk in games/shooters_edge/q2/client/q2_demo.cpp; skill: replay.");
   if (file.size() >= zstd)
     lab.fail("the replay file is not smaller than zstd",
-             "next: read the predictions in games/shooters_edge/client/q2_demo.cpp.");
+             "next: read the predictions in games/shooters_edge/q2/client/q2_demo.cpp.");
 }
 
 const gl::LabSpec kSpec{

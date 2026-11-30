@@ -1,7 +1,7 @@
 ---
 title: A Quake II mover's `dir` is the move's own; keep a mover's extra place in another field
 date: 2026-11-20
-scope: games/shooters_edge/server/q2_map.cpp
+scope: games/shooters_edge/q2/server/q2_map.cpp
 concepts: [mover, begin-move, func-door-secret, dir, mover-motion, line-cap, split]
 ---
 

@@ -1,4 +1,4 @@
-// Quake II's misc_actor and target_actor (games/shooters_edge/server/q2_actor.hpp): the spawn
+// Quake II's misc_actor and target_actor (games/shooters_edge/q2/server/q2_actor.hpp): the spawn
 // lines, the use, the walk to its points and what it says there, the taunt.
 //
 // ge:summary Tests Quake II's misc_actor: spawn lines, use, the walk, the point's message, taunts
@@ -12,9 +12,9 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/server/q2_actor.hpp"
-#include "shooters_edge/server/q2_monsters.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_actor.hpp"
+#include "shooters_edge/q2/server/q2_monsters.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

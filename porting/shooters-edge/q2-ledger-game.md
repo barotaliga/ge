@@ -21,17 +21,17 @@ game is ignored.
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| cmd.players | `players` | lists connected players sorted by frags, `%3i name` per line, `...` when the text would overflow, then a blank line and `<n> players` | done | games/shooters_edge/server/q2_commands.cpp (R "checked and the same") |
+| cmd.players | `players` | lists connected players sorted by frags, `%3i name` per line, `...` when the text would overflow, then a blank line and `<n> players` | done | games/shooters_edge/q2/server/q2_commands.cpp (R "checked and the same") |
 | cmd.say | `say <text>` | chat to everyone as `Name: text`, text cut to 150 characters, a leading double quote strips the first and last characters; flood checked; also echoed to the server console | done | q2_commands.cpp: flood only in deathmatch and co-op, the leading quote strips the first and last characters |
 | cmd.say_team | `say_team <text>` | chat as `(Name): text` to teammates only when dmflags 64 or 128 is set, else to everyone | done | q2_commands.cpp: teams by dmflags 64/128 in every mode (fight_skin_mates) |
 | cmd.score | `score` | toggles the deathmatch/co-op scoreboard layout; closes inventory and help; in single player shows nothing new | done | q2_screens.cpp, q2_bar.cpp: in deathmatch the scoreboard bit stays on while dead; death flips the toggle |
 | cmd.help | `help` | single player/co-op: toggles the help computer (always closes when open); deathmatch: same as `score` | done | q2_screens.cpp: help while open always closes; rebuilt every 32 frames while open |
-| cmd.use | `use <item name>` | uses an item by pickup name (case ignored, whole rest of line); `unknown item: <name>`, `Item is not usable.`, `Out of item: <name>` | done | `games/shooters_edge/server/q2_fight.cpp`, `games/shooters_edge/server/q2_commands.cpp` |
+| cmd.use | `use <item name>` | uses an item by pickup name (case ignored, whole rest of line); `unknown item: <name>`, `Item is not usable.`, `Out of item: <name>` | done | `games/shooters_edge/q2/server/q2_fight.cpp`, `games/shooters_edge/q2/server/q2_commands.cpp` |
 | cmd.drop | `drop <item name>` | drops one of an item; `unknown item: <name>`, `Item is not dropable.`, `Out of item: <name>` | done | q2_drops.cpp: a drop-thrown weapon gives no ammo, co-op stay items `Item is not dropable.`, keys and power armour droppable |
 | cmd.give | `give <all/health/weapons/ammo/armor/Power Shield/<item>> [n]` | cheat: gives items; `give health n` sets health (at least 1); `unknown item`, `non-pickup item` | done | q2_commands.cpp: health at least 1; give all and give Power Shield always add one through the pickup |
-| cmd.god | `god` | cheat: toggles god mode, `godmode ON` / `godmode OFF` | done | `games/shooters_edge/server/q2_commands.cpp` |
-| cmd.notarget | `notarget` | cheat: monsters ignore the player, `notarget ON` / `notarget OFF` | done | `games/shooters_edge/server/q2_commands.cpp` |
-| cmd.noclip | `noclip` | cheat: fly through walls, `noclip ON` / `noclip OFF` | done | `games/shooters_edge/server/q2_commands.cpp` |
+| cmd.god | `god` | cheat: toggles god mode, `godmode ON` / `godmode OFF` | done | `games/shooters_edge/q2/server/q2_commands.cpp` |
+| cmd.notarget | `notarget` | cheat: monsters ignore the player, `notarget ON` / `notarget OFF` | done | `games/shooters_edge/q2/server/q2_commands.cpp` |
+| cmd.noclip | `noclip` | cheat: fly through walls, `noclip ON` / `noclip OFF` | done | `games/shooters_edge/q2/server/q2_commands.cpp` |
 | cmd.inven | `inven` | toggles the inventory screen (closes score and help); the server sends the item counts | done | q2_screens.cpp: counts refreshed every frame while open |
 | cmd.invnext | `invnext` | selects the next held item | done | q2_screens.cpp; also steps the chase camera for a spectator (missing, see rule.chase) |
 | cmd.invprev | `invprev` | selects the previous held item | done | q2_screens.cpp |
@@ -48,12 +48,12 @@ game is ignored.
 | cmd.putaway | `putaway` | closes score, help and inventory | done | q2_screens.cpp |
 | cmd.wave | `wave <0-4>` | gesture: 0 flipoff, 1 salute, 2 taunt, 3 wave, other point; not while crouched or during a higher animation; prints the gesture's word to the player | done | q2_commands.cpp |
 | cmd.playerlist | `playerlist` | per player `mm:ss ping score name` plus ` (spectator)`, `And more...` past the buffer | done | q2_commands.cpp |
-| cmd.teleport | `teleport x y z` | cheat: moves the player to (x, y, z+10), stopped, held, view cleared, telefrags; `Usage: teleport x y z` | done | `games/shooters_edge/server/q2_commands.cpp`, `q2_map.cpp` (`map_place_player`) |
+| cmd.teleport | `teleport x y z` | cheat: moves the player to (x, y, z+10), stopped, held, view cleared, telefrags; `Usage: teleport x y z` | done | `games/shooters_edge/q2/server/q2_commands.cpp`, `q2_map.cpp` (`map_place_player`) |
 | cmd.spawnentity | `spawnentity classname x y z [pitch yaw roll [flags]]` | cheat: spawns any entity there; usage line on bad arity | not-taken | the game this port follows has no such command (q2-entity-keys answers); a cheat outside it |
 | cmd.spawnonstart | `spawnonstart classname` | cheat: spawns one at every start/deathmatch/co-op spot, `Spawned entity at x y z` to the console | not-taken | not in the game this port follows; a cheat outside it |
-| cmd.listentities | `listentities <all/ammo/items/keys/monsters/weapons>` | cheat: lists matching entities `classname: x y z` to the server console | done | `games/shooters_edge/server/q2_commands.cpp` |
-| cmd.cycleweap | `cycleweap <classname...>` | switches through a listed set of weapons; usage line with no names | done | `games/shooters_edge/server/q2_commands.cpp` (`weapon_list`) |
-| cmd.prefweap | `prefweap <classname...>` | switches to the first listed weapon held with ammo; usage line | done | `games/shooters_edge/server/q2_commands.cpp` (`weapon_list`) |
+| cmd.listentities | `listentities <all/ammo/items/keys/monsters/weapons>` | cheat: lists matching entities `classname: x y z` to the server console | done | `games/shooters_edge/q2/server/q2_commands.cpp` |
+| cmd.cycleweap | `cycleweap <classname...>` | switches through a listed set of weapons; usage line with no names | done | `games/shooters_edge/q2/server/q2_commands.cpp` (`weapon_list`) |
+| cmd.prefweap | `prefweap <classname...>` | switches to the first listed weapon held with ammo; usage line | done | `games/shooters_edge/q2/server/q2_commands.cpp` (`weapon_list`) |
 | cmd.chat-fallback | any other word | the whole line said as chat (not during the intermission) | done | q2_commands.cpp |
 | cmd.intermission-gate | the intermission's five | only players, say, say_team, score, help answered during the intermission | done | q2_commands.cpp `commands_in_intermission` |
 | cmd.cheat-gate | the cheat gate | give, god, notarget, noclip, teleport, spawnentity, spawnonstart, listentities refused in deathmatch AND co-op unless `cheats` | done | q2_commands.cpp `cheats_allowed` gates give, god, notarget, noclip, teleport and listentities in deathmatch and co-op with the game's line; spawnentity and spawnonstart are not in this game (not taken rows) |
@@ -64,10 +64,10 @@ game is ignored.
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
 | svcmd.test | `sv test` | developer test, prints `Svcmd_Test_f()` | done | q2_server.cpp sq_console |
-| svcmd.addip | `sv addip <mask>` | adds an address mask to the filter list (a 0 octet or a short mask is a wildcard); `Usage:  addip <ip-mask>`, `IP filter list is full`, `Bad filter address: <text>` | done | games/shooters_edge/net/q2_admin.cpp (`sv_filter`): the mask's 0 or missing parts a wildcard on the server's ban list; the usage, `Bad filter address: <text>` and `IP filter list is full` (1024); a matching client dropped |
-| svcmd.removeip | `sv removeip <mask>` | removes an entry typed the same way: `Removed.` / `Didn't find <mask>.`; `Usage:  sv removeip <ip-mask>` | done | games/shooters_edge/net/q2_admin.cpp: `Removed.` / `Didn't find <mask>.`, the usage |
-| svcmd.listip | `sv listip` | `Filter list:` then one `%3i.%3i.%3i.%3i` per entry | done | games/shooters_edge/net/q2_admin.cpp: `Filter list:` and the `%3i` columns, a wildcard as 0 |
-| svcmd.writeip | `sv writeip` | writes `set filterban N` and one `sv addip` per entry to `<game>/listip.cfg`: `Writing <file>.` / `Couldn't open <file>` | done | games/shooters_edge/net/q2_admin.cpp: `set filterban N` and `sv addip` lines to `<game>/listip.cfg`, `Writing <file>.` / `Couldn't open <file>`; read back at the start (engine/server/bans.hpp) with its mode |
+| svcmd.addip | `sv addip <mask>` | adds an address mask to the filter list (a 0 octet or a short mask is a wildcard); `Usage:  addip <ip-mask>`, `IP filter list is full`, `Bad filter address: <text>` | done | games/shooters_edge/q2/net/q2_admin.cpp (`sv_filter`): the mask's 0 or missing parts a wildcard on the server's ban list; the usage, `Bad filter address: <text>` and `IP filter list is full` (1024); a matching client dropped |
+| svcmd.removeip | `sv removeip <mask>` | removes an entry typed the same way: `Removed.` / `Didn't find <mask>.`; `Usage:  sv removeip <ip-mask>` | done | games/shooters_edge/q2/net/q2_admin.cpp: `Removed.` / `Didn't find <mask>.`, the usage |
+| svcmd.listip | `sv listip` | `Filter list:` then one `%3i.%3i.%3i.%3i` per entry | done | games/shooters_edge/q2/net/q2_admin.cpp: `Filter list:` and the `%3i` columns, a wildcard as 0 |
+| svcmd.writeip | `sv writeip` | writes `set filterban N` and one `sv addip` per entry to `<game>/listip.cfg`: `Writing <file>.` / `Couldn't open <file>` | done | games/shooters_edge/q2/net/q2_admin.cpp: `set filterban N` and `sv addip` lines to `<game>/listip.cfg`, `Writing <file>.` / `Couldn't open <file>`; read back at the start (engine/server/bans.hpp) with its mode |
 | svcmd.unknown | any other `sv` word | `Unknown server command "<word>"` | done | q2_server.cpp sq_console; addip and its kin left to the network server |
 
 ## Cvars the game library registers or reads
@@ -88,8 +88,8 @@ at the next map), A = archived, N = no-set (command line only), U = user info.
 | cvar.cheats | `cheats` 0 (SI, L) | allows the cheat commands in deathmatch and co-op | done | q2_commands.cpp: server info, latched; q2_server.cpp applies latched settings as each map starts |
 | cvar.gamename | `gamename` baseq2 (SI, L) | the game's name in the server info, for browsers | done | q2_commands.cpp: baseq2, server info, latched |
 | cvar.gamedate | `gamedate` build date (SI, L) | the build date in the server info | done | q2_commands.cpp: server info, latched; a fixed date so every build serves the same info |
-| cvar.maxclients | `maxclients` 4 (SI, L) | player slots; forced to at least 1 | not-taken | Our design (regraded 2026-11-23, no `partial` grade): net/q2_net_server.hpp default 8 (S35); q2_native.cpp passes it to a library |
-| cvar.maxspectators | `maxspectators` 4 (SI) | the most spectators at once (a separate count, players' slots shared) | not-taken | Our design (regraded 2026-11-23, no `partial` grade): net/q2_game.cpp synonym of `sv_maxspectators`, default 0 meaning "spectators take free slots" (differs in default and meaning) |
+| cvar.maxclients | `maxclients` 4 (SI, L) | player slots; forced to at least 1 | not-taken | Our design (regraded 2026-11-23, no `partial` grade): q2/net/q2_net_server.hpp default 8 (S35); q2_native.cpp passes it to a library |
+| cvar.maxspectators | `maxspectators` 4 (SI) | the most spectators at once (a separate count, players' slots shared) | not-taken | Our design (regraded 2026-11-23, no `partial` grade): q2/net/q2_game.cpp synonym of `sv_maxspectators`, default 0 meaning "spectators take free slots" (differs in default and meaning) |
 | cvar.deathmatch | `deathmatch` 0 (L) | deathmatch rules | done | q2_monsters.cpp, q2_server.cpp |
 | cvar.coop | `coop` 0 (L) | co-op rules (ignored when deathmatch is on) | done | q2_targets.cpp |
 | cvar.coop_pickup_weapons | `coop_pickup_weapons` 1 (A) | co-op: a weapon already held may be picked up again for its ammo | done | q2_server.cpp |
@@ -100,13 +100,13 @@ at the next map), A = archived, N = no-set (command line only), U = user info.
 | cvar.g_monsterfootsteps | `g_monsterfootsteps` 0 (A) | monsters' footsteps | done | q2_commands.cpp, q2_monster_steps.cpp |
 | cvar.g_fix_triggered | `g_fix_triggered` 0 | a monster waiting for a trigger nothing names stands from the start (and the console note `fixed TRIGGERED flag on ...`) | done | q2_commands.cpp, q2_monsters.cpp; the reference game has neither this setting nor a line for it, so ours prints none (the trigger_once line is con.fixed-triggered) |
 | cvar.g_commanderbody_nogod | `g_commanderbody_nogod` 0 (A) | the commander's body may be shot apart | done | q2_commands.cpp |
-| cvar.dmflags | `dmflags` 0 (SI) | deathmatch rule bits (table below) | done | q2_server.cpp; in the status answer's server info (games/shooters_edge/net/q2_admin.cpp, `q2_status_keys`); bits: dmf table |
+| cvar.dmflags | `dmflags` 0 (SI) | deathmatch rule bits (table below) | done | q2_server.cpp; in the status answer's server info (games/shooters_edge/q2/net/q2_admin.cpp, `q2_status_keys`); bits: dmf table |
 | cvar.fraglimit | `fraglimit` 0 (SI) | frags that end the level, `Fraglimit hit.` | done | q2_server.cpp, q2_fight.cpp; in the status answer's server info |
 | cvar.timelimit | `timelimit` 0 (SI) | minutes that end the level, `Timelimit hit.` | done | q2_server.cpp; in the status answer's server info |
-| cvar.password | `password` "" (U flag) | a player's password to join and to return from spectating (`none` = none) | done | net/q2_net_server.cpp at connect; q2_spectate.cpp on returning (the gate) |
-| cvar.spectator_password | `spectator_password` "" | a spectator's password (`none` = none) | done | net/q2_game.cpp; q2_spectate.cpp mid-match |
-| cvar.needpass | `needpass` 0 (SI) | set by the game every frame: 1 player password asked, 2 spectator password asked | done | net/q2_net_server.cpp `status_text` |
-| cvar.filterban | `filterban` 1 | 1: the filter list bans; 0: only listed addresses may enter | done | net/q2_game.cpp synonym `sv_banmode`, net/q2_admin.hpp |
+| cvar.password | `password` "" (U flag) | a player's password to join and to return from spectating (`none` = none) | done | q2/net/q2_net_server.cpp at connect; q2_spectate.cpp on returning (the gate) |
+| cvar.spectator_password | `spectator_password` "" | a spectator's password (`none` = none) | done | q2/net/q2_game.cpp; q2_spectate.cpp mid-match |
+| cvar.needpass | `needpass` 0 (SI) | set by the game every frame: 1 player password asked, 2 spectator password asked | done | q2/net/q2_net_server.cpp `status_text` |
+| cvar.filterban | `filterban` 1 | 1: the filter list bans; 0: only listed addresses may enter | done | q2/net/q2_game.cpp synonym `sv_banmode`, q2/net/q2_admin.hpp |
 | cvar.g_select_empty | `g_select_empty` 0 (A) | allows choosing a weapon with no ammo | done | q2_commands.cpp |
 | cvar.run_pitch | `run_pitch` 0.002 | view pitch by forward speed | done | q2_server.cpp |
 | cvar.run_roll | `run_roll` 0.005 | view roll by side speed | done | q2_server.cpp |
@@ -133,10 +133,10 @@ at the next map), A = archived, N = no-set (command line only), U = user info.
 | ui.hand | `hand` | 0 right, 1 left, 2 centre: shots' start offset; 2 also allows the help-slot weapon icon | done | q2_fight.cpp offsets; q2_bar.cpp help-slot weapon icon |
 | ui.fov | `fov` | field of view, 1..160, forced 90 by dmflags 32768 and during the intermission | done | q2_fight.cpp: 90 during the intermission |
 | ui.gender | `gender` | f/F or `crakhor` = her/herself, m/M = his/himself, else its/itself, in obituaries | done | q2_fight.cpp, q2_combat.cpp (R1 landed) |
-| ui.spectator | `spectator` | deathmatch only: become/leave a spectator (checked at connect and when changed) | done | q2_server.cpp sq_user_info, q2_spectate.cpp; net/q2_net_server.cpp keeps the seat in step |
-| ui.password | `password` | checked against `password` at connect and on returning from spectating | done | q2_spectate.cpp on the way back to play; net/q2_net_server.cpp at connect |
-| ui.ip | `ip` | the address the filter list checks; refusal `Banned.` | done | net/q2_net_server.cpp (S10 notes the client can supply it) |
-| ui.rejmsg | `rejmsg` (set) | the refusal text a connect gets: `Banned.`, `Spectator password required or incorrect.`, `Server spectator limit is full.`, `Password required or incorrect.` | done | net/q2_net_server.cpp (texts carry an extra `Connection refused.` line, S22) |
+| ui.spectator | `spectator` | deathmatch only: become/leave a spectator (checked at connect and when changed) | done | q2_server.cpp sq_user_info, q2_spectate.cpp; q2/net/q2_net_server.cpp keeps the seat in step |
+| ui.password | `password` | checked against `password` at connect and on returning from spectating | done | q2_spectate.cpp on the way back to play; q2/net/q2_net_server.cpp at connect |
+| ui.ip | `ip` | the address the filter list checks; refusal `Banned.` | done | q2/net/q2_net_server.cpp (S10 notes the client can supply it) |
+| ui.rejmsg | `rejmsg` (set) | the refusal text a connect gets: `Banned.`, `Spectator password required or incorrect.`, `Server spectator limit is full.`, `Password required or incorrect.` | done | q2/net/q2_net_server.cpp (texts carry an extra `Connection refused.` line, S22) |
 
 ## dmflags bits
 
@@ -166,7 +166,7 @@ the rest are deathmatch only (R23).
 
 Every item's pickup rules, respawn times, sounds and icons were checked and found the same by
 the R audit ("Checked and the same": armour, health, powerups, keys, weapons' ammo and
-auto-switch, respawn times, instant items). Ours: games/shooters_edge/server/q2_items.hpp (the
+auto-switch, respawn times, instant items). Ours: games/shooters_edge/q2/server/q2_items.hpp (the
 table), q2_server.cpp (pickups), q2_use.cpp (use), q2_fight.cpp (drop, weapons),
 q2_combat.hpp (weapons' numbers). Rows are partial only for an item-specific gap. Item teams
 (the `team` key on items) are a rule row (rule.item-teams).
@@ -179,7 +179,7 @@ q2_combat.hpp (weapons' numbers). Rows are partial only for an item-specific gap
 | item.item_armor_shard | Armor Shard | +2 armour on any armour (jacket when none); not droppable | done | q2_items.hpp |
 | item.item_power_screen | Power Screen | front screen, cells absorb damage; usable (toggle), droppable (switched off first if last and on) | done | q2_drops.cpp: droppable, switched off first when the last and on |
 | item.item_power_shield | Power Shield | all-round shield, cells absorb damage; usable, droppable; `give` always adds one more | done | q2_drops.cpp droppable; q2_commands.cpp give always one more |
-| item.weapon_blaster | Blaster | always held, never placed in a map (no world model, no pickup); `give` answers `non-pickup item` | done | `games/shooters_edge/server/q2_combat.hpp`, `games/shooters_edge/server/q2_commands.cpp` |
+| item.weapon_blaster | Blaster | always held, never placed in a map (no world model, no pickup); `give` answers `non-pickup item` | done | `games/shooters_edge/q2/server/q2_combat.hpp`, `games/shooters_edge/q2/server/q2_commands.cpp` |
 | item.weapon_shotgun | Shotgun | uses 1 shell; pickup gives its ammo; stays in co-op | done | q2_drops.cpp: drop gives no ammo; not droppable in co-op |
 | item.weapon_supershotgun | Super Shotgun | uses 2 shells | done | as weapon_shotgun |
 | item.weapon_machinegun | Machinegun | uses 1 bullet, climbs | done | as weapon_shotgun |
@@ -230,7 +230,7 @@ row names a difference.
 | ent.item_health_small | item_health_small | 2 health, may pass max | done | q2_items.hpp |
 | ent.item_health_large | item_health_large | 25 health | done | q2_items.hpp |
 | ent.item_health_mega | item_health_mega | 100 health past max, drains back after 5 s, respawn 20 s after the drain | done | q2_items.hpp, q2_server.cpp |
-| ent.info_player_start | info_player_start | single-player start, named starts for level changes | done | `games/shooters_edge/server/q2_server.cpp`, `games/shooters_edge/server/q2_campaign.cpp` (`campaign_unnamed_starts`) |
+| ent.info_player_start | info_player_start | single-player start, named starts for level changes | done | `games/shooters_edge/q2/server/q2_server.cpp`, `games/shooters_edge/q2/server/q2_campaign.cpp` (`campaign_unnamed_starts`) |
 | ent.info_player_deathmatch | info_player_deathmatch | deathmatch spawn: a solid pad with the dmspot model; removed outside deathmatch; random spot avoids the "two nearest" | done | q2_map.cpp pads; q2_server.cpp the pair quirk and the spawn telefrag |
 | ent.info_player_coop | info_player_coop | co-op spawn by slot order; renamed on 18 maps; three added on security | done | q2_campaign.cpp (R6 landed). Our design: a start with fewer than three co-op spots within reach gets spots made beside it (cool1 entered from power2 has none, and the second player's arrival killed the first); `shooters_edge_q2_campaign_test` |
 | ent.info_player_intermission | info_player_intermission | intermission camera spot (one of the first four, random); fact1's camera moved | done | q2_fight.cpp fov 90 |
@@ -251,7 +251,7 @@ row names a difference.
 | ent.func_explosive | func_explosive | breakable brush, debris, explosion; obituary `blew up` | done | q2_targets.cpp (world 6) |
 | ent.func_killbox | func_killbox | kills everything inside when used | done | q2_targets.cpp |
 | ent.trigger_always | trigger_always | fires its targets at map start | done | q2_map.cpp |
-| ent.trigger_once | trigger_once | fires once (touch or use), message centreprinted | done | `games/shooters_edge/server/q2_map.cpp`, `games/shooters_edge/server/q2_server.cpp` (the `command` map's `*27`) |
+| ent.trigger_once | trigger_once | fires once (touch or use), message centreprinted | done | `games/shooters_edge/q2/server/q2_map.cpp`, `games/shooters_edge/q2/server/q2_server.cpp` (the `command` map's `*27`) |
 | ent.trigger_multiple | trigger_multiple | fires on touch, waits | done | q2_map.cpp |
 | ent.trigger_relay | trigger_relay | passes a use on | done | q2_map.cpp |
 | ent.trigger_push | trigger_push | pushes (once flag), wind sound | done | q2_map.cpp |
@@ -268,7 +268,7 @@ row names a difference.
 | ent.target_secret | target_secret | counts a secret, sound; mine3's message fix | done | q2_map.cpp (world 19) |
 | ent.target_goal | target_goal | counts a goal; the last goal stops the music | done | q2_map.cpp (world 24) |
 | ent.target_splash | target_splash | sparks, water, blood etc.; may hurt | done | q2_targets.cpp (world 21) |
-| ent.target_spawner | target_spawner | spawns an entity on use (monster spawns); fact2's moved 8 units down | done | `games/shooters_edge/server/q2_targets.cpp`, `games/shooters_edge/server/q2_server.cpp` (fact2's spot) |
+| ent.target_spawner | target_spawner | spawns an entity on use (monster spawns); fact2's moved 8 units down | done | `games/shooters_edge/q2/server/q2_targets.cpp`, `games/shooters_edge/q2/server/q2_server.cpp` (fact2's spot) |
 | ent.target_blaster | target_blaster | fires a blaster bolt on use | done | q2_targets.cpp; held by `tests/shooters_edge_q2_targets_test.cpp` |
 | ent.target_crosslevel_trigger | target_crosslevel_trigger | sets a unit-wide flag | done | q2_map.cpp |
 | ent.target_crosslevel_target | target_crosslevel_target | fires when the unit's flags match | done | q2_map.cpp |
@@ -278,7 +278,7 @@ row names a difference.
 | ent.target_earthquake | target_earthquake | shakes players, rumble sound | done | q2_targets.cpp |
 | ent.target_character | target_character | one digit of a target_string | done | q2_targets.cpp |
 | ent.target_string | target_string | shows text on target_characters | done | q2_targets.cpp |
-| ent.worldspawn | worldspawn | sky, skyaxis, skyrotate, sounds/music (CD track), gravity, message (level name), nextmap; the status bar; precaches | done | `games/shooters_edge/server/q2_server.cpp` |
+| ent.worldspawn | worldspawn | sky, skyaxis, skyrotate, sounds/music (CD track), gravity, message (level name), nextmap; the status bar; precaches | done | `games/shooters_edge/q2/server/q2_server.cpp` |
 | ent.viewthing | viewthing | developer: an animating model, `viewthing spawned` on the console | done | q2_targets.cpp: the banner model's frames 0-6 looped at 10 a second from half a second in, a 32x32x56 solid box; q2_lines.cpp says `viewthing spawned` |
 | ent.light | light | toggled light styles (start off) | done | q2_targets.cpp (world 23) |
 | ent.light_mine1 | light_mine1 | mine lamp model | done | q2_targets.cpp (world 25) |
@@ -355,7 +355,7 @@ full stop is part of the text only where shown.
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| msg.obit.suicide | `<v> suicides.` | the `kill` command | done | games/shooters_edge/server/q2_combat.cpp (R1 landed) |
+| msg.obit.suicide | `<v> suicides.` | the `kill` command | done | games/shooters_edge/q2/server/q2_combat.cpp (R1 landed) |
 | msg.obit.falling | `<v> cratered.` | a fall | done | q2_combat.cpp |
 | msg.obit.crush | `<v> was squished.` | crushed by a mover | done | q2_combat.cpp |
 | msg.obit.water | `<v> sank like a rock.` | drowned | done | q2_combat.cpp |
@@ -407,33 +407,33 @@ full stop is part of the text only where shown.
 | msg.entity-message | `<message>` (centre, with talk1 sound) | an entity's `message` key when it fires its targets, a door's when touched while locked | done | q2_map.cpp (world 8, 18) |
 | msg.power-cells | `No cells for power armor.` | turning on power armour without cells | done | q2_use.cpp |
 | msg.no-ammo | `No <ammo> for <weapon>.` | choosing a weapon without ammo | done | q2_fight.cpp |
-| msg.not-enough-ammo | `Not enough <ammo> for <weapon>.` | under one shot's worth (super shotgun, BFG) | done | `games/shooters_edge/server/q2_fight.cpp` |
-| msg.cant-drop | `Can't drop current weapon` | dropping the only weapon in hand, or the last grenades in hand | done | `games/shooters_edge/server/q2_fight.cpp` |
-| msg.use-unknown | `unknown item: <name>` | use/drop of an unknown name | done | `games/shooters_edge/server/q2_commands.cpp` |
-| msg.not-usable | `Item is not usable.` | done | `games/shooters_edge/server/q2_commands.cpp` |
-| msg.not-dropable | `Item is not dropable.` | done | `games/shooters_edge/server/q2_commands.cpp` |
-| msg.out-of-item | `Out of item: <name>` | use/drop of an item not held; cycleweap/prefweap | done | `games/shooters_edge/server/q2_commands.cpp` |
+| msg.not-enough-ammo | `Not enough <ammo> for <weapon>.` | under one shot's worth (super shotgun, BFG) | done | `games/shooters_edge/q2/server/q2_fight.cpp` |
+| msg.cant-drop | `Can't drop current weapon` | dropping the only weapon in hand, or the last grenades in hand | done | `games/shooters_edge/q2/server/q2_fight.cpp` |
+| msg.use-unknown | `unknown item: <name>` | use/drop of an unknown name | done | `games/shooters_edge/q2/server/q2_commands.cpp` |
+| msg.not-usable | `Item is not usable.` | done | `games/shooters_edge/q2/server/q2_commands.cpp` |
+| msg.not-dropable | `Item is not dropable.` | done | `games/shooters_edge/q2/server/q2_commands.cpp` |
+| msg.out-of-item | `Out of item: <name>` | use/drop of an item not held; cycleweap/prefweap | done | `games/shooters_edge/q2/server/q2_commands.cpp` |
 | msg.no-item-use | `No item to use.` | invuse with nothing selected | done | q2_screens.cpp |
 | msg.no-item-drop | `No item to drop.` | invdrop with nothing selected | done | q2_screens.cpp |
-| msg.give-unknown | `unknown item` | give of an unknown name | done | `games/shooters_edge/server/q2_commands.cpp` |
-| msg.give-nonpickup | `non-pickup item` | give Blaster | done | `games/shooters_edge/server/q2_commands.cpp` |
-| msg.god | `godmode ON` / `godmode OFF` | done | `games/shooters_edge/server/q2_commands.cpp` |
-| msg.notarget | `notarget ON` / `notarget OFF` | done | `games/shooters_edge/server/q2_commands.cpp` |
-| msg.noclip | `noclip ON` / `noclip OFF` | done | `games/shooters_edge/server/q2_commands.cpp` |
-| msg.cheats | `You must run the server with '+set cheats 1' to enable this command.` | the cheat refusal | done | `games/shooters_edge/server/q2_commands.cpp` |
-| msg.usage-teleport | `Usage: teleport x y z` | done | `games/shooters_edge/server/q2_commands.cpp` |
+| msg.give-unknown | `unknown item` | give of an unknown name | done | `games/shooters_edge/q2/server/q2_commands.cpp` |
+| msg.give-nonpickup | `non-pickup item` | give Blaster | done | `games/shooters_edge/q2/server/q2_commands.cpp` |
+| msg.god | `godmode ON` / `godmode OFF` | done | `games/shooters_edge/q2/server/q2_commands.cpp` |
+| msg.notarget | `notarget ON` / `notarget OFF` | done | `games/shooters_edge/q2/server/q2_commands.cpp` |
+| msg.noclip | `noclip ON` / `noclip OFF` | done | `games/shooters_edge/q2/server/q2_commands.cpp` |
+| msg.cheats | `You must run the server with '+set cheats 1' to enable this command.` | the cheat refusal | done | `games/shooters_edge/q2/server/q2_commands.cpp` |
+| msg.usage-teleport | `Usage: teleport x y z` | done | `games/shooters_edge/q2/server/q2_commands.cpp` |
 | msg.usage-spawnentity | `Usage: spawnentity classname x y z <angle_x angle_y angle_z> <flags>` | not-taken | goes with cmd.spawnentity |
 | msg.usage-spawnonstart | `Usage: spawnonstart classname` | not-taken | goes with cmd.spawnonstart |
-| msg.usage-listentities | `Usage: listentities <all\|ammo\|items\|keys\|monsters\|weapons>` | done | `games/shooters_edge/server/q2_commands.cpp` |
-| msg.usage-cycleweap | `Usage: cycleweap classname1 classname2 .. classnameN` | done | `games/shooters_edge/server/q2_commands.cpp` |
-| msg.usage-prefweap | `Usage: prefweap classname1 classname2 .. classnameN` | done | `games/shooters_edge/server/q2_commands.cpp` |
+| msg.usage-listentities | `Usage: listentities <all\|ammo\|items\|keys\|monsters\|weapons>` | done | `games/shooters_edge/q2/server/q2_commands.cpp` |
+| msg.usage-cycleweap | `Usage: cycleweap classname1 classname2 .. classnameN` | done | `games/shooters_edge/q2/server/q2_commands.cpp` |
+| msg.usage-prefweap | `Usage: prefweap classname1 classname2 .. classnameN` | done | `games/shooters_edge/q2/server/q2_commands.cpp` |
 | msg.flood-wait | `You can't talk for <n> more seconds` | talking while muted | done | q2_commands.cpp |
 | msg.flood-lock | `Flood protection: You can't talk for <n> seconds.` (chat level) | the mute starting | done | q2_commands.cpp |
 | msg.chat | `Name: text` / `(Name): text` | say / say_team | done | q2_commands.cpp |
 | msg.players | `%3i name` lines, `...`, blank, `<n> players` | `players` | done | q2_commands.cpp |
 | msg.playerlist | `mm:ss ping score name[ (spectator)]`, `And more...` | `playerlist` | done | q2_commands.cpp |
 | msg.wave | `flipoff` / `salute` / `taunt` / `wave` / `point` | `wave`'s echo to the player | done | q2_commands.cpp |
-| msg.rejmsg | `Banned.`, `Spectator password required or incorrect.`, `Server spectator limit is full.`, `Password required or incorrect.` | connect refusals the game library sets | done | The game's words; games/shooters_edge/net/q2_net_server.cpp adds `Connection refused.` after a game's refusal, as the server does with a library's |
+| msg.rejmsg | `Banned.`, `Spectator password required or incorrect.`, `Server spectator limit is full.`, `Password required or incorrect.` | connect refusals the game library sets | done | The game's words; games/shooters_edge/q2/net/q2_net_server.cpp adds `Connection refused.` after a game's refusal, as the server does with a library's |
 | msg.intermission-scores | (nothing printed) | the intermission shows the layout only | done | q2_server.cpp prints nothing |
 | msg.help-icon-weapon | (help slot weapon icon) | see layout.help-slot | done | q2_bar.cpp |
 
@@ -441,7 +441,7 @@ full stop is part of the text only where shown.
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| con.startup | `Game is starting up.` / `Game is <name> built on <date>.` / `==== ShutdownGame ====` | library start and end | done | q2_server.cpp `==== InitGame ====` when the rules are made; net/q2_game.cpp `==== ShutdownGame ====` on quit and restart, printed by engine/server/main.cpp's last drain |
+| con.startup | `Game is starting up.` / `Game is <name> built on <date>.` / `==== ShutdownGame ====` | library start and end | done | q2_server.cpp `==== InitGame ====` when the rules are made; q2/net/q2_game.cpp `==== ShutdownGame ====` on quit and restart, printed by engine/server/main.cpp's last drain |
 | con.no-spawn | `<class> doesn't have a spawn function` | unknown classname | done | q2_lines.cpp: `<class> doesn't have a spawn function` (and `ED_CallSpawn: NULL classname`), the entity removed; the class list is the game's spawn table and item list |
 | con.not-field | `'<key>' is not a field. Value is '<value>'` | unknown entity key | done | q2_lines.cpp key_lines: `ED_ParseEdict: <key> is not a field`, keys matched ignoring case, `_` keys passed over, inhibited entities too |
 | con.incomplete-field | `<func>: entity <n>: incomplete '<key>' field` | a vector key with fewer than three numbers | done | q2_lines.cpp key_lines: `ED_ParseField: couldn't parse '<key>'` for a vector key short of three numbers |
@@ -473,24 +473,24 @@ full stop is part of the text only where shown.
 | con.untargeted | `untargeted <class> at <pos>` | target_earthquake etc. | done | q2_lines.cpp target_earthquake |
 | con.flood-clamp | `flood_msgs lowered to max: 10` | done | q2_commands.cpp |
 | con.spawned | `Spawned entity at <x> <y> <z>` | spawnonstart | not-taken | goes with cmd.spawnonstart |
-| con.listentities | `<class>: <x> <y> <z>` | listentities | done | `games/shooters_edge/server/q2_commands.cpp` |
+| con.listentities | `<class>: <x> <y> <z>` | listentities | done | `games/shooters_edge/q2/server/q2_commands.cpp` |
 | con.bad-movetype | `<class>:<n> has bad movetype: <n>` | not-taken | a guard no map can reach: every entity's move type is set by the game's own code |
 | con.connected | `<name> connected` | a client connects | done | q2_server.cpp sq_connect when maxclients is above 1 |
 | con.fixed-triggered | `fixed TRIGGERED flag on <class> at <pos>` | g_fix_triggered | done | q2_lines.cpp `(0 0 0)` |
 | con.trigger-key | `no key item for trigger_key at <pos>`, `item <i> not found for trigger_key at <pos>`, `<class> at <pos> has no target` | done | q2_lines.cpp |
-| con.say-echo | `Name: text` on the dedicated console | chat echoed to the server | done | `games/shooters_edge/server/q2_commands.cpp` `say`: each chat line is pushed to the server's console |
+| con.say-echo | `Name: text` on the dedicated console | chat echoed to the server | done | `games/shooters_edge/q2/server/q2_commands.cpp` `say`: each chat line is pushed to the server's console |
 
 ## Layouts: the status bars, the help computer, the scoreboard, the inventory, the stats
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| layout.statusbar-sp | single-player status bar program | health number and icon at the bottom left, ammo, armour, selected item, the pickup icon and name, the timer, the help icon | done | games/shooters_edge/server/q2_bar.cpp |
+| layout.statusbar-sp | single-player status bar program | health number and icon at the bottom left, ammo, armour, selected item, the pickup icon and name, the timer, the help icon | done | games/shooters_edge/q2/server/q2_bar.cpp |
 | layout.statusbar-dm | deathmatch status bar program | the same plus frags at top right, `SPECTATOR MODE` (stat 17) and `Chasing <name>` (stat 16) | done | q2_bar.cpp (the program); the two stats are never set (layout.stat-chase) |
 | layout.stat-health | health stat | the health, never below −99, the health icon | done | q2_bar.cpp: never below -99 |
 | layout.stat-ammo | ammo stat | the weapon's ammo icon and count | done | q2_bar.cpp |
 | layout.stat-armor | armour stat | power armour's cells (flashing icon when on, off when out) else armour | done | q2_bar.cpp |
 | layout.stat-selected | selected item stat | the selected item's icon | done | q2_bar.cpp |
-| layout.stat-pickup | pickup stat | the last pickup's icon and name for 3 s (0.7 s for a cycleweap switch) | done | `games/shooters_edge/server/q2_bar.cpp`, `games/shooters_edge/server/q2_commands.cpp` (0.7 s) |
+| layout.stat-pickup | pickup stat | the last pickup's icon and name for 3 s (0.7 s for a cycleweap switch) | done | `games/shooters_edge/q2/server/q2_bar.cpp`, `games/shooters_edge/q2/server/q2_commands.cpp` (0.7 s) |
 | layout.stat-timer | timer stat | quad, invulnerability, suit, rebreather in that order with seconds left | done | q2_bar.cpp |
 | layout.stat-help | help slot | the help icon blinking while unread; otherwise, with hand 2 or fov > 91 and the server's `cl_gun` not 2, the weapon icon | done | q2_bar.cpp: the weapon icon with hand 2 or fov over 91 and cl_gun not 2 |
 | layout.stat-layouts | layouts bits | bit 1 a layout shown (scoreboard/help, and always when dead or intermission in deathmatch), bit 2 inventory (alive only) | done | q2_bar.cpp |
@@ -518,7 +518,7 @@ full stop is part of the text only where shown.
 | rule.spectator-change | spectating mid-match | the `spectator` setting applied 5 s after the last respawn, passwords and the limit checked, score reset, announced | done | q2_spectate.cpp: 5 s from the respawn mark (death + 1 s, a respawn, a switch), the spectators' password then the limit (every wish counted, his own too), score reset, said to all; a respawn takes the wish unchecked |
 | rule.spectator-sp | spectator outside deathmatch | ignored in co-op and single player | done | q2_spectate.cpp spectate_wish: deathmatch only |
 | rule.chase | the chase camera | spectators follow players: attack starts/stops, jump and invnext/invprev step; the camera's place; the bar shows `Chasing <name>` | done | q2_spectate.cpp: attack starts/ends, the up move starts or steps, invnext/invprev step; 30 back, 20 up (16 more in the air), off walls, ceiling and floor; dead target lying at roll 40 |
-| rule.item-teams | item teams | items sharing `team` show one random member at a time | done | `games/shooters_edge/server/q2_server.cpp` (`show_item`) |
+| rule.item-teams | item teams | items sharing `team` show one random member at a time | done | `games/shooters_edge/q2/server/q2_server.cpp` (`show_item`) |
 | rule.drop-weapon-ammo | dropped weapons | a `drop`ped weapon gives no ammo; one dropped at death gives its usual | done | q2_drops.cpp |
 | rule.coop-score | co-op score | +1 a monster killed, carried across levels, kept over respawn; deaths change nothing | done | q2_monsters.cpp: +1 a monster |
 | rule.coop-stay | co-op stays | weapons, keys, rebreather and suit stay when taken; one each | done | q2_server.cpp |
@@ -535,10 +535,10 @@ full stop is part of the text only where shown.
 | rule.give-details | give's details | `give health n` at least 1; `give all` and `give Power Shield` always add one | done | q2_commands.cpp |
 | rule.flood | flood protection | deathmatch and co-op only; lines and quote stripping | done | q2_commands.cpp |
 | rule.kill-first-spawn | kill after a first placing | the 5 s counted from the map's start on a first placing | done | q2_server.cpp |
-| rule.unnamed-starts | eight maps' unnamed starts | mine1..city2 get an unnamed copy of a named start | done | `games/shooters_edge/server/q2_campaign.cpp` |
-| rule.map-fixes | fact2 spawner, fact1 camera, command `*27` | three built-in map repairs | done | `games/shooters_edge/server/q2_server.cpp` |
+| rule.unnamed-starts | eight maps' unnamed starts | mine1..city2 get an unnamed copy of a named start | done | `games/shooters_edge/q2/server/q2_campaign.cpp` |
+| rule.map-fixes | fact2 spawner, fact1 camera, command `*27` | three built-in map repairs | done | `games/shooters_edge/q2/server/q2_server.cpp` |
 | rule.map-fixes-landed | mine3 secret, fact1 secret exit, jail5 flyers, the 18 co-op renames, security spots | built-in repairs | done | q2_map.cpp, q2_monsters.cpp, q2_campaign.cpp |
-| rule.music | the world's `music` key | the CD track configstring by name when set | done | `games/shooters_edge/server/q2_server.cpp` |
+| rule.music | the world's `music` key | the CD track configstring by name when set | done | `games/shooters_edge/q2/server/q2_server.cpp` |
 | rule.first-grenades | first grenades | taking grenades with none held switches to the hand grenade (deathmatch: from the blaster only) | done | q2_fight.cpp |
 | rule.login-flash | login flash | deathmatch always, else only when maxclients > 1 | done | q2_server.cpp `announce_entry` (R49, landed with R3) |
 | rule.teams | teams | by skin (64) or model (128); friendly fire −1; say_team | done | q2_fight.cpp |

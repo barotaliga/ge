@@ -4,7 +4,7 @@
 // - **The idle run rests** on its pause frames (`kQ2ArmPauses`): the rocket launcher's frame over
 //   20 s of idling by the server's draws, against the run played round without a rest (before).
 //   The mean time round the idle run of each weapon, before and now.
-// - **A shot kicks the view** (`kQ2Kicks`, the window's `client/q2_arms_kick.hpp`): the view's
+// - **A shot kicks the view** (`kQ2Kicks`, the window's `q2/client/q2_arms_kick.hpp`): the view's
 //   pitch and the eye's move back over two rocket shots and a chaingun burst, as the window reads
 //   the shots off the hand's frames; before, no kick at all.
 // - **A pickup stands and turns** as Quake II's own: the classic rules on a hall laying Quake II's
@@ -32,12 +32,12 @@
 #include "lab/raster.hpp"
 #include "shooter/hull.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/q2_arms_kick.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/server/q2_items.hpp"
+#include "shooters_edge/q2/client/q2_arms_kick.hpp"
+#include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/server/qc_server.hpp"
 #include "vfs/pak.hpp"
 

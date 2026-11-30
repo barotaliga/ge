@@ -1,4 +1,4 @@
-// games/shooters_edge/net/q2_tv_face.hpp: our TV node's Quake II face on the simulated network.
+// games/shooters_edge/q2/net/q2_tv_face.hpp: our TV node's Quake II face on the simulated network.
 // A watcher of ours joins our Quake II server as a spectator and asks for a whole frame every two
 // seconds; its recording's blocks go to the face; viewers (our Quake II client, as an unmodified
 // one would) connect to the face as to a server, go through its signon and watch: one from the
@@ -20,13 +20,13 @@
 #include "check.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "shooters_edge/client/q2_demo.hpp"
-#include "shooters_edge/net/q2_client.hpp"
-#include "shooters_edge/net/q2_net.hpp"
-#include "shooters_edge/net/q2_net_server.hpp"
-#include "shooters_edge/net/q2_tv_demo.hpp"
-#include "shooters_edge/net/q2_tv_face.hpp"
-#include "shooters_edge/net/q2_tv_relay.hpp"
+#include "shooters_edge/q2/client/q2_demo.hpp"
+#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_net.hpp"
+#include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/q2/net/q2_tv_demo.hpp"
+#include "shooters_edge/q2/net/q2_tv_face.hpp"
+#include "shooters_edge/q2/net/q2_tv_relay.hpp"
 
 namespace {
 

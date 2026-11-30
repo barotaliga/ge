@@ -5,7 +5,7 @@
 // client got through the signon, how many frames came and how many were deltas, whether its
 // moves moved it (`--walk`), what the link cost, and whether the recording it kept walks whole.
 // `--native=1` has the simulated server on sv_protocol hybrid and the client through its node, the
-// entities coming as snapshots and written back into each frame (net/q2_native_ents.hpp).
+// entities coming as snapshots and written back into each frame (q2/net/q2_native_ents.hpp).
 //
 // ge:summary Lab: our Quake II client on our Quake II server, or on a live one, through the signon
 // ge:keywords lab se-q2-net q2 protocol-34 live client server signon frames deltas moves
@@ -29,8 +29,8 @@
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/net/q2_client.hpp"
-#include "shooters_edge/net/q2_net_server.hpp"
+#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_net_server.hpp"
 
 namespace {
 

@@ -17,10 +17,10 @@
 #include "shooter/brush_contents.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/server/q2_bar.hpp"
-#include "shooters_edge/server/q2_items.hpp"
-#include "shooters_edge/server/q2_native.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_bar.hpp"
+#include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_native.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::client {
 
@@ -98,7 +98,7 @@ int16_t ammo_icon(hud::Weapon w) {
 // the grenade launcher; The Reckoning's ion ripper the beam, its phalanx the rocket launcher, its
 // trap the grenade launcher; Ground Zero's chainfist the shotgun (as the blaster), its ETF rifle
 // the nailgun, its prox launcher and tesla the grenade launcher, its plasma beam and disruptor the
-// beam. Quake's own eight, fired whole (server/q2_quake_arms.hpp), are themselves.
+// beam. Quake's own eight, fired whole (q2/server/q2_quake_arms.hpp), are themselves.
 constexpr hud::Weapon kWorn[server::kSqWeaponCount] = {
     hud::Weapon::shotgun,         hud::Weapon::double_shotgun,   hud::Weapon::double_shotgun,
     hud::Weapon::nailgun,         hud::Weapon::heavy_nailgun,    hud::Weapon::grenade_launcher,

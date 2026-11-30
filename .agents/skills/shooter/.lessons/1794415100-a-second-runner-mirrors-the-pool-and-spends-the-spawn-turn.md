@@ -1,7 +1,7 @@
 ---
 title: A second rules runner mirrors its world into sv.edicts and spends a forced turn once adopted
 date: 2026-11-11
-scope: games/shooters_edge/server/q2_server.cpp, games/shooters_edge/net/qw_game.cpp, games/shooters_edge/client/listen.cpp
+scope: games/shooters_edge/q2/server/q2_server.cpp, games/shooters_edge/net/qw_game.cpp, games/shooters_edge/client/listen.cpp
 concepts: [q2, rules-runner, sv-edicts, mirror, delta-angles, forced-view, listen, spin]
 ---
 

@@ -35,12 +35,12 @@
 #include "shooters_edge/client/demo_voice.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/own_missiles.hpp"
-#include "shooters_edge/client/q2_bar.hpp"
-#include "shooters_edge/client/q2_look.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/hud/classic_art.hpp"
 #include "shooters_edge/hud/layout.hpp"
+#include "shooters_edge/q2/client/q2_bar.hpp"
+#include "shooters_edge/q2/client/q2_look.hpp"
 
 namespace shooters_edge::client {
 

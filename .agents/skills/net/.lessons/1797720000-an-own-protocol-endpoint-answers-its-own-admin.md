@@ -1,7 +1,7 @@
 ---
 title: A game with its own protocol answers its own admin words; the engine keeps the list
 date: 2026-11-18
-scope: games/shooters_edge/net/q2_admin.cpp, engine/server/bans.hpp
+scope: games/shooters_edge/q2/net/q2_admin.cpp, engine/server/bans.hpp
 concepts: [rcon, ban-list, admin, endpoint, listip-cfg, filterban]
 ---
 

@@ -1,5 +1,5 @@
 // QUAKE II'S MULTIVIEW RECORDING (`.mvd2`) READ, AND ONE PLAYER'S VIEW OF IT: a server's
-// recording of every player of a match (the format: server/q2_mvd2.hpp; the facts:
+// recording of every player of a match (the format: q2/server/q2_mvd2.hpp; the facts:
 // porting/shooters-edge/demo-formats-q2.md § 5) given as Quake II's client recording
 // (`.dm2`, protocol 34), so every stock client plays it and the demo player follows any player.
 //
@@ -50,7 +50,7 @@
 #include <string>
 #include <vector>
 
-#include "shooters_edge/server/q2_mvd2.hpp"
+#include "shooters_edge/q2/server/q2_mvd2.hpp"
 
 namespace shooters_edge::client {
 

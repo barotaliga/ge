@@ -19,10 +19,10 @@
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooter/brush_contents.hpp"
-#include "shooters_edge/net/q2_client.hpp"
-#include "shooters_edge/net/q2_game.hpp"
-#include "shooters_edge/net/q2_net.hpp"
-#include "shooters_edge/server/q2_mapfix.hpp"
+#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_game.hpp"
+#include "shooters_edge/q2/net/q2_net.hpp"
+#include "shooters_edge/q2/server/q2_mapfix.hpp"
 
 namespace sv = shooters_edge::server;
 

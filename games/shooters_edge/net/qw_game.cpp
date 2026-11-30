@@ -39,7 +39,6 @@
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
-#include "shooters_edge/client/q2_party.hpp"
 #include "shooters_edge/client/remix_dedicated.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/qw_admin.hpp"
@@ -58,14 +57,15 @@
 #include "shooters_edge/net/sheet.hpp"
 #include "shooters_edge/net/tally.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q2/client/q2_party.hpp"
+#include "shooters_edge/q2/server/q2_native.hpp"
+#include "shooters_edge/q2/server/q2_save.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/commands.hpp"
 #include "shooters_edge/server/dedicated.hpp"
 #include "shooters_edge/server/lobby.hpp"
-#include "shooters_edge/server/q2_native.hpp"
-#include "shooters_edge/server/q2_save.hpp"
-#include "shooters_edge/server/q2_server.hpp"
-#include "shooters_edge/server/q2_wire.hpp"
 #include "shooters_edge/server/qvm_server.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
@@ -88,7 +88,7 @@ struct Game {
   std::string progs_crc;  // the program file's CRC-16 as a decimal (`*progs`; "": the baseline)
   const ge::progs::Progs* program = &progs;  // the one played: `progs`, or a listen's own
   std::vector<uint8_t> module;               // the mod's compiled module (a .qvm); empty: `program`
-  // The mod's game library of Quake II's interface (server/q2_native.hpp), which plays in
+  // The mod's game library of Quake II's interface (q2/server/q2_native.hpp), which plays in
   // place of both on any map, classic remix's too; empty: none.
   std::string native_library;
   std::shared_ptr<cl::LoadedMap> map;  // the spec's models point into it: outlives `rules`
@@ -1003,7 +1003,7 @@ void vote_map_over(Game& g) {
 // next map's server made, the endpoint moved onto it, the old one let go. A map that does not load
 // leaves the game on the one it was playing (`failed` says why, `error` too).
 // Quake II's rules outside deathmatch keep the campaign (the bodies carried, the help computer,
-// the cross-level bits: server/q2_campaign.hpp) in their own server, so a level change starts
+// the cross-level bits: q2/server/q2_campaign.hpp) in their own server, so a level change starts
 // the next map on the same server rather than a new one; the players stay seated through it. A
 // lobby's game and a map without brushes make new rules as before.
 // Quake II's companions follow the game onto the next level of its campaign (the same rules):

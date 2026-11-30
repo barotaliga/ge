@@ -1,4 +1,4 @@
-// Quake II's screens (server/q2_screens.hpp): the scoreboard and the help computer as layout
+// Quake II's screens (q2/server/q2_screens.hpp): the scoreboard and the help computer as layout
 // programs, the commands that show and hide them, their refresh, the wire's layout message and
 // the window drawing them over the bar.
 //
@@ -15,12 +15,12 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "classic/q2_move.hpp"
-#include "shooters_edge/client/q2_bar.hpp"
-#include "shooters_edge/server/q2_bar.hpp"
-#include "shooters_edge/server/q2_fight.hpp"
-#include "shooters_edge/server/q2_screens.hpp"
-#include "shooters_edge/server/q2_server.hpp"
-#include "shooters_edge/server/q2_wire.hpp"
+#include "shooters_edge/q2/client/q2_bar.hpp"
+#include "shooters_edge/q2/server/q2_bar.hpp"
+#include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_screens.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 
 namespace {
 

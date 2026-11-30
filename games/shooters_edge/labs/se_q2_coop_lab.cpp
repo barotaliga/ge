@@ -8,7 +8,7 @@
 // pictures show each map from above (its floors, the single-player starts in green, the co-op
 // starts in blue, where the player came in, ringed in red).
 //
-// THE COMPANION: a single-player game on the first map, `addbot expert` (client/q2_party.hpp:
+// THE COMPANION: a single-player game on the first map, `addbot expert` (q2/client/q2_party.hpp:
 // the game turns co-op for it), and the player walking the map by a simple rule (straight on, a
 // quarter turn left when a wall stops him) for `--frames`. The table gives how far apart they kept
 // and the scores; the picture draws both walks over the floors, closed in on them.
@@ -50,8 +50,8 @@
 #include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/server/q2_items.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 #include "vfs/pak.hpp"
 
 namespace {

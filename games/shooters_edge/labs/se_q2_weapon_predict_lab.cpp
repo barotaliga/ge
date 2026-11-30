@@ -3,8 +3,8 @@
 // machinegun with 50 bullets and pressing attack for 0.6 s in every 1.2 s. For each one-way
 // latency in `--latencies` the session runs twice: weapon prediction off (`cl_predict_weapon 0`:
 // the shot heard, the gun's frame and the ammunition drawn when the server's frame says so) and on
-// (net/q2_weapon.hpp: the hand run forward from the newest frame over the moves sent since). Each
-// session runs once more as a stock server would, by its press rule (a press fires at once, a
+// (q2/net/q2_weapon.hpp: the hand run forward from the newest frame over the moves sent since).
+// Each session runs once more as a stock server would, by its press rule (a press fires at once, a
 // held trigger steps with the server's frames), the rule the prediction uses on a server that does
 // not say it is ours. A table of the press to the first shot heard, to the gun's first fire frame
 // drawn and to the bullets counting down, the shots heard a press against the server's own, and
@@ -41,10 +41,10 @@
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "shooters_edge/labs/arena_chart.hpp"
-#include "shooters_edge/net/q2_client.hpp"
-#include "shooters_edge/net/q2_net_server.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

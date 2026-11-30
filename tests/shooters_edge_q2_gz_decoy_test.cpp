@@ -1,4 +1,4 @@
-// Tests: Ground Zero's Doppleganger (games/shooters_edge/server/q2_gz_decoy.cpp): the decoy set
+// Tests: Ground Zero's Doppleganger (games/shooters_edge/q2/server/q2_gz_decoy.cpp): the decoy set
 // down ahead of its player with his look, kept when there is no room, its end at 30 s, the sphere
 // it lets out at whoever brought it down, and the item left off the map outside deathmatch.
 //
@@ -13,10 +13,10 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/server/q2_combat.hpp"
-#include "shooters_edge/server/q2_fight.hpp"
-#include "shooters_edge/server/q2_map.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

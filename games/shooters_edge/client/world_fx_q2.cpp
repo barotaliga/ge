@@ -22,12 +22,12 @@
 #include "core/prng.hpp"
 
 #include "shooters_edge/app/effects.hpp"
-#include "shooters_edge/client/q2_enhance_fx.hpp"
-#include "shooters_edge/client/q2_look.hpp"
-#include "shooters_edge/client/q2_model_fx.hpp"
-#include "shooters_edge/client/q2_temp_fx.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/q2/client/q2_enhance_fx.hpp"
+#include "shooters_edge/q2/client/q2_look.hpp"
+#include "shooters_edge/q2/client/q2_model_fx.hpp"
+#include "shooters_edge/q2/client/q2_temp_fx.hpp"
 
 namespace shooters_edge::client {
 

@@ -20,11 +20,11 @@
 #include "core/output.hpp"
 #include "shooters_edge/client/installs.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
+#include "shooters_edge/q2/server/q2_campaign.hpp"
+#include "shooters_edge/q2/server/q2_native.hpp"
+#include "shooters_edge/q2/server/q2_pack.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/mod_match.hpp"
-#include "shooters_edge/server/q2_campaign.hpp"
-#include "shooters_edge/server/q2_native.hpp"
-#include "shooters_edge/server/q2_pack.hpp"
 
 namespace sb = ge::shooterbots;
 
@@ -314,7 +314,7 @@ namespace {
 // NEW GAME and `coopgame` for a game whose own rules keep the campaign (GameContent's
 // `rules_campaign`): the multiplayer program's game on the first map with `deathmatch` 0, `coop`
 // off or on; a new game each time (`ListenOptions::new_game`). `coopgame` seats its companions
-// once the game has started (client/q2_party.hpp), `addbot` and `removebot` after.
+// once the game has started (q2/client/q2_party.hpp), `addbot` and `removebot` after.
 void rules_campaign_commands(ge::console::Console& con, Listen& listen, const GameContent& content,
                              std::string& next_map) {
   using CArgs = ge::console::Args;
@@ -427,7 +427,7 @@ void campaign_commands(ge::console::Console& con, Listen& listen, const SearchPa
   if (content.campaign == nullptr) {
     for (const char* name : {"newgame", "coopgame", "save", "load", "savegame", "loadgame"})
       con.remove_command(name);
-    if (content.rules_campaign) {  // Quake II's game keeps its own saves (server/q2_save.hpp)
+    if (content.rules_campaign) {  // Quake II's game keeps its own saves (q2/server/q2_save.hpp)
       rules_campaign_commands(con, listen, content, next_map);
       save_commands(con, listen, files, load_ask, false);
     }
@@ -500,7 +500,7 @@ bool start_map(Listen& listen, const GameContent& content, std::unique_ptr<Loade
   const bool fresh = content.rules_campaign && listen.opt.new_game;
   listen.opt.new_game = false;
   if (fresh) {  // the new game's companions seated once it runs (`coopgame <bots>`)
-    // A campaign has no lobby (its companions are the game's own, client/q2_party.hpp): the
+    // A campaign has no lobby (its companions are the game's own, q2/client/q2_party.hpp): the
     // server starts without one, and sv_lobby stays as the player set it for the next match.
     const bool lobby = listen.opt.lobby;
     listen.opt.lobby = false;
