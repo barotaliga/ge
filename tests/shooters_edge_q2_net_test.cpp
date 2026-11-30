@@ -919,8 +919,11 @@ TEST(a_recording_of_a_q2_server_joined_late_plays_from_its_server_data) {
       std::filesystem::temp_directory_path() / "ge_q2_joined_record.dm2";
   std::string error;
   CHECK_MSG(cn::remote_record_open(remote, file, error), error);
-  steps(60);
   ge::console::Console con{false};
+  for (int i = 0; i < 6; i++) {  // the window's frames between the steps keep the file open
+    steps(10);
+    cn::remote_match_frame(remote, con, i);
+  }
   const std::string line = cn::remote_record_close(remote, con, 0);
   CHECK_MSG(
       line.starts_with("Stopped demo (") && line.ends_with(").") && !line.ends_with("(0 bytes)."),

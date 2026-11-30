@@ -113,8 +113,7 @@ void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
   // Any other line the window does not know goes to Quake II's rules (`use Railgun`, `drop`).
   con.set_unknown([&, first](const CArgs& a) {
     if (first != nullptr && *first && (*first)(a.raw)) return true;
-    return remote_rules_word(remote, a.raw) || client::listen_rules_word(listen, a.raw) ||
-           client::listen_campaign_word(listen, a.raw);
+    return remote_rules_word(remote, a.raw) || client::listen_unknown_word(listen, a.raw);
   });
 
   // The vote on a setting (engine/server/vote.hpp): to the server joined, else the window's own.
