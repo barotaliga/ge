@@ -27,8 +27,9 @@
 //   times a second with short crackling forks), its brightness keyed to the eye so it reads the
 //   same by day and in a dark room at night. It is the brightest light in the room
 //   (`bolt_lights`): a hard blue-white light at the gun, along the beam and where it lands,
-//   flickering with every strike and reaching as far as the classic's. Where it lands, blue-white
-//   sparks (`bolt_hit`) and a scorch.
+//   flickering with every strike and reaching as far as the classic's; the light where it lands
+//   casts the walls' shadows at the high shadow stop (DynamicLight::casts, a fresh cube a frame).
+//   Where it lands, blue-white sparks (`bolt_hit`) and a scorch.
 // - THE HITS (`hit`): a pellet's or a nail's hit TEARS DEBRIS off what it hit, and leaves no smoke
 //   or dust in the air: a few big chunks and more small chips of the face, and a spray of dirt,
 //   all in the wall's own colour, flung out of the hole and falling on their arcs, the pieces

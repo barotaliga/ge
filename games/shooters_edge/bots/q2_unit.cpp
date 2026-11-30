@@ -355,6 +355,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
         const int left =
             opt.beside && opt.share_heals && k > 0 ? sb::party_leave_items(b.f, s, me, people) : 0;
         way_plan(b.way, b.f, *m.nav, s, me, t);
+        if (b.way.boxed) way_break_out(b.way, *m.nav, s, me, t);
         if (left > 0 && b.way.stats.plans != plans) um.helper_left_items++;
         if (opt.beside && k > 0 && sb::party_stay(b.f, *m.nav, s, me, people) &&
             b.way.stats.plans != plans)
