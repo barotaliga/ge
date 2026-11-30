@@ -79,6 +79,7 @@ enum class DemoRead : uint8_t;
 
 class GameRecording;
 struct ConvertStream;
+struct ReplayFace;
 enum class DemoFormat : uint8_t;
 struct JoinedRecord;
 
@@ -155,6 +156,8 @@ struct ClientModule {
   // null when it is not; and the pairs it has, in a player's words, for the refusal of others.
   std::unique_ptr<ConvertStream> (*convert_stream)(DemoFormat from, DemoFormat to) = nullptr;
   const char* convert_words = nullptr;
+  // ITS RECORDINGS ON THE REPLAY FILE (demo_v2.cpp): packed on a track of its own, read back.
+  const ReplayFace* replay = nullptr;
   // Its rules seat companions of their own (`addbot` in a single-player or coop game).
   bool party = false;
 };

@@ -27,6 +27,7 @@
 #include "shooters_edge/q2/client/q2_record.hpp"
 #include "shooters_edge/q2/client/q2_session.hpp"
 #include "shooters_edge/q2/client/q2_shells.hpp"
+#include "shooters_edge/q2/client/q2_tv.hpp"
 #include "shooters_edge/q2/client/q2_view.hpp"
 #include "shooters_edge/q2/client/q2_worn_bar.hpp"
 #include "shooters_edge/q2/server/q2_mvd2.hpp"
@@ -125,6 +126,7 @@ const ClientModule q2_client_module{
     .convert_words =
         "a .dm2 to a protocol 34 .dm2 or a .mvd2, and a .mvd2 to a .dm2 of one "
         "player's view",
+    .replay = &kQ2Replay,
     .party = true,
 };
 
