@@ -248,7 +248,10 @@ and after the work is done. Each sample bounds the offset from both sides, the e
 tightest upper bound, so no pass is placed before its submit, and `gpu-clock-spread` is how late
 the placement may be. A second calibration after the frames gives `gpu-clock-drift` and `gpu-clock-rate`, the GPU's
 nanoseconds a CPU nanosecond between the two (`gpu-clock-same-rate` is 1 within 0.1%): a rate far
-from 1 means the GPU's stamps count another clock, which no offset places. The time from
+from 1 means the GPU's stamps count another clock, which no offset places. Metal on a Mac does
+worse: its stamps jump between submits, so two calibrations a tenth of a second apart are held to
+one rate (`gpu::steady`) before the lane is placed by them, and otherwise each frame's passes are
+laid to end at its wait (`gpu-lane-by-clock` 0). The time from
 a frame's submit to its first pass is the queue's: a `queued` sleep on the lane, so the frame's
 `gpu` wait is split between the queue and the passes (`gpu-queue-median`). Every frame's lane must
 start at or after its submit and end before its wait does: `gpu-lane-outside` counts the ones that

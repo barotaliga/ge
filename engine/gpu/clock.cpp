@@ -43,6 +43,10 @@ GpuClock clock_from(std::span<const ClockSample> samples) {
     }
     lower = std::max(lower, gpu - s.cpu_after_ns);
   }
+  if (lower - upper > kJumpNs) {
+    c.jumped = true;  // the stamps of separate submits are not on one clock
+    return c;
+  }
   c.valid = true;
   c.offset_ns = upper;
   // Samples that disagree (the clocks drifted, or a timestamp was quantized coarser than the

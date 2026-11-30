@@ -53,6 +53,7 @@ struct GpuClock {
   int64_t offset_ns = 0;  // gpu - cpu: the tightest upper bound the samples give
   int64_t spread_ns = 0;  // the true offset lies in [offset_ns - spread_ns, offset_ns]
   int samples = 0;
+  bool jumped = false;  // refused: the samples disagree by more than kJumpNs (see above)
   // The sample that gave the offset: the steady clock just before its submit, and its timestamp
   // (the points `rate_between` measures two calibrations' clocks between).
   int64_t at_cpu_ns = 0;
@@ -61,8 +62,13 @@ struct GpuClock {
   int64_t to_cpu_ns(uint64_t gpu_ns) const { return static_cast<int64_t>(gpu_ns) - offset_ns; }
 };
 
+// The most two samples' bounds may cross (a later sample's lower bound above an earlier one's
+// upper, from drift or a coarse stamp) before the stamps are taken to jump.
+constexpr int64_t kJumpNs = 1'000'000;
+
 // The clock from its samples (pure: the calibration's arithmetic, tested without a GPU). Invalid
-// when there is none, or a sample whose clocks run backwards (after before before).
+// when there is none, a sample whose clocks run backwards (after before before), or samples whose
+// bounds cross by more than kJumpNs (then `jumped` too).
 GpuClock clock_from(std::span<const ClockSample> samples);
 
 // Measures the offset on `device` by `count` calibration submits (8 by default), each waited for,
@@ -86,6 +92,13 @@ inline double rate_between(const GpuClock& a, const GpuClock& b) {
   if (!a.valid || !b.valid || b.at_cpu_ns == a.at_cpu_ns) return 0;
   const double gpu = static_cast<double>(static_cast<int64_t>(b.at_gpu_ns - a.at_gpu_ns));
   return gpu / static_cast<double>(b.at_cpu_ns - a.at_cpu_ns);
+}
+
+// Whether two calibrations a moment apart agree that the stamps count the CPU's time (a rate
+// within 1%): only then may a reader place work by either.
+inline bool steady(const GpuClock& a, const GpuClock& b) {
+  const double r = rate_between(a, b);
+  return r > 0.99 && r < 1.01;
 }
 
 }  // namespace ge::gpu
