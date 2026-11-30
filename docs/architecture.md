@@ -261,12 +261,14 @@ first line is written (the `plugins` skill has the questions):
   cycle; the engine never includes a plugin. `tools/check-plugins.mjs` (`make agents-check`)
   holds the includes to the lists; the compiler holds the rest, since a target only sees the
   include roots it links.
-- **Left out.** `GE_PLUGINS_OFF` (a CMake list) leaves a plugin out of the build: its directory is
-  not added, and every lab and test under it or including one of its headers is left out with it
-  (`ge_without_off_plugins`). A game that can do without one takes it by `if(TARGET ge_<name>)`
-  and tells its code by a definition of its own (Shooter's Edge's `SE_CLASSIC_ENHANCE`); what the
-  game reads whether or not the plugin is there lives below it (classic enhance's readers are
-  `plugins/classic/enhance/`).
+- **A game's modules, built in or left out.** A game may own modules it can do without, each a
+  directory of the game's, listed by a CMake list of the game's own: Shooter's Edge's
+  `SE_MODULES` (every module when it is not set; `-DSE_MODULES=` none), today `classicenhance`
+  (`games/shooters_edge/classicenhance/`). A module left out is not added, its name goes in the
+  global `GE_MODULES_OFF`, and every lab and test under it or including one of its headers is left
+  out with it (`ge_without_off_modules`). The game tells its code by a definition of its own
+  (`SE_CLASSIC_ENHANCE`); what the game reads whether or not the module is there lives below it
+  (classic enhance's readers are `plugins/classic/enhance/`). Plugins are always built.
 - **Registration is the build.** No run-time registry, no static-initializer
   self-registration, no virtual plugin interface: they cost a pointer chase on hot paths,
   static libraries drop unreferenced self-registering objects, and their order is

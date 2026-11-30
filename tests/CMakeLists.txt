@@ -1,7 +1,7 @@
 # Every tests/<topic>_test.cpp becomes its own executable and CTest case.
 # New test file = new topic; nothing to register by hand.
 file(GLOB GE_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*_test.cpp)
-ge_without_off_plugins(GE_TEST_SOURCES)  # a plugin left out takes its tests with it
+ge_without_off_modules(GE_TEST_SOURCES)  # a module left out takes its tests with it
 # Every test links the engine (each exported module, cmake/Modules.cmake), every plugin and every game's simulation, so a plugin's tests
 # (tests/<plugin>_*_test.cpp) need no wiring either.
 get_property(GE_PLUGIN_TARGETS GLOBAL PROPERTY GE_PLUGIN_TARGETS)

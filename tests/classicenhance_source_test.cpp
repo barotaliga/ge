@@ -1,11 +1,11 @@
-// Where the classic content comes from (plugins/classicenhance/source.hpp): the pack found
-// through a release zip's installer archive (an LHA archive behind a self-extractor's program),
-// in a zip directly, as a file and in an installed folder in any case; an unknown pack taken as the
-// player's own copy, unverified; a damaged one refused, with its digest, writing nothing; the full
-// game's later packs layered over the first; and a release known by its files whatever packs hold
-// them (split, repacked into one with extras, a content zip), with the nearest set and what of it
-// differs named when none matches; a game folder laid out from a source for --game, and a download
-// named by its URL.
+// Where the classic content comes from (games/shooters_edge/classicenhance/source.hpp): the pack
+// found through a release zip's installer archive (an LHA archive behind a self-extractor's
+// program), in a zip directly, as a file and in an installed folder in any case; an unknown pack
+// taken as the player's own copy, unverified; a damaged one refused, with its digest, writing
+// nothing; the full game's later packs layered over the first; and a release known by its files
+// whatever packs hold them (split, repacked into one with extras, a content zip), with the nearest
+// set and what of it differs named when none matches; a game folder laid out from a source for
+// --game, and a download named by its URL.
 //
 // ge:summary Tests the source search: every route, unverified and later packs
 // ge:keywords test classicenhance lha source zip folder pack verify refuse sha256
@@ -20,7 +20,7 @@
 #include "assets/sha256.hpp"
 #include "check.hpp"
 #include "classic/enhance/cache.hpp"
-#include "classicenhance/source.hpp"
+#include "shooters_edge/classicenhance/source.hpp"
 #include "vfs/lha.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"

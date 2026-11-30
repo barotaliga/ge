@@ -66,7 +66,7 @@
 #include "capture/gallery.hpp"
 #include "classic/enhance_switches.hpp"
 #if SE_CLASSIC_ENHANCE
-#include "classicenhance/progress.hpp"
+#include "shooters_edge/classicenhance/progress.hpp"
 #endif
 #include "console/console.hpp"
 #include "shooters_edge/menu/classic_art.hpp"

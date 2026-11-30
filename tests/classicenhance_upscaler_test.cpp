@@ -1,7 +1,7 @@
-// plugins/classicenhance/upscaler.hpp, net.hpp and safetensors.hpp: a weights file written and
-// read back whole, a cut or damaged one refused with what was wrong; a network missing a tensor
-// or with one the wrong shape refused by name; the small seeded network upscaled 4× to the values
-// the network's reference implementation gives for the same weights and input (checked once
+// games/shooters_edge/classicenhance/upscaler.hpp, net.hpp and safetensors.hpp: a weights file
+// written and read back whole, a cut or damaged one refused with what was wrong; a network missing
+// a tensor or with one the wrong shape refused by name; the small seeded network upscaled 4× to the
+// values the network's reference implementation gives for the same weights and input (checked once
 // against it, within 1e-6), and to the same bits every run; and the texture enhancer using it
 // in place of the kernel.
 //
@@ -17,9 +17,9 @@
 
 #include "assets/sha256.hpp"
 #include "check.hpp"
-#include "classicenhance/safetensors.hpp"
-#include "classicenhance/texture.hpp"
-#include "classicenhance/upscaler.hpp"
+#include "shooters_edge/classicenhance/safetensors.hpp"
+#include "shooters_edge/classicenhance/texture.hpp"
+#include "shooters_edge/classicenhance/upscaler.hpp"
 
 namespace ce = ge::classicenhance;
 

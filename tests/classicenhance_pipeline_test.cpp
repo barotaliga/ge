@@ -1,13 +1,13 @@
-// The pipeline (plugins/classicenhance/pipeline.hpp, cache.hpp, lightmaps.hpp) on a fixture pack
-// made here: two fixture maps of the brush plugin's writer, a palette, a looping 8-bit sound, the
-// morph plugin's fixture model and sprite, a wad with a picture, the font sheet and a lump that is
-// neither, and a picture under gfx/ with the colour map beside it.
-// Every stage writes what its header says into a temporary cache; a rerun skips every stage; a
-// changed option reruns only the textures; --force reruns all; `only` runs the one asked; and a
-// source that was never verified is refused before anything is written; every stage reports its
-// start, its items and its end, a cancel stops the stage running, a rerun resumes it from its
-// journal, and the job runs on its thread. A release whose sounds are remade keeps them as the
-// packs hold them, every other stage run as for any pack.
+// The pipeline (games/shooters_edge/classicenhance/pipeline.hpp, cache.hpp, lightmaps.hpp) on a
+// fixture pack made here: two fixture maps of the brush plugin's writer, a palette, a looping 8-bit
+// sound, the morph plugin's fixture model and sprite, a wad with a picture, the font sheet and a
+// lump that is neither, and a picture under gfx/ with the colour map beside it. Every stage writes
+// what its header says into a temporary cache; a rerun skips every stage; a changed option reruns
+// only the textures; --force reruns all; `only` runs the one asked; and a source that was never
+// verified is refused before anything is written; every stage reports its start, its items and its
+// end, a cancel stops the stage running, a rerun resumes it from its journal, and the job runs on
+// its thread. A release whose sounds are remade keeps them as the packs hold them, every other
+// stage run as for any pack.
 //
 // ge:summary Tests the pipeline's stages, cache layout, reruns and refusals on a fixture pack
 // ge:keywords test classicenhance pipeline cache stages rerun skip force lightmaps textures sounds
@@ -32,12 +32,12 @@
 #include "check.hpp"
 #include "classic/content/profile.hpp"
 #include "classic/enhance/cache.hpp"
-#include "classicenhance/pipeline.hpp"
-#include "classicenhance/progress.hpp"
-#include "classicenhance/sound.hpp"
-#include "classicenhance/upscaler.hpp"
 #include "lab/png.hpp"
 #include "morph/write.hpp"
+#include "shooters_edge/classicenhance/pipeline.hpp"
+#include "shooters_edge/classicenhance/progress.hpp"
+#include "shooters_edge/classicenhance/sound.hpp"
+#include "shooters_edge/classicenhance/upscaler.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/wad.hpp"
 

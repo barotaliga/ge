@@ -10,7 +10,7 @@
 #include <algorithm>
 
 #if SE_CLASSIC_ENHANCE
-#include "classicenhance/app/look_cvars.hpp"
+#include "shooters_edge/classicenhance/app/look_cvars.hpp"
 #endif
 
 namespace shooters_edge::look {

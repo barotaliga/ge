@@ -14,7 +14,7 @@ place the player stands, the room's reverb, the soundtrack, the menu's clicks, a
 | Engine | `engine/audio/music.hpp`, `music_console.hpp`, `flac.hpp` | The soundtrack: a stereo track off the game thread, `cd` and `bgmvolume` |
 | Engine | `engine/net/voice.hpp`, `voice_codec.hpp`, `engine/console/talk.hpp` | Voice chat: Opus, the gate and push-to-talk, the host's relay by route, the jitter buffer, the mix; the talk commands |
 | Engine | `engine/audio/meter.hpp` | A sound checked by its meters when nobody can listen |
-| Classic enhance | `plugins/classicenhance/sound.hpp` | The pack's sounds denoised, at 48 kHz, the top band rebuilt (`s_upscale`) |
+| Classic enhance | `games/shooters_edge/classicenhance/sound.hpp` | The pack's sounds denoised, at 48 kHz, the top band rebuilt (`s_upscale`) |
 | Shell | `games/shooters_edge/sound/ambience.hpp` | Ambience by leaf: water and sky levels off the map |
 | Shell | `games/shooters_edge/client/listen_sound.hpp`, `demo_sound.hpp`, `demo_heard.hpp`, `menu_sound.hpp`, `own_sounds.hpp` | The window's own game heard, a recording's sounds, the menu's clicks from the game's recordings, the game's own WAVs under the classic names |
 | Shell | `games/shooters_edge/net/qw_talk.hpp`, `client/voice_out.hpp`, `client/demo_voice.hpp` | Who hears a chat line or a voice on our server (all, team, near by earshot and walls, a slot), the voice message, voices in recordings |

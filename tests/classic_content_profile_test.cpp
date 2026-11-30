@@ -15,7 +15,7 @@
 #include "assets/pcx.hpp"
 #include "check.hpp"
 #include "classic/content/profile.hpp"
-#include "classicenhance/texture.hpp"
+#include "shooters_edge/classicenhance/texture.hpp"
 #include "vfs/pak.hpp"
 
 TEST(the_first_row_is_the_default_and_found_by_id) {

@@ -1,7 +1,7 @@
-// plugins/classicenhance/climate.hpp: every level of the classic pack has its air, played in the
-// evening or at night, in a wind, under low cloud; the lookup takes any case and the pack's path;
-// an unknown map gets the fallback; the warm pools steam in the cold levels and the breath shows
-// in the cold halls; the lava warms the air at its edge and not across a hall.
+// games/shooters_edge/classicenhance/climate.hpp: every level of the classic pack has its air,
+// played in the evening or at night, in a wind, under low cloud; the lookup takes any case and the
+// pack's path; an unknown map gets the fallback; the warm pools steam in the cold levels and the
+// breath shows in the cold halls; the lava warms the air at its edge and not across a hall.
 //
 // ge:summary Test: the classic levels' air: every level, evening or night, windy, low cloud
 // ge:keywords test classicenhance climate level evening night wind cloud steam breath lava
@@ -10,7 +10,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "classicenhance/climate.hpp"
+#include "shooters_edge/classicenhance/climate.hpp"
 #include "wind/cold.hpp"
 #include "wind/mist.hpp"
 

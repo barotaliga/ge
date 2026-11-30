@@ -7,7 +7,7 @@ picture, its network, its server, a small feature such as the weapons seen in ot
 hands) and says, for that system alone:
 
 - **What is shared, and where it lives**: the engine, the shooter kit (`plugins/shooter`), the
-  classic plugin (`plugins/classic`), classic enhance (`plugins/classicenhance`), the readers
+  classic plugin (`plugins/classic`), classic enhance (`games/shooters_edge/classicenhance`), the readers
   (`plugins/brush`, `plugins/morph`, `plugins/progs`), with each file's path, so `make find` and the
   file's own `ge:` tags lead on.
 - **What is each game's**: the file of the first classic game's and Quake II's beside it, which
@@ -59,7 +59,7 @@ The pages do not repeat the rules they stand on; they link them:
         │              the next game's <game>_* beside them): profile rows, adapter, rules,
         │              protocol, demo format, status bar, poses, menus' art
         │
- classic enhance       plugins/classicenhance/   one classic-enhance switch per effect over the player's packs
+ classic enhance       games/shooters_edge/classicenhance/   one classic-enhance switch per effect over the player's packs
  classic plugin        plugins/classic/          what only imported classic games need: content
         │                                        layer, protocol family, locs, item roles, looks
  readers and VMs       plugins/brush · plugins/morph · plugins/progs

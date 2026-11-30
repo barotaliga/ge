@@ -1,8 +1,8 @@
-// The sound enhancer (plugins/classicenhance/sound.hpp), on sounds made here: a WAV round trip
-// keeps the samples and the loop; damage is refused with a next step; an 8-bit tone comes out at
-// 48 kHz with its loop start moved to the new rate; the band above the source's edge is filled
-// for a noisy sound and left nearly empty for a pure tone; a quiet hiss in a sound's gaps comes
-// down; peaks stay under the knee; and the bits are the same every run.
+// The sound enhancer (games/shooters_edge/classicenhance/sound.hpp), on sounds made here: a WAV
+// round trip keeps the samples and the loop; damage is refused with a next step; an 8-bit tone
+// comes out at 48 kHz with its loop start moved to the new rate; the band above the source's edge
+// is filled for a noisy sound and left nearly empty for a pure tone; a quiet hiss in a sound's gaps
+// comes down; peaks stay under the knee; and the bits are the same every run.
 //
 // ge:summary Tests the sound enhancer: WAV codec, rate and loop, band extension, hiss, peaks
 // ge:keywords test classicenhance sound wav loop cue denoise bandwidth-extension limiter
@@ -13,9 +13,9 @@
 
 #include "audio/fft.hpp"
 #include "check.hpp"
-#include "classicenhance/sound.hpp"
 #include "core/libm/libm.hpp"
 #include "core/prng.hpp"
+#include "shooters_edge/classicenhance/sound.hpp"
 
 namespace ce = ge::classicenhance;
 
