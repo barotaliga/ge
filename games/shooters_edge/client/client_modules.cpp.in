@@ -1,0 +1,18 @@
+// The client's game module table's rows: the modules SE_GAMES built (client_module.hpp). WRITTEN
+// BY CMAKE at configure time from games/shooters_edge/client/client_modules.cpp.in; edit that.
+#include <span>
+
+#include "shooters_edge/client/client_module.hpp"
+
+namespace shooters_edge::client {
+
+@SE_MODULE_EXTERNS@
+namespace {
+const ClientModule* const kModules[] = {@SE_MODULE_ROWS@nullptr};
+}  // namespace
+
+std::span<const ClientModule* const> client_modules() {
+  return {kModules, sizeof(kModules) / sizeof(kModules[0]) - 1};
+}
+
+}  // namespace shooters_edge::client
