@@ -10,17 +10,21 @@
 // ge:keywords mark_hurt_harm trigger_hurt rboss push_carries_into trigger_push cut_hurt_links
 // ge:keywords pit-lip func_rotating wheel ladder ladder_climb_clear overhang boss2
 // ge:keywords blade_sweep blade new_plat_ride func_new_plat dissolution
+// ge:keywords sunk_step sunk_stair sinking-stair pillar e1m6 e1m3 wait-forever
 // ge:skill shooterbots testing
 #include <cstdint>
 #include <vector>
 
 #include "check.hpp"
+#include "shooter/brush_hull.hpp"
+#include "shooter/hull.hpp"
 #include "shooter_loop_bench.hpp"
 #include "shooterbots/map_nav.hpp"
 
 namespace {
 
 namespace sb = ge::shooterbots;
+namespace sh = ge::shooter;
 
 // Node 0 on the pit's floor (origin 24 over it at 864), node 1 on the crusher's top where it
 // rests (909), node 2 on the floor beside the pit.
@@ -240,4 +244,78 @@ TEST(a_blades_sweep_is_the_disc_round_its_axis_and_a_node_in_it_harms) {
   CHECK(sb::mark_hurt_harm(g, {h}, harm) == 1);
   CHECK_MSG(harm[0] == 1 && harm[1] == 0,
             "a blade's sweep marks the wrong nodes: read blade_sweep in map_nav.cpp");
+}
+
+namespace {
+
+// A floor (its top at 0) with a slot 32 wide down to -256 for one pillar of a sinking stair;
+// `lintel`: a wall over the slot from 40 up, as over a gate's doorway.
+sh::MoveWorld stair_slot(bool lintel, std::vector<sh::HullData>& keep) {
+  using ge::test::loop::box;
+  std::vector<sh::Brush> brushes = {
+      box({-512, -512, -320}, {-16, 512, 0}), box({16, -512, -320}, {512, 512, 0}),
+      box({-16, -512, -320}, {16, -64, 0}), box({-16, 64, -320}, {16, 512, 0}),
+      box({-16, -64, -320}, {16, 64, -256})};
+  if (lintel) brushes.push_back(box({-64, -64, 40}, {64, 64, 200}));
+  keep = {sh::build_point_hull(brushes),
+          sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs)};
+  sh::MoveWorld world;
+  world.solids[0].point_hull = keep[0].hull();
+  world.solids[0].clip_hull = keep[1].hull();
+  world.solids[0].mins = {-512, -512, -320};
+  world.solids[0].maxs = {512, 512, 240};
+  world.count = 1;
+  return world;
+}
+
+sb::EntityBlock pillar(const char* wait, const char* angle) {
+  sb::EntityBlock b;
+  b.pairs = {{"classname", "func_door"}, {"targetname", "t5"}, {"lip", "64"},
+             {"spawnflags", "4"},        {"angle", angle},     {"wait", wait}};
+  return b;
+}
+
+}  // namespace
+
+TEST(a_pillar_flush_in_a_floor_that_sinks_for_good_is_a_step_where_it_sinks_to) {
+  // e1m6's staircase: pillars 174 tall flush with the floor, each sinking for good by its height
+  // less its lip; taken as movers, the nav stood their nodes under them and the bot waited there.
+  std::vector<sh::HullData> keep;
+  const sh::MoveWorld world = stair_slot(false, keep);
+  const sh::Vec3f lo{-15, -63, -174}, hi{15, 63, 0};
+  float way = 0;
+  CHECK(sb::sunk_step(pillar("-1", "-2"), lo, hi, world, way));
+  CHECK(way == 110);                                              // 174 less its lip, 64
+  CHECK(!sb::sunk_step(pillar("3", "-2"), lo, hi, world, way));   // comes back: a mover
+  CHECK(!sb::sunk_step(pillar("-1", "-1"), lo, hi, world, way));  // rises
+  // Too narrow to stand on.
+  CHECK(!sb::sunk_step(pillar("-1", "-2"), {-8, -63, -174}, {8, 63, 0}, world, way));
+}
+
+TEST(a_gate_that_sinks_into_the_floor_under_a_lintel_is_no_step) {
+  std::vector<sh::HullData> keep;
+  const sh::MoveWorld world = stair_slot(true, keep);
+  float way = 0;
+  CHECK(!sb::sunk_step(pillar("-1", "-2"), {-15, -63, -174}, {15, 63, 40}, world, way));
+}
+
+TEST(three_doors_of_one_name_sinking_by_different_lips_are_a_stair_and_one_alone_is_a_gate) {
+  const auto door = [](const char* name, const char* lip) {
+    sb::EntityBlock b;
+    b.pairs = {{"classname", "func_door"}, {"targetname", name}, {"lip", lip}};
+    return b;
+  };
+  // e1m3's stair (t12), then a door sinking alone (hip2m1's bars before the key), then two of
+  // one name sinking alike.
+  const std::vector<sb::EntityBlock> doors = {door("t12", "2"),  door("t12", "16"),
+                                              door("t12", "32"), door("t30", "16"),
+                                              door("t7", "8"),   door("t7", "8")};
+  std::vector<const sb::EntityBlock*> steps;
+  steps.reserve(doors.size());
+  for (const sb::EntityBlock& b : doors) steps.push_back(&b);
+  const std::vector<uint8_t> stair = sb::sunk_stair(steps);
+  CHECK(stair.size() == doors.size());
+  CHECK(stair[0] && stair[1] && stair[2]);
+  CHECK(!stair[3]);
+  CHECK(!stair[4] && !stair[5]);
 }

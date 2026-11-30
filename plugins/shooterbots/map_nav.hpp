@@ -257,6 +257,21 @@ int64_t mark_hurt_harm(const NavGraph& g, const std::vector<HurtBox>& boxes,
 // floor. The nav keeps its ways (no harm, no cut); the way through shuts them while it stands
 // (way_through.cpp's gates) and makes what removes it a step.
 bool hurt_gate(std::span<const EntityBlock> blocks, const EntityBlock& b);
+// (`sunkstep`) Whether door `b`, drawn from `mins` to `maxs`, is a SUNK STEP: named, not started
+// open, straight down (angle -2) once and for good (a wait under 0), at least `kStepWide` (24)
+// across each way, with room in `world` to stand on its top at rest and where it sinks to (its
+// height less its lip, 8 unless it says: in `way`). e1m6's staircase is eight such pillars flush
+// in the floor, each sinking by its own lip into a step down to the lower floor; the nav puts each
+// where it sinks to and leaves it out of the movers, so its nodes stand on the steps (taken as a
+// mover, its nodes stood under it and the bot waited on it for good). A gate that sinks into the
+// floor has a wall or a lintel over it at rest, so it is no step.
+bool sunk_step(const EntityBlock& b, ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs,
+               const MoveWorld& world, float& way);
+// (`sunkstair`) Of `steps` (doors `sunk_step` takes), the ones on a STAIR: at least three of
+// that door's name sinking by different lips (e1m6's eight pillars of t5, e1m3's five of t12).
+// A door that sinks alone is a gate, not a stair (hip2m1's tall bars before the key, which three
+// buttons sink; Dissolution's r2m5 has one too), and stays a mover the plan waits on. By index.
+std::vector<uint8_t> sunk_stair(std::span<const EntityBlock* const> steps);
 // Whether a level `trigger_push` (its box, its `angle` in degrees) carries whoever stands in it
 // into `kill`: its box moved on along the push by its own length meets it (one the push runs
 // away from, even touching its back, carries nobody in). Only pushes along an

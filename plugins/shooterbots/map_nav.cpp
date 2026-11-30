@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
@@ -107,6 +108,7 @@ bool start_open(const sb::EntityBlock& b) {
 
 constexpr int kDoorToggle = 32;  // a door's flag: it stays where a press sends it
 constexpr float kSinkWide = 64;  // a sinking floor's top this wide each way is stood on, units
+constexpr float kStepWide = 24;  // a sunk step's top this wide each way is stood on, units
 
 // Whether door `b` (model box `bm`) is a floor that sinks or rises and comes back: named (a
 // button or a trigger moves it), straight down or up, its top wide enough to stand on, not
@@ -275,10 +277,47 @@ bool slides_out(const sb::EntityBlock& b, const ModelBox& bm, const sh::MoveWorl
          sh::box_free(world, {out.x, out.y, bm.mins.z - 25});
 }
 
+// A SUNK STEP: a named door drawn flush in a floor that sinks straight down once and stays there
+// (a wait of -1), with room to stand on its top both at rest and sunk (e1m6's staircase: eight
+// pillars, each sunk by its own lip into one step of a stair down to the lower floor). A floor to
+// the nav where it ends up, for good: left out of the movers, its nodes on its sunk top. Its drop
+// in `way` (its height less its lip). A gate that sinks into the floor has a wall or a lintel over
+// it at rest, and is no step.
+bool sunk_step_of(const sb::EntityBlock& b, const ModelBox& bm, const sh::MoveWorld& world,
+                  float& way) {
+  const char* cn = sb::block_value(b, "classname");
+  const char* an = sb::block_value(b, "angle");
+  const char* wt = sb::block_value(b, "wait");
+  if (!cn || std::strcmp(cn, "func_door") != 0 || start_open(b) || !an || std::atoi(an) != -2 ||
+      !wt || std::atof(wt) >= 0 || !sb::block_value(b, "targetname"))
+    return false;
+  const sh::Vec3f size = bm.maxs - bm.mins;
+  if (size.x < kStepWide || size.y < kStepWide) return false;
+  const char* lp = sb::block_value(b, "lip");
+  way = size.z - (lp ? static_cast<float>(std::atof(lp)) : 8.f);
+  if (way <= 0) return false;
+  const sh::Vec3f mid{(bm.mins.x + bm.maxs.x) * 0.5f, (bm.mins.y + bm.maxs.y) * 0.5f, 0};
+  return sh::box_free(world, {mid.x, mid.y, bm.maxs.z + 25}) &&
+         sh::box_free(world, {mid.x, mid.y, bm.maxs.z - way + 25});
+}
+
 void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec& spec,
                          ge::brush::BrushTracer* tracer, const std::vector<sb::EntityBlock>& blocks,
-                         sh::MoveWorld& world, std::vector<NavBridge>& bridges) {
+                         sh::MoveWorld& world, std::vector<NavBridge>& bridges,
+                         std::vector<int>& sunk) {
   const std::vector<uint8_t> named = named_doors(s, spec, blocks);
+  sunk.clear();
+  // The sunk steps, each checked in the map's own world, kept only as a stair (`sunk_stair`).
+  std::vector<const sb::EntityBlock*> steps;
+  for (const sb::EntityBlock& b : blocks) {
+    const char* model = sb::block_value(b, "model");
+    const int m = model && model[0] == '*' ? std::atoi(model + 1) : 0;
+    float way = 0;
+    if (m > 0 && static_cast<size_t>(m) < model_count(spec) &&
+        sunk_step_of(b, model_box(spec, m), world, way))
+      steps.push_back(&b);
+  }
+  const std::vector<uint8_t> stair = sb::sunk_stair(steps);
   for (const sb::EntityBlock& b : blocks) {
     const char* model = sb::block_value(b, "model");
     if (!model || model[0] != '*') continue;
@@ -287,6 +326,15 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
       continue;
     const int e = edict_of(s, model);
     const ModelBox bm = model_box(spec, m);
+    float way = 0;
+    const auto at = std::find(steps.begin(), steps.end(), &b);
+    if (e >= 0 && at != steps.end() && stair[static_cast<size_t>(at - steps.begin())] &&
+        sunk_step_of(b, bm, world, way)) {
+      const sh::Vec3f rest = s.sv.edicts[static_cast<size_t>(e)].origin;
+      world.solids[world.count++] = model_solid(spec, tracer, m, rest - sh::Vec3f{0, 0, way});
+      sunk.push_back(e);
+      continue;
+    }
     sh::Vec3f move;
     if (e >= 0 && slides_out(b, bm, world, move)) {
       const sh::Vec3f rest = s.sv.edicts[static_cast<size_t>(e)].origin;
@@ -649,7 +697,8 @@ namespace {
 std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
                                     const ge::shooter::MapSpec& spec,
                                     ge::brush::BrushTracer* tracer,
-                                    const std::vector<sb::EntityBlock>& blocks) {
+                                    const std::vector<sb::EntityBlock>& blocks,
+                                    const std::vector<int>& sunk = {}) {
   std::vector<sb::NavMover> out;
   const std::vector<uint8_t> named = named_doors(s, spec, blocks);
   for (const sb::EntityBlock& b : blocks) {
@@ -685,7 +734,8 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
     if (m <= 0 || static_cast<size_t>(m) >= model_count(spec)) continue;
     const int ent = edict_of(s, model);
     const ModelBox bm = model_box(spec, m);
-    if (door && floor_door(b, bm, named, ent)) continue;  // too
+    if (door && floor_door(b, bm, named, ent)) continue;                   // too
+    if (std::find(sunk.begin(), sunk.end(), ent) != sunk.end()) continue;  // a sunk step: too
     if (ent < 0) continue;
     sb::NavMover mv;
     mv.ent = ent;
@@ -1324,6 +1374,15 @@ std::vector<sb::EntityBlock> entity_blocks(const ge::shooter::MapSpec& spec) {
 
 }  // namespace
 
+bool sunk_step(const EntityBlock& b, sh::Vec3f mins, sh::Vec3f maxs, const MoveWorld& world,
+               float& way) {
+  ModelBox bm;
+  bm.ok = true;
+  bm.mins = mins;
+  bm.maxs = maxs;
+  return sunk_step_of(b, bm, world, way);
+}
+
 std::vector<sb::NavMover> map_movers(const ge::shooterbots::BotView& s,
                                      const ge::shooter::MapSpec& spec,
                                      ge::brush::BrushTracer* tracer) {
@@ -1477,9 +1536,10 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
     sb::map_world(spec.models[0], out.world);
   }
   out.bridges.clear();
-  open_doors_as_floor(s, spec, out.tracer.get(), blocks, out.world, out.bridges);
+  std::vector<int> sunk;
+  open_doors_as_floor(s, spec, out.tracer.get(), blocks, out.world, out.bridges, sunk);
   add_walls(s, spec, out.tracer.get(), blocks, out.world);
-  out.movers = movers_of(s, spec, out.tracer.get(), blocks);
+  out.movers = movers_of(s, spec, out.tracer.get(), blocks, sunk);
   sb::nav_trap_floors(out.movers, out.world, out.bridges);
   sb::build_nav(out.world, out.movers, out.move, set, out.graph);
   std::vector<sb::NavExtraLink> teleports = teleport_links(s, out.graph, spec, blocks);
