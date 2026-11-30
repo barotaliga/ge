@@ -42,6 +42,12 @@ constexpr Choice kTimeLimit[] = {{"NONE", "0"},    {"5 MIN", "5"},   {"10 MIN", 
 // Where NEW GAME hosts: in the window, or the game's own server program (client/host_dedicated).
 constexpr Choice kServerKind[] = {{"THIS WINDOW", "window"}, {"DEDICATED", "dedicated"}};
 constexpr Choice kMaxPlayers[] = {{"2", "2"}, {"4", "4"}, {"8", "8"}, {"16", "16"}};
+// A text setting's row shows its value beside its words, cut to this many glyphs in all (the
+// classic look's label column).
+constexpr size_t kFieldLabel = 18;
+// The bots seated beside the player when the match opens (`sv_bots`).
+constexpr Choice kBots[] = {{"NONE", "0"}, {"1", "1"}, {"2", "2"},   {"3", "3"},  {"4", "4"},
+                            {"5", "5"},    {"7", "7"}, {"11", "11"}, {"15", "15"}};
 constexpr Choice kColours[] = {{"0", "0"},   {"1", "1"},   {"2", "2"},   {"3", "3"},  {"4", "4"},
                                {"5", "5"},   {"6", "6"},   {"7", "7"},   {"8", "8"},  {"9", "9"},
                                {"10", "10"}, {"11", "11"}, {"12", "12"}, {"13", "13"}};
@@ -71,7 +77,7 @@ constexpr Entry kEntries[] = {
     {.page = "main",
      .id = "games",
      .text = "SELECT GAME",
-     .hint = "Pick Quake you play and find it on this computer."},
+     .hint = "Pick the game you play and find it on this computer."},
     {.page = "main",
      .id = "single",
      .text = "SINGLE PLAYER",
@@ -232,12 +238,40 @@ constexpr Entry kEntries[] = {
      .hint = "The map the match starts on.",
      .needs = "map"},
     {.page = "host",
-     .id = "hostname",
+     .id = "sv_bots",
+     .text = "BOTS",
+     .kind = ItemKind::choice,
+     .hint = "Bots in the match from the start. Add or remove more in the lobby (F5, F6).",
+     .needs = "sv_bots",
+     .target = Target::host,
+     .choices = kBots},
+    {.page = "host",
+     .id = "sv_lobby",
+     .text = "LOBBY",
+     .kind = ItemKind::choice,
+     .hint = "Warm up on the map until everyone is ready (F1), then start the match together.",
+     .needs = "sv_lobby",
+     .target = Target::host,
+     .choices = kOnOff},
+    {.page = "host",
+     .id = "sv_hostname",
      .text = "HOST NAME",
-     .hint = "The server's name in the server lists. Type \"sv hostname <name>\" in the console.",
+     .hint = "The game's name in the server lists. Type \"sv_hostname <name>\" in the console.",
      .line = "toggleconsole",
-     .needs = "hostname",
-     .closes = true},
+     .needs = "sv_hostname",
+     .closes = true,
+     .target = Target::host,
+     .field = true},
+    {.page = "host",
+     .id = "sv_password",
+     .text = "PASSWORD",
+     .hint = "Players joining must give it. Type \"sv_password <word>\" in the console, or "
+             "\"sv_password \"\"\" for none.",
+     .line = "toggleconsole",
+     .needs = "sv_password",
+     .closes = true,
+     .target = Target::host,
+     .field = true},
     {.page = "host",
      .id = "server",
      .text = "SERVER",
@@ -1241,6 +1275,20 @@ std::string item_text(const Entry& e, const ge::ui::Item& it) {
   }
 }
 
+// A hosting setting's value START hands on: a text one's from the window's console, a choice's
+// from its row.
+std::string host_setting(const Host& host, const Entry& e, const ge::ui::Item& it) {
+  return e.field ? host_value(host, e.needs) : item_text(e, it);
+}
+
+// `text` as one console word: in quotes, its own quotes dropped (a console word cannot hold one).
+std::string console_word(std::string_view text) {
+  std::string out = "\"";
+  for (const char c : text)
+    if (c != '"') out += c;
+  return out + "\"";
+}
+
 // A key row's value the way Quake II's pages show it: the first key, "a or b" with two or more,
 // "???" with none.
 std::string keys_or(const std::vector<std::string>& keys) {
@@ -1592,7 +1640,14 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
       }
       if (e->field || e->id == "name" || e->id == "hostname" ||
           e->page == "addresses") {  // a text cvar
-        const std::string name = host_value(host, e->needs);
+        std::string name = host_value(host, e->needs);
+        if (e->id == "sv_password" && !name.empty()) name = "SET";  // never shown on the screen
+        // A server's name, which a player may type as long as he likes, is cut to the classic
+        // look's label column (18 glyphs); the rest is in the console.
+        const bool named = e->target == Target::host || e->id == "hostname";
+        if (const size_t room = kFieldLabel - std::min(kFieldLabel, e->text.size() + 2);
+            named && name.size() > room)
+          name = room > 2 ? name.substr(0, room - 2) + ".." : std::string();
         it.text = name.empty() ? std::string(e->text) : std::string(e->text) + "  " + name;
         continue;
       }
@@ -1757,16 +1812,22 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
       std::string line = "hostdedicated " + map->choices[static_cast<size_t>(map->choice)];
       for (const ge::ui::Item& row : page->items) {
         const Entry* r = find_entry("host", row.id, table_of(host));
-        if (r == nullptr || r->target != Target::server || row.disabled) continue;
-        line += " " + std::string(r->id) + " " + item_text(*r, row);
+        if (r == nullptr || row.disabled) continue;
+        if (r->target == Target::server)
+          line += " " + std::string(r->id) + " " + item_text(*r, row);
+        else if (r->target == Target::host)  // the program's own name for it, quoted: a text's
+          line += " " + std::string(r->id) + " " + console_word(host_setting(host, *r, row));
       }
       con.execute(line);
       return Outcome::close;
     }
     for (const ge::ui::Item& row : page->items) {
       const Entry* r = find_entry("host", row.id, table_of(host));
-      if (r == nullptr || r->target != Target::server || row.disabled) continue;
-      con.execute("sv " + std::string(r->id) + " " + item_text(*r, row));
+      if (r == nullptr || row.disabled) continue;
+      if (r->target == Target::server)
+        con.execute("sv " + std::string(r->id) + " " + item_text(*r, row));
+      else if (r->target == Target::host && !r->field)  // a text one is the console's already
+        con.execute(std::string(r->id) + " " + item_text(*r, row));
     }
     const ge::ui::Item* map = page->find("map");
     if (map == nullptr || map->disabled || map->choices.empty()) return Outcome::close;

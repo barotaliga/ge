@@ -33,6 +33,7 @@
 #endif
 
 #include "console/clock_macros.hpp"
+#include "console/commands_file.hpp"
 #include "core/num.hpp"
 #include "net/address.hpp"
 #include "net/net_commands.hpp"
@@ -234,35 +235,6 @@ int64_t wall_unix_us() {
   return static_cast<int64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
                                   std::chrono::system_clock::now().time_since_epoch())
                                   .count());
-}
-
-// THE COMMANDS FILE (`--commands`): the lines added since the last look, whole lines only; a file
-// cut shorter is read again from its start. The lines there when the server starts are old ones.
-struct CommandsFile {
-  std::string path;
-  std::streamoff seen = 0;
-};
-
-std::streamoff file_size(const std::string& path) {
-  std::error_code ec;
-  const auto n = std::filesystem::file_size(path, ec);
-  return ec ? 0 : static_cast<std::streamoff>(n);
-}
-
-std::string commands_added(CommandsFile& f) {
-  const std::streamoff size = file_size(f.path);
-  if (size < f.seen) f.seen = 0;
-  if (size == f.seen) return {};
-  std::ifstream in(f.path, std::ios::binary);
-  in.seekg(f.seen);
-  std::string text(static_cast<size_t>(size - f.seen), '\0');
-  in.read(text.data(), static_cast<std::streamsize>(text.size()));
-  text.resize(static_cast<size_t>(in.gcount()));
-  const size_t end = text.rfind('\n');
-  if (end == std::string::npos) return {};
-  text.resize(end + 1);
-  f.seen += static_cast<std::streamoff>(text.size());
-  return text;
 }
 
 // THE TERMINAL: lines typed on the server's own terminal, read on a thread of their own and run as
@@ -817,7 +789,8 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     close_all();
     return wrote ? 0 : 1;
   }
-  CommandsFile commands{c.commands, c.commands.empty() ? 0 : file_size(c.commands)};
+  // The commands file (`--commands`, console/commands_file.hpp): its present lines are old.
+  console::CommandsFile commands = console::commands_file_open(c.commands);
   TerminalLines* terminal = c.offline || !terminal_ours() ? nullptr : &terminal_lines();
   // The editor over a raw terminal, its history read from the base game folder.
   const std::string history_file =
@@ -991,7 +964,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
       }
     }
     if ((!commands.path.empty() || (terminal != nullptr && !edit_on)) && n % poll_frames == 0) {
-      std::string lines = commands.path.empty() ? std::string() : commands_added(commands);
+      std::string lines = console::commands_added(commands);
       if (terminal != nullptr && !edit_on) lines += terminal_typed(*terminal);
       if (!lines.empty()) {
         con.execute(lines);

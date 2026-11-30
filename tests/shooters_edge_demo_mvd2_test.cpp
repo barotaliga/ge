@@ -235,6 +235,42 @@ TEST(any_players_view_converts_to_a_dm2_the_rewriter_passes_through) {
   CHECK(cl::format_of_name("match.mvd2", f) && f == cl::DemoFormat::q2_multiview);
 }
 
+// One player's view (.dm2) back to a multiview recording: the recorder the one player in it, his
+// view and status frame for frame as the .dm2 had them, the entities in view kept.
+TEST(a_dm2_converts_to_an_mvd2_of_its_recorders_view) {
+  std::vector<uint8_t> view;
+  cl::ConvertNotes notes;
+  std::string error;
+  CHECK_MSG(cl::convert_demo(match(), cl::DemoFormat::q2, {}, view, notes, error), error);
+  std::vector<uint8_t> mvd2;
+  CHECK(cl::convert_supported(cl::DemoFormat::q2, cl::DemoFormat::q2_multiview));
+  CHECK_MSG(cl::convert_demo(view, cl::DemoFormat::q2_multiview, {}, mvd2, notes, error), error);
+  CHECK(sv::is_mvd2(mvd2));
+  CHECK((notes.frames) == (int64_t{kFrames}));
+  CHECK((notes.levels) == (1));
+  cl::Demo d;
+  CHECK_MSG(cl::open_demo(mvd2, d, error), error);
+  CHECK(!d.multiview_source.empty());
+  int k = 0;
+  for (;;) {
+    const cl::DemoRead r = cl::next_frame(d, error);
+    CHECK_MSG(r != cl::DemoRead::error, error);
+    if (r == cl::DemoRead::end) break;
+    if (!d.framed) continue;
+    CHECK((d.state.player) == (0));
+    CHECK((d.state.map) == (std::string("q2dm1")));
+    CHECK_MSG((d.state.eye.x) == (eye_x(0, k)), std::to_string(d.state.eye.x));
+    CHECK((d.state.stats[cl::kStatHealth]) == (100 - k));
+    CHECK(d.state.entities.size() > 10 && d.state.entities[10].present);
+    k++;
+  }
+  CHECK((k) == (kFrames));
+  // And back to one view: the same frames again.
+  std::vector<uint8_t> again;
+  CHECK_MSG(cl::convert_demo(mvd2, cl::DemoFormat::q2, {}, again, notes, error), error);
+  CHECK((notes.frames) == (int64_t{kFrames}));
+}
+
 TEST(a_damaged_or_extended_mvd2_is_refused_in_words) {
   std::string error;
   cl::Demo d;

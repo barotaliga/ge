@@ -132,7 +132,8 @@ namespace shooters_edge::server::rules::campaign {
   X(sq_medic_check, "sq_medic_check")                 \
   X(sq_check, "sq_check")                             \
   X(sq_duck, "sq_duck")                               \
-  X(sq_run_shoot, "sq_run_shoot")
+  X(sq_run_shoot, "sq_run_shoot")                     \
+  X(corpse_hit, "corpse_hit")
 
 // THE CAMPAIGN'S OWN FUNCTIONS by name: the hooks, the map's things, every think, touch, use and
 // `th_` a rule stores (the C++ `main_hook` is the program's `main`). `use_targets` is shared but
@@ -413,6 +414,10 @@ bool sq_to_sound(A& q);
 void sq_offer_dodge(A& q, int32_t missile);
 void sq_note_impact(A& q, int32_t by, Vec3 at);
 bool sq_busy(A& q);
+void sq_dying_shot(A& q);
+void sq_corpse(A& q);
+void corpse_hit(A& q);
+void tear_apart(A& q);
 // campaign_monsters
 void leap_off(A& q, float fwd, float up, Fn touch);
 void ai_precache(A& q);

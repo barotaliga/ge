@@ -865,7 +865,7 @@ void dying_shot(Q2Server& s, Q2Monster& m) {
   const Kind& k = kind(m);
   if (std::string_view(looks_like(k)).substr(0, 15) != "monster_soldier") return;
   if (m.pose.act != SqMonsterPose::Act::death || m.pose.span.first != 272) return;
-  if (m.pose.frame != 293 && m.pose.frame != 296) return;
+  if (m.pose.frame != q2_mind::kDyingShotFirst && m.pose.frame != q2_mind::kDyingShotSecond) return;
   const Q2Entity& e = body(s, m);
   const Attack& a = k.missile[0];
   const sh::Vec3f from = eye(e, k);
@@ -1295,22 +1295,11 @@ void die(Q2Server& s, Q2Monster& m, int attacker, int damage) {
     e.gone = true;
     gib_monster(s, m, damage);
   }
-  // The corpse's box: the kind's own where it has one, else its box with the top at -8.
-  const std::string_view name = looks_like(k);
-  if (name == "monster_tank" || name == "monster_tank_commander") {
-    e.mins = {-16, -16, -16};
-    e.maxs = {16, 16, 0};
-  } else if (name == "monster_chick") {
-    e.mins = {-16, -16, 0};
-    e.maxs = {16, 16, 16};
-  } else if (name == "monster_makron") {
-    e.mins = {-60, -60, 0};
-    e.maxs = {60, 60, 72};
-  } else if (name == "monster_stalker") {
-    e.maxs.z = -4;
-  } else {
-    e.maxs.z = std::min(e.maxs.z, -8.0f);
-  }
+  // The corpse's box (q2_monster_mind.hpp's `corpse_box`).
+  float lo[3] = {e.mins.x, e.mins.y, e.mins.z}, hi[3] = {e.maxs.x, e.maxs.y, e.maxs.z};
+  q2_mind::corpse_box(looks_like(k), lo, hi);
+  e.mins = {lo[0], lo[1], lo[2]};
+  e.maxs = {hi[0], hi[1], hi[2]};
 }
 
 }  // namespace monster_ai

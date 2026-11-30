@@ -59,6 +59,7 @@
 #include "server/referee.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/net/qw_captains.hpp"
+#include "shooters_edge/net/qw_coach.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/match_rules.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
@@ -76,7 +77,8 @@ struct QwRefereeGame {
   shooters_edge::server::OvertimeRun* overtime = nullptr;
   ge::server::ServerConfig* settings = nullptr;  // k_admins (unset: 1), k_admincode; toggled
   bool in_match = false;
-  double now = 0;  // the server's clock, s
+  bool vote_open = false;  // a player's vote is open (no coach election beside it)
+  double now = 0;          // the server's clock, s
   bool (*map_known)(const void* ctx, std::string_view map) = nullptr;
   const void* map_ctx = nullptr;
 };
@@ -90,6 +92,7 @@ struct QwReferee {
   double locked_until = 0;                         // `lock`: joins refused until then (0: open)
   ge::server::Election election;  // the server's one election, whatever role (election.hpp)
   QwCaptains captains;            // captain mode (qw_captains.hpp)
+  QwCoach coach;                  // the teams' coaches (qw_coach.hpp)
   QwRefereeGame last;             // the game as the last frame saw it (the hooks' view)
   uint32_t typing = 0;            // a bit a slot typing the code on the number keys
   std::array<std::string, ge::server::kLobbySeats> digits{};  // the digits typed so far

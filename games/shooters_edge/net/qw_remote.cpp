@@ -1269,6 +1269,7 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
   d.bytes.erase(d.bytes.begin(), d.bytes.begin() + static_cast<std::ptrdiff_t>(d.pos));
   d.pos = 0;
   d.state.angles = r.view;  // the drawn view is the hands', never a tick behind
+  d.state.following = r.end.cfg.spectator && r.follow.camera.slot >= 0;  // qw_follow.hpp
   d.state.angles.y = d.state.angles.y + r.jump_aid.shown;  // and the easy jump's swing as shown
   // The other players run forward to the drawn time, then the player's own place predicted round
   // them (the last correction decaying over it), then the other entities drawn between frames.
@@ -1331,8 +1332,9 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
   own_ahead(r, d.state, draw_s);
   if (!any || d.state.map.empty()) return RemoteStep::waiting;
   // The level is loaded once the files it needs are here: while its map or models still come
-  // (the content fetched before prespawn) the window shows the console and the download's bar.
-  if (r.end.prespawn_held) return RemoteStep::waiting;
+  // (the content fetched before prespawn, or the model list in pieces) the window shows the
+  // console.
+  if (r.end.prespawn_held || !r.end.lists_done) return RemoteStep::waiting;
   if (d.state.levels != r.levels || (r.kept && r.end.begun)) {
     r.levels = d.state.levels;
     if (r.end.begun) r.kept = false;  // what was fetched joining is read with the level

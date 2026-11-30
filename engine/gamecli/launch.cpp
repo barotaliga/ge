@@ -261,16 +261,20 @@ int cmd_host(Ctx& ctx) {
                   std::string(ctx.spec.cli) + " host stop " + std::to_string(ask.port) +
                       ", or another --port");
   if (dedicated) return host_dedicated(ctx, ask);
+  ask.commands = fs::absolute(server::hosted_commands_path(ctx.places.state, ask.port)).string();
   std::vector<std::string> argv = {program_path(bin_dir(ctx), program)};
   ctx.spec.listen_words(ctx, ask, argv);
   const std::string log =
       (fs::path(ctx.places.logs) / ("listen-" + std::to_string(ask.port) + ".log")).string();
   // The password is the host's to share, never kept in the record or printed back.
-  std::string shown = joined(argv);
-  if (!ask.password.empty()) {
-    const size_t at = shown.find("--password=" + ask.password);
-    if (at != std::string::npos) shown.replace(at + 11, ask.password.size(), "***");
+  // The game's words may carry it as a flag (`--password=<it>`) or a setting's value
+  // (`+sv_password <it>`): either is shown as ***.
+  std::vector<std::string> masked = argv;
+  for (size_t i = 0; i < masked.size() && !ask.password.empty(); i++) {
+    if (masked[i] == "--password=" + ask.password) masked[i] = "--password=***";
+    if (masked[i] == "+sv_password" && i + 1 < masked.size()) masked[++i] = "***";
   }
+  const std::string shown = joined(masked);
   if (ctx.has("dry-run"))
     return answer(ctx,
                   json_obj({{"kind", json_str("listen")},
@@ -283,6 +287,8 @@ int cmd_host(Ctx& ctx) {
                   "build it, or pass --bin=<the folder holding " + std::string(program) + ">");
   std::error_code ec;
   fs::create_directories(ctx.places.logs, ec);
+  fs::create_directories(ctx.places.state, ec);
+  std::ofstream(ask.commands, std::ios::trunc).close();  // `host send`'s lines start empty
   long pid = 0;
   std::string error;
   if (!spawn_detached(argv, "", log, pid, error)) return refuse(ctx, 1, error, "read " + log);
@@ -345,16 +351,22 @@ int cmd_host_send(Ctx& ctx) {
   std::string line;
   for (size_t i = 1; i < ctx.words.size(); i++) line.append(i > 1 ? " " : "").append(ctx.words[i]);
   Hosted h;
-  if (!read_record(record_path(ctx, port), h) || h.kind != "dedicated")
-    return refuse(ctx, 1, "this CLI started no dedicated server on port " + ctx.words[0],
+  if (!read_record(record_path(ctx, port), h))
+    return refuse(ctx, 1, "this CLI started no server on port " + ctx.words[0],
                   std::string(ctx.spec.cli) + " host list");
   std::string error;
   if (!server::hosted_command(ctx.places.state, port, line, error))
     return refuse(ctx, 1, error, std::string(ctx.spec.cli) + " host list");
-  return answer(ctx, json_obj({{"port", json_num(port)}, {"line", json_str(line)}}),
-                "sent to the server on port " + ctx.words[0] + ": " + line,
-                "it runs within a quarter of a second; its answer is in its log",
-                std::string(ctx.spec.cli) + " logs dedicated-" + ctx.words[0]);
+  // A window hosting runs it on its own console as typed there (a setting changed live); either
+  // program prints its answer to its log.
+  const bool window = h.kind == "listen";
+  return answer(
+      ctx,
+      json_obj({{"port", json_num(port)}, {"kind", json_str(h.kind)}, {"line", json_str(line)}}),
+      std::string("sent to the ") + (window ? "window hosting" : "server") + " on port " +
+          ctx.words[0] + ": " + line,
+      "it runs within a quarter of a second; its answer is in its log",
+      std::string(ctx.spec.cli) + " logs " + (window ? "listen-" : "dedicated-") + ctx.words[0]);
 }
 
 int cmd_join(Ctx& ctx) {

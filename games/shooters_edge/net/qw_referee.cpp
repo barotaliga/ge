@@ -272,6 +272,24 @@ QwCaptainsGame captains_game(QwReferee& r, const QwRefereeGame& g) {
   return c;
 }
 
+// The coaches' view of the game: the referee's, his book naming the administrators.
+QwCoachGame coach_game(QwReferee& r, const QwRefereeGame& g) {
+  QwCoachGame c;
+  c.qw = g.qw;
+  c.lobby = g.lobby;
+  c.cvars = g.rules && g.rules->common ? &g.rules->common->cvars : nullptr;
+  const ge::console::Cvar* teamplay = c.cvars != nullptr ? c.cvars->find("teamplay") : nullptr;
+  c.team_mode = teamplay != nullptr && teamplay->on();
+  c.in_match = g.in_match;
+  c.vote_open = g.vote_open || gs::election_running(r.election);
+  c.now = g.now;
+  c.admin = [](const void* ctx, int slot) {
+    return gs::referee_is(static_cast<const QwReferee*>(ctx)->book, slot);
+  };
+  c.admin_ctx = &r;
+  return c;
+}
+
 // A server rule's text ("" unset).
 std::string rule(const QwRefereeGame& g, const char* key) {
   if (g.settings == nullptr) return {};
@@ -522,6 +540,7 @@ bool qw_referee_line(QwReferee& r, const QwRefereeGame& g, int slot, const std::
   if (line == "admin" && !gs::referee_is(r.book, slot) && rule_on(g, "k_admins", true))
     return start_typing(r, g, slot);
   if (qw_captains_line(r.captains, captains_game(r, g), slot, line)) return true;
+  if (qw_coach_line(r.coach, coach_game(r, g), slot, line)) return true;
   if (kick_mode(r, g, slot, line)) return true;
   if (toggle(r, g, slot, line)) return true;
   if (r.map_locked && line.starts_with("vote map") && !gs::referee_is(r.book, slot))
@@ -614,6 +633,7 @@ void qw_referee_frame(QwReferee& r, const QwRefereeGame& g) {
   for (int i = 0; i < gs::kLobbySeats && i < ge::shooter::kMaxClients; i++)
     if (g.qw->clients[i].state == ConnState::free) r.typing &= ~(1u << i);
   qw_captains_frame(r.captains, captains_game(r, g));
+  qw_coach_frame(r.coach, coach_game(r, g));
   take_elected(r, g);
   force_frame(r, g);
   if (r.kick_by >= 0 && g.qw->clients[r.kick_by].state == ConnState::free)

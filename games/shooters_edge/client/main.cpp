@@ -70,6 +70,7 @@
 #include "classic/content/downloads.hpp"
 #include "console/cfg.hpp"
 #include "console/clock_macros.hpp"
+#include "console/commands_file.hpp"
 #include "console/lex.hpp"
 #include "console/view.hpp"
 #include "core/output.hpp"
@@ -679,7 +680,6 @@ int run_main(int argc, char** argv) {
   // `sv_coop 1` from a cfg or the command line: the game starts as a coop game on the start map.
   cl::coop_frame(coop_mode, listen, game_content.campaign != nullptr, game_content.start_map,
                  next_map);
-
   // The held weapons (held.hpp): a classic game's own, else ours (the folder given, or the tree's).
   std::vector<ge::viewmodel::HeldModel> weapons;
   std::vector<std::string> model_dirs;
@@ -700,7 +700,6 @@ int run_main(int argc, char** argv) {
                "; next: fix the weapon's fire in games/shooters_edge/view/weapons.cpp");
     return 1;
   }
-
   cl::WorldDrawPtr world;      // the map's, made behind the window (client/map_load.hpp)
   bool world_current = false;  // the world is the server's map's (not the last map's)
   cl::MapLoad loader;
@@ -941,6 +940,7 @@ int run_main(int argc, char** argv) {
   // A demo or a server left: the listen server's world again, vsync back.
   back_to_listen = [&] {
     bench_map.reset();
+    cl::cancel_load(demo_load);  // its threads read the demo's folder, let go next
     bench_folder = {};
     bench_models = 0;
     hearing.stop();
@@ -1121,8 +1121,11 @@ int run_main(int argc, char** argv) {
   if (!args.manual.empty())  // every command and setting registered: the manual's source
     return cl::write_manual(console, game_cvars, bindings, game_start, *adapter.game, args.manual);
   int quit_frames = 0;  // frames drawn after `quit` for a screenshot asked before it (at most 3)
+  // -commands: a launcher's lines (`secli host send`), run as typed four times a second.
+  ge::console::CommandsFeed commands{ge::console::commands_file_open(args.commands)};
   while ((args.frames == 0 || presented < args.frames) &&
          (!quit || (shots.asked() && quit_frames++ < 3))) {
+    commands.feed(console, ge::platform::now_ns());
     ge::platform::profile_tick(console, pacing);  // `profile N`: before any zone opens
     cl::start_apply_speed(console, game_start);
     shooters_edge::look::apply_enhance(picture, console.cvars());  // r_enhance 0: none of it
@@ -1580,6 +1583,7 @@ int run_main(int argc, char** argv) {
       if (step == cl::TimedemoStep::new_level) {
         std::vector<std::string> lines;
         told.follow(ds.serverinfo), remix_sync();  // its server's remix: the level read from it
+        cl::cancel_load(demo_load);  // the last level's reads may hold the folder replaced here
         const cl::SearchPath& from = remix.state.on ? remix.files
                                                     : cl::demo_folder(bench_folder, args.basedir,
                                                                       args.game, ds, files, lines);
@@ -1988,13 +1992,4 @@ int run_main(int argc, char** argv) {
 }
 
 // What nothing else caught ends the program here with a line saying so, not std::terminate's.
-int main(int argc, char** argv) {
-  try {
-    return run_main(argc, argv);
-  } catch (const std::exception& e) {
-    cl::say_crash(std::string("an uncaught exception: ") + e.what());
-  } catch (...) {
-    cl::say_crash("an uncaught exception that is not a std::exception");
-  }
-  return 1;
-}
+int main(int argc, char** argv) { return cl::guarded_main(argc, argv, run_main); }

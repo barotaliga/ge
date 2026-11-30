@@ -91,6 +91,13 @@ TEST(rings_keep_their_life_and_their_count) {
   const gw::Ring r{.volume = 1, .size = 0.1};
   CHECK(std::fabs(gw::ring_height(one, r, 20, 0, 10.0)) < 1e-12);
   CHECK(gw::ring_height(one, r, 20, 0, -1) == 0);
+  // A ring with a life of its own (a shot's splash) is gone at its end while the wakes' rings
+  // live on, and whole before its last third.
+  gw::Ring brief = r;
+  brief.life = 2.5;
+  CHECK(std::fabs(gw::ring_height(one, brief, 3, 0, 2.5)) < 1e-12);
+  CHECK(std::fabs(gw::ring_height(one, r, 3, 0, 2.5)) > 1e-9);
+  CHECK(gw::ring_height(one, brief, 1, 0, 1.0) == gw::ring_height(one, r, 1, 0, 1.0));
 }
 
 TEST(a_rings_waves_run_at_the_group_speed) {

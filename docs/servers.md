@@ -502,6 +502,16 @@ grammar (`0: no limit; 1..N: that many frags`), `line` the words that change it 
   match mod's listing (`cmd status1`, `cmd status2`, taken out of the console for a few seconds
   while it comes) with its own words (`dmm1`..`dmm5`, `fragsup`, `votemap`); a Quake II server's
   `info` and a match mod's `settings` listing, never a word the game would broadcast as chat.
+- **The owner's rows** (`admin`). A server without a match mod has no word a player may say to
+  change a rule, so its settings (the map, deathmatch, teamplay, the limits, the name, the
+  movement switches; Quake II's slots and deathmatch flags stay fixed) are its owner's, each with
+  the line its own console takes (`timelimit 20`, `map dm4`). A player who holds the remote
+  console's password (`rcon_password` set) may turn them: the page sends the line over the
+  remote console (`rcon timelimit 20`) at once, as a direct row, and reads the new value back
+  from the server info, which a QuakeWorld server sends again whenever one of its settings there
+  changes (a Quake II server is asked `info` again). Without the password they are dimmed. To a
+  QuakeWorld server `rcon` sends a time-stamped hash of the password (`cl_crypt_rcon`, on by
+  default), which a stock server may require; Quake II's servers get the password itself.
 - **The window's side** (`games/shooters_edge/net/qw_remote_sheet.hpp`): `serversheet
   open|refresh|changed|close` is what the page says; the window asks once when it opens, every
   half second while it is open, at once after a change, and lets the sheet go when the player
@@ -568,7 +578,12 @@ of time waits 30 s. A coach is in his team's team chat both ways (his lines read
 `engine/server/chat.hpp`) and his chase camera follows only his team's players; nothing else: no
 captain's word. He stops with `coach` again, by leaving or by taking a seat; he stays through the
 match and the map's change. The referee names one with no vote (`coach <team> <player>`) and takes
-one off (`uncoach <team>`); `coaches` lists them. Quake II's server plays it.
+one off (`uncoach <team>`); `coaches` lists them. Quake II's server plays it, and so does our
+QuakeWorld server under its own program (`games/shooters_edge/net/qw_coach.hpp`): its two sides are
+the first two team names the seated players carry, a coach's tracking of the other side moves on to
+his own, and a `vote` waits while an election is open. A spectator takes no lobby seat there, so he
+never holds a countdown back. The `se-matchmod` lab plays it with the vote, the ready and a
+timeout under `sv_modern 1`.
 
 ## The referee
 

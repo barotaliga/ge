@@ -18,14 +18,14 @@
 // status leaving standby to 4 s into the intermission, and one cut short waits for match_save;
 // the match's console log beside it. A map change on the server joined is followed: the window
 // signs on again, and its prediction starts over on the new level, meeting the server from its
-// first move. On a server with sv_native the window joins through the server's node, a classic
-// player beside it on the same port; one without it is joined classically.
+// first move. On a server with sv_protocol hybrid the window joins through the server's node, a
+// classic player beside it on the same port; one without it is joined classically.
 //
 // ge:summary Tests: the remote client signs on, draws the server's state, walks, and leaves
 // ge:keywords test remote-client connect disconnect classic-server live-demo setangle walk
 // ge:keywords prediction cl_predict latency predict_other cl_predict_players cl_lerp lerp
 // ge:keywords item-back items_back map-change changing qw_change
-// ge:keywords native-protocol tunnel cl_native sv_native
+// ge:keywords native-protocol tunnel cl_native sv_protocol
 // ge:keywords named-effects ge-ext pointparticles trailparticles voice cl_voip push-to-talk
 // ge:skill net shooter testing
 #include <algorithm>
@@ -82,6 +82,7 @@ struct Rig {
   // Each config made as the test asks, before the server starts and the window joins.
   std::function<void(cn::ServerConfig&)> serve;
   std::function<void(cn::ClientConfig&)> join_with;
+  std::function<void(sv::MapSpec&)> map_with;  // the level changed before it loads
   cn::QwServer server;
   cn::Remote remote;
   std::vector<std::string> said;
@@ -99,6 +100,7 @@ struct Rig {
     map.name = "arena";
     map.models = sv::arena_models();
     map.entities = sv::kArenaEntities;
+    if (map_with) map_with(map);
     if (!sv::load_map(*qc, map, error)) return false;
     gn::LinkConditions lan;
     gn::conditions_preset("lan", lan);
@@ -209,6 +211,29 @@ TEST(a_join_says_connecting_once) {
   int connecting = 0;
   for (const std::string& s : rig.said) connecting += s.starts_with("connecting to ") ? 1 : 0;
   CHECK_MSG(connecting <= 1, std::to_string(connecting) + " lines say connecting");
+}
+
+// A level whose model list comes in pieces (more names than one message holds) is loaded once,
+// when the list is whole: it was loaded on the first piece and again for the rest.
+TEST(a_model_list_in_pieces_loads_the_level_once) {
+  Rig rig;
+  rig.map_with = [](sv::MapSpec& map) {
+    const sh::BrushModel last = map.models.back();
+    while (map.models.size() < 400) map.models.push_back(last);  // "*1" .. "*399"
+  };
+  CHECK(rig.start());
+  int levels = 0;
+  size_t first_models = 0;
+  for (int f = 0; f < 800 && rig.remote.end.stage != cn::ClientStage::active; f++)
+    if (rig.frame() == cn::RemoteStep::new_level && levels++ == 0)
+      first_models = rig.remote.demo.state.models.size();
+  for (int f = 0; f < 40; f++) levels += rig.frame() == cn::RemoteStep::new_level ? 1 : 0;
+  CHECK(rig.remote.end.stage == cn::ClientStage::active);
+  CHECK_MSG(rig.remote.end.models.size() >= 400, std::to_string(rig.remote.end.models.size()));
+  CHECK_MSG(levels == 1, std::to_string(levels) + " levels loaded");
+  CHECK_MSG(first_models == rig.remote.end.models.size(),
+            std::to_string(first_models) + " models when the level loaded, of " +
+                std::to_string(rig.remote.end.models.size()));
 }
 
 // The scores key's board on a server joined shows each player's ping, packet loss and minutes as
@@ -1308,8 +1333,8 @@ TEST(team_on_a_classic_quakeworld_server_sets_the_user_info_team) {
   CHECK(!said_has(rig.said, "Bad user command"));
 }
 
-// THE NATIVE LINK (M18x): on a server with sv_native the window joins through the server's node
-// and a classic player beside it joins as before, both on the server's one port; the window's
+// THE NATIVE LINK (M18x): on a server with sv_protocol hybrid the window joins through the server's
+// node and a classic player beside it joins as before, both on the server's one port; the window's
 // moves are predicted where the server puts it as on the classic road, and only its datagrams
 // crossed the network sealed in the node's packets.
 TEST(the_window_joins_through_the_node_beside_a_classic_player_on_one_port) {
@@ -1354,6 +1379,26 @@ TEST(the_window_joins_through_the_node_beside_a_classic_player_on_one_port) {
   CHECK(ts.carried_in > 100 && ts.carried_out > 100);
   CHECK(ts.plain_in > 100);  // the classic player's
   CHECK(rig.remote.end.tunnel->stats.plain_out == 0);
+}
+
+// sv_protocol native: the window joins through the node and a classic player is refused, told in
+// a game's words that the server takes only Shooter's Edge on its own protocol.
+TEST(a_native_only_server_takes_the_window_and_refuses_a_classic_player) {
+  Rig rig;
+  rig.with_other = true;
+  rig.serve = [](cn::ServerConfig& sc) {
+    sc.native = true;
+    sc.native_only = true;
+  };
+  rig.join_with = [](cn::ClientConfig& cc) { cc.native = true; };
+  CHECK(rig.start());
+  CHECK_MSG(rig.join(), "the window never played through the node");
+  CHECK(rig.remote.end.tunnel != nullptr && gn::tunnel_joined(*rig.remote.end.tunnel));
+  for (int f = 0; f < 77 && rig.other.stage != cn::ClientStage::dropped; f++) rig.frame();
+  CHECK_MSG(
+      rig.other.stage == cn::ClientStage::dropped,
+      std::string("the classic player was not refused: ") + cn::client_stage_name(rig.other.stage));
+  CHECK_MSG(rig.other.refused.find("Shooter's Edge") != std::string::npos, rig.other.refused);
 }
 
 // A window that asks for the node on a server without it joins the classic way, at once.

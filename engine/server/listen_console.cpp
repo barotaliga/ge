@@ -1,8 +1,8 @@
 // A hosting window's lobby words and settings: listen_console.hpp's header lists them.
 //
-// ge:summary A hosting window's lobby words and settings: ready, team, sv_lobby, sv_port, sv_login
+// ge:summary A hosting window's lobby words and settings: ready, team, sv_lobby, sv_port, sv_bots
 // ge:keywords lobby console add_lobby_words add_listen_cvars sv_lobby sv_port sv_login hosting
-// ge:keywords sv_hostname net_port
+// ge:keywords sv_hostname net_port sv_password sv_bots sv_login
 // ge:skill net console
 // ge:test tests/shooters_edge_lobby_test.cpp
 #include "server/listen_console.hpp"
@@ -84,6 +84,18 @@ void add_listen_cvars(console::Cvars& cvars, const ListenTargets& t) {
               .kind = console::CvarKind::text,
               .values = "TEXT: that name (Shooter's Edge the default)"},
              &t.hostname);
+  cvars.bind({.name = "sv_password",
+              .fallback = "",
+              .help = "the password a player joining the next match must give (\"\": anyone "
+                      "joins); takes effect with the next map",
+              .kind = console::CvarKind::text},
+             &t.password);
+  cvars.bind({.name = "sv_bots",
+              .fallback = "0",
+              .help = "the bots seated beside you when a match opens (0..31); takes effect with "
+                      "the next map",
+              .kind = console::CvarKind::integer},
+             &t.bots);
   cvars.bind({.name = "sv_maxclients",
               .fallback = "32",
               .help = "How many slots the match you host has, for you, the bots and who joins.",

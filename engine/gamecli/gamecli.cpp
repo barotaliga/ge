@@ -98,7 +98,8 @@ constexpr Command kEngine[] = {
     {"host stop", "<port>|--all", "a server this CLI started, stopped", "host stop 27500", "engine",
      cmd_host_stop},
     {"host send", "<port> <line...>",
-     "a console line sent to a dedicated server this CLI started (mod arena switches its mods)",
+     "a console line sent to a server or a hosting window this CLI started, run as typed on its "
+     "console (mod arena switches a server's mods; a window's setting changes live)",
      "host send 27500 mod arena", "engine", cmd_host_send},
     {"join", "<host[:port]>", "start the game on a server (a friend's game)",
      "join 192.168.1.20:27500", "engine", cmd_join},
@@ -222,8 +223,8 @@ const std::vector<CommandFlags>& flag_table() {
         {"name", "<text>", "the server's name in the browser"},
         {"port", "<n>", "the port (default the game's)"},
         {"maxclients", "<n>", "the most players"},
-        {"bots", "<n>", "bots in the game at the start (dedicated)"},
-        {"password", "<text>", "the password joining takes (dedicated)"},
+        {"bots", "<n>", "bots in the game at the start"},
+        {"password", "<text>", "the password joining takes"},
         {"cfg", "<file>", "cfg lines handed to the server, run after its own (dedicated)"},
         {"open-port", "",
          "ask the home router to forward the port, and say the public address (dedicated)"},
@@ -492,6 +493,8 @@ std::string skill_text(const Spec& spec) {
       "from.\n"
       "- Hosting: `host --dedicated` keeps the server running after the CLI exits; `host list` "
       "shows it, `host send <port> mod <name>` switches its mods and `host stop <port>` ends it. "
+      "`host send` reaches a window that `host` started too: a setting changed live, its answer "
+      "read with `logs listen-<port>`. "
       "Tell the person the address friends join: this "
       "machine's LAN address and the port, and that a game over the internet needs the port "
       "forwarded on their router.\n"
