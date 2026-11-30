@@ -103,7 +103,7 @@ bool gz_use_decoy(Q2Server& s, int slot, int item) {
   p.body.counts[item]--;
   Q2Entity& e = s.entities[size_t(i)];
   if (!e.gone) vanish(s, e);  // his last one goes
-  const WorldEntity& look = s.world.entities[size_t(1 + slot)];
+  const WorldEntity& look = s.world.entities[size_t(1) + size_t(slot)];
   e.gone = false;
   e.box = true;
   e.health = kHealth;

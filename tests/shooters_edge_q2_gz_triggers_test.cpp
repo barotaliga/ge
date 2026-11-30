@@ -227,7 +227,7 @@ TEST(in_the_pack_a_walker_with_its_enemy_above_sends_the_plat_it_stands_on_up) {
 }
 
 TEST(in_the_pack_co_op_spawns_its_own_entities_and_leaves_out_the_not_in_co_op_ones) {
-  const auto hall = [](bool pack, std::vector<std::string> lines) {
+  const auto hall = [](bool pack, const std::vector<std::string>& lines) {
     return open_hall(
         pack, {},
         {{{"classname", "misc_explobox"}, {"origin", "0 0 0"}, {"spawnflags", "4096"}},

@@ -1,9 +1,9 @@
-// games/shooters_edge/q2/net/q2_match and the match switches of Quake II's rules: our Quake II server
-// warms up until both players are ready (fraglimit held at 0 meanwhile), `unready` takes a ready
-// back, the countdown restarts the map as the match with the limits back; `time` calls a timeout
-// that pauses the rules and from the caller ends it; a newcomer to a closed match is kept on the
-// sidelines. Then the rules' switches: the faster weapon switch, the weapons and powerups a match
-// server removes (their ammunition with them), the warmup's loadout, and the spawn modes. The
+// games/shooters_edge/q2/net/q2_match and the match switches of Quake II's rules: our Quake II
+// server warms up until both players are ready (fraglimit held at 0 meanwhile), `unready` takes a
+// ready back, the countdown restarts the map as the match with the limits back; `time` calls a
+// timeout that pauses the rules and from the caller ends it; a newcomer to a closed match is kept
+// on the sidelines. Then the rules' switches: the faster weapon switch, the weapons and powerups a
+// match server removes (their ammunition with them), the warmup's loadout, and the spawn modes. The
 // shared rules (server/match_rules.hpp): prewar on a game whose jump is not a button, the phase's
 // words. A coach elected by the players, in his team's chat and on its players only.
 //
