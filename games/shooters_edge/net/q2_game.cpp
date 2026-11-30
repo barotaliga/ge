@@ -1623,6 +1623,7 @@ const gs::ServerGame& make() {
       const Game& gm = *static_cast<const Game*>(game);
       return gm.net && gm.net->tunnel ? gm.net->tunnel->node.get() : nullptr;
     };
+    s.listing = shooters_edge::net::listing_protocol("q2");
     s.reopened = reopened;
     s.tv_frame = tv_state;
     s.tv_keyframe = tv_state;

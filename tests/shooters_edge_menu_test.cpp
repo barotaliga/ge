@@ -31,6 +31,9 @@
 #include "console/view.hpp"
 #include "forward/routes.hpp"
 #include "lab/png.hpp"
+#include "net/hosting.hpp"
+#include "net/node.hpp"
+#include "net/rendezvous.hpp"
 #include "net/sim_network.hpp"
 #include "net/tcp_socket.hpp"
 #include "net/transport.hpp"
@@ -1235,6 +1238,82 @@ TEST(join_a_game_lists_a_server_and_connects_to_it) {
   menu.update(accept, false, host, 0.016);
   CHECK(joined == "sim:5:27500");
   CHECK(!menu.open());
+}
+
+// A match listed at the rendezvous behind a home router that answers no status query (a node with
+// no game behind it): JOIN A GAME shows it with what it listed, and ENTER joins its address.
+TEST(join_a_game_lists_a_match_the_rendezvous_lists_before_it_answers) {
+  namespace gn = ge::net;
+  gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
+  const gn::Address rv_at = gn::sim_address(9, gn::kRendezvousPort);
+  constexpr uint32_t kListing = 0x5e5e0001u;
+  gn::Transport rv_port, host_port, browser, listing;
+  gn::open_sim_transport(rv_port, net, rv_at);
+  gn::Rendezvous rv;
+  gn::rendezvous_init(rv, {}, rv_port);
+  gn::open_sim_transport(host_port, net, gn::sim_address(5, 27500));
+  gn::NodeConfig nc;
+  nc.protocol = 0x5e5e0002u;
+  nc.accept = true;
+  nc.seed = 5;
+  gn::Node node;
+  gn::node_init(node, nc, host_port);
+  gn::HostingConfig hc;
+  hc.protocol = kListing;
+  hc.name = "Arena Night";
+  hc.rendezvous = rv_at;
+  hc.locked = true;
+  hc.seed = 5;
+  hc.max_players = 8;
+  hc.seated = [](const void*) { return 3; };
+  gn::Hosting hosting;
+  gn::hosting_start(hosting, hc, node, nullptr, nullptr, 0);
+  gn::open_sim_transport(browser, net, gn::sim_address(1, 27001));
+  gn::open_sim_transport(listing, net, gn::sim_address(1, 27002));
+  ge::console::Console con;
+  std::string joined;
+  con.add_command("connect", "", [&](ge::console::Console&, const ge::console::Args& a) {
+    joined = a.size() > 1 ? a[1] : "";
+  });
+  sm::GameMenu menu;
+  menu.add_cvars(con);
+  con.execute("sb_lan 0");
+  con.execute("sb_rendezvous " + gn::to_string(rv_at));
+  sm::Host host{.console = &con};
+  gn::ServerQuery q{toy_status, toy_reply, nullptr, nullptr};
+  q.listing = kListing;
+  menu.servers().set_query(q);
+  menu.servers().use_transport(&browser);
+  menu.servers().use_listing_transport(&listing);
+  int64_t now = 0;
+  const auto run = [&](int frames) {
+    for (int i = 0; i < frames; i++) {
+      now += 16000;
+      gn::sim_advance(net, now);
+      gn::rendezvous_update(rv, now);
+      gn::node_update(node, now);
+      gn::hosting_update(hosting, now);
+      gn::node_flush(node, now);
+      menu.update({}, false, host, 0.016);
+    }
+  };
+  run(120);  // the host registered and listed before the player looks
+  menu.show(host, "multi");
+  ge::ui::MenuInput accept;
+  accept.accept = true;
+  menu.update(accept, false, host, 0.016);
+  CHECK(menu.in_servers());
+  run(200);
+  CHECK_MSG(menu.servers().listing().entries.size() == 1,
+            std::to_string(menu.servers().listing().entries.size()));
+  CHECK_MSG(menu.servers().rows().size() == 1, std::to_string(menu.servers().rows().size()));
+  if (menu.servers().rows().size() != 1) return;
+  const gn::ServerEntry& e = menu.servers().list().entries[0];
+  CHECK(!e.answered && e.session != 0 && (e.from & gn::kServerFromRendezvous));
+  CHECK(e.info.name == "Arena Night" && e.info.players == 3 && e.info.max_players == 8);
+  CHECK(e.info.locked);
+  menu.update(accept, false, host, 0.016);
+  CHECK(joined == "sim:5:27500");
 }
 
 TEST(join_a_game_s_colours_grey_a_locked_server_and_green_a_near_one) {
