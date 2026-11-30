@@ -68,6 +68,27 @@ void add_server_commands(ge::console::Console& con, client::Listen& l, Remote& r
     con.set_command_values("help", ours.values);
     con.set_command_related("help", ours.related);
   }
+  // `disconnect` with no server joined leaves the game the window hosts (a deathmatch, a coop
+  // game, single player): its server stops, the others on it are dropped and the title comes
+  // back, as the classic games do; joined, it leaves the server as before.
+  if (const auto it = con.commands().find("disconnect"); it != con.commands().end()) {
+    const Con::Command ours = it->second;
+    con.add_command(
+        "disconnect",
+        "disconnect: Leaves the server joined, or ends the game you are hosting and goes back to "
+        "the title.",
+        [&l, &r, fn = ours.fn](Con& c, const Args& a) {
+          if (r.active || l.server == nullptr) {
+            fn(c, a);
+            return;
+          }
+          client::listen_stop(l);
+          c.print("You left the game.");
+        },
+        ours.flags);
+    con.set_command_values("disconnect", ours.values);
+    con.set_command_related("disconnect", ours.related);
+  }
   // Quake II's words, to its rules: the server joined's, else the window's own game's.
   static constexpr const char* kQ2WordsHelp[] = {
       "Shows Quake II's scoreboard; nothing in another game.",

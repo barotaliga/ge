@@ -233,3 +233,24 @@ TEST(help_alone_is_q2_help_computer_and_help_a_name_stays_the_consoles) {
   quake.con.run_now("help");  // no Quake II game: the console's own help
   CHECK(!quake.con.output().empty());
 }
+
+// `disconnect` while hosting ends the window's own game (its server stopped, the title back); with
+// nothing hosted or joined it says so, and joined it stays the server's leave.
+TEST(disconnect_while_hosting_ends_the_window_s_own_game) {
+  cl::Listen l;
+  sn::Remote r;
+  ge::console::Console con{false};
+  sn::add_remote_commands(con, r);
+  sn::add_server_commands(con, l, r);
+  con.run_now("disconnect");
+  CHECK(printed(con, "not connected"));
+  std::unique_ptr<Game> g = game("1");
+  run(*g, 20);
+  l.rules = &g->r;
+  l.server = g->r.common;
+  con.clear_output();
+  con.run_now("disconnect");
+  CHECK(l.server == nullptr && l.rules == nullptr);
+  CHECK(printed(con, "You left the game."));
+  CHECK(!printed(con, "not connected"));
+}

@@ -1287,6 +1287,14 @@ void tick_body(QwClientEnd& c, int64_t now_us) {
     return;
   }
   if (wd::web_busy(c.web)) step_web(c);
+  // A match behind a router the rendezvous could not get us through: its listed address answers
+  // no stranger, so asking it again would only wait forever. Said, so the player can pick another.
+  if (c.cfg.reach_session != 0 && c.tunnel && c.tunnel->failed && c.tunnel->reach &&
+      (c.stage == ClientStage::challenge || c.stage == ClientStage::connect)) {
+    c.stage = ClientStage::dropped;
+    c.refused = reach_refusal(c.tunnel->reach->why);
+    return;
+  }
   // A connected server that has gone quiet: given up, so the game can say so and leave.
   if ((c.stage == ClientStage::signon || c.stage == ClientStage::active) && c.cfg.timeout > 0 &&
       c.now - c.ch.last_received > c.cfg.timeout) {

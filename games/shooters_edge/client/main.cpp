@@ -153,8 +153,8 @@
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/level_screens.hpp"
 #include "shooters_edge/menu/lobby_screen.hpp"
+#include "shooters_edge/net/game_browse.hpp"
 #include "shooters_edge/net/game_commands.hpp"
-#include "shooters_edge/net/qw_browse.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/net/window_words.hpp"
@@ -357,8 +357,7 @@ int run_main(int argc, char** argv) {
   ge::capture::add_screenshot_command(console, shots, "<game folder>/screenshots/");
   ge::platform::add_reveal_command(console);  // the screenshots page's SHOW IN FINDER
   game_menu.set_screenshots(shots.dir());     // OPTIONS > SCREENSHOTS looks through them
-  game_menu.servers().set_query(shooters_edge::net::qw_query());         // JOIN A GAME
-  game_menu.servers().set_routes(shooters_edge::net::qw_route_query());  // sb_findroutes
+  shooters_edge::net::browse_for(game_menu.servers(), sp::game_or_quake(args.profile).id);
   game_menu.servers().set_cache_dir(
       std::filesystem::path(shots.dir()).parent_path());  // sb_listcache
   con_view.set_dump_folder(std::filesystem::path(shots.dir()).parent_path().string());  // condump
@@ -662,7 +661,7 @@ int run_main(int argc, char** argv) {
   if (std::string basedir, why; opened && cl::check_game_folder(args.basedir, &basedir, &why,
                                                                 sp::content_of(*adapter.game))) {
     game_menu.set_game(basedir);
-    game_menu.servers().set_masters(shooters_edge::net::qw_install_masters(basedir));
+    shooters_edge::net::browse_for(game_menu.servers(), adapter.game->id, &basedir);
     // The game played is the one the next start opens (fs_basegame, fs_basedir_<id>).
     cl::keep_base_game(console.cvars(), base, sp::content_of(*adapter.game).id, basedir,
                        &base_seen);
@@ -1081,7 +1080,7 @@ int run_main(int argc, char** argv) {
     fx_palette_read = false;
     next_map = game_content.first_map;
     game_menu.set_game(basedir);
-    game_menu.servers().set_masters(shooters_edge::net::qw_install_masters(basedir));
+    shooters_edge::net::browse_for(game_menu.servers(), adapter.game->id, &basedir);
     demo_places();
     cl::keep_base_game(console.cvars(), base, content->id, basedir, &base_seen);
     save_settings();  // the player's settings go on in the new folder
