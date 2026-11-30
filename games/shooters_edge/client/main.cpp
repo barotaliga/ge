@@ -1123,9 +1123,11 @@ int run_main(int argc, char** argv) {
   int quit_frames = 0;  // frames drawn after `quit` for a screenshot asked before it (at most 3)
   // -commands: a launcher's lines (`secli host send`), run as typed four times a second.
   ge::console::CommandsFeed commands{ge::console::commands_file_open(args.commands)};
+  ge::server::RouterKeep router;  // sv_open_port: a hosted match's port forwarded by the router
   while ((args.frames == 0 || presented < args.frames) &&
          (!quit || (shots.asked() && quit_frames++ < 3))) {
     commands.feed(console, ge::platform::now_ns());
+    cl::listen_router(listen, router, static_cast<int64_t>(ge::platform::now_ns() / 1000));
     ge::platform::profile_tick(console, pacing);  // `profile N`: before any zone opens
     cl::start_apply_speed(console, game_start);
     shooters_edge::look::apply_enhance(picture, console.cvars());  // r_enhance 0: none of it
@@ -1986,6 +1988,7 @@ int run_main(int argc, char** argv) {
     console.run();
     save_settings();
   }
+  ge::server::router_keep_end(router, static_cast<int64_t>(ge::platform::now_ns() / 1000));
   const double seconds = static_cast<double>(ge::platform::now_ns() - first_ns) * 1e-9;
   out::status(cl::run_line(presented, seconds, longest, w, h, device->errors.load()));
   return device->errors.load() == 0 && !device->lost.load() && bench_failed == 0 ? 0 : 1;
