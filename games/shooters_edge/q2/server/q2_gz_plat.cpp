@@ -139,7 +139,7 @@ void operate(Q2Server& s, Q2Entity& e, const Q2Entity& f, float z) {
 
 void gz_plat2_spawn(Q2Server& s, Q2Entity& e) {
   e.solid = true;
-  const float scale = deathmatch(s) ? 2 : 1;  // twice as quick in deathmatch
+  const float scale = deathmatch(s) ? 2.0f : 1.0f;  // twice as quick in deathmatch
   e.speed = number(s, e, "speed", 200) * 0.1f * scale;
   e.accel = number(s, e, "accel", 50) * 0.1f * scale;
   e.decel = number(s, e, "decel", 50) * 0.1f * scale;
