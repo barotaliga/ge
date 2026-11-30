@@ -456,6 +456,19 @@ void read_payload(Q2ClientEnd& c, const uint8_t* data, size_t size) {
   const int levels = q2_demo(c).state.levels;
   const size_t block_at = c.level_record != nullptr ? c.level_record->size() : 0;
   const auto keep = [&c](const uint8_t* bytes, size_t n) {  // one block, read and recorded
+    if (c.native_ents.on) {  // the snapshot's entities into the block's frame
+      server::Q2Wire& w = c.native_wire;
+      w.opt.protocol = c.protocol == kQ2NetProtocol ? 34 : c.protocol;
+      w.opt.ext = c.in.ext;
+      w.slot = q2_demo(c).state.player;
+      w.asked = {.recording = c.protocol != kQ2NetProtocol,
+                 .no_footsteps = c.no_footsteps_told == 1};
+      c.native_block.assign(bytes, bytes + n);
+      if (q2_native_ents_splice(c.native_ents, w, c.native_block)) {
+        bytes = c.native_block.data();
+        n = c.native_block.size();
+      }
+    }
     const auto len = static_cast<uint32_t>(n);
     for (int k = 0; k < 4; k++) q2_demo(c).bytes.push_back(static_cast<uint8_t>(len >> (8 * k)));
     q2_demo(c).bytes.insert(q2_demo(c).bytes.end(), bytes, bytes + n);
@@ -733,7 +746,12 @@ void tick_body(Q2ClientEnd& c, int64_t now_us);
 
 void q2_client_tick(Q2ClientEnd& c, int64_t now_us) {
   gn::Tunnel* const tunnel = c.tunnel.get();  // a redirect may end it within the tick
-  if (tunnel != nullptr) gn::tunnel_update(*tunnel, now_us);
+  if (tunnel != nullptr) {
+    gn::tunnel_update(*tunnel, now_us);
+    if (!c.native_ents.on && gn::tunnel_joined(*tunnel))
+      q2_native_ents_join(c.native_ents, *tunnel->node, tunnel->server_peer);
+    q2_native_ents_tick(c.native_ents);
+  }
   tick_body(c, now_us);
   if (c.tunnel != nullptr && c.tunnel.get() == tunnel) gn::tunnel_flush(*c.tunnel, now_us);
 }

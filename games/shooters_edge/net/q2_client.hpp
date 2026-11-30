@@ -44,6 +44,7 @@
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/q2_downloads.hpp"
+#include "shooters_edge/net/q2_native_ents.hpp"
 #include "shooters_edge/net/q2_net.hpp"
 #include "shooters_edge/net/q2_net_ext.hpp"
 #include "shooters_edge/net/q2_proto_in.hpp"
@@ -210,6 +211,11 @@ struct Q2ClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   gn::Transport* outer = nullptr;      // the socket it was started on
   // The native link's tunnel, started when our server's challenge offered it (`native`).
   std::unique_ptr<gn::Tunnel> tunnel;
+  // Through the node, the entities as snapshots (q2_native_ents.hpp), written back into each
+  // block's frame before it is read and recorded; `native_wire` the viewer's options for it.
+  Q2NativeEntsClient native_ents;
+  server::Q2Wire native_wire;
+  std::vector<uint8_t> native_block;
   // A sealed node's offer (net/native.hpp): the window's remote sets `token` (or `skip`) from the
   // player's account before the node connects.
   NativeJoin join;
