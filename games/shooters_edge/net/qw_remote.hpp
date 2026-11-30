@@ -101,10 +101,6 @@
 #include "shooters_edge/net/qw_serverstatus.hpp"
 #include "shooters_edge/net/qw_watch.hpp"
 #include "shooters_edge/net/remote_weapon.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_pingservers.hpp"
-#include "shooters_edge/q2/net/q2_predict.hpp"
-#include "shooters_edge/q2/net/q2_weapon.hpp"
 
 namespace shooters_edge::net {
 

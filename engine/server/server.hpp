@@ -423,6 +423,8 @@ struct Server {  // NOLINT(clang-analyzer-optin.performance.Padding): one a proc
   net::SessionHost session;
   net::Hosting hosting;  // the core's node's, or a game's own node's (ServerGame::native_node)
   bool listing = false;  // a game of its own protocol registered at the rendezvous on its node
+  net::Address list_at;  // where it is to be listed once its node is open (none: not listed)
+  net::Visibility list_visibility = net::Visibility::lan;
   net::MasterBeat beat;  // sv_master's masters (none: no beat)
   uint64_t status_answers = 0;
   uint64_t public_secret = 0;  // an own-protocol game's status cookies (the node's otherwise)

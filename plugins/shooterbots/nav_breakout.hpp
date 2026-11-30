@@ -44,11 +44,16 @@ struct NavBreakoutSettings {
   float spread = 96;    // no two landings tried within this of each other, units
   int tries = 32;       // the landings tried
   float cost_s = 0.5f;  // a link costs its flight and this
+  // Landings tried before the rest, nearest first: the plan's steps out of reach (e1m8's button
+  // on a ledge only its low gravity's jumps reach), each with its own `wanted_tries`.
+  std::span<const int32_t> wanted;
+  int wanted_tries = 8;
 };
 
 struct NavBreakout {
   int32_t reached = 0, unreached = 0;  // the usable floor nodes each side
   int32_t tried = 0, proofs = 0;       // the landings tried and the proofs flown
+  int32_t wanted_tried = 0;            // of them, toward a wanted node
   std::vector<NavExtraLink> links;     // the links proven (not yet in the graph)
   float nearest = -1;                  // the nearest unreached floor across from a reached one
   Vec3f nearest_from, nearest_to;      // and where

@@ -1485,16 +1485,17 @@ bool listen_campaign_word(Listen& l, const std::string& line) {
     l.rules->client_command(0, line);
     return true;
   }
+  // The level's commands go to the server's console in any game the window hosts, deathmatch too.
+  if (word == "restart" || word == "changelevel") {
+    l.rules->console(line);
+    return true;
+  }
   if (l.campaign_host == nullptr) return false;
   for (const char* w : {"god", "notarget", "noclip", "fly", "give", "kill", "pause"})
     if (word == w) {
       l.rules->client_command(0, line);
       return true;
     }
-  if (word == "restart" || word == "changelevel") {
-    l.rules->console(line);
-    return true;
-  }
   return false;
 }
 

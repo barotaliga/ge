@@ -237,6 +237,22 @@ TEST(the_demos_are_listed_and_found_by_a_bare_name) {
   CHECK(!a.find_demo(a, files, "final", bytes, found, error));  // Quake: top level only
 }
 
+// `record` while joined to a QuakeWorld server writes a .qwd: `playdemo` with the bare name it was
+// recorded under finds it, and DEMOS lists it.
+TEST(a_recording_of_a_joined_server_is_played_by_its_bare_name) {
+  std::vector<uint8_t> pak;
+  std::string error;
+  CHECK(ge::vfs::write_pak({{"match.qwd", {4}}}, &pak, &error));
+  cl::SearchPath files;
+  CHECK_MSG(cl::add_archive(files, "pak0.pak", std::move(pak), error), error);
+  const cl::GameAdapter& a = cl::qw_adapter();
+  CHECK(a.list_demos(a, files) == std::vector<std::string>{"match.qwd"});
+  std::vector<uint8_t> bytes;
+  std::string found;
+  CHECK_MSG(a.find_demo(a, files, "match", bytes, found, error), error);
+  CHECK(bytes.size() == 1 && bytes[0] == 4);
+}
+
 TEST(q2_finds_a_bare_demo_name_in_its_demos_folder_and_plays_it_behind_the_menu) {
   std::vector<uint8_t> pak;
   std::string error;

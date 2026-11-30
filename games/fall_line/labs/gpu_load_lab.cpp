@@ -10,9 +10,14 @@
 //               (the rest of the frame untracked, as a present is)
 //
 // THE GPU LANE is made from the frame's pass timestamps (gpu/timer.hpp): each pass a slice, its
-// length and its gaps the GPU's own, laid from the moment the frame was submitted, because no
-// offset between the GPU's clock and the CPU's is known. Its busy share is how much of each frame
-// the GPU worked; the main lane's `gpu` waits are laid on it.
+// length and its gaps the GPU's own, placed on the CPU's clock by a calibration made before the
+// frames (gpu/clock.hpp), so the lane sits where the GPU ran. The time from the submit to the first
+// pass is the queue's (a `queued` sleep on the lane), kept apart from the passes' execution. A
+// second calibration after the frames gives the clocks' drift. Every frame's lane is checked to
+// start at or after its hand-over (the commands recorded, as a GPU may start inside the submit's
+// call) and end before its wait does (`gpu-lane-outside`, the M33b exit); without timestamps the
+// lane is laid from the submit as before. Its busy share is how much of each frame the GPU worked;
+// the main lane's `gpu` waits are laid on it.
 //
 // ON A SOFTWARE ADAPTER (the GPU-less container: lavapipe) the passes run on CPU threads of this
 // process (`llvmpipe-N`), so the GPU lane's times are a CPU rasterizer's and say nothing of a real
@@ -26,8 +31,10 @@
 // ge:keywords lab load gpu-load utilisation threads cores gpu-busy critical-path software-adapter
 // ge:keywords lavapipe llvmpipe frame-bound open mapgen pool timeline fall-line
 // ge:skill perf render labs
+#include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -40,6 +47,7 @@
 #include "fall_line/app/views.hpp"
 #include "fall_line/sim/bot.hpp"
 #include "fall_line/sim/simulate.hpp"
+#include "gpu/clock.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
 #include "lab/lab.hpp"
@@ -66,6 +74,33 @@ bool env_on(const char* name) {
   const char* v = std::getenv(name);
   return v != nullptr && std::strcmp(v, "1") == 0;
 #endif
+}
+
+// The calibration's numbers and the lane's check (M33b): the offset's spread, the clocks' drift
+// over the frames, the queue's median wait and the frames whose lane fell outside them.
+void report_clock(gl::Lab& lab, const ge::gpu::GpuClock& before, const ge::gpu::GpuClock& after,
+                  std::vector<int64_t> queue_ns, int outside) {
+  if (!before.valid) {
+    lab.note(
+        "the GPU's clock is not tied to the CPU's (no timestamps): its lane is laid from each "
+        "submit, queue and execution together");
+    return;
+  }
+  lab.metric("gpu-clock-spread", static_cast<double>(before.spread_ns) / 1e3, "us", Det::measured);
+  lab.metric("gpu-clock-drift", static_cast<double>(ge::gpu::drift_ns(before, after)) / 1e3, "us",
+             Det::measured);
+  if (!queue_ns.empty()) {
+    std::sort(queue_ns.begin(), queue_ns.end());
+    lab.metric("gpu-queue-median", static_cast<double>(queue_ns[queue_ns.size() / 2]) / 1e6, "ms",
+               Det::measured);
+  }
+  lab.metric("gpu-lane-outside", outside, "frames", Det::measured);
+  if (outside > 0) {
+    lab.fail(std::to_string(outside) +
+                 " frames' GPU lane started before its submit or ended after its wait",
+             "The clock's calibration is off (gpu/clock.hpp): compare gpu-clock-spread and "
+             "gpu-clock-drift with the frame's length. Skill: perf.");
+  }
 }
 
 void run(gl::Lab& lab) {
@@ -120,6 +155,7 @@ void run(gl::Lab& lab) {
                              "threads, the unmarked llvmpipe ones; its times say nothing of a "
                              "real GPU's)"
                            : ""));
+    const ge::gpu::GpuClock clock = ge::gpu::calibrate_clock(*device);
     fall_line::app::FrameOptions options;
     auto frame = fall_line::app::create_frame(*device, level, static_cast<uint32_t>(width),
                                               static_cast<uint32_t>(height),
@@ -138,6 +174,9 @@ void run(gl::Lab& lab) {
       ge::render::FrameView view;
       fall_line::app::day_view(level, -1, view);
       fall_line::app::cut(*frame);
+      const uint32_t queued_id = pf::zone_id_of("queued");
+      std::vector<int64_t> queue_ns;
+      int outside = 0;
       const int64_t period = fps > 0 ? static_cast<int64_t>(1e9 / fps) : 0;
       for (int k = 0; k < frames; ++k) {
         const int64_t start = pf::now_ns();
@@ -158,17 +197,44 @@ void run(gl::Lab& lab) {
           GE_WAIT("gpu");
           frame->recorder.wait(*device);
         }
-        // The frame's passes on the GPU lane, laid from its submit.
+        const int64_t waited = pf::now_ns() - origin;
+        // The frame's passes on the GPU lane: placed by the clock, else laid from its submit.
         const ge::render::FrameStats& st = frame->recorder.stats;
         const int64_t submit = frame->recorder.submit_ns - origin;
+        // The frame handed over: its commands recorded, so the GPU may start inside the submit.
+        const int64_t handed = frame->recorder.encoded_ns - origin;
+        const bool placed = clock.valid && st.gpu_begin_ns != 0;
+        const int64_t base = placed ? clock.to_cpu_ns(st.gpu_begin_ns) - origin : submit;
+        int64_t lane_from = INT64_MAX, lane_to = INT64_MIN;
         for (int i = 0; i < st.count; ++i) {
           const ge::render::PassStat& p = st.passes[static_cast<size_t>(i)];
           if (!std::isfinite(p.gpu_ms) || !std::isfinite(p.gpu_start_ms)) continue;
           pf::Slice s;
           s.name = pf::zone_id_of(p.name);
-          s.start_ns = submit + static_cast<int64_t>(p.gpu_start_ms * 1e6);
+          s.start_ns = base + static_cast<int64_t>(p.gpu_start_ms * 1e6);
           s.dur_ns = static_cast<int64_t>(p.gpu_ms * 1e6);
           gpu_lane.slices.push_back(s);
+          lane_from = std::min(lane_from, s.start_ns);
+          lane_to = std::max(lane_to, s.start_ns + s.dur_ns);
+        }
+        if (placed && lane_from <= lane_to) {
+          if (lane_from > handed) {
+            pf::Slice q;
+            q.name = queued_id;
+            q.act = pf::Act::sleep;
+            q.start_ns = handed;
+            q.dur_ns = lane_from - handed;
+            gpu_lane.slices.push_back(q);
+          }
+          queue_ns.push_back(std::max<int64_t>(lane_from - handed, 0));
+          if (lane_from < handed || lane_to > waited) {
+            ++outside;
+            if (outside <= 3) {
+              lab.note("frame " + std::to_string(k) + ": the GPU lane runs " +
+                       std::to_string((lane_from - handed) / 1000) + " us after the hand-over to " +
+                       std::to_string((lane_to - waited) / 1000) + " us after the wait");
+            }
+          }
         }
         if (period > 0) {
           const int64_t left = start + period - pf::now_ns();
@@ -176,6 +242,7 @@ void run(gl::Lab& lab) {
         }
         windows.push_back({start - origin, pf::now_ns() - origin});
       }
+      report_clock(lab, clock, ge::gpu::calibrate_clock(*device), queue_ns, outside);
       if (gpu_lane.slices.empty()) {
         lab.note(
             "the adapter has no timestamp queries: the GPU lane is empty and its waits are "

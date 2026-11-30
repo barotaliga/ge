@@ -1069,6 +1069,30 @@ sh::MoveCmd default_script(int tick, int seed) {
   return c;
 }
 
+namespace {
+
+// The node opened through the rendezvous by the listing's session (ClientConfig::reach_session),
+// with the token a sealed host wants; the game's transport is the tunnel's from then on.
+bool open_reached(QwClientEnd& c, const gn::ConnectToken* token) {
+  gn::ReachConfig rc;
+  rc.rendezvous = c.cfg.rendezvous;
+  rc.session = c.cfg.reach_session;
+  rc.seed = static_cast<uint64_t>(c.cfg.seed) * 40503u + 3u;
+  rc.sealed = token != nullptr;
+  if (token != nullptr) rc.token = *token;
+  c.tunnel = std::make_unique<gn::Tunnel>();
+  if (!gn::tunnel_reach(*c.tunnel, *c.outer, c.server, rc,
+                        native_config(static_cast<uint64_t>(c.cfg.seed) * 2654435761u + 7u),
+                        static_cast<int64_t>(c.now * 1e6))) {
+    c.tunnel.reset();
+    return false;
+  }
+  c.transport = &c.tunnel->inner;
+  return true;
+}
+
+}  // namespace
+
 void client_start(QwClientEnd& c, gn::Transport& t, const gn::Address& server,
                   const ClientConfig& cfg, double now) {
   c = QwClientEnd{};
@@ -1078,17 +1102,14 @@ void client_start(QwClientEnd& c, gn::Transport& t, const gn::Address& server,
   c.server = server;
   c.now = now;
   if (cfg.native && cfg.reach_session != 0 && cfg.rendezvous.family != gn::Family::none) {
-    gn::ReachConfig rc;
-    rc.rendezvous = cfg.rendezvous;
-    rc.session = cfg.reach_session;
-    rc.seed = static_cast<uint64_t>(cfg.seed) * 40503u + 3u;
-    c.tunnel = std::make_unique<gn::Tunnel>();
-    if (gn::tunnel_reach(*c.tunnel, t, server, rc,
-                         native_config(static_cast<uint64_t>(cfg.seed) * 2654435761u + 7u),
-                         static_cast<int64_t>(now * 1e6)))
-      c.transport = &c.tunnel->inner;
-    else
-      c.tunnel.reset();
+    if (cfg.reach_host != 0) {  // a sealed node: the window's account buys the token first
+      c.join.waiting = true;
+      c.join.host_id = cfg.reach_host;
+      c.join.tag = tag_text(cfg.reach_tag);
+      c.join.since = now;
+    } else {
+      open_reached(c, nullptr);
+    }
   }
   if (cfg.voice) {
     c.cfg.ask[ExtFamily::x2] |= kX2Voice;
@@ -1276,20 +1297,32 @@ void tick_body(QwClientEnd& c, int64_t now_us) {
       if (c.join.waiting) {  // a sealed offer: the token, or the classic way without one
         if (c.join.have) {
           c.join.waiting = false;
-          c.tunnel = std::make_unique<gn::Tunnel>();
-          if (gn::tunnel_connect(
-                  *c.tunnel, *c.outer, c.server,
-                  native_config(static_cast<uint64_t>(c.cfg.seed) * 2654435761u + 7u),
-                  static_cast<int64_t>(c.now * 1e6), &c.join.token)) {
-            c.transport = &c.tunnel->inner;
-            c.last_ask = -1;
-            return;
+          if (c.cfg.reach_session != 0) {  // a listing's sealed node, through the rendezvous
+            if (open_reached(c, &c.join.token)) {
+              c.last_ask = -1;
+              return;
+            }
+          } else {
+            c.tunnel = std::make_unique<gn::Tunnel>();
+            if (gn::tunnel_connect(
+                    *c.tunnel, *c.outer, c.server,
+                    native_config(static_cast<uint64_t>(c.cfg.seed) * 2654435761u + 7u),
+                    static_cast<int64_t>(c.now * 1e6), &c.join.token)) {
+              c.transport = &c.tunnel->inner;
+              c.last_ask = -1;
+              return;
+            }
+            c.tunnel.reset();
           }
-          c.tunnel.reset();
         } else if (!c.join.skip && c.now - c.join.since < kTokenWait_s) {
           return;
         }
         c.join.waiting = false;
+        if (c.cfg.reach_session != 0) {  // no token: the reach without one, the challenge after
+          open_reached(c, nullptr);
+          c.last_ask = -1;
+          return;
+        }
         c.stage = ClientStage::connect;
         c.last_ask = c.now;
         send_connect(c);

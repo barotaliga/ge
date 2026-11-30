@@ -9,10 +9,12 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <limits>
 #include <utility>
 #include <vector>
 
+#include "account/join_service.hpp"
 #include "core/num.hpp"
 #include "core/num_text.hpp"
 #include "net/packet.hpp"
@@ -103,6 +105,33 @@ bool rendezvous_of(const std::string& text, gn::Address& out, std::string& error
     return false;
   }
   return true;
+}
+
+// A game of its own protocol listed at `s.list_at` on its native node once it has one. A sealed
+// node (`ServerConfig::join_key`) is listed with its host id and its master's tag, so a browser's
+// account buys the token first.
+void try_listing(Server& s) {
+  gn::Node* node = s.game->native_node(s.state);
+  if (node == nullptr) return;
+  const ServerConfig& config = s.config;
+  gn::HostingConfig hc;
+  hc.protocol = s.game->listing != 0 ? s.game->listing : node->config.protocol;
+  hc.name = config.hostname;
+  hc.visibility = s.list_visibility;
+  hc.locked = !config.password.empty();
+  if (config.join_key != nullptr && config.join_key->ready) {
+    hc.sealed = true;
+    hc.host_id = config.join_key->host_id;
+    hc.tag = std::strtoull(config.join_key->tag.c_str(), nullptr, 16);
+  }
+  hc.rendezvous = s.list_at;
+  hc.open_port = false;  // sv_open_port's forward is the router keeper's (router.hpp)
+  hc.seed = uint64_t{config.seed} * 104729u + 11u;
+  hc.max_players = config.maxclients;
+  hc.seated = game_seated;
+  hc.seated_ctx = &s;
+  gn::hosting_start(s.hosting, hc, *node, nullptr, nullptr, s.now_us);
+  s.listing = true;
 }
 
 // The beat to sv_master's masters; false with `error` when one is not an address.
@@ -681,27 +710,18 @@ bool server_open(Server& s, const ServerGame& game, const ServerConfig& config,
     }
     s.networked = s.own_protocol = true;
     s.port = transport;
-    // Its own node registered and listed at the rendezvous (no session: its slots and seats).
-    gn::Node* node = game.native_node != nullptr ? game.native_node(s.state) : nullptr;
+    // Its own node registered and listed at the rendezvous (no session: its slots and seats),
+    // now or, a sealed node opening once its host key is in, on the frame it opens.
     gn::Address rv;
     if (!rendezvous_of(config.rendezvous, rv, error)) {
       server_close(s);
       return false;
     }
-    if (node != nullptr && vis != gn::Visibility::lan && rv.family != gn::Family::none) {
-      gn::HostingConfig hc;
-      hc.protocol = game.listing != 0 ? game.listing : node->config.protocol;
-      hc.name = config.hostname;
-      hc.visibility = vis;
-      hc.locked = !config.password.empty();
-      hc.rendezvous = rv;
-      hc.open_port = false;  // sv_open_port's forward is the router keeper's (router.hpp)
-      hc.seed = uint64_t{config.seed} * 104729u + 11u;
-      hc.max_players = config.maxclients;
-      hc.seated = game_seated;
-      hc.seated_ctx = &s;
-      gn::hosting_start(s.hosting, hc, *node, nullptr, nullptr, 0);
-      s.listing = true;
+    if (game.native_node != nullptr && vis != gn::Visibility::lan &&
+        rv.family != gn::Family::none) {
+      s.list_at = rv;
+      s.list_visibility = vis;
+      try_listing(s);
     }
     // Only with masters to beat to: the hook and the bye touch the socket, which must then outlive
     // the server (a dedicated process's does; a listen game may free its socket first).
@@ -788,6 +808,7 @@ void server_frame(Server& s) {
       s.game->net_frame(s.state, s.now_us);
     }
     take_report(s);
+    if (!s.listing && s.list_at.family != gn::Family::none) try_listing(s);
     if (s.listing) gn::hosting_update(s.hosting, s.now_us);  // after the game's node's update
     if (!s.beat.config.masters.empty()) gn::master_beat_update(s.beat, *s.port, s.now_us);
     s.now_us = server_next_us(s);
@@ -828,6 +849,7 @@ void server_close(Server& s) {
     gn::hosting_stop(s.hosting, s.now_us);
     s.listing = false;
   }
+  s.list_at = gn::Address{};
   if (s.networked && s.own_protocol && !s.beat.config.masters.empty()) {
     gn::master_beat_stop(s.beat, *s.port, s.now_us);
     s.port->on_public = nullptr;

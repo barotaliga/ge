@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "net/wire.hpp"
 
 using namespace ge::net;
 
@@ -74,6 +75,29 @@ TEST(discovery_advert_never_outgrows_the_probe) {
   CHECK(lan_answer(host, advert(game, 7000, "a long enough name", 1), 1000) == 0);
   CHECK(sizeof(Advert::name) == kMaxAdvertName + 1);
   CHECK(kAdvertHead + kAdvertBody + kMaxAdvertName <= kProbeSize);
+}
+
+TEST(a_sealed_advert_carries_its_host_and_tag_and_a_shorter_name) {
+  Advert a;
+  a.flags = kAdvertSealed | kAdvertLocked;
+  a.host_id = 0x1122334455667788ull;
+  a.tag = 0x99aabbccddeeff00ull;
+  advert_name(a, "a name far longer than a sealed advert holds");
+  uint8_t buf[kProbeSize];
+  Writer w = make_writer(buf, sizeof buf);
+  write_advert_body(w, a);
+  CHECK(!w.overflow && w.size == kAdvertBody + 16 + kSealedAdvertName);
+  Reader r = make_reader(buf, w.size);
+  Advert b;
+  CHECK(read_advert_body(r, b));
+  CHECK(b.flags == a.flags && b.host_id == a.host_id && b.tag == a.tag);
+  CHECK(std::string(b.name) == std::string(a.name).substr(0, kSealedAdvertName));
+  Advert open;  // an open one carries neither
+  advert_name(open, "open");
+  w = make_writer(buf, sizeof buf);
+  write_advert_body(w, open);
+  r = make_reader(buf, w.size);
+  CHECK(read_advert_body(r, b) && b.host_id == 0 && b.tag == 0 && std::string(b.name) == "open");
 }
 
 TEST(discovery_over_real_udp) {

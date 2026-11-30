@@ -57,6 +57,7 @@ void PassTimer::request(Device&) {
       [r = readings_, buffer = readback_](wgpu::MapAsyncStatus status, wgpu::StringView) {
         if (status == wgpu::MapAsyncStatus::Success) {
           const auto* t = static_cast<const uint64_t*>(buffer.GetConstMappedRange());
+          r->begin_ns = t[0];
           for (size_t i = 0; i < r->ms.size(); ++i) {
             r->ms[i] = t[i * 2 + 1] >= t[i * 2] ? static_cast<double>(t[i * 2 + 1] - t[i * 2]) / 1e6
                                                 : std::numeric_limits<double>::quiet_NaN();

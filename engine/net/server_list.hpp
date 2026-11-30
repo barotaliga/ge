@@ -123,6 +123,9 @@ struct ServerEntry {
   uint8_t from = 0;
   bool answered = false;
   uint64_t session = 0;  // its id at the rendezvous (kServerFromRendezvous), 0: not listed there
+  // A listed node that takes only token connects (discovery.hpp's kAdvertSealed): the host's id
+  // the player's account asks its master `tag` about (both 0: open).
+  uint64_t host_id = 0, tag = 0;
   ServerInfo info;
   int ping_ms = -1;  // -1: no reply yet
   int tries = 0;
