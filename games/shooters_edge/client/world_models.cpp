@@ -744,6 +744,7 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
                        const br::Map& map, const ModelLoad& load, const GameAdapter& game) {
   ModelsRead m;
   m.alias_pitch_up = !game.pitch_down;
+  const std::string_view own_player = game.game != nullptr ? game.game->player_model : kPlayerModel;
   std::vector<gr::MorphModel>& morphs = m.morphs;
   // The skins with enhanced copies: the morph model, its pack's own skin, the copy and its scale.
   struct Enhanced {
@@ -839,7 +840,7 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
       const mo::Model& model = opened.morph;
       k.is = ModelKind::Is::alias;
       // The visible weapons' body wears each player's skin and colours as the figure does.
-      k.player = name == kPlayerModel || (vwep && i == vwep_at);
+      k.player = (name == own_player && !own_player.empty()) || (vwep && i == vwep_at);
       if (k.player)
         for (const mo::Frame& fr : model.frames) {
           m.player_frames.push_back(fr.name);
