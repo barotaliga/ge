@@ -106,6 +106,7 @@ void redirect(QwServer& s, const gn::Address& to, uint16_t qport, std::string_vi
   s.log.push_back("redirect " + gn::to_string(to) + " to " + std::string(where));
   Channel ch;
   channel_setup(ch, false, qport, s.now);
+  ch.carried = s.tunnel && gn::tunnel_carried(*s.tunnel, to);
   const uint8_t accept[5] = {0xff, 0xff, 0xff, 0xff, 'j'};
   send_oob(s, to, accept, sizeof accept);
   uint8_t buf[kMaxMsgLen];
@@ -383,6 +384,7 @@ void handle_connect(QwServer& s, const gn::Address& from, const std::string& tex
   c.userid = s.next_userid;
   s.next_userid = s.next_userid % 99 + 1;
   channel_setup(c.ch, false, qport, s.now);
+  c.ch.carried = s.tunnel && gn::tunnel_carried(*s.tunnel, from);  // the compact header
   Ext asked;
   const bool named = read_ext_lines(text, asked);
   const std::string z = info_get(userinfo, "*z_ext");
@@ -1270,7 +1272,8 @@ namespace {
 void answer_zombie(QwServer& s, const gn::Address& from, uint16_t qport, const uint8_t* buf,
                    size_t size) {
   for (QwServer::Zombie& z : s.zombies) {
-    if (!gn::same_host(z.address, from) || z.ch.qport != qport) continue;
+    if (!gn::same_host(z.address, from) || (z.ch.carried ? z.address != from : z.ch.qport != qport))
+      continue;
     z.address = from;
     size_t at = 0;
     if (!channel_process(z.ch, buf, size, s.now, at)) return;
@@ -1349,12 +1352,16 @@ void frame_body(QwServer& s, int64_t now_us) {
       handle_oob(s, from, buf, size);
       continue;
     }
+    // A client through the node is known by its carried address alone: its compact header has
+    // no qport (classic/protocol/channel.hpp § CARRIED).
+    const bool carried = s.tunnel && gn::tunnel_carried(*s.tunnel, from);
     uint16_t qport = 0;
-    if (!peek_qport(buf, size, qport)) continue;
+    if (!carried && !peek_qport(buf, size, qport)) continue;
     int slot = -1;
     for (int i = 0; i < sh::kMaxClients; i++) {
       QwClient& c = s.clients[i];
-      if (c.state == ConnState::free || !gn::same_host(c.address, from) || c.ch.qport != qport)
+      if (c.state == ConnState::free || !gn::same_host(c.address, from) ||
+          c.ch.carried != carried || (carried ? c.address != from : c.ch.qport != qport))
         continue;
       c.address = from;  // a NAT may have moved the port
       slot = i;

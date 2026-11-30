@@ -103,7 +103,7 @@ size_t write_trailer(const ReplicateServer& s, int client, uint8_t* buffer, size
   const size_t len = size - start;
   buffer[size] = static_cast<uint8_t>(len & 0xff);
   buffer[size + 1] = static_cast<uint8_t>(len >> 8);
-  buffer[0] = kSnapshotInputs;
+  buffer[0] = static_cast<uint8_t>((buffer[0] & ~kKindMask) | kSnapshotInputs);  // flags kept
   return size + 2;
 }
 
@@ -119,17 +119,15 @@ void send_snapshot(ReplicateServer& s, int client, uint8_t* buffer, size_t budge
   out.rows.clear();
 
   const int slack = replicate_slack(c);
-  const uint8_t flags = static_cast<uint8_t>((c.entity != kNoEntity || c.applied ? kHasOwn : 0) |
-                                             (slack != 0 ? kHasSlack : 0));
+  const uint8_t flags =
+      static_cast<uint8_t>((c.entity != kNoEntity ? kHasEntity : 0) |
+                           (c.applied ? kHasApplied : 0) | (slack != 0 ? kHasSlack : 0));
   Writer head = make_writer(buffer, kSnapshotHeaderMax);
-  write_u8(head, kSnapshot);
-  write_u32(head, s.tick);
+  write_u8(head, static_cast<uint8_t>(kSnapshot | flags << kFlagsShift));
+  write_varint(head, s.tick);
   write_u8(head, static_cast<uint8_t>(base ? s.tick - base->tick : 0));
-  write_u8(head, flags);
-  if (flags & kHasOwn) {
-    write_u16(head, c.entity);
-    write_u32(head, c.applied);
-  }
+  if (flags & kHasEntity) write_u16(head, c.entity);
+  if (flags & kHasApplied) write_varint(head, c.applied);
   if (flags & kHasSlack) write_u8(head, static_cast<uint8_t>(static_cast<int8_t>(slack)));
   const size_t head_size = head.size;
   uint8_t* body = buffer + head_size;

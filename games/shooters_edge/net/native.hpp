@@ -36,8 +36,9 @@
 
 namespace shooters_edge::net {
 
-// 2: entities on the node's snapshots; 3: the moves on the replication inputs
-inline constexpr uint32_t kNativeVersion = 3;
+// 2: entities on the node's snapshots; 3: the moves on the replication inputs; 4: the classic
+// channel's compact header (classic/protocol/channel.hpp § CARRIED) and the snapshots' shorter one
+inline constexpr uint32_t kNativeVersion = 4;
 
 // The node's channels beyond the tunnel's (net/tunnel.hpp § THE GAME'S OWN CHANNELS): the
 // entities' snapshots down and the acks up (replication, net/replicate.hpp).

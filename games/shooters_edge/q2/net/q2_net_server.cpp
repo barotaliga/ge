@@ -149,6 +149,7 @@ void redirect(Q2NetServer& s, const gn::Address& to, uint16_t qport, std::string
   Q2NetClient c;  // a seat for this packet alone
   c.address = to;
   channel_setup(c.ch, false, qport, s.now);
+  c.ch.carried = s.tunnel && gn::tunnel_carried(*s.tunnel, to);
   send_oob(s, to, "client_connect");
   const std::string why = std::string(full ? "Server is full. " : "") + "Redirecting you to " +
                           std::string(where) + "...\n";
@@ -419,6 +420,7 @@ void connect(Q2NetServer& s, const gn::Address& from, const std::vector<std::str
     c.ch.fragments = ask.chan == 1;
     c.ch.packet_len = static_cast<size_t>(c.msglen);
   }
+  c.ch.carried = s.tunnel && gn::tunnel_carried(*s.tunnel, from);  // the compact header
   // The answer: the channel kind a 36 client asked for, the web address files come from, the map.
   std::string answer = "client_connect";
   if (c.protocol == kQ2Protocol36) answer += " nc=" + std::to_string(ask.chan);
@@ -1250,7 +1252,9 @@ int find_client(const Q2NetServer& s, const gn::Address& from, const uint8_t* da
     if (c.stage == Q2Slot::free || c.stage == Q2Slot::dummy || !gn::same_host(c.address, from))
       continue;
     bool match = false;
-    if (c.protocol == kQ2NetProtocol) {
+    if (c.ch.carried) {  // through the node: its carried address alone, the header has no qport
+      match = c.address == from;
+    } else if (c.protocol == kQ2NetProtocol) {
       uint16_t qport = 0;
       match = peek_qport(data, size, qport) && qport == c.qport;
     } else if (c.ch.qport_bytes == 1) {

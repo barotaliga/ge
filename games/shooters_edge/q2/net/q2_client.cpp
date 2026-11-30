@@ -134,6 +134,7 @@ void connected(Q2ClientEnd& c, int chan) {
     c.ch.fragments = chan == 1;
     q2_demo(c).wide_blocks = true;
   }
+  c.ch.carried = c.tunnel != nullptr && c.transport == &c.tunnel->inner;  // the compact header
   channel_set_rate(c.ch, 0);
   q2_client_command(c, "new");
   // The server is told the client records whatever it does, so it leaves out nothing the client

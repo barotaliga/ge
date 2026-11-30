@@ -431,16 +431,13 @@ void sync_clock(ReplicateClient& c, uint32_t tick, int slack) {
 
 void on_snapshot(ReplicateClient& c, const uint8_t* data, size_t size) {
   Reader r = make_reader(data, size);
-  const uint8_t kind = read_u8(r);
+  const uint8_t first = read_u8(r);
+  const uint8_t kind = first & kKindMask, flags = static_cast<uint8_t>(first >> kFlagsShift);
   if (kind != kSnapshot && kind != kSnapshotInputs) return;
-  const uint32_t tick = read_u32(r);
-  const uint8_t back = read_u8(r), flags = read_u8(r);
-  uint16_t own = kNoEntity;
-  uint32_t applied = 0;
-  if (flags & kHasOwn) {
-    own = read_u16(r);
-    applied = read_u32(r);
-  }
+  const auto tick = static_cast<uint32_t>(read_varint(r));
+  const uint8_t back = read_u8(r);
+  const uint16_t own = (flags & kHasEntity) ? read_u16(r) : kNoEntity;
+  const auto applied = (flags & kHasApplied) ? static_cast<uint32_t>(read_varint(r)) : 0u;
   const auto slack = (flags & kHasSlack) ? static_cast<int8_t>(read_u8(r)) : int8_t{0};
   const size_t head = r.at;
   // THE PREDICTED WORLD's trailer, read off the end: the other players near and their last inputs.
