@@ -1,0 +1,26 @@
+{
+  "about": "The GPL sources our MPL-2.0 code is held apart from (lift skill). tools/similarity.mjs audit fetches each at its commit into .cache/gpl-sources/ and checks every MPL file against all of them; CI's gpl-audit job runs it. Add a source here before anyone reads it for this tree.",
+  "sources": [
+    {
+      "name": "quake",
+      "title": "Quake, QuakeWorld and their tools (id Software's source release)",
+      "repo": "https://github.com/id-Software/Quake",
+      "commit": "bf4ac424ce754894ac8f1dae6a3981954bc9852d",
+      "licence": "GPL-2.0-or-later",
+      "exclude": [
+        "QW/dxsdk",
+        "QW/scitech",
+        "WinQuake/dxsdk",
+        "WinQuake/scitech"
+      ],
+      "excludeWhy": "vendor SDK headers shipped beside the game, not its GPL code"
+    },
+    {
+      "name": "quake2",
+      "title": "Quake II (id Software's source release)",
+      "repo": "https://github.com/id-Software/Quake-2",
+      "commit": "372afde46e7defc9dd2d719a1732b8ace1fa096e",
+      "licence": "GPL-2.0-or-later"
+    }
+  ]
+}

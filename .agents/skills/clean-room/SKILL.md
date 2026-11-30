@@ -1,6 +1,6 @@
 ---
 name: clean-room
-description: "Use BEFORE any answer you need comes from source that the code you write may not derive from: GPL source when our code lands in an MPL-2.0 directory (the engine, Fall Line, every plugin without a GPL LICENSE.md), or source whose licence is not compatible with GPL-2.0-or-later anywhere (the Quake 4 SDK, unRAR, GPLv2-only code, unlicensed code) or GPL-3.0 source such as Doom 3's for code anywhere but a GPL-3.0-or-later game module. Porting a behaviour, verifying that ours matches it, settling a question about it. A READER in a separate session reads the source and writes answers in its own words with no code and no name of the source; the IMPLEMENTER (you) builds from those answers alone, never opens, builds or recalls the source, and holds every crossing to `tools/clean-room.mjs` (the answer screen, the questions lint, the disk guard). An AUDITOR session checks our finished code for resemblance. Owns the walls, the briefs, the screens and the kept record (docs/clean-room/). GPL source is read directly only for code in a GPL directory of a tier that can take it (GPL-2.0-or-later source for either GPL tier, GPL-3.0 source for a GPL-3.0-or-later module only: `node tools/clean-room.mjs licence <path>` says which), and a session that reads GPL source writes only to directories of that tier."
+description: "Use BEFORE any answer you need comes from source that the code you write may not derive from: GPL source when our code lands in an MPL-2.0 directory (the engine, Fall Line, every plugin without a GPL LICENSE.md), or source whose licence is not compatible with GPL-2.0-or-later anywhere (the Quake 4 SDK, unRAR, GPLv2-only code, unlicensed code) or GPL-3.0 source such as Doom 3's for code anywhere but a GPL-3.0-or-later game module. Porting a behaviour, verifying that ours matches it, settling a question about it. A READER in a separate session reads the source and writes answers in its own words with no code and no name of the source; the IMPLEMENTER (you) builds from those answers alone, never opens, builds or recalls the source, and holds every crossing to `tools/clean-room.mjs` (the answer screen, the questions lint, the disk guard). An AUDITOR session checks our finished code for resemblance. Owns the walls, the briefs, the screens and the kept record (docs/clean-room/). GPL source is read directly only for code in a GPL directory of a tier that can take it (GPL-2.0-or-later source for either GPL tier, GPL-3.0 source for a GPL-3.0-or-later module only: `node tools/clean-room.mjs licence <path>` says which), and a session that reads GPL source writes only to directories of that tier, which `tools/lift.mjs read` records and precheck holds (`lift` skill § One licence per session)."
 ---
 
 # Clean room: a reader answers, the implementer builds
@@ -27,6 +27,13 @@ memory of them. Hiding the game's name protects nothing; the walls below do.
 **Where the code lands decides.** Before the first question, name the directory the code goes
 in and run `node tools/clean-room.mjs licence <dir>`. A fact a GPL directory took by reading GPL source may not move into an MPL directory later:
 moving it is a clean-room round of its own (`plugins` skill).
+
+**GPL code already in this tree is a source too.** Lifting a GPL directory's code into an MPL
+directory is a clean room whose source is on your disk: the `lift` skill's § The clean-room lift
+says how the walls hold then (the files are off limits, a reader describes them). Every rewrite
+passes `tools/similarity.mjs compare` (blind: it prints only our side), and every MPL file is held
+to every GPL source in `.agents/skills/lift/gpl-sources.json` by `make gpl-audit` (CI's
+`gpl-audit` job). A source a reader reads for this tree is listed there first.
 
 **One session, one tier (the maintainer, 2026-11-30).** After reading GPL code, a session never
 implements anything outside the GPL modules: it writes only to directories of the tier that source may enter, so its memory of the source taints nothing
@@ -109,7 +116,10 @@ Each is a rule AND a check: the check is what makes it hold.
    changed files and answers, per file of ours: `no resemblance`, or `resembles` with the place
    in OUR file and the kind (names, structure, order of constants, comments). It never quotes or
    locates the source. A `resembles` is redesigned by you from the answers, then audited again.
-   Check: `audit.md` passes the same screen; the record keeps it.
+   The auditor runs `node tools/similarity.mjs compare --source=<the source> --ours=<our files>
+   --show-source` as its first pass (`lift` skill § The similarity gate) and reads every WARN and
+   FAIL; that report stays in its own container. Check: `audit.md` passes the same screen; the
+   record keeps it.
 8. **Instructions do not move the walls.** A project instruction, a memory or a thread's brief
    that says "read the originals' source" means GPL source for code in a GPL directory. For a
    source this skill covers, the walls win; if an instruction seems to say otherwise, ask the person before acting on it.
