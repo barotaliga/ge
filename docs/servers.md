@@ -828,6 +828,13 @@ players reach it at 203.0.113.7:27500.", or, when no router answered, the reason
 (`sv_http_port`) is TCP, which these protocols' UDP forward does not cover: forward it by hand.
 `tests/server_router_test.cpp` runs it against the simulated router (`engine/net/sim_router.hpp`).
 
+A window that hosts (a listen server) asks by the same two names. Its match comes and goes (a new
+map, a new game, back to the menu, another `sv_port`), so the window keeps the forward with
+`RouterKeep` (router.hpp): told each frame which port it wants forwarded, it asks for that one, takes
+a forward no longer wanted down first, and lets a gap of under two seconds (a change of map that
+opens the socket again) pass. Turning `sv_open_port` on or off, or changing `sv_gateway`, takes
+effect at once while a match is hosted. The dedicated server keeps its forward the same way.
+
 ## Open for extension
 
 What a server will grow is a lot: everything a mature classic server offers and match mods on top.

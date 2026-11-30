@@ -1,3 +1,6 @@
+// Copyright (C) 1996-1997 Id Software, Inc. (GPL-2.0-or-later)
+// Changed for gameengine2: rewritten in C++ in this engine's structure, names and number rules.
+//
 // The brushes' planes and corners as they are added, and the swept-box clip against each one.
 //
 // ge:summary Box world's brush building (boxes, ramps, stairs) and the swept-box clip

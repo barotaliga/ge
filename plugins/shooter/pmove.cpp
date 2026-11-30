@@ -1,3 +1,6 @@
+// Copyright (C) 1996-1997 Id Software, Inc. (GPL-2.0-or-later)
+// Changed for gameengine2: rewritten in C++ in this engine's structure, names and number rules.
+//
 // The classic move's steps in their order (pmove.hpp lists the order; each step's rules are
 // stated beside it here). The slide and the step are slide.cpp's.
 //

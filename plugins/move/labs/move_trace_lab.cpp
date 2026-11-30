@@ -1,4 +1,4 @@
-// LAB `move-trace`: what each movement scenario does, drawn (engine/move/scenarios.hpp over
+// LAB `move-trace`: what each movement scenario does, drawn (plugins/move/scenarios.hpp over
 // step.hpp). One picture a scenario: the path of the feet and the top of the head from the side
 // (along the run against height, the world's solids in grey) or from above when the path turns,
 // the take-offs and landings marked; one picture of every row's running jump; and one table of
@@ -245,7 +245,7 @@ const gl::LabSpec kSpec{
     "move-trace",
     gl::LabKind::scenario,
     "engine",
-    "engine/move/scenarios.hpp over engine/move/step.hpp",
+    "plugins/move/scenarios.hpp over plugins/move/step.hpp",
     "move",
     "What does each movement scenario do: where do the feet and the head go, and what happens on "
     "the way?",
@@ -253,8 +253,8 @@ const gl::LabSpec kSpec{
         {"scenario", "all", "one scenario's id, or all"},
         {"preset", "", "run on this row instead of each scenario's own"},
         {"cfg", "",
-         "a server cfg whose sv_ knobs retune the row before --set (engine/move/cvars.hpp)"},
-        {"set", "", "knobs set on the row, name=value,... (engine/move/knobs.cpp)"},
+         "a server cfg whose sv_ knobs retune the row before --set (plugins/move/cvars.hpp)"},
+        {"set", "", "knobs set on the row, name=value,... (plugins/move/knobs.cpp)"},
         {"hz", "120", "steps a second"},
     },
     "--scenario=stairs",

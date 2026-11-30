@@ -1,6 +1,7 @@
 // engine/server/router: a server's game port forwarded by the home router (sv_open_port), against
 // the simulated router: the forward made and its public address said, the forward taken down with
-// the server, a router that answers nothing said with what to do, and sv_gateway's address read.
+// the server, a router that answers nothing said with what to do, sv_gateway's address read, and
+// the keeper that follows a window's match as it comes and goes.
 //
 // ge:summary Test: the server's port forwarded by the simulated home router, said and taken down
 // ge:keywords test sv_open_port sv_gateway router port-forward upnp nat-pmp pcp
@@ -94,4 +95,58 @@ TEST(sv_gateway_names_the_router_with_its_port_or_the_default) {
   CHECK(gn::to_string(a) == "192.168.1.1:5351");
   CHECK(sv::router_gateway("10.0.0.1:5350", a) && a.port == 5350);
   CHECK(!sv::router_gateway("not a router", a));
+}
+
+namespace {
+
+// The keeper framed as a window would: `want(now)` is the port the host wants then.
+template <class Want>
+int64_t keep(Home& h, sv::RouterKeep& k, int64_t from, int64_t until, const std::string& gw,
+             Want want) {
+  int64_t now = from;
+  for (; now <= until; now += kTick) {
+    gn::sim_advance(h.net, now);
+    gn::sim_router_update(h.router, now);
+    sv::router_keep(k, want(now), gw, now);
+  }
+  return now;
+}
+
+}  // namespace
+
+// A window's match comes and goes: the forward is asked for while it is hosted, kept across a gap
+// of a change of map, moved with the port, and taken down once nobody may join.
+TEST(the_keeper_follows_a_host_that_comes_and_goes) {
+  Home h;
+  make_home(h, gn::kPortmapAll);
+  CHECK(h.ok);
+  sv::RouterKeep k;
+  k.given = &h.sock;
+  k.seed = 3;
+  const std::string at = gn::to_string(gn::sim_address(kGateway, gn::portmap_wire::kServerPort));
+  // Nothing hosted: nothing asked.
+  int64_t t = keep(h, k, 0, 1000000, at, [](int64_t) { return uint16_t{0}; });
+  CHECK(!k.r.on && gn::sim_router_forwards(h.router, t) == 0);
+  // Hosted on 27500, with a frame's gap (a change of map) half way.
+  t = keep(h, k, t, t + 6000000, at, [t](int64_t now) {
+    return now > t + 3000000 && now < t + 3200000 ? uint16_t{0} : uint16_t{27500};
+  });
+  CHECK(k.r.pm.state == gn::PortmapState::mapped && k.r.port == 27500);
+  CHECK(gn::sim_router_forwards(h.router, t) == 1);
+  CHECK_MSG(k.r.said.size() == 1 && k.r.said[0].starts_with("The router forwards UDP 27500 "),
+            k.r.said.empty() ? std::string("nothing said") : k.r.said[0]);
+  k.r.said.clear();
+  // Moved to 27501: the old forward down, the new one up.
+  t = keep(h, k, t, t + 6000000, at, [](int64_t) { return uint16_t{27501}; });
+  CHECK(k.r.pm.state == gn::PortmapState::mapped && k.r.port == 27501);
+  CHECK(gn::sim_router_forwards(h.router, t) == 1);
+  CHECK(k.r.said.size() == 1 && k.r.said[0].starts_with("The router forwards UDP 27501 "));
+  // Nobody may join any more: down after the grace.
+  t = keep(h, k, t, t + 6000000, at, [](int64_t) { return uint16_t{0}; });
+  CHECK(!k.r.on && gn::sim_router_forwards(h.router, t) == 0);
+  // Hosted again, then the program closes: taken down at once.
+  t = keep(h, k, t, t + 5000000, at, [](int64_t) { return uint16_t{27500}; });
+  CHECK(gn::sim_router_forwards(h.router, t) == 1);
+  sv::router_keep_end(k, t);
+  CHECK(!k.r.on);
 }

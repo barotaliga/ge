@@ -7,6 +7,7 @@
 // ge:skill ui testing
 #include <algorithm>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "check.hpp"
@@ -50,5 +51,59 @@ TEST(classic_games_page_ends_above_its_foot) {
   for (int i = 0; i < 12; i++) rows.push_back(rows[1]);
   page.set_games(rows);
   draw(page);
+  CHECK(!page.problems().empty());
+}
+
+// The modern SELECT GAME with both games and all their packs on a 720-line screen: every card,
+// the ADD GAME row and every word in them end above the foot's line ("not made or endorsed"),
+// and a list no spacing can fit is said.
+TEST(modern_games_page_ends_above_its_foot) {
+  std::vector<sm::GameRow> rows = {
+      {.id = "q1", .install = "/a", .edition = "Registered", .playing = true},
+      {.id = "q1", .pack = "hipnotic", .pack_name = "Scourge of Armagon"},
+      {.id = "q1", .pack = "rogue", .pack_name = "Dissolution of Eternity"},
+      {.id = "q2", .install = "/b", .edition = "Full game"},
+      {.id = "q2", .pack = "xatrix", .pack_name = "The Reckoning"},
+      {.id = "q2", .pack = "rogue", .pack_name = "Ground Zero"}};
+  const MenuStyle style;
+  for (const auto& [w, h] : {std::pair{1280, 720}, {1920, 1080}, {960, 540}}) {
+    sm::GamesPage page;
+    page.set_games(rows);
+    DrawList dl;
+    dl.begin(w, h);
+    page.draw(dl, w, h, style);
+    CHECK_MSG(page.problems().empty(), page.problems().empty() ? "" : page.problems().front());
+    float foot_top = 1e9f, lowest = 0;
+    std::vector<Rect> cards;
+    for (const auto& c : dl.cmds()) {
+      if (c.kind == CmdKind::text && c.text.text.find("endorsed") != std::string::npos)
+        foot_top = c.text.baseline - c.text.size;
+      if (c.kind == CmdKind::box && c.box.image == nullptr && c.box.rect.w < static_cast<float>(w))
+        cards.push_back(c.box.rect);
+    }
+    for (const auto& c : dl.cmds()) {
+      if (c.kind == CmdKind::text && c.text.text.find("endorsed") == std::string::npos)
+        lowest = std::max(lowest, c.text.baseline);
+      if (c.kind == CmdKind::box && c.box.rect.w < static_cast<float>(w))
+        lowest = std::max(lowest, c.box.rect.y + c.box.rect.h);
+    }
+    CHECK(cards.size() == rows.size() + 1);
+    CHECK_MSG(lowest < foot_top, std::to_string(w) + "x" + std::to_string(h) + ": " +
+                                     std::to_string(lowest) + " vs " + std::to_string(foot_top));
+    // Each game's edition inside its card.
+    for (const auto& c : dl.cmds())
+      if (c.kind == CmdKind::text && (c.text.text == "Registered" || c.text.text == "Full game")) {
+        bool inside = false;
+        for (const Rect& r : cards)
+          inside = inside || (c.text.baseline - c.text.size >= r.y && c.text.baseline <= r.y + r.h);
+        CHECK_MSG(inside, c.text.text);
+      }
+  }
+  for (int i = 0; i < 12; i++) rows.push_back(rows[1]);
+  sm::GamesPage page;
+  page.set_games(rows);
+  DrawList dl;
+  dl.begin(1280, 720);
+  page.draw(dl, 1280, 720, style);
   CHECK(!page.problems().empty());
 }

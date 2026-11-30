@@ -1,11 +1,11 @@
 ---
 name: move
-description: "Use for engine/move in gameengine2 and anything about how a character's body moves: walking, running, friction, acceleration, jumping (buffer, coyote time, jump cut, double jumps, held jumps), falling, strafing, strafe jumping and bunny hopping, air control, stairs and step height, slopes and surf ramps, crouching and crouch jumps, slides, free flight and noclip; the MoveSpec knobs and their names (the cvars a game binds), the presets (classic_arena, strafe_arena, modern_shooter, platformer, walker), the step, the trace callback a world answers, the box world, the strafer's best angle, the scenarios and the move-strafe, move-trace and move-predict labs; the body and its command on the wire (prediction over the network, a long command split under a cap); the M28 rows."
+description: "Use for plugins/move in gameengine2 and anything about how a character's body moves: walking, running, friction, acceleration, jumping (buffer, coyote time, jump cut, double jumps, held jumps), falling, strafing, strafe jumping and bunny hopping, air control, stairs and step height, slopes and surf ramps, crouching and crouch jumps, slides, free flight and noclip; the MoveSpec knobs and their names (the cvars a game binds), the presets (classic_arena, strafe_arena, modern_shooter, platformer, walker), the step, the trace callback a world answers, the box world, the strafer's best angle, the scenarios and the move-strafe, move-trace and move-predict labs; the body and its command on the wire (prediction over the network, a long command split under a cap); the M28 rows."
 ---
 
 # Character movement
 
-`engine/move/` (`ge_move`, namespace `ge::move`) moves a body for any game: a shooter's player, a
+`plugins/move/` (`ge_move`, namespace `ge::move`) moves a body for any game: a shooter's player, a
 platformer's hero, a third-person walker, a spectator. The design is
 [`docs/movement.md`](../../../docs/movement.md); the rows are `docs/goals.md` M28–M28d. Nothing
 here names a genre's word: a feel is a ROW of knobs, never a code path.
@@ -40,7 +40,7 @@ here names a genre's word: a feel is a ROW of knobs, never a code path.
 ## Rules
 
 - **Pure and allocation-free.** `step_move` reads no clock, draws nothing, allocates nothing, and
-  calls only `core/libm` for transcendentals (`make libm-check` scans `engine/move`).
+  calls only `core/libm` for transcendentals (`make libm-check` scans `plugins/move`).
 - **A world is a trace.** Never give the mover a world type; a world answers `World::trace` with
   the contract in `world.hpp` (the skin, the start-solid flags). A trace that does not pull back
   by a skin makes bodies stick in floors.

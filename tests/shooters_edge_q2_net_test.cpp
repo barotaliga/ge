@@ -10,6 +10,7 @@
 //
 // ge:summary Test: Quake II's live protocol, our client joined to our server on a simulated net
 // ge:keywords test q2 protocol-34 live client server signon move checksum delta refusal loss
+// ge:keywords sv_protocol native-protocol hybrid tunnel
 // ge:skill net shooter testing
 #include <algorithm>
 #include <cmath>
@@ -31,9 +32,11 @@
 #include "forward/forward.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
+#include "net/tunnel.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/q2_admin.hpp"
 #include "shooters_edge/net/q2_client.hpp"
 #include "shooters_edge/net/q2_game.hpp"
@@ -519,6 +522,43 @@ TEST(refusals_read_as_a_players_words) {
   run(*r, 40);
   CHECK(full.stage == cn::ClientStage::dropped);
   CHECK(full.refused == "Server is full.\n");
+}
+
+// sv_protocol on Quake II's server (net/native.hpp). Hybrid: our client joins through the node and
+// a classic client beside it plainly, both on the one port, and both play. Native: ours joins and
+// the classic one is refused in a game's words. Classic: ours asks and is not offered the node.
+TEST(sv_protocol_serves_ours_through_the_node_and_classic_clients_as_it_says) {
+  for (const char* mode : {"hybrid", "native", "classic"}) {
+    cn::Q2NetConfig cfg;
+    std::string error;
+    CHECK_MSG(cn::protocol_mode(mode, cfg.native, cfg.native_only, error), error);
+    auto r = rig(cfg);
+    cn::Q2ClientConfig ours;
+    ours.native = true;
+    cn::Q2ClientEnd& window = join(*r, ours);
+    cn::Q2ClientEnd& classic = join(*r, {});
+    run(*r, 120);
+    CHECK_MSG(window.stage == cn::ClientStage::active, std::string(mode) + ": " + window.refused);
+    const bool linked = std::string(mode) != "classic";
+    CHECK_MSG((window.tunnel != nullptr && gn::tunnel_joined(*window.tunnel)) == linked, mode);
+    CHECK((r->server.tunnel != nullptr) == linked);
+    if (linked) {
+      CHECK(gn::tunnel_carried(*r->server.tunnel, gn::sim_address(1, 27901)));
+      CHECK(!gn::tunnel_carried(*r->server.tunnel, gn::sim_address(2, 27902)));
+      CHECK(window.tunnel->stats.plain_out == 0);
+    }
+    if (std::string(mode) == "native") {
+      CHECK(classic.stage == cn::ClientStage::dropped);
+      CHECK_MSG(classic.refused.find("Shooter's Edge") != std::string::npos, classic.refused);
+    } else {
+      CHECK_MSG(classic.stage == cn::ClientStage::active,
+                std::string(mode) + ": " + classic.refused);
+    }
+  }
+  bool native = false, only = false;
+  std::string error;
+  CHECK(!cn::protocol_mode("both", native, only, error));
+  CHECK_MSG(error.find("sv_protocol") != std::string::npos, error);
 }
 
 // sv_iplimit (3 by default here): a fourth client from one host is refused, another host's taken.
