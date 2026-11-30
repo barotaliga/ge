@@ -223,6 +223,13 @@ bool enter(OnMap& m, const sv::Campaign& c, const EpisodeOptions& opt, EpisodeMa
                                : k <= partners ? opt.partners[static_cast<size_t>(k) - 1]
                                                : opt.skills[static_cast<size_t>(k - partners) - 1];
     f.features = sb::features_of(skill);
+    if (k <= partners) {
+      // A lip's corner (a beam's over a deep pit, `NavSettings::beams`; lava's) is turned at, not
+      // cut: e1m6's zigzag beam over the spike pit, run at full speed, was fallen off at its
+      // second corner on every try.
+      f.features.set(sb::Feature::brinkline, true);
+      f.features.set(sb::Feature::sidebrink, true);
+    }
     fighter_init(
         f, nav.graph, s, k, c.map.entities.c_str(), skill,
         sb::traits_of(skill, sb::Temper::balanced), kHz,
@@ -235,6 +242,7 @@ bool enter(OnMap& m, const sv::Campaign& c, const EpisodeOptions& opt, EpisodeMa
     f.wet = &nav.wet;
     f.bot.pilot.pilot.set.swim_waits = opt.swim_waits;  // a parked lift waited for in the water
     f.bot.pilot.pilot.set.ride_out_from_under = true;   // a raised plat waited for off its shaft
+    if (k <= partners) f.bot.pilot.pilot.set.lip_walk = 0.5f;  // a beam walked, not run
     if (k <= partners) {
       // The way through keeps its own doors and buttons (way_through.hpp), not `locked`'s.
       WayThrough& way = m.ways[static_cast<size_t>(k)];

@@ -1,13 +1,16 @@
 // The harm the nav graph knows: the nodes over lava or slime the map read marks, the links whose
 // line passes over such a drop (`brink`), and those with harm a stride to either side
-// (`brink_side`), so a bot keeps its footing near them.
+// (`brink_side`), and the walks along a beam with a deep fall either side, so a bot keeps its
+// footing near them.
 //
 // ge:summary The nav graph's brinks: links over or beside lava and slime, marked from the harm
 // ge:keywords nav brink brink-side harm lava slime nav_mark_harm nav_mark_side_harm nav_harm_near
-// ge:keywords nav_falls_in_harm
+// ge:keywords nav_falls_in_harm nav_mark_beams beam narrow-walkway e1m6
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_brink_test.cpp
+#include <cmath>
 #include <span>
+#include <utility>
 
 #include "core/math.hpp"
 #include "shooterbots/nav.hpp"
@@ -104,6 +107,82 @@ bool side_falls_in_(const MoveWorld& w, Vec3f p, Vec3f to) {
 }
 
 }  // namespace
+
+namespace {
+
+constexpr float kBeamHold = 10;    // a beam's floor this near the box's middle holds it, units
+constexpr float kBeamEdge_s = 10;  // a walk hanging off a beam's edge costs this more, s
+
+// How far the player's box at `p` moves along `dir` (flat, unit) before the floor under it
+// comes down more than `deep` (or meets none in 400 units), in 4-unit steps up to `most`; -1 when a
+// wall stops it first or it stands all the way.
+float side_room_(const MoveWorld& w, Vec3f p, float dx, float dy, float deep, float most) {
+  constexpr float kStep = 4;
+  for (float d = 0; d <= most; d += kStep) {
+    const Vec3f at{p.x + dx * d, p.y + dy * d, p.z};
+    if (d > 0 && player_trace(w, p, at).fraction < 1) return -1;
+    const HullTrace down = player_trace(w, at, {at.x, at.y, at.z - 400});
+    if (down.startsolid) return -1;
+    if (down.fraction >= 1 || p.z - down.endpos.z > deep) return d;
+  }
+  return -1;
+}
+
+// Whether the floor stands within a step under the feet of a player at `o` within `kBeamHold` of
+// the middle of the box (points traced down from its feet: its middle and 8 round it).
+bool on_floor_(const MoveWorld& w, Vec3f o) {
+  const float feet = o.z + kPlayerMins.z;
+  for (const float dx : {0.f, -kBeamHold, kBeamHold})
+    for (const float dy : {0.f, -kBeamHold, kBeamHold}) {
+      const HullTrace t =
+          point_trace(w, {o.x + dx, o.y + dy, feet + 1}, {o.x + dx, o.y + dy, feet - kStepHeight});
+      if (!t.startsolid && t.fraction < 1) return true;
+    }
+  return false;
+}
+
+}  // namespace
+
+int64_t nav_mark_beams(NavGraph& g, const MoveWorld& world, float width, float deep) {
+  int64_t marked = 0;
+  for (size_t a = 0; a < g.nodes.size(); a++) {
+    const NavNode& n = g.nodes[a];
+    for (int32_t k = 0; k < n.links; k++) {
+      NavLink& l = g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
+      const Vec3f A = n.origin, B = g.nodes[static_cast<size_t>(l.to)].origin;
+      if (l.kind != NavKind::walk || l.brink_side || std::fabs(B.z - A.z) > kStepHeight) continue;
+      const float len = across(A, B);
+      if (len < 1) continue;
+      const float rx = (B.y - A.y) / len, ry = -(B.x - A.x) / len;
+      const int steps = 1 + static_cast<int>(len / 16);
+      bool beam = false;
+      for (int q = 0; q <= steps && !beam; q++) {
+        const float f = static_cast<float>(q) / static_cast<float>(steps);
+        const Vec3f p{A.x + (B.x - A.x) * f, A.y + (B.y - A.y) * f, A.z + (B.z - A.z) * f};
+        // Across the walk, and along each axis (a walk across a beam's arm, diagonal off its
+        // corner, crosses the arm: the arm's narrow way is along an axis, not across the walk).
+        for (const auto& [dx, dy] : {std::pair{rx, ry}, std::pair{1.f, 0.f}, std::pair{0.f, 1.f}}) {
+          const float right = side_room_(world, p, dx, dy, deep, width);
+          const float left = right < 0 ? -1 : side_room_(world, p, -dx, -dy, deep, width);
+          beam = beam || (right >= 0 && left >= 0 && right + left <= width);
+        }
+      }
+      if (!beam) continue;
+      l.brink_side = true;
+      marked++;
+      // On the beam's edge: a walk the box makes hanging off the beam by a few units (a diagonal
+      // across its corner) is a way no pilot holds; it costs `kBeamEdge_s` more.
+      bool held = true;
+      for (int q = 0; q <= steps && held; q++) {
+        const float f = static_cast<float>(q) / static_cast<float>(steps);
+        held =
+            on_floor_(world, {A.x + (B.x - A.x) * f, A.y + (B.y - A.y) * f, A.z + (B.z - A.z) * f});
+      }
+      if (!held) l.time_s += kBeamEdge_s;
+    }
+  }
+  return marked;
+}
 
 bool nav_falls_in_harm(const MoveWorld& world, Vec3f p, Vec3f to) {
   return side_falls_in_(world, p, to);

@@ -169,12 +169,14 @@ struct MapNav {
   };
   std::vector<Hatch> hatches;
   int64_t teleport_links = 0, closed_links = 0, harm_links = 0;
-  int64_t hurt_nodes = 0;        // floor nodes in a killing trigger (`mark_hurt_harm`)
-  int64_t hurt_links = 0;        // ways across one, cut (`cut_hurt_links`)
-  int64_t ladder_links = 0;      // climbs up a ladder (Quake II's, `NavLink::ladder`)
-  int64_t brink_links = 0;       // walks and drops along a lip over lava or slime (`nav_mark_harm`)
-  int64_t side_brink_links = 0;  // walks and drops a side step off into it (`nav_mark_side_harm`)
-  double build_ms = 0;           // wall time, never in a digest
+  int64_t hurt_nodes = 0;    // floor nodes in a killing trigger (`mark_hurt_harm`)
+  int64_t hurt_links = 0;    // ways across one, cut (`cut_hurt_links`)
+  int64_t ladder_links = 0;  // climbs up a ladder (Quake II's, `NavLink::ladder`)
+  int64_t brink_links = 0;   // walks and drops along a lip over lava or slime (`nav_mark_harm`)
+  // Walks and drops a side step off into it (`nav_mark_side_harm`), and walks along a beam
+  // (`nav_mark_beams`).
+  int64_t side_brink_links = 0;
+  double build_ms = 0;  // wall time, never in a digest
 };
 
 // A box from `mn` to `mx` swept from `a` to `b` through world `w`: its world solid and every brush
@@ -297,11 +299,13 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
                    const ge::shooterbots::NavSettings& set = ge::shooterbots::NavSettings{});
 // The grid a campaign's map is built on: its corridors narrower than the grid get nodes
 // (`NavSettings::squeeze`), so a narrow way out of a room does not seal a bot in it, and so do
-// its slots (`NavSettings::pockets`).
+// its slots (`NavSettings::pockets`); its walks along a beam over a deep fall are lips
+// (`NavSettings::beams`).
 inline ge::shooterbots::NavSettings campaign_nav_settings() {
   ge::shooterbots::NavSettings set;
   set.squeeze = true;
   set.pockets = true;
+  set.beams = true;
   return set;
 }
 // Quake II's campaign keeps the plain grid: the squeeze nodes were measured on Quake's packs
