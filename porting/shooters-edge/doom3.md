@@ -10,7 +10,7 @@ splits into child rows by system when it starts.
 
 | Source | Licence | Who may read it, for which code |
 | --- | --- | --- |
-| Doom 3's GPL release (2011), the BFG edition's (2012) | GPL-3.0-or-later with id's additional terms (GPL-3.0 § 7; the first child row quotes them into `LICENSES/` beside `GPL-3.0.txt`) | **Today: the clean room for all code** (`clean-room` skill). The router (`CLAUDE.md`, the licence tiers) already lets v3 code be read for the GPL-3.0-or-later tier, in its own module only. The `clean-room` skill still lists Doom 3's v3 code as clean room "until the GPL side moves to v3". Bringing the skill in line is a decision for the maintainer (see § For the maintainer). Until then, nothing reads this source outside a reader session. |
+| Doom 3's GPL release (2011), the BFG edition's (2012) | GPL-3.0-or-later with id's additional terms (GPL-3.0 § 7; the first child row quotes them into `LICENSES/` beside `GPL-3.0.txt`) | **Read directly only for Doom 3's own GPL-3.0-or-later module** (the maintainer, 2026-11-30), by a session that writes nowhere else: not the GPL-2.0-or-later plugins, not the engine, not another module. Every other destination takes its facts through the clean room (`clean-room` skill). |
 | Quake 4's SDK (its game code, 2005) | An end-user licence, not GPL | **The clean room only, for every destination**, now and after the tiers. A reader session reads it and writes facts; the builder never opens it. Quake 4's engine was never released, so its engine behaviour is measured black-box by running the retail game, in the reader's session only. |
 | Public format descriptions (the model, animation, map, area and material formats are widely documented as prose) | Prose, not code | Read and cited by anyone (the skill's "public format description" row) |
 
@@ -56,20 +56,20 @@ The checks hold:
 
 1. The licence files and the check: `LICENSES/GPL-3.0.txt`, the additional terms, Doom 3's
    module folder with its `LICENSE.md`, and `check-plugins.mjs` refusing a v2 to v3 dependency.
-   The maintainer's decision on reading Doom 3's source directly comes first (below).
+   The reading rule is below.
 2. The formats in the GPL-2.0-or-later plugins: the map and area files, the skeletal models, the
    materials and the declarations. Each has a lab that reads the player's own files.
 3. The renderer's per-pixel lights and shadows in the engine.
 4. Doom 3's module: its rules, its script VM, its HUD and GUIs, its multiplayer.
 5. Quake 4's module, using the same plugins: its campaign, squad, vehicles and multiplayer.
 
-## For the maintainer
+## The reading rule (the maintainer, 2026-11-30)
 
-The tiers make Doom 3's module GPL-3.0-or-later, and the router already lets v3 code be read for
-that tier in its own module only. The `clean-room` skill still says that Doom 3's v3 code is clean
-room "until the GPL side moves to v3", which was the plan the tiers replaced. The rule would become: Doom 3's source is read directly only for code in Doom 3's own
-GPL-3.0-or-later module, and through the clean room for everything else. That change loosens a
-guard, so it waits for the maintainer to make it. These notes follow the current rule meanwhile.
+Doom 3's GPL-3.0 source is read directly for code in Doom 3's own GPL-3.0-or-later module, and
+through the clean room for everything else, the GPL-2.0-or-later plugins included. A session that
+reads it implements nothing outside that module; a session that reads GPL-2.0-or-later source
+implements nothing outside the GPL directories. Work on both sides is two sessions (`clean-room`
+skill § One session, one tier; the router's licence tiers).
 
 ## Notes by child row
 
