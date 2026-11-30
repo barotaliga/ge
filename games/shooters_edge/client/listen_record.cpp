@@ -533,7 +533,10 @@ void record_tick(ListenRecorder& r, const Listen& l, int frames, ge::console::Co
     console.print(record_close(r));
     return;
   }
-  if (l.map_changed || l.restarted) {  // the next level goes on in the same series
+  // The next level goes on in the same series: the campaign's change and a restart say so; a
+  // match's `changelevel` (a hosted deathmatch) only puts another map under the listen.
+  const bool moved = l.map != nullptr && l.map->name != r.level_map;
+  if (l.map_changed || l.restarted || moved) {
     if (const std::string kept = level_end(r); !kept.empty()) console.print(kept);
     level_begin(r, l);
     return;
