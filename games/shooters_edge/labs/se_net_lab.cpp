@@ -7,11 +7,14 @@
 // delta, the entity frames it could not delta from, its downloads; a table of the presets side by
 // side (the server's bytes a second, the network's loss, the moves and their checksums, the
 // rejects and drops); the session's digest; and a chart of the server's bytes a second over the
-// session, a line a preset.
+// session, a line a preset. Each preset runs on each protocol `--protocol` names: classic (the
+// game's stream bare on the socket) and native (sv_protocol hybrid and cl_native: the same stream
+// through the engine's node, net/tunnel.hpp), so the two stand side by side in the table and the
+// chart, the bytes counted on the server's socket with each protocol's framing.
 //
 // ge:summary Lab: classic sessions under every condition preset: bytes per second, loss, digest
 // ge:keywords lab se-net classic-protocol classic-server preset bytes-per-second loss signon
-// ge:keywords downloads delta-frames digest server-kbps
+// ge:keywords downloads delta-frames digest server-kbps native-protocol sv-protocol wire-bytes
 // ge:skill net labs
 // ge:test tests/shooters_edge_qw_server_test.cpp
 #include <cstdio>
@@ -88,6 +91,15 @@ void shoot_graphs(gl::Lab& lab,
 
 void run(gl::Lab& lab) {
   const std::string want = lab.arg("preset");
+  const std::string proto = lab.arg("protocol");
+  std::vector<bool> protocols;  // native or not, in the order run
+  if (proto == "classic" || proto == "both") protocols.push_back(false);
+  if (proto == "native" || proto == "both") protocols.push_back(true);
+  if (protocols.empty()) {
+    lab.fail("se-net: no protocol named " + proto + " (classic, native or both)",
+             "next: make lab LAB=se-net ARGS=--protocol=both");
+    return;
+  }
   cn::TrialOptions base;
   base.clients = static_cast<int>(lab.arg_num("clients"));
   base.seconds = lab.arg_num("seconds");
@@ -101,96 +113,114 @@ void run(gl::Lab& lab) {
     lab.fail("se-net: no preset named " + want, "next: make lab LAB=se-net ARGS=--help");
     return;
   }
-  const std::vector<std::pair<std::string, std::string>> in = {{"preset", want},
-                                                               {"clients", lab.arg("clients")},
-                                                               {"seconds", lab.arg("seconds")},
-                                                               {"seed", lab.arg("seed")},
-                                                               {"antilag", lab.arg("antilag")}};
+  const std::vector<std::pair<std::string, std::string>> in = {
+      {"preset", want},          {"clients", lab.arg("clients")}, {"seconds", lab.arg("seconds")},
+      {"seed", lab.arg("seed")}, {"antilag", lab.arg("antilag")}, {"protocol", proto}};
 
   gl::LabTable side{"the presets side by side (bytes a second are the server's, both ways)",
-                    {"preset", "out B/s", "in B/s", "datagrams lost %", "clients playing", "moves",
+                    {"preset", "protocol", "out B/s", "in B/s", "wire out B/s", "wire in B/s",
+                     "through the node", "datagrams lost %", "clients playing", "ping ms", "moves",
                      "bad checksums", "mod bytes dropped", "rejects", "drops", "digest"},
                     {}};
   gl::LineChart chart;
   chart.spikes = false;
   chart.frame = {"THE SERVER'S BYTES OUT A SECOND",
                  std::to_string(base.clients) + " scripted clients, " + to_fixed(base.seconds, 0) +
-                     " s, a line a preset",
+                     " s, a line a preset and protocol, on the server's socket",
                  "server time (s)", "kbit/s"};
   std::vector<std::pair<std::string, ge::hud::NetHistory>> graphs;  // the first client's, a preset
-  for (const std::string& p : presets) {
-    cn::TrialOptions o = base;
-    o.preset = p;
-    const cn::TrialReport r = cn::run_qw_trial(o);
-    if (!r.ok) {
-      lab.fail("se-net: " + r.error, "next: make lab LAB=se-net ARGS=--help");
-      return;
-    }
-    gl::LabTable t{"under " + p + ": every client",
-                   {"client", "asks", "agreed", "stage", "connected s", "playing s", "in B/s",
-                    "out B/s", "full frames", "delta frames", "delta misses", "entities",
-                    "downloads", "chunks out of band"},
-                   {}};
-    int playing = 0;
-    for (const cn::TrialClient& c : r.clients) {
-      if (c.stage == "active") playing++;
-      t.rows.push_back({c.name, c.mode, c.ext.size() > 40 ? c.ext.substr(0, 40) + "..." : c.ext,
-                        c.stage, at(c.connect_s), at(c.active_s),
-                        to_fixed(static_cast<double>(c.bytes_in) / r.seconds, 0),
-                        to_fixed(static_cast<double>(c.bytes_out) / r.seconds, 0),
-                        std::to_string(c.full_frames), std::to_string(c.delta_frames),
-                        std::to_string(c.delta_misses), std::to_string(c.entities),
-                        std::to_string(c.downloads), std::to_string(c.chunks_oob)});
-    }
-    lab.table(t);
-    const double out_bps = static_cast<double>(r.server.bytes_out) / r.seconds;
-    const double in_bps = static_cast<double>(r.server.bytes_in) / r.seconds;
-    const double lost =
-        r.net_sent > 0 ? 100.0 * static_cast<double>(r.net_lost) / static_cast<double>(r.net_sent)
-                       : 0;
-    side.rows.push_back(
-        {p, to_fixed(out_bps, 0), to_fixed(in_bps, 0), to_fixed(lost, 1),
-         std::to_string(playing) + "/" + std::to_string(r.clients.size()), std::to_string(r.moves),
-         std::to_string(r.moves_bad_checksum), std::to_string(r.server.mod_bytes_dropped),
-         std::to_string(r.server.rejects), std::to_string(r.server.drops), hex64(r.digest)});
-    lab.metric(p + ".out-bytes-per-s", out_bps, "B/s");
-    lab.metric(p + ".in-bytes-per-s", in_bps, "B/s");
-    lab.metric(p + ".lost", lost, "%");
-    lab.metric(p + ".playing", playing, "clients");
-    lab.metric(p + ".bad-checksums", static_cast<double>(r.moves_bad_checksum), "count");
-    lab.metric(p + ".mod-bytes-dropped", static_cast<double>(r.server.mod_bytes_dropped), "B");
-    if (playing != static_cast<int>(r.clients.size()))
-      lab.note("under " + p + " not every client reached play in " + to_fixed(r.seconds, 0) +
-               " s: its table says where each stopped");
-    if (base.capture) lab.attach(p + ".pcap", r.pcap);
-    if (!r.clients.empty()) {
+  for (const std::string& preset : presets)
+    for (const bool native : protocols) {
+      // Classic keeps the preset's own name (its metrics read as before); native is marked.
+      const std::string p = native ? preset + ".native" : preset;
+      const std::string label = native ? preset + " native" : preset;
+      cn::TrialOptions o = base;
+      o.preset = preset;
+      o.native = native;
+      const cn::TrialReport r = cn::run_qw_trial(o);
+      if (!r.ok) {
+        lab.fail("se-net: " + r.error, "next: make lab LAB=se-net ARGS=--help");
+        return;
+      }
+      gl::LabTable t{"under " + label + ": every client",
+                     {"client", "asks", "agreed", "stage", "connected s", "playing s", "in B/s",
+                      "out B/s", "full frames", "delta frames", "delta misses", "entities",
+                      "downloads", "chunks out of band"},
+                     {}};
+      int playing = 0;
+      for (const cn::TrialClient& c : r.clients) {
+        if (c.stage == "active") playing++;
+        t.rows.push_back({c.name, c.mode, c.ext.size() > 40 ? c.ext.substr(0, 40) + "..." : c.ext,
+                          c.stage, at(c.connect_s), at(c.active_s),
+                          to_fixed(static_cast<double>(c.bytes_in) / r.seconds, 0),
+                          to_fixed(static_cast<double>(c.bytes_out) / r.seconds, 0),
+                          std::to_string(c.full_frames), std::to_string(c.delta_frames),
+                          std::to_string(c.delta_misses), std::to_string(c.entities),
+                          std::to_string(c.downloads), std::to_string(c.chunks_oob)});
+      }
+      lab.table(t);
+      const double out_bps = static_cast<double>(r.server.bytes_out) / r.seconds;
+      const double in_bps = static_cast<double>(r.server.bytes_in) / r.seconds;
+      const double lost =
+          r.net_sent > 0 ? 100.0 * static_cast<double>(r.net_lost) / static_cast<double>(r.net_sent)
+                         : 0;
+      const double wire_out_bps = static_cast<double>(r.wire_out) / r.seconds;
+      const double wire_in_bps = static_cast<double>(r.wire_in) / r.seconds;
       size_t shown = 0;  // the first client playing (one still signing on has no round trip)
       while (shown + 1 < r.clients.size() && r.clients[shown].stage != "active") shown++;
-      const ge::hud::NetHistory& net = r.clients[shown].net;
-      graphs.emplace_back(p, net);
-      lab.metric(p + ".graph-ping", ge::hud::net_ping_ms(net), "ms");
-      lab.metric(p + ".graph-lost", ge::hud::net_loss_percent(net), "%");
+      const double ping = r.clients.empty() ? 0 : ge::hud::net_ping_ms(r.clients[shown].net);
+      side.rows.push_back(
+          {preset, native ? "native" : "classic", to_fixed(out_bps, 0), to_fixed(in_bps, 0),
+           to_fixed(wire_out_bps, 0), to_fixed(wire_in_bps, 0),
+           std::to_string(r.native_joined) + "/" + std::to_string(r.clients.size()),
+           to_fixed(lost, 1), std::to_string(playing) + "/" + std::to_string(r.clients.size()),
+           to_fixed(ping, 0), std::to_string(r.moves), std::to_string(r.moves_bad_checksum),
+           std::to_string(r.server.mod_bytes_dropped), std::to_string(r.server.rejects),
+           std::to_string(r.server.drops), hex64(r.digest)});
+      lab.metric(p + ".wire-out-bytes-per-s", wire_out_bps, "B/s");
+      lab.metric(p + ".through-node", static_cast<double>(r.native_joined), "clients");
+      if (native && r.native_joined != static_cast<int64_t>(r.clients.size()))
+        lab.note("under " + label + " " + std::to_string(r.native_joined) + " of " +
+                 std::to_string(r.clients.size()) +
+                 " clients joined through the server's node: the rest fell back to classic");
+      lab.metric(p + ".out-bytes-per-s", out_bps, "B/s");
+      lab.metric(p + ".in-bytes-per-s", in_bps, "B/s");
+      lab.metric(p + ".lost", lost, "%");
+      lab.metric(p + ".playing", playing, "clients");
+      lab.metric(p + ".bad-checksums", static_cast<double>(r.moves_bad_checksum), "count");
+      lab.metric(p + ".mod-bytes-dropped", static_cast<double>(r.server.mod_bytes_dropped), "B");
+      if (playing != static_cast<int>(r.clients.size()))
+        lab.note("under " + label + " not every client reached play in " + to_fixed(r.seconds, 0) +
+                 " s: its table says where each stopped");
+      if (base.capture) lab.attach(p + ".pcap", r.pcap);
+      if (!r.clients.empty()) {
+        const ge::hud::NetHistory& net = r.clients[shown].net;
+        graphs.emplace_back(label, net);
+        lab.metric(p + ".graph-ping", ge::hud::net_ping_ms(net), "ms");
+        lab.metric(p + ".graph-lost", ge::hud::net_loss_percent(net), "%");
+      }
+      gl::Trace tr{label, {}, {}};
+      for (size_t i = 0; i < r.server_kbps.size(); i++) {
+        tr.x.push_back(static_cast<double>(i + 1));
+        tr.y.push_back(r.server_kbps[i]);
+      }
+      chart.traces.push_back(tr);
     }
-    gl::Trace tr{p, {}, {}};
-    for (size_t i = 0; i < r.server_kbps.size(); i++) {
-      tr.x.push_back(static_cast<double>(i + 1));
-      tr.y.push_back(r.server_kbps[i]);
-    }
-    chart.traces.push_back(tr);
-  }
   lab.table(side);
   shoot_graphs(lab, graphs, in);
   const gl::Chart c = gl::line_chart(chart);
   const std::string svg = gl::to_svg(c.plot);
   lab.attach("server-kbps.svg", std::vector<uint8_t>(svg.begin(), svg.end()));
   lab.shot({"server-kbps", c.title,
-            "The server's bytes out a second over each session, in kbit/s, a line a preset. The "
+            "The server's bytes out a second over each session, in kbit/s, a line a preset and "
+            "protocol, counted on its socket (the native lines carry the node's framing). The "
             "clients join a fifth of a second apart; the first seconds carry the signon (the "
             "lists, the baselines, the skins downloaded), then the play's steady stream of "
             "player records and entity deltas.",
             "a rise over the first seconds while the clients sign on, then a flat line; each "
             "worse preset's line sits lower and rises later, because the server answers only "
-            "the packets it hears and the signon waits on lost reliable messages",
+            "the packets it hears and the signon waits on lost reliable messages; each native "
+            "line a little above its classic one, by the node's header and seal on every datagram",
             in},
            gl::to_picture(c.plot));
 }
@@ -210,6 +240,7 @@ const gl::LabSpec kSpec{
         {"seconds", "20", "seconds of server time a session"},
         {"seed", "1", "the session's seed (the network's draws, the challenges)"},
         {"antilag", "0", "1: lag compensation for hitscan"},
+        {"protocol", "both", "classic, native (through the server's node) or both"},
         {"capture", "0",
          "1: attach each preset's server capture (<preset>.pcap, for ge net inspect)"},
     },

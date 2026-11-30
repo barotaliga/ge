@@ -1,7 +1,7 @@
-// ge's runner of the toolkit rows' tools, qc and brush (qc.hpp).
+// ge's runner of the toolkit rows' tools, qc, brush and shooter (qc.hpp).
 //
-// ge:summary ge's runner of the toolkit's tools (qc, brush): the plugin's target built, then run
-// ge:keywords cli ge qc progs brush map tool-runner hand-off build-log
+// ge:summary ge's runner of the toolkit's tools (qc, brush, shooter): the plugin's target built
+// ge:keywords cli ge qc progs brush map shooter pmove tool-runner hand-off build-log
 // ge:skill agent-interface progs
 // ge:test tests/toolkit_qc_test.cpp
 #include "cli/qc.hpp"
@@ -26,10 +26,12 @@ toolkit::ToolRun run_tool(const BuildOptions& o, std::string_view name,
                           const std::vector<std::string>& args) {
   toolkit::ToolRun r;
   r.code = -1;
-  // The qc tool is the progs plugin's `progs` executable; the brush tool, the brush plugin's.
+  // The qc tool is the progs plugin's `progs` executable; the brush and shooter tools, their
+  // plugins'.
   std::string_view target;
   if (name == "qc") target = "progs";
   if (name == "brush") target = "brush";
+  if (name == "shooter") target = "shooter";
   if (target.empty()) {
     r.findings.push_back({Severity::error, "ge runs no tool called '" + std::string(name) + "'", "",
                           "ge help (the commands ge has)"});

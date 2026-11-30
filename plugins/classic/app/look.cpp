@@ -784,6 +784,9 @@ namespace {
 constexpr int kCasterLightsAt[] = {0, 0, ba::kCasterLights, ba::kCasterLights};
 constexpr bool kSoftAt[] = {false, false, false, true};
 constexpr bool kCapsulesAt[] = {false, false, false, true};
+// High alone: the one dynamic light that asks for it (a lightning bolt's hit) casts the walls'
+// shadows, its cube drawn afresh every frame (six passes of the world's casters).
+constexpr int kMovingCastersAt[] = {0, 0, 0, 1};
 
 // The map's lights softened near them over this share of their half reach (bsp_draw.hpp's
 // Options::near_soft): a torch's wall a few times its half-reach light, never a white disc.
@@ -962,6 +965,7 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     base.caster_lights = kCasterLightsAt[at];
     base.soft_casters = kSoftAt[at];
     base.capsules = kCapsulesAt[at];
+    base.moving_casters = kMovingCastersAt[at];
     // r_relief and r_parallax: the enhanced textures' normal, roughness and height maps.
     base.relief = picture.ce.relief;
     if (!picture.ce.parallax) base.parallax = 0;

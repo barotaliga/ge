@@ -125,6 +125,7 @@ TrialReport run_qw_trial(const TrialOptions& opt) {
   cfg.antilag = opt.antilag ? 2 : 0;  // every shot's line, as a mod that marks none needs
   cfg.seed = opt.seed;
   cfg.maxrate = opt.maxrate;
+  cfg.native = opt.native;
   std::vector<ServedFile> figure_files = trial_figure_files();
   if (!opt.lit.empty()) figure_files[2].bytes = opt.lit;
   if (opt.figures) {
@@ -165,6 +166,7 @@ TrialReport run_qw_trial(const TrialOptions& opt) {
     cc.topcolor = static_cast<int>(i % 14);
     cc.bottomcolor = static_cast<int>((i * 5) % 14);
     cc.fetch_lit = cc.fetch_locs = opt.figures;
+    cc.native = opt.native;
     if (opt.figures && i == 0) {
       cc.model = "cyborg";
       cc.skin = "oni911";
@@ -185,9 +187,11 @@ TrialReport run_qw_trial(const TrialOptions& opt) {
     qw_frame(*server, now);
     h = fold(h, sh::server_hash(rules->sv));
     if ((f + 1) % 77 == 0) {
-      rep.server_kbps.push_back(static_cast<double>(server->counts.bytes_out - last_bytes) * 8 /
-                                1000.0 / (77 * kFrameUs / 1e6));
-      last_bytes = server->counts.bytes_out;
+      // The socket's bytes, so the native protocol's framing is counted as the wire carries it.
+      const auto wire = static_cast<int64_t>(st->sent_bytes);
+      rep.server_kbps.push_back(static_cast<double>(wire - last_bytes) * 8 / 1000.0 /
+                                (77 * kFrameUs / 1e6));
+      last_bytes = wire;
     }
   }
   rep.frames = frames;
@@ -248,6 +252,14 @@ TrialReport run_qw_trial(const TrialOptions& opt) {
   rep.net_sent = static_cast<int64_t>(net.stats.sent);
   rep.net_lost = static_cast<int64_t>(net.stats.lost + net.stats.queue_dropped);
   rep.log = server->log;
+  rep.native = opt.native;
+  rep.wire_out = static_cast<int64_t>(st->sent_bytes);
+  rep.wire_in = static_cast<int64_t>(st->received_bytes);
+  for (size_t i = 0; i < n; i++)
+    if (server->tunnel &&
+        gn::tunnel_carried(*server->tunnel,
+                           gn::sim_address(static_cast<uint32_t>(i + 1), kClientPort)))
+      rep.native_joined++;
   h = fold(h, static_cast<uint64_t>(rep.server.bytes_out));
   h = fold(h, static_cast<uint64_t>(rep.server.bytes_in));
   rep.digest = h;

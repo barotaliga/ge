@@ -1,13 +1,15 @@
 // plugins/brush/app/light_pick.hpp's frame lights: the drawn set by the view's cone (lights behind
 // the eye left out, none by distance), the map's lights alone cast, nearest reach first; the cube
 // slots kept by their lights, new ones faded in from dark, a light waiting for its cube dark, a
-// slot in use this frame never taken from its light; and every light's reach listed in clusters.
+// slot in use this frame never taken from its light; a dynamic light that asks casting up to the
+// rules' count with a fresh whole cube each frame; and every light's reach listed in clusters.
 //
 // ge:summary Tests for the BSP's frame lights: the drawn set, the casters, the cube slots and fades
 // ge:keywords test brush bsp light-pick choose_lights deal_cubes light-fade light-pop light_reach
 // ge:skill brush testing
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <vector>
 
 #include "brush/app/draw_data.hpp"
@@ -180,4 +182,68 @@ TEST(a_more_important_light_takes_a_slot_by_fading_the_least_important_out_first
   CHECK(given);
   CHECK(deal.slot[2] == -1 && deal.fade[2] == 0.0f);
   CHECK(frames < 40);
+}
+
+TEST(a_dynamic_light_that_asks_casts_up_to_the_rules_moving) {
+  const gb::Map map;
+  ba::PointLight lamp = light_at(0, 0, 4, 2);
+  lamp.physical = false;
+  ba::PointLight hit = lamp, far_hit = lamp, flash = lamp;
+  hit.pos[2] = 5;
+  far_hit.pos[2] = 9;
+  flash.pos[2] = 3;
+  const std::vector<ba::LightOffer> offers = {
+      {&lamp, false}, {&hit, true, true}, {&far_hit, true, true}, {&flash, true}};
+  ba::PickRules rules;
+  ba::LightChoice choice;
+  // None by default: a dynamic light stays unshadowed, as the classic's.
+  ba::choose_lights(map, offers, nullptr, looking_down_z(), rules, choice);
+  CHECK(choice.casters.size() == 1);
+  // One allowed: the nearest that asks; the flash that does not ask never casts.
+  rules.moving = 1;
+  ba::choose_lights(map, offers, nullptr, looking_down_z(), rules, choice);
+  CHECK(choice.casters.size() == 2);
+  bool hit_casts = false, far_casts = false, flash_casts = false;
+  for (const size_t c : choice.casters) {
+    hit_casts |= choice.drawn[c].light == &hit;
+    far_casts |= choice.drawn[c].light == &far_hit;
+    flash_casts |= choice.drawn[c].light == &flash;
+  }
+  CHECK(hit_casts && !far_casts && !flash_casts);
+  // Shadows off: none at all.
+  rules.shadowed = 0;
+  ba::choose_lights(map, offers, nullptr, looking_down_z(), rules, choice);
+  CHECK(choice.casters.empty());
+}
+
+TEST(a_moving_light_draws_a_fresh_whole_cube_every_frame_and_never_takes_a_kept_one) {
+  ba::CubeSlots slots;
+  slots.slots = 3;
+  ba::CubeDeal deal;
+  const double dt = 1.0 / 60, fade = 0.25;
+  // Two still lights hold their cubes from the load's frame.
+  const std::vector<std::array<float, 4>> still = {key(1), key(2)};
+  ba::deal_cubes(slots, still, size_t(slots.slots), dt, fade, deal);
+  // The moving light, somewhere new each frame: a fresh cube, whole at once, in the free slot,
+  // with no budget for new still cubes; the still lights keep theirs.
+  const std::vector<uint8_t> moving = {0, 0, 1};
+  for (int f = 0; f < 5; ++f) {
+    const std::vector<std::array<float, 4>> keys = {key(1), key(2), key(10.0f + float(f))};
+    ba::deal_cubes(slots, keys, 0, dt, fade, deal, moving);
+    CHECK(deal.slot[0] == 0 && deal.slot[1] == 1);
+    CHECK(deal.slot[2] == 2);
+    CHECK(deal.fade[2] == 1.0f);
+    CHECK(deal.fresh.size() == 1 && deal.fresh[0] == 2);
+  }
+  // Gone: its slot is let go, and a new still light takes it within the budget.
+  const std::vector<std::array<float, 4>> later = {key(1), key(2), key(3)};
+  ba::deal_cubes(slots, later, 1, dt, fade, deal);
+  CHECK(deal.slot[2] == 2 && deal.fresh.size() == 1);
+  // With every slot read by a still light this frame, the moving light waits dark.
+  ba::deal_cubes(slots, later, 1, dt, fade, deal);
+  const std::vector<std::array<float, 4>> crowded = {key(1), key(2), key(3), key(20)};
+  const std::vector<uint8_t> last = {0, 0, 0, 1};
+  ba::deal_cubes(slots, crowded, 0, dt, fade, deal, last);
+  CHECK(deal.slot[3] == -1 && deal.waiting == 1);
+  CHECK(deal.slot[0] == 0 && deal.slot[1] == 1 && deal.slot[2] == 2);
 }

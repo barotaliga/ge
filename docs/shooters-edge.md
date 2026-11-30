@@ -2378,7 +2378,7 @@ during the work is added when it is found and recorded in `docs/goals/ge-backlog
 | `ge server --map=<m> --bots=<n> --for=<s>` | A headless dedicated server running bots, its input log and digest, for `ge replay`, `ge state` and `ge diverge` |
 | `ge demo info/frames/shot/diff <demo>` | A demo decoded to text frame by frame, a frame pictured, two demos compared to their first difference |
 | `ge net inspect --protocol=classic <pcap>` | A capture decoded as the classic protocol's messages (the net channel, every server and client message, the deltas) |
-| `ge pmove <scenario>` | A movement scenario's trajectory as a table and a chart, against the parity recording when one exists |
+| `ge pmove [<scenario>]` | A recorded movement scenario's trajectory as a table (each line's recorded origin beside the classic move's and the engine row's errors, the worst of each against the tolerance) and, with `--chart=<prefix>`, its path from above and from the side and the errors by command as SVG and PNG; no scenario lists the recording's (the shooter plugin's `shooter` tool, `plugins/shooter/pmove_tool.hpp`) |
 | `ge bot run/compare/sweep` | Bots on a map for a time, two bot builds or profiles against each other, a knob swept; frags, humanness and the decisions behind a fight |
 | `ge console <server> "<command>"` | A command or cvar run in a headless server or client, its output returned |
 | `ge play` with angle axes | An agent at the controls of a first-person game: look angles on the protocol's grid, the usercmd's milliseconds, several players a run |
