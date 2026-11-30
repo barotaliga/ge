@@ -476,23 +476,24 @@ void add_hud_cvars(console::Console& con, Layout& layout) {
            .values = "0..200: that many pixels"},
           &layout.margin);
   for (const char* n : {"hud_scale", "hud_alpha", "hud_margin"}) owned->emplace_back("", n);
-  con.add_command("hud_reset",
-                  "hud_reset [<id>]: an element (or the whole HUD) back to the game's place",
-                  [&layout, owned](console::Console& c, const console::Args& a) {
-                    const bool one = a.size() > 1;
-                    if (one && layout.find(a[1]) < 0) {
-                      c.error("hud_reset: no HUD element \"" + a[1] + "\"",
-                              "type cvarlist hud_ to see the elements' cvars");
-                      return;
-                    }
-                    for (const auto& [id, name] : *owned) {
-                      if (one && id != a[1]) continue;
-                      console::Cvar* v = c.cvars().find(name);
-                      if (v == nullptr) continue;
-                      v->flags &= ~uint32_t{console::kArchive};
-                      c.cvars().reset(*v, console::Source::code);
-                    }
-                  });
+  con.add_command(
+      "hud_reset",
+      "hud_reset [<id>]: Puts one HUD element, or the whole HUD, back in the game's place.",
+      [&layout, owned](console::Console& c, const console::Args& a) {
+        const bool one = a.size() > 1;
+        if (one && layout.find(a[1]) < 0) {
+          c.error("hud_reset: no HUD element \"" + a[1] + "\"",
+                  "type cvarlist hud_ to see the elements' cvars");
+          return;
+        }
+        for (const auto& [id, name] : *owned) {
+          if (one && id != a[1]) continue;
+          console::Cvar* v = c.cvars().find(name);
+          if (v == nullptr) continue;
+          v->flags &= ~uint32_t{console::kArchive};
+          c.cvars().reset(*v, console::Source::code);
+        }
+      });
 }
 
 }  // namespace ge::hud

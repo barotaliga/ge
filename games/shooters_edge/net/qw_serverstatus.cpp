@@ -107,7 +107,7 @@ bool format_status(std::string_view where, std::string_view text, std::vector<st
 }
 
 void add_serverstatus_command(ge::console::Console& con, Remote& r) {
-  con.add_command("serverstatus", "serverstatus [address]: a server's settings and players",
+  con.add_command("serverstatus", "serverstatus [address]: Prints a server's settings and players.",
                   [&r](ge::console::Console& c, const ge::console::Args& a) {
                     std::string address = a.size() >= 2 ? a[1] : std::string();
                     if (address.empty() && r.active && !r.watch) address = gn::to_string(r.server);

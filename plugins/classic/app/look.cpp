@@ -590,7 +590,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .values = "TEXT: the skin of that name (base, the default); \"\": the plain skin"},
        &picture.base_skin);
   con.add_command(
-      "allskins", "allskins [skin]: one skin on every player; with none, each their own",
+      "allskins",
+      "allskins [skin]: Shows every player in one skin, or each in their own when you name none.",
       [&picture](gc::Console& k, const gc::Args& a) {
         picture.all_skins = a.size() < 2 ? std::string{} : a[1];
         k.print(picture.all_skins.empty() ? "Every player wears their own skin."
@@ -628,13 +629,18 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                              " and " + std::to_string(*bottom) + ".");
     });
   };
-  colours("teamcolor", "teamcolor [off | colour | top bottom]: every teammate's colours",
+  colours("teamcolor",
+          "teamcolor [off | colour | top bottom]: Shows every teammate in one colour, or in a "
+          "shirt and pants pair; off gives them their own.",
           "teammate", &picture.team_top, &picture.team_bottom);
-  colours("enemycolor", "enemycolor [off | colour | top bottom]: every enemy's colours", "enemy",
-          &picture.enemy_top, &picture.enemy_bottom);
+  colours("enemycolor",
+          "enemycolor [off | colour | top bottom]: Shows every enemy in one colour, or in a shirt "
+          "and pants pair; off gives them their own.",
+          "enemy", &picture.enemy_top, &picture.enemy_bottom);
   con.add_command(
       "fog",
-      "fog <density> <red> <green> <blue> [alpha] [bias]: the fog in the air, until the next map",
+      "fog <density> <red> <green> <blue> [alpha] [bias]: Sets the fog in the air until the next "
+      "map.",
       [&picture](gc::Console& k, const gc::Args& a) {
         if (a.size() < 2) {
           k.print(picture.fog_serial == 0 ? "The fog is the map's own."

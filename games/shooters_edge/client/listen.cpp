@@ -932,6 +932,15 @@ bool listen_net_restart(Listen& l, int& port, std::string& said) {
   return true;
 }
 
+void listen_router(Listen& l, ge::server::RouterKeep& k, int64_t now_us) {
+  // The port others join on: the match's or the coop door's own socket (a test's network has none).
+  const bool open = (l.match || l.door != nullptr) && l.port && l.opt.transport == nullptr;
+  const uint16_t port = open && l.opt.open_port != 0 ? l.port->local.port : 0;
+  ge::server::router_keep(k, port, l.opt.gateway, now_us);
+  for (std::string& line : k.r.said) say(l, std::move(line));
+  k.r.said.clear();
+}
+
 bool listen_change(Listen& l, std::unique_ptr<LoadedMap> map, std::string& error) {
   if (l.campaign_host) {
     const std::string name = map->name;

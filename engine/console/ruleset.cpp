@@ -43,7 +43,8 @@ Rulesets::Rulesets(Console& console, std::function<bool()> match)
        .values = "default: no rules (the default); the rulesets command lists the others; "
                  "changed only while not connected to a server"});
   seen_revision_ = cvar_->revision;
-  console.add_command("rulesets", "rulesets [name]: the rulesets you may pick, or what one holds",
+  console.add_command("rulesets",
+                      "rulesets [name]: Lists the rulesets you may pick, or what one holds.",
                       [this](Console& c, const Args& a) {
                         if (a.size() >= 2) {
                           const Ruleset* r = find(a[1]);

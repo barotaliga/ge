@@ -311,22 +311,24 @@ void ServersPage::add_cvars(ge::console::Console& con) {
   number("sb_proxtimeout", "1000",
          "How long JOIN A GAME waits for a forwarder before asking again.",
          "1000: the default; 100-10000: that many milliseconds", 100, 10000, &prox_timeout_);
-  con.add_command("connectbr",
-                  "connectbr <host>[:port]: join a server by the fastest route JOIN A GAME found",
-                  [this](ge::console::Console& c, const ge::console::Args& a) {
-                    if (a.size() < 2)
-                      c.print("connectbr: name a server (connectbr 192.168.1.20)");
-                    else
-                      connect_by_route(c, a[1], false);
-                  });
-  con.add_command("observebr",
-                  "observebr <host>[:port]: watch a server by the fastest route JOIN A GAME found",
-                  [this](ge::console::Console& c, const ge::console::Args& a) {
-                    if (a.size() < 2)
-                      c.print("observebr: name a server (observebr 192.168.1.20)");
-                    else
-                      connect_by_route(c, a[1], true);
-                  });
+  con.add_command(
+      "connectbr",
+      "connectbr <host>[:port]: Joins a server by the fastest route the server browser found.",
+      [this](ge::console::Console& c, const ge::console::Args& a) {
+        if (a.size() < 2)
+          c.print("connectbr: name a server (connectbr 192.168.1.20)");
+        else
+          connect_by_route(c, a[1], false);
+      });
+  con.add_command(
+      "observebr",
+      "observebr <host>[:port]: Watches a server by the fastest route the server browser found.",
+      [this](ge::console::Console& c, const ge::console::Args& a) {
+        if (a.size() < 2)
+          c.print("observebr: name a server (observebr 192.168.1.20)");
+        else
+          connect_by_route(c, a[1], true);
+      });
   flag("sb_listcache", "0",
        "Whether JOIN A GAME keeps its list between sessions, shown at once the next time.",
        "0: no (the default); 1: yes, in sb/servers.txt in the game's folder", &list_cache_);

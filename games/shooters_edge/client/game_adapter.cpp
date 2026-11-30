@@ -22,7 +22,7 @@ void add_adapter_commands(ge::console::Console& con, const GameAdapter& adapter,
                           const SearchPath& files, const std::string& basedir) {
   using Args = ge::console::Args;
   using Con = ge::console::Console;
-  con.add_command("mods", "mods: the mod folders beside the base game (play one: -game <it>)",
+  con.add_command("mods", "mods: Lists the mod folders beside the base game.",
                   // A callback held in a std::function: what it throws (a string out of memory)
                   // reaches its caller, as any call's does.
                   // NOLINTNEXTLINE(bugprone-exception-escape)
@@ -36,7 +36,7 @@ void add_adapter_commands(ge::console::Console& con, const GameAdapter& adapter,
                       c.print(line);
                     }
                   });
-  con.add_command("maps", "maps: the maps the game's files hold, with their titles",
+  con.add_command("maps", "maps: Lists the maps in the game's files, with their titles.",
                   [&adapter, &files](Con& c, const Args&) {
                     for (const std::string& name : adapter.list_maps(adapter, files)) {
                       MapInfo info;
@@ -59,7 +59,7 @@ void add_adapter_commands(ge::console::Console& con, const GameAdapter& adapter,
         return all;
       },
       ge::console::MacroKind::plain, "Every map the game's files hold, by name, a space between.");
-  con.add_command("demos", "demos: the recordings the game's files hold (playdemo <it>)",
+  con.add_command("demos", "demos: Lists the recordings in the game's files, for playdemo.",
                   [&adapter, &files](Con& c, const Args&) {
                     const std::vector<std::string> demos = adapter.list_demos(adapter, files);
                     if (demos.empty()) c.print("demos: none in the game's files");

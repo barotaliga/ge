@@ -126,6 +126,7 @@ struct CvarSpec {
   double max = std::numeric_limits<double>::infinity();
   std::string_view values = {};     // what each value does (console/words.hpp)
   Overlap overlap = Overlap::none;  // meeting an earlier layer's cvar of the name (LAYERS above)
+  std::string_view related = {};    // the related settings and commands, names split by spaces
 };
 
 // The field a bound cvar writes, or none (the cvar owns its value).
@@ -164,6 +165,7 @@ struct Cvar {
   std::string fallback;  // the default
   std::string help;
   std::string values;   // what each value does (console/words.hpp)
+  std::string related;  // the related settings and commands, names split by spaces
   std::string latched;  // a value waiting for apply_latched; empty when none
   double number = 0;    // the value read as a number (0 when it is not one)
   uint32_t flags = 0;

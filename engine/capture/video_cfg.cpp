@@ -17,36 +17,44 @@ void add_video_cvars(con::Console& c, VideoSettings* out) {
   con::Cvars& cv = c.cvars();
   cv.bind({.name = "demo_video_size",
            .fallback = "1080p",
-           .help = "-demovideo's picture: WxH or 480p, 720p, 1080p, 1440p, 4k (--resolution wins)",
-           .kind = con::CvarKind::text},
+           .help = "The picture size -demovideo writes; --resolution wins over it.",
+           .kind = con::CvarKind::text,
+           .values = "TEXT: WxH, or 480p, 720p, 1080p, 1440p or 4k (1080p the default)"},
           &out->size);
   cv.bind({.name = "demo_video_fps",
            .fallback = "60",
-           .help = "-demovideo's pictures a second (--fps wins)",
+           .help = "How many pictures a second -demovideo writes; --fps wins over it.",
            .min = 1,
-           .max = 240},
+           .max = 240,
+           .values = "1..240: that many (60 the default)"},
           &out->fps);
   cv.bind({.name = "demo_video_codec",
            .fallback = "auto",
-           .help = "-demovideo's codec: auto, h264, hevc, av1, none (--codec wins)",
-           .kind = con::CvarKind::text},
+           .help = "The video codec -demovideo writes with; --codec wins over it.",
+           .kind = con::CvarKind::text,
+           .values = "auto: the best one there is (the default); h264, hevc, av1: that codec; "
+                     "none: no video"},
           &out->codec);
-  cv.bind({.name = "demo_video_text",
-           .fallback = "1",
-           .help = "1: -demovideo writes the map, the clock, whose eyes and the score in the upper "
-                   "left, in the packs' console font when they have one",
-           .kind = con::CvarKind::boolean},
-          &out->text);
+  cv.bind(
+      {.name = "demo_video_text",
+       .fallback = "1",
+       .help = "Whether -demovideo writes the map, the clock, whose eyes and the score in the "
+               "upper left.",
+       .kind = con::CvarKind::boolean,
+       .values = "0: none; 1: written, in the pack's console font when it has one (the default)"},
+      &out->text);
   cv.bind({.name = "demo_video_messages",
            .fallback = "1",
-           .help = "1: -demovideo shows what the recorded player read: the chat (say, say_team), "
-                   "the pickups and deaths under the words, the centre prints in the middle",
-           .kind = con::CvarKind::boolean},
+           .help = "Whether -demovideo shows what the recorded player read: the chat, the pickups "
+                   "and deaths, and the centre prints.",
+           .kind = con::CvarKind::boolean,
+           .values = "0: none; 1: shown (the default)"},
           &out->messages);
   cv.bind({.name = "demo_video_hud",
            .fallback = "1",
-           .help = "1: -demovideo draws the status bar off the demo's stats",
-           .kind = con::CvarKind::boolean},
+           .help = "Whether -demovideo draws the status bar from the demo's stats.",
+           .kind = con::CvarKind::boolean,
+           .values = "0: no status bar; 1: drawn (the default)"},
           &out->hud);
 }
 

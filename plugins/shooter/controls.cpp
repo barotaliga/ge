@@ -32,7 +32,7 @@ bool down(const console::Button* b) { return b != nullptr && b->down(); }
 void add_control_cvars(console::Console& con, Controls& c) {
   add_mouse_cvars(con.cvars(), c.mouse);
   // +zoom: the lens narrowed while held, the mouse slowed by as much, both put back on release.
-  con.add_command("+zoom", "+zoom: narrow the view while held, the mouse slowed to match",
+  con.add_command("+zoom", "+zoom: Narrows your view while held, and slows the mouse to match.",
                   [&c](console::Console& k, const console::Args&) {
                     console::Cvars& v = k.cvars();
                     const console::Cvar* fov = v.find("fov");
@@ -47,7 +47,7 @@ void add_control_cvars(console::Console& con, Controls& c) {
                     if (c.autosens != 0) return;
                     v.set("sensitivity", core::num::to_string(scaled), console::Source::local);
                   });
-  con.add_command("-zoom", "-zoom: the view and the mouse as they were before +zoom",
+  con.add_command("-zoom", "-zoom: Puts your view and the mouse back as they were before +zoom.",
                   [&c](console::Console& k, const console::Args&) {
                     if (!c.zoom.on) return;
                     c.zoom.on = false;
@@ -57,10 +57,12 @@ void add_control_cvars(console::Console& con, Controls& c) {
   con.cvars().bind({.name = "sensitivity",
                     .fallback = "3",
                     .flags = console::kArchive,
-                    .help = "The mouse's speed: its turn is this times m_yaw degrees a count.",
+                    .help = "How fast the mouse turns you. Each step the mouse reports turns you "
+                            "this many times m_yaw degrees sideways and m_pitch up or down.",
                     .min = 0.001,
                     .max = 100,
-                    .values = "0.5..100: the speed (3 the default); under 0.5: degrees a count"},
+                    .values = "0.001..100: that speed, higher turns faster (3 the default)",
+                    .related = "m_yaw m_pitch m_accel +zoom"},
                    &c.sensitivity);
   con.cvars().bind(
       {.name = "m_yaw",
@@ -241,38 +243,46 @@ void add_control_cvars(console::Console& con, Controls& c) {
                     .values = "0..10: that many times (2 the default)"},
                    &c.move_speed_key);
   ControlButtons& b = c.buttons;
-  b.forward = &con.add_button("forward", "+forward: move forward while held");
-  b.back = &con.add_button("back", "+back: move back while held");
-  b.moveleft = &con.add_button("moveleft", "+moveleft: step left while held");
-  b.moveright = &con.add_button("moveright", "+moveright: step right while held");
-  b.jump = &con.add_button("jump", "+jump: jump (and swim up) while held");
-  b.attack = &con.add_button(
-      "attack", "+attack: fire while held (cl_quickweapon 1: the best of cl_quickweapon_prio)");
-  b.attack2 = &con.add_button(
-      "attack2", "+attack2: fire the best of cl_quickweapon_prio2 while held, then switch back");
+  b.forward = &con.add_button("forward", "+forward: Moves you forward while held.");
+  b.back = &con.add_button("back", "+back: Moves you backward while held.");
+  b.moveleft = &con.add_button("moveleft", "+moveleft: Steps to the left while held.");
+  b.moveright = &con.add_button("moveright", "+moveright: Steps to the right while held.");
+  b.jump = &con.add_button("jump", "+jump: Jumps, and swims up in water, while held.");
+  b.attack =
+      &con.add_button("attack",
+                      "+attack: Fires your weapon while held. With cl_quickweapon 1 it fires the "
+                      "best weapon of cl_quickweapon_prio you carry, then switches back.");
+  b.attack2 = &con.add_button("attack2",
+                              "+attack2: Fires the best weapon of cl_quickweapon_prio2 you carry "
+                              "while held, then switches back.");
   b.use = &con.add_button("use", "+use: the use button while held (a server's game may act on it)");
-  b.moveup = &con.add_button("moveup", "+moveup: swim up while held");
-  b.movedown = &con.add_button("movedown",
-                               "+movedown: swim down while held (crouches in a move that ducks)");
-  b.speed = &con.add_button("speed", "+speed: walk while held (run with cl_run 0); unbound");
-  b.strafe = &con.add_button("strafe", "+strafe: the mouse and the turn keys sidestep while held");
+  b.moveup = &con.add_button("moveup", "+moveup: Swims up while held.");
+  b.movedown = &con.add_button(
+      "movedown", "+movedown: Swims down while held, or crouches in a game whose players duck.");
+  b.speed = &con.add_button("speed",
+                            "+speed: Walks instead of running while held, or runs when cl_run is "
+                            "0. No key is bound to it.");
+  b.strafe = &con.add_button(
+      "strafe", "+strafe: Makes the mouse and the turn keys step sideways while held.");
   b.rjump = &con.add_button("rjump",
-                            "+rjump: a rocket jump for you: the rocket fired straight down as you "
-                            "jump, where the server allows it (sv_rjump)");
+                            "+rjump: Rocket jumps for you: the rocket is fired straight down as "
+                            "you jump. Only where the server allows it (sv_rjump).");
   b.rrjump = &con.add_button("rrjump",
-                             "+rrjump: a reverse rocket jump: the rocket fired behind you as you "
-                             "jump, where the server allows it (sv_rrjump)");
-  b.left = &con.add_button("left", "+left: turn left while held (cl_yawspeed)");
-  b.right = &con.add_button("right", "+right: turn right while held (cl_yawspeed)");
-  b.lookup = &con.add_button("lookup", "+lookup: look up while held (cl_pitchspeed)");
-  b.lookdown = &con.add_button("lookdown", "+lookdown: look down while held (cl_pitchspeed)");
-  b.klook = &con.add_button("klook", "+klook: the forward and back keys look up and down instead");
-  b.mlook = &con.add_button("mlook", "+mlook: the mouse looks up and down while held (freelook 0)");
+                             "+rrjump: A reverse rocket jump: the rocket is fired behind you as "
+                             "you jump. Only where the server allows it (sv_rrjump).");
+  b.left = &con.add_button("left", "+left: Turns you left while held, at cl_yawspeed.");
+  b.right = &con.add_button("right", "+right: Turns you right while held, at cl_yawspeed.");
+  b.lookup = &con.add_button("lookup", "+lookup: Looks up while held, at cl_pitchspeed.");
+  b.lookdown = &con.add_button("lookdown", "+lookdown: Looks down while held, at cl_pitchspeed.");
+  b.klook = &con.add_button("klook",
+                            "+klook: Makes the forward and back keys look up and down while held.");
+  b.mlook = &con.add_button(
+      "mlook", "+mlook: Lets the mouse look up and down while held, when freelook is off.");
   // The classic games' use key: held, as a config binds it, but never sent; no classic game reads
   // it from a move.
-  con.add_button("use", "+use: the classic use key; the classic games do nothing with it");
+  con.add_button("use", "+use: The classic use key. The classic games do nothing with it.");
   for (const char* name : {"centerview", "force_centerview"})
-    con.add_command(name, std::string(name) + ": level the view",
+    con.add_command(name, std::string(name) + ": Levels your view.",
                     [&b](console::Console&, const console::Args&) { b.center = true; });
 }
 

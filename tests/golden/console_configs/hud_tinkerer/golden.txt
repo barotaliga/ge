@@ -14,24 +14,38 @@
 wrote config.cfg
 --- config.cfg as saved
 // written by cfg_save: binds, aliases, settings by name, the player's own with seta
+
+// PLAYER - Who you are to the others: name, team, colours, skin and rate
+name                 "player"
+team                 ""
+
+// MOUSE AND KEYS - How the mouse and the keys turn and move you
+m_pitch              "0.022"
+sensitivity          "2.25"
+
+// PICTURE - How the world is drawn
+r_viewmodel          "1"
+
+// SOUND - The volume and the sound device
+volume               "0.4"
+
+// OTHER SETTINGS - Settings of no section above
+crosshair            "1"
+fov                  "90"
+seta hud_ammo_colour "255 200 0"
+seta hud_clock_align "top right"
+seta hud_clock_show  "0"
+seta hud_frags_scale "1"
+seta hud_frags_x     "-8"
+seta hud_frags_y     "4"
+v_rollangle          "2"
+
+// BINDS - The keys and what each one does
 unbindall
 bind f5 "cycle hud_frags_scale 1 1.25 1.5 2"
 bind f6 "toggle hud_clock_show"
 bind f7 "hud_minimal"
+
+// ALIASES - Words that run a line of commands
 alias hud_full "hud_clock_show 1; hud_frags_scale 1.5"
 alias hud_minimal "hud_clock_show 0; hud_frags_scale 1"
-crosshair "1"
-fov "90"
-seta hud_ammo_colour "255 200 0"
-seta hud_clock_align "top right"
-seta hud_clock_show "0"
-seta hud_frags_scale "1"
-seta hud_frags_x "-8"
-seta hud_frags_y "4"
-m_pitch "0.022"
-r_viewmodel "1"
-sensitivity "2.25"
-v_rollangle "2"
-volume "0.4"
-name "player"
-team ""

@@ -56,15 +56,23 @@ TEST(a_level_is_plain_sets_and_the_level_is_computed_back) {
 TEST(the_command_applies_and_answers) {
   Console con;
   add_rows(con.cvars());
-  add_preset_command(con, kTable, "The picture's quality, 0 to 2.");
+  add_preset_command(con, kTable, "The picture's quality, 0 to 2.",
+                     "0: the least; 1: between; 2: the most");
   con.execute("r_quality");
-  CHECK_MSG(con.output().back() == "r_quality is 2.", con.output().back());
+  // The level, the help, then each level's words with the level now marked.
+  const auto& out = con.output();
+  CHECK_MSG(out.size() >= 7 && out[out.size() - 7] == "r_quality is 2.", out.back());
+  CHECK_MSG(out[out.size() - 5] == "The picture's quality, 0 to 2.", out[out.size() - 5]);
+  CHECK_MSG(out.back() == "> 2: the most", out.back());
+  CHECK_MSG(out[out.size() - 3] == "  0: the least", out[out.size() - 3]);
   con.execute("r_quality 0");
   CHECK_MSG(con.output().back() == "r_quality 0: 3 settings changed.", con.output().back());
   CHECK(con.cvars().find("r_scale")->value == "0.5");
   con.execute("r_shade 1; r_scale 1; r_quality");
-  CHECK_MSG(con.output().back() == "r_quality is custom: nearest is 2, but for r_water.",
+  CHECK_MSG(con.output()[con.output().size() - 7] ==
+                "r_quality is custom: nearest is 2, but for r_water.",
             con.output().back());
+  CHECK_MSG(con.output().back() == "  2: the most", con.output().back());  // none marked
   con.execute("r_quality 5");
   CHECK_MSG(con.output().back() == "r_quality takes a level from 0 to 2.", con.output().back());
   con.execute("r_quality 1.5");

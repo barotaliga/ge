@@ -179,8 +179,8 @@ std::string install_line(const FoundInstall& f, int n) {
 void add_games_command(ge::console::Console& console, const std::vector<FoundInstall>& installs,
                        std::string& ask) {
   console.add_command("games",
-                      "games: the classic games found where this game was started or placed; "
-                      "games <number>: load one of them",
+                      "games: Lists the classic games found where this game was started or placed. "
+                      "With a number, loads that one.",
                       [&installs, &ask](ge::console::Console& c, const ge::console::Args& a) {
                         if (a.size() >= 2) {
                           const int n = std::atoi(a[1].c_str());
