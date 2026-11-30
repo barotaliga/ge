@@ -315,7 +315,10 @@ int push(Q2Server& s, Q2Entity& e, sh::Vec3f move, sh::Vec3f turn, bool stop_typ
     Q2Player& p = s.players[i];
     const sh::Vec3f at = unpack(p.move.origin);
     const bool rider = p.ground == row;
-    if (!rider && !overlap(at + p.mins, at + p.maxs, lo, hi)) continue;
+    // One beside it is pushed only from inside its brushes (its box holds a turned mover's sweep).
+    if (!rider &&
+        (!overlap(at + p.mins, at + p.maxs, lo, hi) || !in_mover(s, e, at, p.mins, p.maxs)))
+      continue;
     const bool fit_after = !stop_type || rider;
     sh::Vec3f to = at + move;
     if (turning)  // carried round the origin
@@ -357,7 +360,8 @@ int push(Q2Server& s, Q2Entity& e, sh::Vec3f move, sh::Vec3f turn, bool stop_typ
     const float top = hi.z - move.z;  // the mover's top before the push
     const bool rider = m.on_ground && std::abs(blo.z - top) <= 1 && blo.x < hi.x && bhi.x > lo.x &&
                        blo.y < hi.y && bhi.y > lo.y;
-    if (!rider && !overlap(blo, bhi, lo, hi)) continue;
+    if (!rider && (!overlap(blo, bhi, lo, hi) || !in_mover(s, e, b.origin, b.mins, b.maxs)))
+      continue;  // beside it, as a player is (biggun's guards by the turning gun)
     sh::Vec3f to = b.origin + move;
     if (turning) to = e.origin + to_world(to_local(b.origin - from, from_angles), e.angles);
     if ((!stop_type || rider) && fits_body(s, b, m.entity, to)) {

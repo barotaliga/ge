@@ -11,7 +11,9 @@
 // nearest place at the first time, with each one's place at every time, how far it moved, its
 // health and whether it stands on the ground, a row marked DIFFERS where the two part by more
 // than `--tolerance` units, a ground or a health differs, or one side has it and the other not; a
-// chart of each one's move in both games; and our dumps in the original's JSON shape
+// chart of each one's move in both games; the picture's score (the share of pixels within 4 and
+// within 16 levels of the original's on every channel, the mean gap) and the gap pictured; and our
+// dumps in the original's JSON shape
 // (`ours.ents.<n>.json`), so a script can read both alike. Every number is the observed outcome of
 // a run: nothing of the original is read but what its tools printed.
 //
@@ -21,6 +23,7 @@
 // ge:summary Lab: our classic game staged as the original game was, entities and picture compared
 // ge:keywords lab se-original classic-compare original vanilla reference black-box agent_ents
 // ge:keywords monster-positions side-by-side compare-original entity-dump game-time
+// ge:keywords pixel-match picture-score within4
 // ge:skill classic-compare shooter labs
 #include <algorithm>
 #include <cmath>
@@ -55,6 +58,7 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/net/qw_game.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "vfs/pak.hpp"
@@ -65,6 +69,7 @@ namespace gl = ge::lab;
 namespace cl = shooters_edge::client;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
+namespace pf = shooters_edge::profiles;
 using ge::core::num::to_fixed;
 
 constexpr double kTic = 0.013;                              // the listen server's frame, s
@@ -184,6 +189,9 @@ Sample sample_ours(const cl::Listen& l, const std::string& filter, double time) 
       if (q.classname.empty() || !keep(q.classname)) continue;
       // A monster the skill left out stays in the list with no monster behind it: not in the map.
       if (q.classname.starts_with("monster_") && of[i] == nullptr) continue;
+      // One our rules keep waiting unseen for a boss or a spawner to bring out: the original has
+      // no entity for it until then.
+      if (of[i] != nullptr && of[i]->spare && of[i]->waiting) continue;
       Ent e;
       e.num = static_cast<int>(i);
       e.classname = q.classname;
@@ -358,9 +366,15 @@ void run(gl::Lab& lab) {
     const size_t cut = folder.find_last_of('/');
     const std::string base = cut == std::string::npos ? "." : folder.substr(0, cut);
     const std::string game = cut == std::string::npos ? folder : folder.substr(cut + 1);
-    if (!cl::open_game_dir(base, game, files, error)) {
+    // Quake II's folders (baseq2, or a mission pack's laid over it) when the base holds baseq2.
+    const bool q2 = std::filesystem::is_directory(std::filesystem::path(base) / "baseq2");
+    const bool opened =
+        q2 ? cl::open_game_dir(base, game, files, error, pf::content_of(*pf::find_game("q2")))
+           : cl::open_game_dir(base, game, files, error);
+    if (!opened) {
       lab.fail("se-original: " + error,
-               "Pass --game=<base>/id1 or <base>/baseq2, the folder of the packs the original "
+               "Pass --game=<base>/id1, <base>/baseq2 or a mission pack's <base>/<folder>, the "
+               "folder of the packs the original "
                "ran on. Skill: classic-compare.");
       return;
     }
@@ -643,6 +657,46 @@ void run(gl::Lab& lab) {
             "moved on one side is the difference to explain.",
             inputs},
            side, gl::Det::measured);
+
+  // THE SCORE: how much of ours is the original's picture. A pixel is within N when every channel
+  // is within N levels of the original's; the mean is over every channel of every pixel. The
+  // difference picture shows each pixel's largest channel gap four times over, black where the
+  // two agree.
+  if (their_shot->width != mine.width || their_shot->height != mine.height) {
+    lab.note("the original's shot is " + std::to_string(their_shot->width) + "x" +
+             std::to_string(their_shot->height) + ", ours " + std::to_string(mine.width) + "x" +
+             std::to_string(mine.height) + ": no score");
+    return;
+  }
+  gl::Picture gap = gl::create_picture(mine.width, mine.height, {0, 0, 0, 255});
+  const size_t pixels = static_cast<size_t>(mine.width) * static_cast<size_t>(mine.height);
+  size_t within4 = 0, within16 = 0;
+  double total = 0;
+  for (size_t i = 0; i < pixels; ++i) {
+    int worst = 0;
+    for (size_t c = 0; c < 3; ++c) {
+      const int d = std::abs(static_cast<int>(their_shot->rgba[i * 4 + c]) -
+                             static_cast<int>(mine.rgba[i * 4 + c]));
+      worst = std::max(worst, d);
+      total += d;
+    }
+    within4 += worst <= 4 ? 1 : 0;
+    within16 += worst <= 16 ? 1 : 0;
+    const auto level = static_cast<uint8_t>(std::min(255, worst * 4));
+    for (size_t c = 0; c < 3; ++c) gap.rgba[i * 4 + c] = level;
+  }
+  const double n = static_cast<double>(pixels);
+  lab.metric("picture.within4", 100.0 * static_cast<double>(within4) / n, "%", gl::Det::measured);
+  lab.metric("picture.within16", 100.0 * static_cast<double>(within16) / n, "%", gl::Det::measured);
+  lab.metric("picture.mean_diff", total / (n * 3), "levels", gl::Det::measured);
+  lab.shot(
+      {"diff", "HOW FAR OURS IS FROM THE ORIGINAL, PIXEL BY PIXEL",
+       "Each pixel's largest channel gap between the two pictures above, four times over: "
+       "black where they agree, white where a channel is 64 or more levels apart.",
+       "Black over most of the frame; a bright wall or floor is light or texture that differs, "
+       "a bright outline a place or an angle that differs.",
+       inputs},
+      gap, gl::Det::measured);
 }
 
 const gl::LabSpec kSpec{
@@ -654,7 +708,8 @@ const gl::LabSpec kSpec{
     "Does our game, staged as the original game was (map, skill, eye, game times), show and do "
     "what the original does: the same entities in the same places, and the same picture?",
     {{"game", "",
-      "the game folder the original ran on (<base>/id1 or <base>/baseq2); empty: the fixture halls "
+      "the game folder the original ran on (<base>/id1, <base>/baseq2, or a mission pack's beside "
+      "baseq2: <base>/xatrix, <base>/rogue); empty: the fixture halls "
       "on our campaign program (the smoke)"},
      {"map", "e1m1", "with --game: the map"},
      {"skill", "1", "the skill, 0 to 3"},

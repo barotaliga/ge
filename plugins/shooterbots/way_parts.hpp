@@ -6,6 +6,7 @@
 // ge:keywords way_parts touches crosses shut_crossings link_open reach_past reach_back
 // ge:keywords locked_moved is_wall is_lift say_way name_linked_doors way_idle idle hopeful
 // ge:keywords way_forgive given-up forgiven way_car_shut way_car_back elevator-trap
+// ge:keywords way_dry_node dry-shot fish way_leave_prey pack zombie e1m3
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_companion_test.cpp tests/shooterbots_way_parts_test.cpp
 #pragma once
@@ -13,6 +14,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <span>
+#include <utility>
 #include <vector>
 
 #include "ai/path.hpp"
@@ -131,6 +134,21 @@ inline constexpr double kWayShotSpotAgain_s = 3;  // s
 inline constexpr int kWayShotSpotTries = 24;      // the nearest nodes traced, at most
 int32_t way_shot_spot(WayThrough& w, const NavGraph& g, const ge::shooterbots::BotView& s, int e,
                       const std::function<bool(int32_t)>& reach, double t);
+
+// (`complete`) A MONSTER IN THE WATER (a fish): one at `at` whose nearest node `n` is wet (`wet`)
+// is shot from the reached node (`reach`) nearest it within kWayDryShot that is dry, not swum
+// after; -1 when there is none. Any other `n` is its own.
+inline constexpr float kWayDryShot = 700;  // units
+int32_t way_dry_node(const NavGraph& g, std::span<const uint8_t> wet, int32_t n, sh::Vec3f at,
+                     const std::function<bool(int32_t)>& reach);
+
+// (`complete`) Monster `left` (an edict) left, from `preys` (each monster reached: its edict and
+// the node it is fought from): for a while (`kWayRetry_s`), and for good after kWayTries; and THE
+// PACK WITH IT: every other monster fought from the same node waits as long. Four zombies on an
+// e1m3 ledge, each shot from one spot he could not hold, were chased in turn for 250 s, each new
+// one its own clock.
+void way_leave_prey(WayThrough& w, std::span<const std::pair<int, int32_t>> preys, int left,
+                    double t);
 
 // What his way to `node` looks like from where he stands, for the plan's log: the fighter's and the
 // pilot's state, what a straight trace to the next node meets, the next links.

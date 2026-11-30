@@ -16,6 +16,12 @@ engine, a plugin's into the engine (AGENTS.md § ENGINE, PLUGIN OR GAME; the `pl
 where each piece belongs). Which road the move takes is the licence's to decide, not the size of
 the piece.
 
+**Behaviour, not code, and a lift is a roadmap row.** A port brings a game's behaviour and
+rewrites it in our structure, never its code (`docs/porting/README.md` § Behaviour, not code).
+A clever idea found in a source that is worth lifting to the engine or a genre module, and any
+lift from a GPL-3.0 game into a GPL-2.0-or-later module, is its own roadmap row (`docs/goals.md`)
+and goes through the clean room (§ 3); it is never folded into the port that found it.
+
 Read the lessons first: `make lessons ARGS=lift`. Load `plugins` beside it for any move, and
 `clean-room` for a clean-room lift.
 

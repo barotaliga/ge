@@ -1,13 +1,11 @@
 // Shooter's Edge's main menu driven by a recipe (games/shooters_edge/menu, docs/console.md §
 // Recipes): the recipe's commands exist only in a window started for recipes; `menu_press`,
-// `menu_select` and `menu_list` open, press and read the page up, classic enhance's own rows
-// (the enhancing page's PLAY) among them.
+// `menu_select` and `menu_list` open, press and read the page up.
 //
 // ge:summary Tests the main menu driven by a recipe: menu_press, menu_select, menu_bind, menu_list
-// ge:keywords test menu recipe menu_press menu_select menu_list menu_bind window-recipes enhancing
+// ge:keywords test menu recipe menu_press menu_select menu_list menu_bind window-recipes
 // ge:keywords play rebind customize-controls
 // ge:skill ui testing
-#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -67,29 +65,6 @@ TEST(a_recipe_drives_the_menu_only_in_a_window_started_for_recipes) {
   w.con.execute("menu_select nowhere");
   CHECK(!w.con.problems().empty());
 }
-
-#if SE_CLASSIC_ENHANCE  // classic enhance's settings and pages exist only when it is built in
-TEST(a_recipe_reads_and_presses_classic_enhances_own_rows) {
-  World w;
-  sm::GameMenu g;
-  g.add_cvars(w.con, true);  // -recipes
-  sm::Host host{.console = &w.con, .maps = {"start"}};
-  g.set_game((std::filesystem::temp_directory_path() / "ge_se_menu_recipe_enhance").string());
-  g.show(host, "enhanced");
-  w.con.execute("menu_select enhance");
-  g.update({}, false, host, 0.016);
-  CHECK(g.in_enhance());
-  // The enhancing page is read as rows, as any page is, and its rows are pressed by id.
-  w.con.execute("menu_list");
-  CHECK(w.con.output().back().starts_with("page enhancing \"ENHANCING\""));
-  CHECK(w.con.output().back().find(" play \"PLAY\"") != std::string::npos);
-  w.con.execute("menu_select back");
-  CHECK(w.con.problems().empty());
-  g.update({}, false, host, 0.016);
-  CHECK(!g.in_enhance());
-  CHECK(g.main().top().id == "enhanced");
-}
-#endif
 
 // CUSTOMIZE CONTROLS rebound by a recipe: `menu_select` presses a row, which waits for a key, and
 // `menu_bind` gives it one the next frame, as a key pressed in the window would; escape leaves
