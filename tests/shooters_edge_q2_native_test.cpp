@@ -152,3 +152,54 @@ TEST(a_sealed_q2_node_takes_our_client_with_a_token_for_it) {
 }
 
 // sv_iplimit (3 by default here): a fourth client from one host is refused, another host's taken.
+
+// Our client of another native version asks with its number: a hybrid server offers it no node and
+// prints that it joins the classic way, a native-only one refuses its connect with which side is
+// behind; the server's own version is still offered the node.
+TEST(a_q2_native_ask_of_another_version_is_told_which_side_is_behind) {
+  for (const char* mode : {"hybrid", "native"}) {
+    cn::Q2NetConfig cfg;
+    std::string error;
+    CHECK_MSG(cn::protocol_mode(mode, cfg.native, cfg.native_only, error), error);
+    auto r = rig(cfg);
+    gn::Transport raw;
+    const gn::Address server = gn::sim_address(0, cn::kPortQ2);
+    gn::open_sim_transport(raw, r->net, gn::sim_address(5, 27950));
+    const auto ask = [&](const std::string& text) {
+      const std::string d = "\xff\xff\xff\xff" + text;
+      gn::transport_send(raw, server, reinterpret_cast<const uint8_t*>(d.data()), d.size(), r->now);
+      run(*r, 20);
+      std::vector<std::string> out;
+      uint8_t buf[2048];
+      gn::Address from;
+      int n;
+      while ((n = gn::transport_receive(raw, buf, sizeof buf, from, r->now)) >= 4)
+        out.emplace_back(reinterpret_cast<const char*>(buf) + 4, static_cast<size_t>(n) - 4);
+      return out;
+    };
+    const auto has = [](const std::vector<std::string>& v, const std::string& what) {
+      return std::any_of(v.begin(), v.end(),
+                         [&](const std::string& s) { return s.find(what) != std::string::npos; });
+    };
+    std::vector<std::string> a =
+        ask("getchallenge native " + std::to_string(cn::kNativeVersion) + "\n");
+    CHECK_MSG(has(a, " native"),
+              std::string(mode) + ": the server's own version is offered the node");
+    a = ask("getchallenge native " + std::to_string(cn::kNativeVersion + 1) + "\n");
+    std::string challenge;
+    for (const std::string& s : a)
+      if (s.rfind("challenge ", 0) == 0) challenge = s.substr(10, s.find_first_of(" \n", 10) - 10);
+    CHECK_MSG(!challenge.empty(), mode);
+    CHECK_MSG(!has(a, " native"), std::string(mode) + ": another version is offered no node");
+    const bool only = std::string(mode) == "native";
+    CHECK(has(a, "older Shooter's Edge than yours, so you join it the classic way") != only);
+    a = ask("connect 34 100 " + challenge + " \"\\name\\x\"\n");
+    if (only)
+      CHECK_MSG(has(a,
+                    "This server runs an older Shooter's Edge than yours and takes only its own "
+                    "protocol. It can be joined again once it is updated."),
+                a.empty() ? std::string("no answer") : a.back());
+    else
+      CHECK_MSG(has(a, "client_connect"), a.empty() ? std::string("no answer") : a.back());
+  }
+}

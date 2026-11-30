@@ -1347,7 +1347,9 @@ void tick_body(QwClientEnd& c, int64_t now_us) {
       if (c.last_ask < 0 || c.now - c.last_ask >= kRetry) {
         c.last_ask = c.now;
         // Asking for the native link too: a server without it reads the plain ask.
-        send_oob_text(c, c.cfg.native && !c.tunnel ? "getchallenge native\n" : "getchallenge\n");
+        send_oob_text(c, c.cfg.native && !c.tunnel
+                             ? "getchallenge native " + std::to_string(kNativeVersion) + "\n"
+                             : std::string("getchallenge\n"));
       }
       return;
     case ClientStage::connect:

@@ -13,12 +13,14 @@
 // a hybrid server. A server with no accounts runs its node unsealed.
 //
 // THE VERSION. The native protocol is ours to change as we please, with no promise to older
-// clients yet: raise kNativeVersion with every change to what the link carries. A client of
-// another version fails the node's handshake, so it joins the classic way where the server is
-// hybrid and is refused with what to do where it speaks only its own.
+// clients yet: raise kNativeVersion with every change to what the link carries. Our client asks
+// with its version; a server of another one offers it no node, so it joins the classic way where
+// the server is hybrid (told which side is behind) and is refused with what to do where it speaks
+// only its own (the node's handshake still refuses a client that skips the ask).
 //
 // ge:summary The native protocol's link for every game: its version, the node's config, the refusal
 // ge:keywords native-protocol tunnel sv_protocol hybrid native-version native_config protocol-mode
+// ge:keywords version-mismatch native_version_note native_version_refusal
 // ge:skill net shooter
 // ge:test tests/shooters_edge_remote_test.cpp
 #pragma once
@@ -104,6 +106,63 @@ inline std::string reach_refusal(ge::net::ReachWhy why) {
       break;
   }
   return "could not get through to the match's router";
+}
+
+// THE VERSION ASKED. Our client asks for the link with its version (`getchallenge native <n>`);
+// a server of another version offers no node, so the client joins the classic way where the
+// server is hybrid (told so by `native_version_note`) and is refused with which side is behind
+// (`native_version_refusal`) where it speaks only its own. An ask with no number is taken as the
+// server's own version (the node's handshake still refuses another).
+inline uint32_t native_asked_version(const std::string& word) {
+  return word.empty() ? kNativeVersion
+                      : static_cast<uint32_t>(std::strtoul(word.c_str(), nullptr, 10));
+}
+inline std::string native_version_note(uint32_t theirs) {
+  return theirs < kNativeVersion
+             ? "This server runs a newer Shooter's Edge than yours, so you join it the classic "
+               "way. Update Shooter's Edge to play it on its own protocol."
+             : "This server runs an older Shooter's Edge than yours, so you join it the classic "
+               "way until it is updated.";
+}
+inline std::string native_version_refusal(uint32_t theirs) {
+  return theirs < kNativeVersion
+             ? "This server runs a newer Shooter's Edge than yours and takes only its own "
+               "protocol. Update Shooter's Edge to join it."
+             : "This server runs an older Shooter's Edge than yours and takes only its own "
+               "protocol. It can be joined again once it is updated.";
+}
+// The last few clients whose asks named another version than the server's, by address, so the
+// connect that follows the challenge is refused in the right words (`native_ask_keep` with 0: the
+// address asked with the server's own since, and is forgotten).
+struct NativeAsks {
+  struct Ask {
+    ge::net::Address from;
+    uint32_t version = 0;
+  };
+  Ask asks[32];
+  size_t next = 0;
+};
+inline void native_ask_keep(NativeAsks& a, const ge::net::Address& from, uint32_t version) {
+  for (NativeAsks::Ask& k : a.asks)
+    if (k.from == from) {
+      k.version = version;
+      return;
+    }
+  if (version == 0) return;  // the server's own version, and nothing kept to forget
+  a.asks[a.next] = {from, version};
+  a.next = (a.next + 1) % (sizeof a.asks / sizeof a.asks[0]);
+}
+// The other version `from` asked with (0: none, or its own).
+inline uint32_t native_ask_other(const NativeAsks& a, const ge::net::Address& from) {
+  for (const NativeAsks::Ask& k : a.asks)
+    if (k.version != 0 && k.from == from) return k.version;
+  return 0;
+}
+// What a native-only server tells a client that connected the classic way: which side is behind
+// when it asked with another version, else the general refusal.
+inline std::string native_refusal(const NativeAsks& a, const ge::net::Address& from) {
+  const uint32_t theirs = native_ask_other(a, from);
+  return theirs != 0 ? native_version_refusal(theirs) : std::string(kNativeRefusal);
 }
 
 // The server's node on `socket`, opened once it can be: at once with no accounts (`join` null,

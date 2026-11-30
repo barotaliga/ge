@@ -904,8 +904,9 @@ void tick_body(Q2ClientEnd& c, int64_t now_us) {
       }
       if (c.last_ask < 0 || c.now - c.last_ask >= kRetry) {
         c.last_ask = c.now;
-        send_oob(c, c.cfg.native && c.cfg.via.empty() && !c.tunnel ? "getchallenge native\n"
-                                                                   : "getchallenge\n");
+        send_oob(c, c.cfg.native && c.cfg.via.empty() && !c.tunnel
+                        ? "getchallenge native " + std::to_string(kNativeVersion) + "\n"
+                        : std::string("getchallenge\n"));
       }
       break;
     case ClientStage::connect:
