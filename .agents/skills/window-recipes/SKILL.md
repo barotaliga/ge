@@ -64,6 +64,10 @@ Arguments are cvars set before the recipe (`+set recipe_server host:port`), read
   -s "-screen 0 1280x800x24" scripts/run.sh <recipe> --preset=debug ...` (SDL's `offscreen` video
   driver gives the GPU no surface). Read the page from `menu_list`'s text: a `screenshot` is
   written some frames later, so it may show a later state than the line before it.
+- **The debug window enhances slowly.** The shareware pack took about an hour in the container
+  (lightmaps about 7 minutes a map), and a map about 3 minutes to load from the cache: sleep 300
+  after `map` before the picture, or the console still covers it. PLAY is dimmed until the run
+  that ENHANCE starts has checked every stage: sleep 40 after `menu_select enhance`.
 - **A stock server is the owner's.** With no match mod a player has no word that changes a rule:
   the page turns the owner's rows only with `rcon_password` set, over the remote console. A stock
   QuakeWorld server may take only the hashed password (the window's `cl_crypt_rcon`, on by
@@ -76,3 +80,4 @@ Arguments are cvars set before the recipe (`+set recipe_server host:port`), read
 | `recipes/server-settings.cfg` | OPTIONS ▸ SERVER SETTINGS on a joined server, read and pictured, nothing changed |
 | `recipes/server-settings-change.cfg` | The same, the second row stepped once and the page read back (own servers only) |
 | `recipes/server-settings-owner.cfg` | A stock server with no match mod: the owner's rows dimmed, then turned with `recipe_password` over the remote console and read back (own servers only) |
+| `recipes/enhance-and-play.cfg` | A loaded install's enhancing read off CLASSIC ENHANCED ▸ ENHANCE (`menu_list` reads classic enhance's own rows), PLAY pressed when READY, `recipe_map` started from the cache; rerun until READY (the run resumes from its journal) |

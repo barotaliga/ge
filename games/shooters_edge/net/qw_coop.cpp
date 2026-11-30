@@ -51,6 +51,7 @@ void* open(sv::Campaign& c, gn::Transport& t, const std::string& hostname, uint3
   cfg.hostname = hostname;
   cfg.seed = seed;
   cfg.most_players = most;
+  cfg.native = true;  // sv_protocol hybrid: ours through the node, a classic client plainly
   if (!qw_start(d->s, c.server, t, cfg, error)) return nullptr;
   d->s.local_tap = tap;
   d->s.local_ctx = ctx;

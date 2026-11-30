@@ -527,7 +527,9 @@ fn teleport(world: vec3f, n: vec3f, eye_dir: vec3f, t: f32) -> vec3f {
 }
 
 // The dynamic lights on the lightmaps' light (the classic's and v2's lightmaps): each falls off
-// in a straight line from its middle to nothing at its radius, whichever way the face faces.
+// in a straight line from its middle to nothing at its radius, whichever way the face faces. One
+// with a cube (`info.x` its first layer, `info.y` the cube's far: a moving caster over the
+// lightmaps, bsp_draw.cpp's dynamic_cubes) lights only what its walls let it see.
 fn dynamic_light(p: vec3f) -> vec3f {
   var e = vec3f();
   let count = u32(bsp.info.z);
@@ -542,6 +544,10 @@ fn dynamic_light(p: vec3f) -> vec3f {
       f = select(0.0, f, l.pos.w - d >= 1.6);
     } else if (bsp.paint.w > 0.5) {  // 1: nothing kDlightSoftM short of it
       f = max(1.0 - d / max(l.pos.w - 1.28, 1e-3), 0.0);
+    }
+    if (l.info.x >= 0.0 && f > 0.0) {
+      let q = p - l.pos.xyz;
+      f *= world_lit(q / max(d, 1e-4), d / max(l.info.y, 1e-3) - 0.004, i32(l.info.x));
     }
     e += l.colour.rgb * f;
   }

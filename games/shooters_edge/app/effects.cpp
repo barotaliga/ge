@@ -760,6 +760,7 @@ bool explosion_light(const double p[3], double age, Light* out) {
   if (age < 0 || age >= kExplosionLight) return false;
   *out = classic_light(p, 350 - 300 * age);  // 350 units, shrinking 300 a second
   out->group = kLightExplosion;
+  out->casts = true;  // a blast round a corner lights only what it sees (the high shadow stop)
   return true;
 }
 

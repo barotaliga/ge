@@ -498,6 +498,9 @@ struct BspDraw {
   std::vector<DynamicLight> dynamic;  // this frame's (set_dynamic_lights)
   std::vector<uint8_t> areas;  // the areas shown, one bit each (set_areas); empty: every area
   std::vector<PointLight> dynamic_points;  // the same as v2's point lights
+  // Over the lightmaps: each dynamic light's cube (its first layer, -1 none) and the cube's far,
+  // m, so the lightmaps' own path shadows it (bsp.wgsl's dynamic_light).
+  std::vector<std::array<float, 2>> dynamic_cubes;
   uint64_t culled_frames = 0;  // frames culled since the targets were made (0: no pyramid yet)
   // The scene's lava lights and teleporters' lights (made once).
   std::vector<PointLight> lava, slime, portals;
