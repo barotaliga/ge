@@ -172,8 +172,9 @@ struct PassStat {
 struct FrameStats {
   std::array<PassStat, kMaxPasses> passes{};
   int count = 0;
-  double cpu_ms = 0;      // every prepare and encode of the frame, wall clock
-  double prepare_ms = 0;  // from begin_frame to the first pass's open: the frame's decisions
+  double cpu_ms = 0;          // every prepare and encode of the frame, wall clock
+  double prepare_ms = 0;      // from begin_frame to the first pass's open: the frame's decisions
+  uint64_t gpu_begin_ns = 0;  // the GPU's clock as the first pass began (gpu/clock.hpp); 0 unread
   uint32_t draws() const;
   uint32_t dispatches() const;
   // The frame's time on the GPU: from its first pass's start to the end of the last pass that
@@ -191,6 +192,9 @@ struct FrameRecorder {
   bool timed = false;
   int64_t mark_ns = 0;    // when the last pass opened (begin_frame's time before the first)
   int64_t submit_ns = 0;  // the steady clock at after_submit: the frame's work handed to the GPU
+  // The steady clock at end_frame: the commands recorded, before the finish and the submit. A
+  // GPU may start the frame inside the submit's call, so its lane starts no earlier than this.
+  int64_t encoded_ns = 0;
 
   // Room for `passes` passes a frame.
   void init(gpu::Device& device, std::string_view label, int passes);

@@ -308,6 +308,7 @@ void FrameRecorder::begin_frame(gpu::Device& device) {
     stats.passes[static_cast<size_t>(i)].gpu_ms = timer.ms(static_cast<uint32_t>(i));
     stats.passes[static_cast<size_t>(i)].gpu_start_ms = timer.start_ms(static_cast<uint32_t>(i));
   }
+  stats.gpu_begin_ns = timer.begin_ns();
   stats.count = 0;
   mark_ns = steady_ns();
 }
@@ -395,6 +396,7 @@ wgpu::RenderPassEncoder FrameRecorder::render_part(wgpu::CommandEncoder& encoder
 void FrameRecorder::end_frame(wgpu::CommandEncoder& encoder) {
   close_cpu(stats, mark_ns);
   if (timed) timer.resolve(encoder);
+  encoded_ns = steady_ns();
 }
 
 void FrameRecorder::after_submit(gpu::Device& device) {
@@ -409,6 +411,7 @@ void FrameRecorder::wait(gpu::Device& device) {
     stats.passes[static_cast<size_t>(i)].gpu_ms = timer.ms(static_cast<uint32_t>(i));
     stats.passes[static_cast<size_t>(i)].gpu_start_ms = timer.start_ms(static_cast<uint32_t>(i));
   }
+  stats.gpu_begin_ns = timer.begin_ns();
 }
 
 wgpu::BindGroupLayout make_layout(gpu::Device& device, std::string_view label,
