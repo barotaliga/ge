@@ -9,6 +9,8 @@
 // - **Its recordings** (demo.hpp's open_demo and next_frame): a container of its own unwrapped to
 //   the one view the reader plays, a recording of its format begun, its next frame, and the
 //   player a multiview recording follows, and what its entities fly as by their effect bits.
+// - **The listen server** (listen.cpp): its own events, its blasts' and hits' look, its world's
+//   effects once a rules frame, its companions.
 //
 // Rows grow as the shared client's questions move onto the table (docs/goals/M60.md, slice (b)).
 //
@@ -24,11 +26,20 @@
 #include <string_view>
 #include <vector>
 
+#include "shooter/vec.hpp"
+
+namespace shooters_edge::server {
+struct NetEvent;
+struct RulesCommon;
+}  // namespace shooters_edge::server
+
 namespace shooters_edge::client {
 
 struct Ejection;
 struct Demo;
 struct Missile;
+struct Listen;
+struct Effect;
 enum class DemoRead : uint8_t;
 
 struct ClientModule {
@@ -46,6 +57,24 @@ struct ClientModule {
   bool (*demo_follow)(Demo& d, int slot, std::string& error) = nullptr;
   // What an entity of a recording it began flies as, by its effect bits; false: no missile.
   bool (*effects_missile)(int effects, Missile& m) = nullptr;
+  // A game library's entity's mark by its effect bits (its trail's mark, its spinning lights);
+  // false: none.
+  bool (*effects_mark)(int effects, Missile& m) = nullptr;
+  // THE LISTEN SERVER'S EVENTS (listen.cpp's take_named): an event of its own (a gun's flash,
+  // a burst, specks) taken whole into the listen's effects and sounds, or `e` marked (a flash's
+  // cases) and left to the shared look (false). Asked of every module.
+  bool (*listen_named)(Listen& l, const server::NetEvent& ev, Effect& e) = nullptr;
+  // For the module whose look the hits take (listen_look): a blast's kind byte by its event's
+  // name (empty: our rules' plain blast) on the explosion the shared code pushed, and its specks
+  // on a classic hit.
+  void (*listen_blast)(Listen& l, std::string_view name, const ge::shooter::Vec3f& at) = nullptr;
+  void (*listen_puff)(const server::NetEvent& ev, Effect& hit) = nullptr;
+  // A point effect of its own by its kind byte (its code on `e`, its sound); false: not its own.
+  bool (*listen_point)(Listen& l, const server::NetEvent& ev, Effect& e) = nullptr;
+  // Once a rules frame of its game: what its world throws (an item's glow, a pad's specks).
+  void (*listen_frame_fx)(Listen& l, const server::RulesCommon& s) = nullptr;
+  // Its rules seat companions of their own (`addbot` in a single-player or coop game).
+  bool party = false;
 };
 
 // The rows SE_GAMES built (written at configure time from client_modules.cpp.in).

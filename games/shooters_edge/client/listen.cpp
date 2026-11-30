@@ -7,8 +7,6 @@
 #include "shooters_edge/client/listen.hpp"
 #include "prof/zones.hpp"
 #include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/q2/client/q2_look.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -29,17 +27,12 @@
 #include "progs/vm.hpp"
 #include "server/net_restart.hpp"
 #include "shooter/client.hpp"
-#include "shooters_edge/q2/client/q2_flash_fx.hpp"
-#include "shooters_edge/q2/client/q2_model_fx.hpp"
-#include "shooters_edge/q2/client/q2_temp_fx.hpp"
-#include "shooters_edge/q2/server/q2_fight.hpp"
-#include "shooters_edge/q2/server/q2_native.hpp"
-#include "shooters_edge/q2/server/q2_save.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/campaign_save.hpp"
 #include "shooters_edge/server/commands.hpp"
+#include "shooters_edge/server/game_module.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/q1_save.hpp"
 
@@ -157,74 +150,15 @@ void take_named(Listen& l, const sv::NetEvent& ev, bool quake_look = false) {
     take_named(l, quake, true);
     return;
   }
-  // Quake II's look for its hits and blasts: its game, or its weapons fired whole by ours.
-  const bool q2_look = !quake_look && (listen_is_q2(l) || listen_q2_arms(l));
-  // Quake II's gun flashes (q2_flash_fx.hpp): a player's shot is its sounds and the flash at his
-  // gun (his own: the sounds alone); a monster's flash line plays its gun's sound beside the look.
-  const bool player_flash = ev.text == "q2_flash";
-  const bool monster_flash = ev.kind == sv::EventKind::trail_effect && ev.values[3] > 0 &&
-                             ev.text.starts_with("te_monster_flash.");
-  if ((player_flash || monster_flash) && l.sounds.size() < kMostListenSounds) {
-    const int value = static_cast<int>(player_flash ? ev.values[0] : ev.values[3]);
-    const bool own = player_flash && ev.ent == 1;
-    std::vector<DemoEffect> drawn;
-    const auto pick = static_cast<uint32_t>(ev.ent * 7919 + static_cast<int>(ev.time * 10) * 31);
-    q2_flash_fx(value, monster_flash, ev.ent, ev.origin, own ? l.view : sh::Vec3f{}, own, pick,
-                l.sounds, drawn);
-    if (player_flash) {
-      for (const DemoEffect& d : drawn) {
-        Effect e;
-        e.kind = EffectKind::named_trail;
-        e.code = -1;
-        e.name = d.name;
-        e.entity = d.entity;
-        e.at = d.at;
-        e.end = d.end;
-        e.flash = d.flash;
-        l.effects.push_back(std::move(e));
-      }
-      return;
-    }
-  }
+  // A game module's own events (its flashes, bursts and specks: client_module.hpp), taken whole
+  // by it; and the module whose look the hits and blasts take (its game, or its weapons fired
+  // whole by ours).
   Effect e;
   e.code = -1;
   e.name = ev.text;
-  if (monster_flash) {  // its gun's spent cases (shells.hpp)
-    e.flash = static_cast<int>(ev.values[3]);
-    e.flash_monster = true;
-  }
-  // The sound the Quake II client plays itself for one of the packs' temporary entities (the
-  // server sends none for them: q2_temp_fx.hpp), heard where it happened.
-  const auto pack_sound = [&](int code, const sh::Vec3f& at, int entity = -1, int channel = 0) {
-    const Q2TempSound ts = q2_temp_sound(code, 0);
-    if (ts.name == nullptr || !listen_is_q2(l) || l.sounds.size() >= kMostListenSounds) return;
-    DemoSound o;
-    o.entity = entity;
-    o.channel = channel;
-    o.name = ts.name;
-    o.attenuation = ts.attenuation;
-    o.origin = at;
-    l.sounds.push_back(o);
-  };
-  if (ev.kind == sv::EventKind::trail_effect && ev.text == "te_lightning") {
-    // A tesla's bolt: from the tesla (`level`) to what it strikes (`ent`), one bolt a pair, its
-    // crackle on the tesla's weapon channel each time it is sent.
-    e.kind = EffectKind::named_trail;
-    e.entity = ev.level;
-    e.colour = ev.ent;
-    e.at = ev.origin;
-    e.end = {ev.values[0], ev.values[1], ev.values[2]};
-    l.effects.push_back(std::move(e));
-    if (listen_is_q2(l) && l.sounds.size() < kMostListenSounds) {
-      DemoSound o;
-      o.entity = ev.level;
-      o.channel = 1;
-      o.name = "weapons/tesla.wav";
-      o.origin = ev.origin;
-      l.sounds.push_back(o);
-    }
-    return;
-  }
+  for (const ClientModule* m : client_modules())
+    if (m->listen_named != nullptr && m->listen_named(l, ev, e)) return;
+  const ClientModule* look = quake_look ? nullptr : listen_look(l);
   if (ev.kind == sv::EventKind::trail_effect) {
     e.kind = EffectKind::named_trail;
     e.entity = ev.ent;
@@ -239,35 +173,6 @@ void take_named(Listen& l, const sv::NetEvent& ev, bool quake_look = false) {
   // Quake II's names for effects Quake has: its sparks off a wall are a gunshot's hit,
   // its blasts an explosion; the BFG's burst is an explosion and its own green burst too.
   const std::string_view name = ev.text;
-  if ((name == "te_teleport" || name == "te_boss_teleport") && listen_is_q2(l)) {  // its own burst
-    e.kind = EffectKind::named;
-    e.name = name == "te_boss_teleport" ? "sq_boss_teleport" : "sq_teleport";
-    e.at = e.end = ev.origin;
-    l.effects.push_back(std::move(e));
-    return;
-  }
-  // Quake II's own specks: a laser's sparks in its colour; a splash in its kind's (none, sparks,
-  // blue water, brown mud, green slime, lava, blood).
-  if (listen_is_q2(l) && (name == "te_laser_sparks" || name.starts_with("te_splash") ||
-                          name == "te_welding_sparks" || name == "te_tunnel_sparks")) {
-    constexpr std::pair<std::string_view, int> kSplash[] = {
-        {"te_splash", 0x00},      {"te_splash_sparks", 0xe0}, {"te_splash_water", 0xb0},
-        {"te_splash_mud", 0x50},  {"te_splash_slime", 0xd0},  {"te_splash_lava", 0xe0},
-        {"te_splash_blood", 0xe8}};
-    e.kind = EffectKind::named;
-    e.name = name == "te_laser_sparks"     ? "sq_laser_sparks"
-             : name == "te_welding_sparks" ? "sq_welding"
-             : name == "te_tunnel_sparks"  ? "sq_tunnel_sparks"
-                                           : "sq_splash";
-    e.at = e.end = ev.origin;
-    e.way = {ev.values[0], ev.values[1], ev.values[2]};
-    e.count = n >= 1 ? count : 8;  // none asked: the wire's 8
-    e.colour = ev.level;
-    for (const auto& [splash, c] : kSplash)
-      if (name == splash) e.colour = c;
-    l.effects.push_back(std::move(e));
-    return;
-  }
   const bool blast = name == "te_bfg_bigexplosion" || name == "te_bfg_explosion" ||
                      name == "te_rocket_explosion" || name == "te_grenade_explosion" ||
                      name == "te_explosion1" || name == "te_explosion2" ||
@@ -276,11 +181,7 @@ void take_named(Listen& l, const sv::NetEvent& ev, bool quake_look = false) {
                      name == "te_explosion1_big" || name == "te_explosion1_np";
   if (blast) {
     l.explosions.push_back(ev.origin);
-    if (const int code = q2_blast_code(name); code > 0 && q2_look) {
-      l.explosion_codes.resize(l.explosions.size());  // its ball, light and specks
-      l.explosion_codes.back() = static_cast<uint8_t>(code);
-      if (code >= 35) pack_sound(code, ev.origin);  // Ground Zero's: the client's own sound
-    }
+    if (look != nullptr) look->listen_blast(l, name, ev.origin);  // its ball, light and specks
   }
   if (blast && name != "te_bfg_bigexplosion") return;
   const bool sparks = name == "te_sparks" || name == "te_bullet_sparks" ||
@@ -292,10 +193,7 @@ void take_named(Listen& l, const sv::NetEvent& ev, bool quake_look = false) {
                                            kind)) {
     if (kind == kExplosion || kind == 4) {
       l.explosions.push_back(ev.origin);
-      if (q2_look) {  // our rules' plain blast in Quake II: a rocket's
-        l.explosion_codes.resize(l.explosions.size());
-        l.explosion_codes.back() = 7;
-      }
+      if (look != nullptr) look->listen_blast(l, {}, ev.origin);  // our rules' plain blast
       return;
     }
     std::vector<uint8_t> b = {kTempEntity, kind};
@@ -303,12 +201,7 @@ void take_named(Listen& l, const sv::NetEvent& ev, bool quake_look = false) {
     for (float c : {ev.origin.x, ev.origin.y, ev.origin.z})
       sv::encode(b, sv::WriteKind::coord, c, "");
     if (Effect classic; arena_effect(b, classic)) {
-      if (const Q2Puff* puff = q2_look ? q2_puff(name) : nullptr) {  // Quake II's specks
-        classic.q2_specks = puff->count;
-        classic.colour = puff->colour;
-        classic.code = puff->code;  // its smoke and flash (q2_model_fx.hpp) by the kind byte
-        classic.way = {ev.values[0], ev.values[1], ev.values[2]};
-      }
+      if (look != nullptr) look->listen_puff(ev, classic);  // the module's own specks
       l.effects.push_back(classic);
     }
     return;
@@ -317,10 +210,8 @@ void take_named(Listen& l, const sv::NetEvent& ev, bool quake_look = false) {
   e.at = e.end = ev.origin;
   e.way = {ev.values[0], ev.values[1], ev.values[2]};
   e.count = std::min(count, 64);
-  if (const int code = q2_pack_te_code(name); code > 0) {  // Ground Zero's, by its kind byte
-    e.code = code;
-    pack_sound(code, ev.origin);
-  }
+  for (const ClientModule* m : client_modules())  // a module's own point effect, by its kind byte
+    if (m->listen_point != nullptr && m->listen_point(l, ev, e)) break;
   l.effects.push_back(std::move(e));
 }
 
@@ -417,25 +308,9 @@ void take_events(Listen& l, const sv::RulesCommon& s, bool prints = true) {
   }
   if (const sv::ClientBlow& b = s.clients[0].blow; b.hit)
     l.blows.push_back({b.armor, b.blood, b.from});
-  // Quake II's world, once a rules frame: an item back throws its glow, a teleporter's pad its
-  // rising specks (Quake II's own arrivals, effects.hpp), as a joined client draws them.
-  const sv::Q2Server* sq = l.rules != nullptr ? sv::q2_of(*l.rules) : nullptr;
-  if (sq == nullptr || sq->frame_number == l.q2_fx_frame) return;
-  l.q2_fx_frame = sq->frame_number;
-  for (int n = 1; n < s.world.entity_count && size_t(n) < s.world.entities.size(); n++) {
-    const sh::WorldEntity& w = s.world.entities[size_t(n)];
-    if (w.free) continue;
-    const char* name = w.event == 1                                 ? "sq_item_back"
-                       : (w.effects & sv::kSqTeleporterEffect) != 0 ? "sq_fountain"
-                                                                    : nullptr;
-    if (name == nullptr) continue;
-    Effect e;
-    e.code = -1;
-    e.kind = EffectKind::named;
-    e.name = name;
-    e.at = e.end = w.origin;
-    l.effects.push_back(std::move(e));
-  }
+  // A game module's world, once a rules frame (its items' glow, its pads' specks).
+  if (const ClientModule* m = listen_module(l); m != nullptr && m->listen_frame_fx != nullptr)
+    m->listen_frame_fx(l, s);
 }
 
 // A voice the match relayed to the player (ListenHost::heard), kept for the window to play.
@@ -1052,14 +927,14 @@ bool listen_save(const Listen& l, std::vector<uint8_t>& out, std::string& error,
   return sv::campaign_save(*l.campaign_host, out, error, saved_unix);
 }
 
-bool listen_load_q2(Listen& l, const ListenOptions& opt, std::span<const uint8_t> bytes,
-                    std::string_view name, std::string& error) {
-  std::string map_name = sv::q2_save_map(bytes, name, error);
-  if (map_name.empty()) {  // a save of a mod's game library's game
-    std::string why;
-    map_name = sv::native_q2_save_map(bytes, name, why);
-    if (map_name.empty()) return false;
-    error.clear();
+bool listen_load_rules_save(Listen& l, const sv::GameModule& game, const ListenOptions& opt,
+                            std::span<const uint8_t> bytes, std::string_view name,
+                            std::string& error) {
+  const std::string map_name =
+      game.save_map != nullptr ? game.save_map(bytes, name, error) : std::string();
+  if (map_name.empty()) {
+    if (error.empty()) error = std::string(game.name) + "'s rules keep no saves of their own";
+    return false;
   }
   if (opt.files == nullptr) {
     error = "the game is built wrong: it has no files to read maps/" + map_name + ".bsp from";
@@ -1067,7 +942,8 @@ bool listen_load_q2(Listen& l, const ListenOptions& opt, std::span<const uint8_t
   }
   std::unique_ptr<LoadedMap> map = load_named_map(*opt.files, map_name, error);
   if (!map) return false;
-  if (l.match && l.host && listen_is_q2(l)) {  // onto Quake II's game playing
+  if (l.match && l.host && listen_module(l) != nullptr &&
+      std::string_view(listen_module(l)->id) == game.id) {  // onto its game playing
     l.host->load.assign(bytes.begin(), bytes.end());
     l.host->load_name = name;
     const bool ok = listen_change(l, std::move(map), error);
@@ -1412,7 +1288,7 @@ bool listen_lobby(Listen& l, std::string_view line) {
   }
   // Quake II's own single-player or coop game: its companions (q2/client/q2_party.hpp), which
   // the game seats on its rules.
-  if (bot_word && !l.room && l.rules != nullptr && sv::q2_of(*l.rules) != nullptr &&
+  if (bot_word && !l.room && listen_module(l) != nullptr && listen_module(l)->party &&
       l.host != nullptr && l.host->words != nullptr && l.host->game != nullptr) {
     l.host->ctx = &l;
     const bool taken = l.host->words(l.host->game, std::string(line));
@@ -1446,7 +1322,21 @@ bool listen_lobby(Listen& l, std::string_view line) {
   return taken;
 }
 
-bool listen_is_q2(const Listen& l) { return l.rules != nullptr && sv::q2_of(*l.rules) != nullptr; }
+bool listen_is_q2(const Listen& l) {
+  const ClientModule* m = listen_module(l);
+  return m != nullptr && std::string_view(m->id) == "q2";
+}
+
+const ClientModule* listen_module(const Listen& l) {
+  const sv::RunnerCalls* c = runner_calls(l);
+  return c != nullptr ? client_module(c->form) : nullptr;
+}
+
+const ClientModule* listen_look(const Listen& l) {
+  if (const ClientModule* m = listen_module(l); m != nullptr && m->listen_blast != nullptr)
+    return m;
+  return listen_q2_arms(l) ? client_module("q2") : nullptr;  // its weapons fired whole by ours
+}
 
 const pg::Progs* campaign_program(const ListenOptions& o) {
   return remix_campaign(o.remix, o.pack_campaign, o.own_campaign);
@@ -1571,8 +1461,8 @@ int listen_advance(Listen& l, double wall_s, const sh::MoveCmd& cmd) {
     listen_frame(l, c);
     c.impulse = 0;
     n++;
-    if (sv::Q2Server* sq = l.rules != nullptr ? sv::q2_of(*l.rules) : nullptr)
-      l.cinematic = std::exchange(sq->cinematic, {});  // the world waits while it plays
+    if (const sv::RunnerCalls* rc = runner_calls(l); rc != nullptr && rc->take_cinematic != nullptr)
+      l.cinematic = rc->take_cinematic(l.rules->rules);  // the world waits while it plays
   }
   if (l.owed > tic) l.owed = 0;  // a stall: the time is dropped, never paid down
   return n;
@@ -1595,11 +1485,8 @@ PlayerState player_state(const Listen& l) {
     p.kick = {n.kick[0], n.kick[1], n.kick[2]};
     p.fov = n.fov;
   }
-  if (const sv::Q2Server* sq = l.rules != nullptr ? sv::q2_of(*l.rules) : nullptr) {
-    p.rules_frame = sq->frame_number;
-    p.rules_age = sq->host_time - sq->level_time;
-    p.pushed = sq->players[0].pushed;
-  }
+  if (const sv::RunnerCalls* rc = runner_calls(l); rc != nullptr && rc->clock != nullptr)
+    rc->clock(l.rules->rules, 0, p.rules_frame, p.rules_age, p.pushed);
   const sv::QcServer* q = program(l);
   if (q == nullptr) return p;
   const pg::Vm& vm = q->q.vm;
@@ -1626,11 +1513,14 @@ bool aim_turn_points(const Listen& l, int target, sh::Vec3f& eye, sh::Vec3f& mid
 
 void listen_area_bits(const Listen& l, std::vector<uint8_t>& out) {
   out.clear();
-  const sv::Q2Server* sq = l.rules != nullptr ? sv::q2_of(*l.rules) : nullptr;
-  if (sq == nullptr || l.server == nullptr || l.server->world.entities.size() < 2) return;
+  const sv::RunnerCalls* rc = runner_calls(l);
+  if (rc == nullptr || rc->area_bits == nullptr || l.server == nullptr ||
+      l.server->world.entities.size() < 2)
+    return;
   const sv::RulesWorld& w = l.server->world;
   const float view_z = w.clients[0].numbers.view_z;
-  sv::map_area_bits(*sq, w.entities[1].origin + sh::Vec3f{0, 0, view_z != 0 ? view_z : 22}, out);
+  rc->area_bits(l.rules->rules, w.entities[1].origin + sh::Vec3f{0, 0, view_z != 0 ? view_z : 22},
+                out);
 }
 
 void missiles_of(const Listen& l, std::vector<Missile>& out) {
@@ -1643,15 +1533,11 @@ void missiles_of(const Listen& l, std::vector<Missile>& out) {
     const sv::WorldEntity& r = rows[e];
     if (r.free) continue;
     Missile o;
-    if (r.shot == sv::WorldShot::none) {  // Quake II's marks by their bits (a game library's)
-      if (!listen_is_q2(l)) continue;
-      const Q2Look look = q2_look(static_cast<uint32_t>(r.effects), 0);
-      const Q2Look::Missile k = look.missile;
-      if (k < Q2Look::Missile::flag1 && !look.spinning) continue;
+    if (r.shot == sv::WorldShot::none) {  // a module's marks by their bits (a game library's)
+      const ClientModule* m = listen_module(l);
+      if (m == nullptr || m->effects_mark == nullptr || !m->effects_mark(r.effects, o)) continue;
       o.entity = static_cast<int>(e);
       o.origin = r.origin;
-      if (k >= Q2Look::Missile::flag1) o.q2_mark = static_cast<uint8_t>(k);
-      o.q2_spin = look.spinning;
       o.yaw = r.angles.y;
       out.push_back(o);
       continue;
