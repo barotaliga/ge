@@ -9,6 +9,9 @@
 // half of the cull (the frustum and the pyramid, the set off) must draw the same pixels as drawing
 // everything. The set is the map's own data and not held so: the arena's rooms see two doorways
 // deep, so a face three aligned doorways off is dropped by it, as a map with a coarse vis does.
+// Last, a build without classic enhance against this one at `r_quality 0`: the settings a
+// left-out build starts with (`add_unenhanced_picture_cvars`, `hold_level_zero`) drawn from
+// every view beside QUALITY 0's, which must not differ by one pixel.
 //
 // Without `--pak` the map is the lab's own arena (the brush plugin's sample fixture with a light
 // that flickers and a wall that animates), so CI needs no game data, and the arena again with a
@@ -21,7 +24,7 @@
 // ge:summary Lab: Shooter's Edge's world in both looks, its light styles, effects, blends and cull
 // ge:keywords lab se-world shooter world classic modern look light-style animated-texture effects
 // ge:keywords explosion trail dynamic-light screen-blend cull pvs hi-z palette lit coloured-light
-// ge:keywords sky-box skybox
+// ge:keywords sky-box skybox without-enhance quality-zero hold_level_zero
 // ge:skill shooter render labs
 #include <algorithm>
 #include <array>
@@ -53,6 +56,7 @@
 #include "render/sky.hpp"
 #include "shooters_edge/app/effects.hpp"
 #include "shooters_edge/app/look.hpp"
+#include "shooters_edge/menu/quality.hpp"
 
 namespace {
 
@@ -63,6 +67,7 @@ namespace br = ge::brush;
 namespace ls = ge::lab::liquid_scene;
 namespace fx = shooters_edge::effects;
 namespace lk = shooters_edge::look;
+namespace sm = shooters_edge::menu;
 using gl::Det;
 
 // The arena's light styles: our own patterns (draw_data.hpp's letters, 'm' the light as baked).
@@ -737,6 +742,63 @@ void run(gl::Lab& lab) {
       lab.fail("r_skies 0 drew the same sky as r_skies 1",
                "Read look.cpp's world_options (pack_sky) and bsp.wgsl's sky faces. Skill: render.");
   }
+  // ── A build without classic enhance looks as QUALITY 0 does with it ──
+  // The left-out build's settings (the look's own, `enhance` off, QUALITY 0's look held as the
+  // defaults) and this build's at `r_quality 0`, the picture's size alike, drawn from every named
+  // view: not one pixel may differ.
+  {
+    lk::Picture zero, off;
+    ge::console::Console with, without;
+    lk::add_picture_cvars(with, zero);
+#if SE_CLASSIC_ENHANCE
+    sm::add_quality(with);
+    with.execute("r_quality 0");
+#endif
+    lk::add_unenhanced_picture_cvars(without, off);
+    sm::hold_level_zero(without);
+    for (const char* c : {"r_scale", "r_scale_smooth", "r_scale_sharpen"})
+      with.execute(std::string(c) + " " + without.cvars().find(c)->value);
+    const lk::Look look = lk::look_of(off);
+    const gr::PostSettings pz = lk::post_settings(look, zero), po = lk::post_settings(look, off);
+    const bool post_same = pz.bloom == po.bloom && pz.display == po.display && pz.toe == po.toe &&
+                           pz.lens == po.lens && pz.dof == po.dof;
+    const lk::Picture kept = f.picture;
+    int px = 0;
+    std::vector<gl::Picture> first_pair;
+    for (const View& view : views) {
+      MapState* mp = maps[0].get();
+      for (auto& mm : maps)
+        if (view.id.rfind(mm->name + "-", 0) == 0) mp = mm.get();
+      const gr::FrameView fv = frame_view(view, *mp, t);
+      f.picture = zero;
+      const gl::Picture a = draw(d, f, *mp, fv, lk::look_of(zero), true);
+      f.picture = off;
+      const gl::Picture b = draw(d, f, *mp, fv, look, true);
+      const int n = differ(a, b);
+      px += n;
+      lab.metric(view.id + ".without-enhance.differs", double(n), "px", Det::measured);
+      if (first_pair.empty()) first_pair = {a, b};
+    }
+    f.picture = kept;
+    lab.metric("without-enhance.differs", double(px), "px", Det::measured);
+    lab.metric("without-enhance.post-same", post_same ? 1 : 0, "bool");
+    lab.metric("without-enhance.look-classic", look == lk::Look::classic ? 1 : 0, "bool");
+    if (!first_pair.empty())
+      lab.shot({"without-enhance",
+                "without classic enhance",
+                views[0].title + ": left this build at r_quality 0, right the settings a build "
+                                 "without classic enhance starts with.",
+                "The two are the same picture, pixel for pixel.",
+                {}},
+               row(first_pair, {"R_QUALITY 0", "NO CLASSIC ENHANCE"}), Det::measured);
+    if (px != 0 || !post_same || lk::look_of(zero) != look)
+      lab.fail(std::to_string(px) +
+                   " pixels differ between r_quality 0 and the settings of a "
+                   "build without classic enhance",
+               "Read games/shooters_edge/menu/quality.cpp (hold_level_zero, level 0's row) and "
+               "classic/app/look.cpp's world_options for a setting one side reads. Skill: "
+               "classicenhance.");
+  }
   ls::checked(lab, int(d.errors.load()), int(d.pipelines_after_load));
 }
 
@@ -747,8 +809,9 @@ const gl::LabSpec kSpec{
     "games/shooters_edge/app (looks, effects) over plugins/brush/app (the world's renderer, cull)",
     "shooter",
     "Does Shooter's Edge's world read in both looks from every named view, with its light styles, "
-    "animated textures, effects, dynamic lights and blends, and does the cull draw the same "
-    "pixels as drawing everything?",
+    "animated textures, effects, dynamic lights and blends, does the cull draw the same "
+    "pixels as drawing everything, and does a build without classic enhance draw what "
+    "r_quality 0 draws?",
     {{"width", "640", "a view's width, px (16:9)"},
      {"time", "20", "the views' time, s (the styles, the animation, the sky)"},
      {"pak", "",

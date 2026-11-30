@@ -3,7 +3,7 @@
 // desktop's folder chooser opens at the start, titled with the game's name; the folder picked is
 // checked to be that game's install (`check_game_folder` against its content profile, so a folder
 // of the other game is refused too), refused with the reason and asked again until it is or the
-// player cancels. The folder that checks opens as LOAD GAME's would, which sets its
+// player cancels. The folder that checks opens as SELECT GAME's would, which sets its
 // `fs_basedir_<id>`. Built into the `se` window alone: it asks the platform for the chooser.
 //
 // ge:summary The window asking for the played game's install folder and checking it is that game's

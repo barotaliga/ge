@@ -7,6 +7,7 @@
 // ge:keywords look r_rocketlight r_explosionlight r_powerupglow kept_lights toned_blend
 // ge:keywords v_contentblend v_cshiftpercent v_blend toned_tints
 // ge:keywords v_damagecshift_frac damage-frame edge-blend add_picture_cvars se_classic_enhance
+// ge:keywords add_unenhanced_picture_cvars
 // ge:skill render shooter
 // ge:test tests/shooters_edge_effects_test.cpp
 #pragma once
@@ -27,6 +28,10 @@ using namespace ge::classic::look;  // NOLINT(google-build-using-namespace): the
 // none of those and sets `Picture::enhance` 0: every switch reads off, the game as its packs have
 // it.
 void add_picture_cvars(ge::console::Console& con, Picture& picture);
+
+// What a build without classic enhance registers (`add_picture_cvars` there): the look's own
+// settings and `Picture::enhance` 0. Any build can call it, so a lab sets the two side by side.
+void add_unenhanced_picture_cvars(ge::console::Console& con, Picture& picture);
 
 // The screen's tint (effects::screen_blend) of `s` as the player tones it: each layer at its v_
 // share, all of them at v_cshiftpercent, none with v_blend 0.

@@ -21,6 +21,7 @@
 // ge:summary Shooter's Edge's picture quality 0 to 10: the table of what each level writes
 // ge:keywords quality r_quality quality-preset quality-slider graphics-preset preset-table
 // ge:keywords picture-quality classic-look custom menu-quality quality_table add_quality
+// ge:keywords hold_level_zero
 // ge:skill console render
 // ge:test tests/shooters_edge_quality_test.cpp
 #pragma once
@@ -38,5 +39,11 @@ const ge::console::PresetTable& quality_table();
 
 // The `r_quality` command on `con` (after the picture's cvars are registered).
 void add_quality(ge::console::Console& con);
+
+// A build without classic enhance: the picture is level 0's, the game as it first looked. Each of
+// the table's look settings `con` has (the classic look's) takes level 0's value as its default;
+// the picture's size (`r_scale*`) keeps its own, the window's, since it is a frame-rate step and
+// not a look; classic enhance's are not there at all. Called in place of `add_quality`.
+void hold_level_zero(ge::console::Console& con);
 
 }  // namespace shooters_edge::menu

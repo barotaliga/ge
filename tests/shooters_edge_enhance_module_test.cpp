@@ -1,10 +1,12 @@
 // Classic enhance built in or left out (GE_PLUGINS_OFF=classicenhance): with it, the window's
-// picture registers its switches, r_enhance and their levels, and the menu has CLASSIC ENHANCED and
-// QUALITY; without it, none of those settings exist, r_enhance reads off so every switch is off,
-// and neither page nor row is built.
+// picture registers its switches, r_enhance and their levels, and the menu has
+// QUALITY on VIDEO (classic enhance has no page of its own); without it, none of those settings
+// exist, r_enhance reads off so every switch is off, QUALITY is not built and the look's settings
+// start at QUALITY 0's.
 //
 // ge:summary Tests classic enhance built in or left out: its settings and menu rows come and go
 // ge:keywords test classicenhance module plugins-off se_classic_enhance r_enhance menu settings
+// ge:keywords hold_level_zero quality-zero
 // ge:skill classicenhance testing
 #include <string>
 
@@ -13,6 +15,7 @@
 #include "console/console.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
+#include "shooters_edge/menu/quality.hpp"
 
 namespace gc = ge::console;
 
@@ -34,13 +37,37 @@ TEST(classic_enhance_settings_are_there_only_when_it_is_built) {
   }
 }
 
-TEST(classic_enhance_pages_are_built_only_when_it_is_built) {
+TEST(classic_enhance_has_only_quality_in_the_menu) {
   const bool built = SE_CLASSIC_ENHANCE != 0;
   ge::ui::Menu m = shooters_edge::menu::build_menu();
-  CHECK((m.page("enhanced") != nullptr) == built);
+  CHECK(m.page("enhanced") == nullptr);  // no page of its own, built or not
   ge::ui::Page* options = m.page("options");
   CHECK(options != nullptr);
-  if (options != nullptr) CHECK((options->find("classic") != nullptr) == built);
+  if (options != nullptr) CHECK(options->find("classic") == nullptr);
   ge::ui::Page* video = m.page("video");
+  CHECK(video != nullptr);
   if (video != nullptr) CHECK((video->find("r_quality") != nullptr) == built);
+}
+
+// Without classic enhance the picture's settings start where QUALITY 0 puts them (the picture's
+// size aside, which keeps the window's): the game looks as it first did.
+TEST(without_classic_enhance_the_look_starts_at_quality_zero) {
+  shooters_edge::look::Picture picture;
+  gc::Console con;
+  shooters_edge::look::add_picture_cvars(con, picture);
+#if SE_CLASSIC_ENHANCE
+  shooters_edge::menu::add_quality(con);
+  con.execute("r_quality 0");
+  con.execute("r_scale 1");
+#else
+  shooters_edge::menu::hold_level_zero(con);
+  CHECK(con.cvars().find("r_quality") == nullptr);
+  CHECK(con.cvars().find("r_scale")->value == "1");
+#endif
+  for (const gc::PresetRow& r : shooters_edge::menu::quality_table().rows) {
+    const gc::Cvar* c = con.cvars().find(r.cvar);
+    if (c == nullptr || r.cvar.starts_with("r_scale")) continue;
+    CHECK_MSG(c->value == gc::preset_value(r, 0), std::string(r.cvar) + " = " + c->value);
+  }
+  CHECK(con.cvars().find("r_look")->value == "classic");
 }

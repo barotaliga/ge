@@ -529,7 +529,7 @@ const BarPicture* font_picture(Q2Bar& bar) {
   return picture(bar, "pics/conchars.pcx");
 }
 
-// viewsize under 100: the border round the smaller view (q2_view.hpp's `q2_view_rect`)
+// viewsize under 100: the border round the smaller view (screen_2d.hpp's `view_rect`)
 // tiled with pics/backtile, a tile its own size in the window's pixels from the top left.
 bool draw_tile_clear(ge::ui::DrawList& dl, Q2Bar& bar) {
   const int size = bar.screen != nullptr ? bar.screen->viewsize : 100;
