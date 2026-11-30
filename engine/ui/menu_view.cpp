@@ -26,21 +26,29 @@ const Font& small_font(const MenuStyle& s) {
   return s.small_font ? *s.small_font : ui_font(Weight::medium);
 }
 
-float item_height(const Item& it, const MenuStyle& st) {
-  if (it.kind == ItemKind::label) return st.small_size * 1.7f;
-  return it.prominent ? st.prominent_height : st.item_height;
-}
-
-// The column's height at the reference scale.
-float block_height(const Page& p, bool root, const MenuStyle& st) {
-  float h = (root ? st.logo_size : st.title_size) * 1.25f + st.gap * 2;
-  for (size_t i = 0; i < p.items.size(); i++) h += item_height(p.items[i], st) + (i ? st.gap : 0);
-  return h + st.small_size * 2.2f;  // the hint under the column
-}
-
 float text_size(const Item& it, const MenuStyle& st) {
   if (it.kind == ItemKind::label) return st.small_size;
   return it.prominent ? st.prominent_size : st.item_size;
+}
+
+// A slab's height at the reference scale keeping `share` of its slack: at 1 the style's, at 0
+// its words with three twentieths of their size above and below.
+float item_height(const Item& it, const MenuStyle& st, float share) {
+  if (it.kind == ItemKind::label) return st.small_size * 1.7f;
+  const float ease = it.prominent ? st.prominent_height : st.item_height;
+  const float tight = std::min(ease, text_size(it, st) * 1.3f);
+  return tight + (ease - tight) * share;
+}
+
+float item_gap(const MenuStyle& st, float share) { return st.gap * (0.25f + 0.75f * share); }
+
+// The title and the items' height at the reference scale (the hint under them is the small
+// print's, apart).
+float block_height(const Page& p, bool root, const MenuStyle& st, float share) {
+  float h = (root ? st.logo_size : st.title_size) * 1.25f + st.gap * 2;
+  for (size_t i = 0; i < p.items.size(); i++)
+    h += item_height(p.items[i], st, share) + (i ? item_gap(st, share) : 0);
+  return h;
 }
 
 // The baseline that centres a line of `size` in a box from y to y + h.
@@ -62,36 +70,52 @@ MenuLayout layout_menu(const Menu& menu, int width, int height, const MenuStyle&
   const bool root = menu.at_root();
   float s = L.portrait ? L.safe.w / 440.0f : L.safe.h / 720.0f;
   s = std::max(s, 0.72f);
+  // The small print (the hint, the help, the footer) stays at the screen's scale: a long page
+  // shrinks its column, never the words under it.
+  const float print = s;
+  L.print_scale = print;
   const float margin_of_short = std::min(L.safe.w, L.safe.h) * 0.08f;
-  float m = 0, avail = 0, help_h = 0;
-  // Shrink until the column fits between the margins and the help line (twice settles it: the
-  // margins scale too).
+  const float help_h = st.small_size * print * 1.8f, hint_h = st.small_size * print * 2.2f;
+  float m = 0, avail = 0, share = 1;
+  // A column too tall for the screen first closes its slabs up (each gives up the same share of
+  // its slack), then shrinks until it fits between the margins and the help line (twice settles
+  // it: the margins scale too).
   for (int pass = 0; pass < 3; pass++) {
     m = std::min(st.margin * s, std::max(margin_of_short, 16.0f));
-    help_h = st.small_size * s * 1.8f;
-    avail = L.safe.h - 2 * m - help_h;
-    const float need = block_height(p, root, st) * s;
-    if (need <= avail) break;
-    s *= avail / need;
+    avail = L.safe.h - 2 * m - help_h - hint_h;
+    const float ease = block_height(p, root, st, 1) * s;
+    if (ease <= avail) {
+      share = 1;
+      break;
+    }
+    const float tight = block_height(p, root, st, 0) * s;
+    if (tight <= avail) {
+      share = (avail - tight) / (ease - tight);
+      break;
+    }
+    share = 0;
+    s *= avail / tight;
   }
   L.scale = s;
+  L.squeeze = share;
   const float cw = L.portrait ? L.safe.w - 2 * m : std::min(st.column_width * s, L.safe.w * 0.46f);
-  const float bh = block_height(p, root, st) * s;
+  const float bh = block_height(p, root, st, share) * s + hint_h;
   float x = st.side == Side::right && !L.portrait ? L.safe.right() - m - cw : L.safe.x + m;
-  float y = L.portrait ? L.safe.bottom() - m - help_h - bh : L.safe.y + m + (avail - bh) / 2;
+  float y =
+      L.portrait ? L.safe.bottom() - m - help_h - bh : L.safe.y + m + (avail + hint_h - bh) / 2;
   L.column = {x, y, cw, bh};
   const float title_h = (root ? st.logo_size : st.title_size) * s * 1.25f;
   L.title = {x, y, cw, title_h};
   y += title_h + st.gap * 2 * s;
   L.items.clear();
   for (size_t i = 0; i < p.items.size(); i++) {
-    if (i) y += st.gap * s;
-    const float h = item_height(p.items[i], st) * s;
+    if (i) y += item_gap(st, share) * s;
+    const float h = item_height(p.items[i], st, share) * s;
     L.items.push_back({x, y, cw, h});
     y += h;
   }
-  L.hint = {x, y + st.gap * s, cw, st.small_size * s * 1.6f};
-  const float line = st.small_size * s * 1.6f;
+  L.hint = {x, y + st.gap * s, cw, st.small_size * print * 1.6f};
+  const float line = st.small_size * print * 1.6f;
   L.help = {L.safe.x + m, L.safe.bottom() - m * 0.5f - line, L.safe.w / 2 - m, line};
   L.footer = {L.safe.x + L.safe.w / 2, L.help.y, L.safe.w / 2 - m, line};
   // The picture's place: the open side beside the column (landscape), or above it (portrait).
@@ -123,9 +147,9 @@ std::vector<std::string> layout_problems(const Menu& menu, const MenuLayout& L,
     out.push_back("page '" + p.id + "': its title is " + std::to_string(int(title_w)) +
                   " px wide in a " + std::to_string(int(L.column.w)) +
                   " px column; shorten it or lower MenuStyle::logo_size/title_size");
-  const float small = st.small_size * s;
-  const float corners = small_font(st).advance(st.help, small, st.tracking * s * 0.5f) +
-                        small_font(st).advance(st.footer, small) + 2 * st.pad * s;
+  const float small = st.small_size * L.print_scale;
+  const float corners = small_font(st).advance(st.help, small, st.tracking * L.print_scale * 0.5f) +
+                        small_font(st).advance(st.footer, small) + 2 * st.pad * L.print_scale;
   if (corners > L.footer.right() - L.help.x + 0.5f)
     out.push_back("the help and the footer need " + std::to_string(int(corners)) +
                   " px on one line of " + std::to_string(int(L.footer.right() - L.help.x)) +
@@ -296,16 +320,17 @@ void MenuView::draw(DrawList& dl, const Menu& menu, const MenuLayout& L,
     dl.box(pic);
   }
 
-  // The focused item's hint under the column, and the small print in the corners.
+  // The focused item's hint under the column, and the small print in the corners, at the
+  // screen's scale however far the column shrank.
   const Font& sf = small_font(st);
-  const float small = st.small_size * s;
+  const float small = st.small_size * L.print_scale;
   if (focused != nullptr && !focused->hint.empty()) {
     const Rect h = moved(L.hint);
     dl.text(sf, small, h.x, h.y + small, focused->hint, fade(st.text_dim));
   }
   if (!st.help.empty())
     dl.text(sf, small, L.help.x, L.help.bottom() - small * 0.45f, st.help, st.text_dim, Align::left,
-            st.tracking * s * 0.5f);
+            st.tracking * L.print_scale * 0.5f);
   if (!st.footer.empty())
     dl.text(sf, small, L.footer.right(), L.footer.bottom() - small * 0.45f, st.footer, st.text_dim,
             Align::right);

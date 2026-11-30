@@ -1,5 +1,5 @@
 // LAB `room`: what the room round the listener does to a sound (engine/audio/room.hpp,
-// reverb.hpp), in rooms built of brushes (engine/move's box world, the shape a level's own
+// reverb.hpp), in rooms built of brushes (plugins/move's box world, the shape a level's own
 // structure answers rays in): a stone closet, a furnished room, a corridor, a stone hall, a great
 // hall, a roofless court and an open field. Each room is probed from the ear, drawn from above
 // with its 64 rays (each ray's colour its distance, grey where it left the room), and a hand
@@ -12,7 +12,7 @@
 // ge:summary Lab: rooms of brushes probed by rays, a clap in each, the decay checked, a walk
 // ge:keywords lab audio room reverb rt60 probe clap impulse-response schroeder walk box-world
 // ge:keywords early-reflections eyring corridor hall court open-field
-// ge:skill audio labs
+// ge:skill move audio labs
 // ge:test tests/audio_room_test.cpp
 #include <cmath>
 #include <cstdio>

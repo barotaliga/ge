@@ -146,7 +146,7 @@ lessons:
 	node tools/skill-lessons.mjs $(ARGS)
 
 # The clean room's checks (skill: clean-room): ARGS="screen --source=<source.md> <answers.md>",
-# "questions <questions.md>", "guard", "check" or "selftest".
+# "questions <questions.md>", "guard", "check", "licence <path>" or "selftest".
 clean-room:
 	node tools/clean-room.mjs $(ARGS)
 

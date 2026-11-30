@@ -1,3 +1,6 @@
+// Copyright (C) 1996-1997 Id Software, Inc. (GPL-2.0-or-later)
+// Changed for gameengine2: rewritten in C++ in this engine's structure, names and number rules.
+//
 // THE CLASSIC PLAYER MOVE: one command moves one player by its own duration, in 32-bit floats
 // over clip hulls, as a server and a predicting client both run it. The move a classic-content
 // player expects to the unit: ground friction (doubled at an edge) and acceleration, an air whose
