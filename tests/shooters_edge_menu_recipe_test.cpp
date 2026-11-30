@@ -3,14 +3,16 @@
 // `menu_select` and `menu_list` open, press and read the page up, classic enhance's own rows
 // (the enhancing page's PLAY) among them.
 //
-// ge:summary Tests the main menu driven by a recipe: menu_press, menu_select, menu_list
-// ge:keywords test menu recipe menu_press menu_select menu_list window-recipes enhancing play
+// ge:summary Tests the main menu driven by a recipe: menu_press, menu_select, menu_bind, menu_list
+// ge:keywords test menu recipe menu_press menu_select menu_list menu_bind window-recipes enhancing
+// ge:keywords play rebind customize-controls
 // ge:skill ui testing
 #include <filesystem>
 #include <string>
 #include <vector>
 
 #include "check.hpp"
+#include "console/binds.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 
@@ -88,3 +90,45 @@ TEST(a_recipe_reads_and_presses_classic_enhances_own_rows) {
   CHECK(g.main().top().id == "enhanced");
 }
 #endif
+
+// CUSTOMIZE CONTROLS rebound by a recipe: `menu_select` presses a row, which waits for a key, and
+// `menu_bind` gives it one the next frame, as a key pressed in the window would; escape leaves
+// the row as it was, backspace clears it, and with no row waiting the command is refused.
+TEST(a_recipe_rebinds_a_move_on_customize_controls) {
+  World w;
+  w.con.add_button("speed", "");  // the move WALK / RUN binds: a row is live only with it
+  sm::GameMenu g;
+  g.add_cvars(w.con, true);  // -recipes
+  sm::Host host{.console = &w.con, .maps = {"start"}};
+  w.con.execute("menu_bind shift");  // nothing waiting
+  CHECK(!w.con.problems().empty());
+  w.con.clear_problems();
+  g.show(host, "controls");
+  const auto bound = [&w](const char* key) {
+    return w.con.binds().get(ge::console::BindMode::game, key);
+  };
+  w.con.execute("menu_select c6");  // WALK / RUN
+  g.update({}, false, host, 0.016);
+  CHECK(g.waiting_key());
+  w.con.execute("menu_bind nosuchkey");
+  CHECK(!w.con.problems().empty());
+  w.con.clear_problems();
+  w.con.execute("menu_bind SHIFT");
+  CHECK(w.con.problems().empty());
+  g.update({}, false, host, 0.016);
+  CHECK(!g.waiting_key());
+  CHECK(bound("shift") == "+speed");
+  w.con.execute("menu_list");
+  CHECK(w.con.output().back().find("c6 \"WALK / RUN\" = SHIFT") != std::string::npos);
+  w.con.execute("menu_select c6");  // escape: the row as it was
+  g.update({}, false, host, 0.016);
+  w.con.execute("menu_bind escape");
+  g.update({}, false, host, 0.016);
+  CHECK(!g.waiting_key() && bound("shift") == "+speed");
+  w.con.execute("menu_select c6");  // backspace: cleared
+  g.update({}, false, host, 0.016);
+  w.con.execute("menu_bind backspace");
+  g.update({}, false, host, 0.016);
+  CHECK(!g.waiting_key() && bound("shift").empty());
+  CHECK(w.con.problems().empty());
+}

@@ -280,6 +280,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   std::string waiting_page_;                  // the page of the key row waiting
   std::string waiting_;                       // the CUSTOMIZE CONTROLS row waiting for a key, or ""
   bool waiting_fresh_ = false;                // it started this frame
+  std::string bind_key_;  // a recipe's key for the row waiting (`menu_bind`), given next frame
 
   bool in_enhance_ = false;
   ge::classic::Switches switches_;

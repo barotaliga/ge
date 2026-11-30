@@ -12,6 +12,7 @@ classic game", "QC" and "the classic protocol", and `make agents-check` holds it
 | --- | --- |
 | `README.md` | This page: the clean-room rules for these notes |
 | `survey.md` | What today's community clients and servers do, their licences, and which features the plan takes |
+| `doom3.md` | Doom 3's (M66) and Quake 4's (M67) ports: who may read each source under the licence tiers (Doom 3 GPL-3.0 with additional terms, Quake 4's SDK clean room only), the formats kept in GPL-2.0-or-later plugins so Quake 4 stays v2, each piece's home in the module split, checked against the engine, a decision for the maintainer |
 | `quake3.md` | Quake III Arena's port (M65): CNQ3 and fpsclasico as its references, what we take from them (features, not visuals; extend ours, lift what we lack, their configs mapped), the reader's first inventory, notes by child row |
 | `configs.md` | The console language at its modern extent, as a specification in our words (`engine/console` is built from it) |
 | `cvar-meanings.md` | Settings that share a name across the three classic games and the modern client: each one's default, values, flags and effect, same or different concept, the same concept under other names, the shadow settings, the modern client's changed defaults (clean-room facts) |

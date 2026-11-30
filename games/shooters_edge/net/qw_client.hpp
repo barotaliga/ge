@@ -264,6 +264,15 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   // a connect it could not make goes on plainly through the same inner side.
   std::unique_ptr<gn::Tunnel> tunnel;
   NativeEntsClient native_ents;  // its entities, once the node joined (qw_native_ents.hpp)
+  // MOVES THROUGH THE NODE (qw_native_ents.hpp): each move an input there as it is made, none on
+  // the classic packet. `moved_seq` is the
+  // newest move the server's last frame ran (svc ge_moved; `native_moved` once told), which the
+  // prediction starts after (`moves_applied`).
+  // With nothing else to carry, the classic packet then goes at most every kQuietClassicS
+  // (`classic_at` the last), its sequence spent as a held one's is.
+  double classic_at = -1;
+  bool native_moved = false;
+  uint32_t moved_seq = 0;
   // A sealed node's offer (net/native.hpp): the window's remote sets `token` (or `skip`) from the
   // player's account before the node connects.
   NativeJoin join;
@@ -400,6 +409,11 @@ void client_start(QwClientEnd& c, gn::Transport& t, const gn::Address& server,
 // `msec` is its share of a second at `client_move_rate` in whole milliseconds, the fraction
 // carried to the next (77 a second: one move of 12 ms, then 76 of 13, a second each 77).
 void client_tick(QwClientEnd& c, int64_t now_us);
+// The newest of its moves the server has run, as its last frame said: through the node, the one
+// svc ge_moved names; else the classic packet the frame acknowledged.
+inline uint32_t moves_applied(const QwClientEnd& c) {
+  return c.native_moved ? c.moved_seq : c.ch.incoming_acknowledged;
+}
 // Moves a second: the server's `maxfps` (72 when its info names none), lowered by `physfps` (or
 // `physfps_spectator` while watching) when set, never under 10.
 double client_move_rate(const QwClientEnd& c);

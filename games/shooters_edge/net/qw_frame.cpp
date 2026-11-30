@@ -564,6 +564,14 @@ void send_frames(QwServer& s) {
           cp::lag_turn_sent(c.lag, kind, seq, c.ch.incoming_sequence, c.last_yaw, c.turn_to.y,
                             nullptr);
       }
+      // His moves through the node: the newest this frame has run, which his prediction starts
+      // after (qw_native_ents.hpp).
+      if (c.native_moves) {
+        SvcMsg moved;
+        moved.id = svc::ge_moved;
+        moved.ints = {static_cast<int32_t>(c.moved)};
+        write_svc(w, moved, ctx_of(c));
+      }
       for (int k = 0; k < sh::kMaxClients; k++) {
         if (!s.clients[k].rules_active || s.clients[k].spectator) continue;
         if (!s.game->sv.clients[static_cast<size_t>(k)].active) continue;

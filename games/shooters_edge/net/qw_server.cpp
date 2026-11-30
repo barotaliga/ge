@@ -468,11 +468,65 @@ void guard_strafes(int n, StrafeGuard& g, sh::Packet& p) {
   g.last[1] = p.cmds[2];
 }
 
+// A move's three commands (the newest last) under its sequence, `acked` the newest server frame
+// the client had: into the loop's packets, through the guards every move passes.
+void take_move(QwServer& s, int slot, const sh::MoveCmd (&cmds)[3], uint32_t sequence,
+               uint32_t acked) {
+  QwClient& c = s.clients[slot];
+  if (c.state != ConnState::spawned || !s.game->sv.clients[static_cast<size_t>(slot)].active)
+    return;
+  sh::Packet p;
+  p.client = slot;
+  p.sequence = sequence;
+  for (int i = 0; i < 3; i++) p.cmds[i] = cmds[i];
+  ge::server::idle_move(c.idle, s.now, cmds[2].buttons, cmds[2].forward, cmds[2].side, cmds[2].up);
+  if (!c.spectator) {
+    const int msec[3] = {cmds[0].msec, cmds[1].msec, cmds[2].msec};
+    ge::server::skew_packet(c.skew, s.now, sequence, msec);
+  }
+  if (s.buttons != nullptr && !c.spectator)
+    for (sh::MoveCmd& cmd : p.cmds) cmd.buttons = s.buttons(s.game_ctx, slot, cmd.buttons);
+  if (s.impulse != nullptr && !c.spectator)
+    for (int i = 0; i < 3; i++)
+      if (p.cmds[i].impulse != 0)
+        p.cmds[i].impulse = s.impulse(s.move_ctx, slot, p.cmds[i].impulse, i == 2);
+  if (s.cfg.safe_strafe > 0 && !c.spectator) guard_strafes(s.cfg.safe_strafe, c.strafe, p);
+  // His moves made before he saw the server's turn of him go where he now faces.
+  c.moves_turned += cp::lag_turn_moves(c.lag, sequence, acked, p.cmds);
+  c.last_yaw = cmds[2].angles.y;
+  s.packets.push_back(p);
+}
+
+// A move through the node (qw_native_ents.hpp): the two before it the ones that came before it,
+// as a classic packet carries them.
+void take_native_move(QwServer& s, int slot, const NativeMove& m) {
+  QwClient& c = s.clients[slot];
+  if (!c.native_moves) {
+    c.native_moves = true;
+    c.moved_before[0] = c.moved_before[1] = m.cmd;
+  }
+  const sh::MoveCmd cmds[3] = {c.moved_before[0], c.moved_before[1], m.cmd};
+  c.moved_before[0] = c.moved_before[1];
+  c.moved_before[1] = m.cmd;
+  c.moved = m.sequence;
+  c.moves++;
+  c.heard = true;  // answered with a frame, as a classic packet is: his classic ones go quieter
+  // The frame he had, widened from its low 16 bits by the frames sent him since.
+  const uint32_t sent = c.ch.outgoing_sequence;
+  uint32_t acked = (sent & ~0xffffu) | m.acked;
+  if (acked > sent) acked -= 0x10000u;
+  take_move(s, slot, cmds, m.sequence, acked);
+}
+
 // A move: the checksum's verdict, then the loop's packet.
 void read_move(QwServer& s, int slot, const ClcMsg& m, const uint8_t* payload, bool& moved) {
   QwClient& c = s.clients[slot];
   if (moved) return;  // at most one move a packet
   moved = true;
+  if (c.native_moves) {  // his moves come through the node: each is run once
+    c.classic_moves_ignored++;
+    return;
+  }
   c.moves++;
   if (s.cfg.verify_move_checksum) {
     const uint8_t want =
@@ -485,30 +539,8 @@ void read_move(QwServer& s, int slot, const ClcMsg& m, const uint8_t* payload, b
     c.moves_unchecked++;
   }
   c.loss_pct = m.loss;
-  if (c.state != ConnState::spawned || !s.game->sv.clients[static_cast<size_t>(slot)].active)
-    return;
-  sh::Packet p;
-  p.client = slot;
-  p.sequence = c.ch.incoming_sequence;
-  for (int i = 0; i < 3; i++) p.cmds[i] = m.cmds[i];
-  ge::server::idle_move(c.idle, s.now, m.cmds[2].buttons, m.cmds[2].forward, m.cmds[2].side,
-                        m.cmds[2].up);
-  if (!c.spectator) {
-    const int msec[3] = {m.cmds[0].msec, m.cmds[1].msec, m.cmds[2].msec};
-    ge::server::skew_packet(c.skew, s.now, c.ch.incoming_sequence, msec);
-  }
-  if (s.buttons != nullptr && !c.spectator)
-    for (sh::MoveCmd& cmd : p.cmds) cmd.buttons = s.buttons(s.game_ctx, slot, cmd.buttons);
-  if (s.impulse != nullptr && !c.spectator)
-    for (int i = 0; i < 3; i++)
-      if (p.cmds[i].impulse != 0)
-        p.cmds[i].impulse = s.impulse(s.move_ctx, slot, p.cmds[i].impulse, i == 2);
-  if (s.cfg.safe_strafe > 0 && !c.spectator) guard_strafes(s.cfg.safe_strafe, c.strafe, p);
-  // His moves made before he saw the server's turn of him go where he now faces.
-  c.moves_turned +=
-      cp::lag_turn_moves(c.lag, c.ch.incoming_sequence, c.ch.incoming_acknowledged, p.cmds);
-  c.last_yaw = m.cmds[2].angles.y;
-  s.packets.push_back(p);
+  const sh::MoveCmd cmds[3] = {m.cmds[0], m.cmds[1], m.cmds[2]};
+  take_move(s, slot, cmds, c.ch.incoming_sequence, c.ch.incoming_acknowledged);
 }
 
 // A client's voice relayed to those who hear it, and into a multiview recording.
@@ -1273,6 +1305,7 @@ void qw_frame(QwServer& s, int64_t now_us) {
   if (s.tunnel) {
     gn::tunnel_update(*s.tunnel, now_us);
     if (!s.native_ents.on) native_ents_start(s.native_ents, *s.tunnel->node);
+    native_ents_receive(s.native_ents, s.native_in);
   }
   frame_body(s, now_us);
   if (s.tunnel) {
@@ -1342,6 +1375,21 @@ void frame_body(QwServer& s, int64_t now_us) {
       handle_packet(s, i, h.bytes.data(), h.bytes.size());
     }
   }
+  // The moves that came through the node, each to its client by the peer's address.
+  if (s.tunnel && !s.native_in.empty()) {
+    const gn::Node& node = *s.tunnel->node;
+    for (const NativeMoveIn& in : s.native_in) {
+      if (in.peer < 0 || in.peer >= static_cast<int>(node.peers.size())) continue;
+      const gn::Address& peer_at = node.peers[static_cast<size_t>(in.peer)].address;
+      for (int i = 0; i < sh::kMaxClients; i++)
+        if (s.clients[i].state != ConnState::free && !s.clients[i].local &&
+            s.clients[i].address == peer_at) {
+          take_native_move(s, i, in.move);
+          break;
+        }
+    }
+  }
+  s.native_in.clear();
   for (const sh::Packet& p : s.local_moves)  // the game's own seats, after the network's
     if (p.client >= 0 && p.client < sh::kMaxClients && s.clients[p.client].local &&
         s.game->sv.clients[static_cast<size_t>(p.client)].active)

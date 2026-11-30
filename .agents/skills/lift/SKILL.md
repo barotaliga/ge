@@ -1,0 +1,195 @@
+---
+name: lift
+description: "Use before reading GPL source in a session (one licence per session: `tools/lift.mjs read` and `check`), and before moving or rewriting code from one directory into another in gameengine2 (lifting a game's or a plugin's code up into a shared plugin or the engine, pushing it down, or bringing code in from outside), and for the GPL audit. The licence gate (`tools/lift.mjs plan`: direct, clean room or ask, from each side's LICENSE.md), the clean-room lift for GPL code going to an MPL-2.0 directory (the source files are off limits even though they are on disk), the similarity gate that proves a rewrite is far enough from what it replaces (`tools/similarity.mjs compare`: struct, rename, names, numbers, comments, translation; blind by default), the whole-tree audit of every MPL file against the GPL sources (`make gpl-audit`, CI's gpl-audit job), the sources' manifest (gpl-sources.json) and the reviewed list (gpl-reviewed.json)."
+---
+
+# Lift: move code, or rewrite it, by what its licence allows
+
+**THE ENGINE IS NEVER TAINTED BY GPL CODE.** The engine, Fall Line and the genre plugins are
+MPL-2.0 so that a game on the engine keeps its own licence; one GPL routine in them would take that
+away from every game (AGENTS.md § TWO LICENCES, ONE LINE). Reading GPL code and writing MPL code
+from it without the clean room's walls is NOT allowed, however small the piece, however different
+the result looks. This skill is the gate in front of every move, and the audit behind it.
+
+"Lift" here is moving code to a layer more games share: a game's piece up into a plugin or the
+engine, a plugin's into the engine (AGENTS.md § ENGINE, PLUGIN OR GAME; the `plugins` skill owns
+where each piece belongs). Which road the move takes is the licence's to decide, not the size of
+the piece.
+
+Read the lessons first: `make lessons ARGS=lift`. Load `plugins` beside it for any move, and
+`clean-room` for a clean-room lift.
+
+## 0. One licence per session
+
+**A session that reads GPL source implements nothing outside the GPL modules of that same
+licence.** GPL-2.0-or-later source (the classic Quake games) is read only for code in the
+GPL-2.0-or-later directories; GPL-3.0-or-later source (Doom 3) only for GPL-3.0-or-later modules,
+never for GPL-2.0 code; and no GPL source for anything on the MPL-2.0 side, in that session or
+later in it. The tree's own GPL directories are GPL source too: a session that opens
+`plugins/shooter/` to work there records it like any other. The session is the unit, because what it has read stays in its context: a session
+that has read one licence's source and is then asked for work elsewhere hands that work to
+another session (the coordinator starts one), never does it "from the facts".
+
+```sh
+node tools/lift.mjs read GPL-2.0-or-later --source=<project>   # BEFORE the first file of it is opened
+node tools/lift.mjs check                                       # in make precheck: changed code of that licence only
+```
+
+`read` records the licence in this checkout (`.cache/lift/read.json`, never committed); `check`
+fails every changed code file (C, C++, WGSL, scripts) whose directory is under another licence,
+and two licences read fail everything. Prose (docs, skills) and the build's file lists implement
+nothing and pass. Reading permissive source needs no record. Planning work for another session
+is not implementing: a GPL session may write a brief, never the code.
+
+## 1. The gate: `tools/lift.mjs plan`
+
+Before the first edit, and before you open the code that moves:
+
+```sh
+node tools/lift.mjs plan <from>... --to=<dir>               # code in this tree
+node tools/lift.mjs plan --from-licence=<spdx> --to=<dir>   # code from outside, by its SPDX id
+```
+
+It reads the nearest `LICENSE.md` on each side (`tools/clean-room.mjs licence`: a directory is GPL
+when its nearest `LICENSE.md` names GPL-2.0-or-later, MPL-2.0 otherwise; a file in `tests/` takes
+the licence of the GPL plugin or game its name starts with, `tests/shooter_*`, and is MPL-2.0
+otherwise, so a test or fixture of GPL code is named for it), lists the third-party
+copyright lines the moving files carry, and answers:
+
+| From → to | Road | Exit |
+| --- | --- | --- |
+| MPL-2.0 → MPL-2.0, GPL-2.0-or-later → GPL-2.0-or-later | **direct** | 0 |
+| MPL-2.0 → a GPL directory (it is GPL from then on) | **direct** | 0 |
+| Permissive (MIT, BSD, zlib, ISC, Boost, CC0) → anywhere; Apache-2.0 → MPL-2.0 | **direct**, its notice kept | 0 |
+| LGPL-2.1-or-later → a GPL directory | **direct** | 0 |
+| **GPL (any version) or LGPL → an MPL-2.0 directory** | **clean room** | 3 |
+| GPL-2.0-only, GPL-3.0, AGPL, proprietary, no licence → anywhere | **clean room** | 3 |
+| Apache-2.0 → a GPL directory; a licence the gate does not know | **ask** the person | 4 |
+
+GPL code in our own GPL directories counts as GPL source even where we wrote it: much of it was
+written by reading the classic games' GPL source, and nothing in the file proves which parts. A
+file with a third-party copyright line (the gate prints it) certainly is. So a GPL file never
+moves into an MPL directory, and never becomes MPL by an edit: its behaviour crosses only through
+a clean room.
+
+## 2. The direct lift
+
+1. `git mv` the files and follow the `plugins` skill's § Move code between homes (includes,
+   namespaces, tags, AGENTS.md's table, the threads that edit them).
+2. Keep every copyright line the gate printed, in each file that carried it.
+3. A move changes no bits: every golden and every lab digest passes unchanged
+   (`labs <id> --smoke --check-digests=tests/digests`). Change behaviour in a later PR.
+4. A move into an MPL-2.0 directory runs `make gpl-audit` (precheck does it): an MPL file that
+   resembles a GPL source fails it, wherever the file came from.
+
+## 3. The clean-room lift: GPL code to an MPL-2.0 directory
+
+The clean-room skill's walls hold, with one difference: **the source is already on your disk**, in
+this checkout. The walls become rules you keep, and the checks below the proof:
+
+1. **The source files are off limits.** The gate's list (the files of `<from>`, and everything
+   their own tests, labs and goldens' generators hold) is not opened: no `cat`, `grep`, `sed -n`,
+   `git log -p`, `git diff`, `git blame`, no editor and no search tool over them, and no
+   "quick look at the signature". `make find` and `docs/index.md` give their files' one-line
+   summaries, which are ours and safe. If you have read them already in this session, you are not
+   the implementer: say so, and hand the implementation to another thread.
+2. **A reader describes them.** Ask the coordinator for a reader thread with the clean-room
+   skill's brief, the source named as "the files `<from>` on main of this repository". The reader
+   answers `questions.md` in `/mnt/project-files/clean-room/<topic>/` in facts, screened by
+   `node tools/clean-room.mjs screen`. Measurements cross as facts: a golden table holds the
+   source's output, not its expression, so the reader may name the goldens whose bits the new code
+   must match.
+3. **You write our own** from the answers alone, in a design chosen before you write: our split
+   into functions, our order, our data layout, our names (`write-code`). State it in the PR under
+   **Design**.
+4. **The similarity gate**, before the PR is ready:
+
+   ```sh
+   node tools/similarity.mjs compare --source=<from> --ours=<new files>
+   ```
+
+   It reads the source and prints only our side (each source function is `src#<n>`), so you may
+   run it and read it. It must say PASS, or WARN with every warn explained in the PR. A FAIL is
+   rewritten from the answers (never by looking at what it matched), then compared again.
+5. **The audit and the record**: an auditor thread (the clean-room skill's audit brief) reads the
+   source and our files, and may run `compare --show-source` to see what matched; its `audit.md`
+   names only our side. Copy the crossing folder into `docs/clean-room/<topic>/` in the PR.
+6. **Then the old code goes**: the GPL callers move to the new engine code, and the GPL files
+   are deleted or kept only where their game still needs them, in a later step of the same PR.
+
+## 4. The similarity gate: `tools/similarity.mjs`
+
+```sh
+node tools/similarity.mjs compare --source=<path>[,...] --ours=<path>[,...] [--json= --md= --html=] [--show-source] [--all]
+node tools/similarity.mjs audit [--fetch] [--ours=<path>,...] [--html=<file>]   # make gpl-audit
+node tools/similarity.mjs selftest
+```
+
+Both sides are split into functions (and each file's code outside them, where tables live), and
+each function of ours is scored against the source functions nearest to it:
+
+| Score | What it measures | Fails at |
+| --- | --- | --- |
+| `struct` | greedy string tiling over tokens with every name blanked: the share of either function covered by common runs of 10 tokens or more (a copy, renamed and reformatted) | >= 0.40 over >= 60 tokens, or 150 tokens however long |
+| `rename` | over those runs, how consistently one of our names stands for one of theirs: near 1 is a systematic rename | (context) |
+| `names` | the same tiling with names kept, case and underscores folded | >= 0.40 over >= 60 tokens |
+| `numbers` | the longest run of the same distinctive constants in the same order (a table); small integers, powers of two, round numbers and steps that only continue a count add nothing | >= 6 |
+| `comments` | comment phrases of five words in common | >= 4 |
+| `translation` | the same control flow step for step (`skeleton`) with the runs between kept and renamed: a routine carried into another language's idiom | skeleton >= 0.70 over >= 30 steps, struct >= 0.20 over >= 80 tokens, rename >= 0.85 |
+
+Warn sits below each (struct or names >= 0.25 over 35 tokens, 4 constants, 2 phrases, a
+translation's skeleton with struct >= 0.12). Tokens count by evidence: a 10-token run found in 8
+functions or more (a source's functions counted once per name, so a routine a game keeps in four
+builds is still one routine) is an idiom (a cross product, a little-endian read, a switch
+of names) and counts for nothing, and a run that repeats one pattern counts once. `selftest` holds
+the gate to a ladder of disguises over one function: the verbatim copy, the copy renamed and
+reformatted, the copy renamed with its statements reordered and its types changed, a table copied
+under new names (all FAIL), the behaviour rewritten in our own design, and unrelated code (both
+PASS).
+
+**Calibrated on this tree** (2026-11-30, against Quake and Quake II): every MPL file passes (28
+idioms reviewed); on the GPL side the gate catches the code known to follow the classic sources
+(the checksum tables, the native game ABI, the brush trace's sweep, the fly move as a
+translation). Change a threshold or the idiom rule only with both runs, before and after, in the
+PR: the MPL tree clean and the GPL side still caught.
+
+The report is **blind** unless `--show-source` is given: our files, lines and functions, and
+`src#<n>` for the source. A `--show-source` report names the source's files and functions; it is
+for an auditor alone and never enters the tree, a crossing folder, a PR or a message to an
+implementer.
+
+## 5. The audit: every MPL file against every GPL source
+
+`make gpl-audit` (`similarity.mjs audit --fetch`) fetches each source in
+[`gpl-sources.json`](gpl-sources.json) at its pinned commit into `.cache/gpl-sources/`, takes
+every tracked C and C++ file on the MPL-2.0 side (the vendored libm and third-party code aside),
+and runs the gate over all of them at once. It is **strict**: an unreviewed WARN fails it as a
+FAIL does. CI's `gpl-audit` job runs it on every pull request, in the queue and on main, and
+`make precheck` runs it when the change reaches C or C++ or the audit itself.
+
+When it flags a function of ours:
+
+1. Read OUR function, never the source. If it is plainly an idiom or a coincidence (a formula, a
+   table a standard defines, a switch of names, a test's run of checks), add it to
+   [`gpl-reviewed.json`](gpl-reviewed.json) with its file, name, level and the reason in words
+   about our code. A unit that rises above its listed level is flagged again, and an entry that no
+   longer matches anything fails the audit as stale (delete it).
+2. Otherwise it is taint until shown not to be: tell the person, and either move the code to a GPL
+   directory (when only GPL games use it) or rewrite it by § 3, with the source being whichever
+   the auditor names.
+3. Never list a unit to make a rewrite pass, and never raise a threshold to make the tree pass.
+
+**Adding a GPL source** (a new classic game, a community client, a mod's source): add its entry
+to `gpl-sources.json` (name, repository, pinned commit, licence, and `exclude` for vendor code that
+is not the GPL source itself) in the PR that first reads it for this tree, and run `make
+gpl-audit` in that PR. A source not in the manifest is a source the audit cannot see.
+
+## Rules
+
+- **The gate before the first edit**, and its road named in the PR description.
+- **No GPL text in MPL files**: no copyright line of a GPL source, no comment carried over, no
+  table copied, in any file the gate calls MPL-2.0.
+- **The similarity report is evidence, not permission.** A PASS shows the rewrite is not a copy;
+  it does not excuse a rewrite made by reading the source. The walls come first.
+- **A miss is a new check.** A resemblance a person finds that the gate passed is a new rule or a
+  new selftest case in `tools/similarity.mjs`, in the PR that found it.

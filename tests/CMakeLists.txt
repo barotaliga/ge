@@ -28,9 +28,9 @@ ge_add_mod(ge_test_mod_abi_two NAME abi-two VERSION 1.0.0 GAME shooters_edge GAM
   SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/mod_abi_two_fixture.cpp
   INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games)
 get_property(GE_MOD_TARGETS GLOBAL PROPERTY GE_MOD_TARGETS)
-# A game library of Quake II's interface, our own (q2_native_fixture_game.cpp), built where
+# A game library of Quake II's interface, our own (shooters_edge_q2_native_fixture_game.cpp), built where
 # a mod's would be (<root>/<mod>/game.<suffix>) for the native host's test.
-add_library(ge_test_q2_native_game MODULE q2_native_fixture_game.cpp)
+add_library(ge_test_q2_native_game MODULE shooters_edge_q2_native_fixture_game.cpp)
 target_include_directories(ge_test_q2_native_game PRIVATE ${PROJECT_SOURCE_DIR}/games)
 if(APPLE)
   set(ge_native_suffix .dylib)
@@ -49,7 +49,7 @@ foreach(config Debug Release RelWithDebInfo MinSizeRel)
     RUNTIME_OUTPUT_DIRECTORY_${upper} ${PROJECT_BINARY_DIR}/q2_native/fixturemod)
 endforeach()
 # The same game on the newer interface (version 3302), in its own mod folder.
-add_library(ge_test_q2_native_game_new MODULE q2_native_fixture_game.cpp)
+add_library(ge_test_q2_native_game_new MODULE shooters_edge_q2_native_fixture_game.cpp)
 target_include_directories(ge_test_q2_native_game_new PRIVATE ${PROJECT_SOURCE_DIR}/games)
 target_compile_definitions(ge_test_q2_native_game_new PRIVATE FIXTURE_NEW_INTERFACE=1)
 set_target_properties(ge_test_q2_native_game_new PROPERTIES PREFIX "" OUTPUT_NAME game
