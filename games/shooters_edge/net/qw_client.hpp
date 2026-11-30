@@ -61,6 +61,7 @@
 #include "shooter/predict.hpp"
 #include "shooter/usercmd.hpp"
 #include "shooters_edge/client/voice_out.hpp"
+#include "shooters_edge/net/client_stage.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/q2_downloads.hpp"
@@ -71,15 +72,6 @@
 namespace shooters_edge::net {
 
 enum class ClientExtMode : uint8_t { lines, pext, none };
-
-enum class ClientStage : uint8_t {
-  challenge,  // asking for a challenge
-  connect,    // asking to connect
-  signon,     // connected: following the signon
-  active,     // begun: playing
-  dropped,    // refused or disconnected
-};
-const char* client_stage_name(ClientStage s);
 
 struct ClientRecorder;
 
@@ -284,7 +276,7 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   int spawncount = 0;
   int playernum = -1;
   std::string gamedir, level, serverinfo;
-  // The server's settings sheet as our server tells it (svc ge_sheet; net/qw_sheet.hpp), asked
+  // The server's settings sheet as our server tells it (svc ge_sheet; net/sheet.hpp), asked
   // for with `ge_sheet` while the server settings page is up.
   ge::server::SettingsSheet sheet;
   std::vector<std::string> sounds, models;  // [0] ""

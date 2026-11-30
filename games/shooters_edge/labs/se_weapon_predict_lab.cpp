@@ -2,8 +2,8 @@
 // in C++ served by the QuakeWorld server on engine/net's simulated network, the window's client
 // holding a super nailgun and pressing attack for 0.6 s in every 1.2 s. For each one-way latency
 // in `--latencies` the session runs twice: weapon prediction off (`cl_predict_weapon 0`: the shot
-// heard and the ammunition drawn when the server's frame says so) and on (net/qw_weapon.hpp: run
-// forward from the server's weapon state over the commands sent since). A table of the press to
+// heard and the ammunition drawn when the server's frame says so) and on (net/remote_weapon.hpp:
+// run forward from the server's weapon state over the commands sent since). A table of the press to
 // the first shot heard, the shots heard a press against the server's own, and the press to the
 // ammunition counting down; a chart of one press at the first latency (the button, the shots
 // heard, the nails on the bar, off and on).
@@ -12,7 +12,7 @@
 // ge:keywords lab se-weapon-predict weapon-prediction cl_predict_weapon fire-delay latency
 // ge:keywords predicted-sound super-nailgun own_shots
 // ge:skill net labs
-// ge:test tests/shooters_edge_qw_weapon_test.cpp
+// ge:test tests/shooters_edge_remote_weapon_test.cpp
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -564,7 +564,7 @@ void run(gl::Lab& lab) {
         lab.fail(
             "se-weapon-predict: the window never reached play, or weapon prediction was not "
             "agreed",
-            "next: build/debug/tests/shooters_edge_qw_weapon_test");
+            "next: build/debug/tests/shooters_edge_remote_weapon_test");
         return;
       }
       const std::string key = "ms-" + to_fixed(ms, 0) + (k == 1 ? ".on" : ".off");
@@ -581,7 +581,7 @@ void run(gl::Lab& lab) {
     if (runs[1].first_heard_ms >= runs[0].first_heard_ms)
       lab.fail("se-weapon-predict: at " + to_fixed(ms, 0) +
                    " ms each way the predicted shot came no sooner than the server's",
-               "next: build/debug/tests/shooters_edge_qw_weapon_test");
+               "next: build/debug/tests/shooters_edge_remote_weapon_test");
     const double off_n = static_cast<double>(runs[0].heard) / runs[0].presses;
     const double on_n = static_cast<double>(runs[1].heard) / runs[1].presses;
     if (on_n > off_n + 1 || on_n < off_n - 1)
@@ -634,7 +634,7 @@ const gl::LabSpec kSpec{
     "se-weapon-predict",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/net/qw_weapon: the joined window's own weapon predicted from the "
+    "games/shooters_edge/net/remote_weapon: the joined window's own weapon predicted from the "
     "server's weapon state",
     "net",
     "How soon does the window joined to a server hear and show its own shot, with weapon "

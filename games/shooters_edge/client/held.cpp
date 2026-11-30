@@ -374,7 +374,7 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
   // Dead, the recorder's weapon sinks out of view (the recording clears the weapon at once: the
   // one shown goes on being drawn as it sinks).
   in.dead = s.stats[kStatHealth] <= 0;
-  // A joined server's weapon predicted: each shot it fired fires the hand (net/qw_weapon.hpp).
+  // A joined server's weapon predicted: each shot it fired fires the hand (net/remote_weapon.hpp).
   if (h.own_shots >= 0 && s.own_shots > h.own_shots && !in.dead && in.weapon == game) {
     in.fired = true;
     in.fire_frame = s.own_shot_frame;

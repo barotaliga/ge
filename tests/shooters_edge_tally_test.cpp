@@ -1,4 +1,4 @@
-// Shooter's Edge's match tally and report (games/shooters_edge/net/qw_report.hpp): a death, a
+// Shooter's Edge's match tally and report (games/shooters_edge/net/tally.hpp): a death, a
 // suicide and a team kill told apart off the rules' world, a player who left kept in the report,
 // the teams' scores summed, how the match ended; and a bot match on the server reporting once at
 // its time limit, the same report on every run.
@@ -13,8 +13,8 @@
 #include "net/report.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/net/qw_game.hpp"
-#include "shooters_edge/net/qw_report.hpp"
 #include "shooters_edge/net/qw_stats.hpp"
+#include "shooters_edge/net/tally.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 
 namespace gn = ge::net;

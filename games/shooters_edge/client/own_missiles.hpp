@@ -2,7 +2,7 @@
 // prediction fires a nail, a rocket or a grenade, a stand-in of it flies at once from where the
 // player was and along where he looked on that command, rather than a round trip later when the
 // server's copy arrives. Any game whose prediction knows its shots can throw them (QuakeWorld's
-// joined window today, net/qw_remote.cpp off net/qw_weapon.hpp's `fired`).
+// joined window today, net/qw_remote.cpp off net/remote_weapon.hpp's `fired`).
 //
 // - THE LAUNCH (`own_missile_fire`), by Quake's rules: a nail and a rocket leave 8 units ahead of
 //   the player's origin along the view and 16 up; the nailgun's nail 4 more to the right or the
@@ -159,7 +159,7 @@ struct OwnMissiles {
   int thrown = 0, handed = 0, ended = 0, walled = 0;
 };
 
-// What a predicted shot throws (net/qw_weapon.hpp's `fired`): the shot's sound, its copies, the
+// What a predicted shot throws (net/remote_weapon.hpp's `fired`): the shot's sound, its copies, the
 // weapon in hand and the rules give the stand-ins' kind and how many (the laser cannon's twin
 // bolts 2, the multi rockets 4); 0 for a shot that throws none.
 int own_shot_kind(ge::classic::WeaponSound sound, int copies, int weapon,

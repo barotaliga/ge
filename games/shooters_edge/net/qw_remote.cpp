@@ -1466,7 +1466,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     cfg.b_switch = cvar("b_switch", "");
     // cl_novweps 1: the visible weapons not asked for, so the server sends neither list nor index.
     if (cvar("cl_novweps", "0") != "0") cfg.ask[ExtFamily::z] &= ~kZVwep;
-    // cl_pext_weaponprediction 0: the weapon's state not asked for (qw_weapon.hpp).
+    // cl_pext_weaponprediction 0: the weapon's state not asked for (remote_weapon.hpp).
     if (cvar("cl_pext_weaponprediction", "1") == "0") cfg.ask[ExtFamily::mvd] &= ~kMvdWeaponPred;
     // cl_pext_lagteleport 0: the teleport's kind not asked for, the moves in flight left as made.
     cfg.lag_turn = cvar("cl_pext_lagteleport", "1") != "0";

@@ -34,7 +34,7 @@
 // ge:keywords weapon-prediction cl_predict_weapon cl_predict_weapon_sound cl_predict_weapon_buffer
 // ge:keywords cl_pext_weaponprediction predicted-sound shown-command own_shots
 // ge:skill net shooter
-// ge:test tests/shooters_edge_qw_weapon_test.cpp
+// ge:test tests/shooters_edge_remote_weapon_test.cpp
 #pragma once
 
 #include <cstdint>

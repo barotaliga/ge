@@ -282,7 +282,7 @@ server's name and address, the start in Unix seconds); the server keeps its last
 96 columns) rather than cut it, since a report that says less than the match is worse than none.
 
 Shooter's Edge tallies a deathmatch off the rules' world every frame
-(`games/shooters_edge/net/qw_report.hpp`), since the rules keep only the frags: a player whose
+(`games/shooters_edge/net/tally.hpp`), since the rules keep only the frags: a player whose
 health falls to nothing died; one whose frags fall on that frame killed themself; one whose frags
 fall while they live killed a team mate. A player who leaves stays in the report with the seconds
 they played. With a lobby only its match counts (the warmup is not a match), and a restart starts the

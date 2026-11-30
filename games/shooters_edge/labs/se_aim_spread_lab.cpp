@@ -27,7 +27,7 @@
 #include "server/server.hpp"
 #include "shooter/aim_spread.hpp"
 #include "shooters_edge/net/qw_game.hpp"
-#include "shooters_edge/net/qw_report.hpp"
+#include "shooters_edge/net/tally.hpp"
 
 namespace {
 
@@ -210,7 +210,7 @@ void bot_match(gl::Lab& lab, double seconds, uint32_t seed) {
   }
   if (col == r.columns.size())
     lab.fail("the report has no aim_spread_min column",
-             "Read tally_end in games/shooters_edge/net/qw_report.cpp; skill: net.");
+             "Read tally_end in games/shooters_edge/net/tally.cpp; skill: net.");
   lab.table(std::move(table));
 }
 

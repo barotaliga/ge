@@ -1,7 +1,7 @@
 // THE ENDPOINT'S TALK: who hears a player's chat line and voice on the QuakeWorld server, whatever
 // rules it serves (Quake's program, a compiled module, Quake II's rules), so both
 // games get the same chat and voice (the client's side is engine/console/talk.hpp). The words,
-// the state and the routes are every QuakeWorld server's (qw_voice_route.hpp); Quake II's net
+// the state and the routes are every QuakeWorld server's (voice_route.hpp); Quake II's net
 // server keeps the same (q2_net_server.hpp).
 //
 // THE VOICE TARGET (`voicetarg <word>`, a client's string command, kept for the connection):
@@ -33,7 +33,7 @@
 
 #include "progs/text.hpp"
 #include "shooters_edge/net/qw_server.hpp"
-#include "shooters_edge/net/qw_voice_route.hpp"
+#include "shooters_edge/net/voice_route.hpp"
 
 namespace shooters_edge::net {
 

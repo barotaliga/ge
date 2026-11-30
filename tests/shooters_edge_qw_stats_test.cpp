@@ -13,8 +13,8 @@
 #include "net/report.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/net/qw_game.hpp"
-#include "shooters_edge/net/qw_report.hpp"
 #include "shooters_edge/net/qw_stats.hpp"
+#include "shooters_edge/net/tally.hpp"
 
 namespace se = shooters_edge::net;
 namespace gn = ge::net;
@@ -61,7 +61,7 @@ TEST(classic_stats_every_column_is_named_once) {
 TEST(classic_stats_a_bot_match_reports_them_consistently) {
   const gn::MatchReport r = bot_match();
   CHECK_MSG(!r.players.empty(), "the match left no report");
-  // The weapon stats, then the aim spread (qw_report.hpp).
+  // The weapon stats, then the aim spread (tally.hpp).
   CHECK(r.columns.size() == static_cast<size_t>(se::kMatchStats) + 1);
   CHECK(!r.columns.empty() && r.columns.back() == se::kAimSpreadColumn);
   int64_t attacks = 0, hits = 0, given = 0, taken = 0, kills = 0, deaths = 0;

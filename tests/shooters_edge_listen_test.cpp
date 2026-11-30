@@ -848,7 +848,7 @@ TEST(a_quake_ii_recording_s_hand_holds_the_weapon_its_view_model_names) {
 }
 
 TEST(a_predicted_shot_or_the_server_s_shot_sound_fires_the_hand_once) {
-  // net/qw_weapon.hpp counts each predicted shot in own_shots: the hand fires on each, once.
+  // net/remote_weapon.hpp counts each predicted shot in own_shots: the hand fires on each, once.
   cl::DemoState s;
   s.stats[cl::kStatHealth] = 100;
   s.stats[cl::kStatWeapon] = 5;

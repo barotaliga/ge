@@ -15,7 +15,7 @@
 #include "shooter/client.hpp"
 #include "shooter_loop_bench.hpp"
 #include "shooters_edge/net/qw_cheats.hpp"
-#include "shooters_edge/net/qw_report.hpp"
+#include "shooters_edge/net/tally.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 
 namespace gn = ge::net;
