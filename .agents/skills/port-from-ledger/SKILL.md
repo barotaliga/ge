@@ -20,7 +20,7 @@ ledger).
 
 A GPL reference (every classic game so far) is read directly when the port lands in a GPL
 directory (the shooter plugins, `games/shooters_edge`), by you or by readers working through its
-tables (AGENTS.md § TWO LICENCES); load `clean-room` only for a reference whose
+tables (AGENTS.md § THREE LICENCE TIERS); load `clean-room` only for a reference whose
 licence is not GPL-compatible (Quake 4's SDK). Load the skill of the subsystem you build. Read the lessons first: `make lessons ARGS=port-from-ledger`.
 
 ## 1. Find your rows
