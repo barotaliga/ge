@@ -14,7 +14,7 @@
 #include "brush/map.hpp"
 #include "core/prng.hpp"
 #include "detail/surfaces.hpp"
-#include "shooters_edge/q2/server/q2_flash.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/view/weapons.hpp"
 
 namespace shooters_edge::client {
@@ -22,20 +22,6 @@ namespace shooters_edge::client {
 namespace {
 
 namespace gd = ge::detail;
-namespace ce = ge::classicenhance;
-
-// A pump throws its hull as the slide comes back; a break drops both as it opens, down and back.
-constexpr Ejection kPump{Casing::hull, 1, 0.3f, 0.03f, 8, 2, 1, 1.4f, 1.6f, 0.3f};
-constexpr Ejection kBreak{Casing::hull, 2, 0.5f, 0.04f, 4, 1, 3, 0.8f, 0.6f, 1.6f};
-constexpr Ejection kQ2Pump{Casing::hull, 1, 0.35f, 0.03f, 8, 2, 1, 1.4f, 1.6f, 0.3f};
-constexpr Ejection kQ2Break{Casing::hull, 2, 0.55f, 0.04f, 4, 1, 3, 0.8f, 0.6f, 1.6f};
-// A machine gun throws its brass at once, out to the right.
-constexpr Ejection kBrass{Casing::brass, 1, 0, 0.03f, 8, 2, 1, 1.8f, 1.6f, 0.3f};
-constexpr Ejection kBrass2{Casing::brass, 2, 0, 0.03f, 8, 2, 1, 1.8f, 1.6f, 0.3f};
-constexpr Ejection kBrass3{Casing::brass, 3, 0, 0.025f, 8, 2, 1, 1.8f, 1.6f, 0.3f};
-constexpr Ejection kHeavy{Casing::heavy, 1, 0, 0.03f, 16, 4, 2, 1.8f, 1.6f, 0.3f};
-// A monster's shotgun: its pump a moment after.
-constexpr Ejection kMonsterPump{Casing::hull, 1, 0.25f, 0.03f, 4, 2, 2, 1.4f, 1.6f, 0.3f};
 
 struct HeldRow {
   std::string_view model;
@@ -51,11 +37,6 @@ constexpr HeldRow kHeld[] = {
     {"models/weapons/v_machn/tris.md2", &kBrass},
     {"models/weapons/v_chain/tris.md2", &kBrass2},
 };
-
-// Quake II's big guns (its monsters' flash values): the tank's, the supertank's, the second boss's,
-// the final boss's and the carrier's chain guns.
-constexpr std::pair<int, int> kQ2HeavyGuns[] = {{4, 22},    {64, 69},   {73, 77},  {120, 131},
-                                                {133, 137}, {138, 139}, {152, 153}};
 
 void cross3(const double a[3], const double b[3], double out[3]) {
   out[0] = a[1] * b[2] - a[2] * b[1];
@@ -86,31 +67,10 @@ const Ejection* q1_monster_ejection(std::string_view model) {
   return model == "progs/soldier.mdl" ? &kMonsterPump : nullptr;
 }
 
-const Ejection* q2_flash_ejection(int value, bool monster) {
-  if (!monster) {
-    switch (value & ~shooters_edge::server::kQ2FlashSilenced) {
-      case 1:  // the machine gun
-        return &kBrass;
-      case 2:  // the shotgun
-        return &kQ2Pump;
-      case 3:  // the chain gun: one, two or three rounds this frame
-        return &kBrass;
-      case 4:
-        return &kBrass2;
-      case 5:
-        return &kBrass3;
-      case 13:  // the super shotgun
-        return &kQ2Break;
-      default:
-        return nullptr;
-    }
-  }
-  const shooters_edge::server::Q2Flash* f = shooters_edge::server::q2_monster_flash(value);
-  if (f == nullptr || f->look == nullptr || std::string_view(f->look) != "gun") return nullptr;
-  if (!f->puff) return &kMonsterPump;  // a soldier's shotgun: smoke, no specks
-  for (const auto& [first, last] : kQ2HeavyGuns)
-    if (value >= first && value <= last) return &kHeavy;
-  return &kBrass;
+const Ejection* flash_ejection(int value, bool monster) {
+  for (const ClientModule* m : client_modules())
+    if (m->flash_ejection != nullptr) return m->flash_ejection(value, monster);
+  return nullptr;
 }
 
 void case_port(const Ejection& e, const double at[3], const double fwd[3], const double up[3],
@@ -124,7 +84,7 @@ void case_port(const Ejection& e, const double at[3], const double fwd[3], const
 
 void throw_case(Cases& c, const Ejection& e, const double port[3], const double fwd[3],
                 const double up_in[3], const double carry[3], double now_s) {
-  if (c.pool.pieces.empty()) c.pool = gd::make_debris_pool(kCases, ce::casing_shapes());
+  if (c.pool.pieces.empty()) c.pool = gd::make_debris_pool(kCases, ge::classic::casing_shapes());
   ge::core::Rng rng = ge::core::make_rng(c.seed);
   c.seed = c.seed * 1664525u + 1013904223u;
   // The gun's top square to its way.
@@ -191,15 +151,15 @@ ge::shooter::Vec3f angles_of_turn(const ge::core::Quat& q) {
 const char* case_sound_name(Casing c, gd::SurfaceClass on, int variant) {
   static const std::vector<std::string> names = [] {
     std::vector<std::string> v;
-    for (int k = 0; k < ce::kCasings; ++k)
+    for (int k = 0; k < ge::classic::kCasings; ++k)
       for (int s = 0; s < gd::kSurfaceClasses; ++s)
-        for (int n = 0; n < ce::kCasingVariants; ++n)
-          v.push_back(
-              ce::casing_sound_name(static_cast<Casing>(k), static_cast<gd::SurfaceClass>(s), n));
+        for (int n = 0; n < ge::classic::kCasingVariants; ++n)
+          v.push_back(ge::classic::casing_sound_name(static_cast<Casing>(k),
+                                                     static_cast<gd::SurfaceClass>(s), n));
     return v;
   }();
-  const size_t at = (size_t(c) * gd::kSurfaceClasses + size_t(on)) * ce::kCasingVariants +
-                    size_t(std::abs(variant) % ce::kCasingVariants);
+  const size_t at = (size_t(c) * gd::kSurfaceClasses + size_t(on)) * ge::classic::kCasingVariants +
+                    size_t(std::abs(variant) % ge::classic::kCasingVariants);
   return names[std::min(at, names.size() - 1)].c_str();
 }
 

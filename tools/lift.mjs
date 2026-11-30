@@ -35,7 +35,7 @@
 // ge:skill lift
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { licenceOf } from "./clean-room.mjs";
 
 const ROOT = resolve(new URL("..", import.meta.url).pathname);
@@ -106,8 +106,18 @@ function plan(args, paths) {
 }
 
 // ---- the session's reads: GPL source read here binds what this checkout may write -------------
-const READ_FILE = join(ROOT, ".cache/lift/read.json");
-const reads = () => (existsSync(READ_FILE) ? JSON.parse(readFileSync(READ_FILE, "utf8")).reads : []);
+// GE_LIFT_READS moves it (a test's own record); tools/licence-guard.mjs (the read hook, the
+// transcript sweep) writes the same file through addReads.
+const READ_FILE = process.env.GE_LIFT_READS || join(ROOT, ".cache/lift/read.json");
+export const reads = () => (existsSync(READ_FILE) ? JSON.parse(readFileSync(READ_FILE, "utf8")).reads : []);
+// Adds reads ({ licence, source, ... }) to the record, one entry per licence and source.
+export function addReads(entries) {
+  const list = reads().filter((r) => !entries.some((e) => e.licence === r.licence && e.source === r.source));
+  for (const e of entries) list.push({ ...e, at: new Date().toISOString() });
+  mkdirSync(dirname(READ_FILE), { recursive: true });
+  writeFileSync(READ_FILE, JSON.stringify({ reads: list }, null, 1) + "\n");
+  return list;
+}
 // The code files a change writes: not prose, which carries facts in our words.
 // The build's lists (CMakeLists.txt, .cmake) only name files and implement nothing, so they pass.
 const CODE = /\.(c|h|cc|cpp|hpp|inc|inl|mjs|js|py|wgsl|sh|qc)$/;
@@ -125,17 +135,14 @@ function recordRead(args, paths) {
     console.log(`lift read: ${spdx} binds nothing (permissive); keep its notice where its licence asks`);
     return 0;
   }
-  const list = reads().filter((r) => !(r.licence === spdx && r.source === args.source));
-  list.push({ licence: spdx, source: args.source, at: new Date().toISOString() });
-  mkdirSync(join(ROOT, ".cache/lift"), { recursive: true });
-  writeFileSync(READ_FILE, JSON.stringify({ reads: list }, null, 1) + "\n");
+  const list = addReads([{ licence: spdx, source: args.source, via: "lift read" }]);
   const sides = [...new Set(list.map((r) => r.licence))];
   console.log(`lift read: this checkout read ${sides.join(" and ")} source; it may write code only in ${sides.length > 1 ? "no directory (two licences read: use another session)" : sides[0] + " directories"}`);
   return 0;
 }
 function check(args) {
   const list = reads();
-  if (!list.length) { console.log("lift check: no GPL source read in this checkout"); return 0; }
+  if (!list.length) { console.log("lift check: no GPL source read in this checkout (by lift read, the read hook or the transcript sweep)"); return 0; }
   const sides = [...new Set(list.map((r) => r.licence))];
   const base = args.base ?? "origin/main";
   let mb = "HEAD";
@@ -144,6 +151,8 @@ function check(args) {
     .concat(execFileSync("git", ["ls-files", "--others", "--exclude-standard"], { cwd: ROOT, encoding: "utf8" }).split("\n"))
     .filter((f) => f && CODE.test(f));
   const bad = changed.filter((f) => !mayWrite(sides, licenceOf(join(ROOT, f)).side));
+  const what = list.map((r) => `${r.source}${r.path ? ` (${r.path}, by ${r.via})` : ""}`).join(", ");
+  if (bad.length) console.error(`lift check: this checkout read ${sides.join(" and ")} source: ${what}`);
   for (const f of bad)
     console.error(`lift check: ${f} is ${licenceOf(join(ROOT, f)).side} code, but this checkout read ${sides.join(" and ")} source; next: revert it here and write it in a session that has not read that source (lift skill § One licence per session)`);
   if (!bad.length) console.log(`lift check: ok (${changed.length} code files, all ${sides.join(" and ")})`);

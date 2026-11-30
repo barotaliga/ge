@@ -169,7 +169,7 @@ void run(gl::Lab& lab) {
     lab.note("no weapon is drawn: " + error);
   shooters_edge::look::Picture look;
   ge::console::Console look_con;
-  shooters_edge::look::add_cvars(look_con, look);
+  shooters_edge::look::add_picture_cvars(look_con, look);
   look_con.execute("r_look classic");
   look_con.execute(lab.cvars());
   cl::WorldDrawPtr world;

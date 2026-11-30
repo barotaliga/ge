@@ -14,6 +14,7 @@
 #include "check.hpp"
 #include "core/deflate.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/q2/net/q2_proto_in.hpp"
 #include "shooters_edge/q2/server/q2_wire.hpp"
 

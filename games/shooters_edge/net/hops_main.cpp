@@ -68,13 +68,12 @@
 #include "net/packet.hpp"
 #include "net/transport.hpp"
 #include "proxy/proxy.hpp"
+#include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/q1_tv_netgame.hpp"
 #include "shooters_edge/net/qw_forward.hpp"
 #include "shooters_edge/net/qw_tv.hpp"
 #include "shooters_edge/net/qw_tv_recording.hpp"
 #include "shooters_edge/net/qw_watch_tv.hpp"
-#include "shooters_edge/q2/net/q2_tv_demo.hpp"
-#include "shooters_edge/q2/net/q2_tv_relay.hpp"
 #include "webtransport/forward.hpp"
 
 namespace sn = shooters_edge::net;
@@ -169,6 +168,7 @@ bool open_upstream(gn::Transport& out) {
 
 struct Options {
   std::string kind, name, bind, server_password, password, demo;
+  const sn::NetModule* module = nullptr;  // tv: a game module's own (fs_basegame <id>)
   int port = 0, copies = 3, webtransport = 0, websocket = 0, web = 0;
   int netgame_port = 26000;  // tv --demo: the netgame face for single-player clients (0: none)
   double link_loss = 0, delay = 7, seconds = 0, status = 10;
@@ -224,12 +224,9 @@ struct Hops {
   px::ProxyNear near;
   px::ProxyFar far;
   sn::TvNode tv;
-  sn::WatchTv watch;  // --watch: a spectator's view broadcast live
-  gn::Transport sq_watcher, sq_face;
-  sn::Q2TvRelay sq;
-  sn::Q2TvFace sq_demo_face;  // --demo: the face fed from a recording, no watcher
-  sn::Q2TvDemo sq_demo;
-  gn::Transport qw_face;  // tv --demo: the face for QuakeWorld clients fed from a recording
+  sn::WatchTv watch;       // --watch: a spectator's view broadcast live
+  sn::ModuleTv module_tv;  // a game module's own TV (fs_basegame <id>), when open
+  gn::Transport qw_face;   // tv --demo: the face for QuakeWorld clients fed from a recording
   sn::QwTvUdp cl_demo_face;
   gn::Transport nq_face;  // tv --demo: the netgame face for single-player clients
   sn::NetgameTv nq;
@@ -239,7 +236,7 @@ struct Hops {
   bool cl_multiview = false;
   bool forward = false, has_near = false, has_far = false, has_tv = false;
   bool has_web = false, has_ws = false, beating = false, fixed_route = false;
-  bool has_sq = false, has_sq_demo = false, has_cl_demo = false, has_watch = false;
+  bool has_cl_demo = false, has_watch = false;
 };
 
 std::string status_line(const Hops& h) {
@@ -299,12 +296,7 @@ std::string status_line(const Hops& h) {
     s += "tv: viewers " + std::to_string(sn::tv_watching(h.tv)) + ", records " +
          std::to_string(h.tv.counts.records) + ", released " +
          std::to_string(h.tv.counts.released) + ". ";
-  if (h.has_sq)
-    s += "Quake II tv: watcher " + std::string(sn::client_stage_name(h.sq.watcher.stage)) +
-         ", frames " + std::to_string(h.sq.watcher.frames) + ", served blocks " +
-         std::to_string(h.sq.face.blocks) + ", whole frames " +
-         std::to_string(h.sq.face.whole_frames) + ", viewers " +
-         std::to_string(sn::q2_tv_viewers(h.sq.face)) + ". ";
+  if (h.module_tv.node != nullptr) s += h.module_tv.status(h.module_tv.node);
   if (h.has_cl_demo && h.cl_multiview) {
     int views = 0;
     for (const auto& v : h.cl_mv.views) views += v.on ? 1 : 0;
@@ -326,10 +318,6 @@ std::string status_line(const Hops& h) {
          std::to_string(h.nq.rounds) + ", viewers " +
          std::to_string(sn::udp_tv_netgame_viewers(h.nq)) + sn::udp_tv_netgame_following(h.nq) +
          ". ";
-  if (h.has_sq_demo)
-    s += "Quake II tv: recording frames " + std::to_string(h.sq_demo.frames) + ", rounds " +
-         std::to_string(h.sq_demo.rounds) + (h.sq_demo.ended ? " (ended)" : "") + ", viewers " +
-         std::to_string(sn::q2_tv_viewers(h.sq_demo_face)) + ". ";
   return s;
 }
 
@@ -374,9 +362,16 @@ int run(int argc, char** argv) {
                std::string(argv[i + 1]) == "fs_basegame") {
       const std::string n = argv[i + 2];
       i += 2;
-      if (n != "q1" && n != "q2")
-        return fail("fs_basegame " + n + " is no game", "+set fs_basegame q1 or q2");
-      o.kind = n == "q2" ? "q2-tv" : "tv";
+      o.kind = "tv";
+      if (n != "q1") {
+        o.module = sn::net_module(n);
+        if (o.module == nullptr) {
+          std::string ids = "q1";
+          for (const sn::NetModule* m : sn::net_modules()) ids.append(", ").append(m->id);
+          return fail("fs_basegame " + n + " is no game in this build",
+                      "+set fs_basegame with one of " + ids);
+        }
+      }
     } else if (flag(a, "master", v)) {
       if (!addresses(v, o.masters))
         return fail("--master=" + v + " holds no address", "host[:port],...");
@@ -550,7 +545,7 @@ int run(int argc, char** argv) {
       std::printf("the link loses %s of its frames each way (a test)\n",
                   ge::core::num::to_fixed(o.link_loss, 2).c_str());
     }
-  } else if (o.kind == "tv" && o.has_watch) {
+  } else if (o.kind == "tv" && o.module == nullptr && o.has_watch) {
     sn::WatchTvConfig wc;
     if (!o.name.empty()) wc.name = o.name;
     wc.server_password = o.server_password;
@@ -567,7 +562,7 @@ int run(int argc, char** argv) {
                 gn::to_string(o.watch).c_str(), o.delay,
                 o.web > 0 ? (", browsers on tcp " + std::to_string(o.web)).c_str() : "",
                 o.masters.empty() ? "" : ", listed at the masters");
-  } else if (o.kind == "tv" && !o.demo.empty()) {
+  } else if (o.kind == "tv" && o.module == nullptr && !o.demo.empty()) {
     std::ifstream in(o.demo, std::ios::binary);
     std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)),
                                std::istreambuf_iterator<char>());
@@ -615,6 +610,25 @@ int run(int argc, char** argv) {
                     gn::to_string(nq_bind).c_str(), o.netgame_port);
       }
     }
+  } else if (o.kind == "tv" && o.module != nullptr) {
+    sn::TvOpen to;
+    to.bind = at(o.bind, o.port > 0 ? o.port : o.module->tv_port);
+    to.has_server = o.has_server;
+    to.server = o.server;
+    to.name = o.name;
+    to.password = o.password;
+    to.server_password = o.server_password;
+    to.delay_s = o.delay;
+    to.demo = o.demo;
+    if (!o.demo.empty()) {
+      std::ifstream in(o.demo, std::ios::binary);
+      to.demo_bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+      if (!in.good() && to.demo_bytes.empty())
+        return fail("the recording " + o.demo + " did not open", "name a recording that exists");
+    }
+    std::string said, next;
+    if (!o.module->tv_open(to, h.module_tv, said, error, next)) return fail(error, next);
+    std::printf("%s\n", said.c_str());
   } else if (o.kind == "tv") {
     if (!o.has_server)
       return fail("a TV node relays one server's stream port", "--server=<host:port>");
@@ -630,44 +644,6 @@ int run(int argc, char** argv) {
     h.has_tv = true;
     std::printf("tv on %s, relaying %s\n", gn::to_string(h.tv.listener.local).c_str(),
                 gn::to_string(o.server).c_str());
-  } else if (o.kind == "q2-tv" && !o.demo.empty()) {
-    std::ifstream in(o.demo, std::ios::binary);
-    std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)),
-                               std::istreambuf_iterator<char>());
-    if (!in.good() && bytes.empty())
-      return fail("the recording " + o.demo + " did not open", "name a .dm2 file that exists");
-    if (!sn::q2_tv_demo_open(h.sq_demo, std::move(bytes), true, error))
-      return fail(o.demo + ": " + error, "name a recording of Quake II (.dm2)");
-    const gn::Address bind = at(o.bind, o.port > 0 ? o.port : 27911);
-    if (!gn::open_udp_transport(h.sq_face, bind, &error))
-      return fail("the TV's socket did not open on " + gn::to_string(bind) + ": " + error,
-                  "pick a free --port");
-    sn::Q2TvConfig fc;
-    fc.name = o.name.empty() ? "Shooter's Edge TV" : o.name;
-    fc.password = o.password;
-    sn::q2_tv_start(h.sq_demo_face, h.sq_face, fc);
-    h.has_sq_demo = true;
-    std::printf("Quake II tv on %s, playing %s round and round\n", gn::to_string(bind).c_str(),
-                o.demo.c_str());
-  } else if (o.kind == "q2-tv") {
-    if (!o.has_server)
-      return fail("a Quake II TV watches one server or plays one recording",
-                  "--server=<host:port> or --demo=<file.dm2>");
-    const gn::Address bind = at(o.bind, o.port > 0 ? o.port : 27911);
-    if (!gn::open_udp_transport(h.sq_face, bind, &error))
-      return fail("the TV's socket did not open on " + gn::to_string(bind) + ": " + error,
-                  "pick a free --port");
-    if (!open_upstream(h.sq_watcher))
-      return fail("the watcher's socket did not open", "check the machine's sockets");
-    sn::Q2TvRelayConfig rc;
-    rc.face.name = o.name.empty() ? "Shooter's Edge TV" : o.name;
-    rc.face.password = o.password;
-    rc.server_password = o.server_password;
-    rc.delay_s = o.delay;
-    sn::q2_tv_relay_open(h.sq, h.sq_watcher, h.sq_face, o.server, rc, 0);
-    h.has_sq = true;
-    std::printf("Quake II tv on %s, watching %s, %.0f s behind\n", gn::to_string(bind).c_str(),
-                gn::to_string(o.server).c_str(), o.delay);
   } else {
     return fail("no hop '" + o.kind + "'", std::string(kBinary) + " --help");
   }
@@ -676,7 +652,8 @@ int run(int argc, char** argv) {
   std::signal(SIGTERM, on_signal);
   const auto start = std::chrono::steady_clock::now();
   double next_status = o.status;
-  size_t tv_log = 0, sq_log = 0, face_log = 0, web_log = 0, ws_log = 0;
+  size_t tv_log = 0, face_log = 0, web_log = 0, ws_log = 0;
+  std::vector<std::string> module_log;  // a game module's TV's new lines this pass
   while (g_stop == 0) {
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
     const int64_t now_us = std::chrono::duration_cast<std::chrono::microseconds>(
@@ -701,11 +678,10 @@ int run(int argc, char** argv) {
       sn::tv_update(h.tv, now);
       for (; tv_log < h.tv.log.size(); tv_log++) std::printf("tv: %s\n", h.tv.log[tv_log].c_str());
     }
-    if (h.has_sq) {
-      sn::q2_tv_relay_update(h.sq, now_us);
-      for (; sq_log < h.sq.log.size(); sq_log++) std::printf("tv: %s\n", h.sq.log[sq_log].c_str());
-      for (; face_log < h.sq.face.log.size(); face_log++)
-        std::printf("tv: %s\n", h.sq.face.log[face_log].c_str());
+    if (h.module_tv.node != nullptr) {
+      module_log.clear();
+      h.module_tv.update(h.module_tv.node, now_us, module_log);
+      for (const std::string& line : module_log) std::printf("tv: %s\n", line.c_str());
     }
     if (h.has_cl_demo) {
       if (h.cl_multiview)
@@ -722,12 +698,6 @@ int run(int argc, char** argv) {
         std::printf("tv: %s\n", h.watch.log[tv_log].c_str());
     }
     if (h.has_nq) sn::udp_tv_netgame_frame(h.nq, now_us);
-    if (h.has_sq_demo) {
-      sn::q2_tv_demo_update(h.sq_demo, h.sq_demo_face, now_us);
-      sn::q2_tv_frame(h.sq_demo_face, now_us);
-      for (; face_log < h.sq_demo_face.log.size(); face_log++)
-        std::printf("tv: %s\n", h.sq_demo_face.log[face_log].c_str());
-    }
     if (o.status > 0 && now >= next_status) {
       next_status += o.status;
       std::printf("%.0f s: %s\n", now, status_line(h).c_str());
@@ -753,8 +723,7 @@ int run(int argc, char** argv) {
                                .count();
     sn::watch_tv_close(h.watch, end_us);
   }
-  if (h.has_sq) sn::q2_tv_relay_close(h.sq);
-  if (h.has_sq_demo) sn::q2_tv_stop(h.sq_demo_face);
+  if (h.module_tv.node != nullptr) h.module_tv.close(h.module_tv.node);
   if (h.has_cl_demo) sn::udp_tv_stop(h.cl_demo_face);
   if (h.has_nq) {
     const int64_t end_us = std::chrono::duration_cast<std::chrono::microseconds>(

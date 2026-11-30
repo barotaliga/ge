@@ -8,11 +8,23 @@
 # the headless `sesv` executable. Its HUD (hud/) is a library
 # of its own, and so are its held weapons (view/). Its bots (bots/) are a library over the server; its app half (app/) is the picture's game side, with the GPU. mods/ holds the sample C++ mod, built as a package (cmake/Mods.cmake) the tests and
 # the `mod` lab load.
+# Classic enhance (plugins/classicenhance) is a plugin the game takes when the build has it
+# (GE_PLUGINS_OFF=classicenhance leaves it out): every target here links this one, which says which
+# by SE_CLASSIC_ENHANCE, 1 with its settings, its OPTIONS page and its CLI group, 0 the game as its
+# packs have it and none of those.
+add_library(shooters_edge_enhance INTERFACE)
+if(TARGET ge_classicenhance)
+  target_link_libraries(shooters_edge_enhance INTERFACE ge_classicenhance)
+  target_compile_definitions(shooters_edge_enhance INTERFACE SE_CLASSIC_ENHANCE=1)
+else()
+  target_compile_definitions(shooters_edge_enhance INTERFACE SE_CLASSIC_ENHANCE=0)
+endif()
+
 file(GLOB SHOOTERS_EDGE_SIM_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/sim/*.cpp)
 add_library(shooters_edge_sim STATIC ${SHOOTERS_EDGE_SIM_SOURCES})
 target_include_directories(shooters_edge_sim PUBLIC ${PROJECT_SOURCE_DIR}/games)
 target_link_libraries(shooters_edge_sim PUBLIC ge_core ge_console ge_mod ge_shooter ge_shooterbots ge_classic
-                      ge_progs)
+                      ge_progs shooters_edge_enhance)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_sim)
 
 file(GLOB SHOOTERS_EDGE_SOUND_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/sound/*.cpp)
@@ -27,25 +39,29 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_sound)
 # shooter).
 file(GLOB SHOOTERS_EDGE_SERVER_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/server/*.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/q2/server/*.cpp)
-# The game module table's rows (server/game_module.hpp): one for each game SE_GAMES builds (every
-# game when it is not set) that has a row, `<id>/server/<id>_module.cpp`, written into
-# game_modules.cpp at configure time.
+# The game module tables' rows (server/game_module.hpp, net/net_module.hpp): one for each game
+# SE_GAMES builds (every game when it is not set) that has a row in the layer,
+# `<id>/<layer>/<id>_module.cpp` defining `<id>_<table>`, written into <table>s.cpp at configure time.
 if(DEFINED SE_GAMES)
   set(se_module_ids ${SE_GAMES})
 else()
   set(se_module_ids q1 q2)
 endif()
-set(SE_MODULE_EXTERNS "")
-set(SE_MODULE_ROWS "")
-foreach(id IN LISTS se_module_ids)
-  if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${id}/server/${id}_module.cpp)
-    string(APPEND SE_MODULE_EXTERNS "extern const GameModule ${id}_game_module;\n")
-    string(APPEND SE_MODULE_ROWS "&${id}_game_module, ")
-  endif()
-endforeach()
-configure_file(${CMAKE_CURRENT_SOURCE_DIR}/server/game_modules.cpp.in
-               ${CMAKE_CURRENT_BINARY_DIR}/game_modules.cpp @ONLY)
-list(APPEND SHOOTERS_EDGE_SERVER_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/game_modules.cpp)
+function(se_module_table layer table type out)
+  set(SE_MODULE_EXTERNS "")
+  set(SE_MODULE_ROWS "")
+  foreach(id IN LISTS se_module_ids)
+    if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${id}/${layer}/${id}_module.cpp)
+      string(APPEND SE_MODULE_EXTERNS "extern const ${type} ${id}_${table};\n")
+      string(APPEND SE_MODULE_ROWS "&${id}_${table}, ")
+    endif()
+  endforeach()
+  configure_file(${CMAKE_CURRENT_SOURCE_DIR}/${layer}/${table}s.cpp.in
+                 ${CMAKE_CURRENT_BINARY_DIR}/${table}s.cpp @ONLY)
+  set(${out} ${CMAKE_CURRENT_BINARY_DIR}/${table}s.cpp PARENT_SCOPE)
+endfunction()
+se_module_table(server game_module GameModule se_game_modules_cpp)
+list(APPEND SHOOTERS_EDGE_SERVER_SOURCES ${se_game_modules_cpp})
 add_library(shooters_edge_server STATIC ${SHOOTERS_EDGE_SERVER_SOURCES})
 target_link_libraries(shooters_edge_server PUBLIC shooters_edge_sim shooters_edge_rules ge_save ge_server)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_server)
@@ -106,8 +122,10 @@ endforeach()
 file(GLOB SHOOTERS_EDGE_CLASSIC_SOURCES CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/net/qw_*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/q2/net/q2_*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/q1_*.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/game_commands.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/window_words.cpp
-     ${CMAKE_CURRENT_SOURCE_DIR}/net/game_browse.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/net/game_browse.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/net_module.cpp
      ${SHOOTERS_EDGE_NET_SHARED})
+se_module_table(net net_module NetModule se_net_modules_cpp)
+list(APPEND SHOOTERS_EDGE_CLASSIC_SOURCES ${se_net_modules_cpp})
 add_library(shooters_edge_classic STATIC ${SHOOTERS_EDGE_CLASSIC_SOURCES})
 target_link_libraries(shooters_edge_classic PUBLIC shooters_edge_server shooters_edge_client ge_net ge_play
                       ge_forward ge_tv)
@@ -189,7 +207,7 @@ file(GLOB SHOOTERS_EDGE_MENU_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DI
      ${CMAKE_CURRENT_SOURCE_DIR}/q2/menu/*.cpp)
 add_library(shooters_edge_menu STATIC ${SHOOTERS_EDGE_MENU_SOURCES})
 target_include_directories(shooters_edge_menu PUBLIC ${PROJECT_SOURCE_DIR}/games)
-target_link_libraries(shooters_edge_menu PUBLIC ge_ui ge_console ge_vfs ge_net ge_server ge_forward ge_classicenhance
+target_link_libraries(shooters_edge_menu PUBLIC ge_ui ge_console ge_vfs ge_net ge_server ge_forward shooters_edge_enhance
                                             ge_classic ge_morph ge_overview
                                             ge_assets ge_play shooters_edge_hud)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_menu)
@@ -208,7 +226,10 @@ if(TARGET ge_brush_app)
   add_library(shooters_edge_app STATIC ${SHOOTERS_EDGE_APP_SOURCES})
   target_include_directories(shooters_edge_app PUBLIC ${PROJECT_SOURCE_DIR}/games)
   target_link_libraries(shooters_edge_app PUBLIC ge_render ge_brush_app ge_classic_app
-                                                ge_classicenhance ge_console ge_morph ge_assets)
+                                                shooters_edge_enhance ge_console ge_morph ge_assets)
+  if(TARGET ge_classicenhance_app)
+    target_link_libraries(shooters_edge_app PUBLIC ge_classicenhance_app)
+  endif()
   set_property(GLOBAL APPEND PROPERTY GE_GAME_APPS shooters_edge_app)
 endif()
 
@@ -245,12 +266,14 @@ file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_
      ${CMAKE_CURRENT_SOURCE_DIR}/q2/client/*.cpp)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
      "/client/(main|crash_note|window_cvars|install_ask|bot_view|bot_client|world_draw|world_extras|world_fx|world_fx_book|world_fx_blood|q2_world_fx|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_models|burning|demo_video|title|map_load)\.cpp$")
+se_module_table(client client_module ClientModule se_client_modules_cpp)
+list(APPEND SHOOTERS_EDGE_CLIENT_SOURCES ${se_client_modules_cpp})
 add_library(shooters_edge_client STATIC ${SHOOTERS_EDGE_CLIENT_SOURCES})
 target_link_libraries(shooters_edge_client PUBLIC shooters_edge_server shooters_edge_bots shooters_edge_hud
                                                   shooters_edge_view shooters_edge_sound ge_vfs
                                                   ge_brush ge_camera ge_input ge_audio ge_net
                                                   ge_ui ge_replay ge_morph shooters_edge_menu
-                                                  ge_classicenhance ge_tv)
+                                                  shooters_edge_enhance ge_tv)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_client)
 # The world's frame (client/world_draw.cpp), the modern look's water, liquids, flames and weather
 # behind the classic-enhance switches (client/world_extras.cpp), the effects fed to it
@@ -279,7 +302,7 @@ if(GE_GPU AND TARGET ge_brush_app)
                                               client/map_load.cpp)
   target_link_libraries(shooters_edge_client_gpu PUBLIC shooters_edge_client shooters_edge_app
                                                         shooters_edge_livemap
-                                                        ge_brush_app ge_classicenhance ge_render
+                                                        ge_brush_app shooters_edge_enhance ge_render
                                                         ge_ui ge_morph ge_play ge_detail)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_APPS shooters_edge_client_gpu)
 endif()
@@ -333,8 +356,11 @@ endif()
 # (skills: agent-interface, shooter).
 if(TARGET ge_gamecli)
   add_library(shooters_edge_gamecli STATIC cli/spec.cpp cli/mod_run.cpp)
-  target_link_libraries(shooters_edge_gamecli PUBLIC ge_gamecli ge_classicenhance_cli ge_brush_cli ge_progs_cli
+  target_link_libraries(shooters_edge_gamecli PUBLIC ge_gamecli ge_brush_cli ge_progs_cli
                                                      shooters_edge_classic shooters_edge_sim)
+  if(TARGET ge_classicenhance_cli)
+    target_link_libraries(shooters_edge_gamecli PUBLIC ge_classicenhance_cli)
+  endif()
   set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_gamecli)
   ge_add_game_cli(shooters_edge_cli OUTPUT_NAME secli SOURCES cli/main.cpp
                   LINK shooters_edge_gamecli)

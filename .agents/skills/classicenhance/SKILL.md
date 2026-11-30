@@ -14,6 +14,19 @@ maps) and `morph` (the models and sprites):
 `plugins/classicenhance/CMakeLists.txt`'s `ge_add_plugin` line is the list (`detail` for the
 spent shells' bounce and the surfaces their landings are heard on).
 
+**It is built in or left out** (`-DGE_PLUGINS_OFF=classicenhance`). What every game reads of it
+lives in the classic plugin, so a game draws without it: the cache's layout and its readers
+(`classic/enhance/cache.hpp`, `cached.hpp`), the pack's palette (`palette.hpp`), the held
+weapons from the pack (`weapons.hpp`), the spent shells (`shells.hpp`), the replaced models
+(`replace.hpp`), the hologram (`hologram.hpp`) and the models' cache names (`models.hpp`), beside
+the switches' catalog (`classic/enhance_switches.hpp`). This plugin is the enhancing itself (the
+source, the stages, the upscaler, the menu page, the tool, the CLI group) and it registers the
+settings (`app/look_cvars.hpp`: every switch, `r_enhance`, the three quality levels). A game takes
+it by `if(TARGET ge_classicenhance)` and says so to its code (Shooter's Edge: `SE_CLASSIC_ENHANCE`,
+`shooters_edge_enhance`); left out, `Picture::enhance` is 0 so every switch reads off, and no
+setting, page, row or command of its is built (`tests/shooters_edge_enhance_module_test.cpp`).
+A new piece a game must read goes in `plugins/classic/enhance/`, never here.
+
 ## The line that keeps it legal
 
 - **Ship the pipeline, never its output.** The shareware pack may be passed on only unchanged;
@@ -61,16 +74,16 @@ spent shells' bounce and the surfaces their landings are heard on).
 | `classicenhance/safetensors.hpp/.cpp` | The weights file's reader and writer |
 | `classicenhance/app/upscaler_gpu.hpp/.cpp`, `app/upscaler.wgsl` | The upscaler on the GPU: the weights uploaded once, a texture's dispatches recorded and submitted at once; the tool links it when the build has a GPU |
 | `classicenhance/planes.hpp/.cpp` | The wrapping float planes the enhancer works in: blur, percentile, the sRGB tables |
-| `classicenhance/cache.hpp/.cpp` | The cache's root (`GE_CLASSIC_CACHE`, else the per-user cache folder), the per-pack layout, stage records, whole-file writes, `safe_name` |
+| `classic/enhance/cache.hpp/.cpp` | The cache's root (`GE_CLASSIC_CACHE`, else the per-user cache folder), the per-pack layout, stage records, whole-file writes, `safe_name` |
 | `classicenhance/lightmaps.hpp/.cpp` | The lightmap stage: `texture_means` (the enhanced albedo's means, else the pack's pixels) and `light_map`, each map rebaked by `brush::rebake_map` into `lightmaps/<map>.gerb` |
 | `classicenhance/sound.hpp/.cpp` | The sound enhancer: `read_wav`, `write_wav` (the loop start in a `cue ` chunk), `reduce_noise`, `extend_band`, `enhance_sound` |
 | `classicenhance/models.hpp/.cpp` | The models stage: `enhance_models` (every model as glTF with enhanced skins, sprites' frames as PNGs, the index and `replaced.txt`), `drop_glowing` |
-| `classicenhance/replace.hpp` | `kReplacements`: the pack files the engine draws its own effect in place of (file, effect id, keep the glowing parts, why) |
+| `classic/enhance/replace.hpp` | `kReplacements`: the pack files the engine draws its own effect in place of (file, effect id, keep the glowing parts, why) |
 | `classicenhance/pictures.hpp/.cpp` | The pictures stage: `pack_pictures` (the wad's pictures and font sheet, the `gfx/` pictures; the palette and colour map left out), `picture_rgba` (index 255 see-through, index 0 in the font sheet), `enhance_picture` (upscaled by the textures' upscaler, the see-through texels kept: colours bled out, edge-padded, the font a cell at a time, the mask filtered apart); read back by `cached_picture` under `scr_upscale` |
 | `classicenhance/pipeline.hpp/.cpp` | `run_pipeline`: the stages pack → textures → lightmaps → sounds → models → pictures, each skipped when its recorded key is current; `pack_textures` |
-| `classicenhance/weapons.hpp/.cpp` | The held weapons (M48b): `held_from_morph` (the eye frame into the held frame, wound back out, the fullbright skin texels as glow), `classic_weapon_row`, `probe_under` (the lightmap under the player, 128 = 1), `muzzle_flash_light`, `flame_lights`, `pack_weapons`, `classic_fire_of` and `classic_fire_frame` (each weapon's muzzle-fire look and rate, the firing frames); the labs `classic-weapons` and `classic-weapons-fire` (GPU) |
-| `classicenhance/cached.hpp/.cpp` | The cache read back by a game: `find_cache`, `cached_texture` (the albedo, glow in alpha), `cached_surface` (normal x, y, height and roughness in one texel, for the BSP scene's surface atlas: `r_relief`, `r_parallax`), `cached_skins`, `cached_picture`, `cached_rebake`, `cached_sound` (a sound's WAV, played in place of the pack's under `s_upscale`) |
-| `classicenhance/shells.hpp/.cpp` | The spent cases (`r_shells`): the hull, brass and heavy brass; each one's bounce (`engine/detail/debris.hpp`'s shapes), its model coloured from the game's palette (`casing_model`), its landing sound by the surface's class (`casing_sound`, named `ce/shell/<case>/<class>/<variant>`); which gun throws which is each game's |
+| `classic/enhance/weapons.hpp/.cpp` | The held weapons (M48b): `held_from_morph` (the eye frame into the held frame, wound back out, the fullbright skin texels as glow), `classic_weapon_row`, `probe_under` (the lightmap under the player, 128 = 1), `muzzle_flash_light`, `flame_lights`, `pack_weapons`, `classic_fire_of` and `classic_fire_frame` (each weapon's muzzle-fire look and rate, the firing frames); the labs `classic-weapons` and `classic-weapons-fire` (GPU) |
+| `classic/enhance/cached.hpp/.cpp` | The cache read back by a game: `find_cache`, `cached_texture` (the albedo, glow in alpha), `cached_surface` (normal x, y, height and roughness in one texel, for the BSP scene's surface atlas: `r_relief`, `r_parallax`), `cached_skins`, `cached_picture`, `cached_rebake`, `cached_sound` (a sound's WAV, played in place of the pack's under `s_upscale`) |
+| `classic/enhance/shells.hpp/.cpp` | The spent cases (`r_shells`): the hull, brass and heavy brass; each one's bounce (`engine/detail/debris.hpp`'s shapes), its model coloured from the game's palette (`casing_model`), its landing sound by the surface's class (`casing_sound`, named `ce/shell/<case>/<class>/<variant>`); which gun throws which is each game's |
 | `classicenhance/tool/main.cpp` | The `classicenhance` executable (`verify`, `run`, `status`), one JSON object an answer |
 
 Beside it in the engine: `engine/vfs/zip.hpp` (the zip reader, also the `.pk3` container),

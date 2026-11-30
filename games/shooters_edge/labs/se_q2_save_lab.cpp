@@ -7,7 +7,7 @@
 //   left it and as he found it again; the pictures show the map from above both times (items still
 //   there in green, taken ones as red crosses, monsters alive in orange, dead in dark red).
 // - **A save loaded**: the game is saved (`listen_save`) part way through the walk, played on, and
-//   the save loaded into a new window (`listen_load_q2`) is played on with the same moves.
+//   the save loaded into a new window (`listen_load_rules_save`) is played on with the same moves.
 //   The metric is the frames whose `q2_digest` matched the game never stopped: all of them.
 // - **The autosave** made as the second map was entered, loaded: the player at its start with what
 //   he carried; **death**: a button a second after dying asks for the load menu.
@@ -20,7 +20,7 @@
 // rlava1).
 //
 // ge:summary Lab: Quake II's levels kept within a unit, a save loaded bit for bit, the autosave
-// ge:keywords lab se-q2-save q2 save load autosave revisit kept-level listen_load_q2
+// ge:keywords lab se-q2-save q2 save load autosave revisit kept-level listen_load_rules_save
 // ge:keywords q2_digest menu_loadgame
 // ge:skill shooter labs save
 // ge:test tests/shooters_edge_q2_save_test.cpp
@@ -51,6 +51,7 @@
 #include "shooters_edge/q2/server/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_save.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/server/game_module.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
@@ -181,6 +182,7 @@ struct Run {
 };
 
 bool change(cl::Listen& l, const cl::SearchPath& files, const std::string& to, std::string& error) {
+  l.pending_map.clear();  // an exit the blind walk ran into (rlava1's back to rmine1) is not taken
   l.rules->console("changelevel " + to);
   for (int i = 0; i < 60 && l.pending_map.empty(); i++) cl::listen_frame(l, {});
   if (l.pending_map != to) {
@@ -193,7 +195,7 @@ bool change(cl::Listen& l, const cl::SearchPath& files, const std::string& to, s
 }
 
 Run play(const cl::SearchPath& files, const std::string& first, const std::string& second,
-         int frames, std::string& error) {
+         int frames, bool god, std::string& error) {
   Run out;
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, first, error);
   if (!map) return out;
@@ -205,6 +207,9 @@ Run play(const cl::SearchPath& files, const std::string& first, const std::strin
     error = first + " did not play on Quake II's rules (no brushes?)";
     return out;
   }
+  // On a game's own maps the walk is blind: lava or a monster may kill him before the save, so
+  // he walks them in god mode (taken off again before the death the load menu follows).
+  sq->players[0].god = god;
   std::vector<bool> left_out;  // the items the map started without
   left_out.reserve(sq->entities.size());
   for (const sv::Q2Entity& e : sq->entities) left_out.push_back(e.item >= 0 && e.gone);
@@ -236,7 +241,9 @@ Run play(const cl::SearchPath& files, const std::string& first, const std::strin
   {
     cl::Listen other;
     other.opt = opt;
-    if (!cl::listen_load_q2(other, opt, file, "lab", error)) return out;
+    if (!cl::listen_load_rules_save(other, *shooters_edge::server::game_module("q2"), opt, file,
+                                    "lab", error))
+      return out;
     for (size_t k = 0; k < after.size(); k++) {
       other.view.y = after[k].angles.y;
       cl::listen_frame(other, after[k]);
@@ -252,7 +259,8 @@ Run play(const cl::SearchPath& files, const std::string& first, const std::strin
   if (!autosave.empty()) {
     cl::Listen other;
     other.opt = opt;
-    if (cl::listen_load_q2(other, opt, autosave, "save0", error)) {
+    if (cl::listen_load_rules_save(other, *shooters_edge::server::game_module("q2"), opt, autosave,
+                                   "save0", error)) {
       const sv::Q2Server& a = *sv::q2_of(*other.rules);
       out.came_health = a.players[0].body.health;
       out.autosave_ok = a.players[0].alive && a.map_name == second;
@@ -262,6 +270,7 @@ Run play(const cl::SearchPath& files, const std::string& first, const std::strin
   if (!change(l, files, first, error)) return out;
   out.found = seen(*sv::q2_of(*l.rules), left_out);
   // Death alone: a button a second on asks for the load menu.
+  sv::q2_of(*l.rules)->players[0].god = false;
   sv::fight_hurt(*sv::q2_of(*l.rules), 0, -1, {}, 10000, 0, 0, 0);
   for (int i = 0; i < 160 && !l.load_menu_asked; i++) {
     sh::MoveCmd cmd;
@@ -390,7 +399,7 @@ void run(gl::Lab& lab) {
     second = asked.substr(comma + 1);
   }
   const gl::Det det = own ? gl::Det::deterministic : gl::Det::measured;
-  const Run r = play(files, first, second, static_cast<int>(lab.arg_num("frames")), error);
+  const Run r = play(files, first, second, static_cast<int>(lab.arg_num("frames")), !own, error);
   if (!r.ok) {
     lab.fail(error, "Read the reason above. Skill: shooter.");
     return;

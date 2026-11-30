@@ -1,6 +1,6 @@
 // LAB `classic-weapons-fire`: the classic held weapons FIRING in the enhanced mode, on the
 // software adapter. Each weapon that throws a flame fires the engine's muzzle fire it is given
-// (classicenhance/weapons.hpp's `classic_fire_of`, a render/muzzle.hpp preset) from its real
+// (classic/enhance/weapons.hpp's `classic_fire_of`, a render/muzzle.hpp preset) from its real
 // model's muzzle: the shot plays the file's firing frames at ten a second, the placement kicks,
 // and the flame is staged every frame off the muzzle carried into the world through the gun's
 // lens (viewmodel's `muzzle_to_world`), so it rides the barrel. The flash the file draws is
@@ -20,7 +20,7 @@
 // ge:keywords lab gpu classicenhance viewmodel held-weapon muzzle muzzle-fire flame smoke fire
 // ge:keywords firing-frames hide-flame first-person shotgun nailgun grenade rocket
 // ge:skill classicenhance labs render
-// ge:test tests/classicenhance_weapons_test.cpp
+// ge:test tests/classic_enhance_weapons_test.cpp
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -29,9 +29,9 @@
 #include <vector>
 
 #include "camera/pose.hpp"
+#include "classic/enhance/weapons.hpp"
 #include "classicenhance/labs/fixtures.hpp"
 #include "classicenhance/source.hpp"
-#include "classicenhance/weapons.hpp"
 #include "core/math.hpp"
 #include "gpu/device.hpp"
 #include "lab/lab.hpp"
@@ -69,7 +69,7 @@ struct Gun {
 };
 
 // The weapon's fire: its preset with its knobs turned; false for a preset or a knob not known.
-bool look_of(const ce::ClassicFire& f, gr::MuzzleLook* out) {
+bool look_of(const ge::classic::ClassicFire& f, gr::MuzzleLook* out) {
   const gr::MuzzleLook* preset = gr::muzzle_look_by_id(f.muzzle);
   if (!preset) return false;
   *out = *preset;
@@ -95,7 +95,7 @@ std::string short_name(const std::string& path) {
 
 // The classic placement `t` s after a shot fired at 0: the row stepped at 120 Hz, kicked once.
 vm::Placement placement_at(double t) {
-  const vm::PlaceRow row = ce::classic_weapon_row();
+  const vm::PlaceRow row = ge::classic::classic_weapon_row();
   vm::PlaceState st;
   vm::PlaceInput in;
   in.shot = 1;
@@ -118,11 +118,11 @@ Moment moment_at(const Gun& g, double t, bool stream, double until) {
   Moment m;
   const int frames = int(g.held.frames.size());
   if (stream && t <= until) {
-    ce::classic_stream_frame(frames, t, &m.a, &m.b, &m.ft);
+    ge::classic::classic_stream_frame(frames, t, &m.a, &m.b, &m.ft);
   } else {
     // The last shot's frames play out.
     const double last = stream ? std::floor(until / g.refire_s + 1e-9) * g.refire_s : 0;
-    ce::classic_fire_frame(frames, t - last, &m.a, &m.b, &m.ft);
+    ge::classic::classic_fire_frame(frames, t - last, &m.a, &m.b, &m.ft);
   }
   m.place = placement_at(t);
   return m;
@@ -133,7 +133,7 @@ gr::MuzzlePose pose_at(const Gun& g, const ge::camera::Pose& view, const Moment&
                        int shot_frame) {
   gr::MuzzlePose p;
   vm::muzzle_to_world(g.held, m.a, m.b, m.ft, m.place, 0, view, p.at, p.dir, p.up,
-                      ce::classic_shot_barrel(g.held, shot_frame));
+                      ge::classic::classic_shot_barrel(g.held, shot_frame));
   return p;
 }
 
@@ -186,14 +186,14 @@ void draw_gun(gl::Picture& pic, const Gun& g, const Moment& m, const ge::camera:
   if (sun_el > 0) probe.direct[0] = probe.direct[1] = probe.direct[2] = 0.5f;
   std::vector<vm::PointLight> lights;
   if (burning > 0) {
-    vm::PointLight l = ce::muzzle_flash_light(m.pose.at);
+    vm::PointLight l = ge::classic::muzzle_flash_light(m.pose.at);
     l.intensity *= float(burning);
     lights.push_back(l);
   }
   std::vector<float> gp, gn;
   vm::place_held(g.held, m.place, m.a, m.b, m.ft, gp, gn);
   const float grip[3] = {float(m.place.m[3]), float(m.place.m[7]), float(m.place.m[11] + 0.4)};
-  vm::Lighting lit = vm::light_held(probe, lights, view, grip, ce::kClassicFloor);
+  vm::Lighting lit = vm::light_held(probe, lights, view, grip, ge::classic::kClassicFloor);
   lit.gloss = 0.25f;
   const float black[3] = {0, 0, 0};
   vm::ViewTarget t = vm::make_target(pic.width, pic.height, 2, black);
@@ -292,9 +292,13 @@ void run(gl::Lab& lab) {
   const std::string path = lab.arg("source");
   std::string error;
   if (path.empty()) {
-    const ce::Palette palette = ce::labs::fixture_palette();
-    Gun g{"fixture", ce::held_from_morph(ce::labs::fixture_weapon(palette), palette), {}, {}, 0.5};
-    const ce::ClassicFire* f = ce::classic_fire_of("v_shot");
+    const ge::classic::Palette palette = ce::labs::fixture_palette();
+    Gun g{"fixture",
+          ge::classic::held_from_morph(ce::labs::fixture_weapon(palette), palette),
+          {},
+          {},
+          0.5};
+    const ge::classic::ClassicFire* f = ge::classic::classic_fire_of("v_shot");
     look_of(*f, &g.look);
     g.preset = *gr::muzzle_look_by_id(f->muzzle);
     g.refire_s = f->refire_s;
@@ -312,20 +316,24 @@ void run(gl::Lab& lab) {
       lab.fail("the pack has no gfx/palette.lmp", "next: give --source the classic pack.");
       return;
     }
-    ce::Palette palette;
+    ge::classic::Palette palette;
     const auto pb = ge::vfs::pak_file(src.pack, *pal);
     std::copy(pb.begin(), pb.end(), palette.rgb.begin());
     std::vector<std::string> skipped;
-    for (ce::PackWeapon& pw : ce::pack_weapons(src.pack, &skipped)) {
-      const ce::ClassicFire* f = ce::classic_fire_of(pw.name);
+    for (ge::classic::PackWeapon& pw : ge::classic::pack_weapons(src.pack, &skipped)) {
+      const ge::classic::ClassicFire* f = ge::classic::classic_fire_of(pw.name);
       if (!f || f->muzzle.empty()) continue;
-      Gun g{short_name(pw.name), ce::held_from_morph(pw.model, palette), {}, {}, f->refire_s};
+      Gun g{short_name(pw.name),
+            ge::classic::held_from_morph(pw.model, palette),
+            {},
+            {},
+            f->refire_s};
       if (look_of(*f, &g.look)) g.preset = *gr::muzzle_look_by_id(f->muzzle);
       if (!look_of(*f, &g.look)) {
         lab.fail(
             "no muzzle look for " + g.name + " (\"" + std::string(f->muzzle) + "\" " +
                 std::string(f->knobs) + ")",
-            "next: name a render/muzzle.hpp preset and its knobs in classicenhance/weapons.cpp.");
+            "next: name a render/muzzle.hpp preset and its knobs in classic/enhance/weapons.cpp.");
         return;
       }
       guns.push_back(std::move(g));
@@ -512,7 +520,7 @@ const gl::LabSpec kSpec{
     "classic-weapons-fire",
     gl::LabKind::picture,
     "plugin:classicenhance",
-    "plugins/classicenhance/weapons",
+    "plugins/classic/enhance/weapons",
     "classicenhance",
     "Does each classic weapon fire its own muzzle fire from its own barrel, riding the firing "
     "frames, with the file's flash gone?",

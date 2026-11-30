@@ -51,6 +51,11 @@ void bind(gc::Cvars& cv, gc::CvarSpec spec, T* field) {
 
 }  // namespace
 
+void bind_setting(gc::Cvars& cv, const gc::CvarSpec& spec, bool* field) { bind(cv, spec, field); }
+void bind_setting(gc::Cvars& cv, const gc::CvarSpec& spec, std::string* field) {
+  bind(cv, spec, field);
+}
+
 void add_cvars(ge::console::Console& con, Picture& picture) {
   auto& cv = con.cvars();
   bind(cv,
@@ -710,46 +715,6 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                   "the default)",
         .related = "vid_hwgamma r_modulate"},
        &picture.gamma);
-  ge::classic::bind_switches(cv, &picture.ce);
-  bind(cv,
-       {.name = "r_enhance",
-        .fallback = "1",
-        .flags = gc::kArchive,
-        .help =
-            "Classic enhance as a whole: off, the game as its packs have it, whatever each switch "
-            "switch says.",
-        .kind = gc::CvarKind::boolean,
-        .min = 0,
-        .max = 1,
-        .values = "0: none of it, every classic-enhance switch kept as set for when it is on "
-                  "again; 1: each "
-                  "classic-enhance switch as set (the default)",
-        .related = "r_quality r_look"},
-       &picture.enhance);
-  // Each dear switch's level when it is on (Stops), beside its classic-enhance switch.
-  const auto level = [&](const char* name, const char* help, const char* values,
-                         std::string* field) {
-    bind(cv,
-         {.name = name,
-          .flags = gc::kArchive,
-          .help = help,
-          .kind = gc::CvarKind::text,
-          .values = values},
-         field);
-  };
-  level("r_shadows_live_quality", "The live lights' shadows with r_shadows_live on.",
-        "low: the walls' alone, no figure's; medium: the figures' too, hard-edged; high: soft by "
-        "each flame's size, from every light (the default)",
-        &picture.shadows_quality);
-  level("r_water_quality", "The water with r_water on.",
-        "low: a still surface lit by the room, no reflection; medium: its chop and the room "
-        "reflected off the screen; high: the room mirrored whole, the sun's caustics and shafts "
-        "(the default)",
-        &picture.water_quality);
-  level("r_skies_quality", "The sky with r_skies on.",
-        "low: our sky with its mean cloud, no cloud layer; medium: the cloud layer too; high: and "
-        "the far land round the map seen from high up (the default)",
-        &picture.skies_quality);
   ge::brush::app::add_weather_cvars(cv, picture.weather);
   // What a player reads next after each of these (the Related line in their help).
   constexpr std::pair<const char*, const char*> kRelated[] = {

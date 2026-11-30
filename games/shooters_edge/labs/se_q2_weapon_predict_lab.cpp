@@ -44,6 +44,7 @@
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
@@ -130,7 +131,7 @@ bool open_session(Session& s, double latency_ms, std::string& error, Kit kit = K
   gn::open_sim_transport(s.st, s.net, gn::sim_address(0, cn::kPortQ2));
   if (!cn::q2_net_start(s.server, s.rules, s.st, {}, error)) return false;
   gn::open_sim_transport(s.ct, s.net, gn::sim_address(1, 27901));
-  s.remote.q2_game = [] { return true; };
+  s.remote.game = [] { return cn::net_module("q2"); };
   s.remote.read_file = [](const std::string&, const std::string&) {
     return std::vector<uint8_t>{1};  // it has every file
   };
@@ -200,14 +201,16 @@ Run run_session(double latency_ms, bool on, bool latch, int fps, int presses) {
   std::string error;
   if (!open_session(s, latency_ms, error)) return out;
   const int64_t window_us = 1000000 / fps;
-  for (int i = 0; i < 6 * fps && (!s.remote.q2 || s.remote.q2->stage != cn::ClientStage::active);
+  for (int i = 0; i < 6 * fps && (!cn::q2_remote(s.remote).end ||
+                                  cn::q2_remote(s.remote).end->stage != cn::ClientStage::active);
        i++)
     window_frame(s, window_us);
-  if (!s.remote.q2 || s.remote.q2->stage != cn::ClientStage::active) return out;
+  if (!cn::q2_remote(s.remote).end || cn::q2_remote(s.remote).end->stage != cn::ClientStage::active)
+    return out;
   s.remote.hands.impulse = 4;  // the machinegun (`use Machinegun`)
   for (int i = 0; i < 2 * fps; i++) window_frame(s, window_us);  // picked up and raised
   s.remote.weapon.predict = on;
-  s.remote.q2_weapon.stock_rule = latch;  // a stock server's press rule on ours
+  cn::q2_remote(s.remote).weapon.stock_rule = latch;  // a stock server's press rule on ours
   const dc::DemoState& d = s.remote.demo.state;
   const int frames = static_cast<int>(kCycleS * fps * presses);
   const int cycle = static_cast<int>(kCycleS * fps);
@@ -217,7 +220,7 @@ Run run_session(double latency_ms, bool on, bool latch, int fps, int presses) {
   int32_t bullets_at_press = 0;
   int predicted = 0;
   std::vector<int32_t> pred_frames, serv_frames;
-  const cn::Q2ShotAudit& audit = s.remote.q2_weapon.audit;
+  const cn::Q2ShotAudit& audit = cn::q2_remote(s.remote).weapon.audit;
   uint32_t pred_seen = audit.predicted_n, serv_seen = audit.server_n;
   for (int i = 0; i < frames; i++) {
     const int in_cycle = i % cycle;
@@ -229,7 +232,7 @@ Run run_session(double latency_ms, bool on, bool latch, int fps, int presses) {
     }
     s.remote.hands.buttons = in_cycle < held ? sh::kButtonAttack : 0;
     window_frame(s, window_us);
-    if (s.remote.q2_weapon.on) predicted++;
+    if (cn::q2_remote(s.remote).weapon.on) predicted++;
     for (; pred_seen != audit.predicted_n; pred_seen++)
       pred_frames.push_back(audit.predicted[pred_seen & 31]);
     for (; serv_seen != audit.server_n; serv_seen++)
@@ -264,7 +267,7 @@ Run run_session(double latency_ms, bool on, bool latch, int fps, int presses) {
   out.predicted = predicted > frames / 2;
   if (on) audit_shots(pred_frames, serv_frames, out);
   out.filled = static_cast<int>(audit.filled);
-  out.round_trip_ms = s.remote.q2->latency * 1000;
+  out.round_trip_ms = cn::q2_remote(s.remote).end->latency * 1000;
   out.first_heard_ms /= out.presses;
   out.first_frame_ms /= out.presses;
   out.first_ammo_ms /= out.presses;
@@ -301,10 +304,12 @@ Times run_act(Act act, double latency_ms, bool on, int fps, int cues) {
   std::string error;
   if (!open_session(s, latency_ms, error, Kit::arsenal)) return out;
   const int64_t window_us = 1000000 / fps;
-  for (int i = 0; i < 6 * fps && (!s.remote.q2 || s.remote.q2->stage != cn::ClientStage::active);
+  for (int i = 0; i < 6 * fps && (!cn::q2_remote(s.remote).end ||
+                                  cn::q2_remote(s.remote).end->stage != cn::ClientStage::active);
        i++)
     window_frame(s, window_us);
-  if (!s.remote.q2 || s.remote.q2->stage != cn::ClientStage::active) return out;
+  if (!cn::q2_remote(s.remote).end || cn::q2_remote(s.remote).end->stage != cn::ClientStage::active)
+    return out;
   const int key = act == Act::spin ? 5 : act == Act::grenade ? 11 : 4;  // `use` by number key
   for (int i = 0; i < fps; i++) window_frame(s, window_us);             // everything picked up
   s.remote.hands.impulse = static_cast<uint8_t>(key);
@@ -412,10 +417,12 @@ Missiles run_missiles(int key, double latency_ms, bool on, int fps, int cues, do
   std::string error;
   if (!open_session(s, latency_ms, error, Kit::launchers)) return out;
   const int64_t window_us = 1000000 / fps;
-  for (int i = 0; i < 6 * fps && (!s.remote.q2 || s.remote.q2->stage != cn::ClientStage::active);
+  for (int i = 0; i < 6 * fps && (!cn::q2_remote(s.remote).end ||
+                                  cn::q2_remote(s.remote).end->stage != cn::ClientStage::active);
        i++)
     window_frame(s, window_us);
-  if (!s.remote.q2 || s.remote.q2->stage != cn::ClientStage::active) return out;
+  if (!cn::q2_remote(s.remote).end || cn::q2_remote(s.remote).end->stage != cn::ClientStage::active)
+    return out;
   for (int i = 0; i < fps; i++) window_frame(s, window_us);  // everything picked up
   s.remote.hands.impulse = static_cast<uint8_t>(key);
   for (int i = 0; i < 3 * fps; i++) window_frame(s, window_us);  // chosen and raised

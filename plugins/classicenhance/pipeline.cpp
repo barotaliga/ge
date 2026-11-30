@@ -18,7 +18,7 @@
 
 #include "brush/read.hpp"
 #include "brush/wal.hpp"
-#include "classicenhance/cache.hpp"
+#include "classic/enhance/cache.hpp"
 #include "classicenhance/lightmaps.hpp"
 #include "classicenhance/pictures.hpp"
 #include "classicenhance/upscaler.hpp"
@@ -59,7 +59,7 @@ std::string num(double v) {
 
 // Which upscaler made the pictures: none (the kernel) keeps the key a run without one always had.
 std::string network_key(const EnhanceOptions& e) {
-  std::string key = e.fullbright_first == kFullbrightFirst
+  std::string key = e.fullbright_first == classic::kFullbrightFirst
                         ? ""  // Quake's range keeps the key a run before the field had
                         : " fullbright " + std::to_string(e.fullbright_first);
   if (e.network == nullptr) return key;
@@ -102,7 +102,7 @@ std::string stage_key(Stage s, const RunOptions& o) {
 }
 
 bool save_png(const fs::path& path, const assets::Image& img) {
-  return write_whole(path, lab::encode_png({img.width, img.height, img.rgba}));
+  return classic::write_whole(path, lab::encode_png({img.width, img.height, img.rgba}));
 }
 
 // A STAGE'S RESUME JOURNAL, <dir>/<stage>.partial: its key on the first line, then one line an
@@ -193,10 +193,10 @@ bool run_pack(const Source& src, const fs::path& dir, Reports& rep, StageResult&
               std::string* error) {
   rep.started(1);
   const std::string first = classic::content::pack_name(*src.profile, 0);
-  bool copied = write_whole(dir / "pack" / first, src.pack);
+  bool copied = classic::write_whole(dir / "pack" / first, src.pack);
   for (const LaterPack& p : src.later)
-    copied = copied && write_whole(dir / "pack" / p.name, p.bytes);
-  if (!copied || !write_text(dir / "NOTICE.txt", kNotice)) {
+    copied = copied && classic::write_whole(dir / "pack" / p.name, p.bytes);
+  if (!copied || !classic::write_text(dir / "NOTICE.txt", kNotice)) {
     *error = "cannot write into " + dir.string() + "; check the cache folder is writable";
     return false;
   }
@@ -216,7 +216,7 @@ bool run_pack(const Source& src, const fs::path& dir, Reports& rep, StageResult&
     text += "zip-sha256 " + src.zip_sha256 + "\nzip " +
             (src.zip ? src.zip->what : "not a known release zip; its pack is") + "\n";
   }
-  if (!write_text(dir / "source.txt", text)) {
+  if (!classic::write_text(dir / "source.txt", text)) {
     *error = "cannot write " + (dir / "source.txt").string();
     return false;
   }
@@ -230,7 +230,7 @@ bool run_pack(const Source& src, const fs::path& dir, Reports& rep, StageResult&
 
 bool run_textures(const Source& src, const fs::path& dir, const RunOptions& o, Reports& rep,
                   StageResult& r, std::string* error) {
-  Palette palette;
+  classic::Palette palette;
   std::vector<PackTexture> textures;
   if (!pack_textures(src.content(), &palette, &textures, error, *src.profile)) return false;
   if (o.texture_limit > 0 && textures.size() > o.texture_limit) textures.resize(o.texture_limit);
@@ -251,7 +251,7 @@ bool run_textures(const Source& src, const fs::path& dir, const RunOptions& o, R
     const Enhanced e = enhance_texture(t.name, material_of(t.name, t.marks, src.profile->words),
                                        t.indexed, t.width, t.height, palette, o.textures);
     const uint32_t files_before = r.files;
-    const std::string folder = safe_name(t.name);
+    const std::string folder = classic::safe_name(t.name);
     const fs::path at = dir / "textures" / folder;
     bool ok = save_png(at / "albedo.png", e.albedo);
     r.files++;
@@ -275,13 +275,13 @@ bool run_textures(const Source& src, const fs::path& dir, const RunOptions& o, R
     index += line + "\n";
     rep.keep(t.name, std::to_string(r.files - files_before) + " " + line);
     if (o.progress) {
-      const assets::Image source = to_rgba(t.indexed, t.width, t.height, palette);
+      const assets::Image source = classic::to_rgba(t.indexed, t.width, t.height, palette);
       if (!rep.item(t.name, error, &source, &e.albedo)) return false;
     } else if (!rep.item(t.name, error)) {
       return false;
     }
   }
-  if (!write_text(dir / "textures" / "index.txt", index)) {
+  if (!classic::write_text(dir / "textures" / "index.txt", index)) {
     *error = "cannot write " + (dir / "textures" / "index.txt").string();
     return false;
   }
@@ -304,10 +304,10 @@ bool run_lightmaps(const Source& src, const fs::path& dir, const RunOptions& o, 
   const std::vector<const vfs::PakEntry*> maps = classic::content::assets_of(pak, profile.maps);
   // The game's palette, in whichever form its row keeps it (Quake II's at a PCX picture's end);
   // none read: the textures' means fall back to grey.
-  Palette pal;
+  classic::Palette pal;
   std::string no_palette;
   std::span<const uint8_t> palette;
-  if (read_palette(profile, pak, src.content(), &pal, &no_palette)) palette = pal.rgb;
+  if (classic::read_palette(profile, pak, src.content(), &pal, &no_palette)) palette = pal.rgb;
   rep.started(maps.size());
   uint64_t luxels = 0, bytes = 0;
   for (const vfs::PakEntry* e : maps) {
@@ -369,7 +369,7 @@ bool run_sounds(const Source& src, const fs::path& dir, const RunOptions& o, Rep
     SoundReport rep;
     const Pcm out = enhance_sound(in, o.sounds, &rep);
     const std::string rel = e->path.substr(past);
-    if (!write_whole(dir / "sounds" / rel, write_wav(out))) {
+    if (!classic::write_whole(dir / "sounds" / rel, write_wav(out))) {
       *error = "cannot write " + (dir / "sounds" / rel).string();
       return false;
     }
@@ -382,7 +382,7 @@ bool run_sounds(const Source& src, const fs::path& dir, const RunOptions& o, Rep
     reports.keep(rel, line);
     if (!reports.item(rel, error)) return false;
   }
-  if (!write_text(dir / "sounds" / "index.txt", index)) {
+  if (!classic::write_text(dir / "sounds" / "index.txt", index)) {
     *error = "cannot write " + (dir / "sounds" / "index.txt").string();
     return false;
   }
@@ -395,8 +395,8 @@ bool run_models(const Source& src, const fs::path& dir, const RunOptions& o, Rep
                 StageResult& r, std::string* error) {
   vfs::Pak pak;
   if (!vfs::read_pak(src.content(), &pak, error)) return false;
-  Palette palette;
-  if (!read_palette(*src.profile, pak, src.content(), &palette, error)) return false;
+  classic::Palette palette;
+  if (!classic::read_palette(*src.profile, pak, src.content(), &palette, error)) return false;
   ModelStats stats;
   ModelOptions models = o.models;
   models.each = [&](const std::string& name, uint32_t done, uint32_t total) {
@@ -417,7 +417,7 @@ bool run_models(const Source& src, const fs::path& dir, const RunOptions& o, Rep
 
 bool run_pictures(const Source& src, const fs::path& dir, const RunOptions& o, Reports& rep,
                   StageResult& r, std::string* error) {
-  Palette palette;
+  classic::Palette palette;
   std::vector<PackPicture> pictures;
   if (!pack_pictures(src.pack, &palette, &pictures, error, *src.profile)) return false;
   rep.started(pictures.size());
@@ -450,7 +450,7 @@ bool run_pictures(const Source& src, const fs::path& dir, const RunOptions& o, R
     rep.keep(p.name, line);
     if (!rep.item(p.name, error, &before, &after)) return false;
   }
-  if (!write_text(dir / "pictures" / "index.txt", index)) {
+  if (!classic::write_text(dir / "pictures" / "index.txt", index)) {
     *error = "cannot write " + (dir / "pictures" / "index.txt").string();
     return false;
   }
@@ -490,13 +490,13 @@ bool stage_named(const std::string& name, Stage* out) {
   return false;
 }
 
-bool pack_textures(std::span<const uint8_t> pack_bytes, Palette* palette,
+bool pack_textures(std::span<const uint8_t> pack_bytes, classic::Palette* palette,
                    std::vector<PackTexture>* out, std::string* error,
                    const classic::content::Profile& profile) {
   out->clear();
   vfs::Pak pak;
   if (!vfs::read_pak(pack_bytes, &pak, error)) return false;
-  if (!read_palette(profile, pak, pack_bytes, palette, error)) return false;
+  if (!classic::read_palette(profile, pak, pack_bytes, palette, error)) return false;
   std::set<std::string> seen;
   for (const vfs::PakEntry* e : classic::content::assets_of(pak, profile.maps)) {
     brush::Map map;
@@ -548,12 +548,13 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
   // The game's fullbright range, from its profile (Quake's last 32 colours; none in Quake II).
   RunOptions opts = asked_for;
   if (source.profile != nullptr) opts.textures.fullbright_first = source.profile->fullbright_first;
-  const fs::path root = root_in.empty() ? default_cache_root() : root_in;
+  const fs::path root = root_in.empty() ? classic::default_cache_root() : root_in;
   if (root.empty()) {
     *error = "no cache folder: set GE_CLASSIC_CACHE to a folder on this machine";
     return false;
   }
-  report->dir = pack_dir(root, source.set_sha256.empty() ? source.pack_sha256 : source.set_sha256);
+  report->dir =
+      classic::pack_dir(root, source.set_sha256.empty() ? source.pack_sha256 : source.set_sha256);
   // A set whose sounds are remade already (known_sets.hpp): its sounds are left as the packs hold
   // them; every other stage runs as for any pack.
   const KnownSet* remade =
@@ -575,7 +576,7 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
       skip("not asked for");
       continue;
     }
-    if (!opts.force && recorded_key(report->dir, stage_name(s)) == key) {
+    if (!opts.force && classic::recorded_key(report->dir, stage_name(s)) == key) {
       std::error_code gone;  // a journal left by a cut-off forced rerun of a current stage
       fs::remove(report->dir / (std::string(stage_name(s)) + ".partial"), gone);
       skip("up to date");
@@ -619,7 +620,7 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
       *error = std::string(stage_name(s)) + " stage: " + *error;
       return false;
     }
-    if (!write_record(report->dir, stage_name(s), key)) {
+    if (!classic::write_record(report->dir, stage_name(s), key)) {
       *error =
           "cannot record the " + std::string(stage_name(s)) + " stage in " + report->dir.string();
       return false;

@@ -32,7 +32,6 @@
 // <name>` keep and bring back a single-player game, in the player's own folder
 // (client/installs.hpp's `own_files`) as the settings are in theirs (client/settings.hpp). Quake
 // II's unit movie and the game's last picture play over the window (cinematic.hpp).
-//
 // THE LOBBY: its own screen over the title's night until F4 joins the warmup (lobby_console).
 //
 // THE BENCHMARK: `timedemo <demo>` (`-timedemo`, which quits when done) plays a recorded game one
@@ -161,6 +160,7 @@
 #include "shooters_edge/net/window_words.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q2/client/q2_bar.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/commands.hpp"
 #include "shooters_edge/server/mod_match.hpp"
@@ -224,7 +224,7 @@ int run_main(int argc, char** argv) {
   cl::add_cvars(console, controls);  // the shooter's controls in their layer, then the shell's
   cl::default_binds(console);        // before the configs, which rebind what the player changed
   console.cvars().set_layer(cl::kLayerClassic);
-  shooters_edge::look::add_cvars(console, picture);
+  shooters_edge::look::add_picture_cvars(console, picture);
   cl::ViewFrom view_from;  // r_viewfrom and viewfrom: a picture of one spot (client/view_from.hpp)
   ge::render::GpuDebug gpu_debug;  // gpustats and gpudebug (render/gpu_debug.hpp)
   cl::add_view_from(console, view_from);
@@ -376,16 +376,16 @@ int run_main(int argc, char** argv) {
   const cl::GameBindings bindings{.files = &files,
                                   .crosshair = &hud.crosshair,
                                   .mouse = &controls.mouse,
-                                  .crouch = &remote.q2_ahead.crouch,
-                                  .show_misses = &remote.q2_ahead.show_misses,
-                                  .shownet = &remote.q2_shownet,
-                                  .showpackets = &remote.q2_showpackets,
+                                  .crouch = &sn::q2_remote(remote).ahead.crouch,
+                                  .show_misses = &sn::q2_remote(remote).ahead.show_misses,
+                                  .shownet = &sn::q2_remote(remote).shownet,
+                                  .showpackets = &sn::q2_remote(remote).showpackets,
                                   .noskins = &picture.stock_figures,
                                   .items_still = &picture.items_still,
                                   .model_shadows = &picture.model_shadows,
                                   .flash_blend = &picture.flash_blend,
                                   .view = &view_settings,
-                                  .moves = &remote.q2_maxfps,
+                                  .moves = &sn::q2_remote(remote).maxfps,
                                   .stuff_level = &remote.stuff.level,
                                   .frame_cap = &pacing.settings.max_fps,
                                   .light_intensity = &picture.light_intensity,
@@ -408,14 +408,16 @@ int run_main(int argc, char** argv) {
   const auto outside = [&](const std::function<void()>& run) {
     cl::without_game_cvars(console, game_cvars, started_game, bindings, run);
   };
-  remote.q2_game = [&args] { return sp::game_or_quake(args.profile).id == "q2"; };  // +connect's
+  remote.game = [&args] { return sn::net_module(sp::game_or_quake(args.profile).id); };
   const uint64_t first_ns = ge::platform::now_ns();
   ge::console::add_clock_macros(
       console, {.local = [] { return cl::local_time(); },
                 .uptime_s =
                     [first_ns] {
                       return static_cast<double>(ge::platform::now_ns() - first_ns) * 1e-9;
-                    }});  // $com_date, $com_time, $com_uptime, $random
+                    }});             // $com_date, $com_time, $com_uptime, $random
+  cl::RemixSettings remix_settings;  // bound before the configs and `+cr_enabled 1` run
+  cl::bind_remix(console.cvars(), &remix_settings);
   if (const cl::ConfigsRun ran = cl::start_configs(console, args.basedir, args.game, content_row(),
                                                    args.plus, {series, outside});
       ran.passed_over > 0)
@@ -553,7 +555,7 @@ int run_main(int argc, char** argv) {
   // The main menu's maps, its classic pictures when the packs carry them, and enhance's packs.
   // The install's game's adapter, copied: LOAD GAME of another install swaps it for every reader.
   cl::GameAdapter adapter = cl::adapter_of(sp::game_or_quake(args.profile));
-  remote.q2_game = [&adapter] { return adapter.game->id == "q2"; };
+  remote.game = [&adapter] { return sn::net_module(adapter.game->id); };
   shooters_edge::menu::Host menu_host{.console = &console,
                                       .maps = adapter.list_maps(adapter, files),
                                       .files = &files.vfs,
@@ -706,8 +708,6 @@ int run_main(int argc, char** argv) {
     cl::load_world(loader, files, *listen.map, picture, listen.server->models, adapter, at,
                    listen.server->vwep);
   };
-  cl::RemixSettings remix_settings;  // opened again as cr_enabled or the played game changes
-  cl::bind_remix(console.cvars(), &remix_settings);
   loader.remix = &remix;
   // Quake II's bar over the classic status while the rules wear its weapons (remix_bar.hpp).
   // Under it: the chat lines on screen (scr_chathud) alone of the HUD, in its letters (scr_font).
@@ -1381,13 +1381,9 @@ int run_main(int argc, char** argv) {
       folder_ask.clear();
     }
     // A run of the enhancing ended: the world drawn again from what it wrote (when it wrote any).
-    if (game_menu.take_ended()) {
-      const ge::classicenhance::BoardView b = game_menu.job()->view();
-      console.print(b.finished ? "classic enhance: " + game_menu.game() + " enhanced"
-                               : "classic enhance: stopped: " + b.error);
-      const ge::classicenhance::RunReport report = game_menu.job()->report();
-      if (std::any_of(report.stages.begin(), report.stages.end(),
-                      [](const ge::classicenhance::StageResult& r) { return r.ran; })) {
+    if (const std::optional<shooters_edge::menu::RunEnded> ended = game_menu.take_ended()) {
+      console.print(ended->said);
+      if (ended->wrote) {
         pictures_enhanced = load_pictures(false);
         if (world && listen.server != nullptr && listen.map && !bench.active) load_listen_world(t);
       }
@@ -1509,8 +1505,8 @@ int run_main(int argc, char** argv) {
       cl::Moves moves = hands ? cl::button_moves(controls) : cl::Moves{};
       if (remote.active) {  // the weapon groups and the quick weapon off what the server last
                             // said (weapon_groups.hpp, quick_fire.hpp)
-        const se::Status said = remote.q2 ? cl::q2_joined_status(remote.demo.state, t)
-                                          : cl::demo_status(remote.demo.state, t);
+        const se::Status said = remote.joined ? cl::q2_joined_status(remote.demo.state, t)
+                                              : cl::demo_status(remote.demo.state, t);
         cl::weapon_moves(controls, adapter.game->weapon_groups, said, t, moves);
       }
       sn::remote_hands(remote, moves, played, controls, wall);

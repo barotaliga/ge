@@ -12,6 +12,8 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_downloads.hpp"
 
 namespace cn = shooters_edge::net;
 

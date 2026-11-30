@@ -25,16 +25,16 @@ struct FixtureTexture {
   std::vector<uint8_t> indexed;
 };
 
-Palette fixture_palette();
-std::vector<FixtureTexture> fixture_textures(const Palette& palette);
+classic::Palette fixture_palette();
+std::vector<FixtureTexture> fixture_textures(const classic::Palette& palette);
 // The index of the palette colour nearest (r, g, b) among the entries below the fullbright ones.
-uint8_t nearest_index(const Palette& palette, int r, int g, int b);
+uint8_t nearest_index(const classic::Palette& palette, int r, int g, int b);
 // The labs' held weapon: a receiver, a barrel and a glowing sight made of boxes, authored at the
 // eye as the classic files author theirs, a rest frame and a recoiled one, written as a classic
 // model file and read back (so the labs go through the reader the pack's weapons go through).
-morph::Model fixture_weapon(const Palette& palette);
+morph::Model fixture_weapon(const classic::Palette& palette);
 // A pack the pipeline runs every stage on: the palette, two maps of the brush plugin's fixture,
 // a looping sound, the morph plugin's fixture model and sprite, and a picture in a wad.
-std::vector<uint8_t> fixture_pack(const Palette& palette);
+std::vector<uint8_t> fixture_pack(const classic::Palette& palette);
 
 }  // namespace ge::classicenhance::labs

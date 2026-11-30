@@ -122,7 +122,7 @@ TEST(small_network_matches_the_reference_values_and_its_bits) {
 
 TEST(texture_enhancer_uses_the_network_in_place_of_the_kernel) {
   const ce::Upscaler u = small();
-  ce::Palette palette;
+  ge::classic::Palette palette;
   for (int i = 0; i < 256; i++) {
     palette.rgb[size_t(i) * 3] = uint8_t(i);
     palette.rgb[size_t(i) * 3 + 1] = uint8_t(255 - i);

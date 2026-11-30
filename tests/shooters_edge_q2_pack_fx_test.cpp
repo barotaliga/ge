@@ -16,6 +16,7 @@
 #include "check.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/q2/client/q2_fx_state.hpp"
 #include "shooters_edge/q2/client/q2_model_fx.hpp"
 #include "shooters_edge/q2/client/q2_temp_fx.hpp"
 
@@ -75,16 +76,17 @@ TEST(the_green_blasters_and_flechettes_hits_wear_the_flares_skins_and_lights) {
   cl::FxFrame out;
   const double p[3] = {0, 0, 0};
   CHECK(cl::q2_pack_point(s, point("te_blaster2", 30), p, 0, out));
-  CHECK(out.births.size() == 40 && s.q2_models.size() == 1);
-  CHECK(s.q2_models[0].skin == 1 && s.q2_models[0].light == 150);
-  CHECK(s.q2_models[0].rgb[0] == 0 && s.q2_models[0].rgb[1] == 1 && s.q2_models[0].rgb[2] == 0);
+  CHECK(out.births.size() == 40 && cl::q2_fx(s).models.size() == 1);
+  CHECK(cl::q2_fx(s).models[0].skin == 1 && cl::q2_fx(s).models[0].light == 150);
+  CHECK(cl::q2_fx(s).models[0].rgb[0] == 0 && cl::q2_fx(s).models[0].rgb[1] == 1 &&
+        cl::q2_fx(s).models[0].rgb[2] == 0);
   CHECK(cl::q2_pack_point(s, point("te_flechette", 55), p, 0, out));
-  CHECK(out.births.size() == 80 && s.q2_models.size() == 2);
-  CHECK(s.q2_models[1].skin == 2 && near(s.q2_models[1].rgb[2], 0.75));
+  CHECK(out.births.size() == 80 && cl::q2_fx(s).models.size() == 2);
+  CHECK(cl::q2_fx(s).models[1].skin == 2 && near(cl::q2_fx(s).models[1].rgb[2], 0.75));
   // The flare fades over 0.3 s, its light with it.
-  const cl::Q2FxPose half = cl::q2_model_fx_pose(s.q2_models[1], 0.15, true);
+  const cl::Q2FxPose half = cl::q2_model_fx_pose(cl::q2_fx(s).models[1], 0.15, true);
   CHECK(half.alive && half.skin == 2 && near(half.alpha, 0.5) && near(half.light, 75));
-  CHECK(!cl::q2_model_fx_pose(s.q2_models[1], 0.31, true).alive);
+  CHECK(!cl::q2_model_fx_pose(cl::q2_fx(s).models[1], 0.31, true).alive);
 }
 
 TEST(blood_sparks_and_steam_throw_their_counts) {
@@ -97,7 +99,7 @@ TEST(blood_sparks_and_steam_throw_their_counts) {
     cl::FxState s = state();
     cl::FxFrame out;
     CHECK(cl::q2_pack_point(s, point(name, cl::q2_pack_te_code(name)), p, 0, out));
-    CHECK(out.births.size() == count && s.q2_models.empty());
+    CHECK(out.births.size() == count && cl::q2_fx(s).models.empty());
   }
   cl::FxState s = state();
   cl::FxFrame out;
@@ -121,10 +123,11 @@ TEST(the_disruptors_burst_throws_black_specks_and_darkens_for_a_tenth) {
   cl::FxFrame out;
   const double p[3] = {0, 0, 0};
   CHECK(cl::q2_classic_blast(s, 47, {0, 0, 0}, p, false, 0, out));
-  CHECK(out.births.size() == 128 && s.q2_models.size() == 1 && !s.q2_models[0].drawn);
-  const cl::Q2FxPose lit = cl::q2_model_fx_pose(s.q2_models[0], 0.05, true);
-  CHECK(lit.alive && lit.light == 150 && s.q2_models[0].rgb[0] == -1);
-  CHECK(!cl::q2_model_fx_pose(s.q2_models[0], 0.11, true).alive);
+  CHECK(out.births.size() == 128 && cl::q2_fx(s).models.size() == 1 &&
+        !cl::q2_fx(s).models[0].drawn);
+  const cl::Q2FxPose lit = cl::q2_model_fx_pose(cl::q2_fx(s).models[0], 0.05, true);
+  CHECK(lit.alive && lit.light == 150 && cl::q2_fx(s).models[0].rgb[0] == -1);
+  CHECK(!cl::q2_model_fx_pose(cl::q2_fx(s).models[0], 0.11, true).alive);
 }
 
 TEST(the_am_bombs_blast_grows_for_a_second) {
@@ -132,12 +135,12 @@ TEST(the_am_bombs_blast_grows_for_a_second) {
   cl::FxFrame out;
   const double p[3] = {0, 0, 0};
   CHECK(cl::q2_classic_blast(s, 51, {0, 0, 0}, p, false, 0, out));
-  CHECK(out.births.empty() && s.q2_nukes.size() == 1);
+  CHECK(out.births.empty() && cl::q2_fx(s).nukes.size() == 1);
   cl::q2_sustains(s, 0.5, out);
   CHECK(out.births.size() == 700);
   out.births.clear();
   cl::q2_sustains(s, 1.01, out);
-  CHECK(out.births.empty() && s.q2_nukes.empty());
+  CHECK(out.births.empty() && cl::q2_fx(s).nukes.empty());
 }
 
 TEST(a_bolts_links_stop_short_of_the_tesla_and_a_short_one_is_one_link_at_the_end) {
@@ -160,14 +163,16 @@ TEST(a_bolt_and_a_heat_beam_are_held_by_their_sources_and_let_go) {
   bolt.end = {100, 0, 0};
   CHECK(cl::q2_held_line(s, bolt, 0));
   CHECK(cl::q2_held_line(s, bolt, 0.05));  // the same pair: one bolt
-  CHECK(s.q2_held.size() == 1);
+  CHECK(cl::q2_fx(s).held.size() == 1);
   cl::Effect beam = bolt;
   beam.name = "te_monster_heatbeam";
   beam.colour = 0;
   CHECK(cl::q2_held_line(s, beam, 0.05));
-  CHECK(s.q2_held.size() == 2 && near(s.q2_held[1].until, 0.15));  // a first beam: 0.1 s
+  CHECK(cl::q2_fx(s).held.size() == 2 &&
+        near(cl::q2_fx(s).held[1].until, 0.15));  // a first beam: 0.1 s
   CHECK(cl::q2_held_line(s, beam, 0.1));
-  CHECK(s.q2_held.size() == 2 && near(s.q2_held[1].until, 0.3));  // sent again: 0.2 s on
+  CHECK(cl::q2_fx(s).held.size() == 2 &&
+        near(cl::q2_fx(s).held[1].until, 0.3));  // sent again: 0.2 s on
   const cl::PlayerState me;
   cl::FxFrame out;
   cl::q2_draw_model_fx(s, 0, me, 0, 0.12, out);
@@ -179,7 +184,7 @@ TEST(a_bolt_and_a_heat_beam_are_held_by_their_sources_and_let_go) {
   CHECK(links(later, cl::Q2FxModel::lightning) == 0 && links(later, cl::Q2FxModel::heat_beam) == 4);
   cl::FxFrame gone;
   cl::q2_draw_model_fx(s, 0, me, 0, 0.31, gone);
-  CHECK(gone.models.empty() && s.q2_held.empty());
+  CHECK(gone.models.empty() && cl::q2_fx(s).held.empty());
   cl::Effect other = bolt;
   other.name = "te_railtrail";
   CHECK(!cl::q2_held_line(s, other, 0));
@@ -199,5 +204,5 @@ TEST(the_reckonings_plasma_explosion_is_explosion1_out_of_the_players_say) {
   cl::FxFrame out;
   const double p[3] = {0, 0, 0};
   CHECK(cl::q2_classic_blast(s, 28, {0, 0, 0}, p, false, 0, out));
-  CHECK(out.births.size() == 256 && s.q2_models.size() == 1);
+  CHECK(out.births.size() == 256 && cl::q2_fx(s).models.size() == 1);
 }

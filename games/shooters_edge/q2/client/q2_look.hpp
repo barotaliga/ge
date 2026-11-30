@@ -34,6 +34,8 @@
 #include <string_view>
 #include <vector>
 
+#include "shooters_edge/client/demo_fx.hpp"
+
 namespace shooters_edge::client {
 
 // The effect bits (the entity's `effects`) this client reads.
@@ -155,5 +157,9 @@ std::string q2_custom_skin(uint32_t render_fx, int skin, std::span<const std::st
 
 // The glow's pulse on a light (each channel, 0..1 a lightmap's white) at the picture's clock `t`.
 void q2_pulse(float rgb[3], double t);
+
+// What a Quake II entity flies as by its effect bits (a rocket, a grenade, a bolt, the BFG's ball);
+// false: none of them.
+bool q2_missile(int effects, Missile& kind);
 
 }  // namespace shooters_edge::client

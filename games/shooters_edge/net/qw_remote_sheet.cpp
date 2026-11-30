@@ -10,7 +10,6 @@
 
 #include "shooters_edge/net/qw_ext.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
-#include "shooters_edge/q2/net/q2_remote.hpp"
 
 namespace shooters_edge::net {
 
@@ -22,11 +21,11 @@ namespace {
 // Our server: QuakeWorld's agreed the bit; Quake II's offered its sheet (svc 120) as we entered.
 bool ours(const Remote& r) {
   if (!r.active || r.nq) return false;
-  if (r.q2) return q2_demo(*r.q2).sheet_offered;
+  if (r.joined != nullptr) return r.demo.sheet_offered;  // a module's sheet (svc 120)
   return r.end.ext.has(ExtFamily::ge, kGeSettings);
 }
 // The sheet our server sent this end.
-gs::SettingsSheet& sent(Remote& r) { return r.q2 ? q2_demo(*r.q2).sheet : r.end.sheet; }
+gs::SettingsSheet& sent(Remote& r) { return r.joined != nullptr ? r.demo.sheet : r.end.sheet; }
 
 void say(Remote& r, const std::string& line) { remote_command(r, line); }
 
@@ -92,7 +91,7 @@ void remote_sheet_command(Remote& r, const std::string& word, double now_s) {
     }
     return;
   }
-  if (!r.q2) {
+  if (r.joined == nullptr) {
     s.source = gc::qw_sheet_source(r.end.serverinfo, false);
     read_qw_info(r);
     if (opening) ask_listings(r, now_s);
@@ -147,7 +146,7 @@ void remote_sheet_step(Remote& r, std::vector<client::DemoPrint>& prints, double
     ask_listings(r, now_s);
   }
   if (s.listen_until < 0 || now_s > s.listen_until) return;
-  const bool q2 = r.q2 != nullptr;
+  const bool q2 = r.joined != nullptr;  // its info lines read as Quake II's
   const size_t info_before = s.q2_info.size();
   for (client::DemoPrint& p : prints) {
     std::string keep;

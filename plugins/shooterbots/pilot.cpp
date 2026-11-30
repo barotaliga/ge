@@ -1756,12 +1756,17 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
                 : seen != WalkWay::pursue ? walk_way_because(seen, fall_seen)
                 : l.kind == NavKind::drop ? "walking off the edge"
                                           : "walking the route";
+      // (`lipwalk`) Along a lip, and onto one, at a walk's pace: a run cuts a beam's corners and
+      // falls off.
+      const bool lip_walk =
+          p.set.lip_walk > 0 && s.onground && (lip(p, l) || (l2 != nullptr && lip(p, *l2)));
+      if (lip_walk) w.forward *= p.set.lip_walk;
       // (`walkmash`) A full run on dry ground, nothing ahead to brake for: forward and a strafe
       // key swapped every `mash_s`, the wish 45 degrees off the run on either side, so the ground
       // builds the speed past the run's (people spend a quarter of their time on the ground at
       // 320-360 units/s, where forward alone holds 320).
       if (p.set.walk_mash && s.onground && s.waterlevel == 0 && w.forward >= 0.99f &&
-          seen == WalkWay::pursue && !body && !lift_brake && l.kind != NavKind::drop &&
+          seen == WalkWay::pursue && !body && !lift_brake && !lip_walk && l.kind != NavKind::drop &&
           !nav_harm_near(*p.g, s.origin, kLipNear)) {
         if (p.clock_s - p.mash_at >= p.set.mash_s) {
           p.mash_side = static_cast<int8_t>(-p.mash_side);

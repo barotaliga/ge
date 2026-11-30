@@ -561,6 +561,9 @@ fn floor_light(e: vec3f, m: f32) -> vec3f {
 
 // The light the face's lightmaps give it now: each of its styles' layer times the style's level.
 fn lightmap(lm: vec2f, styles: u32) -> vec3f {
+  if (lm.x < -1.5) {  // a plain face the light step reached with none (draw_data.cpp, `unlit`)
+    return vec3f(0.0);
+  }
   if (lm.x < 0.0) {
     return vec3f(1.0);
   }
@@ -1230,10 +1233,9 @@ fn shade(in: VsOut) -> FsOut {
       // r_fastsky: one colour, nothing behind it.
       out.colour = vec4f(bsp.fast_sky.rgb * white, 1);
     } else if (classic || bsp.info4.y > 0.5) {
-      // The map's own sky box when it has one (a linear read of an sRGB texture), else the sky
-      // texture's two scrolling layers.
-      out.colour = vec4f(mix(srgb_to_linear(classic_sky(eye_dir)), sky_box_at(eye_dir),
-                             bsp.sky_box.x) * white, 1);
+      // The map's own sky box when it has one, else the sky texture's two scrolling layers: both
+      // linear reads of sRGB textures, so neither is decoded again.
+      out.colour = vec4f(mix(classic_sky(eye_dir), sky_box_at(eye_dir), bsp.sky_box.x) * white, 1);
     } else {
       out.mask = vec4f(1.0);
       out.colour = vec4f(0.0, 0.0, 0.0, 1.0);

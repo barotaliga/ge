@@ -83,7 +83,7 @@ struct Window {
     console.cvars().add({.name = "cl_predict", .fallback = "1", .kind = con::CvarKind::boolean});
     console.cvars().add({.name = "cl_lerp", .fallback = "1", .kind = con::CvarKind::boolean});
     console.cvars().set_layer(cl::kLayerClassic);
-    shooters_edge::look::add_cvars(console, picture);
+    shooters_edge::look::add_picture_cvars(console, picture);
     console.cvars().set_layer(cl::kLayerEngine);
     shooters_edge::view::add_view_cvars(console.cvars(), view);
     cl::add_view_camera_cvars(console.cvars(), camera);
