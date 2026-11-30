@@ -17,7 +17,8 @@
 // the client's copy of it is behind). A client acks the newest snapshot it decoded on every input.
 //
 // INPUTS go up an unreliable channel every tick, each carrying the last `redundancy` inputs so a
-// lost packet costs nothing; the server applies one a tick in order through the game's `step`
+// lost packet costs nothing, less those the server has said it heard (the oldest sent is a change
+// against the newest of those); the server applies one a tick in order through the game's `step`
 // (the same function the client predicts with) and says which it applied last. A tick with no
 // input waiting steps the last one again (the queue then holds one more: a buffer for the link's
 // jitter); inputs lost past the redundancy are taken to be the one before them, less those the
@@ -211,6 +212,7 @@ struct Row {
 struct Snap {
   uint32_t tick = 0;
   bool valid = false;
+  uint32_t applied = 0;  // the own input it said was applied (a later one's is a change from it)
   uint32_t late_x256 =
       0;                  // client: the tick it was drawing when this arrived past the newest, or 0
   std::vector<Row> rows;  // by id, ascending
@@ -227,7 +229,10 @@ struct ReplicateClientSlot {
       queue_seq;          // their numbers, ascending (a gap: inputs the repeats stood in for)
   uint32_t next_seq = 1;  // the next input it is owed while the queue is empty
   uint32_t applied = 0;   // the last input applied
-  uint32_t repeats = 0;   // ticks that stepped the last input again, not yet set off
+  uint32_t heard = 0;     // the newest input read off the wire (the client sends none up to it)
+  std::vector<uint8_t> heard_inputs;  // kHeardRing inputs as they came, by number: the bases
+  std::vector<uint32_t> heard_seq;    // their numbers (a slot not holding the one asked: gone)
+  uint32_t repeats = 0;               // ticks that stepped the last input again, not yet set off
   uint8_t last[kMaxInputSize] = {};
   uint32_t view_tick = 0;            // the tick it said it was drawing (x256), at its newest input
   std::vector<uint32_t> queue_view;  // per queued input: the tick it was drawing when made (x256)
@@ -326,6 +331,7 @@ struct ReplicateClient {
   bool has_snapshot = false;
   uint16_t own = kNoEntity;
   uint32_t applied = 0;          // the server's last applied input, as of the newest snapshot
+  uint32_t heard = 0;            // the newest input the server has heard (never sent again)
   uint32_t seq = 0;              // the last input made
   std::vector<uint8_t> history;  // inputs by seq, ring x input_size
   std::vector<uint32_t> views;   // by seq, ring: the tick drawn when each was made (x256)

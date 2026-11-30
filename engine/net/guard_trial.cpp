@@ -148,7 +148,7 @@ void send_future(Player& p, const ReplicateConfig& k, int hz) {
   write_varint(w, k.rate);
   write_varint(w, static_cast<uint64_t>(std::clamp(k.update_rate, 0, 65535)));
   write_varint(w, p.raw_seq);
-  write_u8(w, 1);
+  write_u8(w, 1);  // one input, whole
   write_bytes(w, p.held, kInputBytes);
   write_varint(w, 0);
   if (!w.overflow) node_send(p.n, p.peer, k.input_channel, out, w.size);

@@ -1,9 +1,10 @@
 // THE GPU'S CLOCK ON THE CPU'S: a timestamp query reads the GPU's own clock, which has no known
 // offset to the CPU's steady clock, so a pass's time cannot be placed beside the CPU's work
 // without one. `calibrate_clock` measures it: with the GPU idle, it notes the steady clock, submits
-// a command buffer holding only an empty compute pass that writes a timestamp, and notes the clock
-// again once that work is done. The timestamp was written between the two, so each sample bounds
-// the offset (gpu - cpu) from both sides:
+// a command buffer holding only a render pass that clears one texel and writes a timestamp (a pass
+// with work in it: Metal writes no timestamp for an empty compute pass, and its stamp reads 0),
+// and notes the clock again once that work is done. The timestamp was written between the two, so
+// each sample bounds the offset (gpu - cpu) from both sides:
 //
 //   gpu - after  <=  offset  <=  gpu - before
 //
@@ -13,12 +14,15 @@
 // largest gpu - after): the placement's uncertainty, which is the submit's latency on an idle GPU.
 //
 // The two clocks drift apart slowly (each runs on its own crystal); calibrate again before a long
-// recording is read, and compare the two (`drift_ns`). Without the `timestamp-query` tier the
-// clock is invalid and nothing is placed by it.
+// recording is read, and compare the two (`drift_ns`). Their RATE (`rate_between`: the GPU's ns
+// that passed for each of the CPU's between two calibrations) says whether the timestamps count
+// the CPU's nanoseconds at all: a drift of seconds over a run of seconds is a rate far from 1 (a
+// driver whose stamps are ticks of another clock), which no offset can place. Without the
+// `timestamp-query` tier the clock is invalid and nothing is placed by it.
 //
 // ge:summary The GPU's timestamp clock tied to the CPU's steady clock by a calibration submit
 // ge:keywords gpu clock calibration offset timestamp steady-clock gpu-lane queue-time drift
-// ge:keywords calibrate_clock clock_from to_cpu_ns load-monitor
+// ge:keywords calibrate_clock clock_from to_cpu_ns load-monitor clock-rate rate_between metal
 // ge:skill gpu perf
 // ge:test tests/gpu_clock_test.cpp
 #pragma once
@@ -43,6 +47,10 @@ struct GpuClock {
   int64_t offset_ns = 0;  // gpu - cpu: the tightest upper bound the samples give
   int64_t spread_ns = 0;  // the true offset lies in [offset_ns - spread_ns, offset_ns]
   int samples = 0;
+  // The sample that gave the offset: the steady clock just before its submit, and its timestamp
+  // (the points `rate_between` measures two calibrations' clocks between).
+  int64_t at_cpu_ns = 0;
+  uint64_t at_gpu_ns = 0;
   // A GPU timestamp as the CPU's steady clock read it (ns, the clock prof::now_ns reads).
   int64_t to_cpu_ns(uint64_t gpu_ns) const { return static_cast<int64_t>(gpu_ns) - offset_ns; }
 };
@@ -59,6 +67,15 @@ GpuClock calibrate_clock(Device& device, int count = 8);
 // invalid.
 inline int64_t drift_ns(const GpuClock& a, const GpuClock& b) {
   return a.valid && b.valid ? b.offset_ns - a.offset_ns : 0;
+}
+
+// The GPU's nanoseconds that passed for each of the CPU's between calibrations `a` and `b` (1: the
+// timestamps count the CPU's time; 1 + drift / elapsed in general); 0 when either is invalid or no
+// CPU time passed between them.
+inline double rate_between(const GpuClock& a, const GpuClock& b) {
+  if (!a.valid || !b.valid || b.at_cpu_ns == a.at_cpu_ns) return 0;
+  const double gpu = static_cast<double>(static_cast<int64_t>(b.at_gpu_ns - a.at_gpu_ns));
+  return gpu / static_cast<double>(b.at_cpu_ns - a.at_cpu_ns);
 }
 
 }  // namespace ge::gpu

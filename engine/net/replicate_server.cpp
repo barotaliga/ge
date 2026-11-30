@@ -103,7 +103,7 @@ size_t write_trailer(const ReplicateServer& s, int client, uint8_t* buffer, size
   const size_t len = size - start;
   buffer[size] = static_cast<uint8_t>(len & 0xff);
   buffer[size + 1] = static_cast<uint8_t>(len >> 8);
-  buffer[0] = kSnapshotInputs;
+  buffer[0] = static_cast<uint8_t>((buffer[0] & ~kKindMask) | kSnapshotInputs);
   return size + 2;
 }
 
@@ -119,16 +119,19 @@ void send_snapshot(ReplicateServer& s, int client, uint8_t* buffer, size_t budge
   out.rows.clear();
 
   const int slack = replicate_slack(c);
-  const uint8_t flags = static_cast<uint8_t>((c.entity != kNoEntity || c.applied ? kHasOwn : 0) |
-                                             (slack != 0 ? kHasSlack : 0));
+  out.applied = c.applied;
+  const uint8_t flags =
+      static_cast<uint8_t>((c.entity != kNoEntity ? kHasOwn : 0) |
+                           (c.applied || c.heard ? kHasInputs : 0) | (slack != 0 ? kHasSlack : 0));
   Writer head = make_writer(buffer, kSnapshotHeaderMax);
-  write_u8(head, kSnapshot);
-  write_u32(head, s.tick);
+  write_u8(head, head_byte(kSnapshot, flags));
+  write_varint(head, s.tick);
   write_u8(head, static_cast<uint8_t>(base ? s.tick - base->tick : 0));
-  write_u8(head, flags);
-  if (flags & kHasOwn) {
-    write_u16(head, c.entity);
-    write_u32(head, c.applied);
+  if (flags & kHasOwn) write_varint(head, c.entity);
+  if (flags & kHasInputs) {
+    const uint32_t was = base ? base->applied : 0;
+    write_varint(head, zigzag(int64_t{c.applied} - int64_t{was}));
+    write_varint(head, zigzag(int64_t{c.heard} - int64_t{c.applied}));
   }
   if (flags & kHasSlack) write_u8(head, static_cast<uint8_t>(static_cast<int8_t>(slack)));
   const size_t head_size = head.size;
@@ -229,23 +232,36 @@ void on_input(ReplicateServer& s, int client, const uint8_t* data, size_t size) 
   if (read_u8(r) != kInput) return;
   const uint64_t ack64 = read_varint(r), view64 = read_varint(r), rate64 = read_varint(r);
   const uint64_t update64 = read_varint(r), newest64 = read_varint(r);
-  const uint8_t count = read_u8(r);
+  const uint8_t count_byte = read_u8(r);
+  const uint32_t count = count_byte & kCountMask;
+  const bool changed = (count_byte & kOldestChanged) != 0;
   const auto n = static_cast<size_t>(s.schema.input_size);
   if (r.bad || count == 0 || ack64 > UINT32_MAX || view64 > UINT32_MAX || rate64 > UINT32_MAX ||
-      update64 > 65535 || newest64 > UINT32_MAX || newest64 < count)
+      update64 > 65535 || newest64 > UINT32_MAX || newest64 < count + (changed ? 1u : 0u))
     return;
   const auto ack = static_cast<uint32_t>(ack64), view = static_cast<uint32_t>(view64),
              rate = static_cast<uint32_t>(rate64), newest = static_cast<uint32_t>(newest64);
   const auto update_rate = static_cast<uint16_t>(update64);
+  const uint32_t oldest = newest - count + 1;
+  // The oldest is a change against the input before it, one this server heard and said so; one
+  // it no longer holds (the client's word on it came too late) makes the message unreadable.
+  const uint8_t* base = nullptr;
+  if (changed) {
+    const uint32_t at = oldest - 1;
+    if (c.heard_seq.empty() || c.heard_seq[at % kHeardRing] != at) return;
+    base = &c.heard_inputs[(at % kHeardRing) * n];
+  }
   // Every input read before any is taken, so a message cut short changes nothing.
-  uint8_t decoded[255 * kMaxInputBytes];
-  uint32_t backs[255];
+  uint8_t decoded[kCountMask * kMaxInputBytes];
+  uint32_t backs[kCountMask];
   for (uint32_t k = 0; k < count; k++) {
     uint8_t* in = decoded + k * n;
-    if (k == 0) {
-      read_bytes(r, in, n);
-    } else {
+    if (k > 0) {
       read_input_change(r, in - n, in, n);
+    } else if (base) {
+      read_input_change(r, base, in, n);
+    } else {
+      read_bytes(r, in, n);
     }
     const uint64_t b = read_varint(r);
     const int64_t back = k == 0 ? static_cast<int64_t>(b) : int64_t{backs[k - 1]} + unzigzag(b);
@@ -258,6 +274,14 @@ void on_input(ReplicateServer& s, int client, const uint8_t* data, size_t size) 
     c.acked = ack;
     c.has_ack = true;
   }
+  // Each input as it came (before the guard touches the queue's copy): a base for the next.
+  for (uint32_t k = 0; k < count && !c.heard_seq.empty(); k++) {
+    const uint32_t seq = oldest + k;
+    if (newest - seq >= kHeardRing) continue;
+    c.heard_seq[seq % kHeardRing] = seq;
+    std::memcpy(&c.heard_inputs[(seq % kHeardRing) * n], decoded + k * n, n);
+  }
+  c.heard = std::max(c.heard, newest);
   c.view_tick = s.guard ? guard_view(*s.guard, client, view, s.tick) : view;
   c.rate = rate;
   c.update_rate = update_rate;
@@ -265,7 +289,7 @@ void on_input(ReplicateServer& s, int client, const uint8_t* data, size_t size) 
     const uint8_t* in = decoded + k * n;
     const uint32_t back = backs[k];
     const uint32_t drawn = c.view_tick > back ? c.view_tick - back : 0;
-    const uint32_t seq = newest - count + 1 + k;
+    const uint32_t seq = oldest + k;
     const uint32_t expect = c.queue_seq.empty() ? c.next_seq : c.queue_seq.back() + 1;
     if (seq < expect) continue;  // had it
     if (seq > expect) {
@@ -421,6 +445,8 @@ void replicate_server_init(ReplicateServer& s, const Schema& schema, const Repli
     c.inputs.reserve(kMaxQueued * static_cast<size_t>(kMaxInputSize) * 2);
     c.queue_seq.reserve(kMaxQueued * 2);
     c.queue_view.reserve(kMaxQueued * 2);
+    c.heard_inputs.assign(kHeardRing * static_cast<size_t>(schema.input_size), 0);
+    c.heard_seq.assign(kHeardRing, 0);
   }
 }
 
@@ -482,7 +508,12 @@ void replicate_server_receive(ReplicateServer& s) {
       std::vector<uint32_t> queue = std::move(c.queue_seq);
       std::vector<uint32_t> queue_view = std::move(c.queue_view);
       std::vector<uint8_t> touching = std::move(c.touching);
+      std::vector<uint8_t> heard_inputs = std::move(c.heard_inputs);
+      std::vector<uint32_t> heard_seq = std::move(c.heard_seq);
       c = ReplicateClientSlot{};
+      std::fill(heard_seq.begin(), heard_seq.end(), 0u);
+      c.heard_inputs = std::move(heard_inputs);
+      c.heard_seq = std::move(heard_seq);
       if (s.guard) guard_reset(*s.guard, e.peer);
       std::fill(touching.begin(), touching.end(), uint8_t{0});
       c.touching = std::move(touching);

@@ -3,11 +3,12 @@
 // steady clock's reading before that submit and after its work was done.
 //
 // ge:summary Tests for the GPU clock's calibration: the offset's bounds, and a timestamp placed
-// ge:keywords test gpu clock calibration offset spread drift timestamp
+// ge:keywords test gpu clock calibration offset spread drift timestamp clock-rate
 // ge:skill gpu testing
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <thread>
 
 #include "check.hpp"
 #include "gpu/clock.hpp"
@@ -72,6 +73,20 @@ TEST(drift_is_the_offsets_difference) {
   CHECK(ge::gpu::drift_ns(a, b) == 0);
 }
 
+TEST(the_rate_is_the_gpu_time_that_passed_for_the_cpu_time) {
+  const ge::gpu::ClockSample a[] = {{1000, 1100, 5000}, {2000, 2050, 5990}};
+  const ge::gpu::GpuClock ca = ge::gpu::clock_from(a);
+  CHECK(ca.valid && ca.at_cpu_ns == 2000 && ca.at_gpu_ns == 5990);  // the tightest sample
+  ge::gpu::GpuClock b = ca;
+  b.at_cpu_ns += 1'000'000;
+  b.at_gpu_ns += 1'000'000;
+  CHECK(ge::gpu::rate_between(ca, b) == 1.0);
+  b.at_gpu_ns = ca.at_gpu_ns + 24'000;  // stamps that count a 24 MHz clock's ticks, not ns
+  CHECK(ge::gpu::rate_between(ca, b) == 0.024);
+  b.valid = false;
+  CHECK(ge::gpu::rate_between(ca, b) == 0.0);
+}
+
 TEST(a_calibrated_clock_places_a_later_pass_inside_its_submit_and_its_wait) {
   auto d = ge::test::test_device();
   if (!d) return;
@@ -81,6 +96,11 @@ TEST(a_calibrated_clock_places_a_later_pass_inside_its_submit_and_its_wait) {
   if (!clock.valid) return;
   CHECK(clock.samples == 6);
   CHECK(clock.spread_ns >= 0);
+  // A second calibration a tenth of a second later: the stamps count the CPU's nanoseconds.
+  std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  const ge::gpu::GpuClock again = ge::gpu::calibrate_clock(*d, 6);
+  const double rate = ge::gpu::rate_between(clock, again);
+  CHECK(rate > 0.8 && rate < 1.2);
 
   ge::gpu::PipelineSet manifest;
   const uint32_t scene = ge::gpu::add_test_scene(*d, manifest, wgpu::TextureFormat::RGBA8Unorm);
