@@ -241,8 +241,8 @@ function topics(base) {
 }
 
 // The licence a path's code is under: the nearest LICENSE.md from the path up to (not including)
-// the root that names a GPL version or later (GPL-2.0-or-later today, GPL-3.0-or-later once the
-// GPL side moves to v3) makes it GPL; a LICENSE.md naming anything else (a vendored
+// the root that names a GPL version or later (GPL-2.0-or-later, or GPL-3.0-or-later for a game
+// module whose source is under version 3) makes it GPL; a LICENSE.md naming anything else (a vendored
 // library's own) is not ours to read past, so the walk goes on to the root's licence.
 function licenceOf(path) {
   let dir = resolve(path);
