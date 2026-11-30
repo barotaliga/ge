@@ -11,7 +11,7 @@
 #include <cmath>
 
 #include "check.hpp"
-#include "classicenhance/shells.hpp"
+#include "classic/enhance/shells.hpp"
 #include "core/quat.hpp"
 #include "shooters_edge/app/classic_models.hpp"
 #include "shooters_edge/client/shells.hpp"
@@ -21,7 +21,6 @@
 namespace {
 
 namespace cl = shooters_edge::client;
-namespace ce = ge::classicenhance;
 
 }  // namespace
 
@@ -30,12 +29,12 @@ TEST(each_games_guns_throw_their_own_cases) {
   const cl::Ejection* brk = cl::held_ejection("progs/v_shot2.mdl");
   CHECK(pump != nullptr && brk != nullptr);
   if (pump == nullptr || brk == nullptr) return;
-  CHECK(pump->casing == ce::Casing::hull && pump->count == 1 && pump->delay_s > 0);
+  CHECK(pump->casing == ge::classic::Casing::hull && pump->count == 1 && pump->delay_s > 0);
   CHECK(brk->count == 2 && brk->delay_s > pump->delay_s);
   CHECK(cl::held_ejection("progs/v_nail.mdl") == nullptr);
   CHECK(cl::held_ejection("progs/v_rock.mdl") == nullptr);
   const cl::Ejection* mg = cl::held_ejection("models/weapons/v_machn/tris.md2");
-  CHECK(mg != nullptr && mg->casing == ce::Casing::brass && mg->delay_s == 0);
+  CHECK(mg != nullptr && mg->casing == ge::classic::Casing::brass && mg->delay_s == 0);
   CHECK(cl::held_ejection("models/weapons/v_blast/tris.md2") == nullptr);
   CHECK(cl::own_set_ejection(int(shooters_edge::view::Weapon::shotgun)) != nullptr);
   CHECK(cl::own_set_ejection(int(shooters_edge::view::Weapon::rocket_launcher)) == nullptr);
@@ -45,23 +44,23 @@ TEST(each_games_guns_throw_their_own_cases) {
   CHECK(cl::q1_monster_ejection("progs/soldier.mdl") != nullptr);
   CHECK(cl::q1_monster_ejection("progs/enforcer.mdl") == nullptr);
   // Quake II's players: the machine gun, the shotguns, the chain gun's one to three rounds.
-  CHECK(cl::q2_flash_ejection(1, false)->casing == ce::Casing::brass);
-  CHECK(cl::q2_flash_ejection(1 | 128, false)->casing == ce::Casing::brass);  // silenced
-  CHECK(cl::q2_flash_ejection(2, false)->casing == ce::Casing::hull);
+  CHECK(cl::q2_flash_ejection(1, false)->casing == ge::classic::Casing::brass);
+  CHECK(cl::q2_flash_ejection(1 | 128, false)->casing == ge::classic::Casing::brass);  // silenced
+  CHECK(cl::q2_flash_ejection(2, false)->casing == ge::classic::Casing::hull);
   CHECK(cl::q2_flash_ejection(13, false)->count == 2);
   for (int v = 3; v <= 5; ++v) CHECK(cl::q2_flash_ejection(v, false)->count == v - 2);
   CHECK(cl::q2_flash_ejection(0, false) == nullptr);  // the blaster
   CHECK(cl::q2_flash_ejection(7, false) == nullptr);  // the rocket launcher
   // Quake II's monsters: a soldier's shotgun, his machine gun, his blaster; a tank's chain gun.
-  CHECK(cl::q2_flash_ejection(41, true)->casing == ce::Casing::hull);
-  CHECK(cl::q2_flash_ejection(43, true)->casing == ce::Casing::brass);
+  CHECK(cl::q2_flash_ejection(41, true)->casing == ge::classic::Casing::hull);
+  CHECK(cl::q2_flash_ejection(43, true)->casing == ge::classic::Casing::brass);
   CHECK(cl::q2_flash_ejection(39, true) == nullptr);
-  CHECK(cl::q2_flash_ejection(4, true)->casing == ce::Casing::heavy);
+  CHECK(cl::q2_flash_ejection(4, true)->casing == ge::classic::Casing::heavy);
   CHECK(cl::q2_flash_ejection(23, true) == nullptr);  // the tank's rocket
   // The mission packs: the carrier's machine guns throw heavy brass; the packs' new guns (the
   // ion ripper, the phalanx, the flechette rifle, the plasma beam, the disruptor) throw none.
   for (const int v : {138, 139, 152, 153})
-    CHECK(cl::q2_flash_ejection(v, true)->casing == ce::Casing::heavy);
+    CHECK(cl::q2_flash_ejection(v, true)->casing == ge::classic::Casing::heavy);
   for (const int v : {16, 17, 18, 30, 35}) CHECK(cl::q2_flash_ejection(v, false) == nullptr);
   for (const int v : {144, 147, 148, 151}) CHECK(cl::q2_flash_ejection(v, true) == nullptr);
 }
@@ -78,7 +77,7 @@ TEST(a_case_leaves_the_port_to_the_guns_right_and_up) {
   CHECK(ge::detail::debris_count(c.pool) == 1);
   const ge::detail::Debris& d = c.pool.pieces[0];
   CHECK(d.at.x == port[0] && d.vel.x > 0 && d.vel.y > 0 && d.vel.z < 0);
-  CHECK(d.kind == uint16_t(ce::Casing::brass));
+  CHECK(d.kind == uint16_t(ge::classic::Casing::brass));
   // Its long axis along the gun.
   const ge::core::Vec3 x = ge::core::rotate(d.turn, {1, 0, 0});
   CHECK(std::fabs(x.z - 1) < 1e-12);
@@ -111,9 +110,10 @@ TEST(a_cases_drawn_angles_turn_it_as_its_flight_does) {
 }
 
 TEST(the_cases_sounds_are_named_as_classic_enhance_makes_them) {
-  const char* n = cl::case_sound_name(ce::Casing::heavy, ge::detail::SurfaceClass::wood, 5);
-  CHECK(std::string(n) ==
-        ce::casing_sound_name(ce::Casing::heavy, ge::detail::SurfaceClass::wood, 5));
+  const char* n =
+      cl::case_sound_name(ge::classic::Casing::heavy, ge::detail::SurfaceClass::wood, 5);
+  CHECK(std::string(n) == ge::classic::casing_sound_name(ge::classic::Casing::heavy,
+                                                         ge::detail::SurfaceClass::wood, 5));
   // Kept: the same text each time.
-  CHECK(n == cl::case_sound_name(ce::Casing::heavy, ge::detail::SurfaceClass::wood, 1));
+  CHECK(n == cl::case_sound_name(ge::classic::Casing::heavy, ge::detail::SurfaceClass::wood, 1));
 }

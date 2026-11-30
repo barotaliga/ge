@@ -9,7 +9,7 @@
 // a level lists it, and kept for the
 // player's whole life: the synth reads a recording in place, so none is freed while it may sound.
 // With the enhanced sounds on (`enhance_from`: s_upscale), classic enhance's copy in the packs'
-// cache (classicenhance/cached.hpp's `cached_sound`, cleaned and at 48 kHz) is read in its place
+// cache (classic/enhance/cached.hpp's `cached_sound`, cleaned and at 48 kHz) is read in its place
 // where the cache has one; turning the switch reads the other copy the next time a level lists it.
 // A name the packs lack is counted (`missing`) and plays nothing. A name starting `*` is a
 // player's own voice, read when it first sounds from that player's model's folder (`own`).

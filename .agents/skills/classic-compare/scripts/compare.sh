@@ -6,7 +6,8 @@
 #
 # usage: compare.sh <scenario.env> [--packs=<folder holding id1/ or baseq2/>] [--preset=debug]
 #                   [--out=<dir>] [-- <more lab flags>]
-#   <scenario.env>  a scenario (this skill's scenarios/): GAME MAP SKILL TIMES FILTER POS ANGLES
+#   <scenario.env>  a scenario (this skill's scenarios/): GAME MOD MAP SKILL TIMES FILTER POS ANGLES
+#                   (MOD: a mission pack's folder beside the base game's, e.g. hipnotic)
 #   --packs         the folder the original's packs came from, holding id1/ (q1) or baseq2/ (q2);
 #                   default: the original's own checkout
 #
@@ -31,7 +32,7 @@ while (($#)); do
   esac
   shift
 done
-GAME="" RENDERER="" MAP="" SKILL=1 TIMES="0.1,3" FILTER="monster_" POS="" ANGLES="" CMDS=() CVARS=""
+GAME="" MOD="" RENDERER="" MAP="" SKILL=1 TIMES="0.1,3" FILTER="monster_" POS="" ANGLES="" CMDS=() CVARS=""
 # shellcheck disable=SC1090
 source "$scenario"
 name="$(basename "$scenario" .env)"
@@ -43,6 +44,7 @@ case "$GAME" in
 esac
 orig=(--game="$GAME" --map="$MAP" --skill="$SKILL" --times="$TIMES" --filter="$FILTER"
       --out="$out/original")
+[[ -n "$MOD" ]] && { orig+=(--mod="$MOD"); folder="$MOD"; }
 [[ -n "$POS" ]] && orig+=(--pos="$POS")
 [[ -n "$ANGLES" ]] && orig+=(--angles="$ANGLES")
 [[ -n "$RENDERER" ]] && orig+=(--renderer="$RENDERER")

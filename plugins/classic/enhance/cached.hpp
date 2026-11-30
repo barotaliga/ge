@@ -32,8 +32,8 @@
 // ge:keywords upscaled texture skin replace renderer atlas cached_rebake gerb rebake bounce
 // ge:keywords cached_picture pictures 2d-art hud menu conchars density
 // ge:keywords cached_sound enhanced-sounds s_upscale any-case
-// ge:skill classicenhance
-// ge:test tests/classicenhance_cached_test.cpp
+// ge:skill classic classicenhance
+// ge:test tests/classic_enhance_cached_test.cpp
 #pragma once
 
 #include <cstdint>
@@ -46,7 +46,7 @@
 #include "brush/rebake.hpp"
 #include "classic/content/files.hpp"
 
-namespace ge::classicenhance {
+namespace ge::classic {
 
 // The cache folder of the pack with these bytes under `root` (default_cache_root() when empty);
 // an empty path when neither its textures nor its pictures were enhanced there. The pack's digest
@@ -99,4 +99,4 @@ bool cached_rebake(const std::filesystem::path& dir, std::string_view name, size
 bool cached_sound(const std::filesystem::path& dir, std::string_view name,
                   std::vector<uint8_t>* wav);
 
-}  // namespace ge::classicenhance
+}  // namespace ge::classic

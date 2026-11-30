@@ -9,7 +9,20 @@
 
 #include <algorithm>
 
+#if SE_CLASSIC_ENHANCE
+#include "classicenhance/app/look_cvars.hpp"
+#endif
+
 namespace shooters_edge::look {
+
+void add_picture_cvars(ge::console::Console& con, Picture& picture) {
+  add_cvars(con, picture);
+#if SE_CLASSIC_ENHANCE
+  ge::classicenhance::add_look_cvars(con, picture);
+#else
+  picture.enhance = false;
+#endif
+}
 
 std::span<const effects::Light> kept_lights(const Picture& picture,
                                             std::span<const effects::Light> lights,

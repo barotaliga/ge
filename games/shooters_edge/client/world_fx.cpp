@@ -13,8 +13,8 @@
 #include "brush/light_probe.hpp"
 #include "brush/map.hpp"
 #include "camera/pose.hpp"
-#include "classicenhance/replace.hpp"
-#include "classicenhance/weapons.hpp"
+#include "classic/enhance/replace.hpp"
+#include "classic/enhance/weapons.hpp"
 #include "core/math.hpp"
 #include "core/prng.hpp"
 #include "detail/receivers.hpp"
@@ -493,8 +493,8 @@ FxSwitches fx_switches(const look::Picture& picture) {
   s.fake_shaft = std::clamp(picture.fake_shaft, 0.0, 1.0);
   if (look::look_of(picture) == look::Look::classic) return s;
   s.muzzles = picture.ce.muzzles;
-  const ge::classicenhance::Replacement* blast =
-      ge::classicenhance::replacement_of(kEffectModels[size_t(EffectModel::explosion)]);
+  const ge::classic::Replacement* blast =
+      ge::classic::replacement_of(kEffectModels[size_t(EffectModel::explosion)]);
   s.explosions = picture.ce.explosions && blast != nullptr && blast->effect == "explosion";
   s.trails = picture.ce.trails;
   s.beams = picture.ce.beams;
@@ -742,7 +742,7 @@ void fx_scene(const Listen& l, const ViewState& v, FxScene& out) {
   // with the first state past its time, which the window reaches `owed` sooner than the state's
   // clock says.
   const double tic = l.server != nullptr ? listen_tic(l) : 0;
-  place_returning(l, ge::classicenhance::kHologramLeadS + tic, out.returning);
+  place_returning(l, ge::classic::kHologramLeadS + tic, out.returning);
   for (Returning& r : out.returning) r.in_s -= std::min(l.owed, tic);
   // The picture one server frame behind the newest state, as far past it as the wall clock is.
   out.clock = {};
@@ -894,7 +894,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   // r_respawns: each item about to come back, a blue hologram filling in where it will lie.
   if (s.on.respawns)
     for (const Returning& r : l.returning) {
-      const ge::classicenhance::HologramLook h = ge::classicenhance::hologram_look(r.in_s, t);
+      const ge::classic::HologramLook h = ge::classic::hologram_look(r.in_s, t);
       if (h.shown) out.models.push_back(hologram_of(r.item, h));
     }
   // The missiles where their models are drawn, so a trail and a glow ride the drawn rocket.
@@ -1918,7 +1918,7 @@ bool load_held_fire(HeldFire& f, std::string* error, std::span<const std::string
   }
   if (!at_eye.empty()) {
     for (const std::string_view name : at_eye) {
-      const ge::classicenhance::ClassicFire* c = ge::classicenhance::classic_fire_of(name);
+      const ge::classic::ClassicFire* c = ge::classic::classic_fire_of(name);
       rows.push_back(c != nullptr ? fx::FireRow{c->muzzle, c->knobs} : fx::FireRow{});
     }
     return fx::fire_looks(rows, 1.0, f.looks, error);

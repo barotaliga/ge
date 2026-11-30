@@ -422,7 +422,7 @@ void run(gl::Lab& lab) {
   constexpr uint32_t kW = 640, kH = 400;
   shooters_edge::look::Picture look;
   ge::console::Console con;
-  shooters_edge::look::add_cvars(con, look);
+  shooters_edge::look::add_picture_cvars(con, look);
   con.execute(lab.arg("cvars"));
   con.execute(lab.cvars());
   cl::WorldDrawPtr world =

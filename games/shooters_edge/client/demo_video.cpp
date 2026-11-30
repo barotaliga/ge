@@ -22,8 +22,8 @@
 #include "brush/map.hpp"
 #include "camera/first_person.hpp"
 #include "capture/av_export.hpp"
+#include "classic/enhance/cached.hpp"
 #include "classic/vweps.hpp"
-#include "classicenhance/cached.hpp"
 #include "core/output.hpp"
 #include "gpu/target.hpp"
 #include "lab/gif.hpp"
@@ -302,7 +302,7 @@ void demo_fx_scene(const DemoState& s, const DemoFx& fx, const LoadedMap* map,
   out.returning.clear();
   for (const DemoItemBack& b : s.items_back) {
     const double in = b.at - s.time;
-    if (!(in > 0) || in > ge::classicenhance::kHologramLeadS) continue;
+    if (!(in > 0) || in > ge::classic::kHologramLeadS) continue;
     if (b.model <= 0 || static_cast<size_t>(b.model) >= s.models.size()) continue;
     if (std::any_of(out.models.begin(), out.models.end(),
                     [&](const Placed& p) { return p.entity == b.entity; }))

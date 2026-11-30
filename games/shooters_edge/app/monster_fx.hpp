@@ -6,7 +6,7 @@
 // classic specks (`classic_tracer`, `classic_spit_hit`), as the classic client drew them.
 //
 // A monster's missile is known by its model: classic-enhance's replacement table names an effect
-// `missile.<kind>` for each pack file (classicenhance/replace.hpp), and a model file's trail flags
+// `missile.<kind>` for each pack file (classic/enhance/replace.hpp), and a model file's trail flags
 // (the format's tracer bits) give the same kind to a mod's own model that carries them. The kinds:
 //
 // - ACID (`acid`): a flier's spit, a green-yellow glob. Classic: green specks either side of its

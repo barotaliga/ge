@@ -54,17 +54,17 @@ struct PackPicture {
 // Every picture in `pack`, the wad's in its directory's order then `gfx/`'s by path, with the
 // palette; false with the reason when the pack has no palette, or the row names a wad the pack
 // lacks or that is damaged. A wad lump that is neither a picture nor the font sheet is skipped.
-bool pack_pictures(std::span<const uint8_t> pack, Palette* palette, std::vector<PackPicture>* out,
-                   std::string* error,
+bool pack_pictures(std::span<const uint8_t> pack, classic::Palette* palette,
+                   std::vector<PackPicture>* out, std::string* error,
                    const classic::content::Profile& profile = classic::content::q1_profile());
 
 // The picture in the palette's colours, `transparent` drawn with alpha 0.
-assets::Image picture_rgba(const vfs::IndexedPicture& picture, const Palette& palette,
+assets::Image picture_rgba(const vfs::IndexedPicture& picture, const classic::Palette& palette,
                            int transparent);
 
 // The picture upscaled `options.scale` times (above): (width × scale) × (height × scale) RGBA,
 // sRGB, the see-through texels at alpha 0 carrying their neighbours' colours.
-assets::Image enhance_picture(const PackPicture& picture, const Palette& palette,
+assets::Image enhance_picture(const PackPicture& picture, const classic::Palette& palette,
                               const EnhanceOptions& options = {});
 
 }  // namespace ge::classicenhance

@@ -6,7 +6,7 @@
 // ge:test tests/gamecli_cli_test.cpp
 #include "classicenhance/cli/commands.hpp"
 
-#include "classicenhance/cache.hpp"
+#include "classic/enhance/cache.hpp"
 #include "classicenhance/source.hpp"
 #include "core/json_write.hpp"
 
@@ -38,11 +38,11 @@ int cmd_content(gamecli::Ctx& ctx) {
                               {"release", json_str(p.known ? p.known->what : "")}}));
     later_text += "  " + p.name + "  " + (p.known ? p.known->what : "the player's own copy") + "\n";
   }
-  const std::filesystem::path root = default_cache_root();
-  const std::filesystem::path dir = root.empty() ? root : pack_dir(root, src.set_sha256);
+  const std::filesystem::path root = classic::default_cache_root();
+  const std::filesystem::path dir = root.empty() ? root : classic::pack_dir(root, src.set_sha256);
   std::vector<std::string> stages;
   std::string stage_text;
-  for (const StageRecord& r : read_records(dir)) {
+  for (const classic::StageRecord& r : classic::read_records(dir)) {
     stages.push_back(json_str(r.stage));
     stage_text += (stage_text.empty() ? "" : ", ") + r.stage;
   }

@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "brush/lights.hpp"
-#include "classicenhance/cache.hpp"
+#include "classic/enhance/cache.hpp"
 #include "core/libm/libm.hpp"
 #include "lab/png.hpp"
 
@@ -74,7 +74,8 @@ std::vector<std::array<float, 3>> texture_means(const brush::Map& map,
     double sum[3] = {0, 0, 0}, n = 0;
     std::optional<lab::Picture> pic;
     if (!cache.empty() && !tex.name.empty()) {
-      pic = lab::read_png((cache / "textures" / safe_name(tex.name) / "albedo.png").string());
+      pic = lab::read_png(
+          (cache / "textures" / classic::safe_name(tex.name) / "albedo.png").string());
     }
     if (pic && !pic->rgba.empty()) {
       const std::vector<uint8_t>& px = pic->rgba;
@@ -111,8 +112,8 @@ bool light_map(const brush::Map& map, const std::string& name, const std::filesy
     return false;
   }
   const std::vector<uint8_t> file = brush::write_rebaked(baked);
-  const std::filesystem::path at = dir / (safe_name(name) + ".gerb");
-  if (!write_whole(at, file)) {
+  const std::filesystem::path at = dir / (classic::safe_name(name) + ".gerb");
+  if (!classic::write_whole(at, file)) {
     *error =
         "cannot write " + at.string() + "; check the cache folder is writable (GE_CLASSIC_CACHE)";
     return false;

@@ -1,7 +1,7 @@
 ---
 title: The replacement table says what the engine draws instead, and the mod has to spawn the thing first
 date: 2026-11-05
-scope: plugins/classicenhance/replace.hpp
+scope: plugins/classic/enhance/replace.hpp
 concepts: [replacement-table, flare, bubbles, light-globe, air-bubbles, sprite, campaign, arena]
 ---
 

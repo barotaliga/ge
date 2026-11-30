@@ -19,7 +19,7 @@
 
 #include "assets/sha256.hpp"
 #include "check.hpp"
-#include "classicenhance/cache.hpp"
+#include "classic/enhance/cache.hpp"
 #include "classicenhance/source.hpp"
 #include "vfs/lha.hpp"
 #include "vfs/pak.hpp"
@@ -233,7 +233,8 @@ TEST(source_lays_a_mission_pack_over_its_base_game) {
   CHECK(s.later[0].sha256 == ge::assets::sha256_hex(mission));
   const std::string digests[] = {ge::assets::sha256_hex(pack), ge::assets::sha256_hex(mission),
                                  ge::assets::sha256_hex(mission2)};
-  CHECK(s.set_sha256 == ce::set_key(digests));  // the key the game reads with the pack mounted
+  CHECK(s.set_sha256 ==
+        ge::classic::set_key(digests));  // the key the game reads with the pack mounted
   ge::vfs::Pak merged;
   CHECK_MSG(ge::vfs::read_pak(s.content(), &merged, &error), error);
   CHECK(ge::vfs::pak_find(merged, "gfx/palette.lmp") != nullptr);  // the base game's palette
@@ -301,7 +302,8 @@ TEST(source_knows_a_release_by_its_files_in_any_packs) {
   write(dir / "zip" / "id1" / "pak1.pak", pack_of({{"readme.txt", text("changed by pak1")}}));
   CHECK_MSG(ce::open_source((dir / "zip").string(), &s, &error, {}, sets), error);
   CHECK(s.later.size() == 1 && s.set == nullptr);
-  CHECK(s.set_sha256 == ce::set_key(std::vector<std::string>{s.zip_sha256, s.later[0].sha256}));
+  CHECK(s.set_sha256 ==
+        ge::classic::set_key(std::vector<std::string>{s.zip_sha256, s.later[0].sha256}));
   CHECK_MSG(s.set_note.find("3 of the 4 files of fixture-full") != std::string::npos &&
                 s.set_note.find("1 changed (readme.txt)") != std::string::npos,
             s.set_note);
