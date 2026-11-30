@@ -16,7 +16,7 @@
 // ge:summary The server browser page's refresh, keys, table, footer and empty states
 // ge:keywords server-browser servers page table rows footer sort refresh join draw filter
 // ge:skill ui net
-// ge:test tests/shooters_edge_menu_test.cpp
+// ge:test tests/shooters_edge_servers_page_test.cpp
 #include "shooters_edge/menu/servers_page.hpp"
 
 #include <algorithm>
