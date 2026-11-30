@@ -847,7 +847,7 @@ void c_pmove(NativeMoveBlock* pm) {
 // --- messages ---
 
 // A temporary entity the game multicast, as the named effect the window's game draws (the kinds
-// and payloads Quake II's recordings carry, client/demo_q2.cpp): a hit's sparks, blood, a
+// and payloads Quake II's recordings carry, q2/client/q2_demo_dm2.cpp): a hit's sparks, blood, a
 // blast, a teleport's flash, the rail's line. Other kinds go to real clients alone.
 void effect_event(NativeHost& h, const std::vector<uint8_t>& b) {
   if (b.size() < 8 || b[0] != 3) return;

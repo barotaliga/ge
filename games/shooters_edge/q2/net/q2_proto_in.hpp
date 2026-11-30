@@ -2,9 +2,9 @@
 // porting/shooters-edge/demo-formats-q2.md § A holds the facts). A joined client that speaks 35
 // or 36 hands each payload the server sent to `q2_proto_in`, which writes the same messages in
 // protocol 34's form, cut into blocks of a recording: so the recording's reader
-// (client/demo_q2.cpp) stays the one reader of every Quake II stream, and a client's recording of a
-// later protocol's server is a protocol 34 `.dm2` any client plays, as the later clients themselves
-// write theirs.
+// (q2/client/q2_demo_dm2.cpp) stays the one reader of every Quake II stream, and a client's
+// recording of a later protocol's server is a protocol 34 `.dm2` any client plays, as the later
+// clients themselves write theirs.
 //
 // What it rewrites:
 // - The server data: protocol 34, the tail (35's minor version and strafe-jump hack; 36's minor

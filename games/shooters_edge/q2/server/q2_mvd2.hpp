@@ -1,6 +1,6 @@
 // QUAKE II'S MULTIVIEW RECORDING (`.mvd2`), WRITTEN: a server's recording of every player of a
 // match, from whole frames. The facts are in porting/shooters-edge/demo-formats-q2.md § 5;
-// the reader and the one-player view are client/demo_mvd2.hpp.
+// the reader and the one-player view are q2/client/q2_demo_mvd2.hpp.
 //
 // THE FILE: the magic `MVD2`, then blocks of a 16-bit length and that many bytes, a length of 0
 // at the end. A level's first block is its game state: the server data (major 37, the minor

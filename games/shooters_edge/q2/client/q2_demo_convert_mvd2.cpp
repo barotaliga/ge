@@ -1,8 +1,8 @@
 // A QUAKE II RECORDING (`.dm2`) CONVERTED TO QUAKE II'S MULTIVIEW RECORDING (`.mvd2`)
 // (demo_convert.hpp), block by block as it arrives, so a recording of one player's view plays in
 // a multiview player and goes out through the relay as a channel. The source is made protocol 34
-// first (demo_convert_q2.cpp: any protocol the reader takes), then each block is walked by
-// Quake II reader (demo_q2.cpp, its message spans) and its messages read into whole states: the
+// first (q2_demo_convert.cpp: any protocol the reader takes), then each block is walked by
+// Quake II reader (q2_demo_dm2.cpp, its message spans) and its messages read into whole states: the
 // player's own and every entity in view, each frame a delta from the frame it names (or from
 // the baselines), as a client keeps them. The writer is q2/server/q2_mvd2.hpp; the facts of the
 // target are in porting/shooters-edge/demo-formats-q2.md § 5.
@@ -63,7 +63,7 @@ enum : uint8_t {
   kFrame = 20,
 };
 
-// The entity header's bits (demo_q2.cpp names them all).
+// The entity header's bits (q2_demo_dm2.cpp names them all).
 enum : uint32_t {
   kOx = 1u << 0,
   kOy = 1u << 1,

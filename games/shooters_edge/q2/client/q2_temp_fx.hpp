@@ -1,8 +1,9 @@
 // QUAKE II'S TEMPORARY ENTITIES AS THE CLIENT SHOWS AND PLAYS THEM: the specks a hit throws (the
 // puff: how many and from which palette run) and the sound the client itself plays for one, by
 // the protocol's kind byte or by our rules' effect name (q2/server/q2_wire.cpp's table). The server
-// sends no sound for these: a recording or a joined server plays them here (demo_q2.cpp), and our
-// own rules' effects, which carry their sounds as sound events, take the specks alone (listen.cpp).
+// sends no sound for these: a recording or a joined server plays them here (q2_demo_dm2.cpp), and
+// our own rules' effects, which carry their sounds as sound events, take the specks alone
+// (listen.cpp).
 //
 // The puff: `count` specks of palette `colour` + 0..7, each 0..31 units out along the face's normal
 // and -4..3 across, drifting at up to 20 units/s and falling, living 0.5..0.8 s
@@ -126,8 +127,8 @@ constexpr Q2TempSound q2_temp_sound(int code, uint32_t pick, int splash = -1) {
 
 // GROUND ZERO'S POINT EFFECTS by kind byte and by our rules' name (q2/server/q2_wire.cpp's): a
 // green blaster's hit (30), more blood (42), the heat beam's sparks (43) and steam (44), electric
-// sparks (46), a flechette's hit (55). A recording names them so (demo_q2.cpp) and the listen
-// server's come so, and both draw by the name (world_fx_q2.cpp's q2_named_fx).
+// sparks (46), a flechette's hit (55). A recording names them so (q2_demo_dm2.cpp) and the listen
+// server's come so, and both draw by the name (q2_world_fx.cpp's q2_named_fx).
 struct Q2PackTe {
   int code;
   std::string_view name;

@@ -26,9 +26,9 @@
 //   default): his origin and his view's angles, his stats, the messages sent to him alone.
 // - QUAKE II (Quake II's client recording, `.dm2`): blocks of an i32 length and one server
 //   packet's messages, ended by -1; a block with a `frame` is one of the game's 10 Hz frames,
-//   deltas off a ring of 16 (demo_q2.cpp).
+//   deltas off a ring of 16 (q2_demo_dm2.cpp).
 // - QUAKE II MULTIVIEW (Quake II's server recording of every player, `.mvd2`, the magic `MVD2`):
-//   opened as the view of one player written as Quake II's recording (demo_mvd2.hpp), which is
+//   opened as the view of one player written as Quake II's recording (q2_demo_mvd2.hpp), which is
 //   what plays; `Demo::multiview_source` keeps the recording so `mvd2_follow` can follow another.
 //
 // THE AXES are the map's: units, z up, angles in degrees with the pitch down positive and the
@@ -576,7 +576,7 @@ struct Demo {
   // list too): what a test of a joined client or a recording reads to know each kind arrived.
   int64_t q2_read[256] = {};
   // A Quake II multiview recording (.mvd2): its bytes; what plays (`bytes`) is one player's view
-  // of it (`track`), written as Quake II's recording (demo_mvd2.hpp). Empty for any other.
+  // of it (`track`), written as Quake II's recording (q2_demo_mvd2.hpp). Empty for any other.
   std::vector<uint8_t> multiview_source;
 };
 
@@ -609,7 +609,7 @@ struct DemoMsg {
   // When set, read_single_messages pushes each message's offset in `b` (where its id is), so a
   // caller can cut a block at its messages (net/q1_tv_netgame.hpp).
   std::vector<uint32_t>* marks = nullptr;
-  // A Quake II stream of protocol 3435 on: its points are int23 (demo_q2.cpp).
+  // A Quake II stream of protocol 3435 on: its points are int23 (q2_demo_dm2.cpp).
   bool int23 = false;
   // A single-player stream of protocol 999: its coordinate and angle encodings (demo_single.cpp).
   uint32_t single_flags = 0;
@@ -631,7 +631,7 @@ bool read_client_messages(Demo& d, DemoMsg& m, std::string& error);
 // The multiview format: whether `bytes` opens as one, and its next frame.
 bool is_multiview(std::span<const uint8_t> bytes);
 DemoRead next_multiview(Demo& d, std::string& error);
-// Quake II format (demo_q2.cpp): whether `bytes` opens as one (its first block's length and
+// Quake II format (q2_demo_dm2.cpp): whether `bytes` opens as one (its first block's length and
 // the server data's protocol; the rest may still be on its way), and its next frame.
 bool is_q2_demo(std::span<const uint8_t> bytes);
 DemoRead next_q2(Demo& d, std::string& error);

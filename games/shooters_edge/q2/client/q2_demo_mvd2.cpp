@@ -1,11 +1,11 @@
-// Quake II's multiview recording read (demo_mvd2.hpp): the reader that keeps every player and
+// Quake II's multiview recording read (q2_demo_mvd2.hpp): the reader that keeps every player and
 // entity, and the stream that gives one player's view as protocol 34 blocks.
 //
 // ge:summary The .mvd2 reader and the stream giving one player's view as a .dm2
 // ge:keywords mvd2 multiview q2 dm2 convert pov follow-player gamestate player-delta
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_demo_mvd2_test.cpp
-#include "shooters_edge/client/demo_mvd2.hpp"
+#include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -28,7 +28,7 @@ using sv::Q2EntityState;
 using sv::Q2PlayerState;
 
 // Protocol 34's message ids, as a view writes them.
-// The game's own message to the demo player: every player's state (demo_mvd2.hpp).
+// The game's own message to the demo player: every player's state (q2_demo_mvd2.hpp).
 constexpr uint8_t kGeStats = 125;
 // The player state's stats the scan reads, and where the models' settings strings start.
 constexpr int kStatHealthSq = 1, kStatAmmoSq = 3, kStatArmourSq = 5, kStatFragsSq = 14;
@@ -616,7 +616,7 @@ struct Mvd2ToQ2 final : ConvertStream {
     return 0;
   }
 
-  // Every player's state the demo player's scan reads (demo_mvd2.hpp), the game's message 125.
+  // Every player's state the demo player's scan reads (q2_demo_mvd2.hpp), the game's message 125.
   void write_stats(Out& f) const {
     int n = 0;
     for (const Mvd2Player& p : r.now.players) n += p.in ? 1 : 0;

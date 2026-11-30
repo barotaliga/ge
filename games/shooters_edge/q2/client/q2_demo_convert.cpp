@@ -7,10 +7,10 @@
 // after the frame number and the frame it deltas from). So the rewrite sets the server data's
 // protocol to 34 and puts a suppress count of 0 into every frame, the block's length one more.
 // A protocol 34 recording comes back byte for byte. Each block is walked by Quake II reader
-// (demo_q2.cpp, its message spans), so a frame after a reliable message is found too.
+// (q2_demo_dm2.cpp, its message spans), so a frame after a reliable message is found too.
 //
 // An extended recording (3434 to 3436) is rewritten message by message instead
-// (demo_convert_q2_ext.cpp).
+// (q2_demo_convert_ext.cpp).
 //
 // ge:summary A Quake II recording of protocol 26 rewritten as protocol 34, block by block
 // ge:keywords demo-convert q2 dm2 protocol-26 protocol-34 suppress-count frame rewrite tv-demo

@@ -247,9 +247,10 @@ Q2EntityState q2_entity_state(const RulesCommon& c, int number);
 Q2PlayerState q2_player_state(const RulesCommon& c, int slot, const ge::classic::Q2State* move);
 
 // Protocol 34's deltas, for any writer of Quake II's messages (the recordings here, the
-// multiview converter in client/demo_mvd2.cpp): an entity's flag bits from `from` to `to` (`old`
-// forces the old origin; a beam always carries it), its entry (header, number, fields) appended to
-// `out`, and the player state's message (its id, flags and fields; the gun's index always sent).
+// multiview converter in q2/client/q2_demo_mvd2.cpp): an entity's flag bits from `from` to `to`
+// (`old` forces the old origin; a beam always carries it), its entry (header, number, fields)
+// appended to `out`, and the player state's message (its id, flags and fields; the gun's index
+// always sent).
 uint32_t q2_entity_flags(const Q2EntityState& from, const Q2EntityState& to, int number, bool old);
 void q2_write_entity(std::vector<uint8_t>& out, uint32_t flags, int number,
                      const Q2EntityState& to);
