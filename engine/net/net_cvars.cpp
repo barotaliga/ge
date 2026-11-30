@@ -107,7 +107,8 @@ void add_net_cvars(con::Cvars& v, NetCvars& n) {
           .help = "the snapshot bytes a second this client takes (0: no cap)",
           .kind = con::CvarKind::integer,
           .min = 0,
-          .max = 1e8},
+          .max = 1e8,
+          .related = "cl_c2spps"},
          &k.rate);
   v.bind({.name = "cl_timesync",
           .fallback = ts,

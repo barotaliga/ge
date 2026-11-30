@@ -54,6 +54,7 @@ void add_remote_rulesets(gc::Console& con, Remote& r) {
         }
         c.print(ge::classic::fair_help());
       });
+  con.set_command_related("f_ruleset", "ruleset rulesets");
 }
 
 void remote_rulesets_frame(Remote& r, gc::Console& con) {

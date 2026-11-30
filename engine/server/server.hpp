@@ -223,6 +223,7 @@ struct GameRule {
   const char* fallback = nullptr;  // its default, when not empty
   const char* values = nullptr;    // what each value does (console/words.hpp)
   bool info = true;                // published in the server info a browser reads
+  const char* related = nullptr;   // the related settings and words, split by spaces (null none)
 };
 
 // A GAME'S OWN NAME for one of the core's settings (`ServerGame::names`): the name its configs,
@@ -257,11 +258,13 @@ struct GameMeta {
 // reference manual list it, and running it hands the whole line to `console`. `also` is the game's
 // other spelling of the same word (a synonym; null none). A word the core has already is the
 // core's and is skipped. A word the game takes but does not declare still runs (the console's
-// unknown-word hook); it is only missing from the lists.
+// unknown-word hook); it is only missing from the lists. `related` names the settings and words a
+// player reads next, separated by spaces (the help's Related line; null none).
 struct GameWord {
   const char* name;
   const char* help;  // "<word> <args>: what it does", in a player's words
   const char* also = nullptr;
+  const char* related = nullptr;
 };
 
 // A game's server, as functions over its own state (`void*`, made by `create`). Called once a

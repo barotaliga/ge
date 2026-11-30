@@ -93,6 +93,7 @@ void add_search_commands(console::Console& con, const SearchPath& sp) {
                       c.print(source_name(s) + " (" + std::to_string(file_count(s)) + " files)");
                     }
                   });
+  con.set_command_related("path", "whereis fs_restart");
   con.add_command(
       "dir",
       "dir <folder> [ext]: Lists the files in a folder, only those of one kind when you give it.",
@@ -117,6 +118,7 @@ void add_search_commands(console::Console& con, const SearchPath& sp) {
         }
         c.print(listed(n));
       });
+  con.set_command_related("dir", "fdir path");
   con.add_command(
       "fdir", "fdir <pattern>: Lists every file whose name fits the pattern, * and ? as wildcards.",
       [&sp](Con& c, const Args& a) {
@@ -132,6 +134,7 @@ void add_search_commands(console::Console& con, const SearchPath& sp) {
           }
         c.print(listed(n));
       });
+  con.set_command_related("fdir", "dir");
   con.add_command("whereis",
                   "whereis <file> [all]: Says which archive or folder a file is read from; all "
                   "lists every copy.",
@@ -152,6 +155,7 @@ void add_search_commands(console::Console& con, const SearchPath& sp) {
                       if (i != won->source && holds(sp.sources[i], name))
                         c.print("  and under it in " + source_name(sp.sources[i]));
                   });
+  con.set_command_related("whereis", "path");
 }
 
 }  // namespace ge::vfs

@@ -8,6 +8,8 @@
 // ge:test tests/shooters_edge_lobby_test.cpp
 #include "server/listen_console.hpp"
 
+#include <utility>
+
 namespace ge::server {
 
 namespace {
@@ -47,6 +49,21 @@ void add_lobby_words(console::Console& con, const std::function<void(const std::
       if (!rest.empty()) line += " " + rest;
       run(line);
     });
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"addbot", "removebot"},
+      {"break", "ready notready toggleready"},
+      {"lobby", "ready start"},
+      {"notready", "ready break"},
+      {"ready", "notready break start"},
+      {"removebot", "addbot"},
+      {"sitout", "warmup togglewarmup"},
+      {"start", "ready lobby"},
+      {"team", "name"},
+      {"toggleready", "ready"},
+      {"togglewarmup", "warmup sitout"},
+      {"warmup", "sitout togglewarmup"}};
+  for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
 
 void add_listen_cvars(console::Cvars& cvars, const ListenTargets& t) {

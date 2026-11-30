@@ -458,14 +458,16 @@ void add_hud_cvars(console::Console& con, Layout& layout) {
            .help = "The whole HUD's size, times the frame's.",
            .min = 0.25,
            .max = 4,
-           .values = "0.25..4: that many times the frame's size (1 the default)"},
+           .values = "0.25..4: that many times the frame's size (1 the default)",
+           .related = "hud_alpha hud_margin hud_scores_scale"},
           &layout.scale);
   cv.bind({.name = "hud_alpha",
            .fallback = "1",
            .help = "How opaque the whole HUD is.",
            .min = 0,
            .max = 1,
-           .values = "0: unseen; 0..1: that opacity; 1: solid (the default)"},
+           .values = "0: unseen; 0..1: that opacity; 1: solid (the default)",
+           .related = "hud_scale hud_style"},
           &layout.alpha);
   const std::string margin = text(layout.margin);
   cv.bind({.name = "hud_margin",
@@ -473,7 +475,8 @@ void add_hud_cvars(console::Console& con, Layout& layout) {
            .help = "The pixels at the reference size between the screen's safe edge and the HUD.",
            .min = 0,
            .max = 200,
-           .values = "0..200: that many pixels"},
+           .values = "0..200: that many pixels",
+           .related = "hud_scale"},
           &layout.margin);
   for (const char* n : {"hud_scale", "hud_alpha", "hud_margin"}) owned->emplace_back("", n);
   con.add_command(
@@ -494,6 +497,7 @@ void add_hud_cvars(console::Console& con, Layout& layout) {
           c.cvars().reset(*v, console::Source::code);
         }
       });
+  con.set_command_related("hud_reset", "hud_style");
 }
 
 }  // namespace ge::hud

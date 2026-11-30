@@ -22,13 +22,15 @@ void add_screen_2d_cvars(con::Cvars& v, Screen2D& s) {
           .min = 0,
           .max = 3,
           .values = "0: nothing (for screenshots); 1: all but the status bar; 2: everything (the "
-                    "default); 3: everything but the scoreboard and the help computer"},
+                    "default); 3: everything but the scoreboard and the help computer",
+          .related = "viewsize"},
          &s.draw2d);
   v.bind({.name = "scr_timegraph",
           .fallback = "0",
           .help = "Whether each frame's time is drawn as a column along the bottom of the screen.",
           .kind = con::CvarKind::boolean,
-          .values = "0: not drawn (the default); 1: a column a frame, a unit tall a millisecond"},
+          .values = "0: not drawn (the default); 1: a column a frame, a unit tall a millisecond",
+          .related = "scr_netgraph"},
          &s.time_graph);
   v.bind({.name = "scr_debuggraph",
           .fallback = "0",

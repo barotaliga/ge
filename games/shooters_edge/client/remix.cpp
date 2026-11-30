@@ -103,7 +103,8 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .help = "Whose items a map is played with under classic remix; the HUD follows "
                       "them.",
               .kind = ge::console::CvarKind::text,
-              .values = kWhoseValues},
+              .values = kWhoseValues,
+              .related = "cr_monsters cr_models cr_sounds"},
              &out->items);
   cvars.bind({.name = "cr_models",
               .fallback = "",
@@ -111,7 +112,8 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .help = "Whose figure the players are drawn as under classic remix, from the next "
                       "map.",
               .kind = ge::console::CvarKind::text,
-              .values = kWhoseValues},
+              .values = kWhoseValues,
+              .related = "cr_items cr_sounds"},
              &out->models);
   cvars.bind({.name = "cr_physics",
               .fallback = "",
@@ -119,7 +121,8 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .help = "Whose movement the players run, jump and strafe with under classic remix, "
                       "from the next map.",
               .kind = ge::console::CvarKind::text,
-              .values = kWhoseValues},
+              .values = kWhoseValues,
+              .related = "cr_items"},
              &out->physics);
   cvars.bind({.name = "cr_sounds",
               .fallback = "",
@@ -128,7 +131,8 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
                       "pickups and the players' jumps, pain and deaths, the items keeping the "
                       "played game's sounds unless this names another game.",
               .kind = ge::console::CvarKind::text,
-              .values = kWhoseValues},
+              .values = kWhoseValues,
+              .related = "cr_items cr_models"},
              &out->sounds);
   cvars.bind({.name = "cr_over_mods",
               .fallback = "0",
@@ -146,7 +150,8 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .help = "Whose monsters a map is played with under classic remix, each with its own "
                       "health, attacks and sounds, from the next map.",
               .kind = ge::console::CvarKind::text,
-              .values = kWhoseValues},
+              .values = kWhoseValues,
+              .related = "cr_items cr_expansions"},
              &out->monsters);
   cvars.bind({.name = "cr_menu",
               .fallback = "",
@@ -156,7 +161,8 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
                       "status bar's counts are written in. The pages and their settings stay the "
                       "played game's.",
               .kind = ge::console::CvarKind::text,
-              .values = kWhoseValues},
+              .values = kWhoseValues,
+              .related = "cr_items cr_sounds"},
              &out->menu);
   cvars.bind({.name = "cr_expansions",
               .fallback = "1",
@@ -166,7 +172,8 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
                       "played pack's own weapons laid down where it has them.",
               .kind = ge::console::CvarKind::boolean,
               .values = "0: the base games alone, a pack's own items left out; 1: the packs "
-                        "installed beside each game too (the default)"},
+                        "installed beside each game too (the default)",
+              .related = "cr_items cr_monsters"},
              &out->expansions);
   cvars.bind({.name = "cr_items_strong_min",
               .fallback = "1",

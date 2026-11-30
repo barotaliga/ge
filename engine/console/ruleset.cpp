@@ -41,7 +41,8 @@ Rulesets::Rulesets(Console& console, std::function<bool()> match)
                "same for every player who picks it.",
        .kind = CvarKind::text,
        .values = "default: no rules (the default); the rulesets command lists the others; "
-                 "changed only while not connected to a server"});
+                 "changed only while not connected to a server",
+       .related = "rulesets f_ruleset"});
   seen_revision_ = cvar_->revision;
   console.add_command("rulesets",
                       "rulesets [name]: Lists the rulesets you may pick, or what one holds.",
@@ -59,6 +60,7 @@ Rulesets::Rulesets(Console& console, std::function<bool()> match)
                           c.print(std::string(&r == current_ ? "* " : "  ") + std::string(r.name) +
                                   ": " + std::string(r.title));
                       });
+  console.set_command_related("rulesets", "ruleset");
 }
 
 const Ruleset* Rulesets::find(std::string_view name) const {

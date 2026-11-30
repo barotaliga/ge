@@ -153,6 +153,12 @@ void add_item_commands(con::Console& c, TeamItems& items) {
         cc.print("There is no item called " + w + ".");
     });
   }
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"tp_pickup", "tp_took"},
+      {"tp_point", "tp_msgpoint tp_pointtimeout"},
+      {"tp_took", "tp_msgtook tp_pickup tp_tooktimeout"}};
+  for (const auto& [word, related] : kRelated) c.set_related(word, related);
 }
 
 }  // namespace shooters_edge::client

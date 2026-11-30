@@ -56,6 +56,7 @@ Q2ClientConfig q2_config(Remote& r, const ClientConfig& cfg) {
   s.live_mic = cfg.live_mic;
   s.voice_to = cfg.voice_to;
   s.spectator = cfg.spectator;
+  s.spectator_password = cfg.spectator_password;
   s.password = cfg.password;
   s.qport = cfg.qport;
   s.timeout = cfg.timeout;  // cl_timeout (0: never)
@@ -443,6 +444,7 @@ void add_q2_download_command(ge::console::Console& con, Remote& r) {
                     const std::string why = q2_download(*r.q2, a[1]);
                     if (!why.empty()) c.print("Couldn't download " + a[1] + ": " + why);
                   });
+  con.set_command_related("download", "serverskins");
 }
 
 void add_q2_skins_command(ge::console::Console& con, Remote& r) {
@@ -465,6 +467,7 @@ void add_q2_skins_command(ge::console::Console& con, Remote& r) {
                               (look.empty() ? std::string("base") : look));
                     }
                   });
+  con.set_command_related("skins", "serverskins");
 }
 
 }  // namespace shooters_edge::net

@@ -113,6 +113,7 @@ void add_gpustats(console::Console& con, GpuWatch& w) {
                                     a.size() > 2 && a[2] == "all");
                     c.print("gpustats: reading the next " + std::to_string(w.left) + " frames...");
                   });
+  con.set_command_related("gpustats", "gpudebug profile framestats");
 }
 
 std::vector<std::string> gpu_notes(const GpuWatch& w, const gpu::Device* device) {

@@ -44,7 +44,8 @@ void add_view_camera_cvars(ge::console::Cvars& c, ge::camera::CameraCvars& out) 
           .help = "Raises or lowers your eye by a few units; any value but 0 also stops the bob.",
           .min = -7,
           .max = 4,
-          .values = "0: the game's own eye and bob (the default); -7..4: units up or down"},
+          .values = "0: the game's own eye and bob (the default); -7..4: units up or down",
+          .related = "v_eyeheight"},
          &out.viewlift);
   const ge::console::CvarLayer quake(c, "classic");
   // The idle sway's shape (both Quakes): v_idlescale times the level, in degrees, at the cycle's
