@@ -223,6 +223,9 @@ int server_list_take_listed(ServerList& l, const Directory& d, int64_t now_us) {
     added += l.entries.size() > had ? 1 : 0;
     ServerEntry& e = l.entries[static_cast<size_t>(i)];
     e.session = de.advert.session;
+    const bool sealed = (de.advert.flags & kAdvertSealed) != 0;
+    e.host_id = sealed ? de.advert.host_id : 0;
+    e.tag = sealed ? de.advert.tag : 0;
     if (e.answered) continue;  // its own answer says more than its advert
     e.info.name = de.advert.name;
     e.info.players = de.advert.seated;

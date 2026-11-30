@@ -123,6 +123,7 @@ bool tunnel_connect(Tunnel& t, Transport& outer, const Address& host, const Tunn
                     int64_t now_us, const ConnectToken* token = nullptr);
 // A client's on `outer` whose node joins `reach.session` through the rendezvous `reach.rendezvous`
 // (punched straight, or relayed): the game sends to and hears from `listed` all the same.
+// A sealed host's node takes the connect only with `reach.sealed` and its token.
 bool tunnel_reach(Tunnel& t, Transport& outer, const Address& listed, const ReachConfig& reach,
                   const TunnelConfig& config, int64_t now_us);
 void tunnel_update(Tunnel& t, int64_t now_us);
