@@ -87,6 +87,7 @@
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/qw_antilag.hpp"
+#include "shooters_edge/net/qw_native_ents.hpp"
 #include "shooters_edge/net/qw_svc.hpp"
 #include "shooters_edge/net/qw_voice_route.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
@@ -410,6 +411,7 @@ struct QwServer {
   // NATIVE (`ServerConfig::native`): the tunnel the server's socket runs, `transport` its inner
   // side; our clients join through its node, the rest plainly, on the one port.
   std::unique_ptr<gn::Tunnel> tunnel;
+  NativeEntsServer native_ents;  // the carried clients' entities (qw_native_ents.hpp)
   QwClient clients[sh::kMaxClients];
   ge::classic::ChallengeBook challenges;  // classic/protocol/challenges.hpp
   ge::core::Rng rng{1};
@@ -560,6 +562,8 @@ void route_events(QwServer& s);
 void send_frames(QwServer& s);
 void send_download_chunks(QwServer& s, int slot, gn::Writer& dgram);
 EntityState entity_state(const QwServer& s, int e);
+// The entities client `slot` sees now (its sight and its count's limit), by number, on its grid.
+void visible_entities(const QwServer& s, int slot, std::vector<EntityState>& out);
 // The look bytes of a state: see-through as share x 254 (0 when solid), size x 16 (1..255, 16
 // for 1), each tint channel x 32 (0..255), the fraction dropped.
 void entity_look(EntityState& st, float alpha, float scale, const float colormod[3]);

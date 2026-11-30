@@ -433,26 +433,33 @@ void on_snapshot(ReplicateClient& c, const uint8_t* data, size_t size) {
   Reader r = make_reader(data, size);
   const uint8_t kind = read_u8(r);
   if (kind != kSnapshot && kind != kSnapshotInputs) return;
+  const uint32_t tick = read_u32(r);
+  const uint8_t back = read_u8(r), flags = read_u8(r);
+  uint16_t own = kNoEntity;
+  uint32_t applied = 0;
+  if (flags & kHasOwn) {
+    own = read_u16(r);
+    applied = read_u32(r);
+  }
+  const auto slack = (flags & kHasSlack) ? static_cast<int8_t>(read_u8(r)) : int8_t{0};
+  const size_t head = r.at;
   // THE PREDICTED WORLD's trailer, read off the end: the other players near and their last inputs.
   size_t trailer = 0;
   if (kind == kSnapshotInputs) {
-    if (size < kSnapshotHeader + 3 + 2) return;
+    if (r.bad || size < head + 2) return;
     const size_t len = data[size - 2] | (static_cast<size_t>(data[size - 1]) << 8);
     const size_t each = 2 + static_cast<size_t>(c.schema.input_size);
-    if (len + 2 > size - kSnapshotHeader - 3 || len % each) return;
+    if (len + 2 > size - head || len % each) return;
     trailer = len + 2;
   }
-  const uint32_t tick = read_u32(r), baseline = read_u32(r), applied = read_u32(r);
-  const uint16_t own = read_u16(r);
-  const auto slack = static_cast<int8_t>(read_u8(r));
-  const uint64_t entries = read_varint(r);
-  if (r.bad || size < kSnapshotHeader + 3 + trailer) return;
+  if (r.bad || size < head + trailer || back > tick) return;
+  const uint32_t baseline = tick - back;  // with back 0, none
   if (c.has_snapshot && tick <= c.newest) {
     c.stats.dropped++;  // older than one already decoded
     return;
   }
-  const Snap* base = baseline ? find_snap(c, baseline) : nullptr;
-  if (baseline && !base) {
+  const Snap* base = back ? find_snap(c, baseline) : nullptr;
+  if (back && !base) {
     c.stats.dropped++;  // its baseline is gone: the next one, against a newer ack, will do
     return;
   }
@@ -460,11 +467,12 @@ void on_snapshot(ReplicateClient& c, const uint8_t* data, size_t size) {
   std::vector<Row>& rows = c.scratch;
   rows.clear();
   if (base) rows.insert(rows.end(), base->rows.begin(), base->rows.end());
-  BitReader br{data + kSnapshotHeader + 3, size - kSnapshotHeader - 3 - trailer};
+  BitReader br{data + head, size - head - trailer};
   bool gone = false;
-  for (uint64_t e = 0; e < entries && !br.bad; e++) {
-    const auto id = static_cast<uint16_t>(get_bits(br, 16));
+  while (!br.bad) {
     const uint32_t op = get_bits(br, 2);
+    if (op == kEnd) break;
+    const auto id = static_cast<uint16_t>(get_bits(br, 16));
     auto it = std::find_if(rows.begin(), rows.end(), [&](const Row& x) { return x.id == id; });
     if (op == kGone) {
       if (it != rows.end()) {

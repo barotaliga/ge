@@ -1381,6 +1381,74 @@ TEST(the_window_joins_through_the_node_beside_a_classic_player_on_one_port) {
   CHECK(rig.remote.end.tunnel->stats.plain_out == 0);
 }
 
+// ENTITIES ON THE NODE'S SNAPSHOTS (M18x slice 3): the window through the node is sent no
+// packet entities; the rockets it fires reach it on the node's snapshots, each row in its frame
+// the server's own for that snapshot's tick, while the classic player beside it sees them in its
+// packet entities.
+TEST(the_window_through_the_node_reads_its_entities_off_the_snapshots) {
+  Rig rig;
+  rig.with_other = true;
+  rig.serve = [](cn::ServerConfig& sc) { sc.native = true; };
+  rig.join_with = [](cn::ClientConfig& cc) { cc.native = true; };
+  CHECK(rig.start());
+  CHECK_MSG(rig.join(), "the window never played through the node");
+  const gn::Schema schema = cn::native_ents_schema();
+  int seen = 0, other_seen = 0, rows = 0, off = 0;
+  for (int f = 0; f < 3 * 77; f++) {
+    rig.remote.hands.buttons = f % 70 < 4 ? sh::kButtonAttack : 0;
+    rig.frame();
+    const cn::QwClientEnd& w = rig.remote.end;
+    const cn::QwClientEnd& o = rig.other;
+    if (o.valid_frame >= 0 && !o.frames[o.valid_frame & 63].ents.empty()) other_seen++;
+    if (!w.native_ents.on || !w.native_ents.rep.has_snapshot) continue;
+    const gn::ReplicateClient& rc = w.native_ents.rep;
+    const gn::Snap& snap = rc.ring[rc.newest % rc.ring.size()];
+    if (!snap.rows.empty()) seen++;
+    for (const gn::Row& r : snap.rows) {
+      double truth[gn::kMaxFields];
+      if (!gn::replicate_rewind(rig.server.native_ents.rep, r.id, snap.tick * 256, truth)) continue;
+      rows++;
+      for (int k = 0; k < schema.fields; k++)
+        if (gn::quantize(schema.spec[k], truth[k]) != r.q[k]) off++;
+    }
+  }
+  const cn::QwClientEnd& w = rig.remote.end;
+  CHECK(w.svc_counts[cn::svc::packetentities] == 0 &&
+        w.svc_counts[cn::svc::deltapacketentities] == 0);
+  CHECK_MSG(seen > 10, "frames with a rocket through the node: " + std::to_string(seen));
+  CHECK_MSG(other_seen > 10, "frames with a rocket classically: " + std::to_string(other_seen));
+  CHECK_MSG(rows > 10 && off == 0, std::to_string(off) + " of " + std::to_string(rows) +
+                                       " rows' fields differ from the server's own");
+  CHECK(w.valid_frame >= 0 && w.entities_last >= 0);
+}
+
+// A row carries every value of an entity's classic state, on its grid.
+TEST(a_native_row_carries_an_entitys_whole_state) {
+  cn::EntityState st;
+  st.number = 700;
+  st.modelindex = 300;
+  st.frame = 17;
+  st.colormap = 3;
+  st.skin = 2;
+  st.effects = 0x1234;
+  st.alpha = 128;
+  st.scale = 40;
+  st.colormod[0] = 10, st.colormod[1] = 200, st.colormod[2] = 255;
+  st.origin = {-3000.5f, 1234.0625f, 9000.25f};
+  st.angles = {10, 270, 359};
+  double row[cn::kNativeRowFields];
+  cn::native_row(st, row);
+  const gn::Schema schema = cn::native_ents_schema();
+  for (int f = 0; f < schema.fields; f++)
+    row[f] = gn::dequantize(schema.spec[f], gn::quantize(schema.spec[f], row[f]));
+  const cn::EntityState back = cn::native_row_state(row);
+  CHECK(back.number == 700 && back.modelindex == 300 && back.frame == 17 && back.colormap == 3);
+  CHECK(back.skin == 2 && back.effects == 0x1234 && back.alpha == 128 && back.scale == 40);
+  CHECK(back.colormod[0] == 10 && back.colormod[1] == 200 && back.colormod[2] == 255);
+  CHECK(sh::length(back.origin - st.origin) < 0.11f);  // the eighth's half, on two axes
+  CHECK(std::fabs(back.angles.y - 270) < 0.01f && std::fabs(back.angles.z - 359) < 0.01f);
+}
+
 // sv_protocol native: the window joins through the node and a classic player is refused, told in
 // a game's words that the server takes only Shooter's Edge on its own protocol.
 TEST(a_native_only_server_takes_the_window_and_refuses_a_classic_player) {

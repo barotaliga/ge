@@ -1,13 +1,15 @@
 // REPLICATION'S MESSAGES, stated once for the server (replicate_server.cpp) and the client
 // (replicate_client.cpp), and not installed: a game replicates through replicate.hpp.
 //
-//   snapshot  kind 1, tick u32, baseline u32 (0: whole), applied input u32, own entity u16,
-//             slack i8 (the fewest inputs the client's queue held over the last window when
-//             one was applied; -1: a tick went without), entries varint, then the entries as BITS
-//             (least significant first):
-//               id 16, op 2:  update  a field mask, then each changed field in its bits
+//   snapshot  kind 1, tick u32, back u8 (the tick less its baseline's; 0: whole, so a baseline is
+//             at most 255 ticks old), flags u8, then by the flags: own entity u16 and applied
+//             input u32 (kHasOwn), slack i8 (kHasSlack: the fewest inputs the client's queue held
+//             over the last window when one was applied; -1: a tick went without), then the
+//             entries as BITS (least significant first), each its op first:
+//               op 2, id 16:  update  a field mask, then each changed field in its bits
 //                             new     every field in its bits
 //                             gone    nothing more
+//               op 2 end:     the last (no id)
 //             a row of the baseline no entry names is kept as it was
 //   snapshot with inputs  kind 3: a snapshot (as kind 1), then a TRAILER: for each other player
 //             near the client's entity (THE PREDICTED WORLD), id u16 and the last input the server
@@ -33,8 +35,11 @@
 namespace ge::net::replicate_wire {
 
 constexpr uint8_t kSnapshot = 1, kInput = 2, kSnapshotInputs = 3, kEvent = 4;
-constexpr uint8_t kUpdate = 0, kNew = 1, kGone = 2;
-constexpr size_t kSnapshotHeader = 1 + 4 + 4 + 4 + 2 + 1;
+constexpr uint8_t kUpdate = 0, kNew = 1, kGone = 2, kEnd = 3;
+constexpr uint8_t kHasOwn = 1, kHasSlack = 2;      // a snapshot's flags
+constexpr size_t kSnapshotHeader = 1 + 4 + 1 + 1;  // the least: kind, tick, back, flags
+constexpr size_t kSnapshotHeaderMax = kSnapshotHeader + 2 + 4 + 1;
+constexpr uint32_t kMaxBack = 255;  // the oldest baseline a snapshot names, in ticks
 constexpr size_t kInputHeader = 1 + 4 + 4 + 4 + 2 + 4 + 1;
 constexpr size_t kInputTiming = 2;     // after each input: how far behind the view it was drawn
 constexpr size_t kSnapshotFloor = 64;  // the least a rate leaves a snapshot

@@ -652,6 +652,20 @@ void on_entities(QwClientEnd& c, gn::Reader& r, bool delta) {
   }
 }
 
+// A packet's frame through the node: its entities the newest snapshot's (qw_native_ents.hpp), in
+// the list the classic frame fills; counted with the delta frames, as each snapshot is a delta
+// against the one acked.
+void native_frame(QwClientEnd& c) {
+  const uint32_t seq = c.ch.incoming_sequence;
+  ClientFrame& f = c.frames[seq & 63];
+  if (!native_ents_read(c.native_ents, f.ents)) return;
+  f.sequence = seq;
+  f.valid = true;
+  c.valid_frame = static_cast<int>(seq);
+  c.entities_last = static_cast<int64_t>(f.ents.size());
+  c.delta_frames++;
+}
+
 sh::MoveType move_type_of(const PlayerState& p) {
   switch (p.pm) {
     case PmType::spectator:
@@ -858,6 +872,7 @@ void read_payload(QwClientEnd& c, const uint8_t* data, size_t size, size_t at) {
       c.voice_heard[m.ints[0]]++;
     apply(c, m);
   }
+  if (c.native_ents.on) native_frame(c);
   recorded();
 }
 
@@ -1157,7 +1172,12 @@ void tick_body(QwClientEnd& c, int64_t now_us);
 }
 
 void client_tick(QwClientEnd& c, int64_t now_us) {
-  if (c.tunnel) gn::tunnel_update(*c.tunnel, now_us);
+  if (c.tunnel) {
+    gn::tunnel_update(*c.tunnel, now_us);
+    if (!c.native_ents.on && gn::tunnel_joined(*c.tunnel))
+      native_ents_join(c.native_ents, *c.tunnel->node, c.tunnel->server_peer);
+    native_ents_tick(c.native_ents);
+  }
   tick_body(c, now_us);
   if (c.tunnel) gn::tunnel_flush(*c.tunnel, now_us);
 }
