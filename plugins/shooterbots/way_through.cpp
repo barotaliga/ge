@@ -37,7 +37,6 @@ constexpr float kGateWide = 64;      // an explosive narrower both ways is no wa
 constexpr float kButtonClose = 320;  // at a button's spot this near, he presses it, units
 constexpr double kPressFor_s = 4;    // and gives the press this long
 constexpr float kWayShotFrom = 600;  // (`complete`) a secret wall is shot from this near, units
-constexpr float kWayDryShot = 700;   // (`complete`) a monster in the water is shot from this near
 constexpr double kWayRide_s = 12;    // the longest ride a plan holds through, s
 constexpr float kWayAfloat = 768;    // how far the plan looks for a node to start from in the air
 
@@ -1366,21 +1365,9 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
           static_cast<size_t>(d.modelindex) < s.models.size() &&
           f.arsenal->blast_only(s.models[static_cast<size_t>(d.modelindex)]))
         continue;
-      int32_t n = sb::nav_nearest(g, d.origin);
-      if (n >= 0 && static_cast<size_t>(n) < nav.wet.size() && nav.wet[static_cast<size_t>(n)]) {
-        // In the water (a fish): shot from the nearest dry place reached, not swum after.
-        n = -1;
-        float best_d = kWayDryShot;
-        for (size_t k = 0; k < g.nodes.size(); k++) {
-          if (nav.wet[k] || !reach(static_cast<int32_t>(k))) continue;
-          const float dd = dist(g.nodes[k].origin, d.origin);
-          if (dd < best_d) {
-            best_d = dd;
-            n = static_cast<int32_t>(k);
-          }
-        }
-      }
-      // One on no node he reaches (a ledge, behind bars) is shot from a reached node that sees it.
+      // In the water: shot from a dry place (`way_dry_node`). On no node he reaches (a ledge,
+      // behind bars): shot from a reached node that sees it.
+      int32_t n = way_dry_node(g, nav.wet, sb::nav_nearest(g, d.origin), d.origin, reach);
       if (n < 0 || !reach(n)) n = w.spots_on ? way_shot_spot(w, g, s, e, reach, t) : -1;
       if (n < 0) continue;
       // One in a trap (a pool he cannot climb out of, a pit whose door out is still shut) waits,
@@ -1697,17 +1684,15 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     w.prey_tick = t;
     w.prey_last = prey;
   }
+  const auto leave_prey = [&](int left) { way_leave_prey(w, preys, left, t); };
   if (!spent && (!chase || prey != w.prey || hurting)) {
     w.prey = chase ? prey : -1;
     w.prey_since = t;
   } else if (spent || t - w.prey_since > kWayGiveUp_s) {
     w.prey = prey;
     // Gone for this long and still alive: left for a while, and for good after kWayTries.
-    const size_t e = static_cast<size_t>(prey);
-    w.prey_tries[e]++;
-    w.prey_left[e] = w.prey_tries[e] >= kWayTries ? kWayForever : t + kWayRetry_s;
+    leave_prey(prey);
     w.stats.left++;
-    if (w.prey_tries[e] >= kWayTries) w.stats.given_up++;
     w.prey = -1;
     w.plan_at = -1;
   }
@@ -1727,10 +1712,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       w.stats.left++;
       w.stats.stood++;
       if (chase) {
-        const size_t e = static_cast<size_t>(prey);
-        w.prey_tries[e]++;
-        w.prey_left[e] = w.prey_tries[e] >= kWayTries ? kWayForever : t + kWayRetry_s;
-        if (w.prey_tries[e] >= kWayTries) w.stats.given_up++;
+        leave_prey(prey);
         w.prey = -1;
       } else {
         WayStep& st = w.steps[static_cast<size_t>(pick)];
