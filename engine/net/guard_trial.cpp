@@ -107,7 +107,7 @@ void send_bad(Player& p, SimNetwork& net, const Address& host, GuardTrialPlayer&
     }
   } else if (p.cheat == TrialCheat::forge) {
     std::vector<uint8_t> f = p.kept.back();
-    f[12] ^= 0x40;             // the counter's top byte: far ahead of any the window has seen
+    f[8] ^= 0x40;  // the counter's top carried byte: far ahead of any the window has seen
     f[f.size() - 20] ^= 0x7f;  // a byte of the input under the tag: the stick pushed past full
     sim_send(net, p.address, host, f.data(), f.size());
     out.sent_bad++;

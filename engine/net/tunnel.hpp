@@ -23,8 +23,10 @@
 // one the host is listed at), whichever way the node went; a reach that fails sets `failed`.
 //
 // PIECES. The node's messages are smaller than a game's largest datagram (kMaxMessage against
-// kMaxDatagram), so a datagram goes as up to kTunnelPieces pieces, each with its number, its
-// place and the count; the far end puts one together when every piece is in and drops what is
+// kMaxDatagram), so a datagram goes as up to kTunnelPieces pieces. A datagram that fits one
+// message (nearly every one a game sends) costs one byte, a 0; a piece costs three: its place and
+// the count in one byte (place << 4 | count, the count 2 or more, so never 0) and the datagram's
+// number; the far end puts one together when every piece is in and drops what is
 // left of an older one, as the IP layer would: a lost piece loses the datagram, which the game's
 // own protocol already lives with.
 //
@@ -60,7 +62,9 @@
 
 namespace ge::net {
 
-constexpr size_t kTunnelHeader = 4;  // the datagram's number (2), the piece's place (1), the count
+constexpr size_t kTunnelWhole = 1;  // a whole datagram's header: a 0
+constexpr size_t kTunnelHeader =
+    3;  // a piece's: its place and the count (1), the datagram's number (2)
 constexpr size_t kTunnelPiece = kMaxMessage - kTunnelHeader;
 constexpr int kTunnelPieces = 4;
 constexpr int kTunnelHeld = 16;  // datagrams a client holds until its node is accepted

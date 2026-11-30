@@ -209,7 +209,7 @@ TEST(secure_payloads_replayed_or_changed_are_dropped) {
     sim_send(net, d.from, d.to, d.data.data(), d.data.size());
     // And changed: refused as a forgery (a new counter, so the window lets it in to be opened).
     std::vector<uint8_t> forged = d.data;
-    forged[12] ^= 1;  // the counter's top byte: far ahead, so the window lets it be opened
+    forged[8] ^= 1;  // the counter's top carried byte: far ahead, so the window lets it be opened
     sim_send(net, d.from, d.to, forged.data(), forged.size());
   }
   CHECK(payloads > 0);

@@ -72,17 +72,22 @@ bool admit_handshake(Node& n, const Address& from, int64_t now_us) {
 
 // SEALED PACKETS (packet.hpp). The nonce's kind is the packet's type, so an accept's salt and a
 // payload's counter never meet on one key.
+// A payload's associated data is its shorter header (kSealedPayloadHeader).
+size_t sealed_header(const uint8_t* p) {
+  return p[4] == static_cast<uint8_t>(PacketType::payload) ? kSealedPayloadHeader : kSealedHeader;
+}
 void seal_after_header(uint8_t* p, size_t n, const Key& key, uint64_t counter) {
   uint8_t nonce[kNonceBytes];
   counter_nonce(nonce, counter, p[4]);
-  seal(p + kSealedHeader, n - kSealedHeader, p + n, key, nonce, p, kSealedHeader);
+  const size_t ad = sealed_header(p);
+  seal(p + ad, n - ad, p + n, key, nonce, p, ad);
 }
 bool open_after_header(uint8_t* p, size_t n, const Key& key, uint64_t counter) {
-  if (n < kSealedHeader + kTagBytes) return false;
+  const size_t ad = sealed_header(p);
+  if (n < ad + kTagBytes) return false;
   uint8_t nonce[kNonceBytes];
   counter_nonce(nonce, counter, p[4]);
-  return open(p + kSealedHeader, n - kSealedHeader - kTagBytes, p + n - kTagBytes, key, nonce, p,
-              kSealedHeader);
+  return open(p + ad, n - ad - kTagBytes, p + n - kTagBytes, key, nonce, p, ad);
 }
 
 uint64_t get_u64(const uint8_t* p) {
@@ -92,6 +97,17 @@ uint64_t get_u64(const uint8_t* p) {
 }
 void put_u64(uint8_t* p, uint64_t v) {
   for (int i = 0; i < 8; i++) p[i] = static_cast<uint8_t>(v >> (8 * i));
+}
+uint32_t get_u32(const uint8_t* p) {
+  return static_cast<uint32_t>(p[0]) | static_cast<uint32_t>(p[1]) << 8 |
+         static_cast<uint32_t>(p[2]) << 16 | static_cast<uint32_t>(p[3]) << 24;
+}
+void put_u32(uint8_t* p, uint32_t v) {
+  for (int i = 0; i < 4; i++) p[i] = static_cast<uint8_t>(v >> (8 * i));
+}
+
+uint64_t payload_counter(const Peer& p, const uint8_t* packet) {
+  return widen_counter(p.recv_newest, get_u32(packet + 5));
 }
 
 // The replay window: whether `counter` may still be opened (newer than the newest, or one of the
@@ -218,10 +234,11 @@ int rebind_peer(Node& n, const Address& from, size_t size, int64_t now_us) {
     n.stats.throttled++;
     return -1;
   }
-  const uint64_t counter = get_u64(n.buffer + 5);
   for (size_t i = 0; i < n.peers.size(); i++) {
     const Peer& p = n.peers[i];
-    if (p.state != PeerState::connected || !p.secure || !window_allows(p, counter)) continue;
+    if (p.state != PeerState::connected || !p.secure) continue;
+    const uint64_t counter = payload_counter(p, n.buffer);
+    if (!window_allows(p, counter)) continue;
     std::memcpy(n.scratch, n.buffer, size);
     if (!open_after_header(n.scratch, size, p.recv_key, counter)) continue;
     n.peers[i].address = from;
@@ -601,7 +618,7 @@ void node_update(Node& node, int64_t now_us) {
         p.forged++;
         continue;
       }
-      const uint64_t counter = get_u64(node.buffer + 5);
+      const uint64_t counter = payload_counter(p, node.buffer);
       if (!window_allows(p, counter)) {
         node.stats.replayed++;
         p.replayed++;
@@ -613,13 +630,13 @@ void node_update(Node& node, int64_t now_us) {
         continue;
       }
       window_mark(p, counter);
-      put_u64(node.buffer + 5, p.conn.key);
+      put_u32(node.buffer + 5, static_cast<uint32_t>(p.conn.key));
       n -= kTagBytes;
       r = make_reader(node.buffer, n);
       read_packet_start(r, protocol, type);
     }
     PayloadHeader h;
-    if (!read_payload_header(r, h) || h.key != p.conn.key) {
+    if (!read_payload_header(r, h) || h.key != static_cast<uint32_t>(p.conn.key)) {
       node.stats.bad_keys++;
       continue;
     }
@@ -683,7 +700,7 @@ void node_flush(Node& node, int64_t now_us) {
       size_t n = connection_write(p.conn, node.config.protocol, out, now_us, k == 0 && idle);
       if (n == 0) break;
       if (p.secure) {
-        put_u64(out + 5, ++p.send_counter);
+        put_u32(out + 5, static_cast<uint32_t>(++p.send_counter));
         seal_after_header(out, n, p.send_key, p.send_counter);
         n += kTagBytes;
       }
