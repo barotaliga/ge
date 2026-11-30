@@ -128,8 +128,9 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   v2 or any later version", permissive code; GPL-3.0-or-later also v3 code, in its own module
   only): open it, grep it, run it, then write our own code in our own
   structure, names and standards (nothing about its architecture carries over, the rule above).
-  A session that reads GPL source writes only to directories of a tier that source may enter
-  (Doom 3's GPL-3.0 source: Doom 3's own module and nowhere else), so it taints nothing else.
+  A session that reads GPL source writes only to directories of that same licence (Quake's
+  GPL-2.0-or-later source: GPL-2.0-or-later code, never a GPL-3.0 module; Doom 3's GPL-3.0 source:
+  Doom 3's own module and nowhere else), so it taints nothing else.
   Code copied closely (a table, a routine translated line by line) keeps its origin's copyright
   line in the file's header beside ours (`docs/shooters-edge.md` § Licensing and the clean room).
   **CLEAN ROOM FOR EVERYTHING ELSE.** GPL source for MPL code, and any source whose licence the
