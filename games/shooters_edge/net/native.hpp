@@ -5,6 +5,13 @@
 // a classic client beside it, `classic` never offers it, `native` refuses a client that did not
 // come through it (`kNativeRefusal`).
 //
+// SEALED (secure joins, M18x slice 2): a server with accounts runs its node with security on,
+// under the host key its master gave it (`account::JoinKey`, server/accounts.hpp), and opens its
+// node only once that key is in. Its challenge then names its host id and its master's tag, and our
+// client asks its own master (when the tag is its account file's) for a connect token to that host
+// before it connects the node (`NativeJoin`); a player with no account there joins classically on
+// a hybrid server. A server with no accounts runs its node unsealed.
+//
 // THE VERSION. The native protocol is ours to change as we please, with no promise to older
 // clients yet: raise kNativeVersion with every change to what the link carries. A client of
 // another version fails the node's handshake, so it joins the classic way where the server is
@@ -17,8 +24,12 @@
 #pragma once
 
 #include <cstdint>
+#include <cstdlib>
+#include <memory>
 #include <string>
 
+#include "account/join_service.hpp"
+#include "net/token.hpp"
 #include "net/tunnel.hpp"
 
 namespace shooters_edge::net {
@@ -57,5 +68,62 @@ inline ge::net::TunnelConfig native_config(uint64_t seed) {
   c.seed = seed;
   return c;
 }
+
+inline uint32_t native_protocol() { return native_config(0).protocol; }
+
+// A master's tag (16 hex digits) as a number for the wire, and back.
+inline uint64_t tag_number(const std::string& tag) {
+  return std::strtoull(tag.c_str(), nullptr, 16);
+}
+inline std::string tag_text(uint64_t n) {
+  static constexpr char kHex[] = "0123456789abcdef";
+  std::string s(16, '0');
+  for (int i = 15; i >= 0; i--, n >>= 4) s[size_t(i)] = kHex[n & 15];
+  return s;
+}
+
+// The server's node on `socket`, opened once it can be: at once with no accounts (`join` null,
+// unsealed), else sealed with the host key once `join->ready`, its clock set to the tokens' Unix
+// one. `opened` false: not yet (call again next frame). False with `error` when the socket
+// refuses the node.
+inline bool native_host(std::unique_ptr<ge::net::Tunnel>& tunnel, ge::net::Transport& socket,
+                        uint64_t seed, const ge::account::JoinKey* join, int64_t (*unix_us)(),
+                        int64_t now_us, bool& opened, std::string& error) {
+  opened = false;
+  if (tunnel) {
+    opened = true;
+    return true;
+  }
+  ge::net::TunnelConfig c = native_config(seed);
+  if (join != nullptr) {
+    if (!join->ready || unix_us == nullptr) return true;
+    c.security.on = true;
+    c.security.host_id = join->host_id;
+    c.security.key = join->key;
+    c.security.clock_offset_us = unix_us() - now_us;
+  }
+  tunnel = std::make_unique<ge::net::Tunnel>();
+  if (!ge::net::tunnel_host(*tunnel, socket, c)) {
+    tunnel.reset();
+    error = "the server's socket could not take the native protocol's node";
+    return false;
+  }
+  opened = true;
+  return true;
+}
+
+// OUR CLIENT'S SIDE of a sealed offer: the host and master the challenge named, then the token the
+// window's account asked for (`token`), or `skip` to join classically. A client waits at most
+// kTokenWait_s for one or the other.
+inline constexpr double kTokenWait_s = 5;
+struct NativeJoin {
+  bool waiting = false;  // a sealed offer came: the token is wanted before the node connects
+  uint64_t host_id = 0;
+  std::string tag;    // the server's master's tag
+  bool have = false;  // `token` is set
+  bool skip = false;  // no token to be had: join the classic way
+  ge::net::ConnectToken token;
+  double since = 0;  // when the offer came
+};
 
 }  // namespace shooters_edge::net

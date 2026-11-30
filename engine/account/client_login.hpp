@@ -11,7 +11,8 @@
 //   client_login_load(c, path, unix_s, why) -> false when there is nothing to log in with
 //   client_login_fits(c, tag)               -> the server's master is the file's
 //   client_login_ask(c, fresh, now_us)      then client_login_update(c, t, now_us) each frame
-//   client_join_ask(c, host, protocol, fresh, now_us)   the same for a connect token (a secure join)
+//   client_join_ask(c, host, protocol, fresh, now_us)   the same for a connect token (a secure
+//   join)
 //
 // ge:summary Our own client logging itself in: the saved ticket traded for a one-time code
 // ge:keywords client-login autologin accountkey ticket-code login-code account-file join-token
@@ -27,8 +28,8 @@
 
 #include "account/account_file.hpp"
 #include "account/service.hpp"
-#include "net/token.hpp"
 #include "net/address.hpp"
+#include "net/token.hpp"
 #include "net/transport.hpp"
 
 namespace ge::account {

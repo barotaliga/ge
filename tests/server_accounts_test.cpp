@@ -42,9 +42,9 @@ TEST(a_server_that_is_its_own_master_has_its_host_key_at_once) {
   c.login.port = 47911;
   c.ip = "127.0.0.1";
   std::string said, error;
-  CHECK_MSG(gs::server_accounts_open(a, c, fresh_dir("ge_server_accounts_own"), now_us, said,
-                                     error),
-            error);
+  CHECK_MSG(
+      gs::server_accounts_open(a, c, fresh_dir("ge_server_accounts_own"), now_us, said, error),
+      error);
   CHECK(c.join_key != nullptr && c.join_key->ready);
   uint64_t id = 0;
   gn::Key key{};
@@ -68,9 +68,9 @@ TEST(a_server_asks_its_master_elsewhere_for_its_host_key) {
   c.login.key = gn::key_to_hex(ga::service_key(master.svc));
   c.login.stats = 0;
   std::string said;
-  CHECK_MSG(gs::server_accounts_open(a, c, fresh_dir("ge_server_accounts_linked"), now_us, said,
-                                     error),
-            error);
+  CHECK_MSG(
+      gs::server_accounts_open(a, c, fresh_dir("ge_server_accounts_linked"), now_us, said, error),
+      error);
   CHECK(c.join_key != nullptr && !c.join_key->ready);
   for (int i = 0; i < 400 && !c.join_key->ready; i++) {
     g_now += 5000;
@@ -93,9 +93,9 @@ TEST(a_server_with_no_master_key_has_no_host_key) {
   c.login.master = "127.0.0.1:47912";
   c.login.stats = 0;
   std::string said, error;
-  CHECK_MSG(gs::server_accounts_open(a, c, fresh_dir("ge_server_accounts_keyless"), now_us, said,
-                                     error),
-            error);
+  CHECK_MSG(
+      gs::server_accounts_open(a, c, fresh_dir("ge_server_accounts_keyless"), now_us, said, error),
+      error);
   CHECK(c.join_key == nullptr);
   gs::server_accounts_close(a);
 }

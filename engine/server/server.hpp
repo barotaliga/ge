@@ -59,6 +59,7 @@
 #include <utility>
 #include <vector>
 
+#include "account/join_service.hpp"
 #include "console/cvar.hpp"
 #include "net/hosting.hpp"
 #include "net/master.hpp"
@@ -77,15 +78,6 @@ namespace ge::server {
 constexpr int kMaxClients = 32;
 
 struct Features;  // feature.hpp
-
-// A server's key for secure native joins: its host id and key under its master's token key, and
-// the master's tag (its key's first 16 hex digits) a client checks its own master against.
-struct JoinKey {
-  bool ready = false;
-  uint64_t host_id = 0;
-  net::Key key{};
-  std::string tag;
-};
 
 // Everything a server is started with. The first block are cvars (`add_server_cvars`); the second
 // only how a dedicated process runs (main.hpp's flags).
@@ -206,7 +198,7 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   // The native protocol's host key (server/accounts.hpp, account/join_service.hpp): what a game's
   // secure node opens its players' connect tokens with. Null: no accounts, so the game's native
   // link takes anyone; `ready` false: wait, the master has not answered yet.
-  const JoinKey* join_key = nullptr;
+  const account::JoinKey* join_key = nullptr;
   // The server-info keys an administrator added with `sets` (or `set <key> <value> s`), as
   // `\key\value` pairs, now: for a game that answers its own status queries. Set by the dedicated
   // process; null: none.

@@ -1118,6 +1118,7 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
     }
     const RemoteStep step = q2_remote_step(r, wall_s, said);
     remote_record_flush(r);  // `record`'s file (qw_match_record.hpp)
+    remote_token_step(r);    // a sealed server's token, before its node connects
     login_step(r, said);     // logged in by the account file, and seen by friends, as below
     presence_step(r, said);
     return step;
@@ -1187,6 +1188,7 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
     if (r.said == ClientStage::dropped && !r.end.refused.empty()) line += ": " + r.end.refused;
     if (news) said.push_back(line);
   }
+  remote_token_step(r);
   login_step(r, said);
   presence_step(r, said);
   if (r.end.stage == ClientStage::dropped) {

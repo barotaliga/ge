@@ -6,9 +6,9 @@
 // `account_link`, `unix_us`).
 //
 // SECURE JOINS (account/join_service.hpp, docs/goals/M18x.md): the server's host key for the
-// native protocol's node, in `c.join_key`. A server that is its own master derives it in process; one
-// with a master elsewhere whose key is known (sv_accountkey) signs a `host_key` ask with its own
-// key (`server.key`) and has it once the master answers.
+// native protocol's node, in `c.join_key`. A server that is its own master derives it in process;
+// one with a master elsewhere whose key is known (sv_accountkey) signs a `host_key` ask with its
+// own key (`server.key`) and has it once the master answers.
 //
 // THE MATCH REPORTS (sv_stats, docs/accounts.md § The match report): each match the server reports
 // (Server::reports) goes to the same accounts. A server that is its own master takes them in
@@ -46,7 +46,7 @@ struct ServerAccounts {
   net::SignKeys server;  // the key the server signs its reports and its host key ask with
   // SECURE JOINS: the host key (`c.join_key`), in process when hosted, else asked of the master on
   // its own socket (`joining`), asked again a minute after a refusal or silence.
-  JoinKey join;
+  account::JoinKey join;
   net::Transport joins;
   account::Ask join_ask;
   int64_t join_next_us = 0;

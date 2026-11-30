@@ -1659,7 +1659,10 @@ server's `sv_protocol` picks
 what it speaks: `hybrid` (the default) adds the `native` word to its challenge, the window connects
 its node and asks again through it, and a classic client joins beside it on the same port;
 `classic` offers no node, so every client joins classically (`cl_native 0` always does); `native`
-refuses any client that did not come through the node, in a game's words. The native protocol has a
+refuses any client that did not come through the node, in a game's words. A server with accounts seals its
+node with the host key its master gives it, and our window joins it with a connect token the
+player's account buys (secure joins, `docs/goals/M18x.md` slice 2); a player with no account there
+joins classically. The native protocol has a
 version of its own (`kNativeVersion`, `net/native.hpp`), raised on every change with no promise to older builds until
 there are players to keep. Snapshots,
 secure joins, NAT traversal and the replicated moves come in the later slices (`docs/goals/M18x.md`).
