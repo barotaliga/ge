@@ -16,6 +16,12 @@
 // protocol alone) leaves `failed` set, and the inner transport carries the game's datagrams plainly
 // from then on: the game keeps the one transport whichever way it joined.
 //
+// A CLIENT BY THE RENDEZVOUS (`tunnel_reach`): a host behind a home router that answers no
+// stranger is joined by its session's id at the rendezvous (reach.hpp): the node's connect goes
+// wherever the reach finds a way in, straight through both routers after the punches or through
+// the rendezvous's relay. The game still sends to and hears from the address it was given (the
+// one the host is listed at), whichever way the node went; a reach that fails sets `failed`.
+//
 // PIECES. The node's messages are smaller than a game's largest datagram (kMaxMessage against
 // kMaxDatagram), so a datagram goes as up to kTunnelPieces pieces, each with its number, its
 // place and the count; the far end puts one together when every piece is in and drops what is
@@ -37,7 +43,8 @@
 //
 // ge:summary A tunnel: a game's own datagram protocol carried inside a node, sharing its port
 // ge:keywords net tunnel native-protocol carry wrap legacy-protocol pipe keep_foreign pieces
-// ge:keywords reassembly secure-link one-port both-protocols
+// ge:keywords reassembly secure-link one-port both-protocols tunnel_reach
+// ge:keywords nat-traversal punched relayed
 // ge:skill net
 // ge:test tests/net_tunnel_test.cpp
 #pragma once
@@ -48,6 +55,7 @@
 #include <vector>
 
 #include "net/node.hpp"
+#include "net/reach.hpp"
 #include "net/transport.hpp"
 
 namespace ge::net {
@@ -81,10 +89,11 @@ struct Tunnel {
   Transport* outer = nullptr;
   Transport inner;  // the game's
   std::unique_ptr<Node> node;
-  int server_peer = -1;  // a client's
-  Address server;        // a client's host
-  bool failed = false;   // a client's connect failed or was dropped
-  int64_t now_us = 0;    // the last update's or flush's, for the outer transport's captures
+  int server_peer = -1;                // a client's
+  Address server;                      // a client's host
+  bool failed = false;                 // a client's connect failed or was dropped
+  std::unique_ptr<ReachClient> reach;  // a client's by the rendezvous (`tunnel_reach`)
+  int64_t now_us = 0;  // the last update's or flush's, for the outer transport's captures
   // What came, for the game to read, oldest first: each datagram's sender and its bytes.
   struct Came {
     Address from;
@@ -112,6 +121,10 @@ bool tunnel_host(Tunnel& t, Transport& outer, const TunnelConfig& config);
 // A client's on `outer`, its node connecting to `host` (with `token` when it is not null).
 bool tunnel_connect(Tunnel& t, Transport& outer, const Address& host, const TunnelConfig& config,
                     int64_t now_us, const ConnectToken* token = nullptr);
+// A client's on `outer` whose node joins `reach.session` through the rendezvous `reach.rendezvous`
+// (punched straight, or relayed): the game sends to and hears from `listed` all the same.
+bool tunnel_reach(Tunnel& t, Transport& outer, const Address& listed, const ReachConfig& reach,
+                  const TunnelConfig& config, int64_t now_us);
 void tunnel_update(Tunnel& t, int64_t now_us);
 void tunnel_flush(Tunnel& t, int64_t now_us);
 // Tell every peer the tunnel closes (the node's disconnects); the inner transport stays open.

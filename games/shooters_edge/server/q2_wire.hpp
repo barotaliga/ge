@@ -230,6 +230,12 @@ struct Q2Wire {
   // effects and sounds before the whole frame is lost to a long reliable message.
   bool room_grows = false;
   size_t room = 0;
+  // THE NATIVE PROTOCOL's viewer (M18x, net/q2_native_ents.hpp): its entities go on the node's
+  // snapshots, so `q2_frame` writes the frame's list empty and leaves in `elsewhere` the numbers
+  // the list would have shown (after the cut and the cap), its interest; `last` is kept as if
+  // they were sent, as the viewer's client writes them back into the frame it records.
+  bool entities_elsewhere = false;
+  std::vector<int> elsewhere;
 };
 
 // What the runner shows, in the wire's terms (the pieces every writer of Quake II's messages

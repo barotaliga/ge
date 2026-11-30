@@ -14,6 +14,8 @@
 #include <vector>
 
 #include "check.hpp"
+#include "net/reach.hpp"
+#include "net/rendezvous.hpp"
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
 #include "net/tunnel.hpp"
@@ -123,6 +125,69 @@ TEST(a_tunneled_and_a_plain_client_are_answered_on_one_port) {
   CHECK(host.tunnel.stats.plain_in == 1 && host.tunnel.stats.plain_out == 1);
   // Only the plain client's datagrams crossed the network as they were sent.
   CHECK(native.tunnel.stats.plain_out == 0);
+}
+
+// A host behind a home router (and a client behind its own) joined through the rendezvous: the
+// node goes straight through both after the punches, or through the relay where both routers give
+// every far end its own port; the game says the same to the listed address either way.
+TEST(a_client_reaches_a_host_behind_a_router_through_the_rendezvous) {
+  for (const NatKind kind : {NatKind::port_restricted, NatKind::symmetric}) {
+    LinkConditions lan;
+    lan.latency_ms = 10;
+    SimNetwork net = make_sim_network(1, lan);
+    for (uint32_t node : {0u, 1u}) {
+      NatConfig nc;
+      nc.kind = kind;
+      nc.public_node = node + 10;
+      nc.inside = {node};
+      sim_add_nat(net, nc);
+    }
+    const Address rv_at = sim_address(9, kRendezvousPort);
+    Transport rv_port;
+    CHECK(open_sim_transport(rv_port, net, rv_at));
+    Rendezvous rv;
+    RendezvousConfig rc;
+    rc.seed = 3;
+    rendezvous_init(rv, rc, rv_port);
+    Echo host;
+    CHECK(open_sim_transport(host.outer, net, sim_address(0, 1)));
+    CHECK(tunnel_host(host.tunnel, host.outer, config(1)));
+    ReachConfig reach;
+    reach.rendezvous = rv_at;
+    reach.session = 42;
+    ReachHost h;
+    reach_host_init(h, reach, *host.tunnel.node);
+    Client native;
+    CHECK(open_sim_transport(native.outer, net, sim_address(1, 1)));
+    native.tunneled = true;
+    int64_t now = 0;
+    for (int i = 0; i < 50; i++) {  // the host registered before anyone asks
+      now += 10000;
+      sim_advance(net, now);
+      rendezvous_update(rv, now);
+      host.frame(now);
+      reach_host_update(h, now);
+    }
+    reach.seed = 5;
+    const Address listed = sim_address(0, 1);  // what the game was told; never where it went
+    CHECK(tunnel_reach(native.tunnel, native.outer, listed, reach, config(2), now));
+    const std::vector<uint8_t> early = bytes(40, 1);
+    native.say(early, now);  // held until the reach is in
+    for (int i = 0; i < 1000 && !heard_back(native, early); i++) {
+      now += 10000;
+      sim_advance(net, now);
+      rendezvous_update(rv, now);
+      host.frame(now);
+      reach_host_update(h, now);
+      native.frame(now);
+    }
+    const ReachClient& r = *native.tunnel.reach;
+    CHECK_MSG(r.state == ReachState::connected, reach_state_name(r.state));
+    CHECK(r.path == (kind == NatKind::symmetric ? ReachPath::relay : ReachPath::direct));
+    CHECK_MSG(heard_back(native, early), nat_kind_name(kind));
+    CHECK(tunnel_joined(native.tunnel) && !native.tunnel.failed);
+    CHECK(native.tunnel.stats.plain_out == 0);  // nothing left plainly for the listed address
+  }
 }
 
 TEST(a_host_with_no_node_fails_the_connect_and_the_client_goes_plain) {
