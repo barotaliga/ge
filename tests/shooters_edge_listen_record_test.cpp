@@ -311,6 +311,69 @@ TEST(record_and_stop_write_a_file_that_plays_by_name) {
   fs::remove_all(root, ec);
 }
 
+// A hosted deathmatch's `changelevel` moves the match onto the next map without the campaign's
+// flag: the recording still closes the level and begins the next one, so each map is its own entry
+// with its own signon, never the next map's frames under the last one's.
+TEST(a_hosted_deathmatch_s_map_change_starts_the_next_level_of_the_recording) {
+  const fs::path root = fs::temp_directory_path() / "ge_listen_record_dm_test";
+  std::error_code stale;
+  fs::remove_all(root, stale);
+  fs::create_directories(root / "id1");
+  {
+    std::vector<uint8_t> pak;
+    std::string error;
+    CHECK_MSG(
+        ge::vfs::write_pak({{"maps/halls.bsp", halls()}, {"maps/next.bsp", halls()}}, &pak, &error),
+        error);
+    std::ofstream(root / "id1" / "pak0.pak", std::ios::binary)
+        .write(reinterpret_cast<const char*>(pak.data()), static_cast<std::streamsize>(pak.size()));
+  }
+  cl::SearchPath files;
+  std::string error;
+  CHECK_MSG(cl::open_game_dir(root.string(), "", files, error), error);
+  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  opt.console = {"deathmatch 1"};
+  cl::Listen l;
+  std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, "halls", error);
+  CHECK_MSG(map != nullptr, error);
+  if (!map) return;
+  CHECK_MSG(cl::listen_start(l, baseline(), std::move(map), opt, error), error);
+  if (l.server == nullptr) return;
+  cl::ListenRecorder r;
+  cl::RecordSettings s;
+  ge::console::Console con;
+  cl::add_record_commands(con, r, l, files, s);
+  con.execute("record dm1");
+  CHECK(r.on);
+  for (int i = 0; i < 40; i++) {
+    cl::listen_frame(l, {});
+    cl::record_tick(r, l, 1, con);
+  }
+  std::unique_ptr<cl::LoadedMap> next = cl::load_named_map(files, "next", error);
+  CHECK_MSG(next != nullptr, error);
+  if (!next) return;
+  CHECK_MSG(cl::listen_change(l, std::move(next), error), error);
+  CHECK(!l.map_changed && l.map && l.map->name == "next");  // a match's change raises no flag
+  for (int i = 0; i < 40; i++) {
+    cl::listen_frame(l, {});
+    cl::record_tick(r, l, 1, con);
+  }
+  CHECK_MSG(r.entries == 1, std::to_string(r.entries));
+  con.execute("stop");
+  CHECK_MSG(con.output().back().find("2 levels") != std::string::npos, con.output().back());
+  std::vector<uint8_t> bytes;
+  {
+    std::ifstream in(fs::path(files.folder) / "dm1.geds", std::ios::binary);
+    bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+  }
+  ge::replay::SeriesView series;
+  CHECK_MSG(ge::replay::read_series(bytes, series, error), error);
+  CHECK(series.entries.size() == 2 && series.entries[0].name == "01-halls" &&
+        series.entries[1].name == "02-next");
+  std::error_code ec;
+  fs::remove_all(root, ec);
+}
+
 TEST(a_recording_keeps_the_place_names_it_was_played_with) {
   ge::classic::Locs places;
   ge::classic::add_loc(places, {256, 192, 64}, "hall");
