@@ -51,3 +51,18 @@ TEST(nothing_carried_reaches_nothing) {
   st.arsenal = &t.a;
   CHECK(sb::loaded_reach(st) == 0);
 }
+
+TEST(against_monsters_far_off_the_slow_nails_and_the_spread_give_way_to_the_scatter) {
+  // The campaign's bots (`Fighter::range_fall`): past 900 units the nails take most of a second
+  // to land and a walker steps out of their way, so the plain scatter is the better call; near,
+  // the nails stay ahead of it. The matches' curves are unchanged.
+  sb::BotWeapon scatter, spiker, heavy;
+  scatter.curve = sb::WeaponCurve::scatter;
+  spiker.curve = sb::WeaponCurve::spiker;
+  heavy.curve = sb::WeaponCurve::heavy;
+  CHECK(sb::weapon_score(spiker, 300, true) > sb::weapon_score(scatter, 300, true));
+  CHECK(sb::weapon_score(heavy, 300, true) > sb::weapon_score(scatter, 300, true));
+  CHECK(sb::weapon_score(scatter, 1100, true) > sb::weapon_score(spiker, 1100, true));
+  CHECK(sb::weapon_score(scatter, 1100, true) < sb::weapon_score(scatter, 300, true));
+  CHECK(sb::weapon_score(spiker, 1100) == sb::weapon_score(spiker, 300));  // the matches'
+}

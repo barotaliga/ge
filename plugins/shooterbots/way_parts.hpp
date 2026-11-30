@@ -12,6 +12,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 #include "ai/path.hpp"
@@ -118,6 +119,18 @@ void reach_back(const NavGraph& g, int32_t to, const std::vector<int32_t>& barre
 // in the air) is kept. Not in the 100% run, which finishes e1m1 without it: there r2m5's button
 // that opens the outside walks, pressed from below, sent him round them till the time ran out.
 void way_button_nodes(WayThrough& w, const Fighter& f, double t);
+
+// (`complete`) A MONSTER ON NO NODE HE REACHES (a ledge, a cage, behind bars): the reached node
+// (`reach`) nearest it, within kWayShotSpot, whose eye sees it clear of the world; -1 none, and
+// -1 for one that flies or swims (fought where it comes).
+// Looked for again every kWayShotSpotAgain_s per monster (it moves; the reached set grows), the
+// answer kept in `w.prey_spot` between. Skipped before, the monster was left for good and the
+// map's kills stopped short of it (jail1's infantry behind the bars, a sniper on a ledge).
+inline constexpr float kWayShotSpot = 900;        // units
+inline constexpr double kWayShotSpotAgain_s = 3;  // s
+inline constexpr int kWayShotSpotTries = 24;      // the nearest nodes traced, at most
+int32_t way_shot_spot(WayThrough& w, const NavGraph& g, const ge::shooterbots::BotView& s, int e,
+                      const std::function<bool(int32_t)>& reach, double t);
 
 // What his way to `node` looks like from where he stands, for the plan's log: the fighter's and the
 // pilot's state, what a straight trace to the next node meets, the next links.

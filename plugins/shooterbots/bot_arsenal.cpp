@@ -39,7 +39,21 @@ float loaded_reach(const Stats& st) {
   return reach;
 }
 
-double weapon_score(const BotWeapon& w, float d) {
+double weapon_score(const BotWeapon& w, float d, bool far) {
+  if (far) {
+    switch (w.curve) {
+      case WeaponCurve::scatter:
+        return d < 600 ? 20 : d < 1000 ? 14 : 8;
+      case WeaponCurve::spiker:
+        return d < 600 ? 35 : d < 900 ? 18 : 6;
+      case WeaponCurve::heavy:
+        return d < 600 ? 65 : d < 900 ? 30 : 12;
+      case WeaponCurve::hitscan:
+        return d < 800 ? 45 : 30;
+      default:
+        break;
+    }
+  }
   switch (w.curve) {
     case WeaponCurve::blade:
       return d < 72 ? 30 : 0.1;

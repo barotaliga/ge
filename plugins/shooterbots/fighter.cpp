@@ -552,7 +552,7 @@ void choose_weapon(Fighter& f, const Stats& st, float range, double t, ai::Why* 
     // (`blastsafe`) a blast at an enemy this near would burst at its shooter
     if (w.blast && range < kBlastNear && f.features[sb::Feature::blastsafe])
       return loaded(st, w) ? 1.0 : -1.0;
-    return loaded(st, w) ? weapon_score(w, range) : -1.0;
+    return loaded(st, w) ? weapon_score(w, range, f.range_fall) : -1.0;
   };
   const std::span<const BotWeapon> weapons = f.arsenal->weapons;
   const auto name = [&](int32_t i) { return weapons[static_cast<size_t>(i)].name; };
