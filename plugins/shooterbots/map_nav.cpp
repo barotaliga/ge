@@ -772,6 +772,7 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
       }
       mv.travel = {0, 0, way};
       mv.ride_s = 1 + way / (speed > 0 ? speed : 100.f);
+      mv.sinks = true;
     }
     if (train && (!spec.brushes || tracer != nullptr)) {
       // A MOVING PLATFORM: its path corners from its target round the chain, its model's lowest

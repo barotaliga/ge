@@ -11,7 +11,7 @@
 //   hull sweeps clear, climbing no more than the step height and dropping no more than a stair.
 //   The world decides all of it through the mover's own trace, so a cave's rock, a pillar and a
 //   flight of steps need no rule of their own.
-// - THE DRIVE (`walk`): the body (engine/move) stood at the tour's first point and walked to each
+// - THE DRIVE (`walk`): the body (plugins/move) stood at the tour's first point and walked to each
 //   next one, its view turned toward the point and the stick held forward, until it is within
 //   `reach` m in the plan, for at most `patience` s a point.
 //

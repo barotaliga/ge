@@ -8,6 +8,7 @@
 #include "shooters_edge/net/qw_fraglog.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -549,6 +550,15 @@ bool digest_ok(const QwServer& s, std::string_view field, const std::string& lin
 
 }  // namespace
 
+namespace {
+// The wall clock in Unix seconds: the time a hashed password is stamped with.
+int64_t unix_now() {
+  return std::chrono::duration_cast<std::chrono::seconds>(
+             std::chrono::system_clock::now().time_since_epoch())
+      .count();
+}
+}  // namespace
+
 std::string rcon_digest_field(const std::string& password, const std::string& line, int64_t now) {
   static const char* k = "0123456789ABCDEF";
   std::string stamp;
@@ -698,6 +708,14 @@ void add_admin_commands(ge::console::Console& con, client::Listen& l, Remote& r)
       c.print(how);
     });
   }
+  con.cvars().add({.name = "cl_crypt_rcon",
+                   .fallback = "1",
+                   .flags = ge::console::kArchive,
+                   .help = "Whether rcon sends a QuakeWorld server a time-stamped hash of the "
+                           "password instead of the password itself; a Quake II server always "
+                           "gets the password.",
+                   .kind = ge::console::CvarKind::boolean,
+                   .values = "0: the password itself; 1: its hash (the default)"});
   // rcon_password set: the whole line goes with it; else its first word is the password. Joined,
   // it goes to that server; else to rcon_address, and the answers are said as they come.
   con.add_command(
@@ -714,8 +732,16 @@ void add_admin_commands(ge::console::Console& con, client::Listen& l, Remote& r)
         }
         const ge::console::Cvar* to = c.cvars().find("rcon_address");
         std::string error;
+        const std::string password = kept ? pw->value : a[1];
+        const std::string line = kept ? a.rest(0) : a.rest(1);
+        // A QuakeWorld server is sent the password's time-stamped hash (cl_crypt_rcon); a Quake
+        // II server knows only the password itself.
+        const ge::console::Cvar* crypt = c.cvars().find("cl_crypt_rcon");
+        const bool q2 = r.active ? r.q2 != nullptr : r.q2_game && r.q2_game();
+        const bool hashed = !q2 && (crypt == nullptr || crypt->value != "0");
         const std::string text =
-            kept ? "rcon \"" + pw->value + "\" " + a.rest(0) : "rcon \"" + a[1] + "\" " + a.rest(1);
+            hashed ? "rcon " + rcon_digest_field(password, line, unix_now()) + " " + line
+                   : "rcon \"" + password + "\" " + line;
         if (!remote_rcon(r, to != nullptr ? to->value : "", text, error)) c.print(error);
       });
 }

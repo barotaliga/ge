@@ -16,16 +16,21 @@
 // `teamoverlay`, `nospecs`, `votecoop`), and a map is voted with `votemap <map>`; those rows are
 // marked as votes. Its listings `status1` and `status2` print the rules the server info leaves
 // out, a label and a value, the labels in coloured characters (`qw_match_listing_read` takes them,
-// bit 7 cleared, into the sheet).
+// bit 7 cleared, into the sheet). A server WITHOUT the match mod has no word a player may say to
+// change a rule: its settings are its owner's, marked `admin` with the line its own console takes
+// (`timelimit 20`, `map dm4`), for a page to send over the remote console (`rcon`) when the player
+// holds the password; the new value comes back in the server info, which the server sends again
+// whenever one of its settings there changes.
 //
 // QUAKE II (`q2_info_read`, `q2_sheet_from_info`): a joined client is not sent the server info;
 // it asks with `info` (the server's own word, printed as a key padded to 20 columns and its value
-// a line). The stock game has no vote and no setting a player may change, so its rows are shown
-// fixed: the map, deathmatch, the limits, the slots, and the deathmatch flags a row a bit on their
-// own page. NEVER send a stock Quake II server a word it does not know: its game says every unknown
-// word as the player's chat. Quake II's MATCH MOD (`gamename` OpenTDM) votes with `vote <setting>
-// <value>` and `yes` / `no`, and lists its rules with `settings` (a label ending in `:` and its
-// value a line, `q2_match_listing_read`).
+// a line). The stock game has no vote and no setting a player may change: the map, deathmatch,
+// the limits and the name are its owner's (`admin`, changed over the remote console as above, the
+// new value read by asking `info` again); the slots (taken at the next map) and the deathmatch
+// flags, a row a bit on their own page, are shown fixed. NEVER send a stock Quake II server a word
+// it does not know: its game says every unknown word as the player's chat. Quake II's MATCH MOD
+// (`gamename` OpenTDM) votes with `vote <setting> <value>` and `yes` / `no`, and lists its rules
+// with `settings` (a label ending in `:` and its value a line, `q2_match_listing_read`).
 //
 // ge:summary A classic server's settings sheet from its server info and its match mod's listings
 // ge:keywords server-settings settings-sheet serverinfo match-mod mode status1 status2 votemap

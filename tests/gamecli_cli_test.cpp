@@ -264,8 +264,20 @@ TEST(host_and_join_as_dry_runs) {
   const std::string listen = parse(out)["result.command"].text;
   CHECK_MSG(listen.find("+sv deathmatch 1 +sv maxclients 4 +map e1m2") != std::string::npos,
             listen);
+  // The window's program first, its words after it (they once took its place).
+  CHECK_MSG(listen.rfind((root / "bin" / "se").string() + " -game ", 0) == 0, listen);
+  // The window's own server takes the name, the password and the bots as its hosting settings.
+  CHECK(run({"host", "--map=dm6", "--name=Friday night", "--password=moon", "--bots=3", "--dry-run",
+             "--json"},
+            out, root) == 0);
+  const std::string named = parse(out)["result.command"].text;
+  CHECK_MSG(named.find("+sv_hostname \"Friday night\" +sv_password *** +sv_bots 3 +map dm6") !=
+                std::string::npos,
+            named);
+  CHECK_MSG(named.find("moon") == std::string::npos, named);
   CHECK(run({"join", "10.0.0.5:27500", "--dry-run", "--json"}, out, root) == 0);
   CHECK(parse(out)["result.command"].text.find("+connect 10.0.0.5:27500") != std::string::npos);
+  CHECK(parse(out)["result.command"].text.rfind((root / "bin" / "se").string(), 0) == 0);
   CHECK(run({"host", "--port=70000"}, out, root) == 2);
   // A program that is not there is said, with the flag that points at it.
   CHECK(run({"join", "10.0.0.5"}, out, root) == 1);
@@ -332,6 +344,27 @@ TEST(a_started_program_is_kept_listed_and_stopped) {
   CHECK(run({"host", "stop", "27931"}, out, root) == 0);
   CHECK(run({"host", "list", "--json"}, out, root) == 0);
   CHECK(parse(out).count("result.servers.0.port") == 0);
+  // A stand-in for the window hosting: `host send` reaches it through its console file too, which
+  // it was handed as -commands, and the answer names the window's log.
+  const fs::path window = root / "bin" / "se";
+  std::ofstream(window) << "#!/bin/sh\necho \"window $*\"\nexec sleep 600\n";
+  fs::permissions(window, fs::perms::owner_all);
+  CHECK_MSG(run({"host", "--port=27933", "--map=dm6", "--json"}, out, root) == 0, out);
+  const fs::path console = root / "state" / "console-27933.txt";
+  CHECK_MSG(parse(out)["result.command"].text.find("-commands " + fs::absolute(console).string()) !=
+                std::string::npos,
+            out);
+  CHECK_MSG(run({"host", "send", "27933", "sv_bots", "4", "--json"}, out, root) == 0, out);
+  j = parse(out);
+  CHECK(j["result.kind"].text == "listen" && j["result.line"].text == "sv_bots 4");
+  CHECK(j["next"].text.find("logs listen-27933") != std::string::npos);
+  {
+    std::ifstream f(console);
+    std::string line;
+    std::getline(f, line);
+    CHECK_MSG(line == "sv_bots 4", line);
+  }
+  CHECK(run({"host", "stop", "27933"}, out, root) == 0);
   fs::remove_all(root);
 }
 #endif

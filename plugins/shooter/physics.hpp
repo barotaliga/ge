@@ -1,3 +1,6 @@
+// Copyright (C) 1996-1997 Id Software, Inc. (GPL-2.0-or-later)
+// Changed for gameengine2: rewritten in C++ in this engine's structure, names and number rules.
+//
 // THE PHYSICS FRAME: every entity that is not a player runs once a frame by its movetype; players
 // are moved by their commands (client.hpp), or on the single-player clock with the original move
 // in their turn here (`run_player_frame`).

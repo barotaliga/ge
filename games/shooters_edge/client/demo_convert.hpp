@@ -178,6 +178,9 @@ bool extended_block_to_34(const Demo& d, std::span<const uint8_t> body,
 std::unique_ptr<ConvertStream> multiview_to_client_stream();
 // Quake II's multiview recording (.mvd2) as one player's view, protocol 34 (demo_mvd2.cpp).
 std::unique_ptr<ConvertStream> mvd2_to_q2_stream();
+// A Quake II recording of one view to a multiview recording (.mvd2), its source made protocol 34
+// first (demo_convert_q2_mvd2.cpp).
+std::unique_ptr<ConvertStream> q2_to_mvd2_stream();
 std::unique_ptr<ConvertStream> client_to_multiview_stream();
 std::unique_ptr<ConvertStream> multiview_to_single_stream();
 // A client recording to a single-player demo: made a multiview recording first, then read back

@@ -15,8 +15,8 @@ the plans in `content/maps/`, the free sounds and the eight built held weapons i
 player starts it, and nothing of it is ever shown in place of a classic game's own content.
 
 The game lives in `games/shooters_edge/`. The games it plays are called by their names (§ The
-games' names); the community clients, servers and tools whose source is GPL are named only in the
-`porting/` working area, so the clean room stays visible (§ Licensing and the clean room).
+games' names); the community clients, servers and tools whose source is read are named only in the
+`porting/` working area, so the code speaks in its own terms (§ Licensing and the clean room).
 
 ## The games' names
 
@@ -51,8 +51,8 @@ is the family of those games and the layers they share.
 - **Functionality, never code.** The game does what Quake does (the movement a player's
   hands know, the QC a mod runs, the packets a server sends), written fresh in this engine's
   C++ from the file formats, the protocol and the language's reference, and from measured
-  behaviour. No existing implementation's source is copied, translated or paraphrased
-  (§ Licensing and the clean room).
+  behaviour. Existing GPL implementations are read to learn how; what lands is our own code in
+  our own structure, and code carried over keeps its notice (§ Licensing and the clean room).
 - **Compatible where it counts.** Existing content runs unchanged: pak and pk3 archives, a game
   directory per mod, BSP maps, the model, sprite, texture and sound formats, QC bytecode (the multiplayer and single-player `progs`), config files, and recorded demos. Our client joins the servers
   people run today and their clients join ours (§ The network).
@@ -809,7 +809,7 @@ server's frames go on under it). Its pages are Quake's:
 | main | SELECT GAME, SINGLE PLAYER, MULTIPLAYER, DEMOS, OPTIONS, QUIT |
 | SINGLE PLAYER | NEW GAME (`newgame`: the packs' campaign from `start`), LOAD and SAVE (twelve slots `s0`..`s11`, each its save's line: `load s<i>`, `save s<i>`) |
 | MULTIPLAYER | JOIN A GAME, NEW GAME (the rules, then START), SETUP (name, shirt and pants colours) |
-| NEW GAME | MAX PLAYERS, GAME TYPE (`deathmatch`), TEAMPLAY, SKILL, FRAG LIMIT, TIME LIMIT, MAP, START |
+| NEW GAME | MAX PLAYERS, GAME TYPE (`deathmatch`), TEAMPLAY, SKILL, FRAG LIMIT, TIME LIMIT, MAP, BOTS (`sv_bots`), LOBBY (`sv_lobby`), HOST NAME (`sv_hostname`), PASSWORD (`sv_password`), SERVER (this window or dedicated), START |
 | SETUP | NAME, SHIRT COLOUR (`topcolor`), PANTS COLOUR (`bottomcolor`): the player's user info, sent to the server as it changes |
 | OPTIONS | CUSTOMIZE CONTROLS, GO TO CONSOLE, RESET TO DEFAULTS, SCREEN SIZE, BRIGHTNESS (`gamma`), MOUSE SPEED (`sensitivity`), MUSIC VOLUME, SOUND VOLUME, INVERT MOUSE (`m_invert`), LOOKSPRING, LOOKSTRAFE, VIDEO OPTIONS, CLASSIC ENHANCED |
 | CUSTOMIZE CONTROLS | ATTACK, MOVE FORWARD, MOVE BACK, STEP LEFT, STEP RIGHT, JUMP, WALK / RUN (`+speed`), SIDESTEP (`+strafe`), TURN LEFT, TURN RIGHT, NEXT WEAPON: each the keys bound to it; ENTER, then the key (BACKSPACE clears, ESCAPE leaves it, a third key replaces both) |
@@ -1388,40 +1388,104 @@ step lands with its test and its lab. The source of any GPL program is read only
 
 ## Licensing and the clean room
 
-**The engine.** gameengine2 is under the PolyForm Noncommercial License 1.0.0 (`LICENSE`): open to
-read, change and share for noncommercial use, with commercial use reserved to its copyright
-holder. That is exactly why no GPL code may enter it: the GPL forbids adding restrictions such as
-"noncommercial only", so a derived work of GPL code could not carry this licence. A clean-room
-rewrite is not a derived work: copyright protects code, not functionality, file formats or
-protocols, and reimplementing them for compatibility is lawful.
+**Two licences.** The engine, Fall Line and the genre plugins are under the Mozilla Public License
+2.0 (`LICENSE`), so a game on the engine keeps its own licence. The classic-game port is under the
+GNU General Public License, version 2 or (at your option) any later version
+(`LICENSES/GPL-2.0.txt`): the classic formats and the first-person move (`plugins/brush`, `morph`,
+`move`, `rooms`), the shooter kit (`plugins/shooter`, `shooterbots`, `classic`, `progs`,
+`classicenhance`) and this game, `games/shooters_edge`, each with a `LICENSE.md` (README §
+License). MPL-2.0 is
+GPL-compatible, so Shooter's Edge links the engine and the whole program is GPL; MPL code never
+depends on GPL code (`tools/check-plugins.mjs`). Version 2 or later is what the classic games
+themselves say, checked against each source's own notice:
 
-**The existing implementations.** The original game's source, the community clients and servers
-and their mods are released under the GNU GPL. Copying, translating or closely paraphrasing any
-of it would make this tree a derived work bound by the GPL, which this tree's licence cannot be. The plan avoids that by building
-from specifications, not source:
+| Source | Its licence, as its files state it | Into GPL-2.0-or-later? |
+| --- | --- | --- |
+| Quake and QuakeWorld (id Software's release) | GPL v2 "or (at your option) any later version", every file | Yes |
+| Quake II (id Software's release) | GPL v2 or any later version, every file | Yes |
+| Q2PRO | GPL v2 or any later version | Yes |
+| Quake III Arena (id Software's release), ioquake3 | GPL v2 or any later version | Yes |
+| CNQ3 | GPL v2 or any later version (on Quake III's code) | Yes |
+| fpsclasico | Not checked: no public source found yet. A Quake III fork inherits v2-or-later; check its own additions before reading them | Check first (M65) |
+| ezQuake, MVDSV, KTX | GPL v2 or any later version, every file | Yes |
+| Frogbot | Released as "GPL" with no version (a forum post); GPL v2 §9 then lets a user pick any version | Yes |
+| Doom and Doom II (id's linuxdoom release) | The GPL v2 text in `LICENSE.TXT` with no version in the files (GPL v2 § 9: any version); id's later copy in Doom 3 BFG's `doomclassic/` says v3 or later | Yes: read the linuxdoom release, not the BFG copy |
+| Doom 3 (id Software's release) | GPL v3 or any later version, plus id's additional terms (warranty, liability, notices and trademarks, origin, indemnification: all of the kinds GPL v3 § 7 allows) | Not yet: when its port starts (M66), the GPL side moves to v3 (below) |
+| Quake 4 | Only the game code's SDK, under id/Raven's proprietary licence; its engine is Doom 3's | No: the clean room (below) |
 
-1. **The specification is written in our own words.** Every format, message and behaviour the
-   game needs is described in a working note under `porting/shooters-edge/` before it is built:
-   from the public descriptions of the file formats and the protocol, the QC language's
-   reference, and measurements of running programs. A note states facts (a lump's offset, a
-   message's bytes, a builtin's number and what it returns, a measured acceleration curve);
-   it never quotes source.
-2. **The builder reads the note, not the source.** An agent writing engine or game code works
-   from the note and from the black-box measurements (step 3). It does not open GPL source while
-   building that subsystem. Research that needs to read source to answer a question is done by a
-   separate reader agent, which writes the answer as facts in the note with no code; the
-   building agent reads only the note (the `clean-room` skill holds the procedure).
-3. **Behaviour is matched by measurement.** Where the feel must match (the player's movement,
-   the timing of a weapon, what a server sends after a given input), a lab runs an existing
-   server or client as a separate program, never linked and never committed (fetched and built
-   in the lab's own cache), feeds it scripted inputs, and records what comes out: positions,
-   velocities, packets. Those recordings are facts about a program's output, and our code is
-   held to them by a lab with a tolerance (`se-parity`). Running a GPL program as a tool is not
-   distributing it.
-4. **Nothing GPL enters the tree.** No source, no patch, no compiled `progs` built from
-   GPL QC, no shader or table copied out of one. Tables a format defines (the packed vertex
-   normals, the default palette's role) are data the format specifies; where a table's values
-   come only from GPL code, the note derives or measures them instead, and says how.
+Every source but Doom 3 says "version 2, or any later version", so the GPL side is
+GPL-2.0-or-later, the same terms as the games it plays. "Or later" is what keeps Doom 3 open: when
+its port starts (M66), the GPL side's notices move to GPL-3.0-or-later (the `LICENSE.md` files,
+`LICENSES/`, `tools/check-plugins.mjs`) and Doom 3's code comes in under v3 with its additional
+terms; every file we wrote, and every v2-or-later source, already allows that. Until then two
+kinds of source stay out: Doom 3's own code (v3 only) and GPL v2-only code (it would close the
+door to v3).
+
+**GPL source is read, for GPL code.** For code that lands in a GPL directory, source under a
+GPL-2.0-or-later-compatible licence (the table's "Yes" rows, and permissive code) is read directly: an agent clones it beside this checkout (read-only, the
+WRITE ONLY rule), opens it, greps it and runs it to learn how a format, a message or a behaviour
+works. What goes in the tree is still our own code: our structure, names, layers and standards,
+decided for this engine (AGENTS.md § C++ ONLY, AND NO INHERITED ARCHITECTURE), described in our
+own terms, never by where it came from. The notes under `porting/` remain the place for what was
+learned and from which file. Code that lands in an MPL directory (the engine, Fall Line, the
+genre plugins) never takes GPL code: what it needs from GPL source comes
+through the clean room. A piece that needs GPL code is built in a GPL directory instead.
+
+**Code carried over keeps its notice.** Where a file copies or closely translates GPL code (a
+table of values, a routine kept line for line because its bits must match), the file's header
+keeps the origin's copyright line beside ours, and the file says what it changed, as the GPL
+requires:
+
+```
+// Copyright (C) 1996-1997 Id Software, Inc. (GPL-2.0-or-later)
+// Changed for gameengine2: <one line on what changed>.
+```
+
+A file derived from Doom 3's code also names id's additional terms, which ship as
+`LICENSES/doom3-additional-terms.txt` beside `LICENSE` with the first such file. The copyright
+line names an author, not a design, so it is the one place a file mentions its origin
+(AGENTS.md § A CLEAN SLATE).
+
+**Behaviour is still matched by measurement.** Reading source tells how; a lab proves we match.
+Where the feel must match (the player's movement, a weapon's timing, what a server sends after an
+input), a lab runs an existing server or client as a separate program, never linked and never
+committed (fetched and built in the lab's own cache), feeds it scripted inputs and records what
+comes out; our code is held to those recordings by a lab with a tolerance (`se-parity`).
+
+**Anything else goes through the clean room.** GPL source for MPL code, and source whose licence is
+not compatible with GPL-2.0-or-later (Quake 4's SDK, unRAR's source, a platform's SDK, GPL v2-only
+code, code with no licence), may not be copied, so it is read only by a READER in a separate session, and the
+implementer builds from the reader's facts and black-box measurements alone (the `clean-room`
+skill). Copyright protects code, not functionality, file formats or protocols, so a clean
+reimplementation of them is ours to license.
+
+**Stores and SDKs.** MPL-2.0 has no conflict with any store or SDK, so Fall Line and any game on
+the engine alone may ship anywhere. The limits are Shooter's Edge's, as a GPL program:
+
+- **Apple's App Store (iOS, iPadOS, Mac App Store)**: Apple's terms add usage rules the GPL
+  forbids, and the FSF holds that GPL code cannot ship there. Shooter's Edge cannot, once it holds
+  code carried over from id's or another's GPL code.
+- **Steamworks**: the SDK is proprietary and cannot be linked into a GPL program. Shooter's Edge's
+  Steam backend runs as its own process the game talks to; an MPL game links it directly.
+- **Discord**: the engine speaks Discord's local IPC itself (`engine/services/discord.cpp`); no
+  SDK is linked, so nothing conflicts for any game.
+- **Consoles**: closed SDKs and stores: the App Store's case for Shooter's Edge, none for MPL games.
+
+**The dependencies.** Every library the build fetches is compatible with both licences except one:
+
+| Library | Licence | With both licences |
+| --- | --- | --- |
+| Dawn and Tint | BSD-3-Clause | Yes |
+| SDL3 | zlib | Yes |
+| cgltf, stb, ngtcp2, picotls | MIT (stb: MIT or public domain) | Yes |
+| zstd | BSD-3-Clause (dual with GPL-2.0) | Yes |
+| LZMA SDK, bzip2 | public domain; bzip2's BSD-style licence | Yes |
+| Opus, libaom | BSD-3-Clause; BSD-2-Clause with the AOM patent licence | Yes |
+| Mbed TLS | Apache-2.0 or GPL-2.0-or-later | Yes (taken under GPL-2.0-or-later on the GPL side) |
+| Monocypher | CC0 or BSD-2-Clause | Yes |
+| fdlibm (by V8), Arm optimized-routines' pow | Sun's notice and BSD-3-Clause; MIT | Yes |
+| Barlow Condensed (the UI font) | SIL Open Font License 1.1 | Yes, as bundled data |
+| **unRAR** (`engine/vfs/rar.cpp`, `cmake/Archives.cmake`) | unRAR's own licence: may not be used to rebuild a RAR compressor | **Not with the GPL.** MPL games may link it; Shooter's Edge links `ge_vfs`, so RAR reading moves to a reader of our own (from RAR's published format notes through the clean room) or a compatible library before a Shooter's Edge release ships (M69) |
 
 **Mods.** A mod a player loads keeps its own licence, GPL included: the VM executes its bytecode as
 data, which makes neither work a derivative of the other. The game never bundles a GPL mod.
@@ -1481,7 +1545,7 @@ AGENTS.md and the non-goals in `docs/goals.md` state this exception.
 | Files and archives | Embedded blobs; the labs' inflater | `engine/vfs`, inflate shipped (M18a) |
 | A map format with visibility and collision | A heightfield world (`plugins/mountain`) | `plugins/brush` (reading: M32b; clip hulls, PHS: M18b), `plugins/shooter/bsp_world.hpp` (the hulls as the server's brush models) |
 | Scripting for mods | `plugins/progs` (M18c), the stated exception: the VM runs assembled bytecode to the bit and drives the loop's seam through `games/shooters_edge/sim/qc_program.hpp` (`qc` lab) | The builtin catalogue, the map's entity text and the allocate rules (M18p); the compiler (M18d) |
-| Player movement and weapons | `engine/move` (M28): the mover for any genre, the classic arena row among its presets, strafe jumping charted (`docs/movement.md`); `plugins/shooter` (M18o1): the classic player move in floats over clip hulls, held to its recordings on every scenario (`pmove` lab); (M18e) the engine's mover and swimmer on the classic numbers (`row.hpp`) over a brush world's hulls (`hull_world.hpp`, its water, slime and lava laid as `engine/water` volumes), held to the same recordings within their own tolerance on 28 of the 35 scenarios (`pmove` lab, `docs/movement.md` § The classic row) | The weapons: `plugins/shooter` (M18e) |
+| Player movement and weapons | `plugins/move` (M28): the mover for any genre, the classic arena row among its presets, strafe jumping charted (`docs/movement.md`); `plugins/shooter` (M18o1): the classic player move in floats over clip hulls, held to its recordings on every scenario (`pmove` lab); (M18e) the engine's mover and swimmer on the classic numbers (`row.hpp`) over a brush world's hulls (`hull_world.hpp`, its water, slime and lava laid as `engine/water` volumes), held to the same recordings within their own tolerance on 28 of the 35 scenarios (`pmove` lab, `docs/movement.md` § The classic row) | The weapons: `plugins/shooter` (M18e) |
 | A server with many clients | `engine/net` links, channels, sessions, NAT, the simulated network, captures; `plugins/shooter` (M18o2): the classic loop (the server's frame on the run clock, entities by movetype, thinking, pushers, touches, the area tree, a player's packet and commands) behind a game-program seam, and `games/shooters_edge/sim`'s native program playing a scripted match that replays to the bit (`se-loop` lab) | The bytecode program on that seam (M18p); the server's clients and bots (M18f); the compatible protocol (M18g); the native one on M17f's replication (M18h) |
 | Client prediction and interpolation | Planned in M17f; `plugins/shooter` (M18o2): the client's commands (rate, lengths, key shares, the protocol's grids) and its prediction from the protocol's quantized state, with error smoothing and other players run forward | M17f lands the generic layer; the game's interpolation of other entities and its client over `plugins/shooter` (M18h) |
 | Demos | The input log (`play/inputs`), recordings (`ge record`) | Client demos and MVD read and written, seek by snapshot (M18h) |
@@ -1590,9 +1654,13 @@ which protocol a client speaks, and one server serves both kinds of client at on
 **The native link (M18x, slice 1).** The classic stream is carried inside the engine's node
 (`engine/net/tunnel.hpp`): the node's handshake and channel wrap the same datagrams, and the
 datagrams that are not the node's are handed to the classic endpoint as they came, so one port
-serves both kinds of client. Our window asks `getchallenge native`; a server with `sv_native 1`
-(the default) adds the `native` word to its challenge, the window connects its node and asks again
-through it, and a server without one is joined classically (`cl_native 0` always does). Snapshots,
+serves both kinds of client. Our window asks `getchallenge native`; a server's `sv_protocol` picks
+what it speaks: `hybrid` (the default) adds the `native` word to its challenge, the window connects
+its node and asks again through it, and a classic client joins beside it on the same port;
+`classic` offers no node, so every client joins classically (`cl_native 0` always does); `native`
+refuses any client that did not come through the node, in a game's words. The native protocol has a
+version of its own (`kNativeVersion`), raised on every change with no promise to older builds until
+there are players to keep. Snapshots,
 secure joins, NAT traversal and the replicated moves come in the later slices (`docs/goals/M18x.md`).
 
 **Held by labs on the simulated network**: a compatible client and our server, our client and

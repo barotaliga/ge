@@ -39,7 +39,7 @@ updates that row's status file (`docs/goals/<row>.md`) in its PR.
 | [`docs/hud.md`](docs/hud.md) | The HUD as data: elements and channels, the layout as `hud_` cvars the game sets and the player tunes, skins, the instruments, the minimap, the edit mode (M10d–M10h) |
 | [`docs/input.md`](docs/input.md) | Input devices: the layers, the model, actions and bindings, raw mouse, wheels and force feedback, gamepads, touch, players, recording, the labs and the decisions |
 | [`docs/camera.md`](docs/camera.md) | The camera: the pose, the followers, the subject, the rigs (first person, boom, mounted, orbit, planted, free), the modifiers, the world's queries, the transitions, the stack, the cvars, the labs and the research |
-| [`docs/movement.md`](docs/movement.md) | Character movement for any genre: the knobs and presets, the step's model (friction, the acceleration rule and strafe jumping, jumps, steps, slopes, crouch, slide), the world's trace, cvars, what a camera reads, water, the labs |
+| [`docs/movement.md`](docs/movement.md) | Character movement for the first-person games (`plugins/move`, GPL): the knobs and presets, the step's model (friction, the acceleration rule and strafe jumping, jumps, steps, slopes, crouch, slide), the world's trace, cvars, what a camera reads, water, the labs |
 | [`docs/levels.md`](docs/levels.md) | The level formats: the engine's own room format (rooms in a few bytes, surfaces and caves grown from each room's seed, the text form an agent writes) and the classic BSP families |
 | [`docs/networking.md`](docs/networking.md) | Multiplayer: what each kind of game asks of the network, the layers of `engine/net`, the decisions, the wire format, the simulated network, the tools, and Fall Line's pilot (M17) |
 | [`docs/services.md`](docs/services.md) | Platform services: what a store gives a game behind one interface, the simulated and offline stores, Steam call by call, the SDK kept out of the tree (M20) |
@@ -79,7 +79,8 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   CMake, CI, commit messages and PR titles) names the reference repositories or kit, the
   reference language or its files and identifiers, or treats the reference as the
   authority, and no file is described by where it came from; nothing justifies a choice by
-  what a reference runtime does. Say what the code does and why in
+  what a reference runtime does (the one exception: the copyright line of GPL code a file copies,
+  which the licence requires; the TWO LICENCES bullet below). Say what the code does and why in
   the engine's own terms: "rounds halves toward +inf", "held bit-exact by
   `tests/golden/core_num.txt`". The link from an engine file to its reference is a row in
   `porting/map.md`; porting procedure and research go elsewhere in `porting/`. `make
@@ -112,12 +113,22 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   them) are read-only: clone them beside this checkout, read them and run them, but never
   commit, push, open issues or comment there. If a reference has a bug, the engine
   reproduces it and you tell the user.
-- **CLEAN ROOM: THE IMPLEMENTER NEVER READS THE SOURCE.** Source this tree may not copy (a GPL
-  client, server, mod or tool; any third-party code under another licence) is read only by a
-  READER subagent, which answers your written questions in a document of facts with no code.
-  The agent that writes or verifies engine code builds from that document, the notes in
-  `porting/` and black-box measurements, and never opens, greps or diffs the source itself
-  (`clean-room` skill).
+- **TWO LICENCES, ONE LINE.** The engine, Fall Line and the genre plugins are MPL-2.0 (`LICENSE`),
+  so a game on the engine keeps its own licence; a directory whose nearest `LICENSE.md` names
+  GPL-2.0-or-later is GPL (today the first-person games' code: the classic formats, the move, the
+  shooter kit and `games/shooters_edge`; README § License lists them). MPL code never depends on GPL code
+  (`tools/check-plugins.mjs`); a new directory is MPL unless it holds a `LICENSE.md`.
+  **GPL SOURCE IS READ FOR GPL CODE.** Code that lands in a GPL directory may be written by reading
+  source that GPL-2.0-or-later can take (the classic games' and community clients' "GPL v2 or any
+  later version", permissive code; Doom 3's v3 code waits for the move to v3 at M66): open it, grep it, run it, then write our own code in our own
+  structure, names and standards (nothing about its architecture carries over, the rule above).
+  Code copied closely (a table, a routine translated line by line) keeps its origin's copyright
+  line in the file's header beside ours (`docs/shooters-edge.md` § Licensing and the clean room).
+  **CLEAN ROOM FOR EVERYTHING ELSE.** GPL source for MPL code, and any source whose licence is not
+  GPL-2.0-or-later can take (Quake 4's game SDK, unRAR's source, GPLv2-only code, code with no
+  licence), is
+  read only by a READER in a separate session; the implementer never opens it, never builds it,
+  and never writes from its memory of it (`clean-room` skill).
 - **THIS REPOSITORY IS PUBLIC.** Nothing sensitive goes in the tree, in workflow files or
   in repository variables: no tokens, keys, passwords, e-mail addresses, account or
   device ids, or paths under a home directory. Credentials live only in **GitHub
@@ -145,8 +156,8 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   A setting lives in the lowest layer whose games all mean the same by it (engine, genre plugin,
   game); a game that registers a name a lower layer has declares it `same` (one setting, the
   game's default) or `own` (the game's meaning, the lower one set aside while it is loaded), and
-  an undeclared meeting is a clash a test fails. Settle a name's meaning in each game by a
-  clean-room reader before declaring it. Two games' names for ONE thing are one setting in our
+  an undeclared meeting is a clash a test fails. Settle a name's meaning in each game by reading
+  its source (a GPL directory's rule) before declaring it. Two games' names for ONE thing are one setting in our
   name with each game's spelling a synonym (settings and commands alike), and a game's spellings
   and defaults exist only while it is the game loaded, so one config serves the whole series
   (`docs/porting-games.md` § One name, one meaning; `docs/console.md` § Layers).
@@ -342,7 +353,6 @@ characters.
 | `engine/web/` | The web (`ge::web`, `docs/hub.md` § Watching in a browser): a game's viewer in the browser: its arguments from the hub's page, the page's calls (fetch, paint, canvas, status line); `ge_add_web_viewer` | `net` |
 | `engine/texgen/` | Procedural textures (`ge::texgen`, `docs/textures.md`): the `.tex` recipe, tileable noise, the layer kinds, the bake to maps and its disk cache; `library/` the specimens | `textures` |
 | `engine/snow/` | Snow over any ground (`ge::snow`, `docs/snow.md`): the layer and its cover, sparse fixed-point tiles, `sample`, `press` and imprint records, reference contacts, the snapshot | `snow` |
-| `engine/move/` | Character movement (`ge::move`, `docs/movement.md`): the knobs and presets, the step over a trace callback, the box world, the strafer, the scenarios | `move` |
 | `engine/vfs/` | Content files (`ge::vfs`): packs, zips, the search path, wads; the one file inside gzip, zstd, xz, bzip2, tar, zip, 7z, LHA or RAR; the zstd stream recordings are packed with (M18a, M23j) | `vfs` |
 | `engine/input/` | Input devices (`ge::input`, `docs/input.md`): the device model, events, state, dead zones, actions and bindings, rebinding, wheels' roles, touch, players, feedback, the event log, simulated devices | `input` |
 | `engine/camera/` | The camera (`ge::camera`, `docs/camera.md`): poses, followers, the rigs (first person, boom, mounted, orbit, planted, free), shake, transitions, the stack, the scripted subjects | `camera` |
@@ -376,6 +386,7 @@ characters.
 | `plugins/brush/` | The classic BSP families (`ge::brush`, `docs/levels.md`): 29, BSP2, 38 and 46 read into one map view, refused when damaged; fixture writers for each | `brush` |
 | `plugins/morph/` | Classic vertex-animated models and sprites (`ge::morph`): skins, the seam split, every frame a morph target, refused when damaged; fixture writers; smooth normals and optional rounding | `morph` |
 | `plugins/rooms/` | The engine's own level format (`ge::rooms`, `docs/levels.md`): rooms, openings and solids in a few bytes, the .gelv bytes and text form, rooms grown from seeds | `rooms` |
+| `plugins/move/` | Character movement for the first-person games (`ge::move`, `docs/movement.md`, GPL): the knobs and presets, the step over a trace callback, the box world, the strafer, the scenarios | `move` |
 | `plugins/shooter/` | The first-person shooter's simulation (`ge::shooter`): the classic player move in floats, clip hulls and their trace, hulls from brushes, the recorded scenarios | `shooter` |
 | `plugins/shooterbots/` | The shooter's bots (`ge::shooterbots`): the pilot and nav, senses, aim, dodge, the fighter and its mind, what it knows, the map's plan and nav, team talk, a game's arsenal and maps' book | `shooterbots`, `bots` |
 | `plugins/classic/` | Playing the classic games on the shooter kit (`ge::classic`): content layer, protocol family, place names, item and role tables, Quake II's move and view, the classic look | `shooter`, `vfs`, `net` |
@@ -475,7 +486,7 @@ and the directories agree.
 | `determinism` | Anything in `engine/core`, any floating-point or RNG question, a golden failure |
 | `port` | Carrying a module over from its reference source (the working area's skill: `porting/`) |
 | `clean-room` | GPL source for code in an MPL directory, or source not compatible with GPL-2.0-or-later anywhere (the Quake 4 SDK): a reader in a separate session writes the facts, you never read, build or recall the source |
-| `classic-compare` | Checking ours against the original Quake or Quake II black-box: the same scenario staged in the original's agent tools and in ours (`se-original`), pictures, monster places and moves compared; learnt by watching, never by reading the source |
+| `classic-compare` | Checking ours against the original Quake or Quake II black-box: the same scenario staged in the original's agent tools and in ours (`se-original`), pictures, monster places and moves compared; proved by running both, the original's GPL source read to explain a difference |
 | `port-from-ledger` | Building any piece of a classic game from its checklist ledger; writing the ledger first for a game that has none |
 | `gap-analysis` | The occasional audit of a ported game's ledger against its reference: rows re-checked, rows added, the missing count before and after |
 | `testing` | Writing a test, a golden table or a golden generator |
@@ -502,7 +513,7 @@ and the directories agree.
 | `platform` | `engine/platform`: SDL3, the window, input, the gamepad, the audio device, files |
 | `textures` | `engine/texgen`: a procedural texture's `.tex` recipe and its layer kinds (bricks, planks, panels, noise, dirt, dust, grime, wear, rust, moss, snow, glow), tileable noise, texture references a level stores, the bake to albedo, normal, ORM, glow and height and its cache, `ge texture`, the `texgen-*` labs; the M31 rows |
 | `texture-references` | Growing `engine/texgen` from reference textures as inspiration (another game's walls, photographs): fetch to scratch, sheet, name the techniques, build them, steer recipes with `texgen-compare`, publish, delete; no pixel or source name enters the tree; M31d |
-| `move` | `engine/move`: a moving character's knobs, presets and step (ground and air acceleration, friction, jumps, strafe jumping, steps, slopes, crouch, slide, flight), the trace a world answers, the box world, the strafer, the scenarios, the `move-*` labs; the M28 rows |
+| `move` | `plugins/move`: a moving character's knobs, presets and step (ground and air acceleration, friction, jumps, strafe jumping, steps, slopes, crouch, slide, flight), the trace a world answers, the box world, the strafer, the scenarios, the `move-*` labs; the M28 rows |
 | `input` | `engine/input`: keyboards, raw mice, gamepads, joysticks, wheels and pedals, touch; actions, contexts, the bindings file, rebinding, the device database, players and hot-plug, rumble and force feedback, the event log, the simulated backend; `play/devices`; the M19 rows |
 | `camera` | `engine/camera`: the pose and its roll, the followers, the subject and the world's queries, the rigs (first person with bob, roll and kick; the boom; the mounted head; orbit, planted, free), shake and comfort, cut, blend and inertialize, the camera stack, the scripted subjects and the camera labs; the M26 rows |
 | `gpu` | `engine/gpu`: the native GPU device over Dawn (Dawn's `webgpu.h`), feature tiers, buffers, pipelines and the manifest, WGSL and `make shaders-check` |

@@ -404,8 +404,14 @@ void wade_extras(WorldExtras& x, std::span<const Placed> models, const Placed* s
 }
 
 void shot_extras(WorldExtras& x, std::span<const LiquidHit> hits, double t_s) {
-  // A round is a small, fast body: a ring the size of a hand, and a light crater.
-  constexpr double kRingM = 0.25, kRingSpeed = 6, kRingStrength = 2, kCraterStrength = 0.6;
+  // A round is a small, fast body: a crater in lava and slime; on water a ring the size of a
+  // pellet's splash that dies within a few seconds, so it ripples the water round it and eases
+  // out long before it reaches across a pool (water/wake.hpp: the ring's own life).
+  constexpr double kRingM = 0.06, kRingSpeed = 6, kRingStrength = 1, kRingLifeS = 2.5,
+                   kCraterStrength = 0.6;
+  // How far round the hit a pool's other bodies take its ring (a map's pool is often several
+  // bodies side by side, its surface one level), m; and how near their levels lie to be one.
+  constexpr double kRingReachM = 4, kSameLevelM = 0.05;
   for (const LiquidHit& h : hits) {
     if (h.lava || h.slime) {
       const bool shown = h.lava ? x.on->lava : x.on->slime;
@@ -418,11 +424,11 @@ void shot_extras(WorldExtras& x, std::span<const LiquidHit> hits, double t_s) {
                               uint32_t(t_s * 1000) * 2654435761u ^ uint32_t(x.splashes.size())});
       continue;
     }
-    // The water body the round went into: the world's index (its rings) and its slot (its draw),
-    // the one whose box holds the point and whose level is nearest it.
-    int slot = 0, best = -1, best_slot = -1;
+    // The water body the round went into: the one whose box holds the point and whose level is
+    // nearest it.
+    int best = -1;
     double best_d = kWaterLevelReachM;
-    for (size_t i = 0; i < x.world.world.bodies.size() && slot < gr::kWaterBodies; ++i) {
+    for (size_t i = 0; i < x.world.world.bodies.size(); ++i) {
       if (x.world.kinds[i] != ba::kWater) continue;
       const ge::water::Body& b = x.world.world.bodies[i];
       const bool inside =
@@ -431,15 +437,26 @@ void shot_extras(WorldExtras& x, std::span<const LiquidHit> hits, double t_s) {
       if (inside && d < best_d) {
         best_d = d;
         best = static_cast<int>(i);
-        best_slot = slot;
+      }
+    }
+    if (best < 0) continue;
+    // The ring on that body and on every body of the same surface within its reach (the world's
+    // index for its rings, the slot for its draw), so it runs on across the pool's seams.
+    const double level = x.world.world.bodies[size_t(best)].level;
+    const ge::water::Splash sp{
+        .x = h.at[0], .y = h.at[1], .z = h.at[2], .speed = kRingSpeed, .size = kRingM};
+    int slot = 0;
+    for (size_t i = 0; i < x.world.world.bodies.size() && slot < gr::kWaterBodies; ++i) {
+      if (x.world.kinds[i] != ba::kWater) continue;
+      const ge::water::Body& b = x.world.world.bodies[i];
+      const bool near = h.at[0] >= b.box[0] - kRingReachM && h.at[0] <= b.box[2] + kRingReachM &&
+                        h.at[2] >= b.box[1] - kRingReachM && h.at[2] <= b.box[3] + kRingReachM;
+      if (near && std::abs(b.level - level) <= kSameLevelM) {
+        ge::water::splash_ring(x.world.world.wakes, int(i), sp, t_s, kRingStrength, kRingLifeS);
+        x.rung.push_back({slot, int(i)});
       }
       ++slot;
     }
-    if (best < 0) continue;
-    const ge::water::Splash sp{
-        .x = h.at[0], .y = h.at[1], .z = h.at[2], .speed = kRingSpeed, .size = kRingM};
-    ge::water::splash_ring(x.world.world.wakes, best, sp, t_s, kRingStrength);
-    x.rung.push_back({best_slot, best});
   }
 }
 

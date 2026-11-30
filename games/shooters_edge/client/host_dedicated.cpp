@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_host_dedicated_test.cpp
 #include "shooters_edge/client/host_dedicated.hpp"
 
+#include <cstdlib>
 #include <filesystem>
 
 #include "server/process.hpp"
@@ -24,8 +25,19 @@ gs::SpawnAsk dedicated_ask(const DedicatedHost& host, const std::string& map,
   ask.port = host.port;
   ask.map = map;
   if (host.game != 1) ask.extra = {"+set", "fs_basegame", host.game == 2 ? "q2" : "q1"};
-  for (const auto& [name, value] : settings)
-    ask.cfg.append(name).append(" \"").append(value).append("\"\n");
+  for (const auto& [name, value] : settings) {
+    // The server's name, password and bots go on its command line, the password never into the
+    // cfg file left on the disk; every other rule is a cfg line.
+    if (name == "sv_hostname") {
+      ask.name = value;
+    } else if (name == "sv_password") {
+      ask.password = value;
+    } else if (name == "sv_bots") {
+      ask.bots = std::atoi(value.c_str());
+    } else {
+      ask.cfg.append(name).append(" \"").append(value).append("\"\n");
+    }
+  }
   return ask;
 }
 

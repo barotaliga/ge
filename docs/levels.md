@@ -105,7 +105,7 @@ A cave evaluates its noise only where the rock can reach the surface.
 
 ### In a world: what a body meets
 
-`plugins/rooms/clip.hpp` (M32c) hands the mover (engine/move) the level as a mesh world
+`plugins/rooms/clip.hpp` (M32c) hands the mover (plugins/move) the level as a mesh world
 (`move/mesh_world.hpp`), so a character walks the level the renderer draws with no collision of
 the level's own. A **prism is solid where it is stored**: its flat floor, ceiling and walls with
 the openings cut out, the frames round them and its solids, built with every relief left off, so
