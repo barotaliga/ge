@@ -13,6 +13,11 @@
 // before the work was handed over. `spread_ns` is how far the true offset may lie below it (the
 // largest gpu - after): the placement's uncertainty, which is the submit's latency on an idle GPU.
 //
+// ONE QUERY SET. On Metal, stamps from two query sets need not share a time base (a Mac's run read
+// a second calibration's stamps 48 s before the first's, 2.8 s later on the CPU, while the frames'
+// passes agreed with the first), so a clock that places a timer's passes is calibrated on that
+// timer's own query set (`calibrate_clock(device, timer.query_set())`).
+//
 // The two clocks drift apart slowly (each runs on its own crystal); calibrate again before a long
 // recording is read, and compare the two (`drift_ns`). Their RATE (`rate_between`: the GPU's ns
 // that passed for each of the CPU's between two calibrations) says whether the timestamps count
@@ -23,6 +28,7 @@
 // ge:summary The GPU's timestamp clock tied to the CPU's steady clock by a calibration submit
 // ge:keywords gpu clock calibration offset timestamp steady-clock gpu-lane queue-time drift
 // ge:keywords calibrate_clock clock_from to_cpu_ns load-monitor clock-rate rate_between metal
+// ge:keywords query-set time-base
 // ge:skill gpu perf
 // ge:test tests/gpu_clock_test.cpp
 #pragma once
@@ -59,8 +65,12 @@ struct GpuClock {
 // when there is none, or a sample whose clocks run backwards (after before before).
 GpuClock clock_from(std::span<const ClockSample> samples);
 
-// Measures the offset on `device` by `count` calibration submits (8 by default), each waited for.
-// For load and labs only: it blocks. Invalid without the timestamp-query tier.
+// Measures the offset on `device` by `count` calibration submits (8 by default), each waited for,
+// writing its stamps into the first two slots of `on` (a timer's query set, whose passes the clock
+// will place; its readings are overwritten, so call it between frames) or of a query set of its
+// own when `on` is null. For load and labs only: it blocks. Invalid without the timestamp-query
+// tier.
+GpuClock calibrate_clock(Device& device, const wgpu::QuerySet& on, int count = 8);
 GpuClock calibrate_clock(Device& device, int count = 8);
 
 // How far the offset moved between two calibrations (b's offset minus a's), ns; 0 when either is

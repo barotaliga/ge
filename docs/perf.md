@@ -241,7 +241,9 @@ could win that time back.
 The `gpu` lane is built from each frame's pass timestamps (`gpu/timer.hpp`'s `start_ms`, counted
 from the first pass's `begin_ns`) and placed on the CPU's steady clock by a calibration
 (`gpu/clock.hpp`, M33b). Before the frames, `calibrate_clock` submits a render pass that clears one
-texel and writes a timestamp (Metal stamps no empty compute pass) eight times, each on an idle queue, and reads the steady clock before the submit
+texel and writes a timestamp into the frame timer's own query set (Metal stamps no empty compute
+pass, and another set's stamps may count from another base; `gpu-clock-own-set-gap` measures that)
+eight times, each on an idle queue, and reads the steady clock before the submit
 and after the work is done. Each sample bounds the offset from both sides, the engine keeps the
 tightest upper bound, so no pass is placed before its submit, and `gpu-clock-spread` is how late
 the placement may be. A second calibration after the frames gives `gpu-clock-drift` and `gpu-clock-rate`, the GPU's

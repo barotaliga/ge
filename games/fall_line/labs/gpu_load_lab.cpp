@@ -80,7 +80,8 @@ bool env_on(const char* name) {
 // The calibration's numbers and the lane's check (M33b): the offset's spread, the clocks' drift
 // over the frames, the queue's median wait and the frames whose lane fell outside them.
 void report_clock(gl::Lab& lab, const ge::gpu::GpuClock& before, const ge::gpu::GpuClock& after,
-                  std::vector<int64_t> queue_ns, int outside, uint64_t first_frame_gpu_ns) {
+                  const ge::gpu::GpuClock& own_set, std::vector<int64_t> queue_ns, int outside,
+                  uint64_t first_frame_gpu_ns) {
   if (!before.valid) {
     lab.note(
         "the GPU's clock is not tied to the CPU's (no timestamps): its lane is laid from each "
@@ -94,6 +95,13 @@ void report_clock(gl::Lab& lab, const ge::gpu::GpuClock& before, const ge::gpu::
   const double rate = ge::gpu::rate_between(before, after);
   const bool same_rate = rate > 0.999 && rate < 1.001;
   lab.metric("gpu-clock-rate", rate, "gpu ns per cpu ns", Det::measured);
+  // A calibration on a query set of its own, just after the first: whether a fresh set's stamps
+  // share the frame timer's base (gpu/clock.hpp § One query set). About 0 where they do.
+  if (own_set.valid) {
+    lab.metric("gpu-clock-own-set-gap",
+               static_cast<double>(own_set.offset_ns - before.offset_ns) / 1e3, "us",
+               Det::measured);
+  }
   // The raw stamps, so a run on another adapter shows whether its frames' stamps and the
   // calibrations' share a time base.
   lab.note("stamps (ns): calibration before gpu " + std::to_string(before.at_gpu_ns) + " at cpu " +
@@ -172,11 +180,17 @@ void run(gl::Lab& lab) {
                              "threads, the unmarked llvmpipe ones; its times say nothing of a "
                              "real GPU's)"
                            : ""));
-    const ge::gpu::GpuClock clock = ge::gpu::calibrate_clock(*device);
     fall_line::app::FrameOptions options;
     auto frame = fall_line::app::create_frame(*device, level, static_cast<uint32_t>(width),
                                               static_cast<uint32_t>(height),
                                               wgpu::TextureFormat::RGBA8Unorm, options);
+    // Calibrated on the frame timer's own query set: on Metal another set's stamps may count from
+    // another base (gpu/clock.hpp § One query set).
+    const ge::gpu::GpuClock clock =
+        frame ? ge::gpu::calibrate_clock(*device, frame->recorder.timer.query_set())
+              : ge::gpu::GpuClock{};
+    const ge::gpu::GpuClock own_set =
+        frame ? ge::gpu::calibrate_clock(*device) : ge::gpu::GpuClock{};
     if (!frame) {
       lab.fail("Fall Line's frame did not build", "Read the gpu: lines above. Skill: render.");
     } else {
@@ -261,7 +275,8 @@ void run(gl::Lab& lab) {
         }
         windows.push_back({start - origin, pf::now_ns() - origin});
       }
-      report_clock(lab, clock, ge::gpu::calibrate_clock(*device), queue_ns, outside, first_gpu_ns);
+      report_clock(lab, clock, ge::gpu::calibrate_clock(*device, frame->recorder.timer.query_set()),
+                   own_set, queue_ns, outside, first_gpu_ns);
       if (gpu_lane.slices.empty()) {
         lab.note(
             "the adapter has no timestamp queries: the GPU lane is empty and its waits are "

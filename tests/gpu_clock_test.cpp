@@ -91,17 +91,6 @@ TEST(a_calibrated_clock_places_a_later_pass_inside_its_submit_and_its_wait) {
   auto d = ge::test::test_device();
   if (!d) return;
   if (!d->features.has(ge::gpu::Feature::timestamp_query)) return;  // nothing to tie
-  const ge::gpu::GpuClock clock = ge::gpu::calibrate_clock(*d, 6);
-  CHECK(clock.valid);
-  if (!clock.valid) return;
-  CHECK(clock.samples == 6);
-  CHECK(clock.spread_ns >= 0);
-  // A second calibration a tenth of a second later: the stamps count the CPU's nanoseconds.
-  std::this_thread::sleep_for(std::chrono::milliseconds(100));
-  const ge::gpu::GpuClock again = ge::gpu::calibrate_clock(*d, 6);
-  const double rate = ge::gpu::rate_between(clock, again);
-  CHECK(rate > 0.8 && rate < 1.2);
-
   ge::gpu::PipelineSet manifest;
   const uint32_t scene = ge::gpu::add_test_scene(*d, manifest, wgpu::TextureFormat::RGBA8Unorm);
   CHECK(manifest.finish(*d));
@@ -109,6 +98,19 @@ TEST(a_calibrated_clock_places_a_later_pass_inside_its_submit_and_its_wait) {
   const ge::gpu::Target target = ge::gpu::create_target(*d, "clock.final", 64, 32);
   ge::gpu::PassTimer timer;
   CHECK(timer.init(*d, "clock.pass", 1));
+  // Calibrated on the timer's own query set, whose stamps the pass below writes (on Metal another
+  // set's may count from another base).
+  const ge::gpu::GpuClock clock = ge::gpu::calibrate_clock(*d, timer.query_set(), 6);
+  CHECK(clock.valid);
+  if (!clock.valid) return;
+  CHECK(clock.samples == 6);
+  CHECK(clock.spread_ns >= 0);
+  // A second calibration a tenth of a second later: the stamps count the CPU's nanoseconds.
+  std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  const ge::gpu::GpuClock again = ge::gpu::calibrate_clock(*d, timer.query_set(), 6);
+  const double rate = ge::gpu::rate_between(clock, again);
+  CHECK(rate > 0.8 && rate < 1.2);
+
   wgpu::CommandEncoder encoder = d->device.CreateCommandEncoder();
   ge::gpu::draw_test_scene(encoder, manifest.render(scene), target.view, timer.writes(0));
   timer.resolve(encoder);

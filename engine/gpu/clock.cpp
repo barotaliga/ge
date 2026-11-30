@@ -58,7 +58,11 @@ GpuClock calibrate_clock(Device& device, int count) {
   qd.label = "clock.calibration";
   qd.type = wgpu::QueryType::Timestamp;
   qd.count = 2;
-  const wgpu::QuerySet queries = device.device.CreateQuerySet(&qd);
+  return calibrate_clock(device, device.device.CreateQuerySet(&qd), count);
+}
+
+GpuClock calibrate_clock(Device& device, const wgpu::QuerySet& queries, int count) {
+  if (!device.features.has(Feature::timestamp_query) || count <= 0 || !queries) return {};
   wgpu::BufferDescriptor bd{};
   bd.label = "clock.resolved";
   bd.size = 2 * sizeof(uint64_t);
