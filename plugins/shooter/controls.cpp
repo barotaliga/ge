@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <string>
+#include <utility>
 
 #include "console/cvar.hpp"
 #include "core/libm/libm.hpp"
@@ -72,7 +73,8 @@ void add_control_cvars(console::Console& con, Controls& c) {
        .min = -1,
        .max = 1,
        .values =
-           "0..1: degrees a count (0.022 the default); -1..0: the same, turning the other way"},
+           "0..1: degrees a count (0.022 the default); -1..0: the same, turning the other way",
+       .related = "m_pitch sensitivity"},
       &c.m_yaw);
   con.cvars().bind(
       {.name = "m_pitch",
@@ -83,7 +85,8 @@ void add_control_cvars(console::Console& con, Controls& c) {
        .min = -1,
        .max = 1,
        .values =
-           "0..1: degrees a count (0.022 the default); -1..0: the same, pitching the other way"},
+           "0..1: degrees a count (0.022 the default); -1..0: the same, pitching the other way",
+       .related = "m_yaw sensitivity m_invert"},
       &c.m_pitch);
   con.cvars().bind({.name = "m_autosens",
                     .fallback = "0",
@@ -93,14 +96,16 @@ void add_control_cvars(console::Console& con, Controls& c) {
                     .min = 0,
                     .max = 179,
                     .values = "0: off (the default); 91..179: tuned at that field of view; any "
-                              "other value: tuned at 90"},
+                              "other value: tuned at 90",
+                    .related = "+zoom sensitivity"},
                    &c.autosens);
   con.cvars().bind({.name = "m_invert",
                     .fallback = "0",
                     .flags = console::kArchive,
                     .help = "Whether the mouse's pitch is upside down.",
                     .kind = console::CvarKind::boolean,
-                    .values = "0: forward looks down (the default); 1: forward looks up"},
+                    .values = "0: forward looks down (the default); 1: forward looks up",
+                    .related = "m_pitch"},
                    &c.invert);
   con.cvars().bind({.name = "lookspring",
                     .fallback = "0",
@@ -108,7 +113,8 @@ void add_control_cvars(console::Console& con, Controls& c) {
                     .help = "Whether the view's pitch centres when you let mouse look go, and "
                             "follows the slope as you move while looking by keys.",
                     .kind = console::CvarKind::boolean,
-                    .values = "0: it stays (the default); 1: it centres"},
+                    .values = "0: it stays (the default); 1: it centres",
+                    .related = "+mlook centerview"},
                    &c.lookspring);
   con.cvars().bind({.name = "v_centermove",
                     .fallback = "0.15",
@@ -116,7 +122,8 @@ void add_control_cvars(console::Console& con, Controls& c) {
                     .help = "How long you run forward before a keyboard view drifts level again.",
                     .min = 0,
                     .max = 10,
-                    .values = "0..10: that many seconds (0.15 the default)"},
+                    .values = "0..10: that many seconds (0.15 the default)",
+                    .related = "v_centerspeed lookspring"},
                    &c.center_move);
   con.cvars().bind({.name = "v_centerspeed",
                     .fallback = "500",
@@ -124,7 +131,8 @@ void add_control_cvars(console::Console& con, Controls& c) {
                     .help = "How fast a keyboard view's drift toward the slope speeds up.",
                     .min = 0,
                     .max = 10000,
-                    .values = "0..10000: degrees a second each second (500 the default)"},
+                    .values = "0..10000: degrees a second each second (500 the default)",
+                    .related = "v_centermove"},
                    &c.center_speed);
   con.cvars().bind({.name = "cl_aimhelp_turn",
                     .fallback = "1",
@@ -132,7 +140,8 @@ void add_control_cvars(console::Console& con, Controls& c) {
                     .help = "Whether your view turns toward the player the aim help helps you hit.",
                     .kind = console::CvarKind::boolean,
                     .values = "0: the view stays where you aim; 1: it turns while you fire and "
-                              "comes back after (the default)"},
+                              "comes back after (the default)",
+                    .related = "aimhelp"},
                    &c.aim_turn);
   con.cvars().bind({.name = "cl_run",
                     .fallback = "1",
@@ -159,7 +168,8 @@ void add_control_cvars(console::Console& con, Controls& c) {
        .min = 0,
        .max = 7,
        .values = "0: never; 1: the console; 2: a menu, its pointer then hovering and clicking; 4: "
-                 "a demo's play bar; 0..7: the sum of those (7 the default: all three)"},
+                 "a demo's play bar; 0..7: the sum of those (7 the default: all three)",
+       .related = "m_grab"},
       &c.mouse_release);
   con.cvars().bind({.name = "cl_yawspeed",
                     .fallback = "140",
@@ -240,7 +250,8 @@ void add_control_cvars(console::Console& con, Controls& c) {
                     .help = "How much faster the move keys ask to go running than walking.",
                     .min = 0,
                     .max = 10,
-                    .values = "0..10: that many times (2 the default)"},
+                    .values = "0..10: that many times (2 the default)",
+                    .related = "cl_forwardspeed"},
                    &c.move_speed_key);
   ControlButtons& b = c.buttons;
   b.forward = &con.add_button("forward", "+forward: Moves you forward while held.");
@@ -284,6 +295,26 @@ void add_control_cvars(console::Console& con, Controls& c) {
   for (const char* name : {"centerview", "force_centerview"})
     con.add_command(name, std::string(name) + ": Levels your view.",
                     [&b](console::Console&, const console::Args&) { b.center = true; });
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"+back", "+forward cl_backspeed"},
+      {"+jump", "+movedown"},
+      {"+moveleft", "+moveright cl_sidespeed"},
+      {"+moveright", "+moveleft cl_sidespeed"},
+      {"+strafe", "+moveleft +moveright"},
+      {"+klook", "+mlook"},
+      {"+mlook", "+klook lookspring"},
+      {"+movedown", "+moveup +jump"},
+      {"cl_backspeed", "cl_forwardspeed cl_sidespeed cl_movespeedkey"},
+      {"cl_forwardspeed", "cl_backspeed cl_sidespeed cl_movespeedkey"},
+      {"cl_sidespeed", "cl_forwardspeed cl_backspeed"},
+      {"+zoom", "fov m_autosens"},
+      {"force_centerview", "centerview"},
+      {"+forward", "+back cl_forwardspeed"},
+      {"+moveup", "+movedown cl_upspeed"},
+      {"centerview", "lookspring"},
+      {"aimhelp", "speedjump rjump users"}};
+  for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
 
 Moves button_moves(Controls& c) {

@@ -173,7 +173,12 @@ struct WayThrough {
   std::vector<int32_t> barred;      // those shut now (the plan's)
   std::vector<int32_t> barred_was;  // and at the last plan
   std::vector<uint8_t> shut_trap;   // (`shuttrap`) traps while the barred doors stay shut
-  std::vector<int32_t> node_door;   // each node: the bridge it stands on (map_nav.hpp), -1 none
+  // The doors shut now with no hope taken (a hopeful while bars none: `hopeful_until`), and the
+  // traps while they stay shut: no prey is chased into one (e1m4's ogres in the pit behind the
+  // door its trigger opens, dropped in to while every door was hoped open: stood there for good).
+  std::vector<int32_t> held_shut, held_shut_was;
+  std::vector<uint8_t> held_trap;
+  std::vector<int32_t> node_door;  // each node: the bridge it stands on (map_nav.hpp), -1 none
   // The links whose line crosses a secret wall at rest (a drop past it down a hidden lift's shaft
   // carries no mover of its own): (the link's index, its from node, the wall's entity).
   struct Crossing {
@@ -387,6 +392,12 @@ bool way_closed_floors(WayThrough& w, const MapNav& nav, const ge::shooterbots::
 std::vector<uint8_t> way_shut_trap(const ge::shooterbots::NavGraph& g,
                                    const std::vector<uint8_t>& core,
                                    const std::vector<int32_t>& barred);
+// Whether prey at node `n` waits for him: it stands in a trap (`trap`, the nav's pools he cannot
+// climb out of, or `held`, the traps while the doors shut with no hope taken stay shut:
+// `WayThrough::held_trap`) and he, at `from`, is not in one. e1m4's ogres in the pit behind the
+// door its trigger opens: chased in while every door was hoped open, he stood there for good.
+bool way_prey_trapped(const std::vector<uint8_t>& trap, const std::vector<uint8_t>& held, int32_t n,
+                      int32_t from);
 // (`complete`) A map with monsters only a blast puts down (e3m2's zombies): the weapons lying on it
 // that blast (`BotArsenal::blast_pickup`) as steps walked over first (`WayStep::first`), so he
 // carries one before they wait.

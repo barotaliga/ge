@@ -69,14 +69,16 @@ void add_clock_macros(Console& con, Clock clock) {
                     .flags = kArchive,
                     .help = "How $com_date writes today's date.",
                     .kind = CvarKind::text,
-                    .values = "the date letters: %Y year, %m month, %d day, %a %b names, ..."},
+                    .values = "the date letters: %Y year, %m month, %d day, %a %b names, ...",
+                    .related = "con_timeformat"},
                    date.get());
   con.cvars().bind({.name = "con_timeformat",
                     .fallback = "%H:%M",
                     .flags = kArchive,
                     .help = "How $com_time writes the time of day.",
                     .kind = CvarKind::text,
-                    .values = "the time letters: %H hours, %M minutes, %S seconds, %p am/pm, ..."},
+                    .values = "the time letters: %H hours, %M minutes, %S seconds, %p am/pm, ...",
+                    .related = "con_dateformat con_clock"},
                    time.get());
   const auto stamp = [c](const std::shared_ptr<std::string>& format) {
     return [c, format] {

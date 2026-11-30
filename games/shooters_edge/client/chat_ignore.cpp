@@ -66,7 +66,8 @@ void add_qw_ignore(con::Console& c, QwIgnore& g, const DemoState& s) {
                   .flags = con::kArchive,
                   .help = "Whether your re_triggers run on the game's lines.",
                   .kind = con::CvarKind::boolean,
-                  .values = "0: they never run; 1: they run"},
+                  .values = "0: they never run; 1: they run",
+                  .related = "re_trigger"},
                  &g.triggers.on);
   g.con = &c;
   g.chat.con = &c;

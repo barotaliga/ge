@@ -15,7 +15,7 @@
 //   # note <game id> <a line about the game: how to play it>
 //   <kind> <TAB> <program> <TAB> <games> <TAB> <name> <TAB> <layer> <TAB> <type> <TAB>
 //   <default> <TAB> <min> <TAB> <max> <TAB> <flags> <TAB> <target> <TAB> <overlap> <TAB> <help>
-//   <TAB> <values>
+//   <TAB> <values> [<TAB> <related>]
 //
 // `kind` is setting, command, flag, value, function, setting-synonym or command-synonym; `games`
 // the pass's game ids, split by commas ("" a program with no games); `layer` the console layer that
@@ -25,7 +25,9 @@
 // name (`same`: the game's default and words for one setting; `own`: the game's own meaning) and
 // `home` the layer under it, written as "same:engine". A value's or a function's `flags` is "team"
 // when it reads the player's own state (a strict ruleset's team macro limit holds it), a function's
-// `target` its arguments ("n"; "" none). A tab or a line break in a field is written as a space.
+// `target` its arguments ("n"; "" none). `related` is the Related line a setting's or a command's
+// help ends with (cfg.hpp's `related_names`), names split by spaces; a line without it reads as
+// none. A tab or a line break in a field is written as a space.
 // Created cvars (made by `set` at run time) are left out.
 //
 // ge:summary The reference manual's source: a console's settings, commands and flags as entries
@@ -76,6 +78,7 @@ struct ManualEntry {
   std::string target;   // a synonym's name of ours; a flag's argument
   std::string overlap;  // "same:<layer under>" or "own:<layer under>" for a game's; else ""
   std::string help, values;
+  std::string related;  // the names its Related line lists, split by spaces; "" none
 };
 
 // A program or a game a source names, in a player's words.

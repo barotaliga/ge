@@ -53,7 +53,8 @@ void add_cvars(con::Console& c, Settings& s) {
           .kind = CvarKind::text,
           .values = "custom: each r_ setting as set (the default); low: the cheapest look; medium: "
                     "between; high: the whole look; top: everything at its best; auto: the best "
-                    "that fits r_budget; 0..1: cheapest to best, by measured cost"},
+                    "that fits r_budget; 0..1: cheapest to best, by measured cost",
+          .related = "r_enhance r_look"},
          &s.quality);
   v.bind({.name = "r_budget",
           .fallback = "8.3",
@@ -114,7 +115,8 @@ void add_cvars(con::Console& c, Settings& s) {
           .flags = kStartup,
           .help = "Whether the skis cut tracks in the snow, with r_snow on.",
           .kind = CvarKind::boolean,
-          .values = "0: no tracks; 1: tracks (the default)"},
+          .values = "0: no tracks; 1: tracks (the default)",
+          .related = "r_explosions r_missiles"},
          &s.trails);
   v.bind({.name = "r_spray",
           .fallback = "1",
@@ -143,7 +145,8 @@ void add_cvars(con::Console& c, Settings& s) {
           .flags = kStartup,
           .help = "Whether the rain splashes on the ground, with r_precip on.",
           .kind = CvarKind::boolean,
-          .values = "0: no splashes; 1: splashes (the default)"},
+          .values = "0: no splashes; 1: splashes (the default)",
+          .related = "r_weather r_wet"},
          &s.splashes);
   v.bind(
       {.name = "r_wet",
@@ -151,7 +154,8 @@ void add_cvars(con::Console& c, Settings& s) {
        .flags = kStartup,
        .help = "Whether rain wets the ground, darker, mirroring the sky and pooled on the flats.",
        .kind = CvarKind::boolean,
-       .values = "0: it stays dry; 1: wet (the default)"},
+       .values = "0: it stays dry; 1: wet (the default)",
+       .related = "r_weather r_splashes"},
       &s.wet);
   v.bind({.name = "r_lights",
           .fallback = "1",
@@ -174,7 +178,8 @@ void add_cvars(con::Console& c, Settings& s) {
        .flags = kStartup,
        .help = "Whether a thunderstorm's flashes light the cloud and the ground, its bolts drawn.",
        .kind = CvarKind::boolean,
-       .values = "0: neither; 1: both (the default)"},
+       .values = "0: neither; 1: both (the default)",
+       .related = "r_weather"},
       &s.lightning);
   v.bind({.name = "r_fog",
           .fallback = "1",
@@ -182,7 +187,8 @@ void add_cvars(con::Console& c, Settings& s) {
           .help = "Whether fog is drawn: the valleys' sea of fog, the ground mist, the cloud on "
                   "the summit and a scene's own.",
           .kind = CvarKind::boolean,
-          .values = "0: no fog; 1: fog (the default)"},
+          .values = "0: no fog; 1: fog (the default)",
+          .related = "r_skyfog fog r_clouds"},
          &s.fog_drawn);
   v.bind({.name = "r_fog_quality",
           .fallback = "2",
@@ -207,7 +213,8 @@ void add_cvars(con::Console& c, Settings& s) {
           .flags = kStartup,
           .help = "Whether the map's own sky is drawn.",
           .kind = CvarKind::boolean,
-          .values = "0: always clear; 1: the map's sky (the default)"},
+          .values = "0: always clear; 1: the map's sky (the default)",
+          .related = "r_wet r_splashes r_snowcover r_lightning r_clouds"},
          &s.weather);
   v.bind({.name = "r_clouds",
           .fallback = "1",
@@ -216,7 +223,8 @@ void add_cvars(con::Console& c, Settings& s) {
           .min = 0,
           .max = 1,
           .values = "0: no cloud layer drawn, the sky keeping its mean cloud; 0.25..1: that share "
-                    "(1 the default)"},
+                    "(1 the default)",
+          .related = "r_weather r_fog"},
          &s.clouds);
   v.bind({.name = "r_sunsize",
           .fallback = "1",
@@ -321,7 +329,8 @@ void add_cvars(con::Console& c, Settings& s) {
           .help = "The master volume.",
           .min = 0,
           .max = 1,
-          .values = "0: silent; 0..1: that share, 1 full (0.8 the default)"},
+          .values = "0: silent; 0..1: that share, 1 full (0.8 the default)",
+          .related = "bgmvolume s_enable"},
          &s.volume);
   v.bind({.name = "s_wind",
           .fallback = "1",

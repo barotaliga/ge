@@ -58,6 +58,7 @@ struct Group {
   std::vector<std::string> programs;
   // Each pass's definition: (program, the pass's games) -> its def.
   std::vector<std::pair<std::vector<std::string>, Def>> passes;
+  std::vector<std::string> related;  // every pass's Related names, in the order first seen
 };
 
 std::string json_text(std::string_view s) {
@@ -146,6 +147,13 @@ std::vector<ManualRow> manual_rows(const ManualSource& source) {
     g.name = e.name;
     add_all(g.programs, {e.program});
     g.passes.emplace_back(split_commas(e.games), def_of(e));
+    std::vector<std::string> names;
+    for (size_t at = 0; at < e.related.size();) {
+      const size_t space = std::min(e.related.find(' ', at), e.related.size());
+      if (space > at) names.push_back(e.related.substr(at, space - at));
+      at = space + 1;
+    }
+    add_all(g.related, names);
   }
   // Which (program, pass) sets each group was seen in: for "every pass".
   std::map<std::pair<int, std::string>, std::map<std::string, std::set<std::string>>> seen;
@@ -160,6 +168,7 @@ std::vector<ManualRow> manual_rows(const ManualSource& source) {
     r.kind = g.kind;
     r.name = g.name;
     r.programs = g.programs;
+    r.related = g.related;
     // The common definition: a pass whose own layer did not meet the name (no overlap, not a
     // game's layer); else the first pass's.
     const Def* common = nullptr;
@@ -306,6 +315,7 @@ std::string manual_json(const ManualSource& source, const std::vector<ManualRow>
     field(out, "h", r.help);
     field(out, "v", r.values);
     field(out, "arg", r.arg);
+    if (!r.related.empty()) out += ",\"r\":" + json_list(r.related);
     if (!r.own.empty()) {
       out += ",\"o\":[";
       for (size_t j = 0; j < r.own.size(); ++j) {
@@ -434,6 +444,7 @@ function row(r0){const r=view(r0);const d=el('div','row');d.id=r.k+'-'+r.n;
  const more=[];
  if(r.t&&r.t!=='text'){let t=r.t;if(r.mn||r.mx)t+=' '+(r.mn||'-∞')+' to '+(r.mx||'∞');more.push(['Type',t])}
  if(r.v)more.push(['Values',r.v]);
+ if(r.r)more.push(['Related',r.r.join(', ')]);
  const sp=spellings(r0);if(sp.length)more.push(['Also',sp.map(s=>s.n+(s.part?' (word '+(+s.part+1)+')':'')+' in '+s.g.map(gameName).join(', ')).join('; ')]);
  if(!st.game&&r0.o)for(const o of r0.o)more.push([o.g.map(gameName).join(', '),(o.ov==='own'?'its own meaning':o.ov==='same'?'its own default':'its own')+(o.d!==undefined?' '+(o.d===''?'""':o.d):'')+(o.h&&o.h!==r0.h?': '+o.h:'')]);
  if(st.game&&r.ov)more.push([gameName(st.game),r.ov==='own'?"this game's own meaning of the name":"this game's own default"]);

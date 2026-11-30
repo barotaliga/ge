@@ -150,6 +150,7 @@ void add_gpudebug_command(console::Console& console, DebugShot& shot) {
         c.print("gpudebug: measuring " + std::to_string(std::clamp(frames, 1, 6000)) +
                 " frames, then copying the picture...");
       });
+  console.set_command_related("gpudebug", "gpustats profile");
 }
 
 }  // namespace ge::capture

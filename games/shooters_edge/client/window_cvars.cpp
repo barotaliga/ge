@@ -24,21 +24,24 @@ void add_window_cvars(ge::console::Console& con, WindowCvars& w) {
                     .help = "Whether the scores key in a campaign also shows the level's time, "
                             "secrets and kills, as the intermission draws them.",
                     .kind = ge::console::CvarKind::boolean,
-                    .values = "0: the scores alone; 1: the level's figures too (the default)"},
+                    .values = "0: the scores alone; 1: the level's figures too (the default)",
+                    .related = "+showscores"},
                    &w.level_stats);
   con.cvars().bind({.name = "scr_showpause",
                     .fallback = "1",
                     .flags = ge::console::kArchive,
                     .help = "Whether a paused campaign shows the pause picture.",
                     .kind = ge::console::CvarKind::boolean,
-                    .values = "0: no picture; 1: the picture while paused (the default)"},
+                    .values = "0: no picture; 1: the picture while paused (the default)",
+                    .related = "pausable"},
                    &w.show_pause);
   con.cvars().bind({.name = "showturtle",
                     .fallback = "0",
                     .help = "Whether the turtle picture shows in the top-left corner while the "
                             "game runs at ten frames a second or fewer.",
                     .kind = ge::console::CvarKind::boolean,
-                    .values = "0: never (the default); 1: after three slow frames in a row"},
+                    .values = "0: never (the default); 1: after three slow frames in a row",
+                    .related = "scr_showfps"},
                    &w.show_turtle);
   con.cvars().bind({.name = "host_framerate",
                     .fallback = "0",
@@ -47,7 +50,8 @@ void add_window_cvars(ge::console::Console& con, WindowCvars& w) {
                     .kind = ge::console::CvarKind::number,
                     .min = 0,
                     .max = 1,
-                    .values = "0: the real time (the default); up to 1: seconds a frame"},
+                    .values = "0: the real time (the default); up to 1: seconds a frame",
+                    .related = "timedemo"},
                    &w.host_framerate);
   con.cvars().bind({.name = "scr_printspeed",
                     .fallback = "8",
@@ -57,7 +61,8 @@ void add_window_cvars(ge::console::Console& con, WindowCvars& w) {
                     .kind = ge::console::CvarKind::number,
                     .min = 1,
                     .max = 1000,
-                    .values = "1..1000: that many characters a second (8 the default)"},
+                    .values = "1..1000: that many characters a second (8 the default)",
+                    .related = "scr_centertime"},
                    &w.print_speed);
   // vid_restart: the window applies its video settings the moment they change, so a typed one is
   // refused and says why (a server's stuffed one is dropped quietly).
@@ -71,6 +76,7 @@ void add_window_cvars(ge::console::Console& con, WindowCvars& w) {
                         "Video settings are applied as soon as you change them, so a video "
                         "restart is never needed.");
                   });
+  con.set_command_related("vid_restart", "r_quality");
   // in_restart: the input devices are found as they come and go, so it needs no restart by hand.
   con.add_command("in_restart",
                   "in_restart: Not needed: new input devices are found as they are plugged in.",
@@ -80,6 +86,7 @@ void add_window_cvars(ge::console::Console& con, WindowCvars& w) {
                         "Mice, keyboards and controllers are picked up as they are plugged in, "
                         "so an input restart is never needed.");
                   });
+  con.set_command_related("in_restart", "sensitivity");
 }
 
 }  // namespace shooters_edge::client

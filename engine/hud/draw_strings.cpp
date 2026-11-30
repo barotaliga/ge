@@ -115,6 +115,7 @@ void add_draw_commands(console::Console& con, DrawStrings& strings) {
         }
         strings.list.push_back(d);
       });
+  con.set_command_related("draw", "undraw");
   con.add_command(
       "undraw", "undraw <name>|all: Takes a value drawn on screen away, or all of them.",
       [&strings](console::Console& c, const console::Args& a) {
@@ -140,6 +141,7 @@ void add_draw_commands(console::Console& con, DrawStrings& strings) {
         }
         strings.list.erase(it);
       });
+  con.set_command_related("undraw", "draw");
 }
 
 void draw_strings(ui::DrawList& dl, const Frame& frame, const Style& style,

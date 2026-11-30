@@ -85,6 +85,7 @@ void register_pattern_commands(Console& con) {
           if (hits(*re, v->name) && (v->flags & kReadOnly) == 0)
             say(c, c.cvars().reset(*v, a.source), v->name);
       });
+  con.set_command_related("cvar_reset_re", "reset resetall");
   con.add_command("toggle_re",
                   "toggle_re <pattern>: Turns every setting whose name matches between 0 and 1.",
                   [](Console& c, const Args& a) {

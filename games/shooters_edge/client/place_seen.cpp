@@ -83,6 +83,7 @@ void add_place_queries(ge::console::Console& con, PlaceNames& places, const List
                     c.print("(" + whole(at.x) + " " + whole(at.y) + " " + whole(at.z) +
                             ") : " + whole(angles.y));
                   });
+  con.set_command_related("viewpos", "whereis");
   // $cl_surface: the texture straight ahead and its flags ("" outside a level).
   con.add_macro(
       "cl_surface",

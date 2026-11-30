@@ -917,7 +917,8 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
        .values = "classic: the status bar (the default); modern: the corners; compact: an arch at "
                  "the bottom centre; arena: big figures bottom centre, guns and ammunition down "
                  "the right; tactical: shield over health bottom left, the loadout bottom right; "
-                 "minimal: small figures"},
+                 "minimal: small figures",
+       .related = "hud_scale hud_alpha viewsize"},
       &hud.look);
   con.cvars().bind(
       {.name = "viewsize",
@@ -927,7 +928,8 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
        .min = 100,
        .max = 120,
        .values = "100: every one (the default); 110: the classic look's status bar without its "
-                 "inventory bar; 120: none, the crosshair and the messages staying"},
+                 "inventory bar; 120: none, the crosshair and the messages staying",
+       .related = "sizeup sizedown"},
       &hud.viewsize);
   // sizeup and sizedown: viewsize ten more or ten less, held in its own range (the default
   // configs bind them to = and -).
@@ -952,7 +954,8 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
        .fallback = "0",
        .help = "The side the see-through classic bar's column of guns and ammunition stands on.",
        .kind = ge::console::CvarKind::boolean,
-       .values = "0: the right edge (the default); 1: the left edge"},
+       .values = "0: the right edge (the default); 1: the left edge",
+       .related = "hud_style"},
       &hud.swap);
   con.cvars().bind(
       {.name = "hud_vitals",
@@ -960,7 +963,8 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
        .help =
            "The side of the screen health and armour stand on, in every look but the classic one.",
        .kind = ge::console::CvarKind::text,
-       .values = "left: the left (the default); right: the right, the whole look mirrored"},
+       .values = "left: the left (the default); right: the right, the whole look mirrored",
+       .related = "hud_style"},
       &hud.vitals);
   con.cvars().bind(
       {.name = "hud_guns",
@@ -983,6 +987,10 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
                     .values = "0: the ammunition in hand alone; 1: all four (the default)"},
                    &hud.ammo_all);
   gh::add_hud_cvars(con, hud.layout);
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {{"sizeup", "sizedown viewsize"},
+                                                              {"sizedown", "sizeup viewsize"}};
+  for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
 
 void fill_hud(Hud& hud, const Status& s, const HudArt& art) {

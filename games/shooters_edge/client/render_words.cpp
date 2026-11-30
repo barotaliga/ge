@@ -37,6 +37,7 @@ void add_render_words(gc::Console& c, RenderWords& words, ge::classic::SkyTyped&
                   ++sky.serial;
                   words.sky_asked = true;
                 });
+  c.set_command_related("sky", "r_skyname");
   c.add_command("r_reload", "r_reload: Reads the level's textures and models again from the files.",
                 [&words, map](gc::Console& k, const gc::Args&) {
                   if (!map || map().empty()) {
@@ -45,6 +46,7 @@ void add_render_words(gc::Console& c, RenderWords& words, ge::classic::SkyTyped&
                   }
                   words.reload_asked = true;
                 });
+  c.set_command_related("r_reload", "r_textures_upscale");
   c.add_command("timerefresh",
                 "timerefresh [one]: Draws the view 128 times turning a full circle, and times it.",
                 [&words, map = std::move(map)](gc::Console& k, const gc::Args& a) {
@@ -54,6 +56,7 @@ void add_render_words(gc::Console& c, RenderWords& words, ge::classic::SkyTyped&
                   }
                   words.refresh_asked = a.size() > 1 ? 2 : 1;
                 });
+  c.set_command_related("timerefresh", "timedemo");
 }
 
 std::string refresh_line(double seconds, int frames) {

@@ -352,6 +352,8 @@ echo pro 0: fov $fov rate "$comp_rate" hud "$pro_hud"
 ---
 pro 1: fov 120 rate 60 hud 1 comp 0
 "comp" is "0" (default)
+
+Related: comp_rate
 Each level sets the settings below, unless something else set them:
 > 0: nothing
   1: fov 120; comp_rate 30

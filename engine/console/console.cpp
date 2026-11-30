@@ -63,6 +63,15 @@ bool Console::set_command_related(std::string_view name, std::string_view relate
   return true;
 }
 
+bool Console::set_related(std::string_view name, std::string_view related) {
+  bool found = set_command_related(name, related);
+  if (Cvar* v = cvars_.find(name)) {
+    v->related = std::string(related);
+    found = true;
+  }
+  return found;
+}
+
 bool Console::remove_command(std::string_view name) { return commands_.erase(lower(name)) != 0; }
 
 void Console::add_macro(std::string_view name, std::function<std::string()> fn, MacroKind kind,

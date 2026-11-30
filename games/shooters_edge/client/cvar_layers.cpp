@@ -71,7 +71,8 @@ void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
           .min = 0,
           .max = 7,
           .values = "0: none (the default); add 2 for explosions lighting half as far, 4 for no "
-                    "light from a machine gun's or a chain gun's flash"},
+                    "light from a machine gun's or a chain gun's flash",
+          .related = "cl_muzzlelight_time gl_dlight_falloff"},
          &x.light_hacks);
   v.bind({.name = "cl_muzzlelight_time",
           .fallback = "16",
@@ -79,14 +80,16 @@ void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
           .help = "How long a gun's flash lights the room, in milliseconds.",
           .min = 0,
           .max = 1000,
-          .values = "16: the default; 0: no light; 1..1000: that long, the light fading over it"},
+          .values = "16: the default; 0: no light; 1..1000: that long, the light fading over it",
+          .related = "cl_muzzleflashes cl_dlight_hacks"},
          &x.muzzle_light_ms);
   v.bind({.name = "cl_muzzleflashes",
           .fallback = "1",
           .flags = con::kArchive,
           .help = "Whether fire shows at the guns of other players and monsters as they shoot.",
           .kind = con::CvarKind::boolean,
-          .values = "1: it shows (the default); 0: only their light"},
+          .values = "1: it shows (the default); 0: only their light",
+          .related = "cl_muzzlelight_time"},
          &x.muzzle_models);
   v.bind({.name = "cl_footsteps",
           .fallback = "1",
@@ -96,7 +99,8 @@ void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
           .min = 0,
           .max = 2,
           .values = "1: you do (the default); 0: none; 2: the same as 1, the game's own four "
-                    "steps"},
+                    "steps",
+          .related = "g_footsteps"},
          &x.footsteps);
   v.bind({.name = "s_ambient",
           .fallback = "1",
@@ -106,7 +110,8 @@ void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
           .min = 0,
           .max = 3,
           .values = "1: all of them (the default); 0: none; 2: only those of a thing you can "
-                    "see; 3: only your own"},
+                    "see; 3: only your own",
+          .related = "al_merge_looping"},
          &x.ambient);
   v.bind({.name = "al_merge_looping",
           .fallback = "1",
@@ -116,7 +121,8 @@ void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
           .min = 0,
           .max = 2,
           .values = "1: merged, except with headphone sound (the default); 0: each heard on its "
-                    "own; 2: always merged"},
+                    "own; 2: always merged",
+          .related = "s_ambient"},
          &x.merge_looping);
   v.bind({.name = "cl_railtrail_type",
           .fallback = "0",
@@ -179,7 +185,8 @@ void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
           .min = 0,
           .max = 2,
           .values = "2: a red mark at the centre and a sound (the default); 1: the mark alone; "
-                    "0: nothing"},
+                    "0: nothing",
+          .related = "scr_hit_marker_time"},
          &x.hit_markers);
   v.bind({.name = "scr_hit_marker_time",
           .fallback = "500",
@@ -188,7 +195,8 @@ void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
           .kind = con::CvarKind::integer,
           .min = 0,
           .max = 10000,
-          .values = "500: the default; 0: no mark; 1..10000: that many milliseconds"},
+          .values = "500: the default; 0: no mark; 1..10000: that many milliseconds",
+          .related = "cl_hit_markers"},
          &x.hit_marker_ms);
   // The picture's switches: none saved in the config, as the game keeps them.
   v.bind({.name = "gl_partscale",
@@ -197,13 +205,15 @@ void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
           .kind = con::CvarKind::number,
           .min = 0,
           .max = 100,
-          .values = "2: the default; a number: that size, twice the default at 4"},
+          .values = "2: the default; a number: that size, twice the default at 4",
+          .related = "gl_partshape gl_partstyle"},
          &x.part_scale);
   v.bind({.name = "gl_partstyle",
           .fallback = "0",
           .help = "How the specks lie over what is behind them.",
           .kind = con::CvarKind::boolean,
-          .values = "0: laid over it (the default); 1: added to it, so they glow"},
+          .values = "0: laid over it (the default); 1: added to it, so they glow",
+          .related = "gl_partscale gl_partshape"},
          &x.additive_parts);
   v.bind({.name = "gl_partshape",
           .fallback = "0",
@@ -211,19 +221,22 @@ void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
           .kind = con::CvarKind::integer,
           .min = 0,
           .max = 2,
-          .values = "0: a soft round dot (the default); 1: a hard square; 2: a sharp round dot"},
+          .values = "0: a soft round dot (the default); 1: a hard square; 2: a sharp round dot",
+          .related = "gl_partscale gl_partstyle"},
          &x.part_shape);
   v.bind({.name = "gl_beamstyle",
           .fallback = "0",
           .help = "How the lasers and the railgun's beam are drawn.",
           .kind = con::CvarKind::boolean,
-          .values = "0: a soft glowing strip (the default); 1: a plain solid tube"},
+          .values = "0: a soft glowing strip (the default); 1: a plain solid tube",
+          .related = "r_beams"},
          &x.round_beams);
   v.bind({.name = "gl_drawsky",
           .fallback = "1",
           .help = "Whether the sky is drawn.",
           .kind = con::CvarKind::boolean,
-          .values = "1: the sky (the default); 0: solid black"},
+          .values = "1: the sky (the default); 0: solid black",
+          .related = "r_skyname"},
          &x.draw_sky);
   v.bind({.name = "gl_bilerp_skies",
           .fallback = "1",
@@ -237,25 +250,29 @@ void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
           .kind = con::CvarKind::number,
           .min = 0,
           .max = 1,
-          .values = "1: as painted (the default); 0..1: that share of it; 0: grey"},
+          .values = "1: as painted (the default); 0..1: that share of it; 0: grey",
+          .related = "gl_coloredlightmaps"},
          &x.saturation);
   v.bind({.name = "gl_invert",
           .fallback = "0",
           .help = "Whether the walls and floors are drawn as a negative.",
           .kind = con::CvarKind::boolean,
-          .values = "0: as painted (the default); 1: their colours inverted"},
+          .values = "0: as painted (the default); 1: their colours inverted",
+          .related = "gl_saturation"},
          &x.invert);
   v.bind({.name = "gl_waterwarp",
           .fallback = "0",
           .help = "Whether the view ripples while you are under water, slime or lava.",
           .kind = con::CvarKind::boolean,
-          .values = "0: still (the default); 1: it ripples"},
+          .values = "0: still (the default); 1: it ripples",
+          .related = "r_waterwarp"},
          &x.water_warp);
   v.bind({.name = "gl_fog",
           .fallback = "1",
           .help = "Whether fog is drawn.",
           .kind = con::CvarKind::boolean,
-          .values = "1: the fog the map or the fog command sets (the default); 0: none at all"},
+          .values = "1: the fog the map or the fog command sets (the default); 0: none at all",
+          .related = "r_fog"},
          &x.fog);
   // The light on the walls and the models.
   for (const auto& [name, help, field] :
@@ -282,7 +299,8 @@ void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
           .fallback = "1",
           .help = "Whether the players, monsters and items are shaded brighter on one side.",
           .kind = con::CvarKind::boolean,
-          .values = "1: shaded (the default); 0: lit evenly all round"},
+          .values = "1: shaded (the default); 0: lit evenly all round",
+          .related = "gl_shadows"},
          &x.dot_shading);
   v.bind({.name = "gl_coloredlightmaps",
           .fallback = "1",
@@ -290,7 +308,8 @@ void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
           .kind = con::CvarKind::number,
           .min = 0,
           .max = 1,
-          .values = "1: its colours (the default); 0..1: that share; 0: white light"},
+          .values = "1: its colours (the default); 0..1: that share; 0: white light",
+          .related = "gl_saturation"},
          &x.lightmap_saturation);
   v.bind({.name = "cl_lerp_lightstyles",
           .fallback = "0",
@@ -303,7 +322,8 @@ void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
           .help = "Which way the other players lean as they run sideways.",
           .kind = con::CvarKind::boolean,
           .values = "1: away from the way they move, as the game always drew it (the default); "
-                    "0: into it"},
+                    "0: into it",
+          .related = "run_roll"},
          &x.roll_hack);
   v.bind({.name = "gl_dlight_falloff",
           .fallback = "1",
@@ -311,13 +331,15 @@ void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
           .kind = con::CvarKind::integer,
           .min = 0,
           .max = 1,
-          .values = "1: it fades out (the default); 0: a hard edge"},
+          .values = "1: it fades out (the default); 0: a hard edge",
+          .related = "r_dynamic"},
          &x.dlight_falloff);
   v.bind({.name = "cl_smooth_explosions",
           .fallback = "1",
           .help = "Whether explosions fade smoothly, or move on frame by frame, ten a second.",
           .kind = con::CvarKind::boolean,
-          .values = "1: smoothly (the default); 0: frame by frame"},
+          .values = "1: smoothly (the default); 0: frame by frame",
+          .related = "r_explosions"},
          &x.smooth_explosions);
 }
 
@@ -433,7 +455,8 @@ void add_first(con::Console& c, const GameBindings& b) {
                             "instead of lighting the walls.",
                     .kind = con::CvarKind::boolean,
                     .values = "0: they light the walls (the default); 1: glowing discs, the walls "
-                              "left unlit by them"},
+                              "left unlit by them",
+                    .related = "r_dynamic"},
                    b.flash_blend);
   // Its ambience of water and sky (sound/ambience.hpp): how loud, and how fast it swells and fades.
   c.cvars().bind({.name = "ambient_level",
@@ -442,7 +465,8 @@ void add_first(con::Console& c, const GameBindings& b) {
                   .kind = con::CvarKind::number,
                   .min = 0,
                   .max = 1,
-                  .values = "0: silent; 0..1: that share of full (0.3 the default)"},
+                  .values = "0: silent; 0..1: that share of full (0.3 the default)",
+                  .related = "ambient_fade"},
                  &ambient_settings().level);
   c.cvars().bind({.name = "ambient_fade",
                   .fallback = "100",
@@ -451,14 +475,16 @@ void add_first(con::Console& c, const GameBindings& b) {
                   .kind = con::CvarKind::number,
                   .min = 1,
                   .max = 10000,
-                  .values = "1..10000: that fast (100 the default: silence to full in 2.55 s)"},
+                  .values = "1..10000: that fast (100 the default: silence to full in 2.55 s)",
+                  .related = "ambient_level"},
                  &ambient_settings().fade);
   c.cvars().bind({.name = "s_level_sounds",
                   .fallback = "1",
                   .help = "Whether the level's own fixed sounds are heard: a torch's crackle, a "
                           "machine's hum, the wind at a window.",
                   .kind = con::CvarKind::boolean,
-                  .values = "1: heard (the default); 0: not heard, those playing stopped at once"},
+                  .values = "1: heard (the default); 0: not heard, those playing stopped at once",
+                  .related = "ambient_level"},
                  &ambient_settings().statics);
   // The modern client's spellings of these: its s_ names for the ambience, its cl_ for the level's
   // own sounds, and two switches over the engine's sound (s_enable, s_autofocus) by their values.
@@ -606,12 +632,14 @@ void add_first(con::Console& c, const GameBindings& b) {
         k.cvars().set("topcolor", std::to_string(std::min((n >> 4) & 15, 13)), con::Source::local);
         k.cvars().set("bottomcolor", std::to_string(std::min(n & 15, 13)), con::Source::local);
       });
+  c.set_command_related("_cl_color", "color");
   c.cvars().add({.name = "cl_novweps",
                  .fallback = "0",
                  .flags = con::kArchive,
                  .help = "Whether you tell servers not to show the weapons players carry.",
                  .kind = con::CvarKind::boolean,
-                 .values = "0: they may (the default); 1: they show none, from the next connect"});
+                 .values = "0: they may (the default); 1: they show none, from the next connect",
+                 .related = "r_drawvweps"});
   c.cvars().add({.name = "cl_pext_weaponprediction",
                  .fallback = "1",
                  .flags = con::kArchive,
@@ -634,7 +662,8 @@ void add_first(con::Console& c, const GameBindings& b) {
                          "the game the same either way.",
                  .kind = con::CvarKind::boolean,
                  .values = "1: through the link where a server offers it (the default); 0: the "
-                           "classic way, from the next connect"});
+                           "classic way, from the next connect",
+                 .related = "connect"});
   for (const auto& [name, help] :
        {std::pair{"w_switch", "The best weapon a server may switch you to on picking one up."},
         std::pair{"b_switch",
@@ -647,6 +676,15 @@ void add_first(con::Console& c, const GameBindings& b) {
                    .kind = con::CvarKind::text,
                    .values = "\"\": the server's own rule (the default); 1..8: up to that weapon's "
                              "number"});
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"b_switch", "w_switch"},
+      {"w_switch", "b_switch"},
+      {"topcolor", "bottomcolor color team"},
+      {"bottomcolor", "topcolor color team"},
+      {"fs_autoexec", "exec"},
+      {"+voip", "sv_voip"}};
+  for (const auto& [word, related] : kRelated) c.set_related(word, related);
 }
 
 // QUAKE II (porting/shooters-edge/cvar-meanings.md):
@@ -704,7 +742,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
          .fallback = "",
          .help = "The IPv6 address on this computer the client sends from when it joins by IPv6.",
          .kind = con::CvarKind::text,
-         .values = "\"\": any of them (the default); ADDRESS: that one"});
+         .values = "\"\": any of them (the default); ADDRESS: that one",
+         .related = "net_ip net_port"});
   v.add({.name = "fs_autoexec",
          .fallback = "1",
          .help = "Whether autoexec.cfg runs again after config.cfg when another game is loaded.",
@@ -735,7 +774,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
             .help = "How bright the walls are lit: their light times this.",
             .min = 1,
             .max = 5,
-            .values = "1..5: 2 the default, as the maps were lit; 3 a third brighter again"},
+            .values = "1..5: 2 the default, as the maps were lit; 3 a third brighter again",
+            .related = "gl_brightness r_modulate"},
            b.light_intensity);
   if (b.light_lift != nullptr)
     v.bind({.name = "gl_brightness",
@@ -744,7 +784,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
             .help = "Light added to every wall, so the darkest corners show.",
             .min = -1,
             .max = 1,
-            .values = "-1..1: 0 the default; 0.1 to 0.3 lifts the dark corners"},
+            .values = "-1..1: 0 the default; 0.1 to 0.3 lifts the dark corners",
+            .related = "intensity gamma"},
            b.light_lift);
   v.add({.name = "r_anisotropy",  // the classic look's (classic/app/look.cpp): none by default
          .fallback = "1",
@@ -753,7 +794,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
          .min = 0,
          .max = 16,
          .values = "1: off (the default); 2..16: that many samples, sharper; 0: the renderer's own",
-         .overlap = con::Overlap::same});
+         .overlap = con::Overlap::same,
+         .related = "r_texturemode r_picmip"});
   v.add({.name = "v_damagecshift_frac",  // the classic look's: a frame here, flat in Quake
          .fallback = "0.2",
          .flags = con::kArchive,
@@ -780,7 +822,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
          .max = 1000000,
          .values = "500..1000000: that many bytes a second, held to the server's own bounds "
                    "(15000 the default)",
-         .overlap = con::Overlap::same});
+         .overlap = con::Overlap::same,
+         .related = "cl_c2spps"});
   v.add({.name = "cl_timeout",  // Quake II's servers are waited for longer
          .fallback = "120",
          .flags = con::kArchive,
@@ -788,7 +831,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
          .min = 0,
          .max = 86400,
          .values = "0: never; 1..86400: that many seconds (120 the default)",
-         .overlap = con::Overlap::same});
+         .overlap = con::Overlap::same,
+         .related = "connect"});
   v.add({.name = "m_side",  // the same sidestep as Quake's, a whole unit a count
          .fallback = "1",
          .flags = con::kArchive,
@@ -823,7 +867,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
                                .flags = con::kArchive,
                                .help = "Whether the game's music plays.",
                                .kind = con::CvarKind::boolean,
-                               .values = "1: it plays (the default); 0: no music"};
+                               .values = "1: it plays (the default); 0: no music",
+                               .related = "ogg_shuffle music"};
   const con::CvarSpec shuffle{.name = "ogg_shuffle",
                               .fallback = "0",
                               .flags = con::kArchive,
@@ -831,7 +876,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
                                   "Whether the game's music plays every track in a random "
                                   "order instead of each level's own.",
                               .kind = con::CvarKind::boolean,
-                              .values = "0: each level's own track (the default); 1: shuffled"};
+                              .values = "0: each level's own track (the default); 1: shuffled",
+                              .related = "ogg_enable"};
   const con::CvarSpec menu_track{.name = "ogg_menu_track",
                                  .fallback = "0",
                                  .flags = con::kArchive,
@@ -839,7 +885,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
                                  .kind = con::CvarKind::integer,
                                  .min = 0,
                                  .max = 99,
-                                 .values = "0: none (the default); 1..99: that track"};
+                                 .values = "0: none (the default); 1..99: that track",
+                                 .related = "ogg_enable"};
   if (b.music != nullptr) {
     v.bind(music_on, &b.music->enabled);
     v.bind(shuffle, &b.music->shuffle);
@@ -885,7 +932,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
                    "screen going back to the desktop's own mode.",
            .kind = con::CvarKind::boolean,
            .values = "0: it stays full screen behind the other window (the default); 1: minimised",
-           .overlap = con::Overlap::same});
+           .overlap = con::Overlap::same,
+           .related = "vid_alwaysontop"});
     v.add_synonym("vid_flip_on_switch", "vid_minimize");
   }
   for (int k = 0; k < 16; k++)  // its address book, asked by JOIN A GAME (servers_page.hpp)
@@ -902,7 +950,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
          .min = 0,
          .max = 30,
          .values = "0..30: that many seconds (2.5 the default)",
-         .overlap = con::Overlap::same});
+         .overlap = con::Overlap::same,
+         .related = "scr_printspeed"});
   v.add({.name = "scr_template",  // its screenshots are numbered, quake000 up
          .fallback = "quakeXXX",
          .flags = con::kArchive,
@@ -910,7 +959,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
          .kind = con::CvarKind::text,
          .values = "quakeXXX: quake000, quake001 ... (the default); \"\": named by the time; "
                    "NAME: that name, its last run of X's the first free number",
-         .overlap = con::Overlap::same});
+         .overlap = con::Overlap::same,
+         .related = "scr_folder"});
   for (const auto& [name, ours] :
        {std::pair{"vid_gamma", "gamma"}, std::pair{"s_volume", "volume"},
         std::pair{"gl_dynamic", "r_dynamic"}, std::pair{"gl_lightmap", "r_lightmap"},
@@ -967,7 +1017,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
             .kind = con::CvarKind::integer,
             .min = 0,
             .max = 2,
-            .values = "0: a command (the default); 1: said to everyone; 2: said to your team"},
+            .values = "0: a command (the default); 1: said to everyone; 2: said to your team",
+            .related = "con_chat"},
            &b.console_view->game_chat);
     // Its stamps on every console line, not only chat's (the classic layer's `con_timestamps`).
     v.bind({.name = "con_timestamps",
@@ -975,21 +1026,24 @@ void add_q2(con::Console& c, const GameBindings& b) {
             .help = "Whether every console line begins with the time it came.",
             .kind = con::CvarKind::boolean,
             .values = "0: no time (the default); 1: the time, as con_timestampsformat writes it",
-            .overlap = con::Overlap::own},
+            .overlap = con::Overlap::own,
+            .related = "con_timeformat"},
            &b.console_view->stamps);
     if (b.chat != nullptr) b.chat->timestamps = 0;  // its chat lines stamped as every line is
     v.bind({.name = "con_timestampsformat",
             .fallback = "%H:%M:%S ",
             .help = "How the time before each console line is written, in strftime's words.",
             .kind = con::CvarKind::text,
-            .values = "\"%H:%M:%S \": hours, minutes and seconds (the default); TEXT: that form"},
+            .values = "\"%H:%M:%S \": hours, minutes and seconds (the default); TEXT: that form",
+            .related = "con_timestampscolor con_timestamps"},
            &b.console_view->stamp_format);
     v.bind({.name = "con_timestampscolor",
             .fallback = "#aaa",
             .help = "The colour of the time before each console line.",
             .kind = con::CvarKind::text,
             .values = "#aaa: light grey (the default); #rgb, #rrggbb, #rrggbbaa, a colour's name "
-                      "or 0..7"},
+                      "or 0..7",
+            .related = "con_timestampsformat con_timestamps"},
            &b.console_view->stamp_colour);
     // Its Tab: the word completed to what the matches share, the matches listed.
     v.bind({.name = "com_completion_mode",
@@ -1017,7 +1071,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
             .fallback = "0",
             .help = "Whether each miss of your moves' prediction is printed, with its size.",
             .kind = con::CvarKind::boolean,
-            .values = "0: not printed (the default); 1: the frame and how far off, in units"},
+            .values = "0: not printed (the default); 1: the frame and how far off, in units",
+            .related = "cl_predict"},
            b.show_misses);
   if (b.shownet != nullptr)
     v.bind({.name = "cl_shownet",
@@ -1026,14 +1081,16 @@ void add_q2(con::Console& c, const GameBindings& b) {
             .kind = con::CvarKind::integer,
             .min = 0,
             .max = 3,
-            .values = "0: none (the default); 1..3: each message's size in bytes"},
+            .values = "0: none (the default); 1..3: each message's size in bytes",
+            .related = "cl_showpackets showpackets"},
            b.shownet);
   if (b.showpackets != nullptr)
     v.bind({.name = "cl_showpackets",
             .fallback = "0",
             .help = "Whether each packet you send to the server you joined is printed.",
             .kind = con::CvarKind::boolean,
-            .values = "0: none (the default); 1: each one, its sequences and size"},
+            .values = "0: none (the default); 1: each one, its sequences and size",
+            .related = "cl_shownet"},
            b.showpackets);
   if (b.console != nullptr) {
     if (b.files != nullptr)
@@ -1045,7 +1102,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
             .help = "The picture behind the console, one of the game's under pics/.",
             .kind = con::CvarKind::text,
             .values = "conback: the game's own (the default); NAME: that picture, the game's own "
-                      "when it is not there"},
+                      "when it is not there",
+            .related = "con_bgimage"},
            &b.console->back_name);
   }
   if (b.menu != nullptr) {
@@ -1056,7 +1114,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
             .min = -5,
             .max = 5,
             .values = "0: as they are found (the default); 1 name, 2 game, 3 map, 4 players (the "
-                      "busiest first), 5 ping; -1..-5: the same the other way"},
+                      "busiest first), 5 ping; -1..-5: the same the other way",
+            .related = "sb_sortservers"},
            &b.menu->servers().game_sort);
     v.bind({.name = "ui_pingrate",
             .fallback = "0",
@@ -1064,7 +1123,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
             .kind = con::CvarKind::integer,
             .min = 0,
             .max = 100,
-            .values = "0: from your rate (the default; 33 at 15000); 1..100: that many a second"},
+            .values = "0: from your rate (the default; 33 at 15000); 1..100: that many a second",
+            .related = "sb_infospersec"},
            &b.menu->servers().game_ping_rate);
   }
   if (b.menu != nullptr)
@@ -1074,7 +1134,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
             .min = 0,
             .max = 10,
             .values = "0: as large as fits the window (the default); 1..10: that many times the "
-                      "game's own size"},
+                      "game's own size",
+            .related = "scr_scale"},
            &b.menu->menu_scale());
   if (b.items_still != nullptr)
     v.bind({.name = "cl_nobob",
@@ -1092,7 +1153,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
             .min = 0,
             .max = 2,
             .values = "0: none (the default); 1: under each, half dark; 2: the same, fading as "
-                      "it rises off the floor"},
+                      "it rises off the floor",
+            .related = "gl_dotshading"},
            b.model_shadows);
   if (b.crouch != nullptr)
     v.bind({.name = "cl_predict_crouch",
@@ -1114,7 +1176,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
             .min = 0,
             .max = 2,
             .values = "0: each in their own (the default); 1: everyone as the stock male; 2: "
-                      "women as the stock female, everyone else as the stock male"},
+                      "women as the stock female, everyone else as the stock male",
+            .related = "noskins"},
            b.noskins);
   // Its powers' shells and its items' pulse are its own look, on in it (Quake's default
   // is off, the shells and the pulse never in it).
@@ -1140,7 +1203,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
       .max = 2,
       .values =
           "0: right (the default); 1: left, the weapon drawn on the left; 2: in the middle, "
-          "no weapon drawn"};
+          "no weapon drawn",
+      .related = "cl_gun aimfix"};
   if (b.view != nullptr)
     v.bind(hand, &b.view->hand);
   else
@@ -1165,7 +1229,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
             .help = "Whether the crosshair takes the colour of your health.",
             .kind = con::CvarKind::boolean,
             .values = "0: its own colour (the default); 1: red, green rising from 33 health to "
-                      "66 and blue from 66 to 99 (white at full health), black when dead"},
+                      "66 and blue from 66 to 99 (white at full health), black when dead",
+            .related = "ch_red ch_green ch_blue"},
            &b.crosshair->by_health);
   }
   // Its own `cl_gun`, not our `r_viewmodel`: its 2 and 3 force the side, where Quake's 2 hides
@@ -1180,7 +1245,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
       .max = 3,
       .values =
           "1: on the side of your hand (the default); 2: always on the right; 3: always on "
-          "the left; 0 or -1: not drawn"};
+          "the left; 0 or -1: not drawn",
+      .related = "hand"};
   if (b.view != nullptr)
     v.bind(gun_drawn, &b.view->gun);
   else
@@ -1232,7 +1298,8 @@ void add_q2(con::Console& c, const GameBindings& b) {
       .max = 2,
       .values =
           "0: every one (the default); 1: only those stufftext-whitelist.txt names; 2: the "
-          "same, each one refused said"};
+          "same, each one refused said",
+      .related = "stuff"};
   if (b.stuff_level != nullptr)
     v.bind(stuff, b.stuff_level);
   else
@@ -1277,6 +1344,13 @@ void add_q2(con::Console& c, const GameBindings& b) {
            .max = 2000,
            .values = "0..2000: units a second, the server capping it (200 the default)",
            .overlap = con::Overlap::same});
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"ch_red", "ch_green ch_blue crosshair"},
+      {"ch_green", "ch_red ch_blue crosshair"},
+      {"ch_blue", "ch_red ch_green crosshair"},
+      {"r_powershells", "r_powerupglow"}};
+  for (const auto& [word, related] : kRelated) c.set_related(word, related);
 }
 
 struct GameRows {

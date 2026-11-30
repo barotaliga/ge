@@ -27,6 +27,7 @@ void add_talk(Console& c, ConsoleView& view, Talk& talk, const TalkSpec& spec) {
         [v](Console&, const Args& a) { v->say(ChatTo::all, "", a.rest(0)); }, kStuffable);
     c.add_command("messagemode", "messagemode: Opens a chat line to everyone.",
                   [v](Console&, const Args&) { v->open_chat(ChatTo::all); });
+    c.set_command_related("messagemode", "say messagemode2");
     if (spec.bind_keys) bind_free(c, "t", "messagemode");
     if (spec.team) {
       c.add_command(

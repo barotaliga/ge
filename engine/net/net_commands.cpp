@@ -35,6 +35,7 @@ void add_net_commands(console::Console& con, std::function<const Transport*()> s
                       c.print("Couldn't resolve " + a[1] + ": " + why);
                     }
                   });
+  con.set_command_related("dns", "showip");
   con.add_command("net_stats",
                   "net_stats: Prints what the game's connection has sent and received.",
                   [socket = std::move(socket)](Con& c, const Args&) {
@@ -49,6 +50,7 @@ void add_net_commands(console::Console& con, std::function<const Transport*()> s
                             std::to_string(t->received_bytes) + " bytes");
                     c.print("Refused sends: " + std::to_string(t->send_failures));
                   });
+  con.set_command_related("net_stats", "netstatus");
 }
 
 void add_client_showip(console::Console& con, std::function<const Transport*()> socket) {
@@ -70,6 +72,7 @@ void add_client_showip(console::Console& con, std::function<const Transport*()> 
                     if (!text.empty() && text.back() == '\n') text.pop_back();
                     c.print(text);
                   });
+  con.set_command_related("showip", "net_port dns");
 }
 
 }  // namespace ge::net

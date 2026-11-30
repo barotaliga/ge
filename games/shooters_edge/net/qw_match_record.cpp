@@ -427,6 +427,7 @@ void add_match_record_commands(con::Console& c, Remote& r) {
         r.rerecord = file;
         cc.execute("reconnect");
       });
+  c.set_command_related("rerecord", "record reconnect");
   c.add_command("match_save",
                 "match_save: Keeps the match's recording, as match_auto_record 1 would.",
                 [&r](con::Console& cc, const con::Args&) {
@@ -453,6 +454,7 @@ void add_match_record_commands(con::Console& c, Remote& r) {
         }
         start_match(r, cc, wall());
       });
+  c.set_command_related("match_forcestart", "easyrecord");
 }
 
 }  // namespace shooters_edge::net

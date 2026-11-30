@@ -280,12 +280,14 @@ void register_more_commands(Console& con) {
                   "written, its spacing kept. -e reads backslash escapes, -n leaves off the line "
                   "break, -c and -l choose a colour and a level.",
                   echo_raw, kStuffable);
+  con.set_command_related("_echo", "echo");
   con.add_command(
       "text", "text <words>: Runs the words as the next command, before the rest.",
       [](Console& c, const Args& a) {
         if (a.size() > 1) c.insert(a.rest(0), a.source, a.where);
       },
       kStuffable);
+  con.set_command_related("text", "wait");
   con.add_command("complete",
                   "complete <name>: Teaches the console a command the server knows, so Tab "
                   "completes it and typing it sends it there.",
@@ -306,10 +308,13 @@ void register_more_commands(Console& con) {
                                       cc.print("Can't \"" + name + "\", not connected");
                                   });
                   });
+  con.set_command_related("complete", "cmd");
   con.add_command("setu", "setu <name> <value>: Sets a setting and sends it in your user info.",
                   [](Console& c, const Args& a) { info_set(c, a, kUserInfo); });
+  con.set_command_related("setu", "sets setinfo");
   con.add_command("sets", "sets <name> <value>: Sets a setting and sends it in the server's info.",
                   [](Console& c, const Args& a) { info_set(c, a, kServerInfo); });
+  con.set_command_related("sets", "setu serverinfo");
   con.add_command("resetall", "resetall: Puts every setting back to its default.",
                   [](Console& c, const Args& a) {
                     for (Cvar* v : c.cvars().sorted()) {
@@ -319,6 +324,7 @@ void register_more_commands(Console& con) {
                       if (!why.empty()) c.print(why);
                     }
                   });
+  con.set_command_related("resetall", "reset");
   con.add_command(
       "writemanual",
       "writemanual <file>: Writes every setting, command and flag for the reference manual.",
@@ -330,10 +336,12 @@ void register_more_commands(Console& con) {
         std::string error;
         if (!write_manual(a[1], manual_of(c), error)) c.error(error, "");
       });
+  con.set_command_related("writemanual", "cmdlist cvarlist");
   con.add_command("writeconfig",
                   "writeconfig [-a] [-b] [-c] [-m] <file>: Writes the binds and saved settings to "
                   "a config of your own. -a writes the aliases too, -m every changed setting.",
                   write_config);
+  con.set_command_related("writeconfig", "cfg_save");
   con.add_command("userinfo", "userinfo: Prints the settings sent to the server in your user info.",
                   [](Console& c, const Args&) {
                     c.print("User info settings:");
@@ -344,10 +352,12 @@ void register_more_commands(Console& con) {
                       c.print(key + " " + v->value);
                     }
                   });
+  con.set_command_related("userinfo", "setinfo user");
   con.add_command("lasterror", "lasterror: Prints the last error again.",
                   [](Console& c, const Args&) {
                     c.print(c.problems().empty() ? std::string() : c.problems().back().what);
                   });
+  con.set_command_related("lasterror", "condump");
 }
 
 }  // namespace ge::console

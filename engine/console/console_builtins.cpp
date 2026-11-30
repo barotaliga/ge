@@ -204,6 +204,7 @@ void register_builtin_commands(Console& con) {
         c.print(line);
       },
       kStuffable);
+  con.set_command_related("echo", "_echo cl_parsesay");
   con.add_command(
       "set", "set <name> <value>: Sets a setting, making it when no game has one by that name.",
       [](Console& c, const Args& a) { set_cmd(c, a, 0, "set"); }, kStuffable);
@@ -213,6 +214,7 @@ void register_builtin_commands(Console& con) {
   con.add_command("setinfo",
                   "setinfo [<key> <value>]: Prints your user info, or sets one of its keys.",
                   [](Console& c, const Args& a) { info_cmd(c, a, kUserInfo, kArchive); });
+  con.set_command_related("setinfo", "userinfo fullinfo serverinfo");
   con.add_command("serverinfo",
                   "serverinfo [<key> <value>]: Prints the server's info, or sets one of its keys.",
                   [](Console& c, const Args& a) {
@@ -222,6 +224,7 @@ void register_builtin_commands(Console& con) {
                     }
                     info_cmd(c, a, kServerInfo, kServer);
                   });
+  con.set_command_related("serverinfo", "setinfo serverstatus");
   con.add_command("unset",
                   "unset <name>: Takes away a setting made by set. With a game's name in front, it "
                   "takes away that game's own value and the common one is used.",
@@ -248,6 +251,7 @@ void register_builtin_commands(Console& con) {
                     const std::string why = set_result_text(c.cvars().reset(*v, a.source), v->name);
                     if (!why.empty()) c.error(why, "");
                   });
+  con.set_command_related("reset", "resetall cvar_reset_re");
   con.add_command("cvarlist",
                   "cvarlist [<prefix>]: Lists every setting, its value, its flags and what it "
                   "does, or those starting with the prefix.",
@@ -279,6 +283,7 @@ void register_builtin_commands(Console& con) {
                     for (const auto& [n, al] : c.aliases())
                       c.print(n + (al.temp ? " (temp)" : "") + " : " + al.body);
                   });
+  con.set_command_related("aliaslist", "alias unaliasall");
   con.add_command(
       "alias",
       "alias <name> \"<commands>\": Makes a new command out of others. $1 to $9 are the words "
@@ -293,6 +298,7 @@ void register_builtin_commands(Console& con) {
   });
   con.add_command("unaliasall", "unaliasall: Takes away every alias.",
                   [](Console& c, const Args&) { c.clear_aliases(); });
+  con.set_command_related("unaliasall", "aliaslist");
   con.add_command("exec", "exec <file>: Runs the commands in a config file.",
                   [](Console& c, const Args& a) {
                     if (a.size() < 2) {
@@ -301,11 +307,13 @@ void register_builtin_commands(Console& con) {
                     }
                     c.exec_file(a[1], a.source, a.where);
                   });
+  con.set_command_related("exec", "cfg_load cfg_save");
   con.add_command("cfg_load",
                   "cfg_load [<file>]: Runs a saved config, config.cfg unless you name another.",
                   [](Console& c, const Args& a) {
                     c.exec_file(a.size() > 1 ? a[1] : std::string(kConfigFile), a.source, a.where);
                   });
+  con.set_command_related("cfg_load", "cfg_save exec");
   con.add_command(
       "cfg_save",
       "cfg_save [<file>]: Saves your settings, aliases and key binds to config.cfg, or to the "
@@ -339,10 +347,12 @@ void register_builtin_commands(Console& con) {
   con.add_command(
       "wait", "wait: Runs the rest of the line on the next frame.",
       [](Console& c, const Args&) { c.wait(); }, kStuffable);
+  con.set_command_related("wait", "text");
   con.add_command("meta",
                   "meta <name> <level> \"<name> <value>; ...\" ...: Makes a setting whose levels "
                   "set other settings.",
                   meta_cmd);
+  con.set_command_related("meta", "r_quality");
   // With no name, the game's help pages where it has them (`menu_help`: the classic games' F1).
   con.add_command("help",
                   "help [<name>]: Says what a setting, command or alias does and what its values "

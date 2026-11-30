@@ -202,9 +202,9 @@ constexpr gs::GameRule kModRules[] = {
     {"timelimit", "The match's length in minutes.", nullptr,
      "0: no limit; 1..N: that many minutes"},
     {"samelevel", "Whether the map stays the same when the match ends.", nullptr,
-     "0: the next map follows; 1: the same map again"},
+     "0: the next map follows; 1: the same map again", true, "timelimit"},
     {"pausable", "Whether a player may pause the game.", nullptr,
-     "0: only unpausing; 1: players may pause"},
+     "0: only unpausing; 1: players may pause", true, "sv_pauses cl_autopause"},
     // The aim help's weapons (server/shot_help.hpp): names, spaces between, `*` any characters.
     {"sv_aimhelp_allow", "The weapons the aim help may bend, by name with spaces between.", nullptr,
      "\"\": every weapon but the denied (the default); TEXT: only these, * matching any "
@@ -216,9 +216,9 @@ constexpr gs::GameRule kModRules[] = {
      "0: none; N: the sum of the bits, such as 8192 for infinite ammunition"},
     // The rocket jump helpers (server/rjump_rules.hpp): a mod's rule, live and voted per map.
     {"sv_rjump", "Whether players may use the rocket jump helper, +rjump.", nullptr,
-     "0: not allowed (the default); 1: allowed"},
+     "0: not allowed (the default); 1: allowed", true, "sv_rrjump +rjump rjump"},
     {"sv_rrjump", "Whether players may use the reverse rocket jump helper, +rrjump.", nullptr,
-     "0: not allowed (the default); 1: allowed"},
+     "0: not allowed (the default); 1: allowed", true, "sv_rjump +rrjump"},
     {"k_midair", "Whether rockets count only on a player in the air.", nullptr,
      "0: every hit counts (the default); 1: midair only, the map restarts"},
     {"k_midair_minheight", "The least height a midair hit counts at.", nullptr,
@@ -231,9 +231,9 @@ constexpr gs::GameRule kModRules[] = {
      "When spectators read the team messages of the team they follow (never a line typed by hand).",
      nullptr, "0: never; 1: during a match (the default); 2: outside a match; 3: always"},
     {"cheats", "Whether the server runs with cheats, which its info then says as *cheats ON.",
-     nullptr, "0: no cheats (the default); 1: cheats, set at start"},
+     nullptr, "0: no cheats (the default); 1: cheats, set at start", true, "sv_cheats"},
     {"sv_mapcheck", "Whether a player whose map file differs from the server's is turned away.",
-     nullptr, "0: anyone joins; 1: only the server's map (the default)"},
+     nullptr, "0: anyone joins; 1: only the server's map (the default)", true, "map"},
     {"sv_highchars", "Whether a joining player's name and info may hold coloured characters.",
      nullptr, "0: only plain letters, digits and signs are kept; 1: any (the default)"},
     {"sv_zombietime",
@@ -247,9 +247,9 @@ const std::vector<gs::GameRule>& all_rules() {
   static const std::vector<gs::GameRule> rules = [] {
     std::vector<gs::GameRule> out(std::begin(kModRules), std::end(kModRules));
     int count = 0;
-    const sh::Setting* table = sh::settings_table(count);
+    const sh::Setting* t = sh::settings_table(count);
     for (int i = 0; i < count; i++)
-      out.push_back({table[i].name, table[i].help, nullptr, table[i].values});
+      out.push_back({t[i].name, t[i].help, nullptr, t[i].values, true, t[i].related});
     for (const gs::GameRule& r : endpoint_rules()) out.push_back(r);
     out.insert(out.end(), std::begin(gs::kOvertimeRules), std::end(gs::kOvertimeRules));
     for (const gs::GameRule& r : cl::remix_rules()) out.push_back(r);  // the server's remix
@@ -262,7 +262,7 @@ const std::vector<gs::GameRule>& all_rules() {
         continue;
       const auto same = [&m](const gs::GameRule& r) { return std::string_view(r.name) == m.name; };
       if (std::none_of(out.begin(), out.end(), same))
-        out.push_back({m.name, m.help, nullptr, m.values, m.info});
+        out.push_back({m.name, m.help, nullptr, m.values, m.info, m.related});
     }
     return out;
   }();

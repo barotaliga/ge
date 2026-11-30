@@ -82,6 +82,7 @@ void add_cvars(ge::console::Console& con, ControlSettings& c) {
         else
           c.buttons.impulse = static_cast<int>(n);
       });
+  con.set_command_related("impulse", "weapon weapnext");
   c.showscores = &con.add_button("showscores", "+showscores: Shows the scoreboard while held.");
   c.showteamscores =
       &con.add_button("showteamscores", "+showteamscores: Shows the teams' scoreboard while held.");
