@@ -6,15 +6,16 @@
 //   servers use), the masters (`sb_masters`, host:port words, and the masters the loaded install
 //   lists, `set_masters`; a web address there is a list over HTTP, `WebList`), the community
 //   masters our own servers beat to (`sb_hubmasters`, the engine's masters, net/master.hpp,
-//   asked for the query's `protocol`), and the player's own servers (`sb_servers`, and the
-//   address book a game keeps, Quake II's `adr0` to `adr15`). The game hands it its protocol
-//   (`set_query`); with none, the page says so and lists nothing.
+//   asked for the query's `protocol`), the rendezvous's list (`sb_rendezvous`, a directory of the
+//   query's `listing` on a second socket: a listed match shows before it answers, or if it never
+//   does), and the player's own servers (`sb_servers`, and the address book a game keeps, Quake
+//   II's `adr0` to `adr15`). The game hands it its protocol (`set_query`); with none, the page
+//   says so and lists nothing.
 // - THE TABLE: one row a server: its name (a padlock's `*` when it wants a password), the mode
 //   (ffa, team, duel, coop or a match mod's own word), the map, players over slots, the ping and
 //   the skill when the server says it; the selection ringed in the accent. The title row says how
 //   many answered, of how many asked, and whether the refresh is still going.
-// - THE FOOTER: the selected server's address, its game folder and what the match is doing, the
-//   players by name; under it the keys.
+// - THE FOOTER: the selected server's address, folder, match state and players; then the keys.
 // - THE KEYS: UP and DOWN choose, ENTER (or a click) joins (`connect <address>` on the console;
 //   `sb_autohide` 0 keeps the page open), LEFT and RIGHT put the next or last column first in the
 //   sort, D turns the sort round, R or F5 refresh, ESCAPE goes back to MULTIPLAYER.
@@ -40,16 +41,14 @@
 //   console. `sb_showproxies` 0 hides the forwarders from the list, 1 shows them, 2 only them.
 // - THE QUERIES: `sb_inforetries` (3), `sb_infotimeout` (1000 ms), `sb_infospersec` (100),
 //   `sb_masterretries` (3), `sb_mastertimeout` (1000 ms); `sb_liveupdate` (2 s; 0 off) asks the
-//   selected server again once the refresh is done; `sb_autoupdate` 0 keeps the last list when the
-//   page opens again (R refreshes).
-// The clock is the page's own (the frames' dt added up), so the list's pings are in the same
-// microseconds as its sends. A lab or a test hands it a transport on the simulated network
-// instead of a socket (`use_transport`) and advances the network itself.
+//   selected server again after a refresh; `sb_autoupdate` 0 keeps the last list (R refreshes).
+// The page keeps its own clock (the frames' dt summed), so pings share its sends' microseconds; a
+// lab or a test hands it a simulated network's transport (`use_transport`) and advances it.
 //
 // ge:summary Shooter's Edge's server browser page: LAN, masters and own servers listed, joined
 // ge:keywords server-browser servers page join-a-game menu_servers sb_masters sb_servers sb_lan
 // ge:keywords sb_hubmasters hub-master sv-master address-book adr0 web-list use_sources
-// ge:keywords favorites broadcast servers-lst q2servers pushmenu-servers
+// ge:keywords favorites broadcast servers-lst q2servers pushmenu-servers sb_rendezvous rendezvous
 // ge:keywords connect refresh sort ping players mode map skill coop shooters-edge
 // ge:keywords filter sb_hidefull sb_hideempty sb_mode sb_maxping hide-full hide-empty
 // ge:keywords sb_hidenotempty sb_hidedead sb_hidehighping sb_pinglimit sb_info_filter sb_status
@@ -58,7 +57,7 @@
 // ge:keywords sb_masterretries sb_mastertimeout sb_liveupdate sb_autohide sb_autoupdate columns
 // ge:keywords sb_findroutes sb_showproxies sb_ignore_proxy connectbr observebr cl_proxyaddr routes
 // ge:skill ui net
-// ge:test tests/shooters_edge_menu_test.cpp
+// ge:test tests/shooters_edge_servers_page_test.cpp
 #pragma once
 
 #include <cstdint>
@@ -70,6 +69,7 @@
 #include <vector>
 
 #include "forward/routes.hpp"
+#include "net/directory.hpp"
 #include "net/http_fetch.hpp"
 #include "net/server_list.hpp"
 #include "net/transport.hpp"
@@ -127,6 +127,10 @@ class ServersPage {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   void set_masters(std::vector<std::string> masters) { install_masters_ = std::move(masters); }
   // A transport of the caller's (a lab's, on the simulated network) in place of the page's socket.
   void use_transport(ge::net::Transport* t) { borrowed_ = t; }
+  // The same for the rendezvous's list (`sb_rendezvous`), read on a socket of its own.
+  void use_listing_transport(ge::net::Transport* t) { listing_borrowed_ = t; }
+  // The rendezvous's games this refresh (its directory's entries).
+  const ge::net::Directory& listing() const { return listing_dir_; }
   // The ports a LAN broadcast goes to (the game's servers' range).
   void set_lan_ports(uint16_t first, uint16_t last) {
     lan_first_ = first;
@@ -207,6 +211,10 @@ class ServersPage {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   bool routing_ = false, routes_ready_ = false;
   ge::net::ServerList list_;
   ge::net::ServerListConfig config_;
+  ge::net::Transport listing_own_;
+  ge::net::Transport* listing_borrowed_ = nullptr;
+  ge::net::Directory listing_dir_;
+  bool listing_ = false;  // this open reads the rendezvous's list
   bool inited_ = false;
   uint16_t lan_first_ = 27500, lan_last_ = 27505;
   int64_t now_us_ = 0;
@@ -230,6 +238,7 @@ class ServersPage {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   std::function<std::optional<std::string>(std::string_view)> read_file_;
   std::string masters_;                             // sb_masters
   std::string hub_masters_;                         // sb_hubmasters
+  std::string rendezvous_;                          // sb_rendezvous
   std::string servers_;                             // sb_servers
   bool hide_full_ = false, hide_empty_ = false;     // sb_hidefull, sb_hideempty
   std::string mode_;                                // sb_mode

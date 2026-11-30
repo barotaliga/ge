@@ -110,13 +110,16 @@ void add_local_sound_commands(ge::console::Console& con, MenuSounds& sounds,
   con.add_command(
       "play", "play <sound> [...]: Plays each sound once, as the menu's are played.",
       [play](ge::console::Console& c, const ge::console::Args& a) { play(c, a, false); });
+  con.set_command_related("play", "playvol stopsound");
   con.add_command(
       "playvol", "playvol <sound> <volume> [...]: Plays each sound once at its volume.",
       [play](ge::console::Console& c, const ge::console::Args& a) { play(c, a, true); });
+  con.set_command_related("playvol", "play");
   con.add_command("stopsound", "stopsound: Stops every sound playing; the music plays on.",
                   [&synth, music_bus](ge::console::Console&, const ge::console::Args&) {
                     synth.sample_stop_all(0.01f, music_bus);
                   });
+  con.set_command_related("stopsound", "play");
 }
 
 void add_sound_status_commands(ge::console::Console& con, const char* driver,
@@ -138,6 +141,7 @@ void add_sound_status_commands(ge::console::Console& con, const char* driver,
         c.print("Sounds playing: " + std::to_string(st.voices + st.samples));
         if (st.stolen > 0) c.print("Sounds cut short for newer ones: " + std::to_string(st.stolen));
       });
+  con.set_command_related("soundinfo", "soundlist");
   con.add_command("snd_restart", "snd_restart: Not needed: sound settings take effect at once.",
                   [](ge::console::Console& c, const ge::console::Args& a) {
                     if (a.source != ge::console::Source::local) return;
@@ -145,6 +149,7 @@ void add_sound_status_commands(ge::console::Console& con, const char* driver,
                         "Sound settings are applied as soon as you change them, so a sound "
                         "restart is never needed.");
                   });
+  con.set_command_related("snd_restart", "s_enable");
 }
 
 }  // namespace shooters_edge::client

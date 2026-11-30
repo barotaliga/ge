@@ -86,6 +86,7 @@ void add_reveal_command(console::Console& console) {
         if (!reveal(p.string(), folder, &why))
           c.print("The file manager could not be opened on " + p.string() + ": " + why + ".");
       });
+  console.set_command_related("reveal", "scr_folder");
 }
 
 }  // namespace ge::platform

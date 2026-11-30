@@ -374,6 +374,7 @@ void add_q2_bar_commands(ge::console::Console& con, Q2Bar& bar) {
     bar.asked_by = &c;
   };
   con.add_command("dumpclients", "dumpclients: Lists each player's slot and name.", ask);
+  con.set_command_related("dumpclients", "dumplayout dumpstatusbar");
   for (const char* word : {"dumpstatusbar", "dumplayout"})
     con.add_command(word,
                     std::string(word) + " <file>: Writes the " +
@@ -390,8 +391,10 @@ void add_q2_bar_commands(ge::console::Console& con, Q2Bar& bar) {
   con.add_command(
       "aashot",
       "aashot [name]: Writes the status bar and the scores as text to scoreshots/<name>.txt.", ask);
+  con.set_command_related("aashot", "aadump screenshot");
   con.add_command("aadump", "aadump: Prints the status bar and the scores as text in the console.",
                   ask);
+  con.set_command_related("aadump", "aashot");
   const auto items = [&bar] {
     std::vector<std::string> out;
     for (const std::string& name : bar.item_names)
@@ -400,6 +403,10 @@ void add_q2_bar_commands(ge::console::Console& con, Q2Bar& bar) {
     return out;
   };
   for (const char* word : {"use", "drop", "give"}) con.set_arg_values(word, items);
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {{"dumplayout", "dumpstatusbar"},
+                                                              {"dumpstatusbar", "dumplayout"}};
+  for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
 
 void run_q2_bar(Q2Bar& bar, const server::RulesWorld& world, int slot, int64_t frame, int width,

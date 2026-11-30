@@ -63,7 +63,8 @@ void add_shared_session_cvars(con::Cvars& v, Q2Session& s) {
          .help = "Whether developer lines reach the console.",
          .kind = con::CvarKind::integer,
          .min = 0,
-         .values = "0: they are left out (the default); 1 or more: printed"});
+         .values = "0: they are left out (the default); 1 or more: printed",
+         .related = "condump"});
   v.bind({.name = "m_grab",
           .fallback = "1",
           .flags = con::kArchive,
@@ -71,7 +72,8 @@ void add_shared_session_cvars(con::Cvars& v, Q2Session& s) {
           .kind = con::CvarKind::integer,
           .min = 0,
           .max = 2,
-          .values = "1: it does (the default), as 2; 0: only while it covers the screen"},
+          .values = "1: it does (the default), as 2; 0: only while it covers the screen",
+          .related = "m_release"},
          &s.grab);
   // Yourself seen from behind, in every game (Quake's chase_active, Quake II's cam_chase):
   // a cheat, so a server that allows none keeps you in your own eyes.
@@ -101,7 +103,15 @@ void add_shared_session_cvars(con::Cvars& v, Q2Session& s) {
          .kind = con::CvarKind::integer,
          .min = -1,
          .max = 65535,
-         .values = "-1: any free port (the default); 1..65535: that port"});
+         .values = "-1: any free port (the default); 1..65535: that port",
+         .related = "qport"});
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"cl_changemapcmd", "cl_beginmapcmd cl_disconnectcmd"},
+      {"cl_disconnectcmd", "cl_beginmapcmd cl_changemapcmd"},
+      {"cl_beginmapcmd", "cl_changemapcmd cl_disconnectcmd"}};
+  for (const auto& [word, related] : kRelated)
+    if (auto* cvar = v.find(word)) cvar->related = related;
 }
 
 void add_q2_session_cvars(con::Cvars& v, Q2Session& s) {
@@ -124,7 +134,8 @@ void add_q2_session_cvars(con::Cvars& v, Q2Session& s) {
           .min = 0,
           .max = 1000,
           .values = "1: as it should (the default); 0..1000: that many times as fast, only while "
-                    "the server allows cheats"},
+                    "the server allows cheats",
+          .related = "host_framerate"},
          &s.timescale);
   // fixedtime: every game's host_framerate in milliseconds, a cheat under this name (THE CLOCK).
   v.add_scaled_synonym("fixedtime", "host_framerate", 1000, true);
@@ -133,13 +144,15 @@ void add_q2_session_cvars(con::Cvars& v, Q2Session& s) {
           .flags = con::kArchive,
           .help = "Whether a game you play alone waits while the console or a menu is up.",
           .kind = con::CvarKind::boolean,
-          .values = "1: it waits (the default); 0: it runs on"},
+          .values = "1: it waits (the default); 0: it runs on",
+          .related = "pausable"},
          &s.autopause);
   v.bind({.name = "in_enable",
           .fallback = "1",
           .help = "Whether the mouse turns your view; the keys work either way.",
           .kind = con::CvarKind::boolean,
-          .values = "1: it does (the default); 0: the mouse is left alone"},
+          .values = "1: it does (the default); 0: the mouse is left alone",
+          .related = "sensitivity"},
          &s.mouse);
   v.bind(
       {.name = "ogg_remap_tracks",
@@ -147,21 +160,24 @@ void add_q2_session_cvars(con::Cvars& v, Q2Session& s) {
        .flags = con::kArchive,
        .help = "Whether a mission pack's music tracks are found by the digital release's numbers.",
        .kind = con::CvarKind::boolean,
-       .values = "1: by the digital release's numbers (the default); 0: by the disc's"},
+       .values = "1: by the digital release's numbers (the default); 0: by the disc's",
+       .related = "ogg_enable"},
       &s.remap_tracks);
   v.add(
       {.name = "cl_nodelta",
        .fallback = "0",
        .help = "Whether the server sends every frame whole, never as changes (read when you join).",
        .kind = con::CvarKind::boolean,
-       .values = "0: changes (the default); 1: whole frames"});
+       .values = "0: changes (the default); 1: whole frames",
+       .related = "cl_shownet"});
   // The later protocols (net/q2_proto_in.hpp), read at each `connect`.
   v.add({.name = "cl_protocol",
          .fallback = "0",
          .help = "Which protocol joining a server speaks.",
          .kind = con::CvarKind::integer,
          .values = "0: the newest the server offers (the default); 36, 35: that one, or the next "
-                   "one down the server offers; 34: the original"});
+                   "one down the server offers; 34: the original",
+         .related = "net_chantype net_maxmsglen"});
   v.add({.name = "net_maxmsglen",
          .fallback = "1390",
          .flags = con::kArchive,
@@ -169,7 +185,8 @@ void add_q2_session_cvars(con::Cvars& v, Q2Session& s) {
          .kind = con::CvarKind::integer,
          .min = 0,
          .max = 4086,
-         .values = "512..4086: that many bytes (1390 the default); 0: the most, 4086"});
+         .values = "512..4086: that many bytes (1390 the default); 0: the most, 4086",
+         .related = "cl_protocol"});
   v.add({.name = "net_chantype",
          .fallback = "1",
          .help = "Which packet format joining a server on protocol 36 asks for.",
@@ -177,12 +194,14 @@ void add_q2_session_cvars(con::Cvars& v, Q2Session& s) {
          .min = 0,
          .max = 1,
          .values = "1: the newer, which splits a big message over packets (the default); 0: the "
-                   "original"});
+                   "original",
+         .related = "cl_protocol"});
   v.add({.name = "cl_batchcmds",
          .fallback = "1",
          .help = "Whether moves on protocol 36 go several to a packet.",
          .kind = con::CvarKind::boolean,
-         .values = "1: they do (the default); 0: one packet a move, as the original"});
+         .values = "1: they do (the default); 0: one packet a move, as the original",
+         .related = "cl_packetdup cl_instantpacket"});
   v.add({.name = "cl_packetdup",
          .fallback = "1",
          .help =
@@ -191,7 +210,8 @@ void add_q2_session_cvars(con::Cvars& v, Q2Session& s) {
          .kind = con::CvarKind::integer,
          .min = 0,
          .max = 3,
-         .values = "0..3: that many (1 the default)"});
+         .values = "0..3: that many (1 the default)",
+         .related = "cl_batchcmds"});
   // The packets a second, our `cl_c2spps` (net/qw_remote.cpp), its `cl_maxpackets` the same
   // setting: 0 one a move, else at most that many; its 30 by default, and room for more.
   v.add({.name = "cl_c2spps",
@@ -204,14 +224,16 @@ void add_q2_session_cvars(con::Cvars& v, Q2Session& s) {
          .max = 1000,
          .values = "0: one a move; 10..1000: at most that many (30 the default; under 10 taken as "
                    "10)",
-         .overlap = con::Overlap::same});
+         .overlap = con::Overlap::same,
+         .related = "rate"});
   v.add_synonym("cl_maxpackets", "cl_c2spps");
   v.add({.name = "cl_instantpacket",
          .fallback = "1",
          .help = "Whether pressing attack or use on protocol 36 sends a packet at once, past "
                  "cl_maxpackets.",
          .kind = con::CvarKind::boolean,
-         .values = "1: it does (the default); 0: it waits its turn"});
+         .values = "1: it does (the default); 0: it waits its turn",
+         .related = "cl_batchcmds"});
   // What joining a server fetches (net/q2_downloads.hpp), read at each `connect`.
   v.add({.name = "allow_download",
          .fallback = "1",
@@ -261,6 +283,10 @@ void add_q2_session_cvars(con::Cvars& v, Q2Session& s) {
          &s.warn_fps);
   s.state = -1;
   s.fps_seen = 0;
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {{"cl_running", "cl_paused"}};
+  for (const auto& [word, related] : kRelated)
+    if (auto* cvar = v.find(word)) cvar->related = related;
 }
 
 std::string q2_map_version(std::string_view stated, std::span<const uint8_t> file, bool server) {

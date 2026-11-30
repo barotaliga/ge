@@ -239,6 +239,7 @@ void add_take_in_commands(ge::console::Console& con, std::string* ask, const std
                     else
                       *ask = expand_home(a.size() == 2 ? a[1] : a.rest(0));
                   });
+  con.set_command_related("import", "games");
 }
 
 bool take_in_ask(std::string* ask, const std::string& root, std::string* error,

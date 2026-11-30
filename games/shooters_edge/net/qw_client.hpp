@@ -64,6 +64,7 @@
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/q2_downloads.hpp"
+#include "shooters_edge/net/qw_native_ents.hpp"
 #include "shooters_edge/net/qw_svc.hpp"
 #include "vfs/partial.hpp"
 
@@ -101,6 +102,7 @@ struct ClientConfig {
   std::string team;   // the user info's team ("": none)
   std::string w_switch, b_switch;  // the switch rules on a pickup ("": not sent)
   std::string gender;              // Quake II's user info `gender` ("": not sent)
+  std::string spectator_password;  // sent as the `spectator` key's value ("": 1)
   int topcolor = 0, bottomcolor = 0;
   int rate = 25000;
   int msg = 1;             // the user info's `msg`: the lowest print level wanted
@@ -261,6 +263,7 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   // NATIVE (`ClientConfig::native`): the tunnel started when the server offered the native bit;
   // a connect it could not make goes on plainly through the same inner side.
   std::unique_ptr<gn::Tunnel> tunnel;
+  NativeEntsClient native_ents;  // its entities, once the node joined (qw_native_ents.hpp)
   // A sealed node's offer (net/native.hpp): the window's remote sets `token` (or `skip`) from the
   // player's account before the node connects.
   NativeJoin join;

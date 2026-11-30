@@ -21,6 +21,7 @@
 #include "shooter/usercmd.hpp"
 #include "shooterbots/buttons.hpp"
 #include "shooterbots/entities.hpp"
+#include "shooterbots/nav_breakout.hpp"
 
 namespace sb = ge::shooterbots;
 
@@ -452,3 +453,46 @@ void way_button_nodes(WayThrough& w, const Fighter& f, double t) {
 }
 
 }  // namespace ge::shooterbots::way_parts
+
+namespace ge::shooterbots {
+
+int64_t way_break_out(WayThrough& w, MapNav& nav, const ge::shooterbots::BotView& s, int me,
+                      double t) {
+  w.boxed = false;
+  NavGraph& g = nav.graph;
+  std::vector<uint8_t> reached(g.nodes.size(), 0);
+  int32_t any = 0;
+  for (size_t n = 0; n < g.nodes.size(); n++) {
+    reached[n] = w.search.reached(static_cast<int32_t>(n)) ? 1 : 0;
+    any += reached[n];
+  }
+  if (any == 0) return 0;  // off the graph (in the air, in a liquid): nothing to leave from
+  // Each stretch of the flight clear in the live world, its doors and plats where they stand.
+  const auto clear = [&](sh::Vec3f a, sh::Vec3f b) {
+    const sh::HullTrace tr =
+        sh::trace_move(s.sv, a, {-16, -16, -24}, {16, 16, 32}, b, sh::kTraceNoMonsters, me);
+    return !tr.startsolid && (tr.fraction >= 1 || tr.ent <= 0);
+  };
+  const NavBreakout b = nav_break_out(nav.world, nav.move, g, reached, nav.trap, clear);
+  if (w.log) {
+    char line[320];
+    std::snprintf(line, sizeof line,
+                  "  boxed in at %.1f s: %d floor nodes reached, %d not; the nearest not reached "
+                  "%.0f across (%.0f %.0f %.0f to %.0f %.0f %.0f); %d landings tried in %d proofs, "
+                  "%zu ways out",
+                  t, b.reached, b.unreached, static_cast<double>(b.nearest),
+                  static_cast<double>(b.nearest_from.x), static_cast<double>(b.nearest_from.y),
+                  static_cast<double>(b.nearest_from.z), static_cast<double>(b.nearest_to.x),
+                  static_cast<double>(b.nearest_to.y), static_cast<double>(b.nearest_to.z), b.tried,
+                  b.proofs, b.links.size());
+    w.log->push_back(line);
+  }
+  if (b.links.empty()) return 0;
+  nav_append_links(g, b.links);
+  w.rev_first.clear();  // the incoming links built again (`reach_back`)
+  w.plan_at = -1;
+  w.broke_out += static_cast<int64_t>(b.links.size());
+  return static_cast<int64_t>(b.links.size());
+}
+
+}  // namespace ge::shooterbots

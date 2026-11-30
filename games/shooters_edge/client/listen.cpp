@@ -1544,10 +1544,14 @@ int listen_advance(Listen& l, double wall_s, const sh::MoveCmd& cmd) {
   const double tic = listen_tic(l);
   l.owed += wall_s;
   int n = 0;
+  // The impulse is sent once, in the first of the frames due: a slow wall frame runs several,
+  // and a toggle (a pack's alternate rockets) sent in each would flip as many times.
+  sh::MoveCmd c = cmd;
   while (l.owed >= tic && n < kMostFrames && l.pending_map.empty() && l.cinematic.empty() &&
          l.server != nullptr) {
     l.owed -= tic;
-    listen_frame(l, cmd);
+    listen_frame(l, c);
+    c.impulse = 0;
     n++;
     if (sv::Q2Server* sq = l.rules != nullptr ? sv::q2_of(*l.rules) : nullptr)
       l.cinematic = std::exchange(sq->cinematic, {});  // the world waits while it plays

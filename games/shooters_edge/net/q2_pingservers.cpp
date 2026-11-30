@@ -57,6 +57,7 @@ void add_pingservers_command(ge::console::Console& con, PingSweep& sweep, double
           ask(to, false);
         }
       });
+  con.set_command_related("pingservers", "connect serverstatus");
 }
 
 void pingservers_step(PingSweep& s, double now_s, int64_t now_us, std::vector<std::string>& said) {
@@ -102,6 +103,7 @@ void add_passive_command(ge::console::Console& con, PassiveListen& p) {
         const gn::Transport& t = p.link != nullptr ? *p.link : p.own;
         c.print("Listening for passive connections at " + gn::to_string(t.local) + ".");
       });
+  con.set_command_related("passive", "connect");
 }
 
 std::string passive_step(PassiveListen& p, bool joined, int64_t now_us,

@@ -189,6 +189,9 @@ class Console {
   // The settings and commands related to a command, names split by spaces: `help <name>` lists
   // them last. False when no command has the name.
   bool set_command_related(std::string_view name, std::string_view related);
+  // The same for whatever has the name, a setting (`Cvar::related`) or a command, for the names a
+  // table or a loop registers. False when nothing has the name.
+  bool set_related(std::string_view name, std::string_view related);
   // COMMAND GATES (above): `name` refused while the gate holds; a second gate replaces the first.
   void gate_command(std::string_view name, CommandGate gate);
   // Every gate `owner` set taken away; returns how many.

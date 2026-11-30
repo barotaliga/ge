@@ -1871,6 +1871,13 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     // which on hipend sent him at its boss from a spot in the first second): the monsters off the
     // graph are shot from spots.
     if (far < 0 && w.idle_since >= 0 && t - w.idle_since > kWayIdle_s) w.spots_on = true;
+    // Nothing to reach for as long with the map not done: boxed in by the graph (its jumps reach
+    // only 224 across), and the runner looks for longer ways out (`way_break_out`).
+    if (far < 0 && w.idle_since >= 0 && t - w.idle_since > kWayBoxedIdle_s &&
+        t - w.boxed_at > kWayBoxed_s) {
+      w.boxed = true;
+      w.boxed_at = t;
+    }
     // (`complete`) Nothing at all to do for kWayIdle_s: what was left for a while is tried again
     // now rather than at its time (e1m1's lift button, pressed once, left while its car stood at
     // the top: the rest of the map lay below it, and he stood up there for a minute and a half).

@@ -246,6 +246,36 @@ TEST(rows_keep_the_common_definition_and_each_games_own) {
   CHECK(row(rows, ManualKind::flag, "-game") != nullptr);
 }
 
+// A row lists the Related line's names: every pass's together, carried through the source text,
+// and a line written without them still reads.
+TEST(a_row_lists_its_related_names_from_every_pass) {
+  ManualSource s;
+  ManualEntry e;
+  e.kind = ManualKind::setting;
+  e.program = "se";
+  e.name = "gamma";
+  e.layer = "engine";
+  e.games = "q1";
+  e.related = "contrast brightness";
+  s.entries.push_back(e);
+  e.games = "q2";
+  e.related = "brightness vid_gamma";
+  s.entries.push_back(e);
+  ManualSource back;
+  std::string error;
+  CHECK_MSG(read_manual(manual_text(s), back, error), error);
+  CHECK(back.entries.size() == 2 && back.entries[0].related == "contrast brightness");
+  const std::vector<ManualRow> rows = manual_rows(back);
+  const ManualRow* gamma = row(rows, ManualKind::setting, "gamma");
+  const std::vector<std::string> want = {"contrast", "brightness", "vid_gamma"};
+  CHECK(gamma != nullptr && gamma->related == want);
+  CHECK(manual_json(back, rows, ManualPage{}).find("\"r\":[\"contrast\"") != std::string::npos);
+  ManualSource old;
+  CHECK_MSG(read_manual("# manual 1\nsetting\tse\t\tgamma\tengine\t\t\t\t\t\t\t\t\t\n", old, error),
+            error);
+  CHECK(old.entries.size() == 1 && old.entries[0].related.empty());
+}
+
 // A word only games' own layers have, alike but for the layer (a server's `changelevel` in
 // QuakeWorld's and in Quake II's), is one row of "a game's own" in both; told otherwise, each
 // game keeps its own words.

@@ -6,6 +6,8 @@
 // ge:test tests/shooters_edge_game_commands_test.cpp
 #include "shooters_edge/net/game_commands.hpp"
 
+#include <utility>
+
 #include "console/console.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -34,6 +36,7 @@ void add_server_commands(ge::console::Console& con, client::Listen& l, Remote& r
                     else if (!send_game_command(l, r, line))
                       c.print("You need to be in a game for that.");
                   });
+  con.set_command_related("cmd", "complete");
   // The server settings page's sheet (qw_remote_sheet.hpp): the window's own match server's read in
   // process, else the server joined's.
   r.sheet.local = [&l, &r](ge::server::SettingsSheet& out) {
@@ -49,6 +52,7 @@ void add_server_commands(ge::console::Console& con, client::Listen& l, Remote& r
                     remote_sheet_command(r, a.size() > 1 ? a[1] : std::string("refresh"),
                                          static_cast<double>(r.now_us) * 1e-6 + r.owed_s);
                   });
+  con.set_command_related("serversheet", "serverinfo");
   // Quake II's `help` alone is the help computer, a word its rules answer: with a Quake II game
   // up it goes there; `help <name>` stays the console's.
   if (const auto it = con.commands().find("help"); it != con.commands().end()) {
@@ -92,6 +96,21 @@ void add_server_commands(ge::console::Console& con, client::Listen& l, Remote& r
         c.insert(a[0] == "weapnext" ? "impulse 10\n" : "impulse 12\n");
     });
   }
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"invdrop", "inven invuse"},
+      {"inven", "putaway invnext invprev invuse"},
+      {"invnext", "invprev invnextw invnextp inven"},
+      {"invnextp", "invprevp invnext"},
+      {"invnextw", "invprevw invnext"},
+      {"invprev", "invnext inven"},
+      {"invprevp", "invnextp"},
+      {"invprevw", "invnextw"},
+      {"invuse", "inven invdrop"},
+      {"putaway", "inven"},
+      {"score", "inven"},
+      {"weapprev", "weapnext"}};
+  for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
 
 }  // namespace shooters_edge::net

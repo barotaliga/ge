@@ -22,7 +22,8 @@ void add_view_from(ge::console::Console& con, ViewFrom& v) {
                     .help = "The world drawn from this place instead of the player's eye.",
                     .kind = ge::console::CvarKind::text,
                     .values = "\"\": the player's eye (the default); X Y Z HEADING PITCH: metres "
-                              "(y up) and degrees, the place a picture is taken from"},
+                              "(y up) and degrees, the place a picture is taken from",
+                    .related = "viewpos"},
                    &v.asked);
   con.add_command("viewfrom",
                   "viewfrom: Prints the place you look from as an r_viewfrom line, with the game "

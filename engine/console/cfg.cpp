@@ -6,6 +6,8 @@
 // ge:test tests/console_cfg_test.cpp
 #include "console/cfg.hpp"
 
+#include <functional>
+
 #include "console/lex.hpp"
 #include "console/words.hpp"
 
@@ -244,8 +246,91 @@ std::string describe(const Console& c, std::string_view name) {
   return "nothing is called '" + n + "'" + (near.empty() ? "" : "; did you mean '" + near + "'?");
 }
 
+std::string related_names(const Console& c, std::string_view name, std::string_view stored,
+                          std::string_view help, std::string_view values, size_t most) {
+  return related_names(c.cvars(), &c, name, stored, help, values, most);
+}
+
+std::string related_names(const Cvars& cvars, const Console* c, std::string_view name,
+                          std::string_view stored, std::string_view help, std::string_view values,
+                          size_t most) {
+  const std::string self = lower(name);
+  const auto known = [&cvars, c](const std::string& n) {
+    return cvars.find(n) != nullptr || (c != nullptr && c->commands().count(n) != 0);
+  };
+  std::vector<std::string> out;
+  const auto add = [&](std::string n) {
+    if (out.size() >= most || n.empty() || n == self) return;
+    for (const std::string& o : out)
+      if (o == n) return;
+    out.push_back(std::move(n));
+  };
+  const auto words = [](std::string_view text, auto&& each) {
+    size_t i = 0;
+    while (i < text.size()) {
+      const auto ok = [&](char ch) {
+        return (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '+';
+      };
+      if (!ok(text[i])) {
+        i++;
+        continue;
+      }
+      size_t end = i;
+      while (end < text.size() && ok(text[end])) end++;
+      std::string_view w = text.substr(i, end - i);
+      while (!w.empty() && w.back() == '_') w.remove_suffix(1);
+      each(w);
+      i = end;
+    }
+  };
+  words(stored, [&](std::string_view w) { add(std::string(w)); });
+  for (const std::string_view text : {help, values})
+    words(text, [&](std::string_view w) {
+      if (w.find('_') == std::string_view::npos && (w.empty() || w.front() != '+')) return;
+      if (const std::string n(w); known(n)) add(n);
+    });
+  for (size_t cut = self.rfind('_'); cut != std::string::npos && cut > 0;
+       cut = self.rfind('_', cut - 1)) {
+    if (const std::string parent = self.substr(0, cut); known(parent)) {
+      add(parent);
+      break;
+    }
+  }
+  const std::string prefix = self + "_";
+  const std::function<bool(const std::string&)> child = [&](const std::string& n) {
+    return n.size() > prefix.size() && n.compare(0, prefix.size(), prefix) == 0 &&
+           n.find('_', prefix.size()) == std::string::npos;
+  };
+  // Its family: the stem (the name without its last "_<word>", or without its trailing digits)
+  // when that stem is itself more than a category's prefix ("hud_ammo" of hud_ammo_x, "adr" of
+  // adr3; never "cl" of cl_bob).
+  const auto stem_of = [](std::string_view n) -> std::string {
+    size_t digits = n.size();
+    while (digits > 0 && n[digits - 1] >= '0' && n[digits - 1] <= '9') digits--;
+    if (digits < n.size() && digits > 0) return std::string(n.substr(0, digits));
+    const size_t cut = n.rfind('_');
+    if (cut == std::string_view::npos || n.substr(0, cut).find('_') == std::string_view::npos)
+      return {};
+    return std::string(n.substr(0, cut));
+  };
+  const std::string stem = stem_of(self);
+  const auto sibling = [&](const std::string& n) { return !stem.empty() && stem_of(n) == stem; };
+  for (const auto& family : {child, std::function<bool(const std::string&)>(sibling)}) {
+    for (const Cvar* v : cvars.sorted())
+      if (family(v->name)) add(v->name);
+    if (c != nullptr)
+      for (const auto& [n, cmd] : c->commands())
+        if (family(n)) add(n);
+  }
+  std::string joined;
+  for (const std::string& n : out) joined.append(joined.empty() ? "" : " ").append(n);
+  return joined;
+}
+
 std::vector<std::string> setting_answer(const Console& c, const Cvar& v, int detail) {
-  std::vector<std::string> out = cvar_answer(v, {}, detail);
+  Cvar shown = v;
+  shown.related = related_names(c, v.name, v.related, v.help, v.values);
+  std::vector<std::string> out = cvar_answer(shown, {}, detail);
   if (detail < kAnswerFull) return out;
   if (!v.implied_by.empty()) {
     const Cvar* m = c.cvars().find(v.implied_by);
@@ -272,7 +357,9 @@ std::vector<std::string> help_answer(const Console& c, std::string_view name) {
   for (const auto& [syn, target] : c.command_synonyms())
     if (syn == n) command = target;
   if (const auto it = c.commands().find(command); it != c.commands().end())
-    return command_answer(it->first, it->second.help, it->second.values, {}, it->second.related);
+    return command_answer(
+        it->first, it->second.help, it->second.values, {},
+        related_names(c, it->first, it->second.related, it->second.help, it->second.values));
   return {describe(c, n)};
 }
 

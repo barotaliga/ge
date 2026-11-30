@@ -66,7 +66,8 @@ void add_q2_screen_cvars(con::Cvars& v, Q2Screen& s) {
        .kind = con::CvarKind::integer,
        .min = 0,
        .max = 10,
-       .values = "0: by the window's size (the default); 1..10: that many times"},
+       .values = "0: by the window's size (the default); 1..10: that many times",
+       .related = "scr_alpha ui_scale"},
       &s.scale);
   v.bind({.name = "scr_alpha",
           .fallback = "1",
@@ -74,7 +75,8 @@ void add_q2_screen_cvars(con::Cvars& v, Q2Screen& s) {
           .help = "How solid everything drawn over the view is, but the crosshair.",
           .min = 0,
           .max = 1,
-          .values = "0..1: 1 solid (the default); 0.5 half see-through"},
+          .values = "0..1: 1 solid (the default); 0.5 half see-through",
+          .related = "scr_scale"},
          &s.alpha);
   v.bind({.name = "scr_lag_draw",
           .fallback = "0",
@@ -95,14 +97,16 @@ void add_q2_screen_cvars(con::Cvars& v, Q2Screen& s) {
           .max = 100,
           .values = "40..100: that share of the screen's width and height, centred (100 the "
                     "default: all of it)",
-          .overlap = con::Overlap::own},
+          .overlap = con::Overlap::own,
+          .related = "sizeup sizedown"},
          &s.viewsize);
   v.bind({.name = "scr_font",
           .fallback = "conchars",
           .help = "The picture of letters the status bar, the scoreboard and the inventory are "
                   "written in.",
           .kind = con::CvarKind::text,
-          .values = "NAME: pics/NAME.pcx, a sheet of 16 by 16 letters (conchars the default)"},
+          .values = "NAME: pics/NAME.pcx, a sheet of 16 by 16 letters (conchars the default)",
+          .related = "gl_fontshadow"},
          &s.font);
   v.bind({.name = "gl_fontshadow",
           .fallback = "0",
@@ -111,7 +115,8 @@ void add_q2_screen_cvars(con::Cvars& v, Q2Screen& s) {
           .kind = con::CvarKind::integer,
           .min = 0,
           .max = 2,
-          .values = "0: none (the default); 1..2: that far"},
+          .values = "0: none (the default); 1..2: that far",
+          .related = "scr_font"},
          &s.font_shadow);
   v.bind({.name = "gl_bilerp_chars",
           .fallback = "0",
@@ -134,7 +139,8 @@ void add_q2_screen_cvars(con::Cvars& v, Q2Screen& s) {
           .help = "Whether the brightness setting brightens the status bar's pictures too.",
           .kind = con::CvarKind::boolean,
           .values = "0: they keep their own brightness (the default); 1: brightened with the "
-                    "world"},
+                    "world",
+          .related = "gamma"},
          &s.gamma_pics);
   v.bind({.name = "scr_demobar",
           .fallback = "1",
@@ -143,7 +149,8 @@ void add_q2_screen_cvars(con::Cvars& v, Q2Screen& s) {
           .kind = con::CvarKind::integer,
           .min = 0,
           .max = 2,
-          .values = "1: the bar with the share played (the default); 2: also the time; 0: none"},
+          .values = "1: the bar with the share played (the default); 2: also the time; 0: none",
+          .related = "demo_bar"},
          &s.demo_bar);
   v.bind({.name = "scr_showturtle",
           .fallback = "1",
@@ -153,7 +160,8 @@ void add_q2_screen_cvars(con::Cvars& v, Q2Screen& s) {
           .min = 0,
           .max = 2,
           .values = "1: the frame's own problems (the default); 2: also the packets held back; "
-                    "0: none"},
+                    "0: none",
+          .related = "showturtle"},
          &s.turtle);
   for (const auto& [name, field, across] :
        {std::tuple{"scr_lag_x", &s.lag_x, true}, std::tuple{"scr_lag_y", &s.lag_y, false}})
@@ -186,16 +194,16 @@ void add_q2_screen_cvars(con::Cvars& v, Q2Screen& s) {
           .max = 10000,
           .values = "1 and up: 200 the default"},
          &s.lag_max);
-  v.bind(
-      {.name = "cl_adjustfov",
-       .fallback = "1",
-       .flags = con::kArchive,
-       .help = "Whether a wide screen keeps the view's height and sees more at the sides.",
-       .kind = con::CvarKind::integer,
-       .min = 0,
-       .max = 1,
-       .values = "1: the same height, more at the sides (the default); 0: the same angle across"},
-      &s.adjust_fov);
+  v.bind({.name = "cl_adjustfov",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Whether a wide screen keeps the view's height and sees more at the sides.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 1,
+          .values = "1: the same height, more at the sides (the default); 0: the same angle across",
+          .related = "fov"},
+         &s.adjust_fov);
   v.bind(
       {.name = "uf",
        .fallback = "",
@@ -203,14 +211,16 @@ void add_q2_screen_cvars(con::Cvars& v, Q2Screen& s) {
        .help = "Flags: 4 shows your own field of view in recordings, 32 always the recorded one.",
        .kind = con::CvarKind::text,
        .values = "\"\": your own unless the recording zooms (the default); 4: always your "
-                 "own; 32: always the recorded one"},
+                 "own; 32: always the recorded one",
+       .related = "fov"},
       &s.uf);
   v.bind({.name = "cl_kickangles",
           .fallback = "1",
           .flags = con::kArchive | con::kCheat,
           .help = "Whether the view is kicked when you fire or are hit.",
           .kind = con::CvarKind::boolean,
-          .values = "1: kicked (the default); 0: steady, only while the server allows cheats"},
+          .values = "1: kicked (the default); 0: steady, only while the server allows cheats",
+          .related = "v_kickpitch"},
          &s.kick_angles);
 }
 

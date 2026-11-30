@@ -112,25 +112,31 @@ void send_snapshot(ReplicateServer& s, int client, uint8_t* buffer, size_t budge
   const Schema& schema = s.schema;
   const int nf = schema.fields;
   const Snap* base = c.has_ack ? find_sent(c, c.acked) : nullptr;
+  if (base && s.tick - base->tick > kMaxBack) base = nullptr;  // too old to name: whole
   Snap& out = c.sent[s.tick % c.sent.size()];
   out.tick = s.tick;
   out.valid = true;
   out.rows.clear();
 
-  Writer head = make_writer(buffer, kSnapshotHeader);
+  const int slack = replicate_slack(c);
+  const uint8_t flags = static_cast<uint8_t>((c.entity != kNoEntity || c.applied ? kHasOwn : 0) |
+                                             (slack != 0 ? kHasSlack : 0));
+  Writer head = make_writer(buffer, kSnapshotHeaderMax);
   write_u8(head, kSnapshot);
   write_u32(head, s.tick);
-  write_u32(head, base ? base->tick : 0);
-  write_u32(head, c.applied);
-  write_u16(head, c.entity);
-  write_u8(head, static_cast<uint8_t>(static_cast<int8_t>(replicate_slack(c))));
-  uint8_t* body = buffer + kSnapshotHeader;
-  std::memset(body, 0, budget - kSnapshotHeader);  // the bits' last byte, and the count's pad
-  // The entry count goes first as a varint of at most 3 bytes; the bits follow it.
-  constexpr size_t kCountBytes = 3;
-  BitWriter w{body + kCountBytes, budget - kSnapshotHeader - kCountBytes};
-  uint32_t entries = 0;
-  const auto room = [&](size_t bits) { return w.bits + bits <= w.capacity * 8; };
+  write_u8(head, static_cast<uint8_t>(base ? s.tick - base->tick : 0));
+  write_u8(head, flags);
+  if (flags & kHasOwn) {
+    write_u16(head, c.entity);
+    write_u32(head, c.applied);
+  }
+  if (flags & kHasSlack) write_u8(head, static_cast<uint8_t>(static_cast<int8_t>(slack)));
+  const size_t head_size = head.size;
+  uint8_t* body = buffer + head_size;
+  std::memset(body, 0, budget - head_size);  // the bits' last byte
+  // The entries' end (2 bits) is kept room for by every entry's check.
+  BitWriter w{body, budget - head_size};
+  const auto room = [&](size_t bits) { return w.bits + bits + 2 <= w.capacity * 8; };
 
   // Gone first: rows of the baseline whose entity is dead or out of sight now.
   if (base) {
@@ -141,9 +147,8 @@ void send_snapshot(ReplicateServer& s, int client, uint8_t* buffer, size_t budge
         out.rows.push_back(r);  // still the client's until a later snapshot says otherwise
         continue;
       }
-      put_bits(w, r.id, 16);
       put_bits(w, kGone, 2);
-      entries++;
+      put_bits(w, r.id, 16);
     }
   }
   // Then the visible ones, the stalest first: a row's priority is how many ticks the client's copy
@@ -187,8 +192,8 @@ void send_snapshot(ReplicateServer& s, int client, uint8_t* buffer, size_t budge
         s.stats.starved++;
         continue;
       }
-      put_bits(w, now.id, 16);
       put_bits(w, kUpdate, 2);
+      put_bits(w, now.id, 16);
       put_bits(w, mask, nf);
       for (int f = 0; f < nf; f++) {
         if (mask & (1u << f)) put_bits(w, now.q[f], schema.spec[f].bits);
@@ -198,19 +203,16 @@ void send_snapshot(ReplicateServer& s, int client, uint8_t* buffer, size_t budge
         s.stats.starved++;
         continue;
       }
-      put_bits(w, now.id, 16);
       put_bits(w, kNew, 2);
+      put_bits(w, now.id, 16);
       for (int f = 0; f < nf; f++) put_bits(w, now.q[f], schema.spec[f].bits);
     }
-    entries++;
     out.rows.push_back(now);
   }
+  put_bits(w, kEnd, 2);
   std::sort(out.rows.begin(), out.rows.end(),
             [](const Row& a, const Row& b) { return a.id < b.id; });
-  // The count, padded to its 3 bytes (a varint read stops at its last byte; the rest is skipped).
-  Writer cw = make_writer(body, kCountBytes);
-  write_varint(cw, entries);
-  size_t size = kSnapshotHeader + kCountBytes + bytes_of(w);
+  size_t size = head_size + bytes_of(w);
   if (s.config.predict_radius > 0 && s.schema.interact)
     size = write_trailer(s, client, buffer, size);
   node_send(*s.node, client, s.config.snapshot_channel, buffer, size);

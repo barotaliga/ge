@@ -116,6 +116,7 @@ void register_bind_commands(Console& con) {
         c.binds().set(mode, key, text);
       },
       kNoExpand);
+  con.set_command_related("bindif", "bind cond");
   con.add_command(
       "bind",
       "bind [-<mode>] <key> [<command>]: Makes a key run a command when you press it; with no "
@@ -142,8 +143,10 @@ void register_bind_commands(Console& con) {
                     if (i == 0 || !read_key(c, a, i, key)) return;
                     c.binds().remove(mode, key);
                   });
+  con.set_command_related("unbind", "bind unbindall");
   con.add_command("unbindall", "unbindall: Makes every key in every mode run nothing.",
                   [](Console& c, const Args&) { c.binds().clear(); });
+  con.set_command_related("unbindall", "unbind bind");
   con.add_command("bindlist",
                   "bindlist [-<mode>]: Lists every bound key and what it runs, in one mode or all.",
                   [](Console& c, const Args& a) {
@@ -157,6 +160,7 @@ void register_bind_commands(Console& con) {
                     }
                     c.print(std::to_string(n) + " binds (" + std::string(mode_name(mode)) + ")");
                   });
+  con.set_command_related("bindlist", "bind unbind");
   con.set_command_related("bind", "unbind unbindall bindlist");
 }
 

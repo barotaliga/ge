@@ -34,7 +34,11 @@
 
 namespace shooters_edge::net {
 
-inline constexpr uint32_t kNativeVersion = 1;
+inline constexpr uint32_t kNativeVersion = 2;  // 2: entities on the node's snapshots
+
+// The node's channels beyond the tunnel's (net/tunnel.hpp § THE GAME'S OWN CHANNELS): the
+// entities' snapshots down and the acks up (replication, net/replicate.hpp).
+inline constexpr int kNativeSnapshotChannel = 1, kNativeInputChannel = 2;
 
 // What `sv_protocol native` tells a client that came the classic way.
 inline constexpr const char* kNativeRefusal =
@@ -66,6 +70,9 @@ inline ge::net::TunnelConfig native_config(uint64_t seed) {
   ge::net::TunnelConfig c;
   c.protocol = ge::net::protocol_id("shooters_edge-native", kNativeVersion);
   c.seed = seed;
+  c.channels = 2;
+  c.delivery[kNativeSnapshotChannel - 1] = ge::net::Delivery::unreliable;
+  c.delivery[kNativeInputChannel - 1] = ge::net::Delivery::unreliable;
   return c;
 }
 
@@ -125,5 +132,12 @@ struct NativeJoin {
   ge::net::ConnectToken token;
   double since = 0;  // when the offer came
 };
+
+// The protocol a game's servers are listed under at the rendezvous (`ServerGame::listing`) and its
+// browser asks for (`ServerQuery::listing`): one per game ("qw", "q2"), so JOIN A GAME in
+// QuakeWorld lists QuakeWorld's matches alone though both games' links are one protocol.
+inline uint32_t listing_protocol(const char* game) {
+  return ge::net::protocol_id(std::string("shooters_edge-native-") + game, kNativeVersion);
+}
 
 }  // namespace shooters_edge::net

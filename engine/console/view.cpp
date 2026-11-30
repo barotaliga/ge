@@ -81,7 +81,8 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
           .help = "How much of the screen the console covers when it is down.",
           .min = 0.1,
           .max = 1,
-          .values = "0.1..1: that share of the screen (0.5 the default)"},
+          .values = "0.1..1: that share of the screen (0.5 the default)",
+          .related = "con_speed toggleconsole"},
          &height_);
   v.bind({.name = "con_speed",
           .fallback = "3",
@@ -89,7 +90,8 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
           .help = "How fast the console slides down and up, in screens a second.",
           .min = 0,
           .max = 100,
-          .values = "0: at once; 0..100: that many screens a second (3 the default)"},
+          .values = "0: at once; 0..100: that many screens a second (3 the default)",
+          .related = "con_height toggleconsole"},
          &speed_);
   v.bind({.name = "con_lines",
           .fallback = "1024",
@@ -98,7 +100,8 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
           .kind = CvarKind::integer,
           .min = 64,
           .max = 65536,
-          .values = "64..65536: that many lines (1024 the default)"},
+          .values = "64..65536: that many lines (1024 the default)",
+          .related = "con_history condump"},
          &keep_);
   v.bind({.name = "con_notify",
           .fallback = "1",
@@ -114,7 +117,8 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
           .help = "Whether opening or closing the console clears the lines shown at the top of the "
                   "screen.",
           .kind = CvarKind::boolean,
-          .values = "0: they stay; 1: they go (the default)"},
+          .values = "0: they stay; 1: they go (the default)",
+          .related = "con_notify clearnotify"},
          &clear_notify_);
   v.bind({.name = "con_notify_lines",
           .fallback = "4",
@@ -142,7 +146,8 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
           .max = 3,
           .values = "0: a command (the default); 1: said to everyone (a multiplayer game sets it); "
                     "2: a command when its first word is a command, alias or setting, else said; "
-                    "3: said to the team"},
+                    "3: said to the team",
+          .related = "say say_team"},
          &chat_default_);
   v.bind({.name = "con_suggest",
           .fallback = "8",
@@ -151,14 +156,16 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
           .kind = CvarKind::integer,
           .min = 0,
           .max = 32,
-          .values = "0: none; 1..32: up to that many (8 the default)"},
+          .values = "0: none; 1..32: up to that many (8 the default)",
+          .related = "con_completion_mode"},
          &suggest_);
   v.bind({.name = "con_bgtop",
           .fallback = "10141c",
           .flags = kArchive,
           .help = "The colour of the console's panel at its top, as rrggbb.",
           .kind = CvarKind::text,
-          .values = "TEXT: that colour (10141c the default)"},
+          .values = "TEXT: that colour (10141c the default)",
+          .related = "con_bgbottom con_bgalpha con_bgimage"},
          &bg_top_);
   v.bind(
       {.name = "con_bgbottom",
@@ -174,14 +181,16 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
           .help = "How much of the game the console's panel hides.",
           .min = 0,
           .max = 1,
-          .values = "0..1: from none at 0 to all at 1 (0.85 the default)"},
+          .values = "0..1: from none at 0 to all at 1 (0.85 the default)",
+          .related = "con_bgtop con_bgbottom con_bgimage"},
          &bg_alpha_);
   v.bind({.name = "con_bgimage",
           .fallback = "",
           .flags = kArchive,
           .help = "A picture drawn over the console's gradient, a path in the game's files.",
           .kind = CvarKind::text,
-          .values = "\"\": none (the default); TEXT: that picture"},
+          .values = "\"\": none (the default); TEXT: that picture",
+          .related = "con_bgtop con_bgbottom con_bgalpha"},
          &bg_image_);
   v.bind({.name = "con_font",
           .fallback = "mono",
@@ -189,7 +198,8 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
           .help = "The charset the console writes in.",
           .kind = CvarKind::text,
           .values = "\"\": the menus' font; terminal, matrix, segment, mono, typewriter, square, "
-                    "stencil, gothic, rounded, marker: that charset (mono the default)"},
+                    "stencil, gothic, rounded, marker: that charset (mono the default)",
+          .related = "con_scale"},
          &font_);
   v.bind({.name = "con_scale",
           .fallback = "0",
@@ -197,14 +207,16 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
           .help = "How large the console's text is.",
           .min = 0,
           .max = 4,
-          .values = "0: its own size (the default); 0..4: that many times it"},
+          .values = "0: its own size (the default); 0..4: that many times it",
+          .related = "con_font"},
          &scale_);
   v.bind({.name = "con_clock",
           .fallback = "0",
           .flags = kArchive,
           .help = "Whether the console shows the time of day in its corner.",
           .kind = CvarKind::boolean,
-          .values = "0: no clock (the default); 1: the local hours and minutes"},
+          .values = "0: no clock (the default); 1: the local hours and minutes",
+          .related = "con_timeformat"},
          &clock_on_);
   v.bind({.name = "con_history",
           .fallback = "128",
@@ -214,7 +226,8 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
           .min = 0,
           .max = 4096,
           .values = "0: only the last line, none kept across runs; 1..4096: that many, the oldest "
-                    "dropped first, kept across runs (128 the default)"},
+                    "dropped first, kept across runs (128 the default)",
+          .related = "con_lines"},
          &history_max_);
   v.bind({.name = "con_scroll",
           .fallback = "0",
@@ -224,7 +237,8 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
           .min = 0,
           .max = 3,
           .values = "0: only Page Down or a line typed and run (the default); 1: a new line; 2: a "
-                    "key typed; 3: both"},
+                    "key typed; 3: both",
+          .related = "con_lines"},
          &scroll_back_);
   if (v.find("name") == nullptr) {
     v.add({.name = "name",
@@ -232,7 +246,8 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
            .flags = kArchive | kUserInfo,
            .help = "The name others see.",
            .kind = CvarKind::text,
-           .values = "TEXT: that name (player the default)"});
+           .values = "TEXT: that name (player the default)",
+           .related = "team setinfo"});
   }
 
   // The key under the tilde opens and closes it, in the game and in the console itself, and so
@@ -246,9 +261,12 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
   c.set_typist([this](std::string_view line) { type_line(line); });
   c.add_command("toggleconsole", "toggleconsole: Opens or closes the console.",
                 [this](Console&, const Args&) { toggle(); });
+  c.set_command_related("toggleconsole", "con_height");
   c.add_command("clear", "clear: Empties the console.", [this](Console&, const Args&) { clear(); });
+  c.set_command_related("clear", "condump");
   c.add_command("clearnotify", "clearnotify: Takes the messages at the top of the screen away.",
                 [this](Console&, const Args&) { clear_notify(); });
+  c.set_command_related("clearnotify", "con_notify con_notify_time");
   c.add_command(
       "remotemode",
       "remotemode [address [password]]: Sends what you type to a server's console (rcon); typed "
@@ -275,6 +293,7 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
         remote_ = true;
         con.print("Remote mode on: what you type goes to the server. Type remotemode to stop.");
       });
+  c.set_command_related("remotemode", "rcon");
   c.add_command("condump", "condump [name]: Writes the console's lines to a text file.",
                 [this](Console& con, const Args& a) {
                   const std::string name = a.size() > 1 ? a[1] : "condump";
@@ -284,6 +303,7 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
                   else
                     con.print(why);
                 });
+  c.set_command_related("condump", "clear con_lines");
 }
 
 void ConsoleView::type_line(std::string_view line) {

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <utility>
 
 #include "core/math.hpp"
 #include "core/num_text.hpp"
@@ -92,6 +93,13 @@ void add_weather_cvars(con::Cvars& cvars, WeatherCvars& out) {
                 .values = s.values},
                s.field);
   }
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {{"r_snowcover", "r_weather"},
+                                                              {"r_splashes", "r_weather r_wet"},
+                                                              {"r_wet", "r_weather r_splashes"},
+                                                              {"r_lightning", "r_weather r_wet"}};
+  for (const auto& [word, related] : kRelated)
+    if (auto* cvar = cvars.find(word)) cvar->related = related;
 }
 
 namespace {

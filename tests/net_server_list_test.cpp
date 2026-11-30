@@ -231,6 +231,43 @@ TEST(server_list_view_filters_and_sorts) {
   CHECK(!w.list.entries[static_cast<size_t>(rows.back())].answered);  // the silent one last
 }
 
+TEST(server_list_takes_the_rendezvous_s_games_and_shows_them_before_they_answer) {
+  ServerList l;
+  Directory d;
+  DirectoryEntry listed;
+  listed.from = kFoundListed;
+  listed.internet = sim_address(7, 27500);
+  listed.advert.session = 77;
+  listed.advert.seated = 2;
+  listed.advert.max_players = 16;
+  listed.advert.flags = kAdvertLocked;
+  advert_name(listed.advert, "far arena");
+  listed.ping_ms = 40;
+  DirectoryEntry lan_only;  // the browser's own LAN is the list's to find
+  lan_only.from = kFoundLan;
+  lan_only.lan = sim_address(8, 27500);
+  d.entries = {listed, lan_only};
+  CHECK(server_list_take_listed(l, d, 0) == 1);
+  CHECK(server_list_take_listed(l, d, 0) == 0);  // once
+  CHECK(l.entries.size() == 1);
+  const ServerEntry& e = l.entries[0];
+  CHECK(e.from == kServerFromRendezvous && e.session == 77 && !e.answered);
+  CHECK(e.info.name == "far arena" && e.info.players == 2 && e.info.max_players == 16);
+  CHECK(e.info.locked && e.ping_ms == 40);
+  std::vector<int> rows;
+  server_list_view(l, ServerFilter{}, ServerSort::ping, rows);  // silent, and still shown
+  CHECK(rows.size() == 1);
+  ServerFilter others;
+  others.from = kServerFromLan | kServerFromMaster;
+  server_list_view(l, others, ServerSort::ping, rows);
+  CHECK(rows.empty());
+  l.entries[0].answered = true;  // its own answer came: the advert no longer speaks for it
+  l.entries[0].info.name = "far arena (ctf)";
+  d.entries[0].advert.seated = 5;
+  server_list_take_listed(l, d, 0);
+  CHECK(l.entries[0].info.name == "far arena (ctf)" && l.entries[0].info.players == 2);
+}
+
 TEST(server_list_asks_a_lossy_server_again) {
   World w;
   ServerListConfig cfg;

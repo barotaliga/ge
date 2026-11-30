@@ -72,7 +72,8 @@ void add_pacing_cvars(console::Console& con, Pacing& p) {
        .max = loop::kMaxLatency,
        .values =
            "1: the least lag while CPU and GPU together fit a refresh; 2: no missed refresh until "
-           "either alone passes one (the default); 3: the swap chain's third image too"},
+           "either alone passes one (the default); 3: the swap chain's third image too",
+       .related = "vid_steady"},
       &p.settings.latency);
   con.cvars().bind(
       {.name = "vid_steady",
@@ -81,7 +82,8 @@ void add_pacing_cvars(console::Console& con, Pacing& p) {
        .help = "Whether the game moves in whole refreshes at vsync, so motion is even whenever a "
                "frame starts.",
        .kind = CvarKind::boolean,
-       .values = "0: by the measured time between frames; 1: in whole refreshes (the default)"},
+       .values = "0: by the measured time between frames; 1: in whole refreshes (the default)",
+       .related = "vid_framelatency"},
       &p.settings.steady);
   con.cvars().bind({.name = "vid_vsync_lagfix",
                     .fallback = "0",
@@ -111,7 +113,8 @@ void add_pacing_cvars(console::Console& con, Pacing& p) {
                     .min = 0,
                     .max = 2,
                     .values = "0: off (the default); 1: the frame rate; 2: with the last frames' "
-                              "times as a graph, the refresh's interval a line"},
+                              "times as a graph, the refresh's interval a line",
+                    .related = "scr_showspeed scr_clock"},
                    &p.show);
   // $r_fps: the frames drawn in the last second (the last frames' mean rate while under one).
   con.add_macro(
@@ -134,6 +137,7 @@ void add_pacing_cvars(console::Console& con, Pacing& p) {
                     }
                     c.print(pacing_text(p));
                   });
+  con.set_command_related("framestats", "profile gpustats");
   con.add_command("profile",
                   "profile [count|stop]: Times the next frames part by part, 600 unless you give a "
                   "count. It reports each part's typical and worst cost and what made the slowest "
@@ -154,6 +158,7 @@ void add_pacing_cvars(console::Console& con, Pacing& p) {
                     c.print("profile: timing the next " + std::to_string(n) +
                             " frames; the report follows here");
                   });
+  con.set_command_related("profile", "framestats gpustats");
 }
 
 void profile_tick(console::Console& con, Pacing& p) {

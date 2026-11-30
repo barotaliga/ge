@@ -79,6 +79,7 @@ void register_undo_commands(Console& con) {
                     replay(c, step, true);
                     c.redo_.push_back(std::move(step));
                   });
+  con.set_command_related("undo", "redo");
   con.add_command("redo", "redo: Changes back the settings the last undo put back, printing each.",
                   [](Console& c, const Args&) {
                     if (c.redo_.empty()) {
@@ -90,6 +91,7 @@ void register_undo_commands(Console& con) {
                     replay(c, step, false);
                     c.undo_.push_back(std::move(step));
                   });
+  con.set_command_related("redo", "undo");
 }
 
 }  // namespace ge::console

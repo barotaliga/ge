@@ -681,6 +681,7 @@ void add_record_commands(ge::console::Console& console, ListenRecorder& r, const
         else
           c.print("Recording to " + file.string() + ".");
       });
+  console.set_command_related("record", "stop easyrecord playdemo");
   console.add_command("stop", "stop: Stops the recording and closes its file.",
                       [&r, joined](Con& c, const CArgs&) {
                         if (joined != nullptr && joined->path && !joined->path().empty()) {
@@ -693,6 +694,7 @@ void add_record_commands(ge::console::Console& console, ListenRecorder& r, const
                         const std::string line = record_close(r);
                         c.print(line.empty() ? "Not recording a demo." : line);
                       });
+  console.set_command_related("stop", "record");
   console.add_command(
       "easyrecord",
       "easyrecord [name]: Records the server you are on, the file named by the match or by the "
@@ -726,6 +728,7 @@ void add_record_commands(ge::console::Console& console, ListenRecorder& r, const
         else
           c.print("Recording to " + stem + "." + ext + ".");
       });
+  console.set_command_related("easyrecord", "record stop");
 }
 
 }  // namespace shooters_edge::client

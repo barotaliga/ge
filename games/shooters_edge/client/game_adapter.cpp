@@ -36,6 +36,7 @@ void add_adapter_commands(ge::console::Console& con, const GameAdapter& adapter,
                       c.print(line);
                     }
                   });
+  con.set_command_related("mods", "mod");
   con.add_command("maps", "maps: Lists the maps in the game's files, with their titles.",
                   [&adapter, &files](Con& c, const Args&) {
                     for (const std::string& name : adapter.list_maps(adapter, files)) {
@@ -48,6 +49,7 @@ void add_adapter_commands(ge::console::Console& con, const GameAdapter& adapter,
                       c.print(line);
                     }
                   });
+  con.set_command_related("maps", "mapgroup");
   ge::vfs::add_search_commands(con, files.vfs);  // path, dir, fdir, whereis
   // $com_maplist: every map the files hold, by name, a space between.
   con.add_macro(
@@ -65,6 +67,7 @@ void add_adapter_commands(ge::console::Console& con, const GameAdapter& adapter,
                     if (demos.empty()) c.print("demos: none in the game's files");
                     for (const std::string& d : demos) c.print(d);
                   });
+  con.set_command_related("demos", "playdemo timedemo");
   // A demo's name completes after the words that play one: relative to the game's own folder of
   // recordings where it has one (Quake II's `demos/`), as `find_demo` takes it.
   const Con::ArgValues demo_names = [&adapter, &files] {

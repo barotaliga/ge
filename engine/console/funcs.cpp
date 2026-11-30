@@ -484,6 +484,7 @@ void register_func_commands(Console& con) {
         if (!c.define_func(name, std::move(f), why)) c.error(why, "pick another name");
       },
       kNoExpand);
+  con.set_command_related("func", "return unfunc funcs");
   con.add_command(
       "cond", "cond <name> <expression>: Names a test, true or false, for if and bindif to use.",
       [](Console& c, const Args& a) {
@@ -499,18 +500,21 @@ void register_func_commands(Console& con) {
         if (!c.define_func(a[1], std::move(f), why)) c.error(why, "pick another name");
       },
       kNoExpand);
+  con.set_command_related("cond", "bindif if");
   con.add_command("unfunc", "unfunc <name>: Takes a function or a condition away.",
                   [](Console& c, const Args& a) {
                     if (!c.remove_func(a[1]))
                       c.error("there is no function '" + lower(a[1]) + "'",
                               "type funcs to list them");
                   });
+  con.set_command_related("unfunc", "func");
   con.add_command(
       "funcs", "funcs: Lists every function and condition.", [](Console& c, const Args&) {
         for (const auto& [n, f] : c.funcs())
           c.print((f.cond ? "cond " : "func ") + signature(n, f) + (f.cond ? " : " + f.body : ""));
         c.print(std::to_string(c.funcs().size()) + " functions");
       });
+  con.set_command_related("funcs", "func unfunc");
   con.add_command("return", "return [<expression>]: Ends a function, answering the value.",
                   [](Console& c, const Args& a) {
                     std::string value;
@@ -528,6 +532,7 @@ void register_func_commands(Console& con) {
                       c.error("return is only for a function's body",
                               "write it inside func name() { }");
                   });
+  con.set_command_related("return", "func");
   con.add_command(
       "var",
       "var <name> <value> | var <name> = <expression>: Keeps a value for a script, as written or "
@@ -560,10 +565,12 @@ void register_func_commands(Console& con) {
         std::string why;
         if (!c.set_var(a[1], value, why)) c.error(why, "pick another name");
       });
+  con.set_command_related("var", "unvar vars eval");
   con.add_command("unvar", "unvar <name>: Forgets a variable.", [](Console& c, const Args& a) {
     if (!c.remove_var(a[1]))
       c.error("there is no variable '" + lower(a[1]) + "'", "type vars to list them");
   });
+  con.set_command_related("unvar", "var vars");
   con.add_command(
       "vars", "vars: Lists every variable, the running function's first.",
       [](Console& c, const Args&) {
@@ -579,6 +586,7 @@ void register_func_commands(Console& con) {
         }
         c.print(std::to_string(n) + " variables");
       });
+  con.set_command_related("vars", "var");
 }
 
 }  // namespace ge::console

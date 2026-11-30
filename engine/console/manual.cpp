@@ -19,7 +19,7 @@ namespace ge::console {
 
 namespace {
 
-constexpr int kFields = 14;
+constexpr int kFields = 14;  // and `related` after them, when there is one
 
 // A field kept on its line: a tab or a line break read as a space.
 std::string flat(std::string_view s) {
@@ -132,6 +132,7 @@ std::vector<ManualEntry> describe_settings(const Cvars& cvars, std::string_view 
     e.flags = flags_text(v->flags);
     e.help = v->help;
     e.values = v->values;
+    e.related = related_names(cvars, nullptr, v->name, v->related, v->help, v->values);
     // A game's layer over an earlier one's name: how they meet, and the layer the name is from.
     if (!v->earlier.empty() && v->earlier.front().was)
       e.overlap =
@@ -156,6 +157,8 @@ std::vector<ManualEntry> describe(const Console& console, std::string_view progr
   for (ManualEntry& e : describe_settings(cvars)) {
     e.program = std::string(program);
     e.games = std::string(games);
+    if (const Cvar* v = cvars.find(e.name))  // the console's commands are in its family too
+      e.related = related_names(console, v->name, v->related, v->help, v->values);
     out.push_back(std::move(e));
   }
   for (const Synonym& s : cvars.synonyms()) {
@@ -169,6 +172,7 @@ std::vector<ManualEntry> describe(const Console& console, std::string_view progr
     ManualEntry& e = entry(ManualKind::command, name, c.layer);
     e.help = c.help;
     e.values = c.values;
+    e.related = related_names(console, name, c.related, c.help, c.values);
   }
   for (const auto& [name, target] : console.command_synonyms()) {
     ManualEntry& e = entry(ManualKind::command_synonym, name, "");
@@ -224,6 +228,7 @@ std::string manual_text(const ManualSource& source) {
                               &e.overlap,  &e.help,  &e.values};
     out += kind_word(e.kind);
     for (const std::string* s : f) out += '\t' + flat(*s);
+    if (!e.related.empty()) out += '\t' + flat(e.related);
     out += '\n';
   }
   return out;
@@ -279,13 +284,15 @@ bool read_manual(std::string_view text, ManualSource& out, std::string& error) {
       if (tab == std::string_view::npos) break;
       at = tab + 1;
     }
-    if (static_cast<int>(f.size()) != kFields)
-      return bad("has " + std::to_string(f.size()) + " fields, not " + std::to_string(kFields));
+    if (static_cast<int>(f.size()) != kFields && static_cast<int>(f.size()) != kFields + 1)
+      return bad("has " + std::to_string(f.size()) + " fields, not " + std::to_string(kFields) +
+                 " or " + std::to_string(kFields + 1));
     ManualEntry e;
     if (!kind_named(f[0], e.kind)) return bad("has no kind ('" + std::string(f[0]) + "')");
     std::string* to[] = {&e.program, &e.games, &e.name,   &e.layer,   &e.type, &e.fallback, &e.min,
                          &e.max,     &e.flags, &e.target, &e.overlap, &e.help, &e.values};
     for (int i = 1; i < kFields; ++i) *to[i - 1] = std::string(f[static_cast<size_t>(i)]);
+    if (f.size() > static_cast<size_t>(kFields)) e.related = std::string(f.back());
     if (e.name.empty()) return bad("has no name");
     out.entries.push_back(std::move(e));
   }

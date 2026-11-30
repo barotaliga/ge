@@ -101,7 +101,8 @@ void add_music_commands(console::Console& con, MusicConsole& m) {
                     .kind = console::CvarKind::number,
                     .min = 0,
                     .max = 1,
-                    .values = "0: no music; 0..1: that loudness (1 the default)"},
+                    .values = "0: no music; 0..1: that loudness (1 the default)",
+                    .related = "volume music cd"},
                    &m.volume);
   con.add_command(
       "cd",
@@ -132,11 +133,13 @@ void add_music_commands(console::Console& con, MusicConsole& m) {
           c.print("The cd command takes play, loop, stop, pause, resume, on, off or info.");
         }
       });
+  con.set_command_related("cd", "music bgmvolume");
   con.add_command(
       "music",
       "music info|play <track> [soft]|stop|next|pause [0|1]: Plays, stops, skips or pauses the "
       "music. A track you pick plays once through, then the level's own music comes back.",
       [&m](console::Console& c, const console::Args& a) { music_command(c, m, a); });
+  con.set_command_related("music", "cd bgmvolume");
 }
 
 namespace {

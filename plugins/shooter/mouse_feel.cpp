@@ -21,7 +21,8 @@ void add_mouse_cvars(console::Cvars& v, MouseFeel& f) {
           .min = 0,
           .max = 1,
           .values = "0: not at all (the default); 1: the two frames averaged; between: the last "
-                    "frame weighted half the value"},
+                    "frame weighted half the value",
+          .related = "sensitivity"},
          &f.filter);
   v.bind({.name = "m_accel",
           .fallback = "0",
@@ -63,7 +64,8 @@ void add_mouse_cvars(console::Cvars& v, MouseFeel& f) {
           .kind = console::CvarKind::boolean,
           .values = "1: as sent, the desktop's pointer speed left out (the default); 0: with "
                     "the desktop's pointer speed and acceleration, from the next time the game "
-                    "takes the mouse"},
+                    "takes the mouse",
+          .related = "sensitivity"},
          &f.raw);
 }
 

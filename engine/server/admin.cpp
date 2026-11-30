@@ -101,6 +101,7 @@ void status_attach(void*, Features& f) {
                            if (!text.empty() && text.back() == '\n') text.pop_back();
                            c.print(text);
                          });
+  f.console->set_command_related("status", "kick users");
 }
 
 bool status_command(void*, Features& f, int player, const std::vector<std::string>& w,
@@ -136,6 +137,7 @@ void kick_attach(void* self, Features& f) {
         admin_log(*a, *fs, "kick " + std::to_string(seat) + " " + name);
         c.print(name + " was kicked.");
       });
+  f.console->set_command_related("kick", "status users");
 }
 
 // FEATURE: bans.

@@ -22,6 +22,12 @@
 // left of an older one, as the IP layer would: a lost piece loses the datagram, which the game's
 // own protocol already lives with.
 //
+// THE GAME'S OWN CHANNELS. The tunnel's datagrams ride the node's channel 0; `channels` more
+// (`delivery`, from channel 1) are the game's, for what the engine carries better than the old
+// protocol does (replication's snapshots and inputs, replicate.hpp): the node's events stay in
+// `node->events` after `tunnel_update`, so a reader of those channels runs after it, and a writer
+// before `tunnel_flush`. Both ends name the same channels.
+//
 // A frame's use:
 //   tunnel_update(t, now)    the node's update: messages and foreign datagrams queued for the game
 //   ... the game reads and writes t.inner ...
@@ -59,6 +65,8 @@ struct TunnelConfig {
   NodeGuards guards;
   int64_t timeout_us = 5000000;
   int64_t connect_timeout_us = 3000000;
+  int channels = 0;  // the game's own, from channel 1 (THE GAME'S OWN CHANNELS)
+  Delivery delivery[kMaxChannels - 1] = {};
 };
 
 struct TunnelStats {

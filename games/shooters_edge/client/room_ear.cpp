@@ -122,7 +122,8 @@ void add_under_cvars(ge::console::Console& c, UnderEar& s) {
                   .flags = ge::console::kArchive,
                   .help = "Whether the left and right speakers are swapped.",
                   .kind = ge::console::CvarKind::boolean,
-                  .values = "0: as they are (the default); 1: swapped"},
+                  .values = "0: as they are (the default); 1: swapped",
+                  .related = "s_hrtf"},
                  &s.swap);
   c.cvars().bind({.name = "s_hrtf",
                   .fallback = "0",
@@ -133,7 +134,8 @@ void add_under_cvars(ge::console::Console& c, UnderEar& s) {
                   .min = 0,
                   .max = 2,
                   .values = "0: off (the default); 1: as the sound device chooses (off, as it "
-                            "names no headphones); 2: on"},
+                            "names no headphones); 2: on",
+                  .related = "s_acoustics s_swapstereo"},
                  &s.hrtf);
   // The software mixer's lead in both games (Quake's `_snd_mixahead`, Quake II's `s_mixahead`):
   // kept and saved for configs and Quake II's sound page; nothing reads it, as the device pulls
@@ -145,7 +147,8 @@ void add_under_cvars(ge::console::Console& c, UnderEar& s) {
                          "settings; this sound device keeps its own short lead.",
                  .min = 0,
                  .max = 1,
-                 .values = "0.1: the default; 0..1: that many seconds"});
+                 .values = "0.1: the default; 0..1: that many seconds",
+                 .related = "s_enable"});
 }
 
 void hear_under(RoomEar& ear, ge::audio::Synth& synth, const UnderEar& s, bool under) {
