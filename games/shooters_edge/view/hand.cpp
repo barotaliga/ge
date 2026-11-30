@@ -28,12 +28,14 @@ void add_gun_commands(con::Console& con, ViewSettings& out,
                     out.gun_frame++;
                     c.print("frame " + std::to_string(out.gun_frame));
                   });
+  con.set_command_related("gun_next", "gun_prev gun_model");
   con.add_command("gun_prev",
                   "gun_prev: Shows the held weapon's frame before; at 0, the game's own again.",
                   [&out](con::Console& c, const con::Args&) {
                     out.gun_frame = std::max(0, out.gun_frame - 1);
                     c.print("frame " + std::to_string(out.gun_frame));
                   });
+  con.set_command_related("gun_prev", "gun_next gun_model");
   con.add_command(
       "gun_model",
       "gun_model <name>: Shows that weapon model in your hand; with no name, the game's own again.",
@@ -44,6 +46,7 @@ void add_gun_commands(con::Console& con, ViewSettings& out,
         for (size_t i = 0; i < held.size(); i++)
           if (held[i] == path) out.gun_model = static_cast<int>(i);
       });
+  con.set_command_related("gun_model", "gun_next gun_prev");
 }
 
 void add_view_cvars(con::Cvars& c, ViewSettings& out) {

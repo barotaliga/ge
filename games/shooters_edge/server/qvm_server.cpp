@@ -250,7 +250,8 @@ bool create_qvm_server(QvmServer& s, std::vector<uint8_t> module, const QvmServe
                  .fallback = "0",
                  .flags = con::kServer,
                  .help = "Whether the module's developer prints are shown.",
-                 .values = "0: hidden (the default); 1: shown"});
+                 .values = "0: hidden (the default); 1: shown",
+                 .related = "condump"});
     // The rate cap as the module reads it (it checks each client's `rate` against it): the
     // endpoint's `sv_maxrate` when set, else the most the endpoint accepts.
     s.cvars.add({.name = "sv_maxrate",

@@ -468,6 +468,7 @@ void register_script(Console& con) {
                     }
                     c.print("Result: " + expr_describe(v));
                   });
+  con.set_command_related("eval", "var");
   con.add_command(
       "set_eval", "set_eval <name> <expression>: Sets the setting to an expression's value.",
       [](Console& c, const Args& a) {
@@ -486,13 +487,17 @@ void register_script(Console& con) {
   con.add_command("inc",
                   "inc <name> [<by>]: Adds a number to a setting, 1 unless you give another.",
                   [](Console& c, const Args& a) { step(c, a, 1); });
+  con.set_command_related("inc", "dec cycle");
   con.add_command("dec",
                   "dec <name> [<by>]: Takes a number from a setting, 1 unless you give another.",
                   [](Console& c, const Args& a) { step(c, a, -1); });
+  con.set_command_related("dec", "inc mul div");
   con.add_command("mul", "mul <name> [<by>]: Multiplies a setting by a number.",
                   [](Console& c, const Args& a) { scale(c, a, false); });
+  con.set_command_related("mul", "div inc");
   con.add_command("div", "div <name> [<by>]: Divides a setting by a number.",
                   [](Console& c, const Args& a) { scale(c, a, true); });
+  con.set_command_related("div", "mul inc dec");
   // The value after the cvar's own among a[2..]; the first when its own is none of them.
   const auto cycle = [](Console& c, const Args& a) {
     const std::string now = value_of(c, a[1]);
@@ -536,6 +541,7 @@ void register_script(Console& con) {
                     for (size_t i = 1; i < a.size(); ++i)
                       store(c, a, a[i], truthy(value_of(c, a[i])) ? "0" : "1");
                   });
+  con.set_command_related("flip", "cycle");
   con.add_command(
       "cycle",
       "cycle <name> <v1> <v2> ...: Moves a setting on to the value after its own in the list.",
@@ -546,6 +552,7 @@ void register_script(Console& con) {
         }
         cycle(c, a);
       });
+  con.set_command_related("cycle", "flip inc");
   con.add_command(
       "msg_trigger",
       "msg_trigger <alias> <match> [-l <level>]: Runs the alias when a game line holds the text.",

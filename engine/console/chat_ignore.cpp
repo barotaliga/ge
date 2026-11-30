@@ -328,6 +328,7 @@ void add_chat_ignore(Console& c, ChatIgnore& g) {
                 "filter [#tag ...|clear]: Shows only the team lines that end with these tags; "
                 "clear shows them all again.",
                 [&g](Console& k, const Args& a) { tags_command(k, g, a); });
+  c.set_command_related("filter", "say_team");
   c.add_command("ignore", "ignore <name or number>: Hides a player's chat.",
                 [&g](Console& k, const Args& a) { player_command(k, g, a, true, false); });
   c.add_command("ignore_id", "ignore_id <number>: Hides the chat of the player with that number.",
@@ -339,6 +340,7 @@ void add_chat_ignore(Console& c, ChatIgnore& g) {
                 [&g](Console& k, const Args& a) { player_command(k, g, a, false, true); });
   c.add_command("ignorelist", "ignorelist: Lists the players and teams whose chat is hidden.",
                 [&g](Console& k, const Args&) { list(k, g); });
+  c.set_command_related("ignorelist", "ignorenick ignoretext");
   c.add_command("ignore_team", "ignore_team <team>: Hides a team's chat.",
                 [&g](Console& k, const Args& a) { team_command(k, g, a, true); });
   c.add_command("unignore_team", "unignore_team <team>: Shows a team's chat again.",
@@ -346,15 +348,19 @@ void add_chat_ignore(Console& c, ChatIgnore& g) {
   c.add_command("ignoretext",
                 "ignoretext <words>: Hides chat lines that are those words, * and ? as wildcards.",
                 [&g](Console& k, const Args& a) { filter_command(k, g.texts, a, true, false); });
+  c.set_command_related("ignoretext", "unignoretext ignorelist");
   c.add_command("unignoretext",
                 "unignoretext <words>|all: Shows those chat lines again, or every one hidden.",
                 [&g](Console& k, const Args& a) { filter_command(k, g.texts, a, false, false); });
+  c.set_command_related("unignoretext", "ignoretext");
   c.add_command("ignorenick", "ignorenick <name>: Hides the chat said under that name.",
                 [&g](Console& k, const Args& a) { filter_command(k, g.nicks, a, true, true); });
+  c.set_command_related("ignorenick", "unignorenick ignorelist");
   c.add_command(
       "unignorenick",
       "unignorenick <name>|all: Shows the chat said under that name again, or under every name.",
       [&g](Console& k, const Args& a) { filter_command(k, g.nicks, a, false, true); });
+  c.set_command_related("unignorenick", "ignorenick");
   c.add_command("unignoreall", "unignoreall: Shows every player's chat again.",
                 [&g](Console& k, const Args&) {
                   g.ignored.fill(false);

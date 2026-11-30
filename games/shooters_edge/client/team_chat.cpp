@@ -1056,7 +1056,8 @@ void add_team_chat(con::Console& c, TeamChat& chat) {
          .flags = con::kArchive,
          .help = "Whether the f_ aliases run when their events happen.",
          .kind = con::CvarKind::boolean,
-         .values = "0: never; 1: they run (the default)"});
+         .values = "0: never; 1: they run (the default)",
+         .related = "tp_forcetriggers"});
   v.add({.name = "cl_floodprot",
          .fallback = "0",
          .flags = con::kArchive,
@@ -1155,6 +1156,7 @@ void add_team_chat(con::Console& c, TeamChat& chat) {
                   if (on(con, "cl_parseSay")) text = fill_team_codes(con, chat, text);
                   con.print(fun_characters(text, false));
                 });
+  c.set_command_related("echo", "_echo cl_parsesay");
   // `set_ex` sets a cvar to its value with the codes and fun characters filled in, as `echo`
   // prints it; `set_ex2` leaves the fun characters as written. `set_tp` sets only a teamplay
   // setting (`tp_`), the one `set` a strict ruleset lets a team's script run.
@@ -1184,6 +1186,7 @@ void add_team_chat(con::Console& c, TeamChat& chat) {
                   for (const std::string& n : names) con.print("$" + n);
                   con.print(std::to_string(names.size()) + " in all");
                 });
+  c.set_command_related("macrolist", "draw");
   c.add_command("set_tp", "set_tp <name> <value>: Sets a teamplay setting.",
                 [](con::Console& con, const con::Args& a) {
                   if (a.size() < 3) {
@@ -1211,7 +1214,38 @@ void add_team_chat(con::Console& c, TeamChat& chat) {
       if (con.read_file(file, text)) con.insert("if_exists alias f_cfgload f_cfgload");
       load(con, a);
     });
+    c.set_command_related("cfg_load", "cfg_save exec");
   }
+  // What a player reads next after each of these (the Related line in their help).
+  constexpr std::pair<const char*, const char*> kRelated[] = {
+      {"tp_msgcoming", "tp_msgreport tp_msgwaiting say_team"},
+      {"tp_msgenemypwr", "tp_msgreport tp_msgquaddead"},
+      {"tp_msggetpent", "tp_msggetquad"},
+      {"tp_msggetquad", "tp_msggetpent tp_msgquaddead"},
+      {"tp_msghelp", "tp_msgreport tp_msgcoming"},
+      {"tp_msgitemsoon", "tp_msgtook"},
+      {"tp_msgkillme", "tp_msgreplace"},
+      {"tp_msglost", "tp_msgreport"},
+      {"tp_msgneed", "tp_need_health tp_need_ga"},
+      {"tp_msgnocancel", "tp_msgyesok"},
+      {"tp_msgpoint", "tp_point tp_pointtimeout"},
+      {"tp_msgquaddead", "tp_msggetquad"},
+      {"tp_msgreplace", "tp_msgkillme"},
+      {"tp_msgreport", "tp_msglost tp_msgsafe say_team"},
+      {"tp_msgsafe", "tp_msgreport tp_name_rlg"},
+      {"tp_msgslipped", "tp_msgreport"},
+      {"tp_msgtook", "tp_took tp_tooktimeout"},
+      {"tp_msgtrick", "tp_msgcoming"},
+      {"tp_msgutake", "tp_msgtook"},
+      {"tp_msgwaiting", "tp_msgcoming"},
+      {"tp_msgyesok", "tp_msgnocancel"},
+      {"cl_parsefunchars", "cl_parsesay echo"},
+      {"cl_parsesay", "cl_parsefunchars say say_team"},
+      {"tp_forcetriggers", "tp_triggers"},
+      {"tp_pointtimeout", "tp_msgpoint tp_point"},
+      {"tp_weapon_order", "tp_need_weapon"},
+      {"tp_poweruptextstyle", "tp_name_quad tp_name_pent"}};
+  for (const auto& [word, related] : kRelated) c.set_related(word, related);
 }
 
 void team_frame(con::Console& c, TeamChat& chat, const hud::Status& status, std::string_view map,

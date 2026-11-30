@@ -90,6 +90,7 @@ void add_dedicated_commands(ge::console::Console& con, const DedicatedHost& host
                 ". It keeps running when you quit; friends join this machine on that port.");
         c.insert("connect " + here + "\n");
       });
+  con.set_command_related("hostdedicated", "stopdedicated");
   con.add_command(
       "stopdedicated", "stopdedicated: Stops the server this computer started from the host page.",
       [host](ge::console::Console& c, const ge::console::Args&) {
@@ -105,6 +106,7 @@ void add_dedicated_commands(ge::console::Console& con, const DedicatedHost& host
         }
         c.print("Stopped your server on port " + std::to_string(host.port) + ".");
       });
+  con.set_command_related("stopdedicated", "hostdedicated");
 }
 
 }  // namespace shooters_edge::client

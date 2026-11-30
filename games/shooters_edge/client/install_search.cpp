@@ -197,6 +197,7 @@ void add_games_command(ge::console::Console& console, const std::vector<FoundIns
                         for (size_t i = 0; i < installs.size(); ++i)
                           c.print(install_line(installs[i], static_cast<int>(i) + 1));
                       });
+  console.set_command_related("games", "import");
 }
 
 }  // namespace shooters_edge::client

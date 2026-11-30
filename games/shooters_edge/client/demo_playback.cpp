@@ -190,14 +190,16 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                                   "map, demo or server.",
                           .kind = ge::console::CvarKind::text,
                           .values = "a demo: its name, as playdemo takes it; empty: none (the "
-                                    "default)"},
+                                    "default)",
+                          .related = "playdemo"},
                          &p.startup);
     console.cvars().bind({.name = "cam_thirdperson",
                           .fallback = "0",
                           .flags = ge::console::kArchive,
                           .help = "Whether the player you watch is seen from behind.",
                           .kind = ge::console::CvarKind::boolean,
-                          .values = "0: through his eyes (the default); 1: from behind him"},
+                          .values = "0: through his eyes (the default); 1: from behind him",
+                          .related = "cam_up cam_lockpos cam_zoomspeed"},
                          &p.third_person);
     console.cvars().bind({.name = "cam_dist",
                           .fallback = "100",
@@ -227,7 +229,8 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                           .min = 0,
                           .max = 1000,
                           .values = "0: level with his eye (the default); 0..1000: that many "
-                                    "units up, lower where a ceiling is in the way"},
+                                    "units up, lower where a ceiling is in the way",
+                          .related = "cam_thirdperson"},
                          &p.up);
     p.console = &console;
     console.cvars().bind({.name = "demo_info",
@@ -305,7 +308,8 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                           .help = "A player to watch when a multiview demo starts: part of his "
                                   "name, in lower case.",
                           .kind = ge::console::CvarKind::text,
-                          .values = "a name or part of one; empty: none (the default)"},
+                          .values = "a name or part of one; empty: none (the default)",
+                          .related = "demo_track"},
                          &p.track_name);
     console.cvars().bind({.name = "demo_benchmarkdumps",
                           .fallback = "1",
@@ -313,7 +317,8 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                           .help = "Whether each timedemo's result is added to timedemo.log in "
                                   "the game folder.",
                           .kind = ge::console::CvarKind::boolean,
-                          .values = "1: added (the default); 0: not kept"},
+                          .values = "1: added (the default); 0: not kept",
+                          .related = "timedemo"},
                          &p.bench_dumps);
     p.cvars = &console.cvars();
     console.cvars().bind({.name = "cam_lockpos",
@@ -323,7 +328,8 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                                   "follow the player you watch.",
                           .kind = ge::console::CvarKind::boolean,
                           .values = "0: it moves with him (the default); 1: it stays, turned to "
-                                    "him"},
+                                    "him",
+                          .related = "cam_thirdperson cam_up"},
                          &p.lock_pos);
     console.cvars().bind({.name = "cam_zoomaccel",
                           .fallback = "2000",
@@ -332,7 +338,8 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                                   "forward or back is held, in units a second per second.",
                           .min = 0,
                           .max = 100000,
-                          .values = "2000: the default; 0..100000: that many"},
+                          .values = "2000: the default; 0..100000: that many",
+                          .related = "cam_zoomspeed cam_thirdperson"},
                          &p.zoom_accel);
     console.cvars().bind({.name = "cam_zoomspeed",
                           .fallback = "300",
@@ -340,7 +347,8 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                           .help = "The third-person camera's fastest zoom, in units a second.",
                           .min = 0,
                           .max = 100000,
-                          .values = "300: the default; 0..100000: that many"},
+                          .values = "300: the default; 0..100000: that many",
+                          .related = "cam_zoomaccel cam_thirdperson"},
                          &p.zoom_top);
   }
   ge::console::CvarLayer shooter(console.cvars(), kLayerShooter);
@@ -350,7 +358,8 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                         .help = "Whether a demo you watch holds on its last frame when it ends.",
                         .kind = ge::console::CvarKind::boolean,
                         .values = "0: the demo ends (the default); 1: it holds, paused, on its "
-                                  "last frame until you seek back or leave"},
+                                  "last frame until you seek back or leave",
+                        .related = "playdemo"},
                        &p.hold_end);
   console.cvars().bind({.name = "cam_autotrack",
                         .fallback = "0",
@@ -359,7 +368,8 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                                 "own.",
                         .kind = ge::console::CvarKind::boolean,
                         .values = "0: the player you pick (the default); 1: the hottest by armour, "
-                                  "weapons, powerups, frags and kill streak"},
+                                  "weapons, powerups, frags and kill streak",
+                        .related = "autotrack cam_hightrack"},
                        &p.autotrack);
   console.cvars().bind({.name = "cam_hightrack",
                         .fallback = "0",
@@ -367,7 +377,8 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                         .help = "Whether the view follows the player with the most frags.",
                         .kind = ge::console::CvarKind::boolean,
                         .values = "0: the player you pick (the default); 1: the top fragger, "
-                                  "changing only when someone has more"},
+                                  "changing only when someone has more",
+                        .related = "cam_autotrack"},
                        &p.hightrack);
   console.add_command("autotrack",
                       "autotrack: Makes a multiview demo's view follow whichever player is "
@@ -377,6 +388,7 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                                       ge::console::Source::code);
                         c.print(p.autotrack != 0 ? "Autotrack on." : "Autotrack off.");
                       });
+  console.set_command_related("autotrack", "cam_autotrack demo_track");
   ge::shooter::add_demo_transport(
       console, p,
       {.tracked =
@@ -683,6 +695,7 @@ void add_demo_commands(ge::console::Console& console, std::string& ask, bool& pa
                         else
                           ask = expand_home(a[1]);
                       });
+  console.set_command_related("timedemo", "playdemo");
   console.add_command("playdemo", "playdemo <demo>: Plays a demo at its own pace.",
                       [&ask, &paced](Con& c, const ge::console::Args& a) {
                         if (a.size() < 2) {
@@ -692,6 +705,7 @@ void add_demo_commands(ge::console::Console& console, std::string& ask, bool& pa
                           paced = true;
                         }
                       });
+  console.set_command_related("playdemo", "stopdemo timedemo demos");
 }
 
 }  // namespace shooters_edge::client

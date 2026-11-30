@@ -142,6 +142,7 @@ void add_serverstatus_command(ge::console::Console& con, Remote& r) {
                                                        'a',  't',  'u',  's',  '\n'};
                     gn::transport_send(s.own, to, kAsk, sizeof kAsk, r.now_us);
                   });
+  con.set_command_related("serverstatus", "serverinfo pingservers");
 }
 
 void serverstatus_step(Remote& r, double, std::vector<std::string>& said) {

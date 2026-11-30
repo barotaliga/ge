@@ -120,14 +120,16 @@ void add_user_info_cvars(ge::console::Console& con, UserInfo& info) {
                       .min = 500,
                       .max = 1000000,
                       .values = "500..1000000: that many bytes a second, held to the server's "
-                                "own bounds (2500 the default)"},
+                                "own bounds (2500 the default)",
+                      .related = "cl_c2spps"},
                      &info.rate);
     con.cvars().bind({.name = "password",
                       .fallback = "",
                       .flags = ge::console::kUserInfo,
                       .help = "The password a closed server asks of its players.",
                       .kind = ge::console::CvarKind::text,
-                      .values = "\"\": none (the default); TEXT: sent when you join"},
+                      .values = "\"\": none (the default); TEXT: sent when you join",
+                      .related = "connect"},
                      &info.password);
     con.cvars().bind({.name = "msg",
                       .fallback = "1",
@@ -145,7 +147,8 @@ void add_user_info_cvars(ge::console::Console& con, UserInfo& info) {
                       .help = "Whether you ask a joined QuakeWorld server for no aim help on "
                               "rockets and grenades.",
                       .kind = ge::console::CvarKind::boolean,
-                      .values = "0: the server's aim help (the default); 1: none"},
+                      .values = "0: the server's aim help (the default); 1: none",
+                      .related = "aimhelp"},
                      &info.noaim);
   }
   ge::console::CvarLayer shell(con.cvars(), kLayerShell);  // client/cvar_layers.hpp
@@ -169,6 +172,7 @@ void add_user_info_cvars(ge::console::Console& con, UserInfo& info) {
                     c.cvars().set("bottomcolor", colour(a.size() >= 3 ? a[2] : a[1]),
                                   ge::console::Source::local);
                   });
+  con.set_command_related("color", "topcolor bottomcolor");
   for (const auto& [name, field, what] :
        {std::tuple{"topcolor", &info.top,
                    "Your shirt's colour, which a team game sets to the team's."},
@@ -188,14 +192,16 @@ void add_user_info_cvars(ge::console::Console& con, UserInfo& info) {
                     .flags = ge::console::kArchive | ge::console::kUserInfo,
                     .help = "The skin others see you in: a picture in their skins folder.",
                     .kind = ge::console::CvarKind::text,
-                    .values = "\"\": theirs to choose (the default); TEXT: skins/TEXT.pcx"},
+                    .values = "\"\": theirs to choose (the default); TEXT: skins/TEXT.pcx",
+                    .related = "model"},
                    &info.skin);
   con.cvars().bind({.name = "model",
                     .fallback = "",
                     .flags = ge::console::kArchive | ge::console::kUserInfo,
                     .help = "The figure others see you as: a folder in their players folder.",
                     .kind = ge::console::CvarKind::text,
-                    .values = "\"\": the game's own (the default); TEXT: players/TEXT/"},
+                    .values = "\"\": the game's own (the default); TEXT: players/TEXT/",
+                    .related = "skin"},
                    &info.model);
   con.cvars().bind(
       {.name = "cl_speedjump",

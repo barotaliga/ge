@@ -1542,6 +1542,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
           c.print("Second argument to connect is ignored.");
         join(c, a[1]);
       });
+  con.set_command_related("connect", "reconnect disconnect passive");
   con.add_command(
       "watch",
       "watch <host>:<port> [password]: Watches a broadcast: a server's stream port or a TV relay.",
@@ -1558,6 +1559,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
         else
           c.print(remote_status(r));
       });
+  con.set_command_related("watch", "tv_streamport");
   con.add_command(
       "ranked",
       "ranked <mode> [duo]: Finds a ranked game by your rating, alone or with your duo's name for "
@@ -1576,6 +1578,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
         remote_ranked(r, kGameFolder, a[1], a.size() > 2 ? a[2] : "", said);
         c.print(said);
       });
+  con.set_command_related("ranked", "lobby");
   // `user <name|id>`: one player's user info on the QuakeWorld server joined, as the server last
   // told it, a key a line in a column of 20; the first by user id or exact name.
   con.add_command(
@@ -1606,6 +1609,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
         }
         c.print("No player by that name or id is on the server.");
       });
+  con.set_command_related("user", "users userinfo");
   // `fullinfo <info string>`: every key and value of it made the player's own (a setting's key sets
   // the setting; any other kept for the next join). Nothing is sent now; star keys are refused.
   con.add_command("fullinfo", "fullinfo <\\key\\value...>: Sets your whole user info at once.",
@@ -1645,6 +1649,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                       if (!value.empty()) r.extra_info.emplace_back(key, value);
                     }
                   });
+  con.set_command_related("fullinfo", "setinfo userinfo");
   // `version`: the build's own, printed in the window; never asked of a server.
   con.add_command("version", "version: Prints the game's version.",
                   [](Con& c, const Args&) { c.print(std::string("Version ") + kProgramVersion); });
@@ -1655,6 +1660,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                     else
                       join(c, r.server_name);
                   });
+  con.set_command_related("reconnect", "connect disconnect rerecord");
   con.add_command("disconnect", "disconnect: Leaves the server and goes back to your own game.",
                   [&r](Con& c, const Args&) {
                     if (!r.active) {
@@ -1664,6 +1670,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                     remote_disconnect(r);
                     c.print("disconnected from " + r.server_name);
                   });
+  con.set_command_related("disconnect", "connect reconnect");
   r.trace.print = [&con](const std::string& line) { con.print(line); };
   add_match_record_commands(con, r);  // match_*, match_save; record while joined
   add_remote_predict_cvars(con, r);   // cl_predict and its kin, cl_lerp (qw_remote_predict.hpp)
@@ -1676,7 +1683,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                              "seconds.",
                      .min = 0,
                      .max = 86400,
-                     .values = "0: never; 1..86400: that many seconds (60 the default)"});
+                     .values = "0: never; 1..86400: that many seconds (60 the default)",
+                     .related = "connect"});
     // Downloads from a web address (classic/content/web_downloads.hpp), read at each `connect`;
     // the server list's web lists read `cl_http_timeout` (menu/servers_page.hpp).
     con.cvars().add({.name = "cl_http",
@@ -1756,7 +1764,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                      .min = 0,
                      .max = 65535,
                      .values = "0: one picked from your name (the default); 1..65535: that "
-                               "number"});
+                               "number",
+                     .related = "net_clientport"});
     con.cvars().add({.name = "rcon_password",
                      .flags = ge::console::kArchive,
                      .help = "The password rcon sends the server joined.",
@@ -1767,7 +1776,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                       .flags = ge::console::kArchive,
                       .help = "Whether a server that asks for a picture of your screen gets one.",
                       .kind = ge::console::CvarKind::boolean,
-                      .values = "0: it is told no; 1: yes (the default)"},
+                      .values = "0: it is told no; 1: yes (the default)",
+                      .related = "snap"},
                      &r.allow_snap);
     con.cvars().add({.name = "cl_proxyaddr",
                      .flags = ge::console::kArchive,
@@ -1776,7 +1786,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                      .kind = ge::console::CvarKind::text,
                      .values =
                          "\"\": straight to the server (the default); HOST:PORT[@HOST:PORT...]: "
-                         "through those forwarders"});
+                         "through those forwarders",
+                     .related = "connect sb_findroutes"});
     con.cvars().add({.name = "rcon_address",
                      .flags = ge::console::kArchive,
                      .help = "The server rcon goes to while you are not joined to one.",
@@ -1791,14 +1802,16 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                       .min = 0,
                       .max = 3,
                       .values = "0: none (the default); 1: both ways; 2: those sent; 3: those "
-                                "received"},
+                                "received",
+                      .related = "showdrop"},
                      &r.trace.packets);
     con.cvars().bind({.name = "showdrop",
                       .fallback = "0",
                       .help = "Whether packets from the server you joined that were lost or came "
                               "out of order are shown on the console.",
                       .kind = ge::console::CvarKind::boolean,
-                      .values = "0: not shown (the default); 1: shown"},
+                      .values = "0: not shown (the default); 1: shown",
+                      .related = "showpackets"},
                      &r.trace.drop);
     con.cvars().bind(
         {.name = "cl_predict_solid",
@@ -1814,7 +1827,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                       .help = "The id a server browser on this computer puts on the commands it "
                               "sends the game; one with another id is refused.",
                       .kind = ge::console::CvarKind::text,
-                      .values = "\"\": none, every command taken (the default); TEXT: that id"},
+                      .values = "\"\": none, every command taken (the default); TEXT: that id",
+                      .related = "sb_lan"},
                      &r.localid);
     con.cvars().bind({.name = "cl_physfps",
                       .fallback = "0",
@@ -1847,7 +1861,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                       .min = 0,
                       .max = 1000,
                       .values = "0: one with every move (the default); 10..72: that many (more is "
-                                "72, fewer 10)"},
+                                "72, fewer 10)",
+                      .related = "rate"},
                      &r.c2spps);
     con.cvars().bind({.name = "cl_c2sImpulseBackup",
                       .fallback = "3",
@@ -1866,7 +1881,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                       .help = "Whether the view kicks back when a QuakeWorld server or a recording "
                               "says your weapon fired.",
                       .kind = ge::console::CvarKind::boolean,
-                      .values = "0: no kick (the default); 1: kicks"},
+                      .values = "0: no kick (the default); 1: kicks",
+                      .related = "v_kickpitch"},
                      &r.gunkick);
   }
   con.cvars().bind(
@@ -1891,6 +1907,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                     }
                     remote_command(r, "listskins");
                   });
+  con.set_command_related("serverskins", "skins download");
   con.add_command(
       "netstatus",
       "netstatus: Prints the server you joined, how far the join has got and the traffic.",
@@ -1925,6 +1942,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                 " entities drawn between frames; round trip " +
                 std::to_string(static_cast<int>(r.end.latency * 1000)) + " ms");
       });
+  con.set_command_related("netstatus", "net_stats");
 }
 
 }  // namespace shooters_edge::net

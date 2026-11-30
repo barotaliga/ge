@@ -25,7 +25,8 @@ void add_readout_cvars(gc::Cvars& cvars, ReadoutSettings& s) {
               .min = 0,
               .max = 2,
               .values = "0: off; 1: your speed over the ground; 2: your whole speed, rising and "
-                        "falling too"},
+                        "falling too",
+              .related = "scr_showfps"},
              &s.speed);
   cvars.bind({.name = "scr_clock",
               .fallback = clock,
@@ -34,7 +35,8 @@ void add_readout_cvars(gc::Cvars& cvars, ReadoutSettings& s) {
               .kind = gc::CvarKind::integer,
               .min = 0,
               .max = 2,
-              .values = "0: off; 1: the time of day; 2: the game's time"},
+              .values = "0: off; 1: the time of day; 2: the game's time",
+              .related = "scr_showfps"},
              &s.clock);
   cvars.bind({.name = "scr_netgraph",
               .fallback = std::to_string(s.net),
@@ -44,7 +46,8 @@ void add_readout_cvars(gc::Cvars& cvars, ReadoutSettings& s) {
               .min = 0,
               .max = 1,
               .values = "0: off; 1: each packet's round trip, the lost ones in red, with the "
-                        "ping and the loss"},
+                        "ping and the loss",
+              .related = "scr_showfps netstatus"},
              &s.net);
 }
 
