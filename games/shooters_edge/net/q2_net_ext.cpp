@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <cstdlib>
 
-#include "shooters_edge/net/qw_wire.hpp"
+#include "shooters_edge/net/protocol.hpp"
 
 namespace shooters_edge::net {
 

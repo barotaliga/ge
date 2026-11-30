@@ -80,13 +80,14 @@
 #include "server/skew.hpp"
 #include "server/status.hpp"
 #include "server/web_files.hpp"
+#include "shooters_edge/net/antilag.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/q2_mvd_server.hpp"
+#include "shooters_edge/net/q2_native_ents.hpp"
 #include "shooters_edge/net/q2_net.hpp"
 #include "shooters_edge/net/q2_net_ext.hpp"
-#include "shooters_edge/net/qw_antilag.hpp"
-#include "shooters_edge/net/qw_voice_route.hpp"
+#include "shooters_edge/net/voice_route.hpp"
 #include "shooters_edge/server/q2_native.hpp"
 #include "shooters_edge/server/q2_server.hpp"
 #include "shooters_edge/server/q2_wire.hpp"
@@ -200,7 +201,7 @@ struct Q2NetConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   bool moves_between = true;
   // VOICE (sv_voip, off unless set; sv_voipecho; sv_earshot, as on Quake's server): a
   // client that agreed it (`*ge_ext` bit 128) may talk and hear. Its voice
-  // message (clc 83: Quake's, net/qw_voice_route.hpp) is relayed as svc 121 with
+  // message (clc 83: Quake's, net/voice_route.hpp) is relayed as svc 121 with
   // the talker's slot, on the next host tick, to each other client that agreed the bit, sent
   // `unmuteall`, ignores no talker so named and is reached by the talker's target (`voicetarg`:
   // all, team by the rules' teams, near within `earshot`, one slot); never back to the talker
@@ -212,7 +213,7 @@ struct Q2NetConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   bool voice_echo = false;
   int earshot = 1000;  // sv_earshot: how near `say_near` and the near voice reach, map units
   // LAG COMPENSATION (sv_antilag 1 or 2, off unless set; sv_antilag_exact, as on
-  // Quake's server, net/qw_antilag.hpp): a client's bullets and rail meet each other client's
+  // Quake's server, net/antilag.hpp): a client's bullets and rail meet each other client's
   // player where its screen showed him, box and all (a crouch): his place at the network time the
   // frame its newest move acknowledged was sent, plus 20 ms (or 1/77 s under a 20 ms ping;
   // `antilag_exact`: no lead), less a frame (1 / sv_fps) with `antilag_interp` (sv_antilag_interp:
@@ -310,7 +311,7 @@ struct Q2NetClient {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   bool told_frames = false;        // agreed every rules frame (`*ge_ext` bit 256)
   bool told_hits = false;          // agreed the damage it dealt (`*ge_ext` bit 1024)
   bool told_looks = false;         // agreed Quake's looks by name (`*ge_ext` bit 1)
-  TalkState talk;                  // its voice's target, mutes (qw_voice_route.hpp)
+  TalkState talk;                  // its voice's target, mutes (voice_route.hpp)
   std::vector<uint8_t> voice_out;  // voices relayed to it this tick (svc 121 each), unreliable
   int64_t voice_in = 0, voice_heard = 0;  // its voice messages taken; voices relayed to it
   bool told_back = false;                 // agreed the items coming back (`*ge_ext` bit 512)
@@ -387,6 +388,7 @@ struct Q2NetServer {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   gn::Transport* transport = nullptr;  // the socket, or the native tunnel's inner side
   gn::Transport* socket = nullptr;     // the transport it was started on
   std::unique_ptr<gn::Tunnel> tunnel;  // the native link's node (cfg.native)
+  Q2NativeEntsServer native_ents;      // the entities as snapshots to the clients it carries
   Q2NetClient clients[sh::kMaxClients];
   Q2Mvd mvd;               // the multiview recorder (sv_mvd)
   int64_t mvd_frame = -1;  // the rules frame last recorded

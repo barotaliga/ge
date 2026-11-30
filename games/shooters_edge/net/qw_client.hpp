@@ -61,6 +61,7 @@
 #include "shooter/predict.hpp"
 #include "shooter/usercmd.hpp"
 #include "shooters_edge/client/voice_out.hpp"
+#include "shooters_edge/net/client_stage.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/q2_downloads.hpp"
@@ -72,15 +73,6 @@ namespace shooters_edge::net {
 
 enum class ClientExtMode : uint8_t { lines, pext, none };
 
-enum class ClientStage : uint8_t {
-  challenge,  // asking for a challenge
-  connect,    // asking to connect
-  signon,     // connected: following the signon
-  active,     // begun: playing
-  dropped,    // refused or disconnected
-};
-const char* client_stage_name(ClientStage s);
-
 struct ClientRecorder;
 
 // The script's command at a tick (msec set by the client).
@@ -91,7 +83,7 @@ using ClientTalk = bool (*)(int tick, int seed);
 
 inline constexpr size_t kStuffedKept = 256;
 
-struct ClientConfig {
+struct ClientConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): grouped by subject
   // Keys the player set by `fullinfo` that no setting of the window holds, sent as given.
   std::vector<std::pair<std::string, std::string>> extra_info;
   // The competition ruleset in force (classic/rulesets.hpp), sent as `*rsn` unless "default".
@@ -188,6 +180,11 @@ struct ClientConfig {
   int seed = 1;
   // Join through the server's node when it offers the native bit (cl_native; net/qw_ext.hpp).
   bool native = false;
+  // A server behind a home router joined by its session's id at this rendezvous (net/reach.hpp):
+  // with `native`, the node is opened through the rendezvous at the start, punched straight or
+  // relayed, and the handshake goes through it from the first ask (0: the server is asked as is).
+  uint64_t reach_session = 0;
+  ge::net::Address rendezvous;
   uint16_t qport = 1;
   // How long the server may send nothing once connected before the client gives it up, s: a
   // server that quit or crashed, or a link gone, ends the game with a reason (0: never).
@@ -284,7 +281,7 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   int spawncount = 0;
   int playernum = -1;
   std::string gamedir, level, serverinfo;
-  // The server's settings sheet as our server tells it (svc ge_sheet; net/qw_sheet.hpp), asked
+  // The server's settings sheet as our server tells it (svc ge_sheet; net/sheet.hpp), asked
   // for with `ge_sheet` while the server settings page is up.
   ge::server::SettingsSheet sheet;
   std::vector<std::string> sounds, models;  // [0] ""

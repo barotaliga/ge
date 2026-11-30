@@ -630,7 +630,7 @@ each change blended over a fixed 0.1 s however unevenly the updates bring it. Th
 flash comes out of the gun whole on a shot, never stretched across the picture
 (`viewmodel/held.hpp`'s `pose_frames`). `r_lerpframes` is `r_lerpmodels`'s other name. On a
 QuakeWorld server that sends the weapon's state (our server always does; the demo family's bit
-0x80), the window predicts its own weapon (`net/qw_weapon.hpp`, Quake's rules in
+0x80), the window predicts its own weapon (`net/remote_weapon.hpp`, Quake's rules in
 `classic/weapon_predict.hpp`): the shot is heard, the hand fires and the bar's ammunition counts
 down when the button goes down instead of a round trip later, the weapon switched by a key shows
 at once, and each server frame corrects the prediction. `cl_predict_weapon 0` turns it off,

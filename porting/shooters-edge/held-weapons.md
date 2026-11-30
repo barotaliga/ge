@@ -70,7 +70,7 @@ shareware pack's view models measured by the reader. Ours: `view/hand.cpp` (the 
 ## Weapon prediction (MVD1 bit 7, 0x80)
 
 Read by a clean-room reader from ezQuake (master 2026-11-22), mvdsv (master 2026-11-18), KTX
-(master 2026-11-08) and qwprot (master 2026-11-22). Built in `net/qw_weapon.cpp`,
+(master 2026-11-08) and qwprot (master 2026-11-22). Built in `net/remote_weapon.cpp`,
 `classic/weapon_predict.cpp`, `net/qw_delta.cpp`, `net/qw_frame.cpp`.
 
 - Only ezQuake reads it (its default build's "antilag 1 prototype" option, which also turns on MVD1

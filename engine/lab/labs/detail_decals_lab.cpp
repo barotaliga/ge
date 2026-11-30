@@ -31,43 +31,7 @@ namespace dv = ge::lab::detail_view;
 
 constexpr gl::Rgba kSky{38, 42, 52};
 
-struct Mark {
-  gd::DecalAt at;
-  double age_s;
-};
-
-std::vector<Mark> fire_fight() {
-  std::vector<Mark> m;
-  auto add = [&](gd::DecalKind k, gd::Vec3 p, gd::Vec3 n, double size, double spin, uint32_t var,
-                 double age) {
-    gd::DecalAt d;
-    d.kind = k;
-    d.at = p;
-    d.normal = gd::normalized(n);
-    d.size_m = size;
-    d.spin_rad = spin;
-    d.variant = var;
-    m.push_back({d, age});
-  };
-  using K = gd::DecalKind;
-  add(K::scorch, {6, 0, 4.6}, {-1, 1, 0}, 1.6, 0.4, 0, 30);
-  add(K::scorch, {1.2, 0, 2.2}, {0, 1, 0}, 1.1, 2.0, 1, 30);
-  for (int i = 0; i < 9; ++i) {
-    const int row = i / 3;
-    const double x = -4.2 + (i % 3) * 0.55 + 0.13 * row, y = 1.1 + row * 0.42;
-    add(K::bullet_hole, {x, y, 10}, {0, 0, -1}, 0.16, i * 1.3, static_cast<uint32_t>(i % 4), 0);
-  }
-  for (int i = 0; i < 5; ++i) {
-    const double a = (215 + i * 22) * ge::core::kPi / 180;
-    const gd::Vec3 n{ge::core::libm::cos(a), 0, ge::core::libm::sin(a)};
-    add(K::bullet_hole, {-3 + 0.39 * n.x, 1.3 + 0.3 * (i % 2), 6 + 0.39 * n.z}, n, 0.16, i, i % 4,
-        0);
-  }
-  add(K::blood, {3.62, 0.2, 8.4}, {-1, 1.2, 0}, 1.0, 0.7, 2, 0);
-  add(K::blood, {-4.2, 0, 8.2}, {0, 1, 0}, 0.9, 2.4, 1, 20);
-  add(K::blood, {0.9, 1.3, 10}, {0, 0, -1}, 0.8, -1.4, 3, 70);
-  return m;
-}
+using Mark = dv::HallMark;
 
 void place_all(gd::DecalPool& pool, const gd::Receivers& rec, const std::vector<Mark>& marks,
                std::vector<int>& slots) {
@@ -123,18 +87,9 @@ void masks(gl::Lab& lab, int cell) {
            pic);
 }
 
-const dv::Cam kHallCam{{0.9, 2.4, -1.4}, {0.9, 0.5, 6.0}, 64, 5};
-
-struct Close {
-  const char* name;
-  dv::Cam cam;
-};
-const Close kCloses[] = {
-    {"SCORCH AT A WALL'S FOOT", {{3.9, 1.5, 3.3}, {6.0, 0.25, 4.8}, 55, 1}},
-    {"SHOTS ROUND A PILLAR", {{-2.6, 1.6, 4.3}, {-3.0, 1.4, 6.0}, 50, 1}},
-    {"BLOOD OVER A STEP", {{2.6, 1.2, 7.4}, {3.7, 0.15, 8.4}, 52, 1}},
-    {"SHOTS IN A WALL", {{-3.4, 1.7, 8.0}, {-3.5, 1.5, 10.0}, 50, 1}},
-};
+using Close = dv::HallClose;
+const dv::Cam& kHallCam = dv::kHallCam;
+const auto& kCloses = dv::kHallCloses;
 
 void run(gl::Lab& lab) {
   const int w = static_cast<int>(lab.arg_num("width"));
@@ -143,7 +98,7 @@ void run(gl::Lab& lab) {
   spec.radius_m = 0.05;
   const gd::TriMesh mesh = dv::mesh_of(dv::bevelled(hall.solids, spec));
   const gd::Receivers rec = gd::bin_receivers(mesh);
-  const std::vector<Mark> marks = fire_fight();
+  const std::vector<Mark> marks = dv::hall_fire_fight();
   gd::DecalPool pool = gd::make_pool(64);
   std::vector<int> slots;
   const auto t0 = std::chrono::steady_clock::now();

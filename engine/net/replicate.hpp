@@ -69,7 +69,7 @@
 
 namespace ge::net {
 
-constexpr int kMaxFields = 16;
+constexpr int kMaxFields = 32;
 constexpr uint16_t kNoEntity = 0xffff;
 constexpr int kMaxInputSize = 32;
 constexpr int kNoSlack = 1 << 20;  // no input applied in the window yet

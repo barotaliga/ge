@@ -43,6 +43,7 @@
 #include "render/wgsl/fall_shelter.wgsl"
 #include "render/wgsl/capsules.wgsl"
 #include "render/wgsl/mirror.wgsl"
+#include "render/wgsl/room_probe.wgsl"
 
 struct Bsp {
   // mode (0 classic, 1 v2), lighting (0 lightmaps, 1 lights, 2 rebaked), lights, ambient
@@ -176,6 +177,8 @@ struct Mover {
 // The map's sky box: six faces in an atlas three wide and two high (draw_data.hpp's
 // Scene::sky_box), or a 1 x 1 stand-in unread.
 @group(1) @binding(17) var sky_box: texture_2d<f32>;
+// The room round the eye (render/room_probe.hpp, r_reflections_probe), or a 1-texel blank cube.
+@group(1) @binding(18) var room_probe: texture_cube<f32>;
 // bsp_draw.hpp's kGridX, kGridY, kGridZ and kGridCells
 const kGridDims = vec3f(32.0, 16.0, 32.0);
 const kGridCells = 16384u;
@@ -524,7 +527,9 @@ fn teleport(world: vec3f, n: vec3f, eye_dir: vec3f, t: f32) -> vec3f {
 }
 
 // The dynamic lights on the lightmaps' light (the classic's and v2's lightmaps): each falls off
-// in a straight line from its middle to nothing at its radius, whichever way the face faces.
+// in a straight line from its middle to nothing at its radius, whichever way the face faces. One
+// with a cube (`info.x` its first layer, `info.y` the cube's far: a moving caster over the
+// lightmaps, bsp_draw.cpp's dynamic_cubes) lights only what its walls let it see.
 fn dynamic_light(p: vec3f) -> vec3f {
   var e = vec3f();
   let count = u32(bsp.info.z);
@@ -539,6 +544,10 @@ fn dynamic_light(p: vec3f) -> vec3f {
       f = select(0.0, f, l.pos.w - d >= 1.6);
     } else if (bsp.paint.w > 0.5) {  // 1: nothing kDlightSoftM short of it
       f = max(1.0 - d / max(l.pos.w - 1.28, 1e-3), 0.0);
+    }
+    if (l.info.x >= 0.0 && f > 0.0) {
+      let q = p - l.pos.xyz;
+      f *= world_lit(q / max(d, 1e-4), d / max(l.info.y, 1e-3) - 0.004, i32(l.info.x));
     }
     e += l.colour.rgb * f;
   }
@@ -818,6 +827,10 @@ const kSpotEnd = 3.0;
 // it at 0, so rough stone and rough metal keep their own colour; the relief's roughness says how
 // rough a texel is, and a face with no relief counts as rough (kPlainRough). FLOORS ONLY (turned up
 // past kFloorUp): a wall at a graze mirrored the corridor beside it as a ghost copy.
+// Where the screen's march has nothing (the ray off the picture, as it is when the view tilts down
+// at the floor; hidden; past its reach) or only a share near the picture's edge, the room round
+// the eye fills the rest (render/wgsl/room_probe.wgsl, r_reflections_probe), so the reflection
+// fades from the screen's into the cube's instead of vanishing.
 const kShinyRough = 0.45;
 const kPlainRough = 0.7;
 const kFloorUp = 0.7;
@@ -826,35 +839,24 @@ const kFloorUp = 0.7;
 // front of a wall is not taken for the wall behind it).
 const kReflectReach = 30.0;
 const kReflectSteps = 40;
-fn room_in_face(world: vec3f, n: vec3f, eye_dir: vec3f, rough_map: f32, has_map: bool) -> vec3f {
-  let k = bsp.sky_box.w;
-  if (k <= 0.0 || second_view() || n.y < kFloorUp) {
-    return vec3f();
-  }
-  let rough = select(kPlainRough, rough_map, has_map);
-  let shine = clamp((kShinyRough - rough) / kShinyRough, 0.0, 1.0);
-  let gloss = shine * shine;
-  if (gloss < 0.01) {
-    return vec3f();
-  }
+// The screen's march along `r` from the camera-relative `rel`: rgb the colour, a its share.
+fn room_on_screen(rel: vec3f, r: vec3f) -> vec4f {
   let dims = vec2f(textureDimensions(mirror_last));
   if (dims.x < 2.0) {
-    return vec3f();
+    return vec4f();
   }
-  let rel = world - frame.eye.xyz;
-  let r = reflect(eye_dir, n);
   var last = 0.02;
   for (var i = 1; i <= kReflectSteps; i++) {
     let f = f32(i) / f32(kReflectSteps);
     let s = kReflectReach * f * sqrt(f);
     let m = mirror_at(rel + r * s);
     if (m.w == 0.0 || any(m.xy < vec2f(0.0)) || any(m.xy > vec2f(1.0))) {
-      return vec3f();
+      return vec4f();
     }
     let seen = textureLoad(mirror_last, vec2i(m.xy * dims), 0).a;
     if (seen > 0.0 && m.z > seen) {
       if (m.z - seen > max(0.1, 1.5 * (s - last))) {
-        return vec3f();  // behind something nearer: what is there is hidden, not mirrored
+        return vec4f();  // behind something nearer: what is there is hidden, not mirrored
       }
       var a = last;
       var b = s;
@@ -873,13 +875,34 @@ fn room_in_face(world: vec3f, n: vec3f, eye_dir: vec3f, rough_map: f32, has_map:
       let c = textureSampleLevel(mirror_last, linear_clamp, uv, 0.0).rgb;
       let edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
       let share = smoothstep(0.0, 0.08, edge) * (1.0 - smoothstep(0.6, 1.0, b / kReflectReach));
-      let cos_i = clamp(dot(n, -eye_dir), 0.0, 1.0);
-      let fresnel = 0.04 + 0.96 * pow(1.0 - cos_i, 5.0);
-      return c * share * fresnel * gloss * k;
+      return vec4f(c, share);
     }
     last = s;
   }
-  return vec3f();
+  return vec4f();
+}
+fn room_in_face(world: vec3f, n: vec3f, eye_dir: vec3f, rough_map: f32, has_map: bool) -> vec3f {
+  let k = bsp.sky_box.w;
+  if (k <= 0.0 || second_view() || n.y < kFloorUp) {
+    return vec3f();
+  }
+  let rough = select(kPlainRough, rough_map, has_map);
+  let shine = clamp((kShinyRough - rough) / kShinyRough, 0.0, 1.0);
+  let gloss = shine * shine;
+  if (gloss < 0.01) {
+    return vec3f();
+  }
+  let rel = world - frame.eye.xyz;
+  let r = reflect(eye_dir, n);
+  let screen = room_on_screen(rel, r);
+  var c = screen.rgb * screen.a;
+  if (screen.a < 0.999) {
+    let cube = probe_along(room_probe, linear_clamp, rel, r, kReflectReach);
+    c += cube.rgb * (cube.a * (1.0 - screen.a));
+  }
+  let cos_i = clamp(dot(n, -eye_dir), 0.0, 1.0);
+  let fresnel = 0.04 + 0.96 * pow(1.0 - cos_i, 5.0);
+  return c * fresnel * gloss * k;
 }
 
 // The face's own flat normal from the world's screen derivatives, on the side of `toward`.

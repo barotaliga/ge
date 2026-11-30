@@ -20,7 +20,7 @@ void add_remote_predict_cvars(ge::console::Console& con, Remote& r) {
                     .values = "0: drawn where the server last put you, a round trip late; 1: "
                               "predicted as you move (the default)"},
                    &r.predict);
-  // The held weapon predicted (qw_weapon.hpp).
+  // The held weapon predicted (remote_weapon.hpp).
   con.cvars().bind(
       {.name = "cl_predict_weapon",
        .fallback = "1",

@@ -16,11 +16,11 @@
 
 #include "classic/rulesets.hpp"
 #include "net/voice_trial.hpp"
+#include "shooters_edge/net/ge_ext.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/q2_fetch.hpp"
-#include "shooters_edge/net/qw_ext.hpp"
-#include "shooters_edge/net/qw_voice_route.hpp"
+#include "shooters_edge/net/voice_route.hpp"
 #include "shooters_edge/server/q2_combat.hpp"
 
 namespace shooters_edge::net {
@@ -456,6 +456,19 @@ void read_payload(Q2ClientEnd& c, const uint8_t* data, size_t size) {
   const int levels = q2_demo(c).state.levels;
   const size_t block_at = c.level_record != nullptr ? c.level_record->size() : 0;
   const auto keep = [&c](const uint8_t* bytes, size_t n) {  // one block, read and recorded
+    if (c.native_ents.on) {  // the snapshot's entities into the block's frame
+      server::Q2Wire& w = c.native_wire;
+      w.opt.protocol = c.protocol == kQ2NetProtocol ? 34 : c.protocol;
+      w.opt.ext = c.in.ext;
+      w.slot = q2_demo(c).state.player;
+      w.asked = {.recording = c.protocol != kQ2NetProtocol,
+                 .no_footsteps = c.no_footsteps_told == 1};
+      c.native_block.assign(bytes, bytes + n);
+      if (q2_native_ents_splice(c.native_ents, w, c.native_block)) {
+        bytes = c.native_block.data();
+        n = c.native_block.size();
+      }
+    }
     const auto len = static_cast<uint32_t>(n);
     for (int k = 0; k < 4; k++) q2_demo(c).bytes.push_back(static_cast<uint8_t>(len >> (8 * k)));
     q2_demo(c).bytes.insert(q2_demo(c).bytes.end(), bytes, bytes + n);
@@ -550,7 +563,7 @@ void read_payload(Q2ClientEnd& c, const uint8_t* data, size_t size) {
 }
 
 // The voice cut since the last packet (`samples` of it) and, while talking, written after the
-// move as one voice message (clc 83, net/qw_voice_route.hpp).
+// move as one voice message (clc 83, net/voice_route.hpp).
 void speak(Q2ClientEnd& c, gn::Writer& w, int samples) {
   if (!c.voice_on || !c.voice.encoder) return;
   const bool talking =
@@ -733,7 +746,12 @@ void tick_body(Q2ClientEnd& c, int64_t now_us);
 
 void q2_client_tick(Q2ClientEnd& c, int64_t now_us) {
   gn::Tunnel* const tunnel = c.tunnel.get();  // a redirect may end it within the tick
-  if (tunnel != nullptr) gn::tunnel_update(*tunnel, now_us);
+  if (tunnel != nullptr) {
+    gn::tunnel_update(*tunnel, now_us);
+    if (!c.native_ents.on && gn::tunnel_joined(*tunnel))
+      q2_native_ents_join(c.native_ents, *tunnel->node, tunnel->server_peer);
+    q2_native_ents_tick(c.native_ents);
+  }
   tick_body(c, now_us);
   if (c.tunnel != nullptr && c.tunnel.get() == tunnel) gn::tunnel_flush(*c.tunnel, now_us);
 }

@@ -3,7 +3,7 @@
 // ge:summary The server settings page's sheet kept from a listen, our server or a stock one
 // ge:keywords remote_sheet_command remote_sheet_step remote_sheet_take_print serversheet
 // ge:skill net shooter
-// ge:test tests/shooters_edge_qw_sheet_test.cpp
+// ge:test tests/shooters_edge_sheet_test.cpp
 #include "shooters_edge/net/qw_remote_sheet.hpp"
 
 #include <algorithm>

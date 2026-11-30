@@ -495,6 +495,10 @@ void extras_births(WorldExtras& x, double t_s, std::vector<gr::Particle>& out) {
   ba::bonfire_sparks(*x.scene, t0, t_s, x.fire_look, out);
 }
 
+void set_extras_probe(ge::gpu::Device& d, WorldExtras& x, const wgpu::TextureView* cube) {
+  gr::set_water_probe(d, x.water, cube);
+}
+
 bool liquid_round_eye(const WorldExtras& x) { return x.liquids.eye_under >= 0; }
 
 void encode_extras_sim(const WorldExtras& x, const ge::gpu::PipelineSet& pipelines,

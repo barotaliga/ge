@@ -23,7 +23,7 @@
 // length and its bytes); up (from a talker) the same less the slot, which the server stamps from
 // the connection. At most `kMostVoiceBytes` of frames.
 //
-// ge:summary Voice targets, mutes and routes shared by every QuakeWorld server; the voice message
+// ge:summary Voice targets, mutes and routes shared by every game's server; the voice message
 // ge:keywords voice-route voicetarg unmuteall muteall vignore talk-state talk_route talk_word
 // ge:keywords earshot hearing-set spectalk voice-message voice-body say_near nearby
 // ge:skill net shooter

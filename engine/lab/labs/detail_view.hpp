@@ -90,4 +90,26 @@ void label(Picture& p, int x, int y, const std::string& text);
 // The test hall's materials: flagstones, ashlar walls, timber, a dark wet basin.
 Material hall_paint(uint16_t tag, const gd::Vec3& p, const gd::Vec3& n);
 
+// THE HALL AFTER A FIRE FIGHT (the decal labs' scene, CPU and GPU alike): each mark where it was
+// pressed (hall metres) and how old it is when drawn.
+struct HallMark {
+  gd::DecalAt at;
+  double age_s;
+};
+// Two scorches (a wall's foot, the floor), nine bullet holes in the back wall, five round the left
+// pillar, and three splashes of blood (a step's nose, fresh; the floor, 20 s; the back wall, 70 s).
+std::vector<HallMark> hall_fire_fight();
+// The whole hall from its open side, and four marks close up.
+inline const Cam kHallCam{{0.9, 2.4, -1.4}, {0.9, 0.5, 6.0}, 64, 5};
+struct HallClose {
+  const char* name;
+  Cam cam;
+};
+inline const HallClose kHallCloses[4] = {
+    {"SCORCH AT A WALL'S FOOT", {{3.9, 1.5, 3.3}, {6.0, 0.25, 4.8}, 55, 1}},
+    {"SHOTS ROUND A PILLAR", {{-2.6, 1.6, 4.3}, {-3.0, 1.4, 6.0}, 50, 1}},
+    {"BLOOD OVER A STEP", {{2.6, 1.2, 7.4}, {3.7, 0.15, 8.4}, 52, 1}},
+    {"SHOTS IN A WALL", {{-3.4, 1.7, 8.0}, {-3.5, 1.5, 10.0}, 50, 1}},
+};
+
 }  // namespace ge::lab::detail_view

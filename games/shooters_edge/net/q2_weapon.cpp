@@ -15,7 +15,7 @@
 #include "shooters_edge/client/q2_flash_fx.hpp"
 #include "shooters_edge/net/q2_client.hpp"
 #include "shooters_edge/net/q2_predict.hpp"
-#include "shooters_edge/net/qw_weapon.hpp"
+#include "shooters_edge/net/remote_weapon.hpp"
 #include "shooters_edge/net/weapon_shown.hpp"
 #include "shooters_edge/server/q2_flash.hpp"
 #include "shooters_edge/server/q2_items.hpp"

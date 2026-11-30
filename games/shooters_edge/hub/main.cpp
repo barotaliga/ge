@@ -23,7 +23,7 @@
 #include "shooters_edge/hub/cards.hpp"
 #include "shooters_edge/net/qw_browse.hpp"
 #include "shooters_edge/net/qw_game.hpp"
-#include "shooters_edge/net/qw_report.hpp"
+#include "shooters_edge/net/tally.hpp"
 #if defined(SE_HUB_STILLS)
 #include "shooters_edge/hub/still.hpp"
 #endif

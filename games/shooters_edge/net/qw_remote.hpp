@@ -104,7 +104,7 @@
 #include "shooters_edge/net/qw_remote_sheet.hpp"
 #include "shooters_edge/net/qw_serverstatus.hpp"
 #include "shooters_edge/net/qw_watch.hpp"
-#include "shooters_edge/net/qw_weapon.hpp"
+#include "shooters_edge/net/remote_weapon.hpp"
 
 namespace shooters_edge::net {
 
@@ -237,7 +237,7 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   float speedjump_view = 0.5f;  // cl_speedjump_view: the share of its swing drawn
   sh::Smoothing smooth;         // the prediction's correction
   double smoothview = 1;        // cl_predict_smoothview: 0 snapped, 1 the decay's own rate, 2 slow
-  RemoteWeapon weapon;          // the held weapon predicted (qw_weapon.hpp)
+  RemoteWeapon weapon;          // the held weapon predicted (remote_weapon.hpp)
   Q2Weapon q2_weapon;           // Quake II's held weapon predicted (q2_weapon.hpp)
   // The moves the last prediction ran past the acknowledged one: each one's command and the state
   // after it (`ahead_count` of them), for the missiles' launch places and the jump's sound.

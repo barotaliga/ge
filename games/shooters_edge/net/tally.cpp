@@ -1,10 +1,10 @@
-// A QuakeWorld match's tally and report; the rules in qw_report.hpp.
+// A QuakeWorld match's tally and report; the rules in tally.hpp.
 //
 // ge:summary The tally read off the rules' world each frame, and the report built from it
 // ge:keywords match-report match-tally qw-report
 // ge:skill net shooter
-// ge:test tests/shooters_edge_qw_report_test.cpp
-#include "shooters_edge/net/qw_report.hpp"
+// ge:test tests/shooters_edge_tally_test.cpp
+#include "shooters_edge/net/tally.hpp"
 
 #include <algorithm>
 #include <climits>

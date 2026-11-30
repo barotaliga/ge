@@ -819,7 +819,7 @@ void apply(QwClientEnd& c, const SvcMsg& m) {
                        static_cast<uint32_t>(m.ints[4])};
       }
       break;
-    case svc::ge_sheet:  // the server's settings sheet, a part at a time (qw_sheet.hpp)
+    case svc::ge_sheet:  // the server's settings sheet, a part at a time (sheet.hpp)
       if (!m.ints.empty() && !m.strings.empty())
         ge::server::sheet_take(c.sheet, m.ints[0], m.strings[0]);
       break;
@@ -1056,22 +1056,6 @@ void read_oob(QwClientEnd& c, const uint8_t* data, size_t size) {
 
 }  // namespace
 
-const char* client_stage_name(ClientStage s) {
-  switch (s) {
-    case ClientStage::challenge:
-      return "challenge";
-    case ClientStage::connect:
-      return "connect";
-    case ClientStage::signon:
-      return "signon";
-    case ClientStage::active:
-      return "active";
-    case ClientStage::dropped:
-      return "dropped";
-  }
-  return "?";
-}
-
 sh::MoveCmd default_script(int tick, int seed) {
   // Runs and turns in a slow circle, strafes every other second, jumps and fires now and then.
   sh::MoveCmd c;
@@ -1093,6 +1077,19 @@ void client_start(QwClientEnd& c, gn::Transport& t, const gn::Address& server,
   c.outer = &t;
   c.server = server;
   c.now = now;
+  if (cfg.native && cfg.reach_session != 0 && cfg.rendezvous.family != gn::Family::none) {
+    gn::ReachConfig rc;
+    rc.rendezvous = cfg.rendezvous;
+    rc.session = cfg.reach_session;
+    rc.seed = static_cast<uint64_t>(cfg.seed) * 40503u + 3u;
+    c.tunnel = std::make_unique<gn::Tunnel>();
+    if (gn::tunnel_reach(*c.tunnel, t, server, rc,
+                         native_config(static_cast<uint64_t>(cfg.seed) * 2654435761u + 7u),
+                         static_cast<int64_t>(now * 1e6)))
+      c.transport = &c.tunnel->inner;
+    else
+      c.tunnel.reset();
+  }
   if (cfg.voice) {
     c.cfg.ask[ExtFamily::x2] |= kX2Voice;
     cl::voice_out_open(c.voice);

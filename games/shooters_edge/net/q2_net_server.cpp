@@ -25,12 +25,12 @@
 #include "server/admission.hpp"
 #include "server/operator.hpp"
 #include "server/rate.hpp"
+#include "shooters_edge/net/ge_ext.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/q2_admin.hpp"
 #include "shooters_edge/net/q2_mvd_dummy.hpp"
 #include "shooters_edge/net/q2_net_download.hpp"
-#include "shooters_edge/net/qw_ext.hpp"
 #include "shooters_edge/server/q2_fight.hpp"
 #include "shooters_edge/server/q2_map.hpp"
 #include "shooters_edge/server/q2_server.hpp"
@@ -1498,6 +1498,10 @@ void send_frames(Q2NetServer& s) {
     const size_t room = channel_unreliable_room(c.ch, &c.wire.room_grows);
     const size_t over = kMaxPacket - kServerHeader - sv::kQ2MaxBlock;
     c.wire.room = c.ch.fragments ? 0 : std::max<size_t>(1, room > over ? room - over : 0);
+    // A client the node carries takes its entities as snapshots (q2_native_ents.hpp), save on the
+    // extended limits' second level, whose relative origins only the classic list carries.
+    c.wire.entities_elsewhere = s.native == nullptr && s.native_ents.on && c.wire.opt.ext < 2 &&
+                                gn::tunnel_carried(*s.tunnel, c.address);
     if (s.native != nullptr)
       sv::q2_frame_raw(c.wire, s.native->raw, static_cast<int32_t>(frame), block, rel);
     else
@@ -1669,9 +1673,17 @@ void q2_net_frame(Q2NetServer& s, int64_t now_us) {
         opened)
       s.transport = &s.tunnel->inner;
   }
-  if (s.tunnel) gn::tunnel_update(*s.tunnel, now_us);
+  if (s.tunnel) {
+    gn::tunnel_update(*s.tunnel, now_us);
+    if (!s.native_ents.on && s.native == nullptr)
+      q2_native_ents_start(s.native_ents, *s.tunnel->node);
+  }
+  const int64_t fast_was = s.written_fast;
   frame_body(s, now_us);
-  if (s.tunnel) gn::tunnel_flush(*s.tunnel, now_us);
+  if (s.tunnel) {
+    if (s.written_fast != fast_was) q2_native_ents_frame(s.native_ents, s);
+    gn::tunnel_flush(*s.tunnel, now_us);
+  }
 }
 
 namespace {

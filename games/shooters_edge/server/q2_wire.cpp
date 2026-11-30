@@ -1015,6 +1015,7 @@ void q2_frame(Q2Wire& w, const RulesCommon& c, int32_t frame_number,
   // an entity waits for the next frame, as the one it holds is what the viewer holds.
   const size_t cap = frame_cap(w, reliable != nullptr ? reliable->size() : 0);
   const size_t room = entity_room(cap);
+  w.elsewhere.clear();
   for (int n = 1; n < kQ2Entities; n++) {
     Q2EntityState s = entity_state(c, n);
     const Q2EntityState& was = w.last[size_t(n)];
@@ -1028,7 +1029,8 @@ void q2_frame(Q2Wire& w, const RulesCommon& c, int32_t frame_number,
       w.capped++;
     }
     if (!s.present) {
-      if (was.present) write_entity(o, kRemove | (n >= 256 ? kNumberShort : 0u), n, s);
+      if (was.present && !w.entities_elsewhere)
+        write_entity(o, kRemove | (n >= 256 ? kNumberShort : 0u), n, s);
       w.last[size_t(n)] = Q2EntityState{};
       continue;
     }
@@ -1039,14 +1041,17 @@ void q2_frame(Q2Wire& w, const RulesCommon& c, int32_t frame_number,
     if (ext) {
       q2_entity_for_ext(w, n, base, s);
       if (!s.present) {
-        if (was.present) write_entity(o, kRemove | (n >= 256 ? kNumberShort : 0u), n, s);
+        if (was.present && !w.entities_elsewhere)
+          write_entity(o, kRemove | (n >= 256 ? kNumberShort : 0u), n, s);
         w.last[size_t(n)] = Q2EntityState{};
         continue;
       }
     }
     const bool player = n <= sh::kMaxClients;
     const uint32_t f = delta_flags(base, s, n, fresh || player);
-    if ((f & ~kNumberShort) != 0) write_entity(o, f, n, s, long_solid(w.opt));
+    if ((f & ~kNumberShort) != 0 && !w.entities_elsewhere)
+      write_entity(o, f, n, s, long_solid(w.opt));
+    if (w.entities_elsewhere) w.elsewhere.push_back(n);
     w.last[size_t(n)] = s;
   }
   o.u8(0);

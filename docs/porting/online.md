@@ -29,7 +29,7 @@ engine's; a game brings only its protocol's few lines.
 | --- | --- | --- | --- |
 | Login | `net/qw_login.hpp` (`*auth`, the line taken) | `net/q2_login.hpp` (its key tag in a message of its own, `account-key` bit) | its login lines |
 | Browse | the classic status query | its status query | its query |
-| Match report | `net/qw_report.hpp`, `qw_stats.hpp` | from its rules' tally | its tally |
+| Match report | `net/tally.hpp`, `qw_stats.hpp` | from its rules' tally | its tally |
 
 ## Adding a game
 

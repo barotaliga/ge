@@ -3,7 +3,9 @@
 // the rain's rings, the gusts and the stir, the planar mirror's read), and the caustics on the bed
 // seen through it (render/wgsl/water_body.wgsl's `caustic_at`).
 #include "render/wgsl/water_surface.wgsl"
+#include "render/wgsl/room_probe.wgsl"
 
+const kWaterProbeReach = 30.0;  // m: a classic room's reach, as the shiny floors march it
 const kFoamTaps = 10;     // moments looked back at
 const kFoamStep = 0.3;    // s between them
 const kFoamLife = 2.0;    // s: a patch's share falls by e in this
@@ -139,8 +141,12 @@ fn fs_main(in: VertexOut) -> FragmentOut {
       seen = vec4f(mix(sky_luminance(r), m.rgb, m.a), 1.0);
       sun_seen = 1.0 - m.a;
     } else {
-      // Off the mirror's picture: the room's walls, lit as the room is; no sun.
-      seen = vec4f(vec3f(white_luminance() * body.emission.w * kRoomAlbedo), 1.0);
+      // Off the mirror's picture (the view tilted down at the water: the reflected rays climb out
+      // of the mirror's top): the room's walls, lit as the room is, no sun; where the room round
+      // the eye is drawn (r_reflections_probe), the ray marched on through it instead.
+      let room = vec3f(white_luminance() * body.emission.w * kRoomAlbedo);
+      let cube = probe_along(room_probe, linear_clamp, in.rel, r, kWaterProbeReach);
+      seen = vec4f(mix(room, cube.rgb, cube.a), 1.0);
       sun_seen = 0.0;
     }
   } else if (body.view.x < -0.5) {

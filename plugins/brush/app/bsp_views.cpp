@@ -53,7 +53,8 @@ void stage(BspView& v, const r::FrameUniforms& main, const float vp[16], const f
 }
 
 void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipelines,
-               r::FrameRecorder& rec, wgpu::CommandEncoder& encoder, int part, int parts) {
+               r::FrameRecorder& rec, wgpu::CommandEncoder& encoder, int part, int parts,
+               const char* label = "bsp.views") {
   wgpu::RenderPassColorAttachment colours[3]{};
   colours[0].view = v.colour_view;
   colours[1].view = v.motion_view;
@@ -72,7 +73,7 @@ void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipel
   desc.colorAttachmentCount = 3;
   desc.colorAttachments = colours;
   desc.depthStencilAttachment = &depth;
-  wgpu::RenderPassEncoder pass = rec.render_part(encoder, desc, "bsp.views", part, parts);
+  wgpu::RenderPassEncoder pass = rec.render_part(encoder, desc, label, part, parts);
   // The pipeline the frame's own pass takes (bsp_draw.cpp's encode_bsp).
   const bool lit_only =
       d.staged.info[0] > 0.5f && d.staged.info[1] == 1.0f && d.staged.weather[0] < 0.5f;
@@ -201,6 +202,63 @@ void encode_bsp_views(const BspDraw& draw, const BspViews& views, const gpu::Pip
   int part = 0;
   if (views.mirror.on) draw_view(draw, views.mirror, pipelines, rec, encoder, part++, parts);
   if (views.up.on) draw_view(draw, views.up, pipelines, rec, encoder, part++, parts);
+}
+
+void create_bsp_probe(gpu::Device& device, gpu::PipelineSet& pipelines, BspProbe& probe,
+                      const wgpu::BindGroupLayout& layout, const render::Sky& sky) {
+  r::create_room_probe(device, pipelines, probe.room);
+  for (int f = 0; f < 6; ++f) {
+    BspView& v = probe.faces[f];
+    v.uniforms =
+        r::make_buffer(device, "bsp.probe", sizeof(r::FrameUniforms), wgpu::BufferUsage::Uniform);
+    v.frame = r::frame_group(device, layout, v.uniforms, sky);
+    make_view(device, v, "bsp.probe", probe.room.size, probe.room.size);
+    r::bind_room_probe_face(device, probe.room, f, v.colour_view, v.depth_view, v.uniforms);
+  }
+}
+
+void prepare_bsp_probe(gpu::Device& device, BspProbe& probe, const render::FrameUniforms& main,
+                       bool on) {
+  probe.on = on && probe.room.size > 0;
+  if (!probe.on) {
+    probe.turn = 0;
+    return;
+  }
+  // The first frame on draws every face (the cube held nothing, or a room left behind); then
+  // kProbeFacesAFrame in turn, so a face is at most 6 / kProbeFacesAFrame - 1 frames old.
+  probe.first = probe.turn == 0 ? 0 : static_cast<int>((probe.turn * kProbeFacesAFrame) % 6);
+  probe.count = probe.turn == 0 ? 6 : kProbeFacesAFrame;
+  ++probe.turn;
+  // Each face from the frame's own eye; a plane that cuts nothing marks each a second view (no
+  // mirror of the screen's, no room in the faces: bsp.wgsl's `second_view`).
+  const float keep_all[4] = {0, 0, 0, 1};
+  for (int k = 0; k < probe.count; ++k) {
+    const int f = (probe.first + k) % 6;
+    BspView& v = probe.faces[f];
+    float vp[16], inv[16];
+    r::cube_face_matrices(f, r::kRoomProbeNear, vp, inv);
+    stage(v, main, vp, inv, main.eye, keep_all);
+    device.queue.WriteBuffer(v.uniforms, 0, &v.staged, sizeof v.staged);
+  }
+}
+
+void encode_bsp_probe(const BspDraw& draw, const BspProbe& probe, const gpu::PipelineSet& pipelines,
+                      render::FrameRecorder& rec, wgpu::CommandEncoder& encoder) {
+  if (!probe.on) {
+    rec.compute(encoder, "bsp.probe").End();
+    return;
+  }
+  const int parts = 2 * probe.count;
+  for (int k = 0; k < probe.count; ++k) {
+    const int f = (probe.first + k) % 6;
+    draw_view(draw, probe.faces[f], pipelines, rec, encoder, 2 * k, parts, "bsp.probe");
+    r::encode_room_probe_keep(probe.room, pipelines, rec, encoder, f, "bsp.probe", 2 * k + 1,
+                              parts);
+  }
+}
+
+const wgpu::TextureView* probe_cube(const BspProbe& probe) {
+  return probe.on ? &probe.room.cube_view : nullptr;
 }
 
 r::WaterViews water_views(const BspViews& views) {
