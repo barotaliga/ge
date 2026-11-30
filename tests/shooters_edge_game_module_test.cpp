@@ -9,6 +9,8 @@
 
 #include "brush/map.hpp"
 #include "check.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/shells.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -54,4 +56,14 @@ TEST(a_modules_tv_with_neither_server_nor_recording_says_what_to_give) {
   CHECK(tv.node == nullptr);
   CHECK(next.find("--server=") != std::string::npos);
   CHECK(m->tv_port == 27911);
+}
+
+// The client's table: a build of every game has Quake II's row, which answers a gun's flash.
+TEST(the_clients_table_answers_a_flash_by_the_module_that_has_flashes) {
+  namespace cl = shooters_edge::client;
+  const cl::ClientModule* q2 = cl::client_module("q2");
+  CHECK(q2 != nullptr && q2->flash_ejection != nullptr);
+  CHECK(cl::client_module("q9") == nullptr);
+  CHECK(cl::flash_ejection(2, false) == &cl::kQ2Pump);  // Quake II's shotgun
+  CHECK(cl::flash_ejection(7, false) == nullptr);       // its rocket launcher throws none
 }

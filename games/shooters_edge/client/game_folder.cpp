@@ -22,8 +22,8 @@
 #include "shooters_edge/client/lobby_room.hpp"
 #include "shooters_edge/q2/server/q2_campaign.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"
-#include "shooters_edge/q2/server/q2_pack.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
+#include "shooters_edge/server/game_module.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 
 namespace sb = ge::shooterbots;
@@ -240,6 +240,7 @@ bool load_programs(const GameAdapter& adapter, const SearchPath& files,
     }
   }
   out.rules_campaign = out.campaign == nullptr && game.rules_campaign;
+  out.rules_module = out.rules_campaign ? sv::game_module(game.id) : nullptr;
   out.own_campaign = {};
   if (out.campaign != nullptr && game.id == "q1" &&
       !shooters_edge::server::campaign_mod(out.own_campaign, error))
@@ -248,12 +249,10 @@ bool load_programs(const GameAdapter& adapter, const SearchPath& files,
   std::vector<uint8_t> store;
   out.registered = !find_file(files, content.full_game, store).empty();
   out.start_map = std::string(content.start_map);
-  // A Quake II mission pack starts on its own first map (its own `newgame`).
-  if (game.id == "q2")
-    if (const std::string_view first = shooters_edge::server::q2_pack_start_map(
-            shooters_edge::server::q2_pack_of_folder(files.folder));
-        !first.empty())
-      out.start_map = std::string(first);
+  // A game module's mission pack starts on its own first map (its own `newgame`).
+  if (const sv::GameModule* m = sv::game_module(game.id); m != nullptr && m->pack_start_map)
+    if (const std::string first = m->pack_start_map(files.folder); !first.empty())
+      out.start_map = first;
   out.episodes.start_map = out.start_map;
   out.episodes.first_maps.assign(game.episode_maps.begin(), game.episode_maps.end());
   out.first_map =
@@ -553,8 +552,9 @@ bool load_asked_save(Listen& listen, const GameContent& content, const SearchPat
     if (!classic) error = ours;
   } else if (classic && !read_save(files, base, bytes, error, true))
     bytes.clear();
-  if (!bytes.empty() && !classic && content.campaign == nullptr && content.rules_campaign)
-    return listen_load_q2(listen, lo, bytes, name, error);  // Quake II's own save
+  if (!bytes.empty() && !classic && content.campaign == nullptr && content.rules_module != nullptr)
+    return listen_load_rules_save(listen, *content.rules_module, lo, bytes, name,
+                                  error);  // the game's rules' own save
   if (bytes.empty() || content.campaign == nullptr) return false;
   // The program the campaign runs now (classic remix's `remix_campaign`), so a save made on it
   // reads back on it.

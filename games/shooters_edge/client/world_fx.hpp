@@ -99,7 +99,6 @@
 #include "shooters_edge/client/shells.hpp"
 #include "shooters_edge/client/warps.hpp"
 #include "shooters_edge/client/world_models.hpp"
-#include "shooters_edge/q2/client/q2_model_fx.hpp"
 #include "shooters_edge/view/hand.hpp"
 
 namespace shooters_edge::client {
@@ -262,6 +261,14 @@ struct LitGlow {
   double born = 0;
 };
 
+// Frees a game module's own effects state (`FxState::game_fx`) by the module's own call.
+struct GameFxFree {
+  void (*free)(void*) = nullptr;
+  void operator()(void* p) const {
+    if (free != nullptr) free(p);
+  }
+};
+
 struct FxState {
   FxSwitches on;  // set by the caller each frame
   // The map's place points (`loc_draw` stands a marker at each within reach of where the player
@@ -326,43 +333,9 @@ struct FxState {
     double born = 0;
   };
   std::vector<BeamOut> beam_outs;
-  // QUAKE II'S MODEL EFFECTS in the classic look (q2_model_fx.hpp): the explosions' balls, the
-  // bolts' flares, the bullets' smoke and flashes, the BFG's bursts, at most kQ2ModelFx (the
-  // oldest taken by a new one); its cables (a monster's drain or line, the grapple) by their
-  // source, each until `until` (the picture's clock); the BFG's lasers until theirs.
-  static constexpr size_t kQ2ModelFx = 256;
-  std::vector<Q2ModelFx> q2_models;
-  size_t q2_models_next = 0;
-  struct Q2Cable {
-    int entity = 0;
-    sh::Vec3f from, to;  // map units
-    sh::Vec3f offset;    // the grapple's start off its holder (the player's own drawn origin)
-    bool ctf = false;    // the grapple's segment, else a monster's
-    double until = 0;
-  };
-  std::vector<Q2Cable> q2_cables;
-  struct Q2Laser {
-    sh::Vec3f from, to;
-    float rgb[3] = {0, 1, 0};
-    double born = 0;
-    float width_u = 4;  // the strip's width, map units
-  };
-  std::vector<Q2Laser> q2_lasers;
-  // GROUND ZERO'S HELD LINES (q2_model_fx.hpp's kQ2HeldLineS): a tesla's bolt by its source and
-  // what it strikes, a heat beam by its source (`monster`: a monster's, no rings), each until
-  // `until`; the A-M bomb's blasts growing (engine m, the picture's clock).
-  struct Q2HeldLine {
-    int entity = 0, struck = 0;
-    sh::Vec3f from, to;  // map units
-    bool bolt = false, monster = false;
-    double until = 0;
-  };
-  std::vector<Q2HeldLine> q2_held;
-  struct Q2Nuke {
-    double at[3] = {0, 0, 0};
-    double born = 0;
-  };
-  std::vector<Q2Nuke> q2_nukes;
+  // A game module's own effects (Quake II's: q2/client/q2_fx_state.hpp), made by the module on
+  // its first effect and dropped with the map's effects; a moved state takes it along.
+  std::unique_ptr<void, GameFxFree> game_fx;
   // Quake II's bubbles as the engine's bubble sprites (r_bubbles): each from its trail, born at.
   struct OwnBubble {
     effects::RisingBubble b;

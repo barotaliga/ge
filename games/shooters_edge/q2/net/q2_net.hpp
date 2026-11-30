@@ -40,6 +40,7 @@
 
 #include "net/wire.hpp"
 #include "shooter/pmove.hpp"
+#include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 
 namespace shooters_edge::net {
 

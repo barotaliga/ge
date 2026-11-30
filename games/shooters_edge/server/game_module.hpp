@@ -6,6 +6,8 @@
 //
 // - **Its rules**: which maps its rules run (`takes_map`: Quake II's take a map that carries
 //   brushes) and a runner of them made from the server's numbers (`make_rules`).
+// - **Its saves**: the map a save of its rules' own game names (`save_map`), and a mission
+//   pack's first map by its folder (`pack_start_map`).
 // - **Not built**: `game_module` answers null, so the shared code says the game is not in this
 //   build instead of running another's rules.
 //
@@ -43,6 +45,12 @@ struct GameModule {
   bool (*takes_map)(const MapSpec& map);
   // Its rules, made from the server's numbers.
   RulesRunner (*make_rules)(const ModuleRules& opt);
+  // The map a save of its own rules' game names (empty with `error` when `bytes` is none it
+  // reads); null: its rules keep no saves of their own.
+  std::string (*save_map)(std::span<const uint8_t> bytes, std::string_view name,
+                          std::string& error) = nullptr;
+  // A mission pack's own first map by its game folder (empty: the game's start map); null: none.
+  std::string (*pack_start_map)(const std::string& folder) = nullptr;
 };
 
 // Every module this build holds, in SE_GAMES's order.
