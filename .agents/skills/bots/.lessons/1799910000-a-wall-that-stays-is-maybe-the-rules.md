@@ -1,7 +1,7 @@
 ---
 title: When a door or wall never opens for the bot, check the rules loaded the key that opens it
 date: 2026-11-27
-scope: games/shooters_edge/server/q2_targets.cpp, plugins/shooterbots/nav.cpp, plugins/shooterbots/pilot.cpp
+scope: games/shooters_edge/q2/server/q2_targets.cpp, plugins/shooterbots/nav.cpp, plugins/shooterbots/pilot.cpp
 concepts: [killtarget, trigger-counter, rules, boss1, moving-platform, lift, rim, pinned, dock]
 ---
 

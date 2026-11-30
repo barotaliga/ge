@@ -1,7 +1,7 @@
 ---
 title: A second classic game is a content row, a game row and a thin adapter over adapter_parts
 date: 2026-11-11
-scope: games/shooters_edge/client/adapter_parts.cpp, games/shooters_edge/client/q2_adapter.cpp, plugins/brush/wal.cpp
+scope: games/shooters_edge/client/adapter_parts.cpp, games/shooters_edge/q2/client/q2_adapter.cpp, plugins/brush/wal.cpp
 concepts: [q2, second-game, adapter, adapter-parts, wal, palette, content-row, remix, labs-data]
 ---
 

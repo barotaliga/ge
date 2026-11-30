@@ -124,10 +124,15 @@ if(PROJECT_IS_TOP_LEVEL)
   if(GE_WEB)
     set(GE_GAME_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/games/${GE_WEB_GAME}/CMakeLists.txt)
   endif()
+  set(GE_GAME_PATHS "")
   foreach(game_cmake ${GE_GAME_DIRS})
     get_filename_component(game_dir ${game_cmake} DIRECTORY)
     add_subdirectory(${game_dir})
+    list(APPEND GE_GAME_PATHS ${game_dir})
   endforeach()
+  # Each game's licence by the modules it builds, printed and written as BUILD-LICENCE.txt.
+  include(cmake/Licence.cmake)
+  ge_build_licence(${GE_GAME_PATHS})
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND GE_HOST_TOOLS)
@@ -141,7 +146,8 @@ if(PROJECT_IS_TOP_LEVEL AND GE_HOST_TOOLS)
   file(GLOB GE_LAB_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/engine/lab/labs/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/plugins/*/labs/*.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/games/*/labs/*.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/games/*/labs/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/games/*/*/labs/*.cpp)
   # GPU and window labs (gpu_*_lab.cpp, platform_*_lab.cpp, in any labs/ directory) build only
   # with the layer they measure; a game's GPU labs link its app library (<game>_app).
   set(GE_LAB_EXTRA "")

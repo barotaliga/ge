@@ -76,7 +76,7 @@ void weapon_predict(RemoteWeapon& w, const QwClientEnd& c, dc::DemoState& d, int
                     const ge::shooter::Vec3f& origin, const std::string& w_rank) {
   const int me = c.playernum;
   const PlayerState& own = c.players[me >= 0 && me < 32 ? me : 0];
-  const uint32_t acked = c.ch.incoming_acknowledged;
+  const uint32_t acked = moves_applied(c);
   const uint32_t next = c.ch.outgoing_sequence;
   w.on = w.predict && me >= 0 && me == d.player && c.player_seen[me] && !c.cfg.spectator &&
          c.ext.has(ExtFamily::mvd, kMvdWeaponPred) && own.weapon.known &&

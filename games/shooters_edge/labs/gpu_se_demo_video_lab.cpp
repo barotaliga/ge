@@ -36,8 +36,8 @@
 #include "audio/pcm.hpp"
 #include "brush/write.hpp"
 #include "charset/charset.hpp"
-#include "classicenhance/profile.hpp"
-#include "classicenhance/switches.hpp"
+#include "classic/content/profile.hpp"
+#include "classic/enhance_switches.hpp"
 #include "console/console.hpp"
 #include "core/output.hpp"
 #include "gpu/device.hpp"
@@ -303,8 +303,7 @@ bool video(gl::Lab& lab, ge::gpu::Device* device, const cl::SearchPath& files,
   shooters_edge::look::Picture look;
   if (lab.arg("look") == "classic") {  // the pack as it is: every enhancement off
     look.look = "classic";
-    for (const ge::classicenhance::SwitchSpec& sw : ge::classicenhance::switches())
-      look.ce.*sw.field = false;
+    for (const ge::classic::SwitchSpec& sw : ge::classic::switches()) look.ce.*sw.field = false;
   }
   // The runner's `--cvars` set the look as the console would ("r_muzzleflash 0", "r_particles
   // 0": a setting's before).
@@ -470,7 +469,8 @@ const gl::LabSpec kSpec{
      {"codec", "auto", "the video's codec: auto, h264, hevc, av1, or empty for uncompressed"},
      {"ticks", "1500", "the match's length in 13 ms ticks"},
      {"basedir", "", "a folder holding a game folder: turn its demo into a video instead"},
-     {"game", ge::classicenhance::kProfiles[0].base_dir.data(), "the game folder under --basedir"},
+     {"game", ge::classic::content::kProfiles[0].base_dir.data(),
+      "the game folder under --basedir"},
      {"demo", "demo1", "the demo to turn into a video, by name or path"},
      {"game-volume", "0.5", "the game's sounds under the voices, 0..1 (0: the voices alone)"},
      {"map", "", "with --basedir: play the match on this map of the game folder's instead"},

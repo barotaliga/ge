@@ -1,5 +1,5 @@
 // LAB `se-q2-unit`: A UNIT OF QUAKE II'S CAMPAIGN PLAYED START TO END BY A SCRIPT
-// (bots/q2_unit.hpp). A fighter plays Quake II's single-player game on its own rules from the
+// (q2/bots/q2_unit.hpp). A fighter plays Quake II's single-player game on its own rules from the
 // unit's first map, finding each map's way out off its entities alone (the exit, else the button,
 // key or trigger that opens the way, else a place not seen yet), through every level change of the
 // unit until an exit leads out of it. God mode is on: the run is about the way through.
@@ -36,16 +36,16 @@
 #include "brush/map.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
+#include "classic/content/profile.hpp"
 #include "classic/q2_move.hpp"
-#include "classicenhance/profile.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
-#include "shooters_edge/bots/q2_unit.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/livemap/route.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q2/bots/q2_unit.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
@@ -303,7 +303,7 @@ gl::Picture overhead(const br::Map& map, const bt::UnitMap& um, std::span<const 
 
 void run(gl::Lab& lab) {
   const pf::GameProfile& game = *pf::find_game("q2");
-  const ge::classicenhance::Profile& content = pf::content_of(game);
+  const ge::classic::content::Profile& content = pf::content_of(game);
   std::string error;
   cl::SearchPath files;
   const bool own = lab.arg("game").empty();
@@ -483,7 +483,7 @@ void run(gl::Lab& lab) {
              std::to_string(m.helper_left_items), std::to_string(m.helper_strand_kills)});
       for (const std::string& line : m.plan) notes.emplace_back(m.name, line);
       if (!lab.arg("track").empty()) {
-        // The track holds a point every 0.2 s (bots/q2_unit.hpp); --track=1 notes one a second.
+        // The track holds a point every 0.2 s (q2/bots/q2_unit.hpp); --track=1 notes one a second.
         const size_t every = static_cast<size_t>(std::max(1.0, lab.arg_num("track") * 5 + 0.5));
         for (size_t i = 0; i < m.track.size(); i += every)
           tracks.emplace_back(m.name, "track " +
@@ -554,7 +554,7 @@ const gl::LabSpec kSpec{
     "se-q2-unit",
     gl::LabKind::drive,
     "game:shooters_edge",
-    "bots/q2_unit.hpp: a unit of Quake II's campaign played start to end by a script on "
+    "q2/bots/q2_unit.hpp: a unit of Quake II's campaign played start to end by a script on "
     "Quake II's own rules",
     "bots",
     "Can a script with nothing but each map's entities play a unit of Quake II's campaign from "

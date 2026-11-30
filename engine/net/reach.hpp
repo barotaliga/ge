@@ -49,6 +49,10 @@ struct ReachConfig {
   int64_t give_up_us = 12000000;    // and the whole reach this long
   int64_t introduced_life_us = 60000000;  // a host forgets an introduction this long after
   uint64_t seed = 0;                      // the client's nonce
+  // A client's connect token for a sealed host (node.hpp's `node_connect_secure`), used on
+  // every connect the reach makes, straight or relayed; `sealed` false: a plain connect.
+  bool sealed = false;
+  ConnectToken token;
 };
 
 enum class ReachPath : uint8_t { none, direct, relay };

@@ -10,7 +10,7 @@
 // listen server as a single-player game; every model the server lists is opened (the counts by
 // kind measured), and each kind of thing it placed (a weapon, armour, health, ammo, another item,
 // a monster, the player as another sees him) is shot from a little way off in both looks. Then the
-// poses (server/q2_poses.hpp): a strip of a monster's runs and one of the player's sequences,
+// poses (q2/server/q2_poses.hpp): a strip of a monster's runs and one of the player's sequences,
 // each at the frame the rules set for it, a strip of the armour turning where it lies and one of
 // it coming back as a hologram (r_respawns); with
 // `--looks` the player again in each look named, as another who chose it is seen: PRIVATE
@@ -31,7 +31,7 @@
 
 #include "assets/pcx.hpp"
 #include "brush/read.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
@@ -43,18 +43,18 @@
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/q2_look.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/server/q2_gibs.hpp"
-#include "shooters_edge/server/q2_map.hpp"
-#include "shooters_edge/server/q2_monster_kinds.hpp"
-#include "shooters_edge/server/q2_monsters.hpp"
-#include "shooters_edge/server/q2_poses.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/client/q2_look.hpp"
+#include "shooters_edge/q2/server/q2_gibs.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_monster_kinds.hpp"
+#include "shooters_edge/q2/server/q2_monsters.hpp"
+#include "shooters_edge/q2/server/q2_poses.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
@@ -244,7 +244,7 @@ void run(gl::Lab& lab) {
   const uint32_t h = size.size() > 1 ? static_cast<uint32_t>(size[1]) : 360;
   const pf::GameProfile& game = *pf::find_game("q2");
   const cl::GameAdapter& adapter = cl::adapter_of(game);
-  const ge::classicenhance::Profile& content = pf::content_of(game);
+  const ge::classic::content::Profile& content = pf::content_of(game);
   std::string error;
   cl::SearchPath files;
   if (lab.arg("game").empty()) {
@@ -608,7 +608,7 @@ void run(gl::Lab& lab) {
       shots++;
       break;
     }
-    // THE SHELLS: the player as another sees him under each power (client/q2_look.hpp).
+    // THE SHELLS: the player as another sees him under each power (q2/client/q2_look.hpp).
     float shell_eye[3];
     if (eye_for(me.origin, 72.0f, 16.0f, shell_eye)) {
       const ge::render::FrameView v = view_of(me, shell_eye, true);
@@ -692,7 +692,7 @@ void run(gl::Lab& lab) {
       break;
     }
     // THE GIBS: a body thrown apart where the player stands, the pieces flying, spinning and
-    // lying still (server/q2_gibs.hpp), filmed from one place as the rules move them.
+    // lying still (q2/server/q2_gibs.hpp), filmed from one place as the rules move them.
     float gib_eye[3];
     if (eye_for(me.origin, 96.0f, 40.0f, gib_eye)) {
       ge::render::FrameView v = view_of(me, gib_eye, true);

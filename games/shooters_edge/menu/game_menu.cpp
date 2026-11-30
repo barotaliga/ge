@@ -20,6 +20,8 @@
 
 #include "classicenhance/cache.hpp"
 #include "classicenhance/source.hpp"
+#include "classicenhance/switches.hpp"
+#include "console/binds.hpp"
 #include "console/cvar.hpp"
 #include "core/output.hpp"
 #include "core/prng.hpp"
@@ -112,7 +114,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                    &auto_);
   // The picture's switches too (classic/app/look.cpp registers them first): one setting each, so a
   // cfg's or the console's switch line reaches the menu's and the bake's copy as well.
-  ce::bind_switches(con.cvars(), &switches_, ge::console::Overlap::same);
+  ge::classic::bind_switches(con.cvars(), &switches_, ge::console::Overlap::same);
   ce::sync_switches(enhance_, switches_);
   add_quality(con);  // r_quality 0..10 over the picture's cvars, the VIDEO page's QUALITY row
   using CArgs = ge::console::Args;
@@ -272,6 +274,30 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                     }
                     pressed_.push_back(ui::MenuInput{.accept = true});
                   });
+  con.add_command(
+      "menu_bind",
+      "menu_bind <key>: the key a CUSTOMIZE CONTROLS row waiting for one is given, next frame, as "
+      "if pressed (escape leaves the row as it was, backspace or del clears it)",
+      [this](Con& c, const CArgs& a) {
+        if (a.size() != 2) {
+          c.print("Usage: menu_bind <key>");
+          return;
+        }
+        if (!waiting_key()) {
+          c.error("menu_bind: no row is waiting for a key",
+                  "press a CUSTOMIZE CONTROLS row first (menu_select c0), then menu_bind a frame "
+                  "later");
+          return;
+        }
+        std::string key = ge::console::lower(a[1]);
+        if (key != "escape" && key != "backspace" && key != "del" &&
+            !ge::console::normalize_key(a[1], key)) {
+          c.error("menu_bind: no key named '" + a[1] + "'",
+                  "name a key as bind does: a letter, shift, ctrl, alt, space, mouse2, f5");
+          return;
+        }
+        bind_key_ = key;
+      });
   con.add_command("menu_list",
                   "menu_list: the page up and its items (focus '>', disabled '-') printed",
                   [this](Con& c, const CArgs&) {
@@ -698,6 +724,11 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
   }
   dt_ = dt;
   waiting_fresh_ = false;
+  if (!waiting_.empty() && !bind_key_.empty()) {  // a recipe's key (`menu_bind`) comes now
+    press_key(std::exchange(bind_key_, std::string()), host);
+    return;
+  }
+  bind_key_.clear();
   if (!waiting_.empty()) return;  // the keys are press_key's until one comes
   if (pending_ != 0) {
     const int p = pending_;

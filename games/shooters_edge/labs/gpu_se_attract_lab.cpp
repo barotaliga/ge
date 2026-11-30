@@ -35,7 +35,7 @@
 #include <vector>
 
 #include "brush/write.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "console/console.hpp"
 #include "console/lex.hpp"
 #include "console/view.hpp"
@@ -132,7 +132,7 @@ void run(gl::Lab& lab) {
   const bool real = !basedir.empty();
   std::string error;
   cl::SearchPath files;
-  const ge::classicenhance::Profile* content = &ge::classicenhance::q1_profile();
+  const ge::classic::content::Profile* content = &ge::classic::content::q1_profile();
   std::string install, game;
   if (!real) {
     std::vector<uint8_t> pak;
@@ -209,12 +209,12 @@ void run(gl::Lab& lab) {
                                     .install = real ? install : "/games/classic",
                                     .playing = true}};
   if (real)
-    for (const ge::classicenhance::MissionPack* m : cl::packs_of(install, *content))
+    for (const ge::classic::content::MissionPack* m : cl::packs_of(install, *content))
       rows.push_back({.id = std::string(content->id),
                       .install = install,
                       .pack = std::string(m->folder),
                       .pack_name = std::string(m->name)});
-  rows.push_back({.id = content->id == ge::classicenhance::q1_profile().id ? "q2" : "q1",
+  rows.push_back({.id = content->id == ge::classic::content::q1_profile().id ? "q2" : "q1",
                   .install = "/games/other",
                   .playing = false});
   menu.games().set_games(std::move(rows));

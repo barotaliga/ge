@@ -14,22 +14,21 @@
 
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "net/sim_network.hpp"
 #include "net/status.hpp"
 #include "server/main.hpp"
 #include "server/server.hpp"
 #include "shooter/hull.hpp"
 #include "shooters_edge/client/remix_dedicated.hpp"
-#include "shooters_edge/net/q2_game.hpp"
 #include "shooters_edge/net/qw_client.hpp"
 #include "shooters_edge/net/qw_game.hpp"
+#include "shooters_edge/q2/net/q2_game.hpp"
 #include "vfs/pak.hpp"
 
 namespace cl = shooters_edge::client;
 namespace se = shooters_edge::net;
 namespace br = ge::brush;
-namespace ce = ge::classicenhance;
 namespace fs = std::filesystem;
 namespace gs = ge::server;
 namespace gn = ge::net;
@@ -76,8 +75,8 @@ struct Installs {
   fs::path q1 = root / "quake", q2 = root / "quake2";
   Installs() {
     fs::remove_all(root);
-    const ce::Profile& one = ce::q1_profile();
-    const ce::Profile* two = ce::find_profile("q2");
+    const ge::classic::content::Profile& one = ge::classic::content::q1_profile();
+    const ge::classic::content::Profile* two = ge::classic::content::find_profile("q2");
     CHECK(two != nullptr);
     write_pack(q1 / one.base_dir / "pak0.pak", {{"maps/halls.bsp", hull_halls()}});
     write_pack(q1 / one.base_dir / "pak1.pak", {{std::string(one.full_game), {1}}});
@@ -114,7 +113,7 @@ TEST(the_server_s_remix_says_why_it_stays_off) {
   const Installs in;
   cl::RemixFiles r;
   std::map<std::string, std::string> rules = {{"cr_enabled", "1"}};
-  const std::string q1 = in.q1.string(), base(ce::q1_profile().base_dir);
+  const std::string q1 = in.q1.string(), base(ge::classic::content::q1_profile().base_dir);
   CHECK(cl::open_server_remix(r, {}, "q1", q1, base, false).empty());
   std::string line = cl::open_server_remix(r, rules, "q1", q1, base, false);
   CHECK_MSG(!r.state.on && line.find("fs_basedir") != std::string::npos, line);

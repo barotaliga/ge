@@ -80,6 +80,7 @@ struct SpawnAsk {
   double seconds = 0;              // --for (0: until stopped)
   bool open_port = false;          // sv_open_port 1: the home router asked to forward the port
   std::string gateway;             // sv_gateway: the router to ask ("": the default route's)
+  std::string rendezvous;          // sv_rendezvous, sv_visibility listed ("": not listed)
   std::vector<std::string> extra;  // more flags or +commands, as given
 };
 

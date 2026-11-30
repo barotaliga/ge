@@ -2,8 +2,8 @@
 
 WORKING AREA: deleted when porting ends. Which settings of Quake II's stock server and stock
 game library (`q2-server-inventory.md`, written by a clean-room reader; the behaviour of each
-is there) our Quake II server has (`sesv -game 2`: `net/q2_game.hpp`, `net/q2_net_server.hpp`
-over our rules `server/q2_server.hpp`, or a hosted game library `server/q2_native.hpp`,
+is there) our Quake II server has (`sesv -game 2`: `q2/net/q2_game.hpp`, `q2/net/q2_net_server.hpp`
+over our rules `q2/server/q2_server.hpp`, or a hosted game library `q2/server/q2_native.hpp`,
 which answers its own library's settings), and the ranked candidates for the next rounds. Shaped
 like `server-gaps.md`, the first game's list.
 

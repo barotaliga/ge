@@ -38,7 +38,7 @@
 #include "brush/map.hpp"
 #include "brush/read.hpp"
 #include "brush/survey.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "core/num.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
@@ -48,14 +48,14 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/labs/arena_chart.hpp"
-#include "shooters_edge/net/q2_client.hpp"
-#include "shooters_edge/net/q2_net_server.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/net/qw_server.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/mod_match.hpp"
-#include "shooters_edge/server/q2_server.hpp"
 
 namespace {
 
@@ -503,7 +503,7 @@ void run(gl::Lab& lab) {
   std::error_code ec;
   if (std::filesystem::is_directory(install + "/baseq2", ec)) {  // a Quake II install
     const pf::GameProfile& game = *pf::find_game("q2");
-    const ge::classicenhance::Profile& content = pf::content_of(game);
+    const ge::classic::content::Profile& content = pf::content_of(game);
     if (!cl::open_game_dir(install, std::string(content.base_dir), files, error, content)) {
       lab.fail("se-control: " + error,
                "Pass --basedir and --game naming a Quake II install. Skill: net.");

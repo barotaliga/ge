@@ -4,7 +4,7 @@
 // first (demo_convert_q2.cpp: any protocol the reader takes), then each block is walked by
 // Quake II reader (demo_q2.cpp, its message spans) and its messages read into whole states: the
 // player's own and every entity in view, each frame a delta from the frame it names (or from
-// the baselines), as a client keeps them. The writer is server/q2_mvd2.hpp; the facts of the
+// the baselines), as a client keeps them. The writer is q2/server/q2_mvd2.hpp; the facts of the
 // target are in porting/shooters-edge/demo-formats-q2.md § 5.
 //
 // THE TARGET: a level's game state (the server data's count and game folder, every settings
@@ -33,7 +33,7 @@
 #include <vector>
 
 #include "shooters_edge/client/demo_convert.hpp"
-#include "shooters_edge/server/q2_mvd2.hpp"
+#include "shooters_edge/q2/server/q2_mvd2.hpp"
 
 namespace shooters_edge::client {
 

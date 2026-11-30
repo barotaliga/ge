@@ -20,11 +20,11 @@
 #include "core/output.hpp"
 #include "shooters_edge/client/installs.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
+#include "shooters_edge/q2/server/q2_campaign.hpp"
+#include "shooters_edge/q2/server/q2_native.hpp"
+#include "shooters_edge/q2/server/q2_pack.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/mod_match.hpp"
-#include "shooters_edge/server/q2_campaign.hpp"
-#include "shooters_edge/server/q2_native.hpp"
-#include "shooters_edge/server/q2_pack.hpp"
 
 namespace sb = ge::shooterbots;
 
@@ -50,10 +50,10 @@ fs::path entry_named(const fs::path& dir, std::string_view name) {
 }
 
 // Whether `base` (an install's base folder) holds the first numbered pack or its content zip.
-bool holds_first_pack(const fs::path& base, const ge::classicenhance::Profile& content) {
+bool holds_first_pack(const fs::path& base, const ge::classic::content::Profile& content) {
   std::error_code ec;
   for (const std::string& name :
-       {ge::classicenhance::pack_name(content, 0), ge::classicenhance::zip_name(content, 0)}) {
+       {ge::classic::content::pack_name(content, 0), ge::classic::content::zip_name(content, 0)}) {
     const fs::path p = entry_named(base, name);
     if (!p.empty() && fs::is_regular_file(p, ec)) return true;
   }
@@ -63,12 +63,12 @@ bool holds_first_pack(const fs::path& base, const ge::classicenhance::Profile& c
 }  // namespace
 
 bool check_game_folder(const std::string& folder, std::string* basedir, std::string* error,
-                       const ge::classicenhance::Profile& content) {
+                       const ge::classic::content::Profile& content) {
   std::error_code ec;
   fs::path root = fs::absolute(fs::path(folder), ec).lexically_normal();
   if (!root.has_filename()) root = root.parent_path();  // a trailing separator
   const std::string first =
-      std::string(content.base_dir) + "/" + ge::classicenhance::pack_name(content, 0);
+      std::string(content.base_dir) + "/" + ge::classic::content::pack_name(content, 0);
   if (!fs::is_directory(root, ec)) {
     *error = folder +
              " is not a folder. Pick the folder your game is installed in (the "
@@ -92,8 +92,8 @@ bool check_game_folder(const std::string& folder, std::string* basedir, std::str
     return false;
   }
   if (!holds_first_pack(base, content)) {
-    *error = base.string() + " holds no " + ge::classicenhance::pack_name(content, 0) + " (nor " +
-             ge::classicenhance::zip_name(content, 0) +
+    *error = base.string() + " holds no " + ge::classic::content::pack_name(content, 0) + " (nor " +
+             ge::classic::content::zip_name(content, 0) +
              "). Pick an install with its "
              "packs in place, or copy them from your game's media into " +
              base.string() + ".";
@@ -103,19 +103,19 @@ bool check_game_folder(const std::string& folder, std::string* basedir, std::str
   return true;
 }
 
-const ge::classicenhance::Profile* install_of(const std::string& folder, std::string* basedir,
-                                              std::string* error) {
+const ge::classic::content::Profile* install_of(const std::string& folder, std::string* basedir,
+                                                std::string* error) {
   std::string first_why;
-  for (const ge::classicenhance::Profile& p : ge::classicenhance::kProfiles) {
+  for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles) {
     std::string why;
     if (check_game_folder(folder, basedir, &why, p)) return &p;
     if (first_why.empty()) first_why = std::move(why);
   }
-  *error = first_why + " (the games known: " + ge::classicenhance::profile_ids() + ")";
+  *error = first_why + " (the games known: " + ge::classic::content::profile_ids() + ")";
   return nullptr;
 }
 
-std::string game_of(const std::string& basedir, const ge::classicenhance::Profile& content) {
+std::string game_of(const std::string& basedir, const ge::classic::content::Profile& content) {
   std::error_code ec;
   if (!content.multiplayer_dir.empty()) {
     const fs::path mp = fs::path(basedir.empty() ? "." : basedir) / content.multiplayer_dir;
@@ -129,11 +129,11 @@ std::string own_game_folder(const std::string& data_root) {
 }
 
 void choose_folder(Args& args, const BaseGame& base, const std::string& own) {
-  const ge::classicenhance::Profile* want =
-      base.game.empty() ? nullptr : ge::classicenhance::find_profile(base.game);
+  const ge::classic::content::Profile* want =
+      base.game.empty() ? nullptr : ge::classic::content::find_profile(base.game);
   if (!base.game.empty() && want == nullptr)
     out::warn("shooters_edge: " + std::string(kBaseGame) + " " + base.game +
-              " is no game this build knows (it knows " + ge::classicenhance::profile_ids() +
+              " is no game this build knows (it knows " + ge::classic::content::profile_ids() +
               "); next: set " + std::string(kBaseGame) + " to one of them, or \"\"");
   if (want == nullptr) {
     // Shooter's Edge's own game: its own folder in the data folder.
@@ -244,7 +244,7 @@ bool load_programs(const GameAdapter& adapter, const SearchPath& files,
   if (out.campaign != nullptr && game.id == "q1" &&
       !shooters_edge::server::campaign_mod(out.own_campaign, error))
     return false;
-  const ge::classicenhance::Profile& content = profiles::content_of(game);
+  const ge::classic::content::Profile& content = profiles::content_of(game);
   std::vector<uint8_t> store;
   out.registered = !find_file(files, content.full_game, store).empty();
   out.start_map = std::string(content.start_map);
@@ -257,7 +257,7 @@ bool load_programs(const GameAdapter& adapter, const SearchPath& files,
   out.episodes.start_map = out.start_map;
   out.episodes.first_maps.assign(game.episode_maps.begin(), game.episode_maps.end());
   out.first_map =
-      find_file(files, ge::classicenhance::asset_path(content.maps, out.start_map), store).empty()
+      find_file(files, ge::classic::content::asset_path(content.maps, out.start_map), store).empty()
           ? std::string(game.fallback_map)
           : out.start_map;
   // NEW GAME as the packs' default.cfg names it (a pack's own first map and its movies first),
@@ -265,7 +265,7 @@ bool load_programs(const GameAdapter& adapter, const SearchPath& files,
   std::string map, shows;
   const std::span<const uint8_t> cfg = find_file(files, "default.cfg", store);
   if (new_game_level(std::string(cfg.begin(), cfg.end()), map, shows) &&
-      !find_file(files, ge::classicenhance::asset_path(content.maps, map), store).empty()) {
+      !find_file(files, ge::classic::content::asset_path(content.maps, map), store).empty()) {
     out.first_map = map;
     out.new_game_shows = shows;
   }
@@ -314,7 +314,7 @@ namespace {
 // NEW GAME and `coopgame` for a game whose own rules keep the campaign (GameContent's
 // `rules_campaign`): the multiplayer program's game on the first map with `deathmatch` 0, `coop`
 // off or on; a new game each time (`ListenOptions::new_game`). `coopgame` seats its companions
-// once the game has started (client/q2_party.hpp), `addbot` and `removebot` after.
+// once the game has started (q2/client/q2_party.hpp), `addbot` and `removebot` after.
 void rules_campaign_commands(ge::console::Console& con, Listen& listen, const GameContent& content,
                              std::string& next_map) {
   using CArgs = ge::console::Args;
@@ -427,7 +427,7 @@ void campaign_commands(ge::console::Console& con, Listen& listen, const SearchPa
   if (content.campaign == nullptr) {
     for (const char* name : {"newgame", "coopgame", "save", "load", "savegame", "loadgame"})
       con.remove_command(name);
-    if (content.rules_campaign) {  // Quake II's game keeps its own saves (server/q2_save.hpp)
+    if (content.rules_campaign) {  // Quake II's game keeps its own saves (q2/server/q2_save.hpp)
       rules_campaign_commands(con, listen, content, next_map);
       save_commands(con, listen, files, load_ask, false);
     }
@@ -500,7 +500,7 @@ bool start_map(Listen& listen, const GameContent& content, std::unique_ptr<Loade
   const bool fresh = content.rules_campaign && listen.opt.new_game;
   listen.opt.new_game = false;
   if (fresh) {  // the new game's companions seated once it runs (`coopgame <bots>`)
-    // A campaign has no lobby (its companions are the game's own, client/q2_party.hpp): the
+    // A campaign has no lobby (its companions are the game's own, q2/client/q2_party.hpp): the
     // server starts without one, and sv_lobby stays as the player set it for the next match.
     const bool lobby = listen.opt.lobby;
     listen.opt.lobby = false;

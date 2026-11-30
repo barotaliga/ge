@@ -69,9 +69,9 @@
 #include <vector>
 
 #include "capture/gallery.hpp"
+#include "classic/enhance_switches.hpp"
 #include "classicenhance/menu.hpp"
 #include "classicenhance/progress.hpp"
-#include "classicenhance/switches.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/classic_view.hpp"
@@ -264,9 +264,10 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   std::string waiting_page_;                  // the page of the key row waiting
   std::string waiting_;                       // the CUSTOMIZE CONTROLS row waiting for a key, or ""
   bool waiting_fresh_ = false;                // it started this frame
+  std::string bind_key_;  // a recipe's key for the row waiting (`menu_bind`), given next frame
 
   bool in_enhance_ = false;
-  ge::classicenhance::Switches switches_;
+  ge::classic::Switches switches_;
   bool auto_ = true;         // fs_enhance_auto
   bool load_asked_ = false;  // LOAD GAME pressed, the window not told yet
   std::string game_;         // the install loaded

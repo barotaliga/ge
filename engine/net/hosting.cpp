@@ -17,7 +17,8 @@ namespace {
 
 bool same(const Advert& a, const Advert& b) {
   return a.port == b.port && a.seated == b.seated && a.max_players == b.max_players &&
-         a.phase == b.phase && a.flags == b.flags && std::strcmp(a.name, b.name) == 0;
+         a.phase == b.phase && a.flags == b.flags && a.host_id == b.host_id && a.tag == b.tag &&
+         std::strcmp(a.name, b.name) == 0;
 }
 
 void advertise(Hosting& h, bool listed, int64_t now_us) {
@@ -162,7 +163,10 @@ void start(Hosting& h, const HostingConfig& config, Node& node, SessionHost* ses
     advert_name(h.advert, config.name.c_str());
   }
   h.advert.session = h.config.session;
-  h.advert.flags = config.locked ? kAdvertLocked : 0;
+  h.advert.flags = static_cast<uint8_t>((config.locked ? kAdvertLocked : 0) |
+                                        (config.sealed ? kAdvertSealed : 0));
+  h.advert.host_id = config.sealed ? config.host_id : 0;
+  h.advert.tag = config.sealed ? config.tag : 0;
 }
 
 }  // namespace

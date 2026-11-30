@@ -1,4 +1,4 @@
-// games/shooters_edge/net/q2_net*.hpp, q2_client.hpp, q2_net_server.hpp: Quake II's
+// games/shooters_edge/q2/net/q2_net*.hpp, q2_client.hpp, q2_net_server.hpp: Quake II's
 // live protocol. A move and its checksum come back as written; the scripted client joins the
 // Quake II's net server on the simulated network through the whole signon, its frames are deltas,
 // its recording walks whole, and a client that walks forward is seen to move; refusals read as a
@@ -36,17 +36,17 @@
 #include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/net/native.hpp"
-#include "shooters_edge/net/q2_admin.hpp"
-#include "shooters_edge/net/q2_client.hpp"
-#include "shooters_edge/net/q2_game.hpp"
-#include "shooters_edge/net/q2_net.hpp"
-#include "shooters_edge/net/q2_net_server.hpp"
-#include "shooters_edge/net/q2_remote.hpp"
 #include "shooters_edge/net/qw_match_record.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/net/qw_wire.hpp"
-#include "shooters_edge/server/q2_server.hpp"
-#include "shooters_edge/server/q2_wire.hpp"
+#include "shooters_edge/q2/net/q2_admin.hpp"
+#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_game.hpp"
+#include "shooters_edge/q2/net/q2_net.hpp"
+#include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 #include "shooters_edge_q2_rig.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/partial.hpp"
@@ -275,7 +275,7 @@ TEST(a_client_is_told_the_server_info_its_protocol_lacks) {
   CHECK(cl::remix_told(d.state.serverinfo).items == "q1");
 }
 
-// Protocols 35 and 36 (net/q2_proto_in.hpp): each joins, walks on deltas and keeps a recording
+// Protocols 35 and 36 (q2/net/q2_proto_in.hpp): each joins, walks on deltas and keeps a recording
 // of protocol 34 that reads whole; 36 on either channel, its moves batched or one a packet.
 TEST(a_client_of_each_later_protocol_joins_and_plays) {
   struct Case {

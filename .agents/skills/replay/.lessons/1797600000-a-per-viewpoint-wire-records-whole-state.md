@@ -1,7 +1,7 @@
 ---
 title: A game whose wire speaks for one viewpoint records every slot's state whole
 date: 2026-11-15
-scope: games/shooters_edge/net/q2_game_tv.cpp, engine/server/record.cpp
+scope: games/shooters_edge/q2/net/q2_game_tv.cpp, engine/server/record.cpp
 concepts: [server-record, whole-state, keyframe, watch-hooks, player-view, q2-game]
 ---
 

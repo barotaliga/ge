@@ -1,7 +1,7 @@
 ---
 title: A staged shot on Quake II's runner zeroes the spawn's turn and waits out the refire
 date: 2026-11-12
-scope: games/shooters_edge/labs/se_midair_lab.cpp, tests/shooters_edge_midair_test.cpp, games/shooters_edge/server/q2_fight.cpp
+scope: games/shooters_edge/labs/se_midair_lab.cpp, tests/shooters_edge_midair_test.cpp, games/shooters_edge/q2/server/q2_fight.cpp
 concepts: [q2, staged-shot, delta-angles, refire, rocket, knockback, midair, scenario]
 ---
 

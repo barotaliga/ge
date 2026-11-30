@@ -46,8 +46,8 @@
 #include <vector>
 
 #include "brush/write.hpp"
-#include "classicenhance/profile.hpp"
-#include "classicenhance/switches.hpp"
+#include "classic/content/profile.hpp"
+#include "classic/enhance_switches.hpp"
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
 #include "core/output.hpp"
@@ -638,13 +638,13 @@ void run(gl::Lab& lab) {
       namespace lk = shooters_edge::look;
       struct RowLevel {
         const char* id;
-        bool ge::classicenhance::Switches::*on;
+        bool ge::classic::Switches::*on;
         std::string lk::Picture::*level;
       };
       const RowLevel rows[] = {
-          {"r_shadows_live", &ge::classicenhance::Switches::shadows, &lk::Picture::shadows_quality},
-          {"r_water", &ge::classicenhance::Switches::water, &lk::Picture::water_quality},
-          {"r_skies", &ge::classicenhance::Switches::skies, &lk::Picture::skies_quality}};
+          {"r_shadows_live", &ge::classic::Switches::shadows, &lk::Picture::shadows_quality},
+          {"r_water", &ge::classic::Switches::water, &lk::Picture::water_quality},
+          {"r_skies", &ge::classic::Switches::skies, &lk::Picture::skies_quality}};
       for (const RowLevel& rl : rows) {
         for (const lk::Stop st : {lk::Stop::off, lk::Stop::low, lk::Stop::medium}) {
           lk::Picture at = picture;
@@ -671,7 +671,7 @@ void run(gl::Lab& lab) {
       con.execute(eq == std::string_view::npos ? item : item.substr(eq + 1));
       if (!row(label, at, false)) return;
     }
-    for (const ge::classicenhance::SwitchSpec& sw : ge::classicenhance::switches()) {
+    for (const ge::classic::SwitchSpec& sw : ge::classic::switches()) {
       if (stops || !lab.arg("price-cvars").empty()) break;
       if (sw.bake || sw.group == "SOUND" || !(picture.ce.*sw.field)) continue;
       const std::string only = "," + lab.arg("price-only") + ",";
@@ -740,7 +740,8 @@ const gl::LabSpec kSpec{
      {"format", "single",
       "the written demo's format: single, client, multiview, or match (four players)"},
      {"basedir", "", "a folder holding a game folder: play its demo instead of the fixture"},
-     {"game", ge::classicenhance::kProfiles[0].base_dir.data(), "the game folder under --basedir"},
+     {"game", ge::classic::content::kProfiles[0].base_dir.data(),
+      "the game folder under --basedir"},
      {"demo", "demo1", "the demo to play, by name or path"},
      {"look", "", "r_look for the run: classic or modern (empty: the game's default)"},
      {"particles", "",

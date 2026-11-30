@@ -10,7 +10,7 @@
 
 #include "classic/q2_fx_switches.hpp"
 #include "shooters_edge/client/own_missiles.hpp"
-#include "shooters_edge/client/q2_look.hpp"
+#include "shooters_edge/q2/client/q2_look.hpp"
 
 namespace shooters_edge::client {
 

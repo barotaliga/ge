@@ -1,7 +1,7 @@
 ---
 title: A game loaded under a running window keeps its players' bodies only if the reconnect takes them over
 date: 2026-11-15
-scope: games/shooters_edge/server/q2_save.cpp, games/shooters_edge/server/q2_server.cpp, games/shooters_edge/client/listen.cpp
+scope: games/shooters_edge/q2/server/q2_save.cpp, games/shooters_edge/q2/server/q2_server.cpp, games/shooters_edge/client/listen.cpp
 concepts: [load, restored, reconnect, sequence, digest, contract]
 ---
 

@@ -90,7 +90,7 @@ bool inside(const std::string& path, const std::string& root) {
 
 namespace {
 
-std::string pack_words(const std::vector<const ge::classicenhance::MissionPack*>& packs) {
+std::string pack_words(const std::vector<const ge::classic::content::MissionPack*>& packs) {
   std::string out;
   for (size_t i = 0; i < packs.size(); i++) {
     if (i > 0) out += i + 1 == packs.size() ? " and " : ", ";
@@ -103,7 +103,8 @@ bool has_game(const content::ImportReport& r) {
   std::error_code ec;
   return r.base ||
          std::filesystem::is_regular_file(
-             std::filesystem::path(r.game_dir) / ge::classicenhance::first_pack_path(*r.game), ec);
+             std::filesystem::path(r.game_dir) / ge::classic::content::first_pack_path(*r.game),
+             ec);
 }
 
 }  // namespace

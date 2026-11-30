@@ -31,25 +31,25 @@ the game's own letters, and the text a player reads. Settings and commands are t
 
 | | Quake | Quake II | Next: the third | Next: the sector family |
 | --- | --- | --- | --- | --- |
-| Adapter | `client/qw_adapter.cpp` | `client/q2_adapter.cpp` | a file of its own | a file of its own |
+| Adapter | `client/qw_adapter.cpp` | `q2/client/q2_adapter.cpp` | a file of its own | a file of its own |
 | Layer | `add_first` in `client/cvar_layers.cpp` | `add_q2` | `add_<game>` | `add_<game>` |
-| Status bar | its pictures in fixed places | a layout program from the server (`hud/q2_layout.hpp`, `client/q2_bar.hpp`, `server/q2_bar.hpp`), its scale, switches and lag graph (`client/q2_view.hpp`) | its client half's HUD (bytecode or native) | its own bar |
+| Status bar | its pictures in fixed places | a layout program from the server (`q2/hud/q2_layout.hpp`, `q2/client/q2_bar.hpp`, `q2/server/q2_bar.hpp`), its scale, switches and lag graph (`q2/client/q2_view.hpp`) | its client half's HUD (bytecode or native) | its own bar |
 | Menu letters | carved letters cut from its strips (`menu/carved_letters.hpp`) | plate letters cut as ink (`menu/plate_letters.hpp`) | its own font pictures | its own font lumps |
-| Menu pages | `menu::classic_menu()` | its own pages (`menu/q2_pages.cpp`: its setup pages, key rows, deathmatch flags by bit, the in-game page ESCAPE opens in a level), with `q2pro.menu` read over them (`menu/menu_script.hpp`, `menu_script`) | its own (multiplayer only) | its own |
+| Menu pages | `menu::classic_menu()` | its own pages (`q2/menu/q2_pages.cpp`: its setup pages, key rows, deathmatch flags by bit, the in-game page ESCAPE opens in a level), with `q2pro.menu` read over them (`menu/menu_script.hpp`, `menu_script`) | its own (multiplayer only) | its own |
 | Save slots' word | "--- UNUSED SLOT ---" (`kUnusedSlot`) | `kEmptySlot` (`menu::q2_menu()`) | its own | its own |
-| Field of view | the player's own `fov` | the server's, drawn between frames (`client/q2_view.hpp`: `cl_adjustfov`, `uf`) | its own | its own |
+| Field of view | the player's own `fov` | the server's, drawn between frames (`q2/client/q2_view.hpp`: `cl_adjustfov`, `uf`) | its own | its own |
 | Plaques | the pack's pause and loading pictures (`menu::draw_plaque`, `scr_showpause`) | its own | its own | its own |
-| Map commands, game clock, console log | the map commands (every game's) | `client/q2_session.hpp` (`cl_beginmapcmd`, `timescale`, `cl_autopause`, the read-only state), `client/console_log.hpp` (`logfile`) | its own | its own |
-| Own view from behind | every game's `cam_chase` (a cheat; Quake's `chase_active`) and `cam_chase_angle`, at `cam_dist` (Quake's `chase_back`), joined and hosted; `cam_thirdperson` over demos and watching | the same, `cam_dist` 60 (its `cl_thirdperson_range`) (`client/q2_session.hpp`'s `view_behind`) | the shared one | the shared one |
+| Map commands, game clock, console log | the map commands (every game's) | `q2/client/q2_session.hpp` (`cl_beginmapcmd`, `timescale`, `cl_autopause`, the read-only state), `client/console_log.hpp` (`logfile`) | its own | its own |
+| Own view from behind | every game's `cam_chase` (a cheat; Quake's `chase_active`) and `cam_chase_angle`, at `cam_dist` (Quake's `chase_back`), joined and hosted; `cam_thirdperson` over demos and watching | the same, `cam_dist` 60 (its `cl_thirdperson_range`) (`q2/client/q2_session.hpp`'s `view_behind`) | the shared one | the shared one |
 | Effect switches | `cl_gibfilter`, `r_muzzleflash`, `r_rocketlight` ... | `classic/q2_fx_switches.hpp` (`cl_disable_particles`, `cl_disable_explosions`, `cl_dlight_hacks`, `cl_muzzlelight_time`, `cl_muzzleflashes`) | its own | its own |
 | Footsteps and loops heard | the sounds as sent | `cl_footsteps` 0 and `s_ambient` (`client/demo_sound.hpp`'s `switches_from`) | its own | its own |
 | Rail trail beams | the game's own specks | `cl_railtrail_*`, `cl_railcore_*`, `cl_railspiral_*` (`client/world_fx.cpp`'s `q2_rail_trail`) | its own | its own |
 | Sound out of focus | always heard | `s_autofocus` (`platform/window_cvars.hpp`, every game) | the engine's | the engine's |
 | Music | `cd`, `bgmvolume` | `ogg_enable`, `ogg_volume`, `ogg_shuffle`, `ogg_menu_track` over the engine's music (`audio/music_console.hpp`) | its own | its own |
-| Hit markers | none | `cl_hit_markers`, `scr_hit_marker_time` on temporary entity 128 (`client/q2_bar.cpp`'s `draw_q2_hit_marker`), sent by our server to a client that asks (`*ge_ext` bit 1024) | its own | its own |
-| Download switches | the server's `sv_download_*` | `allow_download` and its kinds gate what joining fetches (`net/q2_downloads.hpp`), `cl_nodelta` | its own | its own |
+| Hit markers | none | `cl_hit_markers`, `scr_hit_marker_time` on temporary entity 128 (`q2/client/q2_bar.cpp`'s `draw_q2_hit_marker`), sent by our server to a client that asks (`*ge_ext` bit 1024) | its own | its own |
+| Download switches | the server's `sv_download_*` | `allow_download` and its kinds gate what joining fetches (`q2/net/q2_downloads.hpp`), `cl_nodelta` | its own | its own |
 | See-through weapon | none | `r_viewmodel_alpha` (`view/hand.hpp`'s `alpha`) | its own | its own |
-| Network trouble words | the turtle (`showturtle`) and the net picture in the view's corner (`client/trouble_icons.hpp`) | `scr_showturtle` (`client/q2_bar.cpp`'s `add_q2_turtle`) | its own | its own |
+| Network trouble words | the turtle (`showturtle`) and the net picture in the view's corner (`client/trouble_icons.hpp`) | `scr_showturtle` (`q2/client/q2_bar.cpp`'s `add_q2_turtle`) | its own | its own |
 | The window's style | always a usual window | `vid_noborder`, `vid_notitle`, `vid_alwaysontop`, `vid_noresize` (`platform/window_cvars.hpp`) | the engine's | the engine's |
 | The window's size and place | as the game opens it | `vid_geometry`, `WxH+X+Y` (`platform/window_cvars.hpp`) | the engine's | the engine's |
 | Console scroll-back | stays where scrolled | `con_scroll` (`console/view.hpp`, every game) | the engine's | the engine's |
@@ -72,10 +72,10 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | Under water | the view breathes (`r_waterwarp`) | also `gl_waterwarp`, the view rippled (`render/post.hpp`'s PostRipple) | `r_waterwarp` | `r_waterwarp` |
 | The light on walls and models | `r_modulate` (the walls) | `gl_modulate_world`, `gl_modulate_entities`, `gl_doublelight_entities`, `gl_dotshading`, `gl_coloredlightmaps`, `gl_dlight_falloff`, `cl_lerp_lightstyles` (`classic/q2_fx_switches.hpp`) | the classic's | the classic's |
 | Explosions stepped by frames | none | `cl_smooth_explosions` 0 (`classic/q2_fx_switches.hpp`'s q2_blast_age) | none | none |
-| Status bar pictures | sharp | `gl_bilerp_pics`, `gl_gamma_scale_pics` (`client/q2_bar.cpp`) | sharp | sharp |
-| Development graph | none | `scr_timegraph`, `scr_debuggraph`, `scr_debuggraph_height`, `scr_debuggraph_scale`, `scr_debuggraph_shift` along the bottom (`client/q2_bar.cpp` over `hud/bottom_graph.hpp`) | its own | its own |
+| Status bar pictures | sharp | `gl_bilerp_pics`, `gl_gamma_scale_pics` (`q2/client/q2_bar.cpp`) | sharp | sharp |
+| Development graph | none | `scr_timegraph`, `scr_debuggraph`, `scr_debuggraph_height`, `scr_debuggraph_scale`, `scr_debuggraph_shift` along the bottom (`q2/client/q2_bar.cpp` over `hud/bottom_graph.hpp`) | its own | its own |
 | Command packets | `localid`: a server browser on this machine sends commands that carry it (`net/qw_client.cpp`) | none | its own | its own |
-| Setup figure | the player's model drawn live beside the rows (`menu/player_view.hpp`): its skin and colours, a colour picker of swatches, the WEAPON row's weapon (the carried one with `r_drawvweps`), a click fires it, a drag turns it; the CPU drawing is `overview/mesh_picture.hpp`'s `draw_turned`, the figure art `classic/figure_art.hpp`; the pack's still figure only when the files lack the model | the same page under its model and skin rows (`menu/q2_pages.cpp`), no colours | its own | its own |
+| Setup figure | the player's model drawn live beside the rows (`menu/player_view.hpp`): its skin and colours, a colour picker of swatches, the WEAPON row's weapon (the carried one with `r_drawvweps`), a click fires it, a drag turns it; the CPU drawing is `overview/mesh_picture.hpp`'s `draw_turned`, the figure art `classic/figure_art.hpp`; the pack's still figure only when the files lack the model | the same page under its model and skin rows (`q2/menu/q2_pages.cpp`), no colours | its own | its own |
 | Screenshot names | by the time | `gl_screenshot_template` (`quakeXXX`) and `gl_screenshot_compression` over `scr_template` and `scr_compression` (`capture/screenshot.hpp`) | by the time | the engine's |
 
 ## Adding a game
@@ -108,14 +108,14 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | Speakers swapped (`s_swapstereo`) | both games' later clients | `engine/audio/synth.hpp`'s `swap_stereo`, `client/room_ear.hpp` |
 | Two ears for headphones (`s_hrtf`, Quake II's `al_hrtf`): the far ear later, softer and duller | Quake II's later client | `engine/audio/synth.hpp`'s `binaural`, `client/room_ear.hpp` |
 | The folder the game writes in (`+set fs_homedir`) | Quake II's later client, any game's here | `client/take_in.hpp` |
-| A hit's flash as a frame round the view's edge (`v_damagecshift_frac`; Quake 0, its flat flash) | Quake II's later client, every classic game's here | `engine/render/post.hpp`'s `set_post_edge_blend`, `app/look.hpp`'s `toned_tints`, `server/q2_blend.hpp` |
-| The user info sent again the moment a setting in it changes (name, skin, hand, fov, msg) | Quake II's later client; Quake's colours, rate and password before | `net/q2_remote.hpp`'s `q2_user_info_moved`, `net/qw_remote.cpp`'s `user_info_step` |
+| A hit's flash as a frame round the view's edge (`v_damagecshift_frac`; Quake 0, its flat flash) | Quake II's later client, every classic game's here | `engine/render/post.hpp`'s `set_post_edge_blend`, `app/look.hpp`'s `toned_tints`, `q2/server/q2_blend.hpp` |
+| The user info sent again the moment a setting in it changes (name, skin, hand, fov, msg) | Quake II's later client; Quake's colours, rate and password before | `q2/net/q2_remote.hpp`'s `q2_user_info_moved`, `net/qw_remote.cpp`'s `user_info_step` |
 | Typed history kept to a length (`con_history`) | Quake II's client | `engine/console/view.hpp` |
 | The string commands (`alias_in`, `cvar_in`, `set_bind_str`, `hash` ...), `msg_trigger` levels, `$triggermatch` | Quake's later clients | `engine/console/script_strings.cpp`, `script.cpp` |
 | Alias arguments `$0`, `$@`, `${1-3}`, `%1`; `if ... eq/ne/isin` | Quake II's later client | `engine/console/lex.cpp`, `script.cpp` |
 | The team's `$` macros, `$ledpoint`, `$ledstatus`, the match's `f_` hooks, fake names, flood protection, `cl_nofake`, the sound trigger, `f_version` answers | Quake's later clients | `client/team_macros.hpp`, `team_chat.hpp`, `chat_lines.hpp` (the classic layer) |
 | `loc_draw` markers at the place points, `$cl_surface` | Quake II's later client | `client/place_names.hpp` (`place_markers`), `client/world_fx.cpp`, `client/face_hit.hpp` |
-| Map commands (`cl_beginmapcmd`, `cl_changemapcmd`, `cl_disconnectcmd`), `$loc_here`, `$loc_there` | Quake II's later client | `client/q2_session.hpp` (`add_shared_session_cvars`), `place_names.hpp` |
+| Map commands (`cl_beginmapcmd`, `cl_changemapcmd`, `cl_disconnectcmd`), `$loc_here`, `$loc_there` | Quake II's later client | `q2/client/q2_session.hpp` (`add_shared_session_cvars`), `place_names.hpp` |
 
 | Drawback left behind | How |
 | --- | --- |

@@ -42,7 +42,7 @@
 #include "brush/map.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "progs/vm.hpp"
@@ -51,12 +51,12 @@
 #include "shooters_edge/livemap/live_map.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/server/q2_campaign.hpp"
-#include "shooters_edge/server/q2_items.hpp"
-#include "shooters_edge/server/q2_native.hpp"
-#include "shooters_edge/server/q2_native_host.hpp"
-#include "shooters_edge/server/q2_server.hpp"
-#include "shooters_edge/server/q2_wire.hpp"
+#include "shooters_edge/q2/server/q2_campaign.hpp"
+#include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_native.hpp"
+#include "shooters_edge/q2/server/q2_native_host.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
@@ -588,7 +588,7 @@ std::string yes(bool b) { return b ? "yes" : "NO"; }
 
 void run(gl::Lab& lab) {
   const pf::GameProfile& game = *pf::find_game("q2");
-  const ge::classicenhance::Profile& content = pf::content_of(game);
+  const ge::classic::content::Profile& content = pf::content_of(game);
   std::string error;
   cl::SearchPath files;
   const bool own = lab.arg("game").empty();

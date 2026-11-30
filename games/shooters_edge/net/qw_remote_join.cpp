@@ -14,8 +14,8 @@
 #include "net/token.hpp"
 #include "net/udp_socket.hpp"
 #include "shooters_edge/net/native.hpp"
-#include "shooters_edge/net/q2_client.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q2/net/q2_client.hpp"
 
 namespace shooters_edge::net {
 

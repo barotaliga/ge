@@ -1,5 +1,5 @@
-// Tests: Ground Zero's plat that goes either way (games/shooters_edge/server/q2_gz_plat.cpp) in a
-// hall built here: called from the bottom it rises and comes back down, a rider at the bottom is
+// Tests: Ground Zero's plat that goes either way (games/shooters_edge/q2/server/q2_gz_plat.cpp) in
+// a hall built here: called from the bottom it rises and comes back down, a rider at the bottom is
 // carried up, a toggle stays where it is sent, one resting at the top waits there, a named one
 // idles at the top until a use sends it down, and its targets fire at each end.
 //
@@ -14,8 +14,8 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/server/q2_map.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

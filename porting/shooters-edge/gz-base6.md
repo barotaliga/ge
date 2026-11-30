@@ -1,4 +1,4 @@
-Clean-room answers (no code), built on in games/shooters_edge/server/q2_gz_triggers.cpp.
+Clean-room answers (no code), built on in games/shooters_edge/q2/server/q2_gz_triggers.cpp.
 
 # Ground Zero section 6 follow-ups: answers
 

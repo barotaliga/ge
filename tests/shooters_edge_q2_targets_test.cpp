@@ -1,4 +1,4 @@
-// Tests: Quake II's other single-player entities (games/shooters_edge/server/q2_targets.cpp)
+// Tests: Quake II's other single-player entities (games/shooters_edge/q2/server/q2_targets.cpp)
 // in a hall built here: a key lock asks for its key and then spends it, a counter counts down to
 // its targets, a barrel shot blows a moment later and hurts who stands by, a laser burns who
 // stands in its beam, a killbox kills who is in it, a light ramp steps a light's letter, a string
@@ -23,11 +23,11 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "classic/q2_move.hpp"
-#include "shooters_edge/server/q2_items.hpp"
-#include "shooters_edge/server/q2_map.hpp"
-#include "shooters_edge/server/q2_monsters.hpp"
-#include "shooters_edge/server/q2_server.hpp"
-#include "shooters_edge/server/q2_wire.hpp"
+#include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_monsters.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 
 namespace {
 

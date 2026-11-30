@@ -89,7 +89,7 @@ changes); in co-op and single player the same line only when `maxclients` is abo
 `<name> disconnected` when a player leaves (any mode). The entry also throws the login flash at
 him (deathmatch always; otherwise only when `maxclients` is above 1), the leaving the logout
 flash. Ours [ours]: the flashes exist; the two lines go only to the server's own log
-(`net/q2_net_server.cpp`'s note), never to the players.
+(`q2/net/q2_net_server.cpp`'s note), never to the players.
 
 **R4 (1, DM) The limit lines.** [read] When `timelimit` (minutes) is reached: `Timelimit hit.`; when
 any client's score reaches `fraglimit`: `Fraglimit hit.`; both to everyone at the high level,
@@ -131,7 +131,7 @@ landed). The base campaign's only such start in use is cool1's `power2a`.
 
 **R7 (1, coop) Over the network, a co-op player's carried state is lost at every level change.**
 [ours, derived from our code; confirm with a test] When the level changes, the network server
-(`net/q2_net_server.cpp`) re-seats each client on its `begin` by calling the rules' connect,
+(`q2/net/q2_net_server.cpp`) re-seats each client on its `begin` by calling the rules' connect,
 and our Quake II rules' connect (`q2_server.cpp`) rebuilds the player record from nothing
 unless the slot was restored from a save. That throws away the carried body (health, armour,
 weapons, ammo, keys) and the score before the player is placed. The listen server in the window
@@ -202,7 +202,7 @@ only in deathmatch. A player changes his `spectator` user setting; at the start 
   `<name> joined the game` (high level, no full stop). A returning player gets the login flash
   and the 14 × 8 ms hold.
 
-Ours [ours]: spectator is fixed at connect (`net/q2_net_server.cpp`); a later change of the
+Ours [ours]: spectator is fixed at connect (`q2/net/q2_net_server.cpp`); a later change of the
 setting does nothing (`q2_server.cpp` stores it only).
 
 **R16 (2, DM) The chase camera.** [read] A spectator who presses attack starts following the

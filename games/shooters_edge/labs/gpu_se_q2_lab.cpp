@@ -1,9 +1,9 @@
 // LAB `se-q2`: QUAKE II'S MAPS ENTERED. A game folder of Quake II (its base folder of
 // numbered packs, as an install lays it out) opened through the client's search path with the
-// Quake II's content row and adapter (client/q2_adapter.cpp: the calls every classic game shares,
-// client/adapter_parts.hpp), each map read (version 38: the textures named in the map, their
-// pixels in wall texture files, plugins/brush/wal.hpp, coloured by the palette at the end of a PCX
-// picture), its world made as the window makes it (client/world_draw.hpp) and drawn from the
+// Quake II's content row and adapter (q2/client/q2_adapter.cpp: the calls every classic game
+// shares, client/adapter_parts.hpp), each map read (version 38: the textures named in the map,
+// their pixels in wall texture files, plugins/brush/wal.hpp, coloured by the palette at the end of
+// a PCX picture), its world made as the window makes it (client/world_draw.hpp) and drawn from the
 // player's start looking four ways, each view the classic look on the left and the modern look
 // (every classic-enhance switch at its default) on the right. The counts (maps, textures, textures
 // found in their files, entities, starts) are deterministic metrics; the pictures are measured.
@@ -36,7 +36,7 @@
 #include "brush/read.hpp"
 #include "brush/wal.hpp"
 #include "brush/write.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "gpu/device.hpp"
@@ -52,8 +52,8 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/server/q2_server.hpp"
-#include "shooters_edge/server/q2_wire.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
@@ -329,7 +329,7 @@ void run(gl::Lab& lab) {
   const uint32_t h = size.size() > 1 ? static_cast<uint32_t>(size[1]) : 360;
   const pf::GameProfile& game = *pf::find_game("q2");
   const cl::GameAdapter& adapter = cl::adapter_of(game);
-  const ge::classicenhance::Profile& content = pf::content_of(game);
+  const ge::classic::content::Profile& content = pf::content_of(game);
   std::string error;
   cl::SearchPath files;
   const bool own = lab.arg("game").empty();
@@ -384,7 +384,7 @@ void run(gl::Lab& lab) {
     map->from_file = true;
     std::vector<uint8_t> store;
     const std::span<const uint8_t> bytes =
-        cl::find_file(files, ge::classicenhance::asset_path(content.maps, name), store);
+        cl::find_file(files, ge::classic::content::asset_path(content.maps, name), store);
     map->file.assign(bytes.begin(), bytes.end());
     ge::brush::Map read;
     if (!ge::brush::read_bsp(map->file, &read, &error)) {

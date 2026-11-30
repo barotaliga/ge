@@ -6,9 +6,9 @@
 // ge:test tests/shooters_edge_listen_test.cpp
 #include "shooters_edge/client/listen.hpp"
 #include "prof/zones.hpp"
-#include "shooters_edge/client/q2_look.hpp"
 #include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/server/q2_map.hpp"
+#include "shooters_edge/q2/client/q2_look.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -29,19 +29,19 @@
 #include "progs/vm.hpp"
 #include "server/net_restart.hpp"
 #include "shooter/client.hpp"
-#include "shooters_edge/client/q2_flash_fx.hpp"
-#include "shooters_edge/client/q2_model_fx.hpp"
-#include "shooters_edge/client/q2_temp_fx.hpp"
+#include "shooters_edge/q2/client/q2_flash_fx.hpp"
+#include "shooters_edge/q2/client/q2_model_fx.hpp"
+#include "shooters_edge/q2/client/q2_temp_fx.hpp"
+#include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_native.hpp"
+#include "shooters_edge/q2/server/q2_save.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/campaign_save.hpp"
 #include "shooters_edge/server/commands.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/q1_save.hpp"
-#include "shooters_edge/server/q2_fight.hpp"
-#include "shooters_edge/server/q2_native.hpp"
-#include "shooters_edge/server/q2_save.hpp"
-#include "shooters_edge/server/q2_server.hpp"
 
 namespace sb = ge::shooterbots;
 
@@ -1403,7 +1403,7 @@ bool listen_lobby(Listen& l, std::string_view line) {
     catch_up(l);
     return taken;
   }
-  // Quake II's own single-player or coop game: its companions (client/q2_party.hpp), which
+  // Quake II's own single-player or coop game: its companions (q2/client/q2_party.hpp), which
   // the game seats on its rules.
   if (bot_word && !l.room && l.rules != nullptr && sv::q2_of(*l.rules) != nullptr &&
       l.host != nullptr && l.host->words != nullptr && l.host->game != nullptr) {
@@ -1485,16 +1485,17 @@ bool listen_campaign_word(Listen& l, const std::string& line) {
     l.rules->client_command(0, line);
     return true;
   }
+  // The level's commands go to the server's console in any game the window hosts, deathmatch too.
+  if (word == "restart" || word == "changelevel") {
+    l.rules->console(line);
+    return true;
+  }
   if (l.campaign_host == nullptr) return false;
   for (const char* w : {"god", "notarget", "noclip", "fly", "give", "kill", "pause"})
     if (word == w) {
       l.rules->client_command(0, line);
       return true;
     }
-  if (word == "restart" || word == "changelevel") {
-    l.rules->console(line);
-    return true;
-  }
   return false;
 }
 

@@ -17,8 +17,8 @@
 
 #include "brush/read.hpp"
 #include "brush/write.hpp"
+#include "classic/content/profile.hpp"
 #include "classic/q2_move.hpp"
-#include "classicenhance/profile.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
@@ -33,7 +33,7 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 
@@ -146,7 +146,7 @@ std::shared_ptr<const br::Map> lab_map(gl::Lab& lab, std::string& name, std::str
     return hall(error);
   }
   const pf::GameProfile& game = *pf::find_game("q2");
-  const ge::classicenhance::Profile& content = pf::content_of(game);
+  const ge::classic::content::Profile& content = pf::content_of(game);
   cl::SearchPath files;
   const std::string& mod = lab.arg("pack");  // a mission pack's folder beside the base one
   if (!cl::open_game_dir(lab.arg("game"), mod.empty() ? std::string(content.base_dir) : mod, files,
@@ -305,7 +305,7 @@ void run(gl::Lab& lab) {
     lab.fail(
         "no bot held anything but the blaster",
         "Read choose_weapon in shooterbots/fighter.cpp and the weapon numbers Quake II's rules "
-        "take (server/q2_combat.cpp). Skill: bots.");
+        "take (q2/server/q2_combat.cpp). Skill: bots.");
 
   // The paths over the plan: the walls as lines, each bot's trail its own colour.
   gl::LineChart plan;

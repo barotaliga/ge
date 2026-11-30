@@ -1,10 +1,10 @@
-// Quake II's view and 2D settings (client/q2_view.hpp): the field of view shown, its height on a
+// Quake II's view and 2D settings (q2/client/q2_view.hpp): the field of view shown, its height on a
 // wide screen, and the cvars in its layer.
 //
 // ge:summary Tests Quake II's field of view as shown (sent, recorded, uf) and its view cvars
 // ge:keywords q2 fov cl_adjustfov uf scr_scale cl_kickangles q2_shown_fov q2_own_fov
 // ge:skill shooter
-#include "shooters_edge/client/q2_view.hpp"
+#include "shooters_edge/q2/client/q2_view.hpp"
 
 #include "camera/first_person.hpp"
 #include "camera/pose.hpp"

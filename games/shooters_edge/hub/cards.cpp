@@ -10,7 +10,7 @@
 #include <cstdlib>
 #include <filesystem>
 
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -35,7 +35,7 @@ bool open_hub_content(std::string_view content, std::string_view game, SearchPat
     error = "no classic game is called '" + std::string(game) + "'";
     return false;
   }
-  const ge::classicenhance::Profile& row = pf::content_of(*g);
+  const ge::classic::content::Profile& row = pf::content_of(*g);
   const std::string folder = (std::filesystem::path(content) / std::string(game)).string();
   return cl::open_game_dir(folder, std::string(row.base_dir), out, error, row);
 }

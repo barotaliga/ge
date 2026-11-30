@@ -1,7 +1,7 @@
 ---
 title: An aid the server applies to one command puts back the view it turned, after the frame
 date: 2026-11-12
-scope: games/shooters_edge/server/rjump_rules.cpp, games/shooters_edge/server/qc_server.cpp, games/shooters_edge/server/q2_server.cpp, games/shooters_edge/client/listen.cpp
+scope: games/shooters_edge/server/rjump_rules.cpp, games/shooters_edge/server/qc_server.cpp, games/shooters_edge/q2/server/q2_server.cpp, games/shooters_edge/client/listen.cpp
 concepts: [rjump, rocket-jump, aid, forced-view, view-angle, server-side, readiness]
 ---
 

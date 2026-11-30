@@ -1,4 +1,4 @@
-// Quake II's fight lab: our own clean-room rules (server/q2_combat.hpp, q2_fight.cpp)
+// Quake II's fight lab: our own clean-room rules (q2/server/q2_combat.hpp, q2_fight.cpp)
 // measured on the runner over a hall built here (no game files). Each weapon is held on a still
 // player 200 units away for ten seconds: the shots, the ammo, the damage dealt and its rate, and a
 // chart of the damage over time; then a rocket fired at the floor (the rocket jump): the
@@ -19,7 +19,7 @@
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 
@@ -117,7 +117,7 @@ void run(gl::Lab& lab) {
   gl::LineChart single, held;
   single.spikes = held.spikes = false;
   single.frame = {"DAMAGE DEALT, A SHOT A PERIOD, 200 UNITS AWAY",
-                  "deathmatch's numbers; our own rules (server/q2_combat.hpp)", "t (s)",
+                  "deathmatch's numbers; our own rules (q2/server/q2_combat.hpp)", "t (s)",
                   "damage dealt"};
   held.frame = single.frame;
   held.frame.title = "DAMAGE DEALT, FIRING WHILE HELD, 200 UNITS AWAY";
@@ -261,7 +261,7 @@ void run(gl::Lab& lab) {
   lab.metric("rocket-jump.health", d->p(0).health, "points");
   if (top < 40)
     lab.fail("the rocket jump rose only " + fixed(top, 1) + " units",
-             "Read sq_knockback and blast in server/q2_fight.cpp. Skill: shooter.");
+             "Read sq_knockback and blast in q2/server/q2_fight.cpp. Skill: shooter.");
   jump.traces = {height, health};
   lab.shot({"rocket-jump",
             jump.frame.title,
@@ -276,7 +276,7 @@ const gl::LabSpec kSpec{
     "se-q2-fight",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "Quake II's weapons and damage on its runner (server/q2_combat.hpp, q2_fight.cpp)",
+    "Quake II's weapons and damage on its runner (q2/server/q2_combat.hpp, q2_fight.cpp)",
     "shooter",
     "Does each of Quake II's weapons fire at its period and deal its damage on the runner, and "
     "does a rocket at the feet lift its shooter?",

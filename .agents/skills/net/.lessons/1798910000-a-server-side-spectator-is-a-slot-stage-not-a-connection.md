@@ -1,7 +1,7 @@
 ---
 title: A server-side client (the recorder's spectator) is a slot stage of its own, never an active slot without a connection
 date: 2026-11-22
-scope: games/shooters_edge/net/q2_mvd_dummy.cpp
+scope: games/shooters_edge/q2/net/q2_mvd_dummy.cpp
 concepts: [mvdspec, dummy, slot-stage, q2-slot, recorder, capture]
 ---
 

@@ -176,7 +176,7 @@ inline constexpr float kArtifact = 24 - kQ2Lift;
 // machinegun and chaingun the nailguns, the hyperblaster, railgun and BFG the lightning gun), the
 // armour, the boxes and packs by kind and size, the artifacts, what the monsters' missiles look
 // and sound like, the pickups' sounds. The weapons in the hand are not renamed: Quake's own eight
-// are fired whole (server/q2_quake_arms.hpp), their models and sounds their own.
+// are fired whole (q2/server/q2_quake_arms.hpp), their models and sounds their own.
 inline constexpr Look kQ2AsQ1[] = {
     // On the floor.
     {"models/weapons/g_shotg/tris.md2", "progs/g_shot.mdl", 0, {0, 0, kOnFloor}},

@@ -25,7 +25,8 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_sound)
 # bots' seam and the input log, and the mod server over it (the builtins, hooks and extension
 # fields a multiplayer mod calls, skill: progs), as a library the labs and the tests link (skill:
 # shooter).
-file(GLOB SHOOTERS_EDGE_SERVER_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/server/*.cpp)
+file(GLOB SHOOTERS_EDGE_SERVER_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/server/*.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/q2/server/*.cpp)
 add_library(shooters_edge_server STATIC ${SHOOTERS_EDGE_SERVER_SOURCES})
 target_link_libraries(shooters_edge_server PUBLIC shooters_edge_sim shooters_edge_rules ge_save ge_server)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_server)
@@ -65,14 +66,15 @@ endif()
 # Its bots (bots/): the pilot (plugins/shooterbots/pilot.hpp) played on the game's maps, on the nav
 # course through the move and on the arena through the server's bot slots, for the tests and the
 # `se-pilot` lab (skills: shooter, bots).
-file(GLOB SHOOTERS_EDGE_BOTS_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/bots/*.cpp)
+file(GLOB SHOOTERS_EDGE_BOTS_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/bots/*.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/q2/bots/*.cpp)
 add_library(shooters_edge_bots STATIC ${SHOOTERS_EDGE_BOTS_SOURCES})
 target_link_libraries(shooters_edge_bots PUBLIC shooters_edge_server)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_bots)
 
 # The QuakeWorld protocol (net/qw_*, and the single-player netgame's net/q1_*): the codec, the net channel, the classic server over the
 # QC server on engine/net's sockets, the scripted client and the measured trial (skill: net); and
-# Quake II's live protocol beside it (net/q2_*: its client and server). Only the classic_ and
+# Quake II's live protocol beside it (q2/net/q2_*: its client and server). Only the classic_ and
 # q2_ files, and the window console's game words (net/game_commands, net/window_words): net/host_*
 # belong to the host's own library.
 # The pieces every game's protocol shares (M60l), by name: the antilag, a client's stage, the
@@ -82,7 +84,7 @@ foreach(name antilag client_stage remote_weapon sheet tally voice_route)
   list(APPEND SHOOTERS_EDGE_NET_SHARED ${CMAKE_CURRENT_SOURCE_DIR}/net/${name}.cpp)
 endforeach()
 file(GLOB SHOOTERS_EDGE_CLASSIC_SOURCES CONFIGURE_DEPENDS
-     ${CMAKE_CURRENT_SOURCE_DIR}/net/qw_*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/q2_*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/q1_*.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/net/qw_*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/q2/net/q2_*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/q1_*.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/game_commands.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/window_words.cpp
      ${SHOOTERS_EDGE_NET_SHARED})
 add_library(shooters_edge_classic STATIC ${SHOOTERS_EDGE_CLASSIC_SOURCES})
@@ -93,7 +95,7 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_classic)
 # The headless dedicated server (server/bin/), named `sesv` on disk, at the build's root
 # (build/<preset>/sesv): the engine's dedicated process (engine/server) over the game's playable
 # ServerGame (net/qw_game.hpp: the mod's deathmatch on the classic protocol), or with
-# `+set fs_basegame q2` the same core over Quake II's rules on its own protocol (net/q2_game.hpp), so an
+# `+set fs_basegame q2` the same core over Quake II's rules on its own protocol (q2/net/q2_game.hpp), so an
 # existing client of Quake II joins it. `--help` lists its flags.
 ge_add_server(shooters_edge_dedicated OUTPUT_NAME sesv SOURCES server/bin/main.cpp
               LINK shooters_edge_classic)
@@ -141,7 +143,8 @@ endforeach()
 # and the three looks over the engine's HUD layout with their hud_ cvars. No GPU: the CPU raster
 # draws it in the `se-hud` lab and the tests (skill: ui). Headers are spelled
 # "shooters_edge/hud/<file>.hpp".
-file(GLOB SHOOTERS_EDGE_HUD_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/hud/*.cpp)
+file(GLOB SHOOTERS_EDGE_HUD_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/hud/*.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/q2/hud/*.cpp)
 add_library(shooters_edge_hud STATIC ${SHOOTERS_EDGE_HUD_SOURCES})
 target_include_directories(shooters_edge_hud PUBLIC ${PROJECT_SOURCE_DIR}/games)
 target_link_libraries(shooters_edge_hud PUBLIC ge_hud ge_console ge_assets ge_vfs)
@@ -161,7 +164,8 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_view)
 # game cannot do yet dimmed, drawn in the engine's menu view or in the classic pack's own pictures,
 # with classic-enhance's menu under OPTIONS. No GPU: the `se-menu` lab and the tests draw it on the
 # CPU (skill: ui). Headers are spelled "shooters_edge/menu/<file>.hpp".
-file(GLOB SHOOTERS_EDGE_MENU_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/menu/*.cpp)
+file(GLOB SHOOTERS_EDGE_MENU_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/menu/*.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/q2/menu/*.cpp)
 add_library(shooters_edge_menu STATIC ${SHOOTERS_EDGE_MENU_SOURCES})
 target_include_directories(shooters_edge_menu PUBLIC ${PROJECT_SOURCE_DIR}/games)
 target_link_libraries(shooters_edge_menu PUBLIC ge_ui ge_console ge_vfs ge_net ge_server ge_forward ge_classicenhance
@@ -216,7 +220,8 @@ target_compile_definitions(shooters_edge_rules_campaign_package PRIVATE SE_RULES
 # the server (view.hpp): a library with no GPU, which the tests drive headless.
 # Then the `shooters_edge` window (client/main.cpp, the world drawn by client/world_draw.cpp) when
 # the GPU and the platform are built. Headers are spelled "shooters_edge/client/<file>.hpp".
-file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/client/*.cpp)
+file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/client/*.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/q2/client/*.cpp)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
      "/client/(main|crash_note|window_cvars|install_ask|bot_view|bot_client|world_draw|world_extras|world_fx|world_fx_book|world_fx_blood|world_fx_q2|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_models|burning|demo_video|title|map_load)\.cpp$")
 add_library(shooters_edge_client STATIC ${SHOOTERS_EDGE_CLIENT_SOURCES})

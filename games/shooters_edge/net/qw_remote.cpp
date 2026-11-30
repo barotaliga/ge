@@ -23,7 +23,6 @@
 #include "shooter/speedjump_assist.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/q1_remote.hpp"
-#include "shooters_edge/net/q2_remote.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/net/qw_login.hpp"
 #include "shooters_edge/net/qw_remote_macros.hpp"
@@ -31,6 +30,7 @@
 #include "shooters_edge/net/qw_remote_predict.hpp"
 #include "shooters_edge/net/qw_remote_rulesets.hpp"
 #include "shooters_edge/net/qw_wire.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
 
 namespace shooters_edge::net {
 
@@ -351,8 +351,8 @@ void foresee_teleport(Remote& r, client::DemoState& st) {
   if (!r.predict_teleports || r.tele.tele.empty()) return;
   const QwClientEnd& c = r.end;
   const sh::Vec3f before = r.view;
-  sh::tele_guess_acked(r.tele_guess, r.tele.tele, c.ch.incoming_acknowledged,
-                       c.players[c.playernum].origin, sh::kPlayerMins, sh::kPlayerMaxs, r.view);
+  sh::tele_guess_acked(r.tele_guess, r.tele.tele, moves_applied(c), c.players[c.playernum].origin,
+                       sh::kPlayerMins, sh::kPlayerMaxs, r.view);
   if (r.tele_hit_cmd >= 0 && r.tele_hit_cmd < r.ahead_count) {
     const uint32_t seq = r.ahead_seq[r.tele_hit_cmd];
     sh::tele_guess_hit(r.tele_guess, r.tele.tele, seq, r.tele_hit_index, c.sent[seq & 63].angles,
@@ -401,7 +401,7 @@ void predict_others(Remote& r, double now_s) {
 void own_ahead(Remote& r, client::DemoState& d, double now_s) {
   const QwClientEnd& c = r.end;
   const int me = c.playernum;
-  const uint32_t acked = c.ch.incoming_acknowledged, next = c.ch.outgoing_sequence;
+  const uint32_t acked = moves_applied(c), next = c.ch.outgoing_sequence;
   if (r.missiles_level != d.levels) {
     client::own_missiles_clear(r.missiles);
     r.missiles_level = d.levels;
@@ -1136,7 +1136,7 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
   // What the player's place was before this frame's packets, for the correction they make.
   const int me = r.end.playernum;
   const PlayerState own_before = me >= 0 ? r.end.players[me] : PlayerState{};
-  const uint32_t acked_before = r.end.ch.incoming_acknowledged;
+  const uint32_t acked_before = moves_applied(r.end);
   int ticks = 0;
   r.end.cfg.physfps = r.physfps;  // cl_physfps, live
   r.end.localid = r.localid;      // a command packet with the wrong id clears it
@@ -1287,9 +1287,8 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
   // The movers the last step's prediction ran over: the newest command predicted from the old
   // frame again over them, not over the new frame's (which would count their move as a miss).
   remote_movers_turn(r);
-  r.predicted =
-      me >= 0 && me == r.end.playernum &&
-      predict_from(r, r.end.players[me], r.end.ch.incoming_acknowledged, now, r.replayed, &r.ahead);
+  r.predicted = me >= 0 && me == r.end.playernum &&
+                predict_from(r, r.end.players[me], moves_applied(r.end), now, r.replayed, &r.ahead);
   if (r.predicted) {
     sh::Vec3f before;
     int unused = 0;
@@ -1297,7 +1296,7 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
     r.smooth.off = r.smoothview <= 0;
     r.smooth.scale = static_cast<float>(std::clamp(2 - r.smoothview, 0.1, 2.0));
     r.smooth.drop = kSmoothDropU;
-    if (r.end.ch.incoming_acknowledged != acked_before &&
+    if (moves_applied(r.end) != acked_before &&
         predict_from(r, own_before, acked_before, before, unused, nullptr,
                      r.movers_prev_level == r.levels ? &r.movers_prev : nullptr)) {
       sh::smoothing_frame(r.smooth, before, now, r.end.latency);
@@ -1326,7 +1325,7 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
     weapon_predict(r.weapon, r.end, d.state, r.ahead.waterlevel, r.prediction, w_rank);
   } else {
     r.weapon.on = false;
-    r.weapon.played_to = r.end.ch.incoming_acknowledged;
+    r.weapon.played_to = moves_applied(r.end);
     r.weapon.fired.clear();
   }
   remote_lerp_entities(r, draw_s);
@@ -1483,16 +1482,21 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     cfg.gender = c.cvars().find("gender") != nullptr ? cvar("gender", "male") : "";
     cfg.gender_auto = !cfg.gender.empty() && cvar("gender_auto", "0") == "1";
     cfg.native = cvar("cl_native", "1") != "0";  // through our server's node when it offers
-    // cl_reach "<session>@<address>" (JOIN A GAME's, for a match the rendezvous lists that never
-    // answered it): this address joined through sb_rendezvous by the session's id.
+    // cl_reach "<session>[/<host>/<tag>]@<address>" (JOIN A GAME's, for a match the rendezvous
+    // lists that never answered it): this address joined through sb_rendezvous by the session's
+    // id; a sealed one's token first bought for the host from the master the tag names.
     const std::string reach = cvar("cl_reach", "");
     if (const size_t at = reach.find('@');
         at != std::string::npos && reach.substr(at + 1) == address) {
       std::string why;
       const std::string rv = cvar("sb_rendezvous", "");
       if (!rv.empty() && (gn::parse_address(rv, cfg.rendezvous) ||
-                          gn::resolve_ipv4(rv, gn::kRendezvousPort, cfg.rendezvous, &why)))
-        cfg.reach_session = std::strtoull(reach.c_str(), nullptr, 10);
+                          gn::resolve_ipv4(rv, gn::kRendezvousPort, cfg.rendezvous, &why))) {
+        char* end = nullptr;
+        cfg.reach_session = std::strtoull(reach.c_str(), &end, 10);
+        if (*end == '/') cfg.reach_host = std::strtoull(end + 1, &end, 10);
+        if (*end == '/') cfg.reach_tag = std::strtoull(end + 1, &end, 10);
+      }
     }
     cfg.voice = r.voip;
     cfg.live_mic = true;  // the window's microphone (remote_mic), while a voice key is held
@@ -1807,8 +1811,10 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                      .help = "The match behind a home router that JOIN A GAME joins through the "
                              "rendezvous (sb_rendezvous), set by the browser as you join it.",
                      .kind = ge::console::CvarKind::text,
-                     .values = "\"\": none (the default); NUMBER@HOST:PORT: connecting to that "
-                               "address goes through the rendezvous by that session",
+                     .values =
+                         "\"\": none (the default); SESSION[/HOST/TAG]@HOST:PORT: connecting to "
+                         "that address goes through the rendezvous by that session, with a "
+                         "token for that host from your account first when one is named",
                      .related = "connect sb_rendezvous"});
     con.cvars().add({.name = "rcon_address",
                      .flags = ge::console::kArchive,

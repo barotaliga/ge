@@ -1,10 +1,11 @@
 // Tests: every kind of message Quake II's client reads, seen arriving from a live server. Two
-// clients join Quake II's dedicated server (the server core, games/shooters_edge/net/q2_game.hpp)
-// on the simulated network, turn to face each other and fire, talk, ask for the scoreboard and
-// the inventory, and the server quits; the client's reader (client/demo_q2.cpp) counts each
-// message it read by its id, and every kind the match makes arrived and read clean. The
-// recording the client kept, read again as a file, reads the same messages in the same counts.
-// Beside it: a monster's flash, the window's cheat lock, and `dumpents` on the dedicated server.
+// clients join Quake II's dedicated server (the server core,
+// games/shooters_edge/q2/net/q2_game.hpp) on the simulated network, turn to face each other and
+// fire, talk, ask for the scoreboard and the inventory, and the server quits; the client's reader
+// (client/demo_q2.cpp) counts each message it read by its id, and every kind the match makes
+// arrived and read clean. The recording the client kept, read again as a file, reads the same
+// messages in the same counts. Beside it: a monster's flash, the window's cheat lock, and
+// `dumpents` on the dedicated server.
 //
 // ge:summary Tests: every Quake II server message kind at a joined client, live and recorded
 // ge:keywords test q2 protocol-34 svc census joined-client recording muzzleflash
@@ -26,12 +27,12 @@
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/net/q2_client.hpp"
-#include "shooters_edge/net/q2_game.hpp"
-#include "shooters_edge/net/q2_net.hpp"
-#include "shooters_edge/net/q2_net_server.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_game.hpp"
+#include "shooters_edge/q2/net/q2_net.hpp"
+#include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

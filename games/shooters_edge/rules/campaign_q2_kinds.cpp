@@ -1,6 +1,6 @@
 // Quake II's monsters in the classic campaign (classic remix's `cr_monsters q2`): each kind of
 // campaign_q2.hpp spawned with the roster's health, box, speeds and attacks, Quake II's
-// model, frames and sounds. They decide by Quake II's mind (server/q2_monster_mind.hpp, the same
+// model, frames and sounds. They decide by Quake II's mind (q2/server/q2_monster_mind.hpp, the same
 // code Quake II's own rules decide by): whom they see, when they attack and with which attack,
 // whether an attack goes on, the mutant's leap, whom they turn on when another monster hurts them,
 // and the chase: with its foe out of sight it goes to where it last saw him, then follows the
@@ -22,10 +22,10 @@
 #include <cstdint>
 #include <string_view>
 
+#include "shooters_edge/q2/server/q2_monster_mind.hpp"
+#include "shooters_edge/q2/server/q2_monster_poses.hpp"
 #include "shooters_edge/rules/campaign_decl.hpp"
 #include "shooters_edge/rules/campaign_q2.hpp"
-#include "shooters_edge/server/q2_monster_mind.hpp"
-#include "shooters_edge/server/q2_monster_poses.hpp"
 
 namespace shooters_edge::server::rules::campaign {
 
@@ -273,7 +273,7 @@ void dodge(A& q, int32_t shooter, float dist, float speed) {
     return;                         // goes on
   q.set_f(me, f_sq_duck_frame, 1);  // its first frame (frames are kept one up: 0 is none)
   q.set_f(me, f_sq_duck_still, 0);
-  q.set_f(me, f_sq_duck_shoot, p.shoots ? 1 : 0);
+  q.set_f(me, f_sq_duck_shoot, p.shoots ? 1.0f : 0.0f);
   q.set_i(me, q.L.f.think, q.fn(fn_sq_duck));  // an attack or a flinch cut short
   q.set_f(me, q.L.f.nextthink, q.time());
 }
@@ -1002,7 +1002,7 @@ void sq_duck(A& q) {
     }
   }
   const int next = q2_mind::duck_next(*d, f, shoots, q.time(), q.f(me, f_sq_duck_hold));
-  q.set_f(me, f_sq_duck_still, next == f ? 1 : 0);  // held low: shown again, still
+  q.set_f(me, f_sq_duck_still, next == f ? 1.0f : 0.0f);  // held low: shown again, still
   if (next < 0) {
     duck_done(q, run);
     return;

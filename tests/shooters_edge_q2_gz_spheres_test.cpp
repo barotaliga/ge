@@ -1,4 +1,4 @@
-// Tests: Ground Zero's spheres (games/shooters_edge/server/q2_gz_spheres.cpp): one out at a time
+// Tests: Ground Zero's spheres (games/shooters_edge/q2/server/q2_gz_spheres.cpp): one out at a time
 // and following its owner, the defender's half and its bolts, the vengeance's strike, the hunter's
 // chase and the camera its owner's view rides, a doppleganger's sphere, and their ends.
 //
@@ -14,11 +14,11 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/server/q2_fight.hpp"
-#include "shooters_edge/server/q2_fight_kit.hpp"
-#include "shooters_edge/server/q2_gz.hpp"
-#include "shooters_edge/server/q2_items.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_fight_kit.hpp"
+#include "shooters_edge/q2/server/q2_gz.hpp"
+#include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

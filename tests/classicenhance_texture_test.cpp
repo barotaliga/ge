@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "classicenhance/texture.hpp"
 
 namespace ce = ge::classicenhance;
@@ -95,8 +95,8 @@ TEST(texture_glow_only_where_fullbright) {
 TEST(texture_glow_by_the_game_s_fullbright_range) {
   // Quake's palette glows from 224; Quake II's has no fullbright range (its lamps are its maps'
   // surface lights), so the same texels stay lit only by the light.
-  const ce::Profile* q1 = ce::find_profile("q1");
-  const ce::Profile* q2 = ce::find_profile("q2");
+  const ge::classic::content::Profile* q1 = ge::classic::content::find_profile("q1");
+  const ge::classic::content::Profile* q2 = ge::classic::content::find_profile("q2");
   CHECK(q1 && q2);
   if (!q1 || !q2) return;
   CHECK(q1->fullbright_first == ce::kFullbrightFirst);
@@ -131,7 +131,7 @@ TEST(texture_material_by_the_maps_marks_then_the_rows_words) {
   CHECK(ce::material_of("e1u1/sky1", {.sky = true}) == ce::Material::sky);
   CHECK(ce::material_of("*water0", {}) == ce::Material::other);
   // Each content row's words: Quake II calls its floors and gratings its own way.
-  const ce::MaterialWords& q2 = ce::find_profile("q2")->words;
+  const ge::classic::content::MaterialWords& q2 = ge::classic::content::find_profile("q2")->words;
   CHECK(ce::material_of("e1u1/florr1_8", {}, q2) == ce::Material::stone);
   CHECK(ce::material_of("e1u1/ggrat4_2", {}, q2) == ce::Material::metal);
   CHECK(ce::material_of("e1u1/florr1_8", {}) == ce::Material::other);

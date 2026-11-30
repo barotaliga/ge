@@ -42,7 +42,7 @@
 #include <string>
 #include <vector>
 
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "console/console.hpp"
 #include "progs/file.hpp"
 #include "shooters_edge/client/args.hpp"
@@ -58,19 +58,19 @@ namespace shooters_edge::client {
 // `*basedir`; false with what is missing and the next step in `*error`.
 bool check_game_folder(
     const std::string& folder, std::string* basedir, std::string* error,
-    const ge::classicenhance::Profile& content = ge::classicenhance::q1_profile());
+    const ge::classic::content::Profile& content = ge::classic::content::q1_profile());
 
 // Which classic game the install at `folder` (or its base folder picked) is: the first content
 // profile whose folders it holds, with the install's folder in `*basedir`; null when it is none
 // of them, with why in `*error` (what the first profile's install would hold, and the others
 // named).
-const ge::classicenhance::Profile* install_of(const std::string& folder, std::string* basedir,
-                                              std::string* error);
+const ge::classic::content::Profile* install_of(const std::string& folder, std::string* basedir,
+                                                std::string* error);
 
 // The game folder played over the install at `basedir`: the multiplayer folder when it has one,
 // else the base folder.
-std::string game_of(const std::string& basedir,
-                    const ge::classicenhance::Profile& content = ge::classicenhance::q1_profile());
+std::string game_of(const std::string& basedir, const ge::classic::content::Profile& content =
+                                                    ge::classic::content::q1_profile());
 
 // The install the window opens, into `args`: the game `base.game` names, from its
 // `fs_basedir_<id>` when that still checks, else `args.ask_install` (the chooser asks for it);
@@ -92,7 +92,7 @@ struct GameContent {
   // (the mod's rules, physics and weapons: classic remix's other parts take only what it leaves);
   // empty: `progs` plays.
   std::vector<uint8_t> module;
-  // A mod folder's game library of Quake II's interface (server/q2_native.hpp: the
+  // A mod folder's game library of Quake II's interface (q2/server/q2_native.hpp: the
   // community's mods built for Quake II), which plays a match in place of `progs` on any map,
   // classic remix's too; empty: none.
   std::string native_library;
@@ -157,7 +157,7 @@ bool start_map(Listen& listen, const GameContent& content, std::unique_ptr<Loade
 std::vector<std::string> save_slot_labels(const SearchPath& files,
                                           std::span<const std::string> names);
 
-// Quake II's autosave (server/q2_save.hpp) kept as `saves/save0.save` when its rules made one
+// Quake II's autosave (q2/server/q2_save.hpp) kept as `saves/save0.save` when its rules made one
 // as a level was entered; true when the rules asked for the load menu (single player's death).
 bool keep_autosave(Listen& listen, const SearchPath& files);
 

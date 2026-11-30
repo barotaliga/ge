@@ -1,7 +1,7 @@
 ---
 title: Test a Quake II monster's pain by its wait, not its flinch's end
 date: 2026-11-27
-scope: games/shooters_edge/server/q2_monsters.cpp
+scope: games/shooters_edge/q2/server/q2_monsters.cpp
 concepts: [pain, pain-at, pain-hold, flinch, test, remix]
 ---
 

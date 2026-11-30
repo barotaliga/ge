@@ -1,4 +1,4 @@
-// Tests: The Reckoning's rules beside Quake II's (games/shooters_edge/server/q2_reckoning.hpp):
+// Tests: The Reckoning's rules beside Quake II's (games/shooters_edge/q2/server/q2_reckoning.hpp):
 // its items in their list's numbers and its ammunition's limits; the ion ripper's and the
 // phalanx's frames, ammunition and periods; dual fire stepping the hand twice; the obituaries; on
 // a hall played under the pack, the ion ripper's bolt bouncing off the wall until its 3 s end, the
@@ -20,15 +20,15 @@
 #include "check.hpp"
 #include "classic/item_roles.hpp"
 #include "shooters_edge/profiles/remix.hpp"
-#include "shooters_edge/server/q2_bar.hpp"
-#include "shooters_edge/server/q2_combat.hpp"
-#include "shooters_edge/server/q2_fight.hpp"
-#include "shooters_edge/server/q2_items.hpp"
-#include "shooters_edge/server/q2_pack.hpp"
-#include "shooters_edge/server/q2_powers.hpp"
-#include "shooters_edge/server/q2_reckoning.hpp"
-#include "shooters_edge/server/q2_save.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_bar.hpp"
+#include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_pack.hpp"
+#include "shooters_edge/q2/server/q2_powers.hpp"
+#include "shooters_edge/q2/server/q2_reckoning.hpp"
+#include "shooters_edge/q2/server/q2_save.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

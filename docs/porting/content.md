@@ -24,7 +24,7 @@ places the pieces.
 | Classic plugin | `plugins/classic/content/import.hpp` | An install, mounted disc or disc image copied into `data/<id>/` |
 | Classic plugin | `plugins/classic/content/soundtrack.hpp` | `music/trackNN.flac`, the manifest, tracks known by the SHA-256 of their samples |
 | Classic plugin | `plugins/classic/content/downloads.hpp` | The two ends of a download: `served_origin` on the server, `keep_download` on the client |
-| Classic enhance | `plugins/classicenhance/profile.hpp` | THE CONTENT ROW: base and multiplayer folders, packs, asset kinds, palette, wad, start map, the full game's file, material words |
+| Classic enhance | `plugins/classic/content/profile.hpp` | THE CONTENT ROW: base and multiplayer folders, packs, asset kinds, palette, wad, start map, the full game's file, material words |
 | Classic enhance | `plugins/classicenhance/source.hpp`, `known_sets.hpp` | The packs found in a zip, LHA archive, file or folder; known releases by SHA-256 of every file |
 | Shell | `games/shooters_edge/client/take_in.hpp`, `install_search.hpp`, `install_ask.hpp`, `installs.hpp`, `game_folder.hpp`, `install_configs.hpp` | The window's side: taking a game in, finding installs round the game, asking for one, the install's configs in its own order |
 | Shell | `games/shooters_edge/client/adapter_parts.hpp` | The calls every game's adapter shares (mods, programs, maps, textures, models) |
@@ -38,7 +38,7 @@ places the pieces.
 | Load order | packs over loose files, a client folder | its own order (`LoadOrder`) | zips in name order | the IWAD, then each PWAD in command-line order |
 | Installer | the disc's LHA archive opened in memory | files on the disc | files | files; DOS installers if a release needs them |
 | Soundtrack | disc audio tracks | disc audio tracks | its own music files | the music lumps of its archive (a synth's score, not audio: a new reader) |
-| Adapter | `client/qw_adapter.cpp` | `client/q2_adapter.cpp` | a file of its own beside them | a file of its own |
+| Adapter | `client/qw_adapter.cpp` | `q2/client/q2_adapter.cpp` | a file of its own beside them | a file of its own |
 
 ## Adding a game
 

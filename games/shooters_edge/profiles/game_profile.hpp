@@ -1,5 +1,5 @@
 // A CLASSIC GAME'S GAME HALF: what Shooter's Edge does with a classic game's content, one row of
-// data a game beside its content row (plugins/classicenhance/profile.hpp: where the files are
+// data a game beside its content row (plugins/classic/content/profile.hpp: where the files are
 // and what kind each is). The window, the menu, the server and the labs read the row instead of
 // writing a file name or a map into their code, so a second classic game is a second row here
 // and a second there (docs/shooters-edge.md § Profiles).
@@ -45,7 +45,7 @@
 #include <span>
 #include <string_view>
 
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/items.hpp"
 #include "shooters_edge/profiles/words.hpp"
@@ -84,7 +84,7 @@ constexpr std::string_view form_name(ProgramForm f) {
 }
 
 struct GameProfile {
-  std::string_view id;  // the content row's id (classicenhance/profile.hpp)
+  std::string_view id;  // the content row's id (classic/content/profile.hpp)
   std::span<const ProgramFile> multiplayer_programs;    // looked for in order
   std::span<const ProgramFile> single_player_programs;  // looked for in order
   std::string_view fallback_map;                        // with no start map; "" none
@@ -153,7 +153,7 @@ inline constexpr std::string_view kQ1Groups[] = {"7 6", "8", "3 2", "5 4", "1"};
 inline constexpr std::string_view kQ1Episodes[] = {"e1m1", "e2m1", "e3m1", "e4m1"};
 
 // Quake II's rules are a native library for one platform, which this build never loads: each
-// is named when found and passed over (our own runner plays its maps: server/q2_server.hpp).
+// is named when found and passed over (our own runner plays its maps: q2/server/q2_server.hpp).
 inline constexpr ProgramFile kQ2Programs[] = {
     {.name = "gamex86.dll", .form = ProgramForm::game_library},
     {.name = "gamex86_64.so", .form = ProgramForm::game_library},
@@ -234,9 +234,9 @@ inline const GameProfile& game_or_quake(std::string_view id) {
 }
 
 // The game row's content row (every game row has one: the test holds it).
-inline const ge::classicenhance::Profile& content_of(const GameProfile& g) {
-  const ge::classicenhance::Profile* p = ge::classicenhance::find_profile(g.id);
-  return p != nullptr ? *p : ge::classicenhance::q1_profile();
+inline const ge::classic::content::Profile& content_of(const GameProfile& g) {
+  const ge::classic::content::Profile* p = ge::classic::content::find_profile(g.id);
+  return p != nullptr ? *p : ge::classic::content::q1_profile();
 }
 
 }  // namespace shooters_edge::profiles

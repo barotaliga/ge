@@ -72,10 +72,10 @@
 #include "assets/sha256.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
+#include "classic/content/profile.hpp"
 #include "classic/rulesets.hpp"
 #include "classicenhance/cache.hpp"
 #include "classicenhance/pipeline.hpp"
-#include "classicenhance/profile.hpp"
 #include "classicenhance/texture.hpp"
 #include "console/console.hpp"
 #include "console/ruleset.hpp"
@@ -112,9 +112,9 @@
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q2/server/q2_native.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
-#include "shooters_edge/server/q2_native.hpp"
-#include "shooters_edge/server/q2_server.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "vfs/pak.hpp"
 
@@ -611,12 +611,12 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     std::string said;
     std::string_view played = "q1";  // the game whose base folder `--game` names
     const std::string leaf = cut == std::string::npos ? folder : folder.substr(cut + 1);
-    for (const ge::classicenhance::Profile& p : ge::classicenhance::kProfiles)
+    for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles)
       if (p.base_dir == leaf) played = p.id;
     if (cl::open_remix(remix, state, played, cut == std::string::npos ? "." : folder.substr(0, cut),
                        cut == std::string::npos ? folder : folder.substr(cut + 1), error)) {
       // `--remix-monsters=1` (`cr_monsters` naming the other game): its monsters in the map.
-      for (const ge::classicenhance::Profile& p : ge::classicenhance::kProfiles)
+      for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles)
         if (lab.arg("remix-monsters") == "1" && p.id == state.other) remix.monsters = p.id;
       map = cl::load_remixed_map(files, lab.arg("map"), &remix, error, &said);
     }
@@ -676,7 +676,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   if (const std::string rs = lab.arg("ruleset"); !rs.empty()) {
     rules = std::make_unique<ge::console::Rulesets>(con[1]);
     const bool q2 =
-        folder.ends_with("/" + std::string(ge::classicenhance::find_profile("q2")->base_dir));
+        folder.ends_with("/" + std::string(ge::classic::content::find_profile("q2")->base_dir));
     rules->set_book(q2 ? ge::classic::q2_rulesets() : ge::classic::qw_rulesets());
     con[1].execute("ruleset " + rs);
     rules->update();
@@ -709,7 +709,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   cl::HeldState held;
   // The played game's adapter draws: Quake II's when `--game` is its base folder.
   const cl::GameAdapter& draw_game =
-      folder.ends_with("/" + std::string(ge::classicenhance::find_profile("q2")->base_dir))
+      folder.ends_with("/" + std::string(ge::classic::content::find_profile("q2")->base_dir))
           ? cl::q2_adapter()
           : cl::qw_adapter();
   if (swings > 0 || death || change || in_hand) {

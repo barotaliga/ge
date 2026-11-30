@@ -1,6 +1,6 @@
 # Quake II's muzzle flashes (clean-room facts)
 
-Read by a clean-room reader, 2026-11-21, from Yamagi Quake II (a1d7e2b) and upstream Q2PRO (601a8df). Built from by `games/shooters_edge/server/q2_flash.cpp`. No code.
+Read by a clean-room reader, 2026-11-21, from Yamagi Quake II (a1d7e2b) and upstream Q2PRO (601a8df). Built from by `games/shooters_edge/q2/server/q2_flash.cpp`. No code.
 
 
 Sources read: Yamagi Quake II at commit a1d7e2b (its client, its server and its base game library: this

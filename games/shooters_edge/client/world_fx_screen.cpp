@@ -25,8 +25,8 @@ constexpr float kWater = -3, kSlime = -4, kLava = -5;
 constexpr float kEyesUnder = 3;  // waterlevel: the eyes under the surface
 constexpr int kContentsWater = -3, kContentsSlime = -4, kContentsLava = -5;
 
-// Quake II's tint is the rules' own (server/q2_blend.hpp), the damage flash apart where they kept
-// it so.
+// Quake II's tint is the rules' own (q2/server/q2_blend.hpp), the damage flash apart where they
+// kept it so.
 void rules_tint(const FxScene& l, FxFrame& out) {
   out.rules_blend = l.q2;
   if (!l.q2) return;

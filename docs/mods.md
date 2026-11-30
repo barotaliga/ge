@@ -481,7 +481,7 @@ the loop's digest (with no mod it is the loop's own).
 ### On Quake II's rules
 
 Quake II's rules keep their own players and map entities and mirror them into the loop's pool
-only to send them (`games/shooters_edge/server/q2_mods.hpp`). The same tables reach them, so one
+only to send them (`games/shooters_edge/q2/server/q2_mods.hpp`). The same tables reach them, so one
 package stacks on either game's rules:
 
 - **The hooks at Quake II's points.** `match_start` once the map is spawned, `start_frame` at

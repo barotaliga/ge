@@ -139,10 +139,10 @@ bool named_picture(const SearchPath& files, const std::string& path, const std::
 
 }  // namespace
 
-bool map_info(const SearchPath& files, const classicenhance::Profile& content,
+bool map_info(const SearchPath& files, const classic::content::Profile& content,
               std::string_view name, MapInfo& out, std::string& error) {
-  const classicenhance::AssetKind& maps = content.maps;
-  const std::string path = classicenhance::asset_path(maps, name);
+  const classic::content::AssetKind& maps = content.maps;
+  const std::string path = classic::content::asset_path(maps, name);
   std::vector<uint8_t> store;
   const std::span<const uint8_t> bytes = find_file(files, path, store);
   if (bytes.empty()) {
@@ -226,7 +226,7 @@ bool open_model(const SearchPath& files, const std::string& name, OpenedModel& o
   return false;
 }
 
-bool open_sound(const SearchPath& files, const classicenhance::Profile& content,
+bool open_sound(const SearchPath& files, const classic::content::Profile& content,
                 const std::string& name, audio::Pcm& out, std::string& error) {
   error.clear();
   const std::string path = std::string(content.sounds.dir) + name;

@@ -16,8 +16,8 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "classic/content/profile.hpp"
 #include "classic/q2_move.hpp"
-#include "classicenhance/profile.hpp"
 #include "console/cvar.hpp"
 #include "progs/entity_text.hpp"
 #include "progs/layout.hpp"
@@ -33,7 +33,7 @@
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
 #include "shooters_edge/profiles/remix_sounds.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/qc_server.hpp"
 #include "vfs/pak.hpp"
 
@@ -84,7 +84,7 @@ TEST(a_mission_pack_s_own_campaign_keeps_its_weapons_and_a_match_over_it_wears) 
 
 TEST(every_games_items_name_a_known_game_and_items) {
   for (const pf::GameItems& g : pf::kGameItems) {
-    CHECK(ge::classicenhance::find_profile(g.game) != nullptr);
+    CHECK(ge::classic::content::find_profile(g.game) != nullptr);
     for (const pf::ItemReading& r : g.reads) {
       CHECK(pf::is_item_class(r.class_name));
       CHECK((r.needs & ~pf::kItemBits) == 0);
@@ -445,9 +445,9 @@ TEST(cr_expansions_lays_the_played_packs_weapons_and_reads_the_packs_items) {
   CHECK(!cl::remix_check(s, "q1", both).expansions);
   // Every pack item and pack spawn names a pack of its game.
   for (const pf::PackItem& p : pf::kPackItems) {
-    const ge::classicenhance::Profile* g = ge::classicenhance::find_profile(p.game);
+    const ge::classic::content::Profile* g = ge::classic::content::find_profile(p.game);
     bool known = false;
-    for (const ge::classicenhance::MissionPack& m : g->packs) known = known || m.folder == p.pack;
+    for (const ge::classic::content::MissionPack& m : g->packs) known = known || m.folder == p.pack;
     CHECK_MSG(known, std::string(p.class_name));
   }
 }
@@ -513,7 +513,7 @@ TEST(cr_models_names_the_figure_every_player_is_drawn_as) {
   CHECK(r.worn == nullptr && r.looks == nullptr);
   CHECK(!cl::remix_dress(r, s, "q2"));  // nothing changed
   CHECK(cl::worn_line(r).find("the players are " +
-                              std::string(ge::classicenhance::find_profile("q1")->what) +
+                              std::string(ge::classic::content::find_profile("q1")->what) +
                               "'s and move as its own.") != std::string::npos);
   r.undress();
   CHECK(!r.wearing() && cl::worn_line(r).ends_with("the players are the game's own and move as "
@@ -599,13 +599,13 @@ TEST(cr_items_alone_keeps_the_played_games_sounds) {
   CHECK(cl::remix_dress(r, s, "q1") && r.worn == nullptr && r.heard == "q2");
   CHECK(!r.wearing() && r.heard_from_files());  // Quake II's files, for its sounds
   CHECK(cl::worn_line(r).ends_with(
-      " The sounds are " + std::string(ge::classicenhance::find_profile("q2")->what) + "'s."));
+      " The sounds are " + std::string(ge::classic::content::find_profile("q2")->what) + "'s."));
   CHECK(!cl::remix_dress(r, s, "q1"));
   // `cr_monsters` is told too: the console says whose monsters the next map has.
   cvars.set("cr_monsters", "q2", ge::console::Source::local);
   CHECK(cl::remix_dress(r, s, "q1") && r.monsters == "q2" && r.from_files());
   CHECK(cl::worn_line(r).ends_with(
-      " The monsters are " + std::string(ge::classicenhance::find_profile("q2")->what) + "'s."));
+      " The monsters are " + std::string(ge::classic::content::find_profile("q2")->what) + "'s."));
   // Off, a cr_ setting says why it changes nothing: cr_enabled first, or why the remix is off.
   CHECK(cl::remix_off_line("").find("set cr_enabled 1") != std::string::npos);
   CHECK(cl::remix_off_line("Classic remix needs the full game.") ==
@@ -1047,7 +1047,7 @@ TEST(cr_physics_sets_the_other_games_physics_by_server_lines) {
   CHECK(set.move.airclimb);  // the stair's double jump (the se-remix-physics lab's stair table)
   CHECK(std::find(lines.begin(), lines.end(), "set sv_falldamage 1") != lines.end());
   CHECK(cl::worn_line(r).ends_with(
-      "move as " + std::string(ge::classicenhance::find_profile("q2")->what) + "'s."));
+      "move as " + std::string(ge::classic::content::find_profile("q2")->what) + "'s."));
   // Quake II's rules take Quake's from the next map.
   cvars.set("cr_physics", "q1", ge::console::Source::local);
   cl::RemixFiles q;

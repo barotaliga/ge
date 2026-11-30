@@ -39,14 +39,14 @@
 #include <string>
 #include <vector>
 
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "console/console.hpp"
 
 namespace shooters_edge::client {
 
 // The folders `exec` reads on disk for the install at `basedir` playing `game` (above).
 std::vector<std::filesystem::path> config_dirs(const std::string& basedir, const std::string& game,
-                                               const ge::classicenhance::Profile& content);
+                                               const ge::classic::content::Profile& content);
 
 // What `start_configs` ran, for the status line and the tests.
 struct ConfigsRun {
@@ -66,12 +66,12 @@ struct SeriesConfig {
 // loaded; false when there are none. Where the loaded game has `fs_autoexec` (Quake II) and it is
 // on, each game folder's autoexec.cfg (the base's, then the mod's) and postexec.cfg run after.
 bool run_game_settings(ge::console::Console& con, const std::string& basedir,
-                       const std::string& game, const ge::classicenhance::Profile& content);
+                       const std::string& game, const ge::classic::content::Profile& content);
 
 // The startup over `con` (its search path set to `config_dirs` first by the caller), with the
 // command line's words `plus` (from the first `+` word on).
 ConfigsRun start_configs(ge::console::Console& con, const std::string& basedir,
-                         const std::string& game, const ge::classicenhance::Profile& content,
+                         const std::string& game, const ge::classic::content::Profile& content,
                          const std::vector<std::string>& plus, const SeriesConfig& series = {});
 
 // The recordings a mod folder's own start file plays at the title (in the mod's packs or loose:
@@ -79,13 +79,14 @@ ConfigsRun start_configs(ge::console::Console& con, const std::string& basedir,
 // Quake II's packs name theirs), so a mission pack's title loop plays the pack's own demos;
 // `fallback` when `game` is the base folder or the files name none.
 std::string mod_startdemos(const std::string& basedir, const std::string& game,
-                           const ge::classicenhance::Profile& content,
+                           const ge::classic::content::Profile& content,
                            std::string_view fallback = {});
 
 // The title loop's list: the menu's own (`menu_attract`), or with `auto` the mod's own
 // (`mod_startdemos`), else `fallback`, the game's.
 inline std::string attract_list(const std::string& menu, const std::string& basedir,
-                                const std::string& game, const ge::classicenhance::Profile& content,
+                                const std::string& game,
+                                const ge::classic::content::Profile& content,
                                 std::string_view fallback) {
   return menu != "auto" ? menu : mod_startdemos(basedir, game, content, fallback);
 }

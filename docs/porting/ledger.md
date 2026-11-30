@@ -43,8 +43,8 @@ its rows here in the PR that lifts or leaves each thing; each system's page has 
 | Quake II's multiview relay: other servers' streams and `.mvd2` files as channels, the Waiting Room, a chase view per viewer, chat with its flood rule | server, demos | Quake II's endpoint; the conversion's fork (`client/demo_convert.hpp`) and the TV face's moves shared with any relay of a classic game |
 | Quake II's later protocols (35, 36): the newer channel's pieces, a deflated signon, batched moves, a client's no-gibs and no-footsteps asks | net, server | Quake II's endpoint; the channel's pieces and the deflater shared (`plugins/classic/protocol/channel.hpp`, `engine/core/deflate.hpp`) |
 | The modern server's operator words (status tables, stuff lists, partial names, kickban) and player queries (`lag`, `sinfo`) | server | `engine/server/operator.hpp`, Quake II's endpoint; Quake's to mount |
-| Stock maps' visibility mended, a map's entities from a file (`sv_vispatch`, `sv_entpath`) | maps, server | Quake II's server (`server/q2_mapfix.hpp`) |
-| Shots from the gun onto the crosshair's point (`aimfix`), a level machine gun (`g_machinegun_norecoil`), footsteps by pace (`g_footsteps`) | rules | Quake II's rules (`server/q2_fight.cpp`) |
+| Stock maps' visibility mended, a map's entities from a file (`sv_vispatch`, `sv_entpath`) | maps, server | Quake II's server (`q2/server/q2_mapfix.hpp`) |
+| Shots from the gun onto the crosshair's point (`aimfix`), a level machine gun (`g_machinegun_norecoil`), footsteps by pace (`g_footsteps`) | rules | Quake II's rules (`q2/server/q2_fight.cpp`) |
 | The modern client's console words for every game: `_echo`, `text`, `complete`, `setu`, `sets`, `resetall`, `writeconfig`, `toggle` over a list, the clock macros, `draw` strings, local `play` and `stopsound`, `sizeup` and `sizedown`, Alt+Enter | client | `engine/console`, `engine/hud/draw_strings.hpp`, `engine/platform/window_cvars.hpp`, the shell |
 | The connection's macros (`$cl_ping`, `$cl_lag`, the rates), `serverstatus`, the files' words (`path`, `dir`, `fdir`, `whereis`), `dns`, `net_stats` for every game | client | `engine/net/rates.hpp`, `engine/net/net_commands.hpp`, `engine/vfs/search_commands.hpp`, the shell's join |
 
@@ -89,8 +89,8 @@ unchanged; PART: a piece exists; NONE: nothing yet.
 
 | System | The third classic game | The sector family |
 | --- | --- | --- |
-| Content | PART: zips in name order (`engine/vfs`); no content row | PART: its archive and palette read (`engine/vfs/wad.hpp`, `palette.hpp`); no content row |
-| Maps | PART: 46 read with patches; collision on patches NONE | NONE: the conversion to 3D is research (`docs/porting-sprite-games.md`) |
+| Content | PART: zips in name order (`engine/vfs`); no content row | NONE: `engine/vfs/wad.hpp` reads Quake's `WAD2`, not the family's `IWAD`/`PWAD`, and `palette.hpp` Quake's one palette, not its 14; no content row |
+| Maps | PART: 46 read with patches; collision on patches NONE | PART: the map compiler builds a brush map from source, so the converter (research, `docs/porting-sprite-games.md`) writes source only |
 | Picture | PART: the world renderer takes any family; its shaders NONE | NONE: sector light, sprites in the world |
 | Models | PART: its model family read; tags joined NONE | NONE: sprites in eight rotations |
 | Held weapons | NONE | NONE: a 2D path |

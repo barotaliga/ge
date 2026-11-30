@@ -1,6 +1,6 @@
 ---
 name: window-recipes
-description: "Use to drive a game's WINDOW with no one at the keyboard in gameengine2: a recipe (a cfg run with +exec) that joins a server, opens menu pages, presses keys, reads the page back as text and takes screenshots, then quits. Owns the recipe commands (the console's `sleep`, Shooter's Edge's `menu_press`, `menu_select`, `menu_list`, with `screenshot` and `condump`), the runner scripts/run.sh, the recipes kept here (SERVER SETTINGS read and changed), and checking a menu against live or local servers (a local QuakeWorld or Quake II server, files that match the server's). Load it before asking a person to click through a menu or to look at the screen."
+description: "Use to drive a game's WINDOW with no one at the keyboard in gameengine2: a recipe (a cfg run with +exec) that joins a server, opens menu pages, presses keys, reads the page back as text and takes screenshots, then quits. Owns the recipe commands (the console's `sleep`, Shooter's Edge's `menu_press`, `menu_select`, `menu_bind`, `menu_list`, with `screenshot` and `condump`), the runner scripts/run.sh, the recipes kept here (SERVER SETTINGS read and changed), and checking a menu against live or local servers (a local QuakeWorld or Quake II server, files that match the server's). Load it before asking a person to click through a menu or to look at the screen."
 ---
 
 # Window recipes
@@ -18,6 +18,7 @@ or look only when a recipe cannot answer (sound, feel, a GPU fault the picture d
 | `menu_options`, `menu_main`, `pushmenu <page>` | A page opened directly |
 | `menu_select <item>` | The item with that id focused and pressed (ids from `menu_list`) |
 | `menu_press <key>...` | Keys, one a frame: `up down left right enter escape del refresh` or a letter |
+| `menu_bind <key>` | The key a CUSTOMIZE CONTROLS row is waiting for (`menu_select c6`, `sleep 1`, `menu_bind shift`): any key `bind` names; `escape` leaves the row, `backspace` clears it |
 | `menu_list` | The page up as text: `>` focus, `-` disabled, `id "WORDS" = value -> page` |
 | `entlist [radius]` | The entities in view, nearest first: number, model, origin, distance, frame, skin, effects, alpha, scale |
 | `enthide <number\|model>...`, `entshow [...]` | Those entities left out of the picture, or drawn again (none named: all) |

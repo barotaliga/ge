@@ -145,7 +145,7 @@ the window registers. "First" is the first classic game, "Quake II" the second.
 | **The same, another default** | `scr_centertime` (first 2, Quake II 2.5); `scr_conspeed` (first 300 lines a second, Quake II 3 screens a second: another unit, `client/game_start.hpp`); `loc_dist` | The game's layer gives its default (`same`), or the game's row in `profiles/` |
 | **The same, Quake II's own spelling** | `vid_gamma` = `gamma` (higher darker in both), `s_volume` = `volume`, `gl_dynamic` = `r_dynamic`, `gl_lightmap` = `r_lightmap`, `cl_gun` = `r_viewmodel` | Synonyms in Quake II's layer, gone with it |
 | **One setting, QuakeWorld's own spelling** | `scr_consize` = `con_height`, `scr_conalpha` = `con_bgalpha`, `gl_consolefont` = `con_font`, `r_drawparticles` = `r_particles` (its rulesets' lock reaches it), `cl_net_clientport` = `net_clientport`, `in_grab_windowed_mouse` = `m_grab`, the command `vid_reload` = `r_reload`; Quake II's `gl_swapinterval` = `vid_vsync` | Synonyms in each game's layer, gone with it |
-| **Once one game's, now every game's** | `r_modulate` (the lightmaps' scale, 1 in both), `r_anisotropy` (Quake II 1, none; Quake 0, the renderer's own), `m_grab`, `net_clientport` | The classic layer (the classic look's, `client/q2_session.cpp`'s shared settings); a game's default a `same` row. The audit of every name the games share, and what is left to lift, is the working area's `common-settings.md` |
+| **Once one game's, now every game's** | `r_modulate` (the lightmaps' scale, 1 in both), `r_anisotropy` (Quake II 1, none; Quake 0, the renderer's own), `m_grab`, `net_clientport` | The classic layer (the classic look's, `q2/client/q2_session.cpp`'s shared settings); a game's default a `same` row. The audit of every name the games share, and what is left to lift, is the working area's `common-settings.md` |
 | **One thing, three spellings** | The gun's offset: ours `r_viewmodel_x`/`r_viewmodel_y`/`r_viewmodel_z` (game units, right, up, forward), Quake's `r_viewmodeloffset` (one text of units, right, down, forward), Quake II's `cl_gun_x`/`cl_gun_y`/`cl_gun_z` (units, right, forward, up). The gun's lens: ours `r_viewmodel_fov` (degrees across at 4:3, as `fov`; 0 the view's), Quake II's `cl_gunfov` (the same, 90) | One setting each. Quake II's names are whole synonyms of ours in its layer (its 90 a `same` row); Quake's text is a SPLIT synonym over our three (`add_split_synonym`), its second word ours turned over, so no player flips a sign |
 | **One thing, two names, one shadowed** | The frame cap: ours `cl_maxfps`; Quake II's `r_maxfps`, while its own `cl_maxfps` (the moves a second) sets ours aside | Quake II's layer binds `r_maxfps` to the same cap, started at the cap in force when it loads and saved with its own settings; ours comes back with its value when it leaves (`client/cvar_layers.cpp`). Follow-up: a synonym that reaches a setting set aside while its name is shadowed would make it one setting |
 | **Another meaning in Quake II** | `crosshair`: Quake 0 none, 1 its +, 2 a dot (the engine's marks extend it); Quake II 0 none, 1 to 3 its own pictures `ch1`..`ch3` | Quake II's layer registers it `own` (0..3, its pictures); the engine's comes back when Quake loads |
@@ -202,7 +202,7 @@ both ways:
 
 | What | From | Where it lives | Default |
 | --- | --- | --- | --- |
-| A power's coloured shell on its carrier (`r_powershells`) | Quake II | the window's model draw (`client/q2_look.hpp`'s `power_look`), either game's bits | on in Quake II, off in Quake |
+| A power's coloured shell on its carrier (`r_powershells`) | Quake II | the window's model draw (`q2/client/q2_look.hpp`'s `power_look`), either game's bits | on in Quake II, off in Quake |
 | An item's pulsing light (`r_itempulse`) | Quake II | the same | on in Quake II, off in Quake |
 | The landing dip (`v_landdip`) | Quake II (its server's fall kick) | `engine/camera`'s first-person rig | 0 in Quake; Quake II's own kick from its rules |
 | The easy jump, the blast-jump helper, aim help, the quick weapon, weapon groups, place names, the demo transport, chat ignore lists | Quake's clients | `plugins/shooter`, `engine/console` | as each game's clients had them |
@@ -271,7 +271,7 @@ image's own) unchanged in `taken.txt` and opens the copy without reading the sou
 
 What a new game brings, and where:
 
-- **Its content profile** (`plugins/classicenhance/profile.hpp`): the base folder and the first
+- **Its content profile** (`plugins/classic/content/profile.hpp`): the base folder and the first
   pack's name are how a source is recognised (at any depth: a disc keeps the game under an
   install folder, a store under the game's own name) and what is copied. Nothing else to add for
   the files: archives (`*.pak`, `*.pk3`, `*.pkz`) and loose files under the folders a game reads
@@ -336,7 +336,7 @@ origin and the agreement, and where its client calls `keep_download`. A server t
 tells no origin, so the file is kept loose and still used. Keep the original game's rules on what a
 server will send to a client that did not agree (Quake II's server never sends a map held in an
 archive to such a client). Quake (`net/qw_signon.cpp`, `net/qw_client.cpp`)
-and Quake II (`net/q2_net_server.cpp`, `net/q2_client.cpp`) are the two examples.
+and Quake II (`q2/net/q2_net_server.cpp`, `q2/net/q2_client.cpp`) are the two examples.
 
 ## Port from a ledger, never audit after
 
@@ -412,11 +412,11 @@ the skill's lessons before the first edit.
   the same code; the swapped rows name only the slot, the ammunition that stands for its own and
   the files. A weapon's own sounds are never swapped by `cr_sounds`. What the played rules have no
   word for travels in what they do send: Quake II's idle rests are the shared hand step's own, its
-  view kick is read back off the hand's frames by the window (`client/q2_arms_kick.hpp`, from the
+  view kick is read back off the hand's frames by the window (`q2/client/q2_arms_kick.hpp`, from the
   kick table both games read), and a pickup's lift is one more word in its row, its turn the
   window's by the model (Quake II's own item of that model turns or not).
 - The other way round is the same rule: Quake II's rules wearing Quake's weapons fire Quake's eight
-  as rows of their own (`server/q2_quake_arms.hpp`), each number from the one place Quake's own
+  as rows of their own (`q2/server/q2_quake_arms.hpp`), each number from the one place Quake's own
   rules read it (`profiles::kQ1Weapons`, `plugins/classic/q1_arms.hpp`), never Quake II's weapons
   renamed. The played game keeps its rules (armour, knockback, the items' timing); the items on
   the floor give the worn game's weapon of their role and its own amounts. Hits and blasts are

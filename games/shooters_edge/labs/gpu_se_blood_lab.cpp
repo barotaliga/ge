@@ -39,7 +39,7 @@
 #include "brush/survey.hpp"
 #include "camera/pose.hpp"
 #include "camera/to_view.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
@@ -306,7 +306,7 @@ void run(gl::Lab& lab) {
     return;
   }
   const cl::GameAdapter& adapter = cl::adapter_of(*game);
-  const ge::classicenhance::Profile& content = pf::content_of(*game);
+  const ge::classic::content::Profile& content = pf::content_of(*game);
   cl::SearchPath files;
   if (!cl::open_game_dir(lab.arg("game"), std::string(content.base_dir), files, error, content)) {
     lab.fail("se-blood: " + error, "Pass --game=<the folder holding " +

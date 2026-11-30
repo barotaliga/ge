@@ -14,7 +14,7 @@
 
 #include <string>
 
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "shooters_edge/client/args.hpp"
 
 namespace ge::platform {
@@ -24,7 +24,8 @@ class Window;
 namespace shooters_edge::client {
 
 struct InstallAsk {
-  const ge::classicenhance::Profile* game = nullptr;  // asked for; null once answered or not asked
+  const ge::classic::content::Profile* game =
+      nullptr;  // asked for; null once answered or not asked
 };
 
 // The chooser opened for `args.profile`'s install when `args.ask_install` (and not `measured`,

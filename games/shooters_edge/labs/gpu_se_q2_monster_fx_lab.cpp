@@ -33,8 +33,8 @@
 #include "brush/trace.hpp"
 #include "camera/pose.hpp"
 #include "camera/to_view.hpp"
-#include "classicenhance/profile.hpp"
-#include "classicenhance/switches.hpp"
+#include "classic/content/profile.hpp"
+#include "classic/enhance_switches.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/num_text.hpp"
@@ -54,9 +54,9 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/server/q2_combat.hpp"
-#include "shooters_edge/server/q2_map.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 
@@ -531,7 +531,7 @@ void run(gl::Lab& lab) {
   }
   std::string error;
   const pf::GameProfile& game = *pf::find_game("q2");
-  const ge::classicenhance::Profile& content = pf::content_of(game);
+  const ge::classic::content::Profile& content = pf::content_of(game);
   cl::SearchPath files;
   const std::string mod = lab.arg("mod");
   const bool pack = sv::q2_pack_of_folder(mod) == sv::Q2Pack::reckoning;
@@ -567,7 +567,7 @@ void run(gl::Lab& lab) {
   for (int v = 0; v < kLooks; ++v) {
     s.looks[v].look = kLookNames[v];
     if (v == 0)
-      for (const ge::classicenhance::SwitchSpec& sw : ge::classicenhance::switches())
+      for (const ge::classic::SwitchSpec& sw : ge::classic::switches())
         s.looks[v].ce.*sw.field = false;
   }
   std::string list = lab.arg("kinds");

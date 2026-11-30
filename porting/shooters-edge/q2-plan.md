@@ -78,7 +78,7 @@ skies, fog, weather, decals, the cull), the effects, the HUD kit, the console an
 search path, classic-enhance, the server core, the lobby, the dedicated server, the demos'
 playback machinery, the video export, voice, the bots, the menus' kit, the save system, the
 runner seam for rules (`server/rules_runner.hpp`, already holding Quake II's runner,
-`server/q2_server.hpp`), the brush trace (`plugins/brush/trace.hpp`) and Quake II's move
+`q2/server/q2_server.hpp`), the brush trace (`plugins/brush/trace.hpp`) and Quake II's move
 (`plugins/classic/q2_move.hpp`).
 
 ## The steps (the row's M18v1..M18v12)

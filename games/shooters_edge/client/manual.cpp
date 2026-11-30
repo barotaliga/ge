@@ -6,7 +6,7 @@
 // ge:test tests/shooters_edge_manual_test.cpp
 #include "shooters_edge/client/manual.hpp"
 
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "core/output.hpp"
 #include "shooters_edge/client/args.hpp"
 #include "shooters_edge/server/rules_manual.hpp"
@@ -20,14 +20,14 @@ con::ManualInfo manual_info() {
   m.program = {.id = "se", .name = "Shooter's Edge", .takes_in = {}, .note = {}};
   std::vector<con::ManualName> packs;
   for (const profiles::GameProfile& g : profiles::kGameProfiles) {
-    const ge::classicenhance::Profile& content = profiles::content_of(g);
+    const ge::classic::content::Profile& content = profiles::content_of(g);
     m.games.push_back(
         {.id = std::string(g.id), .name = std::string(content.what), .takes_in = {}, .note = {}});
     if (g.id == "q1")
       m.games.push_back({.id = "qw", .name = "QuakeWorld", .takes_in = {}, .note = {}});
     // Each mission pack: its game's own rows (a pack brings no settings of its own), and how to
     // play it.
-    for (const ge::classicenhance::MissionPack& p : content.packs)
+    for (const ge::classic::content::MissionPack& p : content.packs)
       packs.push_back(
           {.id = std::string(g.id) + "-" + std::string(p.folder),
            .name = std::string(p.name),

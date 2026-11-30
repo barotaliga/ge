@@ -1,11 +1,11 @@
 // LAB `se-q2-hud`: QUAKE II'S STATUS BAR. Quake II's rules write their own bar program,
-// each player's stats and the pictures and item names they point at (server/q2_bar.hpp); the
-// window runs the program (hud/q2_layout.hpp) and draws it in the game's own pictures
-// (client/q2_bar.hpp). Moments are staged on the player: a fresh start (health, the
+// each player's stats and the pictures and item names they point at (q2/server/q2_bar.hpp); the
+// window runs the program (q2/hud/q2_layout.hpp) and draws it in the game's own pictures
+// (q2/client/q2_bar.hpp). Moments are staged on the player: a fresh start (health, the
 // blaster selected), armed (a shotgun just picked up, its shells, combat armour), hurt (low health
 // flashing, the blow's background behind the numbers), the quad running (its timer, the help icon
 // flashing), a deathmatch (the frags in the corner, power armour's cells), a centre print, the
-// scoreboard, the help computer and the inventory (server/q2_screens.hpp) over the bar.
+// scoreboard, the help computer and the inventory (q2/server/q2_screens.hpp) over the bar.
 //
 // Without `--game` the moments are staged on a hall built here and each is pictured as a plan of
 // what the program draws (a box per picture, its name, the text), with the stats as deterministic
@@ -29,8 +29,8 @@
 
 #include "brush/read.hpp"
 #include "brush/write.hpp"
+#include "classic/content/profile.hpp"
 #include "classic/q2_move.hpp"
-#include "classicenhance/profile.hpp"
 #include "console/console.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
@@ -41,17 +41,17 @@
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/q2_bar.hpp"
 #include "shooters_edge/client/remix_pictures.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/hud/q2_layout.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/server/q2_bar.hpp"
-#include "shooters_edge/server/q2_combat.hpp"
-#include "shooters_edge/server/q2_items.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/client/q2_bar.hpp"
+#include "shooters_edge/q2/hud/q2_layout.hpp"
+#include "shooters_edge/q2/server/q2_bar.hpp"
+#include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 #include "ui/draw.hpp"
 #include "ui/raster.hpp"
 
@@ -291,7 +291,7 @@ void run(gl::Lab& lab) {
   }
   const pf::GameProfile& game = *pf::find_game("q2");
   const cl::GameAdapter& adapter = cl::adapter_of(game);
-  const ge::classicenhance::Profile& content = pf::content_of(game);
+  const ge::classic::content::Profile& content = pf::content_of(game);
   cl::SearchPath files;
   if (!cl::open_game_dir(lab.arg("game"), std::string(content.base_dir), files, error, content)) {
     lab.fail(error, "Pass --game=<the folder holding " + std::string(content.base_dir) +
@@ -315,7 +315,7 @@ void run(gl::Lab& lab) {
   const std::string map_name = lab.arg("map");
   cl::ClassicPictures letters;  // `--letters`: Quake's glyph sheet, as cr_charset q1 sets
   if (const std::string& other = lab.arg("letters"); !other.empty()) {
-    const ge::classicenhance::Profile& first = pf::content_of(pf::q1_game());
+    const ge::classic::content::Profile& first = pf::content_of(pf::q1_game());
     cl::SearchPath of;
     if (!cl::open_game_dir(other, std::string(first.base_dir), of, error, first)) {
       lab.fail(error, "Pass --letters=<the folder holding Quake's base folder>. Skill: shooter.");
@@ -418,8 +418,8 @@ const gl::LabSpec kSpec{
     "se-q2-hud",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "Quake II's status bar: server/q2_bar.cpp's stats and program, hud/q2_layout.cpp's "
-    "language and client/q2_bar.cpp's drawing",
+    "Quake II's status bar: q2/server/q2_bar.cpp's stats and program, q2/hud/q2_layout.cpp's "
+    "language and q2/client/q2_bar.cpp's drawing",
     "ui",
     "Does Quake II's own status bar show health, ammo, armour, pickups, timers and frags in the "
     "game's own pictures, where its program puts them?",

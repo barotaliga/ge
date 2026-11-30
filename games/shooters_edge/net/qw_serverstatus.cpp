@@ -16,9 +16,9 @@
 
 #include "classic/protocol/info.hpp"
 #include "net/udp_socket.hpp"
-#include "shooters_edge/net/q2_net.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/net/qw_wire.hpp"
+#include "shooters_edge/q2/net/q2_net.hpp"
 
 namespace shooters_edge::net {
 

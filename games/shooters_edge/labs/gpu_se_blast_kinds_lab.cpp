@@ -1,7 +1,7 @@
 // LAB `se-blast-kinds`: THE ENHANCED BLASTS' KINDS AND THE TINTED HITS, on the software adapter in
 // the explosion labs' yard (a dirt floor, a wall 40 m ahead). Every kind of app/weapon_fx.hpp's
 // `blast` (common, big, huge, dark, bare: the kinds Quake II's mission packs' explosions are drawn
-// as under classic enhance, client/q2_enhance_fx.hpp) goes off on the floor 16 m ahead and is
+// as under classic enhance, q2/client/q2_enhance_fx.hpp) goes off on the floor 16 m ahead and is
 // pictured at three moments of its life, its embers and sparks flown in the particles between
 // them; then each pack hit's sparks (`q2_pack_hit_of`: the green bolt, the heat beam's sparks and
 // steam, the electric sparks, a flechette) thrown off the floor 3 m ahead at dusk.
@@ -25,7 +25,7 @@
 #include "render/explosions.hpp"
 #include "render/particles.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
-#include "shooters_edge/client/q2_enhance_fx.hpp"
+#include "shooters_edge/q2/client/q2_enhance_fx.hpp"
 
 namespace {
 

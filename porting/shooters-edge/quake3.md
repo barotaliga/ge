@@ -13,13 +13,29 @@ references, as Q2PRO is Quake II's and ezQuake and MVDSV are QuakeWorld's.
 
 | Program | What it is | Licence | What we take |
 | --- | --- | --- | --- |
-| The original release (1999, source released 2005) | The game, its engine and its game code | GPL-2.0 | The behaviour every compatible program keeps: the protocol, the movement, the game module's interface, the formats |
-| CNQ3 | The competitive community's Quake III engine (client and server) | GPL-2.0 | Its features, not its visuals: multi-view demos, its protocol extensions, its teamplay and competitive tools, its console and config additions |
-| fpsclasico | A Quake III community project the maintainer named beside CNQ3 | GPL (to be confirmed by the reader) | The same: its features, not its visuals |
+| The original release (1999, source released 2005) | The game, its engine and its game code | GPL-2.0, its files "or (at your option) any later version" (to be confirmed file by file) | The behaviour every compatible program keeps: the protocol, the movement, the game module's interface, the formats |
+| CNQ3 | The competitive community's Quake III engine (client and server) | GPL-2.0, carrying the original's "or later" (to be confirmed file by file) | Its features, not its visuals: multi-view demos, its protocol extensions, its teamplay and competitive tools, its console and config additions |
+| fpsclasico | A Quake III community project the maintainer named beside CNQ3 | GPL (version to be confirmed by the reader) | The same: its features, not its visuals |
 
-Every one of them is GPL, so the clean room applies (`clean-room` skill): a reader subagent reads
-them and writes facts in its own words, and the session that builds reads only those facts and
-what it measures black-box by running the programs. Its first job is the inventory below.
+**Who may read them (the licence rule of 2026-11-30, AGENTS.md § TWO LICENCES).** Quake III's
+module is GPL-2.0-or-later, like Quake's and Quake II's. So:
+
+- **Code that lands in a GPL directory** (Quake III's module, `games/shooters_edge/q3/`, and the
+  GPL plugins: `plugins/brush`, `morph`, `progs`, `shooter`, `shooterbots`, `classic`,
+  `classicenhance`) may be written by reading these sources directly, when the file read is
+  "GPL v2 or any later version" or more permissive. Our own structure and names; code copied
+  closely keeps its origin's copyright line beside ours. `node tools/clean-room.mjs licence
+  <path>` says which side of the line a destination is on.
+- **Code that lands in an MPL directory** (`engine/`, Fall Line, the other genre plugins) is
+  clean room (`clean-room` skill): a reader in a separate session writes facts in its own words,
+  and the builder reads only those and what it measures by running the programs. "Lift what we
+  lack" (below) puts a feature in the lowest layer every game shares; when that layer is the
+  engine, its facts come through the clean room.
+- **A file that is GPL-2.0 only** (no "or later" line), and fpsclasico until its licence is
+  confirmed, is read only through the clean room, whatever the destination.
+
+The reader's first job is the inventory below, and with it a licence line for each source tree
+it reads.
 
 ## What we take, and how
 
@@ -54,6 +70,41 @@ for every game:
 Each row of that inventory then becomes a line of Quake III's ledger (`port-from-ledger`
 skill): taken as an extension of ours, lifted for every game, mapped as a synonym, or not taken
 with the reason.
+
+## Where each piece lives (the module split, M60l)
+
+Quake III starts after the module split lands (`docs/goals/M60.md` § M60l): each classic game a
+folder, a library and a `LICENSE.md` of its own, picked at build time (`SE_GAMES`), behind one game
+module table the shared code calls instead of asking which game runs
+(`/mnt/project-files/m60/b2-map.md` lists the table's entries as Quake II fills them). Quake III
+is the third row of that table and touches neither other game's module.
+
+| Layer | Quake III's pieces | Today |
+| --- | --- | --- |
+| Engine (MPL) | Whatever "lift what we lack" adds for every game: written from the clean room's facts | the server core, TV, the hub, accounts, replay file v2, the console's layers |
+| `plugins/brush` (GPL) | The 46 family: brushes read (counted today), patches in collision, its shaders' surface flags into the map view's surface kinds | read with patches tessellated; collision on patches and shaders: none |
+| `plugins/morph` (GPL) | The third model family (`.md3`): surfaces, tags joining head, torso and legs, the animation config | read (`read.hpp`, the third model family); tags joined: none |
+| `plugins/progs` (GPL) | The compiled-module VM runs its game, client game and UI modules | the VM and the server's form run mods (`qvm.hpp`, `games/shooters_edge/server/qvm_server.hpp`) |
+| `plugins/classic` (GPL) | Its content row (`content/profile.hpp`: `baseq3`, its packs in name order), its items' roles (`item_roles`: its `Reads` and `Spawns`), its protocol where it shares the family's channel (sequences, qport, fragments), the classic look's rows for it | protocol family and content layer shared by Quake and Quake II |
+| `plugins/shooter`, `plugins/shooterbots` (GPL) | Its move on the kit (a reader's facts first), bots on its maps | the kit and the bots read any brush map through `map_spec` and the bot view |
+| `plugins/classicenhance` (GPL) | A content row; its textures (JPEG and TGA, not palette indices) through the upscaler | the stages read a palette game's pack |
+| Game module (`games/shooters_edge/q3/`, `shooters_edge_q3`, `SE_GAMES=q3`, GPL-2.0-or-later) | Its row of the module table: rules (its game module on the VM, our C++ rules for the arena), its net game (its own protocol for its clients; the native protocol, M18x, for ours), its demo reader (`.dm_68`, read only, as the demo names rule says), its HUD and menus, its settings in its own layer with the community configs' names as synonyms, its bots' arsenal | nothing |
+
+The rules for a module hold here: it includes plugins only, never `q1/` or `q2/`; a piece two
+games share moves down to a plugin before the second game uses it; and the license check
+(`tools/check-plugins.mjs`) holds that nothing it depends on is GPL-3.0 (Doom 3's tier, M66).
+
+## Checked against the engine (2026-11-30)
+
+| Piece | What the notes assumed | The engine now |
+| --- | --- | --- |
+| Reading the references | Clean room for all of them | Direct reading for GPL directories when a file is "or later" (above); clean room for the engine and for v2-only files |
+| Maps | 46 read | Read with patches tessellated; its brushes counted, not read; collision on patches and shaders missing (`docs/porting/maps.md` § Gaps) |
+| Models | Not named | The third model family read by `plugins/morph`; tags not joined |
+| Game code | The compiled-module VM | Runs mods' server modules today (`qvm_server`); the client game and UI modules have no host yet |
+| Homes | Not named | One module row in the M60l layout (above), its own `LICENSE.md` |
+| Network | Its protocol | Ours is one native protocol for every shooter (M18x, `sv_protocol classic|native|hybrid`), so a Quake III client gets its own wire and ours the native one |
+| Demos | Multi-view demos taken as features | `.dm_68` is read only (the project's demo names rule); our own recordings are `.ged`/`.geds` with TV and replay file v2 already, which the multi-view features extend |
 
 ## Notes by child row
 

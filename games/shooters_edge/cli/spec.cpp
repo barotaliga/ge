@@ -17,9 +17,9 @@
 
 #include "brush/cli/commands.hpp"
 #include "capture/screenshot.hpp"
+#include "classic/content/profile.hpp"
 #include "classic/rulesets.hpp"
 #include "classicenhance/cli/commands.hpp"
-#include "classicenhance/profile.hpp"
 #include "console/clock_macros.hpp"
 #include "console/ruleset.hpp"
 #include "console/view.hpp"
@@ -112,7 +112,7 @@ cl::Args folders(const gc::Ctx& ctx) {
   cl::choose_folder(a, base, cl::own_game_folder(data_folder(ctx)));
   if (const std::string named = base.dir(base.game); a.ask_install && !named.empty()) {
     a.basedir = named;
-    if (!a.game_set) a.game = cl::game_of(named, *ge::classicenhance::find_profile(base.game));
+    if (!a.game_set) a.game = cl::game_of(named, *ge::classic::content::find_profile(base.game));
   }
   std::error_code ec;
   fs::path abs = fs::absolute(a.basedir, ec).lexically_normal();
@@ -200,6 +200,9 @@ bool locate(const gc::Ctx& ctx, gc::Places& out, std::string& error) {
 
 void join_words(const gc::Ctx& ctx, const std::string& address, std::vector<std::string>& w) {
   add_game_words(ctx, w);
+  // A listed game joined through its rendezvous (`--reach`, cl_reach's "<reach>@<address>").
+  if (ctx.has("rendezvous")) w.insert(w.end(), {"+set", "sb_rendezvous", ctx.flag("rendezvous")});
+  if (ctx.has("reach")) w.insert(w.end(), {"+set", "cl_reach", ctx.flag("reach") + "@" + address});
   w.insert(w.end(), {"+connect", address});
 }
 
@@ -263,8 +266,10 @@ void listen_words(const gc::Ctx& ctx, const gc::HostAsk& ask, std::vector<std::s
   if (ask.bots >= 0) w.insert(w.end(), {"+sv_bots", std::to_string(ask.bots)});
   if (ask.open_port) w.insert(w.end(), {"+sv_open_port", "1"});
   if (!ask.gateway.empty()) w.insert(w.end(), {"+sv_gateway", ask.gateway});
+  if (!ask.rendezvous.empty())
+    w.insert(w.end(), {"+sv_rendezvous", ask.rendezvous, "+sv_visibility", "listed"});
   const std::string map =
-      ask.map.empty() ? std::string(ge::classicenhance::q1_profile().start_map) : ask.map;
+      ask.map.empty() ? std::string(ge::classic::content::q1_profile().start_map) : ask.map;
   w.insert(w.end(), {"+map", map});
 }
 

@@ -26,7 +26,7 @@
 #include <vector>
 
 #include "brush/trace.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
@@ -34,9 +34,9 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/server/q2_map.hpp"
-#include "shooters_edge/server/q2_pack.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_pack.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 
@@ -292,7 +292,7 @@ void run(gl::Lab& lab) {
     return;
   }
   const pf::GameProfile& game = *pf::find_game("q2");
-  const ge::classicenhance::Profile& content = pf::content_of(game);
+  const ge::classic::content::Profile& content = pf::content_of(game);
   cl::SearchPath files;
   std::string error;
   if (!cl::open_game_dir(lab.arg("game"), mod, files, error, content)) {
@@ -362,7 +362,7 @@ const gl::LabSpec kSpec{
     "se-q2-pack-monsters",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "a Quake II mission pack's monsters on its own maps (server/q2_monsters.cpp and the pack's "
+    "a Quake II mission pack's monsters on its own maps (q2/server/q2_monsters.cpp and the pack's "
     "monsters beside it)",
     "shooter",
     "Does every monster of the pack play on the pack's own maps? Each one counted by kind, woken "

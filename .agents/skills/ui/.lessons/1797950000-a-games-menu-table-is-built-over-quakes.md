@@ -1,7 +1,7 @@
 ---
 title: A game's menu table is its own rows plus the pages it shares, built once at start
 date: 2026-11-21
-scope: games/shooters_edge/menu/q2_pages.cpp, games/shooters_edge/menu/main_menu.cpp
+scope: games/shooters_edge/q2/menu/q2_pages.cpp, games/shooters_edge/menu/main_menu.cpp
 concepts: [menu-table, q2-menu, pages, bit-toggle, key-row, in-level-page]
 ---
 

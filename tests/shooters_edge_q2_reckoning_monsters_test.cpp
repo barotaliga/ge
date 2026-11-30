@@ -1,4 +1,4 @@
-// Tests: The Reckoning's monsters (games/shooters_edge/server/q2_reckoning_monsters.cpp and the
+// Tests: The Reckoning's monsters (games/shooters_edge/q2/server/q2_reckoning_monsters.cpp and the
 // pack's rows in q2_monster_kinds.hpp) in a hall built here, under the pack's switch: the new
 // kinds only under the pack; the three guards' guns (ion ripper discs, blue bolts, a laser that
 // burns through); the gekk's green blood, its chant and its heal; the power shields of the beta
@@ -17,13 +17,13 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/server/q2_combat.hpp"
-#include "shooters_edge/server/q2_fight.hpp"
-#include "shooters_edge/server/q2_items.hpp"
-#include "shooters_edge/server/q2_map.hpp"
-#include "shooters_edge/server/q2_monster_kinds.hpp"
-#include "shooters_edge/server/q2_monsters.hpp"
-#include "shooters_edge/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_monster_kinds.hpp"
+#include "shooters_edge/q2/server/q2_monsters.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 

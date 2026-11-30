@@ -1,7 +1,7 @@
 ---
 title: A game mode of our own is C++ every game's rules call, never QC
 date: 2026-11-12
-scope: plugins/shooter/midair.hpp, games/shooters_edge/server/q2_fight.cpp, games/shooters_edge/net/qw_game.cpp
+scope: plugins/shooter/midair.hpp, games/shooters_edge/q2/server/q2_fight.cpp, games/shooters_edge/net/qw_game.cpp
 concepts: [game-mode, midair, no-qc, shared-rules, vote, classic-arena, q2]
 ---
 

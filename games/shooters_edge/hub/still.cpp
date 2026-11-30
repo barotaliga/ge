@@ -12,7 +12,7 @@
 #include <mutex>
 
 #include "brush/read.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "console/console.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
@@ -39,7 +39,7 @@ std::vector<uint8_t> map_file(std::string_view content, std::string_view game, s
   if (g == nullptr || !open_hub_content(content, game, files, error)) return {};
   std::vector<uint8_t> store;
   const std::span<const uint8_t> bytes =
-      cl::find_file(files, ge::classicenhance::asset_path(pf::content_of(*g).maps, map), store);
+      cl::find_file(files, ge::classic::content::asset_path(pf::content_of(*g).maps, map), store);
   if (bytes.empty()) error = "the packs hold no map '" + std::string(map) + "'";
   return {bytes.begin(), bytes.end()};
 }

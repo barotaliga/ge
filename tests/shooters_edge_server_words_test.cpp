@@ -11,9 +11,9 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/net/q2_game.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/net/server_words.hpp"
+#include "shooters_edge/q2/net/q2_game.hpp"
 
 namespace gs = ge::server;
 namespace sn = shooters_edge::net;

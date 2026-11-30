@@ -25,6 +25,9 @@
 
 namespace shooters_edge::net {
 
+// Through the node, the classic packet with nothing to carry goes at most this often (s).
+constexpr double kQuietClassicS = 0.05;
+
 namespace cl = shooters_edge::client;
 
 namespace pg = ge::progs;
@@ -786,6 +789,12 @@ void apply(QwClientEnd& c, const SvcMsg& m) {
         c.player_at[m.player.slot] = c.now;
       }
       break;
+    case svc::ge_moved:  // the newest of the moves through the node the server ran
+      if (!m.ints.empty()) {
+        c.moved_seq = static_cast<uint32_t>(m.ints[0]);
+        c.native_moved = true;
+      }
+      break;
     case svc::setangle: {
       for (size_t i = 0; i < 3 && i < m.floats.size(); i++) c.set_angles[i] = m.floats[i];
       c.set_kind = m.ints.empty() ? -1 : m.ints[0];
@@ -796,8 +805,7 @@ void apply(QwClientEnd& c, const SvcMsg& m) {
       if (c.set_kind > 0 && c.cfg.lag_turn) {
         sh::Vec3f view;  // from 0: what comes back is the turn alone
         cp::lag_turn_client(kind, {c.set_angles[0], c.set_angles[1], c.set_angles[2]},
-                            c.ch.incoming_acknowledged, c.ch.outgoing_sequence, c.sent, c.sent_seq,
-                            view);
+                            moves_applied(c), c.ch.outgoing_sequence, c.sent, c.sent_seq, view);
         if (kind == cp::TurnKind::teleport) c.set_turn = view.y;
       }
       c.setangles++;
@@ -1069,6 +1077,30 @@ sh::MoveCmd default_script(int tick, int seed) {
   return c;
 }
 
+namespace {
+
+// The node opened through the rendezvous by the listing's session (ClientConfig::reach_session),
+// with the token a sealed host wants; the game's transport is the tunnel's from then on.
+bool open_reached(QwClientEnd& c, const gn::ConnectToken* token) {
+  gn::ReachConfig rc;
+  rc.rendezvous = c.cfg.rendezvous;
+  rc.session = c.cfg.reach_session;
+  rc.seed = static_cast<uint64_t>(c.cfg.seed) * 40503u + 3u;
+  rc.sealed = token != nullptr;
+  if (token != nullptr) rc.token = *token;
+  c.tunnel = std::make_unique<gn::Tunnel>();
+  if (!gn::tunnel_reach(*c.tunnel, *c.outer, c.server, rc,
+                        native_config(static_cast<uint64_t>(c.cfg.seed) * 2654435761u + 7u),
+                        static_cast<int64_t>(c.now * 1e6))) {
+    c.tunnel.reset();
+    return false;
+  }
+  c.transport = &c.tunnel->inner;
+  return true;
+}
+
+}  // namespace
+
 void client_start(QwClientEnd& c, gn::Transport& t, const gn::Address& server,
                   const ClientConfig& cfg, double now) {
   c = QwClientEnd{};
@@ -1078,17 +1110,14 @@ void client_start(QwClientEnd& c, gn::Transport& t, const gn::Address& server,
   c.server = server;
   c.now = now;
   if (cfg.native && cfg.reach_session != 0 && cfg.rendezvous.family != gn::Family::none) {
-    gn::ReachConfig rc;
-    rc.rendezvous = cfg.rendezvous;
-    rc.session = cfg.reach_session;
-    rc.seed = static_cast<uint64_t>(cfg.seed) * 40503u + 3u;
-    c.tunnel = std::make_unique<gn::Tunnel>();
-    if (gn::tunnel_reach(*c.tunnel, t, server, rc,
-                         native_config(static_cast<uint64_t>(cfg.seed) * 2654435761u + 7u),
-                         static_cast<int64_t>(now * 1e6)))
-      c.transport = &c.tunnel->inner;
-    else
-      c.tunnel.reset();
+    if (cfg.reach_host != 0) {  // a sealed node: the window's account buys the token first
+      c.join.waiting = true;
+      c.join.host_id = cfg.reach_host;
+      c.join.tag = tag_text(cfg.reach_tag);
+      c.join.since = now;
+    } else {
+      open_reached(c, nullptr);
+    }
   }
   if (cfg.voice) {
     c.cfg.ask[ExtFamily::x2] |= kX2Voice;
@@ -1276,20 +1305,32 @@ void tick_body(QwClientEnd& c, int64_t now_us) {
       if (c.join.waiting) {  // a sealed offer: the token, or the classic way without one
         if (c.join.have) {
           c.join.waiting = false;
-          c.tunnel = std::make_unique<gn::Tunnel>();
-          if (gn::tunnel_connect(
-                  *c.tunnel, *c.outer, c.server,
-                  native_config(static_cast<uint64_t>(c.cfg.seed) * 2654435761u + 7u),
-                  static_cast<int64_t>(c.now * 1e6), &c.join.token)) {
-            c.transport = &c.tunnel->inner;
-            c.last_ask = -1;
-            return;
+          if (c.cfg.reach_session != 0) {  // a listing's sealed node, through the rendezvous
+            if (open_reached(c, &c.join.token)) {
+              c.last_ask = -1;
+              return;
+            }
+          } else {
+            c.tunnel = std::make_unique<gn::Tunnel>();
+            if (gn::tunnel_connect(
+                    *c.tunnel, *c.outer, c.server,
+                    native_config(static_cast<uint64_t>(c.cfg.seed) * 2654435761u + 7u),
+                    static_cast<int64_t>(c.now * 1e6), &c.join.token)) {
+              c.transport = &c.tunnel->inner;
+              c.last_ask = -1;
+              return;
+            }
+            c.tunnel.reset();
           }
-          c.tunnel.reset();
         } else if (!c.join.skip && c.now - c.join.since < kTokenWait_s) {
           return;
         }
         c.join.waiting = false;
+        if (c.cfg.reach_session != 0) {  // no token: the reach without one, the challenge after
+          open_reached(c, nullptr);
+          c.last_ask = -1;
+          return;
+        }
         c.stage = ClientStage::connect;
         c.last_ask = c.now;
         send_connect(c);
@@ -1323,7 +1364,17 @@ void tick_body(QwClientEnd& c, int64_t now_us) {
     c.clock.period = 1 / client_move_rate(c);
     cmd.msec = sh::next_msec(c.clock);  // whole milliseconds, the fraction carried
     c.cmds[2] = cmd;
-    if (client_hold_move(c, cmd.msec / 1000.0)) {  // its sequence spent; the next packet carries it
+    // Through the node (qw_native_ents.hpp) each move is an input of its own, and the classic
+    // packet carries none.
+    const bool native = c.native_ents.on;
+    if (native)
+      native_ents_move(c.native_ents, {cmd, c.ch.outgoing_sequence, c.ch.incoming_sequence});
+    // Through the node the classic packet carries no move: with nothing else for it (no reliable
+    // message, teleport, voice or download), it goes at most every kQuietClassicS.
+    const bool quiet = native && c.classic_at >= 0 && c.now - c.classic_at < kQuietClassicS &&
+                       c.ch.reliable.size == 0 && c.ch.pending_count == 0 && !c.tmove &&
+                       !c.dl.active && !(c.cfg.voice && c.ext.has(ExtFamily::x2, kX2Voice));
+    if (quiet || client_hold_move(c, cmd.msec / 1000.0)) {  // its sequence spent
       const uint32_t seq = c.ch.outgoing_sequence++;
       c.sent[seq & 63] = cmd;
       c.sent_seq[seq & 63] = seq;
@@ -1336,7 +1387,10 @@ void tick_body(QwClientEnd& c, int64_t now_us) {
     }
     const int loss =
         c.ch.accepted ? static_cast<int>(100 * c.ch.dropped / (c.ch.accepted + c.ch.dropped)) : 0;
-    write_move(w, c.cmds, static_cast<uint8_t>(loss), c.ch.outgoing_sequence);
+    if (native)
+      c.classic_at = c.now;
+    else
+      write_move(w, c.cmds, static_cast<uint8_t>(loss), c.ch.outgoing_sequence);
     c.sent[c.ch.outgoing_sequence & 63] = cmd;
     c.sent_seq[c.ch.outgoing_sequence & 63] = c.ch.outgoing_sequence;
     c.sent_at[c.ch.outgoing_sequence & 63] = c.now;
