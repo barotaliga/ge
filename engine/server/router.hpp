@@ -77,9 +77,9 @@ struct RouterKeep {
 };
 
 // Each frame: the forward of UDP `port` (0: none) asked of the router `gateway` names
-// (`router_gateway`), the last one taken down first when either changed; lines in `k.r.said`. A
-// port of 0 takes the forward down only after `kRouterKeepGraceUs`, so a host that closes and opens
-// its socket again across a change of map keeps it.
+// (`router_gateway`), the last one taken down first when either changed; lines in `k.r.said`. When
+// no port is wanted, the forward is taken down only after `kRouterKeepGraceUs`, so a host that
+// closes and opens its socket again across a change of map keeps it.
 inline constexpr int64_t kRouterKeepGraceUs = 2000000;
 void router_keep(RouterKeep& k, uint16_t port, const std::string& gateway, int64_t now_us);
 // Closing: the forward taken down, a second at most (the wait is the caller's thread's), and the
