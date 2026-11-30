@@ -41,6 +41,7 @@
 #include "net/transport.hpp"
 #include "net/tunnel.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/net/joined_end.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/qw_client.hpp"
@@ -211,7 +212,8 @@ struct Q2News {
   std::string centre;
 };
 
-struct Q2ClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a client
+// The shared remote reads its JoinedEnd (net/joined_end.hpp): the stage, the channel, the voice.
+struct Q2ClientEnd : JoinedEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a client
   Q2ClientConfig cfg;
   gn::Transport* transport = nullptr;  // the game's: `outer`, or the native tunnel's inner side
   gn::Transport* outer = nullptr;      // the socket it was started on
@@ -222,11 +224,7 @@ struct Q2ClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   Q2NativeEntsClient native_ents;
   server::Q2Wire native_wire;
   std::vector<uint8_t> native_block;
-  // A sealed node's offer (net/native.hpp): the window's remote sets `token` (or `skip`) from the
-  // player's account before the node connects.
-  NativeJoin join;
   gn::Address server;
-  ClientStage stage = ClientStage::challenge;
   std::string refused;  // the server's reason when refused or dropped
   // A server that sent it elsewhere (a stuffed `connect <address>`, the server's `sv_redirect`):
   // the address it connects to next tick, and how many times it was sent on (at most 3).
@@ -235,17 +233,11 @@ struct Q2ClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   std::map<std::string, std::string> stuffed_set;
   int redirects = 0;
   int32_t challenge = 0;
-  Channel ch;
   double now = 0, last_ask = -1, last_tick = -1, last_whole = -1;
   ge::forward::Dial dial;  // the route through `cfg.via`, when it has hops
   bool dialing = false;
-  int tick = 0;
 
   client::Demo demo;  // what the server sent, as Quake II's recording, read as it comes
-  // The level so far as Quake II's recording (each payload a block), for `record` while joined
-  // (qw_match_record.hpp): `level_from` its byte where the newest level's first payload begins.
-  std::vector<uint8_t>* level_record = nullptr;
-  size_t level_from = 0;
   bool recording = true;
   std::vector<std::string> stuffed;  // every line stuffed, in order (the first 256)
   std::vector<std::string> ignored;  // the lines said for stuffed commands dropped
@@ -306,20 +298,17 @@ struct Q2ClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   std::vector<std::vector<Q2Cmd>> batch_sent;
   std::vector<Q2Cmd> batch_now;
   double last_packet = -1;
-  double latency = 0;       // the newest acknowledged move's round trip, s
-  ge::hud::NetHistory net;  // each packet as it came, or not (scr_lag_draw, scr_netgraph)
-  double moves_at = -1;     // the network's time the newest other players' moves came (-1: none)
-  int64_t moves_read = 0;   // the other players' moves read so far
-  int64_t frames = 0, moves = 0, datagrams_in = 0, bytes_in = 0, bytes_out = 0;
+  double latency = 0;      // the newest acknowledged move's round trip, s
+  double moves_at = -1;    // the network's time the newest other players' moves came (-1: none)
+  int64_t moves_read = 0;  // the other players' moves read so far
+  int64_t moves = 0;
   std::string error;  // a payload it could not read
   Q2News news;        // with `cfg.into`: what the window has not yet taken
 
   // Voice (Q2ClientConfig::voice).
-  bool voice_on = false;      // the server said it takes this client's voice
   client::VoiceOut voice;     // the frames cut and coded (client/voice_out.hpp)
   std::vector<float> speech;  // the voice it speaks, looped
   size_t speech_at = 0;
-  std::vector<float> mic_in;     // live_mic: the microphone's samples not yet cut
   bool mic_talking = false;      // live_mic: the talk key held
   std::string voice_to;          // the target the server was last told ("" none)
   int64_t voice_sent = 0;        // frames sent

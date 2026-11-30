@@ -53,6 +53,7 @@
 #include "shooters_edge/net/qw_mapsum.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/net/qw_server.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/server/messages.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/qc_server.hpp"
@@ -1042,7 +1043,7 @@ TEST(net_clientport_binds_the_client_s_socket_and_moves_it_at_once) {
   CHECK(first != 0);
   if (first == 0) return;
   cn::Remote remote;
-  remote.q2_game = [] { return true; };
+  remote.game = [] { return cn::net_module("q2"); };
   std::string port = std::to_string(first);
   remote.setting = [&port](const std::string& name) {
     return name == "net_clientport" ? port : std::string();
@@ -1070,7 +1071,7 @@ TEST(net_clientport_binds_the_client_s_socket_and_moves_it_at_once) {
 
 TEST(an_ipv6_server_is_joined_from_an_ipv6_socket) {
   cn::Remote remote;
-  remote.q2_game = [] { return true; };
+  remote.game = [] { return cn::net_module("q2"); };
   std::string enable = "0";  // Quake II's net_ipv6 0: IPv4 only, refused before any socket
   remote.setting = [&enable](const std::string& name) {
     return name == "net_ipv6" ? enable : std::string();

@@ -21,6 +21,7 @@
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"
 #include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/q2/net/q2_votes.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
@@ -92,7 +93,7 @@ std::unique_ptr<Rig> rig() {
 
 void join(Rig& r) {
   gn::open_sim_transport(r.ct, r.net, gn::sim_address(9, 27901));
-  r.remote.q2_game = [] { return true; };
+  r.remote.game = [] { return cn::net_module("q2"); };
   r.remote.read_file = [](const std::string&, const std::string&) {
     return std::vector<uint8_t>{1};
   };
@@ -120,8 +121,9 @@ TEST(a_player_alone_passes_a_vote_and_the_next_map_puts_it_back) {
   auto r = rig();
   join(*r);
   steps(*r, 150);
-  CHECK_MSG(r->remote.q2 != nullptr && r->remote.q2->stage == cn::ClientStage::active,
-            r->remote.q2 ? r->remote.q2->refused : "no client");
+  CHECK_MSG(cn::q2_remote(r->remote).end != nullptr &&
+                cn::q2_remote(r->remote).end->stage == cn::ClientStage::active,
+            cn::q2_remote(r->remote).end ? cn::q2_remote(r->remote).end->refused : "no client");
   CHECK(cn::remote_rules_word(r->remote, "vote fraglimit 25"));
   steps(*r, 40);
   CHECK_MSG(r->rules->cvars.find("fraglimit")->value == "25",
@@ -142,7 +144,7 @@ TEST(the_window_is_offered_the_sheet_asks_and_sees_a_vote_s_new_value) {
   auto r = rig();
   join(*r);
   steps(*r, 150);
-  CHECK(cn::q2_demo(*r->remote.q2).sheet_offered);
+  CHECK(cn::q2_demo(*cn::q2_remote(r->remote).end).sheet_offered);
   cn::remote_sheet_command(r->remote, "open", now_s(*r));
   int waited = 0;
   while (waited < 600 && r->remote.sheet.sheet.rows.empty()) {

@@ -92,6 +92,8 @@
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/own_missiles.hpp"
+#include "shooters_edge/net/joined_end.hpp"
+#include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/q1_end.hpp"
 #include "shooters_edge/net/qw_client.hpp"
 #include "shooters_edge/net/qw_follow.hpp"
@@ -101,15 +103,10 @@
 #include "shooters_edge/net/qw_serverstatus.hpp"
 #include "shooters_edge/net/qw_watch.hpp"
 #include "shooters_edge/net/remote_weapon.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_pingservers.hpp"
-#include "shooters_edge/q2/net/q2_predict.hpp"
-#include "shooters_edge/q2/net/q2_weapon.hpp"
 
 namespace shooters_edge::net {
 
-inline constexpr int kTickUs = 13000;                         // a move's length: the server's frame
-inline constexpr int kQ2LeastMoves = 10, kQ2MostMoves = 125;  // Quake II's cl_maxfps range
+inline constexpr int kTickUs = 13000;    // a move's length: the server's frame
 inline constexpr int kMostTicks = 8;     // ticks a call may run; a longer stall drops the rest
 inline constexpr float kLerpMost = 200;  // units: an entity moved further between two frames snaps
 // units/s: a correction of the predicted place left smaller than this times the step is dropped.
@@ -186,8 +183,6 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   std::unique_ptr<RconAway> away;                   // rcon to `rcon_address`, not joined
   std::unique_ptr<StatusAsk> status_ask;            // `serverstatus` waiting for its answer
   std::unique_ptr<ge::console::Rulesets> rulesets;  // the competition ruleset (qw_remote_rulesets)
-  PingSweep ping;                                   // `pingservers`' asks (q2_pingservers.hpp)
-  PassiveListen passive;                            // `passive` waiting for a server's call
   JoinedFile file;  // `record` while joined: the level kept and the file (qw_match_record.hpp)
   MatchAuto match;  // the match recorded on its own (match_auto_record)
   client::JoinedRecord joined_record;  // the window's record commands reach the join through it
@@ -195,11 +190,14 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   std::filesystem::path rerecord;
   // `fullinfo`'s keys no window setting holds, sent in the user info at the next join.
   std::vector<std::pair<std::string, std::string>> extra_info;
-  std::unique_ptr<Q2ClientEnd> q2;  // joined to a server of Quake II (q2_remote)
+  // Joined to a server of a game module's own protocol (net_module.hpp): the module (null: none).
+  const NetModule* joined = nullptr;
   std::unique_ptr<NqClientEnd> nq;  // joined to a Quake server of protocol 15 (nq_remote)
-  Q2Predict q2_ahead;               // Quake II's own moves run ahead (q2_predict.hpp)
-  // The window's game is Quake II: `connect` speaks its protocol (port 27910 when none is given).
-  std::function<bool()> q2_game;
+  // The window's game's module (null: Quake's, the shared code's own): `connect` speaks its
+  // protocol (its port when none is given).
+  std::function<const NetModule*()> game;
+  // Each module's own state on this remote (NetModule::remote_new), made when first asked.
+  std::vector<std::pair<const NetModule*, std::shared_ptr<void>>> module_states;
   int64_t now_us = 0;                         // the tick clock
   double owed_s = 0;                          // wall time not yet a tick
   int64_t setangles = 0;                      // the server's turns taken
@@ -217,7 +215,6 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   // Lerp: the last two frames' entities as read (by number), before anything drawn moved them.
   std::vector<client::DemoEntity> ents_old, ents_new;
   std::vector<client::DemoEntity> players_old, players_new;  // Quake II's players, the same way
-  int64_t q2_frames = 0;                                     // Quake II's frames read, drawn
   gn::Transport own;                                         // remote_connect's UDP socket
   ClientRecorder recording;
   client::Demo demo;        // the recording read back: what the window draws
@@ -238,7 +235,6 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   sh::Smoothing smooth;         // the prediction's correction
   double smoothview = 1;        // cl_predict_smoothview: 0 snapped, 1 the decay's own rate, 2 slow
   RemoteWeapon weapon;          // the held weapon predicted (remote_weapon.hpp)
-  Q2Weapon q2_weapon;           // Quake II's held weapon predicted (q2_weapon.hpp)
   // The moves the last prediction ran past the acknowledged one: each one's command and the state
   // after it (`ahead_count` of them), for the missiles' launch places and the jump's sound.
   uint32_t ahead_seq[64] = {};
@@ -335,12 +331,9 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   int physfps = 0, physfps_spectator = 77;
   int c2spps = 0, c2s_impulse_backup = 3;  // cl_c2spps, cl_c2sImpulseBackup (qw_client.hpp)
   bool gunkick = false;  // v_gunkick: the server's kicks drawn on the view (client/demo_eyes.hpp)
-  int q2_maxfps = 62;    // Quake II's own cl_maxfps: its moves a second (q2_remote.hpp)
   // Quake II's cl_ignore_stufftext and its whitelist file (read at each join; "" none).
   ge::classic::StuffFilter stuff;
   std::filesystem::path stuff_file;
-  int q2_shownet = 0;  // Quake II's cl_shownet: each message's size printed (q2_client.hpp)
-  bool q2_showpackets = false;  // Quake II's cl_showpackets: each packet sent shown (`trace.sent`)
   double tick_frac_us = 0;
   RemoteSheet sheet;  // the server settings page's sheet (qw_remote_sheet.hpp)
   // Quake II's `net_clientport`: the port `own` is bound to (-1 any free one), opened again on
@@ -352,20 +345,26 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   std::string localid;  // localid: the id a server browser's command packets carry (qw_client.hpp)
 };
 
+// The line under the loading screen for a file coming (its name; `progress` its share), over the
+// channel or over the web ("" none): every game's join says it alike.
+std::string remote_coming(const std::string& name, int percent, double& progress);
+std::string remote_coming_by_web(const ge::classic::content::WebDownloads& h, double& progress);
+
 // Watches the broadcast at `address` ("host:port": a stream port, our TV node's or a relay's;
 // qw_watch.hpp) as `name`: drawn as a joined game is, its frames as they come, no hands.
 // False with the reason when the address does not read or cannot be reached.
 bool remote_watch(Remote& r, const std::string& address, const std::string& name,
                   const std::string& password, std::string& error);
 
-// Joins `address` ("host", "host:port"; the QuakeWorld server port when none, Quake II's when
-// `q2_game` says the window plays Quake II: q2_remote.hpp) over a UDP socket of its own. Port 26000
+// Joins `address` ("host", "host:port"; the QuakeWorld server port when none, a module's own when
+// `game` says the window plays that module's game: net_module.hpp) over a UDP socket of its own.
+// Port 26000
 // (`kPortNetQuake`) in Quake is a server of Quake's own protocol 15 (q1_remote.hpp).
 // False with the reason when the address or the socket does not open.
 bool remote_connect(Remote& r, const std::string& address, const ClientConfig& cfg,
                     std::string& error);
-// Joins over a transport already open (the simulated network's, in tests and labs); as Quake II
-// when `r.q2_game` says so.
+// Joins over a transport already open (the simulated network's, in tests and labs); on a module's
+// own protocol when `r.game` names one.
 void remote_start(Remote& r, gn::Transport& t, const gn::Address& server, const ClientConfig& cfg);
 // Logs in by the account file at `path` on every server whose master it names (the window's: the
 // game CLI's `<state>/account.txt`). `unix_us` is the wall clock (the ask runs on it, apart from

@@ -53,6 +53,7 @@
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/mod_match.hpp"
@@ -125,7 +126,7 @@ bool open_q2(Session& s, const Map& m, double latency_ms, std::string& error) {
   gn::open_sim_transport(s.st, s.net, gn::sim_address(0, cn::kPortQ2));
   if (!cn::q2_net_start(s.q2server, s.rules, s.st, {}, error)) return false;
   gn::open_sim_transport(s.ct, s.net, gn::sim_address(1, 27901));
-  s.remote.q2_game = [] { return true; };
+  s.remote.game = [] { return cn::net_module("q2"); };
   s.remote.read_file = [](const std::string&, const std::string&) {
     return std::vector<uint8_t>{1};  // it has every file
   };
@@ -172,7 +173,8 @@ void window_frame(Session& s, int64_t wall_us, int64_t window_us) {
 }
 
 bool joined(const Session& s) {
-  return s.q2 ? s.remote.q2 && s.remote.q2->stage == cn::ClientStage::active
+  return s.q2 ? cn::q2_remote(s.remote).end &&
+                    cn::q2_remote(s.remote).end->stage == cn::ClientStage::active
               : s.remote.end.stage == cn::ClientStage::active;
 }
 
@@ -280,14 +282,17 @@ Run drive(Map& m, const Drive& dr, double latency_ms, bool foreseen, int fps) {
   s.remote.hands.forward = dr.forward;
   s.remote.hands.up = dr.up;
   s.remote.hands.buttons = dr.jump ? sh::kButtonJump : 0;
-  const auto misses_now = [&] { return s.q2 ? s.remote.q2_ahead.misses : s.remote.misses; };
+  const auto misses_now = [&] {
+    return s.q2 ? cn::q2_remote(s.remote).ahead.misses : s.remote.misses;
+  };
   int64_t misses = misses_now();
   const int frames = static_cast<int>(dr.seconds * fps);
   for (int i = 0; i < frames; i++) {
     window_frame(s, wall += window_us, window_us);
     // The server's word against the prediction it answers, before any smoothing eases it.
-    const float c =
-        misses_now() != misses ? (s.q2 ? s.remote.q2_ahead.miss_units : s.remote.miss_units) : 0.0f;
+    const float c = misses_now() != misses
+                        ? (s.q2 ? cn::q2_remote(s.remote).ahead.miss_units : s.remote.miss_units)
+                        : 0.0f;
     misses = misses_now();
     if (c > kYank) {
       out.yanks++;
