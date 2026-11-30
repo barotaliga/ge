@@ -350,7 +350,8 @@ void remote_match_frame(Remote& r, con::Console& c, double now_s) {
   MatchAuto& m = r.match;
   if (!joined_qw(r)) {
     if (m.running) end_match(r, c, now_s, true);
-    if (!r.file.path.empty()) close_file(r);
+    // Left the server: its recording ends. A Quake II join keeps its own `record` going.
+    if (!joined_any(r) && !r.file.path.empty()) close_file(r);
     m.standby = false;
     m.level = -1;
     return;
