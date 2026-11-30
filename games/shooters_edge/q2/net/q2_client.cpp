@@ -660,6 +660,30 @@ void send_packet(Q2ClientEnd& c, int64_t now_us) {
 
 }  // namespace
 
+namespace {
+
+// The node opened through the rendezvous by the listing's session (Q2ClientConfig::reach_session),
+// with the token a sealed host wants; the game's transport is the tunnel's from then on.
+bool open_reached(Q2ClientEnd& c, const gn::ConnectToken* token) {
+  gn::ReachConfig rc;
+  rc.rendezvous = c.cfg.rendezvous;
+  rc.session = c.cfg.reach_session;
+  rc.seed = static_cast<uint64_t>(c.cfg.seed) * 40503u + 5u;
+  rc.sealed = token != nullptr;
+  if (token != nullptr) rc.token = *token;
+  c.tunnel = std::make_unique<gn::Tunnel>();
+  if (!gn::tunnel_reach(*c.tunnel, *c.outer, c.server, rc,
+                        native_config(static_cast<uint64_t>(c.cfg.seed) * 2654435761u + 11u),
+                        static_cast<int64_t>(c.now * 1e6))) {
+    c.tunnel.reset();
+    return false;
+  }
+  c.transport = &c.tunnel->inner;
+  return true;
+}
+
+}  // namespace
+
 void q2_client_start(Q2ClientEnd& c, gn::Transport& t, const gn::Address& server,
                      const Q2ClientConfig& cfg, double now) {
   c = Q2ClientEnd{};
@@ -682,6 +706,15 @@ void q2_client_start(Q2ClientEnd& c, gn::Transport& t, const gn::Address& server
     ge::forward::dial_start(c.dial, chain, static_cast<uint64_t>(cfg.seed) * 7919u + cfg.qport,
                             static_cast<int64_t>(now * 1e6));
     c.dialing = true;
+  } else if (cfg.native && cfg.reach_session != 0 && cfg.rendezvous.family != gn::Family::none) {
+    if (cfg.reach_host != 0) {  // a sealed node: the window's account buys the token first
+      c.join.waiting = true;
+      c.join.host_id = cfg.reach_host;
+      c.join.tag = tag_text(cfg.reach_tag);
+      c.join.since = now;
+    } else {
+      open_reached(c, nullptr);
+    }
   }
 }
 
@@ -827,8 +860,26 @@ void tick_body(Q2ClientEnd& c, int64_t now_us) {
     c.stage = ClientStage::dropped;
     c.refused = "the server stopped answering";
   }
+  // A match behind a router the rendezvous could not get us through: its listed address answers
+  // no stranger, so asking it again would only wait forever.
+  if (c.cfg.reach_session != 0 && c.tunnel && c.tunnel->failed && c.tunnel->reach &&
+      (c.stage == ClientStage::challenge || c.stage == ClientStage::connect)) {
+    c.stage = ClientStage::dropped;
+    c.refused = reach_refusal(c.tunnel->reach->why);
+  }
   switch (c.stage) {
     case ClientStage::challenge:
+      if (c.join.waiting && c.cfg.reach_session != 0) {  // a listing's node: token, or without
+        if (c.join.have || c.join.skip || c.now - c.join.since >= kTokenWait_s) {
+          c.join.waiting = false;
+          if (!open_reached(c, c.join.have ? &c.join.token : nullptr)) {
+            c.stage = ClientStage::dropped;
+            c.refused = "could not get through to the match's router";
+          }
+          c.last_ask = -1;
+        }
+        break;
+      }
       if (c.join.waiting) {  // a sealed offer: the token, or the classic way without one
         if (c.join.have) {
           c.join.waiting = false;

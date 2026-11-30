@@ -1152,6 +1152,20 @@ TEST(a_refused_map_with_no_other_version_to_fetch_is_told_in_plain_words) {
   CHECK_MSG(said_has(rig.said, "plays another version of arena than yours"), "no plain words");
 }
 
+// A server that turns the window away before it ever joined (here: a password it was not given)
+// is told as a join that failed, never as a drop.
+TEST(a_server_that_refuses_the_join_is_told_as_one_never_joined) {
+  Rig rig;
+  rig.serve = [](cn::ServerConfig& sc) { sc.password = "door"; };
+  CHECK(rig.start());
+  for (int f = 0; f < 400 && rig.remote.end.stage != cn::ClientStage::dropped; f++) rig.frame();
+  rig.frame();
+  std::string all;
+  for (const std::string& line : rig.said) all += line + "\n";
+  CHECK_MSG(said_has(rig.said, "couldn't join") && said_has(rig.said, "requires a password"), all);
+  CHECK_MSG(!said_has(rig.said, "dropped by"), all);
+}
+
 TEST(connect_reads_the_windows_files_as_they_are_when_the_join_needs_them) {
   // `+connect` on the command line joins before the window has wired its files: the join reads
   // them at the moment it needs them, not as they were when it began.
