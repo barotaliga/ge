@@ -25,6 +25,27 @@ pgdn "impulse 10"
 wrote config.cfg
 --- config.cfg as saved
 // written by cfg_save: binds, aliases, settings by name, the player's own with seta
+
+// PLAYER - Who you are to the others: name, team, colours, skin and rate
+name        "player"
+team        ""
+
+// MOUSE AND KEYS - How the mouse and the keys turn and move you
+m_pitch     "-0.022"
+sensitivity "3"
+
+// PICTURE - How the world is drawn
+r_viewmodel "0"
+
+// SOUND - The volume and the sound device
+volume      "0.7"
+
+// OTHER SETTINGS - Settings of no section above
+crosshair   "1"
+fov         "90"
+v_rollangle "0"
+
+// BINDS - The keys and what each one does
 unbindall
 bind ` "toggleconsole"
 bind alt "+use"
@@ -36,15 +57,8 @@ bind ins "volume 0.7"
 bind kp_2 "+back"
 bind kp_8 "+forward"
 bind pgdn "impulse 10"
+
+// ALIASES - Words that run a line of commands
 alias +mlookjump "+mlook; +jump"
 alias -mlookjump "-jump"
 alias louder "if $loud = 1 volume 1 else volume 0.5; toggle loud"
-crosshair "1"
-fov "90"
-m_pitch "-0.022"
-r_viewmodel "0"
-sensitivity "3"
-v_rollangle "0"
-volume "0.7"
-name "player"
-team ""

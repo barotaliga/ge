@@ -62,11 +62,13 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "classic/protocol/challenges.hpp"
 #include "net/transport.hpp"
+#include "net/tunnel.hpp"
 #include "server/bans.hpp"
 #include "server/cmdfilter.hpp"
 #include "server/idle.hpp"
@@ -78,6 +80,7 @@
 #include "server/skew.hpp"
 #include "server/status.hpp"
 #include "server/web_files.hpp"
+#include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/q2_mvd_server.hpp"
 #include "shooters_edge/net/q2_net.hpp"
@@ -103,6 +106,15 @@ struct Q2NetConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   Q2MvdConfig mvd;  // the multiview recorder and its relay stream (q2_mvd_server.hpp)
   int max_clients = 8;
   std::string password;  // "" or "none": none asked
+  // THE PROTOCOL MODE (sv_protocol, net/native.hpp): `native` runs the native link's node on the
+  // server's socket and offers it to our client in the challenge (hybrid, beside classic clients);
+  // `native_only` also refuses a client that did not come through it. `seed` seeds the node.
+  bool native = false, native_only = false;
+  uint64_t seed = 1;
+  // Secure joins (net/native.hpp): the host key the server's accounts give it (null: none, the
+  // node unsealed) and their Unix clock.
+  const ge::account::JoinKey* join_key = nullptr;
+  int64_t (*unix_us)() = nullptr;
   // SPECTATORS (user info `spectator` other than 0): with a spectator password set ("" or `none`:
   // none) the key's value must be it ("Spectator password required or incorrect."), and the
   // player password is not asked. `max_spectators` (sv_maxspectators) 0: they take free player
@@ -371,8 +383,10 @@ struct Q2NetServer {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   Q2NetConfig cfg;
   const sv::RulesRunner* rules = nullptr;
   sv::Q2Server* game = nullptr;
-  sv::NativeQ2* native = nullptr;  // a hosted game library's runner (q2_native.hpp)
-  gn::Transport* transport = nullptr;
+  sv::NativeQ2* native = nullptr;      // a hosted game library's runner (q2_native.hpp)
+  gn::Transport* transport = nullptr;  // the socket, or the native tunnel's inner side
+  gn::Transport* socket = nullptr;     // the transport it was started on
+  std::unique_ptr<gn::Tunnel> tunnel;  // the native link's node (cfg.native)
   Q2NetClient clients[sh::kMaxClients];
   Q2Mvd mvd;               // the multiview recorder (sv_mvd)
   int64_t mvd_frame = -1;  // the rules frame last recorded

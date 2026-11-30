@@ -572,6 +572,12 @@ bool start_map(Listen& l, std::string& error) {
   c.seed = l.opt.seed;
   c.maxclients = l.opt.maxclients;
   c.password = l.opt.password;
+  // Listed by the masters and the rendezvous only while others may join (alone: by nobody).
+  if (l.opt.port > 0 || l.opt.transport != nullptr) {
+    c.masters = l.opt.masters;
+    c.rendezvous = l.opt.rendezvous;  // registered and listed there (sv_visibility)
+    c.visibility = l.opt.visibility;
+  }
   // The bots beside the player in a match (a campaign's companions are its party's), as many as
   // the slots after the player's hold.
   c.bots = wants_campaign(l.opt) ? 0 : std::clamp(l.opt.bots, 0, std::max(0, c.maxclients - 1));
@@ -930,6 +936,15 @@ bool listen_net_restart(Listen& l, int& port, std::string& said) {
   if (game != nullptr && game->reopened != nullptr && l.match->state != nullptr)
     game->reopened(l.match->state, *l.port);
   return true;
+}
+
+void listen_router(Listen& l, ge::server::RouterKeep& k, int64_t now_us) {
+  // The port others join on: the match's or the coop door's own socket (a test's network has none).
+  const bool open = (l.match || l.door != nullptr) && l.port && l.opt.transport == nullptr;
+  const uint16_t port = open && l.opt.open_port != 0 ? l.port->local.port : 0;
+  ge::server::router_keep(k, port, l.opt.gateway, now_us);
+  for (std::string& line : k.r.said) say(l, std::move(line));
+  k.r.said.clear();
 }
 
 bool listen_change(Listen& l, std::unique_ptr<LoadedMap> map, std::string& error) {
@@ -1529,10 +1544,14 @@ int listen_advance(Listen& l, double wall_s, const sh::MoveCmd& cmd) {
   const double tic = listen_tic(l);
   l.owed += wall_s;
   int n = 0;
+  // The impulse is sent once, in the first of the frames due: a slow wall frame runs several,
+  // and a toggle (a pack's alternate rockets) sent in each would flip as many times.
+  sh::MoveCmd c = cmd;
   while (l.owed >= tic && n < kMostFrames && l.pending_map.empty() && l.cinematic.empty() &&
          l.server != nullptr) {
     l.owed -= tic;
-    listen_frame(l, cmd);
+    listen_frame(l, c);
+    c.impulse = 0;
     n++;
     if (sv::Q2Server* sq = l.rules != nullptr ? sv::q2_of(*l.rules) : nullptr)
       l.cinematic = std::exchange(sq->cinematic, {});  // the world waits while it plays

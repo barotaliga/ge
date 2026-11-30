@@ -81,8 +81,13 @@ void reply_challenge(QwServer& s, const gn::Address& from, bool ask_native) {
   // Our client asked whether this server has the native link, and it is not on it yet: the
   // link's own word says so (a classic client never asks, so never sees the family here).
   if (ask_native && s.tunnel && !gn::tunnel_carried(*s.tunnel, from)) {
+    const bool sealed = s.cfg.join_key != nullptr;
     gn::write_u32(w, kMagicNative);
-    gn::write_u32(w, kGeNative);
+    gn::write_u32(w, kGeNative | (sealed ? kGeNativeSealed : 0));
+    if (sealed) {  // which host to ask the master for, and which master
+      gn::write_u64(w, s.cfg.join_key->host_id);
+      gn::write_u64(w, tag_number(s.cfg.join_key->tag));
+    }
   }
   send_oob(s, from, buf, w.size);
 }
@@ -203,6 +208,10 @@ void handle_connect(QwServer& s, const gn::Address& from, const std::string& tex
   const int version = std::atoi(pg::word(w, 1));
   if (version != kProtocolVersion) {
     reject(s, from, "Server is version " + std::to_string(kProtocolVersion) + ".");
+    return;
+  }
+  if (s.cfg.native_only && (!s.tunnel || !gn::tunnel_carried(*s.tunnel, from))) {
+    reject(s, from, kNativeRefusal);
     return;
   }
   const auto qport = static_cast<uint16_t>(std::atoi(pg::word(w, 2)));
@@ -904,14 +913,12 @@ bool qw_start(QwServer& s, const sv::RulesRunner& rules, gn::Transport& t, const
   s.rng = ge::core::make_rng(cfg.seed);
   if (cfg.voice) s.cfg.offered[ExtFamily::x2] |= kX2Voice;
   if (cfg.float_coords) s.cfg.offered[ExtFamily::x] |= kXFloatCoords;
-  if (cfg.native) {  // our clients through the node, the rest plainly, on the one socket
-    s.tunnel = std::make_unique<gn::Tunnel>();
-    if (!gn::tunnel_host(*s.tunnel, t, native_config(cfg.seed))) {
-      error = "the server's socket could not take the native protocol's node";
-      return false;
-    }
+  s.socket = &t;
+  if (cfg.native && cfg.join_key == nullptr) {  // ours through the node, the rest plainly
+    bool opened = false;
+    if (!native_host(s.tunnel, t, cfg.seed, nullptr, nullptr, 0, opened, error)) return false;
     s.transport = &s.tunnel->inner;
-  }
+  }  // sealed: opened in qw_frame once the host key is in
   if (!bind_map(s, rules, error)) return false;
   s.packets.reserve(static_cast<size_t>(sh::kMaxClients) * 4);
   return true;
@@ -1255,9 +1262,23 @@ void frame_body(QwServer& s, int64_t now_us);
 }  // namespace
 
 void qw_frame(QwServer& s, int64_t now_us) {
-  if (s.tunnel) gn::tunnel_update(*s.tunnel, now_us);
+  if (s.cfg.native && !s.tunnel && s.cfg.join_key != nullptr) {
+    bool opened = false;
+    std::string error;
+    if (native_host(s.tunnel, *s.socket, s.cfg.seed, s.cfg.join_key, s.cfg.unix_us, now_us, opened,
+                    error) &&
+        opened)
+      s.transport = &s.tunnel->inner;
+  }
+  if (s.tunnel) {
+    gn::tunnel_update(*s.tunnel, now_us);
+    if (!s.native_ents.on) native_ents_start(s.native_ents, *s.tunnel->node);
+  }
   frame_body(s, now_us);
-  if (s.tunnel) gn::tunnel_flush(*s.tunnel, now_us);
+  if (s.tunnel) {
+    native_ents_frame(s.native_ents, s);
+    gn::tunnel_flush(*s.tunnel, now_us);
+  }
 }
 
 namespace {

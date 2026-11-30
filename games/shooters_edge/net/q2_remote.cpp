@@ -48,10 +48,11 @@ Q2ClientConfig q2_config(Remote& r, const ClientConfig& cfg) {
   s.gender = cfg.gender_auto ? client::auto_gender(s.skin) : cfg.gender;
   s.speedjump = cfg.speedjump;
   s.ruleset = cfg.ruleset;
-  s.ask_login = true;   // our server's logins' key, to log in by an account file
-  s.ask_feel = true;    // the feel our server runs the move on, to predict the same
-  s.ask_frames = true;  // every frame our server's rules run (`sv_fps`), not only the tenths
-  s.voice = cfg.voice;  // cl_voip: voice on our server, as Quake's join asks for it
+  s.ask_login = true;     // our server's logins' key, to log in by an account file
+  s.ask_feel = true;      // the feel our server runs the move on, to predict the same
+  s.ask_frames = true;    // every frame our server's rules run (`sv_fps`), not only the tenths
+  s.native = cfg.native;  // cl_native: through our server's node when it offers one
+  s.voice = cfg.voice;    // cl_voip: voice on our server, as Quake's join asks for it
   s.live_mic = cfg.live_mic;
   s.voice_to = cfg.voice_to;
   s.spectator = cfg.spectator;
@@ -424,7 +425,7 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
 }
 
 void add_q2_download_command(ge::console::Console& con, Remote& r) {
-  con.add_command("download", "download <file>: a file asked of the server you are on",
+  con.add_command("download", "download <file>: Asks the server you are on for a file.",
                   [&r](ge::console::Console& c, const ge::console::Args& a) {
                     if (!r.active || r.watch || !r.q2 || r.q2->stage != ClientStage::active) {
                       c.print("Must be connected to a server.");
@@ -447,7 +448,7 @@ void add_q2_download_command(ge::console::Console& con, Remote& r) {
 void add_q2_skins_command(ge::console::Console& con, Remote& r) {
   // Every game's (QuakeWorld's and Quake II's word alike): the level read again, so every figure
   // and skin fetched since is drawn; each player's look listed as it is now.
-  con.add_command("skins", "skins: every player's model and skin read again",
+  con.add_command("skins", "skins: Reads every player's model and skin again.",
                   [&r](ge::console::Console& c, const ge::console::Args&) {
                     const client::DemoState& st = r.demo.state;
                     if (!r.active || r.watch || st.map.empty()) {

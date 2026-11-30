@@ -1,3 +1,6 @@
+// Copyright (C) 1997-2001 Id Software, Inc. (GPL-2.0-or-later)
+// Changed for gameengine2: rewritten in C++ in this engine's structure, names and number rules.
+//
 // The brush trace: the position test, the sweep down the node tree, clipping to a brush, and the
 // contents at a point. The precision of each step is trace.hpp's; the comments here say where a
 // double enters.

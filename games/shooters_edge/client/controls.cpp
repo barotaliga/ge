@@ -62,16 +62,17 @@ void add_cvars(ge::console::Console& con, ControlSettings& c) {
   add_quick_cvars(con, c.quick);
   add_group_cvars(con, c.groups);
   add_choice_cvars(con, c.choice);
-  con.add_command("bind_defaults",
-                  "bind_defaults: every key back to the game's own layout, your binds dropped",
-                  [](ge::console::Console& cc, const ge::console::Args&) {
-                    reset_binds(cc);
-                    cc.print("Every key is back to the game's own layout.");
-                  });
+  con.add_command(
+      "bind_defaults",
+      "bind_defaults: Puts every key back to the game's own layout, dropping your binds.",
+      [](ge::console::Console& cc, const ge::console::Args&) {
+        reset_binds(cc);
+        cc.print("Every key is back to the game's own layout.");
+      });
   con.add_command(
       "impulse",
-      "impulse <n> [n ...]: send the mod impulse n (1..8 a weapon, 10 the next); with "
-      "several, the first weapon of them you can fire",
+      "impulse <n> [n ...]: Sends the game's impulse n: 1 to 8 picks a weapon, 10 the next. With "
+      "several, the first weapon of them you can fire.",
       [&c](ge::console::Console& k, const ge::console::Args& a) {
         double n = 0;
         if (a.size() > 2)
@@ -81,9 +82,9 @@ void add_cvars(ge::console::Console& con, ControlSettings& c) {
         else
           c.buttons.impulse = static_cast<int>(n);
       });
-  c.showscores = &con.add_button("showscores", "+showscores: show the scoreboard while held");
+  c.showscores = &con.add_button("showscores", "+showscores: Shows the scoreboard while held.");
   c.showteamscores =
-      &con.add_button("showteamscores", "+showteamscores: show the teams' scoreboard while held");
+      &con.add_button("showteamscores", "+showteamscores: Shows the teams' scoreboard while held.");
 }
 
 void weapon_moves(ControlSettings& c, std::span<const std::string_view> game_groups,

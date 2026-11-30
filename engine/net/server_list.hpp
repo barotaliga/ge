@@ -11,7 +11,11 @@
 //   up to `master_tries` times; every address any master gives is queried), the engine's own
 //   masters (`own_masters`: the ones the game's servers beat to with `sv_master`, asked for the
 //   game nodes of the query's `protocol` a page at a time, net/master.hpp), and the servers the
-//   player named (`servers`, or `server_list_add` for one typed in).
+//   player named (`servers`, or `server_list_add` for one typed in). A browser that also reads
+//   the rendezvous's list (a Directory of the query's `listing`, directory.hpp) takes its games
+//   in with `server_list_take_listed`: each is queried like the rest and shown before it answers
+//   with what its advert says, since a host behind a home router that lets no stranger in never
+//   answers; its session's id is kept for the join through the rendezvous (reach.hpp).
 // - EVERY SERVER IS QUERIED: the status query sent straight to it, `tries` times at most, again
 //   when no reply came in `timeout_us`. A reply is matched to its server by the address it came
 //   from; the time from the query's send to the update that read its reply is the server's PING
@@ -49,6 +53,7 @@
 #include <vector>
 
 #include "net/address.hpp"
+#include "net/directory.hpp"
 #include "net/master.hpp"
 #include "net/transport.hpp"
 
@@ -87,6 +92,7 @@ struct ServerQuery {
   size_t (*master)(uint8_t* out, size_t cap) = nullptr;  // null: the game has no masters
   bool (*read_master)(const uint8_t* data, size_t size, std::vector<Address>& out) = nullptr;
   uint32_t protocol = 0;  // the game's id at the engine's masters (`own_masters`, packet.hpp)
+  uint32_t listing = 0;   // the game's protocol at the rendezvous's list (0: not listed there)
 };
 
 struct ServerListConfig {
@@ -107,14 +113,16 @@ struct ServerListConfig {
 
 // ServerEntry::from.
 // kServerFromCache: an address the player's cache remembered (`server_list_read_cache`, a master's
-// list kept from an earlier answer), asked like a named one.
+// list kept from an earlier answer), asked like a named one. kServerFromRendezvous: a game the
+// rendezvous lists (`server_list_take_listed`).
 constexpr uint8_t kServerFromLan = 1, kServerFromMaster = 2, kServerFromNamed = 4,
-                  kServerFromCache = 8;
+                  kServerFromCache = 8, kServerFromRendezvous = 16;
 
 struct ServerEntry {
   Address address;
   uint8_t from = 0;
   bool answered = false;
+  uint64_t session = 0;  // its id at the rendezvous (kServerFromRendezvous), 0: not listed there
   ServerInfo info;
   int ping_ms = -1;  // -1: no reply yet
   int tries = 0;
@@ -158,6 +166,11 @@ void server_list_refresh(ServerList& l, int64_t now_us);
 void server_list_update(ServerList& l, int64_t now_us);
 // One server more, queried from the next update (an address typed in); its index.
 int server_list_add(ServerList& l, const Address& address, uint8_t from, int64_t now_us);
+// The games `d` found on the rendezvous's list taken in at their public addresses (after each
+// directory_update; one already in is not added twice): kServerFromRendezvous, the session's id
+// kept, and until it answers, its info and ping what the advert and the directory say (the name,
+// the seats and slots, a password; the directory's ping). The count added new.
+int server_list_take_listed(ServerList& l, const Directory& d, int64_t now_us);
 // Every reply this refresh will get is in: the LAN's window passed, every master answered or
 // given up, every server answered or given up.
 bool server_list_done(const ServerList& l, int64_t now_us);
@@ -202,12 +215,13 @@ struct ServerFilter {
   // Full: the players (watchers not counted) at the slots. Empty: nobody on, players and
   // watchers both.
   bool hide_full = false, hide_empty = false, hide_not_empty = false;
-  bool hide_silent = true;     // servers that have not answered
+  bool hide_silent = true;     // servers that have not answered (one the rendezvous lists shows)
   int max_ping_ms = 0;         // 0: any; else hidden when strictly above
   std::string name_has;        // a part of the name, the map or the mode (ASCII case folded)
   std::string mode;            // "": every mode
   std::vector<InfoRule> info;  // the info filter's words (`parse_info_filter`); none: every one
-  uint8_t from = kServerFromLan | kServerFromMaster | kServerFromNamed | kServerFromCache;
+  uint8_t from = kServerFromLan | kServerFromMaster | kServerFromNamed | kServerFromCache |
+                 kServerFromRendezvous;
 };
 enum class ServerSort : uint8_t { ping, players, name, map, mode };
 const char* server_sort_name(ServerSort s);

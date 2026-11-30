@@ -107,6 +107,10 @@ struct Options {
   // blocker search and a disc of taps) or hard (one 2 x 2 compare), and whether the capsules
   // shadow the lights with no cube. Each is the uniforms' and the passes' counts: no pipeline.
   int caster_lights = kCasterLights;
+  // THE MOVING LIGHTS' SHADOWS: how many of the frame's dynamic lights that ask (DynamicLight::
+  // casts) cast the walls' shadows, each a cube drawn afresh every frame (six passes of the
+  // world's casters). 0: none, every dynamic light unshadowed, as the classic's.
+  int moving_casters = 0;
   bool soft_casters = true;
   bool capsules = true;
   // Which lights throw a figure's shadow: false those whose source the player can see alone
@@ -328,6 +332,9 @@ struct DynamicLight {
   int entity = 0;
   // The game's own kind of light (0: none given), for the settings that put one kind out.
   uint8_t group = 0;
+  // It casts the walls' shadows (Options::moving_casters of the brightest such lights a frame):
+  // its cube drawn afresh every frame it shines, as it moves (a lightning bolt's hit).
+  bool casts = false;
 };
 
 struct GpuJob {
@@ -470,6 +477,7 @@ struct BspDraw {
   std::vector<LightOffer> offers;
   LightChoice choice;
   std::vector<std::array<float, 4>> caster_keys;
+  std::vector<uint8_t> caster_moving;  // by caster: 1 a moving light (a fresh cube a frame)
   CubeDeal deal;
   std::vector<int> caster_row;        // by drawn light: its row in the deal (-1 none)
   std::vector<size_t> frame_casters;  // the lights with their cube, as frame_lights' indices

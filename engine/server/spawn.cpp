@@ -31,11 +31,11 @@ std::string cfg_path(const std::string& state, int port) {
   return (fs::path(state) / ("server-" + std::to_string(port) + ".cfg")).string();
 }
 
-std::string commands_path(const std::string& state, int port) {
+}  // namespace
+
+std::string hosted_commands_path(const std::string& state, int port) {
   return (fs::path(state) / ("console-" + std::to_string(port) + ".txt")).string();
 }
-
-}  // namespace
 
 std::string hosted_path(const std::string& state, int port) {
   return (fs::path(state) / ("hosted-" + std::to_string(port) + ".txt")).string();
@@ -86,7 +86,7 @@ void hosted_forget(const std::string& state, int port) {
   std::error_code ec;
   fs::remove(hosted_path(state, port), ec);
   fs::remove(cfg_path(state, port), ec);
-  fs::remove(commands_path(state, port), ec);
+  fs::remove(hosted_commands_path(state, port), ec);
 }
 
 bool hosted_command(const std::string& state, int port, const std::string& line,
@@ -101,7 +101,7 @@ bool hosted_command(const std::string& state, int port, const std::string& line,
             ": start one, or list the ones running";
     return false;
   }
-  std::ofstream f(commands_path(state, port), std::ios::app | std::ios::binary);
+  std::ofstream f(hosted_commands_path(state, port), std::ios::app | std::ios::binary);
   f << line << "\n";
   if (!f) {
     error = "the console file for port " + std::to_string(port) + " cannot be written in " + state +
@@ -132,7 +132,8 @@ std::vector<std::string> spawn_argv(const SpawnAsk& ask) {
   if (!ask.password.empty()) argv.push_back("--password=" + ask.password);
   // The console a launcher writes to later (hosted_command).
   if (!ask.state.empty())
-    argv.push_back("--commands=" + fs::absolute(commands_path(ask.state, ask.port)).string());
+    argv.push_back("--commands=" +
+                   fs::absolute(hosted_commands_path(ask.state, ask.port)).string());
   if (ask.open_port) argv.insert(argv.end(), {"+set", "sv_open_port", "1"});
   if (!ask.gateway.empty()) argv.insert(argv.end(), {"+set", "sv_gateway", ask.gateway});
   argv.insert(argv.end(), ask.extra.begin(), ask.extra.end());
@@ -188,7 +189,7 @@ bool spawn_server(const SpawnAsk& ask, Hosted& out, std::string& error) {
     }
   }
   // A fresh console: nothing an earlier server on the port was sent runs on this one.
-  std::ofstream(commands_path(ask.state, ask.port), std::ios::trunc).close();
+  std::ofstream(hosted_commands_path(ask.state, ask.port), std::ios::trunc).close();
   const std::vector<std::string> argv = spawn_argv(ask);
   const std::string log =
       (fs::path(logs) / ("dedicated-" + std::to_string(ask.port) + ".log")).string();

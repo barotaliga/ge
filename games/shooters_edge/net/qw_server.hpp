@@ -84,8 +84,10 @@
 #include "server/skew.hpp"
 #include "server/status.hpp"
 #include "server/web_files.hpp"
+#include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/qw_antilag.hpp"
+#include "shooters_edge/net/qw_native_ents.hpp"
 #include "shooters_edge/net/qw_svc.hpp"
 #include "shooters_edge/net/qw_voice_route.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
@@ -229,10 +231,17 @@ struct ServerConfig {
   bool antilag_projectiles = false;  // sv_antilag_projectiles: with 2, missiles in flight too
   int antilag_max_ms = 0;            // sv_antilag_max: no further back than this; 0 the history
   bool voice = false;                // offer the voice bit and relay voice
-  // sv_native: the socket runs the engine's node (net/tunnel.hpp), and the challenge answers our
-  // client's `getchallenge native` with the ge family's native bit; our clients then join through
-  // the node, everyone else as before on the same port.
+  // sv_protocol hybrid or native: the socket runs the engine's node (net/tunnel.hpp), and the
+  // challenge answers our client's `getchallenge native` with the ge family's native bit; our
+  // clients then join through the node, everyone else as before on the same port (hybrid).
   bool native = false;
+  // sv_protocol native: a client that connects the classic way (a classic client, or ours with
+  // its own protocol off or of another version) is refused with what to do.
+  bool native_only = false;
+  // Secure joins (net/native.hpp): the host key the server's accounts give it (null: none, the
+  // node unsealed) and their Unix clock.
+  const ge::account::JoinKey* join_key = nullptr;
+  int64_t (*unix_us)() = nullptr;
   bool voice_echo = false;                    // sv_voipecho: a speaker is sent his own voice back
   VoiceRoute voice_route = VoiceRoute::team;  // the target a connection starts with
   int earshot =
@@ -398,9 +407,11 @@ struct QwServer {
   const sv::RulesRunner* rules = nullptr;  // the rules served (their map started)
   sv::RulesCommon* game = nullptr;         // what every runner keeps: `*rules`'s
   gn::Transport* transport = nullptr;
+  gn::Transport* socket = nullptr;  // the transport the server was started on
   // NATIVE (`ServerConfig::native`): the tunnel the server's socket runs, `transport` its inner
   // side; our clients join through its node, the rest plainly, on the one port.
   std::unique_ptr<gn::Tunnel> tunnel;
+  NativeEntsServer native_ents;  // the carried clients' entities (qw_native_ents.hpp)
   QwClient clients[sh::kMaxClients];
   ge::classic::ChallengeBook challenges;  // classic/protocol/challenges.hpp
   ge::core::Rng rng{1};
@@ -486,6 +497,12 @@ struct QwServer {
   FragLog frags;  // the frag log, its file and the buffer the `log` query reads (qw_fraglog.hpp)
 };
 
+// The native link's node a server runs (null: none, or no server), which the server core registers
+// and lists at sv_rendezvous (ServerGame::native_node).
+inline gn::Node* native_node(QwServer* s) {
+  return s && s->tunnel ? s->tunnel->node.get() : nullptr;
+}
+
 // Serves `rules` (its map already started) over `t`. False with `error` when it cannot.
 bool qw_start(QwServer& s, const sv::RulesRunner& rules, gn::Transport& t, const ServerConfig& cfg,
               std::string& error);
@@ -551,6 +568,8 @@ void route_events(QwServer& s);
 void send_frames(QwServer& s);
 void send_download_chunks(QwServer& s, int slot, gn::Writer& dgram);
 EntityState entity_state(const QwServer& s, int e);
+// The entities client `slot` sees now (its sight and its count's limit), by number, on its grid.
+void visible_entities(const QwServer& s, int slot, std::vector<EntityState>& out);
 // The look bytes of a state: see-through as share x 254 (0 when solid), size x 16 (1..255, 16
 // for 1), each tint channel x 32 (0..255), the fraction dropped.
 void entity_look(EntityState& st, float alpha, float scale, const float colormod[3]);

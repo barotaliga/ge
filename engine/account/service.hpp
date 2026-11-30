@@ -43,7 +43,7 @@
 //   name     a name's key, folded by the asking game's rules
 //                                           -> the account that reserves it (0: none), asked by a
 //            game server whose master is elsewhere, to keep a registered name from a guest
-//   friend, friends, presence, invite, invites, queue, offer: friends_service, matchmaker_service
+//   friend ... offer, host_key, join_token: friends_service, matchmaker_service, join_service
 // The throttle's address is the asker's; for `login` it is the server's and the player's
 // together, so one player's wrong codes do not hold the whole server's.
 //
@@ -95,9 +95,11 @@ enum class Op : uint8_t {
   invite = 11,
   invites = 12,
   queue = 13,  // the matchmaker's ops (matchmaker_service.hpp)
-  offer = 14
+  offer = 14,
+  host_key = 15,  // secure joins (join_service.hpp)
+  join_token = 16
 };
-constexpr uint8_t kOpLast = 14;
+constexpr uint8_t kOpLast = 16;
 const char* op_name(Op op);
 
 // New random bytes for one call: the operating system's (net::os_random_bytes) or a lab's stream.
@@ -143,6 +145,7 @@ struct Service {
   Store store;
   net::SignKeys keys;
   net::Key box_secret{}, box_public{};
+  net::Key join_master{};  // the connect tokens' master key (join_service.hpp), from the seed
   net::Transport* transport = nullptr;
   FreshFn fresh = nullptr;
   void* fresh_ctx = nullptr;

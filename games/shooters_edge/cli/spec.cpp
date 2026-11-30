@@ -130,6 +130,12 @@ std::vector<std::string> game_words(const gc::Ctx& ctx) {
   return w;
 }
 
+// The game's words after the program the CLI put first (the words hold the window's path in
+// `w[0]`, so they are appended, never assigned).
+void add_game_words(const gc::Ctx& ctx, std::vector<std::string>& w) {
+  for (std::string& word : game_words(ctx)) w.push_back(std::move(word));
+}
+
 // Every player setting the libraries without a window register, as the window registers them
 // (client/main.cpp): the console's (its look, the player's name), the controls, the user info, the
 // co-op options, the HUD, the held weapons, the menus (the browser's sb_ settings among them) and
@@ -193,13 +199,13 @@ bool locate(const gc::Ctx& ctx, gc::Places& out, std::string& error) {
 }
 
 void join_words(const gc::Ctx& ctx, const std::string& address, std::vector<std::string>& w) {
-  w = game_words(ctx);
+  add_game_words(ctx, w);
   w.insert(w.end(), {"+connect", address});
 }
 
 // A hub's Spectate link: the window joins as a spectator (the `spectator` setting it sends).
 void spectate_words(const gc::Ctx& ctx, const std::string& address, std::vector<std::string>& w) {
-  w = game_words(ctx);
+  add_game_words(ctx, w);
   w.insert(w.end(), {"+set", "spectator", "1", "+connect", address});
 }
 
@@ -207,7 +213,7 @@ void spectate_words(const gc::Ctx& ctx, const std::string& address, std::vector<
 // (client/tv_live.hpp); a node carries one stream, so `stream` names nothing more.
 void tv_words(const gc::Ctx& ctx, const std::string& node, uint32_t /*stream*/,
               std::vector<std::string>& w) {
-  w = game_words(ctx);
+  add_game_words(ctx, w);
   w.insert(w.end(), {"-tv", node});
 }
 
@@ -239,20 +245,24 @@ bool demo_words(const gc::Ctx& ctx, const std::string& path, std::vector<std::st
     error = "the demo cannot be written to " + out.string();
     return false;
   }
-  w = game_words(ctx);
+  add_game_words(ctx, w);
   w.insert(w.end(), {"-playdemo", out.string()});
   return true;
 }
 
 void listen_words(const gc::Ctx& ctx, const gc::HostAsk& ask, std::vector<std::string>& w) {
   // As HOST GAME's START does it: the server's lines (`sv <name> <value>`), then the map.
-  w = game_words(ctx);
+  add_game_words(ctx, w);
+  // The console file `host send` appends to, run as typed on the window's console.
+  if (!ask.commands.empty()) w.insert(w.end(), {"-commands", ask.commands});
   w.insert(w.end(), {"+sv_port", std::to_string(ask.port), "+sv", "deathmatch", "1"});
   if (ask.maxclients > 0) w.insert(w.end(), {"+sv", "maxclients", std::to_string(ask.maxclients)});
   // The window's own hosting settings (server/listen_console.hpp), the dedicated server's names.
   if (!ask.name.empty()) w.insert(w.end(), {"+sv_hostname", ask.name});
   if (!ask.password.empty()) w.insert(w.end(), {"+sv_password", ask.password});
   if (ask.bots >= 0) w.insert(w.end(), {"+sv_bots", std::to_string(ask.bots)});
+  if (ask.open_port) w.insert(w.end(), {"+sv_open_port", "1"});
+  if (!ask.gateway.empty()) w.insert(w.end(), {"+sv_gateway", ask.gateway});
   const std::string map =
       ask.map.empty() ? std::string(ge::classicenhance::q1_profile().start_map) : ask.map;
   w.insert(w.end(), {"+map", map});

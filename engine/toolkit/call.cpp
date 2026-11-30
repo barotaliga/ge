@@ -11,6 +11,7 @@
 #include "toolkit/map.hpp"
 #include "toolkit/mod.hpp"
 #include "toolkit/pak.hpp"
+#include "toolkit/pmove.hpp"
 #include "toolkit/qc.hpp"
 
 namespace ge::toolkit {
@@ -31,7 +32,7 @@ std::span<const Row> rows() {
   // Every group's rows, in the order help lists them.
   static const std::vector<Row> all = [] {
     std::vector<Row> v;
-    for (std::span<const Row> group : {pak_rows(), qc_rows(), mod_rows(), map_rows()})
+    for (std::span<const Row> group : {pak_rows(), qc_rows(), mod_rows(), map_rows(), pmove_rows()})
       v.insert(v.end(), group.begin(), group.end());
     return v;
   }();

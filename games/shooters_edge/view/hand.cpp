@@ -22,27 +22,28 @@ constexpr double kShotFrameHold = 1.5;
 
 void add_gun_commands(con::Console& con, ViewSettings& out,
                       std::span<const std::string_view> held) {
-  con.add_command("gun_next", "gun_next: the held weapon's next frame shown (a developer's look)",
+  con.add_command("gun_next",
+                  "gun_next: Shows the held weapon's next frame, to look at its animation.",
                   [&out](con::Console& c, const con::Args&) {
                     out.gun_frame++;
                     c.print("frame " + std::to_string(out.gun_frame));
                   });
   con.add_command("gun_prev",
-                  "gun_prev: the held weapon's frame before shown; at 0 the game's own again",
+                  "gun_prev: Shows the held weapon's frame before; at 0, the game's own again.",
                   [&out](con::Console& c, const con::Args&) {
                     out.gun_frame = std::max(0, out.gun_frame - 1);
                     c.print("frame " + std::to_string(out.gun_frame));
                   });
-  con.add_command("gun_model",
-                  "gun_model <name>: the weapon models/<name>/tris.md2 shown in hand; no name: "
-                  "the game's own again",
-                  [&out, held](con::Console&, const con::Args& a) {
-                    out.gun_model = -1;
-                    if (a.size() != 2) return;
-                    const std::string path = "models/" + a[1] + "/tris.md2";
-                    for (size_t i = 0; i < held.size(); i++)
-                      if (held[i] == path) out.gun_model = static_cast<int>(i);
-                  });
+  con.add_command(
+      "gun_model",
+      "gun_model <name>: Shows that weapon model in your hand; with no name, the game's own again.",
+      [&out, held](con::Console&, const con::Args& a) {
+        out.gun_model = -1;
+        if (a.size() != 2) return;
+        const std::string path = "models/" + a[1] + "/tris.md2";
+        for (size_t i = 0; i < held.size(); i++)
+          if (held[i] == path) out.gun_model = static_cast<int>(i);
+      });
 }
 
 void add_view_cvars(con::Cvars& c, ViewSettings& out) {
@@ -50,18 +51,23 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
   c.bind({.name = "r_viewmodel",
           .fallback = "1",
           .flags = con::kArchive,
-          .help = "Whether the held weapon is drawn.",
+          .help = "Whether you see the weapon in your hands.",
           .kind = con::CvarKind::boolean,
-          .values = "0: not drawn; 1: drawn (the default)"},
+          .values = "0: hidden, for a clear view of the room; 1: drawn (the default)",
+          .related = "r_viewmodel_fov r_viewmodel_x r_viewmodel_y r_viewmodel_z"},
          &out.draw);
   c.bind({.name = "r_viewmodel_fov",
           .fallback = "0",
           .flags = con::kArchive,
-          .help = "The held weapon's own lens, in degrees across at 4:3 as fov is.",
+          .help = "How wide a lens the weapon in your hands is drawn through, in degrees across "
+                  "a 4:3 screen as fov is. A narrower lens draws the weapon bigger, a wider one "
+                  "smaller and further off; the room around you does not change.",
           .kind = con::CvarKind::number,
           .min = 0,
           .max = 170,
-          .values = "0: the view's (the default); 1..170: that many degrees across"},
+          .values = "0: the same lens as your view, fov (the default); 1..170: that many degrees "
+                    "across",
+          .related = "fov r_viewmodel r_viewmodel_x r_viewmodel_y r_viewmodel_z"},
          &out.fov_deg);
   // The weapon's place in game units, every game's: Quake II's cl_gun_x/y/z and QuakeWorld's
   // r_viewmodel_offset are their spellings of these (client/cvar_layers.cpp).

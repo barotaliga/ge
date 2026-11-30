@@ -137,9 +137,9 @@ std::vector<std::string> DebugShot::poll() {
 void add_gpudebug_command(console::Console& console, DebugShot& shot) {
   console.add_command(
       "gpudebug",
-      "gpudebug [frames]: the next frame without the console, with where you stand, the build and "
-      "what the GPU spent over the frames before it (30 by default), copied to the clipboard as "
-      "one picture for an agent",
+      "gpudebug [frames]: Shows the next frame without the console, with where you stand, the "
+      "build and what the GPU spent over the frames before it. It is copied to the clipboard as "
+      "one picture to share.",
       [&shot](console::Console& c, const console::Args& a) {
         const int frames = a.size() > 1 ? std::atoi(a[1].c_str()) : DebugShot::kDefaultFrames;
         std::string why;

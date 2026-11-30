@@ -94,7 +94,8 @@ void add_search_commands(console::Console& con, const SearchPath& sp) {
                     }
                   });
   con.add_command(
-      "dir", "dir <folder> [ext]: the files in a folder, only those of a kind when one is given",
+      "dir",
+      "dir <folder> [ext]: Lists the files in a folder, only those of one kind when you give it.",
       [&sp](Con& c, const Args& a) {
         if (a.size() < 2) {
           c.print("Usage: dir <folder> [ext]");
@@ -116,21 +117,24 @@ void add_search_commands(console::Console& con, const SearchPath& sp) {
         }
         c.print(listed(n));
       });
-  con.add_command("fdir", "fdir <pattern>: every file whose name fits, * and ? as wildcards",
-                  [&sp](Con& c, const Args& a) {
-                    if (a.size() < 2) {
-                      c.print("Usage: fdir <pattern>");
-                      return;
-                    }
-                    size_t n = 0;
-                    for (const Listed& f : list(sp))
-                      if (glob_match(a[1], f.name)) {
-                        c.print(std::string(f.name));
-                        n++;
-                      }
-                    c.print(listed(n));
-                  });
-  con.add_command("whereis", "whereis <file> [all]: which archive or folder a file is read from",
+  con.add_command(
+      "fdir", "fdir <pattern>: Lists every file whose name fits the pattern, * and ? as wildcards.",
+      [&sp](Con& c, const Args& a) {
+        if (a.size() < 2) {
+          c.print("Usage: fdir <pattern>");
+          return;
+        }
+        size_t n = 0;
+        for (const Listed& f : list(sp))
+          if (glob_match(a[1], f.name)) {
+            c.print(std::string(f.name));
+            n++;
+          }
+        c.print(listed(n));
+      });
+  con.add_command("whereis",
+                  "whereis <file> [all]: Says which archive or folder a file is read from; all "
+                  "lists every copy.",
                   [&sp](Con& c, const Args& a) {
                     if (a.size() < 2) {
                       c.print("Usage: whereis <file> [all]");

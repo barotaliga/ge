@@ -701,11 +701,13 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     if (o.portal_lights) {
       for (const PointLight& l : d.portals) offers.push_back({&l, false});
     }
-    for (const PointLight& l : d.dynamic_points) offers.push_back({&l, true});
+    for (size_t i = 0; i < d.dynamic_points.size(); ++i)
+      offers.push_back({&d.dynamic_points[i], true, d.dynamic[i].casts});
   }
   PickRules rules;
   rules.most = o.most;
   rules.shadowed = d.options.shadowed;
+  rules.moving = std::max(o.moving_casters, 0);
   rules.overlay = overlay;
   rules.overlay_most = kOverlayLights;
   rules.bonfires = o.bonfires;
@@ -735,7 +737,10 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   const size_t budget = fresh_cube_budget(o, any_held, d.cube_slots);
   std::vector<std::array<float, 4>>& keys = d.caster_keys;
   keys.clear();
+  std::vector<uint8_t>& moving = d.caster_moving;
+  moving.clear();
   for (const size_t c : choice.casters) {
+    moving.push_back(choice.drawn[c].dynamic ? 1 : 0);
     double sphere[4];
     light_sphere(*choice.drawn[c].light, o.bonfires, sphere);
     keys.push_back({float(sphere[0]), float(sphere[1]), float(sphere[2]), float(sphere[3])});
@@ -745,7 +750,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
                         ? view.time_s - d.last_time_s
                         : 1.0 / 60;
   d.last_time_s = view.time_s;
-  deal_cubes(d.slots, keys, budget, dt, o.light_fade_s, d.deal);
+  deal_cubes(d.slots, keys, budget, dt, o.light_fade_s, d.deal, moving);
   d.fresh_slots = d.deal.fresh;
   d.shadows_waiting = d.deal.waiting;
   // Each drawn light's caster row (-1: not a caster).

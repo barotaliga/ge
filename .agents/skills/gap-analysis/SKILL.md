@@ -13,8 +13,10 @@ a kind of thing was never listed. **A gap analysis audits the ledger.** It never
 system-by-system comparison: those find only what their questions name, and each new one finds
 "more gaps" the last one never looked for (`docs/porting-games.md` § Port from a ledger).
 
-Load `clean-room` beside it (readers do the reading) and read the lessons first:
-`make lessons ARGS=gap-analysis`.
+The classic references are GPL (v2 or any later version) and their ports land in the tree's GPL
+directories, so read their source directly (AGENTS.md § TWO LICENCES); a reader subagent below is for size, a fresh pair of eyes on a long table,
+not for the licence. Load `clean-room` only for a reference whose licence is not GPL-compatible.
+Read the lessons first: `make lessons ARGS=gap-analysis`.
 
 ## When
 
@@ -25,7 +27,7 @@ Load `clean-room` beside it (readers do the reading) and read the lessons first:
 
 ## The passes
 
-Run them in this order; each is a reader or a lab, never the implementer reading the source.
+Run them in this order; each is a read of the source (yours or a reader's) or a lab.
 
 1. **Pin the reference.** The repository and commit in the ledger's header, confirmed with the
    owner if anything is in doubt (a fork is not its upstream). If the reference moved, a reader

@@ -141,8 +141,10 @@ bool start(Tunnel& t, Transport& outer, const TunnelConfig& config, bool host) {
   nc.protocol = config.protocol;
   nc.max_peers = host ? config.max_peers : 1;
   nc.accept = host;
-  nc.channels.count = 1;
+  if (config.channels < 0 || config.channels > kMaxChannels - 1) return false;
+  nc.channels.count = 1 + config.channels;
   nc.channels.delivery[0] = Delivery::unreliable;
+  for (int i = 0; i < config.channels; i++) nc.channels.delivery[i + 1] = config.delivery[i];
   nc.timeout_us = config.timeout_us;
   nc.connect_timeout_us = config.connect_timeout_us;
   nc.seed = config.seed;

@@ -1049,6 +1049,9 @@ int bolt_lights(const gr::BeamShot& shot, double t_s, Light* out) {
     const double level = std::min(static_cast<double>(ll[i].candela) / kBoltFullCd, 1.5);
     for (int k = 0; k < 3; ++k) d.colour[k] = level * ll[i].colour[k];
     d.boost = kBoltBoost;
+    // The light where it lands casts the walls' shadows (at the high shadow stop): the room's
+    // pillars and ledges thrown across it, swinging as the beam sweeps.
+    d.casts = i == n - 1;
   }
   return n;
 }

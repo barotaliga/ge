@@ -128,6 +128,9 @@ struct NavMover {
   Vec3f travel;
   Vec3f rest;  // where its model stands at rest (a map's plat is built at its top and lowered)
   float ride_s = 0;
+  // A floor that sinks when its button is pressed and comes back after its wait (`rest` is down
+  // there): it stands raised till then whoever waits under it, so nobody waits it out.
+  bool sinks = false;
   // A MOVING PLATFORM (a train between path corners): where its model stands at each stop, in
   // its order round the track, how fast it goes and how long it waits at each; `rest` is where
   // it stood when the nav was built (its box there is absmin..absmax).

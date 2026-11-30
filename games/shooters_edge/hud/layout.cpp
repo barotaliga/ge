@@ -932,13 +932,14 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
   // sizeup and sizedown: viewsize ten more or ten less, held in its own range (the default
   // configs bind them to = and -).
   for (const auto& [word, step] : {std::pair<const char*, int>{"sizeup", 10}, {"sizedown", -10}})
-    con.add_command(word, std::string(word) + ": viewsize " + (step > 0 ? "up" : "down") + " by 10",
-                    [step](ge::console::Console& c, const ge::console::Args&) {
-                      if (const ge::console::Cvar* v = c.cvars().find("viewsize"))
-                        c.cvars().set("viewsize",
-                                      std::to_string(static_cast<int>(v->number) + step),
-                                      ge::console::Source::local);
-                    });
+    con.add_command(
+        word,
+        std::string(word) + ": Makes the view " + (step > 0 ? "bigger" : "smaller") + " by 10.",
+        [step](ge::console::Console& c, const ge::console::Args&) {
+          if (const ge::console::Cvar* v = c.cvars().find("viewsize"))
+            c.cvars().set("viewsize", std::to_string(static_cast<int>(v->number) + step),
+                          ge::console::Source::local);
+        });
   con.cvars().bind(
       {.name = "hud_sbar",
        .fallback = "1",
@@ -1333,6 +1334,12 @@ void fill_hud(Hud& hud, const Status& s, const HudArt& art) {
   }
   at(classic_centre).value = cut;
   at(classic_centre).on &= !hud.centre.empty() && s.t < hud.centre_until;
+  // A spectator flying free has no body of his own: none of a player's figures, only the
+  // crosshair and the words (his strip is drawn in the bar's place, client/scores.hpp).
+  if (s.free_spectator)
+    for (size_t i = 0; i < L.size(); ++i)
+      if (i != crosshair && i != notify && i != chat && i != centre && i != classic_centre)
+        L[i].content.on = false;
 }
 
 void keep_chat_only(Hud& hud) {

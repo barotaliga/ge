@@ -352,7 +352,7 @@ void run(gl::Lab& lab) {
                   std::to_string(gn::kMasterPort));
     g.con.execute("sb_servers sim:30:" + std::to_string(kNetPort));
     g.con.execute("menu_servers");
-    const auto step = [&](ui::MenuInput in) {
+    const auto step = [&](const ui::MenuInput& in) {
       ev.frame();
       g.menu.update(in, false, g.host, ev.frame_s);
     };

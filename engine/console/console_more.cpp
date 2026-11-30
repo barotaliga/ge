@@ -276,62 +276,65 @@ void write_config(Console& c, const Args& a) {
 
 void register_more_commands(Console& con) {
   con.add_command("_echo",
-                  "_echo [-e] [-n] [-c <colour>] [-l <level>] <text>: the text as written, its "
-                  "spacing kept; -e reads backslash escapes",
+                  "_echo [-e] [-n] [-c <colour>] [-l <level>] <text>: Prints the text exactly as "
+                  "written, its spacing kept. -e reads backslash escapes, -n leaves off the line "
+                  "break, -c and -l choose a colour and a level.",
                   echo_raw, kStuffable);
   con.add_command(
-      "text", "text <words>: the words run as the next command, before the rest",
+      "text", "text <words>: Runs the words as the next command, before the rest.",
       [](Console& c, const Args& a) {
         if (a.size() > 1) c.insert(a.rest(0), a.source, a.where);
       },
       kStuffable);
-  con.add_command(
-      "complete",
-      "complete <name>: a command the game knows, completed with Tab and sent to it when typed",
-      [](Console& c, const Args& a) {
-        if (a.size() < 2) {
-          c.print("Usage: complete <command>");
-          return;
-        }
-        const std::string name = lower(a[1]);
-        if (c.cvars().find(name) != nullptr) {
-          c.print(name + " is already defined as a cvar");
-          return;
-        }
-        if (c.has_command(name)) return;
-        c.add_command(name, name + ": sent to the game", [name](Console& cc, const Args& args) {
-          if (!cc.unknown() || !cc.unknown()(args))
-            cc.print("Can't \"" + name + "\", not connected");
-        });
-      });
-  con.add_command("setu", "setu <name> <value>: set a cvar and send it in the user info",
-                  [](Console& c, const Args& a) { info_set(c, a, kUserInfo); });
-  con.add_command("sets", "sets <name> <value>: set a cvar and send it in the server info",
-                  [](Console& c, const Args& a) { info_set(c, a, kServerInfo); });
-  con.add_command(
-      "resetall", "resetall: every setting back to its default", [](Console& c, const Args& a) {
-        for (Cvar* v : c.cvars().sorted()) {
-          if ((v->flags & kReadOnly) != 0 || v->name == "game") continue;
-          const std::string why = set_result_text(c.cvars().reset(*v, a.source), v->name);
-          if (!why.empty()) c.print(why);
-        }
-      });
-  con.add_command("writemanual",
-                  "writemanual <file>: every setting, command and flag written for the reference "
-                  "manual (console/manual.hpp)",
+  con.add_command("complete",
+                  "complete <name>: Teaches the console a command the server knows, so Tab "
+                  "completes it and typing it sends it there.",
                   [](Console& c, const Args& a) {
-                    if (a.size() != 2) {
-                      c.error("writemanual needs a file name.", "writemanual <file>");
+                    if (a.size() < 2) {
+                      c.print("Usage: complete <command>");
                       return;
                     }
-                    std::string error;
-                    if (!write_manual(a[1], manual_of(c), error)) c.error(error, "");
+                    const std::string name = lower(a[1]);
+                    if (c.cvars().find(name) != nullptr) {
+                      c.print(name + " is already defined as a cvar");
+                      return;
+                    }
+                    if (c.has_command(name)) return;
+                    c.add_command(name, name + ": sent to the game",
+                                  [name](Console& cc, const Args& args) {
+                                    if (!cc.unknown() || !cc.unknown()(args))
+                                      cc.print("Can't \"" + name + "\", not connected");
+                                  });
                   });
+  con.add_command("setu", "setu <name> <value>: Sets a setting and sends it in your user info.",
+                  [](Console& c, const Args& a) { info_set(c, a, kUserInfo); });
+  con.add_command("sets", "sets <name> <value>: Sets a setting and sends it in the server's info.",
+                  [](Console& c, const Args& a) { info_set(c, a, kServerInfo); });
+  con.add_command("resetall", "resetall: Puts every setting back to its default.",
+                  [](Console& c, const Args& a) {
+                    for (Cvar* v : c.cvars().sorted()) {
+                      if ((v->flags & kReadOnly) != 0 || v->name == "game") continue;
+                      const std::string why =
+                          set_result_text(c.cvars().reset(*v, a.source), v->name);
+                      if (!why.empty()) c.print(why);
+                    }
+                  });
+  con.add_command(
+      "writemanual",
+      "writemanual <file>: Writes every setting, command and flag for the reference manual.",
+      [](Console& c, const Args& a) {
+        if (a.size() != 2) {
+          c.error("writemanual needs a file name.", "writemanual <file>");
+          return;
+        }
+        std::string error;
+        if (!write_manual(a[1], manual_of(c), error)) c.error(error, "");
+      });
   con.add_command("writeconfig",
-                  "writeconfig [-a] [-b] [-c] [-m] <file>: the binds and saved settings (or the "
-                  "aliases, -a; every changed setting, -m) written to a cfg of your own",
+                  "writeconfig [-a] [-b] [-c] [-m] <file>: Writes the binds and saved settings to "
+                  "a config of your own. -a writes the aliases too, -m every changed setting.",
                   write_config);
-  con.add_command("userinfo", "userinfo: the settings sent to the server in the user info",
+  con.add_command("userinfo", "userinfo: Prints the settings sent to the server in your user info.",
                   [](Console& c, const Args&) {
                     c.print("User info settings:");
                     for (const Cvar* v : c.cvars().sorted()) {
@@ -341,7 +344,7 @@ void register_more_commands(Console& con) {
                       c.print(key + " " + v->value);
                     }
                   });
-  con.add_command("lasterror", "lasterror: the last error printed again",
+  con.add_command("lasterror", "lasterror: Prints the last error again.",
                   [](Console& c, const Args&) {
                     c.print(c.problems().empty() ? std::string() : c.problems().back().what);
                   });

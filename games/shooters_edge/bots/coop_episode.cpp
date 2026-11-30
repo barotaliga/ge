@@ -249,6 +249,7 @@ bool enter(OnMap& m, const sv::Campaign& c, const EpisodeOptions& opt, EpisodeMa
       // A shot button whose place he does not reach is shot from one he has (r1m4's across the
       // lava, from the end of the corridor), as Quake II's campaign does.
       if (opt.complete) f.features.set(sb::Feature::shotplace, true);
+      f.range_fall = true;  // weapons judged for monsters at range
       if (opt.complete) way_complete_init(f, nav, s, c.map);
       way_init(way, f, nav, s, c.map);
       if (opt.plan && k == 0) way.log = &em.plan;
@@ -490,6 +491,7 @@ EpisodeReport run_coop_episode(const EpisodeOptions& opt) {
                 ? sb::party_leave_items(m.players[static_cast<size_t>(k)], now, k + 1, people)
                 : 0;
         way_plan(way, m.players[static_cast<size_t>(k)], *m.nav, now, k + 1, t);
+        if (way.boxed) way_break_out(way, *m.nav, now, k + 1, t);
         if (left > 0 && way.stats.plans != plans) em.helper_left_items++;
         if (opt.beside && k > 0 &&
             sb::party_stay(m.players[static_cast<size_t>(k)], *m.nav, now, k + 1, people) &&

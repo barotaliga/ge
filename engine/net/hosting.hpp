@@ -70,6 +70,10 @@ struct HostingConfig {
   // the advert's count; null: the session's seats alone.
   int (*seated)(const void* ctx) = nullptr;
   const void* seated_ctx = nullptr;
+  // A game whose players are not the node's session (a tunnel carrying an older protocol,
+  // tunnel.hpp) hosts with no session: the advert's slots are these, its count `seated`'s alone,
+  // and its phase `playing`.
+  int max_players = 0;
 };
 
 enum class HostingState : uint8_t { idle, open, closing, closed };
@@ -108,6 +112,9 @@ struct Hosting {
 
 void hosting_start(Hosting& h, const HostingConfig& config, Node& node, SessionHost& session,
                    Transport* lan, Transport* router, int64_t now_us);
+// The same with no session (HostingConfig::max_players and `seated` say the seats).
+void hosting_start(Hosting& h, const HostingConfig& config, Node& node, Transport* lan,
+                   Transport* router, int64_t now_us);
 void hosting_update(Hosting& h, int64_t now_us);
 // The game ends: unlisted at once, the node closed to new players, and the forward taken down
 // once the unlist is acknowledged (or its tries are spent).

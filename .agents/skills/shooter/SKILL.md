@@ -29,6 +29,7 @@ edges. `docs/shooters-edge.md` is the design;
 | `shooter/row_recording.hpp/.cpp` | The row against the recordings, one command at a time and as runs (`replay_row`, `row_covers`) |
 | `shooter/app/look.hpp/.cpp` (`ge_shooter_app`) | Every shooter's picture on classic maps: `Picture` and `add_cvars` (r_look, the r_, gl_ and v_ cvars, skins and colours), each cvar's default the value the game's `Picture` holds at the call (`console/words.hpp`'s `values_for_default` keeps the help honest), `world_options`, `post_settings`, the palette grade, `warped_fov`; a game joins its own effects in its look (Shooter's Edge's `app/look.hpp`) |
 | `labs/pmove_lab.cpp` | The `pmove` lab: every scenario's worst error, paths from above and the side |
+| `shooter/pmove_tool.hpp/.cpp`, `tool/main.cpp` | The `shooter` tool behind `ge pmove [<scenario>]` (`engine/toolkit/pmove.hpp`): the recording's scenarios listed, or one replayed through the classic move and the engine's row, its lines and worst errors as JSON, `--chart=<prefix>` its path and errors as SVG and PNG |
 | `plugins/shooter/speedjump_assist.hpp` | `assisted_command`: the command a client sends for forward and jump on a server without `pm_speedjump` (the jump let go in the air, the side key and a sent yaw) |
 | `plugins/shooter/rjump_assist.hpp` | The rocket jump helpers' command: `rjump_command` (the shot 80 down or turned half round, attack and jump), the request a seat keeps (`rjump_take`, `rjump_apply` by the launcher's readiness) |
 | `games/shooters_edge/server/rjump_rules.hpp` | The helpers on every runner: `sv_rjump`, `sv_rrjump`, the `*rjump` grant, `rjump_packet` before the QC and Quake II runners' frames; the `se-rjump` lab (`labs/gpu_se_rjump_lab.cpp`) |
@@ -106,7 +107,7 @@ edges. `docs/shooters-edge.md` is the design;
 - **The engine mover's row is held two ways too.** `tests/shooter_row_recording_test.cpp` holds
   every covered scenario's lines within the recordings' own tolerance, step by step and as runs;
   `tests/shooter_row_test.cpp` holds the row's own bits (`tests/golden/shooter_row.txt`). A
-  change to `engine/move/step.cpp` or `engine/water/swim.cpp` can move the second: rewrite it
+  change to `plugins/move/step.cpp` or `engine/water/swim.cpp` can move the second: rewrite it
   only when the first stays green. A classic behaviour the row lacks is a new engine KNOB, off
   by default (the `move` skill), never a branch on the classic in `engine/`.
 - **The easy jump is the client's hands, never the move's rule.** `assisted_command`

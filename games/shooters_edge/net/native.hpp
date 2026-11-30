@@ -1,0 +1,143 @@
+// THE NATIVE PROTOCOL'S LINK (M18x, docs/goals/M18x.md): the node our client and our server run
+// for every game Shooter's Edge plays (QuakeWorld's server and client, Quake II's), the game's own
+// stream carried inside it (engine/net/tunnel.hpp) on the server's one port. A server's
+// `sv_protocol` says who may join: `hybrid` (the default) offers the link to our client and serves
+// a classic client beside it, `classic` never offers it, `native` refuses a client that did not
+// come through it (`kNativeRefusal`).
+//
+// SEALED (secure joins, M18x slice 2): a server with accounts runs its node with security on,
+// under the host key its master gave it (`account::JoinKey`, server/accounts.hpp), and opens its
+// node only once that key is in. Its challenge then names its host id and its master's tag, and our
+// client asks its own master (when the tag is its account file's) for a connect token to that host
+// before it connects the node (`NativeJoin`); a player with no account there joins classically on
+// a hybrid server. A server with no accounts runs its node unsealed.
+//
+// THE VERSION. The native protocol is ours to change as we please, with no promise to older
+// clients yet: raise kNativeVersion with every change to what the link carries. A client of
+// another version fails the node's handshake, so it joins the classic way where the server is
+// hybrid and is refused with what to do where it speaks only its own.
+//
+// ge:summary The native protocol's link for every game: its version, the node's config, the refusal
+// ge:keywords native-protocol tunnel sv_protocol hybrid native-version native_config protocol-mode
+// ge:skill net shooter
+// ge:test tests/shooters_edge_remote_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <cstdlib>
+#include <memory>
+#include <string>
+
+#include "account/join_service.hpp"
+#include "net/token.hpp"
+#include "net/tunnel.hpp"
+
+namespace shooters_edge::net {
+
+inline constexpr uint32_t kNativeVersion = 2;  // 2: entities on the node's snapshots
+
+// The node's channels beyond the tunnel's (net/tunnel.hpp § THE GAME'S OWN CHANNELS): the
+// entities' snapshots down and the acks up (replication, net/replicate.hpp).
+inline constexpr int kNativeSnapshotChannel = 1, kNativeInputChannel = 2;
+
+// What `sv_protocol native` tells a client that came the classic way.
+inline constexpr const char* kNativeRefusal =
+    "This server takes only Shooter's Edge players on its own protocol. Join it with an "
+    "up-to-date Shooter's Edge.";
+
+// `sv_protocol`'s word read into the two switches a server keeps ("" the default, hybrid); false
+// with `error` naming the setting for a word that is no mode.
+inline bool protocol_mode(const std::string& word, bool& native, bool& native_only,
+                          std::string& error) {
+  if (!word.empty() && word != "classic" && word != "hybrid" && word != "native") {
+    error =
+        "sv_protocol is \"" + word + "\", which is no protocol mode: set classic, hybrid or native";
+    return false;
+  }
+  native = word != "classic";
+  native_only = word == "native";
+  return true;
+}
+
+// sv_protocol's entry in a server's rules, the same for every game.
+inline constexpr const char* kProtocolHelp =
+    "Which protocols the server speaks: the classic one, Shooter's Edge's own, or both.";
+inline constexpr const char* kProtocolValues =
+    "classic: everyone the classic way; hybrid: Shooter's Edge's players through its own "
+    "protocol, the others the classic way (the default); native: Shooter's Edge's players alone";
+
+inline ge::net::TunnelConfig native_config(uint64_t seed) {
+  ge::net::TunnelConfig c;
+  c.protocol = ge::net::protocol_id("shooters_edge-native", kNativeVersion);
+  c.seed = seed;
+  c.channels = 2;
+  c.delivery[kNativeSnapshotChannel - 1] = ge::net::Delivery::unreliable;
+  c.delivery[kNativeInputChannel - 1] = ge::net::Delivery::unreliable;
+  return c;
+}
+
+inline uint32_t native_protocol() { return native_config(0).protocol; }
+
+// A master's tag (16 hex digits) as a number for the wire, and back.
+inline uint64_t tag_number(const std::string& tag) {
+  return std::strtoull(tag.c_str(), nullptr, 16);
+}
+inline std::string tag_text(uint64_t n) {
+  static constexpr char kHex[] = "0123456789abcdef";
+  std::string s(16, '0');
+  for (int i = 15; i >= 0; i--, n >>= 4) s[size_t(i)] = kHex[n & 15];
+  return s;
+}
+
+// The server's node on `socket`, opened once it can be: at once with no accounts (`join` null,
+// unsealed), else sealed with the host key once `join->ready`, its clock set to the tokens' Unix
+// one. `opened` false: not yet (call again next frame). False with `error` when the socket
+// refuses the node.
+inline bool native_host(std::unique_ptr<ge::net::Tunnel>& tunnel, ge::net::Transport& socket,
+                        uint64_t seed, const ge::account::JoinKey* join, int64_t (*unix_us)(),
+                        int64_t now_us, bool& opened, std::string& error) {
+  opened = false;
+  if (tunnel) {
+    opened = true;
+    return true;
+  }
+  ge::net::TunnelConfig c = native_config(seed);
+  if (join != nullptr) {
+    if (!join->ready || unix_us == nullptr) return true;
+    c.security.on = true;
+    c.security.host_id = join->host_id;
+    c.security.key = join->key;
+    c.security.clock_offset_us = unix_us() - now_us;
+  }
+  tunnel = std::make_unique<ge::net::Tunnel>();
+  if (!ge::net::tunnel_host(*tunnel, socket, c)) {
+    tunnel.reset();
+    error = "the server's socket could not take the native protocol's node";
+    return false;
+  }
+  opened = true;
+  return true;
+}
+
+// OUR CLIENT'S SIDE of a sealed offer: the host and master the challenge named, then the token the
+// window's account asked for (`token`), or `skip` to join classically. A client waits at most
+// kTokenWait_s for one or the other.
+inline constexpr double kTokenWait_s = 5;
+struct NativeJoin {
+  bool waiting = false;  // a sealed offer came: the token is wanted before the node connects
+  uint64_t host_id = 0;
+  std::string tag;    // the server's master's tag
+  bool have = false;  // `token` is set
+  bool skip = false;  // no token to be had: join the classic way
+  ge::net::ConnectToken token;
+  double since = 0;  // when the offer came
+};
+
+// The protocol a game's servers are listed under at the rendezvous (`ServerGame::listing`) and its
+// browser asks for (`ServerQuery::listing`): one per game ("qw", "q2"), so JOIN A GAME in
+// QuakeWorld lists QuakeWorld's matches alone though both games' links are one protocol.
+inline uint32_t listing_protocol(const char* game) {
+  return ge::net::protocol_id(std::string("shooters_edge-native-") + game, kNativeVersion);
+}
+
+}  // namespace shooters_edge::net

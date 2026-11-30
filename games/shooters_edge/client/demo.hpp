@@ -337,12 +337,13 @@ struct DemoState {
   // Quake II: what went wrong with the last frame read (kQ2Frame* bits; `scr_showturtle` writes
   // them on the screen, client/q2_bar.hpp's `add_q2_turtle`).
   uint8_t q2_trouble = 0;
-  int view_entity = 1;                      // single: the entity the eye rides
-  int max_clients = 1;                      // single: the players, entities 1 to this
-  int player = 0;                           // the recording (client) or tracked (multiview) slot
-  float view_height = 22;                   // over the origin, units
-  int weapon_frame = 0;                     // single: the held weapon's frame (client data)
-  bool intermission = false;                // the level ended: the eye is the intermission's
+  int view_entity = 1;        // single: the entity the eye rides
+  int max_clients = 1;        // single: the players, entities 1 to this
+  int player = 0;             // the recording (client) or tracked (multiview) slot
+  float view_height = 22;     // over the origin, units
+  int weapon_frame = 0;       // single: the held weapon's frame (client data)
+  bool intermission = false;  // the level ended: the eye is the intermission's
+  bool following = false;     // a game joined as a spectator: he follows a player, the view is his
   int32_t stats[kStatCount] = {};           // health, ammo, items ... (DemoStat)
   std::vector<std::string> models, sounds;  // precache lists, index 1 first ([0] is "")
   // Client: the visible weapons' list the server stuffed (`//vwep`, classic/vweps.hpp), entry 0

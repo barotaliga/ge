@@ -600,7 +600,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .values = "TEXT: the skin of that name (base, the default); \"\": the plain skin"},
        &picture.base_skin);
   con.add_command(
-      "allskins", "allskins [skin]: one skin on every player; with none, each their own",
+      "allskins",
+      "allskins [skin]: Shows every player in one skin, or each in their own when you name none.",
       [&picture](gc::Console& k, const gc::Args& a) {
         picture.all_skins = a.size() < 2 ? std::string{} : a[1];
         k.print(picture.all_skins.empty() ? "Every player wears their own skin."
@@ -638,13 +639,18 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                              " and " + std::to_string(*bottom) + ".");
     });
   };
-  colours("teamcolor", "teamcolor [off | colour | top bottom]: every teammate's colours",
+  colours("teamcolor",
+          "teamcolor [off | colour | top bottom]: Shows every teammate in one colour, or in a "
+          "shirt and pants pair; off gives them their own.",
           "teammate", &picture.team_top, &picture.team_bottom);
-  colours("enemycolor", "enemycolor [off | colour | top bottom]: every enemy's colours", "enemy",
-          &picture.enemy_top, &picture.enemy_bottom);
+  colours("enemycolor",
+          "enemycolor [off | colour | top bottom]: Shows every enemy in one colour, or in a shirt "
+          "and pants pair; off gives them their own.",
+          "enemy", &picture.enemy_top, &picture.enemy_bottom);
   con.add_command(
       "fog",
-      "fog <density> <red> <green> <blue> [alpha] [bias]: the fog in the air, until the next map",
+      "fog <density> <red> <green> <blue> [alpha] [bias]: Sets the fog in the air until the next "
+      "map.",
       [&picture](gc::Console& k, const gc::Args& a) {
         if (a.size() < 2) {
           k.print(picture.fog_serial == 0 ? "The fog is the map's own."
@@ -788,6 +794,9 @@ namespace {
 constexpr int kCasterLightsAt[] = {0, 0, ba::kCasterLights, ba::kCasterLights};
 constexpr bool kSoftAt[] = {false, false, false, true};
 constexpr bool kCapsulesAt[] = {false, false, false, true};
+// High alone: the one dynamic light that asks for it (a lightning bolt's hit) casts the walls'
+// shadows, its cube drawn afresh every frame (six passes of the world's casters).
+constexpr int kMovingCastersAt[] = {0, 0, 0, 1};
 
 // The map's lights softened near them over this share of their half reach (bsp_draw.hpp's
 // Options::near_soft): a torch's wall a few times its half-reach light, never a white disc.
@@ -966,6 +975,7 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     base.caster_lights = kCasterLightsAt[at];
     base.soft_casters = kSoftAt[at];
     base.capsules = kCapsulesAt[at];
+    base.moving_casters = kMovingCastersAt[at];
     // r_relief and r_parallax: the enhanced textures' normal, roughness and height maps.
     base.relief = picture.ce.relief;
     if (!picture.ce.parallax) base.parallax = 0;

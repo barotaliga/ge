@@ -2,7 +2,7 @@
 
 How a body that walks, runs, jumps, falls, climbs steps, crouches, slides and steers in the air
 is moved, for any game: a first-person shooter's player, a platformer's hero, a third-person
-walker, a spectator's free camera. `engine/move` is the mover; a game hands it a row of knobs,
+walker, a spectator's free camera. `plugins/move` is the mover; a game hands it a row of knobs,
 a command a step and a way to ask its world where a box stops, and gets back the body moved and
 what happened. Roadmap rows M28 to M28d (`docs/goals.md`); the skill is `move`.
 
@@ -17,14 +17,14 @@ what happened. Roadmap rows M28 to M28d (`docs/goals.md`); the skill is `move`.
 | Any game | A spectator's free flight with collision, and a developer's noclip |
 
 None of these is a different system. Each is a ROW of the same knobs (`MoveSpec`), and
-`engine/move/presets.cpp` holds a starting row for each: `classic_arena`, `strafe_arena`,
+`plugins/move/presets.cpp` holds a starting row for each: `classic_arena`, `strafe_arena`,
 `modern_shooter`, `platformer`, `walker`.
 
 ## Where it lives (G8)
 
 | Home | What |
 | --- | --- |
-| `engine/move/` | The knobs (`spec.hpp`) and their names (`knobs.hpp`), the presets, the step (`step.hpp`), the world's one question (`world.hpp`), a box world for labs and prototypes (`box_world.hpp`), the strafe jumper's hands (`strafe.hpp`), the scenarios (`scenarios.hpp`), the knobs bound as cvars (`cvars.hpp`). Depends on `engine/core` and, for the binding, `engine/console` |
+| `plugins/move/` | The knobs (`spec.hpp`) and their names (`knobs.hpp`), the presets, the step (`step.hpp`), the world's one question (`world.hpp`), a box world for labs and prototypes (`box_world.hpp`), the strafe jumper's hands (`strafe.hpp`), the scenarios (`scenarios.hpp`), the knobs bound as cvars (`cvars.hpp`). Depends on `engine/core` and, for the binding, `engine/console` |
 | `plugins/shooter/` (M18o, M18e) | The classic player move itself (`pmove.hpp`: one command in 32-bit floats over clip hulls, every move type and server setting, held to recordings of the classic move by `tests/shooter_recording_test.cpp` and drawn by the `pmove` lab), clip hulls and their trace (`hull.hpp`), the server's movetypes (`physics.hpp`); and THIS mover on the classic numbers (`row.hpp`, § The classic row) over a brush world (`hull_world.hpp`) |
 | `engine/water/swim` (M24d) | Swimming: a body in the water is handed to the swimmer, and back (§ Water) |
 | `engine/camera` (M26) | Reads the body (§ What a camera reads); never feeds it |
@@ -143,7 +143,7 @@ and the water jump being the plugin's rules over the mover. `tests/shooter_row_r
 and the `pmove` lab hold it to the classic move's recordings within their own tolerance (0.01
 unit, 0.05 unit/s), one command at a time and as whole runs, on 28 of the 35 scenarios (3443
 lines; the worst is 1.4e-4 unit); the seven left out need what no row carries (unsticking, the old
-spectator, three server settings). `engine/move/presets.cpp`'s `classic_arena` stays a
+spectator, three server settings). `plugins/move/presets.cpp`'s `classic_arena` stays a
 starting point in the same units, not this row.
 
 ## The bunny hop, read and flown
@@ -320,7 +320,7 @@ applied, so a swimmer meets walls and floors as a walker does.
 
 A server steps each player's body from the player's commands, and the player's own client steps
 the same body from the same commands at once, so the hand is never a round trip behind
-(`engine/move/wire.hpp`, over `engine/net`'s replication, `docs/networking.md`). Three pieces make
+(`plugins/move/wire.hpp`, over `engine/net`'s replication, `docs/networking.md`). Three pieces make
 the two steps the same:
 
 - **The body as a row.** `pack_body` turns a `MoveState` into `kWireFields` (16) numbers, each

@@ -87,5 +87,9 @@ void draw_team_scoreboard(ge::ui::DrawList& dl, const ClassicArt& art, int width
 // `draw_solo_scorebar`'s).
 void draw_scorebar(ge::ui::DrawList& dl, const ClassicArt& art, int width, int height,
                    const Scoreboard& b, float bar_unit = 0);
+// A spectator following nobody: the scorebar in the status bar's place with what he is and how
+// to follow a player (attack), in the classic look; the modern look draws nothing there.
+void draw_spectator_bar(ge::ui::DrawList& dl, const ClassicArt& art, int width, int height,
+                        float bar_unit = 0);
 
 }  // namespace shooters_edge::menu

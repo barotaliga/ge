@@ -66,7 +66,8 @@ void draw_watched_scores(ge::ui::DrawList& dl, const DemoState& ds, const menu::
                          int w, int h, bool held, bool teams_held, menu::BoardView& board,
                          float bar_unit = 0);
 // Both over a watched stream, a demo or a game joined: the level's end (the intermission, the
-// finale), else what the score keys (`keys`: +showscores, +showteamscores) hold up.
+// finale), else what the score keys (`keys`: +showscores, +showteamscores) hold up; a spectator
+// following nobody has his strip in the bar's place (menu::draw_spectator_bar).
 void draw_watched_screens(ge::ui::DrawList& dl, const DemoState& ds, const menu::ClassicArt& art,
                           int w, int h, double print_speed, const ControlSettings& keys,
                           menu::BoardView& board, float bar_unit);

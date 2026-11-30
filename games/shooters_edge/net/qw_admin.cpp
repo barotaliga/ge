@@ -8,6 +8,7 @@
 #include "shooters_edge/net/qw_fraglog.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -549,6 +550,15 @@ bool digest_ok(const QwServer& s, std::string_view field, const std::string& lin
 
 }  // namespace
 
+namespace {
+// The wall clock in Unix seconds: the time a hashed password is stamped with.
+int64_t unix_now() {
+  return std::chrono::duration_cast<std::chrono::seconds>(
+             std::chrono::system_clock::now().time_since_epoch())
+      .count();
+}
+}  // namespace
+
 std::string rcon_digest_field(const std::string& password, const std::string& line, int64_t now) {
   static const char* k = "0123456789ABCDEF";
   std::string stamp;
@@ -642,7 +652,7 @@ void add_admin_commands(ge::console::Console& con, client::Listen& l, Remote& r)
     }
     return false;
   };
-  con.add_command("users", "users: the players on the server, with their user ids and aids",
+  con.add_command("users", "users: Lists the players on the server, with their user ids and aids.",
                   [&r, hosted](Con& c, const Args& a) {
                     if (r.active) {
                       client_command(r.end, "users");
@@ -651,14 +661,16 @@ void add_admin_commands(ge::console::Console& con, client::Listen& l, Remote& r)
                     if (!hosted(c, a))
                       c.print("users: you are not in a match. Start one with map, or connect.");
                   });
-  con.add_command("status", "status: the match you host: every player's id, ping, address and aids",
-                  [&r, hosted](Con& c, const Args& a) {
-                    if (hosted(c, a)) return;
-                    c.print(r.active ? "status: answers for the match you host; on a joined server "
-                                       "type users, or rcon <password> status"
-                                     : "status: you are not hosting a match");
-                  });
-  con.add_command("kick", "kick <id|name>: remove a player from the match you host",
+  con.add_command(
+      "status",
+      "status: Lists every player in the match you host, with their id, ping, address and aids.",
+      [&r, hosted](Con& c, const Args& a) {
+        if (hosted(c, a)) return;
+        c.print(r.active ? "status: answers for the match you host; on a joined server "
+                           "type users, or rcon <password> status"
+                         : "status: you are not hosting a match");
+      });
+  con.add_command("kick", "kick <id|name>: Removes a player from the match you host.",
                   [&r, hosted](Con& c, const Args& a) {
                     if (hosted(c, a)) return;
                     c.print(r.active ? "Only the server's owner kicks (rcon <password> kick <id>). "
@@ -668,8 +680,8 @@ void add_admin_commands(ge::console::Console& con, client::Listen& l, Remote& r)
   for (const char* word : {"snap", "snapall"})
     con.add_command(word,
                     std::string(word) == "snap"
-                        ? "snap <id|name>: ask a player in the match you host for a screenshot"
-                        : "snapall: ask every player in the match you host for a screenshot",
+                        ? "snap <id|name>: Asks a player in the match you host for a screenshot."
+                        : "snapall: Asks every player in the match you host for a screenshot.",
                     [&r, hosted](Con& c, const Args& a) {
                       if (hosted(c, a)) return;
                       c.print(r.active ? "Only the server's owner asks for screenshots (rcon "
@@ -681,9 +693,11 @@ void add_admin_commands(ge::console::Console& con, client::Listen& l, Remote& r)
     std::string usage = name;
     usage += " <id|name> on|off";
     if (k.share) usage += "|<share 0..1>";
-    usage += ": grant one player the ";
+    usage += ": Turns the ";
     usage += k.words;
-    usage += " on the match you host (alone: who has it)";
+    usage += " on or off for one player in the match you host";
+    if (k.share) usage += ", or sets its share";
+    usage += ". Alone, it lists who has it.";
     con.add_command(name, usage, [&r, hosted, name](Con& c, const Args& a) {
       if (hosted(c, a)) return;
       if (!r.active) {
@@ -698,11 +712,20 @@ void add_admin_commands(ge::console::Console& con, client::Listen& l, Remote& r)
       c.print(how);
     });
   }
+  con.cvars().add({.name = "cl_crypt_rcon",
+                   .fallback = "1",
+                   .flags = ge::console::kArchive,
+                   .help = "Whether rcon sends a QuakeWorld server a time-stamped hash of the "
+                           "password instead of the password itself; a Quake II server always "
+                           "gets the password.",
+                   .kind = ge::console::CvarKind::boolean,
+                   .values = "0: the password itself; 1: its hash (the default)"});
   // rcon_password set: the whole line goes with it; else its first word is the password. Joined,
   // it goes to that server; else to rcon_address, and the answers are said as they come.
   con.add_command(
       "rcon",
-      "rcon [<password>] <line>: a line for the console of the server joined or rcon_address",
+      "rcon [<password>] <line>: Sends a line to the console of the server you joined, or of "
+      "rcon_address.",
       [&r](Con& c, const Args& a) {
         const ge::console::Cvar* pw = c.cvars().find("rcon_password");
         const bool kept = pw != nullptr && !pw->value.empty();
@@ -714,8 +737,16 @@ void add_admin_commands(ge::console::Console& con, client::Listen& l, Remote& r)
         }
         const ge::console::Cvar* to = c.cvars().find("rcon_address");
         std::string error;
+        const std::string password = kept ? pw->value : a[1];
+        const std::string line = kept ? a.rest(0) : a.rest(1);
+        // A QuakeWorld server is sent the password's time-stamped hash (cl_crypt_rcon); a Quake
+        // II server knows only the password itself.
+        const ge::console::Cvar* crypt = c.cvars().find("cl_crypt_rcon");
+        const bool q2 = r.active ? r.q2 != nullptr : r.q2_game && r.q2_game();
+        const bool hashed = !q2 && (crypt == nullptr || crypt->value != "0");
         const std::string text =
-            kept ? "rcon \"" + pw->value + "\" " + a.rest(0) : "rcon \"" + a[1] + "\" " + a.rest(1);
+            hashed ? "rcon " + rcon_digest_field(password, line, unix_now()) + " " + line
+                   : "rcon \"" + password + "\" " + line;
         if (!remote_rcon(r, to != nullptr ? to->value : "", text, error)) c.print(error);
       });
 }

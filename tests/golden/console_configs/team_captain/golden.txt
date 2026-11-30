@@ -29,20 +29,34 @@ enemy_quad : "enemy has the quad"
 wrote config.cfg
 --- config.cfg as saved
 // written by cfg_save: binds, aliases, settings by name, the player's own with seta
+
+// PLAYER - Who you are to the others: name, team, colours, skin and rate
+name        "captain"
+team        "blue"
+
+// MOUSE AND KEYS - How the mouse and the keys turn and move you
+m_pitch     "0.022"
+sensitivity "3"
+
+// PICTURE - How the world is drawn
+r_viewmodel "1"
+
+// SOUND - The volume and the sound device
+volume      "0.7"
+
+// OTHER SETTINGS - Settings of no section above
+crosshair   "1"
+fov         "90"
+v_rollangle "2"
+
+// BINDS - The keys and what each one does
 unbindall
 bind n "need"
 bind r "report"
+
+// ALIASES - Words that run a line of commands
 alias enemy_quad "say_team enemy quad! fall back"
 alias got_quad "play items/damage; echo QUAD for us"
 alias lost_quad "echo quad is over"
 alias need "if ($health < 50 or $armor < 50) then say_team need health and armor else say_team all fine"
 alias report "if $health < 50 then say_team low $health/$armor at $location else say_team ok $health/$armor at $location"
-crosshair "1"
-fov "90"
-m_pitch "0.022"
-r_viewmodel "1"
-sensitivity "3"
-v_rollangle "2"
-volume "0.7"
-name "captain"
-team "blue"

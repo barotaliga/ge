@@ -30,6 +30,28 @@ up = "+forward"
 wrote config.cfg
 --- config.cfg as saved
 // written by cfg_save: binds, aliases, settings by name, the player's own with seta
+
+// PLAYER - Who you are to the others: name, team, colours, skin and rate
+name        "player"
+team        ""
+
+// MOUSE AND KEYS - How the mouse and the keys turn and move you
+m_pitch     "0.022"
+sensitivity "4.5"
+
+// PICTURE - How the world is drawn
+r_viewmodel "1"
+
+// SOUND - The volume and the sound device
+volume      "0.7"
+
+// OTHER SETTINGS - Settings of no section above
+crosshair   "3"
+fov         "105"
+v_rollangle "2"
+seta w_cur  "8"
+
+// BINDS - The keys and what each one does
 unbindall
 bind a "+moveleft"
 bind ctrl "+attack"
@@ -47,6 +69,8 @@ bind tab "+showscores"
 bind up "+forward"
 bind w "+forward"
 bind z "+zoom"
+
+// ALIASES - Words that run a line of commands
 alias +rj "impulse 7; +jump; +attack"
 alias +zoom "set z_sens $sensitivity; set_calc sensitivity $sensitivity / 2; fov 40"
 alias -rj "-attack; -jump; weapon_last"
@@ -54,13 +78,3 @@ alias -zoom "sensitivity $z_sens; fov 105"
 alias weapon_last "impulse $w_last"
 alias weapon_next "inc w_cur; if $w_cur > 8 then set w_cur 1; impulse $w_cur"
 alias weapon_prev "dec w_cur; if $w_cur < 1 then set w_cur 8; impulse $w_cur"
-crosshair "3"
-fov "105"
-m_pitch "0.022"
-r_viewmodel "1"
-sensitivity "4.5"
-v_rollangle "2"
-volume "0.7"
-seta w_cur "8"
-name "player"
-team ""

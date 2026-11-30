@@ -118,7 +118,8 @@ const ge::progs::Progs& baseline() {
 
 // The listen server on the halls, found in the second of two packs; `lines` run on its server.
 bool start(cl::Listen& l, const std::vector<std::string>& lines = {},
-           const std::vector<uint8_t>* module = nullptr, const std::string* library = nullptr) {
+           const std::vector<uint8_t>* module = nullptr, const std::string* library = nullptr,
+           int port = 0, const std::string& masters = "") {
   cl::SearchPath files;
   std::string error;
   CHECK(cl::add_archive(files, "pak0.pak", pack({{"maps/halls.bsp", {1, 2, 3}}}), error));
@@ -130,6 +131,8 @@ bool start(cl::Listen& l, const std::vector<std::string>& lines = {},
   opt.arsenal.insert(opt.arsenal.end(), lines.begin(), lines.end());
   opt.module = module;
   opt.native_library = library;
+  opt.port = port;
+  opt.masters = masters;
   const bool ok = cl::listen_start(l, baseline(), std::move(map), opt, error);
   CHECK_MSG(ok, error);
   return ok;
@@ -295,6 +298,53 @@ TEST(net_restart_and_the_farewell_need_a_match_others_join) {
   CHECK(said.find("No game is hosted") == 0);
   cl::listen_farewell(l, "", false);
   CHECK(l.match != nullptr);  // the game goes on until the window closes
+}
+
+// sv_open_port in the window: the router is asked to forward the port others join on while a match
+// is hosted and the setting is on, and the forward goes once it is off (after the grace a change of
+// map is let pass) and when the window closes. The router named answers nothing here.
+TEST(the_window_asks_the_router_for_its_hosted_match_s_port) {
+  ge::net::Transport probe;  // a port free on this machine
+  std::string error;
+  CHECK(ge::net::open_udp_transport(probe, ge::net::ipv4(0, 0, 0, 0, 0), &error));
+  const uint16_t port = probe.local.port;
+  ge::net::close_transport(probe);
+  cl::Listen l;
+  if (!start(l, {}, nullptr, nullptr, port)) return;
+  ge::server::RouterKeep k;
+  k.seed = 3;
+  l.opt.gateway = "127.0.0.1:9";
+  cl::listen_router(l, k, 0);
+  CHECK(!k.r.on);  // sv_open_port 0: nothing asked
+  l.opt.open_port = 1;
+  cl::listen_router(l, k, 10000);
+  CHECK_MSG(k.r.on && k.r.port == port, std::to_string(k.r.port));
+  l.opt.open_port = 0;
+  cl::listen_router(l, k, 20000);
+  CHECK(k.r.on);  // a moment's gap keeps it
+  cl::listen_router(l, k, 20000 + ge::server::kRouterKeepGraceUs + 10000);
+  CHECK(!k.r.on);
+  l.opt.open_port = 1;
+  cl::listen_router(l, k, 5000000);
+  CHECK(k.r.on);
+  ge::server::router_keep_end(k, 5010000);
+  CHECK(!k.r.on && k.own.kind == ge::net::TransportKind::none);
+}
+
+// sv_master in the window: a match others may join reports itself to the masters named, so a
+// server browser lists it; a match played alone reports to nobody.
+TEST(a_hosted_match_reports_itself_to_sv_master_and_one_alone_does_not) {
+  ge::net::Transport probe;
+  std::string error;
+  CHECK(ge::net::open_udp_transport(probe, ge::net::ipv4(0, 0, 0, 0, 0), &error));
+  const uint16_t port = probe.local.port;
+  ge::net::close_transport(probe);
+  cl::Listen alone;
+  if (!start(alone, {}, nullptr, nullptr, 0, "127.0.0.1:27950")) return;
+  CHECK(alone.match->beat.config.masters.empty());
+  cl::Listen hosted;
+  if (!start(hosted, {}, nullptr, nullptr, port, "127.0.0.1:27950")) return;
+  CHECK_MSG(hosted.match->beat.config.masters.size() == 1, error);
 }
 
 TEST(the_player_rocket_jumps_off_the_hall_floor) {
@@ -590,6 +640,21 @@ TEST(setup_s_name_and_colours_reach_the_server_as_they_change) {
   con.execute("topcolor 99");       // clamped to the 14 colours
   cl::send_user_info(l, con, info);
   CHECK(shooters_edge::server::info_value(l.server->clients[0].userinfo, "topcolor") == "13");
+}
+
+// A slow wall frame runs several server frames: the impulse goes in the first one alone, so a
+// toggle (the next weapon, a pack's alternate rockets) is not flipped once a frame.
+TEST(an_impulse_is_sent_once_however_many_frames_a_wall_frame_runs) {
+  cl::Listen l;
+  if (!start(l)) return;
+  for (int i = 0; i < 80; i++) cl::listen_frame(l, {});
+  sh::MoveCmd cmd;
+  cmd.impulse = 10;
+  l.impulse = 10;  // as the window sets it: kept for a wall frame that runs none
+  const int n = cl::listen_advance(l, cl::listen_tic(l) * 3.5, cmd);
+  CHECK_MSG(n == 3, std::to_string(n));
+  CHECK(l.cmds[0].impulse == 10 && l.cmds[1].impulse == 0 && l.cmds[2].impulse == 0);
+  CHECK(l.impulse == 0);
 }
 
 TEST(the_hud_reads_the_launcher_and_its_rockets) {

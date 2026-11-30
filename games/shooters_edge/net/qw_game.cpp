@@ -728,8 +728,7 @@ bool aid_vote_check(const Game& g, const gs::AidKind& kind, std::string_view val
 // The aid a vote's change is about (its name), or null.
 const gs::AidKind* vote_aid(std::string_view name) { return gs::aid_find(qw_aids(), name); }
 
-// A passed or put-back aid change made: the grant set on the user id its key names, while he is on
-// the server.
+// A passed or put-back aid change made: the grant set on the user id its key names while they play.
 void aid_vote_apply(Game& g, const gs::AidKind& kind, const gs::VoteChange& c) {
   if (!g.qw) return;
   const int userid = std::atoi(c.key.c_str() + std::string_view(kind.name).size() + 1);
@@ -1255,6 +1254,10 @@ void sync_seats(Game& g) {
     }
     if (i == 0) sync_host(g);
     if (!c.rules_active) continue;
+    if (!c.local && c.spectator) {  // no seat: a spectator never holds a countdown back
+      if (seat.used && !seat.bot) gs::lobby_leave(r.lobby, i, now), g.applied[at] = nullptr;
+      continue;
+    }
     if (!c.local && !seat.used) {
       gs::lobby_join(r.lobby, i, c.name, false, now);
       seat.warm = true;  // a client who joined over the network is on the map already
@@ -1393,6 +1396,7 @@ QwRefereeGame referee_game(Game& g) {
       g.qw.get(),  &g.rules,   room ? &room->lobby : nullptr, room ? &room->announcer : nullptr,
       &g.overtime, &g.settings};
   f.in_match = !room || room->lobby.phase == gs::LobbyPhase::match;
+  f.vote_open = g.vote.open;
   f.now = g.now_s;
   f.map_known = [](const void* c, std::string_view m) {
     gs::VoteCheck out;
@@ -1965,6 +1969,8 @@ gs::ServerGame make() {
   g.version = 1;
   g.serve = serve;
   g.net_frame = net_frame;
+  g.native_node = [](void* p) { return native_node(static_cast<Game*>(p)->qw.get()); };
+  g.listing = listing_protocol("qw");
   g.match_report = match_report;
   g.phase = phase;
   g.sheet = [](const void* game, int, gs::SettingsSheet& out) {

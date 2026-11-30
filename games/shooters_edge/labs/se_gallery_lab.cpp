@@ -194,7 +194,7 @@ void run(ge::lab::Lab& lab) {
       return;
     }
     gc::Gallery& gal = g.menu.gallery();
-    const auto press = [&](ui::MenuInput in) { g.menu.update(in, false, g.host, 0.016); };
+    const auto press = [&](const ui::MenuInput& in) { g.menu.update(in, false, g.host, 0.016); };
     // A draw first, so the page sets the grid the screen holds; then the loads settled.
     const auto snap = [&](const std::string& id, const std::string& title,
                           const std::string& caption, const std::string& look_for) {

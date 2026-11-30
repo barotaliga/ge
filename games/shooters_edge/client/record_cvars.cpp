@@ -11,21 +11,22 @@
 namespace shooters_edge::client {
 
 void bind_record_cvars(ge::console::Console& console, RecordSettings& s) {
-  console.cvars().bind({.name = "demo_pack",
-                        .fallback = "1",
-                        .help = "recordings packed as they are written (.mvdz, .qwdz and the voice "
-                                "forms, about 9 times smaller): 1 on, 0 plain",
-                        .kind = ge::console::CvarKind::integer,
-                        .min = 0,
-                        .max = 1},
-                       &s.pack);
+  console.cvars().bind(
+      {.name = "demo_pack",
+       .fallback = "1",
+       .help = "Whether recordings are packed as they are written, about 9 times smaller.",
+       .kind = ge::console::CvarKind::integer,
+       .min = 0,
+       .max = 1,
+       .values = "0: plain; 1: packed (the default)"},
+      &s.pack);
   console.cvars().bind({.name = "demo_pack_level",
                         .fallback = "19",
-                        .help = "the zstd level a packed recording is written at: 1 fastest .. 22 "
-                                "smallest (19: the chosen balance)",
+                        .help = "How hard a packed recording is squeezed as it is written.",
                         .kind = ge::console::CvarKind::integer,
                         .min = 1,
-                        .max = 22},
+                        .max = 22,
+                        .values = "1..22: 1 fastest up to 22 smallest (19 the default)"},
                        &s.level);
 }
 

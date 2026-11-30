@@ -1,14 +1,16 @@
 # THE ARCHIVES' CODECS (engine/vfs, the `vfs` skill): zstd (BSD-3-Clause, the licence we take of
 # its BSD-or-GPLv2 pair) to pack recordings and read `.zst` files, and the LZMA SDK (public domain)
 # to read `.xz` files and `.7z` archives, and bzip2 (its own BSD-style licence) to read `.bz2` files
-# and zip entries of method 12, which downloaded recordings of the classic games often are. Each is downloaded as its release archive pinned by
-# version and SHA-256 into GE_DEPS_DIR (default .cache/deps/, gitignored, cached by CI), unpacked
-# once, and its C sources compiled into the object library ge_vfs_codecs, whose objects ge_vfs
-# carries. So no public header of the engine names either library, a consumer of the package
-# needs neither, and the tree's warnings and sanitizers (ge_flags) never meet their code.
+# and zip entries of method 12, which downloaded recordings of the classic games often are, and
+# libarchive's RAR readers (BSD-2-Clause) to read `.rar` archives. Each is downloaded as its
+# release archive pinned by version and SHA-256 into GE_DEPS_DIR (default .cache/deps/,
+# gitignored, cached by CI), unpacked once, and its C sources compiled into an object library
+# (ge_vfs_codecs, ge_vfs_rar) whose objects ge_vfs carries. So no public header of the engine
+# names any of them, a consumer of the package needs none, and the tree's warnings and
+# sanitizers (ge_flags) never meet their code.
 #
-# Only engine/vfs/zstd.cpp includes zstd, only engine/vfs/lzma.cpp the LZMA SDK and only
-# engine/vfs/bzip2.cpp bzip2.
+# Only engine/vfs/zstd.cpp includes zstd, only engine/vfs/lzma.cpp the LZMA SDK, only
+# engine/vfs/bzip2.cpp bzip2 and only engine/vfs/rar.cpp libarchive.
 #
 # What is compiled, and why not more:
 # - zstd: lib/common, lib/compress and lib/decompress, single-threaded, without the x86 assembly
@@ -25,9 +27,10 @@
 #   BZ_NO_STDIO (no file calls, errors come back as codes); the compressor writes the tests' files.
 #
 # Moving a pin: change the version and the hash together, then rerun tests/vfs_unpack_test.cpp,
-# tests/vfs_zstd_test.cpp and the `se-demo-pack` lab.
+# tests/vfs_zstd_test.cpp, tests/vfs_rar_test.cpp and the `se-demo-pack` lab.
 #
-# Defines: the object library ge_vfs_codecs and GE_ZSTD_INCLUDE, GE_LZMA_INCLUDE, GE_BZIP2_INCLUDE.
+# Defines: the object libraries ge_vfs_codecs and ge_vfs_rar, and GE_ZSTD_INCLUDE, GE_LZMA_INCLUDE,
+# GE_BZIP2_INCLUDE, GE_LIBARCHIVE_INCLUDE.
 include_guard(GLOBAL)
 include(${CMAKE_CURRENT_LIST_DIR}/FetchFile.cmake)
 enable_language(C)
@@ -108,38 +111,118 @@ else()
   target_compile_options(ge_vfs_codecs PRIVATE -w)
 endif()
 
-# unRAR (its own licence: any program may extract RAR archives with it; only rebuilding the
-# compressor is forbidden), fetched at build time and never committed; engine/vfs/rar.cpp alone
-# includes it.
-set(GE_UNRAR_VERSION "7.3.2")
-set(GE_UNRAR_SHA256 "f61a1160d6e2ebbda2ad353c8e82f62ab4312f97fde23c6c2c982d25e0014f99")
+# libarchive's two RAR readers (BSD-2-Clause; the PPMd model it carries is public domain and its
+# BLAKE2 code CC0), for `.rar` archives of both generations. Only engine/vfs/rar.cpp includes it.
+# What is compiled: the read core (the archive object, reading from memory, entries, strings,
+# times), the RAR 4 and RAR 5 format readers and what they call (PPMd var. H, BLAKE2sp); no other
+# format, no filter but "none", no writer, no disk access, no zlib (its own CRC-32). Its
+# configuration header is written here per platform, as its own build would probe it.
+set(GE_LIBARCHIVE_VERSION "3.8.1")
+set(GE_LIBARCHIVE_SHA256 "19f917d42d530f98815ac824d90c7eaf648e9d9a50e4f309c812457ffa5496b5")
 
-set(_ge_unrar_archive "${GE_DEPS_DIR}/unrarsrc-${GE_UNRAR_VERSION}.tar.gz")
-ge_fetch_file("unRAR ${GE_UNRAR_VERSION}"
-  "https://www.rarlab.com/rar/unrarsrc-${GE_UNRAR_VERSION}.tar.gz"
-  ${GE_UNRAR_SHA256} "${_ge_unrar_archive}")
-ge_archive_unpack("${_ge_unrar_archive}" "${GE_DEPS_DIR}/unrar-${GE_UNRAR_VERSION}"
-  ${GE_UNRAR_SHA256})
-set(_ge_unrar_dir "${GE_DEPS_DIR}/unrar-${GE_UNRAR_VERSION}/unrar")
-set(GE_UNRAR_INCLUDE "${_ge_unrar_dir}")
-set(_ge_unrar_sources)
-foreach(f rar strlist strfn pathfn smallfn global file filefn filcreat archive arcread unicode
-    system crypt crc rawread encname resource match timefn rdwrfn consio options errhnd rarvm
-    secpassword rijndael getbits sha1 sha256 blake2s hash extinfo extract volume list find unpack
-    headers threadpool rs16 cmddata ui largepage filestr scantree dll qopen)
-  list(APPEND _ge_unrar_sources "${_ge_unrar_dir}/${f}.cpp")
+set(_ge_la "${GE_DEPS_DIR}/libarchive-${GE_LIBARCHIVE_VERSION}")
+set(_ge_la_archive "${_ge_la}.tar.xz")
+ge_fetch_file("libarchive ${GE_LIBARCHIVE_VERSION}"
+  "https://github.com/libarchive/libarchive/releases/download/v${GE_LIBARCHIVE_VERSION}/libarchive-${GE_LIBARCHIVE_VERSION}.tar.xz"
+  ${GE_LIBARCHIVE_SHA256} "${_ge_la_archive}")
+set(_ge_la_stamp "${_ge_la}/.unpacked-${GE_LIBARCHIVE_SHA256}")
+if(NOT EXISTS "${_ge_la_stamp}")
+  file(ARCHIVE_EXTRACT INPUT "${_ge_la_archive}" DESTINATION "${GE_DEPS_DIR}")
+  file(TOUCH "${_ge_la_stamp}")
+endif()
+set(GE_LIBARCHIVE_INCLUDE "${_ge_la}/libarchive")
+
+set(_ge_la_cfg [=[
+#pragma once
+#define HAVE_STDINT_H 1
+#define HAVE_INTTYPES_H 1
+#define HAVE_STDLIB_H 1
+#define HAVE_STRING_H 1
+#define HAVE_ERRNO_H 1
+#define HAVE_LIMITS_H 1
+#define HAVE_WCHAR_H 1
+#define HAVE_FCNTL_H 1
+#define HAVE_SYS_TYPES_H 1
+#define HAVE_SYS_STAT_H 1
+#define HAVE_TIME_H 1
+#define HAVE_LOCALE_H 1
+#define HAVE_STDARG_H 1
+#define HAVE_DECL_SIZE_MAX 1
+#define HAVE_DECL_INT32_MAX 1
+#define HAVE_DECL_INT32_MIN 1
+#define HAVE_DECL_UINT32_MAX 1
+#define HAVE_DECL_INT64_MAX 1
+#define HAVE_DECL_INT64_MIN 1
+#define HAVE_DECL_UINT64_MAX 1
+#define HAVE_DECL_UINTMAX_MAX 1
+#define HAVE_DECL_INTMAX_MAX 1
+#define HAVE_DECL_INTMAX_MIN 1
+#define HAVE_WCSCPY 1
+#define HAVE_WCSLEN 1
+#define HAVE_WMEMCMP 1
+#define HAVE_WMEMCPY 1
+#define HAVE_WMEMMOVE 1
+#define HAVE_MBRTOWC 1
+#define HAVE_WCRTOMB 1
+#define HAVE_INTMAX_T 1
+#define HAVE_UINTMAX_T 1
+#define HAVE_UNSIGNED_LONG_LONG 1
+#define HAVE_LONG_LONG_INT 1
+]=])
+if(WIN32)
+  string(APPEND _ge_la_cfg [=[
+#define HAVE_IO_H 1
+#define HAVE_DIRECT_H 1
+#define HAVE_PROCESS_H 1
+#define HAVE_WINDOWS_H 1
+#define HAVE_BCRYPT_H 1
+#define HAVE__CTIME64_S 1
+#define HAVE__FSEEKI64 1
+#define HAVE__GET_TIMEZONE 1
+#define HAVE__MKGMTIME 1
+#define HAVE__MKGMTIME64 1
+#define HAVE__LOCALTIME64_S 1
+#define HAVE__GMTIME64_S 1
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0A00
+#endif
+#define gid_t short
+#define uid_t short
+#define id_t short
+#ifdef _MSC_VER
+#define mode_t unsigned short
+#define pid_t int
+#define ssize_t __int64
+#endif
+]=])
+else()
+  string(APPEND _ge_la_cfg [=[
+#define HAVE_UNISTD_H 1
+#define HAVE_WCTYPE_H 1
+#define HAVE_TIMEGM 1
+#define HAVE_GMTIME_R 1
+#define HAVE_LOCALTIME_R 1
+]=])
+endif()
+file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/ge_libarchive/config.h" CONTENT "${_ge_la_cfg}")
+
+set(_ge_la_sources)
+foreach(f read read_open_memory read_set_options read_support_format_rar read_support_format_rar5
+    read_support_filter_none entry entry_sparse entry_xattr acl string string_sprintf util
+    check_magic virtual options time ppmd7 blake2s_ref blake2sp_ref)
+  list(APPEND _ge_la_sources "${_ge_la}/libarchive/archive_${f}.c")
 endforeach()
 if(WIN32)
-  list(APPEND _ge_unrar_sources "${_ge_unrar_dir}/isnt.cpp" "${_ge_unrar_dir}/motw.cpp")
+  list(APPEND _ge_la_sources "${_ge_la}/libarchive/archive_windows.c")
 endif()
-add_library(ge_vfs_unrar OBJECT ${_ge_unrar_sources})
-set_target_properties(ge_vfs_unrar PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_STANDARD 20)
-target_include_directories(ge_vfs_unrar PRIVATE "${_ge_unrar_dir}")
-target_compile_definitions(ge_vfs_unrar PRIVATE RARDLL UNRAR SILENT)
+add_library(ge_vfs_rar OBJECT ${_ge_la_sources})
+set_target_properties(ge_vfs_rar PROPERTIES POSITION_INDEPENDENT_CODE ON C_STANDARD 99)
+target_include_directories(ge_vfs_rar PRIVATE "${CMAKE_BINARY_DIR}/ge_libarchive"
+  "${GE_LIBARCHIVE_INCLUDE}")
+target_compile_definitions(ge_vfs_rar PRIVATE HAVE_CONFIG_H=1 LIBARCHIVE_STATIC=1)
 if(MSVC)
-  target_compile_options(ge_vfs_unrar PRIVATE /w)
-  target_compile_definitions(ge_vfs_unrar PRIVATE _CRT_SECURE_NO_WARNINGS)
+  target_compile_options(ge_vfs_rar PRIVATE /w)
+  target_compile_definitions(ge_vfs_rar PRIVATE _CRT_SECURE_NO_WARNINGS)
 else()
-  target_compile_options(ge_vfs_unrar PRIVATE -w)
-  target_compile_definitions(ge_vfs_unrar PRIVATE _FILE_OFFSET_BITS=64 _LARGEFILE_SOURCE)
+  target_compile_options(ge_vfs_rar PRIVATE -w)
 endif()

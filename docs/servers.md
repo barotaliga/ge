@@ -50,7 +50,11 @@ clients have no lobby screen, so there `warm_on_join` stays on and they join the
 M53a part four: Shooter's Edge's listen server is the same `Server` on the same game, opened in
 the window's process (`ServerConfig::host` carries what the window prepared: its program, the map
 it read, its lines, its player), the player a local seat whose moves the window puts in and whose
-prints and effects the endpoint hands back; `sv_port` lets others join it. Running one:
+prints and effects the endpoint hands back; `sv_port` lets others join it, and `sv_master` (the
+dedicated server's name) has a match others may join report itself to those masters, so a server
+browser's `sb_hubmasters` lists it (a match played alone reports to nobody); `sv_rendezvous` with
+`sv_visibility listed` registers and lists it at a rendezvous, the same way, where JOIN A GAME's
+`sb_rendezvous` finds it even behind a home router. Running one:
 
 ```
 make build
@@ -211,7 +215,7 @@ so an agent or an owner can answer "why is this server set like this" without re
 | `sv_password`, `sv_spectatorpassword` | a password to play, to watch; the advert says locked | server |
 | `sv_tvport`, `sv_tvdelay`, `sv_tvmaxviewers` | the server's own TV (§ Spectators on the server): its port (0: none), how far behind the match it shows it (10 s), its viewers at most (32); never voted on | server, latched |
 | `sv_visibility` | `lan`, `invite` or `listed` (M17r) | server |
-| `sv_rendezvous` | the rendezvous to register and list with | server, latched |
+| `sv_rendezvous` | the rendezvous to register and list with (host:port, 3478 when none is given): with `sv_visibility` invite or listed, the core's node registers there, and a game on its own protocol registers the node it runs for its own clients (`ServerGame::native_node`, Shooter's Edge's native link), listed with its slots and seats | server, latched |
 | `sv_master` | the masters a community's hub reads (`docs/hub.md`), space-separated, port 27900 when none is given; the server beats to each and answers status asks on its own port, a game on its own protocol too; a game's server browser lists them from there (Shooter's Edge's `sb_hubmasters`) | server, latched |
 | `sv_map`, `sv_maprotation` | the first map and the rotation | server info |
 | `sv_bots` | seats the game's bots fill at the start | server, latched |
@@ -502,6 +506,16 @@ grammar (`0: no limit; 1..N: that many frags`), `line` the words that change it 
   match mod's listing (`cmd status1`, `cmd status2`, taken out of the console for a few seconds
   while it comes) with its own words (`dmm1`..`dmm5`, `fragsup`, `votemap`); a Quake II server's
   `info` and a match mod's `settings` listing, never a word the game would broadcast as chat.
+- **The owner's rows** (`admin`). A server without a match mod has no word a player may say to
+  change a rule, so its settings (the map, deathmatch, teamplay, the limits, the name, the
+  movement switches; Quake II's slots and deathmatch flags stay fixed) are its owner's, each with
+  the line its own console takes (`timelimit 20`, `map dm4`). A player who holds the remote
+  console's password (`rcon_password` set) may turn them: the page sends the line over the
+  remote console (`rcon timelimit 20`) at once, as a direct row, and reads the new value back
+  from the server info, which a QuakeWorld server sends again whenever one of its settings there
+  changes (a Quake II server is asked `info` again). Without the password they are dimmed. To a
+  QuakeWorld server `rcon` sends a time-stamped hash of the password (`cl_crypt_rcon`, on by
+  default), which a stock server may require; Quake II's servers get the password itself.
 - **The window's side** (`games/shooters_edge/net/qw_remote_sheet.hpp`): `serversheet
   open|refresh|changed|close` is what the page says; the window asks once when it opens, every
   half second while it is open, at once after a change, and lets the sheet go when the player
@@ -568,7 +582,12 @@ of time waits 30 s. A coach is in his team's team chat both ways (his lines read
 `engine/server/chat.hpp`) and his chase camera follows only his team's players; nothing else: no
 captain's word. He stops with `coach` again, by leaving or by taking a seat; he stays through the
 match and the map's change. The referee names one with no vote (`coach <team> <player>`) and takes
-one off (`uncoach <team>`); `coaches` lists them. Quake II's server plays it.
+one off (`uncoach <team>`); `coaches` lists them. Quake II's server plays it, and so does our
+QuakeWorld server under its own program (`games/shooters_edge/net/qw_coach.hpp`): its two sides are
+the first two team names the seated players carry, a coach's tracking of the other side moves on to
+his own, and a `vote` waits while an election is open. A spectator takes no lobby seat there, so he
+never holds a countdown back. The `se-matchmod` lab plays it with the vote, the ready and a
+timeout under `sv_modern 1`.
 
 ## The referee
 
@@ -812,6 +831,13 @@ players reach it at 203.0.113.7:27500.", or, when no router answered, the reason
 (open the port in the router's settings by hand, or set `sv_gateway`). The HTTPS file port
 (`sv_http_port`) is TCP, which these protocols' UDP forward does not cover: forward it by hand.
 `tests/server_router_test.cpp` runs it against the simulated router (`engine/net/sim_router.hpp`).
+
+A window that hosts (a listen server) asks by the same two names. Its match comes and goes (a new
+map, a new game, back to the menu, another `sv_port`), so the window keeps the forward with
+`RouterKeep` (router.hpp): told each frame which port it wants forwarded, it asks for that one, takes
+a forward no longer wanted down first, and lets a gap of under two seconds (a change of map that
+opens the socket again) pass. Turning `sv_open_port` on or off, or changing `sv_gateway`, takes
+effect at once while a match is hosted. The dedicated server keeps its forward the same way.
 
 ## Open for extension
 

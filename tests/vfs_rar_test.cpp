@@ -1,10 +1,10 @@
 // The RAR archive (engine/vfs/rar.hpp): archives written by the stored RAR 5 fixture writer read
-// back through the unRAR library (names, sizes, a directory, the bytes), the one file peeled out
+// back through the reader (names, sizes, a directory, the bytes), the one file peeled out
 // by `unpack_one` beside a readme, and damage refused (a flipped byte under the checksum, a cut
 // archive, a file past the limit).
 //
 // ge:summary Tests the RAR reader: entries, bytes, unpack_one's pick, damage and the limit refused
-// ge:keywords test vfs rar rar5 unrar refuse crc
+// ge:keywords test vfs rar rar5 refuse crc
 // ge:skill vfs testing
 #include <string>
 #include <string_view>

@@ -139,6 +139,7 @@ bool enter(OnMap& m, const sv::RulesRunner& r, const sv::MapSpec& map, const Uni
     f.features.set(sb::Feature::locked, false);
     f.features.set(sb::Feature::pressface, true);  // a button set in a wall, from its face
     f.features.set(sb::Feature::shotplace, true);  // a shot button, from where it is seen
+    f.range_fall = true;                           // weapons judged for monsters at range
     hunt_init(f, s);
     b.way.been = been;
     b.way.complete = opt.complete;
@@ -354,6 +355,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
         const int left =
             opt.beside && opt.share_heals && k > 0 ? sb::party_leave_items(b.f, s, me, people) : 0;
         way_plan(b.way, b.f, *m.nav, s, me, t);
+        if (b.way.boxed) way_break_out(b.way, *m.nav, s, me, t);
         if (left > 0 && b.way.stats.plans != plans) um.helper_left_items++;
         if (opt.beside && k > 0 && sb::party_stay(b.f, *m.nav, s, me, people) &&
             b.way.stats.plans != plans)

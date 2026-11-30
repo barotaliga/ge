@@ -95,6 +95,10 @@ bool spawn_server(const SpawnAsk& ask, Hosted& out, std::string& error);
 
 // `line` sent to the console of the server this machine started on `port` (its record in
 // `state`), run within a quarter of a second. False with `error` when no such server runs.
+// The console file of the program started on `port` (`<state>/console-<port>.txt`): its
+// `--commands` (a dedicated server) or `-commands` (a game's window) reads it.
+std::string hosted_commands_path(const std::string& state, int port);
+
 bool hosted_command(const std::string& state, int port, const std::string& line,
                     std::string& error);
 

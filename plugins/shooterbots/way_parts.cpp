@@ -21,6 +21,7 @@
 #include "shooter/usercmd.hpp"
 #include "shooterbots/buttons.hpp"
 #include "shooterbots/entities.hpp"
+#include "shooterbots/nav_breakout.hpp"
 
 namespace sb = ge::shooterbots;
 
@@ -385,6 +386,45 @@ void say_way(WayThrough& w, const Fighter& f, const sb::NavGraph& g,
   w.log->push_back(line);
 }
 
+int32_t way_shot_spot(WayThrough& w, const NavGraph& g, const ge::shooterbots::BotView& s, int e,
+                      const std::function<bool(int32_t)>& reach, double t) {
+  const auto k = static_cast<size_t>(e);
+  if (e < 0 || k >= w.prey_spot.size() || k >= s.sv.edicts.size()) return -1;
+  if (t - w.prey_spot_at[k] < kWayShotSpotAgain_s) {
+    const int32_t n = w.prey_spot[k];
+    return n >= 0 && reach(n) ? n : -1;
+  }
+  w.prey_spot_at[k] = t;
+  w.prey_spot[k] = -1;
+  const sh::Edict& d = s.sv.edicts[k];
+  // One that flies (jail1's flyers, Quake's scrags) is fought where it comes, not chased from
+  // spot to spot over the map: he followed one off the cell block's edge for a minute. Flying is
+  // its flag, or (Quake II's view has none) no floor within 48 units under its feet.
+  if ((d.flags & (sh::kFlagFly | sh::kFlagSwim)) != 0) return -1;
+  const sh::Vec3f feet = d.origin + sh::Vec3f{0, 0, d.mins.z};
+  if (sh::trace_move(s.sv, d.origin, {}, {}, feet - sh::Vec3f{0, 0, 48}, sh::kTraceNoMonsters, e)
+          .fraction >= 1)
+    return -1;
+  const sh::Vec3f at = d.origin + (d.mins + d.maxs) * 0.5f;  // its middle
+  std::vector<std::pair<float, int32_t>> near;
+  for (size_t n = 0; n < g.nodes.size(); n++) {
+    const sh::Vec3f o = g.nodes[n].origin;
+    const float dx = o.x - at.x, dy = o.y - at.y, dz = o.z - at.z;
+    const float dd = dx * dx + dy * dy + dz * dz;
+    if (dd < kWayShotSpot * kWayShotSpot && reach(static_cast<int32_t>(n)))
+      near.push_back({dd, static_cast<int32_t>(n)});
+  }
+  std::sort(near.begin(), near.end());
+  for (size_t i = 0; i < near.size() && i < static_cast<size_t>(kWayShotSpotTries); i++) {
+    const sh::Vec3f eye = g.nodes[static_cast<size_t>(near[i].second)].origin + sh::Vec3f{0, 0, 22};
+    if (sh::trace_move(s.sv, eye, {}, {}, at, sh::kTraceNoMonsters, -1).fraction >= 1) {
+      w.prey_spot[k] = near[i].second;
+      break;
+    }
+  }
+  return w.prey_spot[k];
+}
+
 void way_button_nodes(WayThrough& w, const Fighter& f, double t) {
   if (w.complete) return;
   for (WayStep& st : w.steps) {
@@ -413,3 +453,46 @@ void way_button_nodes(WayThrough& w, const Fighter& f, double t) {
 }
 
 }  // namespace ge::shooterbots::way_parts
+
+namespace ge::shooterbots {
+
+int64_t way_break_out(WayThrough& w, MapNav& nav, const ge::shooterbots::BotView& s, int me,
+                      double t) {
+  w.boxed = false;
+  NavGraph& g = nav.graph;
+  std::vector<uint8_t> reached(g.nodes.size(), 0);
+  int32_t any = 0;
+  for (size_t n = 0; n < g.nodes.size(); n++) {
+    reached[n] = w.search.reached(static_cast<int32_t>(n)) ? 1 : 0;
+    any += reached[n];
+  }
+  if (any == 0) return 0;  // off the graph (in the air, in a liquid): nothing to leave from
+  // Each stretch of the flight clear in the live world, its doors and plats where they stand.
+  const auto clear = [&](sh::Vec3f a, sh::Vec3f b) {
+    const sh::HullTrace tr =
+        sh::trace_move(s.sv, a, {-16, -16, -24}, {16, 16, 32}, b, sh::kTraceNoMonsters, me);
+    return !tr.startsolid && (tr.fraction >= 1 || tr.ent <= 0);
+  };
+  const NavBreakout b = nav_break_out(nav.world, nav.move, g, reached, nav.trap, clear);
+  if (w.log) {
+    char line[320];
+    std::snprintf(line, sizeof line,
+                  "  boxed in at %.1f s: %d floor nodes reached, %d not; the nearest not reached "
+                  "%.0f across (%.0f %.0f %.0f to %.0f %.0f %.0f); %d landings tried in %d proofs, "
+                  "%zu ways out",
+                  t, b.reached, b.unreached, static_cast<double>(b.nearest),
+                  static_cast<double>(b.nearest_from.x), static_cast<double>(b.nearest_from.y),
+                  static_cast<double>(b.nearest_from.z), static_cast<double>(b.nearest_to.x),
+                  static_cast<double>(b.nearest_to.y), static_cast<double>(b.nearest_to.z), b.tried,
+                  b.proofs, b.links.size());
+    w.log->push_back(line);
+  }
+  if (b.links.empty()) return 0;
+  nav_append_links(g, b.links);
+  w.rev_first.clear();  // the incoming links built again (`reach_back`)
+  w.plan_at = -1;
+  w.broke_out += static_cast<int64_t>(b.links.size());
+  return static_cast<int64_t>(b.links.size());
+}
+
+}  // namespace ge::shooterbots

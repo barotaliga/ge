@@ -33,6 +33,7 @@
 #endif
 
 #include "console/clock_macros.hpp"
+#include "console/commands_file.hpp"
 #include "core/num.hpp"
 #include "net/address.hpp"
 #include "net/net_commands.hpp"
@@ -236,35 +237,6 @@ int64_t wall_unix_us() {
                                   .count());
 }
 
-// THE COMMANDS FILE (`--commands`): the lines added since the last look, whole lines only; a file
-// cut shorter is read again from its start. The lines there when the server starts are old ones.
-struct CommandsFile {
-  std::string path;
-  std::streamoff seen = 0;
-};
-
-std::streamoff file_size(const std::string& path) {
-  std::error_code ec;
-  const auto n = std::filesystem::file_size(path, ec);
-  return ec ? 0 : static_cast<std::streamoff>(n);
-}
-
-std::string commands_added(CommandsFile& f) {
-  const std::streamoff size = file_size(f.path);
-  if (size < f.seen) f.seen = 0;
-  if (size == f.seen) return {};
-  std::ifstream in(f.path, std::ios::binary);
-  in.seekg(f.seen);
-  std::string text(static_cast<size_t>(size - f.seen), '\0');
-  in.read(text.data(), static_cast<std::streamsize>(text.size()));
-  text.resize(static_cast<size_t>(in.gcount()));
-  const size_t end = text.rfind('\n');
-  if (end == std::string::npos) return {};
-  text.resize(end + 1);
-  f.seen += static_cast<std::streamoff>(text.size());
-  return text;
-}
-
 // THE TERMINAL: lines typed on the server's own terminal, read on a thread of their own and run as
 // the operator's console lines with the commands file's. One reader for the process, started by
 // the first networked server whose input is a terminal it has in the foreground (a server started
@@ -408,22 +380,10 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     }
   }
   ServerAccounts accounts;
-  gn::Transport router_sock;  // sv_open_port: the router's answers come to a socket of their own
-  ServerRouter router;
+  RouterKeep router;       // sv_open_port: the forward on the home router, a socket of its own
   int64_t router_now = 0;  // the server's clock at its last frame
   const auto close_all = [&] {
-    if (router.on) {  // the forward taken down, a second at most
-      auto t = std::chrono::steady_clock::now();
-      int64_t us = router_now;
-      router_close(router, us);
-      for (int i = 0; i < 100 && !router_done(router); i++) {
-        t += std::chrono::milliseconds(10);
-        std::this_thread::sleep_until(t);
-        us += 10000;
-        router_frame(router, us);
-      }
-      gn::close_transport(router_sock);
-    }
+    router_keep_end(router, router_now);  // the forward taken down, a second at most
     server_accounts_close(accounts);
     if (have_lan) gn::close_transport(lan);
     if (!c.offline) gn::close_transport(sock);
@@ -464,20 +424,6 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
       return 1;
     }
   }
-  if (!c.offline && c.open_port != 0) {  // sv_open_port: the home router asked to forward it
-    gn::Address any, gw;
-    std::string why;
-    if (gn::parse_address("0.0.0.0:0", any) && gn::open_udp_transport(router_sock, any, &why)) {
-      router_gateway(c.gateway, gw);
-      router_open(router, router_sock, gw, static_cast<uint16_t>(c.port), gn::os_entropy(), 0);
-    } else {
-      std::fprintf(stderr,
-                   "%s: sv_open_port: no socket for the router's answers (%s); open UDP %d in "
-                   "the router's settings by hand\n",
-                   game.binary, why.c_str(), c.port);
-    }
-  }
-
   // A console line the server does not know goes to the game (its rules' own `map`, a mod's
   // words), while there is one; the words it declares are registered (add_game_words).
   if (game.console != nullptr) {
@@ -650,8 +596,8 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   std::vector<std::string> asked;
   con.add_command(
       "mod",
-      "mod NAME[,NAME]: switch the mods, lowest first (mod - for the base game alone); the match "
-      "restarts under their settings",
+      "mod NAME[,NAME]: Switches the mods, the lowest first; mod - plays the base game alone. The "
+      "match restarts under their settings.",
       [&](console::Console& cn, const console::Args& a) {
         if (a.size() < 2) {
           cn.print(cfg.mods.empty() ? "mods: none, the base game alone"
@@ -675,8 +621,8 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   HandRecording hand;
   con.add_command(
       "serverrecord",
-      "serverrecord NAME: record the match from now, every player's part, to NAME.ged in the "
-      "recordings folder (sv_demo_dir, demos/ in the game's folder); serverstop ends it",
+      "serverrecord NAME: Records the match from now, every player's part, to a file in the "
+      "recordings folder. serverstop ends it.",
       [&](console::Console& cn, const console::Args& a) {
         std::string said;
         const DemoFolder folder = demo_folder(s.config);
@@ -698,7 +644,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
         }
         cn.print(said);
       });
-  con.add_command("serverstop", "serverstop: end the recording serverrecord began",
+  con.add_command("serverstop", "serverstop: Ends the recording serverrecord began.",
                   [&](console::Console& cn, const console::Args&) {
                     std::string said;
                     hand_record_stop(hand, s, said);
@@ -817,7 +763,8 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     close_all();
     return wrote ? 0 : 1;
   }
-  CommandsFile commands{c.commands, c.commands.empty() ? 0 : file_size(c.commands)};
+  // The commands file (`--commands`, console/commands_file.hpp): its present lines are old.
+  console::CommandsFile commands = console::commands_file_open(c.commands);
   TerminalLines* terminal = c.offline || !terminal_ours() ? nullptr : &terminal_lines();
   // The editor over a raw terminal, its history read from the base game folder.
   const std::string history_file =
@@ -942,10 +889,11 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     }
     server_frame(s);
     print_lines();
-    router_now = s.now_us;
-    router_frame(router, router_now);
-    for (const std::string& line : router.said) con.print(line);
-    router.said.clear();
+    router_now = s.now_us;  // sv_open_port: the home router asked to forward the game port
+    router_keep(router, c.offline || c.open_port == 0 ? 0 : static_cast<uint16_t>(c.port),
+                c.gateway, router_now);
+    for (const std::string& line : router.r.said) con.print(line);
+    router.r.said.clear();
     // A recoverable error the game raised: its players dropped, or the process ended with it.
     if (game.drop_error != nullptr && s.state != nullptr) {
       const std::string e = game.drop_error(s.state);
@@ -991,7 +939,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
       }
     }
     if ((!commands.path.empty() || (terminal != nullptr && !edit_on)) && n % poll_frames == 0) {
-      std::string lines = commands.path.empty() ? std::string() : commands_added(commands);
+      std::string lines = console::commands_added(commands);
       if (terminal != nullptr && !edit_on) lines += terminal_typed(*terminal);
       if (!lines.empty()) {
         con.execute(lines);

@@ -125,8 +125,8 @@ int int_flag(const Ctx& ctx, const char* name, int fallback) {
   return v.empty() ? fallback : std::atoi(v.c_str());
 }
 
-// The router's line in a dedicated server's log (`--open-port`): what came of asking it to forward
-// the port, waited for up to `wait_ms` ("" when it has said nothing yet).
+// The router's line in a server's log, a dedicated server's or a window's (`--open-port`): what
+// came of asking it to forward the port, waited for up to `wait_ms` ("" when it has said nothing).
 std::string router_line(const std::string& log, int wait_ms) {
   const auto start = std::chrono::steady_clock::now();
   for (;;) {
@@ -152,8 +152,9 @@ int started(Ctx& ctx, const Hosted& h) {
           "fix what its log says, then " + std::string(ctx.spec.cli) + " host --dedicated");
   }
   // Asked to open the port: the router's answer (PCP and NAT-PMP answer in a moment; UPnP's
-  // search and a silent router take longer, and the log says it later).
-  const bool asked = dedicated && (ctx.has("open-port") || ctx.has("gateway"));
+  // search and a silent router take longer, and the log says it later). A window asks once its
+  // match is up, so its line may come after the wait.
+  const bool asked = ctx.has("open-port") || ctx.has("gateway");
   const std::string router = asked && serving ? router_line(h.log, 8000) : "";
   const bool forwarded = router.rfind("The router forwards ", 0) == 0;
   std::string where = "friends join this machine's address on port " + port +
@@ -161,7 +162,7 @@ int started(Ctx& ctx, const Hosted& h) {
   if (asked)
     where = !router.empty() ? router
                             : "the router has not answered yet; " + std::string(ctx.spec.cli) +
-                                  " logs dedicated-" + port + " says what came of it";
+                                  " logs " + h.kind + "-" + port + " says what came of it";
   return answer(
       ctx,
       json_obj({{"kind", json_str(h.kind)},
@@ -244,9 +245,6 @@ int cmd_host(Ctx& ctx) {
         ctx, 2, "--port=" + ctx.flag("port") + " is no port (1..65535)",
         std::string(ctx.spec.cli) + " host --port=" + std::to_string(ctx.spec.default_port));
   const bool dedicated = ctx.has("dedicated");
-  if (ask.open_port && !dedicated)
-    return refuse(ctx, 2, "--open-port asks the router for a dedicated server only",
-                  std::string(ctx.spec.cli) + " host --dedicated --open-port");
   const char* program = dedicated ? ctx.spec.server : ctx.spec.window;
   if (program[0] == '\0' || (!dedicated && ctx.spec.listen_words == nullptr))
     return refuse(ctx, 1,
@@ -261,6 +259,7 @@ int cmd_host(Ctx& ctx) {
                   std::string(ctx.spec.cli) + " host stop " + std::to_string(ask.port) +
                       ", or another --port");
   if (dedicated) return host_dedicated(ctx, ask);
+  ask.commands = fs::absolute(server::hosted_commands_path(ctx.places.state, ask.port)).string();
   std::vector<std::string> argv = {program_path(bin_dir(ctx), program)};
   ctx.spec.listen_words(ctx, ask, argv);
   const std::string log =
@@ -286,6 +285,8 @@ int cmd_host(Ctx& ctx) {
                   "build it, or pass --bin=<the folder holding " + std::string(program) + ">");
   std::error_code ec;
   fs::create_directories(ctx.places.logs, ec);
+  fs::create_directories(ctx.places.state, ec);
+  std::ofstream(ask.commands, std::ios::trunc).close();  // `host send`'s lines start empty
   long pid = 0;
   std::string error;
   if (!spawn_detached(argv, "", log, pid, error)) return refuse(ctx, 1, error, "read " + log);
@@ -348,16 +349,22 @@ int cmd_host_send(Ctx& ctx) {
   std::string line;
   for (size_t i = 1; i < ctx.words.size(); i++) line.append(i > 1 ? " " : "").append(ctx.words[i]);
   Hosted h;
-  if (!read_record(record_path(ctx, port), h) || h.kind != "dedicated")
-    return refuse(ctx, 1, "this CLI started no dedicated server on port " + ctx.words[0],
+  if (!read_record(record_path(ctx, port), h))
+    return refuse(ctx, 1, "this CLI started no server on port " + ctx.words[0],
                   std::string(ctx.spec.cli) + " host list");
   std::string error;
   if (!server::hosted_command(ctx.places.state, port, line, error))
     return refuse(ctx, 1, error, std::string(ctx.spec.cli) + " host list");
-  return answer(ctx, json_obj({{"port", json_num(port)}, {"line", json_str(line)}}),
-                "sent to the server on port " + ctx.words[0] + ": " + line,
-                "it runs within a quarter of a second; its answer is in its log",
-                std::string(ctx.spec.cli) + " logs dedicated-" + ctx.words[0]);
+  // A window hosting runs it on its own console as typed there (a setting changed live); either
+  // program prints its answer to its log.
+  const bool window = h.kind == "listen";
+  return answer(
+      ctx,
+      json_obj({{"port", json_num(port)}, {"kind", json_str(h.kind)}, {"line", json_str(line)}}),
+      std::string("sent to the ") + (window ? "window hosting" : "server") + " on port " +
+          ctx.words[0] + ": " + line,
+      "it runs within a quarter of a second; its answer is in its log",
+      std::string(ctx.spec.cli) + " logs " + (window ? "listen-" : "dedicated-") + ctx.words[0]);
 }
 
 int cmd_join(Ctx& ctx) {

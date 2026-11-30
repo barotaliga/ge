@@ -152,7 +152,17 @@ struct RemoteLogin {
   ge::account::ClientQueue queue;
   gn::Transport queue_own;
   bool queue_opened = false;
+  // A SECURE JOIN (net/native.hpp): a sealed server's offer answered with a connect token the
+  // same file's ticket buys from its master, on a socket of its own (`join_own`, or `link`).
+  ge::account::ClientLogin join;
+  gn::Transport join_own;
+  bool join_asked = false, join_opened = false;
 };
+
+// A sealed server's native offer, each frame (qw_remote_join.cpp): the account file's ticket
+// traded for a connect token, or the classic way without one.
+struct Remote;
+void remote_token_step(Remote& r);
 
 // RCON WHILE NOT JOINED (`rcon_address`): a socket of its own to that server, and its answers
 // said on the console until it has been quiet for `kRconQuietS`. `link`, when given, is the socket

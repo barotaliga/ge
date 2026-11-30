@@ -40,6 +40,9 @@ struct TrialOptions {
   bool antilag = false;
   bool capture = false;  // keep a pcap of the server's datagrams
   int maxrate = 0;
+  // The native protocol (sv_protocol hybrid on the server, cl_native on every client): the game's
+  // stream through the engine's node (net/tunnel.hpp) instead of bare on the socket.
+  bool native = false;
   // The server also offers a player model folder, the map's coloured light and its place names,
   // read on demand (`trial_figure_files`); the first client wears the folder (`model cyborg`,
   // `skin oni911`) and every client asks for the map's extras, so each must fetch all four.
@@ -72,8 +75,11 @@ struct TrialReport {
   ServerCounts server;
   int64_t moves = 0, moves_unchecked = 0, moves_bad_checksum = 0, lag_rewinds = 0;
   int64_t net_sent = 0, net_lost = 0;
-  std::vector<double> server_kbps;  // a second a point: the server's bytes out, kbit/s
-  std::vector<std::string> log;     // the server's connects, rejects and drops
+  bool native = false;
+  int64_t native_joined = 0;          // clients carried through the server's node
+  int64_t wire_out = 0, wire_in = 0;  // the server socket's bytes, framing and all
+  std::vector<double> server_kbps;    // a second a point: the server socket's bytes out, kbit/s
+  std::vector<std::string> log;       // the server's connects, rejects and drops
   uint64_t digest = 0;
   std::vector<uint8_t> pcap;  // with `capture`
 };

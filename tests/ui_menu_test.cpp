@@ -154,6 +154,30 @@ TEST(a_page_too_long_for_the_screen_is_scaled_to_fit) {
   CHECK(layout_problems(m, L, st).empty());
 }
 
+// A page of 21 rows (a game's OPTIONS) at 1280x720 closes its slabs up before it shrinks them,
+// so its words stay readable, and the hint and the small print in the corners keep the screen's
+// size however far the column shrank.
+TEST(a_long_page_closes_up_before_it_shrinks) {
+  Menu m;
+  Page& p = m.add_page("long", "OPTIONS");
+  for (int i = 0; i < 21; i++)
+    p.items.push_back({.id = "i" + std::to_string(i), .text = "ITEM", .hint = "What it does."});
+  MenuStyle st;
+  st.help = "ENTER SELECT   ESC BACK";
+  const MenuLayout L = layout_menu(m, 1280, 720, st);
+  CHECK(L.squeeze < 1);
+  CHECK_MSG(L.scale >= 0.5f, std::to_string(L.scale));  // the style's heights alone: about 0.4
+  CHECK(L.print_scale == 1);
+  CHECK(layout_problems(m, L, st).empty());
+  CHECK(L.items.back().bottom() < L.hint.y && L.hint.bottom() <= L.help.y);
+  for (size_t i = 1; i < L.items.size(); i++) CHECK(L.items[i].y >= L.items[i - 1].bottom());
+  // A short page keeps the style's heights.
+  Menu shortm;
+  shortm.add_page("few", "FEW").items = {{.id = "a", .text = "A"}, {.id = "b", .text = "B"}};
+  const MenuLayout S = layout_menu(shortm, 1280, 720, st);
+  CHECK(S.squeeze == 1 && S.scale == 1 && S.items[0].h == st.item_height);
+}
+
 TEST(layout_problems_name_text_too_wide_for_its_slab) {
   Menu m;
   m.add_page("root").items = {
@@ -210,4 +234,33 @@ TEST(a_recipe_presses_keys_by_name_and_reads_the_page) {
   CHECK(page.find("\n> sound \"SOUND\" = ON") != std::string::npos);
   CHECK(page.find("\n  volume \"VOLUME\" = 0.8") != std::string::npos);
   CHECK(page.find("camera \"CAMERA\" = CHASE") != std::string::npos);
+}
+
+TEST(a_text_row_takes_typed_words_and_backspace) {
+  Menu m;
+  Page& p = m.add_page("join");
+  p.items = {{.id = "address", .text = "ADDRESS", .kind = ItemKind::text},
+             {.id = "back", .text = "BACK", .kind = ItemKind::back}};
+  CHECK(m.focus("address") && m.wants_text());
+  std::vector<MenuEvent> ev = m.input(MenuInput{.typed = "10.0.0.2:2750"});
+  CHECK(ev.size() == 1 && ev[0].kind == EventKind::changed && ev[0].item == "address");
+  CHECK(item_value(*m.focused()) == "10.0.0.2:2750");
+  ev = m.input(MenuInput{.typed = "0\x01\n"});  // control codes left out
+  CHECK(item_value(*m.focused()) == "10.0.0.2:27500");
+  m.input(MenuInput{.erase = true});
+  m.input(MenuInput{.typed = "\xc3\xa9"});  // one two-byte character, then taken off whole
+  CHECK(m.focused()->entry == "10.0.0.2:2750\xc3\xa9");
+  m.input(MenuInput{.erase = true});
+  CHECK(m.focused()->entry == "10.0.0.2:2750");
+  ev = m.input(MenuInput{.accept = true});
+  CHECK(ev.size() == 1 && ev[0].kind == EventKind::activated);
+  p.items[0].most = 4;
+  p.items[0].entry.clear();
+  m.input(MenuInput{.typed = "abcdef"});
+  CHECK(m.focused()->entry == "abcd");
+  MenuInput in;
+  CHECK(menu_key("backspace", in) && in.erase);
+  m.move_focus(1);
+  CHECK(!m.wants_text());
+  CHECK(describe_page(m).find("address \"ADDRESS\" = abcd") != std::string::npos);
 }

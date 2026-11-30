@@ -144,9 +144,12 @@ void add_re_triggers(Console& c, ReTriggers& t) {
       c.cvars().add({.name = name,
                      .flags = kReadOnly,
                      .help = "A part of the last line a re_trigger matched (0 the whole match).",
-                     .kind = CvarKind::text});
+                     .kind = CvarKind::text,
+                     .values = "\"\": no match yet, or that part was empty; TEXT: the part"});
   }
-  c.add_command("re_trigger", "re_trigger [<name> [<pattern>]]: run the alias <name> on a line",
+  c.add_command("re_trigger",
+                "re_trigger [<name> [<pattern>]]: Runs the alias of that name on every line that "
+                "matches the pattern. Alone, it lists them.",
                 [&t](Console& k, const Args& a) {
                   if (a.size() < 2) return list(k, t, "");
                   if (a.size() == 2) {
@@ -175,19 +178,21 @@ void add_re_triggers(Console& c, ReTriggers& t) {
                   r->pattern = a[2];
                   r->re = std::move(re);
                 });
-  c.add_command("re_trigger_options",
-                "re_trigger_options <name> <option> ...: how a re_trigger acts on its lines",
-                [&t](Console& k, const Args& a) {
-                  if (a.size() < 3) {
-                    k.print("Give a re_trigger's name and its options.");
-                    return;
-                  }
-                  if (ReTrigger* r = find(t, a[1]))
-                    options(k, *r, a);
-                  else
-                    k.print("There is no re_trigger called " + a[1] + ".");
-                });
-  c.add_command("re_trigger_delete", "re_trigger_delete <name or pattern> ...: re_triggers gone",
+  c.add_command(
+      "re_trigger_options",
+      "re_trigger_options <name> <option> ...: Sets how a trigger acts on the lines it matches.",
+      [&t](Console& k, const Args& a) {
+        if (a.size() < 3) {
+          k.print("Give a re_trigger's name and its options.");
+          return;
+        }
+        if (ReTrigger* r = find(t, a[1]))
+          options(k, *r, a);
+        else
+          k.print("There is no re_trigger called " + a[1] + ".");
+      });
+  c.add_command("re_trigger_delete",
+                "re_trigger_delete <name or pattern> ...: Deletes the triggers named or matching.",
                 [&t](Console& k, const Args& a) {
                   std::vector<std::string> gone;
                   for (size_t i = 1; i < a.size(); ++i)
@@ -197,28 +202,31 @@ void add_re_triggers(Console& c, ReTriggers& t) {
                   });
                 });
   for (const bool on : {true, false})
-    c.add_command(on ? "re_trigger_enable" : "re_trigger_disable",
-                  on ? "re_trigger_enable <name or pattern> ...: re_triggers on"
-                     : "re_trigger_disable <name or pattern> ...: re_triggers off",
-                  [&t, on](Console& k, const Args& a) {
-                    for (size_t i = 1; i < a.size(); ++i)
-                      for (ReTrigger* r : named(k, t, a[i])) r->enabled = on;
-                  });
-  c.add_command("re_trigger_match", "re_trigger_match <name> <text>: try a re_trigger on the text",
-                [&t](Console& k, const Args& a) {
-                  if (a.size() < 3) {
-                    k.print("Give a re_trigger's name and the text to try.");
-                    return;
-                  }
-                  ReTrigger* r = find(t, a[1]);
-                  if (r == nullptr) {
-                    k.print("There is no re_trigger called " + a[1] + ".");
-                    return;
-                  }
-                  const std::string text = a.rest(1);
-                  std::smatch m;
-                  if (r->re && std::regex_search(text, m, *r->re)) fire(k, *r, m, t.now);
-                });
+    c.add_command(
+        on ? "re_trigger_enable" : "re_trigger_disable",
+        on ? "re_trigger_enable <name or pattern> ...: Turns the triggers named or matching on."
+           : "re_trigger_disable <name or pattern> ...: Turns the triggers named or matching off.",
+        [&t, on](Console& k, const Args& a) {
+          for (size_t i = 1; i < a.size(); ++i)
+            for (ReTrigger* r : named(k, t, a[i])) r->enabled = on;
+        });
+  c.add_command(
+      "re_trigger_match",
+      "re_trigger_match <name> <text>: Tries a trigger on the text and says whether it fires.",
+      [&t](Console& k, const Args& a) {
+        if (a.size() < 3) {
+          k.print("Give a re_trigger's name and the text to try.");
+          return;
+        }
+        ReTrigger* r = find(t, a[1]);
+        if (r == nullptr) {
+          k.print("There is no re_trigger called " + a[1] + ".");
+          return;
+        }
+        const std::string text = a.rest(1);
+        std::smatch m;
+        if (r->re && std::regex_search(text, m, *r->re)) fire(k, *r, m, t.now);
+      });
 }
 
 ReLine re_trigger_line(Console& c, ReTriggers& t, std::string_view line, int kind, double now_s) {

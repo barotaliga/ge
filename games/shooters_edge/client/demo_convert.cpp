@@ -98,7 +98,8 @@ bool convert_supported(DemoFormat from, DemoFormat to) {
           (to == DemoFormat::client || to == DemoFormat::single)) ||
          (from == DemoFormat::client &&
           (to == DemoFormat::multiview || to == DemoFormat::single)) ||
-         ((from == DemoFormat::q2 || from == DemoFormat::q2_multiview) && to == DemoFormat::q2);
+         ((from == DemoFormat::q2 || from == DemoFormat::q2_multiview) && to == DemoFormat::q2) ||
+         (from == DemoFormat::q2 && to == DemoFormat::q2_multiview);
 }
 
 std::string format_words(DemoFormat f) {
@@ -155,6 +156,10 @@ bool convert_begin(DemoConvert& c, DemoFormat from, DemoFormat to, const Convert
     c.stream = q2_to_34_stream();
     return true;
   }
+  if (from == DemoFormat::q2 && to == DemoFormat::q2_multiview) {
+    c.stream = q2_to_mvd2_stream();
+    return true;
+  }
   if (from == DemoFormat::q2_multiview && to == DemoFormat::q2) {
     c.stream = mvd2_to_q2_stream();
     return true;
@@ -163,7 +168,7 @@ bool convert_begin(DemoConvert& c, DemoFormat from, DemoFormat to, const Convert
   error = "a " + format_words(from) + " does not convert to a " + format_words(to) +
           " yet: a .dem converts to a .mvd, a " + cl + " or a protocol 15 .dem, a .mvd to a " + cl +
           " or a .dem of one player's view, a " + cl + " to a .mvd or a .dem, and a .dm2 to a" +
-          " protocol 34 .dm2, and a .mvd2 to a .dm2 of one player's view";
+          " protocol 34 .dm2 or a .mvd2, and a .mvd2 to a .dm2 of one player's view";
   return false;
 }
 

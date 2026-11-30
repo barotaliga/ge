@@ -119,10 +119,18 @@ void Menu::press(Item& item, std::vector<MenuEvent>& out) {
     case ItemKind::back:
       close(&out);
       break;
+    case ItemKind::text:
+      out.push_back({EventKind::activated, page_id, item.id});
+      break;
     case ItemKind::slider:
     case ItemKind::label:
       break;
   }
+}
+
+bool Menu::wants_text() const {
+  const Item* it = focused();
+  return it != nullptr && it->kind == ItemKind::text && !it->disabled;
 }
 
 void Menu::adjust(Item& item, int dir, std::vector<MenuEvent>& out) {
@@ -171,6 +179,26 @@ std::vector<MenuEvent> Menu::input(const MenuInput& in, const std::vector<Rect>&
     Item& item = p.items[static_cast<size_t>(p.focus)];
     if (in.left) adjust(item, -1, out);
     if (in.right) adjust(item, 1, out);
+    if (item.kind == ItemKind::text && !item.disabled && (in.erase || !in.typed.empty())) {
+      const std::string before = item.entry;
+      if (in.erase && !item.entry.empty()) {  // the last character, all its UTF-8 bytes
+        size_t at = item.entry.size() - 1;
+        while (at > 0 && (static_cast<unsigned char>(item.entry[at]) & 0xC0) == 0x80) at--;
+        item.entry.erase(at);
+      }
+      for (size_t i = 0; i < in.typed.size();) {  // whole characters, control codes left out
+        const auto lead = static_cast<unsigned char>(in.typed[i]);
+        const size_t n = lead < 0x80    ? 1
+                         : lead >= 0xF0 ? 4
+                         : lead >= 0xE0 ? 3
+                         : lead >= 0xC0 ? 2
+                                        : 1;
+        if (lead >= 0x20 && lead != 0x7F && item.entry.size() + n <= item.most)
+          item.entry.append(in.typed, i, n);
+        i += n;
+      }
+      if (item.entry != before) out.push_back({EventKind::changed, top().id, item.id});
+    }
     if (in.accept || (in.click && under == p.focus)) press(item, out);
   }
   if (in.back) {
@@ -213,6 +241,8 @@ std::string item_value(const Item& item, std::string_view on, std::string_view o
       std::snprintf(buf, sizeof buf, whole ? "%.0f" : "%.1f", item.value);
       return buf + item.unit;
     }
+    case ItemKind::text:
+      return item.entry;
     default:
       return {};
   }
@@ -235,6 +265,8 @@ bool menu_key(std::string_view name, MenuInput& in) {
     in.del = true;
   } else if (name == "refresh") {
     in.refresh = true;
+  } else if (name == "backspace" || name == "erase") {
+    in.erase = true;
   } else if (name.size() == 1 && name[0] >= 'a' && name[0] <= 'z') {
     in.letter = name[0];
   } else {

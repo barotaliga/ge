@@ -1,4 +1,4 @@
-// What moves a body from outside its own step (engine/move/push.hpp) and the surfaces that do
+// What moves a body from outside its own step (plugins/move/push.hpp) and the surfaces that do
 // something (world.hpp's surface fields), held to M28c's promises: a body rides a moving platform
 // without sliding off it and lands back on it after a jump; a lift carries its rider up and the
 // rider walks off at the top; a pusher shoves a body and a crush is refused; a knock-back leaves

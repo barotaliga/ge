@@ -36,14 +36,18 @@
 #include "console/cfg_tidy.hpp"
 #include "console/console.hpp"
 #include "console/words.hpp"
+#include "net/directory.hpp"
+#include "net/rendezvous.hpp"
 #include "net/sim_network.hpp"
 #include "progs/assembler.hpp"
 #include "progs/layout.hpp"
 #include "server/config.hpp"
 #include "server/main.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/q2_game.hpp"
+#include "shooters_edge/net/qw_browse.hpp"
 #include "shooters_edge/net/qw_client.hpp"
 #include "shooters_edge/net/qw_endpoint_cfg.hpp"
 #include "shooters_edge/net/qw_game.hpp"
@@ -139,6 +143,60 @@ TEST(classic_game_offline_and_networked_alone_are_one_digest) {
     }
   }
   CHECK(server_banner(on).find("the game's own protocol") != std::string::npos);
+}
+
+// sv_rendezvous with sv_visibility listed: the server's native node registers at the rendezvous
+// and lists the game there (net/hosting.hpp with no session), so a browser on the internet finds
+// it with its name and slots and pings it; stopped, it is unlisted. Visibility lan: not listed.
+TEST(classic_game_is_listed_at_the_rendezvous_on_its_native_node) {
+  gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
+  const gn::Address rv_at = gn::sim_address(9, gn::kRendezvousPort);
+  gn::Transport rv_port, port, quiet_port, browser_port;
+  gn::open_sim_transport(rv_port, net, rv_at);
+  gn::Rendezvous rv;
+  gn::rendezvous_init(rv, {}, rv_port);
+  gn::open_sim_transport(port, net, gn::sim_address(0, kPort));
+  gn::open_sim_transport(quiet_port, net, gn::sim_address(2, kPort));
+  ServerConfig c = arena();
+  c.rendezvous = gn::to_string(rv_at);
+  c.visibility = "listed";
+  Server s;
+  std::string error;
+  CHECK_MSG(server_open(s, se::qw_game(), c, &port, nullptr, error), error);
+  CHECK(s.listing);
+  ServerConfig quiet = arena(2);
+  quiet.hostname = "Not Listed";
+  quiet.rendezvous = c.rendezvous;  // sv_visibility lan, the default
+  Server q;
+  CHECK_MSG(server_open(q, se::qw_game(), quiet, &quiet_port, nullptr, error), error);
+  CHECK(!q.listing);
+  gn::open_sim_transport(browser_port, net, gn::sim_address(1, kClientPort));
+  gn::DirectoryConfig dc;
+  dc.protocol = se::qw_query().listing;  // what JOIN A GAME asks for, QuakeWorld's alone
+  dc.rendezvous = rv_at;
+  dc.seed = 5;
+  gn::Directory d;
+  gn::directory_init(d, dc, browser_port);
+  const auto run = [&](int64_t until) {
+    while (s.now_us < until) {
+      gn::sim_advance(net, s.now_us);
+      gn::rendezvous_update(rv, s.now_us);
+      server_frame(s);
+      server_frame(q);
+      gn::directory_update(d, s.now_us);
+    }
+  };
+  run(2000000);
+  gn::directory_refresh(d, s.now_us);
+  run(5000000);
+  CHECK(gn::directory_done(d, s.now_us));
+  CHECK_MSG(d.entries.size() == 1, std::to_string(d.entries.size()));
+  if (d.entries.size() == 1) {
+    CHECK(std::string(d.entries[0].advert.name) == "Arena Night");
+    CHECK(d.entries[0].advert.max_players == 8 && d.entries[0].ping_ms >= 0);
+  }
+  server_close(s);
+  CHECK(!s.listing);
 }
 
 TEST(classic_game_a_client_connects_and_plays) {
@@ -361,6 +419,27 @@ TEST(classic_game_sv_entities_max_sets_a_maps_entity_capacity) {
                              se::qw_game(), error),
             error);
   CHECK(named.rules["sv_entities_max"] == "600");
+}
+
+// `sv_protocol` is classic, hybrid (the default) or native; any other word is refused when the
+// server starts, naming the setting and the words it takes.
+TEST(classic_game_sv_protocol_takes_its_three_modes) {
+  for (const char* mode : {"classic", "hybrid", "native"}) {
+    ServerConfig c = arena();
+    c.rules["sv_protocol"] = mode;
+    Server s;
+    std::string error;
+    CHECK_MSG(server_open(s, se::qw_game(), c, nullptr, nullptr, error), error);
+    server_close(s);
+  }
+  ServerConfig c = arena();
+  c.rules["sv_protocol"] = "both";
+  Server s;
+  std::string error;
+  CHECK(!server_open(s, se::qw_game(), c, nullptr, nullptr, error));
+  CHECK_MSG(error.find("sv_protocol") != std::string::npos &&
+                error.find("classic, hybrid or native") != std::string::npos,
+            error);
 }
 
 // The name and chat guards: a public line's carriage returns turn into '#', a client changing its

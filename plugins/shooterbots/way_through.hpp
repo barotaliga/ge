@@ -65,10 +65,12 @@ constexpr float kWayHung = 96;       // (`complete`) no node this near a trigger
 constexpr float kWayFallBy = 64;     // and a floor this near across its box and at most
 constexpr float kWayFallFrom = 640;  // this over it is walked off to fall through it, units
 constexpr float kWayCrawlNear = 32;  // (`complete`) a crawl's point this near: he crawls it, units
-constexpr double kWayCrawlOut_s = 15;  // and the way back out is crawled this long at most, s
-constexpr double kWayIdle_s = 5;       // nothing to do this long: back into the water
-constexpr float kKeyCovered = 96;      // a locked door this near a key's height covers it, units
-constexpr float kWaySeen = 192;        // a node this near where he has stood is explored, units
+constexpr double kWayCrawlOut_s = 15;   // and the way back out is crawled this long at most, s
+constexpr double kWayIdle_s = 5;        // nothing to do this long: back into the water
+constexpr double kWayBoxedIdle_s = 15;  // boxed in: nothing to reach this long
+constexpr double kWayBoxed_s = 30;  // boxed in: the graph searched for longer ways out this often
+constexpr float kKeyCovered = 96;   // a locked door this near a key's height covers it, units
+constexpr float kWaySeen = 192;     // a node this near where he has stood is explored, units
 
 constexpr uint8_t kLockedOut = 2;   // `locked_turns`: a bridge open only once all the way out
 constexpr uint8_t kLockedGone = 3;  // `locked_turns`: a wall open once it is no longer solid
@@ -270,6 +272,18 @@ struct WayThrough {
   std::vector<double> prey_spent;  // the time each has been chased since it was last left, s
   double prey_tick = -1;           // the last frame a monster was chased (-1: none)
   int prey_last = -1;              // and the monster it was
+  // (`complete`) A monster on no node he reaches: the reached node it is shot from (-1 none), and
+  // when that was looked for (`way_parts::way_shot_spot`), by entity.
+  // Only once nothing is left to explore: before, Armagon, off the graph, was fought with the
+  // scatter from the first second instead of the guns the map holds (hipend lost its finish).
+  bool spots_on = false;
+  // BOXED IN (`way_break_out`): nothing to reach for kWayIdle_s with the map not done; the runner
+  // looks for longer drops and jumps out (nav_breakout.hpp), at most every kWayBoxed_s.
+  bool boxed = false;
+  double boxed_at = -kWayForever;
+  int64_t broke_out = 0;  // the links it added
+  std::vector<int32_t> prey_spot;
+  std::vector<double> prey_spot_at;
   // (`complete`) THE TOUR (tour.hpp): the stops open now (a step's index, or -1 - a monster's
   // entity) in the quickest order through them all and out, worked out again every kWayTour_s or
   // when the first stop is gone; the time from each to each, and its own search.
@@ -297,6 +311,11 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
 // no name) added to the fighter's buttons as shot ones, before way_init reads them.
 void way_complete_init(Fighter& f, const MapNav& nav, const ge::shooterbots::BotView& s,
                        const ge::shooter::MapSpec& spec);
+// (`boxed`) The longer drops and jumps out of where the plan reaches (`nav_break_out`), added to
+// `nav` in place (every bot on it gets them), said in the plan's log; the plan then planned again.
+// The links it added (0: none proven).
+int64_t way_break_out(WayThrough& w, MapNav& nav, const ge::shooterbots::BotView& s, int me,
+                      double t);
 // The plan for the fighter in entity `me`: his objective (and his poke at a button) set.
 void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbots::BotView& s,
               int me, double t);

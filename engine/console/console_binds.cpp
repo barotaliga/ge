@@ -101,8 +101,8 @@ std::string bindif_text(std::string_view rest, std::string& why) {
 void register_bind_commands(Console& con) {
   con.add_command(
       "bindif",
-      "bindif [-<mode>] <key> <condition> <commands> [else <commands>]: a key whose command is "
-      "chosen as it goes down",
+      "bindif [-<mode>] <key> <condition> <commands> [else <commands>]: Makes a key whose command "
+      "is chosen when it is pressed, by a condition.",
       [](Console& c, const Args& a) {
         BindMode mode;
         const size_t i = read_mode(c, a, mode);
@@ -117,7 +117,9 @@ void register_bind_commands(Console& con) {
       },
       kNoExpand);
   con.add_command(
-      "bind", "bind [-<mode>] <key> [<command>]: what a key runs",
+      "bind",
+      "bind [-<mode>] <key> [<command>]: Makes a key run a command when you press it; with no "
+      "command it says what the key runs now. A mode (-menu, -chat) binds the key only there.",
       [](Console& c, const Args& a) {
         BindMode mode;
         const size_t i = read_mode(c, a, mode);
@@ -132,7 +134,7 @@ void register_bind_commands(Console& con) {
         c.binds().set(mode, key, !rest.empty() && rest.front() == '"' ? a[i + 1] : rest);
       },
       kNoExpand);
-  con.add_command("unbind", "unbind [-<mode>] <key>: a key runs nothing",
+  con.add_command("unbind", "unbind [-<mode>] <key>: Makes a key run nothing.",
                   [](Console& c, const Args& a) {
                     BindMode mode;
                     const size_t i = read_mode(c, a, mode);
@@ -140,19 +142,22 @@ void register_bind_commands(Console& con) {
                     if (i == 0 || !read_key(c, a, i, key)) return;
                     c.binds().remove(mode, key);
                   });
-  con.add_command("unbindall", "unbindall: every key in every mode runs nothing",
+  con.add_command("unbindall", "unbindall: Makes every key in every mode run nothing.",
                   [](Console& c, const Args&) { c.binds().clear(); });
-  con.add_command("bindlist", "bindlist [-<mode>]: every bind", [](Console& c, const Args& a) {
-    BindMode mode;
-    const size_t i = read_mode(c, a, mode);
-    if (i == 0) return;
-    int n = 0;
-    for (const auto& [k, cmd] : c.binds().table(mode)) {
-      c.print(std::string(k).append(" \"").append(cmd).append("\""));
-      ++n;
-    }
-    c.print(std::to_string(n) + " binds (" + std::string(mode_name(mode)) + ")");
-  });
+  con.add_command("bindlist",
+                  "bindlist [-<mode>]: Lists every bound key and what it runs, in one mode or all.",
+                  [](Console& c, const Args& a) {
+                    BindMode mode;
+                    const size_t i = read_mode(c, a, mode);
+                    if (i == 0) return;
+                    int n = 0;
+                    for (const auto& [k, cmd] : c.binds().table(mode)) {
+                      c.print(std::string(k).append(" \"").append(cmd).append("\""));
+                      ++n;
+                    }
+                    c.print(std::to_string(n) + " binds (" + std::string(mode_name(mode)) + ")");
+                  });
+  con.set_command_related("bind", "unbind unbindall bindlist");
 }
 
 }  // namespace ge::console

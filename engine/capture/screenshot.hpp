@@ -130,7 +130,12 @@ class Screenshots {
   // `screenshot` just before `quit` is still written).
   bool asked() const { return asked_; }
   // Whether this frame is the one to copy back; true once a request, then false until the next.
+  // The names, the format and the grab asked for so far go with that copy: the next `write` takes
+  // them, so a name asked while one copy is still coming back is written from the frame after,
+  // and a copy with nothing of its own left to write writes nothing.
   bool due();
+  // The copy `due` asked for could not be made this frame: what it carried waits for the next.
+  void retry();
   // The frame's pixels (RGBA8, rows top to bottom, no padding) handed to the worker, named by the
   // local time now. False, with the reason in the next `poll`, when too many are waiting.
   bool write(uint32_t width, uint32_t height, std::span<const uint8_t> rgba);
@@ -156,6 +161,14 @@ class Screenshots {
     StillOptions options;
     std::string note;  // why the format is not the one asked for
   };
+  // What one copy back writes: the names asked before it (none: by the time), whether a file and
+  // a grab were asked for, and the picture's own format.
+  struct Taken {
+    std::vector<std::string> names;
+    bool file = false, grab = false;
+    std::string format;
+    int quality = 0;
+  };
   void work();
   std::string next_path(std::string_view ext, const std::string& named, const std::string& tpl);
   std::string folder() const;                 // `dir_`, or the settings' folder beside it
@@ -175,6 +188,7 @@ class Screenshots {
   std::vector<std::string> asked_names_;
   std::string asked_format_;  // the next picture's own format ("": the settings')
   int asked_quality_ = 0;
+  std::deque<Taken> taken_;          // the copies `due` started, oldest first, each one's own asks
   std::vector<std::string> handed_;  // the paths handed to the worker, written or not yet
   std::string last_stem_;            // the second the last name was taken in, and its count
   int last_count_ = 0;

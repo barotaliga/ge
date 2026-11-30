@@ -1,34 +1,23 @@
-// RAR archives through the unRAR library's own interface (dll.hpp), and the stored RAR 5 writer.
-// This file is the only one that includes unRAR; its macros (HANDLE, CALLBACK, ...) stay here.
+// RAR archives through libarchive's RAR 4 and RAR 5 readers, from memory; and the stored RAR 5
+// writer. This file is the only one that includes libarchive.
 //
-// ge:summary RAR archives read through the unRAR library; the stored RAR 5 fixture writer
-// ge:keywords rar unrar temp-file rar5-writer vint
+// ge:summary RAR archives read from memory through libarchive's readers; the stored RAR 5 writer
+// ge:keywords rar rar4 rar5 libarchive solid volume encrypted rar5-writer vint
 // ge:skill vfs
 // ge:test tests/vfs_rar_test.cpp
 #include "vfs/rar.hpp"
 
-#include <atomic>
-#include <chrono>
-#include <cstdio>
+#include <archive.h>
+#include <archive_entry.h>
+
 #include <cstring>
-#include <filesystem>
-#include <system_error>
-#include <type_traits>
+#include <memory>
 
 #include "core/inflate.hpp"
 
-#ifdef _WIN32
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#else
-#define _UNIX  // NOLINT(bugprone-reserved-identifier): the library's own switch for its types
-#endif
-#include <dll.hpp>
+// libarchive's temporary-file names draw random bytes through this; reading from memory never
+// makes one, so it refuses (ARCHIVE_FATAL) rather than pull in a source of randomness.
+extern "C" int archive_random(void* /*buf*/, size_t /*n*/) { return ARCHIVE_FATAL; }
 
 namespace ge::vfs {
 namespace {
@@ -36,161 +25,151 @@ namespace {
 constexpr uint8_t kRar4[] = {0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x00};
 constexpr uint8_t kRar5[] = {0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00};
 
-std::string error_name(int code) {
-  switch (code) {
-    case ERAR_NO_MEMORY:
-      return "it needs more memory than there is";
-    case ERAR_BAD_DATA:
-      return "its data is damaged (a checksum fails)";
-    case ERAR_BAD_ARCHIVE:
-      return "it is not a whole RAR archive";
-    case ERAR_UNKNOWN_FORMAT:
-      return "its format is unknown";
-    case ERAR_EOPEN:
-    case ERAR_EREAD:
-      return "it could not be read";
-    case ERAR_MISSING_PASSWORD:
-    case ERAR_BAD_PASSWORD:
-      return "it is encrypted (no password can be given)";
-    case ERAR_LARGE_DICT:
-      return "it needs a dictionary over 4 GB";
-    default:
-      return "the unpacker stopped with code " + std::to_string(code);
-  }
-}
+constexpr const char* kNextWhole =
+    "; next: download it again, or unpack it with a RAR tool and name the file inside";
 
-// The archive's bytes in a private temporary file for the library, deleted with the object.
-struct TempFile {
-  std::filesystem::path path;
-  bool ok = false;
-  explicit TempFile(std::span<const uint8_t> bytes) {
-    static std::atomic<uint64_t> counter{0};
-    std::error_code ec;
-    const std::filesystem::path dir = std::filesystem::temp_directory_path(ec);
-    if (ec) return;
-    const auto now =
-        static_cast<uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
-    for (int attempt = 0; attempt < 64 && !ok; attempt++) {
-      const uint64_t tag =
-          now ^ (counter.fetch_add(1) * 0x9E3779B97F4A7C15ull) ^ reinterpret_cast<uintptr_t>(this);
-      path = dir / ("ge-rar-" + std::to_string(tag) + ".rar");
-#ifdef _WIN32
-      FILE* f = _wfopen(path.c_str(), L"wbx");
-#else
-      FILE* f = std::fopen(path.c_str(), "wbx");
-#endif
-      if (f == nullptr) continue;
-      ok = std::fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size();
-      ok = (std::fclose(f) == 0) && ok;
-      if (!ok) std::filesystem::remove(path, ec);
-    }
-  }
-  ~TempFile() {
-    std::error_code ec;
-    if (ok) std::filesystem::remove(path, ec);
-  }
-  TempFile(const TempFile&) = delete;
-  TempFile& operator=(const TempFile&) = delete;
+// One volume of a set, and whether it is the set's first, read off the main header (RAR 4: its
+// flags' volume and first-volume bits; RAR 5: the archive flags' volume bit and the volume
+// number, which only a later volume carries).
+struct Volume {
+  bool part = false;
+  bool first = true;
 };
 
-struct Sink {
-  std::vector<uint8_t>* out = nullptr;
-  size_t limit = 0;
-  bool over = false;
-};
-
-int CALLBACK on_event(UINT msg, LPARAM user, LPARAM p1, LPARAM p2) {
-  if (msg != UCM_PROCESSDATA) return -1;  // a password or the next volume: none can be given
-  // The library hands its pointers over as integers (LPARAM), so they are cast back here.
-  auto* sink = reinterpret_cast<Sink*>(user);  // NOLINT(performance-no-int-to-ptr)
-  const auto n = static_cast<size_t>(p2);
-  if (sink->out == nullptr) return 1;
-  if (sink->out->size() + n > sink->limit) {
-    sink->over = true;
-    return -1;
+bool get_vint(std::span<const uint8_t> b, size_t& at, uint64_t& v) {
+  v = 0;
+  for (int shift = 0; shift < 64 && at < b.size(); shift += 7) {
+    const uint8_t c = b[at++];
+    v |= uint64_t{c & 0x7Fu} << shift;
+    if ((c & 0x80) == 0) return true;
   }
-  const auto* p = reinterpret_cast<const uint8_t*>(p1);  // NOLINT(performance-no-int-to-ptr)
-  sink->out->insert(sink->out->end(), p, p + n);
-  return 1;
+  return false;
 }
 
-void put_utf8(std::string& s, uint32_t c) {
-  if (c < 0x80) {
-    s += static_cast<char>(c);
-  } else if (c < 0x800) {
-    s += static_cast<char>(0xC0 | (c >> 6));
-    s += static_cast<char>(0x80 | (c & 0x3F));
-  } else if (c < 0x10000) {
-    s += static_cast<char>(0xE0 | (c >> 12));
-    s += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
-    s += static_cast<char>(0x80 | (c & 0x3F));
-  } else {
-    s += static_cast<char>(0xF0 | (c >> 18));
-    s += static_cast<char>(0x80 | ((c >> 12) & 0x3F));
-    s += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
-    s += static_cast<char>(0x80 | (c & 0x3F));
+Volume volume_of(std::span<const uint8_t> b) {
+  Volume v;
+  if (b.size() >= sizeof kRar5 && std::memcmp(b.data(), kRar5, sizeof kRar5) == 0) {
+    size_t at = sizeof kRar5 + 4;  // the header's CRC-32
+    uint64_t size = 0, type = 0, flags = 0, skip = 0, archive = 0;
+    if (!get_vint(b, at, size) || !get_vint(b, at, type) || type != 1) return v;
+    if (!get_vint(b, at, flags)) return v;
+    if ((flags & 1) != 0 && !get_vint(b, at, skip)) return v;  // the extra area's size
+    if ((flags & 2) != 0 && !get_vint(b, at, skip)) return v;  // the data area's size
+    if (!get_vint(b, at, archive)) return v;
+    v.part = (archive & 1) != 0;
+    v.first = (archive & 2) == 0;
+  } else if (b.size() >= sizeof kRar4 + 5 && b[sizeof kRar4 + 2] == 0x73) {
+    const unsigned flags = b[sizeof kRar4 + 3] | (unsigned{b[sizeof kRar4 + 4]} << 8);
+    v.part = (flags & 0x0001) != 0;
+    v.first = !v.part || (flags & 0x0100) != 0;
   }
+  return v;
 }
 
-// A wide name (UTF-16 on Windows, UTF-32 elsewhere) as UTF-8 with '/' separators.
-std::string utf8_name(const wchar_t* w) {
-  std::string s;
-  for (size_t i = 0; w[i] != 0; i++) {
-    auto c = static_cast<uint32_t>(static_cast<std::make_unsigned_t<wchar_t>>(w[i]));
-    if constexpr (sizeof(wchar_t) == 2) {
-      const auto lo = static_cast<uint32_t>(static_cast<std::make_unsigned_t<wchar_t>>(w[i + 1]));
-      if (c >= 0xD800 && c < 0xDC00 && lo >= 0xDC00 && lo < 0xE000) {
-        c = 0x10000 + ((c - 0xD800) << 10) + (lo - 0xDC00);
-        i++;
+// The CRC-32 each RAR 5 file header records, in the order the reader numbers the entries (0 where
+// a header keeps none, as a directory's). The reader holds a compressed file to its checksum but
+// not a stored one, so every file is held to it here. Empty when the headers cannot be walked (an
+// encrypted header block, a cut or RAR 4 archive).
+std::vector<uint32_t> rar5_crcs(std::span<const uint8_t> b) {
+  std::vector<uint32_t> crcs;
+  if (b.size() < sizeof kRar5 || std::memcmp(b.data(), kRar5, sizeof kRar5) != 0) return crcs;
+  size_t at = sizeof kRar5;
+  while (at + 4 < b.size()) {
+    size_t p = at + 4;  // past the header's own CRC-32
+    uint64_t size = 0, type = 0, flags = 0, extra = 0, data = 0;
+    if (!get_vint(b, p, size)) return {};
+    const size_t body = p;
+    if (size > b.size() - body) return {};
+    if (!get_vint(b, p, type) || !get_vint(b, p, flags)) return {};
+    if ((flags & 1) != 0 && !get_vint(b, p, extra)) return {};
+    if ((flags & 2) != 0 && !get_vint(b, p, data)) return {};
+    if (type == 4) return {};  // the headers are encrypted
+    if (type == 5) break;      // the end of the archive
+    if (type == 2) {
+      uint64_t file_flags = 0, unpacked = 0, attributes = 0;
+      if (!get_vint(b, p, file_flags) || !get_vint(b, p, unpacked) || !get_vint(b, p, attributes)) {
+        return {};
       }
+      if ((file_flags & 2) != 0) p += 4;  // the modification time
+      uint32_t crc = 0;
+      if ((file_flags & 4) != 0) {
+        if (p + 4 > body + size) return {};
+        crc = b[p] | (uint32_t{b[p + 1]} << 8) | (uint32_t{b[p + 2]} << 16) |
+              (uint32_t{b[p + 3]} << 24);
+      }
+      crcs.push_back(crc);
     }
-    put_utf8(s, c == '\\' ? '/' : c);
+    if (data > b.size() - body - size) return {};
+    at = body + size + data;
   }
-  return s;
+  return crcs;
 }
 
-// The archive opened in `mode`; null with the reason in `error`.
-HANDLE open_archive(const TempFile& file, unsigned mode, Sink* sink, std::string& error) {
-  RAROpenArchiveDataEx o{};
-#ifdef _WIN32
-  std::wstring name = file.path.wstring();
-  o.ArcNameW = name.data();
-#else
-  std::string name = file.path.string();
-  o.ArcName = name.data();
-#endif
-  o.OpenMode = mode;
-  o.Callback = on_event;
-  o.UserData = reinterpret_cast<LPARAM>(sink);
-  HANDLE h = RAROpenArchiveEx(&o);
-  if (h == nullptr || o.OpenResult != ERAR_SUCCESS) {
-    if (h != nullptr) RARCloseArchive(h);
-    error = "rar: the archive does not open: " + error_name(static_cast<int>(o.OpenResult)) +
-            "; next: download it again, or unpack it with a RAR tool and name the file inside";
-    return nullptr;
-  }
-  if ((o.Flags & ROADF_VOLUME) != 0 && (o.Flags & ROADF_FIRSTVOLUME) == 0) {
-    RARCloseArchive(h);
+struct Closer {
+  void operator()(archive* a) const { archive_read_free(a); }
+};
+using Reader = std::unique_ptr<archive, Closer>;
+
+std::string why(archive* a) {
+  const char* s = archive_error_string(a);
+  return s != nullptr && *s != 0 ? s : "the reader gave no reason";
+}
+
+// The archive opened from memory; null with the reason in `error`.
+Reader open_archive(std::span<const uint8_t> bytes, std::string& error) {
+  const Volume vol = volume_of(bytes);
+  if (vol.part && !vol.first) {
     error =
         "rar: this is a later volume of a set, not a whole archive; next: unpack the set's "
         "first volume with a RAR tool and name the file inside";
     return nullptr;
   }
-  return h;
+  Reader a(archive_read_new());
+  if (!a) {
+    error = "rar: no reader could be made (out of memory); next: free memory and try again";
+    return nullptr;
+  }
+  archive_read_support_format_rar(a.get());
+  archive_read_support_format_rar5(a.get());
+  if (archive_read_open_memory(a.get(), bytes.data(), bytes.size()) != ARCHIVE_OK) {
+    error = "rar: the archive does not open: " + why(a.get()) + kNextWhole;
+    return nullptr;
+  }
+  return a;
 }
 
-bool refuse_header(const RARHeaderDataEx& hd, const std::string& name, std::string& error) {
-  if ((hd.Flags & (RHDF_SPLITBEFORE | RHDF_SPLITAFTER)) != 0) {
-    error = "rar: '" + name + "' is split across the volumes of a set; next: unpack the whole " +
-            "set with a RAR tool and name the file";
-    return true;
+// The next entry, or false at the end (`done`) or on a fault (the reason in `error`, an
+// encrypted entry named as one).
+bool next_entry(archive* a, archive_entry*& e, std::string& name, bool& done, std::string& error,
+                size_t listed) {
+  done = false;
+  const int r = archive_read_next_header(a, &e);
+  if (r == ARCHIVE_EOF) {
+    done = true;
+    return false;
   }
-  if ((hd.Flags & RHDF_ENCRYPTED) != 0) {
+  if (r < ARCHIVE_WARN) {
+    if (archive_read_has_encrypted_entries(a) > 0) {
+      error =
+          "rar: the archive is encrypted, and no password can be given; next: unpack it with "
+          "a RAR tool and name the file";
+    } else {
+      error = "rar: the archive's list stops after " + std::to_string(listed) +
+              " entries: " + why(a) + kNextWhole;
+    }
+    return false;
+  }
+  const char* n = archive_entry_pathname_utf8(e);
+  if (n == nullptr) n = archive_entry_pathname(e);
+  name = n != nullptr ? n : "";
+  for (char& c : name) c = c == '\\' ? '/' : c;
+  while (!name.empty() && name.back() == '/') name.pop_back();
+  if (archive_entry_is_encrypted(e) != 0) {
     error = "rar: '" + name + "' is encrypted, and no password can be given; next: unpack it " +
             "with a RAR tool and name the file";
-    return true;
+    return false;
   }
-  return false;
+  return true;
 }
 
 void put_vint(std::vector<uint8_t>& o, uint64_t v) {
@@ -223,95 +202,79 @@ bool is_rar(std::span<const uint8_t> b) {
 
 bool read_rar(std::span<const uint8_t> bytes, std::vector<RarEntry>& out, std::string& error) {
   out.clear();
-  TempFile file(bytes);
-  if (!file.ok) {
-    error =
-        "rar: no temporary file could be written for the unpacker; next: free disk space in "
-        "the temporary folder and try again";
-    return false;
+  Reader a = open_archive(bytes, error);
+  if (!a) return false;
+  archive_entry* e = nullptr;
+  bool done = false;
+  RarEntry entry;
+  while (next_entry(a.get(), e, entry.name, done, error, out.size())) {
+    entry.dir = archive_entry_filetype(e) == AE_IFDIR;
+    entry.size = entry.dir || archive_entry_size_is_set(e) == 0
+                     ? 0
+                     : static_cast<uint64_t>(archive_entry_size(e));
+    out.push_back(entry);
   }
-  Sink sink;
-  HANDLE h = open_archive(file, RAR_OM_LIST, &sink, error);
-  if (h == nullptr) return false;
-  RARHeaderDataEx hd{};
-  int r = 0;
-  while ((r = RARReadHeaderEx(h, &hd)) == ERAR_SUCCESS) {
-    RarEntry e;
-    e.name = utf8_name(hd.FileNameW);
-    e.size = (uint64_t{hd.UnpSizeHigh} << 32) | hd.UnpSize;
-    e.dir = (hd.Flags & RHDF_DIRECTORY) != 0;
-    e.crc = !e.dir && hd.HashType == RAR_HASH_CRC32 ? hd.FileCRC : 0;
-    if (refuse_header(hd, e.name, error)) {
-      RARCloseArchive(h);
-      return false;
-    }
-    out.push_back(std::move(e));
-    r = RARProcessFile(h, RAR_SKIP, nullptr, nullptr);
-    if (r != ERAR_SUCCESS) break;
-  }
-  RARCloseArchive(h);
-  if (r != ERAR_END_ARCHIVE) {
-    error = "rar: the archive's list stops after " + std::to_string(out.size()) +
-            " entries: " + error_name(r) +
-            "; next: download it again, or unpack it with a RAR tool and name the file inside";
-    return false;
-  }
-  return true;
+  if (!done) out.clear();
+  return done;
 }
 
 bool rar_unpack(std::span<const uint8_t> bytes, size_t index, std::vector<uint8_t>& out,
                 std::string& error, size_t limit) {
   out.clear();
-  TempFile file(bytes);
-  if (!file.ok) {
-    error =
-        "rar: no temporary file could be written for the unpacker; next: free disk space in "
-        "the temporary folder and try again";
+  Reader a = open_archive(bytes, error);
+  if (!a) return false;
+  archive_entry* e = nullptr;
+  bool done = false;
+  std::string name;
+  // Each earlier entry is passed over by the next header: in a solid archive, whose files share
+  // one stream, the reader unpacks it to nowhere so the stream reaches this one.
+  for (size_t i = 0; i <= index; i++) {
+    if (next_entry(a.get(), e, name, done, error, i)) continue;
+    if (done) {
+      error = "rar: entry " + std::to_string(index) + " is not in the archive (it holds " +
+              std::to_string(i) + "); next: list the archive and name a file in it";
+    }
     return false;
   }
-  Sink sink;
-  sink.limit = limit;
-  HANDLE h = open_archive(file, RAR_OM_EXTRACT, &sink, error);
-  if (h == nullptr) return false;
-  RARHeaderDataEx hd{};
-  for (size_t i = 0;; i++) {
-    int r = RARReadHeaderEx(h, &hd);
-    if (r != ERAR_SUCCESS) {
-      RARCloseArchive(h);
-      error = "rar: entry " + std::to_string(index) + " is not in the archive (" + error_name(r) +
-              "); next: list the archive and name a file in it";
+  if (archive_entry_size_is_set(e) != 0 && archive_entry_size(e) > 0 &&
+      static_cast<uint64_t>(archive_entry_size(e)) > limit) {
+    error = "rar: '" + name + "' unpacks to more than " + std::to_string(limit) +
+            " bytes; next: unpack it with a RAR tool and name the file inside";
+    return false;
+  }
+  if (archive_entry_size_is_set(e) != 0 && archive_entry_size(e) > 0) {
+    out.reserve(static_cast<size_t>(archive_entry_size(e)));
+  }
+  uint8_t chunk[1 << 16];
+  for (;;) {
+    const la_ssize_t n = archive_read_data(a.get(), chunk, sizeof chunk);
+    if (n == 0) {
+      const std::vector<uint32_t> crcs = rar5_crcs(bytes);
+      if (index < crcs.size() && crcs[index] != 0 &&
+          core::crc32(out.data(), out.size()) != crcs[index]) {
+        out.clear();
+        error = "rar: '" + name + "' does not unpack: its data is damaged (the CRC-32 fails)" +
+                kNextWhole;
+        return false;
+      }
+      return true;
+    }
+    if (n < 0) {
+      out.clear();
+      const Volume vol = volume_of(bytes);
+      error = "rar: '" + name + "' does not unpack: " + why(a.get()) +
+              (vol.part ? "; it may go on in the set's next volume; next: unpack the whole set "
+                          "with a RAR tool and name the file"
+                        : kNextWhole);
       return false;
     }
-    const std::string name = utf8_name(hd.FileNameW);
-    if (i < index) {
-      // A solid archive's files share one stream: an earlier file is unpacked (to nowhere) so
-      // the stream reaches this one; a plain archive just skips.
-      r = RARProcessFile(h, (hd.Flags & RHDF_SOLID) != 0 ? RAR_TEST : RAR_SKIP, nullptr, nullptr);
-      if (r == ERAR_SUCCESS) continue;
-      RARCloseArchive(h);
-      error = "rar: '" + name + "' before the file does not unpack: " + error_name(r) +
-              "; next: download it again, or unpack it with a RAR tool and name the file inside";
-      return false;
-    }
-    if (refuse_header(hd, name, error)) {
-      RARCloseArchive(h);
-      return false;
-    }
-    sink.out = &out;
-    r = RARProcessFile(h, RAR_TEST, nullptr, nullptr);
-    RARCloseArchive(h);
-    if (sink.over || r != ERAR_SUCCESS) out.clear();
-    if (sink.over) {
+    if (out.size() + static_cast<size_t>(n) > limit) {
+      out.clear();
       error = "rar: '" + name + "' unpacks to more than " + std::to_string(limit) +
               " bytes; next: unpack it with a RAR tool and name the file inside";
       return false;
     }
-    if (r != ERAR_SUCCESS) {
-      error = "rar: '" + name + "' does not unpack: " + error_name(r) +
-              "; next: download it again, or unpack it with a RAR tool and name the file inside";
-      return false;
-    }
-    return true;
+    out.insert(out.end(), chunk, chunk + n);
   }
 }
 
@@ -323,9 +286,9 @@ std::vector<uint8_t> write_rar(
     const bool dir = !name.empty() && name.back() == '/';
     const std::string stored = dir ? name.substr(0, name.size() - 1) : name;
     std::vector<uint8_t> h;
-    put_vint(h, 2);            // a file header
-    put_vint(h, dir ? 0 : 2);  // the data area follows (none for a directory)
-    if (!dir) put_vint(h, data.size());
+    put_vint(h, 2);  // a file header
+    put_vint(h, 2);  // a data area follows (an empty one for a directory)
+    put_vint(h, dir ? 0 : data.size());
     put_vint(h, dir ? 1 : 4);  // a directory, or a file with its CRC-32
     put_vint(h, dir ? 0 : data.size());
     put_vint(h, dir ? 0x10 : 0x20);  // attributes: a directory or an archived file
