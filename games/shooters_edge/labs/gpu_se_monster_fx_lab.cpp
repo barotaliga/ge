@@ -1,7 +1,9 @@
 // LAB `se-monster-fx`: THE MONSTERS' ATTACKS, CLASSIC BESIDE THE MODERN LOOK. A campaign
 // on the listen server (client/listen.hpp) with the packs' own single-player program, on a map the
 // kind lives on. For each kind in `--kinds` its first monster with a clear way to it is found, and
-// the player stood in front of it, unhurt (god mode) but seen, so it wakes and attacks. The run is
+// the player stood in front of it, unhurt (god mode) but seen, so it wakes and attacks (a monster
+// that waits for the map's trigger, the boss, is woken first; the player stays at the map's start
+// for it, since its pit is lava). The run is
 // played once to find the moment its first shot leaves (a monster's missile appears, or a beam or
 // a grenade), then again from the start, filmed from beside the line between them from a little
 // before the shot to `--seconds` after it, every look side by side in one picture:
@@ -43,6 +45,7 @@
 #include "lab/lab.hpp"
 #include "lab/labs/explosion_scene.hpp"
 #include "progs/file.hpp"
+#include "progs/vm.hpp"
 #include "shooter/server.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/app/monster_fx.hpp"
@@ -53,17 +56,21 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/net/qw_game.hpp"
+#include "shooters_edge/server/qc_server.hpp"
+#include "shooters_edge/server/rules_runner.hpp"
+#include "shooters_edge/sim/qc_program.hpp"
 
 namespace {
 
 namespace cl = shooters_edge::client;
+namespace sv = shooters_edge::server;
 namespace fx = shooters_edge::effects;
 namespace gl = ge::lab;
 namespace br = ge::brush;
 namespace sh = ge::shooter;
 namespace es = ge::lab::explosion_scene;
 
-constexpr float kFlMonster = 32, kFlGod = 64;  // the program's `flags` bits
+constexpr float kFlGod = 64;  // the program's `flags` bit
 constexpr int kLooks = 2;
 const char* const kLookNames[kLooks] = {"classic", "modern"};
 
@@ -74,8 +81,10 @@ struct Kind {
   const char* model;
   const char* map;
   const char* shot;
-  const char* shot_model;  // its shot's model ("": a beam or its gun's flash)
-  float range = 0;         // units the player stands off (0: --range)
+  const char* shot_model;   // its shot's model ("": a beam or its gun's flash)
+  float range = 0;          // units the player stands off (0: --range)
+  float near = 96;          // units from it a shot is its own when it appears
+  bool from_start = false;  // the player stays where the map starts him (the boss's pit is lava)
 };
 constexpr Kind kKinds[] = {
     {"wizard", "wizard", "e1m3,e1m4,e1m5,e2m4,e3m5", "acid spit", "progs/w_spike.mdl"},
@@ -86,7 +95,7 @@ constexpr Kind kKinds[] = {
     {"zombie", "zombie", "e1m3,e2m6,e4m3", "flesh", "progs/zom_gib.mdl", 160},
     {"ogre", "ogre", "e1m2,e1m3,e1m4", "grenade", "progs/grenade.mdl"},
     {"shambler", "shambler", "e1m3,e1m5,e2m6,e1m8", "lightning", ""},
-    {"boss", "boss", "e1m7", "lava ball", "progs/lavaball.mdl"},
+    {"boss", "boss", "e1m7", "lava ball", "progs/lavaball.mdl", 0, 320, true},  // from its hand
 };
 
 std::string model_of(const cl::Listen& l, int e) {
@@ -100,8 +109,7 @@ std::vector<int> monsters_of(const cl::Listen& l, const std::string& model) {
   for (int e = sh::kMaxClients + 1; e < l.server->sv.num_edicts; e++) {
     const sh::Edict& ed = l.server->sv.edicts[size_t(e)];
     if (ed.free) continue;
-    const int flags = static_cast<int>(cl::field_named(l, e, "flags"));
-    if ((flags & static_cast<int>(kFlMonster)) == 0) continue;
+    // By its model alone: the boss never sets the monster flag and takes no blows.
     if (cl::field_named(l, e, "health") <= 0) continue;
     if (model_of(l, e) == "progs/" + model + ".mdl") out.push_back(e);
   }
@@ -155,6 +163,37 @@ struct Staged {
   float yaw = 0, pitch = 0;
 };
 
+// A monster that waits for its trigger (the boss in its lava, no model until then) woken: the `use`
+// of every `monster_<model>` thing with no model yet, called with the player as `activator`, as
+// the map's trigger would.
+void wake_waiting(cl::Listen& l, const Kind& k) {
+  if (l.rules == nullptr) return;
+  sv::QcServer* s = sv::qc_of(*l.rules);
+  if (s == nullptr) return;
+  namespace pg = ge::progs;
+  const pg::Progs& p = *s->q.vm.progs;
+  const pg::Def* use = pg::find_field(p, "use");
+  const pg::Def* self = pg::find_global(p, "self");
+  const pg::Def* other = pg::find_global(p, "other");
+  const pg::Def* activator = pg::find_global(p, "activator");
+  if (use == nullptr || self == nullptr || other == nullptr || activator == nullptr) return;
+  const std::string wanted = std::string("monster_") + k.model;
+  for (int e = sh::kMaxClients + 1; e < s->sv.num_edicts; e++) {
+    const sh::Edict& ed = s->sv.edicts[size_t(e)];
+    if (ed.free || ed.modelindex > 0 || cl::string_field_named(l, e, "classname") != wanted)
+      continue;
+    const auto fn = static_cast<int32_t>(*pg::entity_field(s->q.vm, e, use->offset));
+    if (fn <= 0) continue;
+    pg::Vm& vm = s->q.vm;
+    shooters_edge::sim::enter_qc(s->q, s->sv);
+    vm.globals[size_t(self->offset)] = static_cast<uint32_t>(pg::entity_value(vm, e));
+    vm.globals[size_t(other->offset)] = static_cast<uint32_t>(pg::entity_value(vm, 1));
+    vm.globals[size_t(activator->offset)] = static_cast<uint32_t>(pg::entity_value(vm, 1));
+    shooters_edge::sim::run_qc(s->q, fn);
+    shooters_edge::sim::leave_qc(s->q);
+  }
+}
+
 // The map started, the monster found and the player stood before it; false (noted) when none is.
 bool stage(gl::Lab& lab, const Setup& s, const Kind& k, const std::string& map_name, Staged& g,
            bool quiet) {
@@ -166,9 +205,18 @@ bool stage(gl::Lab& lab, const Setup& s, const Kind& k, const std::string& map_n
     lab.note(std::string("se-monster-fx: ") + k.name + ": " + error);
     return false;
   }
+  wake_waiting(g.l, k);
   for (int i = 0; i < 40; i++) cl::listen_frame(g.l, {});
   for (const int e : monsters_of(g.l, k.model)) {
     const sh::Edict& ed = g.l.server->sv.edicts[size_t(e)];
+    if (k.from_start) {
+      g.monster = e;
+      g.at = ed.origin;
+      g.stand = g.l.server->sv.edicts[1].origin;
+      g.yaw = static_cast<float>(ge::core::libm::atan2(g.at.y - g.stand.y, g.at.x - g.stand.x) *
+                                 180.0 / 3.14159265358979);
+      break;
+    }
     for (const float share : {1.f, 0.75f, 0.5f, 0.35f})
       if (stand_off(g.l, ed.origin, ed.angles.y, (k.range > 0 ? k.range : s.range) * share, g.stand,
                     g.yaw)) {
@@ -214,7 +262,7 @@ int first_shot(const Setup& s, const Kind& k, Staged& g) {
     for (int e = sh::kMaxClients + 1; e < g.l.server->sv.num_edicts; e++) {
       if (model_of(g.l, e) != k.shot_model) continue;
       const sh::Vec3f p = g.l.server->sv.edicts[size_t(e)].origin;
-      if (ge::core::hypot3(p.x - me.x, p.y - me.y, p.z - me.z) < 96) return i;
+      if (ge::core::hypot3(p.x - me.x, p.y - me.y, p.z - me.z) < k.near) return i;
     }
     if (k.shot_model[0] == 0 && (int(cl::field_named(g.l, g.monster, "effects")) & 2) != 0)
       return i;  // a gun's flash

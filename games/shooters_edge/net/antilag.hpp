@@ -28,7 +28,7 @@
 // ge:keywords antilag_place antilag_wanted cl_antilag sv_antilag_max sv_antilag_projectiles
 // ge:keywords sv_antilag_interp teleport-reset crouch-rewind
 // ge:skill net shooter
-// ge:test tests/shooters_edge_qw_antilag_test.cpp
+// ge:test tests/shooters_edge_antilag_test.cpp
 #pragma once
 
 #include <string>

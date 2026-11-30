@@ -473,18 +473,36 @@ int64_t way_break_out(WayThrough& w, MapNav& nav, const ge::shooterbots::BotView
         sh::trace_move(s.sv, a, {-16, -16, -24}, {16, 16, 32}, b, sh::kTraceNoMonsters, me);
     return !tr.startsolid && (tr.fraction >= 1 || tr.ent <= 0);
   };
-  const NavBreakout b = nav_break_out(nav.world, nav.move, g, reached, nav.trap, clear);
+  // Proven at the server's gravity (the graph's at the game's usual: e1m8's is an eighth of it,
+  // and its ledges are reached by its long jumps only).
+  sh::MoveSettings move = nav.move;
+  move.gravity = s.sv.set.move.gravity;
+  // A jump rises jump_speed^2 / 2g (36 at the usual 800, 364 at e1m8's 100): the heights tried
+  // up go with it, a margin under the top.
+  NavBreakoutSettings set;
+  constexpr float kJumpSpeed = 270, kRiseMargin = 0.8f;
+  if (move.gravity > 0)
+    set.up = std::max(set.up, kRiseMargin * kJumpSpeed * kJumpSpeed / (2 * move.gravity));
+  // The steps left out of reach (a button, a key, a trigger) tried first.
+  std::vector<int32_t> wanted;
+  for (const WayStep& st : w.steps)
+    if (!st.done && st.node >= 0 && !reached[static_cast<size_t>(st.node)] &&
+        (st.kind == WayKind::button || st.kind == WayKind::key || st.kind == WayKind::trigger))
+      wanted.push_back(st.node);
+  set.wanted = wanted;
+  const NavBreakout b = nav_break_out(nav.world, move, g, reached, nav.trap, clear, set);
   if (w.log) {
     char line[320];
-    std::snprintf(line, sizeof line,
-                  "  boxed in at %.1f s: %d floor nodes reached, %d not; the nearest not reached "
-                  "%.0f across (%.0f %.0f %.0f to %.0f %.0f %.0f); %d landings tried in %d proofs, "
-                  "%zu ways out",
-                  t, b.reached, b.unreached, static_cast<double>(b.nearest),
-                  static_cast<double>(b.nearest_from.x), static_cast<double>(b.nearest_from.y),
-                  static_cast<double>(b.nearest_from.z), static_cast<double>(b.nearest_to.x),
-                  static_cast<double>(b.nearest_to.y), static_cast<double>(b.nearest_to.z), b.tried,
-                  b.proofs, b.links.size());
+    std::snprintf(
+        line, sizeof line,
+        "  boxed in at %.1f s: %d floor nodes reached, %d not; the nearest not reached "
+        "%.0f across (%.0f %.0f %.0f to %.0f %.0f %.0f); %d landings tried (%d toward %zu "
+        "steps out of reach) in %d proofs, %zu ways out",
+        t, b.reached, b.unreached, static_cast<double>(b.nearest),
+        static_cast<double>(b.nearest_from.x), static_cast<double>(b.nearest_from.y),
+        static_cast<double>(b.nearest_from.z), static_cast<double>(b.nearest_to.x),
+        static_cast<double>(b.nearest_to.y), static_cast<double>(b.nearest_to.z), b.tried,
+        b.wanted_tried, wanted.size(), b.proofs, b.links.size());
     w.log->push_back(line);
   }
   if (b.links.empty()) return 0;

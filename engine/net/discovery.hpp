@@ -10,7 +10,8 @@
 //   probe   "geLN" 1, protocol u32, nonce u64, padding to kProbeSize
 //   advert  "geLN" 2, protocol u32, nonce u64, then the advert's body:
 //           the session's port u16, seated u8, max u8, phase u8, session id u64, flags u8,
-//           name (u8 length, bytes)
+//           with kAdvertSealed the host id u64 and its master's tag u64, then
+//           name (u8 length, bytes; kSealedAdvertName at most when sealed, so never longer)
 // The body is also how the rendezvous lists a session (rendezvous.hpp), so a host found on the
 // LAN and the same host listed on the internet carry the same session id and the browser shows
 // it once.
@@ -45,14 +46,19 @@ constexpr size_t kMaxAdvertName = kProbeSize - kAdvertHead - kAdvertBody;  // ne
 
 // Advert::flags.
 constexpr uint8_t kAdvertLocked = 1;  // joining takes a password (the game checks it)
+// Its node takes a connect only with a connect token (token.hpp) that the master `tag` names
+// sells for `host_id`: a browser asks the player's account there before it joins.
+constexpr uint8_t kAdvertSealed = 2;
+constexpr size_t kSealedAdvertName = kMaxAdvertName - 16;  // the host id and the tag take the rest
 
 // What a host says about itself; `port` is the port its session's node listens on.
 struct Advert {
+  uint64_t session = 0;           // the host's id at the rendezvous (0: none, the LAN only)
+  uint64_t host_id = 0, tag = 0;  // with kAdvertSealed: the host's id and its master's tag
   uint32_t protocol = 0;
-  uint16_t port = 0;
   int seated = 0, max_players = 0;
+  uint16_t port = 0;
   SessionPhase phase = SessionPhase::lobby;
-  uint64_t session = 0;  // the host's id at the rendezvous (0: none, the LAN only)
   uint8_t flags = 0;
   char name[kMaxAdvertName + 1] = {};
 };

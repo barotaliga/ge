@@ -658,6 +658,20 @@ TEST(an_impulse_is_sent_once_however_many_frames_a_wall_frame_runs) {
   CHECK(l.impulse == 0);
 }
 
+// `spectator 1`, as a QuakeWorld or Quake II player types it before joining to watch, is a setting
+// the console knows (the join reads it), its default empty: play.
+TEST(spectator_is_a_setting_a_player_types_before_joining) {
+  ge::console::Console con;
+  cl::UserInfo info;
+  cl::add_user_info_cvars(con, info);
+  const ge::console::Cvar* v = con.cvars().find("spectator");
+  CHECK(v != nullptr && v->value.empty());
+  con.execute("spectator 1");
+  CHECK(info.spectator == "1");
+  con.execute("spectator watchers");  // a server's spectators' password
+  CHECK(info.spectator == "watchers");
+}
+
 TEST(the_hud_reads_the_launcher_and_its_rockets) {
   cl::Listen l;
   if (!start(l)) return;
@@ -835,7 +849,7 @@ TEST(a_quake_ii_recording_s_hand_holds_the_weapon_its_view_model_names) {
 }
 
 TEST(a_predicted_shot_or_the_server_s_shot_sound_fires_the_hand_once) {
-  // net/qw_weapon.hpp counts each predicted shot in own_shots: the hand fires on each, once.
+  // net/remote_weapon.hpp counts each predicted shot in own_shots: the hand fires on each, once.
   cl::DemoState s;
   s.stats[cl::kStatHealth] = 100;
   s.stats[cl::kStatWeapon] = 5;

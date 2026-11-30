@@ -21,7 +21,7 @@ its rows here in the PR that lifts or leaves each thing; each system's page has 
 | Chat ignore lists, console scripting | client | `engine/console` |
 | Rates, bans, rcon, flood rules, overtime, timeouts, votes, prewar, the home map | server | `engine/server` |
 | The server's settings browsed in the menu, votes starred and asked on leaving; stock servers read from their info and listings | server, client | `engine/server/sheet.hpp`, `plugins/classic/server_sheet.hpp`, `menu/server_page.hpp` |
-| Lag compensation for hitscan and missiles: levels, a cap, the box rewound, teleports never blended, a player's opt-out | network | `net/qw_antilag.hpp`, both games' servers |
+| Lag compensation for hitscan and missiles: levels, a cap, the box rewound, teleports never blended, a player's opt-out | network | `net/antilag.hpp`, both games' servers |
 | Gib, body and flame filters | models | `client/model_filters.hpp` |
 | Stand-in pictures by name, alpha and all | content | the shared adapter calls |
 | Accounts, masters, a website of live games | online | `engine/account`, `engine/hub` |

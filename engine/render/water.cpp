@@ -15,6 +15,7 @@
 
 #include "core/libm/libm.hpp"
 #include "core/prng.hpp"
+#include "render/room_probe.hpp"
 #include "render/water.wgsl.hpp"
 #include "render/water_below.wgsl.hpp"
 #include "render/water_copy.wgsl.hpp"
@@ -167,7 +168,7 @@ void bind_body(gpu::Device& device, const Water& water, Water::Slot& slot, int i
   slot.group =
       make_group(device, "water", water.layout,
                  {slot.uniform, slot.waves, water.scene_colour_view, water.scene_depth_view,
-                  slot.rings, slot.shore_view, mirror, mirror_depth, up});
+                  slot.rings, slot.shore_view, mirror, mirror_depth, up, water.probe_view});
 }
 
 }  // namespace
@@ -288,16 +289,18 @@ std::vector<water::Component> chop_waves(double rms_slope, int count, uint32_t s
 
 void create_water(gpu::Device& device, gpu::PipelineSet& pipelines, Water& water,
                   const wgpu::BindGroupLayout& /*frame: water reads only kFrameWater of it*/) {
-  water.layout =
-      make_layout(device, "water",
-                  {Slot::uniform, Slot::storage_read, Slot::texture, Slot::texture_raw,
-                   Slot::storage_read, Slot::texture, Slot::texture, Slot::depth, Slot::texture},
-                  wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
+  water.layout = make_layout(
+      device, "water",
+      {Slot::uniform, Slot::storage_read, Slot::texture, Slot::texture_raw, Slot::storage_read,
+       Slot::texture, Slot::texture, Slot::depth, Slot::texture, Slot::cube},
+      wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
   {
     const auto usage = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
     water.blank_colour = make_texture(device, "water.blank", 1, 1, 1, kHdrFormat, usage);
     water.blank_depth = make_texture(device, "water.blank.depth", 1, 1, 1, kDepthFormat, usage);
     water.blank_colour_view = water.blank_colour.CreateView();
+    water.probe_blank = make_blank_cube(device, "water.probe.blank", water.probe_blank_view);
+    water.probe_view = water.probe_blank_view;
     water.blank_depth_view = water.blank_depth.CreateView();
   }
   water.copy_layout =
@@ -516,6 +519,14 @@ void create_water_targets(gpu::Device& device, Water& water, const FrameTargets&
 
 void set_water_views(gpu::Device& device, Water& water, const WaterViews& views) {
   water.views = views;
+  for (size_t i = 0; i < water.bodies.size(); ++i)
+    bind_body(device, water, water.bodies[i], static_cast<int>(i));
+}
+
+void set_water_probe(gpu::Device& device, Water& water, const wgpu::TextureView* cube) {
+  const wgpu::TextureView& v = cube != nullptr ? *cube : water.probe_blank_view;
+  if (v.Get() == water.probe_view.Get()) return;
+  water.probe_view = v;
   for (size_t i = 0; i < water.bodies.size(); ++i)
     bind_body(device, water, water.bodies[i], static_cast<int>(i));
 }

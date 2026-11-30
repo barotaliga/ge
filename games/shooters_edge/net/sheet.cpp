@@ -1,10 +1,10 @@
-// Shooter's Edge's QuakeWorld server's settings sheet (qw_sheet.hpp).
+// Shooter's Edge's QuakeWorld server's settings sheet (sheet.hpp).
 //
 // ge:summary The QuakeWorld server's sheet rows from its rules, votes and aids; svc ge_sheet
 // ge:keywords qw_sheet_rows qw_send_sheet qw_sheet_group
 // ge:skill net shooter
-// ge:test tests/shooters_edge_qw_sheet_test.cpp
-#include "shooters_edge/net/qw_sheet.hpp"
+// ge:test tests/shooters_edge_sheet_test.cpp
+#include "shooters_edge/net/sheet.hpp"
 
 #include <array>
 #include <cctype>

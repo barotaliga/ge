@@ -132,8 +132,9 @@ struct GameProfile {
 
 inline constexpr ProgramFile kQ1Multiplayer[] = {{.name = "qwprogs.dat"}, {.name = "progs.dat"}};
 inline constexpr ProgramFile kQ1SinglePlayer[] = {{.name = "progs.dat"}};
-inline constexpr std::string_view kQ1Demos[] = {
-    ".dem", ".mvd", ".qwdv", ".mvdv", ".mvdz", ".qwdz", ".mvdvz", ".qwdvz", ".ged", ".geds", ".dz"};
+inline constexpr std::string_view kQ1Demos[] = {".dem",   ".qwd",  ".mvd",  ".qwdv",
+                                                ".mvdv",  ".mvdz", ".qwdz", ".mvdvz",
+                                                ".qwdvz", ".ged",  ".geds", ".dz"};
 
 inline constexpr std::string_view kQ1Held[] = {
     "progs/v_axe.mdl",   "progs/v_shot.mdl", "progs/v_shot2.mdl", "progs/v_nail.mdl",

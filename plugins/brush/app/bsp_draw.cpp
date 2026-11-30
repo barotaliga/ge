@@ -17,6 +17,7 @@
 #include "brush/app/bsp_fix.wgsl.hpp"
 #include "brush/app/bsp_flames.hpp"
 #include "brush/app/bsp_shadow.wgsl.hpp"
+#include "render/room_probe.hpp"
 #include "render/sky.hpp"
 #include "render/view.hpp"
 #include "water/glow.hpp"
@@ -230,6 +231,27 @@ std::vector<PointLight> portal_lights(const Scene& scene) {
   return out;
 }
 
+namespace {
+
+// Group 1 over the draw's inputs and its room probe (set_bsp_probe makes it again).
+void make_bsp_group(gpu::Device& device, BspDraw& d) {
+  d.group = r::make_group(
+      device, "bsp", d.layout,
+      {d.uniform, d.atlas.CreateView(), d.light.CreateView(), d.light_sampler, d.lights,
+       d.cubes_view, d.compare, d.orthos_view, d.rebake_rgb.CreateView(), d.rebake_dir.CreateView(),
+       d.frames, d.movers, d.surface.CreateView(), d.rebake_bounce.CreateView(),
+       d.cover.CreateView(), d.grid, d.caster_cubes_view, d.sky_box.CreateView(), d.probe_view});
+}
+
+}  // namespace
+
+void set_bsp_probe(gpu::Device& device, BspDraw& d, const wgpu::TextureView* cube) {
+  const wgpu::TextureView& v = cube != nullptr ? *cube : d.probe_blank_view;
+  if (v.Get() == d.probe_view.Get()) return;
+  d.probe_view = v;
+  make_bsp_group(device, d);
+}
+
 void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, const Scene& scene,
                 const wgpu::BindGroupLayout& frame) {
   d.scene = &scene;
@@ -407,14 +429,11 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
       {Slot::uniform, Slot::texture, Slot::texture, Slot::sampler, Slot::storage_read,
        Slot::depth_array, Slot::compare, Slot::depth_array, Slot::texture, Slot::texture,
        Slot::storage_read, Slot::storage_read, Slot::texture, Slot::texture, Slot::texture,
-       Slot::storage_read, Slot::depth_array, Slot::texture},
+       Slot::storage_read, Slot::depth_array, Slot::texture, Slot::cube},
       both);
-  d.group = r::make_group(
-      device, "bsp", d.layout,
-      {d.uniform, d.atlas.CreateView(), d.light.CreateView(), d.light_sampler, d.lights,
-       d.cubes_view, d.compare, d.orthos_view, d.rebake_rgb.CreateView(), d.rebake_dir.CreateView(),
-       d.frames, d.movers, d.surface.CreateView(), d.rebake_bounce.CreateView(),
-       d.cover.CreateView(), d.grid, d.caster_cubes_view, d.sky_box.CreateView()});
+  d.probe_blank = r::make_blank_cube(device, "bsp.probe.blank", d.probe_blank_view);
+  d.probe_view = d.probe_blank_view;
+  make_bsp_group(device, d);
   d.fix_layout = r::make_layout(device, "bsp.sky", {Slot::texture, Slot::uniform},
                                 wgpu::ShaderStage::Fragment);
   d.shadow_layout = r::make_layout(device, "bsp.shadows", {Slot::storage_read}, both);
@@ -645,7 +664,8 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   // The lights offered: the map's own first (light_pick.hpp's reach lists follow their order),
   // then the pools', the teleporters' and the moment's.
   d.dynamic_points.clear();
-  if (lights) {
+  d.dynamic_cubes.assign(d.dynamic.size(), {-1.0f, 0.0f});
+  if (lights || overlay) {
     // The pools' lights at the options' strengths, copied before any is offered.
     const auto scaled = [](const std::vector<PointLight>& from, double k,
                            std::vector<PointLight>& to) {
@@ -675,6 +695,12 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   offers.clear();
   if (picked) {
     for (const PointLight& l : s.lights) offers.push_back({&l, false});
+  }
+  if (overlay && o.moving_casters > 0) {
+    // Over the lightmaps the dynamic lights add to the map's own light in the shader; the ones
+    // that ask, `casts`, are offered for a cube alone, so the walls keep their light in its room.
+    for (size_t i = 0; i < d.dynamic_points.size(); ++i)
+      if (d.dynamic[i].casts) offers.push_back({&d.dynamic_points[i], true, true});
   }
   if (lights) {
     for (const PointLight& l : d.lava_points) offers.push_back({&l, false});
@@ -747,6 +773,17 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     const int row = row_of[at];
     const int slot = row >= 0 ? d.deal.slot[size_t(row)] : -1;
     const double fade = row >= 0 ? d.deal.fade[size_t(row)] : 1.0;
+    if (overlay && offer.dynamic) {
+      // A dynamic light over the lightmaps: not one of the overlay's lights (the lightmaps never
+      // held its light), only its cube, read by the dynamic lights' own path (below).
+      const size_t i = size_t(offer.light - d.dynamic_points.data());
+      if (slot >= 0 && fade > 0 && i < d.dynamic_cubes.size()) {
+        double sphere[4];
+        light_sphere(*offer.light, o.bonfires, sphere);
+        d.dynamic_cubes[i] = {float(slot * 6), float(sphere[3])};
+      }
+      continue;
+    }
     if (fade <= 0) continue;  // waiting for its cube: dark this frame
     GpuLight g{};
     double near = 0;  // m: what its light is softened over near it (`near_soft`)
@@ -883,7 +920,8 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
       set4(g.pos, dl.pos[0], dl.pos[1], dl.pos[2], std::max(dl.radius, 0.01));
       const double k = o.dynamic_strength * dl.boost;
       set4(g.colour, dl.colour[0] * k, dl.colour[1] * k, dl.colour[2] * k, 0);
-      set4(g.info, -1, 0, 1, 0);
+      // x: its cube's first layer (-1 none), y: the cube's far, m.
+      set4(g.info, d.dynamic_cubes[i][0], d.dynamic_cubes[i][1], 1, 0);
       set4(g.spot, 0, -1, 0, -2);
       set4(g.more, -1, kPointSourceM, 0, 0);
       d.frame_lights.push_back(g);

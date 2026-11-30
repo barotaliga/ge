@@ -53,10 +53,10 @@
 #include "shooters_edge/net/qw_match_rules.hpp"
 #include "shooters_edge/net/qw_qtv.hpp"
 #include "shooters_edge/net/qw_referee.hpp"
-#include "shooters_edge/net/qw_report.hpp"
 #include "shooters_edge/net/qw_server.hpp"
-#include "shooters_edge/net/qw_sheet.hpp"
 #include "shooters_edge/net/server_words.hpp"
+#include "shooters_edge/net/sheet.hpp"
+#include "shooters_edge/net/tally.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/commands.hpp"
@@ -131,7 +131,7 @@ struct Game {
   // The players' votes on the settings for this map (engine/server/vote.hpp): a passed one is
   // written into `settings.rules`, so a restart keeps it, and put back when the map changes.
   gs::VoteBook vote;
-  uint32_t sheet_watchers = 0;  // the slots that asked for the settings sheet (qw_sheet.hpp)
+  uint32_t sheet_watchers = 0;           // the slots that asked for the settings sheet (sheet.hpp)
   std::array<QwSheetOut, 32> sheet_out;  // each slot's sheet still going out
   // Timeouts in the match (engine/server/timeout.hpp): the rules paused while one is on, by the
   // server's clock (`now_s`, which runs on through the pause).
@@ -825,7 +825,7 @@ bool vote_check(void* ctx, std::string_view name, std::string_view value, gs::Vo
   return true;
 }
 
-// The settings sheet (qw_sheet.hpp) as the server stands now, and sent to everyone keeping it.
+// The settings sheet (sheet.hpp) as the server stands now, and sent to everyone keeping it.
 void sheet_rows(const Game& g, gs::SettingsSheet& out) {
   QwSheetFacts f;
   f.rules = all_rules();
@@ -1114,7 +1114,7 @@ double rule_number(const Game& g, const char* name) {
 }
 
 // The match's tally after the rules' frame: it counts a deathmatch's players, in a lobby's match
-// alone when the server has one (qw_report.hpp).
+// alone when the server has one (tally.hpp).
 void tally(Game& g) {
   std::array<uint64_t, sh::kMaxClients> accounts{};
   if (g.login)
@@ -1409,7 +1409,7 @@ QwRefereeGame referee_game(Game& g) {
 // A client's words before the mod: the admin's, the vote's, a room's `addbot`, sv_lobby's own.
 bool room_words(void* ctx, int slot, const std::string& line) {
   Game& g = *static_cast<Game*>(ctx);
-  if (g.qw && line.starts_with("ge_sheet") && slot >= 0 && slot < 32) {  // qw_sheet.hpp
+  if (g.qw && line.starts_with("ge_sheet") && slot >= 0 && slot < 32) {  // sheet.hpp
     const uint32_t bit = 1u << slot;
     g.sheet_watchers = line == "ge_sheet stop" ? g.sheet_watchers & ~bit : g.sheet_watchers | bit;
     if (line != "ge_sheet stop") {
@@ -1763,7 +1763,7 @@ bool console_line(void* g, const std::string& line) {
   return game.rules.console(line);
 }
 
-// The match that just ended, once (qw_report.hpp).
+// The match that just ended, once (tally.hpp).
 // The lobby's phase (sv_lobby), else the match: what the core's features act on (sv_autorecord).
 gs::LobbyPhase phase(const void* g) {
   const Game& game = *static_cast<const Game*>(g);

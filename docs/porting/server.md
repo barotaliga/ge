@@ -31,7 +31,7 @@ what clients send. The design is `docs/servers.md`; this page places a game's pi
 
 OPTIONS ▸ SERVER SETTINGS (`docs/servers.md` § The settings sheet) works for a game once it gives
 three things: its server's `ServerGame::sheet` (the rows from its rules, each rule's group and words,
-the vote's lists; Shooter's Edge's `net/qw_sheet.hpp` is the pattern), a wire for its own clients
+the vote's lists; Shooter's Edge's `net/sheet.hpp` is the pattern), a wire for its own clients
 (a bit in its extension set and one message carrying `sheet_row_text`, paced on the reliable
 channel), and readers for the stock servers of that game in `plugins/classic/server_sheet.hpp`
 (what a joined client can ask without a word the server would echo as chat). A protocol whose

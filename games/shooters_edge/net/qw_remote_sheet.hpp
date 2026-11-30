@@ -22,7 +22,7 @@
 // ge:keywords server-settings settings-sheet serversheet ge_sheet listing-lines status1 info
 // ge:keywords stock-server listen-server
 // ge:skill net shooter
-// ge:test tests/shooters_edge_qw_sheet_test.cpp
+// ge:test tests/shooters_edge_sheet_test.cpp
 #pragma once
 
 #include <functional>

@@ -35,8 +35,14 @@ void write_advert_body(Writer& w, const Advert& a) {
   write_u8(w, static_cast<uint8_t>(a.phase));
   write_u64(w, a.session);
   write_u8(w, a.flags);
+  const bool sealed = (a.flags & kAdvertSealed) != 0;
+  if (sealed) {
+    write_u64(w, a.host_id);
+    write_u64(w, a.tag);
+  }
+  const size_t most = sealed ? kSealedAdvertName : kMaxAdvertName;
   size_t name = std::strlen(a.name);
-  if (name > kMaxAdvertName) name = kMaxAdvertName;
+  if (name > most) name = most;
   write_u8(w, static_cast<uint8_t>(name));
   write_bytes(w, a.name, name);
 }
@@ -48,8 +54,11 @@ bool read_advert_body(Reader& r, Advert& a) {
   a.phase = read_u8(r) ? SessionPhase::playing : SessionPhase::lobby;
   a.session = read_u64(r);
   a.flags = read_u8(r);
+  const bool sealed = (a.flags & kAdvertSealed) != 0;
+  a.host_id = sealed ? read_u64(r) : 0;
+  a.tag = sealed ? read_u64(r) : 0;
   const size_t name = read_u8(r);
-  if (r.bad || name > kMaxAdvertName) return false;
+  if (r.bad || name > (sealed ? kSealedAdvertName : kMaxAdvertName)) return false;
   read_bytes(r, a.name, name);
   if (r.bad) return false;
   a.name[name] = 0;

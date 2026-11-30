@@ -56,6 +56,7 @@ Q2ClientConfig q2_config(Remote& r, const ClientConfig& cfg) {
   s.live_mic = cfg.live_mic;
   s.voice_to = cfg.voice_to;
   s.spectator = cfg.spectator;
+  s.spectator_password = cfg.spectator_password;
   s.password = cfg.password;
   s.qport = cfg.qport;
   s.timeout = cfg.timeout;  // cl_timeout (0: never)
@@ -236,6 +237,7 @@ bool q2_user_info_moved(Q2ClientConfig& q,
 
 void q2_remote_start(Remote& r, const ClientConfig& cfg) {
   r.q2 = std::make_unique<Q2ClientEnd>();
+  r.demo = client::Demo{};      // the last join's level and its end left behind
   if (!r.stuff_file.empty()) {  // the whitelist read again at each join
     std::ifstream in(r.stuff_file, std::ios::binary);
     std::ostringstream text;

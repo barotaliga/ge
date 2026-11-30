@@ -8,6 +8,7 @@
 // ge:summary Tests for the way: a closet behind a barred door is a trap; the chase clock runs on
 // ge:keywords test way_through way_shut_trap shuttrap trap closet barred door drop core e1m4
 // ge:keywords way_link_in_box rim boss1 way_prey_run prey chase-clock jail1
+// ge:keywords way_prey_trapped hopeful
 // ge:skill shooterbots testing
 #include <cstdint>
 #include <vector>
@@ -62,6 +63,26 @@ TEST(the_closet_is_no_trap_once_its_door_is_not_barred) {
   // Another door barred: still a way back through this one.
   const std::vector<uint8_t> other = sb::way_shut_trap(g, core, {kDoor + 1});
   CHECK(other[2] == 0);
+}
+
+// The prey in the closet while every door is hoped open (`hopeful_until`: the plan bars none):
+// the traps from the doors shut with no hope taken still hold it, so he is never sent down to it
+// (e1m4's ogres in the pit, chased in at 441 s, stood him there for the rest of the map).
+TEST(prey_in_a_closet_whose_door_is_shut_waits_while_every_door_is_hoped_open) {
+  const sb::NavGraph g = closet();
+  const std::vector<uint8_t> core{1, 1, 0};
+  const std::vector<uint8_t> pools(3, 0);
+  const std::vector<uint8_t> hoped = sb::way_shut_trap(g, core, {});
+  CHECK(!sb::way_prey_trapped(pools, hoped, 2, 1));  // the plan's own traps: none
+  const std::vector<uint8_t> held = sb::way_shut_trap(g, core, {kDoor});
+  CHECK_MSG(sb::way_prey_trapped(pools, held, 2, 1),
+            "prey in a closet behind a door still shut was chased from the core while the doors "
+            "were hoped open: the held traps (WayThrough::held_trap) must hold it "
+            "(way_prey_trapped in way_gates.cpp)");
+  CHECK(!sb::way_prey_trapped(pools, held, 2, 2));  // in it himself: fought there
+  CHECK(!sb::way_prey_trapped(pools, held, 0, 1));  // in the core: chased
+  // A pool he cannot climb out of holds it too.
+  CHECK(sb::way_prey_trapped({0, 0, 1}, {}, 2, 0));
 }
 
 // A shut wall's box (boss1's before the lift: x -1188..-1176, grown by the player's box): a node 4

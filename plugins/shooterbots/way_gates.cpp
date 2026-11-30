@@ -2,7 +2,7 @@
 //
 // ge:summary Triggers a button wakes: the names that wake one, touch doors, the near side's node
 // ge:keywords way_gate_names way_wake_gates way_touch_opened way_trigger_sides triggered gate
-// ge:keywords deathtarget gate_dead way_shut_trap shut-trap
+// ge:keywords deathtarget gate_dead way_shut_trap shut-trap way_prey_trapped held-trap
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_companion_test.cpp
 #include "shooterbots/way_gates.hpp"
@@ -310,6 +310,16 @@ std::vector<uint8_t> way_shut_trap(const NavGraph& g, const std::vector<uint8_t>
   }
   for (size_t n = 0; n < nn; n++) out[n] = back[n] ? 0 : 1;
   return out;
+}
+
+bool way_prey_trapped(const std::vector<uint8_t>& trap, const std::vector<uint8_t>& held, int32_t n,
+                      int32_t from) {
+  const auto at = [&](int32_t x) {
+    if (x < 0) return false;
+    const auto i = static_cast<size_t>(x);
+    return (i < trap.size() && trap[i] != 0) || (i < held.size() && held[i] != 0);
+  };
+  return at(n) && !at(from);
 }
 
 }  // namespace ge::shooterbots

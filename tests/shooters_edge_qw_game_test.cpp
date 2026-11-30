@@ -199,6 +199,85 @@ TEST(classic_game_is_listed_at_the_rendezvous_on_its_native_node) {
   CHECK(!s.listing);
 }
 
+namespace {
+
+// A match behind a home router that lets no stranger in: the browser finds it at the rendezvous,
+// a classic ask to its listed address never answers, and our client joins it through the
+// rendezvous by its session and plays.
+void joined_through_the_rendezvous(gn::NatKind kind) {
+  gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
+  for (uint32_t node : {0u, 1u}) {
+    gn::NatConfig nat;
+    nat.kind = kind;
+    nat.public_node = node + 10;
+    nat.inside = {node};
+    gn::sim_add_nat(net, nat);
+  }
+  const gn::Address rv_at = gn::sim_address(9, gn::kRendezvousPort);
+  gn::Transport rv_port, port, browser_port, client_port;
+  gn::open_sim_transport(rv_port, net, rv_at);
+  gn::Rendezvous rv;
+  gn::rendezvous_init(rv, {}, rv_port);
+  gn::open_sim_transport(port, net, gn::sim_address(0, kPort));
+  ServerConfig c = arena();
+  c.rendezvous = gn::to_string(rv_at);
+  c.visibility = "listed";
+  Server s;
+  std::string error;
+  CHECK_MSG(server_open(s, se::qw_game(), c, &port, nullptr, error), error);
+  gn::open_sim_transport(browser_port, net, gn::sim_address(1, kClientPort + 1));
+  gn::DirectoryConfig dc;
+  dc.protocol = se::qw_query().listing;
+  dc.rendezvous = rv_at;
+  dc.seed = 5;
+  gn::Directory d;
+  gn::directory_init(d, dc, browser_port);
+  gn::open_sim_transport(client_port, net, gn::sim_address(1, kClientPort));
+  se::QwClientEnd client;
+  bool started = false;
+  for (int f = 0; f < 900; f++) {
+    const int64_t now = s.now_us;
+    gn::sim_advance(net, now);
+    gn::rendezvous_update(rv, now);
+    server_frame(s);
+    gn::directory_update(d, now);
+    if (f == 150) gn::directory_refresh(d, now);
+    if (f == 300 && d.entries.size() == 1) {
+      se::ClientConfig cc;
+      cc.name = "visitor";
+      cc.files = {"skins/base.pcx"};
+      cc.native = true;
+      cc.reach_session = d.entries[0].advert.session;
+      cc.rendezvous = rv_at;
+      se::client_start(client, client_port, d.entries[0].internet, cc,
+                       static_cast<double>(now) / 1e6);
+      started = true;
+    }
+    if (started) se::client_tick(client, now);
+  }
+  CHECK_MSG(d.entries.size() == 1, std::to_string(d.entries.size()));
+  CHECK(d.entries.size() == 1 && d.entries[0].ping_ms < 0);  // the router lets no ping in
+  CHECK(started && client.tunnel && client.tunnel->reach);
+  if (!client.tunnel || !client.tunnel->reach) return;
+  CHECK_MSG(client.tunnel->reach->state == gn::ReachState::connected,
+            gn::reach_state_name(client.tunnel->reach->state));
+  CHECK(client.tunnel->reach->path ==
+        (kind == gn::NatKind::symmetric ? gn::ReachPath::relay : gn::ReachPath::direct));
+  CHECK_MSG(client.stage == se::ClientStage::active,
+            client.refused.empty() ? "not active" : client.refused);
+  CHECK(server_status(s).find("seated=1") != std::string::npos);
+  server_close(s);
+}
+
+}  // namespace
+
+TEST(classic_game_behind_a_router_is_joined_through_the_rendezvous) {
+  // Straight through both routers after the punches; through the relay where both routers give
+  // each far end its own port.
+  for (const gn::NatKind kind : {gn::NatKind::port_restricted, gn::NatKind::symmetric})
+    joined_through_the_rendezvous(kind);
+}
+
 TEST(classic_game_a_client_connects_and_plays) {
   Session r;
   run_session(r, arena(), 600);  // 7.8 s
