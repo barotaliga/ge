@@ -11,7 +11,7 @@
 // hybrid and is refused with what to do where it speaks only its own.
 //
 // ge:summary The native protocol's link for every game: its version, the node's config, the refusal
-// ge:keywords native-protocol tunnel sv_protocol hybrid kNativeVersion native_config
+// ge:keywords native-protocol tunnel sv_protocol hybrid native-version native_config protocol-mode
 // ge:skill net shooter
 // ge:test tests/shooters_edge_remote_test.cpp
 #pragma once
