@@ -7,20 +7,27 @@
 //   response    client salt, cookie, zeros to kMaxPacket
 //   accept      client salt, session key (64), slot (8), the host's maximum (8)
 //   deny        client salt, reason (8)
-//   payload     session key, sequence (16), ack (16), ack bits (32), then messages
+//   payload     session tag (32), sequence (16), ack (16), ack bits (32), then messages
 //   disconnect  session key
 //
 // SEALED (a node with NodeSecurity on, M17i; docs/networking.md § Security): the request and the
 // response carry the connect token's sealed part (token.hpp) at kRequestTokenAt and
 // kResponseTokenAt, inside their padding; the accept and the deny seal everything after the salt
-// with the key to the client, the salt the nonce's counter, and end in a 16-byte tag; a payload and
-// a disconnect carry a 64-bit packet counter where the session key stands, seal everything after it
-// with the sender's key and end in a 16-byte tag (kMaxSealedPacket). Their first 13 bytes are the
-// associated data: a header changed, or a packet replayed, does not open.
+// with the key to the client, the salt the nonce's counter, and end in a 16-byte tag; a payload
+// carries its 64-bit packet counter's low 32 bits where the session tag stands (the receiver puts
+// the high bits back from the newest it opened, as a window of 2^31 either side), a disconnect the
+// whole counter where the session key stands; each seals everything after it with the sender's key
+// and ends in a 16-byte tag (kMaxSealedPacket). Their first 9 bytes (a payload) or 13 (the rest)
+// are the associated data: a header changed, or a packet replayed, does not open.
+//
+// A plain payload's session tag is the session key's low 32 bits: what keeps a stranger's guess
+// out, as the key does a disconnect.
 //
 // A message is its channel byte (the top bit set when a 16-bit id follows: a reliable or a
-// sequenced channel's; the next bit set on every piece of a big message but its last), the id,
-// its length as a varint and its bytes. Little endian throughout.
+// sequenced channel's; the next bit set on every piece of a big message but its last; the third
+// set on the packet's last message), the id, its length as a varint and its bytes. The packet's
+// last message has no length: it runs to the packet's end (or to the tag, sealed), a byte or two
+// saved on every packet. Little endian throughout.
 //
 // ge:summary The wire format: packet types, the payload header, messages; describe_packet
 // ge:keywords net packet protocol wire-format header handshake request challenge response
@@ -42,7 +49,7 @@ namespace ge::net {
 // The largest packet a node sends: inside the smallest path MTU games meet (IPv6's 1280 less
 // its 40-byte header and UDP's 8, with room to spare), so IP never fragments it.
 constexpr size_t kMaxPacket = 1200;
-constexpr size_t kPayloadHeader = 4 + 1 + 8 + 2 + 2 + 4;
+constexpr size_t kPayloadHeader = 4 + 1 + 4 + 2 + 2 + 4;
 // The largest message: one alone in a packet, with its channel byte, id and a 2-byte length.
 constexpr size_t kMaxMessage = kMaxPacket - kPayloadHeader - 5;
 constexpr int kMaxChannels = 8;
@@ -54,6 +61,8 @@ constexpr size_t kRequestTokenAt = 4 + 1 + 8;
 constexpr size_t kResponseTokenAt = 4 + 1 + 8 + 8;
 // A sealed packet's associated data: the protocol id, the type and the salt or the counter.
 constexpr size_t kSealedHeader = 4 + 1 + 8;
+// A sealed payload's: the protocol id, the type and the counter's low 32 bits.
+constexpr size_t kSealedPayloadHeader = 4 + 1 + 4;
 
 enum class PacketType : uint8_t {
   request = 1,
@@ -82,7 +91,7 @@ struct Handshake {
 };
 
 struct PayloadHeader {
-  uint64_t key = 0;
+  uint32_t key = 0;  // the session key's low 32 bits
   uint16_t seq = 0;
   uint16_t ack = 0;
   uint32_t ack_bits = 0;  // bit i: sequence ack - 1 - i was received
@@ -94,12 +103,22 @@ void write_payload_header(Writer& w, uint32_t protocol, const PayloadHeader& h);
 
 constexpr uint8_t kMessageHasId = 0x80;
 constexpr uint8_t kMessageMore = 0x40;     // a big message's piece, and more pieces follow
-constexpr uint8_t kMessageChannel = 0x3f;  // the channel's bits of the channel byte
+constexpr uint8_t kMessageLast = 0x20;     // the packet's last message: no length, it runs to the end
+constexpr uint8_t kMessageChannel = 0x1f;  // the channel's bits of the channel byte
 inline size_t message_wire_size(bool has_id, size_t size) {
   return 1 + (has_id ? 2 : 0) + varint_size(size) + size;
 }
 void write_message(Writer& w, uint8_t channel, bool has_id, uint16_t id, const uint8_t* data,
                    size_t size, bool more = false);
+
+// A sealed payload's 64-bit counter from the low 32 bits it carries: the one nearest `newest`, the
+// newest the receiver opened (2^31 either side), so a counter carried short still names the nonce
+// it was sealed under.
+uint64_t widen_counter(uint64_t newest, uint32_t low);
+
+// Make the message written at `at` the packet's last (`packet` holds `size` bytes, the message
+// ends at `size`): its length taken out and kMessageLast set. The packet's new size.
+size_t close_last_message(uint8_t* packet, size_t size, size_t at);
 
 struct MessageView {
   uint8_t channel = 0;

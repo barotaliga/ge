@@ -137,7 +137,7 @@ size_t make_one(Fuzzer& f, const SimNetwork& net, int kind, Address& from, Addre
       // A payload with a guessed key, any sequence and acks, and messages of any shape.
       Writer w = make_writer(f.bytes, kMaxPacket);
       PayloadHeader h;
-      h.key = wide(f.rng);
+      h.key = static_cast<uint32_t>(wide(f.rng));
       h.seq = static_cast<uint16_t>(word(f.rng));
       h.ack = static_cast<uint16_t>(word(f.rng));
       h.ack_bits = word(f.rng);

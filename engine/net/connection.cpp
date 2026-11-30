@@ -296,7 +296,7 @@ size_t connection_write(Connection& c, uint32_t protocol, uint8_t* out, int64_t 
   Writer w = make_writer(out, kMaxPacket);
   const uint16_t seq = c.next_seq;
   write_payload_header(w, protocol,
-                       {c.key, seq, c.any_received ? c.recv_newest : uint16_t{0},
+                       {static_cast<uint32_t>(c.key), seq, c.any_received ? c.recv_newest : uint16_t{0},
                         c.any_received ? c.recv_bits : 0u});
   Connection::Sent s;
   s.used = true;
@@ -315,6 +315,7 @@ size_t connection_write(Connection& c, uint32_t protocol, uint8_t* out, int64_t 
     starved = c.budget_bytes <= 0;
   }
   const int64_t rto = resend_timeout_us(c);
+  size_t last_at = 0;  // where the packet's last message starts (close_last_message)
   for (int level = 0; level < c.level_count && !starved; level++) {
     const uint8_t prio = c.levels[level];
     for (int i = 0; i < kReliableInFlight && s.reliable < kReliablePerPacket; i++) {
@@ -322,6 +323,7 @@ size_t connection_write(Connection& c, uint32_t protocol, uint8_t* out, int64_t 
       if (!o.used || (o.last_sent_us >= 0 && now_us - o.last_sent_us < rto)) continue;
       if (c.channels.priority[o.channel] != prio) continue;
       if (w.size + message_wire_size(true, o.size) > kMaxPacket) continue;
+      last_at = w.size;
       write_message(w, o.channel, true, o.id,
                     c.out_bytes.data() + static_cast<size_t>(i) * kMaxMessage, o.size, o.more);
       if (o.last_sent_us >= 0) c.stats.resends++;
@@ -337,6 +339,7 @@ size_t connection_write(Connection& c, uint32_t protocol, uint8_t* out, int64_t 
       const size_t start = k ? c.loose_ends[k - 1] : 0;
       const size_t n = c.loose_ends[k] - start;
       if (w.size + n > kMaxPacket) break;
+      last_at = w.size;
       write_bytes(w, c.loose.data() + start, n);
       c.loose_done[k] = 1;
       any = true;
@@ -349,6 +352,7 @@ size_t connection_write(Connection& c, uint32_t protocol, uint8_t* out, int64_t 
     if (due) c.stats.budget_held++;
   }
   if (!any && !force && !c.ack_owed) return 0;
+  if (any) w.size = close_last_message(out, w.size, last_at);
 
   Connection::Sent& slot = c.sent[seq % kSentRing];
   if (slot.used && !slot.final) finalize(c, slot, !slot.acked);  // the ring wrapped over it

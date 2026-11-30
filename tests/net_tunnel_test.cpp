@@ -296,7 +296,7 @@ TEST(a_lost_piece_loses_its_datagram_and_is_counted) {
   now = run(net, host, {&c}, now, 300);
   CHECK(tunnel_joined(c.tunnel));
   // A piece made by hand that never gets its partner, then a whole datagram after it.
-  uint8_t half[kTunnelHeader + 8] = {9, 0, 0, 2, 1, 2, 3, 4, 5, 6, 7, 8};
+  uint8_t half[kTunnelHeader + 8] = {0x02, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8};  // place 0 of 2, number 9
   CHECK(node_send(*c.tunnel.node, c.tunnel.server_peer, 0, half, sizeof half));
   c.say(bytes(1450, 7), now);
   run(net, host, {&c}, now, 200);
