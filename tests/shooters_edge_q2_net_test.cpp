@@ -561,6 +561,50 @@ TEST(sv_protocol_serves_ours_through_the_node_and_classic_clients_as_it_says) {
   CHECK_MSG(error.find("sv_protocol") != std::string::npos, error);
 }
 
+// Through the node our client's entities come as snapshots (net/q2_native_ents.hpp) and are written
+// back into each frame it reads: once the world is still, it holds every entity a classic client
+// beside it holds, each in the same place with the same model, and its frames carried none.
+TEST(a_q2_client_through_the_node_reads_its_entities_off_the_snapshots) {
+  for (const int protocol : {34, 36}) {
+    cn::Q2NetConfig cfg;
+    std::string error;
+    CHECK_MSG(cn::protocol_mode("hybrid", cfg.native, cfg.native_only, error), error);
+    auto r = rig(cfg);
+    cn::Q2ClientConfig ours;
+    ours.native = true;
+    ours.protocol = protocol;
+    cn::Q2ClientEnd& window = join(*r, ours);
+    cn::Q2ClientConfig plain;
+    plain.protocol = protocol;
+    cn::Q2ClientEnd& classic = join(*r, plain);
+    run(*r, 200);
+    const std::string what = "protocol " + std::to_string(protocol);
+    CHECK_MSG(window.stage == cn::ClientStage::active, what + ": " + window.refused);
+    CHECK_MSG(classic.stage == cn::ClientStage::active, what + ": " + classic.refused);
+    CHECK_MSG(r->server.native_ents.on && window.native_ents.on, what);
+    CHECK_MSG(window.native_ents.spliced > 0, what);
+    CHECK(!classic.native_ents.on);
+    int cut = 0;  // the server's frames for the carried client list no entity
+    for (const cn::Q2NetClient& c : r->server.clients)
+      if (c.wire.entities_elsewhere) cut++;
+    CHECK_MSG(cut == 1, what);
+    const auto& a = window.demo.state.entities;
+    const auto& b = classic.demo.state.entities;
+    int shown = 0;
+    for (size_t n = 1; n < std::max(a.size(), b.size()); n++) {
+      const bool in_a = n < a.size() && a[n].present && a[n].model != 0;
+      const bool in_b = n < b.size() && b[n].present && b[n].model != 0;
+      CHECK_MSG(in_a == in_b, what + ": entity " + std::to_string(n));
+      if (!in_a || !in_b) continue;
+      shown++;
+      CHECK_MSG(a[n].model == b[n].model && a[n].origin.x == b[n].origin.x &&
+                    a[n].origin.y == b[n].origin.y && a[n].origin.z == b[n].origin.z,
+                what + ": entity " + std::to_string(n));
+    }
+    CHECK_MSG(shown >= 2, what + ": " + std::to_string(shown) + " entities shown");
+  }
+}
+
 // A sealed node (secure joins): the challenge names the host and its master, our client waits for
 // a token, and with one joins through the node; a classic client beside it joins plainly. A token
 // made for another host is refused by the node, and the client joins the classic way instead.

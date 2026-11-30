@@ -4,10 +4,12 @@
 // joins a live server of Quake II's protocol over UDP by the wall clock. It answers whether the
 // client got through the signon, how many frames came and how many were deltas, whether its
 // moves moved it (`--walk`), what the link cost, and whether the recording it kept walks whole.
+// `--native=1` has the simulated server on sv_protocol hybrid and the client through its node, the
+// entities coming as snapshots and written back into each frame (net/q2_native_ents.hpp).
 //
 // ge:summary Lab: our Quake II client on our Quake II server, or on a live one, through the signon
 // ge:keywords lab se-q2-net q2 protocol-34 live client server signon frames deltas moves
-// ge:keywords checksum recording live-server
+// ge:keywords checksum recording live-server native-protocol native-entities
 // ge:skill net shooter labs
 // ge:test tests/shooters_edge_q2_net_test.cpp
 #include <chrono>
@@ -96,6 +98,12 @@ void report(gl::Lab& lab, const cn::Q2ClientEnd& c, const Seen& seen, const std:
   t.rows.push_back({"units its view moved", ge::core::num::to_fixed(moved, 1)});
   t.rows.push_back(
       {"bytes in / out", std::to_string(c.bytes_in) + " / " + std::to_string(c.bytes_out)});
+  int shown = 0;
+  for (const cl::DemoEntity& e : c.demo.state.entities) shown += e.present && e.model != 0 ? 1 : 0;
+  t.rows.push_back({"entities in its last frame", std::to_string(shown)});
+  t.rows.push_back({"entities came by", c.native_ents.on ? "the node's snapshots" : "the frames"});
+  if (c.native_ents.on)
+    t.rows.push_back({"frames written back", std::to_string(c.native_ents.spliced)});
   t.rows.push_back({"recording bytes, walks whole",
                     std::to_string(c.demo.bytes.size()) + ", " + (whole ? "yes" : "no")});
   if (ours != nullptr) {
@@ -110,6 +118,7 @@ void report(gl::Lab& lab, const cn::Q2ClientEnd& c, const Seen& seen, const std:
   lab.metric("q2.frames", static_cast<double>(c.frames), "frames", det);
   lab.metric("q2.moved", moved, "units", det);
   lab.metric("q2.recording_whole", whole ? 1 : 0, "bool", det);
+  lab.metric("q2.entities", shown, "entities", det);
   if (ours != nullptr) lab.metric("q2.full_frames", double(ours->full_frames), "frames", det);
   if (c.frames == 0)
     lab.fail("the client did not get through the signon: " + c.refused,
@@ -153,11 +162,15 @@ void simulated(gl::Lab& lab) {
   gn::open_sim_transport(r.st, r.net, at);
   gn::open_sim_transport(r.at, r.net, gn::sim_address(1, 27901));
   gn::open_sim_transport(r.bt, r.net, gn::sim_address(2, 27901));
-  if (!cn::q2_net_start(r.server, r.rules, r.st, cn::Q2NetConfig{}, error))
+  const bool native = lab.arg_num("native") != 0;
+  cn::Q2NetConfig sc;
+  if (native) sc.native = true;  // sv_protocol hybrid
+  if (!cn::q2_net_start(r.server, r.rules, r.st, sc, error))
     return lab.fail(error, "next: skill: net.");
   cn::Q2ClientConfig ac;
   ac.name = "eve";
   ac.qport = 11;
+  ac.native = native;
   if (lab.arg_num("walk") != 0) ac.brain = walk;
   cn::q2_client_start(r.a, r.at, at, ac, 0);
   cn::Q2ClientConfig bc;
@@ -178,7 +191,9 @@ void simulated(gl::Lab& lab) {
       seen = {r.a.demo.state.eye.x, r.a.demo.state.eye.y, r.a.demo.state.eye.z, true};
   }
   cn::q2_client_stop(r.a);
-  report(lab, r.a, seen, "ours, simulated network (" + lab.arg("conditions") + ")",
+  report(lab, r.a, seen,
+         std::string("ours, simulated network (") + lab.arg("conditions") +
+             (native ? ", through the node)" : ")"),
          &r.server.clients[0], gl::Det::deterministic);
 }
 
@@ -246,6 +261,7 @@ const gl::LabSpec kSpec{
         {"seconds", "10", "how long the client plays"},
         {"conditions", "lan", "the simulated link's preset (lan, dsl, bad ...)"},
         {"walk", "1", "1: the client walks a square; 0: it stands"},
+        {"native", "0", "1: the server on sv_protocol hybrid, the client through its node"},
         {"spectator", "0", "1: join as a spectator"},
         {"name", "edge", "the client's name"},
         {"every", "1", "a live client's ticks (13 ms) between packets"},
