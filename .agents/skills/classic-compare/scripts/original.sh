@@ -7,7 +7,9 @@
 #
 # usage: original.sh --game=q1|q2 --map=<map> --out=<dir> [--skill=1] [--times=0.1,3]
 #                    [--filter=monster_] [--pos="x y z"] [--angles="pitch yaw roll"]
-#                    [--renderer=soft|gl] [--cmd="<console line>"]...
+#                    [--renderer=soft|gl] [--mod=xatrix|rogue] [--cmd="<console line>"]...
+#   --mod       Quake II only: a mission pack (its game module and pak0.pak in the original's
+#               xatrix/ or rogue/ folder)
 #   --renderer  Quake II only: gl (the default: coloured light, run under xvfb-run when there is no
 #               display) or soft (its software renderer, which draws the light grey)
 #
@@ -18,7 +20,7 @@ set -euo pipefail
 
 root="$(git rev-parse --show-toplevel)"
 into="${GE_ORIGINALS:-$(dirname "$root")}"
-game="" map="" out="" renderer="" skill=1 times="0.1,3" filter="monster_" pos="" angles=""
+game="" mod="" map="" out="" renderer="" skill=1 times="0.1,3" filter="monster_" pos="" angles=""
 cmds=()
 for a in "$@"; do
   case "$a" in
@@ -31,6 +33,7 @@ for a in "$@"; do
     --pos=*) pos="${a#*=}" ;;
     --angles=*) angles="${a#*=}" ;;
     --renderer=*) renderer="${a#*=}" ;;
+    --mod=*) mod="${a#*=}" ;;
     --cmd=*) cmds+=(--cmd "${a#*=}") ;;
     *) echo "original.sh: unknown argument $a; next: see the usage at the top of this script" >&2; exit 2 ;;
   esac
@@ -62,6 +65,7 @@ rm -f "$out"/raw.* "$out"/ents.*.json
 args=(--map "$map" --skill "$skill" --fixed --ents "$list" --shot-at "$last" --nohud
       --cmd "$nogun" --out "$out/raw")
 [[ -n "$filter" ]] && args+=(--ents-filter "$filter")
+[[ -n "$mod" ]] && args+=(--game "$mod")
 # shellcheck disable=SC2206  # the pose is three numbers, split on purpose
 [[ -n "$pos" ]] && args+=(--pos $pos)
 # shellcheck disable=SC2206

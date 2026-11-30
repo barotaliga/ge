@@ -50,6 +50,9 @@ renderer (its tool picks it when there is no display). Our side needs `make buil
    `SKILL`, `TIMES` (game seconds after the level's first frame, `,` between), `FILTER` (a class
    name's start; `monster_`), and optionally `POS` and `ANGLES` (the eye's place: the player's
    origin and pitch yaw roll), `CMDS=( "<console line>" ...)` for the original and `CVARS` for ours.
+   A Quake II mission pack is `MOD=xatrix` or `MOD=rogue`: the original runs with that game
+   folder, ours with it layered over `baseq2` (the pack's folder must sit in `--packs` beside
+   `baseq2`).
 2. **Run it**: `.agents/skills/classic-compare/scripts/compare.sh
    .agents/skills/classic-compare/scenarios/<name>.env --packs=/mnt/project-files/paks/quake1`
    (`--packs` holds `id1/` or `baseq2/`: give ours the same packs the original ran). It runs

@@ -55,6 +55,7 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/net/qw_game.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "vfs/pak.hpp"
@@ -65,6 +66,7 @@ namespace gl = ge::lab;
 namespace cl = shooters_edge::client;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
+namespace pf = shooters_edge::profiles;
 using ge::core::num::to_fixed;
 
 constexpr double kTic = 0.013;                              // the listen server's frame, s
@@ -184,6 +186,9 @@ Sample sample_ours(const cl::Listen& l, const std::string& filter, double time) 
       if (q.classname.empty() || !keep(q.classname)) continue;
       // A monster the skill left out stays in the list with no monster behind it: not in the map.
       if (q.classname.starts_with("monster_") && of[i] == nullptr) continue;
+      // One our rules keep waiting unseen for a boss or a spawner to bring out: the original has
+      // no entity for it until then.
+      if (of[i] != nullptr && of[i]->spare && of[i]->waiting) continue;
       Ent e;
       e.num = static_cast<int>(i);
       e.classname = q.classname;
@@ -358,9 +363,15 @@ void run(gl::Lab& lab) {
     const size_t cut = folder.find_last_of('/');
     const std::string base = cut == std::string::npos ? "." : folder.substr(0, cut);
     const std::string game = cut == std::string::npos ? folder : folder.substr(cut + 1);
-    if (!cl::open_game_dir(base, game, files, error)) {
+    // Quake II's folders (baseq2, or a mission pack's laid over it) when the base holds baseq2.
+    const bool q2 = std::filesystem::is_directory(std::filesystem::path(base) / "baseq2");
+    const bool opened =
+        q2 ? cl::open_game_dir(base, game, files, error, pf::content_of(*pf::find_game("q2")))
+           : cl::open_game_dir(base, game, files, error);
+    if (!opened) {
       lab.fail("se-original: " + error,
-               "Pass --game=<base>/id1 or <base>/baseq2, the folder of the packs the original "
+               "Pass --game=<base>/id1, <base>/baseq2 or a mission pack's <base>/<folder>, the "
+               "folder of the packs the original "
                "ran on. Skill: classic-compare.");
       return;
     }
@@ -654,7 +665,8 @@ const gl::LabSpec kSpec{
     "Does our game, staged as the original game was (map, skill, eye, game times), show and do "
     "what the original does: the same entities in the same places, and the same picture?",
     {{"game", "",
-      "the game folder the original ran on (<base>/id1 or <base>/baseq2); empty: the fixture halls "
+      "the game folder the original ran on (<base>/id1, <base>/baseq2, or a mission pack's beside "
+      "baseq2: <base>/xatrix, <base>/rogue); empty: the fixture halls "
       "on our campaign program (the smoke)"},
      {"map", "e1m1", "with --game: the map"},
      {"skill", "1", "the skill, 0 to 3"},
