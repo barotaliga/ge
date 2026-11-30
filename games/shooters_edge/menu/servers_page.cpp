@@ -976,12 +976,16 @@ ServersAction ServersPage::input(const ui::MenuInput& in, bool refresh_key) {
         list_.entries[static_cast<size_t>(rows_[static_cast<size_t>(selected_)])];
     chosen_ = gn::to_string(e.address);
     // A listed match that never answered is behind a home router: joined through the rendezvous
-    // by its session (cl_reach, read by the connect); any other join goes straight.
+    // by its session (cl_reach, read by the connect), with the host and its master's tag when its
+    // node takes only token connects; any other join goes straight.
+    std::string reach;
+    if (e.session != 0 && !e.answered) {
+      reach = std::to_string(e.session);
+      if (e.host_id != 0) reach += "/" + std::to_string(e.host_id) + "/" + std::to_string(e.tag);
+      reach += "@" + chosen_;
+    }
     if (con_ != nullptr && con_->cvars().find("cl_reach") != nullptr)
-      con_->cvars().set(
-          "cl_reach",
-          e.session != 0 && !e.answered ? std::to_string(e.session) + "@" + chosen_ : std::string(),
-          ge::console::Source::local);
+      con_->cvars().set("cl_reach", reach, ge::console::Source::local);
     return ServersAction::join;
   }
   return ServersAction::none;

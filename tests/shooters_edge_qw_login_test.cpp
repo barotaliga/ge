@@ -3,26 +3,30 @@
 // and its account's name, the line reaching no other client; a guest under a registered name
 // plays under the default name; a server with sv_login on and no service to ask refuses to start;
 // our own client, holding a ticket from the same master, logs itself in on joining, and joins a
-// server whose master is another as a guest.
+// server whose master is another as a guest; a sealed match behind a router is found at the
+// rendezvous and reached with the token its account buys.
 //
 // ge:summary Tests: the classic endpoint's logins: *auth, the account's name, a guest renamed
 // ge:keywords test classic-login login auth-key reserved-names sv_login
 // ge:skill net testing
 #include "shooters_edge/net/qw_login.hpp"
 
+#include <cstdlib>
+#include <filesystem>
 #include <string>
 #include <vector>
-
-#include <filesystem>
 
 #include "account/join_service.hpp"
 #include "account/service.hpp"
 #include "account/ticket.hpp"
 #include "check.hpp"
 #include "net/crypto.hpp"
+#include "net/directory.hpp"
+#include "net/rendezvous.hpp"
 #include "net/sim_network.hpp"
 #include "net/tunnel.hpp"
 #include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/net/qw_browse.hpp"
 #include "shooters_edge/net/qw_client.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/net/qw_login.hpp"
@@ -148,11 +152,31 @@ struct OwnClient {
   std::vector<std::string> said;
   std::string path;
   ga::JoinKey jk;  // a sealed server's host key (`sealed`)
+  // `routed`: the server and the window each behind a home router, the match listed at a
+  // rendezvous, the window started later from the browser's row (`join_listed`).
+  bool routed = false;
+  gn::Transport rv_port, browser_port;
+  gn::Rendezvous rv;
+  gn::Directory d;
+  se::ClientConfig cc;
 
   // `sealed`: the server's native node sealed with its own master's host key, and the window
   // asking for the native protocol.
-  bool start(bool same_master, bool sealed = false) {
+  bool start(bool same_master, bool sealed = false, bool behind_routers = false) {
     g_unix = kUnix0;
+    routed = behind_routers;
+    const gn::Address rv_at = gn::sim_address(9, gn::kRendezvousPort);
+    if (routed) {
+      for (uint32_t node : {0u, 20u}) {
+        gn::NatConfig nat;
+        nat.kind = gn::NatKind::port_restricted;
+        nat.public_node = node + 10;
+        nat.inside = {node};
+        gn::sim_add_nat(net, nat);
+      }
+      gn::open_sim_transport(rv_port, net, rv_at);
+      gn::rendezvous_init(rv, {}, rv_port);
+    }
     gn::open_sim_transport(port, net, gn::sim_address(0, 27500));
     gn::open_sim_transport(ct, net, gn::sim_address(20, 27001));
     gn::open_sim_transport(master_port, mnet, gn::sim_address(8, ga::kAccountPort));
@@ -199,16 +223,49 @@ struct OwnClient {
       jk.ready = true;
       c.join_key = &jk;
     }
+    if (routed) {
+      c.rendezvous = gn::to_string(rv_at);
+      c.visibility = "listed";
+    }
     std::string error;
     if (!gs::server_open(s, se::qw_game(), c, &port, nullptr, error)) return false;
-    se::ClientConfig cc;
     cc.native = sealed;
     cc.name = "nic";
     cc.files = {"skins/base.pcx"};
-    se::remote_start(remote, ct, gn::sim_address(0, 27500), cc);
+    if (routed) {
+      gn::open_sim_transport(browser_port, net, gn::sim_address(20, 27002));
+      gn::DirectoryConfig dc;
+      dc.protocol = se::qw_query().listing;
+      dc.rendezvous = rv_at;
+      dc.seed = 5;
+      gn::directory_init(d, dc, browser_port);
+      return true;
+    }
+    begin(gn::sim_address(0, 27500));
+    return true;
+  }
+
+  void begin(const gn::Address& at) {
+    se::remote_start(remote, ct, at, cc);
     se::remote_login_from(remote, path, unix_now, &login_port);
     remote.login->fresh = counter_fresh;
     remote.login->fresh_ctx = &fresh_n;
+  }
+
+  // The browser's row for the listed match, joined as JOIN A GAME does when it never answers:
+  // by its session, and for a sealed node by its host id and its master's tag.
+  bool join_listed() {
+    for (int f = 0; f < 300 && d.entries.empty(); f++) {
+      if (f == 100) gn::directory_refresh(d, s.now_us);
+      run(1);
+    }
+    if (d.entries.size() != 1) return false;
+    const gn::Advert& a = d.entries[0].advert;
+    cc.reach_session = a.session;
+    cc.reach_host = a.host_id;
+    cc.reach_tag = a.tag;
+    cc.rendezvous = gn::sim_address(9, gn::kRendezvousPort);
+    begin(d.entries[0].internet);
     return true;
   }
 
@@ -221,6 +278,11 @@ struct OwnClient {
       gn::sim_advance(mnet, g_unix);
       ga::service_update(own, g_unix);
       gn::sim_advance(mnet, g_unix);
+      if (routed) {
+        gn::rendezvous_update(rv, s.now_us);
+        gn::directory_update(d, s.now_us);
+      }
+      if (remote.end.cfg.name.empty()) continue;  // not started yet
       se::remote_step(remote, static_cast<double>(s.now_us - before) * 1e-6, said);
     }
   }
@@ -317,6 +379,30 @@ TEST(classic_login_our_client_joins_a_sealed_node_with_its_accounts_token) {
             "the window did not join through the sealed node");
   CHECK(w.remote.end.join.have);
   CHECK(w.remote.end.tunnel->stats.plain_out == 0);
+  CHECK_MSG(w.told("Niclas logged in."), "the server did not log it in");
+}
+
+// A sealed match behind a home router (M18x): its listing carries its host id and its master's
+// tag, so the window buys the token from that master and reaches the node through the
+// rendezvous with it.
+TEST(classic_login_a_sealed_match_behind_a_router_is_reached_with_the_accounts_token) {
+  OwnClient w;
+  CHECK(w.start(true, true, true));
+  CHECK_MSG(w.join_listed(), std::to_string(w.d.entries.size()));
+  if (w.d.entries.empty()) return;
+  const gn::Advert& a = w.d.entries[0].advert;
+  CHECK((a.flags & gn::kAdvertSealed) != 0);
+  CHECK(a.host_id == w.jk.host_id);
+  CHECK(a.tag == std::strtoull(w.jk.tag.c_str(), nullptr, 16));
+  w.run(77 * 8);
+  CHECK(w.remote.end.join.have);
+  const gn::Tunnel* t = w.remote.end.tunnel.get();
+  CHECK(t != nullptr && t->reach != nullptr);
+  if (t == nullptr || t->reach == nullptr) return;
+  CHECK_MSG(t->reach->state == gn::ReachState::connected, gn::reach_state_name(t->reach->state));
+  CHECK_MSG(w.remote.end.stage == se::ClientStage::active,
+            w.remote.end.refused.empty() ? "not active" : w.remote.end.refused);
+  CHECK(t->stats.plain_out == 0);
   CHECK_MSG(w.told("Niclas logged in."), "the server did not log it in");
 }
 

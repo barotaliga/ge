@@ -193,6 +193,9 @@ struct ClientConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): grou
   // relayed, and the handshake goes through it from the first ask (0: the server is asked as is).
   uint64_t reach_session = 0;
   ge::net::Address rendezvous;
+  // A sealed listing's (discovery.hpp's kAdvertSealed): the host the window's account buys the
+  // connect token for and its master's tag, asked before the reach (0: an open node).
+  uint64_t reach_host = 0, reach_tag = 0;
   uint16_t qport = 1;
   // How long the server may send nothing once connected before the client gives it up, s: a
   // server that quit or crashed, or a link gone, ends the game with a reason (0: never).

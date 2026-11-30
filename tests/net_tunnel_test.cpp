@@ -17,6 +17,7 @@
 #include "net/reach.hpp"
 #include "net/rendezvous.hpp"
 #include "net/sim_network.hpp"
+#include "net/token.hpp"
 #include "net/transport.hpp"
 #include "net/tunnel.hpp"
 
@@ -187,6 +188,72 @@ TEST(a_client_reaches_a_host_behind_a_router_through_the_rendezvous) {
     CHECK_MSG(heard_back(native, early), nat_kind_name(kind));
     CHECK(tunnel_joined(native.tunnel) && !native.tunnel.failed);
     CHECK(native.tunnel.stats.plain_out == 0);  // nothing left plainly for the listed address
+  }
+}
+
+// A sealed host behind a home router (its node takes only token connects): a reach with no token
+// is never taken in, one with the token its master sold for the host is, straight or relayed.
+TEST(a_sealed_host_is_reached_only_with_its_token) {
+  constexpr uint64_t kHost = 77;
+  Key master{};
+  for (size_t i = 0; i < master.size(); i++) master[i] = static_cast<uint8_t>(i * 13 + 1);
+  for (const bool with_token : {false, true}) {
+    LinkConditions lan;
+    lan.latency_ms = 10;
+    SimNetwork net = make_sim_network(1, lan);
+    for (uint32_t node : {0u, 1u}) {
+      NatConfig nc;
+      nc.kind = NatKind::port_restricted;
+      nc.public_node = node + 10;
+      nc.inside = {node};
+      sim_add_nat(net, nc);
+    }
+    const Address rv_at = sim_address(9, kRendezvousPort);
+    Transport rv_port;
+    CHECK(open_sim_transport(rv_port, net, rv_at));
+    Rendezvous rv;
+    rendezvous_init(rv, {}, rv_port);
+    Echo host;
+    CHECK(open_sim_transport(host.outer, net, sim_address(0, 1)));
+    TunnelConfig hc = config(1);
+    hc.security.on = true;
+    hc.security.host_id = kHost;
+    hc.security.key = host_key(master, kHost);
+    CHECK(tunnel_host(host.tunnel, host.outer, hc));
+    ReachConfig reach;
+    reach.rendezvous = rv_at;
+    reach.session = 42;
+    ReachHost h;
+    reach_host_init(h, reach, *host.tunnel.node);
+    Client native;
+    CHECK(open_sim_transport(native.outer, net, sim_address(1, 1)));
+    native.tunneled = true;
+    int64_t now = 0;
+    const auto frame = [&](bool client) {
+      now += 10000;
+      sim_advance(net, now);
+      rendezvous_update(rv, now);
+      host.frame(now);
+      reach_host_update(h, now);
+      if (client) native.frame(now);
+    };
+    for (int i = 0; i < 50; i++) frame(false);
+    reach.seed = 5;
+    if (with_token) {
+      TokenGrant g;
+      g.client_id = 9;
+      g.host_id = kHost;
+      g.expire_us = 60000000;
+      uint8_t random[kTokenRandomBytes] = {};
+      reach.sealed = true;
+      reach.token = token_make(master, config(2).protocol, g, random);
+    }
+    CHECK(tunnel_reach(native.tunnel, native.outer, sim_address(0, 1), reach, config(2), now));
+    const std::vector<uint8_t> early = bytes(40, 1);
+    native.say(early, now);
+    for (int i = 0; i < 1500 && !heard_back(native, early); i++) frame(true);
+    CHECK_MSG(heard_back(native, early) == with_token, with_token ? "with" : "without");
+    CHECK(tunnel_joined(native.tunnel) == with_token);
   }
 }
 

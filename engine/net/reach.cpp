@@ -78,6 +78,11 @@ void fail(ReachClient& c, ReachWhy why, int64_t now_us) {
   c.why = why;
 }
 
+int connect_to(ReachClient& c, const Address& to, int64_t now_us) {
+  return c.config.sealed ? node_connect_secure(*c.node, to, c.config.token, now_us)
+                         : node_connect(*c.node, to, now_us);
+}
+
 void to_relay(ReachClient& c, int64_t now_us) {
   if (c.relay.family == Family::none) {
     fail(c, ReachWhy::no_relay, now_us);
@@ -88,8 +93,7 @@ void to_relay(ReachClient& c, int64_t now_us) {
   c.last_bind_us = now_us;
   c.state = ReachState::relaying;
   c.host_address = c.relay;
-  if (!node_retarget(*c.node, c.peer, c.relay, now_us))
-    c.peer = node_connect(*c.node, c.relay, now_us);
+  if (!node_retarget(*c.node, c.peer, c.relay, now_us)) c.peer = connect_to(c, c.relay, now_us);
   if (c.peer < 0) fail(c, ReachWhy::timed_out, now_us);
 }
 
@@ -252,7 +256,7 @@ void reach_client_update(ReachClient& c, int64_t now_us) {
       c.host_public = c.host_address = p.address;
       c.relay = p.relay;
       c.key = p.key;
-      c.peer = node_connect(node, c.host_public, now_us);
+      c.peer = connect_to(c, c.host_public, now_us);
       if (c.peer < 0) {
         fail(c, ReachWhy::timed_out, now_us);
         return;
