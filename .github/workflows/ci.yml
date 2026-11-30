@@ -259,6 +259,9 @@ jobs:
         run: make agents-check
       - if: steps.scope.outputs.skip != 'true'
         run: make libm-check
+      # Shooter's Edge's licence for every SE_GAMES subset, in CMake's script mode (seconds).
+      - if: steps.scope.outputs.skip != 'true'
+        run: make se-games-check
       # tools/release.py's tests, and every fragment valid (docs/publishing.md).
       - if: steps.scope.outputs.skip != 'true'
         run: make release-check

@@ -6,7 +6,7 @@ SOURCES := $(shell git ls-files --cached --others --exclude-standard '*.cpp' '*.
 
 .PHONY: setup run build test fmt fmt-check lint agents-check clean-room lift similarity gpl-audit index find lessons labs lab sim play labs-smoke \
 	bot-video bot-why \
-	labs-digests libm-check release-check manual mapsdk-check shaders-check precheck ge clean
+	labs-digests libm-check se-games-check release-check manual mapsdk-check shaders-check precheck ge clean
 
 # A new machine, once: the platform's setup script installs every tool the build needs
 # (tools/setup-macos.sh, tools/setup-ubuntu.sh with sudo, tools/setup-windows.ps1); rerunning it
@@ -189,6 +189,11 @@ release-check:
 # whole-map changes, and the example built by `ge map export` when a ge is built.
 mapsdk-check:
 	python3 -m unittest discover -s tools/mapsdk -p 'test_*.py'
+
+# Shooter's Edge's licence for every SE_GAMES subset (no module, each alone, all), held to each
+# module's SPDX line, in CMake's script mode: nothing is configured or built.
+se-games-check:
+	cmake -P tools/check-se-games.cmake
 
 clean:
 	rm -rf build

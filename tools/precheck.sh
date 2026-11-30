@@ -7,6 +7,7 @@
 #   1. fmt-check     clang-format over every source
 #   2. agents-check  the links, the router, the line cap (warns past 1000, fails past 2000), the ge: tags, the lessons
 #   3. libm-check    no <cmath> transcendental in simulation code
+#      se-games-check Shooter's Edge's licence for every SE_GAMES subset (tools/check-se-games.cmake)
 #   4. release       the changeset fragments valid
 #      mapsdk        the map SDK's Python tests (tools/mapsdk), all but the real builds
 #      lift-check    a session that read GPL source (`tools/lift.mjs read`) changed code only of
@@ -73,6 +74,7 @@ gate() {
 gate fmt-check make -s fmt-check || true
 gate agents-check make -s agents-check || true
 gate libm-check make -s libm-check || true
+gate se-games-check make -s se-games-check || true
 gate release python3 tools/release.py check || true
 gate mapsdk env MAPSDK_BUILD=0 python3 -m unittest discover -s tools/mapsdk -p 'test_*.py' || true
 
