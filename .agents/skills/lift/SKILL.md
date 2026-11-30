@@ -41,6 +41,32 @@ and two licences read fail everything. Prose (docs, skills) and the build's file
 nothing and pass. Reading permissive source needs no record. Planning work for another session
 is not implementing: a GPL session may write a brief, never the code.
 
+**The record writes itself** (`tools/licence-guard.mjs`): `lift.mjs read` is the declaration, but
+nothing depends on remembering it.
+
+- **The read hook.** `.claude/settings.json` runs `licence-guard.mjs hook` before every Read,
+  Grep, Bash, Edit and Write. A read of a source file in a GPL tree outside this checkout (Read,
+  Grep, a shell's `cat`, `sed`, `grep -r`, `rg`, `git show`, a `find -exec`, a recursive search of
+  a folder that holds one) adds that tree's licence to `.cache/lift/read.json` and tells you what
+  you may now change. A GPL tree is one whose nearest licence file names the GPL (version 3 for
+  `Version 3`), a checkout whose git remote `gpl-sources.json` lists (`sources`, `checkouts`), or
+  a source fetched into `.cache/gpl-sources/`. Listing names (`ls`, Glob), reading its prose
+  (Markdown, text) and running the game (`make run`, its agent tools) record nothing.
+- **The write guard.** Once a licence is recorded, the same hook denies a write (Write, Edit, a
+  shell's `>`, `tee`, `sed -i`, `cp`, `mv`) of a code file under another licence, naming the clean
+  room. Markdown passes everywhere: behaviour-only notes and briefs (`docs/clean-room/`) are prose.
+- **The read refused.** A GPL read is denied while the checkout already changes code that licence
+  would forbid: push that work, or read in another session.
+- **The sweep.** A session started above this checkout (a project thread) never loads its
+  settings, so `make precheck` first runs `licence-guard.mjs sweep`: the same rules over every
+  tool call in the session's transcript (`CLAUDE_CODE_SESSION_ID`, `~/.claude/projects`), and
+  then `lift.mjs check` holds the change to what was found.
+
+This checkout's own GPL directories never set the record through the hook: a search of the tree
+would reach them at every turn. Opening their code for MPL work is still the rule above, held by
+you, and by `make gpl-audit` behind you. `node tools/licence-guard.mjs tree <path>` says which
+GPL tree a path is in and why; `selftest` (in `make agents-check`) holds the cases.
+
 ## 1. The gate: `tools/lift.mjs plan`
 
 Before the first edit, and before you open the code that moves:

@@ -22,5 +22,23 @@
       "commit": "372afde46e7defc9dd2d719a1732b8ace1fa096e",
       "licence": "GPL-2.0-or-later"
     }
+  ],
+  "checkoutsAbout": "Checkouts of GPL games kept beside this one to read and run (the classic-compare skill): tools/licence-guard.mjs records a read of a file in one, by its git remote, even where no licence file says so. The audit does not fetch them.",
+  "checkouts": [
+    {
+      "repo": "https://github.com/niclaslindstedt/quake",
+      "source": "quake",
+      "licence": "GPL-2.0-or-later"
+    },
+    {
+      "repo": "https://github.com/niclaslindstedt/quake2",
+      "source": "quake2",
+      "licence": "GPL-2.0-or-later"
+    },
+    {
+      "repo": "https://github.com/niclaslindstedt/quake3",
+      "source": "quake3",
+      "licence": "GPL-2.0-or-later"
+    }
   ]
 }
