@@ -87,7 +87,13 @@
 #include "shooters_edge/server/campaign.hpp"
 #include "shooters_edge/server/qc_server.hpp"
 
+namespace shooters_edge::server {
+struct GameModule;
+}
+
 namespace shooters_edge::client {
+
+struct ClientModule;
 
 namespace sh = ge::shooter;
 
@@ -477,12 +483,13 @@ bool listen_save(const Listen& l, std::vector<uint8_t>& out, std::string& error,
 bool listen_load(Listen& l, const ge::progs::Progs& progs, const ListenOptions& opt,
                  std::span<const uint8_t> bytes, std::string_view name, std::string& error,
                  std::unique_ptr<LoadedMap> map = nullptr);
-// The save `bytes` (named `name`) of Quake II's game (q2/server/q2_save.hpp) loaded as the game
-// now playing: onto Quake II's game the window plays (its next map the save's), or a new one
-// started on `opt`; its map read from `opt.files`. False with `error` when the save or its map
-// does not load.
-bool listen_load_q2(Listen& l, const ListenOptions& opt, std::span<const uint8_t> bytes,
-                    std::string_view name, std::string& error);
+// The save `bytes` (named `name`) of a game whose rules keep their own saves (`game`'s
+// `save_map` names its map) loaded as the game now playing: onto that game if the window plays
+// it (its next map the save's), or a new one started on `opt`; its map read from `opt.files`. False
+// with `error` when the save or its map does not load.
+bool listen_load_rules_save(Listen& l, const sv::GameModule& game, const ListenOptions& opt,
+                            std::span<const uint8_t> bytes, std::string_view name,
+                            std::string& error);
 // The autosave Quake II's rules made as the last level was entered (null when none is waiting),
 // taken: the caller keeps it.
 std::vector<uint8_t> listen_take_autosave(Listen& l);
@@ -528,6 +535,10 @@ bool listen_lobby(Listen& l, std::string_view line);
 bool listen_say(Listen& l, const std::string& line);
 // True when the window's own game runs Quake II's rules (q2/server/q2_server.hpp).
 bool listen_is_q2(const Listen& l);
+// The client's row of the game whose rules run (client_module.hpp), null for none or Quake's; and
+// the row whose look the hits and blasts take: that game's, or the one whose weapons ours fire.
+const ClientModule* listen_module(const Listen& l);
+const ClientModule* listen_look(const Listen& l);
 // True when the window's own game fires Quake II's weapons whole (classic remix's `cr_items q2` on
 // the classic rules, rules/common_q2_arms.cpp): their hits, blasts and trails are drawn as Quake
 // II's.

@@ -266,6 +266,8 @@ file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_
      ${CMAKE_CURRENT_SOURCE_DIR}/q2/client/*.cpp)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
      "/client/(main|crash_note|window_cvars|install_ask|bot_view|bot_client|world_draw|world_extras|world_fx|world_fx_book|world_fx_blood|q2_world_fx|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_models|burning|demo_video|title|map_load)\.cpp$")
+se_module_table(client client_module ClientModule se_client_modules_cpp)
+list(APPEND SHOOTERS_EDGE_CLIENT_SOURCES ${se_client_modules_cpp})
 add_library(shooters_edge_client STATIC ${SHOOTERS_EDGE_CLIENT_SOURCES})
 target_link_libraries(shooters_edge_client PUBLIC shooters_edge_server shooters_edge_bots shooters_edge_hud
                                                   shooters_edge_view shooters_edge_sound ge_vfs

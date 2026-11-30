@@ -28,6 +28,7 @@
 #include "shooters_edge/client/face_hit.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/q2/client/q2_enhance_fx.hpp"
+#include "shooters_edge/q2/client/q2_model_fx.hpp"
 #include "shooters_edge/q2/client/q2_temp_fx.hpp"
 
 namespace shooters_edge::client {
@@ -1200,12 +1201,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
     s.treads.clear();
     s.marked = nullptr;
     s.beams.clear();
-    s.q2_models.clear();
-    s.q2_models_next = 0;
-    s.q2_cables.clear();
-    s.q2_lasers.clear();
-    s.q2_held.clear();
-    s.q2_nukes.clear();
+    s.game_fx.reset();
   }
   for (; s.explosions_seen < l.explosions.size(); s.explosions_seen++) {
     const ge::camera::Vec3 at = engine_point(l.explosions[s.explosions_seen]);
