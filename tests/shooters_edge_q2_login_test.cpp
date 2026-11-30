@@ -27,6 +27,7 @@
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_login.hpp"
 #include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
 
 namespace {
 
@@ -244,7 +245,7 @@ TEST(q2_login_our_window_logs_itself_in_by_its_ticket) {
   gn::open_sim_transport(t_play, r->net, gn::sim_address(20, 27901));
   gn::open_sim_transport(t_login, r->net, gn::sim_address(20, 5000));
   cn::Remote remote;
-  remote.q2_game = [] { return true; };
+  remote.game = [] { return cn::net_module("q2"); };
   cn::ClientConfig cc;
   cc.name = "nic";
   cn::remote_start(remote, t_play, gn::sim_address(0, cn::kPortQ2), cc);

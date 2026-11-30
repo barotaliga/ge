@@ -30,7 +30,6 @@
 #include "shooters_edge/net/qw_remote_predict.hpp"
 #include "shooters_edge/net/qw_remote_rulesets.hpp"
 #include "shooters_edge/net/qw_wire.hpp"
-#include "shooters_edge/q2/net/q2_remote.hpp"
 
 namespace shooters_edge::net {
 
@@ -157,7 +156,8 @@ void presence_close(RemoteLogin& l) {
 // The stage of whichever client the window joined with.
 ClientStage stage_of(const Remote& r) {
   if (r.nq) return r.nq->stage;
-  return r.q2 ? r.q2->stage : r.end.stage;
+  if (const JoinedEnd* j = joined_end(r)) return j->stage;
+  return r.end.stage;
 }
 
 // While in the game, with the account file's ticket: friends see the player on this server and
@@ -205,8 +205,10 @@ void login_step(Remote& r, std::vector<std::string>& said) {
   if (!l.asked) {
     // Quake II's server says its key in a message of its own (svc 127) once in the game, so
     // the client waits for it there; a server that never says keeps no logins.
-    const std::string tag = r.q2 ? r.demo.account_tag : info_get(r.end.serverinfo, kAccountKeyInfo);
-    if (tag.empty() && r.q2) return;
+    const bool by_message = r.joined != nullptr && r.joined->login_by_message;
+    const std::string tag =
+        by_message ? r.demo.account_tag : info_get(r.end.serverinfo, kAccountKeyInfo);
+    if (tag.empty() && by_message) return;
     l.done = true;
     if (tag.empty()) return;  // a server that keeps no logins
     std::error_code ec;
@@ -241,8 +243,8 @@ void login_step(Remote& r, std::vector<std::string>& said) {
   login_close(l);
   switch (c.step) {
     case ge::account::ClientLoginStep::code:
-      if (r.q2)
-        q2_client_command(*r.q2, "login " + c.file.name + " " + c.code);
+      if (r.joined != nullptr)
+        r.joined->remote_command(r, "login " + c.file.name + " " + c.code);
       else
         client_command(r.end, "login " + c.file.name + " " + c.code);
       break;
@@ -515,13 +517,22 @@ std::string coming_by_web(const ge::classic::content::WebDownloads& h, double& p
 
 }  // namespace
 
+std::string remote_coming(const std::string& name, int percent, double& progress) {
+  return coming(name, percent, progress);
+}
+
+std::string remote_coming_by_web(const ge::classic::content::WebDownloads& h, double& progress) {
+  return coming_by_web(h, progress);
+}
+
 const ge::hud::NetHistory* remote_net(const Remote& r) {
   if (!r.active || r.watch || r.nq) return nullptr;
-  return r.q2 ? &r.q2->net : &r.end.net;
+  if (const JoinedEnd* j = joined_end(r)) return &j->net;
+  return &r.end.net;
 }
 
 bool remote_net_trouble(const Remote& r) {
-  if (!r.active || r.watch || r.q2) return false;
+  if (!r.active || r.watch || r.joined != nullptr) return false;
   if (r.nq)
     return r.nq->stage == ClientStage::active && r.nq->heard_us >= 0 &&
            r.now_us - r.nq->heard_us >= 300000;
@@ -531,8 +542,9 @@ bool remote_net_trouble(const Remote& r) {
 }
 
 int remote_unanswered(const Remote& r) {
-  if (!r.active || r.watch || !r.q2 || r.q2->stage != ClientStage::active) return 0;
-  return static_cast<int>(r.q2->ch.outgoing_sequence - 1 - r.q2->ch.incoming_acknowledged);
+  const JoinedEnd* j = joined_end(r);
+  if (!r.active || r.watch || j == nullptr || j->stage != ClientStage::active) return 0;
+  return static_cast<int>(j->ch.outgoing_sequence - 1 - j->ch.incoming_acknowledged);
 }
 
 std::string remote_foot(const Remote& r, double& progress) {
@@ -541,13 +553,7 @@ std::string remote_foot(const Remote& r, double& progress) {
   const std::string& map = r.demo.state.map;
   const std::string loading = map.empty() ? "Loading..." : "Loading " + map + "...";
   if (r.nq) return r.nq->stage == ClientStage::signon ? loading : std::string();
-  if (r.q2) {
-    const Q2ClientEnd& c = *r.q2;
-    if (c.stage == ClientStage::active || c.stage == ClientStage::dropped) return {};
-    if (std::string web = coming_by_web(c.http, progress); !web.empty()) return web;
-    if (!c.fetching.empty()) return coming(c.fetching, c.fetched_percent, progress);
-    return c.stage == ClientStage::signon ? loading : std::string();
-  }
+  if (r.joined != nullptr) return r.joined->remote_foot(r, progress);
   const QwClientEnd& c = r.end;
   if (c.stage == ClientStage::active || c.stage == ClientStage::dropped) return {};
   if (std::string web = coming_by_web(c.web, progress); !web.empty()) return web;
@@ -624,8 +630,8 @@ bool remote_connect(Remote& r, const std::string& address, const ClientConfig& c
   remote_disconnect(r);
   std::string text = address;
   if (text.rfind("localhost", 0) == 0) text = "127.0.0.1" + text.substr(9);
-  const bool q2 = r.q2_game && r.q2_game();
-  const uint16_t port = q2 ? kPortQ2 : kPortServer;
+  const NetModule* module = window_module(r);
+  const uint16_t port = module != nullptr ? module->port : kPortServer;
   text = with_port(text, port);
   gn::Address to;
   if (std::string why; !gn::parse_address(text, to) && !gn::resolve_ipv4(text, port, to, &why)) {
@@ -642,7 +648,7 @@ bool remote_connect(Remote& r, const std::string& address, const ClientConfig& c
     return false;
   }
   r.own_v6 = to.family == gn::Family::ipv6;
-  if (!open_own(r, q2 ? wanted_port(r) : -1, error)) {
+  if (!open_own(r, module != nullptr ? wanted_port(r) : -1, error)) {
     error =
         "the client's socket did not open: " + error + ". Check that the computer is on a network.";
     return false;
@@ -652,12 +658,14 @@ bool remote_connect(Remote& r, const std::string& address, const ClientConfig& c
   r.server_name = text;
   r.map_tries = 0;
   r.trace.where = text;
-  if (q2)
-    q2_remote_start(r, cfg);
-  else if (to.port == kPortNetQuake)
+  if (module != nullptr) {
+    r.joined = module;
+    module->remote_start(r, cfg);
+  } else if (to.port == kPortNetQuake) {
     nq_remote_start(r, cfg);
-  else
+  } else {
     start(r, cfg);
+  }
   return true;
 }
 
@@ -717,7 +725,8 @@ std::string remote_queue_step(Remote& r, std::vector<std::string>& said) {
 }
 
 void remote_run_stuffed(Remote& r, ge::console::Console& con) {
-  const auto source = r.q2 ? ge::console::Source::local : ge::console::Source::server;
+  const auto source = r.joined != nullptr && r.joined->stuffed_local ? ge::console::Source::local
+                                                                     : ge::console::Source::server;
   for (const std::string& line : std::exchange(r.stuffed_run, {})) con.execute(line, source);
 }
 
@@ -733,11 +742,12 @@ void remote_queue_frame(Remote& r, ge::console::Console& con) {
   const double wall =  // the wall clock: the match's recording and the rcon answers run on it
       std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
   remote_match_frame(r, con, wall);
-  said.clear();  // `pingservers`' answers (q2_pingservers.hpp)
-  pingservers_step(r.ping, wall, r.now_us, said);
-  const std::string called = passive_step(r.passive, r.active, r.now_us, said);  // `passive`
-  for (const std::string& line : said) con.print(line);
-  if (!called.empty()) con.execute("connect " + called);
+  for (const NetModule* m : net_modules()) {  // each module's own (Quake II's `pingservers`)
+    said.clear();
+    const std::string called = m->remote_frame(r, wall, said);
+    for (const std::string& line : said) con.print(line);
+    if (!called.empty()) con.execute("connect " + called);
+  }
   if (!r.away && !r.status_ask) return;
   said.clear();  // the answers to an rcon sent while not joined, and to `serverstatus`
   remote_rcon_step(r, wall, said);
@@ -766,15 +776,16 @@ bool remote_rcon(Remote& r, const std::string& address, const std::string& text,
     gn::transport_send(*r.transport, r.server, b.data(), b.size(), r.now_us);
     return true;
   }
-  const bool q2 = r.q2_game && r.q2_game();
+  const NetModule* module = window_module(r);
   if (address.empty()) {
-    error = q2 ? "You must be connected, or set rcon_address, to send rcon commands."
-               : "You must either be connected or set rcon_address to send rcon commands.";
+    error = module != nullptr
+                ? module->rcon_unjoined
+                : "You must either be connected or set rcon_address to send rcon commands.";
     return false;
   }
   std::string where = address;
   if (where.rfind("localhost", 0) == 0) where = "127.0.0.1" + where.substr(9);
-  const uint16_t port = q2 ? kPortQ2 : kPortServer;
+  const uint16_t port = module != nullptr ? module->port : kPortServer;
   if (where.find(':') == std::string::npos) where += ":" + std::to_string(port);
   gn::Address to;
   if (std::string why; !gn::parse_address(where, to) && !gn::resolve_ipv4(where, port, to, &why)) {
@@ -837,12 +848,14 @@ void remote_start(Remote& r, gn::Transport& t, const gn::Address& server, const 
   r.server = server;
   r.server_name = gn::to_string(server);
   r.trace.where = r.server_name;
-  if (r.q2_game && r.q2_game())
-    q2_remote_start(r, cfg);
-  else if (server.port == kPortNetQuake)
+  if (const NetModule* module = window_module(r); module != nullptr) {
+    r.joined = module;
+    module->remote_start(r, cfg);
+  } else if (server.port == kPortNetQuake) {
     nq_remote_start(r, cfg);
-  else
+  } else {
     start(r, cfg);
+  }
 }
 
 void remote_teleporters(Remote& r, const ge::brush::Map* level) {
@@ -851,9 +864,7 @@ void remote_teleporters(Remote& r, const ge::brush::Map* level) {
   else
     r.tele = {};
   r.tele_guess = {};
-  r.q2_ahead.tele =
-      level != nullptr && level->family == ge::brush::Family::v38 ? r.tele : sh::TeleTables{};
-  r.q2_ahead.guess = {};
+  for (const NetModule* m : net_modules()) m->remote_teleporters(r, level);
 }
 
 void remote_world(Remote& r, const std::vector<sh::BrushModel>* models,
@@ -866,7 +877,7 @@ void remote_world(Remote& r, const std::vector<sh::BrushModel>* models,
   r.movers_last.clear();
   r.movers_prev.clear();
   r.movers_last_level = r.movers_prev_level = -1;
-  q2_predict_map(r.q2_ahead, brushes);
+  for (const NetModule* m : net_modules()) m->remote_world(r, brushes);
 }
 
 void remote_disconnect(Remote& r) {
@@ -889,9 +900,9 @@ void remote_disconnect(Remote& r) {
     r.active = false;
     return;
   }
-  if (r.q2) {
-    q2_client_stop(*r.q2);  // its goodbye, sent at once
-    r.q2.reset();
+  if (r.joined != nullptr) {
+    r.joined->remote_stop(r);  // its goodbye, sent at once
+    r.joined = nullptr;
     if (r.transport == &r.own) gn::close_transport(r.own);
     r.transport = nullptr;
     r.active = false;
@@ -916,10 +927,10 @@ void remote_disconnect(Remote& r) {
 
 void remote_mic(Remote& r, std::span<const float> samples) {
   if (!r.active || r.nq) return;
-  if (r.q2 ? !r.q2->cfg.live_mic || !r.q2->voice_on
-           : !r.end.cfg.live_mic || !r.end.ext.has(ExtFamily::x2, kX2Voice))
+  if (r.joined != nullptr ? !r.joined->remote_live_mic(r)
+                          : !r.end.cfg.live_mic || !r.end.ext.has(ExtFamily::x2, kX2Voice))
     return;
-  std::vector<float>& in = r.q2 ? r.q2->mic_in : r.end.mic_in;
+  std::vector<float>& in = r.joined != nullptr ? joined_end(r)->mic_in : r.end.mic_in;
   in.insert(in.end(), samples.begin(), samples.end());
   if (in.size() > static_cast<size_t>(kMicMostSamples))  // a stall: the oldest dropped
     in.erase(in.begin(), in.end() - kMicMostSamples);
@@ -928,15 +939,16 @@ void remote_mic(Remote& r, std::span<const float> samples) {
 void remote_command(Remote& r, const std::string& line) {
   if (r.nq)
     nq_command(*r.nq, line);
-  else if (r.q2)
-    q2_client_command(*r.q2, line);
+  else if (r.joined != nullptr)
+    r.joined->remote_command(r, line);
   else
     client_command(r.end, line);
 }
 
 bool remote_talking(const Remote& r) {
   if (!r.active || r.nq) return false;
-  if (r.q2 ? !r.q2->voice_on : !r.end.cfg.voice) return false;  // our server's only
+  if (r.joined != nullptr ? !joined_end(r)->voice_on : !r.end.cfg.voice)
+    return false;  // our server's only
   if (r.talk != nullptr && ge::console::talk_voice(*r.talk).on) return true;
   return r.voip_key != nullptr && r.voip_key->down();
 }
@@ -1055,13 +1067,8 @@ void user_info_step(Remote& r) {
   const std::string rate_text = r.setting("rate");
   const int rate = rate_text.empty() ? 0 : std::atoi(rate_text.c_str());
   const std::string password = r.setting("password");
-  if (r.q2) {  // name, skin, hand, fov, msg, gender, rate and password (q2_remote.hpp)
-    Q2ClientConfig& q = r.q2->cfg;
-    if (const std::string f = r.setting("cl_footsteps"); !f.empty()) {  // told on protocol 36
-      q.no_footsteps = std::atoi(f.c_str()) == 0;
-      q2_client_settings(*r.q2);
-    }
-    if (q2_user_info_moved(q, r.setting)) q2_client_userinfo(*r.q2);
+  if (r.joined != nullptr) {  // the module's own user info
+    r.joined->remote_user_info(r);
     return;
   }
   ClientConfig& c = r.end.cfg;
@@ -1110,7 +1117,7 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
   if (r.nq) return nq_remote_step(r, wall_s, said);
   remote_rates_step(r, wall_s);  // $cl_pps and the other rates (qw_remote_macros.hpp)
   user_info_step(r);
-  if (r.q2) {
+  if (r.joined != nullptr) {
     // net_clientport moved: the socket opened again on the new port, the connection carrying on
     // (the server knows the client by its qport).
     if (const int port = wanted_port(r); port != r.own_port && r.transport == &r.own) {
@@ -1118,7 +1125,7 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
       if (!open_own(r, port, error)) said.emplace_back("Couldn't open a port for the client.");
       if (!r.port_note.empty()) said.push_back(r.port_note);
     }
-    const RemoteStep step = q2_remote_step(r, wall_s, said);
+    const RemoteStep step = r.joined->remote_step(r, wall_s, said);
     remote_record_flush(r);  // `record`'s file (qw_match_record.hpp)
     remote_token_step(r);    // a sealed server's token, before its node connects
     login_step(r, said);     // logged in by the account file, and seen by friends, as below
@@ -1377,16 +1384,44 @@ void remote_hands(Remote& r, const client::Moves& m, const ge::input::InputState
   }
   client::aim_turn_view(c, r.aim_turn, r.view, st.eye, at, (cmd.buttons & sh::kButtonAttack) != 0,
                         dt);
-  // A Quake II server takes a weapon by its name: the number a weapon key chose (`weapon 7 8 6`,
-  // a group, the quick weapon) goes as `use <name>`, as any Quake II server reads it.
-  if (r.q2 && cmd.impulse != 0)
-    if (const std::string use = q2_weapon_command(cmd.impulse); !use.empty()) {
+  // A module's server may take a weapon by its name (Quake II's): the number a weapon key chose
+  // (`weapon 7 8 6`, a group, the quick weapon) goes as the command it reads (`use <name>`).
+  if (r.joined != nullptr && cmd.impulse != 0)
+    if (const std::string use = r.joined->weapon_command(cmd.impulse); !use.empty()) {
       remote_command(r, use);
       cmd.impulse = 0;
     }
   if (cmd.impulse == 0) cmd.impulse = r.hands.impulse;
   r.hands = cmd;
 }
+
+namespace {
+
+void add_skins_command(ge::console::Console& con, Remote& r) {
+  // Every game's (QuakeWorld's and a module's word alike; a module's players by their looks): the
+  // level read again, so every figure and skin fetched since is drawn; each player's look listed as
+  // it is now.
+  con.add_command("skins", "skins: Reads every player's model and skin again.",
+                  [&r](ge::console::Console& c, const ge::console::Args&) {
+                    const client::DemoState& st = r.demo.state;
+                    if (!r.active || r.watch || st.map.empty()) {
+                      c.print("Must be in a level to load skins.");
+                      return;
+                    }
+                    r.kept = true;  // the level read again: every figure and skin drawn anew
+                    for (size_t i = 0; i < st.names.size(); i++) {
+                      const std::string& look = r.joined != nullptr ? st.looks[i] : st.skins[i];
+                      if (st.names[i].empty() && look.empty()) continue;
+                      if (r.joined != nullptr && look.empty()) continue;
+                      c.print("client " + std::to_string(i) + ": " + st.names[i] + "\\" +
+                              (look.empty() ? std::string("base") : look) + " --> " +
+                              (look.empty() ? std::string("base") : look));
+                    }
+                  });
+  con.set_command_related("skins", "serverskins");
+}
+
+}  // namespace
 
 void add_remote_commands(ge::console::Console& con, Remote& r) {
   using Con = ge::console::Console;
@@ -1395,12 +1430,10 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
   add_remote_macros(con, r);    // $cl_server, $cl_ping, $cl_lag and the rates
   add_remote_rulesets(con, r);  // ruleset, rulesets, f_ruleset (qw_remote_rulesets.hpp)
   add_serverstatus_command(con, r);
-  add_q2_download_command(con, r);  // download <file> (q2_remote.hpp)
-  add_q2_skins_command(con, r);     // skins
+  add_skins_command(con, r);                                            // skins: every game's
+  for (const NetModule* m : net_modules()) m->remote_commands(con, r);  // Quake II's download ...
   gn::add_net_commands(con, [&r]() -> const gn::Transport* { return r.transport; });  // dns
   gn::add_client_showip(con, [&r]() -> const gn::Transport* { return r.transport; });
-  add_pingservers_command(con, r.ping, steady_now_s);  // pingservers (q2_pingservers.hpp)
-  add_passive_command(con, r.passive);                 // passive (the same)
   r.setting = [&con](const std::string& name) {
     if (const ge::console::Cvar* v = con.cvars().find(name)) return v->value;
     if (const ge::console::Synonym* s = con.cvars().synonym(name))
@@ -1434,26 +1467,10 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     cfg.topcolor = std::atoi(cvar("topcolor", "0").c_str());
     cfg.bottomcolor = std::atoi(cvar("bottomcolor", "0").c_str());
     cfg.speedjump = cvar("cl_speedjump", "0") == "1";
-    // Quake II's download switches, registered while it is the game (q2_session.cpp).
-    cfg.q2_downloads.all = std::atoi(cvar("allow_download", "1").c_str());
-    const auto kind = [&cvar](const char* name, const char* fallback) {
-      return cvar(name, fallback) != "0";
-    };
-    cfg.q2_downloads.maps = kind("allow_download_maps", "1");
-    cfg.q2_downloads.players = kind("allow_download_players", "1");
-    cfg.q2_downloads.models = kind("allow_download_models", "1");
-    cfg.q2_downloads.sounds = kind("allow_download_sounds", "1");
-    cfg.q2_downloads.textures = kind("allow_download_textures", "1");
-    cfg.q2_downloads.pics = kind("allow_download_pics", "1");
-    cfg.q2_downloads.others = kind("allow_download_others", "0");
-    cfg.q2_nodelta = cvar("cl_nodelta", "0") != "0";
-    cfg.q2_protocol = std::atoi(cvar("cl_protocol", "0").c_str());
-    cfg.q2_msglen = std::atoi(cvar("net_maxmsglen", "1390").c_str());
-    cfg.q2_chantype = std::atoi(cvar("net_chantype", "1").c_str());
-    cfg.q2_batch = cvar("cl_batchcmds", "1") != "0";
-    cfg.q2_packetdup = std::atoi(cvar("cl_packetdup", "1").c_str());
-    cfg.q2_maxpackets = std::atoi(cvar("cl_c2spps", "30").c_str());  // its cl_maxpackets
-    cfg.q2_instantpacket = cvar("cl_instantpacket", "1") != "0";
+    // Each module's join settings, registered while it is the game (Quake II's q2_session.cpp).
+    for (const NetModule* m : net_modules())
+      m->remote_settings(
+          r, [&cvar](const char* name, const char* fallback) { return cvar(name, fallback); });
     // Quake II's downloads over HTTP (classic/content/web_downloads.hpp), registered while it is
     // the game.
     cfg.web.downloads = cvar("cl_http", "1") != "0";
@@ -1545,7 +1562,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     // rest and the server in `prx`, each hop taking its own off the front.
     const std::string chain = cvar("cl_proxyaddr", "");
     std::string first = address;
-    if (!chain.empty() && !(r.q2_game && r.q2_game())) {
+    if (const NetModule* m = window_module(r); !chain.empty() && (m == nullptr || m->proxy_chain)) {
       const size_t at = chain.find('@');
       first = chain.substr(0, at);
       cfg.prx = (at == std::string::npos ? std::string() : chain.substr(at + 1) + "@") + address;
@@ -1568,8 +1585,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
           c.print("connect: name a server (connect 192.168.1.20)");
           return;
         }
-        if (a.size() > 2 && r.q2_game && r.q2_game())  // Quake II's protocol is a setting
-          c.print("The second argument to connect is ignored. Set the protocol with cl_protocol.");
+        if (const NetModule* m = window_module(r); a.size() > 2 && m != nullptr)
+          c.print(m->connect_second);
         else if (a.size() > 2)
           c.print("Second argument to connect is ignored.");
         join(c, a[1]);
@@ -1620,7 +1637,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
           c.print("user <name|id>: Prints one player's user info on the server you joined.");
           return;
         }
-        if (!r.active || r.q2 || r.nq) {
+        if (!r.active || r.joined != nullptr || r.nq) {
           c.print("You aren't on a QuakeWorld server.");
           return;
         }
@@ -1956,17 +1973,10 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
       [&r](Con& c, const Args&) {
         c.print(remote_status(r));
         if (!r.active) return;
-        if (r.q2) {
-          const Q2ClientEnd& q = *r.q2;
-          c.print("  in " + std::to_string(q.datagrams_in) + " packets, " +
-                  std::to_string(q.bytes_in) + " bytes; out " + std::to_string(q.bytes_out) +
-                  " bytes; " + std::to_string(q.frames) + " frames; " + std::to_string(r.lerped) +
-                  " things drawn between frames");
-          c.print(r.q2_ahead.predicted
-                      ? "  predicting " + std::to_string(r.q2_ahead.replayed) +
-                            " moves ahead of the server"
-                      : (!r.predict ? "  not predicting (cl_predict 0)"
-                                    : "  not predicting yet (no level loaded or not playing)"));
+        if (r.joined != nullptr) {
+          std::vector<std::string> lines;
+          r.joined->remote_status(r, lines);
+          for (const std::string& line : lines) c.print(line);
           return;
         }
         c.print("  in " + std::to_string(r.end.datagrams_in) + " packets, " +

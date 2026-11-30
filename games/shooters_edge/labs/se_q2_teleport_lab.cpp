@@ -40,6 +40,7 @@
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
@@ -141,7 +142,7 @@ bool open_session(Session& s, const std::shared_ptr<const br::Map>& map, const s
   gn::open_sim_transport(s.st, s.net, gn::sim_address(0, cn::kPortQ2));
   if (!cn::q2_net_start(s.server, s.rules, s.st, {}, error)) return false;
   gn::open_sim_transport(s.ct, s.net, gn::sim_address(1, 27901));
-  s.remote.q2_game = [] { return true; };
+  s.remote.game = [] { return cn::net_module("q2"); };
   s.remote.read_file = [](const std::string&, const std::string&) {
     return std::vector<uint8_t>{1};  // it has every file
   };
@@ -193,10 +194,12 @@ Run walk(const std::shared_ptr<const br::Map>& map, const std::string& name,
   std::string error;
   if (!open_session(s, map, name, latency_ms, error)) return out;
   const int64_t window_us = 1000000 / fps;
-  for (int i = 0; i < 6 * fps && (!s.remote.q2 || s.remote.q2->stage != cn::ClientStage::active);
+  for (int i = 0; i < 6 * fps && (!cn::q2_remote(s.remote).end ||
+                                  cn::q2_remote(s.remote).end->stage != cn::ClientStage::active);
        i++)
     window_frame(s, window_us);
-  if (!s.remote.q2 || s.remote.q2->stage != cn::ClientStage::active) return out;
+  if (!cn::q2_remote(s.remote).end || cn::q2_remote(s.remote).end->stage != cn::ClientStage::active)
+    return out;
   cn::remote_world(s.remote, nullptr, map.get());
   cn::remote_teleporters(s.remote, map.get());
   s.remote.predict_teleports = foresee;
@@ -235,8 +238,9 @@ Run walk(const std::shared_ptr<const br::Map>& map, const std::string& name,
       s.remote.view.y += kMouseTurn;
     }
     last = now;
-    frames.push_back({s.wall, d.eye, d.angles.y,
-                      static_cast<double>(sh::length(s.remote.q2_ahead.smooth.correction))});
+    frames.push_back(
+        {s.wall, d.eye, d.angles.y,
+         static_cast<double>(sh::length(cn::q2_remote(s.remote).ahead.smooth.correction))});
     if (teleported_us >= 0 && static_cast<double>(s.wall - teleported_us) > kAfterS * 1e6) break;
   }
   if (!out.teleported) return out;

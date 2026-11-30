@@ -5,9 +5,12 @@
 // ge:keywords game-module module-table game_module module_for_map make_rules test
 // ge:skill shooter testing
 #include <memory>
+#include <string>
 
 #include "brush/map.hpp"
 #include "check.hpp"
+#include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/server/game_module.hpp"
 
 namespace sv = shooters_edge::server;
@@ -33,4 +36,22 @@ TEST(a_modules_rules_take_the_servers_numbers) {
   const sv::RulesRunner r = sv::game_module("q2")->make_rules(opt);
   CHECK(static_cast<bool>(r));
   CHECK(r->sv.set.maxclients == 12);
+}
+
+TEST(a_build_of_every_game_serves_quake_ii_on_its_own_protocol) {
+  const shooters_edge::net::NetModule* m = shooters_edge::net::net_module("q2");
+  CHECK(m != nullptr && &m->server_game() == &shooters_edge::net::q2_game());
+  CHECK(shooters_edge::net::net_module("q1") == nullptr);  // QuakeWorld's is the shared code's
+}
+
+TEST(a_modules_tv_with_neither_server_nor_recording_says_what_to_give) {
+  const shooters_edge::net::NetModule* m = shooters_edge::net::net_module("q2");
+  CHECK(m != nullptr);
+  if (m == nullptr) return;
+  shooters_edge::net::ModuleTv tv;
+  std::string said, error, next;
+  CHECK(!m->tv_open(shooters_edge::net::TvOpen{}, tv, said, error, next));
+  CHECK(tv.node == nullptr);
+  CHECK(next.find("--server=") != std::string::npos);
+  CHECK(m->tv_port == 27911);
 }

@@ -25,6 +25,7 @@
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"
 #include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
@@ -111,11 +112,11 @@ TEST(the_window_joining_a_stock_protocol_server_lets_its_own_load_s_console_go) 
   cl::release_load_line(true, false, line, view, false);  // still loading, nothing joined
   CHECK(view.full() && line.held);
   cn::Remote remote;
-  remote.q2_game = [] { return true; };
+  remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
   cn::ClientConfig cfg;
   cfg.name = "eve";
-  cfg.q2_protocol = 34;
+  cn::q2_remote(remote).join.protocol = 34;
   cn::remote_start(remote, t, gn::sim_address(0, cn::kPortQ2), cfg);
   std::vector<std::string> said;
   int levels = 0;
@@ -126,8 +127,9 @@ TEST(the_window_joining_a_stock_protocol_server_lets_its_own_load_s_console_go) 
     cn::q2_net_frame(r->server, r->now);
     cl::release_load_line(true, remote.active, line, view, false);  // as the window's frame
   }
-  CHECK_MSG(remote.q2->stage == cn::ClientStage::active, remote.q2->refused);
-  CHECK(remote.q2->protocol == 34);
+  CHECK_MSG(cn::q2_remote(remote).end->stage == cn::ClientStage::active,
+            cn::q2_remote(remote).end->refused);
+  CHECK(cn::q2_remote(remote).end->protocol == 34);
   CHECK(levels == 1);
   CHECK(!view.full() && !line.held);
   CHECK(line.given_up);  // not held again for this load: no stale line after the join

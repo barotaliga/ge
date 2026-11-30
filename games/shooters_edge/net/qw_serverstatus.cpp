@@ -18,7 +18,6 @@
 #include "net/udp_socket.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/net/qw_wire.hpp"
-#include "shooters_edge/q2/net/q2_net.hpp"
 
 namespace shooters_edge::net {
 
@@ -115,8 +114,8 @@ void add_serverstatus_command(ge::console::Console& con, Remote& r) {
                       c.print("Usage: serverstatus [address]");
                       return;
                     }
-                    const bool q2 = r.q2_game && r.q2_game();
-                    const uint16_t port = q2 ? kPortQ2 : kPortServer;
+                    const NetModule* module = window_module(r);
+                    const uint16_t port = module != nullptr ? module->port : kPortServer;
                     std::string where = address;
                     if (where.rfind("localhost", 0) == 0) where = "127.0.0.1" + where.substr(9);
                     if (where.find(':') == std::string::npos) where += ":" + std::to_string(port);
