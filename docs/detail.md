@@ -142,14 +142,17 @@ with none of the words is `unknown`.
 | `detail-bevel` | the hall sharp and bevelled; five corners sharp, chamfered and rounded; every edge by its verdict |
 | `detail-decals` | every kind's masks; the hall after a fire fight; marks wrapping corners; blood drying and fading; the decals' own triangles |
 | `detail-hits` | shotgun blasts and a rifle's burst with every round's ray; one victim's blood at four shares of health lost; a scorch's embers cooling |
+| `gpu-detail` | the bevelled hall and the fire fight's marks drawn by the renderer on the software adapter (the faces as one instanced mesh, the decals as the beams pass's burns, `render/marks.hpp`), each view beside the CPU's picture of it |
 
 They draw on the CPU (`engine/lab/labs/detail_view.hpp`: per-pixel light with a key, a warm lamp,
 a sky fill, a glint and a screen-space occlusion), so they run in the GPU-less container and every
-pixel is in the lab's digest. The test hall they share is `detail/test_hall.hpp`.
+pixel is in the lab's digest. The test hall they share is `detail/test_hall.hpp`, and the fire
+fight and the cameras are `detail_view.hpp`'s (`hall_fire_fight`, `kHallCam`, `kHallCloses`), so
+`gpu-detail` draws the same scene through the renderer.
 
-## Not yet (M42e, M42f)
+## Not yet (M42f)
 
-M42e: the GPU frame's decal pass (the atlas, the pool's vertices, the embers' glow). M42f: the
+M42f: the
 bevels applied to the room format's and the BSP families' levels on load, with a per-material
 bevel radius; receivers a BSP model each (the world binned
 once, a moving door's or platform's carried by its transform, so a mark rides with it); and the

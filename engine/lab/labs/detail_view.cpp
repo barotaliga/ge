@@ -371,4 +371,37 @@ Material hall_paint(uint16_t tag, const gd::Vec3& p, const gd::Vec3& n) {
   return {base[0] * g + warm, base[1] * g, base[2] * g - warm, 0.18};
 }
 
+std::vector<HallMark> hall_fire_fight() {
+  std::vector<HallMark> m;
+  auto add = [&](gd::DecalKind k, gd::Vec3 p, gd::Vec3 n, double size, double spin, uint32_t var,
+                 double age) {
+    gd::DecalAt d;
+    d.kind = k;
+    d.at = p;
+    d.normal = gd::normalized(n);
+    d.size_m = size;
+    d.spin_rad = spin;
+    d.variant = var;
+    m.push_back({d, age});
+  };
+  using K = gd::DecalKind;
+  add(K::scorch, {6, 0, 4.6}, {-1, 1, 0}, 1.6, 0.4, 0, 30);
+  add(K::scorch, {1.2, 0, 2.2}, {0, 1, 0}, 1.1, 2.0, 1, 30);
+  for (int i = 0; i < 9; ++i) {
+    const int row = i / 3;
+    const double x = -4.2 + (i % 3) * 0.55 + 0.13 * row, y = 1.1 + row * 0.42;
+    add(K::bullet_hole, {x, y, 10}, {0, 0, -1}, 0.16, i * 1.3, static_cast<uint32_t>(i % 4), 0);
+  }
+  for (int i = 0; i < 5; ++i) {
+    const double a = (215 + i * 22) * ge::core::kPi / 180;
+    const gd::Vec3 n{ge::core::libm::cos(a), 0, ge::core::libm::sin(a)};
+    add(K::bullet_hole, {-3 + 0.39 * n.x, 1.3 + 0.3 * (i % 2), 6 + 0.39 * n.z}, n, 0.16, i, i % 4,
+        0);
+  }
+  add(K::blood, {3.62, 0.2, 8.4}, {-1, 1.2, 0}, 1.0, 0.7, 2, 0);
+  add(K::blood, {-4.2, 0, 8.2}, {0, 1, 0}, 0.9, 2.4, 1, 20);
+  add(K::blood, {0.9, 1.3, 10}, {0, 0, -1}, 0.8, -1.4, 3, 70);
+  return m;
+}
+
 }  // namespace ge::lab::detail_view
