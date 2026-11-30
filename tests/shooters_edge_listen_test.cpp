@@ -119,7 +119,7 @@ const ge::progs::Progs& baseline() {
 // The listen server on the halls, found in the second of two packs; `lines` run on its server.
 bool start(cl::Listen& l, const std::vector<std::string>& lines = {},
            const std::vector<uint8_t>* module = nullptr, const std::string* library = nullptr,
-           int port = 0) {
+           int port = 0, const std::string& masters = "") {
   cl::SearchPath files;
   std::string error;
   CHECK(cl::add_archive(files, "pak0.pak", pack({{"maps/halls.bsp", {1, 2, 3}}}), error));
@@ -132,6 +132,7 @@ bool start(cl::Listen& l, const std::vector<std::string>& lines = {},
   opt.module = module;
   opt.native_library = library;
   opt.port = port;
+  opt.masters = masters;
   const bool ok = cl::listen_start(l, baseline(), std::move(map), opt, error);
   CHECK_MSG(ok, error);
   return ok;
@@ -328,6 +329,22 @@ TEST(the_window_asks_the_router_for_its_hosted_match_s_port) {
   CHECK(k.r.on);
   ge::server::router_keep_end(k, 5010000);
   CHECK(!k.r.on && k.own.kind == ge::net::TransportKind::none);
+}
+
+// sv_master in the window: a match others may join reports itself to the masters named, so a
+// server browser lists it; a match played alone reports to nobody.
+TEST(a_hosted_match_reports_itself_to_sv_master_and_one_alone_does_not) {
+  ge::net::Transport probe;
+  std::string error;
+  CHECK(ge::net::open_udp_transport(probe, ge::net::ipv4(0, 0, 0, 0, 0), &error));
+  const uint16_t port = probe.local.port;
+  ge::net::close_transport(probe);
+  cl::Listen alone;
+  if (!start(alone, {}, nullptr, nullptr, 0, "127.0.0.1:27950")) return;
+  CHECK(alone.match->beat.config.masters.empty());
+  cl::Listen hosted;
+  if (!start(hosted, {}, nullptr, nullptr, port, "127.0.0.1:27950")) return;
+  CHECK_MSG(hosted.match->beat.config.masters.size() == 1, error);
 }
 
 TEST(the_player_rocket_jumps_off_the_hall_floor) {
