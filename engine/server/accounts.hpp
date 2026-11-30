@@ -5,6 +5,11 @@
 // own to ask that master on. Either is handed to the server in its config (`accounts`,
 // `account_link`, `unix_us`).
 //
+// SECURE JOINS (account/join_service.hpp, docs/goals/M18x.md): the server's host key for the
+// native protocol's node, in `c.join_key`. A server that is its own master derives it in process; one
+// with a master elsewhere whose key is known (sv_accountkey) signs a `host_key` ask with its own
+// key (`server.key`) and has it once the master answers.
+//
 // THE MATCH REPORTS (sv_stats, docs/accounts.md § The match report): each match the server reports
 // (Server::reports) goes to the same accounts. A server that is its own master takes them in
 // process, counted as its own; one with a master elsewhere signs each with its own key
@@ -19,7 +24,7 @@
 // ge:summary The accounts a server's logins ask: its own service or a socket to its master
 // ge:keywords server-accounts own-master account-link sv_accountport listen-server-login
 // ge:skill net
-// ge:test tests/server_login_test.cpp
+// ge:test tests/server_accounts_test.cpp
 #pragma once
 
 #include <cstdint>
@@ -27,6 +32,7 @@
 #include <vector>
 
 #include "account/host.hpp"
+#include "account/service.hpp"
 #include "net/transport.hpp"
 #include "server/server.hpp"
 
@@ -37,7 +43,15 @@ struct ServerAccounts {
   net::Transport link;     // the socket to a master elsewhere (`linked`)
   net::Transport reports;  // the reports' own socket to it (`reporting`)
   std::vector<account::ReportAsk> sending;
-  net::SignKeys server;  // the key the server signs its reports with
+  net::SignKeys server;  // the key the server signs its reports and its host key ask with
+  // SECURE JOINS: the host key (`c.join_key`), in process when hosted, else asked of the master on
+  // its own socket (`joining`), asked again a minute after a refusal or silence.
+  JoinKey join;
+  net::Transport joins;
+  account::Ask join_ask;
+  int64_t join_next_us = 0;
+  bool joining = false, join_asking = false;
+  std::string join_said;  // the master's last refusal, for the log
   net::Key master_key{};
   net::Address master;
   uint64_t reported = 0;                      // the server's matches handed on so far
