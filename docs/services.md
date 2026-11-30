@@ -72,6 +72,9 @@ any store (its progress kept on disk), and headless in a test, with no change.
   location kept in a GitHub secret. Everything else (the interface, the simulated and offline
   stores, every test and lab) builds and runs without it on the GPU-less Linux container. Only
   the store's runtime library is shipped, beside the game's executable, as its licence allows.
+  The engine is MPL-2.0, so an MPL game links a store's SDK freely. A GPL game (Shooter's Edge)
+  may not link a proprietary SDK: its store backend runs as its own process the game talks to
+  (`docs/shooters-edge.md` § Licensing and the clean room).
 - **The engine owns the mechanism; the game owns the words.** The engine says achievement, board,
   presence; Fall Line says which medals are achievements, which record is which board, what
   its presence line reads (`games/fall_line`, M20g).

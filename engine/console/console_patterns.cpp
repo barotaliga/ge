@@ -49,7 +49,8 @@ void say(Console& c, const SetResult r, const std::string& name) {
 }  // namespace
 
 void register_pattern_commands(Console& con) {
-  con.add_command("cvarlist_re", "cvarlist_re <pattern>: the cvars whose names match",
+  con.add_command("cvarlist_re",
+                  "cvarlist_re <pattern>: Lists the settings whose names match the pattern.",
                   [](Console& c, const Args& a) {
                     const auto re = pattern(c, a);
                     if (!re) return;
@@ -61,7 +62,8 @@ void register_pattern_commands(Console& con) {
                     }
                     c.print(std::to_string(n) + " cvars");
                   });
-  con.add_command("cmdlist_re", "cmdlist_re <pattern>: the commands whose names match",
+  con.add_command("cmdlist_re",
+                  "cmdlist_re <pattern>: Lists the commands whose names match the pattern.",
                   [](Console& c, const Args& a) {
                     const auto re = pattern(c, a);
                     if (!re) return;
@@ -73,15 +75,18 @@ void register_pattern_commands(Console& con) {
                     }
                     c.print(std::to_string(n) + " commands");
                   });
-  con.add_command("cvar_reset_re", "cvar_reset_re <pattern>: every matching cvar to its default",
-                  [](Console& c, const Args& a) {
-                    const auto re = pattern(c, a);
-                    if (!re) return;
-                    for (Cvar* v : c.cvars().sorted())
-                      if (hits(*re, v->name) && (v->flags & kReadOnly) == 0)
-                        say(c, c.cvars().reset(*v, a.source), v->name);
-                  });
-  con.add_command("toggle_re", "toggle_re <pattern>: every matching cvar between 0 and 1",
+  con.add_command(
+      "cvar_reset_re",
+      "cvar_reset_re <pattern>: Puts every setting whose name matches back to its default.",
+      [](Console& c, const Args& a) {
+        const auto re = pattern(c, a);
+        if (!re) return;
+        for (Cvar* v : c.cvars().sorted())
+          if (hits(*re, v->name) && (v->flags & kReadOnly) == 0)
+            say(c, c.cvars().reset(*v, a.source), v->name);
+      });
+  con.add_command("toggle_re",
+                  "toggle_re <pattern>: Turns every setting whose name matches between 0 and 1.",
                   [](Console& c, const Args& a) {
                     const auto re = pattern(c, a);
                     if (!re) return;
@@ -92,8 +97,8 @@ void register_pattern_commands(Console& con) {
                     }
                   });
   con.add_command("unset_re",
-                  "unset_re <pattern>: every matching setting made by set taken away (a game's own "
-                  "values stay)",
+                  "unset_re <pattern>: Takes away every setting made by set whose name matches; a "
+                  "game's own values stay.",
                   [](Console& c, const Args& a) {
                     const auto re = pattern(c, a);
                     if (!re) return;
@@ -101,7 +106,7 @@ void register_pattern_commands(Console& con) {
                       if ((v->flags & kCreated) != 0 && hits(*re, v->name))
                         c.cvars().remove_created(v->name);
                   });
-  con.add_command("unalias_re", "unalias_re <pattern>: every matching alias removed",
+  con.add_command("unalias_re", "unalias_re <pattern>: Takes away every alias whose name matches.",
                   [](Console& c, const Args& a) {
                     const auto re = pattern(c, a);
                     if (!re) return;

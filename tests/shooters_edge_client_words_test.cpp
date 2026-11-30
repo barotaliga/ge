@@ -52,4 +52,9 @@ TEST(every_client_setting_explains_itself) {
   }
   CHECK_MSG(faults == 0, std::to_string(faults) + " of " + std::to_string(count));
   CHECK(count > 50);
+  // And every command those parts add says how to type it and what it does.
+  for (const auto& [name, cmd] : console.commands()) {
+    const std::string fault = con::command_fault(name, cmd.help);
+    CHECK_MSG(fault.empty(), std::string(name).append(": ").append(fault));
+  }
 }

@@ -593,7 +593,7 @@ std::string format_cfg(const Console& c, std::string_view text, const CfgFormat&
   };
   std::map<int, std::vector<Placed>> sections;  // by rank
   std::map<int, std::string> titles;
-  std::vector<Placed> binds, aliases, others;
+  std::vector<Placed> clear, binds, aliases, others;  // clear: `unbindall`, before every bind
   for (size_t i = 0; i < items.size(); ++i) {
     const std::vector<std::string> words = tokenize(items[i].text);
     const std::string head = words.empty() ? "" : lower(words[0]);
@@ -607,7 +607,9 @@ std::string format_cfg(const Console& c, std::string_view text, const CfgFormat&
     } else if (p.s.is_setting) {
       sections[section_rank("Other settings")].push_back(p);
       titles[section_rank("Other settings")] = "Other settings";
-    } else if (head == "bind") {
+    } else if (head == "unbindall") {
+      clear.push_back(p);
+    } else if (head == "bind" || head == "unbind") {
       binds.push_back(p);
     } else if (head == "alias" || head == "tempalias") {
       aliases.push_back(p);
@@ -685,11 +687,14 @@ std::string format_cfg(const Console& c, std::string_view text, const CfgFormat&
   }
   const auto group = [&](std::string_view title, std::vector<Placed>& list, bool by_key) {
     if (list.empty()) return;
+    if (by_key) list.insert(list.begin(), clear.begin(), clear.end());
     if (by_key) {
-      std::stable_sort(list.begin(), list.end(), [](const Placed& a, const Placed& b) {
-        const auto wa = tokenize(a.item->text), wb = tokenize(b.item->text);
-        return lower(wa.size() > 1 ? wa[1] : "") < lower(wb.size() > 1 ? wb[1] : "");
-      });
+      std::stable_sort(list.begin() + static_cast<std::ptrdiff_t>(clear.size()), list.end(),
+                       [](const Placed& a, const Placed& b) {
+                         const auto wa = tokenize(a.item->text), wb = tokenize(b.item->text);
+                         return lower(wa.size() > 1 ? wa[1] : "") <
+                                lower(wb.size() > 1 ? wb[1] : "");
+                       });
     }
     out += (out.empty() ? "" : "\n") + banner(title);
     for (const Placed& p : list) {
@@ -697,6 +702,7 @@ std::string format_cfg(const Console& c, std::string_view text, const CfgFormat&
       out += with_beside(p.item->text, *p.item) + "\n";
     }
   };
+  if (binds.empty()) binds.swap(clear);  // an `unbindall` alone still opens the binds
   group("Binds", binds, true);
   group("Aliases", aliases, false);
   group("Commands", others, false);
@@ -706,6 +712,13 @@ std::string format_cfg(const Console& c, std::string_view text, const CfgFormat&
   if (!kept.empty()) out += "\n";
   put_comments(out, kept);
   return out;
+}
+
+std::string saved_pretty(const Console& c, std::string_view saved) {
+  const size_t end = saved.find('\n');
+  const std::string head(end == std::string_view::npos ? saved : saved.substr(0, end));
+  const std::string_view body = end == std::string_view::npos ? "" : saved.substr(end + 1);
+  return head + "\n\n" + format_cfg(c, body, {.pretty = true});
 }
 
 }  // namespace ge::console

@@ -104,7 +104,9 @@ void add_music_commands(console::Console& con, MusicConsole& m) {
                     .values = "0: no music; 0..1: that loudness (1 the default)"},
                    &m.volume);
   con.add_command(
-      "cd", "cd play|loop <track>, cd stop, cd pause, cd resume, cd info: the game's music",
+      "cd",
+      "cd play|loop <track>, cd stop, cd pause, cd resume, cd info: Plays, loops, stops, pauses or "
+      "resumes the game's music, or tells you what is playing.",
       [&m](console::Console& c, const console::Args& a) {
         const std::string& what = a[1];
         if (what == "play" || what == "loop") {
@@ -130,10 +132,11 @@ void add_music_commands(console::Console& con, MusicConsole& m) {
           c.print("The cd command takes play, loop, stop, pause, resume, on, off or info.");
         }
       });
-  con.add_command("music",
-                  "music info|play <track> [soft]|stop|next|pause [0|1]: the music player, a track "
-                  "played by hand once through before the level's own again",
-                  [&m](console::Console& c, const console::Args& a) { music_command(c, m, a); });
+  con.add_command(
+      "music",
+      "music info|play <track> [soft]|stop|next|pause [0|1]: Plays, stops, skips or pauses the "
+      "music. A track you pick plays once through, then the level's own music comes back.",
+      [&m](console::Console& c, const console::Args& a) { music_command(c, m, a); });
 }
 
 namespace {

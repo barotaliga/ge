@@ -18,14 +18,14 @@
 // status leaving standby to 4 s into the intermission, and one cut short waits for match_save;
 // the match's console log beside it. A map change on the server joined is followed: the window
 // signs on again, and its prediction starts over on the new level, meeting the server from its
-// first move. On a server with sv_native the window joins through the server's node, a classic
-// player beside it on the same port; one without it is joined classically.
+// first move. On a server with sv_protocol hybrid the window joins through the server's node, a
+// classic player beside it on the same port; one without it is joined classically.
 //
 // ge:summary Tests: the remote client signs on, draws the server's state, walks, and leaves
 // ge:keywords test remote-client connect disconnect classic-server live-demo setangle walk
 // ge:keywords prediction cl_predict latency predict_other cl_predict_players cl_lerp lerp
 // ge:keywords item-back items_back map-change changing qw_change
-// ge:keywords native-protocol tunnel cl_native sv_native
+// ge:keywords native-protocol tunnel cl_native sv_protocol
 // ge:keywords named-effects ge-ext pointparticles trailparticles voice cl_voip push-to-talk
 // ge:skill net shooter testing
 #include <algorithm>
@@ -1333,8 +1333,8 @@ TEST(team_on_a_classic_quakeworld_server_sets_the_user_info_team) {
   CHECK(!said_has(rig.said, "Bad user command"));
 }
 
-// THE NATIVE LINK (M18x): on a server with sv_native the window joins through the server's node
-// and a classic player beside it joins as before, both on the server's one port; the window's
+// THE NATIVE LINK (M18x): on a server with sv_protocol hybrid the window joins through the server's
+// node and a classic player beside it joins as before, both on the server's one port; the window's
 // moves are predicted where the server puts it as on the classic road, and only its datagrams
 // crossed the network sealed in the node's packets.
 TEST(the_window_joins_through_the_node_beside_a_classic_player_on_one_port) {
@@ -1379,6 +1379,26 @@ TEST(the_window_joins_through_the_node_beside_a_classic_player_on_one_port) {
   CHECK(ts.carried_in > 100 && ts.carried_out > 100);
   CHECK(ts.plain_in > 100);  // the classic player's
   CHECK(rig.remote.end.tunnel->stats.plain_out == 0);
+}
+
+// sv_protocol native: the window joins through the node and a classic player is refused, told in
+// a game's words that the server takes only Shooter's Edge on its own protocol.
+TEST(a_native_only_server_takes_the_window_and_refuses_a_classic_player) {
+  Rig rig;
+  rig.with_other = true;
+  rig.serve = [](cn::ServerConfig& sc) {
+    sc.native = true;
+    sc.native_only = true;
+  };
+  rig.join_with = [](cn::ClientConfig& cc) { cc.native = true; };
+  CHECK(rig.start());
+  CHECK_MSG(rig.join(), "the window never played through the node");
+  CHECK(rig.remote.end.tunnel != nullptr && gn::tunnel_joined(*rig.remote.end.tunnel));
+  for (int f = 0; f < 77 && rig.other.stage != cn::ClientStage::dropped; f++) rig.frame();
+  CHECK_MSG(
+      rig.other.stage == cn::ClientStage::dropped,
+      std::string("the classic player was not refused: ") + cn::client_stage_name(rig.other.stage));
+  CHECK_MSG(rig.other.refused.find("Shooter's Edge") != std::string::npos, rig.other.refused);
 }
 
 // A window that asks for the node on a server without it joins the classic way, at once.

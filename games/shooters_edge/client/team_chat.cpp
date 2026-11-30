@@ -36,75 +36,156 @@ struct Word {
   const char* name;
   const char* fallback;
   const char* help;
+  const char* values;
 };
 
 constexpr Word kWords[] = {
-    {"tp_name_axe", "axe", "the melee weapon in a team message"},
-    {"tp_name_sg", "sg", "the shotgun in a team message"},
-    {"tp_name_ssg", "ssg", "the double shotgun in a team message"},
-    {"tp_name_ng", "ng", "the nailgun in a team message"},
-    {"tp_name_sng", "sng", "the heavy nailgun in a team message"},
-    {"tp_name_gl", "gl", "the grenade launcher in a team message"},
-    {"tp_name_rl", "rl", "the rocket launcher in a team message"},
-    {"tp_name_lg", "lg", "the beam gun in a team message"},
-    {"tp_name_blaster", "blaster", "Quake II's blaster in a team message"},
-    {"tp_name_mg", "mg", "Quake II's machinegun in a team message"},
-    {"tp_name_cg", "cg", "Quake II's chaingun in a team message"},
-    {"tp_name_hb", "hb", "Quake II's hyperblaster in a team message"},
-    {"tp_name_rg", "rg", "Quake II's railgun in a team message"},
-    {"tp_name_bfg", "bfg", "Quake II's big gun in a team message"},
-    {"tp_name_hg", "hg", "Quake II's hand grenades in a team message"},
-    {"tp_name_armortype_ga", "g", "light armour's letter (%A)"},
-    {"tp_name_armortype_ya", "y", "medium armour's letter (%A)"},
-    {"tp_name_armortype_ra", "r", "heavy armour's letter (%A)"},
-    {"tp_name_quad", "quad", "the damage boost in a team message"},
-    {"tp_name_pent", "pent", "the shield in a team message"},
-    {"tp_name_ring", "ring", "the cloak in a team message"},
-    {"tp_name_suit", "suit", "the suit in a team message"},
-    {"tp_name_ga", "ga", "light armour picked up"},
-    {"tp_name_ya", "ya", "medium armour picked up"},
-    {"tp_name_ra", "ra", "heavy armour picked up"},
-    {"tp_name_mh", "mega", "the big health picked up"},
-    {"tp_name_backpack", "pack", "a backpack picked up"},
-    {"tp_tooktimeout", "15", "seconds a pickup is remembered for %i, %Y and tp_msgtook"},
-    {"tp_pointtimeout", "15", "seconds what you pointed at is remembered for %j"},
-    {"tp_name_rune1", "resistance", "the first rune"},
-    {"tp_name_rune2", "strength", "the second rune"},
-    {"tp_name_rune3", "haste", "the third rune"},
-    {"tp_name_rune4", "regeneration", "the fourth rune"},
-    {"tp_name_shells", "shells", "shells in a team message"},
-    {"tp_name_nails", "nails", "nails in a team message"},
-    {"tp_name_rockets", "rox", "rockets in a team message"},
-    {"tp_name_cells", "cells", "cells in a team message"},
-    {"tp_name_armor", "armor", "armour when you need it (%u)"},
-    {"tp_name_health", "health", "health when you need it (%u)"},
-    {"tp_name_weapon", "weapon", "a weapon when you have none (%u)"},
-    {"tp_name_nothing", "nothing", "nothing to report"},
-    {"tp_name_at", "at", "the word between a thing and its place"},
-    {"tp_name_none", "", "no armour, weapon or powerup"},
-    {"tp_name_separator", "/", "between the words of a list (%p, %u)"},
-    {"tp_weapon_order", "78654321", "the best weapon first, by number (%b)"},
-    {"tp_name_rlg", "rlg", "the rocket launcher and the beam gun together (tp_msgsafe)"},
-    {"tp_name_enemy", "enemy", "an enemy in a team message"},
-    {"tp_name_teammate", "", "a teammate in a team message (empty: their name)"},
-    {"tp_name_eyes", "eyes", "a cloaked player's eyes in a team message"},
-    {"tp_name_quaded", "quaded", "a player with the damage boost"},
-    {"tp_name_pented", "pented", "a player with the shield"},
-    {"tp_poweruptextstyle", "0", "1: the powerups you hold as their letters in team messages"},
-    {"cl_fakename_suffix", ": ", "after your short name in a team message"},
-    {"cl_fakename", "", "a name of your own before every team line (empty: none)"},
+    {"tp_name_axe", "axe", "The word for the melee weapon in a team message.",
+     "TEXT: that word (axe the default)"},
+    {"tp_name_sg", "sg", "The word for the shotgun in a team message.",
+     "TEXT: that word (sg the default)"},
+    {"tp_name_ssg", "ssg", "The word for the double shotgun in a team message.",
+     "TEXT: that word (ssg the default)"},
+    {"tp_name_ng", "ng", "The word for the nailgun in a team message.",
+     "TEXT: that word (ng the default)"},
+    {"tp_name_sng", "sng", "The word for the heavy nailgun in a team message.",
+     "TEXT: that word (sng the default)"},
+    {"tp_name_gl", "gl", "The word for the grenade launcher in a team message.",
+     "TEXT: that word (gl the default)"},
+    {"tp_name_rl", "rl", "The word for the rocket launcher in a team message.",
+     "TEXT: that word (rl the default)"},
+    {"tp_name_lg", "lg", "The word for the beam gun in a team message.",
+     "TEXT: that word (lg the default)"},
+    {"tp_name_blaster", "blaster", "The word for Quake II's blaster in a team message.",
+     "TEXT: that word (blaster the default)"},
+    {"tp_name_mg", "mg", "The word for Quake II's machinegun in a team message.",
+     "TEXT: that word (mg the default)"},
+    {"tp_name_cg", "cg", "The word for Quake II's chaingun in a team message.",
+     "TEXT: that word (cg the default)"},
+    {"tp_name_hb", "hb", "The word for Quake II's hyperblaster in a team message.",
+     "TEXT: that word (hb the default)"},
+    {"tp_name_rg", "rg", "The word for Quake II's railgun in a team message.",
+     "TEXT: that word (rg the default)"},
+    {"tp_name_bfg", "bfg", "The word for Quake II's big gun in a team message.",
+     "TEXT: that word (bfg the default)"},
+    {"tp_name_hg", "hg", "The word for Quake II's hand grenades in a team message.",
+     "TEXT: that word (hg the default)"},
+    {"tp_name_armortype_ga", "g", "The letter for light armour in a team message (%A).",
+     "TEXT: that letter (g the default)"},
+    {"tp_name_armortype_ya", "y", "The letter for medium armour in a team message (%A).",
+     "TEXT: that letter (y the default)"},
+    {"tp_name_armortype_ra", "r", "The letter for heavy armour in a team message (%A).",
+     "TEXT: that letter (r the default)"},
+    {"tp_name_quad", "quad", "The word for the damage boost in a team message.",
+     "TEXT: that word (quad the default)"},
+    {"tp_name_pent", "pent", "The word for the shield in a team message.",
+     "TEXT: that word (pent the default)"},
+    {"tp_name_ring", "ring", "The word for the cloak in a team message.",
+     "TEXT: that word (ring the default)"},
+    {"tp_name_suit", "suit", "The word for the suit in a team message.",
+     "TEXT: that word (suit the default)"},
+    {"tp_name_ga", "ga", "The word for light armour you picked up, in a team message.",
+     "TEXT: that word (ga the default)"},
+    {"tp_name_ya", "ya", "The word for medium armour you picked up, in a team message.",
+     "TEXT: that word (ya the default)"},
+    {"tp_name_ra", "ra", "The word for heavy armour you picked up, in a team message.",
+     "TEXT: that word (ra the default)"},
+    {"tp_name_mh", "mega", "The word for the big health you picked up, in a team message.",
+     "TEXT: that word (mega the default)"},
+    {"tp_name_backpack", "pack", "The word for a backpack you picked up, in a team message.",
+     "TEXT: that word (pack the default)"},
+    {"tp_tooktimeout", "15",
+     "How long a pickup is remembered for %i, %Y and tp_msgtook, in seconds.",
+     "TEXT: that many seconds (15 the default)"},
+    {"tp_pointtimeout", "15", "How long what you pointed at is remembered for %j, in seconds.",
+     "TEXT: that many seconds (15 the default)"},
+    {"tp_name_rune1", "resistance", "The word for the first rune in a team message.",
+     "TEXT: that word (resistance the default)"},
+    {"tp_name_rune2", "strength", "The word for the second rune in a team message.",
+     "TEXT: that word (strength the default)"},
+    {"tp_name_rune3", "haste", "The word for the third rune in a team message.",
+     "TEXT: that word (haste the default)"},
+    {"tp_name_rune4", "regeneration", "The word for the fourth rune in a team message.",
+     "TEXT: that word (regeneration the default)"},
+    {"tp_name_shells", "shells", "The word for shells in a team message.",
+     "TEXT: that word (shells the default)"},
+    {"tp_name_nails", "nails", "The word for nails in a team message.",
+     "TEXT: that word (nails the default)"},
+    {"tp_name_rockets", "rox", "The word for rockets in a team message.",
+     "TEXT: that word (rox the default)"},
+    {"tp_name_cells", "cells", "The word for cells in a team message.",
+     "TEXT: that word (cells the default)"},
+    {"tp_name_armor", "armor", "The word for armour in a team message when you need it (%u).",
+     "TEXT: that word (armor the default)"},
+    {"tp_name_health", "health", "The word for health in a team message when you need it (%u).",
+     "TEXT: that word (health the default)"},
+    {"tp_name_weapon", "weapon", "The word for a weapon in a team message when you have none (%u).",
+     "TEXT: that word (weapon the default)"},
+    {"tp_name_nothing", "nothing", "The word in a team message when there is nothing to report.",
+     "TEXT: that word (nothing the default)"},
+    {"tp_name_at", "at", "The word between a thing and its place in a team message.",
+     "TEXT: that word (at the default)"},
+    {"tp_name_none", "", "The word for no armour, weapon or power-up in a team message.",
+     "\"\": nothing written (the default); TEXT: that word"},
+    {"tp_name_separator", "/", "What goes between the words of a list in a team message (%p, %u).",
+     "TEXT: those letters (/ the default)"},
+    {"tp_weapon_order", "78654321",
+     "The order of the weapons from best to worst, by their numbers, for %b.",
+     "TEXT: the numbers, best first (78654321 the default)"},
+    {"tp_name_rlg", "rlg",
+     "The word for the rocket launcher and the beam gun together, in tp_msgsafe.",
+     "TEXT: that word (rlg the default)"},
+    {"tp_name_enemy", "enemy", "The word for an enemy in a team message.",
+     "TEXT: that word (enemy the default)"},
+    {"tp_name_teammate", "", "The word for a teammate in a team message.",
+     "\"\": the teammate's name (the default); TEXT: that word"},
+    {"tp_name_eyes", "eyes", "The word for a cloaked player's eyes in a team message.",
+     "TEXT: that word (eyes the default)"},
+    {"tp_name_quaded", "quaded", "The word for a player with the damage boost in a team message.",
+     "TEXT: that word (quaded the default)"},
+    {"tp_name_pented", "pented", "The word for a player with the shield in a team message.",
+     "TEXT: that word (pented the default)"},
+    {"tp_poweruptextstyle", "0",
+     "Whether team messages name the power-ups you hold by their letters.",
+     "0: by their words (the default); 1: by their letters"},
+    {"cl_fakename_suffix", ": ", "What follows your short name in a team message.",
+     "TEXT: those letters (\": \" the default)"},
+    {"cl_fakename", "", "A name of your own written before every line you say to your team.",
+     "\"\": none, your short name as usual (the default); TEXT: that name"},
 };
 
 struct Need {
   const char* name;
   const char* fallback;
+  const char* help;
+  const char* values;
 };
 
 constexpr Need kNeeds[] = {
-    {"tp_need_ga", "60"},     {"tp_need_ya", "80"},     {"tp_need_ra", "120"},
-    {"tp_need_health", "50"}, {"tp_need_weapon", "87"}, {"tp_need_rl", "1"},
-    {"tp_need_shells", "0"},  {"tp_need_nails", "0"},   {"tp_need_rockets", "5"},
-    {"tp_need_cells", "13"},
+    {"tp_need_ga", "60", "The armour below which a team message says you need light armour (%u).",
+     "0: never; 1..N: below that much (60 the default)"},
+    {"tp_need_ya", "80", "The armour below which a team message says you need medium armour (%u).",
+     "0: never; 1..N: below that much (80 the default)"},
+    {"tp_need_ra", "120", "The armour below which a team message says you need heavy armour (%u).",
+     "0: never; 1..N: below that much (120 the default)"},
+    {"tp_need_health", "50", "The health below which a team message says you need health (%u).",
+     "0: never; 1..N: below that much (50 the default)"},
+    {"tp_need_weapon", "87",
+     "The weapons a team message says you need when you have none of them, by their numbers (%u).",
+     "\"\": never; TEXT: those weapons' numbers (87 the default)"},
+    {"tp_need_rl", "1",
+     "Whether a team message says you need the rocket launcher while you have another weapon but "
+     "not it (%u).",
+     "0: never; 1..N: said (1 the default)"},
+    {"tp_need_shells", "0", "The shells below which a team message says you need shells (%u).",
+     "0: never (the default); 1..N: below that many"},
+    {"tp_need_nails", "0", "The nails below which a team message says you need nails (%u).",
+     "0: never (the default); 1..N: below that many"},
+    {"tp_need_rockets", "5", "The rockets below which a team message says you need rockets (%u).",
+     "0: never; 1..N: below that many (5 the default)"},
+    {"tp_need_cells", "13", "The cells below which a team message says you need cells (%u).",
+     "0: never; 1..N: below that many (13 the default)"},
+
 };
 
 std::string word(const con::Console& c, std::string_view name) {
@@ -947,46 +1028,71 @@ void add_team_chat(con::Console& c, TeamChat& chat) {
              .fallback = w.fallback,
              .flags = con::kArchive,
              .help = w.help,
-             .kind = con::CvarKind::text});
+             .kind = con::CvarKind::text,
+             .values = w.values});
   for (const Need& n : kNeeds)
     if (v.find(n.name) == nullptr)
       v.add({.name = n.name,
              .fallback = n.fallback,
              .flags = con::kArchive,
-             .help = "below this you need it (%u; 0: never)",
+             .help = n.help,
              .kind = n.name == std::string_view("tp_need_weapon") ? con::CvarKind::text
-                                                                  : con::CvarKind::number});
-  for (const char* b : {"cl_parseSay", "cl_parseFunChars", "tp_triggers"})
-    v.add({.name = b,
-           .fallback = "1",
-           .flags = con::kArchive,
-           .help = std::string_view(b) == "cl_parseSay" ? "1: %h and the other codes filled in"
-                   : std::string_view(b) == "cl_parseFunChars" ? "1: $[ and the other glyphs made"
-                                                               : "1: f_ aliases run on events",
-           .kind = con::CvarKind::boolean});
-  for (const auto& [name, fallback, help] :
-       {std::tuple<const char*, const char*, const char*>{
-            "cl_floodprot", "0", "1: you are kept from sending more chat than a server allows"},
-        {"cl_floodprot_messages", "4",
-         "chat lines you may send in cl_floodprot_persecond seconds (at most 10)"},
-        {"cl_floodprot_persecond", "4", "the seconds cl_floodprot_messages counts over"}})
-    v.add({.name = name,
-           .fallback = fallback,
-           .flags = con::kArchive,
-           .help = help,
-           .kind = con::CvarKind::number,
-           .min = 0});
+                                                                  : con::CvarKind::number,
+             .values = n.values});
+  v.add({.name = "cl_parseSay",
+         .fallback = "1",
+         .flags = con::kArchive,
+         .help = "Whether the % codes in what you say, such as %h for your health, are filled in.",
+         .kind = con::CvarKind::boolean,
+         .values = "0: left as typed; 1: filled in (the default)"});
+  v.add({.name = "cl_parseFunChars",
+         .fallback = "1",
+         .flags = con::kArchive,
+         .help = "Whether the $[ codes in what you say become the game's glyphs.",
+         .kind = con::CvarKind::boolean,
+         .values = "0: left as typed; 1: made into glyphs (the default)"});
+  v.add({.name = "tp_triggers",
+         .fallback = "1",
+         .flags = con::kArchive,
+         .help = "Whether the f_ aliases run when their events happen.",
+         .kind = con::CvarKind::boolean,
+         .values = "0: never; 1: they run (the default)"});
+  v.add({.name = "cl_floodprot",
+         .fallback = "0",
+         .flags = con::kArchive,
+         .help = "Whether you are kept from sending more chat than a server allows.",
+         .kind = con::CvarKind::number,
+         .min = 0,
+         .values = "0: no check (the default); 1..N: held to cl_floodprot_messages lines in "
+                   "cl_floodprot_persecond seconds"});
+  v.add({.name = "cl_floodprot_messages",
+         .fallback = "4",
+         .flags = con::kArchive,
+         .help = "How many chat lines you may send in cl_floodprot_persecond seconds while "
+                 "cl_floodprot is on.",
+         .kind = con::CvarKind::number,
+         .min = 0,
+         .values = "0..N: that many lines, at most 10 counted (4 the default)"});
+  v.add({.name = "cl_floodprot_persecond",
+         .fallback = "4",
+         .flags = con::kArchive,
+         .help = "The seconds cl_floodprot_messages counts over.",
+         .kind = con::CvarKind::number,
+         .min = 0,
+         .values = "0..N: that many seconds (4 the default)"});
   v.add({.name = "tp_forceTriggers",
          .fallback = "0",
          .flags = con::kArchive,
-         .help = "1: f_death and f_respawn run with no teammate in the game",
-         .kind = con::CvarKind::boolean});
+         .help = "Whether f_death and f_respawn run when no teammate is in the game.",
+         .kind = con::CvarKind::boolean,
+         .values = "0: only with a teammate (the default); 1: always"});
   for (const char* cmd : {"say", "say_team"})
     c.add_command(
         cmd,
         std::string(cmd) + " <words>: " +
-            (std::string_view(cmd) == "say" ? "say it to everyone" : "say it to your team") +
-            " (%h, %a, %l and the other codes filled in)",
+            (std::string_view(cmd) == "say"
+                 ? "Says the words to everyone, filling in the % codes."
+                 : "Says the words to your team, filling in the % codes."),
         [&chat](con::Console& con, const con::Args& a) {
           std::string text = a.rest(0);
           if (text.size() >= 2 && text.front() == '"' && text.back() == '"')
@@ -1008,15 +1114,41 @@ void add_team_chat(con::Console& c, TeamChat& chat) {
           const std::string line = a[0] + " \"" + text + "\"";
           if (!chat.send || !chat.send(line)) con.print("You need to be in a game to talk.");
         });
-  for (const char* which : kCanned)
-    c.add_command(std::string("tp_msg") + which,
-                  std::string("tp_msg") + which + ": tell your team, from what you have and where",
+  // What each canned message says, for its help.
+  static constexpr std::pair<const char*, const char*> kCannedHelp[] = {
+      {"report", "Reports to your team what you have and where you are."},
+      {"lost", "Tells your team you lost, with what you had and where."},
+      {"enemypwr", "Tells your team an enemy has a power-up, with what you have and where."},
+      {"quaddead", "Tells your team the quad carrier is dead, with what you have and where."},
+      {"getquad", "Tells your team to get the quad, with what you have and where."},
+      {"getpent", "Tells your team to get the pentagram, with what you have and where."},
+      {"took", "Tells your team what you just took, with what you have and where."},
+      {"point", "Tells your team what you point at, with what you have and where."},
+      {"need", "Tells your team what you need, from what you have and where."},
+      {"safe", "Tells your team your place is safe, with what you have and where."},
+      {"killme", "Asks your team to kill you for your items, with what you have and where."},
+      {"utake", "Tells your team to take the item, with what you have and where."},
+      {"help", "Asks your team for help, with what you have and where."},
+      {"yesok", "Answers your team yes, with what you have and where."},
+      {"nocancel", "Takes back what you last told your team."},
+      {"itemsoon", "Tells your team an item is about to come back, with what you have and where."},
+      {"waiting", "Tells your team you are waiting, with what you have and where."},
+      {"slipped", "Tells your team an enemy slipped past, with what you have and where."},
+      {"replace", "Tells your team to take your place, with what you have and where."},
+      {"trick", "Tells your team you are going for a trick jump, with what you have and where."},
+      {"coming", "Tells your team you are coming, with what you have and where."},
+  };
+  static_assert(std::size(kCannedHelp) == std::size(kCanned));
+  for (const auto& [which, what] : kCannedHelp)
+    c.add_command(std::string("tp_msg") + which, std::string("tp_msg") + which + ": " + what,
                   [&chat, w = std::string(which)](con::Console& con, const con::Args&) {
                     const std::string line = team_message(con, chat, w);
                     if (!line.empty()) con.append("say_team \"" + line + "\"");
                   });
   // `echo` fills in the codes and the glyphs too, `^c` included.
-  c.add_command("echo", "echo <words>: print them, one blank between each (%h and $[ filled in)",
+  c.add_command("echo",
+                "echo <words>: Prints the words with one space between each, filling in the % "
+                "codes and $[ glyphs.",
                 [&chat](con::Console& con, const con::Args& a) {
                   std::string text;
                   for (size_t i = 1; i < a.size(); ++i) text += (i > 1 ? " " : "") + a[i];
@@ -1027,30 +1159,32 @@ void add_team_chat(con::Console& c, TeamChat& chat) {
   // prints it; `set_ex2` leaves the fun characters as written. `set_tp` sets only a teamplay
   // setting (`tp_`), the one `set` a strict ruleset lets a team's script run.
   for (const bool fun : {true, false}) {
-    c.add_command(fun ? "set_ex" : "set_ex2",
-                  fun ? "set_ex <name> <value>: set it with %h and $[ filled in"
-                      : "set_ex2 <name> <value>: set it with %h filled in, $[ as written",
-                  [&chat, fun](con::Console& con, const con::Args& a) {
-                    if (a.size() < 3) {
-                      con.error(a[0] + " needs a name and a value", "");
-                      return;
-                    }
-                    std::string text = a[2];
-                    for (size_t i = 3; i < a.size(); ++i) text += " " + a[i];
-                    if (on(con, "cl_parseSay")) text = fill_team_codes(con, chat, text);
-                    if (fun) text = fun_characters(text, false);
-                    const auto r = con.cvars().set(a[1], text, a.source, true);
-                    const std::string why = con::set_result_text(r, con::lower(a[1]));
-                    if (!why.empty()) con.error(why, "");
-                  });
+    c.add_command(
+        fun ? "set_ex" : "set_ex2",
+        fun ? "set_ex <name> <value>: Sets the setting with the % codes and $[ glyphs filled in."
+            : "set_ex2 <name> <value>: Sets the setting with the % codes filled in and $[ glyphs "
+              "as written.",
+        [&chat, fun](con::Console& con, const con::Args& a) {
+          if (a.size() < 3) {
+            con.error(a[0] + " needs a name and a value", "");
+            return;
+          }
+          std::string text = a[2];
+          for (size_t i = 3; i < a.size(); ++i) text += " " + a[i];
+          if (on(con, "cl_parseSay")) text = fill_team_codes(con, chat, text);
+          if (fun) text = fun_characters(text, false);
+          const auto r = con.cvars().set(a[1], text, a.source, true);
+          const std::string why = con::set_result_text(r, con::lower(a[1]));
+          if (!why.empty()) con.error(why, "");
+        });
   }
-  c.add_command("macrolist", "macrolist: every $ word filled in on a line",
+  c.add_command("macrolist", "macrolist: Lists every $ word and what it is filled in with now.",
                 [](con::Console& con, const con::Args&) {
                   const std::vector<std::string> names = con.macro_names();
                   for (const std::string& n : names) con.print("$" + n);
                   con.print(std::to_string(names.size()) + " in all");
                 });
-  c.add_command("set_tp", "set_tp <name> <value>: set a teamplay setting",
+  c.add_command("set_tp", "set_tp <name> <value>: Sets a teamplay setting.",
                 [](con::Console& con, const con::Args& a) {
                   if (a.size() < 3) {
                     con.error("set_tp needs a name and a value", "");

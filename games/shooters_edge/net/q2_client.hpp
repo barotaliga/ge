@@ -29,6 +29,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -38,6 +39,7 @@
 #include "classic/protocol/stuff_filter.hpp"
 #include "forward/forward.hpp"
 #include "net/transport.hpp"
+#include "net/tunnel.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/q2_downloads.hpp"
@@ -69,6 +71,9 @@ struct Q2ClientConfig {
   // Through forwarders (engine/forward): the hops in order, the server after them. The route is
   // dialled first (`ge::forward::Dial`), then the game's own handshake goes to the first hop.
   std::vector<gn::Address> via;
+  // NATIVE (cl_native, M18x): ask our server for its native link, and join through its node when
+  // it offers one (net/native.hpp); never through forwarders.
+  bool native = false;
   // The command at a tick (msec set by the client); null: stands still.
   std::function<sh::MoveCmd(int tick)> brain;
   // How long the server may send nothing once connected before the client gives it up, s: a
@@ -200,7 +205,10 @@ struct Q2News {
 
 struct Q2ClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a client
   Q2ClientConfig cfg;
-  gn::Transport* transport = nullptr;
+  gn::Transport* transport = nullptr;  // the game's: `outer`, or the native tunnel's inner side
+  gn::Transport* outer = nullptr;      // the socket it was started on
+  // The native link's tunnel, started when our server's challenge offered it (`native`).
+  std::unique_ptr<gn::Tunnel> tunnel;
   gn::Address server;
   ClientStage stage = ClientStage::challenge;
   std::string refused;  // the server's reason when refused or dropped

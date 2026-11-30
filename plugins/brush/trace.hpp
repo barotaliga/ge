@@ -1,3 +1,6 @@
+// Copyright (C) 1997-2001 Id Software, Inc. (GPL-2.0-or-later)
+// Changed for gameengine2: rewritten in C++ in this engine's structure, names and number rules.
+//
 // A BOX SWEPT THROUGH A MAP'S BRUSHES (38): where a box (mins, maxs about a point) moving from a
 // start to an end first touches a brush whose contents share a bit with a mask, and the contents
 // at a point. The trace a version 38 map's player move, shots and monsters collide through; every

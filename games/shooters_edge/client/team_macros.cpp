@@ -26,15 +26,23 @@ struct Light {
   const char* name;
   const char* fallback;
   const char* help;
+  const char* values;
 };
 
 constexpr Light kLights[] = {
-    {"tp_name_status_green", "$G", "the green light ($ledpoint, $ledstatus, %s)"},
-    {"tp_name_status_yellow", "$Y", "the yellow light ($ledpoint, $ledstatus, %s)"},
-    {"tp_name_status_red", "$R", "the red light ($ledpoint, $ledstatus, %s)"},
-    {"tp_name_status_blue", "$B", "the blue light ($ledpoint)"},
-    {"tp_name_status_white", "$W", "the white light"},
-    {"tp_name_flag", "flag", "a flag in a team message"},
+    {"tp_name_status_green", "$G", "The green light in a team message ($ledpoint, $ledstatus, %s).",
+     "TEXT: those letters ($G the default)"},
+    {"tp_name_status_yellow", "$Y",
+     "The yellow light in a team message ($ledpoint, $ledstatus, %s).",
+     "TEXT: those letters ($Y the default)"},
+    {"tp_name_status_red", "$R", "The red light in a team message ($ledpoint, $ledstatus, %s).",
+     "TEXT: those letters ($R the default)"},
+    {"tp_name_status_blue", "$B", "The blue light in a team message ($ledpoint).",
+     "TEXT: those letters ($B the default)"},
+    {"tp_name_status_white", "$W", "The white light in a team message.",
+     "TEXT: those letters ($W the default)"},
+    {"tp_name_flag", "flag", "The word for a flag in a team message.",
+     "TEXT: that word (flag the default)"},
 };
 
 // The powerups held by their letters: q, r, p in the order the older client wrote them.
@@ -79,7 +87,8 @@ void add_team_macros(con::Console& con, TeamChat& chat) {
              .fallback = l.fallback,
              .flags = con::kArchive,
              .help = l.help,
-             .kind = con::CvarKind::text});
+             .kind = con::CvarKind::text,
+             .values = l.values});
   const TeamChat* ch = &chat;
   const auto code = [&con, ch](const char* text) {
     return [&con, ch, text] { return fill_team_codes(con, *ch, text); };

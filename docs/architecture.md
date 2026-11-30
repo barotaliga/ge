@@ -118,7 +118,7 @@ One direction of dependency, held by `tools/check-agents.sh` once each layer exi
   disk as PNG under a key of everything its bytes depend on, so a variant is baked once. Pure
   functions of the recipe and the texture reference, deterministic to the bit; no platform, no
   GPU. Links `ge_lab` for the PNG writer.
-- **`engine/move`**: character movement (`ge::move`, M28; `docs/movement.md` is the design): the
+- **`plugins/move`**: character movement (`ge::move`, M28; `docs/movement.md` is the design): the
   knobs of a moving body and their names, preset rows (an arena shooter's, a platformer's, a
   walker's), one step over a swept-box trace callback the game answers with its own world, a box
   world for labs and prototypes, the strafe jumper's best angle and the scenarios, and the knobs

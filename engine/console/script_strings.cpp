@@ -140,15 +140,24 @@ uint32_t text_hash(std::string_view text) {
 }
 
 void register_script_strings(Console& con) {
-  con.add_command("alias_in", "alias_in <alias> <cvar> [<options>]: the cvar's value put in",
-                  [](Console& c, const Args& a) { put_in(c, a, true); });
-  con.add_command("alias_out", "alias_out <alias> <cvar> [<options>]: the cvar's value taken out",
-                  [](Console& c, const Args& a) { take_out(c, a, true); });
-  con.add_command("cvar_in", "cvar_in <cvar1> <cvar2> [<options>]: cvar2's value put in cvar1",
-                  [](Console& c, const Args& a) { put_in(c, a, false); });
-  con.add_command("cvar_out", "cvar_out <cvar1> <cvar2> [<options>]: cvar2's value taken out",
-                  [](Console& c, const Args& a) { take_out(c, a, false); });
-  con.add_command("set_alias_str", "set_alias_str <cvar> <alias>: the cvar set to the alias's text",
+  con.add_command(
+      "alias_in",
+      "alias_in <alias> <cvar> [<options>]: Puts the setting's value into the alias's text.",
+      [](Console& c, const Args& a) { put_in(c, a, true); });
+  con.add_command(
+      "alias_out",
+      "alias_out <alias> <cvar> [<options>]: Takes the setting's value out of the alias's text.",
+      [](Console& c, const Args& a) { take_out(c, a, true); });
+  con.add_command(
+      "cvar_in",
+      "cvar_in <cvar1> <cvar2> [<options>]: Puts the second setting's value into the first.",
+      [](Console& c, const Args& a) { put_in(c, a, false); });
+  con.add_command(
+      "cvar_out",
+      "cvar_out <cvar1> <cvar2> [<options>]: Takes the second setting's value out of the first.",
+      [](Console& c, const Args& a) { take_out(c, a, false); });
+  con.add_command("set_alias_str",
+                  "set_alias_str <cvar> <alias>: Sets the setting to the alias's text.",
                   [](Console& c, const Args& a) {
                     if (a.size() != 3) {
                       c.print("usage: set_alias_str <cvar> <alias>");
@@ -159,7 +168,8 @@ void register_script_strings(Console& con) {
                       return;
                     if (it == c.aliases().end()) c.print("Unknown alias \"" + a[2] + "\"");
                   });
-  con.add_command("set_bind_str", "set_bind_str <cvar> <key>: the cvar set to the key's bind",
+  con.add_command("set_bind_str",
+                  "set_bind_str <cvar> <key>: Sets the setting to what the key is bound to.",
                   [](Console& c, const Args& a) {
                     if (a.size() != 3) {
                       c.print("usage: set_bind_str <cvar> <key>");
@@ -172,7 +182,7 @@ void register_script_strings(Console& con) {
                     }
                     set_made(c, a, a[1], c.binds().get(BindMode::game, key));
                   });
-  con.add_command("hash", "hash <text>: the text's hash, a whole number",
+  con.add_command("hash", "hash <text>: Prints the text's hash as a whole number.",
                   [](Console& c, const Args& a) {
                     if (a.size() != 2) {
                       c.print("Usage: hash <string to hash>");

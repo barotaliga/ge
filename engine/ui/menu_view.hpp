@@ -67,7 +67,9 @@ struct MenuStyle {
 struct MenuLayout {
   int width = 0, height = 0;
   bool portrait = false;
-  float scale = 1;
+  float scale = 1;        // the column's: the screen's, shrunk when a long page needs it
+  float squeeze = 1;      // the share of the slabs' slack kept (1: the style's heights)
+  float print_scale = 1;  // the hint's, the help's and the footer's: the screen's, never shrunk
   Rect safe;
   Rect column;              // the title and the items
   Rect title;               // the logo or the page's title

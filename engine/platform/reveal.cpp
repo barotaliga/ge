@@ -67,8 +67,8 @@ bool reveal(std::string_view path, bool folder, std::string* why) {
 void add_reveal_command(console::Console& console) {
   console.add_command(
       "reveal",
-      "reveal <path>: the file shown selected in its folder in the system's file manager (Finder, "
-      "Explorer or the desktop's own); a folder's path opens the folder",
+      "reveal <path>: Shows the file selected in its folder in your file manager; a folder's path "
+      "opens the folder.",
       [](console::Console& c, const console::Args& a) {
         if (a.source == console::Source::server) return;  // never a line a server sent
         if (a.size() < 2) {

@@ -27,7 +27,7 @@
 #include <cstdint>
 #include <string>
 
-#include "net/tunnel.hpp"
+#include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/qw_wire.hpp"
 
 namespace shooters_edge::net {
@@ -116,11 +116,6 @@ std::string describe_ext(const Ext& e);
 
 // THE NATIVE LINK (kGeNative, M18x): the node both ends run when our client joins our server, the
 // QuakeWorld stream carried inside it (engine/net/tunnel.hpp) on the server's one port.
-inline ge::net::TunnelConfig native_config(uint64_t seed) {
-  ge::net::TunnelConfig c;
-  c.protocol = ge::net::protocol_id("shooters_edge-native", 1);
-  c.seed = seed;
-  return c;
-}
+// Its version and the node's config: net/native.hpp.
 
 }  // namespace shooters_edge::net

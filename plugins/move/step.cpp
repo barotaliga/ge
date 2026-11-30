@@ -1,3 +1,6 @@
+// Copyright (C) 1996-1997 Id Software, Inc. (GPL-2.0-or-later)
+// Changed for gameengine2: rewritten in C++ in this engine's structure, names and number rules.
+//
 // The step's body: the crouch, the jump, friction, the acceleration rule, the slide along the
 // planes a move hits, the step up, the ground's probe and snap, and the events.
 //

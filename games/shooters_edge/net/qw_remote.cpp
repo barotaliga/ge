@@ -27,6 +27,7 @@
 #include "shooters_edge/net/qw_login.hpp"
 #include "shooters_edge/net/qw_remote_macros.hpp"
 #include "shooters_edge/net/qw_remote_movers.hpp"
+#include "shooters_edge/net/qw_remote_predict.hpp"
 #include "shooters_edge/net/qw_remote_rulesets.hpp"
 #include "shooters_edge/net/qw_wire.hpp"
 
@@ -1526,8 +1527,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
   };
   con.add_command(
       "connect",
-      "connect <host>[:port]: join a server (port 27500 when none is given, 27910 in Quake II; "
-      "port 26000 is a server of Quake's own protocol)",
+      "connect <host>[:port]: Joins a server. The port is 27500 when none is given, 27910 in Quake "
+      "II; port 26000 is a server of Quake's own protocol.",
       [join, &r](Con& c, const Args& a) {
         if (a.size() < 2) {
           c.print("connect: name a server (connect 192.168.1.20)");
@@ -1540,7 +1541,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
         join(c, a[1]);
       });
   con.add_command(
-      "watch", "watch <host>:<port> [password]: watch a broadcast (a server's stream port or a TV)",
+      "watch",
+      "watch <host>:<port> [password]: Watches a broadcast: a server's stream port or a TV relay.",
       [&r](Con& c, const Args& a) {
         if (a.size() < 2) {
           c.print("watch: name a broadcast (watch 192.168.1.20:28000)");
@@ -1556,8 +1558,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
       });
   con.add_command(
       "ranked",
-      "ranked <mode> [duo]: find a ranked game by your rating (1on1, or 2on2 with your duo's "
-      "name); ranked leave: stop looking",
+      "ranked <mode> [duo]: Finds a ranked game by your rating, alone or with your duo's name for "
+      "2on2. ranked leave stops looking.",
       [&r](Con& c, const Args& a) {
         if (a.size() < 2) {
           c.print("ranked: name a mode (ranked 1on1, or ranked 2on2 <your duo's name>)");
@@ -1574,36 +1576,37 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
       });
   // `user <name|id>`: one player's user info on the QuakeWorld server joined, as the server last
   // told it, a key a line in a column of 20; the first by user id or exact name.
-  con.add_command("user", "user <name|id>: one player's user info on the server you joined",
-                  [&r](Con& c, const Args& a) {
-                    if (a.size() != 2) {
-                      c.print("user <name|id>: one player's user info on the server you joined");
-                      return;
-                    }
-                    if (!r.active || r.q2 || r.nq) {
-                      c.print("You aren't on a QuakeWorld server.");
-                      return;
-                    }
-                    const int id = std::atoi(a[1].c_str());
-                    for (int i = 0; i < 32; i++) {
-                      const std::string& info = r.end.userinfos[i];
-                      const std::string name = info_get(info, "name");
-                      if (name.empty() || (r.end.userids[i] != id && name != a[1])) continue;
-                      std::vector<std::pair<std::string, std::string>> pairs;
-                      info_pairs(info, pairs);
-                      for (const auto& [k, v] : pairs) {
-                        std::string line = k;
-                        line.append(k.size() < 20 ? 20 - k.size() : 0, ' ');
-                        line += v;
-                        c.print(line);
-                      }
-                      return;
-                    }
-                    c.print("No player by that name or id is on the server.");
-                  });
+  con.add_command(
+      "user", "user <name|id>: Prints one player's user info on the server you joined.",
+      [&r](Con& c, const Args& a) {
+        if (a.size() != 2) {
+          c.print("user <name|id>: Prints one player's user info on the server you joined.");
+          return;
+        }
+        if (!r.active || r.q2 || r.nq) {
+          c.print("You aren't on a QuakeWorld server.");
+          return;
+        }
+        const int id = std::atoi(a[1].c_str());
+        for (int i = 0; i < 32; i++) {
+          const std::string& info = r.end.userinfos[i];
+          const std::string name = info_get(info, "name");
+          if (name.empty() || (r.end.userids[i] != id && name != a[1])) continue;
+          std::vector<std::pair<std::string, std::string>> pairs;
+          info_pairs(info, pairs);
+          for (const auto& [k, v] : pairs) {
+            std::string line = k;
+            line.append(k.size() < 20 ? 20 - k.size() : 0, ' ');
+            line += v;
+            c.print(line);
+          }
+          return;
+        }
+        c.print("No player by that name or id is on the server.");
+      });
   // `fullinfo <info string>`: every key and value of it made the player's own (a setting's key sets
   // the setting; any other kept for the next join). Nothing is sent now; star keys are refused.
-  con.add_command("fullinfo", "fullinfo <\\key\\value...>: your whole user info set at once",
+  con.add_command("fullinfo", "fullinfo <\\key\\value...>: Sets your whole user info at once.",
                   [&r](Con& c, const Args& a) {
                     if (a.size() != 2) {
                       c.print("fullinfo <complete info string>");
@@ -1641,16 +1644,16 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                     }
                   });
   // `version`: the build's own, printed in the window; never asked of a server.
-  con.add_command("version", "version: the game's version",
+  con.add_command("version", "version: Prints the game's version.",
                   [](Con& c, const Args&) { c.print(std::string("Version ") + kProgramVersion); });
-  con.add_command("reconnect", "reconnect: join the last server again",
+  con.add_command("reconnect", "reconnect: Joins the last server again.",
                   [&r, join](Con& c, const Args&) {
                     if (r.server_name.empty())
                       c.print("reconnect: you haven't joined a server yet (use connect <host>)");
                     else
                       join(c, r.server_name);
                   });
-  con.add_command("disconnect", "disconnect: leave the server, back to your own game",
+  con.add_command("disconnect", "disconnect: Leaves the server and goes back to your own game.",
                   [&r](Con& c, const Args&) {
                     if (!r.active) {
                       c.print("disconnect: not connected");
@@ -1661,87 +1664,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                   });
   r.trace.print = [&con](const std::string& line) { con.print(line); };
   add_match_record_commands(con, r);  // match_*, match_save; record while joined
-  con.cvars().bind({.name = "cl_predict",
-                    .fallback = "1",
-                    .help = "1: on a server joined, your own moves predicted; 0: drawn where the "
-                            "server last put you (a round trip late)",
-                    .kind = ge::console::CvarKind::boolean},
-                   &r.predict);
-  // The held weapon predicted (qw_weapon.hpp).
-  con.cvars().bind({.name = "cl_predict_weapon",
-                    .fallback = "1",
-                    .help = "1: on a server joined, your weapon's shots, frames and ammunition "
-                            "predicted; 0: shown as the server sends them (a round trip late)",
-                    .kind = ge::console::CvarKind::boolean},
-                   &r.weapon.predict);
-  con.cvars().bind({.name = "cl_predict_weapon_sound",
-                    .fallback = "1",
-                    .help = "0: your weapon's sounds heard from the server; 1: every one played "
-                            "as you fire; above 1, the weapons left to the server, 2 to the power "
-                            "of the weapon's key (Quake: 2 axe, 4 shotgun, 8 super shotgun, 16 "
-                            "nailgun, 32 super nailgun, 64 grenade launcher, 128 rocket "
-                            "launcher, 256 lightning gun; Quake II: 2 blaster .. 512 railgun, "
-                            "1024 BFG10K)",
-                    .min = 0,
-                    .max = 2047},
-                   &r.weapon.sound_mask);
-  con.cvars().bind({.name = "cl_predict_weapon_buffer",
-                    .fallback = "1",
-                    .help = "How many commands behind the newest your predicted weapon is shown "
-                            "(0 the newest)",
-                    .min = 0,
-                    .max = 10},
-                   &r.weapon.buffer);
-  con.cvars().bind({.name = "cl_predict_projectiles",
-                    .fallback = "1",
-                    .help = "1: on a server joined, your own nails, bolts, rockets and grenades "
-                            "fly as you fire, before the server's arrive; 0: only the server's",
-                    .kind = ge::console::CvarKind::boolean},
-                   &r.missiles.on);
-  con.cvars().bind({.name = "cl_predict_jump",
-                    .fallback = "1",
-                    .help = "1: on a server joined, your jump heard as you jump; 0: when the "
-                            "server's sound arrives",
-                    .kind = ge::console::CvarKind::boolean},
-                   &r.predict_jump);
-  con.cvars().bind({.name = "cl_predict_teleport",
-                    .fallback = "1",
-                    .help = "1: on a server joined, a teleporter takes you to its far end and "
-                            "turns you the moment you walk in; 0: when the server's word arrives",
-                    .kind = ge::console::CvarKind::boolean},
-                   &r.predict_teleports);
-  con.cvars().bind({.name = "cl_predict_push",
-                    .fallback = "1",
-                    .help = "1: on a server joined, a push (a wind tunnel, a jump pad) throws you "
-                            "the moment you step in; 0: when the server's word arrives",
-                    .kind = ge::console::CvarKind::boolean},
-                   &r.predict_pushes);
-  con.cvars().bind({.name = "cl_predict_movers",
-                    .fallback = "1",
-                    .help = "1: on a server joined, doors, lifts and trains are run on at their "
-                            "speed in your predicted move, so one you ride or walk through never "
-                            "jolts you; 0: where the last frame showed them",
-                    .kind = ge::console::CvarKind::boolean},
-                   &r.predict_movers);
-  con.cvars().bind({.name = "cl_predict_smoothview",
-                    .fallback = "1",
-                    .help = "How a correction of your predicted place is eased out on a server "
-                            "joined: 0 snapped at once, 1 the usual pace, up to 2 slower",
-                    .min = 0,
-                    .max = 2},
-                   &r.smoothview);
-  con.cvars().bind({.name = "cl_predict_players",
-                    .fallback = "1",
-                    .help = "1: on a server joined, the other players run ahead from their last "
-                            "command to the drawn time; 0: drawn where the last frame put them",
-                    .kind = ge::console::CvarKind::boolean},
-                   &r.predict_players);
-  con.cvars().bind({.name = "cl_lerp",
-                    .fallback = "1",
-                    .help = "1: on a server joined, missiles and movers drawn between the last "
-                            "two frames; 0: where the newest frame put them",
-                    .kind = ge::console::CvarKind::boolean},
-                   &r.lerp);
+  add_remote_predict_cvars(con, r);   // cl_predict and its kin, cl_lerp (qw_remote_predict.hpp)
   {  // Quake's move rate, its servers' `maxfps` lowered (qw_client.hpp)
     const ge::console::CvarLayer qw(con.cvars(), "classic");
     con.cvars().add({.name = "cl_timeout",
@@ -1870,23 +1793,26 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                      &r.trace.packets);
     con.cvars().bind({.name = "showdrop",
                       .fallback = "0",
-                      .help = "Whether packets from the server joined that were lost or came out "
-                              "of order are shown on the console.",
-                      .kind = ge::console::CvarKind::boolean},
+                      .help = "Whether packets from the server you joined that were lost or came "
+                              "out of order are shown on the console.",
+                      .kind = ge::console::CvarKind::boolean,
+                      .values = "0: not shown (the default); 1: shown"},
                      &r.trace.drop);
     con.cvars().bind(
         {.name = "cl_predict_solid",
          .fallback = "1",
          .flags = ge::console::kArchive,
-         .help = "Whether the other players block your predicted moves on a QuakeWorld "
-                 "server.",
-         .kind = ge::console::CvarKind::boolean},
+         .help = "Whether the other players block your predicted moves on a QuakeWorld server.",
+         .kind = ge::console::CvarKind::boolean,
+         .values = "0: you pass through them until the server says otherwise; 1: they block you "
+                   "(the default)"},
         &r.solid_players);
     con.cvars().bind({.name = "localid",
                       .fallback = "",
                       .help = "The id a server browser on this computer puts on the commands it "
                               "sends the game; one with another id is refused.",
-                      .kind = ge::console::CvarKind::text},
+                      .kind = ge::console::CvarKind::text,
+                      .values = "\"\": none, every command taken (the default); TEXT: that id"},
                      &r.localid);
     con.cvars().bind({.name = "cl_physfps",
                       .fallback = "0",
@@ -1937,22 +1863,25 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                       .flags = ge::console::kArchive,
                       .help = "Whether the view kicks back when a QuakeWorld server or a recording "
                               "says your weapon fired.",
-                      .kind = ge::console::CvarKind::boolean},
+                      .kind = ge::console::CvarKind::boolean,
+                      .values = "0: no kick (the default); 1: kicks"},
                      &r.gunkick);
   }
-  con.cvars().bind({.name = "cl_voip",
-                    .fallback = "1",
-                    .flags = ge::console::kArchive,
-                    .help = "1: on a server joined, ask for voice: hear the players the server "
-                            "routes to you and talk while +voip is held (from the next connect)",
-                    .kind = ge::console::CvarKind::boolean},
-                   &r.voip);
-  r.voip_key = &con.add_button(
-      "voip",
-      "+voip: talk while held, to those the server sends a voice to by default (your team)");
+  con.cvars().bind(
+      {.name = "cl_voip",
+       .fallback = "1",
+       .flags = ge::console::kArchive,
+       .help = "Whether you ask a server you join for voice, to hear the players it routes to you "
+               "and talk while +voip is held. It takes effect with the next connect.",
+       .kind = ge::console::CvarKind::boolean,
+       .values = "0: no voice; 1: voice (the default)"},
+      &r.voip);
+  r.voip_key = &con.add_button("voip",
+                               "+voip: Talks over voice chat while held, to whoever the server "
+                               "sends your voice to, usually your team.");
   con.add_command("serverskins",
-                  "serverskins: the skins and player models the server joined offers, and "
-                  "whether it lets you download them",
+                  "serverskins: Lists the skins and player models the server you joined offers, "
+                  "and whether you may download them.",
                   [&r](Con& c, const Args&) {
                     if (!r.active) {
                       c.print("serverskins: not connected");
@@ -1961,7 +1890,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                     remote_command(r, "listskins");
                   });
   con.add_command(
-      "netstatus", "netstatus: the server joined, its stage and the traffic",
+      "netstatus",
+      "netstatus: Prints the server you joined, how far the join has got and the traffic.",
       [&r](Con& c, const Args&) {
         c.print(remote_status(r));
         if (!r.active) return;

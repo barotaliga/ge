@@ -448,11 +448,17 @@ bool if_branch(Console& c, std::string_view command, std::string& branch) {
 }
 
 void register_script(Console& con) {
-  con.add_command("if", "if <a> [<op> <b>] then <commands> [else <commands>]", if_cmd, kNoExpand);
-  con.add_command("if_exists", "if_exists <cvar|alias|trigger|command> <name> <cmd> [<else>]",
+  con.add_command("if",
+                  "if <a> [<op> <b>] then <commands> [else <commands>]: Runs the commands when the "
+                  "test holds, else the ones after else.",
+                  if_cmd, kNoExpand);
+  con.add_command("if_exists",
+                  "if_exists <cvar|alias|trigger|command> <name> <cmd> [<else>]: Runs the command "
+                  "when a setting, alias, trigger or command of that name exists, else the other.",
                   if_exists);
-  con.add_command("set_calc", "set_calc <name> <a> <op> <b>: a calculation into a cvar", set_calc);
-  con.add_command("eval", "eval <expression>: prints the expression's value and kind",
+  con.add_command("set_calc", "set_calc <name> <a> <op> <b>: Sets the setting to a calculation.",
+                  set_calc);
+  con.add_command("eval", "eval <expression>: Prints the expression's value and its kind.",
                   [](Console& c, const Args& a) {
                     ExprValue v;
                     std::string why;
@@ -462,28 +468,30 @@ void register_script(Console& con) {
                     }
                     c.print("Result: " + expr_describe(v));
                   });
-  con.add_command("set_eval", "set_eval <name> <expression>: an expression's value into a cvar",
-                  [](Console& c, const Args& a) {
-                    if (a.size() < 3) {
-                      c.error("set_eval needs a name and an expression",
-                              "usage: set_eval <name> <expression>");
-                      return;
-                    }
-                    ExprValue v;
-                    std::string why;
-                    if (!c.eval(a.rest(1), v, why)) {
-                      c.error("set_eval: " + why, a[1] + " is kept; check the expression");
-                      return;
-                    }
-                    store(c, a, a[1], expr_text(v));
-                  });
-  con.add_command("inc", "inc <name> [<by>]: add to a cvar (1)",
+  con.add_command(
+      "set_eval", "set_eval <name> <expression>: Sets the setting to an expression's value.",
+      [](Console& c, const Args& a) {
+        if (a.size() < 3) {
+          c.error("set_eval needs a name and an expression", "usage: set_eval <name> <expression>");
+          return;
+        }
+        ExprValue v;
+        std::string why;
+        if (!c.eval(a.rest(1), v, why)) {
+          c.error("set_eval: " + why, a[1] + " is kept; check the expression");
+          return;
+        }
+        store(c, a, a[1], expr_text(v));
+      });
+  con.add_command("inc",
+                  "inc <name> [<by>]: Adds a number to a setting, 1 unless you give another.",
                   [](Console& c, const Args& a) { step(c, a, 1); });
-  con.add_command("dec", "dec <name> [<by>]: take from a cvar (1)",
+  con.add_command("dec",
+                  "dec <name> [<by>]: Takes a number from a setting, 1 unless you give another.",
                   [](Console& c, const Args& a) { step(c, a, -1); });
-  con.add_command("mul", "mul <name> [<by>]: a cvar times a number",
+  con.add_command("mul", "mul <name> [<by>]: Multiplies a setting by a number.",
                   [](Console& c, const Args& a) { scale(c, a, false); });
-  con.add_command("div", "div <name> [<by>]: a cvar over a number",
+  con.add_command("div", "div <name> [<by>]: Divides a setting by a number.",
                   [](Console& c, const Args& a) { scale(c, a, true); });
   // The value after the cvar's own among a[2..]; the first when its own is none of them.
   const auto cycle = [](Console& c, const Args& a) {
@@ -499,8 +507,8 @@ void register_script(Console& con) {
   };
   con.add_command(
       "toggle",
-      "toggle <name> [<v1> <v2> ...]: a cvar between 0 and 1, or to the value after "
-      "its own",
+      "toggle <name> [<v1> <v2> ...]: Turns a setting between 0 and 1, or on to the next value in "
+      "the list.",
       [](Console& c, const Args& a) {
         if (a.size() < 2) {
           c.error("toggle needs a cvar", "usage: toggle <name> [<v1> <v2> ...]");
@@ -519,7 +527,7 @@ void register_script(Console& con) {
         }
         store(c, a, a[1], truthy(value_of(c, a[1])) ? "0" : "1");
       });
-  con.add_command("flip", "flip <name> [<name> ...]: each cvar between 0 and 1",
+  con.add_command("flip", "flip <name> [<name> ...]: Turns each setting between 0 and 1.",
                   [](Console& c, const Args& a) {
                     if (a.size() < 2) {
                       c.error("flip needs a cvar", "usage: flip <name> [<name> ...]");
@@ -528,17 +536,19 @@ void register_script(Console& con) {
                     for (size_t i = 1; i < a.size(); ++i)
                       store(c, a, a[i], truthy(value_of(c, a[i])) ? "0" : "1");
                   });
-  con.add_command("cycle", "cycle <name> <v1> <v2> ...: a cvar to the value after its own",
-                  [cycle](Console& c, const Args& a) {
-                    if (a.size() < 3) {
-                      c.error("cycle needs a cvar and values", "usage: cycle <name> <v1> <v2>");
-                      return;
-                    }
-                    cycle(c, a);
-                  });
+  con.add_command(
+      "cycle",
+      "cycle <name> <v1> <v2> ...: Moves a setting on to the value after its own in the list.",
+      [cycle](Console& c, const Args& a) {
+        if (a.size() < 3) {
+          c.error("cycle needs a cvar and values", "usage: cycle <name> <v1> <v2>");
+          return;
+        }
+        cycle(c, a);
+      });
   con.add_command(
       "msg_trigger",
-      "msg_trigger <alias> <match> [-l <level>]: a game line holding match runs the alias",
+      "msg_trigger <alias> <match> [-l <level>]: Runs the alias when a game line holds the text.",
       [](Console& c, const Args& a) {
         auto& t = c.triggers();
         const auto level_text = [](int l) {
@@ -575,7 +585,7 @@ void register_script(Console& con) {
         t.push_back({lower(a[1]), a[2], level >= 0 ? level : kTriggerHigh});
       },
       kNoExpand);
-  con.add_command("msg_trigger_remove", "msg_trigger_remove <alias>: stop a trigger",
+  con.add_command("msg_trigger_remove", "msg_trigger_remove <alias>: Stops a message trigger.",
                   [](Console& c, const Args& a) {
                     auto& t = c.triggers();
                     const auto before = t.size();

@@ -4,4 +4,4 @@
 # It clones a classic map (clone.hpp) off the brush plugin's reader.
 # It grows a grass-surfaced material's floors into a cover for engine/grass (grass.hpp).
 # Its labs draw with the labs' model view (APP assets, lab) and read packs (APP vfs).
-ge_add_plugin(rooms ENGINE core ai move grass PLUGINS brush APP assets lab vfs)
+ge_add_plugin(rooms ENGINE core ai grass PLUGINS brush move APP assets lab vfs)

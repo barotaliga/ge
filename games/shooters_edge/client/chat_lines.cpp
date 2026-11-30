@@ -201,17 +201,18 @@ void add_chat_extras(con::Console& c, ChatExtras& x) {
   v.bind({.name = "cl_queries",
           .fallback = "1",
           .flags = con::kArchive,
-          .help = "Whether you answer f_version, !version and f_server asked in chat.",
-          .kind = con::CvarKind::boolean},
+          .help = "Whether you answer f_version, !version and f_server when someone asks in chat.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: never; 1: answered (the default)"},
          &x.queries);
   c.add_macro(
       "lastip", [&x] { return x.seen.empty() ? std::string() : x.seen.back(); },
       con::MacroKind::plain, "The last address a game line named.");
-  c.add_command("clearchathud", "clearchathud: the chat lines on screen taken away",
+  c.add_command("clearchathud", "clearchathud: Takes the chat lines off the screen.",
                 [&x](con::Console&, const con::Args&) { x.feed.clear(); });
   c.add_command("followip",
-                "followip [n]: join the server whose address a chat line named last (or the "
-                "n-th last)",
+                "followip [n]: Joins the server whose address a chat line named last, or the one "
+                "named before that.",
                 [&x](con::Console& cc, const con::Args& a) {
                   int n = 1;
                   if (a.size() > 1) n = std::atoi(a[1].c_str());
@@ -226,8 +227,8 @@ void add_chat_extras(con::Console& c, ChatExtras& x) {
                   cc.append("connect " + to);
                 });
   c.add_command("trigger",
-                "trigger [<command> <match>]: run a command when a server message matches; "
-                "alone: the list",
+                "trigger [<command> <match>]: Runs a command when a server message matches. Alone, "
+                "it lists them.",
                 [&x](con::Console& cc, const con::Args& a) {
                   if (a.size() < 3) {
                     if (x.triggers.empty()) cc.print("No message triggers are set.");
@@ -240,8 +241,7 @@ void add_chat_extras(con::Console& c, ChatExtras& x) {
                   x.triggers.push_back({a[1], a[2]});
                 });
   c.add_command("untrigger",
-                "untrigger <command> <match>: a message trigger taken away; untrigger all: "
-                "every one",
+                "untrigger <command> <match>: Takes away a message trigger, or every one with all.",
                 [&x](con::Console& cc, const con::Args& a) {
                   if (a[1] == "all") {
                     x.triggers.clear();

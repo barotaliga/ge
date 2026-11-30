@@ -371,9 +371,7 @@ void save_commands(ge::console::Console& con, Listen& listen, const SearchPath& 
   using CArgs = ge::console::Args;
   using Con = ge::console::Console;
   for (const char* save : {"save", "savegame"})
-    con.add_command(save,
-                    "save <name>: the single-player game saved as saves/<name>.save (<name>.sav: "
-                    "the classic text save in the game folder)",
+    con.add_command(save, "save <name>: Saves the single-player game under that name.",
                     [&listen, &files, quake](Con& c, const CArgs& a) {
                       if (a.size() < 2) {
                         c.print("save: save <name>");
@@ -395,7 +393,7 @@ void save_commands(ge::console::Console& con, Listen& listen, const SearchPath& 
                         c.print(quake ? "done." : "saved " + a[1]);
                     });
   for (const char* load : {"load", "loadgame"})
-    con.add_command(load, "load <name>: the game saved as saves/<name>.save, else <name>.sav",
+    con.add_command(load, "load <name>: Loads the game saved under that name.",
                     [&load_ask, quake](Con& c, const CArgs& a) {
                       if (a.size() < 2) {
                         c.print("load: load <name>");
@@ -434,7 +432,7 @@ void campaign_commands(ge::console::Console& con, Listen& listen, const SearchPa
     }
     return;
   }
-  con.add_command("newgame", "newgame: a new single-player game from the start map",
+  con.add_command("newgame", "newgame: Starts a new single-player game from the start map.",
                   [&listen, &next_map, &content](Con& c, const CArgs&) {
                     listen.opt.console.emplace_back("deathmatch 0");
                     listen.opt.console.emplace_back("coop 0");
@@ -448,9 +446,9 @@ void campaign_commands(ge::console::Console& con, Listen& listen, const SearchPa
                   });
   con.add_command(
       "coopgame",
-      "coopgame [bots] [novice|average|expert] [map]: a new coop game (teammates spared unless "
-      "sv_friendlyfire 1) with that many companion bots beside you, 1 by default, from the start "
-      "map or the map named; addbot and removebot change the party during the game",
+      "coopgame [bots] [novice|average|expert] [map]: Starts a new coop game with companion bots "
+      "beside you, one unless you say more, from the start map or the map you name. Teammates are "
+      "spared unless sv_friendlyfire is 1; addbot and removebot change the party during the game.",
       [&listen, &next_map, &content](Con& c, const CArgs& a) {
         int bots = 1;
         sb::AimSkill skill = sb::AimSkill::average;
@@ -568,15 +566,16 @@ bool load_asked_save(Listen& listen, const GameContent& content, const SearchPat
 }
 
 void add_path_command(ge::console::Console& con, const SearchPath& files) {
-  con.add_command("path", "path: the folders and archives the game's files come from",
-                  [&files](ge::console::Console& c, const ge::console::Args&) {
-                    std::string text = ge::classic::content::search_path_text(files);
-                    while (!text.empty()) {
-                      const size_t nl = text.find('\n');
-                      c.print(text.substr(0, nl));
-                      text.erase(0, nl == std::string::npos ? text.size() : nl + 1);
-                    }
-                  });
+  con.add_command(
+      "path", "path: Lists the folders and archives the game's files come from, the first winning.",
+      [&files](ge::console::Console& c, const ge::console::Args&) {
+        std::string text = ge::classic::content::search_path_text(files);
+        while (!text.empty()) {
+          const size_t nl = text.find('\n');
+          c.print(text.substr(0, nl));
+          text.erase(0, nl == std::string::npos ? text.size() : nl + 1);
+        }
+      });
   // The read-only links over the search path (classic/content/fs_words.hpp), and fs_restart's
   // listing of it; dir, fdir and whereis are the engine's (vfs/search_commands.hpp).
   const auto say = [](ge::console::Console& c, std::string text) {
@@ -587,10 +586,15 @@ void add_path_command(ge::console::Console& con, const SearchPath& files) {
     }
   };
   const std::pair<const char*, const char*> words[] = {
-      {"link", "link [<name> <target>]: a link over the game's files made, or listed"},
-      {"softlink", "softlink [<name> <target>]: a link over the game's files made, or listed"},
-      {"unlink", "unlink <name> | -a: a link over the game's files taken away"},
-      {"softunlink", "softunlink <name> | -a: a link over the game's files taken away"}};
+      {"link",
+       "link [<name> <target>]: Makes a link that shows one of the game's files under another "
+       "name, or lists the links."},
+      {"softlink",
+       "softlink [<name> <target>]: Makes a link that shows one of the game's files under another "
+       "name, or lists the links."},
+      {"unlink", "unlink <name> | -a: Takes a link over the game's files away; -a takes them all."},
+      {"softunlink",
+       "softunlink <name> | -a: Takes a link over the game's files away; -a takes them all."}};
   for (const auto& [word, help] : words) {
     con.add_command(word, help, [&files, say](ge::console::Console& c, const ge::console::Args& a) {
       std::vector<std::string> w;
@@ -599,7 +603,7 @@ void add_path_command(ge::console::Console& con, const SearchPath& files) {
       if (ge::classic::content::fs_command(files, w, out)) say(c, out);
     });
   }
-  con.add_command("fs_restart", "fs_restart: the folders and archives the game reads, listed again",
+  con.add_command("fs_restart", "fs_restart: Lists again the folders and archives the game reads.",
                   [&files, say](ge::console::Console& c, const ge::console::Args&) {
                     say(c, ge::classic::content::fs_restart_text(files));
                   });

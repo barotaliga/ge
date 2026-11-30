@@ -1,5 +1,5 @@
 // THE ENGINE MOVER'S WORLD OVER CLIP HULLS: a list of brush models (the world first, then doors,
-// plats, boxes), each at its origin, answering `move::World::trace` (engine/move/world.hpp) so
+// plats, boxes), each at its origin, answering `move::World::trace` (plugins/move/world.hpp) so
 // the engine's mover walks a brush map; the contents at a point; a brush model's liquids laid as
 // `engine/water` volumes so the engine's swimmer reads them through `water::sample`.
 //

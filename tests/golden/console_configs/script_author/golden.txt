@@ -24,16 +24,30 @@ optional ran
 wrote config.cfg
 --- config.cfg as saved
 // written by cfg_save: binds, aliases, settings by name, the player's own with seta
+
+// PLAYER - Who you are to the others: name, team, colours, skin and rate
+name        "player"
+team        ""
+
+// MOUSE AND KEYS - How the mouse and the keys turn and move you
+m_pitch     "0.022"
+sensitivity "3"
+
+// PICTURE - How the world is drawn
+r_viewmodel "1"
+
+// SOUND - The volume and the sound device
+volume      "0.7"
+
+// OTHER SETTINGS - Settings of no section above
+crosshair   "1"
+fov         "90"
+v_rollangle "2"
+
+// BINDS - The keys and what each one does
 unbindall
+
+// ALIASES - Words that run a line of commands
 alias count "inc rounds; if ($rounds < 3) then count"
 alias forever "forever"
 alias pick "if ('$1' =~ '^(rl|rocket)$') then impulse 7 else if ('$1' == 'lg') then impulse 8 else echo no weapon $1"
-crosshair "1"
-fov "90"
-m_pitch "0.022"
-r_viewmodel "1"
-sensitivity "3"
-v_rollangle "2"
-volume "0.7"
-name "player"
-team ""

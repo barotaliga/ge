@@ -407,7 +407,7 @@ void add_match_record_commands(con::Console& c, Remote& r) {
   // `rerecord <name>`: the recording stopped, the last server joined again and recorded from the
   // start of the join (`<game folder>/<name>`, .qwd added when it has no extension).
   c.add_command(
-      "rerecord", "rerecord <name>: join the last server again and record from the start",
+      "rerecord", "rerecord <name>: Joins the last server again and records it from the start.",
       [&r](con::Console& cc, const con::Args& a) {
         if (a.size() != 2) {
           cc.print("rerecord <demoname>");
@@ -428,7 +428,7 @@ void add_match_record_commands(con::Console& c, Remote& r) {
         cc.execute("reconnect");
       });
   c.add_command("match_save",
-                "match_save: keep the match recorded on its own (match_auto_record 1)",
+                "match_save: Keeps the match's recording, as match_auto_record 1 would.",
                 [&r](con::Console& cc, const con::Args&) {
                   MatchAuto& m = r.match;
                   if (m.waiting || m.log_waiting) {
@@ -439,19 +439,20 @@ void add_match_record_commands(con::Console& c, Remote& r) {
                     cc.print(m.running ? "The match is still going on." : "Nothing to save.");
                   }
                 });
-  c.add_command("match_forcestart",
-                "match_forcestart: start the match's own recording now, as if it had begun",
-                [&r, wall](con::Console& cc, const con::Args& a) {
-                  if (a.size() > 1) {
-                    cc.print("match_forcestart takes no words after it.");
-                    return;
-                  }
-                  if (!joined_qw(r)) {
-                    cc.print("You must be connected to a server to start a match by hand.");
-                    return;
-                  }
-                  start_match(r, cc, wall());
-                });
+  c.add_command(
+      "match_forcestart",
+      "match_forcestart: Starts the match's own recording now, as if the match had begun.",
+      [&r, wall](con::Console& cc, const con::Args& a) {
+        if (a.size() > 1) {
+          cc.print("match_forcestart takes no words after it.");
+          return;
+        }
+        if (!joined_qw(r)) {
+          cc.print("You must be connected to a server to start a match by hand.");
+          return;
+        }
+        start_match(r, cc, wall());
+      });
 }
 
 }  // namespace shooters_edge::net
