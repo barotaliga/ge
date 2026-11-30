@@ -30,9 +30,9 @@
 #include "brush/wal.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "classic/content/profile.hpp"
 #include "classicenhance/cache.hpp"
 #include "classicenhance/pipeline.hpp"
-#include "classicenhance/profile.hpp"
 #include "classicenhance/progress.hpp"
 #include "classicenhance/sound.hpp"
 #include "classicenhance/upscaler.hpp"
@@ -410,7 +410,7 @@ TEST(pack_textures_reads_a_map_that_keeps_its_textures_outside_by_their_files_an
   CHECK_MSG(ge::brush::write_bsp(fx, ge::brush::Family::v38, &map_file, &error), error);
   ge::brush::Map map;
   CHECK_MSG(ge::brush::read_bsp(map_file, &map, &error), error);
-  const ce::Profile& q2 = *ce::find_profile("q2");
+  const ge::classic::content::Profile& q2 = *ge::classic::content::find_profile("q2");
   ge::assets::IndexedImage pcx;
   pcx.width = 8, pcx.height = 8;
   pcx.indices.assign(64, 1);

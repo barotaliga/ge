@@ -20,6 +20,7 @@
 
 #include "classicenhance/cache.hpp"
 #include "classicenhance/source.hpp"
+#include "classicenhance/switches.hpp"
 #include "console/cvar.hpp"
 #include "core/output.hpp"
 #include "core/prng.hpp"
@@ -112,7 +113,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                    &auto_);
   // The picture's switches too (classic/app/look.cpp registers them first): one setting each, so a
   // cfg's or the console's switch line reaches the menu's and the bake's copy as well.
-  ce::bind_switches(con.cvars(), &switches_, ge::console::Overlap::same);
+  ge::classic::bind_switches(con.cvars(), &switches_, ge::console::Overlap::same);
   ce::sync_switches(enhance_, switches_);
   add_quality(con);  // r_quality 0..10 over the picture's cvars, the VIDEO page's QUALITY row
   using CArgs = ge::console::Args;

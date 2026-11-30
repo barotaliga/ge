@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "progs/entity_text.hpp"
@@ -31,7 +31,6 @@ namespace {
 
 namespace gl = ge::lab;
 namespace cl = shooters_edge::client;
-namespace ce = ge::classicenhance;
 
 constexpr int kSide = 760;   // a panel's map area, pixels
 constexpr int kMargin = 20;  // round it
@@ -232,8 +231,8 @@ void remix_map(gl::Lab& lab, const std::string& id, const std::string& name,
   gl::Picture b = a;
   mark(a, f, before);
   mark(b, f, after);
-  const ce::Profile* pf = ce::find_profile(from);
-  const ce::Profile* pt = ce::find_profile(to);
+  const ge::classic::content::Profile* pf = ge::classic::content::find_profile(from);
+  const ge::classic::content::Profile* pt = ge::classic::content::find_profile(to);
   const std::string left = name + ": " + std::string(pf->what) + "'s items";
   const std::string right = "with " + std::string(pt->what) + "'s items" +
                             (packs.to_pack.empty() ? "" : " (" + std::string(packs.to_pack) + ")");
@@ -316,7 +315,7 @@ void run(gl::Lab& lab) {
       {q2, "", lab.arg("q2-map"), lab.arg("q2-maps"), "q2", "q1", "q2-map", {expansions, to_pack}}};
   for (const Side& s : sides) {
     if (s.dir.empty()) continue;
-    const ce::Profile* content = ce::find_profile(s.from);
+    const ge::classic::content::Profile* content = ge::classic::content::find_profile(s.from);
     cl::SearchPath files;
     std::string error;
     if (!cl::open_game_dir(s.dir, s.folder, files, error, *content))

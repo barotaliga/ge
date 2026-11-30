@@ -37,6 +37,8 @@
 #include <string_view>
 
 #include "assets/image.hpp"
+#include "classic/content/profile.hpp"
+#include "vfs/pak.hpp"
 
 namespace ge::classicenhance {
 
@@ -46,6 +48,10 @@ struct Palette {
 };
 // The palette's entries from here on are drawn at full brightness by the classic renderer.
 inline constexpr int kFullbrightFirst = 224;
+// The content row's palette from the pack `bytes` (its directory `pak`); false with the reason
+// when the pack has none of 768 bytes.
+bool read_palette(const classic::content::Profile& p, const vfs::Pak& pak,
+                  std::span<const uint8_t> bytes, Palette* out, std::string* error);
 
 enum class Material : uint8_t { stone, metal, wood, liquid, sky, other };
 const char* material_name(Material m);
@@ -55,18 +61,11 @@ struct TextureMarks {
   bool sky = false;
   bool liquid = false;
 };
-// The words of a texture's name that say what it is made of, each list one material's, tried in
-// the order metal, wood, stone; lower case, matched anywhere in the lower-cased name. A game's
-// content row holds its own (profile.hpp), since each game names its textures in its own way.
-struct MaterialWords {
-  std::span<const std::string_view> metal, wood, stone;
-};
-// Quake's words (the first content row's).
-const MaterialWords& classic_words();
 // The texture's material: `sky` or `liquid` by its marks, else the first list of `words` with a
 // word in its name; `other` when none has.
-Material material_of(std::string_view name, const TextureMarks& marks,
-                     const MaterialWords& words = classic_words());
+Material material_of(
+    std::string_view name, const TextureMarks& marks,
+    const classic::content::MaterialWords& words = classic::content::classic_words());
 // The marks a map of the first family gives by name alone (a '*' name a liquid, a name starting
 // "sky" the sky), for a picture known only by its name (a lab's, a test's).
 TextureMarks marks_by_name(std::string_view name);

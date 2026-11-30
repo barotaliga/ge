@@ -25,8 +25,8 @@
 #include "brush/read.hpp"
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
+#include "classic/content/profile.hpp"
 #include "classic/q2_move.hpp"
-#include "classicenhance/profile.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
@@ -42,7 +42,6 @@ namespace gl = ge::lab;
 namespace br = ge::brush;
 namespace sh = ge::shooter;
 namespace cl = shooters_edge::client;
-namespace ce = ge::classicenhance;
 namespace nt = ge::core::num;
 
 constexpr int kMsec = 10;          // a command every 10 ms
@@ -177,7 +176,7 @@ void run(gl::Lab& lab) {
       return lab.fail(error, "next: the hall's brushes; skill: brush.");
     map = &hall;
   } else {
-    const ce::Profile* content = ce::find_profile("q2");
+    const ge::classic::content::Profile* content = ge::classic::content::find_profile("q2");
     cl::SearchPath files;
     if (!cl::open_game_dir(q2, "", files, error, *content))
       return lab.fail(error, "next: pass the install folder that holds baseq2; skill: shooter.");

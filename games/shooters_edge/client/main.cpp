@@ -341,9 +341,9 @@ int run_main(int argc, char** argv) {
                     cl::own_game_folder(data_root));  // Shooter's Edge's own: <data folder>/se
   const cl::BaseGame chosen = cl::bind_base_game(console.cvars(), &base);  // set again below
   // The player's settings (client/settings.hpp), then the install's configs (install_configs.hpp).
-  const auto content_row = [&]() -> const ge::classicenhance::Profile& {
-    const ge::classicenhance::Profile* c = ge::classicenhance::find_profile(args.profile);
-    return c != nullptr ? *c : ge::classicenhance::q1_profile();
+  const auto content_row = [&]() -> const ge::classic::content::Profile& {
+    const ge::classic::content::Profile* c = ge::classic::content::find_profile(args.profile);
+    return c != nullptr ? *c : ge::classic::content::q1_profile();
   };
   console.set_search_path(cl::config_dirs(args.basedir, args.game, content_row()));
   // A session's own config (`-config <file>`): read and saved there, the player's left alone.
@@ -1028,7 +1028,7 @@ int run_main(int argc, char** argv) {
       switch_step("Opening " + std::filesystem::path(basedir).filename().string() + "...");
     }
     std::string root;  // whichever game the install is: its rows and adapter from here on
-    const ge::classicenhance::Profile* content = cl::install_of(basedir, &root, &error);
+    const ge::classic::content::Profile* content = cl::install_of(basedir, &root, &error);
     if (content == nullptr) return false;
     cl::SearchPath fresh;
     const std::string game_folder = cl::folder_over(basedir, *content, &pack_ask);

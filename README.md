@@ -178,12 +178,13 @@ has the details.
 
 Copyright 2026 Niclas Lindstedt (https://github.com/barotaliga/ge)
 
-The tree has two licences, split by directory so that a game built on the engine stays its own:
+The tree has three licence tiers, split by directory so that a game built on the engine stays its own:
 
 | Directories | Licence | SPDX |
 | --- | --- | --- |
 | Everything not listed below: `engine/`, `games/fall_line/`, the plugins `helicopter`, `mountain`, `paramotor`, `racing`, `skier`, `snowmobile`, the tools, docs, templates and scaffold | [Mozilla Public License 2.0](LICENSE) | `MPL-2.0` |
 | The first-person games' code: `plugins/brush/`, `plugins/morph/`, `plugins/move/`, `plugins/rooms/`, `plugins/shooter/`, `plugins/shooterbots/`, `plugins/classic/`, `plugins/progs/`, `plugins/classicenhance/`, `games/shooters_edge/` and their tests (`tests/<name>_*`): each holds a `LICENSE.md` | [GNU GPL, version 2 or any later version](LICENSES/GPL-2.0.txt) | `GPL-2.0-or-later` |
+| A game module of Shooter's Edge whose source is under version 3 (Doom 3's, M66): its own `LICENSE.md` | [GNU GPL, version 3 or any later version](LICENSES/GPL-3.0.txt) | `GPL-3.0-or-later` |
 
 **A game may use the engine under any licence of its own, closed or commercial.** MPL-2.0 is
 file-level: changes to the engine's files are shared under MPL-2.0, and a game's own files are
@@ -192,8 +193,13 @@ whole. MPL-2.0 is compatible with the GPL, so Shooter's Edge links the engine an
 classic map and model formats, the first-person move and its trace are on the GPL side: a game of
 another kind writes its own movement (Fall Line's skier, sled and others already do).
 
-**The line holds by a check.** No MPL-2.0 plugin lists a GPL plugin and no MPL-2.0 game includes
-one (`tools/check-plugins.mjs`, in `make agents-check`); the engine never depends on a plugin at all.
+**The tiers hold by a check.** No file includes one of a higher tier (MPL-2.0 below
+GPL-2.0-or-later below GPL-3.0-or-later), no MPL-2.0 plugin lists a GPL plugin, and no game module
+(`games/<game>/<id>/` with a `LICENSE.md` of its own) includes another (`tools/check-plugins.mjs`,
+in `make agents-check`); the engine never depends on a plugin at all. Shooter's Edge builds the
+modules `SE_GAMES` lists, so a build's licence follows the games it includes: each game's licence
+is printed at configure time and written as `BUILD-LICENCE.txt` (`cmake/Licence.cmake`), which the
+package installs beside the licence texts.
 The GPL directories are where the classic games are ported: their code may be written by reading
 the games' GPL source directly, and code copied from it keeps its copyright line. MPL-2.0 code
 never takes GPL code, so GPL source reaches it only through the clean room (AGENTS.md). And every

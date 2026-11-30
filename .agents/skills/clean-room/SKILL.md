@@ -5,9 +5,9 @@ description: "Use BEFORE any answer you need comes from source that the code you
 
 # Clean room: a reader answers, the implementer builds
 
-The tree has two licences (AGENTS.md § TWO LICENCES, ONE LINE). A directory is GPL-2.0-or-later
-when its nearest `LICENSE.md` (itself or a parent below the root) names GPL-2.0-or-later, which is
-what `tools/check-plugins.mjs` reads; everything else is MPL-2.0. `node tools/clean-room.mjs
+The tree has three licence tiers (AGENTS.md § THREE LICENCE TIERS, ONE DIRECTION). A directory is
+GPL-2.0-or-later or GPL-3.0-or-later when its nearest `LICENSE.md` (itself or a parent below the
+root) names it, which is what `tools/check-plugins.mjs` reads; everything else is MPL-2.0. `node tools/clean-room.mjs
 licence <path>` answers it for any path, so no list here goes stale. Code in a GPL directory may be
 written from GPL source read directly: we learn how it works by reading it, and write our own code
 in our own structure and standards. **This skill is for everything else**: GPL source whose

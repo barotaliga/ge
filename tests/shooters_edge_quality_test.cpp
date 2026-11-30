@@ -9,7 +9,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "classicenhance/switches.hpp"
+#include "classic/enhance_switches.hpp"
 #include "console/console.hpp"
 #include "console/preset.hpp"
 #include "shooters_edge/app/look.hpp"
@@ -46,7 +46,7 @@ TEST(a_fresh_config_reads_the_shipped_level) {
 
 TEST(every_drawn_switch_is_in_the_table_and_no_bake) {
   const gc::PresetTable& t = sm::quality_table();
-  for (const ge::classicenhance::SwitchSpec& s : ge::classicenhance::switches()) {
+  for (const ge::classic::SwitchSpec& s : ge::classic::switches()) {
     const std::string name(s.id);
     bool in = false;
     for (const gc::PresetRow& r : t.rows) in = in || r.cvar == name;

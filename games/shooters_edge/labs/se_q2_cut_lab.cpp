@@ -18,7 +18,7 @@
 #include "brush/map.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
@@ -91,7 +91,7 @@ std::shared_ptr<const br::Map> lab_map(gl::Lab& lab, std::string& name, std::str
     return halls(error);
   }
   const pf::GameProfile& game = *pf::find_game("q2");
-  const ge::classicenhance::Profile& content = pf::content_of(game);
+  const ge::classic::content::Profile& content = pf::content_of(game);
   cl::SearchPath files;
   if (!cl::open_game_dir(lab.arg("game"), std::string(content.base_dir), files, error, content))
     return nullptr;

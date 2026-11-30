@@ -50,7 +50,7 @@ fs::path entry_named(const fs::path& dir, std::string_view name) {
 // The game folders a config is looked for in, the mod's first: `game` when it is a mod (not the
 // base folder in any case), then the base folder.
 std::vector<std::string_view> game_folders(const std::string& game,
-                                           const ge::classicenhance::Profile& content) {
+                                           const ge::classic::content::Profile& content) {
   std::vector<std::string_view> out;
   if (!game.empty() && lower(game) != lower(std::string(content.base_dir))) out.emplace_back(game);
   out.push_back(content.base_dir);
@@ -61,7 +61,7 @@ std::vector<std::string_view> game_folders(const std::string& game,
 // Quake II's client reads `config.cfg` on Linux and macOS and `q2config.cfg` on Windows; the
 // other is tried after, so an install carried from one system to another keeps its settings.
 std::vector<fs::path> main_configs(const fs::path& root, const std::string& game,
-                                   const ge::classicenhance::Profile& content,
+                                   const ge::classic::content::Profile& content,
                                    const LoadOrder& order) {
   std::vector<fs::path> out;
   const auto add = [&](const fs::path& dir) {
@@ -81,7 +81,7 @@ std::vector<fs::path> main_configs(const fs::path& root, const std::string& game
 // The text of default.cfg from the packs of the game folders (the mod's first), each folder's
 // packs searched before its loose copy as its client ranks them; false when none holds one.
 bool defaults_from_packs(const fs::path& root, const std::string& game,
-                         const ge::classicenhance::Profile& content, const LoadOrder& order,
+                         const ge::classic::content::Profile& content, const LoadOrder& order,
                          std::string& text, std::string& from) {
   for (const std::string_view folder : game_folders(game, content)) {
     const fs::path dir = entry_named(root, folder);
@@ -104,6 +104,24 @@ bool defaults_from_packs(const fs::path& root, const std::string& game,
     }
   }
   return false;
+}
+
+// A pack's default.cfg without its `alias newgame` line: the window reads that alias itself (its
+// first map and movies, game_folder.hpp's new_game_level) and NEW GAME is its own command, which
+// an alias of that name could only shadow or, once the command is there, be refused beside.
+std::string without_new_game_alias(const std::string& text) {
+  std::string out;
+  out.reserve(text.size());
+  for (size_t at = 0; at < text.size();) {
+    const size_t end = std::min(text.find('\n', at), text.size());
+    const std::string_view line(text.data() + at, end - at);
+    at = end + 1;
+    const std::vector<std::string> words = con::tokenize(line);
+    if (words.size() >= 2 && lower(words[0]) == "alias" && lower(words[1]) == "newgame") continue;
+    out.append(line);
+    out += '\n';
+  }
+  return out;
 }
 
 // `text` run to its end, `wait`s included, as a config's lines (`from` its file).
@@ -136,7 +154,7 @@ bool run_named(con::Console& c, std::string_view name, ConfigsRun& out) {
 // Each game folder's autoexec.cfg, the base folder's then the mod's; with neither, the one the
 // search path finds in their place.
 void run_folder_autoexecs(con::Console& c, const fs::path& root, const std::string& game,
-                          const ge::classicenhance::Profile& content, ConfigsRun& out) {
+                          const ge::classic::content::Profile& content, ConfigsRun& out) {
   bool ran = false;
   for (const std::string_view folder : game_folders(game, content) | std::views::reverse) {
     const fs::path dir = entry_named(root, folder);
@@ -238,7 +256,7 @@ std::string command_key(std::string_view command) {
 // file lacks (a mission pack's keys for its new weapons, its aliases), run over the window's own
 // layout, which stands. Nothing when the folder played is the base or the mod's packs hold none.
 void run_mod_default_additions(con::Console& c, const fs::path& root, const std::string& game,
-                               const ge::classicenhance::Profile& content, const LoadOrder& order,
+                               const ge::classic::content::Profile& content, const LoadOrder& order,
                                ConfigsRun& out) {
   const std::vector<std::string_view> folders = game_folders(game, content);
   if (folders.size() < 2) return;
@@ -261,14 +279,14 @@ void run_mod_default_additions(con::Console& c, const fs::path& root, const std:
 // The game's default.cfg: from its packs where its order reads it there (keeping the console's
 // keys, the move keys and the window's settings over its `unbindall`), else on the search path.
 void run_defaults(con::Console& c, const fs::path& root, const std::string& game,
-                  const ge::classicenhance::Profile& content, const LoadOrder& order,
+                  const ge::classic::content::Profile& content, const LoadOrder& order,
                   ConfigsRun& out) {
   std::string text, from;
   if (order.defaults_in_packs && defaults_from_packs(root, game, content, order, text, from)) {
     const KeptKeys kept = keep_console_keys(c);
     const KeptKeys moves = keep_move_keys(c);
     const KeptSettings settings = keep_window_settings(c);
-    run_text(c, text, from);
+    run_text(c, without_new_game_alias(text), from);
     restore_console_keys(c, kept);
     restore_move_keys(c, moves);
     restore_window_settings(c, settings);
@@ -292,7 +310,7 @@ bool defaults_wanted(const con::Console& c, const std::vector<std::string>& sets
 }  // namespace
 
 std::vector<fs::path> config_dirs(const std::string& basedir, const std::string& game,
-                                  const ge::classicenhance::Profile& content) {
+                                  const ge::classic::content::Profile& content) {
   const fs::path root = basedir.empty() ? fs::path(".") : fs::path(basedir);
   std::vector<fs::path> dirs{settings_dir(basedir, game)};
   const auto add = [&](std::string_view name) {
@@ -310,7 +328,7 @@ std::vector<fs::path> config_dirs(const std::string& basedir, const std::string&
 }
 
 bool run_game_settings(con::Console& c, const std::string& basedir, const std::string& game,
-                       const ge::classicenhance::Profile& content) {
+                       const ge::classic::content::Profile& content) {
   const fs::path root = basedir.empty() ? fs::path(".") : fs::path(basedir);
   ConfigsRun out;
   if (defaults_wanted(c, {})) {
@@ -331,7 +349,7 @@ bool run_game_settings(con::Console& c, const std::string& basedir, const std::s
 }
 
 ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std::string& game,
-                         const ge::classicenhance::Profile& content,
+                         const ge::classic::content::Profile& content,
                          const std::vector<std::string>& plus, const SeriesConfig& series) {
   ConfigsRun out;
   if (!c.config_file().empty()) {  // a session's own config: the engine's order
@@ -442,7 +460,8 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
 }
 
 std::string mod_startdemos(const std::string& basedir, const std::string& game,
-                           const ge::classicenhance::Profile& content, std::string_view fallback) {
+                           const ge::classic::content::Profile& content,
+                           std::string_view fallback) {
   const std::vector<std::string_view> folders = game_folders(game, content);
   if (folders.size() < 2)
     return std::string(fallback);  // the base folder: the game's own list stands

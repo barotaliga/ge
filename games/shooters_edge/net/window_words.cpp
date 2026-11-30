@@ -149,7 +149,7 @@ void wire_team_chat(client::TeamChat& chat, client::Listen& listen, Remote& remo
 void wire_remote_files(Remote& remote, ge::classic::content::SearchPath& files,
                        const std::string& basedir, const std::string& game,
                        const std::string& profile, bool& locs_fetched) {
-  const auto content = [&profile]() -> const ge::classicenhance::Profile& {
+  const auto content = [&profile]() -> const ge::classic::content::Profile& {
     const profiles::GameProfile* g = profiles::find_game(profile);
     return profiles::content_of(g != nullptr ? *g : profiles::q1_game());
   };

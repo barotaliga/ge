@@ -23,7 +23,7 @@
 // ge:test tests/shooters_edge_cvar_layers_test.cpp
 #include "shooters_edge/client/cvar_layers.hpp"
 
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "core/num_text.hpp"
 #include "shooters_edge/client/picture_files.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
@@ -1375,7 +1375,7 @@ std::string game_layer(std::string_view game_id) { return "game:" + std::string(
 bool is_game_layer(std::string_view layer) { return layer.starts_with("game:"); }
 
 std::string game_scope(const profiles::GameProfile& game) {
-  const ge::classicenhance::Profile* row = ge::classicenhance::find_profile(game.id);
+  const ge::classic::content::Profile* row = ge::classic::content::find_profile(game.id);
   return con::lower(row != nullptr ? row->base_dir : game.id);
 }
 

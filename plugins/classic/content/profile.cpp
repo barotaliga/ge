@@ -2,16 +2,16 @@
 //
 // ge:summary The content profiles' lookups: by id, pack names, asset names and paths
 // ge:keywords profile find_profile pack_name asset_name asset_path first_pack_path assets_of
-// ge:keywords read_palette zip_name content-zip pk3
-// ge:skill classicenhance
-// ge:test tests/classicenhance_profile_test.cpp
-#include "classicenhance/profile.hpp"
+// ge:keywords zip_name content-zip pk3
+// ge:skill classic
+// ge:test tests/classic_content_profile_test.cpp
+#include "classic/content/profile.hpp"
 
 #include <algorithm>
 #include <cctype>
 #include <cstring>
 
-namespace ge::classicenhance {
+namespace ge::classic::content {
 
 const Profile& q1_profile() { return kProfiles[0]; }
 
@@ -106,18 +106,4 @@ std::span<const uint8_t> palette_of(const Profile& p, std::span<const uint8_t> f
   return file.last(768);
 }
 
-bool read_palette(const Profile& p, const vfs::Pak& pak, std::span<const uint8_t> bytes,
-                  Palette* out, std::string* error) {
-  const vfs::PakEntry* pal = vfs::pak_find(pak, p.palette);
-  const std::span<const uint8_t> rgb =
-      pal == nullptr ? std::span<const uint8_t>{} : palette_of(p, vfs::pak_file(bytes, *pal));
-  if (rgb.size() < out->rgb.size()) {
-    *error = "the pack has no palette in " + std::string(p.palette) + "; it is not " +
-             std::string(p.what) + "'s pack (profile " + std::string(p.id) + ")";
-    return false;
-  }
-  std::memcpy(out->rgb.data(), rgb.data(), out->rgb.size());
-  return true;
-}
-
-}  // namespace ge::classicenhance
+}  // namespace ge::classic::content

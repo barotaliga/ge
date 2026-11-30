@@ -44,8 +44,8 @@
 #include "brush/map.hpp"
 #include "brush/pictures.hpp"
 #include "classic/content/files.hpp"
+#include "classic/content/profile.hpp"
 #include "classic/locs.hpp"
-#include "classicenhance/profile.hpp"
 #include "morph/model.hpp"
 
 namespace ge::classic::content {
@@ -76,7 +76,7 @@ struct OpenedModel {
 
 // The map `name`: false with the reason and the next step (a player's words) when the files do
 // not hold it or it does not read.
-bool map_info(const SearchPath& files, const classicenhance::Profile& content,
+bool map_info(const SearchPath& files, const classic::content::Profile& content,
               std::string_view name, MapInfo& out, std::string& error);
 // The map's textures' pixels, one entry a texture in the map's order (see above); `store` holds
 // the bytes of wall texture files read loose.
@@ -89,7 +89,7 @@ bool open_model(const SearchPath& files, const std::string& name, OpenedModel& o
                 std::string& error);
 // The sound `name` ("weapons/r_exp3.wav") under the content row's sound folder: false with `error`
 // empty when the files do not hold it.
-bool open_sound(const SearchPath& files, const classicenhance::Profile& content,
+bool open_sound(const SearchPath& files, const classic::content::Profile& content,
                 const std::string& name, audio::Pcm& out, std::string& error);
 bool find_config(const SearchPath& files, std::string_view name, std::string& text);
 bool open_locations(const SearchPath& files, std::string_view map, ge::classic::Locs& out);

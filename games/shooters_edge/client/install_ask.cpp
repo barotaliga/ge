@@ -26,7 +26,7 @@ void open_chooser(ge::platform::Window& window, const InstallAsk& ask, bool agai
 InstallAsk ask_install(ge::platform::Window& window, const Args& args, bool measured) {
   InstallAsk ask;
   if (!args.ask_install || measured) return ask;
-  ask.game = ge::classicenhance::find_profile(args.profile);
+  ask.game = ge::classic::content::find_profile(args.profile);
   if (ask.game == nullptr) return ask;
   open_chooser(window, ask, false, args.basedir);
   return ask;

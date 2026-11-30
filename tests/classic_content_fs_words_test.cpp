@@ -17,7 +17,7 @@
 #include "check.hpp"
 #include "classic/content/files.hpp"
 #include "classic/content/fs_words.hpp"
-#include "classicenhance/profile.hpp"
+#include "classic/content/profile.hpp"
 #include "vfs/pak.hpp"
 
 namespace cl = ge::classic::content;
@@ -82,7 +82,7 @@ TEST(a_game_path_is_made_normal_and_matched_by_a_filter) {
 
 TEST(the_file_words_list_find_and_link_over_a_folder) {
   const fs::path root = make_tree();
-  const ge::classicenhance::Profile* q2 = ge::classicenhance::find_profile("q2");
+  const ge::classic::content::Profile* q2 = ge::classic::content::find_profile("q2");
   CHECK(q2 != nullptr);
   cl::SearchPath sp;
   std::string error;

@@ -24,8 +24,8 @@ std::string group_page(std::string_view group) {
 }
 
 std::string_view group_of_page(std::string_view page) {
-  for (size_t g = 0; g < kSwitchGroupCount; g++) {
-    if (group_page(kSwitchGroups[g]) == page) return kSwitchGroups[g];
+  for (size_t g = 0; g < classic::kSwitchGroupCount; g++) {
+    if (group_page(classic::kSwitchGroups[g]) == page) return classic::kSwitchGroups[g];
   }
   return {};
 }
@@ -95,7 +95,7 @@ std::string clock_text(double seconds) {
   return buf;
 }
 
-ui::Menu classic_menu(std::span<const std::string> packs, const Switches& values) {
+ui::Menu classic_menu(std::span<const std::string> packs, const classic::Switches& values) {
   ui::Menu m;
   ui::Page& root = m.add_page("classic");
   ui::Item pack{.id = "pack", .text = "PACK", .kind = ui::ItemKind::choice};
@@ -134,18 +134,19 @@ ui::Menu classic_menu(std::span<const std::string> packs, const Switches& values
   run.items.push_back({.id = "back", .text = "BACK", .kind = ui::ItemKind::back});
 
   ui::Page& sw = m.add_page("switches", "SWITCHES");
-  for (size_t g = 0; g < kSwitchGroupCount; g++) {
-    sw.items.push_back({.id = group_page(kSwitchGroups[g]),
-                        .text = std::string(kSwitchGroups[g]),
+  for (size_t g = 0; g < classic::kSwitchGroupCount; g++) {
+    sw.items.push_back({.id = group_page(classic::kSwitchGroups[g]),
+                        .text = std::string(classic::kSwitchGroups[g]),
                         .kind = ui::ItemKind::action,
-                        .opens = group_page(kSwitchGroups[g])});
+                        .opens = group_page(classic::kSwitchGroups[g])});
   }
   sw.items.push_back({.id = "back", .text = "BACK", .kind = ui::ItemKind::back});
 
-  for (size_t g = 0; g < kSwitchGroupCount; g++) {
-    ui::Page& page = m.add_page(group_page(kSwitchGroups[g]), std::string(kSwitchGroups[g]));
-    for (const SwitchSpec& s : switches()) {
-      if (s.group != kSwitchGroups[g]) continue;
+  for (size_t g = 0; g < classic::kSwitchGroupCount; g++) {
+    ui::Page& page =
+        m.add_page(group_page(classic::kSwitchGroups[g]), std::string(classic::kSwitchGroups[g]));
+    for (const classic::SwitchSpec& s : classic::switches()) {
+      if (s.group != classic::kSwitchGroups[g]) continue;
       ui::Item it{
           .id = std::string(s.id), .text = std::string(s.text), .kind = ui::ItemKind::toggle};
       it.hint = std::string(s.hint) + (s.bake ? " Changes the cache: ENHANCE again." : "");
@@ -160,11 +161,11 @@ ui::Menu classic_menu(std::span<const std::string> packs, const Switches& values
   return m;
 }
 
-void sync_switches(ui::Menu& menu, const Switches& values) {
-  for (size_t g = 0; g < kSwitchGroupCount; g++) {
-    ui::Page* page = menu.page(group_page(kSwitchGroups[g]));
+void sync_switches(ui::Menu& menu, const classic::Switches& values) {
+  for (size_t g = 0; g < classic::kSwitchGroupCount; g++) {
+    ui::Page* page = menu.page(group_page(classic::kSwitchGroups[g]));
     if (page == nullptr) continue;
-    for (const SwitchSpec& s : switches()) {
+    for (const classic::SwitchSpec& s : classic::switches()) {
       if (ui::Item* it = page->find(s.id)) it->on = values.*s.field;
     }
   }
@@ -179,7 +180,7 @@ void sync_enhancing(ui::Menu& menu, const BoardView& board) {
 }
 
 MenuAction apply_menu_event(const ui::MenuEvent& e, ui::Menu& menu, console::Cvars& cvars,
-                            Switches* values, int* pack) {
+                            classic::Switches* values, int* pack) {
   if (e.kind == ui::EventKind::back_at_root) return MenuAction::back;
   if (e.page == "classic" && e.item == "pack" && e.kind == ui::EventKind::changed) {
     if (const ui::Item* it = menu.page("classic")->find("pack")) *pack = it->choice;
@@ -195,11 +196,11 @@ MenuAction apply_menu_event(const ui::MenuEvent& e, ui::Menu& menu, console::Cva
   if (group.empty()) return MenuAction::none;
   const ui::Page* page = menu.page(e.page);
   if (e.kind == ui::EventKind::changed) {
-    if (const ui::Item* it = page->find(e.item); it && find_switch(e.item))
+    if (const ui::Item* it = page->find(e.item); it && classic::find_switch(e.item))
       set_switch(cvars, e.item, it->on);
   } else if (e.kind == ui::EventKind::activated) {
-    static const Switches kDefaults;
-    for (const SwitchSpec& s : switches()) {
+    static const classic::Switches kDefaults;
+    for (const classic::SwitchSpec& s : classic::switches()) {
       if (s.group != group) continue;
       if (e.item == "all-on") set_switch(cvars, s.id, true);
       if (e.item == "all-off") set_switch(cvars, s.id, false);

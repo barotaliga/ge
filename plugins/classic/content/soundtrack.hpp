@@ -45,7 +45,7 @@ namespace ge::classic::content {
 
 // A game's soundtrack as its release's disc holds it.
 struct Soundtrack {
-  std::string_view game;  // the content profile's id (classicenhance/profile.hpp)
+  std::string_view game;  // the content profile's id (classic/content/profile.hpp)
   int first = 2;          // the disc's first and last music tracks
   int last = 11;
   std::span<const uint16_t>
