@@ -14,13 +14,19 @@
 //   forward lost.
 // - CLOSED with the server: the router is asked to take the forward down (`router_close`, then
 //   `router_frame` until `router_done`, a second at most).
+// - A HOST THAT COMES AND GOES (a window's match: hosted, stopped, moved to another port; the
+//   dedicated server's too): `RouterKeep` is told each frame the port it wants forwarded (0: none)
+//   and keeps the forward for it. A forward no longer wanted is taken down before the next is asked
+//   for (none wanted for two seconds: taken down), and nothing waits but `router_keep_end`, when
+//   the program closes.
 //
 // The clock is the caller's; over the simulated network it replays to the bit (the router's test
 // runs against engine/net/sim_router.hpp).
 //
 // ge:summary The server's game port forwarded by the home router (sv_open_port, sv_gateway)
 // ge:keywords sv_open_port sv_gateway port-forward open-port router upnp nat-pmp pcp home-server
-// ge:keywords public-address default-gateway router_open router_frame router_close
+// ge:keywords public-address default-gateway router_open router_frame router_close router_keep
+// ge:keywords listen-server window-hosting router_keep_end
 // ge:skill net
 // ge:test tests/server_router_test.cpp
 #pragma once
@@ -57,5 +63,27 @@ void router_frame(ServerRouter& r, int64_t now_us);
 // Ask the router to take the forward down; `router_frame` until `router_done`.
 void router_close(ServerRouter& r, int64_t now_us);
 bool router_done(const ServerRouter& r);
+
+// The forward kept for whatever port a host wants each frame.
+struct RouterKeep {
+  ServerRouter r;
+  net::Transport own;               // the router's socket, opened when first needed
+  net::Transport* given = nullptr;  // or the caller's (a test's simulated network)
+  uint64_t seed = 0;                // PCP's nonce (0: the machine's random source)
+  std::string gateway;              // sv_gateway as the forward was asked with
+  int64_t idle_since = -1;          // when the host stopped wanting the forward (-1: it wants it)
+  uint16_t refused = 0;             // the port no socket could be opened for (said once)
+  bool closing = false;             // a forward no longer wanted, being taken down
+};
+
+// Each frame: the forward of UDP `port` (0: none) asked of the router `gateway` names
+// (`router_gateway`), the last one taken down first when either changed; lines in `k.r.said`. A
+// port of 0 takes the forward down only after `kRouterKeepGraceUs`, so a host that closes and opens
+// its socket again across a change of map keeps it.
+inline constexpr int64_t kRouterKeepGraceUs = 2000000;
+void router_keep(RouterKeep& k, uint16_t port, const std::string& gateway, int64_t now_us);
+// Closing: the forward taken down, a second at most (the wait is the caller's thread's), and the
+// socket closed.
+void router_keep_end(RouterKeep& k, int64_t now_us);
 
 }  // namespace ge::server

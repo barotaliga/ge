@@ -2,7 +2,7 @@
 //
 // ge:summary A hosting window's lobby words and settings: ready, team, sv_lobby, sv_port, sv_bots
 // ge:keywords lobby console add_lobby_words add_listen_cvars sv_lobby sv_port sv_login hosting
-// ge:keywords sv_hostname net_port sv_password sv_bots sv_login
+// ge:keywords sv_hostname net_port sv_password sv_bots sv_login sv_open_port sv_gateway
 // ge:skill net console
 // ge:test tests/shooters_edge_lobby_test.cpp
 #include "server/listen_console.hpp"
@@ -87,6 +87,19 @@ void add_listen_cvars(console::Cvars& cvars, const ListenTargets& t) {
                       "the next map",
               .kind = console::CvarKind::integer},
              &t.bots);
+  cvars.bind({.name = "sv_open_port",
+              .fallback = "0",
+              .help = "1 asks your home router to forward the hosted match's port from the "
+                      "internet (PCP, NAT-PMP or UPnP), so friends anywhere can join; the console "
+                      "says the address they join at",
+              .kind = console::CvarKind::integer},
+             &t.open_port);
+  cvars.bind({.name = "sv_gateway",
+              .fallback = "",
+              .help = "the home router sv_open_port asks (\"\": the machine's default route, "
+                      "else a search for one)",
+              .kind = console::CvarKind::text},
+             &t.gateway);
   cvars.bind({.name = "sv_maxclients",
               .fallback = "32",
               .help = "the match's slots: the player, the bots and who joins (1..32)",
