@@ -36,12 +36,14 @@
 #include "classic/q2_move.hpp"
 #include "classicenhance/profile.hpp"
 #include "classicenhance/switches.hpp"
+#include "console/console.hpp"
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
 #include "lab/lab.hpp"
 #include "lab/labs/liquid_scene.hpp"
 #include "shooter/pmove.hpp"
+#include "shooters_edge/app/look.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/held.hpp"
@@ -121,6 +123,11 @@ constexpr Shot kShots[] = {
      200, sv::SqWeapon::super_shotgun, true},
     {"rocket-marks", "the black scorch the rocket's blast left on the floor", 160,
      sv::SqWeapon::rocket_launcher, true},
+    {"rocket-blast", "the blast's light on the floor, cut off by what stands in it", 22,
+     sv::SqWeapon::rocket_launcher, true, false, false, 1},
+    {"rf30", "x", 30, sv::SqWeapon::rocket_launcher, false, false, false, 1, true},
+    {"rf45", "x", 45, sv::SqWeapon::rocket_launcher, false, false, false, 1, true},
+    {"rf60", "x", 60, sv::SqWeapon::rocket_launcher, false, false, false, 1, true},
     // The glowing marks (render/mark_fire.hpp): small flames on them while they are hot, then
     // thin smoke as they cool.
     {"hyperblaster-marks", "the bolts' small glowing marks, small flames standing on them", 85,
@@ -384,7 +391,9 @@ void run(gl::Lab& lab) {
       shots.insert(shots.end(), std::begin(kPackShots), std::end(kPackShots));
   }
   for (const Shot& shot : shots) {
-    if (!only.empty() && only != shot.id) continue;
+    if (!only.empty() &&
+        ("," + only + ",").find("," + std::string(shot.id) + ",") == std::string::npos)
+      continue;
     for (const char* look_name : kLooks) {
       if (shot.held && std::string_view(look_name) != "modern") continue;
       cl::ListenOptions opt = shooters_edge::net::listen_options();
@@ -416,6 +425,12 @@ void run(gl::Lab& lab) {
       if (std::string_view(look_name) == "classic")
         for (const ge::classicenhance::SwitchSpec& sw : ge::classicenhance::switches())
           look.ce.*sw.field = false;
+      if (std::string_view(look_name) == "modern" && !lab.cvars().empty()) {
+        // --cvars: the modern side's settings (`r_shadows_live_quality high`), the classic's kept.
+        ge::console::Console con;
+        shooters_edge::look::add_cvars(con, look);
+        con.execute(lab.cvars());
+      }
       const cl::ModelLoad load{l.server->models, {}, {}};
       cl::WorldDrawPtr frame = cl::create_world_draw(*device, files, *l.map, uint32_t(w),
                                                      uint32_t(h), wgpu::TextureFormat::RGBA8Unorm,
@@ -566,7 +581,9 @@ const gl::LabSpec kSpec{
      {"mod", "",
       "with --game: a mission pack's folder beside the base one (xatrix, rogue: its weapons)"},
      {"held", "0", "1: every weapon at rest in hand from the eye, in place of the shots"},
-     {"weapon", "", "only this weapon's pictures, by its id (blaster, railgun, ...; empty: all)"},
+     {"weapon", "",
+      "only these weapons' pictures, by their ids, ',' between (blaster, railgun, ...; empty: "
+      "all)"},
      {"map", "q2dm1", "the map to fire on (with --game)"},
      {"aim", "", "the view's yaw and pitch, degrees (empty: the longest clear line, level)"},
      {"wall-at", "0", "the marks' shots at a wall about this far off, units (0: the floor ahead)"},
