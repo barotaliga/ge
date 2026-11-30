@@ -1506,6 +1506,10 @@ bool listen_campaign_word(Listen& l, const std::string& line) {
   return false;
 }
 
+bool listen_unknown_word(Listen& l, const std::string& line) {
+  return listen_campaign_word(l, line) || listen_rules_word(l, line);
+}
+
 bool listen_admin(Listen& l, const std::string& line, std::string& out) {
   if (!l.host || l.host->admin == nullptr || l.host->game == nullptr || l.match == nullptr)
     return false;
