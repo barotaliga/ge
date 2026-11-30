@@ -106,6 +106,24 @@ bool defaults_from_packs(const fs::path& root, const std::string& game,
   return false;
 }
 
+// A pack's default.cfg without its `alias newgame` line: the window reads that alias itself (its
+// first map and movies, game_folder.hpp's new_game_level) and NEW GAME is its own command, which
+// an alias of that name could only shadow or, once the command is there, be refused beside.
+std::string without_new_game_alias(const std::string& text) {
+  std::string out;
+  out.reserve(text.size());
+  for (size_t at = 0; at < text.size();) {
+    const size_t end = std::min(text.find('\n', at), text.size());
+    const std::string_view line(text.data() + at, end - at);
+    at = end + 1;
+    const std::vector<std::string> words = con::tokenize(line);
+    if (words.size() >= 2 && lower(words[0]) == "alias" && lower(words[1]) == "newgame") continue;
+    out.append(line);
+    out += '\n';
+  }
+  return out;
+}
+
 // `text` run to its end, `wait`s included, as a config's lines (`from` its file).
 void run_text(con::Console& c, const std::string& text, const std::string& from = "config") {
   c.append(text, con::Source::local, con::Origin{from, 1});
@@ -268,7 +286,7 @@ void run_defaults(con::Console& c, const fs::path& root, const std::string& game
     const KeptKeys kept = keep_console_keys(c);
     const KeptKeys moves = keep_move_keys(c);
     const KeptSettings settings = keep_window_settings(c);
-    run_text(c, text, from);
+    run_text(c, without_new_game_alias(text), from);
     restore_console_keys(c, kept);
     restore_move_keys(c, moves);
     restore_window_settings(c, settings);

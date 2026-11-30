@@ -273,7 +273,7 @@ void dodge(A& q, int32_t shooter, float dist, float speed) {
     return;                         // goes on
   q.set_f(me, f_sq_duck_frame, 1);  // its first frame (frames are kept one up: 0 is none)
   q.set_f(me, f_sq_duck_still, 0);
-  q.set_f(me, f_sq_duck_shoot, p.shoots ? 1 : 0);
+  q.set_f(me, f_sq_duck_shoot, p.shoots ? 1.0f : 0.0f);
   q.set_i(me, q.L.f.think, q.fn(fn_sq_duck));  // an attack or a flinch cut short
   q.set_f(me, q.L.f.nextthink, q.time());
 }
@@ -1002,7 +1002,7 @@ void sq_duck(A& q) {
     }
   }
   const int next = q2_mind::duck_next(*d, f, shoots, q.time(), q.f(me, f_sq_duck_hold));
-  q.set_f(me, f_sq_duck_still, next == f ? 1 : 0);  // held low: shown again, still
+  q.set_f(me, f_sq_duck_still, next == f ? 1.0f : 0.0f);  // held low: shown again, still
   if (next < 0) {
     duck_done(q, run);
     return;

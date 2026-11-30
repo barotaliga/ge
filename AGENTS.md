@@ -80,7 +80,7 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   reference language or its files and identifiers, or treats the reference as the
   authority, and no file is described by where it came from; nothing justifies a choice by
   what a reference runtime does (the one exception: the copyright line of GPL code a file copies,
-  which the licence requires; the TWO LICENCES bullet below). Say what the code does and why in
+  which the licence requires; the LICENCE TIERS bullet below). Say what the code does and why in
   the engine's own terms: "rounds halves toward +inf", "held bit-exact by
   `tests/golden/core_num.txt`". The link from an engine file to its reference is a row in
   `porting/map.md`; porting procedure and research go elsewhere in `porting/`. `make
@@ -113,22 +113,44 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   them) are read-only: clone them beside this checkout, read them and run them, but never
   commit, push, open issues or comment there. If a reference has a bug, the engine
   reproduces it and you tell the user.
-- **TWO LICENCES, ONE LINE.** The engine, Fall Line and the genre plugins are MPL-2.0 (`LICENSE`),
-  so a game on the engine keeps its own licence; a directory whose nearest `LICENSE.md` names
-  GPL-2.0-or-later is GPL (today the first-person games' code: the classic formats, the move, the
-  shooter kit and `games/shooters_edge`; README § License lists them). MPL code never depends on GPL code
-  (`tools/check-plugins.mjs`); a new directory is MPL unless it holds a `LICENSE.md`.
+- **THREE LICENCE TIERS, ONE DIRECTION.** The engine, Fall Line and the genre plugins are MPL-2.0
+  (`LICENSE`), so a game on the engine keeps its own licence. A directory's nearest `LICENSE.md`
+  sets its tier: GPL-2.0-or-later (today the first-person games' code: the classic formats, the
+  move, the shooter kit and `games/shooters_edge`; README § License lists them) or
+  GPL-3.0-or-later (a game module whose source is under version 3, Doom 3's at M66); a new directory
+  is MPL unless it holds one. A file never includes one of a higher tier (MPL below GPL-2.0-or-later
+  below GPL-3.0-or-later), and a game module (`games/<game>/<id>/` with its own `LICENSE.md`,
+  picked by `SE_GAMES`) never includes another module (`tools/check-plugins.mjs`); a game goes out
+  under the highest tier it builds, printed at configure time and written as `BUILD-LICENCE.txt`
+  (`cmake/Licence.cmake`).
   **GPL SOURCE IS READ FOR GPL CODE.** Code that lands in a GPL directory may be written by reading
-  source that GPL-2.0-or-later can take (the classic games' and community clients' "GPL v2 or any
-  later version", permissive code; Doom 3's v3 code waits for the move to v3 at M66): open it, grep it, run it, then write our own code in our own
+  source that its tier can take (GPL-2.0-or-later: the classic games' and community clients' "GPL
+  v2 or any later version", permissive code; GPL-3.0-or-later also v3 code, in its own module
+  only): open it, grep it, run it, then write our own code in our own
   structure, names and standards (nothing about its architecture carries over, the rule above).
+  A session that reads GPL source writes only to directories of that same licence (Quake's
+  GPL-2.0-or-later source: GPL-2.0-or-later code, never a GPL-3.0 module; Doom 3's GPL-3.0 source:
+  Doom 3's own module and nowhere else), so it taints nothing else.
   Code copied closely (a table, a routine translated line by line) keeps its origin's copyright
   line in the file's header beside ours (`docs/shooters-edge.md` § Licensing and the clean room).
-  **CLEAN ROOM FOR EVERYTHING ELSE.** GPL source for MPL code, and any source whose licence is not
-  GPL-2.0-or-later can take (Quake 4's game SDK, unRAR's source, GPLv2-only code, code with no
-  licence), is
+  **CLEAN ROOM FOR EVERYTHING ELSE.** GPL source for MPL code, and any source whose licence the
+  code's tier cannot take (Quake 4's game SDK, unRAR's source, GPLv2-only code, code with no
+  licence, v3 code for anything below the GPL-3.0 tier), is
   read only by a READER in a separate session; the implementer never opens it, never builds it,
   and never writes from its memory of it (`clean-room` skill).
+  **THE ENGINE IS NEVER TAINTED BY GPL.** Reading GPL code and writing MPL code from it without the
+  clean room's walls is never allowed, however small the piece: that includes the GPL code in this
+  tree. Moving or lifting code between directories starts at the licence gate (`node tools/lift.mjs
+  plan <from> --to=<dir>`, `lift` skill): GPL code bound for an MPL directory is rewritten through
+  the clean room, never moved, and the rewrite passes `tools/similarity.mjs compare` against it.
+  **ONE LICENCE PER SESSION:** a session that reads GPL source implements nothing outside the GPL
+  modules of that same licence (GPL-2.0-or-later source for GPL-2.0-or-later code, GPL-3.0-or-later
+  source such as Doom 3's only for GPL-3.0-or-later modules, never MPL code); it records the read
+  first (`node tools/lift.mjs read <spdx> --source=<project>`) and precheck's `lift.mjs check`
+  refuses code it changes elsewhere. Work elsewhere goes to another session.
+  `make gpl-audit` (CI's `gpl-audit` job, and precheck) holds every MPL file, function by function,
+  against every GPL source in `.agents/skills/lift/gpl-sources.json` (id Software's Quake and
+  Quake II today); a source is listed there before it is read for this tree.
 - **THIS REPOSITORY IS PUBLIC.** Nothing sensitive goes in the tree, in workflow files or
   in repository variables: no tokens, keys, passwords, e-mail addresses, account or
   device ids, or paths under a home directory. Credentials live only in **GitHub
@@ -488,6 +510,7 @@ and the directories agree.
 | `determinism` | Anything in `engine/core`, any floating-point or RNG question, a golden failure |
 | `port` | Carrying a module over from its reference source (the working area's skill: `porting/`) |
 | `clean-room` | GPL source for code in an MPL directory, or source not compatible with GPL-2.0-or-later anywhere (the Quake 4 SDK): a reader in a separate session writes the facts, you never read, build or recall the source |
+| `lift` | Moving or rewriting code from one directory into another (a game's or a plugin's code lifted into a plugin or the engine, code brought in from outside): the licence gate, the clean-room lift for GPL code bound for MPL, the similarity gate and the GPL audit (`make gpl-audit`) |
 | `classic-compare` | Checking ours against the original Quake or Quake II black-box: the same scenario staged in the original's agent tools and in ours (`se-original`), pictures, monster places and moves compared; proved by running both, the original's GPL source read to explain a difference |
 | `port-from-ledger` | Building any piece of a classic game from its checklist ledger; writing the ledger first for a game that has none |
 | `gap-analysis` | The occasional audit of a ported game's ledger against its reference: rows re-checked, rows added, the missing count before and after |

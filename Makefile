@@ -4,9 +4,9 @@ PRESET ?= debug
 # Tracked AND new (untracked, not ignored) files, so a file not yet `git add`ed is formatted too.
 SOURCES := $(shell git ls-files --cached --others --exclude-standard '*.cpp' '*.hpp' 2>/dev/null)
 
-.PHONY: setup run build test fmt fmt-check lint agents-check clean-room index find lessons labs lab sim play labs-smoke \
+.PHONY: setup run build test fmt fmt-check lint agents-check clean-room lift similarity gpl-audit index find lessons labs lab sim play labs-smoke \
 	bot-video bot-why \
-	labs-digests libm-check release-check manual mapsdk-check shaders-check precheck ge clean
+	labs-digests libm-check se-games-check release-check manual mapsdk-check shaders-check precheck ge clean
 
 # A new machine, once: the platform's setup script installs every tool the build needs
 # (tools/setup-macos.sh, tools/setup-ubuntu.sh with sudo, tools/setup-windows.ps1); rerunning it
@@ -150,6 +150,19 @@ lessons:
 clean-room:
 	node tools/clean-room.mjs $(ARGS)
 
+# Lifting code between directories (skill: lift): ARGS="plan <from>... --to=<dir>" says whether
+# it moves directly or only through a clean room; similarity ARGS="compare --source=<path>
+# --ours=<path>" scores a rewrite against the code it replaces, function by function.
+lift:
+	node tools/lift.mjs $(ARGS)
+similarity:
+	node tools/similarity.mjs $(ARGS)
+
+# Every MPL-2.0 file against every GPL source in .agents/skills/lift/gpl-sources.json, fetched
+# into .cache/gpl-sources/ (CI's gpl-audit job; precheck when the change reaches MPL C or C++).
+gpl-audit:
+	node tools/similarity.mjs audit --fetch $(ARGS)
+
 # The ge command line (engine/cli, skill: agent-interface), the tool game repos run:
 #   make ge ARGS="new ../snow-racer"     scaffold a game repo against this engine's version
 # A game repo runs its own (`make agents-check` there is `ge doctor`).
@@ -176,6 +189,11 @@ release-check:
 # whole-map changes, and the example built by `ge map export` when a ge is built.
 mapsdk-check:
 	python3 -m unittest discover -s tools/mapsdk -p 'test_*.py'
+
+# Shooter's Edge's licence for every SE_GAMES subset (no module, each alone, all), held to each
+# module's SPDX line, in CMake's script mode: nothing is configured or built.
+se-games-check:
+	cmake -P tools/check-se-games.cmake
 
 clean:
 	rm -rf build

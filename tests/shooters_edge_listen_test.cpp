@@ -390,9 +390,10 @@ TEST(a_mods_compiled_module_plays_the_windows_match) {
 }
 
 #if defined(GE_NATIVE_ROOT)
-// A mod's game library of Quake II's interface (our own, tests/q2_native_fixture_game.cpp)
-// plays the window's match on a classic map: it traces the map's clip hulls, its player stands on
-// the floor with its numbers, and its prints, sounds and sparks reach the window.
+// A mod's game library of Quake II's interface (our own,
+// tests/shooters_edge_q2_native_fixture_game.cpp) plays the window's match on a classic map: it
+// traces the map's clip hulls, its player stands on the floor with its numbers, and its prints,
+// sounds and sparks reach the window.
 TEST(a_game_library_plays_the_windows_match_on_a_classic_map) {
   std::filesystem::path found;
   CHECK(shooters_edge::server::find_native_library(GE_NATIVE_ROOT, "fixturemod", "", found));

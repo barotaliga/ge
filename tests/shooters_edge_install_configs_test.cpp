@@ -331,6 +331,32 @@ TEST(a_mod_s_quake_rc_names_the_title_s_demos) {
   fs::remove_all(root);
 }
 
+// Quake II's pack names its first map in an `alias newgame` line, which the window reads itself:
+// with the game's own `newgame` command already there (another game loaded first), the line is
+// passed over, never refused with an error, and the command stays the one that runs.
+TEST(q2_s_pack_newgame_alias_is_left_to_the_window_s_own_command) {
+  const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
+  const std::string base(two.base_dir);
+  const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_newgame";
+  fs::remove_all(root);
+  write_pack(root / base / "pak0.pak",
+             {{"default.cfg",
+               "mark before\nalias   newgame \" killserver ; map *ntro.cin+base1\"\n"
+               "alias d1 \"mark d1\"\nmark after\n"}});
+  Marks m;
+  m.con.add_command("newgame", "", [&m](ge::console::Console&, const ge::console::Args&) {
+    m.seen.emplace_back("own");
+  });
+  m.con.set_search_path(cl::config_dirs(root.string(), base, two));
+  cl::start_configs(m.con, root.string(), base, two, {});
+  CHECK_MSG(m.con.problems().empty(), m.con.problems().front().what);
+  CHECK(m.con.aliases().count("newgame") == 0);
+  CHECK(m.con.aliases().count("d1") == 1);  // the pack's other aliases stand
+  m.con.append("newgame\n");
+  m.con.run();
+  CHECK_MSG(joined(m.seen) == "before,after,own", joined(m.seen));
+}
+
 // A Quake II mission pack names its title's recordings in its own default.cfg's demo aliases,
 // the cinematics between them skipped.
 TEST(a_quake_ii_pack_s_default_cfg_names_the_title_s_demos) {

@@ -19,7 +19,7 @@ documents its tools.
 - **Read their source to explain a difference.** The originals are GPL v2 or any later version,
   and the classic games' code lives in the tree's GPL-2.0-or-later directories, so open and grep
   their source directly to learn
-  why they behave as they do (AGENTS.md § TWO LICENCES). Write our fix in our own structure
+  why they behave as they do (AGENTS.md § THREE LICENCE TIERS). Write our fix in our own structure
   and terms; code copied closely keeps its notice (`docs/shooters-edge.md` § Licensing and the
   clean room). Source under a licence that is not GPL-compatible still goes through the
   `clean-room` skill.

@@ -19,6 +19,8 @@
 #include "core/json_write.hpp"
 #include "forward/routes.hpp"
 #include "gamecli/commands.hpp"
+#include "net/directory.hpp"
+#include "net/rendezvous.hpp"
 #include "net/transport.hpp"
 #include "net/udp_socket.hpp"
 
@@ -94,7 +96,17 @@ bool resolve(const std::string& text, uint16_t port, gn::Address& out, std::stri
 std::string from_word(uint8_t from) {
   if ((from & gn::kServerFromNamed) != 0) return "named";
   if ((from & gn::kServerFromLan) != 0) return "lan";
+  if ((from & gn::kServerFromRendezvous) != 0) return "rendezvous";
   return "master";
+}
+
+// What `join --reach` takes for a listed game: its session, and a sealed one's host and its
+// master's tag ("" when the rendezvous does not list it).
+std::string reach_word(const gn::ServerEntry& e) {
+  if (e.session == 0) return "";
+  std::string r = std::to_string(e.session);
+  if (e.host_id != 0) r += "/" + std::to_string(e.host_id) + "/" + std::to_string(e.tag);
+  return r;
 }
 
 std::string roster_json(const gn::ServerInfo& info) {
@@ -122,7 +134,9 @@ std::string entry_json(const gn::ServerEntry& e, bool with_roster) {
       {"spectators", json_num(e.info.spectators)},
       {"ping_ms", json_num(e.ping_ms)},
       {"locked", json_bool(e.info.locked)},
-      {"from", json_str(from_word(e.from))}};
+      {"from", json_str(from_word(e.from))},
+      {"reach", json_str(reach_word(e))},
+      {"sealed", json_bool(e.host_id != 0)}};
   if (with_roster) {
     m.push_back({"roster", roster_json(e.info)});
     std::vector<std::pair<std::string, std::string>> keys;
@@ -137,12 +151,21 @@ std::string entry_text(const gn::ServerEntry& e) {
   return gn::to_string(e.address) + "  " + (e.info.name.empty() ? "(no name)" : e.info.name) +
          "  " + e.info.map + "  " + e.info.mode + "  " + std::to_string(e.info.players) + "/" +
          std::to_string(e.info.max_players) + "  " + std::to_string(e.ping_ms) + " ms" +
-         (e.info.locked ? "  password" : "") + "\n";
+         (e.info.locked ? "  password" : "") +
+         (e.session != 0 && !e.answered ? "  listed, join --reach=" + reach_word(e) : "") + "\n";
 }
 
+// The rendezvous's list read beside the browser's (`servers --rendezvous`), on a socket of its own.
+struct Listing {
+  gn::Address at;  // family none: not asked
+  gn::Transport t;
+  gn::Directory d;
+};
+
 // The list refreshed on `config` until every reply is in or `wait` passes; false with a refusal.
+// With `listing` set, the games the rendezvous lists are taken in too (kServerFromRendezvous).
 bool browse(Ctx& ctx, const gn::ServerListConfig& config, double wait, gn::ServerList& list,
-            gn::Transport& t) {
+            gn::Transport& t, Listing* listing = nullptr) {
   if (ctx.spec.query.status == nullptr || ctx.spec.query.read_status == nullptr) {
     refuse(ctx, 1, std::string(ctx.spec.title) + " names no server protocol",
            std::string(ctx.spec.cli) + " help");
@@ -155,14 +178,33 @@ bool browse(Ctx& ctx, const gn::ServerListConfig& config, double wait, gn::Serve
     return false;
   }
   gn::server_list_init(list, config, ctx.spec.query, t);
+  const bool listed = listing != nullptr && listing->at.family != gn::Family::none;
+  if (listed) {
+    if (!gn::open_udp_transport(listing->t, gn::ipv4(0, 0, 0, 0, 0), &error)) {
+      refuse(ctx, 1, "the rendezvous's socket did not open: " + error,
+             "check that this machine has a network");
+      return false;
+    }
+    gn::DirectoryConfig dc;
+    dc.protocol = ctx.spec.query.listing;
+    dc.rendezvous = listing->at;
+    dc.seed = static_cast<uint64_t>(Clock::now().time_since_epoch().count());
+    gn::directory_init(listing->d, dc, listing->t);
+  }
   const Clock::time_point t0 = Clock::now();
   gn::server_list_refresh(list, 0);
+  if (listed) gn::directory_refresh(listing->d, 0);
   const int64_t until = static_cast<int64_t>(wait * 1e6);
   for (int64_t now = since_us(t0); now < until; now = since_us(t0)) {
+    if (listed) {
+      gn::directory_update(listing->d, now);
+      gn::server_list_take_listed(list, listing->d, now);
+    }
     gn::server_list_update(list, now);
-    if (gn::server_list_done(list, now)) break;
+    if (gn::server_list_done(list, now) && (!listed || gn::directory_done(listing->d, now))) break;
     std::this_thread::sleep_for(std::chrono::milliseconds(2));
   }
+  if (listed) gn::close_transport(listing->t);
   return true;
 }
 
@@ -200,7 +242,8 @@ namespace {
 // Where a refresh looks: the LAN (the player's sb_lan or --lan), the masters and the servers named
 // (the player's settings, the flags and the places). Names that did not resolve go in
 // `unresolved`; true when the LAN is asked.
-bool servers_config(Ctx& ctx, gn::ServerListConfig& config, std::vector<std::string>& unresolved) {
+bool servers_config(Ctx& ctx, gn::ServerListConfig& config, std::vector<std::string>& unresolved,
+                    gn::Address* rendezvous = nullptr) {
   const bool lan =
       ctx.has("lan") ? ctx.flag("lan") != "0" : player_setting(ctx, "sb_lan", "1") != "0";
   if (lan)
@@ -225,7 +268,13 @@ bool servers_config(Ctx& ctx, gn::ServerListConfig& config, std::vector<std::str
   std::vector<std::string> named = split(player_setting(ctx, "sb_servers", ""), " ,");
   for (const std::string& s : split(ctx.flag("server"), ",")) named.push_back(s);
   for (const std::string& s : named) add(s, ctx.spec.default_port, config.servers);
-
+  // The rendezvous's list (the player's sb_rendezvous, or --rendezvous), when the game lists there.
+  const std::string rv =
+      ctx.has("rendezvous") ? ctx.flag("rendezvous") : player_setting(ctx, "sb_rendezvous", "");
+  if (rendezvous != nullptr && ctx.spec.query.listing != 0 && !rv.empty()) {
+    std::string error;
+    if (!resolve(rv, gn::kRendezvousPort, *rendezvous, error)) unresolved.push_back(rv);
+  }
   return lan;
 }
 
@@ -234,7 +283,8 @@ bool servers_config(Ctx& ctx, gn::ServerListConfig& config, std::vector<std::str
 int cmd_servers(Ctx& ctx) {
   gn::ServerListConfig config;
   std::vector<std::string> unresolved;
-  const bool lan = servers_config(ctx, config, unresolved);
+  Listing listing;
+  const bool lan = servers_config(ctx, config, unresolved, &listing.at);
   gn::ServerFilter filter;
   filter.name_has = ctx.flag("has");
   filter.mode = ctx.flag("mode");
@@ -252,7 +302,7 @@ int cmd_servers(Ctx& ctx) {
 
   gn::ServerList list;
   gn::Transport t;
-  if (!browse(ctx, config, wait_s(ctx, 3), list, t)) return 1;
+  if (!browse(ctx, config, wait_s(ctx, 3), list, t, &listing)) return 1;
   std::vector<int> rows;
   gn::server_list_view(list, filter, sort, rows);
   std::vector<std::string> out;
@@ -272,11 +322,22 @@ int cmd_servers(Ctx& ctx) {
   else
     next = std::string(ctx.spec.cli) + " players <address> says who is on one; " + ctx.spec.cli +
            " join <address> plays there";
+  for (const int i : rows) {  // a listed game that never answered: joined through the rendezvous
+    const gn::ServerEntry& e = list.entries[static_cast<size_t>(i)];
+    if (e.answered || e.session == 0) continue;
+    next += std::string("; one listed that did not answer: ") + ctx.spec.cli + " join " +
+            gn::to_string(e.address) + " --reach=" + reach_word(e) +
+            (ctx.has("rendezvous") ? " --rendezvous=" + ctx.flag("rendezvous") : "");
+    break;
+  }
   return answer(ctx,
                 json_obj({{"servers", json_arr(out)},
                           {"asked", json_num(known)},
                           {"lan", json_bool(lan)},
                           {"masters", json_num(static_cast<long long>(config.masters.size()))},
+                          {"rendezvous", json_str(listing.at.family == gn::Family::none
+                                                      ? std::string()
+                                                      : gn::to_string(listing.at))},
                           {"unresolved", core::json_strs(unresolved)}}),
                 text,
                 std::to_string(rows.size()) + " servers shown of " + std::to_string(known) +
