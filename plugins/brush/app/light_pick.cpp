@@ -167,19 +167,36 @@ void choose_lights(const Map& map, std::span<const LightOffer> offers, const Lig
             [](const Pick& a, const Pick& b) { return a.d < b.d || (a.d == b.d && a.at < b.at); });
   const int most = rules.overlay ? rules.overlay_most : std::clamp(rules.most, 0, kMaxFrameLights);
   if (picks.size() > size_t(most)) picks.resize(size_t(most));
+  int moving = 0;
   for (const Pick& p : picks) {
     // The map's own lights cast shadows (a pool's glow and a teleporter's are spread over their
-    // surface; a dynamic light moves or goes out, so its cube would be drawn every frame).
-    if (rules.shadowed > 0 && !p.o.light->physical && !p.o.dynamic)
+    // surface; a dynamic light moves or goes out, so its cube would be drawn every frame: only
+    // the few that ask, `casts`, up to `rules.moving`, the nearest first).
+    const bool kept = !p.o.light->physical && !p.o.dynamic;
+    const bool moves = p.o.dynamic && p.o.casts && moving < rules.moving;
+    if (rules.shadowed > 0 && (kept || moves)) {
+      moving += moves ? 1 : 0;
       out.casters.push_back(out.drawn.size());
+    }
     out.drawn.push_back(p.o);
   }
 }
 
 void deal_cubes(CubeSlots& slots, std::span<const std::array<float, 4>> keys, size_t budget,
-                double dt_s, double fade_s, CubeDeal& out) {
+                double dt_s, double fade_s, CubeDeal& out, std::span<const uint8_t> moving) {
   ++slots.frame;
   const int count = std::clamp(slots.slots, 0, kMaxCubeSlots);
+  const auto moves = [&](size_t c) { return c < moving.size() && moving[c] != 0; };
+  // Last frame's moving lights let their slots go; this frame's take them first.
+  std::array<bool, kMaxCubeSlots> was_moving{};
+  for (int k = 0; k < count; ++k) {
+    if (!slots.moving[size_t(k)]) continue;
+    was_moving[size_t(k)] = true;
+    slots.moving[size_t(k)] = false;
+    slots.held[size_t(k)] = false;
+    slots.leaving[size_t(k)] = false;
+    slots.fade[size_t(k)] = 0;
+  }
   out.slot.assign(keys.size(), -1);
   out.fade.assign(keys.size(), 0.0f);
   out.fresh.clear();
@@ -193,6 +210,7 @@ void deal_cubes(CubeSlots& slots, std::span<const std::array<float, 4>> keys, si
   // The lights that hold their cube: the first `count` (the most important) fade in; one past
   // them that another needs the slot of is fading out, and lets its slot go once dark.
   for (size_t c = 0; c < keys.size(); ++c) {
+    if (moves(c)) continue;  // dealt below, a fresh cube every frame
     int slot = -1;
     for (int k = 0; k < count && slot < 0; ++k)
       if (slots.held[size_t(k)] && !taken[size_t(k)] && slots.key[size_t(k)] == keys[c]) slot = k;
@@ -216,13 +234,44 @@ void deal_cubes(CubeSlots& slots, std::span<const std::array<float, 4>> keys, si
     out.slot[c] = slot;
     out.fade[c] = slots.fade[k];
   }
+  // The moving lights, a fresh cube each, whole at once: a slot a moving light held, else the one
+  // unused longest that no light of this frame holds; none free, it waits dark.
+  for (size_t c = 0; c < keys.size(); ++c) {
+    if (!moves(c)) continue;
+    int slot = -1;
+    for (int k = 0; k < count && slot < 0; ++k)
+      if (was_moving[size_t(k)] && !taken[size_t(k)] && !slots.held[size_t(k)]) slot = k;
+    if (slot < 0) {
+      for (int k = 0; k < count; ++k) {
+        if (taken[size_t(k)]) continue;
+        if (slot < 0 || slots.used[size_t(k)] < slots.used[size_t(slot)]) slot = k;
+      }
+    }
+    if (slot < 0) {
+      ++out.waiting;
+      continue;
+    }
+    const size_t k = size_t(slot);
+    taken[k] = true;
+    rank[k] = c;
+    slots.key[k] = keys[c];
+    slots.held[k] = true;
+    slots.moving[k] = true;
+    slots.leaving[k] = false;
+    slots.used[k] = slots.frame;
+    slots.fade[k] = 1;
+    out.fresh.push_back(slot);
+    out.slot[c] = slot;
+    out.fade[c] = 1;
+  }
+  const size_t moved = out.fresh.size();  // the moving lights' cubes are outside the budget
   // The rest, most important first, into the slots no light of this frame holds, the one unused
   // longest first, at most `budget` a frame; a light new to the first `count` with no slot free
   // has the least important light past them fade out of its slot. Until its cube is in, a light
   // waits dark: never unshadowed through the walls.
   for (const size_t c : homeless) {
     int slot = -1;
-    if (out.fresh.size() < budget) {
+    if (out.fresh.size() - moved < budget) {
       for (int k = 0; k < count; ++k) {
         if (taken[size_t(k)]) continue;
         if (slot < 0 || slots.used[size_t(k)] < slots.used[size_t(slot)]) slot = k;
