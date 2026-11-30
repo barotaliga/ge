@@ -132,6 +132,7 @@
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/remix_pictures.hpp"
+#include "shooters_edge/client/remix_video.hpp"
 #include "shooters_edge/client/render_words.hpp"
 #include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/client/settings.hpp"
@@ -475,7 +476,10 @@ int run_main(int argc, char** argv) {
   // A joined server's files read from and kept in the window's game folders (net/window_words).
   bool locs_fetched = false;  // a map's place names fetched: read again when its level starts
   sn::wire_remote_files(remote, files, args.basedir, args.game, args.profile, locs_fetched);
-  if (!args.demovideo.empty()) return cl::demo_video_main(console, args, files, picture, playback);
+  if (cl::RemixFiles r; !args.demovideo.empty())  // a remixed recording: the other game's too
+    return cl::demo_video_main(console, args,
+                               cl::open_demo_remix(r, files, args, base, picture.all_figures),
+                               picture, playback);
   // The window first, the title's night in it at once (client/title.hpp); the rest of the start
   // (the pictures, the programs) and the first map (client/map_load.hpp) come in behind it.
   auto window = ge::platform::open_window({.title = "Shooter's Edge",

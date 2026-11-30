@@ -176,7 +176,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cache/deps
-          key: deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/Dawn.cmake', 'cmake/SDL.cmake', 'cmake/Codecs.cmake') }}
+          key: deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/*.cmake') }}
+          restore-keys: deps-${{ runner.os }}-${{ runner.arch }}-
       # The GCC release row's objects, as main last saved them (ci.yml's linux-gcc).
       - uses: actions/cache/restore@v4
         with:

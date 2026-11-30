@@ -28,6 +28,7 @@
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/remix_pictures.hpp"
 #include "shooters_edge/net/qw_game.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/profiles/remix.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
@@ -1189,4 +1190,20 @@ TEST(a_remix_change_mid_map_waits_for_the_next_map) {
   CHECK(!shooters_edge::client::remix_waits(true, true));
   CHECK(!shooters_edge::client::remix_waits(false, false));
   CHECK(!shooters_edge::client::remix_waits(false, true));
+}
+
+// Quake II's map pieces in Quake's under remix: the exploding box from its corner, the bodies a
+// map lays down as Quake's player on a death's last frame, one for each of the six poses.
+TEST(a_remixed_map_s_barrels_and_bodies_are_quake_s) {
+  namespace pf = shooters_edge::profiles;
+  const pf::RemixLooks* looks = pf::remix_looks("q2", "q1");
+  CHECK(looks != nullptr);
+  const pf::Look* box = pf::look_of(looks->looks, "models/objects/barrels/tris.md2");
+  CHECK(box != nullptr && box->to == "maps/b_explob.bsp" && box->offset[0] == -16);
+  const pf::Look* body = pf::look_of(looks->looks, "models/deadbods/dude/tris.md2");
+  CHECK(body != nullptr && body->to == "progs/player.mdl" && body->frames.size() == 6);
+  for (const uint8_t f : body->frames) CHECK(f >= 41 && f <= 102);  // the deaths' frames
+  // Quake II's players are their folders' figures: Quake's in its list is a piece, not a player.
+  CHECK(pf::find_game("q2")->player_model.empty());
+  CHECK(pf::find_game("q1")->player_model == "progs/player.mdl");
 }
