@@ -23,6 +23,7 @@
 // `exposure()` divided out), so the beam is as bright on the screen by day as at night.
 #include "render/wgsl/frame.wgsl"
 #include "render/wgsl/mirror.wgsl"
+#include "render/wgsl/room_probe.wgsl"
 
 struct BeamLookGpu {
   core: vec4f,   // rgb; the core's luminance at this frame's level (cd/m^2)
@@ -59,6 +60,8 @@ struct BurnVert {
 @group(1) @binding(2) var<storage, read> burns: array<BurnVert>;
 @group(1) @binding(3) var scene_depth: texture_depth_2d;
 @group(1) @binding(4) var burn_atlas: texture_2d<f32>;
+// The room round the eye (render/room_probe.hpp), or a 1-texel blank cube.
+@group(1) @binding(5) var room_probe: texture_cube<f32>;
 
 const kEmberKeys = 0.7;
 
@@ -313,7 +316,13 @@ fn paint_fs(in: BurnOut, m: vec4f, cover_in: f32) -> vec4f {
     // floor looked down on; the sky; hidden), the film still shines: the room's light it lies in,
     // its own colour taken out, so the pool keeps one sheen as the view turns rather than losing
     // its mirror whenever the ray leaves the screen.
-    let room = vec3f(max(max(in.lit.r, in.lit.g), in.lit.b)) * kPaintRoom * white_luminance();
+    // Where the room round the eye is drawn (r_reflections_probe), the ray is marched on through it
+    // and what it meets there stands in for the flat sheen.
+    var room = vec3f(max(max(in.lit.r, in.lit.g), in.lit.b)) * kPaintRoom * white_luminance();
+    if (seen.a < 0.999) {
+      let cube = probe_along(room_probe, linear_clamp, in.rel, r, kPaintReach);
+      room = mix(room, cube.rgb, cube.a);
+    }
     let mirrored = mix(room, seen.rgb, seen.a);
     let k = clamp(bp.more.z * gloss * fresnel, 0.0, 1.0);
     col = mix(col, mirrored, k);

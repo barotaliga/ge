@@ -300,6 +300,16 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                   "default, a hint of the room)"},
        &picture.reflect);
   bind(cv,
+       {.name = "r_reflections_probe",
+        .flags = gc::kArchive,
+        .help = "Whether reflections keep what lies outside the screen, with r_reflections on.",
+        .min = 0,
+        .max = 1,
+        .values = "0: shiny floors, wet blood and water mirror only what is on the screen, the "
+                  "reflection fading as the view turns away (the default); 1: the room round "
+                  "the eye is drawn six more times a frame, small, and fills in the rest"},
+       &picture.reflect_probe);
+  bind(cv,
        {.name = "r_fire_speed",
         .flags = gc::kArchive,
         .help = "How fast the torches', braziers' and bonfires' flames puff, churn and flicker "
