@@ -20,7 +20,6 @@ namespace con = ge::console;
 
 namespace {
 
-constexpr double kDeg = 3.14159265358979323846 / 180;
 constexpr double kClassicAspect = 4.0 / 3.0;
 constexpr int kOwnFov = 4;        // uf: the player's own field of view in a recording
 constexpr int kRecordedFov = 32;  // uf: the recorded one, always
@@ -38,16 +37,12 @@ double q2_shown_fov(double sent, double own, bool recording, int uf_flags) {
   return sent >= 90 ? mine : sent;
 }
 
-double q2_fov_y(double fov_deg, bool adjust, double aspect) {
-  return ge::camera::fov_y_of(fov_deg * kDeg, adjust || !(aspect > 0) ? kClassicAspect : aspect);
-}
-
 double q2_demo_fov_y(const DemoState& ds, double own, bool recording, const Q2Screen& s, int width,
                      int height) {
   if (ds.format != DemoFormat::q2) return ge::camera::FirstPersonRow{}.fov_y;
   const int uf = static_cast<int>(std::strtol(s.uf.c_str(), nullptr, 10));
   const double aspect = height > 0 ? static_cast<double>(width) / height : kClassicAspect;
-  return q2_fov_y(q2_shown_fov(ds.fov, own, recording, uf), s.adjust_fov != 0, aspect);
+  return rules_fov_y(q2_shown_fov(ds.fov, own, recording, uf), s.adjust_fov != 0, aspect);
 }
 
 Q2ViewRect q2_view_rect(int width, int height, int percent) {

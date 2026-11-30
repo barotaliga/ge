@@ -47,9 +47,9 @@ TEST(a_recording_shows_the_players_own_unless_it_zooms_or_uf_says) {
 }
 
 TEST(cl_adjustfov_keeps_the_4_3_height_or_the_angle_across) {
-  const double kept = cl::q2_fov_y(90, true, 16.0 / 9.0);
+  const double kept = cl::rules_fov_y(90, true, 16.0 / 9.0);
   CHECK(near(kept, ge::camera::fov_y_of(90 * kDeg, 4.0 / 3.0)));
-  const double across = cl::q2_fov_y(90, false, 16.0 / 9.0);
+  const double across = cl::rules_fov_y(90, false, 16.0 / 9.0);
   CHECK(near(across, ge::camera::fov_y_of(90 * kDeg, 16.0 / 9.0)));
   CHECK(across < kept);  // the same angle across a wider screen: a shorter view
 }
@@ -61,9 +61,9 @@ TEST(a_recording_of_another_game_keeps_the_cameras_field_of_view) {
   cl::Q2Screen s;
   CHECK(near(cl::q2_demo_fov_y(ds, 110, true, s, 1920, 1080), ge::camera::FirstPersonRow{}.fov_y));
   ds.format = cl::DemoFormat::q2;
-  CHECK(near(cl::q2_demo_fov_y(ds, 110, true, s, 1920, 1080), cl::q2_fov_y(30, true, 1)));
+  CHECK(near(cl::q2_demo_fov_y(ds, 110, true, s, 1920, 1080), cl::rules_fov_y(30, true, 1)));
   s.uf = "4";
-  CHECK(near(cl::q2_demo_fov_y(ds, 110, true, s, 1920, 1080), cl::q2_fov_y(110, true, 1)));
+  CHECK(near(cl::q2_demo_fov_y(ds, 110, true, s, 1920, 1080), cl::rules_fov_y(110, true, 1)));
 }
 
 TEST(the_sent_field_of_view_is_drawn_between_two_frames) {

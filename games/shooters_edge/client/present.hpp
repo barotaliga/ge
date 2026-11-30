@@ -39,7 +39,7 @@
 #include "render/view.hpp"
 #include "shooters_edge/client/arms_kick.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/q2/client/q2_view.hpp"
+#include "shooters_edge/client/rules_view.hpp"
 
 namespace shooters_edge::client {
 
@@ -80,10 +80,9 @@ struct ViewState {
   // Quake II's weapons on other rules: their kick read off the hand's frames (arms_kick.hpp).
   ArmsKick arms_kick{};
   float fov_prev = 0, fov_now = 0;  // the rules' field of view (Quake II's) at those frames
-  // Quake II's view settings (q2_view.hpp: cl_adjustfov, cl_kickangles; null their defaults) and
-  // the window's width over its height, which the field of view across is kept on with the first
-  // off.
-  const Q2Screen* q2 = nullptr;
+  // The rules' view as the player turns it (rules_view.hpp; null its defaults) and the window's
+  // width over its height, which the field of view across is kept on with `adjust_fov` off.
+  const RulesView* rules_settings = nullptr;
   double aspect = 4.0 / 3.0;
   // The idle sway's shape (v_ipitch_*, v_iyaw_*, v_iroll_*): pitch, yaw, roll; rad/s, degrees.
   double idle_cycle[3] = {1, 2, 0.5}, idle_level[3] = {0.3, 0.3, 0.1};
