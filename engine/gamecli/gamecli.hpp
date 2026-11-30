@@ -95,6 +95,9 @@ struct HostAsk {
   int port = 0, maxclients = 0, bots = -1;  // 0 / -1: the game's own default
   bool open_port = false;  // ask the home router to forward the port (sv_open_port)
   std::string gateway;     // the router to ask (sv_gateway; "": the default route's)
+  // Listed at this rendezvous (`--listed`: sv_rendezvous, sv_visibility listed), so players find
+  // it in their browser even behind a home router ("": not listed).
+  std::string rendezvous;
   // A window hosting: the console file it runs the lines `host send` appends to
   // (server/spawn.hpp's hosted_commands_path), for the game's words to hand it.
   std::string commands;

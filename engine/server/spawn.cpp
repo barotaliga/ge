@@ -136,6 +136,9 @@ std::vector<std::string> spawn_argv(const SpawnAsk& ask) {
                    fs::absolute(hosted_commands_path(ask.state, ask.port)).string());
   if (ask.open_port) argv.insert(argv.end(), {"+set", "sv_open_port", "1"});
   if (!ask.gateway.empty()) argv.insert(argv.end(), {"+set", "sv_gateway", ask.gateway});
+  if (!ask.rendezvous.empty())
+    argv.insert(argv.end(),
+                {"+set", "sv_rendezvous", ask.rendezvous, "+set", "sv_visibility", "listed"});
   argv.insert(argv.end(), ask.extra.begin(), ask.extra.end());
   // The cfg handed over runs after the flags, as the command line's last word.
   if (!ask.cfg.empty()) {

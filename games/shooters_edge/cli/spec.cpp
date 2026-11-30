@@ -200,6 +200,9 @@ bool locate(const gc::Ctx& ctx, gc::Places& out, std::string& error) {
 
 void join_words(const gc::Ctx& ctx, const std::string& address, std::vector<std::string>& w) {
   add_game_words(ctx, w);
+  // A listed game joined through its rendezvous (`--reach`, cl_reach's "<reach>@<address>").
+  if (ctx.has("rendezvous")) w.insert(w.end(), {"+set", "sb_rendezvous", ctx.flag("rendezvous")});
+  if (ctx.has("reach")) w.insert(w.end(), {"+set", "cl_reach", ctx.flag("reach") + "@" + address});
   w.insert(w.end(), {"+connect", address});
 }
 
@@ -263,6 +266,8 @@ void listen_words(const gc::Ctx& ctx, const gc::HostAsk& ask, std::vector<std::s
   if (ask.bots >= 0) w.insert(w.end(), {"+sv_bots", std::to_string(ask.bots)});
   if (ask.open_port) w.insert(w.end(), {"+sv_open_port", "1"});
   if (!ask.gateway.empty()) w.insert(w.end(), {"+sv_gateway", ask.gateway});
+  if (!ask.rendezvous.empty())
+    w.insert(w.end(), {"+sv_rendezvous", ask.rendezvous, "+sv_visibility", "listed"});
   const std::string map =
       ask.map.empty() ? std::string(ge::classic::content::q1_profile().start_map) : ask.map;
   w.insert(w.end(), {"+map", map});
