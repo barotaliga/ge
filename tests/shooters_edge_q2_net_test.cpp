@@ -10,7 +10,6 @@
 //
 // ge:summary Test: Quake II's live protocol, our client joined to our server on a simulated net
 // ge:keywords test q2 protocol-34 live client server signon move checksum delta refusal loss
-// ge:keywords sv_protocol native-protocol hybrid tunnel
 // ge:skill net shooter testing
 #include <algorithm>
 #include <cmath>
@@ -524,130 +523,6 @@ TEST(refusals_read_as_a_players_words) {
   CHECK(full.refused == "Server is full.\n");
 }
 
-// sv_protocol on Quake II's server (net/native.hpp). Hybrid: our client joins through the node and
-// a classic client beside it plainly, both on the one port, and both play. Native: ours joins and
-// the classic one is refused in a game's words. Classic: ours asks and is not offered the node.
-TEST(sv_protocol_serves_ours_through_the_node_and_classic_clients_as_it_says) {
-  for (const char* mode : {"hybrid", "native", "classic"}) {
-    cn::Q2NetConfig cfg;
-    std::string error;
-    CHECK_MSG(cn::protocol_mode(mode, cfg.native, cfg.native_only, error), error);
-    auto r = rig(cfg);
-    cn::Q2ClientConfig ours;
-    ours.native = true;
-    cn::Q2ClientEnd& window = join(*r, ours);
-    cn::Q2ClientEnd& classic = join(*r, {});
-    run(*r, 120);
-    CHECK_MSG(window.stage == cn::ClientStage::active, std::string(mode) + ": " + window.refused);
-    const bool linked = std::string(mode) != "classic";
-    CHECK_MSG((window.tunnel != nullptr && gn::tunnel_joined(*window.tunnel)) == linked, mode);
-    CHECK((r->server.tunnel != nullptr) == linked);
-    if (linked) {
-      CHECK(gn::tunnel_carried(*r->server.tunnel, gn::sim_address(1, 27901)));
-      CHECK(!gn::tunnel_carried(*r->server.tunnel, gn::sim_address(2, 27902)));
-      CHECK(window.tunnel->stats.plain_out == 0);
-    }
-    if (std::string(mode) == "native") {
-      CHECK(classic.stage == cn::ClientStage::dropped);
-      CHECK_MSG(classic.refused.find("Shooter's Edge") != std::string::npos, classic.refused);
-    } else {
-      CHECK_MSG(classic.stage == cn::ClientStage::active,
-                std::string(mode) + ": " + classic.refused);
-    }
-  }
-  bool native = false, only = false;
-  std::string error;
-  CHECK(!cn::protocol_mode("both", native, only, error));
-  CHECK_MSG(error.find("sv_protocol") != std::string::npos, error);
-}
-
-// Through the node our client's entities come as snapshots (net/q2_native_ents.hpp) and are written
-// back into each frame it reads: once the world is still, it holds every entity a classic client
-// beside it holds, each in the same place with the same model, and its frames carried none.
-TEST(a_q2_client_through_the_node_reads_its_entities_off_the_snapshots) {
-  for (const int protocol : {34, 36}) {
-    cn::Q2NetConfig cfg;
-    std::string error;
-    CHECK_MSG(cn::protocol_mode("hybrid", cfg.native, cfg.native_only, error), error);
-    auto r = rig(cfg);
-    cn::Q2ClientConfig ours;
-    ours.native = true;
-    ours.protocol = protocol;
-    cn::Q2ClientEnd& window = join(*r, ours);
-    cn::Q2ClientConfig plain;
-    plain.protocol = protocol;
-    cn::Q2ClientEnd& classic = join(*r, plain);
-    run(*r, 200);
-    const std::string what = "protocol " + std::to_string(protocol);
-    CHECK_MSG(window.stage == cn::ClientStage::active, what + ": " + window.refused);
-    CHECK_MSG(classic.stage == cn::ClientStage::active, what + ": " + classic.refused);
-    CHECK_MSG(r->server.native_ents.on && window.native_ents.on, what);
-    CHECK_MSG(window.native_ents.spliced > 0, what);
-    CHECK(!classic.native_ents.on);
-    int cut = 0;  // the server's frames for the carried client list no entity
-    for (const cn::Q2NetClient& c : r->server.clients)
-      if (c.wire.entities_elsewhere) cut++;
-    CHECK_MSG(cut == 1, what);
-    const auto& a = window.demo.state.entities;
-    const auto& b = classic.demo.state.entities;
-    int shown = 0;
-    for (size_t n = 1; n < std::max(a.size(), b.size()); n++) {
-      const bool in_a = n < a.size() && a[n].present && a[n].model != 0;
-      const bool in_b = n < b.size() && b[n].present && b[n].model != 0;
-      CHECK_MSG(in_a == in_b, what + ": entity " + std::to_string(n));
-      if (!in_a || !in_b) continue;
-      shown++;
-      CHECK_MSG(a[n].model == b[n].model && a[n].origin.x == b[n].origin.x &&
-                    a[n].origin.y == b[n].origin.y && a[n].origin.z == b[n].origin.z,
-                what + ": entity " + std::to_string(n));
-    }
-    CHECK_MSG(shown >= 2, what + ": " + std::to_string(shown) + " entities shown");
-  }
-}
-
-// A sealed node (secure joins): the challenge names the host and its master, our client waits for
-// a token, and with one joins through the node; a classic client beside it joins plainly. A token
-// made for another host is refused by the node, and the client joins the classic way instead.
-TEST(a_sealed_q2_node_takes_our_client_with_a_token_for_it) {
-  for (const bool right_host : {true, false}) {
-    ge::account::JoinKey jk;
-    gn::Key master{};
-    master[0] = 7;
-    jk.host_id = 42;
-    jk.key = gn::host_key(master, jk.host_id);
-    jk.tag = "0123456789abcdef";
-    jk.ready = true;
-    cn::Q2NetConfig cfg;
-    cfg.native = true;
-    cfg.join_key = &jk;
-    static int64_t unix0 = 0;
-    cfg.unix_us = [] { return unix0; };
-    auto r = rig(cfg);
-    cn::Q2ClientConfig ours;
-    ours.native = true;
-    cn::Q2ClientEnd& window = join(*r, ours);
-    cn::Q2ClientEnd& classic = join(*r, {});
-    run(*r, 20);
-    CHECK_MSG(window.join.waiting, "the window was not asked for a token");
-    CHECK(window.join.host_id == 42 && window.join.tag == "0123456789abcdef");
-    gn::TokenGrant grant;
-    grant.client_id = 9;
-    grant.host_id = right_host ? 42 : 43;
-    grant.expire_us = r->now + 30000000;
-    uint8_t random[gn::kTokenRandomBytes] = {};
-    for (size_t i = 0; i < sizeof random; i++) random[i] = static_cast<uint8_t>(i * 5 + 1);
-    window.join.token = gn::token_make(master, cn::native_protocol(), grant, random);
-    window.join.have = true;
-    run(*r, 600);
-    CHECK_MSG(window.stage == cn::ClientStage::active, window.refused);
-    CHECK_MSG(classic.stage == cn::ClientStage::active, classic.refused);
-    const bool through = window.tunnel != nullptr && gn::tunnel_joined(*window.tunnel);
-    CHECK_MSG(through == right_host, right_host ? "the token did not take the window through"
-                                                : "a token for another host was taken");
-  }
-}
-
-// sv_iplimit (3 by default here): a fourth client from one host is refused, another host's taken.
 TEST(a_fourth_client_from_one_address_is_refused) {
   cn::Q2NetConfig cfg;
   cfg.max_clients = 8;

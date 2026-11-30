@@ -23,7 +23,7 @@
 // ge:keywords native-protocol native-entities replication snapshot q2 packet-entities splice
 // ge:keywords q2_native_ents_frame q2_native_ents_splice entity-row
 // ge:skill net shooter
-// ge:test tests/shooters_edge_q2_net_test.cpp
+// ge:test tests/shooters_edge_q2_native_test.cpp
 #pragma once
 
 #include <cstdint>
