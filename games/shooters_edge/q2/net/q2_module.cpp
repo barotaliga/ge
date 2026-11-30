@@ -1,23 +1,33 @@
 // Quake II's row of the game modules' network table (net/net_module.hpp): its own protocol's
-// server game (q2_game.hpp), which the dedicated server runs on `fs_basegame q2`, and its TV node,
+// server game (q2_game.hpp), which the dedicated server runs on `fs_basegame q2`; the window
+// joined to its servers (q2_remote.hpp: the start, the step, the user info, `download`,
+// `pingservers`, the prediction's world); and its TV node,
 // which `setv +set fs_basegame q2` opens: a relay that watches one server (q2_tv_relay.hpp) or a
 // recording played round and round (q2_tv_demo.hpp), each serving Quake II's clients on port
 // 27911 unless told another.
 //
-// ge:summary Quake II's row of the network module table: its server game and its TV node
+// ge:summary Quake II's row of the network module table: its server game, the window's join
+// ge:summary of its servers, and its TV node
 // ge:keywords net-module q2 module-row server-game fs_basegame q2-tv tv-relay tv-demo setv
 // ge:skill shooter net
 // ge:test tests/shooters_edge_game_module_test.cpp
+#include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "brush/map.hpp"
+#include "classic/rulesets.hpp"
 #include "net/transport.hpp"
+#include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/net/client_stage.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
+#include "shooters_edge/q2/net/q2_net.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/q2/net/q2_tv_demo.hpp"
 #include "shooters_edge/q2/net/q2_tv_relay.hpp"
 
@@ -126,9 +136,145 @@ bool tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string& err
   return true;
 }
 
+// THE WINDOW JOINED TO ITS SERVERS (q2_remote.hpp).
+
+void* on_new() { return new Q2Remote(); }
+void on_free(void* state) { delete static_cast<Q2Remote*>(state); }
+
+void on_stop(Remote& r) {
+  Q2Remote& q = q2_remote(r);
+  if (!q.end) return;
+  q2_client_stop(*q.end);  // its goodbye, sent at once
+  q.end.reset();
+}
+
+JoinedEnd* on_end(Remote& r) { return q2_remote(r).end.get(); }
+
+void on_command(Remote& r, const std::string& line) {
+  if (Q2ClientEnd* c = q2_remote(r).end.get()) q2_client_command(*c, line);
+}
+
+std::string on_foot(const Remote& r, double& progress) {
+  const Q2ClientEnd* c = q2_remote(r).end.get();
+  if (c == nullptr || c->stage == ClientStage::active || c->stage == ClientStage::dropped)
+    return {};
+  if (std::string web = remote_coming_by_web(c->http, progress); !web.empty()) return web;
+  if (!c->fetching.empty()) return remote_coming(c->fetching, c->fetched_percent, progress);
+  if (c->stage != ClientStage::signon) return {};
+  const std::string& map = r.demo.state.map;
+  return map.empty() ? "Loading..." : "Loading " + map + "...";
+}
+
+bool on_live_mic(const Remote& r) {
+  const Q2ClientEnd* c = q2_remote(r).end.get();
+  return c != nullptr && c->cfg.live_mic && c->voice_on;
+}
+
+bool on_spectator(const Remote& r) {
+  const Q2ClientEnd* c = q2_remote(r).end.get();
+  return c != nullptr && c->cfg.spectator;
+}
+
+// Name, skin, hand, fov, msg, gender, rate and password, sent whole again when any moved.
+void on_user_info(Remote& r) {
+  Q2ClientEnd* c = q2_remote(r).end.get();
+  if (c == nullptr || !r.setting) return;
+  Q2ClientConfig& q = c->cfg;
+  if (const std::string f = r.setting("cl_footsteps"); !f.empty()) {  // told on protocol 36
+    q.no_footsteps = std::atoi(f.c_str()) == 0;
+    q2_client_settings(*c);
+  }
+  if (q2_user_info_moved(q, r.setting)) q2_client_userinfo(*c);
+}
+
+double steady_now_s() {
+  return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+void on_commands(ge::console::Console& con, Remote& r) {
+  add_q2_download_command(con, r);                                // download <file>
+  add_pingservers_command(con, q2_remote(r).ping, steady_now_s);  // pingservers
+  add_passive_command(con, q2_remote(r).passive);                 // passive
+}
+
+std::string on_frame(Remote& r, double wall_s, std::vector<std::string>& said) {
+  Q2Remote& q = q2_remote(r);
+  pingservers_step(q.ping, wall_s, r.now_us, said);          // `pingservers`' answers
+  return passive_step(q.passive, r.active, r.now_us, said);  // `passive`
+}
+
+void on_status(const Remote& r, std::vector<std::string>& lines) {
+  const Q2Remote& s = q2_remote(r);
+  if (!s.end) return;
+  const Q2ClientEnd& q = *s.end;
+  lines.push_back("  in " + std::to_string(q.datagrams_in) + " packets, " +
+                  std::to_string(q.bytes_in) + " bytes; out " + std::to_string(q.bytes_out) +
+                  " bytes; " + std::to_string(q.frames) + " frames; " + std::to_string(r.lerped) +
+                  " things drawn between frames");
+  lines.push_back(s.ahead.predicted
+                      ? "  predicting " + std::to_string(s.ahead.replayed) +
+                            " moves ahead of the server"
+                      : (!r.predict ? "  not predicting (cl_predict 0)"
+                                    : "  not predicting yet (no level loaded or not playing)"));
+}
+
+void on_teleporters(Remote& r, const ge::brush::Map* level) {
+  Q2Predict& ahead = q2_remote(r).ahead;
+  ahead.tele =
+      level != nullptr && level->family == ge::brush::Family::v38 ? r.tele : sh::TeleTables{};
+  ahead.guess = {};
+}
+
+void on_world(Remote& r, const ge::brush::Map* brushes) {
+  q2_predict_map(q2_remote(r).ahead, brushes);
+}
+
+std::vector<uint8_t> record_tail() { return {0xff, 0xff, 0xff, 0xff}; }  // a block of length -1
+
+std::string record_stopped(const std::string&, int64_t bytes) {
+  return "Stopped demo (" + client::q2_demo_size(bytes) + ").";
+}
+
 }  // namespace
 
 extern const NetModule q2_net_module;
-const NetModule q2_net_module{"q2", "Quake II", &q2_game, kTvPort, &tv_open};
+const NetModule q2_net_module{
+    .id = "q2",
+    .name = "Quake II",
+    .server_game = &q2_game,
+    .tv_port = kTvPort,
+    .tv_open = &tv_open,
+    .port = kPortQ2,
+    .rcon_unjoined = "You must be connected, or set rcon_address, to send rcon commands.",
+    .connect_second =
+        "The second argument to connect is ignored. Set the protocol with "
+        "cl_protocol.",
+    .record_ext = "dm2",
+    .base_folder = "baseq2",
+    .record_tail = &record_tail,
+    .record_stopped = &record_stopped,
+    .login_by_message = true,
+    .stuffed_local = true,
+    .proxy_chain = false,
+    .rulesets = &ge::classic::q2_rulesets,
+    .remote_new = &on_new,
+    .remote_free = &on_free,
+    .remote_start = &q2_remote_start,
+    .remote_step = &q2_remote_step,
+    .remote_stop = &on_stop,
+    .remote_end = &on_end,
+    .remote_command = &on_command,
+    .remote_foot = &on_foot,
+    .remote_live_mic = &on_live_mic,
+    .remote_spectator = &on_spectator,
+    .remote_user_info = &on_user_info,
+    .weapon_command = &q2_weapon_command,
+    .remote_commands = &on_commands,
+    .remote_settings = &q2_remote_settings,
+    .remote_frame = &on_frame,
+    .remote_status = &on_status,
+    .remote_teleporters = &on_teleporters,
+    .remote_world = &on_world,
+};
 
 }  // namespace shooters_edge::net

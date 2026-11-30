@@ -1,10 +1,15 @@
 // The game modules' network table's lookup (net_module.hpp); the rows are net_modules.cpp's.
 //
-// ge:summary The game modules' network table's lookup by id
+// ge:summary The game modules' network table's lookup by id, and a module's state on a remote
 // ge:keywords net-module module-table net_module
 // ge:skill shooter net
 // ge:test tests/shooters_edge_game_module_test.cpp
 #include "shooters_edge/net/net_module.hpp"
+
+#include <memory>
+#include <utility>
+
+#include "shooters_edge/net/qw_remote.hpp"
 
 namespace shooters_edge::net {
 
@@ -13,5 +18,20 @@ const NetModule* net_module(std::string_view id) {
     if (id == m->id) return m;
   return nullptr;
 }
+
+void* remote_state(Remote& r, const NetModule& m) {
+  for (const auto& [module, state] : r.module_states)
+    if (module == &m) return state.get();
+  r.module_states.emplace_back(&m, std::shared_ptr<void>(m.remote_new(), m.remote_free));
+  return r.module_states.back().second.get();
+}
+
+JoinedEnd* joined_end(Remote& r) { return r.joined != nullptr ? r.joined->remote_end(r) : nullptr; }
+
+const JoinedEnd* joined_end(const Remote& r) {
+  return r.joined != nullptr ? r.joined->remote_end(const_cast<Remote&>(r)) : nullptr;
+}
+
+const NetModule* window_module(const Remote& r) { return r.game ? r.game() : nullptr; }
 
 }  // namespace shooters_edge::net

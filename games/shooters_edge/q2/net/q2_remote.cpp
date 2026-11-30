@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <memory>
 #include <sstream>
@@ -66,16 +67,16 @@ Q2ClientConfig q2_config(Remote& r, const ClientConfig& cfg) {
   // in the archive the server says each came out of (the window's `keep_file`).
   s.fetch = true;
   s.fetch_level = true;
-  s.allow = cfg.q2_downloads;    // allow_download and its kinds
-  s.http = cfg.web;              // cl_http_*: the files over HTTP first
-  s.nodelta = cfg.q2_nodelta;    // cl_nodelta
-  s.protocol = cfg.q2_protocol;  // cl_protocol and the later protocols' settings
-  s.msglen = cfg.q2_msglen;
-  s.chantype = cfg.q2_chantype;
-  s.batch = cfg.q2_batch;
-  s.packetdup = cfg.q2_packetdup;
-  s.maxpackets = cfg.q2_maxpackets;
-  s.instantpacket = cfg.q2_instantpacket;
+  s.allow = q2_remote(r).join.downloads;    // allow_download and its kinds
+  s.http = cfg.web;                         // cl_http_*: the files over HTTP first
+  s.nodelta = q2_remote(r).join.nodelta;    // cl_nodelta
+  s.protocol = q2_remote(r).join.protocol;  // cl_protocol and the later protocols' settings
+  s.msglen = q2_remote(r).join.msglen;
+  s.chantype = q2_remote(r).join.chantype;
+  s.batch = q2_remote(r).join.batch;
+  s.packetdup = q2_remote(r).join.packetdup;
+  s.maxpackets = q2_remote(r).join.maxpackets;
+  s.instantpacket = q2_remote(r).join.instantpacket;
   s.ask_moves = true;    // the other players' moves, to run them forward (q2_predict.hpp)
   s.ask_back = true;     // the items coming back, drawn ahead of time (r_respawns)
   s.ask_hits = true;     // the damage dealt, the hit marker's (cl_hit_markers)
@@ -98,7 +99,7 @@ Q2ClientConfig q2_config(Remote& r, const ClientConfig& cfg) {
     // The easy jump (shooter/speedjump_assist.hpp) off the newest prediction, by Quake II's air
     // law at the air acceleration the server states: at the share our server told (svc 126),
     // else kStockShare on a stock server, which tells none.
-    if (r.q2 != nullptr && r.q2->cfg.speedjump && r.predicted) {
+    if (q2_remote(r).end != nullptr && q2_remote(r).end->cfg.speedjump && r.predicted) {
       const float told = r.demo.speedjump_share;
       const float share = told >= 0 ? told : kStockShare;
       // The aid reads the way in the world: the hands' angles plus the server's turn of him.
@@ -150,7 +151,7 @@ int lerp_list(std::vector<client::DemoEntity>& drawn, const std::vector<client::
 // its copy is a round trip late (`ping` the round trip itself).
 void q2_own_missiles(Remote& r, client::DemoState& st, double now_s, const sh::Vec3f& turn,
                      const sh::Vec3f& eye_up) {
-  const Q2ClientEnd& c = *r.q2;
+  const Q2ClientEnd& c = *q2_remote(r).end;
   if (r.missiles_level != st.levels) {
     client::own_missiles_clear(r.missiles);
     r.missiles_level = st.levels;
@@ -158,7 +159,7 @@ void q2_own_missiles(Remote& r, client::DemoState& st, double now_s, const sh::V
   const int me = st.player;
   const bool placed = me >= 0 && static_cast<size_t>(me) < st.players.size();
   const auto ping = static_cast<int>(std::lround(c.latency * 1000));
-  for (const Q2Weapon::Fired& f : r.q2_weapon.fired) {
+  for (const Q2Weapon::Fired& f : q2_remote(r).weapon.fired) {
     if (!placed) break;
     client::OwnShot shot;
     switch (static_cast<server::SqWeapon>(f.weapon)) {
@@ -197,7 +198,7 @@ void q2_own_missiles(Remote& r, client::DemoState& st, double now_s, const sh::V
   const int gravity = r.demo.last_frame >= 0
                           ? r.demo.views[static_cast<size_t>(r.demo.last_frame & 15)].gravity
                           : 800;
-  client::own_missiles_step_brushes(r.missiles, r.q2_ahead.tracer.get(),
+  client::own_missiles_step_brushes(r.missiles, q2_remote(r).ahead.tracer.get(),
                                     static_cast<float>(gravity), now_s);
   // The copies hidden last step shown as the newest frame has them before they are matched again.
   const auto restore = [&](int n) {
@@ -236,7 +237,7 @@ bool q2_user_info_moved(Q2ClientConfig& q,
 }
 
 void q2_remote_start(Remote& r, const ClientConfig& cfg) {
-  r.q2 = std::make_unique<Q2ClientEnd>();
+  q2_remote(r).end = std::make_unique<Q2ClientEnd>();
   r.demo = client::Demo{};      // the last join's level and its end left behind
   if (!r.stuff_file.empty()) {  // the whitelist read again at each join
     std::ifstream in(r.stuff_file, std::ios::binary);
@@ -244,7 +245,7 @@ void q2_remote_start(Remote& r, const ClientConfig& cfg) {
     text << in.rdbuf();
     r.stuff.patterns = ge::classic::read_stuff_whitelist(text.str());
   }
-  q2_client_start(*r.q2, *r.transport, r.server, q2_config(r, cfg), 0);
+  q2_client_start(*q2_remote(r).end, *r.transport, r.server, q2_config(r, cfg), 0);
   remote_record_restart(r);  // the level kept for `record` (qw_match_record.hpp)
   r.active = true;
   r.now_us = 0;
@@ -261,9 +262,9 @@ void q2_remote_start(Remote& r, const ClientConfig& cfg) {
   r.players_old.clear();
   r.players_new.clear();
   r.frame_old_s = r.frame_new_s = -1;
-  r.q2_frames = 0;
-  q2_predict_map(r.q2_ahead, nullptr);  // the level's, when the window loads it
-  r.q2_weapon = Q2Weapon{};
+  q2_remote(r).frames = 0;
+  q2_predict_map(q2_remote(r).ahead, nullptr);  // the level's, when the window loads it
+  q2_remote(r).weapon = Q2Weapon{};
 }
 
 int q2_move_ms(int rate) {
@@ -272,7 +273,7 @@ int q2_move_ms(int rate) {
 }
 
 RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& said) {
-  Q2ClientEnd& c = *r.q2;
+  Q2ClientEnd& c = *q2_remote(r).end;
   client::Demo& d = r.demo;
   // A weapon key as Quake II's own command: a stock game takes `use`, never an impulse.
   const int key = r.hands.impulse;
@@ -287,9 +288,9 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   }
   r.owed_s += wall_s;
   int ticks = 0;
-  const int tick_us = q2_move_ms(r.q2_maxfps) * 1000;  // its own cl_maxfps, live
-  c.cfg.shownet = r.q2_shownet;                        // cl_shownet, live
-  r.trace.sent = r.q2_showpackets;                     // cl_showpackets, live
+  const int tick_us = q2_move_ms(q2_remote(r).maxfps) * 1000;  // its own cl_maxfps, live
+  c.cfg.shownet = q2_remote(r).shownet;                        // cl_shownet, live
+  r.trace.sent = q2_remote(r).showpackets;                     // cl_showpackets, live
   while (r.owed_s >= tick_us * 1e-6) {
     r.owed_s -= tick_us * 1e-6;
     if (ticks++ >= kMostTicks) continue;  // a stall: the time is dropped, not paid down
@@ -329,10 +330,10 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   // sv_cheats says (let go by remote_disconnect).
   if (r.ignore.con != nullptr)
     r.ignore.con->cvars().hold_cheats(c.stage == ClientStage::active && d.max_clients > 1);
-  const bool fresh = c.frames != r.q2_frames;
+  const bool fresh = c.frames != q2_remote(r).frames;
   client::DemoState& st = d.state;
   if (fresh) {  // a frame came: the last two kept, as read, for drawing between them
-    r.q2_frames = c.frames;
+    q2_remote(r).frames = c.frames;
     r.ents_old.swap(r.ents_new);
     r.ents_new = st.entities;
     r.players_old.swap(r.players_new);
@@ -355,7 +356,7 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   st.angles.y = st.angles.y + r.jump_aid.shown;  // and the easy jump's swing as shown
   // The player's own moves run ahead of the newest frame, over the movers where it put them
   // (q2_predict.hpp); the eye stands over the prediction as the server's over its place.
-  Q2Predict& ahead = r.q2_ahead;
+  Q2Predict& ahead = q2_remote(r).ahead;
   if (fresh && d.last_frame >= 0) {
     const client::Q2View& v = d.views[static_cast<size_t>(d.last_frame & 15)];
     ahead.eye_up = st.eye - sh::Vec3f{static_cast<float>(v.origin[0]) * 0.125f,
@@ -408,7 +409,7 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   r.predicted = predicted;
   // The held weapon run ahead of the newest frame (q2_weapon.hpp): its frame, shots and ammo.
   if (st.player >= 0 && static_cast<size_t>(st.player) < st.players.size())
-    q2_weapon_predict(r.q2_weapon, r.weapon, r.predict, c, d,
+    q2_weapon_predict(q2_remote(r).weapon, r.weapon, r.predict, c, d,
                       st.players[static_cast<size_t>(st.player)].origin);
   q2_own_missiles(r, st, now_s, turn, ahead.eye_up);
   // The other players run forward from the moves our server sent (none from a stock server).
@@ -429,7 +430,8 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
 void add_q2_download_command(ge::console::Console& con, Remote& r) {
   con.add_command("download", "download <file>: Asks the server you are on for a file.",
                   [&r](ge::console::Console& c, const ge::console::Args& a) {
-                    if (!r.active || r.watch || !r.q2 || r.q2->stage != ClientStage::active) {
+                    if (!r.active || r.watch || !q2_remote(r).end ||
+                        q2_remote(r).end->stage != ClientStage::active) {
                       c.print("Must be connected to a server.");
                       return;
                     }
@@ -442,33 +444,41 @@ void add_q2_download_command(ge::console::Console& con, Remote& r) {
                       c.print("Usage: download <filename>");
                       return;
                     }
-                    const std::string why = q2_download(*r.q2, a[1]);
+                    const std::string why = q2_download(*q2_remote(r).end, a[1]);
                     if (!why.empty()) c.print("Couldn't download " + a[1] + ": " + why);
                   });
   con.set_command_related("download", "serverskins");
 }
 
-void add_q2_skins_command(ge::console::Console& con, Remote& r) {
-  // Every game's (QuakeWorld's and Quake II's word alike): the level read again, so every figure
-  // and skin fetched since is drawn; each player's look listed as it is now.
-  con.add_command("skins", "skins: Reads every player's model and skin again.",
-                  [&r](ge::console::Console& c, const ge::console::Args&) {
-                    const client::DemoState& st = r.demo.state;
-                    if (!r.active || r.watch || st.map.empty()) {
-                      c.print("Must be in a level to load skins.");
-                      return;
-                    }
-                    r.kept = true;  // the level read again: every figure and skin drawn anew
-                    for (size_t i = 0; i < st.names.size(); i++) {
-                      const std::string& look = r.q2 ? st.looks[i] : st.skins[i];
-                      if (st.names[i].empty() && look.empty()) continue;
-                      if (r.q2 && look.empty()) continue;
-                      c.print("client " + std::to_string(i) + ": " + st.names[i] + "\\" +
-                              (look.empty() ? std::string("base") : look) + " --> " +
-                              (look.empty() ? std::string("base") : look));
-                    }
-                  });
-  con.set_command_related("skins", "serverskins");
+extern const NetModule q2_net_module;  // q2_module.cpp
+
+Q2Remote& q2_remote(Remote& r) { return *static_cast<Q2Remote*>(remote_state(r, q2_net_module)); }
+
+const Q2Remote& q2_remote(const Remote& r) { return q2_remote(const_cast<Remote&>(r)); }
+
+void q2_remote_settings(Remote& r,
+                        const std::function<std::string(const char*, const char*)>& cvar) {
+  Q2JoinSettings& j = q2_remote(r).join;
+  // Its download switches, registered while it is the game (q2_session.cpp).
+  j.downloads.all = std::atoi(cvar("allow_download", "1").c_str());
+  const auto kind = [&cvar](const char* name, const char* fallback) {
+    return cvar(name, fallback) != "0";
+  };
+  j.downloads.maps = kind("allow_download_maps", "1");
+  j.downloads.players = kind("allow_download_players", "1");
+  j.downloads.models = kind("allow_download_models", "1");
+  j.downloads.sounds = kind("allow_download_sounds", "1");
+  j.downloads.textures = kind("allow_download_textures", "1");
+  j.downloads.pics = kind("allow_download_pics", "1");
+  j.downloads.others = kind("allow_download_others", "0");
+  j.nodelta = cvar("cl_nodelta", "0") != "0";
+  j.protocol = std::atoi(cvar("cl_protocol", "0").c_str());
+  j.msglen = std::atoi(cvar("net_maxmsglen", "1390").c_str());
+  j.chantype = std::atoi(cvar("net_chantype", "1").c_str());
+  j.batch = cvar("cl_batchcmds", "1") != "0";
+  j.packetdup = std::atoi(cvar("cl_packetdup", "1").c_str());
+  j.maxpackets = std::atoi(cvar("cl_c2spps", "30").c_str());  // its cl_maxpackets
+  j.instantpacket = cvar("cl_instantpacket", "1") != "0";
 }
 
 }  // namespace shooters_edge::net

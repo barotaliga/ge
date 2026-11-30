@@ -35,6 +35,7 @@
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/net/qw_remote_rulesets.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "ui/console.hpp"
 #include "ui/raster.hpp"
 
@@ -232,7 +233,7 @@ void rulesets_shot(gl::Lab& lab, gl::Picture shot) {
   console.add_command("impulse", "impulse <n>", [](con::Console&, const con::Args&) {});
   sn::Remote remote;
   bool q2 = false;
-  remote.q2_game = [&q2] { return q2; };
+  remote.game = [&q2] { return q2 ? sn::net_module("q2") : nullptr; };
   sn::add_remote_commands(console, remote);
   console.add_command("+rjump", "", [](con::Console&, const con::Args&) {});
   con::Console shown;

@@ -20,6 +20,8 @@
 #include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/net/game_commands.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/q2/server/q2_save.hpp"
 #include "shooters_edge/q2/server/q2_screens.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -142,10 +144,11 @@ TEST(q2_words_open_its_screens_from_the_console) {
 TEST(q2_words_go_to_the_quake_ii_server_joined) {
   Window w(false);
   w.r.active = true;
-  w.r.q2 = std::make_unique<sn::Q2ClientEnd>();
+  sn::q2_remote(w.r).end = std::make_unique<sn::Q2ClientEnd>();
+  w.r.joined = sn::net_module("q2");
   w.con.run_now("inven");
   w.con.run_now("weapnext");
-  const auto& ch = w.r.q2->ch;
+  const auto& ch = sn::q2_remote(w.r).end->ch;
   std::string sent;
   for (int i = 0; i < ch.pending_count; i++)
     sent.append(reinterpret_cast<const char*>(ch.pending[i].data), ch.pending[i].size);
