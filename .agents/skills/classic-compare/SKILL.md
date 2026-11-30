@@ -1,6 +1,6 @@
 ---
 name: classic-compare
-description: "Use to check how one of our classic games behaves against the ORIGINAL game it plays (Quake, Quake II), black-box: the same scenario staged in the original (its own agent tools: a map at a skill, the player stood somewhere, entities dumped as JSON at set game times, a picture) and in ours (the `se-original` lab), then compared by script: pictures side by side, every monster's place, move, health and footing at each time. Owns the original games' checkouts beside this one (scripts/setup.sh), running them (scripts/original.sh), the scenarios, the comparison (scripts/compare.sh, the `se-original` lab) and the rule that we learn the originals only by watching them run. Load it before claiming that something we do is 'as in the original', and whenever a bug report says ours differs."
+description: "Use to check how one of our classic games behaves against the ORIGINAL game it plays (Quake, Quake II), black-box: the same scenario staged in the original (its own agent tools: a map at a skill, the player stood somewhere, entities dumped as JSON at set game times, a picture) and in ours (the `se-original` lab), then compared by script: pictures side by side, every monster's place, move, health and footing at each time. Owns the original games' checkouts beside this one (scripts/setup.sh), running them (scripts/original.sh), the scenarios, the comparison (scripts/compare.sh, the `se-original` lab) and the rule that a claim of matching the original rests on a run of both (their GPL source is read to explain a difference). Load it before claiming that something we do is 'as in the original', and whenever a bug report says ours differs."
 ---
 
 # Comparing our classics with the originals
@@ -11,13 +11,18 @@ original's source. The originals are vanilla Quake and Quake II kept buildable o
 with agent tools added (`niclaslindstedt/quake`, `niclaslindstedt/quake2`); each one's `AGENTS.md`
 documents its tools.
 
-## The rule: watch, never read
+## The rule: the run is the proof
 
-- **Learn the originals only from their outputs**: the pictures they draw, the JSON and log lines
-  their tools print, the numbers measured from runs. That is observation of a running game, the
-  same as a person playing it, and it keeps our implementation clean (`clean-room` skill).
-- **Never open, grep or quote the originals' source** while you work on our code. A question
-  only the source can answer goes to a reader subagent (`clean-room` skill), not to you.
+- **Judge ours by the originals' outputs**: the pictures they draw, the JSON and log lines their
+  tools print, the numbers measured from runs. A comparison says "as in the original" only from
+  what both games did in the same scenario.
+- **Read their source to explain a difference.** The originals are GPL v2 or any later version,
+  and the classic games' code lives in the tree's GPL-2.0-or-later directories, so open and grep
+  their source directly to learn
+  why they behave as they do (AGENTS.md § TWO LICENCES). Write our fix in our own structure
+  and terms; code copied closely keeps its notice (`docs/shooters-edge.md` § Licensing and the
+  clean room). Source under a licence that is not GPL-compatible still goes through the
+  `clean-room` skill.
 - **Their tools may grow.** When the comparison needs an observation the originals' tools cannot
   give yet (a field in the dump, a new command, a fixed step), a TOOL-SMITH subagent changes the
   original's checkout: tool code only, the game left vanilla, the change listed in that repo's

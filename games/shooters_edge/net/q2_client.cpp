@@ -16,6 +16,7 @@
 
 #include "classic/rulesets.hpp"
 #include "net/voice_trial.hpp"
+#include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/q2_fetch.hpp"
 #include "shooters_edge/net/qw_ext.hpp"
@@ -155,6 +156,19 @@ void read_oob(Q2ClientEnd& c, const uint8_t* data, size_t size) {
   const std::vector<std::string> w = q2_words(text);
   if (w.empty()) return;
   if (w[0] == "challenge" && w.size() >= 2 && c.stage == ClientStage::challenge) {
+    const bool offered = std::find(w.begin() + 2, w.end(), "native") != w.end();
+    if (c.cfg.native && c.cfg.via.empty() && !c.tunnel && offered) {
+      // Our server: the handshake again through its node, which carries everything from now on.
+      c.tunnel = std::make_unique<gn::Tunnel>();
+      if (gn::tunnel_connect(*c.tunnel, *c.outer, c.server,
+                             native_config(static_cast<uint64_t>(c.cfg.seed) * 2654435761u + 11u),
+                             static_cast<int64_t>(c.now * 1e6))) {
+        c.transport = &c.tunnel->inner;
+        c.last_ask = -1;
+        return;
+      }
+      c.tunnel.reset();
+    }
     c.challenge = static_cast<int32_t>(std::strtol(w[1].c_str(), nullptr, 10));
     c.protocol = choose_protocol(c.cfg.protocol, w);
     c.stage = ClientStage::connect;
@@ -620,6 +634,7 @@ void q2_client_start(Q2ClientEnd& c, gn::Transport& t, const gn::Address& server
   c = Q2ClientEnd{};
   c.cfg = cfg;
   c.transport = &t;
+  c.outer = &t;
   c.server = server;
   c.now = now;
   cl::q2_stream_begin(q2_demo(c));
@@ -694,7 +709,19 @@ void q2_client_userinfo(Q2ClientEnd& c) {
   channel_reliable(c.ch, b.data(), b.size());
 }
 
+namespace {
+void tick_body(Q2ClientEnd& c, int64_t now_us);
+}  // namespace
+
 void q2_client_tick(Q2ClientEnd& c, int64_t now_us) {
+  gn::Tunnel* const tunnel = c.tunnel.get();  // a redirect may end it within the tick
+  if (tunnel != nullptr) gn::tunnel_update(*tunnel, now_us);
+  tick_body(c, now_us);
+  if (c.tunnel != nullptr && c.tunnel.get() == tunnel) gn::tunnel_flush(*c.tunnel, now_us);
+}
+
+namespace {
+void tick_body(Q2ClientEnd& c, int64_t now_us) {
   c.now = static_cast<double>(now_us) / 1e6;
   c.tick++;
   gn::transport_pump(*c.transport, now_us);
@@ -734,7 +761,8 @@ void q2_client_tick(Q2ClientEnd& c, int64_t now_us) {
       const Q2ClientConfig cfg = c.cfg;
       // The settings the server stuffed go along: a forced reconnect's are what it asks back.
       std::map<std::string, std::string> kept = std::move(c.stuffed_set);
-      q2_client_start(c, *c.transport, to, cfg, c.now);
+      gn::Transport& outer = *c.outer;  // the tunnel, if any, ends with the old server
+      q2_client_start(c, outer, to, cfg, c.now);
       c.stuffed_set = std::move(kept);
       c.redirects = sent;
       return;
@@ -767,7 +795,8 @@ void q2_client_tick(Q2ClientEnd& c, int64_t now_us) {
     case ClientStage::challenge:
       if (c.last_ask < 0 || c.now - c.last_ask >= kRetry) {
         c.last_ask = c.now;
-        send_oob(c, "getchallenge\n");
+        send_oob(c, c.cfg.native && c.cfg.via.empty() && !c.tunnel ? "getchallenge native\n"
+                                                                   : "getchallenge\n");
       }
       break;
     case ClientStage::connect:
@@ -785,6 +814,7 @@ void q2_client_tick(Q2ClientEnd& c, int64_t now_us) {
   }
   c.last_tick = c.now;
 }
+}  // namespace
 
 std::string q2_download(Q2ClientEnd& c, const std::string& file) {
   if (file.size() > 63) return "File name too long";

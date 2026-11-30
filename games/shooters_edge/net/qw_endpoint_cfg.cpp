@@ -19,6 +19,7 @@
 #include "server/skew.hpp"
 #include "server/status.hpp"
 #include "server/web_files.hpp"
+#include "shooters_edge/net/native.hpp"
 
 namespace shooters_edge::net {
 
@@ -44,10 +45,7 @@ constexpr gs::GameRule kEndpointRules[] = {
      "0: off (the default); 1: on"},
     {"sv_voipecho", "Whether a speaker hears his own voice back, to test it.", nullptr,
      "0: off (the default); 1: on"},
-    {"sv_protocol",
-     "Which protocols the server speaks: the classic one, Shooter's Edge's own, or both.", "hybrid",
-     "classic: everyone the classic way; hybrid: Shooter's Edge's players through its own "
-     "protocol, the others the classic way (the default); native: Shooter's Edge's players alone"},
+    {"sv_protocol", kProtocolHelp, "hybrid", kProtocolValues},
     {"sv_earshot", "How near a player must stand to read nearby chat and hear a nearby voice.",
      nullptr, "0: no nearby chat or voice; 1..65536: that many map units (1000 the default)"},
     {"sv_rconcrypt", "Whether the remote console takes only a hashed password.", nullptr,
@@ -320,16 +318,11 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
   int all = cfg.allow_download ? 1 : 0, skins = cfg.allow_skins ? 1 : 0;
   int models = cfg.allow_models ? 1 : 0, sounds = cfg.allow_sounds ? 1 : 0;
   int maps = cfg.allow_maps ? 1 : 0, other = cfg.allow_other ? 1 : 0;
-  cfg.native = true;  // sv_protocol's default, hybrid, on a server (a lab's leaves it off)
-  if (const auto p = c.rules.find("sv_protocol"); p != c.rules.end() && !p->second.empty()) {
-    if (p->second != "classic" && p->second != "hybrid" && p->second != "native") {
-      error = "sv_protocol is \"" + p->second + "\", which is no protocol mode";
-      error += ": set classic, hybrid or native";
-      return false;
-    }
-    cfg.native = p->second != "classic";
-    cfg.native_only = p->second == "native";
-  }
+  // sv_protocol (net/native.hpp): hybrid unless set, on a server (a lab's leaves it off).
+  const auto mode = c.rules.find("sv_protocol");
+  if (!protocol_mode(mode != c.rules.end() ? mode->second : std::string(), cfg.native,
+                     cfg.native_only, error))
+    return false;
   if (!endpoint_int(c, "sv_maxrate", 0, 1000000, cfg.maxrate, error) ||
       !endpoint_int(c, "sv_minrate", 0, 100000, cfg.minrate, error) ||
       !endpoint_int(c, "sv_lanrate", 0, 1, lan_rate, error) ||

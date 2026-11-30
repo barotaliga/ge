@@ -31,6 +31,10 @@ Every archive has a signed build-provenance attestation.
 
 ## Consuming a release
 
+The engine is MPL-2.0 (README § License): a game that links it keeps its own licence, closed or
+commercial, and shares only changes it makes to the engine's own files. A game that links one of
+the GPL plugins (the classic shooter kit) is GPL-2.0-or-later as a whole.
+
 **A new game repo** is one command, with the `ge` of the release it should pin
 (from a package's `bin/`, or `make ge ARGS="new <dir>"` in this tree):
 

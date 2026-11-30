@@ -1,3 +1,6 @@
+// Copyright (C) 1996-1997 Id Software, Inc. (GPL-2.0-or-later)
+// Changed for gameengine2: rewritten in C++ in this engine's structure, names and number rules.
+//
 // The triangles bucketed in their grid, and the swept separating-axis test against each one.
 //
 // ge:summary Mesh world's grid build and the swept box-against-triangle test

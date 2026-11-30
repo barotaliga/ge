@@ -9,7 +9,7 @@ A classic game is ported against a **ledger**: one line for every thing the refe
 player, an admin or a mod can see (each command, setting with its default, entity, item, monster,
 message word for word, menu row, protocol message, flag, layout word), each marked against our
 tree `done`, `missing` (ranked) or `not-taken` (there is no `partial`: see the brief). The ledger is written ONCE, before the work, by
-clean-room readers, and committed. Every port then works FROM it: the rows of the area you build
+readers enumerating the reference's source, and committed. Every port then works FROM it: the rows of the area you build
 are your spec and your test list, and your PR turns them `done`.
 
 **Why.** Quake II was ported system by system and then audited three times. Each audit found
@@ -18,8 +18,10 @@ is asked, nothing more. A complete list from the reference ends that: the missin
 go down, and nobody has to ask "what else is there?" again (`docs/porting-games.md` § Port from a
 ledger).
 
-Load `clean-room` beside this skill whenever a reader is needed, and the skill of the subsystem
-you build. Read the lessons first: `make lessons ARGS=port-from-ledger`.
+A GPL reference (every classic game so far) is read directly when the port lands in a GPL
+directory (the shooter plugins, `games/shooters_edge`), by you or by readers working through its
+tables (AGENTS.md § TWO LICENCES); load `clean-room` only for a reference whose
+licence is not GPL-compatible (Quake 4's SDK). Load the skill of the subsystem you build. Read the lessons first: `make lessons ARGS=port-from-ledger`.
 
 ## 1. Find your rows
 
@@ -74,11 +76,12 @@ module (a QuakeWorld server's print filter, a Quake client's demo pause).
    game's feature was lifted, which fixes or improvements reached the other games, and the
    before-and-after that shows their feel unchanged.
 
-## 3. Build each row from facts, never from the source
+## 3. Build each row from the facts and the source
 
 - A row says what the thing does in our words and quotes what a player reads. When that is not
-  enough to build it, ask a reader a written question about those rows (`clean-room` § questions);
-  its answers go into the row's note or a `porting/` facts page the row links.
+  enough to build it, read the reference's code for it (GPL; a non-GPL reference's question goes
+  to a reader, `clean-room` § questions); write what you learned into the row's note or a
+  `porting/` facts page the row links, and build it in our own structure.
 - Place each piece by `docs/porting-games.md` (engine, shooter kit, classic plugin, game) and name
   each setting by § One name, one meaning; a shared piece another game has is used, not copied.
 - Before building a row that more than one game would have (a setting, a console command, a HUD
@@ -124,7 +127,7 @@ Before the first line of a new game's port (or a system the ledger lacks), write
 4. **Mark against `origin/main`** (the readers read our tree with `git show origin/main:<path>`),
    so work still in a branch reads `missing, in progress` until it lands. Fold the facts pages
    already in `porting/` into rows instead of reading the source again.
-5. **Check what they wrote**: the screen for code (`clean-room`), no paths under a home directory,
+5. **Check what they wrote**: no code pasted into the ledger, no paths under a home directory,
    rows whose status was taken by a name match marked `verify`.
 6. Every table has a `status` column (and a `rank` column where missing rows are ranked), so
    `make ledger` counts it; name the file `<game>-ledger-<half>.md` (or pass it to `make ledger`).

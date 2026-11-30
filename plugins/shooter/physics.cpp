@@ -1,3 +1,6 @@
+// Copyright (C) 1996-1997 Id Software, Inc. (GPL-2.0-or-later)
+// Changed for gameengine2: rewritten in C++ in this engine's structure, names and number rules.
+//
 // The physics frame's rules in their order (physics.hpp states them).
 //
 // ge:summary The physics frame: thinking, the toss, the step's fly-move, noclip and water
