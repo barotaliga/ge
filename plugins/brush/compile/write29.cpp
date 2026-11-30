@@ -16,11 +16,10 @@
 // ge:test tests/brush_compile_test.cpp
 #include <array>
 #include <cmath>
-#include <cstring>
-#include <map>
 #include <tuple>
 
 #include "brush/bytes.hpp"
+#include "brush/compile/edges.hpp"
 #include "brush/compile/parts.hpp"
 
 namespace ge::brush::mapc {
@@ -127,21 +126,7 @@ bool write_v29_map(const Layout& L, std::vector<uint8_t>* file, std::string* err
   }
 
   // Corners and edges, shared.
-  std::map<std::array<uint32_t, 3>, uint32_t> corner_of;
-  std::map<std::pair<uint32_t, uint32_t>, uint32_t> edge_of;
-  uint32_t corner_count = 0, edge_count = 1, surfedge_count = 0;
-  edges.u16(0);
-  edges.u16(0);
-  const auto corner = [&](const V3& p) {
-    const float f[3] = {float(p[0]), float(p[1]), float(p[2])};
-    std::array<uint32_t, 3> key{};
-    for (size_t k = 0; k < 3; ++k) std::memcpy(&key[k], &f[k], 4);
-    auto it = corner_of.find(key);
-    if (it != corner_of.end()) return it->second;
-    for (float x : f) vertexes.f32(x);
-    corner_of.emplace(key, corner_count);
-    return corner_count++;
-  };
+  EdgeBook book(vertexes, edges, surfedges);
 
   // Numbering: nodes pre-order model by model, leaves in the same walk.
   size_t node_total = 0, leaf_total = 1, face_total = 0, mark_total = 0;
@@ -222,29 +207,11 @@ bool write_v29_map(const Layout& L, std::vector<uint8_t>* file, std::string* err
     for (size_t i = 0; i < t.faces.size(); ++i) by_new[size_t(face_index[i]) - first_face] = int(i);
     for (int fi : by_new) {
       const Face& f = t.faces[size_t(fi)];
-      const uint32_t first_edge = surfedge_count;
-      const size_t nv = f.w.size();
-      // Clockwise seen from where it faces: the counter-clockwise winding backwards.
-      std::vector<uint32_t> cs;
-      for (size_t k = nv; k-- > 0;) cs.push_back(corner(f.w[k]));
-      for (size_t k = 0; k < nv; ++k) {
-        const uint32_t a = cs[k], b = cs[(k + 1) % nv];
-        auto it = edge_of.find({b, a});
-        if (it != edge_of.end()) {
-          surfedges.i32(-int32_t(it->second));
-          edge_of.erase(it);  // an edge serves two faces at most
-        } else {
-          edges.u16(uint16_t(a));
-          edges.u16(uint16_t(b));
-          edge_of[{a, b}] = edge_count;
-          surfedges.i32(int32_t(edge_count++));
-        }
-        ++surfedge_count;
-      }
+      const uint32_t first_edge = book.face(f.w);
       faces.i16(f.plane);
       faces.i16(f.back ? 1 : 0);
       faces.i32(int32_t(first_edge));
-      faces.i16(int32_t(nv));
+      faces.i16(int32_t(f.w.size()));
       faces.i16(f.texinfo);
       for (uint8_t s : f.styles) faces.u8(s);
       if (f.luxels.empty()) {
@@ -335,7 +302,7 @@ bool write_v29_map(const Layout& L, std::vector<uint8_t>* file, std::string* err
     return true;
   };
   if (over("nodes", node_total, 32767) || over("leaves", leaf_total, 32767) ||
-      over("faces", face_total, 65535) || over("corners", corner_count, 65535) ||
+      over("faces", face_total, 65535) || over("corners", book.corners(), 65535) ||
       over("clip nodes", clip_total, 32767) || over("marked faces", mark_total, 65535) ||
       over("planes", L.planes->size(), 32767)) {
     return false;
