@@ -79,7 +79,7 @@ Header: the version (i32, 29), then 15 lumps, each an offset and a length (two i
 ## BSP2
 
 The larger-limits variant: the magic `BSP2` in place of the version, the same fifteen lumps, with
-these records widened (spec; written and read by `plugins/brush`, measured on a free BSP2 map:
+these records widened (spec; written and read by `genres/brush`, measured on a free BSP2 map:
 verify):
 
 | Lump | Size | Fields |

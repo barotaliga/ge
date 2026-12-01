@@ -1,4 +1,4 @@
-// Tests: Quake II's footsteps by surface (plugins/classic/q2_footsteps.hpp) and its loops merged
+// Tests: Quake II's footsteps by surface (genres/classic/q2_footsteps.hpp) and its loops merged
 // (q2_loop_merge.hpp). The step sets of a level read from its textures' `.mat` files (default,
 // ladder, a material's own, a bad name refused, case ignored, a set numbered to its first gap and
 // at most 15); the surface under a box found by the sweep, shallow water's over the floor under

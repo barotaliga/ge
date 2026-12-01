@@ -1,7 +1,7 @@
 ---
 title: Check a restated network against the original's outputs; a GPU buffer too small reads as a wrong picture
 date: 2026-10-30
-scope: plugins/classicenhance/upscaler.cpp
+scope: genres/classicenhance/upscaler.cpp
 concepts: [upscaler, network, transformer, reference, tolerance, gpu, buffer, clamp, seeded]
 ---
 

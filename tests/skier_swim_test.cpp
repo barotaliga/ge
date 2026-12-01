@@ -1,4 +1,4 @@
-// plugins/skier/swim.hpp: the dressed skier goes through the ice of 1 degree water and does
+// genres/skier/swim.hpp: the dressed skier goes through the ice of 1 degree water and does
 // nothing: once the plunge has settled his jacket's air holds his eyes out for the first minute,
 // his clothes soak several kilograms within two, his eyes go under within four, and he is metres
 // down by eight; swimming up flat out keeps his eyes out at least a minute longer.

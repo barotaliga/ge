@@ -42,7 +42,7 @@ namespace shooters_edge::profiles {
 
 // How a weapon fires: the program's own code for each, the row's numbers in it; or one of Quake
 // II's weapons whole (`q2_*`: classic remix's `cr_items q2`), which the program fires by Quake II's
-// own hand and shots (plugins/classic/q2_arms.hpp), the row giving only the ammunition it takes
+// own hand and shots (genres/classic/q2_arms.hpp), the row giving only the ammunition it takes
 // and its models and sounds.
 enum class Fire : uint8_t {
   melee,
@@ -102,7 +102,7 @@ struct ArmourRow {
   int32_t skin = 0;
   std::string_view model;
   std::string_view sound;
-  // Quake II's take rule (plugins/classic/q2_body.hpp): the most it holds, a picked-up one adding
+  // Quake II's take rule (genres/classic/q2_body.hpp): the most it holds, a picked-up one adding
   // onto the worn one up to it; 0: Quake's, the better armour replacing the worn one outright.
   int32_t most = 0;
   int32_t lift = 0;  // as a weapon row's: how far above the floor its model's origin stands

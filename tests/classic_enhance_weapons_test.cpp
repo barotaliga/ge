@@ -1,4 +1,4 @@
-// The classic pack's held weapons as view models (plugins/classic/enhance/weapons.hpp), on the
+// The classic pack's held weapons as view models (genres/classic/enhance/weapons.hpp), on the
 // fixtures alone: the morph fixture model turned into the held frame keeps its fronts outward,
 // its frames, its texture coordinates and its fullbright texels as the glow; the light under a
 // point of the fixture map is its floor's lightmap, brighter under a lamp than in a corner, and

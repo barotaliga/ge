@@ -69,7 +69,7 @@ engine gives every run three forms, each with one owner, and `docs/debugging.md`
 - A figure is judged on a POSE TRACK: its joints every frame in its OWN frame (x right, y up, z
   forward, the ground at `floor`), never the world's, so the track is the animation and not the
   figure travelling. The figure hands out its joints and its frame (the skier's:
-  `figure_frame`, `figure_joints`, `figure_joint_positions` in `plugins/skier/app/figure.hpp`).
+  `figure_frame`, `figure_joints`, `figure_joint_positions` in `genres/skier/app/figure.hpp`).
 - Record EVERY step, not every tenth: a pop is one frame.
 - The faults are `pop`, `snap`, `angle-snap`, `stretch` and `clip` (`docs/debugging.md` has the
   table). Tune the limits in `AnimLimits`, the rule in `anim.cpp`, and rerun `make lab LAB=anim`:

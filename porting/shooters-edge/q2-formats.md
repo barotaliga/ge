@@ -61,7 +61,7 @@ the light's brightness for the compiler and unused at run time.
 ## The collision lumps (read)
 
 The move and the shots collide with **brushes**, not the first game's clip hulls (`formats.md`
-lumps 8, 10, 14, 15 of BSP 38; `plugins/brush` reads the surfaces today, and M18t4 adds the
+lumps 8, 10, 14, 15 of BSP 38; `genres/brush` reads the surfaces today, and M18t4 adds the
 brushes to its view):
 
 - A **brush** is a convex solid: a run of brush sides (first side, count) and a contents. A
@@ -99,7 +99,7 @@ header is 100 bytes, then four mip levels of 8-bit palette indices:
 | next | 32 | the next frame of an animation, a texture name, or empty |
 | flags, contents, value | 3 i32 | the surface flags, contents and value the compiler copies into the texinfo |
 
-At run time the texinfo's own flags and `nexttexinfo` chain are what count (`plugins/brush`
+At run time the texinfo's own flags and `nexttexinfo` chain are what count (`genres/brush`
 reads both); the WAL's copies are the compiler's input. A map's texture sizes are only in the WAL
 files, so a reader that lays out lightmaps or texture coordinates opens them.
 
@@ -143,7 +143,7 @@ launcher is 252 × 194, 197 vertices, 284 coordinates, 356 triangles, 55 frames,
   triangles for one old renderer and are ignored.
 - **Animation**: a model has no clips: the game sets the frame number each 100 ms server frame,
   and the client blends from the last frame to the new one over the 100 ms (the back lerp).
-  `plugins/morph` reads MDL into the shared form; MD2 is a second reader into the same form
+  `genres/morph` reads MDL into the shared form; MD2 is a second reader into the same form
   (every frame a morph target), its seams split by the coordinate index.
 - **Linked models**: an entity may carry up to four models (its own and three more that share
   its origin and frame: a player's weapon, the gun's flash) by index (`q2-rules.md`).

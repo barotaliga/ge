@@ -1,4 +1,4 @@
-// Tests: teleports a client foresees (plugins/shooter/teleport_ahead.hpp). The box test grows the
+// Tests: teleports a client foresees (genres/shooter/teleport_ahead.hpp). The box test grows the
 // player's box as the server does; a replay that walks into a teleporter comes out at its far end
 // with its speed, the hit naming the command; a guess turns the view once, keeping the turning
 // made since; the server's state settles it (kept when he is there, undone two commands past it

@@ -48,7 +48,7 @@ toolkit::ToolRun run_tool(const BuildOptions& o, std::string_view name,
     r.findings.push_back({Severity::error,
                           "this build made no `" + std::string(target) + "` executable",
                           rel_path(o.repo, exe),
-                          "the " + std::string(target) + " plugin builds it (plugins/" +
+                          "the " + std::string(target) + " plugin builds it (genres/" +
                               std::string(target) + "/tool/main.cpp)"});
     return r;
   }

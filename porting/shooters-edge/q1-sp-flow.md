@@ -298,7 +298,7 @@ down by keys, or holding `+mlook`, stops it; it starts again when `+mlook` is re
 `lookspring` 1, on `centerview`, or after running forward at full speed for `v_centermove`
 (0.15 s). Not in noclip, not in the air, not in a demo.
 
-Ours [read]: `plugins/shooter/controls.cpp`'s `spring_view` drifts only with `lookspring` on,
+Ours [read]: `genres/shooter/controls.cpp`'s `spring_view` drifts only with `lookspring` on,
 while moving, looking by keys (`freelook` off, `+mlook` not held) and not pitching the mouse, at a
 constant 90° a second; letting `+mlook` go with `lookspring` on and `freelook` off levels the view;
 there are no `v_centermove` or `v_centerspeed`. A mouse-look player sees no difference; a keyboard

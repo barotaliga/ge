@@ -1,5 +1,5 @@
 // A COMPILED MODULE DRIVES THE LOOP: the adapter between the shooter loop's program seam
-// (plugins/shooter/program.hpp) and the compiled-module VM (plugins/progs/qvm.hpp), the module
+// (genres/shooter/program.hpp) and the compiled-module VM (genres/progs/qvm.hpp), the module
 // form's counterpart of qc_program.hpp. The module keeps its entities and globals INSIDE its own
 // memory, at the addresses its init export hands back (the GAME DATA BLOCK: the entity records'
 // base and stride, the globals' address, the extension field table, the interface version and the

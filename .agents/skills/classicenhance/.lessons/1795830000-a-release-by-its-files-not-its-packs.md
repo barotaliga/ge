@@ -1,7 +1,7 @@
 ---
 title: Know a release by its files; a pack that looks like a repack may be another release
 date: 2026-11-02
-scope: plugins/classicenhance/known_sets.hpp
+scope: genres/classicenhance/known_sets.hpp
 concepts: [known-set, repack, single-pack, remaster, manifest, pk3, verify, remade-sounds]
 ---
 

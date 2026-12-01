@@ -16,7 +16,7 @@
 //
 // With `--game=<base>/<folder>` (a game folder of packs, `--map` one of its maps) it is that map,
 // for PRIVATE pictures only: each shot filmed from the player's eyes at 30 frames a second, a sheet
-// of moments and a GIF. Without `--game` it is the fixture halls (plugins/brush) with one soldier
+// of moments and a GIF. Without `--game` it is the fixture halls (genres/brush) with one soldier
 // of our campaign program standing in them: the numbers alone (no models in the fixture), so the
 // smoke run checks the death and the gibbing everywhere.
 //

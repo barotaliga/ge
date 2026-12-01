@@ -176,7 +176,7 @@ std::string load_save_asked(Listen& listen, const GameContent& content, const Se
                             std::string& ask);
 
 // The console's `path`: where the game's files come from, the first searched at the top
-// (plugins/classic/content/files.hpp's search_path_text over `files`, read when typed).
+// (genres/classic/content/files.hpp's search_path_text over `files`, read when typed).
 void add_path_command(ge::console::Console& con, const SearchPath& files);
 
 }  // namespace shooters_edge::client

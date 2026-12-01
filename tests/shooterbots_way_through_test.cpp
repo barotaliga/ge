@@ -1,4 +1,4 @@
-// The way's traps while doors stay shut (plugins/shooterbots/way_through.hpp `way_shut_trap`): a
+// The way's traps while doors stay shut (genres/shooterbots/way_through.hpp `way_shut_trap`): a
 // closet a drop leads into, whose only way back to the main part is a door no touch opens, is a
 // trap while that door is barred and none once it is not. On e1m4 the bot dropped into the ogres'
 // closet over the slime pit to kill them and stood there for the last eight minutes: its door

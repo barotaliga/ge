@@ -1,5 +1,5 @@
 // THE FREE RIDE'S PARAMOTOR: a free ride begun on the summit with a powered speed wing
-// (`plugins/paramotor`) ready over the skier, the player's way off the top of the mountain and
+// (`genres/paramotor`) ready over the skier, the player's way off the top of the mountain and
 // down it through the air.
 //
 // - WHERE IT BEGINS (`para_start`): the highest head of the free ride's runs, facing down it (the

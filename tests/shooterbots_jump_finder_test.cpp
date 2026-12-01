@@ -1,4 +1,4 @@
-// The jump finder (plugins/shooterbots/jump_finder.hpp): a ledge just inside a rocket jump's reach
+// The jump finder (genres/shooterbots/jump_finder.hpp): a ledge just inside a rocket jump's reach
 // is found by its calculated arc; one past any reach is not; a ramp in front of a ledge too high
 // for a plain jump lifts a running jump onto it; the reach and the arc as calculated; the finder is
 // the same twice.

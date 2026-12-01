@@ -1,4 +1,4 @@
-// The model and sprite readers (plugins/morph/read.hpp) on the fixtures of write.hpp: a model
+// The model and sprite readers (genres/morph/read.hpp) on the fixtures of write.hpp: a model
 // written and read back keeps its skins and their groups, its triangles, its seam (the back
 // triangles read the skin's right half), its frames, their names, groups and intervals, and its
 // positions to the packing's precision; a sprite keeps its frames; and every truncation and a

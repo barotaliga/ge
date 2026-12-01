@@ -1,7 +1,7 @@
 ---
 title: A list a console command fills must survive the server's first frame
 date: 2026-11-21
-scope: plugins/classic/protocol/masters.cpp, games/shooters_edge/net/qw_game.cpp, games/shooters_edge/q2/net/q2_game.cpp
+scope: genres/classic/protocol/masters.cpp, games/shooters_edge/net/qw_game.cpp, games/shooters_edge/q2/net/q2_game.cpp
 concepts: [setmaster, heartbeat, masters, first-frame, server-console]
 ---
 

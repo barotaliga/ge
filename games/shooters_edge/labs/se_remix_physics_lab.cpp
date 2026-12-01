@@ -442,7 +442,7 @@ const gl::LabSpec kSpec{
     "se-remix-physics",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "plugins/shooter/pmove.hpp and q2_move.hpp under classic remix's cr_physics "
+    "genres/shooter/pmove.hpp and q2_move.hpp under classic remix's cr_physics "
     "(games/shooters_edge/profiles/remix_arsenal.hpp)",
     "shooter",
     "Does each game's move, told the other game's physics by cr_physics, run, strafe-jump and swim "

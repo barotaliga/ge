@@ -1,4 +1,4 @@
-// plugins/brush/app/casters.hpp's choices for the moving casters: the lights that light one of
+// genres/brush/app/casters.hpp's choices for the moving casters: the lights that light one of
 // them most get the casters' cubes (strength over distance, the casters near the eye first, none
 // out of reach or without a world cube, at most kCasterLights), and the casters nearest the eye
 // become the capsules, each its box's vertical capsule; each cube's light sees its casters as

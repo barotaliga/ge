@@ -1,7 +1,7 @@
 ---
 title: A shot node's sight line must not start inside a solid
 date: 2026-12-01
-scope: plugins/shooterbots/way_bosses.cpp
+scope: genres/shooterbots/way_bosses.cpp
 concepts: [way-shot-sees, way-shot-triggers, startsolid, shot-node, secret-door, r2m5]
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: A version 29 map is traced by the brush trace once its point tree's cells are brushes
 date: 2026-11-14
-scope: plugins/brush/cells.hpp, plugins/brush/cells.cpp, games/shooters_edge/client/remix.cpp
+scope: genres/brush/cells.hpp, genres/brush/cells.cpp, games/shooters_edge/client/remix.cpp
 concepts: [cells, brushes, point-tree, bevel, brush-trace, classic-remix, solid-leaf]
 ---
 

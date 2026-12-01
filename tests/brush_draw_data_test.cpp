@@ -1,4 +1,4 @@
-// The BSP renderer's scene (plugins/brush/app/draw_data.hpp) with a texture source: a texture
+// The BSP renderer's scene (genres/brush/app/draw_data.hpp) with a texture source: a texture
 // handed at twice the map's size gets a rectangle twice as large in an atlas of six mips, and its
 // faces' texture coordinates are doubled so the picture covers them as the map's own did; one at
 // a size that is no multiple keeps the map's own; and with no source the atlas is as before.
@@ -325,6 +325,26 @@ TEST(a_38_maps_windows_are_drawn_see_through_and_unlit) {
   CHECK(s.counts[ba::kGlass] == 0);
   for (const ba::DrawVertex& v : s.vertices)
     if (v.kind == ba::kGlassThin) CHECK(v.lm[0] < 0 && v.lm[1] < 0);
+}
+
+TEST(a_38_maps_warped_see_through_faces_on_no_liquid_stay_warped_and_see_through) {
+  // A face its map marks warped and two thirds opaque on a brush that holds no liquid (the
+  // fixture's `veil` name): its own kind, warped and drawn in the see-through pass, never solid.
+  ge::brush::Fixture f = ge::brush::sample_fixture();
+  for (ge::brush::FixtureRoom& r : f.rooms) r.wall = "veil";
+  std::vector<uint8_t> map;
+  std::string error;
+  CHECK_MSG(ge::brush::write_bsp(f, ge::brush::Family::v38, &map, &error), error);
+  ba::Pack pack;
+  pack.bytes = map;
+  pack.files.push_back({"maps/veil.bsp", 0, uint32_t(map.size())});
+  ba::Scene s;
+  CHECK_MSG(ba::load_scene(pack, "maps/veil.bsp", grey_palette(), &s, &error), error);
+  CHECK(s.counts[ba::kSolid] > 0);
+  CHECK(s.counts[ba::kWarpGlass] > 0);
+  CHECK(s.counts[ba::kWarp] == 0 && s.counts[ba::kWarpGlassThin] == 0);
+  for (const ba::DrawVertex& v : s.vertices)
+    if (v.kind == ba::kWarpGlass) CHECK(v.lm[0] < 0 && v.lm[1] < 0);
 }
 
 TEST(a_38_map_s_lamps_glow_in_their_bright_texels_and_a_flowing_face_slides) {

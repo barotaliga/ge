@@ -18,14 +18,14 @@ places the pieces.
 | Engine | `engine/vfs/partial.hpp` | A download kept in the archive it came from (`archive_origin`, `keep_in_partial`, the origin's wire body) |
 | Engine | `engine/vfs/browse.hpp` | A folder browser's places and the files a game opens, packed or not |
 | Engine | `engine/audio/flac.hpp`, `engine/audio/music.hpp`, `music_console.hpp` | The kept soundtrack and its player (`cd`, `bgmvolume`) |
-| Classic plugin | `plugins/classic/content/files.hpp` | A classic game's search path: base folder, a mod folder over it, packs and pk3s |
-| Classic plugin | `plugins/classic/content/load_order.hpp` | Each game's load order: its files' ranks, its startup configs in order |
-| Classic plugin | `plugins/classic/content/open.hpp` | The open calls every game shares: models by kind, sounds, map textures, maps; each takes the game's content row |
-| Classic plugin | `plugins/classic/content/import.hpp` | An install, mounted disc or disc image copied into `data/<id>/` |
-| Classic plugin | `plugins/classic/content/soundtrack.hpp` | `music/trackNN.flac`, the manifest, tracks known by the SHA-256 of their samples |
-| Classic plugin | `plugins/classic/content/downloads.hpp` | The two ends of a download: `served_origin` on the server, `keep_download` on the client |
-| Classic enhance | `plugins/classic/content/profile.hpp` | THE CONTENT ROW: base and multiplayer folders, packs, asset kinds, palette, wad, start map, the full game's file, material words |
-| Classic enhance | `plugins/classicenhance/source.hpp`, `known_sets.hpp` | The packs found in a zip, LHA archive, file or folder; known releases by SHA-256 of every file |
+| Classic plugin | `genres/classic/content/files.hpp` | A classic game's search path: base folder, a mod folder over it, packs and pk3s |
+| Classic plugin | `genres/classic/content/load_order.hpp` | Each game's load order: its files' ranks, its startup configs in order |
+| Classic plugin | `genres/classic/content/open.hpp` | The open calls every game shares: models by kind, sounds, map textures, maps; each takes the game's content row |
+| Classic plugin | `genres/classic/content/import.hpp` | An install, mounted disc or disc image copied into `data/<id>/` |
+| Classic plugin | `genres/classic/content/soundtrack.hpp` | `music/trackNN.flac`, the manifest, tracks known by the SHA-256 of their samples |
+| Classic plugin | `genres/classic/content/downloads.hpp` | The two ends of a download: `served_origin` on the server, `keep_download` on the client |
+| Classic enhance | `genres/classic/content/profile.hpp` | THE CONTENT ROW: base and multiplayer folders, packs, asset kinds, palette, wad, start map, the full game's file, material words |
+| Classic enhance | `genres/classicenhance/source.hpp`, `known_sets.hpp` | The packs found in a zip, LHA archive, file or folder; known releases by SHA-256 of every file |
 | Shell | `games/shooters_edge/client/take_in.hpp`, `install_search.hpp`, `install_ask.hpp`, `installs.hpp`, `game_folder.hpp`, `install_configs.hpp` | The window's side: taking a game in, finding installs round the game, asking for one, the install's configs in its own order |
 | Shell | `games/shooters_edge/client/adapter_parts.hpp` | The calls every game's adapter shares (mods, programs, maps, textures, models) |
 | Shell | `games/shooters_edge/profiles/game_profile.hpp` | THE GAME ROW: each mode's program files with form and side, demo extensions and folder, the fallback map, the episodes, weapon groups, place-name reach |
@@ -87,7 +87,7 @@ places the pieces.
 
 ## Lessons
 
-- Ask a game's files through `plugins/classic/content` and the adapter, never by file name in the
+- Ask a game's files through `genres/classic/content` and the adapter, never by file name in the
   window. Shared open calls take the game's content row, never its adapter.
 - Move a hard-coded path into a row and prove the move by the labs' digests, not by reading.
 - Test each adapter with only that game's packs installed: Quake II once asked for

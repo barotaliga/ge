@@ -7,7 +7,7 @@ page, and Shooter's Edge is Quake that offers hooks (`docs/goals.md` M52). Where
 is not built yet, this page is the plan; change it in the same PR that changes the plan.
 
 This is the engine's OWN mod format, for any game on it. It is not Shooter's Edge's
-compatibility with Quake's mods (`plugins/progs`, M18p), which runs an existing
+compatibility with Quake's mods (`genres/progs`, M18p), which runs an existing
 mod's bytecode unchanged: those mods keep working, and this format sits beside them.
 
 ## What a mod is
@@ -88,7 +88,7 @@ header of its own (Shooter's Edge's is `games/shooters_edge/sim/mod_api.hpp`). F
 - **No exception, no C++ type and no allocation crosses a table.** Strings are `const char*`
   that the receiver copies; vectors are three floats.
 
-**Shooter's Edge's hooks** are its game-program seam's (`plugins/shooter/program.hpp`): match
+**Shooter's Edge's hooks** are its game-program seam's (`genres/shooter/program.hpp`): match
 start, start frame, a player's pre- and post-think, connect, put in server, disconnect. The game
 runs each event first and the mod's hook after it, so a mod sees what the game just did (the new
 missile in `newmis` after a player's post-think) and may change it. A mod's own functions get
@@ -518,7 +518,7 @@ program the classic server runs in place of a compiled one
 
 - **The declaration.** The program's form (multiplayer or single-player), its own globals and
   fields by name and type, its strings, and its functions by name with their parameters' sizes.
-  The server lays it out as a compiled program is laid out (`plugins/progs/native.hpp`), so the
+  The server lays it out as a compiled program is laid out (`genres/progs/native.hpp`), so the
   game, the bots and the saves find `attack_finished` or `info_player_start` by name as they
   would in bytecode. `state_bytes` is 0: the program's state is its globals and fields, in the
   game's VM, so snapshots, saves and the digest already hold it.

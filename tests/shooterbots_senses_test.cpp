@@ -1,4 +1,4 @@
-// THE BOT'S SENSES AND AIM (plugins/shooterbots/senses.hpp, aim.hpp, bot.hpp) on the server's
+// THE BOT'S SENSES AND AIM (genres/shooterbots/senses.hpp, aim.hpp, bot.hpp) on the server's
 // arena: a client is sent the other players and the brush entities, never itself; sight needs the
 // view's cone and a clear line (the shut door hides the east room; a water's surface hides what is
 // under it from the air, and the air from under it); a sound is heard within its reach; the axes
@@ -198,7 +198,7 @@ TEST(the_seer_sees_aims_by_skill_and_keeps_its_route) {
                     static_cast<long long>(r.bot.aiming), static_cast<long long>(r.bot.holding));
       CHECK_MSG(d.seer.pilot.arrivals >= 3,
                 name + " reached " + std::to_string(d.seer.pilot.arrivals) +
-                    " goals while looking: read turn_axes in plugins/shooterbots/aim.cpp");
+                    " goals while looking: read turn_axes in genres/shooterbots/aim.cpp");
     }
   }
   float last = -1;
@@ -268,7 +268,7 @@ TEST(a_watched_run_replays_to_the_bit_and_matches_its_golden) {
   }
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kGolden));
-    out << "# plugins/shooterbots/bot.hpp watched on the arena, novice and expert aim, seed 3, "
+    out << "# genres/shooterbots/bot.hpp watched on the arena, novice and expert aim, seed 3, "
            "1200 "
            "frames: both players' origins, the seer's view and its sight folded "
            "(tests/shooterbots_senses_test.cpp)\n";

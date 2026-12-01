@@ -1,7 +1,7 @@
 ---
 title: When a step disagrees with its vectors, work the numbers and send the gap to the spec
 date: 2026-10-31
-scope: plugins/shooter/framemove.cpp, plugins/shooter/hull.cpp
+scope: genres/shooter/framemove.cpp, genres/shooter/hull.cpp
 concepts: [framemove, vectors, spec-gap, swim, hull-trace, clean-room, clip]
 ---
 

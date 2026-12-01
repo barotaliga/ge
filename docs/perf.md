@@ -29,7 +29,7 @@ Every row kept every level digest (v10: `0b310d692fbf2dee`, v1: `4c49f555e1c4e25
 | Change | v10 (ski area) | v1 (single piste) | Where |
 | --- | --- | --- | --- |
 | The x86-64 baseline raised to AVX2 (x86-64-v3), the compiler vectorising on its own | about −11% | | `ge_isa`, root `CMakeLists.txt` |
-| The ski routes' search keeps each step's felled metres instead of walking the line through the trees on every visit | about −8% | | `plugins/mountain/mapgen/ski_routes.cpp` |
+| The ski routes' search keeps each step's felled metres instead of walking the line through the trees on every visit | about −8% | | `genres/mountain/mapgen/ski_routes.cpp` |
 | The mountain's rows baked in bands on threads | about −12% | most of the v1 gain | `engine/core/parallel.hpp`, `massif.cpp`, `terrain.cpp` |
 | All three, together | 2906 ms → 2154 ms (−26%) | 542 ms → 277 ms (−49%) | |
 | The piste's nearest-point lookup on a dense grid over the cells it touches (was a hash map), and both it and the network index walking each ring only where it crosses the occupied cells | 2156 ms → 1543 ms (−28%) | 280 ms → 257 ms (−8%) | `query.cpp`, `net_index.hpp` |
@@ -217,7 +217,7 @@ digest (046dfeb9959ec726) held.
 
 | Change | 16 bots a frame (us, three runs) | Where |
 | --- | --- | --- |
-| The fastest link kept per graph (every route scanned every link, a root each, for its heuristic's speed: a mate's run to an item, `route_s`, routed several times a think) | 1925, 1918, 1888 → 1679, 1682, 1687 (−12%) | `plugins/shooterbots/nav.cpp` `nav_fastest` |
+| The fastest link kept per graph (every route scanned every link, a root each, for its heuristic's speed: a mate's run to an item, `route_s`, routed several times a think) | 1925, 1918, 1888 → 1679, 1682, 1687 (−12%) | `genres/shooterbots/nav.cpp` `nav_fastest` |
 
 ## The single-player campaigns
 

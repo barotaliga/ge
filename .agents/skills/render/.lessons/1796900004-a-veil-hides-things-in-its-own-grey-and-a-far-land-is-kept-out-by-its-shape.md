@@ -1,7 +1,7 @@
 ---
 title: A fog hides things in its own grey, a mist closes into the horizon's sky, and a far land is kept out of the world by its shape
 date: 2026-10-23
-scope: engine/render/wgsl/frame.wgsl, engine/render/fog.wgsl, engine/render/wgsl/valley_fog.wgsl, engine/render/sky_style.cpp, engine/render/wgsl/atmosphere.wgsl, engine/render/far_land.cpp, engine/render/far_land.wgsl, engine/render/far_land_kinds.cpp, engine/lab/labs/gpu_far_land_lab.cpp, plugins/brush/labs/gpu_bsp_lab.cpp
+scope: engine/render/wgsl/frame.wgsl, engine/render/fog.wgsl, engine/render/wgsl/valley_fog.wgsl, engine/render/sky_style.cpp, engine/render/wgsl/atmosphere.wgsl, engine/render/far_land.cpp, engine/render/far_land.wgsl, engine/render/far_land_kinds.cpp, engine/lab/labs/gpu_far_land_lab.cpp, genres/brush/labs/gpu_bsp_lab.cpp
 concepts: [fog, mist, haze, veil, overcast, exposure, valley-fog, dust, sky-type, far-land, skybox, keep-out, horizon-shadow, glade]
 ---
 

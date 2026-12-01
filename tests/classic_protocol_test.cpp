@@ -1,4 +1,4 @@
-// Tests: the classic protocol family's wire and info strings (plugins/classic/protocol/wire.hpp,
+// Tests: the classic protocol family's wire and info strings (genres/classic/protocol/wire.hpp,
 // info.hpp): coordinates and angles quantized bit-exact against
 // tests/golden/classic_protocol_quantize.txt (rounding half away from zero, with the truncating
 // form kept beside it), the fields' widths under each coordinate form, strings read past 0xFF

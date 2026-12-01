@@ -1,6 +1,6 @@
 // LAB `se-speedjump`: DOES THE EASY JUMP GAIN SPEED ON FORWARD AND JUMP ALONE, WEAVE ITS HOPS
 // ACROSS THE AIM, STEER BY THE MOUSE, AND SHOW THE SWING AS ASKED? The easy jump (`cl_speedjump 1`;
-// plugins/shooter/speedjump_assist.hpp: the client strafes for the player, every server running
+// genres/shooter/speedjump_assist.hpp: the client strafes for the player, every server running
 // the commands with its classic move) measured three ways.
 //
 // THE MOVE ALONE: one command of 13 ms at a time through `player_move` on an open floor, a second's
@@ -615,7 +615,7 @@ const gl::LabSpec kSpec{
     "se-speedjump",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "plugins/shooter/speedjump_assist.cpp's easy jump (cl_speedjump) and its wiring",
+    "genres/shooter/speedjump_assist.cpp's easy jump (cl_speedjump) and its wiring",
     "shooter",
     "Does holding forward and jump gain speed with cl_speedjump 1, weave its hops across the aim, "
     "steer by the mouse and show its swing as cl_speedjump_view asks?",

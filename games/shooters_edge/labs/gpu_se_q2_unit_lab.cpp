@@ -572,7 +572,7 @@ const gl::LabSpec kSpec{
      {"complete", "", "any value: the 100% run (every monster and secret, then the exit)"},
      {"partners", "0",
       "0..3 partners beside him in co-op, the map's work split among them "
-      "(plugins/shooterbots/party.hpp); each partner's track in its own colour"},
+      "(genres/shooterbots/party.hpp); each partner's track in its own colour"},
      {"each", "0",
       "with --game, 1: every map of the campaign on its own, in the order a playthrough first "
       "enters it (read off the maps' level changes), as if arrived from the map before it"},

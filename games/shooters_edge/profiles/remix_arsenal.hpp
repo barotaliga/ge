@@ -327,7 +327,7 @@ using MoveFeel = ge::classic::Q2Feel;
 inline constexpr MoveFeel kQ1Feel{320, 4, 10, false, 0.7f, 4, 310, false};
 
 // A view model whose file holds every animation: the frame it rests on and its firing frames,
-// and the weapon of Quake II's it is (its hand's runs and its kick, plugins/classic/q2_arms.hpp).
+// and the weapon of Quake II's it is (its hand's runs and its kick, genres/classic/q2_arms.hpp).
 struct HeldFrames {
   std::string_view model;
   int rest = 0;        // the first idle frame

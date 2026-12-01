@@ -1,4 +1,4 @@
-// Item roles (plugins/classic/item_roles.hpp) with no game's data: two small made-up games swap
+// Item roles (genres/classic/item_roles.hpp) with no game's data: two small made-up games swap
 // items by role, a variant read before the plain one, a role with no spawn dropped, an unknown item
 // not known, the variant bits replaced and the rest left to the caller.
 //

@@ -1,4 +1,4 @@
-// THE CLASSIC MASTERS (plugins/classic/protocol/masters.hpp): Quake's setmaster pings and its
+// THE CLASSIC MASTERS (genres/classic/protocol/masters.hpp): Quake's setmaster pings and its
 // heartbeats on the first frame and every 300 s, Quake II's public rounds one master a frame, the
 // shutdown each sends, and the datagrams' bytes.
 //

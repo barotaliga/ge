@@ -1,7 +1,7 @@
 ---
 title: A bot beside a person waits behind where he looks and steps out of his way, never at his elbow
 date: 2026-11-23
-scope: plugins/shooterbots/party.cpp, games/shooters_edge/bots/coop_episode.cpp, games/shooters_edge/client/coop_party.cpp
+scope: genres/shooterbots/party.cpp, games/shooters_edge/bots/coop_episode.cpp, games/shooters_edge/client/coop_party.cpp
 concepts: [party, helper, co-op, leash, give-way, doorway, blocked, party-stay]
 ---
 

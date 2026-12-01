@@ -1,6 +1,6 @@
 // FALL LINE'S THINGS ON THE MOUNTAIN, as instance families (render/instances.hpp): the FOREST,
 // every tree of the map placed once at load, and the FIGURES, every racer drawn as the skier
-// model (plugins/skier/assets/skier, compiled into the game) placed every frame where the run puts
+// model (genres/skier/assets/skier, compiled into the game) placed every frame where the run puts
 // him. The trees are the mountain's own (mountain/app/trees.hpp: five forms, four variants a
 // form, three LODs, the snow on the boughs, every kind in its colours), unit shapes (1 m tall with
 // a crown 1 m in radius) scaled by each tree's height and crown.

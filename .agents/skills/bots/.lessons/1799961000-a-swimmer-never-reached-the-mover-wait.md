@@ -1,7 +1,7 @@
 ---
 title: The pilot's swim branch comes before its mover wait; a lift parked over a pool floor needs swim_waits
 date: 2026-11-28
-scope: plugins/shooterbots/pilot.cpp, plugins/shooterbots/pilot_movers.cpp
+scope: genres/shooterbots/pilot.cpp, genres/shooterbots/pilot_movers.cpp
 concepts: [pilot, swim, pool, lift, plat, mover-in-way, under-plat, swim-waits, wait, e1m2]
 ---
 

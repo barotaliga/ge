@@ -1,11 +1,11 @@
 ---
 name: brush
-description: "Use for plugins/brush in gameengine2: maps in the classic BSP families (version 29, BSP2, 38, 46) read into one view (surfaces, lightmaps, the tree, clusters, visibility and the PHS, clip hulls, entities, patches), refusing damage; the fixture writers that make test maps of each family; texture sequences and BSPX lumps; the `brush` tool behind `ge map` and `secli map` (`info|ents|liquids|slice|check`) and the map survey behind it (leaf cells, liquid bodies, slices, entities near a point); the content scan and asset map (`ge content scan`); the bsp and content-scan labs; the brush fuzz and read tests; the map compiler (a plan or an SVG floor plan to a version 29 map: CSG, the tree, the seal and leaks, faces, clip hulls, light), `map build` in a game's CLI and the map-build lab."
+description: "Use for genres/brush in gameengine2: maps in the classic BSP families (version 29, BSP2, 38, 46) read into one view (surfaces, lightmaps, the tree, clusters, visibility and the PHS, clip hulls, entities, patches), refusing damage; the fixture writers that make test maps of each family; texture sequences and BSPX lumps; the `brush` tool behind `ge map` and `secli map` (`info|ents|liquids|slice|check`) and the map survey behind it (leaf cells, liquid bodies, slices, entities near a point); the content scan and asset map (`ge content scan`); the bsp and content-scan labs; the brush fuzz and read tests; the map compiler (a plan or an SVG floor plan to a version 29 map: CSG, the tree, the seal and leaks, faces, clip hulls, light), `map build` in a game's CLI and the map-build lab."
 ---
 
 # The brush plugin
 
-`plugins/brush/` (`ge_brush`, namespace `ge::brush`) reads maps of the classic BSP families into
+`genres/brush/` (`ge_brush`, namespace `ge::brush`) reads maps of the classic BSP families into
 one view. It depends on the engine's core only. The design is
 [`docs/levels.md`](../../../docs/levels.md) § The classic BSP families; each file's header states
 its part once. The byte layouts, with where each fact came from, are in the porting area's

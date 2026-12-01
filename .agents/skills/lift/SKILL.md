@@ -32,7 +32,7 @@ licence.** GPL-2.0-or-later source (the classic Quake games) is read only for co
 GPL-2.0-or-later directories; GPL-3.0-or-later source (Doom 3) only for GPL-3.0-or-later modules,
 never for GPL-2.0 code; and no GPL source for anything on the MPL-2.0 side, in that session or
 later in it. The tree's own GPL directories are GPL source too: a session that opens
-`plugins/shooter/` to work there records it like any other. The session is the unit, because what it has read stays in its context: a session
+`genres/shooter/` to work there records it like any other. The session is the unit, because what it has read stays in its context: a session
 that has read one licence's source and is then asked for work elsewhere hands that work to
 another session (the coordinator starts one), never does it "from the facts".
 

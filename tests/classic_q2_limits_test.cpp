@@ -1,4 +1,4 @@
-// Quake II's extended limits (plugins/classic/protocol/q2_limits.hpp): the configstring layouts
+// Quake II's extended limits (genres/classic/protocol/q2_limits.hpp): the configstring layouts
 // and their remap, the minor's clip, the byte codings and the 23-bit coordinate.
 //
 // ge:summary Tests Quake II's extended limits: layouts, remap, codings, 23-bit coordinates

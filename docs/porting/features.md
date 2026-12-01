@@ -13,28 +13,28 @@ one game had and another did not is on in its own game and off in the others
 
 | Feature | Shared | Hook | Games | Default |
 | --- | --- | --- | --- | --- |
-| The easy jump (`cl_speedjump`) | `plugins/shooter/speedjump_assist.hpp` | its move's air law; the share by `speedjump-share` | both | off |
-| The blast-jump helper (`sv_rjump`) | `plugins/shooter/rjump_assist.hpp`, `server/rjump_rules.hpp` | its rocket's numbers | both | off |
-| Aim help (`sv_aimhelp`) | `plugins/shooter/aim_help.hpp`, `aim_turn.hpp`, `server/shot_help.hpp` | its hitscan weapons; `aim-bend` | both | off |
+| The easy jump (`cl_speedjump`) | `genres/shooter/speedjump_assist.hpp` | its move's air law; the share by `speedjump-share` | both | off |
+| The blast-jump helper (`sv_rjump`) | `genres/shooter/rjump_assist.hpp`, `server/rjump_rules.hpp` | its rocket's numbers | both | off |
+| Aim help (`sv_aimhelp`) | `genres/shooter/aim_help.hpp`, `aim_turn.hpp`, `server/shot_help.hpp` | its hitscan weapons; `aim-bend` | both | off |
 | Player aids granted by vote or admin | `engine/server/aids.hpp` | which aids it has | both | none granted |
-| The quick weapon (`cl_quickweapon`) | `plugins/shooter/quick_weapon.hpp`, `client/quick_fire.hpp` | its weapon keys (`hud::KeyedWeapons`) | both | off |
-| Weapon groups (`cl_weapongroups`) | `plugins/shooter/weapon_groups.hpp`, `client/weapon_groups.hpp` | its groups in the game row | both | off |
-| Weapon preselection, hiding no-ammo lines | `client/weapon_choice.hpp`, `plugins/shooter/weapon_lines.hpp` | its weapon commands | both | as the game |
-| Midair scoring | `plugins/shooter/midair.hpp` | its blast weapons | both | a mode |
+| The quick weapon (`cl_quickweapon`) | `genres/shooter/quick_weapon.hpp`, `client/quick_fire.hpp` | its weapon keys (`hud::KeyedWeapons`) | both | off |
+| Weapon groups (`cl_weapongroups`) | `genres/shooter/weapon_groups.hpp`, `client/weapon_groups.hpp` | its groups in the game row | both | off |
+| Weapon preselection, hiding no-ammo lines | `client/weapon_choice.hpp`, `genres/shooter/weapon_lines.hpp` | its weapon commands | both | as the game |
+| Midair scoring | `genres/shooter/midair.hpp` | its blast weapons | both | a mode |
 | Lag compensation (`sv_antilag` 1 or 2, `sv_antilag_projectiles`, `sv_antilag_max`, `cl_antilag`) | `net/antilag.hpp` | its hitscan and, with 2 and projectiles, its missiles (`lag_place`, the rewound box); its server's frame times, `sv_antilag_interp` | both | off |
-| Other players run forward (`cl_predict_players`) | `plugins/shooter/predict.hpp`, `other-moves` | its move | both | on |
+| Other players run forward (`cl_predict_players`) | `genres/shooter/predict.hpp`, `other-moves` | its move | both | on |
 | Co-op companions | `shooterbots/companion.hpp` | its rules' buttons and exits | both | in co-op |
 
 ## Seeing
 
 | Feature | Shared | Hook | Games | Default |
 | --- | --- | --- | --- | --- |
-| Weapons in other players' hands (`r_drawvweps`, `cl_novweps`) | `plugins/morph/carry.hpp`, `plugins/classic/vweps.hpp`, `client/world_models.cpp` | its model list and weapon index; stand-ins from its pack | both | on |
+| Weapons in other players' hands (`r_drawvweps`, `cl_novweps`) | `genres/morph/carry.hpp`, `genres/classic/vweps.hpp`, `client/world_models.cpp` | its model list and weapon index; stand-ins from its pack | both | on |
 | Arrivals: spawn, respawn, teleport effects | `client/warps.hpp`, `app/effects.hpp`, `render/morph.hpp`'s `MorphWarp` | its own arrival effect (Quake II's lattice of specks, never another game's fog); `r_warps` adds dust | both | the game's own |
 | An item's return | `app/effects.hpp` | its item-return event | Quake II (a burst of greens) | the game's own |
-| A power's shell, an item's pulse (`r_powershells`, `r_itempulse`) | `plugins/classic/q2_look.hpp` | its powers' bits | both | on in Quake II, off in the first |
+| A power's shell, an item's pulse (`r_powershells`, `r_itempulse`) | `genres/classic/q2_look.hpp` | its powers' bits | both | on in Quake II, off in the first |
 | The landing dip (`v_landdip`) | `engine/camera/first_person.hpp` | its fall kick | both | 0 in Quake |
-| Gib, body and flame filters (`cl_gibfilter`, `cl_deadbodyfilter`) | `client/model_filters.hpp`, `plugins/classic/app/look.hpp` | its gib bit and death frames | both | off |
+| Gib, body and flame filters (`cl_gibfilter`, `cl_deadbodyfilter`) | `client/model_filters.hpp`, `genres/classic/app/look.hpp` | its gib bit and death frames | both | off |
 | Bodies burning in lava and slime (`r_burning`) | `client/burning.hpp`, `render/body_burn.hpp` | its contents codes through `brush::cell_at` | both | the switch |
 | Bullet holes, scorch, blood (`r_decals`, `r_hits`, `r_blood`) | `engine/detail/decals.hpp`, `hits.hpp` | its shots' events | both | the switches |
 | Crosshair marks, colour, size | `engine/hud/crosshair.hpp`, `hud/crosshair.hpp` | its own crosshair meaning (`own` in Quake II) | both | the game's own |
@@ -46,9 +46,9 @@ one game had and another did not is on in its own game and off in the others
 
 | Feature | Shared | Hook | Games | Default |
 | --- | --- | --- | --- | --- |
-| Place names (`loc_dist`) | `plugins/classic/locs.hpp`, `client/place_names.hpp` | its loc files, else named off its items | both | the game row's reach |
+| Place names (`loc_dist`) | `genres/classic/locs.hpp`, `client/place_names.hpp` | its loc files, else named off its items | both | the game row's reach |
 | Team chat's codes and canned lines (`%w`, `%b`, `tp_name_*`, `f_` triggers) | `client/team_chat.hpp`, `team_point.hpp` | its weapon names by its keys | both | on |
-| What team messages mean, for bots and people | `plugins/shooterbots/team_talk.hpp` | its wording (`say_text`, `parse_say`) | both | on |
+| What team messages mean, for bots and people | `genres/shooterbots/team_talk.hpp` | its wording (`say_text`, `parse_say`) | both | on |
 | Chat ignore lists | `engine/console/chat_ignore.hpp`, `client/chat_ignore.hpp` | its chat lines, hooked into its remote path | both | empty |
 | Voice chat and `say_near` (`sv_voip`) | `engine/net/voice.hpp`, `net/qw_talk.hpp` | its protocol ids, what a team is | both on our servers | off |
 
@@ -56,7 +56,7 @@ one game had and another did not is on in its own game and off in the others
 
 | Feature | Shared | Hook | Games | Default |
 | --- | --- | --- | --- | --- |
-| The speed check and its score | `plugins/shooter/client.hpp`, `net/qw_cheats.hpp`, `engine/net/guard.hpp` | its command timing | first | on |
+| The speed check and its score | `genres/shooter/client.hpp`, `net/qw_cheats.hpp`, `engine/net/guard.hpp` | its command timing | first | on |
 | Fast clocks warned and kicked (`sv_speedcheck_warn`, `sv_speedcheck_kick`) | `engine/server/skew.hpp` | its command clock | both | the game's |
 | Inputs off range, off grid, floods, future views | `engine/net/guard.hpp` | its input fields' ranges | engine protocol | on |
 | The map's checksums | `net/qw_mapsum.hpp`, `server/md4.hpp` | its checksum rule | first | on |
@@ -67,7 +67,7 @@ one game had and another did not is on in its own game and off in the others
 
 | Feature | Shared | Hook | Games | Default |
 | --- | --- | --- | --- | --- |
-| The live map (`demo_map_timers`) | `engine/overview/`, `livemap/live_map.hpp`, `plugins/brush/app/overview_floors.hpp`, `plugins/morph/overview_mesh.hpp` | items and respawn times, players' colours, a demo's entities | both | on TV and demos |
+| The live map (`demo_map_timers`) | `engine/overview/`, `livemap/live_map.hpp`, `genres/brush/app/overview_floors.hpp`, `genres/morph/overview_mesh.hpp` | items and respawn times, players' colours, a demo's entities | both | on TV and demos |
 | Kill highlights on the seek bar | `engine/replay/highlights.hpp`, `client/demo_highlights.hpp`, `demo_scan.hpp` | every player's stats in its multiview | both | on |
 | Autotrack | `client/demo_autotrack.hpp` | the same stats | both | on in multiview |
 | The hub's radar | `engine/replay/radar.hpp`, `client/demo_radar.hpp` | its multiview read | both | on |

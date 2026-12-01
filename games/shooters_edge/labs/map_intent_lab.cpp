@@ -1,7 +1,7 @@
 // LAB `map-intent`: DOES A MAP PLAY AS ITS PLAN SAYS IT IS MEANT TO?
-// A map plan (plugins/brush/compile/plan.hpp) says what each place is for (`area ... intent=`) and
+// A map plan (genres/brush/compile/plan.hpp) says what each place is for (`area ... intent=`) and
 // which ways a skilled player is meant to take (`trick ... kind=`). This lab compiles the plan,
-// proves every trick on the move (plugins/shooterbots/nav.hpp: the jump, the rocket and grenade
+// proves every trick on the move (genres/shooterbots/nav.hpp: the jump, the rocket and grenade
 // jumps with the rules' push, a teammate's boost), plays a match of bots on it for each mode the
 // plan is made for (games/shooters_edge/net/qw_team.hpp: the baseline mod's rules, the fighters),
 // reads the match's recording back (client/demo_scan.hpp: every player's track, every kill and
@@ -650,7 +650,7 @@ const gl::LabSpec kSpec{
     "map-intent",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "a map plan's areas and tricks (plugins/brush/compile/plan.hpp) against the move's proofs "
+    "a map plan's areas and tricks (genres/brush/compile/plan.hpp) against the move's proofs "
     "and bots' matches (games/shooters_edge/net/qw_team.hpp, client/demo_scan.hpp)",
     "map-design",
     "Does a map play as its plan says it is meant to: is every trick possible, are its camps "

@@ -1,5 +1,5 @@
 // LAB `se-vweps-fit`: THE CARRIED WEAPONS CLOSE UP, IN THE HANDS. The visible weapons' stand-ins
-// (plugins/classic/vweps.hpp) drawn on the CPU, orthographic and evenly lit, so how each weapon
+// (genres/classic/vweps.hpp) drawn on the CPU, orthographic and evenly lit, so how each weapon
 // sits in the figure's hands can be judged without the map's light: the figure's own gun beside
 // each carried one, the skins as painted, flat colours with the hands marked and the figure's own
 // gun as a ghost (where the hands were made to hold), the triangles' edges, and the views from
@@ -476,7 +476,7 @@ const gl::LabSpec kSpec{
     "se-vweps-fit",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "plugins/classic/vweps (the stand-ins' fit in the hands), drawn on the CPU",
+    "genres/classic/vweps (the stand-ins' fit in the hands), drawn on the CPU",
     "shooter",
     "Does each carried weapon sit in the figure's hands, its grip where the figure's own gun's "
     "is?",

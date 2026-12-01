@@ -1,7 +1,7 @@
 ---
 title: A braked belt creeps down a slope unless its shear bites like a static grip
 date: 2026-10-22
-scope: plugins/snowmobile/body.cpp, plugins/snowmobile/spec.hpp
+scope: genres/snowmobile/body.cpp, genres/snowmobile/spec.hpp
 concepts: [parking-brake, belt, shear, slip-ref, static-grip, park-slope, creep]
 ---
 

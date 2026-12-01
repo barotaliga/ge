@@ -1,7 +1,7 @@
 ---
 title: A real program has functions whose locals are fewer than their parameters
 date: 2026-10-30
-scope: plugins/progs/file.cpp
+scope: genres/progs/file.cpp
 concepts: [loader, locals, parameters, checker, single-player, layout]
 ---
 

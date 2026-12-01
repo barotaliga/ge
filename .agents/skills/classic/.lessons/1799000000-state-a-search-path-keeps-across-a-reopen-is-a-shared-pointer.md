@@ -1,7 +1,7 @@
 ---
 title: State the search path keeps across a reopen (links, map groups) is a shared pointer open_game_dir carries over
 date: 2026-11-22
-scope: plugins/classic/content/files.cpp
+scope: genres/classic/content/files.cpp
 concepts: [search-path, fs-restart, links, open-game-dir, find-file, file-words]
 ---
 

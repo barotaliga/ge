@@ -1,4 +1,4 @@
-// A FIGHTER'S KEYS AND BUTTONS (plugins/shooterbots/footwork.hpp `fighter_keys`,
+// A FIGHTER'S KEYS AND BUTTONS (genres/shooterbots/footwork.hpp `fighter_keys`,
 // buttons.hpp `button_fires`): a side key turned round passes through 1 to 3 commands with no side
 // key unless the change is a clean one, never on a proven jump; and a button's doors are found
 // through the relays it fires (e1m2's plate: a delayed trigger_once opens the teleporters' doors);

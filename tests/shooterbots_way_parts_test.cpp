@@ -1,4 +1,4 @@
-// The way through's shared parts (plugins/shooterbots/way_parts.hpp): the idle clock that starts
+// The way through's shared parts (genres/shooterbots/way_parts.hpp): the idle clock that starts
 // the hopeful spell (every door taken as open for a while) runs only while he has nothing to do. A
 // clock left running from an earlier spell set the doors open the first moment city1's bot fell
 // off his graph on the way to a button, and he waited at the secret door the button opens instead.

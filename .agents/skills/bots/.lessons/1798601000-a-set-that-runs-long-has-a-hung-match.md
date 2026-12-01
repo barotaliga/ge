@@ -1,7 +1,7 @@
 ---
 title: A set that runs far past its time has a hung match, and a look-ahead loop must always advance
 date: 2026-11-21
-scope: plugins/shooterbots/look_ahead.cpp, games/shooters_edge/labs/team_watch.cpp, plugins/brush/survey.cpp
+scope: genres/shooterbots/look_ahead.cpp, games/shooters_edge/labs/team_watch.cpp, genres/brush/survey.cpp
 concepts: [hang, set, look-ahead, arc-clear, archeight, flights, crash, lintel, clip-hull, slice]
 ---
 

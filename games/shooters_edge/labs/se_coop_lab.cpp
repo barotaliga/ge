@@ -310,8 +310,8 @@ const gl::LabSpec kSpec{
     "se-coop",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "plugins/shooterbots/companion.hpp (escort_think, escort_command) and "
-    "plugins/shooterbots/idle.hpp through coop_run.hpp: our campaign in coop on the coop hall",
+    "genres/shooterbots/companion.hpp (escort_think, escort_command) and "
+    "genres/shooterbots/idle.hpp through coop_run.hpp: our campaign in coop on the coop hall",
     "bots",
     "Does a co-op companion keep close to the person it plays with, clear only what comes for "
     "him, press the buttons he needs, and fidget like a person while he waits, rather than play "

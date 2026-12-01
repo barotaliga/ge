@@ -1,4 +1,4 @@
-// plugins/classic/protocol/challenges.hpp: a classic server's challenges. One an address, the
+// genres/classic/protocol/challenges.hpp: a classic server's challenges. One an address, the
 // same one asked again, found by the host and the number when the port moved, refused as none or
 // bad in the servers' two words, used up once, and bounded under a flood.
 //

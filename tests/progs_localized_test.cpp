@@ -1,4 +1,4 @@
-// Tests: a program's words by key (plugins/progs/localized.hpp): the text file's lines (comments,
+// Tests: a program's words by key (genres/progs/localized.hpp): the text file's lines (comments,
 // quotes, escapes, the byte-order mark, CRLF, the first of two keys), UTF-8 into the classic set,
 // a whole-string key resolved and anything else left, and the print rule's placeholders and its
 // join when there are none.

@@ -1,5 +1,5 @@
 Status: done
-Milestone: **The field and an agent at the controls**: rivals on one grid (bots with profiles, skier against skier, the standings off `plugins/racing`), and `play`: an agent over stdio
+Milestone: **The field and an agent at the controls**: rivals on one grid (bots with profiles, skier against skier, the standings off `genres/racing`), and `play`: an agent over stdio
 Exit: A field of four finishes the reference seeds with golden digests; a scripted `play` session replays to its digest
 Labs: `sim` with rivals; `play`
 

@@ -11,15 +11,15 @@ companions, and saves.
 | --- | --- | --- |
 | Engine | `engine/mod/` (`abi.hpp`, `loader.hpp`, `manifest.hpp`, `signature.hpp`, `wasm/`) | C++ mods: the C ABI, the package and its manifest, the loader; the store form as a WebAssembly module (`docs/mods.md`) |
 | Engine | `engine/save/` | The save file: chunks, the state described once (`docs/saves.md`) |
-| Shooter kit | `plugins/shooter/program.hpp`, `entity.hpp`, `physics.hpp`, `push.hpp`, `area.hpp` | The game-program seam (hooks by function number, the globals the loop sets), the entity pool, the physics frame, pushers, the area tree |
-| Shooter kit | `plugins/shooter/rules_world.hpp`, `bot_view.hpp` | The rules' world every game's rules fill (lists, clients, rows); what a bot sees of it |
-| Progs plugin | `plugins/progs/vm.hpp`, `file.hpp`, `layout.hpp`, `extensions.hpp`, `stdlib.hpp`, `qc_strings.hpp` | THE QC VM for community mods' bytecode: loader and checker, the layouts by program form, the extension registry, builtins |
-| Progs plugin | `plugins/progs/qvm.hpp` | The compiled-module VM: a mod shipped as a module, run sandboxed |
-| Progs plugin | `plugins/progs/native.hpp`, `qc_compile.hpp`, `tool.hpp` | A native program (a progs whose functions are C++); the QC compiler for tests and fixtures; `ge qc` |
-| Classic plugin | `plugins/classic/item_tables.hpp`, `item_roles.hpp`, `coop.hpp` | The item tables' shapes; items as shared roles (remix lays one game's as another's); the co-op settings both games share |
-| Classic plugin | `plugins/classic/q2_arms.hpp` | Quake II's weapons as data and steps: the hand, the frames, damage, spreads, knockback, samples, effect names, obituary words; stepped by Quake II's rules and by the classic rules under remix |
-| Classic plugin | `plugins/classic/q1_arms.hpp` | Quake's weapons' numbers that live in their shots (the axe's delay, pellets and spreads, spikes and barrels, the grenade's throw and fuse, the rocket's hit, the beam and the discharge), the view models' fire runs, the hits' look names; read by Quake's own rules and by Quake II's rules under remix |
-| Classic plugin | `plugins/classic/q1_body.hpp`, `q2_body.hpp` | Each game's armour (shares, counts, the take rule), health and ammunition amounts, carry limits; read by its own rules and by the other's under remix |
+| Shooter kit | `genres/shooter/program.hpp`, `entity.hpp`, `physics.hpp`, `push.hpp`, `area.hpp` | The game-program seam (hooks by function number, the globals the loop sets), the entity pool, the physics frame, pushers, the area tree |
+| Shooter kit | `genres/shooter/rules_world.hpp`, `bot_view.hpp` | The rules' world every game's rules fill (lists, clients, rows); what a bot sees of it |
+| Progs plugin | `genres/progs/vm.hpp`, `file.hpp`, `layout.hpp`, `extensions.hpp`, `stdlib.hpp`, `qc_strings.hpp` | THE QC VM for community mods' bytecode: loader and checker, the layouts by program form, the extension registry, builtins |
+| Progs plugin | `genres/progs/qvm.hpp` | The compiled-module VM: a mod shipped as a module, run sandboxed |
+| Progs plugin | `genres/progs/native.hpp`, `qc_compile.hpp`, `tool.hpp` | A native program (a progs whose functions are C++); the QC compiler for tests and fixtures; `ge qc` |
+| Classic plugin | `genres/classic/item_tables.hpp`, `item_roles.hpp`, `coop.hpp` | The item tables' shapes; items as shared roles (remix lays one game's as another's); the co-op settings both games share |
+| Classic plugin | `genres/classic/q2_arms.hpp` | Quake II's weapons as data and steps: the hand, the frames, damage, spreads, knockback, samples, effect names, obituary words; stepped by Quake II's rules and by the classic rules under remix |
+| Classic plugin | `genres/classic/q1_arms.hpp` | Quake's weapons' numbers that live in their shots (the axe's delay, pellets and spreads, spikes and barrels, the grenade's throw and fuse, the rocket's hit, the beam and the discharge), the view models' fire runs, the hits' look names; read by Quake's own rules and by Quake II's rules under remix |
+| Classic plugin | `genres/classic/q1_body.hpp`, `q2_body.hpp` | Each game's armour (shares, counts, the take rule), health and ammunition amounts, carry limits; read by its own rules and by the other's under remix |
 | Shell | `games/shooters_edge/q2/server/q2_quake_arms.hpp` | Quake's eight weapons fired whole by Quake II's rules (`cr_items q1`): the kit, the items by role, the shots, the missiles, the view model's frame, the obituaries |
 | Shell | `games/shooters_edge/server/rules_runner.hpp` | THE RUNNER: `RunnerCalls`, a table a program form fills, and `RulesCommon` every runner keeps; C++ mods laid over any runner |
 | Shell | `games/shooters_edge/server/qc_server.hpp`, `catalogue.hpp`, `builtins.hpp`, `rules_world.hpp` | The QC runner: the full builtin catalogue, `checkextension`, the rules' world filled |
@@ -28,7 +28,7 @@ companions, and saves.
 | Shell | `games/shooters_edge/server/campaign.hpp`, `campaign_episodes.hpp`, `campaign_save.hpp`, `q1_save.hpp` | The campaign host: maps in a chain, episodes, saves on `engine/save`, the classic text save |
 | Shell | `games/shooters_edge/sim/mod_api.hpp`, `mod_host.hpp` | A C++ mod's hooks and services over the program seam |
 | Shell | `games/shooters_edge/profiles/arsenal.hpp`, `items.hpp`, `words.hpp` | A game's weapons and armour, items and server words as data rows |
-| Shell | `plugins/shooterbots/companion.hpp`, `client/coop_mode.hpp`, `client/coop_party.hpp` | Co-op: companions, the mode, the party carried map to map |
+| Shell | `genres/shooterbots/companion.hpp`, `client/coop_mode.hpp`, `client/coop_party.hpp` | Co-op: companions, the mode, the party carried map to map |
 
 ## Each game's
 
@@ -61,9 +61,9 @@ companions, and saves.
 | Co-op with companions who follow, defend and press buttons | ours, over both campaigns | `shooterbots/companion.hpp` |
 | Saves of the whole running game, bit for bit | ours | `engine/save` |
 | Quake II's monsters in Quake's campaign and back | ours | `rules/campaign_q2.hpp`, header-only rosters |
-| Quake II's weapons whole in Quake's rules | ours | `plugins/classic/q2_arms.hpp`, `rules/common_q2_arms.cpp` |
+| Quake II's weapons whole in Quake's rules | ours | `genres/classic/q2_arms.hpp`, `rules/common_q2_arms.cpp` |
 | C++ mods stacking on any game's rules | ours | `engine/mod`, the seam |
-| Mod extensions checked by name | Quake's later engines | `plugins/progs/extensions.hpp` |
+| Mod extensions checked by name | Quake's later engines | `genres/progs/extensions.hpp` |
 
 | Drawback left behind | How |
 | --- | --- |
@@ -75,7 +75,7 @@ companions, and saves.
 
 A game library's single player (a mission pack's) keeps its levels in the unit and saves by the
 library's own files packed into the engine's save; a frame cut to what a client sees is open.
-A rotating brush model is one turned brush in every game (`plugins/shooter/turned.hpp`): Quake II's
+A rotating brush model is one turned brush in every game (`genres/shooter/turned.hpp`): Quake II's
 server and its client's prediction trace it in its own frame, the frame every game draws it
 turned in (Scourge of Armagon's spinners, Quake II's fans and hinged doors). Quake II's single-player playthrough stuck at breakable glass; the third game's module VM
 server for its mods' client half and menus. Quake's single player against the original: the
@@ -84,7 +84,7 @@ choice (the fixed 1/72 s step and co-op switched on during a map). Co-op on ever
 (joins, a death, a leave and rejoin, the keys, the exit, the ending) is held by `se-coop-sweep`.
 The liquids (lava and slime's ticks and clock, the sounds going in and out, the burns' cries, the
 gasp, drowning that grows, the liquid slowing a swimmer) are held to Quake's own program by
-`se-dive`; the ticks are the harm rows of `plugins/shooter/liquid_harm.hpp`. Quake II's second gap
+`se-dive`; the ticks are the harm rows of `genres/shooter/liquid_harm.hpp`. Quake II's second gap
 list (`porting/shooters-edge/q2-gaps2-rules.md`) has its rank-1 rows landed: the obituaries, the
 death, join, leave and limit lines word for word, the next map, the spawn discs, co-op's spots and
 its carried state over the network.

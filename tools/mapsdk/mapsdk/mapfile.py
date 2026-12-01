@@ -1,5 +1,5 @@
 """The map editors' text (`.map`) read and written, as the engine's C++ reads and writes it
-(plugins/brush/compile/map_text.hpp): entities in braces, `"key" "value"` lines, brushes in
+(genres/brush/compile/map_text.hpp): entities in braces, `"key" "value"` lines, brushes in
 braces, one side a line in the classic form or the 220 form. The writer always uses the 220 form.
 
 ge:summary The map SDK's .map text: read (classic and 220 forms) and write (220)

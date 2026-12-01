@@ -1,17 +1,17 @@
 ---
 name: classicenhance
-description: "Use for plugins/classicenhance in gameengine2: the classic packs (the shareware pack or the player's own full game) enhanced on the player's own machine. Finding the pack (the release zip and its self-extracting LHA archive, an installed folder, the pack file) the full game's later packs layered over the first, known releases reported by SHA-256 and any other pack taken unverified; the local cache and its stages (pack, textures, lightmaps, sounds, models, pictures); the texture enhancer (the trained upscaler, a dual aggregation transformer on the CPU and on the GPU through compute shaders, its weights fetched at bake time; the edge-aware kernel; the height, normal, roughness and glow maps); the sound enhancer (noise reduction, 48 kHz, the rebuilt top band); the models as glTF and the effects the engine draws in their place; the pack's held weapons as view models (`weapons.hpp`, the `classic-weapons` lab); the lightmap stage's slot for the rebake; the `classicenhance` tool run by `ge tool`; and the line that keeps it legal: ship the pipeline, never its output."
+description: "Use for genres/classicenhance in gameengine2: the classic packs (the shareware pack or the player's own full game) enhanced on the player's own machine. Finding the pack (the release zip and its self-extracting LHA archive, an installed folder, the pack file) the full game's later packs layered over the first, known releases reported by SHA-256 and any other pack taken unverified; the local cache and its stages (pack, textures, lightmaps, sounds, models, pictures); the texture enhancer (the trained upscaler, a dual aggregation transformer on the CPU and on the GPU through compute shaders, its weights fetched at bake time; the edge-aware kernel; the height, normal, roughness and glow maps); the sound enhancer (noise reduction, 48 kHz, the rebuilt top band); the models as glTF and the effects the engine draws in their place; the pack's held weapons as view models (`weapons.hpp`, the `classic-weapons` lab); the lightmap stage's slot for the rebake; the `classicenhance` tool run by `ge tool`; and the line that keeps it legal: ship the pipeline, never its output."
 ---
 
 # The classic-enhance plugin
 
-`plugins/classicenhance/` (`ge_classicenhance`, namespace `ge::classicenhance`) takes the
+`genres/classicenhance/` (`ge_classicenhance`, namespace `ge::classicenhance`) takes the
 classic shareware pack a player already has and enhances it on their machine into a local
 cache. It depends on the core, `assets` (the inflater, SHA-256), `audio` (the spectrum and the
 resampler), `lab` (the PNG writer), `vfs`
 (the pack and zip archives), `camera` and `viewmodel` (the view, and the held weapon's form, place and light), `brush` (the
 maps) and `morph` (the models and sprites):
-`plugins/classicenhance/CMakeLists.txt`'s `ge_add_plugin` line is the list (`detail` for the
+`genres/classicenhance/CMakeLists.txt`'s `ge_add_genre` line is the list (`detail` for the
 spent shells' bounce and the surfaces their landings are heard on).
 
 **It is built in or left out** (`-DGE_PLUGINS_OFF=classicenhance`). What every game reads of it
@@ -25,7 +25,7 @@ settings (`app/look_cvars.hpp`: every switch, `r_enhance`, the three quality lev
 it by `if(TARGET ge_classicenhance)` and says so to its code (Shooter's Edge: `SE_CLASSIC_ENHANCE`,
 `shooters_edge_enhance`); left out, `Picture::enhance` is 0 so every switch reads off, and no
 setting, page, row or command of its is built (`tests/shooters_edge_enhance_module_test.cpp`).
-A new piece a game must read goes in `plugins/classic/enhance/`, never here.
+A new piece a game must read goes in `genres/classic/enhance/`, never here.
 
 ## The line that keeps it legal
 
@@ -54,7 +54,7 @@ A new piece a game must read goes in `plugins/classic/enhance/`, never here.
 - **Only the classic pack's own steps live here**: finding it, its palette's conventions (the
   fullbright range), what its texture names mean, and wiring its maps to the cache. A technique
   any game could use goes in the engine or the plugin that owns it (the light baker: `engine/`
-  and `plugins/brush`, row M40; fog, reflections, glow, eye adaptation: the renderer), and this
+  and `genres/brush`, row M40; fog, reflections, glow, eye adaptation: the renderer), and this
   plugin calls it.
 - **Paths come from the profile.** A stage or reader never writes a folder, an archive name or
   an asset path itself: it asks the source's profile (`profile.hpp`), so a second classic game is a
@@ -153,10 +153,10 @@ scratchpad in this container. The release zip's URL is kept in the working area
 
 ## The lightmap stage
 
-The baker (`engine/bake`) and its brush adapter (`plugins/brush/rebake.hpp`) are the lightmaps
+The baker (`engine/bake`) and its brush adapter (`genres/brush/rebake.hpp`) are the lightmaps
 work's (rows M40a and M40b); this plugin only wires them to the cache. `light_map` fills
 `RebakeInput` with `texture_means` and `brush::map_bake_lights` (the map's light entities as
-`plugins/brush/lights.hpp` reads them: the renderer's point lights read the same, so a light baked
+`genres/brush/lights.hpp` reads them: the renderer's point lights read the same, so a light baked
 and a light drawn live agree) and no sun or sky (the game draws both live, at the map's hour), and
 writes `write_rebaked`'s bytes (GERB version 2: irradiance, direction and the bounce alone). The
 stage's key carries its `LightmapOptions` and the textures stage's key, so new textures rebake.

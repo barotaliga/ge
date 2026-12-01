@@ -1,4 +1,4 @@
-// LAB `se-aim-spread`: the aim spread (plugins/shooter/aim_spread.hpp), the bot-likeness number
+// LAB `se-aim-spread`: the aim spread (genres/shooter/aim_spread.hpp), the bot-likeness number
 // the classic server keeps for each player and the match report carries. Two parts.
 //
 // SHOOTERS ON A RUNNING TARGET: a target strafes left and right at running speed, walking away
@@ -154,10 +154,10 @@ void shooters(gl::Lab& lab, double seconds, uint32_t seed) {
     lab.metric(key, rms, "half-box");
     if (bot && !(rms >= 0 && rms < 0.1))
       lab.fail(std::string("the ") + shooter_name(who) + " is not tight: spread " + fmt(rms, 3),
-               "Read aim_spread_sample in plugins/shooter/aim_spread.cpp; skill: shooter.");
+               "Read aim_spread_sample in genres/shooter/aim_spread.cpp; skill: shooter.");
     if (!bot && !(rms > 0.3))
       lab.fail(std::string("the ") + shooter_name(who) + " reads as held: spread " + fmt(rms, 3),
-               "Read aim_spread_rms in plugins/shooter/aim_spread.cpp; skill: shooter.");
+               "Read aim_spread_rms in genres/shooter/aim_spread.cpp; skill: shooter.");
   }
   lab.table(std::move(table));
   chart.frame.subtitle = "a target strafing at 320 u/s, 200 to 1200 units off";
@@ -234,7 +234,7 @@ const gl::LabSpec kSpec{
     "se-aim-spread",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "plugins/shooter/aim_spread (the aim spread), its column in the classic match report",
+    "genres/shooter/aim_spread (the aim spread), its column in the classic match report",
     "shooter",
     "Does an aim bot's line sit on one point of its target while a hand's falls all over it, "
     "and what do the server's bots read as in a match?",

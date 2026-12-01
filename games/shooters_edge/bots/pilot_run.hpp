@@ -1,4 +1,4 @@
-// THE PILOT'S RUNS: Shooter's Edge's pilot (plugins/shooterbots/pilot.hpp) played on its two maps,
+// THE PILOT'S RUNS: Shooter's Edge's pilot (genres/shooterbots/pilot.hpp) played on its two maps,
 // for the pilot's test and the `se-pilot` lab.
 // - The NAV COURSE (sim/nav_course.hpp), with no server: a player standing on a route's first node
 //   is moved by `run_command` with each command the pilot gives, its commands on the protocol's

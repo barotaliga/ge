@@ -749,7 +749,7 @@ function selftest() {
   }
   const shared = { struct: 0.05, structTokens: 12, names: 0.9, namesTokens: 200, numbers: 0, comments: 9, skeleton: 0.9, skeletonSteps: 40, rename: 1 };
   if (treeVerdict(shared).level !== "pass") (console.error("similarity selftest: shared names and comments alone fail the tree's verdict"), (ok = false));
-  const sides = treeSides(["engine/core/prng.hpp", "plugins/shooter/aim_help.cpp", "tests/shooter_aim_test.cpp", "tests/core_prng_test.cpp"]);
+  const sides = treeSides(["engine/core/prng.hpp", "genres/shooter/aim_help.cpp", "tests/shooter_aim_test.cpp", "tests/core_prng_test.cpp"]);
   if ((sides.get("MPL-2.0") ?? []).length !== 2 || (sides.get("GPL-2.0-or-later") ?? []).length !== 2)
     (console.error(`similarity selftest: the tree's sides are ${JSON.stringify([...sides])}`), (ok = false));
   if (ok) console.log("similarity selftest: ok");

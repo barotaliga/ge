@@ -1,4 +1,4 @@
-// Tests: the standard builtins over the VM alone (plugins/progs/stdlib.hpp), each by its standard
+// Tests: the standard builtins over the VM alone (genres/progs/stdlib.hpp), each by its standard
 // number: the vector math, the number text in the builtins' ring, the strings and the zone, the
 // words, min/max/bound, and random and randomvec drawn from the game's seeded generator, held to
 // the bit by tests/golden/progs_stdlib.txt.
@@ -301,7 +301,7 @@ TEST(random_and_randomvec_hold_their_golden_draws) {
   }
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kGolden));
-    out << "# plugins/progs/stdlib.hpp's own record: random (0) and randomvec (1) from seed 7, the "
+    out << "# genres/progs/stdlib.hpp's own record: random (0) and randomvec (1) from seed 7, the "
            "floats' bits (tests/progs_stdlib_test.cpp)\n";
     for (const auto& row : got) {
       char line[96];
