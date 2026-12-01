@@ -644,6 +644,8 @@ struct FxModule {
   void (*model_fx)(FxState& s, int code, const sh::Vec3f& at, const sh::Vec3f& way, double t);
   bool (*pack_hit)(FxState& s, int code, const double p[3], const double normal[3], double t,
                    FxFrame& out);
+  // The same for an effect named by our rules (false for any other name).
+  bool (*named_pack_hit)(FxState& s, const Effect& e, const double p[3], double t, FxFrame& out);
   bool (*classic_blast)(FxState& s, int code, const sh::Vec3f& at, const double p[3],
                         bool no_specks, double t, FxFrame& out);
   bool (*cable)(FxState& s, const Effect& e, double t);

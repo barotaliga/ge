@@ -15,6 +15,7 @@
 #include "console/console.hpp"
 #include "shooters_edge/menu/figures.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
+#include "shooters_edge/q2/menu/q2_pages.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
 

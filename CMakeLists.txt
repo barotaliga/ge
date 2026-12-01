@@ -115,7 +115,8 @@ endforeach()
 # The sources in the variable `var` less those of a game's module left out of the build (each
 # `<game>/<module>` in the global GE_MODULES_OFF, which a game's CMakeLists.txt fills: Shooter's
 # Edge's SE_MODULES): those under games/<game>/<module>/ and those that include one of its headers
-# ("<game>/<module>/..."). Called after the games are added.
+# ("<game>/<module>/...") or one of its tests' rigs ("<game>_<module>_*.hpp"). Called after the
+# games are added.
 function(ge_without_off_modules var)
   get_property(off_modules GLOBAL PROPERTY GE_MODULES_OFF)
   set(kept "")
@@ -125,7 +126,9 @@ function(ge_without_off_modules var)
       if(src MATCHES "/games/${off}/")
         set(drop TRUE)
       else()
-        file(STRINGS ${src} hits REGEX "^#include \"${off}/")
+        # its headers, or a test rig of its own (tests/<game>_<module>_*.hpp)
+        string(REPLACE "/" "_" rig ${off})
+        file(STRINGS ${src} hits REGEX "^#include \"(${off}/|${rig}_)")
         if(hits)
           set(drop TRUE)
         endif()

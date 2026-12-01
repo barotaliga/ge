@@ -31,6 +31,7 @@
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/menu/plate_letters.hpp"
 #include "shooters_edge/q2/client/q2_adapter.hpp"
+#include "shooters_edge/q2/menu/q2_pages.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "ui/image.hpp"
 

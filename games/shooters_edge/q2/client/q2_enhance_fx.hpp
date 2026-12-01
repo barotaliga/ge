@@ -11,7 +11,7 @@
 //
 // ge:summary Quake II's mission-pack blasts, hits and heat beams as classic enhance draws them
 // ge:keywords q2 mission-pack classic-enhance r_explosions r_hits r_beams tracker nuke
-// ge:keywords explosion1-big heat-beam electric-sparks flechette blaster2 q2_blast_of
+// ge:keywords explosion1-big heat-beam electric-sparks flechette blaster2
 // ge:keywords q2_pack_hit_of
 // ge:skill render shooter
 // ge:test tests/shooters_edge_q2_model_fx_test.cpp
@@ -20,26 +20,6 @@
 #include "shooters_edge/app/weapon_fx.hpp"
 
 namespace shooters_edge::client {
-
-// The kind of blast explosion code `code` is drawn as.
-constexpr effects::BlastOf q2_blast_of(int code) {
-  switch (code) {
-    case 53:  // explosion1, big
-      return effects::BlastOf::big;
-    case 51:  // the nuke's
-      return effects::BlastOf::huge;
-    case 47:  // the tracker's
-      return effects::BlastOf::dark;
-    case 35:  // the plain one and explosion1 without particles
-    case 54:
-      return effects::BlastOf::bare;
-    case 8:  // a grenade's, in the air or in water
-    case 18:
-      return effects::BlastOf::grenade;
-    default:
-      return effects::BlastOf::common;
-  }
-}
 
 // A pack's hit: its sparks, and whether their flick lights the face.
 struct Q2PackHit {

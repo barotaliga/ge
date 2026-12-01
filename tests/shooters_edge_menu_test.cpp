@@ -43,6 +43,7 @@
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/plate_letters.hpp"
+#include "shooters_edge/q2/menu/q2_pages.hpp"
 #include "ui/raster.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"

@@ -21,6 +21,7 @@
 #include "net/tcp_socket.hpp"
 #include "net/transport.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/q2/menu/q2_pages.hpp"
 
 namespace sm = shooters_edge::menu;
 using namespace ge::ui;

@@ -63,6 +63,11 @@
 namespace ge::classic {
 
 inline constexpr uint8_t kQ2Grenade = 1, kQ2Rocket = 2;  // an explosion's kind (0: any other)
+// Which of cl_disable_explosions' and cl_disable_particles' kinds blast `code` is: a rocket's (in
+// the air or in water), a grenade's, or neither (0).
+constexpr uint8_t q2_blast_kind(int code) {
+  return code == 7 || code == 17 ? kQ2Rocket : code == 8 || code == 18 ? kQ2Grenade : 0;
+}
 
 struct Q2FxSwitches {
   int no_particles = 0;         // cl_disable_particles
