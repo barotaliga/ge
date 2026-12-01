@@ -52,13 +52,14 @@ enum Kind : uint32_t {
 inline constexpr int kKinds = 10;
 
 // One vertex: engine metres, the texture's texels, the lightmap atlas's uv (its first style's
-// layer), the normal, the texture's rectangle in the atlas (mip 0 texels: x, y, w, h), its kind,
-// the map vertex it was made from, its place in the rebaked atlas (rebake.hpp; −1 when there is
-// none), its face's light styles (four bytes, the first in the low byte, 255 past the last; the
-// k-th style's lightmap is layer k of the atlas) and its texture's animation (`Scene::frames`:
-// the sequence's first frame in the low 16 bits, its frame count in the next 7, kAnimFlowing when
-// the picture slides along the face (`Texture::flowing`), this texture's own frame in the top 8;
-// 0 a still texture).
+// layer; with none -1 -1, -2 -2 a lit map's plain face left dark, a liquid's face its map marks a
+// third or two thirds opaque -1 and that opacity), the normal, the texture's rectangle in the atlas
+// (mip 0 texels: x, y, w, h), its kind, the map vertex it was made from, its place in the rebaked
+// atlas (rebake.hpp; −1 when there is none), its face's light styles (four bytes, the first in the
+// low byte, 255 past the last; the k-th style's lightmap is layer k of the atlas) and its texture's
+// animation (`Scene::frames`: the sequence's first frame in the low 16 bits, its frame count in the
+// next 7, kAnimFlowing when the picture slides along the face (`Texture::flowing`), this texture's
+// own frame in the top 8; 0 a still texture).
 struct DrawVertex {
   float pos[3];
   float st[2];
@@ -196,7 +197,8 @@ struct Scene {
   // full-colour picture): the software look then falls back to the classic one.
   Atlas palette_indices;
   // THE COLOURMAP (`set_colormap`): kColormapRows rows of 256 colours, sRGB RGBA8, row r the
-  // palette's colours at the r-th light level, 0 the brightest; empty until a game sets it.
+  // palette's colours at the r-th light level, 0 the brightest, then a row of the palette itself
+  // (kPaletteRow: what an unlit texel shows); empty until a game sets it.
   Atlas colormap;
   // The lightmaps, a luxel's border round each, in `light_layers` layers stacked down the atlas:
   // layer k holds every face's k-th style (a face's place the same in each).
@@ -285,6 +287,8 @@ inline constexpr uint8_t kFlatSurface[4] = {128, 128, 255, 191};
 // bytes) into `Scene::colormap`; false (and the colourmap left empty) when `rows` is shorter than
 // kColormapRows * 256 or the palette than 768.
 inline constexpr uint32_t kColormapRows = 64;
+// The colourmap atlas's row past the light levels: the palette as it is.
+inline constexpr uint32_t kPaletteRow = kColormapRows;
 bool set_colormap(Scene& scene, std::span<const uint8_t> rows, std::span<const uint8_t> palette);
 
 // The map `path` in `pack` read and made ready, with `palette` (768 bytes) for its pixels.

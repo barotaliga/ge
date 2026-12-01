@@ -65,10 +65,17 @@ double alpha_of(const Options& o, Kind k) {
 // Whether kind `k` is drawn see-through (or not at all, at 0 and under) rather than with the world.
 bool see_through(const Options& o, Kind k) { return alpha_of(o, k) < 1; }
 
+// Whether kind `k`'s faces are each at its own opacity (Options::face_alpha): drawn in both
+// passes, each face in the one its opacity picks.
+bool own_alpha(const Options& o, Kind k) {
+  return o.face_alpha && o.mode == Mode::classic && k != kGlass && k != kGlassThin &&
+         alpha_of(o, k) == 1;
+}
+
 // Whether any liquid drawn here is see-through (the visibility then cannot hide what lies past it).
 bool see_through_any(const Options& o) {
   for (Kind k : {kWarp, kTele, kWater, kSlime, kLava})
-    if (drawn_here(o, k) && see_through(o, k)) return true;
+    if (drawn_here(o, k) && (see_through(o, k) || own_alpha(o, k))) return true;
   return false;
 }
 
@@ -1183,6 +1190,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   set4(d.staged.gl, gl ? std::max(o.gl_gamma, 0.01) : 1, gl ? std::max(o.gl_light_gain, 0.0) : 1,
        gl ? std::max(o.gl_light_cap, 0.0) : 0,
        (gl && !o.gl_glow ? 1 : 0) + (gl && o.gl_mip_nearest ? 2 : 0));
+  set4(d.staged.faces, o.face_alpha && o.mode == Mode::classic ? 1 : 0, 0, 0, 0);
   set4(d.staged.paint, std::clamp(o.saturation, 0.0, 1.0), o.invert ? 1 : 0,
        std::clamp(o.lightmap_saturation, 0.0, 1.0), std::clamp(o.dlight_falloff, 0, 2));
   set4(d.staged.info4, o.bump, o.pack_sky ? 1 : 0, parallax > 0 ? o.parallax_reach : 0,
@@ -1489,8 +1497,8 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     pass.SetVertexBuffer(0, d.vertices);
     pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);
     for (Kind k : {kWarp, kTele, kWater, kSlime, kLava, kGlass, kGlassThin}) {
-      if (!drawn_here(d.options, k) || !see_through(d.options, k) || d.range[k][1] == 0 ||
-          alpha_of(d.options, k) <= 0)
+      if (!drawn_here(d.options, k) || d.range[k][1] == 0 ||
+          (!own_alpha(d.options, k) && (!see_through(d.options, k) || alpha_of(d.options, k) <= 0)))
         continue;
       for (int phase = 0; phase < (culled ? 2 : 1); ++phase) {
         if (culled)

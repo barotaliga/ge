@@ -327,6 +327,35 @@ TEST(a_38_maps_windows_are_drawn_see_through_and_unlit) {
     if (v.kind == ba::kGlassThin) CHECK(v.lm[0] < 0 && v.lm[1] < 0);
 }
 
+TEST(a_38_map_s_see_through_liquid_carries_its_own_opacity) {
+  // A warped floor its map draws a third opaque keeps its liquid's kind, with no lightmap and its
+  // opacity beside it (lm -1 and a third: bsp_draw.hpp's face_alpha); a whole one carries -1 -1.
+  ge::brush::Fixture f = ge::brush::sample_fixture();
+  f.rooms[0].floor = "*window_water";
+  f.rooms[1].floor = "*water1";
+  std::vector<uint8_t> map;
+  std::string error;
+  CHECK_MSG(ge::brush::write_bsp(f, ge::brush::Family::v38, &map, &error), error);
+  ba::Pack pack;
+  pack.bytes = map;
+  pack.files.push_back({"maps/pool.bsp", 0, uint32_t(map.size())});
+  ba::Scene s;
+  CHECK_MSG(ba::load_scene(pack, "maps/pool.bsp", grey_palette(), &s, &error), error);
+  int third = 0, whole = 0;
+  for (const ba::DrawVertex& v : s.vertices) {
+    if (v.kind != ba::kWater && v.kind != ba::kWarp) continue;
+    CHECK(v.lm[0] == -1);
+    if (v.lm[1] > 0) {
+      CHECK(std::abs(v.lm[1] - 1.0f / 3) < 1e-6f);
+      ++third;
+    } else {
+      CHECK(v.lm[1] == -1);
+      ++whole;
+    }
+  }
+  CHECK(third > 0 && whole > 0);
+}
+
 TEST(a_38_map_s_lamps_glow_in_their_bright_texels_and_a_flowing_face_slides) {
   // The hall's ceiling a lamp, the side room's floor flowing; every texture 16 x 16, its left half
   // bright and its right half dim.
@@ -541,7 +570,7 @@ TEST(the_colormap_resolves_each_row_through_the_palette_and_refuses_a_short_one)
   for (size_t r = 0; r < ba::kColormapRows; r++)
     for (size_t i = 0; i < 256; i++) rows[r * 256 + i] = uint8_t((i + r) & 255);
   CHECK(ba::set_colormap(s, rows, palette));
-  CHECK(s.colormap.width == 256 && s.colormap.height == ba::kColormapRows);
+  CHECK(s.colormap.width == 256 && s.colormap.height == ba::kColormapRows + 1);
   CHECK(s.colormap.levels.size() == 1);
   const auto& px = s.colormap.levels[0];
   for (size_t r : {size_t(0), size_t(31), size_t(63)})
@@ -551,6 +580,11 @@ TEST(the_colormap_resolves_each_row_through_the_palette_and_refuses_a_short_one)
       CHECK(px[at] == palette[idx * 3] && px[at + 1] == palette[idx * 3 + 1]);
       CHECK(px[at + 2] == palette[idx * 3 + 2] && px[at + 3] == 255);
     }
+  for (size_t i : {size_t(0), size_t(7), size_t(255)}) {  // the palette's own row
+    const size_t at = (size_t(ba::kPaletteRow) * 256 + i) * 4;
+    CHECK(px[at] == palette[i * 3] && px[at + 1] == palette[i * 3 + 1]);
+    CHECK(px[at + 2] == palette[i * 3 + 2]);
+  }
   rows.resize(rows.size() - 1);
   CHECK(!ba::set_colormap(s, rows, palette));
   CHECK(s.colormap.levels.empty());

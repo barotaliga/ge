@@ -297,6 +297,10 @@ struct Options {
   // under 1, the cull's potentially visible set is left out (`pvs`): a map's visibility was
   // rarely made to see through its water, and the frustum and the pyramid still cull.
   double liquid_alpha[4] = {1, 1, 1, 1};
+  // A LIQUID FACE'S OWN OPACITY: a kind at 1 above drawn with the world where its faces are whole
+  // and in "bsp.liquids" where its map marks a face a third or two thirds opaque (draw_data.hpp's
+  // DrawVertex, `lm`), at that (Quake II's see-through water); the classic mode's alone.
+  bool face_alpha = false;
   // FLAT COLOURS (r_drawflat, r_fastsky): the solid faces drawn in one colour each in place of
   // their textures, still under their light: a floor (a face whose normal points up, within 45
   // degrees of straight up) in `floor_colour`, every other face (walls and ceilings) in
@@ -439,6 +443,8 @@ struct GpuBsp {
   // their cap (gl_light_cap, 0 none), w flags: 1 no texel lights itself (gl_glow off), 2 the mip
   // nearest (gl_mip_nearest).
   float gl[4];
+  // The liquids' faces: x 1 each at its own opacity where its map marks one (Options::face_alpha).
+  float faces[4];
 };
 
 // THE SOFTWARE LOOK'S MIP A FACE (Options::software_view): each face clipped to the view's sides

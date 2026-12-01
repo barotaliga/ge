@@ -649,10 +649,6 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
         std::pair{"s_auto_focus", "s_autofocus"}, std::pair{"homedir", "fs_homedir"},
         std::pair{"net_enable_ipv6", "net_ipv6"}})
     v.add_synonym(name, ours);
-  // Its renderer by name: the software one (soft) or the 3D card's (gl), the classic look's
-  // r_software (classic/app/look.hpp).
-  if (v.find("r_software") != nullptr)
-    v.add_mapped_synonym("vid_ref", "r_software", {{"soft", "1"}, {"gl", "0"}});
   // Its chat sound (0 none, 1 talk, 2 talk1, or a name) over s_chat (chat_lines.hpp), and
   // what a line typed in the console is (0 a command, 1 said, 2 said to the team) over con_chat.
   if (b.chat != nullptr) add_q2_chat_sound(c, *b.chat), add_q2_chat_place(c, *b.chat);

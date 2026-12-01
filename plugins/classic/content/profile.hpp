@@ -120,6 +120,9 @@ struct Profile {
   double gl_gamma = 1;
   double gl_light_gain = 1;
   double gl_light_cap = 0;
+  // Whether its maps mark a liquid's faces see-through one by one (Quake II's third and two
+  // thirds), the classic looks drawing each so (brush/app/bsp_draw.hpp's Options::face_alpha).
+  bool face_alpha = false;
 };
 
 // Quake's material words.
@@ -207,6 +210,7 @@ inline constexpr Profile kProfiles[] = {
         .packs = kQ2Packs,
         .light_step = 32,
         .light_brightest = true,
+        .face_alpha = true,
     },
 };
 
