@@ -52,3 +52,14 @@ frames to settle, each 60 frames' median GPU span is read against `r_budget` (8.
 steps one level down and that level becomes the ceiling, under three quarters of it steps one up
 (no higher than 9); a new window size starts over; a level typed or a setting changed by hand ends
 it (`tests/shooters_edge_quality_test.cpp`). **Open:** the Mac's run again.
+
+**2026-12-01 (three swap images at 120 Hz):** the Mac's run at a779c2b with `vid_framelatency 2`
+gave 77-99 fps with hitches, frames at 1 and 2 refreshes in turn; `profile 120` put 73-82% of the
+frame in the swap chain's acquire and the rest of the CPU at 1.7-4.4 ms; `vid_framelatency 3` gave a
+steady 120.0 fps, no hitches, jitter 0.33 ms, windowed and fullscreen. Two images were the fault:
+at 120 Hz a refresh (8.3 ms) is shorter than a frame's CPU and GPU end to end, so the next acquire
+waited for the display. A display of 120 Hz or more now always gets three images
+(`kThreeImagesHz`, `swap_images_at`, `engine/platform/window.hpp`; `pace` sets them again when
+the window moves across it; `tests/platform_pacing_test.cpp`); the frame gate still holds
+`vid_framelatency`. The acquire's wait is never a frame's cost (`frame_cost`'s contract).
+**Open:** the Mac's run again at `vid_framelatency 2` (three images, the gate at two).
