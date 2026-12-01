@@ -240,6 +240,45 @@ TEST(the_contents_by_cubes_answer_as_the_walk_does) {
   }
 }
 
+// The grid found by halving ranges of cubes is the grid of every cube walked alone, cube for
+// cube: on both fixtures at three cube sizes, and on mutated maps (a damaged tree keeps the walk).
+TEST(the_contents_by_ranges_are_each_cube_s_own) {
+  const auto same_grid = [](const sh::Hull& h, sh::Vec3f lo, sh::Vec3f hi, float cell) {
+    const sh::ContentsCells a = sh::contents_cells(h, lo, hi, cell);
+    const sh::ContentsCells b = sh::contents_cells_by_cube(h, lo, hi, cell);
+    CHECK(a.n[0] == b.n[0] && a.n[1] == b.n[1] && a.n[2] == b.n[2]);
+    CHECK(a.at == b.at);
+  };
+  for (br::Family family : {br::Family::v29, br::Family::bsp2}) {
+    const MapServer m(family);
+    const sh::BrushModel& w = m.world.models[0];
+    for (float cell : {4.0f, 16.0f, 64.0f}) same_grid(w.hulls[0], w.mins, w.maxs, cell);
+  }
+  const std::vector<uint8_t> base = written(br::Family::v29);
+  ge::core::Rng rng = ge::core::make_rng(29);
+  int compared = 0;
+  for (int n = 0; n < 200; ++n) {
+    std::vector<uint8_t> b = base;
+    for (int k = 0; k < 4; ++k) {
+      const size_t at = size_t(ge::core::next(rng) * double(b.size())) % b.size();
+      b[at] = uint8_t(ge::core::next(rng) * 256.0);
+    }
+    br::Map map;
+    sh::BspWorld w;
+    std::string error;
+    if (!br::read_bsp(b, &map, &error) || !sh::bsp_world(map, &w, &error)) continue;
+    const sh::BrushModel& m0 = w.models[0];
+    bool finite = true;
+    for (int a = 0; a < 3; ++a)
+      finite = finite && std::isfinite(m0.mins[a]) && std::isfinite(m0.maxs[a]) &&
+               m0.maxs[a] - m0.mins[a] < 1e5f && m0.maxs[a] >= m0.mins[a];
+    if (!finite) continue;
+    same_grid(m0.hulls[0], m0.mins, m0.maxs, 16);
+    ++compared;
+  }
+  CHECK(compared > 20);
+}
+
 TEST(a_mutated_map_that_reads_is_traced_to_an_end) {
   const std::vector<uint8_t> base = written(br::Family::v29);
   ge::core::Rng rng = ge::core::make_rng(18);

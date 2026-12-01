@@ -5,6 +5,7 @@
 //
 // ge:summary Tests the picture quality 0 to 10: the table against the console, the menu's row
 // ge:keywords test quality r_quality quality-preset custom menu-quality preset_level
+// ge:keywords r_budget quality-auto
 // ge:skill console testing
 #include <string>
 
@@ -26,9 +27,19 @@ namespace {
 struct Window {
   shooters_edge::look::Picture picture;
   gc::Console con;
+  sm::QualityAuto automatic;
   Window() {
     shooters_edge::look::add_picture_cvars(con, picture);
-    sm::add_quality(con);
+    sm::add_quality(con, &automatic);
+  }
+  // A second of frames at `span` ms of GPU time each, 1920x1080; the last level stepped to.
+  int frames(double span, int n = 120) {
+    int stepped = -1;
+    for (int i = 0; i < n; i++) {
+      const int to = sm::quality_auto_frame(con, automatic, span, 1920, 1080);
+      if (to >= 0) stepped = to;
+    }
+    return stepped;
   }
 };
 
@@ -85,7 +96,32 @@ TEST(a_level_writes_the_settings_and_they_stay_the_players) {
       w.con.output()[before] == "r_quality is custom: nearest is 0, but for r_textures_upscale.",
       w.con.output()[before]);
   CHECK(w.con.output().back().starts_with("Related: "));  // after the levels
-  CHECK(w.con.output()[w.con.output().size() - 3].find("10: every map light") != std::string::npos);
+  CHECK(w.con.output()[w.con.output().size() - 4].find("10: every map light") != std::string::npos);
+  CHECK(w.con.output()[w.con.output().size() - 3].find("auto: the level") != std::string::npos);
+}
+
+TEST(auto_steps_down_while_the_gpu_is_over_budget_and_never_back_over) {
+  Window w;
+  w.con.execute("r_quality auto");
+  CHECK(w.automatic.on);
+  CHECK(w.frames(11.3, 90) == sm::kQualityShipped - 1);  // 30 settling, then 60 read: 9 to 8
+  CHECK(gc::preset_level(w.con.cvars(), sm::quality_table()) == sm::kQualityShipped - 1);
+  CHECK(w.frames(6.0, 900) == -1);  // under budget but above three quarters of it: it stays
+  CHECK(w.frames(2.0, 900) == -1);  // far under, but 9 was over budget here: never back to it
+  CHECK(gc::preset_level(w.con.cvars(), sm::quality_table()) == sm::kQualityShipped - 1);
+}
+
+TEST(auto_steps_up_to_the_shipped_level_and_stops_on_a_hand_change) {
+  Window w;
+  w.con.execute("r_quality 4");
+  w.con.execute("r_quality auto");
+  CHECK(w.frames(2.0, 900) == sm::kQualityShipped);  // one level a read, up to 9, never 10
+  CHECK(gc::preset_level(w.con.cvars(), sm::quality_table()) == sm::kQualityShipped);
+  w.con.execute("r_ao 0");  // the player's own mix: auto lets go
+  CHECK(w.frames(20.0) == -1 && !w.automatic.on);
+  w.con.execute("r_quality auto");
+  w.con.execute("r_quality 3");  // a level typed ends auto too
+  CHECK(!w.automatic.on && w.frames(20.0) == -1);
 }
 
 TEST(the_menu_row_shows_the_level_or_custom) {
