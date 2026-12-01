@@ -72,6 +72,23 @@ data in its content row (`plugins/classic/content/profile.hpp`: `colormap`, `lig
 - Not yet: models through the colormap, the liquids' sine warp exact, Quake II's sky box. The
   exit and each map's score: `docs/goals/M70.md`.
 
+## The 3D-card look (`r_opengl`)
+
+`r_software 0`, spelled `r_opengl 1` too (Quake II's `vid_ref gl`), draws the classic look as the
+games' 3D-card renderers did (`Options::gl_*` in `plugins/brush/app/bsp_draw.hpp`, `gl_filtered`
+in `bsp.wgsl`; each game's numbers in its content row: `gl_gamma`, `gl_light_gain`,
+`gl_light_cap`):
+
+- **Textures filtered inside the nearest mip** (the auto `r_texturemode`, or any `*_MIPMAP_NEAREST`),
+  bilinear in the display's values, never blended with the next mip, no taps along a slant.
+- **The texels' gamma** before the filter: Quake's 0.7 on each of the palette's 256 steps
+  (`(c + 1) / 256` to the power), a brighter picture than its software one; Quake II's 1.
+- **The light:** Quake's luxel is its byte times 264 over 128, clipped at 255 (a texel never
+  brighter than painted); Quake II's unchanged.
+- **No texel lights itself**, and the picture is not pulled to the palette at the end.
+
+The exit and each map's score: `docs/goals/M71.md`.
+
 ## Brought and left behind
 
 | Benefit, now every game's | From | Layer |
