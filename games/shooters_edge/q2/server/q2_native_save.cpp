@@ -276,7 +276,7 @@ bool native_restart(NativeHost& h, std::string& error) {
 void native_leave(NativeQ2& s, MapChange change) {
   NativeHost& h = *s.host;
   if (h.dead || h.game == nullptr) return;
-  const LevelString next = level_string(h.level);
+  const ge::classic::LevelString next = ge::classic::level_string(h.level);
   if (change != MapChange::change_level || next.unit) {
     wipe(h);
     return;

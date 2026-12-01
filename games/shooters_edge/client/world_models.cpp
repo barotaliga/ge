@@ -5,6 +5,7 @@
 // ge:keywords bubbles r_bubbles_share
 // ge:skill render shooter morph
 #include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/client/client_module.hpp"
 
 #include "shooters_edge/client/burning.hpp"
 
@@ -34,7 +35,6 @@
 #include "shooters_edge/app/figure_frames.hpp"
 #include "shooters_edge/client/model_shadow.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/qc_server.hpp"
 #include "vfs/search.hpp"
 
@@ -600,7 +600,8 @@ void place_models(const Listen& l, std::vector<Placed>& out) {
                                : std::string{};
   const int models = int(s.models.size());
   const bool qc = l.rules != nullptr && sv::qc_of(*l.rules) != nullptr;
-  const bool q2 = l.rules != nullptr && sv::q2_of(*l.rules) != nullptr;
+  const ClientModule* rules_module = listen_module(l);  // its rows carry Quake II's look bits
+  const bool q2 = rules_module != nullptr && rules_module->q2_look_bits;
   for (int e = 1; e < s.sv.num_edicts; e++) {
     const sh::Edict& ed = s.sv.edicts[size_t(e)];
     if (ed.free || ed.modelindex <= 0 || ed.modelindex >= models || e == me) continue;
@@ -859,8 +860,8 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
       k.frames = models::frame_groups(model);
       k.skins = models::skin_groups(model);
       k.spin = (model.flags & kSpin) != 0;
-      for (int item = 0; item < sv::kSqItemCount && !k.q2_turns; item++)
-        k.q2_turns = name == sv::kSqItems[item].model && sv::sq_turns(item);
+      for (const ClientModule* cm : client_modules())  // a game's items that turn where they lie
+        k.q2_turns = k.q2_turns || (cm->item_turns != nullptr && cm->item_turns(name));
       k.flags = model.flags;
       k.synced = model.synced;
       bool any_stand_in = false;

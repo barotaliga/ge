@@ -1054,7 +1054,7 @@ void use(Q2Server& s, int target, int activator, int depth, int other) {
       if (s.intermission_at > 0 || !s.pending_map.empty() || s.game_over) return;
       std::string to = e.map;
       if (s.map_name == "fact1" && to == "fact3") to = "fact3$secret1";  // the secret exit's spot
-      const LevelString next = level_string(to);
+      const ge::classic::LevelString next = ge::classic::level_string(to);
       s.next_spawn = next.spawn;
       s.next_unit = next.unit;
       if (s.next_unit) s.cross_bits = 0;  // a new unit

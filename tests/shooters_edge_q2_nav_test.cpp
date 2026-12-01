@@ -26,6 +26,7 @@
 #include "shooterbots/map_nav.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/bots/quake_maps.hpp"
+#include "shooters_edge/q2/bots/q2_arsenal.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {

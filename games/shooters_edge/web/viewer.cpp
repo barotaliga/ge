@@ -37,6 +37,7 @@
 #include "platform/window.hpp"
 #include "render/moon.hpp"
 #include "shooters_edge/app/look.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
@@ -50,7 +51,6 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/livemap/watch.hpp"
-#include "shooters_edge/q2/client/q2_adapter.hpp"
 #include "shooters_edge/web/join.hpp"
 #include "shooters_edge/web/play.hpp"
 #include "tv/node.hpp"
@@ -305,8 +305,9 @@ int main(int argc, char** argv) {
     const cl::DemoState& s = cl::demo_drawn(t);
     if (!world || s.models.size() != world_models) {
       // The recording's own game: its palette, its models' families.
-      const cl::GameAdapter& game =
-          s.format == cl::DemoFormat::q2 ? cl::q2_adapter() : cl::qw_adapter();
+      const cl::GameAdapter& game = s.module != nullptr && s.module->adapter != nullptr
+                                        ? s.module->adapter()
+                                        : cl::qw_adapter();
       world = cl::create_world_draw(*device, files, *map, w, h, surface.format(), look, {}, error,
                                     {s.models, {}, cl::demo_vweps(s)}, game);
       if (!world)

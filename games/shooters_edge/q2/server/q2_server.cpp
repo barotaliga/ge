@@ -1671,7 +1671,7 @@ bool sq_console(void* r, const std::string& line) {
     // (stop the server when the map is missing) is taken off.
     std::string text(ge::progs::word(w, 1));
     if (!text.empty() && text.front() == '!') text.erase(0, 1);
-    const LevelString ls = level_string(text);
+    const ge::classic::LevelString ls = ge::classic::level_string(text);
     s.pending_map = ls.map;
     s.cinematic = ls.shows;
     s.next_spawn = ls.spawn;

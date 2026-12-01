@@ -7,7 +7,9 @@
 // - **Its rules**: which maps its rules run (`takes_map`: Quake II's take a map that carries
 //   brushes) and a runner of them made from the server's numbers (`make_rules`).
 // - **Its saves**: the map a save of its rules' own game names (`save_map`), and a mission
-//   pack's first map by its folder (`pack_start_map`).
+//   pack's first map by its folder (`pack_start_map`), a save asked of its rules (`ask_load`).
+// - **Its game libraries**: a mod folder's library (`find_library`) hosted as rules
+//   (`library_rules`); which runners are its own (`runs`) and whether they keep a campaign.
 // - **Not built**: `game_module` answers null, so the shared code says the game is not in this
 //   build instead of running another's rules.
 //
@@ -15,15 +17,18 @@
 //
 // ge:summary The game module table: each built classic game's rules answered for the shared code
 // ge:keywords game-module module-table se_games modular-build game_module game_modules
-// ge:keywords make_rules takes_map module-of
+// ge:keywords make_rules takes_map module-of library_rules rules_module keeps_campaign ask_load
 // ge:skill shooter
 // ge:test tests/shooters_edge_game_module_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "shooters_edge/server/rules_runner.hpp"
 
@@ -36,6 +41,16 @@ struct ModuleRules {
   float speedjump = 0;            // pm_speedjump's default (0 off)
   bool clients_take_view = true;  // the QuakeWorld protocol's clients take the server's view
   std::string folder;             // the game folder the server starts on (a mission pack's)
+};
+
+// What a server hosts a module's game library with (`GameModule::library_rules`).
+struct LibraryRules {
+  std::filesystem::path library;  // the game library's file
+  int max_clients = 8;
+  std::string game;  // the mod's folder name ("" the base game)
+  // Settings set before the game starts (a server's cfg, `+set`): the library's start reads them.
+  std::vector<std::pair<std::string, std::string>> settings;
+  std::span<const uint8_t> map_file;  // the map's file as read (empty: a map without one)
 };
 
 struct GameModule {
@@ -51,6 +66,22 @@ struct GameModule {
                           std::string& error) = nullptr;
   // A mission pack's own first map by its game folder (empty: the game's start map); null: none.
   std::string (*pack_start_map)(const std::string& folder) = nullptr;
+  // The game library of its interface a server loads for mod folder `game` under `root` (the base
+  // folder `base` when the mod has none, or `game` is empty); false when neither holds one. Null:
+  // it plays no game libraries.
+  bool (*find_library)(const std::filesystem::path& root, const std::string& game,
+                       const std::string& base, std::filesystem::path& out) = nullptr;
+  // Its game library `opt.library` hosted as rules (empty, with `error`, when it does not load).
+  RulesRunner (*library_rules)(const LibraryRules& opt, std::string& error) = nullptr;
+  // Whether `rules` are its own: its rules, or one of its game libraries playing.
+  bool (*runs)(const RulesRunner& rules) = nullptr;
+  // A save of its game asked of its `rules`, loaded at their next start; false with `error` when
+  // the save is refused. Null: its rules load no saves.
+  bool (*ask_load)(const RulesRunner& rules, std::span<const uint8_t> bytes,
+                   const std::string& name, std::string& error) = nullptr;
+  // Whether its `rules` keep a campaign from level to level (the bodies carried, the cross-level
+  // state), so a level change starts the next map on them rather than on new rules.
+  bool (*keeps_campaign)(const RulesRunner& rules) = nullptr;
 };
 
 // Every module this build holds, in SE_GAMES's order.
@@ -59,5 +90,10 @@ std::span<const GameModule* const> game_modules();
 const GameModule* game_module(std::string_view id);
 // The module whose rules run `map`, or null when a program's rules run it.
 const GameModule* module_for_map(const MapSpec& map);
+// The module whose game library the game folder `folder` itself holds (a mod's own), the library
+// into `lib`; null when it holds none.
+const GameModule* folder_library(const std::string& folder, std::filesystem::path& lib);
+// The module whose rules `rules` are (`runs`), or null when a program's rules play.
+const GameModule* rules_module(const RulesRunner& rules);
 
 }  // namespace shooters_edge::server
