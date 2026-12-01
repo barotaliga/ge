@@ -57,7 +57,7 @@ float sweep_box(sh::Vec3f start, sh::Vec3f end, sh::Vec3f mins, sh::Vec3f maxs, 
   }
   if (start_in) {
     normal = {};
-    return end_in ? 0 : -1;
+    return end_in ? 0.0f : -1.0f;
   }
   // (From below any start: a box touching a face and moving into it meets that face at 0 with
   // its normal; started at 0, the face was never taken, and a zero normal held him there for good,
