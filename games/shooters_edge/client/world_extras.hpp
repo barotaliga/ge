@@ -3,9 +3,9 @@
 // refracting, rippled), the lava and the slime (render/liquid.hpp), the torches' burning gas and
 // the braziers' bonfires throwing sparks into the wind (brush/app/bsp_flames.hpp, r_bonfires) and
 // the weather that falls through the open sky (brush/app/bsp_weather.hpp). Each reads the player's
-// switch (games/shooters_edge/classicenhance's `Switches`, the switches' cvars) every frame, so `r_water 0` in
-// the console shows the pack's own warped water on the next frame; the classic look draws none of
-// them.
+// switch (games/shooters_edge/classicenhance's `Switches`, the switches' cvars) every frame, so
+// `r_water 0` in the console shows the pack's own warped water on the next frame; the classic look
+// draws none of them.
 //
 // The lava's heat haze and the gas over lava and slime are the liquids' own (r_heathaze,
 // r_fumes), stirred into plumes round the bodies burning or fuming in them (`stir_extras`).

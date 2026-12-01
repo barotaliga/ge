@@ -23,13 +23,13 @@
 
 #include "audio/fft.hpp"
 #include "audio/resample.hpp"
-#include "shooters_edge/classicenhance/sound.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num.hpp"
 #include "core/num_text.hpp"
 #include "core/prng.hpp"
 #include "lab/lab.hpp"
 #include "lab/sound.hpp"
+#include "shooters_edge/classicenhance/sound.hpp"
 
 namespace ce = ge::classicenhance;
 namespace libm = ge::core::libm;

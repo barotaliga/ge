@@ -31,12 +31,12 @@
 
 #include "brush/compile/compile.hpp"
 #include "brush/compile/plan.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "progs/file.hpp"
 #include "progs/vm.hpp"
 #include "shooter/liquid_harm.hpp"
+#include "shooters_edge/classicenhance/source.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "shooters_edge/server/campaign.hpp"

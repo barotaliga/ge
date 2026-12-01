@@ -24,7 +24,6 @@
 #include <vector>
 
 #include "brush/write.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
@@ -33,6 +32,7 @@
 #include "shooterbots/knowledge.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/bots/pack_fight.hpp"
+#include "shooters_edge/classicenhance/source.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/net/qw_team.hpp"
 #include "shooters_edge/server/bsp_map.hpp"

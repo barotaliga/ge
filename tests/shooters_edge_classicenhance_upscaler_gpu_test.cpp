@@ -1,6 +1,6 @@
-// games/shooters_edge/classicenhance/app/upscaler_gpu.hpp: the small seeded network run through the compute
-// shaders gives the CPU's picture within 1e-4 at every size the window attention pads (a map
-// smaller than a window, one that is not a whole number of windows, one that is), and the
+// games/shooters_edge/classicenhance/app/upscaler_gpu.hpp: the small seeded network run through the
+// compute shaders gives the CPU's picture within 1e-4 at every size the window attention pads (a
+// map smaller than a window, one that is not a whole number of windows, one that is), and the
 // texture enhancer runs it through the device it is handed.
 //
 // ge:summary Test: the texture upscaler on the GPU against the CPU's run of the same network
@@ -10,10 +10,10 @@
 #include <string>
 
 #include "check.hpp"
+#include "gpu_support.hpp"
 #include "shooters_edge/classicenhance/app/upscaler_gpu.hpp"
 #include "shooters_edge/classicenhance/texture.hpp"
 #include "shooters_edge/classicenhance/upscaler.hpp"
-#include "gpu_support.hpp"
 
 namespace ce = ge::classicenhance;
 

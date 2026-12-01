@@ -1,7 +1,7 @@
-// The enhancing watched (games/shooters_edge/classicenhance/progress.hpp): the board follows the pipeline's
-// reports stage by stage (waiting, running with its count and item, done, up to date, failed),
-// its whole fraction and the time left on the caller's clock, the last textures kept small and
-// at most six; and `shrink` keeps a picture's proportions.
+// The enhancing watched (games/shooters_edge/classicenhance/progress.hpp): the board follows the
+// pipeline's reports stage by stage (waiting, running with its count and item, done, up to date,
+// failed), its whole fraction and the time left on the caller's clock, the last textures kept small
+// and at most six; and `shrink` keeps a picture's proportions.
 //
 // ge:summary Tests the progress board's states, fraction, time left and thumbnails, and shrink
 // ge:keywords test classicenhance progress board stage state fraction eta thumbnail shrink

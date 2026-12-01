@@ -22,12 +22,12 @@
 #include <vector>
 
 #include "assets/sha256.hpp"
+#include "console/cvar.hpp"
+#include "lab/lab.hpp"
 #include "shooters_edge/classicenhance/labs/fixtures.hpp"
 #include "shooters_edge/classicenhance/menu.hpp"
 #include "shooters_edge/classicenhance/pipeline.hpp"
 #include "shooters_edge/classicenhance/progress.hpp"
-#include "console/cvar.hpp"
-#include "lab/lab.hpp"
 #include "ui/background.hpp"
 #include "ui/menu_view.hpp"
 #include "ui/raster.hpp"
@@ -154,7 +154,8 @@ void run(ge::lab::Lab& lab) {
   const ce::BoardView cancelled = stopped.boards.back();
   if (stopped.ok || !cancelled.failed) {
     lab.fail("cancelling the run did not stop it",
-             "check Reports::item in games/shooters_edge/classicenhance/pipeline.cpp reads RunOptions::cancel. "
+             "check Reports::item in games/shooters_edge/classicenhance/pipeline.cpp reads "
+             "RunOptions::cancel. "
              "Skill: classicenhance.");
   }
 

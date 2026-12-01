@@ -22,15 +22,15 @@
 #include <vector>
 
 #include "classic/enhance/cache.hpp"
+#include "gpu/device.hpp"
+#include "lab/lab.hpp"
+#include "lab/raster.hpp"
 #include "shooters_edge/classicenhance/app/upscaler_gpu.hpp"
 #include "shooters_edge/classicenhance/labs/fixtures.hpp"
 #include "shooters_edge/classicenhance/pipeline.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
 #include "shooters_edge/classicenhance/texture.hpp"
 #include "shooters_edge/classicenhance/upscaler.hpp"
-#include "gpu/device.hpp"
-#include "lab/lab.hpp"
-#include "lab/raster.hpp"
 
 namespace {
 

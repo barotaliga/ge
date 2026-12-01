@@ -30,8 +30,6 @@
 
 #include "camera/pose.hpp"
 #include "classic/enhance/weapons.hpp"
-#include "shooters_edge/classicenhance/labs/fixtures.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
 #include "core/math.hpp"
 #include "gpu/device.hpp"
 #include "lab/lab.hpp"
@@ -40,6 +38,8 @@
 #include "render/explosions.hpp"
 #include "render/muzzle.hpp"
 #include "render/particles.hpp"
+#include "shooters_edge/classicenhance/labs/fixtures.hpp"
+#include "shooters_edge/classicenhance/source.hpp"
 #include "vfs/pak.hpp"
 #include "viewmodel/raster.hpp"
 

@@ -26,7 +26,6 @@
 #include "brush/write.hpp"
 #include "camera/pose.hpp"
 #include "classic/enhance/weapons.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "fixtures.hpp"
@@ -34,6 +33,7 @@
 #include "lab/raster.hpp"
 #include "morph/read.hpp"
 #include "morph/write.hpp"
+#include "shooters_edge/classicenhance/source.hpp"
 #include "vfs/pak.hpp"
 #include "viewmodel/raster.hpp"
 

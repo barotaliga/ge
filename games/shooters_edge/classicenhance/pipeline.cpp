@@ -19,10 +19,10 @@
 #include "brush/read.hpp"
 #include "brush/wal.hpp"
 #include "classic/enhance/cache.hpp"
+#include "lab/png.hpp"
 #include "shooters_edge/classicenhance/lightmaps.hpp"
 #include "shooters_edge/classicenhance/pictures.hpp"
 #include "shooters_edge/classicenhance/upscaler.hpp"
-#include "lab/png.hpp"
 #include "vfs/pak.hpp"
 
 namespace ge::classicenhance {

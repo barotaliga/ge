@@ -14,8 +14,8 @@
 #include <string>
 #include <vector>
 
-#include "shooters_edge/classicenhance/texture.hpp"
 #include "morph/model.hpp"
+#include "shooters_edge/classicenhance/texture.hpp"
 
 namespace ge::classicenhance::labs {
 
