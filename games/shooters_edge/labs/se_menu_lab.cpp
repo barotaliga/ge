@@ -38,9 +38,9 @@
 #include <vector>
 
 #include "classic/enhance/cached.hpp"
-#include "classicenhance/source.hpp"
 #include "console/console.hpp"
 #include "lab/lab.hpp"
+#include "shooters_edge/classicenhance/source.hpp"
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/hud/classic_art.hpp"
 #include "shooters_edge/hud/layout.hpp"

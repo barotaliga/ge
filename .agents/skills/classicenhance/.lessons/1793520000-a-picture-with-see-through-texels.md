@@ -1,7 +1,7 @@
 ---
 title: Upscale a see-through picture by bleeding its colours out, padding by its edges, and filtering its mask apart
 date: 2026-11-01
-scope: genres/classicenhance/pictures.cpp
+scope: games/shooters_edge/classicenhance/pictures.cpp
 concepts: [pictures, alpha, bleed, pad, glyph-sheet, conchars, upscale, wrap, density, hud, menu]
 ---
 

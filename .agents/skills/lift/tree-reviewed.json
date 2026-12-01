@@ -83,7 +83,7 @@
       "file": "engine/lab/labs/climate_lab.cpp",
       "name": "temp_colour",
       "level": "fail",
-      "why": "struct: ours is the older side (2026-10-29; genres/classicenhance/labs/climate_lab.cpp temp_colour, 2026-10-30): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
+      "why": "struct: ours is the older side (2026-10-29; games/shooters_edge/classicenhance/labs/climate_lab.cpp temp_colour, 2026-10-30): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
       "file": "engine/lab/model_view.cpp",
