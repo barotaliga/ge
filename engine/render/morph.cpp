@@ -330,13 +330,12 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
   const uint64_t vertex_bytes = vertices.size() * sizeof(uint32_t);
   const uint64_t index_bytes = indices.size() * sizeof(uint32_t);
   if (vertex_bytes > cap || index_bytes > cap) {
-    core::output::error("render: the morph models' " +
-                        std::string(vertex_bytes > cap ? "vertices" : "triangles") + " take " +
-                        std::to_string(std::max(vertex_bytes, index_bytes)) +
-                        " bytes, past this GPU's largest storage binding of " +
-                        std::to_string(cap) +
-                        "; their models are not drawn. next: fewer frames or models in one "
-                        "create_morph, or a device with a larger maxStorageBufferBindingSize");
+    core::output::error(
+        "render: the morph models' " + std::string(vertex_bytes > cap ? "vertices" : "triangles") +
+        " take " + std::to_string(std::max(vertex_bytes, index_bytes)) +
+        " bytes, past this GPU's largest storage binding of " + std::to_string(cap) +
+        "; their models are not drawn. next: fewer frames or models in one "
+        "create_morph, or a device with a larger maxStorageBufferBindingSize");
     return false;
   }
   // The atlas: each skin's colour, its marks in alpha.

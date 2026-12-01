@@ -5,8 +5,7 @@
 //
 // - THE MODEL (`MorphModel`): its frames, its triangles, its texture coordinates and its SKIN.
 //   Every model a scene draws is uploaded once (`create_morph`): every frame of every model in
-//   one storage buffer (a vertex 16 bytes, `pack_morph_vertex`: the position's three floats and
-//   the normal folded onto an octahedron in two snorm16), the triangles and the
+//   one storage buffer (16 bytes a vertex: `pack_morph_vertex`), the triangles and the
 //   coordinates in two more, and the skins packed into one atlas (`pack_morph_atlas`), so a frame
 //   writes nothing but its draws.
 // - THE SKIN is a colour a texel (sRGB) and a MARK a texel: plain, GLOW (it lights itself: an
@@ -56,8 +55,7 @@
 // ge:keywords morph-warp dissolve materialize dematerialize spawn teleport fade-in fade-out
 // ge:keywords warp_vertex warp_field warp_cut pack_warp ash dust crumble burning-edge shimmer
 // ge:keywords pinch create_morph prepare_morph encode_morph pose_morph morph_texel lazy-skin
-// ge:keywords fold_normal unfold_normal octahedron octahedral-normal snorm16 pack_morph_vertex
-// ge:keywords pack_morph_atlas skin-slots set_morph_slot slot_texels worn-skin shadow blob-shadow
+// ge:keywords pack_morph_atlas skin-slots set_morph_slot slot_texels worn-skin blob-shadow
 // ge:skill render
 // ge:test tests/render_morph_test.cpp
 #pragma once
