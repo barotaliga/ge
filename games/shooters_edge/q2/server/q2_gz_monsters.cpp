@@ -57,6 +57,8 @@
 
 namespace shooters_edge::server::monster_ai {
 
+namespace gc = ge::classic;
+
 namespace {
 
 constexpr std::string_view kCommander = "monster_medic_commander";
@@ -472,7 +474,7 @@ bool pounce(Q2Server& s, Q2Monster& m) {
 }
 
 // Its pose by hand while it lies or rises.
-void show(Q2Monster& m, int frame, SqSpan run) {
+void show(Q2Monster& m, int frame, gc::SqSpan run) {
   m.pose.shown = frame;
   m.pose.shown_run = run;
 }
@@ -838,7 +840,7 @@ bool clear_to(const Q2Server& s, sh::Vec3f from, sh::Vec3f at, int foe, int skip
 
 bool gz_brain_spawn(Q2Server& s, int i) {
   Q2Entity& e = s.entities[size_t(i)];
-  if (e.classname != kBrain || s.opt.pack != Q2Pack::ground_zero) return false;
+  if (e.classname != kBrain || s.opt.pack != gc::Q2Pack::ground_zero) return false;
   e.hidden = true;
   e.box = false;
   e.aim = -1;     // its enemy (a slot, or an entity as -2 - its index)
@@ -859,7 +861,7 @@ bool gz_brain_spawn(Q2Server& s, int i) {
 
 bool gz_brain_use(Q2Server& s, int i, int activator) {
   Q2Entity& e = s.entities[size_t(i)];
-  if (e.classname != kBrain || s.opt.pack != Q2Pack::ground_zero) return false;
+  if (e.classname != kBrain || s.opt.pack != gc::Q2Pack::ground_zero) return false;
   if (e.on) {  // a second use switches it off
     e.on = false;
     return true;
@@ -871,7 +873,7 @@ bool gz_brain_use(Q2Server& s, int i, int activator) {
 }
 
 void gz_brains(Q2Server& s) {
-  if (s.opt.pack != Q2Pack::ground_zero) return;
+  if (s.opt.pack != gc::Q2Pack::ground_zero) return;
   for (size_t n = 0; n < s.entities.size(); n++) {
     Q2Entity& e = s.entities[n];
     if (e.gone || !e.on || e.classname != kBrain) continue;

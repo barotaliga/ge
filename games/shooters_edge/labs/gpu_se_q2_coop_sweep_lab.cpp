@@ -59,6 +59,8 @@
 #include "shooters_edge/q2/server/q2_wire.hpp"
 #include "vfs/pak.hpp"
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace gl = ge::lab;
@@ -224,7 +226,7 @@ Row sweep(const cl::SearchPath& files, const std::string& name, const MapFacts& 
     r.problem = "not on Quake II's rules";
     return r;
   }
-  if (pack && s->opt.pack == sv::Q2Pack::base) {
+  if (pack && s->opt.pack == gc::Q2Pack::base) {
     r.problem = "on the base game's rules, not the pack's (the folder " + files.folder + ")";
     return r;
   }
@@ -610,9 +612,9 @@ void run(gl::Lab& lab) {
                           "/pak0.pak and the pack's folder>. Skill: shooter.");
       return;
     }
-    const sv::Q2Pack pack = sv::q2_pack_of_folder(mod);
+    const gc::Q2Pack pack = gc::q2_pack_of_folder(mod);
     if (first.empty())
-      first = pack == sv::Q2Pack::base ? "base1" : std::string(sv::q2_pack_start_map(pack));
+      first = pack == gc::Q2Pack::base ? "base1" : std::string(gc::q2_pack_start_map(pack));
   }
   const auto most = static_cast<size_t>(lab.arg_num("maps"));
   // A game library hosted unchanged in place of our rules (never shipped: the player's own).

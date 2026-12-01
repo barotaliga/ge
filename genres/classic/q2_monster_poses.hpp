@@ -4,15 +4,15 @@
 //
 // ge:summary Quake II's monsters' frame runs by kind: stand, walk, run, attacks, pains, deaths
 // ge:keywords q2 poses monster-animation frame-table sq_monster_poses cr_monsters
-// ge:skill shooter
+// ge:skill classic shooter
 // ge:test tests/shooters_edge_q2_poses_test.cpp
 #pragma once
 
 #include <cstdint>
 
-#include "shooters_edge/q2/server/q2_poses.hpp"
+#include "classic/q2_poses.hpp"
 
-namespace shooters_edge::server {
+namespace ge::classic {
 
 // Each kind's runs, measured from its model's frame names (the frames of one name in order); which
 // run plays which action is read from the names (stand, walk, run, attack, pain, death).
@@ -343,4 +343,4 @@ inline constexpr SqMonsterPoses kSqMonsterPoses[] = {
      .pain = {{140, 145}, {146, 153}}},
 };
 
-}  // namespace shooters_edge::server
+}  // namespace ge::classic

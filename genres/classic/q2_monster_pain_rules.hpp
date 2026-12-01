@@ -7,7 +7,7 @@
 // ge:summary Quake II's monsters' pain table and the rule that picks a blow's flinch and cry
 // ge:keywords q2 monsters pain pain-animation pain-sound nightmare knocked-up shrug pain-band
 // ge:keywords pain-table cr_monsters remix campaign pains-as-data
-// ge:skill shooter
+// ge:skill classic shooter
 // ge:test tests/shooters_edge_q2_monsters_test.cpp
 #pragma once
 
@@ -15,9 +15,9 @@
 #include <cstdint>
 #include <string_view>
 
-#include "shooters_edge/q2/server/q2_poses.hpp"
+#include "classic/q2_poses.hpp"
 
-namespace shooters_edge::server {
+namespace ge::classic {
 
 // What a blow does to a kind with its pains as data.
 struct PainChoice {
@@ -331,4 +331,4 @@ constexpr const char* cry(std::string_view classname, int i) {
 
 }  // namespace q2_pain
 
-}  // namespace shooters_edge::server
+}  // namespace ge::classic

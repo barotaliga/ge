@@ -19,27 +19,29 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "classic/item_roles.hpp"
+#include "classic/q2_pack.hpp"
 #include "shooters_edge/profiles/remix.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_powers.hpp"
 #include "shooters_edge/q2/server/q2_reckoning.hpp"
 #include "shooters_edge/q2/server/q2_save.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
+
+namespace gc = ge::classic;
 
 namespace {
 
 namespace br = ge::brush;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
-using sv::Q2Pack;
+using gc::Q2Pack;
 using sv::SqAmmo;
 using sv::SqWeapon;
 
-constexpr Q2Pack kPack = Q2Pack::reckoning;
+constexpr gc::Q2Pack kPack = gc::Q2Pack::reckoning;
 
 int ammo(const sv::SqBody& b, SqAmmo a) { return b.ammo[static_cast<int>(a)]; }
 
@@ -197,7 +199,7 @@ TEST(the_pack_s_items_take_their_numbers_and_the_base_list_keeps_its_own) {
   CHECK(sv::sq_number_of("weapon_boomer") == 0);
   CHECK(sv::sq_item("weapon_boomer") < 0);
   CHECK(sv::sq_item("weapon_boomer", kPack) >= 0);
-  CHECK(!sv::sq_weapon_plays(int(SqWeapon::phalanx), Q2Pack::base));
+  CHECK(!sv::sq_weapon_plays(int(SqWeapon::phalanx), gc::Q2Pack::base));
   CHECK(sv::sq_weapon_plays(int(SqWeapon::phalanx), kPack));
 }
 
@@ -392,9 +394,9 @@ TEST(the_pulsing_laser_burns_a_player_in_its_beam) {
 }
 
 TEST(a_new_game_of_the_pack_starts_on_its_own_first_map) {
-  CHECK(sv::q2_pack_start_map(sv::q2_pack_of_folder("xatrix")) == "xswamp");
-  CHECK(sv::q2_pack_start_map(sv::q2_pack_of_folder("rogue")) == "rmine1");
-  CHECK(sv::q2_pack_start_map(sv::Q2Pack::base).empty());  // the base game's own start map
+  CHECK(gc::q2_pack_start_map(gc::q2_pack_of_folder("xatrix")) == "xswamp");
+  CHECK(gc::q2_pack_start_map(gc::q2_pack_of_folder("rogue")) == "rmine1");
+  CHECK(gc::q2_pack_start_map(gc::Q2Pack::base).empty());  // the base game's own start map
 }
 
 TEST(the_pack_s_items_play_their_parts_in_another_game) {

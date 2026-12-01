@@ -1,4 +1,4 @@
-// Tests: Quake II's mission pack switch (games/shooters_edge/q2/server/q2_pack.hpp): the game
+// Tests: Quake II's mission pack switch (games/classic/q2_pack.hpp): the game
 // folder each pack plays from, a pack's rows found only under that pack, and the base game's item
 // numbers unchanged now that they are looked up by name in each pack's list.
 //
@@ -10,27 +10,29 @@
 
 #include "check.hpp"
 #include "classic/content/profile.hpp"
+#include "classic/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
+
+namespace gc = ge::classic;
 
 namespace {
 
 namespace sv = shooters_edge::server;
-using sv::Q2Pack;
+using gc::Q2Pack;
 
 TEST(each_pack_plays_from_its_own_folder) {
-  CHECK(sv::q2_pack_of_folder("xatrix") == Q2Pack::reckoning);
-  CHECK(sv::q2_pack_of_folder("ROGUE") == Q2Pack::ground_zero);
-  CHECK(sv::q2_pack_of_folder("/games/quake2/rogue/") == Q2Pack::ground_zero);
-  CHECK(sv::q2_pack_of_folder("C:\\Quake2\\xatrix") == Q2Pack::reckoning);
-  CHECK(sv::q2_pack_of_folder("baseq2") == Q2Pack::base);
-  CHECK(sv::q2_pack_of_folder("ctf") == Q2Pack::base);
-  CHECK(sv::q2_pack_of_folder("") == Q2Pack::base);
-  CHECK(sv::q2_pack_name(Q2Pack::ground_zero) == "Ground Zero");
-  CHECK(sv::q2_pack_name(Q2Pack::reckoning) == "The Reckoning");
-  CHECK(sv::q2_pack_name(Q2Pack::base) == "Quake II");
+  CHECK(gc::q2_pack_of_folder("xatrix") == gc::Q2Pack::reckoning);
+  CHECK(gc::q2_pack_of_folder("ROGUE") == gc::Q2Pack::ground_zero);
+  CHECK(gc::q2_pack_of_folder("/games/quake2/rogue/") == gc::Q2Pack::ground_zero);
+  CHECK(gc::q2_pack_of_folder("C:\\Quake2\\xatrix") == gc::Q2Pack::reckoning);
+  CHECK(gc::q2_pack_of_folder("baseq2") == gc::Q2Pack::base);
+  CHECK(gc::q2_pack_of_folder("ctf") == gc::Q2Pack::base);
+  CHECK(gc::q2_pack_of_folder("") == gc::Q2Pack::base);
+  CHECK(gc::q2_pack_name(gc::Q2Pack::ground_zero) == "Ground Zero");
+  CHECK(gc::q2_pack_name(gc::Q2Pack::reckoning) == "The Reckoning");
+  CHECK(gc::q2_pack_name(gc::Q2Pack::base) == "Quake II");
 }
 
 // The rules' switch and the content's list of packs agree: every Quake II pack the import knows
@@ -42,25 +44,25 @@ TEST(the_rules_switch_knows_every_pack_the_import_knows) {
   if (q2 == nullptr) return;
   CHECK(!q2->packs.empty());
   for (const ge::classic::content::MissionPack& p : q2->packs) {
-    const Q2Pack pack = sv::q2_pack_of_folder(p.folder);
-    CHECK_MSG(pack != Q2Pack::base, std::string(p.folder));
-    CHECK_MSG(sv::q2_pack_name(pack) == p.name, std::string(p.name));
+    const gc::Q2Pack pack = gc::q2_pack_of_folder(p.folder);
+    CHECK_MSG(pack != gc::Q2Pack::base, std::string(p.folder));
+    CHECK_MSG(gc::q2_pack_name(pack) == p.name, std::string(p.name));
   }
 }
 
 TEST(a_pack_s_rows_play_only_under_that_pack) {
-  CHECK(sv::q2_pack_has(Q2Pack::base, Q2Pack::base));
-  CHECK(sv::q2_pack_has(Q2Pack::ground_zero, Q2Pack::base));
-  CHECK(sv::q2_pack_has(Q2Pack::ground_zero, Q2Pack::ground_zero));
-  CHECK(!sv::q2_pack_has(Q2Pack::base, Q2Pack::ground_zero));
-  CHECK(!sv::q2_pack_has(Q2Pack::reckoning, Q2Pack::ground_zero));
-  CHECK(!sv::q2_pack_has(Q2Pack::ground_zero, Q2Pack::reckoning));
+  CHECK(gc::q2_pack_has(gc::Q2Pack::base, gc::Q2Pack::base));
+  CHECK(gc::q2_pack_has(gc::Q2Pack::ground_zero, gc::Q2Pack::base));
+  CHECK(gc::q2_pack_has(gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero));
+  CHECK(!gc::q2_pack_has(gc::Q2Pack::base, gc::Q2Pack::ground_zero));
+  CHECK(!gc::q2_pack_has(gc::Q2Pack::reckoning, gc::Q2Pack::ground_zero));
+  CHECK(!gc::q2_pack_has(gc::Q2Pack::ground_zero, gc::Q2Pack::reckoning));
   // Every base row is found under every pack.
   for (int i = 0; i < sv::kSqItemCount; i++) {
-    if (sv::kSqItems[i].pack != Q2Pack::base) continue;
+    if (sv::kSqItems[i].pack != gc::Q2Pack::base) continue;
     CHECK(sv::sq_item(sv::kSqItems[i].classname) == i);
-    CHECK(sv::sq_item(sv::kSqItems[i].classname, Q2Pack::reckoning) == i);
-    CHECK(sv::sq_item(sv::kSqItems[i].classname, Q2Pack::ground_zero) == i);
+    CHECK(sv::sq_item(sv::kSqItems[i].classname, gc::Q2Pack::reckoning) == i);
+    CHECK(sv::sq_item(sv::kSqItems[i].classname, gc::Q2Pack::ground_zero) == i);
   }
 }
 
@@ -96,7 +98,7 @@ TEST(the_base_game_s_item_numbers_are_unchanged) {
 }
 
 TEST(ground_zero_numbers_its_items_in_its_own_order) {
-  const auto gz = Q2Pack::ground_zero;
+  const auto gz = gc::Q2Pack::ground_zero;
   CHECK(sv::sq_numbers(gz) == 62);  // slot 0 and 61 rows
   CHECK(sv::sq_number_of("weapon_chaingun", gz) == 11);
   CHECK(sv::sq_number_of("weapon_etf_rifle", gz) == 12);
@@ -121,14 +123,14 @@ TEST(ground_zero_numbers_its_items_in_its_own_order) {
 TEST(ground_zero_s_body_carries_its_ammo) {
   sv::SqBody base = sv::sq_new_body();
   CHECK(base.max_ammo[int(sv::SqAmmo::flechettes)] == 0);
-  sv::SqBody b = sv::sq_new_body(Q2Pack::ground_zero);
+  sv::SqBody b = sv::sq_new_body(gc::Q2Pack::ground_zero);
   CHECK(b.max_ammo[int(sv::SqAmmo::flechettes)] == 200);
   CHECK(b.max_ammo[int(sv::SqAmmo::prox)] == 50);
   CHECK(b.max_ammo[int(sv::SqAmmo::tesla)] == 50);
   CHECK(b.max_ammo[int(sv::SqAmmo::rounds)] == 100);
   CHECK(b.max_ammo[int(sv::SqAmmo::magslugs)] == 0);  // The Reckoning's
   // The ammo pack raises the pack's limits and gives one box of each, but no mines.
-  const int pack = sv::sq_item("item_pack", Q2Pack::ground_zero);
+  const int pack = sv::sq_item("item_pack", gc::Q2Pack::ground_zero);
   CHECK(sv::sq_pick_up(pack, b, true, 1, 0, 0));
   CHECK(b.max_ammo[int(sv::SqAmmo::flechettes)] == 300);
   CHECK(b.max_ammo[int(sv::SqAmmo::rounds)] == 200);
@@ -140,10 +142,10 @@ TEST(ground_zero_s_body_carries_its_ammo) {
 
 TEST(a_server_is_made_with_its_pack) {
   sv::Q2ServerOptions o;
-  o.pack = sv::q2_pack_of_folder("rogue");
+  o.pack = gc::q2_pack_of_folder("rogue");
   const auto s = sv::make_q2_server(o);
-  CHECK(s->opt.pack == Q2Pack::ground_zero);
-  CHECK(sv::make_q2_server({})->opt.pack == Q2Pack::base);
+  CHECK(s->opt.pack == gc::Q2Pack::ground_zero);
+  CHECK(sv::make_q2_server({})->opt.pack == gc::Q2Pack::base);
 }
 
 }  // namespace

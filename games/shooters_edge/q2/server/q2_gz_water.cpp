@@ -23,6 +23,8 @@
 
 namespace shooters_edge::server {
 
+namespace gc = ge::classic;
+
 namespace sh = ge::shooter;
 
 namespace {
@@ -46,7 +48,7 @@ int index_of(const Q2Server& s, const Q2Entity& e) {
 }
 
 bool smart(const Q2Server& s, const Q2Entity& e) {
-  return s.opt.pack == Q2Pack::ground_zero && e.classname == "func_water" &&
+  return s.opt.pack == gc::Q2Pack::ground_zero && e.classname == "func_water" &&
          (e.spawnflags & 2) != 0;
 }
 

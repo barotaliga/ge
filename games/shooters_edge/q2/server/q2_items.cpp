@@ -116,12 +116,12 @@ bool take_pack(const SqItem& it, SqBody& b) {
 
 }  // namespace
 
-int sq_item(std::string_view classname, Q2Pack pack) {
-  if (pack != Q2Pack::base)  // the pack's own row first: one may replace a base item
+int sq_item(std::string_view classname, gc::Q2Pack pack) {
+  if (pack != gc::Q2Pack::base)  // the pack's own row first: one may replace a base item
     for (int i = 0; i < kSqItemCount; i++)
       if (kSqItems[i].pack == pack && classname == kSqItems[i].classname) return i;
   for (int i = 0; i < kSqItemCount; i++)
-    if (kSqItems[i].pack == Q2Pack::base && classname == kSqItems[i].classname) return i;
+    if (kSqItems[i].pack == gc::Q2Pack::base && classname == kSqItems[i].classname) return i;
   return -1;
 }
 
@@ -141,13 +141,13 @@ bool sq_turns(int item) {
   }
 }
 
-SqBody sq_new_body(Q2Pack pack) {
+SqBody sq_new_body(gc::Q2Pack pack) {
   SqBody b;
-  if (q2_pack_has(pack, Q2Pack::reckoning)) {
+  if (gc::q2_pack_has(pack, gc::Q2Pack::reckoning)) {
     b.max_ammo[at(SqAmmo::magslugs)] = 50;
     b.max_ammo[at(SqAmmo::traps)] = 5;  // nothing raises it
   }
-  if (pack == Q2Pack::ground_zero) {  // its own carry limits
+  if (pack == gc::Q2Pack::ground_zero) {  // its own carry limits
     b.max_ammo[at(SqAmmo::flechettes)] = 200;
     b.max_ammo[at(SqAmmo::prox)] = 50;
     b.max_ammo[at(SqAmmo::tesla)] = 50;

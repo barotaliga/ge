@@ -13,22 +13,24 @@
 #include <cstdint>
 #include <string_view>
 
+#include "classic/q2_monster_kinds.hpp"
+#include "classic/q2_monster_mind.hpp"
 #include "classic/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_event.hpp"
-#include "shooters_edge/q2/server/q2_monster_kinds.hpp"
-#include "shooters_edge/q2/server/q2_monster_mind.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::server::monster_ai {
 
+namespace gc = ge::classic;
+
 constexpr float kStep = 0.1f;  // a rules frame, s
-using q2_mind::kMelee;
-using q2_mind::kMid;
-using q2_mind::kNear;
+using gc::q2_mind::kMelee;
+using gc::q2_mind::kMid;
+using gc::q2_mind::kNear;
 constexpr float kStepUp = 18;  // the highest step a walker climbs
-using q2_mind::kHear;          // a noise's reach
-using q2_mind::kInFront;
-using q2_mind::kPainEvery;
+using gc::q2_mind::kHear;      // a noise's reach
+using gc::q2_mind::kInFront;
+using gc::q2_mind::kPainEvery;
 constexpr int32_t kMonsterMask =
     sh::kSqSolid | sh::kSqWindow | sh::kSqMonster | 0x20000;  // + monster clip
 constexpr int32_t kOpaque = sh::kSqSolid | sh::kSqSlime | sh::kSqLava;
@@ -36,15 +38,15 @@ constexpr int32_t kShotMask =
     sh::kSqSolid | sh::kSqWindow | sh::kSqSlime | sh::kSqLava | sh::kSqMonster | sh::kSqDeadMonster;
 constexpr uint32_t kEveryone = 0xffffffffu;
 
-using q2_mind::Range;  // the decisions are q2_monster_mind.hpp's, shared with other rules
+using gc::q2_mind::Range;  // the decisions are q2_monster_mind.hpp's, shared with other rules
 
-using roster::Attack;
-using roster::End;
-using roster::Fire;
-using roster::Kind;
-using roster::kKindCount;
-using roster::kKinds;
-using roster::Test;
+using gc::roster::Attack;
+using gc::roster::End;
+using gc::roster::Fire;
+using gc::roster::Kind;
+using gc::roster::kKindCount;
+using gc::roster::kKinds;
+using gc::roster::Test;
 
 // ---- Rules and words ----
 int kind_of(const Q2Server& s, std::string_view classname);

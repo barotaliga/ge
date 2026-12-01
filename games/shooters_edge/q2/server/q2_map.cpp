@@ -36,6 +36,8 @@
 
 namespace shooters_edge::server {
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace num = ge::core::num;
@@ -913,7 +915,7 @@ void explosion(Q2Server& s, int i, int activator, int depth) {
 void use(Q2Server& s, int target, int activator, int depth, int other) {
   Q2Entity& e = s.entities[size_t(target)];
   if ((e.gone && class_of(e) != kWall) || gz_push_use(s, e)) return;
-  if (s.opt.pack == Q2Pack::ground_zero && gz_used(s, e)) return;  // its toggles (q2_gz.hpp)
+  if (s.opt.pack == gc::Q2Pack::ground_zero && gz_used(s, e)) return;  // its toggles (q2_gz.hpp)
   switch (class_of(e)) {
     case kDoor:
     case kDoorRotating:

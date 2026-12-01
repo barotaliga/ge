@@ -8,16 +8,18 @@
 // ge:test tests/shooters_edge_q2_reckoning_test.cpp
 #include <string>
 
+#include "classic/q2_monster_kinds.hpp"
 #include "core/prng.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"
 #include "shooters_edge/q2/server/q2_reckoning.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::server {
+
+namespace gc = ge::classic;
 
 namespace {
 
@@ -97,7 +99,7 @@ void catch_prey(Q2Server& s, Q2Missile& m) {
   if (prey < -1) {
     for (const Q2Monster& mo : s.monsters)
       if (mo.entity == -2 - prey) {
-        mass = roster::kKinds[size_t(mo.kind)].mass;
+        mass = gc::roster::kKinds[size_t(mo.kind)].mass;
         gekk = s.entities[size_t(mo.entity)].classname == "monster_gekk";
       }
   }

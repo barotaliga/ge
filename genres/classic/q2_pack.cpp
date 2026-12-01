@@ -2,13 +2,13 @@
 //
 // ge:summary Quake II's mission packs: the game folder each plays from, the names
 // ge:keywords q2 mission-pack xatrix rogue q2_pack_of_folder
-// ge:skill shooter
+// ge:skill classic shooter
 // ge:test tests/shooters_edge_q2_pack_test.cpp
-#include "shooters_edge/q2/server/q2_pack.hpp"
+#include "classic/q2_pack.hpp"
 
 #include <cctype>
 
-namespace shooters_edge::server {
+namespace ge::classic {
 
 namespace {
 
@@ -57,4 +57,4 @@ std::string_view q2_pack_name(Q2Pack pack) {
   return "Quake II";
 }
 
-}  // namespace shooters_edge::server
+}  // namespace ge::classic

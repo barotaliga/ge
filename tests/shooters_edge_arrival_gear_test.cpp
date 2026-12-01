@@ -19,6 +19,8 @@
 #include "shooters_edge/bots/coop_episode.hpp"
 #include "shooters_edge/bots/coop_run.hpp"
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace br = ge::brush;
@@ -113,7 +115,7 @@ TEST(quake_ii_arrives_with_the_earlier_maps_guns_keys_and_what_their_monsters_le
   sv::SqBody body;
   std::vector<bt::GearLeg> legs;
   std::string error;
-  CHECK_MSG(bt::q2_arrival_body(&load, &maps, sv::Q2Pack::base, 1, {"a"}, body, legs, error),
+  CHECK_MSG(bt::q2_arrival_body(&load, &maps, gc::Q2Pack::base, 1, {"a"}, body, legs, error),
             error);
   CHECK(legs.size() == 1);
   if (legs.size() != 1) return;
@@ -133,7 +135,7 @@ TEST(quake_ii_arrives_with_the_earlier_maps_guns_keys_and_what_their_monsters_le
   // Nothing before: a new game's body.
   sv::SqBody fresh;
   std::vector<bt::GearLeg> none;
-  CHECK(bt::q2_arrival_body(&load, &maps, sv::Q2Pack::base, 1, {}, fresh, none, error));
+  CHECK(bt::q2_arrival_body(&load, &maps, gc::Q2Pack::base, 1, {}, fresh, none, error));
   CHECK(none.empty() && fresh.counts[shotgun] == 0);
 }
 

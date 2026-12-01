@@ -21,6 +21,8 @@
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::server {
+
+namespace gc = ge::classic;
 namespace {
 
 // One coordinate: to the nearest whole number, halves to the even one (the default rounding
@@ -248,10 +250,10 @@ constexpr std::string_view kGroundZeroSpawnable[] = {"hint_path", "turret_invisi
 bool spawnable(const Q2Server& s, std::string_view c) {
   return std::binary_search(std::begin(kSpawnable), std::end(kSpawnable), c) ||
          monster_class(c, s.opt.pack) || sq_item(c, s.opt.pack) >= 0 ||
-         (s.opt.pack == Q2Pack::reckoning &&
+         (s.opt.pack == gc::Q2Pack::reckoning &&
           std::find(std::begin(kReckoningSpawnable), std::end(kReckoningSpawnable), c) !=
               std::end(kReckoningSpawnable)) ||
-         (s.opt.pack == Q2Pack::ground_zero &&
+         (s.opt.pack == gc::Q2Pack::ground_zero &&
           (std::find(std::begin(kGroundZeroSpawnable), std::end(kGroundZeroSpawnable), c) !=
                std::end(kGroundZeroSpawnable) ||
            gz_thing(c)));

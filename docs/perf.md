@@ -230,7 +230,7 @@ clock). Every digest held: the labs' smoke digests and each real run's.
 
 | Change | Quake II single-player maps, mean frame (us) | Worst map (us) | The Reckoning | Ground Zero | Where |
 | --- | --- | --- | --- | --- | --- |
-| Class names found in a table built once (`NameTable`: a chain by length and the first and last letter) where three lookups scanned every name with string compares, asked of every entity many times a frame: every monster against every trigger, every row of the world | 553 → 202 | 1281 → 452 (lab) | 755 → 226 | 891 → 307 | `games/shooters_edge/q2/server/q2_names.hpp` |
+| Class names found in a table built once (`NameTable`: a chain by length and the first and last letter) where three lookups scanned every name with string compares, asked of every entity many times a frame: every monster against every trigger, every row of the world | 553 → 202 | 1281 → 452 (lab) | 755 → 226 | 891 → 307 | `genres/classic/q2_names.hpp` |
 
 | Change | Quake, co-op through every map (s) | Dissolution of Eternity (15) | Scourge of Armagon (16) | Where |
 | --- | --- | --- | --- | --- |

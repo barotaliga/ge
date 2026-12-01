@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-#include "shooters_edge/q2/server/q2_names.hpp"
+#include "classic/q2_names.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::server::q2map {
@@ -138,7 +138,7 @@ inline Class class_of_name(std::string_view c) {
       {"target_crosslevel_trigger", kCrossTrigger},
       {"target_crosslevel_target", kCrossTarget},
   };
-  static const NameTable<Class> kTable(kClasses, kNone);
+  static const ge::classic::NameTable<Class> kTable(kClasses, kNone);
   return kTable(c);
 }
 

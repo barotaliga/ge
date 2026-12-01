@@ -36,6 +36,7 @@
 #include "classic/content/load_order.hpp"
 #include "classic/content/profile.hpp"
 #include "classic/q2_move.hpp"
+#include "classic/q2_pack.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
@@ -48,11 +49,12 @@
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_save.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/game_module.hpp"
 #include "vfs/pak.hpp"
+
+namespace gc = ge::classic;
 
 namespace {
 
@@ -371,14 +373,14 @@ void run(gl::Lab& lab) {
     first = "base1";
     second = "base2";
     // A mission pack: its own first map (its default.cfg's `newgame`) and the one it leads to.
-    switch (sv::q2_pack_of_folder(mod)) {
-      case sv::Q2Pack::ground_zero:
+    switch (gc::q2_pack_of_folder(mod)) {
+      case gc::Q2Pack::ground_zero:
         second = "rlava1";
         break;
-      case sv::Q2Pack::reckoning:
+      case gc::Q2Pack::reckoning:
         second = "xsewer1";
         break;
-      case sv::Q2Pack::base:
+      case gc::Q2Pack::base:
         break;
     }
     std::vector<uint8_t> store;

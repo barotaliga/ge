@@ -54,6 +54,8 @@
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "vfs/pak.hpp"
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace gl = ge::lab;
@@ -280,7 +282,7 @@ std::vector<std::pair<std::string, int>> holdings(const sv::SqBody& b) {
   out.emplace_back("health", b.health);
   out.emplace_back("armour", b.armour_count);
   for (int i = 0; i < sv::kSqItemCount; i++)
-    if (sv::kSqItems[i].kind == sv::SqKind::weapon && sv::kSqItems[i].pack == sv::Q2Pack::base)
+    if (sv::kSqItems[i].kind == sv::SqKind::weapon && sv::kSqItems[i].pack == gc::Q2Pack::base)
       out.emplace_back(sv::kSqItems[i].pickup, b.counts[i]);
   constexpr const char* kAmmo[] = {"",        "shells", "bullets", "grenades",
                                    "rockets", "cells",  "slugs"};

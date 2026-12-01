@@ -30,9 +30,11 @@
 
 #include "classic/q2_body.hpp"
 
-#include "shooters_edge/q2/server/q2_pack.hpp"
+#include "classic/q2_pack.hpp"
 
 namespace shooters_edge::server {
+
+namespace gc = ge::classic;
 
 enum class SqKind : uint8_t { armour, power_armour, weapon, ammo, health, powerup, key, pack };
 
@@ -73,7 +75,7 @@ struct SqItem {           // NOLINT(clang-analyzer-optin.performance.Padding): a
   SqAmmo ammo = SqAmmo::none;  // a weapon's or an ammo item's kind
   int respawn_s = 0;           // in deathmatch; 0 never
   // The rules it belongs to (q2_pack.hpp): the base game's rows first, then each pack's.
-  Q2Pack pack = Q2Pack::base;
+  gc::Q2Pack pack = gc::Q2Pack::base;
 };
 
 // Every item, by class name. A key's row is last: `sq_item` finds any of them.
@@ -162,67 +164,67 @@ inline constexpr SqItem kSqItems[] = {
      "items/pkup.wav", SqKind::key},
     // The Reckoning's (porting note: q2-reckoning-rules.md §§ 1, 3, 5, 8, 10, 11).
     {"weapon_boomer", "Ionripper", "models/weapons/g_boom/tris.md2", "misc/w_pkup.wav",
-     SqKind::weapon, 50, SqAmmo::cells, 30, Q2Pack::reckoning},
+     SqKind::weapon, 50, SqAmmo::cells, 30, gc::Q2Pack::reckoning},
     {"weapon_phalanx", "Phalanx", "models/weapons/g_shotx/tris.md2", "misc/w_pkup.wav",
-     SqKind::weapon, 10, SqAmmo::magslugs, 30, Q2Pack::reckoning},
+     SqKind::weapon, 10, SqAmmo::magslugs, 30, gc::Q2Pack::reckoning},
     {"ammo_magslug", "Mag Slug", "models/objects/ammo/tris.md2", "misc/am_pkup.wav", SqKind::ammo,
-     10, SqAmmo::magslugs, 30, Q2Pack::reckoning},
+     10, SqAmmo::magslugs, 30, gc::Q2Pack::reckoning},
     {"ammo_trap", "Trap", "models/weapons/g_trap/tris.md2", "misc/am_pkup.wav", SqKind::ammo, 1,
-     SqAmmo::traps, 30, Q2Pack::reckoning},
+     SqAmmo::traps, 30, gc::Q2Pack::reckoning},
     {"item_quadfire", "DualFire Damage", "models/items/quadfire/tris.md2", "items/pkup.wav",
-     SqKind::powerup, 30, SqAmmo::none, 60, Q2Pack::reckoning},
+     SqKind::powerup, 30, SqAmmo::none, 60, gc::Q2Pack::reckoning},
     {"key_green_key", "Green Key", "models/items/keys/green_key/tris.md2", "items/pkup.wav",
-     SqKind::key, 0, SqAmmo::none, 0, Q2Pack::reckoning},
+     SqKind::key, 0, SqAmmo::none, 0, gc::Q2Pack::reckoning},
     // What a fed trap leaves: health of its drop's count, past the maximum.
     {"foodcube", "Health", "models/objects/trapfx/tris.md2", "items/m_health.wav", SqKind::health,
-     0, SqAmmo::none, 0, Q2Pack::reckoning},
+     0, SqAmmo::none, 0, gc::Q2Pack::reckoning},
     // Ground Zero's: its five weapons, their ammo, its power-ups and keys.
     {"weapon_etf_rifle", "ETF Rifle", "models/weapons/g_etf_rifle/tris.md2", "misc/w_pkup.wav",
-     SqKind::weapon, 50, SqAmmo::flechettes, 30, Q2Pack::ground_zero},
+     SqKind::weapon, 50, SqAmmo::flechettes, 30, gc::Q2Pack::ground_zero},
     {"weapon_proxlauncher", "Prox Launcher", "models/weapons/g_plaunch/tris.md2", "misc/w_pkup.wav",
-     SqKind::weapon, 5, SqAmmo::prox, 30, Q2Pack::ground_zero},
+     SqKind::weapon, 5, SqAmmo::prox, 30, gc::Q2Pack::ground_zero},
     {"weapon_plasmabeam", "Plasma Beam", "models/weapons/g_beamer/tris.md2", "misc/w_pkup.wav",
-     SqKind::weapon, 50, SqAmmo::cells, 30, Q2Pack::ground_zero},
+     SqKind::weapon, 50, SqAmmo::cells, 30, gc::Q2Pack::ground_zero},
     {"weapon_chainfist", "Chainfist", "models/weapons/g_chainf/tris.md2", "misc/w_pkup.wav",
-     SqKind::weapon, 0, SqAmmo::none, 30, Q2Pack::ground_zero},
+     SqKind::weapon, 0, SqAmmo::none, 30, gc::Q2Pack::ground_zero},
     {"weapon_disintegrator", "Disruptor", "models/weapons/g_dist/tris.md2", "misc/w_pkup.wav",
-     SqKind::weapon, 15, SqAmmo::rounds, 30, Q2Pack::ground_zero},
+     SqKind::weapon, 15, SqAmmo::rounds, 30, gc::Q2Pack::ground_zero},
     {"ammo_flechettes", "Flechettes", "models/ammo/am_flechette/tris.md2", "misc/am_pkup.wav",
-     SqKind::ammo, 50, SqAmmo::flechettes, 30, Q2Pack::ground_zero},
+     SqKind::ammo, 50, SqAmmo::flechettes, 30, gc::Q2Pack::ground_zero},
     {"ammo_prox", "Prox", "models/ammo/am_prox/tris.md2", "misc/am_pkup.wav", SqKind::ammo, 5,
-     SqAmmo::prox, 30, Q2Pack::ground_zero},
+     SqAmmo::prox, 30, gc::Q2Pack::ground_zero},
     {"ammo_tesla", "Tesla", "models/ammo/am_tesl/tris.md2", "misc/am_pkup.wav", SqKind::ammo, 5,
-     SqAmmo::tesla, 30, Q2Pack::ground_zero},
+     SqAmmo::tesla, 30, gc::Q2Pack::ground_zero},
     {"ammo_nuke", "A-M Bomb", "models/weapons/g_nuke/tris.md2", "misc/am_pkup.wav", SqKind::powerup,
-     300, SqAmmo::none, 300, Q2Pack::ground_zero},
+     300, SqAmmo::none, 300, gc::Q2Pack::ground_zero},
     {"ammo_disruptor", "Rounds", "models/ammo/am_disr/tris.md2", "misc/am_pkup.wav", SqKind::ammo,
-     15, SqAmmo::rounds, 30, Q2Pack::ground_zero},
+     15, SqAmmo::rounds, 30, gc::Q2Pack::ground_zero},
     {"item_ir_goggles", "IR Goggles", "models/items/goggles/tris.md2", "items/pkup.wav",
-     SqKind::powerup, 60, SqAmmo::none, 60, Q2Pack::ground_zero},
+     SqKind::powerup, 60, SqAmmo::none, 60, gc::Q2Pack::ground_zero},
     {"item_double", "Double Damage", "models/items/ddamage/tris.md2", "items/pkup.wav",
-     SqKind::powerup, 30, SqAmmo::none, 60, Q2Pack::ground_zero},
+     SqKind::powerup, 30, SqAmmo::none, 60, gc::Q2Pack::ground_zero},
     {"item_compass", "compass", "models/objects/fire/tris.md2", "items/pkup.wav", SqKind::powerup,
-     60, SqAmmo::none, 60, Q2Pack::ground_zero},
+     60, SqAmmo::none, 60, gc::Q2Pack::ground_zero},
     {"item_sphere_vengeance", "vengeance sphere", "models/items/vengnce/tris.md2", "items/pkup.wav",
-     SqKind::powerup, 60, SqAmmo::none, 60, Q2Pack::ground_zero},
+     SqKind::powerup, 60, SqAmmo::none, 60, gc::Q2Pack::ground_zero},
     {"item_sphere_hunter", "hunter sphere", "models/items/hunter/tris.md2", "items/pkup.wav",
-     SqKind::powerup, 120, SqAmmo::none, 120, Q2Pack::ground_zero},
+     SqKind::powerup, 120, SqAmmo::none, 120, gc::Q2Pack::ground_zero},
     {"item_sphere_defender", "defender sphere", "models/items/defender/tris.md2", "items/pkup.wav",
-     SqKind::powerup, 60, SqAmmo::none, 60, Q2Pack::ground_zero},
+     SqKind::powerup, 60, SqAmmo::none, 60, gc::Q2Pack::ground_zero},
     {"item_doppleganger", "Doppleganger", "models/items/dopple/tris.md2", "items/pkup.wav",
-     SqKind::powerup, 90, SqAmmo::none, 90, Q2Pack::ground_zero},
+     SqKind::powerup, 90, SqAmmo::none, 90, gc::Q2Pack::ground_zero},
     {"dm_tag_token", "Tag Token", "models/items/tagtoken/tris.md2", "items/pkup.wav",
-     SqKind::powerup, 0, SqAmmo::none, 0, Q2Pack::ground_zero},
+     SqKind::powerup, 0, SqAmmo::none, 0, gc::Q2Pack::ground_zero},
     {"key_nuke_container", "Antimatter Pod", "models/weapons/g_nuke/tris.md2", "items/pkup.wav",
-     SqKind::key, 0, SqAmmo::none, 0, Q2Pack::ground_zero},
+     SqKind::key, 0, SqAmmo::none, 0, gc::Q2Pack::ground_zero},
     {"key_nuke", "Antimatter Bomb", "models/weapons/g_nuke/tris.md2", "items/pkup.wav", SqKind::key,
-     0, SqAmmo::none, 0, Q2Pack::ground_zero},
+     0, SqAmmo::none, 0, gc::Q2Pack::ground_zero},
 };
 inline constexpr int kSqItemCount = static_cast<int>(sizeof(kSqItems) / sizeof(kSqItems[0]));
 
 // The row of `classname` among the rows `pack` plays: the pack's own row first (one may replace a
 // base item), then the base game's; -1 when it is no item there.
-int sq_item(std::string_view classname, Q2Pack pack = Q2Pack::base);
+int sq_item(std::string_view classname, gc::Q2Pack pack = gc::Q2Pack::base);
 
 // Quake II's own effect bit that turns an entity about its yaw on the client's clock, 100° a
 // second (an item lying about).
@@ -280,7 +282,7 @@ struct SqBody {
 };
 
 // A fresh body: health 100 of 100, the blaster, the starting carry limits (`pack`'s ammo too).
-SqBody sq_new_body(Q2Pack pack = Q2Pack::base);
+SqBody sq_new_body(gc::Q2Pack pack = gc::Q2Pack::base);
 
 // Takes item row `item` into `body` by its kind's rule (`skill` 0..3; adrenaline raises the
 // maximum only outside `deathmatch`); true when it is taken (the item hides or goes), false when

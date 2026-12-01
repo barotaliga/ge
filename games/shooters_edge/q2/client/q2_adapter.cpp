@@ -36,6 +36,8 @@
 
 namespace shooters_edge::client {
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace pf = shooters_edge::profiles;
@@ -291,8 +293,8 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
       // the order is kept by the blaster's model, never drawn. A remix's list names every row,
       // the packs' by their own names: one the files lack is kept the same way.
       const server::SqWeaponRow& row = server::kSqWeapons[w];
-      const bool pack_own = row.pack != server::Q2Pack::base && name == row.view_model;
-      if (((row.pack != server::Q2Pack::base || row.quake) &&
+      const bool pack_own = row.pack != gc::Q2Pack::base && name == row.view_model;
+      if (((row.pack != gc::Q2Pack::base || row.quake) &&
            (!worn || w >= self.game->held_weapons.size())) ||
           pack_own) {
         out.emplace_back();

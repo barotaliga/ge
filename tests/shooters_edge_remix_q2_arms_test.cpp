@@ -16,6 +16,7 @@
 
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "classic/q2_arm_strings.hpp"
 #include "classic/q2_arms.hpp"
 #include "progs/layout.hpp"
 #include "progs/vm.hpp"
@@ -27,7 +28,6 @@
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/q2/rules/q2_arm_strings.hpp"
 #include "shooters_edge/server/qc_server.hpp"
 #include "vfs/pak.hpp"
 
@@ -171,17 +171,16 @@ TEST(the_classic_slots_hold_q2_weapons_whole) {
 
 // The rules' strings hold every sample, effect and obituary word, once each.
 TEST(the_rules_strings_hold_q2_weapons_names_once) {
-  namespace ru = shooters_edge::server::rules;
-  CHECK(ru::kQ2ArmStringCount > 20 && ru::kQ2ArmStringCount <= ru::q2s::kMost);
+  CHECK(gc::kQ2ArmStringCount > 20 && gc::kQ2ArmStringCount <= gc::q2s::kMost);
   for (const char* s : {"weapons/shotgf1b.wav", "weapons/shotgr1b.wav", "weapons/railgf1a.wav",
                         "weapons/machgf3b.wav", "weapons/noammo.wav"})
-    CHECK_MSG(ru::q2_arm_string(s) >= 0, s);
-  CHECK(ru::q2_arm_string(gc::kQ2RailLine) >= 0 && ru::q2_arm_string(gc::kQ2RocketBlast) >= 0);
-  CHECK(ru::q2_arm_string("progs/player.mdl") == -1);
-  for (int i = 0; i < ru::kQ2ArmStringCount; i++)
-    for (int k = i + 1; k < ru::kQ2ArmStringCount; k++)
-      CHECK(std::string_view(ru::kQ2ArmStrings[static_cast<size_t>(i)]) !=
-            ru::kQ2ArmStrings[static_cast<size_t>(k)]);
+    CHECK_MSG(gc::q2_arm_string(s) >= 0, s);
+  CHECK(gc::q2_arm_string(gc::kQ2RailLine) >= 0 && gc::q2_arm_string(gc::kQ2RocketBlast) >= 0);
+  CHECK(gc::q2_arm_string("progs/player.mdl") == -1);
+  for (int i = 0; i < gc::kQ2ArmStringCount; i++)
+    for (int k = i + 1; k < gc::kQ2ArmStringCount; k++)
+      CHECK(std::string_view(gc::kQ2ArmStrings[static_cast<size_t>(i)]) !=
+            gc::kQ2ArmStrings[static_cast<size_t>(k)]);
 }
 
 // On the server, the shotgun is Quake II's: a shot each 1.2 s (five in 5.5 s held, never Quake's

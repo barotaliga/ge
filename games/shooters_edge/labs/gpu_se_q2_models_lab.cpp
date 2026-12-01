@@ -23,8 +23,10 @@
 // ge:keywords respawn-hologram r_respawns item-respawn
 // ge:skill morph shooter labs
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -33,6 +35,7 @@
 #include "brush/read.hpp"
 #include "classic/content/profile.hpp"
 #include "classic/q2_look.hpp"
+#include "classic/q2_monster_kinds.hpp"
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
@@ -49,13 +52,15 @@
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_gibs.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"
 #include "shooters_edge/q2/server/q2_poses.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "vfs/pak.hpp"
+
+namespace gc = ge::classic;
 
 namespace {
 
@@ -173,7 +178,7 @@ void opened_counts(gl::Lab& lab, const cl::GameAdapter& adapter, const cl::Searc
 namespace sv = shooters_edge::server;
 
 // A frame's middle, or its last for a held one.
-int mid(sv::SqSpan s) { return (s.first + s.last) / 2; }
+int mid(gc::SqSpan s) { return (s.first + s.last) / 2; }
 
 // One pose of a strip: its caption word and the frame shown.
 struct Pose {
@@ -183,7 +188,7 @@ struct Pose {
 
 // The poses a strip shows of a monster kind: each of its runs, its duck held low, the death's
 // last (held).
-std::vector<Pose> monster_poses(const sv::SqMonsterPoses& t) {
+std::vector<Pose> monster_poses(const gc::SqMonsterPoses& t) {
   std::vector<Pose> out;
   if (!t.stand.none()) out.push_back({"stand", mid(t.stand)});
   if (!t.walk.none()) out.push_back({"walk", mid(t.walk)});
@@ -201,7 +206,7 @@ std::vector<Pose> monster_poses(const sv::SqMonsterPoses& t) {
 }
 
 std::vector<Pose> player_poses() {
-  namespace f = sv::sq_frames;
+  namespace f = gc::sq_frames;
   return {{"stand", mid(f::kStand)},
           {"run", mid(f::kRun)},
           {"attack", mid(f::kAttack)},
@@ -258,7 +263,9 @@ void run(gl::Lab& lab) {
     ls::checked(lab, 0, 0);
     return;
   }
-  if (!cl::open_game_dir(lab.arg("game"), std::string(content.base_dir), files, error, content)) {
+  const std::string mod = lab.arg("mod");
+  if (!cl::open_game_dir(lab.arg("game"), mod.empty() ? std::string(content.base_dir) : mod, files,
+                         error, content)) {
     lab.fail(error, "Pass --game=<the folder holding " + std::string(content.base_dir) +
                         "/pak0.pak>. Skill: shooter.");
     return;
@@ -272,6 +279,7 @@ void run(gl::Lab& lab) {
   }();
   cl::ListenOptions opt = shooters_edge::net::listen_options();
   opt.console = {"deathmatch 0"};  // the single-player game: its monsters stand
+  opt.files = &files;              // the game folder: a mission pack's plays its rules
   cl::Listen l;
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, map_name, error);
   if (!map || !cl::listen_start(l, progs, std::move(map), opt, error)) {
@@ -420,6 +428,69 @@ void run(gl::Lab& lab) {
     }
     if (chosen == &me) pop_me();
   }
+  // `--carry`: the player as another sees him again, holding each weapon named in turn (the
+  // weapon given with its ammunition and taken in hand), the model the server lists for it read
+  // from the player's model folder.
+  if (!lab.arg("carry").empty()) {
+    sv::Q2Server* q2 = sv::q2_of(*l.rules);
+    std::stringstream list(lab.arg("carry"));
+    for (std::string wn; std::getline(list, wn, ',') && q2 != nullptr;) {
+      const int k = sv::sq_weapon_named(wn);
+      if (k < 0) {
+        lab.fail("--carry names no weapon called '" + wn + "'",
+                 "Pass the names `use` takes (Chainfist, ETF Rifle). Skill: shooter.");
+        continue;
+      }
+      const sv::SqWeaponRow& row = sv::kSqWeapons[k];
+      sv::SqBody& body = q2->players[0].body;
+      if (row.item != nullptr) body.counts[sv::sq_item(row.item, row.pack)] = 1;
+      if (row.ammo != sv::SqAmmo::none) body.ammo[static_cast<int>(row.ammo)] = 200;
+      l.rules->client_command(0, std::string("use ") + row.name);
+      for (int i = 0; i < 120; i++) cl::listen_frame(l, {});
+      const cl::PlayerState ps = cl::player_state(l);
+      me.carried = l.server->world.entities[size_t(ps.entity)].carried_model;
+      const std::string carried =
+          me.carried > 0 && size_t(me.carried) < names.size() ? names[size_t(me.carried)] : "none";
+      std::string said = "carry " + wn + ": in hand ";
+      said += std::to_string(q2->players[0].hand.weapon);
+      said += " (asked " + std::to_string(k) + "), the model listed ";
+      said += carried;
+      lab.note(said);
+      float e[3];
+      if (!eye_for(me.origin, 96.0f, 24.0f, e)) {
+        lab.note("no clear view of the player to draw " + wn);
+        continue;
+      }
+      push_me();
+      ge::render::FrameView v = base;
+      const float at_f[3] = {me.origin.x, me.origin.y, me.origin.z};
+      double eye[3], at[3];
+      br::to_engine(e, eye);
+      br::to_engine(at_f, at);
+      for (int c = 0; c < 3; c++) v.eye[c] = eye[c];
+      const double dx = at[0] - eye[0], dy = at[1] - eye[1], dz = at[2] - eye[2];
+      v.heading = lm::atan2(dx, dz);
+      v.pitch = lm::atan2(dy, std::sqrt(dx * dx + dz * dz));
+      look.look = "classic";
+      cl::draw_world(*device, *frame, v, fx, nullptr, 0, {}, out.view);
+      const ge::gpu::Image img = ge::gpu::read_now(*device, out);
+      std::string id = "carry-" + wn;
+      for (char& c : id) c = c == ' ' ? '-' : static_cast<char>(std::tolower(c));
+      std::string what = "The player as another sees him, holding " + wn;
+      what += ": the model the server lists for it (";
+      what += carried;
+      what += "), read from the player's model folder.";
+      lab.shot({id,
+                "THE PLAYER CARRYING " + wn,
+                what,
+                "the gun in the figure's hands, its own skin, not the blaster",
+                {{"map", map_name}, {"look", "classic"}, {"size", lab.arg("size")}}},
+               gl::Picture{static_cast<int>(img.width), static_cast<int>(img.height), img.rgba},
+               gl::Det::measured);
+      pop_me();
+      shots++;
+    }
+  }
   // `--looks`: the player again in each look ("<model>/<skin>", ';' between), as another player
   // who chose it sees them: their own figure, its skin and the weapon from its folder.
   const std::string looks = lab.arg("looks");
@@ -526,10 +597,10 @@ void run(gl::Lab& lab) {
   if (sq != nullptr) {
     const size_t mk = 5, pk = kSubjectCount - 1;  // the monster, the player
     for (const cl::Placed* p : of_kind[mk]) {
-      const sv::SqMonsterPoses* kind_poses = nullptr;
+      const gc::SqMonsterPoses* kind_poses = nullptr;
       for (const sv::Q2Monster& m : sq->monsters)
         if (sv::map_row(m.entity) == p->entity)
-          kind_poses = sv::sq_monster_poses(sv::roster::kKinds[m.kind].classname);
+          kind_poses = gc::sq_monster_poses(gc::roster::kKinds[m.kind].classname);
       float e[3];
       if (kind_poses == nullptr || !eye_for(p->origin, 96.0f, 24.0f, e)) continue;
       film(mk, p, monster_poses(*kind_poses), kind_poses->classname, "monster-poses");
@@ -758,7 +829,11 @@ const gl::LabSpec kSpec{
     {{"size", "640,360", "the frame's width and height, px"},
      {"game", "", "the folder holding Quake II's base folder (empty: the fixture, no pictures)"},
      {"map", "base1", "the map to stand in (with --game)"},
-     {"looks", "", "the player again in each look (\"<model>/<skin>\", ';' between; with --game)"}},
+     {"looks", "", "the player again in each look (\"<model>/<skin>\", ';' between; with --game)"},
+     {"mod", "", "with --game: a mission pack's folder beside the base one (its rules and packs)"},
+     {"carry", "",
+      "with --game: the player again holding each weapon named (a comma list of the names `use` "
+      "takes), as another sees him"}},
     "",
     run,
 };

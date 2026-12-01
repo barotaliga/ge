@@ -21,6 +21,8 @@
 
 namespace shooters_edge::server {
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace con = ge::console;
@@ -196,19 +198,19 @@ constexpr Numbered kGroundZero[] = {
 };
 
 // Each pack's list (q2_pack.hpp), in its own order: the base game's until a pack's rows land.
-std::span<const Numbered> numbered(Q2Pack pack) {
+std::span<const Numbered> numbered(gc::Q2Pack pack) {
   switch (pack) {
-    case Q2Pack::reckoning:
+    case gc::Q2Pack::reckoning:
       return kReckoning;
-    case Q2Pack::ground_zero:
+    case gc::Q2Pack::ground_zero:
       return kGroundZero;
-    case Q2Pack::base:
+    case gc::Q2Pack::base:
       break;
   }
   return kNumbered;
 }
 
-const Numbered* row_of(int n, Q2Pack pack) {
+const Numbered* row_of(int n, gc::Q2Pack pack) {
   const auto list = numbered(pack);
   return n > 0 && n < static_cast<int>(list.size()) ? &list[size_t(n)] : nullptr;
 }
@@ -246,7 +248,7 @@ constexpr const char* kAmmoClass[kSqAmmoKinds] = {
     "ammo_cells", "ammo_slugs",  "ammo_magslug",  "ammo_trap",     "ammo_flechettes",
     "ammo_prox",  "ammo_tesla",  "ammo_disruptor"};
 
-int ammo_number(SqAmmo a, Q2Pack pack) {
+int ammo_number(SqAmmo a, gc::Q2Pack pack) {
   return a == SqAmmo::none ? 0 : sq_number_of(kAmmoClass[static_cast<int>(a)], pack);
 }
 
@@ -259,16 +261,16 @@ int hand_of(const Q2Server& s, int slot) {
 
 }  // namespace
 
-int sq_numbers(Q2Pack pack) { return static_cast<int>(numbered(pack).size()); }
+int sq_numbers(gc::Q2Pack pack) { return static_cast<int>(numbered(pack).size()); }
 
-int sq_number_of(std::string_view classname, Q2Pack pack) {
+int sq_number_of(std::string_view classname, gc::Q2Pack pack) {
   const auto list = numbered(pack);
   for (size_t n = 1; n < list.size(); n++)
     if (classname == list[n].classname) return static_cast<int>(n);
   return 0;
 }
 
-int sq_item_number(int row, Q2Pack pack) {
+int sq_item_number(int row, gc::Q2Pack pack) {
   if (row < 0 || row >= kSqItemCount) return 0;
   const std::string_view cn = kSqItems[row].classname;
   if (kSqItems[row].kind == SqKind::health && cn.rfind("item_health", 0) == 0)
@@ -276,7 +278,7 @@ int sq_item_number(int row, Q2Pack pack) {
   return sq_number_of(cn, pack);
 }
 
-int sq_weapon_number(int weapon, Q2Pack pack) {
+int sq_weapon_number(int weapon, gc::Q2Pack pack) {
   if (weapon == static_cast<int>(SqWeapon::blaster)) return sq_number_of("weapon_blaster", pack);
   if (weapon == static_cast<int>(SqWeapon::hand_grenade))
     return sq_number_of("ammo_grenades", pack);
@@ -284,7 +286,7 @@ int sq_weapon_number(int weapon, Q2Pack pack) {
   return sq_item_number(sq_item(kSqWeapons[weapon].item, pack), pack);
 }
 
-bool sq_weapon_numbered(int n, Q2Pack pack) {
+bool sq_weapon_numbered(int n, gc::Q2Pack pack) {
   const Numbered* r = row_of(n, pack);
   if (r == nullptr) return false;
   const std::string_view cn = r->classname;
@@ -293,14 +295,14 @@ bool sq_weapon_numbered(int n, Q2Pack pack) {
   return row >= 0 && kSqItems[row].kind == SqKind::weapon;
 }
 
-bool sq_powerup_numbered(int n, Q2Pack pack) {
+bool sq_powerup_numbered(int n, gc::Q2Pack pack) {
   const Numbered* r = row_of(n, pack);
   if (r == nullptr) return false;
   const int row = sq_item(r->classname, pack);
   return row >= 0 && kSqItems[row].kind == SqKind::powerup;
 }
 
-bool sq_selects(int n, Q2Pack pack) {
+bool sq_selects(int n, gc::Q2Pack pack) {
   // The power armours, every weapon and the grenades, and the power-ups with a use.
   if (sq_weapon_numbered(n, pack) || sq_powerup_numbered(n, pack)) return true;
   const Numbered* r = row_of(n, pack);
@@ -309,7 +311,7 @@ bool sq_selects(int n, Q2Pack pack) {
   return row >= 0 && kSqItems[row].kind == SqKind::power_armour;
 }
 
-int sq_count(const SqBody& b, int n, Q2Pack pack) {
+int sq_count(const SqBody& b, int n, gc::Q2Pack pack) {
   const Numbered* r = row_of(n, pack);
   if (r == nullptr) return 0;
   const std::string_view cn = r->classname;
@@ -324,12 +326,12 @@ int sq_count(const SqBody& b, int n, Q2Pack pack) {
   return b.counts[row];
 }
 
-std::string_view sq_item_name(int n, Q2Pack pack) {
+std::string_view sq_item_name(int n, gc::Q2Pack pack) {
   const Numbered* r = row_of(n, pack);
   return r != nullptr ? r->name : std::string_view();
 }
 
-std::string_view sq_icon(int n, Q2Pack pack) {
+std::string_view sq_icon(int n, gc::Q2Pack pack) {
   const Numbered* r = row_of(n, pack);
   return r != nullptr ? r->icon : std::string_view();
 }
@@ -360,7 +362,7 @@ void bar_rows(Q2Server& s) {
   if (w.images.empty()) return;
   const bool flash_on = (s.frame_number & 8) != 0;
   const bool match = s.cvars.find("deathmatch")->on();
-  const Q2Pack pack = s.opt.pack;
+  const gc::Q2Pack pack = s.opt.pack;
   for (int i = 0; i < sh::kMaxClients; i++) {
     if (!s.clients[i].active) continue;
     const Q2Player& p = s.players[i];

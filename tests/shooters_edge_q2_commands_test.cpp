@@ -22,6 +22,8 @@
 #include "shooters_edge/q2/server/q2_poses.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace br = ge::brush;
@@ -332,8 +334,8 @@ TEST(wave_plays_a_gesture_standing_and_names_it) {
   g->r.client_command(0, "wave 1");
   CHECK(printed(*g, 0, "salute"));
   run(*g, 10);
-  const sv::SqPose& pose = g->p(0).pose;
-  CHECK(pose.frame >= sv::sq_frames::kSalute.first && pose.frame <= sv::sq_frames::kSalute.last);
+  const gc::SqPose& pose = g->p(0).pose;
+  CHECK(pose.frame >= gc::sq_frames::kSalute.first && pose.frame <= gc::sq_frames::kSalute.last);
   g->r.client_command(0, "wave 9");  // past 4: point
   CHECK(printed(*g, 0, "point"));
 }

@@ -24,6 +24,8 @@
 
 namespace shooters_edge::bots {
 
+namespace gc = ge::classic;
+
 namespace sv = server;
 namespace sh = ge::shooter;
 namespace pg = ge::progs;
@@ -161,7 +163,7 @@ std::string q1_gear_text(const sv::Campaign& c, int slot) {
   return out;
 }
 
-bool q2_arrival_body(sv::MapLoader load, void* ctx, sv::Q2Pack pack, int skill,
+bool q2_arrival_body(sv::MapLoader load, void* ctx, gc::Q2Pack pack, int skill,
                      const std::vector<std::string>& before, sv::SqBody& out,
                      std::vector<GearLeg>& legs, std::string& error) {
   out = sv::sq_new_body(pack);
@@ -213,12 +215,12 @@ bool q2_arrival_body(sv::MapLoader load, void* ctx, sv::Q2Pack pack, int skill,
   return true;
 }
 
-std::string q2_gear_text(const sv::SqBody& body, sv::Q2Pack pack) {
+std::string q2_gear_text(const sv::SqBody& body, gc::Q2Pack pack) {
   std::string out;
   for (int i = 0; i < sv::kSqItemCount; i++) {
     const sv::SqItem& it = sv::kSqItems[i];
     if (it.kind != sv::SqKind::weapon || body.counts[i] <= 0) continue;
-    if (it.pack != sv::Q2Pack::base && it.pack != pack) continue;
+    if (it.pack != gc::Q2Pack::base && it.pack != pack) continue;
     out += std::string(out.empty() ? "" : ", ") + it.pickup;
   }
   if (out.empty()) out = "Blaster";

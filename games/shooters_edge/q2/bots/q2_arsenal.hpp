@@ -9,13 +9,15 @@
 // ge:test tests/shooters_edge_q2_nav_test.cpp
 #pragma once
 
+#include "classic/q2_pack.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
-#include "shooters_edge/q2/server/q2_pack.hpp"
 
 namespace shooters_edge::bots {
 
+namespace gc = ge::classic;
+
 // Quake II's arsenal: the base game's, or with mission pack `pack`'s own on top (its maps lay them
 // down).
-const BotArsenal& q2_arsenal(server::Q2Pack pack = server::Q2Pack::base);
+const BotArsenal& q2_arsenal(gc::Q2Pack pack = gc::Q2Pack::base);
 
 }  // namespace shooters_edge::bots

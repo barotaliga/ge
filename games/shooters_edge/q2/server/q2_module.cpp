@@ -1,6 +1,6 @@
 // Quake II's row of the game module table (server/game_module.hpp): its rules run a map that
 // carries brushes (the families 38 and 46; a program's rules trace clip hulls), made with the
-// server's numbers and the mission pack its folder names (`q2_pack_of_folder`).
+// server's numbers and the mission pack its folder names (`gc::q2_pack_of_folder`).
 //
 // ge:summary Quake II's row of the game module table: its rules for a map that carries brushes
 // ge:keywords game-module q2 module-row make_rules takes_map brush-map q2_pack_of_folder
@@ -12,14 +12,16 @@
 #include <string>
 #include <string_view>
 
+#include "classic/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"
-#include "shooters_edge/q2/server/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_save.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/q2/server/q2_wire.hpp"
 #include "shooters_edge/server/game_module.hpp"
 
 namespace shooters_edge::server {
+
+namespace gc = ge::classic;
 
 namespace {
 
@@ -30,7 +32,7 @@ RulesRunner make_rules(const ModuleRules& opt) {
   so.seed = opt.seed;
   so.clients_take_view = opt.clients_take_view;
   so.speedjump = opt.speedjump;
-  so.pack = q2_pack_of_folder(opt.folder);
+  so.pack = gc::q2_pack_of_folder(opt.folder);
   std::unique_ptr<Q2Server> s = make_q2_server(so);
   if (opt.max_clients > 0) s->sv.set.maxclients = opt.max_clients;
   return q2_runner(std::move(s));
@@ -47,7 +49,7 @@ std::string save_map(std::span<const uint8_t> bytes, std::string_view name, std:
 }
 
 std::string pack_start_map(const std::string& folder) {
-  return std::string(q2_pack_start_map(q2_pack_of_folder(folder)));
+  return std::string(gc::q2_pack_start_map(gc::q2_pack_of_folder(folder)));
 }
 
 RulesRunner library_rules(const LibraryRules& opt, std::string& error) {

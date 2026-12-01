@@ -10,13 +10,15 @@
 #include <algorithm>
 #include <string_view>
 
+#include "classic/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
 #include "shooters_edge/q2/server/q2_campaign.hpp"
 #include "shooters_edge/q2/server/q2_gz.hpp"
-#include "shooters_edge/q2/server/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::server {
+
+namespace gc = ge::classic;
 
 namespace con = ge::console;
 
@@ -49,7 +51,7 @@ void gz_cvars(Q2Server& s) {
 }
 
 int gz_coop_left_out(const Q2Server& s, int flags) {
-  if (s.opt.pack != Q2Pack::ground_zero) return -1;
+  if (s.opt.pack != gc::Q2Pack::ground_zero) return -1;
   const auto* coop = s.cvars.find("coop");
   if (coop == nullptr || !coop->on()) return -1;  // single player: the base game's rule
   const auto* base = s.cvars.find("coop_baseq2");
@@ -89,14 +91,14 @@ bool gz_left_out(const Q2Server& s, int item) {
 }
 
 void gz_entered(Q2Server& s, int slot) {
-  if (s.opt.pack != Q2Pack::ground_zero || s.cvars.find("deathmatch")->on() ||
+  if (s.opt.pack != gc::Q2Pack::ground_zero || s.cvars.find("deathmatch")->on() ||
       !q2_same_name(s.map_name, "rboss"))
     return;
-  const int bomb = sq_item("ammo_nuke", Q2Pack::ground_zero);
+  const int bomb = sq_item("ammo_nuke", gc::Q2Pack::ground_zero);
   if (bomb < 0) return;
   SqBody& b = s.players[slot].body;
   b.counts[bomb] = std::max(b.counts[bomb], 1);
-  b.selected = sq_item_number(bomb, Q2Pack::ground_zero);
+  b.selected = sq_item_number(bomb, gc::Q2Pack::ground_zero);
 }
 
 }  // namespace shooters_edge::server

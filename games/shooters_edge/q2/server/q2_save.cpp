@@ -25,6 +25,8 @@
 
 namespace shooters_edge::server {
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace save = ge::save;
@@ -159,7 +161,7 @@ void more_mind(Io& io, Q2Monster& m) {
                        &m.still_at, &m.mount, &m.blind_at})
     v3(io, *v);
   boss_mind(io, m.boss);
-  SqMonsterPose& p = m.pose;
+  gc::SqMonsterPose& p = m.pose;
   io(p.shown);
   io(p.shown_run.first);
   io(p.shown_run.last);
@@ -206,7 +208,7 @@ void monster(Io& io, Q2Monster& m) {
   io.since(2, m.ducked, false);
   io.since(2, m.duck_hold, 0.0);
   io.since(2, m.duck_pose, -1);
-  SqMonsterPose& p = m.pose;
+  gc::SqMonsterPose& p = m.pose;
   io(p.act);
   io(p.span.first);
   io(p.span.last);
@@ -545,7 +547,7 @@ void player(Io& io, Q2Player& p) {
   io(p.midair.rise_sum);
   body(io, p.carry);
   body(io, p.entered);
-  SqPose& q = p.pose;
+  gc::SqPose& q = p.pose;
   io(q.frame);
   io(q.end);
   io(q.priority);

@@ -15,13 +15,15 @@
 
 namespace shooters_edge::server {
 
+namespace gc = ge::classic;
+
 bool gz_toggled(const Q2Server& s, const Q2Entity& e) {
-  return s.opt.pack == Q2Pack::ground_zero && (e.spawnflags & 8) != 0 &&
+  return s.opt.pack == gc::Q2Pack::ground_zero && (e.spawnflags & 8) != 0 &&
          e.classname == "trigger_multiple";
 }
 
 bool gz_inactive(const Q2Server& s, const Q2Entity& e) {
-  return s.opt.pack == Q2Pack::ground_zero && e.classname == "func_door_rotating" &&
+  return s.opt.pack == gc::Q2Pack::ground_zero && e.classname == "func_door_rotating" &&
          (e.spawnflags & 8192) != 0;
 }
 
@@ -51,7 +53,7 @@ bool gz_used(Q2Server& s, Q2Entity& e) {
 }
 
 bool gz_silent(const Q2Server& s, const Q2Entity& e) {
-  if (s.opt.pack != Q2Pack::ground_zero) return false;
+  if (s.opt.pack != gc::Q2Pack::ground_zero) return false;
   return e.classname == "target_earthquake" && (e.spawnflags & 1) != 0;
 }
 

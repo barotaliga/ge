@@ -23,6 +23,8 @@
 #include "shooters_edge/q2/server/q2_monsters.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace br = ge::brush;
@@ -70,7 +72,7 @@ struct Hall {
 };
 
 std::unique_ptr<Hall> open_hall(const std::vector<Pairs>& things, const char* skill = "1",
-                                sv::Q2Pack pack = sv::Q2Pack::ground_zero) {
+                                gc::Q2Pack pack = gc::Q2Pack::ground_zero) {
   auto h = std::make_unique<Hall>();
   sv::Q2ServerOptions o;
   o.pack = pack;
@@ -133,7 +135,7 @@ int rockets(const Hall& h) {
 }
 
 // The first rocket's speed a tank facing Ana fires in `pack` at skill 2.
-float tank_rocket(sv::Q2Pack pack) {
+float tank_rocket(gc::Q2Pack pack) {
   auto h = open_hall({thing("monster_tank", "200 0 24", "180")}, "2", pack);
   run(*h, 2);
   h->m(find(*h, "monster_tank")).enemy = 0;
@@ -148,9 +150,9 @@ float tank_rocket(sv::Q2Pack pack) {
 }  // namespace
 
 TEST(a_tanks_rockets_fly_500_and_100_a_skill_under_the_pack_only) {
-  const float gz = tank_rocket(sv::Q2Pack::ground_zero);
+  const float gz = tank_rocket(gc::Q2Pack::ground_zero);
   CHECK_MSG(gz > 699 && gz < 701, std::to_string(gz));
-  const float base = tank_rocket(sv::Q2Pack::base);
+  const float base = tank_rocket(gc::Q2Pack::base);
   CHECK_MSG(base > 549 && base < 551, std::to_string(base));
 }
 
@@ -232,7 +234,7 @@ TEST(the_infantry_feels_no_pain_in_the_air_and_soldiers_aim_tighter_on_hard) {
   CHECK(h->m(i).pain_at == pain);
   const int s = find(*h, "monster_soldier");
   CHECK(ai::gz_base_spread(h->s(), h->m(s)) == 0.5f);
-  auto base = open_hall({thing("monster_soldier", "400 0 24", "180")}, "2", sv::Q2Pack::base);
+  auto base = open_hall({thing("monster_soldier", "400 0 24", "180")}, "2", gc::Q2Pack::base);
   run(*base, 2);
   CHECK(ai::gz_base_spread(base->s(), base->m(find(*base, "monster_soldier"))) == 1.0f);
 }
@@ -254,7 +256,7 @@ TEST(the_maiden_wears_the_packs_model_and_the_hover_flinches_long_less_by_skill)
   const int c = find(*h, "monster_chick");
   CHECK(c >= 0);
   CHECK(h->s().models[size_t(h->e(c).modelindex)] == "models/monsters/bitch2/tris.md2");
-  auto base = open_hall({thing("monster_chick", "300 0 24", "180")}, "1", sv::Q2Pack::base);
+  auto base = open_hall({thing("monster_chick", "300 0 24", "180")}, "1", gc::Q2Pack::base);
   run(*base, 2);
   const int b = find(*base, "monster_chick");
   CHECK(base->s().models[size_t(base->e(b).modelindex)] == "models/monsters/bitch/tris.md2");
@@ -267,7 +269,7 @@ TEST(the_maiden_wears_the_packs_model_and_the_hover_flinches_long_less_by_skill)
     ge::core::Rng rng = ge::core::make_rng(uint32_t(7 + k));
     int longs = 0, mids = 0;
     for (int i = 0; i < 4000; i++) {
-      const sv::PainChoice p =
+      const gc::PainChoice p =
           sv::monster_pain("gz/monster_hover", 30, k, 0, 0, 0, false, false, rng);
       longs += p.run.first == 113;
       mids += p.run.first == 141;
@@ -300,7 +302,7 @@ TEST(the_gunner_lobs_only_with_a_clear_line_and_the_parasite_drains_only_within_
   f->m(p2).enemy = 0;
   CHECK(ai::gz_base_pick(f->s(), f->m(p2), 2, ai::Range::near) == 2);  // 150 off
   // Not under the pack: the pick stands.
-  auto b = open_hall({thing("monster_gunner", "-540 0 24", "180")}, "1", sv::Q2Pack::base);
+  auto b = open_hall({thing("monster_gunner", "-540 0 24", "180")}, "1", gc::Q2Pack::base);
   run(*b, 2);
   const int g3 = find(*b, "monster_gunner");
   b->m(g3).enemy = 0;

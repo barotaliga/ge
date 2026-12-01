@@ -21,6 +21,8 @@
 
 namespace shooters_edge::server {
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace con = ge::console;
@@ -114,7 +116,7 @@ void gz_tag_cvars(Q2Server& s) {
 }
 
 bool gz_tag_on(const Q2Server& s) {
-  if (s.opt.pack != Q2Pack::ground_zero || !deathmatch(s)) return false;
+  if (s.opt.pack != gc::Q2Pack::ground_zero || !deathmatch(s)) return false;
   const con::Cvar* c = s.cvars.find("gamerules");
   return c != nullptr && static_cast<int>(c->number) == 2;
 }
@@ -275,7 +277,7 @@ bool gz_random_respawn(Q2Server& s, Q2Entity& e) {
     for (int i = 0; i < kSqItemCount; i++) {
       const SqItem& o = kSqItems[i];
       const std::string_view on = o.classname;
-      if (o.kind != it.kind || !q2_pack_has(s.opt.pack, o.pack)) continue;
+      if (o.kind != it.kind || !gc::q2_pack_has(s.opt.pack, o.pack)) continue;
       if (on == "weapon_disintegrator" || on == "ammo_disruptor" || on == "dm_tag_token" ||
           on == "item_bandolier" || on == "item_pack" || on == "item_ancient_head" ||
           on == "item_adrenaline")

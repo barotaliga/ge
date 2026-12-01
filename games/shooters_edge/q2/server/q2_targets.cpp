@@ -15,6 +15,7 @@
 #include <utility>
 
 #include "brush/map.hpp"
+#include "classic/q2_names.hpp"
 #include "core/libm/libm.hpp"
 #include "core/prng.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
@@ -26,7 +27,6 @@
 #include "shooters_edge/q2/server/q2_lines.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"
-#include "shooters_edge/q2/server/q2_names.hpp"
 #include "shooters_edge/q2/server/q2_reckoning.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
@@ -115,7 +115,7 @@ Kind kind_of(std::string_view c) {
       {"misc_transport", kShip},
       {"func_clock", kClock},
   };
-  static const NameTable<Kind> kTable(kKinds, kNone);
+  static const ge::classic::NameTable<Kind> kTable(kKinds, kNone);
   return kTable(c);
 }
 Kind kind_of(const Q2Entity& e) { return kind_of(e.classname); }

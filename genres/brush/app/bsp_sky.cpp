@@ -36,7 +36,8 @@ constexpr double kLatitude = 46;
 constexpr double kRoomCd = 5;
 // The night sky as seen through the sky faces lifted toward this share of that wall's light (the
 // moonlit cloud's white against the halls'), as a photograph of a lit hall under the night shows
-// its window; never lifted past kMostSeen, so a sky type's own glow (a nebula's) stays a glow.
+// its window; never lifted past kMostSeen. A sky type's own glow (a nebula's) is not lifted
+// (`dress_sky`), so the moon leads it.
 constexpr double kSkyShare = 0.15;
 constexpr double kMostSeen = 40;
 
@@ -326,6 +327,9 @@ void dress_sky(render::FrameView& v, const SkyPick& p, double top_y, double t) {
                           render::kMoonMeanKm};
   render::set_night(v, moon, kLatitude, p.sidereal);
   v.adapt_cd = p.adapt_cd;
+  // The night is lifted through the sky faces for the moonlit cloud; a sky type's own glow (a
+  // nebula's) is not, so it stays under the moon instead of washing it out.
+  v.style.nebula /= std::max(p.sky_seen, 1.0);
 }
 
 const render::FarLandKind* far_land_for(const SkyPick& pick, std::string_view map,

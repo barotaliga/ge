@@ -31,6 +31,8 @@
 #include "shooters_edge/q2/server/q2_monsters.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace br = ge::brush;
@@ -85,7 +87,7 @@ std::unique_ptr<Run> start(const std::vector<Pairs>& things, std::string& error)
   if (map == nullptr) return nullptr;
   auto run = std::make_unique<Run>();
   sv::Q2ServerOptions o;
-  o.pack = sv::Q2Pack::ground_zero;
+  o.pack = gc::Q2Pack::ground_zero;
   run->r = sv::q2_runner(sv::make_q2_server(o));
   run->r.console("deathmatch 0");
   run->r.console("skill 1");
@@ -171,7 +173,7 @@ void fights(gl::Lab& lab, double seconds) {
     const int row = boss_row(s, b.classname);
     if (row < 0) {
       lab.fail(std::string(b.classname) + " did not spawn under the pack",
-               "Read kind_named in q2/server/q2_monster_kinds.hpp. Skill: shooter.");
+               "Read kind_named in genres/classic/q2_monster_kinds.hpp. Skill: shooter.");
       return;
     }
     const int health = s.entities[size_t(s.monsters[size_t(row)].entity)].health;
