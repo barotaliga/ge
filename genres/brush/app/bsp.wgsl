@@ -117,6 +117,9 @@ struct Bsp {
   // the GL look (bsp_draw.hpp's Options::gl_*): x the texels' gamma, y the luxels' gain, z their
   // cap (0 none), w flags: 1 no texel lights itself, 2 the mip nearest the footprint alone
   gl: vec4f,
+  // the liquids' faces: x 1 each at its own opacity where its map marks one (`own_alpha`), y the GL
+  // look's texture prescale an unlit warped or see-through face takes back (0 none)
+  faces: vec4f,
 };
 
 // A shadow map's camera: an origin, three axes (z the way it looks) and its reach: a point
@@ -693,6 +696,23 @@ fn soft_texel(st: vec2f, rect: vec4f, k: u32, lm: vec2f, styles: u32, extra: i32
   return textureLoad(colormap, vec2i(idx, row), 0).rgb;
 }
 
+// The colourmap's row of the palette as it is (draw_data.hpp's kPaletteRow).
+const kPaletteRow = 64;
+
+// THE SOFTWARE LOOK'S RIPPLE: a liquid's texel at `st` (texels of mip 0) as the software renderers
+// drew it at time `t`: from mip 0 whatever the distance, unlit, each axis pushed by a wave over
+// the other's whole texel, 8 + 8 sin over 128 texels a cycle, running 20 texels a second along the
+// wave's table, the texture taken as 64 texels a side. Every liquid face counts from the same
+// origin (one 128 texels a cycle behind 0), so the waves run on across the faces' seams.
+fn soft_ripple(st: vec2f, rect: vec4f, t: f32) -> vec3f {
+  let run = i32(floor(t * 20.0)) & 127;
+  let at = (vec2i(floor(st.yx)) & vec2i(127)) + vec2i(run);
+  let wave = 8.0 + 8.0 * sin(vec2f(at) * (6.2831853 / 128.0));
+  let texel = vec2i(floor(st + wave)) & vec2i(63);
+  let idx = i32(round(textureLoad(palette_indices, wrapped_at(vec2f(texel), rect, 0u), 0).r * 255.0));
+  return textureLoad(colormap, vec2i(idx, kPaletteRow), 0).rgb;  // the palette's own colour
+}
+
 // How many screen pixels a texel of the face at `p` spans (the software look's mip scale): the
 // view's pixels a map unit at p's depth (the larger of the two axes' scales), times the face's
 // texture scale in the renderers' four steps: 1 for a texture at a texel a unit or more, 2 from
@@ -817,13 +837,39 @@ fn soft_sky(d: vec3f) -> vec3f {
   return textureLoad(atlas, vec2i(rect.xy + vec2f(f32(c.x + 128), f32(c.y))), 0).rgb;
 }
 
-// The classic sky: a far layer and a near one over it (its texel 0 clear), scrolling.
+// THE CLASSIC SKY: a far layer and a near one over it (its texel 0 clear), scrolling 8 and 16
+// texels a second over a flattened dome: a direction's texel is 378 times its level parts over its
+// length with the height counted three times, so the clouds overhead are near and those at the
+// horizon run off far (the 3D-card renderers' sky; the software look's own is `soft_sky`). In the
+// GL look (`bsp.gl`) and the modern one each layer is filtered bilinear in the display's values
+// (the GL look's gamma on each tap), and the near layer laid over by its filtered cover, a clear
+// texel taking the far layer's colour; the classic look's software side reads each texel sharp.
 fn classic_sky(d: vec3f) -> vec3f {
-  let k = 1.0 / (abs(d.y) * 3.0 + 0.35);
-  let uv = d.xz * k * 48.0;
+  let uv = d.xz * (378.0 / max(length(vec3f(d.x, d.z, 3.0 * d.y)), 1e-6));
   let t = bsp.info2.x;
   let half = vec4f(bsp.sky.x + bsp.sky.z * 0.5, bsp.sky.y, bsp.sky.z * 0.5, bsp.sky.w);
   let near = vec4f(bsp.sky.x, bsp.sky.y, bsp.sky.z * 0.5, bsp.sky.w);
+  if (bsp.info.x > 0.5 || bsp.gl.x != 1.0 || (u32(bsp.gl.w) & 2u) != 0u) {
+    let bq = quad_at(uv + vec2f(t * 8.0), half, 0u);
+    let b00 = gl_texel(textureLoad(atlas, bq.lo, 0)).rgb;
+    let b10 = gl_texel(textureLoad(atlas, vec2i(bq.hi.x, bq.lo.y), 0)).rgb;
+    let b01 = gl_texel(textureLoad(atlas, vec2i(bq.lo.x, bq.hi.y), 0)).rgb;
+    let b11 = gl_texel(textureLoad(atlas, bq.hi, 0)).rgb;
+    let back = mix(mix(b00, b10, bq.f.x), mix(b01, b11, bq.f.x), bq.f.y);
+    let fq = quad_at(uv + vec2f(t * 16.0), near, 0u);
+    var colour = vec3f();
+    var cover = 0.0;
+    let at = array<vec2i, 4>(fq.lo, vec2i(fq.hi.x, fq.lo.y), vec2i(fq.lo.x, fq.hi.y), fq.hi);
+    let w = array<f32, 4>((1.0 - fq.f.x) * (1.0 - fq.f.y), fq.f.x * (1.0 - fq.f.y),
+                          (1.0 - fq.f.x) * fq.f.y, fq.f.x * fq.f.y);
+    for (var i = 0; i < 4; i++) {
+      let x = textureLoad(atlas, at[i], 0);
+      let clear = x.a > 0.002 && x.a < 0.006;
+      colour += w[i] * select(gl_texel(x).rgb, back, clear);
+      cover += select(w[i], 0.0, clear);
+    }
+    return srgb_to_linear(colour * cover + back * (1.0 - cover));
+  }
   let back = texel(uv + vec2f(t * 8.0), half, 0.0);
   let front = texel(uv + vec2f(t * 16.0), near, 0.0);
   return select(front.rgb, back.rgb, front.a > 0.002 && front.a < 0.006);
@@ -1339,6 +1385,16 @@ fn fs_main(in: VsOut) -> FsOut {
   if (bsp.detail.z > 0.5 && (in.kind == kSky || dot(in.nrm, frame.eye.xyz - in.world) < 0.0)) {
     discard;
   }
+  // A liquid face's own opacity (bsp_draw.hpp's Options::face_alpha): a whole one drawn with the
+  // world, a see-through one in the see-through pass.
+  let own = own_alpha(in);
+  if (own < 1.0 && !kSeeThrough) {
+    discard;
+  }
+  if (own >= 1.0 && kSeeThrough && bsp.faces.x > 0.5 && own_kind(in.kind) &&
+      liquid_alpha_of(in.kind) >= 1.0) {
+    discard;
+  }
   var out = shade(in);
   // The colour target holds half floats: a brighter texel (a lamp's face under its own lightmap
   // in daylight units) would store as infinity, which the bloom's average turns to NaN and
@@ -1358,15 +1414,41 @@ fn fs_main(in: VsOut) -> FsOut {
     }
   }
   if (kSeeThrough) {
-    let a = bsp.liquid_alpha;
-    out.colour.a = select(select(select(a.x, a.w, in.kind == kTele), a.z, in.kind == kLava), a.y,
-                          in.kind == kSlime);
+    out.colour.a = select(liquid_alpha_of(in.kind), own, own < 1.0);
     if (in.kind == kGlass || in.kind == kGlassThin || in.kind == kWarpGlass ||
         in.kind == kWarpGlassThin) {
       out.colour.a = select(2.0 / 3.0, 1.0 / 3.0, in.kind == kGlassThin || in.kind == kWarpGlassThin);
     }
   }
   return out;
+}
+
+// Whether kind `k` is a liquid's (a warped face's).
+fn is_liquid(k: u32) -> bool {
+  return k == kWater || k == kSlime || k == kLava || k == kWarp || k == kTele || k == kWarpGlass ||
+         k == kWarpGlassThin;
+}
+
+// Whether kind `k` may carry its own face's opacity (DrawVertex::lm): a liquid with no see-through
+// kind of its own.
+fn own_kind(k: u32) -> bool {
+  return is_liquid(k) && k != kWarpGlass && k != kWarpGlassThin;
+}
+
+// How opaque kind `k`'s faces are drawn (bsp.liquid_alpha; water's for a warped face of no liquid).
+fn liquid_alpha_of(k: u32) -> f32 {
+  let a = bsp.liquid_alpha;
+  return select(select(select(a.x, a.w, k == kTele), a.z, k == kLava), a.y, k == kSlime);
+}
+
+// A liquid face's own opacity where its kind is drawn at it (`bsp.faces.x`, its kind's alpha 1) and
+// its map marks one (draw_data.hpp's DrawVertex: `lm` -1 and the opacity), else 1.
+fn own_alpha(in: VsOut) -> f32 {
+  if (bsp.faces.x < 0.5 || !own_kind(in.kind) || liquid_alpha_of(in.kind) < 1.0 ||
+      in.lm.x > -0.5 || in.lm.x < -1.5 || in.lm.y < 0.0) {
+    return 1.0;
+  }
+  return in.lm.y;
 }
 
 fn shade(in: VsOut) -> FsOut {
@@ -1379,8 +1461,8 @@ fn shade(in: VsOut) -> FsOut {
   // now and then) reads the texture's corner: one wrong texel, never a NaN the bloom would smear
   // over the picture.
   var st = select(vec2f(0.0), in.st, finite2(in.st));
-  let warped = in.kind == kWater || in.kind == kSlime || in.kind == kLava || in.kind == kWarp ||
-               in.kind == kTele || in.kind == kWarpGlass || in.kind == kWarpGlassThin;
+  let warped = is_liquid(in.kind);
+  let st0 = st;
   if (warped) {
     st = st + 8.0 * sin(st.yx * (6.2831853 / 128.0) + vec2f(t));
   }
@@ -1489,6 +1571,13 @@ fn shade(in: VsOut) -> FsOut {
   // r_fullbright: a solid face as painted too, no light or shade on it.
   if (warped || in.kind == kGlass || in.kind == kGlassThin ||
       (in.kind == kSolid && bsp.detail.y > 0.5)) {
+    if (warped && classic && bsp.soft.x > 0.5) {
+      albedo = soft_ripple(st0, in.rect, t);
+    } else if (classic && bsp.faces.y > 1.0) {
+      // The GL look's prescale taken back: brightened and clipped at white, then divided again.
+      let i = bsp.faces.y;
+      albedo = srgb_to_linear(min(linear_to_srgb(albedo) * i, vec3f(1.0)) / i);
+    }
     out.colour = vec4f(albedo * white, 1.0);
     return out;
   }

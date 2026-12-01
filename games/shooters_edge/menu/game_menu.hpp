@@ -66,7 +66,7 @@
 #include "capture/gallery.hpp"
 #include "classic/enhance_switches.hpp"
 #if SE_CLASSIC_ENHANCE
-#include "classicenhance/progress.hpp"
+#include "shooters_edge/classicenhance/progress.hpp"
 #endif
 #include "console/console.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
@@ -77,6 +77,7 @@
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/menu_script.hpp"
 #include "shooters_edge/menu/player_view.hpp"
+#include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/menu/server_page.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "ui/draw.hpp"
@@ -122,6 +123,9 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // `fs_enhance_auto`: a game loaded is enhanced at once (never in a build without classic
   // enhance, SE_CLASSIC_ENHANCE 0, where `enhance_game` refuses).
   bool auto_enhance() const { return auto_; }
+  // `r_quality auto`'s state: the window hands it each drawn frame's GPU span
+  // (`quality_auto_frame`).
+  QualityAuto& quality_auto() { return quality_auto_; }
   // A run of the loaded install started (one of another install stopped first; one of this
   // install running is kept). False with the reason.
   bool enhance_game(std::string* error);
@@ -262,6 +266,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
 
   ge::classic::Switches switches_;
   bool auto_ = SE_CLASSIC_ENHANCE != 0;  // fs_enhance_auto
+  QualityAuto quality_auto_;             // r_quality auto
   std::string game_;                     // the install loaded
   std::string attract_;                  // menu_attract
   std::string job_game_;                 // the install the run is of

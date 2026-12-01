@@ -12,8 +12,10 @@
 #include <cstdlib>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "brush/map.hpp"
+#include "classic/q2_names.hpp"
 #include "core/libm/libm.hpp"
 #include "core/prng.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
@@ -67,8 +69,10 @@ enum Kind : uint8_t {
   kGibPart,
 };
 
+// Asked of every entity many times a frame, so the names are a table built once (docs/perf.md
+// § Quake II's class names).
 Kind kind_of(std::string_view c) {
-  constexpr std::pair<std::string_view, Kind> kKinds[] = {
+  static constexpr std::pair<std::string_view, Kind> kKinds[] = {
       {"trigger_key", kKey},
       {"trigger_counter", kCounter},
       {"trigger_monsterjump", kMonsterJump},
@@ -111,9 +115,8 @@ Kind kind_of(std::string_view c) {
       {"misc_transport", kShip},
       {"func_clock", kClock},
   };
-  for (const auto& [name, k] : kKinds)
-    if (c == name) return k;
-  return kNone;
+  static const ge::classic::NameTable<Kind> kTable(kKinds, kNone);
+  return kTable(c);
 }
 Kind kind_of(const Q2Entity& e) { return kind_of(e.classname); }
 

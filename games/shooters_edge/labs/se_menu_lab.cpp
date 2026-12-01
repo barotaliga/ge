@@ -38,9 +38,9 @@
 #include <vector>
 
 #include "classic/enhance/cached.hpp"
-#include "classicenhance/source.hpp"
 #include "console/console.hpp"
 #include "lab/lab.hpp"
+#include "shooters_edge/classicenhance/source.hpp"
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/hud/classic_art.hpp"
 #include "shooters_edge/hud/layout.hpp"
@@ -156,6 +156,7 @@ ge::lab::Picture picture_of(ui::Image img) {
 // window's defaults: so the rows the window lights are lit here too.
 constexpr std::pair<const char*, const char*> kWindowCvars[] = {
     {"r_look", "modern"},
+    {"vid_ref", "soft"},
     {"r_fx_lights", "0.2"},
     {"r_fx_glow", "0.15"},
     {"r_bloom_strength", "0.3"},

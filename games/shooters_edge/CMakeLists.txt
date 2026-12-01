@@ -8,13 +8,35 @@
 # the headless `sesv` executable. Its HUD (hud/) is a library
 # of its own, and so are its held weapons (view/). Its bots (bots/) are a library over the server; its app half (app/) is the picture's game side, with the GPU. mods/ holds the sample C++ mod, built as a package (cmake/Mods.cmake) the tests and
 # the `mod` lab load.
-# Classic enhance (genres/classicenhance) is a plugin the game takes when the build has it
-# (GE_PLUGINS_OFF=classicenhance leaves it out): every target here links this one, which says which
-# by SE_CLASSIC_ENHANCE, 1 with its settings, its OPTIONS page and its CLI group, 0 the game as its
-# packs have it and none of those.
+# SE_MODULES: the Shooter's Edge modules this build has, ';' between (every module when it is not
+# set; `-DSE_MODULES=` builds none). One today: classicenhance (classic enhance, classicenhance/),
+# which the game takes when it is built: every target here links shooters_edge_enhance, which says
+# which by SE_CLASSIC_ENHANCE, 1 with its settings, QUALITY on VIDEO, `enhance` and its CLI group,
+# 0 the game as its packs have it and none of those. A lab or a test of a module left out goes
+# with it (ge_without_off_modules in the root CMakeLists.txt).
+set(SE_MODULES_ALL classicenhance)
+if(DEFINED SE_MODULES)
+  set(se_modules ${SE_MODULES})
+else()
+  set(se_modules ${SE_MODULES_ALL})
+endif()
+foreach(m IN LISTS se_modules)
+  if(NOT m IN_LIST SE_MODULES_ALL)
+    message(FATAL_ERROR "SE_MODULES names '${m}', which is not a Shooter's Edge module; the modules "
+      "are: ${SE_MODULES_ALL}; next: name only those in SE_MODULES (games/shooters_edge/CMakeLists.txt).")
+  endif()
+endforeach()
+foreach(m IN LISTS SE_MODULES_ALL)
+  if(m IN_LIST se_modules)
+    add_subdirectory(${m})
+  else()
+    message(STATUS "shooters_edge module ${m}: left out (SE_MODULES)")
+    set_property(GLOBAL APPEND PROPERTY GE_MODULES_OFF shooters_edge/${m})
+  endif()
+endforeach()
 add_library(shooters_edge_enhance INTERFACE)
-if(TARGET ge_classicenhance)
-  target_link_libraries(shooters_edge_enhance INTERFACE ge_classicenhance)
+if(TARGET shooters_edge_classicenhance)
+  target_link_libraries(shooters_edge_enhance INTERFACE shooters_edge_classicenhance)
   target_compile_definitions(shooters_edge_enhance INTERFACE SE_CLASSIC_ENHANCE=1)
 else()
   target_compile_definitions(shooters_edge_enhance INTERFACE SE_CLASSIC_ENHANCE=0)
@@ -61,12 +83,9 @@ endmacro()
 if(se_unbuilt)
   message(STATUS "Shooter's Edge without the game modules: ${se_unbuilt}")
 endif()
-# A module left out takes its labs and tests with it: any lab or test under its folder, or that
-# includes one of its headers (`shooters_edge/<id>/...`) or its tests' rigs
-# (`shooters_edge_<id>_*.hpp`), is dropped by ge_without_off_plugins.
+# A game module left out takes its labs and tests with it (ge_without_off_modules).
 foreach(id IN LISTS se_unbuilt)
-  set_property(GLOBAL APPEND PROPERTY GE_OFF_SOURCES "games/shooters_edge/${id}/")
-  set_property(GLOBAL APPEND PROPERTY GE_OFF_INCLUDES "shooters_edge/${id}/" "shooters_edge_${id}_")
+  set_property(GLOBAL APPEND PROPERTY GE_MODULES_OFF shooters_edge/${id})
 endforeach()
 
 # Its server (server/): the host that runs the classic loop on the run clock with its slots, the
@@ -265,8 +284,8 @@ if(TARGET ge_brush_app)
   target_include_directories(shooters_edge_app PUBLIC ${PROJECT_SOURCE_DIR}/games)
   target_link_libraries(shooters_edge_app PUBLIC ge_render ge_brush_app ge_classic_app
                                                 shooters_edge_enhance ge_console ge_morph ge_assets)
-  if(TARGET ge_classicenhance_app)
-    target_link_libraries(shooters_edge_app PUBLIC ge_classicenhance_app)
+  if(TARGET shooters_edge_classicenhance_app)
+    target_link_libraries(shooters_edge_app PUBLIC shooters_edge_classicenhance_app)
   endif()
   set_property(GLOBAL APPEND PROPERTY GE_GAME_APPS shooters_edge_app)
 endif()
@@ -399,8 +418,8 @@ if(TARGET ge_gamecli)
   add_library(shooters_edge_gamecli STATIC cli/spec.cpp cli/mod_run.cpp)
   target_link_libraries(shooters_edge_gamecli PUBLIC ge_gamecli ge_brush_cli ge_progs_cli
                                                      shooters_edge_classic shooters_edge_sim)
-  if(TARGET ge_classicenhance_cli)
-    target_link_libraries(shooters_edge_gamecli PUBLIC ge_classicenhance_cli)
+  if(TARGET shooters_edge_classicenhance_cli)
+    target_link_libraries(shooters_edge_gamecli PUBLIC shooters_edge_classicenhance_cli)
   endif()
   set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_gamecli)
   ge_add_game_cli(shooters_edge_cli OUTPUT_NAME secli SOURCES cli/main.cpp

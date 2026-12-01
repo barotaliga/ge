@@ -6,7 +6,7 @@
 // ge:summary A classic model's name in the enhanced cache, and the model without its glowing pieces
 // ge:keywords models cache model_name drop_glowing glow fullbright flame pieces
 // ge:skill classic
-// ge:test tests/classicenhance_models_test.cpp
+// ge:test tests/shooters_edge_classicenhance_models_test.cpp
 #pragma once
 
 #include <string>

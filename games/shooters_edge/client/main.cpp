@@ -120,6 +120,7 @@
 #include "shooters_edge/client/install_configs.hpp"
 #include "shooters_edge/client/install_search.hpp"
 #include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/client/late_start.hpp"
 #include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/client/listen_sound.hpp"
 #include "shooters_edge/client/lobby_console.hpp"
@@ -502,8 +503,7 @@ int run_main(int argc, char** argv) {
   pacing.present = surface.present_mode();
   // Every frame the player watches is acquired and presented through these two, so the pacing
   // sees each one: the acquire timed (framestats' image wait; one that blocked marks a refresh
-  // for vid_vsync_lagfix), and after the present the gate told and, while the lag fix is on,
-  // the frame's cost to its GPU's last work measured.
+  // for vid_vsync_lagfix), and after the present the gate told and the frame's cost given.
   const auto acquire_frame = [&] {
     GE_ZONE("frame.acquire");
     const uint64_t before = ge::platform::now_ns();
@@ -511,14 +511,15 @@ int run_main(int argc, char** argv) {
     ge::platform::acquired(pacing, before, ge::platform::now_ns());
     return view;
   };
+  uint64_t frame_start_ns = 0;  // the late start's measures (late_start.hpp)
+  double frame_gpu_ms = 0;
   const auto present_frame = [&] {
     GE_ZONE("frame.present");
+    const uint64_t submit_ns = ge::platform::now_ns();
     surface.present();
     gate.submitted(*device);
-    if (ge::platform::late_start_on(pacing)) {
-      gate.wait(*device, 1);
-      ge::platform::frame_done(pacing, ge::platform::now_ns());
-    }
+    shooters_edge::client::late_start_cost(pacing, frame_start_ns, submit_ns,
+                                           std::exchange(frame_gpu_ms, 0.0));
   };
   cl::WorldDrawPtr title =
       cl::make_title_world(*device, static_cast<uint32_t>(w), static_cast<uint32_t>(h),
@@ -1150,7 +1151,7 @@ int run_main(int argc, char** argv) {
       if (pacing.settings.vsync != vsync_applied || pacing.settings.latency != latency_applied)
         configure_surface();
       const double gpu_s = gate.wait(*device, pacing.settings.latency);
-      ge::platform::pace(*window, pacing, gpu_s);
+      frame_start_ns = ge::platform::pace(*window, pacing, gpu_s);
     }
     queue.clear();
     ge::platform::poll_input(*window, input, *devices, queue);
@@ -1971,7 +1972,10 @@ int run_main(int argc, char** argv) {
                         std::string(adapter.game->id) + " " + (listen.map ? listen.map->name : ""));
     cl::draw_world(*device, *world, view, fx, behind > 0 ? nullptr : &hand, drawn_dt, overlay,
                    target);
-    ge::render::gpu_watch_frame(gpu_debug.watch, cl::world_stats(*world), wall, console);
+    const ge::render::FrameStats& drawn = cl::world_stats(*world);
+    ge::render::gpu_watch_frame(gpu_debug.watch, drawn, wall, console);
+    frame_gpu_ms = cl::gpu_busy_ms(drawn.passes, drawn.count);  // the drawable wait left out
+    shooters_edge::menu::quality_auto_frame(console, game_menu.quality_auto(), frame_gpu_ms, w, h);
     shot_copy.frame(*device, surface.frame_target(), shots, console);
     present_frame();
     ++presented;
