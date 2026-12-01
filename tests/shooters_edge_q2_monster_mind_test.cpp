@@ -18,7 +18,7 @@ namespace gc = ge::classic;
 
 namespace {
 
-using namespace shooters_edge::server;
+using namespace ge::classic;
 using gc::q2_mind::Range;
 
 // A draw that hands out the numbers given, in turn, and counts them.
