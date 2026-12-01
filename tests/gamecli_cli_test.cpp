@@ -512,6 +512,33 @@ TEST(where_demos_and_content) {
   fs::remove_all(root);
 }
 
+// A machine where the window never ran: Shooter's Edge's own folder is made by the first command,
+// so `where` and a setting work at once; an install the player named that is not there is refused.
+TEST(the_first_command_on_a_new_machine_makes_the_games_own_folder) {
+  const fs::path root = fresh("ge_gamecli_first");
+  own_home(root);
+  const std::vector<std::string> own = {"--state=" + (root / "state").string(),
+                                        "--logs=" + (root / "logs").string()};
+  auto run_own = [&](std::vector<std::string> args, std::string& out) {
+    args.insert(args.begin(), own.begin(), own.end());
+    return gc::run(se(), args, out, (root / "bin").string());
+  };
+  std::string out;
+  CHECK(run_own({"where", "--json"}, out) == 0);
+  ge::core::FlatJson j = parse(out);
+  CHECK(j["result.install_exists"].boolean == true);
+  CHECK(fs::is_directory(j["result.install"].text));
+  CHECK(run_own({"settings", "set", "sensitivity", "4.5", "--json"}, out) == 0);
+  CHECK(run_own({"settings", "get", "sensitivity", "--json"}, out) == 0);
+  CHECK(parse(out)["result.value"].text == "4.5");
+  CHECK(run_own({"--fs_basegame=q1", "--fs_basedir_q1=" + (root / "no-such").string(), "where",
+                 "--json"},
+                out) == 1);
+  CHECK(parse(out)["error"].text.find("is not a folder") != std::string::npos);
+  CHECK(!fs::exists(root / "no-such"));
+  fs::remove_all(root);
+}
+
 TEST(demos_pack_and_unpack_a_replay_file) {
   const fs::path root = fresh("ge_gamecli_pack");
   fs::create_directories(root / "id1");
