@@ -199,7 +199,7 @@ std::span<const uint8_t> game_palette(const SearchPath& path, std::vector<uint8_
 
 std::vector<uint8_t> game_colormap(const SearchPath& path,
                                    const ge::classic::content::Profile& content) {
-  constexpr size_t kRows = 64 * 256;
+  constexpr size_t kRows = size_t(64) * 256;
   if (content.colormap.empty()) return {};
   std::vector<uint8_t> store;
   const std::span<const uint8_t> file = find_file(path, content.colormap, store);

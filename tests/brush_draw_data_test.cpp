@@ -508,7 +508,7 @@ TEST(the_palette_indices_sit_beside_the_colours_until_a_texture_is_replaced) {
     for (size_t t = 0; t < n; ++t) {
       const uint8_t idx = ix.levels[k][t];
       for (size_t c = 0; c < 3; ++c)
-        CHECK(own.textures.levels[k][t * 4 + c] == palette[idx * 3 + c]);
+        CHECK(own.textures.levels[k][t * 4 + c] == palette[size_t(idx) * 3 + c]);
       lit += idx != 0;
     }
   }
