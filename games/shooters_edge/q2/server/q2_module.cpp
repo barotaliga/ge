@@ -3,7 +3,7 @@
 // server's numbers and the mission pack its folder names (`gc::q2_pack_of_folder`).
 //
 // ge:summary Quake II's row of the game module table: its rules for a map that carries brushes
-// ge:keywords game-module q2 module-row make_rules takes_map brush-map gc::q2_pack_of_folder
+// ge:keywords game-module q2 module-row make_rules takes_map brush-map q2_pack_of_folder
 // ge:skill shooter
 // ge:test tests/shooters_edge_game_module_test.cpp
 #include <cstdint>
