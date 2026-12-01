@@ -2,7 +2,7 @@
 title: A preset command takes a word of its own by being wrapped, not by growing the engine's
 date: 2026-12-01
 scope: games/shooters_edge/menu/quality.cpp, engine/console/preset.cpp
-concepts: [preset, r_quality, auto, add_preset_command, wrap-command, r_budget]
+concepts: [preset, r-quality, auto, add-preset-command, wrap-command, r-budget]
 ---
 
 `add_preset_command` answers levels only and refuses any other word ("takes a level from 0 to
