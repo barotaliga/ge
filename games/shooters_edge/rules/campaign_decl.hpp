@@ -309,28 +309,10 @@ enum Fn : uint16_t {
 // Where an effect's bytes go: the broadcast, already in it when written.
 constexpr float kMsgEffect = 0;
 
-// THE RULES' VIEW of the server's calls: Q's over the single-player form, plus the campaign's own
-// globals, fields, strings and functions by their enums.
-struct A : Q {
-  explicit A(const se_rules_call_v1& c) : Q(c) {}
-  using Q::f;
-  using Q::i;
-  using Q::set_f;
-  using Q::set_i;
-  using Q::set_v;
-  using Q::v;
-  float f(int32_t e, Fd k) { return Q::f(e, own_field(k)); }
-  int32_t i(int32_t e, Fd k) { return Q::i(e, own_field(k)); }
-  Vec3 v(int32_t e, Fd k) { return Q::v(e, own_field(k)); }
-  void set_f(int32_t e, Fd k, float x) { Q::set_f(e, own_field(k), x); }
-  void set_i(int32_t e, Fd k, int32_t x) { Q::set_i(e, own_field(k), x); }
-  void set_v(int32_t e, Fd k, Vec3 x) { Q::set_v(e, own_field(k), x); }
-  float g(Gl k) const { return gf(own_global(k)); }
-  int32_t ge(Gl k) const { return gi(own_global(k)); }
-  void set_g(Gl k, float x) { set_gf(own_global(k), x); }
-  void set_ge(Gl k, int32_t x) { set_gi(own_global(k), x); }
-  int32_t s(St k) const { return str(k); }
-  int32_t fn(Fn k) const { return Q::fn(k); }
+// THE RULES' VIEW of the server's calls: the program's view (calls.hpp's `Own`) over the
+// campaign's enums, plus the single-player form's own globals.
+struct A : Own<Gl, Fd, St, Fn> {
+  explicit A(const se_rules_call_v1& c) : Own(c) {}
   // The single-player form's own.
   float deathmatch() const { return gf(L.g.deathmatch); }
   float coop() const { return gf(L.g.coop); }

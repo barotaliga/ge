@@ -287,6 +287,7 @@ void native_ents_start(NativeEntsServer& e, gn::Node& node) {
   e.id_of.assign(size_t{kMaxRows} * 2, gn::kNoEntity);
   e.seen.assign(gn::kMaxPeers, {});
   e.taken.assign(gn::kMaxPeers, 0);
+  e.framed.assign(gn::kMaxPeers, 0);
   e.on = true;
 }
 
@@ -362,6 +363,11 @@ void native_ents_frame(NativeEntsServer& e, const QwServer& s) {
       if (gn::peer_connected(node, p) && node.peers[static_cast<size_t>(p)].address == c.address)
         peer = p;
     if (peer < 0) continue;
+    // Paced by his classic frame: no frame went to him this time (nothing heard from him since
+    // the last, or his rate choked it), so no snapshot goes either.
+    uint32_t& framed = e.framed[static_cast<size_t>(peer)];
+    e.rep.clients[static_cast<size_t>(peer)].hold = c.ch.outgoing_sequence == framed;
+    framed = c.ch.outgoing_sequence;
     visible_entities(s, j, e.scratch);
     std::vector<uint8_t>& seen = e.seen[static_cast<size_t>(peer)];
     const auto see = [&](int number) {

@@ -125,6 +125,20 @@ bool env_is(const char* name, const char* want) {
 
 bool env_on(const char* name) { return env_is(name, "1"); }
 
+// An environment variable's text, empty when unset.
+std::string env_text(const char* name) {
+#ifdef _MSC_VER
+  char* v = nullptr;
+  size_t n = 0;
+  std::string out = _dupenv_s(&v, &n, name) == 0 && v != nullptr ? v : "";
+  std::free(v);
+  return out;
+#else
+  const char* v = std::getenv(name);
+  return v ? v : "";
+#endif
+}
+
 }  // namespace
 
 std::string to_string(wgpu::StringView s) {
@@ -255,6 +269,15 @@ std::unique_ptr<Device> create_device(const DeviceOptions& options) {
   desc.label = wgpu::StringView(label.data(), label.size());
   desc.requiredFeatureCount = wanted.size();
   desc.requiredFeatures = wanted.data();
+  // GE_GPU_STORAGE_MIB=<n>: the largest storage binding held to n MiB, so a run here meets the
+  // cap a smaller GPU has (Apple's 128 MiB) without the rest of the browser's limits.
+  if (const std::string mib = env_text("GE_GPU_STORAGE_MIB"); !mib.empty() && !default_limits) {
+    const uint64_t cap = std::strtoull(mib.c_str(), nullptr, 10) << 20;
+    if (cap > 0 && cap < dev->limits.maxStorageBufferBindingSize) {
+      dev->limits.maxStorageBufferBindingSize = cap;
+      out::info("gpu: the largest storage binding held to " + mib + " MiB (GE_GPU_STORAGE_MIB)");
+    }
+  }
   desc.requiredLimits = default_limits ? nullptr : &dev->limits;
   Device* self = dev.get();
   desc.SetUncapturedErrorCallback(

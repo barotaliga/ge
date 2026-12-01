@@ -591,6 +591,10 @@ void replicate_server_tick(ReplicateServer& s) {
   for (int p = 0; p < kMaxPeers && p < static_cast<int>(s.node->peers.size()); p++) {
     if (!peer_connected(*s.node, p)) continue;
     ReplicateClientSlot& c = s.clients[static_cast<size_t>(p)];
+    if (c.hold) {  // the game sent this client nothing this tick: nor does its snapshot go
+      c.hold = false;
+      continue;
+    }
     if (s.tick - c.last_sent < static_cast<uint32_t>(replicate_send_interval(s, p))) continue;
     c.last_sent = s.tick;
     send_snapshot(s, p, buffer, replicate_snapshot_budget(s, p));

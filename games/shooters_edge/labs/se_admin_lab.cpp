@@ -28,6 +28,7 @@
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/labs/console_shot.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/qw_client.hpp"
 #include "shooters_edge/net/qw_game.hpp"
@@ -35,6 +36,10 @@
 #include "ui/raster.hpp"
 
 namespace {
+
+using shooters_edge::labs::backdrop;
+using shooters_edge::labs::draw_console;
+using shooters_edge::labs::lines_of;
 
 namespace gl = ge::lab;
 namespace gn = ge::net;
@@ -60,17 +65,6 @@ struct Session {
   int bert_id = -1;
   int active = 0;
 };
-
-std::vector<std::string> lines_of(const std::vector<std::string>& texts) {
-  std::vector<std::string> out;
-  for (const std::string& t : texts)
-    for (size_t at = 0; at < t.size();) {
-      const size_t end = std::min(t.find('\n', at), t.size());
-      if (end > at) out.push_back(t.substr(at, end - at));
-      at = end + 1;
-    }
-  return out;
-}
 
 Session run_session(gl::Lab& lab) {
   Session r;
@@ -138,41 +132,6 @@ Session run_session(gl::Lab& lab) {
   return r;
 }
 
-void draw(gl::Picture& p, const con::ConsoleView& v) {
-  ge::ui::Image img;
-  img.width = p.width, img.height = p.height;
-  img.rgba = std::move(p.rgba);
-  ge::ui::DrawList dl;
-  dl.begin(img.width, img.height);
-  ge::ui::draw_console(dl, v);
-  ge::ui::render(dl, img);
-  p.rgba = std::move(img.rgba);
-}
-
-// The game behind the console: `--backdrop`'s picture (its top 16:9, so a lab shot's picture
-// without its caption band), scaled to w x h; else a dark wall.
-gl::Picture backdrop(gl::Lab& lab, int w, int h) {
-  gl::Picture p = gl::create_picture(w, h, {24, 20, 16});
-  if (lab.arg("backdrop").empty()) return p;
-  const std::optional<gl::Picture> from = gl::read_png(lab.arg("backdrop"));
-  if (!from || from->width <= 0) {
-    lab.fail("--backdrop " + lab.arg("backdrop") + " did not read as a PNG",
-             "give a picture a lab wrote (previews/se-client@<tag>/enhanced-0.png); skill: labs.");
-    return p;
-  }
-  const int fh = std::min(from->height, from->width * 9 / 16);
-  for (int y = 0; y < h; y++)
-    for (int x = 0; x < w; x++) {
-      const size_t src = (static_cast<size_t>(y * fh / h) * static_cast<size_t>(from->width) +
-                          static_cast<size_t>(x * from->width / w)) *
-                         4;
-      const size_t dst =
-          (static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)) * 4;
-      for (int k = 0; k < 4; k++) p.rgba[dst + k] = from->rgba[src + k];
-    }
-  return p;
-}
-
 void run(gl::Lab& lab) {
   const Session r = run_session(lab);
   if (!r.error.empty()) {
@@ -230,7 +189,7 @@ void run(gl::Lab& lab) {
   const int w = static_cast<int>(lab.arg_num("width"));
   const int h = static_cast<int>(lab.arg_num("height"));
   gl::Picture shot = backdrop(lab, w, h);
-  draw(shot, v);
+  draw_console(shot, v);
   lab.shot({"console",
             "THE ADMINISTRATOR'S CONSOLE",
             "anna runs the server's remote console from her window: a wrong password refused, "

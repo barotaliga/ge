@@ -19,6 +19,18 @@ constexpr double kDeg = 3.14159265358979323846 / 180;
 
 }  // namespace
 
+std::vector<std::string> split(const std::string& s, char c) {
+  std::vector<std::string> out;
+  size_t at = 0;
+  while (at <= s.size()) {
+    size_t end = s.find(c, at);
+    if (end == std::string::npos) end = s.size();
+    if (end > at) out.push_back(s.substr(at, end - at));
+    at = end + 1;
+  }
+  return out;
+}
+
 bool parse_view(const std::string& spec, const std::vector<std::string>& names, View* out) {
   const size_t colon = spec.find(':');
   if (colon == std::string::npos) return false;

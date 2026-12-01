@@ -19,6 +19,10 @@
 // client sets each as his playerinfo would (his time the snapshot's arrival) and writes them into
 // the recording as playerinfo, so what is drawn never knows the road.
 //
+// THE PACE is the classic frame's: a client is sent a snapshot only in a server frame that sent
+// him his classic frame (one goes when a packet of his came in since the last, and his rate lets
+// it), so under a slow, lossy link the node sends no more often than the classic stream would.
+//
 // THE MOVES (slice 4) are the replication's inputs: each one the classic move (its milliseconds,
 // view on the classic 16-bit angles, the three axes, buttons, impulse) with the sequence of the
 // classic packet it belongs to and the newest server frame the client had then (its low 16 bits:
@@ -91,7 +95,8 @@ struct NativeEntsServer {
   std::vector<uint16_t> id_of;             // by edict number: its row's id (kNoEntity: none)
   std::vector<std::vector<uint8_t>> seen;  // by peer, by row index: sent to that peer now
   std::vector<EntityState> scratch;
-  std::vector<uint32_t> taken;  // by peer: the newest move's classic sequence taken (0: none)
+  std::vector<uint32_t> taken;   // by peer: the newest move's classic sequence taken (0: none)
+  std::vector<uint32_t> framed;  // by peer: his classic frame's sequence at the last snapshot
 };
 
 void native_ents_start(NativeEntsServer& e, ge::net::Node& node);

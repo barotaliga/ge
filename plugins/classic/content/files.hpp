@@ -105,6 +105,13 @@ std::span<const uint8_t> game_palette(
     const SearchPath& path, std::vector<uint8_t>& store,
     const ge::classic::content::Profile& content = ge::classic::content::q1_profile());
 
+// The game's colourmap (64 rows of 256 palette indices, row 0 the brightest) from its files, by
+// the content row's colourmap file: raw rows (`gfx/colormap.lmp`) or the first 64 rows of a PCX
+// picture 256 wide (`pics/colormap.pcx`). Empty when the files hold none or it is damaged.
+std::vector<uint8_t> game_colormap(
+    const SearchPath& path,
+    const ge::classic::content::Profile& content = ge::classic::content::q1_profile());
+
 // The map `map`'s coloured light: `maps/lits/<map>.lit`, else `<maps folder>/<map>.lit` beside
 // the map (`maps/dm6.lit`), else `lits/<map>.lit`, the folder players keep downloaded light files
 // in; viewing `store` or a pack, with its path in `found`. Empty when neither is there.

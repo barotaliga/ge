@@ -30,6 +30,7 @@
 #include "brush/app/bsp_sky.hpp"
 #include "brush/app/bsp_weather.hpp"
 #include "brush/app/draw_data.hpp"
+#include "brush/labs/gpu_bsp_views.hpp"
 #include "brush/write.hpp"
 #include "console/cvar.hpp"
 #include "core/libm/libm.hpp"
@@ -55,6 +56,9 @@ namespace gl = ge::lab;
 namespace gr = ge::render;
 namespace ba = ge::brush::app;
 namespace ls = ge::lab::liquid_scene;
+using ge::brush::labs::parse_view;
+using ge::brush::labs::split;
+using ge::brush::labs::View;
 namespace con = ge::console;
 using gl::Det;
 constexpr double kPi = 3.14159265358979323846;
@@ -80,13 +84,6 @@ const Sky kSkies[] = {
     {"blizzard", "BLIZZARD", 0.9, 0, 20, 0.45, true, false},
 };
 constexpr int kSkyCount = int(sizeof kSkies / sizeof kSkies[0]);
-
-struct View {
-  std::string id, title, caption;
-  size_t map = 0;
-  double eye[3] = {0, 0, 0};
-  double heading = 0, pitch = 0;
-};
 
 struct Probe {
   const char* name;
@@ -288,39 +285,6 @@ gl::Picture draw(ge::gpu::Device& d, Frame& f, MapState& m, gr::FrameView v,
   return pic;
 }
 
-std::vector<std::string> split(const std::string& s, char c) {
-  std::vector<std::string> out;
-  size_t at = 0;
-  while (at <= s.size()) {
-    size_t end = s.find(c, at);
-    if (end == std::string::npos) end = s.size();
-    if (end > at) out.push_back(s.substr(at, end - at));
-    at = end + 1;
-  }
-  return out;
-}
-
-bool parse_view(const std::string& spec, const std::vector<std::string>& names, View* out) {
-  const size_t colon = spec.find(':');
-  if (colon == std::string::npos) return false;
-  double x, y, z, hd, pt;
-  if (std::sscanf(spec.c_str() + colon + 1, "%lf,%lf,%lf,%lf,%lf", &x, &y, &z, &hd, &pt) != 5)
-    return false;
-  for (size_t i = 0; i < names.size(); ++i) {
-    if (names[i] != spec.substr(0, colon)) continue;
-    *out =
-        View{names[i] + "-at-" + ls::fixed(x, 0) + "-" + ls::fixed(z, 0),
-             names[i] + " at " + ls::fixed(x, 1) + ", " + ls::fixed(y, 1) + ", " + ls::fixed(z, 1),
-             "A view picked by hand.",
-             i,
-             {x, y, z},
-             hd * kDeg,
-             pt * kDeg};
-    return true;
-  }
-  return false;
-}
-
 void run(gl::Lab& lab) {
   const uint32_t w = static_cast<uint32_t>(lab.arg_num("width"));
   const uint32_t h = w * 9 / 16;
@@ -502,7 +466,7 @@ void run(gl::Lab& lab) {
   }
   for (const std::string& spec : split(lab.arg("view"), ';')) {
     View v;
-    if (parse_view(spec, names, &v))
+    if (parse_view(spec, names, &v) && !v.aimed)  // the sky-aimed form is gpu-bsp's
       views.push_back(v);
     else
       lab.fail("--view=" + spec + " is not <map>:x,y,z,heading,pitch with the map in --maps",

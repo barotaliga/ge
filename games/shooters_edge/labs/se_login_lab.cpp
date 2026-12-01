@@ -36,6 +36,7 @@
 #include "lab/lab.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/labs/console_shot.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/qw_client.hpp"
 #include "shooters_edge/net/qw_game.hpp"
@@ -48,6 +49,8 @@
 #include "ui/raster.hpp"
 
 namespace {
+
+using shooters_edge::labs::draw_console;
 
 namespace gl = ge::lab;
 namespace gn = ge::net;
@@ -440,17 +443,6 @@ void q2_session(uint32_t seed, Session& r) {
   }
 }
 
-void draw(gl::Picture& p, const con::ConsoleView& v) {
-  ge::ui::Image img;
-  img.width = p.width, img.height = p.height;
-  img.rgba = std::move(p.rgba);
-  ge::ui::DrawList dl;
-  dl.begin(img.width, img.height);
-  ge::ui::draw_console(dl, v);
-  ge::ui::render(dl, img);
-  p.rgba = std::move(img.rgba);
-}
-
 gl::Picture console_picture(const Player& p, int w, int h) {
   con::Console shown;
   con::ConsoleView v(shown);
@@ -460,7 +452,7 @@ gl::Picture console_picture(const Player& p, int w, int h) {
   v.set_open(true);
   for (int f = 0; f < 600 && v.drop() < 1; f++) v.frame(1.0 / 60);
   gl::Picture pic = gl::create_picture(w, h, {24, 20, 16});
-  draw(pic, v);
+  draw_console(pic, v);
   return pic;
 }
 

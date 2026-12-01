@@ -88,6 +88,24 @@ struct Options {
   // to every luxel first (0 .. 1 of the lightmap's range). 1 and 0: the maps as lit.
   double classic_light = 1;
   double classic_lift = 0;
+  // THE SOFTWARE LOOK (Mode::classic, the scene's palette indices and colourmap set:
+  // draw_data.hpp's Scene::palette_indices and Scene::colormap): each texel lit as the classic
+  // software renderers light it. A face's light is worked out per luxel in 8.8 fixed point (each
+  // style's byte times its level: a style's letter past 'a' times `software_step`; the dynamic
+  // lights added), turned into one of the colourmap's 64 rows ((255 * 256 - light) >> 2, at least
+  // 64, its high byte), stepped across each 16-texel block between the four luxels at its corners
+  // as the renderers' fixed-point blocks step it, and the texel's palette index read through that
+  // row: the picture holds only the game's 256 colours. `software_brightest`: a luxel's light is
+  // the brightest of its three colours, a tie going to the blue one (Quake II's software renderer:
+  // its maps' light is coloured, its picture's is not); else their mean (grey light gives its own
+  // value).
+  bool software = false;
+  int software_step = 22;  // Quake's: 'm' (normal) 264; Quake II's is 32 ('m' 384)
+  bool software_brightest = false;
+  // The view's size in pixels, for the software look's mip: each face's level by how many pixels
+  // a texel spans where the face, clipped to the view, comes nearest the eye (0: the classic mip,
+  // the pixel's own footprint).
+  uint32_t software_view[2] = {0, 0};
   double strength = 1;          // the point lights' strength against the classic's
   double dynamic_strength = 1;  // the dynamic lights' (set_dynamic_lights) against the classic's
   // The lights that cast shadows: the cubes kept (light_pick.hpp). Every map light a frame draws
@@ -400,7 +418,19 @@ struct GpuBsp {
   // The casters seen from each light with their cube (casters.hpp's caster_cones), kCasterCones a
   // row of the atlas: the soft shadow searches only along a way inside one of them.
   float caster_cones[kCasterLights * kCasterCones][4];
+  // The software look (Options::software): x 1 on, y a style letter's share (software_step), z 1
+  // the brightest of a luxel's three colours (software_brightest), w unused.
+  float soft[4];
 };
+
+// THE SOFTWARE LOOK'S MIP A FACE (Options::software_view): each face clipped to the view's sides
+// and its near plane, its nearest point's depth giving how many pixels a texel spans there (the
+// view's scale over the depth, times the texture's stretch in the renderers' four steps: 1 for a
+// texel a unit or more, 2 from 0.49, 3 from 0.32, else 4), and the level from that: 0 from a
+// pixel up, 1 from 0.4, 2 from 0.2, else 3; written into `d.soft_mip_words` for every vertex of
+// the face. A face's level holds across it, as the renderers' surface caches did.
+struct BspDraw;
+void soft_face_mips(BspDraw& d, const render::FrameView& view, const Options& o);
 
 // The cubes a frame may draw for lights new to a slot: every slot when no cube is drawn yet (the
 // map's first frame that shadows anything, the load's) and `first_all` is on, else
@@ -420,6 +450,14 @@ struct BspDraw {
   wgpu::Texture surface;  // the textures' relief (Scene::surface), or a 1 x 1 flat stand-in
   wgpu::Texture cover;    // how solid each texel is (Scene::cover), or a 1 x 1 solid stand-in
   wgpu::Texture sky_box;  // the map's sky box (Scene::sky_box), or a 1 x 1 stand-in unread
+  // The software look's palette indices (Scene::palette_indices) and colourmap (Scene::colormap),
+  // or 1 x 1 stand-ins unread (Options::software off for the scene).
+  wgpu::Texture palette_indices, colormap;
+  // The software look's mip a face (Options::software_view): each face's run of vertices (first,
+  // end) and this frame's level a vertex, four to a word (`soft_mips`, read by the vertex stage).
+  std::vector<std::array<uint32_t, 2>> soft_faces;
+  std::vector<uint32_t> soft_mip_words;
+  wgpu::Buffer soft_mips;
   // The scene's rebaked light (RGB9E5) and its direction (RGBA8), or 1 x 1 stand-ins.
   wgpu::Texture rebake_rgb, rebake_dir, rebake_bounce;
   wgpu::Buffer uniform, lights, jobs;
