@@ -227,6 +227,11 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_picmip: the map's textures drawn at a half (1), a quarter (2), an eighth (3) or a
   // sixteenth (4) of their detail, nearest; 0 their own. Either look.
   int picmip = 0;
+  // r_software: the classic look drawn as the games' software renderers drew it: every texel lit
+  // through the game's colourmap, its light stepped across the lightmap's blocks, the mip picked by
+  // the face's distance, the picture in the game's 256 colours (brush/app/bsp_draw.hpp's
+  // Options::software). 0: the classic look's own light, the lightmap times the texture.
+  bool software = true;
   std::string wall_colour = "150 140 125", floor_colour = "85 95 110", sky_colour = "70 90 120";
   // r_fullbrightskins: how far the players are lifted toward full light wherever they stand (0 lit
   // as the floor under them, 1 fully lit and unshaded).

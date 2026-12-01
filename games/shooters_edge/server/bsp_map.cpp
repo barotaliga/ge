@@ -6,6 +6,8 @@
 // ge:test tests/shooters_edge_bsp_map_test.cpp
 #include "shooters_edge/server/bsp_map.hpp"
 
+#include <cstring>
+
 #include "brush/read.hpp"
 
 namespace shooters_edge::server {
@@ -15,14 +17,27 @@ namespace sh = ge::shooter;
 
 namespace {
 
-int32_t cluster_at(const br::Map& m, sh::Vec3f p) {
+static_assert(sizeof(sh::Vec3f) == 3 * sizeof(float) && ClusterMemo::kSize == 1u << 10);
+
+int32_t cluster_at(BspMap& b, sh::Vec3f p) {
+  uint32_t k[3];
+  std::memcpy(k, &p, sizeof k);
+  const uint32_t h = (k[0] * 0x9e3779b1u ^ k[1] * 0x85ebca77u ^ k[2] * 0xc2b2ae3du) >> 22;
+  ClusterMemo& m = b.memo;
+  if (m.held[h] && m.key[h][0] == k[0] && m.key[h][1] == k[1] && m.key[h][2] == k[2])
+    return m.cluster[h];
   const float at[3] = {p.x, p.y, p.z};
-  return m.leaves[br::leaf_at(m, at)].cluster;
+  const int32_t c = b.map.leaves[br::leaf_at(b.map, at)].cluster;
+  std::memcpy(m.key[h], k, sizeof k);
+  m.cluster[h] = c;
+  m.held[h] = true;
+  return c;
 }
 
 bool map_sets(void* ctx, sh::Vec3f from, sh::Vec3f to, bool see) {
-  const br::Map& m = static_cast<const BspMap*>(ctx)->map;
-  const int32_t a = cluster_at(m, from), b = cluster_at(m, to);
+  BspMap& map = *static_cast<BspMap*>(ctx);
+  const br::Map& m = map.map;
+  const int32_t a = cluster_at(map, from), b = cluster_at(map, to);
   return see ? br::cluster_sees(m, a, b) : br::cluster_hears(m, a, b);
 }
 

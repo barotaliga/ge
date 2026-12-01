@@ -233,14 +233,128 @@ std::vector<PointLight> portal_lights(const Scene& scene) {
 
 namespace {
 
+// `v` turned by the quaternion `q` (x y z w).
+void turn_by(const float q[4], double v[3]) {
+  const double x = q[0], y = q[1], z = q[2], w = q[3];
+  const double tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]),
+               tz = 2 * (x * v[1] - y * v[0]);
+  const double r[3] = {v[0] + w * tx + (y * tz - z * ty), v[1] + w * ty + (z * tx - x * tz),
+                       v[2] + w * tz + (x * ty - y * tx)};
+  for (int k = 0; k < 3; ++k) v[k] = r[k];
+}
+
+}  // namespace
+
+void soft_face_mips(BspDraw& d, const r::FrameView& view, const Options& o) {
+  const Scene& s = *d.scene;
+  const double w = o.software_view[0], h = o.software_view[1];
+  const r::CameraMatrices cm = r::camera_matrices(view, w / h);
+  double fwd[3];
+  r::look_dir(view.heading, view.pitch, fwd);
+  // The pixels a map unit spans at a depth of one unit (the view's vertical scale; its pixels are
+  // square).
+  const double scale_px = 0.5 * h / std::tan(0.5 * view.fov_y);
+  std::fill(d.soft_mip_words.begin(), d.soft_mip_words.end(), 0u);
+  std::vector<std::array<double, 3>> poly, next;
+  for (const auto& [first, end] : d.soft_faces) {
+    // The face where it stands now (a door's or a lift's moved), from the eye.
+    const GpuMover* mover = nullptr;
+    for (size_t i = 1; i < d.mover_rows.size(); ++i)
+      if (first >= d.mover_rows[i].range[0] && first < d.mover_rows[i].range[1])
+        mover = &d.mover_rows[i];
+    poly.clear();
+    for (uint32_t v = first; v < end; ++v) {
+      double p[3] = {s.vertices[v].pos[0], s.vertices[v].pos[1], s.vertices[v].pos[2]};
+      if (mover != nullptr) {
+        turn_by(mover->rotation, p);
+        for (int k = 0; k < 3; ++k) p[k] += mover->offset[k];
+      }
+      poly.push_back({p[0] - view.eye[0], p[1] - view.eye[1], p[2] - view.eye[2]});
+    }
+    // Clipped to the view's sides and its near plane.
+    for (const float* pl : cm.planes) {
+      next.clear();
+      for (size_t i = 0; i < poly.size(); ++i) {
+        const auto& a = poly[i];
+        const auto& b = poly[(i + 1) % poly.size()];
+        const double da = pl[0] * a[0] + pl[1] * a[1] + pl[2] * a[2] + pl[3];
+        const double db = pl[0] * b[0] + pl[1] * b[1] + pl[2] * b[2] + pl[3];
+        if (da >= 0) next.push_back(a);
+        if ((da >= 0) != (db >= 0)) {
+          const double t = da / (da - db);
+          next.push_back(
+              {a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])});
+        }
+      }
+      poly.swap(next);
+      if (poly.empty()) break;
+    }
+    if (poly.empty()) continue;
+    double near_zi = 0;  // 1 / the nearest depth, in map units
+    for (const auto& p : poly) {
+      const double z = std::max(p[0] * fwd[0] + p[1] * fwd[1] + p[2] * fwd[2], view.near_m);
+      near_zi = std::max(near_zi, kUnitM / z);
+    }
+    // The texture's texels a unit along the face, s's and t's averaged, in the renderers' steps.
+    const DrawVertex& a = s.vertices[first];
+    const DrawVertex& b = s.vertices[first + 1];
+    const DrawVertex& c = s.vertices[first + 2];
+    double e1[3], e2[3];
+    for (int k = 0; k < 3; ++k) {
+      e1[k] = (b.pos[k] - a.pos[k]) / kUnitM;
+      e2[k] = (c.pos[k] - a.pos[k]) / kUnitM;
+    }
+    const double g11 = e1[0] * e1[0] + e1[1] * e1[1] + e1[2] * e1[2];
+    const double g12 = e1[0] * e2[0] + e1[1] * e2[1] + e1[2] * e2[2];
+    const double g22 = e2[0] * e2[0] + e2[1] * e2[1] + e2[2] * e2[2];
+    const double det = g11 * g22 - g12 * g12;
+    double len = 1;
+    if (det > 1e-12) {
+      double sum = 0;
+      for (int axis = 0; axis < 2; ++axis) {
+        const double d1 = b.st[axis] - a.st[axis], d2 = c.st[axis] - a.st[axis];
+        // The gradient in the plane: x e1 + y e2 with its dot with e1 d1 and with e2 d2.
+        const double x = (d1 * g22 - d2 * g12) / det, y = (d2 * g11 - d1 * g12) / det;
+        const double gx = x * e1[0] + y * e2[0], gy = x * e1[1] + y * e2[1],
+                     gz = x * e1[2] + y * e2[2];
+        sum += std::sqrt(gx * gx + gy * gy + gz * gz);
+      }
+      len = 0.5 * sum;
+    }
+    const double adjust = len < 0.32 ? 4 : len < 0.49 ? 3 : len < 0.99 ? 2 : 1;
+    const double scale = near_zi * scale_px * adjust;
+    const uint32_t mip = scale >= 1 ? 0 : scale >= 0.4 ? 1 : scale >= 0.2 ? 2 : 3;
+    for (uint32_t v = first; v < end; ++v) d.soft_mip_words[v / 4] |= mip << (8 * (v % 4));
+  }
+}
+
+namespace {
+
 // Group 1 over the draw's inputs and its room probe (set_bsp_probe makes it again).
 void make_bsp_group(gpu::Device& device, BspDraw& d) {
-  d.group = r::make_group(
-      device, "bsp", d.layout,
-      {d.uniform, d.atlas.CreateView(), d.light.CreateView(), d.light_sampler, d.lights,
-       d.cubes_view, d.compare, d.orthos_view, d.rebake_rgb.CreateView(), d.rebake_dir.CreateView(),
-       d.frames, d.movers, d.surface.CreateView(), d.rebake_bounce.CreateView(),
-       d.cover.CreateView(), d.grid, d.caster_cubes_view, d.sky_box.CreateView(), d.probe_view});
+  d.group = r::make_group(device, "bsp", d.layout,
+                          {d.uniform,
+                           d.atlas.CreateView(),
+                           d.light.CreateView(),
+                           d.light_sampler,
+                           d.lights,
+                           d.cubes_view,
+                           d.compare,
+                           d.orthos_view,
+                           d.rebake_rgb.CreateView(),
+                           d.rebake_dir.CreateView(),
+                           d.frames,
+                           d.movers,
+                           d.surface.CreateView(),
+                           d.rebake_bounce.CreateView(),
+                           d.cover.CreateView(),
+                           d.grid,
+                           d.caster_cubes_view,
+                           d.sky_box.CreateView(),
+                           d.probe_view,
+                           d.palette_indices.CreateView(),
+                           d.colormap.CreateView(),
+                           d.soft_mips});
 }
 
 }  // namespace
@@ -327,6 +441,46 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
       none.levels.push_back({0, 0, 0, 255});
       upload(device, d.sky_box, none);
     }
+  }
+  {
+    // The software look's palette indices and colourmap, or 1 x 1 stand-ins it never reads.
+    const bool has = !scene.palette_indices.levels.empty() && !scene.colormap.levels.empty();
+    d.palette_indices =
+        r::make_texture(device, "bsp.palette_indices", has ? scene.palette_indices.width : 1,
+                        has ? scene.palette_indices.height : 1, 1, wgpu::TextureFormat::R8Unorm,
+                        sampled, has ? scene.palette_indices.mips : 1);
+    d.colormap = r::make_texture(device, "bsp.colormap", has ? scene.colormap.width : 1,
+                                 has ? scene.colormap.height : 1, 1,
+                                 wgpu::TextureFormat::RGBA8UnormSrgb, sampled, 1);
+    if (has) {
+      upload(device, d.palette_indices, scene.palette_indices);
+      upload(device, d.colormap, scene.colormap);
+    } else {
+      Atlas one;
+      one.width = one.height = 1;
+      one.levels.push_back({0});
+      upload(device, d.palette_indices, one);
+      one.levels[0] = {0, 0, 0, 255};
+      upload(device, d.colormap, one);
+    }
+  }
+  {
+    // Each face's run of vertices (a face's vertices are its own, in a row), for the software
+    // look's mip a face; the levels' words start at 0, the finest.
+    d.soft_faces.clear();
+    for (const auto& [first, count] : scene.face_runs) {
+      if (count < 3) continue;
+      uint32_t lo = UINT32_MAX, hi = 0;
+      for (uint32_t i = first; i < first + count; ++i) {
+        lo = std::min(lo, scene.indices[i]);
+        hi = std::max(hi, scene.indices[i]);
+      }
+      d.soft_faces.push_back({lo, hi + 1});
+    }
+    d.soft_mip_words.assign(std::max<size_t>((scene.vertices.size() + 3) / 4, 1), 0);
+    d.soft_mips = r::make_buffer(device, "bsp.soft_mips", d.soft_mip_words.size() * 4,
+                                 wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst);
+    device.queue.WriteBuffer(d.soft_mips, 0, d.soft_mip_words.data(), d.soft_mip_words.size() * 4);
   }
   d.light = r::make_texture(device, "bsp.lightmaps", scene.light.width, scene.light.height, 1,
                             wgpu::TextureFormat::RGBA8Unorm, sampled);
@@ -426,10 +580,11 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
   const auto both = wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment;
   d.layout = r::make_layout(
       device, "bsp",
-      {Slot::uniform, Slot::texture, Slot::texture, Slot::sampler, Slot::storage_read,
-       Slot::depth_array, Slot::compare, Slot::depth_array, Slot::texture, Slot::texture,
-       Slot::storage_read, Slot::storage_read, Slot::texture, Slot::texture, Slot::texture,
-       Slot::storage_read, Slot::depth_array, Slot::texture, Slot::cube},
+      {Slot::uniform,      Slot::texture,      Slot::texture,     Slot::sampler, Slot::storage_read,
+       Slot::depth_array,  Slot::compare,      Slot::depth_array, Slot::texture, Slot::texture,
+       Slot::storage_read, Slot::storage_read, Slot::texture,     Slot::texture, Slot::texture,
+       Slot::storage_read, Slot::depth_array,  Slot::texture,     Slot::cube,    Slot::texture,
+       Slot::texture,      Slot::storage_read},
       both);
   d.probe_blank = r::make_blank_cube(device, "bsp.probe.blank", d.probe_blank_view);
   d.probe_view = d.probe_blank_view;
@@ -1013,6 +1168,16 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
        lightmap_overlay(o) && d.caster_lights > 0 ? 1 : 0);
   set4(d.staged.classic, o.classic_light, o.classic_lift, std::clamp(o.anisotropy, 1, 16),
        o.crisp_sky ? 1 : 0);
+  const bool soft = o.software && o.mode == Mode::classic && !s.palette_indices.levels.empty() &&
+                    !s.colormap.levels.empty();
+  const bool face_mips = soft && o.software_view[0] > 0 && o.software_view[1] > 0;
+  if (face_mips) {
+    GE_ZONE("bsp.soft_mips");
+    soft_face_mips(d, view, o);
+    device.queue.WriteBuffer(d.soft_mips, 0, d.soft_mip_words.data(), d.soft_mip_words.size() * 4);
+  }
+  set4(d.staged.soft, soft ? 1 : 0, std::max(o.software_step, 0), o.software_brightest ? 1 : 0,
+       face_mips ? 1 : 0);
   set4(d.staged.paint, std::clamp(o.saturation, 0.0, 1.0), o.invert ? 1 : 0,
        std::clamp(o.lightmap_saturation, 0.0, 1.0), std::clamp(o.dlight_falloff, 0, 2));
   set4(d.staged.info4, o.bump, o.pack_sky ? 1 : 0, parallax > 0 ? o.parallax_reach : 0,

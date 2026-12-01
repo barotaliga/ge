@@ -30,6 +30,8 @@
 #include "brush/map.hpp"
 #include "brush/survey.hpp"
 #include "camera/pose.hpp"
+#include "classic/content/files.hpp"
+#include "classic/content/profile.hpp"
 #include "classic/enhance/cached.hpp"
 #include "classic/flash_blend.hpp"
 #include "classic/q2_fx_switches.hpp"
@@ -549,6 +551,14 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
             : "shooters_edge: " + lit_path + " was made for another build of " + map.name +
                   "; drawn with the map's own light");
   }
+  // The software look's colourmap: the map's own game's (a remixed map keeps its game's shades).
+  {
+    const ge::classic::content::Profile* map_content =
+        ge::classic::content::find_profile(map.from_game);
+    if (map_content == nullptr || map.from_game.empty()) map_content = &content;
+    ba::set_colormap(r->scene, ge::classic::content::game_colormap(files, *map_content),
+                     map_palette);
+  }
   read_sky_box(files, map_palette, r->scene, picture, map.name);
   // r_rebake: the map's light rebaked into the cache (its lightmaps stage); the modern look
   // adds its bounce under the live lights (look.cpp).
@@ -867,6 +877,17 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     view.clouds.spread = false;
   }
   ba::Options o = look::world_options(lk, {}, *f.picture, f.stops);
+  if (f.has_map) {  // the software look's light, as the map's game's renderer worked it out
+    const ge::classic::content::Profile* light = f.scene.map.family == ge::brush::Family::v38
+                                                     ? ge::classic::content::find_profile("q2")
+                                                     : &ge::classic::content::q1_profile();
+    if (light != nullptr) {
+      o.software_step = light->light_step;
+      o.software_brightest = light->light_brightest;
+    }
+    o.software_view[0] = f.w;  // the mip a face, by the picture's own pixels
+    o.software_view[1] = f.h;
+  }
   if (o.mode == ba::Mode::v2 && f.has_map && f.scene.map.family == ge::brush::Family::v38) {
     // A Quake II map's light is mostly its lamps' and its sky's faces', bounced round its rooms
     // when it was built, which no point light restates: the modern look lights it by its own
