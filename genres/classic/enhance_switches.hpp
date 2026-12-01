@@ -25,7 +25,7 @@
 // ge:keywords wade wading r_wade r_missiles monster-attacks r_blood blood gore splatter
 // ge:keywords r_respawns respawns item-respawn hologram
 // ge:skill classic
-// ge:test tests/classicenhance_switches_test.cpp
+// ge:test tests/shooters_edge_classicenhance_switches_test.cpp
 #pragma once
 
 #include <cstdint>

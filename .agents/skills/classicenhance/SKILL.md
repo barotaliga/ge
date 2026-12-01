@@ -1,28 +1,29 @@
 ---
 name: classicenhance
-description: "Use for genres/classicenhance in gameengine2: the classic packs (the shareware pack or the player's own full game) enhanced on the player's own machine. Finding the pack (the release zip and its self-extracting LHA archive, an installed folder, the pack file) the full game's later packs layered over the first, known releases reported by SHA-256 and any other pack taken unverified; the local cache and its stages (pack, textures, lightmaps, sounds, models, pictures); the texture enhancer (the trained upscaler, a dual aggregation transformer on the CPU and on the GPU through compute shaders, its weights fetched at bake time; the edge-aware kernel; the height, normal, roughness and glow maps); the sound enhancer (noise reduction, 48 kHz, the rebuilt top band); the models as glTF and the effects the engine draws in their place; the pack's held weapons as view models (`weapons.hpp`, the `classic-weapons` lab); the lightmap stage's slot for the rebake; the `classicenhance` tool run by `ge tool`; and the line that keeps it legal: ship the pipeline, never its output."
+description: "Use for games/shooters_edge/classicenhance in gameengine2: the classic packs (the shareware pack or the player's own full game) enhanced on the player's own machine. Finding the pack (the release zip and its self-extracting LHA archive, an installed folder, the pack file) the full game's later packs layered over the first, known releases reported by SHA-256 and any other pack taken unverified; the local cache and its stages (pack, textures, lightmaps, sounds, models, pictures); the texture enhancer (the trained upscaler, a dual aggregation transformer on the CPU and on the GPU through compute shaders, its weights fetched at bake time; the edge-aware kernel; the height, normal, roughness and glow maps); the sound enhancer (noise reduction, 48 kHz, the rebuilt top band); the models as glTF and the effects the engine draws in their place; the pack's held weapons as view models (`weapons.hpp`, the `classic-weapons` lab); the lightmap stage's slot for the rebake; the `classicenhance` tool run by `ge tool`; and the line that keeps it legal: ship the pipeline, never its output."
 ---
 
-# The classic-enhance plugin
+# Classic enhance, a Shooter's Edge module
 
-`genres/classicenhance/` (`ge_classicenhance`, namespace `ge::classicenhance`) takes the
+`games/shooters_edge/classicenhance/` (`shooters_edge_classicenhance`, namespace `ge::classicenhance`), a
+Shooter's Edge module picked by `SE_MODULES` (not a genre module), takes the
 classic shareware pack a player already has and enhances it on their machine into a local
 cache. It depends on the core, `assets` (the inflater, SHA-256), `audio` (the spectrum and the
 resampler), `lab` (the PNG writer), `vfs`
 (the pack and zip archives), `camera` and `viewmodel` (the view, and the held weapon's form, place and light), `brush` (the
 maps) and `morph` (the models and sprites):
-`genres/classicenhance/CMakeLists.txt`'s `ge_add_genre` line is the list (`detail` for the
+`games/shooters_edge/classicenhance/CMakeLists.txt`'s `target_link_libraries` lines are the list (`detail` for the
 spent shells' bounce and the surfaces their landings are heard on).
 
-**It is built in or left out** (`-DGE_PLUGINS_OFF=classicenhance`). What every game reads of it
+**It is built in or left out** (`SE_MODULES`; `-DSE_MODULES=` leaves it out). What every game reads of it
 lives in the classic plugin, so a game draws without it: the cache's layout and its readers
 (`classic/enhance/cache.hpp`, `cached.hpp`), the pack's palette (`palette.hpp`), the held
 weapons from the pack (`weapons.hpp`), the spent shells (`shells.hpp`), the replaced models
 (`replace.hpp`), the hologram (`hologram.hpp`) and the models' cache names (`models.hpp`), beside
-the switches' catalog (`classic/enhance_switches.hpp`). This plugin is the enhancing itself (the
+the switches' catalog (`classic/enhance_switches.hpp`). This module is the enhancing itself (the
 source, the stages, the upscaler, the menu page, the tool, the CLI group) and it registers the
 settings (`app/look_cvars.hpp`: every switch, `r_enhance`, the three quality levels). A game takes
-it by `if(TARGET ge_classicenhance)` and says so to its code (Shooter's Edge: `SE_CLASSIC_ENHANCE`,
+it by `if(TARGET shooters_edge_classicenhance)` and says so to its code (Shooter's Edge: `SE_CLASSIC_ENHANCE`,
 `shooters_edge_enhance`); left out, `Picture::enhance` is 0 so every switch reads off, and no
 setting, page, row or command of its is built (`tests/shooters_edge_enhance_module_test.cpp`).
 A new piece a game must read goes in `genres/classic/enhance/`, never here.
@@ -144,7 +145,7 @@ scratchpad in this container. The release zip's URL is kept in the working area
    harmonics in the rebuilt band; the look-ahead limiter does not.
    Upscaler work: check a change against the original network on a real texture, numbers not
    looks (the CPU path agrees within 1.2e-6; a layer wrong by a transpose or a missed fold is off
-   by tenths), then the GPU against the CPU (`gpu-upscaler` lab, `classicenhance_upscaler_gpu_test`).
+   by tenths), then the GPU against the CPU (`gpu-upscaler` lab, `shooters_edge_classicenhance_upscaler_gpu_test`).
    A buffer too small for what a kernel writes shows as a wrong picture, not an error: the GPU
    clamps the access. Size every map for the widest thing written into it.
 3. Tests: `tests/classicenhance_*_test.cpp` on fixtures made in the test (the installer's LHA archive from

@@ -1,7 +1,7 @@
 // ge:summary A classic model's cache name and the model without its glowing pieces
 // ge:keywords models cache model_name drop_glowing glow fullbright
 // ge:skill classic
-// ge:test tests/classicenhance_models_test.cpp
+// ge:test tests/shooters_edge_classicenhance_models_test.cpp
 #include "classic/enhance/models.hpp"
 
 #include <algorithm>

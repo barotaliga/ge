@@ -4,7 +4,7 @@
 // ge:summary A classic pack's 256-colour palette, read by the content row, and its fullbright range
 // ge:keywords palette colormap fullbright indexed colours pack read_palette
 // ge:skill classic
-// ge:test tests/classicenhance_texture_test.cpp
+// ge:test tests/shooters_edge_classicenhance_texture_test.cpp
 #pragma once
 
 #include <array>
