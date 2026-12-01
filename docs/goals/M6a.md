@@ -41,5 +41,6 @@ frame and the rate halved. The estimate was timed from the frame's start to an i
 wait for it, which serialized the CPU and the GPU and counted the queued frame and the display's
 wait as this frame's. The engine now takes `frame_cost` (the CPU time to the submit plus the GPU
 span from the frame's own timestamps, no wait; `tests/platform_pacing_test.cpp`). **Open:** Shooter's
-Edge's loop moved to `frame_cost` and its wait dropped, then `frame_done` removed; `r_quality auto`'s
-timed frame checked against its budget; the Mac's run again.
+Edge's loop moved to `frame_cost` and its wait dropped, then `frame_done` removed; the Mac's run again.
+Shooter's Edge's `r_quality` is levels 0 to 10 with no `auto` (it refuses the word), so the run
+stayed at its default 9; an automatic level on the GPU span is the player's call to ask for.
