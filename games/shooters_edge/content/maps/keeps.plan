@@ -1,4 +1,4 @@
-# THE KEEPS: a team map for four against four, written as a map plan (plugins/brush/compile/plan.hpp)
+# THE KEEPS: a team map for four against four, written as a map plan (genres/brush/compile/plan.hpp)
 # and built with `secli map build keeps.plan --textures=<the game folder>`. Two keeps face each other
 # across an open atrium under the sky; everything below the symmetry line is the west keep's half,
 # and the east keep is the same turned half round the map's centre. The pictures are the game's own

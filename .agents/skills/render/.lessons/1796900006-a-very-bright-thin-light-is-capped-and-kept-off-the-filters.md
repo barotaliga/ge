@@ -1,7 +1,7 @@
 ---
 title: A very bright thin light is capped on screen, kept out of TAA and sharpening, and glows below a blackbody
 date: 2026-10-28
-scope: engine/render/taa.wgsl, engine/render/post.wgsl, engine/render/bolts.wgsl, engine/render/beams.wgsl, engine/render/explosions.wgsl, engine/render/muzzle.hpp, engine/render/emitters.cpp, plugins/brush/app/bsp_flames.cpp, plugins/brush/app/bsp_draw.cpp, games/shooters_edge/app/effects.cpp
+scope: engine/render/taa.wgsl, engine/render/post.wgsl, engine/render/bolts.wgsl, engine/render/beams.wgsl, engine/render/explosions.wgsl, engine/render/muzzle.hpp, engine/render/emitters.cpp, genres/brush/app/bsp_flames.cpp, genres/brush/app/bsp_draw.cpp, games/shooters_edge/app/effects.cpp
 concepts: [taa, sharpen, black-rim, lightning, beam, emissive, bloom, blackbody, kelvin, explosion, sparks, near-field, point-light, knobs]
 ---
 

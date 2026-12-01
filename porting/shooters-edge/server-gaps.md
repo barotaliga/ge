@@ -7,7 +7,7 @@ The behaviour of each is in `server-settings.md` (the clean-room spec, written f
 source by a spec session); a building session reads only that, never the source.
 
 Homes, in order of preference: **engine** (`engine/server`, every game's server), **plugin**
-(`plugins/shooter`, any first-person shooter), **game** (Shooter's Edge: its classic endpoint
+(`genres/shooter`, any first-person shooter), **game** (Shooter's Edge: its classic endpoint
 `games/shooters_edge/net`, its mod server `games/shooters_edge/server`, its lobby).
 
 How to run a round: take the top of "Ranked candidates", check `server-settings.md` has the
@@ -26,7 +26,7 @@ fits, move its row to "Done", and re-rank. Stop when nothing left is worth its c
 | the master list (`setmaster`) | `sv_rendezvous`, `sv_visibility` | engine | before |
 | `k_ml_*` map rotation | `sv_maprotation` | engine | before |
 | `k_count` | `sv_countdown`, `sv_minplayers` on the listen server's lobby (not yet on the dedicated server's: the lobby thread owns that) | game (lobby) | before |
-| `sv_mintic`, `sv_maxtic`, `sv_maxvelocity`, `sv_speedcheck`, `sv_minpitch`, `sv_maxpitch` | the same | plugin (`plugins/shooter/settings.hpp`) | 1 |
+| `sv_mintic`, `sv_maxtic`, `sv_maxvelocity`, `sv_speedcheck`, `sv_minpitch`, `sv_maxpitch` | the same | plugin (`genres/shooter/settings.hpp`) | 1 |
 | `sv_stopspeed`, `sv_spectatormaxspeed`, `sv_accelerate`, `sv_airaccelerate`, `sv_wateraccelerate`, `sv_friction`, `sv_waterfriction`, `edgefriction` | the same | plugin | 1 |
 | `serverinfo pm_ktjump`, `pm_bunnyspeedcap`, `pm_slidefix`, `pm_airstep`, `pm_pground` | the same; written into the server info when not at the default | plugin | 1 |
 | `serverinfo maxfps` | `maxfps` | game (endpoint) | 1 |

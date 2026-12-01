@@ -1,4 +1,4 @@
-// `on_kicker` and `on_cliff` (plugins/mountain/mapgen/kickers.cpp, cliffs.cpp) against the long
+// `on_kicker` and `on_cliff` (genres/mountain/mapgen/kickers.cpp, cliffs.cpp) against the long
 // way: every point turned into each box's own frame with its heading's sine and cosine. The two
 // pass over a box whose reach on either axis cannot touch the point before they turn it, and that
 // must never change an answer: points thrown all round each box, and right on its edges.

@@ -1,6 +1,6 @@
 # THE HULL TRACE'S RECORDINGS: single traces through the classic move's scenes' hulls
 # (tests/golden/shooter_recording.txt; hull 0 the point hull, 1 the player's box), the parity target
-# tests/shooter_hulltrace_test.cpp holds plugins/shooter/hull.hpp's trace to. One line a trace:
+# tests/shooter_hulltrace_test.cpp holds genres/shooter/hull.hpp's trace to. One line a trace:
 # the hull, the start and end in world space, then the fraction, end point, plane normal and dist,
 # the all-solid, started-in-solid, in-open and in-water flags, whether the world was hit, and the
 # impact's 0.1 steps back. Measurements, never edited; a trace runs on the scene before it.

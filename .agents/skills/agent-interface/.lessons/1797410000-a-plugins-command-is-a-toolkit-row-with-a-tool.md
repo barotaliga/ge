@@ -1,7 +1,7 @@
 ---
 title: A command whose body is a plugin's is a toolkit row that names its tool
 date: 2026-11-15
-scope: engine/toolkit/qc.cpp, engine/cli/qc.cpp, plugins/progs/cli/, engine/gamecli/toolkit.cpp
+scope: engine/toolkit/qc.cpp, engine/cli/qc.cpp, genres/progs/cli/, engine/gamecli/toolkit.cpp
 concepts: [toolkit, tool, plugin, gamecli, ge, qc, in-process, hand-off]
 ---
 

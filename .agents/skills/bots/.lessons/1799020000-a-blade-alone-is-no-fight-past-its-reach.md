@@ -1,7 +1,7 @@
 ---
 title: A blade alone is no fight past its reach, and a stuck spot outlives the fix of its symptom
 date: 2026-11-26
-scope: plugins/shooterbots/fighter.cpp, plugins/shooterbots/bot_arsenal.cpp, tests/shooterbots_bot_arsenal_test.cpp
+scope: genres/shooterbots/fighter.cpp, genres/shooterbots/bot_arsenal.cpp, tests/shooterbots_bot_arsenal_test.cpp
 concepts: [outreach, blade, axe, out-of-ammo, retreat, loaded-reach, campaign, e1m4]
 ---
 

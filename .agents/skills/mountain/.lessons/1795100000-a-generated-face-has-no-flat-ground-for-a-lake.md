@@ -1,7 +1,7 @@
 ---
 title: A generated face has no flat ground for a lake; cut the slope above into a headwall
 date: 2026-11-01
-scope: plugins/mountain/tarn/tarn.cpp
+scope: genres/mountain/tarn/tarn.cpp
 concepts: [tarn, cirque, find-tarn, relief, headwall, dig-basin]
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: Carry QC to C++ side by side with the compiled QC, then pin the QC's numbers before deleting it
 date: 2026-11-13
-scope: games/shooters_edge/rules/, plugins/progs/native.hpp, tests/shooters_edge_arena_rules_test.cpp
+scope: games/shooters_edge/rules/, genres/progs/native.hpp, tests/shooters_edge_arena_rules_test.cpp
 concepts: [native-program, native-arena, parity, side-by-side, loop-digest, pin, progs-natives]
 ---
 

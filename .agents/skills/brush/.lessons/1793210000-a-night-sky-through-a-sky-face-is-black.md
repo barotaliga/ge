@@ -1,7 +1,7 @@
 ---
 title: Under a night sky an eye adapted to the rooms sees black through the sky faces; lift the veil
 date: 2026-10-28
-scope: plugins/brush/app/bsp_sky.cpp, plugins/brush/app/bsp_draw.cpp, plugins/brush/app/bsp_fix.wgsl
+scope: genres/brush/app/bsp_sky.cpp, genres/brush/app/bsp_draw.cpp, genres/brush/app/bsp_fix.wgsl
 concepts: [night, exposure, adapt-cd, veil, sky-light, sky-seen, blend-constant, moon, lava]
 ---
 

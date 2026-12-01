@@ -1,5 +1,5 @@
 Status: done
-Milestone: **Fall Line's sound**: the skier's wind and snow beds (`plugins/skier/app`), Fall Line's bank and the event route (the gates, the finish, the landings, the wipeouts, the trunks, the start), the listener table and the faders (`mix_of`), and the app playing the run through the device
+Milestone: **Fall Line's sound**: the skier's wind and snow beds (`genres/skier/app`), Fall Line's bank and the event route (the gates, the finish, the landings, the wipeouts, the trunks, the start), the listener table and the faders (`mix_of`), and the app playing the run through the device
 Exit: Every bank sound and bed preset meets its meters (the bank's levels in order, every bed under the limiter, the tuck louder than the cruise); the app sounds the run
 Labs: `audition` (every sound in the bank and every bed preset, metered)
 

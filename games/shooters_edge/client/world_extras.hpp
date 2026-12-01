@@ -3,7 +3,7 @@
 // refracting, rippled), the lava and the slime (render/liquid.hpp), the torches' burning gas and
 // the braziers' bonfires throwing sparks into the wind (brush/app/bsp_flames.hpp, r_bonfires) and
 // the weather that falls through the open sky (brush/app/bsp_weather.hpp). Each reads the player's
-// switch (plugins/classicenhance's `Switches`, the switches' cvars) every frame, so `r_water 0` in
+// switch (genres/classicenhance's `Switches`, the switches' cvars) every frame, so `r_water 0` in
 // the console shows the pack's own warped water on the next frame; the classic look draws none of
 // them.
 //

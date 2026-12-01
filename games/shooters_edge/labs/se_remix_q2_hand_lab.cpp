@@ -1,5 +1,5 @@
 // LAB `se-remix-q2-hand`: QUAKE II'S WEAPONS AS QUAKE II HAS THEM ON QUAKE'S RULES (classic remix's
-// `cr_items q2`, plugins/classic/q2_arms.hpp). Three things a player of Quake II knows by eye:
+// `cr_items q2`, genres/classic/q2_arms.hpp). Three things a player of Quake II knows by eye:
 //
 // - **The idle run rests** on its pause frames (`kQ2ArmPauses`): the rocket launcher's frame over
 //   20 s of idling by the server's draws, against the run played round without a rest (before).
@@ -365,7 +365,7 @@ const gl::LabSpec kSpec{
     "se-remix-q2-hand",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "plugins/classic/q2_arms, client/q2_arms_kick: Quake II's hand, kick and pickups on Quake's "
+    "genres/classic/q2_arms, client/q2_arms_kick: Quake II's hand, kick and pickups on Quake's "
     "rules",
     "shooter",
     "Do Quake II's weapons on Quake's rules rest on their idle pause frames, kick the view as "

@@ -1,4 +1,4 @@
-// plugins/classic/content/web_serve.hpp: what a classic server's web files answer: the game folder
+// genres/classic/content/web_serve.hpp: what a classic server's web files answer: the game folder
 // played or its base folder, a file in a folder, a kind the game's servers send, the server's own
 // download switches; a pack, a file of another kind, another game folder or a switched-off folder
 // never.

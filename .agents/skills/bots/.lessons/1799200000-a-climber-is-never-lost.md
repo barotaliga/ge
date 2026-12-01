@@ -1,7 +1,7 @@
 ---
 title: Halfway up a ladder no node is near; a climber is never lost, as a lift rider is not
 date: 2026-11-26
-scope: plugins/shooterbots/fighter.cpp, games/shooters_edge/q2/bots/q2_unit.cpp
+scope: genres/shooterbots/fighter.cpp, games/shooters_edge/q2/bots/q2_unit.cpp
 concepts: [ladder, climbing, lost-to, nav-nearest, off-the-graph, fighter-think, keys-by]
 ---
 

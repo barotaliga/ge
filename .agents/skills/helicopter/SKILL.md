@@ -1,14 +1,14 @@
 ---
 name: helicopter
-description: "Use for plugins/helicopter in gameengine2: the light helicopter any snow-mountain game can fly. The machine's numbers (spec.hpp), the step (step_heli: the rotor's thrust by momentum theory with ground effect, the disc tilted by the cyclic and the fuselage hung under it, the pedals against the torque, the lever's lag, the skids' landing, the strikes of the rotor's tips, the body and a crown, the map's edge), the downwash (wash_at), the bot's hands to an aim (heli_pilot, heli_hands), the heli scenarios and the `heli` lab."
+description: "Use for genres/helicopter in gameengine2: the light helicopter any snow-mountain game can fly. The machine's numbers (spec.hpp), the step (step_heli: the rotor's thrust by momentum theory with ground effect, the disc tilted by the cyclic and the fuselage hung under it, the pedals against the torque, the lever's lag, the skids' landing, the strikes of the rotor's tips, the body and a crown, the map's edge), the downwash (wash_at), the bot's hands to an aim (heli_pilot, heli_hands), the heli scenarios and the `heli` lab."
 ---
 
 # The helicopter plugin
 
-`plugins/helicopter/` (`ge_helicopter`, namespace `ge::helicopter`) is a light single-rotor
+`genres/helicopter/` (`ge_helicopter`, namespace `ge::helicopter`) is a light single-rotor
 helicopter on a generated (or hand-built) mountain. It depends on the core, on `mountain` (the
 `Level` it flies over and lands on) and on `skier` (the trunks' index and the hand-built maps):
-`ge_add_plugin(helicopter ENGINE core PLUGINS mountain skier)`. It never learns which game flies
+`ge_add_genre(helicopter ENGINE core PLUGINS mountain skier)`. It never learns which game flies
 it: where the machine stands, the press that takes a rider on and off, what a crash does to the
 people in it, the wreck and the restart are the game's (Fall Line's free ride:
 `games/fall_line/sim/heli_ride.hpp`, the pad, the press, the drop, flown home, the wreck; and

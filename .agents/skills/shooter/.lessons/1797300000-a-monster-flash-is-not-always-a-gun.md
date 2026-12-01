@@ -9,4 +9,4 @@ The entity's muzzle-flash effect bit is set when a soldier or an enforcer shoots
 when a flier, a knight or the big caster throws. Drawing the modern shotgun fire for every
 flash put a gun's burst in a caster's hands. The classic draws a light for each, so the light
 stays for all; the fire is drawn only for a model the replacement table names `monster.gun`
-(`plugins/classic/enhance/replace.hpp`).
+(`genres/classic/enhance/replace.hpp`).

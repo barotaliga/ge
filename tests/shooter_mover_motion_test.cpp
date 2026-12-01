@@ -1,4 +1,4 @@
-// Tests: a mover's motion frame by frame (plugins/shooter/mover_motion.hpp) on a bare struct with
+// Tests: a mover's motion frame by frame (genres/shooter/mover_motion.hpp) on a bare struct with
 // the fields it names: the plain move ends on its place to the bit with whole frames at the speed
 // and one last frame of the rest; the accelerated move speeds up, holds and slows, never faster
 // than its speed, and ends on its place; a short accelerated move goes in one push; the turn ends

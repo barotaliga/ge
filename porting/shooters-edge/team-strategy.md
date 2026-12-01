@@ -214,7 +214,7 @@ because no route reaches the armour (`mind.cpp` `mind_plan`: `if (!reachable(f, 
 first_of(f, ItemKind::mega)`). Find why with `se-nav` on e1m2 (the node by the armour among the
 unreached): the way up from the grenade launcher's stairs, the spikes corridor or the drop from
 the super nailgun's ledge is not proven, or the item's node is off the floor it stands on
-(`ItemSpot::node`, `plugins/shooter/nav.cpp`). Until it is fixed, the fallback should not make the
+(`ItemSpot::node`, `genres/shooter/nav.cpp`). Until it is fixed, the fallback should not make the
 mega the claimed area (claim nothing, or the green armour). Effect: the map's real key area is
 held, stacked and fought over; the two teams stop meeting at one spot. Measure: `ya` in the items
 column (ten or more takes a match), `goal ya` and `safe [ya]` lines, the share of deaths at
@@ -316,7 +316,7 @@ quad`, `enemy rl at [X]`, `rl dead`; `switch` from a holder going to heal; repor
 lines per minute, the share read (`mind.read`), how often a mate acted on a line (a `coming`
 after a `help` or a `point`).
 
-**13. Routes that avoid danger.** `nav_route` costs only the links' times (`plugins/shooter/
+**13. Routes that avoid danger.** `nav_route` costs only the links' times (`genres/shooter/
 nav.hpp`); give it a per-node extra cost (a span) so a hurt player's route bends round the danger
 spots and the enemy's believed places rather than through them. Measure: as in 2 and 3.
 

@@ -1,6 +1,6 @@
 // THE AIM HELP ON A CLASSIC MOD'S SERVER: the glue between a runner whose program shoots by
 // tracing lines (the QC server's and the compiled-module server's `traceline`) and the loop's half
-// of the aim help (plugins/shooter/aim_help.hpp). A line traced for a player granted the aim help
+// of the aim help (genres/shooter/aim_help.hpp). A line traced for a player granted the aim help
 // (`*aimhelp` in his user info, engine/server/aids.hpp) that is his shot is bent by the server's
 // leeway (`sv_aimhelp_x`, `sv_aimhelp_y`) onto the nearest other player in reach, never onto a
 // teammate under `teamplay` (the same `team` in the user info), and counted (`aim_helped`, the

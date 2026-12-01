@@ -1,4 +1,4 @@
-// A MAP'S PLACE NAMES IN THE WINDOW: the points a team calls places by (plugins/classic/locs.hpp),
+// A MAP'S PLACE NAMES IN THE WINDOW: the points a team calls places by (genres/classic/locs.hpp),
 // read when a map starts and made by the player in the game, standing in each place and naming it.
 //
 // - **Read** (`map_started`): when the map's name changes from the last one read for, the points

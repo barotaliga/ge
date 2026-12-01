@@ -298,7 +298,7 @@ const gl::LabSpec kSpec{
     "se-bots",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "plugins/shooterbots/fighter.hpp (the mode, the goal, the weapon, the trigger) through "
+    "genres/shooterbots/fighter.hpp (the mode, the goal, the weapon, the trigger) through "
     "fight_run.hpp on the baseline mod over the server's arena",
     "bots",
     "Do the fighters play the baseline mod's deathmatch like players: do they score, die, pick "

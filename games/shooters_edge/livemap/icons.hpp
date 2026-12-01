@@ -10,7 +10,7 @@
 // quarters above (`draw_figure`), its origin at the picture's middle, so a figure animates and
 // turns in place without its size jumping from frame to frame. The drawing is the engine's
 // (engine/overview/mesh_picture.hpp), a model's frame as a mesh the morph plugin's
-// (plugins/morph/overview_mesh.hpp), a box's the brush plugin's; this file holds only what the
+// (genres/morph/overview_mesh.hpp), a box's the brush plugin's; this file holds only what the
 // game's things and colours mean.
 //
 // ge:summary The map picture's item icons: the pack's models drawn on the CPU, cut out
@@ -47,7 +47,7 @@ bool model_mesh(const shooters_edge::client::SearchPath& files, std::span<const 
 bool box_mesh(const shooters_edge::client::SearchPath& files, std::span<const uint8_t> palette,
               const std::string& path, Mesh* out);
 
-// A model read once, one frame of it in a player's colours (plugins/classic/figure_art.hpp).
+// A model read once, one frame of it in a player's colours (genres/classic/figure_art.hpp).
 using ge::classic::art_mesh;
 using ge::classic::frame_index;
 using ge::classic::ModelArt;

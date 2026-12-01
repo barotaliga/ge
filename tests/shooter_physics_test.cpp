@@ -491,7 +491,7 @@ TEST(the_physics_holds_its_golden) {
   }
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kGolden));
-    out << "# plugins/shooter/physics.hpp's own record: frame, entity, origin, velocity, "
+    out << "# genres/shooter/physics.hpp's own record: frame, entity, origin, velocity, "
            "pitch, yaw (double bits), flags (tests/shooter_physics_test.cpp)\n";
     for (const auto& row : got) {
       std::string line;

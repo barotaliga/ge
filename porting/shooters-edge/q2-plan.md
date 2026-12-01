@@ -21,11 +21,11 @@ lives once, in the engine or a plugin:
 | Family | Reader (shared) | First game | Quake II |
 | --- | --- | --- | --- |
 | Packs, zips, folders, the search path | `engine/vfs` | `pak`, `pk3` | `pak` (packs win over loose files: M18v5) |
-| Maps | `plugins/brush` (one `Map` view) | BSP 29, BSP2 | BSP 38 (read since M18t; brushes, areas) |
-| Wall textures | `plugins/brush` (`MapPicture`) | inside the map | `textures/*.wal` (`brush/wal.hpp`, M18v1) |
+| Maps | `genres/brush` (one `Map` view) | BSP 29, BSP2 | BSP 38 (read since M18t; brushes, areas) |
+| Wall textures | `genres/brush` (`MapPicture`) | inside the map | `textures/*.wal` (`brush/wal.hpp`, M18v1) |
 | Pictures | `engine/assets` (pcx, tga, png), the wad reader | `gfx.wad`, `.lmp` | `pics/*.pcx` |
 | The palette | `classicenhance::palette_of` | `gfx/palette.lmp` | the tail of `pics/colormap.pcx` (M18v1) |
-| Vertex-animated models | `plugins/morph` (one `Model`, every frame a morph target) | MDL, SPR | MD2, SP2 (M18v3) |
+| Vertex-animated models | `genres/morph` (one `Model`, every frame a morph target) | MDL, SPR | MD2, SP2 (M18v3) |
 | Sounds | `engine/audio` (`read_wav`) | `sound/*.wav` | `sound/*.wav`, players' `*` sounds (M18v4) |
 | Configs | `engine/console` | cfg | cfg (same language) |
 
@@ -33,7 +33,7 @@ A **game's adapter** (`games/shooters_edge/client/game_adapter.hpp`) is a table 
 every game shares are `client/adapter_parts.hpp` (lifted out of the first game's adapter in M18v1),
 and a game's own file (`qw_adapter.cpp`, `q2_adapter.cpp`) holds only what is truly its
 own (its HUD and menu pictures, its menu pages, its held weapons, its demos). A game's DATA is its
-two profile rows (`plugins/classicenhance/profile.hpp`: where its files are and their kinds;
+two profile rows (`genres/classicenhance/profile.hpp`: where its files are and their kinds;
 `games/shooters_edge/profiles/game_profile.hpp`: its programs, items, arsenal, words, episodes).
 
 Consequences, each held by a test as it lands:
@@ -73,13 +73,13 @@ offers it to the player.
 
 ## What the first game's port gives for free
 
-The renderer (`plugins/brush/app`: classic and modern looks, lights and shadows, water, lava,
+The renderer (`genres/brush/app`: classic and modern looks, lights and shadows, water, lava,
 skies, fog, weather, decals, the cull), the effects, the HUD kit, the console and cvars, the
 search path, classic-enhance, the server core, the lobby, the dedicated server, the demos'
 playback machinery, the video export, voice, the bots, the menus' kit, the save system, the
 runner seam for rules (`server/rules_runner.hpp`, already holding Quake II's runner,
-`q2/server/q2_server.hpp`), the brush trace (`plugins/brush/trace.hpp`) and Quake II's move
-(`plugins/classic/q2_move.hpp`).
+`q2/server/q2_server.hpp`), the brush trace (`genres/brush/trace.hpp`) and Quake II's move
+(`genres/classic/q2_move.hpp`).
 
 ## The steps (the row's M18v1..M18v12)
 
@@ -103,7 +103,7 @@ runner seam for rules (`server/rules_runner.hpp`, already holding Quake II's run
    emitting by their texture's colour and value). The modern look must carry that colour (the
    real-time lights, the rebake, bloom) and the brightness rule must be settled (a clean-room
    question: how the game scales its textures and lightmaps). Before and after in `se-q2`.
-3. **M18v3, models and their animation**: MD2 and SP2 into `plugins/morph`; the items, monsters
+3. **M18v3, models and their animation**: MD2 and SP2 into `genres/morph`; the items, monsters
    and objects standing in the map; the player models and their skins (`players/<model>/`, with
    the fallbacks); the held weapons (`models/weapons/v_*/tris.md2`) behind `held_weapons`. Niclas,
    2026-11-11 15:28: animation must work (it has been a problem in the first game): every model

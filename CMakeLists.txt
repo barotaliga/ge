@@ -5,7 +5,7 @@
 #                ge_mod, ge_lab, ge_ai, ge_prof and ge_prof_alloc, ge_play (with engine/capture), ge_replay; and, when their layer is built,
 #                ge_platform (GE_PLATFORM), ge_gpu and ge_render (GE_GPU)
 #   ge_cli, ge   the ge command line (engine/cli, cmake/Cli.cmake)
-#   ge_<plugin>  one per plugins/<plugin>/ (cmake/Plugins.cmake): ge_racing, ge_mountain, ...
+#   ge_<plugin>  one per genres/<plugin>/ (cmake/Genres.cmake): ge_racing, ge_mountain, ...
 #   fall_line_sim  Fall Line's simulation (games/fall_line: create_game, step, the bot)
 #   labs         the lab executable: every labs/ directory's files (engine, plugins, games)
 #   assets       the built assets listed, checked and stamped (engine/assets/tool.hpp)
@@ -104,14 +104,14 @@ foreach(module_cmake ${GE_MODULE_FILES})
 endforeach()
 ge_linked_modules(GE_MODULE_TARGETS)
 
-# The plugins: every plugins/<name>/CMakeLists.txt, each one ge_add_plugin(...) call. A new
+# The plugins: every genres/<name>/CMakeLists.txt, each one ge_add_genre(...) call. A new
 # plugin is a new directory; nothing is listed here (docs/architecture.md § Plugins).
-include(cmake/Plugins.cmake)
+include(cmake/Genres.cmake)
 # GE_PLUGINS_OFF: plugins left out of the build (classicenhance: a game without classic enhance's
 # cache, settings and pages). A game takes a plugin left out by `if(TARGET ge_<name>)`; a lab or a
 # test that includes one of its headers is left out with it (ge_without_off_plugins).
 set(GE_PLUGINS_OFF "" CACHE STRING "Plugins left out of the build, ';' between (e.g. classicenhance)")
-file(GLOB GE_PLUGIN_DIRS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/plugins/*/CMakeLists.txt)
+file(GLOB GE_PLUGIN_DIRS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/genres/*/CMakeLists.txt)
 foreach(plugin_cmake ${GE_PLUGIN_DIRS})
   get_filename_component(plugin_dir ${plugin_cmake} DIRECTORY)
   get_filename_component(plugin_name ${plugin_dir} NAME)
@@ -121,14 +121,14 @@ foreach(plugin_cmake ${GE_PLUGIN_DIRS})
   endif()
   add_subdirectory(${plugin_dir})
 endforeach()
-# The sources in the variable `var` less those of a plugin left out (under plugins/<name>/) and those
+# The sources in the variable `var` less those of a plugin left out (under genres/<name>/) and those
 # that include one of its headers ("<name>/...").
 function(ge_without_off_plugins var)
   set(kept "")
   foreach(src IN LISTS ${var})
     set(drop FALSE)
     foreach(off IN LISTS GE_PLUGINS_OFF)
-      if(src MATCHES "/plugins/${off}/")
+      if(src MATCHES "/genres/${off}/")
         set(drop TRUE)
       else()
         file(STRINGS ${src} hits REGEX "^#include \"${off}/")
@@ -171,12 +171,12 @@ if(PROJECT_IS_TOP_LEVEL AND GE_HOST_TOOLS)
   # The one `labs` executable every lab is linked into (docs/labs.md).
   # A lab registers itself from a static initializer, so labs are compiled into the executable,
   # never into a static library (whose unreferenced objects the linker would drop). Any file in
-  # a `labs/` directory under engine/lab, plugins/<name> or games/<name> is part of it, and it
+  # a `labs/` directory under engine/lab, genres/<name> or games/<name> is part of it, and it
   # links every plugin, so a plugin's labs need no wiring. This tree's labs are never published;
   # a game builds its own `labs` executable over ge::lab.
   file(GLOB GE_LAB_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/engine/lab/labs/*.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/plugins/*/labs/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/genres/*/labs/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/games/*/labs/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/games/*/*/labs/*.cpp)
   # GPU and window labs (gpu_*_lab.cpp, platform_*_lab.cpp, in any labs/ directory) build only
@@ -223,7 +223,7 @@ if(PROJECT_IS_TOP_LEVEL AND GE_HOST_TOOLS)
   # initializer in an `assets/<name>/data.cpp` beside its builder, so, as with the labs, those
   # files are compiled into the executable, which links every plugin and game.
   file(GLOB_RECURSE GE_ASSET_DATA_SOURCES CONFIGURE_DEPENDS
-    ${CMAKE_CURRENT_SOURCE_DIR}/plugins/*/assets/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/genres/*/assets/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/games/*/assets/*.cpp)
   add_executable(assets engine/assets/main.cpp ${GE_ASSET_DATA_SOURCES})
   target_link_libraries(assets PRIVATE ge_assets ge_core ${GE_PLUGIN_TARGETS} ${GE_GAME_TARGETS})

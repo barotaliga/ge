@@ -1,4 +1,4 @@
-// Tests: our campaign's coop settings both classic games share (plugins/classic/coop.hpp), on the
+// Tests: our campaign's coop settings both classic games share (genres/classic/coop.hpp), on the
 // campaign host: in coop a weapon stays on the map for everyone and each player takes it once; a
 // holder may take a copy nobody has taken with `coop_pickup_weapons 1` and never with 0; alone, a
 // taken weapon is gone. A plat stepped on in coop waits `coop_elevator_delay` before it rises, and

@@ -1,7 +1,7 @@
 ---
 title: A brush solid may name no brush model; check the index before reading the hulls
 date: 2026-11-27
-scope: plugins/shooter/trace.cpp, plugins/shooter/client.cpp
+scope: genres/shooter/trace.cpp, genres/shooter/client.cpp
 concepts: [traced-by-brush, modelindex, use-after-free, asan, solid-bsp]
 ---
 

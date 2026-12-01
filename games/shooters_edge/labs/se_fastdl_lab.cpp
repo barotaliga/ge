@@ -364,7 +364,7 @@ const gl::LabSpec kSpec{
     gl::LabKind::bench,
     "game:shooters_edge",
     "engine/server/web_files.hpp and engine/net/file_server.hpp serving a map over HTTPS to "
-    "plugins/classic/content/web_downloads.hpp, against QuakeWorld's and Quake II's channels' own "
+    "genres/classic/content/web_downloads.hpp, against QuakeWorld's and Quake II's channels' own "
     "download",
     "net",
     "How long does a player wait for a map they lack, over the game's channel and over HTTPS "

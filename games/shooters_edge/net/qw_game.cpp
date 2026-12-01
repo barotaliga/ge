@@ -188,7 +188,7 @@ void host_tap(void* ctx, const sv::RulesCommon& game) {
 
 // The mod's own rules a server owner sets (server.cfg, `+set fraglimit 20`); the mod server keeps
 // each one's default (server/qc_server.cpp), so an unset rule is left to it. The move's and the
-// loop's settings (plugins/shooter/settings.hpp: `sv_gravity`, `sv_mintic`, `pm_ktjump`) follow,
+// loop's settings (genres/shooter/settings.hpp: `sv_gravity`, `sv_mintic`, `pm_ktjump`) follow,
 // then the endpoint's own, which the mod never sees.
 constexpr gs::GameRule kModRules[] = {
     {"deathmatch", "The match's rules as the mod reads them.", nullptr,

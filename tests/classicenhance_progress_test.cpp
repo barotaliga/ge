@@ -1,4 +1,4 @@
-// The enhancing watched (plugins/classicenhance/progress.hpp): the board follows the pipeline's
+// The enhancing watched (genres/classicenhance/progress.hpp): the board follows the pipeline's
 // reports stage by stage (waiting, running with its count and item, done, up to date, failed),
 // its whole fraction and the time left on the caller's clock, the last textures kept small and
 // at most six; and `shrink` keeps a picture's proportions.

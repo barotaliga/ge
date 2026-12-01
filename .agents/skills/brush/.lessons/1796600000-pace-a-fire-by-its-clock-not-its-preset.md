@@ -1,7 +1,7 @@
 ---
 title: A map's fire and the wall it lights waver as one (fire_flicker), and its pace is the puffs' rate
 date: 2026-11-08
-scope: plugins/brush/app/bsp_flames.cpp, plugins/brush/app/draw_data.cpp, plugins/brush/app/bsp_draw.cpp
+scope: genres/brush/app/bsp_flames.cpp, genres/brush/app/draw_data.cpp, genres/brush/app/bsp_draw.cpp
 concepts: [fire, flame, torch, bonfire, flicker, pace, r-fire-speed, puff, lean, chop, pool]
 ---
 

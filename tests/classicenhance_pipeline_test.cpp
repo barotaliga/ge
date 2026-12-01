@@ -1,4 +1,4 @@
-// The pipeline (plugins/classicenhance/pipeline.hpp, cache.hpp, lightmaps.hpp) on a fixture pack
+// The pipeline (genres/classicenhance/pipeline.hpp, cache.hpp, lightmaps.hpp) on a fixture pack
 // made here: two fixture maps of the brush plugin's writer, a palette, a looping 8-bit sound, the
 // morph plugin's fixture model and sprite, a wad with a picture, the font sheet and a lump that is
 // neither, and a picture under gfx/ with the colour map beside it.

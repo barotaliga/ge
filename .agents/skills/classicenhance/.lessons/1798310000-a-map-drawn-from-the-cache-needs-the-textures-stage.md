@@ -1,7 +1,7 @@
 ---
 title: The enhance lab's map views read the cache the game reads; a pictures-only cache draws nothing new
 date: 2026-11-24
-scope: plugins/classicenhance/labs/enhance_map.cpp, plugins/brush/labs/textured_view.hpp
+scope: genres/classicenhance/labs/enhance_map.cpp, genres/brush/labs/textured_view.hpp
 concepts: [enhance-lab, map-views, cached-texture, find-cache, start-eyes, true-colour, named-views]
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: A water underside flush with a ceiling needs its own occlusion, not the depth test
 date: 2026-11-11
-scope: engine/render/water_underside.wgsl, plugins/brush/app/bsp_liquids.cpp, games/shooters_edge/client/world_extras.cpp
+scope: engine/render/water_underside.wgsl, genres/brush/app/bsp_liquids.cpp, games/shooters_edge/client/world_extras.cpp
 concepts: [water, underside, open-below, depth-test, z-fighting, mirror, view-up, snell, bsp, pool]
 ---
 

@@ -1,4 +1,4 @@
-// The models stage's pieces (plugins/classicenhance/models.hpp, replace.hpp): a model of a dull
+// The models stage's pieces (genres/classicenhance/models.hpp, replace.hpp): a model of a dull
 // piece and a glowing one (a torch's stick and its painted flame) loses the glowing piece whole
 // and keeps the dull one exactly; a model with nothing glowing comes back as it was; and the
 // replacement table names its rows' files once.

@@ -1,14 +1,14 @@
 ---
 name: snowmobile
-description: "Use for plugins/snowmobile in gameengine2: the snowmobile any snow-mountain game can let a player ride. The machine's numbers (spec.hpp), the rigid body on eight sprung probes over the skier's snow (the belt's combined-slip grip, the paddles' cohesion, the carve, the roll and the tip, the yaw hold, the air and the nose set for a landing, the hull), the engine, CVT and belt (drive.hpp), the trunks, the map's edge and what throws the rider (step_sled), the bot's hands to an aim (sled_pilot), the sled scenarios and the `sled` lab."
+description: "Use for genres/snowmobile in gameengine2: the snowmobile any snow-mountain game can let a player ride. The machine's numbers (spec.hpp), the rigid body on eight sprung probes over the skier's snow (the belt's combined-slip grip, the paddles' cohesion, the carve, the roll and the tip, the yaw hold, the air and the nose set for a landing, the hull), the engine, CVT and belt (drive.hpp), the trunks, the map's edge and what throws the rider (step_sled), the bot's hands to an aim (sled_pilot), the sled scenarios and the `sled` lab."
 ---
 
 # The snowmobile plugin
 
-`plugins/snowmobile/` (`ge_snowmobile`, namespace `ge::snowmobile`) is a deep-snow mountain sled
+`genres/snowmobile/` (`ge_snowmobile`, namespace `ge::snowmobile`) is a deep-snow mountain sled
 and its rider as one rigid body on a generated (or hand-built) mountain's snow. It depends on the
 core, on `mountain` (the `Level` it rides) and on `skier` (the snow's numbers it reads at its own
-scale, the trunks' index): `ge_add_plugin(snowmobile ENGINE core PLUGINS mountain skier)`. It
+scale, the trunks' index): `ge_add_genre(snowmobile ENGINE core PLUGINS mountain skier)`. It
 never learns which game rides it: where the machine is parked, the press that takes a rider on
 and off, what a throw does to the skier and the events a game says are the game's (Fall Line's
 free ride is M13b2 in `docs/goals.md`).

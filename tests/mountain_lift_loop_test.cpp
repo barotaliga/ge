@@ -1,4 +1,4 @@
-// THE LIFTS RUN, HELD (plugins/mountain/lifts/lift_loop.hpp) on three hand-built lifts, one of
+// THE LIFTS RUN, HELD (genres/mountain/lifts/lift_loop.hpp) on three hand-built lifts, one of
 // each kind: the loop closes on itself, a carrier never leaps, the carriers come round on the
 // loop's period, a detachable's carriers slow through its terminals and bunch there, exactly one
 // carrier passes the load point a headway, the load zone takes a skier only slow and facing up
@@ -79,7 +79,7 @@ TEST(a_carrier_goes_round_its_loop_without_a_leap_and_comes_round_on_its_period)
     CHECK_MSG(most < p.ride.speed * dt * 1.05,
               "a carrier leaped " + std::to_string(most) +
                   " m in a step; read loop_spot and "
-                  "loop_at in plugins/mountain/lifts/lift_loop.cpp (skill: mountain)");
+                  "loop_at in genres/mountain/lifts/lift_loop.cpp (skill: mountain)");
     for (const double t : {3.0, 97.5}) {
       CHECK(distance(ml::carrier_place(p, ml::carrier_at(p, 1, t)),
                      ml::carrier_place(p, ml::carrier_at(p, 1, t + period))) < 1e-6);

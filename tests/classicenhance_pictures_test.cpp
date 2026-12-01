@@ -1,4 +1,4 @@
-// The pack's 2D pictures enhanced (plugins/classicenhance/pictures.hpp's `enhance_picture`), on
+// The pack's 2D pictures enhanced (genres/classicenhance/pictures.hpp's `enhance_picture`), on
 // pictures made here: the result is `scale` times the size; see-through texels stay see-through
 // away from the drawing and opaque ones opaque; a stroke one texel wide comes out one texel wide;
 // the see-through index's colour never bleeds into an edge; the font sheet is enhanced a cell at

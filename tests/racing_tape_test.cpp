@@ -1,4 +1,4 @@
-// plugins/racing/tape against tests/golden/racing_tape_*.txt and racing_ghost.txt. The ghost is
+// genres/racing/tape against tests/golden/racing_tape_*.txt and racing_ghost.txt. The ghost is
 // a stored tape of a bot lap: it must decode, read back and re-encode byte for byte (M3's exit).
 //
 // ge:summary Golden test: racing/tape and a stored ghost, byte for byte

@@ -1,7 +1,7 @@
 ---
 title: A soft shadow's taps let weather through a roof, and relief on dark classic textures reads as foil until tamed
 date: 2026-10-31
-scope: engine/render/wgsl/fall_shelter.wgsl, engine/render/precip.wgsl, plugins/brush/app/bsp.wgsl, plugins/brush/app/bsp_draw.cpp, games/shooters_edge/labs/gpu_se_client_lab.cpp
+scope: engine/render/wgsl/fall_shelter.wgsl, engine/render/precip.wgsl, genres/brush/app/bsp.wgsl, genres/brush/app/bsp_draw.cpp, games/shooters_edge/labs/gpu_se_client_lab.cpp
 concepts: [shelter, precip, pcss, roof, indoor, depth-map, march, acne, bias, relief, normal-map, parallax, ggx, fresnel]
 ---
 

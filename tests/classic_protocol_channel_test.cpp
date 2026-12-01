@@ -1,4 +1,4 @@
-// Tests: the protocol family's net channel (plugins/classic/protocol/channel.hpp): the header's
+// Tests: the protocol family's net channel (genres/classic/protocol/channel.hpp): the header's
 // sequences and the qport, a stale or duplicated packet dropped and the loss counted, the reliable
 // message resent until the peer's bit matches and then cleared, the pending queue taken in order
 // and its overflow, the rate's clear time holding a packet back, and out-of-band packets told

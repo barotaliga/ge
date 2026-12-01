@@ -16,8 +16,8 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | Engine | `engine/ui/`, `engine/charset/` | The 2D layer, menus as a model and a view, bitmap fonts |
 | Engine | `engine/camera/` | The first-person rig and its cvars (`fov`, `v_bob`, `v_kick`, `v_landdip`) |
 | Engine | `engine/capture/screenshot.hpp`, `gallery.hpp` | Screenshots and the gallery |
-| Shooter kit | `plugins/shooter/controls.hpp`, `mouse_feel.hpp`, `demo_transport.hpp`, `quick_weapon.hpp`, `weapon_groups.hpp`, `weapon_lines.hpp` | Any shooter's keys and mouse, the mouse's feel, the demo transport, the quick weapon, weapon groups |
-| Classic plugin | `plugins/classic/app/look.hpp` | The picture's settings with a game's defaults (`picture.md`) |
+| Shooter kit | `genres/shooter/controls.hpp`, `mouse_feel.hpp`, `demo_transport.hpp`, `quick_weapon.hpp`, `weapon_groups.hpp`, `weapon_lines.hpp` | Any shooter's keys and mouse, the mouse's feel, the demo transport, the quick weapon, weapon groups |
+| Classic plugin | `genres/classic/app/look.hpp` | The picture's settings with a game's defaults (`picture.md`) |
 | Shell | `games/shooters_edge/client/game_adapter.hpp` | THE ADAPTER: one table of calls (mods, programs, maps, textures, models, pictures, sounds, configs, place names, menu, modes, held weapons, demos) the window, console, menus and labs ask a game's files through |
 | Shell | `games/shooters_edge/client/cvar_layers.hpp` | The window's cvar layers: engine, shooter, classic, shell, `game:<id>` swapped on load; `GameBindings` binding each game's spellings into the window's structs |
 | Shell | `games/shooters_edge/client/settings.hpp`, `controls.hpp`, `weapon_choice.hpp`, `team_chat.hpp`, `team_point.hpp` | The series config, user info, the player's keys as turn and command, weapon choice, team chat's codes |
@@ -25,7 +25,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | Shell | `games/shooters_edge/hud/` (`layout.hpp`, `status.hpp`, `crosshair.hpp`, `classic_art.hpp`) | The HUDs: the classic status bar and other looks (`hud_style`), drawn from the game's own pictures |
 | Shell | `games/shooters_edge/menu/` (`main_menu.hpp`, `game_menu.hpp`, `classic_view.hpp`, `classic_console.hpp`, `games_page.hpp`, `servers_page.hpp`, `controls_page.hpp`) | The main menu model, the classic pages, the console in the game's letters, SELECT GAME, the browser, controls |
 | Shell | `games/shooters_edge/client/touch_play.hpp` | The game played by touch |
-| Classic plugin | `plugins/classic/content/files.hpp` (`search_path_text`) | The console's `path` for every classic game: the folders and archives, the first searched at the top |
+| Classic plugin | `genres/classic/content/files.hpp` (`search_path_text`) | The console's `path` for every classic game: the folders and archives, the first searched at the top |
 
 ## Each game's
 
@@ -97,7 +97,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | --- | --- | --- |
 | The drop-down console's scripting, `if`, regex, aliases with arguments | Quake's later clients | `engine/console` |
 | Chat ignore lists, team chat codes, the point-at word | Quake's later clients | `engine/console/chat_ignore.hpp`, `team_chat.hpp` |
-| Quick weapon, weapon groups, weapon preselection | Quake's later clients | `plugins/shooter`, both games' keys |
+| Quick weapon, weapon groups, weapon preselection | Quake's later clients | `genres/shooter`, both games' keys |
 | Raw mouse, mouse filter and acceleration | both games' later clients | `mouse_feel.hpp` |
 | HUD layout as data the player moves | ours | `engine/hud` |
 | One config for the series | ours | `client/settings.hpp` |

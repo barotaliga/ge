@@ -1,7 +1,7 @@
 ---
 title: A builtin table narrower than the catalogue drops the high numbers without a word
 date: 2026-10-29
-scope: games/shooters_edge/server/catalogue.cpp, games/shooters_edge/sim/qc_program.cpp, plugins/progs/vm.cpp
+scope: games/shooters_edge/server/catalogue.cpp, games/shooters_edge/sim/qc_program.cpp, genres/progs/vm.cpp
 concepts: [builtin-table, catalogue, max-builtins, extensions, install]
 ---
 

@@ -34,17 +34,17 @@ TEST(a_builders_output_says_its_blender_and_where_it_failed) {
   CHECK(c::blender_version("no version here").empty());
   const std::string trace =
       "Traceback (most recent call last):\n"
-      "  File \"/repo/plugins/skier/assets/skier/build.py\", line 12, in <module>\n"
+      "  File \"/repo/genres/skier/assets/skier/build.py\", line 12, in <module>\n"
       "  File \"/usr/lib/python3.13/json/decoder.py\", line 363, in decode\n"
       "json.decoder.JSONDecodeError: Expecting value\n";
-  CHECK(c::python_error_where(trace) == "/repo/plugins/skier/assets/skier/build.py:12");
+  CHECK(c::python_error_where(trace) == "/repo/genres/skier/assets/skier/build.py:12");
   CHECK(c::python_error_where("all fine").empty());
 }
 
 TEST(the_checks_lines_become_findings) {
   std::vector<std::string> fresh;
   const auto f = c::check_findings(
-      "ok   skier: plugins/skier/assets/skier/skier.glb, 102 of 384 KiB, built by Blender 5.2.2\n"
+      "ok   skier: genres/skier/assets/skier/skier.glb, 102 of 384 KiB, built by Blender 5.2.2\n"
       "FAIL sled: sled.glb is older than its builder build.py; run `ge asset build sled`\n"
       "FAIL manifest: x/asset.txt:3: unknown key\n",
       &fresh);

@@ -183,8 +183,8 @@ function selftest() {
     [["GPL-3.0-or-later"], "GPL-3.0-or-later", true], [["GPL-2.0-or-later", "GPL-3.0-or-later"], "GPL-3.0-or-later", false]]) {
     if (mayWrite(read, side) !== want) { console.error(`lift selftest: after reading ${read.join("+") || "nothing"}, writing ${side} is ${!want}, want ${want}`); ok = false; }
   }
-  if (licenceOf(join(ROOT, "plugins/shooter")).side === "MPL-2.0" || licenceOf(join(ROOT, "engine/core")).side !== "MPL-2.0") {
-    console.error("lift selftest: the tree's licence line moved (plugins/shooter should be GPL, engine/core MPL-2.0); next: update the selftest with the line");
+  if (licenceOf(join(ROOT, "genres/shooter")).side === "MPL-2.0" || licenceOf(join(ROOT, "engine/core")).side !== "MPL-2.0") {
+    console.error("lift selftest: the tree's licence line moved (genres/shooter should be GPL, engine/core MPL-2.0); next: update the selftest with the line");
     ok = false;
   }
   if (ok) console.log("lift selftest: ok");

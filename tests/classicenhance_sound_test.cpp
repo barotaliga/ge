@@ -1,4 +1,4 @@
-// The sound enhancer (plugins/classicenhance/sound.hpp), on sounds made here: a WAV round trip
+// The sound enhancer (genres/classicenhance/sound.hpp), on sounds made here: a WAV round trip
 // keeps the samples and the loop; damage is refused with a next step; an 8-bit tone comes out at
 // 48 kHz with its loop start moved to the new rate; the band above the source's edge is filled
 // for a noisy sound and left nearly empty for a pure tone; a quiet hiss in a sound's gaps comes

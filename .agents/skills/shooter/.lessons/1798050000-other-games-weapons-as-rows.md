@@ -7,7 +7,7 @@ concepts: [remix, cr-items, sv-wear, q1-arms, weapon-row, quake-row, held-loop, 
 
 - **A worn game's weapons are `SqWeaponRow`s with `quake` set**, built from that game's one data
   table (`sq_quake_row` over `profiles::kQ1Weapons`), and the shot numbers both rules read live
-  in a plain header in `plugins/classic` (`q1_arms.hpp`). `sq_holds` needs `row.quake ==
+  in a plain header in `genres/classic` (`q1_arms.hpp`). `sq_holds` needs `row.quake ==
   body.quake`, so Quake II's own play never sees them and nothing else needs a guard; the
   weapon table's lookups (`sq_weapon_named`, `sq_weapon_of_item`, the impulses, the cycle) take
   a `quake` flag from `Q2Server::quake_arms`. Every caller that maps an item or a name to a

@@ -1,5 +1,5 @@
 // LAB `se-q2-models`: QUAKE II'S THINGS AS THE WINDOW DRAWS THEM. Its models are the second
-// triangle-model family (plugins/morph read.hpp, magic IDP2) with their skins named as picture
+// triangle-model family (genres/morph read.hpp, magic IDP2) with their skins named as picture
 // files of the game's, and its sprites name a picture a frame (IDS2); Quake II's adapter opens
 // both (client/adapter_parts.cpp `open_model`) into the forms the window's world draws.
 //
@@ -167,7 +167,7 @@ void opened_counts(gl::Lab& lab, const cl::GameAdapter& adapter, const cl::Searc
   lab.metric("models.skins", skins, "count", det);
   if (refused > 0)
     lab.fail(std::to_string(refused) + " models refused (the notes name them)",
-             "Read each refusal; the reader is plugins/morph/read.cpp. Skill: morph.");
+             "Read each refusal; the reader is genres/morph/read.cpp. Skill: morph.");
 }
 
 namespace sv = shooters_edge::server;
@@ -608,7 +608,7 @@ void run(gl::Lab& lab) {
       shots++;
       break;
     }
-    // THE SHELLS: the player as another sees him under each power (plugins/classic/q2_look.hpp).
+    // THE SHELLS: the player as another sees him under each power (genres/classic/q2_look.hpp).
     float shell_eye[3];
     if (eye_for(me.origin, 72.0f, 16.0f, shell_eye)) {
       const ge::render::FrameView v = view_of(me, shell_eye, true);
@@ -750,7 +750,7 @@ const gl::LabSpec kSpec{
     "se-q2-models",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "plugins/morph's second model family and client/adapter_parts.cpp's open_model (Quake II's "
+    "genres/morph's second model family and client/adapter_parts.cpp's open_model (Quake II's "
     "models and sprites in the world)",
     "morph",
     "Do Quake II's models and sprites open with their skin pictures, and do its weapons, "

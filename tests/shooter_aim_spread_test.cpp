@@ -1,4 +1,4 @@
-// The aim spread (plugins/shooter/aim_spread.hpp): where a firing player's line crosses another
+// The aim spread (genres/shooter/aim_spread.hpp): where a firing player's line crosses another
 // player's box, as a share of the box from its middle; the spread of those points, near 0 for a
 // line held on one point at every range and about 0.8 for one falling evenly over the box; and
 // the server's frame sampling only living players holding the attack.

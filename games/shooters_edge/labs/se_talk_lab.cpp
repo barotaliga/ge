@@ -3,7 +3,7 @@
 // says a line with `say_near` and talks with his voice aimed at the players near
 // (`voicetarg near`: net/qw_talk.hpp), and each other client counts the lines he read and the
 // voice messages he was sent. The rule: within `--earshot` map units AND inside the hearing set of
-// the talker's place (no wall sound cannot pass). By default on the fixture halls (plugins/brush,
+// the talker's place (no wall sound cannot pass). By default on the fixture halls (genres/brush,
 // a map written in code, its one spot joined by places at set distances from it); `--basedir`
 // with `--map` plays a map of a game folder's (the pictures
 // use the classic deathmatch maps of the registered pack, dm3 by default).

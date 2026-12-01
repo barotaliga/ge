@@ -1,7 +1,7 @@
 ---
 title: A crusher pins only where it rests, and a closet is a trap only while its door is shut
 date: 2026-11-26
-scope: plugins/shooterbots/map_nav.cpp, plugins/shooterbots/way_through.cpp, tests/shooterbots_map_nav_test.cpp, tests/shooterbots_way_through_test.cpp
+scope: genres/shooterbots/map_nav.cpp, genres/shooterbots/way_through.cpp, tests/shooterbots_map_nav_test.cpp, tests/shooterbots_way_through_test.cpp
 concepts: [crusher, train, dmg, end-stop, harm, shut-trap, closet, barred-door, god-mode, campaign, e1m4, e1m3]
 ---
 

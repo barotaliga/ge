@@ -1,7 +1,7 @@
 ---
 title: A mission pack is enhanced laid over its base game, keyed by every pack in order
 date: 2026-11-24
-scope: plugins/classicenhance/source.cpp, plugins/classic/content/files.cpp
+scope: genres/classicenhance/source.cpp, genres/classic/content/files.cpp
 concepts: [mission-pack, cache-key, set-key, content-cache, palette, laid-over-base]
 ---
 

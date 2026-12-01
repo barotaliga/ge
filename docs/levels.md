@@ -1,8 +1,8 @@
 # Levels
 
-The level formats the engine reads (`docs/goals.md` M32): its own **room format** (`plugins/rooms`),
+The level formats the engine reads (`docs/goals.md` M32): its own **room format** (`genres/rooms`),
 where a level is a few plain shapes and every room carries the seed its surfaces grow from, and
-the **classic BSP families** that existing content comes in (`plugins/brush`, M32b).
+the **classic BSP families** that existing content comes in (`genres/brush`, M32b).
 
 ## The room format
 
@@ -16,12 +16,12 @@ the rock of a cave). A brick wall is stored and drawn as the flat wall it is, si
 the texture's; a fieldstone wall or a cave is the same few numbers plus a seed, and grows into
 tens of thousands of triangles in about a millisecond, the same bits on every machine.
 
-The sample level (`plugins/rooms/levels/halls.gelv.txt`) is ten rooms in about 1.7 KB on disk that
+The sample level (`genres/rooms/levels/halls.gelv.txt`) is ten rooms in about 1.7 KB on disk that
 grow into about 360,000 triangles in some 45 ms on one thread (the `rooms` lab measures both).
 
 ### The model
 
-Stated once in `plugins/rooms/level.hpp`:
+Stated once in `genres/rooms/level.hpp`:
 
 - **Units**: a stored coordinate is a whole number of 1/128 m. A room's origin is absolute (i32);
   everything in it is relative to it (i16, up to 256 m from the origin). x/z is the plan, y is up.
@@ -46,12 +46,12 @@ back, a cave's mouth with no frame, a box that is inside out.
 
 ### On disk and as text
 
-`.gelv` (`plugins/rooms/codec.hpp` states every byte): a 16-byte header, the materials, rooms,
+`.gelv` (`genres/rooms/codec.hpp` states every byte): a 16-byte header, the materials, rooms,
 portals and solids as packed records with inline strings, and an FNV-1a trailer. A six-walled room
 is about 60 bytes. `decode` refuses a wrong magic or version, a short file, trailing bytes, a bad
 checksum and an unsound level, each with its byte offset; `encode(decode(b)) == b`.
 
-`.gelv.txt` (`plugins/rooms/text.hpp`) is the same model a line at a time in metres, the form an
+`.gelv.txt` (`genres/rooms/text.hpp`) is the same model a line at a time in metres, the form an
 agent writes and reads; `parse(print(level))` is the level again and `print` is canonical:
 
 ```
@@ -67,7 +67,7 @@ solid crypt flags -12 0 -7.2 -9 0.34 -6
 
 ### What grows
 
-`plugins/rooms/build.hpp` states the builder; the short of it:
+`genres/rooms/build.hpp` states the builder; the short of it:
 
 | Surface | How it grows |
 | --- | --- |
@@ -80,7 +80,7 @@ solid crypt flags -12 0 -7.2 -9 0.34 -6
 
 Every triangle faces into its room, so a view from outside with back faces culled is a cutaway.
 
-The reliefs (`plugins/rooms/relief.hpp`):
+The reliefs (`genres/rooms/relief.hpp`):
 
 | Relief | What grows | Its scale is |
 | --- | --- | --- |
@@ -105,7 +105,7 @@ A cave evaluates its noise only where the rock can reach the surface.
 
 ### In a world: what a body meets
 
-`plugins/rooms/clip.hpp` (M32c) hands the mover (plugins/move) the level as a mesh world
+`genres/rooms/clip.hpp` (M32c) hands the mover (genres/move) the level as a mesh world
 (`move/mesh_world.hpp`), so a character walks the level the renderer draws with no collision of
 the level's own. A **prism is solid where it is stored**: its flat floor, ceiling and walls with
 the openings cut out, the frames round them and its solids, built with every relief left off, so
@@ -113,7 +113,7 @@ a rock floor is walked as the flat floor it grows from and a body never catches 
 centimetres deep. A **cave is solid where it is drawn**: its rock is its shape, so the body meets
 the grown surface itself. The sample level's world is about 37,000 triangles, built in some 40 ms.
 
-`plugins/rooms/walk.hpp` is the proof and the lab's picture: a **tour** of every room linked to
+`genres/rooms/walk.hpp` is the proof and the lab's picture: a **tour** of every room linked to
 the start room, depth first by its doorways, into each room's middle and out through each
 doorway and back, routed inside a room on a quarter-metre grid by the grid A* (`ai/path.hpp`)
 where every cell and every step between two is decided by the mover's own sweeps (a probe dropped
@@ -133,7 +133,7 @@ stalactites, liquids). M32e and M32f grow the format for classic maps and clone 
 
 ## The classic BSP families
 
-`plugins/brush` (M32b) reads maps of the classic BSP families into **one view** (`map.hpp`), so
+`genres/brush` (M32b) reads maps of the classic BSP families into **one view** (`map.hpp`), so
 whatever draws, traces or reasons about a map asks the same questions of any of them:
 
 | Family | Told by | What differs |
@@ -143,7 +143,7 @@ whatever draws, traces or reasons about a map asks the same questions of any of 
 | 38 | `IBSP`, version 38 | nineteen lumps; a texinfo names its texture (its pixels are in other files); RGB luxels; leaves name their cluster and area; the visibility starts with per-cluster offsets |
 | 46 | `IBSP`, version 46 | seventeen lumps; vertices carry their own texture and lightmap coordinates; faces are polygons, meshes, curved patches or billboards; shaders by name; 128 × 128 lightmap pages; uncompressed cluster rows |
 
-The view, stated once in `plugins/brush/map.hpp`:
+The view, stated once in `genres/brush/map.hpp`:
 
 - **Surfaces**: triangles over the map's vertices, counter-clockwise seen from the side they
   face (each family's own winding is checked against its plane or normals and turned when it
@@ -171,7 +171,7 @@ The view, stated once in `plugins/brush/map.hpp`:
   box). `hull_contents` walks one. A 29 child is read as an unsigned 16-bit number whose top sixteen
   values are contents, so a map of more than 32767 clip nodes reaches them all. A tree or a hull
   that loops back on itself is refused, so nothing that walks it recursively can run forever.
-  `plugins/shooter/bsp_world.hpp` turns a read map into the server's brush models (hull 0 the node
+  `genres/shooter/bsp_world.hpp` turns a read map into the server's brush models (hull 0 the node
   tree with its leaves' contents, hulls 1 and 2 the clip nodes), and Shooter's Edge's
   `server/bsp_map.hpp` hands those, the entity lump and the PVS and PHS to the mod server.
 - **Entities**: the lump parsed into `{ "key" "value" ... }` blocks.
@@ -237,7 +237,7 @@ Left to M18b: a picture of a map from the command line.
 
 ## Building a map from a plan or a drawing
 
-`plugins/brush/compile/` compiles a level written as an architect draws one into a version 29
+`genres/brush/compile/` compiles a level written as an architect draws one into a version 29
 map, so a player, a modder or an agent builds a map for a game on the classic brush maps from a
 text plan or an SVG floor plan, with the game's player CLI alone:
 
@@ -293,8 +293,8 @@ The split:
 | Part | Where | What it does |
 | --- | --- | --- |
 | The SDK | `tools/mapsdk/mapsdk/` (Python, standard library only) | Makes and changes brushes, entities and the intent; writes `.map` text and `.intent` |
-| `ge map import` | `plugins/brush/compile/import.hpp` | Any built map (29, BSP2, 38, 46) back to `.map` text: the common format |
-| `ge map export` | `plugins/brush/compile/map_text.hpp` + the compiler above | `.map` text (or a plan) to a version 29 map (tree, seal, hulls, light) or, with `--version=38`, a 38 map that keeps its brushes |
+| `ge map import` | `genres/brush/compile/import.hpp` | Any built map (29, BSP2, 38, 46) back to `.map` text: the common format |
+| `ge map export` | `genres/brush/compile/map_text.hpp` + the compiler above | `.map` text (or a plan) to a version 29 map (tree, seal, hulls, light) or, with `--version=38`, a 38 map that keeps its brushes |
 
 ```python
 from mapsdk import Map
@@ -390,7 +390,7 @@ gains a second kind of geometry beside its rooms:
 - **Surface replacements**: a material may name a procedural surface (tall grass, short grass,
   moss) drawn in place of its texture. The cloner offers a table from texture names to
   replacements. A surface that starts with `grass` is grass: its floors grow a cover of the
-  recipe after it (`plugins/rooms/grass.hpp`, `docs/grass.md` § Cover).
+  recipe after it (`genres/rooms/grass.hpp`, `docs/grass.md` § Cover).
 
 Brushes are built into faces at load: each brush's faces are cut by its own planes, and the
 parts that lie inside another solid brush are removed (constructive solid geometry, the same

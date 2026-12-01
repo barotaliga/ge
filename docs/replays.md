@@ -17,7 +17,7 @@ is a few bytes a second, plus the moments worth marking. Everything else follows
 | A replay | The input log played back through the game's own `step`: any camera, any speed, seekable | M23a, M23b |
 | An instant replay ("the last 30 s") | The keyframes the live run already keeps plus the log's tail: no video buffer in memory | M23a, M23b |
 | A clip | The log plus an in and an out mark; it is cut by marking, never by copying the run | M23b |
-| A ghost | The racing tape (`plugins/racing/tape.hpp`), the record book's run beside the player (M10) | M10 |
+| A ghost | The racing tape (`genres/racing/tape.hpp`), the record book's run beside the player (M10) | M10 |
 | A demo (Shooter's Edge) | The native demo IS the replay file; the classic formats are read and written by the game (M18h) | M18h |
 | A video | The replay rendered to frames and its sound rendered offline, encoded and muxed | M23d |
 | A live stream to a video service | The live frames and the live mix, encoded and sent over RTMP | M23e |
@@ -91,7 +91,7 @@ WHAT A FILE WEIGHS: the log is run-length text, so it is as small as the hands a
 run for many steps a line; an analogue stick moved every step is a line a step, about 20 bytes, so
 the bot's hands on Fall Line write 95 to 150 KB a minute (the `replay-file` lab's
 `bytes-per-minute`). That is still nothing beside a video, and the racing tape
-(`plugins/racing/tape.hpp`) is the packed form where size matters (a ghost kept per record, a
+(`genres/racing/tape.hpp`) is the packed form where size matters (a ghost kept per record, a
 stream to spectators, M23f).
 
 ## The director (M23c)

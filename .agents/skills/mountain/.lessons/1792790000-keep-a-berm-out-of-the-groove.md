@@ -1,7 +1,7 @@
 ---
 title: Keep a max-blended map's channels from adding up where they should exclude each other
 date: 2026-10-22
-scope: plugins/mountain/app/snow.wgsl
+scope: genres/mountain/app/snow.wgsl
 concepts: [trails, berm, groove, max-blend, beads, stamp, capsule, channels]
 ---
 

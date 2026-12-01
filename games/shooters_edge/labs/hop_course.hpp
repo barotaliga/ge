@@ -1,6 +1,6 @@
 // THE HOP COURSE: a practice map made only for bunny hopping, for the first game's move, written as
 // a list of PIECES (straights, arcs, a corridor that narrows) and turned into a map plan
-// (plugins/brush/compile/plan.hpp) by `hop_course_plan`, so the map, the sections a lab reports
+// (genres/brush/compile/plan.hpp) by `hop_course_plan`, so the map, the sections a lab reports
 // by and its pictures all come from one list. The `se-bhop` lab compiles it and runs bots down it;
 // `--write-plan=<file>` writes the plan for `secli map build <file> --textures=<game folder>`, to
 // hop it by hand.
