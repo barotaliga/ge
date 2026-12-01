@@ -20,6 +20,8 @@ const FxModule kNoFx = {
     .place_bubbles = [](FxState&, int, double, FxFrame&) {},
     .model_fx = [](FxState&, int, const sh::Vec3f&, const sh::Vec3f&, double) {},
     .pack_hit = [](FxState&, int, const double*, const double*, double, FxFrame&) { return false; },
+    .named_pack_hit = [](FxState&, const Effect&, const double*, double,
+                         FxFrame&) { return false; },
     .classic_blast = [](FxState&, int, const sh::Vec3f&, const double*, bool, double,
                         FxFrame&) { return false; },
     .cable = [](FxState&, const Effect&, double) { return false; },

@@ -27,9 +27,6 @@
 #include "shooters_edge/app/weapon_fx.hpp"
 #include "shooters_edge/client/face_hit.hpp"
 #include "shooters_edge/client/view.hpp"
-#include "shooters_edge/q2/client/q2_enhance_fx.hpp"
-#include "shooters_edge/q2/client/q2_model_fx.hpp"
-#include "shooters_edge/q2/client/q2_temp_fx.hpp"
 
 namespace shooters_edge::client {
 
@@ -1210,7 +1207,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
     // Quake II's cl_disable_particles and cl_disable_explosions by the kind it is.
     const uint8_t code =
         s.explosions_seen < l.explosion_codes.size() ? l.explosion_codes[s.explosions_seen] : 0;
-    const uint8_t kind = q2_blast_kind(code);
+    const uint8_t kind = ge::classic::q2_blast_kind(code);
     const bool no_specks = ge::classic::q2_no_blast_specks(s.on.q2, kind);
     const bool no_ball = ge::classic::q2_no_blast_ball(s.on.q2, kind);
     if (s.on.explosions) {
@@ -1224,7 +1221,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
       const size_t thrown = out.births.size();
       // A grenade's (Quake II's by its code; Quake's by the grenade that flew nearest it) burns
       // less than a rocket's.
-      const fx::BlastOf of = l.q2_arms                       ? q2_blast_of(code)
+      const fx::BlastOf of = l.q2_arms                       ? fx::q2_blast_of(code)
                              : grenade_near(s.flights, boom) ? fx::BlastOf::grenade
                                                              : fx::BlastOf::common;
       fx::blast(p, against ? normal : nullptr, s.seed++, t, &s.blasts, &out.births, of);
@@ -1587,11 +1584,8 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
           module_fx().named_fx(s, e, p, s.on.warps && near_warp(s.warps, e.at, t), t, out);
           break;
         }
-        if (s.on.hits && l.q2) {  // a mission pack's hit in its own colour (q2_world_fx.cpp)
-          const double off_face[3] = {e.way.x, e.way.y, e.way.z};
-          const int code = q2_pack_te_code(e.name);
-          if (code != 0 && module_fx().pack_hit(s, code, p, off_face, t, out)) break;
-        }
+        if (s.on.hits && l.q2 && module_fx().named_pack_hit(s, e, p, t, out))
+          break;  // a mission pack's hit in its own colour (q2_world_fx.cpp)
         if (l.q2 && module_fx().pack_point(s, e, p, t, out))
           break;  // Ground Zero's (q2_world_fx.cpp)
         if (e.name == "te_blaster" && l.q2_arms &&

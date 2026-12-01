@@ -38,6 +38,8 @@ void q2_model_fx(FxState& s, int code, const sh::Vec3f& at, const sh::Vec3f& way
 // with it: false for any other code.
 bool q2_enhance_pack_hit(FxState& s, int code, const double p[3], const double normal[3], double t,
                          FxFrame& out);
+// The same for an effect named by our rules (q2_temp_fx.hpp's kQ2PackTes; false for any other).
+bool q2_named_pack_hit(FxState& s, const Effect& e, const double p[3], double t, FxFrame& out);
 bool q2_classic_blast(FxState& s, int code, const sh::Vec3f& at, const double p[3], bool no_specks,
                       double t, FxFrame& out);
 bool q2_cable(FxState& s, const Effect& e, double t);

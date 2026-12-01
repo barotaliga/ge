@@ -107,6 +107,25 @@ const gr::BlastLook& grenade_billow_look();
 // thrown; `grenade` a grenade's (`grenade_looks`).
 enum class BlastOf : uint8_t { common, big, huge, dark, bare, grenade };
 inline constexpr double kBigBlast = 1.8, kHugeBlast = 3.2;
+// The kind of blast Quake II's explosion code `code` is drawn as (its weapons in any game: remix).
+constexpr BlastOf q2_blast_of(int code) {
+  switch (code) {
+    case 53:  // explosion1, big
+      return BlastOf::big;
+    case 51:  // the nuke's
+      return BlastOf::huge;
+    case 47:  // the tracker's
+      return BlastOf::dark;
+    case 35:  // the plain one and explosion1 without particles
+    case 54:
+      return BlastOf::bare;
+    case 8:  // a grenade's, in the air or in water
+    case 18:
+      return BlastOf::grenade;
+    default:
+      return BlastOf::common;
+  }
+}
 const gr::BlastLook& huge_look();
 const gr::BlastLook& dark_look();
 void blast(const double at[3], const double* normal, uint32_t seed, double now_s,

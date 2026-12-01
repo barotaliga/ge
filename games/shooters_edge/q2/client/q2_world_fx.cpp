@@ -194,6 +194,12 @@ bool q2_held_line(FxState& s, const Effect& e, double t) {
   return true;
 }
 
+bool q2_named_pack_hit(FxState& s, const Effect& e, const double p[3], double t, FxFrame& out) {
+  const int code = q2_pack_te_code(e.name);
+  const double off_face[3] = {e.way.x, e.way.y, e.way.z};
+  return code != 0 && q2_enhance_pack_hit(s, code, p, off_face, t, out);
+}
+
 bool q2_pack_point(FxState& s, const Effect& e, const double p[3], double t, FxFrame& out) {
   const int code = q2_pack_te_code(e.name);
   if (code == 0) return false;
@@ -571,6 +577,7 @@ const FxModule q2_fx_module = {.named_fx = &q2_named_fx,
                                .place_bubbles = &q2_place_bubbles,
                                .model_fx = &q2_model_fx,
                                .pack_hit = &q2_enhance_pack_hit,
+                               .named_pack_hit = &q2_named_pack_hit,
                                .classic_blast = &q2_classic_blast,
                                .cable = &q2_cable,
                                .laser = &q2_laser,
