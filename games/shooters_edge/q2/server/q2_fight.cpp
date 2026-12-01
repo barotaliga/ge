@@ -31,7 +31,7 @@
 #include "shooters_edge/q2/server/q2_gz.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_mods.hpp"
-#include "shooters_edge/q2/server/q2_monster_mind.hpp"
+#include "classic/q2_monster_mind.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"
 #include "shooters_edge/q2/server/q2_powers.hpp"
 #include "shooters_edge/q2/server/q2_quake_arms.hpp"
@@ -58,7 +58,7 @@ constexpr uint32_t kEveryone = 0xffffffffu;
 struct Carried {  // NOLINT(clang-analyzer-optin.performance.Padding): read in this order
   SqWeapon weapon;
   const char* name;
-  Q2Pack pack = Q2Pack::base;
+  gc::Q2Pack pack = gc::Q2Pack::base;
 };
 constexpr Carried kCarried[] = {
     {SqWeapon::blaster, "#w_blaster.md2"},
@@ -72,13 +72,13 @@ constexpr Carried kCarried[] = {
     {SqWeapon::hyperblaster, "#w_hyperblaster.md2"},
     {SqWeapon::railgun, "#w_railgun.md2"},
     {SqWeapon::bfg, "#w_bfg.md2"},
-    {SqWeapon::phalanx, "#w_phalanx.md2", Q2Pack::reckoning},
-    {SqWeapon::ion_ripper, "#w_ripper.md2", Q2Pack::reckoning},
-    {SqWeapon::disruptor, "#w_disrupt.md2", Q2Pack::ground_zero},  // its numbers 12 to 16
-    {SqWeapon::etf_rifle, "#w_etfrifle.md2", Q2Pack::ground_zero},
-    {SqWeapon::plasma_beam, "#w_plasma.md2", Q2Pack::ground_zero},
-    {SqWeapon::prox_launcher, "#w_plauncher.md2", Q2Pack::ground_zero},
-    {SqWeapon::chainfist, "#w_chainfist.md2", Q2Pack::ground_zero},
+    {SqWeapon::phalanx, "#w_phalanx.md2", gc::Q2Pack::reckoning},
+    {SqWeapon::ion_ripper, "#w_ripper.md2", gc::Q2Pack::reckoning},
+    {SqWeapon::disruptor, "#w_disrupt.md2", gc::Q2Pack::ground_zero},  // its numbers 12 to 16
+    {SqWeapon::etf_rifle, "#w_etfrifle.md2", gc::Q2Pack::ground_zero},
+    {SqWeapon::plasma_beam, "#w_plasma.md2", gc::Q2Pack::ground_zero},
+    {SqWeapon::prox_launcher, "#w_plauncher.md2", gc::Q2Pack::ground_zero},
+    {SqWeapon::chainfist, "#w_chainfist.md2", gc::Q2Pack::ground_zero},
 };
 
 constexpr const char* kMissileModels[kSqShotKinds] = {"models/objects/laser/tris.md2",
@@ -465,7 +465,7 @@ void hurt(Q2Server& s, int target, int attacker, sh::Vec3f dir, int damage, int 
   if (damage == 0) return;  // the push lands
   // Ground Zero's spheres: a defender halves the blow before anything else saves any of it.
   const int by = attacker >= 0 ? attacker : s.blow_from >= 0 ? -2 - s.blow_from : -1;
-  if (s.opt.pack == Q2Pack::ground_zero) damage = gz_sphere_hurt(s, target, by, damage);
+  if (s.opt.pack == gc::Q2Pack::ground_zero) damage = gz_sphere_hurt(s, target, by, damage);
   if (p.invulnerable_until > s.level_time && !past_invulnerable) {  // the push lands
     if (s.level_time >= p.pain_sound_at + 2) {  // the blow turned aside, heard every 2 s at most
       p.pain_sound_at = s.level_time;
@@ -496,7 +496,7 @@ void hurt(Q2Server& s, int target, int attacker, sh::Vec3f dir, int damage, int 
     fight_kill(s, target, attacker, weapon);
     return;
   }
-  if (s.opt.pack == Q2Pack::ground_zero) gz_sphere_hit(s, target, by);
+  if (s.opt.pack == gc::Q2Pack::ground_zero) gz_sphere_hit(s, target, by);
   p.frame_damage += damage;  // the frame's pain cry hears it, the armour's share too
 }
 
@@ -792,7 +792,7 @@ float machinegun_climb(const Q2Server& s, int slot) {
 // only one shot in four is offered; there are no monsters in deathmatch.
 void offer_dodge(Q2Server& s, int slot, sh::Vec3f start, sh::Vec3f forward, float speed) {
   if (deathmatch(s) || s.monsters.empty()) return;
-  if (!q2_mind::dodge_offered(skill(s), [&s] { return ge::core::next(s.rng); })) return;
+  if (!gc::q2_mind::dodge_offered(skill(s), [&s] { return ge::core::next(s.rng); })) return;
   const Line l = shoot_line(s, start, start + forward * 8192, 1u << slot);
   if (l.player >= 0 || l.mover < 0 || monster_index(s, l.mover) < 0) return;
   monster_dodge(s, l.mover, slot, sh::length(l.end - start), speed, l.end);
@@ -979,7 +979,7 @@ void weapon_kick(Q2Server& s, int slot, int w, sh::Vec3f forward) {
 void fire(Q2Server& s, int slot, int shots) {
   Q2Player& p = s.players[slot];
   const int w = p.hand.weapon;
-  if (kSqWeapons[w].pack == Q2Pack::ground_zero) return gz_fire(s, slot, shots);
+  if (kSqWeapons[w].pack == gc::Q2Pack::ground_zero) return gz_fire(s, slot, shots);
   if (kSqWeapons[w].quake) return quake_fire(s, slot, shots);
   // The phalanx's second ball (its frame then 9) makes no flash and no noise of its own.
   const bool second = w == int(SqWeapon::phalanx) && p.hand.frame == 9;
@@ -1096,7 +1096,7 @@ void fight_precache(Q2Server& s) {
   // The weapons as others see them carried: names a client takes from the player's own model
   // folder ("#" and the file), in the order a client numbers them from 1 (the skin's high byte).
   for (const Carried& c : kCarried)
-    if (q2_pack_has(s.opt.pack, c.pack))
+    if (gc::q2_pack_has(s.opt.pack, c.pack))
       s.carried_models[static_cast<int>(c.weapon)] = model(c.name);
   for (int k = 0; k < kSqShotKinds; k++)
     if (sq_shot_flies(k, s.opt.pack, s.quake_arms)) s.missile_models[k] = model(kMissileModels[k]);
@@ -1113,16 +1113,16 @@ void fight_precache(Q2Server& s) {
        {kClick, kBoom, kGrenadeBoom, kBounce, kHandBounce, kFuse, kGib, kSqHandSound[0].sample,
         kSqHandSound[1].sample, kSqHandSound[2].sample, kSqHandSound[3].sample})
     add_sound(name);
-  if (q2_pack_has(s.opt.pack, Q2Pack::reckoning))  // its trap's, its dual fire's
+  if (gc::q2_pack_has(s.opt.pack, gc::Q2Pack::reckoning))  // its trap's, its dual fire's
     for (const char* name : {"weapons/trapsuck.wav", "weapons/trapdown.wav", "items/quadfire1.wav",
                              "items/quadfire2.wav"})
       add_sound(name);
   for (const char* name : kOwnSounds) add_sound(name);
   for (const char* name : kBodySounds) add_sound(name);
   for (int k = 0; k < kSqLoops; k++) {
-    if (k >= kSqBaseLoops && k < kSqReckoningLoops && !q2_pack_has(s.opt.pack, Q2Pack::reckoning))
+    if (k >= kSqBaseLoops && k < kSqReckoningLoops && !gc::q2_pack_has(s.opt.pack, gc::Q2Pack::reckoning))
       continue;
-    if (k >= kSqReckoningLoops && !q2_pack_has(s.opt.pack, Q2Pack::ground_zero)) continue;
+    if (k >= kSqReckoningLoops && !gc::q2_pack_has(s.opt.pack, gc::Q2Pack::ground_zero)) continue;
     add_sound(kLoops[k]);
     s.loop_sounds[k] =
         static_cast<int>(std::find(s.sounds.begin(), s.sounds.end(), kLoops[k]) - s.sounds.begin());
@@ -1594,7 +1594,7 @@ void fight_kill(Q2Server& s, int slot, int killer, int weapon) {
     body_sound(s, slot, kVoiceChannel, kOwnSounds[variant(s, slot, 1, 4)]);
   }
   fight_death_drops(s, slot);
-  if (s.opt.pack == Q2Pack::ground_zero) gz_sphere_died(s, slot, killer);
+  if (s.opt.pack == gc::Q2Pack::ground_zero) gz_sphere_died(s, slot, killer);
   for (const SqPower& pw : sq_powers()) p.*pw.until = 0;
   p.silencer_shots = 0;
 }
@@ -1898,7 +1898,7 @@ LaserEnd fight_laser(Q2Server& s, sh::Vec3f start, sh::Vec3f end, int damage, in
     }
     const bool hurt = l.fraction < 1 && !l.sky && map_damage(s, l.mover, attacker, damage);
     // Ground Zero's beam passes on through a thing it could hurt (a crate, a shot door).
-    if (hurt && l.mover >= 0 && s.opt.pack == Q2Pack::ground_zero) {
+    if (hurt && l.mover >= 0 && s.opt.pack == gc::Q2Pack::ground_zero) {
       // On from where the line leaves its box (a brush mover is never skipped by the trace).
       const Q2Entity& m = s.entities[size_t(l.mover)];
       const sh::Vec3f lo = m.origin + m.mins, hi = m.origin + m.maxs;

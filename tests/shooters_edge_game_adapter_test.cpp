@@ -58,6 +58,8 @@
 #include "shooters_edge/view/weapons.hpp"
 #include "vfs/pak.hpp"
 
+namespace gc = ge::classic;
+
 namespace cl = shooters_edge::client;
 namespace pf = shooters_edge::profiles;
 namespace pg = ge::progs;
@@ -671,7 +673,7 @@ TEST(a_remix_in_quake_ii_holds_quake_s_weapons_with_no_mission_pack_loaded) {
       {"pics/colormap.pcx", ge::assets::encode_pcx(colormap)},
       {"gfx/palette.lmp", std::vector<uint8_t>(768, 90)}};
   for (const sv::SqWeaponRow& row : sv::kSqWeapons) {
-    if (row.pack != sv::Q2Pack::base) continue;
+    if (row.pack != gc::Q2Pack::base) continue;
     const std::string name = row.view_model;
     listed.push_back({name, name.ends_with(".mdl")
                                 ? ge::morph::write_model(ge::morph::sample_model())

@@ -16,7 +16,7 @@
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_monster_ai.hpp"
-#include "shooters_edge/q2/server/q2_monster_kinds.hpp"
+#include "classic/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_monster_pain.hpp"
 #include "shooters_edge/q2/server/q2_monster_steps.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"
@@ -25,7 +25,9 @@
 
 namespace shooters_edge::server {
 
-using namespace roster;
+namespace gc = ge::classic;
+
+using namespace gc::roster;
 
 namespace {
 
@@ -83,7 +85,7 @@ void monster_precache(Q2Server& s) {
     if (kKinds[k].medic && !kKinds[k].repairs)
       for (const char* name : {"medic/medatck2.wav", "medic/medatck4.wav",
                                "medic_commander/medatck2c.wav", "medic_commander/medatck4a.wav"})
-        if (kKinds[k].pack == Q2Pack::ground_zero || std::string_view(name).starts_with("medic/"))
+        if (kKinds[k].pack == gc::Q2Pack::ground_zero || std::string_view(name).starts_with("medic/"))
           add_sound(name);
     if (kKinds[k].end == End::launch) add_kind(kind_of(s, "monster_makron"));
     if (kKinds[k].classname == std::string_view("monster_medic_commander")) {  // its guards
@@ -155,7 +157,7 @@ void torso_rows(Q2Server& s) {
     r.loop = spine != s.sounds.end() ? static_cast<int>(spine - s.sounds.begin()) : 0;
     // Ground Zero: a red shell while a medic raises him.
     const bool raised =
-        s.opt.pack == Q2Pack::ground_zero && m >= 0 && s.monsters[size_t(m)].claimed;
+        s.opt.pack == gc::Q2Pack::ground_zero && m >= 0 && s.monsters[size_t(m)].claimed;
     r.effects = raised ? kSqColourShellEffect : 0;
     r.render_fx = raised ? kSqRedShellRender : 0;
   }
@@ -265,7 +267,7 @@ void monster_rows(Q2Server& s) {
     // Jorg's guns whirr while they fire; flies buzz round a corpse.
     const char* loop = kKinds[m.kind].loop;
     if (kKinds[m.kind].classname == std::string_view("monster_jorg") &&
-        m.pose.act == SqMonsterPose::Act::attack && m.pose.span.first == 0 && m.pose.frame <= 13 &&
+        m.pose.act == gc::SqMonsterPose::Act::attack && m.pose.span.first == 0 && m.pose.frame <= 13 &&
         !m.dead)
       loop = "boss3/w_loop.wav";
     r.effects = 0;
@@ -277,7 +279,7 @@ void monster_rows(Q2Server& s) {
     if (!m.dead && s.level_time < m.screen_flash)
       r.effects |= kSqPowerScreenEffect;  // a blow taken
     if (!m.dead &&
-        s.opt.pack == Q2Pack::ground_zero) {  // its power-ups' shells, blinking at the end
+        s.opt.pack == gc::Q2Pack::ground_zero) {  // its power-ups' shells, blinking at the end
       const std::pair<const char*, double> held[] = {
           {"item_quad", m.boss.quad_until},
           {"item_double", m.boss.double_until},
@@ -309,7 +311,7 @@ void monster_rows(Q2Server& s) {
     // The commander's body slumps from frame 1 to 24, a frame every 0.1 s from 0.1 s after a use.
     if (kKinds[m.kind].prop && m.used_at >= 0)
       r.frame = std::clamp(static_cast<int>((s.level_time - m.used_at) / 0.1), 0, 24);
-    else if (sq_monster_poses(looks_like(kKinds[m.kind])) != nullptr)
+    else if (gc::sq_monster_poses(looks_like(kKinds[m.kind])) != nullptr)
       r.frame = m.pose.frame;
     monster_ai::gz_row(s, m, r);  // Ground Zero's grow before a guard comes
   }

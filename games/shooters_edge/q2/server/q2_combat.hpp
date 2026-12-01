@@ -39,6 +39,8 @@
 
 namespace shooters_edge::server {
 
+namespace gc = ge::classic;
+
 // The weapons a player can hold, in the order a number key picks them (1 the blaster); the hand
 // grenade, last, is chosen by `use Grenades`.
 enum class SqWeapon : uint8_t {
@@ -185,7 +187,7 @@ struct SqWeaponRow {       // NOLINT(clang-analyzer-optin.performance.Padding): 
   float forward, right;      // the shot's start from the eye, units
   // The rules it belongs to (q2_pack.hpp): its view model, sound and shots are registered only
   // under its pack, so the base game's lists do not move.
-  Q2Pack pack = Q2Pack::base;
+  gc::Q2Pack pack = gc::Q2Pack::base;
   // Quake's (q2_quake_arms.hpp): held, registered and fired only when the rules wear Quake's
   // weapons, and then alone.
   bool quake = false;
@@ -246,7 +248,7 @@ constexpr SqWeaponRow sq_quake_row(int i, const char* name, const char* item, Sq
           damage,
           0,
           0,
-          Q2Pack::base,
+          gc::Q2Pack::base,
           true};
 }
 
@@ -283,30 +285,30 @@ inline constexpr SqWeaponRow kSqWeapons[kSqWeaponCount] = {
     // The Reckoning's (porting note: q2-reckoning-rules.md §§ 1 to 5). The phalanx takes its mag
     // slug with the second ball (a pull's), the trap steps as the hand grenade does.
     {"Ionripper", "weapon_boomer", "models/weapons/v_boomer/tris.md2", "weapons/rippfire.wav",
-     SqAmmo::cells, 2, 4, 6, 36, 39, 5, 5, SqShot::ripper, 30, 50, 1, 16, 7, Q2Pack::reckoning},
+     SqAmmo::cells, 2, 4, 6, 36, 39, 5, 5, SqShot::ripper, 30, 50, 1, 16, 7, gc::Q2Pack::reckoning},
     {"Phalanx", "weapon_phalanx", "models/weapons/v_shotx/tris.md2", "weapons/plasshot.wav",
-     SqAmmo::magslugs, 1, 5, 20, 58, 63, 7, 8, SqShot::plasma, 70, 70, 0, 0, 8, Q2Pack::reckoning},
+     SqAmmo::magslugs, 1, 5, 20, 58, 63, 7, 8, SqShot::plasma, 70, 70, 0, 0, 8, gc::Q2Pack::reckoning},
     {"Trap", "ammo_trap", "models/weapons/v_trap/tris.md2", "weapons/trapcock.wav", SqAmmo::traps,
-     1, 0, 15, 48, 48, 11, 12, SqShot::trap, 125, 125, 0, 8, 8, Q2Pack::reckoning},
+     1, 0, 15, 48, 48, 11, 12, SqShot::trap, 125, 125, 0, 8, 8, gc::Q2Pack::reckoning},
     // Ground Zero's (q2_gz.hpp). The chainfist swings from frame 6 (its hits on 8, 9, 16 to 18, 30
     // and 31), the ETF rifle and the plasma beam loop while held, the tesla is held on frame 1 and
     // thrown on 2; their firing sounds are their muzzle flashes'.
     {"Chainfist", "weapon_chainfist", "models/weapons/v_chainf/tris.md2", "weapons/sawhit.wav",
      SqAmmo::none, 0, 4, 32, 57, 60, 6, 31, SqShot::chainfist, 30, 15, 0, 0, 8,
-     Q2Pack::ground_zero},
+     gc::Q2Pack::ground_zero},
     {"ETF Rifle", "weapon_etf_rifle", "models/weapons/v_etf_rifle/tris.md2", "weapons/nail1.wav",
      SqAmmo::flechettes, 1, 4, 7, 37, 41, 6, 7, SqShot::flechette, 10, 10, 3, 15, 8,
-     Q2Pack::ground_zero},
+     gc::Q2Pack::ground_zero},
     {"Prox Launcher", "weapon_proxlauncher", "models/weapons/v_plaunch/tris.md2",
      "weapons/grenlf1a.wav", SqAmmo::prox, 1, 5, 16, 59, 64, 6, 6, SqShot::prox, 90, 90, 0, 8, 8,
-     Q2Pack::ground_zero},
+     gc::Q2Pack::ground_zero},
     {"Plasma Beam", "weapon_plasmabeam", "models/weapons/v_beamer/tris.md2", "weapons/bfg__l1a.wav",
      SqAmmo::cells, 2, 8, 12, 39, 44, 9, 12, SqShot::heat_beam, 15, 15, 75, 7, 2,
-     Q2Pack::ground_zero},
+     gc::Q2Pack::ground_zero},
     {"Disruptor", "weapon_disintegrator", "models/weapons/v_dist/tris.md2", "weapons/disrupt.wav",
-     SqAmmo::rounds, 1, 4, 9, 29, 34, 5, 5, SqShot::tracker, 30, 45, 0, 24, 8, Q2Pack::ground_zero},
+     SqAmmo::rounds, 1, 4, 9, 29, 34, 5, 5, SqShot::tracker, 30, 45, 0, 24, 8, gc::Q2Pack::ground_zero},
     {"Tesla", "ammo_tesla", "models/weapons/v_tesla/tris.md2", "weapons/hgrent1a.wav",
-     SqAmmo::tesla, 1, 0, 8, 32, 32, 1, 2, SqShot::tesla, 3, 3, 8, 0, -4, Q2Pack::ground_zero},
+     SqAmmo::tesla, 1, 0, 8, 32, 32, 1, 2, SqShot::tesla, 3, 3, 8, 0, -4, gc::Q2Pack::ground_zero},
     // Quake's (q2_quake_arms.hpp).
     sq_quake_row(0, "Axe", nullptr, SqAmmo::none, 5, SqShot::pellets),
     sq_quake_row(1, "Shotgun", nullptr, SqAmmo::shells, 5, SqShot::pellets),
@@ -333,18 +335,18 @@ constexpr ge::classic::Q2Held sq_held_fire(int w) {
 }
 
 // The pack each shot kind belongs to, by `SqShot` (its missile model registered only under it).
-inline constexpr Q2Pack kSqShotPacks[kSqShotKinds] = {
-    Q2Pack::base,        Q2Pack::base,        Q2Pack::base,        Q2Pack::base,
-    Q2Pack::base,        Q2Pack::base,        Q2Pack::base,        Q2Pack::base,
-    Q2Pack::reckoning,   Q2Pack::reckoning,   Q2Pack::reckoning,   Q2Pack::reckoning,
-    Q2Pack::reckoning,   Q2Pack::reckoning,   Q2Pack::ground_zero, Q2Pack::ground_zero,
-    Q2Pack::ground_zero, Q2Pack::ground_zero, Q2Pack::ground_zero, Q2Pack::ground_zero,
-    Q2Pack::ground_zero, Q2Pack::ground_zero, Q2Pack::ground_zero, Q2Pack::ground_zero,
-    Q2Pack::ground_zero, Q2Pack::base,        Q2Pack::base,        Q2Pack::base,
-    Q2Pack::base};  // Quake's last: registered only when its weapons are worn
+inline constexpr gc::Q2Pack kSqShotPacks[kSqShotKinds] = {
+    gc::Q2Pack::base,        gc::Q2Pack::base,        gc::Q2Pack::base,        gc::Q2Pack::base,
+    gc::Q2Pack::base,        gc::Q2Pack::base,        gc::Q2Pack::base,        gc::Q2Pack::base,
+    gc::Q2Pack::reckoning,   gc::Q2Pack::reckoning,   gc::Q2Pack::reckoning,   gc::Q2Pack::reckoning,
+    gc::Q2Pack::reckoning,   gc::Q2Pack::reckoning,   gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero,
+    gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero,
+    gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero,
+    gc::Q2Pack::ground_zero, gc::Q2Pack::base,        gc::Q2Pack::base,        gc::Q2Pack::base,
+    gc::Q2Pack::base};  // Quake's last: registered only when its weapons are worn
 // Whether shot kind `k` flies under `pack`, with Quake's weapons worn or not (`quake`).
-constexpr bool sq_shot_flies(int k, Q2Pack pack, bool quake) {
-  return sq_quake_shot(SqShot(k)) ? quake : q2_pack_has(pack, kSqShotPacks[k]);
+constexpr bool sq_shot_flies(int k, gc::Q2Pack pack, bool quake) {
+  return sq_quake_shot(SqShot(k)) ? quake : gc::q2_pack_has(pack, kSqShotPacks[k]);
 }
 // Whether a weapon steps and throws as the hand grenade does (the grenades and the trap).
 constexpr bool sq_thrown(int w) {
@@ -352,10 +354,10 @@ constexpr bool sq_thrown(int w) {
 }
 // Whether weapon `w` plays under `pack` (the base game's always, a pack's under it); with Quake's
 // weapons worn (`quake`), Quake's eight alone.
-constexpr bool sq_weapon_plays(int w, Q2Pack pack, bool quake = false) {
+constexpr bool sq_weapon_plays(int w, gc::Q2Pack pack, bool quake = false) {
   if (w < 0 || w >= kSqWeaponCount) return false;
   if (quake || kSqWeapons[w].quake) return quake && kSqWeapons[w].quake;
-  return q2_pack_has(pack, kSqWeapons[w].pack);
+  return gc::q2_pack_has(pack, kSqWeapons[w].pack);
 }
 
 // The hand grenade's fuse, s, lit at frame 11; its throw's speed runs from the least (let go at

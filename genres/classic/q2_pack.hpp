@@ -16,14 +16,14 @@
 // ge:summary Quake II's mission packs as one switch on its runner: which pack's rules play
 // ge:keywords q2 mission-pack pack-switch xatrix rogue reckoning ground-zero game-folder q2pack
 // ge:keywords q2_pack_of_folder pack-rows
-// ge:skill shooter
+// ge:skill classic shooter
 // ge:test tests/shooters_edge_q2_pack_test.cpp
 #pragma once
 
 #include <cstdint>
 #include <string_view>
 
-namespace shooters_edge::server {
+namespace ge::classic {
 
 // The rules a Quake II server plays: the base game's, or a mission pack's on top of them.
 enum class Q2Pack : uint8_t { base, reckoning, ground_zero };
@@ -43,4 +43,4 @@ std::string_view q2_pack_name(Q2Pack pack);
 // under that pack only.
 constexpr bool q2_pack_has(Q2Pack pack, Q2Pack row) { return row == Q2Pack::base || row == pack; }
 
-}  // namespace shooters_edge::server
+}  // namespace ge::classic

@@ -30,7 +30,7 @@
 #include "classic/q2_arms.hpp"
 #include "classic/q2_view.hpp"
 #include "core/num.hpp"
-#include "shooters_edge/q2/rules/q2_arm_strings.hpp"
+#include "classic/q2_arm_strings.hpp"
 #include "shooters_edge/rules/variant.hpp"
 #if defined(SE_RULES_CAMPAIGN)
 #include "shooters_edge/rules/campaign_q2.hpp"
@@ -56,9 +56,9 @@ enum HandState : uint8_t { kReady = 0, kRaising = 1, kFiring = 2 };
 int32_t q2s(A& q, int index) { return q.str(kQ2Base + index); }
 template <size_t N>
 constexpr int idx(const char (&name)[N]) {
-  return q2_arm_string(std::string_view(name, N - 1));
+  return gc::q2_arm_string(std::string_view(name, N - 1));
 }
-constexpr int idx(const char* name) { return q2_arm_string(name); }
+constexpr int idx(const char* name) { return gc::q2_arm_string(name); }
 
 // The Quake II weapon a held weapon `w` is (its row's fire word), else -1.
 int arm_of(A& q, float w) {
@@ -454,8 +454,8 @@ void q2_weapon_precache(A& q) {
     for (const char* s : gc::kQ2Footsteps) q.precache_sound(q2s(q, idx(s)));
   q.set_g(g_q2_arms, q2_arsenal(q) ? 1.0f : 0.0f);  // read once: the frames and deaths ask it
   if (!on(q.g(g_q2_arms))) return;
-  for (int i = 0; i < kQ2ArmStringCount; i++) {
-    const std::string_view s = kQ2ArmStrings[static_cast<size_t>(i)];
+  for (int i = 0; i < gc::kQ2ArmStringCount; i++) {
+    const std::string_view s = gc::kQ2ArmStrings[static_cast<size_t>(i)];
     if (s.ends_with(".wav")) q.precache_sound(q2s(q, i));
   }
 }

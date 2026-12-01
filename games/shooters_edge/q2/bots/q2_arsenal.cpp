@@ -16,9 +16,11 @@
 #include "shooters_edge/profiles/items.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_monster_kinds.hpp"
+#include "classic/q2_monster_kinds.hpp"
 
 namespace shooters_edge::bots {
+
+namespace gc = ge::classic;
 
 namespace {
 
@@ -27,7 +29,7 @@ using shooters_edge::profiles::ItemKind;
 // Quake II's roster: every kind that hunts (not a good guy, not a figure that only answers a
 // use) is one any weapon puts down.
 int q2_monster(std::string_view model) {
-  for (const server::roster::Kind& k : server::roster::kKinds)
+  for (const gc::roster::Kind& k : gc::roster::kKinds)
     if (!k.good && !k.prop && model == k.model) return 1;
   return 0;
 }
@@ -96,12 +98,12 @@ void q2_read(const ge::shooter::PlayerNumbers& n, Stats& st) {
 // armour by its tier, health (the mega health apart), the weapons by their bit, the ammunitions,
 // the quad and the shield; the rest (keys, the other powers, packs) left out. A mission pack's own
 // rows come in with `pack` (its weapons, its ammunitions; its other items as the rest).
-std::vector<shooters_edge::profiles::ItemRow> q2_rows(server::Q2Pack pack) {
+std::vector<shooters_edge::profiles::ItemRow> q2_rows(gc::Q2Pack pack) {
   std::vector<shooters_edge::profiles::ItemRow> out;
   {
     for (int i = 0; i < server::kSqItemCount; i++) {
       const server::SqItem& it = server::kSqItems[i];
-      if (!server::q2_pack_has(pack, it.pack)) continue;
+      if (!gc::q2_pack_has(pack, it.pack)) continue;
       shooters_edge::profiles::ItemRow r;
       r.class_name = it.classname;
       r.name = it.pickup;
@@ -190,11 +192,11 @@ constexpr Q2Use kQ2Uses[] = {
     {18, 1000, 0, 48, 1500, false, false, WeaponCurve::spiker, 60, 1.6f, 1},  // disruptor
 };
 
-Q2Arsenal make_q2(server::Q2Pack pack) {
+Q2Arsenal make_q2(gc::Q2Pack pack) {
   Q2Arsenal out;
   for (const Q2Use& u : kQ2Uses) {
     const server::SqWeaponRow& r = server::kSqWeapons[u.weapon];
-    if (!server::q2_pack_has(pack, r.pack)) continue;
+    if (!gc::q2_pack_has(pack, r.pack)) continue;
     // From one shot to the next: the frames from its first firing frame to its last, a tenth of a
     // second each (a stream fires every frame).
     const float refire = u.stream ? 0.1f : 0.1f * static_cast<float>(r.last_fire - r.last_activate);
@@ -217,14 +219,14 @@ Q2Arsenal make_q2(server::Q2Pack pack) {
   for (int k = 0; k < 6; k++) a.ammo_max[k] = most[k];
   const float shorts[6] = {20, 100, 10, 20, 100, 10};
   for (int k = 0; k < 6; k++) a.short_of[k] = shorts[k];
-  if (server::q2_pack_has(pack, server::Q2Pack::reckoning)) {  // mag slugs and traps
+  if (gc::q2_pack_has(pack, gc::Q2Pack::reckoning)) {  // mag slugs and traps
     a.ammo_count = 8;
     a.ammo_max[6] = 50;
     a.ammo_max[7] = 5;
     a.short_of[6] = 10;
     a.short_of[7] = 1;
   }
-  if (server::q2_pack_has(pack, server::Q2Pack::ground_zero)) {  // flechettes, prox, tesla, rounds
+  if (gc::q2_pack_has(pack, gc::Q2Pack::ground_zero)) {  // flechettes, prox, tesla, rounds
     a.ammo_count = 12;
     a.item_ammo = q2_gz_item_ammo;
     const float gz_most[4] = {200, 50, 50, 100};
@@ -245,11 +247,11 @@ Q2Arsenal make_q2(server::Q2Pack pack) {
 
 }  // namespace
 
-const BotArsenal& q2_arsenal(server::Q2Pack pack) {
+const BotArsenal& q2_arsenal(gc::Q2Pack pack) {
   // One a pack, built once and never moved: its spans point into it.
-  static std::array<Q2Arsenal, 3> all = {make_q2(server::Q2Pack::base),
-                                         make_q2(server::Q2Pack::reckoning),
-                                         make_q2(server::Q2Pack::ground_zero)};
+  static std::array<Q2Arsenal, 3> all = {make_q2(gc::Q2Pack::base),
+                                         make_q2(gc::Q2Pack::reckoning),
+                                         make_q2(gc::Q2Pack::ground_zero)};
   static const std::array<BotArsenal, 3> arsenals = [] {
     std::array<BotArsenal, 3> out;
     for (size_t k = 0; k < out.size(); k++) {

@@ -20,6 +20,8 @@
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace br = ge::brush;
@@ -94,7 +96,7 @@ sh::Vec3f at(const Arena& a, int i) {
 std::unique_ptr<Arena> arena(float ben) {
   auto a = std::make_unique<Arena>();
   sv::Q2ServerOptions o;
-  o.pack = sv::Q2Pack::ground_zero;
+  o.pack = gc::Q2Pack::ground_zero;
   a->r = sv::q2_runner(sv::make_q2_server(o));
   a->r.console("deathmatch 1");
   a->r.console("sv_fps 10");
@@ -113,7 +115,7 @@ std::unique_ptr<Arena> arena(float ben) {
   return a;
 }
 
-int item(const char* classname) { return sv::sq_item(classname, sv::Q2Pack::ground_zero); }
+int item(const char* classname) { return sv::sq_item(classname, gc::Q2Pack::ground_zero); }
 
 // Ana uses sphere `classname`, given to her first.
 void launch(Arena& a, const char* classname, const char* name) {

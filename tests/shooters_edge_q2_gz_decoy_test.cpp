@@ -18,6 +18,8 @@
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace br = ge::brush;
@@ -64,7 +66,7 @@ std::unique_ptr<Hall> open_hall(const char* deathmatch, const std::vector<Pairs>
   CHECK_MSG(br::read_bsp(bytes, map.get(), &error), error);
   auto h = std::make_unique<Hall>();
   sv::Q2ServerOptions o;
-  o.pack = sv::Q2Pack::ground_zero;
+  o.pack = gc::Q2Pack::ground_zero;
   h->r = sv::q2_runner(sv::make_q2_server(o));
   h->r.console(std::string("deathmatch ") + deathmatch);
   sv::MapSpec spec;
@@ -110,7 +112,7 @@ int spheres(const Hall& h, sv::SqShot kind) {
   return n;
 }
 
-int doppleganger() { return sv::sq_item("item_doppleganger", sv::Q2Pack::ground_zero); }
+int doppleganger() { return sv::sq_item("item_doppleganger", gc::Q2Pack::ground_zero); }
 
 // Ana at `x` facing +x, holding one Doppleganger; Ben 600 behind the start.
 void hold(Hall& h, float x) {

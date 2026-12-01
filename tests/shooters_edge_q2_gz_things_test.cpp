@@ -20,6 +20,8 @@
 #include "shooters_edge/q2/server/q2_monsters.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace br = ge::brush;
@@ -76,7 +78,7 @@ struct Game {
 };
 
 std::unique_ptr<Game> open_game(const std::vector<Pairs>& extra, const char* dm = "0",
-                                sv::Q2Pack pack = sv::Q2Pack::ground_zero, const char* coop = "0",
+                                gc::Q2Pack pack = gc::Q2Pack::ground_zero, const char* coop = "0",
                                 const char* name = "hall") {
   auto g = std::make_unique<Game>();
   sv::Q2ServerOptions o;
@@ -209,7 +211,7 @@ TEST(the_disguise_trigger_starts_off_and_a_use_turns_it_on) {
 
 TEST(the_pack_s_names_are_nothing_to_the_base_game) {
   auto g =
-      open_game({{{"classname", "misc_nuke_core"}, {"origin", "0 0 64"}}}, "0", sv::Q2Pack::base);
+      open_game({{{"classname", "misc_nuke_core"}, {"origin", "0 0 64"}}}, "0", gc::Q2Pack::base);
   run(*g, 10);
   CHECK(g->at(g->find("misc_nuke_core")).gone);
 }
@@ -223,11 +225,11 @@ TEST(co_op_on_the_rising_lava_map_starts_at_the_lowest_lava_start_above_the_lava
       {{"classname", "info_player_coop_lava"}, {"origin", "0 0 100"}},  // under the line (128)
       {{"classname", "info_player_coop_lava"}, {"origin", "200 0 300"}},
       {{"classname", "info_player_coop_lava"}, {"origin", "-200 0 200"}}};
-  auto g = open_game(extra, "0", sv::Q2Pack::ground_zero, "1", "rmine2");
+  auto g = open_game(extra, "0", gc::Q2Pack::ground_zero, "1", "rmine2");
   run(*g, 20);
   const float x = float(g->p().move.origin[0]) / 8;
   CHECK_MSG(x == -200, std::to_string(x));
-  auto plain = open_game(extra, "0", sv::Q2Pack::ground_zero, "1", "hall");
+  auto plain = open_game(extra, "0", gc::Q2Pack::ground_zero, "1", "hall");
   run(*plain, 20);
   CHECK(float(plain->p().move.origin[0]) / 8 == -600);  // elsewhere the usual start
   auto single = open_game(extra);
@@ -261,7 +263,7 @@ TEST(a_used_smart_water_rises_after_the_players_and_stops_at_its_height) {
   while (g->s().level_time < t0 + 4) run(*g, 1);
   const float top = g->at(lava).origin.z + g->at(lava).maxs.z;
   CHECK_MSG(top >= 74 && top < 75, std::to_string(top));
-  auto base = open_game(extra, "0", sv::Q2Pack::base);
+  auto base = open_game(extra, "0", gc::Q2Pack::base);
   run(*base, 20);
   sv::map_use_targets(base->s(), base->named("go"), -1);
   CHECK((base->at(base->find("func_water")).count & 4) == 0);  // plain water: no rising
@@ -271,7 +273,7 @@ TEST(co_op_leaves_out_what_says_not_in_co_op_and_takes_what_every_skill_leaves_o
   const std::vector<Pairs> extra = {
       {{"classname", "weapon_shotgun"}, {"origin", "0 0 16"}, {"spawnflags", "4096"}},
       {{"classname", "weapon_railgun"}, {"origin", "64 0 16"}, {"spawnflags", "1792"}}};
-  auto g = open_game(extra, "0", sv::Q2Pack::ground_zero, "1");
+  auto g = open_game(extra, "0", gc::Q2Pack::ground_zero, "1");
   CHECK(g->at(g->find("weapon_shotgun")).gone);
   CHECK(!g->at(g->find("weapon_railgun")).gone);
   auto sp = open_game(extra);

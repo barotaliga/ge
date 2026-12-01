@@ -58,6 +58,8 @@
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace cl = shooters_edge::client;
@@ -534,7 +536,7 @@ void run(gl::Lab& lab) {
   const ge::classic::content::Profile& content = pf::content_of(game);
   cl::SearchPath files;
   const std::string mod = lab.arg("mod");
-  const bool pack = sv::q2_pack_of_folder(mod) == sv::Q2Pack::reckoning;
+  const bool pack = gc::q2_pack_of_folder(mod) == gc::Q2Pack::reckoning;
   if (!mod.empty() && !pack) {
     lab.fail("--mod=" + mod + " is not a pack this lab films",
              "Pass --mod=xatrix (The Reckoning) or leave it out. Skill: shooter.");

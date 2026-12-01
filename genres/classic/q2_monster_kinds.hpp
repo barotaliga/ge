@@ -10,7 +10,7 @@
 // ge:summary Quake II's monster roster: health, boxes, speeds, every attack's numbers and timing
 // ge:keywords q2 monsters roster monster-kinds attack-timing medic boss super-tank makron
 // ge:keywords swimmer flier power-screen cr_monsters remix classic-monsters
-// ge:skill shooter
+// ge:skill classic shooter
 // ge:test tests/shooters_edge_q2_monsters_test.cpp
 #pragma once
 
@@ -18,9 +18,9 @@
 #include <string_view>
 
 #include "classic/q2_move.hpp"
-#include "shooters_edge/q2/server/q2_pack.hpp"
+#include "classic/q2_pack.hpp"
 
-namespace shooters_edge::server::roster {
+namespace ge::classic::roster {
 
 namespace sh = ge::shooter;
 
@@ -1793,4 +1793,4 @@ constexpr Duck kDucks[] = {
 constexpr Duck kDuckShoot{"", 30, 9, 2, -1, 6, 1.2f, {}};
 constexpr int kDuckShootLoop = 5;
 
-}  // namespace shooters_edge::server::roster
+}  // namespace ge::classic::roster

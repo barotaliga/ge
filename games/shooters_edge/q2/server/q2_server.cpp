@@ -48,6 +48,8 @@
 
 namespace shooters_edge::server {
 
+namespace gc = ge::classic;
+
 namespace {
 
 // The weapon impulse `n` picks (1 the first): with Quake's weapons worn, Quake's `n`th.
@@ -511,7 +513,7 @@ bool match_removed(const Q2Server& s, const SqItem& it) {
 }
 
 bool dm_left_out(const Q2Server& s, int item) {
-  if (s.opt.pack == Q2Pack::ground_zero && gz_left_out(s, item)) return true;  // in every mode
+  if (s.opt.pack == gc::Q2Pack::ground_zero && gz_left_out(s, item)) return true;  // in every mode
   if (item >= 0 && gz_tag_left_out(s, item)) return true;  // the tag token, outside tag
   if (item < 0 || !deathmatch(s)) return false;
   if (fight_midair(s)) return true;  // nothing lies on the map in midair
@@ -589,7 +591,7 @@ bool drop_item(Q2Server& s, size_t i, float reach) {
 // Ground Zero's item spawned by a trigger (TRIGGER_SPAWN, 1; never the power cube's): left where
 // it was placed, unseen, until used.
 bool gz_trigger_spawned(const Q2Server& s, const Q2Entity& e) {
-  return s.opt.pack == Q2Pack::ground_zero && e.item >= 0 && (e.spawnflags & 1) != 0 &&
+  return s.opt.pack == gc::Q2Pack::ground_zero && e.item >= 0 && (e.spawnflags & 1) != 0 &&
          e.classname != "key_power_cube";
 }
 
@@ -670,7 +672,7 @@ void touch_items(Q2Server& s, int slot) {
     if (it.kind == SqKind::ammo && item.block >= 0 && size_t(item.block) < s.map->entities.size())
       count = std::atoi(s.map->entities[size_t(item.block)].get_any_case("count").c_str());
     const int grenades = p.body.ammo[static_cast<int>(it.ammo)];  // its kind's before
-    if (s.opt.pack == Q2Pack::ground_zero && gz_sphere_refused(s, slot, item.item)) continue;
+    if (s.opt.pack == gc::Q2Pack::ground_zero && gz_sphere_refused(s, slot, item.item)) continue;
     if (!sq_pick_up(item.item, p.body, deathmatch(s), skill(s), s.level_time, count)) continue;
     p.health = static_cast<float>(p.body.health);
     if (it.kind == SqKind::weapon && fight_anyflag(s, 8192)) {  // infinite ammo: a full stock
@@ -1132,7 +1134,7 @@ void fill_rows(Q2Server& s) {
       e.modelindex = 0;
     }
     if (!p.alive && p.hunter_cam != -1) e.modelindex = 0;          // his view rides a hunter sphere
-    if (s.opt.pack == Q2Pack::ground_zero) e.render_fx |= 0x8000;  // seen through IR goggles
+    if (s.opt.pack == gc::Q2Pack::ground_zero) e.render_fx |= 0x8000;  // seen through IR goggles
     if (p.disguised) e.render_fx |= 1 << 18;  // Ground Zero's disguise: its folder's skin
     if (p.alive && s.intermission_at <= 0) {  // the powers held, blinking as they run out
       for (const SqPower& pw : sq_powers())
@@ -1389,7 +1391,7 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
     if (q2_same_name(s.map_name, "fact2") && e.classname == "target_spawner" &&
         e.origin.x == -1504 && e.origin.y == 512 && e.origin.z == 72)
       e.origin.z = 64;
-    if (s.opt.pack == Q2Pack::ground_zero) e.classname = std::string(gz_classname(e.classname));
+    if (s.opt.pack == gc::Q2Pack::ground_zero) e.classname = std::string(gz_classname(e.classname));
     e.item = sq_item(e.classname, s.opt.pack);
     if (e.item >= 0) e.team = b.get_any_case("team");
     inhibited.push_back(left_out(s, e.spawnflags) ? 1 : 0);
@@ -1397,7 +1399,7 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
     // An item keeps its own flags only as a power cube: TRIGGER_SPAWN (1) hides it until used,
     // NO_TOUCH (2) leaves it lying there, never taken. Any other item's are cleared, and said.
     // Ground Zero's items keep TRIGGER_SPAWN alone (gz_trigger_spawned).
-    const bool gz_spawned = s.opt.pack == Q2Pack::ground_zero && (e.spawnflags & 0xff) == 1;
+    const bool gz_spawned = s.opt.pack == gc::Q2Pack::ground_zero && (e.spawnflags & 0xff) == 1;
     if (e.item >= 0 && (e.spawnflags & 0xff) != 0 && e.classname != "key_power_cube" &&
         !gz_spawned) {
       if (!e.gone)
@@ -1421,7 +1423,7 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
   }
   s.item_models.assign(size_t(kSqItemCount), 0);  // every item's, for those a player drops
   for (int i = 0; i < kSqItemCount; i++) {
-    if (!q2_pack_has(s.opt.pack, kSqItems[i].pack)) continue;  // a pack's under it alone
+    if (!gc::q2_pack_has(s.opt.pack, kSqItems[i].pack)) continue;  // a pack's under it alone
     const std::string model = kSqItems[i].model;
     const auto found = std::find(s.models.begin(), s.models.end(), model);
     s.item_models[size_t(i)] = static_cast<int>(found - s.models.begin());
@@ -1640,7 +1642,7 @@ CommandResult sq_client_command(void* r, int slot, const std::string& line) {
     Q2Player& p = s.players[slot];
     if (p.alive && s.level_time >= p.respawn_time + kKillAfter) {
       p.god = false;
-      if (s.opt.pack == Q2Pack::ground_zero) gz_sphere_remove(s, slot);  // his sphere goes too
+      if (s.opt.pack == gc::Q2Pack::ground_zero) gz_sphere_remove(s, slot);  // his sphere goes too
       fight_kill(s, slot, slot, -1);
     }
     fill_rows(s);
@@ -1828,7 +1830,7 @@ std::unique_ptr<Q2Server> make_q2_server(const Q2ServerOptions& opt) {
   s->opt = opt;
   s->rng = ge::core::make_rng(opt.seed);
   register_cvars(*s);
-  if (opt.pack == Q2Pack::ground_zero) gz_cvars(*s);
+  if (opt.pack == gc::Q2Pack::ground_zero) gz_cvars(*s);
   add_aim_help(*s);
   s->console.push_back("==== InitGame ====");
   return s;

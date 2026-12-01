@@ -1,9 +1,9 @@
 // QUAKE II'S MONSTERS IN THE CLASSIC CAMPAIGN (classic remix's `cr_monsters q2`): which of the
 // Quake II's kinds the campaign runs (profiles/remix_monsters.hpp's `kQ1RunsQ2`, in its
-// order), each with the roster's numbers (q2/server/q2_monster_kinds.hpp) and the two sounds its
+// order), each with the roster's numbers (genres/classic/q2_monster_kinds.hpp) and the two sounds its
 // shots and blows make, and the strings they add after the rules' own: per kind its model, sight,
 // first pain cry, death, shot, blow and up to two more pain cries (its pain table's,
-// q2/server/q2_monster_pain_rules.hpp), then the missiles' models. Internal to
+// genres/classic/q2_monster_pain_rules.hpp), then the missiles' models. Internal to
 // games/shooters_edge/rules.
 //
 // ge:summary Quake II's monsters the classic campaign runs: their roster rows and their strings
@@ -18,10 +18,12 @@
 #include <string_view>
 
 #include "shooters_edge/profiles/remix_monsters.hpp"
-#include "shooters_edge/q2/server/q2_monster_kinds.hpp"
-#include "shooters_edge/q2/server/q2_monster_pain_rules.hpp"
+#include "classic/q2_monster_kinds.hpp"
+#include "classic/q2_monster_pain_rules.hpp"
 
 namespace shooters_edge::server::rules::campaign {
+
+namespace gc = ge::classic;
 
 struct SqRun {
   const char* classname;
@@ -72,15 +74,15 @@ inline constexpr int kSqStringCount =
 
 // The roster's row of a class name; -1 none.
 constexpr int sq_roster_of(std::string_view classname) {
-  for (size_t i = 0; i < std::size(roster::kKinds); i++)
-    if (classname == roster::kKinds[i].classname) return static_cast<int>(i);
+  for (size_t i = 0; i < std::size(gc::roster::kKinds); i++)
+    if (classname == gc::roster::kKinds[i].classname) return static_cast<int>(i);
   return -1;
 }
 
 // Kind `run`'s word `w`.
 constexpr const char* sq_word(int run, int w) {
   const SqRun& r = kSqRuns[run];
-  const roster::Kind& k = roster::kKinds[sq_roster_of(r.classname)];
+  const gc::roster::Kind& k = gc::roster::kKinds[sq_roster_of(r.classname)];
   switch (w) {
     case kSqModel:
       return k.model;
@@ -90,8 +92,8 @@ constexpr const char* sq_word(int run, int w) {
     case kSqCry1:
     case kSqCry2: {
       const int i = w == kSqPain ? 0 : w == kSqCry1 ? 1 : 2;
-      const char* c = q2_pain::cry(r.classname, i);
-      if (c == nullptr) c = q2_pain::cry(r.classname, 0);
+      const char* c = gc::q2_pain::cry(r.classname, i);
+      if (c == nullptr) c = gc::q2_pain::cry(r.classname, 0);
       return c != nullptr ? c : k.pain;
     }
     case kSqDeath:
@@ -108,8 +110,8 @@ constexpr bool sq_runs_agree() {
   for (int i = 0; i < kSqRunCount; i++) {
     if (profiles::kQ1RunsQ2[i] != kSqRuns[i].classname) return false;
     if (sq_roster_of(kSqRuns[i].classname) < 0) return false;
-    if (q2_pain::rule_of(kSqRuns[i].classname) == nullptr) return false;  // its pains as data
-    if (q2_pain::cry(kSqRuns[i].classname, 3) != nullptr) return false;   // at most 3 cries
+    if (gc::q2_pain::rule_of(kSqRuns[i].classname) == nullptr) return false;  // its pains as data
+    if (gc::q2_pain::cry(kSqRuns[i].classname, 3) != nullptr) return false;   // at most 3 cries
     for (int w = 0; w < kSqWords; w++)
       if (sq_word(i, w) == nullptr) return false;
   }

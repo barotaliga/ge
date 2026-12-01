@@ -21,6 +21,8 @@
 
 namespace shooters_edge::server::monster_ai {
 
+namespace gc = ge::classic;
+
 // The enemy's eye, `lead` s along his motion.
 sh::Vec3f mark(const Q2Server& s, const Q2Monster& m, float lead) {
   if (m.blind) return m.blind_at;  // Ground Zero's blind fire: where he was last seen
@@ -56,11 +58,11 @@ sh::Vec3f aim(Q2Server& s, Q2Monster& m, const Attack& a, sh::Vec3f from) {
 
 int cause_of(const Q2Monster& m) {
   switch (attack_of(m).words) {
-    case roster::Words::light:
+    case gc::roster::Words::light:
       return kSqByLaser;  // "saw the light."
-    case roster::Words::hurt:
+    case gc::roster::Words::hurt:
       return kSqByGotta;  // "that's gotta hurt."
-    case roster::Words::usual:
+    case gc::roster::Words::usual:
       break;
   }
   return kSqByMonster + m.kind;
@@ -193,7 +195,7 @@ void shoot(Q2Server& s, Q2Monster& m, const Attack& a, int n) {
     default:
       break;
   }
-  if (a.shot == roster::Shot::plasma || a.shot == roster::Shot::spit) flash = nullptr;  // unlit
+  if (a.shot == gc::roster::Shot::plasma || a.shot == gc::roster::Shot::spit) flash = nullptr;  // unlit
   if (flash != nullptr) {
     const sh::Vec3f to = foe_at(s, m.enemy);
     sh::Vec3f d = to - from;
@@ -258,7 +260,7 @@ void shoot(Q2Server& s, Q2Monster& m, const Attack& a, int n) {
     }
     case Fire::rail:
       // Ground Zero's: never from a muzzle inside a wall (no shot through it).
-      if (s.opt.pack == Q2Pack::ground_zero &&
+      if (s.opt.pack == gc::Q2Pack::ground_zero &&
           (map_contents(s, from) & (sh::kSqSolid | sh::kSqWindow)) != 0)
         return;
       if (!m.aimed) m.aim_at = mark(s, m, 0);
@@ -302,19 +304,19 @@ void shoot(Q2Server& s, Q2Monster& m, const Attack& a, int n) {
 
 SqShot shot_of(const Attack& a, SqShot usual) {
   switch (a.shot) {
-    case roster::Shot::ripper:
+    case gc::roster::Shot::ripper:
       return SqShot::ripper;
-    case roster::Shot::blue_bolt:
+    case gc::roster::Shot::blue_bolt:
       return SqShot::blue_bolt;
-    case roster::Shot::plasma:
+    case gc::roster::Shot::plasma:
       return SqShot::plasma;
-    case roster::Shot::heat_rocket:
+    case gc::roster::Shot::heat_rocket:
       return SqShot::heat_rocket;
-    case roster::Shot::spit:
+    case gc::roster::Shot::spit:
       return SqShot::spit;
-    case roster::Shot::green_bolt:
+    case gc::roster::Shot::green_bolt:
       return SqShot::green_bolt;
-    case roster::Shot::usual:
+    case gc::roster::Shot::usual:
       break;
   }
   return usual;

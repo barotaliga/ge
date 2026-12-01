@@ -20,6 +20,8 @@
 
 namespace shooters_edge::server {
 
+namespace gc = ge::classic;
+
 namespace {
 
 constexpr int kRows = 12;     // the blocks shown
@@ -33,7 +35,7 @@ bool coop(const Q2Server& s) { return !deathmatch(s) && s.cvars.find("coop")->on
 // or the power-ups with a use.
 enum class Steps : uint8_t { usable, weapons, powerups };
 
-bool in_steps(int n, Steps k, Q2Pack pack) {
+bool in_steps(int n, Steps k, gc::Q2Pack pack) {
   switch (k) {
     case Steps::usable:
       return sq_selects(n, pack);
@@ -47,7 +49,7 @@ bool in_steps(int n, Steps k, Q2Pack pack) {
 
 // The selection stepped `way` (1 or -1) from where it is to the next held item of kind `k`,
 // wrapping through the numbers; -1 when none is held.
-void step_selection(Q2Player& p, int way, Steps k, Q2Pack pack) {
+void step_selection(Q2Player& p, int way, Steps k, gc::Q2Pack pack) {
   const int from = std::max(p.body.selected, 0);
   const int numbers = sq_numbers(pack);
   for (int i = 1; i <= numbers; i++) {
@@ -61,14 +63,14 @@ void step_selection(Q2Player& p, int way, Steps k, Q2Pack pack) {
 }
 
 // The check before using or dropping: the selection kept while he holds one, else stepped on.
-void check_selection(Q2Player& p, Q2Pack pack) {
+void check_selection(Q2Player& p, gc::Q2Pack pack) {
   if (p.body.selected > 0 && sq_count(p.body, p.body.selected, pack) > 0) return;
   if (p.body.selected < 0) return;
   step_selection(p, 1, Steps::usable, pack);
 }
 
 // The counts the inventory message carries, by item number.
-std::vector<int16_t> counts_of(const SqBody& b, Q2Pack pack) {
+std::vector<int16_t> counts_of(const SqBody& b, gc::Q2Pack pack) {
   std::vector<int16_t> out(kSqInventorySlots, 0);
   const int numbers = std::min(sq_numbers(pack), kSqInventorySlots);
   for (int n = 1; n < numbers; n++)

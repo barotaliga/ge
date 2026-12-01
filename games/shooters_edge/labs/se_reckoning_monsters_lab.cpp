@@ -37,10 +37,12 @@
 #include "lab/raster.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_monster_kinds.hpp"
+#include "classic/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "vfs/pak.hpp"
+
+namespace gc = ge::classic;
 
 namespace {
 
@@ -48,7 +50,7 @@ namespace br = ge::brush;
 namespace gl = ge::lab;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
-namespace ro = shooters_edge::server::roster;
+namespace ro = gc::roster;
 
 using Pairs = std::vector<std::pair<std::string, std::string>>;
 constexpr float kSturdy = 100000;  // the player's health: never killed, so every blow counts
@@ -85,7 +87,7 @@ std::unique_ptr<Run> start(const std::shared_ptr<const br::Map>& map, const std:
                            std::string& error) {
   auto run = std::make_unique<Run>();
   sv::Q2ServerOptions o;
-  o.pack = sv::Q2Pack::reckoning;
+  o.pack = gc::Q2Pack::reckoning;
   run->r = sv::q2_runner(sv::make_q2_server(o));
   run->r.console("deathmatch 0");
   run->r.console("skill 1");
@@ -170,7 +172,7 @@ void attacks(gl::Lab& lab, double seconds) {
     sv::Q2Server& s = run->s();
     if (s.monsters.empty()) {
       lab.fail(std::string(f.classname) + " did not spawn under the pack",
-               "Read kind_named in q2/server/q2_monster_kinds.hpp. Skill: shooter.");
+               "Read kind_named in genres/classic/q2_monster_kinds.hpp. Skill: shooter.");
       return;
     }
     const sv::Q2Monster& m = s.monsters[0];
@@ -383,7 +385,7 @@ gl::Picture overhead(const br::Map& map, const sv::Q2Server& s) {
   }
   for (const sv::Q2Monster& m : s.monsters) {
     const ro::Kind& k = ro::kKinds[m.kind];
-    if (k.pack != sv::Q2Pack::reckoning) continue;
+    if (k.pack != gc::Q2Pack::reckoning) continue;
     const sv::Q2Entity& e = s.entities[size_t(m.entity)];
     const auto [x, y] = px(e.origin.x, e.origin.y);
     const gl::Rgba c = m.dead        ? gl::Rgba{120, 120, 120}
@@ -422,23 +424,23 @@ void pack_maps(gl::Lab& lab, const std::string& path, double seconds) {
     if (!br::read_bsp(ge::vfs::pak_file(bytes, f), map.get(), &error)) continue;
     int placed = 0;
     for (const br::Entity& e : map->entities) {
-      const int k = ro::kind_named(e.get_any_case("classname"), sv::Q2Pack::reckoning);
+      const int k = ro::kind_named(e.get_any_case("classname"), gc::Q2Pack::reckoning);
       // Those left out at skill 1 (spawn flag 512, not on medium) are not counted.
       const int flags = std::atoi(e.get_any_case("spawnflags").c_str());
-      if (k >= 0 && ro::kKinds[k].pack == sv::Q2Pack::reckoning && (flags & 512) == 0) placed++;
+      if (k >= 0 && ro::kKinds[k].pack == gc::Q2Pack::reckoning && (flags & 512) == 0) placed++;
     }
     std::unique_ptr<Run> run = start(map, name, error);
     if (run == nullptr) continue;
     int spawned = 0;
     for (const sv::Q2Monster& m : run->s().monsters)
-      if (ro::kKinds[m.kind].pack == sv::Q2Pack::reckoning) spawned++;
+      if (ro::kKinds[m.kind].pack == gc::Q2Pack::reckoning) spawned++;
     for (int i = 0; i < static_cast<int>(seconds * kSecond); i++) {
       run->s().players[0].health = kSturdy;
       tick(*run);
     }
     int standing = 0;
     for (const sv::Q2Monster& m : run->s().monsters)
-      if (ro::kKinds[m.kind].pack == sv::Q2Pack::reckoning && !m.dead) standing++;
+      if (ro::kKinds[m.kind].pack == gc::Q2Pack::reckoning && !m.dead) standing++;
     table.rows.push_back(
         {name, std::to_string(placed), std::to_string(spawned), std::to_string(standing)});
     if (!drawn && placed > 0) {

@@ -24,6 +24,8 @@
 
 namespace shooters_edge::server {
 
+namespace gc = ge::classic;
+
 namespace {
 
 bool deathmatch(const Q2Server& s) { return s.cvars.find("deathmatch")->on(); }
@@ -65,11 +67,11 @@ constexpr int kReckoningCycleSize = static_cast<int>(std::size(kReckoningCycle))
 
 int cycle_size(const Q2Server& s) {
   if (s.quake_arms) return kSqWeaponCount - kSqQuakeFirst;  // Quake's eight, in Quake's order
-  return s.opt.pack == Q2Pack::reckoning ? kReckoningCycleSize : int(SqWeapon::hand_grenade) + 1;
+  return s.opt.pack == gc::Q2Pack::reckoning ? kReckoningCycleSize : int(SqWeapon::hand_grenade) + 1;
 }
 int cycle_at(const Q2Server& s, int k) {
   if (s.quake_arms) return kSqQuakeFirst + k;
-  return s.opt.pack == Q2Pack::reckoning ? int(kReckoningCycle[k]) : k;
+  return s.opt.pack == gc::Q2Pack::reckoning ? int(kReckoningCycle[k]) : k;
 }
 int cycle_place(const Q2Server& s, int w) {
   for (int k = 0; k < cycle_size(s); k++)
@@ -91,7 +93,7 @@ std::string short_of(const SqBody& b, int w) {
 // The Reckoning's toggles: the weapon `use` of `w` (the HyperBlaster or the Railgun) chooses in its
 // place, or -1 to choose `w` as the base game does; `refused` the line when nothing is chosen.
 int reckoning_toggle(const Q2Server& s, int slot, int w, std::string& refused) {
-  if (s.opt.pack != Q2Pack::reckoning) return -1;
+  if (s.opt.pack != gc::Q2Pack::reckoning) return -1;
   const Q2Player& p = s.players[slot];
   const SqBody& b = p.body;
   const auto ammo = [&b](SqAmmo a) { return b.ammo[static_cast<int>(a)]; };

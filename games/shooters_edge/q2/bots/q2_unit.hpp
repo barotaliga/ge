@@ -35,10 +35,12 @@
 #include "shooterbots/way_through.hpp"
 #include "shooters_edge/bots/arrival_gear.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
-#include "shooters_edge/q2/server/q2_pack.hpp"
+#include "classic/q2_pack.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::bots {
+
+namespace gc = ge::classic;
 
 namespace sb = ge::shooterbots;
 
@@ -50,7 +52,7 @@ struct UnitOptions {
   UnitMapLoader load = nullptr;
   void* load_ctx = nullptr;
   std::string first = "base1";
-  server::Q2Pack pack = server::Q2Pack::base;  // the rules played: the base game's or a pack's
+  gc::Q2Pack pack = gc::Q2Pack::base;  // the rules played: the base game's or a pack's
   int maps = 12;                               // at most this many maps entered
   double map_seconds = 600;                    // a map's time before it is called unfinished, s
   sb::AimSkill skill = sb::AimSkill::expert;

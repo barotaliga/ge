@@ -23,12 +23,14 @@
 #include "shooters_edge/q2/server/q2_poses.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace br = ge::brush;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
-namespace fr = sv::sq_frames;
+namespace fr = gc::sq_frames;
 
 using Pairs = std::vector<std::pair<std::string, std::string>>;
 
@@ -92,7 +94,7 @@ void run(Hall& h, int frames, uint8_t buttons = 0, int16_t forward = 0, int16_t 
   }
 }
 
-bool in(int frame, sv::SqSpan s) { return frame >= s.first && frame <= s.last; }
+bool in(int frame, gc::SqSpan s) { return frame >= s.first && frame <= s.last; }
 
 std::string at(int frame) { return "frame " + std::to_string(frame); }
 
@@ -159,7 +161,7 @@ TEST(a_dead_player_holds_his_death_and_his_corpse_keeps_it) {
 TEST(a_guard_stands_attacks_whom_it_hears_and_holds_its_death) {
   auto h =
       open_hall({{{"classname", "monster_soldier_light"}, {"origin", "0 0 24"}, {"angle", "0"}}});
-  const sv::SqMonsterPoses* t = sv::sq_monster_poses("monster_soldier_light");
+  const gc::SqMonsterPoses* t = gc::sq_monster_poses("monster_soldier_light");
   CHECK(t != nullptr);
   run(*h, 1);
   sv::Q2Monster& m = h->s().monsters[0];
@@ -178,7 +180,7 @@ TEST(a_guard_stands_attacks_whom_it_hears_and_holds_its_death) {
   CHECK(m.dead);
   run(*h, 60);
   bool held = false;
-  for (const sv::SqSpan d : t->death)
+  for (const gc::SqSpan d : t->death)
     if (!d.none() && m.pose.frame == d.last) held = true;
   CHECK_MSG(held, at(m.pose.frame));
 }

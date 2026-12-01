@@ -48,6 +48,8 @@
 #include "shooters_edge/q2/bots/q2_unit.hpp"
 #include "vfs/pak.hpp"
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace gl = ge::lab;
@@ -308,7 +310,7 @@ void run(gl::Lab& lab) {
   cl::SearchPath files;
   const bool own = lab.arg("game").empty();
   std::string first = "unit1";
-  sv::Q2Pack pack = sv::Q2Pack::base;
+  gc::Q2Pack pack = gc::Q2Pack::base;
   if (own) {
     std::vector<uint8_t> pak;
     if (!unit(pak, error) || !cl::add_archive(files, "pak0.pak", std::move(pak), error)) {
@@ -323,8 +325,8 @@ void run(gl::Lab& lab) {
                           "/pak0.pak>. Skill: shooter.");
       return;
     }
-    pack = sv::q2_pack_of_folder(mod);
-    first = pack == sv::Q2Pack::base ? "base1" : std::string(sv::q2_pack_start_map(pack));
+    pack = gc::q2_pack_of_folder(mod);
+    first = pack == gc::Q2Pack::base ? "base1" : std::string(gc::q2_pack_start_map(pack));
   }
   if (!lab.arg("first").empty()) first = lab.arg("first");
   // The game's palette, which the plate shades a map's own textures by (none: the sketch).
@@ -368,7 +370,7 @@ void run(gl::Lab& lab) {
   // before it; else the one run from `first`.
   const bool each = lab.arg("each") == "1" && !own;
   const std::string start =
-      pack == sv::Q2Pack::base ? "base1" : std::string(sv::q2_pack_start_map(pack));
+      pack == gc::Q2Pack::base ? "base1" : std::string(gc::q2_pack_start_map(pack));
   std::vector<std::string> order;
   if (!own && (each || gear == "arrival")) order = bt::q2_campaign_order(&load, &scratch, start);
   struct Run {

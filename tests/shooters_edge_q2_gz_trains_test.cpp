@@ -18,6 +18,8 @@
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace br = ge::brush;
@@ -100,7 +102,7 @@ std::unique_ptr<Hall> open_hall(bool pack, const Pairs& corner) {
   CHECK_MSG(br::read_bsp(bytes, map.get(), &error), error);
   auto h = std::make_unique<Hall>();
   sv::Q2ServerOptions o;
-  if (pack) o.pack = sv::Q2Pack::ground_zero;
+  if (pack) o.pack = gc::Q2Pack::ground_zero;
   h->r = sv::q2_runner(sv::make_q2_server(o));
   h->r.console("deathmatch 0");
   sv::MapSpec spec;

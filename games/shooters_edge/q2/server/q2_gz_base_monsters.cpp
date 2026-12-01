@@ -21,9 +21,11 @@
 
 namespace shooters_edge::server::monster_ai {
 
+namespace gc = ge::classic;
+
 namespace {
 
-bool gz(const Q2Server& s) { return s.opt.pack == Q2Pack::ground_zero; }
+bool gz(const Q2Server& s) { return s.opt.pack == gc::Q2Pack::ground_zero; }
 
 bool soldier(const Q2Monster& m) {
   return std::string_view(looks_like(kind(m))).starts_with("monster_soldier");

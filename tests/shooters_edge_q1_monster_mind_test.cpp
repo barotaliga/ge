@@ -9,8 +9,10 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q2/server/q2_monster_kinds.hpp"
+#include "classic/q2_monster_kinds.hpp"
 #include "shooters_edge/server/q1_monster_mind.hpp"
+
+namespace gc = ge::classic;
 
 namespace {
 
@@ -124,7 +126,7 @@ TEST(the_kinds_with_tests_of_their_own_and_who_turns_on_whom) {
   CHECK(!q1_mind::turns_on(false, false));
   CHECK(q1_mind::turns_on(false, true));  // the rifleman turns on its own kind
   bool quake = false, q2 = false;
-  for (const roster::Kind& k : roster::kKinds) {
+  for (const gc::roster::Kind& k : gc::roster::kKinds) {
     if (std::string_view(k.classname) == "monster_army") quake = q1_mind::runs(k.model);
     if (std::string_view(k.classname) == "monster_soldier") q2 = q1_mind::runs(k.model);
   }

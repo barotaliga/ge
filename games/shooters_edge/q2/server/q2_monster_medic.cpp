@@ -20,6 +20,8 @@
 
 namespace shooters_edge::server::monster_ai {
 
+namespace gc = ge::classic;
+
 // Whether `medic` sees corpse `c` (eye to its middle).
 bool sees_body(const Q2Server& s, const Q2Monster& medic, const Q2Monster& c) {
   const Q2Entity& e = s.entities[size_t(medic.entity)];
@@ -128,7 +130,7 @@ bool tend(Q2Server& s, Q2Monster& m) {
     }
     return true;
   }
-  const float reach = s.opt.pack == Q2Pack::ground_zero ? 410.0f : 256.0f;  // the pack's farther
+  const float reach = s.opt.pack == gc::Q2Pack::ground_zero ? 410.0f : 256.0f;  // the pack's farther
   const bool near = sh::length(b.origin - e.origin) <= reach && sees_body(s, m, c);
   if (m.revive_at > 0) {  // the cable is out
     if (near) fight_monster_line(s, "te_medic_cable_attack", m.entity, eye(e, kind(m)), b.origin);

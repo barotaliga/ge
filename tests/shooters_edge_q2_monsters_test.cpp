@@ -25,10 +25,12 @@
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_monster_kinds.hpp"
-#include "shooters_edge/q2/server/q2_monster_pain_rules.hpp"
+#include "classic/q2_monster_kinds.hpp"
+#include "classic/q2_monster_pain_rules.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
+
+namespace gc = ge::classic;
 
 namespace {
 
@@ -110,7 +112,7 @@ constexpr int kSecond = 77;  // host ticks of 13 ms in a second
 
 // The pain table read by any rules: a kind's cries each once, and the rule on the caller's draws.
 TEST(the_pain_table_lists_each_cry_once_and_picks_on_the_callers_draws) {
-  using shooters_edge::server::q2_pain::cry;
+  using gc::q2_pain::cry;
   CHECK(std::string_view(cry("monster_floater", 0)) == "floater/fltpain1.wav");
   CHECK(std::string_view(cry("monster_floater", 1)) == "floater/fltpain2.wav");
   CHECK(cry("monster_floater", 2) == nullptr);  // the second twice, listed once
@@ -119,10 +121,10 @@ TEST(the_pain_table_lists_each_cry_once_and_picks_on_the_callers_draws) {
   size_t used = 0;
   const auto roll = [&] { return draws[used++]; };
   // The tank: a blow of 20 shrugged off (0.5 is under 0.8), its wait spent, no draw after.
-  auto c = shooters_edge::server::q2_pain::pain("monster_tank", 20, 1, 0, 0, 0, false, false, roll);
+  auto c = gc::q2_pain::pain("monster_tank", 20, 1, 0, 0, 0, false, false, roll);
   CHECK(c.spent && c.run.none() && c.sound == nullptr && used == 1);
   // A blow of 40: past the shrug, the band up to 60, its one run and cry with no draw.
-  c = shooters_edge::server::q2_pain::pain("monster_tank", 40, 1, 0, 0, 0, false, false, roll);
+  c = gc::q2_pain::pain("monster_tank", 40, 1, 0, 0, 0, false, false, roll);
   CHECK(c.run.first == 201 && std::string_view(c.sound) == "tank/tnkpain2.wav" && used == 1);
 }
 
@@ -749,7 +751,7 @@ TEST(the_first_grenades_held_are_taken_in_hand_in_single_player) {
 }
 
 TEST(a_berserker_has_two_blows_and_a_tank_three_volleys_by_range) {
-  namespace ro = sv::roster;
+  namespace ro = gc::roster;
   for (const ro::Kind& k : ro::kKinds) {
     const std::string_view name = k.classname;
     if (name == "monster_berserk") {
@@ -873,7 +875,7 @@ TEST(a_soldier_far_off_fires_on_the_run_at_first_sight_above_the_easiest_skill) 
     for (int t = 0; t < 2 * kSecond; t++) {
       run(*h, 1);
       for (int i = 0; i < 6; i++) {
-        const sv::SqMonsterPose& p = h->m(i).pose;
+        const gc::SqMonsterPose& p = h->m(i).pose;
         if (h->m(i).run_shoot >= 0 || (p.frame >= 109 && p.frame <= 122)) ran |= 1 << i;
       }
     }
@@ -992,7 +994,7 @@ TEST(a_gunner_flinches_by_the_blows_size_and_at_skill_3_only_cries) {
     cried = cried || ev.text.rfind("gunner/gunpain", 0) == 0;
   run(*hard, 8);
   CHECK(cried);
-  CHECK(hard->m().pose.act != sv::SqMonsterPose::Act::pain);
+  CHECK(hard->m().pose.act != gc::SqMonsterPose::Act::pain);
 }
 
 TEST(a_tank_shrugs_off_a_small_blow_and_a_soldier_knocked_up_plays_its_air_pain) {

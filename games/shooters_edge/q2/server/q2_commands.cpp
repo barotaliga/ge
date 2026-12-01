@@ -31,6 +31,8 @@
 
 namespace shooters_edge::server {
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace con = ge::console;
@@ -330,7 +332,7 @@ const char* const kGestureWords[5] = {"flipoff", "salute", "taunt", "wave", "poi
 
 void wave(Q2Server& s, int slot, const std::string& arg) {
   Q2Player& p = s.players[slot];
-  if (!p.alive || !sq_can_gesture(p.pose, p.on_ground)) return;
+  if (!p.alive || !gc::sq_can_gesture(p.pose, p.on_ground)) return;
   int n = std::atoi(arg.c_str());
   if (n < 0 || n > 4) n = 4;
   p.pose.gesture = n;
@@ -712,7 +714,7 @@ bool commands_run(Q2Server& s, int slot, const std::string& line) {
     if (cheats_allowed(s, slot)) toggle(s, slot, p.notarget, "notarget");
   } else if (cmd == "noclip") {
     if (cheats_allowed(s, slot)) toggle(s, slot, p.noclip, "noclip");
-  } else if (cmd == "disguise" && s.opt.pack == Q2Pack::ground_zero) {
+  } else if (cmd == "disguise" && s.opt.pack == gc::Q2Pack::ground_zero) {
     if (cheats_allowed(s, slot)) p.disguised = true;  // Ground Zero's, as its trigger gives it
   } else if (cmd == "teleport") {
     if (cheats_allowed(s, slot)) teleport(s, slot, w);

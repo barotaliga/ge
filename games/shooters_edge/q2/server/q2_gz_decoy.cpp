@@ -34,6 +34,8 @@
 
 namespace shooters_edge::server {
 
+namespace gc = ge::classic;
+
 namespace {
 
 constexpr std::string_view kDecoy = "doppleganger";  // a row the rules made, never a map's
@@ -47,7 +49,7 @@ constexpr int kIrVisible = 0x8000;
 // last turn, `adest.y` the yaw it turns to, `activator` the last who hurt it and lived to see it
 // stand (-1 none), and the look it copied: `modelindex`, `count` the skin, `needs` the weapon
 // model, `frame` the level frame it was set down on.
-bool pack(const Q2Server& s) { return s.opt.pack == Q2Pack::ground_zero; }
+bool pack(const Q2Server& s) { return s.opt.pack == gc::Q2Pack::ground_zero; }
 
 bool is_decoy(const Q2Entity& e) { return e.classname == kDecoy; }
 

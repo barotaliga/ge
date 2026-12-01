@@ -10,18 +10,20 @@
 #include <cstdint>
 #include <string_view>
 
-#include "shooters_edge/q2/server/q2_monster_kinds.hpp"
-#include "shooters_edge/q2/server/q2_monster_poses.hpp"
+#include "classic/q2_monster_kinds.hpp"
+#include "classic/q2_monster_poses.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::server {
 
+namespace gc = ge::classic;
+
 namespace {
 
-using P = SqPriority;
-namespace f = sq_frames;
+using P = gc::SqPriority;
+namespace f = gc::sq_frames;
 
-int count(const SqSpan* spans, int n) {
+int count(const gc::SqSpan* spans, int n) {
   int c = 0;
   while (c < n && !spans[c].none()) c++;
   return c;
@@ -40,35 +42,35 @@ int pick(int entity, int64_t frame, int n) {
 
 // Players.
 
-SqSpan basic_of(const SqPose& p) {
+gc::SqSpan basic_of(const gc::SqPose& p) {
   if (p.ducked) return p.running ? f::kCrouchWalk : f::kCrouchStand;
   return p.running ? f::kRun : f::kStand;
 }
 
-void start(SqPose& p, P priority, SqSpan span) {
+void start(gc::SqPose& p, P priority, gc::SqSpan span) {
   p.priority = priority;
   p.frame = span.first - 1;  // the step shows the first
   p.end = span.last;
 }
 
 // The basic loop from its first frame (the step shows it).
-void start_basic(SqPose& p) {
+void start_basic(gc::SqPose& p) {
   p.priority = P::basic;
-  const SqSpan b = basic_of(p);
+  const gc::SqSpan b = basic_of(p);
   p.frame = b.first - 1;
   p.end = b.last;
 }
 
 // misc_insane's runs, by its model's frames.
 namespace insane {
-constexpr SqSpan kStandA{59, 64}, kStandB{64, 93}, kGoDown{0, 39}, kGetUp{40, 58},
+constexpr gc::SqSpan kStandA{59, 64}, kStandB{64, 93}, kGoDown{0, 39}, kGetUp{40, 58},
     kDropDown{95, 99}, kDown{99, 159}, kWalk{160, 172}, kWalkMad{173, 198}, kPainStand{199, 209},
     kDeathStand{210, 226}, kCrawl{227, 235}, kPainLow{236, 244}, kDeathLow{245, 251},
     kCross{252, 266}, kStruggle{267, 281};
-bool is(SqSpan a, SqSpan b) { return a.first == b.first && a.last == b.last; }
+bool is(gc::SqSpan a, gc::SqSpan b) { return a.first == b.first && a.last == b.last; }
 // Whether `a` is one of his runs (not the spawn's stand over all his first frames).
-bool his(SqSpan a) {
-  for (SqSpan r : {kStandA, kStandB, kGoDown, kGetUp, kDropDown, kDown, kWalk, kWalkMad, kPainStand,
+bool his(gc::SqSpan a) {
+  for (gc::SqSpan r : {kStandA, kStandB, kGoDown, kGetUp, kDropDown, kDown, kWalk, kWalkMad, kPainStand,
                    kDeathStand, kCrawl, kPainLow, kDeathLow, kCross, kStruggle})
     if (is(a, r)) return true;
   return false;
@@ -81,14 +83,14 @@ bool his(SqSpan a) {
 // time at the loop's end (never if he crawls and holds). Hung, he struggles one loop in five.
 // He walks in one of two ways or crawls; his pain and death are the low ones when he is down.
 void pose_insane(Q2Server& s, Q2Monster& m, bool pain, bool moving) {
-  using Act = SqMonsterPose::Act;
+  using Act = gc::SqMonsterPose::Act;
   namespace in = insane;
-  SqMonsterPose& p = m.pose;
+  gc::SqMonsterPose& p = m.pose;
   const int flags = s.entities[size_t(m.entity)].spawnflags;
   const bool crawl = (flags & 4) != 0, cross = (flags & 8) != 0, hold = (flags & 16) != 0;
   const bool upright = (flags & 32) != 0;
   const int64_t now = s.frame_number;
-  auto begin = [&](Act act, SqSpan span) {
+  auto begin = [&](Act act, gc::SqSpan span) {
     p.act = act;
     p.span = span;
     p.frame = span.first;
@@ -109,7 +111,7 @@ void pose_insane(Q2Server& s, Q2Monster& m, bool pain, bool moving) {
     return;
   }
   if (pain) {
-    const SqSpan run = cross ? in::kStruggle : crawl || low ? in::kPainLow : in::kPainStand;
+    const gc::SqSpan run = cross ? in::kStruggle : crawl || low ? in::kPainLow : in::kPainStand;
     begin(Act::pain, run);
     m.pain_hold = s.level_time + 0.1 * (run.last - run.first + 1);
     return;
@@ -146,7 +148,7 @@ void pose_insane(Q2Server& s, Q2Monster& m, bool pain, bool moving) {
     return;
   }
   // A run over: the next.
-  const SqSpan was = p.span;
+  const gc::SqSpan was = p.span;
   if (walking) {
     walk();
   } else if (in::is(was, in::kCross)) {
@@ -165,20 +167,10 @@ void pose_insane(Q2Server& s, Q2Monster& m, bool pain, bool moving) {
 
 }  // namespace
 
-bool sq_can_gesture(const SqPose& p, bool on_ground) {
-  return on_ground && !p.ducked && p.priority <= P::gesture;
-}
-
-const SqMonsterPoses* sq_monster_poses(std::string_view classname) {
-  for (const SqMonsterPoses& p : kSqMonsterPoses)
-    if (classname == p.classname) return &p;
-  return nullptr;
-}
-
 void pose_spawn(Q2Server& s, int slot) {
   Q2Player& pl = s.players[slot];
-  SqPose& p = pl.pose;
-  p = SqPose{};
+  gc::SqPose& p = pl.pose;
+  p = gc::SqPose{};
   p.health = pl.health;
   p.armour = pl.body.armour_count;
   p.weapon = pl.hand.weapon;
@@ -190,7 +182,7 @@ void pose_spawn(Q2Server& s, int slot) {
 
 void pose_player(Q2Server& s, int slot) {
   Q2Player& pl = s.players[slot];
-  SqPose& p = pl.pose;
+  gc::SqPose& p = pl.pose;
   const bool ducked = (pl.move.flags & ge::classic::kSqDucked) != 0;
   const bool running = pl.move.velocity[0] != 0 || pl.move.velocity[1] != 0;
   const bool hurt = pl.health < p.health || pl.body.armour_count < p.armour;
@@ -218,12 +210,12 @@ void pose_player(Q2Server& s, int slot) {
   if (h.weapon != p.weapon) {
     p.weapon = h.weapon;
     p.priority = P::pain;
-    const SqSpan up = ducked ? f::kCrouchPain : f::kPain[2];
+    const gc::SqSpan up = ducked ? f::kCrouchPain : f::kPain[2];
     p.frame = up.first;
     p.end = up.last;
   } else if (h.state == SqHandState::dropping && p.priority < P::reverse &&
              kSqWeapons[h.weapon].last_deactivate - h.frame < 4) {
-    const SqSpan down = ducked ? f::kCrouchPain : f::kPain[2];
+    const gc::SqSpan down = ducked ? f::kCrouchPain : f::kPain[2];
     p.priority = P::reverse;
     p.frame = down.last + 1;
     p.end = down.first;
@@ -287,14 +279,14 @@ void pose_player(Q2Server& s, int slot) {
 }
 
 void pose_monster(Q2Server& s, Q2Monster& m) {
-  using Act = SqMonsterPose::Act;
-  const SqMonsterPoses* t = sq_monster_poses(roster::looks_like(roster::kKinds[m.kind]));
-  SqMonsterPose& p = m.pose;
+  using Act = gc::SqMonsterPose::Act;
+  const gc::SqMonsterPoses* t = gc::sq_monster_poses(gc::roster::looks_like(gc::roster::kKinds[m.kind]));
+  gc::SqMonsterPose& p = m.pose;
   const Q2Entity& e = s.entities[size_t(m.entity)];
   const int cue = p.cue_attack;
   const bool pain = p.cue_pain;
   const int shown = p.shown;
-  const SqSpan shown_run = p.shown_run, pain_run = p.pain_run;
+  const gc::SqSpan shown_run = p.shown_run, pain_run = p.pain_run;
   const bool fidget = p.cue_fidget;
   p.cue_fidget = false;
   p.cue_attack = -1;
@@ -306,11 +298,11 @@ void pose_monster(Q2Server& s, Q2Monster& m) {
   p.last = e.origin;
   if (t == nullptr) return;
   const int64_t now = s.frame_number;
-  if (roster::kKinds[m.kind].classname == std::string_view("misc_insane")) {
+  if (gc::roster::kKinds[m.kind].classname == std::string_view("misc_insane")) {
     pose_insane(s, m, pain, sh::dot(moved, moved) > 0.25f);
     return;
   }
-  auto begin = [&](Act act, SqSpan span) {
+  auto begin = [&](Act act, gc::SqSpan span) {
     p.act = act;
     p.span = span;
     p.frame = span.first;
@@ -321,13 +313,13 @@ void pose_monster(Q2Server& s, Q2Monster& m) {
       if (n == 0) return;  // none: it keeps its frame (a flier's crash)
       int run = m.death_run >= 0 && m.death_run < n ? m.death_run : pick(m.entity, now, n);
       // A soldier's third death is its head shot's: the others are picked among the five left.
-      const std::string_view name = roster::looks_like(roster::kKinds[m.kind]);
+      const std::string_view name = gc::roster::looks_like(gc::roster::kKinds[m.kind]);
       if (n == 6 && name.substr(0, 15) == "monster_soldier") {
         run = pick(m.entity, now, 5);
         if (run >= 2) run++;
         // The Reckoning's laser guard never takes the first (it has no dying shots): the second,
         // fourth, fifth or sixth.
-        if (roster::kKinds[m.kind].classname == std::string_view("monster_soldier_lasergun")) {
+        if (gc::roster::kKinds[m.kind].classname == std::string_view("monster_soldier_lasergun")) {
           constexpr int kLaserDeaths[4] = {1, 3, 4, 5};
           run = kLaserDeaths[pick(m.entity, now, 4)];
         }
@@ -341,7 +333,7 @@ void pose_monster(Q2Server& s, Q2Monster& m) {
   }
   if (shown >= 0 && !m.dead) {  // a frame its think plays by hand (a soldier's run-and-shoot)
     p.act = Act::attack;
-    p.span = shown_run.none() ? SqSpan{static_cast<int16_t>(shown), static_cast<int16_t>(shown)}
+    p.span = shown_run.none() ? gc::SqSpan{static_cast<int16_t>(shown), static_cast<int16_t>(shown)}
                               : shown_run;
     p.frame = shown;
     return;
@@ -412,7 +404,7 @@ void pose_monster(Q2Server& s, Q2Monster& m) {
     }
   }
   Act want = !moving ? Act::stand : m.enemy != -1 ? Act::run : Act::walk;
-  SqSpan span = want == Act::run ? t->run : want == Act::walk ? t->walk : t->stand;
+  gc::SqSpan span = want == Act::run ? t->run : want == Act::walk ? t->walk : t->stand;
   if (span.none() && want == Act::run) span = t->walk;
   if (span.none() && want == Act::walk) span = t->run;
   if (span.none()) {
@@ -421,7 +413,7 @@ void pose_monster(Q2Server& s, Q2Monster& m) {
   }
   if (span.none()) return;
   if (want == Act::stand && !t->stand2.none()) {  // a second stand, either at each stand begun
-    const auto in = [&](SqSpan r) {
+    const auto in = [&](gc::SqSpan r) {
       return p.act == Act::stand && p.span.first == r.first && p.frame >= r.first &&
              p.frame <= r.last;
     };

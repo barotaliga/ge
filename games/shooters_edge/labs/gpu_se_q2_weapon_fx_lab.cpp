@@ -55,8 +55,10 @@
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_pack.hpp"
+#include "classic/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
+
+namespace gc = ge::classic;
 
 namespace {
 
@@ -380,11 +382,11 @@ void run(gl::Lab& lab) {
       shots.push_back({held_ids[size_t(k)].c_str(),
                        "the weapon at rest in the right hand, in its own skin, at the eye", 30,
                        static_cast<sv::SqWeapon>(k), false, true});
-  } else if (sv::q2_pack_of_folder(mod) == sv::Q2Pack::ground_zero) {
+  } else if (gc::q2_pack_of_folder(mod) == gc::Q2Pack::ground_zero) {
     shots.assign(std::begin(kGroundZeroShots), std::end(kGroundZeroShots));
   } else {
     shots.assign(std::begin(kShots), std::end(kShots));
-    if (sv::q2_pack_of_folder(mod) == sv::Q2Pack::reckoning)
+    if (gc::q2_pack_of_folder(mod) == gc::Q2Pack::reckoning)
       shots.insert(shots.end(), std::begin(kPackShots), std::end(kPackShots));
   }
   for (const Shot& shot : shots) {

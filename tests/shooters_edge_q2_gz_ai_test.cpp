@@ -21,6 +21,8 @@
 #include "shooters_edge/q2/server/q2_monsters.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace br = ge::brush;
@@ -75,7 +77,7 @@ std::unique_ptr<Hall> open_hall(const std::vector<Pairs>& things, bool pack = tr
                                 const char* skill = "3", bool ledge = false, bool split = false) {
   auto h = std::make_unique<Hall>();
   sv::Q2ServerOptions o;
-  if (pack) o.pack = sv::Q2Pack::ground_zero;
+  if (pack) o.pack = gc::Q2Pack::ground_zero;
   h->r = sv::q2_runner(sv::make_q2_server(o));
   h->r.console("deathmatch 0");
   h->r.console(std::string("skill ") + skill);

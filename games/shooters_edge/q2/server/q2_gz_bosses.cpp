@@ -46,6 +46,8 @@
 
 namespace shooters_edge::server::monster_ai {
 
+namespace gc = ge::classic;
+
 namespace {
 
 constexpr std::string_view kCarrier = "monster_carrier";
@@ -771,7 +773,7 @@ bool blaster_ready(const Q2Server& s, const Q2Monster& m) {
 
 // Where in her run she stands: the run's frame (0 to 12), -1 when not running.
 int run_frame(const Q2Monster& m) {
-  if (m.pose.act != SqMonsterPose::Act::run && m.pose.act != SqMonsterPose::Act::walk) return -1;
+  if (m.pose.act != gc::SqMonsterPose::Act::run && m.pose.act != gc::SqMonsterPose::Act::walk) return -1;
   if (m.pose.span.first != 11) return -1;
   return m.pose.frame - 11;
 }
