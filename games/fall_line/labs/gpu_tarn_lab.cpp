@@ -232,9 +232,8 @@ void run(ge::lab::Lab& lab) {
   }
   const ge::gpu::Target target = ge::gpu::create_target(
       *device, "tarn.final", static_cast<uint32_t>(width), static_cast<uint32_t>(height));
-  // Each state is a frame of its own on the one device: the first frame's load makes every
-  // pipeline, so a pipeline made after the load is counted over the first state's shots alone.
-  uint32_t late = 0;
+  // Each state is a frame of its own on the one device, each built inside its own load: a
+  // pipeline made after a load closes (while drawing) is counted over every state.
   for (const State& s : kStates) {
     const std::shared_ptr<const mg::Level>& level =
         levels[static_cast<size_t>(&s - kStates.data())];
@@ -242,6 +241,9 @@ void run(ge::lab::Lab& lab) {
     const double thaw = level->lakes.empty() ? 0 : level->lakes[0].thaw;
     // The moat keeps the water drawn round the sheet.
     const double moat = moat_for(*level);
+    // A new state is a new level's load, as a map change is: its frame's pipelines are made
+    // inside the load that create_frame closes, never counted as made mid-run.
+    device->loading = true;
     auto frame = fall_line::app::create_frame(*device, *level, static_cast<uint32_t>(width),
                                               static_cast<uint32_t>(height),
                                               wgpu::TextureFormat::RGBA8Unorm);
@@ -285,10 +287,10 @@ void run(ge::lab::Lab& lab) {
       }
       lab.shot(shot_of(s, view, ice, thaw), pic, Det::measured);
     }
-    if (&s == &kStates.front()) late = device->pipelines_after_load;
   }
   const uint32_t errors = device->errors.load();
   lab.metric("gpu-errors", errors, "count");
+  const uint32_t late = device->pipelines_after_load;
   lab.metric("pipelines-after-load", late, "count");
   if (errors != 0) {
     lab.fail(std::to_string(errors) + " GPU errors while drawing",
