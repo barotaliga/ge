@@ -6,6 +6,7 @@
 // ge:keywords way_parts touches crosses shut_crossings link_open reach_past reach_back
 // ge:keywords locked_moved is_wall is_lift say_way name_linked_doors way_idle idle hopeful
 // ge:keywords way_forgive given-up forgiven way_car_shut way_car_back elevator-trap
+// ge:keywords way_button_opens hopeful-door e1m8 button-door
 // ge:keywords way_dry_node dry-shot fish way_leave_prey pack zombie e1m3
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_companion_test.cpp tests/shooterbots_way_parts_test.cpp
@@ -149,6 +150,12 @@ int32_t way_dry_node(const NavGraph& g, std::span<const uint8_t> wet, int32_t n,
 // one its own clock.
 void way_leave_prey(WayThrough& w, std::span<const std::pair<int, int32_t>> preys, int left,
                     double t);
+
+// Whether a button step not yet pressed (never done) opens door `door` (an edict). Such a door is
+// not hoped open at first, so the plan looks for the button's way round instead of standing at the
+// door (hip2m1, not finished with them hoped open, finished with them kept shut).
+bool way_button_opens(std::span<const WayStep> steps, int door);
+inline constexpr double kWayPressIdle_s = 20;  // nothing to do this long: hoped open after all
 
 // What his way to `node` looks like from where he stands, for the plan's log: the fighter's and the
 // pilot's state, what a straight trace to the next node meets, the next links.
