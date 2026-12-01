@@ -1554,6 +1554,29 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     for (int c = 0; c < 3; c++) sd[c] = (1 - share) * sd[c] / sd_len + share * toward[c];
     const double sl = std::sqrt(sd[0] * sd[0] + sd[1] * sd[1] + sd[2] * sd[2]) + 1e-9;
     for (int c = 0; c < 3; c++) g.shade_dir[c] = float(sd[c] / sl);
+    if (in_place.soft_light && !p.infra_red && fullbright == 0) {
+      // The software renderers' model light, in their light levels (128 shows a texel as painted):
+      // the floor's grey level as ambient and as shade, a dynamic light added to the ambient
+      // (Quake) or to both (Quake II), the ambient held to 128 and the sum to 192, never below 5.
+      // A texel shows at `level / 128` of its painted value; that is linear light at the power
+      // 2.2, which the shader's straight line from the dark side to the lit one runs between.
+      const double floor_level = (raw_rgb[0] + raw_rgb[1] + raw_rgb[2]) / 3 * 128;
+      const double add = (dyn[0] + dyn[1] + dyn[2]) / 3 * 128;
+      double amb = std::min(floor_level + add, 128.0);
+      double shade = q2 ? floor_level + add : floor_level;
+      if (amb + shade > 192) shade = 192 - amb;
+      amb = std::max(amb, 5.0);
+      shade = std::max(shade, 0.0);
+      const double dark = std::pow(amb / 128, 2.2), lit_side = std::pow((amb + shade) / 128, 2.2);
+      for (int c = 0; c < 3; c++) {
+        const double gain = brightness * in_place.light * p.colormod[c];
+        g.ambient[c] = float(dark * gain);
+        g.shade[c] = float((lit_side - dark) * gain);
+      }
+      g.shade_dir[0] = 1;  // the map's +x, the same for every model and every eye
+      g.shade_dir[1] = g.shade_dir[2] = 0;
+      g.shade_back = 0;
+    }
     g.outdoor = 0;
     g.glow = 1;
     if (in_place.full_lit_once && p.bolt) {  // its painted colour, hot but not washed out
