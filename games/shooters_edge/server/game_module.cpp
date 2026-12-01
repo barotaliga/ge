@@ -31,4 +31,11 @@ const GameModule* folder_library(const std::string& folder, std::filesystem::pat
   return nullptr;
 }
 
+const GameModule* rules_module(const RulesRunner& rules) {
+  if (!rules) return nullptr;
+  for (const GameModule* m : game_modules())
+    if (m->runs != nullptr && m->runs(rules)) return m;
+  return nullptr;
+}
+
 }  // namespace shooters_edge::server

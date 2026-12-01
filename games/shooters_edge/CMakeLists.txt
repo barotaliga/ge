@@ -103,6 +103,8 @@ endif()
 # `se-pilot` lab (skills: shooter, bots).
 file(GLOB SHOOTERS_EDGE_BOTS_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/bots/*.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/q2/bots/*.cpp)
+se_module_table(bots bot_module BotModule se_bot_modules_cpp)
+list(APPEND SHOOTERS_EDGE_BOTS_SOURCES ${se_bot_modules_cpp})
 add_library(shooters_edge_bots STATIC ${SHOOTERS_EDGE_BOTS_SOURCES})
 target_link_libraries(shooters_edge_bots PUBLIC shooters_edge_server)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_bots)

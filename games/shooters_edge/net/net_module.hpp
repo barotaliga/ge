@@ -47,6 +47,10 @@ namespace shooters_edge::menu {
 class ServersPage;
 }  // namespace shooters_edge::menu
 
+namespace shooters_edge::client {
+struct GameBindings;
+}  // namespace shooters_edge::client
+
 namespace shooters_edge::net {
 
 struct Remote;
@@ -131,6 +135,9 @@ struct NetModule {
   void (*remote_world)(Remote& r, const ge::brush::Map* brushes);
   // JOIN A GAME in its words: the server list's query, routes, LAN ports and master's port.
   void (*browse)(menu::ServersPage& page) = nullptr;
+  // Its joined game's own settings bound in `b` to its state on `r` (its prediction's and its
+  // net's settings: cvar_layers.hpp's GameBindings). Null: it has none.
+  void (*remote_bindings)(Remote& r, client::GameBindings& b) = nullptr;
 };
 
 // The module's state on `r` (NetModule::remote_new), made on the first ask.

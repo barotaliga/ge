@@ -22,6 +22,7 @@
 #include "brush/map.hpp"
 #include "classic/rulesets.hpp"
 #include "net/transport.hpp"
+#include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/net/client_stage.hpp"
 #include "shooters_edge/net/net_module.hpp"
@@ -245,6 +246,15 @@ std::string record_stopped(const std::string&, int64_t bytes) {
   return "Stopped demo (" + client::q2_demo_size(bytes) + ").";
 }
 
+void on_bindings(Remote& r, client::GameBindings& b) {
+  Q2Remote& q = q2_remote(r);
+  b.crouch = &q.ahead.crouch;
+  b.show_misses = &q.ahead.show_misses;
+  b.shownet = &q.shownet;
+  b.showpackets = &q.showpackets;
+  b.moves = &q.maxfps;
+}
+
 }  // namespace
 
 extern const NetModule q2_net_module;
@@ -286,6 +296,7 @@ const NetModule q2_net_module{
     .remote_teleporters = &on_teleporters,
     .remote_world = &on_world,
     .browse = &q2_browse_page,
+    .remote_bindings = &on_bindings,
 };
 
 }  // namespace shooters_edge::net
