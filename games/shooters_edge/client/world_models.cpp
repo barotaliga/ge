@@ -1560,7 +1560,10 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       // (Quake) or to both (Quake II), the ambient held to 128 and the sum to 192, never below 5.
       // A texel shows at `level / 128` of its painted value; that is linear light at the power
       // 2.2, which the shader's straight line from the dark side to the lit one runs between.
-      const double floor_level = (raw_rgb[0] + raw_rgb[1] + raw_rgb[2]) / 3 * 128;
+      // Quake's light is grey; Quake II's map keeps each luxel's brightest channel.
+      const double floor_level =
+          (q2 ? std::max({raw_rgb[0], raw_rgb[1], raw_rgb[2]})
+              : (raw_rgb[0] + raw_rgb[1] + raw_rgb[2]) / 3) * 128;
       const double add = (dyn[0] + dyn[1] + dyn[2]) / 3 * 128;
       double amb = std::min(floor_level + add, 128.0);
       double shade = q2 ? floor_level + add : floor_level;
