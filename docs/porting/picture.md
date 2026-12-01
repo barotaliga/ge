@@ -46,7 +46,7 @@ without it:
 | Brush plugin | `genres/brush/app/bsp_sky.hpp`, `sky_box.hpp`, `bsp_fog.hpp`, `bsp_liquids.hpp`, `bsp_flames.hpp`, `bsp_weather.hpp`, `bsp_views.hpp`, `light_grid.hpp`, `casters.hpp`, `bsp_cull.hpp` | A map's sky picked by its texture, its own sky box, its fog areas, its liquids as bodies, its torches as flames, weather, mirrors, the light grid, moving casters, the cull |
 | Classic plugin | `genres/classic/app/look.hpp` | THE TWO LOOKS: `r_look`, the picture's `r_` cvars with a game's defaults, the stops (off, low, medium, high) of shadows, water and skies; `world_options` maps the switches to the renderer's `Options` |
 | Classic enhance | `genres/classic/enhance_switches.hpp` | One classic-enhance switch per effect, the catalog `kSwitches` (textures, relief, glow, rebake, shadows, decals, water, lava, slime, teleports, skies, flames, muzzles, explosions, trails, hits, blood, beams, warps, burning, fog, clouds, weather, reflections, bloom, models, smooth, weapons, sounds, acoustics, ...) |
-| Classic enhance | `genres/classicenhance/texture.hpp`, `upscaler.hpp`, `lightmaps.hpp`, `replace.hpp` | Textures upscaled with height, normal, roughness and glow maps; lightmaps rebaked; the pack's effects the engine replaces |
+| Classic enhance | `games/shooters_edge/classicenhance/texture.hpp`, `upscaler.hpp`, `lightmaps.hpp`, `replace.hpp` | Textures upscaled with height, normal, roughness and glow maps; lightmaps rebaked; the pack's effects the engine replaces |
 | Shell | `games/shooters_edge/app/look.hpp`, `effects.hpp`, `muzzle.hpp`, `weapon_fx.hpp`, `monster_fx.hpp`; `menu/quality.hpp` | The game's effects joined to the plugin's look: trails, bursts, dynamic lights, muzzle fire, the weapons' and monsters' modern effects, the picture's quality 0 to 10 (`r_quality`) |
 | Shell | `games/shooters_edge/client/world_draw.hpp`, `world_extras.hpp`, `world_fx.hpp`, `warps.hpp`, `burning.hpp` | The window's frame: the map, effects, sky, bloom, post; water, lava, flames and weather by switch; arrivals; bodies burning |
 
@@ -79,9 +79,9 @@ without it:
 5. A strength beside a switch is an `r_` cvar named after its switch and `_` (the reflections' strength
    beside `r_reflections`), with a menu slider.
 
-## The software look (`r_software`)
+## The software look (`vid_ref soft`)
 
-`r_software 1` (the classic look's default; `genres/classic/app/look.hpp`) draws the world as the
+`vid_ref soft` (the classic look's default; `genres/classic/app/look.hpp`) draws the world as the
 games' software renderers did, so quality 0 matches their pictures pixel for pixel. Where it lives:
 `genres/brush/app/bsp.wgsl` (`soft_texel`, `soft_sky`), `bsp_draw.cpp` (`soft_face_mips`) and
 `draw_data.hpp` (`Scene::palette_indices`, `Scene::colormap`, `set_colormap`); each game's rule is
@@ -100,12 +100,17 @@ data in its content row (`genres/classic/content/profile.hpp`: `colormap`, `ligh
   scale on it (`soft_face_mips` on the CPU each frame, a byte per vertex); texels point-sampled.
 - **Quake's sky:** the two layers scrolled in the software sky's projection (the view ray's height
   tripled), the front layer see-through at index 0.
-- Not yet: models through the colormap, the liquids' sine warp exact, Quake II's sky box. The
-  exit and each map's score: `docs/goals/M70.md`.
+- **The liquids' ripple** (`soft_ripple`): a warped face read from mip 0 at any distance, unlit
+  (the palette's own colour, the colourmap atlas's last row), each axis pushed by
+  `8 + 8 sin(2 pi i / 128)` where `i` is the other axis's whole texel plus `20 t`, mod 128, and the
+  texel taken mod 64. Every warped face counts from the same origin, so the waves run on across
+  the faces' seams.
+- Not yet: models through the colormap, Quake II's sky box. The exit and each map's score:
+  `docs/goals/M70.md`.
 
-## The 3D-card look (`r_opengl`)
+## The 3D-card look (`vid_ref gl`)
 
-`r_software 0`, spelled `r_opengl 1` too (Quake II's `vid_ref gl`), draws the classic look as the
+`vid_ref gl` (Quake II's own name for the switch, taken for every game) draws the classic look as the
 games' 3D-card renderers did (`Options::gl_*` in `genres/brush/app/bsp_draw.hpp`, `gl_filtered`
 in `bsp.wgsl`; each game's numbers in its content row: `gl_gamma`, `gl_light_gain`,
 `gl_light_cap`):
@@ -117,6 +122,11 @@ in `bsp.wgsl`; each game's numbers in its content row: `gl_gamma`, `gl_light_gai
 - **The light:** Quake's luxel is its byte times 264 over 128, clipped at 255 (a texel never
   brighter than painted); Quake II's unchanged.
 - **No texel lights itself**, and the picture is not pulled to the palette at the end.
+
+**Quake II's see-through water, in both looks:** a warped face its map marks a third or two
+thirds opaque is drawn in the see-through pass at that opacity, face by face, the rest of its kind
+with the world (`Options::face_alpha`, the content row's `face_alpha`; the face's opacity rides
+on its vertices' `lm`). A player's own `r_wateralpha` under 1 still holds for every face.
 
 The exit and each map's score: `docs/goals/M71.md`.
 

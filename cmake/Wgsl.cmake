@@ -2,14 +2,14 @@
 #
 #   ge_embed_wgsl(<target> <file.wgsl>...)
 #
-# turns each `<dir>/<name>.wgsl` (a path under engine/ or genres/) into a generated header
+# turns each `<dir>/<name>.wgsl` (a path under engine/, genres/ or games/) into a generated header
 # `<dir>/<name>.wgsl.hpp` on <target>'s include path, holding
 #
 #   namespace ge::wgsl { inline constexpr std::string_view <name> = R"..."; } (past 60 000 bytes,
 #   literals joined into a std::string the string_view looks at: cmake/WgslEmbed.cmake)
 #
 # with every `#include "<path>.wgsl"` line resolved first (searched beside the including file,
-# then from engine/ and genres/; each file once). No shader is read from disk at run time.
+# then from engine/, genres/ and games/; each file once). No shader is read from disk at run time.
 # The resolved text is also written beside the header as `<name>.wgsl`, and every one of them
 # is compiled by Tint in the `shaders_check` target (make shaders-check), so a WGSL error fails
 # with its file and line without a GPU. A shader's <name> is unique across the tree.
@@ -20,18 +20,19 @@ set(GE_WGSL_SCRIPT "${CMAKE_CURRENT_LIST_DIR}/WgslEmbed.cmake")
 function(ge_embed_wgsl target)
   set(gen_root "${PROJECT_BINARY_DIR}/gen")
   file(GLOB_RECURSE all_wgsl CONFIGURE_DEPENDS
-    "${PROJECT_SOURCE_DIR}/engine/*.wgsl" "${PROJECT_SOURCE_DIR}/genres/*.wgsl")
+    "${PROJECT_SOURCE_DIR}/engine/*.wgsl" "${PROJECT_SOURCE_DIR}/genres/*.wgsl"
+    "${PROJECT_SOURCE_DIR}/games/*.wgsl")
   foreach(src IN LISTS ARGN)
     get_filename_component(abs "${src}" ABSOLUTE)
     file(RELATIVE_PATH rel "${PROJECT_SOURCE_DIR}" "${abs}")
-    string(REGEX REPLACE "^(engine|genres)/" "" rel "${rel}")
+    string(REGEX REPLACE "^(engine|genres|games)/" "" rel "${rel}")
     get_filename_component(name "${abs}" NAME_WE)
     set(header "${gen_root}/${rel}.hpp")
     get_filename_component(dir "${gen_root}/${rel}" DIRECTORY)
     set(resolved "${dir}/${name}.wgsl")
     add_custom_command(OUTPUT "${header}" "${resolved}"
       COMMAND ${CMAKE_COMMAND} -DIN=${abs} -DHEADER=${header} -DRESOLVED=${resolved}
-              -DNAME=${name} -DROOTS=${PROJECT_SOURCE_DIR}/engine|${PROJECT_SOURCE_DIR}/genres
+              -DNAME=${name} -DROOTS=${PROJECT_SOURCE_DIR}/engine|${PROJECT_SOURCE_DIR}/genres|${PROJECT_SOURCE_DIR}/games
               -P "${GE_WGSL_SCRIPT}"
       DEPENDS "${abs}" ${all_wgsl} "${GE_WGSL_SCRIPT}"
       COMMENT "wgsl: ${rel}"

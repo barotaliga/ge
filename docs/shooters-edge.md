@@ -827,7 +827,7 @@ server's frames go on under it). Its pages are Quake's:
   console has it (`connect`, `volume`, `maxclients` ...). Dimmed today: JOIN A GAME and MAX
   PLAYERS (network play), MUSIC VOLUME and SOUND VOLUME (the window plays no sound yet).
 - **Classic enhance has one row: QUALITY on VIDEO.** It is a build module
-  (`-DGE_PLUGINS_OFF=classicenhance` leaves it out), and the menu shows nothing else of it: its
+  (`SE_MODULES`; `-DSE_MODULES=` leaves it out), and the menu shows nothing else of it: its
   switches (`r_water`, `r_rebake`, `r_bloom` ...) are the console's and the config's, each with its
   help (`cvarlist r_`, `help r_water`), and the reference manual lists them all. A build without
   it has no QUALITY row and no switch, and its picture is exactly QUALITY 0's (the classic look,
@@ -1359,7 +1359,7 @@ step lands with its test and its lab. The source of any GPL program is read only
 7. **Pictures and sounds**: the status bar (Quake II's is a layout program,
    `q2/hud/q2_layout.hpp` and `q2/client/q2_bar.hpp`), the console font and background, the
    menus in the game's own art, its sounds by name. Lab as `se-q2-hud`.
-8. **Classic-enhance on it**: every stage of `genres/classicenhance` run on the row, each
+8. **Classic-enhance on it**: every stage of `games/shooters_edge/classicenhance` run on the row, each
    stage's count checked against the packs (a stage that reports zero is a gap, not a pass: the
    Quake II's textures were outside its maps, its models all shared one file name, its palette was
    a picture). Then the window draws every stage's output under the same classic-enhance switches.

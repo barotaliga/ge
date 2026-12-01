@@ -452,14 +452,14 @@ double refresh_hz(const Window& window) {
   return mode != nullptr && mode->refresh_rate > 0 ? static_cast<double>(mode->refresh_rate) : 0;
 }
 
-void set_swap_images(Window& window, int images) {
+void set_swap_images(const Window& window, int images) {
 #if defined(__APPLE__)
   if (window.impl_->metal_view == nullptr) return;
   void* layer = SDL_Metal_GetLayer(window.impl_->metal_view);
   if (layer == nullptr) return;
   // The layer's maximumDrawableCount (2 or 3), set through the Objective-C runtime so this file
   // stays C++.
-  const unsigned long count = images <= 2 ? 2ul : 3ul;
+  const auto count = static_cast<unsigned long>(swap_images_at(images, refresh_hz(window)));
   using SetCount = void (*)(void*, SEL, unsigned long);
   reinterpret_cast<SetCount>(objc_msgSend)(layer, sel_registerName("setMaximumDrawableCount:"),
                                            count);

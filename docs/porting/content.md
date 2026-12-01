@@ -25,7 +25,7 @@ places the pieces.
 | Classic plugin | `genres/classic/content/soundtrack.hpp` | `music/trackNN.flac`, the manifest, tracks known by the SHA-256 of their samples |
 | Classic plugin | `genres/classic/content/downloads.hpp` | The two ends of a download: `served_origin` on the server, `keep_download` on the client |
 | Classic enhance | `genres/classic/content/profile.hpp` | THE CONTENT ROW: base and multiplayer folders, packs, asset kinds, palette, wad, start map, the full game's file, material words |
-| Classic enhance | `genres/classicenhance/source.hpp`, `known_sets.hpp` | The packs found in a zip, LHA archive, file or folder; known releases by SHA-256 of every file |
+| Classic enhance | `games/shooters_edge/classicenhance/source.hpp`, `known_sets.hpp` | The packs found in a zip, LHA archive, file or folder; known releases by SHA-256 of every file |
 | Shell | `games/shooters_edge/client/take_in.hpp`, `install_search.hpp`, `install_ask.hpp`, `installs.hpp`, `game_folder.hpp`, `install_configs.hpp` | The window's side: taking a game in, finding installs round the game, asking for one, the install's configs in its own order |
 | Shell | `games/shooters_edge/client/adapter_parts.hpp` | The calls every game's adapter shares (mods, programs, maps, textures, models) |
 | Shell | `games/shooters_edge/profiles/game_profile.hpp` | THE GAME ROW: each mode's program files with form and side, demo extensions and folder, the fallback map, the episodes, weapon groups, place-name reach |

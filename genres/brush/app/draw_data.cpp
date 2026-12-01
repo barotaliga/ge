@@ -178,10 +178,10 @@ bool set_colormap(Scene& scene, std::span<const uint8_t> rows, std::span<const u
   scene.colormap = {};
   if (rows.size() < size_t(kColormapRows) * 256 || palette.size() < 768) return false;
   scene.colormap.width = 256;
-  scene.colormap.height = kColormapRows;
-  std::vector<uint8_t> level(size_t(256) * kColormapRows * 4);
-  for (size_t i = 0; i < size_t(256) * kColormapRows; ++i) {
-    const uint8_t idx = rows[i];
+  scene.colormap.height = kColormapRows + 1;
+  std::vector<uint8_t> level(size_t(256) * (kColormapRows + 1) * 4);
+  for (size_t i = 0; i < size_t(256) * (kColormapRows + 1); ++i) {
+    const uint8_t idx = i < size_t(256) * kColormapRows ? rows[i] : uint8_t(i & 255);
     for (size_t c = 0; c < 3; ++c) level[i * 4 + c] = palette[size_t(idx) * 3 + c];
     level[i * 4 + 3] = 255;
   }
@@ -766,6 +766,11 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
         d.lm[0] = d.lm[1] = -2;  // a lit Quake map's plain face with no lightmap: dark
       } else {
         d.lm[0] = d.lm[1] = -1;  // no lightmap: lit full (a liquid, the sky)
+        // a liquid's face its map marks see-through: its opacity (bsp_draw.hpp's face_alpha)
+        if (const float a = m.textures[sf.texture].alpha; sf.kind == SurfaceKind::liquid &&
+                                                          kind != kHidden && kind != kWarpGlass &&
+                                                          kind != kWarpGlassThin && a >= 0 && a < 1)
+          d.lm[1] = a;
       }
       d.rect[0] = float(p.x);
       d.rect[1] = float(p.y);

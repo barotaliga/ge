@@ -219,6 +219,40 @@ digest (046dfeb9959ec726) held.
 | --- | --- | --- |
 | The fastest link kept per graph (every route scanned every link, a root each, for its heuristic's speed: a mate's run to an item, `route_s`, routed several times a think) | 1925, 1918, 1888 → 1679, 1682, 1687 (−12%) | `genres/shooterbots/nav.cpp` `nav_fastest` |
 
+## The single-player campaigns
+
+Measured on the container's release build with monsters awake: `labs se-q2-map-sweep --game=<the
+full game> [--mod=xatrix|rogue] --seconds=10` (every map of the folder on the listen server at skill
+1, its table "The listen's frame by map": the listen's frame, the server, the game's rules and the
+local client, on the wall clock) and `labs se-coop-sweep --game=<the pack> [--maps=<the pack's
+maps> --progs=pack]` (co-op through every map of Quake and each mission pack; its run on the wall
+clock). Every digest held: the labs' smoke digests and each real run's.
+
+| Change | Quake II single-player maps, mean frame (us) | Worst map (us) | The Reckoning | Ground Zero | Where |
+| --- | --- | --- | --- | --- | --- |
+| Class names found in a table built once (`NameTable`: a chain by length and the first and last letter) where three lookups scanned every name with string compares, asked of every entity many times a frame: every monster against every trigger, every row of the world | 553 → 202 | 1281 → 452 (lab) | 755 → 226 | 891 → 307 | `games/shooters_edge/q2/server/q2_names.hpp` |
+
+| Change | Quake, co-op through every map (s) | Dissolution of Eternity (15) | Scourge of Armagon (16) | Where |
+| --- | --- | --- | --- | --- |
+| The contents grid (`contents_cells`, every map's start: up to four million cubes, each walked down the tree alone) found by halving ranges of cubes from the nodes their box crossed, the same grid cube for cube (`contents_cells_by_cube` holds it); with it, the QC mirror (every entity copied into the program's records at each call in, and back at each call out) reading its field offsets once a pass instead of once a field | 14.4 → 8.0 | 11.3 → 8.6 | 69.6 → 63.6 | `plugins/shooter/hull.cpp`, `games/shooters_edge/sim/qc_program.cpp` |
+
+### Quake II's class names
+
+What is left in Quake II's frame after the tables (`perf record` over the base game's sweep): the
+map's traces for the monsters' moves and the players' (about 9 %), the rows of the world sent to
+the clients (5 %), the replication's quantizing (5 %). A map's start is the rest: the pack's files
+copied as the server opens.
+
+### The QC mirror
+
+The mirror is what is left of a Quake pack's frame: under Scourge of Armagon's own program it is
+about 90 % of the whole run (`mirror_in` and `mirror_out`, about 1,000 entities a call, one call for
+every think and touch). Each pass is memory bound: an entity's record in the program is hundreds of
+words, and the mirror touches about 70 of them all over it. The next step is to mirror only what a
+call can see: the entities the program reads or writes (its entity address opcodes and the builtins'
+field calls marking them) and the entities the loop moved since the last call, with each skip proved
+exact against the full mirror.
+
 ## The flow step on threads
 
 `water::step_flow` splits its rows over `core::parallel_bands`. On the persistent pool a call

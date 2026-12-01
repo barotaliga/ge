@@ -20,7 +20,7 @@
 #include "classic/content/profile.hpp"
 #include "classic/rulesets.hpp"
 #if SE_CLASSIC_ENHANCE
-#include "classicenhance/cli/commands.hpp"
+#include "shooters_edge/classicenhance/cli/commands.hpp"
 #endif
 #include "console/clock_macros.hpp"
 #include "console/ruleset.hpp"

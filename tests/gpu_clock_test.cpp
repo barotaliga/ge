@@ -8,6 +8,7 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <thread>
 
 #include "check.hpp"
@@ -147,10 +148,13 @@ TEST(a_calibrated_clock_places_a_later_pass_inside_its_submit_and_its_wait) {
   timer.wait(*d);
   const int64_t after = steady_ns();
   CHECK(timer.begin_ns() != 0);
-  const int64_t began = clock.to_cpu_ns(timer.begin_ns());
-  // The offset is an upper bound, so the pass is placed no earlier than it ran: at or after the
-  // submit. It ran before the readback came back, and the placement may be late by the spread.
-  CHECK(began >= before);
-  CHECK(began <= after + clock.spread_ns);
-  CHECK(began + static_cast<int64_t>(timer.ms(0) * 1e6) <= after + clock.spread_ns);
+  // Placed by the newer calibration. The offset is an upper bound, so the pass is placed no
+  // earlier than it ran: at or after the submit, give or take how far the two calibrations a tenth
+  // of a second apart moved (a loaded machine's clocks drift by microseconds between them). It
+  // ran before the readback came back, and the placement may be late by the spread.
+  const int64_t began = again.to_cpu_ns(timer.begin_ns());
+  const int64_t drift = std::abs(ge::gpu::drift_ns(clock, again));
+  CHECK(began >= before - drift);
+  CHECK(began <= after + again.spread_ns + drift);
+  CHECK(began + static_cast<int64_t>(timer.ms(0) * 1e6) <= after + again.spread_ns + drift);
 }

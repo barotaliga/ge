@@ -410,18 +410,16 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .related = "r_texturemode"},
        &picture.picmip);
   bind(cv,
-       {.name = "r_software",
+       {.name = "vid_ref",
         .flags = gc::kArchive,
         .help = "Which of the original games' renderers the classic look draws as: the one "
                 "without a 3D card, each texel lit through the game's own shades of its colours "
                 "so the light falls in steps, or the one for 3D cards, smooth textures and light.",
-        .kind = gc::CvarKind::boolean,
-        .values = "1: as the original software renderer drew it (the default); 0: as the original "
-                  "3D-card renderer drew it (r_opengl 1)",
-        .related = "r_opengl r_look r_texturemode"},
-       &picture.software);
-  // The same switch from the other side: 1 the 3D-card renderer's look, 0 the software one's.
-  cv.add_mapped_synonym("r_opengl", "r_software", {{"1", "0"}, {"0", "1"}});
+        .kind = gc::CvarKind::text,
+        .values = "soft: as the original software renderer drew it (the default); gl: as the "
+                  "original 3D-card renderer drew it",
+        .related = "r_look r_texturemode"},
+       &picture.vid_ref);
   const struct {
     const char* name;
     const char* help;
@@ -881,8 +879,8 @@ bool crisp_textures(const Picture& picture, Look look) {
   if (mode.starts_with("NEAREST")) return true;
   if (mode.starts_with("LINEAR")) return false;
   // As the look draws them: the classic look's crisp in the software renderer's picture
-  // (r_software 1), filtered in the 3D-card renderer's.
-  return look == Look::classic && picture.software;
+  // (vid_ref soft), filtered in the 3D-card renderer's.
+  return look == Look::classic && picture.software();
 }
 
 namespace {
@@ -993,9 +991,9 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     base.lighting = ba::Lighting::lightmaps;
     base.crisp = crisp_textures(picture, look);  // r_texturemode, else crisp
     base.classic_filtered = !base.crisp;
-    base.software = picture.software && base.crisp;  // r_software: the colourmap's light
+    base.software = picture.software() && base.crisp;  // vid_ref soft: the colourmap's light
     if (!picture
-             .software) {  // r_software 0: the 3D-card renderer's (the game's numbers: the caller)
+             .software()) {  // vid_ref gl: the 3D-card renderer's (the game's numbers: the caller)
       base.gl_mip_nearest = mip_nearest(picture);
       base.gl_glow = false;
     }

@@ -14,10 +14,15 @@
 // ge:test tests/shooters_edge_q2_monsters_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string_view>
+#include <type_traits>
+#include <utility>
+#include <vector>
 
 #include "classic/q2_move.hpp"
+#include "shooters_edge/q2/server/q2_names.hpp"
 #include "shooters_edge/q2/server/q2_pack.hpp"
 
 namespace shooters_edge::server::roster {
@@ -1747,15 +1752,39 @@ inline constexpr Kind kKinds[] = {
 };
 inline constexpr int kKindCount = int(sizeof(kKinds) / sizeof(kKinds[0]));
 
-// The roster's row of `classname` under `pack`: the pack's own row first (one that replaces a base
-// monster), then the base game's; -1 when there is none.
-constexpr int kind_named(std::string_view classname, Q2Pack pack) {
+// The roster's row of `classname` under `pack` by a scan of every row (`kind_named`).
+constexpr int kind_named_scan(std::string_view classname, Q2Pack pack) {
   if (pack != Q2Pack::base)
     for (int k = 0; k < kKindCount; k++)
       if (kKinds[k].pack == pack && classname == kKinds[k].classname) return k;
   for (int k = 0; k < kKindCount; k++)
     if (kKinds[k].pack == Q2Pack::base && classname == kKinds[k].classname) return k;
   return -1;
+}
+
+// `kind_named_scan` answered from a table built once per pack: the server asks it of every
+// entity's class name many times a frame, and the scan's string compares cost a fifth of a
+// campaign's frame (docs/perf.md § Quake II's class names).
+inline int kind_named_lookup(std::string_view classname, Q2Pack pack) {
+  using Rows = std::vector<std::pair<std::string_view, int>>;
+  static const auto kTables = [] {
+    std::array<Rows, 3> rows;
+    for (size_t p = 0; p < rows.size(); p++)
+      for (int k = 0; k < kKindCount; k++)
+        if (kKinds[k].classname != nullptr)
+          rows[p].emplace_back(kKinds[k].classname,
+                               kind_named_scan(kKinds[k].classname, static_cast<Q2Pack>(p)));
+    return std::array<NameTable<int>, 3>{NameTable<int>(rows[0], -1), NameTable<int>(rows[1], -1),
+                                         NameTable<int>(rows[2], -1)};
+  }();
+  return kTables[static_cast<size_t>(pack)](classname);
+}
+
+// The roster's row of `classname` under `pack`: the pack's own row first (one that replaces a base
+// monster), then the base game's; -1 when there is none.
+constexpr int kind_named(std::string_view classname, Q2Pack pack) {
+  if (std::is_constant_evaluated()) return kind_named_scan(classname, pack);
+  return kind_named_lookup(classname, pack);
 }
 
 // ---- Dodging: each kind's duck as data (q2_monsters.cpp's ducking) ----

@@ -21,8 +21,8 @@
 
 #if SE_CLASSIC_ENHANCE
 #include "classic/enhance/cache.hpp"
-#include "classicenhance/source.hpp"
-#include "classicenhance/switches.hpp"
+#include "shooters_edge/classicenhance/source.hpp"
+#include "shooters_edge/classicenhance/switches.hpp"
 #endif
 #include "console/binds.hpp"
 #include "console/cvar.hpp"
@@ -119,7 +119,8 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
   // The picture's switches too (classic/app/look.cpp registers them first): one setting each, so a
   // cfg's or the console's switch line reaches the menu's and the bake's copy as well.
   ge::classic::bind_switches(con.cvars(), &switches_, ge::console::Overlap::same);
-  add_quality(con);  // r_quality 0..10 over the picture's cvars, the VIDEO page's QUALITY row
+  add_quality(con, &quality_auto_);  // r_quality 0..10 and auto over the picture's cvars, the VIDEO
+                                     // page's QUALITY row
   con.add_command("enhance",
                   "enhance: Enhances the loaded game's packs in the background, stage by stage "
                   "(a stage already done is skipped); the console says when it is done.",

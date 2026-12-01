@@ -25,6 +25,7 @@
 #include "core/num.hpp"
 #include "shooter/aim_help.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
+#include "shooters_edge/q2/server/q2_event.hpp"
 #include "shooters_edge/q2/server/q2_fight_kit.hpp"
 #include "shooters_edge/q2/server/q2_flash.hpp"
 #include "shooters_edge/q2/server/q2_gibs.hpp"
@@ -184,12 +185,6 @@ const std::string& name_of(const Q2Server& s, int slot) {
   for (const auto& [k, v] : s.clients[slot].userinfo)
     if (k == "name") return v;
   return kNobody;
-}
-
-void event(Q2Server& s, NetEvent ev) {
-  ev.time = s.level_time;
-  s.out.events.push_back(std::move(ev));
-  s.out.events_total++;
 }
 
 }  // namespace

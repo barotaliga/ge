@@ -12,11 +12,13 @@
 #include <cstdlib>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "brush/map.hpp"
 #include "core/libm/libm.hpp"
 #include "core/prng.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_event.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_gibs.hpp"
 #include "shooters_edge/q2/server/q2_gz.hpp"
@@ -24,6 +26,7 @@
 #include "shooters_edge/q2/server/q2_lines.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"
+#include "shooters_edge/q2/server/q2_names.hpp"
 #include "shooters_edge/q2/server/q2_reckoning.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
@@ -66,8 +69,10 @@ enum Kind : uint8_t {
   kGibPart,
 };
 
+// Asked of every entity many times a frame, so the names are a table built once (docs/perf.md
+// § Quake II's class names).
 Kind kind_of(std::string_view c) {
-  constexpr std::pair<std::string_view, Kind> kKinds[] = {
+  static constexpr std::pair<std::string_view, Kind> kKinds[] = {
       {"trigger_key", kKey},
       {"trigger_counter", kCounter},
       {"trigger_monsterjump", kMonsterJump},
@@ -110,9 +115,8 @@ Kind kind_of(std::string_view c) {
       {"misc_transport", kShip},
       {"func_clock", kClock},
   };
-  for (const auto& [name, k] : kKinds)
-    if (c == name) return k;
-  return kNone;
+  static const NameTable<Kind> kTable(kKinds, kNone);
+  return kTable(c);
 }
 Kind kind_of(const Q2Entity& e) { return kind_of(e.classname); }
 
@@ -201,12 +205,6 @@ sh::Vec3f unpack(const int32_t v[3]) {
   return {float(v[0]) * 0.125f, float(v[1]) * 0.125f, float(v[2]) * 0.125f};
 }
 
-void event(Q2Server& s, NetEvent ev) {
-  ev.time = s.level_time;
-  s.out.events.push_back(std::move(ev));
-  s.out.events_total++;
-}
-
 void sound_at(Q2Server& s, int e, sh::Vec3f at, const char* sample, bool everywhere = false) {
   NetEvent ev;
   ev.kind = EventKind::sound;
@@ -217,16 +215,6 @@ void sound_at(Q2Server& s, int e, sh::Vec3f at, const char* sample, bool everywh
   ev.values[0] = 255;
   ev.values[1] = everywhere ? 0.0f : 1.0f;
   ev.text = sample;
-  event(s, std::move(ev));
-}
-
-void centre_to(Q2Server& s, int slot, const std::string& text) {
-  if (slot < 0 || slot >= sh::kMaxClients) return;
-  NetEvent ev;
-  ev.kind = EventKind::centerprint;
-  ev.to = 1u << slot;
-  ev.reliable = true;
-  ev.text = text;
   event(s, std::move(ev));
 }
 

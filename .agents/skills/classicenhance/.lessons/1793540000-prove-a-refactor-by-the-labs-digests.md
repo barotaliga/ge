@@ -1,7 +1,7 @@
 ---
 title: Move a hard-coded path into the profile and prove it by the labs' digests, not by reading
 date: 2026-11-01
-scope: genres/classicenhance
+scope: games/shooters_edge/classicenhance
 concepts: [profile, content-profile, refactor, digest, before-after, asset-kind, sound-path]
 ---
 

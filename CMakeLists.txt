@@ -107,28 +107,22 @@ ge_linked_modules(GE_MODULE_TARGETS)
 # The plugins: every genres/<name>/CMakeLists.txt, each one ge_add_genre(...) call. A new
 # plugin is a new directory; nothing is listed here (docs/architecture.md § Plugins).
 include(cmake/Genres.cmake)
-# GE_PLUGINS_OFF: plugins left out of the build (classicenhance: a game without classic enhance's
-# cache, settings and pages). A game takes a plugin left out by `if(TARGET ge_<name>)`; a lab or a
-# test that includes one of its headers is left out with it (ge_without_off_plugins).
-set(GE_PLUGINS_OFF "" CACHE STRING "Plugins left out of the build, ';' between (e.g. classicenhance)")
 file(GLOB GE_PLUGIN_DIRS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/genres/*/CMakeLists.txt)
 foreach(plugin_cmake ${GE_PLUGIN_DIRS})
   get_filename_component(plugin_dir ${plugin_cmake} DIRECTORY)
-  get_filename_component(plugin_name ${plugin_dir} NAME)
-  if(plugin_name IN_LIST GE_PLUGINS_OFF)
-    message(STATUS "plugin ${plugin_name}: left out (GE_PLUGINS_OFF)")
-    continue()
-  endif()
   add_subdirectory(${plugin_dir})
 endforeach()
-# The sources in the variable `var` less those of a plugin left out (under genres/<name>/) and those
-# that include one of its headers ("<name>/...").
-function(ge_without_off_plugins var)
+# The sources in the variable `var` less those of a game's module left out of the build (each
+# `<game>/<module>` in the global GE_MODULES_OFF, which a game's CMakeLists.txt fills: Shooter's
+# Edge's SE_MODULES): those under games/<game>/<module>/ and those that include one of its headers
+# ("<game>/<module>/..."). Called after the games are added.
+function(ge_without_off_modules var)
+  get_property(off_modules GLOBAL PROPERTY GE_MODULES_OFF)
   set(kept "")
   foreach(src IN LISTS ${var})
     set(drop FALSE)
-    foreach(off IN LISTS GE_PLUGINS_OFF)
-      if(src MATCHES "/genres/${off}/")
+    foreach(off IN LISTS off_modules)
+      if(src MATCHES "/games/${off}/")
         set(drop TRUE)
       else()
         file(STRINGS ${src} hits REGEX "^#include \"${off}/")
@@ -200,7 +194,7 @@ if(PROJECT_IS_TOP_LEVEL AND GE_HOST_TOOLS)
   else()
     list(FILTER GE_LAB_SOURCES EXCLUDE REGEX "/labs/cli_[^/]*$")
   endif()
-  ge_without_off_plugins(GE_LAB_SOURCES)
+  ge_without_off_modules(GE_LAB_SOURCES)
   get_property(GE_PLUGIN_TARGETS GLOBAL PROPERTY GE_PLUGIN_TARGETS)
   get_property(GE_GAME_TARGETS GLOBAL PROPERTY GE_GAME_TARGETS)
   add_executable(labs engine/lab/main.cpp ${GE_LAB_SOURCES})
