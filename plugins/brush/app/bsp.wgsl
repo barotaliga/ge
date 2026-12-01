@@ -225,6 +225,8 @@ const kWarp = 6u;
 const kTele = 7u;
 const kGlass = 8u;  // a window: two thirds opaque, drawn as painted
 const kGlassThin = 9u;  // one third
+const kWarpGlass = 10u;  // a warped face drawn as kWarp, two thirds opaque
+const kWarpGlassThin = 11u;  // one third
 
 struct VsIn {
   @location(0) pos: vec3f,
@@ -322,7 +324,7 @@ fn vs_main(v: VsIn, @builtin(vertex_index) vi: u32) -> VsOut {
   // a width a second, any other face's 1.6, a whole width at a time seamless.
   if ((v.anim & 0x800000u) != 0u) {
     let warp = v.kind == kWater || v.kind == kSlime || v.kind == kLava || v.kind == kWarp ||
-               v.kind == kTele;
+               v.kind == kTele || v.kind == kWarpGlass || v.kind == kWarpGlassThin;
     let rate = select(1.6, 0.5, warp);
     o.st.x = o.st.x - o.rect.z * fract(max(bsp.info2.x, 0.0) * rate);
   }
@@ -1359,8 +1361,9 @@ fn fs_main(in: VsOut) -> FsOut {
     let a = bsp.liquid_alpha;
     out.colour.a = select(select(select(a.x, a.w, in.kind == kTele), a.z, in.kind == kLava), a.y,
                           in.kind == kSlime);
-    if (in.kind == kGlass || in.kind == kGlassThin) {
-      out.colour.a = select(2.0 / 3.0, 1.0 / 3.0, in.kind == kGlassThin);
+    if (in.kind == kGlass || in.kind == kGlassThin || in.kind == kWarpGlass ||
+        in.kind == kWarpGlassThin) {
+      out.colour.a = select(2.0 / 3.0, 1.0 / 3.0, in.kind == kGlassThin || in.kind == kWarpGlassThin);
     }
   }
   return out;
@@ -1377,7 +1380,7 @@ fn shade(in: VsOut) -> FsOut {
   // over the picture.
   var st = select(vec2f(0.0), in.st, finite2(in.st));
   let warped = in.kind == kWater || in.kind == kSlime || in.kind == kLava || in.kind == kWarp ||
-               in.kind == kTele;
+               in.kind == kTele || in.kind == kWarpGlass || in.kind == kWarpGlassThin;
   if (warped) {
     st = st + 8.0 * sin(st.yx * (6.2831853 / 128.0) + vec2f(t));
   }

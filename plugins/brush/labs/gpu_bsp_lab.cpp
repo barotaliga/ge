@@ -216,7 +216,7 @@ gl::Picture overview(const ba::Scene& s, int size) {
       col = {240, 90, 20};
     else if (a.kind == ba::kSky)
       col = {150, 200, 255};
-    else if (a.kind == ba::kWarp)
+    else if (a.kind == ba::kWarp || a.kind == ba::kWarpGlass || a.kind == ba::kWarpGlassThin)
       col = {200, 80, 220};
     else if (a.kind == ba::kTele)
       col = {235, 235, 245};
@@ -497,12 +497,13 @@ void run(gl::Lab& lab) {
     }
     const ba::Scene& s = m->scene;
     gl::LabTable table{names[i] + ": what the map holds", {"what", "count"}, {}};
-    const char* kinds[] = {"solid",  "sky",    "water",    "slime", "lava",
-                           "hidden", "warped", "teleport", "glass", "thin-glass"};
+    const char* kinds[] = {"solid", "sky",        "water",        "slime",
+                           "lava",  "hidden",     "warped",       "teleport",
+                           "glass", "thin-glass", "warped-glass", "thin-warped-glass"};
     static_assert(std::size(kinds) == ba::kKinds, "a name for every draw kind");
     for (int k = 0; k < ba::kKinds; ++k) {
       // A map with no windows (every map but the 38 family's) says nothing of them.
-      if ((k == ba::kGlass || k == ba::kGlassThin) && s.counts[k] == 0) continue;
+      if (k >= int(ba::kGlass) && s.counts[k] == 0) continue;
       table.rows.push_back({std::string(kinds[k]) + " triangles", std::to_string(s.counts[k])});
       lab.metric(names[i] + ".tris." + kinds[k], s.counts[k], "count");
     }
