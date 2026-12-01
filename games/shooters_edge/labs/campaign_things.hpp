@@ -160,7 +160,9 @@ inline void things_loaded(ThingsWatch& w, server::Campaign& c) {
 // Every thing of the map watched for `seconds` alone, then each targeted name used and each
 // trigger touched in turn, `seconds` each; the table by class name and the totals as metrics.
 inline void things_table(ge::lab::Lab& lab, const ThingsWatch& w, server::Campaign& c,
-                         const ge::progs::Progs& progs, double seconds) {
+                         const ge::progs::Progs& progs, double seconds,
+                         const std::string& hurt_classes = "",
+                         const std::string& beside_classes = "") {
   using namespace th;
   using namespace mv;
   if (!c.server) return;
@@ -327,9 +329,11 @@ inline void things_table(ge::lab::Lab& lab, const ThingsWatch& w, server::Campai
         if (t.cls < 0 || t.gone || t.did[effects]) continue;
         const auto& ed = s.sv.edicts[e];
         const sh::Vec3f o = ev.origin;
-        if (o.x >= ed.absmin.x - kReach && o.x <= ed.absmax.x + kReach &&
-            o.y >= ed.absmin.y - kReach && o.y <= ed.absmax.y + kReach &&
-            o.z >= ed.absmin.z - kReach && o.z <= ed.absmax.z + kReach)
+        // Its own box about its origin: a thing never linked (a field that is not solid) has no
+        // box in the world.
+        const sh::Vec3f lo = ed.origin + ed.mins, hi = ed.origin + ed.maxs;
+        if (o.x >= lo.x - kReach && o.x <= hi.x + kReach && o.y >= lo.y - kReach &&
+            o.y <= hi.y + kReach && o.z >= lo.z - kReach && o.z <= hi.z + kReach)
           mark(t, rows, effects);
       }
     }
@@ -347,9 +351,26 @@ inline void things_table(ge::lab::Lab& lab, const ThingsWatch& w, server::Campai
   const auto set_f = [&](int ofs, float v) {
     if (ofs >= 0) *pg::entity_field(s.q.vm, 1, ofs) = pg::as_word(v);
   };
+  // An exit touched starts the program's intermission (the player made a still camera: not
+  // solid, no eye height) before the level change is set aside: ended here, the player made whole
+  // again, or every later look would see a player no trap or field can find.
+  const pg::Def* intermission = pg::find_global(progs, "intermission_running");
+  const int view_ofs_f = field_of(progs, "view_ofs");
+  int out_of_intermission = 0;
   const auto home = [&] {
     s.sv.edicts[1].origin = start;
     s.sv.edicts[1].velocity = {0, 0, 0};
+    if (intermission != nullptr && pg::global_float(s.q.vm, intermission->offset) != 0) {
+      out_of_intermission++;
+      pg::set_global_float(s.q.vm, intermission->offset, 0);
+      set_f(movetype_f, static_cast<float>(sh::kMovetypeWalk));
+      set_f(solid_f, static_cast<float>(sh::kSolidSlidebox));
+      set_f(takedamage_f, 2);
+      if (view_ofs_f >= 0) *pg::entity_field(s.q.vm, 1, view_ofs_f + 2) = pg::as_word(22.0f);
+      s.sv.edicts[1].solid = sh::kSolidSlidebox;
+      s.sv.edicts[1].view_ofs = {0, 0, 22};
+      sh::link_edict(s.sv, 1, false);
+    }
     if (deadflag_f < 0 || float_at(s, 1, deadflag_f) <= 0) return;
     revived++;
     set_f(deadflag_f, 0);
@@ -365,6 +386,7 @@ inline void things_table(ge::lab::Lab& lab, const ThingsWatch& w, server::Campai
   bool stop_early = false;  // the window ends at the first hurt or push (a trap that kills)
   float last_push = 0;      // the last window's largest change of the player's speed, units/s
   bool last_hit = false;    // whether the player was hurt in it
+  const int air_f = field_of(progs, "air_finished");
   const auto run = [&](const std::set<int>& doing) {
     const sh::Vec3f v0 = s.sv.edicts[1].velocity;
     const float g0 = s.sv.edicts[1].gravity;
@@ -374,6 +396,9 @@ inline void things_table(ge::lab::Lab& lab, const ThingsWatch& w, server::Campai
     last_push = 0;
     for (int i = 0; i < frames && same_map(); i++) {
       if (health_f >= 0) *pg::entity_field(s.q.vm, 1, health_f) = pg::as_word(kTopUp);
+      // His breath kept full, so a look from under water sees a trap's hurt, not drowning.
+      if (air_f >= 0)
+        *pg::entity_field(s.q.vm, 1, air_f) = pg::as_word(static_cast<float>(s.sv.time) + 12.0f);
       if (!step(nullptr, 0) || !same_map()) break;
       look(doing);
       if (health_f >= 0 && float_at(s, 1, health_f) < kTopUp) hit = true;
@@ -506,7 +531,8 @@ inline void things_table(ge::lab::Lab& lab, const ThingsWatch& w, server::Campai
     run(doing);
   }
 
-  // Classes that showed nothing of their own yet: each of their first few things looked at again
+  // Classes that showed nothing of their own yet (and those `beside_classes` names): each of their
+  // first few things looked at again
   // with the player beside it (a trap's reach, a field shown only to a player who sees it), used
   // again from there, touched by the nearest monster (a path a monster takes), and shot.
   const auto own = [&](const Row& r) {
@@ -524,40 +550,72 @@ inline void things_table(ge::lab::Lab& lab, const ThingsWatch& w, server::Campai
                      ed.origin.z + 0.5f * (ed.mins.z + ed.maxs.z)};
   };
   // A spot about `reach` units from the thing's box where the player stands free and sees its
-  // middle; false when none of eight ways has one.
+  // middle; false when none of eight ways has one. A thing in a liquid is looked at from inside
+  // the same liquid (a line from air into water is no sight for a trap that pulls by sight), and
+  // a thing nobody stands beside (a field filling a doorway) from its own middle, last.
   int in_solid = 0, out_of_sight = 0;  // the spots tried and refused, for the table's note
   const auto beside = [&](int e, float reach, sh::Vec3f& at) {
     const auto& ed = s.sv.edicts[static_cast<size_t>(e)];
     const sh::Vec3f mid = middle(ed);
+    const int liquid = sh::world_contents(s.sv, mid);
+    const bool wet = liquid <= sh::kContentsWater && liquid >= sh::kContentsLava;
     const float half = 0.5f * std::max(ed.maxs.x - ed.mins.x, ed.maxs.y - ed.mins.y);
+    const auto spot = [&](const sh::Vec3f& p) {
+      // Free room: a short sweep of the player's box that does not start in solid.
+      const sh::HullTrace room =
+          sh::trace_move(s.sv, p, pmins, pmaxs, {p.x, p.y, p.z + 1}, sh::kTraceNoMonsters, 1);
+      if (room.startsolid || room.allsolid) {
+        in_solid++;
+        return false;
+      }
+      const sh::Vec3f eye{p.x, p.y, p.z + 22};
+      if (wet && sh::world_contents(s.sv, eye) != liquid) {
+        out_of_sight++;
+        return false;
+      }
+      const sh::HullTrace sight =
+          sh::trace_move(s.sv, eye, {0, 0, 0}, {0, 0, 0}, mid, sh::kTraceNoMonsters, 1);
+      const sh::Vec3f h = sight.endpos;
+      const sh::Vec3f lo = ed.origin + ed.mins, hi = ed.origin + ed.maxs;
+      const bool on_it = h.x >= lo.x - 16 && h.x <= hi.x + 16 && h.y >= lo.y - 16 &&
+                         h.y <= hi.y + 16 && h.z >= lo.z - 16 && h.z <= hi.z + 16;
+      if (sight.fraction < 0.98f && !on_it) {
+        out_of_sight++;
+        return false;
+      }
+      at = p;
+      return true;
+    };
     for (float up : {0.0f, 32.0f, -32.0f, 64.0f})  // heights about its middle
       for (float r : {reach, reach * 0.5f, reach * 0.25f, reach * 1.5f})
         for (int k = 0; k < 8; k++) {
           const float a = static_cast<float>(k) * 0.785398f;
-          const sh::Vec3f p{mid.x + static_cast<float>(ge::core::libm::cos(a)) * (r + half),
-                            mid.y + static_cast<float>(ge::core::libm::sin(a)) * (r + half),
-                            mid.z + up};
-          // Free room: a short sweep of the player's box that does not start in solid.
-          const sh::HullTrace room =
-              sh::trace_move(s.sv, p, pmins, pmaxs, {p.x, p.y, p.z + 1}, sh::kTraceNoMonsters, 1);
-          if (room.startsolid || room.allsolid) {
-            in_solid++;
-            continue;
-          }
-          const sh::Vec3f eye{p.x, p.y, p.z + 22};
-          const sh::HullTrace sight =
-              sh::trace_move(s.sv, eye, {0, 0, 0}, {0, 0, 0}, mid, sh::kTraceNoMonsters, 1);
-          const sh::Vec3f h = sight.endpos;
-          const sh::Vec3f lo = ed.origin + ed.mins, hi = ed.origin + ed.maxs;
-          const bool on_it = h.x >= lo.x - 16 && h.x <= hi.x + 16 && h.y >= lo.y - 16 &&
-                             h.y <= hi.y + 16 && h.z >= lo.z - 16 && h.z <= hi.z + 16;
-          if (sight.fraction < 0.98f && !on_it) {
-            out_of_sight++;
-            continue;
-          }
-          at = p;
-          return true;
+          if (spot({mid.x + static_cast<float>(ge::core::libm::cos(a)) * (r + half),
+                    mid.y + static_cast<float>(ge::core::libm::sin(a)) * (r + half), mid.z + up}))
+            return true;
         }
+    for (float up : {0.0f, 32.0f, -32.0f, 64.0f})
+      if (spot({mid.x, mid.y, mid.z + up})) return true;
+    return false;
+  };
+  // A spot beside the origin of a thing whose origin is far from its middle (a brush placed by
+  // its model, its origin the world's middle): a program asking whether a client is in view asks
+  // from the thing's origin, wherever its brush stands.
+  const auto beside_origin = [&](int e, sh::Vec3f& at) {
+    const auto& ed = s.sv.edicts[static_cast<size_t>(e)];
+    if (dist(ed.origin, middle(ed)) <= 64) return false;
+    for (float r : {0.0f, 32.0f, 64.0f, 128.0f})
+      for (int k = 0; k < (r == 0 ? 1 : 8); k++) {
+        const float a = static_cast<float>(k) * 0.785398f;
+        const sh::Vec3f p{ed.origin.x + static_cast<float>(ge::core::libm::cos(a)) * r,
+                          ed.origin.y + static_cast<float>(ge::core::libm::sin(a)) * r,
+                          ed.origin.z};
+        const sh::HullTrace room =
+            sh::trace_move(s.sv, p, pmins, pmaxs, {p.x, p.y, p.z + 1}, sh::kTraceNoMonsters, 1);
+        if (room.startsolid || room.allsolid) continue;
+        at = p;
+        return true;
+      }
     return false;
   };
   const auto monster_near = [&](int e) {
@@ -573,17 +631,50 @@ inline void things_table(ge::lab::Lab& lab, const ThingsWatch& w, server::Campai
     }
     return best;
   };
+  // Shot: a thing that takes damage, a rocket at its middle from beside it (every weapon given
+  // the way a single player's cheat gives them, then the rocket launcher chosen), until it is gone
+  // or the look's time is up.
+  const auto shoot = [&](size_t e, const sh::Vec3f& at, const std::set<int>& doing) {
+    const int ent = static_cast<int>(e);
+    const auto& ed = s.sv.edicts[e];
+    const sh::Vec3f mid = middle(ed);
+    s.sv.edicts[1].origin = at;
+    s.sv.edicts[1].velocity = {0, 0, 0};
+    const float dx = mid.x - at.x, dy = mid.y - at.y, dz = mid.z - (at.z + 22);
+    const sh::Vec3f aim{
+        -static_cast<float>(ge::core::libm::atan2(dz, std::sqrt(dx * dx + dy * dy))) * 57.29578f,
+        static_cast<float>(ge::core::libm::atan2(dy, dx)) * 57.29578f, 0};
+    sh::Packet p;
+    for (int i = 0; i < frames && same_map() && live(ent); i++) {
+      p.sequence = static_cast<uint32_t>(i + 1);
+      for (sh::MoveCmd& cmd : p.cmds) {
+        cmd.msec = 14;
+        cmd.angles = aim;
+        cmd.impulse = static_cast<uint8_t>(i == 0 ? 9 : i == 2 ? 7 : 0);
+        cmd.buttons = i > 4 && (i & 1) ? 1 : 0;
+      }
+      if (health_f >= 0) *pg::entity_field(s.q.vm, 1, health_f) = pg::as_word(kTopUp);
+      s.sv.edicts[1].origin = at;
+      if (!step(&p, 1) || !same_map()) break;
+      look(doing);
+    }
+    return live(ent);
+  };
   int besides = 0;
   constexpr int kBesideEach = 3;
   gl::LabTable near{"each idle class's first things looked at from beside (a scripted look)",
                     {"entity", "class (the map's)", "player stood", "most push (units/s)", "hurt",
-                     "used", "monster's new goal", "shot"},
+                     "used", "touched", "monster's new goal", "shot"},
                     {}};
   std::vector<int> seen(rows.size(), 0);
+  home();  // the player whole again after the uses and touches (an exit's intermission ended)
   for (size_t e = sh::kMaxClients + 1; e < things.size() && same_map(); e++) {
     const Thing& t = things[e];
     const int ent = static_cast<int>(e);
-    if (t.cls < 0 || !live(ent) || own(rows[static_cast<size_t>(t.cls)]) ||
+    if (t.cls < 0 || !live(ent) ||
+        (own(rows[static_cast<size_t>(t.cls)]) &&
+         ("," + beside_classes + ",").find("," + rows[static_cast<size_t>(t.cls)].name + ",") ==
+             std::string::npos) ||
         seen[static_cast<size_t>(t.cls)] >= kBesideEach)
       continue;
     seen[static_cast<size_t>(t.cls)]++;
@@ -611,7 +702,35 @@ inline void things_table(ge::lab::Lab& lab, const ThingsWatch& w, server::Campai
         look(doing);
         run(doing);
         used_how = user == ent ? "itself" : "its user " + std::to_string(user);
+        // A class asked for by name: used again with the player beside its origin as well.
+        sh::Vec3f from;
+        if (("," + beside_classes + ",").find("," + rows[static_cast<size_t>(t.cls)].name + ",") !=
+                std::string::npos &&
+            live(ent) && beside_origin(ent, from)) {
+          s.sv.edicts[1].origin = from;
+          s.sv.edicts[1].velocity = {0, 0, 0};
+          call_as(s, f, word_at(s, user, f.use), user);
+          look(doing);
+          run(doing);
+          used_how += ", again beside its origin";
+        }
       }
+    }
+    // Touched by the player standing there (a button that answers only a player's touch).
+    std::string touch_seen = "-";
+    if (stand && live(ent) && word_at(s, ent, f.touch) > 0) {
+      s.sv.edicts[1].origin = at;
+      s.sv.edicts[1].velocity = {0, 0, 0};
+      se::enter_qc(s.q, s.sv);
+      s.q.vm.globals[static_cast<size_t>(f.self)] =
+          static_cast<uint32_t>(pg::entity_value(s.q.vm, ent));
+      s.q.vm.globals[static_cast<size_t>(f.other)] =
+          static_cast<uint32_t>(pg::entity_value(s.q.vm, 1));
+      se::run_qc(s.q, word_at(s, ent, f.touch));
+      se::leave_qc(s.q);
+      look(doing);
+      run(doing);
+      touch_seen = "yes";
     }
     if (const int m = monster_near(ent); m > 0 && live(ent) && word_at(s, ent, f.touch) > 0) {
       const int32_t goal0 = word_at(s, m, goal_f);
@@ -628,42 +747,120 @@ inline void things_table(ge::lab::Lab& lab, const ThingsWatch& w, server::Campai
       look(doing);
       run(doing);  // past a monster's wait before another path may take it
     }
-    // Shot: a thing that takes damage, a rocket at its middle from beside it (every weapon given
-    // the way a single player's cheat gives them, then the rocket launcher chosen).
-    if (stand && live(ent) && takedamage_f >= 0 && float_at(s, ent, takedamage_f) > 0) {
-      const auto& ed = s.sv.edicts[e];
-      const sh::Vec3f mid = middle(ed);
-      s.sv.edicts[1].origin = at;
-      s.sv.edicts[1].velocity = {0, 0, 0};
-      const float dx = mid.x - at.x, dy = mid.y - at.y, dz = mid.z - (at.z + 22);
-      const sh::Vec3f aim{
-          -static_cast<float>(ge::core::libm::atan2(dz, std::sqrt(dx * dx + dy * dy))) * 57.29578f,
-          static_cast<float>(ge::core::libm::atan2(dy, dx)) * 57.29578f, 0};
-      sh::Packet p;
-      for (int i = 0; i < frames && same_map() && live(ent); i++) {
-        p.sequence = static_cast<uint32_t>(i + 1);
-        for (sh::MoveCmd& cmd : p.cmds) {
-          cmd.msec = 14;
-          cmd.angles = aim;
-          cmd.impulse = static_cast<uint8_t>(i == 0 ? 9 : i == 2 ? 7 : 0);
-          cmd.buttons = i > 4 && (i & 1) ? 1 : 0;
-        }
-        if (health_f >= 0) *pg::entity_field(s.q.vm, 1, health_f) = pg::as_word(kTopUp);
-        s.sv.edicts[1].origin = at;
-        if (!step(&p, 1) || !same_map()) break;
-        look(doing);
-      }
-      shot_seen = live(ent) ? "stood" : "gone";
-    }
+    if (stand && live(ent) && takedamage_f >= 0 && float_at(s, ent, takedamage_f) > 0)
+      shot_seen = shoot(e, at, doing) ? "stood" : "gone";
     near.rows.push_back({std::to_string(ent), rows[static_cast<size_t>(t.cls)].name,
-                         stand ? "yes" : "no spot", push_seen, hurt_seen, used_how, goal_seen,
-                         shot_seen});
+                         stand ? "at " + ge::core::num::to_fixed(at.x, 0) + " " +
+                                     ge::core::num::to_fixed(at.y, 0) + " " +
+                                     ge::core::num::to_fixed(at.z, 0) + " (" +
+                                     std::to_string(sh::world_contents(s.sv, at)) + ")"
+                               : "no spot",
+                         push_seen, hurt_seen, used_how, touch_seen, goal_seen, shot_seen});
     home();
   }
   if (!near.rows.empty()) {
     lab.table(near, gl::Det::measured);
     lab.note("spots beside refused: " + std::to_string(in_solid) + " in solid, " +
              std::to_string(out_of_sight) + " out of sight of the thing's middle");
+  }
+
+  // The classes `hurt_classes` names (a comma list of the map's class names), each of their things
+  // shot from beside it until it is gone or the look's time is up: what a monster does only when it
+  // is hurt (the copies a boss makes at its markers, a teleport away).
+  if (!hurt_classes.empty()) {
+    gl::LabTable hurt_t{
+        "each thing of the classes asked for, shot from beside it",
+        {"entity", "class (the map's)", "player stood", "health / blows", "monsters before",
+         "monsters after", "the new ones beside", "health after"},
+        {}};
+    const std::string list = "," + hurt_classes + ",";
+    // Each monster alive now and not yet `known`, by the class of the placed thing nearest it
+    // within 64 units where it is first seen (a marker a copy rose at), "nothing" when none is.
+    const auto risen_beside = [&](std::set<int>& known, std::map<std::string, int>& by) {
+      for (int m = sh::kMaxClients + 1; m < s.sv.num_edicts; m++) {
+        if (known.count(m) != 0 || !live(m) ||
+            (static_cast<int>(float_at(s, m, flags_f)) & 32) == 0 || float_at(s, m, health_f) <= 0)
+          continue;
+        known.insert(m);
+        std::string near_cls = "nothing";
+        float best = 64;
+        for (size_t o = sh::kMaxClients + 1; o < things.size(); o++) {
+          if (things[o].cls < 0 || static_cast<int>(o) == m) continue;
+          const float d = dist(s.sv.edicts[o].origin, s.sv.edicts[static_cast<size_t>(m)].origin);
+          if (d < best) best = d, near_cls = rows[static_cast<size_t>(things[o].cls)].name;
+        }
+        by[near_cls]++;
+      }
+    };
+    for (size_t e = sh::kMaxClients + 1; e < things.size() && same_map(); e++) {
+      const Thing& t = things[e];
+      const int ent = static_cast<int>(e);
+      if (t.cls < 0 || !live(ent) ||
+          list.find("," + rows[static_cast<size_t>(t.cls)].name + ",") == std::string::npos)
+        continue;
+      const std::set<int> doing{t.cls};
+      sh::Vec3f at;
+      const bool stand = beside(ent, 160, at);
+      // The monsters alive now (a boss's copies rise as new ones, in slots freed or new).
+      const auto monsters = [&] {
+        std::set<int> alive;
+        for (int m = sh::kMaxClients + 1; m < s.sv.num_edicts; m++)
+          if (live(m) && (static_cast<int>(float_at(s, m, flags_f)) & 32) != 0 &&
+              float_at(s, m, health_f) > 0)
+            alive.insert(m);
+        return alive;
+      };
+      const std::set<int> alive0 = monsters();
+      const int before = static_cast<int>(alive0.size());
+      std::set<int> known = alive0;
+      std::map<std::string, int> risen;
+      const float health0 = health_f >= 0 ? float_at(s, ent, health_f) : 0;
+      int blows = 0;
+      if (stand) {
+        // Blows of 25 from the player standing beside it, half a second apart (the program's own
+        // damage call, as a hit deals it), until it is gone or 40 have landed: each one a pain
+        // the monster may answer.
+        s.sv.edicts[1].origin = at;
+        s.sv.edicts[1].velocity = {0, 0, 0};
+        const int fn = pg::find_function(*s.q.vm.progs, "T_Damage");
+        for (; fn > 0 && blows < 40 && same_map() && live(ent) && float_at(s, ent, health_f) > 0;
+             blows++) {
+          se::enter_qc(s.q, s.sv);
+          pg::Vm& vm = s.q.vm;
+          pg::set_global_int(vm, pg::parm(0), pg::entity_value(vm, ent));
+          pg::set_global_int(vm, pg::parm(1), pg::entity_value(vm, 1));
+          pg::set_global_int(vm, pg::parm(2), pg::entity_value(vm, 1));
+          pg::set_global_float(vm, pg::parm(3), 25);
+          pg::call_function(vm, fn);
+          pg::clear_fault(vm);
+          se::leave_qc(s.q);
+          sh::Packet p;
+          for (int i = 0; i < 36 && same_map(); i++) {
+            p.sequence = static_cast<uint32_t>(i + 1);
+            for (sh::MoveCmd& cmd : p.cmds) cmd.msec = 14;
+            if (health_f >= 0) *pg::entity_field(s.q.vm, 1, health_f) = pg::as_word(kTopUp);
+            s.sv.edicts[1].origin = at;
+            if (!step(&p, 1)) break;
+            look(doing);
+            if (i % 6 == 0) risen_beside(known, risen);
+          }
+        }
+        if (fn <= 0) shoot(e, at, doing);  // a program with no damage call: rockets instead
+        run(doing);  // what it set going (a copy rising at a marker) let play out
+        risen_beside(known, risen);
+      }
+      std::string risen_text;
+      for (const auto& [cls, n] : risen)
+        risen_text += (risen_text.empty() ? "" : ", ") + std::to_string(n) + " " + cls;
+      hurt_t.rows.push_back(
+          {std::to_string(ent), rows[static_cast<size_t>(t.cls)].name, stand ? "yes" : "no spot",
+           ge::core::num::to_fixed(health0, 0) + " / " + std::to_string(blows),
+           std::to_string(before), std::to_string(monsters().size()),
+           risen_text.empty() ? std::string("-") : risen_text,
+           live(ent) ? ge::core::num::to_fixed(float_at(s, ent, health_f), 0) : "gone"});
+      home();
+    }
+    lab.table(hurt_t, gl::Det::measured);
   }
 
   std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.name < b.name; });
@@ -691,6 +888,7 @@ inline void things_table(ge::lab::Lab& lab, const ThingsWatch& w, server::Campai
   lab.metric("things.player_revived", revived, "count");
   lab.metric("things.faults", static_cast<double>(faults_now - faults_before), "count");
   lab.metric("things.level_changes_held", held_back, "count");
+  lab.metric("things.intermissions_ended", out_of_intermission, "count");
   if (!same_map()) {
     lab.note("the level ended while its things were used: the watch stopped there");
   } else if (s.q.faults > faults_before) {

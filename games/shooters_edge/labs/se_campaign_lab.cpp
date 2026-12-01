@@ -476,7 +476,8 @@ void pack_campaign(gl::Lab& lab, const Loaded& l) {
   o.load = &pack_map;
   o.load_ctx = &maps;
   o.registered = l.pop_lmp;
-  o.settings = {"skill " + lab.arg("skill"), "deathmatch 0", "coop " + lab.arg("coop")};
+  o.settings = {"skill " + lab.arg("skill"), "deathmatch " + lab.arg("deathmatch"),
+                "coop " + lab.arg("coop"), "teamplay " + lab.arg("teamplay")};
   sv::Campaign c;
   std::string error;
   const std::string map = lab.arg("map");
@@ -488,7 +489,9 @@ void pack_campaign(gl::Lab& lab, const Loaded& l) {
   t.rows.push_back({"started", ok ? "yes" : "no: " + error});
   if (ok) {
     sv::campaign_join(c, 0, "player");
-    if (lab.arg_num("things") > 0) la::things_table(lab, things, c, l.progs, lab.arg_num("things"));
+    if (lab.arg_num("things") > 0)
+      la::things_table(lab, things, c, l.progs, lab.arg_num("things"), lab.arg("hurt"),
+                       lab.arg("beside"));
     if (lab.arg_num("movers") > 0) la::movers_table(lab, c, l.progs, lab.arg_num("movers"));
     if (lab.arg_num("pickups") > 0) {
       const la::PickupCounts n = la::pickups_table(lab, c, l.progs, lab.arg_num("pickups"));
@@ -914,6 +917,10 @@ const gl::LabSpec kSpec{
         {"map", "start", "with --game: the map the campaign starts on"},
         {"skill", "1", "with --game: the skill the campaign is played at"},
         {"coop", "0", "with --game: the `coop` setting the campaign starts with"},
+        {"deathmatch", "0",
+         "with --game: the `deathmatch` setting the map starts with (a deathmatch look at what "
+         "the program spawns only there)"},
+        {"teamplay", "0", "with --game: the `teamplay` setting the map starts with"},
         {"seconds", "5", "with --game: how long the map runs after the player joins, s"},
         {"then", "", "with --game: a console line run after that (`changelevel e1m2`)"},
         {"forward", "0", "with --game: the forward axis the player holds every frame, units/s"},
@@ -934,6 +941,12 @@ const gl::LabSpec kSpec{
          "this long and then while each name it targets is used in turn (this long each): what "
          "each class did (moved, turned, shown, hidden, animated, removed, made, sounded, hurt), "
          "by the class name the map gave it"},
+        {"hurt", "",
+         "with --things: the map's class names (a comma list) whose every thing is then shot "
+         "from beside it, and what it did when hurt watched (a boss's copies at its markers)"},
+        {"beside", "",
+         "with --things: the map's class names (a comma list) looked at again from beside their "
+         "first things even when they acted (a field shown only to a player who sees it)"},
         {"pickups", "0",
          "with --game, s: every item and weapon of the map touched by the player in turn, then "
          "the map run this long: whether each is still shown (in single player and co-op a taken "

@@ -6,8 +6,10 @@
 //     until the player stands again;
 //  3. that player leaves and joins again;
 //  4. each key (item_key*) taken by the first player, then by the second where it lay (a key
-//     the map removes when its twin is taken is left out);
-//  5. on the last map, its last foe struck down as the telefrag does: the ending for both;
+//     the map removes when its twin is taken, or one it shows only when a trigger brings it, is
+//     left out);
+//  5. on the last map, its last foe struck down as the telefrag does (a pack's own too: Armagon,
+//     the time machine): the ending for both;
 //  6. the first is put inside the map's exit (each trigger_changelevel in turn, the first that
 //     changes the map) and both press attack through the intermission: the next map is the exit's,
 //     both players are on it, alive, with the weapons they carried.
@@ -28,6 +30,7 @@
 #include "classicenhance/source.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
+#include "pack_mod.hpp"
 #include "progs/file.hpp"
 #include "progs/vm.hpp"
 #include "shooters_edge/bots/coop_run.hpp"
@@ -52,6 +55,13 @@ constexpr int kSecond = 72;
 const char* const kEveryMap =
     "start,e1m1,e1m2,e1m3,e1m4,e1m5,e1m6,e1m7,e1m8,e2m1,e2m2,e2m3,e2m4,e2m5,e2m6,e2m7,e3m1,e3m2,"
     "e3m3,e3m4,e3m5,e3m6,e3m7,e4m1,e4m2,e4m3,e4m4,e4m5,e4m6,e4m7,e4m8,end";
+// A mission pack's campaign (`--mod`): its start map, its episodes in order with their secret
+// levels, and its end.
+const char* const kScourgeMaps =
+    "start,hip1m1,hip1m2,hip1m3,hip1m4,hip1m5,hip2m1,hip2m2,hip2m3,hip2m4,hip2m5,hip2m6,hip3m1,"
+    "hip3m2,hip3m3,hip3m4,hipdm1,hipend";
+const char* const kDissolutionMaps =
+    "start,r1m1,r1m2,r1m3,r1m4,r1m5,r1m6,r1m7,r2m1,r2m2,r2m3,r2m4,r2m5,r2m6,r2m7,r2m8";
 
 struct PackMaps {
   std::vector<uint8_t> content;
@@ -134,9 +144,14 @@ void put(sv::QcServer& s, int player, sh::Vec3f at) {
   sh::link_edict(s.sv, player, true);
 }
 
-// The map's exits: each trigger_changelevel's box middle and the map it names.
-std::vector<std::pair<sh::Vec3f, std::string>> exits(sv::QcServer& s) {
-  std::vector<std::pair<sh::Vec3f, std::string>> out;
+// The map's exits: each trigger_changelevel, its box middle and the map it names.
+struct Way {
+  int entity = 0;
+  sh::Vec3f at;
+  std::string next;
+};
+std::vector<Way> exits(sv::QcServer& s) {
+  std::vector<Way> out;
   const pg::Def* map_field = pg::find_field(*s.q.vm.progs, "map");
   for (int e = 1; e < s.sv.num_edicts; e++) {
     const sh::Edict& ed = s.sv.edicts[static_cast<size_t>(e)];
@@ -147,7 +162,7 @@ std::vector<std::pair<sh::Vec3f, std::string>> exits(sv::QcServer& s) {
           s.q.vm, static_cast<int32_t>(*pg::entity_field(s.q.vm, e, map_field->offset)));
       next = m == nullptr ? "" : m;
     }
-    out.push_back({(ed.absmin + ed.absmax) * 0.5f, next});
+    out.push_back({e, (ed.absmin + ed.absmax) * 0.5f, next});
   }
   return out;
 }
@@ -169,6 +184,53 @@ void hurt(sv::QcServer& s, int victim, float amount) {
   pg::call_function(vm, fn);
   pg::clear_fault(vm);
   shooters_edge::sim::leave_qc(s.q);
+}
+
+// The entity's own `use` (or `touch`) with the first player as `other` and activator, as a trigger
+// aimed at it calls it: a foe the map hides until its moment (Scourge of Armagon's last boss) is
+// brought in this way, and an exit no spot reaches is touched.
+void call_field(sv::QcServer& s, int target, const char* field) {
+  const pg::Progs& progs = *s.q.vm.progs;
+  const pg::Def* use_f = pg::find_field(progs, field);
+  const pg::Def* activator = pg::find_global(progs, "activator");
+  if (use_f == nullptr) return;
+  pg::Vm& vm = s.q.vm;
+  const int32_t fn = static_cast<int32_t>(*pg::entity_field(vm, target, use_f->offset));
+  if (fn <= 0) return;
+  shooters_edge::sim::enter_qc(s.q, s.sv);
+  pg::set_global_int(vm, pg::vm_layout(vm).g.self, pg::entity_value(vm, target));
+  pg::set_global_int(vm, pg::vm_layout(vm).g.other, pg::entity_value(vm, 1));
+  if (activator != nullptr) pg::set_global_int(vm, activator->offset, pg::entity_value(vm, 1));
+  pg::call_function(vm, fn);
+  pg::clear_fault(vm);
+  shooters_edge::sim::leave_qc(s.q);
+}
+void use(sv::QcServer& s, int target) { call_field(s, target, "use"); }
+
+// A field's raw word on an entity (a function's or a string's number), 0 when the program has none.
+int32_t word(sv::QcServer& s, int e, const char* field) {
+  const pg::Def* d = pg::find_field(*s.q.vm.progs, field);
+  return d == nullptr ? 0 : static_cast<int32_t>(*pg::entity_field(s.q.vm, e, d->offset));
+}
+std::string text(sv::QcServer& s, int e, const char* field) {
+  const char* t = pg::vm_string(s.q.vm, word(s, e, field));
+  return t == nullptr ? "" : t;
+}
+
+// The head of the chain of targets that ends at `e`: whoever targets `e`'s name, whoever targets
+// that one's, up to an entity no one targets (a trigger the player sets off), at most 8 steps up.
+int chain_head(sv::QcServer& s, int e) {
+  for (int step = 0; step < 8; step++) {
+    const std::string name = text(s, e, "targetname");
+    if (name.empty()) return e;
+    int up = -1;
+    for (int k = 1; k < s.sv.num_edicts && up < 0; k++)
+      if (!s.sv.edicts[static_cast<size_t>(k)].free && k != e && text(s, k, "target") == name)
+        up = k;
+    if (up < 0) return e;
+    e = up;
+  }
+  return e;
 }
 
 Row sweep_map(const pg::Progs& progs, const sv::CampaignOptions& co, const std::string& map) {
@@ -232,12 +294,16 @@ Row sweep_map(const pg::Progs& progs, const sv::CampaignOptions& co, const std::
   // away when its twin is picked up is not counted.
   if (sv::QcServer* s = w.qs()) {
     const std::vector<int> keys = of_class(*s, "item_key");
-    int both = 0, lying = 0;
+    int both = 0, lying = 0, hidden = 0;
     for (const int k : keys) {
       sv::QcServer* q = w.qs();
       if (q == nullptr) break;
       const sh::Edict& ed = q->sv.edicts[static_cast<size_t>(k)];
-      if (ed.free) continue;  // taken away by the map when its twin was picked up
+      if (ed.free) continue;            // taken away by the map when its twin was picked up
+      if (ed.solid == sh::kSolidNot) {  // hidden until the map shows it (a key a trigger brings)
+        hidden++;
+        continue;
+      }
       lying++;
       const sh::Vec3f at = ed.origin + (ed.mins + ed.maxs) * 0.5f;
       const float had[2] = {w.items(0), w.items(1)};
@@ -250,24 +316,76 @@ Row sweep_map(const pg::Progs& progs, const sv::CampaignOptions& co, const std::
       w.run(kSecond / 2, false, error);
       if (w.items(0) != had[0] && w.items(1) != had[1]) both++;
     }
-    if (!keys.empty()) r.keys = std::to_string(both) + " of " + std::to_string(lying) + " by both";
+    if (!keys.empty())
+      r.keys = std::to_string(both) + " of " + std::to_string(lying) + " by both" +
+               (hidden > 0 ? ", " + std::to_string(hidden) + " not shown yet" : "");
   }
 
-  // The finale: the map's last foe (monster_oldone) struck down as the telefrag does, then the
-  // ending's intermission for both.
-  if (sv::QcServer* s = w.qs(); s != nullptr && !of_class(*s, "monster_oldone").empty()) {
+  // The finale: the campaign's last foe struck down as the telefrag does (Quake's monster_oldone,
+  // Scourge of Armagon's monster_armagon, Dissolution of Eternity's time machine, which ends the
+  // game once broken), then the ending's intermission for both.
+  int last_foe = -1;
+  if (sv::QcServer* s = w.qs())
+    for (const char* foe : {"monster_oldone", "monster_armagon", "item_time_machine"})
+      if (const std::vector<int> of = of_class(*s, foe); last_foe < 0 && !of.empty())
+        last_foe = of.front();
+  if (sv::QcServer* s = w.qs(); s != nullptr && last_foe > 0) {
     const pg::Def* inter = pg::find_global(*s->q.vm.progs, "intermission_running");
-    hurt(*s, of_class(*s, "monster_oldone").front(), 50000);
     int f = 0;
+    // A foe the map brings in at its moment: the map's own way to it is followed up from the
+    // foe (whoever targets it, whoever targets that) to the trigger at its head, which the player
+    // sets off, so the scene the map plays round the foe (lights, doors, the floor it fights on,
+    // the scene after its death) plays too; a hidden foe no trigger heads is used directly.
+    const int head = chain_head(*s, last_foe);
+    const bool hidden = s->sv.edicts[static_cast<size_t>(last_foe)].solid == sh::kSolidNot;
+    if (head != last_foe && word(*s, head, "touch") > 0) {
+      call_field(*s, head, "touch");
+    } else if (hidden) {
+      use(*s, last_foe);
+    }
+    if (head != last_foe || hidden) {
+      for (int k = 0; k < 30 * kSecond && s != nullptr &&
+                      s->sv.edicts[static_cast<size_t>(last_foe)].solid == sh::kSolidNot;
+           k += 6, f += 6) {
+        w.run(6, false, error);
+        s = w.qs();
+      }
+      // Given time to rise; a foe already standing waits for its chain's relays (Scourge of
+      // Armagon's wakes 14 s after the arena's trigger).
+      const int rise = hidden ? 3 * kSecond : 16 * kSecond;
+      w.run(rise, false, error);
+      f += rise;
+      s = w.qs();
+      if (s != nullptr)  // the foe that rose may be a new entity in the stand-in's place
+        if (const std::vector<int> of = of_class(*s, class_of(*s, last_foe)); !of.empty())
+          last_foe = of.back();
+    }
+    const std::string foe_class = s != nullptr ? class_of(*s, last_foe) : "";
+    if (s != nullptr) hurt(*s, last_foe, 50000);
     const auto running = [&] {
       sv::QcServer* q = w.qs();
       return q != nullptr && inter != nullptr && pg::global_float(q->q.vm, inter->offset) != 0;
     };
-    for (; f < 30 * kSecond && !running(); f += 6) w.run(6, false, error);
+    // The ending may play a scene first (Scourge of Armagon's: waits, a walk, its end text).
+    for (; f < 420 * kSecond && !running(); f += 6) w.run(6, false, error);
     if (running()) w.run(20 * kSecond, false, error);  // the ending's scenes play out
+    std::string foe_left = "gone";
+    if (sv::QcServer* q = w.qs(); q != nullptr && !q->sv.edicts[static_cast<size_t>(last_foe)].free)
+      foe_left =
+          class_of(*q, last_foe) + " " +
+          std::to_string(static_cast<int>(w.field(last_foe, q->q.layout->f.health))) + " solid " +
+          std::to_string(static_cast<int>(q->sv.edicts[static_cast<size_t>(last_foe)].solid)) +
+          " frame " + std::to_string(static_cast<int>(w.field(last_foe, q->q.layout->f.frame)));
+    if (sv::QcServer* q = w.qs())  // a stand-in walking the ending's scene, and where it stopped
+      for (int e : of_class(*q, "monster_decoy")) {
+        const sh::Vec3f o = q->sv.edicts[static_cast<size_t>(e)].origin;
+        foe_left += ", a decoy at " + std::to_string(static_cast<int>(o.x)) + " " +
+                    std::to_string(static_cast<int>(o.y)) + " " +
+                    std::to_string(static_cast<int>(o.z));
+      }
     r.finale = running() && w.active(0) && w.active(1)
                    ? "the end in " + ge::core::num::to_fixed(f / 72.0, 1) + " s"
-                   : "no ending";
+                   : "no ending (" + foe_class + " struck, then " + foe_left + ")";
     if (running()) return done(r);
   }
 
@@ -284,11 +402,22 @@ Row sweep_map(const pg::Progs& progs, const sv::CampaignOptions& co, const std::
   const auto kept = [&](int slot) { return static_cast<int>(w.items(slot)) & ~kKeys; };
   const int carried = kept(0);
   const size_t before = w.c.history.size();
-  for (const auto& [at, next] : ways) {
+  // Each way out is stood in first; one the player cannot stand in (under a floor that drops,
+  // in a pit that kills) is touched by script, which proves where it leads but not the way there.
+  std::vector<std::pair<int, int>> tries;  // (way, touched by script)
+  tries.reserve(ways.size() * 2);
+  for (int k = 0; k < static_cast<int>(ways.size()); k++) tries.push_back({k, 0});
+  for (int k = 0; k < static_cast<int>(ways.size()); k++) tries.push_back({k, 1});
+  for (const auto& [k, by_script] : tries) {
+    const sh::Vec3f at = ways[static_cast<size_t>(k)].at;
     if (sv::QcServer* q = w.qs()) {
-      sh::Edict& p = q->sv.edicts[1];
-      p.origin = at;
-      sh::link_edict(q->sv, 1, true);
+      if (by_script != 0) {
+        call_field(*q, ways[static_cast<size_t>(k)].entity, "touch");
+      } else {
+        sh::Edict& p = q->sv.edicts[1];
+        p.origin = at;
+        sh::link_edict(q->sv, 1, true);
+      }
     }
     int f = 0;
     for (; f < 20 * kSecond && w.c.history.size() == before; f += 6) {
@@ -298,10 +427,19 @@ Row sweep_map(const pg::Progs& progs, const sv::CampaignOptions& co, const std::
       }
     }
     if (w.c.history.size() != before) {
-      r.exit = "out in " + ge::core::num::to_fixed(f / 72.0, 1) + " s";
+      r.exit = (by_script != 0 ? "touched by script, out in " : "out in ") +
+               ge::core::num::to_fixed(f / 72.0, 1) + " s";
       break;
     }
     r.exit = "never left";
+    if (sv::QcServer* q = w.qs()) {  // where the way out put the player, and where he ended
+      const sh::Vec3f o = q->sv.edicts[1].origin;
+      const auto xyz = [](sh::Vec3f v) {
+        return std::to_string(static_cast<int>(v.x)) + " " + std::to_string(static_cast<int>(v.y)) +
+               " " + std::to_string(static_cast<int>(v.z));
+      };
+      r.exit += ": put at " + xyz(at) + ", stood at " + xyz(o);
+    }
   }
   if (w.c.history.size() == before) return done(r);
   r.next = w.c.history.back();
@@ -341,6 +479,12 @@ void run(gl::Lab& lab) {
       return;
     }
     packs.content = src.content();
+    const std::string& mod = lab.arg("mod");
+    if (!mod.empty() && !shooters_edge::labs::lay_mod(game, mod, packs.content, error)) {
+      lab.fail("se-coop-sweep: the mission pack: " + error,
+               "next: pass --game=<the game's folder> with <folder>/" + mod + "/pak0.pak beside");
+      return;
+    }
     if (!ge::vfs::read_pak(packs.content, &packs.pak, &error)) {
       lab.fail("se-coop-sweep: the pack does not read: " + error, "next: check the --game path");
       return;
@@ -349,11 +493,14 @@ void run(gl::Lab& lab) {
     co.load_ctx = &packs;
     co.registered = ge::vfs::pak_find(packs.pak, "gfx/pop.lmp") != nullptr;
     co.wide_models = true;
-    std::stringstream in(lab.arg("maps").empty() ? kEveryMap : lab.arg("maps"));
+    const char* every = mod == "hipnotic" ? kScourgeMaps
+                        : mod == "rogue"  ? kDissolutionMaps
+                                          : kEveryMap;
+    std::stringstream in(lab.arg("maps").empty() ? every : lab.arg("maps"));
     for (std::string m; std::getline(in, m, ',');)
       if (ge::vfs::pak_find(packs.pak, ("maps/" + m + ".bsp").c_str()) != nullptr)
         maps.push_back(m);
-    if (lab.arg("progs") == "pack") {
+    if (lab.arg("progs") == "pack" || !mod.empty()) {
       const ge::vfs::PakEntry* e = ge::vfs::pak_find(packs.pak, "progs.dat");
       const std::span<const uint8_t> bytes =
           e != nullptr ? ge::vfs::pak_file(packs.content, *e) : std::span<const uint8_t>{};
@@ -411,6 +558,9 @@ const gl::LabSpec kSpec{
         {"maps", "",
          "with --game: the maps, a comma list (none: every campaign map the packs hold)"},
         {"progs", "", "pack: the pack's own program (progs.dat) instead of our campaign"},
+        {"mod", "",
+         "a mission pack's folder (hipnotic, rogue) laid over --game: its own program and its "
+         "campaign's maps"},
         {"skill", "1", "the campaign's skill (0..3)"},
         {"seed", "1", "the campaign's seed"},
     },
