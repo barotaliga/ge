@@ -18,104 +18,131 @@ namespace {
 uint32_t* field(QcProgram& q, int e, int f) { return pg::entity_field(q.vm, e, f); }
 
 void put_f(QcProgram& q, int e, int f, float v) { *field(q, e, f) = pg::as_word(v); }
-void put_i(QcProgram& q, int e, int f, int32_t v) { *field(q, e, f) = static_cast<uint32_t>(v); }
 void put_v(QcProgram& q, int e, int f, sh::Vec3f v) {
   uint32_t* w = field(q, e, f);
   w[0] = pg::as_word(v.x);
   w[1] = pg::as_word(v.y);
   w[2] = pg::as_word(v.z);
 }
-void put_e(QcProgram& q, int e, int f, int number) {
-  put_i(q, e, f, pg::entity_value(q.vm, number));
-}
-float get_f(QcProgram& q, int e, int f) { return pg::as_float(*field(q, e, f)); }
-int32_t get_i(QcProgram& q, int e, int f) { return static_cast<int32_t>(*field(q, e, f)); }
-sh::Vec3f get_v(QcProgram& q, int e, int f) {
-  const uint32_t* w = field(q, e, f);
-  return {pg::as_float(w[0]), pg::as_float(w[1]), pg::as_float(w[2])};
-}
-// An entity field's number; a value that names no entity in use reads as the world.
-int get_e(QcProgram& q, int e, int f) {
-  const int n = pg::entity_number(q.vm, get_i(q, e, f));
-  return n < 0 ? 0 : n;
-}
 // The loop keeps these as ints; QC as floats.
 int float_int(float v) { return v != v ? 0 : static_cast<int>(v); }
 float int_float(int v) { return static_cast<float>(v); }
 
-void mirror_in(QcProgram& q, int e) {
+// The mirror runs over every entity at each call in and out, so it reads the layout's offsets once
+// and each entity's record from one base: a write through a word may alias the layout's ints, so
+// read through `q` each field's offset was loaded again (docs/perf.md § The QC mirror).
+struct Words {
+  uint32_t* w;
+  void f(int at, float v) const { w[at] = pg::as_word(v); }
+  void i(int at, int32_t v) const { w[at] = static_cast<uint32_t>(v); }
+  void v(int at, sh::Vec3f x) const {
+    w[at] = pg::as_word(x.x);
+    w[at + 1] = pg::as_word(x.y);
+    w[at + 2] = pg::as_word(x.z);
+  }
+  float gf(int at) const { return pg::as_float(w[at]); }
+  int32_t gi(int at) const { return static_cast<int32_t>(w[at]); }
+  sh::Vec3f gv(int at) const { return {pg::as_float(w[at]), pg::as_float(w[at + 1]), pg::as_float(w[at + 2])}; }
+};
+
+// The offsets and the entity step, read once for a whole pass of the mirror.
+struct Plan {
+  pg::LayoutFields fl;
+  OptionalFields of;
+  int32_t step = 0, count = 0;
+};
+Plan plan_of(const QcProgram& q) {
+  return {q.layout->f, q.fields, q.vm.entity_bytes, q.vm.num_entities};
+}
+
+// An entity value's number as `pg::entity_number` answers, the world (0) for one in no use.
+int ref_number(int32_t value, int32_t step, int32_t count) {
+  if (step <= 0 || value < 0 || value % step != 0) return 0;
+  const int32_t n = value / step;
+  return n < count ? n : 0;
+}
+
+void mirror_in(QcProgram& q, const Plan& p, int e) {
   const sh::Edict& d = q.sv->edicts[static_cast<size_t>(e)];
-  put_f(q, e, q.layout->f.modelindex, int_float(d.modelindex));
-  put_v(q, e, q.layout->f.absmin, d.absmin);
-  put_v(q, e, q.layout->f.absmax, d.absmax);
-  put_f(q, e, q.layout->f.ltime, d.ltime);
-  put_f(q, e, q.layout->f.movetype, int_float(d.movetype));
-  put_f(q, e, q.layout->f.solid, int_float(d.solid));
-  put_v(q, e, q.layout->f.origin, d.origin);
-  put_v(q, e, q.layout->f.velocity, d.velocity);
-  put_v(q, e, q.layout->f.angles, d.angles);
-  put_v(q, e, q.layout->f.avelocity, d.avelocity);
-  put_v(q, e, q.layout->f.mins, d.mins);
-  put_v(q, e, q.layout->f.maxs, d.maxs);
-  put_v(q, e, q.layout->f.size, d.size);
-  put_i(q, e, q.layout->f.touch, d.touch);
-  put_i(q, e, q.layout->f.think, d.think);
-  put_i(q, e, q.layout->f.blocked, d.blocked);
-  put_f(q, e, q.layout->f.nextthink, d.nextthink);
-  put_e(q, e, q.layout->f.groundentity, d.groundentity);
-  put_f(q, e, q.layout->f.health, d.health);
-  put_f(q, e, q.layout->f.button0, d.button0);
-  put_f(q, e, q.layout->f.button1, d.button1);
-  put_f(q, e, q.layout->f.button2, d.button2);
-  put_f(q, e, q.layout->f.impulse, d.impulse);
-  put_f(q, e, q.layout->f.fixangle, d.fixangle ? 1.0f : 0.0f);
-  put_v(q, e, q.layout->f.v_angle, d.v_angle);
-  if (q.layout->f.punchangle >= 0) put_v(q, e, q.layout->f.punchangle, d.punchangle);
-  put_f(q, e, q.layout->f.flags, int_float(d.flags));
-  put_f(q, e, q.layout->f.teleport_time, d.teleport_time);
-  put_f(q, e, q.layout->f.waterlevel, int_float(d.waterlevel));
-  put_f(q, e, q.layout->f.watertype, int_float(d.watertype));
-  put_e(q, e, q.layout->f.owner, d.owner);
-  if (q.fields.gravity >= 0) put_f(q, e, q.fields.gravity, d.gravity);
-  if (q.fields.maxspeed >= 0) put_f(q, e, q.fields.maxspeed, d.maxspeed);
-  if (q.fields.movement >= 0) put_v(q, e, q.fields.movement, d.movement);
+  const pg::LayoutFields& fl = p.fl;
+  const OptionalFields& of = p.of;
+  const int32_t step = p.step;
+  const Words r{field(q, e, 0)};
+  r.f(fl.modelindex, int_float(d.modelindex));
+  r.v(fl.absmin, d.absmin);
+  r.v(fl.absmax, d.absmax);
+  r.f(fl.ltime, d.ltime);
+  r.f(fl.movetype, int_float(d.movetype));
+  r.f(fl.solid, int_float(d.solid));
+  r.v(fl.origin, d.origin);
+  r.v(fl.velocity, d.velocity);
+  r.v(fl.angles, d.angles);
+  r.v(fl.avelocity, d.avelocity);
+  r.v(fl.mins, d.mins);
+  r.v(fl.maxs, d.maxs);
+  r.v(fl.size, d.size);
+  r.i(fl.touch, d.touch);
+  r.i(fl.think, d.think);
+  r.i(fl.blocked, d.blocked);
+  r.f(fl.nextthink, d.nextthink);
+  r.i(fl.groundentity, d.groundentity * step);
+  r.f(fl.health, d.health);
+  r.f(fl.button0, d.button0);
+  r.f(fl.button1, d.button1);
+  r.f(fl.button2, d.button2);
+  r.f(fl.impulse, d.impulse);
+  r.f(fl.fixangle, d.fixangle ? 1.0f : 0.0f);
+  r.v(fl.v_angle, d.v_angle);
+  if (fl.punchangle >= 0) r.v(fl.punchangle, d.punchangle);
+  r.f(fl.flags, int_float(d.flags));
+  r.f(fl.teleport_time, d.teleport_time);
+  r.f(fl.waterlevel, int_float(d.waterlevel));
+  r.f(fl.watertype, int_float(d.watertype));
+  r.i(fl.owner, d.owner * step);
+  if (of.gravity >= 0) r.f(of.gravity, d.gravity);
+  if (of.maxspeed >= 0) r.f(of.maxspeed, d.maxspeed);
+  if (of.movement >= 0) r.v(of.movement, d.movement);
 }
 
 // The loop's own (absmin, absmax: link_edict's) are not read back.
-void mirror_out(QcProgram& q, int e) {
+void mirror_out(QcProgram& q, const Plan& p, int e) {
   sh::Edict& d = q.sv->edicts[static_cast<size_t>(e)];
-  d.modelindex = float_int(get_f(q, e, q.layout->f.modelindex));
-  d.ltime = get_f(q, e, q.layout->f.ltime);
-  d.movetype = float_int(get_f(q, e, q.layout->f.movetype));
-  d.solid = float_int(get_f(q, e, q.layout->f.solid));
-  d.origin = get_v(q, e, q.layout->f.origin);
-  d.velocity = get_v(q, e, q.layout->f.velocity);
-  d.angles = get_v(q, e, q.layout->f.angles);
-  d.avelocity = get_v(q, e, q.layout->f.avelocity);
-  d.mins = get_v(q, e, q.layout->f.mins);
-  d.maxs = get_v(q, e, q.layout->f.maxs);
-  d.size = get_v(q, e, q.layout->f.size);
-  d.touch = get_i(q, e, q.layout->f.touch);
-  d.think = get_i(q, e, q.layout->f.think);
-  d.blocked = get_i(q, e, q.layout->f.blocked);
-  d.nextthink = get_f(q, e, q.layout->f.nextthink);
-  d.groundentity = get_e(q, e, q.layout->f.groundentity);
-  d.health = get_f(q, e, q.layout->f.health);
-  d.button0 = get_f(q, e, q.layout->f.button0);
-  d.button1 = get_f(q, e, q.layout->f.button1);
-  d.button2 = get_f(q, e, q.layout->f.button2);
-  d.impulse = get_f(q, e, q.layout->f.impulse);
-  d.fixangle = get_f(q, e, q.layout->f.fixangle) != 0;
-  d.v_angle = get_v(q, e, q.layout->f.v_angle);
-  if (q.layout->f.punchangle >= 0) d.punchangle = get_v(q, e, q.layout->f.punchangle);
-  d.view_ofs = get_v(q, e, q.layout->f.view_ofs);  // the program's: read, never written
-  d.flags = float_int(get_f(q, e, q.layout->f.flags));
-  d.teleport_time = get_f(q, e, q.layout->f.teleport_time);
-  d.waterlevel = float_int(get_f(q, e, q.layout->f.waterlevel));
-  d.watertype = float_int(get_f(q, e, q.layout->f.watertype));
-  d.owner = get_e(q, e, q.layout->f.owner);
-  if (q.fields.gravity >= 0) d.gravity = get_f(q, e, q.fields.gravity);
-  if (q.fields.maxspeed >= 0) d.maxspeed = get_f(q, e, q.fields.maxspeed);
+  const pg::LayoutFields& fl = p.fl;
+  const OptionalFields& of = p.of;
+  const int32_t step = p.step, count = p.count;
+  const Words r{field(q, e, 0)};
+  d.modelindex = float_int(r.gf(fl.modelindex));
+  d.ltime = r.gf(fl.ltime);
+  d.movetype = float_int(r.gf(fl.movetype));
+  d.solid = float_int(r.gf(fl.solid));
+  d.origin = r.gv(fl.origin);
+  d.velocity = r.gv(fl.velocity);
+  d.angles = r.gv(fl.angles);
+  d.avelocity = r.gv(fl.avelocity);
+  d.mins = r.gv(fl.mins);
+  d.maxs = r.gv(fl.maxs);
+  d.size = r.gv(fl.size);
+  d.touch = r.gi(fl.touch);
+  d.think = r.gi(fl.think);
+  d.blocked = r.gi(fl.blocked);
+  d.nextthink = r.gf(fl.nextthink);
+  d.groundentity = ref_number(r.gi(fl.groundentity), step, count);
+  d.health = r.gf(fl.health);
+  d.button0 = r.gf(fl.button0);
+  d.button1 = r.gf(fl.button1);
+  d.button2 = r.gf(fl.button2);
+  d.impulse = r.gf(fl.impulse);
+  d.fixangle = r.gf(fl.fixangle) != 0;
+  d.v_angle = r.gv(fl.v_angle);
+  if (fl.punchangle >= 0) d.punchangle = r.gv(fl.punchangle);
+  d.view_ofs = r.gv(fl.view_ofs);  // the program's: read, never written
+  d.flags = float_int(r.gf(fl.flags));
+  d.teleport_time = r.gf(fl.teleport_time);
+  d.waterlevel = float_int(r.gf(fl.waterlevel));
+  d.watertype = float_int(r.gf(fl.watertype));
+  d.owner = ref_number(r.gi(fl.owner), step, count);
+  if (of.gravity >= 0) d.gravity = r.gf(of.gravity);
+  if (of.maxspeed >= 0) d.maxspeed = r.gf(of.maxspeed);
 }
 
 // The progs' free rule on the VM's record: these cleared, nextthink -1, the rest kept (a
@@ -139,13 +166,14 @@ void free_rule(QcProgram& q, int e) {
 void sync_entities_in(QcProgram& q) {
   sh::Server& sv = *q.sv;
   q.vm.num_entities = sv.num_edicts;
+  const Plan plan = plan_of(q);
   for (int e = 0; e < sv.num_edicts; e++) {
     const bool used = !sv.edicts[static_cast<size_t>(e)].free || e == 0;
     uint8_t& was = q.live[static_cast<size_t>(e)];
     if (used && was == 0) pg::clear_entity(q.vm, e);
     if (!used && was != 0) free_rule(q, e);
     was = used ? 1 : 0;
-    if (used) mirror_in(q, e);
+    if (used) mirror_in(q, plan, e);
   }
 }
 
@@ -170,9 +198,10 @@ int global_entity(QcProgram& q, int ofs) {
 
 void sync_out(QcProgram& q) {
   sh::Server& sv = *q.sv;
+  const Plan plan = plan_of(q);
   for (int e = 1; e < sv.num_edicts; e++) {
     if (q.live[static_cast<size_t>(e)] != 0 && !sv.edicts[static_cast<size_t>(e)].free) {
-      mirror_out(q, e);
+      mirror_out(q, plan, e);
     }
   }
   sv.g.self = global_entity(q, q.layout->g.self);
@@ -241,7 +270,7 @@ int qc_spawn_entity(QcProgram& q) {
   q.vm.num_entities = q.sv->num_edicts;
   pg::clear_entity(q.vm, e);
   q.live[static_cast<size_t>(e)] = 1;
-  mirror_in(q, e);
+  mirror_in(q, plan_of(q), e);
   return e;
 }
 
@@ -276,7 +305,7 @@ void qc_setorigin(pg::Vm& vm) {
   if (e < 0) return;
   const uint32_t* w = &vm.globals[static_cast<size_t>(pg::parm(1))];
   const sh::Vec3f o{pg::as_float(w[0]), pg::as_float(w[1]), pg::as_float(w[2])};
-  if (e != 0 && q.live[static_cast<size_t>(e)] != 0) mirror_out(q, e);
+  if (e != 0 && q.live[static_cast<size_t>(e)] != 0) mirror_out(q, plan_of(q), e);
   sh::set_origin(*q.sv, e, o);
   put_v(q, e, q.layout->f.origin, o);
   put_v(q, e, q.layout->f.absmin, q.sv->edicts[static_cast<size_t>(e)].absmin);

@@ -19,6 +19,7 @@
 // ge:skill shooter labs
 // ge:test tests/shooters_edge_listen_test.cpp
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <map>
 #include <memory>
@@ -93,6 +94,7 @@ struct Row {
   bool started = false;
   size_t entities = 0, kinds = 0;
   int64_t frames = 0;
+  double frame_us = 0, worst_us = 0;  // the listen's frame: its mean and its worst, measured
   std::vector<std::string> console;  // the server console's lines while it loaded and ran
   std::vector<std::string> missing;  // models and sounds listed that no file holds
   std::string mode;                  // "deathmatch" or "single"
@@ -135,8 +137,17 @@ Row sweep(const cl::SearchPath& files, const std::string& name, int frames) {
     return r;
   }
   r.started = true;
-  for (int i = 0; i < frames && l.server != nullptr && l.pending_map.empty(); i++)
+  double total_us = 0;
+  int ran = 0;
+  for (int i = 0; i < frames && l.server != nullptr && l.pending_map.empty(); i++, ran++) {
+    const auto t0 = std::chrono::steady_clock::now();
     cl::listen_frame(l, {});
+    const double us =
+        std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+    total_us += us;
+    r.worst_us = std::max(r.worst_us, us);
+  }
+  r.frame_us = ran > 0 ? total_us / ran : 0;
   if (l.server == nullptr) {
     r.problem = "the server stopped";
     return r;
@@ -213,6 +224,10 @@ void run(gl::Lab& lab) {
             " started and run";
   t.columns = {"map",    "mode",          "entities",      "kinds",
                "frames", "console lines", "missing files", "problem"};
+  gl::LabTable cost;  // the listen's frame (the server, the game's rules, the local client)
+  cost.title = "The listen's frame by map, monsters awake (measured)";
+  cost.columns = {"map", "mode", "frame us", "worst us"};
+  double worst_map_us = 0;
   std::map<std::string, std::vector<std::string>> lines, lacking;  // a line, a file: its maps
   int failed = 0, faults = 0, missing = 0;
   for (const std::string& name : maps) {
@@ -228,6 +243,11 @@ void run(gl::Lab& lab) {
     t.rows.push_back({name, r.mode, std::to_string(r.entities), std::to_string(r.kinds),
                       std::to_string(r.frames), std::to_string(r.console.size()),
                       std::to_string(r.missing.size()), r.problem.empty() ? "-" : r.problem});
+    char mean[32], worst[32];
+    std::snprintf(mean, sizeof mean, "%.0f", r.frame_us);
+    std::snprintf(worst, sizeof worst, "%.0f", r.worst_us);
+    cost.rows.push_back({name, r.mode, mean, worst});
+    worst_map_us = std::max(worst_map_us, r.frame_us);
   }
   const gl::Det det = own ? gl::Det::deterministic : gl::Det::measured;
   lab.table(t, det);
@@ -235,6 +255,8 @@ void run(gl::Lab& lab) {
   lab.metric("maps_failed", failed, "count", det);
   lab.metric("console_lines", faults, "count", det);
   lab.metric("missing_files", missing, "count", det);
+  lab.table(cost, gl::Det::measured);
+  lab.metric("frame_us_worst_map", worst_map_us, "us", gl::Det::measured);
   const auto joined = [](const std::vector<std::string>& v) {
     std::string s;
     for (size_t i = 0; i < v.size() && i < 8; i++) s += (i == 0 ? "" : ", ") + v[i];

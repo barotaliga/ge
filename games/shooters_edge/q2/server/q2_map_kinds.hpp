@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "shooters_edge/q2/server/q2_names.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::server::q2map {
@@ -96,9 +97,10 @@ struct Mover {
   int corner = -1;  // a train's current corner
 };
 
-// The kind a class name is; kNone for any other.
+// The kind a class name is; kNone for any other. The movers' frame asks it of every entity, so
+// the names are a table built once (docs/perf.md § Quake II's class names).
 inline Class class_of_name(std::string_view c) {
-  constexpr std::pair<std::string_view, Class> kClasses[] = {
+  static constexpr std::pair<std::string_view, Class> kClasses[] = {
       {"func_door", kDoor},
       {"func_door_secret", kSecretDoor},
       {"func_water", kDoor},  // a door of water
@@ -136,9 +138,8 @@ inline Class class_of_name(std::string_view c) {
       {"target_crosslevel_trigger", kCrossTrigger},
       {"target_crosslevel_target", kCrossTarget},
   };
-  for (const auto& [name, cls] : kClasses)
-    if (c == name) return cls;
-  return kNone;
+  static const NameTable<Class> kTable(kClasses, kNone);
+  return kTable(c);
 }
 
 // A team of movers (doors or trains sharing `team`) moves as one: a frame one part is blocked
