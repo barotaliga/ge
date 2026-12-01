@@ -43,6 +43,7 @@
 #include "net/transport.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/client/files.hpp"
+#include "shooters_edge/labs/viewports.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/net/qw_browse.hpp"
 #include "shooters_edge/net/qw_client.hpp"
@@ -250,27 +251,8 @@ struct Evening {
   }
 };
 
-struct Viewport {
-  int w, h;
-  std::string name() const { return std::to_string(w) + "x" + std::to_string(h); }
-};
-
-std::vector<Viewport> parse_viewports(const std::string& text) {
-  std::vector<Viewport> out;
-  size_t at = 0;
-  while (at < text.size()) {
-    size_t end = text.find(',', at);
-    if (end == std::string::npos) end = text.size();
-    const std::string one = text.substr(at, end - at);
-    const size_t x = one.find('x');
-    if (x != std::string::npos) {
-      const int w = std::atoi(one.substr(0, x).c_str()), h = std::atoi(one.substr(x + 1).c_str());
-      if (w > 0 && h > 0) out.push_back({w, h});
-    }
-    at = end + 1;
-  }
-  return out;
-}
+using shooters_edge::labs::parse_viewports;
+using shooters_edge::labs::Viewport;
 
 // The picture under the page: the backdrop scaled to cover the screen, or a dark wall.
 ui::Image under(const std::optional<gl::Picture>& backdrop, int w, int h) {
