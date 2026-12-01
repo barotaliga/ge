@@ -43,3 +43,19 @@ TEST(the_wait_lands_on_its_deadline) {
   ge::platform::wait_until_ns(before - 1);  // past: at once
   CHECK(ge::platform::now_ns() - before < 20'000'000);
 }
+
+TEST(a_frame_costs_its_cpu_time_and_its_gpu_span) {
+  ge::platform::Pacing p;
+  // Eight frames: 2 ms of CPU and 5 ms of GPU each, one with 6 ms of GPU; nothing waited on.
+  for (int i = 0; i < 8; i++)
+    ge::platform::frame_cost(p, 2'000'000, i == 3 ? 6'000'000 : 5'000'000);
+  CHECK(p.phase.count == ge::loop::VsyncPhase::kCosts);
+  CHECK(p.phase.worst() == 8'000'000);  // the dearest: 2 + 6 ms
+  // A frame with neither measured is not counted.
+  ge::platform::frame_cost(p, 0, 0);
+  CHECK(p.phase.worst() == 8'000'000);
+  // At 60 Hz a refresh at 0, and 1 ms spare: the frame starts 9 ms before the next refresh.
+  p.phase.blank(1);
+  const int64_t period = 16'666'667;
+  CHECK(p.phase.start_at(2'000'000, period, 1'000'000) == 1 + period - 9'000'000);
+}
