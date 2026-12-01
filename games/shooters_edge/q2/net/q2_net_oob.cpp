@@ -92,6 +92,13 @@ void connect(Q2NetServer& s, const gn::Address& from, const std::vector<std::str
   if (const std::string old = q2_extended_refusal(ext_of(s), ask); !old.empty())
     return refuse(s, from, old);
   const auto qport = static_cast<uint16_t>(std::atoi(w[2].c_str()));
+  // A repeat from a held slot's address and port while it waits for its first `new`: told again
+  // that it is connected. Its challenge was used by the first, so this comes before the check:
+  // under loss the answer to a connect is lost as often as the connect.
+  for (const Q2NetClient& c : s.clients)
+    if (c.stage == Q2Slot::signon && !c.newed && gn::same_host(c.address, from) &&
+        c.address.port == from.port)
+      return send_oob(s, from, "client_connect");
   // By the host and the number (classic/protocol/challenges.hpp): a port that moved still finds it.
   const int32_t challenge = std::atoi(w[3].c_str());
   switch (ge::classic::challenge_check(s.challenges, from, challenge)) {
@@ -108,9 +115,9 @@ void connect(Q2NetServer& s, const gn::Address& from, const std::vector<std::str
   if (s.cfg.native_only && (!s.tunnel || !gn::tunnel_carried(*s.tunnel, from)))
     return refuse(s, from, native_refusal(s.native_asks, from));  // sv_protocol native
   std::string userinfo = w[4];
-  // A connect from a held slot's address and port: a repeat while the slot waits for its first
-  // `new` (told again it is connected), else the client starting over: the old one dropped
-  // ("reconnected") and the slot taken again. A zombie's settings for the forced reconnect carry.
+  // A connect from a held slot's address and port (not a repeat, above): the client starting over,
+  // the old one dropped ("reconnected") and the slot taken again. A zombie's settings for the
+  // forced reconnect carry.
   std::string carried_var, carried_value;
   for (int i = 0; i < sh::kMaxClients; i++) {
     Q2NetClient& c = s.clients[i];
@@ -123,7 +130,6 @@ void connect(Q2NetServer& s, const gn::Address& from, const std::vector<std::str
       c = Q2NetClient{};
       continue;
     }
-    if (c.stage == Q2Slot::signon && !c.newed) return send_oob(s, from, "client_connect");
     drop_told(s, i, "reconnected", Told::dropped);
     c = Q2NetClient{};
   }

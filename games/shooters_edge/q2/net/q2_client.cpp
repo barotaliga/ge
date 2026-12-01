@@ -33,6 +33,8 @@ namespace {
 
 constexpr double kRetry = 1.0;  // s between connectionless retries, and keep-alives in the signon
 constexpr size_t kKept = 256;   // stuffed lines and prints kept
+constexpr double kQ2QuietClassicS =
+    0.05;  // through the node: a classic packet with nothing to carry, s
 
 void send_raw(Q2ClientEnd& c, const uint8_t* data, size_t size) {
   gn::transport_send(*c.transport, c.server, data, size, static_cast<int64_t>(c.now * 1e6));
@@ -628,7 +630,23 @@ void send_packet(Q2ClientEnd& c, int64_t now_us) {
     // acknowledged, so the server's next one is whole.
     if (c.cfg.whole_every > 0 && c.now - c.last_whole < 0.15) acked = -1;
     if (c.cfg.nodelta) acked = -1;  // cl_nodelta: every frame asked for whole
-    if (c.protocol == kQ2Protocol36 && c.cfg.batch) {
+    // Through the node (q2_native_ents.hpp) each move is an input of its own, under the sequence
+    // of the classic packet it would have ridden, and the classic packet carries none. With
+    // nothing else for it (no reliable message, no voice) the classic packet then goes at most
+    // every kQ2QuietClassicS, its sequence spent here.
+    const bool native = c.native_ents.on;
+    if (native) {
+      q2_native_ents_move(c.native_ents, {c.cmds[2], c.ch.outgoing_sequence, acked});
+      c.moves++;
+      if (c.classic_at >= 0 && c.now - c.classic_at < kQ2QuietClassicS && !c.voice_on &&
+          channel_reliable_backlog(c.ch) == 0) {
+        c.made_at[c.ch.outgoing_sequence & 63] = c.made;
+        c.sent_at[c.ch.outgoing_sequence & 63] = c.now;
+        c.ch.outgoing_sequence++;
+        return;
+      }
+      c.classic_at = c.now;
+    } else if (c.protocol == kQ2Protocol36 && c.cfg.batch) {
       c.batch_now.push_back(c.cmds[2]);
       if (!batch_due(c)) return;  // held for the next packet
       Q2Batch b;
@@ -648,7 +666,7 @@ void send_packet(Q2ClientEnd& c, int64_t now_us) {
     } else {
       write_q2_move(w, acked, c.cmds, c.ch.outgoing_sequence);
     }
-    c.moves++;
+    if (!native) c.moves++;
     speak(c, w, m.msec * gn::kVoiceRate / 1000);
   }
   c.made_at[c.ch.outgoing_sequence & 63] = c.made;

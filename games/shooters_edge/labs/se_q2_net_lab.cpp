@@ -5,11 +5,13 @@
 // client got through the signon, how many frames came and how many were deltas, whether its
 // moves moved it (`--walk`), what the link cost, and whether the recording it kept walks whole.
 // `--native=1` has the simulated server on sv_protocol hybrid and the client through its node, the
-// entities coming as snapshots and written back into each frame (q2/net/q2_native_ents.hpp).
+// entities coming as snapshots and written back into each frame and the moves going as inputs
+// (q2/net/q2_native_ents.hpp); the client's socket's bytes (`q2.wire_in`, `q2.wire_out`) count the
+// node's own messages beside the classic packets'.
 //
 // ge:summary Lab: our Quake II client on our Quake II server, or on a live one, through the signon
 // ge:keywords lab se-q2-net q2 protocol-34 live client server signon frames deltas moves
-// ge:keywords checksum recording live-server native-protocol native-entities
+// ge:keywords checksum recording live-server native-protocol native-entities native-moves wire-bytes
 // ge:skill net shooter labs
 // ge:test tests/shooters_edge_q2_net_test.cpp
 #include <chrono>
@@ -75,7 +77,7 @@ struct Seen {
 };
 
 void report(gl::Lab& lab, const cn::Q2ClientEnd& c, const Seen& seen, const std::string& where,
-            const cn::Q2NetClient* ours, gl::Det det) {
+            const cn::Q2NetClient* ours, const gn::Transport& wire, gl::Det det) {
   cl::Demo d;
   std::string error;
   int read = 0;
@@ -98,6 +100,9 @@ void report(gl::Lab& lab, const cn::Q2ClientEnd& c, const Seen& seen, const std:
   t.rows.push_back({"units its view moved", ge::core::num::to_fixed(moved, 1)});
   t.rows.push_back(
       {"bytes in / out", std::to_string(c.bytes_in) + " / " + std::to_string(c.bytes_out)});
+  // On the client's socket: through the node, its own messages (snapshots, inputs) too.
+  t.rows.push_back({"wire bytes in / out", std::to_string(wire.received_bytes) + " / " +
+                                               std::to_string(wire.sent_bytes)});
   int shown = 0;
   for (const cl::DemoEntity& e : c.demo.state.entities) shown += e.present && e.model != 0 ? 1 : 0;
   t.rows.push_back({"entities in its last frame", std::to_string(shown)});
@@ -119,6 +124,8 @@ void report(gl::Lab& lab, const cn::Q2ClientEnd& c, const Seen& seen, const std:
   lab.metric("q2.moved", moved, "units", det);
   lab.metric("q2.recording_whole", whole ? 1 : 0, "bool", det);
   lab.metric("q2.entities", shown, "entities", det);
+  lab.metric("q2.wire_in", static_cast<double>(wire.received_bytes), "B", det);
+  lab.metric("q2.wire_out", static_cast<double>(wire.sent_bytes), "B", det);
   if (ours != nullptr) lab.metric("q2.full_frames", double(ours->full_frames), "frames", det);
   if (c.frames == 0)
     lab.fail("the client did not get through the signon: " + c.refused,
@@ -194,7 +201,7 @@ void simulated(gl::Lab& lab) {
   report(lab, r.a, seen,
          std::string("ours, simulated network (") + lab.arg("conditions") +
              (native ? ", through the node)" : ")"),
-         &r.server.clients[0], gl::Det::deterministic);
+         &r.server.clients[0], r.at, gl::Det::deterministic);
 }
 
 void live(gl::Lab& lab, const std::string& server) {
@@ -237,7 +244,7 @@ void live(gl::Lab& lab, const std::string& server) {
     out.write(reinterpret_cast<const char*>(c->demo.bytes.data()),
               static_cast<std::streamsize>(c->demo.bytes.size()));
   }
-  report(lab, *c, seen, text, nullptr, gl::Det::measured);
+  report(lab, *c, seen, text, nullptr, t, gl::Det::measured);
 }
 
 void run(gl::Lab& lab) {
