@@ -137,6 +137,9 @@ fn local_lights(s: Surface, p: vec3f, n: vec3f, v: vec3f, frag: vec3f) -> vec3f 
     var l: vec3f;
     let i = light_grid.refs[cell.x + k];
     let e = lamp_irradiance(i, p, &l);
+    if (all(e == vec3f(0.0))) {
+      continue;  // past its range or its cone: no shadow map read for nothing
+    }
     c += e * (surface_brdf(s, n, v, l) * lamp_shadow(i, p, n, frag));
   }
   return c;
@@ -158,6 +161,9 @@ fn light_inscatter(p: vec3f, dir: vec3f, frag: vec3f, g: f32, sigma: f32) -> vec
     var l: vec3f;
     let i = light_grid.refs[cell.x + k];
     let e = lamp_irradiance(i, p, &l);
+    if (all(e == vec3f(0.0))) {
+      continue;  // past its range or its cone: no shadow map read for nothing
+    }
     let mu = dot(-dir, l);
     let hg = (1.0 - g * g) / (4.0 * PI * pow(max(1.0 + g * g + 2.0 * g * mu, 1e-4), 1.5));
     let reach = length(light_grid.lights[i].at.xyz - p);
@@ -182,6 +188,9 @@ fn lamps_through(p: vec3f, dir: vec3f, frag: vec3f, g: f32, share: f32) -> vec3f
     var l: vec3f;
     let i = light_grid.refs[cell.x + k];
     let e = lamp_irradiance(i, p, &l);
+    if (all(e == vec3f(0.0))) {
+      continue;  // past its range or its cone: no shadow map read for nothing
+    }
     let mu = dot(-dir, l);
     let lobe = (1.0 - g * g) / pow(max(1.0 + g * g + 2.0 * g * mu, 1e-4), 1.5);
     c += e * (mix(1.0, lobe, share) * lamp_shadow(i, p, l, frag));
@@ -203,6 +212,9 @@ fn lamps_on_card(p: vec3f, to_eye: vec3f, frag: vec3f) -> vec3f {
     var l: vec3f;
     let i = light_grid.refs[cell.x + k];
     let e = lamp_irradiance(i, p, &l);
+    if (all(e == vec3f(0.0))) {
+      continue;  // past its range or its cone: no shadow map read for nothing
+    }
     c += e * ((0.5 + 0.5 * dot(to_eye, l)) * 0.5 * lamp_shadow(i, p, l, frag));
   }
   return c;
