@@ -125,6 +125,9 @@ struct GameProfile {
   // did (client/world_draw.cpp's grade); false, full colour (Quake II's renderer drew the
   // textures' colours times their light with nothing picked).
   bool palette_look = true;
+  // Its board on a hub's card (hub/cards.cpp): frags in a box of the player's colours and the words
+  // plain (Quake's); false, frags bare and the words in the glyph sheet's second (green) set.
+  bool board_frag_boxes = true;
   // How fast its console slides by default (`scr_conspeed`, client/game_start.hpp), and how much
   // of that is a whole screen: lines a second of a 200-line screen, or screens a second.
   std::string_view conspeed = "300";
@@ -133,9 +136,6 @@ struct GameProfile {
   // figure under players/ (Quake II's), so a Quake figure in the list is a set piece (classic
   // remix's bodies, profiles/remix_arsenal.hpp).
   std::string_view player_model = "progs/player.mdl";
-  // Its board on a hub's card (hub/cards.cpp): frags in a box of the player's colours and the words
-  // plain (Quake's); false, frags bare and the words in the glyph sheet's second (green) set.
-  bool board_frag_boxes = true;
   // The rulesets its players play under (genres/classic/rulesets.hpp); null: QuakeWorld's book.
   std::span<const ge::console::Ruleset> (*rulesets)() = nullptr;
 };
@@ -227,10 +227,10 @@ inline constexpr GameProfile kGameProfiles[] = {
      .attract = "q2demo1 demo1 demo2",  // the demo release's, then the full game's
      .arena_rules = "",
      .palette_look = false,
+     .board_frag_boxes = false,
      .conspeed = "3",
      .conspeed_screen = 1,
      .player_model = "",
-     .board_frag_boxes = false,
      .rulesets = &ge::classic::q2_rulesets},
 };
 
