@@ -358,14 +358,15 @@ jobs:
         run: ctest --preset ${{ matrix.preset }}
 
   # Linux GCC, compile only, on every queued group that changes more than prose, `skip-ci`
-  # included: the release preset with the tree's -Werror, through main's compiler cache. No pull
-  # request row builds with GCC, so without this a GCC-only warning (a missing break, a missing
-  # field initializer) lands on main and breaks every thread's precheck.
+  # included: the release preset with the tree's -Werror, through main's compiler cache, then
+  # Shooter's Edge's binaries again without Quake II's module. No pull request row builds with
+  # GCC, so without this a GCC-only warning (a missing break, a missing field initializer) lands
+  # on main and breaks every thread's precheck.
   linux-gcc:
     needs: gates
     if: needs.gates.outputs.compile == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       CXX: g++
       CMAKE_C_COMPILER_LAUNCHER: ccache
@@ -400,6 +401,13 @@ jobs:
       - run: ccache --zero-stats
       - run: cmake --preset release
       - run: cmake --build --preset release
+      # Shooter's Edge with Quake II's module left out (SE_GAMES=q1, docs/goals/M60.md): every
+      # binary of the game still links, so no shared file comes to need a module's code. The
+      # shared sources come from the cache the build above just filled.
+      - run: cmake --preset release -B build/release-q1 -DSE_GAMES=q1
+      - run: >-
+          cmake --build build/release-q1 --target shooters_edge shooters_edge_dedicated
+          shooters_edge_setv shooters_edge_bots_cli shooters_edge_hub_bin
       - run: ccache --show-stats
 
   # MSVC on main after every push (and under `full-ci`): its warnings (/W4 /WX) and its CRT are

@@ -189,6 +189,13 @@ std::span<const ge::console::Ruleset> rulesets_of(const gc::Ctx& ctx) {
 
 bool locate(const gc::Ctx& ctx, gc::Places& out, std::string& error) {
   const cl::Args a = folders(ctx);
+  // Shooter's Edge's own folder is the game's to make: on a machine where the window never ran,
+  // the CLI makes it as the window's first start would, so `where`, the settings and hosting the
+  // built-in maps work from the first command. An install the player named must exist.
+  std::error_code made;
+  if (!fs::exists(a.basedir) &&
+      fs::path(a.basedir) == fs::absolute(cl::own_game_folder(data_folder(ctx))).lexically_normal())
+    fs::create_directories(a.basedir, made);
   if (!fs::is_directory(a.basedir)) {
     error = "the install " + a.basedir + " is not a folder";
     return false;

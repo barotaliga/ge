@@ -16,6 +16,7 @@
 
 #include "brush/map.hpp"
 #include "core/prng.hpp"
+#include "shooters_edge/q2/server/q2_event.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_flash.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
@@ -47,12 +48,6 @@ std::string key(const Q2Server& s, const Q2Entity& e, const char* name) {
 float number(const Q2Server& s, const Q2Entity& e, const char* name, float fallback) {
   const std::string v = key(s, e, name);
   return v.empty() ? fallback : std::strtof(v.c_str(), nullptr);
-}
-
-void event(Q2Server& s, NetEvent ev) {
-  ev.time = s.level_time;
-  s.out.events.push_back(std::move(ev));
-  s.out.events_total++;
 }
 
 // A sound from entity `i` on `channel` at `attenuation` (0 heard everywhere).

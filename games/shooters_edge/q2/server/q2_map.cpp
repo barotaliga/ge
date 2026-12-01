@@ -24,6 +24,7 @@
 #include "shooter/mover_motion.hpp"
 #include "shooter/turned.hpp"
 #include "shooters_edge/q2/server/q2_campaign.hpp"
+#include "shooters_edge/q2/server/q2_event.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_gz.hpp"
 #include "shooters_edge/q2/server/q2_lines.hpp"
@@ -84,12 +85,6 @@ sh::Vec3f eighths(sh::Vec3f v) {
   return {r(v.x), r(v.y), r(v.z)};
 }
 
-void event(Q2Server& s, NetEvent ev) {
-  ev.time = s.level_time;
-  s.out.events.push_back(std::move(ev));
-  s.out.events_total++;
-}
-
 void sound_at(Q2Server& s, int ent, sh::Vec3f at, const std::string& sample, float volume = 1,
               float attenuation = 1, int channel = 2) {
   if (sample.empty()) return;
@@ -102,16 +97,6 @@ void sound_at(Q2Server& s, int ent, sh::Vec3f at, const std::string& sample, flo
   ev.values[0] = volume * 255.0f;
   ev.values[1] = attenuation;
   ev.text = sample;
-  event(s, std::move(ev));
-}
-
-void centre_to(Q2Server& s, int slot, const std::string& text) {
-  if (slot < 0 || slot >= sh::kMaxClients) return;
-  NetEvent ev;
-  ev.kind = EventKind::centerprint;
-  ev.to = 1u << slot;
-  ev.reliable = true;
-  ev.text = text;
   event(s, std::move(ev));
 }
 
