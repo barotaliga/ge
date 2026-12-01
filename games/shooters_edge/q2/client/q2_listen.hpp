@@ -34,5 +34,7 @@ bool q2_listen_point(Listen& l, const server::NetEvent& ev, Effect& e);
 void q2_listen_frame_fx(Listen& l, const server::RulesCommon& s);
 // A game library's entity's trail mark and spinning lights by its effect bits.
 bool q2_effects_mark(int effects, Missile& m);
+// True when the window's own game runs Quake II's rules (q2/server/q2_server.hpp).
+bool listen_is_q2(const Listen& l);
 
 }  // namespace shooters_edge::client

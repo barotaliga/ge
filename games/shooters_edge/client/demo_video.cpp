@@ -5,6 +5,7 @@
 // ge:skill shooter replay render
 // ge:test tests/shooters_edge_demo_test.cpp
 #include "shooters_edge/client/demo_video.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/entity_debug.hpp"
 #include "shooters_edge/client/game_screen.hpp"
 
@@ -295,8 +296,10 @@ void demo_fx_scene(const DemoState& s, const DemoFx& fx, const LoadedMap* map,
   out.blows = {};
   out.bonuses = s.bonuses;
   out.campaign = s.format == DemoFormat::single;  // the single protocol's codes (13: a beam)
-  out.flash_bit = s.protocol != 34;               // Quake II's bit 2 is no gun's flash
-  out.q2 = s.protocol == 34;                      // its own arrivals (its events)
+  // The recording's game's own effects (its arrivals, its tint); its flash bit no gun's where the
+  // game's cases are its own (Quake II's bit 2).
+  out.game_fx = s.module != nullptr ? &fx_of(s.module->id) : &no_fx();
+  out.flash_bit = !out.game_fx->own_cases;
   q2_stream_blend(s, out);
   out.effect_models = static_cast<int>(s.models.size());
   out.beam_model = listed_model(s.models, "progs/beam.mdl");

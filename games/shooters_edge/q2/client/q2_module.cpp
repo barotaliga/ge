@@ -150,6 +150,8 @@ const ClientModule q2_client_module{
     .item_turns = &q2_item_turns,
     .held_view_models = &q2_held_view_models,
     .companions = &q2_companions,
+    .rules_words = true,
+    .fires_q2_arms = true,
 };
 
 }  // namespace shooters_edge::client

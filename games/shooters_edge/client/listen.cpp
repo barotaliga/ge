@@ -1322,9 +1322,9 @@ bool listen_lobby(Listen& l, std::string_view line) {
   return taken;
 }
 
-bool listen_is_q2(const Listen& l) {
+bool game_fires_q2_arms(const Listen& l) {
   const ClientModule* m = listen_module(l);
-  return m != nullptr && std::string_view(m->id) == "q2";
+  return m != nullptr && m->fires_q2_arms;
 }
 
 const ClientModule* listen_module(const Listen& l) {
@@ -1343,7 +1343,7 @@ const pg::Progs* campaign_program(const ListenOptions& o) {
 }
 
 bool listen_q2_arms(const Listen& l) {
-  if (l.rules == nullptr || listen_is_q2(l)) return false;
+  if (l.rules == nullptr || game_fires_q2_arms(l)) return false;
   for (const std::string& line : l.opt.arsenal)
     if (line.starts_with("set arsenal_weapon") && line.find("q2_") != std::string::npos)
       return true;
@@ -1548,7 +1548,7 @@ void missiles_of(const Listen& l, std::vector<Missile>& out) {
     o.grenade = r.shot == sv::WorldShot::grenade;
     o.bolt = r.shot == sv::WorldShot::bolt;
     o.bfg = r.shot == sv::WorldShot::ball;
-    o.streak = o.bolt && (r.effects & 8) != 0 && (listen_is_q2(l) || listen_q2_arms(l));
+    o.streak = o.bolt && (r.effects & 8) != 0 && (game_fires_q2_arms(l) || listen_q2_arms(l));
     out.push_back(o);
   }
 }

@@ -10,11 +10,20 @@
 
 #include "console/console.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/net/qw_admin.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 
 namespace shooters_edge::net {
+
+// The game words go to the game's rules: a joined server's, or the window's own game's where its
+// rules answer them (client_module.hpp's `rules_words`).
+bool rules_take_words(const client::Listen& l, const Remote& r) {
+  if (r.active) return r.joined != nullptr;
+  const client::ClientModule* m = client::listen_module(l);
+  return m != nullptr && m->rules_words;
+}
 
 bool send_game_command(client::Listen& l, Remote& r, const std::string& line) {
   if (r.active) {
@@ -60,8 +69,7 @@ void add_server_commands(ge::console::Console& con, client::Listen& l, Remote& r
     con.add_command(
         "help", ours.help + " In Quake II, help alone opens the help computer.",
         [&l, &r, fn = ours.fn](Con& c, const Args& a) {
-          const bool q2 = r.active ? r.joined != nullptr : client::listen_is_q2(l);
-          if (a.size() == 1 && q2 && send_game_command(l, r, "help")) return;
+          if (a.size() == 1 && rules_take_words(l, r) && send_game_command(l, r, "help")) return;
           fn(c, a);
         },
         ours.flags);
@@ -110,8 +118,7 @@ void add_server_commands(ge::console::Console& con, client::Listen& l, Remote& r
     const char* word = kQ2Words[i];
     const std::string w(word);
     con.add_command(word, w + ": " + kQ2WordsHelp[i], [&l, &r](Con& c, const Args& a) {
-      const bool q2 = r.active ? r.joined != nullptr : client::listen_is_q2(l);
-      if (q2)
+      if (rules_take_words(l, r))
         send_game_command(l, r, a[0]);
       else if (a[0] == "weapnext" || a[0] == "weapprev")  // Quake's impulses
         c.insert(a[0] == "weapnext" ? "impulse 10\n" : "impulse 12\n");

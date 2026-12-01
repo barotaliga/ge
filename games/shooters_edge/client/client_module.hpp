@@ -168,6 +168,11 @@ struct ClientModule {
   // Its rules seat companions of their own (`addbot` in a single-player or coop game): a party
   // of them, its hands seeded off `seed` (companions.hpp); null: its rules seat none.
   std::unique_ptr<Companions> (*companions)(uint32_t seed) = nullptr;
+  // ITS WORDS: its rules answer the console's game words themselves (`help` alone, `inven`, ...:
+  // net/game_commands.cpp sends them on); false: Quake's impulses stand in where there are some.
+  bool rules_words = false;
+  bool fires_q2_arms =
+      false;  // its rules fire Quake II's weapons whole (their trails, hits, blasts)
 };
 
 // The first module's map_version line for these (""; none says the map differs).
