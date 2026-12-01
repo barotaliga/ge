@@ -182,6 +182,7 @@ int64_t nav_mark_beams(NavGraph& g, const MoveWorld& world, float width, float d
       if (!held) l.time_s += kBeamEdge_s;
     }
   }
+  nav_links_changed(g);  // the beams' edges priced up in place
   return marked;
 }
 

@@ -303,7 +303,14 @@ struct NavGraph {
   Vec3f lo, hi;       // the grid's corner and far corner (the world's bounds)
   int32_t cols = 0, rows = 0;
   std::vector<NavNode> nodes;
-  std::vector<NavLink> links;             // each node's run [first_link, first_link + links)
+  std::vector<NavLink> links;  // each node's run [first_link, first_link + links)
+  // The fastest any link crosses ground, units a second (`nav_fastest`, the route's heuristic):
+  // worked out on first use and kept while `links` stays at the same storage and size. A change to
+  // a link's time or a node's place in place clears it (`nav_links_changed`); a debug build checks
+  // it on every route. A graph is routed on by one thread at a time.
+  mutable double fastest = 0;
+  mutable const NavLink* fastest_at = nullptr;
+  mutable size_t fastest_n = 0;
   std::vector<int32_t> col_first, col_n;  // each grid column's nodes (top first); a ridden
                                           // mover's top nodes come after every column's
   std::vector<NavMover> movers;           // the movers it was built with, at rest
@@ -471,6 +478,12 @@ struct NavRoute {
   float time_s = 0;            // the links' proof times summed
   size_t expanded = 0;
 };
+
+// The fastest any link of `g` crosses ground (the straight distance over its proof time), units a
+// second; kept in `g` between calls (`NavGraph::fastest`).
+double nav_fastest(const NavGraph& g);
+// Clears `g`'s kept `nav_fastest` after a link's time or a node's place changed in place.
+inline void nav_links_changed(NavGraph& g) { g.fastest_at = nullptr; }
 
 // The quickest way from node `from` to node `to` (A* on the proofs' times, the heuristic the
 // straight distance at the fastest speed any link has); links through a mover cost

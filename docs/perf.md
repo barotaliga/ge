@@ -208,6 +208,17 @@ digest held.
 | --- | --- | --- | --- | --- | --- | --- |
 | A point's cluster remembered by its exact bits (the vis hook walked the map's tree for both points of every client-and-entity pair, nine points for a door's box) | 150 → 41 | 268 → 74 | 600 → 140 | 1316 → 318 | 10 → 41 | `games/shooters_edge/server/bsp_map.cpp` |
 
+## Shooter's Edge's bots' thinking
+
+Measured with `build/release/labs se-load --basedir=<the full game> --game=id1 --map=dm3
+--players=16 --servers=1 --minutes=2`: "bots a frame us", every client's tick with the bot
+thinking in it, three runs of each build interleaved on the container (release build). The match's
+digest (046dfeb9959ec726) held.
+
+| Change | 16 bots a frame (us, three runs) | Where |
+| --- | --- | --- |
+| The fastest link kept per graph (every route scanned every link, a root each, for its heuristic's speed: a mate's run to an item, `route_s`, routed several times a think) | 1925, 1918, 1888 → 1679, 1682, 1687 (−12%) | `plugins/shooterbots/nav.cpp` `nav_fastest` |
+
 ## The flow step on threads
 
 `water::step_flow` splits its rows over `core::parallel_bands`. On the persistent pool a call
