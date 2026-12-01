@@ -21,6 +21,8 @@
 #include "lab/lab.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace br = ge::brush;
@@ -124,7 +126,7 @@ void run(gl::Lab& lab) {
   for (int w = 0; w < sv::kSqWeaponCount; w++) {
     if (w == int(sv::SqWeapon::hand_grenade)) continue;  // thrown, not held: its own chart below
     const sv::SqWeaponRow& base = sv::kSqWeapons[w];
-    if (base.pack != sv::Q2Pack::base || base.quake) continue;  // the base game's own rules here
+    if (base.pack != gc::Q2Pack::base || base.quake) continue;  // the base game's own rules here
     std::unique_ptr<Duel> d = duel(map, error);
     if (d == nullptr) {
       lab.fail(error, "Read the reason above. Skill: shooter.");

@@ -382,7 +382,8 @@ int32_t monster_missile(A& q, int32_t mdl, float spd, float points, float lob);
 void flinch(A& q, Fn again, float steps);
 void monster_kind(A& q, St sight, St death, St head, float gib_health, float walk, float run);
 void lands_no_flag(A& q, int32_t e);
-// campaign_q2_kinds: Quake II's monsters decide by Quake II's mind (q2/server/q2_monster_mind.hpp)
+// campaign_q2_kinds: Quake II's monsters decide by Quake II's mind
+// (genres/classic/q2_monster_mind.hpp)
 bool sq_runs(A& q, int32_t e);
 bool sq_choose(A& q);
 bool sq_sees(A& q, int32_t foe);

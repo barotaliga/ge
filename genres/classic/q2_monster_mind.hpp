@@ -55,16 +55,16 @@
 // ge:keywords sight in-front infighting leap-test attack-loop q2_attack_chance
 // ge:keywords chase pursue last-sighting player-trail trail-marks next-mark side-step side_point
 // ge:keywords dodge duck duck-shoot run-and-shoot
-// ge:skill shooter progs
+// ge:skill classic shooter progs
 // ge:test tests/shooters_edge_q2_monster_mind_test.cpp
 #pragma once
 
 #include <cstdint>
 #include <string_view>
 
-#include "shooters_edge/q2/server/q2_monster_kinds.hpp"
+#include "classic/q2_monster_kinds.hpp"
 
-namespace shooters_edge::server::q2_mind {
+namespace ge::classic::q2_mind {
 
 using roster::Attack;
 using roster::Fire;
@@ -450,4 +450,4 @@ constexpr int run_shoot_next(int at, int skill, bool foe_alive, float dist) {
   return skill == 3 && foe_alive && dist >= kNear ? kRunShootAgain : -1;
 }
 
-}  // namespace shooters_edge::server::q2_mind
+}  // namespace ge::classic::q2_mind

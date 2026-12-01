@@ -10,7 +10,7 @@
 //
 // ge:summary Quake II's class names looked up in a few compares: a name's row from a chained table
 // ge:keywords q2 class-name name-table classname-lookup kind-lookup lookup-table
-// ge:skill shooter perf
+// ge:skill classic perf
 // ge:test tests/shooters_edge_q2_map_test.cpp
 #pragma once
 
@@ -22,7 +22,7 @@
 #include <utility>
 #include <vector>
 
-namespace shooters_edge::server {
+namespace ge::classic {
 
 template <class V>
 class NameTable {
@@ -58,4 +58,4 @@ class NameTable {
   V none_;
 };
 
-}  // namespace shooters_edge::server
+}  // namespace ge::classic

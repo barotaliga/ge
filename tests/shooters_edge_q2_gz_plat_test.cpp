@@ -17,6 +17,8 @@
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace br = ge::brush;
@@ -75,7 +77,7 @@ struct Hall {
 std::unique_ptr<Hall> open_hall(const Pairs& keys, const char* deathmatch = "0") {
   auto h = std::make_unique<Hall>();
   sv::Q2ServerOptions o;
-  o.pack = sv::Q2Pack::ground_zero;
+  o.pack = gc::Q2Pack::ground_zero;
   h->r = sv::q2_runner(sv::make_q2_server(o));
   h->r.console(std::string("deathmatch ") + deathmatch);
   sv::MapSpec map;

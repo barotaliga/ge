@@ -32,11 +32,13 @@
 #include <string>
 #include <vector>
 
+#include "classic/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_pack.hpp"
 #include "shooters_edge/server/campaign.hpp"
 
 namespace shooters_edge::bots {
+
+namespace gc = ge::classic;
 
 // The share of what was held spent besides the monsters' cost: the shots that miss.
 constexpr double kGearMargin = 0.2;
@@ -76,11 +78,11 @@ std::string q1_gear_text(const server::Campaign& c, int slot);
 // QUAKE II: the body a player arrives on the map after `before` with (the new game's body, then
 // each earlier map's pickups taken and its monsters paid for, at `skill` with `pack`'s rules),
 // one leg each in `legs`. False with `error` when a map does not load.
-bool q2_arrival_body(server::MapLoader load, void* ctx, server::Q2Pack pack, int skill,
+bool q2_arrival_body(server::MapLoader load, void* ctx, gc::Q2Pack pack, int skill,
                      const std::vector<std::string>& before, server::SqBody& out,
                      std::vector<GearLeg>& legs, std::string& error);
 // The body's gear: its weapons by name, its ammunition, its armour.
-std::string q2_gear_text(const server::SqBody& body, server::Q2Pack pack);
+std::string q2_gear_text(const server::SqBody& body, gc::Q2Pack pack);
 
 // QUAKE II's campaign in the order a playthrough first enters its maps, read off the maps
 // themselves: from `first`, each map's level changes followed within its unit (breadth first) and

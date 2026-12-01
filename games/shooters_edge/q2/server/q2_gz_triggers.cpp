@@ -34,6 +34,8 @@
 
 namespace shooters_edge::server {
 
+namespace gc = ge::classic;
+
 namespace {
 
 constexpr int kStartOff = 2, kSilent = 4, kToggle = 1;
@@ -45,7 +47,7 @@ constexpr const char* kPlatRiders[] = {
     "monster_medic",          "monster_medic_commander", "monster_supertank",  "monster_tank",
     "monster_tank_commander", "monster_parasite",        "monster_stalker",    "monster_mutant"};
 
-bool pack(const Q2Server& s) { return s.opt.pack == Q2Pack::ground_zero; }
+bool pack(const Q2Server& s) { return s.opt.pack == gc::Q2Pack::ground_zero; }
 
 bool is_gravity(const Q2Entity& e) { return e.classname == "trigger_gravity"; }
 

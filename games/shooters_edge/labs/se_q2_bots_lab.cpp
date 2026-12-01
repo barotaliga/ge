@@ -36,6 +36,8 @@
 #include "shooters_edge/q2/bots/q2_arsenal.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace br = ge::brush;
@@ -174,7 +176,7 @@ void run(gl::Lab& lab) {
   // player does: so its turn is spent, not added to every view they send after.
   sv::Q2ServerOptions opt;
   opt.clients_take_view = true;
-  opt.pack = sv::q2_pack_of_folder(lab.arg("pack"));  // the pack's rules on its own maps
+  opt.pack = gc::q2_pack_of_folder(lab.arg("pack"));  // the pack's rules on its own maps
   sv::RulesRunner r = sv::q2_runner(sv::make_q2_server(opt));
   r.console("deathmatch 1");
   sv::MapSpec spec;

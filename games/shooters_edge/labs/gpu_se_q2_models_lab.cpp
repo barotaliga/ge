@@ -35,6 +35,7 @@
 #include "brush/read.hpp"
 #include "classic/content/profile.hpp"
 #include "classic/q2_look.hpp"
+#include "classic/q2_monster_kinds.hpp"
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
@@ -54,11 +55,12 @@
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_gibs.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"
 #include "shooters_edge/q2/server/q2_poses.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "vfs/pak.hpp"
+
+namespace gc = ge::classic;
 
 namespace {
 
@@ -176,7 +178,7 @@ void opened_counts(gl::Lab& lab, const cl::GameAdapter& adapter, const cl::Searc
 namespace sv = shooters_edge::server;
 
 // A frame's middle, or its last for a held one.
-int mid(sv::SqSpan s) { return (s.first + s.last) / 2; }
+int mid(gc::SqSpan s) { return (s.first + s.last) / 2; }
 
 // One pose of a strip: its caption word and the frame shown.
 struct Pose {
@@ -186,7 +188,7 @@ struct Pose {
 
 // The poses a strip shows of a monster kind: each of its runs, its duck held low, the death's
 // last (held).
-std::vector<Pose> monster_poses(const sv::SqMonsterPoses& t) {
+std::vector<Pose> monster_poses(const gc::SqMonsterPoses& t) {
   std::vector<Pose> out;
   if (!t.stand.none()) out.push_back({"stand", mid(t.stand)});
   if (!t.walk.none()) out.push_back({"walk", mid(t.walk)});
@@ -204,7 +206,7 @@ std::vector<Pose> monster_poses(const sv::SqMonsterPoses& t) {
 }
 
 std::vector<Pose> player_poses() {
-  namespace f = sv::sq_frames;
+  namespace f = gc::sq_frames;
   return {{"stand", mid(f::kStand)},
           {"run", mid(f::kRun)},
           {"attack", mid(f::kAttack)},
@@ -595,10 +597,10 @@ void run(gl::Lab& lab) {
   if (sq != nullptr) {
     const size_t mk = 5, pk = kSubjectCount - 1;  // the monster, the player
     for (const cl::Placed* p : of_kind[mk]) {
-      const sv::SqMonsterPoses* kind_poses = nullptr;
+      const gc::SqMonsterPoses* kind_poses = nullptr;
       for (const sv::Q2Monster& m : sq->monsters)
         if (sv::map_row(m.entity) == p->entity)
-          kind_poses = sv::sq_monster_poses(sv::roster::kKinds[m.kind].classname);
+          kind_poses = gc::sq_monster_poses(gc::roster::kKinds[m.kind].classname);
       float e[3];
       if (kind_poses == nullptr || !eye_for(p->origin, 96.0f, 24.0f, e)) continue;
       film(mk, p, monster_poses(*kind_poses), kind_poses->classname, "monster-poses");

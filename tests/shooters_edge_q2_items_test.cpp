@@ -12,6 +12,8 @@
 #include "check.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace sv = shooters_edge::server;
@@ -32,7 +34,7 @@ int ammo(const sv::SqBody& b, sv::SqAmmo a) { return b.ammo[static_cast<int>(a)]
 
 TEST(every_item_s_class_name_finds_its_row_and_others_none) {
   for (int i = 0; i < sv::kSqItemCount; i++)  // the base game's rows (a pack's by its own)
-    if (sv::kSqItems[i].pack == sv::Q2Pack::base)
+    if (sv::kSqItems[i].pack == gc::Q2Pack::base)
       CHECK(sv::sq_item(sv::kSqItems[i].classname) == i);
   CHECK(sv::sq_item("info_player_start") == -1);
 }

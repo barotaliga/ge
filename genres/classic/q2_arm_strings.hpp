@@ -12,7 +12,7 @@
 //
 // ge:summary Quake II's weapons' samples, effects and obituary words as the rules' strings
 // ge:keywords q2-arms remix-weapons cr_items strings obituary weapon-sounds effect-names
-// ge:skill progs shooter
+// ge:skill classic progs shooter
 // ge:test tests/shooters_edge_remix_q2_arms_test.cpp
 #pragma once
 
@@ -23,11 +23,9 @@
 #include "classic/q2_arms.hpp"
 #include "classic/q2_view.hpp"
 
-namespace shooters_edge::server::rules {
+namespace ge::classic {
 
 namespace q2s {
-
-namespace gc = ge::classic;
 
 inline constexpr int kMost = 96;
 
@@ -43,23 +41,22 @@ struct List {
 
 constexpr List build() {
   List l;
-  for (const char* s : gc::kQ2ArmSounds) l.add(s);
-  for (const char* s : gc::kQ2GunSounds) l.add(s);
-  for (int a = 0; a < gc::kQ2ArmCount; a++) {
-    gc::Q2ArmSound out[3] = {};
-    const int n = gc::q2_arm_shot_sounds(static_cast<gc::Q2ArmId>(a), 3, out);
+  for (const char* s : kQ2ArmSounds) l.add(s);
+  for (const char* s : kQ2GunSounds) l.add(s);
+  for (int a = 0; a < kQ2ArmCount; a++) {
+    Q2ArmSound out[3] = {};
+    const int n = q2_arm_shot_sounds(static_cast<Q2ArmId>(a), 3, out);
     for (int k = 0; k < n; k++)
       if (out[k].variants == 0) l.add(out[k].name);
   }
-  for (const char* s :
-       {gc::kQ2HitBolt, gc::kQ2HitPellet, gc::kQ2HitBullet, gc::kQ2HitBlood, gc::kQ2RailLine,
-        gc::kQ2RocketBlast, gc::kQ2GrenadeBlast, gc::kQ2RocketBlastWater, gc::kQ2GrenadeBlastWater,
-        gc::kQ2RocketBoom, gc::kQ2GrenadeBoom, gc::kQ2GrenadeBounce, gc::kQ2NoAmmo})
+  for (const char* s : {kQ2HitBolt, kQ2HitPellet, kQ2HitBullet, kQ2HitBlood, kQ2RailLine,
+                        kQ2RocketBlast, kQ2GrenadeBlast, kQ2RocketBlastWater, kQ2GrenadeBlastWater,
+                        kQ2RocketBoom, kQ2GrenadeBoom, kQ2GrenadeBounce, kQ2NoAmmo})
     l.add(s);
   l.add("bolt");  // the blaster's and hyperblaster's shot's class name
-  for (int a = 0; a < gc::kQ2ArmCount; a++)
+  for (int a = 0; a < kQ2ArmCount; a++)
     for (const bool blast : {false, true}) {
-      const gc::Q2ArmWords w = gc::q2_arm_words(static_cast<gc::Q2ArmId>(a), blast);
+      const Q2ArmWords w = q2_arm_words(static_cast<Q2ArmId>(a), blast);
       if (w.words == nullptr) continue;
       l.add(w.words);
       l.add(w.tail);
@@ -67,7 +64,7 @@ constexpr List build() {
   // Quake II's footsteps on the classic rules (classic remix's `cr_sounds q2`): the server's switch
   // and its four default steps.
   l.add("g_footsteps");
-  for (const char* s : gc::kQ2Footsteps) l.add(s);
+  for (const char* s : kQ2Footsteps) l.add(s);
   return l;
 }
 
@@ -90,4 +87,4 @@ constexpr int q2_arm_string(std::string_view name) {
   return -1;
 }
 
-}  // namespace shooters_edge::server::rules
+}  // namespace ge::classic

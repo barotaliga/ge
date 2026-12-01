@@ -24,6 +24,8 @@
 #include "shooters_edge/q2/server/q2_save.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace br = ge::brush;
@@ -94,7 +96,7 @@ void place(Arena& a, int i, float x) {
 std::unique_ptr<Arena> facing(float ben, const char* deathmatch = "1") {
   auto a = std::make_unique<Arena>();
   sv::Q2ServerOptions o;
-  o.pack = sv::Q2Pack::ground_zero;
+  o.pack = gc::Q2Pack::ground_zero;
   a->r = sv::q2_runner(sv::make_q2_server(o));
   a->r.console(std::string("deathmatch ") + deathmatch);
   a->r.console("sv_fps 10");
@@ -115,7 +117,7 @@ std::unique_ptr<Arena> facing(float ben, const char* deathmatch = "1") {
 
 void give(Arena& a, SqWeapon w, int ammo) {
   const sv::SqWeaponRow& r = sv::kSqWeapons[int(w)];
-  a.p(0).body.counts[sv::sq_item(r.item, sv::Q2Pack::ground_zero)] = 1;
+  a.p(0).body.counts[sv::sq_item(r.item, gc::Q2Pack::ground_zero)] = 1;
   if (r.ammo != sv::SqAmmo::none) a.p(0).body.ammo[int(r.ammo)] = ammo;
   CHECK(a.r.client_command(0, std::string("use ") + r.name) == sv::CommandResult::mod);
   run(a, 100);  // the blaster dropped, the new one raised
@@ -216,7 +218,7 @@ TEST(double_damage_doubles_and_stacks_with_the_quad_in_deathmatch) {
 TEST(the_am_bomb_kills_within_its_radius) {
   auto a = facing(200);
   sv::Q2Player& p = a->p(0);
-  const int bomb = sv::sq_item("ammo_nuke", sv::Q2Pack::ground_zero);
+  const int bomb = sv::sq_item("ammo_nuke", gc::Q2Pack::ground_zero);
   p.body.counts[bomb] = 1;
   CHECK(sv::fight_use(a->s(), 0, bomb));
   run(*a, 800);  // 10 s on (and some)
@@ -239,14 +241,14 @@ TEST(ground_zero_s_obituaries) {
 }
 
 TEST(a_dry_body_turns_to_ground_zero_s_order) {
-  sv::SqBody b = sv::sq_new_body(sv::Q2Pack::ground_zero);
+  sv::SqBody b = sv::sq_new_body(gc::Q2Pack::ground_zero);
   b.counts[sv::sq_item("weapon_hyperblaster")] = 1;
   b.ammo[int(sv::SqAmmo::cells)] = 50;
   CHECK(sv::sq_best_weapon(b) == int(SqWeapon::blaster));  // the hyperblaster is never chosen
-  b.counts[sv::sq_item("weapon_etf_rifle", sv::Q2Pack::ground_zero)] = 1;
+  b.counts[sv::sq_item("weapon_etf_rifle", gc::Q2Pack::ground_zero)] = 1;
   b.ammo[int(sv::SqAmmo::flechettes)] = 10;
   CHECK(sv::sq_best_weapon(b) == int(SqWeapon::etf_rifle));
-  b.counts[sv::sq_item("weapon_plasmabeam", sv::Q2Pack::ground_zero)] = 1;
+  b.counts[sv::sq_item("weapon_plasmabeam", gc::Q2Pack::ground_zero)] = 1;
   CHECK(sv::sq_best_weapon(b) == int(SqWeapon::plasma_beam));
   b.ammo[int(sv::SqAmmo::cells)] = 1;  // not enough for a frame
   CHECK(sv::sq_best_weapon(b) == int(SqWeapon::etf_rifle));
@@ -263,7 +265,7 @@ TEST(a_unit_s_start_config_gives_the_pack_s_weapons_by_name) {
   const sv::SqBody& b = a->p(0).body;
   for (const char* item :
        {"weapon_etf_rifle", "weapon_proxlauncher", "weapon_plasmabeam", "weapon_chainfist"})
-    CHECK_MSG(b.counts[sv::sq_item(item, sv::Q2Pack::ground_zero)] == 1, item);
+    CHECK_MSG(b.counts[sv::sq_item(item, gc::Q2Pack::ground_zero)] == 1, item);
   CHECK(b.ammo[int(sv::SqAmmo::flechettes)] == 125);
   CHECK(b.ammo[int(sv::SqAmmo::prox)] == 15);
 }
@@ -293,7 +295,7 @@ TEST(a_ground_zero_game_saved_and_loaded_plays_on_as_the_game_never_saved) {
   CHECK_MSG(sv::q2_save(a->s(), file, error), error);
   auto b = std::make_unique<Arena>();
   sv::Q2ServerOptions o;
-  o.pack = sv::Q2Pack::ground_zero;
+  o.pack = gc::Q2Pack::ground_zero;
   b->r = sv::q2_runner(sv::make_q2_server(o));
   sv::MapSpec map;
   map.name = "hall";
@@ -318,7 +320,7 @@ TEST(the_last_level_hands_out_the_am_bomb_selected) {
   for (const char* dm : {"0", "1"}) {
     auto a = std::make_unique<Arena>();
     sv::Q2ServerOptions o;
-    o.pack = sv::Q2Pack::ground_zero;
+    o.pack = gc::Q2Pack::ground_zero;
     a->r = sv::q2_runner(sv::make_q2_server(o));
     a->r.console(std::string("deathmatch ") + dm);
     sv::MapSpec map;
@@ -328,11 +330,11 @@ TEST(the_last_level_hands_out_the_am_bomb_selected) {
     CHECK_MSG(a->r.start(map, error), error);
     a->r.connect(0, "Ana", false, false);
     run(*a, 20);
-    const int bomb = sv::sq_item("ammo_nuke", sv::Q2Pack::ground_zero);
+    const int bomb = sv::sq_item("ammo_nuke", gc::Q2Pack::ground_zero);
     const sv::SqBody& b = a->p(0).body;
     const bool single = dm[0] == '0';
     CHECK_MSG((b.counts[bomb] == 1) == single, dm);
-    CHECK((b.selected == sv::sq_item_number(bomb, sv::Q2Pack::ground_zero)) == single);
+    CHECK((b.selected == sv::sq_item_number(bomb, gc::Q2Pack::ground_zero)) == single);
   }
 }
 
@@ -381,7 +383,7 @@ std::unique_ptr<Arena> room() {
             error);
   auto a = std::make_unique<Arena>();
   sv::Q2ServerOptions o;
-  o.pack = sv::Q2Pack::ground_zero;
+  o.pack = gc::Q2Pack::ground_zero;
   a->r = sv::q2_runner(sv::make_q2_server(o));
   a->r.console("deathmatch 0");
   sv::MapSpec spec;

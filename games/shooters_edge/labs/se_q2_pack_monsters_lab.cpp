@@ -27,6 +27,7 @@
 
 #include "brush/trace.hpp"
 #include "classic/content/profile.hpp"
+#include "classic/q2_pack.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
@@ -35,8 +36,9 @@
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
+
+namespace gc = ge::classic;
 
 namespace {
 
@@ -77,7 +79,7 @@ const ge::progs::Progs& progs() {
 
 // Map `name` started on the pack's rules and run 2 s in; null (with a note) when it will not.
 sv::Q2Server* start(gl::Lab& lab, const cl::SearchPath& files, const std::string& name,
-                    cl::Listen& l, sv::Q2Pack pack) {
+                    cl::Listen& l, gc::Q2Pack pack) {
   std::string error;
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, name, error);
   cl::ListenOptions opt = shooters_edge::net::listen_options();
@@ -147,7 +149,7 @@ std::vector<std::string> row_of(const std::string& name, const Count& c) {
 
 // THE CENSUS of map `name`: each monster counted by kind, every one not waiting woken by a blow
 // and watched `seconds` for whether it moves off its spot (`moved`), into `c` and `kinds`.
-void census(gl::Lab& lab, const cl::SearchPath& files, sv::Q2Pack pack, const std::string& name,
+void census(gl::Lab& lab, const cl::SearchPath& files, gc::Q2Pack pack, const std::string& name,
             double seconds, Count& c, std::map<std::string, Count>& kinds) {
   cl::Listen l;
   sv::Q2Server* sq = start(lab, files, name, l, pack);
@@ -186,7 +188,7 @@ void census(gl::Lab& lab, const cl::SearchPath& files, sv::Q2Pack pack, const st
 // THE DUELS on map `name`: for each kind there, the map started again, every other monster
 // killed, the player stood `range` units off the first of the kind that stands in the open, and
 // the monster woken: `hurt` once a blow takes his health within `seconds`.
-void duels(gl::Lab& lab, const cl::SearchPath& files, sv::Q2Pack pack, const std::string& name,
+void duels(gl::Lab& lab, const cl::SearchPath& files, gc::Q2Pack pack, const std::string& name,
            double seconds, float range, Count& c, std::map<std::string, Count>& kinds) {
   std::vector<std::string> names;
   {
@@ -285,8 +287,8 @@ void run(gl::Lab& lab) {
     return;
   }
   const std::string mod = lab.arg("mod");
-  const sv::Q2Pack pack = sv::q2_pack_of_folder(mod);
-  if (pack == sv::Q2Pack::base) {
+  const gc::Q2Pack pack = gc::q2_pack_of_folder(mod);
+  if (pack == gc::Q2Pack::base) {
     lab.fail("--mod=" + mod + " is not a pack this lab sweeps",
              "Pass --mod=xatrix (The Reckoning) or --mod=rogue (Ground Zero). Skill: shooter.");
     return;
@@ -309,7 +311,7 @@ void run(gl::Lab& lab) {
       a = b + 1;
     }
   } else {
-    if (pack == sv::Q2Pack::reckoning)
+    if (pack == gc::Q2Pack::reckoning)
       for (const char* m : kReckoningMaps) maps.emplace_back(m);
     else
       for (const char* m : kGroundZeroMaps) maps.emplace_back(m);

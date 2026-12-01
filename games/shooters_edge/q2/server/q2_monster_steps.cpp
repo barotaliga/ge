@@ -12,13 +12,15 @@
 #include <string_view>
 #include <utility>
 
+#include "classic/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_event.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_poses.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::server {
+
+namespace gc = ge::classic;
 
 namespace {
 
@@ -26,7 +28,7 @@ constexpr uint32_t kEveryone = 0xffffffffu;
 
 // ---- Footsteps (porting/shooters-edge/q2-switches.md § 7, q2-monster-steps.md) ----
 
-using Act = SqMonsterPose::Act;
+using Act = gc::SqMonsterPose::Act;
 
 // A step: the run of frames it belongs to and the model frame that sounds it, with the sound
 // (its index in the kind's list; -1 one picked). A frame steps only in the run it is listed for,
@@ -292,7 +294,7 @@ void sound_at(Q2Server& s, const Q2Monster& m, const char* sample, int channel, 
 
 // The frame's own sound, when the frame shown is new.
 void cue(Q2Server& s, const Q2Monster& m) {
-  const std::string_view name = roster::looks_like(roster::kKinds[m.kind]);
+  const std::string_view name = gc::roster::looks_like(gc::roster::kKinds[m.kind]);
   for (const Cue& c : kCues) {
     if (name != c.classname || c.first != m.pose.span.first || c.frame != m.pose.frame) continue;
     int n = 0;
@@ -310,7 +312,7 @@ const Steps* steps_of(std::string_view classname) {
 }
 
 // The step the frame shown is in the run it plays, or null.
-const StepAt* step_at(const Steps& t, const SqMonsterPose& p) {
+const StepAt* step_at(const Steps& t, const gc::SqMonsterPose& p) {
   for (const StepAt& a : t.at) {
     if (a.frame == 0 && a.act == Act::stand) break;
     if (a.act == p.act && a.frame == p.frame) return &a;
@@ -331,11 +333,11 @@ std::span<const char* const> monster_step_sounds_of(const Steps* t) {
 }  // namespace
 
 void monster_footstep(Q2Server& s, Q2Monster& m) {
-  SqMonsterPose& p = m.pose;
+  gc::SqMonsterPose& p = m.pose;
   if (p.frame == p.heard) return;
   p.heard = p.frame;
   cue(s, m);
-  const Steps* t = steps_of(roster::kKinds[m.kind].classname);
+  const Steps* t = steps_of(gc::roster::kKinds[m.kind].classname);
   if (t == nullptr || (!t->always && s.cvars.find("g_monsterfootsteps")->integer() == 0)) return;
   const StepAt* a = step_at(*t, p);
   if (a == nullptr) return;

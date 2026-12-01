@@ -25,6 +25,8 @@
 
 namespace shooters_edge::server {
 
+namespace gc = ge::classic;
+
 namespace {
 
 constexpr uint32_t kEveryone = 0xffffffffu;
@@ -141,7 +143,7 @@ bool gz_thing(std::string_view classname) {
 
 bool gz_thing_spawn(Q2Server& s, int i) {
   Q2Entity& e = s.entities[size_t(i)];
-  if (s.opt.pack != Q2Pack::ground_zero) return false;  // the pack's names only under the pack
+  if (s.opt.pack != gc::Q2Pack::ground_zero) return false;  // the pack's names only under the pack
   switch (thing_of(e.classname)) {
     case kNoThing:
       return false;
@@ -209,7 +211,7 @@ bool gz_thing_spawn(Q2Server& s, int i) {
 
 bool gz_thing_use(Q2Server& s, int i, int activator, int user) {
   Q2Entity& e = s.entities[size_t(i)];
-  if (s.opt.pack != Q2Pack::ground_zero) return false;
+  if (s.opt.pack != gc::Q2Pack::ground_zero) return false;
   switch (thing_of(e.classname)) {
     case kNoThing:
       return false;
@@ -299,7 +301,7 @@ bool gz_anger_point(const Q2Server& s, const Q2Monster& m) {
 }
 
 const Q2Entity* gz_lava_start(const Q2Server& s) {
-  if (s.opt.pack != Q2Pack::ground_zero) return nullptr;
+  if (s.opt.pack != gc::Q2Pack::ground_zero) return nullptr;
   std::string map = s.map_name;
   for (char& c : map) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
   if (map != "rmine2" && map != "rmine2p") return nullptr;

@@ -17,6 +17,8 @@
 
 namespace shooters_edge::server {
 
+namespace gc = ge::classic;
+
 namespace {
 
 const SqWeaponRow& row_of(int w) { return kSqWeapons[w]; }
@@ -190,7 +192,7 @@ SqStep sq_hand_step(SqHand& h, SqBody& body, bool attack, double now, bool infin
       h.held_shots = 0;
       [[fallthrough]];
     case SqHandState::firing:
-      if (r.pack == Q2Pack::ground_zero) return gz_hand_fire(h, body, attack, now, infinite);
+      if (r.pack == gc::Q2Pack::ground_zero) return gz_hand_fire(h, body, attack, now, infinite);
       if (sq_thrown(h.weapon)) return grenade_step(h, body, attack, now, infinite);
       {
         const int have = infinite || r.per_shot == 0 ? 1 << 20 : ammo_of(body, r.ammo) / r.per_shot;

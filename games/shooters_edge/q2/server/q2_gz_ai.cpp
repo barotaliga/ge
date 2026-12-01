@@ -26,6 +26,8 @@
 
 namespace shooters_edge::server::monster_ai {
 
+namespace gc = ge::classic;
+
 namespace {
 
 constexpr float kWalkerSlide = 8;  // a walker's sideways step a frame at most ("less jerky")
@@ -51,7 +53,7 @@ bool other_monster(const Q2Server& s, const Q2Monster& m, const ge::classic::Q2T
 
 }  // namespace
 
-bool gz_ai(const Q2Server& s) { return s.opt.pack == Q2Pack::ground_zero; }
+bool gz_ai(const Q2Server& s) { return s.opt.pack == gc::Q2Pack::ground_zero; }
 
 bool gz_dodges(const Q2Server& s, const Q2Monster& m) {
   return gz_ai(s) && dodge_row(m) != nullptr;
@@ -374,7 +376,7 @@ namespace shooters_edge::server {
 
 bool gz_hint_spawn(Q2Server& s, int i) {
   Q2Entity& e = s.entities[size_t(i)];
-  if (e.classname != "hint_path" || s.opt.pack != Q2Pack::ground_zero) return false;
+  if (e.classname != "hint_path" || s.opt.pack != gc::Q2Pack::ground_zero) return false;
   if (monster_ai::deathmatch(s)) {
     e.gone = true;
     return true;

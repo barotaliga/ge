@@ -29,11 +29,13 @@
 
 namespace shooters_edge::server::q2map {
 
+namespace gc = ge::classic;
+
 namespace {
 
 constexpr int kAccelFan = 8192;  // func_rotating's ACCEL
 
-bool pack(const Q2Server& s) { return s.opt.pack == Q2Pack::ground_zero; }
+bool pack(const Q2Server& s) { return s.opt.pack == gc::Q2Pack::ground_zero; }
 
 float number(const Q2Server& s, const Q2Entity& e, const char* name, float fallback) {
   if (e.block < 0 || size_t(e.block) >= s.map->entities.size()) return fallback;

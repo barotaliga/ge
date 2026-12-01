@@ -22,6 +22,8 @@
 #include "shooters_edge/server/messages.hpp"
 
 namespace shooters_edge::server {
+
+namespace gc = ge::classic;
 namespace {
 
 constexpr const char* kNames[8] = {"Hellrot",    "Tokay",   "Killme", "Disruptor",
@@ -185,7 +187,7 @@ bool actor_pain(Q2Server& s, Q2Monster& m, int attacker, bool waiting) {
   m.ideal_yaw = yaw_to(unpack(s.players[attacker].move.origin) - e.origin);
   const bool flipoff = ge::core::next(s.rng) < 0.5;
   m.pose.cue_pain = true;
-  m.pose.pain_run = flipoff ? SqSpan{39, 52} : SqSpan{234, 250};
+  m.pose.pain_run = flipoff ? gc::SqSpan{39, 52} : gc::SqSpan{234, 250};
   m.pain_hold = s.level_time + 0.1 * (m.pose.pain_run.last - m.pose.pain_run.first + 1);
   const int word = static_cast<int>(ge::core::next(s.rng) * 3);  // never the fourth
   chat(s, 1u << attacker, actor_name(s, m.entity) + ": " + kWords[word] + "!");

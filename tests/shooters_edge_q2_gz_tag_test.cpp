@@ -19,6 +19,8 @@
 #include "shooters_edge/q2/server/q2_powers.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace br = ge::brush;
@@ -91,7 +93,7 @@ std::unique_ptr<Arena> arena(const char* gamerules, bool token, bool quad = fals
                              const char* extra = nullptr) {
   auto a = std::make_unique<Arena>();
   sv::Q2ServerOptions o;
-  o.pack = sv::Q2Pack::ground_zero;
+  o.pack = gc::Q2Pack::ground_zero;
   a->r = sv::q2_runner(sv::make_q2_server(o));
   a->r.console("deathmatch 1");
   a->r.console("sv_fps 10");
@@ -108,7 +110,7 @@ std::unique_ptr<Arena> arena(const char* gamerules, bool token, bool quad = fals
   return a;
 }
 
-int token_row() { return sv::sq_item("dm_tag_token", sv::Q2Pack::ground_zero); }
+int token_row() { return sv::sq_item("dm_tag_token", gc::Q2Pack::ground_zero); }
 
 // The live drop that is the token, or null.
 const sv::Q2Drop* token_drop(const Arena& a) {
@@ -279,16 +281,16 @@ TEST(randomrespawn_brings_a_taken_item_back_as_another_of_its_kind) {
 TEST(randomrespawn_keeps_the_small_health_and_the_shard) {
   auto a = arena("0", false, false, "randomrespawn 1");
   sv::Q2Entity e;
-  e.item = sv::sq_item("item_health_small", sv::Q2Pack::ground_zero);
+  e.item = sv::sq_item("item_health_small", gc::Q2Pack::ground_zero);
   e.picked = true;
   CHECK(!sv::gz_random_respawn(a->s(), e));
-  e.item = sv::sq_item("item_armor_shard", sv::Q2Pack::ground_zero);
+  e.item = sv::sq_item("item_armor_shard", gc::Q2Pack::ground_zero);
   e.picked = true;
   CHECK(!sv::gz_random_respawn(a->s(), e));
   // Armour by its odds: jacket, combat or body.
   int seen[3] = {};
   for (int i = 0; i < 200; i++) {
-    e.item = sv::sq_item("item_armor_body", sv::Q2Pack::ground_zero);
+    e.item = sv::sq_item("item_armor_body", gc::Q2Pack::ground_zero);
     e.picked = true;
     sv::gz_random_respawn(a->s(), e);
     const std::string cn = sv::kSqItems[e.item].classname;

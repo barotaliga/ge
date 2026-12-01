@@ -19,6 +19,8 @@
 
 namespace shooters_edge::server {
 
+namespace gc = ge::classic;
+
 namespace monster_ai {
 
 namespace {
@@ -65,7 +67,7 @@ bool gz_bad_area_refuses(const Q2Server& s, const Q2Monster& m, sh::Vec3f move) 
 }  // namespace monster_ai
 
 void gz_tesla_bad_area(Q2Server& s, int i, int e, sh::Vec3f lo, sh::Vec3f hi) {
-  if (s.opt.pack != Q2Pack::ground_zero || i < 0 || size_t(i) >= std::size(s.missiles)) return;
+  if (s.opt.pack != gc::Q2Pack::ground_zero || i < 0 || size_t(i) >= std::size(s.missiles)) return;
   const sh::Vec3f at = s.missiles[size_t(i)].origin;
   std::erase_if(s.bad_areas, [&](const Q2BadArea& a) { return s.level_time > a.until; });
   bool fresh = true;

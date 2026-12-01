@@ -29,6 +29,8 @@
 #include "shooters_edge/q2/bots/q2_arsenal.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace br = ge::brush;
@@ -210,7 +212,7 @@ TEST(ground_zeros_arsenal_aims_its_guns_and_counts_its_ammunition) {
   // Ground Zero's deathmatch: its five aimed guns join the base ten, its flechettes, prox mines
   // and disruptor rounds are ammunitions by their place in the rules, and double damage is sought
   // as the quad is. The tesla, thrown and never aimed, is not a row; nor are The Reckoning's guns.
-  const bt::BotArsenal& a = bt::q2_arsenal(sv::Q2Pack::ground_zero);
+  const bt::BotArsenal& a = bt::q2_arsenal(gc::Q2Pack::ground_zero);
   CHECK(a.weapons.size() == 15 && a.ammo_count == 12);
   CHECK(bt::weapon_row(a, 1 << 11) == nullptr);  // the ion ripper
   CHECK(bt::weapon_row(a, 1 << 19) == nullptr);  // the tesla
@@ -230,7 +232,7 @@ TEST(ground_zeros_arsenal_aims_its_guns_and_counts_its_ammunition) {
   CHECK(!bt::item_of("ammo_tesla", 0, spot, a));
   CHECK(a.ammo_max[8] == 200 && a.ammo_max[9] == 50 && a.ammo_max[11] == 100);
   // The Reckoning's own stay as they were: its mag slugs the phalanx's.
-  const bt::BotArsenal& x = bt::q2_arsenal(sv::Q2Pack::reckoning);
+  const bt::BotArsenal& x = bt::q2_arsenal(gc::Q2Pack::reckoning);
   CHECK(x.weapons.size() == 12 && x.ammo_count == 8);
   CHECK(bt::item_of("ammo_magslug", 0, spot, x) && x.item_ammo(spot.kind) == 6);
 }
@@ -253,7 +255,7 @@ TEST(every_arsenals_weapon_numbers_fit_a_table_by_number) {
 TEST(every_q2_weapon_is_aimed_by_one_of_the_five_aim_traits) {
   // A weapon is held by an aim trait (shooterbots/traits.hpp: aim_sg .. aim_lg); one past them
   // would be aimed by the bot's reaction or timing. The railgun is hitscan, the BFG a launcher.
-  for (const sv::Q2Pack p : {sv::Q2Pack::base, sv::Q2Pack::reckoning, sv::Q2Pack::ground_zero})
+  for (const gc::Q2Pack p : {gc::Q2Pack::base, gc::Q2Pack::reckoning, gc::Q2Pack::ground_zero})
     for (const bt::BotWeapon& w : bt::q2_arsenal(p).weapons)
       CHECK_MSG(w.aim_slot >= 0 && w.aim_slot <= 4,
                 std::string(w.name) + " is aimed by slot " + std::to_string(w.aim_slot));
