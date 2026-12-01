@@ -1756,9 +1756,13 @@ inline constexpr int kKindCount = int(sizeof(kKinds) / sizeof(kKinds[0]));
 constexpr int kind_named_scan(std::string_view classname, Q2Pack pack) {
   if (pack != Q2Pack::base)
     for (int k = 0; k < kKindCount; k++)
-      if (kKinds[k].pack == pack && classname == kKinds[k].classname) return k;
+      if (kKinds[k].pack == pack && kKinds[k].classname != nullptr &&
+          classname == kKinds[k].classname)
+        return k;
   for (int k = 0; k < kKindCount; k++)
-    if (kKinds[k].pack == Q2Pack::base && classname == kKinds[k].classname) return k;
+    if (kKinds[k].pack == Q2Pack::base && kKinds[k].classname != nullptr &&
+        classname == kKinds[k].classname)
+      return k;
   return -1;
 }
 
