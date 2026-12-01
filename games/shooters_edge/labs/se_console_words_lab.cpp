@@ -31,6 +31,7 @@
 #include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/client/lobby_console.hpp"
 #include "shooters_edge/client/record_cvars.hpp"
+#include "shooters_edge/labs/console_shot.hpp"
 #include "shooters_edge/net/qw_admin.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
@@ -40,6 +41,9 @@
 #include "ui/raster.hpp"
 
 namespace {
+
+using shooters_edge::labs::backdrop;
+using shooters_edge::labs::draw_console;
 
 namespace gl = ge::lab;
 namespace cl = shooters_edge::client;
@@ -67,41 +71,6 @@ bool agent_syntax(const std::string& line) {
       if (!(std::isalnum(static_cast<unsigned char>(before)) || before == '_')) return true;
     }
   return std::count(line.begin(), line.end(), '`') >= 2;
-}
-
-void draw(gl::Picture& p, const con::ConsoleView& v) {
-  ge::ui::Image img;
-  img.width = p.width, img.height = p.height;
-  img.rgba = std::move(p.rgba);
-  ge::ui::DrawList dl;
-  dl.begin(img.width, img.height);
-  ge::ui::draw_console(dl, v);
-  ge::ui::render(dl, img);
-  p.rgba = std::move(img.rgba);
-}
-
-// The game behind the console: `--backdrop`'s picture (its top 16:9, so a lab shot's picture
-// without its caption band), scaled to w x h; else a dark wall.
-gl::Picture backdrop(gl::Lab& lab, int w, int h) {
-  gl::Picture p = gl::create_picture(w, h, {24, 20, 16});
-  if (lab.arg("backdrop").empty()) return p;
-  const std::optional<gl::Picture> from = gl::read_png(lab.arg("backdrop"));
-  if (!from || from->width <= 0) {
-    lab.fail("--backdrop " + lab.arg("backdrop") + " did not read as a PNG",
-             "give a picture a lab wrote (previews/se-client@<tag>/enhanced-0.png); skill: labs.");
-    return p;
-  }
-  const int fh = std::min(from->height, from->width * 9 / 16);
-  for (int y = 0; y < h; y++)
-    for (int x = 0; x < w; x++) {
-      const size_t src = (static_cast<size_t>(y * fh / h) * static_cast<size_t>(from->width) +
-                          static_cast<size_t>(x * from->width / w)) *
-                         4;
-      const size_t dst =
-          (static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)) * 4;
-      for (int k = 0; k < 4; k++) p.rgba[dst + k] = from->rgba[src + k];
-    }
-  return p;
 }
 
 void rulesets_shot(gl::Lab& lab, gl::Picture shot);  // `--rulesets=1` (below)
@@ -185,7 +154,7 @@ void run(gl::Lab& lab) {
   const int w = static_cast<int>(lab.arg_num("width"));
   const int h = static_cast<int>(lab.arg_num("height"));
   gl::Picture shot = backdrop(lab, w, h);
-  draw(shot, v);
+  draw_console(shot, v);
   lab.shot({"console",
             "THE CONSOLE SAYS NO",
             "A player types the lines a player types, and the game refuses each one in its own "
@@ -263,7 +232,7 @@ void rulesets_shot(gl::Lab& lab, gl::Picture shot) {
   lab.metric("rulesets.lines_in_agent_syntax", agent, "lines");
   v.set_open(true);
   for (int f = 0; f < 600 && v.drop() < 1; f++) v.frame(1.0 / 60);
-  draw(shot, v);
+  draw_console(shot, v);
   lab.shot({"rulesets",
             "THE RULESET HOLDS",
             "A player lists the competition rulesets, picks smackdown, and tries to turn classic "
