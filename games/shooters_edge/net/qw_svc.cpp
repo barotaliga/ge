@@ -72,7 +72,7 @@ const SvcDef kDefs[] = {
     {svc::ge_origin, true, "ge_origin", "ssslllll"},
     {svc::ge_back, true, "ge_back", "hhbCCCAl"},
     {svc::ge_sheet, true, "ge_sheet", "bs"},
-    {svc::ge_moved, false, "ge_moved", "l"},
+    {svc::ge_moved, false, "ge_moved", "h"},
 };
 constexpr int kDefCount = static_cast<int>(sizeof kDefs / sizeof kDefs[0]);
 

@@ -90,6 +90,15 @@ class BrushTracer {
   uint32_t pass_ = 0;
   std::vector<int32_t> stack_;  // the position test's nodes
   std::vector<int32_t> wide_;   // each leaf's extended contents (empty: the ordinary mode)
+  // Each node with its plane beside it, so a walk reads one record a node instead of two.
+  struct WalkNode {
+    float n[3];
+    float d;
+    int32_t child[2];
+    uint32_t type;  // the plane's type: 0..2 axial
+    uint32_t pad;
+  };
+  std::vector<WalkNode> walk_;
   int32_t leaf_contents(uint32_t leaf) const {
     return wide_.empty() ? map_->leaves[leaf].contents : wide_[leaf];
   }

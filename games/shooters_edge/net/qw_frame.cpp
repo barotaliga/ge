@@ -566,11 +566,11 @@ void send_frames(QwServer& s) {
                             nullptr);
       }
       // His moves through the node: the newest this frame has run, which his prediction starts
-      // after (qw_native_ents.hpp).
+      // after (qw_native_ents.hpp); its low 16 bits, widened by the client below its newest sent.
       if (c.native_moves) {
         SvcMsg moved;
         moved.id = svc::ge_moved;
-        moved.ints = {static_cast<int32_t>(c.moved)};
+        moved.ints = {static_cast<int32_t>(static_cast<int16_t>(c.moved & 0xFFFFu))};
         write_svc(w, moved, ctx_of(c));
       }
       const bool carried = s.tunnel && gn::tunnel_carried(*s.tunnel, c.address);

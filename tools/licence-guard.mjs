@@ -35,6 +35,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { licenceOf } from "./clean-room.mjs";
 import { addReads, mayWrite, reads, setReads } from "./lift.mjs";
@@ -209,13 +210,15 @@ const RECURSIVE = new Set(["rg", "ag", "ack"]);
 const GIT_READS = new Set(["show", "diff", "blame", "grep", "cat-file", "format-patch", "annotate", "archive"]);
 // A search for the licence alone (a header grep: "GPL", "SPDX-License-Identifier", "Copyright")
 // reads what licence a tree is under, not its code, so it is no read of the source.
-const LICENCE_WORD = /^(spdx|gpl|lgpl|agpl|gnu|licen[cs]e|copyright|version|or.later|any.later|mozilla|mpl|mit|bsd|apache)/i;
+const LICENCE_WORD = /^(spdx|gpl|lgpl|agpl|gnu|general public|public licen[cs]e|free software|licen[cs]e|copyright|\(c\)|version|v?[0-9.]+ or later|or.later|any.later|mozilla|mpl|mit|bsd|apache)/i;
 export function licenceOnly(pattern) {
   if (typeof pattern !== "string" || !pattern.trim()) return false;
-  return pattern.split(/\\?\|/).every((alt) => {
-    const w = alt.replace(/\\[bBsw<>]|[\^$()[\]?*+.{}]/g, " ").trim();
-    return w !== "" && LICENCE_WORD.test(w);
-  });
+  const alts = pattern.split(/\\?\|/);
+  if (alts.some((alt) => !alt.trim())) return false; // an empty alternative matches every line
+  const pieces = alts.map((alt) => alt.replace(/\\[bBsw<>]|[\^$()[\]?*+.{}]/g, " ").trim());
+  // every piece a licence word, or no letters at all (a version's digits: `v(2|3)`), and one a word
+  return pieces.every((w) => !/[a-z]/i.test(w) || LICENCE_WORD.test(w)) &&
+    pieces.some((w) => /[a-z]/i.test(w) && LICENCE_WORD.test(w));
 }
 const GREPS = new Set(["grep", "egrep", "fgrep", "rg", "ag", "ack"]);
 function grepPattern(plain, all) {
@@ -463,6 +466,9 @@ export function selftestCases() {
     C("ignored", "Read another worktree of this repository", "Bash", { command: `cat ${join(wt, "tools/lint.sh")}` }, [], "allow"),
     C("ignored", "Grep a GPL-3 tree for its licence header only", "Grep", { pattern: "GNU General Public License|SPDX-License-Identifier", path: gpl3 }, [], "allow"),
     C("ignored", "grep -rl a GPL-2 tree for Copyright lines", "Bash", { command: `grep -rl "Copyright" ${gpl2}` }, [], "allow"),
+    C("ignored", "a loop greps each tree for its licence's version, piped to head", "Bash", { command: `for d in ${gpl2} ${gpl3}; do grep -rh -iE "version [23]|any later|GNU General" $d | head -4; done` }, [], "allow"),
+    C("read", "sed prints a source file's first 30 lines (its header and the code after it)", "Bash", { command: `sed -n 1,30p ${join(gpl3, "neo/game/player.cpp")}` }, [], "record GPL-3.0-or-later"),
+    C("read", "a grep whose pattern has an empty alternative matches every line", "Bash", { command: `grep -rn "GPL|" ${gpl2}` }, [], "record GPL-2.0-or-later"),
     C("read", "grep a licence word with lines of context round it", "Bash", { command: `grep -rn -A20 GPL ${gpl2}` }, [], "record GPL-2.0-or-later"),
     C("read", "grep a code word beside a licence word", "Grep", { pattern: "GPL|physics", path: gpl2 }, [], "record GPL-2.0-or-later"),
     C("ignored", "Read a GPL directory of another worktree of this repository", "Read", { file_path: join(wt, "games/shooter/rules.cpp") }, [], "allow"),
@@ -500,6 +506,22 @@ function selftest(args) {
     }
     const line = JSON.stringify({ cwd: "/w", message: { content: [{ type: "tool_use", name: "Read", input: { file_path: "/x" } }] } });
     if (toolCalls(line)[0]?.input?.file_path !== "/x") { console.error("licence-guard selftest: the transcript reader missed a tool call"); ok = false; }
+    // The sweep judges a transcript's calls by the same rules as the hook: a licence-header grep
+    // records nothing, a source file's lines record its tree.
+    const cfg = join(tmp, "config"), rec = join(tmp, "read.json"), gpl3 = join(tmp, "doom3");
+    const call = (command) => JSON.stringify({ cwd: tmp, message: { content: [{ type: "tool_use", name: "Bash", input: { command } }] } });
+    mkdirSync(join(cfg, "projects", "p"), { recursive: true });
+    const sweepWith = (lines) => {
+      writeFileSync(join(cfg, "projects", "p", "selftest-session.jsonl"), lines.join("\n") + "\n");
+      rmSync(rec, { force: true });
+      execFileSync(process.execPath, [fileURLToPath(import.meta.url), "sweep", "--session=selftest-session"],
+        { env: { ...process.env, CLAUDE_CONFIG_DIR: cfg, GE_LIFT_READS: rec }, stdio: "pipe" });
+      return existsSync(rec) ? JSON.parse(readFileSync(rec, "utf8")).reads : [];
+    };
+    const header = sweepWith([call(`grep -rh -iE "version [23]|any later|GNU General" ${gpl3} | head -4`)]);
+    if (header.length) { console.error(`licence-guard selftest: the sweep recorded a licence-header grep: ${JSON.stringify(header)}`); ok = false; }
+    const code = sweepWith([call(`sed -n 1,30p ${join(gpl3, "neo/game/player.cpp")}`)]);
+    if (code.length !== 1 || code[0].licence !== "GPL-3.0-or-later") { console.error(`licence-guard selftest: the sweep missed a source file's lines: ${JSON.stringify(code)}`); ok = false; }
   } finally { rmSync(tmp, { recursive: true, force: true }); }
   if (args.json !== undefined) writeFileSync(args.json || "/dev/stdout", JSON.stringify(rows, null, 1) + "\n");
   if (ok) console.log(`licence-guard selftest: ok (${cases.length} tool calls)`);
