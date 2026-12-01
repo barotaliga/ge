@@ -57,6 +57,13 @@ for every game:
    mapped by value where the values differ, or counted as not taken with the reason, the way
    M18k4 did for the first game's modern client (`docs/porting/settings.md`).
 
+5. **The quality setting, as every ported game** (`docs/porting/picture.md` § The quality
+   setting): `r_quality 0` to `10`, quality 0 Quake III's own look pixel-matched against its
+   renderer by an `se-original` lab of its own, `r_look` set by it, classic enhance's one QUALITY
+   row, and the build without classic enhance equal to quality 0 by pixels. Quake III shipped
+   one 3D-card renderer, so `r_software` has no software side to match there; `r_quality auto`
+   waits on the maintainer's decision.
+
 ## The inventory the reader writes first
 
 - Every setting and command CNQ3 and fpsclasico add or change against the original release, by

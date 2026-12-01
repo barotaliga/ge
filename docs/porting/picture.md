@@ -5,6 +5,37 @@ How a classic game is drawn: the CLASSIC look (the game as it was made to look) 
 effects of shots, blasts and arrivals, and the switches that turn each enhancement on or off. The
 player meets it in every frame, in the VIDEO and CLASSIC ENHANCE menus, and in `r_look`.
 
+## The quality setting: every ported game gets it
+
+Every classic game ported into Shooter's Edge gets the same picture setting, and a port is not done
+without it:
+
+- **`r_quality 0` to `10`** (`games/shooters_edge/menu/quality.hpp`, its table in `quality.cpp`)
+  writes the picture's cvars each level owns; each stays the player's to change after.
+- **Quality 0 is the original game's look.** It draws the classic look (`r_look classic`) and
+  matches the original's own renderer pixel for pixel: the new game's light, mips, sky and models
+  as its renderer drew them, its numbers data in its content row (`genres/classic/content/profile.hpp`),
+  never a branch on the game.
+- **Which original renderer quality 0 matches** is `r_software` (1: the software renderer, the
+  default; 0: the 3D-card renderer), spelled `r_opengl` too, and Quake II's `vid_ref soft|gl`. A
+  new game whose players knew another name for that choice registers it as a synonym (`docs/porting-games.md`
+  § One name, one meaning); a game that shipped one renderer only matches that one.
+- **`r_look classic|modern` is set by `r_quality`**: 0 is classic, 1 and up modern; a new game
+  adds no look switch of its own.
+- **Classic enhance adds one menu row, QUALITY on the VIDEO page.** Every other enhancement is a
+  console setting, written in the player's manual, never a menu row or page of its own.
+- **Without classic enhance built in, the game looks exactly as quality 0**, held by a pixel test:
+  the `se-world` lab draws a console registered as the left-out build
+  (`add_unenhanced_picture_cvars`, `hold_level_zero`) beside one at `r_quality 0` from every view
+  and fails on one pixel's difference.
+- **A pixel-match lab against the original is required for each game**: the `se-original` lab
+  stages the same view in the original game and in ours (`classic-compare` skill), and the game's
+  row is done when every map of its baseline holds 95% of pixels within 4 levels of the original
+  (`picture.within4`), for each of its renderers (Quake and Quake II's: `docs/goals/M70.md`,
+  `docs/goals/M71.md`).
+- **`r_quality auto`** (a level picked from the machine's frame budget) may come back; the
+  maintainer has not decided. Until then a new game registers the levels 0 to 10 alone.
+
 ## Shared
 
 | Layer | File | What it gives |

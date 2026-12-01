@@ -45,6 +45,14 @@ Dependencies run down only: shell → game module → plugins → engine.
 | **Game module** | Each classic game's own files: its profile row, adapter, rules, poses, bar, demo and net files (Quake II's are the `q2_*` files under `games/shooters_edge/`) | That game's rules, items, weapons' numbers, monsters, file formats as the game reads them, protocol version, demo format, menus' art | Settings only that game has, registered by its module |
 | **Shell** | `games/shooters_edge/` | The menus, the game picker and pack loading, the server browser, remix | The shell's own (`hud_style`, the menus) |
 
+## The quality setting
+
+Every ported game gets `r_quality 0` to `10`, quality 0 its original look pixel-matched against
+the original's renderers (`r_software`, Quake II's `vid_ref`), `r_look` set by it, classic
+enhance's one QUALITY row on the VIDEO page, the left-out build proved equal to quality 0 by
+pixels, and its own pixel-match lab against the original: [`docs/porting/picture.md`](porting/picture.md)
+§ The quality setting.
+
 ## Placing a setting or command
 
 Ask in order, and stop at the first yes:
