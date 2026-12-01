@@ -30,6 +30,7 @@
 #include "net/sim_network.hpp"
 #include "server/main.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/labs/console_shot.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/qw_client.hpp"
 #include "shooters_edge/net/qw_game.hpp"
@@ -37,6 +38,9 @@
 #include "ui/raster.hpp"
 
 namespace {
+
+using shooters_edge::labs::backdrop;
+using shooters_edge::labs::lines_of;
 
 namespace gl = ge::lab;
 namespace gn = ge::net;
@@ -82,17 +86,6 @@ struct Session {
   std::vector<std::string> read[kClients];  // every line each client read, in order
   int active = 0;
 };
-
-std::vector<std::string> lines_of(const std::vector<std::string>& texts) {
-  std::vector<std::string> out;
-  for (const std::string& t : texts)
-    for (size_t at = 0; at < t.size();) {
-      const size_t end = std::min(t.find('\n', at), t.size());
-      if (end > at) out.push_back(t.substr(at, end - at));
-      at = end + 1;
-    }
-  return out;
-}
 
 Session run_session(gl::Lab& lab) {
   Session r;
@@ -159,29 +152,6 @@ bool read_it(const Session& r, size_t who, const std::string& part) {
   for (const std::string& l : r.read[who])
     if (l.find(part) != std::string::npos) return true;
   return false;
-}
-
-// The game behind a console: `--backdrop`'s picture (its top 16:9), scaled; else a dark wall.
-gl::Picture backdrop(gl::Lab& lab, int w, int h) {
-  gl::Picture p = gl::create_picture(w, h, {24, 20, 16});
-  if (lab.arg("backdrop").empty()) return p;
-  const std::optional<gl::Picture> from = gl::read_png(lab.arg("backdrop"));
-  if (!from || from->width <= 0) {
-    lab.fail("--backdrop " + lab.arg("backdrop") + " did not read as a PNG",
-             "give a picture a lab wrote (previews/se-client@<tag>/enhanced-0.png); skill: labs.");
-    return p;
-  }
-  const int fh = std::min(from->height, from->width * 9 / 16);
-  for (int y = 0; y < h; y++)
-    for (int x = 0; x < w; x++) {
-      const size_t src = (static_cast<size_t>(y * fh / h) * static_cast<size_t>(from->width) +
-                          static_cast<size_t>(x * from->width / w)) *
-                         4;
-      const size_t dst =
-          (static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)) * 4;
-      for (int k = 0; k < 4; k++) p.rgba[dst + k] = from->rgba[src + k];
-    }
-  return p;
 }
 
 // One client's console, down over the game, holding the lines it read.
