@@ -138,5 +138,8 @@ struct ContentsCells {
 // The grid over `mins`..`maxs` (the hull's space) in cubes of `cell` units, grown by one cube a
 // side; a huge extent takes bigger cubes.
 ContentsCells contents_cells(const Hull& hull, Vec3f mins, Vec3f maxs, float cell = 16);
+// The same grid with every cube walked down from the head on its own: what `contents_cells`
+// answers by halving ranges of cubes, kept to hold it to (tests/shooter_hull_test.cpp).
+ContentsCells contents_cells_by_cube(const Hull& hull, Vec3f mins, Vec3f maxs, float cell = 16);
 
 }  // namespace ge::shooter

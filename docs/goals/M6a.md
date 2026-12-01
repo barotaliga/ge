@@ -42,5 +42,13 @@ wait for it, which serialized the CPU and the GPU and counted the queued frame a
 wait as this frame's. The engine now takes `frame_cost` (the CPU time to the submit plus the GPU
 span from the frame's own timestamps, no wait; `tests/platform_pacing_test.cpp`). **Open:** Shooter's
 Edge's loop moved to `frame_cost` and its wait dropped, then `frame_done` removed; the Mac's run again.
-Shooter's Edge's `r_quality` is levels 0 to 10 with no `auto` (it refuses the word), so the run
-stayed at its default 9; an automatic level on the GPU span is the player's call to ask for.
+
+**2026-12-01 (Shooter's Edge's loop and `r_quality auto`):** the window loop no longer waits for its
+GPU after the present: while the lag fix is on it calls `frame_cost` with the CPU time from the
+frame's start to its present (less the acquire's wait) and the GPU span from the world's own
+timestamps, a frame or two late. The run had stayed at level 9 because Shooter's Edge refused
+`r_quality auto`; it is back on the levels (`games/shooters_edge/menu/quality.cpp`): after 30
+frames to settle, each 60 frames' median GPU span is read against `r_budget` (8.3 ms); over it
+steps one level down and that level becomes the ceiling, under three quarters of it steps one up
+(no higher than 9); a new window size starts over; a level typed or a setting changed by hand ends
+it (`tests/shooters_edge_quality_test.cpp`). **Open:** the Mac's run again.

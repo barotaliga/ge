@@ -30,10 +30,12 @@
 //
 // ge:summary Shooter's Edge's picture quality: the table of the eleven levels, the command
 // ge:keywords quality r_quality quality_table add_quality hold_level_zero preset-table
+// ge:keywords quality-auto r_budget quality_auto_frame
 // ge:skill console render
 // ge:test tests/shooters_edge_quality_test.cpp
 #include "shooters_edge/menu/quality.hpp"
 
+#include <algorithm>
 #include <string>
 #include <string_view>
 
@@ -108,11 +110,60 @@ constexpr PresetRow kRows[] = {
 
 constexpr ge::console::PresetTable kTable{"r_quality", kQualityLevels, kRows};
 
+// The auto level's pace: frames left alone after a level changes (its first frames load and
+// warm), frames whose median is read, and how far under the budget a median steps up (a level is
+// about a sixth dearer than the one under it).
+constexpr int kAutoSettle = 30;
+constexpr size_t kAutoFrames = 60;
+constexpr double kAutoUp = 0.75;
+
+void restart(QualityAuto& a) {
+  a.ceiling = kQualityLevels;
+  a.settle = kAutoSettle;
+  a.spans.clear();
+}
+
+// `r_budget`, and `r_quality auto` over the level command: a level typed ends auto.
+void add_auto(ge::console::Console& con, QualityAuto& a) {
+  con.cvars().add({.name = "r_budget",
+                   .fallback = "8.3",
+                   .flags = ge::console::kArchive,
+                   .help = "The GPU time a frame may take when r_quality is auto, in milliseconds.",
+                   .min = 1,
+                   .max = 100,
+                   .values = "1..100: that many milliseconds, 8.3 for 120 frames a second (the "
+                             "default)",
+                   .related = "r_quality gpustats"});
+  const auto it = con.commands().find("r_quality");
+  if (it == con.commands().end()) return;
+  const ge::console::Console::Command was = it->second;
+  con.add_command(
+      "r_quality", was.help,
+      [&a, level = was.fn](ge::console::Console& k, const ge::console::Args& args) {
+        if (args.size() == 2 && args[1] == "auto") {
+          a.on = true;
+          restart(a);
+          const ge::console::Cvar* budget = k.cvars().find("r_budget");
+          k.print("r_quality auto: the level follows the GPU's frame against r_budget (" +
+                  (budget != nullptr ? budget->value : std::string("8.3")) + " ms).");
+          return;
+        }
+        if (args.size() >= 2) a.on = false;
+        if (args.size() == 1 && a.on) k.print("r_quality is auto, at the level below.");
+        level(k, args);
+      },
+      was.flags);
+  con.set_command_values("r_quality", was.values +
+                                          "; auto: the level that keeps the GPU's frame "
+                                          "within r_budget, followed as it plays");
+  con.set_command_related("r_quality", was.related + " r_budget");
+}
+
 }  // namespace
 
 const ge::console::PresetTable& quality_table() { return kTable; }
 
-void add_quality(ge::console::Console& con) {
+void add_quality(ge::console::Console& con, QualityAuto* automatic) {
   ge::console::add_preset_command(
       con, kTable,
       "r_quality <level>: The picture's quality, from the game as it first looked at 0 to every "
@@ -127,6 +178,47 @@ void add_quality(ge::console::Console& con) {
       "9: soft shadows from every light, the water's mirror and the far land (the default); 10: "
       "every map light casting the figures' shadows");
   con.set_command_related("r_quality", "r_scale r_look r_shadows_live r_water r_skies");
+  if (automatic != nullptr) add_auto(con, *automatic);
+}
+
+int quality_auto_frame(ge::console::Console& con, QualityAuto& a, double span_ms, uint32_t width,
+                       uint32_t height) {
+  if (!a.on) return -1;
+  if (width != a.width || height != a.height) {  // a new size: what was too slow may not be
+    a.width = width;
+    a.height = height;
+    restart(a);
+  }
+  if (a.settle > 0) {
+    a.settle--;
+    return -1;
+  }
+  if (span_ms != span_ms || span_ms <= 0) return -1;  // not measured
+  a.spans.push_back(span_ms);
+  if (a.spans.size() < kAutoFrames) return -1;
+  std::sort(a.spans.begin(), a.spans.end());
+  const double median = a.spans[a.spans.size() / 2];
+  a.spans.clear();
+  const ge::console::Cvar* budget = con.cvars().find("r_budget");
+  if (budget == nullptr || !(budget->number > 0)) return -1;
+  const int level = ge::console::preset_level(con.cvars(), kTable);
+  if (level < 0) {  // a setting changed by hand: the player's own mix from here
+    a.on = false;
+    con.print("r_quality auto stopped: a picture setting was changed by hand.");
+    return -1;
+  }
+  int next = level;
+  if (median > budget->number && level > 0) {
+    a.ceiling = level;
+    next = level - 1;
+  } else if (median < budget->number * kAutoUp && level + 1 < a.ceiling &&
+             level < kQualityShipped) {
+    next = level + 1;
+  }
+  if (next == level) return -1;
+  ge::console::apply_preset(con.cvars(), kTable, next, ge::console::Source::code);
+  a.settle = kAutoSettle;
+  return next;
 }
 
 void hold_level_zero(ge::console::Console& con) {
