@@ -164,7 +164,7 @@ class Window {
   friend bool pick_folder(Window& window, std::string_view title, std::string_view start);
   friend bool folder_picked(Window& window, std::string* path, std::string* error);
   friend double refresh_hz(const Window& window);
-  friend void set_swap_images(Window& window, int images);
+  friend void set_swap_images(const Window& window, int images);
   std::unique_ptr<Impl> impl_;
 };
 
@@ -237,8 +237,23 @@ double refresh_hz(const Window& window);
 // How many images the window's swap chain may hold, 2 or 3 (clamped): one on the display and one
 // drawn is the least lag at vsync; a third lets a slow frame queue instead of missing a refresh.
 // Apple's Metal layer takes it (its own default is 3); elsewhere the GPU's present mode decides
-// and this does nothing. Call it after every surface configure.
-void set_swap_images(Window& window, int images);
+// and this does nothing. Call it after every surface configure; `pace` (platform/pacing.hpp)
+// calls it again when the window moves to a display on the other side of kThreeImagesHz.
+// The count taken is `swap_images_at(images, refresh_hz(window))`.
+void set_swap_images(const Window& window, int images);
+
+// A display this fast or faster always gets three images. At 120 Hz a refresh is 8.3 ms, less
+// than a frame's CPU and GPU time end to end on a laptop GPU (measured 12 ms on an M3 Max at
+// r_quality 4): with two images the next frame's acquire waits for the display to let one go,
+// a whole refresh, so frames came at 1 and 2 refreshes in turn (77-99 fps, hitches every second).
+// With three, the CPU builds a frame while the GPU draws the last: a steady 120 fps, no hitches
+// (M6a's Mac run, 2026-12-01). The frame gate (gpu/frame_gate.hpp) still bounds the GPU frames
+// queued when a frame reads its input at vid_framelatency.
+inline constexpr double kThreeImagesHz = 119;
+inline int swap_images_at(int images, double refresh_hz) {
+  const int asked = images <= 2 ? 2 : 3;
+  return refresh_hz >= kThreeImagesHz ? 3 : asked;
+}
 
 // The player's own directory for what a game keeps between sessions (the bindings file, the
 // runs), made when missing and ending in a separator: the platform's per-user place for an app's

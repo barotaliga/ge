@@ -120,6 +120,12 @@ struct Profile {
   double gl_gamma = 1;
   double gl_light_gain = 1;
   double gl_light_cap = 0;
+  // The GL look's texture prescale: an unlit warped or see-through face drawn at its texel times
+  // this, clipped at white, then divided by it (0 none; bsp_draw.hpp's Options::gl_intensity).
+  double gl_intensity = 0;
+  // Whether its maps mark a liquid's faces see-through one by one (Quake II's third and two
+  // thirds), the classic looks drawing each so (brush/app/bsp_draw.hpp's Options::face_alpha).
+  bool face_alpha = false;
 };
 
 // Quake's material words.
@@ -207,6 +213,8 @@ inline constexpr Profile kProfiles[] = {
         .packs = kQ2Packs,
         .light_step = 32,
         .light_brightest = true,
+        .gl_intensity = 2,
+        .face_alpha = true,
     },
 };
 

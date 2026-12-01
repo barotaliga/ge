@@ -20,7 +20,7 @@
 // ge:summary The local cache's root, its per-pack folder layout, stage records and whole writes
 // ge:keywords cache local folder root xdg localappdata stage record key rerun atomic write
 // ge:skill classic classicenhance
-// ge:test tests/classicenhance_pipeline_test.cpp
+// ge:test tests/shooters_edge_classicenhance_pipeline_test.cpp
 #pragma once
 
 #include <cstdint>

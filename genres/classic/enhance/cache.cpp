@@ -3,7 +3,7 @@
 // ge:summary The local cache's root, records and whole-file writes
 // ge:keywords cache root records write rename temporary safe-name
 // ge:skill classic classicenhance
-// ge:test tests/classicenhance_pipeline_test.cpp
+// ge:test tests/shooters_edge_classicenhance_pipeline_test.cpp
 #include "classic/enhance/cache.hpp"
 
 #include <cstdlib>

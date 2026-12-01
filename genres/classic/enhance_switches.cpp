@@ -3,7 +3,7 @@
 // ge:summary The classic-enhance switches' catalog and their cvars
 // ge:keywords classicenhance switches catalog cvar bind bake options
 // ge:skill classic
-// ge:test tests/classicenhance_switches_test.cpp
+// ge:test tests/shooters_edge_classicenhance_switches_test.cpp
 #include "classic/enhance_switches.hpp"
 
 #include <string>

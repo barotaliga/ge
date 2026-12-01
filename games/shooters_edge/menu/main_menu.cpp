@@ -59,6 +59,7 @@ constexpr Choice kHudGuns[] = {{"LOOK'S OWN", "look"},
                                {"PAIRS, AMMO APART", "pairs"},
                                {"ONE ROW", "row"}};
 constexpr Choice kWorldLook[] = {{"CLASSIC", "classic"}, {"MODERN", "modern"}};
+constexpr Choice kRenderer[] = {{"SOFTWARE", "soft"}, {"OPENGL", "gl"}};
 constexpr Choice kMenuLook[] = {{"AUTO", "auto"}, {"CLASSIC", "classic"}, {"MODERN", "modern"}};
 constexpr Choice kOnOff[] = {{"OFF", "0"}, {"ON", "1"}};
 // The competition rulesets (classic/rulesets.hpp's QuakeWorld book, in its order).
@@ -630,6 +631,15 @@ constexpr Entry kEntries[] = {
      .needs = "r_look",
      .target = Target::client,
      .choices = kWorldLook},
+    {.page = "video",
+     .id = "vid_ref",
+     .text = "RENDERER",
+     .kind = ItemKind::choice,
+     .hint = "Which of the original renderers the classic look matches: the software one, or "
+             "the 3D card's (OPENGL).",
+     .needs = "vid_ref",
+     .target = Target::client,
+     .choices = kRenderer},
     {.page = "video",
      .id = "hud_style",
      .text = "HUD",

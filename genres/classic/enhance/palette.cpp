@@ -1,7 +1,7 @@
 // ge:summary A classic pack's palette read by its content row
 // ge:keywords palette colormap fullbright read_palette to_rgba
 // ge:skill classic
-// ge:test tests/classicenhance_texture_test.cpp
+// ge:test tests/shooters_edge_classicenhance_texture_test.cpp
 #include "classic/enhance/palette.hpp"
 
 #include <cstring>

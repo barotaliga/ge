@@ -21,8 +21,8 @@
 
 #if SE_CLASSIC_ENHANCE
 #include "classic/enhance/cache.hpp"
-#include "classicenhance/source.hpp"
-#include "classicenhance/switches.hpp"
+#include "shooters_edge/classicenhance/source.hpp"
+#include "shooters_edge/classicenhance/switches.hpp"
 #endif
 #include "console/binds.hpp"
 #include "console/cvar.hpp"
