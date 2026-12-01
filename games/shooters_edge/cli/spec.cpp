@@ -184,7 +184,7 @@ void add_game_layer(const gc::Ctx& ctx, ge::console::Console& con) {
 
 // The rulesets the game `--fs_basegame` names plays under: Quake II's, else QuakeWorld's.
 std::span<const ge::console::Ruleset> rulesets_of(const gc::Ctx& ctx) {
-  return base_game(ctx).game == "q2" ? ge::classic::q2_rulesets() : ge::classic::qw_rulesets();
+  return profiles::rulesets_of(profiles::game_or_quake(base_game(ctx).game));
 }
 
 bool locate(const gc::Ctx& ctx, gc::Places& out, std::string& error) {

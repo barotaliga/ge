@@ -56,16 +56,16 @@ bool hub_card_look(std::string_view content, std::string_view game, ge::hub::Car
   out.charset.rgba = sheet.rgba;
   // Quake's board: frags on the player's colours, the words plain; Quake II's: frags bare, the
   // words in the sheet's second (green) set.
-  const bool q2 = game == "q2";
-  out.score_box = !q2;
-  out.words_alt = q2;
+  const bool boxes = pf::game_or_quake(game).board_frag_boxes;
+  out.score_box = boxes;
+  out.words_alt = !boxes;
   // Quake's colour rows (0 to 13, sixteen shades each) in the shade its board fills a frag box
   // with: the row's ninth.
   std::vector<uint8_t> store;
   const std::span<const uint8_t> bytes = cl::find_file(files, "gfx/palette.lmp", store);
   ge::vfs::Palette pal;
   std::string ignored;
-  if (!q2 && ge::vfs::read_palette(bytes, &pal, &ignored))
+  if (boxes && ge::vfs::read_palette(bytes, &pal, &ignored))
     for (int row = 0; row < 14; row++) {
       const size_t i = size_t(row * 16 + 8) * 3;
       out.rows.push_back(uint32_t(pal.rgb[i]) << 16 | uint32_t(pal.rgb[i + 1]) << 8 |

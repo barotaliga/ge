@@ -48,6 +48,10 @@ void q2_laser(FxState& s, const Effect& e, double t);
 // and a point effect by our rules' name (q2_temp_fx.hpp's kQ2PackTes; false for any other).
 bool q2_held_line(FxState& s, const Effect& e, double t);
 bool q2_pack_point(FxState& s, const Effect& e, const double p[3], double t, FxFrame& out);
+// Its beams by code (the BFG's laser 23; a heat beam 38 or 39 under r_beams, `beams`) and by our
+// rules' name (`te_heatbeam`, `te_monster_heatbeam` under r_beams); false for any other.
+bool q2_beam(FxState& s, const Effect& e, bool beams, double t);
+bool q2_named_beam(FxState& s, const Effect& e, bool beams, double t);
 // A heat beam (38, 39) under r_beams: a hot strip in kQ2HeatBeamRgb, kQ2HeatBeamU units
 // wide, as long as the BFG's laser lives (the next message brings the next), never the arc gun's
 // bolt.

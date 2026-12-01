@@ -46,6 +46,7 @@
 #include <string_view>
 
 #include "classic/content/profile.hpp"
+#include "classic/rulesets.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/items.hpp"
 #include "shooters_edge/profiles/words.hpp"
@@ -132,7 +133,17 @@ struct GameProfile {
   // figure under players/ (Quake II's), so a Quake figure in the list is a set piece (classic
   // remix's bodies, profiles/remix_arsenal.hpp).
   std::string_view player_model = "progs/player.mdl";
+  // Its board on a hub's card (hub/cards.cpp): frags in a box of the player's colours and the words
+  // plain (Quake's); false, frags bare and the words in the glyph sheet's second (green) set.
+  bool board_frag_boxes = true;
+  // The rulesets its players play under (genres/classic/rulesets.hpp); null: QuakeWorld's book.
+  std::span<const ge::console::Ruleset> (*rulesets)() = nullptr;
 };
+
+// The rulesets `g`'s players play under.
+inline std::span<const ge::console::Ruleset> rulesets_of(const GameProfile& g) {
+  return g.rulesets != nullptr ? g.rulesets() : ge::classic::qw_rulesets();
+}
 
 inline constexpr ProgramFile kQ1Multiplayer[] = {{.name = "qwprogs.dat"}, {.name = "progs.dat"}};
 inline constexpr ProgramFile kQ1SinglePlayer[] = {{.name = "progs.dat"}};
@@ -218,7 +229,9 @@ inline constexpr GameProfile kGameProfiles[] = {
      .palette_look = false,
      .conspeed = "3",
      .conspeed_screen = 1,
-     .player_model = ""},
+     .player_model = "",
+     .board_frag_boxes = false,
+     .rulesets = &ge::classic::q2_rulesets},
 };
 
 // The first row: Quake, the one every reader uses until a choice of game is made.

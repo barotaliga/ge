@@ -1288,7 +1288,7 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
       if (e->page == "setup" && e->id == "figweapon") {  // the choice kept across refreshes
         const int was = it.choice;
         it.choices.clear();
-        for (const std::string_view w : figure_weapons(menu_of(table_of(host), "q2")))
+        for (const std::string_view w : figure_weapons(game_table(table_of(host)).own_figures))
           it.choices.emplace_back(w);
         it.choice = std::clamp(was, 0, static_cast<int>(it.choices.size()) - 1);
         continue;
@@ -1425,9 +1425,11 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
   if (e.kind == ge::ui::EventKind::back_at_root) return Outcome::back_at_root;
   if (host.console == nullptr) return Outcome::none;
   ge::console::Console& con = *host.console;
-  // Quake II's player page needs a figure to show: with none in the packs it does not open.
-  if (e.kind == ge::ui::EventKind::opened && e.page == "setup" && menu_of(table_of(host), "q2") &&
-      host.files != nullptr && player_figures(*host.files).empty()) {
+  // A game's own figures' page (Quake II's) needs a figure to show: with none in the packs it does
+  // not open.
+  if (e.kind == ge::ui::EventKind::opened && e.page == "setup" &&
+      game_table(table_of(host)).own_figures && host.files != nullptr &&
+      player_figures(*host.files).empty()) {
     con.print("No player models found.");
     menu.close();
     return Outcome::none;

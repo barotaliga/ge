@@ -533,10 +533,10 @@ struct FxScene {
   double air_tint[4] = {130, 80, 50, 0};  // v_cshift: red, green, blue, strength (0..255)
   bool campaign = false;                  // a campaign's program (its own fog and blows)
   bool flash_bit = true;  // the effects' bit 2 is a gun's flash (Quake II's means another thing)
-  bool q2 = false;        // Quake II's game: its own arrivals, never the warp's fog
-  bool q2_arms = false;   // Quake II's weapons fired whole by ours: their trails, hits, blasts
-  int effect_models = 0;  // where the effects' own models start (EffectModel)
-  int beam_model = -1;    // the model list's `progs/beam.mdl` (the grappling beam's), -1 none
+  const FxModule* game_fx = &no_fx();  // the running game's own effects (its client module's)
+  bool q2_arms = false;        // Quake II's weapons fired whole by ours: their trails, hits, blasts
+  int effect_models = 0;       // where the effects' own models start (EffectModel)
+  int beam_model = -1;         // the model list's `progs/beam.mdl` (the grappling beam's), -1 none
   std::vector<Placed> models;  // every entity to draw (not the local player)
   float q2_blend[4] = {};      // Quake II's tint over the view, the rules' own
   // The same without the damage flash and the flash alone, where the rules keep it apart (our
@@ -632,9 +632,12 @@ void tread_blood(const FxScene& l, FxState& s, std::span<const Placed> placed, d
 // effect loop (`module_fx`: the built module's, else none of them, each answering false). A named
 // effect of its own at `p` (`dust`: a warp's dust covers it); a trail of its own along
 // `from`..`to`; its bubbles placed; its model effects of kind `code` at `at` off a face along
-// `way`; a mission pack's hit; its own blast (false: drawn as any game's); a cable, a laser, a held
-// line, a pack's point effect and a heat beam by its source; its model effects drawn each frame;
-// its growing sustains; and a flying entity's effect-bit mark.
+// `way`; a mission pack's hit; its own blast (false: drawn as any game's); a cable, a beam of its
+// own by its code (a laser, a heat beam under r_beams), a held line, a pack's point effect and a
+// beam of its own by its name; its model effects drawn each frame; its growing sustains; and a
+// flying entity's effect-bit mark. The running game's row (FxScene::game_fx, from its client
+// module) also says what its game does itself: its own arrivals' bursts, its rules' tint over the
+// view, its own cases from the flash bit, its lasers in the world, and its weapons fired whole.
 struct FxModule {
   void (*named_fx)(FxState& s, const Effect& e, const double p[3], bool dust, double t,
                    FxFrame& out);
@@ -649,18 +652,25 @@ struct FxModule {
   bool (*classic_blast)(FxState& s, int code, const sh::Vec3f& at, const double p[3],
                         bool no_specks, double t, FxFrame& out);
   bool (*cable)(FxState& s, const Effect& e, double t);
-  void (*laser)(FxState& s, const Effect& e, double t);
+  bool (*beam)(FxState& s, const Effect& e, bool beams, double t);
   bool (*held_line)(FxState& s, const Effect& e, double t);
   bool (*pack_point)(FxState& s, const Effect& e, const double p[3], double t, FxFrame& out);
-  void (*heat_beam)(FxState& s, const Effect& e, double t);
+  bool (*named_beam)(FxState& s, const Effect& e, bool beams, double t);
   void (*draw_model_fx)(FxState& s, int effect_models, const PlayerState& me, int me_entity,
                         double t, FxFrame& out);
   void (*sustains)(FxState& s, double t, FxFrame& out);
   void (*mark_fx)(FxState& s, const Missile& m, bool moved, const double from[3],
                   const double to[3], double t, FxFrame& out);
+  bool own_arrivals = false;  // its game throws its arrivals' bursts (no warp fog of ours)
+  bool rules_tint = false;    // its rules tint the view themselves
+  bool own_cases = false;     // the flash bit is not a shooter's flash: no cases of ours from it
+  bool world_lasers = false;  // its world's beam entities drawn as lasers
+  bool q2_arms = false;       // its game fires Quake II's weapons whole
 };
 std::span<const FxModule* const> fx_modules();
 const FxModule& module_fx();
+// No game's own effects: every hook answers that the effect is not its own.
+const FxModule& no_fx();
 // A decal pressed onto the marks' faces in the light where it lies; its slot, -1 when none took it.
 int press_mark(FxState& s, const ge::detail::DecalAt& d);
 // The floor under `at` (map units) seen from `from`, world y (m) (world_fx.cpp).

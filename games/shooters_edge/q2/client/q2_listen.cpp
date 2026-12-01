@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "classic/q2_look.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/q2/client/q2_flash_fx.hpp"
 #include "shooters_edge/q2/client/q2_model_fx.hpp"
@@ -26,6 +27,10 @@
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::client {
+
+extern const ClientModule q2_client_module;
+
+bool listen_is_q2(const Listen& l) { return listen_module(l) == &q2_client_module; }
 
 namespace {
 

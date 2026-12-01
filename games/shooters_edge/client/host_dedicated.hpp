@@ -32,7 +32,9 @@ struct DedicatedHost {
   std::string root;     // the install folder the server reads (its --root)
   std::string state;    // where its record goes (`<prefs>/cli`)
   std::string logs;     // where its log goes (`<prefs>/logs`)
-  int game = 1;         // Quake's number (2: Quake II, `+set fs_basegame q2`)
+  // The game the server plays when it is not the server's default (Quake's): its id, passed as
+  // `+set fs_basegame <id>`; "" the default.
+  std::string_view base_game;
   int port = 27500;
 };
 

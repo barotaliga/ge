@@ -10,6 +10,7 @@
 #include <filesystem>
 
 #include "server/process.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
 
 namespace shooters_edge::client {
 
@@ -24,7 +25,7 @@ gs::SpawnAsk dedicated_ask(const DedicatedHost& host, const std::string& map,
   ask.logs = host.logs;
   ask.port = host.port;
   ask.map = map;
-  if (host.game != 1) ask.extra = {"+set", "fs_basegame", host.game == 2 ? "q2" : "q1"};
+  if (!host.base_game.empty()) ask.extra = {"+set", "fs_basegame", std::string(host.base_game)};
   for (const auto& [name, value] : settings) {
     // The server's name, password and bots go on its command line, the password never into the
     // cfg file left on the disk; every other rule is a cfg line.
@@ -49,7 +50,8 @@ void add_window_dedicated(ge::console::Console& con, const std::string& prefs,
   host.root = root;
   host.state = (std::filesystem::path(prefs) / "cli").string();
   host.logs = (std::filesystem::path(prefs) / "logs").string();
-  host.game = game_id == "q2" ? 2 : 1;
+  const profiles::GameProfile& game = profiles::game_or_quake(game_id);
+  if (&game != &profiles::q1_game()) host.base_game = game.id;  // the profile's: it outlives us
   add_dedicated_commands(con, host);
 }
 

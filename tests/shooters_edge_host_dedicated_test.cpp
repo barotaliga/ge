@@ -29,19 +29,19 @@ bool printed(const ge::console::Console& con, const std::string& text) {
 }  // namespace
 
 TEST(the_host_pages_rules_are_handed_over_as_a_cfg) {
-  cl::DedicatedHost h{"/opt/se/sesv", "/games/install", "/prefs/cli", "/prefs/logs", 2, 27500};
+  cl::DedicatedHost h{"/opt/se/sesv", "/games/install", "/prefs/cli", "/prefs/logs", "q2", 27500};
   const ge::server::SpawnAsk ask =
       cl::dedicated_ask(h, "q2dm1", {{"fraglimit", "20"}, {"maxclients", "8"}});
   CHECK(ask.map == "q2dm1" && ask.root == "/games/install" && ask.state == "/prefs/cli");
   CHECK(ask.extra.size() == 3 && ask.extra[0] == "+set" && ask.extra[1] == "fs_basegame" &&
         ask.extra[2] == "q2");
   CHECK_MSG(ask.cfg == "fraglimit \"20\"\nmaxclients \"8\"\n", ask.cfg);
-  h.game = 1;
+  h.base_game = {};
   CHECK(cl::dedicated_ask(h, "dm4", {}).extra.empty());
 }
 
 TEST(the_name_password_and_bots_are_flags_and_the_password_stays_out_of_the_cfg) {
-  const cl::DedicatedHost h{"/opt/se/sesv", "/games/install", "/prefs/cli", "/prefs/logs", 1,
+  const cl::DedicatedHost h{"/opt/se/sesv", "/games/install", "/prefs/cli", "/prefs/logs", "",
                             27500};
   const ge::server::SpawnAsk ask = cl::dedicated_ask(h, "dm6",
                                                      {{"fraglimit", "30"},
@@ -62,7 +62,7 @@ TEST(no_server_program_hosts_in_the_window_instead) {
                       root.string(),
                       (root / "cli").string(),
                       (root / "logs").string(),
-                      1,
+                      "",
                       27941};
   ge::console::Console con(false);
   std::string mapped;
@@ -87,8 +87,12 @@ TEST(a_started_server_is_joined_found_again_and_stopped) {
   const fs::path program = root / "sesv";
   std::ofstream(program) << "#!/bin/sh\necho \"serving $*\"\nexec sleep 600\n";
   fs::permissions(program, fs::perms::owner_all);
-  cl::DedicatedHost h{
-      program.string(), root.string(), (root / "cli").string(), (root / "logs").string(), 1, 27942};
+  cl::DedicatedHost h{program.string(),
+                      root.string(),
+                      (root / "cli").string(),
+                      (root / "logs").string(),
+                      "",
+                      27942};
   ge::console::Console con(false);
   std::string joined;
   con.add_command("connect", "connect",

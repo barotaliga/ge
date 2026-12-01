@@ -25,16 +25,18 @@ const FxModule kNoFx = {
     .classic_blast = [](FxState&, int, const sh::Vec3f&, const double*, bool, double,
                         FxFrame&) { return false; },
     .cable = [](FxState&, const Effect&, double) { return false; },
-    .laser = [](FxState&, const Effect&, double) {},
+    .beam = [](FxState&, const Effect&, bool, double) { return false; },
     .held_line = [](FxState&, const Effect&, double) { return false; },
     .pack_point = [](FxState&, const Effect&, const double*, double, FxFrame&) { return false; },
-    .heat_beam = [](FxState&, const Effect&, double) {},
+    .named_beam = [](FxState&, const Effect&, bool, double) { return false; },
     .draw_model_fx = [](FxState&, int, const PlayerState&, int, double, FxFrame&) {},
     .sustains = [](FxState&, double, FxFrame&) {},
     .mark_fx = [](FxState&, const Missile&, bool, const double*, const double*, double,
                   FxFrame&) {}};
 
 }  // namespace
+
+const FxModule& no_fx() { return kNoFx; }
 
 const FxModule& module_fx() {
   static const FxModule* const fx = [] {

@@ -436,7 +436,7 @@ void GameMenu::fill_server(const Host& host) {
   const ge::console::Cvar* pw =
       host.console != nullptr ? host.console->cvars().find("rcon_password") : nullptr;
   server_page_.owner(pw != nullptr && !pw->value.empty());
-  server_page_.fill(main_, host.sheet, host.maps, menu_of(*table_, "q2"), classic());
+  server_page_.fill(main_, host.sheet, host.maps, game_table(*table_).lower_words, classic());
 }
 
 void GameMenu::hide() {
@@ -846,7 +846,7 @@ void GameMenu::update_figure(const ui::MenuInput& in, const Host& host, double d
     return;
   }
   FigureLook look;
-  look.q2 = menu_of(table_of(host), "q2");
+  look.q2 = game_table(table_of(host)).own_figures;
   look.skin = host_value(host, "skin");
   double x = 0;
   look.top = ge::console::parse_number(host_value(host, "topcolor"), x) ? static_cast<int>(x) : 0;

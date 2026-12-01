@@ -72,6 +72,7 @@ struct HeldState;
 struct PlayerState;
 struct ViewState;
 struct Demo;
+struct FxModule;
 struct Missile;
 struct Listen;
 struct Effect;
@@ -168,6 +169,11 @@ struct ClientModule {
   // Its rules seat companions of their own (`addbot` in a single-player or coop game): a party
   // of them, its hands seeded off `seed` (companions.hpp); null: its rules seat none.
   std::unique_ptr<Companions> (*companions)(uint32_t seed) = nullptr;
+  // ITS WORDS: its rules answer the console's game words themselves (`help` alone, `inven`, ...:
+  // net/game_commands.cpp sends them on); false: Quake's impulses stand in where there are some.
+  bool rules_words = false;
+  // ITS WORLD'S EFFECTS (world_fx.hpp's FxModule): what its game throws and draws itself.
+  const FxModule* fx = nullptr;
 };
 
 // The first module's map_version line for these (""; none says the map differs).
