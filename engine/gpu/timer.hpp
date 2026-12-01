@@ -49,6 +49,9 @@ class PassTimer {
   // The GPU's clock (ns) when the last readings' first pass began; 0 when inert or not yet read.
   // A calibrated clock (gpu/clock.hpp) places it on the CPU's: `start_ms` counts from it.
   uint64_t begin_ns() const { return readings_->begin_ns; }
+  // Its query set (null when inert): a clock calibrated on it (gpu/clock.hpp) reads the same
+  // time base as its passes, which on Metal a fresh query set does not.
+  const wgpu::QuerySet& query_set() const { return queries_; }
 
  private:
   wgpu::QuerySet queries_;

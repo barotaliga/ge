@@ -112,35 +112,42 @@ struct BrushTracer::Sweep {
   }
 
   void node_sweep(int32_t num, float p1f, float p2f, const float p1[3], const float p2[3]) {
-    if (r.fraction <= p1f || budget == 0) return;
-    --budget;
-    if (num < 0) {
-      leaf_sweep(uint32_t(-(num + 1)));
-      return;
-    }
-    const Node& node = m.nodes[size_t(num)];
-    const Plane& p = m.planes[node.plane];
+    const BrushTracer::WalkNode* nodes = t.walk_.data();
     float t1, t2, offset;
-    if (p.type < 3) {
-      t1 = p1[p.type] - p.d;
-      t2 = p2[p.type] - p.d;
-      offset = extents[p.type];
-    } else {
-      t1 = dot(p1, p.n) - p.d;
-      t2 = dot(p2, p.n) - p.d;
-      // Each product in float, the sum in double.
-      offset = point ? 0.0f
-                     : float(double(mag(extents[0] * p.n[0])) + double(mag(extents[1] * p.n[1])) +
-                             double(mag(extents[2] * p.n[2])));
+    const BrushTracer::WalkNode* at;
+    // Down the tree while the piece lies wholly on one side of each node's plane.
+    for (;;) {
+      if (r.fraction <= p1f || budget == 0) return;
+      --budget;
+      if (num < 0) {
+        leaf_sweep(uint32_t(-(num + 1)));
+        return;
+      }
+      at = &nodes[size_t(num)];
+      const BrushTracer::WalkNode& p = *at;
+      if (p.type < 3) {
+        t1 = p1[p.type] - p.d;
+        t2 = p2[p.type] - p.d;
+        offset = extents[p.type];
+      } else {
+        t1 = dot(p1, p.n) - p.d;
+        t2 = dot(p2, p.n) - p.d;
+        // Each product in float, the sum in double.
+        offset = point ? 0.0f
+                       : float(double(mag(extents[0] * p.n[0])) + double(mag(extents[1] * p.n[1])) +
+                               double(mag(extents[2] * p.n[2])));
+      }
+      if (t1 >= offset && t2 >= offset) {
+        num = p.child[0];
+        continue;
+      }
+      if (t1 < -offset && t2 < -offset) {
+        num = p.child[1];
+        continue;
+      }
+      break;
     }
-    if (t1 >= offset && t2 >= offset) {
-      node_sweep(node.child[0], p1f, p2f, p1, p2);
-      return;
-    }
-    if (t1 < -offset && t2 < -offset) {
-      node_sweep(node.child[1], p1f, p2f, p1, p2);
-      return;
-    }
+    const BrushTracer::WalkNode& node = *at;
     int side;
     float near, far;
     if (t1 < t2) {
@@ -225,6 +232,18 @@ struct BrushTracer::Sweep {
 
 BrushTracer::BrushTracer(const Map& map) : map_(&map), stamp_(map.brushes.size(), 0) {
   stack_.reserve(64);
+  walk_.resize(map.nodes.size());
+  for (size_t i = 0; i < map.nodes.size(); ++i) {
+    const Node& n = map.nodes[i];
+    const Plane& p = map.planes[n.plane];
+    WalkNode& w = walk_[i];
+    for (int k = 0; k < 3; ++k) w.n[k] = p.n[k];
+    w.d = p.d;
+    w.child[0] = n.child[0];
+    w.child[1] = n.child[1];
+    w.type = p.type;
+    w.pad = 0;
+  }
 }
 
 Trace BrushTracer::trace(const float start[3], const float end[3], const float mins[3],

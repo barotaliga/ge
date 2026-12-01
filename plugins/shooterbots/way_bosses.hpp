@@ -5,12 +5,14 @@
 // ge:summary The way through's shot triggers and the lightning boss: its electrodes, bolt, bridge
 // ge:keywords way_shot_triggers way_bolt_init way_bolt_pick shot-trigger event-lightning chthon
 // ge:keywords boss electrode lightning bolt way_shot_currents way_calmed_push way_shot_door
+// ge:keywords way_shot_sees startsolid shot-node r2m5
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_companion_test.cpp tests/shooterbots_way_bosses_test.cpp
 #pragma once
 
 #include <vector>
 
+#include "shooter/hull.hpp"
 #include "shooter/map_spec.hpp"
 #include "shooterbots/bot_view.hpp"
 #include "shooterbots/entities.hpp"
@@ -19,6 +21,14 @@
 #include "shooterbots/way_through.hpp"
 
 namespace ge::shooterbots {
+
+// Whether a sight line from a node's eye to a shot target, traced as `tr`, sees the target `e`:
+// clear to it or stopped on it, and not started inside a solid. A line that starts in solid (a node
+// in a shut door's doorway) runs on as if clear: r2m5's shot trigger was given such a node, and he
+// went there eight times in 100 s without a hit.
+inline bool way_shot_sees(const ge::shooter::HullTrace& tr, int e) {
+  return !tr.startsolid && (tr.fraction >= 1 || tr.ent == e);
+}
 
 // (`complete`) Each Quake trigger the map gives health (it answers only a shot) as a shot button of
 // the fighter's: its edict found by its box, its doors those its target fires through relays,
