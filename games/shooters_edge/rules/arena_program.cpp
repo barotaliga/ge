@@ -20,13 +20,6 @@ namespace {
 
 namespace ar = rules::arena;
 
-// A rule as the VM runs it: the rules' view made over the VM, the rule run.
-template <void (*Rule)(ar::A&)>
-void run(const se_rules_call_v1* call) {
-  ar::A q{*call};
-  Rule(q);
-}
-
 #define SE_X(name, type) {#name, static_cast<uint32_t>(pg::type)},
 constexpr se_rules_def_v1 kGlobals[] = {SE_COMMON_GLOBALS(SE_X) SE_ARENA_GLOBALS(SE_X)};
 constexpr se_rules_def_v1 kFields[] = {SE_COMMON_FIELDS(SE_X) SE_ARENA_FIELDS(SE_X)};
@@ -44,7 +37,7 @@ constexpr auto kStrings = [] {
   for (const char* s : rules::kQ2ArmStrings) a[n++] = s;
   return a;
 }();
-#define SE_X(name, qc_name) {qc_name, &run<&ar::name>, 0, nullptr},
+#define SE_X(name, qc_name) {qc_name, &run_rule<ar::A, &ar::name>, 0, nullptr},
 constexpr se_rules_function_v1 kFunctions[] = {SE_COMMON_FUNCTIONS(SE_X) SE_ARENA_FUNCTIONS(SE_X)};
 #undef SE_X
 
