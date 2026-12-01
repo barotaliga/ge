@@ -130,7 +130,7 @@ void way_shot_triggers(Fighter& f, const MapNav& nav, const ge::shooterbots::Bot
       if (dd >= best_d) continue;
       const sh::HullTrace tr =
           sh::trace_move(s.sv, {o.x, o.y, o.z + 22}, {}, {}, bs.at, sh::kTraceNoMonsters, -1);
-      if (tr.fraction < 1 && tr.ent != e) continue;
+      if (!way_shot_sees(tr, e)) continue;  // not from inside a shut door
       bs.node = static_cast<int32_t>(n);
       best_d = dd;
     }
@@ -239,7 +239,7 @@ void way_shot_currents(Fighter& f, const MapNav& nav, const ge::shooterbots::Bot
       if (dd >= best_d) continue;
       const sh::HullTrace tr =
           sh::trace_move(s.sv, {o.x, o.y, o.z + 22}, {}, {}, bs.at, sh::kTraceNoMonsters, -1);
-      if (tr.fraction < 1 && tr.ent != e) continue;
+      if (!way_shot_sees(tr, e)) continue;  // not from inside a shut door
       bs.node = static_cast<int32_t>(n);
       best_d = dd;
     }
