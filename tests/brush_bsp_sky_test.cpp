@@ -7,7 +7,7 @@
 //
 // ge:summary Tests for the sky picked by a classic map's sky texture
 // ge:keywords test brush bsp sky pick_sky sky-texture hue tint sky-light with_type night_over
-// ge:keywords classic-night scud clouds_of dress_sky
+// ge:keywords classic-night scud clouds_of dress_sky nebula-glow
 // ge:skill brush testing
 #include <cmath>
 #include <string>
@@ -126,6 +126,19 @@ TEST(a_night_dressed_keys_the_moon_and_keeps_the_rooms_light) {
   ge::render::FrameView dv;
   ba::dress_sky(dv, day, 0, 10);
   CHECK(dv.adapt_cd == 0 && dv.clouds.count == day.layer_count && !dv.night.moon_key);
+}
+
+TEST(a_nebulas_own_glow_is_not_lifted_with_the_night_sky) {
+  ba::SkyPick p = ba::pick_sky(ba::SkyColours{});
+  CHECK(ba::with_type(p, "nebula"));
+  ba::night_over(p, "e1m1");
+  CHECK(p.sky_seen > 1);
+  ge::render::FrameView v;
+  ba::dress_sky(v, p, 0, 10);
+  // The sky through the sky faces is lifted sky_seen times for the moonlit cloud; the nebula's
+  // glow is held back by as much, so the moon leads it.
+  CHECK(std::abs(v.style.nebula * p.sky_seen - p.style.nebula) < 1e-12);
+  CHECK(v.style.nebula < p.style.nebula);
 }
 
 TEST(each_maps_day_has_its_own_open_sky) {
