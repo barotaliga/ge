@@ -14,7 +14,7 @@
 //   never misses a setting that arrives after the choice. Leaving a ruleset gives every setting
 //   back the player's own value.
 // - TELLING OTHERS is the game's: it reads `current()` into its user info and its chat replies
-//   (plugins/classic/rulesets.hpp: `*rsn`, the f_ruleset reply).
+//   (genres/classic/rulesets.hpp: `*rsn`, the f_ruleset reply).
 //
 // The `rulesets` command lists the book; `rulesets <name>` says what one holds.
 //

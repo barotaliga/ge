@@ -1,5 +1,5 @@
 // LAB `se-nav`: where can a player go on a map, by the player move's own proof? The navigation
-// graph (plugins/shooterbots/nav.hpp) is built on the nav course (stairs, a crate, a pit, two
+// graph (genres/shooterbots/nav.hpp) is built on the nav course (stairs, a crate, a pit, two
 // ramps: games/shooters_edge/sim/nav_course.hpp) and on the test arena (its door left out and
 // tagged), and pictured from above to scale: the floor shaded by height off the map's own point
 // hull, every node, every link coloured by its kind, and the quickest routes drawn as the proofs
@@ -244,7 +244,7 @@ void run_map(gl::Lab& lab, const Map& m, const sb::NavSettings& set, const In& i
   if (g.nodes.empty())
     lab.fail("se-nav: the " + m.name + " has no nodes",
              "next: run tests/shooterbots_nav_test.cpp and read column_floors in "
-             "plugins/shooterbots/nav.cpp");
+             "genres/shooterbots/nav.cpp");
 }
 
 void run(gl::Lab& lab) {
@@ -297,7 +297,7 @@ const gl::LabSpec kSpec{
     "se-nav",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "plugins/shooterbots/nav.hpp (build_nav, prove_link, nav_route) on "
+    "genres/shooterbots/nav.hpp (build_nav, prove_link, nav_route) on "
     "games/shooters_edge/sim/nav_course.hpp and arena.hpp",
     "shooter",
     "Where can a player go on a map, by the player move's own proof: which floors are nodes, "

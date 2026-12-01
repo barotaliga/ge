@@ -1,7 +1,7 @@
 ---
 title: A fixangle left set freezes a player's aim
 date: 2026-10-30
-scope: games/shooters_edge/server/qc_server.cpp, plugins/shooter/client.cpp
+scope: games/shooters_edge/server/qc_server.cpp, genres/shooter/client.cpp
 concepts: [fixangle, view-angle, mod-server, bots, baseline-mod]
 ---
 

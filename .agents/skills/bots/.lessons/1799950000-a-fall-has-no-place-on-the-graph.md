@@ -1,7 +1,7 @@
 ---
 title: A bot falling past every floor has no place on the graph, and a lever is a door
 date: 2026-11-28
-scope: plugins/shooterbots/nav.cpp, plugins/shooterbots/way_hands.cpp, plugins/shooterbots/entities.cpp, plugins/shooterbots/buttons.cpp
+scope: genres/shooterbots/nav.cpp, genres/shooterbots/way_hands.cpp, genres/shooterbots/entities.cpp, genres/shooterbots/buttons.cpp
 concepts: [nav-nearest, mover-top, fall, pit-lip, way-edge, pathtarget, lever, func-door-rotating, space, mine4]
 ---
 

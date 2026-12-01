@@ -1,7 +1,7 @@
 ---
 title: A bench that waits for every frame reads the GPU's round trip as CPU time; zone the frame before cutting
 date: 2026-11-02
-scope: games/shooters_edge/labs/gpu_se_timedemo_lab.cpp, games/shooters_edge/client/world_draw.cpp, plugins/brush/app/bsp_draw.cpp
+scope: games/shooters_edge/labs/gpu_se_timedemo_lab.cpp, games/shooters_edge/client/world_draw.cpp, genres/brush/app/bsp_draw.cpp
 concepts: [timedemo, frame-in-flight, cpu-zones, ge-zone, round-trip, dawn-submit, light-grid, sample]
 ---
 

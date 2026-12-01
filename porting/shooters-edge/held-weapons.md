@@ -22,7 +22,7 @@ source, by the reader) or `measured` (a lab run here).
   swing's `weaponframe` was 1 or 5 as it started, and the client drew that swing's four frames
   alone (`se-client --progs=pack --swings=16`).
 
-Built: `ClassicFire::takes` (plugins/classicenhance/weapons.hpp) splits the axe's firing frames
+Built: `ClassicFire::takes` (genres/classicenhance/weapons.hpp) splits the axe's firing frames
 into two `fire` takes; the hand (games/shooters_edge/view/hand.hpp) plays the take holding the
 `weaponframe` the shot starts on, or picks one at random when the program sets none.
 

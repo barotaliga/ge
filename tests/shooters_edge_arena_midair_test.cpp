@@ -1,5 +1,5 @@
 // MIDAIR ON THE ARENA'S RULES (`k_midair 1` in deathmatch, games/shooters_edge/rules/
-// common_midair.cpp over plugins/shooter/midair.hpp): a match of two bots on the baseline arena
+// common_midair.cpp over genres/shooter/midair.hpp): a match of two bots on the baseline arena
 // runs to its time limit with no fault, nothing lies on the map, no pack is dropped, every
 // kill that scores is a counted midair told to all in its band's words, and a match without the
 // setting plays exactly as before (the arena's parity pins, tests/shooters_edge_arena_rules_test).

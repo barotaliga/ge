@@ -5,7 +5,7 @@
       "file": "engine/camera/cvars.cpp",
       "name": "add_camera_cvars",
       "level": "fail",
-      "why": "struct, translation: ours is the older side (2026-10-24; plugins/brush/app/bsp_weather.cpp add_weather_cvars, 2026-10-30): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
+      "why": "struct, translation: ours is the older side (2026-10-24; genres/brush/app/bsp_weather.cpp add_weather_cvars, 2026-10-30): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
       "file": "engine/lab/labs/server_record_lab.cpp",
@@ -17,7 +17,7 @@
       "file": "engine/ui/font.cpp",
       "name": "next_codepoint",
       "level": "fail",
-      "why": "struct, numbers, translation: ours is the older side (2026-10-23; plugins/progs/localized.cpp to_classic, 2026-11-09): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
+      "why": "struct, numbers, translation: ours is the older side (2026-10-23; genres/progs/localized.cpp to_classic, 2026-11-09): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
       "file": "engine/ui/paint.cpp",
@@ -83,7 +83,7 @@
       "file": "engine/lab/labs/climate_lab.cpp",
       "name": "temp_colour",
       "level": "fail",
-      "why": "struct: ours is the older side (2026-10-29; plugins/classicenhance/labs/climate_lab.cpp temp_colour, 2026-10-30): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
+      "why": "struct: ours is the older side (2026-10-29; genres/classicenhance/labs/climate_lab.cpp temp_colour, 2026-10-30): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
       "file": "engine/lab/model_view.cpp",
@@ -95,7 +95,7 @@
       "file": "engine/play/main.cpp",
       "name": "play_main",
       "level": "fail",
-      "why": "struct: ours is the older side (2026-10-22; plugins/brush/tool.cpp bsp_main, 2026-10-30): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
+      "why": "struct: ours is the older side (2026-10-22; genres/brush/tool.cpp bsp_main, 2026-10-30): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
       "file": "engine/mod/wasm/validate.cpp",
@@ -107,7 +107,7 @@
       "file": "engine/viewmodel/light.cpp",
       "name": "to_view_point",
       "level": "fail",
-      "why": "struct: ours is the older side (2026-10-28; plugins/rooms/cave.cpp build_cave, 2026-10-29): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
+      "why": "struct: ours is the older side (2026-10-28; genres/rooms/cave.cpp build_cave, 2026-10-29): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
       "file": "engine/net/session_wire.hpp",
@@ -119,19 +119,19 @@
       "file": "engine/viewmodel/raster.cpp",
       "name": "clip_near",
       "level": "fail",
-      "why": "struct: ours is the older side (2026-10-28; plugins/brush/labs/textured_view.cpp draw_textured, 2026-10-29): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
+      "why": "struct: ours is the older side (2026-10-28; genres/brush/labs/textured_view.cpp draw_textured, 2026-10-29): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
-      "file": "plugins/skier/assets/skier/data.cpp",
+      "file": "genres/skier/assets/skier/data.cpp",
       "name": "make",
       "level": "fail",
       "why": "struct, translation: ours is the older side (2026-10-22; games/shooters_edge/assets/view_data.cpp make, 2026-10-31): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
-      "file": "plugins/mountain/app/cloud_field.cpp",
+      "file": "genres/mountain/app/cloud_field.cpp",
       "name": "deal_layer",
       "level": "fail",
-      "why": "struct: ours is the older side: plugins/mountain/app/cloud_field.cpp was added 2026-10-23 (#113) and the brush sky's twin 2026-10-29 (#167); git blame dates both to the cloud field's commit because the sky copied it. MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
+      "why": "struct: ours is the older side: genres/mountain/app/cloud_field.cpp was added 2026-10-23 (#113) and the brush sky's twin 2026-10-29 (#167); git blame dates both to the cloud field's commit because the sky copied it. MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
       "file": "engine/gamecli/gamecli.hpp",

@@ -1,7 +1,7 @@
 // A GAME POINTED AT IS TAKEN IN, NEVER PLAYED FROM WHERE IT IS: a folder, a mounted disc or USB
 // stick, or a disc image named by `fs_basedir_<id>` (client/installs.hpp), LOAD GAME, SELECT
 // GAME's folder chooser or the console's `import`, is copied into the game's own data folder by
-// the shooter content layer (plugins/classic/content/import.hpp: the packs, the loose game files,
+// the shooter content layer (genres/classic/content/import.hpp: the packs, the loose game files,
 // the soundtrack as music/trackNN.flac), and the copy is what opens. Pointing at a game already in
 // the data folder opens it as it is.
 //

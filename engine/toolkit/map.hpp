@@ -8,12 +8,12 @@
 //   map check --root=<dir> --game=<name>   every map on the search path read, refusals named
 //
 // A <map> is a file, or with --root and --game a name on that search path (`maps/start.bsp`).
-// The bodies are the brush plugin's `brush` tool (plugins/brush/tool.hpp), which the engine does
+// The bodies are the brush plugin's `brush` tool (genres/brush/tool.hpp), which the engine does
 // not link, so each row names the tool "brush" and runs it through `Call::tool`: `ge` builds the
 // game repo's `brush` executable, a game's CLI that links the plugin calls it in its own process
-// (plugins/brush/cli). The tool answers one JSON object; `map_answer` turns it into the Outcome
+// (genres/brush/cli). The tool answers one JSON object; `map_answer` turns it into the Outcome
 // both front doors print. Building a map (`map build`, `map plan`) is the plugin's own rows in a
-// game's CLI (plugins/brush/cli/commands.hpp).
+// game's CLI (genres/brush/cli/commands.hpp).
 //
 // ge:summary The map command group: a BSP map's counts, entities, liquids, a slice, maps checked
 // ge:keywords toolkit map bsp brush info ents entities liquids slice check map_answer map_rows

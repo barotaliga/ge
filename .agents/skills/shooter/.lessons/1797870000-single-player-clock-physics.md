@@ -1,7 +1,7 @@
 ---
 title: The campaign's physics rules sit behind the single-player clock; the arena host keeps its own
 date: 2026-11-21
-scope: plugins/shooter
+scope: genres/shooter
 concepts: [single-player-clock, push, trace, touch-order, bound-velocity, campaign, goldens]
 ---
 

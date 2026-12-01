@@ -1,4 +1,4 @@
-// plugins/shooter/settings: the shooter's server settings by name. Every setting reads back the
+// genres/shooter/settings: the shooter's server settings by name. Every setting reads back the
 // default it was made with; a value is set by name, refused outside its range or when not a number
 // (the error names the setting and the range); the live ones copy without touching the loop's; the
 // server info carries only the pm_ switches that differ from the defaults.

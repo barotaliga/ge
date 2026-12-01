@@ -1,4 +1,4 @@
-// The `assets` executable's entry point: every `assets/<name>/data.cpp` under engine/, plugins/
+// The `assets` executable's entry point: every `assets/<name>/data.cpp` under engine/, genres/
 // and games/ is compiled into the same binary and registers its data set, so this is one call.
 //
 // ge:summary The assets executable's main: hands the command line to the assets tool

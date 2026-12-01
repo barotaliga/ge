@@ -28,15 +28,15 @@ const std::string kDeps =
     "    /src/game/engine/core/math.cpp\n"
     "    /src/game/engine/core/math.hpp\n"
     "\n"
-    "plugins/wing/CMakeFiles/ge_wing.dir/acro.cpp.o: #deps 3, deps mtime 1 (VALID)\n"
-    "    /src/game/plugins/wing/acro.cpp\n"
-    "    /src/game/plugins/wing/acro.hpp\n"
+    "genres/wing/CMakeFiles/ge_wing.dir/acro.cpp.o: #deps 3, deps mtime 1 (VALID)\n"
+    "    /src/game/genres/wing/acro.cpp\n"
+    "    /src/game/genres/wing/acro.hpp\n"
     "    /src/game/engine/core/math.hpp\n"
     "\n"
     "games/g/CMakeFiles/g_sim.dir/sim/outing.cpp.o: #deps 3, deps mtime 1 (VALID)\n"
     "    /src/game/games/g/sim/outing.cpp\n"
     "    /src/game/games/g/sim/outing.hpp\n"
-    "    /src/game/plugins/wing/acro.hpp\n"
+    "    /src/game/genres/wing/acro.hpp\n"
     "\n"
     "CMakeFiles/ge_lab.dir/engine/lab/raster.cpp.o: #deps 2, deps mtime 1 (VALID)\n"
     "    /src/game/engine/lab/raster.cpp\n"
@@ -82,8 +82,8 @@ Reach reach_of(std::set<std::string> changed) {
 }  // namespace
 
 TEST(a_plugin_source_reaches_the_game_library_using_it_and_the_tests_including_that) {
-  const Reach r = reach_of({"plugins/wing/acro.cpp"});
-  CHECK((r.sources == std::set<std::string>{"plugins/wing/acro.cpp"}));
+  const Reach r = reach_of({"genres/wing/acro.cpp"});
+  CHECK((r.sources == std::set<std::string>{"genres/wing/acro.cpp"}));
   CHECK(r.targets.count("ge_wing") && r.targets.count("g_sim"));
   CHECK(r.targets.count("g_outing_test"));
   CHECK(r.targets.count("labs"));  // it includes the game's headers
@@ -104,14 +104,14 @@ TEST(a_shared_header_reaches_everything_including_it) {
   CHECK(r.targets.count("ge_core") && r.targets.count("ge_wing") && r.targets.count("g_sim"));
   CHECK(r.targets.count("core_math_test") && r.targets.count("g_outing_test"));
   CHECK(!r.targets.count("lab_raster_test"));
-  CHECK(r.sources.count("engine/core/math.cpp") && r.sources.count("plugins/wing/acro.cpp"));
+  CHECK(r.sources.count("engine/core/math.cpp") && r.sources.count("genres/wing/acro.cpp"));
 }
 
 TEST(each_object_is_reached_on_its_own_inside_one_executable) {
   // The plugin reaches the game library, so the lab including the game's header; the lab that
   // includes only the raster's does not move.
-  const Reach r = reach_of({"plugins/wing/acro.cpp"});
-  CHECK(r.objects.count("games/g/labs/glide_lab.cpp") && r.objects.count("plugins/wing/acro.cpp"));
+  const Reach r = reach_of({"genres/wing/acro.cpp"});
+  CHECK(r.objects.count("games/g/labs/glide_lab.cpp") && r.objects.count("genres/wing/acro.cpp"));
   CHECK(!r.objects.count("engine/lab/labs/grid_lab.cpp"));
   // A lab's own source reaches that lab alone.
   const Reach own = reach_of({"engine/lab/labs/grid_lab.cpp"});
@@ -125,9 +125,9 @@ TEST(paths_relative_to_the_build_directory_are_the_repositorys) {
     relative.replace(at + 4, 10, "../../");
   }
   Reach r;
-  r.changed = {"plugins/wing/acro.cpp"};
+  r.changed = {"genres/wing/acro.cpp"};
   reach_from_deps(kRepo, kBuild, relative, kLibraries, r);
-  CHECK(r.targets == reach_of({"plugins/wing/acro.cpp"}).targets);
+  CHECK(r.targets == reach_of({"genres/wing/acro.cpp"}).targets);
   CHECK(r.objects.count("games/g/labs/glide_lab.cpp"));
   CHECK(!r.objects.count("engine/lab/labs/grid_lab.cpp"));
 }
@@ -135,7 +135,7 @@ TEST(paths_relative_to_the_build_directory_are_the_repositorys) {
 TEST(the_libraries_are_read_off_ninjas_target_list) {
   const std::set<std::string> libs = libraries_of(
       "libge_core.a: CXX_STATIC_LIBRARY_LINKER__ge_core_Debug\n"
-      "plugins/wing/libge_wing.a: CXX_STATIC_LIBRARY_LINKER__ge_wing_Debug\n"
+      "genres/wing/libge_wing.a: CXX_STATIC_LIBRARY_LINKER__ge_wing_Debug\n"
       "g_sim.lib: CXX_STATIC_LIBRARY_LINKER__g_sim_Debug\n"
       "tests/core_math_test: CXX_EXECUTABLE_LINKER__core_math_test_Debug\n"
       "all: phony\n");
@@ -152,15 +152,15 @@ TEST(the_tests_picked_take_the_smoke_slices_goldens_and_build_files) {
   CHECK((pick_affected(tests, {}, {"tests/golden/core_math.txt"}) ==
          std::vector<std::string>{"core_math_test"}));
   CHECK(pick_affected(tests, {}, {"CMakeLists.txt"}) == tests);
-  CHECK(pick_affected(tests, {}, {"cmake/Plugins.cmake"}) == tests);
-  CHECK(pick_affected(tests, {}, {"plugins/wing/CMakeLists.txt"}).empty());
-  CHECK(build_file("cmake/Plugins.cmake") && build_file("CMakePresets.json"));
+  CHECK(pick_affected(tests, {}, {"cmake/Genres.cmake"}) == tests);
+  CHECK(pick_affected(tests, {}, {"genres/wing/CMakeLists.txt"}).empty());
+  CHECK(build_file("cmake/Genres.cmake") && build_file("CMakePresets.json"));
   CHECK(!build_file("docs/cmake.md"));
 }
 
 TEST(a_modules_own_build_file_reaches_its_directory_not_the_tree) {
   CHECK(build_scope("engine/net/module.cmake") == "engine/net");
-  CHECK(build_scope("plugins/wing/CMakeLists.txt") == "plugins/wing");
+  CHECK(build_scope("genres/wing/CMakeLists.txt") == "genres/wing");
   CHECK(build_scope("games/g/sim/CMakeLists.txt") == "games/g/sim");
   CHECK(build_scope("CMakeLists.txt").empty() && build_scope("cmake/Modules.cmake").empty());
   CHECK(build_scope("tests/CMakeLists.txt").empty() && build_scope("CMakePresets.json").empty());

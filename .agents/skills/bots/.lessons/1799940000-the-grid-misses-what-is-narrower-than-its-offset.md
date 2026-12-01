@@ -1,7 +1,7 @@
 ---
 title: The nav grid misses a floor narrower than its offset, a climb under an overhang, a blade's button
 date: 2026-11-28
-scope: plugins/shooterbots/nav_columns.cpp, plugins/shooterbots/nav.cpp, plugins/shooterbots/map_nav.cpp, plugins/shooterbots/buttons.cpp, plugins/shooterbots/way_through.cpp
+scope: genres/shooterbots/nav_columns.cpp, genres/shooterbots/nav.cpp, genres/shooterbots/map_nav.cpp, genres/shooterbots/buttons.cpp, genres/shooterbots/way_through.cpp
 concepts: [nav-grid, column-floors, pocket, escape-pod, ladder, overhang, func-rotating, blade, boss2]
 ---
 

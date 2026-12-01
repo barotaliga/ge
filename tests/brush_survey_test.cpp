@@ -1,4 +1,4 @@
-// A map surveyed (plugins/brush/survey.hpp): leaf cells by family, liquid bodies joined where their
+// A map surveyed (genres/brush/survey.hpp): leaf cells by family, liquid bodies joined where their
 // leaves touch and ordered deepest first, a slice through the fixture's halls, entities' places and
 // the class glob.
 //

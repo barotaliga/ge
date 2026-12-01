@@ -1,4 +1,4 @@
-// plugins/mountain/app/night_look.hpp: a map's moon is the same on the same day of the year; a
+// genres/mountain/app/night_look.hpp: a map's moon is the same on the same day of the year; a
 // month on, the phase has come round; its distance is a moon's; and at midnight under a full
 // moon the night is laid with the moon as the key light.
 //

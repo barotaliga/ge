@@ -1,7 +1,7 @@
 # THE ORIGINAL MOVE'S RECORDINGS: the single-player host's player move measured step by step over
 # the classic move's scenes (tests/golden/shooter_recording.txt), the parity target
-# tests/shooter_framemove_test.cpp and the se-framemove lab hold plugins/shooter/framemove.hpp to
-# (format, run and tolerance: plugins/shooter/frame_recording.hpp). Measurements, never edited.
+# tests/shooter_framemove_test.cpp and the se-framemove lab hold genres/shooter/framemove.hpp to
+# (format, run and tolerance: genres/shooter/frame_recording.hpp). Measurements, never edited.
 scene flat
 scenario run_and_stop
 settings gravity=800 friction=4 edgefriction=2 stopspeed=100 maxspeed=320 accelerate=10 maxvelocity=2000 nostep=0 rollangle=2 rollspeed=200

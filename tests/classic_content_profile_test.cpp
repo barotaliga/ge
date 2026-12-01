@@ -1,4 +1,4 @@
-// A classic game's content profile (plugins/classic/content/profile.hpp): the first row is the one
+// A classic game's content profile (genres/classic/content/profile.hpp): the first row is the one
 // every reader uses by default and found by its id; its packs' names, its first pack's place in
 // an install, and its asset kinds' names and paths agree both ways; a pack's assets of a kind are
 // found sorted and nothing of another kind slips in; the palette is read from the profile's path

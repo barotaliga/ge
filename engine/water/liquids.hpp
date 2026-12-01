@@ -12,7 +12,7 @@
 // temperature, a mucus's, a bitumen's) and named for the look where the liquid is invented (a
 // toxic slime): docs/liquids.md gives each its source. The harm's defaults are the engine's
 // mid-way between real and playable; a game states its own (Shooter's Edge's classic ticks are
-// plugins/shooter's).
+// genres/shooter's).
 //
 // | Row            | Density | Viscosity Pa s | Yield Pa | Temperature C | Harm | | water | 1000 |
 // 0.00114 (thin) | 0        | 15            | none                     | | sea            | 1025 |

@@ -1,6 +1,6 @@
 // LAB `se-remix-ladder`: QUAKE II'S LADDERS CLIMBED BY QUAKE'S MOVE. Under classic remix a Quake II
 // map plays on Quake's rules and Quake's move; its ladders (brushes with the ladder bit) are
-// climbed by the rule both moves share (plugins/shooter/ladder.hpp), so the map's high ground can
+// climbed by the rule both moves share (genres/shooter/ladder.hpp), so the map's high ground can
 // be reached. For each ladder of a real map (`--q2=<install> --q2-map=<name>`) the player is put
 // on the floor in front of it, facing it, and walks into it looking up for three seconds, under
 // Quake's move and under Quake II's own; the smoke run (no install) climbs a made-up wall.
@@ -265,7 +265,7 @@ const gl::LabSpec kSpec{
     "se-remix-ladder",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "plugins/shooter/ladder.hpp: Quake's move on a Quake II map's ladders under classic remix",
+    "genres/shooter/ladder.hpp: Quake's move on a Quake II map's ladders under classic remix",
     "shooter",
     "Does Quake's move climb every ladder of a Quake II map as Quake II's own move does?",
     {{"q2", "", "Quake II's install (the folder holding baseq2; empty: the made-up hall)"},

@@ -1,6 +1,6 @@
 // THE MULTIPLAYER MOD SERVER: a loaded progs running a match on the shooter loop with every
 // builtin, hook and extension field the modern multiplayer server gives a mod (catalogue.hpp is the
-// table). It owns the loop's server (plugins/shooter), the QC adapter (sim/qc_program.hpp), the
+// table). It owns the loop's server (genres/shooter), the QC adapter (sim/qc_program.hpp), the
 // settings (engine/console cvars), the precache lists, the clients' info and spawn parms, the
 // message sink the network builtins write into (messages.hpp), the static entities and light
 // styles, and the pause state. Everything it does is a function of its map, its settings and what
@@ -10,7 +10,7 @@
 //
 // A MAP (`load_map`): the server is made over the map's brush models; the model list starts "",
 // the map's own name, then "*1", "*2", ... for its inline brush models, so a brush entity's loop
-// model index is its list index; the entity text is read (plugins/progs/entity_text.hpp): the
+// model index is its list index; the entity text is read (genres/progs/entity_text.hpp): the
 // first block fills the world, each later one is a newly allocated entity; in deathmatch an
 // entity with spawnflag 2048 is freed, otherwise skill 0 frees 256, skill 1 512, skill 2 and up
 // 1024 (each counted as inhibited); an entity with no classname, or whose classname names no

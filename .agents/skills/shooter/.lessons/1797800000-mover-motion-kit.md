@@ -1,7 +1,7 @@
 ---
-title: Frame-stepped mover motion is plugins/shooter/mover_motion.hpp, templates over named fields
+title: Frame-stepped mover motion is genres/shooter/mover_motion.hpp, templates over named fields
 date: 2026-11-15
-scope: plugins/shooter/mover_motion.hpp, games/shooters_edge/q2/server/q2_map.cpp
+scope: genres/shooter/mover_motion.hpp, games/shooters_edge/q2/server/q2_map.cpp
 concepts: [movers, doors, plats, trains, seams, shooter]
 ---
 

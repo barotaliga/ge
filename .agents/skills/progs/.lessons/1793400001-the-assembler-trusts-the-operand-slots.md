@@ -1,7 +1,7 @@
 ---
 title: The assembler writes whatever slots it is given; NOT_* reads A and writes C
 date: 2026-10-29
-scope: plugins/progs/assembler.cpp, plugins/progs/sample.cpp, plugins/progs/opcodes.cpp
+scope: genres/progs/assembler.cpp, genres/progs/sample.cpp, genres/progs/opcodes.cpp
 concepts: [assembler, operand, not, opcode-shape, golden]
 ---
 

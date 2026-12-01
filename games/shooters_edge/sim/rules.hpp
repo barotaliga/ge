@@ -1,5 +1,5 @@
 // SHOOTER'S EDGE'S NATIVE GAME PROGRAM: the rules of a match written in C++ behind the loop's
-// program seam (plugins/shooter/program.hpp), until the bytecode VM (M18c, M18p) runs a mod's own.
+// program seam (genres/shooter/program.hpp), until the bytecode VM (M18c, M18p) runs a mod's own.
 // Small on purpose: what the loop's test arena needs and no more.
 //
 // - PLAYERS: put in the server at a spawn point (walk, slidebox, 100 health): the slot's own

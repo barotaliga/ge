@@ -1,7 +1,7 @@
 ---
 title: Clipping a grid to a shore by snapping corners folds cells; drop the folded triangles
 date: 2026-11-01
-scope: plugins/mountain/app/ice_look.cpp
+scope: genres/mountain/app/ice_look.cpp
 concepts: [ice-sheet, clip, shore, moat, mesh, normals, thaw, shade]
 ---
 

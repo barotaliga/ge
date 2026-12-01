@@ -21,7 +21,7 @@ deathmatch over the classic protocol (`games/shooters_edge/net/qw_game.hpp`), so
 client connects and plays (the `se-dedicated` lab). The game's own rules are settings too: a game
 names them (`ServerGame::rules`, a `GameRule` each: Shooter's Edge's `deathmatch`, `teamplay`,
 `fraglimit`, `timelimit`, `samelevel`, `pausable`; the move's and the loop's settings every
-shooter shares, `plugins/shooter/settings.hpp`: `sv_gravity`, `sv_maxspeed`, `sv_mintic`,
+shooter shares, `genres/shooter/settings.hpp`: `sv_gravity`, `sv_maxspeed`, `sv_mintic`,
 `sv_maxvelocity`, `pm_ktjump`, …; and its endpoint's: `sv_maxrate`, `sv_antilag`, `sv_voip`, `maxfps`,
 `sv_download*`), the core makes each a server
 cvar with an empty fallback (unset: the game's own default), every layer, `+set` and `--explain`
@@ -467,7 +467,7 @@ Any player may ask everyone on the server to change a setting until the map chan
   rocket on another player at least the least height (64, 128, 256, 512 or 1024 units) above the
   floor kills him and scores 1, 2, 4 or 8 by how far he was above where the shooter fired, and the
   match's end tells each player's midairs. The rules are one C++ file every game's rules call
-  (`plugins/shooter/midair.hpp`); Quake II's rules and Quake's arena
+  (`genres/shooter/midair.hpp`); Quake II's rules and Quake's arena
   (`games/shooters_edge/rules/common_midair.cpp`) play it. A vote on `k_midair` restarts the map into or out of the mode; on rules that do not
   play it the vote is refused.
 
@@ -503,7 +503,7 @@ grammar (`0: no limit; 1..N: that many frags`), `line` the words that change it 
   (`games/shooters_edge/q2/net/q2_votes.hpp`) are the engine's: every rule but the owner's
   (`deathmatch`, `coop`, `skill`, `sv_maplist`, `nextserver`), `vote map`, `vote kick`, put back
   at the next map. A stock server is read, never extended
-  (`plugins/classic/server_sheet.hpp`): a QuakeWorld server's serverinfo (a key missing is 0), a
+  (`genres/classic/server_sheet.hpp`): a QuakeWorld server's serverinfo (a key missing is 0), a
   match mod's listing (`cmd status1`, `cmd status2`, taken out of the console for a few seconds
   while it comes) with its own words (`dmm1`..`dmm5`, `fragsup`, `votemap`); a Quake II server's
   `info` and a match mod's `settings` listing, never a word the game would broadcast as chat.
@@ -642,7 +642,7 @@ nobody else (`engine/server/aids.hpp`, every game's), and says so to everyone.
 - **`users` shows them.** The players list is the engine's (`users_text`), the same in every game:
   a row a seat with the user id, the frags, the name and the seat's aids, each with how it is
   allowed (granted, or on for all) and whether it is used (`cl_speedjump 1`, `3 shots helped`).
-- **The aim help** (`plugins/shooter/aim_help.hpp`): a granted player's hitscan shot (bullets,
+- **The aim help** (`genres/shooter/aim_help.hpp`): a granted player's hitscan shot (bullets,
   pellets, beams, the rail, a blade) that would pass beside, above or below another player by no
   more than the leeway is bent onto him. Each shot is bent on its own, so a weapon held down (a
   beam each frame) follows him while the aim stays within the leeway. The leeway is the server's:
@@ -668,7 +668,7 @@ nobody else (`engine/server/aids.hpp`, every game's), and says so to everyone.
   reads the air from the path alone (its steps falling by the gravity, the floor at the takeoff),
   where the server knows his footing. Past 1000 units no lead still scores higher (16.8% against
   15.3%): a player turns during a long flight.
-- **The view turns with the help** (`plugins/shooter/aim_turn.hpp`): the server tells the player
+- **The view turns with the help** (`genres/shooter/aim_turn.hpp`): the server tells the player
   it helped whom it bent a shot onto (the game's own message, svc 122 in the `ge` extension set;
   a classic client is never sent it), and our client turns his view toward that player with a
   spring while he holds the attack, and back to his own aim after he lets go. The mouse keeps
@@ -771,7 +771,7 @@ the client's rate: a base-protocol client at the classic 25000 bytes a second wa
 aerowalk (632 kB) on a LAN, and a stock server on the internet took over 35 s for one map. So every
 dedicated server can also send its files over HTTPS from a TCP port beside its game port
 (`engine/server/web_files.hpp` over `engine/net/file_server.hpp`), and a client of any classic
-game takes them from there first (`plugins/classic/content/web_downloads.hpp`), the channel behind
+game takes them from there first (`genres/classic/content/web_downloads.hpp`), the channel behind
 it for whatever the web gives back.
 
 | Setting | Default | What |
@@ -793,7 +793,7 @@ the server's checksum as every map is.
 
 **What is served** is what the game's channel would send: the game folder played or its base
 folder, the kinds of file the game's servers send (never a pack), and the server's own
-`sv_download_*` switches (`plugins/classic/content/web_serve.hpp`). A path that climbs (`..`, a
+`sv_download_*` switches (`genres/classic/content/web_serve.hpp`). A path that climbs (`..`, a
 backslash, a colon, an empty part) is refused before the lookup sees it.
 
 **The address told.** `sv_http_url` when set; else `https://<sv_publicaddr's host>:<port>/`; else

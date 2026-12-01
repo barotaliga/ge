@@ -45,7 +45,7 @@ std::string answer_line(const std::string& output) {
 std::vector<std::string> plugin_tools(const fs::path& repo) {
   std::vector<std::string> out;
   std::error_code ec;
-  for (const auto& p : fs::directory_iterator(repo / "plugins", ec)) {
+  for (const auto& p : fs::directory_iterator(repo / "genres", ec)) {
     const fs::path tool = p.path() / "tool";
     if (!fs::is_directory(tool, ec)) continue;
     for (const auto& f : fs::directory_iterator(tool, ec)) {
@@ -68,13 +68,13 @@ Outcome tool_answer(const std::string& name, int code, const std::string& output
     out.findings.push_back(
         {Severity::error,
          "tool " + name + " exited " + std::to_string(code) + " without a JSON answer",
-         "plugins/" + name + "/tool", "ge tool " + name + " -- help"});
+         "genres/" + name + "/tool", "ge tool " + name + " -- help"});
     return out;
   }
   if (code != 0) {
     const std::string error = string_field(line, "error");
     out.findings.push_back({Severity::error, error.empty() ? "the tool failed" : error,
-                            "plugins/" + name + "/tool", "ge tool " + name + " -- help"});
+                            "genres/" + name + "/tool", "ge tool " + name + " -- help"});
     if (code == 2) out.exit = 2;
     return out;
   }
@@ -97,7 +97,7 @@ Outcome run_tool(const BuildOptions& o, const std::string& name,
   const std::vector<std::string> tools = plugin_tools(o.repo);
   if (std::find(tools.begin(), tools.end(), name) == tools.end()) {
     out.findings.push_back({Severity::error, "no plugin carries a tool named '" + name + "'",
-                            "plugins/", "ge tool lists them"});
+                            "genres/", "ge tool lists them"});
     out.exit = 2;
     return out;
   }

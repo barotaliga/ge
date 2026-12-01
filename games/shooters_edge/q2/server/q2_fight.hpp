@@ -90,7 +90,7 @@ void fight_hurt(Q2Server& s, int target, int attacker, sh::Vec3f dir, int damage
 void fight_blast(Q2Server& s, sh::Vec3f at, int attacker, int damage, float radius, int weapon,
                  int ignore = -1, bool energy = false, int ignore_entity = -1, uint32_t skip = 0);
 
-// Midair (`k_midair` in deathmatch; plugins/shooter/midair.hpp): whether it is on; a spawn's kit
+// Midair (`k_midair` in deathmatch; genres/shooter/midair.hpp): whether it is on; a spawn's kit
 // (250 health, 200 body armour, the rocket launcher in hand, 255 rockets that never run out); the
 // tally lines told at the level's end.
 bool fight_midair(const Q2Server& s);

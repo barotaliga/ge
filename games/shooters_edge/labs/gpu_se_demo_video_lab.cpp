@@ -1,5 +1,5 @@
 // LAB `se-demo-video`: RECORDED GAMES TURNED INTO VIDEOS, WITH THEIR VOICES. By default a match is
-// played on the fixture halls (plugins/brush) by four scripted clients of the classic protocol in
+// played on the fixture halls (genres/brush) by four scripted clients of the classic protocol in
 // two teams, each talking in turn, on our server with voice relayed by team; client 0 records the
 // client voice format (`.qwdv`) and the server the multiview voice format (`.mvdv`)
 // (net/qw_record.hpp). Each recording is read back for who is heard in it, then turned into a

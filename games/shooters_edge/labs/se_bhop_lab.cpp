@@ -724,10 +724,10 @@ const gl::LabSpec kSpec{
     "se-bhop",
     gl::LabKind::drive,
     "game:shooters_edge",
-    "plugins/shooterbots/pilot.cpp's hop and plugins/shooterbots/bot.cpp's air view under the "
+    "genres/shooterbots/pilot.cpp's hop and genres/shooterbots/bot.cpp's air view under the "
     "fighter's "
-    "hands (plugins/shooterbots/fighter.hpp) on the hop course "
-    "(games/shooters_edge/labs/hop_course.hpp), read by plugins/shooterbots/hops.hpp",
+    "hands (genres/shooterbots/fighter.hpp) on the hop course "
+    "(games/shooters_edge/labs/hop_course.hpp), read by genres/shooterbots/hops.hpp",
     "bots",
     "How well does each bot bunny hop a practice course, section by section, against people?",
     {

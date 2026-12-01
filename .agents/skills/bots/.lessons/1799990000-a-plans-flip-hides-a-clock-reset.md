@@ -1,7 +1,7 @@
 ---
 title: A clock that resets on a plan's flip never fires, a crawl sees only the world solid, and doors on a timer flip every plan
 date: 2026-11-29
-scope: plugins/shooterbots/way_through.cpp, plugins/shooterbots/map_nav.cpp
+scope: genres/shooterbots/way_through.cpp, genres/shooterbots/map_nav.cpp
 concepts: [prey-clock, way-prey-run, crawlway, crawl-trace, add-walls, func-timer, barred, jail1]
 ---
 

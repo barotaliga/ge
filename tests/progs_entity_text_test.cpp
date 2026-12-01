@@ -1,4 +1,4 @@
-// Tests: the map's entity text (plugins/progs/entity_text.hpp): blocks, quotes and comments, the
+// Tests: the map's entity text (genres/progs/entity_text.hpp): blocks, quotes and comments, the
 // parse errors that name their block and line, and a block's keys into fields: `_` keys ignored,
 // angle and light renamed, alpha and colormod to the engine's own values, every field type read
 // (the string's escapes), a key that is no field skipped with a message, and an unknown function

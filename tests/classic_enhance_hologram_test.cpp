@@ -1,4 +1,4 @@
-// Tests: an item coming back drawn as a hologram (plugins/classic/enhance/hologram.hpp). Nothing is
+// Tests: an item coming back drawn as a hologram (genres/classic/enhance/hologram.hpp). Nothing is
 // drawn before the lead or once it is back; it starts fully see-through and blue, fills in, and
 // ends solid in its own light with no shell, so the real item takes its place with no step.
 //

@@ -1,7 +1,7 @@
 ---
 title: A trace of brushes stops 1/32 short, so a slide over them must push off a plane met twice
 date: 2026-11-25
-scope: plugins/shooter/slide.cpp, plugins/shooter/ladder.hpp, games/shooters_edge/labs/se_remix_ladder_lab.cpp
+scope: genres/shooter/slide.cpp, genres/shooter/ladder.hpp, games/shooters_edge/labs/se_remix_ladder_lab.cpp
 concepts: [slide-move, same-plane, brushes, version-38, ladder, remix, stuck]
 ---
 

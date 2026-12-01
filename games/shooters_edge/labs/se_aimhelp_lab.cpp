@@ -1,5 +1,5 @@
 // LAB `se-aimhelp`: THE AIM HELP, GRANTED TO ONE PLAYER BY A VOTE (server/shot_help.hpp,
-// plugins/shooter/aim_help.hpp, engine/server/aids.hpp). Two parts:
+// genres/shooter/aim_help.hpp, engine/server/aids.hpp). Two parts:
 //
 // - THE ZONE: on the test arena, ann looks at bob 500 units away and her crosshair is swept over a
 //   grid of offsets round him (`--reach` each way, `--step` apart); at each, one hitscan line is

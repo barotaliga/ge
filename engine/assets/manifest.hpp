@@ -5,9 +5,9 @@
 // holds every committed model to.
 //
 // AN ASSET is a directory with an `asset.txt` in it, named after the directory, under the home
-// its model belongs to (engine/, plugins/<name>/ or games/<name>/, as any code: skill plugins):
+// its model belongs to (engine/, genres/<name>/ or games/<name>/, as any code: skill plugins):
 //
-//   plugins/skier/assets/skier/
+//   genres/skier/assets/skier/
 //     asset.txt     the manifest (below)
 //     build.py      the builder: Blender Python, run headless with the data and the output path
 //     data.cpp      the game data the builder is fed (assets/data.hpp), when it has any

@@ -9,7 +9,7 @@
 //   (another player's off the command sent with him), their models; a player the packet left out
 //   (outside the client's visibility set) is absent, as he is from the client's screen. A
 //   player's health is not sent: another player reads 100, or 0 under the protocol's dead flag.
-// - THE CLIENT'S OWN PLAYER predicted to now (plugins/shooter/predict.hpp): from the state the
+// - THE CLIENT'S OWN PLAYER predicted to now (genres/shooter/predict.hpp): from the state the
 //   server sent in reply to the newest acknowledged move, every move sent since run through the
 //   same player move over the map, its movers where the newest frame put them and the other
 //   players, as the window's remote client predicts it. So on the ground, in the water and the

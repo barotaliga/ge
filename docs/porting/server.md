@@ -16,13 +16,13 @@ what clients send. The design is `docs/servers.md`; this page places a game's pi
 | Engine | `engine/server/idle.hpp`, `names.hpp`, `skew.hpp` | Idle seats dropped (`sv_idlekick_time`), renames limited (`sv_namelimit`, `sv_shownames`), clocks running fast (`sv_speedcheck_warn`, `sv_speedcheck_kick`) |
 | Engine | `engine/server/admin.hpp`, `bans.hpp`, `guards.hpp`, `chat.hpp`, `feature.hpp` | Status, kick, bans in a file, rcon, the log; the chat flood rule; the chat route with spectators; the feature seam |
 | Engine | `engine/server/operator.hpp` | The operator's words any endpoint mounts: a player picked by slot, name or a part of it (`sv_partialnames`), a line's raw rest (`stuff`, `stuffall`, `printall`), the connect and begin stuff lists |
-| Classic | `plugins/classic/protocol/info.hpp`, `masters.hpp` | The strict user info rule (`info_strict`); the masters and `listmasters` |
+| Classic | `genres/classic/protocol/info.hpp`, `masters.hpp` | The strict user info rule (`info_strict`); the masters and `listmasters` |
 | Engine | `engine/server/match.hpp`, `overtime.hpp`, `timeout.hpp`, `vote.hpp`, `aids.hpp`, `homemap.hpp` | The lobby and the match's phases, overtime, timeouts, votes, player aids granted, the home map |
 | Engine | `engine/server/record.hpp`, `autorecord.hpp`, `playback.hpp`, `spectators.hpp` | Every match recorded, played back, watched on the server's own TV node |
 | Engine | `engine/server/login.hpp`, `accounts.hpp` | Logins against the server's own service or its master (`online.md`) |
 | Engine | `engine/net/guard.hpp` | The guard's score (anti-cheat) |
-| Shooter kit | `plugins/shooter/settings.hpp` | The move's and the loop's settings every shooter shares (`sv_gravity`, `sv_maxspeed`, `pm_` ...) |
-| Shooter kit | `plugins/shooter/server.hpp`, `frame.hpp`, `client.hpp` | The classic server's world and services; the frame on the run clock; a player's packet and the speed check |
+| Shooter kit | `genres/shooter/settings.hpp` | The move's and the loop's settings every shooter shares (`sv_gravity`, `sv_maxspeed`, `pm_` ...) |
+| Shooter kit | `genres/shooter/server.hpp`, `frame.hpp`, `client.hpp` | The classic server's world and services; the frame on the run clock; a player's packet and the speed check |
 | Shell | `games/shooters_edge/server/host.hpp`, `dedicated.hpp`, `input_log.hpp` | The host: the loop on the run clock, slots, bots, the input log and its hash |
 | Shell | `games/shooters_edge/server/lobby.hpp`, `announce.hpp`, `chat_rules.hpp`, `commands.hpp` | The lobby's words, the server's chat for every runner, client commands to the rules |
 | Shell | `games/shooters_edge/net/qw_cheats.hpp` | The speed check's cuts scored by the guard, named in the match report |
@@ -33,7 +33,7 @@ OPTIONS ▸ SERVER SETTINGS (`docs/servers.md` § The settings sheet) works for 
 three things: its server's `ServerGame::sheet` (the rows from its rules, each rule's group and words,
 the vote's lists; Shooter's Edge's `net/sheet.hpp` is the pattern), a wire for its own clients
 (a bit in its extension set and one message carrying `sheet_row_text`, paced on the reliable
-channel), and readers for the stock servers of that game in `plugins/classic/server_sheet.hpp`
+channel), and readers for the stock servers of that game in `genres/classic/server_sheet.hpp`
 (what a joined client can ask without a word the server would echo as chat). A protocol whose
 server never answers the client's extension bits offers the sheet instead, as Quake II's does
 (`q2/net/q2_votes.hpp`: an empty sheet as the player enters, then `ge_sheet`), and keeps each packet
@@ -90,7 +90,7 @@ within what that game's client reads. The menu page is the shell's and needs not
 
 The ranked gap lists in `porting/shooters-edge/server-gaps.md` and `q2-server-gaps.md`;
 spectator slots and team locks in Quake. The classic masters (`setmaster`, `heartbeat`, the
-shutdown) are one model for both games in `plugins/classic/protocol/masters.hpp`, each game's
+shutdown) are one model for both games in `genres/classic/protocol/masters.hpp`, each game's
 server sending its own form; Quake II's `public` setting is still to come (its ledger). The
 lines a Quake server's players read are each game's own (`server/commands.cpp`): the operator's
 `say` ("console: " in QuakeWorld, "<hostname> " in Quake), the pause told by name in both (worded
@@ -133,7 +133,7 @@ relay's lines in `porting/shooters-edge/q2-mvd-dummy-facts.md`. Still to come th
 limits and compressed downloads.
 
 Every classic game's search path answers the file words in the classic layer
-(`plugins/classic/content/fs_words.hpp`): `dir`, `fdir`, `whereis` and the read-only links (`link`,
+(`genres/classic/content/fs_words.hpp`): `dir`, `fdir`, `whereis` and the read-only links (`link`,
 `softlink` and their `unlink`s, kept in the search path's `FileLinks` and applied by `find_file`),
 and gives `fs_restart` its banner; Quake II's server wires them with `path` and the game folder's
 name check. A game whose own words are another game's wires the same calls. Quake II's `sv addip`
@@ -197,11 +197,11 @@ models, 2048 sounds and images, its entities' extension block read (more effects
 loop's volume and attenuation), and every client the extended forms (the server data's flags word,
 the wider entity and player deltas, the streams ended by the longer count). One table holds the
 levels, layouts, limits and codings for the server and the client alike
-(`plugins/classic/protocol/q2_limits.hpp`); the wire's writers are `q2_wire_limits.cpp`. The
+(`genres/classic/protocol/q2_limits.hpp`); the wire's writers are `q2_wire_limits.cpp`. The
 second level (23-bit coordinates, 64 stats, the damage blend) comes with a library of the newer
 interface. Only clients that read the extended forms are admitted.
 With the extensions on, the server also behaves as such a game expects: the shared tracer's
-extended mode (`plugins/brush/trace.hpp`, `set_extended`) reads each leaf's brushes into its contents
+extended mode (`genres/brush/trace.hpp`, `set_extended`) reads each leaf's brushes into its contents
 and stops a box that stays inside a brush where it stands; players and projectiles the game flags
 (`kSvfPlayer`, `kSvfProjectile`) are clipped only by masks with their contents bits; a no-cull entity
 (`kSvfNoCull`) is sent to every client; a looping sound goes by the hearing set and its reach
@@ -215,7 +215,7 @@ kind by its own setting (`sv_download_textures` for textures and skies, `sv_down
 `sv_download_others` off by default), refuse a file past `sv_download_maxsize`, tell a resume past
 the end that the file size differs, and send a downloading client reliable data alone. Each piece
 fills the packet less its 4 bytes (1386 on 1390), one for each `nextdl`, the next held for the last
-packet's bytes over the rate; the piece rule is the classic layer's (`plugins/classic/protocol/
+packet's bytes over the rate; the piece rule is the classic layer's (`genres/classic/protocol/
 download_pace.hpp`), shared with Quake's server, which keeps its own pieces of the rate over 25. The connect
 answer names `sv_download_server`'s web copy and the map. A long rcon answer comes in packets of
 1384 bytes, whole lines where they fit; a wrong password is noted without the guess.
@@ -243,13 +243,13 @@ Quake II's later protocols are the endpoint's (`q2/net/q2_net_server.cpp`, the c
 later moves in `q2/net/q2_net_ext.hpp`, the frame's top and the streamed signon in
 `q2/server/q2_wire_ext.cpp`); the newer channel (30-bit sequences, a message in pieces, a one-byte
 qport) is the classic layer's channel behind fields that default to the older form
-(`plugins/classic/protocol/channel.hpp`), and the deflater that packs the signon is the engine's
+(`genres/classic/protocol/channel.hpp`), and the deflater that packs the signon is the engine's
 (`engine/core/deflate.hpp`).
 
 Quake II's multiview recorder (`q2/net/q2_mvd_server.hpp`, facts in
 `porting/shooters-edge/q2-mvd-relay.md`) writes the `.mvd2` our demo player reads and serves the
 same blocks live to relays over TCP, deflated as one zlib stream with the engine's streaming
-deflater. Its access lists are the classic layer's address list (`plugins/classic/protocol/
+deflater. Its access lists are the classic layer's address list (`genres/classic/protocol/
 addr_list.hpp`: masks, comments, hits and the last hit), ready for any modern classic server's
 lists. Its own spectator `[MVDSPEC]` (`q2/net/q2_mvd_dummy.hpp`) is a slot the endpoint marks
 `Q2Slot::dummy`: in the rules as a spectator, past the players' seats, never sent a packet, left

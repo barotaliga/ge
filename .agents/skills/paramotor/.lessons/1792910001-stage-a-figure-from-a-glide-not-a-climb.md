@@ -1,7 +1,7 @@
 ---
 title: Stage an acro figure from a steady glide, never straight out of a full-throttle climb
 date: 2026-10-23
-scope: tests/fall_line_para_test.cpp, plugins/paramotor/scenarios.cpp
+scope: tests/fall_line_para_test.cpp, genres/paramotor/scenarios.cpp
 concepts: [acro, dive, loop, tangle, staging, script, test]
 ---
 

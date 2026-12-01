@@ -12,7 +12,7 @@ games/fall_line/app      the demo game's shell: cards, HUD, its own look, the ba
 games/fall_line/sim      the game itself, headless: create_game, the step's order, the modes,
         │                the bot (M5; deterministic, no platform, no GPU)
         ▼
-plugins/<name>           reusable by any game of one genre or world (§ Plugins):
+genres/<name>           reusable by any game of one genre or world (§ Plugins):
         │                racing (tape, records, standings), mountain (mapgen, analysis),
         │                skier (the skier on the snow: step_skier, snow, limits, the pilot),
         │                snowmobile (the machine on the snow: step_sled, the drive, the pilot),
@@ -38,8 +38,8 @@ One direction of dependency, held by `tools/check-agents.sh` once each layer exi
   no floating-point transcendentals: no `<cmath>` trig, exp or pow; `sqrt`, `fabs` and
   `floor` are allowed.
 - **`engine/loop`**: the fixed-step run clock. Depends on nothing.
-- **`plugins/<name>`**: a mechanism one genre or world shares (§ Plugins). Its simulation
-  half may include only the engine targets and plugins its `ge_add_plugin` call declares.
+- **`genres/<name>`**: a mechanism one genre or world shares (§ Plugins). Its simulation
+  half may include only the engine targets and plugins its `ge_add_genre` call declares.
 - **`games/fall_line/sim`**: Fall Line's own simulation. It may
   include only `engine/core`, `engine/loop`, the plugins it links and itself. It has no platform, no GPU and no wall
   clock.
@@ -118,7 +118,7 @@ One direction of dependency, held by `tools/check-agents.sh` once each layer exi
   disk as PNG under a key of everything its bytes depend on, so a variant is baked once. Pure
   functions of the recipe and the texture reference, deterministic to the bit; no platform, no
   GPU. Links `ge_lab` for the PNG writer.
-- **`plugins/move`**: character movement (`ge::move`, M28; `docs/movement.md` is the design): the
+- **`genres/move`**: character movement (`ge::move`, M28; `docs/movement.md` is the design): the
   knobs of a moving body and their names, preset rows (an arena shooter's, a platformer's, a
   walker's), one step over a swept-box trace callback the game answers with its own world, a box
   world for labs and prototypes, the strafe jumper's best angle and the scenarios, and the knobs
@@ -209,7 +209,7 @@ One direction of dependency, held by `tools/check-agents.sh` once each layer exi
 - **`engine/lab`**: the lab contract and the `labs` runner (`docs/labs.md`): how any
   subsystem, plugin or game declares a lab, the CPU raster and PNG writer its pictures are
   drawn with, and the report, contact sheet and digest a run leaves. Labs themselves sit in
-  a `labs/` directory beside their subject (`engine/lab/labs/`, `plugins/<name>/labs/`,
+  a `labs/` directory beside their subject (`engine/lab/labs/`, `genres/<name>/labs/`,
   `games/<name>/labs/`) and are compiled into one `labs` executable. A lab may include
   anything, and nothing includes a lab. Lab code keeps the simulation's numeric rules (no
   `<cmath>` transcendental, `core::Rng` only), because its digest is checked on every CI row.
@@ -231,18 +231,18 @@ first line is written (the `plugins` skill has the questions):
 | Home | Holds | Words it may use |
 | --- | --- | --- |
 | `engine/<module>/` | What a game of any genre would use unchanged | The mechanism's only (vehicle, checkpoint, track) |
-| `plugins/<name>/` | What any game of one genre or world would use unchanged | Its world's (a ski plugin says skier, piste, gate), never one game's |
+| `genres/<name>/` | What any game of one genre or world would use unchanged | Its world's (a ski plugin says skier, piste, gate), never one game's |
 | `games/<game>/` | What makes this game this game: modes, rules, the order of the step, the bot, pinned maps, strings, the HUD, its look | Its own |
 
 **The contract**, stated here once:
 
 - **Layout.**
   ```
-  plugins/<name>/CMakeLists.txt          ge_add_plugin(<name> ENGINE core PLUGINS racing)
-  plugins/<name>/[<module>/]*.{hpp,cpp} the simulation half, a directory per module
-  plugins/<name>/app/                    the presentation half, built as ge_<name>_app when the
-                                         call names its APP list (ge_add_plugin(skier ... APP audio))
-  plugins/<name>/labs/                   its labs, never compiled into ge_<name>
+  genres/<name>/CMakeLists.txt          ge_add_genre(<name> ENGINE core PLUGINS racing)
+  genres/<name>/[<module>/]*.{hpp,cpp} the simulation half, a directory per module
+  genres/<name>/app/                    the presentation half, built as ge_<name>_app when the
+                                         call names its APP list (ge_add_genre(skier ... APP audio))
+  genres/<name>/labs/                   its labs, never compiled into ge_<name>
   .agents/skills/<name>/                 its skill and lessons
   tests/<name>_<topic>_test.cpp          its tests; goldens tests/golden/<name>_<topic>.txt
   ```
@@ -250,8 +250,8 @@ first line is written (the `plugins` skill has the questions):
   (`ge::<name>`), the target (`ge_<name>`), the skill and the test prefix. It never equals an
   `engine/` or `games/` directory. Headers are included as `"<name>/<file>.hpp"` or, when the plugin
   has more than one module, `"<name>/<module>/<file>.hpp"`.
-- **Build.** `cmake/Plugins.cmake` defines `ge_add_plugin`; the root `CMakeLists.txt` adds every
-  `plugins/*/CMakeLists.txt` it finds, so there is no list to register in. Tests link every
+- **Build.** `cmake/Genres.cmake` defines `ge_add_genre`; the root `CMakeLists.txt` adds every
+  `genres/*/CMakeLists.txt` it finds, so there is no list to register in. Tests link every
   plugin. The plugin's targets carry the same FP flags as the core, through `ge_core`.
 - **Dependencies.** A plugin's `ENGINE` and `PLUGINS` lists are its whole dependency contract,
   and its `APP` list names the engine targets only its `app/` half (and its labs) may reach
@@ -266,7 +266,7 @@ first line is written (the `plugins` skill has the questions):
   (`ge_without_off_plugins`). A game that can do without one takes it by `if(TARGET ge_<name>)`
   and tells its code by a definition of its own (Shooter's Edge's `SE_CLASSIC_ENHANCE`); what the
   game reads whether or not the plugin is there lives below it (classic enhance's readers are
-  `plugins/classic/enhance/`).
+  `genres/classic/enhance/`).
 - **Registration is the build.** No run-time registry, no static-initializer
   self-registration, no virtual plugin interface: they cost a pointer chase on hot paths,
   static libraries drop unreferenced self-registering objects, and their order is
@@ -277,7 +277,7 @@ first line is written (the `plugins` skill has the questions):
   names that skill first in its `ge:skill` line, so `make find` and `docs/index.md` route to
   it. When the `ge` CLI (M12) syncs consumer skills, a consumer receives the skill of each
   plugin it links.
-- **Labs.** A plugin's labs live in `plugins/<name>/labs/` and register through the engine's
+- **Labs.** A plugin's labs live in `genres/<name>/labs/` and register through the engine's
   lab contract, the same way the engine's and a game's do; a lab that needs a game (the bot,
   the modes) belongs to the game.
 - **Determinism.** A plugin's simulation half is simulation code: `make libm-check` holds it,
@@ -319,7 +319,7 @@ The simulation never sees the frame rate, and the renderer never writes `GameSta
 - **Stated once.** Each answer (the sign conventions, what the snow does, which
   generator built a map) is written in one function, and `AGENTS.md` lists where.
   A second copy is a bug.
-- **One name for a module everywhere.** `plugins/mountain/mapgen/forest.{hpp,cpp}`, its
+- **One name for a module everywhere.** `genres/mountain/mapgen/forest.{hpp,cpp}`, its
   test `tests/mountain_forest_test.cpp`, its golden `tests/golden/mountain_forest.txt`.
   Names are `snake_case`, so `create_game` is a search key for the function, its callers
   and its test.
@@ -367,7 +367,7 @@ read (a lab's harness, a tool's `main`) marks itself `// voice: agent (why)`.
 ## Determinism contract
 
 - Only `core/libm` provides transcendentals to simulation code. `<cmath>`'s `sin`, `exp`,
-  `pow` and the rest are forbidden in `engine/core`, `engine/loop`, `plugins/*` (bar a plugin's `app/`) and
+  `pow` and the rest are forbidden in `engine/core`, `engine/loop`, `genres/*` (bar a plugin's `app/`) and
   `games/*/sim`; `tools/check-libm.sh` (`make libm-check`, CI's `agents` job) fails a call.
 - FP flags: `-ffp-contract=off -fno-fast-math` (GCC: `-fexcess-precision=standard`;
   MSVC: `/fp:strict`), set once on `ge_fp` in `cmake/Fp.cmake`

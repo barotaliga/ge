@@ -57,7 +57,7 @@ inline constexpr int kQ2ConfigStrings = 2080;
 
 // One entity as the wire holds it: whole 1/8 units (16 bits on the ordinary wire, 23 under the
 // extended limits' second level), angles in 256ths of a turn, the wire's model numbers. The
-// extended limits' own fields (plugins/classic/protocol/q2_limits.hpp) as their wire bytes, 0
+// extended limits' own fields (genres/classic/protocol/q2_limits.hpp) as their wire bytes, 0
 // each one's default: more effects, alpha, scale, and the looping sound's volume and attenuation.
 struct Q2EntityState {
   bool present = false;
@@ -352,7 +352,7 @@ int32_t q2_long_solid(int solid);
 // configstring then baseline streams, each message at most kQ2BigMessage bytes.
 inline constexpr size_t kQ2BigMessage = 32768;
 void q2_signon_streams(const Q2Signon& parts, int minor, std::vector<std::vector<uint8_t>>& out);
-// THE EXTENDED LIMITS (q2_wire_limits.cpp; plugins/classic/protocol/q2_limits.hpp holds the
+// THE EXTENDED LIMITS (q2_wire_limits.cpp; genres/classic/protocol/q2_limits.hpp holds the
 // levels, layouts, limits and codings): an entity's and the player's delta at `level` 0 (the
 // ordinary wire, as `q2_entity_flags`, `q2_write_entity` and `q2_write_player`), 1 (extensions:
 // a fifth flags byte, every model index a word when one passes 255, the looping sound a word with

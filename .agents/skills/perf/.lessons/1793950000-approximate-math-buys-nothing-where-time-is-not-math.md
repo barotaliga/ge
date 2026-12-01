@@ -1,7 +1,7 @@
 ---
 title: Approximate math buys nothing where the time is not in the math; skip the call instead
 date: 2026-10-30
-scope: plugins/mountain/mapgen
+scope: genres/mountain/mapgen
 concepts: [approximation, polynomial, sine, cosine, hypot, rsqrt, lookup-table, early-out, a-b, digest]
 ---
 

@@ -1,4 +1,4 @@
-// The brush tool (plugins/brush/tool.hpp): `info` counts a fixture map, `ents` lists its entity
+// The brush tool (genres/brush/tool.hpp): `info` counts a fixture map, `ents` lists its entity
 // blocks (or one class's, or those near a point), `liquids` and `slice` survey it, `check` reads
 // every map on a search path and names a damaged one, and a usage mistake exits 2 with what to do.
 //

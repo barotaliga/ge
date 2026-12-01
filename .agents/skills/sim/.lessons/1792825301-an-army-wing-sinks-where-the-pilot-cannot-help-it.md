@@ -1,7 +1,7 @@
 ---
 title: An army paramotor that turns hard under its floor flies itself into the snow
 date: 2026-10-24
-scope: games/fall_line/sim/army_para.cpp, games/fall_line/sim/army_para_rules.hpp, plugins/paramotor/pilot.cpp
+scope: games/fall_line/sim/army_para.cpp, games/fall_line/sim/army_para_rules.hpp, genres/paramotor/pilot.cpp
 concepts: [army, paramotor, height-hold, floor, sinking-air, toggles, hysteresis, staging, test]
 ---
 

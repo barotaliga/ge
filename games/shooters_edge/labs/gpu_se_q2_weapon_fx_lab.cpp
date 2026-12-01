@@ -453,7 +453,7 @@ void run(gl::Lab& lab) {
                                                    ? adapter.game->held_weapons
                                                    : std::span<const std::string_view>{})) {
         lab.fail(why,
-                 "Fix the weapon's fire in plugins/classic/enhance/weapons.cpp. Skill: render.");
+                 "Fix the weapon's fire in genres/classic/enhance/weapons.cpp. Skill: render.");
         return;
       }
       shooters_edge::view::HandFrame hand;

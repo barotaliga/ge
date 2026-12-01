@@ -1,4 +1,4 @@
-// The pit's lip (plugins/shooterbots/way_hands.cpp, `way_edge`): a wish over the edge of a walkway
+// The pit's lip (genres/shooterbots/way_hands.cpp, `way_edge`): a wish over the edge of a walkway
 // whose only landing is a floor no node stands on (space's shaft under its walkway, the killing
 // floor at its foot: no node there) is turned back; his own route down that way is let be, and a
 // wish along the walkway is left alone. On a lift on its way with nothing to go to

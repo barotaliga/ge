@@ -142,7 +142,7 @@ void run(ge::lab::Lab& lab) {
       const double headway = span / static_cast<double>(p.carriers) / p.ride.speed;
       if (!r.off) {
         lab.fail(key + ": the lift did not let him go within " + fixed(limit, 0) + " s",
-                 "Read plugins/mountain/lifts/lift_loop.cpp (carrier_at, off_at) and "
+                 "Read genres/mountain/lifts/lift_loop.cpp (carrier_at, off_at) and "
                  "games/fall_line/sim/lift_ride.cpp (step_lift) (skill: sim).");
       } else {
         let_off++;
@@ -150,7 +150,7 @@ void run(ge::lab::Lab& lab) {
       if (r.jump > kMostJump) {
         lab.fail(key + ": a carried step jumped " + fixed(r.jump, 2) + " m",
                  "A carrier leaps on its loop: read loop_spot and loop_at in "
-                 "plugins/mountain/lifts/lift_loop.cpp (skill: mountain).");
+                 "genres/mountain/lifts/lift_loop.cpp (skill: mountain).");
       }
       if (r.off && r.miss > kLetGoReach) {
         lab.fail(key + ": let go " + fixed(r.miss, 2) + " m from the lift's let-go point",
@@ -202,7 +202,7 @@ const ge::lab::LabSpec kSpec{
     "lift-ride",
     ge::lab::LabKind::drive,
     "game:fall_line",
-    "plugins/mountain/lifts (the lift plan, carrier_at) and games/fall_line/sim (the lift ride)",
+    "genres/mountain/lifts (the lift plan, carrier_at) and games/fall_line/sim (the lift ride)",
     "sim",
     "Does every lift of each seed's ski area take a rider from its load zone, carry him smoothly "
     "up its line and let him go at its own let-go point, and how long is the wait and the ride?",

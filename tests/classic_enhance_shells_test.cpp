@@ -1,4 +1,4 @@
-// plugins/classic/enhance/shells.hpp: each case's model is closed round its axis, wound outward and
+// genres/classic/enhance/shells.hpp: each case's model is closed round its axis, wound outward and
 // coloured from the palette's plain colours only; its bounce is the debris pool's kind; its sound
 // lands loud and ends silent, the same variant the same sound, a soft floor duller than a hard one,
 // metal ringing longer; the sounds' names round-trip and a stranger's name is refused.

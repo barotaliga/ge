@@ -1,7 +1,7 @@
 ---
 title: A trigger the mode never spawned is no step, and lava holds a god for good
 date: 2026-11-29
-scope: plugins/shooterbots/way_through.cpp, games/shooters_edge/bots/coop_episode.cpp
+scope: genres/shooterbots/way_through.cpp, games/shooters_edge/bots/coop_episode.cpp
 concepts: [deathmatch-only, spawnflags, trigger, live, lava, god-mode, burn-rule, campaign-lab]
 ---
 

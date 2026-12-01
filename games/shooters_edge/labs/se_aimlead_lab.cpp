@@ -1,5 +1,5 @@
 // LAB `se-aimlead`: HOW WELL THE AIM HELP LEADS A MISSILE ONTO REAL PLAYERS
-// (plugins/shooter/aim_help.hpp `aim_lead`, plugins/shooter/aim_path.hpp). Recorded matches
+// (genres/shooter/aim_help.hpp `aim_lead`, genres/shooter/aim_path.hpp). Recorded matches
 // (`--demo`: multiview recordings, a file or a folder of them) give every player's true path. At
 // moments `--every` seconds apart, each living player is a target, and the `--shooters` nearest
 // other living players `--near`..`--far` units away fire at him from where they stand: a rocket, a
@@ -560,7 +560,7 @@ const gl::LabSpec kSpec{
     "se-aimlead",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "plugins/shooter/aim_path (the lead's motion rules) under aim_help's aim_lead",
+    "genres/shooter/aim_path (the lead's motion rules) under aim_help's aim_lead",
     "shooter",
     "Which way of reading a player's motion off his path leads a rocket, a grenade or a nail onto "
     "real players most often?",

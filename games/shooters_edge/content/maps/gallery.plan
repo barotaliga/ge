@@ -1,5 +1,5 @@
 # THE GALLERY: a free-for-all map for Quake, written as a map plan
-# (plugins/brush/compile/plan.hpp) and built with `secli map build gallery.plan --textures=<the
+# (genres/brush/compile/plan.hpp) and built with `secli map build gallery.plan --textures=<the
 # game folder>`. Designed by the `map-design` skill for six to ten players: eight rooms in a ring
 # round a sunk atrium open to the sky, every room with two ways out or more and a door into the
 # ring both ways, so there is no corner to farm from; twelve starts, none in sight of another;

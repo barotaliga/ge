@@ -1,5 +1,5 @@
 // SHOOTER'S EDGE HOSTS A C++ MOD (docs/mods.md, the API in mod_api.hpp): a loaded mod's table
-// (engine/mod/loader.hpp) put on the loop's program seam (plugins/shooter/program.hpp) behind the
+// (engine/mod/loader.hpp) put on the loop's program seam (genres/shooter/program.hpp) behind the
 // game's own program, native or bytecode. `mod_program` is a `Program` that runs, for each hook the
 // loop calls, the game's own function first and then the mod's hook; a function number at or past
 // `kModFuncBase` is the mod's own (`k = fn - kModFuncBase`); any other goes to the game's program.

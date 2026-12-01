@@ -96,7 +96,7 @@ TEST(every_recorded_trace_matches) {
     char buf[300];
     std::snprintf(buf, sizeof buf,
                   "line %d (%s): ours fraction %.9g end %g %g %g normal %g %g %g flags %d%d%d%d "
-                  "backups %d; next: read plugins/shooter/hull.cpp's check",
+                  "backups %d; next: read genres/shooter/hull.cpp's check",
                   line_no, scene.c_str(), tr.fraction, tr.endpos.x, tr.endpos.y, tr.endpos.z,
                   tr.plane.normal.x, tr.plane.normal.y, tr.plane.normal.z, tr.allsolid,
                   tr.startsolid, tr.inopen, tr.inwater, tr.backups);

@@ -1,4 +1,4 @@
-// cl_ignore_stufftext's filter (plugins/classic/protocol/stuff_filter.hpp).
+// cl_ignore_stufftext's filter (genres/classic/protocol/stuff_filter.hpp).
 //
 // ge:summary Tests of which stuffed lines a classic client runs under cl_ignore_stufftext
 // ge:keywords stufftext whitelist wildcard test

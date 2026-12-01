@@ -1,7 +1,7 @@
 ---
 title: In map generation the bit-exact wins are algorithmic and threaded, not hand-written SIMD
 date: 2026-10-22
-scope: plugins/mountain/mapgen
+scope: genres/mountain/mapgen
 concepts: [mapgen, profile, callgrind, simd, threads, memo]
 ---
 

@@ -1,10 +1,10 @@
-// plugins/skier/app/rig.hpp and the skier model built on it, held by the engine's own checks:
+// genres/skier/app/rig.hpp and the skier model built on it, held by the engine's own checks:
 //
 //   * THE RIG: parents before children, every left joint mirrored by its right, every limb's
 //     bone along -y at bind (rig.hpp's promise to a builder), the skis' tips and tails a ski's
 //     length apart and the boot `kMountBack` behind the middle; the outline is the waist under
 //     the boot and widens to the tips.
-//   * THE MODEL: plugins/skier/assets/skier/skier.glb loads, has every rig joint by name at its
+//   * THE MODEL: genres/skier/assets/skier/skier.glb loads, has every rig joint by name at its
 //     bind position to a tenth of a millimetre, and each of its three levels of detail has every
 //     weight summing to one, its skis' base on the snow and fewer triangles than the level
 //     before: the model and the code agree on the skeleton.
@@ -60,7 +60,7 @@ TEST(the_rig_is_a_tree_mirrored_left_to_right_standing_on_its_skis) {
 
 TEST(the_skier_model_is_built_on_the_rig) {
   const a::LoadResult r =
-      a::load_gltf_file(std::string(GE_SOURCE_DIR) + "/plugins/skier/assets/skier/skier.glb");
+      a::load_gltf_file(std::string(GE_SOURCE_DIR) + "/genres/skier/assets/skier/skier.glb");
   CHECK_MSG(r.ok, r.error);
   if (!r.ok) return;
   const a::Model& m = r.model;

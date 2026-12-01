@@ -1,7 +1,7 @@
 ---
 title: A node at a shut door's rim keeps its ways out, and a toggle in one binary beats a hunch
 date: 2026-11-28
-scope: plugins/shooterbots/way_through.cpp, plugins/shooterbots/way_hands.cpp
+scope: genres/shooterbots/way_through.cpp, genres/shooterbots/way_hands.cpp
 concepts: [way-link-in-box, shut-door, wall, rim, crossings, hopeful, boss1, a-b-toggle, chaos]
 ---
 

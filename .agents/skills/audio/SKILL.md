@@ -8,7 +8,7 @@ description: "Use for engine/audio in gameengine2 and any sound: the synth (tone
 Fall Line's every sound is synthesized: it ships no audio files and no music. A game that ships
 recordings (Shooter's Edge) plays them on the same instrument as SAMPLED VOICES (below), through
 the same buses, echo, room and limiter. (A player's own classic pack is read and enhanced
-offline by `plugins/classicenhance`, into their cache.) `engine/audio/` is the instrument; a game's sound (its bank, its beds, its listener table, its faders) is the game's,
+offline by `genres/classicenhance`, into their cache.) `engine/audio/` is the instrument; a game's sound (its bank, its beds, its listener table, its faders) is the game's,
 and the beds a genre shares go in that plugin's `app/` half (`plugins` skill).
 
 ## What is built (M9a)
@@ -119,7 +119,7 @@ after (`perf` skill).
 
 ## Fall Line's sound (where each piece is)
 
-- **The beds** (`plugins/skier/app/`): `wind_bed` (rush, roar, whistle, flutter, buffet off the
+- **The beds** (`genres/skier/app/`): `wind_bed` (rush, roar, whistle, flutter, buffet off the
   air, the tuck and a crosswind), `snow_bed` (hiss, powder hush, edge tear, chatter, skid rasp
   off the packed share, the edge, the skid and the pair), `ride_bed` (the skier's state turned
   into both voices and steered on two racks). Pure functions of the moment; the rack steers.

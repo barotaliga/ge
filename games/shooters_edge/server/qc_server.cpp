@@ -34,7 +34,7 @@ constexpr int kFirstDynamic = 33;  // entities after the world and the 32 client
 constexpr int kNotInDeathmatch = 2048, kNotEasy = 256, kNotMedium = 512, kNotHard = 1024;
 
 // The settings every runner of a Quake mod registers, in order; the row with no name stands for
-// the move's and the loop's own (plugins/shooter/settings.hpp), whose defaults are the options'.
+// the move's and the loop's own (genres/shooter/settings.hpp), whose defaults are the options'.
 constexpr ModSetting kModSettings[] = {
     {"deathmatch", "1", "The match's rules as the mod reads them.",
      "0: cooperative; 1: deathmatch (the default); 2..N: another deathmatch mode of the mod's",
@@ -102,7 +102,7 @@ constexpr ModSetting kModSettings[] = {
      "How far a single-player program tilts the view on a slope, in degrees a unit of step.",
      "0: no tilt; N: that many degrees (0.8 the default)", con::CvarKind::number, false, false,
      "sv_maxpitch sv_minpitch"},
-    {nullptr},  // the move's and the loop's own (plugins/shooter/settings.hpp) here
+    {nullptr},  // the move's and the loop's own (genres/shooter/settings.hpp) here
     {"pausable", "1", "Whether a player may pause the game.",
      "0: only unpausing; 1: players may pause (the default)", con::CvarKind::boolean, false},
     {"sv_phs", "1", "Whether sounds go only to the clients that can hear them.",
