@@ -1,7 +1,7 @@
 // A CLASSIC GAME'S ADAPTER: the one set of calls the shell asks a classic game's files through,
 // each implemented once per game, so the window, the console, the menus and the labs never know
 // how a game lays out its mods, names its programs, stores its maps' textures or records its
-// demos. Each game's adapter (`qw_adapter()`, `q2_adapter()`) is a table of the shared
+// demos. Each game's adapter (`qw_adapter()`, a game module's `adapter`) is a table of the shared
 // calls (client/adapter_parts.hpp: a file read by its kind) and the few that are its own.
 // The data that is only names (folders, packs, file names, extensions) stays in the profile rows
 // (profiles/game_profile.hpp, classic/content/profile.hpp) the calls read; the readers a family of
@@ -178,10 +178,10 @@ struct GameAdapter {
 
 // Quake's adapter.
 const GameAdapter& qw_adapter();
-// Quake II's (q2/client/q2_adapter.cpp).
-const GameAdapter& q2_adapter();
-// The adapter of a game row (Quake's for a row with none of its own).
+// The adapter of a game row (Quake's for a row with none of its own); of a game by its id, a game
+// module's (client_module.hpp) or Quake's.
 const GameAdapter& adapter_of(const profiles::GameProfile& game);
+const GameAdapter& adapter_of(std::string_view game_id);
 
 // Whether this build has a runner for programs of `form`.
 bool runs_form(profiles::ProgramForm form);

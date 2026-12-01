@@ -11,14 +11,30 @@
 #include <utility>
 #include <vector>
 
+#include "brush/map.hpp"
+#include "classic/q2_look.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/q2/client/q2_adapter.hpp"
+#include "shooters_edge/q2/client/q2_cvars.hpp"
+#include "shooters_edge/q2/client/q2_demo_convert.hpp"
 #include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
+#include "shooters_edge/q2/client/q2_game_screen.hpp"
+#include "shooters_edge/q2/client/q2_held.hpp"
 #include "shooters_edge/q2/client/q2_listen.hpp"
-#include "shooters_edge/q2/client/q2_look.hpp"
+#include "shooters_edge/q2/client/q2_missile.hpp"
+#include "shooters_edge/q2/client/q2_record.hpp"
+#include "shooters_edge/q2/client/q2_session.hpp"
 #include "shooters_edge/q2/client/q2_shells.hpp"
+#include "shooters_edge/q2/client/q2_tv.hpp"
+#include "shooters_edge/q2/client/q2_view.hpp"
+#include "shooters_edge/q2/client/q2_worn_bar.hpp"
 #include "shooters_edge/q2/server/q2_mvd2.hpp"
+#include "shooters_edge/q2/server/q2_native.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 
 namespace shooters_edge::client {
 
@@ -44,6 +60,39 @@ bool demo_begin(std::span<const uint8_t> bytes, Demo& out) {
   return true;
 }
 
+// Quake II's own player on the HUD, its weapon keys too.
+bool status(const Listen& l, double t, hud::Status& out) {
+  const server::Q2Server* sq = l.rules != nullptr ? server::q2_of(*l.rules) : nullptr;
+  if (sq == nullptr) return false;
+  out = worn_status(*sq, t);
+  return true;
+}
+
+// Quake II's rules and its game libraries hold the view to the field of view they are told.
+bool sent_fov(const Listen& l, double fov, double& sent) {
+  if (l.rules == nullptr ||
+      (server::q2_of(*l.rules) == nullptr && server::native_q2_of(*l.rules) == nullptr))
+    return false;
+  sent = q2_own_fov(fov);
+  return true;
+}
+
+// A map of Quake II's family's sky: its world entity's keys, or the sky a Quake II server sends.
+bool map_sky(const ge::brush::Map& map, std::string& name, std::string& axis, std::string& rotate) {
+  if (map.family != ge::brush::Family::v38) return false;
+  server::Q2WireOptions sent;
+  server::q2_sky(map, sent);
+  name = sent.sky;
+  axis = sent.sky_axis;
+  rotate = sent.sky_rotate;
+  return true;
+}
+
+bool joined_status(const DemoState& s, double t, hud::Status& out) {
+  out = q2_joined_status(s, t);
+  return true;
+}
+
 }  // namespace
 
 extern const ClientModule q2_client_module;
@@ -61,6 +110,24 @@ const ClientModule q2_client_module{
     .listen_puff = &q2_listen_puff,
     .listen_point = &q2_listen_point,
     .listen_frame_fx = &q2_listen_frame_fx,
+    .held = &q2_held,
+    .status = &status,
+    .sent_fov = &sent_fov,
+    .map_version = &q2_map_version,
+    .map_sky = &map_sky,
+    .adapter = &q2_adapter,
+    .demo_weapon = &q2_demo_weapon,
+    .make_screen = &make_q2_screen,
+    .joined_status = &joined_status,
+    .add_cvars = &add_q2_cvars,
+    .listen_recording = &q2_listen_recording,
+    .recording_extension = "dm2",
+    .joined_record = &q2_joined_record,
+    .convert_stream = &q2_convert_stream,
+    .convert_words =
+        "a .dm2 to a protocol 34 .dm2 or a .mvd2, and a .mvd2 to a .dm2 of one "
+        "player's view",
+    .replay = &kQ2Replay,
     .party = true,
 };
 

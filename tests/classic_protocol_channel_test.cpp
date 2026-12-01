@@ -301,3 +301,50 @@ TEST(a_piece_past_a_gap_is_thrown_away) {
   CHECK(client.pieces_lost >= 1);
   CHECK(client.incoming_sequence == 0u);
 }
+
+// A link carried by the native node keeps a 4-byte header with no qport, widened back to the
+// whole words on the far side: across a wrap of its 13 bits, with losses, stale packets and the
+// reliable message's resend, and never read as out of band.
+TEST(a_carried_link_keeps_a_compact_header_widened_back_whole) {
+  sp::Channel client, server;
+  sp::channel_setup(client, true, 1234, 0);
+  sp::channel_setup(server, false, 1234, 0);
+  client.carried = server.carried = true;
+  sp::channel_set_rate(client, 0);
+  sp::channel_set_rate(server, 0);
+  const Wire first = send(client, "hello", 0);
+  CHECK(first.size == 4 + 5);
+  CHECK(deliver(server, first, 0) == "hello");
+  uint8_t whole[8];
+  sp::channel_whole_header(server, whole);
+  CHECK(whole[0] == 1 && whole[1] == 0 && whole[2] == 0 && whole[3] == 0);
+  double now = 0;
+  Wire stale;
+  for (int i = 2; i < 20000; i++) {
+    now += 0.01;
+    const Wire up = send(client, "up", now);
+    if (i == 18000) stale = up;
+    CHECK(!sp::is_out_of_band(up.data, up.size));
+    if (i % 7 == 0) continue;  // lost
+    CHECK(deliver(server, up, now) == "up");
+    CHECK(server.incoming_sequence == static_cast<uint32_t>(i));
+    if (i % 3 == 0) {
+      const Wire down = send(server, "down", now);
+      CHECK(!sp::is_out_of_band(down.data, down.size));
+      CHECK(deliver(client, down, now) == "down");
+      CHECK(client.incoming_acknowledged == static_cast<uint32_t>(i));
+    }
+  }
+  bool ok = true;
+  deliver(server, stale, now, &ok);
+  CHECK(!ok);  // 2000 behind: read as older than the newest and dropped
+  // The reliable message goes and is acknowledged across the compact words.
+  const uint8_t msg[] = {'r', 'e', 'l'};
+  CHECK(sp::channel_reliable(server, msg, sizeof msg));
+  const Wire carry = send(server, "", now);
+  CHECK(deliver(client, carry, now) == "rel");
+  CHECK(client.incoming_reliable_sequence);
+  const Wire ack = send(client, "", now);
+  deliver(server, ack, now);
+  CHECK(server.reliable.size == 0);
+}

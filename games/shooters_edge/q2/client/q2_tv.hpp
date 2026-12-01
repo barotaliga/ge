@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "replay/stream.hpp"
+#include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/q2/client/q2_demo.hpp"
 
 namespace shooters_edge::client {
@@ -56,5 +57,9 @@ void q2_broadcast_block(Q2Broadcast& b, std::span<const uint8_t> block);
 void q2_broadcast_end(Q2Broadcast& b, const ge::replay::Meta& final_meta = {});
 // The file's bytes written since the last call (a TV node's feed).
 std::span<const uint8_t> q2_broadcast_fresh(Q2Broadcast& b);
+
+// Quake II's face on the replay file (client/demo_v2.hpp's ReplayFace, its module row's `replay`):
+// a finished recording packed through the broadcast's writer, its chunks unpacked back.
+extern const ReplayFace kQ2Replay;
 
 }  // namespace shooters_edge::client

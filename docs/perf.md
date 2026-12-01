@@ -197,6 +197,17 @@ Before, the start drew nothing for about 12 s: the first world made before the w
 pictures and the enhance run's start (0.8 s and 0.95 s, both hashing the pack), then the same
 world made again when the background run ended with every stage up to date.
 
+## Shooter's Edge's server frame
+
+Measured with `build/release/labs se-load --basedir=<the full game> --map=dm3
+--players=2,4,8,16 --servers=2 --minutes=0.5`: bots as classic-protocol clients over the simulated
+network, the server's own frame on the wall clock (the container, release build). Every server's
+digest held.
+
+| Change | 2 players | 4 | 8 | 16 (mean us) | 16-player servers a core | Where |
+| --- | --- | --- | --- | --- | --- | --- |
+| A point's cluster remembered by its exact bits (the vis hook walked the map's tree for both points of every client-and-entity pair, nine points for a door's box) | 150 → 41 | 268 → 74 | 600 → 140 | 1316 → 318 | 10 → 41 | `games/shooters_edge/server/bsp_map.cpp` |
+
 ## The flow step on threads
 
 `water::step_flow` splits its rows over `core::parallel_bands`. On the persistent pool a call

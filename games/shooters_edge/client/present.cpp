@@ -193,11 +193,12 @@ ge::render::FrameView frame_view(const Listen& l, ViewState& v, int frames, doub
       const auto mix = [fr](sh::Vec3f a, sh::Vec3f b) { return a + (b - a) * fr; };
       v.offset = mix(v.offset_prev, v.offset_now);
       v.kick = mix(v.kick_prev, v.kick_now);
-      if (v.q2 != nullptr && !v.q2->kick_angles) v.kick = {};  // cl_kickangles 0
+      if (v.rules_settings != nullptr && !v.rules_settings->kick_angles) v.kick = {};
       // The rules' field of view (a zoom eased over their frame), across at 4:3 (cl_adjustfov).
       if (v.fov_prev > 0 && v.fov_now > 0)
-        row.fov_y = row.zoom_fov_y = q2_fov_y(v.fov_prev + (v.fov_now - v.fov_prev) * fr,
-                                              v.q2 == nullptr || v.q2->adjust_fov != 0, v.aspect);
+        row.fov_y = row.zoom_fov_y =
+            rules_fov_y(v.fov_prev + (v.fov_now - v.fov_prev) * fr,
+                        v.rules_settings == nullptr || v.rules_settings->adjust_fov != 0, v.aspect);
       row.eye_stand_m = row.eye_crouch_m =
           (static_cast<double>(v.offset.z) - ge::shooter::kPlayerMins.z) * ge::brush::kUnitM;
     }
@@ -256,7 +257,7 @@ ge::render::FrameView frame_view(const Listen& l, ViewState& v, int frames, doub
     const ge::camera::Vec3 o = engine_point({0, 0, 0}),
                            d = engine_point({k.origin[0], k.origin[1], k.origin[2]});
     v.pose.eye = {v.pose.eye.x + d.x - o.x, v.pose.eye.y + d.y - o.y, v.pose.eye.z + d.z - o.z};
-    if (v.q2 == nullptr || v.q2->kick_angles) {  // cl_kickangles 0: the angles left out
+    if (v.rules_settings == nullptr || v.rules_settings->kick_angles) {  // or the angles left out
       v.pose.pitch -= k.angles[0] * kDeg;
       v.pose.yaw -= k.angles[1] * kDeg;
       v.pose.roll += k.angles[2] * kDeg;

@@ -452,6 +452,40 @@ void way_button_nodes(WayThrough& w, const Fighter& f, double t) {
   }
 }
 
+int32_t way_dry_node(const NavGraph& g, std::span<const uint8_t> wet, int32_t n, sh::Vec3f at,
+                     const std::function<bool(int32_t)>& reach) {
+  const auto is_wet = [&](size_t k) { return k < wet.size() && wet[k] != 0; };
+  if (n < 0 || !is_wet(static_cast<size_t>(n))) return n;
+  int32_t best = -1;
+  float best_d = kWayDryShot;
+  for (size_t k = 0; k < g.nodes.size(); k++) {
+    if (is_wet(k) || !reach(static_cast<int32_t>(k))) continue;
+    const float d = dist(g.nodes[k].origin, at);
+    if (d < best_d) {
+      best_d = d;
+      best = static_cast<int32_t>(k);
+    }
+  }
+  return best;
+}
+
+void way_leave_prey(WayThrough& w, std::span<const std::pair<int, int32_t>> preys, int left,
+                    double t) {
+  const auto e = static_cast<size_t>(left);
+  if (left < 0 || e >= w.prey_tries.size() || e >= w.prey_left.size()) return;
+  w.prey_tries[e]++;
+  w.prey_left[e] = w.prey_tries[e] >= kWayTries ? kWayForever : t + kWayRetry_s;
+  if (w.prey_tries[e] >= kWayTries) w.stats.given_up++;
+  int32_t at = -1;
+  for (const auto& [o, n] : preys) at = o == left ? n : at;
+  if (at < 0) return;
+  for (const auto& [o, n] : preys) {
+    const auto k = static_cast<size_t>(o);
+    if (o != left && n == at && k < w.prey_left.size())
+      w.prey_left[k] = std::max(w.prey_left[k], t + kWayRetry_s);
+  }
+}
+
 }  // namespace ge::shooterbots::way_parts
 
 namespace ge::shooterbots {

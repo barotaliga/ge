@@ -21,12 +21,12 @@
 #include "core/num.hpp"
 #include "core/prng.hpp"
 
+#include "classic/q2_look.hpp"
 #include "shooters_edge/app/effects.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/q2/client/q2_enhance_fx.hpp"
 #include "shooters_edge/q2/client/q2_fx_state.hpp"
-#include "shooters_edge/q2/client/q2_look.hpp"
 #include "shooters_edge/q2/client/q2_model_fx.hpp"
 #include "shooters_edge/q2/client/q2_temp_fx.hpp"
 
@@ -509,11 +509,11 @@ bool q2_named_trail(FxState& s, const Effect& e, const double from[3], const dou
 
 void q2_mark_fx(FxState& s, const Missile& m, bool moved, const double from[3], const double to[3],
                 double t, FxFrame& out) {
-  using K = Q2Look::Missile;
+  using K = ge::classic::Q2Look::Missile;
   const auto k = static_cast<K>(m.q2_mark);
   // Spinning lights: a red light 64 units ahead along the spin, whatever else it carries.
   if (m.q2_spin) {
-    const double yaw = (t * kSqSpinDegPerS + m.yaw) * 3.14159265358979323846 / 180;
+    const double yaw = (t * ge::classic::kSqSpinDegPerS + m.yaw) * 3.14159265358979323846 / 180;
     const double ahead[3] = {to[0] + 64 * ge::brush::kUnitM * std::cos(yaw), to[1],
                              to[2] + 64 * ge::brush::kUnitM * std::sin(yaw)};
     out.lights.push_back(fx::q2_point_light(ahead, 100, 1, 0, 0));
