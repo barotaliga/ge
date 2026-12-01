@@ -616,6 +616,7 @@ void qtv_close(QtvPort& p, QwServer& s) {
     }
   }
   std::vector<gn::TcpStream*> streams;
+  streams.reserve(p.relays.size());
   for (const auto& r : p.relays) streams.push_back(&r->tcp);
   gn::tcp_flush(streams);  // the recording's end reaches a slow relay too, for a second at most
   for (const auto& r : p.relays) gn::tcp_close(r->tcp);

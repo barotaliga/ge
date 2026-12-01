@@ -495,6 +495,7 @@ void tv_update(TvNode& n, double now) {
 
 void tv_close(TvNode& n) {
   std::vector<gn::TcpStream*> streams;
+  streams.reserve(n.viewers.size());
   for (const auto& v : n.viewers) {
     if (!v->out.empty())
       gn::tcp_send_bytes(v->tcp, v->out.data(), std::min(v->out.size(), gn::kStreamBacklog));

@@ -95,7 +95,7 @@ struct NativeEntsServer {
   std::vector<uint16_t> id_of;             // by edict number: its row's id (kNoEntity: none)
   std::vector<std::vector<uint8_t>> seen;  // by peer, by row index: sent to that peer now
   std::vector<EntityState> scratch;
-  std::vector<uint32_t> taken;  // by peer: the newest move's classic sequence taken (0: none)
+  std::vector<uint32_t> taken;   // by peer: the newest move's classic sequence taken (0: none)
   std::vector<uint32_t> framed;  // by peer: his classic frame's sequence at the last snapshot
 };
 

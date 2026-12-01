@@ -475,6 +475,7 @@ void q2_mvd_shutdown(Q2Mvd& m, bool restart) {
   }
   // Their last words reach a slow relay too: flushed for a second at most, then closed.
   std::vector<gn::TcpStream*> streams;
+  streams.reserve(m.viewers.size());
   for (Q2MvdViewer& v : m.viewers) streams.push_back(&v.stream);
   gn::tcp_flush(streams);
   for (Q2MvdViewer& v : m.viewers) gn::tcp_close(v.stream);

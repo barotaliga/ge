@@ -252,6 +252,7 @@ void connect(Q2NetServer& s, const gn::Address& from, const std::vector<std::str
     c.ch.fragments = ask.chan == 1;
     c.ch.packet_len = static_cast<size_t>(c.msglen);
   }
+  c.ch.carried = s.tunnel && gn::tunnel_carried(*s.tunnel, from);  // the compact header
   // The answer: the channel kind a 36 client asked for, the web address files come from, the map.
   std::string answer = "client_connect";
   if (c.protocol == kQ2Protocol36) answer += " nc=" + std::to_string(ask.chan);

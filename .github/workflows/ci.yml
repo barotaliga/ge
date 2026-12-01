@@ -330,7 +330,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cache/deps
-          key: deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/Dawn.cmake', 'cmake/SDL.cmake', 'cmake/Codecs.cmake') }}
+          key: deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/*.cmake') }}
+          restore-keys: deps-${{ runner.os }}-${{ runner.arch }}-
       # The compiler cache: the newest one main saved for this row.
       - uses: actions/cache/restore@v4
         with:
@@ -388,7 +389,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cache/deps
-          key: deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/Dawn.cmake', 'cmake/SDL.cmake', 'cmake/Codecs.cmake') }}
+          key: deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/*.cmake') }}
+          restore-keys: deps-${{ runner.os }}-${{ runner.arch }}-
       # The test job's GCC release row, as main last saved it.
       - uses: actions/cache/restore@v4
         with:
@@ -427,7 +429,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cache/deps
-          key: deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/Dawn.cmake', 'cmake/SDL.cmake', 'cmake/Codecs.cmake') }}
+          key: deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/*.cmake') }}
+          restore-keys: deps-${{ runner.os }}-${{ runner.arch }}-
       # ccache compiles MSVC too (cmake/CompilerCache.cmake). The runner's image has none: the
       # pinned release, from ccache's own GitHub releases.
       - name: Install ccache (Windows)
@@ -491,7 +494,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cache/deps
-          key: deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/Dawn.cmake', 'cmake/SDL.cmake', 'cmake/Codecs.cmake') }}
+          key: deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/*.cmake') }}
+          restore-keys: deps-${{ runner.os }}-${{ runner.arch }}-
       # The same compiler and preset as the g++ release row: share its cache.
       - uses: actions/cache/restore@v4
         with:

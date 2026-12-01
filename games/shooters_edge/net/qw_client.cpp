@@ -1059,6 +1059,7 @@ void read_oob(QwClientEnd& c, const uint8_t* data, size_t size) {
     c.connected_at = c.now;
     c.ch.trace = c.cfg.trace;
     channel_setup(c.ch, true, c.cfg.qport, c.now);
+    c.ch.carried = c.tunnel != nullptr && !c.tunnel->failed;  // through the node: compact header
     channel_set_rate(c.ch, 0);
     client_command(c, "new");
   } else if (type == 'n' && c.stage == ClientStage::connect) {
@@ -1278,7 +1279,14 @@ void tick_body(QwClientEnd& c, int64_t now_us) {
           c.latency_avg <= 0 ? c.latency : c.latency_avg + (c.latency - c.latency_avg) / 16;
     }
     const int64_t misses = c.delta_misses;
-    read_payload(c, buf, size, at);
+    if (c.ch.carried) {  // a recording keeps the header whole, as an uncarried link has it
+      uint8_t whole[sizeof buf + 8];
+      channel_whole_header(c.ch, whole);
+      std::memcpy(whole + 8, buf + at, size - at);
+      read_payload(c, whole, size - at + 8, 8);
+    } else {
+      read_payload(c, buf, size, at);
+    }
     ge::hud::net_lost(c.net, c.ch.last_drop);
     ge::hud::net_arrived(c.net, c.latency > 0 ? c.latency * 1e3 : -1, c.delta_misses != misses);
     if (!c.error.empty()) {
