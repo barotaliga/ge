@@ -356,8 +356,13 @@ const MenuTable& GameMenu::set_table(const MenuTable& table, const ge::vfs::Sear
         for (const std::string& w : script_->warnings()) con_->print(w);
     }
   }
-  main_ = build_menu(*table_);
+  main_ = build_menu(*table_, select_game_);
   return *table_;
+}
+
+void GameMenu::set_select_game(bool on) {
+  select_game_ = on;
+  main_ = build_menu(*table_, select_game_);
 }
 
 void GameMenu::set_art(ClassicArt art) {

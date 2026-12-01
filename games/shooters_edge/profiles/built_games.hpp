@@ -1,0 +1,37 @@
+// THE GAMES THIS BUILD PLAYS: SE_GAMES at configure time ("q1,q2" when it is not set), handed to
+// every target as SE_BUILT_GAMES by shooters_edge_enhance. A build of one game is that game's own
+// client: SELECT GAME is gone from the menu (menu/main_menu.cpp's build_menu) and the window
+// starts it at once, taking in the install of it found where it was started or placed
+// (client/main.cpp, client/install_search.hpp), so it can be dropped into the game's folder.
+//
+// ge:summary The games this build plays (SE_GAMES), and whether it is one game's own client
+// ge:keywords se_games built-games one-game single-game select-game dropped-in game-folder
+// ge:skill shooter
+// ge:test tests/shooters_edge_built_games_test.cpp
+#pragma once
+
+#include <string_view>
+
+#ifndef SE_BUILT_GAMES
+#define SE_BUILT_GAMES "q1,q2"
+#endif
+
+namespace shooters_edge::profiles {
+
+// The ids of the games built, ',' between ("q1,q2").
+inline constexpr std::string_view kBuiltGames = SE_BUILT_GAMES;
+
+// Whether the games `built` (as kBuiltGames) are one game.
+constexpr bool one_game(std::string_view built) {
+  return !built.empty() && built.find(',') == std::string_view::npos;
+}
+// That one game's id, "" when `built` holds more than one.
+constexpr std::string_view only_game(std::string_view built) {
+  return one_game(built) ? built : std::string_view{};
+}
+
+// This build's.
+constexpr bool one_game_build() { return one_game(kBuiltGames); }
+constexpr std::string_view only_built_game() { return only_game(kBuiltGames); }
+
+}  // namespace shooters_edge::profiles

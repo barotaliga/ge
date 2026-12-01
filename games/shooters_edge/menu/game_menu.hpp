@@ -202,6 +202,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // (menu_script.hpp) and what it could not use told in the console. The host's `table` must
   // name the table returned.
   const MenuTable& set_table(const MenuTable& table, const ge::vfs::SearchPath* files = nullptr);
+  // SELECT GAME on the root, or not (one game's own build has none: profiles/built_games.hpp).
+  void set_select_game(bool on);
   // The setup page's live figure (player_view.hpp) and where it was drawn last (screen px).
   PlayerView& figure() { return figure_; }
   const ge::ui::Rect& figure_box() const { return figure_box_; }
@@ -257,6 +259,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   static constexpr double kEscapeHold = 0.5;
 
   const MenuTable* table_ = &classic_menu();  // the pages built (set_table)
+  bool select_game_ = !profiles::one_game_build();  // SELECT GAME on the root
   std::unique_ptr<ScriptMenu> script_;        // the game's menu script read over it
   bool use_script_ = true;                    // menu_script
   std::string waiting_page_;                  // the page of the key row waiting

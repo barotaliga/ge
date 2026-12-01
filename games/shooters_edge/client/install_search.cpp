@@ -163,6 +163,12 @@ std::vector<FoundInstall> installs_near(const std::vector<std::string>& places) 
   return near;
 }
 
+std::string first_install_of(const std::vector<FoundInstall>& installs, std::string_view id) {
+  for (const FoundInstall& f : installs)
+    if (f.content != nullptr && f.content->id == id) return f.basedir;
+  return {};
+}
+
 std::string install_line(const FoundInstall& f, int n) {
   std::string line = std::to_string(n) + "  ";
   line += f.content != nullptr ? std::string(f.content->what) : std::string("a classic game");
