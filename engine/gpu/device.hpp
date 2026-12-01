@@ -75,7 +75,8 @@ struct DeviceOptions {
   std::array<bool, kFeatureCount> force_off{};
   // Ask for WebGPU's default limits instead of the adapter's best (16 sampled textures a
   // stage, 256 array layers, ...): what a browser grants a page, so a native run shows where
-  // the renderer would not fit there. GE_GPU_LIMITS=default sets it too.
+  // the renderer would not fit there. GE_GPU_LIMITS=default sets it too. GE_GPU_STORAGE_MIB=<n>
+  // holds only the largest storage binding to n MiB (a smaller GPU's cap).
   bool default_limits = false;
 };
 

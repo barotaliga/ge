@@ -207,6 +207,24 @@ const READERS = new Set(["cat", "tac", "less", "more", "head", "tail", "sed", "a
   "cp", "rsync", "tar", "zip"]);
 const RECURSIVE = new Set(["rg", "ag", "ack"]);
 const GIT_READS = new Set(["show", "diff", "blame", "grep", "cat-file", "format-patch", "annotate", "archive"]);
+// A search for the licence alone (a header grep: "GPL", "SPDX-License-Identifier", "Copyright")
+// reads what licence a tree is under, not its code, so it is no read of the source.
+const LICENCE_WORD = /^(spdx|gpl|lgpl|agpl|gnu|licen[cs]e|copyright|version|or.later|any.later|mozilla|mpl|mit|bsd|apache)/i;
+export function licenceOnly(pattern) {
+  if (typeof pattern !== "string" || !pattern.trim()) return false;
+  return pattern.split(/\\?\|/).every((alt) => {
+    const w = alt.replace(/\\[bBsw<>]|[\^$()[\]?*+.{}]/g, " ").trim();
+    return w !== "" && LICENCE_WORD.test(w);
+  });
+}
+const GREPS = new Set(["grep", "egrep", "fgrep", "rg", "ag", "ack"]);
+function grepPattern(plain, all) {
+  const e = all.findIndex((a) => a === "-e" || a === "--regexp");
+  if (e >= 0) return all[e + 1];
+  const eq = all.find((a) => a.startsWith("--regexp="));
+  if (eq) return eq.slice(9);
+  return plain.find((a) => !a.startsWith("-"));
+}
 function words(cmd) {
   let i = 0;
   while (i < cmd.length && (/^\w+=/.test(cmd[i]) || ["sudo", "env", "time", "nice", "command", "exec", "xargs"].includes(cmd[i]))) i++;
@@ -217,7 +235,7 @@ export function accesses(tool, input, cwd) {
   const reads = [], writes = [];
   const at = (p, base) => resolve(base, p.replace(/^~(?=\/|$)/, homedir()));
   if (tool === "Read" || tool === "NotebookRead") input?.file_path && reads.push({ path: at(input.file_path, cwd), recursive: false });
-  else if (tool === "Grep") reads.push({ path: at(input?.path || ".", cwd), recursive: true });
+  else if (tool === "Grep") { if (!licenceOnly(input?.pattern) || input?.["-A"] || input?.["-B"] || input?.["-C"] || input?.context) reads.push({ path: at(input?.path || ".", cwd), recursive: true }); }
   else if (["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(tool)) {
     const p = input?.file_path ?? input?.notebook_path;
     if (p) writes.push(at(p, cwd));
@@ -262,6 +280,8 @@ export function accesses(tool, input, cwd) {
         const files = plain.filter((a) => !a.startsWith("-")).slice(plain.some((a) => /^(-e|--expression|-f)/.test(a)) ? 0 : 1);
         for (const f of files) writes.push(at(f, dir));
       }
+      // (with no lines of context round the match, which would show the code beside it)
+      if (GREPS.has(verb) && licenceOnly(grepPattern(plain, args)) && !args.some((a) => /^(-\w*[ABC]\d*|--(after|before)?-?context)/.test(a))) continue;
       if (READERS.has(verb) ) {
         const recursive = RECURSIVE.has(verb) || plain.some((a) => /^-\w*[rR]/.test(a) || a === "--recursive");
         for (const a of plain) {
@@ -441,6 +461,10 @@ export function selftestCases() {
     C("ignored", "Read MIT-licensed code", "Read", { file_path: join(mit, "lib.c") }, [], "allow"),
     C("ignored", "Read MPL-2.0 code (its licence names the GPL as a secondary licence)", "Read", { file_path: join(mpl, "lib.c") }, [], "allow"),
     C("ignored", "Read another worktree of this repository", "Bash", { command: `cat ${join(wt, "tools/lint.sh")}` }, [], "allow"),
+    C("ignored", "Grep a GPL-3 tree for its licence header only", "Grep", { pattern: "GNU General Public License|SPDX-License-Identifier", path: gpl3 }, [], "allow"),
+    C("ignored", "grep -rl a GPL-2 tree for Copyright lines", "Bash", { command: `grep -rl "Copyright" ${gpl2}` }, [], "allow"),
+    C("read", "grep a licence word with lines of context round it", "Bash", { command: `grep -rn -A20 GPL ${gpl2}` }, [], "record GPL-2.0-or-later"),
+    C("read", "grep a code word beside a licence word", "Grep", { pattern: "GPL|physics", path: gpl2 }, [], "record GPL-2.0-or-later"),
     C("ignored", "Read a GPL directory of another worktree of this repository", "Read", { file_path: join(wt, "games/shooter/rules.cpp") }, [], "allow"),
     C("ignored", "Read our own GPL plugin's code", "Read", { file_path: join(ROOT, "plugins/shooter/aim_help.cpp") }, [], "allow"),
     C("ignored", "Read engine code", "Read", { file_path: join(ROOT, "tools/lift.mjs") }, [], "allow"),
