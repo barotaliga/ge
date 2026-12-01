@@ -14,7 +14,7 @@
 // ge:summary Lab: synthetic classic sounds before and after the enhancer, metered, with WAVs
 // ge:keywords lab enhance sound wav denoise bandwidth-extension upsample spectral-distance hiss
 // ge:skill classicenhance labs
-// ge:test tests/classicenhance_sound_test.cpp
+// ge:test tests/shooters_edge_classicenhance_sound_test.cpp
 #include <algorithm>
 #include <cmath>
 #include <complex>

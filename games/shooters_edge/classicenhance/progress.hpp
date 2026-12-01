@@ -23,7 +23,7 @@
 // ge:keywords classicenhance progress pipeline board stage running done skipped failed thumbnail
 // ge:keywords eta time-left cancel job thread menu snapshot
 // ge:skill classicenhance
-// ge:test tests/classicenhance_progress_test.cpp
+// ge:test tests/shooters_edge_classicenhance_progress_test.cpp
 #pragma once
 
 #include <atomic>

@@ -3,7 +3,7 @@
 // ge:summary The classic levels' air: the table of climates and hours, and its lookups
 // ge:keywords climate level table lookup lava warmth
 // ge:skill classicenhance water
-// ge:test tests/classicenhance_climate_test.cpp
+// ge:test tests/shooters_edge_classicenhance_climate_test.cpp
 #include "shooters_edge/classicenhance/climate.hpp"
 
 #include <algorithm>

@@ -3,7 +3,7 @@
 // ge:summary Matches a pack's files against the known sets: every file by path, size and digest
 // ge:keywords known-set match_sets sha128 manifest verify missing changed nearest
 // ge:skill classicenhance
-// ge:test tests/classicenhance_source_test.cpp
+// ge:test tests/shooters_edge_classicenhance_source_test.cpp
 #include "shooters_edge/classicenhance/known_sets.hpp"
 
 #include <map>

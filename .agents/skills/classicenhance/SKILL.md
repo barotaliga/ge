@@ -145,7 +145,7 @@ scratchpad in this container. The release zip's URL is kept in the working area
    harmonics in the rebuilt band; the look-ahead limiter does not.
    Upscaler work: check a change against the original network on a real texture, numbers not
    looks (the CPU path agrees within 1.2e-6; a layer wrong by a transpose or a missed fold is off
-   by tenths), then the GPU against the CPU (`gpu-upscaler` lab, `classicenhance_upscaler_gpu_test`).
+   by tenths), then the GPU against the CPU (`gpu-upscaler` lab, `shooters_edge_classicenhance_upscaler_gpu_test`).
    A buffer too small for what a kernel writes shows as a wrong picture, not an error: the GPU
    clamps the access. Size every map for the widest thing written into it.
 3. Tests: `tests/classicenhance_*_test.cpp` on fixtures made in the test (the installer's LHA archive from

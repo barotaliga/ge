@@ -6,7 +6,7 @@
 // ge:summary Opens and verifies the classic pack from a zip, a pack file or a folder
 // ge:keywords source open verify zip lha folder search pak0 sha256 refuse
 // ge:skill classicenhance
-// ge:test tests/classicenhance_source_test.cpp
+// ge:test tests/shooters_edge_classicenhance_source_test.cpp
 #include "shooters_edge/classicenhance/source.hpp"
 
 #include <algorithm>

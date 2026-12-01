@@ -1,7 +1,7 @@
 // ge:summary Classic enhance's settings bound over the classic look's Picture
 // ge:keywords classicenhance cvars settings switches r_enhance quality levels
 // ge:skill classicenhance console
-// ge:test tests/classicenhance_look_cvars_test.cpp
+// ge:test tests/shooters_edge_classicenhance_look_cvars_test.cpp
 #include "shooters_edge/classicenhance/app/look_cvars.hpp"
 
 #include <string>

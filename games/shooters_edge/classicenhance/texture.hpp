@@ -28,7 +28,7 @@
 // ge:keywords texture upscale super-resolution kernel-regression anisotropic structure-tensor
 // ge:keywords albedo normal-map height-map roughness emissive fullbright palette tileable wrap
 // ge:skill classicenhance
-// ge:test tests/classicenhance_texture_test.cpp
+// ge:test tests/shooters_edge_classicenhance_texture_test.cpp
 #pragma once
 
 #include <array>

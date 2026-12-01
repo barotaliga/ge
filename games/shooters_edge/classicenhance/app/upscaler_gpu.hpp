@@ -13,7 +13,7 @@
 // ge:summary The texture upscaler on the GPU: its weights uploaded once, a picture's dispatches
 // ge:keywords upscaler gpu compute dawn wgsl dispatch storage-buffer weights upload readback
 // ge:skill classicenhance gpu
-// ge:test tests/classicenhance_upscaler_gpu_test.cpp
+// ge:test tests/shooters_edge_classicenhance_upscaler_gpu_test.cpp
 #pragma once
 
 #include <memory>

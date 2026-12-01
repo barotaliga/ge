@@ -35,7 +35,7 @@
 // ge:keywords spatial-attention channel-attention position-bias shifted-window gated feed-forward
 // ge:keywords pixel-shuffle weights load inference pbr texture
 // ge:skill classicenhance
-// ge:test tests/classicenhance_upscaler_test.cpp
+// ge:test tests/shooters_edge_classicenhance_upscaler_test.cpp
 #pragma once
 
 #include <array>

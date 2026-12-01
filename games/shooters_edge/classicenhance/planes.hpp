@@ -5,7 +5,7 @@
 // ge:summary Wrapping float planes, their blur and their 8-bit encodings, for texture work
 // ge:keywords plane float channel wrap tile blur box gaussian linear srgb encode
 // ge:skill classicenhance
-// ge:test tests/classicenhance_texture_test.cpp
+// ge:test tests/shooters_edge_classicenhance_texture_test.cpp
 #pragma once
 
 #include <cstdint>

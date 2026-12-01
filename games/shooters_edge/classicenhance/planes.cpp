@@ -4,7 +4,7 @@
 // ge:summary The planes' blur, percentile and sRGB tables
 // ge:keywords plane blur box running-sum percentile srgb table
 // ge:skill classicenhance
-// ge:test tests/classicenhance_texture_test.cpp
+// ge:test tests/shooters_edge_classicenhance_texture_test.cpp
 #include "shooters_edge/classicenhance/planes.hpp"
 
 #include <algorithm>

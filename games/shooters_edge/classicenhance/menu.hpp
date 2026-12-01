@@ -20,7 +20,7 @@
 // ge:keywords classicenhance menu ui page enhance progress panel stage bar thumbnail switches
 // ge:keywords toggle cvar cancel play pack source draw_progress
 // ge:skill classicenhance ui
-// ge:test tests/classicenhance_menu_test.cpp
+// ge:test tests/shooters_edge_classicenhance_menu_test.cpp
 #pragma once
 
 #include <cstdint>

@@ -13,7 +13,7 @@
 // ge:summary Lab: the texture upscaler on the GPU beside the CPU: the speed-up and the difference
 // ge:keywords lab gpu upscaler network speed-up timing cpu gpu difference texture compute
 // ge:skill classicenhance labs gpu
-// ge:test tests/classicenhance_upscaler_gpu_test.cpp
+// ge:test tests/shooters_edge_classicenhance_upscaler_gpu_test.cpp
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>

@@ -6,7 +6,7 @@
 // ge:summary The sound enhancer's WAV codec, Wiener noise reduction and band copy-up
 // ge:keywords wav riff cue wiener decision-directed noise-floor band-replication soft-knee
 // ge:skill classicenhance
-// ge:test tests/classicenhance_sound_test.cpp
+// ge:test tests/shooters_edge_classicenhance_sound_test.cpp
 #include "shooters_edge/classicenhance/sound.hpp"
 
 #include <algorithm>

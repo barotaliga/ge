@@ -8,7 +8,7 @@
 // ge:summary Lab: the classic levels' air at their hours: temperature, fall, steam, breath, frost
 // ge:keywords lab classicenhance climate level temperature steam breath frost snow rain night
 // ge:skill classicenhance water labs
-// ge:test tests/classicenhance_climate_test.cpp
+// ge:test tests/shooters_edge_classicenhance_climate_test.cpp
 #include <algorithm>
 #include <cmath>
 #include <cstdint>

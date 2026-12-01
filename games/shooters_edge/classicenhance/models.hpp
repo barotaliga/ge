@@ -21,7 +21,7 @@
 // ge:summary The models stage: the pack's models as glTF with enhanced skins, sprites as PNGs
 // ge:keywords models stage mdl spr gltf glb skin enhance sprite replaced index morph cache
 // ge:skill classicenhance
-// ge:test tests/classicenhance_pipeline_test.cpp
+// ge:test tests/shooters_edge_classicenhance_pipeline_test.cpp
 #pragma once
 
 #include <cstdint>

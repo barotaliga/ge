@@ -12,7 +12,7 @@
 // ge:keywords upscale kernel-regression structure-tensor coherence grain unsharp height normal
 // ge:keywords roughness emissive material name
 // ge:skill classicenhance
-// ge:test tests/classicenhance_texture_test.cpp
+// ge:test tests/shooters_edge_classicenhance_texture_test.cpp
 #include "shooters_edge/classicenhance/texture.hpp"
 
 #include <algorithm>

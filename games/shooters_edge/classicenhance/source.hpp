@@ -54,7 +54,7 @@
 // ge:keywords pk3 content-zip repack single-pack known-set remaster lay-out setup basedir
 // ge:keywords game-folder download url mission-pack laid-over-base hipnotic rogue xatrix
 // ge:skill classicenhance
-// ge:test tests/classicenhance_source_test.cpp
+// ge:test tests/shooters_edge_classicenhance_source_test.cpp
 #pragma once
 
 #include <cstdint>

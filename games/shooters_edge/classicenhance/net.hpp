@@ -13,7 +13,7 @@
 // ge:keywords neural-network inference layer linear convolution conv3x3 depthwise layer-norm
 // ge:keywords batch-norm fold gelu sigmoid softmax pixel-shuffle feature-map token
 // ge:skill classicenhance
-// ge:test tests/classicenhance_upscaler_test.cpp
+// ge:test tests/shooters_edge_classicenhance_upscaler_test.cpp
 #pragma once
 
 #include <cstddef>

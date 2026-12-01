@@ -14,7 +14,7 @@
 // ge:summary The lightmap stage: each map rebaked (bounce and direction) into the cache
 // ge:keywords lightmap stage rebake light atlas cache map gerb bounce texture-means
 // ge:skill classicenhance
-// ge:test tests/classicenhance_pipeline_test.cpp
+// ge:test tests/shooters_edge_classicenhance_pipeline_test.cpp
 #pragma once
 
 #include <array>

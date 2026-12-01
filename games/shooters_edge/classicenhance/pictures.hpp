@@ -29,7 +29,7 @@
 // ge:keywords classicenhance pictures wad lmp status-bar hud menu conchars palette transparent
 // ge:keywords enhance_picture upscale 2d-art glyph-sheet alpha bleed charset
 // ge:skill classicenhance
-// ge:test tests/classicenhance_pictures_test.cpp
+// ge:test tests/shooters_edge_classicenhance_pictures_test.cpp
 #pragma once
 
 #include <cstdint>

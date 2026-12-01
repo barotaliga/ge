@@ -3,7 +3,7 @@
 // ge:summary Writes the pack's models as glTF with enhanced skins and its sprites as PNGs
 // ge:keywords models stage mdl spr glb skin enhance emissive sprite alpha replaced index glow
 // ge:skill classicenhance
-// ge:test tests/classicenhance_pipeline_test.cpp
+// ge:test tests/shooters_edge_classicenhance_pipeline_test.cpp
 #include "shooters_edge/classicenhance/models.hpp"
 
 #include <algorithm>

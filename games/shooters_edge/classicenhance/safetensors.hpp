@@ -9,7 +9,7 @@
 // ge:summary The safetensors weights file read: the header, the float tensors, the metadata
 // ge:keywords safetensors weights tensors network model file header metadata float32 dtype
 // ge:skill classicenhance
-// ge:test tests/classicenhance_upscaler_test.cpp
+// ge:test tests/shooters_edge_classicenhance_upscaler_test.cpp
 #pragma once
 
 #include <cstdint>

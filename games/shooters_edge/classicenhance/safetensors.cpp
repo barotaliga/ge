@@ -3,7 +3,7 @@
 // ge:summary The safetensors weights file's reader and writer
 // ge:keywords safetensors weights read write header json data-offsets
 // ge:skill classicenhance
-// ge:test tests/classicenhance_upscaler_test.cpp
+// ge:test tests/shooters_edge_classicenhance_upscaler_test.cpp
 #include "shooters_edge/classicenhance/safetensors.hpp"
 
 #include <cstring>

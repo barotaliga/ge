@@ -4,7 +4,7 @@
 // ge:keywords pipeline run stage key skip textures index lightmaps sounds wav pack notice models
 // ge:keywords pictures
 // ge:skill classicenhance
-// ge:test tests/classicenhance_pipeline_test.cpp
+// ge:test tests/shooters_edge_classicenhance_pipeline_test.cpp
 #include "shooters_edge/classicenhance/pipeline.hpp"
 
 #include <algorithm>

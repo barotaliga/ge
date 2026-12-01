@@ -4,7 +4,7 @@
 // ge:keywords classicenhance pictures wad lmp conchars palette transparent rgba enhance_picture
 // ge:keywords bleed pad cell alpha steepen
 // ge:skill classicenhance
-// ge:test tests/classicenhance_pictures_test.cpp
+// ge:test tests/shooters_edge_classicenhance_pictures_test.cpp
 #include "shooters_edge/classicenhance/pictures.hpp"
 
 #include <algorithm>

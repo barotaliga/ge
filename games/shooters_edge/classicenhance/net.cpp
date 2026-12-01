@@ -3,7 +3,7 @@
 // ge:summary The upscaler's CPU layers: blocked linear and convolution kernels, norms, activations
 // ge:keywords neural-network kernel blocked matmul convolution im2col layer-norm gelu erf softmax
 // ge:skill classicenhance
-// ge:test tests/classicenhance_upscaler_test.cpp
+// ge:test tests/shooters_edge_classicenhance_upscaler_test.cpp
 #include "shooters_edge/classicenhance/net.hpp"
 
 #include <algorithm>

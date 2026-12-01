@@ -11,4 +11,4 @@ pack's packs after the base game's in `Source::later`: the key is `set_key` of t
 then the pack's. The game's side is `content_cache` (classic/content/files.hpp): the same packs in
 the same order (`content_packs_with_mission`), falling back to the base game's cache. A change to
 one side of that key without the other makes the window silently draw the base game's textures;
-`tests/classic_content_files_test.cpp` and `tests/classicenhance_source_test.cpp` hold both.
+`tests/classic_content_files_test.cpp` and `tests/shooters_edge_classicenhance_source_test.cpp` hold both.

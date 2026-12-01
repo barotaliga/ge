@@ -33,7 +33,7 @@
 // ge:keywords classicenhance tool executable command verify run status json cache stages
 // ge:keywords manifest known-set rows setup basedir game-folder fetch download release-zip
 // ge:skill classicenhance
-// ge:test tests/classicenhance_pipeline_test.cpp
+// ge:test tests/shooters_edge_classicenhance_pipeline_test.cpp
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>

@@ -4,7 +4,7 @@
 // ge:summary The lightmap stage's texture means, rebake and write; the own light's shelf packer
 // ge:keywords lightmap atlas shelf pack write gerb rebake texture-means
 // ge:skill classicenhance
-// ge:test tests/classicenhance_pipeline_test.cpp
+// ge:test tests/shooters_edge_classicenhance_pipeline_test.cpp
 #include "shooters_edge/classicenhance/lightmaps.hpp"
 
 #include <algorithm>

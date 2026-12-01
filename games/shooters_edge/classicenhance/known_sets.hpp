@@ -27,7 +27,7 @@
 // ge:keywords known-set manifest full-game registered repack single-pack pak0 pk3 remaster
 // ge:keywords remade-sounds verify sha256 file-digest match_set extra-files
 // ge:skill classicenhance
-// ge:test tests/classicenhance_source_test.cpp
+// ge:test tests/shooters_edge_classicenhance_source_test.cpp
 #pragma once
 
 #include <cstdint>

@@ -5,7 +5,7 @@
 // ge:summary The known sets' rows: every file of the full game and the remaster, path and digest
 // ge:keywords known-set manifest rows full-game remaster file-digest
 // ge:skill classicenhance
-// ge:test tests/classicenhance_source_test.cpp
+// ge:test tests/shooters_edge_classicenhance_source_test.cpp
 #include "shooters_edge/classicenhance/known_sets.hpp"
 
 namespace ge::classicenhance {

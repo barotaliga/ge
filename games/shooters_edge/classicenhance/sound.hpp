@@ -27,7 +27,7 @@
 // ge:keywords sound wav denoise noise-reduction wiener bandwidth-extension upsample loop cue
 // ge:keywords hiss quantisation enhance audio
 // ge:skill classicenhance
-// ge:test tests/classicenhance_sound_test.cpp
+// ge:test tests/shooters_edge_classicenhance_sound_test.cpp
 #pragma once
 
 #include <cstdint>

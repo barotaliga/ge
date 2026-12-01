@@ -3,7 +3,7 @@
 // ge:summary The bake switches into the pipeline's options
 // ge:keywords classicenhance switches bake apply_bakes upscaler rounding
 // ge:skill classicenhance
-// ge:test tests/classicenhance_switches_test.cpp
+// ge:test tests/shooters_edge_classicenhance_switches_test.cpp
 #include "shooters_edge/classicenhance/switches.hpp"
 
 #include <string>

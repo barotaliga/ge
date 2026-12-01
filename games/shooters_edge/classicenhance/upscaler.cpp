@@ -3,7 +3,7 @@
 // ge:summary The texture upscaler's load (shapes checked, biases worked out) and its forward run
 // ge:keywords upscaler load forward window-attention channel-attention mask roll pad gate
 // ge:skill classicenhance
-// ge:test tests/classicenhance_upscaler_test.cpp
+// ge:test tests/shooters_edge_classicenhance_upscaler_test.cpp
 #include "shooters_edge/classicenhance/upscaler.hpp"
 
 #include <algorithm>

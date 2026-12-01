@@ -3,7 +3,7 @@
 // ge:summary The GPU upscaler's pipelines, packed weights, recorded dispatches and readback
 // ge:keywords upscaler gpu pipelines bind-group uniform-ring dispatch record readback weights pack
 // ge:skill classicenhance gpu
-// ge:test tests/classicenhance_upscaler_gpu_test.cpp
+// ge:test tests/shooters_edge_classicenhance_upscaler_gpu_test.cpp
 #include "shooters_edge/classicenhance/app/upscaler_gpu.hpp"
 
 #include <algorithm>

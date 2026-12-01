@@ -42,7 +42,7 @@
 // ge:keywords pipeline stage pack textures lightmaps sounds models run skip force cache enhance
 // ge:keywords pictures resume journal partial cut-off remade-sounds remaster left-alone
 // ge:skill classicenhance
-// ge:test tests/classicenhance_pipeline_test.cpp
+// ge:test tests/shooters_edge_classicenhance_pipeline_test.cpp
 #pragma once
 
 #include <atomic>

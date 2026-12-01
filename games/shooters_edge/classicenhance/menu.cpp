@@ -3,7 +3,7 @@
 // ge:summary Builds the classic-enhance menu's pages, applies its events, draws the progress panel
 // ge:keywords classicenhance menu pages toggle cvar progress panel rows bars thumbnails
 // ge:skill classicenhance ui
-// ge:test tests/classicenhance_menu_test.cpp
+// ge:test tests/shooters_edge_classicenhance_menu_test.cpp
 #include "shooters_edge/classicenhance/menu.hpp"
 
 #include <algorithm>

@@ -3,7 +3,7 @@
 // ge:summary The progress board's bookkeeping, the thumbnails, the time left, the job's thread
 // ge:keywords classicenhance progress board thumbnail shrink eta job thread cancel
 // ge:skill classicenhance
-// ge:test tests/classicenhance_progress_test.cpp
+// ge:test tests/shooters_edge_classicenhance_progress_test.cpp
 #include "shooters_edge/classicenhance/progress.hpp"
 
 #include <algorithm>
