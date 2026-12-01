@@ -93,8 +93,8 @@ module (a QuakeWorld server's print filter, a Quake client's demo pause).
   default, the menu row's place. A name in our tree is not proof.
 - The picture's rows always include THE QUALITY SETTING (`docs/porting/picture.md` § The quality
   setting): `r_quality 0` to `10` with quality 0 the original's look, pixel-matched against each
-  renderer the game shipped (`r_software`; Quake II's spelling `vid_ref soft|gl`), `r_look` set by
-  it, classic enhance's one QUALITY row, the left-out build equal to quality 0 by pixels, and the
+  renderer the game shipped (`vid_ref soft|gl`, one setting in every game), `r_look` set by it,
+  classic enhance's QUALITY and RENDERER rows on the VIDEO page, the left-out build equal to quality 0 by pixels, and the
   game's own pixel-match lab against the original (`se-original`, `classic-compare` skill). A
   ledger without these rows is missing them.
 
