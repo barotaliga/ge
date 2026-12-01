@@ -1,6 +1,6 @@
 // THE BASELINE MOD AS THE SERVER SEES IT: the deathmatch's rules written in C++
 // (games/shooters_edge/rules/arena*.cpp: weapons, ammunition, armour, items, deaths, respawn,
-// frags, doors, plats, triggers) laid out as a native program (plugins/progs/native.hpp), so it
+// frags, doors, plats, triggers) laid out as a native program (genres/progs/native.hpp), so it
 // runs on the mod server exactly where a compiled progs would; and the test arena's entity text
 // for it: spawn points, every weapon, ammunition of each kind,
 // the three armours, health of each size, the DOOR in the doorway (brush model "*1") and the PLAT

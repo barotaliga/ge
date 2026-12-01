@@ -1,6 +1,6 @@
 # Chat ignore lists (clean-room note)
 
-WORKING AREA: deleted when porting ends. A reader's answers on the first game's modern client's ignore lists and chat filters. Built from in `engine/console/chat_ignore.hpp` (the lists, our own design: no 4-team defect, the longest name wins), `plugins/shooter/weapon_lines.hpp` and `games/shooters_edge/client/chat_ignore.hpp` (the classic lines). Question 9, Quake II's modern client's `ignoretext` and `ignorenick`, is still open.
+WORKING AREA: deleted when porting ends. A reader's answers on the first game's modern client's ignore lists and chat filters. Built from in `engine/console/chat_ignore.hpp` (the lists, our own design: no 4-team defect, the longest name wins), `genres/shooter/weapon_lines.hpp` and `games/shooters_edge/client/chat_ignore.hpp` (the classic lines). Question 9, Quake II's modern client's `ignoretext` and `ignorenick`, is still open.
 
 
 Read: ezQuake at commit 5eb5920 (QW-Group ezquake-source). Q2PRO at commit 601a8df could NOT be

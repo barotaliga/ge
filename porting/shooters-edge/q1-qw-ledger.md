@@ -48,24 +48,24 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | id | item (the name a player, mapper or mod sees) | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
 | C1 | `cd` (both) | the music: play, loop, stop, pause, resume, eject, info | done | engine/audio/music_console.cpp (the kept soundtrack in place of the CD) |  |
-| C2 | `+moveup` / `-moveup` (both) | swim up while held | done | plugins/shooter/controls.cpp |  |
-| C3 | `+movedown` / `-movedown` (both) | swim down while held | done | plugins/shooter/controls.cpp |  |
-| C4 | `+left` / `-left` (both) | turn left while held, at cl_yawspeed | done | plugins/shooter/controls.cpp |  |
-| C5 | `+right` / `-right` (both) | turn right while held, at cl_yawspeed | done | plugins/shooter/controls.cpp |  |
-| C6 | `+forward` / `-forward` (both) | move forward while held | done | plugins/shooter/controls.cpp |  |
-| C7 | `+back` / `-back` (both) | move back while held | done | plugins/shooter/controls.cpp |  |
-| C8 | `+lookup` / `-lookup` (both) | look up while held, at cl_pitchspeed | done | plugins/shooter/controls.cpp |  |
-| C9 | `+lookdown` / `-lookdown` (both) | look down while held, at cl_pitchspeed | done | plugins/shooter/controls.cpp |  |
-| C10 | `+strafe` / `-strafe` (both) | the mouse and turn keys sidestep while held | done | plugins/shooter/controls.cpp |  |
-| C11 | `+moveleft` / `-moveleft` (both) | step left while held | done | plugins/shooter/controls.cpp |  |
-| C12 | `+moveright` / `-moveright` (both) | step right while held | done | plugins/shooter/controls.cpp |  |
-| C13 | `+speed` / `-speed` (both) | run (or walk, with always run) while held | done | plugins/shooter/controls.cpp (cl_run is our always-run) |  |
-| C14 | `+attack` / `-attack` (both) | fire while held (button 0) | done | plugins/shooter/controls.cpp |  |
-| C15 | `+use` / `-use` (both) | the use button while held (button 2 in the move; read by some mods) | done | plugins/shooter/controls.cpp (+use held but never sent: the classic games send only attack and jump) | 3 |
-| C16 | `+jump` / `-jump` (both) | jump (and swim up) while held | done | plugins/shooter/controls.cpp |  |
+| C2 | `+moveup` / `-moveup` (both) | swim up while held | done | genres/shooter/controls.cpp |  |
+| C3 | `+movedown` / `-movedown` (both) | swim down while held | done | genres/shooter/controls.cpp |  |
+| C4 | `+left` / `-left` (both) | turn left while held, at cl_yawspeed | done | genres/shooter/controls.cpp |  |
+| C5 | `+right` / `-right` (both) | turn right while held, at cl_yawspeed | done | genres/shooter/controls.cpp |  |
+| C6 | `+forward` / `-forward` (both) | move forward while held | done | genres/shooter/controls.cpp |  |
+| C7 | `+back` / `-back` (both) | move back while held | done | genres/shooter/controls.cpp |  |
+| C8 | `+lookup` / `-lookup` (both) | look up while held, at cl_pitchspeed | done | genres/shooter/controls.cpp |  |
+| C9 | `+lookdown` / `-lookdown` (both) | look down while held, at cl_pitchspeed | done | genres/shooter/controls.cpp |  |
+| C10 | `+strafe` / `-strafe` (both) | the mouse and turn keys sidestep while held | done | genres/shooter/controls.cpp |  |
+| C11 | `+moveleft` / `-moveleft` (both) | step left while held | done | genres/shooter/controls.cpp |  |
+| C12 | `+moveright` / `-moveright` (both) | step right while held | done | genres/shooter/controls.cpp |  |
+| C13 | `+speed` / `-speed` (both) | run (or walk, with always run) while held | done | genres/shooter/controls.cpp (cl_run is our always-run) |  |
+| C14 | `+attack` / `-attack` (both) | fire while held (button 0) | done | genres/shooter/controls.cpp |  |
+| C15 | `+use` / `-use` (both) | the use button while held (button 2 in the move; read by some mods) | done | genres/shooter/controls.cpp (+use held but never sent: the classic games send only attack and jump) | 3 |
+| C16 | `+jump` / `-jump` (both) | jump (and swim up) while held | done | genres/shooter/controls.cpp |  |
 | C17 | `impulse` (both) | send an impulse number with the next move (weapons, cheats, mod commands) | done | games/shooters_edge/client/controls.cpp (also takes a list) |  |
-| C18 | `+klook` / `-klook` (both) | the forward and back keys look up and down while held | done | plugins/shooter/controls.cpp |  |
-| C19 | `+mlook` / `-mlook` (both) | the mouse looks up and down while held | done | plugins/shooter/controls.cpp |  |
+| C18 | `+klook` / `-klook` (both) | the forward and back keys look up and down while held | done | genres/shooter/controls.cpp |  |
+| C19 | `+mlook` / `-mlook` (both) | the mouse looks up and down while held | done | genres/shooter/controls.cpp |  |
 | C20 | `entities` (q1) | list the client's entities with model, frame and place | not-taken | a developer or profiling tool: ours are framestats, the labs and ge |  |
 | C21 | `disconnect` (both) | leave the server or stop the demo | done | games/shooters_edge/net/qw_remote.cpp |  |
 | C22 | `record` (both) | record a demo of the game being played (a map may be named to start it) | done | games/shooters_edge/client/listen_record.cpp, net/qw_match_record.hpp |  |
@@ -78,19 +78,19 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C29 | `alias` (both) | make a command from others, or list them | done | engine/console/console_builtins.cpp |  |
 | C30 | `cmd` (both) | send the rest of the line to the server as a command | done | games/shooters_edge/net/game_commands.cpp |  |
 | C31 | `wait` (both) | hold the rest of the command buffer to the next frame | done | engine/console/console_builtins.cpp |  |
-| C32 | `path` (both) | print the search path (folders and packs) | done | games/shooters_edge/client/game_folder.cpp add_path_command over plugins/classic/content/files.cpp search_path_text: the header, the first searched at the top, an archive with its file count | 3 |
+| C32 | `path` (both) | print the search path (folders and packs) | done | games/shooters_edge/client/game_folder.cpp add_path_command over genres/classic/content/files.cpp search_path_text: the header, the first searched at the top, an archive with its file count | 3 |
 | C33 | `toggleconsole` (both) | the console down or up | done | engine/console/view.cpp |  |
 | C34 | `messagemode` (both) | type a chat line to everyone | done | engine/console/talk.cpp |  |
 | C35 | `messagemode2` (both) | type a chat line to the team | done | engine/console/talk.cpp |  |
 | C36 | `clear` (both) | empty the console's scrollback | done | engine/console/view.cpp |  |
-| C37 | `gl_texturemode` (both) | the texture filter by its GL name (nearest, linear and the mip forms) | done | plugins/classic/app/look.cpp (a setting of ours, not a command) |  |
+| C37 | `gl_texturemode` (both) | the texture filter by its GL name (nearest, linear and the mip forms) | done | genres/classic/app/look.cpp (a setting of ours, not a command) |  |
 | C38 | `timerefresh` (both) | spin the view once round and time the frames | not-taken | a developer or profiling tool: ours are framestats, the labs and ge |  |
 | C39 | `envmap` (both) | write six views of the place as an environment map | not-taken | a developer or profiling tool: ours are framestats, the labs and ge |  |
 | C40 | `pointfile` (both) | draw the leak trail of a map that failed to seal | not-taken | a mapper's tool: our map compiler names leaks itself (secli map check, the map-build lab) |  |
 | C41 | `screenshot` (both) | save a picture of the screen | done | engine/capture/screenshot.cpp |  |
 | C42 | `sizeup` (both) | one step larger view (less status bar) | done | games/shooters_edge/hud/layout.cpp: viewsize up 10, held by its range | - |
 | C43 | `sizedown` (both) | one step smaller view (more status bar) | done | games/shooters_edge/hud/layout.cpp: viewsize down 10 | - |
-| C44 | `force_centerview` (both) | level the view at once | done | plugins/shooter/controls.cpp |  |
+| C44 | `force_centerview` (both) | level the view at once | done | genres/shooter/controls.cpp |  |
 | C45 | `vid_nummodes` (both) | count the video modes | not-taken | platform video modes: the window, its size and its display are engine/platform (vid_fullscreen, vid_displays) |  |
 | C46 | `vid_describecurrentmode` (both) | describe the current video mode | not-taken | platform video modes: the window, its size and its display are engine/platform (vid_fullscreen, vid_displays) |  |
 | C47 | `vid_describemode` (both) | describe one video mode | not-taken | platform video modes: the window, its size and its display are engine/platform (vid_fullscreen, vid_displays) |  |
@@ -165,20 +165,20 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C116 | `soundinfo` (both) | the sound device's format | not-taken | a developer or profiling tool: ours are framestats, the labs and ge |  |
 | C117 | `sbinfo` (q1) | the DOS Sound Blaster's settings | not-taken | platform: DOS sound card |  |
 | C118 | `vid_testmode` (both) | try a video mode for a few seconds | not-taken | platform video modes: the window, its size and its display are engine/platform (vid_fullscreen, vid_displays) |  |
-| C119 | `gamma` (both) | the brightness curve (a command on some platforms) | done | plugins/classic/app/look.cpp (a setting) |  |
+| C119 | `gamma` (both) | the brightness curve (a command on some platforms) | done | genres/classic/app/look.cpp (a setting) |  |
 | C120 | `vid_debug` (both) | print the video driver's state | not-taken | platform video modes: the window, its size and its display are engine/platform (vid_fullscreen, vid_displays) |  |
 | C121 | `vid_forcemode` (both) | switch to a video mode at once | not-taken | platform video modes: the window, its size and its display are engine/platform (vid_fullscreen, vid_displays) |  |
 | C122 | `vid_windowed` (both) | go to the windowed mode | not-taken | platform video modes: the window, its size and its display are engine/platform (vid_fullscreen, vid_displays); vid_fullscreen 0 does it |  |
 | C123 | `vid_fullscreen` (both) | go to the full-screen mode | done | engine/platform/window_cvars.cpp (a setting of ours, not a command) |  |
 | C124 | `vid_minimize` (both) | minimize the window | not-taken | platform video modes: the window, its size and its display are engine/platform (vid_fullscreen, vid_displays) |  |
 | C125 | `v_cshift` (both) | a tint of the view by the console (four numbers) | done | client/main.cpp (`v_cshift`), app/effects.cpp (the open-air tint, Screen::air) |  |
-| C126 | `bf` (both) | the bonus flash, as the server stuffs it on a pickup | done | plugins/classic/app/effects.cpp (cl_bonusflash; read from stuffed text, client-gaps.md) |  |
-| C127 | `centerview` (both) | level the view smoothly (v_centerspeed) | done | plugins/shooter/controls.cpp |  |
+| C126 | `bf` (both) | the bonus flash, as the server stuffs it on a pickup | done | genres/classic/app/effects.cpp (cl_bonusflash; read from stuffed text, client-gaps.md) |  |
+| C127 | `centerview` (both) | level the view smoothly (v_centerspeed) | done | genres/shooter/controls.cpp |  |
 | C128 | `flush` (both) | empty the model cache | not-taken | a developer or profiling tool: ours are framestats, the labs and ge |  |
 | C129 | `changing` (qw) | the server's word before a map change: stop drawing, keep the connection | done | games/shooters_edge/net/qw_client.cpp |  |
 | C130 | `rerecord` (qw) | reconnect and record from the start | done | net/qw_match_record.cpp: the recording stopped, the last server joined again and recorded from the start of the join | 3 |
 | C131 | `skins` (qw) | fetch every player's skin again | done | games/shooters_edge/net/qw_client.cpp (as the server stuffs it); typed, the shared `skins` (q2/net/q2_remote.cpp) reads every skin again |  |
-| C132 | `allskins` (qw) | one skin on everyone, or each their own | done | plugins/classic/app/look.cpp |  |
+| C132 | `allskins` (qw) | one skin on everyone, or each their own | done | genres/classic/app/look.cpp |  |
 | C133 | `rcon` (qw) | a command to the server's console by password | done | games/shooters_edge/net/qw_admin.cpp |  |
 | C134 | `packet` (qw) | send a connectionless packet to an address | done | games/shooters_edge/net/qw_client.cpp (as stuffed); not a typed word |  |
 | C135 | `user` (qw) | one player's user info | done | net/qw_remote.cpp (`user <name|id>`, from the user info the server last told; net/qw_client.cpp keeps each slot's user id) | 3 |
@@ -204,25 +204,25 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C150 | `chase_up` (q1, 16) | the chase camera's height | done | `chase_up` a synonym of `cam_up` (client/demo_playback.cpp): the chase camera raised above the eye, short of a ceiling, live and in demos; ours defaults to 0 |  |
 | C151 | `chase_right` (q1, 0) | the chase camera's side offset | done | cam_side with Quake's spelling chase_right (client/demo_playback.cpp, demo_eyes.cpp): units to the player's left | 3 |
 | C152 | `chase_active` (q1, 0) | the view from a chase camera behind yourself | done | cam_thirdperson (client/demo_playback.cpp) in the same meaning |  |
-| C153 | `cl_upspeed` (both, 200) | swim up and down speed asked | done | plugins/shooter/controls.cpp |  |
-| C154 | `cl_forwardspeed` (both, 200) | forward speed asked | done | plugins/shooter/controls.cpp |  |
-| C155 | `cl_backspeed` (both, 200) | back speed asked | done | plugins/shooter/controls.cpp |  |
-| C156 | `cl_sidespeed` (both, 350) | sidestep speed asked | done | plugins/shooter/controls.cpp |  |
-| C157 | `cl_movespeedkey` (both, 2.0) | running multiplies the speeds by this | done | plugins/shooter/controls.cpp |  |
-| C158 | `cl_yawspeed` (both, 140) | turn rate of the turn keys | done | plugins/shooter/controls.cpp |  |
-| C159 | `cl_pitchspeed` (both, 150) | look rate of the look keys | done | plugins/shooter/controls.cpp |  |
-| C160 | `cl_anglespeedkey` (both, 1.5) | running multiplies the key turn rates by this | done | plugins/shooter/controls.cpp |  |
+| C153 | `cl_upspeed` (both, 200) | swim up and down speed asked | done | genres/shooter/controls.cpp |  |
+| C154 | `cl_forwardspeed` (both, 200) | forward speed asked | done | genres/shooter/controls.cpp |  |
+| C155 | `cl_backspeed` (both, 200) | back speed asked | done | genres/shooter/controls.cpp |  |
+| C156 | `cl_sidespeed` (both, 350) | sidestep speed asked | done | genres/shooter/controls.cpp |  |
+| C157 | `cl_movespeedkey` (both, 2.0) | running multiplies the speeds by this | done | genres/shooter/controls.cpp |  |
+| C158 | `cl_yawspeed` (both, 140) | turn rate of the turn keys | done | genres/shooter/controls.cpp |  |
+| C159 | `cl_pitchspeed` (both, 150) | look rate of the look keys | done | genres/shooter/controls.cpp |  |
+| C160 | `cl_anglespeedkey` (both, 1.5) | running multiplies the key turn rates by this | done | genres/shooter/controls.cpp |  |
 | C161 | `_cl_name` (q1, player) | the saved name an old config carries | done | Quake's spelling of name (client/cvar_layers.cpp) | 3 |
 | C162 | `_cl_color` (q1, 0) | the saved colours an old config carries | done | client/cvar_layers.cpp: shirt times 16 plus pants sets topcolor and bottomcolor; shown as one number | 3 |
 | C163 | `cl_shownet` (both, 0) | print each message's size or name as it is read | not-taken | a developer or profiling tool: ours are framestats, the labs and ge (showpackets is ours) |  |
 | C164 | `cl_nolerp` (q1, 0) | draw entities where the packet says, no smoothing | done | games/shooters_edge/net/qw_remote.cpp |  |
-| C165 | `lookspring` (both, 0) | the view recentres when mouse look is released | done | plugins/shooter/controls.cpp |  |
-| C166 | `lookstrafe` (both, 0) | mouse look also sidesteps | done | plugins/shooter/controls.cpp |  |
-| C167 | `sensitivity` (both, 3) | mouse speed | done | plugins/shooter/controls.cpp |  |
-| C168 | `m_pitch` (both, 0.022) | mouse up-down scale (negative inverts) | done | plugins/shooter/controls.cpp |  |
-| C169 | `m_yaw` (both, 0.022) | mouse turn scale | done | plugins/shooter/controls.cpp |  |
-| C170 | `m_forward` (both, 1) | mouse forward-back scale with mouse look off | done | plugins/shooter/controls.cpp |  |
-| C171 | `m_side` (both, 0.8) | mouse sidestep scale with +strafe | done | plugins/shooter/controls.cpp (the mouse's sideways counts times sensitivity times m_side, 0.8) | 3 |
+| C165 | `lookspring` (both, 0) | the view recentres when mouse look is released | done | genres/shooter/controls.cpp |  |
+| C166 | `lookstrafe` (both, 0) | mouse look also sidesteps | done | genres/shooter/controls.cpp |  |
+| C167 | `sensitivity` (both, 3) | mouse speed | done | genres/shooter/controls.cpp |  |
+| C168 | `m_pitch` (both, 0.022) | mouse up-down scale (negative inverts) | done | genres/shooter/controls.cpp |  |
+| C169 | `m_yaw` (both, 0.022) | mouse turn scale | done | genres/shooter/controls.cpp |  |
+| C170 | `m_forward` (both, 1) | mouse forward-back scale with mouse look off | done | genres/shooter/controls.cpp |  |
+| C171 | `m_side` (both, 0.8) | mouse sidestep scale with +strafe | done | genres/shooter/controls.cpp (the mouse's sideways counts times sensitivity times m_side, 0.8) | 3 |
 | C172 | `registered` (both, 0) | whether the full game's pack is loaded (the program reads it) | done | games/shooters_edge/client/installs.cpp, server/qc_server.cpp |  |
 | C173 | `cmdline` (q1, 0) | the command line, readable by the program | not-taken | nothing in play reads it |  |
 | C174 | `con_notifytime` (both, 3) | how long the notify lines stay | done | engine/console/view.cpp |  |
@@ -231,18 +231,18 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C177 | `d_mipscale` (both, 1) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
 | C178 | `gl_nobind` (both, 0) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
 | C179 | `gl_max_size` (both, 1024) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
-| C180 | `gl_picmip` (both, 0) | drop texture detail by mip levels | done | plugins/classic/app/look.cpp |  |
+| C180 | `gl_picmip` (both, 0) | drop texture detail by mip levels | done | genres/classic/app/look.cpp |  |
 | C181 | `gl_subdivide_size` (both, 128) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
 | C182 | `r_norefresh` (both, 0) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
-| C183 | `r_drawentities` (both, 1) | draw the models (0 hides them) | done | plugins/classic/app/look.cpp |  |
+| C183 | `r_drawentities` (both, 1) | draw the models (0 hides them) | done | genres/classic/app/look.cpp |  |
 | C184 | `r_drawviewmodel` (both, 1) | draw the held weapon | done | games/shooters_edge/view/hand.cpp |  |
 | C185 | `r_speeds` (both, 0) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
-| C186 | `r_fullbright` (both, 0) | draw the world with no lightmaps (cheat) | done | plugins/classic/app/look.cpp |  |
-| C187 | `r_lightmap` (both, 0) | draw the lightmaps alone | done | plugins/classic/app/look.cpp |  |
+| C186 | `r_fullbright` (both, 0) | draw the world with no lightmaps (cheat) | done | genres/classic/app/look.cpp |  |
+| C187 | `r_lightmap` (both, 0) | draw the lightmaps alone | done | genres/classic/app/look.cpp |  |
 | C188 | `r_shadows` (both, 0) | blob shadows under models | done | games/shooters_edge/client/cvar_layers.cpp (Quake's own, never saved) over client/model_shadow.hpp's fixed light (`fixed_light`: every shadow slides toward -x by 0.707 a unit of height, half dark, a unit above the floor, on any floor); drawn by world_models.cpp as Quake II's `gl_shadows` is. The held weapon casts none (q1-qw-console-facts.md § 27.4 marks its shadow derived) | 3 |
 | C189 | `r_mirroralpha` (both, 1) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
-| C190 | `r_wateralpha` (both, 1) | see-through water | done | plugins/classic/app/look.cpp |  |
-| C191 | `r_dynamic` (both, 1) | dynamic lights on the world | done | plugins/classic/app/look.cpp |  |
+| C190 | `r_wateralpha` (both, 1) | see-through water | done | genres/classic/app/look.cpp |  |
+| C191 | `r_dynamic` (both, 1) | dynamic lights on the world | done | genres/classic/app/look.cpp |  |
 | C192 | `r_novis` (both, 0) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
 | C193 | `gl_finish` (both, 0) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
 | C194 | `gl_clear` (both, 0) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
@@ -250,8 +250,8 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C196 | `gl_texsort` (both, 1) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
 | C197 | `gl_smoothmodels` (both, 1) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
 | C198 | `gl_affinemodels` (both, 0) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
-| C199 | `gl_polyblend` (both, 1) | the screen tints drawn at all | done | plugins/classic/app/look.cpp |  |
-| C200 | `gl_flashblend` (both, 1) | dynamic lights drawn as glowing spheres instead of lighting | done | plugins/classic/flash_blend.hpp (the disc, QuakeWorld's four colours, the eye inside tinting orange, the player's own lights none), drawn by games/shooters_edge/client/world_models.cpp as added sprites (render/sprite_shapes.hpp's `glow_disc_frame`); the walls, doors and lifts unlit by them (world_draw.cpp). Default 0, where the GL client's was 1: our walls take the moment's light as the software client's did (cvar_layers.cpp) | 3 |
+| C199 | `gl_polyblend` (both, 1) | the screen tints drawn at all | done | genres/classic/app/look.cpp |  |
+| C200 | `gl_flashblend` (both, 1) | dynamic lights drawn as glowing spheres instead of lighting | done | genres/classic/flash_blend.hpp (the disc, QuakeWorld's four colours, the eye inside tinting orange, the player's own lights none), drawn by games/shooters_edge/client/world_models.cpp as added sprites (render/sprite_shapes.hpp's `glow_disc_frame`); the walls, doors and lifts unlit by them (world_draw.cpp). Default 0, where the GL client's was 1: our walls take the moment's light as the software client's did (cvar_layers.cpp) | 3 |
 | C201 | `gl_playermip` (both, 0) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
 | C202 | `gl_nocolors` (both, 0) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
 | C203 | `gl_keeptjunctions` (both, 0/1) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
@@ -260,7 +260,7 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C206 | `viewsize` (both, 100) | the view size and how much status bar shows | done | games/shooters_edge/hud/layout.cpp |  |
 | C207 | `fov` (both, 90) | the field of view | done | synonym of cl_fov (client/cvar_layers.cpp) |  |
 | C208 | `scr_conspeed` (both, 300) | how fast the console slides | done | games/shooters_edge/client/game_start.cpp |  |
-| C209 | `scr_centertime` (both, 2) | how long a centre print stays | done | plugins/classic/app/look.cpp, client/cvar_layers.cpp |  |
+| C209 | `scr_centertime` (both, 2) | how long a centre print stays | done | genres/classic/app/look.cpp, client/cvar_layers.cpp |  |
 | C210 | `showram` (both, 1) | the low-memory icon | not-taken | no fixed memory cache to run out of |  |
 | C211 | `showturtle` (both, 0) | the slow-frame turtle icon | done | client/trouble_icons.cpp: the turtle after three frames of 0.1 s or more, showturtle (client/window_cvars.cpp) | 3 |
 | C212 | `showpause` (both, 1) | the pause picture | done | games/shooters_edge/client/window_cvars.cpp |  |
@@ -269,7 +269,7 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C215 | `vid_mode` (both, 0) | a video mode or window setting | not-taken | platform video modes: the window, its size and its display are engine/platform (vid_fullscreen, vid_displays) |  |
 | C216 | `vid_redrawfull` (both, 0) | a video mode or window setting | not-taken | platform video modes: the window, its size and its display are engine/platform (vid_fullscreen, vid_displays) |  |
 | C217 | `vid_waitforrefresh` (both, 0) | a video mode or window setting | not-taken | platform video modes: the window, its size and its display are engine/platform (vid_fullscreen, vid_displays) |  |
-| C218 | `m_filter` (both, 0) | average the mouse over two frames | done | plugins/shooter/mouse_feel.cpp |  |
+| C218 | `m_filter` (both, 0) | average the mouse over two frames | done | genres/shooter/mouse_feel.cpp |  |
 | C219 | `gl_ztrick` (both, 1) | a depth buffer speed trick | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
 | C220 | `in_mouse` (q1, 1) | use the mouse at all (Linux) | not-taken | platform: SDL takes the mouse (in_raw is ours) |  |
 | C221 | `in_dgamouse` (q1, 1) | the X server's direct mouse (Linux) | not-taken | platform |  |
@@ -333,10 +333,10 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C279 | `r_timegraph` (both, 0) | each frame's time as columns along the bottom | done | a synonym of every game's `timegraph` (`games/shooters_edge/client/screen_2d.cpp`), a unit of the screen a millisecond |  |
 | C280 | `r_graphheight` (both, 10/15) | the time graph's height in 10 ms steps of two rows | not-taken | every game's `graphheight` holds the graph in units of the screen (`client/screen_2d.hpp`); a spelling in 10 ms steps would mean another thing by one name |  |
 | C281 | `r_clearcolor` (both, 2) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
-| C282 | `r_waterwarp` (both, 1) | the view sways under water | done | plugins/classic/app/look.cpp |  |
+| C282 | `r_waterwarp` (both, 1) | the view sways under water | done | genres/classic/app/look.cpp |  |
 | C283 | `r_polymodelstats` (both, 0) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
 | C284 | `r_dspeeds` (both, 0) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
-| C285 | `r_drawflat` (both, 0) | surfaces drawn in flat colours | done | plugins/classic/app/look.cpp |  |
+| C285 | `r_drawflat` (both, 0) | surfaces drawn in flat colours | done | genres/classic/app/look.cpp |  |
 | C286 | `r_ambient` (both, 0) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
 | C287 | `r_reportsurfout` (both, 0) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
 | C288 | `r_maxsurfs` (both, 0) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
@@ -387,10 +387,10 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C333 | `crosshair` (both, 0) | draw the crosshair | done | engine/hud/crosshair.cpp |  |
 | C334 | `cl_crossx` (both, 0) | crosshair offset across | done | engine/hud/crosshair.cpp |  |
 | C335 | `cl_crossy` (both, 0) | crosshair offset down | done | engine/hud/crosshair.cpp |  |
-| C336 | `gl_cshiftpercent` (both, 100) | how strong every tint is | done | plugins/classic/app/look.cpp |  |
-| C337 | `v_centermove` (both, 0.15) | how far you walk before the view recentres (lookspring) | done | plugins/shooter/controls.cpp |  |
-| C338 | `v_centerspeed` (both, 500) | how fast the view recentres | done | plugins/shooter/controls.cpp |  |
-| C339 | `gamma` (both, 1) | brightness | done | plugins/classic/app/look.cpp |  |
+| C336 | `gl_cshiftpercent` (both, 100) | how strong every tint is | done | genres/classic/app/look.cpp |  |
+| C337 | `v_centermove` (both, 0.15) | how far you walk before the view recentres (lookspring) | done | genres/shooter/controls.cpp |  |
+| C338 | `v_centerspeed` (both, 500) | how fast the view recentres | done | genres/shooter/controls.cpp |  |
+| C339 | `gamma` (both, 1) | brightness | done | genres/classic/app/look.cpp |  |
 | C340 | `cl_hightrack` (qw, 0) | a spectator tracks the top fragger | done | games/shooters_edge/client/demo_playback.cpp |  |
 | C341 | `cl_chasecam` (qw, 0) | a spectator tracking a player sees through his eyes | not-taken | always on: a tracked player is seen through his eyes (client/demo_eyes.cpp) or from behind by `cam_thirdperson`; there is no off state to map, so the word is not registered |  |
 | C342 | `cl_camera_maxpitch` (qw, 10) | the old tracking camera's pitch limit | not-taken | that camera is replaced by cam_thirdperson and the eyes |  |
@@ -427,10 +427,10 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C373 | `showdrop` (qw, 0) | print each dropped packet | done | games/shooters_edge/net/qw_remote.cpp |  |
 | C374 | `qport` (qw, 0) | the port number that survives a NAT rebinding | done | chosen from the name at connect (net/qw_remote.cpp), not a setting |  |
 | C375 | `r_zgraph` (qw, 0) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
-| C376 | `baseskin` (qw, base) | the skin used when a player's is missing | done | plugins/classic/app/look.cpp |  |
-| C377 | `noskins` (qw, 0) | do not fetch or draw skins | done | plugins/classic/app/look.cpp |  |
+| C376 | `baseskin` (qw, base) | the skin used when a player's is missing | done | genres/classic/app/look.cpp |  |
+| C377 | `noskins` (qw, 0) | do not fetch or draw skins | done | genres/classic/app/look.cpp |  |
 | C378 | `crosshaircolor` (qw, 79) | the crosshair's colour | done | engine/hud/crosshair.cpp |  |
-| C379 | `v_contentblend` (qw, 1) | strength of the water, slime and lava tint | done | plugins/classic/app/look.cpp |  |
+| C379 | `v_contentblend` (qw, 1) | strength of the water, slime and lava tint | done | genres/classic/app/look.cpp |  |
 
 ### 3. Menu pages and their rows
 
@@ -555,7 +555,7 @@ and the campaign on our own host hands the client the same events without the wi
 | C474 | Intermission screen (both) | COMPLETED, time, secrets and kills pictures; the scoreboard in deathmatch | done | menu/level_screens.cpp (B7 landed) |  |
 | C475 | Intermission camera (both) | the view at the level's camera with the idle sway, no weapon | done | client/listen.cpp (B9 landed) |  |
 | C476 | Finale screen (both) | the episode's text typed out over the view, the finale title | done | menu/level_screens.cpp (B8 landed) |  |
-| C477 | Centre print (both) | centred lines, a third of the way down, held scr_centertime | done | plugins/classic/app/look.cpp (B11 landed) |  |
+| C477 | Centre print (both) | centred lines, a third of the way down, held scr_centertime | done | genres/classic/app/look.cpp (B11 landed) |  |
 | C478 | Notify lines (both) | the newest console lines at the top for con_notifytime | done | engine/console/view.cpp |  |
 | C479 | Chat input line (both) | say: or say_team: typed at the top | done | engine/console/talk.cpp |  |
 | C480 | Console (both) | slides down, scrollback with Page Up and Down, history, Tab completion, the pack's console background and version | done | engine/console/view.cpp, menu/classic_console.cpp |  |
@@ -567,27 +567,27 @@ and the campaign on our own host hands the client the same events without the wi
 | C486 | Frame rate (qw) | show_fps in the corner | done | scr_showfps |  |
 | C487 | Net graph (qw) | per-packet bars of lag and loss | done | engine/hud/net_graph.hpp |  |
 | C488 | Download progress (qw) | the file name and a bar while downloading | done | net/qw_remote.cpp remote_foot: the file's name, its share and size and a bar at the console's foot while it downloads | 3 |
-| C489 | Damage tint (both) | a red to amber flash by how much armour took | done | plugins/classic/app/effects.cpp (B5 landed) |  |
-| C490 | Bonus flash (both) | a gold flash on a pickup | done | plugins/classic/app/effects.cpp (B3 landed) |  |
-| C491 | Contents tints (both) | water, slime and lava colour the view | done | plugins/classic/app/effects.cpp (B6 landed) |  |
-| C492 | Powerup tints (both) | quad blue, pentagram red, ring grey, suit green | done | plugins/classic/app/effects.cpp (B2 landed) |  |
+| C489 | Damage tint (both) | a red to amber flash by how much armour took | done | genres/classic/app/effects.cpp (B5 landed) |  |
+| C490 | Bonus flash (both) | a gold flash on a pickup | done | genres/classic/app/effects.cpp (B3 landed) |  |
+| C491 | Contents tints (both) | water, slime and lava colour the view | done | genres/classic/app/effects.cpp (B6 landed) |  |
+| C492 | Powerup tints (both) | quad blue, pentagram red, ring grey, suit green | done | genres/classic/app/effects.cpp (B2 landed) |  |
 | C493 | View bob, roll, kick (both) | the stride's bob, the side roll, the hit kick | done | engine/camera/cvars.cpp |  |
 | C494 | Idle sway (both) | the view drifts in three axes by v_idlescale (the intermission's too) | done | engine/camera/cvars.cpp (the shape fixed, see the v_i rows) |  |
 | C495 | Weapon bob and drift (both) | the held weapon bobs and lags the turn | done | engine/viewmodel, client/present.cpp |  |
 | C496 | Step smoothing (both) | the eye eases up a stair instead of jumping | done | engine/camera (first-person rig) |  |
-| C497 | Pitch drift (q1) | walking with keys levels the view toward the slope | done | plugins/shooter/controls.cpp (B20 landed) |  |
+| C497 | Pitch drift (q1) | walking with keys levels the view toward the slope | done | genres/shooter/controls.cpp (B20 landed) |  |
 | C498 | Death view (both) | the view rolls 80 and drops, the weapon gone | done | client/present.cpp (B10 landed) |  |
 | C499 | Chase camera (q1) | chase_active behind yourself | done | cam_thirdperson |  |
 | C500 | Spectator tracking (qw) | a spectator rides a player (jump cycles), tracks the top fragger | done | client/demo_eyes.cpp, demo_autotrack.hpp; joined to a server, attack and jump pick by hand: net/qw_follow.cpp `follow_by_hand` (M64 B95) |  |
-| C501 | Dynamic lights and trails (both) | rocket, grenade and blood trails; muzzle, quad and pentagram glows; flag glows (qw) | done | client/world_draw.cpp, plugins/classic/app/effects.cpp |  |
-| C502 | Skins (qw) | player skins downloaded, colour-translated by top and bottom colour | done | plugins/classic/app/look.cpp, net/qw_client.cpp |  |
+| C501 | Dynamic lights and trails (both) | rocket, grenade and blood trails; muzzle, quad and pentagram glows; flag glows (qw) | done | client/world_draw.cpp, genres/classic/app/effects.cpp |  |
+| C502 | Skins (qw) | player skins downloaded, colour-translated by top and bottom colour | done | genres/classic/app/look.cpp, net/qw_client.cpp |  |
 | C503 | Prediction (qw) | your own move predicted, the others' run ahead | done | net/qw_remote.cpp |  |
 | C504 | Ambient sound (both) | water and sky loops by the leaf you stand in | done | games/shooters_edge/sound/ambience.cpp |  |
 | C505 | Demo loop at start (q1) | demo1 to demo3 played full screen until a key brings the menu | done | client/main.cpp (B15 landed) |  |
 | C506 | Demos: .dem recorded and played (q1) | a single-player recording with its signon | done | client/demo_convert_single.cpp, demo_convert_single_out.cpp |  |
 | C507 | Demos: .qwd recorded and played (qw) | a client recording of a QuakeWorld game | done | net/qw_match_record.hpp, client/demo_playback.cpp |  |
 | C508 | Screenshot files (both) | quakeNN.pcx (GL: .tga) in the game folder | done | engine/capture/screenshot.cpp (our own format and folder) |  |
-| C509 | Static loops of one file merged (both) | every torch or hum of one sound heard as one voice, its ears summed and each held to full | done | client/demo_sound.cpp, plugins/classic/q2_loop_merge.hpp (classic_static_merge) |  |
+| C509 | Static loops of one file merged (both) | every torch or hum of one sound heard as one voice, its ears summed and each held to full | done | client/demo_sound.cpp, genres/classic/q2_loop_merge.hpp (classic_static_merge) |  |
 | C510 | Stuffed lines run in the console (qw) | what a server stuffs that the client does not answer itself (an alias, `echo`, a setting) runs in the console as the server's: only the commands a game lets a server run and the server's own settings; found while C414 read done with the lines dropped | done | net/qw_client.cpp (`to_run`), net/qw_remote.cpp (`remote_run_stuffed`) |  |
 
 Count: 510 rows, 349 done, 0 missing, 161 not-taken.
@@ -622,7 +622,7 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | S5 | `kick <userid>` (both) | drops the player; everyone reads "<name> was kicked", he reads "You were kicked from the game". q1: `kick <name>` or `kick # <n>` with an optional reason, the player reads "Kicked by <who>: <reason>" | done | `engine/server/admin.cpp` and `net/qw_admin.cpp` (`kick <id or name>`) | |
 | S6 | `status` (both) | the operator's table: the server's address, CPU use, mean response time, packets a frame, then each client's frags, user id, address, name, rate, ping, loss and qport (a narrower layout over rcon, "(s)" for a spectator, CONNECTING or ZOMBIE). q1: the host name, version, map, players and each one's frags, time and address | done | `engine/server/admin.cpp`, `net/qw_admin.cpp` (our own columns) | |
 | S7 | `map <name>` (both) | refuses a map whose file is missing ("Can't find maps/<name>.bsp"), else tells clients `changing`, loads it and tells them `reconnect`. q1: also ends a running game and resets the spawn parms | done | `server/commands.cpp` (the rules' console), reached from the operator console by `net/qw_game.cpp` | |
-| S8 | `setmaster <address...>` or `none` (qw) | sets up to the master list (port 27000 when none given), pings each ("Master server at ...", "Sending a ping.") and sends a heartbeat at once; `none` turns it off | done | plugins/classic/protocol/masters.cpp, games/shooters_edge/net/qw_game.cpp (`setmaster`, `heartbeat`) |  |
+| S8 | `setmaster <address...>` or `none` (qw) | sets up to the master list (port 27000 when none given), pings each ("Master server at ...", "Sending a ping.") and sends a heartbeat at once; `none` turns it off | done | genres/classic/protocol/masters.cpp, games/shooters_edge/net/qw_game.cpp (`setmaster`, `heartbeat`) |  |
 | S9 | `say <text>` (operator, both) | a chat line from the console, "console: <text>" to every player | done | `server/commands.cpp` (run_console_line: "console: " in a multiplayer game, "<hostname> " in a single-player one) | 3 |
 | S10 | `heartbeat` (qw) | sends the heartbeat to the masters now | done | net/qw_game.cpp (masters_line: `heartbeat` forces the next one) | 3 |
 | S11 | `quit` (both) | tells every client "server shutdown" and exits; a master is told the server is going | done | `engine/server/main.cpp` (`quit`), `net/qw_game.cpp` (destroy: qw_shutdown, then the masters) | 3 |
@@ -640,10 +640,10 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | S23 | `removeip <ip>` (qw) | removes a filter written the same way ("Removed.", "Didn't find ...") | done | `engine/server/bans.cpp` | |
 | S24 | `listip` (qw) | prints the filters | done | `engine/server/bans.cpp` | |
 | S25 | `writeip` (qw) | writes `addip` lines to `listip.cfg` in the game folder | done | `engine/server/bans.cpp` (`sv_banfile`) | |
-| S26 | `edict <n>` (both) | prints one entity's fields | not-taken | developer tool: the VM's own tracing (`plugins/progs/tool.cpp`) | |
+| S26 | `edict <n>` (both) | prints one entity's fields | not-taken | developer tool: the VM's own tracing (`genres/progs/tool.cpp`) | |
 | S27 | `edicts` (both) | prints every entity | not-taken | developer tool | |
 | S28 | `edictcount` (both) | counts entities by kind | not-taken | developer tool | |
-| S29 | `profile` (both) | the program's busiest functions | not-taken | covered by `ge qc profile` (`plugins/progs/tool.cpp`) | |
+| S29 | `profile` (both) | the program's busiest functions | not-taken | covered by `ge qc profile` (`genres/progs/tool.cpp`) | |
 | S30 | `stuffcmds` (both) | runs the `+` commands of the command line | done | `+set` and the command line's settings (`engine/server/main.cpp`, `config.cpp`) | |
 | S31 | `exec <file>` (both) | runs a config file; `server.cfg` runs at start | done | `engine/console/console_builtins.cpp`, `engine/server/config.cpp` | |
 | S32 | `echo` (both) | prints its arguments | done | `engine/console/console_builtins.cpp` | |
@@ -690,8 +690,8 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | id | item | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
 | S65 | `sv_aim` (both; q1 0.93, qw 2) | the autoaim cone's cosine; 2 in qw means no autoaim | done | `server/bi_world.cpp`: the single-player form aims by it, the multiplayer form returns the view straight (as qw's 2 does) | |
-| S66 | `sv_mintic` (qw, 0.03) | the shortest physics frame | done | `plugins/shooter/settings.cpp` | |
-| S67 | `sv_maxtic` (qw, 0.1) | the longest physics frame | done | `plugins/shooter/settings.cpp` | |
+| S66 | `sv_mintic` (qw, 0.03) | the shortest physics frame | done | `genres/shooter/settings.cpp` | |
+| S67 | `sv_maxtic` (qw, 0.1) | the longest physics frame | done | `genres/shooter/settings.cpp` | |
 | S68 | `developer` (both, 0) | extra console messages; q1's `dprint` only shows with it | done | server/qc_server.cpp developer: a Quake single-player program's dprint only with it on; a multiplayer program's always | 3 |
 | S69 | `timeout` (qw, 65) | seconds without a packet before a client is dropped, everyone told "<name> timed out" | done | `sv_timeout` (synonym), `net/qw_server.cpp` | |
 | S70 | `zombietime` (qw, 2) | seconds a dropped slot stays taken so the last reliable message is resent | done | a dropped slot is freed at once, as ours always was, but its address keeps a goodbye list for `zombietime` seconds (default 2; 0 none): packets from it are answered with the disconnect over its own channel, and `status` lists it as ZOMBIE; a timed-out drop keeps none (`net/qw_server.cpp`, `net/qw_admin.cpp`; tests/shooters_edge_qw_admin_test.cpp) | 3 |
@@ -717,17 +717,17 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | S90 | `watervis` (qw, server info) | tells clients they may see through water | done | `sv_watervis` (synonym), `net/qw_game.cpp` | |
 | S91 | `hostname` (both) | the server's name | done | `sv_hostname` (synonym) | |
 | S92 | `filterban` (qw, 1) | 1: the filters ban; 0: only filtered addresses may enter | done | `sv_banmode` (synonym), `engine/server/admin.cpp` | |
-| S93 | `sv_maxvelocity` (both, 2000) | the speed cap per axis | done | `plugins/shooter/settings.cpp` | |
-| S94 | `sv_gravity` (both, 800) | gravity | done | `plugins/shooter/settings.cpp` | |
-| S95 | `sv_stopspeed` (both, 100) | the friction's floor speed | done | `plugins/shooter/settings.cpp`; set on a QuakeWorld server and read by a joined client: tests/shooters_edge_qw_game_test.cpp (classic_game_the_moves_settings_reach_the_joined_client) | |
-| S96 | `sv_maxspeed` (both, 320) | the run speed | done | `plugins/shooter/settings.cpp`; set on a QuakeWorld server and read by a joined client: tests/shooters_edge_qw_game_test.cpp (classic_game_the_moves_settings_reach_the_joined_client) | |
-| S97 | `sv_spectatormaxspeed` (qw, 500) | a spectator's speed | done | `plugins/shooter/settings.cpp`; set on a QuakeWorld server and read by a joined client: tests/shooters_edge_qw_game_test.cpp (classic_game_the_moves_settings_reach_the_joined_client) | |
-| S98 | `sv_accelerate` (both, 10) | ground acceleration | done | `plugins/shooter/settings.cpp`; set on a QuakeWorld server and read by a joined client: tests/shooters_edge_qw_game_test.cpp (classic_game_the_moves_settings_reach_the_joined_client) | |
-| S99 | `sv_airaccelerate` (qw, 0.7) | air acceleration | done | `plugins/shooter/settings.cpp` | |
-| S100 | `sv_wateraccelerate` (qw, 10) | water acceleration | done | `plugins/shooter/settings.cpp`; set on a QuakeWorld server and read by a joined client: tests/shooters_edge_qw_game_test.cpp (classic_game_the_moves_settings_reach_the_joined_client) | |
-| S101 | `sv_friction` (both, 4) | ground friction | done | `plugins/shooter/settings.cpp`; set on a QuakeWorld server and read by a joined client: tests/shooters_edge_qw_game_test.cpp (classic_game_the_moves_settings_reach_the_joined_client) | |
-| S102 | `sv_waterfriction` (qw, 4) | water friction | done | `plugins/shooter/settings.cpp`; set on a QuakeWorld server and read by a joined client: tests/shooters_edge_qw_game_test.cpp (classic_game_the_moves_settings_reach_the_joined_client) | |
-| S103 | `cl_rollspeed` (qw server, 200) | the sideways speed at which a player's model leans fully | done | fixed at the default, not a setting (`plugins/shooter/server.hpp`, `framemove.hpp`) | |
+| S93 | `sv_maxvelocity` (both, 2000) | the speed cap per axis | done | `genres/shooter/settings.cpp` | |
+| S94 | `sv_gravity` (both, 800) | gravity | done | `genres/shooter/settings.cpp` | |
+| S95 | `sv_stopspeed` (both, 100) | the friction's floor speed | done | `genres/shooter/settings.cpp`; set on a QuakeWorld server and read by a joined client: tests/shooters_edge_qw_game_test.cpp (classic_game_the_moves_settings_reach_the_joined_client) | |
+| S96 | `sv_maxspeed` (both, 320) | the run speed | done | `genres/shooter/settings.cpp`; set on a QuakeWorld server and read by a joined client: tests/shooters_edge_qw_game_test.cpp (classic_game_the_moves_settings_reach_the_joined_client) | |
+| S97 | `sv_spectatormaxspeed` (qw, 500) | a spectator's speed | done | `genres/shooter/settings.cpp`; set on a QuakeWorld server and read by a joined client: tests/shooters_edge_qw_game_test.cpp (classic_game_the_moves_settings_reach_the_joined_client) | |
+| S98 | `sv_accelerate` (both, 10) | ground acceleration | done | `genres/shooter/settings.cpp`; set on a QuakeWorld server and read by a joined client: tests/shooters_edge_qw_game_test.cpp (classic_game_the_moves_settings_reach_the_joined_client) | |
+| S99 | `sv_airaccelerate` (qw, 0.7) | air acceleration | done | `genres/shooter/settings.cpp` | |
+| S100 | `sv_wateraccelerate` (qw, 10) | water acceleration | done | `genres/shooter/settings.cpp`; set on a QuakeWorld server and read by a joined client: tests/shooters_edge_qw_game_test.cpp (classic_game_the_moves_settings_reach_the_joined_client) | |
+| S101 | `sv_friction` (both, 4) | ground friction | done | `genres/shooter/settings.cpp`; set on a QuakeWorld server and read by a joined client: tests/shooters_edge_qw_game_test.cpp (classic_game_the_moves_settings_reach_the_joined_client) | |
+| S102 | `sv_waterfriction` (qw, 4) | water friction | done | `genres/shooter/settings.cpp`; set on a QuakeWorld server and read by a joined client: tests/shooters_edge_qw_game_test.cpp (classic_game_the_moves_settings_reach_the_joined_client) | |
+| S103 | `cl_rollspeed` (qw server, 200) | the sideways speed at which a player's model leans fully | done | fixed at the default, not a setting (`genres/shooter/server.hpp`, `framemove.hpp`) | |
 | S104 | `cl_rollangle` (qw server, 2) | the lean's angle (the model shows four times it) | done | fixed at the default, as S103 | |
 | S105 | `sv_spectalk` (qw, 1) | 0: a spectator's chat reaches only spectators | done | `engine/server/chat.cpp`; ours mutes only during a match | |
 | S106 | `sv_mapcheck` (qw, 1) | drops a client whose map checksum differs ("Map model file does not match ...") | done | `net/qw_signon.cpp` map_check: the first prespawn's checksum against the server's file's two; a mismatch reads "Map model file does not match (maps/x.bsp), ..." and is dropped; 0 (no map read: a bot or a tool) is let in, where the original refuses it; `sv_mapcheck 0` lets everyone in (net/qw_game.cpp) | 3 |
@@ -745,9 +745,9 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | S118 | `skill` (q1, 1) | the monsters' skill | done | `server/qc_server.cpp` | |
 | S119 | `coop` (q1, 0) | co-op | done | `server/qc_server.cpp` | |
 | S120 | `temp1` (q1) | a spare setting programs read | done | server/qc_server.cpp | 3 |
-| S121 | `edgefriction` (q1, 2) | extra friction at a ledge | done | `plugins/shooter/settings.cpp` | |
+| S121 | `edgefriction` (q1, 2) | extra friction at a ledge | done | `genres/shooter/settings.cpp` | |
 | S122 | `sv_idealpitchscale` (q1, 0.8) | how far the view tilts on slopes | done | `server/qc_server.cpp`, `client_data.cpp` | |
-| S123 | `sv_nostep` (q1, 0) | turns off stepping up stairs | done | `plugins/shooter/settings.cpp` | |
+| S123 | `sv_nostep` (q1, 0) | turns off stepping up stairs | done | `genres/shooter/settings.cpp` | |
 | S124 | `nomonsters` (q1) | a setting programs may read | done | server/qc_server.cpp | 3 |
 | S125 | `gamecfg` (q1) | a setting programs may read | done | server/qc_server.cpp | 3 |
 | S126 | `scratch1`..`scratch4` (q1) | four spare settings for programs | done | server/qc_server.cpp (scratch1..scratch4) | 3 |
@@ -764,8 +764,8 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | --- | --- | --- | --- | --- | --- |
 | S133 | `clc_nop` (both) | nothing (keeps the link alive) | done | `net/qw_server.cpp` | |
 | S134 | `clc_delta` (qw) | the frame a client holds, so entities come as a delta from it | done | `net/qw_server.cpp`, `qw_delta.cpp` | |
-| S135 | `clc_move` (qw) | a checksum byte, the client's loss percent, then three commands (two older, one new) each a delta from the one before; one per packet (a second ends the packet), the checksum keyed by the sequence (a wrong one drops the rest), after a loss of fewer than 20 packets the lost commands are run first | done | `net/qw_server.cpp` (`move_checksum`), `plugins/shooter/client.hpp` | |
-| S136 | the command's length (qw) | a command over 50 ms runs as two halves, the second without its impulse; the frame time capped at 0.1 s; the buttons dropped from the repeat of a lost command | done | `plugins/shooter/pmove.hpp`, `client.hpp` | |
+| S135 | `clc_move` (qw) | a checksum byte, the client's loss percent, then three commands (two older, one new) each a delta from the one before; one per packet (a second ends the packet), the checksum keyed by the sequence (a wrong one drops the rest), after a loss of fewer than 20 packets the lost commands are run first | done | `net/qw_server.cpp` (`move_checksum`), `genres/shooter/client.hpp` | |
+| S136 | the command's length (qw) | a command over 50 ms runs as two halves, the second without its impulse; the frame time capped at 0.1 s; the buttons dropped from the repeat of a lost command | done | `genres/shooter/pmove.hpp`, `client.hpp` | |
 | S137 | `clc_stringcmd` (both) | a client command line (S-E) | done | `net/qw_signon.cpp`, `server/commands.cpp` | |
 | S138 | `clc_tmove` (qw) | a spectator moves himself to a point (refused to players) | done | `net/qw_server.cpp` | |
 | S139 | `clc_upload` (qw) | a piece of an upload (a screenshot for `snap`): size, percent, bytes; the server answers `nextul` or, unasked, "Upload denied" and `stopul` | done | net/qw_server.cpp, net/qw_admin.cpp (a screenshot's blocks taken when asked; nextul and stopul) | 3 |
@@ -813,7 +813,7 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | S171 | `rcon <password> <line>` (qw) | runs a console line, its output sent back; a wrong password reads "Bad rcon_password." and is logged | done | `net/qw_admin.cpp`, `engine/server/admin.cpp` | |
 | S172 | anything else (qw) | logged as a bad connectionless packet | done | ignored (`net/qw_server.cpp`) | |
 | S173 | a filtered address (qw) | every packet answered with a "banned." print and dropped | done | `engine/server/admin.cpp` ("You are banned from this server.") | |
-| S174 | the heartbeat (qw, to the masters) | every 300 s and at once after `setmaster`: `a`, a sequence and the active player count; `C` when the server stops | done | plugins/classic/protocol/masters.cpp (`a` beats every 300 s, `C` at quit) |  |
+| S174 | the heartbeat (qw, to the masters) | every 300 s and at once after `setmaster`: `a`, a sequence and the active player count; `C` when the server stops | done | genres/classic/protocol/masters.cpp (`a` beats every 300 s, `C` at quit) |  |
 | S175 | the connect request (q1, protocol 15 control packet) | the game's name, net version 3; accepted with a new port, refused with "Incompatible version.", "You have been banned.", "Server is full."; a repeat within 2 s gets the same accept | not-taken | network play speaks the QuakeWorld protocol; our TV face takes protocol-15 viewers (`net/q1_tv_netgame.cpp`) | |
 | S176 | the server info request (q1) | address, host name, map, players, slots, net version | not-taken | as S175 | |
 | S177 | the player info request (q1) | the n-th player's name, colours, frags, time and address | not-taken | as S175 | |
@@ -823,28 +823,28 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 
 | id | item | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
-| S179 | movetype 0 `none` | never moves, only thinks | done | `plugins/shooter/entity.hpp`, `physics.cpp` | |
+| S179 | movetype 0 `none` | never moves, only thinks | done | `genres/shooter/entity.hpp`, `physics.cpp` | |
 | S180 | movetypes 1 and 2 (the angle kinds) | unused: the physics stops the map on them | not-taken | refused alike | |
-| S181 | movetype 3 `walk` | the player move (q1: the server's own step; qw: the predicted move) | done | `plugins/shooter/framemove.cpp` (`sv_playermove`), `pmove` | |
-| S182 | movetype 4 `step` | monsters: gravity when off the ground, else only thinks; landing plays the land sound | done | `plugins/shooter/physics.cpp` | |
-| S183 | movetype 5 `fly` | the toss rules without gravity | done | `plugins/shooter/physics.cpp` | |
-| S184 | movetype 6 `toss` | gravity, stops on the ground | done | `plugins/shooter/physics.cpp` | |
-| S185 | movetype 7 `push` | doors, plats, trains: no clip against the world, pushes and crushes, `blocked` called | done | `plugins/shooter/physics.cpp` | |
-| S186 | movetype 8 `noclip` | straight motion through everything | done | `plugins/shooter/physics.cpp` | |
-| S187 | movetype 9 `flymissile` | fly, with a larger box against monsters | done | `plugins/shooter/physics.cpp` | |
-| S188 | movetype 10 `bounce` | toss that rebounds | done | `plugins/shooter/physics.cpp` | |
-| S189 | solid 0 `not` | no interaction | done | `plugins/shooter/entity.hpp` | |
-| S190 | solid 1 `trigger` | touched, never blocks | done | `plugins/shooter/entity.hpp` | |
-| S191 | solid 2 `bbox` | blocks as its box | done | `plugins/shooter/entity.hpp` | |
-| S192 | solid 3 `slidebox` | blocks as its box, never ground to stand on | done | `plugins/shooter/entity.hpp` | |
-| S193 | solid 4 `bsp` | blocks by its brush model (only with movetype push, else the map stops) | done | `plugins/shooter/entity.hpp` | |
+| S181 | movetype 3 `walk` | the player move (q1: the server's own step; qw: the predicted move) | done | `genres/shooter/framemove.cpp` (`sv_playermove`), `pmove` | |
+| S182 | movetype 4 `step` | monsters: gravity when off the ground, else only thinks; landing plays the land sound | done | `genres/shooter/physics.cpp` | |
+| S183 | movetype 5 `fly` | the toss rules without gravity | done | `genres/shooter/physics.cpp` | |
+| S184 | movetype 6 `toss` | gravity, stops on the ground | done | `genres/shooter/physics.cpp` | |
+| S185 | movetype 7 `push` | doors, plats, trains: no clip against the world, pushes and crushes, `blocked` called | done | `genres/shooter/physics.cpp` | |
+| S186 | movetype 8 `noclip` | straight motion through everything | done | `genres/shooter/physics.cpp` | |
+| S187 | movetype 9 `flymissile` | fly, with a larger box against monsters | done | `genres/shooter/physics.cpp` | |
+| S188 | movetype 10 `bounce` | toss that rebounds | done | `genres/shooter/physics.cpp` | |
+| S189 | solid 0 `not` | no interaction | done | `genres/shooter/entity.hpp` | |
+| S190 | solid 1 `trigger` | touched, never blocks | done | `genres/shooter/entity.hpp` | |
+| S191 | solid 2 `bbox` | blocks as its box | done | `genres/shooter/entity.hpp` | |
+| S192 | solid 3 `slidebox` | blocks as its box, never ground to stand on | done | `genres/shooter/entity.hpp` | |
+| S193 | solid 4 `bsp` | blocks by its brush model (only with movetype push, else the map stops) | done | `genres/shooter/entity.hpp` | |
 
 ### S-H. The program's entry points the server calls
 
 | id | item | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
-| S194 | StartFrame, PlayerPreThink, PlayerPostThink, ClientKill, ClientConnect, PutClientInServer, ClientDisconnect, SetNewParms, SetChangeParms (both) | the program's hooks each frame and through a client's life | done | `plugins/progs/layout.cpp`, `server/qc_server.cpp` | |
-| S195 | SpectatorConnect, SpectatorThink, SpectatorDisconnect (qw) | a spectator's hooks, when the program has them | done | `plugins/progs/layout.cpp`, `sim/qc_program.cpp` | |
+| S194 | StartFrame, PlayerPreThink, PlayerPostThink, ClientKill, ClientConnect, PutClientInServer, ClientDisconnect, SetNewParms, SetChangeParms (both) | the program's hooks each frame and through a client's life | done | `genres/progs/layout.cpp`, `server/qc_server.cpp` | |
+| S195 | SpectatorConnect, SpectatorThink, SpectatorDisconnect (qw) | a spectator's hooks, when the program has them | done | `genres/progs/layout.cpp`, `sim/qc_program.cpp` | |
 
 ### S-I. Info keys the server reads or writes
 
@@ -1040,9 +1040,9 @@ How to read the "ours" column:
 | G24 | Jump sound | `player/plyrjmp8.wav` on the body on each jump from the ground | done | rules/arena_glue.cpp | - |
 | G25 | Swim sound | `misc/water1.wav` or `water2.wav` at most once a second while jump is held at level 2 or more | done | rules/arena_glue.cpp, rules/common_player.cpp | - |
 | G26 | Liquid entry and exit sounds | `player/inh2o.wav`, `inlava.wav` or `slimbrn2.wav` going in, `misc/outwater.wav` coming out; none dead or noclipping | done | rules/common_player.cpp (player_water) | - |
-| G27 | Lava and slime damage | lava 10, 20, 30 by level every 0.2 s (1 s with the biosuit), slime 4, 8, 12 every 1 s (none with the biosuit) | done | rules/common_player.cpp over plugins/shooter/liquid_harm.hpp | - |
+| G27 | Lava and slime damage | lava 10, 20, 30 by level every 0.2 s (1 s with the biosuit), slime 4, 8, 12 every 1 s (none with the biosuit) | done | rules/common_player.cpp over genres/shooter/liquid_harm.hpp | - |
 | G28 | Liquid clock restart | entering restarts the damage clock, so a second tick follows the first at once | done | rules/common_player.cpp | - |
-| G29 | Drowning | 12 s of air; then once a second 4, 6, 8, 10, 12, 14, then 10, 12, 14 again; resets when the eyes come up | done | rules/common_player.cpp, plugins/shooter/liquid_harm.hpp | - |
+| G29 | Drowning | 12 s of air; then once a second 4, 6, 8, 10, 12, 14, then 10, 12, 14 again; resets when the eyes come up | done | rules/common_player.cpp, genres/shooter/liquid_harm.hpp | - |
 | G30 | Gasps | `player/gasp2.wav` after air ran out, `gasp1.wav` after more than 3 s under | done | rules/common_player.cpp | - |
 | G31 | Burn pain sounds | every damage in slime or lava plays `player/lburn1.wav` or `lburn2.wav`, not held by the pain clock | done | rules/common_quake.cpp (quake_pain) | - |
 | G32 | Drown pain sounds | any damage under water plays `player/drown1.wav` or `drown2.wav` with one bubble | done | rules/common_quake.cpp (quake_pain) | - |
@@ -1203,7 +1203,7 @@ All at medium level. V the victim, K the killer.
 | G160 | A crush ignores teamplay | a door, plat or train hurts teammates too | done | rules/common_combat.cpp (quake_damage) | - |
 | G161 | Gravity at map load | `sv_gravity` set to 800, 100 on e1m8 | done | rules/arena_world.cpp (worldspawn) | - |
 | G162 | `temp1` | forces the death animation | not-taken | a developer's switch | - |
-| G163 | `registered` | the `start` map's episode choice and `trigger_onlyregistered` | not-taken | the arena has neither; registration is the pack's own (plugins/classicenhance) | - |
+| G163 | `registered` | the `start` map's episode choice and `trigger_onlyregistered` | not-taken | the arena has neither; registration is the pack's own (genres/classicenhance) | - |
 | G164 | Match clock prints | the stock program prints none | not-taken | match mod: rules/arena_world.cpp prints the minutes left in the Quake words | - |
 
 ### 7. The end of a map
@@ -1315,4 +1315,4 @@ Rows 246: done 228, missing 0, not-taken 18.
 
 | id | item | what it does | status | ours | rank |
 | --- | --- | --- | --- | --- | --- |
-| T1 | A call with fewer arguments than declared | the stock QuakeWorld game program's source has one; its compiler took it | done | plugins/progs/qc_expressions.cpp (too few arguments warn and build; too many still refused) | 3 |
+| T1 | A call with fewer arguments than declared | the stock QuakeWorld game program's source has one; its compiler took it | done | genres/progs/qc_expressions.cpp (too few arguments warn and build; too many still refused) | 3 |

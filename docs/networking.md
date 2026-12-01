@@ -375,8 +375,8 @@ Which of them a kind of game uses: a shooter all four; a racer its own vehicle p
 M17o), rivals extrapolated a little so they are drawn where they are, contacts on the server
 (M17p); a fighting game rollback (M17g) with M17n's sync; a strategy game lockstep; a persistent
 world M17n and M17o for its own movement only. Character movement (M28d) reconciles an
-`plugins/move` body on top of them: the body as a row and the command as bytes
-(`plugins/move/wire.hpp`), the `move-predict` lab (`docs/movement.md` § Prediction).
+`genres/move` body on top of them: the body as a row and the command as bytes
+(`genres/move/wire.hpp`), the `move-predict` lab (`docs/movement.md` § Prediction).
 
 ## Rates and live tools (M17f2)
 
@@ -706,7 +706,7 @@ it. The `se-cheats` lab: clocks 10% and 50% fast are out six seconds in; an hone
 3% fast, a two-second stall's burst and a bot are never out.
 
 **Built (M17l, seventh part): the aim spread, a bot-likeness number.** A person's aim wanders
-over a target; an aim bot puts its line on the same point every time. `plugins/shooter/aim_spread.hpp`
+over a target; an aim bot puts its line on the same point every time. `genres/shooter/aim_spread.hpp`
 samples, each frame a player holds the attack, where its line crosses another living player's
 box (edge to edge, -1..1 across and up), and keeps the spread of those points. The classic server
 keeps one per player and the match report carries it as the `aim_spread_min` column (thousandths;

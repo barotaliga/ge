@@ -1,4 +1,4 @@
-// The classic-enhance menu (plugins/classicenhance/menu.hpp): its pages; a toggle pressed sets its
+// The classic-enhance menu (genres/classicenhance/menu.hpp): its pages; a toggle pressed sets its
 // cvar and a group's ALL OFF, ALL ON and DEFAULTS set all of it; the console's change shows on
 // the toggle; ENHANCE, CANCEL and PLAY come back as actions and PLAY is enabled only once the
 // board is ready; the panel stands clear of the column and the footer and draws.

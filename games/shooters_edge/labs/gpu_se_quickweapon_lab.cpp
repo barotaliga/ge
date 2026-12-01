@@ -15,7 +15,7 @@
 // table times each tap (the shot, the way back) and counts what each weapon spent. Those are
 // deterministic metrics, the pictures measured.
 //
-// The default map is the fixture halls (plugins/brush's sample), so its pictures may go anywhere.
+// The default map is the fixture halls (genres/brush's sample), so its pictures may go anywhere.
 // `--game=<folder>` (a game folder of packs, `--map=<name>`) draws the player's own maps with the
 // packs' own weapons in hand, for PRIVATE pictures only.
 //
@@ -381,7 +381,7 @@ const gl::LabSpec kSpec{
     "se-quickweapon",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "games/shooters_edge/client/quick_fire over plugins/shooter/quick_weapon (the quick weapon)",
+    "games/shooters_edge/client/quick_fire over genres/shooter/quick_weapon (the quick weapon)",
     "shooter",
     "Does a tap of +attack fire one shot of the best weapon carried and put the kept one back, "
     "and does the hand show which weapon a press would fire?",

@@ -8,8 +8,8 @@ description: "Use for games/fall_line/sim (Fall Line's own simulation): create_g
 `games/fall_line/sim/` is Fall Line's own simulation:
 headless, deterministic and platform-free. It may include only `engine/core`, `engine/loop`,
 the plugins it links and itself. What another game of the genre would reuse goes in a plugin
-instead (the `plugins` skill): the generator is `plugins/mountain` (the `mountain` skill), the
-tape and standings `plugins/racing`, and the skier on the snow `plugins/skier` (the `skier`
+instead (the `plugins` skill): the generator is `genres/mountain` (the `mountain` skill), the
+tape and standings `genres/racing`, and the skier on the snow `genres/skier` (the `skier`
 skill: `step_skier`, the snow, the limits a bot plans on, the ride scenarios).
 
 ## What it is
@@ -25,7 +25,7 @@ tests):
 | `free.hpp/.cpp` | THE FREE RIDE (`Mode::free`): `free_map` (the ski area), `run_tracks` (its runs as lines, each index built at create), `create_free_ride` (the player alone at a run's head), `step_free` (the metres, the run under the skis, `onto`, the foot's `arrived`), `reset_free` (down the run he was last on), `run_chain` (a run and every run it flows into, to a foot) |
 | `controls.hpp` | The control tape's schema (steer, tuck, brake, flags) and `snap_controls` |
 | `bot.hpp/.cpp` | `plan_bot` and `plan_free` (the line a plan is laid on, `BotPlan::track`: the course's piste, or a run's chain on the free ride; its kickers' lips, and on a course whose slalom gates stand off the line the weave through them; the speed plan is the skier's pilot's, `skier/pilot.hpp`) and `bot_controls` (the `mode` decision: a lift, the stop at the foot, a reset for a missed gate; then the skier's pilot flown as the racer's `Rider`) |
-| `field.hpp/.cpp` | The rivals: `deal_field` (each rival's pace off a stream of the map's seed, his lane off his grid slot), `meet_racers` (skier against skier: the shoulder), `standings` and `place_of` (off `plugins/racing`) |
+| `field.hpp/.cpp` | The rivals: `deal_field` (each rival's pace off a stream of the map's seed, his lane off his grid slot), `meet_racers` (skier against skier: the shoulder), `standings` and `place_of` (off `genres/racing`) |
 | `simulate.hpp/.cpp` | `Driver` (THE ONE STEP every pilot drives: snapped, taped, the rivals' bots, `step`, hashed), `simulate`, `simulate_on`, `simulate_free` (`SimOptions::injuries` the switch; a dead player ends the drive), `replay_tape`, the `RunReport` (the body's injuries, severity, hardest blow, time of death) and its `FieldRow`s |
 | `wanted.hpp/.cpp`, `wanted_state.hpp`, `wanted_rules.hpp` | THE WANTED LEVEL: `raise_heat` (the offence hook), `step_wanted` (the look, the climb, the search running out), `sees_quarry` and `through_woods` (the sight line), `under_cover`, `arrest_quarry`, `roster_of`, `ground_wave`; the state `GameState::wanted` (inactive and unhashed until raised); every number in `wanted_rules.hpp` |
 | `army.hpp/.cpp`, `army_state.hpp`, `army_rules.hpp`, `army_troop.hpp/.cpp` | THE ARMY ON FOOT: `step_army` (the lifts' squads by `lift_for`, the ground waves up `GameState::ways` from `army_ways`, the chase, the hold, the arrest, the men sent home, every soldier written into the hunt's pursuers), `go_toward` / `stop_here` / `watch_progress` (a soldier's way over the snow); the state `GameState::army` (inactive and unhashed until a hunt reaches a star); every number in `army_rules.hpp` |
@@ -36,21 +36,21 @@ tests):
 | `army_meet.hpp/.cpp` | HIM AGAINST THE ARMY ON THE SNOW (M15d2): `meet_army` (called from `step` after `step_army`): each army snowmobile's hull he is held out of, its crew knocked off it (`knock_off`, the men lying in `SoldierMode::down`) and a soldier on foot run down, each a `hit_soldier` offence; thrown himself at a hard closing speed. The theft of an empty machine is `sled_ride.cpp`'s (`GameState::stolen`, `ridden`, `sled_holds`) |
 | `play.hpp/.cpp` | `PlaySession`: an agent at the controls over JSON lines (`hello`, `observe`, `act`, `tape`, `end`); THE PROTOCOL is stated once in its header |
 
-The generator is `plugins/mountain` (the `mountain` skill); a map is a pure function of its
-seed. The skier on the snow is `plugins/skier` (the `skier` skill).
+The generator is `genres/mountain` (the `mountain` skill); a map is a pure function of its
+seed. The skier on the snow is `genres/skier` (the `skier` skill).
 
 ## Order of work
 
-1. The skier on the snow: `plugins/skier` (M5a, done).
+1. The skier on the snow: `genres/skier` (M5a, done).
 2. The run: the state, the course, the step, the bot, `simulate` and the `sim` lab (M5b, done).
 3. The field and an agent at the controls: rivals on one grid, skier against skier, the
-   standings off `plugins/racing`, and the `play` lab over stdio (M5c, done).
+   standings off `genres/racing`, and the `play` lab over stdio (M5c, done).
 4. The free ride's run (M13a1, done): a run's mode, the run under the skis, the foot, the
    reset, the bot down a run's chain. The game opens PLAY on the free ride; its races and
    tricks stay behind the developer switch, kept and not grown.
 5. The wanted level (M15a, done): the hunt's state and rules, scripted pursuers in the `wanted`
    lab until the army's pilots (M15c–M15e) write them.
-6. The lifts (M13a2, done): the carriers off `plugins/mountain/lifts`, boarding in the load
+6. The lifts (M13a2, done): the carriers off `genres/mountain/lifts`, boarding in the load
    zone, the ride, let go at the top (`lift_ride.hpp`); the bot's outing (`outing.hpp`).
 7. The army on foot (M15c, done): the troop model, the lifts' squads, the ground waves' column,
    the chase, the stand-off and the arrest; the `army` lab.
@@ -110,7 +110,7 @@ seed. The skier on the snow is `plugins/skier` (the `skier` skill).
   lifts planned at create (`GameState::lifts`).
 - **A lift that has him carries him** (`lift_ride.hpp`): his skis, the run under them and the
   run's own resets wait while he is on it, and the bot's hands are off. The carriers are the
-  mountain plugin's (`plugins/mountain/lifts/lift_loop.hpp`), a pure function of the clock;
+  mountain plugin's (`genres/mountain/lifts/lift_loop.hpp`), a pure function of the clock;
   the ride stores only which carrier has him, never where it is.
 - **The state digest has parts**: `state_hash` folds eight parts in order (skiers, sleds, heli,
   para, crowd, wanted, army, gunfire), and `state_parts` hashes each on its own as one golden
@@ -186,7 +186,7 @@ has no snowmobile spot, so a race sends no machines.
 on seed 38 (v10) with only the paramotors sent (`four`, `five`, `home`): the paramotors table,
 every rig's path round him and every rig's height over the snow. A rig brought down by the snow
 or a crown, a roster not filled, no round fired at four stars or a rig still out after `home`
-fails it. A change to `army_para*.cpp`, its numbers or `plugins/paramotor` moves
+fails it. A change to `army_para*.cpp`, its numbers or `genres/paramotor` moves
 `tests/golden/fall_line_army_para.txt` (`GE_GOLDEN_WRITE=1
 build/release/tests/fall_line_army_para_test`), `fall_line_gunfire.txt`, `fall_line_wanted.txt`
 and the `army-para` digest: put the paramotors table before and after in the PR. The rigs are the

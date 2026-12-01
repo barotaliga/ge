@@ -1,7 +1,7 @@
 ---
 title: A reflection off the screen falls back to the room round the eye, drawn a few faces a frame
 date: 2026-11-29
-scope: engine/render/room_probe.hpp, engine/render/wgsl/room_probe.wgsl, plugins/brush/app/bsp_views.cpp, plugins/brush/app/bsp.wgsl, engine/render/beams.wgsl, engine/render/water.wgsl, games/shooters_edge/client/world_draw.cpp, games/shooters_edge/labs/gpu_se_blood_lab.cpp
+scope: engine/render/room_probe.hpp, engine/render/wgsl/room_probe.wgsl, genres/brush/app/bsp_views.cpp, genres/brush/app/bsp.wgsl, engine/render/beams.wgsl, engine/render/water.wgsl, games/shooters_edge/client/world_draw.cpp, games/shooters_edge/labs/gpu_se_blood_lab.cpp
 concepts: [room-probe, reflection-fallback, cubemap, second-view, pipeline-manifest, gpu-cost, blank-binding, se-blood]
 ---
 

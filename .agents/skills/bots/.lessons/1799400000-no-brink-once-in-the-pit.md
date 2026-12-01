@@ -1,7 +1,7 @@
 ---
 title: No brink once in the pit, and a zero command is found by its last writer
 date: 2026-11-26
-scope: plugins/shooterbots/keyboard.cpp, tests/shooters_edge_footwork_test.cpp
+scope: genres/shooterbots/keyboard.cpp, tests/shooters_edge_footwork_test.cpp
 concepts: [brinkkeys, keys-off-brink, slime, lava, swim, keyboard, keys-by, e1m4]
 ---
 

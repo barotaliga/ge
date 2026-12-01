@@ -1,7 +1,7 @@
 ---
 title: Put a pure reading on threads only once it keeps nothing between calls
 date: 2026-10-22
-scope: plugins/mountain/mapgen
+scope: genres/mountain/mapgen
 concepts: [parallel, parallel-bands, threads, race, nethit, closure, digest, tsan, determinism]
 ---
 

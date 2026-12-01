@@ -1,4 +1,4 @@
-// plugins/classicenhance/upscaler.hpp, net.hpp and safetensors.hpp: a weights file written and
+// genres/classicenhance/upscaler.hpp, net.hpp and safetensors.hpp: a weights file written and
 // read back whole, a cut or damaged one refused with what was wrong; a network missing a tensor
 // or with one the wrong shape refused by name; the small seeded network upscaled 4× to the values
 // the network's reference implementation gives for the same weights and input (checked once

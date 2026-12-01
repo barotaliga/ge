@@ -6,7 +6,7 @@ description: "Use to design, build or improve a multiplayer map for Shooter's Ed
 # Designing a map
 
 A map is written as a Python script over the map SDK (`tools/mapsdk`, `docs/levels.md` § The map
-SDK) or as a plan (`plugins/brush/compile/plan.hpp`; the `brush` skill owns the compiler), and
+SDK) or as a plan (`genres/brush/compile/plan.hpp`; the `brush` skill owns the compiler), and
 judged by bots and by the move, never by eye alone. This skill is how to decide
 what goes where and how to check it did what it was for. Every number below is measured on our
 own move and rules; re-measure after a physics or rules change (`labs map-moves`).
@@ -24,7 +24,7 @@ map: `dm2`, `dm3`, `e1m2`, `schloss`, the `cmt` maps):
 
 1. `labs map-overview --game=<folder> --map=<name>` draws it from above with its items and the
    jumps the jump finder calculates on it (§ 5); `scripts/overviews.sh` draws them all at once.
-   `--intent=auto` drafts its `.intent` from its items (`plugins/shooter/intent_draft.hpp`: an
+   `--intent=auto` drafts its `.intent` from its items (`genres/shooter/intent_draft.hpp`: an
    area a room round each armour, power and key weapon) and attaches it as `<map>.intent`. Edit
    that draft in your scratchpad (the middle's fights, the routes, the boxes a wide room spills
    out of) and draw it again: naming its camps, routes and fights is the study. The drafts of
@@ -42,11 +42,11 @@ map: `dm2`, `dm3`, `e1m2`, `schloss`, the `cmt` maps):
 Each game has its own move and rules. Build for one; a map for both is two plans.
 
 **Quake** (the classic rules in `games/shooters_edge/rules`, the move in
-`plugins/shooter/pmove.cpp`):
+`genres/shooter/pmove.cpp`):
 
 | What | Number | Where it comes from |
 | --- | --- | --- |
-| Player box | 32 × 32 × 56, origin 24 above the floor, eyes 22 above the origin | `plugins/shooter/brush_hull.hpp` |
+| Player box | 32 × 32 × 56, origin 24 above the floor, eyes 22 above the origin | `genres/shooter/brush_hull.hpp` |
 | Step up without jumping | 18 | the move's step |
 | Run speed | 320 units/s; gravity 800; jump 270 up | `MoveSettings`, `pmove.cpp` |
 | Push from a hit | damage × 8 units/s, away from the blow | `rules/common_combat.cpp` `blow_push` |
@@ -179,7 +179,7 @@ as below: `labs map-overview --game=<folder> --map=<path>.bsp --intent=<path>.in
 4. Change the plan, not the bots. Then run it again with the same seed, and keep the before and
    after in the PR.
 
-Bots follow the map's own plan (`plugins/shooterbots/map_plan.hpp` works out what to hold
+Bots follow the map's own plan (`genres/shooterbots/map_plan.hpp` works out what to hold
 from the items): an area the bots never use may still be good for people, so say so beside it
 (`note=`) rather than bend the map to the bots. Recordings of people on the map (`--demos=`) are
 the better judge when there are any.
@@ -195,7 +195,7 @@ publish`):
   the tricks as arrows (green for anyone, amber practised, red experts; dashed through the air),
   the items as pictures of the game's own models (the pack's; badges where it has none), the
   powers glowing with their respawn, the starts and the teleporters. The panel beside it lists
-  the areas with their notes. **The jump finder** (`plugins/shooterbots/jump_finder.hpp`) draws,
+  the areas with their notes. **The jump finder** (`genres/shooterbots/jump_finder.hpp`) draws,
   unasked, one likely rocket jump a ledge, CALCULATED from the map: the take-off (the run, the
   jump, a ramp's rise or a rising lift), the rocket's burst where its line meets the world, the
   blast's push, then the arc through the map with the air steering it, its real path drawn from

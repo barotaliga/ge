@@ -16,7 +16,7 @@ technique, change that page in the same PR.
 - `engine/render/`: a mechanism any game could use, with no genre's words (a
   heightfield, an instance family, a cloud volume, TAA-U).
 - `engine/bake/`: light worked out once on the CPU into a lightmap atlas (charts, a BVH, bounce, the light's direction; no GPU, `docs/rendering.md` § Baked light).
-- `plugins/<name>/app/`: a plugin's presentation half, such as `mountain/app`'s snow material or tree shapes (the `plugins` skill classifies a file).
+- `genres/<name>/app/`: a plugin's presentation half, such as `mountain/app`'s snow material or tree shapes (the `plugins` skill classifies a file).
 - `games/<game>/app/`: the game's pass table, its quality ladder's values, its grade.
 
 ## A pass
@@ -63,7 +63,7 @@ void encode(TerrainPass&, gpu::Encoder&);                 // GPU: bind and dispa
 | `engine/render/wgsl/` | The shared WGSL: `frame_types.wgsl` (and `screen_motion`, the one motion vector), `atmosphere.wgsl` (the air, the tables' maps, the scattering march), `frame.wgsl` (group 0, the haze, the sun's light, the sky's irradiance, the exposure), `terrain_common.wgsl` (the terrain's params block, `ground_shadow`), `terrain_draw.wgsl` (the half every ground material shares), `instances_common.wgsl` (the family's blocks, the packed vertex, the list entry's bits) |
 | `games/fall_line/app/frame.hpp` | Fall Line's pass table (`kPassTable`) and the `GameFrame` that owns the GPU half; `create_frame` is the manifest, `FrameOptions` the TAA switch and the render scale, `cut` the camera cut |
 | `games/fall_line/app/views.hpp`, `look.hpp` | The named views, the chase camera and the map's day; the ground's albedo |
-| `games/fall_line/app/scene.hpp`, `plugins/skier/app/figure.hpp` | The forest's and the racers' meshes, materials and instances; the placeholder figure posed from a `SkierState` |
+| `games/fall_line/app/scene.hpp`, `genres/skier/app/figure.hpp` | The forest's and the racers' meshes, materials and instances; the placeholder figure posed from a `SkierState` |
 
 Group 0 is the frame block and the sky's tables; group 1 is the pass's own. A compute pass
 that WRITES a table binds it only in its group 1 (a dispatch may not read and write one

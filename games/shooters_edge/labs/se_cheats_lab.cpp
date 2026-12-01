@@ -127,7 +127,7 @@ void run(gl::Lab& lab) {
       lab.fail(std::string("the ") + p.who + " clock was not put out (worst score " +
                    fmt(g.worst, 1) + ")",
                "Read cheat_watch_frame in games/shooters_edge/net/qw_cheats.cpp and the cut "
-               "in speed_check (plugins/shooter/client.cpp); skill: net.");
+               "in speed_check (genres/shooter/client.cpp); skill: net.");
     if (!p.cheat && !verdict.empty()) {
       flagged_honest++;
       lab.fail(std::string("the ") + p.who + " player was put out: " + verdict,

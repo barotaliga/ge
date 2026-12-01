@@ -1,4 +1,4 @@
-// plugins/classic/app/look: the picture's cvars take the game's Picture as their defaults (a game
+// genres/classic/app/look: the picture's cvars take the game's Picture as their defaults (a game
 // that sets a classic look and other strengths keeps them, and its values text never names
 // another default), the shared defaults are the modern look's, and the teamcolor words parse.
 //

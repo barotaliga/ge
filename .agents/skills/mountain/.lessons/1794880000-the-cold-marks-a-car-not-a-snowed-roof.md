@@ -1,7 +1,7 @@
 ---
 title: Frost shows on a parked car and black ice on a glossy road, never on a roof already under snow
 date: 2026-10-31
-scope: plugins/mountain/app/village_look.cpp
+scope: genres/mountain/app/village_look.cpp
 concepts: [frost, black-ice, village-surfaces, set-family-surfaces, freezing-rain]
 ---
 

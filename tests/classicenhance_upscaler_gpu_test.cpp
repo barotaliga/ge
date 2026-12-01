@@ -1,4 +1,4 @@
-// plugins/classicenhance/app/upscaler_gpu.hpp: the small seeded network run through the compute
+// genres/classicenhance/app/upscaler_gpu.hpp: the small seeded network run through the compute
 // shaders gives the CPU's picture within 1e-4 at every size the window attention pads (a map
 // smaller than a window, one that is not a whole number of windows, one that is), and the
 // texture enhancer runs it through the device it is handed.

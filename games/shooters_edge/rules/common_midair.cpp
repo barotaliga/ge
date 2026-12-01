@@ -1,6 +1,6 @@
 // Midair in the arena (`k_midair 1` in deathmatch): only a rocket on a player in the air counts,
 // and it counts for more the higher the target flew above its shooter. The mode's rules and numbers
-// are every game's (plugins/shooter/midair.hpp); this file is the arena's glue:
+// are every game's (genres/shooter/midair.hpp); this file is the arena's glue:
 //
 //   THE SPAWN   250 health, 200 red armour, the blade and the rocket launcher in hand, rockets
 //               never used up (`ammo_spend`), no protection; nothing lies on the map

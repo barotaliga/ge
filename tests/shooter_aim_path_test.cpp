@@ -1,4 +1,4 @@
-// plugins/shooter/aim_path: a player's motion read off his recent path. A steady runner reads his
+// genres/shooter/aim_path: a player's motion read off his recent path. A steady runner reads his
 // speed by every rule but `still`; a strafer's last step swings with each sway while the mean over
 // a sway's length reads his course; a jumper reads in the air with the floor he left; and a place
 // along the path is interpolated between its points; the arc tells a jump from a climb.

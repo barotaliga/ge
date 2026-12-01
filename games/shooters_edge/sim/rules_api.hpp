@@ -1,12 +1,12 @@
 // SHOOTER'S EDGE'S RULES API: a whole game's rules shipped as a mod package (docs/mods.md § Rules
 // as a package). Where a mod (mod_api.hpp) stacks hooks on rules the game already runs, a RULES
 // PACKAGE is the rules: the program the classic server runs in place of a compiled one, as a
-// native program (plugins/progs/native.hpp) whose declaration and functions come from the
+// native program (genres/progs/native.hpp) whose declaration and functions come from the
 // package. C (C99) as well as C++.
 //
 // THE PACKAGE returns a `ge_mod_v1` whose `game` is SE_RULES_GAME, whose `game_api` is
 // SE_RULES_API and whose `hooks` points at an `se_rules_v1`: the program's FORM (multiplayer or
-// single-player, plugins/progs/layout.hpp), its own globals and fields by name and type, its
+// single-player, genres/progs/layout.hpp), its own globals and fields by name and type, its
 // strings, and its functions by name with their parameters' sizes. The server lays that out as a
 // compiled program is laid out, so the game, the bots and the saves find a global, a field or a
 // spawn function by name exactly as they would in bytecode. Its `state_bytes` is 0: a program's
@@ -15,7 +15,7 @@
 //
 // A FUNCTION runs with one argument, the CALL: the services and the game's context, plus where
 // the declaration landed (each own global's and field's offset, each string's value, each
-// function's number) and the form's offsets in plugins/progs/layout.hpp's order. Every word of
+// function's number) and the form's offsets in genres/progs/layout.hpp's order. Every word of
 // the game's state is read and written through the services, never through a pointer, and every
 // access is checked: a field of no entity, or an offset out of range, faults the call (the game's
 // log names it) and every later access in it answers 0, as the bytecode's fault does. The
@@ -38,7 +38,7 @@
 #define SE_RULES_GAME "shooters_edge_rules"
 #define SE_RULES_API 1  // the version of the tables below
 
-// The program's form (plugins/progs/layout.hpp).
+// The program's form (genres/progs/layout.hpp).
 #define SE_RULES_FORM_MULTIPLAYER 0
 #define SE_RULES_FORM_SINGLE_PLAYER 1
 
@@ -110,7 +110,7 @@ struct se_rules_call_v1 {
   const int32_t* fields;     // offsets
   const int32_t* strings;    // string values
   const int32_t* functions;  // function numbers
-  // The form's engine-side offsets in plugins/progs/layout.hpp's order (-1 where the form has
+  // The form's engine-side offsets in genres/progs/layout.hpp's order (-1 where the form has
   // none): GE_PROGS_LAYOUT_GLOBALS's, then GE_PROGS_LAYOUT_FIELDS's.
   const int32_t* form_globals;
   uint32_t form_global_count;

@@ -19,7 +19,7 @@
 # only as $<BUILD_INTERFACE:...> and never reaches a consumer.
 #
 # Headers install under include/gameengine2/ with the same layout as
-# engine/ and plugins/, so an #include is spelled the same in-tree and installed.
+# engine/ and genres/, so an #include is spelled the same in-tree and installed.
 
 include_guard(GLOBAL)
 include(GNUInstallDirs)
@@ -32,7 +32,7 @@ set(GE_INSTALL_CMAKEDIR "${CMAKE_INSTALL_LIBDIR}/cmake/gameengine2")
 # target -> export name (consumers see ge::<export name>)
 get_property(_ge_module_exports GLOBAL PROPERTY GE_MODULE_EXPORTS)
 set(GE_EXPORTED_TARGETS ge_fp fp ge_isa isa ${_ge_module_exports})
-# Every plugin is published as ge::<plugin> (cmake/Plugins.cmake collects them), and its
+# Every plugin is published as ge::<plugin> (cmake/Genres.cmake collects them), and its
 # presentation half as ge::<plugin>_app when every engine target it links is published here
 # (APP audio is; render, gpu and platform are not yet, below).
 set(GE_PUBLISHED_MODULES "")
@@ -57,11 +57,11 @@ endforeach()
 # A presentation half that is not published (or not built) installs no headers: they include
 # engine modules the package does not carry (gpu/, render/).
 set(_ge_app_excludes "")
-file(GLOB _ge_plugin_dirs LIST_DIRECTORIES true "${PROJECT_SOURCE_DIR}/plugins/*")
+file(GLOB _ge_plugin_dirs LIST_DIRECTORIES true "${PROJECT_SOURCE_DIR}/genres/*")
 foreach(_dir IN LISTS _ge_plugin_dirs)
   get_filename_component(_name ${_dir} NAME)
   if(IS_DIRECTORY "${_dir}/app" AND NOT "${_name}_app" IN_LIST _ge_published_apps)
-    list(APPEND _ge_app_excludes REGEX "/plugins/${_name}/app$" EXCLUDE)
+    list(APPEND _ge_app_excludes REGEX "/genres/${_name}/app$" EXCLUDE)
   endif()
 endforeach()
 
@@ -101,7 +101,7 @@ install(DIRECTORY "${PROJECT_SOURCE_DIR}/engine/"
 # A plugin's headers install beside the engine's (a plugin's name never equals an engine
 # directory), so "racing/tape.hpp" is spelled the same in-tree and installed. Labs are not
 # published; a presentation half's headers install only when the half is published (above).
-install(DIRECTORY "${PROJECT_SOURCE_DIR}/plugins/"
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/genres/"
   DESTINATION ${GE_INSTALL_INCLUDEDIR}
   FILES_MATCHING PATTERN "*.hpp" PATTERN "*.h" PATTERN "*.inl"
   PATTERN "labs" EXCLUDE ${_ge_app_excludes})

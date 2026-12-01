@@ -49,7 +49,7 @@ std::optional<TaggedFile> read_tags(const fs::path& root, const fs::path& file,
 std::optional<fs::path> find_engine_root(const fs::path& repo, const std::string& flag);
 
 // Every tagged file in the repo and, when it is a different tree, the engine's (engine/,
-// plugins/, games/), sorted by origin then path.
+// genres/, games/), sorted by origin then path.
 std::vector<TaggedFile> tagged_files(const fs::path& repo, const std::optional<fs::path>& engine);
 
 // `ge find`: the outcome's result is {"engine","files":[...],"skills":[...],"lessons":[...]}.

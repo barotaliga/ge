@@ -1,4 +1,4 @@
-// The pilot's modes as the bot reads them (plugins/shooterbots/pilot.hpp): a jump lined up, run at
+// The pilot's modes as the bot reads them (genres/shooterbots/pilot.hpp): a jump lined up, run at
 // and flown is the pilot's own view, so a spot the bot watches waits meanwhile (e1m4's trap room:
 // a button watched across the slime pit held the view off the jump across it for 300 s).
 //

@@ -20,7 +20,7 @@
 // move; the drawn view takes it every frame, so the mouse is never a tick behind. When the server
 // turns the player (a spawn, a teleport: `setangle`) the view takes the server's angles.
 //
-// PREDICTION: the player's own moves are run ahead of the server (plugins/shooter/predict.hpp):
+// PREDICTION: the player's own moves are run ahead of the server (genres/shooter/predict.hpp):
 // from the newest state the server sent of the player (the reply to the move it acknowledged),
 // every move sent since is run through the same player move as the server's, over the level's
 // solids (its brush models, `remote_world`, the movers where the last frame put them, the other
@@ -35,7 +35,7 @@
 // strafe's gain. The drawn view turns by `Remote::speedjump_view` of the swing
 // (`cl_speedjump_view`). It needs `cl_predict 1`. Changed later, `cl_speedjump` acts next join.
 //
-// THE OTHER PLAYERS are run forward from their newest record (plugins/shooter/predict.hpp's
+// THE OTHER PLAYERS are run forward from their newest record (genres/shooter/predict.hpp's
 // `predict_other`) to the drawn time (the window's clock less the newest move's round trip plus
 // 0.02 s), their last command run for the difference (at most 255 ms) over the level's solids, so
 // they move every window frame; `cl_predict_players 0` draws them where the last frame put them.

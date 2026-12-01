@@ -1,5 +1,5 @@
 // A WATCHED RUN on the server's arena, for the senses' test and the `se-senses` lab: a SEER (the
-// bot, plugins/shooterbots/bot.hpp, with an aim skill) and a RUNNER (a plain pilot) fill two bot
+// bot, genres/shooterbots/bot.hpp, with an aim skill) and a RUNNER (a plain pilot) fill two bot
 // slots and each visits the arena's goals in turn, the runner starting from the east room's. Each
 // frame keeps where both stand, the seer's view, whether its senses see the runner, and the
 // truth beside it, for measuring only: whether a clear line joins their eyes at all (any facing),

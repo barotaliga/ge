@@ -1,4 +1,4 @@
-// plugins/classic/rulesets.hpp: every book starts with `default` and holds nothing there; every
+// genres/classic/rulesets.hpp: every book starts with `default` and holds nothing there; every
 // other ruleset turns off what this engine adds and refuses the rocket jump helpers; smackdown
 // holds the league's settings; the f_ruleset question is the word alone or with digits; the
 // answer reads server, version, ruleset and the aids; one answer every 20 seconds.

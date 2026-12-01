@@ -1,4 +1,4 @@
-// THE GAP TRICKS IN THE NAV (plugins/shooterbots/nav_gaps.hpp): over a lava pit 320 across, a trick
+// THE GAP TRICKS IN THE NAV (genres/shooterbots/nav_gaps.hpp): over a lava pit 320 across, a trick
 // at a hopper's speed is proven into a gap link (a jump past the maxspeed, `gap` set) that only a
 // jumper who takes gaps plans, while a narrow pit a run's jump crosses gives none (the graph's
 // own jumps hold it); and the look before a takeoff (`fly_jump`) lands across from the lip at a

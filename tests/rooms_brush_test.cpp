@@ -1,4 +1,4 @@
-// Brushes in a room level: the vault sample (plugins/rooms/levels/vault.gelv.txt) reads back from
+// Brushes in a room level: the vault sample (genres/rooms/levels/vault.gelv.txt) reads back from
 // its text and its bytes to the bit, a level without brushes still writes version 1, the CSG
 // keeps what can be seen (a floor under water) and drops what cannot (a wall's top under the
 // roof, the floor under a pillar, a pool's bottom on the floor), a brush that does not close is
@@ -60,7 +60,7 @@ rm::Level load(const char* rel) {
   return level;
 }
 
-rm::Level vault() { return load("plugins/rooms/levels/vault.gelv.txt"); }
+rm::Level vault() { return load("genres/rooms/levels/vault.gelv.txt"); }
 
 // Whether a triangle of the mesh from brush `b` facing `ny` (+1 up, -1 down) at height `y` covers
 // the point (x, z).
@@ -130,7 +130,7 @@ TEST(the_vault_reads_back_from_its_text_and_bytes_to_the_bit) {
 }
 
 TEST(a_level_without_brushes_still_writes_version_1) {
-  const rm::Level halls = load("plugins/rooms/levels/halls.gelv.txt");
+  const rm::Level halls = load("genres/rooms/levels/halls.gelv.txt");
   const std::vector<uint8_t> bytes = rm::encode(halls);
   CHECK(bytes[4] == 1);
   rm::Level back;

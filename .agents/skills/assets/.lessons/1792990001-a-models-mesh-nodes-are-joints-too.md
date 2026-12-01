@@ -1,7 +1,7 @@
 ---
 title: A model's mesh nodes load as joints, so a level of detail adds a joint
 date: 2026-10-23
-scope: engine/assets/gltf.cpp, engine/lab/model_sheets.cpp, plugins/skier/assets/skier/build.py
+scope: engine/assets/gltf.cpp, engine/lab/model_sheets.cpp, genres/skier/assets/skier/build.py
 concepts: [lod, joints, mesh-node, gltf, palette, detail]
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: A wing gliding near 4 lands only where the snow falls gentler than its glide; spiral down over it, then fly the final along it
 date: 2026-10-23
-scope: games/fall_line/sim/para_outing.cpp, plugins/paramotor/pilot.cpp
+scope: games/fall_line/sim/para_outing.cpp, genres/paramotor/pilot.cpp
 concepts: [landing, glide, spiral, final, stretch, terrain-following, crash]
 ---
 

@@ -1,4 +1,4 @@
-// Where the classic content comes from (plugins/classicenhance/source.hpp): the pack found
+// Where the classic content comes from (genres/classicenhance/source.hpp): the pack found
 // through a release zip's installer archive (an LHA archive behind a self-extractor's program),
 // in a zip directly, as a file and in an installed folder in any case; an unknown pack taken as the
 // player's own copy, unverified; a damaged one refused, with its digest, writing nothing; the full

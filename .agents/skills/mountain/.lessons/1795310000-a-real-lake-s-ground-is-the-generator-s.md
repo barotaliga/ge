@@ -1,7 +1,7 @@
 ---
 title: A mapped lake's ground is the generator's, not the elevation model's flat lake
 date: 2026-11-01
-scope: plugins/mountain/tarn/mapped.cpp
+scope: genres/mountain/tarn/mapped.cpp
 concepts: [mapped-lake, real-face, surface, banks, water-box, shore-mask, overdraw]
 ---
 

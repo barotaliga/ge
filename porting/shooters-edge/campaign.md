@@ -79,7 +79,7 @@ teleport_time, armortype, armorvalue, waterlevel, watertype, ideal_yaw, yaw_spee
 dmg_save, dmg_inflictor (entity), owner (entity), movedir v, message (string), sounds, noise,
 noise1, noise2, noise3 (strings).
 
-**The design consequence.** The loop (`plugins/shooter`) reads and writes entities through its
+**The design consequence.** The loop (`genres/shooter`) reads and writes entities through its
 own `Entity`, mirrored into the VM's field memory around each call (`program.hpp`). A layout is
 therefore a TABLE the mirror reads (name, offset, type, and whether the engine owns it), not a
 struct: the multiplayer layout and this one are two rows of tables, and a third game's program

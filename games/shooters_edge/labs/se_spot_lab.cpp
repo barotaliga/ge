@@ -21,7 +21,7 @@
 //   the cut, the player's box at the spot to scale.
 //
 // Every view is a CPU raster, so its bytes are the same on every machine. Without `--basedir` the
-// map is the fixture halls (plugins/brush), so CI needs no game data; with it and `--map` the
+// map is the fixture halls (genres/brush), so CI needs no game data; with it and `--map` the
 // pictures are of the player's own game and stay private.
 //
 // ge:summary Lab: one spot on a map from above, wireframes, inside views, depth, slopes, cuts, nav

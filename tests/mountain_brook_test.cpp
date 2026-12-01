@@ -1,4 +1,4 @@
-// plugins/mountain/tarn/brook.hpp: a real face's mapped streams are laid on its map. Each runs
+// genres/mountain/tarn/brook.hpp: a real face's mapped streams are laid on its map. Each runs
 // down its face's mapped line, its surface falling and never climbing, under the ground at every
 // point; where the generator's ground stands too far over it the line breaks. Open, the bed is cut
 // under the surface across the channel and the banks stand just over it, graded to the ground no

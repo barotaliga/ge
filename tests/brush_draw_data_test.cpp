@@ -1,4 +1,4 @@
-// The BSP renderer's scene (plugins/brush/app/draw_data.hpp) with a texture source: a texture
+// The BSP renderer's scene (genres/brush/app/draw_data.hpp) with a texture source: a texture
 // handed at twice the map's size gets a rectangle twice as large in an atlas of six mips, and its
 // faces' texture coordinates are doubled so the picture covers them as the map's own did; one at
 // a size that is no multiple keeps the map's own; and with no source the atlas is as before.

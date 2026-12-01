@@ -1,4 +1,4 @@
-// The pilot's air strafe (plugins/shooterbots/pilot.hpp `air_strafe`): a flight off the line to its
+// The pilot's air strafe (genres/shooterbots/pilot.hpp `air_strafe`): a flight off the line to its
 // target turns on the side key with its wish never past 90 degrees off the velocity, so the turn
 // takes nothing off the speed. Led into the turn instead (the view 45 degrees ahead of the velocity
 // with the side key alone), the wish lay 135 off and braked: on e1m4 a jump over the slime fell

@@ -2,7 +2,7 @@
 // (running, looking, jumping, walls, stairs, ramps, ledges, swimming, the water jump, slime and
 // lava, at 72, 20 and 10 steps a second) replayed through `frame_think`, `frame_program_move` and
 // `frame_move` step by step over its scene, our own state carried, each step within the tolerance
-// (plugins/shooter/frame_recording.hpp) with the discrete fields equal. A failure prints the
+// (genres/shooter/frame_recording.hpp) with the discrete fields equal. A failure prints the
 // scenario's first step out of tolerance and what differs. Then the two hosts on the original
 // move: the single-player clock moves a player once a frame by its newest command (the recorded
 // run, step for step), the multiplayer clock once a command by the command's own length, the
@@ -127,7 +127,7 @@ TEST(every_recorded_step_within_tolerance) {
       char buf[400];
       std::snprintf(buf, sizeof buf,
                     "%s step %d out of tolerance (%s): ours %g %g %g v %g %g %g clip %d, recorded "
-                    "%g %g %g v %g %g %g clip %d; next: read plugins/shooter/framemove.cpp",
+                    "%g %g %g v %g %g %g clip %d; next: read genres/shooter/framemove.cpp",
                     f.name.c_str(), c.index, c.mismatch.c_str(), c.ours.origin.x, c.ours.origin.y,
                     c.ours.origin.z, c.ours.velocity.x, c.ours.velocity.y, c.ours.velocity.z,
                     c.ours.clip, w.origin.x, w.origin.y, w.origin.z, w.velocity.x, w.velocity.y,

@@ -11,7 +11,7 @@
 //   config.cfg read and written, and autoexec.cfg is skipped.
 // - `server_order`: a dedicated server's `server.cfg`, then the command line (a server with
 //   layers passes its own: server/config.hpp).
-// - A classic game passes its own order (plugins/classic/content/load_order.hpp, run by Shooter's
+// - A classic game passes its own order (genres/classic/content/load_order.hpp, run by Shooter's
 //   Edge's `start_configs`).
 //
 // SAVING (`Console::save_text`, the `cfg_save` command) writes, in a stable order a diff can

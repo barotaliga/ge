@@ -7,7 +7,7 @@
 // carries them). With one, each kept line's recorded origin and velocity beside the classic
 // move's and the engine row's errors, the worst of each, and with --chart the path from above and
 // from the side and the errors by command, drawn as SVG and PNG. The body is the shooter plugin's
-// `shooter` tool (plugins/shooter/pmove_tool.hpp), which the engine does not link: the row names
+// `shooter` tool (genres/shooter/pmove_tool.hpp), which the engine does not link: the row names
 // the tool "shooter" and runs it through `Call::tool`. The tool answers one JSON object;
 // `pmove_answer` turns it into the Outcome a front door prints.
 //

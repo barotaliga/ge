@@ -34,14 +34,14 @@ world's water are in that game or plugin.
 | `engine/water/` | No GPU, simulation code: the bodies and the one query, the spectrum and the waves, the fetch, floating, swimming, the flowing grid, the optics (the colour as numbers) |
 | `engine/render/water*` | The water drawn: the surface's geometry tiers, its material, the GPU wave detail, the ripples, the foam, the caustics, the view under water, the waterline, the moving water's curtains and flow maps |
 | `engine/audio/` | The water's voices: lapping, a river, a waterfall, a splash, the muffle under water |
-| `plugins/shooter/` (M18e) | The classic swim preset and the water levels a brush world's contents give |
-| `plugins/skier/` | The clothed skier's swim preset: the suit and boots soaking, the skis' own float |
-| `plugins/mountain/` | Where a mountain's water is (a real face's lakes and streams, a tarn in a cirque) and the mountain's wind as a source of the engine's |
+| `genres/shooter/` (M18e) | The classic swim preset and the water levels a brush world's contents give |
+| `genres/skier/` | The clothed skier's swim preset: the suit and boots soaking, the skis' own float |
+| `genres/mountain/` | Where a mountain's water is (a real face's lakes and streams, a tarn in a cirque) and the mountain's wind as a source of the engine's |
 | `games/fall_line/` | Which water a map gets, lake ice on the map's day, falling in, skimming, the bot near water, the look's tuning |
 
 ## Wind (`engine/wind`, M24a)
 
-Today the only wind is the mountain's (`plugins/mountain/air`): a mean dealt by the map, three
+Today the only wind is the mountain's (`genres/mountain/air`): a mean dealt by the map, three
 gust sines and a veer, folded so it never blows up the slope. M24a makes wind an engine
 concept with the mountain's as one configuration of it, and every digest holds: the mountain's
 `wind_at` keeps its bits, read through the engine's function from a spec with its own
@@ -241,7 +241,7 @@ The swimmer is sampled at three heights (feet, waist, eyes) into an **immersion 
   acceleration toward it and a friction scaled by the immersion level; when there is no input
   the swimmer **sinks at a slow fixed speed**; at the surface a jump out onto a ledge in front
   ("the water jump") lifts him over the lip. No buoyancy, no drag curves: the numbers are the
-  feel. `plugins/shooter` holds the classic preset (M18e) and its lab holds its trajectories to
+  feel. `genres/shooter` holds the classic preset (M18e) and its lab holds its trajectories to
   the recorded ones.
 - **The body regime** (physical): force-driven through the same probes as floating. The body's
   density against the water's (a person with air in the lungs floats just barely), what he is
@@ -262,7 +262,7 @@ The swimmer is sampled at three heights (feet, waist, eyes) into an **immersion 
     the engine does not know the world's solids.
 
 Presets: `water::default_swimmer()` (a person in a swimsuit in temperate water), the classic one
-in `plugins/shooter`, the clothed skier in `plugins/skier`. The swimmer emits the same splash
+in `genres/shooter`, the clothed skier in `genres/skier`. The swimmer emits the same splash
 events as a float, plus strokes and breaths for the sound.
 
 The body regime treats the swimmer as an upright column of his own height (eyes plus 12 cm),
@@ -660,7 +660,7 @@ the picture, and the sun glitters only where the mirror shows the sky. With the 
 it is the mirror of the water below, for the total internal reflection. THE VIEW UP: the world over
 the level drawn from the surface straight over the eye looking up across 150 degrees, read along
 each refracted ray; a ray bent out nearer level than 72 degrees is read at that rim along its
-bearing. A classic map's are `plugins/brush/app/bsp_views.hpp` (§ A classic map's pools).
+bearing. A classic map's are `genres/brush/app/bsp_views.hpp` (§ A classic map's pools).
 
 **Built (the gusts, the stir and the day on the water; `WaterDraw::gusts`, `stir`, `daylight`).**
 The wind never blows evenly: with `gusts` on, the short waves (the detail band and its tail's
@@ -683,7 +683,7 @@ off it.
 The detail waves' interference shows as a regular hatch in the glitter a few centimetres under an
 eye at the surface; the GPU detail FFT (M24g2) replaces them.
 
-## A classic map's pools (`plugins/brush/app/bsp_liquids.hpp`, `bsp_views.hpp`)
+## A classic map's pools (`genres/brush/app/bsp_liquids.hpp`, `bsp_views.hpp`)
 
 A classic map's water lies level in rooms, so its pools are drawn as rooms make them:
 
@@ -908,7 +908,7 @@ gets is the engine's own `gpu-water` once it is. Packaging's `scaffold` job grow
 Not yet: waking a lake or a volume into a flow region when the game breaks what held it (a game
 lays the region with `add_flow` and `fill_to` today); a window of the GPU's water in a game repo.
 
-## Fall Line's tarn (`plugins/mountain/tarn`, M24l)
+## Fall Line's tarn (`genres/mountain/tarn`, M24l)
 
 The generator lays no water, so no dealt map moves; a game lays it after, as a `MapLake` in
 `Level::lakes` (`mountain/mapgen/types.hpp`). Fall Line's free ride lays one tarn
@@ -967,7 +967,7 @@ The generator lays no water, so no dealt map moves; a game lays it after, as a `
   stands off the shore over a MOAT of open water up to 6 m wide (`moat_of`), the shore melting
   first. `MapLake::thaw` carries it.
 
-## A real face's lakes (`plugins/mountain/tarn/mapped.hpp`, M24l2)
+## A real face's lakes (`genres/mountain/tarn/mapped.hpp`, M24l2)
 
 A real face's standing water comes off the open map data with its hints (`real_hints.hpp`'s
 `HintLake`, baked by `make lab LAB=real-hints ARGS="--bake --fetch --water --write"`): every
@@ -994,7 +994,7 @@ it: a game lays them after it, as the free ride lays its tarn.
   ARGS="--face=alpine-1 --views=tarn-high --day=200"` shows a face's largest lake open in
   summer; `--day=40` frozen.
 
-## A real face's streams (`plugins/mountain/tarn/brook.hpp`, M24l5)
+## A real face's streams (`genres/mountain/tarn/brook.hpp`, M24l5)
 
 A real face's running water comes off the open map data with its lakes (`HintStream`, baked by
 the same `--water` bake): every brook and river the map draws as a line (`waterway` stream or
@@ -1023,7 +1023,7 @@ kept bit for bit where a face has none.
   --views=stream,stream-high --day=200"` follows a face's longest stream in summer; `--day=40`
   shows its gully under the snow.
 
-## The valley's reservoir (`plugins/mountain/tarn/reservoir.hpp`, M24l5)
+## The valley's reservoir (`genres/mountain/tarn/reservoir.hpp`, M24l5)
 
 A dealt map has no mapped water, so the free ride builds a reservoir after its tarn: an earth
 dam across one of the mountain's valleys and the water it holds (`MapLake` in `Level::lakes`,

@@ -1,4 +1,4 @@
-// Tests: the engine-side layouts by program form (plugins/progs/layout.hpp): the single-player
+// Tests: the engine-side layouts by program form (genres/progs/layout.hpp): the single-player
 // table at its offsets, both tables resolved by name, the form picked by the header's crc and
 // refused when the game does not provide it, the compiler stamping the form a program declares,
 // and the VM's STATE writing through the form's offsets.

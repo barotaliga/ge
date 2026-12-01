@@ -1,7 +1,7 @@
 ---
 title: A map load on the window's thread froze it for seconds; read on a thread, compile while drawing
 date: 2026-11-04
-scope: games/shooters_edge/client/main.cpp, games/shooters_edge/client/map_load.hpp, games/shooters_edge/client/world_draw.hpp, plugins/classic/enhance/cached.cpp
+scope: games/shooters_edge/client/main.cpp, games/shooters_edge/client/map_load.hpp, games/shooters_edge/client/world_draw.hpp, genres/classic/enhance/cached.cpp
 concepts: [freeze, hitch, map-load, background-load, pipelines, find-cache, sha256, enhance, title, spinner]
 ---
 

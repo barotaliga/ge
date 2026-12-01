@@ -14,7 +14,7 @@
 // health), so a run replays to the bit.
 //
 // A PARTY OF BOTS (`partners`): the leader and his partners each run the way through, the map's
-// work split between them by plugins/shooterbots/party.hpp (each stop to the nearest; seen places
+// work split between them by genres/shooterbots/party.hpp (each stop to the nearest; seen places
 // and secrets shared; the exit once nothing is left for any), so a party clears a map at 100%
 // sooner than one bot alone.
 //
@@ -63,7 +63,7 @@ struct EpisodeOptions {
   int maps = 8;              // at most this many maps
   double map_seconds = 600;  // a map's time before it is called unfinished, s
   std::vector<sb::AimSkill> skills = {sb::AimSkill::expert};  // one companion each
-  // THE PARTY (plugins/shooterbots/party.hpp): partners who run the way through beside the
+  // THE PARTY (genres/shooterbots/party.hpp): partners who run the way through beside the
   // leader, one each, the map's work split among them (nearest takes it), the exit waiting for
   // all of it; players 2.. after the leader, before the companions.
   std::vector<sb::AimSkill> partners;

@@ -466,15 +466,15 @@ export function selftestCases() {
     C("read", "grep a licence word with lines of context round it", "Bash", { command: `grep -rn -A20 GPL ${gpl2}` }, [], "record GPL-2.0-or-later"),
     C("read", "grep a code word beside a licence word", "Grep", { pattern: "GPL|physics", path: gpl2 }, [], "record GPL-2.0-or-later"),
     C("ignored", "Read a GPL directory of another worktree of this repository", "Read", { file_path: join(wt, "games/shooter/rules.cpp") }, [], "allow"),
-    C("ignored", "Read our own GPL plugin's code", "Read", { file_path: join(ROOT, "plugins/shooter/aim_help.cpp") }, [], "allow"),
+    C("ignored", "Read our own GPL plugin's code", "Read", { file_path: join(ROOT, "genres/shooter/aim_help.cpp") }, [], "allow"),
     C("ignored", "Read engine code", "Read", { file_path: join(ROOT, "tools/lift.mjs") }, [], "allow"),
     C("write", "Edit engine code after a GPL-2 read", "Edit", { file_path: join(ROOT, "engine/core/prng.hpp") }, g2, "deny"),
-    C("write", "Write a GPL-2 plugin's code after a GPL-2 read", "Write", { file_path: join(ROOT, "plugins/shooter/new_move.cpp") }, g2, "allow"),
+    C("write", "Write a GPL-2 plugin's code after a GPL-2 read", "Write", { file_path: join(ROOT, "genres/shooter/new_move.cpp") }, g2, "allow"),
     C("write", "Write a clean-room brief after a GPL-2 read", "Write", { file_path: join(ROOT, "docs/clean-room/step/answers.md") }, g2, "allow"),
     C("write", "Edit a skill's Markdown after a GPL-2 read", "Edit", { file_path: join(ROOT, ".agents/skills/lift/SKILL.md") }, g2, "allow"),
     C("write", "shell redirect into engine code after a GPL-2 read", "Bash", { command: `cat > ${join(ROOT, "engine/core/new.cpp")} <<'EOF'\nint q;\nEOF` }, g2, "deny"),
     C("write", "sed -i on a Fall Line file after a GPL-2 read", "Bash", { command: `sed -i s/a/b/ games/fall_line/sim/step.cpp` }, g2, "deny"),
-    C("write", "Edit a GPL-2 plugin's code after a GPL-3 read", "Edit", { file_path: join(ROOT, "plugins/shooter/new_move.cpp") }, g3, "deny"),
+    C("write", "Edit a GPL-2 plugin's code after a GPL-3 read", "Edit", { file_path: join(ROOT, "genres/shooter/new_move.cpp") }, g3, "deny"),
     C("write", "Edit engine code with nothing read", "Edit", { file_path: join(ROOT, "engine/core/prng.hpp") }, [], "allow"),
   ];
   return { tmp, cases };

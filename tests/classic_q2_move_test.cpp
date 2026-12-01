@@ -1,4 +1,4 @@
-// Tests: Quake II's player move (plugins/classic/q2_move.hpp) over brush worlds written as
+// Tests: Quake II's player move (genres/classic/q2_move.hpp) over brush worlds written as
 // version 38 maps. A player on a floor stays put to the eighth; running caps at 300; the jump
 // adds 270 and must be pressed afresh; an 18-unit step is climbed and a 24-unit one is not; a
 // steep slope is no ground; ducking caps the run at 100 and lowers the view; a fast landing

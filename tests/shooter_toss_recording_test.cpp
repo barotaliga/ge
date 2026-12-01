@@ -2,7 +2,7 @@
 // (a bouncing grenade at 13 ms and 100 ms frames, a missile, a tossed gib, a flying nail against
 // the floor and the wall of one scene, measured from the classic loop) replayed through
 // `physics_toss` frame by frame, our own state carried, each frame within the tolerance
-// (plugins/shooter/toss_recording.hpp) with on the ground and hit equal. A failure prints the
+// (genres/shooter/toss_recording.hpp) with on the ground and hit equal. A failure prints the
 // flight's first frame out of tolerance and what differs.
 //
 // ge:summary Tests: thrown entities against every recorded frame, within tolerance
@@ -77,7 +77,7 @@ TEST(every_recorded_frame_within_tolerance) {
                            c.mismatch + "): ours z " + std::to_string(c.ours.origin.z) + " vz " +
                            std::to_string(c.ours.velocity.z) + ", recorded z " +
                            std::to_string(w.origin.z) + " vz " + std::to_string(w.velocity.z) +
-                           "; next: read the step in plugins/shooter/physics.cpp's physics_toss");
+                           "; next: read the step in genres/shooter/physics.cpp's physics_toss");
       break;
     }
   }

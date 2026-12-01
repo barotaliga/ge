@@ -1,7 +1,7 @@
 ---
 title: A see-through held weapon is a moving screen door, and a lab must number its redraws
 date: 2026-11-10
-scope: engine/render/viewmodel.wgsl, plugins/shooter/quick_weapon.hpp, games/shooters_edge/labs/gpu_se_quickweapon_lab.cpp
+scope: engine/render/viewmodel.wgsl, genres/shooter/quick_weapon.hpp, games/shooters_edge/labs/gpu_se_quickweapon_lab.cpp
 concepts: [quick-weapon, ghost-weapon, opacity, screen-door, dither, taa, view-model, lab-redraw]
 ---
 

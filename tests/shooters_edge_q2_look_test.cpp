@@ -1,5 +1,5 @@
 // Tests: Quake II's effect and render bits read into the picture's look
-// (plugins/classic/q2_look.hpp, the missiles q2/client/q2_missile.hpp): the shells' colours in
+// (genres/classic/q2_look.hpp, the missiles q2/client/q2_missile.hpp): the shells' colours in
 // their order (quad blue, invulnerability red, both magenta, a power shield green, god mode white),
 // the plain copy under a shell, see-through (translucent alone, a beam, the BFG), an item's spin
 // and glow, the glow's pulse and its floor, the shots' trails by their bits, and a body's piece

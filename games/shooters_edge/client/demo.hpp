@@ -235,7 +235,7 @@ struct DemoBlow {
 };
 
 inline constexpr size_t kKeptBlows = 8;
-// The light styles a level keeps (the renderer's, plugins/brush/app/draw_data.hpp's kLightStyles).
+// The light styles a level keeps (the renderer's, genres/brush/app/draw_data.hpp's kLightStyles).
 inline constexpr size_t kDemoLightStyles = 64;
 
 // An item taken and coming back, as a live stream of our server tells it (the ge set's `item-back`,
@@ -290,7 +290,7 @@ struct DemoState {
   // The level's light styles as the server set them (Quake's light-style message, Quake II's
   // settings strings from 800): letters 'a' dark .. 'm' as baked .. 'z', ten a second; "" steady.
   std::array<std::string, kDemoLightStyles> light_styles;
-  // The level's place names as the recording kept them (`//loc` lines, plugins/classic/locs.hpp);
+  // The level's place names as the recording kept them (`//loc` lines, genres/classic/locs.hpp);
   // empty when it kept none.
   ge::classic::Locs places;
   double time = 0;   // the demo's clock, s
@@ -333,7 +333,7 @@ struct DemoState {
   // last one started on (the axe's swing); the window's hand fires on each (client/held.cpp).
   int own_shots = 0, own_shot_frame = 0;
   // Quake II: the player's move as the last frame sent it: its velocity, units/s, and its flags
-  // (plugins/classic/q2_move.hpp's kSqDucked, kSqOnGround).
+  // (genres/classic/q2_move.hpp's kSqDucked, kSqOnGround).
   sh::Vec3f q2_velocity;
   int q2_move_flags = 0;
   // Client: the player's velocity came in his last player state; single: in the clientdata.

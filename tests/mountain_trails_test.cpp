@@ -1,4 +1,4 @@
-// plugins/mountain/app/trails.hpp: the trail map. The fine window centres on its grid and moves
+// genres/mountain/app/trails.hpp: the trail map. The fine window centres on its grid and moves
 // once the camera leaves its middle half; a stamp's reach is tested against a square. On a device
 // (skipped without one): a stamp lands in the fine map with its cross-section (the root of its
 // depth on the axis, falling off across it, the berm beside it, the floor pressed), two stamps

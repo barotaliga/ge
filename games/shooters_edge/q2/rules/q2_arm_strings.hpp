@@ -1,6 +1,6 @@
 // QUAKE II'S WEAPONS' STRINGS FOR THE RULES (classic remix's `cr_items q2` on the classic rules):
 // every sample, effect name and obituary word the rules' Quake II weapons (common_q2_arms.cpp)
-// pass, built from plugins/classic/q2_arms.hpp and never typed again. Both programs add them
+// pass, built from genres/classic/q2_arms.hpp and never typed again. Both programs add them
 // after their own strings (and the campaign's after Quake II's monsters'), at `kQ2ArmStringBase`.
 //
 // - **The list** (`kQ2ArmStrings`): the hand's one-shot sounds, the bullets' five samples, every

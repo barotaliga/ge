@@ -1,14 +1,14 @@
 // THE PLAYER'S OWN MOVES RUN AHEAD OF A SERVER OF QUAKE II (q2_remote.hpp): from the newest
 // state the server sent of the player (the frame's packed origin, velocity, flags, timer, gravity
 // and delta angles), every move sent since the one the server last acknowledged is run through the
-// Quake II's own player move (plugins/classic/q2_move.hpp), over the level's brushes and the
+// Quake II's own player move (genres/classic/q2_move.hpp), over the level's brushes and the
 // movers where the newest frame put them, so the player moves the frame his hands do, not a round
 // trip later. The move is the one the server runs: the same integer state, the same command (the
 // jump as the up move), the air acceleration the server states (configstring `air_accelerate`),
 // and on our server the whole feel it runs the move on (svc 122: `q2_feel_of`).
 //
 // A frame that proves the prediction wrong by 4 to 64 units is not snapped but folded into a
-// correction that decays (plugins/shooter/predict.hpp's `Smoothing`): the newest move is predicted
+// correction that decays (genres/shooter/predict.hpp's `Smoothing`): the newest move is predicted
 // from the old base and from the new one, and the difference is the correction. A frame with the
 // no-prediction flag (a teleport's hold, a pause) or more moves unacknowledged than the ring keeps
 // draws the server's place.
@@ -16,7 +16,7 @@
 // THE OTHER PLAYERS (`q2_predict_others`), on our server, which sends after each frame every
 // other player's state and the move it last ran of his, with the milliseconds since (svc 124, to a
 // client that asked: q2/net/q2_net_server.hpp): each is run forward by the QuakeWorld join's rule
-// (`other_msec`, plugins/shooter/predict.hpp: from the state's time to the window's time less the
+// (`other_msec`, genres/shooter/predict.hpp: from the state's time to the window's time less the
 // measured round trip plus 20 ms, at most 255 ms) with that move through Quake II's move, so he
 // is drawn where he is now, not where the last 10 Hz frame had him. `cl_predict_players 0` draws
 // the frames' places.
@@ -35,7 +35,7 @@
 //
 // MOVERS RUN ON (`cl_predict_movers`): each door, plat and train runs on through the replay at the
 // speed the last two frames show it going (by their server times), stopping where it was seen
-// standing (plugins/shooter/predict.hpp, `MoverTrack`), and carries the player who stands on it or
+// standing (genres/shooter/predict.hpp, `MoverTrack`), and carries the player who stands on it or
 // shoves him where it moves into him; so a lift ridden or a door run through is where the server
 // will have it when it runs the move; the window draws them there too (`q2_draw_movers_ahead`),
 // so the lift is under his feet. The server moves them once a frame (100 ms), so they run on in
@@ -70,7 +70,7 @@ struct Q2ClientEnd;
 inline constexpr int kSqSentRing = 64;  // the moves kept by outgoing sequence
 
 // A brush model the prediction runs over: where the newest frame put it, how fast it goes and how
-// far it runs on before it stops (plugins/shooter/predict.hpp, `mover_motion`), and its turn.
+// far it runs on before it stops (genres/shooter/predict.hpp, `mover_motion`), and its turn.
 struct Q2Mover {
   uint32_t model = 0;
   ge::shooter::Vec3f at, velocity;

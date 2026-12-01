@@ -1,7 +1,7 @@
 ---
 title: A shot button's spot is reached without what it opens, never on a mover, and secret doors are its doors
 date: 2026-11-29
-scope: plugins/shooterbots/way_gates.cpp, plugins/shooterbots/buttons.cpp, plugins/shooterbots/pilot.cpp
+scope: genres/shooterbots/way_gates.cpp, genres/shooterbots/buttons.cpp, genres/shooterbots/pilot.cpp
 concepts: [shot-button, shotplace, way-shot-sides, sink, ridden, func-door-secret, button-opens, mover, wait]
 ---
 

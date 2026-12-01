@@ -1,4 +1,4 @@
-// LAB `se-aimturn`: HOW THE AIM HELP TURNS THE VIEW (plugins/shooter/aim_turn.hpp). A player 500
+// LAB `se-aimturn`: HOW THE AIM HELP TURNS THE VIEW (genres/shooter/aim_turn.hpp). A player 500
 // units ahead strafes left and right; the helped player's own aim (his mouse) follows him late and
 // a few degrees off, and he fires ten shots a second from `--from` to `--to` seconds. The server
 // bends each shot by the view he sends (`aim_help` at the default leeway, 24 across and 48 up and
@@ -124,7 +124,7 @@ const gl::LabSpec kSpec{
     "se-aimturn",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "plugins/shooter/aim_turn (the view turned onto the aim help's bend)",
+    "genres/shooter/aim_turn (the view turned onto the aim help's bend)",
     "shooter",
     "Does the helped player's view close on the player his shots were bent onto, ride him while "
     "he fires, and come back to his own aim after?",

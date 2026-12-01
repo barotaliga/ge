@@ -1,5 +1,5 @@
-// A MAP FILE AS THE MOD SERVER PLAYS IT: a version 29 or BSP2 map read (plugins/brush), its brush
-// models built as the server traces them (plugins/shooter/bsp_world.hpp), its entity lump as the
+// A MAP FILE AS THE MOD SERVER PLAYS IT: a version 29 or BSP2 map read (genres/brush), its brush
+// models built as the server traces them (genres/shooter/bsp_world.hpp), its entity lump as the
 // entity text, and its visibility and hearing sets answering the server's `vis` hook.
 //
 // `read_bsp_map` fills a `BspMap` and the `MapSpec` `load_map` takes (name, models, entities);

@@ -1254,7 +1254,7 @@ const gl::LabSpec kSpec{
     "se-reach",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "the bots' nav over every item of a map (plugins/shooterbots/map_nav.hpp, "
+    "the bots' nav over every item of a map (genres/shooterbots/map_nav.hpp, "
     "games/shooters_edge/labs/se_reach_lab.cpp)",
     "bots",
     "Can a bot get to every item of a map and back, by the routes its nav proves?",

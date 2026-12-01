@@ -55,7 +55,7 @@ module (a QuakeWorld server's print filter, a Quake client's demo pause).
    ledgers for the same thing; `porting/shooters-edge/common-settings.md` for a setting; the
    system's page under `docs/porting/`.
 2. **It exists: lift it.** Move the code to the lowest layer whose games all mean the same by it
-   (engine, shooter kit, `plugins/classic`, never one game's module), keep the first game's
+   (engine, shooter kit, `genres/classic`, never one game's module), keep the first game's
    behaviour bit for bit, and let the new game reuse it. Only what truly differs stays per game,
    as data or a flag (Quake II's print filter is QuakeWorld's without chat's exception). A setting
    becomes one setting in our name, the new game's spelling a synonym (with a value map when only

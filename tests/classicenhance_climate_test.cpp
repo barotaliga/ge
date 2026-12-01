@@ -1,4 +1,4 @@
-// plugins/classicenhance/climate.hpp: every level of the classic pack has its air, played in the
+// genres/classicenhance/climate.hpp: every level of the classic pack has its air, played in the
 // evening or at night, in a wind, under low cloud; the lookup takes any case and the pack's path;
 // an unknown map gets the fallback; the warm pools steam in the cold levels and the breath shows
 // in the cold halls; the lava warms the air at its edge and not across a hall.

@@ -1,5 +1,5 @@
 // LAB `se-recipes`: THE MOVES PEOPLE MAKE AGAIN AND AGAIN, read off a folder of recorded games as
-// recipes a bot can play back (plugins/shooterbots/recipes.hpp, docs/goals/M18r.md § 0r). Every
+// recipes a bot can play back (genres/shooterbots/recipes.hpp, docs/goals/M18r.md § 0r). Every
 // demo in `--dir` (or `--file`; by default a few short matches written in code on the fixture
 // halls) is scanned with every player's track (client/demo_scan.hpp), each track read as hops on
 // its map's hulls (shooterbots/hops.hpp) and cut into HOP STARTS (from a stand or a walk to the
@@ -982,7 +982,7 @@ const gl::LabSpec kSpec{
     "se-recipes",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "plugins/shooterbots/recipes.hpp over many demos (games/shooters_edge/labs/se_recipes_lab.cpp, "
+    "genres/shooterbots/recipes.hpp over many demos (games/shooters_edge/labs/se_recipes_lab.cpp, "
     "client/demo_scan.hpp, wire_view.hpp)",
     "bots",
     "Which moves do people make again and again that a bot could copy, read off their recorded "

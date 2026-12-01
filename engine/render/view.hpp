@@ -25,7 +25,7 @@
 // the light the clear day would put on the ground, so it follows the hour and the night), and
 // the visual range of a fog or a fall, which closes every surface into the sky behind it. The
 // default is a clear sky: nothing changes. What a world's weather kinds mean in these numbers is
-// the world's (plugins/mountain/app/weather_look.hpp); wgsl/frame.wgsl reads them.
+// the world's (genres/mountain/app/weather_look.hpp); wgsl/frame.wgsl reads them.
 //
 // THE REACH a frame is drawn to is `FrameView::reach_m`: past half of it a mist closes every
 // surface but the cloud into the sky behind its pixel (the sky under the horizon drawn as the

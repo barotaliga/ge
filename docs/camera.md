@@ -26,7 +26,7 @@ rigs it uses and writes their numbers as rows.
 ```
 games/<game>          its ladder (which rigs, in which order, their rows), its director (when to
         │             cut), what its subject is, its cvars' defaults and units
-plugins/<world>       a world's own readings for a rig, when a world has them (none yet: the
+genres/<world>       a world's own readings for a rig, when a world has them (none yet: the
         │             mountain's lean is the ground callback below, read by any boom)
 engine/camera         the pose, the followers, the subject, the rigs, the modifiers, the world
         │             queries (ground, line clear, obstacles), the transitions, the camera
@@ -198,7 +198,7 @@ as recorded and rebuilt.
 **Quake II's view is the rules'.** On Quake II's rules (a map of brushes) the server works the
 view out once a rules frame (0.1 s) and sends it in the player state, so every client, ours or
 another, shows the same view; the window turns its own bob, roll and kick off and eases what the
-rules sent between their frames. `plugins/classic/q2_view.hpp` is the rule, any game on the
+rules sent between their frames. `genres/classic/q2_view.hpp` is the rule, any game on the
 Quake II's rules calls it, and its server settings are:
 
 | What | The rules' view | Server cvars (defaults) |

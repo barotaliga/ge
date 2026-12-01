@@ -13,16 +13,16 @@ server's behaviour is [`server.md`](server.md); recordings and TV are [`demos.md
 | Engine | `engine/net/guard.hpp` | Anti-cheat on what a client sends: off range, off grid, flood, future views, scored |
 | Engine | `engine/net/voice.hpp`, `engine/vfs/partial.hpp` | Voice, the download origin's wire body: one body every protocol carries alike |
 | Engine | `engine/net/replicate.hpp`, `session.hpp`, `node.hpp` | The engine's OWN protocol (replication, sessions, up to 32 peers) for a game that needs no stock interop |
-| Classic plugin | `plugins/classic/protocol/channel.hpp` | The classic net channel: sequences, reliable bit and resend, qport, rate, choke |
-| Classic plugin | `plugins/classic/protocol/info.hpp` | Info strings: get, set, remove, star keys, names cleaned and unique |
-| Classic plugin | `plugins/classic/protocol/download_pace.hpp` | A server's download pieces: by the rate (Quake's) or filling the packet (Quake II's), and the pause after each |
-| Classic plugin | `plugins/classic/protocol/wire.hpp`, `directions.hpp` | Sizes, quantization, fields, CRC-16; Quake II's 162 directions |
+| Classic plugin | `genres/classic/protocol/channel.hpp` | The classic net channel: sequences, reliable bit and resend, qport, rate, choke |
+| Classic plugin | `genres/classic/protocol/info.hpp` | Info strings: get, set, remove, star keys, names cleaned and unique |
+| Classic plugin | `genres/classic/protocol/download_pace.hpp` | A server's download pieces: by the rate (Quake's) or filling the packet (Quake II's), and the pause after each |
+| Classic plugin | `genres/classic/protocol/wire.hpp`, `directions.hpp` | Sizes, quantization, fields, CRC-16; Quake II's 162 directions |
 | Engine | `engine/net/http_fetch.hpp` | An HTTP GET for any game: https, proxy (a tunnel for https), redirects, chunks, failure words |
 | Engine | `engine/net/tls_stream.hpp` | TLS 1.2 and 1.3 over caller-carried bytes (Mbed TLS): the system's roots, the name checked, a test server |
-| Classic plugin | `plugins/classic/content/web_downloads.hpp` | Downloads from a server's web address or a GitHub repository, several at once, file lists, the channel behind: Quake II's `dlserver`, our QuakeWorld server's `*dlserver` (and the `sv_dlURL` other servers name), the `cl_http_*` settings in the classic layer; resumed, checked by the digest, held to `cl_http_maxrate`, a server's own certificate trusted by its pin |
+| Classic plugin | `genres/classic/content/web_downloads.hpp` | Downloads from a server's web address or a GitHub repository, several at once, file lists, the channel behind: Quake II's `dlserver`, our QuakeWorld server's `*dlserver` (and the `sv_dlURL` other servers name), the `cl_http_*` settings in the classic layer; resumed, checked by the digest, held to `cl_http_maxrate`, a server's own certificate trusted by its pin |
 | Engine | `engine/net/file_server.hpp`, `engine/server/web_files.hpp` | A dedicated server's own files over HTTPS (`sv_http_*`): ranges, digests, its own certificate, fair caps per player and in all |
-| Classic plugin | `plugins/classic/content/web_serve.hpp` | What a classic server's web files answer: its game folder, the kinds it sends, its own download switches |
-| Shooter kit | `plugins/shooter/usercmd.hpp`, `predict.hpp` | The client's commands and prediction (`movement.md`) |
+| Classic plugin | `genres/classic/content/web_serve.hpp` | What a classic server's web files answer: its game folder, the kinds it sends, its own download switches |
+| Shooter kit | `genres/shooter/usercmd.hpp`, `predict.hpp` | The client's commands and prediction (`movement.md`) |
 | Shell | `games/shooters_edge/net/protocol.hpp` | The family named in the game's net namespace |
 | Shell | `games/shooters_edge/net/antilag.hpp`, `qw_hits.hpp` | Lag compensation for hitscan (origin history, rewinds); shots and hits per weapon |
 | Shell | `games/shooters_edge/net/qw_browse.hpp` | The classic status query and master list for the engine's server list |

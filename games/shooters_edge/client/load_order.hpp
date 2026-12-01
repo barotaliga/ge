@@ -1,8 +1,8 @@
 // THE ORDER EACH CLASSIC GAME LOADS IN, as the client names it: the table in
-// plugins/classic/content/load_order.hpp (each game's files' ranks and its startup configs), its
+// genres/classic/content/load_order.hpp (each game's files' ranks and its startup configs), its
 // names brought into the client's namespace for client/install_configs.hpp and the window.
 //
-// ge:summary The client's names for each classic game's load order in plugins/classic/content
+// ge:summary The client's names for each classic game's load order in genres/classic/content
 // ge:keywords load-order startup-order using-declarations
 // ge:skill shooter console
 // ge:test tests/shooters_edge_install_configs_test.cpp

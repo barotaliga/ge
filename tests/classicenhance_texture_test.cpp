@@ -1,4 +1,4 @@
-// One texture enhanced (plugins/classicenhance/texture.hpp), on pictures made here: every map at
+// One texture enhanced (genres/classicenhance/texture.hpp), on pictures made here: every map at
 // `scale` times the size; a flat colour stays that colour, flat in height and facing straight out;
 // a hard vertical edge stays hard (no texel half way across it a texel away) and its normal map
 // leans across it, not along it; the picture tiles (its first and last columns agree as a

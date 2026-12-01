@@ -31,7 +31,7 @@ struct RouteMarks {
   // Each blast jump's flight: its points from the take-off to the landing (two at least).
   std::vector<std::vector<std::array<float, 3>>> blasts;
   std::vector<bool> combos;  // by blast: a combo (a grenade and a rocket), drawn violet; none: no
-  // A party of bots (plugins/shooterbots/party.hpp): the other bots' tracks. With any, every track
+  // A party of bots (genres/shooterbots/party.hpp): the other bots' tracks. With any, every track
   // is drawn in its bot's own colour (`kPartyColours`, the first's the `track`), not by time.
   std::vector<std::vector<std::array<float, 3>>> party;
 };

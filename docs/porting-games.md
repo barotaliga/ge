@@ -40,8 +40,8 @@ Dependencies run down only: shell → game module → plugins → engine.
 | Layer | Home | What it holds | Its settings |
 | --- | --- | --- | --- |
 | **Engine** | `engine/` | Any genre: the picture, sound, input, the window, files and packs (`vfs`), the network, the dedicated server and lobby, the console, saves, replays, mods, labs, `ge`. The sky, clouds, weather and wind. The live map's drawing (`engine/overview`; a game brings only an adapter, `docs/shooters-edge.md` § the checklist, step 13) | `r_`, `s_`, `vid_`, `in_`, `m_`, `net_`, `con_`, `scr_`, the sky's and weather's cvars |
-| **Shooter plugin** | `plugins/shooter/` (with the readers `plugins/brush`, `plugins/morph`, the VMs `plugins/progs`) | What every shooter shares: the move, the loop, the protocol family, the content layer (search path, open calls), weapons and projectiles as mechanisms, the HUD's parts, demos and recording, the scoreboard, match state, movers (doors, lifts, trains), item roles; the bots any shooter links are `plugins/shooterbots` beside it | The move and loop (`sv_`, `pm_`, `plugins/shooter/settings.hpp`), the shared HUD, demo and view settings |
-| **Classic enhance** | `plugins/classicenhance/` | Better looks and sound for the player's own packs | One classic-enhance switch per effect (`switches.hpp`); every effect can be turned off |
+| **Shooter plugin** | `genres/shooter/` (with the readers `genres/brush`, `genres/morph`, the VMs `genres/progs`) | What every shooter shares: the move, the loop, the protocol family, the content layer (search path, open calls), weapons and projectiles as mechanisms, the HUD's parts, demos and recording, the scoreboard, match state, movers (doors, lifts, trains), item roles; the bots any shooter links are `genres/shooterbots` beside it | The move and loop (`sv_`, `pm_`, `genres/shooter/settings.hpp`), the shared HUD, demo and view settings |
+| **Classic enhance** | `genres/classicenhance/` | Better looks and sound for the player's own packs | One classic-enhance switch per effect (`switches.hpp`); every effect can be turned off |
 | **Game module** | Each classic game's own files: its profile row, adapter, rules, poses, bar, demo and net files (Quake II's are the `q2_*` files under `games/shooters_edge/`) | That game's rules, items, weapons' numbers, monsters, file formats as the game reads them, protocol version, demo format, menus' art | Settings only that game has, registered by its module |
 | **Shell** | `games/shooters_edge/` | The menus, the game picker and pack loading, the server browser, remix | The shell's own (`hud_style`, the menus) |
 
@@ -62,7 +62,7 @@ that reads every game's demos is the plugin's; one that reads one game's format 
 | Layer | Settings and commands | Home |
 | --- | --- | --- |
 | Engine | The window (`vid_fullscreen`, `vid_display`, `volume`), the demo video (`demovideo_`, video.cfg), a hosting window's lobby words and settings (`ready`, `team`, `sv_lobby`, `sv_port`, `sv_maxclients`, `sv_login`), the dedicated server's `sv_` and `net_` | `engine/platform/window_cvars.hpp`, `engine/capture/video_cfg.hpp`, `engine/server/listen_console.hpp`, `engine/server/server.hpp` |
-| Shooter plugin | The move buttons and mouse look (`+forward` ... `+attack2`, `sensitivity`, `m_invert`, `lookspring`, `cl_run`, `cl_yawspeed`), what a player does with a demo (`demo_speed`, `demo_seek`, `demo_skip`, `demo_next`, `demo_bar`, `demo_lerp`), the move and loop | `plugins/shooter/controls.hpp`, `plugins/shooter/demo_transport.hpp`, `plugins/shooter/settings.hpp` |
+| Shooter plugin | The move buttons and mouse look (`+forward` ... `+attack2`, `sensitivity`, `m_invert`, `lookspring`, `cl_run`, `cl_yawspeed`), what a player does with a demo (`demo_speed`, `demo_seek`, `demo_skip`, `demo_next`, `demo_bar`, `demo_lerp`), the move and loop | `genres/shooter/controls.hpp`, `genres/shooter/demo_transport.hpp`, `genres/shooter/settings.hpp` |
 | Game module | Its default keys, a mod's `impulse`, the quick weapon's and weapon groups' settings (they read its status bar), its demo format and recording's packing, its look settings a video resets, `scr_levelstats` | The game's `client/` files beside each |
 
 A game's struct of settings derives from the shared one and adds its own fields
@@ -160,14 +160,14 @@ turns out different, both stay each game's `own`.
 
 ## Bots: what is shared and what is each game's
 
-- **Shared:** the bots' plugin, `plugins/shooterbots`: the pilot, the nav, senses, aim, dodge,
+- **Shared:** the bots' plugin, `genres/shooterbots`: the pilot, the nav, senses, aim, dodge,
   temperament, and the whole decision layer (M60l step 5): the fighter (mode, goal, weapon,
   trigger, item worths read off the game's rows), its mind and team roles, what it knows of the
   items, its ears, the packs, the ledger of each enemy, the map's plan and goals, the map's nav
   with its movers, the footwork, the water, the co-op companion and the way through a campaign
   map; what a team message means (`team_talk.hpp`), what a bot sees of a match (`bot_view.hpp`),
   the item tables' shape (`item_tables.hpp`), a map's entities (`entities.hpp`), and the
-  engine's `engine/ai`. Place names' points are the kit's (`plugins/shooter/places.hpp`).
+  engine's `engine/ai`. Place names' points are the kit's (`genres/shooter/places.hpp`).
 - **Each game's:** what it hands its bots in its `BotArsenal` (`shooterbots/bot_arsenal.hpp`): its
   weapons and item rows, the words and sounds they hear, its maps' book (people's rocket and gap
   tricks, scripted routes and item rules by map: `map_book.hpp`), and how its team talk is
@@ -202,10 +202,10 @@ both ways:
 
 | What | From | Where it lives | Default |
 | --- | --- | --- | --- |
-| A power's coloured shell on its carrier (`r_powershells`) | Quake II | the window's model draw (`plugins/classic/q2_look.hpp`'s `power_look`), either game's bits | on in Quake II, off in Quake |
+| A power's coloured shell on its carrier (`r_powershells`) | Quake II | the window's model draw (`genres/classic/q2_look.hpp`'s `power_look`), either game's bits | on in Quake II, off in Quake |
 | An item's pulsing light (`r_itempulse`) | Quake II | the same | on in Quake II, off in Quake |
 | The landing dip (`v_landdip`) | Quake II (its server's fall kick) | `engine/camera`'s first-person rig | 0 in Quake; Quake II's own kick from its rules |
-| The easy jump, the blast-jump helper, aim help, the quick weapon, weapon groups, place names, the demo transport, chat ignore lists | Quake's clients | `plugins/shooter`, `engine/console` | as each game's clients had them |
+| The easy jump, the blast-jump helper, aim help, the quick weapon, weapon groups, place names, the demo transport, chat ignore lists | Quake's clients | `genres/shooter`, `engine/console` | as each game's clients had them |
 | The radar, autotrack, highlights, the live map | Quake's tools | `engine/overview`, the window's demo code, on both games' recordings | on |
 
 Left in their game, and why:
@@ -253,7 +253,7 @@ role and never by game. A game uses only its own assets everywhere except remix.
 A classic game is never played from where the player keeps it. Whatever they point at (an
 installed game's folder, a store's install, a mounted disc or USB stick, or a disc image: `.iso`,
 `.cue` with its `.bin`, a `.bin` or `.img` alone) is COPIED into the game's own data folder, and the
-copy is what plays (`plugins/classic/content/import.hpp`; the window's side,
+copy is what plays (`genres/classic/content/import.hpp`; the window's side,
 `games/shooters_edge/client/take_in.hpp`):
 
     data/<profile id>/<base folder>/pak0.pak ...     the packs and the loose game files
@@ -271,7 +271,7 @@ image's own) unchanged in `taken.txt` and opens the copy without reading the sou
 
 What a new game brings, and where:
 
-- **Its content profile** (`plugins/classic/content/profile.hpp`): the base folder and the first
+- **Its content profile** (`genres/classic/content/profile.hpp`): the base folder and the first
   pack's name are how a source is recognised (at any depth: a disc keeps the game under an
   install folder, a store under the game's own name) and what is copied. Nothing else to add for
   the files: archives (`*.pak`, `*.pk3`, `*.pkz`) and loose files under the folders a game reads
@@ -280,7 +280,7 @@ What a new game brings, and where:
 - **Its installer, when the disc does not hold the game as files**: Quake's disc ships
   an LHA archive (`resource.1`) that the import opens in memory. Another installer format is a
   reader in `engine/vfs` and one more case in `open_installers`.
-- **Its soundtrack row** (`kSoundtracks` in `plugins/classic/content/soundtrack.cpp`): the disc's
+- **Its soundtrack row** (`kSoundtracks` in `genres/classic/content/soundtrack.cpp`): the disc's
   first and last music tracks and, when known, each track's length on the release's disc. Disc
   track 1 is the data; music tracks keep the disc's numbers (`track02` ...) whatever the source
   calls them: a store's `track02.ogg`, a rip's `Track02.flac`, an album's `01 - title.flac`
@@ -327,7 +327,7 @@ server: `pak1.pak` is filled as `pak1.partial.pak` beside the game's packs and r
   protocol carries alike. A game's protocol sets aside one message id for it, sends it only to a
   client that agreed to it (the classic family's agreement is the `download-origin` bit of the
   engine's extension set in userinfo) and sends it before the file's first piece.
-- **The two ends** (`plugins/classic/content/downloads.hpp`): the server answers the origin with
+- **The two ends** (`genres/classic/content/downloads.hpp`): the server answers the origin with
   `served_origin` over its content, one line in the game's config; the client hands every fetched
   file and the origin (or none) to `keep_download`, which writes it and mounts it at once.
 
@@ -375,7 +375,7 @@ the skill's lessons before the first edit.
 
 **Bringing a game in**
 - A new game is a content row, a game row and a thin adapter of one-line forwards. Ask its files
-  through `plugins/classic/content` and the adapter, never by file names in the client.
+  through `genres/classic/content` and the adapter, never by file names in the client.
 - A mode's program is found by the profile's file names and its form checked, never by a fixed name.
 - Take a classic program's numbers from the program itself; write any stand-in text new.
 - Move a hard-coded path into the profile and prove the move by the labs' digests, not by reading.
@@ -386,10 +386,10 @@ the skill's lessons before the first edit.
 
 **Moving code between layers**
 - The window asks the rules' world or a runner's trait, never which runner it is. Types the rules
-  share live in `plugins/shooter`; the filler for one program form stays in the game.
+  share live in `genres/shooter`; the filler for one program form stays in the game.
 - Shared open calls take the game's content row as an argument, never its adapter.
 - Lift by the third copy at the latest: the movers became one kit
-  (`plugins/shooter/mover_motion.hpp`), items swap by role (`item_roles.hpp`, one list per game).
+  (`genres/shooter/mover_motion.hpp`), items swap by role (`item_roles.hpp`, one list per game).
 - A move that keeps the goldens is proof the lift changed nothing; a setting that replaces a
   constant keeps the constant's arithmetic, or the goldens move.
 - `main.cpp` files sit near the line cap: new wiring goes in a file of its own.
@@ -401,13 +401,13 @@ the skill's lessons before the first edit.
   pause too); the stair double jump lives in the air's slide, not the jump.
 - The classic rules run on Quake II's maps by tracing its models as brush solids.
 - A map's own movement features come with it, whichever move runs on it: Quake's move climbs
-  Quake II's ladders by the rule Quake II's move runs (`plugins/shooter/ladder.hpp`), read off
+  Quake II's ladders by the rule Quake II's move runs (`genres/shooter/ladder.hpp`), read off
   the brush the trace hits, so a map without them moves exactly as before. A trace of brushes stops
   1/32 short of a plane, so a move's slide over them must push off a plane met twice (Quake II's
   slide does; Quake's does on brushes only), or a player sticks on a sloped face. A remix part is the
   other game's real logic (what it does, its numbers, effects and sounds), never a reskin.
 - A weapon swapped in is the other game's whole: its hand (frames, refire, the held-fire runs),
-  shots, damage, knockback, effects and samples. Lift the weapon's logic to `plugins/classic`
+  shots, damage, knockback, effects and samples. Lift the weapon's logic to `genres/classic`
   first (`q2_arms.hpp`), make its own rules step it from there, then have the played rules step
   the same code; the swapped rows name only the slot, the ammunition that stands for its own and
   the files. A weapon's own sounds are never swapped by `cr_sounds`. What the played rules have no
@@ -417,14 +417,14 @@ the skill's lessons before the first edit.
   window's by the model (Quake II's own item of that model turns or not).
 - The other way round is the same rule: Quake II's rules wearing Quake's weapons fire Quake's eight
   as rows of their own (`q2/server/q2_quake_arms.hpp`), each number from the one place Quake's own
-  rules read it (`profiles::kQ1Weapons`, `plugins/classic/q1_arms.hpp`), never Quake II's weapons
+  rules read it (`profiles::kQ1Weapons`, `genres/classic/q1_arms.hpp`), never Quake II's weapons
   renamed. The played game keeps its rules (armour, knockback, the items' timing); the items on
   the floor give the worn game's weapon of their role and its own amounts. Hits and blasts are
   sent by the worn game's look names (`q1_*`), which the window draws as that game's own effects.
   A remote client of ours gets them over the Quake II wire as our own temporary entities (the
   `named-effects` bit), read back as a Quake match's effects; a stock client gets none of them.
 - The items are the same: armour, health and ammunition are taken by their own game's rules, from
-  numbers each game's rules read in one place (`plugins/classic/q1_body.hpp`, `q2_body.hpp`). A
+  numbers each game's rules read in one place (`genres/classic/q1_body.hpp`, `q2_body.hpp`). A
   rule that differs (Quake II's armour adding onto the worn one, Quake's replacing it) travels as
   one more word in the row the played rules already read (the armour's most, a box's amount, a
   weapon's carry limit for its ammunition).
@@ -440,7 +440,7 @@ the skill's lessons before the first edit.
   (`player/gasp1.wav`, `items/damage.wav`, `misc/talk.wav`) is the chosen game's own copy, read
   under the played game's that hides it (`vfs::find_below`), and what one game makes on the server
   and the other does not (Quake II's footsteps) is made by the played rules from the shared logic
-  (`plugins/classic/q2_view.hpp`'s `step_q2_stride`) when the server's `cr_sounds` names that game.
+  (`genres/classic/q2_view.hpp`'s `step_q2_stride`) when the server's `cr_sounds` names that game.
 - A pairing between games is a table of roles in `profiles/` (`remix_sounds.hpp`,
   `remix_monsters.hpp`): a row per part both play, by role first and then by strength. A
   many-to-one pairing lists the extra rows after the first, and going back takes the first. A part

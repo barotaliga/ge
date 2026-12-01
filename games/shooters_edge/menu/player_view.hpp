@@ -7,7 +7,7 @@
 //   downloaded ones too: the files' search path holds them) in the shirt and pants colours; with
 //   visible weapons on, the body without its gun (`progs/vwplayer.mdl`, or the stand-in cut from
 //   the figure) and the weapon's own model (`progs/w_<name>.mdl` or its stand-in,
-//   plugins/classic/vweps.hpp) on the body's frame. Quake II's `players/<model>/tris.md2` in
+//   genres/classic/vweps.hpp) on the body's frame. Quake II's `players/<model>/tris.md2` in
 //   `<skin>.pcx` (.tga, .png) and the folder's carried weapon (`w_<name>.md2`, else its
 //   `weapon.md2`, else male's), or always `weapon.md2` with visible weapons off.
 // - **The motion**: the figure stands (its stand frames at 10 a second); a click on it plays the

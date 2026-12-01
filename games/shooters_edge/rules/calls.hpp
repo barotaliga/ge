@@ -52,7 +52,7 @@ inline int32_t word_int(float f) {
 inline float bit_and(float a, float b) { return static_cast<float>(word_int(a) & word_int(b)); }
 inline float bit_or(float a, float b) { return static_cast<float>(word_int(a) | word_int(b)); }
 
-// The form's offsets as the call hands them: plugins/progs/layout.hpp's structs, whose members
+// The form's offsets as the call hands them: genres/progs/layout.hpp's structs, whose members
 // are the ints of its lists in order.
 static_assert(sizeof(pg::LayoutGlobals) % sizeof(int32_t) == 0 &&
               sizeof(pg::LayoutFields) % sizeof(int32_t) == 0 && sizeof(int) == sizeof(int32_t));

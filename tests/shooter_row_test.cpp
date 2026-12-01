@@ -1,6 +1,6 @@
 // THE CLASSIC ROW ON THE ENGINE'S MOVER, ITS OWN BITS AND ITS RULES: every recorded scenario's
 // script run through the row from its start over its fixture world (the run of
-// plugins/shooter/row_recording.hpp) hashed line by line (FNV-1a 64 over each line's position and
+// genres/shooter/row_recording.hpp) hashed line by line (FNV-1a 64 over each line's position and
 // velocity bits, in double, and its discrete fields) against tests/golden/shooter_row.txt, which
 // this test writes itself under GE_GOLDEN_WRITE=1 (a deliberate change to the row, the mover or
 // the swimmer rewrites it, and the PR says why); the same runs twice agree; and the rules of
@@ -143,7 +143,7 @@ TEST(every_fixture_script_matches_its_own_bits) {
   }
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kGolden));
-    out << "# plugins/shooter/row.hpp's own record: scenario, lines, digest of every line "
+    out << "# genres/shooter/row.hpp's own record: scenario, lines, digest of every line "
            "(tests/shooter_row_test.cpp)\n";
     for (const auto& row : got) {
       char line[64];

@@ -1,7 +1,7 @@
 // THE CLASSIC MOVE HELD TO ITS RECORDINGS: every scenario of tests/golden/shooter_recording.txt
 // (the classic move measured over hand-built worlds) replayed through `player_move` from its
 // start, our own state carried from line to line, each command's result within the recordings'
-// tolerance (plugins/shooter/recording.hpp) with every discrete field equal. A failure prints the
+// tolerance (genres/shooter/recording.hpp) with every discrete field equal. A failure prints the
 // scenario's first line out of tolerance and what differs.
 //
 // ge:summary Tests: the classic player move against every recorded line, within tolerance
@@ -95,6 +95,6 @@ TEST(every_recorded_line_within_tolerance) {
   CHECK_MSG(failed_scenarios == 0,
             std::to_string(failed_scenarios) +
                 " scenarios leave the recordings' tolerance: read each one's first line out "
-                "above, then the step it names in plugins/shooter/pmove.cpp or slide.cpp "
+                "above, then the step it names in genres/shooter/pmove.cpp or slide.cpp "
                 "(run `make lab LAB=pmove` for its charts)");
 }

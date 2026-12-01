@@ -1,4 +1,4 @@
-// plugins/brush/app/bsp_flames.hpp: a wall torch's and a large flame's light entities become
+// genres/brush/app/bsp_flames.hpp: a wall torch's and a large flame's light entities become
 // flames over their origins, a plain lamp none, and each fire's level and light follow its puffs;
 // as bonfires a large flame burns twice as tall in five tongues and throws sparks up its wind, and
 // a large one in a lantern's cage burns bigger with no sparks, and a wall torch and a small flame

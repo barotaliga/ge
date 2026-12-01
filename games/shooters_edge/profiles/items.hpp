@@ -13,7 +13,7 @@
 //   class name (`item_name_lines`), where the baseline mod's `name_of` reads them; an item the
 //   table leaves out keeps the mod's own word, and a game with no table speaks the mod's words.
 //   An ammunition's name is also its unit in a backpack's list ("20 shells").
-// - **Sounds**: the samples a listener reads (plugins/shooterbots/hearing.hpp's `SoundMeaning`):
+// - **Sounds**: the samples a listener reads (genres/shooterbots/hearing.hpp's `SoundMeaning`):
 //   pickups, powers, spawns, fire, pain and death, with each pickup's heard word and each
 //   weapon's fire as its call word (what a listener tells the enemy's weapon by).
 //

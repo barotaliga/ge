@@ -1,4 +1,4 @@
-// plugins/mountain/app/trees.hpp: the trees as drawn. Every form's every variant builds at every
+// genres/mountain/app/trees.hpp: the trees as drawn. Every form's every variant builds at every
 // LOD inside its unit box with whole triangles and unit normals, each LOD lighter than the one
 // before, the loaded forms carry snow on their upper faces, every kind has a mesh and its parts'
 // colours, and an instance stands its tree at its foot, scaled to its crown and height.

@@ -50,7 +50,7 @@ Line Fall Line is in `games/fall_line/` (G8).
 7. **G7: Always green.** CI builds and tests every push on every compiler and OS row.
    PRs merge when they are green. A golden failure is fixed, never waived.
 8. **G8: Genre-agnostic engine, reusable plugins.** Code is placed in one of three homes:
-   `engine/` (any game of any genre would use it), `plugins/<name>/` (any game of one genre
+   `engine/` (any game of any genre would use it), `genres/<name>/` (any game of one genre
    or world would use it unchanged) or `games/<game>/` (only this game). Dependencies run
    game → plugin → engine, plugins depend only on plugins they declare, and nothing is
    registered at run time. The contract is `docs/architecture.md` § Plugins, the procedure
@@ -66,7 +66,7 @@ Line Fall Line is in `games/fall_line/` (G8).
 
 - A general-purpose editor, a scripting language, or plugins loaded at run time (shared
   libraries, scripts). Plugins are compile-time modules linked by the game (G8). The one exception is
-  Shooter's Edge's QC VM (`plugins/progs`, M18c), which executes existing mods' bytecode for
+  Shooter's Edge's QC VM (`genres/progs`, M18c), which executes existing mods' bytecode for
   compatibility, and the game's own QC (its baseline deathmatch mod and its test mod, compiled
   by the tree's QC compiler, M18d); the engine and its games stay C++.
 - Any physics, renderer or audio middleware the game does not need. The skier's physics
@@ -123,7 +123,7 @@ needs wait until phase 1's games are in.
 
 Classify each file with the `plugins` skill when its row starts; this is the expected split.
 
-| Rows | engine/ | plugins/ | games/fall_line/ |
+| Rows | engine/ | genres/ | games/fall_line/ |
 | --- | --- | --- | --- |
 | M4b–M4d | | `mountain` (the ski area, the routes, the real faces) | which seeds and maps the game races (the pinned lists) |
 | M5 | | `skier` (the skier on snow: the legs, the snow, the edge, the poles, flight, the crash and the body); `racing` (the field's standings) | `create_game`, the order of systems in `step`, the modes and their rules, the course as Fall Line runs it, the bot, the `sim` CLI |

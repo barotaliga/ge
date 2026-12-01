@@ -1,7 +1,7 @@
 ---
 title: A night is stored through a pre-exposure, keyed by the moon once, and its faint bodies are drawn as seen
 date: 2026-10-23
-scope: engine/render/night.hpp, engine/render/night.cpp, engine/render/sky.wgsl, engine/render/stars.hpp, engine/render/wgsl/moons.wgsl, engine/render/moon_maps.cpp, games/fall_line/app/frame.cpp, games/shooters_edge/client/title.cpp, plugins/brush/app/bsp_sky.cpp
+scope: engine/render/night.hpp, engine/render/night.cpp, engine/render/sky.wgsl, engine/render/stars.hpp, engine/render/wgsl/moons.wgsl, engine/render/moon_maps.cpp, games/fall_line/app/frame.cpp, games/shooters_edge/client/title.cpp, genres/brush/app/bsp_sky.cpp
 concepts: [night, moon, pre-exposure, half-float, key-light, set-night, eclipse, umbra, earthshine, stars, moon-maps, handover, twilight]
 ---
 
