@@ -1133,7 +1133,7 @@ void fill_rows(Q2Server& s) {
     } else if (p.gibbed) {
       e.modelindex = 0;
     }
-    if (!p.alive && p.hunter_cam != -1) e.modelindex = 0;          // his view rides a hunter sphere
+    if (!p.alive && p.hunter_cam != -1) e.modelindex = 0;  // his view rides a hunter sphere
     if (s.opt.pack == gc::Q2Pack::ground_zero) e.render_fx |= 0x8000;  // seen through IR goggles
     if (p.disguised) e.render_fx |= 1 << 18;  // Ground Zero's disguise: its folder's skin
     if (p.alive && s.intermission_at <= 0) {  // the powers held, blinking as they run out

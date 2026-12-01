@@ -79,9 +79,9 @@ const char* pain_class(const gc::roster::Kind& k) {
 }
 
 gc::PainChoice monster_pain(std::string_view classname, int damage, int skill, float up, int frame,
-                        int first, bool act_pain, bool waiting, ge::core::Rng& rng) {
+                            int first, bool act_pain, bool waiting, ge::core::Rng& rng) {
   return gc::q2_pain::pain(classname, damage, skill, up, frame, first, act_pain, waiting,
-                       [&] { return draw(rng); });
+                           [&] { return draw(rng); });
 }
 
 DeathChoice monster_death(std::string_view classname, int damage, ge::core::Rng& rng) {

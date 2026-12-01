@@ -21,6 +21,7 @@
 
 #include "brush/trace.hpp"
 #include "classic/q2_arms.hpp"
+#include "classic/q2_monster_mind.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num.hpp"
 #include "shooter/aim_help.hpp"
@@ -31,7 +32,6 @@
 #include "shooters_edge/q2/server/q2_gz.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_mods.hpp"
-#include "classic/q2_monster_mind.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"
 #include "shooters_edge/q2/server/q2_powers.hpp"
 #include "shooters_edge/q2/server/q2_quake_arms.hpp"
@@ -1120,7 +1120,8 @@ void fight_precache(Q2Server& s) {
   for (const char* name : kOwnSounds) add_sound(name);
   for (const char* name : kBodySounds) add_sound(name);
   for (int k = 0; k < kSqLoops; k++) {
-    if (k >= kSqBaseLoops && k < kSqReckoningLoops && !gc::q2_pack_has(s.opt.pack, gc::Q2Pack::reckoning))
+    if (k >= kSqBaseLoops && k < kSqReckoningLoops &&
+        !gc::q2_pack_has(s.opt.pack, gc::Q2Pack::reckoning))
       continue;
     if (k >= kSqReckoningLoops && !gc::q2_pack_has(s.opt.pack, gc::Q2Pack::ground_zero)) continue;
     add_sound(kLoops[k]);

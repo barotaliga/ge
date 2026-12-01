@@ -10,10 +10,10 @@
 #include <algorithm>
 #include <string_view>
 
+#include "classic/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
 #include "shooters_edge/q2/server/q2_campaign.hpp"
 #include "shooters_edge/q2/server/q2_gz.hpp"
-#include "classic/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::server {

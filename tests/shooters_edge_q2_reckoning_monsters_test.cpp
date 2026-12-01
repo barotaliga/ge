@@ -17,11 +17,11 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "classic/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
-#include "classic/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
@@ -69,8 +69,8 @@ struct Hall {
   sv::Q2Entity& e(int i = 0) const { return s().entities[size_t(m(i).entity)]; }
 };
 
-std::unique_ptr<Hall> open_hall(const std::vector<Pairs>& things, gc::Q2Pack pack = gc::Q2Pack::reckoning,
-                                const char* skill = "1") {
+std::unique_ptr<Hall> open_hall(const std::vector<Pairs>& things,
+                                gc::Q2Pack pack = gc::Q2Pack::reckoning, const char* skill = "1") {
   auto h = std::make_unique<Hall>();
   sv::Q2ServerOptions o;
   o.pack = pack;
@@ -142,9 +142,9 @@ TEST(the_packs_kinds_play_only_under_it) {
   CHECK(ro::kKinds[ro::kind_named("monster_brain", gc::Q2Pack::base)].missile[0].fire ==
         ro::Fire::none);
   // A beta plays its base kind's frames.
-  CHECK(
-      std::string(ro::looks_like(ro::kKinds[ro::kind_named("monster_gladb", gc::Q2Pack::reckoning)])) ==
-      "monster_gladiator");
+  CHECK(std::string(
+            ro::looks_like(ro::kKinds[ro::kind_named("monster_gladb", gc::Q2Pack::reckoning)])) ==
+        "monster_gladiator");
   // In the base game a gekk placed on a map is no monster at all.
   auto h = open_hall({monster("monster_gekk", "0 0 24", "180")}, gc::Q2Pack::base);
   run(*h, 2);

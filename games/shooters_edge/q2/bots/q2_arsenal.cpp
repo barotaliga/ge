@@ -11,12 +11,12 @@
 #include <string_view>
 #include <vector>
 
+#include "classic/q2_monster_kinds.hpp"
 #include "shooters_edge/bots/quake_maps.hpp"
 #include "shooters_edge/bots/talk.hpp"
 #include "shooters_edge/profiles/items.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
-#include "classic/q2_monster_kinds.hpp"
 
 namespace shooters_edge::bots {
 
@@ -249,8 +249,7 @@ Q2Arsenal make_q2(gc::Q2Pack pack) {
 
 const BotArsenal& q2_arsenal(gc::Q2Pack pack) {
   // One a pack, built once and never moved: its spans point into it.
-  static std::array<Q2Arsenal, 3> all = {make_q2(gc::Q2Pack::base),
-                                         make_q2(gc::Q2Pack::reckoning),
+  static std::array<Q2Arsenal, 3> all = {make_q2(gc::Q2Pack::base), make_q2(gc::Q2Pack::reckoning),
                                          make_q2(gc::Q2Pack::ground_zero)};
   static const std::array<BotArsenal, 3> arsenals = [] {
     std::array<BotArsenal, 3> out;

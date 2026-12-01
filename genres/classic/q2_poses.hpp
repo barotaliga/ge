@@ -1,6 +1,6 @@
-// QUAKE II'S POSES, THE TABLES: the frame each body shows, stepped once a rules frame (every 100 ms) after
-// the frame's moves, shots and blows. Nothing here changes the game: a pose only names a frame of
-// the body's model for the world's row (and so the wire and the window).
+// QUAKE II'S POSES, THE TABLES: the frame each body shows, stepped once a rules frame (every 100
+// ms) after the frame's moves, shots and blows. Nothing here changes the game: a pose only names a
+// frame of the body's model for the world's row (and so the wire and the window).
 //
 // - **Players** (the player's model, 198 frames): a sequence plays one frame a rules frame from
 //   its first to its last, then the body goes back to its basic loop: standing, running (any

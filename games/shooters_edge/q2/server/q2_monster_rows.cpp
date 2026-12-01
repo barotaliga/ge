@@ -13,10 +13,10 @@
 #include <utility>
 #include <vector>
 
+#include "classic/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_monster_ai.hpp"
-#include "classic/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_monster_pain.hpp"
 #include "shooters_edge/q2/server/q2_monster_steps.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"
@@ -85,7 +85,8 @@ void monster_precache(Q2Server& s) {
     if (kKinds[k].medic && !kKinds[k].repairs)
       for (const char* name : {"medic/medatck2.wav", "medic/medatck4.wav",
                                "medic_commander/medatck2c.wav", "medic_commander/medatck4a.wav"})
-        if (kKinds[k].pack == gc::Q2Pack::ground_zero || std::string_view(name).starts_with("medic/"))
+        if (kKinds[k].pack == gc::Q2Pack::ground_zero ||
+            std::string_view(name).starts_with("medic/"))
           add_sound(name);
     if (kKinds[k].end == End::launch) add_kind(kind_of(s, "monster_makron"));
     if (kKinds[k].classname == std::string_view("monster_medic_commander")) {  // its guards
@@ -267,8 +268,8 @@ void monster_rows(Q2Server& s) {
     // Jorg's guns whirr while they fire; flies buzz round a corpse.
     const char* loop = kKinds[m.kind].loop;
     if (kKinds[m.kind].classname == std::string_view("monster_jorg") &&
-        m.pose.act == gc::SqMonsterPose::Act::attack && m.pose.span.first == 0 && m.pose.frame <= 13 &&
-        !m.dead)
+        m.pose.act == gc::SqMonsterPose::Act::attack && m.pose.span.first == 0 &&
+        m.pose.frame <= 13 && !m.dead)
       loop = "boss3/w_loop.wav";
     r.effects = 0;
     r.render_fx = 0;

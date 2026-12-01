@@ -27,7 +27,6 @@ namespace ge::classic {
 
 namespace q2s {
 
-
 inline constexpr int kMost = 96;
 
 struct List {
@@ -50,10 +49,9 @@ constexpr List build() {
     for (int k = 0; k < n; k++)
       if (out[k].variants == 0) l.add(out[k].name);
   }
-  for (const char* s :
-       {kQ2HitBolt, kQ2HitPellet, kQ2HitBullet, kQ2HitBlood, kQ2RailLine,
-        kQ2RocketBlast, kQ2GrenadeBlast, kQ2RocketBlastWater, kQ2GrenadeBlastWater,
-        kQ2RocketBoom, kQ2GrenadeBoom, kQ2GrenadeBounce, kQ2NoAmmo})
+  for (const char* s : {kQ2HitBolt, kQ2HitPellet, kQ2HitBullet, kQ2HitBlood, kQ2RailLine,
+                        kQ2RocketBlast, kQ2GrenadeBlast, kQ2RocketBlastWater, kQ2GrenadeBlastWater,
+                        kQ2RocketBoom, kQ2GrenadeBoom, kQ2GrenadeBounce, kQ2NoAmmo})
     l.add(s);
   l.add("bolt");  // the blaster's and hyperblaster's shot's class name
   for (int a = 0; a < kQ2ArmCount; a++)

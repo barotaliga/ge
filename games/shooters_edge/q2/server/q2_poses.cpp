@@ -70,8 +70,8 @@ constexpr gc::SqSpan kStandA{59, 64}, kStandB{64, 93}, kGoDown{0, 39}, kGetUp{40
 bool is(gc::SqSpan a, gc::SqSpan b) { return a.first == b.first && a.last == b.last; }
 // Whether `a` is one of his runs (not the spawn's stand over all his first frames).
 bool his(gc::SqSpan a) {
-  for (gc::SqSpan r : {kStandA, kStandB, kGoDown, kGetUp, kDropDown, kDown, kWalk, kWalkMad, kPainStand,
-                   kDeathStand, kCrawl, kPainLow, kDeathLow, kCross, kStruggle})
+  for (gc::SqSpan r : {kStandA, kStandB, kGoDown, kGetUp, kDropDown, kDown, kWalk, kWalkMad,
+                       kPainStand, kDeathStand, kCrawl, kPainLow, kDeathLow, kCross, kStruggle})
     if (is(a, r)) return true;
   return false;
 }
@@ -280,7 +280,8 @@ void pose_player(Q2Server& s, int slot) {
 
 void pose_monster(Q2Server& s, Q2Monster& m) {
   using Act = gc::SqMonsterPose::Act;
-  const gc::SqMonsterPoses* t = gc::sq_monster_poses(gc::roster::looks_like(gc::roster::kKinds[m.kind]));
+  const gc::SqMonsterPoses* t =
+      gc::sq_monster_poses(gc::roster::looks_like(gc::roster::kKinds[m.kind]));
   gc::SqMonsterPose& p = m.pose;
   const Q2Entity& e = s.entities[size_t(m.entity)];
   const int cue = p.cue_attack;

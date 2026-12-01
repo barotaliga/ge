@@ -11,9 +11,9 @@
 
 #include <string_view>
 
-#include "core/prng.hpp"
 #include "classic/q2_monster_kinds.hpp"
 #include "classic/q2_monster_pain_rules.hpp"
+#include "core/prng.hpp"
 #include "shooters_edge/q2/server/q2_poses.hpp"
 
 namespace shooters_edge::server {
@@ -32,7 +32,7 @@ const char* pain_class(const gc::roster::Kind& k);
 // last pain's wait has not run out: only a pain run swapped for the knocked-up one then, with no
 // cry. Draws from `rng` as the game does.
 gc::PainChoice monster_pain(std::string_view classname, int damage, int skill, float up, int frame,
-                        int first, bool act_pain, bool waiting, ge::core::Rng& rng);
+                            int first, bool act_pain, bool waiting, ge::core::Rng& rng);
 
 // A death as data: the run (its index into the kind's death runs) and the cry.
 struct DeathChoice {

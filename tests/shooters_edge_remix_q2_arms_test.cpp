@@ -16,6 +16,7 @@
 
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "classic/q2_arm_strings.hpp"
 #include "classic/q2_arms.hpp"
 #include "progs/layout.hpp"
 #include "progs/vm.hpp"
@@ -27,7 +28,6 @@
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "classic/q2_arm_strings.hpp"
 #include "shooters_edge/server/qc_server.hpp"
 #include "vfs/pak.hpp"
 

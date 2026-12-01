@@ -195,7 +195,8 @@ void shoot(Q2Server& s, Q2Monster& m, const Attack& a, int n) {
     default:
       break;
   }
-  if (a.shot == gc::roster::Shot::plasma || a.shot == gc::roster::Shot::spit) flash = nullptr;  // unlit
+  if (a.shot == gc::roster::Shot::plasma || a.shot == gc::roster::Shot::spit)
+    flash = nullptr;  // unlit
   if (flash != nullptr) {
     const sh::Vec3f to = foe_at(s, m.enemy);
     sh::Vec3f d = to - from;

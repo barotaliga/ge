@@ -13,9 +13,9 @@
 #include <cstdint>
 #include <string_view>
 
-#include "classic/q2_move.hpp"
 #include "classic/q2_monster_kinds.hpp"
 #include "classic/q2_monster_mind.hpp"
+#include "classic/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::server::monster_ai {
@@ -27,7 +27,7 @@ using gc::q2_mind::kMelee;
 using gc::q2_mind::kMid;
 using gc::q2_mind::kNear;
 constexpr float kStepUp = 18;  // the highest step a walker climbs
-using gc::q2_mind::kHear;          // a noise's reach
+using gc::q2_mind::kHear;      // a noise's reach
 using gc::q2_mind::kInFront;
 using gc::q2_mind::kPainEvery;
 constexpr int32_t kMonsterMask =

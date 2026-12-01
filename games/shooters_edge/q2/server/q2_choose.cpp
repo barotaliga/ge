@@ -67,7 +67,8 @@ constexpr int kReckoningCycleSize = static_cast<int>(std::size(kReckoningCycle))
 
 int cycle_size(const Q2Server& s) {
   if (s.quake_arms) return kSqWeaponCount - kSqQuakeFirst;  // Quake's eight, in Quake's order
-  return s.opt.pack == gc::Q2Pack::reckoning ? kReckoningCycleSize : int(SqWeapon::hand_grenade) + 1;
+  return s.opt.pack == gc::Q2Pack::reckoning ? kReckoningCycleSize
+                                             : int(SqWeapon::hand_grenade) + 1;
 }
 int cycle_at(const Q2Server& s, int k) {
   if (s.quake_arms) return kSqQuakeFirst + k;

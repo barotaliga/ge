@@ -1,7 +1,7 @@
 // Quake II's monsters in the classic campaign (classic remix's `cr_monsters q2`): each kind of
 // campaign_q2.hpp spawned with the roster's health, box, speeds and attacks, Quake II's
-// model, frames and sounds. They decide by Quake II's mind (genres/classic/q2_monster_mind.hpp, the same
-// code Quake II's own rules decide by): whom they see, when they attack and with which attack,
+// model, frames and sounds. They decide by Quake II's mind (genres/classic/q2_monster_mind.hpp, the
+// same code Quake II's own rules decide by): whom they see, when they attack and with which attack,
 // whether an attack goes on, the mutant's leap, whom they turn on when another monster hurts them,
 // and the chase: with its foe out of sight it goes to where it last saw him, then follows the
 // players' trail (8 marks the frame drops, `sq_trail_frame`), toward a goal of its own (`sq_goal`,
@@ -267,9 +267,9 @@ void dodge(A& q, int32_t shooter, float dist, float speed) {
     q.set_self(me);
     q.set_i(me, q.L.f.noise, call);
   }
-  const gc::q2_mind::DuckPlan p =
-      gc::q2_mind::duck_plan(soldier(run), kSqRuns[run].classname == std::string_view("monster_brain"),
-                         skill_of(q), q.time(), eta, roll_of(q));
+  const gc::q2_mind::DuckPlan p = gc::q2_mind::duck_plan(
+      soldier(run), kSqRuns[run].classname == std::string_view("monster_brain"), skill_of(q),
+      q.time(), eta, roll_of(q));
   if (p.hold >= 0) q.set_f(me, f_sq_duck_hold, static_cast<float>(p.hold));
   if ((q.f(me, f_sq_duck_frame) > 0) & (on(q.f(me, f_sq_duck_shoot)) == p.shoots))
     return;                         // goes on
@@ -480,8 +480,8 @@ void sq_melee(A& q) {
 // A ranged attack by Quake II's pick (the first nearer than the kind's `close`, the tank's by
 // range, else by weight within each attack's reach).
 void sq_missile(A& q) {
-  start_attack(q,
-               gc::q2_mind::pick_ranged(kind_of(run_of(q, q.self())), enemy_distance(q), roll_of(q)));
+  start_attack(
+      q, gc::q2_mind::pick_ranged(kind_of(run_of(q, q.self())), enemy_distance(q), roll_of(q)));
 }
 
 // THE DECISION TO ATTACK, Quake II's (q2_monster_mind.hpp): a clear shot, facing him within 45
@@ -492,7 +492,8 @@ bool sq_choose(A& q) {
   const int32_t enemy = q.i(me, q.L.f.enemy);
   if (!shot_at(q, enemy)) return false;
   const Vec3 to = q.v(enemy, q.L.f.origin) - q.v(me, q.L.f.origin);
-  if (!gc::q2_mind::faces(q.v(me, q.L.f.angles).y, q.vectoyaw(to))) return false;  // the run turns it
+  if (!gc::q2_mind::faces(q.v(me, q.L.f.angles).y, q.vectoyaw(to)))
+    return false;  // the run turns it
   const gc::roster::Kind& k = kind_of(run_of(q, me));
   const auto roll = roll_of(q);
   const int skill = skill_of(q);
@@ -509,7 +510,7 @@ bool sq_choose(A& q) {
     const float bottom = q.v(enemy, q.L.f.origin).z + q.v(enemy, q.L.f.mins).z;
     const float height = q.v(enemy, q.L.f.maxs).z - q.v(enemy, q.L.f.mins).z;
     if (!gc::q2_mind::leap_test(z + k.mins.z, z + k.maxs.z, bottom, height, q.vlen({to.x, to.y, 0}),
-                            roll))
+                                roll))
       return false;
     start_attack(q, 2);
     return true;
@@ -582,7 +583,7 @@ bool sq_hurt_by_monster(A& q, int32_t a) {
   const gc::q2_mind::Turn t = gc::q2_mind::infight(by);
   const int32_t foe = t == gc::q2_mind::Turn::attacker        ? a
                       : t == gc::q2_mind::Turn::attackers_foe ? his
-                                                          : 0;
+                                                              : 0;
   if ((foe == 0) || (foe == q.i(me, q.L.f.enemy)) || (foe == me)) return false;
   if (q.is(q.i(q.i(me, q.L.f.enemy), q.L.f.classname), "player"))
     q.set_i(me, f_oldenemy, q.i(me, q.L.f.enemy));
@@ -662,9 +663,9 @@ void sq_take_pain(A& q) {
   const bool in_pain = q.i(me, q.L.f.think) == q.fn(fn_sq_flinch);
   const gc::PainChoice c =
       gc::q2_pain::pain(kSqRuns[run].classname, had > health ? static_cast<int>(had - health) : 0,
-                    k.pain_at_3 ? std::min(skill, 2) : skill, q.v(me, q.L.f.velocity).z,
-                    static_cast<int>(q.f(me, q.L.f.frame)), static_cast<int>(q.v(me, f_fr_now).x),
-                    in_pain, waiting, roll_of(q));
+                        k.pain_at_3 ? std::min(skill, 2) : skill, q.v(me, q.L.f.velocity).z,
+                        static_cast<int>(q.f(me, q.L.f.frame)),
+                        static_cast<int>(q.v(me, f_fr_now).x), in_pain, waiting, roll_of(q));
   if (c.spent) q.set_f(me, f_pain_finished, q.time() + static_cast<float>(gc::q2_mind::kPainEvery));
   if (c.sound != nullptr)
     for (const SqWord w : {kSqPain, kSqCry1, kSqCry2})
@@ -735,7 +736,7 @@ void sq_found(A& q) {
   const int run = run_of(q, me);
   if (q.is(q.i(me, q.L.f.noise), "")) return;
   if (gc::q2_mind::runs_and_shoots(soldier(run), skill_of(q), distance_to(q, q.i(me, q.L.f.enemy)),
-                               roll_of(q)))
+                                   roll_of(q)))
     q.set_f(me, f_sq_run_step, 1);  // its first step (kept one up: 0 is none)
 }
 
@@ -854,12 +855,14 @@ void sq_chase(A& q) {
     }
     int next_mark(bool first) const {
       double times[gc::q2_mind::kTrailMarks];
-      for (int i = 0; i < gc::q2_mind::kTrailMarks; i++) times[i] = q.f(mark(q, i), f_sq_trail_time);
+      for (int i = 0; i < gc::q2_mind::kTrailMarks; i++)
+        times[i] = q.f(mark(q, i), f_sq_trail_time);
       return gc::q2_mind::next_mark(times, static_cast<int>(q.g(g_sq_trail_head)),
-                                q.f(me, f_sq_trail_time), first, [&](int i) {
-                                  q.traceline(eye_of(q, me), q.v(mark(q, i), q.L.f.origin), 1, me);
-                                  return q.gf(q.L.g.trace_fraction) >= 1;
-                                });
+                                    q.f(me, f_sq_trail_time), first, [&](int i) {
+                                      q.traceline(eye_of(q, me), q.v(mark(q, i), q.L.f.origin), 1,
+                                                  me);
+                                      return q.gf(q.L.g.trace_fraction) >= 1;
+                                    });
     }
     Vec3 mark_at(int i) const { return q.v(mark(q, i), q.L.f.origin); }
     double mark_time(int i) const { return q.f(mark(q, i), f_sq_trail_time); }
@@ -1028,8 +1031,8 @@ void sq_run_shoot(A& q) {
   q.set_f(me, q.L.f.frame, static_cast<float>(gc::q2_mind::kRunShootFirst + at));
   ai_charge(q, q.f(me, f_run_step));
   if (at == gc::q2_mind::kRunShootFires) shoot(q, run, attack_of(kind_of(run), 2), false);
-  const int next =
-      gc::q2_mind::run_shoot_next(at, skill_of(q), q.f(enemy, q.L.f.health) > 0, distance_to(q, enemy));
+  const int next = gc::q2_mind::run_shoot_next(at, skill_of(q), q.f(enemy, q.L.f.health) > 0,
+                                               distance_to(q, enemy));
   q.set_f(me, f_sq_run_step, static_cast<float>(next + 1));
   if (next < 0) think_again(q, fn_monster_run);
 }

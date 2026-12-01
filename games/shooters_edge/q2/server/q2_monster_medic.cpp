@@ -130,7 +130,8 @@ bool tend(Q2Server& s, Q2Monster& m) {
     }
     return true;
   }
-  const float reach = s.opt.pack == gc::Q2Pack::ground_zero ? 410.0f : 256.0f;  // the pack's farther
+  const float reach =
+      s.opt.pack == gc::Q2Pack::ground_zero ? 410.0f : 256.0f;  // the pack's farther
   const bool near = sh::length(b.origin - e.origin) <= reach && sees_body(s, m, c);
   if (m.revive_at > 0) {  // the cable is out
     if (near) fight_monster_line(s, "te_medic_cable_attack", m.entity, eye(e, kind(m)), b.origin);

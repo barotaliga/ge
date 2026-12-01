@@ -15,6 +15,7 @@
 #include "brush/light_probe.hpp"
 #include "brush/map.hpp"
 #include "brush/trace.hpp"
+#include "classic/q2_monster_kinds.hpp"
 #include "core/libm/libm.hpp"
 #include "core/prng.hpp"
 #include "shooters_edge/q2/server/q2_actor.hpp"
@@ -25,7 +26,6 @@
 #include "shooters_edge/q2/server/q2_lines.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_monster_ai.hpp"
-#include "classic/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_monster_pain.hpp"
 #include "shooters_edge/q2/server/q2_monster_steps.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -630,8 +630,8 @@ bool leap_test(Q2Server& s, const Q2Monster& m) {
   sh::Vec3f lo, hi;
   foe_box(s, m.enemy, lo, hi);
   const sh::Vec3f d{at.x - e.origin.x, at.y - e.origin.y, 0};
-  return gc::q2_mind::leap_test(e.origin.z + e.mins.z, e.origin.z + e.maxs.z, at.z + lo.z, hi.z - lo.z,
-                            sh::length(d), [&] { return random01(s); });
+  return gc::q2_mind::leap_test(e.origin.z + e.mins.z, e.origin.z + e.maxs.z, at.z + lo.z,
+                                hi.z - lo.z, sh::length(d), [&] { return random01(s); });
 }
 
 // The attack chosen this frame, if any (q2-monsters.md § Choosing to attack;
@@ -910,7 +910,8 @@ void dying_shot(Q2Server& s, Q2Monster& m) {
   const Kind& k = kind(m);
   if (std::string_view(looks_like(k)).substr(0, 15) != "monster_soldier") return;
   if (m.pose.act != gc::SqMonsterPose::Act::death || m.pose.span.first != 272) return;
-  if (m.pose.frame != gc::q2_mind::kDyingShotFirst && m.pose.frame != gc::q2_mind::kDyingShotSecond) return;
+  if (m.pose.frame != gc::q2_mind::kDyingShotFirst && m.pose.frame != gc::q2_mind::kDyingShotSecond)
+    return;
   const Q2Entity& e = body(s, m);
   const Attack& a = k.missile[0];
   const sh::Vec3f from = eye(e, k);
@@ -1007,7 +1008,7 @@ bool sees_point(const Q2Server& s, const Q2Monster& m, sh::Vec3f p) {
 // -1 when there is none.
 int next_mark(const Q2Server& s, const Q2Monster& m, bool first) {
   return gc::q2_mind::next_mark(s.trail_time, s.trail_head, m.trail_time, first,
-                            [&](int i) { return sees_point(s, m, s.trail_at[i]); });
+                                [&](int i) { return sees_point(s, m, s.trail_at[i]); });
 }
 
 // A new goal blocked short of it: a side step first (q2_mind::side_point). The goal is kept for
@@ -1631,10 +1632,10 @@ void monster_dodge(Q2Server& s, int e, int shooter, float dist, float speed, sh:
   if (gz) {
     if (gz_dodge(s, m, shooter, hit, eta) != GzDodgeAct::duck || duck_of(m) == nullptr) return;
   } else {
-    if (!gc::q2_mind::dodges(draw(s))) return;           // one shot in four
+    if (!gc::q2_mind::dodges(draw(s))) return;       // one shot in four
     if (m.enemy == -1) found(s, m, shooter, false);  // silently: no sight sound
-    const gc::q2_mind::DuckPlan p = gc::q2_mind::duck_plan(soldier(m), named(m, "monster_brain"), skill(s),
-                                                   s.level_time, eta, draw(s));
+    const gc::q2_mind::DuckPlan p = gc::q2_mind::duck_plan(soldier(m), named(m, "monster_brain"),
+                                                           skill(s), s.level_time, eta, draw(s));
     if (p.hold >= 0) m.duck_hold = p.hold;
     shoot = p.shoots;
   }
@@ -1686,7 +1687,7 @@ void react(Q2Server& s, Q2Monster& m, int attacker) {
   const gc::q2_mind::Turn t = gc::q2_mind::infight(by);
   const int foe = t == gc::q2_mind::Turn::attacker        ? attacker
                   : t == gc::q2_mind::Turn::attackers_foe ? a->enemy
-                                                      : -1;
+                                                          : -1;
   if (foe == -1 || foe == m.enemy) return;
   if (m.enemy >= 0) m.old_enemy = m.enemy;
   found(s, m, foe, false);

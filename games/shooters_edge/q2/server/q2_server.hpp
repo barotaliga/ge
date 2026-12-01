@@ -69,6 +69,7 @@
 #include <vector>
 
 #include "classic/q2_move.hpp"
+#include "classic/q2_pack.hpp"
 #include "classic/q2_view.hpp"
 #include "core/prng.hpp"
 #include "shooter/midair.hpp"
@@ -77,7 +78,6 @@
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
-#include "classic/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_poses.hpp"
 #include "shooters_edge/q2/server/q2_stats.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
@@ -225,7 +225,7 @@ struct Q2Monster {  // NOLINT(clang-analyzer-optin.performance.Padding): few, by
   bool claimed = false;     // a corpse a medic is raising
   bool spare = false;       // waits to come out at a boss's death (not yet counted)
   double used_at = -1;      // a figure's use (the commander's body)
-  gc::SqMonsterPose pose;       // the frame it shows (q2_poses.hpp)
+  gc::SqMonsterPose pose;   // the frame it shows (q2_poses.hpp)
   // A dodge's duck (q2_monsters.cpp, q2-monsters-full.md § Dodging and ducking): the frame
   // of the duck it plays (-1 none), whether that frame is new this think, the soldiers' duck that
   // shoots, its box down by 32, the hold's end (level time) and the model frame it shows.

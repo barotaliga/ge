@@ -10,9 +10,9 @@
 
 #include "check.hpp"
 #include "classic/content/profile.hpp"
+#include "classic/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
-#include "classic/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;

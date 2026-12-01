@@ -287,7 +287,8 @@ inline constexpr SqWeaponRow kSqWeapons[kSqWeaponCount] = {
     {"Ionripper", "weapon_boomer", "models/weapons/v_boomer/tris.md2", "weapons/rippfire.wav",
      SqAmmo::cells, 2, 4, 6, 36, 39, 5, 5, SqShot::ripper, 30, 50, 1, 16, 7, gc::Q2Pack::reckoning},
     {"Phalanx", "weapon_phalanx", "models/weapons/v_shotx/tris.md2", "weapons/plasshot.wav",
-     SqAmmo::magslugs, 1, 5, 20, 58, 63, 7, 8, SqShot::plasma, 70, 70, 0, 0, 8, gc::Q2Pack::reckoning},
+     SqAmmo::magslugs, 1, 5, 20, 58, 63, 7, 8, SqShot::plasma, 70, 70, 0, 0, 8,
+     gc::Q2Pack::reckoning},
     {"Trap", "ammo_trap", "models/weapons/v_trap/tris.md2", "weapons/trapcock.wav", SqAmmo::traps,
      1, 0, 15, 48, 48, 11, 12, SqShot::trap, 125, 125, 0, 8, 8, gc::Q2Pack::reckoning},
     // Ground Zero's (q2_gz.hpp). The chainfist swings from frame 6 (its hits on 8, 9, 16 to 18, 30
@@ -306,7 +307,8 @@ inline constexpr SqWeaponRow kSqWeapons[kSqWeaponCount] = {
      SqAmmo::cells, 2, 8, 12, 39, 44, 9, 12, SqShot::heat_beam, 15, 15, 75, 7, 2,
      gc::Q2Pack::ground_zero},
     {"Disruptor", "weapon_disintegrator", "models/weapons/v_dist/tris.md2", "weapons/disrupt.wav",
-     SqAmmo::rounds, 1, 4, 9, 29, 34, 5, 5, SqShot::tracker, 30, 45, 0, 24, 8, gc::Q2Pack::ground_zero},
+     SqAmmo::rounds, 1, 4, 9, 29, 34, 5, 5, SqShot::tracker, 30, 45, 0, 24, 8,
+     gc::Q2Pack::ground_zero},
     {"Tesla", "ammo_tesla", "models/weapons/v_tesla/tris.md2", "weapons/hgrent1a.wav",
      SqAmmo::tesla, 1, 0, 8, 32, 32, 1, 2, SqShot::tesla, 3, 3, 8, 0, -4, gc::Q2Pack::ground_zero},
     // Quake's (q2_quake_arms.hpp).
@@ -336,14 +338,17 @@ constexpr ge::classic::Q2Held sq_held_fire(int w) {
 
 // The pack each shot kind belongs to, by `SqShot` (its missile model registered only under it).
 inline constexpr gc::Q2Pack kSqShotPacks[kSqShotKinds] = {
-    gc::Q2Pack::base,        gc::Q2Pack::base,        gc::Q2Pack::base,        gc::Q2Pack::base,
-    gc::Q2Pack::base,        gc::Q2Pack::base,        gc::Q2Pack::base,        gc::Q2Pack::base,
-    gc::Q2Pack::reckoning,   gc::Q2Pack::reckoning,   gc::Q2Pack::reckoning,   gc::Q2Pack::reckoning,
-    gc::Q2Pack::reckoning,   gc::Q2Pack::reckoning,   gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero,
-    gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero,
-    gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero,
-    gc::Q2Pack::ground_zero, gc::Q2Pack::base,        gc::Q2Pack::base,        gc::Q2Pack::base,
-    gc::Q2Pack::base};  // Quake's last: registered only when its weapons are worn
+    gc::Q2Pack::base,        gc::Q2Pack::base,        gc::Q2Pack::base,
+    gc::Q2Pack::base,        gc::Q2Pack::base,        gc::Q2Pack::base,
+    gc::Q2Pack::base,        gc::Q2Pack::base,        gc::Q2Pack::reckoning,
+    gc::Q2Pack::reckoning,   gc::Q2Pack::reckoning,   gc::Q2Pack::reckoning,
+    gc::Q2Pack::reckoning,   gc::Q2Pack::reckoning,   gc::Q2Pack::ground_zero,
+    gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero,
+    gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero,
+    gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero,
+    gc::Q2Pack::ground_zero, gc::Q2Pack::base,        gc::Q2Pack::base,
+    gc::Q2Pack::base,        gc::Q2Pack::base};  // Quake's last: registered only when its weapons
+                                                 // are worn
 // Whether shot kind `k` flies under `pack`, with Quake's weapons worn or not (`quake`).
 constexpr bool sq_shot_flies(int k, gc::Q2Pack pack, bool quake) {
   return sq_quake_shot(SqShot(k)) ? quake : gc::q2_pack_has(pack, kSqShotPacks[k]);

@@ -1,6 +1,6 @@
-// Quake II's monsters' mind (genres/classic/q2_monster_mind.hpp): the decisions Quake II's rules and the
-// classic campaign wearing Quake II's monsters both take. Each rule is held on its own here; the
-// monsters at work are held by shooters_edge_q2_monsters_test.cpp and the campaign's by
+// Quake II's monsters' mind (genres/classic/q2_monster_mind.hpp): the decisions Quake II's rules
+// and the classic campaign wearing Quake II's monsters both take. Each rule is held on its own
+// here; the monsters at work are held by shooters_edge_q2_monsters_test.cpp and the campaign's by
 // shooters_edge_campaign_rules_test.cpp.
 //
 // ge:summary Tests Quake II's monster mind: sight, attacks, picks, loops, fights, chase, ducks
@@ -130,14 +130,16 @@ TEST(the_mutant_leaps_at_a_foe_level_with_it_and_100_away) {
 TEST(hurt_by_another_monster_it_turns_on_one_unlike_it_or_joins_it) {
   gc::q2_mind::Attacker a;
   a.alike = true;
-  CHECK(gc::q2_mind::infight(a) == gc::q2_mind::Turn::attacker);  // another kind, walking as it does
+  CHECK(gc::q2_mind::infight(a) ==
+        gc::q2_mind::Turn::attacker);  // another kind, walking as it does
   a.same_kind = true;
   CHECK(gc::q2_mind::infight(a) == gc::q2_mind::Turn::none);
   a.has_live_foe = true;
   CHECK(gc::q2_mind::infight(a) == gc::q2_mind::Turn::attackers_foe);  // its own kind: joins it
   a.same_kind = false;
   a.heavy = true;
-  CHECK(gc::q2_mind::infight(a) == gc::q2_mind::Turn::attackers_foe);  // a tank's shot starts no fight
+  CHECK(gc::q2_mind::infight(a) ==
+        gc::q2_mind::Turn::attackers_foe);  // a tank's shot starts no fight
   a.aiming_at_me = true;
   CHECK(gc::q2_mind::infight(a) == gc::q2_mind::Turn::attacker);
   CHECK(gc::q2_mind::heavy("monster_tank_commander"));
@@ -180,14 +182,16 @@ TEST(one_offered_shot_in_four_is_ducked_a_soldier_holding_past_it) {
 }
 
 TEST(a_duck_is_held_low_and_the_duck_that_shoots_goes_round) {
-  const gc::roster::Duck& d = gc::roster::kDucks[1];  // the soldier's: down 0, held 1, up 3, 5 frames
+  const gc::roster::Duck& d =
+      gc::roster::kDucks[1];  // the soldier's: down 0, held 1, up 3, 5 frames
   CHECK(gc::q2_mind::duck_next(d, 0, false, 5, 6) == 1);
   CHECK(gc::q2_mind::duck_next(d, 1, false, 5, 6) == 1);  // held
   CHECK(gc::q2_mind::duck_next(d, 1, false, 6, 6) == 2);
   CHECK(gc::q2_mind::duck_next(d, 4, false, 6, 6) == -1);
   const gc::roster::Duck& ds = gc::roster::kDuckShoot;
   CHECK(gc::q2_mind::duck_next(ds, gc::roster::kDuckShootLoop, true, 5, 6) == ds.down);
-  CHECK(gc::q2_mind::duck_next(ds, gc::roster::kDuckShootLoop, true, 5.7, 6) == gc::roster::kDuckShootLoop + 1);
+  CHECK(gc::q2_mind::duck_next(ds, gc::roster::kDuckShootLoop, true, 5.7, 6) ==
+        gc::roster::kDuckShootLoop + 1);
 }
 
 TEST(a_soldier_fires_on_the_run_from_500_off_above_the_easiest_skill) {
@@ -199,7 +203,8 @@ TEST(a_soldier_fires_on_the_run_from_500_off_above_the_easiest_skill) {
   CHECK(!gc::q2_mind::runs_and_shoots(true, 1, 500, d));
   CHECK(gc::q2_mind::run_shoot_next(3, 1, true, 900) == 4);
   CHECK(gc::q2_mind::run_shoot_next(gc::q2_mind::kRunShootLast, 2, true, 900) == -1);
-  CHECK(gc::q2_mind::run_shoot_next(gc::q2_mind::kRunShootLast, 3, true, 900) == gc::q2_mind::kRunShootAgain);
+  CHECK(gc::q2_mind::run_shoot_next(gc::q2_mind::kRunShootLast, 3, true, 900) ==
+        gc::q2_mind::kRunShootAgain);
   CHECK(gc::q2_mind::run_shoot_next(gc::q2_mind::kRunShootLast, 3, true, 400) == -1);
 }
 
@@ -249,7 +254,7 @@ TEST(a_blocked_goal_is_stepped_round_on_the_clearer_side_held_to_half_its_reach)
   P side;
   Block w;
   CHECK(gc::q2_mind::side_point(P{}, P{100, 0, 40}, w, side));  // half way: points 75 on, 16 aside
-  CHECK(side.x == 75 && side.y == 16 && side.z == 0);       // the left, clear, at its own height
+  CHECK(side.x == 75 && side.y == 16 && side.z == 0);  // the left, clear, at its own height
   CHECK(w.swept == 3);
   w = {0.5f, 0.8f, 0.9f};
   CHECK(gc::q2_mind::side_point(P{}, P{100, 0, 0}, w, side));  // the right farther: held to half

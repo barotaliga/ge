@@ -36,6 +36,7 @@
 #include "classic/content/profile.hpp"
 #include "classic/enhance_switches.hpp"
 #include "classic/q2_move.hpp"
+#include "classic/q2_pack.hpp"
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
@@ -55,7 +56,6 @@
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
-#include "classic/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;
