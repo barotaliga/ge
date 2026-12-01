@@ -1,4 +1,4 @@
-# plugins/shooter/pmove.hpp's own record: scenario, lines, digest of every line (tests/shooter_pmove_test.cpp)
+# genres/shooter/pmove.hpp's own record: scenario, lines, digest of every line (tests/shooter_pmove_test.cpp)
 0 82 42b46689a740730b
 1 16 696e081e5f18062c
 2 bf 3d29367237fc6009

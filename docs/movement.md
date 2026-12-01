@@ -2,7 +2,7 @@
 
 How a body that walks, runs, jumps, falls, climbs steps, crouches, slides and steers in the air
 is moved, for any game: a first-person shooter's player, a platformer's hero, a third-person
-walker, a spectator's free camera. `plugins/move` is the mover; a game hands it a row of knobs,
+walker, a spectator's free camera. `genres/move` is the mover; a game hands it a row of knobs,
 a command a step and a way to ask its world where a box stops, and gets back the body moved and
 what happened. Roadmap rows M28 to M28d (`docs/goals.md`); the skill is `move`.
 
@@ -17,15 +17,15 @@ what happened. Roadmap rows M28 to M28d (`docs/goals.md`); the skill is `move`.
 | Any game | A spectator's free flight with collision, and a developer's noclip |
 
 None of these is a different system. Each is a ROW of the same knobs (`MoveSpec`), and
-`plugins/move/presets.cpp` holds a starting row for each: `classic_arena`, `strafe_arena`,
+`genres/move/presets.cpp` holds a starting row for each: `classic_arena`, `strafe_arena`,
 `modern_shooter`, `platformer`, `walker`.
 
 ## Where it lives (G8)
 
 | Home | What |
 | --- | --- |
-| `plugins/move/` | The knobs (`spec.hpp`) and their names (`knobs.hpp`), the presets, the step (`step.hpp`), the world's one question (`world.hpp`), a box world for labs and prototypes (`box_world.hpp`), the strafe jumper's hands (`strafe.hpp`), the scenarios (`scenarios.hpp`), the knobs bound as cvars (`cvars.hpp`). Depends on `engine/core` and, for the binding, `engine/console` |
-| `plugins/shooter/` (M18o, M18e) | The classic player move itself (`pmove.hpp`: one command in 32-bit floats over clip hulls, every move type and server setting, held to recordings of the classic move by `tests/shooter_recording_test.cpp` and drawn by the `pmove` lab), clip hulls and their trace (`hull.hpp`), the server's movetypes (`physics.hpp`); and THIS mover on the classic numbers (`row.hpp`, § The classic row) over a brush world (`hull_world.hpp`) |
+| `genres/move/` | The knobs (`spec.hpp`) and their names (`knobs.hpp`), the presets, the step (`step.hpp`), the world's one question (`world.hpp`), a box world for labs and prototypes (`box_world.hpp`), the strafe jumper's hands (`strafe.hpp`), the scenarios (`scenarios.hpp`), the knobs bound as cvars (`cvars.hpp`). Depends on `engine/core` and, for the binding, `engine/console` |
+| `genres/shooter/` (M18o, M18e) | The classic player move itself (`pmove.hpp`: one command in 32-bit floats over clip hulls, every move type and server setting, held to recordings of the classic move by `tests/shooter_recording_test.cpp` and drawn by the `pmove` lab), clip hulls and their trace (`hull.hpp`), the server's movetypes (`physics.hpp`); and THIS mover on the classic numbers (`row.hpp`, § The classic row) over a brush world (`hull_world.hpp`) |
 | `engine/water/swim` (M24d) | Swimming: a body in the water is handed to the swimmer, and back (§ Water) |
 | `engine/camera` (M26) | Reads the body (§ What a camera reads); never feeds it |
 | A game | Its row, its world's trace, the command from its input actions, the knobs bound to its console |
@@ -127,13 +127,13 @@ A hit also says WHAT it touched, for the surfaces that do something: `solid` (th
 them zero and the body behaves as before. In `box_world.hpp` each brush carries a `Surface`, and
 `move_brush` moves one and sets its velocity.
 
-**A brush map** answers it through its clip hulls: `plugins/shooter/hull_world.hpp` traces the
+**A brush map** answers it through its clip hulls: `genres/shooter/hull_world.hpp` traces the
 mover's box through a list of brush models (hull 0 for a point, hull 1 for the player's box,
 hull 2 for a larger one), turning the map's z-up axes into the engine's y-up ones.
 
 ## The classic row
 
-`plugins/shooter/row.hpp` (M18e) is the classic arena shooter's movement as rows of this mover and
+`genres/shooter/row.hpp` (M18e) is the classic arena shooter's movement as rows of this mover and
 of the swimmer, built from the server's settings in map units: the walk row (the ground's
 factor in the air with the wish held to 30 along it, `gravity_lead` 1, `friction_whole`,
 `clip_from_start`, `land_clip_speed` 300, the edge probe at the origin, a contact of one unit),
@@ -143,12 +143,12 @@ and the water jump being the plugin's rules over the mover. `tests/shooter_row_r
 and the `pmove` lab hold it to the classic move's recordings within their own tolerance (0.01
 unit, 0.05 unit/s), one command at a time and as whole runs, on 28 of the 35 scenarios (3443
 lines; the worst is 1.4e-4 unit); the seven left out need what no row carries (unsticking, the old
-spectator, three server settings). `plugins/move/presets.cpp`'s `classic_arena` stays a
+spectator, three server settings). `genres/move/presets.cpp`'s `classic_arena` stays a
 starting point in the same units, not this row.
 
 ## The bunny hop, read and flown
 
-The classic move's air control (`plugins/shooter/pmove.cpp`'s air acceleration) adds speed along
+The classic move's air control (`genres/shooter/pmove.cpp`'s air acceleration) adds speed along
 the wish only up to 30 units/s of it, so the most a command gains comes with the wish at right
 angles to the velocity: it adds 30 across, turns the velocity by atan(30 / v) and raises v^2 by
 900. A hopper holds the side key alone, keeps the view on the velocity and turns it with the
@@ -157,7 +157,7 @@ velocity: his turn rate IS his gain, at most `max_turn(v, 77)` (about 440 degree
 loses nothing; one more command on the ground costs about 4 x v x dt.
 
 A recorded pro's 2 on 2 (a multiview demo, followed player by player) reads exactly so:
-`plugins/shooterbots/hops.hpp`'s `read_hops` turns any track (a demo's, a bot's run) into its
+`genres/shooterbots/hops.hpp`'s `read_hops` turns any track (a demo's, a bot's run) into its
 frames (velocity, ground, the turn against the most, the view's lag behind the velocity) and its
 hops (ground frames before each jump, the chain, the speed gained). Over the match the player
 jumped 30 times a minute and chained 8.5% (5 in a row at best); on the long runs between items
@@ -165,7 +165,7 @@ he holds the turn at the most the move allows, switches side about once a hop in
 about 600 units/s and spends one frame on the ground between chained jumps, his view about 4
 degrees outside the turn (a frame late, as a recording shows it).
 
-The bots' pilot flies it as its HOP mode (`plugins/shooterbots/pilot.hpp`): on a walk or drop link
+The bots' pilot flies it as its HOP mode (`genres/shooterbots/pilot.hpp`): on a walk or drop link
 at speed it jumps on landing (the button released between, as the move demands), picks its side
 from where the route lies against the velocity (held 12 degrees and `hop_side_s`, or swung over
 when the route lies 45 degrees off), sets the view ahead of the velocity by the turn it can make,
@@ -183,7 +183,7 @@ trips over a real map the expert hop takes about 1.2 times his time, the walk 1.
 
 A player who cannot strafe can still hop for speed. With `cl_speedjump 1` (the player's own
 setting, archived, 0 by default) holding forward and jump is enough: the client strafes for him
-(`plugins/shooter/speedjump_assist.hpp`, `assisted_command`) and every server runs the commands it
+(`genres/shooter/speedjump_assist.hpp`, `assisted_command`) and every server runs the commands it
 sends with its classic move, ours and any other alike. From the player's own state (the listen
 server's player, or a remote server's prediction) it sends the jump let go while flying and pressed
 while standing, and in the air the side key in place of the forward key with a yaw that puts the
@@ -215,7 +215,7 @@ command's wish angle (the `se-speedjump` lab). It is disclosed,
 never hidden: the user info says `cl_speedjump 1`, so the server, its admins and the other
 players can see it. On a remote server it needs the prediction (`cl_predict 1`).
 
-**On Quake II's move** (`plugins/classic/q2_move.hpp`, the window's own server on a map of
+**On Quake II's move** (`genres/classic/q2_move.hpp`, the window's own server on a map of
 brushes) the same aid runs by that move's own rules (`q2_jump_rules`). Its air has two laws:
 with the server's air acceleration 0 (its default, and always in a single-player game) the air
 adds up to the whole wish speed (300) at an acceleration of 1, so the best wish lies near square
@@ -320,7 +320,7 @@ applied, so a swimmer meets walls and floors as a walker does.
 
 A server steps each player's body from the player's commands, and the player's own client steps
 the same body from the same commands at once, so the hand is never a round trip behind
-(`plugins/move/wire.hpp`, over `engine/net`'s replication, `docs/networking.md`). Three pieces make
+(`genres/move/wire.hpp`, over `engine/net`'s replication, `docs/networking.md`). Three pieces make
 the two steps the same:
 
 - **The body as a row.** `pack_body` turns a `MoveState` into `kWireFields` (16) numbers, each

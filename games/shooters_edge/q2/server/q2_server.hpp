@@ -1,7 +1,7 @@
 // QUAKE II'S RULES AS A RUNNER: the second program form behind `RulesRunner`
 // (rules_runner.hpp), a C++ server for Quake II's maps (version 38, brushes). It keeps the parts
 // every runner keeps (`RulesCommon`) and its own: the map's brushes and their trace, the entities
-// the map's text spawns, and each player's packed move state (plugins/classic/q2_move.hpp).
+// the map's text spawns, and each player's packed move state (genres/classic/q2_move.hpp).
 //
 // - **Time**: the rules run a frame every 100 ms of level time, the frame number × 0.1. The host
 //   calls `frame` at its own tick (`sv.set.mintic` of host time a call); a rules frame runs each
@@ -442,7 +442,7 @@ struct Q2Player {  // NOLINT(clang-analyzer-optin.performance.Padding): few, by 
   bool inven_open = false;
   std::vector<int16_t> inventory;
   bool carried = false, has_entered = false;
-  ge::shooter::MidairTally midair;  // his counted midairs this level (plugins/shooter/midair.hpp)
+  ge::shooter::MidairTally midair;  // his counted midairs this level (genres/shooter/midair.hpp)
   SqBody carry, entered;
   SqPose pose;  // the frame his body shows (q2_poses.hpp)
   // The status bar's (q2_bar.hpp): the item last picked up (its number, 0 none) and when, and
@@ -460,7 +460,7 @@ struct Q2Player {  // NOLINT(clang-analyzer-optin.performance.Padding): few, by 
   size_t taken_seen = 0;
   float blend[4] = {};
   float blend_apart[4] = {}, damage_blend[4] = {};  // the tint without the flash, the flash alone
-  // His view (plugins/classic/q2_view.hpp): its state, this frame's offset and kick, and the
+  // His view (genres/classic/q2_view.hpp): its state, this frame's offset and kick, and the
   // angles the dead view lies at.
   ge::classic::Q2ViewState view;
   ge::classic::Q2View seen;

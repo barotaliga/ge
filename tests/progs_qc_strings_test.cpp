@@ -1,4 +1,4 @@
-// Tests: the extended string builtins and sprintf over the VM alone (plugins/progs/qc_strings.hpp):
+// Tests: the extended string builtins and sprintf over the VM alone (genres/progs/qc_strings.hpp):
 // stov's numbers, strstrofs, str2chr and chr2str, strconv's case and colours, strpad, the info
 // string's add and get, the comparisons, and sprintf's conversions, positions, widths and stops.
 //

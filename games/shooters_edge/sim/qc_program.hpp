@@ -1,5 +1,5 @@
 // A LOADED PROGS DRIVES THE LOOP: the adapter between the shooter loop's program seam
-// (plugins/shooter/program.hpp) and the QC VM (plugins/progs). The loop calls a function number;
+// (genres/shooter/program.hpp) and the QC VM (genres/progs). The loop calls a function number;
 // the adapter mirrors the loop's entity fields and globals into the VM's memory, runs that QC
 // function, and mirrors them back, so a mod's StartFrame, PlayerPreThink, PlayerPostThink and its
 // entities' think, touch and blocked functions run the match. The server around it (the builtins,

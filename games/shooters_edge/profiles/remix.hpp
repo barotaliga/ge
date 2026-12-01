@@ -1,6 +1,6 @@
 // CLASSIC REMIX'S ITEM TABLE: what each classic game's map items become in another game's set
 // (docs/goals/M18u.md). Each game lists its items by the shared roles of
-// `plugins/classic/item_roles.hpp`: how it reads a map's item as a role, and how it lays a role
+// `genres/classic/item_roles.hpp`: how it reads a map's item as a role, and how it lays a role
 // down. A swap reads the item in one game's list and lays its role down from the other's, so a game
 // added later lists its own items once and swaps with every game here. Two remixes use it:
 //

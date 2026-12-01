@@ -1,13 +1,13 @@
 ---
 name: shooter
-description: "Use for plugins/shooter in gameengine2: the first-person shooter's simulation half. The classic player move in 32-bit floats (every step in order, every move type, the server settings at the modern defaults), clip hulls (planes, clip nodes, point contents, the box hull, the line trace with its 1/32 back-off), hulls built from convex brushes, the move's list of solids and its traces, the recorded scenarios the move is held to, and the pmove lab; the classic game loop (the game-program seam, entities, the area tree, world traces, physics frames on the run clock, thinking, toss and bounce, step, pushers, touches, new missiles, a player's packet and command, the client's commands and prediction), Shooter's Edge's native program and scripted match, the thrown-entity vectors and the se-loop lab; the M18o rows. Also the bots' navigation proven by the move (nav.hpp: floor nodes off the hulls, walk, drop and jump links proven by player_move, movers tagged, routes on ai/path, plats ridden), the nav course and the se-nav lab; M18r1. Also the pilot (pilot.hpp: a route played as usercmds through ai/hands, jumps from a run-up, the strafe jump, doors waited for and barred, plats ridden), its runs on the course and the server's arena (games/shooters_edge/bots) and the se-pilot lab; M18r2. Also the bot's senses and aim (senses.hpp: what a client is sent, sight in a cone by the trace, hearing, memory; aim.hpp: skill profiles on ai/hands, turn_axes; bot.hpp: the pilot with senses and aim, a slot's command source), the watched duel and the se-senses lab; M18r3. Also the fighter on the baseline mod (plugins/shooterbots/fighter.hpp: stats, item timing, mode, goal, weapon and trigger on ai/choose; fight_run.hpp: four fighters on the arena), the se-bots lab; M18r4. Also the engine mover's classic row over brush worlds (`row.hpp`, `hull_world.hpp`) and its parity; M18e. Also the server's host, its bot slots and command sources, the input log and its replay, the stand-in bot, the sesv binary and the se-server lab; M18f. Also the loop's settings a QC server uses (first_dynamic, a full pool reusing the last entity, the command's movement); M18p's loop changes."
+description: "Use for genres/shooter in gameengine2: the first-person shooter's simulation half. The classic player move in 32-bit floats (every step in order, every move type, the server settings at the modern defaults), clip hulls (planes, clip nodes, point contents, the box hull, the line trace with its 1/32 back-off), hulls built from convex brushes, the move's list of solids and its traces, the recorded scenarios the move is held to, and the pmove lab; the classic game loop (the game-program seam, entities, the area tree, world traces, physics frames on the run clock, thinking, toss and bounce, step, pushers, touches, new missiles, a player's packet and command, the client's commands and prediction), Shooter's Edge's native program and scripted match, the thrown-entity vectors and the se-loop lab; the M18o rows. Also the bots' navigation proven by the move (nav.hpp: floor nodes off the hulls, walk, drop and jump links proven by player_move, movers tagged, routes on ai/path, plats ridden), the nav course and the se-nav lab; M18r1. Also the pilot (pilot.hpp: a route played as usercmds through ai/hands, jumps from a run-up, the strafe jump, doors waited for and barred, plats ridden), its runs on the course and the server's arena (games/shooters_edge/bots) and the se-pilot lab; M18r2. Also the bot's senses and aim (senses.hpp: what a client is sent, sight in a cone by the trace, hearing, memory; aim.hpp: skill profiles on ai/hands, turn_axes; bot.hpp: the pilot with senses and aim, a slot's command source), the watched duel and the se-senses lab; M18r3. Also the fighter on the baseline mod (genres/shooterbots/fighter.hpp: stats, item timing, mode, goal, weapon and trigger on ai/choose; fight_run.hpp: four fighters on the arena), the se-bots lab; M18r4. Also the engine mover's classic row over brush worlds (`row.hpp`, `hull_world.hpp`) and its parity; M18e. Also the server's host, its bot slots and command sources, the input log and its replay, the stand-in bot, the sesv binary and the se-server lab; M18f. Also the loop's settings a QC server uses (first_dynamic, a full pool reusing the last entity, the command's movement); M18p's loop changes."
 ---
 
 # The shooter plugin
 
-`plugins/shooter/` (`ge_shooter`, namespace `ge::shooter`) holds what any first-person shooter on
+`genres/shooter/` (`ge_shooter`, namespace `ge::shooter`) holds what any first-person shooter on
 the engine moves its players with, and how its bots find their way. It depends on the engine's
-core and `ai` (`ge_add_plugin(shooter ENGINE core ai ...)`: the nav graph searches on `ai/path`).
+core and `ai` (`ge_add_genre(shooter ENGINE core ai ...)`: the nav graph searches on `ai/path`).
 The axes are the map format's (x and y across, z up); a game converts to the engine's y-up at its
 edges. `docs/shooters-edge.md` is the design;
 `docs/goals/M18o.md` is the row.
@@ -30,8 +30,8 @@ edges. `docs/shooters-edge.md` is the design;
 | `shooter/app/look.hpp/.cpp` (`ge_shooter_app`) | Every shooter's picture on classic maps: `Picture` and `add_cvars` (r_look, the r_, gl_ and v_ cvars, skins and colours), each cvar's default the value the game's `Picture` holds at the call (`console/words.hpp`'s `values_for_default` keeps the help honest), `world_options`, `post_settings`, the palette grade, `warped_fov`; a game joins its own effects in its look (Shooter's Edge's `app/look.hpp`) |
 | `labs/pmove_lab.cpp` | The `pmove` lab: every scenario's worst error, paths from above and the side |
 | `shooter/pmove_tool.hpp/.cpp`, `tool/main.cpp` | The `shooter` tool behind `ge pmove [<scenario>]` (`engine/toolkit/pmove.hpp`): the recording's scenarios listed, or one replayed through the classic move and the engine's row, its lines and worst errors as JSON, `--chart=<prefix>` its path and errors as SVG and PNG |
-| `plugins/shooter/speedjump_assist.hpp` | `assisted_command`: the command a client sends for forward and jump on a server without `pm_speedjump` (the jump let go in the air, the side key and a sent yaw) |
-| `plugins/shooter/rjump_assist.hpp` | The rocket jump helpers' command: `rjump_command` (the shot 80 down or turned half round, attack and jump), the request a seat keeps (`rjump_take`, `rjump_apply` by the launcher's readiness) |
+| `genres/shooter/speedjump_assist.hpp` | `assisted_command`: the command a client sends for forward and jump on a server without `pm_speedjump` (the jump let go in the air, the side key and a sent yaw) |
+| `genres/shooter/rjump_assist.hpp` | The rocket jump helpers' command: `rjump_command` (the shot 80 down or turned half round, attack and jump), the request a seat keeps (`rjump_take`, `rjump_apply` by the launcher's readiness) |
 | `games/shooters_edge/server/rjump_rules.hpp` | The helpers on every runner: `sv_rjump`, `sv_rrjump`, the `*rjump` grant, `rjump_packet` before the QC and Quake II runners' frames; the `se-rjump` lab (`labs/gpu_se_rjump_lab.cpp`) |
 | `games/shooters_edge/labs/gpu_se_speedjump_lab.cpp` | The `se-speedjump` lab: the easy jump (`pm_speedjump`, `cl_speedjump`) against the classic move and the best strafe, alone and on the listen server |
 | `games/shooters_edge/labs/gpu_se_q2_speedjump_lab.cpp` | The `se-q2-speedjump` lab: the easy jump on Quake II's move (both air laws, the steer on foot) and on the window's own Quake II server; `--game` draws the eyes on a real map |
@@ -51,7 +51,7 @@ edges. `docs/shooters-edge.md` is the design;
 | `shooterbots/senses.hpp/.cpp` | The bot's senses: what a client is sent (`client_view`), sight in the view's cone by the hull trace, the sounds heard, contacts on `ai/memory` |
 | `shooterbots/aim.hpp/.cpp`, `shooterbots/bot.hpp/.cpp` | Aim by skill on `ai/hands`, `aim_angles`, `turn_axes`; the bot: the pilot with senses and aim, a slot's command source |
 | `games/shooters_edge/bots/duel_run.hpp`, `labs/se_senses_lab.cpp` | The watched duel (a seer and a runner on the arena, the truth kept beside) and the `se-senses` lab |
-| `plugins/shooterbots/fighter.hpp/.cpp`, `fight_run.hpp/.cpp`, `labs/se_bots_lab.cpp` | The fighter on the baseline mod (stats, items timed, mode, goal, weapon, trigger) and four of them played on the arena; the `se-bots` lab |
+| `genres/shooterbots/fighter.hpp/.cpp`, `fight_run.hpp/.cpp`, `labs/se_bots_lab.cpp` | The fighter on the baseline mod (stats, items timed, mode, goal, weapon, trigger) and four of them played on the arena; the `se-bots` lab |
 | `shooter/toss_recording.hpp/.cpp` | The thrown-entity vectors (`tests/golden/shooter_toss_recording.txt`) and their replay |
 | `games/shooters_edge/sim/` | The native program (`rules`), the test arena, the scripted match (`run_match`) |
 | `games/shooters_edge/sim/nav_course.hpp`, `labs/se_nav_lab.cpp` | The nav course (stairs, a crate, a pit, two ramps) and the `se-nav` lab: the graph from above, routes as proven |
@@ -78,7 +78,7 @@ edges. `docs/shooters-edge.md` is the design;
 - **Run the lab before and after** a change to the move or the hulls:
   `make lab LAB=pmove ARGS="--tag=before"`, then `--compare=before`; `--draw=<names>` picks the
   scenarios drawn. Rewrite its digest with `make ge ARGS="digest pmove --write"` when it moves.
-- **The loop is the plugin's; the rules are the program's.** Nothing in `plugins/shooter` knows a
+- **The loop is the plugin's; the rules are the program's.** Nothing in `genres/shooter` knows a
   weapon, a door or a score: those are a program behind `Program::call` (Shooter's Edge's native
   one in `games/shooters_edge/sim/rules.cpp`; M18p's bytecode one later). Entities are addressed
   by NUMBER, never by pointer: the pool never reallocates, but any program call may free or
@@ -107,7 +107,7 @@ edges. `docs/shooters-edge.md` is the design;
 - **The engine mover's row is held two ways too.** `tests/shooter_row_recording_test.cpp` holds
   every covered scenario's lines within the recordings' own tolerance, step by step and as runs;
   `tests/shooter_row_test.cpp` holds the row's own bits (`tests/golden/shooter_row.txt`). A
-  change to `plugins/move/step.cpp` or `engine/water/swim.cpp` can move the second: rewrite it
+  change to `genres/move/step.cpp` or `engine/water/swim.cpp` can move the second: rewrite it
   only when the first stays green. A classic behaviour the row lacks is a new engine KNOB, off
   by default (the `move` skill), never a branch on the classic in `engine/`.
 - **The easy jump is the client's hands, never the move's rule.** `assisted_command`

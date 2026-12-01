@@ -19,7 +19,7 @@ The CLI is built in the three homes every feature lives in (docs/architecture.md
 | --- | --- | --- |
 | Engine | `engine/gamecli/` (`ge::gamecli`, `cmake/GameCli.cmake`) | The frame (the command table, the parser, the answer, `help`, `help --json`, `skill`) and every generic command: `where`, `settings list/get/set/reset/check/format`, `server settings/set/check/format`, `servers`, `server info`, `players`, `rcon`, `route`, `host`, `host list`, `host stop`, `host send`, `join`, `logs`, `account signup/signin/code/recover/show`, `friends list/add/remove/block/unblock/invite/invites/status`, `ranked find/status/leave` |
 | Toolkit | `engine/toolkit/` (`ge::toolkit`) | The command groups `ge` and every game's CLI share, run under the program's own name: `pak ls/extract/build/convert/sum`; `qc build/disasm/run/trace/profile` where the game links the progs plugin; `mod check/pack/key/sign` where it loads C++ mods; `map info/ents/liquids/slice/check` where it links the brush plugin |
-| Plugin | `plugins/<name>/cli/` (built into `ge_<name>_cli`) | A group of rows any game linking the plugin adds, with the flags each row takes (`Spec::command_flags`): classic enhance's `content` (the install's packs, their release by SHA-256, the enhanced cache); the brush maps' `map build` and `map plan` (a map compiled from a plan or an SVG floor plan, docs/levels.md) |
+| Plugin | `genres/<name>/cli/` (built into `ge_<name>_cli`) | A group of rows any game linking the plugin adds, with the flags each row takes (`Spec::command_flags`): classic enhance's `content` (the install's packs, their release by SHA-256, the enhanced cache); the brush maps' `map build` and `map plan` (a map compiled from a plan or an SVG floor plan, docs/levels.md) |
 | Game | `games/<game>/cli/` | The game's `Spec` (its programs, ports, protocol, places, launch words, the settings it registers) and its own rows: Shooter's Edge's `demos`, `demos play`, `demos pack`, `demos unpack` |
 
 ### The toolkit
@@ -33,7 +33,7 @@ whose body is a plugin's (the `qc` rows: the progs plugin's tool; the `map` rows
 plugin's) names that tool, and each front
 door runs it its own way: `ge` builds the game repo's tool executable and hands it the words, a
 game's CLI that links the plugin calls it in its own process (`Spec::offers` and `Spec::tool`,
-`plugins/progs/cli/`, `plugins/brush/cli/`). A row may also need something the game has (`Row::needs`: the `mod`
+`genres/progs/cli/`, `genres/brush/cli/`). A row may also need something the game has (`Row::needs`: the `mod`
 rows need a game that loads C++ mods), and a CLI lists only the rows whose need its `Spec::offers`
 names, so Fall Line's has neither `qc`, `map` nor `mod`. The groups moved in one at a time (M60c):
 `pak`, `qc`, `mod`, `map`. The settings were shared already (both doors check and tidy a cfg

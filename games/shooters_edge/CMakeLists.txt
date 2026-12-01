@@ -1,14 +1,14 @@
 # Shooter's Edge, the engine's second game (docs/shooters-edge.md). Its simulation (sim/) is one
 # static library the labs and the tests link: the native game program, the test arena and the
-# scripted match over plugins/shooter's classic loop (skill: shooter), and the adapter that lets a
-# loaded progs (plugins/progs) drive that loop (skill: progs), and the host of a C++ mod on the
+# scripted match over genres/shooter's classic loop (skill: shooter), and the adapter that lets a
+# loaded progs (genres/progs) drive that loop (skill: progs), and the host of a C++ mod on the
 # same seam (sim/mod_host.hpp, skill: mod). Its content registry
 # (content/) is data and builds nothing. Its sound (sound/) is a second library: what the game
 # plays on the engine's synth, over the brush world's leaves. Its server (server/) is a library and
 # the headless `sesv` executable. Its HUD (hud/) is a library
 # of its own, and so are its held weapons (view/). Its bots (bots/) are a library over the server; its app half (app/) is the picture's game side, with the GPU. mods/ holds the sample C++ mod, built as a package (cmake/Mods.cmake) the tests and
 # the `mod` lab load.
-# Classic enhance (plugins/classicenhance) is a plugin the game takes when the build has it
+# Classic enhance (genres/classicenhance) is a plugin the game takes when the build has it
 # (GE_PLUGINS_OFF=classicenhance leaves it out): every target here links this one, which says which
 # by SE_CLASSIC_ENHANCE, 1 with its settings, its OPTIONS page and its CLI group, 0 the game as its
 # packs have it and none of those.
@@ -123,7 +123,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
                                                                         -Wno-bitwise-instead-of-logical)
 endif()
 
-# Its bots (bots/): the pilot (plugins/shooterbots/pilot.hpp) played on the game's maps, on the nav
+# Its bots (bots/): the pilot (genres/shooterbots/pilot.hpp) played on the game's maps, on the nav
 # course through the move and on the arena through the server's bot slots, for the tests and the
 # `se-pilot` lab (skills: shooter, bots).
 file(GLOB SHOOTERS_EDGE_BOTS_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/bots/*.cpp
@@ -171,7 +171,7 @@ ge_add_server(shooters_edge_dedicated OUTPUT_NAME sesv SOURCES server/bin/main.c
 # The hub (hub/), named `sehub` on disk at the build's root: the engine's hub
 # (engine/hub, docs/hub.md) with the game's modes and words. `--help` lists its flags.
 # The classic protocol's library gives it the classic status query (net/qw_browse,
-# plugins/classic/protocol/info) and the match a Play page's map is started on to name its files
+# genres/classic/protocol/info) and the match a Play page's map is started on to name its files
 # (client/play_content.hpp); the client's demo reader names a demo's (client/demo_content.hpp).
 # The match cards' game half (hub/cards.cpp, docs/hub.md § Match cards): the game a record's match
 # is of, its content under the hub's --content, the board's look (the packs' glyph sheet), the
@@ -280,12 +280,12 @@ ge_add_mod(shooters_edge_mod_vampire NAME vampire VERSION 1.0.0 GAME shooters_ed
 ge_add_mod(shooters_edge_rules_arena NAME arena VERSION 1.0.0 GAME shooters_edge_rules GAME_API 1
   SOURCES ${SHOOTERS_EDGE_RULES_ARENA} ${SHOOTERS_EDGE_RULES_COMMON}
           ${CMAKE_CURRENT_SOURCE_DIR}/rules/package_arena.cpp
-  INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games ${PROJECT_SOURCE_DIR}/plugins)
+  INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games ${PROJECT_SOURCE_DIR}/genres)
 ge_add_mod(shooters_edge_rules_campaign_package NAME campaign VERSION 1.0.0
   GAME shooters_edge_rules GAME_API 1
   SOURCES ${SHOOTERS_EDGE_RULES_CAMPAIGN} ${SHOOTERS_EDGE_RULES_COMMON}
           ${CMAKE_CURRENT_SOURCE_DIR}/rules/package_campaign.cpp
-  INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games ${PROJECT_SOURCE_DIR}/plugins)
+  INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games ${PROJECT_SOURCE_DIR}/genres)
 target_compile_definitions(shooters_edge_rules_campaign_package PRIVATE SE_RULES_CAMPAIGN=1)
 
 # Its client (client/): the listen server and its local player (listen.hpp), the search path over
@@ -349,7 +349,7 @@ if(TARGET shooters_edge_client_gpu)
   target_link_libraries(shooters_edge_hub_gpu PUBLIC shooters_edge_hub shooters_edge_client_gpu)
   ge_source_stamp(shooters_edge_hub_gpu still_code_stamp CONSTANT kStillCodeStamp SHADERS
                   DIRS games/shooters_edge/hub games/shooters_edge/client games/shooters_edge/app
-                       plugins/brush plugins/classic/app engine/render engine/gpu)
+                       genres/brush genres/classic/app engine/render engine/gpu)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_APPS shooters_edge_hub_gpu)
   target_link_libraries(shooters_edge_hub_bin PRIVATE shooters_edge_hub_gpu)
   target_compile_definitions(shooters_edge_hub_bin PRIVATE SE_HUB_STILLS=1)

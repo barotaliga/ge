@@ -1,7 +1,7 @@
 ---
 title: Dirty water under a murky preset is one flat colour; pick the look, then add the specks
 date: 2026-10-29
-scope: engine/render/underwater.wgsl, plugins/shooter/labs/gpu_plunge_lab.cpp
+scope: engine/render/underwater.wgsl, genres/shooter/labs/gpu_plunge_lab.cpp
 concepts: [water, underwater, murky, specks, motes, visibility, veil, lab]
 ---
 

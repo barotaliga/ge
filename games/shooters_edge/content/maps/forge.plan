@@ -1,5 +1,5 @@
 # THE TWIN FORGE: a two-against-two map for Quake, written as a map plan
-# (plugins/brush/compile/plan.hpp) and built with `secli map build forge.plan --textures=<the game
+# (genres/brush/compile/plan.hpp) and built with `secli map build forge.plan --textures=<the game
 # folder>`. Designed by the `map-design` skill. The west forge is one team's base, the east forge
 # the other's (the map mirrored across x = 800); each base holds a yellow armour and a rocket
 # launcher, with a grenade launcher on a ledge only a teammate's head or a rocket reaches (an early

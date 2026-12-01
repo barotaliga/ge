@@ -1,7 +1,7 @@
 ---
 title: A mission pack's own mover class is air to the nav until it is named in map_nav's movers
 date: 2026-11-28
-scope: plugins/shooterbots/map_nav.cpp, plugins/shooterbots/way_through.cpp
+scope: genres/shooterbots/map_nav.cpp, genres/shooterbots/way_through.cpp
 concepts: [new-plat, train2, mission-pack, movers, plat, dissolution, census, sweep]
 ---
 

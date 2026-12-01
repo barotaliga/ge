@@ -1,7 +1,7 @@
 ---
 title: Opaque water looked down on shows no crater and no rings; put the camera low
 date: 2026-10-29
-scope: plugins/shooter/labs/gpu_plunge_lab.cpp, engine/render/water.wgsl
+scope: genres/shooter/labs/gpu_plunge_lab.cpp, engine/render/water.wgsl
 concepts: [water, rings, crater, lean, camera, fresnel, lab]
 ---
 

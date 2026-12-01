@@ -1,4 +1,4 @@
-// Taking a classic game in (plugins/classic/content/import.hpp) from fixtures only, never a game's
+// Taking a classic game in (genres/classic/content/import.hpp) from fixtures only, never a game's
 // data: a cue sheet's image (a raw data track holding the base folder in upper case beside
 // programs and configs, and two audio tracks) copied into data/q1/id1 with its music as
 // track02.flac and track03.flac, whose samples' hash is the image's track bytes' own; taken in

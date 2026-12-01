@@ -1,4 +1,4 @@
-// plugins/shooter/liquid_harm.hpp: lava and slime's classic ticks as the engine's harm rows. The
+// genres/shooter/liquid_harm.hpp: lava and slime's classic ticks as the engine's harm rows. The
 // amounts and clocks by liquid and suit; the engine's `step_harm` over the rows deals what a
 // game's rules on the classic hazard clock deal (a tick when the clock has run out, the clock set
 // again from that step), frame by frame on the 1/72 s host through a scripted dive (feet in,

@@ -1,5 +1,5 @@
 // LAB `se-rjump`: DO +RJUMP AND +RRJUMP ROCKET-JUMP THE PLAYER IN BOTH GAMES, AS THE SERVER ALLOWS?
-// The rocket jump helpers (plugins/shooter/rjump_assist.hpp, games/shooters_edge/server/
+// The rocket jump helpers (genres/shooter/rjump_assist.hpp, games/shooters_edge/server/
 // rjump_rules.hpp) on the window's own server, once on Quake's rules (the baseline mod)
 // and once on Quake II's, each on a real map when its files are given.
 //

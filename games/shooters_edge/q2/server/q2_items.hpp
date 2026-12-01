@@ -58,7 +58,7 @@ inline constexpr int kSqAmmoKinds = 13;  // `none` included, so an `SqAmmo` inde
 // The armours, worse to better (0 none).
 enum class SqArmour : uint8_t { none, jacket, combat, body };
 
-// The armours' counts and shares (plugins/classic/q2_body.hpp, which another game's rules wearing
+// The armours' counts and shares (genres/classic/q2_body.hpp, which another game's rules wearing
 // Quake II's armour read too).
 using SqArmourRow = ge::classic::Q2ArmourRow;
 inline constexpr const SqArmourRow (&kSqArmours)[4] = ge::classic::kQ2Armours;

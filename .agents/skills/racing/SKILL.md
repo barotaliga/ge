@@ -1,13 +1,13 @@
 ---
 name: racing
-description: "Use for plugins/racing in gameengine2: the racing primitives any racing game links. The control tape a ghost and a replay are kept on, the record book's policy, and the field's standings."
+description: "Use for genres/racing in gameengine2: the racing primitives any racing game links. The control tape a ghost and a replay are kept on, the record book's policy, and the field's standings."
 ---
 
 # The racing plugin
 
-`plugins/racing/` (`ge_racing`, namespace `ge::racing`) holds what every racing game needs
+`genres/racing/` (`ge_racing`, namespace `ge::racing`) holds what every racing game needs
 whatever it races: the controls a run was ridden on, what beats a record, and who leads. It
-depends on the engine's core only (`ge_add_plugin(racing ENGINE core)`). It names the
+depends on the engine's core only (`ge_add_genre(racing ENGINE core)`). It names the
 mechanism for any racer (a `vehicle`, a `checkpoint`, a `TapeSchema` the game fills with its own
 axes), never one game's words (skier, gate, sled).
 

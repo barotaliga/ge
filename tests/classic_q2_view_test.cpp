@@ -1,4 +1,4 @@
-// QUAKE II'S VIEW BY THE SERVER (plugins/classic/q2_view.hpp): standing still is the bare
+// QUAKE II'S VIEW BY THE SERVER (genres/classic/q2_view.hpp): standing still is the bare
 // view height; running bobs the eye and nods and dips the view by the stride and the run; a strafe
 // rolls it right side down; a blow from the right kicks it toward the blow and fades over half a
 // second; a hard landing dips it nose down and lowers the eye; a shot's kick lasts one frame; the

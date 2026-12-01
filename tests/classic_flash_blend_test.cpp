@@ -1,4 +1,4 @@
-// Tests: glow discs for the moment's lights (plugins/classic/flash_blend.hpp): the disc's size and
+// Tests: glow discs for the moment's lights (genres/classic/flash_blend.hpp): the disc's size and
 // its middle pulled toward the eye, Quake's one colour and QuakeWorld's nearest of four, the eye
 // inside a light tinting the screen instead, QuakeWorld's own lights making none.
 //

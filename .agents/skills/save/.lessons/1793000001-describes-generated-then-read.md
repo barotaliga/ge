@@ -1,7 +1,7 @@
 ---
 title: Write a big set of describes from the struct's members, then read every one
 date: 2026-10-23
-scope: plugins/skier/skier.hpp, games/fall_line/sim/state.hpp, engine/ai/hands.hpp
+scope: genres/skier/skier.hpp, games/fall_line/sim/state.hpp, engine/ai/hands.hpp
 concepts: [describe, hidden-friend, generate, members, skip, shared-ptr, pointer]
 ---
 
@@ -13,4 +13,4 @@ pointers and the members the setup rebuilds (`GameState::level`, `runs`, `lifts`
 derived struct describes its base first (`io(static_cast<Base&>(v))`), a member whose schema
 is the game's (the tape's `schema_`) is set at creation and left out. A hidden friend needs no
 include of `save/io.hpp`; a `GE_SAVE_PLAIN` mark does, so a plugin that marks a type plain
-declares the `save` engine target (`ge_add_plugin(... ENGINE ... save)`).
+declares the `save` engine target (`ge_add_genre(... ENGINE ... save)`).

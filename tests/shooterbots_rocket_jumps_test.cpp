@@ -1,4 +1,4 @@
-// ROCKET JUMPS READ OFF A TRACK (plugins/shooterbots/rocket_jumps.hpp): the pilot flies a running
+// ROCKET JUMPS READ OFF A TRACK (genres/shooterbots/rocket_jumps.hpp): the pilot flies a running
 // flip onto a block and a standing one in a shallow room (as the pilot test does), its track and
 // rockets kept; the reader finds each one jump, a flip, running or standing as flown, at the
 // pitch fired, landed on the block's top, and the keys of a turn strafed into it; a rocket gone

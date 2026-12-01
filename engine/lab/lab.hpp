@@ -6,7 +6,7 @@
 //
 // A lab is a `LabSpec` (what it is, which flags it takes, how to run it at smoke size) and a
 // `run` function over a `Lab&`. It registers itself with `GE_LAB(spec)` in a `<name>_lab.cpp`
-// file; CMake globs every `*_lab.cpp` under engine/, plugins/ and games/ into the `labs`
+// file; CMake globs every `*_lab.cpp` under engine/, genres/ and games/ into the `labs`
 // executable, so nothing is registered by hand and a plugin or a game adds labs by adding
 // files. The runner (runner.hpp) parses the flags against the spec, runs it, and writes its
 // report (report.cpp): stdout for the reader, `report.json`, `metrics.tsv` and the contact

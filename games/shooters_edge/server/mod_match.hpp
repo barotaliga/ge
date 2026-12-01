@@ -7,7 +7,7 @@
 // WHICH PROGS (`load_mod`): the path given (`ModMatchOptions::progs`, the command line's
 // `--progs`), else the `sv_progs` cvar as the console lines set it (`sv_progs <path>`), else the
 // test mod (test_mod.hpp). A path is a progs file as a compiler writes it; its line table is read
-// from `<path>.lines` beside it when there (plugins/progs/file.hpp). A file that does not load,
+// from `<path>.lines` beside it when there (genres/progs/file.hpp). A file that does not load,
 // or a progs without the engine-side globals, stops the match with the reason and what to do.
 //
 // WHICH MAP: the test arena with the test mod's entity text and its doorway open, or with the

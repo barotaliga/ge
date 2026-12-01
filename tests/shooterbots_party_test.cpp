@@ -1,4 +1,4 @@
-// A party of bots splitting a campaign map's work (plugins/shooterbots/party.hpp): each stop to
+// A party of bots splitting a campaign map's work (genres/shooterbots/party.hpp): each stop to
 // the nearest bot, a stop a bot is on kept by him, a held stop skipped by the others, the people's
 // leash, what one bot saw or walked through told to the rest, and what heals left to a hurt person,
 // a member stranded far from everyone asking for a new start, a lift taken one at a time, and a

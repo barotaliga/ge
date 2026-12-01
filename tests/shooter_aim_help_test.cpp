@@ -1,4 +1,4 @@
-// plugins/shooter/aim_help: a line just missing a player's box is bent onto it within the leeway,
+// genres/shooter/aim_help: a line just missing a player's box is bent onto it within the leeway,
 // on each axis alone; a line beyond the leeway, behind the eye or already through a box is left;
 // the nearest turn wins; a spread's lines turn together; and the loop's half bends a traced shot
 // for a granted shooter only when it is his shot (near his eye, along his view); a rocket is led

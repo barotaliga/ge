@@ -1,7 +1,7 @@
 ---
 title: A download kept in a partial pack is mounted as a one-file pack, not by remounting the partial
 date: 2026-11-18
-scope: engine/vfs/partial.hpp, plugins/classic/content/downloads.hpp
+scope: engine/vfs/partial.hpp, genres/classic/content/downloads.hpp
 concepts: [partial-pack, download, mount, add-archive, origin]
 ---
 

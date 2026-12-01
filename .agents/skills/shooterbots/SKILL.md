@@ -1,13 +1,13 @@
 ---
 name: shooterbots
-description: "Use for plugins/shooterbots in gameengine2: the bots any shooter on the kit links. The pilot and the nav proven by the move, the senses and the ears, the aim, the dodge, the escape and the brink, temperament and traits, features, team talk's meanings, the command-source seam a server slot reads, and the movement recipes read off people (hops, gap and rocket jumps, hop starts, the view book). Load the bots skill beside it for how a bot is judged and debugged."
+description: "Use for genres/shooterbots in gameengine2: the bots any shooter on the kit links. The pilot and the nav proven by the move, the senses and the ears, the aim, the dodge, the escape and the brink, temperament and traits, features, team talk's meanings, the command-source seam a server slot reads, and the movement recipes read off people (hops, gap and rocket jumps, hop starts, the view book). Load the bots skill beside it for how a bot is judged and debugged."
 ---
 
 # The shooter's bots
 
-`plugins/shooterbots/` (`ge_shooterbots`, namespace `ge::shooterbots`) holds the bots that play
-through the shooter kit: `ge_add_plugin(shooterbots ENGINE core ai PLUGINS shooter brush)`. It
-sits above `plugins/shooter` (the move, the hulls, the server's world; `brush` for a map's
+`genres/shooterbots/` (`ge_shooterbots`, namespace `ge::shooterbots`) holds the bots that play
+through the shooter kit: `ge_add_genre(shooterbots ENGINE core ai PLUGINS shooter brush)`. It
+sits above `genres/shooter` (the move, the hulls, the server's world; `brush` for a map's
 entities and brushes) and on `engine/ai` (the
 decision record, the hands, sight, memory, paths, choosing). The kit never includes it, so a
 shooter of our own can link the kit without bots. Everything a bot decides that is no one game's
@@ -50,7 +50,7 @@ plugin's layout and rules.
   with one using-directive and forward-declares the kit's types a header names. Every file here
   includes it; nothing else does. Outside the plugin, name a bot's type `shooterbots::X` (or
   `sb::X` beside the kit's `sh::`), never `shooter::X`.
-- **Never the other way.** Nothing in `plugins/shooter` includes this plugin;
+- **Never the other way.** Nothing in `genres/shooter` includes this plugin;
   `tools/check-plugins.mjs` fails the cycle.
 - **One move per game.** A trick tuned to one game's numbers is that game's file, not a knob
   here (`docs/porting-games.md` § Do not over-generalize).

@@ -33,11 +33,11 @@ const std::string kSpec =
 }  // namespace
 
 TEST(a_bare_name_finds_its_one_line_definition) {
-  const auto sites = find_constants(kSpec, "plugins/paramotor/spec.hpp", "kFlight");
+  const auto sites = find_constants(kSpec, "genres/paramotor/spec.hpp", "kFlight");
   CHECK(sites.size() == 1);
   CHECK(sites[0].line == 7);
   CHECK(sites[0].value == "0.7");
-  CHECK(sites[0].file == "plugins/paramotor/spec.hpp");
+  CHECK(sites[0].file == "genres/paramotor/spec.hpp");
 }
 
 TEST(a_plain_constexpr_and_an_expression_are_found_too) {

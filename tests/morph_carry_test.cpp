@@ -1,4 +1,4 @@
-// A figure taken apart and a model carried in it (plugins/morph/carry.hpp) on a made figure: a body
+// A figure taken apart and a model carried in it (genres/morph/carry.hpp) on a made figure: a body
 // of four points that never moves and a gun of four that turns a quarter about the up axis and
 // steps forward in the second frame. The pieces come out by size, the fit finds the quarter turn
 // and the step, the cut keeps only the body, and a carried model rides the gun's motion.

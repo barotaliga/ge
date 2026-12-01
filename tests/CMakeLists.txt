@@ -13,7 +13,7 @@ get_property(GE_GAME_TARGETS GLOBAL PROPERTY GE_GAME_TARGETS)
 # sets GE_GPU_REQUIRE=1 (CI's Linux x64 rows, with lavapipe and a virtual display): there a
 # skip is a failure.
 # A test that includes a plugin's presentation half ("<plugin>/app/...") is built only when that
-# half is (cmake/Plugins.cmake: mountain's needs the GPU); one that includes a game's
+# half is (cmake/Genres.cmake: mountain's needs the GPU); one that includes a game's
 # ("<game>/app/...") links the game's `<game>_app` and is built only when that is.
 # The runner every test executable shares, compiled once (and linted once) rather than per test.
 add_library(ge_test_main OBJECT main.cpp)

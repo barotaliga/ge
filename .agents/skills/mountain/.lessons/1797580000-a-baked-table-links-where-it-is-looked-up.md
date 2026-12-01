@@ -1,7 +1,7 @@
 ---
 title: A baked data table links wherever its lookup is called, so keep the lookup with its users
 date: 2026-11-14
-scope: plugins/mountain/mapgen/generate.cpp
+scope: genres/mountain/mapgen/generate.cpp
 concepts: [real-face, real-hints, link-size, web-viewer, wasm, gc-sections, lay-real-face]
 ---
 

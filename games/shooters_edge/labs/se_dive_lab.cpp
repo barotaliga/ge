@@ -330,7 +330,7 @@ const gl::LabSpec kSpec{
     "se-dive",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "plugins/shooter/liquid_harm.hpp on the campaign host: lava and slime's damage and swims",
+    "genres/shooter/liquid_harm.hpp on the campaign host: lava and slime's damage and swims",
     "shooter",
     "Does a player in lava and slime take the classic damage by the level, on its clock, and swim "
     "the classic speeds, in our campaign and in the pack's own program?",

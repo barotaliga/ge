@@ -1,4 +1,4 @@
-// plugins/classic/server_sheet: a stock QuakeWorld server's info gives its sheet (a missing limit
+// genres/classic/server_sheet: a stock QuakeWorld server's info gives its sheet (a missing limit
 // reads 0, the match mod's rules with their words, votes marked), the match mod's listings fill
 // the rules the info leaves out, and a Quake II server's `info` lines give its sheet (a row a
 // deathmatch flag; the match mod's votes and `settings` listing). A stock server's own settings are

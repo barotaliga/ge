@@ -1,7 +1,7 @@
 ---
 title: A stage that reports 0 on another game's packs is a gap, not a pass
 date: 2026-11-14
-scope: plugins/classicenhance/pipeline.cpp
+scope: genres/classicenhance/pipeline.cpp
 concepts: [textures-stage, wal, external-textures, q2, material, marks, profile-words, pack-textures]
 ---
 

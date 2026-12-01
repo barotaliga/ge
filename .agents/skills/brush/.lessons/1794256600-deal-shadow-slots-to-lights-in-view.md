@@ -1,7 +1,7 @@
 ---
 title: Deal the shadowed lights by the eye's visible set first, and judge the deal with a fresh draw per view
 date: 2026-11-09
-scope: plugins/brush/app/bsp_draw.cpp, plugins/brush/labs/gpu_bsp_lab.cpp, games/shooters_edge/labs/gpu_se_client_lab.cpp
+scope: genres/brush/app/bsp_draw.cpp, genres/brush/labs/gpu_bsp_lab.cpp, games/shooters_edge/labs/gpu_se_client_lab.cpp
 concepts: [shadow, shadowed, cube, pvs, cluster, cluster-sees, popping, fresh-cubes, dm4]
 ---
 

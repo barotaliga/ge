@@ -1,4 +1,4 @@
-# plugins/shooter/row.hpp's own record: scenario, lines, digest of every line (tests/shooter_row_test.cpp)
+# genres/shooter/row.hpp's own record: scenario, lines, digest of every line (tests/shooter_row_test.cpp)
 0 82 6398f921984b2858
 1 16 01535a0a7296a60f
 2 bf c83fbe37e3fb8ef1

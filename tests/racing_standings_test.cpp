@@ -1,4 +1,4 @@
-// plugins/racing/standings against tests/golden/racing_standings.txt: legs to the bit, and whole
+// genres/racing/standings against tests/golden/racing_standings.txt: legs to the bit, and whole
 // fields' order and every rider's place, dead heats included; a finish inside a step ordered
 // by when in it the line was crossed.
 //

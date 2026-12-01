@@ -1,6 +1,6 @@
 // THE ENGINE MOVER'S CLASSIC ROW HELD TO THE RECORDINGS: every recorded scenario
-// (tests/golden/shooter_recording.txt) run through `plugins/move` and `engine/water/swim` on the
-// classic rows over the scene's brush model (plugins/shooter/row_recording.hpp). Every line of
+// (tests/golden/shooter_recording.txt) run through `genres/move` and `engine/water/swim` on the
+// classic rows over the scene's brush model (genres/shooter/row_recording.hpp). Every line of
 // every covered scenario within the recordings' own tolerance, one command at a time from the
 // recorded state and as a whole run, with on-ground, the ground and the water equal; the
 // uncovered scenarios each left out for a reason the header names.
@@ -80,8 +80,8 @@ TEST(every_covered_line_within_the_recordings_tolerance) {
   CHECK(lines > 3000);
   CHECK_MSG(failed == 0, std::to_string(failed) +
                              " covered scenarios leave the recordings' tolerance on the row: read "
-                             "each one's first line out above, then plugins/shooter/row.cpp and "
-                             "the knob of plugins/move/step.cpp it reaches (`make lab LAB=pmove` "
+                             "each one's first line out above, then genres/shooter/row.cpp and "
+                             "the knob of genres/move/step.cpp it reaches (`make lab LAB=pmove` "
                              "charts them)");
 }
 

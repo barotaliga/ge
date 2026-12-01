@@ -1,7 +1,7 @@
 ---
 title: A packet's commands over 50 ms run as halves, so a test counts pieces, not commands
 date: 2026-10-29
-scope: tests/shooter_client_test.cpp, plugins/shooter/client.cpp
+scope: tests/shooter_client_test.cpp, genres/shooter/client.cpp
 concepts: [packet, lost-commands, cmd-chop, split, pre-think, test]
 ---
 

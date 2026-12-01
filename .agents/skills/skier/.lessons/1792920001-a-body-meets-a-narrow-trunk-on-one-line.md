@@ -1,7 +1,7 @@
 ---
 title: A trunk is narrower than the skier, so only one line of his front meets it; a whole-front blow kills at 43 km/h
 date: 2026-10-23
-scope: plugins/skier/body.cpp, plugins/skier/anatomy.hpp
+scope: genres/skier/body.cpp, genres/skier/anatomy.hpp
 concepts: [body, injuries, trunk, tree, front, iss, severity, landing, kicker, risk]
 ---
 

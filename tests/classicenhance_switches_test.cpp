@@ -1,5 +1,5 @@
-// Every classic-enhance effect a switch (plugins/classic/enhance_switches.hpp; the bakes,
-// plugins/classicenhance/switches.hpp): the catalog's ids are unique and each names a field of its
+// Every classic-enhance effect a switch (genres/classic/enhance_switches.hpp; the bakes,
+// genres/classicenhance/switches.hpp): the catalog's ids are unique and each names a field of its
 // own; every group has switches and every switch a group; the cvars are named by the ids, archived,
 // at the catalog's defaults, and writing one writes the value; the bake switches reach the
 // pipeline's options.

@@ -1,7 +1,7 @@
 ---
 title: Back-projection and sharpening ring at hard edges unless clamped to the source's 2 × 2 range
 date: 2026-10-28
-scope: plugins/classicenhance/texture.cpp
+scope: genres/classicenhance/texture.cpp
 concepts: [upscale, back-projection, sharpen, halo, clamp, psnr, normal, sobel]
 ---
 

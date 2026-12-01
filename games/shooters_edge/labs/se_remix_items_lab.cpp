@@ -1,5 +1,5 @@
 // LAB `se-remix-items`: THE ITEMS A REMIX LAYS, TAKEN BY THEIR OWN GAME'S RULES (classic remix's
-// `cr_items`, plugins/classic/q1_body.hpp and q2_body.hpp). Each armour, health and ammunition
+// `cr_items`, genres/classic/q1_body.hpp and q2_body.hpp). Each armour, health and ammunition
 // item of one game, played on the other game's rules, picked up by a fresh player (and the armour
 // over the one worn): what it gave when the played rules took it by their own numbers under the
 // other game's model (before), and what it gives now, by the rules of the game it belongs to; and
@@ -149,7 +149,7 @@ const gl::LabSpec kSpec{
     "se-remix-items",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "plugins/classic/q1_body, q2_body: remixed armour, health and ammo by their own rules",
+    "genres/classic/q1_body, q2_body: remixed armour, health and ammo by their own rules",
     "shooter",
     "Does every armour, health and ammunition item a remix lays give what its own game's rules "
     "give, where it gave the played game's numbers before?",

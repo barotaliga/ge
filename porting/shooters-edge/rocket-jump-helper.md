@@ -2,7 +2,7 @@
 
 **A WORKING NOTE** (deleted with `porting/`). A reader read KTX (QW-Group/ktx, master, 2026-11-08)
 and, for the order of events only, MVDSV; this is its answer in its own words, no code. Built from
-it: `plugins/shooter/rjump_assist.hpp`, `games/shooters_edge/server/rjump_rules.hpp` (M18e). Marks:
+it: `genres/shooter/rjump_assist.hpp`, `games/shooters_edge/server/rjump_rules.hpp` (M18e). Marks:
 read, derived.
 
 - **Names** (read): two plain aliases the server writes into each player's client, `krjump`

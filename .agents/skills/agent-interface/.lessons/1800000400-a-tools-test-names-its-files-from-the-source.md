@@ -1,7 +1,7 @@
 ---
 title: A tool's test names the repository's files from GE_SOURCE_DIR, not the working folder
 date: 2026-11-30
-scope: tests/shooter_pmove_tool_test.cpp, tests/toolkit_pmove_test.cpp, plugins/shooter/pmove_tool.cpp
+scope: tests/shooter_pmove_tool_test.cpp, tests/toolkit_pmove_test.cpp, genres/shooter/pmove_tool.cpp
 concepts: [toolkit, tool, test, ctest, working-folder, ge-source-dir, pmove]
 ---
 

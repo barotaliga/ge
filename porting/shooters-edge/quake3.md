@@ -21,7 +21,7 @@ references, as Q2PRO is Quake II's and ezQuake and MVDSV are QuakeWorld's.
 module is GPL-2.0-or-later, like Quake's and Quake II's. So:
 
 - **Code that lands in a GPL directory** (Quake III's module, `games/shooters_edge/q3/`, and the
-  GPL plugins: `plugins/brush`, `morph`, `progs`, `shooter`, `shooterbots`, `classic`,
+  GPL plugins: `genres/brush`, `morph`, `progs`, `shooter`, `shooterbots`, `classic`,
   `classicenhance`) may be written by reading these sources directly, when the file read is
   "GPL v2 or any later version" or more permissive. Our own structure and names; code copied
   closely keeps its origin's copyright line beside ours. `node tools/clean-room.mjs licence
@@ -57,6 +57,13 @@ for every game:
    mapped by value where the values differ, or counted as not taken with the reason, the way
    M18k4 did for the first game's modern client (`docs/porting/settings.md`).
 
+5. **The quality setting, as every ported game** (`docs/porting/picture.md` § The quality
+   setting): `r_quality 0` to `10`, quality 0 Quake III's own look pixel-matched against its
+   renderer by an `se-original` lab of its own, `r_look` set by it, classic enhance's QUALITY and
+   RENDERER (`vid_ref`) rows, and the build without classic enhance equal to quality 0 by pixels.
+   Quake III shipped one 3D-card renderer, so `vid_ref` has no `soft` side to match there; `r_quality auto`
+   waits on the maintainer's decision.
+
 ## The inventory the reader writes first
 
 - Every setting and command CNQ3 and fpsclasico add or change against the original release, by
@@ -82,12 +89,12 @@ is the third row of that table and touches neither other game's module.
 | Layer | Quake III's pieces | Today |
 | --- | --- | --- |
 | Engine (MPL) | Whatever "lift what we lack" adds for every game: written from the clean room's facts | the server core, TV, the hub, accounts, replay file v2, the console's layers |
-| `plugins/brush` (GPL) | The 46 family: brushes read (counted today), patches in collision, its shaders' surface flags into the map view's surface kinds | read with patches tessellated; collision on patches and shaders: none |
-| `plugins/morph` (GPL) | The third model family (`.md3`): surfaces, tags joining head, torso and legs, the animation config | read (`read.hpp`, the third model family); tags joined: none |
-| `plugins/progs` (GPL) | The compiled-module VM runs its game, client game and UI modules | the VM and the server's form run mods (`qvm.hpp`, `games/shooters_edge/server/qvm_server.hpp`) |
-| `plugins/classic` (GPL) | Its content row (`content/profile.hpp`: `baseq3`, its packs in name order), its items' roles (`item_roles`: its `Reads` and `Spawns`), its protocol where it shares the family's channel (sequences, qport, fragments), the classic look's rows for it | protocol family and content layer shared by Quake and Quake II |
-| `plugins/shooter`, `plugins/shooterbots` (GPL) | Its move on the kit (a reader's facts first), bots on its maps | the kit and the bots read any brush map through `map_spec` and the bot view |
-| `plugins/classicenhance` (GPL) | A content row; its textures (JPEG and TGA, not palette indices) through the upscaler | the stages read a palette game's pack |
+| `genres/brush` (GPL) | The 46 family: brushes read (counted today), patches in collision, its shaders' surface flags into the map view's surface kinds | read with patches tessellated; collision on patches and shaders: none |
+| `genres/morph` (GPL) | The third model family (`.md3`): surfaces, tags joining head, torso and legs, the animation config | read (`read.hpp`, the third model family); tags joined: none |
+| `genres/progs` (GPL) | The compiled-module VM runs its game, client game and UI modules | the VM and the server's form run mods (`qvm.hpp`, `games/shooters_edge/server/qvm_server.hpp`) |
+| `genres/classic` (GPL) | Its content row (`content/profile.hpp`: `baseq3`, its packs in name order), its items' roles (`item_roles`: its `Reads` and `Spawns`), its protocol where it shares the family's channel (sequences, qport, fragments), the classic look's rows for it | protocol family and content layer shared by Quake and Quake II |
+| `genres/shooter`, `genres/shooterbots` (GPL) | Its move on the kit (a reader's facts first), bots on its maps | the kit and the bots read any brush map through `map_spec` and the bot view |
+| `genres/classicenhance` (GPL) | A content row; its textures (JPEG and TGA, not palette indices) through the upscaler | the stages read a palette game's pack |
 | Game module (`games/shooters_edge/q3/`, `shooters_edge_q3`, `SE_GAMES=q3`, GPL-2.0-or-later) | Its row of the module table: rules (its game module on the VM, our C++ rules for the arena), its net game (its own protocol for its clients; the native protocol, M18x, for ours), its demo reader (`.dm_68`, read only, as the demo names rule says), its HUD and menus, its settings in its own layer with the community configs' names as synonyms, its bots' arsenal | nothing |
 
 The rules for a module hold here: it includes plugins only, never `q1/` or `q2/`; a piece two
@@ -100,7 +107,7 @@ games share moves down to a plugin before the second game uses it; and the licen
 | --- | --- | --- |
 | Reading the references | Clean room for all of them | Direct reading for GPL directories when a file is "or later" (above); clean room for the engine and for v2-only files |
 | Maps | 46 read | Read with patches tessellated; its brushes counted, not read; collision on patches and shaders missing (`docs/porting/maps.md` § Gaps) |
-| Models | Not named | The third model family read by `plugins/morph`; tags not joined |
+| Models | Not named | The third model family read by `genres/morph`; tags not joined |
 | Game code | The compiled-module VM | Runs mods' server modules today (`qvm_server`); the client game and UI modules have no host yet |
 | Homes | Not named | One module row in the M60l layout (above), its own `LICENSE.md` |
 | Network | Its protocol | Ours is one native protocol for every shooter (M18x, `sv_protocol classic|native|hybrid`), so a Quake III client gets its own wire and ours the native one |

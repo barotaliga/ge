@@ -297,7 +297,7 @@ const gl::LabSpec kSpec{
     gl::LabKind::sim,
     "game:shooters_edge",
     "games/shooters_edge/server: the host, its bot slots, the stand-in bot and the input log, over "
-    "plugins/shooter's loop",
+    "genres/shooter's loop",
     "shooter",
     "Does the server's host run a full server of bots on the classic loop, how do the players "
     "move and fight, and does the run's input log replay it to the bit?",

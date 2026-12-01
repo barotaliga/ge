@@ -15,7 +15,7 @@ crash, this note says so and names what our VM does instead under **Ours**.
 What is already specified elsewhere and reused unchanged: the game loop and physics
 (`gameloop.md`), the move (`movement.md`), the messages (`protocol.md`), the console's words and
 tokenizer (`configs.md`), and what each classic builtin does (`builtins.md`). The QC VM
-(`progs.md`, `plugins/progs`) is a different machine; § 6 lists what is new.
+(`progs.md`, `genres/progs`) is a different machine; § 6 lists what is new.
 
 ---
 
@@ -747,7 +747,7 @@ the raw word, so the module's int 1 and the QC path's float 1.0 both read as "se
 
 ## 6. What is new compared with the QC path
 
-What `plugins/progs` and the server's QC path already have, and what a module needs instead:
+What `genres/progs` and the server's QC path already have, and what a module needs instead:
 
 | Topic | QC path (`progs.md`, `builtins.md`) | Module path |
 | --- | --- | --- |

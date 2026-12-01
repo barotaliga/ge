@@ -1,4 +1,4 @@
-// plugins/classic/content/map_groups: the built-in exmy group (textures only, never listed or
+// genres/classic/content/map_groups: the built-in exmy group (textures only, never listed or
 // changed); a group made, refilled, changed by + and -, cleared; a map in one group at most; the
 // lookups falling back to the group's files (a place file, the coloured light, a texture).
 //

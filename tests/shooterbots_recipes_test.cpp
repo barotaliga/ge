@@ -1,4 +1,4 @@
-// MOVEMENT RECIPES READ OFF A TRACK (plugins/shooterbots/recipes.hpp): synthetic tracks on a flat
+// MOVEMENT RECIPES READ OFF A TRACK (genres/shooterbots/recipes.hpp): synthetic tracks on a flat
 // floor at 77 frames a second. A stand, a run forward and three chained hops gaining speed read as
 // one hop start from the last slow frame, made, its run's keys forward, three takeoffs; the same
 // hops entered already running read as none; hops that never gain read as a start that stalled;

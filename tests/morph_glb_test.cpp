@@ -1,4 +1,4 @@
-// The morph model's glTF writer (plugins/morph/glb.hpp): the fixture model written and loaded
+// The morph model's glTF writer (genres/morph/glb.hpp): the fixture model written and loaded
 // back by the engine's own glTF loader (which validates the file) keeps its vertices, its
 // positions turned into the engine's frame and scaled, its skin's colour, and every frame as a
 // morph target with its clips, posed by the loader's targets and clips into each frame's

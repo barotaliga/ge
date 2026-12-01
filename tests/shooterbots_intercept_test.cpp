@@ -1,4 +1,4 @@
-// WHERE A SHOT MEETS A MOVING PLAYER (plugins/shooterbots/intercept.hpp): the intercept's flight is
+// WHERE A SHOT MEETS A MOVING PLAYER (genres/shooterbots/intercept.hpp): the intercept's flight is
 // the shot's own time to the place it names, and the target is there then; a target running at
 // the shooter is met sooner than the plain distance says; one in the air comes down on his arc to
 // his floor; and a grenade thrown at the solved pitch, stepped through its flight, passes through

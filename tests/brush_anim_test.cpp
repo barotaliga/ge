@@ -1,4 +1,4 @@
-// Texture sequences (plugins/brush/anim.hpp): a '+' cycle turns at five frames a second, its
+// Texture sequences (genres/brush/anim.hpp): a '+' cycle turns at five frames a second, its
 // alternate cycle when asked, every surface together; a '-' set gives each surface one frame for
 // good; names match in any case; a gap keeps the frames below it and is noted; a texture of no
 // set, and every texture of a family that animates otherwise, is its own frame; a family that

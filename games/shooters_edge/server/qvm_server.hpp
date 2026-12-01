@@ -1,4 +1,4 @@
-// THE COMPILED-MODULE SERVER: a mod shipped as a compiled module (a `.qvm`, plugins/progs/qvm.hpp)
+// THE COMPILED-MODULE SERVER: a mod shipped as a compiled module (a `.qvm`, genres/progs/qvm.hpp)
 // running a match on the shooter loop, the third program form behind `RulesRunner`
 // (rules_runner.hpp, form "qvm"). It keeps what every runner keeps (`RulesCommon`: the loop, the
 // settings, the lists, the clients, the message sink, the rules' world) and the module's own: the
