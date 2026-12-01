@@ -44,6 +44,8 @@ class Console;
 
 namespace shooters_edge::client {
 
+struct BaseGame;  // installs.hpp
+
 // How many folders up from where the game runs an install is still looked for.
 inline constexpr int kInstallDepth = 4;
 
@@ -117,6 +119,9 @@ std::vector<FoundInstall> installs_near(const std::vector<std::string>& places);
 
 // The folder of the first of `installs` that is game `id`'s (a content profile's id), "" none.
 std::string first_install_of(const std::vector<FoundInstall>& installs, std::string_view id);
+// ONE GAME'S OWN BUILD (profiles/built_games.hpp) plays that game: with no install of it set in
+// `base`, the first of `installs` that is its, taken in as `games <n>` would; "" otherwise.
+std::string only_game_install(const std::vector<FoundInstall>& installs, const BaseGame& base);
 
 // One line a found install, as `games` prints it: "1  Quake (registered)  <folder>", its packs
 // after the release ("(registered) with Scourge of Armagon").

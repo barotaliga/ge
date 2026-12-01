@@ -162,7 +162,6 @@
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/net/window_words.hpp"
-#include "shooters_edge/profiles/built_games.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/server/commands.hpp"
 #include "shooters_edge/server/mod_match.hpp"
@@ -318,8 +317,7 @@ int run_main(int argc, char** argv) {
   // The HUD's feed is the one notify area: the console's own lines would show each twice.
   con_view.set_host_notify(true);
   // The install (client/game_folder.hpp): fs_basegame's fs_basedir_<id>; multiplayer over `id1`.
-  // Installs around the game (client/install_search.hpp) are listed for `games`, and played only
-  // by one game's own build (below).
+  // Installs around the game (client/install_search.hpp): listed for `games`, one game's build's.
   const std::string prefs = ge::platform::prefs_dir("gameengine2", "shooters_edge");
   // The game CLI's account file (`account signin`): our client logs itself in by it on a server
   // whose master is the same (net/qw_remote.hpp § Logging in).
@@ -337,14 +335,9 @@ int run_main(int argc, char** argv) {
   const auto series = cl::series_settings_files(data_root, placed);  // played and its install
   cl::BaseGame base = cl::read_base_game(series, args.plus);
   base.from = placed;
-  std::string copy_first =  // copied once the window is up, with its bar (take_in.hpp)
-      cl::take_in_basedir(&base, data_root, cl::played_live(args));
   const auto installs = cl::installs_near({placed});  // `games`
-  // ONE GAME'S OWN BUILD (profiles/built_games.hpp) plays that game: with no install of it set, the
-  // first one found where the window was started or placed is taken in, as `games <n>` would.
-  if (constexpr std::string_view only = shooters_edge::profiles::only_built_game();
-      !only.empty() && copy_first.empty() && base.dir(only).empty())
-    copy_first = cl::first_install_of(installs, only);
+  std::string copy_first = cl::take_in_basedir(&base, data_root, cl::played_live(args));
+  if (copy_first.empty()) copy_first = cl::only_game_install(installs, base);  // taken in (bar)
   cl::choose_folder(args, copy_first.empty() ? base : cl::BaseGame{},
                     cl::own_game_folder(data_root));  // Shooter's Edge's own: <data folder>/se
   const cl::BaseGame chosen = cl::bind_base_game(console.cvars(), &base);  // set again below
