@@ -1,8 +1,7 @@
-Status: in progress
+Status: done
 Milestone: **Frame pacing: the cap, vsync, frames in flight, the steady clock, the frame-time readout** (`docs/rendering.md` § Frame pacing)
 Exit: Shooter's Edge paces its window by the player's cvars (vid_vsync, cl_maxfps, cl_maxfps_hz, vid_framelatency, vid_steady, vid_vsync_lag_fix, scr_showfps, framestats); the pacing lab shows the default's latency and judder below the old loop's; framestats on the Mac's ProMotion display shows 120 fps with no hitches
 Labs: `pacing`
-Priority: 13
 
 **First slice (in progress):** `engine/loop/pacing.hpp` (the cap's grid, the steady clock, the
 frame-time record and its summary), `engine/platform/pacing.hpp` (the cvars, the precise wait,
@@ -70,3 +69,13 @@ fix's estimate read 12 to 13 ms: most of the frame was the wait for a free drawa
 span (first pass to last) counted the GPU's idle gap before the pass onto the drawable. Both now
 read the GPU's busy time on the passes, overlaps once and gaps left out
 (`games/shooters_edge/client/gpu_busy.hpp`, `tests/shooters_edge_client_gpu_busy_test.cpp`).
+
+**2026-12-01 (the Mac's run after #1859 and #1860, done):** release build on main 342f0ae, e1m1
+turning, the 120 Hz panel, vsync (fifo), `vid_framelatency 2`, `vid_steady 1`, `r_quality auto`, 20 s
+a phase. Windowed 2560x1440: 119.8 fps (1% low 90.1), jitter 0.28 ms, 2 hitches in 1024 frames, GPU
+6.05 ms, auto settled at 9. Fullscreen 3456x2168: 120.0 fps (1% low 97.5), jitter 0.32 ms, no
+hitches, GPU 5.28 ms, auto settled at 4. The lag fix at 0.5, 1 and 2 ms spare: 119.9, 120.1 and 120.0
+fps with 2, 10 and 0 hitches; its estimate read 6.8, 8.2 and 7.6 ms. `profile 120` fullscreen with
+the lag fix off: 120.1 fps, frame median 8.32 ms, worst 9.91; the acquire's 6.4 ms is the wait for
+the next refresh. Fullscreen's auto stays at 4 with the GPU at 5.3 ms of 8.3 (under three quarters,
+so the ceiling an earlier step down set holds it); a follow-up if the picture should climb back.
