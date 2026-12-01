@@ -16,6 +16,7 @@
 #include "shooters_edge/q2/server/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_save.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_wire.hpp"
 #include "shooters_edge/server/game_module.hpp"
 
 namespace shooters_edge::server {
@@ -49,6 +50,36 @@ std::string pack_start_map(const std::string& folder) {
   return std::string(q2_pack_start_map(q2_pack_of_folder(folder)));
 }
 
+RulesRunner library_rules(const LibraryRules& opt, std::string& error) {
+  NativeQ2Options no;
+  no.library = opt.library;
+  no.max_clients = opt.max_clients;
+  no.game = opt.game;
+  no.settings = opt.settings;
+  std::unique_ptr<NativeQ2> ns = load_native_q2(no, error);
+  if (!ns) return {};
+  if (!opt.map_file.empty()) ns->map_checksum = q2_map_checksum(opt.map_file);
+  return native_q2_runner(std::move(ns));
+}
+
+bool runs(const RulesRunner& rules) {
+  return q2_of(rules) != nullptr || native_q2_of(rules) != nullptr;
+}
+
+bool ask_load(const RulesRunner& rules, std::span<const uint8_t> bytes, const std::string& name,
+              std::string& error) {
+  if (NativeQ2* nq = native_q2_of(rules); nq != nullptr)  // a mod's game library's game
+    return !native_q2_load_ask(*nq, bytes, name, error).empty();
+  Q2Server* sq = q2_of(rules);
+  return sq != nullptr && !q2_load_ask(*sq, bytes, name, error).empty();
+}
+
+// Outside deathmatch its own rules keep the campaign (q2_campaign.hpp); a game library's do not.
+bool keeps_campaign(const RulesRunner& rules) {
+  const Q2Server* sq = q2_of(rules);
+  return sq != nullptr && !sq->cvars.find("deathmatch")->on();
+}
+
 }  // namespace
 
 extern const GameModule q2_game_module;
@@ -57,6 +88,11 @@ const GameModule q2_game_module{.id = "q2",
                                 .takes_map = &takes_map,
                                 .make_rules = &make_rules,
                                 .save_map = &save_map,
-                                .pack_start_map = &pack_start_map};
+                                .pack_start_map = &pack_start_map,
+                                .find_library = &find_native_library,
+                                .library_rules = &library_rules,
+                                .runs = &runs,
+                                .ask_load = &ask_load,
+                                .keeps_campaign = &keeps_campaign};
 
 }  // namespace shooters_edge::server

@@ -38,6 +38,7 @@
 #include "shooterbots/map_nav.hpp"
 #include "shooterbots/party.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/client/companions.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::client {
@@ -94,5 +95,9 @@ void q2_party_enter(Q2Party& p, const sv::RulesRunner& rules, const sv::MapSpec&
 // it: its next command sends the turned angles back, so the rules spend the turn.
 void q2_party_packets(Q2Party& p, const sv::RulesRunner& rules, int msec,
                       std::vector<sh::Packet>& out);
+
+// A party of Quake II's companions behind the shared face (client/companions.hpp), its hands
+// seeded off `seed`: Quake II's row of the client module table makes it.
+std::unique_ptr<Companions> q2_companions(uint32_t seed);
 
 }  // namespace shooters_edge::client

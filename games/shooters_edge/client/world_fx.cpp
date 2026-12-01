@@ -981,7 +981,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
     }
   }
   s.bleeding.swap(s.bleeding_next);
-  q2_sustains(s, t, out);  // Quake II's widow beam-outs growing
+  module_fx().sustains(s, t, out);  // Quake II's widow beam-outs growing
   // Quake II's flies round a corpse, a cycle from when they are first seen; thrown every frame.
   for (const Placed& m : l.models) {
     if (!m.flies) continue;
@@ -1067,7 +1067,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
     if (m.q2_mark != 0 || m.q2_spin) {
       double from[3] = {0, 0, 0};
       if (was != s.last.end()) put(was->second, from);
-      q2_mark_fx(s, m, was != s.last.end(), from, to, t, out);
+      module_fx().mark_fx(s, m, was != s.last.end(), from, to, t, out);
     }
     // Quake II's glowing shots (a blaster's bolt, the BFG's ball): a light riding each, and in
     // the modern look a trail of shining specks behind it.
@@ -1259,7 +1259,8 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
       }
       s.mains.push_back(s.blasts[first]);   // its light
       if (no_ball) s.blasts.resize(first);  // and no ball of fire
-    } else if (q2_classic_blast(s, code, l.explosions[s.explosions_seen], p, no_specks, t, out)) {
+    } else if (module_fx().classic_blast(s, code, l.explosions[s.explosions_seen], p, no_specks, t,
+                                         out)) {
       // Quake II's own: its specks, its ball or burst and its light (q2_model_fx.hpp)
     } else if (no_specks || !throw_scripted(s, "explosion", p, kUpWay, 1, -1e9, t, out)) {
       if (!no_specks) fx::explosion(p, s.seed++, s.palette, &out.births);
@@ -1437,7 +1438,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
                  (h >> 8) % 628 / 100.0, h >> 24, t);
           }
         }
-        if (s.on.hits && l.q2 && q2_enhance_pack_hit(s, e.code, p, normal, t, out)) {
+        if (s.on.hits && l.q2 && module_fx().pack_hit(s, e.code, p, normal, t, out)) {
           // a mission pack's hit in its own colour (q2_world_fx.cpp)
         } else if (s.on.hits) {
           // A gunshot's count is its pellets (a match's); each its own hit.
@@ -1467,7 +1468,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
           const double off_face[3] = {e.way.x, e.way.y, e.way.z};
           fx::q2_specks(p, off_face, e.q2_specks, e.colour, 32, true, s.seed++, s.palette,
                         &out.births);
-          if (l.q2_arms) q2_model_fx(s, e.code, e.at, e.way, t);  // its smoke and flash
+          if (l.q2_arms) module_fx().model_fx(s, e.code, e.at, e.way, t);  // its smoke and flash
         } else {
           // 20 specks a pellet, 10 a nail, 20 a big nail.
           const int specks = e.kind == EffectKind::spike ? 10 * e.count : 20 * e.count;
@@ -1519,11 +1520,11 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
         break;
       case EffectKind::beam: {
         if (l.q2 && e.code == 23) {  // the BFG's laser: a strip for a tenth of a second
-          q2_laser(s, e, t);
+          module_fx().laser(s, e, t);
           break;
         }
         if (l.q2 && s.on.beams && (e.code == 38 || e.code == 39)) {  // a heat beam: a hot strip
-          q2_enhance_heat_beam(s, e, t);
+          module_fx().heat_beam(s, e, t);
           break;
         }
         double normal[3], dir[3];
@@ -1583,20 +1584,21 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
         // Quake II's arrivals (effects.hpp): a player's own warp is the dust's when it is on,
         // so his teleport's or entry's burst is not thrown over it.
         if (e.name.starts_with("sq_")) {
-          q2_named_fx(s, e, p, s.on.warps && near_warp(s.warps, e.at, t), t, out);
+          module_fx().named_fx(s, e, p, s.on.warps && near_warp(s.warps, e.at, t), t, out);
           break;
         }
         if (s.on.hits && l.q2) {  // a mission pack's hit in its own colour (q2_world_fx.cpp)
           const double off_face[3] = {e.way.x, e.way.y, e.way.z};
           const int code = q2_pack_te_code(e.name);
-          if (code != 0 && q2_enhance_pack_hit(s, code, p, off_face, t, out)) break;
+          if (code != 0 && module_fx().pack_hit(s, code, p, off_face, t, out)) break;
         }
-        if (l.q2 && q2_pack_point(s, e, p, t, out)) break;  // Ground Zero's (q2_world_fx.cpp)
+        if (l.q2 && module_fx().pack_point(s, e, p, t, out))
+          break;  // Ground Zero's (q2_world_fx.cpp)
         if (e.name == "te_blaster" && l.q2_arms &&
             !s.on.hits) {  // the classic: its specks, its flare
           const double off_face[3] = {e.way.x, e.way.y, e.way.z};
           fx::q2_blaster_specks(p, off_face, s.seed++, s.palette, &out.births);
-          q2_model_fx(s, 2, e.at, e.way, t);
+          module_fx().model_fx(s, 2, e.at, e.way, t);
           break;
         }
         if (e.name == "te_blaster" || e.name == "te_blaster2") {
@@ -1630,15 +1632,15 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
         put(engine_point(e.at), from);
         put(engine_point(e.end), to);
         // Quake II's bubbles and force walls along their lines (q2/client/q2_world_fx.cpp).
-        if (q2_named_trail(s, e, from, to, t, out)) break;
+        if (module_fx().named_trail(s, e, from, to, t, out)) break;
         if (l.q2 && s.on.beams && (e.name == "te_heatbeam" || e.name == "te_monster_heatbeam")) {
-          q2_enhance_heat_beam(s, e, t);  // a hot strip under r_beams
+          module_fx().heat_beam(s, e, t);  // a hot strip under r_beams
           break;
         }
         // Ground Zero's tesla bolts and heat beams, held by their sources (q2_world_fx.cpp).
-        if (l.q2 && q2_held_line(s, e, t)) break;
+        if (l.q2 && module_fx().held_line(s, e, t)) break;
         // Quake II's cables in the classic look: a segment model every 30 units (q2_model_fx.hpp).
-        if (l.q2 && !s.on.monsters && q2_cable(s, e, t)) break;
+        if (l.q2 && !s.on.monsters && module_fx().cable(s, e, t)) break;
         // Quake II's monsters' cables (a parasite's tongue, a medic's line) and shots leaving.
         if (const fx::Cable c = fx::cable_of(e.name); c != fx::Cable::none) {
           if (s.on.monsters) {
@@ -1881,9 +1883,9 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
     spr.origin = b.map_at;
     out.models.push_back(spr);
   }
-  q2_draw_model_fx(s, l.effect_models, l.me, l.own > 0 ? l.me.entity : 0, t, out);
+  module_fx().draw_model_fx(s, l.effect_models, l.me, l.own > 0 ? l.me.entity : 0, t, out);
   step_cases(l, s, t, dt, out);  // the guns' spent cases (r_shells)
-  q2_place_bubbles(s, l.effect_models, t, out);
+  module_fx().place_bubbles(s, l.effect_models, t, out);
 
   // The powers held: a glow round each holder (blue the quad's, red the shield's), the local
   // player's own among them.

@@ -157,12 +157,11 @@
 #include "shooters_edge/menu/lobby_screen.hpp"
 #include "shooters_edge/net/game_browse.hpp"
 #include "shooters_edge/net/game_commands.hpp"
+#include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/net/window_words.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q2/net/q2_remote.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/commands.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/words.hpp"
@@ -382,30 +381,27 @@ int run_main(int argc, char** argv) {
   cl::ScreenGraph screen_graph;  // scr_timegraph in every other game (client/screen_2d.hpp)
   cl::UnderEar under_ear;        // the muffle under water (s_underwater, client/room_ear.hpp)
   cl::add_under_cvars(console, under_ear);
-  const cl::GameBindings bindings{.files = &files,
-                                  .crosshair = &hud.crosshair,
-                                  .mouse = &controls.mouse,
-                                  .crouch = &sn::q2_remote(remote).ahead.crouch,
-                                  .show_misses = &sn::q2_remote(remote).ahead.show_misses,
-                                  .shownet = &sn::q2_remote(remote).shownet,
-                                  .showpackets = &sn::q2_remote(remote).showpackets,
-                                  .noskins = &picture.stock_figures,
-                                  .items_still = &picture.items_still,
-                                  .model_shadows = &picture.model_shadows,
-                                  .flash_blend = &picture.flash_blend,
-                                  .view = &view_settings,
-                                  .moves = &sn::q2_remote(remote).maxfps,
-                                  .stuff_level = &remote.stuff.level,
-                                  .frame_cap = &pacing.settings.max_fps,
-                                  .light_intensity = &picture.light_intensity,
-                                  .light_lift = &picture.light_lift,
-                                  .no_glow = &picture.no_glow,
-                                  .q2fx = &picture.q2fx,
-                                  .chat = &remote.ignore.chat,
-                                  .console_view = &con_view,
-                                  .music = &music,
-                                  .console = &con_look,
-                                  .menu = &game_menu};
+  cl::GameBindings bindings{.files = &files,
+                            .crosshair = &hud.crosshair,
+                            .mouse = &controls.mouse,
+                            .noskins = &picture.stock_figures,
+                            .items_still = &picture.items_still,
+                            .model_shadows = &picture.model_shadows,
+                            .flash_blend = &picture.flash_blend,
+                            .view = &view_settings,
+                            .stuff_level = &remote.stuff.level,
+                            .frame_cap = &pacing.settings.max_fps,
+                            .light_intensity = &picture.light_intensity,
+                            .light_lift = &picture.light_lift,
+                            .no_glow = &picture.no_glow,
+                            .q2fx = &picture.q2fx,
+                            .chat = &remote.ignore.chat,
+                            .console_view = &con_view,
+                            .music = &music,
+                            .console = &con_look,
+                            .menu = &game_menu};
+  for (const sn::NetModule* m : sn::net_modules())  // each joined game's own settings
+    if (m->remote_bindings != nullptr) m->remote_bindings(remote, bindings);
   cl::add_game_cvars(console, game_cvars, started_game, bindings);
   remote.stuff_file =
       cl::settings_dir(args.basedir, args.game).parent_path() / "stufftext-whitelist.txt";

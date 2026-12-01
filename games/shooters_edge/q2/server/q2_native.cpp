@@ -378,7 +378,7 @@ std::string quotes_off(std::string w) {
 // The map a level string names (`eou1_.cin+*base2$start`: base2), or the text itself when it
 // names none.
 std::string bare_map(const std::string& level) {
-  const LevelString ls = level_string(level);
+  const ge::classic::LevelString ls = ge::classic::level_string(level);
   return ls.map.empty() ? level : ls.map;
 }
 
@@ -509,7 +509,7 @@ bool nv_start(void* r, const MapSpec& spec, std::string& error) {
     native_leave(s, s.pending_change);
     if (s.pending_change == MapChange::new_game && !native_new_game(s, error)) return false;
   }
-  const LevelString level = level_string(h.level);
+  const ge::classic::LevelString level = ge::classic::level_string(h.level);
   h.tracer.reset();
   h.map.reset();
   h.portals.clear();

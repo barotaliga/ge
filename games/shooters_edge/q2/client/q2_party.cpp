@@ -16,6 +16,7 @@
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/bots/quake_maps.hpp"
+#include "shooters_edge/q2/bots/q2_arsenal.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace sb = ge::shooterbots;
@@ -193,6 +194,39 @@ void q2_party_packets(Q2Party& p, const sv::RulesRunner& rules, int msec,
     sb::party_hold_back(m.cmds[2]);
     out[first + k].cmds[2] = m.cmds[2];
   }
+}
+
+namespace {
+
+class Q2Companions final : public Companions {
+ public:
+  explicit Q2Companions(uint32_t seed) { p_.seed = seed; }
+  int size() const override { return q2_party_size(p_); }
+  int add(const sv::RulesRunner& rules, const sv::MapSpec& map, sb::AimSkill skill, uint32_t held,
+          std::string& error, bool helper) override {
+    return q2_party_add(p_, rules, map, skill, held, error, helper);
+  }
+  int last() const override { return q2_party_last(p_); }
+  void forget(int slot) override { q2_party_forget(p_, slot); }
+  const std::string& name(int slot) const override {
+    return p_.mates[static_cast<size_t>(slot)]->name;
+  }
+  void enter(const sv::RulesRunner& rules, const sv::MapSpec& map, bool reconnect,
+             std::vector<int>& gone, std::string& error) override {
+    q2_party_enter(p_, rules, map, reconnect, gone, error);
+  }
+  void packets(const sv::RulesRunner& rules, int msec, std::vector<sh::Packet>& out) override {
+    q2_party_packets(p_, rules, msec, out);
+  }
+
+ private:
+  Q2Party p_;
+};
+
+}  // namespace
+
+std::unique_ptr<Companions> q2_companions(uint32_t seed) {
+  return std::make_unique<Q2Companions>(seed);
 }
 
 }  // namespace shooters_edge::client

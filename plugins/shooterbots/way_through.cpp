@@ -1098,7 +1098,13 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     held = held || way_touch_opened(w, s.sv.edicts[static_cast<size_t>(w.locked[k])], w.locked[k]);
     // A killing field is never hoped open (boss1's before its wall button: walked into, he died).
     const bool field = std::find(w.fields.begin(), w.fields.end(), w.locked[k]) != w.fields.end();
-    if (!held && (t >= w.hopeful_until || keyed || field)) w.barred.push_back(w.locked[k]);
+    // Nor, at first, one a button not yet pressed opens (`way_button_opens`): unless he has had
+    // nothing to do for kWayPressIdle_s, when it is hoped open like the rest (e1m6's doors whose
+    // buttons he cannot reach: kept shut, he had nothing to do from 204 s).
+    const bool pressed_open = way_button_opens(w.steps, w.locked[k]) &&
+                              !(w.idle_since >= 0 && t - w.idle_since > kWayPressIdle_s);
+    if (!held && (t >= w.hopeful_until || keyed || field || pressed_open))
+      w.barred.push_back(w.locked[k]);
     if (!held) w.held_shut.push_back(w.locked[k]);
   }
   if (w.held_shut != w.held_shut_was) {

@@ -65,6 +65,10 @@ bool tcp_send_frame(TcpStream& s, const uint8_t* data, size_t size);
 // Move bytes: what the OS takes of the frames queued, what it has into the receive buffer. A
 // stream the other side closed, or the OS failed, is marked `closed`.
 void tcp_pump(TcpStream& s);
+// FLUSHED, for a stream about to be closed (a server shutting down): `streams` pumped, each
+// waiting for the OS to take more, until every byte queued on each is sent, or it closed, or
+// `seconds` went by; true when all were sent. Blocks the caller: never in a frame's work.
+bool tcp_flush(const std::vector<TcpStream*>& streams, double seconds = 1);
 // The next whole frame received: its size, or -1 when none is whole yet; a frame larger than
 // `capacity` is skipped.
 int tcp_next_frame(TcpStream& s, uint8_t* buffer, size_t capacity);

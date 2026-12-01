@@ -17,11 +17,10 @@
 
 #include "classic/content/fs_words.hpp"
 #include "classic/content/load_order.hpp"
+#include "classic/level_string.hpp"
 #include "core/output.hpp"
 #include "shooters_edge/client/installs.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
-#include "shooters_edge/q2/server/q2_campaign.hpp"
-#include "shooters_edge/q2/server/q2_native.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/game_module.hpp"
 #include "shooters_edge/server/mod_match.hpp"
@@ -189,13 +188,8 @@ bool load_programs(const GameAdapter& adapter, const SearchPath& files,
   if (!progs_path.empty()) {
     std::string source;
     loaded = shooters_edge::server::load_mod(progs_path, out.progs, source, error);
-  } else if (std::filesystem::path lib;
-             !files.folder.empty() &&
-             shooters_edge::server::find_native_library(
-                 std::filesystem::path(files.folder).parent_path(),
-                 std::filesystem::path(files.folder).filename().string(), "", lib) &&
-             lib.parent_path() == std::filesystem::path(files.folder)) {
-    // A mod folder's game library of Quake II's interface: it plays the match; the baseline
+  } else if (std::filesystem::path lib; sv::folder_library(files.folder, lib) != nullptr) {
+    // A mod folder's game library (a module's interface, Quake II's): it plays the match; the
     // stands in for the rest.
     out::status("shooters_edge: the mod's game library " + lib.filename().string() + " runs");
     out.native_library = lib.string();
@@ -297,7 +291,7 @@ bool new_game_level(const std::string& cfg, std::string& map, std::string& shows
       part = semi + 1;
       size_t w = 0;
       if (word(command, w) != "map") continue;
-      const sv::LevelString ls = sv::level_string(word(command, w));
+      const ge::classic::LevelString ls = ge::classic::level_string(word(command, w));
       if (ls.map.empty()) return false;
       map = ls.map;
       shows = ls.shows;

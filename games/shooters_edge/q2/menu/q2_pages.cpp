@@ -534,7 +534,8 @@ const MenuTable& q2_menu() {
                                .in_level = "game",
                                .script = "q2pro.menu",
                                .load_slots = kQ2Load,
-                               .save_slots = kQ2Save};
+                               .save_slots = kQ2Save,
+                               .game = "q2"};
   return table;
 }
 

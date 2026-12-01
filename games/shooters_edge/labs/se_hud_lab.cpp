@@ -42,6 +42,7 @@
 #include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/classic_art.hpp"
 #include "shooters_edge/hud/layout.hpp"
+#include "shooters_edge/labs/viewports.hpp"
 #include "ui/raster.hpp"
 
 namespace {
@@ -57,26 +58,8 @@ namespace se = shooters_edge::hud;
 namespace gh = ge::hud;
 namespace ui = ge::ui;
 
-struct Viewport {
-  int w, h;
-  std::string name() const { return std::to_string(w) + "x" + std::to_string(h); }
-};
-
-std::vector<Viewport> parse_viewports(const std::string& text) {
-  std::vector<Viewport> out;
-  size_t at = 0;
-  while (at < text.size()) {
-    const size_t comma = text.find(',', at);
-    const std::string item =
-        text.substr(at, comma == std::string::npos ? std::string::npos : comma - at);
-    const size_t x = item.find('x');
-    if (x != std::string::npos)
-      out.push_back({std::stoi(item.substr(0, x)), std::stoi(item.substr(x + 1))});
-    if (comma == std::string::npos) break;
-    at = comma + 1;
-  }
-  return out;
-}
+using shooters_edge::labs::parse_viewports;
+using shooters_edge::labs::Viewport;
 
 // A dim stone arena: a wall, a floor, a doorway's light. The HUD's figures must read over both
 // the dark and the lit parts.

@@ -32,26 +32,32 @@ namespace vfs = ge::vfs;
 
 std::vector<uint8_t> text(const std::string& s) { return {s.begin(), s.end()}; }
 
-void mutate(core::Rng& rng, std::vector<uint8_t>& b) {
-  if (b.size() < 8) return;
-  switch (core::int_in(rng, 0, 3)) {
-    case 0:  // a few bytes flipped anywhere
-      for (int k = core::int_in(rng, 1, 6); k > 0; --k) {
-        b[core::pick_index(rng, b.size())] ^= uint8_t(core::int_in(rng, 1, 255));
-      }
-      break;
-    case 1:  // cut short
-      b.resize(core::pick_index(rng, b.size()));
-      break;
-    case 2: {  // a word anywhere (a count, an offset, a size)
-      const size_t at = core::pick_index(rng, b.size() - 3);
-      const auto v = uint32_t(core::int_in(rng, -70000, 70000));
-      for (int k = 0; k < 4; ++k) b[at + size_t(k)] = uint8_t(v >> (8 * k));
-      break;
-    }
-    default:  // a byte at its extremes
-      b[core::pick_index(rng, b.size())] = core::chance(rng, 0.5) ? 0xff : 0x00;
-      break;
+// One damage of four kinds, dealt off the seed: noise over a few bytes, the end cut off, a
+// little-endian word planted (where a count, an offset or a size would sit), or one byte pinned
+// to 0x00 or 0xff. A buffer under eight bytes is left alone.
+void mutate(core::Rng& rng, std::vector<uint8_t>& bytes) {
+  if (bytes.size() < 8) return;
+  const auto anywhere = [&](size_t room) { return core::pick_index(rng, bytes.size() - room); };
+  const int kind = core::int_in(rng, 0, 3);
+  if (kind == 1) {
+    bytes.resize(anywhere(0));
+    return;
+  }
+  if (kind == 2) {
+    const size_t at = anywhere(3);
+    uint32_t word = uint32_t(core::int_in(rng, -70000, 70000));
+    for (size_t i = at; i < at + 4; ++i, word >>= 8) bytes[i] = uint8_t(word & 0xff);
+    return;
+  }
+  if (kind == 3) {
+    const size_t at = anywhere(0);
+    bytes[at] = core::chance(rng, 0.5) ? uint8_t(0xff) : uint8_t(0x00);
+    return;
+  }
+  int flips = core::int_in(rng, 1, 6);
+  while (flips-- > 0) {
+    const size_t at = anywhere(0);
+    bytes[at] = uint8_t(bytes[at] ^ core::int_in(rng, 1, 255));
   }
 }
 

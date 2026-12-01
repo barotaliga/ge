@@ -8,19 +8,12 @@
 
 #include "server/vote.hpp"
 #include "shooter/aim_help.hpp"
+#include "shooters_edge/profiles/items.hpp"
 #include "shooters_edge/server/qc_server.hpp"
 
 namespace shooters_edge::server {
 
 namespace {
-
-// Quake's weapons by the item bit a mod holds for them.
-struct WeaponBit {
-  int bit;
-  const char* name;
-};
-constexpr WeaponBit kWeapons[] = {{4096, "axe"}, {1, "sg"},  {2, "ssg"}, {4, "ng"},
-                                  {8, "sng"},    {16, "gl"}, {32, "rl"}, {64, "lg"}};
 
 // Whether `name` is on the list `list` (words split by spaces or commas, `*` patterns).
 bool listed(std::string_view list, std::string_view name) {
@@ -73,10 +66,7 @@ void lead_missile(void* ctx, sh::Server& /*sv*/, int missile) {
 }  // namespace
 
 const char* weapon_name(float weapon_bit) {
-  const int bit = static_cast<int>(weapon_bit);
-  for (const WeaponBit& w : kWeapons)
-    if (w.bit == bit) return w.name;
-  return "";
+  return shooters_edge::profiles::q1_weapon_name(static_cast<int32_t>(weapon_bit));
 }
 
 void add_aim_help(RulesCommon& s) {
