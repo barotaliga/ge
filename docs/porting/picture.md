@@ -105,7 +105,12 @@ data in its content row (`genres/classic/content/profile.hpp`: `colormap`, `ligh
   `8 + 8 sin(2 pi i / 128)` where `i` is the other axis's whole texel plus `20 t`, mod 128, and the
   texel taken mod 64. Every warped face counts from the same origin, so the waves run on across
   the faces' seams.
-- Not yet: models through the colormap, Quake II's sky box. The exit and each map's score:
+- **Quake's models** (`client/world_models.cpp`, `InPlace::soft_light`): one grey light from the
+  floor under the model, its ambient that level plus any dynamic light, held to 128, its shade the
+  same level held so the two stay at 192 or under, lit from the map's +x whichever way the eye
+  looks. A level shows a texel at `level / 128` of its painted value, so the shader's line from
+  the dark side to the lit one runs between the two levels raised to 2.2.
+- Not yet: models through the colormap's 64 steps, Quake II's models and sky box. The exit and each map's score:
   `docs/goals/M70.md`.
 
 ## The 3D-card look (`vid_ref gl`)
