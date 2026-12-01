@@ -17,6 +17,7 @@
 #include "shooters_edge/menu/figures.hpp"
 #include "shooters_edge/menu/player_view.hpp"
 #include "shooters_edge/menu/quality.hpp"
+#include "shooters_edge/profiles/built_games.hpp"
 
 namespace shooters_edge::menu {
 
@@ -1125,7 +1126,7 @@ bool enhance_entry(const Entry& e) { return e.needs == "r_quality"; }
 
 }  // namespace
 
-ge::ui::Menu build_menu(const MenuTable& table) {
+ge::ui::Menu build_menu(const MenuTable& table, bool select_game) {
   ge::ui::Menu m;
   for (const PageTitle& p : table.pages) {
     const std::string_view id = p.id;
@@ -1133,6 +1134,7 @@ ge::ui::Menu build_menu(const MenuTable& table) {
     for (const Entry& e : table.entries) {
       if (e.page != id) continue;
       if (!SE_CLASSIC_ENHANCE && enhance_entry(e)) continue;
+      if (!select_game && e.page == "main" && e.id == "games") continue;  // one game's build
       ge::ui::Item it{.id = std::string(e.id), .text = std::string(e.text), .kind = e.kind};
       it.hint = std::string(e.hint);
       it.opens = std::string(e.opens);

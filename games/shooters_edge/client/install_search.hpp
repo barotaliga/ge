@@ -18,7 +18,9 @@
 //   the game's packs, holding its first pack; `games` names them after the release.
 // - **Listed, never played on their own** (`installs_near`): the game played and its install are
 //   the settings `fs_basegame` and `fs_basedir_<id>` alone (client/installs.hpp); the console's
-//   `games` lists the installs found and `games <n>` loads one, which sets them.
+//   `games` lists the installs found and `games <n>` loads one, which sets them. One game's own
+//   build (profiles/built_games.hpp) is the exception: with no install of its game set, it takes
+//   in the first one found (`first_install_of`), so it can be dropped into the game's folder.
 //
 // ge:summary The classic installs around the game: started inside one, placed above several
 // ge:keywords installs install-detection started-inside placed-above parent-folder nquake
@@ -41,6 +43,8 @@ class Console;
 }
 
 namespace shooters_edge::client {
+
+struct BaseGame;  // installs.hpp
 
 // How many folders up from where the game runs an install is still looked for.
 inline constexpr int kInstallDepth = 4;
@@ -112,6 +116,12 @@ std::string placed_folder(const std::string& exe_dir);
 // (the folder its executable was placed in), each followed by those right under it; each install
 // once.
 std::vector<FoundInstall> installs_near(const std::vector<std::string>& places);
+
+// The folder of the first of `installs` that is game `id`'s (a content profile's id), "" none.
+std::string first_install_of(const std::vector<FoundInstall>& installs, std::string_view id);
+// ONE GAME'S OWN BUILD (profiles/built_games.hpp) plays that game: with no install of it set in
+// `base`, the first of `installs` that is its, taken in as `games <n>` would; "" otherwise.
+std::string only_game_install(const std::vector<FoundInstall>& installs, const BaseGame& base);
 
 // One line a found install, as `games` prints it: "1  Quake (registered)  <folder>", its packs
 // after the release ("(registered) with Scourge of Armagon").

@@ -144,3 +144,17 @@ TEST(the_installs_near_the_game_are_listed_and_never_played_on_their_own) {
   cl::choose_folder(b, base, "own");
   CHECK(b.ask_install && b.profile == q2().id);
 }
+
+TEST(one_games_build_takes_the_first_install_of_its_game) {
+  const ge::classic::content::Profile* q2 = ge::classic::content::find_profile("q2");
+  std::vector<cl::FoundInstall> found(3);
+  found[0].content = q2;
+  found[0].basedir = "/games/quake2";
+  found[1].content = &ge::classic::content::q1_profile();
+  found[1].basedir = "/games/quake";
+  found[2].content = &ge::classic::content::q1_profile();
+  found[2].basedir = "/games/quake-copy";
+  CHECK(cl::first_install_of(found, "q1") == "/games/quake");
+  CHECK(cl::first_install_of(found, "q2") == (q2 != nullptr ? "/games/quake2" : ""));
+  CHECK(cl::first_install_of({}, "q1").empty());
+}
