@@ -16,6 +16,7 @@
 #include "classic/q2_monster_kinds.hpp"
 #include "classic/q2_monster_mind.hpp"
 #include "classic/q2_move.hpp"
+#include "shooters_edge/q2/server/q2_event.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::server::monster_ai {
@@ -58,7 +59,6 @@ inline auto draw(Q2Server& s) {
 }
 float crandom(Q2Server& s);
 sh::Vec3f unpack(const int32_t v[3]);
-void event(Q2Server& s, NetEvent ev);
 // A sound from monster entity `e` on its voice (`reach` 1 normal, 2 an idle's, 0 everywhere).
 void sound(Q2Server& s, int e, const char* sample, float reach = 1);
 // Where a monster of kind `k` looks from: 25 above its origin, a swimmer's 10.

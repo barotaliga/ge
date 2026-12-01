@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "core/prng.hpp"
+#include "shooters_edge/q2/server/q2_event.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_fight_kit.hpp"
 #include "shooters_edge/q2/server/q2_flash.hpp"
@@ -49,12 +50,6 @@ bool living_monster(const Q2Server& s, int e) {
 }
 
 sh::Vec3f middle(const Q2Entity& e) { return e.origin + (e.mins + e.maxs) * 0.5f; }
-
-void event(Q2Server& s, NetEvent ev) {
-  ev.time = s.level_time;
-  s.out.events.push_back(std::move(ev));
-  s.out.events_total++;
-}
 
 // A point effect `name` at `at` facing `way`.
 void effect(Q2Server& s, const char* name, sh::Vec3f at, sh::Vec3f way = {}) {

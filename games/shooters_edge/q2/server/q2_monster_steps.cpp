@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "classic/q2_monster_kinds.hpp"
+#include "shooters_edge/q2/server/q2_event.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_poses.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -24,12 +25,6 @@ namespace gc = ge::classic;
 namespace {
 
 constexpr uint32_t kEveryone = 0xffffffffu;
-
-void event(Q2Server& s, NetEvent ev) {
-  ev.time = s.level_time;
-  s.out.events.push_back(std::move(ev));
-  s.out.events_total++;
-}
 
 // ---- Footsteps (porting/shooters-edge/q2-switches.md § 7, q2-monster-steps.md) ----
 
