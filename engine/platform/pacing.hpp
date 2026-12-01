@@ -33,7 +33,7 @@
 // ge:keywords pacing frame-pacing add_pacing_cvars vid_vsync cl_maxfps cl_maxfps_hz
 // ge:keywords vid_framelatency scr_showfps framestats frame-cap refresh-multiple pace
 // ge:keywords vid_steady game_dt vid_vsync_lagfix vid_vsync_lagfix_spare late-start acquired
-// ge:keywords frame_done frame_cost vsync-lag frame-cost gpu-span
+// ge:keywords frame_cost vsync-lag frame-cost gpu-span
 // ge:skill platform perf
 // ge:test tests/platform_pacing_test.cpp
 #pragma once
@@ -90,9 +90,6 @@ uint64_t pace(const Window& window, Pacing& p, double gpu_wait_s = 0);
 void acquired(Pacing& p, uint64_t before_ns, uint64_t after_ns);
 bool late_start_on(const Pacing& p);
 void frame_cost(Pacing& p, uint64_t cpu_ns, uint64_t gpu_span_ns);
-// Superseded by `frame_cost`: from the frame's start to its GPU going idle, read after a wait
-// for the GPU. Kept only until Shooter's Edge's window loop moves to `frame_cost`; then removed.
-void frame_done(Pacing& p, uint64_t done_ns);
 
 // The game's time for a frame measured as `dt` s: whole refreshes when vsync and `vid_steady` are
 // on and the refresh is known (loop::SteadyClock), else `dt`.
