@@ -66,7 +66,10 @@
 #include <vector>
 
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/q2/server/q2_wire.hpp"
+
+namespace shooters_edge::server {
+struct Q2PlayerState;
+}  // namespace shooters_edge::server
 
 namespace shooters_edge::client {
 
@@ -169,18 +172,7 @@ std::unique_ptr<ConvertStream> single_to_client_stream();
 // A single-player demo's levels of the larger limits (666, 999) rewritten as protocol 15, a level
 // already in 15 as it is (demo_convert_single_wide.cpp); the single converters read through it.
 std::unique_ptr<ConvertStream> single_to_15_stream();
-std::unique_ptr<ConvertStream> q2_to_34_stream();
-// One block of an extended Quake II recording (3434 to 3436), its messages `spans` already read
-// into `d`, rewritten as protocol 34's blocks (q2_demo_convert_ext.cpp). False with the reason.
-bool extended_block_to_34(const Demo& d, std::span<const uint8_t> body,
-                          const std::vector<DemoSpan>& spans, ConvertNotes& notes,
-                          std::vector<std::vector<uint8_t>>& blocks, std::string& error);
 std::unique_ptr<ConvertStream> multiview_to_client_stream();
-// Quake II's multiview recording (.mvd2) as one player's view, protocol 34 (q2_demo_mvd2.cpp).
-std::unique_ptr<ConvertStream> mvd2_to_q2_stream();
-// A Quake II recording of one view to a multiview recording (.mvd2), its source made protocol 34
-// first (q2_demo_convert_mvd2.cpp).
-std::unique_ptr<ConvertStream> q2_to_mvd2_stream();
 std::unique_ptr<ConvertStream> client_to_multiview_stream();
 std::unique_ptr<ConvertStream> multiview_to_single_stream();
 // A client recording to a single-player demo: made a multiview recording first, then read back

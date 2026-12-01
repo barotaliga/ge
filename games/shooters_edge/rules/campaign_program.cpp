@@ -39,13 +39,6 @@ namespace {
 
 namespace cp = rules::campaign;
 
-// A rule as the VM runs it: the rules' view made over the VM, the rule run.
-template <void (*Rule)(cp::A&)>
-void run(const se_rules_call_v1* call) {
-  cp::A q{*call};
-  Rule(q);
-}
-
 constexpr uint8_t kDamageParms[] = {1, 1, 1, 1};
 constexpr uint8_t kRadiusParms[] = {1, 1, 1, 1, 1};
 constexpr uint8_t kOneParm[] = {1};
@@ -71,12 +64,12 @@ constexpr auto kStrings = [] {
   for (const char* s : rules::kQ2ArmStrings) a[n++] = s;
   return a;
 }();
-#define SE_X(name, qc_name) {qc_name, &run<&cp::name>, 0, nullptr},
+#define SE_X(name, qc_name) {qc_name, &run_rule<cp::A, &cp::name>, 0, nullptr},
 const se_rules_function_v1 kFunctions[] = {
     SE_COMMON_FUNCTIONS(SE_X)
-        SE_CAMPAIGN_FUNCTIONS(SE_X){"damage", &run<&cp::damage_call>, 4, kDamageParms},
-    {"radius_damage", &run<&cp::radius_damage_call>, 5, kRadiusParms},
-    {"teleport_arrived", &run<&cp::teleport_arrived_call>, 1, kOneParm}};
+        SE_CAMPAIGN_FUNCTIONS(SE_X){"damage", &run_rule<cp::A, &cp::damage_call>, 4, kDamageParms},
+    {"radius_damage", &run_rule<cp::A, &cp::radius_damage_call>, 5, kRadiusParms},
+    {"teleport_arrived", &run_rule<cp::A, &cp::teleport_arrived_call>, 1, kOneParm}};
 #undef SE_X
 
 static_assert(std::size(kGlobals) == cp::kGlobalCount && std::size(kFields) == cp::kFieldCount &&

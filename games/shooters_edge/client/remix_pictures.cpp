@@ -35,15 +35,6 @@ bool take_glyphs(ge::ui::Image& into, float density, const ge::ui::Image& sheet,
   return true;
 }
 
-void bar_pictures(Q2Bar& bar, const ClassicPictures& pics) {
-  bar.pictures.clear();
-  bar.cache = pics.cache;
-  if (!pics.letters_swapped || pics.menu.glyphs.empty()) return;
-  BarPicture& letters = bar.pictures["pics/conchars.pcx"];  // drawn before the pack's is read
-  letters.image = pics.menu.glyphs;
-  letters.k = static_cast<int>(pics.menu.density);
-}
-
 ClassicPictures remixed_pictures(const SearchPath& files, const RemixFiles& remix, bool enhance,
                                  const GameAdapter& played) {
   ClassicPictures own = load_classic_pictures(files, enhance, {}, &played);

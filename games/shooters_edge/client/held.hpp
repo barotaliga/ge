@@ -17,7 +17,7 @@
 //
 // ge:summary The weapon in hand: whose set, which one, a shot, the look, the stride
 // ge:keywords held-weapon hand step_held attack_finished shot weapon-switch viewmodel stride
-// ge:keywords load_held_set classic-weapons game-weapons q2_demo_weapon gun-model
+// ge:keywords load_held_set classic-weapons game-weapons gun-model whole_drawn gun_look
 // ge:skill shooter render
 // ge:test tests/shooters_edge_listen_test.cpp
 #pragma once
@@ -43,6 +43,9 @@ namespace shooters_edge::client {
 // along the world's axes as its shift along the view of `view_angles` (degrees).
 void q2_gun_sway(ge::shooter::Vec3f gun_angles, ge::shooter::Vec3f gun_offset,
                  ge::shooter::Vec3f view_angles, view::HandInput& in);
+
+// The speed along the ground (m/s) the stride's clock runs above.
+inline constexpr double kWalking = 0.5;
 
 struct HeldState {
   view::Hand hand;
@@ -82,6 +85,15 @@ struct HeldState {
 bool load_held_set(const GameAdapter& game, const SearchPath& files,
                    std::span<const std::string> dirs, std::vector<ge::viewmodel::HeldModel>& out);
 
+// The frame to draw of a whole view model (one resting past frame 0, its raise first) sent
+// `frame`: its own frame from Quake II's hand, or Quake's frames as its rest and fire run
+// (arms_kick.hpp's `WholeFrames`). Any other model's frame as sent.
+int whole_drawn(const ge::viewmodel::HeldModel& m, WholeFrames& w, int frame, double t);
+
+// The developer's look (`gun_next`, `gun_prev`): the frame asked shown still, held to the model's.
+void gun_look(const view::ViewSettings& s, std::span<const ge::viewmodel::HeldModel> models,
+              view::HandFrame& f);
+
 // The hand after the wall frame of `dt` s at time `t` s, frame_view having brought `v` up to date.
 // `models` is load_weapon_models's set (none: the hand still switches and kicks, with no flash).
 view::HandFrame step_held(const Listen& l, const ViewState& v, HeldState& s,
@@ -93,10 +105,6 @@ view::HandFrame step_held(const Listen& l, const ViewState& v, HeldState& s,
 // (profiles' pack_held_weapons, view::kPackKinds); -1 for any other name or set. The weapon bits
 // do not say it: the packs reuse the base game's bits for their own guns.
 int pack_held_weapon(std::string_view model, size_t held);
-
-// The weapon a Quake II recording's player holds, by its view model's name (the level's model the
-// frame names): its row in the rules' table, the held set's order; 0, the blaster, for none known.
-int q2_demo_weapon(const DemoState& s);
 
 // The hand in a recorded game whose frame is `frame` (timedemo.hpp's demo_view): the weapon the
 // recording's HUD shows at the view's eye and look; not drawn while the recorder holds no view

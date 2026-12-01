@@ -40,6 +40,7 @@
 #include "shooters_edge/net/qw_match_record.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/net/qw_wire.hpp"
+#include "shooters_edge/q2/client/q2_record.hpp"
 #include "shooters_edge/q2/net/q2_admin.hpp"
 #include "shooters_edge/q2/net/q2_browse.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"

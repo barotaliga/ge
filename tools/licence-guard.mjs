@@ -37,7 +37,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { licenceOf } from "./clean-room.mjs";
-import { addReads, mayWrite, reads } from "./lift.mjs";
+import { addReads, mayWrite, reads, setReads } from "./lift.mjs";
 
 const ROOT = resolve(new URL("..", import.meta.url).pathname);
 const MANIFEST = join(ROOT, ".agents/skills/lift/gpl-sources.json");
@@ -66,9 +66,13 @@ function remoteOf(gitDir) {
   } catch { return []; }
 }
 function licenceText(text) {
-  // The title is the first mention: the GPL's own preamble names the Library licence later on.
+  // The licence is the one its title names, in the file's opening lines: the GPL's own preamble
+  // names the Library licence later on, and other licences name the GPL in their bodies (the
+  // MPL-2.0's "Secondary License" names GPL 2.0 and 3.0), so a mention further down decides nothing.
   const head = text.slice(0, 6000);
-  const m = head.match(/GNU (AFFERO |LESSER |LIBRARY )?GENERAL PUBLIC LICEN[CS]E/i);
+  const title = head.trimStart().slice(0, 300);
+  if (/Mozilla Public Licen[cs]e/i.test(title)) return null;
+  const m = title.match(/GNU (AFFERO |LESSER |LIBRARY )?GENERAL PUBLIC LICEN[CS]E/i);
   if (!m) return null;
   if (/AFFERO/i.test(m[1] ?? "")) return "AGPL-3.0-or-later";
   if (m[1]) return "LGPL-2.1-or-later";
@@ -87,6 +91,10 @@ export function gplTreeOf(abs) {
   }
   const remotes = knownRemotes();
   let dir = existsSync(abs) && statSync(abs).isDirectory() ? abs : dirname(abs);
+  // Another checkout or worktree of this repository is our own code, as this one is: its GPL
+  // directories are ours too, so it is settled before any licence file on the way up.
+  const top = gitRoot(dir);
+  if (top && sameRepo(top)) return null;
   for (;;) {
     let names = [];
     try { names = readdirSync(dir); } catch {}
@@ -109,6 +117,22 @@ export function gplTreeOf(abs) {
     if (up === dir) return null;
     dir = up;
   }
+}
+// Whether the checkout at `dir` is this repository: a worktree of this checkout (its .git file
+// points into ours), or a clone with the same remote.
+const ourRemotes = new Set(remoteOf(join(ROOT, ".git")));
+function sameRepo(dir) {
+  const dot = join(dir, ".git");
+  try {
+    if (statSync(dot).isFile()) {
+      const to = readFileSync(dot, "utf8").match(/^gitdir:\s*(.+)$/m)?.[1]?.trim() ?? "";
+      if (to && inside(resolve(dir, to), join(ROOT, ".git"))) return true;
+      const common = to && readFileSync(join(resolve(dir, to), "commondir"), "utf8").trim();
+      const gitdir = common ? resolve(resolve(dir, to), common) : "";
+      if (gitdir && existsSync(join(gitdir, "config")) && remoteOf(gitdir).some((r) => ourRemotes.has(r))) return true;
+    }
+  } catch {}
+  return remoteOf(dot).some((r) => ourRemotes.has(r));
 }
 function gitRoot(dir) {
   for (let d = dir; ; d = dirname(d)) {
@@ -183,6 +207,24 @@ const READERS = new Set(["cat", "tac", "less", "more", "head", "tail", "sed", "a
   "cp", "rsync", "tar", "zip"]);
 const RECURSIVE = new Set(["rg", "ag", "ack"]);
 const GIT_READS = new Set(["show", "diff", "blame", "grep", "cat-file", "format-patch", "annotate", "archive"]);
+// A search for the licence alone (a header grep: "GPL", "SPDX-License-Identifier", "Copyright")
+// reads what licence a tree is under, not its code, so it is no read of the source.
+const LICENCE_WORD = /^(spdx|gpl|lgpl|agpl|gnu|licen[cs]e|copyright|version|or.later|any.later|mozilla|mpl|mit|bsd|apache)/i;
+export function licenceOnly(pattern) {
+  if (typeof pattern !== "string" || !pattern.trim()) return false;
+  return pattern.split(/\\?\|/).every((alt) => {
+    const w = alt.replace(/\\[bBsw<>]|[\^$()[\]?*+.{}]/g, " ").trim();
+    return w !== "" && LICENCE_WORD.test(w);
+  });
+}
+const GREPS = new Set(["grep", "egrep", "fgrep", "rg", "ag", "ack"]);
+function grepPattern(plain, all) {
+  const e = all.findIndex((a) => a === "-e" || a === "--regexp");
+  if (e >= 0) return all[e + 1];
+  const eq = all.find((a) => a.startsWith("--regexp="));
+  if (eq) return eq.slice(9);
+  return plain.find((a) => !a.startsWith("-"));
+}
 function words(cmd) {
   let i = 0;
   while (i < cmd.length && (/^\w+=/.test(cmd[i]) || ["sudo", "env", "time", "nice", "command", "exec", "xargs"].includes(cmd[i]))) i++;
@@ -193,7 +235,7 @@ export function accesses(tool, input, cwd) {
   const reads = [], writes = [];
   const at = (p, base) => resolve(base, p.replace(/^~(?=\/|$)/, homedir()));
   if (tool === "Read" || tool === "NotebookRead") input?.file_path && reads.push({ path: at(input.file_path, cwd), recursive: false });
-  else if (tool === "Grep") reads.push({ path: at(input?.path || ".", cwd), recursive: true });
+  else if (tool === "Grep") { if (!licenceOnly(input?.pattern) || input?.["-A"] || input?.["-B"] || input?.["-C"] || input?.context) reads.push({ path: at(input?.path || ".", cwd), recursive: true }); }
   else if (["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(tool)) {
     const p = input?.file_path ?? input?.notebook_path;
     if (p) writes.push(at(p, cwd));
@@ -238,6 +280,8 @@ export function accesses(tool, input, cwd) {
         const files = plain.filter((a) => !a.startsWith("-")).slice(plain.some((a) => /^(-e|--expression|-f)/.test(a)) ? 0 : 1);
         for (const f of files) writes.push(at(f, dir));
       }
+      // (with no lines of context round the match, which would show the code beside it)
+      if (GREPS.has(verb) && licenceOnly(grepPattern(plain, args)) && !args.some((a) => /^(-\w*[ABC]\d*|--(after|before)?-?context)/.test(a))) continue;
       if (READERS.has(verb) ) {
         const recursive = RECURSIVE.has(verb) || plain.some((a) => /^-\w*[rR]/.test(a) || a === "--recursive");
         for (const a of plain) {
@@ -352,6 +396,17 @@ function sweep(args) {
   for (const f of files)
     for (const c of toolCalls(readFileSync(f, "utf8")))
       for (const r of gplReads(c.tool, c.input, c.cwd || ROOT)) found.push(asRecord(r, "transcript"));
+  // A record whose file no longer counts (another checkout of this repository, once taken for a
+  // GPL tree) is dropped, so a false read does not bind the checkout for good.
+  // A path gone from disk is dropped only when its source is none the manifest lists.
+  const known = new Set([...knownRemotes().values()].map((k) => k.source).concat((manifest().sources ?? []).map((x) => x.name)));
+  const isStale = (r) => r.path && r.via !== "lift read" &&
+    (existsSync(r.path) ? !gplTreeOf(r.path) : !known.has(r.source));
+  const stale = reads().filter(isStale);
+  if (stale.length) {
+    setReads(reads().filter((r) => !isStale(r)));
+    console.log(`licence-guard sweep: dropped ${stale.map((r) => `${r.source} (${r.licence}, ${r.path})`).join(", ")}: not GPL source (our own checkout)`);
+  }
   const list = reads();
   const fresh = found.filter((f, i) => !list.some((r) => r.licence === f.licence && r.source === f.source)
     && found.findIndex((g) => g.licence === f.licence && g.source === f.source) === i);
@@ -375,6 +430,14 @@ export function selftestCases() {
   put(join(gpl3, "COPYING.txt"), "GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007\n");
   put(join(gpl3, "neo/game/player.cpp"), "int y;\n");
   put(join(mit, "LICENSE"), "MIT License\n");
+  const mpl = join(tmp, "mpl"), wt = join(tmp, "worktree");
+  put(join(mpl, "LICENSE"), "Mozilla Public License Version 2.0\n...\n\"Secondary License\" means either the GNU General Public License, Version 2.0, ... or Version 3.0\n");
+  put(join(mpl, "lib.c"), "int m;\n");
+  put(join(wt, ".git"), `gitdir: ${join(ROOT, ".git/worktrees/fixture")}\n`);
+  put(join(wt, "LICENSE"), "GNU GENERAL PUBLIC LICENSE\nVersion 3\n");
+  put(join(wt, "tools/lint.sh"), "x\n");
+  put(join(wt, "games/shooter/LICENSE.md"), "GNU GENERAL PUBLIC LICENSE\nVersion 2, June 1991\n");
+  put(join(wt, "games/shooter/rules.cpp"), "x\n");
   put(join(mit, "lib.c"), "int z;\n");
   mkdirSync(join(byRemote, ".git"), { recursive: true });
   put(join(byRemote, ".git/config"), "[remote \"origin\"]\n\turl = https://github.com/id-Software/Quake-2.git\n");
@@ -396,6 +459,13 @@ export function selftestCases() {
     C("ignored", "ls the checkout (names only)", "Bash", { command: `ls -la ${gpl2}/src` }, [], "allow"),
     C("ignored", "run the original's tools (no source read)", "Bash", { command: `cd ${gpl2} && make run ARGS="+map e1m1"` }, [], "allow"),
     C("ignored", "Read MIT-licensed code", "Read", { file_path: join(mit, "lib.c") }, [], "allow"),
+    C("ignored", "Read MPL-2.0 code (its licence names the GPL as a secondary licence)", "Read", { file_path: join(mpl, "lib.c") }, [], "allow"),
+    C("ignored", "Read another worktree of this repository", "Bash", { command: `cat ${join(wt, "tools/lint.sh")}` }, [], "allow"),
+    C("ignored", "Grep a GPL-3 tree for its licence header only", "Grep", { pattern: "GNU General Public License|SPDX-License-Identifier", path: gpl3 }, [], "allow"),
+    C("ignored", "grep -rl a GPL-2 tree for Copyright lines", "Bash", { command: `grep -rl "Copyright" ${gpl2}` }, [], "allow"),
+    C("read", "grep a licence word with lines of context round it", "Bash", { command: `grep -rn -A20 GPL ${gpl2}` }, [], "record GPL-2.0-or-later"),
+    C("read", "grep a code word beside a licence word", "Grep", { pattern: "GPL|physics", path: gpl2 }, [], "record GPL-2.0-or-later"),
+    C("ignored", "Read a GPL directory of another worktree of this repository", "Read", { file_path: join(wt, "games/shooter/rules.cpp") }, [], "allow"),
     C("ignored", "Read our own GPL plugin's code", "Read", { file_path: join(ROOT, "plugins/shooter/aim_help.cpp") }, [], "allow"),
     C("ignored", "Read engine code", "Read", { file_path: join(ROOT, "tools/lift.mjs") }, [], "allow"),
     C("write", "Edit engine code after a GPL-2 read", "Edit", { file_path: join(ROOT, "engine/core/prng.hpp") }, g2, "deny"),

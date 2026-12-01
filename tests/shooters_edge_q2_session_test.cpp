@@ -25,7 +25,7 @@ namespace {
 // A console whose `said` command keeps what each map command ran.
 struct Rig {
   con::Console c;
-  cl::Q2Session s;
+  cl::Session s;
   std::vector<std::string> said;
   double host_framerate = 0;  // the window's (window_cvars.hpp), every game's
   Rig() {
@@ -44,7 +44,7 @@ struct Rig {
   }
   std::string step(bool joined, const char* map, bool hosting = false, bool paused = false) {
     said.clear();
-    cl::q2_session_step(c, s, joined, map, hosting, paused);
+    cl::session_step(c, s, joined, map, hosting, paused);
     c.run();
     std::string out;
     for (const std::string& w : said) out += (out.empty() ? "" : " ") + w;
@@ -91,19 +91,19 @@ TEST(empty_map_commands_run_nothing) {
 
 TEST(timescale_and_fixedtime_are_cheats_over_the_frame) {
   Rig r;
-  CHECK(cl::q2_game_dt(r.s, 0, 0.02) == 0.02);
+  CHECK(cl::session_game_dt(r.s, 0, 0.02) == 0.02);
   r.c.execute("timescale 2; fixedtime 10");  // refused while sv_cheats is 0
   CHECK(r.s.timescale == 1 && r.host_framerate == 0);
   r.s.timescale = 2;
-  CHECK(cl::q2_game_dt(r.s, 0, 0.02) == 0.04);
-  CHECK(cl::q2_game_dt(r.s, 0.05, 0.02) == 0.1);  // host_framerate's seconds
+  CHECK(cl::session_game_dt(r.s, 0, 0.02) == 0.04);
+  CHECK(cl::session_game_dt(r.s, 0.05, 0.02) == 0.1);  // host_framerate's seconds
 }
 
 TEST(fixedtime_is_host_framerate_in_milliseconds) {
   Rig r;
   r.c.execute("sv_cheats 1; fixedtime 10");
   CHECK(r.host_framerate == 0.01);  // the window's clock, every game's, in seconds
-  CHECK(cl::q2_game_dt(r.s, r.host_framerate, 0.02) == 0.01);
+  CHECK(cl::session_game_dt(r.s, r.host_framerate, 0.02) == 0.01);
   r.c.execute("host_framerate 0.025");
   CHECK(r.value("fixedtime") == "25");  // read back in its own unit
   r.c.execute("sv_cheats 0");           // cheats off: the fixed frame goes with them
@@ -144,9 +144,9 @@ TEST(cl_thirdperson_is_a_cheat_and_moves_the_view_back) {
   ge::render::FrameView view;
   view.eye[0] = 1;
   view.heading = 0;  // looking down +z
-  CHECK(cl::q2_third_person(r.s, view, nullptr) == 0 && view.eye[2] == 0);
+  CHECK(cl::third_person_view(r.s, view, nullptr) == 0 && view.eye[2] == 0);
   r.s.third_person = true;
-  CHECK(cl::q2_third_person(r.s, view, nullptr) == 60);  // no world: the whole range
+  CHECK(cl::third_person_view(r.s, view, nullptr) == 60);  // no world: the whole range
   CHECK(std::abs(view.eye[2] + 60 * ge::brush::kUnitM) < 1e-9 && view.eye[0] == 1);
   ge::render::FrameView front;
   CHECK(cl::view_behind(front, 40, 180, nullptr) == 40);  // in front, looking back
@@ -199,9 +199,9 @@ TEST(cl_thirdperson_fades_the_own_figure_as_the_camera_is_pushed_close) {
 // cl_maxfps is whole milliseconds apart: 120 is 8 ms, so 125, and the player is told once per
 // change (how to turn it off the first time only); exact values and 0 say nothing.
 TEST(an_inexact_cl_maxfps_is_told_rounded_once_per_change) {
-  CHECK(cl::q2_fps_rounded(62) == 62 && cl::q2_fps_rounded(120) == 125);
-  CHECK(cl::q2_fps_rounded(144) == 125 && cl::q2_fps_rounded(0) == 0);
-  CHECK(cl::q2_fps_rounded(60) == 62 && cl::q2_fps_rounded(5) == 10);
+  CHECK(cl::fps_rounded(62) == 62 && cl::fps_rounded(120) == 125);
+  CHECK(cl::fps_rounded(144) == 125 && cl::fps_rounded(0) == 0);
+  CHECK(cl::fps_rounded(60) == 62 && cl::fps_rounded(5) == 10);
   Rig r;
   r.c.cvars().add({.name = "cl_maxfps", .fallback = "62", .kind = con::CvarKind::integer});
   r.step(true, "base1");
@@ -224,13 +224,13 @@ TEST(an_inexact_cl_maxfps_is_told_rounded_once_per_change) {
 
 TEST(in_grab_0_takes_the_mouse_only_while_the_game_covers_the_screen) {
   Rig r;
-  CHECK(cl::q2_takes_mouse(r.s, false) && cl::q2_takes_mouse(r.s, true));  // 1, the default
+  CHECK(cl::takes_mouse(r.s, false) && cl::takes_mouse(r.s, true));  // 1, the default
   r.c.execute("m_grab 0");
-  CHECK(!cl::q2_takes_mouse(r.s, false) && cl::q2_takes_mouse(r.s, true));
+  CHECK(!cl::takes_mouse(r.s, false) && cl::takes_mouse(r.s, true));
   r.c.execute("m_grab 2");
-  CHECK(cl::q2_takes_mouse(r.s, false));
+  CHECK(cl::takes_mouse(r.s, false));
   r.c.execute("in_enable 0");  // the mouse left alone, whatever m_grab says
-  CHECK(!cl::q2_takes_mouse(r.s, false) && !cl::q2_takes_mouse(r.s, true));
+  CHECK(!cl::takes_mouse(r.s, false) && !cl::takes_mouse(r.s, true));
 }
 
 TEST(the_download_switches_are_quake_iis_settings) {

@@ -6,11 +6,11 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "progs/vm.hpp"
+#include "shooters_edge/net/qw_missiles.hpp"
 
 namespace shooters_edge::net {
 
@@ -30,43 +30,15 @@ constexpr float kNear = 32;
 // The least blow counted (points of health and armour).
 constexpr float kLeast = 3;
 
-enum Kind : uint8_t { kNone, kSpike, kHeavySpike, kGrenade, kRocket };
-
-float field(const server::QcServer& s, int e, int f) {
-  return f < 0 ? 0 : pg::as_float(*pg::entity_field(s.q.vm, e, f));
-}
-
-int entity_of(const server::QcServer& s, int e, int f) {
-  return f < 0 ? -1
-               : pg::entity_number(s.q.vm, static_cast<int32_t>(*pg::entity_field(s.q.vm, e, f)));
-}
-
-Kind kind_of(const server::QcServer& s, int e) {
-  if (s.sv.edicts[static_cast<size_t>(e)].free) return kNone;
-  const char* cn =
-      pg::vm_string(s.q.vm, static_cast<int32_t>(*pg::entity_field(s.q.vm, e, pg::kFClassname)));
-  if (cn == nullptr) return kNone;
-  if (std::strcmp(cn, "rocket") == 0) return kRocket;
-  if (std::strcmp(cn, "grenade") == 0) return kGrenade;
-  if (std::strcmp(cn, "spike") == 0) {
-    const char* m =
-        pg::vm_string(s.q.vm, static_cast<int32_t>(*pg::entity_field(s.q.vm, e, pg::kFModel)));
-    return m != nullptr && std::strstr(m, "s_spike") != nullptr ? kHeavySpike : kSpike;
-  }
-  return kNone;
-}
-
-float gap_to_box(const sh::Edict& p, sh::Vec3f at) {
-  float g = 0;
-  const float lo[3] = {p.absmin.x, p.absmin.y, p.absmin.z},
-              hi[3] = {p.absmax.x, p.absmax.y, p.absmax.z};
-  const float v[3] = {at.x, at.y, at.z};
-  for (int k = 0; k < 3; k++) {
-    const float d = v[k] < lo[k] ? lo[k] - v[k] : (v[k] > hi[k] ? v[k] - hi[k] : 0);
-    g = d > g ? d : g;
-  }
-  return g;
-}
+using missiles::entity_of;
+using missiles::field;
+using missiles::gap_to_box;
+using missiles::kGrenade;
+using missiles::kHeavyNail;
+using missiles::Kind;
+using missiles::kind_of;
+using missiles::kNone;
+using missiles::kRocket;
 
 }  // namespace
 
@@ -267,9 +239,9 @@ void hits_frame(HitBook& b, const server::QcServer& s) {
                 struck[static_cast<size_t>(from)] = 1;
               }
             } else if (was == 0) {
-              const HitWeapon w2 = k == kGrenade      ? HitWeapon::grenades
-                                   : k == kHeavySpike ? HitWeapon::heavy
-                                                      : HitWeapon::spiker;
+              const HitWeapon w2 = k == kGrenade     ? HitWeapon::grenades
+                                   : k == kHeavyNail ? HitWeapon::heavy
+                                                     : HitWeapon::spiker;
               count(at, w2).hit++;
               proven(at, w2);
               struck[static_cast<size_t>(from)] = 2;

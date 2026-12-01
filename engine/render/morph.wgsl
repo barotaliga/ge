@@ -15,7 +15,7 @@
 #include "render/wgsl/warp.wgsl"
 
 struct Model {
-  first_vertex: u32,  // the model's frame 0, vertex 0, in vertices (two vec4 each)
+  first_vertex: u32,  // the model's frame 0, vertex 0, in vertices (a vec4u each)
   vertex_count: u32,
   first_index: u32,
   first_uv: u32,
@@ -56,7 +56,8 @@ fn shell_colour(d: Draw) -> vec3f {
 const kTintSteps = 16u;
 
 @group(1) @binding(0) var<storage, read> models: array<Model>;
-@group(1) @binding(1) var<storage, read> vertices: array<vec4f>;
+// A vertex: the position's float bits, then the normal folded (render/morph.hpp's fold_normal).
+@group(1) @binding(1) var<storage, read> vertices: array<vec4u>;
 @group(1) @binding(2) var<storage, read> uvs: array<vec2f>;
 @group(1) @binding(3) var<storage, read> indices: array<u32>;
 @group(1) @binding(4) var<storage, read> draws: array<Draw>;
@@ -88,12 +89,22 @@ struct Posed {
   normal: vec3f,
 }
 
+// The normal folded onto the octahedron, unfolded (render/morph.hpp's unfold_normal).
+fn unfold_normal(word: u32) -> vec3f {
+  let f = unpack2x16snorm(word);
+  var n = vec3f(f, 1.0 - abs(f.x) - abs(f.y));
+  let t = max(-n.z, 0.0);
+  n.x += select(t, -t, n.x >= 0.0);
+  n.y += select(t, -t, n.y >= 0.0);
+  return normalize(n);
+}
+
 fn posed(m: Model, a: u32, b: u32, t: f32, idx: u32) -> Posed {
-  let va = 2u * (m.first_vertex + a * m.vertex_count + idx);
-  let vb = 2u * (m.first_vertex + b * m.vertex_count + idx);
+  let va = vertices[m.first_vertex + a * m.vertex_count + idx];
+  let vb = vertices[m.first_vertex + b * m.vertex_count + idx];
   var p: Posed;
-  p.position = mix(vertices[va].xyz, vertices[vb].xyz, t);
-  let n = mix(vertices[va + 1u].xyz, vertices[vb + 1u].xyz, t);
+  p.position = mix(bitcast<vec3f>(va.xyz), bitcast<vec3f>(vb.xyz), t);
+  let n = mix(unfold_normal(va.w), unfold_normal(vb.w), t);
   p.normal = n / max(length(n), 1e-6);
   return p;
 }
@@ -133,7 +144,7 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) k: u32) -> 
   out.rel = d.now_place.xyz + warp_vertex(d.warp, frame.time.x, off);
   out.last_rel = d.last_place.xyz + warp_vertex(d.warp, frame.time.x, last_off);
   out.local = vec4f(now.position * d.now_place.w, dot(off, d.warp.b.xyz));
-  out.rest = vertices[2u * (m.first_vertex + idx)].xyz * d.now_place.w;
+  out.rest = bitcast<vec3f>(vertices[m.first_vertex + idx].xyz) * d.now_place.w;
   if (d.flat.w > 0.0) {  // squashed onto the floor, leaning
     out.rel = flatten(d.flat, out.rel);
     out.last_rel = flatten(d.flat, out.last_rel);

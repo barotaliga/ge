@@ -1,0 +1,149 @@
+// A GAME'S OWN SCREEN: the 2D a game module draws itself over the world (Quake II's status bar
+// from its rules' layout program, its help computer and inventory, and its bar over the classic
+// status while the classic rules wear its things), with the settings it keeps for it. The window
+// makes one for each game module built (`make_game_screens`, ClientModule::make_screen) and asks
+// them in turn; a build with none draws the shared HUD alone. Every method's default is "none of
+// its own": the shared HUD is drawn.
+//
+// The settings every game shares (the 2D switch and the graph, Screen2D; the rules' view,
+// RulesView) are not a screen's: they are GameCvarValues', and a screen reads them.
+//
+// ge:summary A game's own screen: the 2D a game module draws itself, and the settings it keeps
+// ge:keywords game-screen status-bar own-bar worn-bar layout help-computer inventory chat-font
+// ge:keywords make_game_screens client-module
+// ge:skill ui shooter
+// ge:test tests/shooters_edge_game_module_test.cpp
+#pragma once
+
+#include <map>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "console/console.hpp"
+#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/rules_view.hpp"
+#include "shooters_edge/client/screen_2d.hpp"
+#include "ui/draw.hpp"
+
+namespace ge::classic {
+struct Q2FxSwitches;
+}  // namespace ge::classic
+
+namespace ge::hud {
+struct CrosshairSettings;
+struct NetHistory;
+}  // namespace ge::hud
+
+namespace shooters_edge::hud {
+struct HudArt;
+struct Status;
+}  // namespace shooters_edge::hud
+
+namespace shooters_edge::server {
+struct RulesRunner;
+}  // namespace shooters_edge::server
+
+namespace shooters_edge::client {
+
+struct ClassicPictures;
+struct ClientModule;
+struct DemoState;
+struct RemixFiles;
+
+// What a screen reads from the window (each outlives it).
+struct ScreenSetup {
+  const SearchPath* files = nullptr;                          // the played game's files
+  const std::map<std::string, std::string>* binds = nullptr;  // the game's binds
+  const Screen2D* shared_2d = nullptr;                        // every game's 2D switch, graph
+  const RulesView* rules_view = nullptr;                      // every game's rules' view
+  const ge::classic::Q2FxSwitches* fx = nullptr;              // the effect switches
+  const double* gamma = nullptr;                              // the picture's brightness
+  ge::console::Console* console = nullptr;                    // its commands' console
+};
+
+class GameScreen {
+ public:
+  explicit GameScreen(const ClientModule& m) : module(&m) {}
+  virtual ~GameScreen() = default;
+  GameScreen(const GameScreen&) = delete;
+  GameScreen& operator=(const GameScreen&) = delete;
+
+  const ClientModule* module;  // whose
+
+  // Its own settings back to their defaults: another game is loaded.
+  virtual void set_aside() {}
+  // The pictures read again (the window's set: cr_menu's letters among them).
+  virtual void pictures(const ClassicPictures& pics) { (void)pics; }
+  // The remix's files open again: its worn bar's pictures read again from them.
+  virtual void remix_reset(const RemixFiles& remix) { (void)remix; }
+  // A screen of the rules is up (ESCAPE puts it away rather than opening the menu).
+  virtual bool layout_up() const { return false; }
+  // F1 held this frame: 1 in a game, 2 in a recording played back, 0 not held.
+  virtual void help_key(int f1) { (void)f1; }
+  // The 3D view's share of the screen, percent (its viewsize; 100 the whole of it).
+  virtual int view_size() const { return 100; }
+  // A recording's or a joined server's field of view (rad, vertical) on a `width` x `height`
+  // window when the recording is of its format (`own` the player's fov); false: not its own.
+  virtual bool demo_fov_y(const DemoState& ds, double own, bool recording, int width, int height,
+                          double& out) const {
+    (void)ds, (void)own, (void)recording, (void)width, (void)height, (void)out;
+    return false;
+  }
+  // A recording's or a joined server's own bar (`lag` its packets, null: none joined; `unanswered`
+  // the moves not answered), the centre print in its letters; false: drawn nothing.
+  virtual bool draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
+                             const ge::hud::NetHistory* lag, int unanswered, double t, int width,
+                             int height, std::string_view centre) {
+    (void)dl, (void)ds, (void)lag, (void)unanswered, (void)t, (void)width, (void)height,
+        (void)centre;
+    return false;
+  }
+  // The listen server's own bar under `rules` (or its bar over the classic status `st` while the
+  // rules wear its things), with the crosshair as set (null: none) and the centre print; false:
+  // drawn nothing (the shared HUD is drawn).
+  virtual bool draw_listen(ge::ui::DrawList& dl, const server::RulesRunner* rules,
+                           const SearchPath& files, const RemixFiles& remix, const hud::Status& st,
+                           bool match, const ge::hud::CrosshairSettings* crosshair,
+                           std::string_view centre, double t, int width, int height) {
+    (void)dl, (void)rules, (void)files, (void)remix, (void)st, (void)match, (void)crosshair,
+        (void)centre, (void)t, (void)width, (void)height;
+    return false;
+  }
+  // The letters and the scale of the bar drawn last, which the chat lines under it are written
+  // in; null: none.
+  virtual const ge::ui::Image* chat_font() { return nullptr; }
+  virtual int chat_scale(int width, int height) const { return screen_scale(width, height); }
+  // The classic status bar's pictures while `rules` (its own) wear the classic things; null:
+  // the game's own.
+  virtual const hud::HudArt* worn_art(const server::RulesRunner* rules) const {
+    (void)rules;
+    return nullptr;
+  }
+};
+
+using GameScreens = std::vector<std::unique_ptr<GameScreen>>;
+
+// One screen for each game module built that has one.
+GameScreens make_game_screens(const ScreenSetup& setup);
+
+// THE WINDOW'S ASKS of every screen. Once a frame: F1 (`f1`) handed to each, whether one has a
+// screen of the rules up (`layout_up`), the smallest view any asks for (`view_size`, 100 none).
+void screens_frame(const GameScreens& screens, int f1, bool& layout_up, int& view_size);
+// A recording's field of view by the first screen whose format it is; `fallback` otherwise.
+double screens_demo_fov_y(const GameScreens& screens, const DemoState& ds, double own,
+                          bool recording, int width, int height, double fallback);
+// The first screen that draws a recording's own bar (draw_recorded), or null.
+GameScreen* draw_recorded_bar(const GameScreens& screens, ge::ui::DrawList& dl, const DemoState& ds,
+                              const ge::hud::NetHistory* lag, int unanswered, double t, int width,
+                              int height, std::string_view centre);
+// The first screen that draws the listen server's own bar (draw_listen), or null; `worn_art` the
+// first screen's classic pictures for its own rules wearing the classic things (null: none).
+GameScreen* draw_listen_bar(const GameScreens& screens, ge::ui::DrawList& dl,
+                            const server::RulesRunner* rules, const SearchPath& files,
+                            const RemixFiles& remix, const hud::Status& st, bool match,
+                            const ge::hud::CrosshairSettings* crosshair, std::string_view centre,
+                            double t, int width, int height, const hud::HudArt*& worn_art);
+
+}  // namespace shooters_edge::client

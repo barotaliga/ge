@@ -93,6 +93,10 @@ struct Profile {
   // 768 bytes of 256 RGB triples, or a PCX picture whose palette (its last 768 bytes) is the
   // game's: `palette_of` reads either.
   std::string_view palette;
+  // The colourmap: 64 rows of 256 palette indices, each palette colour at a light level (row 0
+  // the brightest), raw bytes or the first rows of a PCX picture 256 wide: `colormap_of` reads
+  // either. "" none.
+  std::string_view colormap;
   std::string_view wad;        // the picture wad (the status bar's pictures, the font sheet); ""
   std::string_view start_map;  // the map a new game starts on, by name
   std::string_view full_game;  // present only in the full game's packs
@@ -102,6 +106,12 @@ struct Profile {
   // last 32 colours; 256 for a game whose texels are all lit by the light (Quake II, whose lamps
   // are its surface lights, `brush::Texture::lamp`).
   int fullbright_first = 256;
+  // THE SOFTWARE RENDERER'S LIGHT (brush/app/bsp_draw.hpp's Options::software): a light style's
+  // share of a luxel's 8.8 light for each letter past 'a' (Quake's 22, so 'm' is 264; Quake II's
+  // 32, 'm' 384), and whether a luxel's light is the brightest of its three colours (Quake II's:
+  // its maps are lit in colour, its software picture is not).
+  int light_step = 22;
+  bool light_brightest = false;
 };
 
 // Quake's material words.
@@ -153,6 +163,7 @@ inline constexpr Profile kProfiles[] = {
         .sprites = {"progs/", ".spr"},
         .pictures = {"gfx/", ".lmp"},
         .palette = "gfx/palette.lmp",
+        .colormap = "gfx/colormap.lmp",
         .wad = "gfx.wad",
         .start_map = "start",
         .full_game = "gfx/pop.lmp",
@@ -177,11 +188,14 @@ inline constexpr Profile kProfiles[] = {
         .sprites = {"sprites/", ".sp2"},
         .pictures = {"pics/", ".pcx"},
         .palette = "pics/colormap.pcx",
+        .colormap = "pics/colormap.pcx",
         .wad = "",
         .start_map = "base1",
         .full_game = "maps/base1.bsp",
         .words = {kQ2Metal, kQ2Wood, kQ2Stone},
         .packs = kQ2Packs,
+        .light_step = 32,
+        .light_brightest = true,
     },
 };
 

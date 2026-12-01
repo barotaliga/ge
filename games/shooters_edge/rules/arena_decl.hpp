@@ -76,28 +76,10 @@ enum Fn : uint8_t { SE_COMMON_FUNCTIONS(SE_X) SE_ARENA_FUNCTIONS(SE_X) kFunction
 // Where an effect's bytes go: the multicast buffer, sent by `multicast`.
 constexpr float kMsgEffect = 4;
 
-// THE RULES' VIEW of the server's calls: Q's, plus the arena's own globals, fields, strings and
-// functions by their enums.
-struct A : Q {
-  explicit A(const se_rules_call_v1& c) : Q(c) {}
-  using Q::f;
-  using Q::i;
-  using Q::set_f;
-  using Q::set_i;
-  using Q::set_v;
-  using Q::v;
-  float f(int32_t e, Fd k) { return Q::f(e, own_field(k)); }
-  int32_t i(int32_t e, Fd k) { return Q::i(e, own_field(k)); }
-  Vec3 v(int32_t e, Fd k) { return Q::v(e, own_field(k)); }
-  void set_f(int32_t e, Fd k, float x) { Q::set_f(e, own_field(k), x); }
-  void set_i(int32_t e, Fd k, int32_t x) { Q::set_i(e, own_field(k), x); }
-  void set_v(int32_t e, Fd k, Vec3 x) { Q::set_v(e, own_field(k), x); }
-  float g(Gl k) const { return gf(own_global(k)); }
-  int32_t ge(Gl k) const { return gi(own_global(k)); }
-  void set_g(Gl k, float x) { set_gf(own_global(k), x); }
-  void set_ge(Gl k, int32_t x) { set_gi(own_global(k), x); }
-  int32_t s(St k) const { return str(k); }
-  int32_t fn(Fn k) const { return Q::fn(k); }
+// THE RULES' VIEW of the server's calls: the program's view (calls.hpp's `Own`) over the arena's
+// enums; `deathmatch` is the program's own global here.
+struct A : Own<Gl, Fd, St, Fn> {
+  explicit A(const se_rules_call_v1& c) : Own(c) {}
   // The program's own here; the single-player form's own in the campaign.
   float deathmatch() const { return g(g_deathmatch); }
 };

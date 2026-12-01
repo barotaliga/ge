@@ -1,9 +1,7 @@
 // RECORDING THE GAME BEING PLAYED: the console's `record <name>` writes the listen server's game
 // (listen.hpp) as a demo series, `<game folder>/<name>.geds` (engine/replay/series.hpp): each level
-// recorded as a multiview recording while it plays (Quake II's maps: its own recording from the
-// player's view alone, or with company, coop or a companion seated, its multiview recording of
-// every player, q2/server/q2_mvd2_live.hpp, so a viewer follows any of them), packed as a replay
-// file
+// recorded as a multiview recording while it plays (a game module's rules: its own recording,
+// `GameRecording`, made by its row of the client's module table), packed as a replay file
 // (`.ged`, demo_v2.hpp) when the level ends and added to the series' file then. A map change or the
 // match's restart ends the level and the next one goes on in the same file; `stop`, a disconnect or
 // quitting the game end the last level and close the file. `playdemo <name>` plays the levels in
@@ -35,7 +33,7 @@
 // ge:keywords record stop listen-record mvdz mvd multiview packed zstd demo_pack signon frame
 // ge:keywords packetentities playerinfo record_listen_begin record_listen_frame record_listen_end
 // ge:keywords record_tick add_record_commands ready recorded-places loc-lines geds demo-series
-// ge:keywords record-across-levels q2-coop-record mvd2 companions-recorded
+// ge:keywords record-across-levels game-recording listen_recording joined_record
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_listen_record_test.cpp
 #pragma once
@@ -54,8 +52,6 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/record_cvars.hpp"
-#include "shooters_edge/q2/server/q2_mvd2_live.hpp"
-#include "shooters_edge/q2/server/q2_wire.hpp"
 #include "vfs/zstd.hpp"
 
 namespace shooters_edge::client {
@@ -65,14 +61,18 @@ namespace shooters_edge::client {
 inline constexpr int64_t kListenFlushBytes = int64_t{1} << 20;
 inline constexpr double kListenFlushSeconds = 2;
 
-// Quake II's multiview recording of a listen game, while it is made.
-struct ListenQ2Multiview {
-  sv::Q2WireOptions opt;
-  sv::Mvd2Live live;
-  sv::Mvd2Frame last;          // the frame written last (the game state's at the start)
-  std::vector<uint8_t> bytes;  // the recording so far
-  int64_t frames = 0;
-  int64_t at = -1;  // the rules frame written last
+// A GAME MODULE'S OWN RECORDING of the listen game while its rules play (Quake II's:
+// q2/client/q2_record.hpp), begun by its row's `listen_recording`, kept whole to the level's end.
+class GameRecording {
+ public:
+  virtual ~GameRecording() = default;
+  // Every player's view (a multiview recording), not the player's alone.
+  virtual bool everyone() const = 0;
+  // A frame of what the server holds now; false: the level's entry ends here and the next begins
+  // (a companion came in, so every player's view is kept from now on).
+  virtual bool frame(const Listen& l) = 0;
+  // The level's end: the recording's plain bytes and its frames.
+  virtual void end(std::vector<uint8_t>& plain, int64_t& frames) = 0;
 };
 
 struct ListenRecorder {
@@ -98,19 +98,14 @@ struct ListenRecorder {
   int64_t written = 0;         // bytes written to the file
   std::vector<uint8_t> level;  // the level's recording so far (plain)
   std::string level_map;       // the level's map
-  // Quake II's rules: the server info the level began with (classic remix's `cr_` keys), kept in
-  // the replay file's header (`kQ2InfoMeta`) since Quake II's stream has no place for it.
+  // A game module's recording: the server info the level began with (classic remix's `cr_` keys),
+  // kept in the replay file's header (`kQ2InfoMeta`) since the game's stream has no place for it.
   std::vector<std::pair<std::string, std::string>> level_info;
   int entries = 0;           // levels added to the series
   int64_t total_frames = 0;  // frames of the levels added
-  // Quake II's rules playing: its own recording (q2/server/q2_wire.hpp) from the player's
-  // view, kept whole and written as a replay file (`.ged`) at the stop.
-  std::unique_ptr<sv::Q2Recorder> q2;
-  // Quake II's rules playing with company (coop on, or a companion seated): every player's view
-  // as Quake II's multiview recording, kept whole and written at the level's end. A companion
-  // seated while the player's view alone is recorded ends that level's entry and starts a
-  // multiview one.
-  std::unique_ptr<ListenQ2Multiview> q2_multiview;
+  // A game module's rules playing: its own recording, kept whole and written as a replay file
+  // (`.ged`) at the level's end; null: the multiview form above.
+  std::unique_ptr<GameRecording> game;
   // The map's place names as they are when the recording begins, kept in it (`//loc` lines,
   // plugins/classic/locs.hpp) so it plays back with them; null: none kept.
   const ge::classic::Locs* places = nullptr;
@@ -153,9 +148,6 @@ struct JoinedRecord {
   // A screenshot of the next frame named `name` (the window's screenshots); false with `why`.
   std::function<bool(const std::string& name, std::string& why)> screenshot;
 };
-
-// A recording's size in Quake II's words: "1.2 MB", "345 kB", "12 bytes" (decimal units).
-std::string q2_demo_size(int64_t bytes);
 
 // `record <name>`, `stop` and `easyrecord`, on `listen`'s server or the server `joined` says, the
 // file in `files`' game folder, packed as `s` says.

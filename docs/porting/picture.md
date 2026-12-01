@@ -24,7 +24,7 @@ player meets it in every frame, in the VIDEO and CLASSIC ENHANCE menus, and in `
 | | Quake | Quake II | Next: the third | Next: the sector family |
 | --- | --- | --- | --- | --- |
 | Light | grey lightmaps with styles | coloured lightmaps (texel times luxel over 128), lamps and sky faces emit | lightmaps and a light grid; shaders | sector light levels, no lightmaps: the converted map baked or lit live |
-| The look's input | `client/world_draw.cpp` as both | Quake II's effect and render bits (`q2/client/q2_look.hpp`) | its shaders read into `Options` | the palette and colour map (`engine/vfs/palette.hpp`) |
+| The look's input | `client/world_draw.cpp` as both | Quake II's effect and render bits (`plugins/classic/q2_look.hpp`) | its shaders read into `Options` | the palette and colour map (`engine/vfs/palette.hpp`) |
 | Effects | `app/effects.hpp` (its fog at a warp, its trails) | its own: `q2_teleport_burst` and kin, rail, bolts, lasers | its own, by name | its own sprites' effects |
 | Status | done | done, every switch checked (M18v6e) | reader only | research (`docs/porting-sprite-games.md`) |
 
@@ -48,13 +48,37 @@ player meets it in every frame, in the VIDEO and CLASSIC ENHANCE menus, and in `
 5. A strength beside a switch is an `r_` cvar named after its switch and `_` (the reflections' strength
    beside `r_reflections`), with a menu slider.
 
+## The software look (`r_software`)
+
+`r_software 1` (the classic look's default; `plugins/classic/app/look.hpp`) draws the world as the
+games' software renderers did, so quality 0 matches their pictures pixel for pixel. Where it lives:
+`plugins/brush/app/bsp.wgsl` (`soft_texel`, `soft_sky`), `bsp_draw.cpp` (`soft_face_mips`) and
+`draw_data.hpp` (`Scene::palette_indices`, `Scene::colormap`, `set_colormap`); each game's rule is
+data in its content row (`plugins/classic/content/profile.hpp`: `colormap`, `light_step`,
+`light_brightest`).
+
+- **Light through the colormap.** A texel keeps its palette index; the light at it is a row of the
+  game's 64-row colormap (Quake's `gfx/colormap.lmp`, Quake II's top rows of `pics/colormap.pcx`),
+  so dark areas band in 64 steps and light past normal brightens a colour to about twice itself.
+  Each luxel's light is the sum of its styles' bytes times the style's level in fixed point (22 a
+  letter step for Quake, 32 for Quake II), turned into a row `max((65280 - light) >> 2, 64)`.
+- **Stepped in 16-texel blocks.** The row is interpolated down a block's left and right edges and
+  stepped across each row of it, in integers, as the original's block filler: the blocks show.
+- **Quake II's light is grey:** its RGB lightmap becomes the brightest channel (ties to blue).
+- **One mip a face**, picked from the nearest point of the face inside the view and the texture's
+  scale on it (`soft_face_mips` on the CPU each frame, a byte per vertex); texels point-sampled.
+- **Quake's sky:** the two layers scrolled in the software sky's projection (the view ray's height
+  tripled), the front layer see-through at index 0.
+- Not yet: models through the colormap, the liquids' sine warp exact, Quake II's sky box. The
+  exit and each map's score: `docs/goals/M70.md`.
+
 ## Brought and left behind
 
 | Benefit, now every game's | From | Layer |
 | --- | --- | --- |
 | Coloured light carried through the modern look | Quake II | `bsp_draw.hpp`; any family with RGB lightmaps |
 | The maps' light as a setting (`intensity`, `r_modulate`, `gl_brightness`) | Quake II | `look.hpp`'s `light_intensity` and kin, both looks; Quake keeps 2, 1, 0 |
-| A power's coloured shell, an item's pulse (`r_powershells`, `r_itempulse`) | Quake II | `q2/client/q2_look.hpp`'s `power_look`; on in Quake II, off in Quake |
+| A power's coloured shell, an item's pulse (`r_powershells`, `r_itempulse`) | Quake II | `plugins/classic/q2_look.hpp`'s `power_look`; on in Quake II, off in Quake |
 | A map's own fog, sky box and its turn | the later clients of both | `bsp_fog.hpp`, `sky_box.hpp`, `map_fog.hpp` |
 | Real-time lights and shadows, our sky, water, lava, slime, bloom, upscaled textures | ours | classic-enhance switches, every family |
 

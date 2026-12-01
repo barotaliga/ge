@@ -23,6 +23,7 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/client/place_seen.hpp"
+#include "shooters_edge/q2/client/q2_adapter.hpp"
 
 namespace cl = shooters_edge::client;
 namespace fs = std::filesystem;

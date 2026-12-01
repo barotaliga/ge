@@ -30,9 +30,20 @@
 
 namespace shooters_edge::server {
 
+// A point's cluster remembered by the point's exact bits: a frame asks the same points again and
+// again (each client's eye against every entity, every entity for every client), and a point's
+// cluster never changes while the map is loaded. Direct mapped; a miss walks the map's tree.
+struct ClusterMemo {
+  static constexpr uint32_t kSize = 1024;  // a power of two
+  uint32_t key[kSize][3] = {};
+  int32_t cluster[kSize] = {};
+  bool held[kSize] = {};
+};
+
 struct BspMap {
   ge::brush::Map map;  // the PHS built
   ge::shooter::BspWorld world;
+  ClusterMemo memo;  // the vis hook's, one server's thread at a time
 };
 
 // Reads the map file `bytes` named `name` (the model list's "maps/<name>.bsp") into `out` and

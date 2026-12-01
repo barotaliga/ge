@@ -1,120 +1,22 @@
-// Quake II's session settings: the map commands, the clock and the state (q2_session.hpp).
+// Quake II's session settings over the shared session (q2_session.hpp).
 //
-// ge:summary Quake II's map commands run on a change, its game clock, its read-only state cvars
-// ge:keywords cam_chase cam_chase_angle cl_thirdperson_range cam_dist chase_active
-// ge:keywords third-person view_behind
-// ge:keywords q2 cl_beginmapcmd cl_changemapcmd cl_disconnectcmd timescale fixedtime cl_paused
+// ge:summary Quake II's session settings over the shared session, and its map's version check
+// ge:keywords q2 cl_thirdperson_range timescale fixedtime cl_paused map-version
 // ge:skill console shooter
 // ge:test tests/shooters_edge_q2_session_test.cpp
 #include "shooters_edge/q2/client/q2_session.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdlib>
 #include <utility>
 
-#include "brush/map.hpp"
-#include "shooter/hull.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/q2/server/q2_wire.hpp"
 
 namespace shooters_edge::client {
 
 namespace con = ge::console;
 
-namespace {
-
-constexpr double kDeg = 3.14159265358979323846 / 180;
-
-constexpr const char* kStateNames[4] = {"cl_running", "cl_paused", "sv_running", "sv_paused"};
-
-void run(con::Console& c, const std::string& text) {
-  if (text.find_first_not_of(" \t") != std::string::npos) c.append(text, con::Source::local);
-}
-
-}  // namespace
-
-void add_shared_session_cvars(con::Cvars& v, Q2Session& s) {
-  const struct {
-    const char* name;
-    const char* help;
-    const char* values;
-    std::string* field;
-  } commands[] = {
-      {"cl_beginmapcmd", "Commands run each time you enter a map, such as record.",
-       "\"\": none (the default); TEXT: the commands, ; between them", &s.begin_cmd},
-      {"cl_changemapcmd", "Commands run each time the game leaves a map for the next.",
-       "\"\": none (the default); TEXT: the commands, ; between them", &s.change_cmd},
-      {"cl_disconnectcmd", "Commands run each time you leave a game.",
-       "\"\": none (the default); TEXT: the commands, ; between them", &s.disconnect_cmd},
-  };
-  for (const auto& r : commands)
-    v.bind({.name = r.name,
-            .fallback = "",
-            .flags = con::kArchive,
-            .help = r.help,
-            .kind = con::CvarKind::text,
-            .values = r.values},
-           r.field);
-  // Every game's cfgs set it; a game hosted from the window reads its own (the server's cvars).
-  v.add({.name = "developer",
-         .fallback = "0",
-         .help = "Whether developer lines reach the console.",
-         .kind = con::CvarKind::integer,
-         .min = 0,
-         .values = "0: they are left out (the default); 1 or more: printed",
-         .related = "condump"});
-  v.bind({.name = "m_grab",
-          .fallback = "1",
-          .flags = con::kArchive,
-          .help = "Whether the game takes the mouse while it is in a window.",
-          .kind = con::CvarKind::integer,
-          .min = 0,
-          .max = 2,
-          .values = "1: it does (the default), as 2; 0: only while it covers the screen",
-          .related = "m_release"},
-         &s.grab);
-  // Yourself seen from behind, in every game (Quake's chase_active, Quake II's cam_chase):
-  // a cheat, so a server that allows none keeps you in your own eyes.
-  v.bind({.name = "cam_chase",
-          .fallback = "0",
-          .flags = con::kCheat,
-          .help = "Whether you see yourself from behind, only while the server allows cheats.",
-          .kind = con::CvarKind::boolean,
-          .values = "0: through your own eyes (the default); 1: from behind you"},
-         &s.third_person);
-  v.bind({.name = "cam_chase_angle",
-          .fallback = "0",
-          .flags = con::kArchive,
-          .help = "Where round you the camera sits with cam_chase 1, in degrees.",
-          .min = -360,
-          .max = 360,
-          .values = "0: behind you (the default); 90: to your right; 180: in front, looking back "
-                    "at you; -360..360: any angle between"},
-         &s.third_angle);
-  // The camera's distance behind the player is ours, `cam_dist`, the one a player watched in a
-  // demo is seen from too (demo_playback.cpp registers it first, in this layer).
-  s.dist = v.find("cam_dist");
-  s.up = v.find("cam_up");
-  v.add({.name = "net_clientport",
-         .fallback = "-1",
-         .help = "The network port your client sends from; a change applies at once.",
-         .kind = con::CvarKind::integer,
-         .min = -1,
-         .max = 65535,
-         .values = "-1: any free port (the default); 1..65535: that port",
-         .related = "qport"});
-  // What a player reads next after each of these (the Related line in their help).
-  constexpr std::pair<const char*, const char*> kRelated[] = {
-      {"cl_changemapcmd", "cl_beginmapcmd cl_disconnectcmd"},
-      {"cl_disconnectcmd", "cl_beginmapcmd cl_changemapcmd"},
-      {"cl_beginmapcmd", "cl_changemapcmd cl_disconnectcmd"}};
-  for (const auto& [word, related] : kRelated)
-    if (auto* cvar = v.find(word)) cvar->related = related;
-}
-
-void add_q2_session_cvars(con::Cvars& v, Q2Session& s) {
+void add_q2_session_cvars(con::Cvars& v, Session& s) {
   // Its camera behind you nearer than ours (`cam_dist`), and its spelling of it.
   v.bind({.name = "cam_dist",
           .fallback = "60",
@@ -268,7 +170,7 @@ void add_q2_session_cvars(con::Cvars& v, Q2Session& s) {
       "Whether the game is running: always 1.", "Whether the game you play is paused.",
       "Whether this window runs a server.", "Whether the server this window runs is paused."};
   for (int k = 0; k < 4; ++k)
-    v.add({.name = kStateNames[k],
+    v.add({.name = kSessionStateNames[k],
            .fallback = k == 0 ? "1" : "0",
            .flags = con::kReadOnly,
            .help = helps[k],
@@ -296,128 +198,6 @@ std::string q2_map_version(std::string_view stated, std::span<const uint8_t> fil
   if (static_cast<int32_t>(std::strtoll(theirs.c_str(), nullptr, 10)) == ours) return {};
   return std::string("Local map version differs from ") + (server ? "server: " : "demo: ") +
          std::to_string(ours) + " != " + theirs;
-}
-
-int q2_fps_rounded(int fps) {
-  if (fps <= 0) return 0;
-  const int held = std::clamp(fps, 10, 125);
-  return 1000 / (1000 / held);
-}
-
-void q2_fps_warning(con::Console& c, Q2Session& s) {
-  const con::Cvar* v = c.cvars().find("cl_maxfps");
-  if (v == nullptr || v->revision == s.fps_seen) return;
-  s.fps_seen = v->revision;
-  const int asked = std::clamp(v->integer(), 0, 125);
-  const int got = q2_fps_rounded(asked);
-  if (!s.warn_fps || asked < 10 || got == asked) return;
-  c.print("cl_maxfps value " + std::to_string(asked) + " is inexact and will be rounded to " +
-          std::to_string(got) + ".");
-  if (!std::exchange(s.fps_told, true))
-    c.print("(Set cl_warn_on_fps_rounding to 0 to disable this warning.)");
-}
-
-double q2_game_dt(const Q2Session& s, double host_framerate, double wall) {
-  const double step = host_framerate > 0 ? host_framerate : wall;
-  return step * std::max(0.0, s.timescale);
-}
-
-void q2_session_step(con::Console& c, Q2Session& s, bool joined, std::string_view map, bool hosting,
-                     bool paused) {
-  if (!joined) {
-    if (s.joined) run(c, s.disconnect_cmd);
-    s.joined = false;
-    s.map.clear();
-  } else {
-    if (s.joined && !s.map.empty() && map != s.map) run(c, s.change_cmd);
-    if (!map.empty() && map != s.map) run(c, s.begin_cmd);
-    s.joined = true;
-    s.map = std::string(map);
-    q2_fps_warning(c, s);  // in a game: a cl_maxfps changed since it was checked
-  }
-  const int state = 1 | (paused ? 2 : 0) | (hosting ? 4 : 0) | (hosting && paused ? 8 : 0);
-  if (state == s.state) return;
-  s.state = state;
-  for (int k = 0; k < 4; ++k)
-    if (c.cvars().find(kStateNames[k]) != nullptr)
-      c.cvars().set(kStateNames[k], (state & (1 << k)) != 0 ? "1" : "0", con::Source::code);
-}
-
-void q2_session_frame(con::Console& c, Q2Session& s, const net::Remote& remote,
-                      const Listen& listen, bool paused) {
-  const LoadedMap* hosted = listen.server != nullptr ? listen.map.get() : nullptr;
-  const bool hosting = hosted != nullptr;
-  const std::string& map = remote.active       ? remote.demo.state.map
-                           : hosted != nullptr ? hosted->name
-                                               : s.map;
-  q2_session_step(c, s, remote.active || hosting, remote.active || hosting ? map : "", hosting,
-                  hosting && (paused || listen.server->paused));
-}
-
-double view_behind(ge::render::FrameView& view, double units, double angle_deg,
-                   const ge::shooter::BrushModel* world, std::span<const BehindMover> movers,
-                   double up) {
-  if (!(units > 0)) return 0;
-  constexpr double kWallGap = 4;  // units the camera keeps off a wall
-  const double unit = ge::brush::kUnitM;
-  if (up > 0) {  // raised first, short of a ceiling (map units: z up, the engine's y)
-    double lift = up;
-    if (world != nullptr && world->hulls[0].nodes != nullptr && world->hulls[0].planes != nullptr) {
-      const ge::shooter::Vec3f from{float(view.eye[0] / unit), float(view.eye[2] / unit),
-                                    float(view.eye[1] / unit)};
-      const ge::shooter::HullTrace tr = ge::shooter::trace_hull(
-          world->hulls[0], from, {from.x, from.y, float(from.z + up + kWallGap)});
-      if (tr.startsolid) return 0;
-      if (tr.fraction < 1) lift = std::max(0.0, tr.fraction * (up + kWallGap) - kWallGap);
-    }
-    view.eye[1] += lift * unit;
-  }
-  const double heading = view.heading - angle_deg * kDeg;
-  // Back along the way it looks (engine axes: heading clockwise from +z, pitch up positive).
-  const double back[3] = {-std::sin(heading) * std::cos(view.pitch), -std::sin(view.pitch),
-                          -std::cos(heading) * std::cos(view.pitch)};
-  double reach = units;
-  if (world != nullptr) {
-    const ge::shooter::Hull& hull = world->hulls[0];
-    if (hull.nodes != nullptr && hull.planes != nullptr) {
-      // Map units: x, y the plan, z up (the engine's x, z and y).
-      const ge::shooter::Vec3f from{float(view.eye[0] / unit), float(view.eye[2] / unit),
-                                    float(view.eye[1] / unit)};
-      const double far = units + kWallGap;
-      const ge::shooter::Vec3f to{float(from.x + back[0] * far), float(from.y + back[2] * far),
-                                  float(from.z + back[1] * far)};
-      const ge::shooter::HullTrace tr = ge::shooter::trace_hull(hull, from, to);
-      if (tr.startsolid) return 0;
-      double fraction = tr.fraction;
-      for (const BehindMover& m : movers) {  // a door or a platform where it stands
-        if (m.model == nullptr) continue;
-        const ge::shooter::Hull& mh = m.model->hulls[0];
-        if (mh.nodes == nullptr || mh.planes == nullptr) continue;
-        const ge::shooter::Vec3f off{float(m.offset[0]), float(m.offset[1]), float(m.offset[2])};
-        const ge::shooter::HullTrace mt =
-            ge::shooter::trace_hull(mh, {from.x - off.x, from.y - off.y, from.z - off.z},
-                                    {to.x - off.x, to.y - off.y, to.z - off.z});
-        if (mt.startsolid) continue;  // the eye inside it (riding it): it does not stop the camera
-        fraction = std::min(fraction, double(mt.fraction));
-      }
-      if (fraction < 1) reach = std::max(0.0, fraction * far - kWallGap);
-    }
-  }
-  for (int k = 0; k < 3; ++k) view.eye[k] += back[k] * reach * unit;
-  view.heading = heading;
-  return reach;
-}
-
-double own_figure_alpha(double behind) {
-  if (!(behind > kOwnFigureUnits)) return 0;
-  return std::min(1.0, (behind - kOwnFigureUnits) / (kOwnSolidUnits - kOwnFigureUnits));
-}
-
-double q2_third_person(const Q2Session& s, ge::render::FrameView& view,
-                       const ge::shooter::BrushModel* world, std::span<const BehindMover> movers) {
-  const double range = s.dist != nullptr ? s.dist->number : s.third_range;  // cam_dist
-  const double up = s.up != nullptr ? s.up->number : 0;                     // cam_up
-  return s.third_person ? view_behind(view, range, s.third_angle, world, movers, up) : 0;
 }
 
 }  // namespace shooters_edge::client

@@ -154,6 +154,7 @@ void redirect(Q2NetServer& s, const gn::Address& to, uint16_t qport, std::string
   Q2NetClient c;  // a seat for this packet alone
   c.address = to;
   channel_setup(c.ch, false, qport, s.now);
+  c.ch.carried = s.tunnel && gn::tunnel_carried(*s.tunnel, to);
   send_oob(s, to, "client_connect");
   const std::string why = std::string(full ? "Server is full. " : "") + "Redirecting you to " +
                           std::string(where) + "...\n";
@@ -968,14 +969,14 @@ int find_client(const Q2NetServer& s, const gn::Address& from, const uint8_t* da
     const Q2NetClient& c = s.clients[i];
     if (c.stage == Q2Slot::free || c.stage == Q2Slot::dummy || !gn::same_host(c.address, from))
       continue;
-    bool match = false;
-    if (c.protocol == kQ2NetProtocol) {
+    bool match = c.address.port == from.port;  // no qport: known by its port
+    if (c.ch.carried) {  // through the node: its carried address alone, the header has no qport
+      match = c.address == from;
+    } else if (c.protocol == kQ2NetProtocol) {
       uint16_t qport = 0;
       match = peek_qport(data, size, qport) && qport == c.qport;
     } else if (c.ch.qport_bytes == 1) {
       match = size > 8 && data[8] == (c.qport & 0xFFu);
-    } else {
-      match = c.address.port == from.port;
     }
     if (!match) continue;
     if (q2_held(c)) return i;

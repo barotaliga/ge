@@ -4,7 +4,7 @@
 // ge:summary Morph meshes: the upload, the skin atlas, the ramps, the staged draws and the pass
 // ge:keywords render morph upload atlas shelf-pack ramps tint draws pipeline pose_morph
 // ge:keywords morph_texel pack_morph_atlas ramp_from warp_vertex warp_field warp_cut pack_warp
-// ge:keywords dissolve value-noise
+// ge:keywords dissolve value-noise fold_normal unfold_normal octahedron pack_morph_vertex
 // ge:skill render
 // ge:test tests/render_morph_test.cpp
 #include "render/morph.hpp"
@@ -15,6 +15,7 @@
 #include <numeric>
 
 #include "core/libm/libm.hpp"
+#include "core/output.hpp"
 #include "render/morph.wgsl.hpp"
 
 namespace ge::render {
@@ -242,6 +243,43 @@ bool warp_cut(const MorphWarp& w, const float local[3], float along, float* edge
   return true;
 }
 
+uint32_t fold_normal(const float n[3]) {
+  const float sum = std::fabs(n[0]) + std::fabs(n[1]) + std::fabs(n[2]);
+  float x = sum > 0 ? n[0] / sum : 0, y = sum > 0 ? n[1] / sum : 0;
+  if (n[2] < 0) {  // the lower half folded over the diagonals
+    const float fx = (1 - std::fabs(y)) * (x >= 0 ? 1.0f : -1.0f);
+    const float fy = (1 - std::fabs(x)) * (y >= 0 ? 1.0f : -1.0f);
+    x = fx;
+    y = fy;
+  }
+  auto snorm = [](float v) {
+    const float c = std::clamp(v, -1.0f, 1.0f) * 32767.0f;
+    return static_cast<uint32_t>(static_cast<uint16_t>(static_cast<int16_t>(std::lround(c))));
+  };
+  return snorm(x) | (snorm(y) << 16);
+}
+
+void unfold_normal(uint32_t word, float n[3]) {
+  auto unsnorm = [](uint32_t h) {
+    return std::max(static_cast<float>(static_cast<int16_t>(static_cast<uint16_t>(h))) / 32767.0f,
+                    -1.0f);
+  };
+  float x = unsnorm(word & 0xffffu), y = unsnorm(word >> 16);
+  const float z = 1 - std::fabs(x) - std::fabs(y);
+  const float t = std::max(-z, 0.0f);
+  x += x >= 0 ? -t : t;
+  y += y >= 0 ? -t : t;
+  const float len = std::sqrt(x * x + y * y + z * z);
+  n[0] = x / len;
+  n[1] = y / len;
+  n[2] = z / len;
+}
+
+void pack_morph_vertex(const float position[3], const float normal[3], uint32_t out[4]) {
+  std::memcpy(out, position, 3 * sizeof(float));
+  out[3] = fold_normal(normal);
+}
+
 void pack_warp(const MorphWarp& w, float out[16]) {
   const float v[16] = {w.shown,   w.low,    w.high,    w.seed,    w.axis[0], w.axis[1],
                        w.axis[2], w.pinch,  w.edge[0], w.edge[1], w.edge[2], w.shimmer,
@@ -256,14 +294,15 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
   if (models.empty() || !pack_morph_atlas(models, rects)) return false;
   // Every model's frames, coordinates and triangles, one after another.
   std::vector<GpuModel> table(models.size());
-  std::vector<float> vertices, uvs;
+  std::vector<uint32_t> vertices;  // four words a vertex (pack_morph_vertex)
+  std::vector<float> uvs;
   std::vector<uint32_t> indices;
   uint32_t atlas_h = 1;
   morph.index_counts.clear();
   for (size_t m = 0; m < models.size(); ++m) {
     const MorphModel& mm = models[m];
     const uint32_t n = mm.vertex_count();
-    table[m] = {static_cast<uint32_t>(vertices.size() / 8),
+    table[m] = {static_cast<uint32_t>(vertices.size() / 4),
                 n,
                 static_cast<uint32_t>(indices.size()),
                 static_cast<uint32_t>(uvs.size() / 2),
@@ -272,7 +311,9 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
       for (uint32_t v = 0; v < n; ++v) {
         const float* p = &mm.positions[f][size_t{v} * 3];
         const float* q = &mm.normals[f][size_t{v} * 3];
-        vertices.insert(vertices.end(), {p[0], p[1], p[2], 0, q[0], q[1], q[2], 0});
+        uint32_t w[4];
+        pack_morph_vertex(p, q, w);
+        vertices.insert(vertices.end(), w, w + 4);
       }
     }
     for (uint32_t v = 0; v < n; ++v) {
@@ -283,6 +324,19 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
     indices.insert(indices.end(), mm.indices.begin(), mm.indices.end());
     morph.index_counts.push_back(static_cast<uint32_t>(mm.indices.size()));
     atlas_h = std::max(atlas_h, rects[m].y + rects[m].h);
+  }
+  // A buffer past the device's largest storage binding cannot be bound: say so and draw none.
+  const uint64_t cap = device.limits.maxStorageBufferBindingSize;
+  const uint64_t vertex_bytes = vertices.size() * sizeof(uint32_t);
+  const uint64_t index_bytes = indices.size() * sizeof(uint32_t);
+  if (vertex_bytes > cap || index_bytes > cap) {
+    core::output::error(
+        "render: the morph models' " + std::string(vertex_bytes > cap ? "vertices" : "triangles") +
+        " take " + std::to_string(std::max(vertex_bytes, index_bytes)) +
+        " bytes, past this GPU's largest storage binding of " + std::to_string(cap) +
+        "; their models are not drawn. next: fewer frames or models in one "
+        "create_morph, or a device with a larger maxStorageBufferBindingSize");
+    return false;
   }
   // The atlas: each skin's colour, its marks in alpha.
   std::vector<uint8_t> atlas(size_t{kMorphAtlasSize} * atlas_h * 4, 0);
@@ -309,9 +363,9 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
     return b;
   };
   morph.models = upload("morph.models", table.data(), table.size() * sizeof(GpuModel));
-  morph.vertices = upload("morph.vertices", vertices.data(), vertices.size() * sizeof(float));
+  morph.vertices = upload("morph.vertices", vertices.data(), vertex_bytes);
   morph.uvs = upload("morph.uvs", uvs.data(), uvs.size() * sizeof(float));
-  morph.indices = upload("morph.indices", indices.data(), indices.size() * sizeof(uint32_t));
+  morph.indices = upload("morph.indices", indices.data(), index_bytes);
   morph.ramps = upload("morph.ramps", ramp4.data(), ramp4.size() * sizeof(float));
   morph.draws = make_buffer(device, "morph.draws", kMaxMorphDraws * sizeof(GpuDraw), BU::Storage);
   morph.atlas = make_texture(device, "morph.atlas", kMorphAtlasSize, atlas_h, 1,

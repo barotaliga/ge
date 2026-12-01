@@ -59,6 +59,7 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q2/client/q2_adapter.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "vfs/pak.hpp"
@@ -461,6 +462,11 @@ void run(gl::Lab& lab) {
   double t = 0;
   sh::MoveCmd cmd;
   cmd.msec = 13;
+  // The effects run with the world, every tic, so a blast or a flash the map set off on the way
+  // is as old at the shot as it would be in the window (stepped only at the end, every event of
+  // the run would be drawn new: base1's start blasts at 2 s lit the shot at 3 s whole).
+  cl::FxState fx_state = cl::fx_state_for(nullptr);
+  cl::FxFrame fx;
   for (double at : times) {
     while (now() - start + 1e-9 < at) {
       guard();
@@ -469,6 +475,7 @@ void run(gl::Lab& lab) {
       cl::listen_frame(l, cmd);
       t += kTic;
       cl::frame_view(l, shown, 1, t, kTic);
+      cl::step_fx(l, shown, fx_state, t, kTic, fx);
     }
     ours.push_back(sample_ours(l, filter, now() - start));
   }
@@ -603,7 +610,7 @@ void run(gl::Lab& lab) {
   ge::console::Console con;
   shooters_edge::look::add_picture_cvars(con, look);
   con.execute("r_look classic");
-  con.execute(lab.arg("cvars"));
+  con.execute(lab.cvars());  // the runner's --cvars: our picture's r_ cvars
   const cl::GameAdapter& adapter = q2 != nullptr ? cl::q2_adapter() : cl::qw_adapter();
   cl::WorldDrawPtr world =
       cl::create_world_draw(*device, files, *l.map, w, h, wgpu::TextureFormat::RGBA8Unorm, look, {},
@@ -613,8 +620,6 @@ void run(gl::Lab& lab) {
     return;
   }
   ge::gpu::Target out = ge::gpu::create_target(*device, "se-original.final", w, h);
-  cl::FxState fx_state = cl::fx_state_for(nullptr);
-  cl::FxFrame fx;
   for (int i = 0; i < 4; ++i) {  // the eye settles where the player stands (no world time)
     stand();
     t += kTic;
@@ -629,6 +634,9 @@ void run(gl::Lab& lab) {
              to_fixed(l.view.y, 1));
   }
   view.shift_y = 0;
+  // The light styles and the textures' frames on the game's clock, as the original's client plays
+  // them (its time is the server's), so a flickering light shows the same letter in both.
+  view.time_s = now();
   cl::draw_world(*device, *world, view, fx, nullptr, 1.0 / 30, {}, out.view);
   const ge::gpu::Image img = ge::gpu::read_now(*device, out);
   const gl::Picture mine{static_cast<int>(img.width), static_cast<int>(img.height), img.rgba};
@@ -719,8 +727,7 @@ const gl::LabSpec kSpec{
       "the folder scripts/original.sh wrote: ents.<n>.json for each time, state.json, shot.png"},
      {"tolerance", "2", "units a place may differ before the row DIFFERS"},
      {"pos", "", "x y z of the player (else the original's state.json, else the start)"},
-     {"angles", "", "pitch yaw roll of the view (else the original's state.json)"},
-     {"cvars", "", "our picture's r_ cvars, as the console takes them"}},
+     {"angles", "", "pitch yaw roll of the view (else the original's state.json)"}},
     "--times=0.1,1",
     run,
 };

@@ -10,8 +10,10 @@
 #include "brush/map.hpp"
 #include "check.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/game_screen.hpp"
 #include "shooters_edge/client/shells.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/q2/client/q2_game_screen.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/server/game_module.hpp"
 
@@ -66,4 +68,24 @@ TEST(the_clients_table_answers_a_flash_by_the_module_that_has_flashes) {
   CHECK(cl::client_module("q9") == nullptr);
   CHECK(cl::flash_ejection(2, false) == &cl::kQ2Pump);  // Quake II's shotgun
   CHECK(cl::flash_ejection(7, false) == nullptr);       // its rocket launcher throws none
+}
+
+// A game's own screen: a build of every game makes Quake II's, which keeps its own settings, and
+// the window's asks reach it (its help key, its view size).
+TEST(a_build_of_every_game_makes_quake_iis_own_screen) {
+  namespace cl = shooters_edge::client;
+  cl::Screen2D shared;
+  cl::RulesView view;
+  cl::GameScreens screens = cl::make_game_screens({.shared_2d = &shared, .rules_view = &view});
+  cl::Q2GameScreen* q2 = cl::q2_screen_of(screens);
+  CHECK(q2 != nullptr);
+  if (q2 == nullptr) return;
+  CHECK(q2->module == cl::client_module("q2"));
+  CHECK(q2->bar.shared_2d == &shared);
+  bool layout_up = true;
+  int view_size = 0;
+  cl::screens_frame(screens, 2, layout_up, view_size);
+  CHECK(q2->bar.f1 == 2);
+  CHECK(!layout_up);
+  CHECK(view_size == q2->screen.viewsize);
 }

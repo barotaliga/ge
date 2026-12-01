@@ -190,6 +190,14 @@ struct Scene {
   // full-colour picture's alpha (`MapPicture::rgba`) and a fence texture's (a name starting `{`)
   // index 255. Empty (no levels) when every texel is solid.
   Atlas cover;
+  // THE PALETTE INDICES (the software look, bsp_draw.hpp's Options::software): each texel's index
+  // in the game's palette, one byte a texel, in the same places and mips as `textures`. Empty (no
+  // levels) when a texture's pixels are not the map's own indexed ones (a replaced, upscaled or
+  // full-colour picture): the software look then falls back to the classic one.
+  Atlas palette_indices;
+  // THE COLOURMAP (`set_colormap`): kColormapRows rows of 256 colours, sRGB RGBA8, row r the
+  // palette's colours at the r-th light level, 0 the brightest; empty until a game sets it.
+  Atlas colormap;
   // The lightmaps, a luxel's border round each, in `light_layers` layers stacked down the atlas:
   // layer k holds every face's k-th style (a face's place the same in each).
   Atlas light;
@@ -270,6 +278,14 @@ struct TextureSource {
 };
 // A texel of `Scene::surface` where a texture has no relief: flat, at the top, fairly rough.
 inline constexpr uint8_t kFlatSurface[4] = {128, 128, 255, 191};
+
+// THE COLOURMAP of a game drawn by software: kColormapRows rows of 256 palette indices, the
+// colour each palette index takes at a light level (row 0 the brightest, about row 32 the colour as
+// painted for Quake, row 63 near black). `set_colormap` resolves its rows through `palette` (768
+// bytes) into `Scene::colormap`; false (and the colourmap left empty) when `rows` is shorter than
+// kColormapRows * 256 or the palette than 768.
+inline constexpr uint32_t kColormapRows = 64;
+bool set_colormap(Scene& scene, std::span<const uint8_t> rows, std::span<const uint8_t> palette);
 
 // The map `path` in `pack` read and made ready, with `palette` (768 bytes) for its pixels.
 // `lit`, when not empty, is the map's coloured light, a `.lit` file's bytes (`read_lit`) found
