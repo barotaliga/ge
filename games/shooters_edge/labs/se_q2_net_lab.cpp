@@ -11,7 +11,8 @@
 //
 // ge:summary Lab: our Quake II client on our Quake II server, or on a live one, through the signon
 // ge:keywords lab se-q2-net q2 protocol-34 live client server signon frames deltas moves
-// ge:keywords checksum recording live-server native-protocol native-entities native-moves wire-bytes
+// ge:keywords checksum recording live-server native-protocol native-entities
+// ge:keywords native-moves wire-bytes
 // ge:skill net shooter labs
 // ge:test tests/shooters_edge_q2_net_test.cpp
 #include <chrono>
@@ -101,8 +102,8 @@ void report(gl::Lab& lab, const cn::Q2ClientEnd& c, const Seen& seen, const std:
   t.rows.push_back(
       {"bytes in / out", std::to_string(c.bytes_in) + " / " + std::to_string(c.bytes_out)});
   // On the client's socket: through the node, its own messages (snapshots, inputs) too.
-  t.rows.push_back({"wire bytes in / out", std::to_string(wire.received_bytes) + " / " +
-                                               std::to_string(wire.sent_bytes)});
+  t.rows.push_back({"wire bytes in / out",
+                    std::to_string(wire.received_bytes) + " / " + std::to_string(wire.sent_bytes)});
   int shown = 0;
   for (const cl::DemoEntity& e : c.demo.state.entities) shown += e.present && e.model != 0 ? 1 : 0;
   t.rows.push_back({"entities in its last frame", std::to_string(shown)});
