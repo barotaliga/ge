@@ -13,6 +13,7 @@
 // ge:skill render testing
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -223,4 +224,30 @@ TEST(a_wound_soaks_round_itself_and_its_blood_runs_down_as_far_as_it_has_got) {
   // No wound: no blood.
   MorphWound none;
   CHECK(wound_cover(none, at) == 0);
+}
+
+TEST(a_normal_folded_into_one_word_unfolds_within_1e4_of_itself) {
+  float worst = 0;
+  int tried = 0;
+  for (int i = -12; i <= 12; ++i) {
+    for (int j = 0; j < 48; ++j) {  // a sphere of directions, the poles and the axes among them
+      const double lat = i * (3.14159265358979 / 24), lon = j * (3.14159265358979 / 24);
+      const float n[3] = {static_cast<float>(std::cos(lat) * std::cos(lon)),
+                          static_cast<float>(std::cos(lat) * std::sin(lon)),
+                          static_cast<float>(std::sin(lat))};
+      float back[3];
+      unfold_normal(fold_normal(n), back);
+      for (int k = 0; k < 3; ++k) worst = std::max(worst, std::fabs(back[k] - n[k]));
+      ++tried;
+    }
+  }
+  CHECK_MSG(worst <= 1e-4f, "the worst component off by " + std::to_string(worst));
+  CHECK(tried == 25 * 48);
+  const float pos[3] = {1.5f, -2.25f, 1e6f}, up[3] = {0, 0, 1};
+  uint32_t w[4];
+  pack_morph_vertex(pos, up, w);
+  float p[3];
+  std::memcpy(p, w, sizeof p);
+  CHECK(p[0] == 1.5f && p[1] == -2.25f && p[2] == 1e6f);  // the position's bits kept
+  CHECK(w[3] == 0);  // straight up folds to the middle of the square
 }

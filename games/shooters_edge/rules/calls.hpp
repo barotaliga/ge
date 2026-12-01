@@ -298,4 +298,38 @@ struct Q {
   }
 };
 
+// A PROGRAM'S VIEW: Q's, plus the program's own globals, fields, strings and functions by its
+// declaration's enums (`Gl`, `Fd`, `St`, `Fn`), so `q.f(e, f_count)` reads its own field and
+// `q.g(g_teamplay)` its own global. Each program's `A` derives from it and adds what is its form's.
+template <class Gl, class Fd, class St, class Fn>
+struct Own : Q {
+  explicit Own(const se_rules_call_v1& c) : Q(c) {}
+  using Q::f;
+  using Q::i;
+  using Q::set_f;
+  using Q::set_i;
+  using Q::set_v;
+  using Q::v;
+  float f(int32_t e, Fd k) { return Q::f(e, own_field(k)); }
+  int32_t i(int32_t e, Fd k) { return Q::i(e, own_field(k)); }
+  Vec3 v(int32_t e, Fd k) { return Q::v(e, own_field(k)); }
+  void set_f(int32_t e, Fd k, float x) { Q::set_f(e, own_field(k), x); }
+  void set_i(int32_t e, Fd k, int32_t x) { Q::set_i(e, own_field(k), x); }
+  void set_v(int32_t e, Fd k, Vec3 x) { Q::set_v(e, own_field(k), x); }
+  float g(Gl k) const { return gf(own_global(k)); }
+  int32_t ge(Gl k) const { return gi(own_global(k)); }
+  void set_g(Gl k, float x) { set_gf(own_global(k), x); }
+  void set_ge(Gl k, int32_t x) { set_gi(own_global(k), x); }
+  int32_t s(St k) const { return str(k); }
+  int32_t fn(Fn k) const { return Q::fn(k); }
+};
+
+// A rule as the VM runs it: the program's view made over the call, the rule run. A program's
+// function table points at `run_rule<A, &rule>`.
+template <class A, void (*Rule)(A&)>
+void run_rule(const se_rules_call_v1* call) {
+  A q{*call};
+  Rule(q);
+}
+
 }  // namespace shooters_edge::server

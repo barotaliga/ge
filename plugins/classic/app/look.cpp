@@ -409,6 +409,17 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .values = "0: their full detail (the default); 1..4: each step halves it",
         .related = "r_texturemode"},
        &picture.picmip);
+  bind(cv,
+       {.name = "r_software",
+        .flags = gc::kArchive,
+        .help = "The classic look drawn the way the original games drew it without a 3D card: "
+                "each texel lit through the game's own shades of its colours, so the picture keeps "
+                "to the game's 256 colours and the light falls in steps.",
+        .kind = gc::CvarKind::boolean,
+        .values = "1: as the original software renderer drew it (the default); 0: the classic "
+                  "look's smooth light",
+        .related = "r_look r_picmip"},
+       &picture.software);
   const struct {
     const char* name;
     const char* help;
@@ -964,6 +975,7 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     base.lighting = ba::Lighting::lightmaps;
     base.crisp = crisp_textures(picture, look);  // r_texturemode, else crisp
     base.classic_filtered = !base.crisp;
+    base.software = picture.software && base.crisp;  // r_software: the colourmap's light
     base.weather = false;
   } else {
     base.mode = ba::Mode::v2;
