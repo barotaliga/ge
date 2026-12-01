@@ -83,6 +83,14 @@ bool see_through_any(const Options& o) {
 
 // Whether the see-through pass runs: a see-through liquid, or a map with windows (kGlass) or
 // see-through warped faces (kWarpGlass).
+bool see_through_pass(const BspDraw& d);
+
+// Whether the see-through faces blend in the display's values over a copy of the frame (the
+// classic mode, as the originals' renderers blended), not by the target's blend in linear light.
+bool display_blend(const BspDraw& d) {
+  return d.options.mode == Mode::classic && d.scene_group && see_through_pass(d);
+}
+
 bool see_through_pass(const BspDraw& d) {
   if (see_through_any(d.options)) return true;
   for (Kind k : {kGlass, kGlassThin, kWarpGlass, kWarpGlassThin})
@@ -368,6 +376,31 @@ void make_bsp_group(gpu::Device& device, BspDraw& d) {
                            d.palette_indices.CreateView(),
                            d.colormap.CreateView(),
                            d.soft_mips});
+  if (d.scene_copy_view) {
+    d.scene_group = r::make_group(device, "bsp.scene", d.layout,
+                                  {d.uniform,
+                                   d.atlas.CreateView(),
+                                   d.light.CreateView(),
+                                   d.light_sampler,
+                                   d.lights,
+                                   d.cubes_view,
+                                   d.compare,
+                                   d.orthos_view,
+                                   d.rebake_rgb.CreateView(),
+                                   d.rebake_dir.CreateView(),
+                                   d.frames,
+                                   d.movers,
+                                   d.surface.CreateView(),
+                                   d.scene_copy_view,
+                                   d.cover.CreateView(),
+                                   d.grid,
+                                   d.caster_cubes_view,
+                                   d.sky_box.CreateView(),
+                                   d.probe_view,
+                                   d.palette_indices.CreateView(),
+                                   d.colormap.CreateView(),
+                                   d.soft_mips});
+  }
 }
 
 }  // namespace
@@ -723,6 +756,26 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
     d.p_veil = pipelines.add_render(device, desc);
   }
   {
+    // The frame copied as it is (bsp_fix.wgsl's fs_copy): what the see-through faces blend over.
+    const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::bsp_fix, "bsp.copy");
+    wgpu::ColorTargetState target{};
+    target.format = r::kHdrFormat;
+    wgpu::FragmentState fragment{};
+    fragment.module = module;
+    fragment.entryPoint = "fs_copy";
+    fragment.targetCount = 1;
+    fragment.targets = &target;
+    wgpu::RenderPipelineDescriptor desc{};
+    desc.label = "bsp.copy";
+    desc.layout = r::make_pipeline_layout(device, "bsp.copy", {d.fix_layout});
+    desc.vertex.module = module;
+    desc.vertex.entryPoint = "vs_main";
+    desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
+    desc.fragment = &fragment;
+    d.p_copy = pipelines.add_render(device, desc);
+  }
+
+  {
     const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::bsp_shadow, "bsp.shadows");
     wgpu::VertexBufferLayout pos{};
     pos.arrayStride = sizeof(DrawVertex);
@@ -798,6 +851,12 @@ void create_bsp_targets(gpu::Device& device, BspDraw& d, const r::FrameTargets& 
       wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
   d.mask_view = d.mask.CreateView();
   d.fix_group = r::make_group(device, "bsp.sky", d.fix_layout, {d.mask_view, d.uniform});
+  d.scene_copy =
+      r::make_texture(device, "bsp.scene", targets.width, targets.height, 1, r::kHdrFormat,
+                      wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
+  d.scene_copy_view = d.scene_copy.CreateView();
+  d.copy_group = r::make_group(device, "bsp.copy", d.fix_layout, {targets.hdr_view, d.uniform});
+  make_bsp_group(device, d);
   create_bsp_cull_targets(device, d.cull, targets);
   d.culled_frames = 0;  // the new pyramid holds no frame yet
 }
@@ -1197,7 +1256,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
        gl ? std::max(o.gl_light_cap, 0.0) : 0,
        (gl && !o.gl_glow ? 1 : 0) + (gl && o.gl_mip_nearest ? 2 : 0));
   set4(d.staged.faces, o.face_alpha && o.mode == Mode::classic ? 1 : 0,
-       gl && o.gl_intensity > 1 ? o.gl_intensity : 0, 0, 0);
+       gl && o.gl_intensity > 1 ? o.gl_intensity : 0, display_blend(d) ? 1 : 0, 0);
   set4(d.staged.paint, std::clamp(o.saturation, 0.0, 1.0), o.invert ? 1 : 0,
        std::clamp(o.lightmap_saturation, 0.0, 1.0), std::clamp(o.dlight_falloff, 0, 2));
   set4(d.staged.info4, o.bump, o.pack_sky ? 1 : 0, parallax > 0 ? o.parallax_reach : 0,
@@ -1497,10 +1556,27 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     desc.colorAttachmentCount = 3;
     desc.colorAttachments = colours;
     desc.depthStencilAttachment = &depth;
+    const bool display = display_blend(d);
+    if (display) {  // the frame behind the see-through faces, for their blend
+      wgpu::RenderPassColorAttachment copy{};
+      copy.view = d.scene_copy_view;
+      copy.loadOp = wgpu::LoadOp::Clear;
+      copy.storeOp = wgpu::StoreOp::Store;
+      copy.clearValue = {0, 0, 0, 0};
+      wgpu::RenderPassDescriptor copy_desc{};
+      copy_desc.colorAttachmentCount = 1;
+      copy_desc.colorAttachments = &copy;
+      wgpu::RenderPassEncoder cp = rec.render(encoder, copy_desc, "bsp.scene_copy");
+      cp.SetPipeline(pipelines.render(d.p_copy));
+      cp.SetBindGroup(0, d.copy_group);
+      cp.Draw(3);
+      ++rec.current().draws;
+      cp.End();
+    }
     wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "bsp.liquids");
     pass.SetPipeline(pipelines.render(d.p_liquid));
     pass.SetBindGroup(0, frame.ground);
-    pass.SetBindGroup(1, d.group);
+    pass.SetBindGroup(1, display ? d.scene_group : d.group);
     pass.SetVertexBuffer(0, d.vertices);
     pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);
     for (Kind k :

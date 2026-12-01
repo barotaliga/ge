@@ -278,13 +278,29 @@ TEST(a_door_opens_for_a_player_stops_shots_while_shut_and_closes_after_its_wait)
       sv::map_trace(h->s(), {-400, 0, 40}, {}, {}, {-200, 0, 40}, sh::kSqSolid);
   CHECK(t.fraction < 1 && t.entity == sv::map_row(h->named("func_door")));
   place(*h, -400, 0, 24);
-  run(*h, 8 * 10, 200);  // toward it: into its field, which reaches 60 out
+  run(*h, 8 * 10, 200);  // toward it: into its field, which reaches 64 out
   CHECK(door.state != 0);
   run(*h, 8 * 10);
   CHECK(door.origin.z == 120);  // up by its height less the lip
   place(*h, -600, 0, 24);       // away from its field
   run(*h, 8 * 40);              // 3 s open, then down at 200 units/s
   CHECK(door.origin.z == 0 && door.state == 0);
+}
+
+// The door's field reaches 64 units out from its box, and a player whose box only meets its face
+// opens it: the door's west face is at x -300, so a player at -380 (box to -364) opens it and one
+// half a unit further back does not.
+TEST(a_door_opens_for_a_player_whose_box_just_meets_its_field_64_out) {
+  auto near = open_hall();
+  run(*near, 40);
+  place(*near, -380, 0, 24);
+  run(*near, 8 * 10);
+  CHECK(near->e("func_door").state != 0);
+  auto far = open_hall();
+  run(*far, 40);
+  place(*far, -380.5f, 0, 24);
+  run(*far, 8 * 10);
+  CHECK(far->e("func_door").state == 0);
 }
 
 TEST(a_push_sets_the_velocity_a_hurt_takes_health_and_a_pad_teleports) {

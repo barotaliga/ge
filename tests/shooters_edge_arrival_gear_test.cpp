@@ -22,6 +22,8 @@
 
 namespace gc = ge::classic;
 
+namespace gc = ge::classic;
+
 namespace {
 
 namespace br = ge::brush;

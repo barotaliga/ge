@@ -1419,6 +1419,15 @@ fn fs_main(in: VsOut) -> FsOut {
         in.kind == kWarpGlassThin) {
       out.colour.a = select(2.0 / 3.0, 1.0 / 3.0, in.kind == kGlassThin || in.kind == kWarpGlassThin);
     }
+    // The classic look blends in the display's values, as its renderers did: over a copy of the
+    // frame behind (bound in rebake_bounce's place for this pass), the result written whole.
+    if (bsp.faces.z > 0.5 && !second) {
+      let w = white_luminance() * bsp.info2.w;
+      let behind = textureLoad(rebake_bounce, vec2i(in.clip.xy), 0).rgb;
+      let s = linear_to_srgb(out.colour.rgb / w);
+      let b = linear_to_srgb(behind / w);
+      out.colour = vec4f(srgb_to_linear(mix(b, s, out.colour.a)) * w, 1.0);
+    }
   }
   return out;
 }

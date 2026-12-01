@@ -8,6 +8,7 @@
 // ge:keywords bsp brush render sky-mask fix-up frag-depth veil sky-light
 // ge:skill brush render
 
+// The sky's mask; for fs_copy the frame to copy.
 @group(0) @binding(0) var sky_mask: texture_2d<f32>;
 
 // The head of bsp.wgsl's `Bsp` block, as far as the veil.
@@ -47,4 +48,10 @@ fn fs_veil(in: FixOut) -> @location(0) vec4f {
     discard;
   }
   return vec4f(block.veil.rgb, 1.0);
+}
+
+// The frame as it is, texel for texel (bsp_draw.cpp's scene copy).
+@fragment
+fn fs_copy(in: FixOut) -> @location(0) vec4f {
+  return textureLoad(sky_mask, vec2i(in.clip.xy), 0);
 }

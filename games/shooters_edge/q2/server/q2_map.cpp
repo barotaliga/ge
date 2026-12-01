@@ -45,6 +45,7 @@ namespace num = ge::core::num;
 constexpr float kStep = 0.1f;
 constexpr sh::MoverFrame kFrame{kStep, 10};
 constexpr uint32_t kEveryone = 0xffffffffu;
+constexpr float kDoorReach = 64;  // how far a door's field reaches out from it, across the floor
 constexpr int kMaxUseDepth = 16;  // a chain of uses deeper than this is a loop: it stops
 
 using namespace q2map;
@@ -165,6 +166,11 @@ sh::Vec3f to_local(sh::Vec3f d, sh::Vec3f angles) { return sh::to_model(d, angle
 bool overlap(sh::Vec3f alo, sh::Vec3f ahi, sh::Vec3f blo, sh::Vec3f bhi) {
   return alo.x < bhi.x && ahi.x > blo.x && alo.y < bhi.y && ahi.y > blo.y && alo.z < bhi.z &&
          ahi.z > blo.z;
+}
+// The same with faces that meet counted: a door's field is set off by a box that only reaches it.
+bool meets(sh::Vec3f alo, sh::Vec3f ahi, sh::Vec3f blo, sh::Vec3f bhi) {
+  return alo.x <= bhi.x && ahi.x >= blo.x && alo.y <= bhi.y && ahi.y >= blo.y && alo.z <= bhi.z &&
+         ahi.z >= blo.z;
 }
 
 // The way of an entity's `angle` (−1 up, −2 down) or `angles`: their forward axis.
@@ -1537,8 +1543,10 @@ void link_doors(Q2Server& s) {
     Q2Entity f;
     f.classname = "door_field";
     f.trigger = !gz_inactive(s, e);  // a sleeping door's wakes with it
-    f.mins = lo - sh::Vec3f{60, 60, 0};
-    f.maxs = hi + sh::Vec3f{60, 60, 0};
+    // The field reaches 64 units out from the team's box across the floor, and a box that just
+    // meets its face opens the door (held by tests/shooters_edge_q2_map_test.cpp).
+    f.mins = lo - sh::Vec3f{kDoorReach, kDoorReach, 0};
+    f.maxs = hi + sh::Vec3f{kDoorReach, kDoorReach, 0};
     f.owner = static_cast<int>(i);
     s.entities.push_back(std::move(f));
   }
@@ -1755,7 +1763,9 @@ void map_touch(Q2Server& s, int slot) {
   for (size_t i = 0; i < s.entities.size(); i++) {
     Q2Entity& e = s.entities[i];
     if (e.gone) continue;
-    const bool in_field = e.trigger && overlap(lo, hi, abs_min(e), abs_max(e));
+    const bool in_field =
+        e.trigger && (class_of(e) == kDoorField ? meets(lo, hi, abs_min(e), abs_max(e))
+                                                : overlap(lo, hi, abs_min(e), abs_max(e)));
     const bool leaning = !e.trigger && e.solid &&
                          (is_door(class_of(e)) || class_of(e) == kButton ||
                           (class_of(e) == kRotating && (e.spawnflags & 16) != 0)) &&
@@ -1800,7 +1810,7 @@ void map_monster_touch(Q2Server& s, int entity) {
       continue;
     }
     if (c != kDoorField || f.owner < 0) continue;
-    if (!overlap(lo, hi, abs_min(f), abs_max(f))) continue;
+    if (!meets(lo, hi, abs_min(f), abs_max(f))) continue;
     Q2Entity& door = s.entities[size_t(f.owner)];
     if ((door.spawnflags & 8) != 0) continue;  // NOMONSTER
     if (s.level_time + 0.001 < f.touched_at + 1) continue;
