@@ -181,8 +181,8 @@ void add_quality(ge::console::Console& con, QualityAuto* automatic) {
   if (automatic != nullptr) add_auto(con, *automatic);
 }
 
-int quality_auto_frame(ge::console::Console& con, QualityAuto& a, double span_ms, uint32_t width,
-                       uint32_t height) {
+int quality_auto_frame(ge::console::Console& con, QualityAuto& a, double span_ms, int width,
+                       int height) {
   if (!a.on) return -1;
   if (width != a.width || height != a.height) {  // a new size: what was too slow may not be
     a.width = width;

@@ -1972,10 +1972,10 @@ int run_main(int argc, char** argv) {
                         std::string(adapter.game->id) + " " + (listen.map ? listen.map->name : ""));
     cl::draw_world(*device, *world, view, fx, behind > 0 ? nullptr : &hand, drawn_dt, overlay,
                    target);
-    ge::render::gpu_watch_frame(gpu_debug.watch, cl::world_stats(*world), wall, console);
-    frame_gpu_ms = cl::world_stats(*world).gpu_span_ms();
-    shooters_edge::menu::quality_auto_frame(console, game_menu.quality_auto(), frame_gpu_ms,
-                                            static_cast<uint32_t>(w), static_cast<uint32_t>(h));
+    const ge::render::FrameStats& drawn = cl::world_stats(*world);
+    ge::render::gpu_watch_frame(gpu_debug.watch, drawn, wall, console);
+    frame_gpu_ms = cl::gpu_busy_ms(drawn.passes, drawn.count);  // the drawable wait left out
+    shooters_edge::menu::quality_auto_frame(console, game_menu.quality_auto(), frame_gpu_ms, w, h);
     shot_copy.frame(*device, surface.frame_target(), shots, console);
     present_frame();
     ++presented;
