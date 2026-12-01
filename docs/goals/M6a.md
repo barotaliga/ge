@@ -33,3 +33,13 @@ read there next with `profile` and `gpustats`.
 (its `vid_vsync` is latched today); the lag fix's margin measured on the Mac (`vid_vsync_lag_tweak` 0.5 to 2).
 
 **2026-11-29 (the maintainer's roadmap review):** one Mac run (the measurement on a map, the lag fix's margin), then done; Fall Line's window is parked with Fall Line.
+
+**2026-12-01 (the Mac's run, the lag fix's estimate):** on e1m1 at fullscreen 3456x2168 the frame
+missed 60 (51.5 fps, 63 hitches) with `r_quality auto` held at 9 over `r_budget` 8.3 ms, and every
+lag fix margin was worse than the lag fix off: its estimate read 25 to 44 ms against a 7 to 11 ms
+frame and the rate halved. The estimate was timed from the frame's start to an idle GPU after a
+wait for it, which serialized the CPU and the GPU and counted the queued frame and the display's
+wait as this frame's. The engine now takes `frame_cost` (the CPU time to the submit plus the GPU
+span from the frame's own timestamps, no wait; `tests/platform_pacing_test.cpp`). **Open:** Shooter's
+Edge's loop moved to `frame_cost` and its wait dropped, then `frame_done` removed; `r_quality auto`'s
+timed frame checked against its budget; the Mac's run again.
