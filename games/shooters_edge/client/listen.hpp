@@ -541,7 +541,7 @@ const ClientModule* listen_look(const Listen& l);
 // the classic rules, rules/common_q2_arms.cpp): their hits, blasts and trails are drawn as Quake
 // II's.
 bool listen_q2_arms(const Listen& l);
-// The game whose rules run fires Quake II's weapons whole (its effects' row, FxModule::q2_arms).
+// The game whose rules run fires Quake II's weapons whole (client_module.hpp's `fires_q2_arms`).
 bool game_fires_q2_arms(const Listen& l);
 
 // The program a campaign's next map runs: the engine's own campaign rules while classic remix

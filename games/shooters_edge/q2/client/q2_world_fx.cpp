@@ -590,7 +590,8 @@ void q2_mark_fx(FxState& s, const Missile& m, bool moved, const double from[3], 
   out.lights.push_back(fx::q2_point_light(to, r, red, green, blue));
 }
 
-const FxModule q2_fx_module = {.named_fx = &q2_named_fx,
+const FxModule q2_fx_module = {.id = "q2",
+                               .named_fx = &q2_named_fx,
                                .named_trail = &q2_named_trail,
                                .place_bubbles = &q2_place_bubbles,
                                .model_fx = &q2_model_fx,
@@ -608,7 +609,6 @@ const FxModule q2_fx_module = {.named_fx = &q2_named_fx,
                                .own_arrivals = true,
                                .rules_tint = true,
                                .own_cases = true,
-                               .world_lasers = true,
-                               .q2_arms = true};
+                               .world_lasers = true};
 
 }  // namespace shooters_edge::client

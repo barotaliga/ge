@@ -31,7 +31,6 @@
 #include "shooters_edge/q2/client/q2_shells.hpp"
 #include "shooters_edge/q2/client/q2_tv.hpp"
 #include "shooters_edge/q2/client/q2_view.hpp"
-#include "shooters_edge/q2/client/q2_world_fx.hpp"
 #include "shooters_edge/q2/client/q2_worn_bar.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_mvd2.hpp"
@@ -152,7 +151,7 @@ const ClientModule q2_client_module{
     .held_view_models = &q2_held_view_models,
     .companions = &q2_companions,
     .rules_words = true,
-    .fx = &q2_fx_module,
+    .fires_q2_arms = true,
 };
 
 }  // namespace shooters_edge::client

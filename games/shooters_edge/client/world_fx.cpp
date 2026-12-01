@@ -722,8 +722,8 @@ void fx_scene(const Listen& l, const ViewState& v, FxScene& out) {
   for (int k = 0; k < 4; k++) out.air_tint[k] = l.cshift[k];
   out.campaign = l.campaign_host != nullptr;
   const ClientModule* game = listen_module(l);
-  out.game_fx = game != nullptr && game->fx != nullptr ? game->fx : &no_fx();
-  out.q2_arms = out.game_fx->q2_arms || listen_q2_arms(l);
+  out.game_fx = game != nullptr ? &fx_of(game->id) : &no_fx();
+  out.q2_arms = game_fires_q2_arms(l) || listen_q2_arms(l);
   const auto* rules = out.game_fx->rules_tint && l.server != nullptr
                           ? &l.server->world.clients[0].numbers
                           : nullptr;

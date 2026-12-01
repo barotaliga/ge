@@ -5,6 +5,7 @@
 // ge:skill render shooter
 // ge:test tests/shooters_edge_q2_pack_fx_test.cpp
 #include <span>
+#include <string_view>
 
 #include "shooters_edge/client/world_fx.hpp"
 
@@ -14,6 +15,7 @@ namespace {
 
 // No module's effects: each answers that the effect is not its own.
 const FxModule kNoFx = {
+    .id = "",
     .named_fx = [](FxState&, const Effect&, const double*, bool, double, FxFrame&) {},
     .named_trail = [](FxState&, const Effect&, const double*, const double*, double,
                       FxFrame&) { return false; },
@@ -37,6 +39,12 @@ const FxModule kNoFx = {
 }  // namespace
 
 const FxModule& no_fx() { return kNoFx; }
+
+const FxModule& fx_of(std::string_view id) {
+  for (const FxModule* m : fx_modules())
+    if (id == m->id) return *m;
+  return kNoFx;
+}
 
 const FxModule& module_fx() {
   static const FxModule* const fx = [] {

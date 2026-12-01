@@ -28,7 +28,6 @@
 #include "server/net_restart.hpp"
 #include "shooter/client.hpp"
 #include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/campaign_save.hpp"
@@ -1325,7 +1324,7 @@ bool listen_lobby(Listen& l, std::string_view line) {
 
 bool game_fires_q2_arms(const Listen& l) {
   const ClientModule* m = listen_module(l);
-  return m != nullptr && m->fx != nullptr && m->fx->q2_arms;
+  return m != nullptr && m->fires_q2_arms;
 }
 
 const ClientModule* listen_module(const Listen& l) {

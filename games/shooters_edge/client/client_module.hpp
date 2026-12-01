@@ -72,7 +72,6 @@ struct HeldState;
 struct PlayerState;
 struct ViewState;
 struct Demo;
-struct FxModule;
 struct Missile;
 struct Listen;
 struct Effect;
@@ -172,8 +171,8 @@ struct ClientModule {
   // ITS WORDS: its rules answer the console's game words themselves (`help` alone, `inven`, ...:
   // net/game_commands.cpp sends them on); false: Quake's impulses stand in where there are some.
   bool rules_words = false;
-  // ITS WORLD'S EFFECTS (world_fx.hpp's FxModule): what its game throws and draws itself.
-  const FxModule* fx = nullptr;
+  bool fires_q2_arms =
+      false;  // its rules fire Quake II's weapons whole (their trails, hits, blasts)
 };
 
 // The first module's map_version line for these (""; none says the map differs).
