@@ -251,11 +251,18 @@ could win that time back.
 
 The `gpu` lane is built from each frame's pass timestamps (`gpu/timer.hpp`'s `start_ms`, counted
 from the first pass's `begin_ns`) and placed on the CPU's steady clock by a calibration
-(`gpu/clock.hpp`, M33b). Before the frames, `calibrate_clock` submits an empty compute pass that
-writes a timestamp eight times, each on an idle queue, and reads the steady clock before the submit
+(`gpu/clock.hpp`, M33b). Before the frames, `calibrate_clock` submits a render pass that clears one
+texel and writes a timestamp into the frame timer's own query set (Metal stamps no empty compute
+pass, and another set's stamps may count from another base; `gpu-clock-own-set-gap` measures that)
+eight times, each on an idle queue, and reads the steady clock before the submit
 and after the work is done. Each sample bounds the offset from both sides, the engine keeps the
 tightest upper bound, so no pass is placed before its submit, and `gpu-clock-spread` is how late
-the placement may be. A second calibration after the frames gives `gpu-clock-drift`. The time from
+the placement may be. A second calibration after the frames gives `gpu-clock-drift` and `gpu-clock-rate`, the GPU's
+nanoseconds a CPU nanosecond between the two (`gpu-clock-same-rate` is 1 within 0.1%): a rate far
+from 1 means the GPU's stamps count another clock, which no offset places. Metal on a Mac does
+worse: its stamps jump between submits, so two calibrations a tenth of a second apart are held to
+one rate (`gpu::steady`) before the lane is placed by them, and otherwise each frame's passes are
+laid to end at its wait (`gpu-lane-by-clock` 0). The time from
 a frame's submit to its first pass is the queue's: a `queued` sleep on the lane, so the frame's
 `gpu` wait is split between the queue and the passes (`gpu-queue-median`). Every frame's lane must
 start at or after its submit and end before its wait does: `gpu-lane-outside` counts the ones that

@@ -186,6 +186,54 @@ TEST(replicate_an_input_change_carries_only_the_bytes_that_moved) {
     CHECK(rw::unzigzag(rw::zigzag(v)) == v);
 }
 
+// The bytes the server's node read from its clients over a run.
+uint64_t bytes_up(const ReplicateConfig& config, const LinkConditions& link) {
+  auto w = make_world(2, link, config, 3);
+  run(*w, 600);
+  uint64_t up = 0;
+  for (const Peer& p : w->server_end.n.peers) up += p.conn.stats.bytes_received;
+  for (size_t k = 0; k < w->clients.size(); k++) {
+    // The server said which inputs it heard; the client never fell behind its word.
+    CHECK(w->clients[k]->heard > 500 && w->clients[k]->heard <= w->clients[k]->seq);
+  }
+  settle(*w);
+  for (size_t k = 0; k < w->clients.size(); k++) CHECK(own_gap(*w, k) == 0);
+  return up;
+}
+
+TEST(replicate_an_input_the_server_heard_is_never_sent_again) {
+  // A quick link: the server's word on what it heard comes back within a few ticks, so a deeper
+  // redundancy costs nothing more (only inputs not yet heard are sent), and nothing is lost.
+  LinkConditions link;
+  link.latency_ms = 5;
+  ReplicateConfig deep, deeper;
+  deep.redundancy = 12;
+  deeper.redundancy = 24;
+  const uint64_t a = bytes_up(deep, link), b = bytes_up(deeper, link);
+  CHECK(a > 0 && a == b);
+  // Under loss the oldest unheard input is a change against the heard one and still lands.
+  link.latency_ms = 40;
+  link.loss = 0.1;
+  CHECK(bytes_up(deep, link) > 0);
+}
+
+TEST(replicate_a_snapshot_header_is_a_few_bytes) {
+  // One mover standing still: a delta snapshot is its header and the entries' end alone.
+  LinkConditions link;
+  link.latency_ms = 20;
+  ReplicateConfig config;
+  auto w = make_world(1, link, config, 5);
+  w->moving = false;
+  run(*w, 300);
+  const ReplicateStats before = w->server.stats;
+  run(*w, 300);
+  const ReplicateStats& after = w->server.stats;
+  const uint64_t snapshots = after.snapshots - before.snapshots;
+  CHECK(snapshots > 100 && after.full == before.full);
+  // head byte, tick (2 bytes past 127), back, own, applied, heard, the end's byte: 8 at most.
+  CHECK(after.bytes - before.bytes <= snapshots * 8);
+}
+
 TEST(replicate_quantize_round_trips_and_wraps_angles) {
   const FieldSpec x{-10, 10, 16, false};
   CHECK(quantize(x, -10) == 0);
