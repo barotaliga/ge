@@ -17,6 +17,8 @@
 #include <string_view>
 #include <vector>
 
+#include "shooters_edge/q2/client/q2_world_fx.hpp"
+
 #include "brush/map.hpp"
 #include "core/num.hpp"
 #include "core/prng.hpp"
@@ -24,7 +26,6 @@
 #include "classic/q2_look.hpp"
 #include "shooters_edge/app/effects.hpp"
 #include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/q2/client/q2_enhance_fx.hpp"
 #include "shooters_edge/q2/client/q2_fx_state.hpp"
 #include "shooters_edge/q2/client/q2_model_fx.hpp"
@@ -564,5 +565,20 @@ void q2_mark_fx(FxState& s, const Missile& m, bool moved, const double from[3], 
                                                     : 0.5;
   out.lights.push_back(fx::q2_point_light(to, r, red, green, blue));
 }
+
+const FxModule q2_fx_module = {.named_fx = &q2_named_fx,
+                               .named_trail = &q2_named_trail,
+                               .place_bubbles = &q2_place_bubbles,
+                               .model_fx = &q2_model_fx,
+                               .pack_hit = &q2_enhance_pack_hit,
+                               .classic_blast = &q2_classic_blast,
+                               .cable = &q2_cable,
+                               .laser = &q2_laser,
+                               .held_line = &q2_held_line,
+                               .pack_point = &q2_pack_point,
+                               .heat_beam = &q2_enhance_heat_beam,
+                               .draw_model_fx = &q2_draw_model_fx,
+                               .sustains = &q2_sustains,
+                               .mark_fx = &q2_mark_fx};
 
 }  // namespace shooters_edge::client

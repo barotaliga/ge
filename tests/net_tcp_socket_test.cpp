@@ -4,7 +4,7 @@
 // with no loopback socket (a sandbox) skips.
 //
 // ge:summary Test: TCP frames on loopback, and two nodes over the TCP transport
-// ge:keywords test net tcp socket stream frame loopback node big-message
+// ge:keywords test net tcp socket stream frame loopback node big-message flush
 // ge:skill net testing
 #include "net/tcp_socket.hpp"
 
@@ -91,6 +91,45 @@ TEST(tcp_settle_waits_until_every_byte_sent_has_arrived) {
   tcp_close(c);
   for (int i = 0; i < 100000 && !s.closed; i++) tcp_pump(s);
   CHECK(!tcp_settle(s, c));
+  tcp_close(s);
+  tcp_close_listener(l);
+}
+
+// A stream about to close sends what it queued: flushed while the other end reads, and given up
+// on at the deadline when the other end reads nothing and the OS will take no more.
+TEST(tcp_flush_sends_what_is_queued_or_gives_up_at_its_deadline) {
+  TcpListener l;
+  std::string err;
+  if (!tcp_listen(l, loopback_v4(0), &err)) {
+    ge::test::skip("no loopback TCP socket here: " + err);
+    return;
+  }
+  TcpStream c, s;
+  CHECK_MSG(tcp_connect(c, l.local, &err), err);
+  bool waiting = false;
+  for (int i = 0; i < 1000000 && !waiting; i++) {
+    tcp_pump(c);
+    waiting = tcp_waiting(l);
+  }
+  CHECK(waiting && tcp_accept(l, s));
+  std::vector<uint8_t> bytes(4000, 7);
+  CHECK(tcp_send_bytes(s, bytes.data(), bytes.size()));
+  CHECK(tcp_flush({&s}, 5));
+  CHECK(s.sent == bytes.size());
+  CHECK(tcp_settle(s, c) && c.received == bytes.size());
+  // The client reads nothing: queued until the OS's buffers are full, a flush gives up.
+  c.read_budget = 0;
+  std::vector<uint8_t> chunk(kStreamBacklog / 2, 1);
+  bool full = false;
+  for (int i = 0; i < 4096 && !full; i++) {
+    tcp_send_bytes(s, chunk.data(), chunk.size());
+    tcp_pump(s);
+    full = s.out_head < s.out.size();
+  }
+  CHECK(full);
+  CHECK(!tcp_flush({&s}, 0.05));
+  CHECK(!s.closed && s.out_head < s.out.size());
+  tcp_close(c);
   tcp_close(s);
   tcp_close_listener(l);
 }

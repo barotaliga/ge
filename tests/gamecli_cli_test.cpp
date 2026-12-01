@@ -9,6 +9,7 @@
 // ge:keywords test gamecli secli help catalog skill servers players rcon host join
 // ge:keywords spawn_detached process_alive process_stop demos content logs demos-pack ged
 // ge:skill agent-interface testing
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -80,35 +81,43 @@ struct StandIn {
   gn::UdpSocket sock;
   std::atomic<bool> stop{false};
   std::thread thread;
+
+  // The words after the four 0xff bytes, answered as such a server would ("": no answer).
+  static std::string answer(const std::string& asked) {
+    const auto starts = [&asked](const char* with) { return asked.rfind(with, 0) == 0; };
+    if (starts("status"))
+      return "\\hostname\\Friday frags\\map\\e1m2\\maxclients\\8\\deathmatch\\1\n"
+             "3 12 5 40 \"Ann\" \"base\" 4 4 \"red\"\n"
+             "4 7 3 55 \"Bo\" \"base\" 13 13 \"blue\"\n";
+    const std::string good = "rcon secret ";
+    if (starts(good.c_str())) return "ran: " + asked.substr(good.size()) + "\n";
+    if (starts("rcon ")) return "Bad rcon_password.\n";
+    return "";
+  }
+
+  void serve() {
+    std::array<uint8_t, 1500> packet{};
+    while (!stop) {
+      gn::Address from;
+      const int got = gn::udp_receive(sock, packet.data(), packet.size(), from);
+      const std::string said =
+          got > 4 ? std::string(reinterpret_cast<const char*>(packet.data()) + 4, size_t(got) - 4)
+                  : "";
+      // a client may end its words with a NUL: they stop there
+      const std::string reply = said.empty() ? "" : answer(said.substr(0, said.find('\0')));
+      if (reply.empty()) {
+        if (got <= 4) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        continue;
+      }
+      const std::string datagram = "\xff\xff\xff\xffn" + reply;
+      gn::udp_send(sock, from, reinterpret_cast<const uint8_t*>(datagram.data()), datagram.size());
+    }
+  }
+
   bool open() {
     std::string error;
     if (!gn::udp_open(sock, gn::loopback_v4(0), &error)) return false;
-    thread = std::thread([this] {
-      uint8_t buf[1500];
-      while (!stop) {
-        gn::Address from;
-        const int n = gn::udp_receive(sock, buf, sizeof buf, from);
-        if (n <= 4) {
-          std::this_thread::sleep_for(std::chrono::milliseconds(1));
-          continue;
-        }
-        const std::string text(reinterpret_cast<char*>(buf) + 4, static_cast<size_t>(n - 4));
-        std::string reply = "\xff\xff\xff\xffn";
-        if (text.rfind("status", 0) == 0) {
-          reply +=
-              "\\hostname\\Friday frags\\map\\e1m2\\maxclients\\8\\deathmatch\\1\n"
-              "3 12 5 40 \"Ann\" \"base\" 4 4 \"red\"\n"
-              "4 7 3 55 \"Bo\" \"base\" 13 13 \"blue\"\n";
-        } else if (text.rfind("rcon secret ", 0) == 0) {
-          reply += "ran: " + std::string(text.c_str() + 12) + "\n";
-        } else if (text.rfind("rcon ", 0) == 0) {
-          reply += "Bad rcon_password.\n";
-        } else {
-          continue;
-        }
-        gn::udp_send(sock, from, reinterpret_cast<const uint8_t*>(reply.data()), reply.size());
-      }
-    });
+    thread = std::thread([this] { serve(); });
     return true;
   }
   std::string address() const { return "127.0.0.1:" + std::to_string(sock.local.port); }

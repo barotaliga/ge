@@ -20,4 +20,22 @@ const GameModule* module_for_map(const MapSpec& map) {
   return nullptr;
 }
 
+const GameModule* folder_library(const std::string& folder, std::filesystem::path& lib) {
+  if (folder.empty()) return nullptr;
+  const std::filesystem::path at(folder);
+  for (const GameModule* m : game_modules())
+    if (m->find_library != nullptr &&
+        m->find_library(at.parent_path(), at.filename().string(), "", lib) &&
+        lib.parent_path() == at)
+      return m;
+  return nullptr;
+}
+
+const GameModule* rules_module(const RulesRunner& rules) {
+  if (!rules) return nullptr;
+  for (const GameModule* m : game_modules())
+    if (m->runs != nullptr && m->runs(rules)) return m;
+  return nullptr;
+}
+
 }  // namespace shooters_edge::server

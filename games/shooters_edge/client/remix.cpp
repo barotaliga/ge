@@ -17,15 +17,14 @@
 #include "brush/read.hpp"
 #include "classic/content/profile.hpp"
 #include "progs/entity_text.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/load_order.hpp"
 #include "shooters_edge/profiles/remix.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
-#include "shooters_edge/q2/client/q2_adapter.hpp"
-#include "shooters_edge/q2/server/q2_combat.hpp"
-#include "shooters_edge/q2/server/q2_native.hpp"
+#include "shooters_edge/server/game_module.hpp"
 
 namespace shooters_edge::client {
 
@@ -444,12 +443,10 @@ bool load_worn_held(const GameAdapter& game, const RemixFiles& remix, const Sear
                     std::span<const std::string> dirs, std::vector<ge::viewmodel::HeldModel>& out) {
   // A game library of Quake II's in the game's folder plays the match: Quake II's held set by
   // Quake II's names, read from the mod's folder over Quake II's packs (its own guns first).
-  if (std::filesystem::path lib;
-      !own.folder.empty() && !remix.files.vfs.sources.empty() &&
-      server::find_native_library(std::filesystem::path(own.folder).parent_path(),
-                                  std::filesystem::path(own.folder).filename().string(), "", lib) &&
-      lib.parent_path() == std::filesystem::path(own.folder))
-    return load_held_set(q2_adapter(), remix.files, dirs, out);
+  std::filesystem::path lib;
+  if (const server::GameModule* m =
+          remix.files.vfs.sources.empty() ? nullptr : server::folder_library(own.folder, lib))
+    return load_held_set(adapter_of(m->id), remix.files, dirs, out);
   if (remix.worn == nullptr && remix.looks == nullptr) return load_held_set(game, own, dirs, out);
   profiles::GameProfile dressed = *game.game;
   dressed.pack_held_weapons = {};  // the worn game's weapons only: no mission pack's after them
@@ -458,9 +455,13 @@ bool load_worn_held(const GameAdapter& game, const RemixFiles& remix, const Sear
   if (remix.worn != nullptr) {
     dressed.held_weapons = remix.worn->held;
   } else {
-    for (const server::SqWeaponRow& row : server::kSqWeapons) {
-      const profiles::Look* l = profiles::look_of(remix.looks->looks, row.view_model);
-      renamed.push_back(l != nullptr ? l->to : std::string_view(row.view_model));
+    std::vector<std::string_view> played;  // the played rules' view models, in weapon order
+    if (const ClientModule* m = client_module(remix.looks->played);
+        m != nullptr && m->held_view_models != nullptr)
+      m->held_view_models(played);
+    for (const std::string_view model : played) {
+      const profiles::Look* l = profiles::look_of(remix.looks->looks, model);
+      renamed.push_back(l != nullptr ? l->to : model);
     }
     dressed.held_weapons = renamed;
   }

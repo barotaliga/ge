@@ -595,7 +595,7 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error);
 int demo_series_next(Demo& d, std::string& error);
 // A Quake II protocol number of the extended recordings and servers (3434 to 3436), whose extra
 // bits (custom skins, the view's teleport bit) are read.
-bool q2_extended(int protocol);
+inline bool q2_extended(int protocol) { return protocol >= 3434 && protocol <= 3436; }
 
 enum class DemoRead : uint8_t { frame, end, error };
 

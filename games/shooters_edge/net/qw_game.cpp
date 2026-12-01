@@ -35,6 +35,8 @@
 #include "server/web_files.hpp"
 #include "shooter/midair.hpp"
 #include "shooter/settings.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/companions.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -57,11 +59,6 @@
 #include "shooters_edge/net/sheet.hpp"
 #include "shooters_edge/net/tally.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q2/client/q2_party.hpp"
-#include "shooters_edge/q2/server/q2_native.hpp"
-#include "shooters_edge/q2/server/q2_save.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
-#include "shooters_edge/q2/server/q2_wire.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/commands.hpp"
 #include "shooters_edge/server/dedicated.hpp"
@@ -89,8 +86,8 @@ struct Game {
   std::string progs_crc;  // the program file's CRC-16 as a decimal (`*progs`; "": the baseline)
   const ge::progs::Progs* program = &progs;  // the one played: `progs`, or a listen's own
   std::vector<uint8_t> module;               // the mod's compiled module (a .qvm); empty: `program`
-  // The mod's game library of Quake II's interface (q2/server/q2_native.hpp), which plays in
-  // place of both on any map, classic remix's too; empty: none.
+  // The mod's game library (a game module's interface, `GameModule::library_rules`), which plays
+  // in place of both on any map, classic remix's too; empty: none.
   std::string native_library;
   std::shared_ptr<cl::LoadedMap> map;  // the spec's models point into it: outlives `rules`
   sv::RulesRunner rules;               // reads `progs`
@@ -108,8 +105,8 @@ struct Game {
   // The lobby and the bots (sv_lobby, sv_bots; null: neither). Without sv_lobby it stays in its
   // match: the bots play every map as it comes.
   std::unique_ptr<cl::Room> room;
-  // Quake II's companions outside deathmatch (`addbot` on its own rules; null: none ever).
-  std::unique_ptr<cl::Q2Party> mates;
+  // A game module's companions outside deathmatch (`addbot` on its own rules; null: none ever).
+  std::unique_ptr<cl::Companions> mates;
   std::array<const sv::RulesCommon*, gs::kLobbySeats> applied{};  // the rules a seat's team is on
   std::array<gs::Team, gs::kLobbySeats> shown{};                  // the team its user info says
   int said = 0;                                                   // the lobby's lines printed
@@ -280,20 +277,18 @@ bool read_game_file(void* ctx, const std::string& name, std::vector<uint8_t>& by
   return true;
 }
 
-// A save of Quake II's game the window asked to load (ListenHost::load): asked of `rules`, the
-// next start loads it. False with `error` when the save is refused.
+// A save of a game module's game the window asked to load (ListenHost::load): asked of `rules`
+// (the module's), the next start loads it. False with `error` when the save is refused.
 bool ask_load(const Game& g, const sv::RulesRunner& rules, std::string& error) {
   if (g.host == nullptr || g.host->load.empty()) return true;
-  sv::Q2Server* sq = sv::q2_of(rules);
   const std::vector<uint8_t> bytes = std::move(g.host->load);
   g.host->load.clear();
-  if (sv::NativeQ2* nq = sv::native_q2_of(rules); nq != nullptr)  // a mod's game library's game
-    return !sv::native_q2_load_ask(*nq, bytes, g.host->load_name, error).empty();
-  if (sq == nullptr) {
-    error = g.host->load_name + ": only Quake II's maps load its saves";
+  const sv::GameModule* m = sv::rules_module(rules);
+  if (m == nullptr || m->ask_load == nullptr) {
+    error = g.host->load_name + ": this map's rules load no saves";
     return false;
   }
-  return !sv::q2_load_ask(*sq, bytes, g.host->load_name, error).empty();
+  return m->ask_load(rules, bytes, g.host->load_name, error);
 }
 
 // A map's entities from an entity file when `sv_loadentfiles` is on (the default): the first of
@@ -338,20 +333,26 @@ bool open_map(const Game& g, const std::string& name, std::shared_ptr<cl::Loaded
   const sv::GameModule* module = map->program_rules ? nullptr : sv::module_for_map(map->spec);
   const bool brushes = module != nullptr;
   if (!g.native_library.empty()) {
-    // The mod's own rules: its game library hosted unchanged, on the map's brushes or its clip
-    // hulls (q2_native.hpp).
-    sv::NativeQ2Options no;
-    no.library = g.native_library;
+    // The mod's own rules: its game library hosted unchanged by the module whose interface it
+    // has, on the map's brushes or its clip hulls.
+    const std::filesystem::path lib(g.native_library);
+    std::filesystem::path found;
+    const sv::GameModule* lm = sv::folder_library(lib.parent_path().string(), found);
+    if (lm == nullptr || lm->library_rules == nullptr) {
+      error = "no game in this build plays the game library " + lib.filename().string();
+      return false;
+    }
+    sv::LibraryRules no;
+    no.library = lib;
     no.max_clients = qw_slots(c);
-    no.game = std::filesystem::path(g.native_library).parent_path().filename().string();
+    no.game = lib.parent_path().filename().string();
     no.settings.emplace_back("deathmatch", "1");
     no.settings.emplace_back("hostname", c.hostname);
     for (const auto& [rule, value] : c.rules)  // a password stays the server's own
       if (!value.empty() && rule != "lrcon_password") no.settings.emplace_back(rule, value);
-    std::unique_ptr<sv::NativeQ2> ns = sv::load_native_q2(no, error);
-    if (!ns) return false;
-    if (!map->file.empty()) ns->map_checksum = sv::q2_map_checksum(map->file);
-    rules = sv::native_q2_runner(std::move(ns));
+    no.map_file = map->file;
+    rules = lm->library_rules(no, error);
+    if (!rules) return false;
   } else if (brushes) {
     sv::ModuleRules mo;
     mo.seed = c.seed;
@@ -598,7 +599,8 @@ void* create(const gs::ServerConfig& c, std::string& error) {
       error.clear();
     }
     std::filesystem::path lib;
-    if (!mod.empty() && sv::find_native_library(c.root, mod, mod, lib)) {
+    if (!mod.empty() &&
+        sv::folder_library((std::filesystem::path(c.root) / mod).string(), lib) != nullptr) {
       g->native_library = lib.string();  // the mod's game library plays; the baseline stands by
       if (!cl::baseline_progs(g->progs, error)) return nullptr;
     } else if (!open_program(*g, mod, error)) {
@@ -1002,35 +1004,35 @@ void vote_map_over(Game& g) {
 // The game moved onto the map `name` (`supplied`: a listen server's, read by its window): the
 // next map's server made, the endpoint moved onto it, the old one let go. A map that does not load
 // leaves the game on the one it was playing (`failed` says why, `error` too).
-// Quake II's rules outside deathmatch keep the campaign (the bodies carried, the help computer,
-// the cross-level bits: q2/server/q2_campaign.hpp) in their own server, so a level change starts
-// the next map on the same server rather than a new one; the players stay seated through it. A
-// lobby's game and a map without brushes make new rules as before.
-// Quake II's companions follow the game onto the next level of its campaign (the same rules):
+// A game module's rules that keep a campaign (`GameModule::keeps_campaign`: Quake II's outside
+// deathmatch) keep it in their own server, so a level change starts the next map on the same
+// server rather than a new one; the players stay seated through it. A lobby's game and a map
+// without brushes make new rules as before.
+// The companions follow the game onto the next level of its campaign (the same rules):
 // they stay seated and are made afresh on the new map's nav. New rules (a new game, deathmatch)
 // send them away, as a map no companion can walk does.
 void mates_follow(Game& g, bool same_rules) {
-  if (!g.mates || cl::q2_party_size(*g.mates) == 0) return;
-  cl::Q2Party& p = *g.mates;
+  if (!g.mates || g.mates->size() == 0) return;
+  cl::Companions& p = *g.mates;
   std::vector<int> gone;
   std::string error;
-  if (same_rules) cl::q2_party_enter(p, g.rules, g.map->spec, false, gone, error);
-  for (int i = cl::q2_party_last(p); !same_rules && i > 0; i = cl::q2_party_last(p)) {
+  if (same_rules) p.enter(g.rules, g.map->spec, false, gone, error);
+  for (int i = p.last(); !same_rules && i > 0; i = p.last()) {
     if (g.qw) g.qw->clients[i].rules_active = false;  // never on the new rules
     gone.push_back(i);
-    cl::q2_party_forget(p, i);
+    p.forget(i);
   }
   for (const int i : gone)
     if (g.qw) qw_drop(*g.qw, i, "left the game");
-  if (cl::q2_party_size(p) == 0) p.turned_coop = false;
+  if (p.size() == 0) p.turned_coop = false;
   if (same_rules && !gone.empty() && g.qw)
     client_print(*g.qw, 0, 2, error + " Your companions leave.\n");
 }
 
 bool keeps_campaign(const Game& g, const cl::LoadedMap& next) {
   if (g.room || next.spec.brushes == nullptr) return false;
-  const sv::Q2Server* sq = sv::q2_of(g.rules);
-  return sq != nullptr && !sq->cvars.find("deathmatch")->on();
+  const sv::GameModule* m = sv::rules_module(g.rules);
+  return m != nullptr && m->keeps_campaign != nullptr && m->keeps_campaign(g.rules);
 }
 
 bool next_level_on_same_rules(Game& g, std::shared_ptr<cl::LoadedMap> map, std::string& error) {
@@ -1319,32 +1321,30 @@ void lobby_words(Game& g) {
   sv::announce_flush(g.room->announcer, g.rules->out, g.rules->sv.time);
 }
 
-// Quake II's companions outside deathmatch: `addbot [skill]` and `removebot` from the window's
-// player (slot 0), the leader they escort. A single-player game turns cooperative for the first and
-// back for the last one leaving. False when the line is not theirs.
+// A game module's companions outside deathmatch (Quake II's): `addbot [skill]` and `removebot` from
+// the window's player (slot 0), the leader they escort. A single-player game turns cooperative for
+// the first and back for the last one leaving. False when the line is not theirs.
 bool mate_words(Game& g, int slot, const std::string& line) {
   const size_t space = line.find(' ');
   const std::string word = line.substr(0, space);
   if ((word != "addbot" && word != "removebot") || !g.qw || g.host == nullptr || slot != 0)
     return false;
   const ge::console::Cvar* dm = g.rules->cvars.find("deathmatch");
-  if (sv::q2_of(g.rules) == nullptr || (dm != nullptr && dm->on())) return false;
+  const cl::ClientModule* cm = g.rules ? cl::client_module(g.rules.calls->form) : nullptr;
+  if (cm == nullptr || cm->companions == nullptr || (dm != nullptr && dm->on())) return false;
   QwServer& cs = *g.qw;
-  if (!g.mates) {
-    g.mates = std::make_unique<cl::Q2Party>();
-    g.mates->seed = g.settings.seed;
-  }
-  cl::Q2Party& p = *g.mates;
+  if (!g.mates) g.mates = cm->companions(g.settings.seed);
+  cl::Companions& p = *g.mates;
   const ge::console::Cvar* coop = g.rules->cvars.find("coop");
   if (word == "removebot") {
-    const int last = cl::q2_party_last(p);
+    const int last = p.last();
     if (last < 0) {
       client_print(cs, slot, 2, "There is no companion to send away.\n");
       return true;
     }
     qw_drop(cs, last, "left the game");  // off the rules too
-    cl::q2_party_forget(p, last);
-    if (p.turned_coop && cl::q2_party_size(p) == 0) {
+    p.forget(last);
+    if (p.turned_coop && p.size() == 0) {
       g.rules.console("coop 0");
       p.turned_coop = false;
       client_print(cs, slot, 2, "You play alone again.\n");
@@ -1367,11 +1367,11 @@ bool mate_words(Game& g, int slot, const std::string& line) {
   for (int i = 0; i < sh::kMaxClients; i++)
     if (cs.clients[i].state != ConnState::free) held |= 1u << i;
   std::string error;
-  const int at = cl::q2_party_add(p, g.rules, g.map->spec, skill, held, error, helper);
-  if (at < 0 || !qw_add_local(cs, at, p.mates[static_cast<size_t>(at)]->name, error)) {
+  const int at = p.add(g.rules, g.map->spec, skill, held, error, helper);
+  if (at < 0 || !qw_add_local(cs, at, p.name(at), error)) {
     if (at > 0) {
       g.rules.drop(at);
-      cl::q2_party_forget(p, at);
+      p.forget(at);
     }
     if (turned) g.rules.console("coop 0");
     client_print(cs, slot, 2, "addbot: " + error + "\n");
@@ -1381,9 +1381,8 @@ bool mate_words(Game& g, int slot, const std::string& line) {
     p.turned_coop = true;
     client_print(cs, slot, 2, "The game is cooperative while you have company.\n");
   }
-  const cl::Q2Mate& m = *p.mates[static_cast<size_t>(at)];
   client_print(cs, slot, 2,
-               m.name + " (" + sb::aim_skill_name(skill) + (helper ? ", helper" : "") +
+               p.name(at) + " (" + sb::aim_skill_name(skill) + (helper ? ", helper" : "") +
                    ") joins the game\n");
   return true;
 }
@@ -1537,7 +1536,7 @@ void frame(void* g) {
   if (game.coop) return coop_frame(*game.coop);
   std::vector<sh::Packet> moves;
   if (game.room) cl::room_packets(*game.room, game.rules, frame_msec(game), moves);
-  if (game.mates) cl::q2_party_packets(*game.mates, game.rules, frame_msec(game), moves);
+  if (game.mates) game.mates->packets(game.rules, frame_msec(game), moves);
   game.rules.frame(moves.data(), static_cast<int>(moves.size()));
   tally(game);
   overtime_turn(game);
@@ -1714,8 +1713,7 @@ void net_frame(void* g, int64_t now_us) {
   Game& game = *static_cast<Game*>(g);
   if (game.coop) return coop_net_frame(*game.coop, now_us);
   if (game.room) cl::room_packets(*game.room, game.rules, frame_msec(game), game.qw->local_moves);
-  if (game.mates)
-    cl::q2_party_packets(*game.mates, game.rules, frame_msec(game), game.qw->local_moves);
+  if (game.mates) game.mates->packets(game.rules, frame_msec(game), game.qw->local_moves);
   const gs::LobbyPhase phase = game.room ? game.room->lobby.phase : gs::LobbyPhase::warmup;
   game.qw->match_on = game.settings.lobby != 0 &&
                       (phase == gs::LobbyPhase::countdown || phase == gs::LobbyPhase::match);
@@ -1807,8 +1805,8 @@ void fill_status(const void* g, ge::net::Status& st) {
     st.keys.emplace_back("*mods", mods);
   // The classic game the match is of (its content id): the hub draws its map and its board from
   // that game's files (hub/cards.hpp).
-  const bool q2 = game.rules && (sv::q2_of(game.rules) || sv::native_q2_of(game.rules));
-  st.keys.emplace_back("*game", q2 ? "q2" : "q1");
+  const sv::GameModule* gm = sv::rules_module(game.rules);
+  st.keys.emplace_back("*game", gm != nullptr ? gm->id : "q1");
   if (game.qw) status_players(*game.qw, st.players);
 }
 

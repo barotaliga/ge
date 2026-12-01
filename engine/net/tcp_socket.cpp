@@ -1,12 +1,14 @@
 // The TCP sockets over each OS's API (os_socket.hpp), and the frames on them.
 //
 // ge:summary TCP listen, accept, connect and the length-framed byte pump over BSD and Winsock
-// ge:keywords net tcp socket listen accept connect frame pump send recv select so-error
+// ge:keywords net tcp socket listen accept connect frame pump send recv select so-error flush
 // ge:skill net
 // ge:test tests/net_tcp_socket_test.cpp
 #include "net/tcp_socket.hpp"
 
 #include "net/os_socket.hpp"
+
+#include <chrono>
 
 namespace ge::net {
 
@@ -208,6 +210,32 @@ void tcp_pump(TcpStream& s) {
     s.in.insert(s.in.end(), chunk, chunk + n);
     s.received += static_cast<uint64_t>(n);
     if (s.read_budget != SIZE_MAX) s.read_budget -= static_cast<size_t>(n);
+  }
+}
+
+bool tcp_flush(const std::vector<TcpStream*>& streams, double seconds) {
+  const auto until = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds);
+  for (;;) {
+    fd_set w;
+    FD_ZERO(&w);
+    Handle top = 0;
+    bool queued = false;
+    for (TcpStream* s : streams) {
+      tcp_pump(*s);
+      if (s->handle == -1 || s->closed || (!s->connecting && s->out_head == s->out.size()))
+        continue;
+      queued = true;
+      const Handle h = handle_of(s->handle);
+      FD_SET(h, &w);
+      if (h > top) top = h;
+    }
+    if (!queued) return true;
+    const auto left = std::chrono::duration_cast<std::chrono::microseconds>(
+        until - std::chrono::steady_clock::now());
+    if (left.count() <= 0) return false;
+    timeval wait{static_cast<decltype(timeval::tv_sec)>(left.count() / 1000000),
+                 static_cast<decltype(timeval::tv_usec)>(left.count() % 1000000)};
+    ::select(static_cast<int>(top) + 1, nullptr, &w, nullptr, &wait);  // until one can take more
   }
 }
 

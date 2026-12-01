@@ -1,0 +1,45 @@
+// The effect loop's game module (world_fx.hpp's FxModule): the one SE_GAMES built, else none.
+//
+// ge:summary The effect loop's game module hooks: the built module's, else ones that answer false
+// ge:keywords fx-module module_fx fx_modules no-module se_games modular-build
+// ge:skill render shooter
+// ge:test tests/shooters_edge_q2_pack_fx_test.cpp
+#include <span>
+
+#include "shooters_edge/client/world_fx.hpp"
+
+namespace shooters_edge::client {
+
+namespace {
+
+// No module's effects: each answers that the effect is not its own.
+const FxModule kNoFx = {
+    .named_fx = [](FxState&, const Effect&, const double*, bool, double, FxFrame&) {},
+    .named_trail = [](FxState&, const Effect&, const double*, const double*, double,
+                      FxFrame&) { return false; },
+    .place_bubbles = [](FxState&, int, double, FxFrame&) {},
+    .model_fx = [](FxState&, int, const sh::Vec3f&, const sh::Vec3f&, double) {},
+    .pack_hit = [](FxState&, int, const double*, const double*, double, FxFrame&) { return false; },
+    .classic_blast = [](FxState&, int, const sh::Vec3f&, const double*, bool, double,
+                        FxFrame&) { return false; },
+    .cable = [](FxState&, const Effect&, double) { return false; },
+    .laser = [](FxState&, const Effect&, double) {},
+    .held_line = [](FxState&, const Effect&, double) { return false; },
+    .pack_point = [](FxState&, const Effect&, const double*, double, FxFrame&) { return false; },
+    .heat_beam = [](FxState&, const Effect&, double) {},
+    .draw_model_fx = [](FxState&, int, const PlayerState&, int, double, FxFrame&) {},
+    .sustains = [](FxState&, double, FxFrame&) {},
+    .mark_fx = [](FxState&, const Missile&, bool, const double*, const double*, double,
+                  FxFrame&) {}};
+
+}  // namespace
+
+const FxModule& module_fx() {
+  static const FxModule* const fx = [] {
+    const std::span<const FxModule* const> built = fx_modules();
+    return built.empty() ? &kNoFx : built.front();
+  }();
+  return *fx;
+}
+
+}  // namespace shooters_edge::client

@@ -10,6 +10,7 @@
 #include <cmath>
 
 #include "core/num_text.hpp"
+#include "core/wildcard.hpp"
 
 namespace ge::server {
 
@@ -255,24 +256,7 @@ const char* vote_why_text(VoteWhy w) {
 }
 
 bool vote_pattern_match(std::string_view p, std::string_view s) {
-  // Greedy with one backtrack point: the last `*` seen.
-  size_t pi = 0, si = 0, star = std::string_view::npos, mark = 0;
-  while (si < s.size()) {
-    if (pi < p.size() && p[pi] == '*') {
-      star = pi++;
-      mark = si;
-    } else if (pi < p.size() && p[pi] == s[si]) {
-      pi++;
-      si++;
-    } else if (star != std::string_view::npos) {
-      pi = star + 1;
-      si = ++mark;
-    } else {
-      return false;
-    }
-  }
-  while (pi < p.size() && p[pi] == '*') pi++;
-  return pi == p.size();
+  return core::wildcard_match(p, s);
 }
 
 VoteWhy vote_permitted(const VoteSettings& s, std::string_view name) {

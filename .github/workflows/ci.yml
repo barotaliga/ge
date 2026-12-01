@@ -533,7 +533,7 @@ jobs:
     needs: gates
     if: needs.gates.outputs.skip != 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
@@ -546,11 +546,16 @@ jobs:
           path: .cache/gpl-sources
           key: gpl-sources-${{ hashFiles('.agents/skills/lift/gpl-sources.json') }}
       - run: make gpl-audit ARGS="--html=gpl-audit.html"
+      # Our own code across the licence line, whole (precheck runs it on the changed files).
+      - if: always()
+        run: make gpl-tree ARGS="--html=gpl-tree.html"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: gpl-audit
-          path: gpl-audit.html
+          path: |
+            gpl-audit.html
+            gpl-tree.html
           if-no-files-found: ignore
 
   # The one check the ruleset requires: every job above passed, or was skipped by the rules.

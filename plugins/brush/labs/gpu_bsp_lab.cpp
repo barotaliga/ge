@@ -55,6 +55,7 @@ namespace gr = ge::render;
 namespace ba = ge::brush::app;
 namespace ls = ge::lab::liquid_scene;
 using ge::brush::labs::parse_view;
+using ge::brush::labs::split;
 using ge::brush::labs::View;
 using gl::Det;
 constexpr double kPi = 3.14159265358979323846;
@@ -441,18 +442,6 @@ std::vector<View> auto_views(const ba::Scene& s, size_t map, const std::string& 
       v.map = map;
       out.push_back(v);
     }
-  }
-  return out;
-}
-
-std::vector<std::string> split(const std::string& s, char c) {
-  std::vector<std::string> out;
-  size_t at = 0;
-  while (at <= s.size()) {
-    size_t end = s.find(c, at);
-    if (end == std::string::npos) end = s.size();
-    if (end > at) out.push_back(s.substr(at, end - at));
-    at = end + 1;
   }
   return out;
 }

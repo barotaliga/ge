@@ -28,19 +28,12 @@
 #include <string>
 #include <string_view>
 
+#include "classic/level_string.hpp"
+
 namespace shooters_edge::server {
 
 struct Q2Server;
 struct Q2Entity;
-
-// A level string as an exit names it (`eou1_.cin+*bunk1$start`, `end.cin+victory.pcx`): the
-// movies and pictures shown first (`+` joined), the map ("" none: the game is over), the spawn
-// spot after `$`, and whether a `*` starts a new unit.
-struct LevelString {
-  std::string shows, map, spawn;
-  bool unit = false;
-};
-LevelString level_string(const std::string& text);
 
 // A map starts: the game goes on (a level change), restarts the level, or begins anew, by the
 // change that started it; the players' bodies are set aside to be carried.

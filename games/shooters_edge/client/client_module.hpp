@@ -78,6 +78,7 @@ struct Effect;
 enum class DemoRead : uint8_t;
 
 class GameRecording;
+class Companions;
 struct ConvertStream;
 struct ReplayFace;
 enum class DemoFormat : uint8_t;
@@ -158,8 +159,15 @@ struct ClientModule {
   const char* convert_words = nullptr;
   // ITS RECORDINGS ON THE REPLAY FILE (demo_v2.cpp): packed on a track of its own, read back.
   const ReplayFace* replay = nullptr;
-  // Its rules seat companions of their own (`addbot` in a single-player or coop game).
-  bool party = false;
+  // ITS LOOK: its rules' world rows carry Quake II's look bits (classic/q2_look.hpp); and whether
+  // its item with this model turns where it lies (drawn turning under other rules too).
+  bool q2_look_bits = false;
+  bool (*item_turns)(std::string_view model) = nullptr;
+  // Its rules' weapons' view models in their weapon order (remix's renamed looks, `sv_wear`).
+  void (*held_view_models)(std::vector<std::string_view>& out) = nullptr;
+  // Its rules seat companions of their own (`addbot` in a single-player or coop game): a party
+  // of them, its hands seeded off `seed` (companions.hpp); null: its rules seat none.
+  std::unique_ptr<Companions> (*companions)(uint32_t seed) = nullptr;
 };
 
 // The first module's map_version line for these (""; none says the map differs).
