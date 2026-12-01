@@ -367,6 +367,13 @@ struct Q2NetClient {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   int16_t asked[14] = {0, 0, 0, 0, 10};
   uint32_t run_sequence = 0;
   Q2Cmd last_run;
+  // MOVES THROUGH THE NODE (q2_native_ents.hpp): once one came that way (`native_moves`) his
+  // classic moves are ignored and the sequences his classic packets skip are not losses; `moved`
+  // the newest one's sequence, told back with each frame (svc 117); the two before it, which a
+  // packet of the rules carries beside it.
+  bool native_moves = false;
+  uint32_t moved = 0;
+  Q2Cmd moved_before[2];
   uint8_t frame_flags = 0;
   std::vector<std::vector<uint8_t>> signon_queue;
   int move_fps = 0;
@@ -390,6 +397,7 @@ struct Q2NetServer {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   std::unique_ptr<gn::Tunnel> tunnel;  // the native link's node (cfg.native)
   NativeAsks native_asks;          // our clients of another native version, for the connect's words
   Q2NativeEntsServer native_ents;  // the entities as snapshots to the clients it carries
+  std::vector<Q2NativeMoveIn> native_in;  // their moves read with the tunnel's update, run next
   Q2NetClient clients[sh::kMaxClients];
   Q2Mvd mvd;               // the multiview recorder (sv_mvd)
   int64_t mvd_frame = -1;  // the rules frame last recorded

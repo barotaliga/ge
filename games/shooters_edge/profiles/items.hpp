@@ -89,6 +89,21 @@ inline constexpr ItemRow kQ1Items[] = {
     {.class_name = "weapon_lightning", .kind = ItemKind::weapon, .respawn_s = 30, .weapon = 64},
 };
 
+// Quake's weapons by the item bit a mod holds for them, as players and the lists name them.
+struct Q1WeaponName {
+  int32_t bit;
+  const char* name;
+};
+inline constexpr Q1WeaponName kQ1WeaponNames[] = {{4096, "axe"}, {1, "sg"},  {2, "ssg"},
+                                                  {4, "ng"},     {8, "sng"}, {16, "gl"},
+                                                  {32, "rl"},    {64, "lg"}};
+// Quake's weapon called by its item bit, or `none` when the bit names none.
+constexpr const char* q1_weapon_name(int32_t bit, const char* none = "") {
+  for (const Q1WeaponName& w : kQ1WeaponNames)
+    if (w.bit == bit) return w.name;
+  return none;
+}
+
 inline constexpr ItemWords kQ1Words[] = {
     {ItemKind::health, 0, "health", "health"}, {ItemKind::mega, 0, "mh", "mh"},
     {ItemKind::armor1, 0, "ga", "armor"},      {ItemKind::armor2, 0, "ya", "armor"},

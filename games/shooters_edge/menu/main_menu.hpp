@@ -113,13 +113,16 @@ struct MenuTable {
   // on both (slots_of).
   std::span<const std::string_view> load_slots = {};
   std::span<const std::string_view> save_slots = {};
+  std::string_view game = "q1";  // whose table it is: the game module's id ("q2": Quake II's)
 };
 // The game's own table `t` is, or was read over.
 inline const MenuTable& game_table(const MenuTable& t) { return t.over != nullptr ? *t.over : t; }
 // Quake's (an empty slot "--- UNUSED SLOT ---", as the original's), and the same pages for
 // Quake II with our own words for an empty slot.
 const MenuTable& classic_menu();
-const MenuTable& q2_menu();
+const MenuTable& q2_menu();  // in the Quake II module (q2/menu/q2_pages.cpp)
+// Whether `t` is, or was read over, the table of game module `id`.
+inline bool menu_of(const MenuTable& t, std::string_view id) { return game_table(t).game == id; }
 
 // QUAKE'S QUIT BOX: one of its eight jokes, picked at random each time the box opens and kept while
 // it stays open, four lines of 24 characters as the game shows them (a blank last line spaces).

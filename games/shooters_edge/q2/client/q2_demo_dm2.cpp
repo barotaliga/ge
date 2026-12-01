@@ -92,6 +92,7 @@ enum : uint8_t {
   kGeBack = 119,        // and an item taken and when it comes back
   kGeSheet = 120,       // and a part of the settings sheet (q2/net/q2_votes.hpp)
   kGeArsenal = 118,     // and the weapons held and the ammunition (q2/net/q2_net_server.hpp)
+  kGeMoved = 117,       // and the newest of the player's moves through the node run
 };
 
 // The settings strings' ranges: protocol 34's, and the extended limits' (3434 to 3436), whose
@@ -1214,6 +1215,10 @@ bool read_message(Demo& d, DemoMsg& m, bool& framed, std::string& error) {
         if (!m.bad) take_item_back(s, b);
         break;
       }
+      case kGeMoved:  // the newest of the player's moves through the node run
+        d.moved = static_cast<uint32_t>(m.i32());
+        d.moved_told = true;
+        break;
       case kGeArsenal: {  // the weapons held (a mask by row), then each ammunition's count
         const uint32_t held = static_cast<uint32_t>(m.i32());
         const int kinds = m.u8();
@@ -1434,7 +1439,5 @@ DemoRead next_q2(Demo& d, std::string& error) {
     if (d.ended) return DemoRead::end;
   }
 }
-
-bool q2_extended(int protocol) { return ext_of(protocol) > 0; }
 
 }  // namespace shooters_edge::client

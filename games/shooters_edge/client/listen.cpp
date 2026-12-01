@@ -1286,9 +1286,9 @@ bool listen_lobby(Listen& l, std::string_view line) {
     catch_up(l);
     return taken;
   }
-  // Quake II's own single-player or coop game: its companions (q2/client/q2_party.hpp), which
-  // the game seats on its rules.
-  if (bot_word && !l.room && listen_module(l) != nullptr && listen_module(l)->party &&
+  // A game module's own single-player or coop game: its companions (companions.hpp), which the
+  // game seats on its rules.
+  if (bot_word && !l.room && listen_module(l) != nullptr && listen_module(l)->companions &&
       l.host != nullptr && l.host->words != nullptr && l.host->game != nullptr) {
     l.host->ctx = &l;
     const bool taken = l.host->words(l.host->game, std::string(line));

@@ -231,7 +231,7 @@ Row sweep(const cl::SearchPath& files, const std::string& name, const MapFacts& 
   // The level string the campaign comes in by (`xship$xhangar2`): its spot's name, so the companion
   // takes the co-op spots of that name as it would coming in from there (a map whose only start
   // has no such spots near it would put it on the first player's head).
-  if (!enter.empty()) s->spawn_name = sv::level_string(enter).spawn;
+  if (!enter.empty()) s->spawn_name = ge::classic::level_string(enter).spawn;
   cl::listen_lobby(l, "addbot expert");
   frames(l, 20);
   r.both_in = alive(l, 0) && alive(l, 1);
@@ -306,7 +306,7 @@ Row sweep(const cl::SearchPath& files, const std::string& name, const MapFacts& 
   }
   // An exit to no map is the campaign's end: the game is over, its show plays (The Reckoning's
   // `xout.cin+victory.pcx`).
-  if (s->game_over && sv::level_string(exit->level).map.empty()) {
+  if (s->game_over && ge::classic::level_string(exit->level).map.empty()) {
     r.next = "the end (" + s->cinematic + ")";
     r.ended = true;
     return r;
@@ -625,7 +625,8 @@ void run(gl::Lab& lab) {
   // The level string each map is first entered by (`base2$base1`): its spot. `--first` may name
   // one (`--first=base2$base1`).
   std::map<std::string, std::string> enters;
-  if (const sv::LevelString fl = sv::level_string(first); !fl.map.empty() && fl.map != first) {
+  if (const ge::classic::LevelString fl = ge::classic::level_string(first);
+      !fl.map.empty() && fl.map != first) {
     enters[fl.map] = first;
     first = fl.map;
   }
@@ -646,7 +647,7 @@ void run(gl::Lab& lab) {
     bytes[name] = m->file;
     order.push_back(name);
     for (const Exit& e : facts[name].exits) {
-      const std::string next = sv::level_string(e.level).map;
+      const std::string next = ge::classic::level_string(e.level).map;
       if (next.empty() || facts.count(next) != 0) continue;
       todo.push_back(next);
       if (enters.count(next) == 0) enters[next] = e.level;

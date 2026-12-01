@@ -33,6 +33,7 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q2/bots/q2_arsenal.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {

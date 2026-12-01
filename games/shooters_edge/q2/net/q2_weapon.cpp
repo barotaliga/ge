@@ -290,7 +290,7 @@ void q2_weapon_predict(Q2Weapon& p, const RemoteWeapon& w, bool predict, const Q
   for (const dc::DemoSound& snd : st.started)
     if (snd.entity == me + 1 && snd.flash >= 0 && weapon_of_flash(snd.flash) >= 0)
       p.silenced = (snd.flash & sv::kQ2FlashSilenced) != 0;
-  const uint32_t acked = c.ch.incoming_acknowledged;
+  const uint32_t acked = q2_moves_applied(c);
   const uint32_t first = c.made_at[acked & (kSqSentRing - 1)];
   p.on = false;
   p.fired.clear();

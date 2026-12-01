@@ -21,6 +21,7 @@
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/profiles/items.hpp"
 #include "ui/font.hpp"
 
 namespace shooters_edge::client {
@@ -69,29 +70,6 @@ std::string clock_text(double s) {
   char b[16];
   std::snprintf(b, sizeof b, "%d:%02d", t / 60, t % 60);
   return b;
-}
-
-const char* weapon_name(int32_t bit) {
-  switch (bit) {
-    case 1:
-      return "sg";
-    case 2:
-      return "ssg";
-    case 4:
-      return "ng";
-    case 8:
-      return "sng";
-    case 16:
-      return "gl";
-    case 32:
-      return "rl";
-    case 64:
-      return "lg";
-    case 4096:
-      return "axe";
-    default:
-      return "-";
-  }
 }
 
 // A map point (units) on the picture, px; false behind the eye.
@@ -380,7 +358,8 @@ void draw_bot_view(ge::ui::DrawList& o, const ge::render::FrameView& view, int w
     const sn::QwClientEnd& c = s.c;
     const sh::Vec3f at = s.mirror->s.sv.edicts[static_cast<size_t>(c.playernum) + 1].origin;
     head += "   h" + std::to_string(c.stats[0]) + " a" + std::to_string(c.stats[4]) + " " +
-            weapon_name(c.stats[10]) + "   frags " + std::to_string(c.frags[c.playernum]);
+            shooters_edge::profiles::q1_weapon_name(c.stats[10], "-") + "   frags " +
+            std::to_string(c.frags[c.playernum]);
     o.text(font, 13, x0 + 14, y, head, kInk);
     std::string goal = "-";
     if (f.goal_item >= 0 && static_cast<size_t>(f.goal_item) < f.items.size())

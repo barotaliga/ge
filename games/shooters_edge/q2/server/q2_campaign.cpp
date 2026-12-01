@@ -80,30 +80,6 @@ void beep(Q2Server& s, int slot) {
 
 }  // namespace
 
-LevelString level_string(const std::string& text) {
-  LevelString out;
-  size_t from = 0;
-  while (from <= text.size()) {
-    const size_t plus = std::min(text.find('+', from), text.size());
-    std::string part = text.substr(from, plus - from);
-    from = plus + 1;
-    if (part.empty()) continue;
-    // A `*` starts a new unit, on the map or on a show before it (`*ntro.cin+base1`).
-    if (part.front() == '*') {
-      out.unit = true;
-      part.erase(0, 1);
-    }
-    if (part.ends_with(".cin") || part.ends_with(".pcx")) {
-      out.shows += (out.shows.empty() ? "" : "+") + part;
-      continue;
-    }
-    const size_t spot = part.find('$');
-    out.spawn = spot == std::string::npos ? std::string() : part.substr(spot + 1);
-    out.map = part.substr(0, spot);
-  }
-  return out;
-}
-
 void campaign_start(Q2Server& s) {
   if (std::find(s.sounds.begin(), s.sounds.end(), kHelpBeep) == s.sounds.end())
     s.sounds.emplace_back(kHelpBeep);
