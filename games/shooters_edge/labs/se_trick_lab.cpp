@@ -255,6 +255,7 @@ int close_pits(sb::NavGraph& g, const std::vector<Trigger>& triggers, std::vecto
       l.time_s = kClosed_s;
       closed++;
     }
+  sb::nav_links_changed(g);
   return closed;
 }
 
