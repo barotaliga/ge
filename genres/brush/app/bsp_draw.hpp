@@ -448,7 +448,8 @@ struct GpuBsp {
   // nearest (gl_mip_nearest).
   float gl[4];
   // The liquids' faces: x 1 each at its own opacity where its map marks one (Options::face_alpha),
-  // y the GL look's texture prescale an unlit warped or see-through face takes back (gl_intensity).
+  // y the GL look's texture prescale an unlit warped or see-through face takes back (gl_intensity),
+  // z 1 the see-through faces blended in the display's values (the classic mode).
   float faces[4];
 };
 
@@ -522,8 +523,15 @@ struct BspDraw {
   wgpu::TextureView probe_blank_view, probe_view;
   wgpu::Texture mask;
   wgpu::TextureView mask_view;
+  // The classic look's see-through faces blend in the display's values: the frame behind them,
+  // copied before their pass (`p_copy` through `copy_group`), read in place of `rebake_bounce`
+  // (which the classic look never reads) through `scene_group`.
+  wgpu::Texture scene_copy;
+  wgpu::TextureView scene_copy_view;
+  wgpu::BindGroup scene_group, copy_group;
   // p_draw_lit: p_draw with only the real-time lights' path (v2, no weather; bsp.wgsl's kLitOnly)
-  uint32_t p_draw = 0, p_draw_lit = 0, p_liquid = 0, p_fix = 0, p_veil = 0, p_shadow = 0;
+  uint32_t p_draw = 0, p_draw_lit = 0, p_liquid = 0, p_fix = 0, p_veil = 0, p_copy = 0,
+           p_shadow = 0;
   uint32_t p_ortho = 0, p_ortho_sky = 0, p_ortho_shut = 0;  // an orthographic map's three steps
   // This frame's (prepare_bsp).
   GpuBsp staged{};
