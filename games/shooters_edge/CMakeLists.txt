@@ -265,7 +265,7 @@ target_compile_definitions(shooters_edge_rules_campaign_package PRIVATE SE_RULES
 file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/client/*.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/q2/client/*.cpp)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
-     "/client/(main|crash_note|window_cvars|install_ask|bot_view|bot_client|world_draw|world_extras|world_fx|world_fx_book|world_fx_blood|q2_world_fx|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_models|burning|demo_video|title|map_load)\.cpp$")
+     "/client/(main|crash_note|window_cvars|install_ask|bot_view|bot_client|world_draw|world_extras|world_fx|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_models|burning|demo_video|title|map_load)\.cpp$")
 se_module_table(client client_module ClientModule se_client_modules_cpp)
 list(APPEND SHOOTERS_EDGE_CLIENT_SOURCES ${se_client_modules_cpp})
 add_library(shooters_edge_client STATIC ${SHOOTERS_EDGE_CLIENT_SOURCES})
@@ -293,8 +293,9 @@ if(TARGET ge_brush_app)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_APPS shooters_edge_livemap)
 endif()
 if(GE_GPU AND TARGET ge_brush_app)
-  add_library(shooters_edge_client_gpu STATIC client/world_draw.cpp client/world_extras.cpp
-                                              client/world_fx.cpp client/world_fx_book.cpp client/world_fx_blood.cpp q2/client/q2_world_fx.cpp
+  se_module_table(client fx_module FxModule se_fx_modules_cpp)
+  add_library(shooters_edge_client_gpu STATIC ${se_fx_modules_cpp} client/world_draw.cpp client/world_extras.cpp
+                                              client/world_fx.cpp client/world_fx_module.cpp client/world_fx_book.cpp client/world_fx_blood.cpp q2/client/q2_world_fx.cpp
                                               client/world_fx_screen.cpp client/world_fx_shells.cpp client/world_fx_wounds.cpp client/world_fx_shot.cpp
                                               client/world_lasers.cpp
                                               client/world_models.cpp client/burning.cpp
