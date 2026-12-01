@@ -980,15 +980,7 @@ NavRoute nav_route(const NavGraph& g, int32_t from, int32_t to, ai::Search& sear
   NavRoute r;
   if (from < 0 || to < 0) return r;
   // The fastest any link crosses ground, so the heuristic never overestimates.
-  double fastest = 0;
-  for (size_t a = 0; a < g.nodes.size(); a++) {
-    const NavNode& n = g.nodes[a];
-    for (int32_t k = 0; k < n.links; k++) {
-      const NavLink& l = g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
-      const double v = across(n.origin, g.nodes[static_cast<size_t>(l.to)].origin) / l.time_s;
-      if (v > fastest) fastest = v;
-    }
-  }
+  const double fastest = nav_fastest(g);
   const Vec3f goal = g.nodes[static_cast<size_t>(to)].origin;
   auto heuristic = [&](int32_t n) {
     return fastest > 0 ? across(g.nodes[static_cast<size_t>(n)].origin, goal) / fastest : 0.0;

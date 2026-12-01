@@ -216,6 +216,29 @@ to `gpl-sources.json` (name, repository, pinned commit, licence, and `exclude` f
 is not the GPL source itself) in the PR that first reads it for this tree, and run `make
 gpl-audit` in that PR. A source not in the manifest is a source the audit cannot see.
 
+## 6. The tree audit: our own code across the licence line
+
+Our GPL directories are GPL source too (§ 1), so code copied out of them is held like code copied
+from a classic game. `make gpl-tree` (`tools/similarity.mjs tree`) splits every tracked C and C++
+file by its licence and compares three pairs, function by function: MPL-2.0 against
+GPL-2.0-or-later, MPL-2.0 against GPL-3.0-or-later, and GPL-2.0-or-later against GPL-3.0-or-later
+(a pair with an empty side is skipped: no GPL-3.0 module exists before M66). CI's `gpl-audit` job
+runs it whole (about five minutes); `make precheck` runs it on the changed C and C++ files
+(`--ours=<files>`, about 15 s), against the whole of the other side, both ways for the GPL pair.
+
+- **Its verdict is the shape, not the vocabulary.** Both sides are written in one house style over
+  one engine API, so shared names, comment phrases and control flow alone never flag here; a fail
+  is a renamed-token run covering 40 % of a function (60 tokens or more), a translation, or six
+  distinctive constants in order. A warn is listed and never fails.
+- **A hit is settled by which side came first** (`git blame` both units): MPL code that a GPL
+  directory took is allowed (§ 1's table) and listed in `.agents/skills/lift/tree-reviewed.json`
+  with that reason. When the GPL side is older, or came in the same commit, the entry carries
+  `"open": true`: it prints as OPEN on every run, without failing other changes, until our side is
+  rewritten through the clean room (§ 3, then the entry goes) or a reviewer writes why it is an
+  idiom. A new hit that is not listed fails.
+- Units are matched by file and name, so a file's `TEST`s share one entry: a new copied test in a
+  listed test file shows only when it scores above the listed level.
+
 ## Rules
 
 - **The gate before the first edit**, and its road named in the PR description.

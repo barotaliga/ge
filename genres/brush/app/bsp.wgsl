@@ -114,6 +114,9 @@ struct Bsp {
   // the software look (bsp_draw.hpp's Options::software): x 1 on, y a style letter's share of the
   // 8.8 light, z 1 a luxel's light the brightest of its colours (else their mean), w unused
   soft: vec4f,
+  // the GL look (bsp_draw.hpp's Options::gl_*): x the texels' gamma, y the luxels' gain, z their
+  // cap (0 none), w flags: 1 no texel lights itself, 2 the mip nearest the footprint alone
+  gl: vec4f,
 };
 
 // A shadow map's camera: an origin, three axes (z the way it looks) and its reach: a point
@@ -396,6 +399,31 @@ fn bilinear(st: vec2f, rect: vec4f, k: u32) -> vec4f {
   let c = textureLoad(atlas, vec2i(q.lo.x, q.hi.y), i32(k));
   let d = textureLoad(atlas, q.hi, i32(k));
   return mix(mix(a, b, q.f.x), mix(c, d, q.f.x), q.f.y);
+}
+
+// A texel in the GL look's values: its colour in the display's values, raised to `bsp.gl.x`
+// over the palette's 256 steps ((c + 1) / 256 to the power, to the nearest step).
+fn gl_texel(c: vec4f) -> vec4f {
+  let e = floor(linear_to_srgb(c.rgb) * 255.0 + 0.5);
+  let g = floor(pow((e + 1.0) / 256.0, vec3f(bsp.gl.x)) * 255.0 + 0.5);
+  return vec4f(clamp(g, vec3f(0.0), vec3f(255.0)) / 255.0, c.a);
+}
+
+// THE GL LOOK'S FILTER (bsp.gl.w's 2): `st` bilinear inside the one mip nearest the pixel's
+// footprint (its longer side), the texels' gamma applied first and blended in the display's
+// values, as the 3D-card renderers filtered the textures they uploaded.
+fn gl_filtered(st: vec2f, rect: vec4f, dx: vec2f, dy: vec2f) -> vec4f {
+  let big = max(length(dx), length(dy));
+  let top = textureNumLevels(atlas) - 1u;
+  let lod = clamp(max(log2(max(big, 1e-6)), bsp.detail.x), 0.0, f32(top));
+  let k = u32(floor(lod + 0.5));
+  let q = quad_at(st, rect, k);
+  let a = gl_texel(textureLoad(atlas, q.lo, i32(k)));
+  let b = gl_texel(textureLoad(atlas, vec2i(q.hi.x, q.lo.y), i32(k)));
+  let c = gl_texel(textureLoad(atlas, vec2i(q.lo.x, q.hi.y), i32(k)));
+  let d = gl_texel(textureLoad(atlas, q.hi, i32(k)));
+  let e = mix(mix(a, b, q.f.x), mix(c, d, q.f.x), q.f.y);
+  return vec4f(srgb_to_linear(e.rgb), e.a);
 }
 
 // `st` filtered over the pixel's footprint (`dx`, `dy`: its texels along the screen's axes):
@@ -1434,8 +1462,13 @@ fn shade(in: VsOut) -> FsOut {
   }
 
   var tx = texel(st, in.rect, max(lod, bsp.detail.x));  // never finer than r_picmip's mip
-  if (bsp.info3.w > 0.5) {
+  if (bsp.info3.w > 0.5 && (u32(bsp.gl.w) & 2u) != 0u) {
+    tx = gl_filtered(st, in.rect, dx, dy);
+  } else if (bsp.info3.w > 0.5) {
     tx = filtered(st, in.rect, dx, dy);
+  }
+  if (bsp.gl.x != 1.0 && (bsp.info3.w < 0.5 || (u32(bsp.gl.w) & 2u) == 0u)) {
+    tx = vec4f(srgb_to_linear(gl_texel(tx).rgb), tx.a);  // the GL look's gamma, any filter
   }
   var albedo = tx.rgb;
   // A glowing texel's share (alpha 1 a glowing one; filtering blends it with its neighbours).
@@ -1501,6 +1534,14 @@ fn shade(in: VsOut) -> FsOut {
       // values (their renderers multiplied the encoded colours), clipped per channel at white;
       // the post pass shows it as worked out (post.hpp's PostSettings::display).
       lit = (lit + vec3f(bsp.classic.y * (255.0 / 128.0))) * bsp.classic.x;
+      // the GL look's rules: the luxels' gain and their cap, and no texel lighting itself
+      lit *= bsp.gl.y;
+      if (bsp.gl.z > 0.0) {
+        lit = min(lit, vec3f(bsp.gl.z));
+      }
+      if ((u32(bsp.gl.w) & 1u) != 0u) {
+        glow = 0.0;
+      }
       lit = mix(lit, max(lit, vec3f(1.0)), glow);
       let shown = min(linear_to_srgb(albedo) * lit, vec3f(1.0));
       out.colour = vec4f(srgb_to_linear(shown) * white, 1.0);

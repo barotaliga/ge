@@ -10,6 +10,8 @@
 #include <cstdio>
 #include <ctime>
 
+#include "core/wildcard.hpp"
+
 namespace ge::server {
 
 namespace {
@@ -42,36 +44,7 @@ std::string terminal_prefix(std::string_view prefix, LineLevel level, const std:
 }
 
 bool wildcard_match(std::string_view pattern, std::string_view text) {
-  size_t p = 0, t = 0, star = std::string_view::npos, back = 0;
-  while (t < text.size()) {
-    if (p < pattern.size() && pattern[p] == '*') {
-      star = ++p;
-      back = t;
-      continue;
-    }
-    if (p < pattern.size()) {
-      char want = pattern[p];
-      size_t step = 1;
-      if (want == '\\' && p + 1 < pattern.size()) {
-        want = pattern[p + 1];
-        step = 2;
-      } else if (want == '?') {
-        p++;
-        t++;
-        continue;
-      }
-      if (want == text[t]) {
-        p += step;
-        t++;
-        continue;
-      }
-    }
-    if (star == std::string_view::npos) return false;
-    p = star;
-    t = ++back;
-  }
-  while (p < pattern.size() && pattern[p] == '*') p++;
-  return p == pattern.size();
+  return core::wildcard_match(pattern, text, {.escapes = true});
 }
 
 std::string server_macro_list(const console::Console& console, std::string_view filter) {

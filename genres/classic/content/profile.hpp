@@ -112,6 +112,14 @@ struct Profile {
   // its maps are lit in colour, its software picture is not).
   int light_step = 22;
   bool light_brightest = false;
+  // THE 3D-CARD RENDERER'S LOOK (brush/app/bsp_draw.hpp's Options::gl_*): the gamma its texels
+  // were raised to before they were uploaded (Quake's 0.7: a brighter picture than its software
+  // one), a luxel's light against the classic look's (Quake's 264 / 255: its normal style is 264
+  // over a lightmap byte's 256) and its most (Quake's 1: a texel never brighter than painted; 0
+  // none).
+  double gl_gamma = 1;
+  double gl_light_gain = 1;
+  double gl_light_cap = 0;
 };
 
 // Quake's material words.
@@ -170,6 +178,9 @@ inline constexpr Profile kProfiles[] = {
         .words = {kQ1Metal, kQ1Wood, kQ1Stone},
         .packs = kQ1Packs,
         .fullbright_first = 224,
+        .gl_gamma = 0.7,
+        .gl_light_gain = 264.0 / 255.0,
+        .gl_light_cap = 1,
     },
     {
         // Quake II: its maps keep their textures in wall texture files (`textures/*.wal`,

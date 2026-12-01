@@ -54,18 +54,6 @@ std::string fmt(double v, int digits) {
   return b;
 }
 
-std::vector<double> numbers(const std::string& s) {
-  std::vector<double> out;
-  size_t at = 0;
-  while (at < s.size()) {
-    const size_t comma = s.find(',', at);
-    out.push_back(std::atof(s.substr(at, comma == std::string::npos ? comma : comma - at).c_str()));
-    if (comma == std::string::npos) break;
-    at = comma + 1;
-  }
-  return out;
-}
-
 struct Viewer {
   double join_s = 0;
   bool dialed = false;
@@ -153,7 +141,7 @@ bool has_text(const std::vector<uint8_t>& bytes, const std::string& text) {
 void run_live(gl::Lab& lab, const std::string& upstream) {
   const double seconds = lab.arg_num("seconds");
   const double delay = lab.arg_num("delay");
-  const std::vector<double> joins = numbers(lab.arg("joins"));
+  const std::vector<double> joins = lab.arg_nums("joins");
   gn::Address server;
   if (!gn::parse_address(upstream, server))
     return lab.fail("--upstream=" + upstream + " is not an address",
@@ -293,7 +281,7 @@ void run(gl::Lab& lab) {
   if (!lab.arg("upstream").empty()) return run_live(lab, lab.arg("upstream"));
   const double seconds = lab.arg_num("seconds");
   const double delay = lab.arg_num("delay");
-  const std::vector<double> joins = numbers(lab.arg("joins"));
+  const std::vector<double> joins = lab.arg_nums("joins");
   auto owned = std::make_unique<Match>();
   Match& m = *owned;
   std::string error;

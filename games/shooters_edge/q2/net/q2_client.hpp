@@ -285,6 +285,10 @@ struct Q2ClientEnd : JoinedEnd {  // NOLINT(clang-analyzer-optin.performance.Pad
   uint32_t made = 0;
   uint32_t made_at[64] = {};
   double sent_at[64] = {};  // the network's time each packet was sent, s
+  // Through the node (q2_native_ents.hpp) each move is an input of its own and the classic packet
+  // carries none; with nothing else to carry it goes at most every kQ2QuietClassicS (`classic_at`
+  // the last), its sequence spent on each move between, so every move still has one.
+  double classic_at = -1;
   // The weapon changes asked for (`use <weapon>`, `weapnext`, `weapprev`, `weaplast`), the newest
   // 8 by their count: each the move count when it was sent (the server runs it before the moves of
   // the packet that carries it) and what it asks, for the weapon prediction (q2_weapon.hpp).
@@ -319,6 +323,13 @@ struct Q2ClientEnd : JoinedEnd {  // NOLINT(clang-analyzer-optin.performance.Pad
 // The recording the client reads into: the window's (`cfg.into`) or its own.
 inline client::Demo& q2_demo(Q2ClientEnd& c) {
   return c.cfg.into != nullptr ? *c.cfg.into : c.demo;
+}
+
+// The newest of its moves the server has run, by the sequence of the classic packet it rode:
+// through the node, the one the last frame named (svc 117); else the packet the frame acknowledged.
+inline uint32_t q2_moves_applied(const Q2ClientEnd& c) {
+  const client::Demo& d = c.cfg.into != nullptr ? *c.cfg.into : c.demo;
+  return d.moved_told ? d.moved : c.ch.incoming_acknowledged;
 }
 
 void q2_client_start(Q2ClientEnd& c, gn::Transport& t, const gn::Address& server,

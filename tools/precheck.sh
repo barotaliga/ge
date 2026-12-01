@@ -15,6 +15,8 @@
 #                    that licence
 #      gpl-audit     when the change reaches C or C++ or the audit: every MPL-2.0 file against
 #                    the GPL sources (`make gpl-audit`, about a minute; CI's gpl-audit job)
+#      gpl-tree      when the change reaches C or C++: the changed files against our own code on
+#                    the other side of the licence line (`make gpl-tree`, about 15 s; CI runs it whole)
 #   5. build         every object and every program but the test executables, incremental
 #                    (PRECHECK_FULL_BUILD=1: the whole build); a change no build reads (prose,
 #                    the gates' Node and Python tools) stops after step 4; under PRECHECK_MIN_FREE_GB
@@ -98,6 +100,11 @@ gate lift-check node tools/lift.mjs check --base="$base" || true
 # The GPL audit, when the change reaches C or C++ or the audit itself (its tool, its lists).
 if grep -Eq '\.(c|h|cc|cpp|hpp|inc|inl)$|^tools/(similarity|code-tokens)\.mjs$|^\.agents/skills/lift/' <<<"$touched"; then
   gate gpl-audit make -s gpl-audit || true
+fi
+# Code copied across the licence line inside our own tree (MPL from GPL, GPL-2.0 and GPL-3.0).
+changed_cxx="$({ grep -E '\.(c|h|cc|cpp|hpp|inc|inl)$' <<<"$touched" || true; } | while read -r f; do if [[ -f "$f" ]]; then echo "$f"; fi; done | paste -sd, -)"
+if [[ -n "$changed_cxx" ]]; then
+  gate gpl-tree node tools/similarity.mjs tree --ours="$changed_cxx" || true
 fi
 if ! grep -Evq "$gate_only" <<<"$touched"; then
   if ((${#failed[@]})); then

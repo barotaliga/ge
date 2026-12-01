@@ -38,18 +38,6 @@ std::string fmt(double v, int digits) {
   return b;
 }
 
-std::vector<double> numbers(const std::string& s) {
-  std::vector<double> out;
-  size_t at = 0;
-  while (at < s.size()) {
-    const size_t comma = s.find(',', at);
-    out.push_back(std::atof(s.substr(at, comma == std::string::npos ? comma : comma - at).c_str()));
-    if (comma == std::string::npos) break;
-    at = comma + 1;
-  }
-  return out;
-}
-
 void run(gl::Lab& lab) {
   std::vector<uint8_t> rec;
   std::string source = "a made-up recording, seed " + lab.arg("seed");
@@ -76,7 +64,7 @@ void run(gl::Lab& lab) {
     return lab.fail("the recording is not framed as Quake II's",
                     "next: run tests/shooters_edge_q2_demo_test.cpp; skill: replay.");
   const std::vector<std::span<const uint8_t>> blocks = cl::q2_blocks(rec);
-  const std::vector<double> joins = numbers(lab.arg("joins"));
+  const std::vector<double> joins = lab.arg_nums("joins");
 
   tv::Node node;
   node.config.delay_ms = static_cast<int64_t>(lab.arg_num("delay") * 1000);
