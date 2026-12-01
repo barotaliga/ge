@@ -36,6 +36,7 @@ namespace {
 using ge::ui::ItemKind;
 
 constexpr Choice kWindowed[] = {{"windowed", "0"}};  // then each mode of vid_modelist
+constexpr Choice kDriver[] = {{"software", "soft"}, {"OpenGL", "gl"}};
 constexpr Choice kFovScale[] = {{"vert-", "0"}, {"hor+", "1"}};
 constexpr Choice kMsaa[] = {{"no", "0"}, {"2x MSAA", "2"}, {"4x MSAA", "4"}, {"8x MSAA", "8"}};
 constexpr Choice kFilter[] = {{"nearest", "GL_NEAREST"},
@@ -319,6 +320,7 @@ constexpr Entry kQ2[] = {
     back("weapons"),
 
     // video setup, then Shooter's Edge's own looks.
+    spin("video", "vid_ref", "driver", kDriver),
     {.page = "video",
      .id = "vid_fullscreen",
      .text = "video mode",
