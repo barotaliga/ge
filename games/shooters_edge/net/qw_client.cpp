@@ -800,9 +800,10 @@ void apply(QwClientEnd& c, const SvcMsg& m) {
         c.player_at[m.player.slot] = c.now;
       }
       break;
-    case svc::ge_moved:  // the newest of the moves through the node the server ran
-      if (!m.ints.empty()) {
-        c.moved_seq = static_cast<uint32_t>(m.ints[0]);
+    case svc::ge_moved:       // the newest of the moves through the node the server ran
+      if (!m.ints.empty()) {  // its low 16 bits: the nearest at or below the newest move sent
+        const uint32_t low = static_cast<uint32_t>(m.ints[0]) & 0xFFFFu;
+        c.moved_seq = c.ch.outgoing_sequence - ((c.ch.outgoing_sequence - low) & 0xFFFFu);
         c.native_moved = true;
       }
       break;
