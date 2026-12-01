@@ -486,6 +486,14 @@ void way_leave_prey(WayThrough& w, std::span<const std::pair<int, int32_t>> prey
   }
 }
 
+bool way_button_opens(std::span<const WayStep> steps, int door) {
+  for (const WayStep& st : steps)
+    if (st.kind == WayKind::button && !st.done && !st.ever)
+      for (const int d : st.doors)
+        if (d == door) return true;
+  return false;
+}
+
 }  // namespace ge::shooterbots::way_parts
 
 namespace ge::shooterbots {
