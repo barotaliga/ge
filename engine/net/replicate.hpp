@@ -331,7 +331,6 @@ struct ReplicateClient {
   bool has_snapshot = false;
   uint16_t own = kNoEntity;
   uint32_t applied = 0;          // the server's last applied input, as of the newest snapshot
-  uint32_t heard = 0;            // the newest input the server has heard (never sent again)
   uint32_t seq = 0;              // the last input made
   std::vector<uint8_t> history;  // inputs by seq, ring x input_size
   std::vector<uint32_t> views;   // by seq, ring: the tick drawn when each was made (x256)
@@ -357,6 +356,7 @@ struct ReplicateClient {
   double spacing = 0, jitter = 0, delay = 0;
   std::vector<double> needs;  // the last interp_window arrivals' needed delay, a ring (ticks)
   uint32_t need_count = 0;
+  uint32_t heard = 0;  // the newest input the server has heard (never sent again)
   std::vector<double> sorted;  // scratch for the quantile
   double want = 0;             // the delay the needs ask for
   uint32_t render_x256 = 0;
