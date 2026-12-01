@@ -5,12 +5,14 @@
 // maps listed with the start map first; a loose file written after the mount found; the base game's
 // numbered packs (and no stand-in) as the content packs, whose cache key is the one
 // classic-enhance's pipeline gives the same packs, a content zip standing in for the first pack
-// (`pak0.pk3`) among them; a map's `.lit` beside it, else in `lits/`.
+// (`pak0.pk3`) among them; a map's `.lit` beside it, else in `lits/`; the colormap read raw from
+// a lump or from the top 64 rows of a picture.
 //
 // ge:summary Tests the shared search path: base and mod folders, packs, zips, loose files
 // ge:keywords test shooters-edge search-path mod gamedir pak pk3 loose-files content_packs
-// ge:keywords sky_box_files sky-box
+// ge:keywords sky_box_files sky-box game_colormap colormap
 // ge:skill vfs shooter testing
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <span>
@@ -18,8 +20,10 @@
 #include <utility>
 #include <vector>
 
+#include "assets/pcx.hpp"
 #include "assets/sha256.hpp"
 #include "check.hpp"
+#include "classic/content/files.hpp"
 #include "classic/content/profile.hpp"
 #include "classic/enhance/cache.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -321,5 +325,49 @@ TEST(the_releases_words_come_from_its_archive_beside_the_game_folder) {
   const auto first = cl::localized_text(loose);
   CHECK(first != nullptr && first->words.at("qc_nailgun") == "Loose");
   fs::remove_all(other);
+  fs::remove_all(root);
+}
+
+TEST(the_colormap_is_read_raw_from_a_lump_or_from_the_top_of_a_picture) {
+  namespace cc = ge::classic::content;
+  const fs::path root = fs::temp_directory_path() / "ge_se_files_colormap";
+  fs::remove_all(root);
+  // Quake: 64 rows of 256 indices and one byte after them, as the lump has.
+  constexpr size_t kRows = size_t(64) * 256;
+  std::vector<uint8_t> lump(kRows + 1);
+  for (size_t i = 0; i < lump.size(); i++) lump[i] = uint8_t(i * 7);
+  write_pack(root / std::string(cc::q1_profile().base_dir) / "pak0.pak",
+             {{std::string(cc::q1_profile().colormap), lump}});
+  cl::SearchPath one;
+  std::string error;
+  CHECK_MSG(cl::open_game_dir(root.string(), std::string(cc::q1_profile().base_dir), one, error),
+            error);
+  const std::vector<uint8_t> rows = cc::game_colormap(one);
+  CHECK(rows.size() == kRows && rows[0] == lump[0] && rows.back() == lump[kRows - 1]);
+
+  // Quake II: a picture 256 wide; its first 64 rows.
+  const cc::Profile& two = cc::kProfiles[1];
+  ge::assets::IndexedImage picture;
+  picture.width = 256;
+  picture.height = 80;
+  picture.indices.resize(size_t(256) * 80);
+  for (size_t i = 0; i < picture.indices.size(); i++) picture.indices[i] = uint8_t(i / 256 + i % 3);
+  picture.palette.assign(768, 9);
+  write_pack(root / std::string(two.base_dir) / "pak0.pak",
+             {{std::string(two.colormap), ge::assets::encode_pcx(picture)}});
+  cl::SearchPath q2;
+  CHECK_MSG(cl::open_game_dir(root.string(), std::string(two.base_dir), q2, error, two), error);
+  const std::vector<uint8_t> top = cc::game_colormap(q2, two);
+  CHECK(top.size() == kRows);
+  CHECK(std::equal(top.begin(), top.end(), picture.indices.begin()));
+
+  // A lump too short for 64 rows is no colormap.
+  write_pack(root / std::string(cc::q1_profile().base_dir) / "pak0.pak",
+             {{std::string(cc::q1_profile().colormap), std::vector<uint8_t>(1000, 1)}});
+  cl::SearchPath short_one;
+  CHECK_MSG(
+      cl::open_game_dir(root.string(), std::string(cc::q1_profile().base_dir), short_one, error),
+      error);
+  CHECK(cc::game_colormap(short_one).empty());
   fs::remove_all(root);
 }

@@ -111,6 +111,9 @@ struct Bsp {
   // the casters seen from each light with their cube (casters.hpp's caster_cones), four a row of
   // their atlas: an axis and the cosine of its half-angle widened by the search's reach (2: none)
   caster_cones: array<vec4f, 32>,
+  // the software look (bsp_draw.hpp's Options::software): x 1 on, y a style letter's share of the
+  // 8.8 light, z 1 a luxel's light the brightest of its colours (else their mean), w unused
+  soft: vec4f,
 };
 
 // A shadow map's camera: an origin, three axes (z the way it looks) and its reach: a point
@@ -179,6 +182,12 @@ struct Mover {
 @group(1) @binding(17) var sky_box: texture_2d<f32>;
 // The room round the eye (render/room_probe.hpp, r_reflections_probe), or a 1-texel blank cube.
 @group(1) @binding(18) var room_probe: texture_cube<f32>;
+// The software look's palette indices (draw_data.hpp's Scene::palette_indices: an index / 255 a texel, in
+// the atlas's places and mips) and its colourmap (Scene::colormap: 256 x 64, row 0 the brightest).
+@group(1) @binding(19) var palette_indices: texture_2d<f32>;
+@group(1) @binding(20) var colormap: texture_2d<f32>;
+// The software look's mip a face (bsp_draw.hpp's soft_face_mips): a vertex's level, four a word.
+@group(1) @binding(21) var<storage, read> soft_mips: array<u32>;
 // bsp_draw.hpp's kGridX, kGridY, kGridZ and kGridCells
 const kGridDims = vec3f(32.0, 16.0, 32.0);
 const kGridCells = 16384u;
@@ -198,6 +207,8 @@ fn grid_cell(p: vec3f) -> i32 {
 override kLitOnly: bool = false;
 // The largest colour the half-float target keeps short of infinity, with a margin.
 const kMaxHalf = 60000.0;
+// A map unit, m (brush/map.hpp's kUnitM).
+const kUnitM = 0.025;
 // THE SEE-THROUGH PASS (bsp_draw.hpp's "bsp.liquids"): the liquids' faces blended over the world
 // drawn, by their kind's `bsp.liquid_alpha`, after the fog.
 override kSeeThrough: bool = false;
@@ -234,6 +245,8 @@ struct VsOut {
   @location(5) @interpolate(flat) kind: u32,
   @location(6) lm2: vec2f,
   @location(7) @interpolate(flat) styles: u32,
+  // the software look's mip for the face (`soft_mips`)
+  @location(8) @interpolate(flat) mip: u32,
 };
 
 // The light styles: a texture's frame played at five a second, a style's level now.
@@ -286,6 +299,10 @@ fn vs_main(v: VsIn, @builtin(vertex_index) vi: u32) -> VsOut {
   o.lm = v.lm;
   o.nrm = turned(mover_turn, v.nrm);
   o.rect = v.rect;
+  o.mip = 0u;
+  if (bsp.soft.w > 0.5 && vi / 4u < arrayLength(&soft_mips)) {
+    o.mip = (soft_mips[vi / 4u] >> (8u * (vi % 4u))) & 255u;
+  }
   // An animated texture: the sequence's frame now, from this texture's own place in it.
   let count = (v.anim >> 16u) & 127u;
   if (count > 1u) {
@@ -583,6 +600,108 @@ fn lightmap(lm: vec2f, styles: u32) -> vec3f {
   return mix(vec3f(dot(l, vec3f(0.2126, 0.7152, 0.0722))), l, bsp.paint.z);
 }
 
+// THE SOFTWARE LOOK'S LIGHT (bsp_draw.hpp's Options::software): the luxel at `at` (the light
+// atlas's texel) as a colourmap row in 8.8 fixed point, `extra` (8.8) added to its light: each style's
+// byte times the style's level in whole letters times `bsp.soft.y`, summed, then
+// (255 * 256 - light) >> 2, at least 64 (row 0 the brightest, 63 the darkest).
+fn soft_luxel(at: vec2i, styles: u32, layer: i32, extra: i32) -> i32 {
+  var light = extra;
+  for (var k = 0u; k < 4u; k++) {
+    let id = (styles >> (8u * k)) & 255u;
+    if (id == 255u) {
+      break;
+    }
+    if (id < 64u) {
+      let c = vec3i(round(textureLoad(light_atlas, at + vec2i(0, i32(k) * layer), 0).rgb * 255.0));
+      var b = (c.r + c.g + c.b + 1) / 3;
+      if (bsp.soft.z > 0.5) {
+        // the brightest of the three, a tie going to the blue
+        b = c.b;
+        if (c.r > c.g && c.r > c.b) {
+          b = c.r;
+        } else if (c.g > c.r && c.g > c.b) {
+          b = c.g;
+        }
+      }
+      let adj = i32(round(style_level(id) * 12.0)) * i32(bsp.soft.y);
+      light += b * adj;
+    }
+  }
+  return max((255 * 256 - max(light, 0)) >> 2u, 64);
+}
+
+// THE SOFTWARE LOOK'S TEXEL: the face's texel at `st` (texels of mip 0) at mip `k`, lit through the
+// colourmap as the software renderers' surface blocks light it. A face's luxels sit every 16
+// texels of mip 0 (luxel j at s = 16 j: draw_data.cpp's lightmap places), so a block of 16 >> k
+// texels at mip k lies between four luxels: the light runs down its left and right edges by a
+// sixteenth (an eighth, ...) of their difference a row, each step rounded down, and across a row
+// from the right edge leftward the same way; the texel takes its row's high byte. `lm` is the
+// face's light atlas uv here; `extra` the dynamic lights (8.8) on every luxel alike.
+fn soft_texel(st: vec2f, rect: vec4f, k: u32, lm: vec2f, styles: u32, extra: i32) -> vec3f {
+  let idx = i32(round(textureLoad(palette_indices, wrapped_at(st, rect, k), i32(k)).r * 255.0));
+  var row = 63;
+  if (lm.x >= 0.0) {
+    let size = vec2f(textureDimensions(light_atlas));
+    let layer = i32(round(bsp.info5.x * size.y));
+    // the atlas texel of the luxel at s = t = 0 (a whole number: luxel j's centre is at s = 16 j)
+    let origin = vec2i(round(lm * size - st / 16.0 - 0.5));
+    let bs = 16 >> k;
+    let shift = 4u - k;
+    let u = vec2i(floor(st / f32(1u << k)));
+    let blk = vec2i(floor(vec2f(u) / f32(bs)));
+    let b = u - blk * bs;
+    let a = origin + blk;
+    let t00 = soft_luxel(a, styles, layer, extra);
+    let t10 = soft_luxel(a + vec2i(1, 0), styles, layer, extra);
+    let t01 = soft_luxel(a + vec2i(0, 1), styles, layer, extra);
+    let t11 = soft_luxel(a + vec2i(1, 1), styles, layer, extra);
+    let left = t00 + b.y * ((t01 - t00) >> shift);
+    let right = t10 + b.y * ((t11 - t10) >> shift);
+    let light = right + (bs - 1 - b.x) * ((left - right) >> shift);
+    row = clamp(light >> 8u, 0, 63);
+  }
+  return textureLoad(colormap, vec2i(idx, row), 0).rgb;
+}
+
+// How many screen pixels a texel of the face at `p` spans (the software look's mip scale): the
+// view's pixels a map unit at p's depth (the larger of the two axes' scales), times the face's
+// texture scale in the renderers' four steps: 1 for a texture at a texel a unit or more, 2 from
+// 0.49, 3 from 0.32, else 4 (a texture stretched is read finer). The derivatives give the
+// texture's texels a metre in the face's plane (`dx`, `dy` its texels along the screen's axes,
+// `dpx`, `dpy` the world's).
+fn soft_scale(p: vec3f, dx: vec2f, dy: vec2f, dpx: vec3f, dpy: vec3f, ng: vec3f) -> f32 {
+  let vp = frame.view_proj;
+  let z = max((vp * vec4f(p - frame.eye.xyz, 1.0)).w, 1e-4) / kUnitM;
+  let xs = 0.5 * frame.size.x * length(vec3f(vp[0].x, vp[1].x, vp[2].x));
+  let ys = 0.5 * frame.size.y * length(vec3f(vp[0].y, vp[1].y, vp[2].y));
+  var adjust = 1.0;
+  let r1 = cross(dpy, ng);
+  let r2 = cross(ng, dpx);
+  let det = dot(dpx, r1);
+  if (abs(det) > 1e-14) {
+    let gs = (dx.x * r1 + dy.x * r2) / det;
+    let gt = (dx.y * r1 + dy.y * r2) / det;
+    let len = 0.5 * (length(gs) + length(gt)) * kUnitM;
+    adjust = select(select(select(1.0, 2.0, len < 0.99), 3.0, len < 0.49), 4.0, len < 0.32);
+  }
+  return max(xs, ys) / z * adjust;
+}
+
+// THE SOFTWARE LOOK'S MIP: the level a face's texels are read from, by how many screen pixels a
+// texel spans where the face is nearest (`scale`): 0 from 1 up, 1 from 0.4, 2 from 0.2, else 3,
+// never finer than r_picmip's.
+fn soft_mip(scale: f32) -> u32 {
+  var k = 3u;
+  if (scale >= 1.0) {
+    k = 0u;
+  } else if (scale >= 0.4) {
+    k = 1u;
+  } else if (scale >= 0.2) {
+    k = 2u;
+  }
+  return max(k, u32(max(bsp.detail.x, 0.0)));
+}
+
 // THE DIRECTIONAL SHADE (engine/bake/bake.hpp, `directional_scale`, restated): the rebaked
 // irradiance's factor for the detailed normal `n` of a face whose flat normal is `ng`, under the
 // light's mean direction `d` (its length the share from that way).
@@ -645,6 +764,27 @@ fn sky_box_at(eye_d: vec3f) -> vec3f {
     return textureLoad(sky_box, vec2i(min(floor(uv * size), size - 1.0)), 0).rgb;
   }
   return textureSampleLevel(sky_box, light_sampler, uv, 0).rgb;
+}
+
+// THE SOFTWARE LOOK'S SKY (Options::software, a map with no sky box): the sky texture's two
+// layers as the software renderer lays them over the screen. The eye's way `d`, its height
+// tripled, picks a point on a 128-texel tile: 378 texels along each of the map's flat axes per
+// unit of the way, plus the sky's clock in texels (8 a second, the clock run modulo 512 s). There
+// the near layer (the texture's left half) shows, moved a whole texel more each eighth of a
+// second, where its index is not 0; the far layer (the right half) shows under it, still.
+fn soft_sky(d: vec3f) -> vec3f {
+  let rect = bsp.sky;
+  let t = bsp.info2.x;
+  let sky_t = t - floor(t / 512.0) * 512.0;
+  let e = normalize(vec3f(d.x, d.z, 3.0 * d.y));  // the map's axes, its up tripled
+  let c = vec2i(floor(vec2f(sky_t * 8.0) + 378.0 * e.xy)) & vec2i(127);
+  let shift = i32(floor(sky_t * 8.0));
+  let near = rect.xy + vec2f((c + vec2i(shift)) & vec2i(127));
+  let idx = i32(round(textureLoad(palette_indices, vec2i(near), 0).r * 255.0));
+  if (idx != 0) {
+    return textureLoad(atlas, vec2i(near), 0).rgb;
+  }
+  return textureLoad(atlas, vec2i(rect.xy + vec2f(f32(c.x + 128), f32(c.y))), 0).rgb;
 }
 
 // The classic sky: a far layer and a near one over it (its texel 0 clear), scrolling.
@@ -1232,6 +1372,8 @@ fn shade(in: VsOut) -> FsOut {
     if (bsp.fast_sky.w > 0.5) {
       // r_fastsky: one colour, nothing behind it.
       out.colour = vec4f(bsp.fast_sky.rgb * white, 1);
+    } else if (classic && bsp.soft.x > 0.5 && bsp.sky_box.x < 0.5) {
+      out.colour = vec4f(soft_sky(eye_dir) * white, 1);
     } else if (classic || bsp.info4.y > 0.5) {
       // The map's own sky box when it has one, else the sky texture's two scrolling layers: both
       // linear reads of sRGB textures, so neither is decoded again.
@@ -1337,6 +1479,21 @@ fn shade(in: VsOut) -> FsOut {
     return out;
   }
 
+  if (classic && bsp.soft.x > 0.5 && in.lm.x > -1.5 && in.lm.x < 0.0) {
+    // the software look: a face with no light of its own (none in the map: lit full) as painted
+    out.colour = vec4f(albedo * white, 1.0);
+    return out;
+  }
+  if (classic && bsp.soft.x > 0.5) {
+    let dl = dynamic_light(in.world);
+    let extra = i32(round(max(max(dl.r, dl.g), dl.b) * 128.0 * 12.0 * bsp.soft.y));
+    var k = soft_mip(soft_scale(in.world, dx, dy, dpx, dpy, ng));
+    if (bsp.soft.w > 0.5) {  // the face's own level, from where it comes nearest the eye
+      k = max(in.mip, u32(max(bsp.detail.x, 0.0)));
+    }
+    out.colour = vec4f(soft_texel(st, in.rect, k, in.lm, in.styles, extra) * white, 1.0);
+    return out;
+  }
   if (classic || (!kLitOnly && bsp.info.y < 0.5)) {
     var lit = lightmap(in.lm, in.styles) + dynamic_light(in.world);
     if (classic) {
