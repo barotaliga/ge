@@ -199,6 +199,10 @@ bool late_start_on(const Pacing& p) {
   return p.settings.vsync && p.settings.late_start && p.refresh > 0;
 }
 
+void frame_cost(Pacing& p, uint64_t cpu_ns, uint64_t gpu_span_ns) {
+  if (cpu_ns + gpu_span_ns > 0) p.phase.cost(static_cast<int64_t>(cpu_ns + gpu_span_ns));
+}
+
 void frame_done(Pacing& p, uint64_t done_ns) {
   // From the frame's start to its GPU's last work, less the wait for a free image (the display's).
   if (p.last_ns != 0 && done_ns > p.last_ns + p.acquire_ns)
