@@ -106,6 +106,20 @@ struct Options {
   // a texel spans where the face, clipped to the view, comes nearest the eye (0: the classic mip,
   // the pixel's own footprint).
   uint32_t software_view[2] = {0, 0};
+  // THE GL LOOK (Mode::classic, `software` off): the classic look as the games' 3D-card renderers
+  // drew it. `gl_mip_nearest`: the filtered textures read from the one mip nearest the pixel's
+  // footprint, bilinear inside it, never blended with the next (GL_LINEAR_MIPMAP_NEAREST), with no
+  // taps along a slant. `gl_gamma`: each texel's colour, in the display's values, raised to this
+  // power over the palette's 256 steps before it is filtered ((c + 1) / 256 to the power, rounded
+  // to a step; 1 unchanged: below 1 brighter). `gl_light_gain` times the light of a luxel and
+  // `gl_light_cap` its most (0 none: as bright as the map makes it), each luxel clipped before it
+  // is blended with its neighbours as a lightmap texture is. `gl_glow` false: no texel lights
+  // itself (every texel under the map's light).
+  bool gl_mip_nearest = false;
+  double gl_gamma = 1;
+  double gl_light_gain = 1;
+  double gl_light_cap = 0;
+  bool gl_glow = true;
   double strength = 1;          // the point lights' strength against the classic's
   double dynamic_strength = 1;  // the dynamic lights' (set_dynamic_lights) against the classic's
   // The lights that cast shadows: the cubes kept (light_pick.hpp). Every map light a frame draws
@@ -421,6 +435,10 @@ struct GpuBsp {
   // The software look (Options::software): x 1 on, y a style letter's share (software_step), z 1
   // the brightest of a luxel's three colours (software_brightest), w unused.
   float soft[4];
+  // The GL look: x the texels' gamma (Options::gl_gamma), y the luxels' gain (gl_light_gain), z
+  // their cap (gl_light_cap, 0 none), w flags: 1 no texel lights itself (gl_glow off), 2 the mip
+  // nearest (gl_mip_nearest).
+  float gl[4];
 };
 
 // THE SOFTWARE LOOK'S MIP A FACE (Options::software_view): each face clipped to the view's sides

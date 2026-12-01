@@ -1,9 +1,11 @@
 // plugins/classic/app/look: the picture's cvars take the game's Picture as their defaults (a game
 // that sets a classic look and other strengths keeps them, and its values text never names
-// another default), the shared defaults are the modern look's, and the teamcolor words parse.
+// another default), the shared defaults are the modern look's, and the teamcolor words parse;
+// r_software picks the renderer the classic look draws as, r_opengl its other side.
 //
 // ge:summary Tests a shooter's picture cvars: a game's own defaults, the shared ones, colours
 // ge:keywords test look picture-settings game-defaults r_look r_fx_lights values_for_default
+// ge:keywords r_software r_opengl gl-look
 // ge:skill shooter testing
 #include <cmath>
 #include <string>
@@ -209,4 +211,31 @@ TEST(quake_iis_light_switches_split_the_walls_light_from_the_models) {
   CHECK(o.dlight_falloff == 1 && o.lightmap_saturation == 0.5 && o.lerp_styles);
   p.q2fx.dlight_falloff = 0;
   CHECK(lk::world_options(lk::Look::classic, {}, p).dlight_falloff == 2);
+}
+
+TEST(r_software_picks_the_renderer_the_classic_look_draws_as_and_r_opengl_is_its_other_side) {
+  con::Console c;
+  lk::Picture p;
+  lk::add_cvars(c, p);
+  // The default: the software renderer's: crisp texels lit through the colormap.
+  ge::brush::app::Options o = lk::world_options(lk::Look::classic, {}, p);
+  CHECK(o.software && o.crisp && !o.classic_filtered && o.gl_glow);
+  const con::Synonym* gl = c.cvars().synonym("r_opengl");
+  CHECK(gl != nullptr && c.cvars().synonym_value(*gl) == "0");
+  // r_opengl 1: the 3D-card renderer's: filtered from the nearest mip, no texel lighting itself.
+  c.execute("r_opengl 1");
+  CHECK(!p.software);
+  o = lk::world_options(lk::Look::classic, {}, p);
+  CHECK(!o.software && !o.crisp && o.classic_filtered && o.gl_mip_nearest && !o.gl_glow);
+  // A trilinear mode asked for by name blends the mips; a nearest one keeps the texels square.
+  c.execute("r_texturemode GL_LINEAR_MIPMAP_LINEAR");
+  o = lk::world_options(lk::Look::classic, {}, p);
+  CHECK(o.classic_filtered && !o.gl_mip_nearest);
+  c.execute("r_texturemode GL_NEAREST");
+  CHECK(lk::world_options(lk::Look::classic, {}, p).crisp);
+  // r_opengl 0 is r_software 1 again; the modern look keeps its own filter either way.
+  c.execute("r_texturemode \"\"");
+  c.execute("r_opengl 0");
+  CHECK(p.software && lk::world_options(lk::Look::classic, {}, p).software);
+  CHECK(!lk::world_options(lk::Look::modern, {}, p).crisp);
 }
