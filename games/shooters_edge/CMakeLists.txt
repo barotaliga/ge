@@ -61,6 +61,13 @@ endmacro()
 if(se_unbuilt)
   message(STATUS "Shooter's Edge without the game modules: ${se_unbuilt}")
 endif()
+# A module left out takes its labs and tests with it: any lab or test under its folder, or that
+# includes one of its headers (`shooters_edge/<id>/...`) or its tests' rigs
+# (`shooters_edge_<id>_*.hpp`), is dropped by ge_without_off_plugins.
+foreach(id IN LISTS se_unbuilt)
+  set_property(GLOBAL APPEND PROPERTY GE_OFF_SOURCES "games/shooters_edge/${id}/")
+  set_property(GLOBAL APPEND PROPERTY GE_OFF_INCLUDES "shooters_edge/${id}/" "shooters_edge_${id}_")
+endforeach()
 
 # Its server (server/): the host that runs the classic loop on the run clock with its slots, the
 # bots' seam and the input log, and the mod server over it (the builtins, hooks and extension
