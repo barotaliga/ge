@@ -52,3 +52,11 @@ frames to settle, each 60 frames' median GPU span is read against `r_budget` (8.
 steps one level down and that level becomes the ceiling, under three quarters of it steps one up
 (no higher than 9); a new window size starts over; a level typed or a setting changed by hand ends
 it (`tests/shooters_edge_quality_test.cpp`). **Open:** the Mac's run again.
+
+**2026-12-01 (the Mac's rerun after #1849):** auto settled below 9 and the lag fix stopped halving
+the rate (68 to 90 fps), but auto kept sinking to level 1 with the GPU at ~5 ms of 8.3, and the lag
+fix's estimate read 12 to 13 ms: most of the frame was the wait for a free drawable, and the GPU
+span (first pass to last) counted the GPU's idle gap before the pass onto the drawable. Both now
+read the GPU's busy time on the passes, overlaps once and gaps left out
+(`games/shooters_edge/client/gpu_busy.hpp`, `tests/shooters_edge_client_gpu_busy_test.cpp`).
+**Open:** the Mac's run again (three drawables at 120 Hz from the engine's side).
