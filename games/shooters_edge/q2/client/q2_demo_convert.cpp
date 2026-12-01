@@ -16,11 +16,12 @@
 // ge:keywords demo-convert q2 dm2 protocol-26 protocol-34 suppress-count frame rewrite tv-demo
 // ge:skill shooter
 // ge:test tests/shooters_edge_demo_convert_test.cpp
+#include "shooters_edge/q2/client/q2_demo_convert.hpp"
+
 #include <cstring>
 #include <string>
 #include <vector>
 
-#include "shooters_edge/client/demo_convert.hpp"
 #include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 
 namespace shooters_edge::client {
@@ -133,5 +134,12 @@ struct Q2To34 final : ConvertStream {
 }  // namespace
 
 std::unique_ptr<ConvertStream> q2_to_34_stream() { return std::make_unique<Q2To34>(); }
+
+std::unique_ptr<ConvertStream> q2_convert_stream(DemoFormat from, DemoFormat to) {
+  if (from == DemoFormat::q2 && to == DemoFormat::q2) return q2_to_34_stream();
+  if (from == DemoFormat::q2 && to == DemoFormat::q2_multiview) return q2_to_mvd2_stream();
+  if (from == DemoFormat::q2_multiview && to == DemoFormat::q2) return mvd2_to_q2_stream();
+  return nullptr;
+}
 
 }  // namespace shooters_edge::client

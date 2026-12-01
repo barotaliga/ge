@@ -2,14 +2,16 @@
 //
 // ge:summary Quake II's look bits: see-through, spin, the glow pulse, the shells, the trails
 // ge:keywords q2 render-fx shell glow pulse translucent rotate
-// ge:skill render shooter
+// ge:skill classic render shooter
 // ge:test tests/shooters_edge_q2_look_test.cpp
-#include "shooters_edge/q2/client/q2_look.hpp"
+#include "classic/q2_look.hpp"
 
 #include <algorithm>
 #include <cmath>
 
-namespace shooters_edge::client {
+#include "core/libm/libm.hpp"
+
+namespace ge::classic {
 
 namespace {
 
@@ -42,7 +44,7 @@ int q2_texture_frame(uint32_t effects, int frame, double t) {
   return frame;
 }
 
-double q2_bob_units(double t) { return 5 * std::sin(t * 1000 / 400); }
+double q2_bob_units(double t) { return 5 * core::libm::sin(t * 1000 / 400); }
 
 Q2Look q2_look(uint32_t effects, uint32_t render_fx) {
   Q2Look look;
@@ -128,7 +130,7 @@ bool q2_infra_red(int rdflags, uint32_t render_fx, bool shell, bool full_bright)
 }
 
 void q2_pulse(float rgb[3], double t) {
-  const float gain = static_cast<float>(0.1 * std::sin(7 * t));
+  const float gain = static_cast<float>(0.1 * core::libm::sin(7 * t));
   for (int c = 0; c < 3; c++) rgb[c] = std::max(rgb[c] * 0.8f, rgb[c] + gain);
 }
 
@@ -169,18 +171,4 @@ std::string q2_disguised(std::string_view look) {
   return folder + "/disguise";
 }
 
-bool q2_missile(int effects, Missile& m) {
-  using Kind = Q2Look::Missile;
-  const Q2Look look = q2_look(static_cast<uint32_t>(effects), 0);
-  const Kind kind = look.missile;
-  m.q2_spin = look.spinning;
-  if (kind == Kind::none) return m.q2_spin;
-  m.rocket = kind == Kind::rocket || kind == Kind::grenade;
-  m.grenade = kind == Kind::grenade;
-  m.bolt = kind == Kind::bolt;
-  m.bfg = kind == Kind::bfg;
-  if (kind >= Kind::flag1) m.q2_mark = static_cast<uint8_t>(kind);
-  return true;
-}
-
-}  // namespace shooters_edge::client
+}  // namespace ge::classic

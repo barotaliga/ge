@@ -10,7 +10,8 @@
 //
 // ge:summary Tests for the way through's idle clock and the step given up and tried again
 // ge:keywords test way_parts way_idle idle hopeful city1 way_forgive given-up hangar1
-// ge:keywords way_button_nodes press-nodes e1m1 way_shot_spot shot-spot flyer
+// ge:keywords way_button_nodes press-nodes e1m1 way_shot_spot shot-spot flyer way_dry_node fish
+// ge:keywords way_leave_prey pack zombie e1m3
 // ge:skill shooterbots testing
 #include <memory>
 #include <string>
@@ -169,4 +170,40 @@ TEST(a_monster_on_no_reached_node_is_shot_from_the_spot_found_and_a_flyer_is_not
   w.prey_spot_at[3] = 20;
   CHECK(wp::way_shot_spot(w, g, ledge, 3, reach, 21) == 2);
   CHECK(wp::way_shot_spot(w, g, ledge, 3, [](int32_t) { return false; }, 22) == -1);
+}
+
+TEST(a_fish_is_shot_from_the_nearest_dry_node_reached_and_from_none_when_all_are_wet) {
+  namespace sb = ge::shooterbots;
+  sb::NavGraph g;
+  g.nodes.resize(3);
+  g.nodes[0].origin = {0, 0, 0};      // the bank
+  g.nodes[1].origin = {100, 0, -64};  // in the pool
+  g.nodes[2].origin = {400, 0, 0};    // the far bank
+  const auto all = [](int32_t) { return true; };
+  const ge::shooter::Vec3f fish{120, 0, -80};
+  const std::vector<uint8_t> wet{0, 1, 0};
+  CHECK(wp::way_dry_node(g, wet, 1, fish, all) == 0);
+  CHECK(wp::way_dry_node(g, wet, 1, fish, [](int32_t k) { return k != 0; }) == 2);
+  CHECK(wp::way_dry_node(g, wet, 0, fish, all) == 0);  // a dry node is its own
+  const std::vector<uint8_t> all_wet{1, 1, 1};
+  CHECK(wp::way_dry_node(g, all_wet, 1, fish, all) == -1);
+}
+
+TEST(a_monster_left_is_left_with_the_pack_fought_from_the_same_node_and_no_other) {
+  ge::shooterbots::WayThrough w;
+  w.prey_tries.assign(8, 0);
+  w.prey_left.assign(8, 0);
+  // Zombies 3, 4 and 5 shot from node 20 (one spot by their ledge); 6 fought at node 21.
+  const std::vector<std::pair<int, int32_t>> preys{{3, 20}, {4, 20}, {5, 20}, {6, 21}};
+  wp::way_leave_prey(w, preys, 4, 100);
+  CHECK(w.prey_tries[4] == 1);
+  CHECK(w.prey_left[4] == 100 + ge::shooterbots::kWayRetry_s);
+  CHECK(w.prey_left[3] == 100 + ge::shooterbots::kWayRetry_s);  // the pack waits as long
+  CHECK(w.prey_left[5] == 100 + ge::shooterbots::kWayRetry_s);
+  CHECK(w.prey_tries[3] == 0);  // but keeps its own tries
+  CHECK(w.prey_left[6] == 0);   // one elsewhere is still chased
+  // Left a second time: given up for good, and the pack only waits again.
+  wp::way_leave_prey(w, preys, 4, 200);
+  CHECK(w.prey_left[4] == ge::shooterbots::kWayForever);
+  CHECK(w.prey_left[3] == 200 + ge::shooterbots::kWayRetry_s);
 }

@@ -11,7 +11,9 @@
 // nearest place at the first time, with each one's place at every time, how far it moved, its
 // health and whether it stands on the ground, a row marked DIFFERS where the two part by more
 // than `--tolerance` units, a ground or a health differs, or one side has it and the other not; a
-// chart of each one's move in both games; and our dumps in the original's JSON shape
+// chart of each one's move in both games; the picture's score (the share of pixels within 4 and
+// within 16 levels of the original's on every channel, the mean gap) and the gap pictured; and our
+// dumps in the original's JSON shape
 // (`ours.ents.<n>.json`), so a script can read both alike. Every number is the observed outcome of
 // a run: nothing of the original is read but what its tools printed.
 //
@@ -21,6 +23,7 @@
 // ge:summary Lab: our classic game staged as the original game was, entities and picture compared
 // ge:keywords lab se-original classic-compare original vanilla reference black-box agent_ents
 // ge:keywords monster-positions side-by-side compare-original entity-dump game-time
+// ge:keywords pixel-match picture-score within4
 // ge:skill classic-compare shooter labs
 #include <algorithm>
 #include <cmath>
@@ -56,6 +59,7 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q2/client/q2_adapter.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "vfs/pak.hpp"
@@ -458,6 +462,11 @@ void run(gl::Lab& lab) {
   double t = 0;
   sh::MoveCmd cmd;
   cmd.msec = 13;
+  // The effects run with the world, every tic, so a blast or a flash the map set off on the way
+  // is as old at the shot as it would be in the window (stepped only at the end, every event of
+  // the run would be drawn new: base1's start blasts at 2 s lit the shot at 3 s whole).
+  cl::FxState fx_state = cl::fx_state_for(nullptr);
+  cl::FxFrame fx;
   for (double at : times) {
     while (now() - start + 1e-9 < at) {
       guard();
@@ -466,6 +475,7 @@ void run(gl::Lab& lab) {
       cl::listen_frame(l, cmd);
       t += kTic;
       cl::frame_view(l, shown, 1, t, kTic);
+      cl::step_fx(l, shown, fx_state, t, kTic, fx);
     }
     ours.push_back(sample_ours(l, filter, now() - start));
   }
@@ -610,8 +620,6 @@ void run(gl::Lab& lab) {
     return;
   }
   ge::gpu::Target out = ge::gpu::create_target(*device, "se-original.final", w, h);
-  cl::FxState fx_state = cl::fx_state_for(nullptr);
-  cl::FxFrame fx;
   for (int i = 0; i < 4; ++i) {  // the eye settles where the player stands (no world time)
     stand();
     t += kTic;
@@ -654,6 +662,46 @@ void run(gl::Lab& lab) {
             "moved on one side is the difference to explain.",
             inputs},
            side, gl::Det::measured);
+
+  // THE SCORE: how much of ours is the original's picture. A pixel is within N when every channel
+  // is within N levels of the original's; the mean is over every channel of every pixel. The
+  // difference picture shows each pixel's largest channel gap four times over, black where the
+  // two agree.
+  if (their_shot->width != mine.width || their_shot->height != mine.height) {
+    lab.note("the original's shot is " + std::to_string(their_shot->width) + "x" +
+             std::to_string(their_shot->height) + ", ours " + std::to_string(mine.width) + "x" +
+             std::to_string(mine.height) + ": no score");
+    return;
+  }
+  gl::Picture gap = gl::create_picture(mine.width, mine.height, {0, 0, 0, 255});
+  const size_t pixels = static_cast<size_t>(mine.width) * static_cast<size_t>(mine.height);
+  size_t within4 = 0, within16 = 0;
+  double total = 0;
+  for (size_t i = 0; i < pixels; ++i) {
+    int worst = 0;
+    for (size_t c = 0; c < 3; ++c) {
+      const int d = std::abs(static_cast<int>(their_shot->rgba[i * 4 + c]) -
+                             static_cast<int>(mine.rgba[i * 4 + c]));
+      worst = std::max(worst, d);
+      total += d;
+    }
+    within4 += worst <= 4 ? 1 : 0;
+    within16 += worst <= 16 ? 1 : 0;
+    const auto level = static_cast<uint8_t>(std::min(255, worst * 4));
+    for (size_t c = 0; c < 3; ++c) gap.rgba[i * 4 + c] = level;
+  }
+  const double n = static_cast<double>(pixels);
+  lab.metric("picture.within4", 100.0 * static_cast<double>(within4) / n, "%", gl::Det::measured);
+  lab.metric("picture.within16", 100.0 * static_cast<double>(within16) / n, "%", gl::Det::measured);
+  lab.metric("picture.mean_diff", total / (n * 3), "levels", gl::Det::measured);
+  lab.shot(
+      {"diff", "HOW FAR OURS IS FROM THE ORIGINAL, PIXEL BY PIXEL",
+       "Each pixel's largest channel gap between the two pictures above, four times over: "
+       "black where they agree, white where a channel is 64 or more levels apart.",
+       "Black over most of the frame; a bright wall or floor is light or texture that differs, "
+       "a bright outline a place or an angle that differs.",
+       inputs},
+      gap, gl::Det::measured);
 }
 
 const gl::LabSpec kSpec{

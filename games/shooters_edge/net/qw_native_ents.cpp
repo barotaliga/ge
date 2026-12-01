@@ -33,9 +33,22 @@ enum Field : uint8_t {
   kTint,
   kOriginX,
   kAngleX = kOriginX + 3,
-  kFieldCount = kAngleX + 3,
+  // A player's own (zero on an entity's row): his velocity, the time since his last move, that
+  // move's own milliseconds and axes, and the flags; his angles are his move's view.
+  kVelocityX = kAngleX + 3,
+  kMsec = kVelocityX + 3,
+  kMoveMsec,
+  kForward,
+  kSide,
+  kUp,
+  kPlayerFlags,
+  kFieldCount,
 };
 static_assert(kFieldCount == kNativeRowFields);
+
+// kPlayerFlags: the row is a player's, then his state's bits; his move type above them.
+constexpr uint32_t kIsPlayer = 1, kDead = 2, kGib = 4, kOnGround = 8, kSolid = 16;
+constexpr int kPmShift = 5;
 
 constexpr int kMaxRows = 1024;
 constexpr double kGridHalf = 16384;  // origins over +-16384 on the classic 1/8 unit grid
@@ -46,6 +59,13 @@ gn::FieldSpec count(int bits) {
   f.min = 0;
   f.max = static_cast<double>((1u << bits) - 1);
   f.extrapolate = false;
+  return f;
+}
+
+gn::FieldSpec signed16() {  // a whole number over -32768..32767
+  gn::FieldSpec f = count(16);
+  f.min = -32768;
+  f.max = 32767;
   return f;
 }
 
@@ -88,7 +108,14 @@ gn::Schema native_ents_schema() {
     a.max = 360;
     a.angle = true;
     s.spec[kAngleX + k] = a;
+    s.spec[kVelocityX + k] = signed16();
   }
+  s.spec[kMsec] = count(8);
+  s.spec[kMoveMsec] = count(8);
+  s.spec[kForward] = signed16();
+  s.spec[kSide] = signed16();
+  s.spec[kUp] = signed16();
+  s.spec[kPlayerFlags] = count(8);
   s.input_size = kNativeMoveBytes;  // a move (no step: the server's loop runs it)
   return s;
 }
@@ -111,6 +138,7 @@ gn::ReplicateConfig native_ents_config() {
 }
 
 void native_row(const EntityState& st, double* row) {
+  for (int f = kVelocityX; f < kFieldCount; f++) row[f] = 0;
   row[kNumber] = st.number;
   row[kModel] = st.modelindex;
   row[kFrame] = st.frame;
@@ -151,6 +179,65 @@ EntityState native_row_state(const double* row) {
   return st;
 }
 
+void native_player_row(const PlayerState& p, double* row) {
+  EntityState st;
+  st.number = p.slot + 1;
+  st.modelindex = p.modelindex;
+  st.frame = p.frame;
+  st.skin = p.skin;
+  st.effects = p.effects;
+  st.alpha = p.alpha;
+  st.scale = p.scale;
+  st.origin = p.origin;
+  st.angles = p.command.angles;
+  native_row(st, row);
+  const float v[3] = {p.velocity.x, p.velocity.y, p.velocity.z};
+  for (int k = 0; k < 3; k++) row[kVelocityX + k] = v[k];
+  row[kMsec] = p.msec;
+  row[kMoveMsec] = p.command.msec;
+  row[kForward] = p.command.forward;
+  row[kSide] = p.command.side;
+  row[kUp] = p.command.up;
+  row[kPlayerFlags] = static_cast<double>(kIsPlayer | (p.dead ? kDead : 0) | (p.gib ? kGib : 0) |
+                                          (p.onground ? kOnGround : 0) | (p.solid ? kSolid : 0) |
+                                          static_cast<uint32_t>(p.pm) << kPmShift);
+}
+
+bool native_row_is_player(const double* row) {
+  return (static_cast<uint32_t>(row[kPlayerFlags]) & kIsPlayer) != 0;
+}
+
+PlayerState native_row_player(const double* row) {
+  const auto n = [&](int f) { return static_cast<int>(row[f]); };
+  const EntityState st = native_row_state(row);
+  PlayerState p;
+  p.slot = st.number - 1;
+  p.modelindex = st.modelindex;
+  p.frame = st.frame;
+  p.skin = st.skin;
+  p.effects = st.effects;
+  p.alpha = st.alpha;
+  p.scale = st.scale;
+  p.origin = st.origin;
+  p.velocity = {static_cast<float>(row[kVelocityX]), static_cast<float>(row[kVelocityX + 1]),
+                static_cast<float>(row[kVelocityX + 2])};
+  p.has_msec = true;
+  p.msec = n(kMsec);
+  p.has_command = true;
+  p.command.angles = st.angles;
+  p.command.msec = static_cast<uint8_t>(n(kMoveMsec));
+  p.command.forward = static_cast<int16_t>(n(kForward));
+  p.command.side = static_cast<int16_t>(n(kSide));
+  p.command.up = static_cast<int16_t>(n(kUp));
+  const auto flags = static_cast<uint32_t>(n(kPlayerFlags));
+  p.dead = (flags & kDead) != 0;
+  p.gib = (flags & kGib) != 0;
+  p.onground = (flags & kOnGround) != 0;
+  p.solid = (flags & kSolid) != 0;
+  p.pm = static_cast<PmType>(flags >> kPmShift);
+  return p;
+}
+
 void native_move_write(const NativeMove& m, uint8_t* out) {
   gn::Writer w = gn::make_writer(out, kNativeMoveBytes);
   gn::write_u8(w, m.cmd.msec);
@@ -182,6 +269,16 @@ NativeMove native_move_read(const uint8_t* in) {
   m.acked = gn::read_u16(r);
   return m;
 }
+
+namespace {
+
+// A player whose state a frame sends (in the rules' game, not a spectator).
+bool in_game(const QwServer& s, int k) {
+  return s.clients[k].rules_active && !s.clients[k].spectator &&
+         s.game->sv.clients[static_cast<size_t>(k)].active;
+}
+
+}  // namespace
 
 void native_ents_start(NativeEntsServer& e, gn::Node& node) {
   gn::ReplicateConfig c = native_ents_config();
@@ -231,14 +328,24 @@ void native_ents_frame(NativeEntsServer& e, const QwServer& s) {
   double row[kNativeRowFields];
   for (int n = 0; n < static_cast<int>(e.id_of.size()); n++) {
     uint16_t& id = e.id_of[static_cast<size_t>(n)];
-    const bool exists = n > sv.set.maxclients && n < top && !sv.edicts[static_cast<size_t>(n)].free;
-    const EntityState st = exists ? entity_state(s, n) : EntityState{};
-    if (st.modelindex == 0) {
-      if (id != gn::kNoEntity) gn::replicate_despawn(e.rep, id);
-      id = gn::kNoEntity;
-      continue;
+    if (n >= 1 && n <= sv.set.maxclients) {  // a player's row, while he is in the game
+      if (!in_game(s, n - 1)) {
+        if (id != gn::kNoEntity) gn::replicate_despawn(e.rep, id);
+        id = gn::kNoEntity;
+        continue;
+      }
+      native_player_row(player_state(s, n - 1, -1), row);
+    } else {
+      const bool exists =
+          n > sv.set.maxclients && n < top && !sv.edicts[static_cast<size_t>(n)].free;
+      const EntityState st = exists ? entity_state(s, n) : EntityState{};
+      if (st.modelindex == 0) {
+        if (id != gn::kNoEntity) gn::replicate_despawn(e.rep, id);
+        id = gn::kNoEntity;
+        continue;
+      }
+      native_row(st, row);
     }
-    native_row(st, row);
     if (id == gn::kNoEntity)
       id = gn::replicate_spawn(e.rep, -1, row);
     else
@@ -257,10 +364,20 @@ void native_ents_frame(NativeEntsServer& e, const QwServer& s) {
     if (peer < 0) continue;
     visible_entities(s, j, e.scratch);
     std::vector<uint8_t>& seen = e.seen[static_cast<size_t>(peer)];
-    for (const EntityState& st : e.scratch) {
-      const uint16_t id = e.id_of[static_cast<size_t>(st.number)];
+    const auto see = [&](int number) {
+      const uint16_t id = e.id_of[static_cast<size_t>(number)];
       const int i = id == gn::kNoEntity ? -1 : index_of(e.rep, id);
       if (i >= 0) seen[static_cast<size_t>(i)] = 1;
+    };
+    for (const EntityState& st : e.scratch) see(st.number);
+    // The other players he would be sent a player's state of (his own and the one he tracks come
+    // on the classic frame).
+    const sh::Vec3f me = sv.edicts[static_cast<size_t>(j) + 1].origin;
+    for (int k = 0; k < sh::kMaxClients; k++) {
+      if (k == j || k == c.track || !in_game(s, k)) continue;
+      const sh::Vec3f it = sv.edicts[static_cast<size_t>(k) + 1].origin;
+      if (s.game->vis && !s.game->vis(s.game->vis_ctx, me, it, true)) continue;
+      see(k + 1);
     }
   }
   e.rep.config.visible_ctx = &e;  // where the server is now, should it have moved
@@ -284,8 +401,10 @@ void native_ents_move(NativeEntsClient& e, const NativeMove& m) {
   gn::replicate_client_input(e.rep, in);
 }
 
-bool native_ents_read(const NativeEntsClient& e, std::vector<EntityState>& out) {
+bool native_ents_read(const NativeEntsClient& e, std::vector<EntityState>& out,
+                      std::vector<PlayerState>* players) {
   out.clear();
+  if (players != nullptr) players->clear();
   if (!e.on || !e.rep.has_snapshot) return false;
   const gn::Snap& snap = e.rep.ring[e.rep.newest % e.rep.ring.size()];
   if (!snap.valid) return false;
@@ -293,8 +412,14 @@ bool native_ents_read(const NativeEntsClient& e, std::vector<EntityState>& out) 
   double row[kNativeRowFields] = {};
   for (const gn::Row& r : snap.rows) {
     for (int f = 0; f < kNativeRowFields; f++) row[f] = gn::dequantize(schema.spec[f], r.q[f]);
-    out.push_back(native_row_state(row));
+    if (!native_row_is_player(row))
+      out.push_back(native_row_state(row));
+    else if (players != nullptr)
+      players->push_back(native_row_player(row));
   }
+  if (players != nullptr)
+    std::sort(players->begin(), players->end(),
+              [](const PlayerState& a, const PlayerState& b) { return a.slot < b.slot; });
   std::sort(out.begin(), out.end(),
             [](const EntityState& a, const EntityState& b) { return a.number < b.number; });
   return true;

@@ -24,7 +24,7 @@
 // ge:keywords q2 render-fx effects shell quad invulnerability translucent glow pulse rotate
 // ge:keywords colour-shell power-shield god-mode see-through items-glow trails power_look
 // ge:keywords r_powershells r_itempulse q1-shells disguise use-disguise q2_disguised
-// ge:skill render shooter
+// ge:skill classic render shooter
 // ge:test tests/shooters_edge_q2_look_test.cpp
 #pragma once
 
@@ -34,9 +34,7 @@
 #include <string_view>
 #include <vector>
 
-#include "shooters_edge/client/demo_fx.hpp"
-
-namespace shooters_edge::client {
+namespace ge::classic {
 
 // The effect bits (the entity's `effects`) this client reads.
 inline constexpr uint32_t kSqRotate = 1u, kSqGib = 2u, kSqBob = 4u, kSqBlaster = 8u,
@@ -158,8 +156,4 @@ std::string q2_custom_skin(uint32_t render_fx, int skin, std::span<const std::st
 // The glow's pulse on a light (each channel, 0..1 a lightmap's white) at the picture's clock `t`.
 void q2_pulse(float rgb[3], double t);
 
-// What a Quake II entity flies as by its effect bits (a rocket, a grenade, a bolt, the BFG's ball);
-// false: none of them.
-bool q2_missile(int effects, Missile& kind);
-
-}  // namespace shooters_edge::client
+}  // namespace ge::classic

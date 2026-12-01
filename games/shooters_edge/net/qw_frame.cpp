@@ -307,6 +307,8 @@ ge::classic::WeaponState weapon_state(const sv::RulesWorld& w, int slot, int fra
   return ws;
 }
 
+}  // namespace
+
 PlayerState player_state(const QwServer& s, int about, int to) {
   const sh::Server& sv = s.game->sv;
   const sh::Edict& e = sv.edicts[static_cast<size_t>(about) + 1];
@@ -335,7 +337,8 @@ PlayerState player_state(const QwServer& s, int about, int to) {
   p.skin = row.skin;
   p.effects = row.effects;
   // The weapon frame goes to the player himself and to a spectator tracking him.
-  if ((about == to || s.clients[static_cast<size_t>(to)].track == about) && w.weapon_frames) {
+  if (to >= 0 && (about == to || s.clients[static_cast<size_t>(to)].track == about) &&
+      w.weapon_frames) {
     p.has_weaponframe = true;
     p.weaponframe = static_cast<int>(w.clients[about].numbers.weapon_frame);
     // Weapon prediction: the player's own weapon state on the server's clock (a spectator
@@ -357,8 +360,6 @@ PlayerState player_state(const QwServer& s, int about, int to) {
   }
   return p;
 }
-
-}  // namespace
 
 int32_t items_word(const sv::RulesWorld& w, const sv::PlayerNumbers& n) {
   const auto bits = [](float f) { return static_cast<uint32_t>(static_cast<int32_t>(f)); };
@@ -572,6 +573,7 @@ void send_frames(QwServer& s) {
         moved.ints = {static_cast<int32_t>(c.moved)};
         write_svc(w, moved, ctx_of(c));
       }
+      const bool carried = s.tunnel && gn::tunnel_carried(*s.tunnel, c.address);
       for (int k = 0; k < sh::kMaxClients; k++) {
         if (!s.clients[k].rules_active || s.clients[k].spectator) continue;
         if (!s.game->sv.clients[static_cast<size_t>(k)].active) continue;
@@ -580,11 +582,14 @@ void send_frames(QwServer& s) {
         // The player a spectator tracks is sent wherever he is, so its camera never loses him.
         if (k != j && k != c.track && s.game->vis && !s.game->vis(s.game->vis_ctx, me, it, true))
           continue;
+        // Through the node the other players come on the snapshots (qw_native_ents.hpp); his own
+        // and the one he tracks stay here, in step with the moves his prediction starts from.
+        if (carried && k != j && k != c.track) continue;
         write_byte(w, svc::playerinfo);
         write_playerinfo(w, player_state(s, k, j), c.ext);
       }
       // A client through the node has its entities on the node's snapshots (qw_native_ents.hpp).
-      const bool snapshots = s.tunnel && gn::tunnel_carried(*s.tunnel, c.address);
+      const bool snapshots = carried;
       if (snapshots)
         ents.clear();
       else

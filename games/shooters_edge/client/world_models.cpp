@@ -25,6 +25,7 @@
 #include "classic/enhance/replace.hpp"
 #include "classic/enhance/shells.hpp"
 #include "classic/flash_blend.hpp"
+#include "classic/q2_look.hpp"
 #include "classic/vweps.hpp"
 #include "core/output.hpp"
 #include "morph/read.hpp"
@@ -33,7 +34,6 @@
 #include "shooters_edge/app/figure_frames.hpp"
 #include "shooters_edge/client/model_shadow.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/q2/client/q2_look.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/qc_server.hpp"
 #include "vfs/search.hpp"
@@ -114,7 +114,7 @@ void frames_of(const ModelKind& k, const Placed& p, double at, uint32_t& a, uint
 // clock `t`, shared so every such entity steps together; its own flow between frames set aside.
 Placed q2_cycled(const Placed& p, double t) {
   Placed c = p;
-  c.frame = q2_texture_frame(uint32_t(p.q2_anim), p.frame, t);
+  c.frame = ge::classic::q2_texture_frame(uint32_t(p.q2_anim), p.frame, t);
   c.frame_from = -1;
   c.lerp = false;
   return c;
@@ -624,13 +624,13 @@ void place_models(const Listen& l, std::vector<Placed>& out) {
       p.turns = row.turns;
       if (row.carried_model > 0 && row.carried_model < models) p.carried = row.carried_model;
       if (q2) {  // Quake II's look bits: an item's glow, a power's shell
-        const Q2Look look =
-            q2_look(static_cast<uint32_t>(row.effects), static_cast<uint32_t>(row.render_fx));
+        const ge::classic::Q2Look look = ge::classic::q2_look(static_cast<uint32_t>(row.effects),
+                                                              static_cast<uint32_t>(row.render_fx));
         p.pulse = look.pulse;
         p.spinning = look.spinning;
         p.bobs = look.bobs;
         p.full_bright = look.full_bright;
-        p.bolt = look.missile == Q2Look::Missile::bolt;
+        p.bolt = look.missile == ge::classic::Q2Look::Missile::bolt;
         p.min_light = look.min_light;
         p.no_shadow = look.no_shadow;
         p.shell = look.shell;
@@ -651,16 +651,17 @@ void place_models(const Listen& l, std::vector<Placed>& out) {
       p.bottom = colour_row(c, "bottomcolor", 0);
       p.skin_name = sv::info_value(c.userinfo, "skin");
       if (q2 && size_t(e) < s.world.entities.size() &&
-          (uint32_t(s.world.entities[size_t(e)].render_fx) & kRfUseDisguise) != 0)
-        p.skin_name = q2_disguised(p.skin_name);
+          (uint32_t(s.world.entities[size_t(e)].render_fx) & ge::classic::kRfUseDisguise) != 0)
+        p.skin_name = ge::classic::q2_disguised(p.skin_name);
       p.model_name = sv::info_value(c.userinfo, "model");
       p.side = models::side_of(teamplay, mine, sv::info_value(c.userinfo, "team"));
     }
     out.push_back(p);
     if (q2 && size_t(e) < s.world.entities.size() &&
-        (s.world.entities[size_t(e)].effects & int(kSqPowerScreen)) != 0) {
+        (s.world.entities[size_t(e)].effects & int(ge::classic::kSqPowerScreen)) != 0) {
       // A power screen that took a blow: its plate, frame 0, where its bearer stands, green.
-      const auto plate = std::find(s.models.begin(), s.models.end(), kSqPowerScreenModel);
+      const auto plate =
+          std::find(s.models.begin(), s.models.end(), ge::classic::kSqPowerScreenModel);
       if (plate != s.models.end()) {
         Placed w = p;
         w.entity = e + kPlateEntity;
@@ -744,6 +745,7 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
                        const br::Map& map, const ModelLoad& load, const GameAdapter& game) {
   ModelsRead m;
   m.alias_pitch_up = !game.pitch_down;
+  const std::string_view own_player = game.game != nullptr ? game.game->player_model : kPlayerModel;
   std::vector<gr::MorphModel>& morphs = m.morphs;
   // The skins with enhanced copies: the morph model, its pack's own skin, the copy and its scale.
   struct Enhanced {
@@ -839,7 +841,7 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
       const mo::Model& model = opened.morph;
       k.is = ModelKind::Is::alias;
       // The visible weapons' body wears each player's skin and colours as the figure does.
-      k.player = name == kPlayerModel || (vwep && i == vwep_at);
+      k.player = (name == own_player && !own_player.empty()) || (vwep && i == vwep_at);
       if (k.player)
         for (const mo::Frame& fr : model.frames) {
           m.player_frames.push_back(fr.name);
@@ -1037,7 +1039,7 @@ void place_brushes(const WorldModels& m, std::span<const Placed> placed, double 
     // centre (pitch not reversed: that is the vertex-animated models' own quirk).
     const float ang[3] = {p.angles.x, p.angles.y, p.angles.z};
     if (ang[0] != 0 || ang[1] != 0 || ang[2] != 0) models::rotation_of(ang, false, mv.rotation);
-    mv.frame = p.q2_anim < 0 ? -1 : q2_texture_frame(uint32_t(p.q2_anim), p.frame, t);
+    mv.frame = p.q2_anim < 0 ? -1 : ge::classic::q2_texture_frame(uint32_t(p.q2_anim), p.frame, t);
   }
 }
 
@@ -1237,14 +1239,14 @@ namespace {
 // Quake II's shell over the plain draw `plain` (q2_look.hpp): the same model, pose and
 // motion, pushed out along its normals, one flat colour, see-through; its colour pulses with the
 // glow.
-void add_shell(WorldModels& m, const Placed& p, const PowerLook& look, const gr::MorphDraw& plain,
-               double t) {
+void add_shell(WorldModels& m, const Placed& p, const ge::classic::PowerLook& look,
+               const gr::MorphDraw& plain, double t) {
   if (m.morph_draws.size() >= gr::kMaxMorphDraws) return;
   gr::MorphDraw shell = plain;
-  shell.shell_push = float(kSqShellPushUnits * br::kUnitM) * p.scale;
+  shell.shell_push = float(ge::classic::kSqShellPushUnits * br::kUnitM) * p.scale;
   for (int c = 0; c < 3; c++) shell.shell[c] = look.shell_rgb[c];
-  if (look.pulse) q2_pulse(shell.shell, t);
-  shell.alpha = kSqShellAlpha;
+  if (look.pulse) ge::classic::q2_pulse(shell.shell, t);
+  shell.alpha = ge::classic::kSqShellAlpha;
   shell.burn = {};
   shell.blood = {};
   m.morph_draws.push_back(shell);
@@ -1446,7 +1448,8 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       frames_of(k, p, at, frame_a, frame_b, blend);
     }
     for (int c = 0; c < 3; c++) g.now.position[c] = w[c];
-    if (p.bobs && !in_place.items_still) g.now.position[1] += float(q2_bob_units(t) * br::kUnitM);
+    if (p.bobs && !in_place.items_still)
+      g.now.position[1] += float(ge::classic::q2_bob_units(t) * br::kUnitM);
     float ang[3] = {p.angles.x, p.angles.y, p.angles.z};
     const bool turns = p.turns || (p.turns_as_q2 && k.q2_turns);
     if (k.spin || turns) ang[1] = float(std::fmod(t * kSpinDegPerS, 360.0));
@@ -1457,7 +1460,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     if (p.spinning && !turns) {  // upside down, its own yaw turned on 500 degrees a second
       ang[0] = 0;
       ang[2] = 180;
-      ang[1] = float(std::fmod(t * kSqSpinDegPerS + p.angles.y, 360.0));
+      ang[1] = float(std::fmod(t * ge::classic::kSqSpinDegPerS + p.angles.y, 360.0));
     }
     models::rotation_of(ang, k.is == ModelKind::Is::alias && m.alias_pitch_up, g.now.rotation);
     g.now.frame_a = frame_a;
@@ -1558,15 +1561,16 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     }
     g.smooth = smooth;
     g.light_in_white = true;
-    PowerIn power_in{.q2 = q2,
-                     .player = p.entity > 0 && p.entity <= sh::kMaxClients,
-                     .effects = static_cast<uint32_t>(p.effects),
-                     .model_flags = k.flags,
-                     .shell = p.shell,
-                     .pulse = p.pulse};
+    ge::classic::PowerIn power_in{.q2 = q2,
+                                  .player = p.entity > 0 && p.entity <= sh::kMaxClients,
+                                  .effects = static_cast<uint32_t>(p.effects),
+                                  .model_flags = k.flags,
+                                  .shell = p.shell,
+                                  .pulse = p.pulse};
     for (int c = 0; c < 3; c++) power_in.shell_rgb[c] = p.shell_rgb[c];
-    const PowerLook power = power_look(power_in, in_place.power_shells, in_place.item_pulse);
-    if (power.pulse && !power.shell) q2_pulse(g.ambient, t);  // an item's glow
+    const ge::classic::PowerLook power =
+        ge::classic::power_look(power_in, in_place.power_shells, in_place.item_pulse);
+    if (power.pulse && !power.shell) ge::classic::q2_pulse(g.ambient, t);  // an item's glow
     if (p.holo_blue > 0) hologram_light(g, p.holo_blue);
     if (!p.shell_only) m.morph_draws.push_back(g);
     if (in_place.shadows > 0 && !p.shell_only) add_shadow(m, p, k, lit, in_place.shadows, !q2, g);

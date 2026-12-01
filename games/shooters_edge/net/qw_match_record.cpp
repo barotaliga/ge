@@ -13,6 +13,7 @@
 #include <ctime>
 #include <system_error>
 
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 
@@ -48,7 +49,8 @@ fs::path temp_file(const fs::path& dir) { return dir / "temp" / "_match_.qwd"; }
 // The waiting recording moved to its name; the line said.
 std::string save_match(MatchAuto& m) {
   m.waiting = false;
-  const std::string stem = client::free_match_file(m.dir, m.name, {"qwd", "qwz", "mvd", "dm2"});
+  const std::string stem =
+      client::free_match_file(m.dir, m.name, client::recording_extensions({"qwd", "qwz", "mvd"}));
   if (stem.empty()) return "Every name from " + m.name + "_000 to _999 is taken; nothing saved.";
   const fs::path to = m.dir / (stem + ".qwd");
   std::error_code ec;

@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 
 namespace shooters_edge::client {
@@ -92,14 +93,15 @@ std::unique_ptr<ConvertStream> client_to_single_stream() {
 }
 
 bool convert_supported(DemoFormat from, DemoFormat to) {
-  return (from == DemoFormat::single &&
-          (to == DemoFormat::multiview || to == DemoFormat::client || to == DemoFormat::single)) ||
-         (from == DemoFormat::multiview &&
-          (to == DemoFormat::client || to == DemoFormat::single)) ||
-         (from == DemoFormat::client &&
-          (to == DemoFormat::multiview || to == DemoFormat::single)) ||
-         ((from == DemoFormat::q2 || from == DemoFormat::q2_multiview) && to == DemoFormat::q2) ||
-         (from == DemoFormat::q2 && to == DemoFormat::q2_multiview);
+  const bool ours =
+      (from == DemoFormat::single &&
+       (to == DemoFormat::multiview || to == DemoFormat::client || to == DemoFormat::single)) ||
+      (from == DemoFormat::multiview && (to == DemoFormat::client || to == DemoFormat::single)) ||
+      (from == DemoFormat::client && (to == DemoFormat::multiview || to == DemoFormat::single));
+  if (ours) return true;
+  for (const ClientModule* m : client_modules())  // a game module's own pairs
+    if (m->convert_stream != nullptr && m->convert_stream(from, to) != nullptr) return true;
+  return false;
 }
 
 std::string format_words(DemoFormat f) {
@@ -152,23 +154,15 @@ bool convert_begin(DemoConvert& c, DemoFormat from, DemoFormat to, const Convert
     c.stream = client_to_single_stream();
     return true;
   }
-  if (from == DemoFormat::q2 && to == DemoFormat::q2) {
-    c.stream = q2_to_34_stream();
-    return true;
-  }
-  if (from == DemoFormat::q2 && to == DemoFormat::q2_multiview) {
-    c.stream = q2_to_mvd2_stream();
-    return true;
-  }
-  if (from == DemoFormat::q2_multiview && to == DemoFormat::q2) {
-    c.stream = mvd2_to_q2_stream();
-    return true;
-  }
+  for (const ClientModule* m : client_modules())  // a game module's own pairs
+    if (m->convert_stream != nullptr)
+      if (c.stream = m->convert_stream(from, to); c.stream) return true;
   const std::string cl = plain_extension(DemoFormat::client);
   error = "a " + format_words(from) + " does not convert to a " + format_words(to) +
           " yet: a .dem converts to a .mvd, a " + cl + " or a protocol 15 .dem, a .mvd to a " + cl +
-          " or a .dem of one player's view, a " + cl + " to a .mvd or a .dem, and a .dm2 to a" +
-          " protocol 34 .dm2 or a .mvd2, and a .mvd2 to a .dm2 of one player's view";
+          " or a .dem of one player's view, and a " + cl + " to a .mvd or a .dem";
+  for (const ClientModule* m : client_modules())
+    if (m->convert_words != nullptr) error += std::string("; ") + m->convert_words;
   return false;
 }
 

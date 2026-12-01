@@ -16,9 +16,9 @@
 #include <utility>
 #include <vector>
 
+#include "classic/q2_look.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/q2/client/q2_flash_fx.hpp"
-#include "shooters_edge/q2/client/q2_look.hpp"
 #include "shooters_edge/q2/client/q2_model_fx.hpp"
 #include "shooters_edge/q2/client/q2_temp_fx.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
@@ -181,10 +181,10 @@ void q2_listen_frame_fx(Listen& l, const sv::RulesCommon& s) {
 }
 
 bool q2_effects_mark(int effects, Missile& m) {
-  const Q2Look look = q2_look(static_cast<uint32_t>(effects), 0);
-  const Q2Look::Missile k = look.missile;
-  if (k < Q2Look::Missile::flag1 && !look.spinning) return false;
-  if (k >= Q2Look::Missile::flag1) m.q2_mark = static_cast<uint8_t>(k);
+  const ge::classic::Q2Look look = ge::classic::q2_look(static_cast<uint32_t>(effects), 0);
+  const ge::classic::Q2Look::Missile k = look.missile;
+  if (k < ge::classic::Q2Look::Missile::flag1 && !look.spinning) return false;
+  if (k >= ge::classic::Q2Look::Missile::flag1) m.q2_mark = static_cast<uint8_t>(k);
   m.q2_spin = look.spinning;
   return true;
 }
