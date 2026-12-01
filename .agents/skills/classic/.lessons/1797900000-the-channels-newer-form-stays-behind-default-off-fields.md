@@ -1,7 +1,7 @@
 ---
 title: The channel's newer form stays behind fields that default to the old one
 date: 2026-11-21
-scope: plugins/classic/protocol/channel
+scope: genres/classic/protocol/channel
 concepts: [classic, channel, qport, fragments, protocol-36, net]
 ---
 

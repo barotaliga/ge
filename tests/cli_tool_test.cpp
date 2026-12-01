@@ -15,10 +15,10 @@ namespace fs = std::filesystem;
 TEST(tool_lists_plugins_with_a_tool_source) {
   const fs::path repo = fs::temp_directory_path() / "ge_cli_tool_test";
   fs::remove_all(repo);
-  fs::create_directories(repo / "plugins/alpha/tool");
-  fs::create_directories(repo / "plugins/beta");
-  fs::create_directories(repo / "plugins/gamma/tool");  // a tool folder with no source
-  std::ofstream(repo / "plugins/alpha/tool/main.cpp") << "int main() {}\n";
+  fs::create_directories(repo / "genres/alpha/tool");
+  fs::create_directories(repo / "genres/beta");
+  fs::create_directories(repo / "genres/gamma/tool");  // a tool folder with no source
+  std::ofstream(repo / "genres/alpha/tool/main.cpp") << "int main() {}\n";
   const auto tools = ge::cli::plugin_tools(repo);
   CHECK(tools.size() == 1 && tools[0] == "alpha");
   fs::remove_all(repo);

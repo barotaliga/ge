@@ -22,12 +22,12 @@
 #include <vector>
 
 #include "assets/sha256.hpp"
-#include "console/cvar.hpp"
-#include "lab/lab.hpp"
 #include "shooters_edge/classicenhance/labs/fixtures.hpp"
 #include "shooters_edge/classicenhance/menu.hpp"
 #include "shooters_edge/classicenhance/pipeline.hpp"
 #include "shooters_edge/classicenhance/progress.hpp"
+#include "console/cvar.hpp"
+#include "lab/lab.hpp"
 #include "ui/background.hpp"
 #include "ui/menu_view.hpp"
 #include "ui/raster.hpp"
@@ -154,8 +154,7 @@ void run(ge::lab::Lab& lab) {
   const ce::BoardView cancelled = stopped.boards.back();
   if (stopped.ok || !cancelled.failed) {
     lab.fail("cancelling the run did not stop it",
-             "check Reports::item in games/shooters_edge/classicenhance/pipeline.cpp reads "
-             "RunOptions::cancel. "
+             "check Reports::item in games/shooters_edge/classicenhance/pipeline.cpp reads RunOptions::cancel. "
              "Skill: classicenhance.");
   }
 
@@ -182,7 +181,7 @@ void run(ge::lab::Lab& lab) {
       std::string what = id;
       what.append(": ").append(p);
       lab.fail(what,
-               "fix the words in plugins/classic/enhance_switches.cpp or menu.cpp; rerun `make lab "
+               "fix the words in genres/classic/enhance_switches.cpp or menu.cpp; rerun `make lab "
                "LAB=classic-menu`. Skill: classicenhance.");
     }
     MenuView view;
@@ -310,7 +309,7 @@ const ge::lab::LabSpec kSpec{
     ge::lab::LabKind::picture,
     "game:shooters_edge",
     "games/shooters_edge/classicenhance/menu.hpp, games/shooters_edge/classicenhance/progress.hpp, "
-    "plugins/classic/enhance_switches.hpp",
+    "genres/classic/enhance_switches.hpp",
     "classicenhance",
     "Does the classic-enhance menu read at a desktop's and a phone's size, can the player watch "
     "every stage of the enhancing until it is done, and is every enhancement a switch?",

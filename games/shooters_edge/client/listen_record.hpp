@@ -107,7 +107,7 @@ struct ListenRecorder {
   // (`.ged`) at the level's end; null: the multiview form above.
   std::unique_ptr<GameRecording> game;
   // The map's place names as they are when the recording begins, kept in it (`//loc` lines,
-  // plugins/classic/locs.hpp) so it plays back with them; null: none kept.
+  // genres/classic/locs.hpp) so it plays back with them; null: none kept.
   const ge::classic::Locs* places = nullptr;
   ~ListenRecorder();
 };

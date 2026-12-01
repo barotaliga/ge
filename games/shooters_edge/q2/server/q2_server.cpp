@@ -237,7 +237,7 @@ void register_cvars(Q2Server& s) {
        .flags = con::kServer,
        .help = "The aim help's leeway up and down for a player granted it, in units at the target.",
        .values = "0: no vertical help; N: that many units (48 the default)"});
-  // The view's motion (plugins/classic/q2_view.hpp): the run's tilt and the stride's bob.
+  // The view's motion (genres/classic/q2_view.hpp): the run's tilt and the stride's bob.
   for (const auto& [name, fallback, help] :
        {std::tuple{"run_pitch", "0.002", "How far running forward dips the view, a unit of speed."},
         std::tuple{"run_roll", "0.005",
@@ -890,7 +890,7 @@ sh::Vec3f figure_angles(const Q2Server& s, const Q2Player& p) {
   return {pitch / 3, p.view_angles.y, (side < 0 ? -lean : lean) * 4};
 }
 
-// The player's view this frame (plugins/classic/q2_view.hpp): the bob, the tilts and the kicks
+// The player's view this frame (genres/classic/q2_view.hpp): the bob, the tilts and the kicks
 // into `Q2Player::seen`; dead, the view lying on its side, looking up at the killer.
 void view_frame(Q2Server& s, int slot) {
   Q2Player& p = s.players[slot];
@@ -1671,7 +1671,7 @@ bool sq_console(void* r, const std::string& line) {
     // (stop the server when the map is missing) is taken off.
     std::string text(ge::progs::word(w, 1));
     if (!text.empty() && text.front() == '!') text.erase(0, 1);
-    const LevelString ls = level_string(text);
+    const ge::classic::LevelString ls = ge::classic::level_string(text);
     s.pending_map = ls.map;
     s.cinematic = ls.shows;
     s.next_spawn = ls.spawn;

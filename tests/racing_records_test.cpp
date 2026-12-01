@@ -1,4 +1,4 @@
-// plugins/racing/records against tests/golden/racing_records.txt: `beats` over non-figures and ties
+// genres/racing/records against tests/golden/racing_records.txt: `beats` over non-figures and ties
 // both ways, `split_gap` at every edge, and a book grown by `note_record` compared whole after each
 // call.
 //

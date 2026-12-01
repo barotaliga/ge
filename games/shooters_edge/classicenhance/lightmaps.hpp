@@ -1,7 +1,7 @@
 // THE LIGHTMAP STAGE: each map's light worked out again and written into the cache for the
 // renderer to read in place of the map's own.
 //
-// `light_map` hands one read map to the rebake (`brush::rebake_map`, plugins/brush/rebake.hpp: the
+// `light_map` hands one read map to the rebake (`brush::rebake_map`, genres/brush/rebake.hpp: the
 // baker in `engine/bake`) with each texture's mean colour (`texture_means`: the enhanced albedo
 // when the textures stage made one, the pack's own pixels otherwise) and the map's light entities
 // (`brush::map_bake_lights`), and writes `write_rebaked`'s bytes as `lightmaps/<map>.gerb`: the

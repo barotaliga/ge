@@ -10,6 +10,8 @@
 #include <string>
 #include <vector>
 
+#include "core/wildcard.hpp"
+
 namespace ge::vfs {
 
 namespace {
@@ -63,23 +65,7 @@ std::string listed(size_t n) {
 }  // namespace
 
 bool glob_match(std::string_view pattern, std::string_view name) {
-  size_t p = 0, n = 0, star = std::string_view::npos, mark = 0;
-  while (n < name.size()) {
-    if (p < pattern.size() && (pattern[p] == '?' || fold(pattern[p]) == fold(name[n]))) {
-      p++;
-      n++;
-    } else if (p < pattern.size() && pattern[p] == '*') {
-      star = p++;
-      mark = n;
-    } else if (star != std::string_view::npos) {
-      p = star + 1;
-      n = ++mark;
-    } else {
-      return false;
-    }
-  }
-  while (p < pattern.size() && pattern[p] == '*') p++;
-  return p == pattern.size();
+  return core::wildcard_match(pattern, name, {.fold_case = true});
 }
 
 void add_search_commands(console::Console& con, const SearchPath& sp) {

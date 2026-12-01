@@ -119,211 +119,211 @@ the row when the file moves.
 | `games/shooters_edge/server/qvm_calls.cpp` | `porting/shooters-edge/qvm.md` (clean room), `builtins.md` | every system call 0..93 and the bound extension calls (§ 4) |
 | `games/shooters_edge/server/qvm_server.cpp` | `porting/shooters-edge/qvm.md` (clean room), `gameloop.md` | the map's start in the module's order, clients, client commands, the console, the runner (§ 3, § 6) |
 | `games/shooters_edge/sim/qvm_program.cpp` | `porting/shooters-edge/qvm.md` (clean room) | the game data block, reference mode, the exports, the records mirrored to the loop (§ 3, § 5) |
-| `plugins/classic/protocol/channel.cpp` | `porting/shooters-edge/protocol.md` (clean room) | the net channel, reliable bit, qport, rate, clear time, dupe (§ The net channel) |
-| `plugins/classic/protocol/info.cpp` | `porting/shooters-edge/protocol.md` (clean room) | info strings, star keys, names (§ User info) |
-| `plugins/classic/protocol/wire.cpp` | `porting/shooters-edge/protocol.md` (clean room), `vectors/quantize.txt` | coords angles angle16 fields CRC-16 (§ Quantization) |
-| `plugins/classic/rulesets.cpp` | `porting/shooters-edge/rulesets.md` (clean room) | the QuakeWorld rulesets' locks and match refusals, `*rsn`, the `f_ruleset` question, answer and 20 s pace (Part A) |
-| `plugins/helicopter/heli.cpp` | `game5/engine/game/heli.ts`, `heli-rotor.ts` | stepHeli crashHeli heliDown heliWithin freshHeli thrustMost inducedFlow |
-| `plugins/helicopter/heli.hpp` | `game5/engine/game/heli-state.ts`, `heli.ts` | HeliState HeliControls heliQuat discQuat heliPoint heliMass |
-| `plugins/helicopter/pilot.cpp` | `game5/engine/game/heli-pilot.ts` | pilotControls pilotInput |
-| `plugins/helicopter/pilot.hpp` | `game5/engine/game/heli-pilot.ts` | pilotControls HeliAim |
-| `plugins/helicopter/spec.hpp` | `game5/engine/game/defs/heli.ts` | HELI |
-| `plugins/helicopter/wash.cpp` | `game5/engine/game/heli-wash.ts` | washAt inducedOf |
-| `plugins/helicopter/wash.hpp` | `game5/engine/game/heli-wash.ts` | washAt |
-| `plugins/mountain/analysis/cliffs.cpp` | `game5/engine/analysis/cliffs.ts` | checkCliffs checkDrops |
-| `plugins/mountain/analysis/cliffs.hpp` | `game5/engine/analysis/cliffs.ts` | checkCliffs checkDrops |
-| `plugins/mountain/analysis/course.cpp` | `game5/engine/analysis/index.ts` | analyzeLevel (a resort's course, `network: false`; the engine's own checks) |
-| `plugins/mountain/analysis/cross_course.cpp` | `game5/engine/mapgen/ski-cross.ts` | the course's rule (R35) as its own analysis; the reference has no ski-cross assertions |
-| `plugins/mountain/analysis/crossings.cpp` | `game5/engine/analysis/crossings.ts` | selfCrossings |
-| `plugins/mountain/analysis/crossings.hpp` | `game5/engine/analysis/crossings.ts` | selfCrossings |
-| `plugins/mountain/analysis/index.cpp` | `game5/engine/analysis/index.ts` | analyzeLevel |
-| `plugins/mountain/analysis/index.hpp` | `game5/engine/analysis/index.ts` | analyzeLevel |
-| `plugins/mountain/analysis/park.cpp` | `game5/engine/analysis/trick-field.ts` | checkTrickField (the park's count, built shape, landing drop, pitch, lead, gaps, gates and run-in) |
-| `plugins/mountain/analysis/race.cpp` | `game5/tests/slalom_test.ts` | the slalom course's assertions, as R31's analysis |
-| `plugins/mountain/analysis/race.hpp` | `game5/engine/mapgen/race-course.ts` | raceCourseOf |
-| `plugins/mountain/analysis/race_checks.hpp` | `game5/tests/downhill_test.ts` | the course checks the speed events share with the slalom |
-| `plugins/mountain/analysis/resort.cpp` | `game5/engine/analysis/resort.ts` | analyzeResort (the engine's own subset of its checks) |
-| `plugins/mountain/analysis/resort.hpp` | `game5/engine/analysis/resort.ts` | analyzeResort |
-| `plugins/mountain/analysis/routes.cpp` | `game5/engine/mapgen/ski-routes.ts` | the R42 judging, re-held on the published routes (the reference has no route analysis) |
-| `plugins/mountain/analysis/routes.hpp` | `game5/engine/mapgen/ski-routes.ts` | judge |
-| `plugins/mountain/analysis/shared.cpp` | `game5/engine/analysis/index.ts` | analyzeLevel (R13, R15, R19) |
-| `plugins/mountain/analysis/shared.hpp` | `game5/engine/analysis/index.ts` | analyzeLevel (R13, R15, R19) |
-| `plugins/mountain/analysis/speed_race.cpp` | `game5/tests/downhill_test.ts` | the downhill, super-G and giant slalom assertions (also super_g_test.ts, giant_slalom_test.ts), as R32, R33 and R36's analysis |
-| `plugins/mountain/analysis/speed_track.cpp` | `game5/tests/speed_ski_test.ts` | the speed track's assertions, as R34's analysis |
-| `plugins/mountain/labs/dem_tiles.cpp` | `game5/scripts/lib/dem-tiles.mjs` | openTiff createDem tileName fetchTile heightAt |
-| `plugins/mountain/labs/dem_tiles.hpp` | `game5/scripts/lib/dem-tiles.mjs` | createDem tileName fetchTile heightAt |
-| `plugins/mountain/labs/fetch.cpp` | `game5/scripts/real-hints.mjs`, `game5/scripts/real-faces.mjs` | a download to a file through curl |
-| `plugins/mountain/labs/junctions_lab.cpp` | `game5/scripts/junctions-lab.mjs` | the steps by kind, the sheet (read down each run's line, not every packed cell) |
-| `plugins/mountain/labs/osm_data.cpp` | `game5/scripts/real-hints.mjs` | the map API's tiles and relations, read and cached (the XML read by the lab's own scanner) |
-| `plugins/mountain/labs/park_lab.cpp` | `game5/scripts/level-map.mjs` | the park drawn (the close-up and the detrended profile are the engine's own) |
-| `plugins/mountain/labs/real_faces_lab.cpp` | `game5/scripts/real-faces.mjs`, `game5/scripts/lib/real-face-files.mjs` | crop smooth encode measure writeFaceFile writeFaceIndex (the crop search not carried) |
-| `plugins/mountain/labs/real_hints_lab.cpp` | `game5/scripts/real-hints.mjs`, `game5/scripts/lib/real-face-forest.mjs`, `game5/scripts/lib/real-face-files.mjs` | fetch parse lifts pistes woods encode writeHintFile writeHintIndex (houses, streets, the town and water not carried) |
-| `plugins/mountain/labs/real_maps_lab.cpp` | `game5/scripts/resort-map.mjs`, `game5/tests/real_faces_test.ts` | every face built on a seed: the attempt, the build time, what it carries |
-| `plugins/mountain/labs/resort_lab.cpp` | `game5/scripts/resort-map.mjs` | the plan, the listing (no panorama or charts yet) |
-| `plugins/mountain/labs/resort_map.cpp` | `game5/scripts/lib/resort-draw.mjs` | renderResortPlan |
-| `plugins/mountain/labs/resort_map.hpp` | `game5/scripts/lib/resort-draw.mjs` | renderResortPlan |
-| `plugins/mountain/labs/routes_lab.cpp` | `game5/scripts/level-map.mjs` | the routes drawn (the close-up and the side view are the engine's own) |
-| `plugins/mountain/labs/ski_cross_lab.cpp` | `game5/scripts/level-map.mjs` | the course drawn (the close-up and the detrended profile are the engine's own) |
-| `plugins/mountain/labs/skijump_hills_lab.cpp` | `game5/scripts/skijump-hills-lab.mjs` | measure (tower raised dig fill cut rms arena drop); the pictures are the engine's own |
-| `plugins/mountain/labs/slalom_lab.cpp` | `game5/scripts/level-map.mjs` | the course drawn (the straightened panel is the engine's own) |
-| `plugins/mountain/labs/speed_events_lab.cpp` | `game5/scripts/level-map.mjs` | the course drawn (the straightened panel is the engine's own) |
-| `plugins/mountain/labs/speed_ski_lab.cpp` | `game5/scripts/level-map.mjs` | the track drawn (the side profile is the engine's own) |
-| `plugins/mountain/lifts/lift_loop.cpp` | `game5/engine/game/lift-line.ts`, `lift-loop.ts` | liftPlans carrierAt carrierSpeedAt carrierClock carrierLoop carrierCount carrierPlace loadAt offAt inLoadZone boardAt nextCarrierIn |
-| `plugins/mountain/lifts/lift_loop.hpp` | `game5/engine/game/lift-line.ts`, `lift-loop.ts` | LIFT_LOOK LiftPlan carrierAt carrierPlace inLoadZone |
-| `plugins/mountain/mapgen/access_build.cpp` | `game5/engine/mapgen/access-build.ts` |  |
-| `plugins/mountain/mapgen/access_build.hpp` | `game5/engine/mapgen/access-build.ts` |  |
-| `plugins/mountain/mapgen/berm.hpp` | `game5/engine/mapgen/berm.ts` | bermProfile bermCrest |
-| `plugins/mountain/mapgen/cliffs.cpp` | `game5/engine/mapgen/cliffs.ts` | layCliffs stampCliff |
-| `plugins/mountain/mapgen/cliffs.hpp` | `game5/engine/mapgen/cliffs.ts` | cliffProfile cliffFootprint onCliff layCliffs stampCliff |
-| `plugins/mountain/mapgen/course_day.cpp` | `game5/engine/mapgen/course-day.ts` | courseDay DAY_SALT |
-| `plugins/mountain/mapgen/course_day.hpp` | `game5/engine/mapgen/course-day.ts` | courseDay |
-| `plugins/mountain/mapgen/course_gates.cpp` | `game5/engine/mapgen/course-gates.ts` | courseGates hashPick chooseCourse |
-| `plugins/mountain/mapgen/course_gates.hpp` | `game5/engine/mapgen/course-gates.ts` | courseGates hashPick chooseCourse |
-| `plugins/mountain/mapgen/course_prep.cpp` | `game5/engine/mapgen/course-prep.ts` | prepareCourse startDrop combStretch groomStretch shaveCrests clearedTrees |
-| `plugins/mountain/mapgen/course_prep.hpp` | `game5/engine/mapgen/course-prep.ts` | Stretch CoursePrep prepareCourse clearedTrees |
-| `plugins/mountain/mapgen/courses.cpp` | `game5/engine/mapgen/courses.ts` | composeCourse courseArc runAt nearestOn |
-| `plugins/mountain/mapgen/courses.hpp` | `game5/engine/mapgen/courses.ts` | Piece CoursePlan composeCourse courseArc |
-| `plugins/mountain/mapgen/digest.cpp` | `game5/engine/mapgen/digest.ts` | levelDigest |
-| `plugins/mountain/mapgen/digest.hpp` | `game5/engine/mapgen/digest.ts` | levelDigest |
-| `plugins/mountain/mapgen/discipline_rules.hpp` | `game5/engine/mapgen/discipline-rules.ts` | DISCIPLINE_RULES.slalom .downhill .superG .giantSlalom .speedSki |
-| `plugins/mountain/mapgen/drags.cpp` | `game5/engine/mapgen/drags.ts` |  |
-| `plugins/mountain/mapgen/drags.hpp` | `game5/engine/mapgen/drags.ts` |  |
-| `plugins/mountain/mapgen/drift.cpp` | `game5/engine/mapgen/drift.ts` | dealDrifts stampDrifts trimDrifts |
-| `plugins/mountain/mapgen/drift.hpp` | `game5/engine/mapgen/drift.ts` | dealDrifts driftAt stampDrifts trimDrifts |
-| `plugins/mountain/mapgen/drops.cpp` | `game5/engine/mapgen/drops.ts` | layDrops publishDrops |
-| `plugins/mountain/mapgen/drops.hpp` | `game5/engine/mapgen/drops.ts` | layDrops publishDrops |
-| `plugins/mountain/mapgen/forest.cpp` | `game5/engine/mapgen/forest.ts` | growForest (and its resort options) |
-| `plugins/mountain/mapgen/forest.hpp` | `game5/engine/mapgen/forest.ts` | growForest treeAge trunkRadius ForestOptions |
-| `plugins/mountain/mapgen/generate.cpp` | `game5/engine/mapgen/generate.ts` | attemptLevel searchLevel compileLevel normalAt generateResortLevel |
-| `plugins/mountain/mapgen/generate.hpp` | `game5/engine/mapgen/generate.ts` | generateLevel subSeed compileLevel |
-| `plugins/mountain/mapgen/grades.cpp` | `game5/engine/mapgen/grades.ts` | GRADES UNGRADED steepestSpan dealGrade GRADE_SALT |
-| `plugins/mountain/mapgen/grades.hpp` | `game5/engine/mapgen/grades.ts` | GRADES UNGRADED gradeRow pisteGradeOf steepestSpan verticalBand |
-| `plugins/mountain/mapgen/hub.cpp` | `game5/engine/mapgen/hub.ts` | planHub hubClear groomHub layTunnels bedOf pressBed hubAt outsideHub EDGE_SCALE BED_EASE |
-| `plugins/mountain/mapgen/hub.hpp` | `game5/engine/mapgen/hub.ts` | planHub hubClear groomHub layTunnels hubAt outsideHub HubPlan FloorPoint Hub WindTunnel |
-| `plugins/mountain/mapgen/kickers.cpp` | `game5/engine/mapgen/kickers.ts` | layTrackKickers layOffKickers stampKicker |
-| `plugins/mountain/mapgen/kickers.hpp` | `game5/engine/mapgen/kickers.ts` | layTrackKickers publishTrackKickers layOffKickers stampKicker onKicker |
-| `plugins/mountain/mapgen/lanes.cpp` | `game5/engine/mapgen/lanes.ts` |  |
-| `plugins/mountain/mapgen/lanes.hpp` | `game5/engine/mapgen/lanes.ts` |  |
-| `plugins/mountain/mapgen/lift_chain.cpp` | `game5/engine/mapgen/lift-chain.ts` | chainBottom chainWay wayTarget wayLevels rectOff pressWay pressBox regradeLeg leaves RAMP_FLANK searchAims AIM_MARGIN AIM_STEP (the real face's `most`, `hold`) |
-| `plugins/mountain/mapgen/lift_chain.hpp` | `game5/engine/mapgen/lift-chain.ts` | chainBottom chainWay layChain wayFalls keepsChain chainOf offWay offQueue groomWay pressWay regradeLeg |
-| `plugins/mountain/mapgen/lift_line.hpp` | `game5/engine/game/lift-line.ts` | ringFrame letGoOf queueLane LIFT_LOOK CORRAL_TAIL DRAG_ARM |
-| `plugins/mountain/mapgen/links.cpp` | `game5/engine/mapgen/links.ts` |  |
-| `plugins/mountain/mapgen/links.hpp` | `game5/engine/mapgen/links.ts` |  |
-| `plugins/mountain/mapgen/massif.cpp` | `game5/engine/mapgen/massif.ts` | planMassif bakeMassif ridgeShare steepShare benchShare massifRow heightAt readFace faceLift (the town and the hints wait for M4d3) |
-| `plugins/mountain/mapgen/massif.hpp` | `game5/engine/mapgen/massif.ts` | planMassif bakeMassif ridgeShare |
-| `plugins/mountain/mapgen/net_index.cpp` | `game5/engine/mapgen/net-index.ts` |  |
-| `plugins/mountain/mapgen/net_index.hpp` | `game5/engine/mapgen/net-index.ts` |  |
-| `plugins/mountain/mapgen/network.cpp` | `game5/engine/mapgen/network.ts` |  |
-| `plugins/mountain/mapgen/network.hpp` | `game5/engine/mapgen/network.ts` |  |
-| `plugins/mountain/mapgen/network_build.cpp` | `game5/engine/mapgen/network-build.ts` |  |
-| `plugins/mountain/mapgen/network_build.hpp` | `game5/engine/mapgen/network-build.ts` |  |
-| `plugins/mountain/mapgen/network_stamp.cpp` | `game5/engine/mapgen/network-build.ts` | networkStamp onCore stampRun pastJunction |
-| `plugins/mountain/mapgen/network_stamp.hpp` | `game5/engine/mapgen/network-build.ts` | networkStamp onCore stampRun NetworkStamp |
-| `plugins/mountain/mapgen/packed.cpp` | `game5/engine/mapgen/real-face.ts`, `game5/engine/mapgen/real-hints.ts` | the zig-zag varint and base64 codec both decoders shared |
-| `plugins/mountain/mapgen/park.cpp` | `game5/engine/mapgen/trick-field.ts`, `game5/engine/mapgen/resort-park.ts` | trickKicker planTrickField stampTrickField parkCourse stampPark |
-| `plugins/mountain/mapgen/park.hpp` | `game5/engine/mapgen/trick-field.ts` | ParkAsk ParkLine planTrickField stampTrickField |
-| `plugins/mountain/mapgen/query.cpp` | `game5/engine/mapgen/query.ts` | nearestTrackPoint nearestWithin |
-| `plugins/mountain/mapgen/query.hpp` | `game5/engine/mapgen/query.ts` | nearestTrackPoint nearestWithin trackPointAt |
-| `plugins/mountain/mapgen/real_face.cpp` | `game5/engine/mapgen/real-face.ts`, `game5/scripts/lib/real-face-crops.mjs` | decode faceHeight faceMean faceExtreme globeAt mapAt; encode from `game5/scripts/real-faces.mjs` |
-| `plugins/mountain/mapgen/real_face.hpp` | `game5/engine/mapgen/real-face.ts`, `game5/engine/mapgen/real-faces-index.ts` | RealFace FaceData FACE_GRID realFace faceHeight globeAt mapAt |
-| `plugins/mountain/mapgen/real_face_crops.hpp` | `game5/scripts/lib/real-face-crops.mjs` | FACES SIZE (scale 1 dropped) |
-| `plugins/mountain/mapgen/real_faces/` | `game5/engine/mapgen/real-faces/`, `game5/engine/mapgen/real-faces-index.ts` | the faces' heights, baked again by the engine's own bake, the same bits |
-| `plugins/mountain/mapgen/real_hints.cpp` | `game5/engine/mapgen/real-hints.ts`, `game5/engine/mapgen/real-face.ts` | decode realHints faceHasHints realFaceTrees faceCoverAt (houses, streets, the town and water not carried) |
-| `plugins/mountain/mapgen/real_hints/` | `game5/engine/mapgen/real-hints/`, `game5/engine/mapgen/real-hints-index.ts` | the faces' hints, baked again by the engine's own bake |
-| `plugins/mountain/mapgen/real_lean.cpp` | `game5/engine/mapgen/real-hints.ts`, `game5/engine/mapgen/resort.ts`, `game5/engine/mapgen/resort-woods.ts` | leanStation leanLift pisteFor pisteVia pisteAhead alongPiste pisteWidth billedColour |
-| `plugins/mountain/mapgen/regions.cpp` | `game5/engine/mapgen/regions.ts` | REGIONS treeKindAt scaleCount |
-| `plugins/mountain/mapgen/regions.hpp` | `game5/engine/mapgen/regions.ts` | regionRow treeKindAt |
-| `plugins/mountain/mapgen/resort.cpp` | `game5/engine/mapgen/resort.ts` | planResort placeStations SLOTS TILT TALL_TILT ROAD_ROW |
-| `plugins/mountain/mapgen/resort.hpp` | `game5/engine/mapgen/resort.ts` | planResort placeStations ROAD_ROW LiftPlan |
-| `plugins/mountain/mapgen/resort_access.cpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort planRuns settleDrags clearStations dragTopsOf |
-| `plugins/mountain/mapgen/resort_build.cpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort layChain pressPads |
-| `plugins/mountain/mapgen/resort_build.hpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort buildResort ResortAttempt |
-| `plugins/mountain/mapgen/resort_courses.cpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort (the woods, the day's bearings, the courses) |
-| `plugins/mountain/mapgen/resort_features.cpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort distanceTo RAMP_GROOM |
-| `plugins/mountain/mapgen/resort_graded.cpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort scaledRow |
-| `plugins/mountain/mapgen/resort_level.cpp` | `game5/engine/mapgen/resort-level.ts` | resortLevel |
-| `plugins/mountain/mapgen/resort_level.hpp` | `game5/engine/mapgen/resort-level.ts` | resortLevel |
-| `plugins/mountain/mapgen/resort_rules.hpp` | `game5/engine/mapgen/resort-rules.ts` | RESORT_RULES TREE_LINE_MASSIF |
-| `plugins/mountain/mapgen/resort_woods.cpp` | `game5/engine/mapgen/resort-woods.ts` | WOODS woodsAtDepth tallAtDepth |
-| `plugins/mountain/mapgen/resort_woods.hpp` | `game5/engine/mapgen/resort-woods.ts` | WOODS woodsAtDepth tallAtDepth |
-| `plugins/mountain/mapgen/route_features.cpp` | `game5/engine/mapgen/route-features.ts` | turnOf stationAt stampGap fellOnRoutes layRouteJumps |
-| `plugins/mountain/mapgen/route_features.hpp` | `game5/engine/mapgen/route-features.ts` | fellOnRoutes layRouteJumps |
-| `plugins/mountain/mapgen/rules.hpp` | `game5/engine/mapgen/rules.ts` | LEVEL_RULES inBand withinBand bendFloor |
-| `plugins/mountain/mapgen/run_start.cpp` | `game5/engine/mapgen/run-start.ts` |  |
-| `plugins/mountain/mapgen/run_start.hpp` | `game5/engine/mapgen/run-start.ts` |  |
-| `plugins/mountain/mapgen/ski_cross.cpp` | `game5/engine/mapgen/ski-cross.ts` | pickStretch corners lay poseAt baseProfile cutStart rollers jump stepDown layFeatures bankAt across skiCrossCourseOf setSkiCross courseOver |
-| `plugins/mountain/mapgen/ski_cross.hpp` | `game5/engine/mapgen/ski-cross.ts` | setSkiCross skiCrossCourseOf SkiCrossCourse CrossFeature |
-| `plugins/mountain/mapgen/ski_jump.cpp` | `game5/engine/mapgen/ski-jump.ts` | hillOf buildProfile edgeSpeed designGate jumpDistanceAt measuredDistance setSkiJump cutUnder |
-| `plugins/mountain/mapgen/ski_jump.hpp` | `game5/engine/mapgen/ski-jump.ts`, `ski-jump-types.ts` | HillElements SkiJumpProfile skiJumpProfile setSkiJump skiJumpHeightAt |
-| `plugins/mountain/mapgen/ski_routes.cpp` | `game5/engine/mapgen/ski-routes.ts` | STEPS DROPS Heap laySkiRoutes threadTrees dropsOn stationsOf steepestAlong |
-| `plugins/mountain/mapgen/ski_routes.hpp` | `game5/engine/mapgen/ski-routes.ts` | RouteGround DROP_SPAN steepestAlong laySkiRoutes |
-| `plugins/mountain/mapgen/slalom.cpp` | `game5/engine/mapgen/slalom.ts` | slalomStretch layGates layAt dealCombos comboSize fitBends courseOver setSlalom slalomLineAt |
-| `plugins/mountain/mapgen/slalom.hpp` | `game5/engine/mapgen/slalom.ts` | SlalomStretch slalomStretch setSlalom slalomLineAt SlalomCourse |
-| `plugins/mountain/mapgen/spawn.cpp` | `game5/engine/mapgen/spawn.ts` | chooseStart gridOnTrack layCheckpoints |
-| `plugins/mountain/mapgen/spawn.hpp` | `game5/engine/mapgen/spawn.ts` | chooseStart gridOnTrack layCheckpoints startGateArc |
-| `plugins/mountain/mapgen/speed_course.cpp` | `game5/engine/mapgen/speed-course.ts` | pisteBendAt trapArc racingLine lineOffset gateArcs speedLineAt |
-| `plugins/mountain/mapgen/speed_course.hpp` | `game5/engine/mapgen/speed-course.ts` | LINE_STEP speedLineAt |
-| `plugins/mountain/mapgen/speed_events.cpp` | `game5/engine/mapgen/turn-course.ts` | mostVerticalCourseOf loweredStart gateArcs crestsOf turnCourse; downhill.ts downhillCourseOf setDownhill courseOver; super-g.ts superGStart setSuperG; giant-slalom.ts giantSlalomStart setGiantSlalom (clearTowers waits for the lifts' towers on the map) |
-| `plugins/mountain/mapgen/speed_events.hpp` | `game5/engine/mapgen/downhill.ts` | downhillCourseOf setDownhill; super-g.ts superGCourseOf superGStart setSuperG; giant-slalom.ts giantSlalomCourseOf giantSlalomStart setGiantSlalom |
-| `plugins/mountain/mapgen/speed_ski.cpp` | `game5/engine/mapgen/speed-ski.ts` | hullOf roundProfile readLine tuckDown stopOn sampleAt lerpAt clearOf findTrack arcAlong heightAt zoneSpeed gradeTrack across setSpeedSki runOver speedSkiAim speedSkiLines |
-| `plugins/mountain/mapgen/speed_ski.hpp` | `game5/engine/mapgen/speed-ski.ts` | setSpeedSki speedSkiAim speedSkiLines hullOf SpeedSkiCourse |
-| `plugins/mountain/mapgen/station_clear.cpp` | `game5/engine/mapgen/station-clear.ts` | bottomFootprint clearStations clearBottom clearDrag candidates standsLevel SLIDES DRAG_TOP DRAG_FOOT |
-| `plugins/mountain/mapgen/station_clear.hpp` | `game5/engine/mapgen/station-clear.ts` | bottomFootprint clearStations standsLevel StationGround StationGround.level |
-| `plugins/mountain/mapgen/station_pad.cpp` | `game5/engine/mapgen/station-pad.ts` | pressPads levelPad cutApproach unloadRise relevelPads groomPads dragTop |
-| `plugins/mountain/mapgen/station_pad.hpp` | `game5/engine/mapgen/station-pad.ts` | padShape pressPads relevelPads groomPads padSurface dragTop dragTopsOf unloadPoint cutApproach |
-| `plugins/mountain/mapgen/straight_venue.cpp` | `game5/engine/mapgen/straight-venue.ts` | findLine gradeVenue originalOf nearStations |
-| `plugins/mountain/mapgen/straight_venue.hpp` | `game5/engine/mapgen/straight-venue.ts` | VenueProfile VenueRule VenueLine findLine gradeVenue (the pen, the landing shaper and the mogul lines not carried) |
-| `plugins/mountain/mapgen/summit_ramps.cpp` | `game5/engine/mapgen/summit-ramps.ts` | rampRoom roomBlocked nearRoom evenFall rampTo planRamps betterRamp overlaps eachCell headIndex layRamps pressRamps groomRamps offOwn nearLine rankRamps chooseRamps JOINT_KEEP JOINT_APART JOINT_TRIES |
-| `plugins/mountain/mapgen/summit_ramps.hpp` | `game5/engine/mapgen/summit-ramps.ts` | rampRoom roomBlocked nearRoom RampFit RampRoom RunCover rampFrame rampHeight offRamp layRamps groomRamps nearLine |
-| `plugins/mountain/mapgen/sun.cpp` | `game5/engine/mapgen/sun.ts` | dealSun declinationOf faceTheSun sunOffFace |
-| `plugins/mountain/mapgen/sun.hpp` | `game5/engine/mapgen/sun.ts` | declinationOf sunWindow dealSun faceTheSun |
-| `plugins/mountain/mapgen/surface.cpp` | `game5/engine/mapgen/surface.ts` | layCrust foldSurface |
-| `plugins/mountain/mapgen/surface.hpp` | `game5/engine/mapgen/surface.ts` | layCrust foldSurface |
-| `plugins/mountain/mapgen/terrain.cpp` | `game5/engine/mapgen/terrain.ts` | planTerrain bakeCountry |
-| `plugins/mountain/mapgen/terrain.hpp` | `game5/engine/mapgen/terrain.ts` | planTerrain bakeCountry descentAt flankAt |
-| `plugins/mountain/mapgen/track.cpp` | `game5/engine/mapgen/track.ts` | drawPiste gradePiste stampCorridor bendRoom |
-| `plugins/mountain/mapgen/track.hpp` | `game5/engine/mapgen/track.ts` | drawPiste gradePiste stampCorridor tightestBend windowGrades minSeparation |
-| `plugins/mountain/mapgen/types.hpp` | `game5/engine/mapgen/types.ts` | Level TrackPoint Checkpoint Kicker Cliff TreeDef Weather Sun GenerateOptions SkiJumpHill VenueSurface |
-| `plugins/mountain/mapgen/venue_rules.hpp` | `game5/engine/mapgen/trick-rules.ts` | R37 R43 SKI_JUMP_RULE |
-| `plugins/mountain/mapgen/versions.hpp` | `game5/engine/mapgen/versions.ts` | generatorTraits GENERATOR_VERSIONS CURRENT_GENERATOR_VERSION singlePiste |
-| `plugins/mountain/mapgen/weather.cpp` | `game5/engine/mapgen/weather.ts` | dealWeather windIn |
-| `plugins/mountain/mapgen/weather.hpp` | `game5/engine/mapgen/weather.ts` | dealWeather sunsetOf WEATHER_KINDS |
-| `plugins/paramotor/acro.cpp` | `game5/engine/game/para-acro.ts`, `para.ts` | keptWay riserRig riserLift biteRears reflexOf heldOf heldShare holdPitch countSwing fallenIn readLoad stepTangled (hangOnLines left to the renderer) |
-| `plugins/paramotor/acro.hpp` | `game5/engine/game/para-acro.ts`, `defs/para.ts` | PARA.acro |
-| `plugins/paramotor/air.cpp` | `game5/engine/game/para-air.ts` | paraAirAt eddyUp levelWind |
-| `plugins/paramotor/air.hpp` | `game5/engine/game/para-air.ts` | paraAirAt ParaAir |
-| `plugins/paramotor/para.cpp` | `game5/engine/game/para.ts`, `canopy.ts` | stepPara dropPara readyPara (the wing's polar, folds and lines restated) |
-| `plugins/paramotor/para.hpp` | `game5/engine/game/para-state.ts`, `para.ts` | ParaState ParaControls |
-| `plugins/paramotor/pilot.cpp` | `game5/engine/game/para-pilot.ts` | paraPilot |
-| `plugins/paramotor/pilot.hpp` | `game5/engine/game/para-pilot.ts` | paraPilot ParaAim |
-| `plugins/paramotor/spec.hpp` | `game5/engine/game/defs/para.ts` | PARA |
-| `plugins/progs/entity_text.cpp` | `porting/shooters-edge/builtins.md` (clean room) | the map entity keys the engine handles: angle light _-prefixed keys, typed values, spawnflags inhibit (§ Map entity keys handled by the engine) |
-| `plugins/progs/qvm.cpp` | `porting/shooters-edge/qvm.md` (clean room) | the module file and its header, the memory image, the 60 opcodes, the calling convention, system calls and re-entry, the verifier's load-time checks, the CRC-16 a server reports (§ 1, § 2) |
-| `plugins/progs/stdlib.cpp` | `porting/shooters-edge/builtins.md` (clean room) | random normalize vlen vectoyaw vectoangles ftos vtos rint floor ceil fabs stof sin cos sqrt pow min max bound randomvec tokenize argc argv strlen strcat substr strzone strunzone |
-| `plugins/progs/text.cpp` | `porting/shooters-edge/builtins.md` (clean room) | ftos vtos number formatting (§ The standard numbers) |
-| `plugins/racing/records.hpp` | `oss-game-framework/src/racing/records.ts` | splitGap noteRecord |
-| `plugins/racing/standings.hpp` | `oss-game-framework/src/racing/standings.ts` | legProgress fieldOrder placeAmong |
-| `plugins/racing/tape.cpp` | `oss-game-framework/src/racing/tape.ts` | encodeStream decodeStream |
-| `plugins/racing/tape.hpp` | `oss-game-framework/src/racing/tape.ts` | snapAxis ControlTape |
-| `plugins/skier/anatomy.cpp` | `game5/engine/game/defs/anatomy.ts` | BODY_PARTS INJURIES (the blunt, load, drawer, twist and bend rows) |
-| `plugins/skier/anatomy.hpp` | `game5/engine/game/defs/anatomy.ts` | BodyPart Mechanism Facing InjuryDef BONE_KINDS ORGAN_KINDS INJURY |
-| `plugins/skier/app/ride_bed.cpp` | `game5/pwa/src/game/audio/ride-bed.ts` | createRideBed |
-| `plugins/skier/app/ride_bed.hpp` | `game5/pwa/src/game/audio/ride-bed.ts` | RideBed createRideBed |
-| `plugins/skier/app/snow_bed.cpp` | `game5/pwa/src/game/audio/snow-voice.ts` | skiVoiceOf snowTargets |
-| `plugins/skier/app/snow_bed.hpp` | `game5/pwa/src/game/audio/snow-voice.ts` | SkiVoice SnowVoice SnowMix SnowLayer SNOW_LAYERS SNOW_GLIDE snowTargets |
-| `plugins/skier/app/wind_bed.cpp` | `game5/pwa/src/game/audio/wind-voice.ts` | windTargets WIND_FULL WIND_TOP |
-| `plugins/skier/app/wind_bed.hpp` | `game5/pwa/src/game/audio/wind-voice.ts` | WindVoice WindMix WindLayer WIND_LAYERS WIND_GLIDE windTargets |
-| `plugins/skier/body.cpp` | `game5/engine/game/body.ts`, `game5/engine/game/body-bones.ts`, `game5/engine/game/gore.ts` | blowOf riskOf energyOver trunkOnSkis landing fall judge struckOn sideOf severityOf diesOf mortality |
-| `plugins/skier/body.hpp` | `game5/engine/game/body.ts`, `game5/engine/game/state.ts` | BodyState Injury Impact stepBody mendBody |
-| `plugins/snowmobile/body.cpp` | `game5/engine/game/sled-body.ts` | rideSled hullContacts landingPitch deriveSled sledLockAt |
-| `plugins/snowmobile/body.hpp` | `game5/engine/game/sled-body.ts` | rideSled SledStepReport deriveSled |
-| `plugins/snowmobile/drive.cpp` | `game5/engine/game/sled-drive.ts` | powerShare rpmAtTop maxDriveForce driveForce rpmGoal stepBelt stepRpm |
-| `plugins/snowmobile/drive.hpp` | `game5/engine/game/sled-drive.ts` | powerShare driveForce stepBelt stepRpm |
-| `plugins/snowmobile/pilot.cpp` | `game5/engine/game/sled-pilot.ts` | sledPilot dodge |
-| `plugins/snowmobile/pilot.hpp` | `game5/engine/game/sled-pilot.ts` | sledPilot SledAim |
-| `plugins/snowmobile/sled.cpp` | `game5/engine/game/sled.ts` | sledSolids sledBounds judgeLanding standSled riderFrame |
-| `plugins/snowmobile/sled.hpp` | `game5/engine/game/sled-state.ts`, `sled.ts` | SledState SledControls SledContact standSled |
-| `plugins/snowmobile/spec.hpp` | `game5/engine/game/defs/sled.ts` | SLED SLED_PROBES sledMass sledInertia SledProbe SledSuspension |
+| `genres/classic/protocol/channel.cpp` | `porting/shooters-edge/protocol.md` (clean room) | the net channel, reliable bit, qport, rate, clear time, dupe (§ The net channel) |
+| `genres/classic/protocol/info.cpp` | `porting/shooters-edge/protocol.md` (clean room) | info strings, star keys, names (§ User info) |
+| `genres/classic/protocol/wire.cpp` | `porting/shooters-edge/protocol.md` (clean room), `vectors/quantize.txt` | coords angles angle16 fields CRC-16 (§ Quantization) |
+| `genres/classic/rulesets.cpp` | `porting/shooters-edge/rulesets.md` (clean room) | the QuakeWorld rulesets' locks and match refusals, `*rsn`, the `f_ruleset` question, answer and 20 s pace (Part A) |
+| `genres/helicopter/heli.cpp` | `game5/engine/game/heli.ts`, `heli-rotor.ts` | stepHeli crashHeli heliDown heliWithin freshHeli thrustMost inducedFlow |
+| `genres/helicopter/heli.hpp` | `game5/engine/game/heli-state.ts`, `heli.ts` | HeliState HeliControls heliQuat discQuat heliPoint heliMass |
+| `genres/helicopter/pilot.cpp` | `game5/engine/game/heli-pilot.ts` | pilotControls pilotInput |
+| `genres/helicopter/pilot.hpp` | `game5/engine/game/heli-pilot.ts` | pilotControls HeliAim |
+| `genres/helicopter/spec.hpp` | `game5/engine/game/defs/heli.ts` | HELI |
+| `genres/helicopter/wash.cpp` | `game5/engine/game/heli-wash.ts` | washAt inducedOf |
+| `genres/helicopter/wash.hpp` | `game5/engine/game/heli-wash.ts` | washAt |
+| `genres/mountain/analysis/cliffs.cpp` | `game5/engine/analysis/cliffs.ts` | checkCliffs checkDrops |
+| `genres/mountain/analysis/cliffs.hpp` | `game5/engine/analysis/cliffs.ts` | checkCliffs checkDrops |
+| `genres/mountain/analysis/course.cpp` | `game5/engine/analysis/index.ts` | analyzeLevel (a resort's course, `network: false`; the engine's own checks) |
+| `genres/mountain/analysis/cross_course.cpp` | `game5/engine/mapgen/ski-cross.ts` | the course's rule (R35) as its own analysis; the reference has no ski-cross assertions |
+| `genres/mountain/analysis/crossings.cpp` | `game5/engine/analysis/crossings.ts` | selfCrossings |
+| `genres/mountain/analysis/crossings.hpp` | `game5/engine/analysis/crossings.ts` | selfCrossings |
+| `genres/mountain/analysis/index.cpp` | `game5/engine/analysis/index.ts` | analyzeLevel |
+| `genres/mountain/analysis/index.hpp` | `game5/engine/analysis/index.ts` | analyzeLevel |
+| `genres/mountain/analysis/park.cpp` | `game5/engine/analysis/trick-field.ts` | checkTrickField (the park's count, built shape, landing drop, pitch, lead, gaps, gates and run-in) |
+| `genres/mountain/analysis/race.cpp` | `game5/tests/slalom_test.ts` | the slalom course's assertions, as R31's analysis |
+| `genres/mountain/analysis/race.hpp` | `game5/engine/mapgen/race-course.ts` | raceCourseOf |
+| `genres/mountain/analysis/race_checks.hpp` | `game5/tests/downhill_test.ts` | the course checks the speed events share with the slalom |
+| `genres/mountain/analysis/resort.cpp` | `game5/engine/analysis/resort.ts` | analyzeResort (the engine's own subset of its checks) |
+| `genres/mountain/analysis/resort.hpp` | `game5/engine/analysis/resort.ts` | analyzeResort |
+| `genres/mountain/analysis/routes.cpp` | `game5/engine/mapgen/ski-routes.ts` | the R42 judging, re-held on the published routes (the reference has no route analysis) |
+| `genres/mountain/analysis/routes.hpp` | `game5/engine/mapgen/ski-routes.ts` | judge |
+| `genres/mountain/analysis/shared.cpp` | `game5/engine/analysis/index.ts` | analyzeLevel (R13, R15, R19) |
+| `genres/mountain/analysis/shared.hpp` | `game5/engine/analysis/index.ts` | analyzeLevel (R13, R15, R19) |
+| `genres/mountain/analysis/speed_race.cpp` | `game5/tests/downhill_test.ts` | the downhill, super-G and giant slalom assertions (also super_g_test.ts, giant_slalom_test.ts), as R32, R33 and R36's analysis |
+| `genres/mountain/analysis/speed_track.cpp` | `game5/tests/speed_ski_test.ts` | the speed track's assertions, as R34's analysis |
+| `genres/mountain/labs/dem_tiles.cpp` | `game5/scripts/lib/dem-tiles.mjs` | openTiff createDem tileName fetchTile heightAt |
+| `genres/mountain/labs/dem_tiles.hpp` | `game5/scripts/lib/dem-tiles.mjs` | createDem tileName fetchTile heightAt |
+| `genres/mountain/labs/fetch.cpp` | `game5/scripts/real-hints.mjs`, `game5/scripts/real-faces.mjs` | a download to a file through curl |
+| `genres/mountain/labs/junctions_lab.cpp` | `game5/scripts/junctions-lab.mjs` | the steps by kind, the sheet (read down each run's line, not every packed cell) |
+| `genres/mountain/labs/osm_data.cpp` | `game5/scripts/real-hints.mjs` | the map API's tiles and relations, read and cached (the XML read by the lab's own scanner) |
+| `genres/mountain/labs/park_lab.cpp` | `game5/scripts/level-map.mjs` | the park drawn (the close-up and the detrended profile are the engine's own) |
+| `genres/mountain/labs/real_faces_lab.cpp` | `game5/scripts/real-faces.mjs`, `game5/scripts/lib/real-face-files.mjs` | crop smooth encode measure writeFaceFile writeFaceIndex (the crop search not carried) |
+| `genres/mountain/labs/real_hints_lab.cpp` | `game5/scripts/real-hints.mjs`, `game5/scripts/lib/real-face-forest.mjs`, `game5/scripts/lib/real-face-files.mjs` | fetch parse lifts pistes woods encode writeHintFile writeHintIndex (houses, streets, the town and water not carried) |
+| `genres/mountain/labs/real_maps_lab.cpp` | `game5/scripts/resort-map.mjs`, `game5/tests/real_faces_test.ts` | every face built on a seed: the attempt, the build time, what it carries |
+| `genres/mountain/labs/resort_lab.cpp` | `game5/scripts/resort-map.mjs` | the plan, the listing (no panorama or charts yet) |
+| `genres/mountain/labs/resort_map.cpp` | `game5/scripts/lib/resort-draw.mjs` | renderResortPlan |
+| `genres/mountain/labs/resort_map.hpp` | `game5/scripts/lib/resort-draw.mjs` | renderResortPlan |
+| `genres/mountain/labs/routes_lab.cpp` | `game5/scripts/level-map.mjs` | the routes drawn (the close-up and the side view are the engine's own) |
+| `genres/mountain/labs/ski_cross_lab.cpp` | `game5/scripts/level-map.mjs` | the course drawn (the close-up and the detrended profile are the engine's own) |
+| `genres/mountain/labs/skijump_hills_lab.cpp` | `game5/scripts/skijump-hills-lab.mjs` | measure (tower raised dig fill cut rms arena drop); the pictures are the engine's own |
+| `genres/mountain/labs/slalom_lab.cpp` | `game5/scripts/level-map.mjs` | the course drawn (the straightened panel is the engine's own) |
+| `genres/mountain/labs/speed_events_lab.cpp` | `game5/scripts/level-map.mjs` | the course drawn (the straightened panel is the engine's own) |
+| `genres/mountain/labs/speed_ski_lab.cpp` | `game5/scripts/level-map.mjs` | the track drawn (the side profile is the engine's own) |
+| `genres/mountain/lifts/lift_loop.cpp` | `game5/engine/game/lift-line.ts`, `lift-loop.ts` | liftPlans carrierAt carrierSpeedAt carrierClock carrierLoop carrierCount carrierPlace loadAt offAt inLoadZone boardAt nextCarrierIn |
+| `genres/mountain/lifts/lift_loop.hpp` | `game5/engine/game/lift-line.ts`, `lift-loop.ts` | LIFT_LOOK LiftPlan carrierAt carrierPlace inLoadZone |
+| `genres/mountain/mapgen/access_build.cpp` | `game5/engine/mapgen/access-build.ts` |  |
+| `genres/mountain/mapgen/access_build.hpp` | `game5/engine/mapgen/access-build.ts` |  |
+| `genres/mountain/mapgen/berm.hpp` | `game5/engine/mapgen/berm.ts` | bermProfile bermCrest |
+| `genres/mountain/mapgen/cliffs.cpp` | `game5/engine/mapgen/cliffs.ts` | layCliffs stampCliff |
+| `genres/mountain/mapgen/cliffs.hpp` | `game5/engine/mapgen/cliffs.ts` | cliffProfile cliffFootprint onCliff layCliffs stampCliff |
+| `genres/mountain/mapgen/course_day.cpp` | `game5/engine/mapgen/course-day.ts` | courseDay DAY_SALT |
+| `genres/mountain/mapgen/course_day.hpp` | `game5/engine/mapgen/course-day.ts` | courseDay |
+| `genres/mountain/mapgen/course_gates.cpp` | `game5/engine/mapgen/course-gates.ts` | courseGates hashPick chooseCourse |
+| `genres/mountain/mapgen/course_gates.hpp` | `game5/engine/mapgen/course-gates.ts` | courseGates hashPick chooseCourse |
+| `genres/mountain/mapgen/course_prep.cpp` | `game5/engine/mapgen/course-prep.ts` | prepareCourse startDrop combStretch groomStretch shaveCrests clearedTrees |
+| `genres/mountain/mapgen/course_prep.hpp` | `game5/engine/mapgen/course-prep.ts` | Stretch CoursePrep prepareCourse clearedTrees |
+| `genres/mountain/mapgen/courses.cpp` | `game5/engine/mapgen/courses.ts` | composeCourse courseArc runAt nearestOn |
+| `genres/mountain/mapgen/courses.hpp` | `game5/engine/mapgen/courses.ts` | Piece CoursePlan composeCourse courseArc |
+| `genres/mountain/mapgen/digest.cpp` | `game5/engine/mapgen/digest.ts` | levelDigest |
+| `genres/mountain/mapgen/digest.hpp` | `game5/engine/mapgen/digest.ts` | levelDigest |
+| `genres/mountain/mapgen/discipline_rules.hpp` | `game5/engine/mapgen/discipline-rules.ts` | DISCIPLINE_RULES.slalom .downhill .superG .giantSlalom .speedSki |
+| `genres/mountain/mapgen/drags.cpp` | `game5/engine/mapgen/drags.ts` |  |
+| `genres/mountain/mapgen/drags.hpp` | `game5/engine/mapgen/drags.ts` |  |
+| `genres/mountain/mapgen/drift.cpp` | `game5/engine/mapgen/drift.ts` | dealDrifts stampDrifts trimDrifts |
+| `genres/mountain/mapgen/drift.hpp` | `game5/engine/mapgen/drift.ts` | dealDrifts driftAt stampDrifts trimDrifts |
+| `genres/mountain/mapgen/drops.cpp` | `game5/engine/mapgen/drops.ts` | layDrops publishDrops |
+| `genres/mountain/mapgen/drops.hpp` | `game5/engine/mapgen/drops.ts` | layDrops publishDrops |
+| `genres/mountain/mapgen/forest.cpp` | `game5/engine/mapgen/forest.ts` | growForest (and its resort options) |
+| `genres/mountain/mapgen/forest.hpp` | `game5/engine/mapgen/forest.ts` | growForest treeAge trunkRadius ForestOptions |
+| `genres/mountain/mapgen/generate.cpp` | `game5/engine/mapgen/generate.ts` | attemptLevel searchLevel compileLevel normalAt generateResortLevel |
+| `genres/mountain/mapgen/generate.hpp` | `game5/engine/mapgen/generate.ts` | generateLevel subSeed compileLevel |
+| `genres/mountain/mapgen/grades.cpp` | `game5/engine/mapgen/grades.ts` | GRADES UNGRADED steepestSpan dealGrade GRADE_SALT |
+| `genres/mountain/mapgen/grades.hpp` | `game5/engine/mapgen/grades.ts` | GRADES UNGRADED gradeRow pisteGradeOf steepestSpan verticalBand |
+| `genres/mountain/mapgen/hub.cpp` | `game5/engine/mapgen/hub.ts` | planHub hubClear groomHub layTunnels bedOf pressBed hubAt outsideHub EDGE_SCALE BED_EASE |
+| `genres/mountain/mapgen/hub.hpp` | `game5/engine/mapgen/hub.ts` | planHub hubClear groomHub layTunnels hubAt outsideHub HubPlan FloorPoint Hub WindTunnel |
+| `genres/mountain/mapgen/kickers.cpp` | `game5/engine/mapgen/kickers.ts` | layTrackKickers layOffKickers stampKicker |
+| `genres/mountain/mapgen/kickers.hpp` | `game5/engine/mapgen/kickers.ts` | layTrackKickers publishTrackKickers layOffKickers stampKicker onKicker |
+| `genres/mountain/mapgen/lanes.cpp` | `game5/engine/mapgen/lanes.ts` |  |
+| `genres/mountain/mapgen/lanes.hpp` | `game5/engine/mapgen/lanes.ts` |  |
+| `genres/mountain/mapgen/lift_chain.cpp` | `game5/engine/mapgen/lift-chain.ts` | chainBottom chainWay wayTarget wayLevels rectOff pressWay pressBox regradeLeg leaves RAMP_FLANK searchAims AIM_MARGIN AIM_STEP (the real face's `most`, `hold`) |
+| `genres/mountain/mapgen/lift_chain.hpp` | `game5/engine/mapgen/lift-chain.ts` | chainBottom chainWay layChain wayFalls keepsChain chainOf offWay offQueue groomWay pressWay regradeLeg |
+| `genres/mountain/mapgen/lift_line.hpp` | `game5/engine/game/lift-line.ts` | ringFrame letGoOf queueLane LIFT_LOOK CORRAL_TAIL DRAG_ARM |
+| `genres/mountain/mapgen/links.cpp` | `game5/engine/mapgen/links.ts` |  |
+| `genres/mountain/mapgen/links.hpp` | `game5/engine/mapgen/links.ts` |  |
+| `genres/mountain/mapgen/massif.cpp` | `game5/engine/mapgen/massif.ts` | planMassif bakeMassif ridgeShare steepShare benchShare massifRow heightAt readFace faceLift (the town and the hints wait for M4d3) |
+| `genres/mountain/mapgen/massif.hpp` | `game5/engine/mapgen/massif.ts` | planMassif bakeMassif ridgeShare |
+| `genres/mountain/mapgen/net_index.cpp` | `game5/engine/mapgen/net-index.ts` |  |
+| `genres/mountain/mapgen/net_index.hpp` | `game5/engine/mapgen/net-index.ts` |  |
+| `genres/mountain/mapgen/network.cpp` | `game5/engine/mapgen/network.ts` |  |
+| `genres/mountain/mapgen/network.hpp` | `game5/engine/mapgen/network.ts` |  |
+| `genres/mountain/mapgen/network_build.cpp` | `game5/engine/mapgen/network-build.ts` |  |
+| `genres/mountain/mapgen/network_build.hpp` | `game5/engine/mapgen/network-build.ts` |  |
+| `genres/mountain/mapgen/network_stamp.cpp` | `game5/engine/mapgen/network-build.ts` | networkStamp onCore stampRun pastJunction |
+| `genres/mountain/mapgen/network_stamp.hpp` | `game5/engine/mapgen/network-build.ts` | networkStamp onCore stampRun NetworkStamp |
+| `genres/mountain/mapgen/packed.cpp` | `game5/engine/mapgen/real-face.ts`, `game5/engine/mapgen/real-hints.ts` | the zig-zag varint and base64 codec both decoders shared |
+| `genres/mountain/mapgen/park.cpp` | `game5/engine/mapgen/trick-field.ts`, `game5/engine/mapgen/resort-park.ts` | trickKicker planTrickField stampTrickField parkCourse stampPark |
+| `genres/mountain/mapgen/park.hpp` | `game5/engine/mapgen/trick-field.ts` | ParkAsk ParkLine planTrickField stampTrickField |
+| `genres/mountain/mapgen/query.cpp` | `game5/engine/mapgen/query.ts` | nearestTrackPoint nearestWithin |
+| `genres/mountain/mapgen/query.hpp` | `game5/engine/mapgen/query.ts` | nearestTrackPoint nearestWithin trackPointAt |
+| `genres/mountain/mapgen/real_face.cpp` | `game5/engine/mapgen/real-face.ts`, `game5/scripts/lib/real-face-crops.mjs` | decode faceHeight faceMean faceExtreme globeAt mapAt; encode from `game5/scripts/real-faces.mjs` |
+| `genres/mountain/mapgen/real_face.hpp` | `game5/engine/mapgen/real-face.ts`, `game5/engine/mapgen/real-faces-index.ts` | RealFace FaceData FACE_GRID realFace faceHeight globeAt mapAt |
+| `genres/mountain/mapgen/real_face_crops.hpp` | `game5/scripts/lib/real-face-crops.mjs` | FACES SIZE (scale 1 dropped) |
+| `genres/mountain/mapgen/real_faces/` | `game5/engine/mapgen/real-faces/`, `game5/engine/mapgen/real-faces-index.ts` | the faces' heights, baked again by the engine's own bake, the same bits |
+| `genres/mountain/mapgen/real_hints.cpp` | `game5/engine/mapgen/real-hints.ts`, `game5/engine/mapgen/real-face.ts` | decode realHints faceHasHints realFaceTrees faceCoverAt (houses, streets, the town and water not carried) |
+| `genres/mountain/mapgen/real_hints/` | `game5/engine/mapgen/real-hints/`, `game5/engine/mapgen/real-hints-index.ts` | the faces' hints, baked again by the engine's own bake |
+| `genres/mountain/mapgen/real_lean.cpp` | `game5/engine/mapgen/real-hints.ts`, `game5/engine/mapgen/resort.ts`, `game5/engine/mapgen/resort-woods.ts` | leanStation leanLift pisteFor pisteVia pisteAhead alongPiste pisteWidth billedColour |
+| `genres/mountain/mapgen/regions.cpp` | `game5/engine/mapgen/regions.ts` | REGIONS treeKindAt scaleCount |
+| `genres/mountain/mapgen/regions.hpp` | `game5/engine/mapgen/regions.ts` | regionRow treeKindAt |
+| `genres/mountain/mapgen/resort.cpp` | `game5/engine/mapgen/resort.ts` | planResort placeStations SLOTS TILT TALL_TILT ROAD_ROW |
+| `genres/mountain/mapgen/resort.hpp` | `game5/engine/mapgen/resort.ts` | planResort placeStations ROAD_ROW LiftPlan |
+| `genres/mountain/mapgen/resort_access.cpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort planRuns settleDrags clearStations dragTopsOf |
+| `genres/mountain/mapgen/resort_build.cpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort layChain pressPads |
+| `genres/mountain/mapgen/resort_build.hpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort buildResort ResortAttempt |
+| `genres/mountain/mapgen/resort_courses.cpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort (the woods, the day's bearings, the courses) |
+| `genres/mountain/mapgen/resort_features.cpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort distanceTo RAMP_GROOM |
+| `genres/mountain/mapgen/resort_graded.cpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort scaledRow |
+| `genres/mountain/mapgen/resort_level.cpp` | `game5/engine/mapgen/resort-level.ts` | resortLevel |
+| `genres/mountain/mapgen/resort_level.hpp` | `game5/engine/mapgen/resort-level.ts` | resortLevel |
+| `genres/mountain/mapgen/resort_rules.hpp` | `game5/engine/mapgen/resort-rules.ts` | RESORT_RULES TREE_LINE_MASSIF |
+| `genres/mountain/mapgen/resort_woods.cpp` | `game5/engine/mapgen/resort-woods.ts` | WOODS woodsAtDepth tallAtDepth |
+| `genres/mountain/mapgen/resort_woods.hpp` | `game5/engine/mapgen/resort-woods.ts` | WOODS woodsAtDepth tallAtDepth |
+| `genres/mountain/mapgen/route_features.cpp` | `game5/engine/mapgen/route-features.ts` | turnOf stationAt stampGap fellOnRoutes layRouteJumps |
+| `genres/mountain/mapgen/route_features.hpp` | `game5/engine/mapgen/route-features.ts` | fellOnRoutes layRouteJumps |
+| `genres/mountain/mapgen/rules.hpp` | `game5/engine/mapgen/rules.ts` | LEVEL_RULES inBand withinBand bendFloor |
+| `genres/mountain/mapgen/run_start.cpp` | `game5/engine/mapgen/run-start.ts` |  |
+| `genres/mountain/mapgen/run_start.hpp` | `game5/engine/mapgen/run-start.ts` |  |
+| `genres/mountain/mapgen/ski_cross.cpp` | `game5/engine/mapgen/ski-cross.ts` | pickStretch corners lay poseAt baseProfile cutStart rollers jump stepDown layFeatures bankAt across skiCrossCourseOf setSkiCross courseOver |
+| `genres/mountain/mapgen/ski_cross.hpp` | `game5/engine/mapgen/ski-cross.ts` | setSkiCross skiCrossCourseOf SkiCrossCourse CrossFeature |
+| `genres/mountain/mapgen/ski_jump.cpp` | `game5/engine/mapgen/ski-jump.ts` | hillOf buildProfile edgeSpeed designGate jumpDistanceAt measuredDistance setSkiJump cutUnder |
+| `genres/mountain/mapgen/ski_jump.hpp` | `game5/engine/mapgen/ski-jump.ts`, `ski-jump-types.ts` | HillElements SkiJumpProfile skiJumpProfile setSkiJump skiJumpHeightAt |
+| `genres/mountain/mapgen/ski_routes.cpp` | `game5/engine/mapgen/ski-routes.ts` | STEPS DROPS Heap laySkiRoutes threadTrees dropsOn stationsOf steepestAlong |
+| `genres/mountain/mapgen/ski_routes.hpp` | `game5/engine/mapgen/ski-routes.ts` | RouteGround DROP_SPAN steepestAlong laySkiRoutes |
+| `genres/mountain/mapgen/slalom.cpp` | `game5/engine/mapgen/slalom.ts` | slalomStretch layGates layAt dealCombos comboSize fitBends courseOver setSlalom slalomLineAt |
+| `genres/mountain/mapgen/slalom.hpp` | `game5/engine/mapgen/slalom.ts` | SlalomStretch slalomStretch setSlalom slalomLineAt SlalomCourse |
+| `genres/mountain/mapgen/spawn.cpp` | `game5/engine/mapgen/spawn.ts` | chooseStart gridOnTrack layCheckpoints |
+| `genres/mountain/mapgen/spawn.hpp` | `game5/engine/mapgen/spawn.ts` | chooseStart gridOnTrack layCheckpoints startGateArc |
+| `genres/mountain/mapgen/speed_course.cpp` | `game5/engine/mapgen/speed-course.ts` | pisteBendAt trapArc racingLine lineOffset gateArcs speedLineAt |
+| `genres/mountain/mapgen/speed_course.hpp` | `game5/engine/mapgen/speed-course.ts` | LINE_STEP speedLineAt |
+| `genres/mountain/mapgen/speed_events.cpp` | `game5/engine/mapgen/turn-course.ts` | mostVerticalCourseOf loweredStart gateArcs crestsOf turnCourse; downhill.ts downhillCourseOf setDownhill courseOver; super-g.ts superGStart setSuperG; giant-slalom.ts giantSlalomStart setGiantSlalom (clearTowers waits for the lifts' towers on the map) |
+| `genres/mountain/mapgen/speed_events.hpp` | `game5/engine/mapgen/downhill.ts` | downhillCourseOf setDownhill; super-g.ts superGCourseOf superGStart setSuperG; giant-slalom.ts giantSlalomCourseOf giantSlalomStart setGiantSlalom |
+| `genres/mountain/mapgen/speed_ski.cpp` | `game5/engine/mapgen/speed-ski.ts` | hullOf roundProfile readLine tuckDown stopOn sampleAt lerpAt clearOf findTrack arcAlong heightAt zoneSpeed gradeTrack across setSpeedSki runOver speedSkiAim speedSkiLines |
+| `genres/mountain/mapgen/speed_ski.hpp` | `game5/engine/mapgen/speed-ski.ts` | setSpeedSki speedSkiAim speedSkiLines hullOf SpeedSkiCourse |
+| `genres/mountain/mapgen/station_clear.cpp` | `game5/engine/mapgen/station-clear.ts` | bottomFootprint clearStations clearBottom clearDrag candidates standsLevel SLIDES DRAG_TOP DRAG_FOOT |
+| `genres/mountain/mapgen/station_clear.hpp` | `game5/engine/mapgen/station-clear.ts` | bottomFootprint clearStations standsLevel StationGround StationGround.level |
+| `genres/mountain/mapgen/station_pad.cpp` | `game5/engine/mapgen/station-pad.ts` | pressPads levelPad cutApproach unloadRise relevelPads groomPads dragTop |
+| `genres/mountain/mapgen/station_pad.hpp` | `game5/engine/mapgen/station-pad.ts` | padShape pressPads relevelPads groomPads padSurface dragTop dragTopsOf unloadPoint cutApproach |
+| `genres/mountain/mapgen/straight_venue.cpp` | `game5/engine/mapgen/straight-venue.ts` | findLine gradeVenue originalOf nearStations |
+| `genres/mountain/mapgen/straight_venue.hpp` | `game5/engine/mapgen/straight-venue.ts` | VenueProfile VenueRule VenueLine findLine gradeVenue (the pen, the landing shaper and the mogul lines not carried) |
+| `genres/mountain/mapgen/summit_ramps.cpp` | `game5/engine/mapgen/summit-ramps.ts` | rampRoom roomBlocked nearRoom evenFall rampTo planRamps betterRamp overlaps eachCell headIndex layRamps pressRamps groomRamps offOwn nearLine rankRamps chooseRamps JOINT_KEEP JOINT_APART JOINT_TRIES |
+| `genres/mountain/mapgen/summit_ramps.hpp` | `game5/engine/mapgen/summit-ramps.ts` | rampRoom roomBlocked nearRoom RampFit RampRoom RunCover rampFrame rampHeight offRamp layRamps groomRamps nearLine |
+| `genres/mountain/mapgen/sun.cpp` | `game5/engine/mapgen/sun.ts` | dealSun declinationOf faceTheSun sunOffFace |
+| `genres/mountain/mapgen/sun.hpp` | `game5/engine/mapgen/sun.ts` | declinationOf sunWindow dealSun faceTheSun |
+| `genres/mountain/mapgen/surface.cpp` | `game5/engine/mapgen/surface.ts` | layCrust foldSurface |
+| `genres/mountain/mapgen/surface.hpp` | `game5/engine/mapgen/surface.ts` | layCrust foldSurface |
+| `genres/mountain/mapgen/terrain.cpp` | `game5/engine/mapgen/terrain.ts` | planTerrain bakeCountry |
+| `genres/mountain/mapgen/terrain.hpp` | `game5/engine/mapgen/terrain.ts` | planTerrain bakeCountry descentAt flankAt |
+| `genres/mountain/mapgen/track.cpp` | `game5/engine/mapgen/track.ts` | drawPiste gradePiste stampCorridor bendRoom |
+| `genres/mountain/mapgen/track.hpp` | `game5/engine/mapgen/track.ts` | drawPiste gradePiste stampCorridor tightestBend windowGrades minSeparation |
+| `genres/mountain/mapgen/types.hpp` | `game5/engine/mapgen/types.ts` | Level TrackPoint Checkpoint Kicker Cliff TreeDef Weather Sun GenerateOptions SkiJumpHill VenueSurface |
+| `genres/mountain/mapgen/venue_rules.hpp` | `game5/engine/mapgen/trick-rules.ts` | R37 R43 SKI_JUMP_RULE |
+| `genres/mountain/mapgen/versions.hpp` | `game5/engine/mapgen/versions.ts` | generatorTraits GENERATOR_VERSIONS CURRENT_GENERATOR_VERSION singlePiste |
+| `genres/mountain/mapgen/weather.cpp` | `game5/engine/mapgen/weather.ts` | dealWeather windIn |
+| `genres/mountain/mapgen/weather.hpp` | `game5/engine/mapgen/weather.ts` | dealWeather sunsetOf WEATHER_KINDS |
+| `genres/paramotor/acro.cpp` | `game5/engine/game/para-acro.ts`, `para.ts` | keptWay riserRig riserLift biteRears reflexOf heldOf heldShare holdPitch countSwing fallenIn readLoad stepTangled (hangOnLines left to the renderer) |
+| `genres/paramotor/acro.hpp` | `game5/engine/game/para-acro.ts`, `defs/para.ts` | PARA.acro |
+| `genres/paramotor/air.cpp` | `game5/engine/game/para-air.ts` | paraAirAt eddyUp levelWind |
+| `genres/paramotor/air.hpp` | `game5/engine/game/para-air.ts` | paraAirAt ParaAir |
+| `genres/paramotor/para.cpp` | `game5/engine/game/para.ts`, `canopy.ts` | stepPara dropPara readyPara (the wing's polar, folds and lines restated) |
+| `genres/paramotor/para.hpp` | `game5/engine/game/para-state.ts`, `para.ts` | ParaState ParaControls |
+| `genres/paramotor/pilot.cpp` | `game5/engine/game/para-pilot.ts` | paraPilot |
+| `genres/paramotor/pilot.hpp` | `game5/engine/game/para-pilot.ts` | paraPilot ParaAim |
+| `genres/paramotor/spec.hpp` | `game5/engine/game/defs/para.ts` | PARA |
+| `genres/progs/entity_text.cpp` | `porting/shooters-edge/builtins.md` (clean room) | the map entity keys the engine handles: angle light _-prefixed keys, typed values, spawnflags inhibit (§ Map entity keys handled by the engine) |
+| `genres/progs/qvm.cpp` | `porting/shooters-edge/qvm.md` (clean room) | the module file and its header, the memory image, the 60 opcodes, the calling convention, system calls and re-entry, the verifier's load-time checks, the CRC-16 a server reports (§ 1, § 2) |
+| `genres/progs/stdlib.cpp` | `porting/shooters-edge/builtins.md` (clean room) | random normalize vlen vectoyaw vectoangles ftos vtos rint floor ceil fabs stof sin cos sqrt pow min max bound randomvec tokenize argc argv strlen strcat substr strzone strunzone |
+| `genres/progs/text.cpp` | `porting/shooters-edge/builtins.md` (clean room) | ftos vtos number formatting (§ The standard numbers) |
+| `genres/racing/records.hpp` | `oss-game-framework/src/racing/records.ts` | splitGap noteRecord |
+| `genres/racing/standings.hpp` | `oss-game-framework/src/racing/standings.ts` | legProgress fieldOrder placeAmong |
+| `genres/racing/tape.cpp` | `oss-game-framework/src/racing/tape.ts` | encodeStream decodeStream |
+| `genres/racing/tape.hpp` | `oss-game-framework/src/racing/tape.ts` | snapAxis ControlTape |
+| `genres/skier/anatomy.cpp` | `game5/engine/game/defs/anatomy.ts` | BODY_PARTS INJURIES (the blunt, load, drawer, twist and bend rows) |
+| `genres/skier/anatomy.hpp` | `game5/engine/game/defs/anatomy.ts` | BodyPart Mechanism Facing InjuryDef BONE_KINDS ORGAN_KINDS INJURY |
+| `genres/skier/app/ride_bed.cpp` | `game5/pwa/src/game/audio/ride-bed.ts` | createRideBed |
+| `genres/skier/app/ride_bed.hpp` | `game5/pwa/src/game/audio/ride-bed.ts` | RideBed createRideBed |
+| `genres/skier/app/snow_bed.cpp` | `game5/pwa/src/game/audio/snow-voice.ts` | skiVoiceOf snowTargets |
+| `genres/skier/app/snow_bed.hpp` | `game5/pwa/src/game/audio/snow-voice.ts` | SkiVoice SnowVoice SnowMix SnowLayer SNOW_LAYERS SNOW_GLIDE snowTargets |
+| `genres/skier/app/wind_bed.cpp` | `game5/pwa/src/game/audio/wind-voice.ts` | windTargets WIND_FULL WIND_TOP |
+| `genres/skier/app/wind_bed.hpp` | `game5/pwa/src/game/audio/wind-voice.ts` | WindVoice WindMix WindLayer WIND_LAYERS WIND_GLIDE windTargets |
+| `genres/skier/body.cpp` | `game5/engine/game/body.ts`, `game5/engine/game/body-bones.ts`, `game5/engine/game/gore.ts` | blowOf riskOf energyOver trunkOnSkis landing fall judge struckOn sideOf severityOf diesOf mortality |
+| `genres/skier/body.hpp` | `game5/engine/game/body.ts`, `game5/engine/game/state.ts` | BodyState Injury Impact stepBody mendBody |
+| `genres/snowmobile/body.cpp` | `game5/engine/game/sled-body.ts` | rideSled hullContacts landingPitch deriveSled sledLockAt |
+| `genres/snowmobile/body.hpp` | `game5/engine/game/sled-body.ts` | rideSled SledStepReport deriveSled |
+| `genres/snowmobile/drive.cpp` | `game5/engine/game/sled-drive.ts` | powerShare rpmAtTop maxDriveForce driveForce rpmGoal stepBelt stepRpm |
+| `genres/snowmobile/drive.hpp` | `game5/engine/game/sled-drive.ts` | powerShare driveForce stepBelt stepRpm |
+| `genres/snowmobile/pilot.cpp` | `game5/engine/game/sled-pilot.ts` | sledPilot dodge |
+| `genres/snowmobile/pilot.hpp` | `game5/engine/game/sled-pilot.ts` | sledPilot SledAim |
+| `genres/snowmobile/sled.cpp` | `game5/engine/game/sled.ts` | sledSolids sledBounds judgeLanding standSled riderFrame |
+| `genres/snowmobile/sled.hpp` | `game5/engine/game/sled-state.ts`, `sled.ts` | SledState SledControls SledContact standSled |
+| `genres/snowmobile/spec.hpp` | `game5/engine/game/defs/sled.ts` | SLED SLED_PROBES sledMass sledInertia SledProbe SledSuspension |
 | `tests/fall_line_army_door_test.cpp` | `game5/tests/army_test.ts` | the door guns by the rules of fire |
 | `tests/fall_line_army_steal_test.cpp` | `game5/tests/army_test.ts` | a machine taken at its pilot's door and one rammed down |
 | `tests/mountain_generate_test.cpp` |  | generateLevel levelDigest analyzeLevel |

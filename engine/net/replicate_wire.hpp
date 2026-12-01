@@ -1,11 +1,14 @@
 // REPLICATION'S MESSAGES, stated once for the server (replicate_server.cpp) and the client
 // (replicate_client.cpp), and not installed: a game replicates through replicate.hpp.
 //
-//   snapshot  kind 1, tick u32, back u8 (the tick less its baseline's; 0: whole, so a baseline is
-//             at most 255 ticks old), flags u8, then by the flags: own entity u16 and applied
-//             input u32 (kHasOwn), slack i8 (kHasSlack: the fewest inputs the client's queue held
-//             over the last window when one was applied; -1: a tick went without), then the
-//             entries as BITS (least significant first), each its op first:
+//   snapshot  a HEAD byte: kind 1 in its low 3 bits, the flags above them; the tick, a varint;
+//             back u8 (the tick less its baseline's; 0: whole, so a baseline is at most 255 ticks
+//             old); then by the flags, as varints: the own entity (kHasOwn), the applied input as
+//             a zigzag of its change from the one the baseline said (kHasInputs; against 0 when
+//             whole) and the newest input the server has HEARD as a zigzag of its distance past
+//             the applied one (kHasInputs); then slack i8 (kHasSlack: the fewest inputs the
+//             client's queue held over the last window when one was applied; -1: a tick went
+//             without); then the entries as BITS (least significant first), each its op first:
 //               op 2, id 16:  update  a field mask, then each changed field in its bits
 //                             new     every field in its bits
 //                             gone    nothing more
@@ -16,19 +19,23 @@
 //             applied for it (input_size), then the trailer's byte count u16, last
 //   input     kind 2, then as varints: acked snapshot (0: none), view tick x256, rate (bytes a
 //             second, 0: no cap), update rate (snapshots a second, 0: the server's), newest
-//             input; count u8, then the last `count` inputs, oldest first. The oldest is whole
-//             (input_size bytes); each after it is a CHANGE against the one before: a mask of
-//             the bytes that differ (a bit a byte, ceil(input_size / 8) bytes), then those bytes,
-//             so a held stick costs the mask alone. After each input, how far behind the view
-//             tick it was drawn when made (x256, saturated at 65535): a varint for the oldest, a
-//             zigzag varint of the difference from the one before for the rest
+//             input; then COUNT u8: the inputs sent (its low 7 bits) and, in its top bit, whether
+//             the oldest is a change against the input just before it (one the server said it
+//             heard; else the oldest is whole). Then the last `count` inputs, oldest first:
+//             none the server has heard is sent again. The oldest is whole (input_size bytes) or
+//             that change; each after it is a CHANGE against the one before: a mask of the bytes
+//             that differ (a bit a byte, ceil(input_size / 8) bytes), then those bytes, so a held
+//             stick costs the mask alone. After each input, how far behind the view tick it was
+//             drawn when made (x256, saturated at 65535): a varint for the oldest, a zigzag
+//             varint of the difference from the one before for the rest
 //   event     kind 4 (reliable, server to the client that caused it), event kind u8, the input
 //             that caused it u32, payload size u8, then the payload (at most kMaxEventPayload)
 //
 // Both little endian (wire.hpp) up to the bits.
 //
-// ge:summary Replication's messages: the snapshot's delta entries as bits, the redundant inputs
+// ge:summary Replication's messages: the snapshot's delta entries as bits, the inputs not yet heard
 // ge:keywords net replicate wire snapshot delta bits bitstream bit-writer input ack encode decode
+// ge:keywords snapshot-header varint input-heard input-delta
 // ge:skill net
 // ge:test tests/net_replicate_test.cpp
 #pragma once
@@ -43,9 +50,19 @@ namespace ge::net::replicate_wire {
 constexpr size_t kMaxInputBytes = 32;  // replicate.hpp's kMaxInputSize, which a test holds equal
 constexpr uint8_t kSnapshot = 1, kInput = 2, kSnapshotInputs = 3, kEvent = 4;
 constexpr uint8_t kUpdate = 0, kNew = 1, kGone = 2, kEnd = 3;
-constexpr uint8_t kHasOwn = 1, kHasSlack = 2;      // a snapshot's flags
-constexpr size_t kSnapshotHeader = 1 + 4 + 1 + 1;  // the least: kind, tick, back, flags
-constexpr size_t kSnapshotHeaderMax = kSnapshotHeader + 2 + 4 + 1;
+constexpr uint8_t kHasOwn = 1, kHasSlack = 2, kHasInputs = 4;  // a snapshot's flags
+constexpr int kKindBits = 3;                                   // the head byte's kind
+constexpr uint8_t kKindMask = (1u << kKindBits) - 1;
+constexpr uint8_t head_byte(uint8_t kind, uint8_t flags) {
+  return static_cast<uint8_t>(kind | flags << kKindBits);
+}
+constexpr size_t kSnapshotHeader = 1 + 1 + 1;  // the least: head, tick, back
+// The most: head, tick, back, own, applied, heard, slack.
+constexpr size_t kSnapshotHeaderMax = 1 + 5 + 3 + 5 + 5 + 1 + 1;
+// Inputs the server keeps as heard, by number, for a client's oldest to be a change against: a
+// client that has not heard back for this many inputs sends its oldest whole.
+constexpr uint32_t kHeardRing = 64;
+constexpr uint8_t kCountMask = 0x7f, kOldestChanged = 0x80;  // an input message's count byte
 constexpr uint32_t kMaxBack = 255;  // the oldest baseline a snapshot names, in ticks
 constexpr size_t kInputHeader = 1 + 5 + 5 + 5 + 3 + 5 + 1;  // the most: kind, varints, count
 constexpr size_t kInputTiming = 3;  // the most after each input: how far behind the view, a varint

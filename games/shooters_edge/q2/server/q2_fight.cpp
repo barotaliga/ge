@@ -390,7 +390,7 @@ float midair_height(const Q2Server& s, int i) {
   return sh::midair_height(o.z, p.mins.z, t.end.z);
 }
 
-// A blow in midair (plugins/shooter/midair.hpp): the push grown with the target's height and
+// A blow in midair (genres/shooter/midair.hpp): the push grown with the target's height and
 // lifted on the floor, the armour worn as usual; then a counted rocket on another player kills
 // (its frags kept for the obituary), drowning, lava, slime and a telefrag take what they take, and
 // the rest takes no health.
@@ -743,7 +743,7 @@ sh::Vec3f led_velocity(Q2Server& s, int slot, int w, sh::Vec3f start, sh::Vec3f 
   return b.velocity;
 }
 
-// The aim help (plugins/shooter/aim_help.hpp) for a player granted it: his view's forward bent
+// The aim help (genres/shooter/aim_help.hpp) for a player granted it: his view's forward bent
 // onto the nearest other living player (not a teammate) a line just misses within the server's
 // leeway, when nothing stands between; `forward` as it was otherwise. Hitscan shots only.
 sh::Vec3f helped_forward(Q2Server& s, int slot, int w, sh::Vec3f eye, sh::Vec3f forward) {
@@ -931,7 +931,7 @@ void throw_grenade(Q2Server& s, int slot, float speed, double fuse) {
   launch(s, slot, r.shot, origin, start, aimed, trap ? 0 : damage, quad, w, speed, fuse);
 }
 
-// The view's kick a shot gives (plugins/classic/q2_view.hpp), for one rules frame: up and back
+// The view's kick a shot gives (genres/classic/q2_view.hpp), for one rules frame: up and back
 // along the aim by the weapon; the machinegun's and chaingun's a shake (dealt off the frame and the
 // slot, never the rules' own stream, so the shots fall where they did); the BFG's a long heave up.
 void weapon_kick(Q2Server& s, int slot, int w, sh::Vec3f forward) {
@@ -942,7 +942,7 @@ void weapon_kick(Q2Server& s, int slot, int w, sh::Vec3f forward) {
     return static_cast<float>(ge::core::range(shake, -most, most));
   };
   float up = 0, back = 0;
-  // The base game's straight kicks are the weapons' own (plugins/classic/q2_arms.hpp, which a
+  // The base game's straight kicks are the weapons' own (genres/classic/q2_arms.hpp, which a
   // window drawing Quake II's weapons on other rules reads too).
   if (w < gc::kQ2ArmCount && gc::kQ2Kicks[w].kind == gc::Q2KickKind::straight) {
     v.weapon_angles = {gc::kQ2Kicks[w].pitch, 0, 0};
@@ -1545,7 +1545,7 @@ void fight_kill(Q2Server& s, int slot, int killer, int weapon) {
   std::string line;
   if (killer >= 0 && killer != slot && fight_midair(s) && s.midair_frags > 0 &&
       !fight_teammates(s, killer, slot)) {
-    // Midair: a counted hit scores by its rise and is told so (plugins/shooter/midair.hpp).
+    // Midair: a counted hit scores by its rise and is told so (genres/shooter/midair.hpp).
     Q2Player& k = s.players[killer];
     k.frags += float(s.midair_frags);
     sh::midair_note(k.midair, s.midair_rise);

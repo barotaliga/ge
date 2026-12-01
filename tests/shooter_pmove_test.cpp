@@ -121,7 +121,7 @@ TEST(every_scenario_matches_its_own_bits) {
   }
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kGolden));
-    out << "# plugins/shooter/pmove.hpp's own record: scenario, lines, digest of every line "
+    out << "# genres/shooter/pmove.hpp's own record: scenario, lines, digest of every line "
            "(tests/shooter_pmove_test.cpp)\n";
     for (const auto& row : got) {
       char line[64];

@@ -1,7 +1,7 @@
 ---
 title: A look that must not show a weapon switch picks the hand's weapon before the hand steps
 date: 2026-11-10
-scope: plugins/shooter/quick_weapon.cpp, games/shooters_edge/client/quick_fire.cpp, games/shooters_edge/client/held.cpp
+scope: genres/shooter/quick_weapon.cpp, games/shooters_edge/client/quick_fire.cpp, games/shooters_edge/client/held.cpp
 concepts: [quick-weapon, ghost-weapon, weapon-switch, hand, fade, listen-server, tap]
 ---
 

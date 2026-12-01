@@ -1,13 +1,13 @@
-// The pipeline (games/shooters_edge/classicenhance/pipeline.hpp, cache.hpp, lightmaps.hpp) on a
-// fixture pack made here: two fixture maps of the brush plugin's writer, a palette, a looping 8-bit
-// sound, the morph plugin's fixture model and sprite, a wad with a picture, the font sheet and a
-// lump that is neither, and a picture under gfx/ with the colour map beside it. Every stage writes
-// what its header says into a temporary cache; a rerun skips every stage; a changed option reruns
-// only the textures; --force reruns all; `only` runs the one asked; and a source that was never
-// verified is refused before anything is written; every stage reports its start, its items and its
-// end, a cancel stops the stage running, a rerun resumes it from its journal, and the job runs on
-// its thread. A release whose sounds are remade keeps them as the packs hold them, every other
-// stage run as for any pack.
+// The pipeline (games/shooters_edge/classicenhance/pipeline.hpp, cache.hpp, lightmaps.hpp) on a fixture pack
+// made here: two fixture maps of the brush plugin's writer, a palette, a looping 8-bit sound, the
+// morph plugin's fixture model and sprite, a wad with a picture, the font sheet and a lump that is
+// neither, and a picture under gfx/ with the colour map beside it.
+// Every stage writes what its header says into a temporary cache; a rerun skips every stage; a
+// changed option reruns only the textures; --force reruns all; `only` runs the one asked; and a
+// source that was never verified is refused before anything is written; every stage reports its
+// start, its items and its end, a cancel stops the stage running, a rerun resumes it from its
+// journal, and the job runs on its thread. A release whose sounds are remade keeps them as the
+// packs hold them, every other stage run as for any pack.
 //
 // ge:summary Tests the pipeline's stages, cache layout, reruns and refusals on a fixture pack
 // ge:keywords test classicenhance pipeline cache stages rerun skip force lightmaps textures sounds
@@ -32,12 +32,12 @@
 #include "check.hpp"
 #include "classic/content/profile.hpp"
 #include "classic/enhance/cache.hpp"
-#include "lab/png.hpp"
-#include "morph/write.hpp"
 #include "shooters_edge/classicenhance/pipeline.hpp"
 #include "shooters_edge/classicenhance/progress.hpp"
 #include "shooters_edge/classicenhance/sound.hpp"
 #include "shooters_edge/classicenhance/upscaler.hpp"
+#include "lab/png.hpp"
+#include "morph/write.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/wad.hpp"
 
@@ -102,7 +102,7 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
   std::string error;
   CHECK_MSG(ce::verify_pack(&src, &error, known), error);
 
-  const fs::path root = fs::temp_directory_path() / "ge_classicenhance_pipeline";
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_pipeline";
   fs::remove_all(root);
   ce::RunOptions opts;
   opts.textures.scale = 2;
@@ -209,7 +209,7 @@ TEST(pipeline_refuses_an_unopened_source) {
   src.pack = {1, 2, 3};
   ce::RunReport report;
   std::string error;
-  const fs::path root = fs::temp_directory_path() / "ge_classicenhance_unverified";
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_unverified";
   fs::remove_all(root);
   CHECK(!ce::run_pipeline(src, root, {}, &report, &error));
   CHECK(!fs::exists(root));
@@ -226,7 +226,7 @@ TEST(pipeline_reports_every_stage_and_stops_when_cancelled) {
   const ce::KnownFile known[] = {{sha.c_str(), uint32_t(src.pack.size()), "the fixture pack"}};
   std::string error;
   CHECK_MSG(ce::verify_pack(&src, &error, known), error);
-  const fs::path root = fs::temp_directory_path() / "ge_classicenhance_reports";
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_reports";
   fs::remove_all(root);
 
   // Every stage starts and finishes in order, the textures with a picture before and after.
@@ -317,7 +317,7 @@ TEST(the_job_upscales_by_the_cache_s_weights_when_they_are_there) {
   src.pack = fixture_pack();
   std::string error;
   CHECK_MSG(ce::verify_pack(&src, &error, {}), error);
-  const fs::path root = fs::temp_directory_path() / "ge_classicenhance_cached_network";
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_cached_network";
   fs::remove_all(root);
   // The job's run: the textures alone (one of them), at 4x.
   const auto textures_note = [&](const std::string& sha) {
@@ -362,7 +362,7 @@ TEST(pipeline_leaves_a_release_with_remade_sounds_its_sounds_and_enhances_the_re
   // about).
   const ce::KnownSet remade{"fixture-remade", "the fixture's remade release", {}, true};
   src.set = &remade;
-  const fs::path root = fs::temp_directory_path() / "ge_classicenhance_remade";
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_remade";
   fs::remove_all(root);
   ce::RunOptions opts;
   opts.textures.scale = 2;

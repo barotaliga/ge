@@ -13,12 +13,12 @@ player carries in the third person. The held weapon in the first person is its o
 | Engine | `engine/render/sprites.hpp`, `sprite_shapes.hpp` | Sprites and their facing |
 | Engine | `engine/assets/` (`gltf.hpp`, `iqm.hpp`, `pcx.hpp`, `tga.hpp`, `image.hpp`) | Authored models and skins; the picture formats a skin comes in |
 | Engine | `engine/overview/mesh_picture.hpp` | A mesh drawn small on the CPU, as a figure or an icon (the live map) |
-| Morph plugin | `plugins/morph/read.hpp`, `model.hpp` | EVERY classic model family (the first's, the second's, the third's) and the sprite families into ONE form: skins, the seam split, every frame a morph target; damage refused |
-| Morph plugin | `plugins/morph/skeletal.hpp` | A skeletal model posed through its clips into morph frames, so the morph pass draws it unchanged |
-| Morph plugin | `plugins/morph/smooth.hpp` | Per-frame smooth normals and the optional point-normal rounding (`r_models_smooth`, `r_models_rounded`) |
-| Morph plugin | `plugins/morph/carry.hpp` | A figure's pieces cut out by shared edges, a piece's rigid fit across frames, a held model placed per frame (`carried`, `carried_by`), a mesh's geodesic ends (`surface_distance`, `surface_ends`: hands, feet, head) |
-| Morph plugin | `plugins/morph/glb.hpp`, `overview_mesh.hpp` | A model as glTF (classic enhance's models stage); one frame for the overview |
-| Classic plugin | `plugins/classic/vweps.hpp` | Visible weapons: the list line, model paths, the fixed list, finding gun, axe and hands, stand-ins built in memory from the player's pack |
+| Morph plugin | `genres/morph/read.hpp`, `model.hpp` | EVERY classic model family (the first's, the second's, the third's) and the sprite families into ONE form: skins, the seam split, every frame a morph target; damage refused |
+| Morph plugin | `genres/morph/skeletal.hpp` | A skeletal model posed through its clips into morph frames, so the morph pass draws it unchanged |
+| Morph plugin | `genres/morph/smooth.hpp` | Per-frame smooth normals and the optional point-normal rounding (`r_models_smooth`, `r_models_rounded`) |
+| Morph plugin | `genres/morph/carry.hpp` | A figure's pieces cut out by shared edges, a piece's rigid fit across frames, a held model placed per frame (`carried`, `carried_by`), a mesh's geodesic ends (`surface_distance`, `surface_ends`: hands, feet, head) |
+| Morph plugin | `genres/morph/glb.hpp`, `overview_mesh.hpp` | A model as glTF (classic enhance's models stage); one frame for the overview |
+| Classic plugin | `genres/classic/vweps.hpp` | Visible weapons: the list line, model paths, the fixed list, finding gun, axe and hands, stand-ins built in memory from the player's pack |
 | Classic enhance | `games/shooters_edge/classicenhance/models.hpp`, `cached.hpp` | The pack's models as glTF with enhanced skins, sprites as PNGs; read back by name |
 | Shell | `games/shooters_edge/app/classic_models.hpp`, `figure_frames.hpp` | Models, sprites and brush items as morph meshes; one figure's frames mapped to another's by their names' kinds |
 | Shell | `games/shooters_edge/client/world_models.hpp`, `model_lerp.hpp`, `model_filters.hpp` | Loaded, placed and drawn each frame (`filtered_models` swaps carried weapons); drawn between frames; gibs, bodies and flames hidden by choice |
@@ -35,7 +35,7 @@ player carries in the third person. The held weapon in the first person is its o
 
 ## Adding a game
 
-1. The model family's reader into `plugins/morph`'s form, fixture writer and fuzz case. A family
+1. The model family's reader into `genres/morph`'s form, fixture writer and fuzz case. A family
    whose parts join at tags (the third's) is joined into one form at load, not drawn in parts.
 2. `open_model` in the game's adapter; skins through the shared calls, so stand-in PNGs and the
    enhanced cache work at once.

@@ -1,4 +1,4 @@
-// MIDAIR ON QUAKE II'S RULES (`k_midair 1`, q2/server/q2_fight.cpp over plugins/shooter/
+// MIDAIR ON QUAKE II'S RULES (`k_midair 1`, q2/server/q2_fight.cpp over genres/shooter/
 // midair.hpp): a spawn's kit, the items gone from the map, a rocket on a target below the least
 // height wearing armour only, one above it killing and scoring by the rise with the line everyone
 // reads, rockets never used up, the dead back by themselves after 2 s, and the level's tally.

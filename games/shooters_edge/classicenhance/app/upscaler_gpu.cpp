@@ -12,8 +12,8 @@
 #include <cstring>
 #include <vector>
 
-#include "gpu/pipeline.hpp"
 #include "shooters_edge/classicenhance/app/upscaler.wgsl.hpp"
+#include "gpu/pipeline.hpp"
 
 namespace ge::classicenhance {
 

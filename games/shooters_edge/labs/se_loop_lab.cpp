@@ -192,7 +192,7 @@ void run_vectors(gl::Lab& lab) {
   std::string error;
   if (!sh::parse_toss_recording(ss.str(), rec, error)) {
     lab.fail("se-loop: " + file + ": " + error,
-             "next: fix that line (format: plugins/shooter/toss_recording.hpp)");
+             "next: fix that line (format: genres/shooter/toss_recording.hpp)");
     return;
   }
   gl::LabTable table{"every recorded flight against its vectors",
@@ -215,7 +215,7 @@ void run_vectors(gl::Lab& lab) {
       lab.fail("se-loop: flight " + fl.name + " leaves the tolerance on " +
                    std::to_string(r.failed) + " frames (first " + first + ")",
                "next: run tests/shooter_toss_recording_test.cpp and read the step it names in "
-               "plugins/shooter/physics.cpp's physics_toss");
+               "genres/shooter/physics.cpp's physics_toss");
     const char* mt = fl.movetype == sh::kMovetypeBounce       ? "bounce"
                      : fl.movetype == sh::kMovetypeFlyMissile ? "flymissile"
                      : fl.movetype == sh::kMovetypeFly        ? "fly"
@@ -353,7 +353,7 @@ void run(gl::Lab& lab) {
   if (by_kind["door blocked"] == 0)
     lab.fail("se-loop: the door was never blocked",
              "next: run tests/shooters_edge_match_test.cpp and read push_move in "
-             "plugins/shooter/push.cpp");
+             "genres/shooter/push.cpp");
   if (k.new_missiles == 0)
     lab.fail("se-loop: no new missile ran ahead",
              "next: run tests/shooter_physics_test.cpp (a_new_missile_runs_005_s_ahead)");
@@ -369,7 +369,7 @@ const gl::LabSpec kSpec{
     "se-loop",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "games/shooters_edge/sim/match.hpp over plugins/shooter's loop (frame, physics, push, "
+    "games/shooters_edge/sim/match.hpp over genres/shooter's loop (frame, physics, push, "
     "client, predict), and physics_toss against tests/golden/shooter_toss_recording.txt",
     "shooter",
     "Does the classic loop play a scripted match as specified (players, a rocket, a bouncing "

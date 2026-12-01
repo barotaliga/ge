@@ -3,7 +3,7 @@
 // SE_MOD_GAME and whose `hooks` points at an `se_mod_hooks_v1`, and reaches the game through the
 // `se_mod_services_v1` its host table's `game` points at. C (C99) as well as C++.
 //
-// THE HOOKS are the game-program seam's (plugins/shooter/program.hpp): the same events, at the
+// THE HOOKS are the game-program seam's (genres/shooter/program.hpp): the same events, at the
 // same points of the loop. The game's own program runs each event FIRST and the mod's hook after,
 // so a mod sees what the game just did (the missile in `newmis` after a player's post-think) and
 // may change it. A mod's own functions (an entity's think, touch or blocked set to one) are
@@ -63,7 +63,7 @@
 #define SE_FIELD_IMPULSE 21       // float
 #define SE_FIELD_LTIME 22         // float, a pusher's own clock
 
-// Movetypes, as the loop numbers them (plugins/shooter/entity.hpp).
+// Movetypes, as the loop numbers them (genres/shooter/entity.hpp).
 #define SE_MOVETYPE_NONE 0
 #define SE_MOVETYPE_WALK 3
 #define SE_MOVETYPE_STEP 4

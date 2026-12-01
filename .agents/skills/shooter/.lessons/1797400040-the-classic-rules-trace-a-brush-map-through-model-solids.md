@@ -1,7 +1,7 @@
 ---
 title: The classic rules run on a brush (version 38) map by tracing its models as brush solids
 date: 2026-11-13
-scope: plugins/shooter/server.hpp, plugins/shooter/trace.cpp, games/shooters_edge/server/qc_server.cpp, games/shooters_edge/client/remix.cpp
+scope: genres/shooter/server.hpp, genres/shooter/trace.cpp, games/shooters_edge/server/qc_server.cpp, games/shooters_edge/client/remix.cpp
 concepts: [classic-remix, model-solids, brush-tracer, version-38, other-game-map, palette]
 ---
 

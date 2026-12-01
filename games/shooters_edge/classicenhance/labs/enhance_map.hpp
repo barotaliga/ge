@@ -14,8 +14,8 @@
 
 #include <string>
 
-#include "lab/lab.hpp"
 #include "shooters_edge/classicenhance/texture.hpp"
+#include "lab/lab.hpp"
 
 namespace ge::classicenhance::labs {
 

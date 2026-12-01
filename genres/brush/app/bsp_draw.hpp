@@ -1,0 +1,638 @@
+// THE BSP RENDERER (r_bspmode): a classic map (draw_data.hpp's `Scene`) drawn into a frame's
+// targets by one of two paths, picked per frame:
+//
+// - CLASSIC: the map as it was made to look: its textures times its lightmaps, its liquids as
+//   their own warped textures and its sky faces as the sky texture's two scrolling layers.
+// - V2: the same surfaces under the engine's world: the sky faces show our sky and clouds (they
+//   write a mask, and a fix-up pass gives their pixels the cleared depth the sky pass draws
+//   over); the liquids are bodies of our water, lava and slime (bsp_liquids.hpp), not drawn here;
+//   and the light is the lightmaps' or REAL-TIME: the map's light entities as point lights (each
+//   one's flicker, `shadowed` of them with a cube of depth: the nearest in the eye's potentially
+//   visible set first, then the nearest of the rest), the lava's glow as lights over
+//   it, the sun through the sky faces with its own shadow map, the sky's light by how open a
+//   point is overhead, and the glowing texels. The shadow maps are KEPT: the world they see
+//   stands still, so a light's cube is drawn when it takes a slot (and only then) and an
+//   orthographic map when its camera moves; every `prepare_bsp` is followed by its `encode_bsp`
+//   (or `encode_bsp_shadows` alone), which draws what the prepare found stale. A frame draws at
+//   most `Options::fresh_cubes` new cubes (a light past the budget waits a frame or more
+//   unshadowed; a map's first frame draws them all unless `first_all` is off), the slots are
+//   reused least recently first, and a dynamic light (it moves or goes out) casts no shadow.
+//
+// - THE WEATHER (v2, `Options::weather`): a third orthographic map looks along the fall, so the
+//   faces the rain and the snow reach (a courtyard's flags, a sill, the floor inside a window as
+//   far as the wind drives it, a wall facing the wind) are wet, pooled with puddles that ripple
+//   while it rains, or snowed on, and the rooms behind stay dry; a lightning flash lights what
+//   is open to the sky. The same map is the fall's shelter (`bsp_shelter`).
+//
+// - THE RELIEF (v2, `Options::relief`): a scene with a surface atlas (draw_data.hpp's
+//   `Scene::surface`: an enhanced texture's normal, height and roughness) is lit texel by texel,
+//   its highlights by its roughness, and its height marched into along the eye's ray (parallax).
+//
+// The passes, in a frame's order: "bsp.shadows" (v2 with lights or weather: the stale maps, timed
+// as one), then with r_cull
+// "bsp.cull", "bsp", "hiz", "bsp.cull.late" and "bsp.late", else "bsp"; then "bsp.liquids" (only
+// with a see-through liquid: `Options::liquid_alpha`); then "bsp.sky" (v2);
+// then the caller's sky, clouds, water and liquids over the frame's targets.
+//
+// ge:summary The BSP renderer: classic or v2 (our sky, our liquids, real-time lights and shadows)
+// ge:keywords bsp brush render renderer r_bspmode classic v2 lightmap point-light cube-shadow
+// ge:keywords sun-shadow sky-mask flicker lava-light weather rain snow puddles shelter bsp_shelter
+// ge:keywords set_movers movers moving-brush-models doors plats
+// ge:keywords relief normal-map parallax-occlusion roughness specular ggx surface-atlas
+// ge:keywords shadow-cache shadow-slot fresh_slots fresh_cubes shadow-budget shadow-hitch
+// ge:keywords encode_bsp_shadows first_all warm-up shadow-pick shadow-pop pvs-shadows
+// ge:keywords see-through-liquids liquid_alpha wateralpha transparent-water bsp-liquids
+// ge:keywords r_drawflat r_fastsky flat-colours wall_colour floor_colour sky_colour
+// ge:skill brush render
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "brush/app/bsp_cull.hpp"
+#include "brush/app/casters.hpp"
+#include "brush/app/draw_data.hpp"
+#include "brush/app/light_grid.hpp"
+#include "brush/app/light_pick.hpp"
+#include "gpu/device.hpp"
+#include "gpu/pipeline.hpp"
+#include "render/frame.hpp"
+#include "render/precip.hpp"
+
+namespace ge::brush::app {
+
+// The lights that cast shadows at most (Options::shadowed, a cube each kept in its slot).
+inline constexpr int kMaxShadowedLights = kMaxCubeSlots;
+
+enum class Mode : uint8_t { classic, v2 };
+enum class Lighting : uint8_t { lightmaps, lights, rebaked };
+// "classic" or "v2"; false for any other word.
+bool parse_mode(std::string_view word, Mode* out);
+
+// Options::dlight_falloff's distances, m: 51.2 and 64 of a classic map's units.
+inline constexpr double kDlightSoftM = 1.28, kDlightHardM = 1.6;
+
+struct Options {
+  Mode mode = Mode::v2;  // the renderer for BSP maps; classic stays selectable (r_bspmode)
+  Lighting lighting = Lighting::lights;
+  double ambient = 0.015;   // the light every face gets, the lightmaps' units
+  double brightness = 2.0;  // a lightmap's 1 against a white face under the open day
+  // The classic look's light (Mode::classic): a face shows its painted colour times its luxel /
+  // 128 times `classic_light`, in the display's values, clipped at white; `classic_lift` is added
+  // to every luxel first (0 .. 1 of the lightmap's range). 1 and 0: the maps as lit.
+  double classic_light = 1;
+  double classic_lift = 0;
+  // THE SOFTWARE LOOK (Mode::classic, the scene's palette indices and colourmap set:
+  // draw_data.hpp's Scene::palette_indices and Scene::colormap): each texel lit as the classic
+  // software renderers light it. A face's light is worked out per luxel in 8.8 fixed point (each
+  // style's byte times its level: a style's letter past 'a' times `software_step`; the dynamic
+  // lights added), turned into one of the colourmap's 64 rows ((255 * 256 - light) >> 2, at least
+  // 64, its high byte), stepped across each 16-texel block between the four luxels at its corners
+  // as the renderers' fixed-point blocks step it, and the texel's palette index read through that
+  // row: the picture holds only the game's 256 colours. `software_brightest`: a luxel's light is
+  // the brightest of its three colours, a tie going to the blue one (Quake II's software renderer:
+  // its maps' light is coloured, its picture's is not); else their mean (grey light gives its own
+  // value).
+  bool software = false;
+  int software_step = 22;  // Quake's: 'm' (normal) 264; Quake II's is 32 ('m' 384)
+  bool software_brightest = false;
+  // The view's size in pixels, for the software look's mip: each face's level by how many pixels
+  // a texel spans where the face, clipped to the view, comes nearest the eye (0: the classic mip,
+  // the pixel's own footprint).
+  uint32_t software_view[2] = {0, 0};
+  // THE GL LOOK (Mode::classic, `software` off): the classic look as the games' 3D-card renderers
+  // drew it. `gl_mip_nearest`: the filtered textures read from the one mip nearest the pixel's
+  // footprint, bilinear inside it, never blended with the next (GL_LINEAR_MIPMAP_NEAREST), with no
+  // taps along a slant. `gl_gamma`: each texel's colour, in the display's values, raised to this
+  // power over the palette's 256 steps before it is filtered ((c + 1) / 256 to the power, rounded
+  // to a step; 1 unchanged: below 1 brighter). `gl_light_gain` times the light of a luxel and
+  // `gl_light_cap` its most (0 none: as bright as the map makes it), each luxel clipped before it
+  // is blended with its neighbours as a lightmap texture is. `gl_glow` false: no texel lights
+  // itself (every texel under the map's light).
+  bool gl_mip_nearest = false;
+  double gl_gamma = 1;
+  double gl_light_gain = 1;
+  double gl_light_cap = 0;
+  bool gl_glow = true;
+  double strength = 1;          // the point lights' strength against the classic's
+  double dynamic_strength = 1;  // the dynamic lights' (set_dynamic_lights) against the classic's
+  // The lights that cast shadows: the cubes kept (light_pick.hpp). Every map light a frame draws
+  // casts one; one with no cube yet waits dark and fades in over `light_fade_s` once it has one.
+  // 0: none casts, every light shines unshadowed (r_shadows_live off).
+  int shadowed = kMaxShadowedLights;
+  double light_fade_s = 0.25;
+  // A map's light near it softened over this share of its half reach (0: over its source's size
+  // alone). Its inverse square matches the classic's straight fall-off at the half reach, but the
+  // classic's light is at most twice that at the light, where the square's grows without end: a
+  // wall a hand's breadth from a lamp lit dozens of times its half-reach light reads as a white
+  // disc. Softened so, its light near it stays a few times the half reach's (0.4: about six).
+  double near_soft = 0;
+  // THE MOVING CASTERS' SHADOWS (the caster cubes and capsules below; a game's quality stop):
+  // how many of the shadowed lights get a cube of the casters a frame (0 .. kCasterLights; 0
+  // none, and no sun's tile of them either), their edges soft by the light's size (PCSS: a
+  // blocker search and a disc of taps) or hard (one 2 x 2 compare), and whether the capsules
+  // shadow the lights with no cube. Each is the uniforms' and the passes' counts: no pipeline.
+  int caster_lights = kCasterLights;
+  // THE MOVING LIGHTS' SHADOWS: how many of the frame's dynamic lights that ask (DynamicLight::
+  // casts) cast the walls' shadows, each a cube drawn afresh every frame (six passes of the
+  // world's casters). 0: none, every dynamic light unshadowed, as the classic's.
+  int moving_casters = 0;
+  bool soft_casters = true;
+  bool capsules = true;
+  // Which lights throw a figure's shadow: false those whose source the player can see alone
+  // (draw_data.hpp's PointLight::seen: a flame, a globe, a lamp at its glowing fitting; and the
+  // dynamic lights), so no shadow falls from a fill light hanging unseen in the air, nor from a
+  // pool's glow, and the light bounced round the room is never shadowed by him; a teleporter's
+  // light is seen (its panel glows), so he throws a shadow standing before one.
+  // True: every light's, and the bounce dimmed by the share of their light he hides (the look
+  // before). The walls' own shadows are every shadowed light's either way: they keep its light in
+  // its room, as the map's own lightmaps do.
+  bool fill_shadows = false;
+  // THE FIGURES' SHADOWS ON THE LIGHTMAPS (v2 under `Lighting::lightmaps` or `rebaked`,
+  // r_shadows_live on a map lit by its own light): the map's nearest `kOverlayLights` lights are
+  // picked as the real-time lights would be, their walls' cubes and the moving casters' drawn, and
+  // each face's lightmap is dimmed by the share of those lights' light the casters hide there. The
+  // light stays the map's own; only the figures' shadows are added to it.
+  bool lightmap_shadows = false;
+  // REFLECTIONS (r_reflections): the scene kept a frame (render/mirror.hpp) mirrored in the solid
+  // faces by their gloss (the relief's roughness, else a polished stone's), at this strength; 0
+  // none. The frame group must bind the kept scene.
+  double reflections = 0;
+  // AMBIENT OCCLUSION over the frame (render/ao.hpp, applied after the map and its models are
+  // drawn: `encode_ao_apply`): the share of the light a closed corner loses, 0 none (the pass not
+  // run), and how far a surface still shades another, m. Read by the frame that draws the map.
+  double ao = 0, ao_radius_m = 1.2;
+  // THE SHADOWS IN THE MAP DRAWN AGAIN FOR ITS WATER (bsp_views.hpp: the mirror, the view up):
+  // 2 as the frame's own, 1 the walls' kept cubes alone, 0 none. The views draw no model, so a
+  // figure's shadow there would be cast by nothing: 1 by default (the same price as 2, measured
+  // on the M3 Max at 1440p: the shadows' lookups are not what the mirror costs).
+  int view_shadows = 1;
+  // The cubes drawn a frame at most for lights new to the shadowed few (each one the map drawn six
+  // times); the rest wait their turn unshadowed. 0 draws none new. The map's first frame that
+  // shadows (no cube drawn yet: its first, or the first after frames that cast none, a classic
+  // look's) draws every cube whatever this says (it is the load's), unless `first_all` is off: a
+  // window that warms a new map's world up offscreen over a few frames before it shows it
+  // (shadows_waiting says when every cube is in). `fresh_cube_budget` decides.
+  int fresh_cubes = 2;
+  bool first_all = true;
+  int most = kMaxFrameLights;  // the lights a frame draws at most (light_pick.hpp)
+  bool lava_lights = true;     // the lava's glow lights the walls round it
+  double lava_glow = 1;        // that glow's strength, 0 none
+  double slime_glow = 1;       // the slime's faint green glow on the walls round it, 0 none
+  double fire_glow = 1;  // the flames' own brightness, a share of kFireGlow's (bsp_flames.hpp)
+  double fire_pace = kFirePace;   // how fast the fires puff, 1 a real fire's (draw_data.hpp)
+  double water_pace = kPoolPace;  // how fast the pools move, 1 a real water's (draw_data.hpp)
+  // The specks suspended in the water seen from under it (render/underwater.hpp's `motes`), a
+  // share of the look's own: 0 none, 1 as the look has them.
+  double water_specks = 1;
+  // The picture's wobble seen from under the water (render/underwater.hpp's `warp`): the look's
+  // own, or none.
+  bool water_warp = true;
+  // The glowing texels' light under the real-time lights (a window's, a lamp's panel), a share of
+  // a white face's as the map lights it (the classic's fullbright: 1; the lightmaps' paths keep 1).
+  double glow = 1;
+  bool portal_lights = true;  // each teleporter's panel lights its room with a slow pulse
+  // A large flame's light as a bonfire's or a lantern's (bsp_flames.hpp, r_bonfires): from higher
+  // up, softer and brighter (`fire_light_gain`).
+  bool bonfires = false;
+  // r_flicker: the flames' lights waver with their puffs and the light styles glide from step to
+  // step; off, a flame's light is steady at its mean and the styles step ten times a second.
+  bool flicker = true;
+  // The sky faces as the pack's own scrolling sky under v2 too (r_skies off): they write their
+  // depth and no mask, so our sky and clouds do not fill them; the rooms keep our sky's light.
+  bool pack_sky = false;
+  // r_texfilter: the map's textures filtered (between texels, between mip levels and along a
+  // surface seen at a slant) or CRISP, each texel a square as the classic look draws them.
+  bool crisp = false;
+  // The classic mode's textures filtered as v2 filters them (its own are always crisp, whatever
+  // `crisp` says): a player's choice over the classic look.
+  bool classic_filtered = false;
+  // r_picmip: the map's textures drawn from this mip at the nearest (0 their own detail; each
+  // step halves it), as a texture that many times smaller would be. Either mode.
+  int picmip = 0;
+  // The most taps along a slanted surface's long axis when the textures are filtered (1 none: a
+  // pixel's footprint read at its long axis's mip; 16 the most). Either mode.
+  int anisotropy = 4;
+  // The solid faces' textures alone (never the liquids, the sky, the models or the light): how
+  // much of their colour shows (1 as painted, 0 grey by its luminance) and then inverted, a
+  // negative. Either mode.
+  double saturation = 1;
+  bool invert = false;
+  // The map's sky box read sharp, each texel a square (else smoothed). Either mode.
+  bool crisp_sky = false;
+  // The lightmaps' light: how much of its colour shows (1 as baked, 0 grey by its luminance).
+  double lightmap_saturation = 1;
+  // The light styles glided linearly from each letter to the next (draw_data.hpp's
+  // `style_level_lerped`), else stepped (or, under v2's `flicker`, eased).
+  bool lerp_styles = false;
+  // The dynamic lights' edge on the lightmaps: 0 a straight fall to nothing at its radius; 1 the
+  // same to nothing kDlightSoftM short of it; 2 its light (radius - distance) cut off where that
+  // falls under kDlightHardM, a hard edge.
+  int dlight_falloff = 0;
+  // r_fullbright: every solid face drawn as its texture is painted, with no light or shade on it
+  // (the lightmaps, the lights, the sun and the shadows all left out). Either mode.
+  bool fullbright = false;
+  // r_minlight: the light no face falls below, the lightmaps' units, as a soft floor
+  // (sqrt(e^2 + m^2)): a dark room comes up to about `minlight`, a lit one keeps its light.
+  double minlight = 0.3;
+  // r_bounce: the share of the map's baked light added to the real-time lights as the light
+  // bounced round the room (the lightmaps as light probes: the room's own light, not flat grey).
+  double bounce = 0.35;
+  // The rebake's bounce in its place (a scene with a rebake, `attach_rebake`): the room's light
+  // bounced off its walls, worked out with the direct light left out, added at its full strength
+  // under the real-time lights; the faces it does not cover keep the baked light's share.
+  bool rebake_bounce = false;
+  // r_skylight: the sky through the sky faces against the rooms, and its light in them (the
+  // sun's and the open sky's): 1 our sky as it is, under 1 dimmer (a dusk's against torch-lit
+  // halls), times `sky_tint` (each channel's share, a tint toward the map's own sky).
+  double sky_light = 1;
+  double sky_tint[3] = {1, 1, 1};
+  // The sky as SEEN through the sky faces against the rooms, over r_skylight's share and with no
+  // light in the rooms: over 1 a night sky lifted so its moonlit cloud reads to an eye adapted to
+  // the torch-lit halls (bsp_sky.hpp's classic night), as a photograph's window is.
+  double sky_seen = 1;
+  // r_bump: the relief the rebaked lighting reads off each texture's luminance, m from black to
+  // white (0: flat faces). Only `Lighting::rebaked` draws it.
+  double bump = 0.012;
+  // THE RELIEF (v2, a scene with a surface atlas: draw_data.hpp's Scene::surface, classic-enhance's
+  // normal, height and roughness maps): each texel's own normal (its tilt times `relief_strength`)
+  // lights it under every light, the sun and the sky; its roughness gives each point light a
+  // highlight (`specular` its strength, 0 none; none off the sun, which on the classic's dark
+  // painted walls reads as foil); its height is a depth the texture is marched into along the eye's
+  // ray (parallax occlusion, `parallax` m from the top to the deepest, 0 none, drawn within
+  // `parallax_reach` m of the eye and faded out before it) and a shade in its crevices. Off, or a
+  // scene with no surface atlas: flat faces, drawn as before.
+  bool relief = true;
+  double relief_strength = 0.8;  // the normal maps' tilt against as baked (1)
+  double specular = 0.35;
+  double parallax = 0.03;
+  double parallax_reach = 10;
+  // THE WEATHER (v2; bsp_weather.hpp): on, the rain falling now (0 .. 1: its ripples in the
+  // puddles), and the way it falls (unit, down and downwind), which a third orthographic map looks
+  // along so only what the fall reaches is wet, pooled or snowed on. How wet, how deep the
+  // puddles, how much snow and the lightning's flash are the frame's (render/view.hpp's Weather).
+  bool weather = false;
+  double raining = 0;
+  double spread = 0.3;  // the tangent of the spread of ways round `fall` the drops and flakes come
+  double fall[3] = {0, -1, 0};
+  // r_cull: the world's faces culled by the eye's potentially visible set, the frustum and the
+  // depth pyramid in two phases (bsp_cull.hpp); off draws every face.
+  bool cull = true;
+  // r_novis's opposite: the cull's first step, the potentially visible set; off, every face goes
+  // on to the frustum and the pyramid (a map whose visibility is not conservative).
+  bool pvs = true;
+  // v2 leaves the liquids' faces to the engine's water and liquid passes; these draw a kind's
+  // faces warped as the classic does instead (a game whose pass for that kind is switched off).
+  bool warped_water = false, warped_slime = false, warped_lava = false;
+  // SEE-THROUGH LIQUIDS: how opaque the liquids' faces drawn here are: water (and a warped face
+  // not named for a liquid), slime, lava, a teleporter's. Under 1, that kind is drawn after the
+  // world in "bsp.liquids", blended over it and testing the depth without writing it (what lies
+  // behind shows through, the near side's own fog on it); at 0 or under, not at all. With any
+  // under 1, the cull's potentially visible set is left out (`pvs`): a map's visibility was
+  // rarely made to see through its water, and the frustum and the pyramid still cull.
+  double liquid_alpha[4] = {1, 1, 1, 1};
+  // FLAT COLOURS (r_drawflat, r_fastsky): the solid faces drawn in one colour each in place of
+  // their textures, still under their light: a floor (a face whose normal points up, within 45
+  // degrees of straight up) in `floor_colour`, every other face (walls and ceilings) in
+  // `wall_colour`, each when its switch is on; and the sky faces in `sky_colour`, with no sky
+  // texture, sky box or our sky behind them. Colours are sRGB, 0..1. The liquids keep theirs.
+  bool flat_walls = false, flat_floors = false, fast_sky = false;
+  double wall_colour[3] = {0.5, 0.5, 0.5};
+  double floor_colour[3] = {0.5, 0.5, 0.5};
+  double sky_colour[3] = {0.3, 0.3, 0.3};
+  // The sun's map drawn for the area fog's light (bsp_fog.hpp) even with the lightmaps' light.
+  bool fog_sun = false;
+  // A LEVEL SEEN FROM ABOVE (engine/overview/fly.hpp's dive, an eye outside the level): every
+  // face seen from behind left out, so the ceilings, the roofs' undersides and the sky faces over
+  // the rooms let the floors show, as the overview's picture does. Turn `pvs` off with it: an eye
+  // outside the level stands in no leaf that sees the rooms.
+  bool from_above = false;
+};
+
+inline constexpr uint32_t kCubeSize = 256;    // a cube face's texels a side
+inline constexpr uint32_t kOrthoSize = 2048;  // the sun's and the zenith's maps
+inline constexpr int kMaxShadowed = kMaxShadowedLights;
+// The widest picture a window draws, width over height (a 32:9 screen's): the cone round the look
+// that holds it decides which shadowed lights reach the view (bsp_draw.cpp).
+inline constexpr double kWidestAspect = 32.0 / 9.0;
+// The share of the light bounced round the room a figure dims by the share of the lights he hides
+// at a point, under Options::fill_shadows alone (bsp.wgsl's `indirect`).
+inline constexpr double kIndirectShadow = 0.8;
+inline constexpr uint32_t kOrthos = 3;  // the sun's, the zenith's and the fall's
+// The orthographic maps hold depth and a stencil: a map's level is closed but where its sky faces
+// open it, so a texel no sky face stands over is covered whatever lies under it (the seams, the
+// walls' thickness and the cracks between a closed level's faces show nothing above them, and
+// would read as open sky to the sun, the sky's light and the weather). encode_bsp_shadows.
+inline constexpr wgpu::TextureFormat kOrthoFormat = wgpu::TextureFormat::Depth24PlusStencil8;
+// THE MOVING CASTERS' CUBES (v2 lit in real time; `set_shadow_casters`): the models a frame hands
+// over (players, monsters, the first-person player who is not drawn), drawn each frame into a cube
+// of their own for each of the kCasterLights shadowed lights that light them most (the light each
+// puts on the middle of their box), and read beside the world's kept cube, the nearer of the two
+// the shadow: the shadows that show. The cubes are one atlas, a light's six faces a row, drawn in
+// one pass; under it a row more, its first tile the casters seen along the sun (kSunCasterHalfM
+// round the eye). A frame's casters are kMaxCasterVerts vertices at most.
+inline constexpr uint32_t kCasterSize = 384;  // a caster cube's face, texels a side
+inline constexpr uint32_t kMaxCasterVerts = 3 * 24576;
+inline constexpr double kSunCasterHalfM = 8;  // the sun's tile of them: half its width, m
+// THE CAPSULES (wgsl/capsules.wgsl): the kShadowCapsules casters nearest the eye as vertical
+// capsules (their boxes'), shadowing every light that has no caster cube of its own. Which lights
+// get the cubes and which casters the capsules: casters.hpp.
+// A light's source when the map says nothing of its size, m: a bulb's glow (its shadows sharp).
+inline constexpr double kPointSourceM = 0.04;
+// A flame's source radius as a share of its height (a flame is tall and thin): a wall torch's
+// 0.14 m, a large flame's 0.26 m, a bonfire's 0.5 m.
+inline constexpr double kFlameWidthShare = 0.25;
+// A DYNAMIC LIGHT: one a game lights for a moment (a muzzle's flash, a rocket's glow, an
+// explosion, a glowing pickup), set each frame (`set_dynamic_lights`). The classic path adds it
+// to the lightmaps' light as the classic did, falling off in a straight line to nothing at its
+// radius; v2 lit in real time draws it as one more point light.
+struct DynamicLight {
+  double pos[3] = {0, 0, 0};     // engine metres
+  double radius = 5;             // m: where its light ends
+  double colour[3] = {1, 1, 1};  // its light at its middle, the lightmaps' units (1: as baked 'm')
+  // Its share against the frame's dynamic_strength: a light brighter than the rest of the effects'
+  // (a lightning bolt beside a muzzle's flash) stays that much brighter whatever the player sets.
+  double boost = 1;
+  // The entity it rides on (0: none): that entity's own model is not lit by it, so a glow that
+  // comes off part of a model (a grenade's painted ends) lights the room, not the rest of it.
+  int entity = 0;
+  // The game's own kind of light (0: none given), for the settings that put one kind out.
+  uint8_t group = 0;
+  // It casts the walls' shadows (Options::moving_casters of the brightest such lights a frame):
+  // its cube drawn afresh every frame it shines, as it moves (a lightning bolt's hit).
+  bool casts = false;
+};
+
+struct GpuJob {
+  float o[4], x[4], y[4], z[4], info[4];
+};
+
+// A brush model as the shaders move it: its run of vertices (first, end), 1 hidden, its texture
+// frame + 1 (0: on the clock), its offset and its turn (a quaternion, x y z w, about the map's
+// origin, before the offset); [0] the world's, its offset's w the textures' frames a second
+// (0: kFrameRate).
+struct GpuMover {
+  uint32_t range[4];
+  float offset[4];
+  float rotation[4] = {0, 0, 0, 1};
+};
+
+struct GpuBsp {
+  float info[4];
+  float info2[4];
+  float sky[4];
+  float info3[4];    // the floor (minlight), the bounce, the sky's light, filtered (1) or crisp
+  float info4[4];    // the bump's depth, m; the pack's sky under v2 (1); the parallax's reach, m;
+                     // the relief's highlights' strength
+  float veil[4];     // the sky faces' pixels times these (the sky's light, seen and tinted)
+  float weather[4];  // on (1), the rain falling now, the fall's spread, the glowing texels' share
+  GpuJob ortho[kOrthos];
+  // A lightmap layer's height in the atlas's uv, the layers, the relief on (1), the parallax's
+  // depth, m.
+  float info5[4];
+  float grid[4];  // the light grid's corner, world m; its cell, m (0: no grid this frame)
+  float styles[kLightStyles];  // each light style's level now (draw_data.hpp)
+  // The moving casters as capsules for the lights without their cube: how many (x), their cubes'
+  // edges hard (y 1: Options::soft_casters off), a second view's shadows (z:
+  // Options::view_shadows), the bounce's share a figure dims (w: Options::fill_shadows), then
+  // each capsule's two ends (xyz, the radius in the first's w), the
+  // nearest the eye.
+  float capsule_info[4];
+  float capsules[kShadowCapsules * 2][4];
+  // The moving casters under the sun: an orthographic map of them alone round the eye, a tile of
+  // their atlas (info.z 1 when drawn this frame).
+  GpuJob sun_caster;
+  // The map's sky box (Scene::sky_box): on (1), a face's texel in the atlas's uv (its inset).
+  float sky_box[4];
+  // How opaque each liquid is: water, slime, lava, a teleporter's face (Options::liquid_alpha).
+  float liquid_alpha[4];
+  // The flat colours (Options::flat_walls and kin): rgb linear, w 1 on.
+  float flat_wall[4];
+  float flat_floor[4];
+  float fast_sky[4];
+  // The sky box's turn this frame (sky_box.hpp's `sky_box_turn`): the matrix's rows, w unused.
+  float sky_turn[3][4];
+  // The textures' detail: x the mip they are drawn from at the nearest (Options::picmip), y 1 for
+  // the faces as painted (Options::fullbright), zw unused.
+  float detail[4];
+  // The classic look's light: its scale (Options::classic_light), the light added to every luxel
+  // (Options::classic_lift); z the filtered textures' most taps (Options::anisotropy), w 1 for
+  // the sky box sharp (Options::crisp_sky).
+  float classic[4];
+  // The solid faces' textures: x their saturation, y 1 inverted (Options::saturation, invert); z
+  // the lightmaps' saturation (Options::lightmap_saturation), w the dynamic lights' edge
+  // (Options::dlight_falloff).
+  float paint[4];
+  // The casters seen from each light with their cube (casters.hpp's caster_cones), kCasterCones a
+  // row of the atlas: the soft shadow searches only along a way inside one of them.
+  float caster_cones[kCasterLights * kCasterCones][4];
+  // The software look (Options::software): x 1 on, y a style letter's share (software_step), z 1
+  // the brightest of a luxel's three colours (software_brightest), w unused.
+  float soft[4];
+  // The GL look: x the texels' gamma (Options::gl_gamma), y the luxels' gain (gl_light_gain), z
+  // their cap (gl_light_cap, 0 none), w flags: 1 no texel lights itself (gl_glow off), 2 the mip
+  // nearest (gl_mip_nearest).
+  float gl[4];
+};
+
+// THE SOFTWARE LOOK'S MIP A FACE (Options::software_view): each face clipped to the view's sides
+// and its near plane, its nearest point's depth giving how many pixels a texel spans there (the
+// view's scale over the depth, times the texture's stretch in the renderers' four steps: 1 for a
+// texel a unit or more, 2 from 0.49, 3 from 0.32, else 4), and the level from that: 0 from a
+// pixel up, 1 from 0.4, 2 from 0.2, else 3; written into `d.soft_mip_words` for every vertex of
+// the face. A face's level holds across it, as the renderers' surface caches did.
+struct BspDraw;
+void soft_face_mips(BspDraw& d, const render::FrameView& view, const Options& o);
+
+// The cubes a frame may draw for lights new to a slot: every slot when no cube is drawn yet (the
+// map's first frame that shadows anything, the load's) and `first_all` is on, else
+// `fresh_cubes`. A map's first frames under a look that casts no shadow (the classic) leave its
+// first shadowed frame the load's still, so it never shows lights unshadowed for frames.
+inline size_t fresh_cube_budget(const Options& o, bool any_cube_held, int cube_slots) {
+  return !any_cube_held && o.first_all ? size_t(std::max(cube_slots, 0))
+                                       : size_t(std::max(o.fresh_cubes, 0));
+}
+
+struct BspDraw {
+  const Scene* scene = nullptr;
+  wgpu::Buffer vertices, indices;
+  // Index ranges by kind (draw_data.hpp's `Kind`): first, count.
+  uint32_t range[kKinds][2] = {};
+  wgpu::Texture atlas, light;
+  wgpu::Texture surface;  // the textures' relief (Scene::surface), or a 1 x 1 flat stand-in
+  wgpu::Texture cover;    // how solid each texel is (Scene::cover), or a 1 x 1 solid stand-in
+  wgpu::Texture sky_box;  // the map's sky box (Scene::sky_box), or a 1 x 1 stand-in unread
+  // The software look's palette indices (Scene::palette_indices) and colourmap (Scene::colormap),
+  // or 1 x 1 stand-ins unread (Options::software off for the scene).
+  wgpu::Texture palette_indices, colormap;
+  // The software look's mip a face (Options::software_view): each face's run of vertices (first,
+  // end) and this frame's level a vertex, four to a word (`soft_mips`, read by the vertex stage).
+  std::vector<std::array<uint32_t, 2>> soft_faces;
+  std::vector<uint32_t> soft_mip_words;
+  wgpu::Buffer soft_mips;
+  // The scene's rebaked light (RGB9E5) and its direction (RGBA8), or 1 x 1 stand-ins.
+  wgpu::Texture rebake_rgb, rebake_dir, rebake_bounce;
+  wgpu::Buffer uniform, lights, jobs;
+  // The light grid: each cell's first entry (kGridCells + 1: the last the lists' end), then the
+  // lists, light indices (prepare_bsp); `grid_refs` this frame's entries.
+  wgpu::Buffer grid;
+  std::vector<uint32_t> grid_rows;
+  uint32_t grid_refs = 0;
+  wgpu::Texture cubes, orthos;
+  std::vector<wgpu::TextureView> cube_layers;  // a view a cube face
+  // The moving casters (set_shadow_casters): their triangles, world m, and this frame's cubes.
+  std::vector<float> casters;
+  std::vector<CasterBox> caster_boxes;
+  uint32_t caster_count = 0;  // vertices uploaded this frame
+  wgpu::Buffer caster_vertices;
+  wgpu::Texture caster_cubes;  // the atlas: a light a row, a face a column
+  wgpu::TextureView caster_target, caster_cubes_view;
+  int caster_lights = 0;  // this frame's lights with a caster cube (prepare_bsp)
+  // Each caster cube face's draws (prepare_bsp): its runs of the casters' vertices as first and
+  // count in `caster_runs`, from caster_face_first[light * 6 + face] to the next one's.
+  std::vector<uint32_t> caster_runs;
+  uint32_t caster_face_first[kCasterLights * 6 + 1] = {};
+  bool sun_caster = false;  // this frame's casters drawn along the sun (prepare_bsp)
+  uint32_t p_caster = 0;
+  wgpu::TextureView ortho_layers[kOrthos];
+  wgpu::TextureView cubes_view, orthos_view;
+  wgpu::Sampler light_sampler, compare;
+  wgpu::BindGroupLayout layout, fix_layout, shadow_layout;
+  wgpu::BindGroup group, fix_group, shadow_group;
+  // The room round the eye the shiny faces fall back to (render/room_probe.hpp; set_bsp_probe),
+  // else a 1-texel blank cube, which they read as none.
+  wgpu::Texture probe_blank;
+  wgpu::TextureView probe_blank_view, probe_view;
+  wgpu::Texture mask;
+  wgpu::TextureView mask_view;
+  // p_draw_lit: p_draw with only the real-time lights' path (v2, no weather; bsp.wgsl's kLitOnly)
+  uint32_t p_draw = 0, p_draw_lit = 0, p_liquid = 0, p_fix = 0, p_veil = 0, p_shadow = 0;
+  uint32_t p_ortho = 0, p_ortho_sky = 0, p_ortho_shut = 0;  // an orthographic map's three steps
+  // This frame's (prepare_bsp).
+  GpuBsp staged{};
+  std::vector<GpuLight> frame_lights;
+  std::vector<GpuJob> frame_jobs;  // every slot's six cube faces, then the orthographic maps
+  int shadowed = 0;
+  // THE SHADOW MAPS KEPT: the world they see does not move, so a light's cube is drawn when the
+  // light takes a slot (or moves) and kept while it holds it, and an orthographic map when its
+  // camera changes. A slot's key is its light's place and reach as the GPU sees them.
+  CubeSlots slots;  // light_pick.hpp: each slot's light, when it was last read
+  // The cubes this device holds: kMaxShadowed, or fewer where its texture array is shorter
+  // (a browser's default limit is 256 layers: 42 cubes).
+  int cube_slots = kMaxShadowed;
+  int shadows_waiting = 0;       // this frame's casters over the budget, unshadowed (prepare_bsp)
+  std::vector<int> fresh_slots;  // this frame's slots to draw (prepare_bsp)
+  // This frame's lights chosen (light_pick.hpp), kept to reuse their room; `reach` the clusters
+  // each of the map's lights touches (made once).
+  std::vector<LightOffer> offers;
+  LightChoice choice;
+  std::vector<std::array<float, 4>> caster_keys;
+  std::vector<uint8_t> caster_moving;  // by caster: 1 a moving light (a fresh cube a frame)
+  CubeDeal deal;
+  std::vector<int> caster_row;        // by drawn light: its row in the deal (-1 none)
+  std::vector<size_t> frame_casters;  // the lights with their cube, as frame_lights' indices
+  double last_time_s = 0;             // the last prepare_bsp's view time (the fades' clock)
+  LightReach reach;
+  std::array<GpuJob, kOrthos> ortho_drawn{};  // what each orthographic map holds
+  std::array<bool, kOrthos> ortho_held{};
+  std::array<bool, kOrthos> ortho_fresh{};  // this frame's to draw
+  Options options;
+  // The light styles' patterns (draw_data.hpp), empty the light as baked (set_light_style).
+  std::array<std::string, kLightStyles> light_styles;
+  wgpu::Buffer frames;  // the animated textures' frames (Scene::frames)
+  // The brush models' runs of vertices and where each stands now (set_movers), [0] the world's.
+  wgpu::Buffer movers;
+  std::vector<GpuMover> mover_rows;
+  bool movers_dirty = false;
+  BspCull cull;
+  std::vector<DynamicLight> dynamic;  // this frame's (set_dynamic_lights)
+  std::vector<uint8_t> areas;  // the areas shown, one bit each (set_areas); empty: every area
+  std::vector<PointLight> dynamic_points;  // the same as v2's point lights
+  // Over the lightmaps: each dynamic light's cube (its first layer, -1 none) and the cube's far,
+  // m, so the lightmaps' own path shadows it (bsp.wgsl's dynamic_light).
+  std::vector<std::array<float, 2>> dynamic_cubes;
+  uint64_t culled_frames = 0;  // frames culled since the targets were made (0: no pyramid yet)
+  // The scene's lava lights and teleporters' lights (made once).
+  std::vector<PointLight> lava, slime, portals;
+  std::vector<PointLight> lava_points, slime_points;  // this frame's, at the options' strengths
+};
+
+void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& draw, const Scene& scene,
+                const wgpu::BindGroupLayout& frame);
+// The mask at the targets' size (again when they change).
+void create_bsp_targets(gpu::Device& device, BspDraw& draw, const render::FrameTargets& targets);
+// This frame's lights (picked round the eye, flickered at the view's time) and shadow cameras.
+void prepare_bsp(gpu::Device& device, BspDraw& draw, const render::FrameView& view,
+                 const Options& options);
+// This frame's dynamic lights (before `prepare_bsp`); the classic draws at most kMaxDynamic.
+inline constexpr int kMaxDynamic = 32;
+// The room's cube the shiny faces march where the screen's picture ends (bsp_views.hpp's
+// `probe_cube`: the room's while it is drawn, else nullptr, the blank); the group made again
+// when it changes.
+void set_bsp_probe(gpu::Device& device, BspDraw& draw, const wgpu::TextureView* cube);
+void set_dynamic_lights(BspDraw& draw, std::span<const DynamicLight> lights);
+// The areas this frame shows (a version 38 map's, one bit an area: brush/map.hpp's
+// `potentially_visible`); empty, every area. A leaf in an unshown area draws none of its faces.
+void set_areas(BspDraw& draw, std::span<const uint8_t> areas);
+// This frame's moving casters (before `prepare_bsp`): their triangles, world m, nine floats a
+// triangle (kMaxCasterVerts vertices at most; past them, the rest cast nothing), and each one's box
+// (the lights that light one of them most get the cubes).
+void set_shadow_casters(BspDraw& draw, std::span<const float> triangles,
+                        std::span<const CasterBox> boxes);
+// THE MOVING MODELS: a brush model (a door, a plat, a button; model k of the map, k > 0) drawn
+// `offset` engine metres from where the map built it, or not drawn at all when `hidden` (an
+// entity the game removed). A model not named keeps its last place; all start at the map's.
+// `frame` steps its animated textures from each face's own place in its sequence (frame mod the
+// sequence's length; an entity's frame, as a family that drives them so asks); -1 turns them on
+// the map's clock as the world's. `rotation` (a unit quaternion x, y, z, w in the engine's frame)
+// turns it about the map's own origin before the offset: a rotating door, a turning fan.
+struct Mover {
+  uint32_t model = 0;
+  double offset[3] = {0, 0, 0};
+  float rotation[4] = {0, 0, 0, 1};
+  bool hidden = false;
+  int32_t frame = -1;
+};
+void set_movers(BspDraw& draw, std::span<const Mover> movers);
+// The animated textures' frames a second on the map's clock (kFrameRate unless set; a family
+// whose world turns at another rate sets its own).
+void set_texture_rate(BspDraw& draw, double frames_per_second);
+// Light style `style` (0 .. 63) played from now on as `pattern`: letters 'a' (dark) .. 'z', 'm'
+// the light as baked, ten a second (draw_data.hpp's `style_level`); empty for steady.
+void set_light_style(BspDraw& draw, int style, std::string_view pattern);
+// "bsp.shadows" alone: the cubes and the orthographic maps prepare_bsp found stale (encode_bsp
+// draws them first; a window warming a map up offscreen draws only these).
+void encode_bsp_shadows(const BspDraw& draw, const gpu::PipelineSet& pipelines,
+                        render::FrameRecorder& rec, wgpu::CommandEncoder& encoder);
+// "bsp.shadows", "bsp" and "bsp.sky": the map into the cleared targets.
+void encode_bsp(const BspDraw& draw, const gpu::PipelineSet& pipelines, render::FrameRecorder& rec,
+                wgpu::CommandEncoder& encoder, const render::FrameTargets& targets,
+                const render::FrameGroup& frame);
+// "bsp.veil", after the sky and the clouds: the sky faces' pixels times the options' sky light
+// and tint (nothing when both are 1, or in the classic mode).
+void encode_bsp_veil(const BspDraw& draw, const gpu::PipelineSet& pipelines,
+                     render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                     const render::FrameTargets& targets);
+
+// THE FALL'S SHELTER for render/precip.hpp: the third orthographic map, so the rain and the snow
+// are drawn only where they reach (valid after `prepare_bsp` with the weather on).
+render::PrecipShelter bsp_shelter(const BspDraw& draw);
+
+// The lights the scene's lava gives off: a grid over each pool's top, each its share of the
+// pool's glow (physical, cd), just over the surface. `core_c` the melt's temperature, `cover` the
+// share crusted.
+std::vector<PointLight> lava_lights(const Scene& scene, double core_c = 1150, double cover = 0.75);
+// The lights the scene's slime gives off: the same grid, a faint green of `luminance` cd/m^2.
+std::vector<PointLight> slime_lights(const Scene& scene, double luminance = 3);
+// The lights the teleporters give off: one 0.8 m before each panel, a cool grey-white, breathing
+// slowly, its brightness by the panel's area; `seen` (its panel glows), so it throws a figure's
+// shadow.
+std::vector<PointLight> portal_lights(const Scene& scene);
+
+}  // namespace ge::brush::app

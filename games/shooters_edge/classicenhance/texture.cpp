@@ -21,10 +21,10 @@
 #include <string>
 #include <vector>
 
-#include "core/noise.hpp"
-#include "core/parallel.hpp"
 #include "shooters_edge/classicenhance/planes.hpp"
 #include "shooters_edge/classicenhance/upscaler.hpp"
+#include "core/noise.hpp"
+#include "core/parallel.hpp"
 
 namespace ge::classicenhance {
 

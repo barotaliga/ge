@@ -1,4 +1,4 @@
-// Tests: a map's intent drafted from its items (plugins/shooter/intent_draft.hpp): two rooms and
+// Tests: a map's intent drafted from its items (genres/shooter/intent_draft.hpp): two rooms and
 // a corridor compiled from a plan, the red armour's room a camp boxed to that room alone, the mega
 // health and the launcher in the other room one power area naming both, and the text read back as
 // an .intent the labs take.

@@ -1,9 +1,9 @@
-// LAB `classic-climate`: the classic levels' air (games/shooters_edge/classicenhance/climate.hpp)
-// read through the engine's temperature and humidity (engine/wind/climate.hpp, mist.hpp, cold.hpp):
-// a card for every level at the hour it is played (the open yard's temperature and dew point,
-// whether a fall there is snow, sleet or rain, the steam off its pools, the breath in its halls,
-// frost on its stone), and each level's yard through the night with its hour marked. Only this
-// repository's table is read, never the pack, so the pictures may be published.
+// LAB `classic-climate`: the classic levels' air (games/shooters_edge/classicenhance/climate.hpp) read through
+// the engine's temperature and humidity (engine/wind/climate.hpp, mist.hpp, cold.hpp): a card for
+// every level at the hour it is played (the open yard's temperature and dew point, whether a fall
+// there is snow, sleet or rain, the steam off its pools, the breath in its halls, frost on its
+// stone), and each level's yard through the night with its hour marked. Only this repository's
+// table is read, never the pack, so the pictures may be published.
 //
 // ge:summary Lab: the classic levels' air at their hours: temperature, fall, steam, breath, frost
 // ge:keywords lab classicenhance climate level temperature steam breath frost snow rain night
@@ -16,10 +16,10 @@
 #include <string>
 #include <vector>
 
+#include "shooters_edge/classicenhance/climate.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
-#include "shooters_edge/classicenhance/climate.hpp"
 #include "wind/cold.hpp"
 #include "wind/mist.hpp"
 

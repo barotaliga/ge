@@ -1,7 +1,7 @@
 ---
 title: A compiled map's tree is already pruned; pairwise brush merging buys 6 to 10 percent
 date: 2026-10-24
-scope: plugins/rooms/brush_merge.cpp, plugins/rooms/clone.cpp
+scope: genres/rooms/brush_merge.cpp, genres/rooms/clone.cpp
 concepts: [clone, merge, brush, tree, subtree, convex, union, dent]
 ---
 

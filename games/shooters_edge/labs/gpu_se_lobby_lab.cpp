@@ -1,4 +1,4 @@
-// LAB `se-lobby-view`: THE LOBBY IN THE WINDOW'S FRAME. The fixture halls (plugins/brush) with four
+// LAB `se-lobby-view`: THE LOBBY IN THE WINDOW'S FRAME. The fixture halls (genres/brush) with four
 // deathmatch spots, the baseline mod as a listen server with the lobby on (client/lobby_room.hpp),
 // the player and two bots seated; the frame drawn as the window draws it at four moments: the
 // LOBBY'S SCREEN (hud/lobby_page.hpp over the main menu's night, client/title.hpp: the player not
@@ -19,11 +19,11 @@
 #include <vector>
 
 #include "brush/write.hpp"
+#include "shooters_edge/classicenhance/source.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
 #include "lab/lab.hpp"
 #include "lab/labs/liquid_scene.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/client/listen.hpp"

@@ -8,6 +8,9 @@
 #include "check.hpp"
 #include "server/settingban.hpp"
 
+#include <initializer_list>
+#include <string>
+
 using namespace ge::server;
 
 TEST(a_setting_ban_matches_by_each_form) {
@@ -23,31 +26,52 @@ TEST(a_setting_ban_matches_by_each_form) {
   CHECK(!setting_ban_matches("!~bot", "robot"));
 }
 
+namespace {
+
+// One administrator's line to a list and the words it answers with ("": answers, any words).
+struct Said {
+  const char* line;
+  const char* answer;
+};
+
+// Runs each line on the `list` named, checking each answer.
+void say(SettingBans& bans, const char* list, std::initializer_list<Said> lines) {
+  for (const Said& s : lines) {
+    std::string out;
+    CHECK_MSG(setting_ban_command(bans, list, s.line, out), std::string("refused: ") + s.line);
+    if (*s.answer) CHECK_MSG(out == s.answer, std::string(s.line) + " answered " + out);
+  }
+}
+
+}  // namespace
+
 TEST(entries_act_in_order_until_a_kick) {
   SettingBans b;
-  std::string out;
-  CHECK(setting_ban_command(b, "cvarban", "cvarban_add gl_modulate >3", out));
-  CHECK(out == "Added cvarban 1: gl_modulate >3 log\n");
-  CHECK(setting_ban_command(b, "cvarban", "cvarban_add GL_MODULATE >4 print \"Too bright.\"", out));
-  CHECK(setting_ban_command(b, "cvarban", "cvarban_add gl_modulate >5 kick bright", out));
-  CHECK(setting_ban_command(b, "cvarban", "cvarban_add gl_modulate * stuff \"echo never\"", out));
+  say(b, "cvarban",
+      {{"cvarban_add gl_modulate >3", "Added cvarban 1: gl_modulate >3 log\n"},
+       {"cvarban_add GL_MODULATE >4 print \"Too bright.\"", ""},
+       {"cvarban_add gl_modulate >5 kick bright", ""},
+       {"cvarban_add gl_modulate * stuff \"echo never\"", ""}});
   CHECK(setting_ban_hits(b, "gl_modulate", "2").size() == 1);  // only `*`
   const auto hits = setting_ban_hits(b, "Gl_Modulate", "6");
   CHECK(hits.size() == 3 && hits[1]->text == "Too bright." && hits[2]->action == FilterDo::kick);
-  CHECK(setting_ban_command(b, "cvarban", "cvarban_add gl_modulate >3", out));
-  CHECK(out == "cvarban_add: gl_modulate >3 log is listed already\n");
-  CHECK(setting_ban_command(b, "cvarban", "cvarban_add x 1 shout", out));
-  CHECK(out == "cvarban_add: shout is not an action; give log, print, stuff or kick\n");
-  CHECK(setting_ban_command(b, "cvarban", "cvarban_list", out));
-  CHECK(out.rfind("id setting ", 0) == 0 && out.find("2  GL_MODULATE ") != std::string::npos);
-  CHECK(setting_ban_command(b, "cvarban", "cvarban_remove 4", out));
-  CHECK(out == "Removed cvarban 4 (gl_modulate).\n");
-  CHECK(setting_ban_command(b, "cvarban", "cvarban_remove nope", out));
-  CHECK(out == "No cvarban names nope.\n");
-  CHECK(setting_ban_command(b, "cvarban", "cvarban_remove gl_modulate", out));
-  CHECK(out == "Removed 3 cvarbans.\n" && b.entries.empty());
+  say(b, "cvarban",
+      {{"cvarban_add gl_modulate >3", "cvarban_add: gl_modulate >3 log is listed already\n"},
+       {"cvarban_add x 1 shout",
+        "cvarban_add: shout is not an action; give log, print, stuff or kick\n"}});
+  std::string listing;
+  CHECK(setting_ban_command(b, "cvarban", "cvarban_list", listing));
+  CHECK(listing.rfind("id setting ", 0) == 0 &&
+        listing.find("2  GL_MODULATE ") != std::string::npos);
+  say(b, "cvarban",
+      {{"cvarban_remove 4", "Removed cvarban 4 (gl_modulate).\n"},
+       {"cvarban_remove nope", "No cvarban names nope.\n"},
+       {"cvarban_remove gl_modulate", "Removed 3 cvarbans.\n"}});
+  CHECK(b.entries.empty());
+  std::string out;
   CHECK(!setting_ban_command(b, "cvarban", "cvarban_check", out));
   CHECK(!setting_ban_command(b, "userinfoban", "cvarban_list", out));
+  // A game's own spellings for the same three words.
   static const char* const kWords[3] = {"adduserinfoban", "deluserinfoban", "listuserinfobans"};
   CHECK(setting_ban_command(b, "userinfoban", "adduserinfoban skin ~cheat kick", out, &kWords));
   CHECK(setting_ban_command(b, "userinfoban", "deluserinfoban all", out, &kWords));

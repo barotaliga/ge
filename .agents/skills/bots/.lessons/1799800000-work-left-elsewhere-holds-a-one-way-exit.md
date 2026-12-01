@@ -1,7 +1,7 @@
 ---
 title: Steps that cannot be done keep the exit and the next step out of reach
 date: 2026-11-27
-scope: plugins/shooterbots/way_through.cpp, plugins/shooterbots/fighter.cpp, plugins/shooterbots/way_parts.cpp
+scope: genres/shooterbots/way_through.cpp, genres/shooterbots/fighter.cpp, genres/shooterbots/way_parts.cpp
 concepts: [strict-work, round-trip, dooms, given-up, way-forever, climb-out, poke, arm, hangar1, biggun]
 ---
 

@@ -1,4 +1,4 @@
-// Tests: the classic games' teleporters read off a level (plugins/classic/teleporters.hpp).
+// Tests: the classic games' teleporters read off a level (genres/classic/teleporters.hpp).
 // Quake's trigger_teleport: its brush model's box grown a unit, the destination 27 over its marker,
 // facing its angle, 300 units/s that way; one with a name or a destination that is not a marker
 // left out. Quake II's misc_teleporter: the 16 unit box over its disc, 10 over its destination,

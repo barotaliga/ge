@@ -1,6 +1,6 @@
 // LAB `se-q2-speedjump`: DOES THE EASY JUMP HOP AND GAIN ON QUAKE II'S MOVE? The easy jump
-// (`cl_speedjump 1`; plugins/shooter/speedjump_assist.hpp) carried to Quake II's player move
-// (plugins/classic/q2_move.hpp) by its own air law (`q2_jump_rules`) and its own jump (the
+// (`cl_speedjump 1`; genres/shooter/speedjump_assist.hpp) carried to Quake II's player move
+// (genres/classic/q2_move.hpp) by its own air law (`q2_jump_rules`) and its own jump (the
 // up move, which needs a let-go as the classic jump does), measured three ways.
 //
 // THE MOVE ALONE: commands of 13 ms through `q2_move` on an endless floor, a second's run-up,

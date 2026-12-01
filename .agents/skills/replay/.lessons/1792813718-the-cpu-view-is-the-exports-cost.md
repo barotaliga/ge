@@ -1,7 +1,7 @@
 ---
 title: An export's time is the game's CPU view, not the muxer or the sound
 date: 2026-10-24
-scope: engine/play/record.cpp, games/fall_line/sim/play.cpp, plugins/mountain/picture/map_picture.cpp
+scope: engine/play/record.cpp, games/fall_line/sim/play.cpp, genres/mountain/picture/map_picture.cpp
 concepts: [export, cost, cpu-view, near, draw-map, smoke]
 ---
 

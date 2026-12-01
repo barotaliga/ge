@@ -1,4 +1,4 @@
-// Character movement (plugins/move/step.hpp, spec.hpp, knobs.hpp, strafe.hpp), held to what each
+// Character movement (genres/move/step.hpp, spec.hpp, knobs.hpp, strafe.hpp), held to what each
 // knob promises: a jump's apex is jump^2 / 2g at any step rate; a run reaches the wish speed and
 // never passes it; friction stops a runner; jumping without turning gains nothing and strafe
 // jumping gains a lot; jump must be pressed afresh unless held jumps are on; the buffer and the
@@ -56,7 +56,7 @@ mv::MoveState last_of(const char* id, const mv::MoveSpec& spec) {
 
 std::string look(const char* id) {
   return std::string("; run `make lab LAB=move-trace ARGS=--scenario=") + id +
-         "` and read plugins/move/step.cpp (skill: move)";
+         "` and read genres/move/step.cpp (skill: move)";
 }
 
 std::string num(double v) { return std::to_string(v); }

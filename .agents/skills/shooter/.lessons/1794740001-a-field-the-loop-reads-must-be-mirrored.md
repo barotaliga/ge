@@ -1,7 +1,7 @@
 ---
 title: A field the loop reads must be in the program adapter's mirror, or it is silently zero
 date: 2026-10-31
-scope: games/shooters_edge/sim/qc_program.cpp, plugins/shooter/framemove.cpp
+scope: games/shooters_edge/sim/qc_program.cpp, genres/shooter/framemove.cpp
 concepts: [mirror, qc-program, view-ofs, punchangle, original-move, water-level, adapter]
 ---
 

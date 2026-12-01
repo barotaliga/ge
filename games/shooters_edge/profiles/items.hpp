@@ -13,7 +13,7 @@
 //   class name (`item_name_lines`), where the baseline mod's `name_of` reads them; an item the
 //   table leaves out keeps the mod's own word, and a game with no table speaks the mod's words.
 //   An ammunition's name is also its unit in a backpack's list ("20 shells").
-// - **Sounds**: the samples a listener reads (plugins/shooterbots/hearing.hpp's `SoundMeaning`):
+// - **Sounds**: the samples a listener reads (genres/shooterbots/hearing.hpp's `SoundMeaning`):
 //   pickups, powers, spawns, fire, pain and death, with each pickup's heard word and each
 //   weapon's fire as its call word (what a listener tells the enemy's weapon by).
 //
@@ -88,6 +88,21 @@ inline constexpr ItemRow kQ1Items[] = {
      .weapon = 32},
     {.class_name = "weapon_lightning", .kind = ItemKind::weapon, .respawn_s = 30, .weapon = 64},
 };
+
+// Quake's weapons by the item bit a mod holds for them, as players and the lists name them.
+struct Q1WeaponName {
+  int32_t bit;
+  const char* name;
+};
+inline constexpr Q1WeaponName kQ1WeaponNames[] = {{4096, "axe"}, {1, "sg"},  {2, "ssg"},
+                                                  {4, "ng"},     {8, "sng"}, {16, "gl"},
+                                                  {32, "rl"},    {64, "lg"}};
+// Quake's weapon called by its item bit, or `none` when the bit names none.
+constexpr const char* q1_weapon_name(int32_t bit, const char* none = "") {
+  for (const Q1WeaponName& w : kQ1WeaponNames)
+    if (w.bit == bit) return w.name;
+  return none;
+}
 
 inline constexpr ItemWords kQ1Words[] = {
     {ItemKind::health, 0, "health", "health"}, {ItemKind::mega, 0, "mh", "mh"},

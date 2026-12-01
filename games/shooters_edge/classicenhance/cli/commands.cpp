@@ -7,8 +7,8 @@
 #include "shooters_edge/classicenhance/cli/commands.hpp"
 
 #include "classic/enhance/cache.hpp"
-#include "core/json_write.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
+#include "core/json_write.hpp"
 
 namespace ge::classicenhance::cli {
 

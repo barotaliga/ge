@@ -17,7 +17,8 @@
 // the client's copy of it is behind). A client acks the newest snapshot it decoded on every input.
 //
 // INPUTS go up an unreliable channel every tick, each carrying the last `redundancy` inputs so a
-// lost packet costs nothing; the server applies one a tick in order through the game's `step`
+// lost packet costs nothing, less those the server has said it heard (the oldest sent is a change
+// against the newest of those); the server applies one a tick in order through the game's `step`
 // (the same function the client predicts with) and says which it applied last. A tick with no
 // input waiting steps the last one again (the queue then holds one more: a buffer for the link's
 // jitter); inputs lost past the redundancy are taken to be the one before them, less those the
@@ -211,6 +212,7 @@ struct Row {
 struct Snap {
   uint32_t tick = 0;
   bool valid = false;
+  uint32_t applied = 0;  // the own input it said was applied (a later one's is a change from it)
   uint32_t late_x256 =
       0;                  // client: the tick it was drawing when this arrived past the newest, or 0
   std::vector<Row> rows;  // by id, ascending
@@ -227,7 +229,10 @@ struct ReplicateClientSlot {
       queue_seq;          // their numbers, ascending (a gap: inputs the repeats stood in for)
   uint32_t next_seq = 1;  // the next input it is owed while the queue is empty
   uint32_t applied = 0;   // the last input applied
-  uint32_t repeats = 0;   // ticks that stepped the last input again, not yet set off
+  uint32_t heard = 0;     // the newest input read off the wire (the client sends none up to it)
+  std::vector<uint8_t> heard_inputs;  // kHeardRing inputs as they came, by number: the bases
+  std::vector<uint32_t> heard_seq;    // their numbers (a slot not holding the one asked: gone)
+  uint32_t repeats = 0;               // ticks that stepped the last input again, not yet set off
   uint8_t last[kMaxInputSize] = {};
   uint32_t view_tick = 0;            // the tick it said it was drawing (x256), at its newest input
   std::vector<uint32_t> queue_view;  // per queued input: the tick it was drawing when made (x256)
@@ -236,7 +241,9 @@ struct ReplicateClientSlot {
   uint32_t rate = 0;                 // the bytes a second it asked for (0: no cap)
   int update_rate = 0;               // the snapshots a second it asked for (0: the server's)
   uint32_t last_sent = 0;            // the tick of the last snapshot sent it
-  int slack_now = kNoSlack;          // TIME SYNC: the fewest waiting over this window, and the last
+  bool hold =
+      false;  // the game holds this tick's snapshot (its own frame paces it); the tick clears
+  int slack_now = kNoSlack;  // TIME SYNC: the fewest waiting over this window, and the last
   int slack_before = kNoSlack;
   int slack_ticks = 0;
   std::vector<double> priority;   // per entity index: its place in the last snapshot's order
@@ -351,6 +358,7 @@ struct ReplicateClient {
   double spacing = 0, jitter = 0, delay = 0;
   std::vector<double> needs;  // the last interp_window arrivals' needed delay, a ring (ticks)
   uint32_t need_count = 0;
+  uint32_t heard = 0;          // the newest input the server has heard (never sent again)
   std::vector<double> sorted;  // scratch for the quantile
   double want = 0;             // the delay the needs ask for
   uint32_t render_x256 = 0;

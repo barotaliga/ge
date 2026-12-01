@@ -1,4 +1,4 @@
-// The way through's shared parts (plugins/shooterbots/way_parts.hpp): the idle clock that starts
+// The way through's shared parts (genres/shooterbots/way_parts.hpp): the idle clock that starts
 // the hopeful spell (every door taken as open for a while) runs only while he has nothing to do. A
 // clock left running from an earlier spell set the doors open the first moment city1's bot fell
 // off his graph on the way to a button, and he waited at the secret door the button opens instead.
@@ -11,7 +11,7 @@
 // ge:summary Tests for the way through's idle clock and the step given up and tried again
 // ge:keywords test way_parts way_idle idle hopeful city1 way_forgive given-up hangar1
 // ge:keywords way_button_nodes press-nodes e1m1 way_shot_spot shot-spot flyer way_dry_node fish
-// ge:keywords way_leave_prey pack zombie e1m3
+// ge:keywords way_leave_prey pack zombie e1m3 way_button_opens button-door e1m8
 // ge:skill shooterbots testing
 #include <memory>
 #include <string>
@@ -206,4 +206,18 @@ TEST(a_monster_left_is_left_with_the_pack_fought_from_the_same_node_and_no_other
   wp::way_leave_prey(w, preys, 4, 200);
   CHECK(w.prey_left[4] == ge::shooterbots::kWayForever);
   CHECK(w.prey_left[3] == 200 + ge::shooterbots::kWayRetry_s);
+}
+
+TEST(a_door_a_button_not_yet_pressed_opens_is_its_own_and_once_pressed_is_not) {
+  namespace sb = ge::shooterbots;
+  std::vector<sb::WayStep> steps(2);
+  steps[0].kind = sb::WayKind::button;  // e1m8's button that opens the bars over the key
+  steps[0].doors = {147};
+  steps[1].kind = sb::WayKind::trigger;  // a trigger's doors are not a button's
+  steps[1].doors = {200};
+  CHECK(wp::way_button_opens(steps, 147));
+  CHECK(!wp::way_button_opens(steps, 200));
+  CHECK(!wp::way_button_opens(steps, 5));
+  steps[0].ever = true;  // pressed once: hoped open again like any other
+  CHECK(!wp::way_button_opens(steps, 147));
 }

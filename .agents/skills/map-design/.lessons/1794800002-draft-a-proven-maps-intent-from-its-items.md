@@ -1,7 +1,7 @@
 ---
 title: A proven map's intent starts as a draft from its items; bots on it read rough
 date: 2026-11-15
-scope: plugins/shooter/intent_draft.cpp, games/shooters_edge/labs/map_intent_lab.cpp, games/shooters_edge/labs/gpu_map_overview_lab.cpp
+scope: genres/shooter/intent_draft.cpp, games/shooters_edge/labs/map_intent_lab.cpp, games/shooters_edge/labs/gpu_map_overview_lab.cpp
 concepts: [intent, draft-intent, reference-maps, proven-maps, map-intent, flood-fill, slice]
 ---
 

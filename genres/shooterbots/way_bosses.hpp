@@ -1,0 +1,75 @@
+// The way through's bosses and puzzles (way_through.hpp): a Quake trigger only a shot fires, and
+// the boss only the map's lightning hurts (e1m7's Chthon), with the buttons that work it; a
+// breakable that switches off a current, and a door a shot opens.
+//
+// ge:summary The way through's shot triggers and the lightning boss: its electrodes, bolt, bridge
+// ge:keywords way_shot_triggers way_bolt_init way_bolt_pick shot-trigger event-lightning chthon
+// ge:keywords boss electrode lightning bolt way_shot_currents way_calmed_push way_shot_door
+// ge:keywords way_shot_sees startsolid shot-node r2m5
+// ge:skill shooterbots bots
+// ge:test tests/shooters_edge_companion_test.cpp tests/shooterbots_way_bosses_test.cpp
+#pragma once
+
+#include <vector>
+
+#include "shooter/hull.hpp"
+#include "shooter/map_spec.hpp"
+#include "shooterbots/bot_view.hpp"
+#include "shooterbots/entities.hpp"
+#include "shooterbots/fighter.hpp"
+#include "shooterbots/map_nav.hpp"
+#include "shooterbots/way_through.hpp"
+
+namespace ge::shooterbots {
+
+// Whether a sight line from a node's eye to a shot target, traced as `tr`, sees the target `e`:
+// clear to it or stopped on it, and not started inside a solid. A line that starts in solid (a node
+// in a shut door's doorway) runs on as if clear: r2m5's shot trigger was given such a node, and he
+// went there eight times in 100 s without a hit.
+inline bool way_shot_sees(const ge::shooter::HullTrace& tr, int e) {
+  return !tr.startsolid && (tr.fraction >= 1 || tr.ent == e);
+}
+
+// (`complete`) Each Quake trigger the map gives health (it answers only a shot) as a shot button of
+// the fighter's: its edict found by its box, its doors those its target fires through relays,
+// shot from the nearest node within kWayShotTriggerFrom that sees it.
+void way_shot_triggers(Fighter& f, const MapNav& nav, const ge::shooterbots::BotView& s,
+                       const ge::shooter::MapSpec& spec,
+                       const std::vector<ge::shooterbots::EntityBlock>& blocks);
+
+// (`complete`) Each breakable (`func_explosive` with health and no name) whose target, through
+// relays and their killtargets, removes a named push faster than he moves (`kCurrentFast`:
+// hangar1's duct, a 500 units/s current into a turning fan, ends when its power box is shot) as a
+// shot button of the fighter's, with the push's box (`ButtonSpot::calm_lo`, `calm_hi`): shot from
+// the nearest node within kWayShotTriggerFrom that sees it. So is each such breakable that lids a
+// way (`ButtonSpot::lid`): no thicker than kLidThick, with a link climbing through it (xship's
+// hatch over the pod he starts in, rocket-jumped into for the whole map).
+constexpr float kLidThick = 16;      // a breakable this thin or less lids a way, units
+constexpr float kCurrentFast = 400;  // a push this fast (units/s) is not swum or walked against
+// The model ("*N") of the push faster than kCurrentFast that a breakable firing `target` removes
+// (a relay's killtarget, through relays), or null.
+const char* way_calmed_push(const std::vector<ge::shooterbots::EntityBlock>& blocks,
+                            const char* target);
+// Whether door `e` is a plain one a shot of the fighter's opens (`way_complete_init`'s shot door:
+// its own one door, no current calmed, no trigger's model).
+bool way_shot_door(const Fighter& f, int e);
+void way_shot_currents(Fighter& f, const MapNav& nav, const ge::shooterbots::BotView& s,
+                       const ge::shooter::MapSpec& spec,
+                       const std::vector<ge::shooterbots::EntityBlock>& blocks);
+
+// (`complete`) Quake's Chthon, killed only by the bolt the map's `event_lightning` throws between
+// its two electrodes (the doors whose target is `lightning`) while both have moved: fills
+// `w.bolt` (empty on a map without him) from the plan's button steps.
+void way_bolt_init(WayThrough& w, const Fighter& f, const ge::shooterbots::BotView& s,
+                   const std::vector<ge::shooterbots::EntityBlock>& blocks);
+
+// (`complete`) The step the lightning boss asks for now, or -1: nothing until what wakes him is
+// done or once his death's doors have moved; an electrode at rest, its nearest button; both moved,
+// the bolt's button.
+int way_bolt_pick(const WayThrough& w, const ge::shooterbots::BotView& s);
+
+// A trigger with health answers only a shot (its button spot, `way_shot_triggers`): never walked
+// into (e2m7's seven he stood in for minutes).
+bool way_shot_only(const EntityBlock& b);
+
+}  // namespace ge::shooterbots

@@ -431,17 +431,25 @@ void sync_clock(ReplicateClient& c, uint32_t tick, int slack) {
 
 void on_snapshot(ReplicateClient& c, const uint8_t* data, size_t size) {
   Reader r = make_reader(data, size);
-  const uint8_t kind = read_u8(r);
+  const uint8_t head_b = read_u8(r);
+  const uint8_t kind = head_b & kKindMask, flags = static_cast<uint8_t>(head_b >> kKindBits);
   if (kind != kSnapshot && kind != kSnapshotInputs) return;
-  const uint32_t tick = read_u32(r);
-  const uint8_t back = read_u8(r), flags = read_u8(r);
+  const uint64_t tick64 = read_varint(r);
+  const uint8_t back = read_u8(r);
   uint16_t own = kNoEntity;
-  uint32_t applied = 0;
+  int64_t applied_change = 0, heard_past = 0;
   if (flags & kHasOwn) {
-    own = read_u16(r);
-    applied = read_u32(r);
+    const uint64_t own64 = read_varint(r);
+    if (own64 >= kNoEntity) return;
+    own = static_cast<uint16_t>(own64);
+  }
+  if (flags & kHasInputs) {
+    applied_change = unzigzag(read_varint(r));
+    heard_past = unzigzag(read_varint(r));
   }
   const auto slack = (flags & kHasSlack) ? static_cast<int8_t>(read_u8(r)) : int8_t{0};
+  if (tick64 > UINT32_MAX) return;
+  const auto tick = static_cast<uint32_t>(tick64);
   const size_t head = r.at;
   // THE PREDICTED WORLD's trailer, read off the end: the other players near and their last inputs.
   size_t trailer = 0;
@@ -463,6 +471,12 @@ void on_snapshot(ReplicateClient& c, const uint8_t* data, size_t size) {
     c.stats.dropped++;  // its baseline is gone: the next one, against a newer ack, will do
     return;
   }
+  // The applied input is a change from the baseline's; the heard one a distance past it.
+  const int64_t applied64 = int64_t{base ? base->applied : 0} + applied_change;
+  const int64_t heard64 = applied64 + heard_past;
+  if (applied64 < 0 || applied64 > UINT32_MAX || heard64 < 0 || heard64 > UINT32_MAX) return;
+  const auto applied = static_cast<uint32_t>(applied64);
+  const auto heard = static_cast<uint32_t>(heard64);
   const int nf = c.schema.fields;
   std::vector<Row>& rows = c.scratch;
   rows.clear();
@@ -518,10 +532,12 @@ void on_snapshot(ReplicateClient& c, const uint8_t* data, size_t size) {
   slot.rows.swap(rows);
   slot.tick = tick;
   slot.valid = true;
+  slot.applied = applied;
   c.newest = tick;
   c.has_snapshot = true;
   c.local_tick = 0;
   c.applied = applied;
+  c.heard = std::max(c.heard, std::min(heard, c.seq));
   if (own != c.own) c.predicting = false;  // a new entity: nothing to smooth from
   c.own = own;
   c.stats.snapshots++;
@@ -700,11 +716,17 @@ void replicate_client_input(ReplicateClient& c, const uint8_t* input, int press)
           : 1;
   if (c.unsent < every) return;
   const auto room = static_cast<uint32_t>(std::min<size_t>(
-      255,
+      kCountMask,
       (kMaxMessage - kInputHeader - n - kInputTiming) / (input_change_most(n) + kInputTiming) + 1));
   const auto want = static_cast<uint32_t>(std::max(1, c.config.redundancy) + c.unsent - 1);
-  const uint32_t count = std::min({c.seq, want, room, kInputRing});
+  // None the server has said it heard is sent again (at least the newest is always sent).
+  const uint32_t unheard = std::max<uint32_t>(1, c.seq > c.heard ? c.seq - c.heard : 0);
+  const uint32_t count = std::min({c.seq, want, room, kInputRing, unheard});
   c.unsent = 0;
+  const uint32_t oldest = c.seq - count + 1;
+  // The oldest is a change against the newest heard when that is the input before it, while the
+  // server still keeps it; otherwise whole.
+  const bool changed = c.heard && c.heard + 1 == oldest && c.seq - c.heard < kHeardRing;
   uint8_t out[kMaxMessage];
   Writer w = make_writer(out, sizeof out);
   write_u8(w, kInput);
@@ -713,14 +735,14 @@ void replicate_client_input(ReplicateClient& c, const uint8_t* input, int press)
   write_varint(w, c.config.rate);
   write_varint(w, static_cast<uint64_t>(std::clamp(c.config.update_rate, 0, 65535)));
   write_varint(w, c.seq);
-  write_u8(w, static_cast<uint8_t>(count));
-  // The oldest input whole, each after it as a change against the one before; each with how far
-  // behind the message's view it was drawn (x256, saturated), the oldest's whole and the rest's
-  // as the difference from the one before.
+  write_u8(w, static_cast<uint8_t>(count | (changed ? kOldestChanged : 0)));
+  // The oldest input whole or a change against the heard one, each after it as a change against
+  // the one before; each with how far behind the message's view it was drawn (x256, saturated),
+  // the oldest's whole and the rest's as the difference from the one before.
   const uint32_t view = replicate_client_render_tick(c);
-  const uint8_t* before = nullptr;
+  const uint8_t* before = changed ? &c.history[(c.heard % kInputRing) * n] : nullptr;
   int64_t back_before = 0;
-  for (uint32_t s = c.seq - count + 1; s <= c.seq; s++) {
+  for (uint32_t s = oldest; s <= c.seq; s++) {
     const uint8_t* each = &c.history[(s % kInputRing) * n];
     if (before) {
       write_input_change(w, before, each, n);
@@ -729,7 +751,7 @@ void replicate_client_input(ReplicateClient& c, const uint8_t* input, int press)
     }
     const uint32_t at = c.views[s % kInputRing];
     const int64_t back = std::min<uint32_t>(at <= view ? view - at : 0, 65535);
-    if (before) {
+    if (s != oldest) {
       write_varint(w, zigzag(back - back_before));
     } else {
       write_varint(w, static_cast<uint64_t>(back));

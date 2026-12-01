@@ -42,9 +42,9 @@ make run:shooters_edge      # the same for Shooter's Edge
   held by a golden table in `tests/golden/`. Replays, ghosts and generated worlds reproduce
   everywhere.
 - **Genre-agnostic, with compile-time plugins.** Code lives in one of three homes:
-  `engine/` (any game of any genre), `plugins/<name>/` (any game of one genre or world) and
+  `engine/` (any game of any genre), `genres/<name>/` (any game of one genre or world) and
   `games/<game>/` (one game). Dependencies run game → plugin → engine. A plugin is a static
-  library declared with one `ge_add_plugin` call, exposing plain functions and data; there is
+  library declared with one `ge_add_genre` call, exposing plain functions and data; there is
   no run-time registry and nothing loaded at run time.
 - **Measured, not guessed.** Every subsystem, plugin and game has labs on one engine-level
   contract: simulation runs, scenarios, captioned screenshots, sound renders, bot and agent
@@ -68,7 +68,7 @@ make run:shooters_edge      # the same for Shooter's Edge
 | `engine/audio/` | A deterministic synthesizer: tones, noise and layered voices on a DSP graph (polyBLEP oscillators, state-variable filters, buses, echo, a limiter), sound definitions, racks and a meter |
 | `engine/lab/` | The lab contract and runner: metrics, tables, captioned pictures, sounds as WAV, digests, before-and-after comparison, contact sheets |
 | `engine/cli/` | The `ge` command line for game repos built on the engine |
-| `plugins/` | The genre plugins: `racing` (control tapes for ghosts and replays, the record book, a field's standings), `mountain` (a generated mountain and its ski area, and the rule book that checks it), `skier` (a skier on snow) |
+| `genres/` | The genre plugins: `racing` (control tapes for ghosts and replays, the record book, a field's standings), `mountain` (a generated mountain and its ski area, and the rule book that checks it), `skier` (a skier on snow) |
 | `games/` | An example game built on the engine and its plugins |
 | `consumer-skills/`, `scaffold/` | The skills and the repo layout `ge` gives a new game repo |
 | `tests/` | One test executable per topic, the golden tables and the lab digests |
@@ -183,7 +183,7 @@ The tree has three licence tiers, split by directory so that a game built on the
 | Directories | Licence | SPDX |
 | --- | --- | --- |
 | Everything not listed below: `engine/`, `games/fall_line/`, the plugins `helicopter`, `mountain`, `paramotor`, `racing`, `skier`, `snowmobile`, the tools, docs, templates and scaffold | [Mozilla Public License 2.0](LICENSE) | `MPL-2.0` |
-| The first-person games' code: `plugins/brush/`, `plugins/morph/`, `plugins/move/`, `plugins/rooms/`, `plugins/shooter/`, `plugins/shooterbots/`, `plugins/classic/`, `plugins/progs/`, `games/shooters_edge/classicenhance/`, `games/shooters_edge/` and their tests (`tests/<name>_*`): each holds a `LICENSE.md` | [GNU GPL, version 2 or any later version](LICENSES/GPL-2.0.txt) | `GPL-2.0-or-later` |
+| The first-person games' code: `genres/brush/`, `genres/morph/`, `genres/move/`, `genres/rooms/`, `genres/shooter/`, `genres/shooterbots/`, `genres/classic/`, `genres/progs/`, `games/shooters_edge/` (classic enhance with it) and their tests (`tests/<name>_*`): each holds a `LICENSE.md` | [GNU GPL, version 2 or any later version](LICENSES/GPL-2.0.txt) | `GPL-2.0-or-later` |
 | A game module of Shooter's Edge whose source is under version 3 (Doom 3's, M66): its own `LICENSE.md` | [GNU GPL, version 3 or any later version](LICENSES/GPL-3.0.txt) | `GPL-3.0-or-later` |
 
 **A game may use the engine under any licence of its own, closed or commercial.** MPL-2.0 is

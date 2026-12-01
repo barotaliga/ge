@@ -1,7 +1,7 @@
 # Shooter's Edge, the engine's second game (docs/shooters-edge.md). Its simulation (sim/) is one
 # static library the labs and the tests link: the native game program, the test arena and the
-# scripted match over plugins/shooter's classic loop (skill: shooter), and the adapter that lets a
-# loaded progs (plugins/progs) drive that loop (skill: progs), and the host of a C++ mod on the
+# scripted match over genres/shooter's classic loop (skill: shooter), and the adapter that lets a
+# loaded progs (genres/progs) drive that loop (skill: progs), and the host of a C++ mod on the
 # same seam (sim/mod_host.hpp, skill: mod). Its content registry
 # (content/) is data and builds nothing. Its sound (sound/) is a second library: what the game
 # plays on the engine's synth, over the brush world's leaves. Its server (server/) is a library and
@@ -55,20 +55,45 @@ target_include_directories(shooters_edge_sound PUBLIC ${PROJECT_SOURCE_DIR}/game
 target_link_libraries(shooters_edge_sound PUBLIC ge_audio ge_brush)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_sound)
 
+# The game modules this build holds: SE_GAMES (every game when it is not set). A module's folder
+# (`<id>/`, the one that holds an `<id>/<layer>/<id>_module.cpp`) not listed is left out of every
+# library below (`se_drop_unbuilt`), so the shared code links without it.
+if(DEFINED SE_GAMES)
+  set(se_module_ids ${SE_GAMES})
+else()
+  set(se_module_ids q1 q2)
+endif()
+file(GLOB se_module_rows ${CMAKE_CURRENT_SOURCE_DIR}/*/*/*_module.cpp)
+set(se_unbuilt "")
+foreach(row IN LISTS se_module_rows)
+  get_filename_component(dir ${row} DIRECTORY)
+  get_filename_component(dir ${dir} DIRECTORY)
+  get_filename_component(id ${dir} NAME)
+  get_filename_component(file ${row} NAME)
+  if(file MATCHES "^${id}_module\\.cpp$" AND NOT id IN_LIST se_module_ids)
+    list(APPEND se_unbuilt ${id})
+  endif()
+endforeach()
+list(REMOVE_DUPLICATES se_unbuilt)
+macro(se_drop_unbuilt var)
+  foreach(id IN LISTS se_unbuilt)
+    list(FILTER ${var} EXCLUDE REGEX "/${id}/")
+  endforeach()
+endmacro()
+if(se_unbuilt)
+  message(STATUS "Shooter's Edge without the game modules: ${se_unbuilt}")
+endif()
+
 # Its server (server/): the host that runs the classic loop on the run clock with its slots, the
 # bots' seam and the input log, and the mod server over it (the builtins, hooks and extension
 # fields a multiplayer mod calls, skill: progs), as a library the labs and the tests link (skill:
 # shooter).
 file(GLOB SHOOTERS_EDGE_SERVER_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/server/*.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/q2/server/*.cpp)
+se_drop_unbuilt(SHOOTERS_EDGE_SERVER_SOURCES)
 # The game module tables' rows (server/game_module.hpp, net/net_module.hpp): one for each game
 # SE_GAMES builds (every game when it is not set) that has a row in the layer,
 # `<id>/<layer>/<id>_module.cpp` defining `<id>_<table>`, written into <table>s.cpp at configure time.
-if(DEFINED SE_GAMES)
-  set(se_module_ids ${SE_GAMES})
-else()
-  set(se_module_ids q1 q2)
-endif()
 function(se_module_table layer table type out)
   set(SE_MODULE_EXTERNS "")
   set(SE_MODULE_ROWS "")
@@ -120,11 +145,14 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
                                                                         -Wno-bitwise-instead-of-logical)
 endif()
 
-# Its bots (bots/): the pilot (plugins/shooterbots/pilot.hpp) played on the game's maps, on the nav
+# Its bots (bots/): the pilot (genres/shooterbots/pilot.hpp) played on the game's maps, on the nav
 # course through the move and on the arena through the server's bot slots, for the tests and the
 # `se-pilot` lab (skills: shooter, bots).
 file(GLOB SHOOTERS_EDGE_BOTS_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/bots/*.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/q2/bots/*.cpp)
+se_drop_unbuilt(SHOOTERS_EDGE_BOTS_SOURCES)
+se_module_table(bots bot_module BotModule se_bot_modules_cpp)
+list(APPEND SHOOTERS_EDGE_BOTS_SOURCES ${se_bot_modules_cpp})
 add_library(shooters_edge_bots STATIC ${SHOOTERS_EDGE_BOTS_SOURCES})
 target_link_libraries(shooters_edge_bots PUBLIC shooters_edge_server)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_bots)
@@ -146,6 +174,7 @@ file(GLOB SHOOTERS_EDGE_CLASSIC_SOURCES CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/net/game_commands.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/window_words.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/game_browse.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/net_module.cpp
      ${SHOOTERS_EDGE_NET_SHARED})
+se_drop_unbuilt(SHOOTERS_EDGE_CLASSIC_SOURCES)
 se_module_table(net net_module NetModule se_net_modules_cpp)
 list(APPEND SHOOTERS_EDGE_CLASSIC_SOURCES ${se_net_modules_cpp})
 add_library(shooters_edge_classic STATIC ${SHOOTERS_EDGE_CLASSIC_SOURCES})
@@ -164,7 +193,7 @@ ge_add_server(shooters_edge_dedicated OUTPUT_NAME sesv SOURCES server/bin/main.c
 # The hub (hub/), named `sehub` on disk at the build's root: the engine's hub
 # (engine/hub, docs/hub.md) with the game's modes and words. `--help` lists its flags.
 # The classic protocol's library gives it the classic status query (net/qw_browse,
-# plugins/classic/protocol/info) and the match a Play page's map is started on to name its files
+# genres/classic/protocol/info) and the match a Play page's map is started on to name its files
 # (client/play_content.hpp); the client's demo reader names a demo's (client/demo_content.hpp).
 # The match cards' game half (hub/cards.cpp, docs/hub.md § Match cards): the game a record's match
 # is of, its content under the hub's --content, the board's look (the packs' glyph sheet), the
@@ -206,6 +235,7 @@ endforeach()
 # "shooters_edge/hud/<file>.hpp".
 file(GLOB SHOOTERS_EDGE_HUD_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/hud/*.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/q2/hud/*.cpp)
+se_drop_unbuilt(SHOOTERS_EDGE_HUD_SOURCES)
 add_library(shooters_edge_hud STATIC ${SHOOTERS_EDGE_HUD_SOURCES})
 target_include_directories(shooters_edge_hud PUBLIC ${PROJECT_SOURCE_DIR}/games)
 target_link_libraries(shooters_edge_hud PUBLIC ge_hud ge_console ge_assets ge_vfs)
@@ -227,6 +257,7 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_view)
 # CPU (skill: ui). Headers are spelled "shooters_edge/menu/<file>.hpp".
 file(GLOB SHOOTERS_EDGE_MENU_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/menu/*.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/q2/menu/*.cpp)
+se_drop_unbuilt(SHOOTERS_EDGE_MENU_SOURCES)
 add_library(shooters_edge_menu STATIC ${SHOOTERS_EDGE_MENU_SOURCES})
 target_include_directories(shooters_edge_menu PUBLIC ${PROJECT_SOURCE_DIR}/games)
 target_link_libraries(shooters_edge_menu PUBLIC ge_ui ge_console ge_vfs ge_net ge_server ge_forward shooters_edge_enhance
@@ -271,12 +302,12 @@ ge_add_mod(shooters_edge_mod_vampire NAME vampire VERSION 1.0.0 GAME shooters_ed
 ge_add_mod(shooters_edge_rules_arena NAME arena VERSION 1.0.0 GAME shooters_edge_rules GAME_API 1
   SOURCES ${SHOOTERS_EDGE_RULES_ARENA} ${SHOOTERS_EDGE_RULES_COMMON}
           ${CMAKE_CURRENT_SOURCE_DIR}/rules/package_arena.cpp
-  INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games ${PROJECT_SOURCE_DIR}/plugins)
+  INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games ${PROJECT_SOURCE_DIR}/genres)
 ge_add_mod(shooters_edge_rules_campaign_package NAME campaign VERSION 1.0.0
   GAME shooters_edge_rules GAME_API 1
   SOURCES ${SHOOTERS_EDGE_RULES_CAMPAIGN} ${SHOOTERS_EDGE_RULES_COMMON}
           ${CMAKE_CURRENT_SOURCE_DIR}/rules/package_campaign.cpp
-  INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games ${PROJECT_SOURCE_DIR}/plugins)
+  INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games ${PROJECT_SOURCE_DIR}/genres)
 target_compile_definitions(shooters_edge_rules_campaign_package PRIVATE SE_RULES_CAMPAIGN=1)
 
 # Its client (client/): the listen server and its local player (listen.hpp), the search path over
@@ -286,8 +317,9 @@ target_compile_definitions(shooters_edge_rules_campaign_package PRIVATE SE_RULES
 # the GPU and the platform are built. Headers are spelled "shooters_edge/client/<file>.hpp".
 file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/client/*.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/q2/client/*.cpp)
+se_drop_unbuilt(SHOOTERS_EDGE_CLIENT_SOURCES)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
-     "/client/(main|crash_note|window_cvars|install_ask|bot_view|bot_client|world_draw|world_extras|world_fx|world_fx_book|world_fx_blood|q2_world_fx|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_models|burning|demo_video|title|map_load)\.cpp$")
+     "/client/(main|crash_note|window_cvars|install_ask|bot_view|bot_client|world_draw|world_extras|world_fx|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_models|burning|demo_video|title|map_load)\.cpp$")
 se_module_table(client client_module ClientModule se_client_modules_cpp)
 list(APPEND SHOOTERS_EDGE_CLIENT_SOURCES ${se_client_modules_cpp})
 add_library(shooters_edge_client STATIC ${SHOOTERS_EDGE_CLIENT_SOURCES})
@@ -315,13 +347,15 @@ if(TARGET ge_brush_app)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_APPS shooters_edge_livemap)
 endif()
 if(GE_GPU AND TARGET ge_brush_app)
-  add_library(shooters_edge_client_gpu STATIC client/world_draw.cpp client/world_extras.cpp
-                                              client/world_fx.cpp client/world_fx_book.cpp client/world_fx_blood.cpp q2/client/q2_world_fx.cpp
-                                              client/world_fx_screen.cpp client/world_fx_shells.cpp client/world_fx_wounds.cpp client/world_fx_shot.cpp
-                                              client/world_lasers.cpp
-                                              client/world_models.cpp client/burning.cpp
-                                              client/demo_video.cpp client/title.cpp
-                                              client/map_load.cpp)
+  se_module_table(client fx_module FxModule se_fx_modules_cpp)
+  set(se_client_gpu_sources ${se_fx_modules_cpp} client/world_draw.cpp client/world_extras.cpp
+      client/world_fx.cpp client/world_fx_module.cpp client/world_fx_book.cpp
+      client/world_fx_blood.cpp ${CMAKE_CURRENT_SOURCE_DIR}/q2/client/q2_world_fx.cpp
+      client/world_fx_screen.cpp client/world_fx_shells.cpp client/world_fx_wounds.cpp
+      client/world_fx_shot.cpp client/world_lasers.cpp client/world_models.cpp client/burning.cpp
+      client/demo_video.cpp client/title.cpp client/map_load.cpp)
+  se_drop_unbuilt(se_client_gpu_sources)
+  add_library(shooters_edge_client_gpu STATIC ${se_client_gpu_sources})
   target_link_libraries(shooters_edge_client_gpu PUBLIC shooters_edge_client shooters_edge_app
                                                         shooters_edge_livemap
                                                         ge_brush_app shooters_edge_enhance ge_render
@@ -337,7 +371,7 @@ if(TARGET shooters_edge_client_gpu)
   target_link_libraries(shooters_edge_hub_gpu PUBLIC shooters_edge_hub shooters_edge_client_gpu)
   ge_source_stamp(shooters_edge_hub_gpu still_code_stamp CONSTANT kStillCodeStamp SHADERS
                   DIRS games/shooters_edge/hub games/shooters_edge/client games/shooters_edge/app
-                       plugins/brush plugins/classic/app engine/render engine/gpu)
+                       genres/brush genres/classic/app engine/render engine/gpu)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_APPS shooters_edge_hub_gpu)
   target_link_libraries(shooters_edge_hub_bin PRIVATE shooters_edge_hub_gpu)
   target_compile_definitions(shooters_edge_hub_bin PRIVATE SE_HUB_STILLS=1)

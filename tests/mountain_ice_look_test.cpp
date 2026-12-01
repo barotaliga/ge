@@ -1,4 +1,4 @@
-// plugins/mountain/app/ice_look.hpp: the sheet covers the lake to its shore, clipped to it, lies
+// genres/mountain/app/ice_look.hpp: the sheet covers the lake to its shore, clipped to it, lies
 // flat a hand's breadth over the water and faces up, and carries both the snow and the swept
 // patches (or, on ground filled flat, the swept patches alone); thawing, it stands off the shore
 // over a moat; young ice is dark and glossy, old ice under snow bright and matte with its swept

@@ -4,9 +4,9 @@
 // stay as they are for everyone else.
 //
 // THE AIDS (`qw_aids`, the game's table of them): `speedjump`, the easy jump (a share 0..1,
-// `on` 0.8; the client strafes for him: `cl_speedjump 1`, plugins/shooter/speedjump_assist.hpp);
+// `on` 0.8; the client strafes for him: `cl_speedjump 1`, genres/shooter/speedjump_assist.hpp);
 // `aimhelp`, the aim help (on or off; the server bends his hitscan shots by `sv_aimhelp_x` and
-// `sv_aimhelp_y`, plugins/shooter/aim_help.hpp); `rjump`, the rocket jump helper (on or off;
+// `sv_aimhelp_y`, genres/shooter/aim_help.hpp); `rjump`, the rocket jump helper (on or off;
 // `+rjump` and `+rrjump`).
 //
 // THE CONSOLE LINES (`qw_admin`; the window's console when it hosts, the server's own

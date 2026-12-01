@@ -6,9 +6,9 @@ sectors and whose figures are pictures). Each page here takes one SYSTEM of a ga
 picture, its network, its server, a small feature such as the weapons seen in other players'
 hands) and says, for that system alone:
 
-- **What is shared, and where it lives**: the engine, the shooter kit (`plugins/shooter`), the
-  classic plugin (`plugins/classic`), classic enhance (`games/shooters_edge/classicenhance`), the readers
-  (`plugins/brush`, `plugins/morph`, `plugins/progs`), with each file's path, so `make find` and the
+- **What is shared, and where it lives**: the engine, the shooter kit (`genres/shooter`), the
+  classic plugin (`genres/classic`), classic enhance (`games/shooters_edge/classicenhance`), the readers
+  (`genres/brush`, `genres/morph`, `genres/progs`), with each file's path, so `make find` and the
   file's own `ge:` tags lead on.
 - **What is each game's**: the file of the first classic game's and Quake II's beside it, which
   the next game's copies the shape of.
@@ -60,10 +60,10 @@ The pages do not repeat the rules they stand on; they link them:
         │              protocol, demo format, status bar, poses, menus' art
         │
  classic enhance       games/shooters_edge/classicenhance/   one classic-enhance switch per effect over the player's packs
- classic plugin        plugins/classic/          what only imported classic games need: content
+ classic plugin        genres/classic/          what only imported classic games need: content
         │                                        layer, protocol family, locs, item roles, looks
- readers and VMs       plugins/brush · plugins/morph · plugins/progs
- shooter kit           plugins/shooter/          what every shooter shares: move, loop, trace,
+ readers and VMs       genres/brush · genres/morph · genres/progs
+ shooter kit           genres/shooter/          what every shooter shares: move, loop, trace,
         │                                        prediction, controls, demo transport, bot parts
  engine                engine/                   any genre: render, audio, input, console, vfs,
                                                  net, server core, TV, hub, accounts, replays,

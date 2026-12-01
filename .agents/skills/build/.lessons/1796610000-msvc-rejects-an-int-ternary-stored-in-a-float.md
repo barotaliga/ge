@@ -1,7 +1,7 @@
 ---
 title: MSVC rejects an int ternary stored in a float (C4244 under /WX) that GCC and Clang pass
 date: 2026-11-05
-scope: plugins/brush/app/bsp_draw.cpp, .github/workflows/ci.yml
+scope: genres/brush/app/bsp_draw.cpp, .github/workflows/ci.yml
 concepts: [msvc, c4244, int-to-float, ternary, windows-row, merge-queue, wconversion]
 ---
 

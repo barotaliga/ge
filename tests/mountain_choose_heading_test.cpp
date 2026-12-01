@@ -1,4 +1,4 @@
-// `choose_heading` (plugins/mountain/mapgen/network.cpp) against the long way: every heading's
+// `choose_heading` (genres/mountain/mapgen/network.cpp) against the long way: every heading's
 // whole cost read off the ground and the cheapest taken, the first of equals in the table's
 // order. The walk passes over a heading once what it has read already makes it dearer than the
 // best so far, and that must never change a choice: thousands of points on rough ground, every

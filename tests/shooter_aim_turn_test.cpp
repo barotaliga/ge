@@ -1,4 +1,4 @@
-// plugins/shooter/aim_turn: the aim help's turn of the view. A bend onto a player turns the view
+// genres/shooter/aim_turn: the aim help's turn of the view. A bend onto a player turns the view
 // toward him with inertia while the attack is held, the mouse still turning the view; letting go
 // of the attack brings the view back to where the player aimed; a target far off his aim is let
 // go.

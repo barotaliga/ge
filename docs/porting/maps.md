@@ -9,20 +9,20 @@ build, check and survey maps. The player meets it as every level they walk; remi
 
 | Layer | File | What it gives |
 | --- | --- | --- |
-| Reader | `plugins/brush/read.hpp`, `map.hpp`, `read_parts.hpp` | Every BSP family (29, BSP2, 38, 46) into ONE map view: surfaces, lightmaps, tree, clusters, PVS and PHS, entities, 46's patches tessellated; damage refused with what and where |
-| Reader | `plugins/brush/pictures.hpp`, `wal.hpp`, `anim.hpp` | The map's own pictures, the 38 family's wall texture files, texture sequences |
-| Reader | `plugins/brush/lights.hpp`, `light_probe.hpp`, `rebake.hpp` | Light entities, the baked light under a point, the lightmaps rebaked finer with bounce |
-| Reader | `plugins/brush/survey.hpp`, `tool.hpp`, `content.hpp` | A map surveyed (leaf cells, liquid bodies, slices, entities near a point), `ge map` / `secli map`, the content scan |
-| Reader | `plugins/brush/compile/*.hpp` | The map compiler: a plan, an SVG floor plan or `.map` text to a version 29 map with hulls and light |
-| Reader | `plugins/brush/write.hpp` | Fixture maps of every family for tests |
-| Shooter kit | `plugins/shooter/hull.hpp`, `brush_hull.hpp`, `bsp_world.hpp`, `cells.hpp` (brush) | Clip hulls (from the tree, or built from convex brushes), the version 29 cells as brushes |
-| Shooter kit | `plugins/shooter/world.hpp`, `trace.hpp`, `hull_world.hpp`, `plugins/brush/trace.hpp` | ONE TRACE for both families: `MoveWorld`'s solids are hulls or `brushes`, so `player_trace`, `box_free`, contents and `point_trace` answer on any map |
-| Shooter kit | `plugins/shooter/push.hpp`, `mover_motion.hpp` | Movers: doors, plats and trains on their own clock, the plain, accelerated and turning motion |
-| Shooter kit | `plugins/shooter/map_spec.hpp` | A map as the rules start it: brush models with hulls, entity text |
-| Progs plugin | `plugins/progs/entity_text.hpp` | The entity text: blocks of keys, a block's keys into fields |
-| Classic plugin | `plugins/classic/locs.hpp` | Place names: the `.loc` format, macros, the nearest place |
-| Classic plugin | `plugins/classic/content/map_versions.hpp` | A stock map in several versions (the first release's, a later rerelease's, any other a server plays): another version fetched from a server that refused the player's copy, kept hidden as `maps/versions/<name>.<checksum>.bsp` beside it, read in its place while that server is joined, the version each server took remembered |
-| Engine | `engine/overview/plate.hpp` with `plugins/brush/app/overview_floors.hpp` | The map from above for the live map (`features.md`) |
+| Reader | `genres/brush/read.hpp`, `map.hpp`, `read_parts.hpp` | Every BSP family (29, BSP2, 38, 46) into ONE map view: surfaces, lightmaps, tree, clusters, PVS and PHS, entities, 46's patches tessellated; damage refused with what and where |
+| Reader | `genres/brush/pictures.hpp`, `wal.hpp`, `anim.hpp` | The map's own pictures, the 38 family's wall texture files, texture sequences |
+| Reader | `genres/brush/lights.hpp`, `light_probe.hpp`, `rebake.hpp` | Light entities, the baked light under a point, the lightmaps rebaked finer with bounce |
+| Reader | `genres/brush/survey.hpp`, `tool.hpp`, `content.hpp` | A map surveyed (leaf cells, liquid bodies, slices, entities near a point), `ge map` / `secli map`, the content scan |
+| Reader | `genres/brush/compile/*.hpp` | The map compiler: a plan, an SVG floor plan or `.map` text to a version 29 map with hulls and light |
+| Reader | `genres/brush/write.hpp` | Fixture maps of every family for tests |
+| Shooter kit | `genres/shooter/hull.hpp`, `brush_hull.hpp`, `bsp_world.hpp`, `cells.hpp` (brush) | Clip hulls (from the tree, or built from convex brushes), the version 29 cells as brushes |
+| Shooter kit | `genres/shooter/world.hpp`, `trace.hpp`, `hull_world.hpp`, `genres/brush/trace.hpp` | ONE TRACE for both families: `MoveWorld`'s solids are hulls or `brushes`, so `player_trace`, `box_free`, contents and `point_trace` answer on any map |
+| Shooter kit | `genres/shooter/push.hpp`, `mover_motion.hpp` | Movers: doors, plats and trains on their own clock, the plain, accelerated and turning motion |
+| Shooter kit | `genres/shooter/map_spec.hpp` | A map as the rules start it: brush models with hulls, entity text |
+| Progs plugin | `genres/progs/entity_text.hpp` | The entity text: blocks of keys, a block's keys into fields |
+| Classic plugin | `genres/classic/locs.hpp` | Place names: the `.loc` format, macros, the nearest place |
+| Classic plugin | `genres/classic/content/map_versions.hpp` | A stock map in several versions (the first release's, a later rerelease's, any other a server plays): another version fetched from a server that refused the player's copy, kept hidden as `maps/versions/<name>.<checksum>.bsp` beside it, read in its place while that server is joined, the version each server took remembered |
+| Engine | `engine/overview/plate.hpp` with `genres/brush/app/overview_floors.hpp` | The map from above for the live map (`features.md`) |
 | Engine | `engine/texgen/texture_map.hpp` | A map's painted textures replaced by procedural recipes (`.texmap`) |
 | Tools | `tools/mapsdk` | Maps written as Python scripts by agents, saved as `.map` text (`docs/levels.md` § The map SDK) |
 | Shell | `games/shooters_edge/server/bsp_map.hpp`, `client/map_load.hpp`, `client/map_line.hpp` | The map as the mod server plays it; loaded behind the window on a thread; a line's stop on either family |
@@ -39,7 +39,7 @@ build, check and survey maps. The player meets it as every level they walk; remi
 
 ## Adding a game
 
-1. The family's reader into `plugins/brush`'s one view (a new family is a new reader beside the
+1. The family's reader into `genres/brush`'s one view (a new family is a new reader beside the
    others, its refusals named). Fixture writer in `write.hpp` and a fuzz case.
 2. Its collision behind `MoveWorld` (a new solid kind only if neither hulls nor brushes fit). Every
    `sv_playermove` value and every rules program must then run on the map.
@@ -56,13 +56,13 @@ build, check and survey maps. The player meets it as every level they walk; remi
 | Place names and their macros in team chat | Quake's community | `locs.hpp`; a game without loc files names places off its items |
 | Brush collision exact to the authored solid | Quake II | the kit's trace, any rules on any family |
 | Lightmaps rebaked finer with colour bounce | ours, on every family | `rebake.hpp`, `r_rebake` |
-| A map's fog, sky box, liquids as real bodies | the later clients of both games, ours | `plugins/brush/app/` |
+| A map's fog, sky box, liquids as real bodies | the later clients of both games, ours | `genres/brush/app/` |
 
 | Drawback left behind | How |
 | --- | --- |
 | Collision only on three fixed hull sizes | hulls built from brushes for any box (`brush_hull.hpp`) |
 | Each game's rules only on its own family | one trace: Quake's rules run on Quake II's maps by tracing its models as brushes |
-| A turned brush model traced in one frame and drawn in another, or not drawn turned | one frame for both (`plugins/shooter/turned.hpp`): the server's trace, the client's prediction and the picture (`brush/app/bsp_draw.hpp`'s `Mover::rotation`), held to the same frame by `tests/shooter_turned_test.cpp` |
+| A turned brush model traced in one frame and drawn in another, or not drawn turned | one frame for both (`genres/shooter/turned.hpp`): the server's trace, the client's prediction and the picture (`brush/app/bsp_draw.hpp`'s `Mover::rotation`), held to the same frame by `tests/shooter_turned_test.cpp` |
 | Map loading stalls the window | read and decoded on a thread, compiled while drawing |
 | A server whose map is another version of the player's refuses him (a later release rebuilt the stock maps) | the client keeps every version it meets by checksum and joins each server with the version it plays (`map_versions.hpp`); a map rebuilt only in its visibility (a water-vis build) has the same checksum and needs no version |
 

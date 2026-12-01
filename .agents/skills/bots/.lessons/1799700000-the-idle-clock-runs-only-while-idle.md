@@ -1,7 +1,7 @@
 ---
 title: The way through's idle clock runs only while he has nothing to do
 date: 2026-11-27
-scope: plugins/shooterbots/way_through.cpp, plugins/shooterbots/way_parts.cpp
+scope: genres/shooterbots/way_through.cpp, genres/shooterbots/way_parts.cpp
 concepts: [idle-since, hopeful, explore, city1, stale-clock]
 ---
 

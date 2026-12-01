@@ -31,13 +31,13 @@
 #include "campaign_movers.hpp"
 #include "campaign_pickups.hpp"
 #include "campaign_things.hpp"
+#include "shooters_edge/classicenhance/source.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "pack_mod.hpp"
 #include "progs/file.hpp"
 #include "progs/layout.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
 #include "shooters_edge/client/campaign_view.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
@@ -155,7 +155,7 @@ bool load_program(gl::Lab& lab, Loaded& out) {
   if (!pg::load_progs(bytes.data(), bytes.size(), out.progs, error, pg::every_form())) {
     lab.fail("se-campaign: the program was refused: " + error,
              "next: read the refusal; a crc of another form needs that form's table "
-             "(plugins/progs/layout.hpp)");
+             "(genres/progs/layout.hpp)");
     return false;
   }
   return true;
@@ -896,7 +896,7 @@ const gl::LabSpec kSpec{
     "se-campaign",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "plugins/progs' layout tables (the single-player form, crc 5927) and games/shooters_edge/"
+    "genres/progs' layout tables (the single-player form, crc 5927) and games/shooters_edge/"
     "server's mod server running a single-player program: the mirror, the builtins of that form",
     "progs",
     "Does a single-player program load through its own layout table, and does the server give it "

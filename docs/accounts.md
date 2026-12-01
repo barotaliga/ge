@@ -339,7 +339,7 @@ columns:
 | `dmg_given`, `dmg_taken`, `dmg_team`, `dmg_self`, `dmg_ewep` | health and armour taken, to and from enemies, to team mates, to oneself, and given to an enemy carrying the rocket launcher or the arc |
 | `ga`, `ya`, `ra`, `mh`, `quad`, `pent`, `ring`, `quad_s` | armour, mega healths and power-ups taken; the seconds the quad was held |
 | `spawn_frags`, `streak_max`, `quad_run_max` | kills within 2 s of the victim's spawn, the longest run of kills between deaths, the most kills of one quad |
-| `aim_spread_min` | the aim spread (`plugins/shooter/aim_spread.hpp`) in thousandths of a half-box, -1 under 30 samples: near 0 when every shot sits on one point of its target (an aim bot), 600 to 800 for a hand; always reported, with or without the weapon stats; the totals keep the tightest |
+| `aim_spread_min` | the aim spread (`genres/shooter/aim_spread.hpp`) in thousandths of a half-box, -1 under 30 samples: near 0 when every shot sits on one point of its target (an aim bot), 600 to 800 for a hand; always reported, with or without the weapon stats; the totals keep the tightest |
 
 When the match ends every player of either game reads them in the console (Quake II's `stats`
 word shows one player's the same way): their frags and efficiency, each

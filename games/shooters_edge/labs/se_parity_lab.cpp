@@ -338,7 +338,7 @@ const gl::LabSpec kSpec{
     "se-parity",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "games/shooters_edge/net and plugins/shooter's player move on our dedicated server, against "
+    "games/shooters_edge/net and genres/shooter's player move on our dedicated server, against "
     "an existing server of the classic protocol",
     "shooter",
     "Does one player, playing the same commands, move on our server as on an existing one? "

@@ -1,4 +1,4 @@
-// plugins/classic/content/web_downloads.hpp: a classic game's downloads from a web address. The
+// genres/classic/content/web_downloads.hpp: a classic game's downloads from a web address. The
 // size words, a GitHub repository read as its raw files' address, the server's `dlserver` word,
 // the address turned on or refused at connect, and against a loopback
 // web server: files fetched and said, a file list followed (packs first, bad lines said), a 404

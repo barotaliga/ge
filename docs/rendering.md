@@ -399,7 +399,7 @@ off and counts the pixels that differ, which must be none (`cull-faults`);
 `tests/render_instances_test.cpp` holds the phases' counts on a wall with boxes behind it.
 On seed 38 at 640 × 360 a run's moment draws about 3,000 trees of 21,000 and the pyramid
 hides about 9,000; the forest is twenty meshes (five forms, four variants each) at three LODs
-each (`plugins/mountain/app/trees.hpp`), 9 to 384 triangles a tree.
+each (`genres/mountain/app/trees.hpp`), 9 to 384 triangles a tree.
 
 **Seeing through (M26g)** (`set_see_through`, `SeeThrough`). A follow camera in a wood sees
 crowns, not its subject. A family may be told the point the camera frames; every upright
@@ -497,7 +497,7 @@ skeletal model file (`.iqm`, below).
 **As built (M8e1).** The loader, posing, the CPU reference and the `skinning` pass, held to
 each other within one 16-bit step on the software adapter (`tests/render_skinning_test.cpp`),
 and the `models` lab. **M8g** added `ge asset` and the first built model, the skier on the
-reference skis (`plugins/skier/assets/skier/`), and **M8e2** its poser (`plugins/skier/app/rig_pose.hpp`: the rig posed from a `SkierState`, then `rig_locals` for the model, ready for the palette and the `skinning` pass) and the model drawn in Fall Line's frame:
+reference skis (`genres/skier/assets/skier/`), and **M8e2** its poser (`genres/skier/app/rig_pose.hpp`: the rig posed from a `SkierState`, then `rig_locals` for the model, ready for the palette and the `skinning` pass) and the model drawn in Fall Line's frame:
 the committed `skier.glb` is compiled into the game as bytes (`cmake/EmbedBinary.cmake`), the
 figures' family holds one skinned mesh a racer packed into the poser's fixed reach
 (`pose_reach`, held by `tests/skier_rig_pose_test.cpp` over the ride scenarios), each racer's
@@ -807,7 +807,7 @@ reactive mask) and defines `fs_main`, with a bind group of its own at group 3
 (`TerrainSource::shader`, `material`; `bind_terrain_material`). The prepass, the colour pass and
 the probe all run the material's module, so their depths are still the same bits. `terrain.wgsl`
 is the default: the albedo lit by the sun and the sky. Fall Line's is the snow's, in
-`plugins/mountain/app/snow.wgsl`, over a ground map baked once a map (the packed share, rock by
+`genres/mountain/app/snow.wgsl`, over a ground map baked once a map (the packed share, rock by
 slope, the piste's direction as its doubled angle): wind swells and grain bent into the normal on
 the loose snow, a broken face on rock, the groomer's corduroy (14 cm a rib, worn in patches) and
 lanes (5.2 m a swath, each its own shade) across the piste's way, every term faded by the pixel's
@@ -818,9 +818,9 @@ On the software adapter at 1280x720 the snow costs the terrain pass about 17 % o
 albedo (the `profile` lab's `--snow=0`).
 
 **As built (M8b): the snow marks.** Every skier's skis lay two capsules a frame
-(`plugins/skier/app/tracks.hpp`: a stance apart, the outside ski of a turn the deeper, a carve
+(`genres/skier/app/tracks.hpp`: a stance apart, the outside ski of a turn the deeper, a carve
 narrower, a skid wider and shallower, a scuff on the piste and a hand's furrow in loose snow),
-kept in two RGBA8 maps in `plugins/mountain/app/trails.hpp`: a coarse one over the whole map
+kept in two RGBA8 maps in `genres/mountain/app/trails.hpp`: a coarse one over the whole map
 (about 1.5 m a texel) and a fine window round the camera (96 m at 4.7 cm a texel). Each texel holds
 the groove's depth and the berm's height, each as the root of its share of the channel's full
 scale (so a centimetre's scuff keeps some 25 levels), and the pressed floor. A render pass draws
@@ -933,7 +933,7 @@ serve unchanged.
   and its comparison sampler 14 (`frame_group`'s `lamp_atlas`; without one, the sky's empty 1 × 1
   atlas, never read while every slot is −1).
 
-**Fall Line's lamps after dark (M39d)** (`plugins/mountain/app/night_lamps.hpp`,
+**Fall Line's lamps after dark (M39d)** (`genres/mountain/app/night_lamps.hpp`,
 `games/fall_line/app/lamps.hpp`). The mountain's lamps are laid off the map and the street plan,
 never drawn from a stream: floodlight masts every 50 m down the piste on its left, 3 m off the
 edge, 12 m tall (16 m beside a piste over 40 m wide), each with two floods aimed downhill of
@@ -1136,7 +1136,7 @@ is half way up): as the gas swells it gives more light, as the top pinches off l
 size swings only 7 % with it; the puffs do the rest. In brush maps both the gas's level and the
 wall's light come from it (`fire_flicker`), so the wall wavers with the flame it sees.
 
-**In brush maps (M39g)** (`plugins/brush/app/bsp_flames.hpp`). A classic map's wall torches and
+**In brush maps (M39g)** (`genres/brush/app/bsp_flames.hpp`). A classic map's wall torches and
 large flames are light entities; `bsp_fires` stands a torch or a brazier flame where each one's
 model burns, scaled to the model's flame (a wall torch's from 4 below its origin to 26 above, wrapping the torch's head, a
 large flame's from 2 to 43), and drives its gas and the light it casts with the same puffs
@@ -1313,7 +1313,7 @@ the ground, the trees, the figures, the particles, the flakes and the sky all se
   light grey, not a white-out.
 
 A clear `Weather` (the default) changes no bit of the picture. What the mountain's eight skies
-are in these numbers is `plugins/mountain/app/weather_look.hpp`, and Fall Line's frame reads the
+are in these numbers is `genres/mountain/app/weather_look.hpp`, and Fall Line's frame reads the
 map's sky at the view's time (`FrameOptions::weather`). The `weather` lab draws all eight: from
 seed 38's piste the clear day's picture spreads 37 levels of luma, an overcast's 15, a snow's 3
 and a storm's 2. The cloud volume itself is M8f3 (below).
@@ -1399,7 +1399,7 @@ and a storm's 2. The cloud volume itself is M8f3 (below).
   than 8 levels (the quarter's spread march 0.87 %), the flurry's 0.38 % (the falling snow's
   own, the same either way).
 
-What the mountain's broken skies stand is `plugins/mountain/app/cloud_field.hpp`: FAIR heaps at
+What the mountain's broken skies stand is `genres/mountain/app/cloud_field.hpp`: FAIR heaps at
 1.5 to 2 km over the valley floor and a few ice streaks at 8 km, FLURRIES' taller heaps under a
 rippled sheet at 4 km, a HIGH sky's streaks over a veil; every band dealt off the map's seed,
 the layers carried at a quarter of the wind aloft (the map's mean wind grown and turned with
@@ -1482,7 +1482,7 @@ layer's frame block (`CloudLayer::anvil`, `erode`, `fibre`, `patch`); its LIGHT 
   scale, its column's noise is blended with a read at five sevenths (spread back to the noise's
   range, so the cover holds), its islands are read at two sevenths, and its drift wraps at
   `kWarpTiles` (7) tiles, so it repeats every 56 cells instead of every 8. 0 by default; the
-  classic maps' stacks deal it (`plugins/brush/app/bsp_sky.hpp`, M8f15).
+  classic maps' stacks deal it (`genres/brush/app/bsp_sky.hpp`, M8f15).
 - THROUGH IT, THE DISC: the sky draws the sun's and the moon's discs behind the cloud, so a
   disc shows by the ray's own transmittance, exp(−τ), wherever on the ray its light was taken:
   bright through a thin patch, gone behind a core. Two things used to leak it: the march stopping
@@ -1563,7 +1563,7 @@ is taken.
 
 **The night in the picture (M8f2).** A frame's `Night` (`render/view.hpp`, filled by
 `render/night.hpp`'s `set_night` once the game has placed the sun) carries the moon and the dark
-sky; `plugins/mountain/app/night_look.hpp` places the map's moon on its date (a day of the year
+sky; `genres/mountain/app/night_look.hpp` places the map's moon on its date (a day of the year
 read in 2026, longitude 0) by `core/moon.hpp` (M8f6):
 
 - ONE UNIT OF LIGHT is the sun's illuminance outside the air (128 000 lx), and a night is a
@@ -1859,11 +1859,11 @@ through both.
 ## Fall Line's fog
 
 The fog in areas and the valleys' sea are mechanisms; **Fall Line's fog** (M38f) is the map's
-own air laying them (`plugins/mountain/app/mist_look.hpp`, `games/fall_line/app/mists.hpp`). The
+own air laying them (`genres/mountain/app/mist_look.hpp`, `games/fall_line/app/mists.hpp`). The
 air is `engine/wind`'s (`climate.hpp`, `mist.hpp`, docs/climate.md); the mountain only says what
 its day is and where the fog is asked about.
 
-- **The day** (`air::climate_of`, plugins/mountain/air): a winter's day on the map's face. Its mean falls half a
+- **The day** (`air::climate_of`, genres/mountain/air): a winter's day on the map's face. Its mean falls half a
   degree for every degree of latitude and with the valley's height; the sky's kind sets the
   moisture, the cover and the swing; the map's wind is its wind, and its sun sets its sunrise and
   sunset. A FOG sky is an inversion's day: damp, still air under a clear sky.
@@ -1993,7 +1993,7 @@ jittered frame against it (0.78 levels, 2.3 %). At 50 % scale the `world` lab's 
 hard to tell from full size by eye; what each scale costs on a real GPU waits for `profile`.
 
 **Shooter's Edge** draws at the window's size with no temporal pass by default. Its `r_scale`
-(`plugins/classic/app/look.hpp`) draws the 3D picture at 1, 0.5 or 0.25 of the window a side
+(`genres/classic/app/look.hpp`) draws the 3D picture at 1, 0.5 or 0.25 of the window a side
 (any other value at the nearest of them by ratio, `render_step`): whole ratios only, so every
 drawn pixel covers a whole square of the window's (2x2, 4x4). The HUD is drawn after, at the
 window's size. The picture reaches the window through TAA-U's resolve, before the bloom and
@@ -2136,7 +2136,7 @@ boots, and a figure stands on the snow instead of floating over it:
   Line keeps it on at 0.6 (`r_ao`): the snow's bounce fills the creases in life, so the full
   strength reads too dark.
 - **Applied after the fact** (`encode_ao_apply`, pass `ao.apply`, `ao_apply.wgsl`; M41w): a
-  renderer with no depth prepass (the classic maps', `plugins/brush`, drawing colour and depth in
+  renderer with no depth prepass (the classic maps', `genres/brush`, drawing colour and depth in
   one pass) runs `ao` after its opaque passes (the map and its models) and then multiplies the
   colour drawn by the sky each pixel sees, read as `sky_seen` reads it; a pixel with no depth (the
   sky, drawn after) is left alone. It darkens all of a pixel's light, which suits a world lit by
@@ -2275,7 +2275,7 @@ its length, faded in and out over its life, softened over `soft_m` against the d
 the instances are (the sun past the horizon and the shadow maps, the sky) with a forward lobe
 toward the sun, hazed, blended premultiplied and unsorted, and it writes the motion target's
 reactive channel so TAA does not smear it. What fills the pool is the game's: Fall Line
-throws each racer's spray (`plugins/skier/app/spray.hpp`) over the time between two frames'
+throws each racer's spray (`genres/skier/app/spray.hpp`) over the time between two frames'
 `time_s`. On the software adapter the pass pair costs about 0.6 + 0.13 ms (the `profile`
 lab), the flight of all 16384 slots the larger half.
 
@@ -2309,7 +2309,7 @@ entities). `collide_particle` is the bounce's CPU twin (`tests/render_particles_
 `se-weapon-fx`'s `<look>.<launcher>-sunk` counts what still fell through.
 
 **As built (M8d2).** The drag pulls a particle toward the AIR, not still air: the frame hands the
-pool the map's wind at the view's time (`plugins/mountain/air/air.hpp`), so a powder cloud (the
+pool the map's wind at the view's time (`genres/mountain/air/air.hpp`), so a powder cloud (the
 spray's big thin puffs, hanging three to five seconds) drifts off downwind. THE FALLING SNOW is
 `engine/render/precip.hpp` (named `snowfall` until M36 brought the rain into it): 24576 flakes
 in a 36 m cube centred on the eye, no births and no deaths. `precip.sim` moves each at the wind
@@ -2412,7 +2412,7 @@ drain and dry by the wind and the sun). The picture reads the same numbers:
   on the water). The rain's sound by its rate is `engine/water/rain.hpp` (the `rain-audition`
   lab).
 
-**The weather on a BSP map (M36e).** `plugins/brush/app/bsp_weather.hpp` turns thirteen cvars
+**The weather on a BSP map (M36e).** `genres/brush/app/bsp_weather.hpp` turns thirteen cvars
 (`sv_weather`, `sv_precip`, `sv_rain`, `sv_wind`, `sv_wind_dir`, `sv_gust`, `sv_hour` the server's;
 `r_precip`, `r_precip_density`, `r_splashes`, `r_wet`, `r_snowcover`, `r_lightning` the player's)
 into a frame's weather (`sv_hour`, 0 to 24, sets the sun where that hour of a summer's day puts it
@@ -2441,7 +2441,7 @@ patches and the sky's light in its corners and down its walls (dm4, 2026-11-09).
 no sky face over a place lets no sun, sky light, rain or snow in there, and a map with no sky at
 all has no weather inside.
 
-A classic map's own areas of fog (M38g, `plugins/brush/app/bsp_fog.hpp`) are read when it loads
+A classic map's own areas of fog (M38g, `genres/brush/app/bsp_fog.hpp`) are read when it loads
 into the engine's `FogVolume`s (§ Fog in an area): a `fog_volume` entity, a brush entity (its
 model's box) or a point one (`origin` and `size`), with keys for the density, the albedo, the glow,
 the falloff, the edge, the phase, the noise, the wind and the flicker; and over every pool of lava
@@ -2456,7 +2456,7 @@ its store, and a pond in its yard steaming under an evening's air, § Fog from t
 fog and without, and a pack's maps with `--pak`.
 
 **See-through texels on a BSP map.** A map's faces are cut where their texture is see-through:
-`Scene::cover` (`plugins/brush/app/draw_data.hpp`) is a one-byte-a-texel atlas in the textures'
+`Scene::cover` (`genres/brush/app/draw_data.hpp`) is a one-byte-a-texel atlas in the textures'
 places and mips, from a full-colour picture's alpha (`MapPicture::rgba`: a game's own PNG or TGA
 standing in for a map's texture, the adapter's `map_textures` in Shooter's Edge) and a fence
 texture's holes (a name starting `{`, index 255), averaged down the mips; `bsp.wgsl` reads it
@@ -2476,9 +2476,9 @@ explained. A comment after code on the same line IS embedded: in a file many sha
   their instance's palette.
 
 **As built (M7d1, then M8e2).** Fall Line draws every racer as the skier model
-(`plugins/skier/assets/skier/`), one skinned mesh a racer in one instance family
+(`genres/skier/assets/skier/`), one skinned mesh a racer in one instance family
 (`games/fall_line/app/scene.hpp`), posed every frame from his `SkierState` by
-`plugins/skier/app/rig_pose.hpp` and placed at his figure frame (`skier/app/figure.hpp`'s
+`genres/skier/app/rig_pose.hpp` and placed at his figure frame (`skier/app/figure.hpp`'s
 `figure_frame`), a jacket colour a racer; a cut writes the instances fresh and settles every
 poser, so no motion is carried across it. The **placeholder figure** (`figure.hpp`'s 17 rigid
 pieces, each a unit box, cylinder or ball posed from the `SkierState`) is no longer drawn; it
@@ -3031,7 +3031,7 @@ contract (scenes, captions, sheets). The renderer's half is:
 | --- | --- |
 | `engine/gpu/` | The `webgpu.h` wrapper: the device and its feature tiers, RAII handles, the pipeline manifest and creation counter, timestamp queries, staging uploads, readback. The only directory that includes `webgpu.h` |
 | `engine/render/` | Mechanisms any game could use: the pass table and named targets, the frame's stats, GPU-driven instance families and their culling, the depth pyramid, the heightfield clipmap renderer, the horizon map, cascaded shadows and the shadow atlas, the sky tables and aerial perspective, the cloud volume, TAA-U, post, the 2D pass, compute particles, skinning, and the shared WGSL library |
-| `plugins/<name>/app/` | A plugin's presentation half, shared by every game that links the plugin: `mountain/app` holds the snow material, the trail maps and their stamping, and the procedural tree shapes; `skier/app` holds the figure, the tracks' prints and the spray emitters (`docs/architecture.md` § Plugins) |
+| `genres/<name>/app/` | A plugin's presentation half, shared by every game that links the plugin: `mountain/app` holds the snow material, the trail maps and their stamping, and the procedural tree shapes; `skier/app` holds the figure, the tracks' prints and the spray emitters (`docs/architecture.md` § Plugins) |
 | `games/fall_line/app/` | The game's own: its pass table, its quality ladder's values, its grade, and whatever draws only this game has |
 
 A piece goes in `engine/render` only if it carries no genre's words. A heightfield, an

@@ -323,7 +323,7 @@ function verdict(r) {
 const COMMON = 8; // a struct run in this many functions is an idiom
 function gramSet(seq, k) { const s = new Set(); for (let i = 0; i + k <= seq.length; i++) s.add(seq.slice(i, i + k).join(",")); return s; }
 const hashSet = (u) => new Set(u.hs);
-export function compare(ourUnits, srcUnits) {
+export function compare(ourUnits, srcUnits, pick = null) {
   const index = new Map(); // struct gram -> source units holding it
   const numIndex = new Map();
   const skelIndex = new Map(); // control-flow runs: how a translated routine is still found
@@ -351,6 +351,7 @@ export function compare(ourUnits, srcUnits) {
   const common = new Set([...freq].filter(([, n]) => n >= COMMON).map(([g]) => g));
   const results = [];
   for (const o of ourUnits) {
+    if (pick && !pick(o)) continue; // the idioms above still count every unit of ours
     const votes = new Map();
     const vote = (ix, gs, w) => {
       for (const g of gs) {
@@ -445,33 +446,35 @@ function run(args) {
   const ourUnits = load(args.ours, "--ours");
   return report(compare(ourUnits, srcUnits), srcUnits, args, { title: "" });
 }
-function report(results, srcUnits, args, { title, stale = [], strict = false }) {
-  const show = "show-source" in args;
-  const order = { fail: 0, warn: 1, reviewed: 2, pass: 3 };
+function report(results, srcUnits, args, { title, stale = [], strict = false, reviewedFile = "gpl-reviewed.json", showAll = false }) {
+  const show = showAll || "show-source" in args;
+  const order = { fail: 0, open: 1, warn: 2, reviewed: 3, pass: 4 };
   results.sort((a, b) => order[a.level] - order[b.level] || (b.r?.score ?? 0) - (a.r?.score ?? 0));
   const count = (l) => results.filter((x) => x.level === l).length;
   // strict (the audit of the MPL tree): an unreviewed warn fails too
   const level = count("fail") || (strict && count("warn")) ? "fail" : count("warn") ? "warn" : "pass";
   const fns = (n) => `${n} unit${n === 1 ? "" : "s"}`;
   const line = `${title ? title + ": " : ""}${fns(results.length)} of ours against ${fns(srcUnits.length)} of the source: ` +
-    `${count("fail")} fail, ${count("warn")} warn, ${count("reviewed")} reviewed, ${count("pass")} pass`;
+    `${count("fail")} fail, ${count("open") ? `${count("open")} open, ` : ""}${count("warn")} warn, ${count("reviewed")} reviewed, ${count("pass")} pass`;
   console.log(`similarity: ${level.toUpperCase()}  ${line}${show ? "" : " (blind: the source is named src#<n>)"}`);
   const top = Number(args.top ?? 40);
   for (const x of results.slice(0, top)) {
-    if ((x.level === "pass" || x.level === "reviewed") && !("all" in args)) continue;
+    if ((x.level === "pass" || x.level === "reviewed") && !("all" in args)) continue; // OPEN is always shown
     const d = describe(x, srcUnits, show);
-    console.log(`${x.level.toUpperCase().padEnd(5)} ${x.ours.file}:${x.ours.line} ${x.ours.name}  [${x.r?.verdict.why.join(",")}]\n      ${d.text}  ~ ${d.src}`);
+    console.log(`${x.level.toUpperCase().padEnd(5)} ${x.ours.file}:${x.ours.line} ${x.ours.name}  [${x.r?.verdict.why.join(",")}]\n      ${d.text}  ~ ${d.src}${x.note ? `\n      ${x.note}` : ""}`);
   }
   for (const k of stale)
-    console.log(`STALE ${k.file} ${k.name}: listed as reviewed but no longer flagged; next: delete its entry from .agents/skills/lift/gpl-reviewed.json`);
-  if (strict && level === "fail")
-    console.log("next: for each line above, read OUR function only (never the source) and either rewrite it from the facts in a structure of our own, or, when it is plainly an idiom or a coincidence (a formula, a standard's table, a switch of names), list it in .agents/skills/lift/gpl-reviewed.json with the reason (lift skill § The audit)");
+    console.log(`STALE ${k.file} ${k.name}: listed as reviewed but no longer flagged; next: delete its entry from .agents/skills/lift/${reviewedFile}`);
+  if ((strict || reviewedFile !== "gpl-reviewed.json") && level === "fail")
+    console.log(reviewedFile !== "gpl-reviewed.json"
+      ? `next: for each line above, decide which side's code was written first (git log --follow on both files); code copied out of a GPL directory into a directory of another licence is rewritten through the clean room (lift skill § The clean-room lift); a shared idiom, or MPL code that a GPL directory took (allowed), is listed in .agents/skills/lift/${reviewedFile} with the reason`
+      : `next: for each line above, read OUR function only (never the source) and either rewrite it from the facts in a structure of our own, or, when it is plainly an idiom or a coincidence (a formula, a standard's table, a switch of names), list it in .agents/skills/lift/${reviewedFile} with the reason (lift skill § The audit)`);
   else if (level === "fail")
     console.log("next: rewrite each failing function in a structure of our own (its split, its order, its names, its data), from the facts alone (clean-room answers or the behaviour), then run this again");
   const json = {
     level, line, thresholds: T, blind: !show,
     units: results.filter((x) => x.level !== "pass" || "all" in args).map((x) => ({
-      ours: { file: x.ours.file, line: x.ours.line, name: x.ours.name }, level: x.level, why: x.r?.verdict.why ?? [],
+      ours: { file: x.ours.file, line: x.ours.line, name: x.ours.name }, level: x.level, why: x.r?.verdict.why ?? [], note: x.note,
       source: describe(x, srcUnits, show).src, scores: x.r && Object.fromEntries(Object.entries(x.r).filter(([k]) => k !== "verdict")) })),
   };
   if (args.json) writeFileSync(args.json, JSON.stringify(json, null, 1) + "\n");
@@ -544,6 +547,84 @@ function audit(args) {
     title: `${files.length - gpl.length} MPL files against ${manifestSources().map((s) => s.name).join(", ")}`,
     stale, strict: true,
   });
+}
+
+// ---- tree: our own code across the licence line ---------------------------------------------
+// The tree's GPL directories are GPL source too (lift skill § 1): code copied out of them into a
+// directory of another licence is the same taint as code copied from a classic game. Three pairs,
+// each held like the audit (strict, a reviewed list): MPL-2.0 files against the GPL-2.0-or-later
+// directories, MPL-2.0 against GPL-3.0-or-later, and GPL-2.0-or-later against GPL-3.0-or-later
+// (either way: the scores cover either function of a pair). Both sides are ours, so the report
+// names both. A pair with an empty side is skipped.
+const TREE_REVIEWED = join(ROOT, ".agents/skills/lift/tree-reviewed.json");
+// Both sides are written by the same hands over the same engine: the names (the engine's API),
+// the comments (one house style) and the control flow alone are shared by honest code everywhere,
+// so here only the shape with every name blanked (struct, translation) and runs of distinctive
+// constants (numbers) decide; the others stay in the report as context. A long common run alone
+// fails only when it also covers a quarter of either function: a 200-token run inside a 3000-token
+// program's main is the program's scaffold.
+export function treeVerdict(r) {
+  const why = [];
+  if ((r.struct >= T.fail && r.structTokens >= T.failTokens) || (r.structTokens >= T.failRun && r.struct >= T.warn)) why.push("struct");
+  if (r.numbers >= T.failNumbers) why.push("numbers");
+  if (r.skeleton >= 0.7 && r.skeletonSteps >= 30 && r.struct >= 0.2 && r.structTokens >= 80 && r.rename >= 0.85) why.push("translation");
+  if (why.length) return { level: "fail", why };
+  if (r.struct >= T.warn && r.structTokens >= T.warnTokens) why.push("struct");
+  if (r.numbers >= T.warnNumbers) why.push("numbers");
+  return { level: why.length ? "warn" : "pass", why };
+}
+export function treeSides(files) {
+  const side = new Map(), out = new Map();
+  for (const f of files) {
+    const d = dirname(f) === "tests" ? f : dirname(f);
+    if (!side.has(d)) side.set(d, licenceOf(join(ROOT, f)).side);
+    const s = side.get(d);
+    if (!out.has(s)) out.set(s, []);
+    out.get(s).push(f);
+  }
+  return out;
+}
+export const TREE_PAIRS = [["MPL-2.0", "GPL-2.0-or-later"], ["MPL-2.0", "GPL-3.0-or-later"], ["GPL-2.0-or-later", "GPL-3.0-or-later"]];
+function tree(args) {
+  const files = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).split("\n")
+    .filter((f) => EXT.test(f) && !NOT_OURS.some((x) => f.startsWith(x)) && existsSync(join(ROOT, f)));
+  const sides = treeSides(files);
+  const read = (list) => list.flatMap((f) => units(readFileSync(join(ROOT, f), "latin1"), f));
+  const unitsOf = new Map();
+  const get = (s) => { if (!unitsOf.has(s)) unitsOf.set(s, read(sides.get(s) ?? [])); return unitsOf.get(s); };
+  const only = args.ours ? new Set(args.ours.split(",").flatMap((p) => walk(resolve(ROOT, p), [])).map((f) => relative(ROOT, f))) : null;
+  const results = [], srcAll = [], titles = [];
+  const pick = only && ((u) => only.has(u.file));
+  const run = (ours, src) => {
+    const base = srcAll.length;
+    srcAll.push(...get(src));
+    for (const x of compare(get(ours), get(src), pick)) {
+      x.r &&= { ...x.r, verdict: treeVerdict(x.r) };
+      results.push({ ...x, level: x.r?.verdict.level ?? "pass", src: x.src >= 0 ? x.src + base : -1, pair: `${ours} vs ${src}` });
+    }
+  };
+  for (const [ours, src] of TREE_PAIRS) {
+    if (!sides.get(ours)?.length || !sides.get(src)?.length) { titles.push(`${ours} against ${src}: skipped (no ${sides.get(ours)?.length ? src : ours} code)`); continue; }
+    run(ours, src);
+    // a change on the higher side is held against the lower too: GPL-3.0 code taken into a
+    // GPL-2.0 module shows only when the GPL-2.0 file is the one that changed
+    if (only && ours !== "MPL-2.0") run(src, ours);
+    titles.push(`${sides.get(ours).length} ${ours} files against ${sides.get(src).length} ${src}`);
+  }
+  const reviewed = existsSync(TREE_REVIEWED) ? JSON.parse(readFileSync(TREE_REVIEWED, "utf8")).reviewed ?? [] : [];
+  const key = (u) => `${u.file}|${u.name}`;
+  const byKey = new Map(reviewed.map((k) => [`${k.file}|${k.name}`, k]));
+  const rank = { pass: 0, warn: 1, fail: 2 };
+  // An entry marked `open` is a known hit not yet settled (the GPL side came first): printed on
+  // every run as OPEN, never failing a change that does not touch it, until it is rewritten
+  // through the clean room (then its entry goes) or found to be an idiom (then it says why).
+  for (const x of results) {
+    const k = byKey.get(key(x.ours));
+    if (x.level !== "pass" && k && rank[x.level] <= rank[k.level]) { x.level = k.open ? "open" : "reviewed"; x.note = k.why; }
+  }
+  const stale = only ? [] : reviewed.filter((k) => !results.some((x) => (x.level === "reviewed" || x.level === "open") && key(x.ours) === `${k.file}|${k.name}`));
+  // A warn is listed, never fatal: our own code shares more than a game's source does.
+  return report(results, srcAll, args, { title: titles.join("; "), stale, strict: false, reviewedFile: "tree-reviewed.json", showAll: true });
 }
 
 // ---- selftest: a ladder of disguises over one function, and honest rewrites -------------------
@@ -660,6 +741,17 @@ function selftest() {
   const head = units("struct A { int x; A(int v) : x(v), y{2} { f(); } int get() const noexcept { return x; } };", "a.cpp");
   const names = head.filter((u) => u.name !== "(file scope)").map((u) => u.name).join(",");
   if (names !== "A,get") (console.error(`similarity selftest: headers read as "${names}", want "A,get"`), (ok = false));
+  // tree: the same ladder judged by the tree's verdict (names and comments never decide alone)
+  for (const [what, want, code] of LADDER) {
+    const res = compare(units(code, "ours.cpp"), src).map((x) => (x.r ? treeVerdict(x.r).level : "pass"));
+    const got = res.includes("fail") ? "fail" : res.includes("warn") ? "warn" : "pass";
+    if ((want === "fail") !== (got === "fail")) (console.error(`similarity selftest: tree verdict of "${what}" is ${got}, want ${want === "fail" ? "fail" : "no fail"}`), (ok = false));
+  }
+  const shared = { struct: 0.05, structTokens: 12, names: 0.9, namesTokens: 200, numbers: 0, comments: 9, skeleton: 0.9, skeletonSteps: 40, rename: 1 };
+  if (treeVerdict(shared).level !== "pass") (console.error("similarity selftest: shared names and comments alone fail the tree's verdict"), (ok = false));
+  const sides = treeSides(["engine/core/prng.hpp", "genres/shooter/aim_help.cpp", "tests/shooter_aim_test.cpp", "tests/core_prng_test.cpp"]);
+  if ((sides.get("MPL-2.0") ?? []).length !== 2 || (sides.get("GPL-2.0-or-later") ?? []).length !== 2)
+    (console.error(`similarity selftest: the tree's sides are ${JSON.stringify([...sides])}`), (ok = false));
   if (ok) console.log("similarity selftest: ok");
   return ok;
 }
@@ -675,6 +767,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.
   if (args.warn) T.warn = Number(args.warn);
   if (cmd === "compare") process.exit(run(args));
   else if (cmd === "audit") process.exit(audit(args));
+  else if (cmd === "tree") process.exit(tree(args));
   else if (cmd === "selftest") process.exit(selftest() ? 0 : 1);
   else {
     console.error("similarity: unknown command; next: node tools/similarity.mjs compare --source=<path> --ours=<path> (or selftest)");

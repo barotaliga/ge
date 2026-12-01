@@ -29,8 +29,8 @@
 #include <vector>
 
 #include "classic/enhance_switches.hpp"
-#include "console/cvar.hpp"
 #include "shooters_edge/classicenhance/progress.hpp"
+#include "console/cvar.hpp"
 #include "ui/draw.hpp"
 #include "ui/menu.hpp"
 #include "ui/menu_view.hpp"

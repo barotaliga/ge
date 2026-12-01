@@ -13,11 +13,17 @@
 // length and its gaps the GPU's own, placed on the CPU's clock by a calibration made before the
 // frames (gpu/clock.hpp), so the lane sits where the GPU ran. The time from the submit to the first
 // pass is the queue's (a `queued` sleep on the lane), kept apart from the passes' execution. A
-// second calibration after the frames gives the clocks' drift. Every frame's lane is checked to
-// start at or after its hand-over (the commands recorded, as a GPU may start inside the submit's
-// call) and end before its wait does (`gpu-lane-outside`, the M33b exit); without timestamps the
-// lane is laid from the submit as before. Its busy share is how much of each frame the GPU worked;
-// the main lane's `gpu` waits are laid on it.
+// second calibration after the frames gives the clocks' drift and their rate (`gpu-clock-rate`,
+// `gpu-clock-same-rate`: whether the GPU's stamps count the CPU's nanoseconds at all). Where the
+// stamps jump between submits (Metal on a Mac: two calibrations a tenth of a second apart disagree,
+// gpu/clock.hpp), the lane is not placed by the clock: each frame's passes are laid to end at its
+// wait, their times within the frame the GPU's own (`gpu-lane-by-clock` 0); a frame whose passes
+// then span more than its hand-over to its wait has stamps off within its resolve, counted apart
+// (`gpu-span-over-window`, `gpu-span-over-max`). Every
+// frame's lane is checked to start at or after its hand-over (the commands recorded, as a GPU may
+// start inside the submit's call) and end before its wait does (`gpu-lane-outside`, the M33b exit);
+// without timestamps the lane is laid from the submit as before. Its busy share is how much of each
+// frame the GPU worked; the main lane's `gpu` waits are laid on it.
 //
 // ON A SOFTWARE ADAPTER (the GPU-less container: lavapipe) the passes run on CPU threads of this
 // process (`llvmpipe-N`), so the GPU lane's times are a CPU rasterizer's and say nothing of a real
@@ -29,7 +35,7 @@
 //
 // ge:summary Lab: Fall Line's CPU threads and GPU load over a map's open and a run's frames
 // ge:keywords lab load gpu-load utilisation threads cores gpu-busy critical-path software-adapter
-// ge:keywords lavapipe llvmpipe frame-bound open mapgen pool timeline fall-line
+// ge:keywords lavapipe llvmpipe frame-bound open mapgen pool timeline fall-line clock-rate
 // ge:skill perf render labs
 #include <algorithm>
 #include <chrono>
@@ -76,20 +82,58 @@ bool env_on(const char* name) {
 #endif
 }
 
-// The calibration's numbers and the lane's check (M33b): the offset's spread, the clocks' drift
-// over the frames, the queue's median wait and the frames whose lane fell outside them.
+// The calibration's numbers and the lane's check (M33b): how the lane was placed, the offset's
+// spread, the clocks' drift and rate over the frames, the queue's median wait and the frames whose
+// lane fell outside their hand-over and wait.
 void report_clock(gl::Lab& lab, const ge::gpu::GpuClock& before, const ge::gpu::GpuClock& after,
-                  std::vector<int64_t> queue_ns, int outside) {
-  if (!before.valid) {
+                  const ge::gpu::GpuClock& own_set, bool by_clock, std::vector<int64_t> queue_ns,
+                  int outside, uint64_t first_frame_gpu_ns) {
+  if (!before.valid && !before.jumped && first_frame_gpu_ns == 0) {
     lab.note(
         "the GPU's clock is not tied to the CPU's (no timestamps): its lane is laid from each "
         "submit, queue and execution together");
     return;
   }
-  lab.metric("gpu-clock-spread", static_cast<double>(before.spread_ns) / 1e3, "us", Det::measured);
-  lab.metric("gpu-clock-drift", static_cast<double>(ge::gpu::drift_ns(before, after)) / 1e3, "us",
-             Det::measured);
+  // 1: the lane placed by the clock; 0: each frame laid to end at its wait (the stamps jump).
+  lab.metric("gpu-lane-by-clock", by_clock ? 1 : 0, "bool", Det::measured);
+  if (before.jumped) {
+    lab.note("the calibration was refused: its samples' stamps disagree by more than " +
+             std::to_string(ge::gpu::kJumpNs / 1000) + " us (gpu/clock.hpp § Stamps that jump)");
+  }
+  if (before.valid) {
+    lab.metric("gpu-clock-spread", static_cast<double>(before.spread_ns) / 1e3, "us",
+               Det::measured);
+  }
+  if (before.valid && after.valid) {
+    // Whether the GPU's stamps count the CPU's nanoseconds: far from 1, no offset places the lane.
+    const double rate = ge::gpu::rate_between(before, after);
+    const bool same_rate = rate > 0.999 && rate < 1.001;
+    lab.metric("gpu-clock-drift", static_cast<double>(ge::gpu::drift_ns(before, after)) / 1e3, "us",
+               Det::measured);
+    lab.metric("gpu-clock-rate", rate, "gpu ns per cpu ns", Det::measured);
+    lab.metric("gpu-clock-same-rate", same_rate ? 1 : 0, "bool", Det::measured);
+    if (!same_rate) {
+      lab.note(
+          "the GPU's stamps did not run at the CPU's rate between the calibrations before "
+          "and after the frames (" +
+          std::to_string(rate) + " GPU ns a CPU ns)");
+    }
+  }
+  // A calibration on a query set of its own, just after the first: whether a fresh set's stamps
+  // share the frame timer's base. About 0 where they do.
+  if (before.valid && own_set.valid) {
+    lab.metric("gpu-clock-own-set-gap",
+               static_cast<double>(own_set.offset_ns - before.offset_ns) / 1e3, "us",
+               Det::measured);
+  }
+  // The raw stamps, so a run on another adapter shows whether its frames' stamps and the
+  // calibrations' share a time base.
+  lab.note("stamps (ns): calibration before gpu " + std::to_string(before.at_gpu_ns) + " at cpu " +
+           std::to_string(before.at_cpu_ns) + ", after gpu " + std::to_string(after.at_gpu_ns) +
+           " at cpu " + std::to_string(after.at_cpu_ns) + ", the first frame's first pass gpu " +
+           std::to_string(first_frame_gpu_ns));
   if (!queue_ns.empty()) {
+    // Laid by the wait, a frame's queue is the most it can have been: its passes ran at the end.
     std::sort(queue_ns.begin(), queue_ns.end());
     lab.metric("gpu-queue-median", static_cast<double>(queue_ns[queue_ns.size() / 2]) / 1e6, "ms",
                Det::measured);
@@ -98,8 +142,10 @@ void report_clock(gl::Lab& lab, const ge::gpu::GpuClock& before, const ge::gpu::
   if (outside > 0) {
     lab.fail(std::to_string(outside) +
                  " frames' GPU lane started before its submit or ended after its wait",
-             "The clock's calibration is off (gpu/clock.hpp): compare gpu-clock-spread and "
-             "gpu-clock-drift with the frame's length. Skill: perf.");
+             by_clock ? "The clock's calibration is off (gpu/clock.hpp): compare gpu-clock-spread, "
+                        "gpu-clock-drift and gpu-clock-rate with the frame's length. Skill: perf."
+                      : "Laid by its wait, a frame's passes outlast its time on the GPU: the "
+                        "stamps within one resolve are off too (gpu/timer.hpp). Skill: perf.");
   }
 }
 
@@ -155,11 +201,29 @@ void run(gl::Lab& lab) {
                              "threads, the unmarked llvmpipe ones; its times say nothing of a "
                              "real GPU's)"
                            : ""));
-    const ge::gpu::GpuClock clock = ge::gpu::calibrate_clock(*device);
     fall_line::app::FrameOptions options;
     auto frame = fall_line::app::create_frame(*device, level, static_cast<uint32_t>(width),
                                               static_cast<uint32_t>(height),
                                               wgpu::TextureFormat::RGBA8Unorm, options);
+    // Calibrated on the frame timer's own query set, twice a tenth of a second apart: the lane is
+    // placed by the clock only when the two agree on the rate (gpu/clock.hpp § Stamps that jump);
+    // else each frame's passes are laid to end at its wait, their times within the frame the
+    // GPU's own.
+    ge::gpu::GpuClock clock, probe, own_set;
+    if (frame) {
+      clock = ge::gpu::calibrate_clock(*device, frame->recorder.timer.query_set());
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      probe = ge::gpu::calibrate_clock(*device, frame->recorder.timer.query_set());
+      own_set = ge::gpu::calibrate_clock(*device);
+    }
+    const bool by_clock = clock.valid && probe.valid && ge::gpu::steady(clock, probe);
+    if (frame && !by_clock) {
+      lab.note(clock.jumped || probe.jumped || (clock.valid && probe.valid)
+                   ? "the GPU's stamps jump between submits (two calibrations a tenth of a second "
+                     "apart disagree): each frame's lane is laid to end at its wait"
+                   : "the GPU's clock is not tied to the CPU's: each frame's lane is laid to end "
+                     "at its wait");
+    }
     if (!frame) {
       lab.fail("Fall Line's frame did not build", "Read the gpu: lines above. Skill: render.");
     } else {
@@ -177,6 +241,10 @@ void run(gl::Lab& lab) {
       const uint32_t queued_id = pf::zone_id_of("queued");
       std::vector<int64_t> queue_ns;
       int outside = 0;
+      uint64_t first_gpu_ns = 0;
+      int over_window = 0;  // laid by the wait: frames whose stamps outlast their window
+      int64_t over_max_ns =
+          0;  // and the most by which one did  // the first frame's first pass on the GPU's clock
       const int64_t period = fps > 0 ? static_cast<int64_t>(1e9 / fps) : 0;
       for (int k = 0; k < frames; ++k) {
         const int64_t start = pf::now_ns();
@@ -203,8 +271,19 @@ void run(gl::Lab& lab) {
         const int64_t submit = frame->recorder.submit_ns - origin;
         // The frame handed over: its commands recorded, so the GPU may start inside the submit.
         const int64_t handed = frame->recorder.encoded_ns - origin;
-        const bool placed = clock.valid && st.gpu_begin_ns != 0;
-        const int64_t base = placed ? clock.to_cpu_ns(st.gpu_begin_ns) - origin : submit;
+        const bool placed = by_clock && st.gpu_begin_ns != 0;
+        if (first_gpu_ns == 0) first_gpu_ns = st.gpu_begin_ns;
+        // Without a clock to place by, the frame's passes end when its wait did: the durations
+        // within one resolve are sound wherever the stamps are.
+        int64_t span_ns = 0;
+        for (int i = 0; i < st.count; ++i) {
+          const ge::render::PassStat& p = st.passes[static_cast<size_t>(i)];
+          if (!std::isfinite(p.gpu_ms) || !std::isfinite(p.gpu_start_ms)) continue;
+          span_ns = std::max(span_ns, static_cast<int64_t>((p.gpu_start_ms + p.gpu_ms) * 1e6));
+        }
+        const int64_t base = placed                 ? clock.to_cpu_ns(st.gpu_begin_ns) - origin
+                             : st.gpu_begin_ns != 0 ? waited - span_ns
+                                                    : submit;
         int64_t lane_from = INT64_MAX, lane_to = INT64_MIN;
         for (int i = 0; i < st.count; ++i) {
           const ge::render::PassStat& p = st.passes[static_cast<size_t>(i)];
@@ -217,7 +296,7 @@ void run(gl::Lab& lab) {
           lane_from = std::min(lane_from, s.start_ns);
           lane_to = std::max(lane_to, s.start_ns + s.dur_ns);
         }
-        if (placed && lane_from <= lane_to) {
+        if (st.gpu_begin_ns != 0 && lane_from <= lane_to) {
           if (lane_from > handed) {
             pf::Slice q;
             q.name = queued_id;
@@ -227,7 +306,21 @@ void run(gl::Lab& lab) {
             gpu_lane.slices.push_back(q);
           }
           queue_ns.push_back(std::max<int64_t>(lane_from - handed, 0));
-          if (lane_from < handed || lane_to > waited) {
+          if (!placed) {
+            // Laid by its wait, a frame is outside only when its passes' span outlasts its whole
+            // window: the stamps within its resolve are off, not the placement. Counted apart.
+            const int64_t over = (lane_to - lane_from) - (waited - handed);
+            if (over > 0) {
+              ++over_window;
+              over_max_ns = std::max(over_max_ns, over);
+              if (over_window <= 5) {
+                lab.note("frame " + std::to_string(k) + ": its passes span " +
+                         std::to_string((lane_to - lane_from) / 1000) +
+                         " us on the GPU's stamps, " + std::to_string(over / 1000) +
+                         " us more than from its hand-over to its " + "wait");
+              }
+            }
+          } else if (lane_from < handed || lane_to > waited) {
             ++outside;
             if (outside <= 3) {
               lab.note("frame " + std::to_string(k) + ": the GPU lane runs " +
@@ -242,7 +335,13 @@ void run(gl::Lab& lab) {
         }
         windows.push_back({start - origin, pf::now_ns() - origin});
       }
-      report_clock(lab, clock, ge::gpu::calibrate_clock(*device), queue_ns, outside);
+      report_clock(lab, clock, ge::gpu::calibrate_clock(*device, frame->recorder.timer.query_set()),
+                   own_set, by_clock, queue_ns, outside, first_gpu_ns);
+      if (!by_clock && first_gpu_ns != 0) {
+        lab.metric("gpu-span-over-window", over_window, "frames", Det::measured);
+        lab.metric("gpu-span-over-max", static_cast<double>(over_max_ns) / 1e3, "us",
+                   Det::measured);
+      }
       if (gpu_lane.slices.empty()) {
         lab.note(
             "the adapter has no timestamp queries: the GPU lane is empty and its waits are "

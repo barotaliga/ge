@@ -3,7 +3,7 @@
 // frames at 60 a second, and photographs the last; then it cuts and draws that same camera still
 // for one jitter cycle (the converged reference) twice, and once more with no history (a single
 // jittered frame: the aliasing TAA-U removes). With --scenario it rides that ride scenario
-// (plugins/skier/scenarios.hpp) on its own map instead, two steps a frame, from the chase camera:
+// (genres/skier/scenarios.hpp) on its own map instead, two steps a frame, from the chase camera:
 // the skinned skier's limbs swing between frames, and their own motion vectors are what keeps
 // them sharp (render/skinning.hpp's last positions).
 //
@@ -108,7 +108,7 @@ void run(ge::lab::Lab& lab) {
     scenario = ge::skier::find_scenario(ride);
     if (!scenario) {
       lab.fail("no ride scenario `" + ride + "`",
-               "next: name a row of plugins/skier/scenarios.cpp (turns, carve-hard, kicker).");
+               "next: name a row of genres/skier/scenarios.cpp (turns, carve-hard, kicker).");
       return;
     }
   }

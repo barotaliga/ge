@@ -1,4 +1,4 @@
-// plugins/mountain/app/snow.hpp: the snow's ground map. Rock comes in with the slope (none where
+// genres/mountain/app/snow.hpp: the snow's ground map. Rock comes in with the slope (none where
 // snow holds, all past the bare slope, rising between); the packed share is the map's own; the
 // piste's direction is its doubled angle, full on the centre line and faded to nought (128, 128)
 // at its edge and off it, so a piste run either way along one line reads the same.

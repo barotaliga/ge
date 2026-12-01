@@ -627,47 +627,38 @@ void land_drops(FxState& s, double t);
 // Each body of `placed` standing in a wet pool takes blood on its soles; walking on, it leaves
 // kPrints prints a stride apart, fainter each step.
 void tread_blood(const FxScene& l, FxState& s, std::span<const Placed> placed, double t);
-// QUAKE II'S OWN (q2/client/q2_world_fx.cpp): a named `sq_*` effect `e` at `p` (engine m; `dust`:
-// a warp's dust already covers it), a trail `sq_bubbles`/`sq_force_wall` over `from`..`to` (false
-// for any other name; the bubbles as the engine's own under r_bubbles), and a flying entity's
-// effect-bit mark (`Q2Look::Missile`) and spinning lights at `to` (`moved`: it has a stretch from
-// `from`) at `t` s.
-void q2_named_fx(FxState& s, const Effect& e, const double p[3], bool dust, double t, FxFrame& out);
-bool q2_named_trail(FxState& s, const Effect& e, const double from[3], const double to[3], double t,
-                    FxFrame& out);
-// Quake II's bubbles under r_bubbles (the trail above made them into `own_bubbles`): each live
-// one placed as the engine's bubble sprite (EffectModel::bubble), the spent ones dropped.
-void q2_place_bubbles(FxState& s, int effect_models, double t, FxFrame& out);
-// QUAKE II'S MODEL EFFECTS in the classic look (q2/client/q2_world_fx.cpp, q2_model_fx.hpp): the
-// pool's effects of kind `code` at `at` off a face along `way` (map units); a blast of kind `code`
-// (its specks unless `no_specks`, its ball or burst and its light; false: not one of Quake II's
-// own, drawn as any game's); a monster's or the grapple's cable held for 0.2 s by its source (false
-// for any other effect); the BFG's laser; and each frame every live one placed as a model (the
-// cables' segments, `me` the player's own origin for his own) and lit, the lasers as strips.
-void q2_model_fx(FxState& s, int code, const sh::Vec3f& at, const sh::Vec3f& way, double t);
-// A mission pack's hit that is not a bullet's under r_hits (q2_enhance_fx.hpp), its spark light
-// with it: false for any other code.
-bool q2_enhance_pack_hit(FxState& s, int code, const double p[3], const double normal[3], double t,
-                         FxFrame& out);
-bool q2_classic_blast(FxState& s, int code, const sh::Vec3f& at, const double p[3], bool no_specks,
+// A GAME MODULE'S OWN EFFECTS (Quake II's: q2/client/q2_world_fx.hpp), its row's `fx` in the
+// effects' module table (`fx_modules`, written from SE_GAMES like the client's), asked by the
+// effect loop (`module_fx`: the built module's, else none of them, each answering false). A named
+// effect of its own at `p` (`dust`: a warp's dust covers it); a trail of its own along
+// `from`..`to`; its bubbles placed; its model effects of kind `code` at `at` off a face along
+// `way`; a mission pack's hit; its own blast (false: drawn as any game's); a cable, a laser, a held
+// line, a pack's point effect and a heat beam by its source; its model effects drawn each frame;
+// its growing sustains; and a flying entity's effect-bit mark.
+struct FxModule {
+  void (*named_fx)(FxState& s, const Effect& e, const double p[3], bool dust, double t,
+                   FxFrame& out);
+  bool (*named_trail)(FxState& s, const Effect& e, const double from[3], const double to[3],
                       double t, FxFrame& out);
-bool q2_cable(FxState& s, const Effect& e, double t);
-void q2_laser(FxState& s, const Effect& e, double t);
-// Ground Zero's: a tesla's bolt or a heat beam held by its source (false for any other effect),
-// and a point effect by our rules' name (q2_temp_fx.hpp's kQ2PackTes; false for any other).
-bool q2_held_line(FxState& s, const Effect& e, double t);
-bool q2_pack_point(FxState& s, const Effect& e, const double p[3], double t, FxFrame& out);
-// A heat beam (38, 39) under r_beams: a hot strip in kQ2HeatBeamRgb, kQ2HeatBeamU units
-// wide, as long as the BFG's laser lives (the next message brings the next), never the arc gun's
-// bolt.
-void q2_enhance_heat_beam(FxState& s, const Effect& e, double t);
-void q2_draw_model_fx(FxState& s, int effect_models, const PlayerState& me, int me_entity, double t,
-                      FxFrame& out);
-// The widow beam-outs and the A-M bomb's blasts still growing at `t`: a sphere of specks each frame
-// (q2/client/q2_world_fx.cpp).
-void q2_sustains(FxState& s, double t, FxFrame& out);
-void q2_mark_fx(FxState& s, const Missile& m, bool moved, const double from[3], const double to[3],
-                double t, FxFrame& out);
+  void (*place_bubbles)(FxState& s, int effect_models, double t, FxFrame& out);
+  void (*model_fx)(FxState& s, int code, const sh::Vec3f& at, const sh::Vec3f& way, double t);
+  bool (*pack_hit)(FxState& s, int code, const double p[3], const double normal[3], double t,
+                   FxFrame& out);
+  bool (*classic_blast)(FxState& s, int code, const sh::Vec3f& at, const double p[3],
+                        bool no_specks, double t, FxFrame& out);
+  bool (*cable)(FxState& s, const Effect& e, double t);
+  void (*laser)(FxState& s, const Effect& e, double t);
+  bool (*held_line)(FxState& s, const Effect& e, double t);
+  bool (*pack_point)(FxState& s, const Effect& e, const double p[3], double t, FxFrame& out);
+  void (*heat_beam)(FxState& s, const Effect& e, double t);
+  void (*draw_model_fx)(FxState& s, int effect_models, const PlayerState& me, int me_entity,
+                        double t, FxFrame& out);
+  void (*sustains)(FxState& s, double t, FxFrame& out);
+  void (*mark_fx)(FxState& s, const Missile& m, bool moved, const double from[3],
+                  const double to[3], double t, FxFrame& out);
+};
+std::span<const FxModule* const> fx_modules();
+const FxModule& module_fx();
 // A decal pressed onto the marks' faces in the light where it lies; its slot, -1 when none took it.
 int press_mark(FxState& s, const ge::detail::DecalAt& d);
 // The floor under `at` (map units) seen from `from`, world y (m) (world_fx.cpp).

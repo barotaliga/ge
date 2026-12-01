@@ -16,9 +16,9 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "classic/enhance/cached.hpp"
-#include "lab/raster.hpp"
 #include "shooters_edge/classicenhance/labs/fixtures.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
+#include "lab/raster.hpp"
 #include "vfs/pak.hpp"
 
 namespace ge::classicenhance::labs {

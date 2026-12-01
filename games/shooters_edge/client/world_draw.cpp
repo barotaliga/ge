@@ -30,6 +30,8 @@
 #include "brush/map.hpp"
 #include "brush/survey.hpp"
 #include "camera/pose.hpp"
+#include "classic/content/files.hpp"
+#include "classic/content/profile.hpp"
 #include "classic/enhance/cached.hpp"
 #include "classic/flash_blend.hpp"
 #include "classic/q2_fx_switches.hpp"
@@ -77,9 +79,10 @@ struct WorldDraw {
   ba::BspDraw bsp;
   gr::FarLand far;  // the land round the map, seen through its sky faces (r_farland)
   ba::SkyPick sky;
-  ba::SkyPick night;      // the map's own classic night, for an sv_hour after dusk (bsp_sky.hpp)
-  bool dark = false;      // its sky texture is dark: the map is seen under its night (dark_sky)
-  ge::brush::MapFog fog;  // the map's own fog (its worldspawn's `fog` and `skyfog`)
+  ba::SkyPick night;  // the map's own classic night, for an sv_hour after dusk (bsp_sky.hpp)
+  bool dark = false;  // its sky texture is dark: the map is seen under its night (dark_sky)
+  bool grade_software = true;  // r_software as the classic grade was last made
+  ge::brush::MapFog fog;       // the map's own fog (its worldspawn's `fog` and `skyfog`)
   double liquid_alpha[4] = {-1, -1, -1, -1};  // the map's own `wateralpha` and kin (-1: none)
   double top_y = 0;  // the map's highest point, m: the clouds stand over it
   ge::gpu::PipelineSet pipelines;
@@ -549,6 +552,14 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
             : "shooters_edge: " + lit_path + " was made for another build of " + map.name +
                   "; drawn with the map's own light");
   }
+  // The software look's colourmap: the map's own game's (a remixed map keeps its game's shades).
+  {
+    const ge::classic::content::Profile* map_content =
+        ge::classic::content::find_profile(map.from_game);
+    if (map_content == nullptr || map.from_game.empty()) map_content = &content;
+    ba::set_colormap(r->scene, ge::classic::content::game_colormap(files, *map_content),
+                     map_palette);
+  }
   read_sky_box(files, map_palette, r->scene, picture, map.name);
   // r_rebake: the map's light rebaked into the cache (its lightmaps stage); the modern look
   // adds its bounce under the live lights (look.cpp).
@@ -625,7 +636,10 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     gr::create_taa(d, f.pipelines, f.taa, f.layout, gr::TaaSettings{});
     f.gamma = f.picture->gamma;
     f.classic_grade = std::move(read.classic_grade);
-    gr::set_grade(d, f.post[0], look::gamma_grade(f.classic_grade, f.gamma));
+    f.grade_software = f.picture->software;
+    gr::set_grade(
+        d, f.post[0],
+        look::gamma_grade(f.grade_software ? f.classic_grade : gr::identity_grade(), f.gamma));
     gr::set_grade(d, f.post[1], look::gamma_grade(gr::identity_grade(), f.gamma));
   } else if (step == 1) {
     // Softened over a few centimetres only: a hit's dust and a scorch's smoke live a hand's width
@@ -847,9 +861,14 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   const int p = lk == look::Look::classic ? 0 : 1;
   f.stops = look::custom_stops(*f.picture);
   f.on = f.picture->ce;
-  if (f.picture->gamma != f.gamma) {  // the brightness changed (the menu's slider, `gamma`)
+  // The classic look's pull to the palette is the software renderer's (r_software 1); the 3D-card
+  // renderer's picture keeps every colour its filter and light make.
+  if (f.picture->gamma != f.gamma || f.picture->software != f.grade_software) {
     f.gamma = f.picture->gamma;
-    gr::set_grade(d, f.post[0], look::gamma_grade(f.classic_grade, f.gamma));
+    f.grade_software = f.picture->software;
+    gr::set_grade(
+        d, f.post[0],
+        look::gamma_grade(f.grade_software ? f.classic_grade : gr::identity_grade(), f.gamma));
     gr::set_grade(d, f.post[1], look::gamma_grade(gr::identity_grade(), f.gamma));
   }
   // The room round the ear on the synth (s_acoustics), from the eye drawn.
@@ -867,6 +886,20 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     view.clouds.spread = false;
   }
   ba::Options o = look::world_options(lk, {}, *f.picture, f.stops);
+  if (f.has_map) {  // the software look's light, as the map's game's renderer worked it out
+    const ge::classic::content::Profile* light = f.scene.map.family == ge::brush::Family::v38
+                                                     ? ge::classic::content::find_profile("q2")
+                                                     : &ge::classic::content::q1_profile();
+    if (light != nullptr) {
+      o.software_step = light->light_step;
+      o.software_brightest = light->light_brightest;
+      o.gl_gamma = light->gl_gamma;  // the 3D-card renderer's look (r_software 0)
+      o.gl_light_gain = light->gl_light_gain;
+      o.gl_light_cap = light->gl_light_cap;
+    }
+    o.software_view[0] = f.w;  // the mip a face, by the picture's own pixels
+    o.software_view[1] = f.h;
+  }
   if (o.mode == ba::Mode::v2 && f.has_map && f.scene.map.family == ge::brush::Family::v38) {
     // A Quake II map's light is mostly its lamps' and its sky's faces', bounced round its rooms
     // when it was built, which no point light restates: the modern look lights it by its own

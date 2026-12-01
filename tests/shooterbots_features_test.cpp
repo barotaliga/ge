@@ -1,4 +1,4 @@
-// A BOT'S FEATURES (plugins/shooterbots/features.hpp): the presets, the words applied in order, the
+// A BOT'S FEATURES (genres/shooterbots/features.hpp): the presets, the words applied in order, the
 // refusal of an unknown word naming every feature, and the text form read back.
 //
 // ge:summary Tests: a bot's feature switches, their presets and their text form

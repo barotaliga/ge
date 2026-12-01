@@ -1,6 +1,6 @@
-// The models stage's pieces (games/shooters_edge/classicenhance/models.hpp, replace.hpp): a model
-// of a dull piece and a glowing one (a torch's stick and its painted flame) loses the glowing piece
-// whole and keeps the dull one exactly; a model with nothing glowing comes back as it was; and the
+// The models stage's pieces (games/shooters_edge/classicenhance/models.hpp, replace.hpp): a model of a dull
+// piece and a glowing one (a torch's stick and its painted flame) loses the glowing piece whole
+// and keeps the dull one exactly; a model with nothing glowing comes back as it was; and the
 // replacement table names its rows' files once.
 //
 // ge:summary Tests dropping a model's glowing pieces and the table of replaced effects
@@ -16,8 +16,8 @@
 #include "check.hpp"
 #include "classic/enhance/cached.hpp"
 #include "classic/enhance/replace.hpp"
-#include "morph/write.hpp"
 #include "shooters_edge/classicenhance/models.hpp"
+#include "morph/write.hpp"
 #include "vfs/pak.hpp"
 
 namespace ce = ge::classicenhance;

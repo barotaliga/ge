@@ -1,7 +1,7 @@
 ---
 title: A cloud is lit by many scatterings, judged from where photographs are taken, and a sun or moon behind it shows every cut
 date: 2026-10-23
-scope: engine/render/clouds.wgsl, engine/render/wgsl/flash.wgsl, engine/render/wgsl/frame.wgsl, engine/render/sky.wgsl, engine/render/frame.cpp, plugins/mountain/app/cloud_field.cpp, games/fall_line/labs/gpu_world_lab.cpp
+scope: engine/render/clouds.wgsl, engine/render/wgsl/flash.wgsl, engine/render/wgsl/frame.wgsl, engine/render/sky.wgsl, engine/render/frame.cpp, genres/mountain/app/cloud_field.cpp, games/fall_line/labs/gpu_world_lab.cpp
 concepts: [clouds, multiple-scattering, diffusion, deck, cover, lightning, glow, corona, transmittance, half-float, sun-disc, moon-disc, reference-photos, lab-check]
 ---
 

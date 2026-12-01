@@ -73,7 +73,7 @@ struct Placed {
   int modelindex = 0;
   int frame = 0, skin = 0;
   int carried = 0;  // a second model drawn with it on its frame (a carried weapon); 0 none
-  // Quake's visible weapon (plugins/classic/vweps.hpp): the server's index into its list
+  // Quake's visible weapon (genres/classic/vweps.hpp): the server's index into its list
   // of the weapon this player holds (0 none), and `vwep_bare`: drawn without his own gun even with
   // none (a server recording's body on a death frame). `filtered_models` swaps the body and adds
   // the weapon (WorldModels::vweps).

@@ -5,16 +5,47 @@ How a classic game is drawn: the CLASSIC look (the game as it was made to look) 
 effects of shots, blasts and arrivals, and the switches that turn each enhancement on or off. The
 player meets it in every frame, in the VIDEO and CLASSIC ENHANCE menus, and in `r_look`.
 
+## The quality setting: every ported game gets it
+
+Every classic game ported into Shooter's Edge gets the same picture setting, and a port is not done
+without it:
+
+- **`r_quality 0` to `10`** (`games/shooters_edge/menu/quality.hpp`, its table in `quality.cpp`)
+  writes the picture's cvars each level owns; each stays the player's to change after.
+- **Quality 0 is the original game's look.** It draws the classic look (`r_look classic`) and
+  matches the original's own renderer pixel for pixel: the new game's light, mips, sky and models
+  as its renderer drew them, its numbers data in its content row (`genres/classic/content/profile.hpp`),
+  never a branch on the game.
+- **Which original renderer quality 0 matches** is `r_software` (1: the software renderer, the
+  default; 0: the 3D-card renderer), spelled `r_opengl` too, and Quake II's `vid_ref soft|gl`. A
+  new game whose players knew another name for that choice registers it as a synonym (`docs/porting-games.md`
+  § One name, one meaning); a game that shipped one renderer only matches that one.
+- **`r_look classic|modern` is set by `r_quality`**: 0 is classic, 1 and up modern; a new game
+  adds no look switch of its own.
+- **Classic enhance adds one menu row, QUALITY on the VIDEO page.** Every other enhancement is a
+  console setting, written in the player's manual, never a menu row or page of its own.
+- **Without classic enhance built in, the game looks exactly as quality 0**, held by a pixel test:
+  the `se-world` lab draws a console registered as the left-out build
+  (`add_unenhanced_picture_cvars`, `hold_level_zero`) beside one at `r_quality 0` from every view
+  and fails on one pixel's difference.
+- **A pixel-match lab against the original is required for each game**: the `se-original` lab
+  stages the same view in the original game and in ours (`classic-compare` skill), and the game's
+  row is done when every map of its baseline holds 95% of pixels within 4 levels of the original
+  (`picture.within4`), for each of its renderers (Quake and Quake II's: `docs/goals/M70.md`,
+  `docs/goals/M71.md`).
+- **`r_quality auto`** (a level picked from the machine's frame budget) may come back; the
+  maintainer has not decided. Until then a new game registers the levels 0 to 10 alone.
+
 ## Shared
 
 | Layer | File | What it gives |
 | --- | --- | --- |
 | Engine | `engine/render/` (`frame.hpp`, `lights.hpp`, `shadows.hpp`, `sky.hpp`, `water.hpp`, `liquid.hpp`, `fog.hpp`, `bloom.hpp`, `post.hpp`, `grade.hpp`, `taa.hpp`, `particles.hpp`, `explosion.hpp`, `beam.hpp`, `muzzle.hpp`, `flame.hpp`, `body_burn.hpp`, `mirror.hpp`, `underwater.hpp`, `precip.hpp`) | Every mechanism: the pass table, real-time lights and shadows, the sky and clouds, water and liquids, fog, bloom and the palette grade, particles, blasts, beams, flames (`docs/rendering.md`) |
 | Engine | `engine/detail/decals.hpp`, `hits.hpp`, `surfaces.hpp` | Decals that age (scorch, bullet holes, blood), the marks a fight leaves, a surface's stuff from its texture's name |
-| Brush plugin | `plugins/brush/app/bsp_draw.hpp` and its `Options` | THE WORLD RENDERER for every map family: classic or modern, our sky, our liquids, real-time lights; one `Options` field per enhancement |
-| Brush plugin | `plugins/brush/app/bsp_sky.hpp`, `sky_box.hpp`, `bsp_fog.hpp`, `bsp_liquids.hpp`, `bsp_flames.hpp`, `bsp_weather.hpp`, `bsp_views.hpp`, `light_grid.hpp`, `casters.hpp`, `bsp_cull.hpp` | A map's sky picked by its texture, its own sky box, its fog areas, its liquids as bodies, its torches as flames, weather, mirrors, the light grid, moving casters, the cull |
-| Classic plugin | `plugins/classic/app/look.hpp` | THE TWO LOOKS: `r_look`, the picture's `r_` cvars with a game's defaults, the stops (off, low, medium, high) of shadows, water and skies; `world_options` maps the switches to the renderer's `Options` |
-| Classic enhance | `plugins/classic/enhance_switches.hpp` | One classic-enhance switch per effect, the catalog `kSwitches` (textures, relief, glow, rebake, shadows, decals, water, lava, slime, teleports, skies, flames, muzzles, explosions, trails, hits, blood, beams, warps, burning, fog, clouds, weather, reflections, bloom, models, smooth, weapons, sounds, acoustics, ...) |
+| Brush plugin | `genres/brush/app/bsp_draw.hpp` and its `Options` | THE WORLD RENDERER for every map family: classic or modern, our sky, our liquids, real-time lights; one `Options` field per enhancement |
+| Brush plugin | `genres/brush/app/bsp_sky.hpp`, `sky_box.hpp`, `bsp_fog.hpp`, `bsp_liquids.hpp`, `bsp_flames.hpp`, `bsp_weather.hpp`, `bsp_views.hpp`, `light_grid.hpp`, `casters.hpp`, `bsp_cull.hpp` | A map's sky picked by its texture, its own sky box, its fog areas, its liquids as bodies, its torches as flames, weather, mirrors, the light grid, moving casters, the cull |
+| Classic plugin | `genres/classic/app/look.hpp` | THE TWO LOOKS: `r_look`, the picture's `r_` cvars with a game's defaults, the stops (off, low, medium, high) of shadows, water and skies; `world_options` maps the switches to the renderer's `Options` |
+| Classic enhance | `genres/classic/enhance_switches.hpp` | One classic-enhance switch per effect, the catalog `kSwitches` (textures, relief, glow, rebake, shadows, decals, water, lava, slime, teleports, skies, flames, muzzles, explosions, trails, hits, blood, beams, warps, burning, fog, clouds, weather, reflections, bloom, models, smooth, weapons, sounds, acoustics, ...) |
 | Classic enhance | `games/shooters_edge/classicenhance/texture.hpp`, `upscaler.hpp`, `lightmaps.hpp`, `replace.hpp` | Textures upscaled with height, normal, roughness and glow maps; lightmaps rebaked; the pack's effects the engine replaces |
 | Shell | `games/shooters_edge/app/look.hpp`, `effects.hpp`, `muzzle.hpp`, `weapon_fx.hpp`, `monster_fx.hpp`; `menu/quality.hpp` | The game's effects joined to the plugin's look: trails, bursts, dynamic lights, muzzle fire, the weapons' and monsters' modern effects, the picture's quality 0 to 10 (`r_quality`) |
 | Shell | `games/shooters_edge/client/world_draw.hpp`, `world_extras.hpp`, `world_fx.hpp`, `warps.hpp`, `burning.hpp` | The window's frame: the map, effects, sky, bloom, post; water, lava, flames and weather by switch; arrivals; bodies burning |
@@ -24,7 +55,7 @@ player meets it in every frame, in the VIDEO and CLASSIC ENHANCE menus, and in `
 | | Quake | Quake II | Next: the third | Next: the sector family |
 | --- | --- | --- | --- | --- |
 | Light | grey lightmaps with styles | coloured lightmaps (texel times luxel over 128), lamps and sky faces emit | lightmaps and a light grid; shaders | sector light levels, no lightmaps: the converted map baked or lit live |
-| The look's input | `client/world_draw.cpp` as both | Quake II's effect and render bits (`plugins/classic/q2_look.hpp`) | its shaders read into `Options` | the palette and colour map (`engine/vfs/palette.hpp`) |
+| The look's input | `client/world_draw.cpp` as both | Quake II's effect and render bits (`genres/classic/q2_look.hpp`) | its shaders read into `Options` | the palette and colour map (`engine/vfs/palette.hpp`) |
 | Effects | `app/effects.hpp` (its fog at a warp, its trails) | its own: `q2_teleport_burst` and kin, rail, bolts, lasers | its own, by name | its own sprites' effects |
 | Status | done | done, every switch checked (M18v6e) | reader only | research (`docs/porting-sprite-games.md`) |
 
@@ -48,13 +79,54 @@ player meets it in every frame, in the VIDEO and CLASSIC ENHANCE menus, and in `
 5. A strength beside a switch is an `r_` cvar named after its switch and `_` (the reflections' strength
    beside `r_reflections`), with a menu slider.
 
+## The software look (`r_software`)
+
+`r_software 1` (the classic look's default; `genres/classic/app/look.hpp`) draws the world as the
+games' software renderers did, so quality 0 matches their pictures pixel for pixel. Where it lives:
+`genres/brush/app/bsp.wgsl` (`soft_texel`, `soft_sky`), `bsp_draw.cpp` (`soft_face_mips`) and
+`draw_data.hpp` (`Scene::palette_indices`, `Scene::colormap`, `set_colormap`); each game's rule is
+data in its content row (`genres/classic/content/profile.hpp`: `colormap`, `light_step`,
+`light_brightest`).
+
+- **Light through the colormap.** A texel keeps its palette index; the light at it is a row of the
+  game's 64-row colormap (Quake's `gfx/colormap.lmp`, Quake II's top rows of `pics/colormap.pcx`),
+  so dark areas band in 64 steps and light past normal brightens a colour to about twice itself.
+  Each luxel's light is the sum of its styles' bytes times the style's level in fixed point (22 a
+  letter step for Quake, 32 for Quake II), turned into a row `max((65280 - light) >> 2, 64)`.
+- **Stepped in 16-texel blocks.** The row is interpolated down a block's left and right edges and
+  stepped across each row of it, in integers, as the original's block filler: the blocks show.
+- **Quake II's light is grey:** its RGB lightmap becomes the brightest channel (ties to blue).
+- **One mip a face**, picked from the nearest point of the face inside the view and the texture's
+  scale on it (`soft_face_mips` on the CPU each frame, a byte per vertex); texels point-sampled.
+- **Quake's sky:** the two layers scrolled in the software sky's projection (the view ray's height
+  tripled), the front layer see-through at index 0.
+- Not yet: models through the colormap, the liquids' sine warp exact, Quake II's sky box. The
+  exit and each map's score: `docs/goals/M70.md`.
+
+## The 3D-card look (`r_opengl`)
+
+`r_software 0`, spelled `r_opengl 1` too (Quake II's `vid_ref gl`), draws the classic look as the
+games' 3D-card renderers did (`Options::gl_*` in `genres/brush/app/bsp_draw.hpp`, `gl_filtered`
+in `bsp.wgsl`; each game's numbers in its content row: `gl_gamma`, `gl_light_gain`,
+`gl_light_cap`):
+
+- **Textures filtered inside the nearest mip** (the auto `r_texturemode`, or any `*_MIPMAP_NEAREST`),
+  bilinear in the display's values, never blended with the next mip, no taps along a slant.
+- **The texels' gamma** before the filter: Quake's 0.7 on each of the palette's 256 steps
+  (`(c + 1) / 256` to the power), a brighter picture than its software one; Quake II's 1.
+- **The light:** Quake's luxel is its byte times 264 over 128, clipped at 255 (a texel never
+  brighter than painted); Quake II's unchanged.
+- **No texel lights itself**, and the picture is not pulled to the palette at the end.
+
+The exit and each map's score: `docs/goals/M71.md`.
+
 ## Brought and left behind
 
 | Benefit, now every game's | From | Layer |
 | --- | --- | --- |
 | Coloured light carried through the modern look | Quake II | `bsp_draw.hpp`; any family with RGB lightmaps |
 | The maps' light as a setting (`intensity`, `r_modulate`, `gl_brightness`) | Quake II | `look.hpp`'s `light_intensity` and kin, both looks; Quake keeps 2, 1, 0 |
-| A power's coloured shell, an item's pulse (`r_powershells`, `r_itempulse`) | Quake II | `plugins/classic/q2_look.hpp`'s `power_look`; on in Quake II, off in Quake |
+| A power's coloured shell, an item's pulse (`r_powershells`, `r_itempulse`) | Quake II | `genres/classic/q2_look.hpp`'s `power_look`; on in Quake II, off in Quake |
 | A map's own fog, sky box and its turn | the later clients of both | `bsp_fog.hpp`, `sky_box.hpp`, `map_fog.hpp` |
 | Real-time lights and shadows, our sky, water, lava, slime, bloom, upscaled textures | ours | classic-enhance switches, every family |
 

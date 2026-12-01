@@ -1,4 +1,4 @@
-// LAB `weather`: the mountain's skies in the picture (plugins/mountain/app/weather_look.hpp and
+// LAB `weather`: the mountain's skies in the picture (genres/mountain/app/weather_look.hpp and
 // cloud_field.hpp over render/view.hpp's `Weather` and `Clouds`): a seed's map drawn under each of
 // R19's eight kinds in turn, its own weather replaced (a CLEAR day, FAIR heaps, a FLURRY, a HIGH
 // veil, an OVERCAST, a steady SNOW, a STORM and a valley FOG), from a named view, --frames frames
@@ -417,7 +417,7 @@ void run(ge::lab::Lab& lab) {
     lab.fail("the overcast's picture is no flatter than the clear day's (" + fixed(spread[4], 1) +
                  " against " + fixed(spread[0], 1) + " levels of spread)",
              "Check deck_luminance and sky_irradiance in engine/render/wgsl/frame.wgsl and the "
-             "overcast's row in plugins/mountain/app/weather_look.cpp. Skill: render.");
+             "overcast's row in genres/mountain/app/weather_look.cpp. Skill: render.");
   }
   if (far[7] >= far[0]) {
     lab.fail("the fog's far half is no flatter than the clear day's (" + fixed(far[7], 1) +
@@ -430,7 +430,7 @@ const ge::lab::LabSpec kSpec{
     "weather",
     ge::lab::LabKind::picture,
     "game:fall_line",
-    "plugins/mountain/app/weather_look.hpp and cloud_field.hpp (the mountain's skies) over "
+    "genres/mountain/app/weather_look.hpp and cloud_field.hpp (the mountain's skies) over "
     "render/view.hpp's Weather and Clouds, engine/render/wgsl/frame.wgsl's light, sky and haze "
     "and engine/render/clouds.hpp's layers, in Fall Line's frame",
     "render",

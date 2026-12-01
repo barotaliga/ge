@@ -32,8 +32,8 @@
 
 #include "classic/content/profile.hpp"
 #include "classic/enhance/models.hpp"
-#include "morph/model.hpp"
 #include "shooters_edge/classicenhance/texture.hpp"
+#include "morph/model.hpp"
 
 namespace ge::classicenhance {
 

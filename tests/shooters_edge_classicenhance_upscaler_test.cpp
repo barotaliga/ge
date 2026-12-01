@@ -1,7 +1,7 @@
-// games/shooters_edge/classicenhance/upscaler.hpp, net.hpp and safetensors.hpp: a weights file
-// written and read back whole, a cut or damaged one refused with what was wrong; a network missing
-// a tensor or with one the wrong shape refused by name; the small seeded network upscaled 4× to the
-// values the network's reference implementation gives for the same weights and input (checked once
+// games/shooters_edge/classicenhance/upscaler.hpp, net.hpp and safetensors.hpp: a weights file written and
+// read back whole, a cut or damaged one refused with what was wrong; a network missing a tensor
+// or with one the wrong shape refused by name; the small seeded network upscaled 4× to the values
+// the network's reference implementation gives for the same weights and input (checked once
 // against it, within 1e-6), and to the same bits every run; and the texture enhancer using it
 // in place of the kernel.
 //
@@ -146,7 +146,7 @@ TEST(texture_enhancer_uses_the_network_in_place_of_the_kernel) {
 
 TEST(the_cache_s_weights_open_only_when_they_are_the_ones_asked_for) {
   namespace fs = std::filesystem;
-  const fs::path root = fs::temp_directory_path() / "ge_classicenhance_cached_weights";
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_cached_weights";
   fs::remove_all(root);
   ce::Upscaler u;
   std::string why;

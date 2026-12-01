@@ -1,0 +1,18 @@
+// The effects' game module table's rows: the modules SE_GAMES built (world_fx.hpp's FxModule).
+// WRITTEN BY CMAKE at configure time from games/shooters_edge/client/fx_modules.cpp.in; edit that.
+#include <span>
+
+#include "shooters_edge/client/world_fx.hpp"
+
+namespace shooters_edge::client {
+
+@SE_MODULE_EXTERNS@
+namespace {
+const FxModule* const kModules[] = {@SE_MODULE_ROWS@nullptr};
+}  // namespace
+
+std::span<const FxModule* const> fx_modules() {
+  return {kModules, sizeof(kModules) / sizeof(kModules[0]) - 1};
+}
+
+}  // namespace shooters_edge::client

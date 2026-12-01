@@ -1,6 +1,6 @@
 ---
 name: plugins
-description: "Use before writing or moving code in gameengine2 to decide where it lives (engine/, plugins/<name>/ or games/<game>/), and to add a plugin, move code between the three, or change a plugin's dependencies. The classification test, the plugin layout, ge_add_plugin, the checks, and what moving code owes."
+description: "Use before writing or moving code in gameengine2 to decide where it lives (engine/, genres/<name>/ or games/<game>/), and to add a plugin, move code between the three, or change a plugin's dependencies. The classification test, the plugin layout, ge_add_genre, the checks, and what moving code owes."
 ---
 
 # Engine, plugin or game
@@ -19,7 +19,7 @@ Ask, in order, of the file (or the part of a file) you are about to write:
    run clock, an SDL window, a draw pass, the synth, the 2D layer) → `engine/<module>/`.
 2. **Would another game of the same genre or world use it unchanged?** (the control tape and
    the standings for any racer; the mountain generator for any game on a generated ski
-   mountain; the skier's physics for any skiing game) → `plugins/<name>/`.
+   mountain; the skier's physics for any skiing game) → `genres/<name>/`.
 3. **Otherwise** (the modes and their rules, the order of systems in the step, the field and the
    bot that plays this game, pinned maps, every word the player reads, the HUD, the cards, the
    game's own look) → `games/<game>/`.
@@ -38,10 +38,10 @@ mechanism's (vehicle, checkpoint, track).
 1. Pick the name: one lower-case word (`racing`, `mountain`, `skier`). It is the directory, the
    namespace `ge::<name>`, the target `ge_<name>`, the skill and the test prefix at once. It must
    not equal an `engine/` or `games/` directory.
-2. `plugins/<name>/CMakeLists.txt` is one call naming every dependency:
-   `ge_add_plugin(<name> ENGINE core PLUGINS racing)`. `cmake/Plugins.cmake` defines it; the root
+2. `genres/<name>/CMakeLists.txt` is one call naming every dependency:
+   `ge_add_genre(<name> ENGINE core PLUGINS racing)`. `cmake/Genres.cmake` defines it; the root
    build finds the directory by itself.
-3. Sources go in `plugins/<name>/`, or in `plugins/<name>/<module>/` when the plugin has more
+3. Sources go in `genres/<name>/`, or in `genres/<name>/<module>/` when the plugin has more
    than one module (`mountain/mapgen/`, `mountain/analysis/`), and include each other as
    `"<name>/<file>.hpp"` or `"<name>/<module>/<file>.hpp"`.
    The simulation half is held by `make libm-check` like the engine's core.
@@ -50,11 +50,11 @@ mechanism's (vehicle, checkpoint, track).
    names `<name>` first in its `ge:skill` line.
 5. Tests: `tests/<name>_<topic>_test.cpp`, goldens `tests/golden/<name>_<topic>.txt`. Every test
    links every plugin; nothing to wire.
-6. Labs: `plugins/<name>/labs/` (not compiled into `ge_<name>`), registered through the lab
+6. Labs: `genres/<name>/labs/` (not compiled into `ge_<name>`), registered through the lab
    contract (`docs/labs.md`, the `labs` skill), with `owner = "plugin:<name>"`.
-7. A presentation half (draw passes, sound beds) goes in `plugins/<name>/app/`, built as its own
+7. A presentation half (draw passes, sound beds) goes in `genres/<name>/app/`, built as its own
    `ge_<name>_app` target: name the engine targets it needs in the call's `APP` list
-   (`ge_add_plugin(skier ENGINE core PLUGINS mountain APP audio)`). The simulation target never
+   (`ge_add_genre(skier ENGINE core PLUGINS mountain APP audio)`). The simulation target never
    links them, and `tools/check-plugins.mjs` holds `app/` and `labs/` includes to `APP`. A game
    links `ge_<name>_app` from its own presentation library (`fall_line_sound`).
 8. Add the plugin's row to AGENTS.md § Where things live, run `make index` and `make agents-check`.
@@ -77,7 +77,7 @@ mechanism's (vehicle, checkpoint, track).
 
 ## Change a plugin's dependencies
 
-Add the engine target or plugin to its `ge_add_plugin` call. `tools/check-plugins.mjs` fails an
+Add the engine target or plugin to its `ge_add_genre` call. `tools/check-plugins.mjs` fails an
 `#include` the call does not declare, a cycle between plugins, and any engine file that includes
 a plugin. A cycle means the shared part is its own plugin, or belongs in the engine.
 

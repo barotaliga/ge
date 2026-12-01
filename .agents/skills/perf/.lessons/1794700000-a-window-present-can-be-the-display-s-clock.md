@@ -1,7 +1,7 @@
 ---
 title: A window's present can be the display's clock; time a benchmark offscreen, and time every pass
 date: 2026-10-30
-scope: games/shooters_edge/client/main.cpp, plugins/brush/app/bsp_draw.cpp, games/shooters_edge/client/world_draw.cpp
+scope: games/shooters_edge/client/main.cpp, genres/brush/app/bsp_draw.cpp, games/shooters_edge/client/world_draw.cpp
 concepts: [benchmark, present-mode, immediate, macos, compositor, shadow-cache, pass-timer, timestamp-query]
 ---
 

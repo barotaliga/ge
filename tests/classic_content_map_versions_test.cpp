@@ -1,4 +1,4 @@
-// A stock map in two versions (plugins/classic/content/map_versions.hpp): another release's copy
+// A stock map in two versions (genres/classic/content/map_versions.hpp): another release's copy
 // kept hidden by its checksum beside the player's, read in its place while chosen, and the version
 // a server took remembered.
 //

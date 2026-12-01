@@ -19,7 +19,7 @@
 // `--classes` keeps the rows of those names alone.
 //
 // THE PARTY (`--party=1,2,3`): each map played again by a party of that many bots in co-op
-// (coop_episode.hpp's partners, plugins/shooterbots/party.hpp: each stop to the nearest bot, the
+// (coop_episode.hpp's partners, genres/shooterbots/party.hpp: each stop to the nearest bot, the
 // exit once nothing is left for any), so the table says how much sooner two or three clear it; a
 // party's picture draws each bot's track in its own colour. With `--beside=1` the leader plays as a
 // person would and the others are helpers beside him (a hosted game's `addbot helper`): a second
@@ -56,13 +56,13 @@
 #include <vector>
 
 #include "brush/read.hpp"
+#include "shooters_edge/classicenhance/source.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "progs/file.hpp"
 #include "shooters_edge/bots/coop_episode.hpp"
 #include "shooters_edge/bots/coop_run.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
 #include "shooters_edge/livemap/route.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "vfs/pak.hpp"

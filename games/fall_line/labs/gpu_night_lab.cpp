@@ -1,5 +1,5 @@
 // LAB `night`: the night in the picture (render/night.hpp over the moon on the map's date,
-// plugins/mountain/app/night_look.hpp): a seed's map from a named view's eye at dusk, as the sun
+// genres/mountain/app/night_look.hpp): a seed's map from a named view's eye at dusk, as the sun
 // goes 3, 8 and 14 degrees under on its own day, looking toward it, and the minute either side of
 // the moon taking the key light from the twilight; then under a FULL moon, a
 // first QUARTER and a NEW moon (the nearest days to the map's own with the moon so, each at the
@@ -556,7 +556,7 @@ const ge::lab::LabSpec kSpec{
     ge::lab::LabKind::picture,
     "game:fall_line",
     "engine/render/night.hpp (the moon, the key light, the dark sky) and sky.wgsl's moon and "
-    "stars, over the moon on the map's date (plugins/mountain/app/night_look.hpp), in Fall "
+    "stars, over the moon on the map's date (genres/mountain/app/night_look.hpp), in Fall "
     "Line's frame",
     "render",
     "Does the night read as night: the dusk darkening, a full moon's pale snow and shadows, a "

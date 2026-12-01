@@ -1,14 +1,14 @@
 ---
 name: morph
-description: "Use for plugins/morph in gameengine2: classic vertex-animated models and sprites read into one view (skins and their groups, the seam split, triangles, every frame as a morph target with its group and interval; sprites' frames and facing), refusing damage; the fixture writers; the glTF writer (morph targets, weight clips); per-frame smooth normals; the optional point-normal rounding; the morph lab."
+description: "Use for genres/morph in gameengine2: classic vertex-animated models and sprites read into one view (skins and their groups, the seam split, triangles, every frame as a morph target with its group and interval; sprites' frames and facing), refusing damage; the fixture writers; the glTF writer (morph targets, weight clips); per-frame smooth normals; the optional point-normal rounding; the morph lab."
 ---
 
 # The morph plugin
 
-`plugins/morph/` (`ge_morph`, namespace `ge::morph`) reads the classic vertex-animated model and
+`genres/morph/` (`ge_morph`, namespace `ge::morph`) reads the classic vertex-animated model and
 sprite files into one view a game or a pipeline can use. It depends on the engine's core only;
 its lab reaches `assets` and `lab` for the model view:
-`ge_add_plugin(morph ENGINE core APP assets lab)`. It reads files; it never ships a classic
+`ge_add_genre(morph ENGINE core APP assets lab)`. It reads files; it never ships a classic
 asset. The player's own pack is read by `games/shooters_edge/classicenhance`, into their cache.
 
 | File | What |

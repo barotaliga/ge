@@ -43,7 +43,7 @@ bool env_set(const char* name) {
 }
 
 rm::Level halls() {
-  std::ifstream in(ge::test::root_path("plugins/rooms/levels/halls.gelv.txt"));
+  std::ifstream in(ge::test::root_path("genres/rooms/levels/halls.gelv.txt"));
   std::stringstream s;
   s << in.rdbuf();
   rm::Level level;

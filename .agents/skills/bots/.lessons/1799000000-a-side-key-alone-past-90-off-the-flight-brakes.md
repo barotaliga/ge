@@ -1,7 +1,7 @@
 ---
 title: A side key alone with the view led into the turn brakes the flight; keep its wish within 90 of the velocity
 date: 2026-11-26
-scope: plugins/shooterbots/pilot.cpp, plugins/shooterbots/pilot.hpp, tests/shooterbots_pilot_air_test.cpp
+scope: genres/shooterbots/pilot.cpp, genres/shooterbots/pilot.hpp, tests/shooterbots_pilot_air_test.cpp
 concepts: [air, air-strafe, side-key, wish, brake, jump, flight, late-hands, lead]
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: A move that rounds the sent angles is not a forced view, and an aid needs the move's air law
 date: 2026-11-12
-scope: games/shooters_edge/client/listen.cpp, plugins/shooter/speedjump_assist.cpp, games/shooters_edge/q2/server/q2_server.cpp
+scope: games/shooters_edge/client/listen.cpp, genres/shooter/speedjump_assist.cpp, games/shooters_edge/q2/server/q2_server.cpp
 concepts: [speedjump, easy-jump, q2, forced-view, angles, air-accelerate, jump-up-move]
 ---
 

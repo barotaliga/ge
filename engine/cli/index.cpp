@@ -228,7 +228,7 @@ std::vector<TaggedFile> tagged_files(const fs::path& repo, const std::optional<f
   const bool repo_is_engine = engine && same_tree(repo, *engine);
   if (!repo_is_engine) walk_into(repo, repo, "repo", out);
   if (engine) {
-    for (const char* dir : {"engine", "plugins", "games"}) {
+    for (const char* dir : {"engine", "genres", "games"}) {
       walk_into(*engine, *engine / dir, repo_is_engine ? "repo" : "engine", out);
     }
   }
@@ -397,7 +397,7 @@ Outcome run_explain(const fs::path& repo, const std::string& engine_flag,
 
   if (looks_like_path(target)) {
     for (const TaggedFile& f : files) {
-      if (f.path == want || f.path == "engine/" + want || f.path == "plugins/" + want ||
+      if (f.path == want || f.path == "engine/" + want || f.path == "genres/" + want ||
           f.path.ends_with("/" + want)) {
         return explain_file(f, std::nullopt, "file", "");
       }

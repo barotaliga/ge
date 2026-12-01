@@ -1,4 +1,4 @@
-// The classic file words (plugins/classic/content/fs_words.hpp) over a Quake II folder written
+// The classic file words (genres/classic/content/fs_words.hpp) over a Quake II folder written
 // here: a game path made normal; the filter's `*`, `?` and `\`; `dir` merging a pack and the folder
 // with each name once, its extensions; `fdir` by filter; `whereis` first and every place, a path
 // not found, a path too long for the packs; `link` and `softlink` making a file readable under

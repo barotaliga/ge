@@ -1,4 +1,4 @@
-// LAB `se-midair`: MIDAIR on the rules every game's server shares (plugins/shooter/midair.hpp),
+// LAB `se-midair`: MIDAIR on the rules every game's server shares (genres/shooter/midair.hpp),
 // played today by Quake II's rules (the classic arena's come with its rules' move to C++).
 //
 // - THE RULES: the least height by `k_midair_minheight`, the frags by the rise, and the push a
@@ -463,7 +463,7 @@ const gl::LabSpec kSpec{
     "se-midair",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "midair on the shared rules (plugins/shooter/midair.hpp), played by Quake II's runner "
+    "midair on the shared rules (genres/shooter/midair.hpp), played by Quake II's runner "
     "(q2/server/q2_fight.cpp)",
     "shooter",
     "Does a rocket count only on a player in the air, score by the rise, and throw as the rules "

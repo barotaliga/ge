@@ -1,4 +1,4 @@
-// The classic figure art (plugins/classic/figure_art.hpp): a player's colours put on a skin, a
+// The classic figure art (genres/classic/figure_art.hpp): a player's colours put on a skin, a
 // skin picture of indices worn over the model's, two meshes joined into one picture, and a frame
 // drawn on the CPU on the turntable.
 //

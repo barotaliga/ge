@@ -9,11 +9,11 @@
 #include <cmath>
 
 #include "brush/write.hpp"
+#include "shooters_edge/classicenhance/sound.hpp"
 #include "core/libm/libm.hpp"
 #include "core/noise.hpp"
 #include "morph/read.hpp"
 #include "morph/write.hpp"
-#include "shooters_edge/classicenhance/sound.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/wad.hpp"
 

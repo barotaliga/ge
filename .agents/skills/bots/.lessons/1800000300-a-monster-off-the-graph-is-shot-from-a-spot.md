@@ -1,7 +1,7 @@
 ---
 title: A monster on no reached node is shot from a spot that sees it, but never a flyer
 date: 2026-11-29
-scope: plugins/shooterbots/way_parts.cpp, plugins/shooterbots/way_through.cpp, plugins/shooterbots/bot_arsenal.cpp
+scope: genres/shooterbots/way_parts.cpp, genres/shooterbots/way_through.cpp, genres/shooterbots/bot_arsenal.cpp
 concepts: [way-shot-spot, prey-spot, flyer, range-fall, weapon-score, campaign-kills]
 ---
 

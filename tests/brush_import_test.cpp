@@ -1,4 +1,4 @@
-// Tests: a built map brought back to a source (plugins/brush/compile/import.hpp): a room compiled
+// Tests: a built map brought back to a source (genres/brush/compile/import.hpp): a room compiled
 // to version 29 imported as brushes that hold its air and its walls, with its textures and its
 // entities; the source written as .map text, read back and built again; a version 38 world's own
 // brushes given back as they were; a brush model's brushes moved under its entity.

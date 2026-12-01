@@ -1,0 +1,558 @@
+// The way through's parts (way_parts.hpp): the small reads way_init and way_plan share.
+//
+// ge:summary The way through's shared parts: boxes, edicts, open links, the searches past bars
+// ge:keywords way_parts touches crosses link_open reach_past reach_back
+// ge:skill shooterbots bots
+// ge:test tests/shooters_edge_companion_test.cpp tests/shooterbots_way_parts_test.cpp
+#include "shooterbots/way_parts.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string_view>
+#include <utility>
+#include "brush/map.hpp"
+#include "core/libm/libm.hpp"
+#include "core/math.hpp"
+#include "shooter/map_spec.hpp"
+#include "shooter/trace.hpp"
+#include "shooter/usercmd.hpp"
+#include "shooterbots/buttons.hpp"
+#include "shooterbots/entities.hpp"
+#include "shooterbots/nav_breakout.hpp"
+
+namespace sb = ge::shooterbots;
+
+namespace ge::shooterbots::way_parts {
+
+double way_idle(double since, bool busy, double t) { return busy ? -1 : since < 0 ? t : since; }
+
+bool way_forgive(WayStep& st, const NavGraph& g, int32_t from) {
+  const auto in = [&](int32_t n) { return n >= 0 && static_cast<size_t>(n) < g.nodes.size(); };
+  if (st.forgiven || st.left_until < kWayForever || !in(st.given_from) || !in(from)) return false;
+  if (dist(g.nodes[static_cast<size_t>(from)].origin,
+           g.nodes[static_cast<size_t>(st.given_from)].origin) < kWayGivenFar)
+    return false;
+  st.forgiven = true;
+  st.left_until = -1;
+  st.tries = kWayTries - 1;
+  return true;
+}
+
+float dist(sh::Vec3f a, sh::Vec3f b) {
+  const sh::Vec3f d = a - b;
+  return std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+}
+
+sh::Vec3f origin_of(const char* org) {
+  char* end = nullptr;
+  sh::Vec3f o;
+  o.x = std::strtof(org, &end);
+  o.y = std::strtof(end, &end);
+  o.z = std::strtof(end, &end);
+  return o;
+}
+
+int edict_of(const ge::shooterbots::BotView& s, const char* model) {
+  for (int e = s.sv.set.maxclients + 1; e < s.sv.num_edicts; e++) {
+    const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
+    if (d.free || d.modelindex <= 0 || static_cast<size_t>(d.modelindex) >= s.models.size())
+      continue;
+    if (s.models[static_cast<size_t>(d.modelindex)] == model) return e;
+  }
+  return -1;
+}
+
+int way_edict_by_box(const ge::shooterbots::BotView& s, sh::Vec3f lo, sh::Vec3f hi) {
+  const auto near = [](sh::Vec3f a, sh::Vec3f b) {
+    return std::fabs(a.x - b.x) <= 2 && std::fabs(a.y - b.y) <= 2 && std::fabs(a.z - b.z) <= 2;
+  };
+  for (int e = s.sv.set.maxclients + 1; e < s.sv.num_edicts; e++) {
+    const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
+    if (!d.free && near(d.absmin, lo) && near(d.absmax, hi)) return e;
+  }
+  return -1;
+}
+
+// Quake's doors that touch move as one, and a group with a name opens only to what fires it: an
+// unnamed leaf of a named group is as shut as its named mate (e4m1's flood gate, opened by the
+// button that fires its partner, kept him pressing on it for the whole map). Each unnamed leaf
+// takes its group's name. Quake II pairs doors by an explicit team instead.
+void name_linked_doors(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec& spec,
+                       std::vector<sb::EntityBlock>& blocks) {
+  if (spec.brushes && spec.brushes->family != ge::brush::Family::v29 &&
+      spec.brushes->family != ge::brush::Family::bsp2)
+    return;
+  std::vector<size_t> door_block;
+  std::vector<int> door_ent;
+  for (size_t i = 0; i < blocks.size(); i++) {
+    const char* dc = sb::block_value(blocks[i], "classname");
+    const char* dm = sb::block_value(blocks[i], "model");
+    const char* sf = sb::block_value(blocks[i], "spawnflags");
+    if (!dc || !dm || std::strcmp(dc, "func_door") != 0) continue;
+    if (sf && (std::atoi(sf) & 4) != 0) continue;  // marked never to link
+    const int e = edict_of(s, dm);
+    if (e <= 0 || static_cast<size_t>(e) >= s.sv.edicts.size()) continue;
+    door_block.push_back(i);
+    door_ent.push_back(e);
+  }
+  std::vector<size_t> group(door_block.size());
+  for (size_t i = 0; i < group.size(); i++) group[i] = i;
+  const auto root = [&](size_t i) {
+    while (group[i] != i) i = group[i] = group[group[i]];
+    return i;
+  };
+  constexpr float kTouch = 2;  // boxes this near count as touching
+  for (size_t i = 0; i < door_ent.size(); i++)
+    for (size_t j = i + 1; j < door_ent.size(); j++) {
+      const sh::Edict& a = s.sv.edicts[static_cast<size_t>(door_ent[i])];
+      const sh::Edict& b = s.sv.edicts[static_cast<size_t>(door_ent[j])];
+      if (a.absmin.x <= b.absmax.x + kTouch && b.absmin.x <= a.absmax.x + kTouch &&
+          a.absmin.y <= b.absmax.y + kTouch && b.absmin.y <= a.absmax.y + kTouch &&
+          a.absmin.z <= b.absmax.z + kTouch && b.absmin.z <= a.absmax.z + kTouch)
+        group[root(i)] = root(j);
+    }
+  std::vector<std::string> group_name(door_block.size());
+  for (size_t i = 0; i < door_block.size(); i++) {
+    const char* dn = sb::block_value(blocks[door_block[i]], "targetname");
+    if (dn && group_name[root(i)].empty()) group_name[root(i)] = dn;
+  }
+  for (size_t i = 0; i < door_block.size(); i++) {
+    sb::EntityBlock& b = blocks[door_block[i]];
+    if (!sb::block_value(b, "targetname") && !group_name[root(i)].empty())
+      b.pairs.emplace_back("targetname", group_name[root(i)]);
+  }
+}
+
+// A player's box (origin at its middle, 16 across, 24 down and 32 up) touches the box.
+bool touches(sh::Vec3f p, sh::Vec3f lo, sh::Vec3f hi) {
+  return p.x + 16 >= lo.x && p.x - 16 <= hi.x && p.y + 16 >= lo.y && p.y - 16 <= hi.y &&
+         p.z + 32 >= lo.z && p.z - 24 <= hi.z;
+}
+
+// Where a brush entity's model stood when the map spawned it (its `origin`, else the map's own):
+// a level entered again keeps its doors and buttons where they were left.
+sh::Vec3f spawned_at(const sb::EntityBlock& b) {
+  const char* o = sb::block_value(b, "origin");
+  return o ? origin_of(o) : sh::Vec3f{};
+}
+
+// Whether locked door `k` has moved off where it stood shut (a turning bridge: turned; a bridge
+// slid out of the floor, `kLockedOut`: all the way out to where the map drew it, `locked_at`, so
+// one still rising or sinking again, as e2m6's pool bridges do on their clock, is still shut), or
+// is gone.
+bool locked_moved(const WayThrough& w, const ge::shooterbots::BotView& s, size_t k) {
+  const sh::Edict& d = s.sv.edicts[static_cast<size_t>(w.locked[k])];
+  const uint8_t kind = k < w.locked_turns.size() ? w.locked_turns[k] : 0;
+  if (d.free) return true;  // gone: a field turned off, a wall blown away
+  if (kind == kLockedOut) return dist(d.origin, w.locked_at[k]) < 1;
+  if (kind == kLockedGone) return d.solid != sh::kSolidBsp;
+  if (kind == kLockedLit) return d.solid == sh::kSolidBsp;
+  return dist(kind != 0 ? d.angles : d.origin, w.locked_at[k]) >= 1;
+}
+
+// Every node a player at `from` gets to past no door in `barred` (nav_reach with the doors), on
+// the links his `jumper` takes (no rocket jump without a launcher: base1's exit, reached by one
+// down the lift's shaft, stood him still at the start with no route the pilot would take).
+// A link from `a` to `b` goes through the wall from `lo` to `hi`: it passes the wall's middle on
+// its thin axis (x or y), the line meets the wall's width there, and a player at either end
+// stands at the wall's height (a drop through a hidden lift's doorway starts level with it).
+bool crosses(sh::Vec3f a, sh::Vec3f b, sh::Vec3f lo, sh::Vec3f hi) {
+  const bool thin_x = hi.x - lo.x <= hi.y - lo.y;
+  const float a0 = thin_x ? a.x : a.y, b0 = thin_x ? b.x : b.y;
+  const float l0 = thin_x ? lo.x : lo.y, h0 = thin_x ? hi.x : hi.y;
+  // Over the wall's middle on its thin axis (a node in front of its face, in the slab the nav
+  // gives the mover, is still this side of it).
+  const float mid = (l0 + h0) * 0.5f;
+  if (!((a0 < mid && b0 >= mid) || (a0 > mid && b0 <= mid))) return false;
+  const float t = (mid - a0) / (b0 - a0);
+  const float across = thin_x ? a.y + (b.y - a.y) * t : a.x + (b.x - a.x) * t;
+  const float l1 = thin_x ? lo.y : lo.x, h1 = thin_x ? hi.y : hi.x;
+  if (across < l1 - 15 || across > h1 + 15) return false;
+  const auto level = [&](float z) { return z + 32 >= lo.z && z - 24 <= hi.z; };
+  return level(a.z) || level(b.z);
+}
+
+// The links shut while the doors in `barred` stand shut: those crossing a secret wall among them.
+void shut_crossings(WayThrough& w, const std::vector<int32_t>& barred, size_t links) {
+  w.link_shut.assign(links, 0);
+  for (const WayThrough::Crossing& c : w.crossings)
+    for (const int32_t b : barred)
+      if (b == c.door) w.link_shut[static_cast<size_t>(c.link)] = 1;
+  for (const int32_t li : w.hatch_shut) w.link_shut[static_cast<size_t>(li)] = 1;
+  for (const int32_t li : w.closed_shut) w.link_shut[static_cast<size_t>(li)] = 1;
+}
+
+void way_trap_floor(WayThrough& w, const std::vector<sb::NavBridge>& bridges, int e) {
+  for (const sb::NavBridge& br : bridges)
+    if (br.ent == e && !w.locked_at.empty()) {
+      w.locked_at.back() = br.out_at;
+      w.locked_turns.back() = kLockedOut;
+      for (const int32_t n : br.nodes) w.node_door[static_cast<size_t>(n)] = e;
+    }
+}
+
+void way_car_shut(WayThrough& w, sb::Pilot& p) {
+  w.car_shut.clear();
+  sb::pilot_cars_away(p, nullptr, &w.car_shut);
+  w.hatch_shut.insert(w.hatch_shut.end(), w.car_shut.begin(), w.car_shut.end());
+}
+
+void way_car_back(WayThrough& w, const sb::NavGraph& g, int32_t from, const sb::NavJumper& jumper) {
+  w.car_back.clear();
+  if (w.car_shut.empty() || from < 0) return;
+  // Where he gets to with every elevator's car left where it stands (its nodes barred).
+  std::vector<int32_t> bar = w.barred;
+  for (const int32_t li : w.car_shut) {
+    const int32_t car = g.nodes[static_cast<size_t>(g.links[static_cast<size_t>(li)].to)].mover;
+    if (std::find(bar.begin(), bar.end(), car) == bar.end()) bar.push_back(car);
+  }
+  ge::ai::Search walked;
+  reach_past(g, from, bar, w.node_door, jumper, walked, &w);
+  for (const int32_t li : w.car_shut) {
+    // The node the link leaves: the last whose links start at or before it.
+    size_t lo = 0, hi = g.nodes.size();
+    while (hi - lo > 1) {
+      const size_t mid = (lo + hi) / 2;
+      (g.nodes[mid].first_link <= li ? lo : hi) = mid;
+    }
+    if (!walked.reached(static_cast<int32_t>(lo))) w.car_back.push_back(li);
+  }
+  shut_crossings(w, w.barred, g.links.size());  // the crossings as the plan's own again
+}
+
+bool is_wall(const WayThrough& w, int32_t e) {
+  for (const int x : w.walls)
+    if (x == e) return true;
+  return false;
+}
+
+// A shut door whose own button's place is on its top (a lift at rest, called from on it): the
+// pilot takes him onto it.
+bool is_lift(const WayThrough& w, const Fighter& f, int32_t e) {
+  for (const WayStep& st : w.steps)
+    if (st.kind == WayKind::button && st.node >= 0 && !w.on_top.empty() &&
+        w.on_top[static_cast<size_t>(st.node)] &&
+        f.button_spots[static_cast<size_t>(st.button)].node == st.node)
+      for (const int d : st.doors)
+        if (d == e) return true;
+  return false;
+}
+
+// Whether link `li` is open to him past the doors in `barred` (after shut_crossings).
+bool link_open(const sb::NavGraph& g, size_t li, const std::vector<int32_t>& barred,
+               const std::vector<int32_t>& node_door, const sb::NavJumper& jumper,
+               const WayThrough* w) {
+  const sb::NavLink& l = g.links[li];
+  if (!jumper.takes(l)) return false;
+  if (w && !w->link_shut.empty() && w->link_shut[li]) return false;
+  const int32_t mv = g.nodes[static_cast<size_t>(l.to)].mover;
+  const int32_t in = mv >= 0 ? mv : node_door[static_cast<size_t>(l.to)];  // or a bridge's
+  // Standing on a shut door's top (a lift at rest, its button beside him) is no way through it.
+  const bool on_top = w && !w->on_top.empty() && w->on_top[static_cast<size_t>(l.to)];
+  for (const int32_t b : barred) {
+    if (w && is_wall(*w, b)) continue;  // a shut door's crossings alone (shut_crossings)
+    // Its top is a way only for a lift called from on it: a plat that waits for a trigger up
+    // top took him down into e1m3's pit by a ride that never came.
+    bool lift = false;
+    if (w)
+      for (const int x : w->lifts) lift = lift || x == b;
+    const bool top = on_top && lift;
+    if ((l.mover == b && !top) || (in == b && !top)) return false;
+  }
+  return true;
+}
+
+void reach_past(const sb::NavGraph& g, int32_t from, const std::vector<int32_t>& barred,
+                const std::vector<int32_t>& node_door, const sb::NavJumper& jumper,
+                ge::ai::Search& search, WayThrough* w) {
+  if (w) shut_crossings(*w, barred, g.links.size());
+  search.reset(g.nodes.size());
+  if (from < 0) return;
+  search.seed(from);
+  search.run_all([&](int32_t a) {
+    const sb::NavNode& n = g.nodes[static_cast<size_t>(a)];
+    for (int32_t k = 0; k < n.links; k++) {
+      const size_t li = static_cast<size_t>(n.first_link) + static_cast<size_t>(k);
+      if (!link_open(g, li, barred, node_door, jumper, w)) continue;
+      const sb::NavLink& l = g.links[li];
+      const double cost = search.cost(a) + l.time_s;
+      if (search.improves(l.to, cost)) search.reach(l.to, cost, a);
+    }
+  });
+}
+
+// The nodes he gets back to `to` from, on the open links (the reverse of reach_past, the crossings
+// as reach_past last left them): `w.returns`.
+void reach_back(const sb::NavGraph& g, int32_t to, const std::vector<int32_t>& barred,
+                const std::vector<int32_t>& node_door, const sb::NavJumper& jumper, WayThrough& w) {
+  const size_t nn = g.nodes.size();
+  if (w.rev_first.size() != nn + 1) {  // the incoming links of each node, built once
+    w.rev_first.assign(nn + 1, 0);
+    for (const sb::NavLink& l : g.links) w.rev_first[static_cast<size_t>(l.to) + 1]++;
+    for (size_t n = 0; n < nn; n++) w.rev_first[n + 1] += w.rev_first[n];
+    w.rev_link.assign(g.links.size(), 0);
+    std::vector<int32_t> fill(w.rev_first.begin(), w.rev_first.end() - 1);
+    for (size_t a = 0; a < nn; a++) {
+      const sb::NavNode& n = g.nodes[a];
+      for (int32_t k = 0; k < n.links; k++) {
+        const int32_t li = n.first_link + k;
+        w.rev_link[static_cast<size_t>(
+            fill[static_cast<size_t>(g.links[static_cast<size_t>(li)].to)]++)] = li;
+      }
+    }
+    w.rev_from.assign(g.links.size(), 0);
+    for (size_t a = 0; a < nn; a++) {
+      const sb::NavNode& n = g.nodes[a];
+      for (int32_t k = 0; k < n.links; k++)
+        w.rev_from[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)] =
+            static_cast<int32_t>(a);
+    }
+  }
+  w.returns.assign(nn, 0);
+  if (to < 0) return;
+  for (const int32_t li : w.car_back)  // open on the way back (way_car_back), shut again after
+    if (!w.link_shut.empty()) w.link_shut[static_cast<size_t>(li)] = 0;
+  w.back_stack.clear();
+  w.returns[static_cast<size_t>(to)] = 1;
+  w.back_stack.push_back(to);
+  while (!w.back_stack.empty()) {
+    const int32_t b = w.back_stack.back();
+    w.back_stack.pop_back();
+    for (int32_t r = w.rev_first[static_cast<size_t>(b)];
+         r < w.rev_first[static_cast<size_t>(b) + 1]; r++) {
+      const int32_t li = w.rev_link[static_cast<size_t>(r)];
+      const int32_t a = w.rev_from[static_cast<size_t>(li)];
+      if (w.returns[static_cast<size_t>(a)]) continue;
+      if (!link_open(g, static_cast<size_t>(li), barred, node_door, jumper, &w)) continue;
+      w.returns[static_cast<size_t>(a)] = 1;
+      w.back_stack.push_back(a);
+    }
+  }
+  for (const int32_t li : w.car_back)
+    if (!w.link_shut.empty()) w.link_shut[static_cast<size_t>(li)] = 1;
+}
+
+// What his way to `node` looks like from where he stands, for the plan's log: the fighter's and the
+// pilot's state, what a straight trace to the next node meets, the next links.
+void say_way(WayThrough& w, const Fighter& f, const sb::NavGraph& g,
+             const ge::shooterbots::BotView& s, int me, sh::Vec3f self, int32_t node,
+             const char* what) {
+  // Where the way he could not take goes from here: its next links.
+  ge::ai::Search rs;
+  const sb::NavRoute route = sb::nav_route(g, sb::nav_nearest(g, self), node, rs, 1, w.barred);
+  const sb::Pilot& pl = f.bot.pilot.pilot;
+  char head[200];
+  std::snprintf(head, sizeof head,
+                "  %s (fight %s, pilot %s, goal %d, route %zu at %zu, wait %.1f, lost %d); "
+                "the way: ",
+                what, fight_mode_name(f.mode), sb::pilot_mode_name(pl.mode), f.goal_node,
+                pl.route.size(), pl.k, static_cast<double>(pl.wait_s), f.lost_to);
+  std::string line = head;
+  if (route.nodes.size() > 1) {
+    const sh::Vec3f to = g.nodes[static_cast<size_t>(route.nodes[1])].origin;
+    const sh::HullTrace tr = sh::trace_move(s.sv, self, {-16, -16, -24}, {16, 16, 32}, to, 0, me);
+    char tb[160];
+    const sh::Edict* be = tr.ent > 0 ? &s.sv.edicts[static_cast<size_t>(tr.ent)] : nullptr;
+    const sh::Edict& me_e = s.sv.edicts[static_cast<size_t>(me)];
+    std::snprintf(tb, sizeof tb,
+                  "[blocked: frac %.2f ent %d model %d solid %d start %d; vel %.0f %.0f %.0f "
+                  "flags %d ground %d mt %d] ",
+                  static_cast<double>(tr.fraction), tr.ent, be ? be->modelindex : -1,
+                  be ? static_cast<int>(be->solid) : -1, tr.startsolid ? 1 : 0,
+                  static_cast<double>(me_e.velocity.x), static_cast<double>(me_e.velocity.y),
+                  static_cast<double>(me_e.velocity.z), static_cast<int>(me_e.flags),
+                  me_e.groundentity, static_cast<int>(me_e.movetype));
+    line += tb;
+  }
+  for (size_t i = 0; i < route.nodes.size() && i < 10; i++) {
+    const sb::NavNode& nd = g.nodes[static_cast<size_t>(route.nodes[i])];
+    char part[96];
+    std::snprintf(part, sizeof part, "(%.0f %.0f %.0f m%d) ", nd.origin.x, nd.origin.y, nd.origin.z,
+                  nd.mover);
+    line += part;
+    if (i + 1 < route.nodes.size())
+      for (int32_t k = 0; k < nd.links; k++) {
+        const sb::NavLink& l = g.links[static_cast<size_t>(nd.first_link) + static_cast<size_t>(k)];
+        if (l.to != route.nodes[i + 1]) continue;
+        // The mover named by its edict, as the node's is (`m`).
+        line += std::string(sb::nav_kind_name(l.kind)) +
+                (l.mover >= 0 ? "/mover " + std::to_string(l.mover) + " " : " ");
+        break;
+      }
+  }
+  w.log->push_back(line);
+}
+
+int32_t way_shot_spot(WayThrough& w, const NavGraph& g, const ge::shooterbots::BotView& s, int e,
+                      const std::function<bool(int32_t)>& reach, double t) {
+  const auto k = static_cast<size_t>(e);
+  if (e < 0 || k >= w.prey_spot.size() || k >= s.sv.edicts.size()) return -1;
+  if (t - w.prey_spot_at[k] < kWayShotSpotAgain_s) {
+    const int32_t n = w.prey_spot[k];
+    return n >= 0 && reach(n) ? n : -1;
+  }
+  w.prey_spot_at[k] = t;
+  w.prey_spot[k] = -1;
+  const sh::Edict& d = s.sv.edicts[k];
+  // One that flies (jail1's flyers, Quake's scrags) is fought where it comes, not chased from
+  // spot to spot over the map: he followed one off the cell block's edge for a minute. Flying is
+  // its flag, or (Quake II's view has none) no floor within 48 units under its feet.
+  if ((d.flags & (sh::kFlagFly | sh::kFlagSwim)) != 0) return -1;
+  const sh::Vec3f feet = d.origin + sh::Vec3f{0, 0, d.mins.z};
+  if (sh::trace_move(s.sv, d.origin, {}, {}, feet - sh::Vec3f{0, 0, 48}, sh::kTraceNoMonsters, e)
+          .fraction >= 1)
+    return -1;
+  const sh::Vec3f at = d.origin + (d.mins + d.maxs) * 0.5f;  // its middle
+  std::vector<std::pair<float, int32_t>> near;
+  for (size_t n = 0; n < g.nodes.size(); n++) {
+    const sh::Vec3f o = g.nodes[n].origin;
+    const float dx = o.x - at.x, dy = o.y - at.y, dz = o.z - at.z;
+    const float dd = dx * dx + dy * dy + dz * dz;
+    if (dd < kWayShotSpot * kWayShotSpot && reach(static_cast<int32_t>(n)))
+      near.push_back({dd, static_cast<int32_t>(n)});
+  }
+  std::sort(near.begin(), near.end());
+  for (size_t i = 0; i < near.size() && i < static_cast<size_t>(kWayShotSpotTries); i++) {
+    const sh::Vec3f eye = g.nodes[static_cast<size_t>(near[i].second)].origin + sh::Vec3f{0, 0, 22};
+    if (sh::trace_move(s.sv, eye, {}, {}, at, sh::kTraceNoMonsters, -1).fraction >= 1) {
+      w.prey_spot[k] = near[i].second;
+      break;
+    }
+  }
+  return w.prey_spot[k];
+}
+
+void way_button_nodes(WayThrough& w, const Fighter& f, double t) {
+  if (w.complete) return;
+  for (WayStep& st : w.steps) {
+    if (st.kind != WayKind::button || st.done || st.button < 0 ||
+        static_cast<size_t>(st.button) >= f.button_spots.size())
+      continue;
+    if (st.node < 0 || w.search.reached(st.node)) {
+      st.away_since = -1;
+      continue;
+    }
+    if (st.away_since < 0) st.away_since = t;
+    if (t - st.away_since < kWayButtonAway_s) continue;
+    // Only one that opens a door worth opening (`WayThrough::gain`).
+    bool worth = false;
+    for (const int d : st.doors)
+      for (size_t k = 0; k < w.locked.size() && k < w.gain.size(); k++)
+        worth = worth || (w.locked[k] == d && w.gain[k] > 0);
+    if (!worth) continue;
+    for (const int32_t n : f.button_spots[static_cast<size_t>(st.button)].press_nodes)
+      if (w.search.reached(n)) {
+        st.node = n;
+        st.away_since = -1;
+        break;
+      }
+  }
+}
+
+int32_t way_dry_node(const NavGraph& g, std::span<const uint8_t> wet, int32_t n, sh::Vec3f at,
+                     const std::function<bool(int32_t)>& reach) {
+  const auto is_wet = [&](size_t k) { return k < wet.size() && wet[k] != 0; };
+  if (n < 0 || !is_wet(static_cast<size_t>(n))) return n;
+  int32_t best = -1;
+  float best_d = kWayDryShot;
+  for (size_t k = 0; k < g.nodes.size(); k++) {
+    if (is_wet(k) || !reach(static_cast<int32_t>(k))) continue;
+    const float d = dist(g.nodes[k].origin, at);
+    if (d < best_d) {
+      best_d = d;
+      best = static_cast<int32_t>(k);
+    }
+  }
+  return best;
+}
+
+void way_leave_prey(WayThrough& w, std::span<const std::pair<int, int32_t>> preys, int left,
+                    double t) {
+  const auto e = static_cast<size_t>(left);
+  if (left < 0 || e >= w.prey_tries.size() || e >= w.prey_left.size()) return;
+  w.prey_tries[e]++;
+  w.prey_left[e] = w.prey_tries[e] >= kWayTries ? kWayForever : t + kWayRetry_s;
+  if (w.prey_tries[e] >= kWayTries) w.stats.given_up++;
+  int32_t at = -1;
+  for (const auto& [o, n] : preys) at = o == left ? n : at;
+  if (at < 0) return;
+  for (const auto& [o, n] : preys) {
+    const auto k = static_cast<size_t>(o);
+    if (o != left && n == at && k < w.prey_left.size())
+      w.prey_left[k] = std::max(w.prey_left[k], t + kWayRetry_s);
+  }
+}
+
+bool way_button_opens(std::span<const WayStep> steps, int door) {
+  for (const WayStep& st : steps)
+    if (st.kind == WayKind::button && !st.done && !st.ever)
+      for (const int d : st.doors)
+        if (d == door) return true;
+  return false;
+}
+
+}  // namespace ge::shooterbots::way_parts
+
+namespace ge::shooterbots {
+
+int64_t way_break_out(WayThrough& w, MapNav& nav, const ge::shooterbots::BotView& s, int me,
+                      double t) {
+  w.boxed = false;
+  NavGraph& g = nav.graph;
+  std::vector<uint8_t> reached(g.nodes.size(), 0);
+  int32_t any = 0;
+  for (size_t n = 0; n < g.nodes.size(); n++) {
+    reached[n] = w.search.reached(static_cast<int32_t>(n)) ? 1 : 0;
+    any += reached[n];
+  }
+  if (any == 0) return 0;  // off the graph (in the air, in a liquid): nothing to leave from
+  // Each stretch of the flight clear in the live world, its doors and plats where they stand.
+  const auto clear = [&](sh::Vec3f a, sh::Vec3f b) {
+    const sh::HullTrace tr =
+        sh::trace_move(s.sv, a, {-16, -16, -24}, {16, 16, 32}, b, sh::kTraceNoMonsters, me);
+    return !tr.startsolid && (tr.fraction >= 1 || tr.ent <= 0);
+  };
+  // Proven at the server's gravity (the graph's at the game's usual: e1m8's is an eighth of it,
+  // and its ledges are reached by its long jumps only).
+  sh::MoveSettings move = nav.move;
+  move.gravity = s.sv.set.move.gravity;
+  // A jump rises jump_speed^2 / 2g (36 at the usual 800, 364 at e1m8's 100): the heights tried
+  // up go with it, a margin under the top.
+  NavBreakoutSettings set;
+  constexpr float kJumpSpeed = 270, kRiseMargin = 0.8f;
+  if (move.gravity > 0)
+    set.up = std::max(set.up, kRiseMargin * kJumpSpeed * kJumpSpeed / (2 * move.gravity));
+  // The steps left out of reach (a button, a key, a trigger) tried first.
+  std::vector<int32_t> wanted;
+  for (const WayStep& st : w.steps)
+    if (!st.done && st.node >= 0 && !reached[static_cast<size_t>(st.node)] &&
+        (st.kind == WayKind::button || st.kind == WayKind::key || st.kind == WayKind::trigger))
+      wanted.push_back(st.node);
+  set.wanted = wanted;
+  const NavBreakout b = nav_break_out(nav.world, move, g, reached, nav.trap, clear, set);
+  if (w.log) {
+    char line[320];
+    std::snprintf(
+        line, sizeof line,
+        "  boxed in at %.1f s: %d floor nodes reached, %d not; the nearest not reached "
+        "%.0f across (%.0f %.0f %.0f to %.0f %.0f %.0f); %d landings tried (%d toward %zu "
+        "steps out of reach) in %d proofs, %zu ways out",
+        t, b.reached, b.unreached, static_cast<double>(b.nearest),
+        static_cast<double>(b.nearest_from.x), static_cast<double>(b.nearest_from.y),
+        static_cast<double>(b.nearest_from.z), static_cast<double>(b.nearest_to.x),
+        static_cast<double>(b.nearest_to.y), static_cast<double>(b.nearest_to.z), b.tried,
+        b.wanted_tried, wanted.size(), b.proofs, b.links.size());
+    w.log->push_back(line);
+  }
+  if (b.links.empty()) return 0;
+  nav_append_links(g, b.links);
+  w.rev_first.clear();  // the incoming links built again (`reach_back`)
+  w.plan_at = -1;
+  w.broke_out += static_cast<int64_t>(b.links.size());
+  return static_cast<int64_t>(b.links.size());
+}
+
+}  // namespace ge::shooterbots

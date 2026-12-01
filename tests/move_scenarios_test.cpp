@@ -1,4 +1,4 @@
-// THE MOVEMENT SCENARIOS, HELD: every scenario (plugins/move/scenarios.cpp) run twice to the same
+// THE MOVEMENT SCENARIOS, HELD: every scenario (genres/move/scenarios.cpp) run twice to the same
 // bits on its preset at 120 Hz, its digest and key numbers held by
 // tests/golden/move_scenarios.txt. What each one must show is held in move_step_test.cpp.
 //

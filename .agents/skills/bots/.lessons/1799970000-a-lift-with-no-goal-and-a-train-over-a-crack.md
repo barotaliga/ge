@@ -1,7 +1,7 @@
 ---
 title: A bot with no goal roams off a rising lift, and a guard blind to movers brakes a proven walk
 date: 2026-11-28
-scope: plugins/shooterbots/way_hands.cpp, plugins/shooterbots/pilot.cpp, plugins/shooterbots/pilot_movers.cpp, games/shooters_edge/q2/bots/q2_unit.cpp
+scope: genres/shooterbots/way_hands.cpp, genres/shooterbots/pilot.cpp, genres/shooterbots/pilot_movers.cpp, games/shooters_edge/q2/bots/q2_unit.cpp
 concepts: [way-hold-on-mover, board-free, brink, lift, train, crack, quake2-mirror, keys-by, boss1]
 ---
 

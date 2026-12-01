@@ -1,4 +1,4 @@
-// A skeletal model baked into a morph model (plugins/morph/skeletal.hpp):
+// A skeletal model baked into a morph model (genres/morph/skeletal.hpp):
 //
 //   * THE FRAMES: the test model's two clips are two frame groups, each its poses 1 / fps apart
 //     from its start to its end; every frame's positions are the model posed there, in the

@@ -31,7 +31,7 @@ is the family of those games and the layers they share.
 | Quake II: its content, campaign, client, server, protocol and demos | Quake II | `q2` |
 | Quake III Arena | Quake III Arena | `q3` |
 | Doom, the sector-based sprite shooter (M61) | Doom | `doom` |
-| The family and the layers shared by these games: `plugins/classic`, classic enhance and its switches, the classic look, `hud_style classic`, the `classic_arena` move preset | the classic games | `classic` |
+| The family and the layers shared by these games: `genres/classic`, classic enhance and its switches, the classic look, `hud_style classic`, the `classic_arena` move preset | the classic games | `classic` |
 
 - **Names say what, never who we are.** The names are id Software's trademarks. We use them to say
   what a player's own copy is and what the game is compatible with ("load your Quake II folder").
@@ -235,7 +235,7 @@ units) named the same, so a room marked by fifty points of one name keeps the fe
 server joined and in a demo played as well as in the window's own game: each map's file is read as
 it starts, from the recording's game folder for a demo, and edited and saved the same way. A
 recording keeps the place names it was played with (stuffed `//loc` lines in its signon, a comment
-to any other client: `plugins/classic/locs.hpp`), and a demo that kept them is watched with those,
+to any other client: `genres/classic/locs.hpp`), and a demo that kept them is watched with those,
 no file needed. `say` and `say_team` talk on the server joined or the window's own; `%l` in the
 line becomes the place the player is in before it is sent, so the others read the place's name.
 Quake II's macros name places in any console line: `$loc_here` the place the player is in,
@@ -488,7 +488,7 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/Games/classic --size=2
   or getting busier over the minutes reads as no saving), and the largest gap between neighbouring
   all-on runs is the noise. The lab charts each run's frames as a box and lists what each switch
   saved off the median frame, the most first.
-- **The lights a frame draws** (the modern look, `plugins/brush/app/light_pick.hpp`): every light
+- **The lights a frame draws** (the modern look, `genres/brush/app/light_pick.hpp`): every light
   whose reach can touch what the eye sees, and no other: its reach inside the cone round the look
   that holds a 32:9 picture, and one of the clusters its reach touches (listed once a map) in the
   eye's potentially visible set. Nothing culls a light by distance or by count (up to 512), so a
@@ -852,7 +852,7 @@ server's frames go on under it). Its pages are Quake's:
 ## Running your own mod
 
 The mod server (`games/shooters_edge/server`, M18p) runs a multiplayer `progs` as a compiler
-wrote it, and a NATIVE program (`plugins/progs/native.hpp`) in the same place: a progs whose
+wrote it, and a NATIVE program (`genres/progs/native.hpp`) in the same place: a progs whose
 functions are C++. The game's own deathmatch, the **baseline mod** (M18d: weapons, ammunition,
 armour, health, deaths and respawns, frags, doors, plats, buttons and triggers), is one: the
 arena's rules in C++ (`games/shooters_edge/rules/arena*.cpp`, M52h), which the `se-baseline` lab
@@ -860,7 +860,7 @@ plays against bots. The campaign is another (M18s7, carried to C++ in M52h):
 `games/shooters_edge/rules/campaign*.cpp`, the classic maps' single-player game on the
 single-player program form, on the rules both share (`rules/common_*.cpp`, compiled once for each
 variant), run by the campaign host and played on a pack's maps by `se-campaign --progs=campaign`.
-No QC of our own is left; the tree's QC compiler (`plugins/progs/qc_compile.hpp`, `ge qc build`)
+No QC of our own is left; the tree's QC compiler (`genres/progs/qc_compile.hpp`, `ge qc build`)
 stays for community mods' sources.
 
 - **Point the game at it** with a path: `--progs=<file>` on the command line, or the `sv_progs`
@@ -901,7 +901,7 @@ stays for community mods' sources.
   bots go with the map and the mod adds them again. The server prints the mod's console lines as
   they come.
 - **Line numbers in faults**: put the line table beside the file as `<file>.lines` (a line
-  number per statement, the sidecar `ge qc` reads: `parse_lines` in `plugins/progs/file.hpp`). Without it a fault names the function and the
+  number per statement, the sidecar `ge qc` reads: `parse_lines` in `genres/progs/file.hpp`). Without it a fault names the function and the
   statement.
 - **What the server offers**: every standard builtin (1–82), and the extensions in
   `server/catalogue.hpp`, each answered by `checkextension` (the maths, `tokenize`, `tracebox`,
@@ -961,19 +961,19 @@ weapons and armour are a fourth choice, § Weapons and armour):
    ├─ profile  (games/shooters_edge/profiles/<id>)  data: packs · dirs · formats · rules
    │     classic game (29) ─────────── Quake II (38) ───────── third (46)
    │
-   ├─ host     (plugins/shooter)  the loop; the host's KIND follows the program:
+   ├─ host     (genres/shooter)  the loop; the host's KIND follows the program:
    │     arena host (matches: per-command move, spectators, multicast)
    │     campaign host (spawn parms, serverflags, level changes, skill, saves, autoaim)
    │
-   ├─ program  (plugins/progs, engine/mod)  a LAYOUT TABLE per program form
+   ├─ program  (genres/progs, engine/mod)  a LAYOUT TABLE per program form
    │     multiplayer QC (54730) · single-player QC (5927) · C++ mod (Quake II's rules)
    │
-   └─ move     (plugins/shooter)  sv_playermove: arena · original · (a profile's own)
+   └─ move     (genres/shooter)  sv_playermove: arena · original · (a profile's own)
 ```
 
 - **A profile is data, not code**: a row naming its game directories (Quake's base
-  directory, Quake II's), the formats it reads (each already a reader in `plugins/brush`,
-  `plugins/morph`), its default program and movement, and its **content rule** (
+  directory, Quake II's), the formats it reads (each already a reader in `genres/brush`,
+  `genres/morph`), its default program and movement, and its **content rule** (
   Quake: the full game's second pack opens episodes 2–4, `campaign.md`'s `registered`). Adding the
   Quake II is adding its row and the readers and program it needs; nothing in the shell or the
   loop branches on a game's name.
@@ -987,7 +987,7 @@ weapons and armour are a fourth choice, § Weapons and armour):
   when `sv_playermove original` is set, and the campaign with the arena move. The setting is
   sent with the server's settings, so a predicting client predicts with the same rules
   (`porting/shooters-edge/frame-move.md` has both halves and who jumps in each mix). Built:
-  `plugins/shooter/framemove.hpp` and `ServerSettings::playermove`; the mod server's
+  `genres/shooter/framemove.hpp` and `ServerSettings::playermove`; the mod server's
   `sv_playermove` (`auto` follows the program's form), `edgefriction` and `sv_nostep`.
 
 ### The game adapter: one set of calls, one implementation per game
@@ -999,19 +999,19 @@ the menus and the labs ask a game's files through, implemented once per game in 
 own. Quake's is `client/qw_adapter.cpp`; a later game's is a second file with the
 same calls and nothing of Quake's in it. Below the adapters stay the readers a family of
 files shares: `engine/vfs` (folders, packs, zips, loose files, a mod over the base) and
-`plugins/brush` (every map family into one view).
+`genres/brush` (every map family into one view).
 
 | Call | Quake | Quake II | The third |
 | --- | --- | --- | --- |
 | **mods** (`list_mods`) | folders over the base with numbered packs, zips or loose files | the same folders and the same pack format | folders of zips, read in name order, with a description file each |
 | **programs** (`find_program`) | one QC program for the server (`qwprogs.dat`, then `progs.dat`) | a native library of the server's rules | up to three bytecode programs inside its zips, one a side: the server's rules, the client's half (its HUD and prediction), the menus; or native libraries |
 | **maps** (`list_maps`, `map_info`) | BSP 29 or BSP2, the title the world's message | BSP 38 | BSP 46 |
-| **textures** (`map_textures`) | the map carries its pictures (`plugins/brush/pictures.hpp`); a PNG or TGA by the texture's name stands in, alpha and all (`textures/<map>/<name>`, then `textures/<name>`) | its own picture files beside the map, by the texture's name | shaders over picture files |
-| **models** (`open_model`) | `.mdl` into the shared vertex-animated form (`plugins/morph`), `.spr` sprites, `.bsp` items; a PNG or TGA beside a model stands in for a skin, alpha and all (`progs/player.mdl_0.png`) | its own model files (with `.pcx` skins in a folder a player model) read into the same form | its own model files (a body of head, upper and lower parts, `.skin` files) read into the same form |
+| **textures** (`map_textures`) | the map carries its pictures (`genres/brush/pictures.hpp`); a PNG or TGA by the texture's name stands in, alpha and all (`textures/<map>/<name>`, then `textures/<name>`) | its own picture files beside the map, by the texture's name | shaders over picture files |
+| **models** (`open_model`) | `.mdl` into the shared vertex-animated form (`genres/morph`), `.spr` sprites, `.bsp` items; a PNG or TGA beside a model stands in for a skin, alpha and all (`progs/player.mdl_0.png`) | its own model files (with `.pcx` skins in a folder a player model) read into the same form | its own model files (a body of head, upper and lower parts, `.skin` files) read into the same form |
 | **pictures** (`pictures`) | the graphics archive's lumps and `gfx/*.lmp` in the palette's colours; a PNG or TGA of a picture's name under `gfx/` stands in, alpha and all, at its size or a whole multiple of it | its own picture files (`.pcx`) | its own picture files and shaders |
 | **sounds** (`open_sound`) | WAV files under `sound/` | WAV files under `sound/` | WAV files and other formats under `sound/` |
 | **config files** (`find_config`) | console text at the top of its packs and its mod folder (`exec mymod.cfg`) | the same | the same, inside its zips |
-| **place names** (`open_locations`) | `locs/<map>.loc` (`plugins/classic/locs.hpp`'s format) | none of its own: named off the map's items | none of its own: named off the map's items |
+| **place names** (`open_locations`) | `locs/<map>.loc` (`genres/classic/locs.hpp`'s format) | none of its own: named off the map's items | none of its own: named off the map's items |
 | **menu** and **modes** (`menu`, `modes`) | the classic pages (`menu::classic_menu()`): single player and multiplayer | its own pages: single player and multiplayer | its own pages: multiplayer only, no campaign |
 | **held weapons** (`held_weapons`) | `progs/v_*.mdl`, authored at the eye, the firing frames a `fire` clip | its own weapon models in a folder a weapon | its own weapon models |
 | **demos** (`list_demos`, `find_demo`, `open_demo`) | the single-player, client and multiview recordings (`client/demo.hpp`) | its own recording format | its own |
@@ -1064,8 +1064,8 @@ sandboxed bytecode, the engine's C++ mod as the whole game) needs them to hold a
 instead, of which the QC server is the first implementation. Steps 1 to 4 below have landed
 (`server/rules_world.hpp`, `server/rules_runner.hpp`). Step 5, Quake II's runner (M18t4), is
 under way. Its maps' brushes and the trace its move collides through landed first
-(`plugins/brush/trace.hpp`, `docs/levels.md` § The classic BSP families). Then came its player
-move (`plugins/classic/q2_move.hpp`): packed integer state, a third of the pitch when walking,
+(`genres/brush/trace.hpp`, `docs/levels.md` § The classic BSP families). Then came its player
+move (`genres/classic/q2_move.hpp`): packed integer state, a third of the pitch when walking,
 the step slide that keeps the farther of two slides, ducking, ladders, currents and the landing
 pause, over any world's trace (`Q2BrushWorld` for a map's brushes). A player at rest stands an
 eighth above a floor: resting on the plane counts as touching it, which the trace calls solid, so
@@ -1254,7 +1254,7 @@ file of `key = "text"` rows (`localization/loc_english.txt`) in the release's ow
 the game folder (a zip with its own extension), where `{}` or `{N}` mark where argument N goes.
 The client reads the file once (`client/files.hpp`'s `localized_text`; a loose copy on the search
 path wins) and hands it to the server (`QcServerOptions::localized`), which puts in the words
-(`plugins/progs/localized.hpp`) in bprint, sprint, centerprint, dprint and WriteString and in the
+(`genres/progs/localized.hpp`) in bprint, sprint, centerprint, dprint and WriteString and in the
 level's name, so no client sees a key. The program's own builtins (the prints that take a key and
 arguments, the finale's end, a local sound, debug drawing, the player's weapon-switch flags, path
 walking, bots' moves) are installed by number in its first form and bound by name in its later one
@@ -1298,7 +1298,7 @@ everyone, itself among them, another weapon taken up otherwise. The exit is HIS:
 exit's box are closed to the companion's routes and goals and any step into it is turned back, and
 when he has stood a moment within 640 units of an exit it goes to stand beside it, faces him and
 jumps now and then to show him the way out. While he stands still it fidgets as a person does
-(`plugins/shooterbots/idle.hpp`: spins, looks at an item in sight, glances at him, hops round him,
+(`genres/shooterbots/idle.hpp`: spins, looks at an item in sight, glances at him, hops round him,
 jumps, sways), stopping a human moment after he moves on. It reads
 only what its client is sent, like every bot here, and its personality's traits set its moves and
 its patience.
@@ -1336,7 +1336,7 @@ Each step names where Quake II's work lives, so the third's is a file of its own
 step lands with its test and its lab. The source of any GPL program is read only by a reader
 (the `clean-room` skill).
 
-1. **The content row** (`plugins/classic/content/profile.hpp`'s `Profile`): the base folder, the
+1. **The content row** (`genres/classic/content/profile.hpp`'s `Profile`): the base folder, the
    multiplayer folder, the pack names, the asset kinds (folders and extensions), the palette in
    the form the game keeps it, its picture wad or none, the start map, the file only the full game
    has, and the material words its texture names use. The packs are named by SHA-256 in the
@@ -1345,8 +1345,8 @@ step lands with its test and its lab. The source of any GPL program is read only
    `client/load_order.hpp`): the folder checked against the row, the game told apart from the
    other rows, its files ranked as its own client ranks them (packs over loose files or under,
    a root archive), its startup configs in its order, and its `default.cfg` from its packs.
-3. **The readers** under the adapter: the map family into `plugins/brush`'s one view (the 46
-   family is read already), the model and sprite families into `plugins/morph`'s one form, the
+3. **The readers** under the adapter: the map family into `genres/brush`'s one view (the 46
+   family is read already), the model and sprite families into `genres/morph`'s one form, the
    picture formats into `ge::ui::Image`. A damaged file is refused with what is wrong.
 4. **The adapter** (`client/game_adapter.hpp`, a file of the game's own beside
    `q2/client/q2_adapter.cpp`, the shared helpers in `client/adapter_parts.hpp`): every call in
@@ -1366,7 +1366,7 @@ step lands with its test and its lab. The source of any GPL program is read only
 9. **Its rules** (Quake II's in `server/q2_*.hpp`: items, combat, the map's movers and
    targets, monsters, the campaign, the help screens), as C++ on the rules runner, never QC of our
    own; played by bots with a golden digest. Labs as `se-q2-fight` and `se-q2-coop`.
-10. **Its bots** (`plugins/shooter`'s pilot and routes on the game's map; the companion,
+10. **Its bots** (`genres/shooter`'s pilot and routes on the game's map; the companion,
     `shooterbots/companion.hpp`). Lab as `se-q2-bots`.
 11. **Its recordings and its network** (`q2/client/q2_demo_dm2.cpp`, `q2/net/q2_game.hpp`,
     `q2/net/q2_client.hpp`, `q2/net/q2_net_server.hpp`): its demos played, converted (M18w) and
@@ -1376,8 +1376,8 @@ step lands with its test and its lab. The source of any GPL program is read only
     shown only when both full games are loaded.
 13. **The live map** (M62, `docs/tv.md` § The live map): the overview's drawing is the engine's
     (`engine/overview`: the floors shaded, the liquids a layer, the roofs, a mesh drawn as a
-    figure), a map family's floors the brush plugin's (`plugins/brush/app/overview_floors.hpp`)
-    and a model's frame the morph plugin's (`plugins/morph/overview_mesh.hpp`). The game brings
+    figure), a map family's floors the brush plugin's (`genres/brush/app/overview_floors.hpp`)
+    and a model's frame the morph plugin's (`genres/morph/overview_mesh.hpp`). The game brings
     only an adapter: its items and their respawn times, its players' colours, its demo's
     entities. A new map or model family adds its reader's overview call beside the others.
 
@@ -1386,8 +1386,8 @@ step lands with its test and its lab. The source of any GPL program is read only
 **Two licences.** The engine, Fall Line and the genre plugins are under the Mozilla Public License
 2.0 (`LICENSE`), so a game on the engine keeps its own licence. The classic-game port is under the
 GNU General Public License, version 2 or (at your option) any later version
-(`LICENSES/GPL-2.0.txt`): the classic formats and the first-person move (`plugins/brush`, `morph`,
-`move`, `rooms`), the shooter kit (`plugins/shooter`, `shooterbots`, `classic`, `progs`,
+(`LICENSES/GPL-2.0.txt`): the classic formats and the first-person move (`genres/brush`, `morph`,
+`move`, `rooms`), the shooter kit (`genres/shooter`, `shooterbots`, `classic`, `progs`,
 `classicenhance`) and this game, `games/shooters_edge`, each with a `LICENSE.md` (README §
 License). MPL-2.0 is
 GPL-compatible, so Shooter's Edge links the engine and the whole program is GPL; MPL code never
@@ -1521,9 +1521,9 @@ Decided with the `plugins` skill's questions; dependencies run game → plugin �
 | `engine/render` | A static-geometry pass with lightmap atlases and animated light styles, vertex-animated (morph) meshes with frame interpolation, sprites, a palette-and-colour-map look as a post option, dynamic point lights, scrolling and warped materials, sky layers and boxes, portal-free PVS culling as a visibility input to the existing instance culling | Each is a mechanism; the BSP specifics that feed it are the `brush` plugin's |
 | `engine/net` | The replication layer (M17f) used by the native protocol; a channel on the classic protocol needs only the sockets, the simulated network and the capture | The native protocol is the engine's own; the compatible one is the game's |
 | `engine/play` | The play contract grown for a first-person game: an angle axis kind on the protocol's grid, a step whose length the input sets (a usercmd's milliseconds), several players a run | Any first-person game an agent plays through `ge` |
-| `plugins/brush` (new) | The brush world: BSP29 and BSP2 loading, the PVS and PHS, clip hulls and the trace through them, brush models, the entity lump's parser, the lightmap and texture data with animation sequences; `app/`: feeding the world pass | Any game on this map format (single-player, multiplayer, a mod's own game) |
-| `plugins/shooter` (new) | The classic protocol family's wire, net channel and info strings, which both classic games' protocols share (`protocol/`, M60a); the first-person shooter's movement model (ground and air acceleration, friction, stepping, ducking, water, jumping, the strafe and bunny-hop behaviour players rely on), the classic game loop (the server's frame on the run clock, entities by movetype, thinking, pushers, touches, the area tree, a player's packet and commands) behind a game-program seam any program plugs into, the client's commands and prediction, hitscan and projectile helpers over a trace callback, the view's bob and roll, the bot's aim and movement hands on M16 | Any FPS on the engine, whatever its map format |
-| `plugins/progs` (built, M18c, M18d) | The QC VM: the progs loader and checker, the interpreter, entity and global memory, strings, the builtin table a game fills, errors with a QC stack trace, the profiler, the extension registry, the tests' assembler and the `qc` tool `ge qc` hands off to; the QC compiler (M18d) | Any game that runs QC bytecode (a single-player game, a multiplayer one, a mod's standalone game) |
+| `genres/brush` (new) | The brush world: BSP29 and BSP2 loading, the PVS and PHS, clip hulls and the trace through them, brush models, the entity lump's parser, the lightmap and texture data with animation sequences; `app/`: feeding the world pass | Any game on this map format (single-player, multiplayer, a mod's own game) |
+| `genres/shooter` (new) | The classic protocol family's wire, net channel and info strings, which both classic games' protocols share (`protocol/`, M60a); the first-person shooter's movement model (ground and air acceleration, friction, stepping, ducking, water, jumping, the strafe and bunny-hop behaviour players rely on), the classic game loop (the server's frame on the run clock, entities by movetype, thinking, pushers, touches, the area tree, a player's packet and commands) behind a game-program seam any program plugs into, the client's commands and prediction, hitscan and projectile helpers over a trace callback, the view's bob and roll, the bot's aim and movement hands on M16 | Any FPS on the engine, whatever its map format |
+| `genres/progs` (built, M18c, M18d) | The QC VM: the progs loader and checker, the interpreter, entity and global memory, strings, the builtin table a game fills, errors with a QC stack trace, the profiler, the extension registry, the tests' assembler and the `qc` tool `ge qc` hands off to; the QC compiler (M18d) | Any game that runs QC bytecode (a single-player game, a multiplayer one, a mod's standalone game) |
 | `games/shooters_edge/` | The rules of a match as a game program on the loop's seam (`sim/`: the native program, the test arena and the scripted match, M18o2; the adapter that lets a loaded progs drive the seam, `qc_program.hpp`, M18c), the server (`server/`: the mod server, M18p: the builtins by number, the extensions, the hooks, the clients, the test mod and a match with bots; the dedicated server, M18f), the client (prediction, interpolation, the HUD, menus, the console's commands), the protocol (native and compatible), demos, its labs, its play contract, the dedicated server executable | What makes Shooter's Edge Shooter's Edge |
 
 **The one exception to C++ only.** QC is executed, never written into the engine: the VM
@@ -1538,11 +1538,11 @@ AGENTS.md and the non-goals in `docs/goals.md` state this exception.
 | --- | --- | --- |
 | Fixed-step simulation, deterministic | `loop/run_clock` at 120 Hz; `core/libm`; goldens; labs as determinism tests | The server's frame runs on the run clock at its own rate (77 Hz, the classic tick); each player's move runs on its usercmd's milliseconds, as the protocol defines it. QC floats are 32-bit and its math builtins call `core/libm`, so a server replays to the bit from its input log (M18c, M18f) |
 | Files and archives | Embedded blobs; the labs' inflater | `engine/vfs`, inflate shipped (M18a) |
-| A map format with visibility and collision | A heightfield world (`plugins/mountain`) | `plugins/brush` (reading: M32b; clip hulls, PHS: M18b), `plugins/shooter/bsp_world.hpp` (the hulls as the server's brush models) |
-| Scripting for mods | `plugins/progs` (M18c), the stated exception: the VM runs assembled bytecode to the bit and drives the loop's seam through `games/shooters_edge/sim/qc_program.hpp` (`qc` lab) | The builtin catalogue, the map's entity text and the allocate rules (M18p); the compiler (M18d) |
-| Player movement and weapons | `plugins/move` (M28): the mover for any genre, the classic arena row among its presets, strafe jumping charted (`docs/movement.md`); `plugins/shooter` (M18o1): the classic player move in floats over clip hulls, held to its recordings on every scenario (`pmove` lab); (M18e) the engine's mover and swimmer on the classic numbers (`row.hpp`) over a brush world's hulls (`hull_world.hpp`, its water, slime and lava laid as `engine/water` volumes), held to the same recordings within their own tolerance on 28 of the 35 scenarios (`pmove` lab, `docs/movement.md` § The classic row) | The weapons: `plugins/shooter` (M18e) |
-| A server with many clients | `engine/net` links, channels, sessions, NAT, the simulated network, captures; `plugins/shooter` (M18o2): the classic loop (the server's frame on the run clock, entities by movetype, thinking, pushers, touches, the area tree, a player's packet and commands) behind a game-program seam, and `games/shooters_edge/sim`'s native program playing a scripted match that replays to the bit (`se-loop` lab) | The bytecode program on that seam (M18p); the server's clients and bots (M18f); the compatible protocol (M18g); the native one on M17f's replication (M18h) |
-| Client prediction and interpolation | Planned in M17f; `plugins/shooter` (M18o2): the client's commands (rate, lengths, key shares, the protocol's grids) and its prediction from the protocol's quantized state, with error smoothing and other players run forward | M17f lands the generic layer; the game's interpolation of other entities and its client over `plugins/shooter` (M18h) |
+| A map format with visibility and collision | A heightfield world (`genres/mountain`) | `genres/brush` (reading: M32b; clip hulls, PHS: M18b), `genres/shooter/bsp_world.hpp` (the hulls as the server's brush models) |
+| Scripting for mods | `genres/progs` (M18c), the stated exception: the VM runs assembled bytecode to the bit and drives the loop's seam through `games/shooters_edge/sim/qc_program.hpp` (`qc` lab) | The builtin catalogue, the map's entity text and the allocate rules (M18p); the compiler (M18d) |
+| Player movement and weapons | `genres/move` (M28): the mover for any genre, the classic arena row among its presets, strafe jumping charted (`docs/movement.md`); `genres/shooter` (M18o1): the classic player move in floats over clip hulls, held to its recordings on every scenario (`pmove` lab); (M18e) the engine's mover and swimmer on the classic numbers (`row.hpp`) over a brush world's hulls (`hull_world.hpp`, its water, slime and lava laid as `engine/water` volumes), held to the same recordings within their own tolerance on 28 of the 35 scenarios (`pmove` lab, `docs/movement.md` § The classic row) | The weapons: `genres/shooter` (M18e) |
+| A server with many clients | `engine/net` links, channels, sessions, NAT, the simulated network, captures; `genres/shooter` (M18o2): the classic loop (the server's frame on the run clock, entities by movetype, thinking, pushers, touches, the area tree, a player's packet and commands) behind a game-program seam, and `games/shooters_edge/sim`'s native program playing a scripted match that replays to the bit (`se-loop` lab) | The bytecode program on that seam (M18p); the server's clients and bots (M18f); the compatible protocol (M18g); the native one on M17f's replication (M18h) |
+| Client prediction and interpolation | Planned in M17f; `genres/shooter` (M18o2): the client's commands (rate, lengths, key shares, the protocol's grids) and its prediction from the protocol's quantized state, with error smoothing and other players run forward | M17f lands the generic layer; the game's interpolation of other entities and its client over `genres/shooter` (M18h) |
 | Demos | The input log (`play/inputs`), recordings (`ge record`) | Client demos and MVD read and written, seek by snapshot (M18h) |
 | Rendering | Dawn, the pass table, instances with Hi-Z culling, shadows, TAA-U, bloom, post, skinning; lavapipe in the container | The static-geometry pass with lightmaps and light styles, morph meshes, sprites, sky layers, warps, the classic look, dynamic lights, PVS culling (M18i) |
 | Sound | The synth, the meter, WAV writing | Sampled voices, spatial sound, ambient sounds by leaf (M18j) |
@@ -1676,7 +1676,7 @@ existing server program and an existing client against ours, run as black boxes 
 Built on the existing frame (`docs/rendering.md`), measured in the container on lavapipe like
 every pass, and judged by captioned screenshots:
 
-- **The world** (`plugins/brush/app/bsp_draw.hpp`): one static vertex buffer for the map's
+- **The world** (`genres/brush/app/bsp_draw.hpp`): one static vertex buffer for the map's
   faces, sorted by kind and drawn a kind a call. **The cull** (`bsp_cull.hpp`, `r_cull`): the
   potentially visible set of the eye's leaf on the CPU (a brush model's faces always in it), then
   on the GPU each face's box against the frustum and the depth pyramid in two phases (last
@@ -1830,7 +1830,7 @@ every pass, and judged by captioned screenshots:
   a straight line to their radius; the modern draws them as point lights. **The screen's blend**
   (`render/post.hpp`'s `set_post_blend`): the liquid round the eye, the powers held and a hurt's
   fading red folded into one colour and share the post pass mixes in after its grade.
-- **Two looks, one renderer** (`plugins/classic/app/look.hpp`, every shooter's on classic maps, its
+- **Two looks, one renderer** (`genres/classic/app/look.hpp`, every shooter's on classic maps, its
   cvars registered with each game's own defaults; the game's joins in
   `games/shooters_edge/app/look.hpp`): the classic look (crisp
   texels, the lightmaps and their styles, the map's own sky, no bloom, and the post pass's grade
@@ -1863,7 +1863,7 @@ improves them.
 
 **The server (M18f).** One host (`games/shooters_edge/server/host`) runs a server on the
 classic loop: its slots are empty, a remote client's (its packets handed to the frame in arrival
-order) or a bot's, filled by a command source (`plugins/shooterbots/cmd_source.hpp`) that reads the
+order) or a bot's, filled by a command source (`genres/shooterbots/cmd_source.hpp`) that reads the
 server and returns a usercmd; the host puts it on the protocol's grid and packs it into a packet
 like a client's, so a bot's commands run exactly as a person's. Every frame is logged (the slot
 events, the packets, the hash after it), and the log replays the run to the bit with no bot at
@@ -1954,7 +1954,7 @@ server, on in the window's own match) are rules a vote may change for the map; a
 the helpers (the server-only user info key `*rjump 1`, visible to all) may use both anyway. A
 refused press is told in a game's words ("The rocket jump helper is off on this server.", "You
 have no rocket launcher.", "You have no rockets."). One code for both games' rules
-(`server/rjump_rules.hpp` over `plugins/shooter/rjump_assist.hpp`); a compiled module answers its
+(`server/rjump_rules.hpp` over `genres/shooter/rjump_assist.hpp`); a compiled module answers its
 own impulses.
 
 **The lobby (M18q).** Before the match, on M17d's sessions: the players and their pings, teams,
@@ -2046,7 +2046,7 @@ recorded for `ge why`, and its play is measured against people's input logs with
 so a change to a bot is shown before and after: frags, deaths, items held and humanness.
 
 **Bots as a team (M18r7).** With `teamplay 1` the bots of one team share a plan
-(`plugins/shooterbots/team.hpp`), redone every half second, built on how a team game is
+(`genres/shooterbots/team.hpp`), redone every half second, built on how a team game is
 won: equipment and survival before frags, the best armour's area held, the quad timed and taken
 before the other team, the quad carried to where the enemy was last called out, items left to
 the teammate who needs them, backpacks taken to stack ammunition, and no shot fired across a
@@ -2081,7 +2081,7 @@ he is full on), and the best armour, the launcher and the lightning gun to a tea
 quad, pointing at it with his status; the quad's carrier sweeps the key areas.
 
 **Ears, a map of the team, and an area kept (M18r10).** A bot hears what his client is sent, by
-his skill (`plugins/shooterbots/hearing.hpp`, the game's samples in `shooterbots/ears.hpp`): an expert takes in
+his skill (`genres/shooterbots/hearing.hpp`, the game's samples in `shooterbots/ears.hpp`): an expert takes in
 every sound, knows every sample and judges the distance to a tenth; an average player takes in a
 close or unique sound (a pickup, a power, a spawn) most of the time and a far shot seldom; a novice
 hears only what is close and never what a sample means. A pickup heard is put on the item of that
@@ -2100,7 +2100,7 @@ buttons (`shooterbots/buttons.hpp`) come off its own entities: a `func_button` w
 the rest touched, and the items within reach of the doors it opens are gone for through it by an
 average or expert player; a novice now and then shoots at, or walks into, any button he sees.
 
-**Temperaments (M18r11).** Beside his skill, a bot has a temperament (`plugins/shooterbots/temper.hpp`)
+**Temperaments (M18r11).** Beside his skill, a bot has a temperament (`genres/shooterbots/temper.hpp`)
 that decides which fights he takes, sizing each up as might against might: his body (health and
 what his armour saves) times his arms (the weapon's factor, three for the quad), against what he
 believes of the enemy's (`shooterbots/foe_ledger.hpp`). That belief is built from what he hears: the weapon an
@@ -2115,7 +2115,7 @@ goes after a sound and turns at 70. A bot outmatched by an enemy he sees turns f
 reach away from that enemy, or for his nearest teammate. An enemy in sight within 192 units is fought whatever the
 odds: turning away only shows him a back. The labs take `--tempers` (`a`, `b`, `c`).
 
-**Personalities (M18r11b).** A bot is a set of traits (`plugins/shooterbots/traits.hpp`), each from 1
+**Personalities (M18r11b).** A bot is a set of traits (`genres/shooterbots/traits.hpp`), each from 1
 to 10: its aim with each kind of weapon (the scattergun, the spikers, the grenades, the rockets, the
 arc), its reaction, its timing of items, its knowledge of the map, camping, discipline, moves,
 hearing, communication, teamplay, aggression and the dodge. Novice, average, expert and perfect are presets
@@ -2131,7 +2131,7 @@ reaction are read smoothly, the hands taken up anew with each kind of weapon. Th
 `--traits` (each player's changes over his preset, `aim_rl=9/timing=3`) and print every bot's
 traits.
 
-**Reactions (M18r11c).** A reaction is drawn for each sighting (`plugins/shooterbots/aim.hpp`
+**Reactions (M18r11c).** A reaction is drawn for each sighting (`genres/shooterbots/aim.hpp`
 `draw_reaction`): another enemy taken up, or the same one back after 0.3 s out of sight. Half of
 the draws lie evenly between the low and the median, the rest thin out to the high, since people's
 reaction times are skewed to the slow side: a reaction trait of 8 draws 140 to 220 ms round 160, a
@@ -2147,7 +2147,7 @@ reaction plus 100 ms (a quick player, trait 8) to 200 ms (a slow one, trait 2) a
 it steps across the line to him, left and right, turning back at drawn times (an expert's dodge
 trait 8 every 0.2 to 0.6 s, seldom running straight; a 2 every 0.45 to 1.35 s, half the key, half
 the time straight at him), and never to a side the player's box would leave the floor, meet a wall
-or stand in a liquid on (`plugins/shooterbots/dodge.hpp`). Not on a jump the route proved, a lift, at a
+or stand in a liquid on (`genres/shooterbots/dodge.hpp`). Not on a jump the route proved, a lift, at a
 door or in the water. Every bot's hit rate fell from 30 % to 27 % on e1m2 with it. Standing (on an
 item, waiting for one), or holding its area, a bot with nobody in sight watches the ways in
 (`shooterbots/watch.hpp`): for each of the area's entries in the map plan, the first node of the way in it
@@ -2230,7 +2230,7 @@ existing one, built beside the checkout and never in the tree; the bots are ours
   people of the same match side by side; given a folder of matches, it sets them side by side so a
   change to a bot is read against the same people.
 
-**Place names (`.loc` files).** `plugins/classic/locs.hpp` reads a map's place names in the
+**Place names (`.loc` files).** `genres/classic/locs.hpp` reads a map's place names in the
 community's `.loc` format (one point a line, `x y z name`, coordinates in eighths of a unit, the
 `$loc_name_<key>` macros expanded) and names any point by its nearest. The files themselves are
 the community's and carry no licence this repository can take, so none is committed: a game folder
@@ -2273,7 +2273,7 @@ list is in `porting/shooters-edge/survey.md`.
 ### The quick weapon
 
 A fire key that fires the best weapon carried, then puts the usual one back, all on the client
-(`plugins/shooter/quick_weapon.hpp` for any shooter, `client/quick_fire.hpp` the game's wiring),
+(`genres/shooter/quick_weapon.hpp` for any shooter, `client/quick_fire.hpp` the game's wiring),
 so it works in the window's own match and on any server joined: it asks only for what a player
 could, a weapon by its key (`impulse`) and the attack.
 
@@ -2300,7 +2300,7 @@ switches as any weapon key does. Lab: `se-quickweapon` (its `tap-chart`).
 ### Weapon groups
 
 The number keys pick from groups of weapons instead of one weapon each, on the client
-(`plugins/shooter/weapon_groups.hpp` for any shooter, `client/weapon_groups.hpp` the game's
+(`genres/shooter/weapon_groups.hpp` for any shooter, `client/weapon_groups.hpp` the game's
 wiring), so it works in the window's own match and on any server joined.
 
 | Cvar | Default | What it does |
@@ -2332,7 +2332,7 @@ Every row lands its labs (G9), and every lab runs headless in the container:
 | `bsp` | picture | A map from above: leaves, the PVS of a point, hulls, entities; lump sizes and limits |
 | `qc` | sim | A progs run: the test program's statements and calls per function at five sizes (a heatmap), builtins hit, a fault's QC stack trace, opcode throughput by group (a box chart) (built, M18c) |
 | `pmove` | scenario | Scripted movement on fixture maps: ground acceleration, air control, strafe jumping, bunny hopping, stairs, ramps, water; trajectories charted against the committed recordings (built, M18o1) |
-| `framemove` | scenario | The original player move (`plugins/shooter/framemove.hpp`) against its 35 recorded scenarios (`tests/golden/shooter_framemove.txt`) over the classic move's scenes: each scenario's worst position and velocity error and first step out, a chart of the worsts, every path from the side over the scene's brushes (built, M18s3) |
+| `framemove` | scenario | The original player move (`genres/shooter/framemove.hpp`) against its 35 recorded scenarios (`tests/golden/shooter_framemove.txt`) over the classic move's scenes: each scenario's worst position and velocity error and first step out, a chart of the worsts, every path from the side over the scene's brushes (built, M18s3) |
 | `se-loop` | scenario | The classic loop on the test arena: two clients over latency and loss, a rocket, a bouncing grenade, a door a player blocks, a plat; the program's events and the loop's counts, paths from above and the side, the door and the plat against the clock, the prediction's corrections; the thrown entities against their recorded vectors (built, M18o2) |
 | `se-parity` | scenario | The same scripted inputs through our movement and an existing server's, measured against each other within a tolerance (`--server` and `--ours`; without them "not run" with its commands; the parity hall map, built, M18e) |
 | `se-baseline` | scenario | The baseline mod compiled from its sources and played by bots on the arena with its door and plat: the build's counts, frags and deaths, obituaries by weapon, pickups, every path and missile from above, the frags and the movers' heights against the clock (built, M18d) |
@@ -2377,7 +2377,7 @@ during the work is added when it is found and recorded in `docs/goals/ge-backlog
 | `ge server --map=<m> --bots=<n> --for=<s>` | A headless dedicated server running bots, its input log and digest, for `ge replay`, `ge state` and `ge diverge` |
 | `ge demo info/frames/shot/diff <demo>` | A demo decoded to text frame by frame, a frame pictured, two demos compared to their first difference |
 | `ge net inspect --protocol=classic <pcap>` | A capture decoded as the classic protocol's messages (the net channel, every server and client message, the deltas) |
-| `ge pmove [<scenario>]` | A recorded movement scenario's trajectory as a table (each line's recorded origin beside the classic move's and the engine row's errors, the worst of each against the tolerance) and, with `--chart=<prefix>`, its path from above and from the side and the errors by command as SVG and PNG; no scenario lists the recording's (the shooter plugin's `shooter` tool, `plugins/shooter/pmove_tool.hpp`) |
+| `ge pmove [<scenario>]` | A recorded movement scenario's trajectory as a table (each line's recorded origin beside the classic move's and the engine row's errors, the worst of each against the tolerance) and, with `--chart=<prefix>`, its path from above and from the side and the errors by command as SVG and PNG; no scenario lists the recording's (the shooter plugin's `shooter` tool, `genres/shooter/pmove_tool.hpp`) |
 | `ge bot run/compare/sweep` | Bots on a map for a time, two bot builds or profiles against each other, a knob swept; frags, humanness and the decisions behind a fight |
 | `ge console <server> "<command>"` | A command or cvar run in a headless server or client, its output returned |
 | `ge play` with angle axes | An agent at the controls of a first-person game: look angles on the protocol's grid, the usercmd's milliseconds, several players a run |

@@ -30,6 +30,8 @@
 
 #include "camera/pose.hpp"
 #include "classic/enhance/weapons.hpp"
+#include "shooters_edge/classicenhance/labs/fixtures.hpp"
+#include "shooters_edge/classicenhance/source.hpp"
 #include "core/math.hpp"
 #include "gpu/device.hpp"
 #include "lab/lab.hpp"
@@ -38,8 +40,6 @@
 #include "render/explosions.hpp"
 #include "render/muzzle.hpp"
 #include "render/particles.hpp"
-#include "shooters_edge/classicenhance/labs/fixtures.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
 #include "vfs/pak.hpp"
 #include "viewmodel/raster.hpp"
 
@@ -520,7 +520,7 @@ const gl::LabSpec kSpec{
     "classic-weapons-fire",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "plugins/classic/enhance/weapons",
+    "genres/classic/enhance/weapons",
     "classicenhance",
     "Does each classic weapon fire its own muzzle fire from its own barrel, riding the firing "
     "frames, with the file's flash gone?",

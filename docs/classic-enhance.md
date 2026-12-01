@@ -42,7 +42,7 @@ leaves it; the full game is the player's own copy, for them alone. So the pipeli
 
 Only the steps that are about the pack live here. The renderer's own effects (fog, reflections,
 glow, eye adaptation, shadows) belong to the engine and apply to any level; the rebaked light is
-the lightmaps work's (`plugins/brush`, M40) and this plugin only calls it.
+the lightmaps work's (`genres/brush`, M40) and this plugin only calls it.
 
 ## Running it
 
@@ -225,11 +225,11 @@ between CPU and GPU reruns the stage.
 ## The held weapons
 
 The pack's first-person weapons (`progs/v_*.mdl`) are drawn through the engine's view-model layer
-(`engine/viewmodel`, `docs/rendering.md` § The view model); `plugins/classic/enhance/weapons.hpp`
+(`engine/viewmodel`, `docs/rendering.md` § The view model); `genres/classic/enhance/weapons.hpp`
 is the bridge, and like everything here it reads the player's own pack and writes nothing that
 ships.
 
-- **The form**: the classic model reader (`plugins/morph`) reads each file; `held_from_morph`
+- **The form**: the classic model reader (`genres/morph`) reads each file; `held_from_morph`
   turns every frame into the held frame in metres. The files author a held weapon at the eye
   (+x forward, +y left, +z up), so no grip mount is needed: the classic row
   (`classic_weapon_row`) holds it at the eye with no offset, and the bob, the lag on a turn and
@@ -293,7 +293,7 @@ the whole set is about 2.5 MB against the original 3.2 MB.
 ## The models
 
 The pack's models (`progs/*.mdl`) are vertex-animated: a few hundred triangles, a skin or a few,
-and every frame a full set of positions. `plugins/morph` reads them (and the sprites) into one
+and every frame a full set of positions. `genres/morph` reads them (and the sprites) into one
 view; the models stage (`games/shooters_edge/classicenhance/models.hpp`) writes each as one binary glTF:
 
 - **Skins** go through the texture enhancer at `--scale` (glowing texels as an emissive picture).
@@ -307,7 +307,7 @@ view; the models stage (`games/shooters_edge/classicenhance/models.hpp`) writes 
   and the weight clips back (`assets/pose.hpp`'s `sample_weights` and `morph_mesh`), so
   `labs models --model=<cache>/models/<name>.glb` draws a cached model's clips frame by frame.
 - **Replaced effects**: `replaced.txt` lists the files the engine draws its own effect in place of
-  (`plugins/classic/enhance/replace.hpp`): the explosion, flare and bubble sprites, and the torches'
+  (`genres/classic/enhance/replace.hpp`): the explosion, flare and bubble sprites, and the torches'
   painted flames, which become the brush renderer's fire. A torch model keeps its stick and cage
   and loses the triangles whose skin glows, so the engine's fire burns where the painted flame was.
 

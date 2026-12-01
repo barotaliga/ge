@@ -26,20 +26,28 @@ std::vector<float> tone(double hz, double rate, size_t n) {
   return x;
 }
 
-// The share of the middle 1024 samples' energy in bins [k0, k1], dB, through a full Hann window.
-double band_db(const std::vector<float>& x, size_t k0, size_t k1) {
-  const au::Fft fft(1024);
-  const std::vector<double> win = au::stft_window(1024, false);
-  std::vector<au::Bin> buf(1024);
-  const size_t at = x.size() / 2 - 512;
-  for (size_t i = 0; i < 1024; i++) buf[i] = au::Bin(double(x[at + i]) * win[i], 0.0);
-  fft.transform(buf, false);
-  double in = 0, all = 0;
-  for (size_t k = 0; k <= 512; k++) {
-    all += std::norm(buf[k]);
-    if (k >= k0 && k <= k1) in += std::norm(buf[k]);
-  }
-  return 10 * ge::core::libm::log(in / all + 1e-30) / ge::core::libm::log(10.0);
+// The power in each of the 513 bins of the middle 1024 samples, Hann windowed.
+std::vector<double> middle_power(const std::vector<float>& x) {
+  constexpr size_t kN = 1024;
+  const std::vector<double> hann = au::stft_window(kN, false);
+  const size_t first = x.size() / 2 - kN / 2;
+  std::vector<au::Bin> spectrum;
+  spectrum.reserve(kN);
+  for (size_t i = 0; i < kN; i++) spectrum.emplace_back(hann[i] * double(x[first + i]), 0.0);
+  au::Fft(kN).transform(spectrum, false);
+  std::vector<double> power(kN / 2 + 1);
+  for (size_t k = 0; k < power.size(); k++) power[k] = std::norm(spectrum[k]);
+  return power;
+}
+
+// How much of that power lies in bins lo..hi (both kept), in dB of the whole.
+double band_db(const std::vector<float>& x, size_t lo, size_t hi) {
+  const std::vector<double> power = middle_power(x);
+  double total = 0, band = 0;
+  for (double p : power) total += p;
+  for (size_t k = lo; k <= hi && k < power.size(); k++) band += power[k];
+  const double share = band / total + 1e-30;
+  return 10 * ge::core::libm::log(share) / ge::core::libm::log(10.0);
 }
 
 }  // namespace

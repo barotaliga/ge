@@ -1,4 +1,4 @@
-// Quake II's weapons as any rules fire them (plugins/classic/q2_arms.hpp): a firing hand's
+// Quake II's weapons as any rules fire them (genres/classic/q2_arms.hpp): a firing hand's
 // period is its fire run plus the step back to ready (the shotgun 12 steps, 1.2 s; the rail 16),
 // with one shot a once-fired weapon's run; the chaingun's spin fires 1, then 2, then 3 bullets a
 // step; a blow's push is 500 x knockback / mass and 1600 x on oneself; every weapon has its fire

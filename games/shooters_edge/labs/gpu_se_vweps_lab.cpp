@@ -1,5 +1,5 @@
 // LAB `se-vweps`: DO PLAYERS CARRY THE WEAPON THEY HOLD? The first classic game's visible weapons
-// (plugins/classic/vweps.hpp): the server's list (the common server mod's, `//vwep vwplayer w_axe
+// (genres/classic/vweps.hpp): the server's list (the common server mod's, `//vwep vwplayer w_axe
 // ... w_light -`), each player's index into it, and the window drawing the body without its own
 // gun and the listed weapon on the body's frame (client/world_models.hpp's `filtered_models`).
 //
@@ -325,7 +325,7 @@ const gl::LabSpec kSpec{
     "se-vweps",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "plugins/classic/vweps (the visible weapons: the list, the stand-ins) drawn by "
+    "genres/classic/vweps (the visible weapons: the list, the stand-ins) drawn by "
     "client/world_models",
     "shooter",
     "Does each player carry the weapon he holds, his figure's own gun cut away, frame for frame?",

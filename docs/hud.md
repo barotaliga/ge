@@ -254,8 +254,8 @@ two halves.
   distance. The span follows the speed with a lag of about half a second, so a bump in the
   reading does not pump the zoom. Aloft, it opens with height above the ground. The minimap
   never paints the ground itself. It turns one picture.
-- **The mountain's (`plugins/mountain`)**: the ground image, **baked once a map** off the
-  frame's thread. It reuses the map picture's drawing (`plugins/mountain/picture`): the snow
+- **The mountain's (`genres/mountain`)**: the ground image, **baked once a map** off the
+  frame's thread. It reuses the map picture's drawing (`genres/mountain/picture`): the snow
   shaded by height and lit from the upper left, the contours, rock where the face is too steep
   for snow, the groomed runs, the woods with every tree, the village's streets and its
   buildings. It is baked at about a pixel every metre and a half, and capped at a size a

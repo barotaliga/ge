@@ -1,7 +1,7 @@
 ---
 title: A light the frame cannot shadow must go dark, not shine through the walls
 date: 2026-11-26
-scope: plugins/brush/app/light_pick.cpp
+scope: genres/brush/app/light_pick.cpp
 concepts: [light-pick, light-pop, shadow-slot, light-fade, bsp-light-set, pvs-lights]
 ---
 

@@ -23,13 +23,13 @@
 #include <string>
 #include <vector>
 
+#include "shooters_edge/classicenhance/source.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "progs/file.hpp"
 #include "shooters_edge/bots/coop_episode.hpp"
 #include "shooters_edge/bots/coop_run.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "vfs/pak.hpp"
 

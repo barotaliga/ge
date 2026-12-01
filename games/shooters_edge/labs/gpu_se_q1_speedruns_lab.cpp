@@ -31,11 +31,11 @@
 #include <string>
 #include <vector>
 
+#include "shooters_edge/classicenhance/source.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/livemap/route.hpp"
 #include "vfs/pak.hpp"

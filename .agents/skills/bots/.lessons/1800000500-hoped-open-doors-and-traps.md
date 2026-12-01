@@ -1,7 +1,7 @@
 ---
 title: While every door is hoped open, a pit whose door out is still shut is still a trap for the chase
 date: 2026-11-30
-scope: plugins/shooterbots/way_through.cpp, plugins/shooterbots/way_gates.cpp
+scope: genres/shooterbots/way_through.cpp, genres/shooterbots/way_gates.cpp
 concepts: [hopeful, held-trap, shut-trap, prey, campaign-finishes, e1m4]
 ---
 

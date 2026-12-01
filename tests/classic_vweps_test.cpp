@@ -1,4 +1,4 @@
-// Visible weapons (plugins/classic/vweps.hpp): the stuffed line read as a server sends it, the
+// Visible weapons (genres/classic/vweps.hpp): the stuffed line read as a server sends it, the
 // names' files, the fixed list's weapon by view model, and the stand-ins made from a made figure
 // (a body, a gun out in front along +x in `stand1` and tucked in `axstnd1`, an axe the other way
 // round): the body keeps only itself, `w_shot` and `w_axe` are the figure's own pieces, and a

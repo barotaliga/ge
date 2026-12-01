@@ -1,4 +1,4 @@
-// plugins/classic/protocol/addr_list.hpp: a classic server's address list. Entries are added with a
+// genres/classic/protocol/addr_list.hpp: a classic server's address list. Entries are added with a
 // mask and a comment, refused in the server's words when malformed or already there, matched by
 // their mask with each hit counted, removed by address, row or all, and listed with their hits.
 //

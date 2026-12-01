@@ -26,6 +26,7 @@
 #include "brush/write.hpp"
 #include "camera/pose.hpp"
 #include "classic/enhance/weapons.hpp"
+#include "shooters_edge/classicenhance/source.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "fixtures.hpp"
@@ -33,7 +34,6 @@
 #include "lab/raster.hpp"
 #include "morph/read.hpp"
 #include "morph/write.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
 #include "vfs/pak.hpp"
 #include "viewmodel/raster.hpp"
 
@@ -511,7 +511,7 @@ const ge::lab::LabSpec kSpec{
     "classic-weapons",
     ge::lab::LabKind::picture,
     "game:shooters_edge",
-    "plugins/classic/enhance/weapons",
+    "genres/classic/enhance/weapons",
     "classicenhance",
     "Do the classic held weapons sit where Quake holds them and take the light of the "
     "map round the player?",

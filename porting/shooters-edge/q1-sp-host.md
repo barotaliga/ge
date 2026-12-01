@@ -54,10 +54,10 @@ Marks: [read] read in the source or in our code, [derived] worked out from what 
   frame's fall [read]. The Fiend's and the Rottweiler's leaps end this way, and so does any
   walking monster or walking corpse dropping off a ledge [derived].
 
-**Ours.** plugins/shooter/physics.cpp `check_water_transition` and `physics_step` play
+**Ours.** genres/shooter/physics.cpp `check_water_transition` and `physics_step` play
 `kSoundSplash` and `kSoundLand` with `start_sound`, which only appends to the `Server` sounds list
 [read]. Nothing in games/shooters_edge/server, client or net reads the `Server` sounds list for a QC
-program (the only readers are plugins/shooter/senses.cpp, the bots and the multiplayer mirror)
+program (the only readers are genres/shooter/senses.cpp, the bots and the multiplayer mirror)
 [read]. The program's own sounds go through `bi_sound` as `NetEvent`s, so they are heard; these
 two never are [derived].
 
@@ -84,9 +84,9 @@ water brush and checks that the frame's `out.events` holds a sound event named
   splits move by half a unit or less [derived].
 - The same widening is in the multiplayer engine of the same release [read].
 
-**Ours.** plugins/shooter/bsp_world.cpp copies each model's stored bounds unchanged into
+**Ours.** genres/shooter/bsp_world.cpp copies each model's stored bounds unchanged into
 the `BrushModel` mins and maxs; games/shooters_edge/server/bsp_map.cpp hands them to the map spec, and
-`set_brush_model` (plugins/shooter/server.cpp) sets them as the entity's size [read]. Only the
+`set_brush_model` (genres/shooter/server.cpp) sets them as the entity's size [read]. Only the
 `.bsp` item path in `bi_setmodel` widens by 1 [read].
 
 **Test.** On e1m1, the first door's `pos2` minus `pos1` after spawn: 2 units longer in the
@@ -168,7 +168,7 @@ server's time must advance by 1 s.
    blocker, and every entity moved so far goes back, relinked without touches [read].
 - A think that moves the pusher (the program's snap to the end point) just places it [read].
 
-**Ours.** plugins/shooter/push.cpp `push_move`: same candidates, rider rule, overlap test,
+**Ours.** genres/shooter/push.cpp `push_move`: same candidates, rider rule, overlap test,
 on-ground clearing, corpse flattening (and size zeroed), point rule and blocked call [read].
 Differences [read]:
 - the entity is placed by adding the move, not swept, and relinked without trigger touches and
@@ -262,7 +262,7 @@ ahead at the same height and 2 units off the line: the original's answer has z e
   entity stuck in a wall is carried on to its end each frame (and its touch called with the
   world), and traceline's trace_endpos is the end [read].
 
-**Ours.** plugins/shooter/trace.cpp `clip_links` replaces only on all-solid or a nearer
+**Ours.** genres/shooter/trace.cpp `clip_links` replaces only on all-solid or a nearer
 fraction and just sets start-solid otherwise; `clip_to_entity` ends an all-solid trace at its
 START [read].
 
@@ -315,7 +315,7 @@ server time, or more than 0.5 s ago [read].
 **Original.** Both truncate yaw and pitch toward zero to whole degrees before adding 360 to a
 negative [read]. The multiplayer engine of the same release does the same [read].
 
-**Ours.** plugins/progs/stdlib.cpp returns the fraction [read].
+**Ours.** genres/progs/stdlib.cpp returns the fraction [read].
 
 ## 15. The chase's axis choice (rank 3)
 

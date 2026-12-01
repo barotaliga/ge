@@ -35,6 +35,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { licenceOf } from "./clean-room.mjs";
 import { addReads, mayWrite, reads, setReads } from "./lift.mjs";
@@ -207,6 +208,26 @@ const READERS = new Set(["cat", "tac", "less", "more", "head", "tail", "sed", "a
   "cp", "rsync", "tar", "zip"]);
 const RECURSIVE = new Set(["rg", "ag", "ack"]);
 const GIT_READS = new Set(["show", "diff", "blame", "grep", "cat-file", "format-patch", "annotate", "archive"]);
+// A search for the licence alone (a header grep: "GPL", "SPDX-License-Identifier", "Copyright")
+// reads what licence a tree is under, not its code, so it is no read of the source.
+const LICENCE_WORD = /^(spdx|gpl|lgpl|agpl|gnu|general public|public licen[cs]e|free software|licen[cs]e|copyright|\(c\)|version|v?[0-9.]+ or later|or.later|any.later|mozilla|mpl|mit|bsd|apache)/i;
+export function licenceOnly(pattern) {
+  if (typeof pattern !== "string" || !pattern.trim()) return false;
+  const alts = pattern.split(/\\?\|/);
+  if (alts.some((alt) => !alt.trim())) return false; // an empty alternative matches every line
+  const pieces = alts.map((alt) => alt.replace(/\\[bBsw<>]|[\^$()[\]?*+.{}]/g, " ").trim());
+  // every piece a licence word, or no letters at all (a version's digits: `v(2|3)`), and one a word
+  return pieces.every((w) => !/[a-z]/i.test(w) || LICENCE_WORD.test(w)) &&
+    pieces.some((w) => /[a-z]/i.test(w) && LICENCE_WORD.test(w));
+}
+const GREPS = new Set(["grep", "egrep", "fgrep", "rg", "ag", "ack"]);
+function grepPattern(plain, all) {
+  const e = all.findIndex((a) => a === "-e" || a === "--regexp");
+  if (e >= 0) return all[e + 1];
+  const eq = all.find((a) => a.startsWith("--regexp="));
+  if (eq) return eq.slice(9);
+  return plain.find((a) => !a.startsWith("-"));
+}
 function words(cmd) {
   let i = 0;
   while (i < cmd.length && (/^\w+=/.test(cmd[i]) || ["sudo", "env", "time", "nice", "command", "exec", "xargs"].includes(cmd[i]))) i++;
@@ -217,7 +238,7 @@ export function accesses(tool, input, cwd) {
   const reads = [], writes = [];
   const at = (p, base) => resolve(base, p.replace(/^~(?=\/|$)/, homedir()));
   if (tool === "Read" || tool === "NotebookRead") input?.file_path && reads.push({ path: at(input.file_path, cwd), recursive: false });
-  else if (tool === "Grep") reads.push({ path: at(input?.path || ".", cwd), recursive: true });
+  else if (tool === "Grep") { if (!licenceOnly(input?.pattern) || input?.["-A"] || input?.["-B"] || input?.["-C"] || input?.context) reads.push({ path: at(input?.path || ".", cwd), recursive: true }); }
   else if (["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(tool)) {
     const p = input?.file_path ?? input?.notebook_path;
     if (p) writes.push(at(p, cwd));
@@ -262,6 +283,8 @@ export function accesses(tool, input, cwd) {
         const files = plain.filter((a) => !a.startsWith("-")).slice(plain.some((a) => /^(-e|--expression|-f)/.test(a)) ? 0 : 1);
         for (const f of files) writes.push(at(f, dir));
       }
+      // (with no lines of context round the match, which would show the code beside it)
+      if (GREPS.has(verb) && licenceOnly(grepPattern(plain, args)) && !args.some((a) => /^(-\w*[ABC]\d*|--(after|before)?-?context)/.test(a))) continue;
       if (READERS.has(verb) ) {
         const recursive = RECURSIVE.has(verb) || plain.some((a) => /^-\w*[rR]/.test(a) || a === "--recursive");
         for (const a of plain) {
@@ -441,16 +464,23 @@ export function selftestCases() {
     C("ignored", "Read MIT-licensed code", "Read", { file_path: join(mit, "lib.c") }, [], "allow"),
     C("ignored", "Read MPL-2.0 code (its licence names the GPL as a secondary licence)", "Read", { file_path: join(mpl, "lib.c") }, [], "allow"),
     C("ignored", "Read another worktree of this repository", "Bash", { command: `cat ${join(wt, "tools/lint.sh")}` }, [], "allow"),
+    C("ignored", "Grep a GPL-3 tree for its licence header only", "Grep", { pattern: "GNU General Public License|SPDX-License-Identifier", path: gpl3 }, [], "allow"),
+    C("ignored", "grep -rl a GPL-2 tree for Copyright lines", "Bash", { command: `grep -rl "Copyright" ${gpl2}` }, [], "allow"),
+    C("ignored", "a loop greps each tree for its licence's version, piped to head", "Bash", { command: `for d in ${gpl2} ${gpl3}; do grep -rh -iE "version [23]|any later|GNU General" $d | head -4; done` }, [], "allow"),
+    C("read", "sed prints a source file's first 30 lines (its header and the code after it)", "Bash", { command: `sed -n 1,30p ${join(gpl3, "neo/game/player.cpp")}` }, [], "record GPL-3.0-or-later"),
+    C("read", "a grep whose pattern has an empty alternative matches every line", "Bash", { command: `grep -rn "GPL|" ${gpl2}` }, [], "record GPL-2.0-or-later"),
+    C("read", "grep a licence word with lines of context round it", "Bash", { command: `grep -rn -A20 GPL ${gpl2}` }, [], "record GPL-2.0-or-later"),
+    C("read", "grep a code word beside a licence word", "Grep", { pattern: "GPL|physics", path: gpl2 }, [], "record GPL-2.0-or-later"),
     C("ignored", "Read a GPL directory of another worktree of this repository", "Read", { file_path: join(wt, "games/shooter/rules.cpp") }, [], "allow"),
-    C("ignored", "Read our own GPL plugin's code", "Read", { file_path: join(ROOT, "plugins/shooter/aim_help.cpp") }, [], "allow"),
+    C("ignored", "Read our own GPL plugin's code", "Read", { file_path: join(ROOT, "genres/shooter/aim_help.cpp") }, [], "allow"),
     C("ignored", "Read engine code", "Read", { file_path: join(ROOT, "tools/lift.mjs") }, [], "allow"),
     C("write", "Edit engine code after a GPL-2 read", "Edit", { file_path: join(ROOT, "engine/core/prng.hpp") }, g2, "deny"),
-    C("write", "Write a GPL-2 plugin's code after a GPL-2 read", "Write", { file_path: join(ROOT, "plugins/shooter/new_move.cpp") }, g2, "allow"),
+    C("write", "Write a GPL-2 plugin's code after a GPL-2 read", "Write", { file_path: join(ROOT, "genres/shooter/new_move.cpp") }, g2, "allow"),
     C("write", "Write a clean-room brief after a GPL-2 read", "Write", { file_path: join(ROOT, "docs/clean-room/step/answers.md") }, g2, "allow"),
     C("write", "Edit a skill's Markdown after a GPL-2 read", "Edit", { file_path: join(ROOT, ".agents/skills/lift/SKILL.md") }, g2, "allow"),
     C("write", "shell redirect into engine code after a GPL-2 read", "Bash", { command: `cat > ${join(ROOT, "engine/core/new.cpp")} <<'EOF'\nint q;\nEOF` }, g2, "deny"),
     C("write", "sed -i on a Fall Line file after a GPL-2 read", "Bash", { command: `sed -i s/a/b/ games/fall_line/sim/step.cpp` }, g2, "deny"),
-    C("write", "Edit a GPL-2 plugin's code after a GPL-3 read", "Edit", { file_path: join(ROOT, "plugins/shooter/new_move.cpp") }, g3, "deny"),
+    C("write", "Edit a GPL-2 plugin's code after a GPL-3 read", "Edit", { file_path: join(ROOT, "genres/shooter/new_move.cpp") }, g3, "deny"),
     C("write", "Edit engine code with nothing read", "Edit", { file_path: join(ROOT, "engine/core/prng.hpp") }, [], "allow"),
   ];
   return { tmp, cases };
@@ -476,6 +506,22 @@ function selftest(args) {
     }
     const line = JSON.stringify({ cwd: "/w", message: { content: [{ type: "tool_use", name: "Read", input: { file_path: "/x" } }] } });
     if (toolCalls(line)[0]?.input?.file_path !== "/x") { console.error("licence-guard selftest: the transcript reader missed a tool call"); ok = false; }
+    // The sweep judges a transcript's calls by the same rules as the hook: a licence-header grep
+    // records nothing, a source file's lines record its tree.
+    const cfg = join(tmp, "config"), rec = join(tmp, "read.json"), gpl3 = join(tmp, "doom3");
+    const call = (command) => JSON.stringify({ cwd: tmp, message: { content: [{ type: "tool_use", name: "Bash", input: { command } }] } });
+    mkdirSync(join(cfg, "projects", "p"), { recursive: true });
+    const sweepWith = (lines) => {
+      writeFileSync(join(cfg, "projects", "p", "selftest-session.jsonl"), lines.join("\n") + "\n");
+      rmSync(rec, { force: true });
+      execFileSync(process.execPath, [fileURLToPath(import.meta.url), "sweep", "--session=selftest-session"],
+        { env: { ...process.env, CLAUDE_CONFIG_DIR: cfg, GE_LIFT_READS: rec }, stdio: "pipe" });
+      return existsSync(rec) ? JSON.parse(readFileSync(rec, "utf8")).reads : [];
+    };
+    const header = sweepWith([call(`grep -rh -iE "version [23]|any later|GNU General" ${gpl3} | head -4`)]);
+    if (header.length) { console.error(`licence-guard selftest: the sweep recorded a licence-header grep: ${JSON.stringify(header)}`); ok = false; }
+    const code = sweepWith([call(`sed -n 1,30p ${join(gpl3, "neo/game/player.cpp")}`)]);
+    if (code.length !== 1 || code[0].licence !== "GPL-3.0-or-later") { console.error(`licence-guard selftest: the sweep missed a source file's lines: ${JSON.stringify(code)}`); ok = false; }
   } finally { rmSync(tmp, { recursive: true, force: true }); }
   if (args.json !== undefined) writeFileSync(args.json || "/dev/stdout", JSON.stringify(rows, null, 1) + "\n");
   if (ok) console.log(`licence-guard selftest: ok (${cases.length} tool calls)`);

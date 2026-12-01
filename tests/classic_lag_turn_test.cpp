@@ -1,4 +1,4 @@
-// Tests: the high-lag teleport (plugins/classic/protocol/lag_turn.hpp). A move turned by the
+// Tests: the high-lag teleport (genres/classic/protocol/lag_turn.hpp). A move turned by the
 // teleport's turn pushes, under the old view, the way the untouched move pushes under the new one
 // (forward into a quarter turn left is a step to the left, whole numbers); a respawn takes the new
 // yaw and leaves the move. On the server, a packet's commands are turned while the setangle's

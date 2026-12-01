@@ -1,9 +1,9 @@
-// The pack's 2D pictures enhanced (games/shooters_edge/classicenhance/pictures.hpp's
-// `enhance_picture`), on pictures made here: the result is `scale` times the size; see-through
-// texels stay see-through away from the drawing and opaque ones opaque; a stroke one texel wide
-// comes out one texel wide; the see-through index's colour never bleeds into an edge; the font
-// sheet is enhanced a cell at a time, so a glyph that fills its cell does not reach into its
-// neighbour; and the result is the same bits every run.
+// The pack's 2D pictures enhanced (games/shooters_edge/classicenhance/pictures.hpp's `enhance_picture`), on
+// pictures made here: the result is `scale` times the size; see-through texels stay see-through
+// away from the drawing and opaque ones opaque; a stroke one texel wide comes out one texel wide;
+// the see-through index's colour never bleeds into an edge; the font sheet is enhanced a cell at
+// a time, so a glyph that fills its cell does not reach into its neighbour; and the result is the
+// same bits every run.
 //
 // ge:summary Tests the 2D pictures' upscale: size, see-through kept, stroke width, cells, no bleed
 // ge:keywords test classicenhance pictures enhance_picture alpha stroke glyph-sheet conchars bleed

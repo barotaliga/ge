@@ -1,7 +1,7 @@
 ---
 title: After git mv, git checkout restores the pre-edit copy, not the moved and rewritten one
 date: 2026-10-21
-scope: plugins/, tools/check-plugins.mjs
+scope: genres/, tools/check-plugins.mjs
 concepts: [move, git-mv, checkout, sed, revert]
 ---
 

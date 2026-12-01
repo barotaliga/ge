@@ -299,7 +299,7 @@ bool q2_predict_step(Q2Predict& p, const Q2ClientEnd& c, const client::Demo& d, 
   MoverWorld* run_on = p.movers ? &mw : nullptr;
   MoverWorld* run_then = p.movers ? &then : nullptr;
   const gc::Q2Feel feel = q2_feel_of(d);
-  const uint32_t acked = c.ch.incoming_acknowledged;
+  const uint32_t acked = q2_moves_applied(c);
   const sh::Teleporters* tele = p.tele.table(p.teleports, p.pushes);
   // A new frame: the newest move predicted from the old base too, the difference folded into the
   // correction.
@@ -377,7 +377,7 @@ int q2_predict_others(Q2Predict& p, const Q2ClientEnd& c, client::Demo& d, doubl
     if (o.slot == st.player || o.slot < 0 || static_cast<size_t>(o.slot) >= st.players.size() ||
         !st.players[static_cast<size_t>(o.slot)].present || o.state.type != gc::Q2Type::normal)
       continue;
-    // the QuakeWorld join's rule (plugins/shooter/predict.hpp): from the state's time to the drawn
+    // the QuakeWorld join's rule (genres/shooter/predict.hpp): from the state's time to the drawn
     // time, the measured round trip behind now and a little ahead, at most 255 ms.
     const int msec = sh::other_msec(c.moves_at, o.msec, now_s, c.latency);
     gc::Q2State s = o.state;

@@ -1,4 +1,4 @@
-// The `labs` executable's entry point: every `*_lab.cpp` under engine/, plugins/ and games/ is
+// The `labs` executable's entry point: every `*_lab.cpp` under engine/, genres/ and games/ is
 // compiled into the same binary and registers itself, so this is one call.
 //
 // ge:summary The labs executable's main: hands the command line to the runner

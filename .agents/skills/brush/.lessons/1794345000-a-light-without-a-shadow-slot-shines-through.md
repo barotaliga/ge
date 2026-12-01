@@ -1,7 +1,7 @@
 ---
 title: A shadow that appears as you walk in is a light that had no slot before
 date: 2026-11-10
-scope: plugins/brush/app/bsp_draw.cpp, games/shooters_edge/labs/gpu_se_client_lab.cpp
+scope: genres/brush/app/bsp_draw.cpp, games/shooters_edge/labs/gpu_se_client_lab.cpp
 concepts: [shadow, shadowed, cube, slot, pvs, frustum, in-view, start, slipgate, leak]
 ---
 

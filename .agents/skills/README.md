@@ -70,18 +70,18 @@ One skill per plugin, named after it (`docs/architecture.md` § Plugins).
 
 | Skill | One line |
 | --- | --- |
-| `racing` | `plugins/racing`: the control tape, the record book's policy, the standings |
-| `mountain` | `plugins/mountain`: the generated ski mountain, its generator and its rule book |
-| `skier` | `plugins/skier`: the skier on the snow, its limits, the body and its injuries, the hand-built maps and the ride scenarios |
-| `snowmobile` | `plugins/snowmobile`: the snowmobile on the snow, what throws its rider, the bot's hands on it and the sled scenarios |
-| `helicopter` | `plugins/helicopter`: the helicopter in the air and on the snow, the downwash, the bot's hands on it and the heli scenarios |
-| `paramotor` | `plugins/paramotor`: the powered speed wing a skier flies, the air it flies in, the bot's hands on it and the para scenarios |
-| `brush` | `plugins/brush`: maps in the classic BSP families read into one view, the fixture writers that make test maps of each, and the `bsp` lab |
+| `racing` | `genres/racing`: the control tape, the record book's policy, the standings |
+| `mountain` | `genres/mountain`: the generated ski mountain, its generator and its rule book |
+| `skier` | `genres/skier`: the skier on the snow, its limits, the body and its injuries, the hand-built maps and the ride scenarios |
+| `snowmobile` | `genres/snowmobile`: the snowmobile on the snow, what throws its rider, the bot's hands on it and the sled scenarios |
+| `helicopter` | `genres/helicopter`: the helicopter in the air and on the snow, the downwash, the bot's hands on it and the heli scenarios |
+| `paramotor` | `genres/paramotor`: the powered speed wing a skier flies, the air it flies in, the bot's hands on it and the para scenarios |
+| `brush` | `genres/brush`: maps in the classic BSP families read into one view, the fixture writers that make test maps of each, and the `bsp` lab |
 | `map-design` | Designing a multiplayer map: the game's movement numbers, layouts by mode, areas and tricks with an intent, and holding a map to it with bots (`map-moves`, `map-intent`) |
-| `morph` | `plugins/morph`: classic vertex-animated models and sprites read into one view, the fixture writers, smooth normals and the optional rounding, and the `morph` lab |
+| `morph` | `genres/morph`: classic vertex-animated models and sprites read into one view, the fixture writers, smooth normals and the optional rounding, and the `morph` lab |
 | `classicenhance` | `games/shooters_edge/classicenhance`: the player's classic packs (shareware or full game) enhanced on the player's own machine into a local cache (textures, their maps, the lightmap stage), run through `ge tool` |
-| `rooms` | `plugins/rooms`: the engine's own level format, rooms of plain geometry grown from their seeds (reliefs, caves), its text form and its lab |
-| `progs` | `plugins/progs`: the QC VM, the progs loader and checker, the builtin table and extensions, the assembler, `ge qc` and the qc lab; the mod server (`games/shooters_edge/server`) and the se-mod lab |
-| `shooter` | `plugins/shooter`: the classic player move in floats, clip hulls and their trace, the recorded scenarios and the pmove lab |
-| `shooterbots` | `plugins/shooterbots`: the bots any shooter links: the pilot, the nav, senses, aim, dodge, team talk's meanings, recipes read off people |
-| `classic` | `plugins/classic`: an imported classic game's content layer and protocol family, kept off the shooter kit |
+| `rooms` | `genres/rooms`: the engine's own level format, rooms of plain geometry grown from their seeds (reliefs, caves), its text form and its lab |
+| `progs` | `genres/progs`: the QC VM, the progs loader and checker, the builtin table and extensions, the assembler, `ge qc` and the qc lab; the mod server (`games/shooters_edge/server`) and the se-mod lab |
+| `shooter` | `genres/shooter`: the classic player move in floats, clip hulls and their trace, the recorded scenarios and the pmove lab |
+| `shooterbots` | `genres/shooterbots`: the bots any shooter links: the pilot, the nav, senses, aim, dodge, team talk's meanings, recipes read off people |
+| `classic` | `genres/classic`: an imported classic game's content layer and protocol family, kept off the shooter kit |

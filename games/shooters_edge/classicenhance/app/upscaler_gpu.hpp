@@ -19,8 +19,8 @@
 #include <memory>
 #include <string>
 
-#include "gpu/device.hpp"
 #include "shooters_edge/classicenhance/upscaler.hpp"
+#include "gpu/device.hpp"
 
 namespace ge::classicenhance {
 

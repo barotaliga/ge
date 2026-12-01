@@ -29,7 +29,7 @@ Every row kept every level digest (v10: `0b310d692fbf2dee`, v1: `4c49f555e1c4e25
 | Change | v10 (ski area) | v1 (single piste) | Where |
 | --- | --- | --- | --- |
 | The x86-64 baseline raised to AVX2 (x86-64-v3), the compiler vectorising on its own | about −11% | | `ge_isa`, root `CMakeLists.txt` |
-| The ski routes' search keeps each step's felled metres instead of walking the line through the trees on every visit | about −8% | | `plugins/mountain/mapgen/ski_routes.cpp` |
+| The ski routes' search keeps each step's felled metres instead of walking the line through the trees on every visit | about −8% | | `genres/mountain/mapgen/ski_routes.cpp` |
 | The mountain's rows baked in bands on threads | about −12% | most of the v1 gain | `engine/core/parallel.hpp`, `massif.cpp`, `terrain.cpp` |
 | All three, together | 2906 ms → 2154 ms (−26%) | 542 ms → 277 ms (−49%) | |
 | The piste's nearest-point lookup on a dense grid over the cells it touches (was a hash map), and both it and the network index walking each ring only where it crosses the occupied cells | 2156 ms → 1543 ms (−28%) | 280 ms → 257 ms (−8%) | `query.cpp`, `net_index.hpp` |
@@ -197,6 +197,28 @@ Before, the start drew nothing for about 12 s: the first world made before the w
 pictures and the enhance run's start (0.8 s and 0.95 s, both hashing the pack), then the same
 world made again when the background run ended with every stage up to date.
 
+## Shooter's Edge's server frame
+
+Measured with `build/release/labs se-load --basedir=<the full game> --map=dm3
+--players=2,4,8,16 --servers=2 --minutes=0.5`: bots as classic-protocol clients over the simulated
+network, the server's own frame on the wall clock (the container, release build). Every server's
+digest held.
+
+| Change | 2 players | 4 | 8 | 16 (mean us) | 16-player servers a core | Where |
+| --- | --- | --- | --- | --- | --- | --- |
+| A point's cluster remembered by its exact bits (the vis hook walked the map's tree for both points of every client-and-entity pair, nine points for a door's box) | 150 → 41 | 268 → 74 | 600 → 140 | 1316 → 318 | 10 → 41 | `games/shooters_edge/server/bsp_map.cpp` |
+
+## Shooter's Edge's bots' thinking
+
+Measured with `build/release/labs se-load --basedir=<the full game> --game=id1 --map=dm3
+--players=16 --servers=1 --minutes=2`: "bots a frame us", every client's tick with the bot
+thinking in it, three runs of each build interleaved on the container (release build). The match's
+digest (046dfeb9959ec726) held.
+
+| Change | 16 bots a frame (us, three runs) | Where |
+| --- | --- | --- |
+| The fastest link kept per graph (every route scanned every link, a root each, for its heuristic's speed: a mate's run to an item, `route_s`, routed several times a think) | 1925, 1918, 1888 → 1679, 1682, 1687 (−12%) | `genres/shooterbots/nav.cpp` `nav_fastest` |
+
 ## The flow step on threads
 
 `water::step_flow` splits its rows over `core::parallel_bands`. On the persistent pool a call
@@ -240,11 +262,18 @@ could win that time back.
 
 The `gpu` lane is built from each frame's pass timestamps (`gpu/timer.hpp`'s `start_ms`, counted
 from the first pass's `begin_ns`) and placed on the CPU's steady clock by a calibration
-(`gpu/clock.hpp`, M33b). Before the frames, `calibrate_clock` submits an empty compute pass that
-writes a timestamp eight times, each on an idle queue, and reads the steady clock before the submit
+(`gpu/clock.hpp`, M33b). Before the frames, `calibrate_clock` submits a render pass that clears one
+texel and writes a timestamp into the frame timer's own query set (Metal stamps no empty compute
+pass, and another set's stamps may count from another base; `gpu-clock-own-set-gap` measures that)
+eight times, each on an idle queue, and reads the steady clock before the submit
 and after the work is done. Each sample bounds the offset from both sides, the engine keeps the
 tightest upper bound, so no pass is placed before its submit, and `gpu-clock-spread` is how late
-the placement may be. A second calibration after the frames gives `gpu-clock-drift`. The time from
+the placement may be. A second calibration after the frames gives `gpu-clock-drift` and `gpu-clock-rate`, the GPU's
+nanoseconds a CPU nanosecond between the two (`gpu-clock-same-rate` is 1 within 0.1%): a rate far
+from 1 means the GPU's stamps count another clock, which no offset places. Metal on a Mac does
+worse: its stamps jump between submits, so two calibrations a tenth of a second apart are held to
+one rate (`gpu::steady`) before the lane is placed by them, and otherwise each frame's passes are
+laid to end at its wait (`gpu-lane-by-clock` 0). The time from
 a frame's submit to its first pass is the queue's: a `queued` sleep on the lane, so the frame's
 `gpu` wait is split between the queue and the passes (`gpu-queue-median`). Every frame's lane must
 start at or after its submit and end before its wait does: `gpu-lane-outside` counts the ones that

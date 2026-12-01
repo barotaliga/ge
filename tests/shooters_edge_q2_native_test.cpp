@@ -1,10 +1,11 @@
 // Quake II's server on the native protocol (net/native.hpp): sv_protocol's three modes, a sealed
-// node joined with a token, and the entities as snapshots written back into each frame
-// (q2/net/q2_native_ents.hpp), our client beside a classic one on the one port.
+// node joined with a token, the entities as snapshots written back into each frame and the moves
+// as the replication's inputs (q2/net/q2_native_ents.hpp), our client beside a classic one on the
+// one port.
 //
 // ge:summary Test: Quake II's server on the native protocol: sv_protocol, sealed joins, entities
 // ge:keywords test q2 sv_protocol native-protocol hybrid tunnel sealed-node native-entities
-// ge:keywords snapshot splice
+// ge:keywords snapshot splice native-moves prediction
 // ge:skill net shooter testing
 #include <algorithm>
 #include <string>
@@ -13,15 +14,19 @@
 #include "check.hpp"
 #include "net/token.hpp"
 #include "net/tunnel.hpp"
+#include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/net/native.hpp"
+#include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge_q2_rig.hpp"
 
 namespace {
 
 namespace gn = ge::net;
 namespace cn = shooters_edge::net;
+namespace sh = ge::shooter;
 using q2_rig::join;
 using q2_rig::rig;
 using q2_rig::run;
@@ -106,6 +111,76 @@ TEST(a_q2_client_through_the_node_reads_its_entities_off_the_snapshots) {
                 what + ": entity " + std::to_string(n));
     }
     CHECK_MSG(shown >= 2, what + ": " + std::to_string(shown) + " entities shown");
+  }
+}
+
+// Through the node the window's moves are the replication's inputs: the server runs them (none
+// from the classic packets, which go about 20 a second), tells which it ran with each frame, and
+// the window's prediction from there is never corrected; no skipped classic sequence counts as a
+// loss.
+TEST(the_window_through_the_node_moves_by_its_inputs_and_predicts_them) {
+  {
+    cn::Q2NetConfig sc;
+    std::string error;
+    CHECK_MSG(cn::protocol_mode("hybrid", sc.native, sc.native_only, error), error);
+    auto r = rig(sc, "broadband");
+    gn::Transport t;
+    gn::open_sim_transport(t, r->net, gn::sim_address(9, 27901));
+    cn::Remote remote;
+    remote.game = [] { return cn::net_module("q2"); };
+    remote.read_file = [](const std::string&, const std::string&) {
+      return std::vector<uint8_t>{1};
+    };
+    cn::ClientConfig cfg;
+    cfg.name = "eve";
+    cfg.native = true;
+    cn::remote_start(remote, t, gn::sim_address(0, cn::kPortQ2), cfg);
+    std::vector<std::string> said;
+    float most_correction = 0;
+    int predicted = 0;
+    const auto steps = [&](int n) {
+      for (int i = 0; i < n; i++) {
+        r->now += 13000;
+        gn::sim_advance(r->net, r->now);
+        if (cn::remote_step(remote, 0.0131, said) == cn::RemoteStep::new_level)
+          cn::remote_world(remote, nullptr, r->map.get());
+        cn::q2_net_frame(r->server, r->now);
+        const cn::Q2Predict& p = cn::q2_remote(remote).ahead;
+        if (!p.predicted) continue;
+        predicted++;
+        most_correction = std::max(most_correction, sh::length(p.smooth.correction));
+      }
+    };
+    steps(200);
+    const std::string what = "the window through the node";
+    const cn::Q2ClientEnd& end = *cn::q2_remote(remote).end;
+    CHECK_MSG(end.stage == cn::ClientStage::active, what + ": " + end.refused);
+    CHECK_MSG(end.native_ents.on, what);
+    const sh::Vec3f start = cn::q2_remote(remote).ahead.origin;
+    const cn::Q2NetClient* sv_eve = nullptr;
+    for (const cn::Q2NetClient& c : r->server.clients)
+      if (c.name == "eve") sv_eve = &c;
+    CHECK_MSG(sv_eve != nullptr, what);
+    if (sv_eve == nullptr) return;
+    const uint64_t packets_before = sv_eve->ch.accepted;
+    const int64_t moves_before = end.moves;
+    remote.hands.forward = 300;
+    steps(150);
+    remote.hands = {};
+    steps(100);
+    CHECK_MSG(predicted > 0, what);
+    CHECK_MSG(sv_eve->native_moves && sv_eve->moved != 0, what);
+    CHECK_MSG(remote.demo.moved_told, what);
+    CHECK_MSG(most_correction == 0, what + ": " + std::to_string(most_correction) + " corrected");
+    const sh::Vec3f moved = cn::q2_remote(remote).ahead.origin - start;
+    CHECK_MSG(sh::length(moved) > 100, what + ": walked " + std::to_string(sh::length(moved)));
+    // The classic packets: a few a second for what they carry, not one a move.
+    const uint64_t packets = sv_eve->ch.accepted - packets_before;
+    const int64_t moves = end.moves - moves_before;
+    CHECK_MSG(packets * 2 < static_cast<uint64_t>(moves), what + ": " + std::to_string(packets) +
+                                                              " classic packets for " +
+                                                              std::to_string(moves) + " moves");
+    CHECK_MSG(sv_eve->ch.dropped == 0, what + ": " + std::to_string(sv_eve->ch.dropped) + " lost");
   }
 }
 

@@ -1,7 +1,7 @@
 ---
 title: Check a classic look against the game's own light rule pixel by pixel, not by mean luma
 date: 2026-11-21
-scope: plugins/brush/app/bsp.wgsl
+scope: genres/brush/app/bsp.wgsl
 concepts: [classic, brightness, tone-curve, toe, display, palette-grade, q2, formula, murky, post]
 ---
 

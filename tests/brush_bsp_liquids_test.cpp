@@ -1,4 +1,4 @@
-// plugins/brush/app/bsp_liquids.hpp's `eye_water_body`: the water body an eye is under, which the
+// genres/brush/app/bsp_liquids.hpp's `eye_water_body`: the water body an eye is under, which the
 // water's view from below (Snell's window onto the world over the surface) is drawn for. An eye in
 // a water leaf under a pool's level is in that pool; an eye in a lava or a slime leaf is under no
 // water, even with a pool's level over it elsewhere on the map (the window was drawn in the lava

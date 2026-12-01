@@ -6,7 +6,7 @@ description: "Use for games/shooters_edge/classicenhance in gameengine2: the cla
 # Classic enhance, a Shooter's Edge module
 
 `games/shooters_edge/classicenhance/` (`shooters_edge_classicenhance`, namespace `ge::classicenhance`), a
-Shooter's Edge module picked by `SE_MODULES` (not a plugin), takes the
+Shooter's Edge module picked by `SE_MODULES` (not a genre module), takes the
 classic shareware pack a player already has and enhances it on their machine into a local
 cache. It depends on the core, `assets` (the inflater, SHA-256), `audio` (the spectrum and the
 resampler), `lab` (the PNG writer), `vfs`
@@ -26,7 +26,7 @@ settings (`app/look_cvars.hpp`: every switch, `r_enhance`, the three quality lev
 it by `if(TARGET shooters_edge_classicenhance)` and says so to its code (Shooter's Edge: `SE_CLASSIC_ENHANCE`,
 `shooters_edge_enhance`); left out, `Picture::enhance` is 0 so every switch reads off, and no
 setting, page, row or command of its is built (`tests/shooters_edge_enhance_module_test.cpp`).
-A new piece a game must read goes in `plugins/classic/enhance/`, never here.
+A new piece a game must read goes in `genres/classic/enhance/`, never here.
 
 ## The line that keeps it legal
 
@@ -55,7 +55,7 @@ A new piece a game must read goes in `plugins/classic/enhance/`, never here.
 - **Only the classic pack's own steps live here**: finding it, its palette's conventions (the
   fullbright range), what its texture names mean, and wiring its maps to the cache. A technique
   any game could use goes in the engine or the plugin that owns it (the light baker: `engine/`
-  and `plugins/brush`, row M40; fog, reflections, glow, eye adaptation: the renderer), and this
+  and `genres/brush`, row M40; fog, reflections, glow, eye adaptation: the renderer), and this
   plugin calls it.
 - **Paths come from the profile.** A stage or reader never writes a folder, an archive name or
   an asset path itself: it asks the source's profile (`profile.hpp`), so a second classic game is a
@@ -154,10 +154,10 @@ scratchpad in this container. The release zip's URL is kept in the working area
 
 ## The lightmap stage
 
-The baker (`engine/bake`) and its brush adapter (`plugins/brush/rebake.hpp`) are the lightmaps
+The baker (`engine/bake`) and its brush adapter (`genres/brush/rebake.hpp`) are the lightmaps
 work's (rows M40a and M40b); this plugin only wires them to the cache. `light_map` fills
 `RebakeInput` with `texture_means` and `brush::map_bake_lights` (the map's light entities as
-`plugins/brush/lights.hpp` reads them: the renderer's point lights read the same, so a light baked
+`genres/brush/lights.hpp` reads them: the renderer's point lights read the same, so a light baked
 and a light drawn live agree) and no sun or sky (the game draws both live, at the map's hour), and
 writes `write_rebaked`'s bytes (GERB version 2: irradiance, direction and the bounce alone). The
 stage's key carries its `LightmapOptions` and the textures stage's key, so new textures rebake.
