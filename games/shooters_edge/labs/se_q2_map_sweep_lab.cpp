@@ -95,9 +95,9 @@ struct Row {
   size_t entities = 0, kinds = 0;
   int64_t frames = 0;
   double frame_us = 0, worst_us = 0;  // the listen's frame: its mean and its worst, measured
-  std::vector<std::string> console;  // the server console's lines while it loaded and ran
-  std::vector<std::string> missing;  // models and sounds listed that no file holds
-  std::string mode;                  // "deathmatch" or "single"
+  std::vector<std::string> console;   // the server console's lines while it loaded and ran
+  std::vector<std::string> missing;   // models and sounds listed that no file holds
+  std::string mode;                   // "deathmatch" or "single"
   std::string problem;
 };
 

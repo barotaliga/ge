@@ -47,8 +47,8 @@ class NameTable {
  private:
   static size_t slot_of(std::string_view name) {
     if (name.empty()) return 0;
-    const auto first = static_cast<unsigned char>(name.front());
-    const auto last = static_cast<unsigned char>(name.back());
+    const auto first = size_t{static_cast<unsigned char>(name.front())};
+    const auto last = size_t{static_cast<unsigned char>(name.back())};
     return (name.size() * 31 + first * 7 + last * 3) & 255;
   }
 

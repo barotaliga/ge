@@ -1774,8 +1774,7 @@ inline int kind_named_lookup(std::string_view classname, Q2Pack pack) {
         if (kKinds[k].classname != nullptr)
           rows[p].emplace_back(kKinds[k].classname,
                                kind_named_scan(kKinds[k].classname, static_cast<Q2Pack>(p)));
-    return std::array<NameTable<int>, 3>{NameTable<int>(rows[0], -1),
-                                         NameTable<int>(rows[1], -1),
+    return std::array<NameTable<int>, 3>{NameTable<int>(rows[0], -1), NameTable<int>(rows[1], -1),
                                          NameTable<int>(rows[2], -1)};
   }();
   return kTables[static_cast<size_t>(pack)](classname);

@@ -42,7 +42,9 @@ struct Words {
   }
   float gf(int at) const { return pg::as_float(w[at]); }
   int32_t gi(int at) const { return static_cast<int32_t>(w[at]); }
-  sh::Vec3f gv(int at) const { return {pg::as_float(w[at]), pg::as_float(w[at + 1]), pg::as_float(w[at + 2])}; }
+  sh::Vec3f gv(int at) const {
+    return {pg::as_float(w[at]), pg::as_float(w[at + 1]), pg::as_float(w[at + 2])};
+  }
 };
 
 // The offsets and the entity step, read once for a whole pass of the mirror.

@@ -26,6 +26,9 @@
 // ge:test tests/shooters_edge_quality_test.cpp
 #pragma once
 
+#include <cstdint>
+#include <vector>
+
 #include "console/console.hpp"
 #include "console/preset.hpp"
 
@@ -37,8 +40,28 @@ inline constexpr int kQualityShipped = 9;  // every default
 // The table: a row a cvar, its value at each level, level 0 first.
 const ge::console::PresetTable& quality_table();
 
-// The `r_quality` command on `con` (after the picture's cvars are registered).
-void add_quality(ge::console::Console& con);
+// THE AUTO LEVEL (`r_quality auto`): the level follows the GPU's own frame (its span, the
+// timestamps of the frame's first and last pass: never the frame's interval, which vsync holds
+// at the display's) against `r_budget`. Over each run of measured frames after a level settles,
+// a median over the budget steps the level down and marks it too slow at this size; a median well
+// under it steps up, never to a level found too slow and never past the shipped one. A new window
+// size forgets what was too slow. A level typed, or a setting changed by hand, ends it.
+struct QualityAuto {
+  bool on = false;
+  int ceiling = kQualityLevels;  // the lowest level found too slow at this size
+  int settle = 0;                // frames left before a span counts
+  std::vector<double> spans;
+  uint32_t width = 0, height = 0;
+};
+
+// The `r_quality` command on `con` (after the picture's cvars are registered), with `auto` and
+// `r_budget` when `automatic` is given (the window's; a lab passes none).
+void add_quality(ge::console::Console& con, QualityAuto* automatic = nullptr);
+
+// One drawn frame's GPU span in ms (NaN: not measured) at the window's size: the level `r_quality
+// auto` stepped to this frame, or -1 when it held.
+int quality_auto_frame(ge::console::Console& con, QualityAuto& a, double span_ms, uint32_t width,
+                       uint32_t height);
 
 // A build without classic enhance: the picture is level 0's, the game as it first looked. Each of
 // the table's look settings `con` has (the classic look's) takes level 0's value as its default;
