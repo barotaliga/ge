@@ -10,6 +10,7 @@
 #include "console/console.hpp"
 #include "console/ruleset.hpp"
 
+#include <algorithm>
 #include <array>
 #include <string>
 
@@ -17,19 +18,19 @@ using namespace ge::console;
 
 namespace {
 
-constexpr std::array kLocks{RuleLock{.name = "cl_hud", .value = "0"},
-                            RuleLock{.name = "cl_maxfps", .min = 0, .max = 77},
-                            RuleLock{.name = "r_enhance", .value = "0"}};
-constexpr std::array kRefused{RuleRefusal{.command = "packet"},
-                              RuleRefusal{.command = "timerefresh", .match_only = true}};
-constexpr std::array kBook{
-    Ruleset{.name = "default", .title = "No rules."},
-    Ruleset{.name = "strict", .title = "The rules of play.", .locks = kLocks, .refused = kRefused}};
+// The test's book: no rules, and a strict ruleset that pins the HUD and the enhancement off,
+// keeps the frame cap within 0..77, refuses `packet` always and `timerefresh` in a match.
+const RuleLock kStrictLocks[] = {{"cl_hud", "0"}, {"cl_maxfps", {}, 0, 77}, {"r_enhance", "0"}};
+const RuleRefusal kStrictRefusals[] = {{"packet"}, {"timerefresh", true}};
+const Ruleset kBook[] = {{"default", "No rules."},
+                         {"strict", "The rules of play.", kStrictLocks, kStrictRefusals}};
 
+// Whether any line the console printed holds `text`.
 bool printed(const Console& c, const std::string& text) {
-  for (const std::string& l : c.output())
-    if (l.find(text) != std::string::npos) return true;
-  return false;
+  const auto& lines = c.output();
+  return std::any_of(lines.begin(), lines.end(), [&text](const std::string& line) {
+    return line.find(text) != std::string::npos;
+  });
 }
 
 }  // namespace
