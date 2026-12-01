@@ -258,13 +258,13 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   double escape_hold_ = -1;
   static constexpr double kEscapeHold = 0.5;
 
-  const MenuTable* table_ = &classic_menu();  // the pages built (set_table)
+  const MenuTable* table_ = &classic_menu();        // the pages built (set_table)
   bool select_game_ = !profiles::one_game_build();  // SELECT GAME on the root
-  std::unique_ptr<ScriptMenu> script_;        // the game's menu script read over it
-  bool use_script_ = true;                    // menu_script
-  std::string waiting_page_;                  // the page of the key row waiting
-  std::string waiting_;                       // the CUSTOMIZE CONTROLS row waiting for a key, or ""
-  bool waiting_fresh_ = false;                // it started this frame
+  std::unique_ptr<ScriptMenu> script_;              // the game's menu script read over it
+  bool use_script_ = true;                          // menu_script
+  std::string waiting_page_;                        // the page of the key row waiting
+  std::string waiting_;         // the CUSTOMIZE CONTROLS row waiting for a key, or ""
+  bool waiting_fresh_ = false;  // it started this frame
   std::string bind_key_;  // a recipe's key for the row waiting (`menu_bind`), given next frame
 
   ge::classic::Switches switches_;

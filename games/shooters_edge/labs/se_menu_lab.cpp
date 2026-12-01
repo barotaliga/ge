@@ -423,7 +423,12 @@ void run(ge::lab::Lab& lab) {
         }
         const std::string id =
             cat({look, classic ? "-" : "", classic ? art : "", "-", ps.page, "-", v.name()});
-        snap(g, v, id, cat({"THE ", look, " MENU, ", ps.page, ", AT ", v.name()}), ps.caption, look,
+        const char* caption =
+            one_game && std::string_view(ps.page) == "main"
+                ? "The root of one game's own build: no SELECT GAME, then SINGLE PLAYER, "
+                  "MULTIPLAYER, DEMOS, OPTIONS, HELP and QUIT, the focus on MULTIPLAYER."
+                : ps.caption;
+        snap(g, v, id, cat({"THE ", look, " MENU, ", ps.page, ", AT ", v.name()}), caption, look,
              art, det);
       }
       if (classic && g.menu.figure().ready()) {

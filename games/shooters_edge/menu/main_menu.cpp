@@ -15,9 +15,9 @@
 #include "console/cvar.hpp"
 #include "shooters_edge/menu/episodes.hpp"
 #include "shooters_edge/menu/figures.hpp"
-#include "shooters_edge/profiles/built_games.hpp"
 #include "shooters_edge/menu/player_view.hpp"
 #include "shooters_edge/menu/quality.hpp"
+#include "shooters_edge/profiles/built_games.hpp"
 
 namespace shooters_edge::menu {
 

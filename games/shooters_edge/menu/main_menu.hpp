@@ -38,6 +38,7 @@
 #include "console/console.hpp"
 #include "server/sheet.hpp"
 #include "shooters_edge/menu/controls_page.hpp"
+#include "shooters_edge/profiles/built_games.hpp"
 #include "ui/menu.hpp"
 #include "vfs/search.hpp"
 
