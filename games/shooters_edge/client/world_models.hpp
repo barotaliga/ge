@@ -441,6 +441,12 @@ struct InPlace {
   // white, its glowing texels not added again on top, so the picture's tone keeps its yellow and
   // red instead of washing a doubled red to pink and white (its streak and glow are the beam's).
   bool full_lit_once = false;
+  // vid_ref soft in the classic look on a Quake map: every model lit as the software renderer lit
+  // them, one grey light from the floor under it (a dynamic light adds to its ambient), its
+  // ambient held to a painted 128 and the two together to 192, its lit side facing the map's +x
+  // whichever way the eye looks. (Quake II's renderer does the same with a dynamic light added to
+  // both; not yet checked against it, so its maps keep the light they had.)
+  bool soft_light = false;
 };
 
 // `dynamic` is the frame's dynamic lights (a muzzle's flash, a rocket's glow, an explosion, a
