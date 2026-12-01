@@ -1,6 +1,6 @@
 // The calibration submits and the bound they give (gpu/clock.hpp).
 //
-// ge:summary Calibration submits of an empty timestamped pass, and the offset's tightest bound
+// ge:summary Calibration submits of a one-texel timestamped render pass; the offset's bound
 // ge:keywords gpu clock calibration offset timestamp steady-clock
 // ge:skill gpu perf
 // ge:test tests/gpu_clock_test.cpp
@@ -36,8 +36,16 @@ GpuClock clock_from(std::span<const ClockSample> samples) {
   for (const ClockSample& s : samples) {
     if (s.cpu_after_ns < s.cpu_before_ns || s.gpu_ns == 0) return c;
     const auto gpu = static_cast<int64_t>(s.gpu_ns);
-    upper = std::min(upper, gpu - s.cpu_before_ns);
+    if (gpu - s.cpu_before_ns < upper) {
+      upper = gpu - s.cpu_before_ns;
+      c.at_cpu_ns = s.cpu_before_ns;
+      c.at_gpu_ns = s.gpu_ns;
+    }
     lower = std::max(lower, gpu - s.cpu_after_ns);
+  }
+  if (lower - upper > kJumpNs) {
+    c.jumped = true;  // the stamps of separate submits are not on one clock
+    return c;
   }
   c.valid = true;
   c.offset_ns = upper;
@@ -54,7 +62,11 @@ GpuClock calibrate_clock(Device& device, int count) {
   qd.label = "clock.calibration";
   qd.type = wgpu::QueryType::Timestamp;
   qd.count = 2;
-  const wgpu::QuerySet queries = device.device.CreateQuerySet(&qd);
+  return calibrate_clock(device, device.device.CreateQuerySet(&qd), count);
+}
+
+GpuClock calibrate_clock(Device& device, const wgpu::QuerySet& queries, int count) {
+  if (!device.features.has(Feature::timestamp_query) || count <= 0 || !queries) return {};
   wgpu::BufferDescriptor bd{};
   bd.label = "clock.resolved";
   bd.size = 2 * sizeof(uint64_t);
@@ -63,6 +75,15 @@ GpuClock calibrate_clock(Device& device, int count) {
   bd.label = "clock.readback";
   bd.usage = wgpu::BufferUsage::MapRead | wgpu::BufferUsage::CopyDst;
   const wgpu::Buffer readback = device.device.CreateBuffer(&bd);
+  // One texel to clear: a pass with work in it, which every backend stamps (an empty compute
+  // pass goes unstamped on Metal).
+  wgpu::TextureDescriptor td{};
+  td.label = "clock.texel";
+  td.size = {1, 1, 1};
+  td.format = wgpu::TextureFormat::RGBA8Unorm;
+  td.usage = wgpu::TextureUsage::RenderAttachment;
+  const wgpu::Texture texel = device.device.CreateTexture(&td);
+  const wgpu::TextureView view = texel.CreateView();
   wgpu::PassTimestampWrites writes{};
   writes.querySet = queries;
   writes.beginningOfPassWriteIndex = 0;
@@ -73,10 +94,17 @@ GpuClock calibrate_clock(Device& device, int count) {
   for (int i = 0; i < count; ++i) {
     wait_idle(device);  // an idle queue: the pass runs as soon as it is submitted
     wgpu::CommandEncoder encoder = device.device.CreateCommandEncoder();
-    wgpu::ComputePassDescriptor pd{};
+    wgpu::RenderPassColorAttachment color{};
+    color.view = view;
+    color.loadOp = wgpu::LoadOp::Clear;
+    color.storeOp = wgpu::StoreOp::Store;
+    color.clearValue = {0, 0, 0, 1};
+    wgpu::RenderPassDescriptor pd{};
     pd.label = "clock.calibration";
+    pd.colorAttachmentCount = 1;
+    pd.colorAttachments = &color;
     pd.timestampWrites = &writes;
-    wgpu::ComputePassEncoder pass = encoder.BeginComputePass(&pd);
+    wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&pd);
     pass.End();
     encoder.ResolveQuerySet(queries, 0, 2, resolved, 0);
     encoder.CopyBufferToBuffer(resolved, 0, readback, 0, 2 * sizeof(uint64_t));

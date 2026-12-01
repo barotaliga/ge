@@ -258,6 +258,10 @@ TEST(each_games_fov_and_move_speeds) {
   CHECK(v.find("cl_lerp")->value == "0");
   v.set("cl_nolerp", "0", con::Source::local);
   CHECK(v.find("cl_lerp")->value == "1");
+  v.set("vid_ref", "gl", con::Source::local);  // its renderer by name: r_software's two sides
+  CHECK(v.find("r_software")->value == "0");
+  v.set("vid_ref", "soft", con::Source::local);
+  CHECK(v.find("r_software")->value == "1");
   CHECK(v.synonym("cl_nopred") == nullptr);  // Quake's spelling only while Quake is loaded
   v.set("cl_predict_crouch", "2", con::Source::local);  // the eye's height on every server
   CHECK(w.crouch == 2);

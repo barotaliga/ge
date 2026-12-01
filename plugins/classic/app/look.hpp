@@ -230,7 +230,10 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_software: the classic look drawn as the games' software renderers drew it: every texel lit
   // through the game's colourmap, its light stepped across the lightmap's blocks, the mip picked by
   // the face's distance, the picture in the game's 256 colours (brush/app/bsp_draw.hpp's
-  // Options::software). 0: the classic look's own light, the lightmap times the texture.
+  // Options::software). 0 (r_opengl 1, Quake II's vid_ref gl): as the 3D-card renderers drew it:
+  // the textures filtered inside the nearest mip, each game's texel gamma and light rule (its
+  // content row's gl_gamma, gl_light_gain, gl_light_cap), no texel lighting itself, no pull to the
+  // palette (Options::gl_*).
   bool software = true;
   std::string wall_colour = "150 140 125", floor_colour = "85 95 110", sky_colour = "70 90 120";
   // r_fullbrightskins: how far the players are lifted toward full light wherever they stand (0 lit

@@ -48,18 +48,6 @@ std::string fmt(double v, int digits) {
   return b;
 }
 
-std::vector<double> numbers(const std::string& s) {
-  std::vector<double> out;
-  size_t at = 0;
-  while (at < s.size()) {
-    const size_t comma = s.find(',', at);
-    out.push_back(std::atof(s.substr(at, comma == std::string::npos ? comma : comma - at).c_str()));
-    if (comma == std::string::npos) break;
-    at = comma + 1;
-  }
-  return out;
-}
-
 struct Relay {
   double join_s = 0;
   bool dialed = false;
@@ -90,7 +78,7 @@ int64_t made(const cn::QtvPort& p, int id) {
 
 void run(gl::Lab& lab) {
   const double seconds = lab.arg_num("seconds");
-  const std::vector<double> joins = numbers(lab.arg("joins"));
+  const std::vector<double> joins = lab.arg_nums("joins");
   auto owned = std::make_unique<Match>();
   Match& m = *owned;
   std::string error;

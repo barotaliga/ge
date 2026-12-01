@@ -412,14 +412,16 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
   bind(cv,
        {.name = "r_software",
         .flags = gc::kArchive,
-        .help = "The classic look drawn the way the original games drew it without a 3D card: "
-                "each texel lit through the game's own shades of its colours, so the picture keeps "
-                "to the game's 256 colours and the light falls in steps.",
+        .help = "Which of the original games' renderers the classic look draws as: the one "
+                "without a 3D card, each texel lit through the game's own shades of its colours "
+                "so the light falls in steps, or the one for 3D cards, smooth textures and light.",
         .kind = gc::CvarKind::boolean,
-        .values = "1: as the original software renderer drew it (the default); 0: the classic "
-                  "look's smooth light",
-        .related = "r_look r_picmip"},
+        .values = "1: as the original software renderer drew it (the default); 0: as the original "
+                  "3D-card renderer drew it (r_opengl 1)",
+        .related = "r_opengl r_look r_texturemode"},
        &picture.software);
+  // The same switch from the other side: 1 the 3D-card renderer's look, 0 the software one's.
+  cv.add_mapped_synonym("r_opengl", "r_software", {{"1", "0"}, {"0", "1"}});
   const struct {
     const char* name;
     const char* help;
@@ -878,8 +880,24 @@ bool crisp_textures(const Picture& picture, Look look) {
   if (mode.starts_with("GL_")) mode.erase(0, 3);
   if (mode.starts_with("NEAREST")) return true;
   if (mode.starts_with("LINEAR")) return false;
-  return look == Look::classic;
+  // As the look draws them: the classic look's crisp in the software renderer's picture
+  // (r_software 1), filtered in the 3D-card renderer's.
+  return look == Look::classic && picture.software;
 }
+
+namespace {
+
+// The 3D-card renderer's filter: the mip nearest the footprint (r_texturemode as the classic look
+// draws them, or a MIPMAP_NEAREST mode).
+bool mip_nearest(const Picture& picture) {
+  std::string mode;
+  for (const char ch : picture.texture_mode)
+    if (ch != ' ' && ch != '\t')
+      mode += static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+  return mode.empty() || mode.ends_with("MIPMAP_NEAREST");
+}
+
+}  // namespace
 
 bool rgb_words(std::string_view text, double out[3]) {
   double v[3];
@@ -976,6 +994,11 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     base.crisp = crisp_textures(picture, look);  // r_texturemode, else crisp
     base.classic_filtered = !base.crisp;
     base.software = picture.software && base.crisp;  // r_software: the colourmap's light
+    if (!picture
+             .software) {  // r_software 0: the 3D-card renderer's (the game's numbers: the caller)
+      base.gl_mip_nearest = mip_nearest(picture);
+      base.gl_glow = false;
+    }
     base.weather = false;
   } else {
     base.mode = ba::Mode::v2;
