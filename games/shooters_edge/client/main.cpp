@@ -49,7 +49,6 @@
 // ge:skill platform input camera render ui shooter
 #include <algorithm>
 #include <chrono>
-#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -58,7 +57,6 @@
 #include <fstream>
 #include <functional>
 #include <future>
-#include <limits>
 #include <memory>
 #include <span>
 #include <string>
@@ -122,6 +120,7 @@
 #include "shooters_edge/client/install_configs.hpp"
 #include "shooters_edge/client/install_search.hpp"
 #include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/client/late_start.hpp"
 #include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/client/listen_sound.hpp"
 #include "shooters_edge/client/lobby_console.hpp"
@@ -504,8 +503,7 @@ int run_main(int argc, char** argv) {
   pacing.present = surface.present_mode();
   // Every frame the player watches is acquired and presented through these two, so the pacing
   // sees each one: the acquire timed (framestats' image wait; one that blocked marks a refresh
-  // for vid_vsync_lagfix), and after the present the gate told and, while the lag fix is on,
-  // the frame's cost given to the pacing with no wait for the GPU.
+  // for vid_vsync_lagfix), and after the present the gate told and the frame's cost given.
   const auto acquire_frame = [&] {
     GE_ZONE("frame.acquire");
     const uint64_t before = ge::platform::now_ns();
@@ -513,24 +511,15 @@ int run_main(int argc, char** argv) {
     ge::platform::acquired(pacing, before, ge::platform::now_ns());
     return view;
   };
-  // The late start's cost of a frame, never waited for: the CPU's time from the frame's start
-  // (`pace`) to its present, less the acquire's wait (the display's), and the GPU span the world's
-  // own timestamps measured (a frame or two late; NaN when nothing was timed).
-  uint64_t frame_start_ns = 0;
-  double frame_gpu_ms = std::numeric_limits<double>::quiet_NaN();
+  uint64_t frame_start_ns = 0;  // the late start's measures (late_start.hpp)
+  double frame_gpu_ms = 0;
   const auto present_frame = [&] {
     GE_ZONE("frame.present");
     const uint64_t submit_ns = ge::platform::now_ns();
     surface.present();
     gate.submitted(*device);
-    if (ge::platform::late_start_on(pacing) && frame_start_ns != 0 &&
-        submit_ns > frame_start_ns + pacing.acquire_ns) {
-      const uint64_t gpu_ns = std::isfinite(frame_gpu_ms) && frame_gpu_ms > 0
-                                  ? static_cast<uint64_t>(frame_gpu_ms * 1e6)
-                                  : 0;
-      ge::platform::frame_cost(pacing, submit_ns - frame_start_ns - pacing.acquire_ns, gpu_ns);
-    }
-    frame_gpu_ms = std::numeric_limits<double>::quiet_NaN();
+    shooters_edge::client::late_start_cost(pacing, frame_start_ns, submit_ns,
+                                           std::exchange(frame_gpu_ms, 0.0));
   };
   cl::WorldDrawPtr title =
       cl::make_title_world(*device, static_cast<uint32_t>(w), static_cast<uint32_t>(h),
@@ -1984,7 +1973,6 @@ int run_main(int argc, char** argv) {
     cl::draw_world(*device, *world, view, fx, behind > 0 ? nullptr : &hand, drawn_dt, overlay,
                    target);
     ge::render::gpu_watch_frame(gpu_debug.watch, cl::world_stats(*world), wall, console);
-    // r_quality auto and the late start: this frame's GPU span (resolved a frame or two late).
     frame_gpu_ms = cl::world_stats(*world).gpu_span_ms();
     shooters_edge::menu::quality_auto_frame(console, game_menu.quality_auto(), frame_gpu_ms,
                                             static_cast<uint32_t>(w), static_cast<uint32_t>(h));

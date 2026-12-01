@@ -29,7 +29,8 @@
 // in less than 1 but its frame took longer (1.56 ms against 1.13).
 //
 // ge:summary Shooter's Edge's picture quality: the table of the eleven levels, the command
-// ge:keywords quality r_quality quality_table add_quality hold_level_zero preset-table quality-auto r_budget quality_auto_frame
+// ge:keywords quality r_quality quality_table add_quality hold_level_zero preset-table
+// ge:keywords quality-auto r_budget quality_auto_frame
 // ge:skill console render
 // ge:test tests/shooters_edge_quality_test.cpp
 #include "shooters_edge/menu/quality.hpp"

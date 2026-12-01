@@ -11,7 +11,7 @@
 // ge:summary Quake II's class names looked up in a few compares: a name's row from a chained table
 // ge:keywords q2 class-name name-table classname-lookup kind-lookup lookup-table
 // ge:skill shooter perf
-// ge:test tests/shooters_edge_q2_names_test.cpp
+// ge:test tests/shooters_edge_q2_map_test.cpp
 #pragma once
 
 #include <array>

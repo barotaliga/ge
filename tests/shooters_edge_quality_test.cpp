@@ -4,7 +4,8 @@
 // the menu's QUALITY row shows the level the settings make or CUSTOM.
 //
 // ge:summary Tests the picture quality 0 to 10: the table against the console, the menu's row
-// ge:keywords test quality r_quality quality-preset custom menu-quality preset_level r_budget quality-auto
+// ge:keywords test quality r_quality quality-preset custom menu-quality preset_level
+// ge:keywords r_budget quality-auto
 // ge:skill console testing
 #include <string>
 
