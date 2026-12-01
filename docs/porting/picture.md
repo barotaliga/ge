@@ -16,14 +16,14 @@ without it:
   matches the original's own renderer pixel for pixel: the new game's light, mips, sky and models
   as its renderer drew them, its numbers data in its content row (`genres/classic/content/profile.hpp`),
   never a branch on the game.
-- **Which original renderer quality 0 matches** is `r_software` (1: the software renderer, the
-  default; 0: the 3D-card renderer), spelled `r_opengl` too, and Quake II's `vid_ref soft|gl`. A
-  new game whose players knew another name for that choice registers it as a synonym (`docs/porting-games.md`
-  § One name, one meaning); a game that shipped one renderer only matches that one.
+- **Which original renderer quality 0 matches** is `vid_ref soft|gl`, ONE setting in every game
+  (`soft`: the software renderer, the default; `gl`: the 3D-card renderer). A new game keeps that
+  name; a game that shipped one renderer only matches that one.
 - **`r_look classic|modern` is set by `r_quality`**: 0 is classic, 1 and up modern; a new game
   adds no look switch of its own.
-- **Classic enhance adds one menu row, QUALITY on the VIDEO page.** Every other enhancement is a
-  console setting, written in the player's manual, never a menu row or page of its own.
+- **Classic enhance adds two menu rows on the VIDEO page: QUALITY (`r_quality`) and RENDERER
+  (`vid_ref`) beside it.** Every other enhancement is a console setting, written in the player's
+  manual, never a menu row or page of its own.
 - **Without classic enhance built in, the game looks exactly as quality 0**, held by a pixel test:
   the `se-world` lab draws a console registered as the left-out build
   (`add_unenhanced_picture_cvars`, `hold_level_zero`) beside one at `r_quality 0` from every view

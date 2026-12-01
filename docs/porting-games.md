@@ -48,8 +48,8 @@ Dependencies run down only: shell → game module → plugins → engine.
 ## The quality setting
 
 Every ported game gets `r_quality 0` to `10`, quality 0 its original look pixel-matched against
-the original's renderers (`r_software`, Quake II's `vid_ref`), `r_look` set by it, classic
-enhance's one QUALITY row on the VIDEO page, the left-out build proved equal to quality 0 by
+the original's renderers (`vid_ref soft|gl`, one setting in every game), `r_look` set by it,
+classic enhance's QUALITY and RENDERER rows on the VIDEO page, the left-out build proved equal to quality 0 by
 pixels, and its own pixel-match lab against the original: [`docs/porting/picture.md`](porting/picture.md)
 § The quality setting.
 

@@ -720,9 +720,13 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
       kind = kHidden;
     else if (sf.kind == SurfaceKind::sky)
       kind = kSky;
-    else if (sf.kind == SurfaceKind::liquid)
+    else if (sf.kind == SurfaceKind::liquid) {
       kind = kind_of(m.textures[sf.texture].liquid);
-    else if (const float a = m.textures[sf.texture].alpha; a >= 0 && a < 1)
+      // A warped face that is no liquid's keeps its map's see-through mark (a 38 map's
+      // translucency flags on a detail brush): warped and see-through at once.
+      if (const float a = m.textures[sf.texture].alpha; kind == kWarp && a >= 0 && a < 1)
+        kind = a < 0.5f ? kWarpGlassThin : kWarpGlass;
+    } else if (const float a = m.textures[sf.texture].alpha; a >= 0 && a < 1)
       kind = a < 0.5f ? kGlassThin : kGlass;
     const bool glass = kind == kGlass || kind == kGlassThin;  // drawn as painted, no lightmap
     const Placed& p = placed[sf.texture];
