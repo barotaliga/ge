@@ -54,8 +54,10 @@ double alpha_of(const Options& o, Kind k) {
     case kTele:
       return o.liquid_alpha[3];
     case kGlass:  // a window, as its map marks it (Texture::alpha)
+    case kWarpGlass:
       return 2.0 / 3;
     case kGlassThin:
+    case kWarpGlassThin:
       return 1.0 / 3;
     default:
       return 1;
@@ -72,9 +74,13 @@ bool see_through_any(const Options& o) {
   return false;
 }
 
-// Whether the see-through pass runs: a see-through liquid, or a map with windows (kGlass).
+// Whether the see-through pass runs: a see-through liquid, or a map with windows (kGlass) or
+// see-through warped faces (kWarpGlass).
 bool see_through_pass(const BspDraw& d) {
-  return see_through_any(d.options) || d.range[kGlass][1] > 0 || d.range[kGlassThin][1] > 0;
+  if (see_through_any(d.options)) return true;
+  for (Kind k : {kGlass, kGlassThin, kWarpGlass, kWarpGlassThin})
+    if (d.range[k][1] > 0) return true;
+  return false;
 }
 
 wgpu::Texture depth_array(gpu::Device& device, std::string_view label, uint32_t size,
@@ -1488,7 +1494,8 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     pass.SetBindGroup(1, d.group);
     pass.SetVertexBuffer(0, d.vertices);
     pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);
-    for (Kind k : {kWarp, kTele, kWater, kSlime, kLava, kGlass, kGlassThin}) {
+    for (Kind k :
+         {kWarp, kTele, kWater, kSlime, kLava, kGlass, kGlassThin, kWarpGlass, kWarpGlassThin}) {
       if (!drawn_here(d.options, k) || !see_through(d.options, k) || d.range[k][1] == 0 ||
           alpha_of(d.options, k) <= 0)
         continue;
