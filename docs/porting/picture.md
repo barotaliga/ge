@@ -128,6 +128,13 @@ thirds opaque is drawn in the see-through pass at that opacity, face by face, th
 with the world (`Options::face_alpha`, the content row's `face_alpha`; the face's opacity rides
 on its vertices' `lm`). A player's own `r_wateralpha` under 1 still holds for every face.
 
+**See-through faces blend in the display's values** (both looks, the classic mode): the frame
+behind them is copied before their pass (`bsp_fix.wgsl`'s `fs_copy`) and each face mixes its
+colour with it in the display's values, as the originals' renderers blended, written whole; a
+blend in linear light made a third-opaque face read brighter and heavier. Quake II's GL look also
+takes back its texture prescale on an unlit warped or see-through face (`gl_intensity`): each texel
+doubled, clipped at white, then halved, so the water's highlights dim as the original's do.
+
 The exit and each map's score: `docs/goals/M71.md`.
 
 ## Brought and left behind
