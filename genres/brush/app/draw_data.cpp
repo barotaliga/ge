@@ -767,9 +767,9 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
       } else {
         d.lm[0] = d.lm[1] = -1;  // no lightmap: lit full (a liquid, the sky)
         // a liquid's face its map marks see-through: its opacity (bsp_draw.hpp's face_alpha)
-        if (const float a = m.textures[sf.texture].alpha;
-            sf.kind == SurfaceKind::liquid && kind != kHidden && kind != kWarpGlass &&
-            kind != kWarpGlassThin && a >= 0 && a < 1)
+        if (const float a = m.textures[sf.texture].alpha; sf.kind == SurfaceKind::liquid &&
+                                                          kind != kHidden && kind != kWarpGlass &&
+                                                          kind != kWarpGlassThin && a >= 0 && a < 1)
           d.lm[1] = a;
       }
       d.rect[0] = float(p.x);

@@ -896,6 +896,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
       o.gl_gamma = light->gl_gamma;  // the 3D-card renderer's look (vid_ref gl)
       o.gl_light_gain = light->gl_light_gain;
       o.gl_light_cap = light->gl_light_cap;
+      o.gl_intensity = light->gl_intensity;
       o.face_alpha = light->face_alpha;  // Quake II's see-through water, face by face
     }
     o.software_view[0] = f.w;  // the mip a face, by the picture's own pixels

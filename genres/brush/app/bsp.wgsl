@@ -117,7 +117,8 @@ struct Bsp {
   // the GL look (bsp_draw.hpp's Options::gl_*): x the texels' gamma, y the luxels' gain, z their
   // cap (0 none), w flags: 1 no texel lights itself, 2 the mip nearest the footprint alone
   gl: vec4f,
-  // the liquids' faces: x 1 each at its own opacity where its map marks one (`own_alpha`)
+  // the liquids' faces: x 1 each at its own opacity where its map marks one (`own_alpha`), y the GL
+  // look's texture prescale an unlit warped or see-through face takes back (0 none)
   faces: vec4f,
 };
 
@@ -1572,6 +1573,10 @@ fn shade(in: VsOut) -> FsOut {
       (in.kind == kSolid && bsp.detail.y > 0.5)) {
     if (warped && classic && bsp.soft.x > 0.5) {
       albedo = soft_ripple(st0, in.rect, t);
+    } else if (classic && bsp.faces.y > 1.0) {
+      // The GL look's prescale taken back: brightened and clipped at white, then divided again.
+      let i = bsp.faces.y;
+      albedo = srgb_to_linear(min(linear_to_srgb(albedo) * i, vec3f(1.0)) / i);
     }
     out.colour = vec4f(albedo * white, 1.0);
     return out;
