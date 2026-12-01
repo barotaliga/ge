@@ -7,18 +7,15 @@
 #include "shooters_edge/net/game_browse.hpp"
 
 #include "shooters_edge/menu/servers_page.hpp"
+#include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/qw_browse.hpp"
-#include "shooters_edge/q2/net/q2_browse.hpp"
 
 namespace shooters_edge::net {
 
 void browse_for(menu::ServersPage& page, std::string_view game_id, const std::string* basedir) {
   if (basedir != nullptr) page.set_masters(qw_install_masters(*basedir));
-  if (game_id == "q2") {
-    page.set_query(q2_query());
-    page.set_routes({});
-    page.set_lan_ports(kQ2LanFirstPort, kQ2LanLastPort);
-    page.set_master_port(kQ2MasterPort);
+  if (const NetModule* m = net_module(game_id); m != nullptr && m->browse != nullptr) {
+    m->browse(page);  // the game module's own
     return;
   }
   page.set_query(qw_query());

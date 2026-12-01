@@ -14,14 +14,24 @@
 // A snapshot's events (footsteps, a teleport's flash) go out once: a frame that reuses the
 // snapshot the one before it used carries no events.
 //
-//   server: q2_native_ents_start(e, node) once the tunnel is up; each frame, after every client's
-//           frame, q2_native_ents_frame(e, s)
-//   client: q2_native_ents_join(e, node, peer); each tick q2_native_ents_tick(e); each kept block
-//           q2_native_ents_splice(e, wire, block)
+// THE MOVES (slice 4) are the replication's inputs, as QuakeWorld's are (net/qw_native_ents.hpp):
+// each one the classic move (its milliseconds, view, axes, buttons, impulse and light) with the
+// sequence of the classic packet it belongs to and the frame the client had then, every input
+// message carrying the last three, as a classic packet carries its three. The server runs them
+// through the rules as protocol 34's packets under those sequences and ignores the client's
+// classic moves, so each is run once; each frame tells the client the newest move run (svc 117,
+// `ge moved`), which its prediction starts after. The classic packet then goes only for what it
+// carries, at least 20 a second, its sequence spent for each move between.
+//
+//   server: q2_native_ents_start(e, node) once the tunnel is up; after the tunnel's update
+//           q2_native_ents_receive(e, moves); each frame, after every client's frame,
+//           q2_native_ents_frame(e, s)
+//   client: q2_native_ents_join(e, node, peer); each tick q2_native_ents_tick(e); each move made
+//           q2_native_ents_move(e, move); each kept block q2_native_ents_splice(e, wire, block)
 //
 // ge:summary Quake II's entities on the native protocol: snapshot rows written back into frames
 // ge:keywords native-protocol native-entities replication snapshot q2 packet-entities splice
-// ge:keywords q2_native_ents_frame q2_native_ents_splice entity-row
+// ge:keywords q2_native_ents_frame q2_native_ents_splice entity-row native-moves q2_native_move
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q2_native_test.cpp
 #pragma once
@@ -31,6 +41,7 @@
 
 #include "net/replicate.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/q2/net/q2_net.hpp"
 #include "shooters_edge/q2/server/q2_wire.hpp"
 
 namespace shooters_edge::net {
@@ -41,18 +52,38 @@ inline constexpr int kQ2RowFields = 23;
 inline constexpr int kQ2NativeTickHz =
     40;  // nominal: one goes each rules frame (10 to 60 a second)
 
+inline constexpr int kQ2NativeMoveBytes = 24;  // the move 16, its sequence 4, the frame it had 4
+
 ge::net::Schema q2_native_ents_schema();
 void q2_native_row(int number, const server::Q2EntityState& st, double* row);
 server::Q2EntityState q2_native_row_state(const double* row, int& number);
+
+// A move as it rides an input.
+struct Q2NativeMove {
+  Q2Cmd cmd;
+  uint32_t sequence = 0;  // the classic packet's it belongs to
+  int32_t frame = -1;     // the newest server frame the client had (-1: asks for a whole one)
+};
+void q2_native_move_write(const Q2NativeMove& m, uint8_t* out);  // kQ2NativeMoveBytes
+Q2NativeMove q2_native_move_read(const uint8_t* in);
+// A move as the server takes it: the client's peer, the move.
+struct Q2NativeMoveIn {
+  int peer = -1;
+  Q2NativeMove move;
+};
 
 struct Q2NativeEntsServer {
   bool on = false;
   ge::net::ReplicateServer rep;
   std::vector<uint16_t> id_of;             // by entity number: its row's id (kNoEntity: none)
   std::vector<std::vector<uint8_t>> seen;  // by peer, by row index
+  std::vector<uint32_t> taken;  // by peer: the newest move's classic sequence taken (0: none)
 };
 
 void q2_native_ents_start(Q2NativeEntsServer& e, ge::net::Node& node);
+// After the tunnel's update: the clients' inputs read, every move that came appended to `moves`
+// in its client's order (the repeats the replication fills a long loss with left out).
+void q2_native_ents_receive(Q2NativeEntsServer& e, std::vector<Q2NativeMoveIn>& moves);
 void q2_native_ents_frame(Q2NativeEntsServer& e, const Q2NetServer& s);
 
 struct Q2NativeEntsClient {
@@ -72,7 +103,10 @@ struct Q2NativeEntsClient {
 };
 
 void q2_native_ents_join(Q2NativeEntsClient& e, ge::net::Node& node, int server_peer);
+// After the tunnel's update: the snapshots read.
 void q2_native_ents_tick(Q2NativeEntsClient& e);
+// A move sent up (with the acks), the two before it again beside it.
+void q2_native_ents_move(Q2NativeEntsClient& e, const Q2NativeMove& m);
 // The block's frame given the newest snapshot's entities in its list (`wire`: the viewer's
 // options, slot and asked leavings-out, as the server's frame for it holds them). False when the
 // block holds no frame, no snapshot has come, or the viewer is on the extended limits' second

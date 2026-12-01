@@ -11,9 +11,9 @@
 
 #include "shooterbots/features.hpp"
 #include "shooterbots/traits.hpp"
+#include "shooters_edge/bots/bot_module.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/bots/quake_maps.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::bots {
 
@@ -116,7 +116,7 @@ struct NavJob {
   const void* from = nullptr;         // the loaded map it was asked for
   std::shared_ptr<sv::MapSpec> spec;  // its copy, which the nav traces
   MatchCopy match;
-  bool q2_move = false;
+  bool own_move = false;  // walked with `move` (a game module's), else the program's
   sh::MoveSettings move;
   NavBuilt built;
   std::string error;
@@ -157,13 +157,13 @@ bool ensure_nav(BotSeats& b, const sv::RulesRunner& rules, const sv::MapSpec& ma
   if (b.job && b.job->name == map.name && b.job->from == from) return true;
   b.job.reset();  // another map's, still building: waited out and dropped
   forget_nav(b);
-  const sv::Q2Server* q = sv::q2_of(rules);
-  b.arsenal = q != nullptr ? &q2_arsenal() : &first_arsenal();
+  const BotModule* bm = bot_module_of(rules);  // a game module's own rules: its arsenal, its move
+  b.arsenal = bm != nullptr ? &bm->arsenal(rules) : &first_arsenal();
   sh::MoveSettings move;
-  if (q != nullptr) move = q2_nav_move(sv::q2_air_accelerate(*q));
+  if (bm != nullptr) move = bm->nav_move(rules);
   if (!b.background) {
     NavBuilt built;
-    if (!any_nav(built, *rules, map, q != nullptr ? &move : nullptr, error)) return false;
+    if (!any_nav(built, *rules, map, bm != nullptr ? &move : nullptr, error)) return false;
     take_nav(b, built, map.name, from);
     return true;
   }
@@ -173,11 +173,11 @@ bool ensure_nav(BotSeats& b, const sv::RulesRunner& rules, const sv::MapSpec& ma
   job->spec = std::make_shared<sv::MapSpec>(map);
   const sv::RulesCommon& s = *rules;
   job->match = {s.sv, s.world, s.models, s.sounds, s.map_name};
-  job->q2_move = q != nullptr;
+  job->own_move = bm != nullptr;
   job->move = move;
   NavJob* j = job.get();
   job->done = std::async(std::launch::async, [j] {
-    j->ok = any_nav(j->built, j->match, *j->spec, j->q2_move ? &j->move : nullptr, j->error);
+    j->ok = any_nav(j->built, j->match, *j->spec, j->own_move ? &j->move : nullptr, j->error);
   });
   b.job = std::move(job);
   return true;
@@ -304,34 +304,35 @@ void bot_seats_packets(BotSeats& b, const sv::RulesRunner& rules, int msec,
                        std::vector<sh::Packet>& out) {
   bot_seats_land(b, rules);
   const sv::RulesCommon& s = *rules;
-  const sv::Q2Server* q = sv::q2_of(rules);
+  const BotModule* bm = bot_module_of(rules);
   for (int i = 1; i < sh::kMaxClients; i++) {
     if (!b.bots[static_cast<size_t>(i)] || !s.clients[i].active) continue;
     SeatBot& m = *b.bots[static_cast<size_t>(i)];
     m.cmds[0] = m.cmds[1];
     m.cmds[1] = m.cmds[2];
     const sh::Vec3f view = s.sv.edicts[static_cast<size_t>(i) + 1].v_angle;
+    const SeatView v = bm != nullptr ? bm->seat_view(rules, i) : SeatView{};
     if (!m.made) {  // its nav still building: it stands where it is
       m.cmds[2] = {};
       m.cmds[2].msec = static_cast<uint8_t>(msec);
       m.cmds[2].angles = view;
-      if (q != nullptr && !q->opt.clients_take_view) {  // the rules' delta taken off, as below
-        const int16_t* delta = q->players[i].move.delta_angles;
+      if (!v.takes_view && v.delta != nullptr) {  // the rules' delta taken off, as below
+        const int16_t* delta = v.delta;
         constexpr float kDegrees = 360.0f / 65536;
         m.cmds[2].angles.x -= static_cast<float>(delta[0]) * kDegrees;
         m.cmds[2].angles.y -= static_cast<float>(delta[1]) * kDegrees;
         m.cmds[2].angles.z -= static_cast<float>(delta[2]) * kDegrees;
       }
-    } else if (q == nullptr || q->opt.clients_take_view) {
+    } else if (v.takes_view || v.delta == nullptr) {
       // A view the rules turned (a spawn spot's, a teleport's) sent back whole: the turn spent.
-      const bool turned = q != nullptr && q->players[i].forced;
+      const bool turned = v.forced;
       if (turned) m.fighter.bot.yaw = view.y;
       m.cmds[2] = fighter_command(m.fighter, s, i, msec);
       if (turned) m.cmds[2].angles = view;
     } else {
-      // Quake II's own model: the view is the command's plus the delta, kept; a new delta is a
-      // turn.
-      const int16_t* delta = q->players[i].move.delta_angles;
+      // The rules' own model (Quake II's): the view is the command's plus the delta, kept; a new
+      // delta is a turn.
+      const int16_t* delta = v.delta;
       if (delta[0] != m.delta_seen[0] || delta[1] != m.delta_seen[1] ||
           delta[2] != m.delta_seen[2]) {
         m.fighter.bot.yaw = view.y;

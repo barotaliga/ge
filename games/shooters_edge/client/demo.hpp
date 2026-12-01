@@ -545,6 +545,10 @@ struct Demo {
   };
   std::vector<OtherMove> other_moves;
   int64_t other_moves_read = 0;
+  // The newest of the player's moves through the node our server of Quake II has run, as its last
+  // frame said (svc 117): the classic packet's sequence it rode. `moved_told` once one came.
+  uint32_t moved = 0;
+  bool moved_told = false;
   // The easy jump's share our server of Quake II last told (svc 126), 0..1; -1 none told.
   float speedjump_share = -1;
   // The tag of our server's logins' key (svc 127; "" none told).
@@ -595,7 +599,7 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error);
 int demo_series_next(Demo& d, std::string& error);
 // A Quake II protocol number of the extended recordings and servers (3434 to 3436), whose extra
 // bits (custom skins, the view's teleport bit) are read.
-bool q2_extended(int protocol);
+inline bool q2_extended(int protocol) { return protocol >= 3434 && protocol <= 3436; }
 
 enum class DemoRead : uint8_t { frame, end, error };
 

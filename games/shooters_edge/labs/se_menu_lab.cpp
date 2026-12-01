@@ -44,6 +44,7 @@
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/hud/classic_art.hpp"
 #include "shooters_edge/hud/layout.hpp"
+#include "shooters_edge/labs/viewports.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/level_screens.hpp"
 #include "shooters_edge/menu/scoreboard.hpp"
@@ -118,27 +119,8 @@ sm::Scoreboard lab_large_board() {
   return b;
 }
 
-struct Viewport {
-  int w, h;
-  std::string name() const { return std::to_string(w) + "x" + std::to_string(h); }
-};
-
-std::vector<Viewport> parse_viewports(const std::string& text) {
-  std::vector<Viewport> out;
-  size_t at = 0;
-  while (at < text.size()) {
-    size_t end = text.find(',', at);
-    if (end == std::string::npos) end = text.size();
-    const std::string one = text.substr(at, end - at);
-    const size_t x = one.find('x');
-    if (x != std::string::npos) {
-      const int w = std::atoi(one.substr(0, x).c_str()), h = std::atoi(one.substr(x + 1).c_str());
-      if (w > 0 && h > 0) out.push_back({w, h});
-    }
-    at = end + 1;
-  }
-  return out;
-}
+using shooters_edge::labs::parse_viewports;
+using shooters_edge::labs::Viewport;
 
 // A dim stone arena with a lit doorway: the game the menu darkens.
 ui::Image arena(int w, int h) {

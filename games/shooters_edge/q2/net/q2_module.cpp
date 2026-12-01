@@ -22,9 +22,12 @@
 #include "brush/map.hpp"
 #include "classic/rulesets.hpp"
 #include "net/transport.hpp"
+#include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/net/client_stage.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q2/client/q2_record.hpp"
+#include "shooters_edge/q2/net/q2_browse.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"
 #include "shooters_edge/q2/net/q2_remote.hpp"
@@ -34,6 +37,14 @@
 namespace shooters_edge::net {
 
 namespace {
+
+// JOIN A GAME in Quake II's words: its query, no routes, its LAN ports and master's port.
+void q2_browse_page(menu::ServersPage& page) {
+  page.set_query(q2_query());
+  page.set_routes({});
+  page.set_lan_ports(kQ2LanFirstPort, kQ2LanLastPort);
+  page.set_master_port(kQ2MasterPort);
+}
 
 constexpr int kTvPort = 27911;
 
@@ -235,6 +246,15 @@ std::string record_stopped(const std::string&, int64_t bytes) {
   return "Stopped demo (" + client::q2_demo_size(bytes) + ").";
 }
 
+void on_bindings(Remote& r, client::GameBindings& b) {
+  Q2Remote& q = q2_remote(r);
+  b.crouch = &q.ahead.crouch;
+  b.show_misses = &q.ahead.show_misses;
+  b.shownet = &q.shownet;
+  b.showpackets = &q.showpackets;
+  b.moves = &q.maxfps;
+}
+
 }  // namespace
 
 extern const NetModule q2_net_module;
@@ -275,6 +295,8 @@ const NetModule q2_net_module{
     .remote_status = &on_status,
     .remote_teleporters = &on_teleporters,
     .remote_world = &on_world,
+    .browse = &q2_browse_page,
+    .remote_bindings = &on_bindings,
 };
 
 }  // namespace shooters_edge::net

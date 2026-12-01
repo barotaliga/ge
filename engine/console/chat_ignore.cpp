@@ -10,6 +10,7 @@
 #include <cstdlib>
 
 #include "console/cvar.hpp"
+#include "core/wildcard.hpp"
 
 namespace ge::console {
 
@@ -374,28 +375,7 @@ void add_chat_ignore(Console& c, ChatIgnore& g) {
 }
 
 bool chat_text_matches(std::string_view match, std::string_view text) {
-  // Greedy with one step back: the last `*` seen takes one more character on a miss.
-  size_t m = 0, t = 0, star = std::string_view::npos, after = 0;
-  while (t < text.size()) {
-    if (m < match.size() && match[m] == '*') {
-      star = m++;
-      after = t;
-    } else if (m < match.size() && match[m] == '\\' && m + 1 < match.size() &&
-               match[m + 1] == text[t]) {
-      m += 2;
-      ++t;
-    } else if (m < match.size() && match[m] != '\\' && (match[m] == '?' || match[m] == text[t])) {
-      ++m;
-      ++t;
-    } else if (star != std::string_view::npos) {
-      m = star + 1;
-      t = ++after;
-    } else {
-      return false;
-    }
-  }
-  while (m < match.size() && match[m] == '*') ++m;
-  return m == match.size();
+  return core::wildcard_match(match, text, {.escapes = true});
 }
 
 bool chat_ignored(ChatIgnore& g, const ChatRoster& r, const ChatLine& line, double now_s) {

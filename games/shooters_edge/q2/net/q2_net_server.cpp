@@ -53,6 +53,7 @@ constexpr uint8_t kSvcGeAccountKey = 127;  // the game's own: the logins' key ta
 constexpr uint8_t kSvcGeFeel = 122;        // the game's own: the move's feel
 constexpr uint8_t kSvcGeBack = 119;        // the game's own: an item taken and when it comes back
 constexpr uint8_t kSvcGeArsenal = 118;     // the game's own: the weapons held, the ammunition
+constexpr uint8_t kSvcGeMoved = 117;       // the game's own: the newest move through the node run
 constexpr size_t kVoiceTickBytes = 1200;   // the voices one client is sent a tick, at most
 constexpr size_t kMovesBlockMost = 1200;   // the frame with the moves, at most (under a datagram)
 constexpr size_t kLogKept = 512;
@@ -780,6 +781,39 @@ void run_command(Q2NetServer& s, int slot, const Q2Cmd& cmd, std::vector<sh::Pac
                         c.last_cmd.up);
 }
 
+// A move through the node (q2_native_ents.hpp), handed to the rules as protocol 34's packet with
+// the two before it, under its classic packet's sequence.
+void take_native_move(Q2NetServer& s, int slot, const Q2NativeMove& m,
+                      std::vector<sh::Packet>& packets) {
+  Q2NetClient& c = s.clients[slot];
+  if (c.stage != Q2Slot::active) return;
+  if (!c.native_moves) {
+    c.native_moves = true;
+    c.moved_before[0] = c.moved_before[1] = m.cmd;
+  }
+  const Q2Cmd cmds[3] = {c.moved_before[0], c.moved_before[1], m.cmd};
+  c.moved_before[0] = c.moved_before[1];
+  c.moved_before[1] = m.cmd;
+  c.moved = m.sequence;
+  if (!took_frame(s, slot, m.frame)) return;
+  c.cmds_run++;
+  c.scale_ms += m.cmd.msec;
+  sh::Packet p;
+  p.client = slot;
+  p.sequence = m.sequence;
+  for (int k = 0; k < 3; k++) {
+    p.cmds[k] = move_cmd(cmds[k]);
+    if (s.move_hook != nullptr) s.move_hook(s.move_ctx, slot, p.cmds[k]);
+  }
+  packets.push_back(p);
+  c.last_cmd = ge::classic::q2_command(p.cmds[2]);
+  c.last_cmd_at = s.now;
+  const int msec[3] = {cmds[0].msec, cmds[1].msec, cmds[2].msec};
+  ge::server::skew_packet(c.skew, s.now, m.sequence, msec);
+  ge::server::idle_move(c.idle, s.now, c.last_cmd.buttons, c.last_cmd.forward, c.last_cmd.side,
+                        c.last_cmd.up);
+}
+
 // 36's user info change (clc 12, its id read): a key and a value, again while the next byte is 12,
 // each set (an empty value takes the key out), then the whole user info judged as a new one.
 bool userinfo_delta(Q2NetServer& s, int slot, gn::Reader& r) {
@@ -864,6 +898,7 @@ void read_messages(Q2NetServer& s, int slot, const uint8_t* data, size_t size,
       const bool read = later ? read_q2_move_ext(r, c.protocol, c.minor, m)
                               : read_q2_move(r, c.ch.incoming_sequence, m);
       if (!read) return drop(s, slot, "a cut move");
+      if (c.native_moves) continue;  // his moves come through the node: each is run once
       if (c.stage != Q2Slot::active) {
         c.acked = -1;
         continue;
@@ -1245,6 +1280,10 @@ void send_frames(Q2NetServer& s) {
       write_moves(s, i, block);
       c.moves_sent = s.now;
     }
+    if (c.native_moves) {  // the newest of his moves through the node this frame has run
+      block.push_back(kSvcGeMoved);
+      for (int k = 0; k < 4; k++) block.push_back(static_cast<uint8_t>(c.moved >> (8 * k)));
+    }
     if (c.told_share && s.game != nullptr) {  // the easy jump's share, when it changed
       const double share = std::clamp(static_cast<double>(s.game->sv.set.move.speedjump), 0.0, 1.0);
       const int milli = static_cast<int>(ge::core::num::round(share * 1000));
@@ -1405,6 +1444,7 @@ void q2_net_frame(Q2NetServer& s, int64_t now_us) {
     gn::tunnel_update(*s.tunnel, now_us);
     if (!s.native_ents.on && s.native == nullptr)
       q2_native_ents_start(s.native_ents, *s.tunnel->node);
+    q2_native_ents_receive(s.native_ents, s.native_in);
   }
   const int64_t fast_was = s.written_fast;
   frame_body(s, now_us);
@@ -1446,9 +1486,25 @@ void frame_body(Q2NetServer& s, int64_t now_us) {
     if (!channel_read(c.ch, buf, size, s.now, payload)) continue;
     c.heard = s.now;
     c.heard_once = true;
+    if (c.native_moves) {  // the sequences skipped are spent on moves through the node: not lost
+      c.ch.dropped -= c.ch.last_drop;
+      c.ch.last_drop = 0;
+    }
     if (c.ch.last_drop > 0) c.frame_flags |= 2;  // 36's frame flag: the client's packets lost
     if (q2_held(c)) read_messages(s, slot, payload.data(), payload.size(), packets);
   }
+  // The moves through the node, each to the client at its peer's address.
+  if (s.tunnel && !s.native_in.empty()) {
+    const gn::Node& node = *s.tunnel->node;
+    for (const Q2NativeMoveIn& in : s.native_in) {
+      if (in.peer < 0 || in.peer >= static_cast<int>(node.peers.size())) continue;
+      const gn::Address& at = node.peers[static_cast<size_t>(in.peer)].address;
+      for (int i = 0; i < sh::kMaxClients; i++)
+        if (s.clients[i].stage == Q2Slot::active && s.clients[i].address == at)
+          take_native_move(s, i, in.move, packets);
+    }
+  }
+  s.native_in.clear();
   for (int i = 0; i < sh::kMaxClients; i++) {
     Q2NetClient& c = s.clients[i];
     if (c.stage == Q2Slot::signon && !c.heard_once && s.cfg.ghost_time > 0 &&

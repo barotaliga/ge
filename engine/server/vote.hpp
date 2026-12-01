@@ -85,7 +85,8 @@ enum class VoteWhy : uint8_t {
 };
 const char* vote_why_text(VoteWhy w);
 
-// `name` against `pattern`, where `*` matches any run of characters (none too).
+// `name` against `pattern`, where `*` matches any run of characters (none too) and `?` one
+// (core/wildcard.hpp).
 bool vote_pattern_match(std::string_view pattern, std::string_view name);
 // Whether `name` may be voted on by the lists alone (VoteWhy::ok, denied or not_allowed). The
 // lists' words are separated by spaces or commas.

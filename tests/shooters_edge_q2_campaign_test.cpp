@@ -186,16 +186,16 @@ TEST(the_cross_level_bits_wake_a_target_on_the_next_level_and_a_unit_clears_them
 }
 
 TEST(a_level_string_names_the_movies_the_map_its_spot_and_a_new_unit) {
-  sv::LevelString l = sv::level_string("eou1_.cin+*bunk1$start");
+  ge::classic::LevelString l = ge::classic::level_string("eou1_.cin+*bunk1$start");
   CHECK(l.shows == "eou1_.cin" && l.map == "bunk1" && l.spawn == "start" && l.unit);
-  l = sv::level_string("end.cin+victory.pcx");
+  l = ge::classic::level_string("end.cin+victory.pcx");
   CHECK(l.shows == "end.cin+victory.pcx" && l.map.empty() && !l.unit);
-  l = sv::level_string("*boss1$bosstart");
+  l = ge::classic::level_string("*boss1$bosstart");
   CHECK(l.shows.empty() && l.map == "boss1" && l.spawn == "bosstart" && l.unit);
-  l = sv::level_string("base2");
+  l = ge::classic::level_string("base2");
   CHECK(l.map == "base2" && l.spawn.empty() && !l.unit);
   // A pack's NEW GAME: the star on the first movie, two movies before the map.
-  l = sv::level_string("*logo.cin+xin.cin+xswamp");
+  l = ge::classic::level_string("*logo.cin+xin.cin+xswamp");
   CHECK(l.shows == "logo.cin+xin.cin" && l.map == "xswamp" && l.unit);
 }
 

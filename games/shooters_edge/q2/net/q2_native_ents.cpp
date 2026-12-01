@@ -86,7 +86,8 @@ gn::ReplicateConfig config() {
   c.max_entities = kRows;
   c.send_every = 1;
   c.tick_hz = kQ2NativeTickHz;
-  c.redundancy = 1;
+  c.redundancy = 3;  // a move and the two before it, as a classic packet carries them
+  c.cmd_rate = 0;    // every move as it is made
   c.ring = 32;
   c.sync = false;
   c.spring = false;
@@ -147,7 +148,7 @@ gn::Schema q2_native_ents_schema() {
   s.spec[kScale] = count(8);
   s.spec[kLoopVolume] = count(8);
   s.spec[kLoopAttenuation] = count(8);
-  s.input_size = 1;  // an ack's carrier
+  s.input_size = kQ2NativeMoveBytes;  // a move (no step: the rules run it)
   return s;
 }
 
@@ -198,18 +199,79 @@ sv::Q2EntityState q2_native_row_state(const double* row, int& number) {
   return st;
 }
 
+void q2_native_move_write(const Q2NativeMove& m, uint8_t* out) {
+  gn::Writer w = gn::make_writer(out, kQ2NativeMoveBytes);
+  gn::write_u8(w, m.cmd.msec);
+  for (const int16_t a : m.cmd.angles) gn::write_u16(w, static_cast<uint16_t>(a));
+  gn::write_u16(w, static_cast<uint16_t>(m.cmd.forward));
+  gn::write_u16(w, static_cast<uint16_t>(m.cmd.side));
+  gn::write_u16(w, static_cast<uint16_t>(m.cmd.up));
+  gn::write_u8(w, m.cmd.buttons);
+  gn::write_u8(w, m.cmd.impulse);
+  gn::write_u8(w, m.cmd.light);
+  gn::write_u32(w, m.sequence);
+  gn::write_u32(w, static_cast<uint32_t>(m.frame));
+}
+
+Q2NativeMove q2_native_move_read(const uint8_t* in) {
+  gn::Reader r = gn::make_reader(in, kQ2NativeMoveBytes);
+  Q2NativeMove m;
+  m.cmd.msec = gn::read_u8(r);
+  for (int16_t& a : m.cmd.angles) a = static_cast<int16_t>(gn::read_u16(r));
+  m.cmd.forward = static_cast<int16_t>(gn::read_u16(r));
+  m.cmd.side = static_cast<int16_t>(gn::read_u16(r));
+  m.cmd.up = static_cast<int16_t>(gn::read_u16(r));
+  m.cmd.buttons = gn::read_u8(r);
+  m.cmd.impulse = gn::read_u8(r);
+  m.cmd.light = gn::read_u8(r);
+  m.sequence = gn::read_u32(r);
+  m.frame = static_cast<int32_t>(gn::read_u32(r));
+  return m;
+}
+
 void q2_native_ents_start(Q2NativeEntsServer& e, gn::Node& node) {
   gn::ReplicateConfig c = config();
   c.visible = sees;
   gn::replicate_server_init(e.rep, q2_native_ents_schema(), c, node);
   e.id_of.assign(kRows, gn::kNoEntity);
   e.seen.assign(gn::kMaxPeers, {});
+  e.taken.assign(gn::kMaxPeers, 0);
   e.on = true;
+}
+
+void q2_native_ents_receive(Q2NativeEntsServer& e, std::vector<Q2NativeMoveIn>& moves) {
+  if (!e.on) return;
+  gn::replicate_server_receive(e.rep);
+  for (const gn::Event& ev : e.rep.node->events)  // a peer gone: its next client counts afresh
+    if (ev.type == gn::EventType::disconnected && ev.peer >= 0 &&
+        static_cast<size_t>(ev.peer) < e.taken.size())
+      e.taken[static_cast<size_t>(ev.peer)] = 0;
+  const auto n = static_cast<size_t>(e.rep.schema.input_size);
+  for (int peer = 0; peer < static_cast<int>(e.rep.clients.size()); peer++) {
+    gn::ReplicateClientSlot& c = e.rep.clients[static_cast<size_t>(peer)];
+    if (c.queue_seq.empty()) continue;
+    // Taken as they came: the queue emptied, the replication told they are applied.
+    for (size_t k = 0; k < c.queue_seq.size(); k++) {
+      const Q2NativeMove m = q2_native_move_read(&c.inputs[k * n]);
+      // A repeat the replication stood in for a long loss carries the move before it: the
+      // rules' own count of the packets lost stands in for those.
+      uint32_t& taken = e.taken[static_cast<size_t>(peer)];
+      if (taken != 0 && m.sequence <= taken) continue;
+      taken = m.sequence;
+      moves.push_back({peer, m});
+    }
+    std::memcpy(c.last, &c.inputs[c.inputs.size() - n], n);
+    c.applied = c.queue_seq.back();
+    c.next_seq = c.applied + 1;
+    c.fresh = true;
+    c.queue_seq.clear();
+    c.queue_view.clear();
+    c.inputs.clear();
+  }
 }
 
 void q2_native_ents_frame(Q2NativeEntsServer& e, const Q2NetServer& s) {
   if (!e.on || s.rules == nullptr) return;
-  gn::replicate_server_receive(e.rep);
   const sv::RulesCommon& rules = **s.rules;
   double row[kQ2RowFields];
   for (int n = 1; n < kRows; n++) {
@@ -255,8 +317,13 @@ void q2_native_ents_join(Q2NativeEntsClient& e, gn::Node& node, int server_peer)
 void q2_native_ents_tick(Q2NativeEntsClient& e) {
   if (!e.on) return;
   gn::replicate_client_receive(e.rep);
-  const uint8_t ack = 0;
-  gn::replicate_client_input(e.rep, &ack);
+}
+
+void q2_native_ents_move(Q2NativeEntsClient& e, const Q2NativeMove& m) {
+  if (!e.on) return;
+  uint8_t in[kQ2NativeMoveBytes];
+  q2_native_move_write(m, in);
+  gn::replicate_client_input(e.rep, in);
 }
 
 bool q2_native_ents_splice(Q2NativeEntsClient& e, sv::Q2Wire& wire, std::vector<uint8_t>& block) {

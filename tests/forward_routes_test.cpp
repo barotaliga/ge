@@ -78,13 +78,18 @@ size_t test_ask(uint8_t* out, size_t cap) {
   out[2] = 'K';
   return 3;
 }
+// 'R', then 8 bytes a route: the node (4, as the machine holds it), the port and the ping
+// (2 each, low byte first).
 bool test_read(const uint8_t* data, size_t size, fw::Reach& out) {
-  if (size < 1 || data[0] != 'R' || (size - 1) % 8 != 0) return false;
-  for (size_t i = 1; i + 8 <= size; i += 8) {
+  if (size == 0 || data[0] != 'R') return false;
+  const size_t routes = (size - 1) / 8;
+  if (routes * 8 != size - 1) return false;
+  const auto u16 = [](const uint8_t* p) { return static_cast<uint16_t>(p[0] + 256 * p[1]); };
+  for (size_t r = 0; r < routes; ++r) {
+    const uint8_t* route = data + 1 + 8 * r;
     uint32_t node = 0;
-    std::memcpy(&node, data + i, 4);
-    const auto port = static_cast<uint16_t>(data[i + 4] | (data[i + 5] << 8));
-    out.emplace_back(net::sim_address(node, port), data[i + 6] | (data[i + 7] << 8));
+    std::memcpy(&node, route, sizeof node);
+    out.emplace_back(net::sim_address(node, u16(route + 4)), u16(route + 6));
   }
   return true;
 }

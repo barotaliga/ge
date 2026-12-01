@@ -19,6 +19,7 @@
 #include "shooters_edge/q2/client/q2_fx_state.hpp"
 #include "shooters_edge/q2/client/q2_model_fx.hpp"
 #include "shooters_edge/q2/client/q2_temp_fx.hpp"
+#include "shooters_edge/q2/client/q2_world_fx.hpp"
 
 namespace {
 

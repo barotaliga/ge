@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_demo_test.cpp
 #include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/client/entity_debug.hpp"
+#include "shooters_edge/client/game_screen.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -40,7 +41,6 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/hud/classic_art.hpp"
 #include "shooters_edge/hud/layout.hpp"
-#include "shooters_edge/q2/client/q2_bar.hpp"
 
 namespace shooters_edge::client {
 
@@ -468,7 +468,8 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
   }
   fx_state.book = &book;
   const DemoState& read = t.demo.state;  // the last frame read (what is heard)
-  Q2Bar q2_bar{.files = &files};         // a Quake II recording's own bar, from its program
+  // A game's recording's own bar (game_screen.hpp: Quake II's, from its program).
+  const GameScreens screens = make_game_screens({.files = &files});
 
   double from = std::max(o.from_s, 0.0);  // the clip's start on the demo's timeline, s
   double length = o.seconds;              // its length (0: to the end)
@@ -584,7 +585,8 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     ge::ui::DrawList overlay;
     overlay.begin(o.width, o.height);
     if (o.hud && !s.intermission &&
-        !draw_recorded_q2_bar(overlay, q2_bar, read, o.width, o.height)) {  // its own
+        draw_recorded_bar(screens, overlay, read, nullptr, 0, at, o.width, o.height, {}) ==
+            nullptr) {
       se::fill_hud(hud, demo_status(s, at), art);
       hud.layout.draw(overlay, hud.layout.frame(o.width, o.height, se::hud_style()),
                       se::hud_style(art));

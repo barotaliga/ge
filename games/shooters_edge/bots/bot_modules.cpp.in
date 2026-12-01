@@ -1,0 +1,18 @@
+// The bots' module table's rows: the modules SE_GAMES built (bot_module.hpp). WRITTEN BY CMAKE at
+// configure time from games/shooters_edge/bots/bot_modules.cpp.in; edit that, never this.
+#include <span>
+
+#include "shooters_edge/bots/bot_module.hpp"
+
+namespace shooters_edge::bots {
+
+@SE_MODULE_EXTERNS@
+namespace {
+const BotModule* const kModules[] = {@SE_MODULE_ROWS@nullptr};
+}  // namespace
+
+std::span<const BotModule* const> bot_modules() {
+  return {kModules, sizeof(kModules) / sizeof(kModules[0]) - 1};
+}
+
+}  // namespace shooters_edge::bots
