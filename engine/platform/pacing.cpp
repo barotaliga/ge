@@ -168,7 +168,11 @@ void profile_tick(console::Console& con, Pacing& p) {
 }
 
 uint64_t pace(const Window& window, Pacing& p, double gpu_wait_s) {
+  const double was = p.refresh;
   p.refresh = refresh_hz(window);
+  // Moved to a display on the other side of kThreeImagesHz: the swap chain's images again.
+  if (was > 0 && (was >= kThreeImagesHz) != (p.refresh >= kThreeImagesHz))
+    set_swap_images(window, swap_images(p.settings));
   p.cap = loop::cap_hz(p.settings, p.refresh);
   const uint64_t before = now_ns();
   const int64_t at = p.grid.start_at(static_cast<int64_t>(before), p.cap);

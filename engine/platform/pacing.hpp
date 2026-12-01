@@ -8,8 +8,10 @@
 //
 // and, when `pacing.settings.vsync` or `latency` changed, the surface configured again
 // (gpu/surface.hpp) and `set_swap_images(window, swap_images(pacing.settings))`. The swap chain
-// stays at two images until latency 3: a third image is a finished frame waiting a whole refresh
-// for the display, the lag the gate is there to remove. Waiting BEFORE the input is read
+// stays at two images until latency 3, except on a display of 120 Hz or more, which always gets
+// three (`kThreeImagesHz`, platform/window.hpp: there a refresh is shorter than a frame's CPU and
+// GPU time end to end, and two images made every other frame wait a whole refresh in the
+// acquire). The gate, not the images, bounds the frames in flight. Waiting BEFORE the input is read
 // is the point: the time a frame spends waiting is time its input does not age.
 //
 // THE CVARS (all archived: the player's to keep):
@@ -33,7 +35,7 @@
 // ge:keywords pacing frame-pacing add_pacing_cvars vid_vsync cl_maxfps cl_maxfps_hz
 // ge:keywords vid_framelatency scr_showfps framestats frame-cap refresh-multiple pace
 // ge:keywords vid_steady game_dt vid_vsync_lagfix vid_vsync_lagfix_spare late-start acquired
-// ge:keywords frame_cost vsync-lag frame-cost gpu-span
+// ge:keywords frame_cost vsync-lag frame-cost gpu-span three-drawables swap-images
 // ge:skill platform perf
 // ge:test tests/platform_pacing_test.cpp
 #pragma once
@@ -81,7 +83,9 @@ uint64_t pace(const Window& window, Pacing& p, double gpu_wait_s = 0);
 // THE LATE START's measurements (vid_vsync_lagfix): `acquired` with the times around the swap
 // chain's acquire (one that blocked returned at a refresh), and, while `late_start_on`,
 // `frame_cost` with what the frame itself cost: its CPU time from its start (`pace`) to its
-// submit, and its GPU work's span from the frame's own timestamps (gpu/timer.hpp). The two are
+// submit less the acquire's wait (`acquire_ns`: a wait for the display is never a cost; counted,
+// a blocked acquire made the frame look a refresh long and the late start give up), and its
+// GPU work's span from the frame's own timestamps (gpu/timer.hpp). The two are
 // added: the late start needs the frame's start far enough ahead of the refresh for the CPU to
 // build it and the GPU to draw it after. NEITHER WAITS: the window never blocks on its GPU to
 // measure a frame, which would serialize the CPU and the GPU (a latency of 1, the rate halved
@@ -95,7 +99,8 @@ void frame_cost(Pacing& p, uint64_t cpu_ns, uint64_t gpu_span_ns);
 // on and the refresh is known (loop::SteadyClock), else `dt`.
 double game_dt(Pacing& p, double dt);
 
-// The swap chain's images for the settings: 2, or 3 at vid_framelatency 3.
+// The swap chain's images the settings ask for: 2, or 3 at vid_framelatency 3 (a display of
+// kThreeImagesHz or more gets 3 whatever this says: set_swap_images, platform/window.hpp).
 inline int swap_images(const loop::PaceSettings& s) { return s.latency >= 3 ? 3 : 2; }
 
 // `framestats`'s line.
