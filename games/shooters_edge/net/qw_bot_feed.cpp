@@ -14,6 +14,7 @@
 #include "shooterbots/knowledge.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/profiles/items.hpp"
 
 namespace sb = ge::shooterbots;
 
@@ -48,29 +49,6 @@ std::string plain_name(const std::string& s) {
   std::string out;
   for (const char ch : s) out += static_cast<char>(static_cast<unsigned char>(ch) & 0x7f);
   return out;
-}
-
-const char* weapon_name(int32_t active) {
-  switch (active) {
-    case 1:
-      return "sg";
-    case 2:
-      return "ssg";
-    case 4:
-      return "ng";
-    case 8:
-      return "sng";
-    case 16:
-      return "gl";
-    case 32:
-      return "rl";
-    case 64:
-      return "lg";
-    case 4096:
-      return "axe";
-    default:
-      return "-";
-  }
 }
 
 // The client every bot shares the server's lists through: the first.
@@ -139,7 +117,7 @@ std::string bot_feed_status(const BotTeam& t, double t_s) {
       if (f.goal_item >= 0 && static_cast<size_t>(f.goal_item) < f.items.size())
         goal = bt::item_call(f.items[static_cast<size_t>(f.goal_item)]);
       j += ",\"h\":" + std::to_string(sc.stats[0]) + ",\"a\":" + std::to_string(sc.stats[4]) +
-           ",\"weapon\":" + str(weapon_name(sc.stats[10])) +
+           ",\"weapon\":" + str(shooters_edge::profiles::q1_weapon_name(sc.stats[10], "-")) +
            ",\"rockets\":" + std::to_string(sc.stats[8]) +
            ",\"cells\":" + std::to_string(sc.stats[9]) +
            ",\"mode\":" + str(bt::fight_mode_name(f.mode)) +

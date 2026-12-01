@@ -14,6 +14,7 @@
 #include "shooterbots/pilot.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/profiles/items.hpp"
 
 namespace sb = ge::shooterbots;
 
@@ -61,29 +62,6 @@ bool key(const bt::ItemSpot& it) {
   return it.kind == Kind::armor1 || it.kind == Kind::armor2 || it.kind == Kind::armor3 ||
          it.kind == Kind::mega || it.kind == Kind::quad || it.kind == Kind::pent ||
          (it.kind == Kind::weapon && it.weapon >= 32);
-}
-
-const char* weapon_name(int32_t bit) {
-  switch (bit) {
-    case 1:
-      return "sg";
-    case 2:
-      return "ssg";
-    case 4:
-      return "ng";
-    case 8:
-      return "sng";
-    case 16:
-      return "gl";
-    case 32:
-      return "rl";
-    case 64:
-      return "lg";
-    case 4096:
-      return "axe";
-    default:
-      return "-";
-  }
 }
 
 std::string clock_text(double s) {
@@ -277,7 +255,8 @@ gl::Picture team_view(TeamView& v, const BotTeam& t, int w, int h) {
     const QwClientEnd& c = s.c;
     const sh::Vec3f at = s.mirror->s.sv.edicts[static_cast<size_t>(c.playernum) + 1].origin;
     head += "  H" + std::to_string(c.stats[0]) + " A" + std::to_string(c.stats[4]) + " " +
-            weapon_name(c.stats[10]) + "  F" + std::to_string(c.frags[c.playernum]);
+            shooters_edge::profiles::q1_weapon_name(c.stats[10], "-") + "  F" +
+            std::to_string(c.frags[c.playernum]);
     gl::draw_text(p, x0 + 12, y, head, kInk);
     std::string goal = "-";
     if (f.goal_item >= 0 && static_cast<size_t>(f.goal_item) < f.items.size())
