@@ -7,12 +7,16 @@
 // ge:test tests/shooters_edge_game_adapter_test.cpp
 #include "shooters_edge/client/game_adapter.hpp"
 
+#include "shooters_edge/client/client_module.hpp"
 #include "vfs/search_commands.hpp"
 
 namespace shooters_edge::client {
 
-const GameAdapter& adapter_of(const profiles::GameProfile& game) {
-  if (game.id == q2_adapter().game->id) return q2_adapter();
+const GameAdapter& adapter_of(const profiles::GameProfile& game) { return adapter_of(game.id); }
+
+const GameAdapter& adapter_of(std::string_view game_id) {
+  for (const ClientModule* m : client_modules())
+    if (m->adapter != nullptr && game_id == m->adapter().game->id) return m->adapter();
   return qw_adapter();
 }
 

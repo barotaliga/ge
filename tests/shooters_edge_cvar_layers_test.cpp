@@ -620,7 +620,7 @@ TEST(the_names_every_game_shares_reach_one_setting_in_both) {
   CHECK(v.find("r_particles")->value == "0" && !w.picture.particles);
   v.set("cl_net_clientport", "27001", con::Source::local);
   v.set("in_grab_windowed_mouse", "0", con::Source::local);
-  CHECK(v.find("net_clientport")->value == "27001" && w.game.q2.grab == 0);
+  CHECK(v.find("net_clientport")->value == "27001" && w.game.session.grab == 0);
   CHECK(v.find("r_modulate")->layer == cl::kLayerClassic && w.picture.anisotropy == 0);
   CHECK(v.find("v_damagecshift_frac")->value == "0" && w.picture.damage_frac == 0);  // Quake's
   v.set("r_modulate", "1.5", con::Source::local);
@@ -639,7 +639,7 @@ TEST(the_names_every_game_shares_reach_one_setting_in_both) {
   if (q2 == nullptr) return;
   cl::switch_game_cvars(w.console, w.game, *q2, {});
   CHECK(v.find("scr_consize") == nullptr && v.find("cl_net_clientport") == nullptr);
-  CHECK(v.find("m_grab")->value == "0" && w.game.q2.grab == 0);  // the player's, kept
+  CHECK(v.find("m_grab")->value == "0" && w.game.session.grab == 0);  // the player's, kept
   CHECK(v.find("net_clientport")->value == "27001" && w.picture.light_modulate == 1.5);
   CHECK(v.find("r_anisotropy")->value == "1" && w.picture.anisotropy == 1);  // Quake II's 1
   // v_damagecshift_frac: Quake's flash flat (0), Quake II's a frame a fifth of the view deep.
@@ -658,19 +658,19 @@ TEST(the_names_every_game_shares_reach_one_setting_in_both) {
 TEST(one_camera_behind_the_player_in_every_game) {
   Window w(pr::kGameProfiles[0]);
   con::Cvars& v = w.console.cvars();
-  CHECK(v.find("cam_dist")->value == "100" && w.game.q2.dist == v.find("cam_dist"));
+  CHECK(v.find("cam_dist")->value == "100" && w.game.session.dist == v.find("cam_dist"));
   v.set("chase_back", "80", con::Source::local);  // Quake's spellings of the distance and switch
   CHECK(v.find("cam_dist")->value == "80" && w.playback.behind == 80);
   v.set("sv_cheats", "1", con::Source::server);  // the server allows cheats
   v.set("chase_active", "1", con::Source::local);
-  CHECK(v.find("cam_chase")->value == "1" && w.game.q2.third_person);
+  CHECK(v.find("cam_chase")->value == "1" && w.game.session.third_person);
   const pr::GameProfile* q2 = pr::find_game("q2");
   CHECK(q2 != nullptr);
   if (q2 == nullptr) return;
   cl::switch_game_cvars(w.console, w.game, *q2, {});
-  CHECK(v.find("chase_back") == nullptr && w.game.q2.third_person);  // the switch is kept
+  CHECK(v.find("chase_back") == nullptr && w.game.session.third_person);  // the switch is kept
   v.set("cl_thirdperson_range", "40", con::Source::local);  // Quake II's spelling of the distance
-  CHECK(v.find("cam_dist")->value == "40" && w.game.q2.dist->number == 40);
+  CHECK(v.find("cam_dist")->value == "40" && w.game.session.dist->number == 40);
   CHECK(v.find("cam_chase")->layer == cl::kLayerClassic);
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], {});
   CHECK(v.find("cl_thirdperson_range") == nullptr && v.find("chase_active") != nullptr);
@@ -685,15 +685,15 @@ TEST(the_2d_switch_and_the_frame_graph_are_every_games) {
   CHECK(v.find("scr_draw2d") != nullptr && v.find("scr_draw2d")->layer == cl::kLayerClassic);
   v.set("r_timegraph", "1", con::Source::local);
   v.set("scr_draw2d", "1", con::Source::local);
-  CHECK(w.game.screen.time_graph && w.game.screen.draw2d == 1);
+  CHECK(w.game.screen_2d.time_graph && w.game.screen_2d.draw2d == 1);
   const pr::GameProfile* q2 = pr::find_game("q2");
   CHECK(q2 != nullptr);
   if (q2 == nullptr) return;
   cl::switch_game_cvars(w.console, w.game, *q2, {});
-  CHECK(w.game.screen.time_graph && w.game.screen.draw2d == 1);  // kept
+  CHECK(w.game.screen_2d.time_graph && w.game.screen_2d.draw2d == 1);  // kept
   v.set("scr_draw2d", "3", con::Source::local);
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], {});
-  CHECK(w.game.screen.draw2d == 3 && v.find("scr_draw2d")->value == "3");
+  CHECK(w.game.screen_2d.draw2d == 3 && v.find("scr_draw2d")->value == "3");
   CHECK(v.clashes().empty());
 }
 
@@ -832,7 +832,7 @@ TEST(q2_spells_our_effect_switches_and_runs_its_own_session_settings) {
   con::Cvars& v = w.console.cvars();
   CHECK(v.find("cl_entities") == nullptr && v.find("cl_beginmapcmd") != nullptr);  // every game's
   v.set("cl_beginmapcmd", "record", con::Source::local);                           // Quake too
-  CHECK(w.game.q2.begin_cmd == "record");
+  CHECK(w.game.session.begin_cmd == "record");
   const pr::GameProfile* q2 = pr::find_game("q2");
   CHECK(q2 != nullptr);
   if (q2 == nullptr) return;
@@ -910,7 +910,7 @@ TEST(q2_spells_our_effect_switches_and_runs_its_own_session_settings) {
   CHECK(ge::classic::q2_blast_age(fx, 0.27) == 0.2 && ge::classic::q2_blast_age(fx, 0.05) == 0);
   v.set("cl_beginmapcmd", "record", con::Source::local);
   v.set("cl_autopause", "0", con::Source::local);
-  CHECK(w.game.q2.begin_cmd == "record" && !w.game.q2.autopause);
+  CHECK(w.game.session.begin_cmd == "record" && !w.game.session.autopause);
   CHECK(v.find("sv_running") != nullptr && v.find("cl_running")->value == "1");
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], gibs);
   CHECK(w.picture.gib_filter && !w.picture.no_glow);  // one setting: the player's kept
@@ -926,7 +926,8 @@ TEST(q2_spells_our_effect_switches_and_runs_its_own_session_settings) {
   CHECK(w.picture.q2fx.dlight_falloff == -1 && w.picture.q2fx.lightmap_saturation == 1);
   CHECK(w.picture.q2fx.smooth_explosions);
   CHECK(ge::classic::q2_blast_age(w.picture.q2fx, 0.27) == 0.27);  // as it is
-  CHECK(w.game.q2.begin_cmd == "record" && w.game.q2.autopause && w.game.q2.timescale == 1);
+  CHECK(w.game.session.begin_cmd == "record" && w.game.session.autopause &&
+        w.game.session.timescale == 1);
   CHECK(v.find("cl_beginmapcmd") != nullptr && v.find("sv_running") == nullptr);
   CHECK(v.clashes().empty());
 }

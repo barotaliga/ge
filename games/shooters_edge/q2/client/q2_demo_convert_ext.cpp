@@ -31,7 +31,7 @@
 #include <string>
 #include <vector>
 
-#include "shooters_edge/client/demo_convert.hpp"
+#include "shooters_edge/q2/client/q2_demo_convert.hpp"
 
 namespace shooters_edge::client {
 

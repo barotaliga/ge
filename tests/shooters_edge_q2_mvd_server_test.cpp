@@ -8,12 +8,15 @@
 // ge:keywords test mvd2 mvdrecord gtv relay-stream tcp hello deflate addgtvhost addgtvban
 // ge:skill net shooter testing
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "brush/map.hpp"
@@ -163,6 +166,29 @@ std::vector<Message> messages(const std::vector<uint8_t>& bytes, size_t at = 0) 
   return out;
 }
 
+// The relay's bytes appended to `got` until `done` says they hold what the test waits for, or two
+// seconds pass: a loopback stream's bytes arrive when the OS gets to them, which a loaded machine
+// delays past any fixed count of pumps.
+void pump_until(gn::TcpStream& relay, std::vector<uint8_t>& got,
+                const std::function<bool(const std::vector<uint8_t>&)>& done) {
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+  for (;;) {
+    gn::tcp_pump(relay);
+    gn::tcp_take_bytes(relay, got);
+    if (done(got) || relay.closed || std::chrono::steady_clock::now() > deadline) return;
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+}
+
+// Every byte queued on either end moved into the other's receive buffer: what the relay sent has
+// reached the recorder, and what the recorder queued has reached the relay.
+void settle(Rig& r, gn::TcpStream& relay) {
+  for (cn::Q2MvdViewer& v : r.server.mvd.viewers) {
+    gn::tcp_settle(relay, v.stream);
+    gn::tcp_settle(v.stream, relay);
+  }
+}
+
 // A relay connected to the recorder's listener.
 gn::TcpStream dial(Rig& r) {
   gn::TcpStream s;
@@ -289,10 +315,11 @@ TEST(a_relay_gets_the_game_state_and_a_block_a_frame) {
   CHECK(gn::tcp_send_bytes(relay, start.data(), start.size()));
   run(*r, 150, &relay);
   std::vector<uint8_t> got;
-  gn::tcp_take_bytes(relay, got);
+  pump_until(relay, got, [](const std::vector<uint8_t>& b) { return messages(b, 4).size() > 10; });
   CHECK(got.size() > 4 && std::equal(got.begin(), got.begin() + 4, magic));
   const std::vector<Message> ms = messages(got, 4);
-  CHECK(ms.size() > 5);
+  CHECK_MSG(ms.size() > 5, std::to_string(ms.size()));
+  if (ms.size() <= 5) return;
   CHECK(ms[0].id == cn::kGtsHello && ms[0].payload.size() == 4 && ms[0].payload[0] == 0);
   CHECK(ms[1].id == cn::kGtsStreamStart);
   // The recorder was off: it answers suspended (an empty block), then resumes with the game state.
@@ -320,18 +347,25 @@ TEST(a_relay_gets_the_game_state_and_a_block_a_frame) {
   // Stopped, then the server shuts down: the stop's ack, then the disconnect message.
   const std::vector<uint8_t> stop = msg(cn::kGtvStreamStop);
   CHECK(gn::tcp_send_bytes(relay, stop.data(), stop.size()));
+  settle(*r, relay);  // the stop is at the recorder before its frames run
   run(*r, 5, &relay);
+  // Everything the recorder queued reaches the relay first: the shutdown pumps its last messages
+  // a few times and closes, so a backlog a loaded machine left would cut them off.
+  settle(*r, relay);
   cn::q2_net_shutdown(r->server, "Server quit\n", false);
-  for (int k = 0; k < 100; k++) gn::tcp_pump(relay);
   got.clear();
-  gn::tcp_take_bytes(relay, got);
-  const std::vector<Message> tail = messages(got);
   bool acked = false, told = false;
-  for (const Message& m : tail) {
-    acked = acked || m.id == cn::kGtsStreamStop;
-    told = told || m.id == cn::kGtsDisconnect;
-  }
-  CHECK(acked && told);
+  pump_until(relay, got, [&](const std::vector<uint8_t>& b) {
+    for (const Message& m : messages(b)) {
+      acked = acked || m.id == cn::kGtsStreamStop;
+      told = told || m.id == cn::kGtsDisconnect;
+    }
+    return acked && told;
+  });
+  std::string ids;
+  for (const Message& m : messages(got)) ids += std::to_string(m.id) + " ";
+  CHECK_MSG(acked && told, "acked " + std::to_string(acked) + " told " + std::to_string(told) +
+                               ", " + std::to_string(got.size()) + " bytes, ids " + ids);
   gn::tcp_close(relay);
 }
 
@@ -347,12 +381,13 @@ TEST(a_relay_asking_for_deflate_gets_one_zlib_stream) {
   const std::vector<uint8_t> start = msg(cn::kGtvStreamStart, {10, 0});
   gn::tcp_send_bytes(relay, start.data(), start.size());
   run(*r, 80, &relay);
+  settle(*r, relay);
   cn::q2_net_shutdown(r->server, "Server quit\n", true);
-  for (int k = 0; k < 100; k++) gn::tcp_pump(relay);
   std::vector<uint8_t> got;
-  gn::tcp_take_bytes(relay, got);
+  pump_until(relay, got, [](const std::vector<uint8_t>&) { return false; });  // to the close
   const std::vector<Message> plain = messages(got, 4);
   CHECK(!plain.empty() && plain[0].id == cn::kGtsHello);
+  if (plain.empty() || plain[0].payload.empty()) return;
   // Deflate taken; string commands never.
   CHECK(plain[0].payload[0] == cn::kGtfDeflate);
   const size_t z = 4 + 2 + 1 + 4;
@@ -361,7 +396,8 @@ TEST(a_relay_asking_for_deflate_gets_one_zlib_stream) {
   CHECK(inflated.has_value());
   if (!inflated) return;
   const std::vector<Message> ms = messages(*inflated);
-  CHECK(ms.size() > 5);
+  CHECK_MSG(ms.size() > 5, std::to_string(ms.size()));
+  if (ms.size() <= 5 || ms[2].payload.empty()) return;
   CHECK(ms[0].id == cn::kGtsStreamStart && ms[1].id == cn::kGtsStreamData);
   CHECK(ms[2].id == cn::kGtsStreamData && (ms[2].payload[0] & 0x1F) == sv::kMv2ServerData);
   CHECK(ms.back().id == cn::kGtsReconnect);  // a restart tells the relay to come back

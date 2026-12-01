@@ -54,11 +54,12 @@
 #include "render/viewmodel.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
 #include "shooters_edge/client/burning.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/picture_files.hpp"
 #include "shooters_edge/client/room_ear.hpp"
+#include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/client/world_extras.hpp"
-#include "shooters_edge/q2/client/q2_view.hpp"
-#include "shooters_edge/q2/server/q2_wire.hpp"
 #include "viewmodel/light.hpp"
 
 namespace shooters_edge::client {
@@ -401,13 +402,14 @@ void read_sky_box(const SearchPath& files, std::span<const uint8_t> palette, ba:
   const bool typed = picture.sky_typed.for_map(map);
   std::string name = typed ? picture.sky_typed.name : picture.sky_name;
   if (scene.map.family == ge::brush::Family::v38) {
-    sv::Q2WireOptions sent;
-    sv::q2_sky(scene.map, sent);
-    if (name.empty()) name = sent.sky;
-    std::istringstream axis(sent.sky_axis);
+    std::string sky, sky_axis, sky_rotate;
+    for (const ClientModule* m : client_modules())
+      if (m->map_sky != nullptr && m->map_sky(scene.map, sky, sky_axis, sky_rotate)) break;
+    if (name.empty()) name = sky;
+    std::istringstream axis(sky_axis);
     for (double& a : scene.sky_axis)
       if (!(axis >> a)) a = 0;
-    scene.sky_rotate = std::strtod(sent.sky_rotate.c_str(), nullptr);
+    scene.sky_rotate = std::strtod(sky_rotate.c_str(), nullptr);
   }
   if (name.empty() && !scene.map.entities.empty()) {
     const ge::brush::Entity& world = scene.map.entities[0];
@@ -522,9 +524,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   // The map's textures as the game's adapter reads them.
   std::vector<uint8_t> picture_store;
   // Another game's map (classic remix) reads its textures as its own game stores them.
-  const GameAdapter& map_game = map.from_game == "q1"   ? qw_adapter()
-                                : map.from_game == "q2" ? q2_adapter()
-                                                        : game;
+  const GameAdapter& map_game = map.from_game.empty() ? game : adapter_of(map.from_game);
   const std::vector<ge::brush::MapPicture> pictures =
       map_game.map_textures(map_game, files, map.name, map.file, picture_store);
   source.pictures = &pictures;
@@ -1187,7 +1187,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   }
   gr::set_post_ripple(d, f.post[p], ripple);
   // Quake II's viewsize under 100: the whole view drawn smaller in the middle.
-  const Q2ViewRect vr = q2_view_rect(f.out_w, f.out_h, f.picture->view_size);
+  const ViewRect vr = view_rect(f.out_w, f.out_h, f.picture->view_size);
   gr::set_post_view(d, f.post[p], {vr.x, vr.y, vr.w, vr.h}, f.out_w, f.out_h);
   const bool weapon = f.has_held && held != nullptr && held->drawn;
   if (weapon) {

@@ -202,7 +202,7 @@ both ways:
 
 | What | From | Where it lives | Default |
 | --- | --- | --- | --- |
-| A power's coloured shell on its carrier (`r_powershells`) | Quake II | the window's model draw (`q2/client/q2_look.hpp`'s `power_look`), either game's bits | on in Quake II, off in Quake |
+| A power's coloured shell on its carrier (`r_powershells`) | Quake II | the window's model draw (`plugins/classic/q2_look.hpp`'s `power_look`), either game's bits | on in Quake II, off in Quake |
 | An item's pulsing light (`r_itempulse`) | Quake II | the same | on in Quake II, off in Quake |
 | The landing dip (`v_landdip`) | Quake II (its server's fall kick) | `engine/camera`'s first-person rig | 0 in Quake; Quake II's own kick from its rules |
 | The easy jump, the blast-jump helper, aim help, the quick weapon, weapon groups, place names, the demo transport, chat ignore lists | Quake's clients | `plugins/shooter`, `engine/console` | as each game's clients had them |

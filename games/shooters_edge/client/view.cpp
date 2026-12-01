@@ -6,6 +6,8 @@
 // ge:test tests/shooters_edge_listen_test.cpp
 #include "shooters_edge/client/view.hpp"
 
+#include "shooters_edge/client/client_module.hpp"
+
 #include <cmath>
 
 #include "brush/map.hpp"
@@ -13,8 +15,6 @@
 #include "progs/vm.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/hull.hpp"
-#include "shooters_edge/client/remix_bar.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::client {
 
@@ -62,9 +62,9 @@ double engine_heading(float yaw_deg) { return kPi / 2 - static_cast<double>(yaw_
 double engine_pitch(float pitch_deg) { return -static_cast<double>(pitch_deg) * kDeg; }
 
 hud::Status status_of(const Listen& l, double t) {
-  if (const server::Q2Server* sq = l.rules ? server::q2_of(*l.rules) : nullptr)
-    return worn_status(*sq, t);  // Quake II's own player, its weapon keys too
   hud::Status s;
+  for (const ClientModule* m : client_modules())  // rules with a player of their own
+    if (m->status != nullptr && m->status(l, t, s)) return s;
   s.t = t;
   const PlayerState p = player_state(l);
   s.health = static_cast<int>(std::ceil(p.health));

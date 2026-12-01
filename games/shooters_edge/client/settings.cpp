@@ -5,6 +5,8 @@
 // ge:skill console input
 // ge:test tests/shooters_edge_listen_test.cpp
 #include "shooters_edge/client/settings.hpp"
+
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 
 #include <algorithm>
@@ -18,9 +20,6 @@
 #include "console/cfg_tidy.hpp"
 #include "core/num_text.hpp"
 #include "core/output.hpp"
-#include "shooters_edge/q2/client/q2_view.hpp"
-#include "shooters_edge/q2/server/q2_native.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/commands.hpp"
 
 namespace shooters_edge::client {
@@ -243,14 +242,19 @@ void send_user_info(Listen& l, const ge::console::Console& con, UserInfo& info) 
   // The easy jump's ask again whenever the slot lost it (a rejoin clears the server's user info).
   if (l.server->sv.clients[0].active && l.server->sv.clients[0].speedjump != info.speedjump)
     l.rules->user_info(0, "cl_speedjump", info.speedjump ? "1" : "0");
-  // Quake II's rules hold the view to the field of view they are told (q2_view.hpp).
-  const bool q2 = l.rules != nullptr && (shooters_edge::server::q2_of(*l.rules) != nullptr ||
-                                         shooters_edge::server::native_q2_of(*l.rules) != nullptr);
+  // Rules that hold the view to the field of view they are told (a game module's `sent_fov`).
   const ge::console::Cvar* lens = con.cvars().find("fov");
-  const std::string fov =
-      q2 && lens != nullptr
-          ? ge::core::num::to_string(q2_own_fov(std::strtod(lens->value.c_str(), nullptr)))
-          : info.sent_fov;
+  bool told = false;
+  std::string fov = info.sent_fov;
+  for (const ClientModule* m : client_modules()) {
+    double sent = 0;
+    if (lens == nullptr || m->sent_fov == nullptr ||
+        !m->sent_fov(l, std::strtod(lens->value.c_str(), nullptr), sent))
+      continue;
+    told = true;
+    fov = ge::core::num::to_string(sent);
+    break;
+  }
   if (l.server == info.sent_to && name == info.name && info.top == info.sent_top &&
       info.bottom == info.sent_bottom && info.skin == info.sent_skin &&
       info.model == info.sent_model && fov == info.sent_fov)
@@ -274,7 +278,7 @@ void send_user_info(Listen& l, const ge::console::Console& con, UserInfo& info) 
   set("name", name);
   set("skin", info.skin);
   if (model_named) set("model", info.model);
-  if (q2 && fov_new) set("fov", fov);
+  if (told && fov_new) set("fov", fov);
   if (l.room) return;  // a team game's lobby wears the team's colours (lobby.cpp)
   set("topcolor", std::to_string(info.top));
   set("bottomcolor", std::to_string(info.bottom));

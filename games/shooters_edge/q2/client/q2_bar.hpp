@@ -65,6 +65,7 @@ struct Q2Bar {
   double now = 0;  // the real time, s (the inventory's cursor blinks by it)
   std::shared_ptr<server::RulesWorld> recorded{};  // a recording's world (draw_recorded_q2_bar)
   const Q2Screen* screen = nullptr;                // the 2D settings; null: their defaults
+  const Screen2D* shared_2d = nullptr;  // every game's 2D switch and graph; null: their defaults
   // A joined server's packets (the lag graph) and its moves not yet answered (128 and over: the
   // pack's `net` picture blinks in the graph's place); null and 0 when nothing is joined.
   const ge::hud::NetHistory* lag = nullptr;
@@ -128,12 +129,7 @@ bool q2_world_of(const DemoState& ds, server::RulesWorld& out);
 bool draw_recorded_q2_bar(ge::ui::DrawList& dl, Q2Bar& bar, const DemoState& ds, int width,
                           int height, std::string_view centre = {});
 
-// The whole number every 2D element is drawn larger by on a `width` x `height` window: `setting`
-// (scr_scale) 1..10 as given, past 10 held to it; 0 by the window: by the height on a wide window
-// (4 from 2160 px, 2 from 720, else 1), by the width on a tall one (3840 and 1280). Twice from 720
-// lines, so a 1280 x 720 window's bar reads at the size a 640 x 480 screen gave it.
-int q2_bar_scale(int width, int height, int setting = 0);
-// The bar's own: by its `screen`'s scr_scale.
+// The bar's scale (screen_2d.hpp's screen_scale) by its `screen`'s scr_scale.
 int q2_bar_scale(const Q2Bar& bar, int width, int height);
 
 // Hands `bar` a joined server's packets (`lag`; null: no graph), the moves it has not answered

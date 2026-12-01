@@ -12,9 +12,10 @@
 
 #include "brush/map.hpp"
 #include "check.hpp"
+#include "classic/q2_look.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/q2/client/q2_look.hpp"
+#include "shooters_edge/q2/client/q2_missile.hpp"
 
 namespace {
 
@@ -51,17 +52,17 @@ bool lit(const Marked& m, double radius_u, double red, double green, double blue
 }  // namespace
 
 TEST(the_reckonings_ion_ripper_and_blue_hyperblaster_and_phalanx_light_their_shots) {
-  const Marked ion = mark(cl::kSqIonRipper);
+  const Marked ion = mark(ge::classic::kSqIonRipper);
   CHECK(ion.known && !ion.out.births.empty());  // its specks along the way it flew
   CHECK(lit(ion, 100, 1, 0.5, 0.5));
-  const Marked blue = mark(cl::kSqBlueHyperblaster);
+  const Marked blue = mark(ge::classic::kSqBlueHyperblaster);
   CHECK(blue.known && blue.out.births.empty() && lit(blue, 200, 0, 0, 1));
-  const Marked plasma = mark(cl::kSqPlasma);
+  const Marked plasma = mark(ge::classic::kSqPlasma);
   CHECK(plasma.known && lit(plasma, 130, 1, 0.5, 0.5));
 }
 
 TEST(the_reckonings_trap_glows_over_it_with_a_flickering_light) {
-  const Marked trap = mark(cl::kSqTrap);
+  const Marked trap = mark(ge::classic::kSqTrap);
   CHECK(trap.known && !trap.out.births.empty());
   CHECK(trap.out.lights.size() == 1);
   if (trap.out.lights.empty()) return;
@@ -71,18 +72,18 @@ TEST(the_reckonings_trap_glows_over_it_with_a_flickering_light) {
 }
 
 TEST(ground_zeros_tracker_leaves_dark_strands_and_darkens_the_room) {
-  const Marked tracker = mark(cl::kSqTracker);
+  const Marked tracker = mark(ge::classic::kSqTracker);
   CHECK(tracker.known && !tracker.out.births.empty() && lit(tracker, 200, -1, -1, -1));
-  const Marked shell = mark(cl::kSqTrackerTrail);
+  const Marked shell = mark(ge::classic::kSqTrackerTrail);
   CHECK(shell.known && !shell.out.births.empty() && lit(shell, 155, -1, -1, -1));
-  const Marked dark = mark(cl::kSqTrackerTrail | cl::kSqTracker);
+  const Marked dark = mark(ge::classic::kSqTrackerTrail | ge::classic::kSqTracker);
   CHECK(dark.known && dark.out.births.empty() && dark.out.lights.size() == 1);
   CHECK(!dark.out.lights.empty() && dark.out.lights[0].colour[0] < 0);
 }
 
 TEST(spinning_lights_put_a_red_light_64_units_ahead_turning) {
-  const Marked a = mark(cl::kSqSpinningLights, 0);
-  const Marked b = mark(cl::kSqSpinningLights, 0.09);  // 45 degrees on at 500 a second
+  const Marked a = mark(ge::classic::kSqSpinningLights, 0);
+  const Marked b = mark(ge::classic::kSqSpinningLights, 0.09);  // 45 degrees on at 500 a second
   CHECK(a.known && a.out.lights.size() == 1 && b.out.lights.size() == 1);
   if (a.out.lights.empty() || b.out.lights.empty()) return;
   const auto& la = a.out.lights[0];
@@ -94,8 +95,8 @@ TEST(spinning_lights_put_a_red_light_64_units_ahead_turning) {
 }
 
 TEST(the_flags_and_the_tag_leave_their_columns_in_their_colours) {
-  const Marked red = mark(cl::kSqFlag1);
+  const Marked red = mark(ge::classic::kSqFlag1);
   CHECK(red.known && !red.out.births.empty() && lit(red, 225, 1, 0.1, 0.1));
-  const Marked blue = mark(cl::kSqFlag2);
+  const Marked blue = mark(ge::classic::kSqFlag2);
   CHECK(blue.known && !blue.out.births.empty() && lit(blue, 225, 0.1, 0.1, 1));
 }

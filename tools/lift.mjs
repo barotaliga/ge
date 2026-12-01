@@ -118,6 +118,11 @@ export function addReads(entries) {
   writeFileSync(READ_FILE, JSON.stringify({ reads: list }, null, 1) + "\n");
   return list;
 }
+// Replaces the record (the sweep drops reads that turned out not to be GPL source).
+export function setReads(list) {
+  mkdirSync(dirname(READ_FILE), { recursive: true });
+  writeFileSync(READ_FILE, JSON.stringify({ reads: list }, null, 1) + "\n");
+}
 // The code files a change writes: not prose, which carries facts in our words.
 // The build's lists (CMakeLists.txt, .cmake) only name files and implement nothing, so they pass.
 const CODE = /\.(c|h|cc|cpp|hpp|inc|inl|mjs|js|py|wgsl|sh|qc)$/;

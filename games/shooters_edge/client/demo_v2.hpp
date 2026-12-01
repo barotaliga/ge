@@ -120,4 +120,28 @@ struct DemoUnpacker {
 bool unpack_more(DemoUnpacker& u, std::span<const uint8_t> file, std::vector<uint8_t>& out,
                  std::string& error);
 
+// A GAME MODULE'S OWN RECORDINGS ON THE REPLAY FILE (Quake II's: q2/client/q2_tv.hpp), its row's
+// `replay` in the client's module table: a recording it knows packed on a track of its own, and
+// its chunks unpacked back to the same bytes.
+struct ReplayChunks {
+  virtual ~ReplayChunks() = default;
+  // One chunk of its track (`keyframe`: its block is a keyframe), the recording's bytes appended
+  // to `out`. False with the reason.
+  virtual bool chunk(std::span<const uint8_t> bytes, bool keyframe, std::vector<uint8_t>& out,
+                     std::string& error) = 0;
+  // The file read whole: the recording's end appended (a Quake II recording's length of -1).
+  virtual void end(std::vector<uint8_t>& out) = 0;
+};
+struct ReplayFace {
+  const char* format;  // the header's `format` ("q2")
+  uint32_t track;      // the track its chunks are on
+  bool (*is)(std::span<const uint8_t> recording);
+  // The whole file of `recording` in `out` (the header's meta `meta`, the trailer's `final_meta`,
+  // a keyframe every `keyframe_seconds`), what it wrote in `rep`.
+  void (*pack)(std::span<const uint8_t> recording, int keyframe_seconds,
+               const ge::replay::Meta& meta, const ge::replay::Meta& final_meta,
+               std::vector<uint8_t>& out, DemoPackReport& rep);
+  std::unique_ptr<ReplayChunks> (*unpacker)();
+};
+
 }  // namespace shooters_edge::client
