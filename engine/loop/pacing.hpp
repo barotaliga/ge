@@ -118,8 +118,8 @@ struct SteadyClock {
 //   started too late misses its refresh and the next acquire blocks again, and one started a whole
 //   refresh too early finds no free image and blocks too, so a drifting display clock corrects the
 //   phase by itself.
-// - WHAT A FRAME COSTS, start to the GPU's last work done (`cost`; the window waits for its GPU
-//   right after presenting while the late start is on, which delays nothing already presented): the
+// - WHAT A FRAME COSTS (`cost`): its CPU time to its submit plus its GPU work's span, from the
+//   frame's own timestamps (platform/pacing.hpp's `frame_cost`; never a wait for the GPU): the
 //   largest of the last `kCosts`, so one slow frame in a run of quick ones does not miss.
 // The frame starts at the next refresh less the cost and the margin. When that has passed, it
 // starts at the refresh after it less the same: the refresh the frame before waits for cannot
