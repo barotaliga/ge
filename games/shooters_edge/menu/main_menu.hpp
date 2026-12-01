@@ -117,10 +117,9 @@ struct MenuTable {
 };
 // The game's own table `t` is, or was read over.
 inline const MenuTable& game_table(const MenuTable& t) { return t.over != nullptr ? *t.over : t; }
-// Quake's (an empty slot "--- UNUSED SLOT ---", as the original's), and the same pages for
-// Quake II with our own words for an empty slot.
+// Quake's (an empty slot "--- UNUSED SLOT ---", as the original's); Quake II's is its module's
+// (q2/menu/q2_pages.hpp).
 const MenuTable& classic_menu();
-const MenuTable& q2_menu();  // in the Quake II module (q2/menu/q2_pages.cpp)
 // Whether `t` is, or was read over, the table of game module `id`.
 inline bool menu_of(const MenuTable& t, std::string_view id) { return game_table(t).game == id; }
 
