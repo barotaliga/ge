@@ -280,10 +280,10 @@ void run(ge::lab::Lab& lab) {
     lab.metric(id + ".hash", double(vg::streets_hash(*plan, 0xcbf29ce484222325ull) % 1000000007ull),
                "hash");
     if (near.run < vg::streets::kClearLine - 1e-6) {
-      lab.fail(
-          id + ": a street's reach comes " + f1(near.run) + " m from a run's edge, inside its " +
-              f1(vg::streets::kClearLine) + " m clearance",
-          "next: check clearance_of in genres/mountain/village/streets.cpp. Skill: mountain.");
+      lab.fail(id + ": a street's reach comes " + f1(near.run) +
+                   " m from a run's edge, inside its " + f1(vg::streets::kClearLine) +
+                   " m clearance",
+               "next: check clearance_of in genres/mountain/village/streets.cpp. Skill: mountain.");
     }
     all.rows.push_back({seed_word, std::to_string(plan->streets.size()), f1(loop),
                         std::to_string(roads), std::to_string(crosses),

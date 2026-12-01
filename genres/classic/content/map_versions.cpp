@@ -73,7 +73,7 @@ std::vector<std::pair<std::string, std::vector<uint8_t>>> stored_versions(const 
 
 std::string keep_version(const fs::path& folder, std::string_view map, uint32_t key,
                          const std::vector<uint8_t>& bytes, std::string& why) {
-  const std::string path = version_path(map, key);
+  std::string path = version_path(map, key);
   if (path.empty() || folder.empty()) {
     why = "no game folder to keep another version of " + std::string(map) + " in";
     return {};
