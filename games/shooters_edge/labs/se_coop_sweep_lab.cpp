@@ -25,12 +25,12 @@
 #include <string>
 #include <vector>
 
-#include "classicenhance/source.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "progs/file.hpp"
 #include "progs/vm.hpp"
 #include "shooters_edge/bots/coop_run.hpp"
+#include "shooters_edge/classicenhance/source.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "shooters_edge/server/campaign.hpp"

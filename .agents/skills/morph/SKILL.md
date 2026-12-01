@@ -9,7 +9,7 @@ description: "Use for genres/morph in gameengine2: classic vertex-animated model
 sprite files into one view a game or a pipeline can use. It depends on the engine's core only;
 its lab reaches `assets` and `lab` for the model view:
 `ge_add_genre(morph ENGINE core APP assets lab)`. It reads files; it never ships a classic
-asset. The player's own pack is read by `genres/classicenhance`, into their cache.
+asset. The player's own pack is read by `games/shooters_edge/classicenhance`, into their cache.
 
 | File | What |
 | --- | --- |

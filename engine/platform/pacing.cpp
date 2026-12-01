@@ -168,7 +168,11 @@ void profile_tick(console::Console& con, Pacing& p) {
 }
 
 uint64_t pace(const Window& window, Pacing& p, double gpu_wait_s) {
+  const double was = p.refresh;
   p.refresh = refresh_hz(window);
+  // Moved to a display on the other side of kThreeImagesHz: the swap chain's images again.
+  if (was > 0 && (was >= kThreeImagesHz) != (p.refresh >= kThreeImagesHz))
+    set_swap_images(window, swap_images(p.settings));
   p.cap = loop::cap_hz(p.settings, p.refresh);
   const uint64_t before = now_ns();
   const int64_t at = p.grid.start_at(static_cast<int64_t>(before), p.cap);
@@ -201,12 +205,6 @@ bool late_start_on(const Pacing& p) {
 
 void frame_cost(Pacing& p, uint64_t cpu_ns, uint64_t gpu_span_ns) {
   if (cpu_ns + gpu_span_ns > 0) p.phase.cost(static_cast<int64_t>(cpu_ns + gpu_span_ns));
-}
-
-void frame_done(Pacing& p, uint64_t done_ns) {
-  // From the frame's start to its GPU's last work, less the wait for a free image (the display's).
-  if (p.last_ns != 0 && done_ns > p.last_ns + p.acquire_ns)
-    p.phase.cost(static_cast<int64_t>(done_ns - p.last_ns - p.acquire_ns));
 }
 
 double game_dt(Pacing& p, double dt) {

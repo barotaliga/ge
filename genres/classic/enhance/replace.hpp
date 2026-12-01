@@ -20,7 +20,7 @@
 // ge:keywords replace effect explosion flare bubbles fire torch flame sprite model glow
 // ge:keywords missile monster-shot acid laser lava-ball monster-gun muzzle
 // ge:skill classic classicenhance
-// ge:test tests/classicenhance_pipeline_test.cpp
+// ge:test tests/shooters_edge_classicenhance_pipeline_test.cpp
 #pragma once
 
 #include <string_view>

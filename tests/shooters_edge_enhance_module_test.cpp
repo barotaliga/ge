@@ -1,6 +1,6 @@
-// Classic enhance built in or left out (GE_PLUGINS_OFF=classicenhance): with it, the window's
-// picture registers its switches, r_enhance and their levels, and the menu has
-// QUALITY on VIDEO (classic enhance has no page of its own); without it, none of those settings
+// Classic enhance built in or left out (SE_MODULES; `-DSE_MODULES=` leaves it out): with it, the
+// window's picture registers its switches, r_enhance and their levels, and the menu has QUALITY on
+// VIDEO (classic enhance has no page of its own); without it, none of those settings
 // exist, r_enhance reads off so every switch is off, QUALITY is not built and the look's settings
 // start at QUALITY 0's.
 //

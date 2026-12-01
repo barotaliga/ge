@@ -1,6 +1,6 @@
 # Classic content enhanced locally
 
-`genres/classicenhance` (row M41) takes a player's own classic packs (the shareware pack, or
+`games/shooters_edge/classicenhance` (row M41) takes a player's own classic packs (the shareware pack, or
 the full game they own) and enhances them on their machine into a local cache. The enhanced textures look sharper, and the
 generated maps give a modern renderer normals, height, roughness and glow to light them with.
 
@@ -270,7 +270,7 @@ local.
 ## The sound enhancer
 
 The pack's sounds are 8-bit or 16-bit mono PCM at 11 025 Hz: band-limited near 5 kHz, with
-quantisation hiss under the quiet ones. `enhance_sound` (`genres/classicenhance/sound.hpp`) brings
+quantisation hiss under the quiet ones. `enhance_sound` (`games/shooters_edge/classicenhance/sound.hpp`) brings
 each to 48 kHz in four steps, all deterministic:
 
 1. **Noise reduction** at the source rate: a short-time spectrum (256 samples, hop 64), the noise
@@ -294,7 +294,7 @@ the whole set is about 2.5 MB against the original 3.2 MB.
 
 The pack's models (`progs/*.mdl`) are vertex-animated: a few hundred triangles, a skin or a few,
 and every frame a full set of positions. `genres/morph` reads them (and the sprites) into one
-view; the models stage (`genres/classicenhance/models.hpp`) writes each as one binary glTF:
+view; the models stage (`games/shooters_edge/classicenhance/models.hpp`) writes each as one binary glTF:
 
 - **Skins** go through the texture enhancer at `--scale` (glowing texels as an emissive picture).
 - **Shading** is smooth: each frame's own vertex normals, summed across the skin's seam so the
@@ -321,7 +321,7 @@ the portraits, the weapon, key and powerup icons, the 128x128 font sheet, and th
 - **As it is**, under `pictures/`: unscaled, for a HUD that draws them at a whole number of screen
   pixels a pixel, sampled nearest (`scr_upscale 0`). Index 255 is see-through in a picture and
   index 0 in the font sheet.
-- **Enhanced**, under `pictures/enhanced/` (`enhance_picture`, `genres/classicenhance/pictures.hpp`):
+- **Enhanced**, under `pictures/enhanced/` (`enhance_picture`, `games/shooters_edge/classicenhance/pictures.hpp`):
   upscaled at the textures' scale (4) by the textures' upscaler (the trained network under
   `r_upscaler`, else the edge-aware kernel; `upscale_albedo` in `texture.hpp`). Before the
   upscale the opaque texels' colours are spread into the see-through ones round them, so the

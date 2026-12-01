@@ -32,7 +32,7 @@ void picture(const fs::path& path, int w, int h, uint8_t v) {
 }  // namespace
 
 TEST(textures_and_skins_come_back_at_a_multiple_of_the_packs_size) {
-  const fs::path root = fs::temp_directory_path() / "ge_classicenhance_cached";
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_cached";
   fs::remove_all(root);
   const std::vector<uint8_t> pack = {1, 2, 3, 4};
   CHECK(ge::classic::find_cache(pack, root).empty());
@@ -86,7 +86,7 @@ TEST(textures_and_skins_come_back_at_a_multiple_of_the_packs_size) {
 
 // A map's rebake comes back only whole and made for a map of the same vertices.
 TEST(a_rebake_comes_back_for_its_own_map_only) {
-  const fs::path dir = fs::temp_directory_path() / "ge_classicenhance_rebake";
+  const fs::path dir = fs::temp_directory_path() / "shooters_edge_classicenhance_rebake";
   fs::remove_all(dir);
   ge::brush::Rebaked r;
   r.width = 2;

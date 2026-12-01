@@ -29,6 +29,16 @@ TEST(the_pacing_cvars_write_the_settings) {
   CHECK(line.find("vsync off") != std::string::npos);
 }
 
+TEST(a_display_of_120_hz_or_more_gets_three_swap_images) {
+  using ge::platform::swap_images_at;
+  CHECK(swap_images_at(2, 60) == 2);
+  CHECK(swap_images_at(3, 60) == 3);
+  CHECK(swap_images_at(1, 0) == 2);  // clamped; an unknown refresh keeps what was asked
+  CHECK(swap_images_at(2, 120) == 3);
+  CHECK(swap_images_at(2, 119.88) == 3);
+  CHECK(swap_images_at(2, 100) == 2);
+}
+
 TEST(the_wait_lands_on_its_deadline) {
   for (int i = 0; i < 5; i++) {
     const uint64_t at = ge::platform::now_ns() + 2'000'000;  // 2 ms on

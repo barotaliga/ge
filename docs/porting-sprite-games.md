@@ -168,7 +168,7 @@ lands as one more row of that table and touches no other game's module.
 | Classic (`genres/classic`) | The content row (`content/profile.hpp`) and load order for the family's archives; its items' roles in `item_roles` (the game's `Reads` and `Spawns` lists); its palettes and light maps (14 palettes, 34 light levels) beside Quake's one palette and 64 | GPL-2.0-or-later |
 | `genres/sector/` (new, GPL) | The map reader (binary, extended and text forms) with refusals by line, the converter to the compiler's source, the sector machine (specials and light effects), the 2D move and its blockmap | GPL-2.0-or-later (`LICENSE.md`); the source is read directly |
 | `genres/morph` | The column-post pictures, the sprite families with eight rotations and their mirrors, the textures built from patches | GPL-2.0-or-later |
-| `genres/classicenhance` | The upscaler, depth and glow on sprites and flats; its switches in `genres/classic/enhance_switches.hpp` | GPL-2.0-or-later |
+| `games/shooters_edge/classicenhance` | The upscaler, depth and glow on sprites and flats; its switches in `genres/classic/enhance_switches.hpp` | GPL-2.0-or-later |
 | Game module (`games/shooters_edge/doom/`, `shooters_edge_doom`, `SE_GAMES=doom`) | Its row of the module table; its rules, monsters and their thinking, weapons' numbers, the specials' table, animated textures and switch pairs by name, its menus and status bar, its settings in its own layer, its input demo format (`.lmp`) | GPL-2.0-or-later (`LICENSE.md`); the source is read directly. Includes plugins only, never another game's module |
 
 What the module table asks of it, by the entries the split names (`/mnt/project-files/m60/b2-map.md`
