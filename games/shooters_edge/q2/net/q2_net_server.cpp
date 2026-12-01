@@ -44,8 +44,9 @@ namespace pg = ge::progs;
 
 constexpr size_t kSignonShare = 700;  // bytes of the signon one answer adds before its prompt
 constexpr int kStringCmdsPerPacket = 7;
-constexpr uint8_t kSvcZPacket = 21;   // a compressed block of messages (35 and 36)
-constexpr uint8_t kSvcReconnect = 8;  // a full restart: connect again (`recycle`)
+constexpr double kSignonAnswer_s = 0.1;  // a packet heard in the signon answered this soon
+constexpr uint8_t kSvcZPacket = 21;      // a compressed block of messages (35 and 36)
+constexpr uint8_t kSvcReconnect = 8;     // a full restart: connect again (`recycle`)
 constexpr uint8_t kSvcDisconnect = 7, kSvcPrint = 10, kSvcStuffText = 11, kSvcDownload = 16;
 constexpr uint8_t kSvcGeMoves = 124;       // the game's own: the other players' moves
 constexpr uint8_t kSvcGeShare = 126;       // the game's own: the easy jump's share
@@ -1186,10 +1187,15 @@ void send_frames(Q2NetServer& s) {
       continue;
     }
     if (!c.signon_queue.empty()) feed_signon(c);
-    // Reliable data alone: in the signon, after `nogamedata`, and while a file comes down.
+    // Reliable data alone: in the signon, after `nogamedata`, and while a file comes down. A
+    // packet heard since the last one sent is answered within kSignonAnswer_s: the client resends
+    // a lost command only once an acknowledgement shows it missing, so on a lossy link the
+    // once-a-second keepalive alone would hold the join a second for each command lost.
     if (c.stage == Q2Slot::signon || c.no_game_data || c.downloading) {
       q2_download_piece(s, c);
-      if (channel_reliable_backlog(c.ch) > 0 || s.now - c.sent >= 1.0) transmit(s, c, nullptr, 0);
+      if (channel_reliable_backlog(c.ch) > 0 || s.now - c.sent >= 1.0 ||
+          (c.heard > c.sent && s.now - c.sent >= kSignonAnswer_s))
+        transmit(s, c, nullptr, 0);
       continue;
     }
     // A stock client is sent the tenths; one that agreed every frame, each rules frame.
