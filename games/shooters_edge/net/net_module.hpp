@@ -43,6 +43,10 @@ class Console;
 struct Ruleset;
 }  // namespace ge::console
 
+namespace shooters_edge::menu {
+class ServersPage;
+}  // namespace shooters_edge::menu
+
 namespace shooters_edge::net {
 
 struct Remote;
@@ -125,6 +129,8 @@ struct NetModule {
   // none) and its brushes.
   void (*remote_teleporters)(Remote& r, const ge::brush::Map* level);
   void (*remote_world)(Remote& r, const ge::brush::Map* brushes);
+  // JOIN A GAME in its words: the server list's query, routes, LAN ports and master's port.
+  void (*browse)(menu::ServersPage& page) = nullptr;
 };
 
 // The module's state on `r` (NetModule::remote_new), made on the first ask.

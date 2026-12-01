@@ -57,6 +57,7 @@ const GameModule q2_game_module{.id = "q2",
                                 .takes_map = &takes_map,
                                 .make_rules = &make_rules,
                                 .save_map = &save_map,
-                                .pack_start_map = &pack_start_map};
+                                .pack_start_map = &pack_start_map,
+                                .find_library = &find_native_library};
 
 }  // namespace shooters_edge::server

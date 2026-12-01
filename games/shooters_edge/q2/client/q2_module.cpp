@@ -41,6 +41,11 @@ namespace shooters_edge::client {
 
 namespace {
 
+// Its rules' weapons' view models, in their weapon order.
+void q2_held_view_models(std::vector<std::string_view>& out) {
+  for (const server::SqWeaponRow& row : server::kSqWeapons) out.emplace_back(row.view_model);
+}
+
 // One of Quake II's items that turns where it lies, by its model.
 bool q2_item_turns(std::string_view model) {
   for (int item = 0; item < server::kSqItemCount; item++)
@@ -142,6 +147,7 @@ const ClientModule q2_client_module{
     .replay = &kQ2Replay,
     .q2_look_bits = true,
     .item_turns = &q2_item_turns,
+    .held_view_models = &q2_held_view_models,
     .party = true,
 };
 

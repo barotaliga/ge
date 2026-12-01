@@ -162,6 +162,8 @@ struct ClientModule {
   // its item with this model turns where it lies (drawn turning under other rules too).
   bool q2_look_bits = false;
   bool (*item_turns)(std::string_view model) = nullptr;
+  // Its rules' weapons' view models in their weapon order (remix's renamed looks, `sv_wear`).
+  void (*held_view_models)(std::vector<std::string_view>& out) = nullptr;
   // Its rules seat companions of their own (`addbot` in a single-player or coop game).
   bool party = false;
 };

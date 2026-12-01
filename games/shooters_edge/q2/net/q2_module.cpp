@@ -22,9 +22,11 @@
 #include "brush/map.hpp"
 #include "classic/rulesets.hpp"
 #include "net/transport.hpp"
+#include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/net/client_stage.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q2/client/q2_record.hpp"
+#include "shooters_edge/q2/net/q2_browse.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"
 #include "shooters_edge/q2/net/q2_remote.hpp"
@@ -34,6 +36,14 @@
 namespace shooters_edge::net {
 
 namespace {
+
+// JOIN A GAME in Quake II's words: its query, no routes, its LAN ports and master's port.
+void q2_browse_page(menu::ServersPage& page) {
+  page.set_query(q2_query());
+  page.set_routes({});
+  page.set_lan_ports(kQ2LanFirstPort, kQ2LanLastPort);
+  page.set_master_port(kQ2MasterPort);
+}
 
 constexpr int kTvPort = 27911;
 
@@ -275,6 +285,7 @@ const NetModule q2_net_module{
     .remote_status = &on_status,
     .remote_teleporters = &on_teleporters,
     .remote_world = &on_world,
+    .browse = &q2_browse_page,
 };
 
 }  // namespace shooters_edge::net

@@ -21,6 +21,7 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <span>
 #include <string>
 #include <string_view>
@@ -51,6 +52,11 @@ struct GameModule {
                           std::string& error) = nullptr;
   // A mission pack's own first map by its game folder (empty: the game's start map); null: none.
   std::string (*pack_start_map)(const std::string& folder) = nullptr;
+  // The game library of its interface a server loads for mod folder `game` under `root` (the base
+  // folder `base` when the mod has none, or `game` is empty); false when neither holds one. Null:
+  // it plays no game libraries.
+  bool (*find_library)(const std::filesystem::path& root, const std::string& game,
+                       const std::string& base, std::filesystem::path& out) = nullptr;
 };
 
 // Every module this build holds, in SE_GAMES's order.
@@ -59,5 +65,8 @@ std::span<const GameModule* const> game_modules();
 const GameModule* game_module(std::string_view id);
 // The module whose rules run `map`, or null when a program's rules run it.
 const GameModule* module_for_map(const MapSpec& map);
+// The module whose game library the game folder `folder` itself holds (a mod's own), the library
+// into `lib`; null when it holds none.
+const GameModule* folder_library(const std::string& folder, std::filesystem::path& lib);
 
 }  // namespace shooters_edge::server
