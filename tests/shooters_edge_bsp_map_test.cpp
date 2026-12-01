@@ -86,6 +86,44 @@ TEST(the_server_s_sets_are_the_map_s_pvs_and_phs) {
   CHECK(!s->vis(s->vis_ctx, {-100, -100, -100}, hall, true));
 }
 
+// The hook remembers each point's cluster; asked again and again, across far more points than it
+// keeps, every answer is still the map's own.
+TEST(the_server_s_sets_answer_from_memory_as_the_map_does) {
+  sv::BspMap map;
+  sv::MapSpec spec;
+  std::string error;
+  CHECK_MSG(sv::read_bsp_map(written(br::Family::bsp2), "halls", &map, &spec, error), error);
+  ge::progs::Progs progs;
+  CHECK_MSG(sv::build_test_mod(progs, error), error);
+  std::unique_ptr<sv::QcServer> s = sv::make_qc_server(progs, {}, error);
+  CHECK_MSG(s != nullptr, error);
+  if (!s) return;
+  sv::use_map_sets(*s, map);
+  const auto cluster = [&](sh::Vec3f p) {
+    const float at[3] = {p.x, p.y, p.z};
+    return map.map.leaves[br::leaf_at(map.map, at)].cluster;
+  };
+  const sh::Vec3f eye{256, 192, 64};
+  int wrong = 0, seen = 0;
+  for (int pass = 0; pass < 2; pass++) {
+    for (int x = -64; x < 832; x += 12) {
+      for (int y = -64; y < 832; y += 12) {
+        for (int z = -16; z < 160; z += 44) {
+          const sh::Vec3f p{static_cast<float>(x) + 0.5f, static_cast<float>(y),
+                            static_cast<float>(z)};
+          const bool sees = s->vis(s->vis_ctx, eye, p, true);
+          const bool hears = s->vis(s->vis_ctx, p, eye, false);
+          wrong += sees != br::cluster_sees(map.map, cluster(eye), cluster(p));
+          wrong += hears != br::cluster_hears(map.map, cluster(p), cluster(eye));
+          seen += sees;
+        }
+      }
+    }
+  }
+  CHECK(wrong == 0);
+  CHECK(seen > 0);
+}
+
 TEST(a_map_that_sweeps_through_brushes_hands_its_brushes_over_and_builds_no_hulls) {
   sv::BspMap map;
   sv::MapSpec spec;
