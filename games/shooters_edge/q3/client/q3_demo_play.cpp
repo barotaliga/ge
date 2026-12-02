@@ -279,7 +279,7 @@ const net::Q3ServerStream* q3_demo_stream(const Demo& d) {
 DemoRead next_q3(Demo& d, std::string& error) {
   Play* p = play_of(d);
   if (p == nullptr) {
-    error = "the recording was not begun as Quake III Arena's; next: open it with open_demo";
+    error = "the recording was not begun as Quake III Arena's";
     return DemoRead::error;
   }
   p->reader.file = d.bytes;
