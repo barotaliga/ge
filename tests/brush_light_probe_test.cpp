@@ -4,8 +4,9 @@
 //
 // ge:summary Test: the light under a point read off the fixture's lightmaps, and nothing outside
 // ge:keywords test brush light-probe light_below make_light_probe lightmap floor fixture
-// ge:keywords lightmap_at
+// ge:keywords lightmap_at light_point
 // ge:skill brush testing
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -88,4 +89,66 @@ TEST(a_faces_own_lightmap_is_read_where_it_is_asked) {
   float rgb[3];
   CHECK(!br::lightmap_at(map, -1, uv, rgb));
   CHECK(!br::lightmap_at(map, static_cast<int32_t>(map.lightmaps.size()), uv, rgb));
+}
+
+// The tree's read on a map of one node and one floor 32 units square, its texels its x and y, a
+// 3 x 3 lightmap of luxels 0, 10, 20 ...: each point reads its own luxel, unblended; a point past
+// the face's lightmap extents meets nothing; a sky face is passed over.
+TEST(the_trees_read_takes_the_luxel_of_the_face_it_crosses) {
+  br::Map map;
+  const float corners[4][2] = {{0, 0}, {32, 0}, {32, 32}, {0, 32}};
+  for (const auto& c : corners) {
+    br::Vertex v;
+    v.pos[0] = c[0], v.pos[1] = c[1], v.pos[2] = 0;
+    v.st[0] = c[0], v.st[1] = c[1];
+    for (int k = 0; k < 2; ++k) v.lm[k] = (c[k] / 16 + 0.5f) / 3;  // as the readers place it
+    map.vertices.push_back(v);
+  }
+  map.indices = {0, 1, 2, 0, 2, 3};
+  br::Surface floor;
+  floor.count = 6;
+  floor.lightmap = 0;
+  floor.styles = 1;
+  floor.style[0] = 0;
+  map.surfaces.push_back(floor);
+  map.lightmaps.push_back(br::Lightmap{3, 3, 0});
+  for (uint8_t i = 0; i < 9; ++i)
+    for (int c = 0; c < 3; ++c) map.light_rgb.push_back(uint8_t(i * 10 + c));
+  br::Plane up;
+  up.n[2] = 1;
+  up.type = 2;
+  map.planes.push_back(up);
+  br::Node node;
+  node.child[0] = node.child[1] = -1;
+  map.nodes.push_back(node);
+  map.node_surfaces.push_back({0, 1});
+  map.models.push_back(br::Model{});
+
+  float rgb[3];
+  const float a[3] = {20, 5, 24};  // luxel (1, 0)
+  CHECK(br::light_point(map, a, rgb));
+  CHECK(std::abs(rgb[0] - 10 / 255.0f) < 1e-6f && std::abs(rgb[2] - 12 / 255.0f) < 1e-6f);
+  const float b[3] = {31, 31, 100};  // luxel (1, 1): 31 texels is still the second
+  CHECK(br::light_point(map, b, rgb));
+  CHECK(std::abs(rgb[0] - 40 / 255.0f) < 1e-6f);
+  const float past[3] = {40, 5, 24};  // past the extents (two luxels' 32 texels)
+  CHECK(!br::light_point(map, past, rgb));
+  CHECK(rgb[0] == 0 && rgb[1] == 0 && rgb[2] == 0);
+  const float below[3] = {20, 5, -24};  // the line never crosses the floor
+  CHECK(!br::light_point(map, below, rgb));
+  map.surfaces[0].kind = br::SurfaceKind::sky;
+  CHECK(!br::light_point(map, a, rgb));
+}
+
+// Both lit families keep each node's faces for the tree's read.
+TEST(the_readers_keep_every_nodes_faces) {
+  for (const br::Family family : {br::Family::v29, br::Family::v38}) {
+    std::vector<uint8_t> bytes;
+    std::string error;
+    br::Map map;
+    CHECK(br::write_bsp(br::sample_fixture(), family, &bytes, &error));
+    CHECK(br::read_bsp(bytes, &map, &error));
+    CHECK(!map.nodes.empty());
+    CHECK(map.node_surfaces.size() == map.nodes.size());
+  }
 }

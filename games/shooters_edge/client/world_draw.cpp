@@ -1150,8 +1150,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
                            .shadows = f.picture->model_shadows,
                            .flash_blend = f.picture->flash_blend,
                            .full_lit_once = on.beams,
-                           .soft_light = o.mode == ba::Mode::classic && f.picture->software() &&
-                                         f.scene.map.family != ge::brush::Family::v38};
+                           .soft_light = o.mode == ba::Mode::classic && f.picture->software()};
     f.models.skin_choice = {.noskins = f.picture->noskins,
                             .stock = f.picture->stock_figures,
                             .base = f.picture->base_skin,

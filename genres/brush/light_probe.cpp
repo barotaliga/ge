@@ -1,7 +1,7 @@
 // The baked light under a point (light_probe.hpp).
 //
 // ge:summary The baked light on the floor under a point, off the map's lightmaps
-// ge:keywords light-probe light_below make_light_probe
+// ge:keywords light-probe light_below make_light_probe light_point
 // ge:skill brush
 #include "brush/light_probe.hpp"
 
@@ -40,7 +40,96 @@ float luxel(const Map& map, const Lightmap& lm, int x, int y, int c) {
   return at + 2 < map.light_rgb.size() ? map.light_rgb[at + static_cast<size_t>(c)] / 255.0f : 0;
 }
 
+// A surface's lightmap coordinates (`lm`) at `p`, a point on its plane but not always inside it:
+// `lm` is affine on the plane, so the corners of its largest triangle give it anywhere (a
+// polygon's first corners can lie on one line). False when every triangle is degenerate.
+bool lm_on_plane(const Map& map, const Surface& s, const double p[3], double lm[2]) {
+  double best = 0;
+  uint32_t pick = 0;
+  int u = 0, v = 1;
+  for (uint32_t t = s.first; t + 2 < s.first + s.count && t + 2 < map.indices.size(); t += 3) {
+    const float* a = map.vertices[map.indices[t]].pos;
+    const float* b = map.vertices[map.indices[t + 1]].pos;
+    const float* c = map.vertices[map.indices[t + 2]].pos;
+    double e1[3], e2[3];
+    for (int k = 0; k < 3; ++k) e1[k] = double(b[k]) - a[k], e2[k] = double(c[k]) - a[k];
+    const double n[3] = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2],
+                         e1[0] * e2[1] - e1[1] * e2[0]};
+    // Solved in the two axes the plane is least edge-on to.
+    int drop = 0;
+    for (int k = 1; k < 3; ++k)
+      if (std::abs(n[k]) > std::abs(n[drop])) drop = k;
+    if (std::abs(n[drop]) > best) {
+      best = std::abs(n[drop]);
+      pick = t;
+      u = drop == 0 ? 1 : 0;
+      v = drop == 2 ? 1 : 2;
+    }
+  }
+  if (best < 1e-9) return false;
+  const Vertex& a = map.vertices[map.indices[pick]];
+  const Vertex& b = map.vertices[map.indices[pick + 1]];
+  const Vertex& c = map.vertices[map.indices[pick + 2]];
+  const double e1u = double(b.pos[u]) - a.pos[u], e1v = double(b.pos[v]) - a.pos[v];
+  const double e2u = double(c.pos[u]) - a.pos[u], e2v = double(c.pos[v]) - a.pos[v];
+  const double det = e1u * e2v - e1v * e2u;
+  const double pu = p[u] - a.pos[u], pv = p[v] - a.pos[v];
+  const double w1 = (pu * e2v - pv * e2u) / det, w2 = (e1u * pv - e1v * pu) / det;
+  for (int k = 0; k < 2; ++k)
+    lm[k] = a.lm[k] + w1 * (double(b.lm[k]) - a.lm[k]) + w2 * (double(c.lm[k]) - a.lm[k]);
+  return true;
+}
+
+// The walk of `light_point` from `node` along start..end: 1 a face answered (`rgb` set), 0 the
+// line met nothing under this node, -1 the walk gave up (a tree deeper than any checked map).
+int point_walk(const Map& map, int32_t node, const double start[3], const double end[3],
+               float rgb[3], int depth) {
+  if (node < 0 || size_t(node) >= map.nodes.size()) return 0;  // a leaf: nothing met here
+  if (depth > 1024) return -1;
+  const Node& n = map.nodes[size_t(node)];
+  const Plane& pl = map.planes[n.plane];
+  const double front = pl.n[0] * start[0] + pl.n[1] * start[1] + pl.n[2] * start[2] - pl.d;
+  const double back = pl.n[0] * end[0] + pl.n[1] * end[1] + pl.n[2] * end[2] - pl.d;
+  const int side = front < 0;
+  if ((back < 0) == bool(side)) return point_walk(map, n.child[side], start, end, rgb, depth + 1);
+  const double frac = front / (front - back);
+  double mid[3];
+  for (int k = 0; k < 3; ++k) mid[k] = start[k] + (end[k] - start[k]) * frac;
+  if (pl.type < 3) mid[pl.type] = pl.d;  // on an axial plane, exactly on it
+  const int near = point_walk(map, n.child[side], start, mid, rgb, depth + 1);
+  if (near != 0) return near;
+  if (size_t(node) < map.node_surfaces.size()) {
+    const Map::NodeSurfaces& faces = map.node_surfaces[size_t(node)];
+    for (uint32_t i = faces.first; i < faces.first + faces.count && i < map.surfaces.size(); ++i) {
+      const Surface& s = map.surfaces[i];
+      if (s.kind == SurfaceKind::sky || s.kind == SurfaceKind::liquid) continue;
+      if (s.lightmap < 0) continue;  // no lightmap, so no extents to hold the crossing
+      const Lightmap& lm = map.lightmaps[size_t(s.lightmap)];
+      double uv[2];
+      if (!lm_on_plane(map, s, mid, uv)) continue;
+      // Texels from the lightmap's first corner (its first luxel's centre is half a luxel in), in
+      // whole texels; inside the extents only, the last luxel's 16 texels not counted.
+      const auto texels = [](double l, uint32_t luxels) {
+        return int64_t(std::floor(16 * (l * luxels - 0.5)));
+      };
+      const int64_t ds = texels(uv[0], lm.width), dt = texels(uv[1], lm.height);
+      if (ds < 0 || dt < 0) continue;
+      if (ds > (int64_t(lm.width) - 1) * 16 || dt > (int64_t(lm.height) - 1) * 16) continue;
+      for (int c = 0; c < 3; ++c) rgb[c] = luxel(map, lm, int(ds >> 4), int(dt >> 4), c);
+      return 1;
+    }
+  }
+  return point_walk(map, n.child[1 - side], mid, end, rgb, depth + 1);
+}
+
 }  // namespace
+
+bool light_point(const Map& map, const float p[3], float rgb[3]) {
+  rgb[0] = rgb[1] = rgb[2] = 0;
+  if (map.models.empty() || map.node_surfaces.size() != map.nodes.size()) return false;
+  const double start[3] = {p[0], p[1], p[2]}, end[3] = {p[0], p[1], double(p[2]) - 2048};
+  return point_walk(map, map.models[0].head_node, start, end, rgb, 0) == 1;
+}
 
 LightProbe make_light_probe(const Map& map) {
   LightProbe p;

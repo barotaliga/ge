@@ -224,6 +224,12 @@ struct Map {
 
   std::vector<Plane> planes;
   std::vector<Node> nodes;
+  // Each node's own faces, Map::surfaces[first, first + count): the faces lying on its plane (29,
+  // BSP2, 38; empty for 46). `light_point` walks them. Not in `map_digest`.
+  struct NodeSurfaces {
+    uint32_t first = 0, count = 0;
+  };
+  std::vector<NodeSurfaces> node_surfaces;
   std::vector<Leaf> leaves;
   std::vector<Model> models;  // [0] the world
 

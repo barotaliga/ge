@@ -20,6 +20,7 @@
 
 #include "assets/image.hpp"
 #include "assets/tga.hpp"
+#include "brush/light_probe.hpp"
 #include "brush/read.hpp"
 #include "classic/enhance/cached.hpp"
 #include "classic/enhance/models.hpp"
@@ -1560,7 +1561,21 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       // (Quake) or to both (Quake II), the ambient held to 128 and the sum to 192, never below 5.
       // A texel shows at `level / 128` of its painted value; that is linear light at the power
       // 2.2, which the shader's straight line from the dark side to the lit one runs between.
-      const double floor_level = (raw_rgb[0] + raw_rgb[1] + raw_rgb[2]) / 3 * 128;
+      // Quake's light is grey, off the floor under it. Quake II's renderer reads it down the tree
+      // from the model's own origin (`light_point`: a face on the crossed plane answers even
+      // where it is not under the model) and keeps a luxel's brightest channel, a tie between the
+      // top two taking the third (its loader's test is strict); a luxel's byte is its level.
+      double floor_level = (raw_rgb[0] + raw_rgb[1] + raw_rgb[2]) / 3 * 128;
+      if (q2) {
+        float lux[3];
+        const float origin[3] = {p.origin.x, p.origin.y, p.origin.z};
+        br::light_point(map, origin, lux);
+        const float lr = lux[0], lg = lux[1], lb = lux[2];
+        double top = (lr > lg && lr > lb) ? lr : (lg > lr && lg > lb) ? lg : lb;
+        if (p.full_bright) top = 1;
+        if (p.min_light) top = std::max(top, 0.1);
+        floor_level = top * 255;
+      }
       const double add = (dyn[0] + dyn[1] + dyn[2]) / 3 * 128;
       double amb = std::min(floor_level + add, 128.0);
       double shade = q2 ? floor_level + add : floor_level;
@@ -1578,7 +1593,9 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       g.shade_back = 0;
     }
     g.outdoor = 0;
-    g.glow = 1;
+    // Quake II's software renderer has no glowing texels on a model (its colour map keeps no
+    // fullbright colours), so its skins' marks stay as lit as the rest of the skin.
+    g.glow = q2 && in_place.soft_light && !p.infra_red && fullbright == 0 ? 0 : 1;
     if (in_place.full_lit_once && p.bolt) {  // its painted colour, hot but not washed out
       g.glow = 0;
       for (int c = 0; c < 3; c++) g.ambient[c] = kBoltLevel * p.colormod[c], g.shade[c] = 0;
