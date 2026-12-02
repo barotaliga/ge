@@ -116,6 +116,8 @@ std::string format_words(DemoFormat f) {
       return "Quake II recording (.dm2)";
     case DemoFormat::q2_multiview:
       return "Quake II multiview recording (.mvd2)";
+    case DemoFormat::q3:
+      return "Quake III Arena recording (.dm_68)";
   }
   return "recording";
 }

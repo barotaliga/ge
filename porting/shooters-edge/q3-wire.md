@@ -163,10 +163,49 @@ carry them as dots, so the two ends' stored texts differ); ours stores the wire'
 both ends (`q3_wire_text`), and the keys are the same (the second measured client datagram holds
 it).
 
+## Against the original program, live (M65m's working notes)
+
+The row is `docs/goals/M65m.md`. The run is a scratch script, never committed (this checkout
+read the original's source, and `porting/parity/` is MPL; a copy is kept in the project's shared
+folder as `q3-interop/run.sh <the original's checkout> <out dir>`). Its three steps:
+
+1. The original as a dedicated server (`./quake3 +set dedicated 1 +set sv_pure 0 +set bot_enable 0
+   +set net_port 27961 +map q3dm17 </dev/null`), then `labs se-q3-interop
+   --server=127.0.0.1:27961 --seconds=14 --record=<checkout>/baseq3/demos/geinterop.dm_68`.
+2. The original plays it: `xvfb-run -a tools/agentshot.py --demo geinterop --out <out>`.
+3. `labs se-q3-interop --listen=27962 --level=<four.dm_68 out of pak8.pk3> --seconds=60` in the
+   background, then the original's client under Xvfb: `./quake3 +safe +set vid_hidden 1 +set
+   r_fullscreen 1 +set s_initsound 0 +set rate 25000 +connect 127.0.0.1:27962 +agent_when_ready
+   exec agent/interop.cfg`, the cfg chaining `agent_sleep 400`, `say ...`, `agent_capture
+   <png>`, `agent_sleep 500`, `agent_capture`, `disconnect`, `agent_quit`.
+
+- `127.0.0.1` gets a challenge with no authorize step; `sv_pure 0`, `bot_enable 0` (BotLib
+  crashes at startup on this Linux build).
+- `SV_ClientCommand` sets `nextReliableTime` on EVERY command and drops any within the second
+  for an active client, so the client's `say` right at `agent_when_ready` was dropped by flood
+  protection (its own `userinfo` had just gone). Say it later.
+- The client's default `rate` is 3000; `SV_RateMsec` frees LAN addresses, ours not yet: `+set
+  rate 25000`.
+- Serving another client's recording: `PMF_FOLLOW` (4096) in `pm_flags` makes cgame interpolate
+  the player state instead of predicting (`CG_PredictPlayerState`), which is how its own
+  spectators follow; the recorded `ps.clientNum` names whose model and name to show.
+- A recording must open with a game state: ours starts keeping messages at the first one.
+
 ## Still to do in later rows
 
-The two ends against the original program on real sockets, the host's wiring (the window, the
+The host's wiring (the window, the
 dedicated server, a LAN address's freedom from the rate), downloads, the pure check, the fold
 into the native protocol, prediction on the
 shared move, the browse query, playing a recording through the shared demo interface, a
 recording by the original with packets lost (made by running it under a lossy link).
+
+## The recording through the shared demo interface (M65n's working notes)
+
+The row is `docs/goals/M65n.md`. Facts the reader stands on, measured on `four.dm_68` and read
+in the game's source: config strings 3 (the level's message), 32.. (models), 288.. (sounds),
+544.. (players: `n`, `t`, `model`, `c1`, `c2`); an entity whose solid is 0xffffff is one of the
+map's own models (`*N`, N its model index); the `scores` command is a count, two team scores,
+then 14 numbers a player starting client, score, ping; `print` is a console line, `chat` and
+`tchat` chat lines, `cp` a centre line; a string too long for one command comes as `bcs0`,
+`bcs1`.., `bcs2`. The eye is 26 units above the origin by default (the player state's view
+height when it says otherwise).

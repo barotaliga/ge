@@ -11,6 +11,7 @@
 // ge:test tests/shooters_edge_q3_delta_test.cpp
 #include "shooters_edge/q3/server/q3_delta.hpp"
 
+#include <algorithm>
 #include <bit>
 #include <cstddef>
 #include <cstring>
@@ -269,12 +270,6 @@ void read_command_time(Q3BitReader& r, const Q3Command& from, Q3Command& to) {
     to.server_time = r.read_bits(32);
 }
 
-bool same_but_time(const Q3Command& a, const Q3Command& b) {
-  return a.angles[0] == b.angles[0] && a.angles[1] == b.angles[1] && a.angles[2] == b.angles[2] &&
-         a.forward_move == b.forward_move && a.right_move == b.right_move &&
-         a.up_move == b.up_move && a.buttons == b.buttons && a.weapon == b.weapon;
-}
-
 // One value of a command behind its changed bit, XORed with `key` (0: plain).
 void write_keyed(Q3BitWriter& w, uint32_t key, int32_t from, int32_t to, int bits) {
   if (from == to) {
@@ -290,23 +285,47 @@ int32_t read_keyed(Q3BitReader& r, uint32_t key, int32_t from, int bits) {
   return int32_t((uint32_t(r.read_bits(bits)) ^ key) & ((1u << bits) - 1));
 }
 
-void write_command_body(Q3BitWriter& w, uint32_t key, const Q3Command& from, const Q3Command& to) {
-  for (int i = 0; i < 3; i++) write_keyed(w, key, from.angles[i], to.angles[i], 16);
-  write_keyed(w, key, from.forward_move, to.forward_move, 8);
-  write_keyed(w, key, from.right_move, to.right_move, 8);
-  write_keyed(w, key, from.up_move, to.up_move, 8);
-  write_keyed(w, key, from.buttons, to.buttons, 16);
-  write_keyed(w, key, from.weapon, to.weapon, 8);
+// A command's values after its time, in wire order: how to take each from a command, how to put
+// it back, and how many bits it travels in. Writing and reading walk the one table.
+struct CommandValue {
+  int32_t (*get)(const Q3Command&);
+  void (*set)(Q3Command&, int32_t);
+  int bits;
+};
+
+constexpr CommandValue kCommandValues[] = {
+    {[](const Q3Command& c) { return c.angles[0]; },
+     [](Q3Command& c, int32_t v) { c.angles[0] = v; }, 16},
+    {[](const Q3Command& c) { return c.angles[1]; },
+     [](Q3Command& c, int32_t v) { c.angles[1] = v; }, 16},
+    {[](const Q3Command& c) { return c.angles[2]; },
+     [](Q3Command& c, int32_t v) { c.angles[2] = v; }, 16},
+    {[](const Q3Command& c) { return int32_t(c.forward_move); },
+     [](Q3Command& c, int32_t v) { c.forward_move = int8_t(v); }, 8},
+    {[](const Q3Command& c) { return int32_t(c.right_move); },
+     [](Q3Command& c, int32_t v) { c.right_move = int8_t(v); }, 8},
+    {[](const Q3Command& c) { return int32_t(c.up_move); },
+     [](Q3Command& c, int32_t v) { c.up_move = int8_t(v); }, 8},
+    {[](const Q3Command& c) { return c.buttons; }, [](Q3Command& c, int32_t v) { c.buttons = v; },
+     16},
+    {[](const Q3Command& c) { return int32_t(c.weapon); },
+     [](Q3Command& c, int32_t v) { c.weapon = uint8_t(v); }, 8},
+};
+
+bool same_but_time(const Q3Command& a, const Q3Command& b) {
+  return std::ranges::all_of(
+      kCommandValues, [&](const CommandValue& value) { return value.get(a) == value.get(b); });
 }
 
+void write_command_body(Q3BitWriter& w, uint32_t key, const Q3Command& from, const Q3Command& to) {
+  for (const CommandValue& value : kCommandValues)
+    write_keyed(w, key, value.get(from), value.get(to), value.bits);
+}
+
+// A value that did not change is taken as it is; one read is its sent bits.
 void read_command_body(Q3BitReader& r, uint32_t key, const Q3Command& from, Q3Command& to) {
-  for (int i = 0; i < 3; i++) to.angles[i] = read_keyed(r, key, from.angles[i], 16);
-  // A value that did not change is taken as it is; one read is its 8 sent bits.
-  to.forward_move = int8_t(read_keyed(r, key, from.forward_move, 8));
-  to.right_move = int8_t(read_keyed(r, key, from.right_move, 8));
-  to.up_move = int8_t(read_keyed(r, key, from.up_move, 8));
-  to.buttons = read_keyed(r, key, from.buttons, 16);
-  to.weapon = uint8_t(read_keyed(r, key, from.weapon, 8));
+  for (const CommandValue& value : kCommandValues)
+    value.set(to, read_keyed(r, key, value.get(from), value.bits));
 }
 
 }  // namespace
