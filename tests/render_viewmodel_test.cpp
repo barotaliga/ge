@@ -7,7 +7,6 @@
 // ge:keywords test viewmodel held_depth_floor held_candela lamp_of pack_held_draw basis lens
 // ge:skill render testing
 #include <cmath>
-#include <cstring>
 
 #include "check.hpp"
 #include "render/lights.hpp"
@@ -137,7 +136,6 @@ TEST(a_draw_with_no_liquid_packs_none_and_one_with_it_its_level_over_the_eye) {
   CHECK(wet.liquid_kd[1] == 0.25f && wet.liquid_kd[3] == 0.5f);
   CHECK(wet.liquid_veil[2] == 0.125f && wet.liquid_veil[3] == 0.2f);
   // Everything else of the draw is the dry draw's.
-  CHECK(std::memcmp(wet.now, dry.now, sizeof wet.now) == 0 &&
-        std::memcmp(wet.lens, dry.lens, sizeof wet.lens) == 0 &&
-        std::memcmp(wet.right, dry.right, sizeof wet.right) == 0);
+  for (int k = 0; k < 12; ++k) CHECK(wet.now[k] == dry.now[k]);
+  for (int k = 0; k < 4; ++k) CHECK(wet.lens[k] == dry.lens[k] && wet.right[k] == dry.right[k]);
 }

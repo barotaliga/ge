@@ -443,7 +443,8 @@ void wading(gl::Lab& lab, const vm::HeldModel& gun, const vm::Placement& rest, d
   std::vector<gw::Point> shore;
   for (int i = 0; i < 32; ++i) {
     const double a = 2 * 3.14159265358979323846 * i / 32;
-    shore.push_back({kPoolMid + 62 * ge::core::libm::cos(a), kPoolMid + 62 * std::sin(a)});
+    shore.push_back(
+        {kPoolMid + 62 * ge::core::libm::cos(a), kPoolMid + 62 * ge::core::libm::sin(a)});
   }
   gw::add_lake(world, shore, kPoolLevel, {.look = "pool"}, {}, 9);
   gr::add_water_body(d, s.water, world.bodies[0]);
