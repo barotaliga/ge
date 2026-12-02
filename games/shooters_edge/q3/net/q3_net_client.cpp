@@ -139,6 +139,7 @@ void take_message(Q3ClientEnd& end, std::span<const uint8_t> message, int32_t no
   end.server_message = sequence;
   end.last_packet_ms = now_ms;
   end.messages_in++;
+  if (end.on_message) end.on_message(sequence, {plain, message.size()});
   Q3MessageNews news;
   std::string error;
   if (!q3_read_server_message(end.stream, sequence, {plain, message.size()}, news, error)) {
@@ -230,7 +231,9 @@ void q3_client_start(Q3ClientEnd& end, const Q3ClientConfig& config, Q3Send send
 void q3_client_connect(Q3ClientEnd& end, const Address& server, int32_t now_ms) {
   const Q3ClientConfig config = end.config;
   Q3Send send = std::move(end.send);
+  auto on_message = std::move(end.on_message);
   q3_client_start(end, config, std::move(send));
+  end.on_message = std::move(on_message);
   end.server = server;
   end.stage = Q3ClientStage::asking;
   end.step_ms = kLongAgo;

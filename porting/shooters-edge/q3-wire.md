@@ -163,9 +163,28 @@ carry them as dots, so the two ends' stored texts differ); ours stores the wire'
 both ends (`q3_wire_text`), and the keys are the same (the second measured client datagram holds
 it).
 
+## Against the original program, live (M65m's working notes)
+
+The row is `docs/goals/M65m.md`; the script is `porting/parity/q3-interop/run.sh <the original's
+checkout> <out dir>`: its dedicated server and our client end (`se-q3-interop --server`), the
+original's timedemo of our recording, then our server end serving `four.dm_68` (`--listen`) to
+its client under Xvfb with its agent commands (`agent_capture`, `agent_sleep`).
+
+- `127.0.0.1` gets a challenge with no authorize step; `sv_pure 0`, `bot_enable 0` (BotLib
+  crashes at startup on this Linux build).
+- `SV_ClientCommand` sets `nextReliableTime` on EVERY command and drops any within the second
+  for an active client, so the client's `say` right at `agent_when_ready` was dropped by flood
+  protection (its own `userinfo` had just gone). Say it later.
+- The client's default `rate` is 3000; `SV_RateMsec` frees LAN addresses, ours not yet: `+set
+  rate 25000`.
+- Serving another client's recording: `PMF_FOLLOW` (4096) in `pm_flags` makes cgame interpolate
+  the player state instead of predicting (`CG_PredictPlayerState`), which is how its own
+  spectators follow; the recorded `ps.clientNum` names whose model and name to show.
+- A recording must open with a game state: ours starts keeping messages at the first one.
+
 ## Still to do in later rows
 
-The two ends against the original program on real sockets, the host's wiring (the window, the
+The host's wiring (the window, the
 dedicated server, a LAN address's freedom from the rate), downloads, the pure check, the fold
 into the native protocol, prediction on the
 shared move, the browse query, playing a recording through the shared demo interface, a
