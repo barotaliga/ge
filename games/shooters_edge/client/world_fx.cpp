@@ -859,27 +859,42 @@ void turn_own(const FxScene& l, FxState& s, HeldBeam& b, FxFrame& out) {
 
 void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   out.models = l.models;
+  // The local player as the world would place him: unseen in his own eyes, his shadow still his
+  // (and his figure from behind). Drawn between frames with the rest, so his shadow lies under
+  // the eye the picture is drawn from (present.cpp's, one server frame behind) and his limbs flow.
+  Placed self;
+  const bool has_self =
+      l.own > 0 && !l.me.dead && l.placed_of && (self = l.placed_of(l.own)).modelindex > 0;
   {
     thread_local std::vector<LerpModel> items;
+    const auto item_of = [](const Placed& p) {
+      return LerpModel{.entity = p.entity,
+                       .modelindex = p.modelindex,
+                       .frame = p.frame,
+                       .warping = p.warp.shown < 1,
+                       .origin = p.origin,
+                       .angles = p.angles};
+    };
+    const auto drawn_as = [](Placed& p, const LerpModel& m) {
+      p.origin = m.origin;
+      p.angles = m.angles;
+      p.frame_from = m.frame_from;
+      p.frame_f = m.frame_f;
+      p.lerp = m.lerp;
+    };
     items.resize(out.models.size());
-    for (size_t i = 0; i < out.models.size(); i++) {
-      const Placed& p = out.models[i];
-      items[i] = {.entity = p.entity,
-                  .modelindex = p.modelindex,
-                  .frame = p.frame,
-                  .warping = p.warp.shown < 1,
-                  .origin = p.origin,
-                  .angles = p.angles};
+    for (size_t i = 0; i < out.models.size(); i++) items[i] = item_of(out.models[i]);
+    // His own entity among the models already (a recording's player seen from behind): that one's
+    // track is his, never two of one entity.
+    size_t own_item = items.size();
+    if (has_self) {
+      for (size_t i = 0; i < items.size(); i++)
+        if (items[i].entity == self.entity) own_item = i;
+      if (own_item == items.size()) items.push_back(item_of(self));
     }
     lerp_models(s.lerp, items, t, l.clock, s.on.lerp);
-    for (size_t i = 0; i < out.models.size(); i++) {
-      Placed& p = out.models[i];
-      p.origin = items[i].origin;
-      p.angles = items[i].angles;
-      p.frame_from = items[i].frame_from;
-      p.frame_f = items[i].frame_f;
-      p.lerp = items[i].lerp;
-    }
+    for (size_t i = 0; i < out.models.size(); i++) drawn_as(out.models[i], items[i]);
+    if (has_self) drawn_as(self, items[own_item]);
     // A carried model rides its holder: the holder's drawn place and frames (it follows it).
     for (size_t i = 1; i < out.models.size(); i++) {
       Placed& c = out.models[i];
@@ -1279,9 +1294,9 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   const auto placed_of = [&](int e) { return l.placed_of ? l.placed_of(e) : Placed{}; };
   const bool pitch_up = s.models == nullptr || s.models->alias_pitch_up;
   // The local player, as the world would place him: unseen in his own eyes, his shadow still his.
-  if (own > 0 && !l.me.dead) {
-    out.self = placed_of(own);
-    out.has_self = out.self.modelindex > 0;
+  if (has_self) {
+    out.self = self;
+    out.has_self = true;
   }
   // r_warps off (or the classic look): the original. The figure is there or gone at once, and
   // each end of the warp flashes the teleport's fog, the campaign's program throwing its own.
