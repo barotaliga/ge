@@ -1,0 +1,163 @@
+// The transport side of Quake III Arena's two ends, and the native link's offer between them
+// (q3_host.hpp).
+//
+// ge:summary Quake III Arena's ends pumped over a transport; the link offered, taken and refused
+// ge:keywords q3 host join pump tunnel offer refusal native-only carried
+// ge:skill net shooter
+// ge:test tests/shooters_edge_q3_host_test.cpp
+#include "shooters_edge/q3/net/q3_host.hpp"
+
+#include <span>
+
+namespace shooters_edge::net {
+
+namespace gn = ge::net;
+
+namespace {
+
+constexpr size_t kLargestDatagram = 4096;
+const std::string kOfferWord = "native";
+
+int32_t ms_of(int64_t us) { return int32_t(us / 1000); }
+
+// The version in an ask of "native <n>"; 0 when the ask is not for the link.
+uint32_t asked_version(std::string_view asked) {
+  if (asked.substr(0, kOfferWord.size()) != kOfferWord) return 0;
+  std::string_view number = asked.substr(kOfferWord.size());
+  while (!number.empty() && number.front() == ' ') number.remove_prefix(1);
+  return native_asked_version(std::string(number));
+}
+
+// Every datagram waiting on `from`, handed to `take`.
+template <typename Take>
+void drain(gn::Transport& from, int64_t now_us, Take take) {
+  uint8_t bytes[kLargestDatagram];
+  gn::Address sender;
+  for (;;) {
+    const int size = gn::transport_receive(from, bytes, sizeof bytes, sender, now_us);
+    if (size <= 0) return;
+    take(sender, std::span<const uint8_t>(bytes, size_t(size)));
+  }
+}
+
+}  // namespace
+
+bool q3_host_open(Q3Host& host, gn::Transport& socket, const Q3HostConfig& config,
+                  std::string& error) {
+  if (!protocol_mode(config.protocol, host.native, host.native_only, error)) return false;
+  host.socket = &socket;
+  if (host.native) {
+    host.tunnel = std::make_unique<gn::Tunnel>();
+    if (!gn::tunnel_host(*host.tunnel, socket, native_config(config.node_seed))) {
+      host.tunnel.reset();
+      error = "the server's socket could not take the native protocol's node";
+      return false;
+    }
+  }
+  Q3Host* h = &host;
+  q3_server_start(host.end, config.server,
+                  [h](const gn::Address& to, std::span<const uint8_t> datagram) {
+                    gn::Transport& out = h->tunnel ? h->tunnel->inner : *h->socket;
+                    gn::transport_send(out, to, datagram.data(), datagram.size(), h->now_us);
+                  });
+  host.end.offer = [h](const gn::Address& from, std::string_view asked) -> std::string {
+    const uint32_t version = asked_version(asked);
+    if (version == 0) return {};
+    // An ask with the server's own version forgets an older one from the same address.
+    native_ask_keep(h->asks, from, version == kNativeVersion ? 0 : version);
+    if (!h->native || version != kNativeVersion) return {};
+    h->offers++;
+    return kOfferWord;
+  };
+  host.end.admit = [h](int slot, const std::string& info) -> std::string {
+    const gn::Address& from = h->end.slots[size_t(slot)].address;
+    if (h->native_only && !gn::tunnel_carried(*h->tunnel, from)) {
+      h->refused_classic++;
+      return native_refusal(h->asks, from);
+    }
+    return h->admit ? h->admit(slot, info) : std::string();
+  };
+  return true;
+}
+
+void q3_host_frame(Q3Host& host, int64_t now_us) {
+  host.now_us = now_us;
+  if (host.tunnel) gn::tunnel_update(*host.tunnel, now_us);
+  gn::Transport& in = host.tunnel ? host.tunnel->inner : *host.socket;
+  drain(in, now_us, [&](const gn::Address& from, std::span<const uint8_t> datagram) {
+    q3_server_receive(host.end, from, datagram, ms_of(now_us));
+  });
+  q3_server_frame(host.end, ms_of(now_us));
+}
+
+void q3_host_flush(Q3Host& host, int64_t now_us) {
+  host.now_us = now_us;
+  if (host.tunnel) gn::tunnel_flush(*host.tunnel, now_us);
+}
+
+bool q3_host_carried(const Q3Host& host, int slot) {
+  if (!host.tunnel || slot < 0 || size_t(slot) >= host.end.slots.size()) return false;
+  const Q3ServerSlot& s = host.end.slots[size_t(slot)];
+  return s.state != Q3SlotState::free && gn::tunnel_carried(*host.tunnel, s.address);
+}
+
+void q3_join_start(Q3Join& join, gn::Transport& socket, const Q3ClientConfig& config,
+                   const gn::Address& server, bool native, uint64_t node_seed, int64_t now_us) {
+  join.socket = &socket;
+  join.native = native;
+  join.node_seed = node_seed;
+  join.now_us = now_us;
+  join.tunnel.reset();
+  join.failed = false;
+  Q3ClientConfig asking = config;
+  asking.ask = native ? kOfferWord + " " + std::to_string(kNativeVersion) : std::string();
+  Q3Join* j = &join;
+  q3_client_start(join.end, asking, [j](const gn::Address& to, std::span<const uint8_t> datagram) {
+    gn::Transport& out = j->tunnel ? j->tunnel->inner : *j->socket;
+    gn::transport_send(out, to, datagram.data(), datagram.size(), j->now_us);
+  });
+  q3_client_connect(join.end, server, ms_of(now_us));
+}
+
+void q3_join_frame(Q3Join& join, int64_t now_us) {
+  join.now_us = now_us;
+  if (join.tunnel) {
+    gn::tunnel_update(*join.tunnel, now_us);
+    if (join.tunnel->failed) {
+      // A node that never got through leaves the handshake to the socket; one lost later is the
+      // session lost, and the end's own timeout says so.
+      if (join.end.stage < Q3ClientStage::connected) {
+        join.tunnel.reset();
+        join.native = false;
+      }
+      join.failed = true;
+    }
+  }
+  gn::Transport& in = join.tunnel ? join.tunnel->inner : *join.socket;
+  drain(in, now_us, [&](const gn::Address& from, std::span<const uint8_t> datagram) {
+    q3_client_receive(join.end, from, datagram, ms_of(now_us));
+  });
+  // The offer came with the challenge: from here on the session travels inside the node, the
+  // connect first (the node holds it until it is accepted).
+  if (join.native && !join.tunnel && join.end.stage == Q3ClientStage::connecting &&
+      join.end.offered == kOfferWord) {
+    join.tunnel = std::make_unique<gn::Tunnel>();
+    if (!gn::tunnel_connect(*join.tunnel, *join.socket, join.end.server,
+                            native_config(join.node_seed), now_us)) {
+      join.tunnel.reset();
+      join.failed = true;
+    }
+  }
+  q3_client_frame(join.end, ms_of(now_us));
+}
+
+void q3_join_flush(Q3Join& join, int64_t now_us) {
+  join.now_us = now_us;
+  if (join.tunnel) gn::tunnel_flush(*join.tunnel, now_us);
+}
+
+bool q3_join_carried(const Q3Join& join) {
+  return join.tunnel != nullptr && gn::tunnel_joined(*join.tunnel);
+}
+
+}  // namespace shooters_edge::net
