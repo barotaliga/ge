@@ -35,6 +35,12 @@
 //   the post pass. `encode_viewmodel_resolved` draws the same into an RGBA8 target already
 //   resolved as `viewmodel::resolve` does (exposure 1, the same roll-off, sRGB): the CPU
 //   reference's twin, for the `gpu-viewmodel` lab and its comparison.
+// - THROUGH A LIQUID'S SURFACE (`HeldDraw::liquid`): a player wading holds the gun half under
+//   the water, whose surface, drawn first and nearer than the guard, would cover it. A draw that
+//   names the liquid goes through a second pipeline ("viewmodel.wet"): where a pixel's ray
+//   crosses the surface the gun's depth is lifted in front of the surface's, and what is under
+//   the level is seen through the water (dimmed, tinted, the surface's glitter over it, lifted
+//   and wavering, a bright waterline). A draw with no liquid is untouched; `HeldLiquid` says more.
 //
 // Every pipeline and buffer is made by `create_viewmodel`; a frame makes nothing.
 //
@@ -44,6 +50,7 @@
 // ge:keywords white-lux held_candela held_depth_floor create_viewmodel prepare_viewmodel
 // ge:keywords encode_viewmodel encode_viewmodel_resolved resolved cpu-reference flame-hidden
 // ge:keywords warp dissolve held-warp spawn
+// ge:keywords liquid water wading submerged under-water waterline refraction held-liquid wet
 // ge:skill render
 // ge:test tests/render_viewmodel_test.cpp
 #pragma once
@@ -72,6 +79,31 @@ struct HeldSettings {
   bool resolved = false;  // also build the resolved pipeline (the reference's twin: a lab's)
 };
 
+// THE LIQUID UNDER THE EYE that a held gun dips into (a player wading): its surface and what the
+// water does to light, as water::Optics has it. The colours are in the held unit. On every pixel
+// whose ray crosses the surface the gun's depth becomes depth + s (1 - depth), s the surface's
+// own depth there: the gun keeps its own order and the world nearer than the surface still
+// covers it. Under the level, the eye over it, the gun's light is lost down to its depth (`kd`)
+// and along the sight's way up through the water (`c`), the veil in its place. With the eye
+// under the level too only the depth is lifted. The resolved twin never draws the liquid.
+struct HeldLiquid {
+  bool on = false;
+  double level = 0;                       // the surface's height, m (the world's y)
+  double rise_m = 0.03;                   // how far its waves may lift it over that
+  float c[3] = {0.4f, 0.12f, 0.1f};       // the beam's attenuation, /m (water::Optics::c)
+  float kd[3] = {0.35f, 0.08f, 0.06f};    // daylight's, by depth, /m (water::Optics::kd)
+  float veil[3] = {0.02f, 0.05f, 0.06f};  // the water's own light where the gun's is lost
+  // The share of the gun's light, a colour each, that comes back out through the surface (the
+  // surface's own reflection and the water's colour over it)
+  float through[3] = {0.6f, 0.8f, 0.86f};
+  float shimmer = 0.3f;  // how strongly the ripples' light plays over what is under them (0: none)
+  // The share of the surface's own picture (its glitter, the sky in it) kept over what is under it
+  float surface = 0.08f;
+  float bend = 0.25f;       // the share of its depth a point under the level is lifted by
+  float ripple_m = 0.003f;  // how far the ripples waver what is under them, m
+  float line = 0.6f;        // the waterline's brightness (0: none)
+};
+
 struct HeldDraw {
   uint32_t model = 0;
   int frame_a = 0, frame_b = 0;
@@ -92,6 +124,7 @@ struct HeldDraw {
   // Coming into being or going out of it (render/morph.hpp's MorphWarp): its axis and span in the
   // held frame; pinch and shimmer are not drawn here.
   MorphWarp warp;
+  HeldLiquid liquid;  // the liquid it dips into (off: none)
 };
 
 // The reversed-z depth the gun's nearest point may take least: what the world at `guard_m` has
@@ -107,10 +140,11 @@ LocalLight lamp_of(const viewmodel::PointLight& light, double white_lux);
 
 // wgsl's HeldDraw, packed: what the shader reads of a draw (the tests read it back).
 struct GpuHeldDraw {
-  float now[12];     // the placement's three rows
-  float last[12];    // a frame ago
-  float lens[4];     // 1 / tan(x / 2), 1 / tan(y / 2), the gun's near plane (m), the depth floor
-  uint32_t info[4];  // frame a, frame b, model, flags (1: lamps, 2: hide the flame, 4: the hands)
+  float now[12];   // the placement's three rows
+  float last[12];  // a frame ago
+  float lens[4];   // 1 / tan(x / 2), 1 / tan(y / 2), the gun's near plane (m), the depth floor
+  // frame a, frame b, model, flags (1: lamps, 2: hide the flame, 4: the hands, 8: a liquid)
+  uint32_t info[4];
   float mix[4];      // the share between the frames, outdoor, white (lx; 0: the eye's), floor
   float ambient[4];  // rgb; gloss
   float direct[4];   // rgb; shininess
@@ -121,8 +155,16 @@ struct GpuHeldDraw {
   float tone[4];     // the light's roll-off: knee, most (viewmodel::tone_held); 0; 0
   float lights[viewmodel::kHeldLights][8];  // at (view, m), range; rgb, radius
   float warp[16];                           // render/wgsl/warp.wgsl's Warp
+  // The liquid (HeldLiquid): its level over the eye (m; under it: below 0), its rise, the
+  // ripples' reach, the view's near plane (m)
+  float liquid[4];
+  float liquid_c[4];        // c, /m; the share of the surface's picture kept over the gun
+  float liquid_kd[4];       // kd, /m; the waterline
+  float liquid_veil[4];     // the veil; the bend
+  float liquid_through[4];  // the share let through, a colour each; the shimmer
+  float liquid_at[4];       // the eye's x and z within a metre (the shimmer stays put); 0; 0
 };
-static_assert(sizeof(GpuHeldDraw) == 576, "match viewmodel.wgsl's HeldDraw");
+static_assert(sizeof(GpuHeldDraw) == 672, "match viewmodel.wgsl's HeldDraw");
 
 // One draw packed for a frame seen through `view` on a `width` x `height` render.
 GpuHeldDraw pack_held_draw(const HeldDraw& d, const FrameView& view, uint32_t width,
@@ -133,13 +175,14 @@ struct HeldModels {
   wgpu::Texture atlas;
   wgpu::BindGroupLayout layout;
   wgpu::BindGroup group, shadows;
-  uint32_t p_draw = 0, p_resolved = 0;
+  uint32_t p_draw = 0, p_wet = 0, p_resolved = 0;
   bool has_resolved = false;
   HeldSettings settings;
   std::vector<uint32_t> index_counts;  // a model each
   std::vector<uint32_t> frame_counts;
   std::vector<GpuHeldDraw> staged;  // kMaxHeldDraws
   std::vector<uint32_t> staged_models;
+  std::vector<uint8_t> staged_wet;  // a draw with a liquid: the wet pipeline's
   uint32_t drawn = 0;
   uint32_t dropped = 0;  // past kMaxHeldDraws this frame
   float depth_floor = 0.4f;

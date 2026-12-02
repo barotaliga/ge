@@ -4,14 +4,17 @@
 // views: the gun alone under each of the stage's six lights (viewmodel/stage.hpp) drawn by the CPU
 // and by the GPU's resolved twin, with their difference; the same lights handed to the frame as
 // clustered lamps; the GPU's gun over the CPU's corridor beside the CPU's own frame; and the whole
-// frame outdoors, in the sun, in an awning's shadow, at night by a lamp and pressed against a wall.
-// Checks: the GPU within the stated difference of the CPU, the shade darker than the sun, the gun
-// whole against the wall, no GPU error, no pipeline after the load. Measured: the pass's GPU time.
-// Without an adapter it notes that, with grey cards.
+// frame outdoors, in the sun, in an awning's shadow, at night by a lamp and pressed against a wall;
+// and the gun held half under a pool's surface by a player wading, drawn with no liquid named (cut
+// off at the waterline) and with the pool named (`HeldDraw::liquid`: whole, seen through the
+// water). Checks: the GPU within the stated difference of the CPU, the shade darker than the sun,
+// the gun whole against the wall and under the water, no GPU error, no pipeline after the load.
+// Measured: the pass's GPU time. Without an adapter it notes that, with grey cards.
 //
 // ge:summary Lab: the view-model pass beside its CPU reference, by lamps, outdoors, in shadow
 // ge:keywords lab gpu viewmodel view-model held weapon reference compare difference lamps
-// ge:keywords clustered sun-shadow awning outdoor night guard wall depth-range
+// ge:keywords clustered sun-shadow awning outdoor night guard wall depth-range wading liquid
+// ge:keywords water waterline submerged
 // ge:skill render labs
 // ge:test tests/render_viewmodel_test.cpp
 #include <algorithm>
@@ -23,6 +26,7 @@
 
 #include "camera/pose.hpp"
 #include "camera/to_view.hpp"
+#include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "gpu/device.hpp"
 #include "lab/lab.hpp"
@@ -35,6 +39,9 @@
 #include "viewmodel/place.hpp"
 #include "viewmodel/raster.hpp"
 #include "viewmodel/stage.hpp"
+#include "water/optics.hpp"
+#include "water/world.hpp"
+#include "wind/field.hpp"
 
 namespace {
 
@@ -403,6 +410,133 @@ double mean_luma(const gl::Picture& p, int x0, int y0, int x1, int y1) {
   return n > 0 ? sum / n : 0;
 }
 
+// ── The pool a player wades in ──
+
+constexpr double kPoolLevel = 100, kPoolMid = 128;
+
+float pool_bed(double x, double z) {
+  const double dx = x - kPoolMid, dz = z - kPoolMid, r = std::sqrt(dx * dx + dz * dz);
+  return static_cast<float>(r < 60 ? 98.8 : 98.8 + (r - 60) * 0.5);
+}
+
+// The gun held by a player standing in the pool to the chest, the surface `over_m` under the eye:
+// with no gun, with the gun and no liquid named, and with the pool named.
+void wading(gl::Lab& lab, const vm::HeldModel& gun, const vm::Placement& rest, double gun_fov,
+            double fov_y, uint32_t w, uint32_t h) {
+  namespace gw = ge::water;
+  namespace ws = ge::lab::water_scene;
+  auto device = ge::gpu::create_device({.label = "gpu-viewmodel.wading", .validation = 1});
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  ws::Scene s;
+  gr::HeldModels held;
+  const vm::HeldModel models[] = {gun};
+  auto more = [&] { return gr::create_viewmodel(d, s.pipelines, held, s.layout, models); };
+  if (!ws::make_scene(d, s, pool_bed, kPoolLevel, 1, w, h, nullptr, more)) {
+    lab.fail("the wading scene's pipelines did not build",
+             "Read the gpu: lines above. Skill: render.");
+    return;
+  }
+  ge::wind::Field field;
+  field.mean = 1.5;
+  gw::World world(field);
+  std::vector<gw::Point> shore;
+  for (int i = 0; i < 32; ++i) {
+    const double a = 2 * 3.14159265358979323846 * i / 32;
+    shore.push_back(
+        {kPoolMid + 62 * ge::core::libm::cos(a), kPoolMid + 62 * ge::core::libm::sin(a)});
+  }
+  gw::add_lake(world, shore, kPoolLevel, {.look = "pool"}, {}, 9);
+  gr::add_water_body(d, s.water, world.bodies[0]);
+  const gw::Optics optics = gw::optics(*gw::find_look("pool"));
+
+  vm::Lighting none;
+  none.floor = 0.02f;
+  gr::HeldDraw dry;
+  dry.now = dry.last = rest;
+  dry.fov_y = gun_fov;
+  dry.light = none;
+  dry.outdoor = 1;
+  gr::HeldDraw wet = dry;
+  wet.liquid.on = true;
+  wet.liquid.level = kPoolLevel;
+  const double c[3] = {optics.c.r, optics.c.g, optics.c.b};
+  const double kd[3] = {optics.kd.r, optics.kd.g, optics.kd.b};
+  const double veil[3] = {optics.veil.r, optics.veil.g, optics.veil.b};
+  for (int k = 0; k < 3; ++k) {
+    wet.liquid.c[k] = static_cast<float>(c[k]);
+    wet.liquid.kd[k] = static_cast<float>(kd[k]);
+    wet.liquid.veil[k] = static_cast<float>(veil[k]);
+  }
+  // The eye `over` m over the surface: the pool alone, the gun with no liquid named, the gun
+  // with the pool named.
+  struct Three {
+    gl::Picture bare, before, after;
+  };
+  auto at = [&](double over) {
+    gr::FrameView v = ws::view_at(kPoolMid, kPoolLevel + over, kPoolMid, 0.4, -0.1, 0.9, 2.4, 2.0);
+    v.fov_y = fov_y;
+    auto shot = [&](std::span<const gr::HeldDraw> draws) {
+      gr::prepare_viewmodel(d, held, draws, v, w, h);
+      return ws::draw(d, s, v, true, nullptr, [&](wgpu::CommandEncoder& e) {
+        gr::encode_viewmodel(held, s.pipelines, s.rec, e, s.targets, s.frame);
+      });
+    };
+    return Three{shot({}), shot(std::span<const gr::HeldDraw>(&dry, 1)),
+                 shot(std::span<const gr::HeldDraw>(&wet, 1))};
+  };
+  constexpr double kDeep = 0.1, kCross = 0.16;  // the eye over the surface, m
+  const Three deep = at(kDeep), half = at(kCross);
+  const gl::Picture& bare = deep.bare;
+  const gl::Picture& before = deep.before;
+  const gl::Picture& after = deep.after;
+  lab.shot({"wading",
+            "HELD UNDER THE WATER",
+            "A player stands to the chest in a pool and the held gun dips through its surface. "
+            "Top: the surface 0.1 m under the eye, the whole gun under it. Bottom: 0.16 m under "
+            "the eye, the gun crossing it. Left: the pool alone. Middle: the gun drawn with no "
+            "liquid named; where the surface is nearer than the pass's guard its depth covers "
+            "the gun, and where it is not the gun is drawn as if dry. Right: the same draw with "
+            "the pool named (HeldDraw::liquid).",
+            "top: in the middle most of the gun missing, on the right the gun whole and seen "
+            "through the water (dimmer, tinted, the surface's glitter over it); bottom: on the "
+            "right the part under the level tinted and lifted a little, a thin bright line where "
+            "the gun breaks the surface, the part over it as in the middle",
+            {{"look", "pool"}, {"eye over the surface", "0.1 m, 0.16 m"}}},
+           sheet({deep.bare, deep.before, deep.after, half.bare, half.before, half.after},
+                 {"NO GUN, 0.1 M", "NO LIQUID NAMED", "THE POOL NAMED", "NO GUN, 0.16 M",
+                  "NO LIQUID NAMED", "THE POOL NAMED"},
+                 3),
+           Det::measured);
+  // The pixels the gun changed, against the pool alone.
+  auto changed = [&](const gl::Picture& p) {
+    size_t n = 0;
+    for (size_t i = 0; i < p.rgba.size(); i += 4) {
+      int most = 0;
+      for (size_t ch = 0; ch < 3; ++ch)
+        most = std::max(most, std::abs(p.rgba[i + ch] - bare.rgba[i + ch]));
+      if (most > 10) ++n;
+    }
+    return static_cast<double>(n) / (static_cast<double>(p.rgba.size()) / 4);
+  };
+  const double cut = changed(before), whole = changed(after);
+  lab.metric("wading.gun-share-no-liquid", cut, "share", Det::measured);
+  lab.metric("wading.gun-share-liquid", whole, "share", Det::measured);
+  if (!(whole > cut * 1.2 && whole > 0.01)) {
+    lab.fail("the gun under the water did not draw (" + fixed(whole * 100, 1) +
+                 "% of the picture with the pool named against " + fixed(cut * 100, 1) +
+                 "% without)",
+             "Check wet_depth in viewmodel.wgsl and HeldDraw::liquid's level. Skill: render.");
+  }
+  const uint32_t errors = d.errors.load();
+  if (errors != 0 || d.pipelines_after_load != 0) {
+    lab.fail(
+        "the wading scene raised " + std::to_string(errors) + " GPU errors and made " +
+            std::to_string(d.pipelines_after_load) + " pipelines after the load",
+        "Read the gpu: lines above; every pipeline belongs in create_viewmodel. Skill: render.");
+  }
+}
+
 void run(gl::Lab& lab) {
   const uint32_t w = static_cast<uint32_t>(lab.arg_num("width"));
   const uint32_t h = static_cast<uint32_t>(lab.arg_num("height"));
@@ -414,7 +548,7 @@ void run(gl::Lab& lab) {
       lab.fail("no GPU device, and GE_GPU_REQUIRE=1",
                "Install Mesa's Vulkan drivers (apt install mesa-vulkan-drivers). Skill: gpu.");
     }
-    placeholders(lab, {"reference", "lamps", "corridor", "outdoor"}, w, h);
+    placeholders(lab, {"reference", "lamps", "corridor", "outdoor", "wading"}, w, h);
     return;
   }
   ge::gpu::Device& d = *device;
@@ -668,6 +802,9 @@ void run(gl::Lab& lab) {
     lab.metric("viewmodel-gpu-ms", ms, "ms", Det::measured);
   }
 
+  // 5. Held half under a pool's surface.
+  wading(lab, gun, rest, gun_fov, view.fov_y, w, h);
+
   const uint32_t errors = d.errors.load();
   const uint32_t late = d.pipelines_after_load;
   lab.metric("gpu-errors", errors, "count");
@@ -689,7 +826,8 @@ const gl::LabSpec kSpec{
     "engine/render/viewmodel.hpp",
     "render",
     "Does the view-model pass draw the held weapon as its CPU reference does, by the frame's "
-    "lamps, in the sun and its shadows, and in front of a wall the player stands against?",
+    "lamps, in the sun and its shadows, in front of a wall the player stands against, and whole "
+    "through the surface of the water the player wades in?",
     {
         {"width", "480", "each view's width, px"},
         {"height", "270", "each view's height, px"},
