@@ -312,6 +312,15 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
         ge::classic::held_from_morph(m.morph, first_family ? classic : palette, 0);
     if (!m.skins.empty() && m.skins[0].width > 0) h.skin.image = std::move(m.skins[0]);
     h.skin.glow.clear();
+    // Quake II's own model opens on its raise, the gun turned down out of the picture, so the
+    // front of that frame is not its barrel: the tip is found on the first frame of its idle run,
+    // the gun level in the hand.
+    if (const auto idle = static_cast<size_t>(server::kSqWeapons[w].last_fire) + 1;
+        !first_family && idle < h.frames.size()) {
+      std::swap(h.frames[0], h.frames[idle]);
+      ge::viewmodel::find_muzzle(h);  // reads the first frame
+      std::swap(h.frames[0], h.frames[idle]);
+    }
     out.push_back(std::move(h));
   }
   if (missing.empty()) {

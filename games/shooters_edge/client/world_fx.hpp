@@ -722,6 +722,14 @@ struct HeldFire {
   std::vector<ge::render::MuzzleLook> looks;
   effects::MuzzleShots shots;
   std::vector<const Ejection*> ejects;  // each weapon's spent cases (shells.hpp; null: none)
+  // Where each of the player's own rail lines left the barrel, by its seed:
+  // found on the first frame it is drawn and kept while it fades, the gun kicking away under it.
+  struct Left {
+    uint32_t seed = 0;
+    double from[3] = {0, 0, 0};
+    bool drawn = false;  // seen this frame (the others are dropped)
+  };
+  std::vector<Left> left;
 };
 
 // Each built weapon's fire from its row (view/weapons.hpp) at kBuiltScale; or, when `at_eye`
@@ -732,7 +740,9 @@ bool load_held_fire(HeldFire& f, std::string* error, std::span<const std::string
 
 // The hand's shot this frame (`hand.fired`) and the fire still burning, staged into `out` at time
 // `now_s`; `on` false (r_muzzleflash_smoke 0): a shot throws nothing, its light alone. The player's
-// own beam (entity 1's) is rooted on the hand's muzzle.
+// own beam (entity 1's) is rooted on the hand's muzzle: a held one every frame, a rail's line and
+// its coil where the muzzle was when they were first drawn, so the gun's recoil
+// does not carry the line's start away with it.
 void fire_held(HeldFire& f, const view::HandFrame& hand, bool on, double now_s, FxFrame& out);
 
 // The guns' spent cases this frame (shells.hpp), from step_fx: the shooters' new shots, the pool

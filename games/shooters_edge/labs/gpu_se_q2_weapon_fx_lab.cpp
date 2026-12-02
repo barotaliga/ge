@@ -14,14 +14,19 @@
 // counted as deterministic metrics (the shots in flight by kind, the named effects by name), so CI
 // needs no game data. With `--game=<folder>` (the folder holding Quake II's base folder) they
 // are fired on `--map` and each moment is drawn from a step behind and beside the player, in the
-// game's own pictures: PRIVATE pictures only.
+// game's own pictures: PRIVATE pictures only. `--at=x,y,z` holds the player there (a step
+// in a pool: the weapon held half into the water), and with `--held=1`, `--walk=<frames>` walks him
+// forward that long and charts the weapon's sway a drawn frame, as the rules send it (ten times a
+// second) and as the hand draws it between, the largest step of each a metric.
 //
 // ge:summary Lab: Quake II's weapons fired, classic beside modern: bolts, smoke, rail, BFG
 // ge:keywords lab se-q2-weapon-fx q2 weapon-effects blaster hyperblaster railgun bfg
 // ge:keywords rocket grenade sparks glow-trail rail-beam modern-look screenshot spent-shells
 // ge:keywords ground-zero etf-rifle plasma-beam disruptor prox-mine tesla
+// ge:keywords walk-sway gun-sway waterline stand-at
 // ge:skill render labs
 // ge:test tests/shooters_edge_listen_test.cpp
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <memory>
@@ -39,8 +44,10 @@
 #include "classic/q2_pack.hpp"
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
+#include "core/num.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
+#include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/labs/liquid_scene.hpp"
 #include "shooter/pmove.hpp"
@@ -373,6 +380,8 @@ void run(gl::Lab& lab) {
   const bool held_only = lab.arg("held") == "1";
   const auto wall_at = static_cast<float>(lab.arg_num("wall-at"));
   const auto wall_pitch = static_cast<float>(lab.arg_num("wall-pitch"));
+  const auto at = lab.arg_nums("at");
+  const int walk = static_cast<int>(lab.arg_num("walk"));
   std::vector<std::string> held_ids;
   std::vector<Shot> shots;
   if (held_only) {
@@ -406,7 +415,16 @@ void run(gl::Lab& lab) {
       }
       // Turn to the aim (none given: the longest clear line from the eye), then arm.
       for (int i = 0; i < 20; i++) cl::listen_frame(l, {});
-      if (nums.empty()) yaw = line_of(l, 3000.0f);
+      // --at: held there, still (a pool's deep water would sink him, a slope slide him off).
+      const auto stand = [&] {
+        sv::Q2Server* sq = at.size() >= 3 ? sv::q2_of(*l.rules) : nullptr;
+        if (sq == nullptr) return;
+        for (size_t k = 0; k < 3; k++) {
+          sq->players[0].move.origin[k] = static_cast<int16_t>(ge::core::num::to_int32(at[k] * 8));
+          sq->players[0].move.velocity[k] = 0;
+        }
+      };
+      stand();
       // The marks: at the floor a few steps ahead, facing the eye; with --wall-at, at the wall
       // about that far off.
       if (shot.wall && wall_at > 0) yaw = line_of(l, wall_at);
@@ -461,6 +479,7 @@ void run(gl::Lab& lab) {
       shooters_edge::view::HandFrame hand;
       const auto step = [&](int) {
         t += kTic;
+        stand();
         count(l, missiles, seen);
         v = cl::frame_view(l, shown, 1, t, kTic);
         cl::step_fx(l, shown, fx_state, t, kTic, fx);
@@ -477,6 +496,55 @@ void run(gl::Lab& lab) {
       for (int i = 0; i < 90; i++) {
         cl::listen_frame(l, aim);
         step(i);
+      }
+      if (shot.held && walk > 0) {
+        // --walk: forward at a run; the sway the rules send (ten times a second) beside the
+        // sway the hand draws, read every drawn frame.
+        constexpr double kDeg = 57.29577951308232;
+        gl::Trace roll{"roll drawn (deg)", {}, {}}, roll_sent{"roll sent (deg)", {}, {}};
+        gl::Trace turn{"yaw drawn (deg)", {}, {}}, yaw_sent{"yaw sent (deg)", {}, {}};
+        const sv::Q2Server* sq = sv::q2_of(*l.rules);
+        double last[2] = {0, 0}, last_sent[2] = {0, 0}, most = 0, most_sent = 0;
+        for (int i = 0; i < walk; i++) {
+          sh::MoveCmd cmd = aim;
+          cmd.forward = 400;
+          cl::listen_frame(l, cmd);
+          step(i);
+          const ge::viewmodel::Placement& pl = hand.placement;
+          const double now[2] = {pl.turn[2] * kDeg, pl.turn[0] * kDeg};
+          const sh::Vec3f ga = sq != nullptr ? sq->players[0].seen.gun_angles : sh::Vec3f{};
+          const double sent[2] = {double(ga.z), -double(ga.y)};
+          if (i > 0) {
+            for (int k = 0; k < 2; k++) {
+              most = std::max(most, std::fabs(now[k] - last[k]));
+              most_sent = std::max(most_sent, std::fabs(sent[k] - last_sent[k]));
+            }
+          }
+          for (int k = 0; k < 2; k++) last[k] = now[k], last_sent[k] = sent[k];
+          const double ts = i * kTic;
+          roll.x.push_back(ts), roll.y.push_back(now[0]);
+          roll_sent.x.push_back(ts), roll_sent.y.push_back(sent[0]);
+          turn.x.push_back(ts), turn.y.push_back(now[1]);
+          yaw_sent.x.push_back(ts), yaw_sent.y.push_back(sent[1]);
+        }
+        const std::string key = std::string(shot.id) + ".walk.";
+        lab.metric(key + "largest_step_drawn", most, "deg", gl::Det::measured);
+        lab.metric(key + "largest_step_sent", most_sent, "deg", gl::Det::measured);
+        gl::LineChart ch;
+        ch.frame = {"THE HELD WEAPON'S SWAY WHILE WALKING",
+                    std::string(sv::kSqWeapons[static_cast<int>(shot.weapon)].name) + " on " +
+                        map_name + ", a drawn frame every 13 ms",
+                    "t (s)", "turn (deg)"};
+        ch.spikes = false;
+        ch.traces = {roll_sent, roll, yaw_sent, turn};
+        lab.shot({std::string(shot.id) + "-walk",
+                  ch.frame.title,
+                  "The weapon's roll and yaw at every drawn frame while the player runs forward: "
+                  "as the rules send them, a new value every 0.1 s, and as the hand draws them.",
+                  "the sent lines are staircases; the drawn lines run smoothly between the "
+                  "steps, a tenth of a second behind",
+                  {{"map", map_name}}},
+                 gl::to_picture(gl::line_chart(ch).plot));
       }
       seen = {};
       int fired_at = -1;
@@ -584,6 +652,8 @@ const gl::LabSpec kSpec{
       "all)"},
      {"map", "q2dm1", "the map to fire on (with --game)"},
      {"aim", "", "the view's yaw and pitch, degrees (empty: the longest clear line, level)"},
+     {"at", "", "x,y,z: the player held there, units (empty: where he spawned)"},
+     {"walk", "0", "with --held=1: frames walked forward, the weapon's sway charted (0: none)"},
      {"wall-at", "0", "the marks' shots at a wall about this far off, units (0: the floor ahead)"},
      {"wall-pitch", "5", "with --wall-at: the view's pitch, degrees down"}},
     "",
