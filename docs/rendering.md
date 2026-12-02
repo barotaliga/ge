@@ -606,12 +606,37 @@ and post, so the HUD lands over it.
     to. `held_candela` and `lamp_of` turn a held light into the same lamp.
 - **The resolved twin.** `encode_viewmodel_resolved` writes the same pixels resolved to bytes as
   `viewmodel::resolve` does.
+- **Through a liquid's surface.** A player wading holds the gun half under the water. The surface
+  is drawn before the gun and lies centimetres under the eye, nearer than the guard, so its depth
+  would cover every pixel of the gun under it. A game names the liquid under the eye on the draw
+  (`HeldDraw::liquid`, a `HeldLiquid`: the surface's level, how far its waves lift it, the water's
+  `c`, `kd` and veil as `water::Optics` has them, the veil in the held unit). Such a draw goes
+  through a second pipeline ("viewmodel.wet"):
+  - **Depth.** On every pixel whose ray crosses the surface, the gun's depth is lifted in front of
+    the surface's own depth there, by the share of the range left over it. The gun keeps its own
+    order, and the world nearer than the surface still covers it.
+  - **Light.** Under the level, with the eye over it, the gun is seen through the water: daylight
+    lost down to its depth (`kd`), the beam's loss along the sight's way up through the water
+    (`c`) with the veil in its place, the share of each colour the surface lets through
+    (`through`), and the ripples' light playing over what faces up (`shimmer`). A share of the
+    surface's own picture (`surface`: its glitter, the sky in it) stays over the gun, the
+    pipeline blending there.
+  - **Bend.** A point under the level is lifted by `bend` of its depth, as refraction lifts what
+    is under water (the kink of a stick stood in a pool), and wavers sideways by `ripple_m`; both
+    are nothing at the waterline, so the gun stays whole across it.
+  - **The waterline.** A thin bright line (`line`) where the gun breaks the surface.
+
+  Above the level the pixels are the dry draw's. With the eye under the level too, only the depth
+  is lifted: the view under water fogs the gun with the rest. A draw that names no liquid goes
+  through the first pipeline, untouched; the resolved twin never draws the liquid.
 
 The `gpu-viewmodel` lab holds the pass to its CPU reference under the stage's six lights, first
 with the lights as the gun's own list and then as the frame's clustered lamps. The stated
 difference is a mean under 1 level of 255 and a 99th centile under 16 (where a pixel's centre falls
 across a skin texel's edge), with under 2% of coverage differing. It also draws the whole frame
-outdoors in the sun, in an awning's shadow, at night by a lamp, and against a wall.
+outdoors in the sun, in an awning's shadow, at night by a lamp, and against a wall; its `wading`
+shot holds the gun half under a pool's surface, with no liquid named (cut off at the waterline)
+and with the pool named (whole).
 
 **The muzzle** is where a game stages what a shot makes (the flash, its smoke, its light). A held
 model names its tip as the centre of a few of its vertices (`muzzle_vertices`, the barrel's front

@@ -95,7 +95,7 @@ unchanged; PART: a piece exists; NONE: nothing yet.
 | Models | PART: its model family read; tags joined NONE | NONE: sprites in eight rotations |
 | Held weapons | NONE | NONE: a 2D path |
 | Sound | READY for WAV; other formats NONE | NONE: its sound lumps |
-| Movement | NONE: a reader's facts first | NONE |
+| Movement | NONE: its facts first | NONE |
 | Network | NONE: its protocol | NONE: lockstep exists in `engine/net` |
 | Server | READY: the core and every shared rule | READY: the core |
 | Rules and mods | PART: its mods' compiled modules run (`genres/progs/qvm.hpp`, `server/qvm_server.hpp`); our rules NONE | NONE |

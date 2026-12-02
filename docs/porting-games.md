@@ -92,8 +92,9 @@ silently.
 own settings, registered when it loads and taken away when another game loads.
 
 **Before a game registers a name, settle what it means in every game that has it.** The meaning
-in each classic game comes from a clean-room reader (`clean-room` skill), never from a guess by the
-name; the facts are kept in `porting/shooters-edge/cvar-meanings.md`. Then:
+in each classic game comes from reading its source (directly for a GPL game, whose settings
+register in GPL directories; `docs/porting/README.md` § Who reads the source), never from a guess
+by the name; the facts are kept in `porting/shooters-edge/cvar-meanings.md`. Then:
 
 1. **Every game that has it means the same, and the lower layer's setting is that thing** (same
    effect, units and direction; only the default differs): register it once, in the lowest layer
@@ -246,8 +247,9 @@ Three rules decide what happens to each:
   (`docs/porting/settings.md`). A setting of ours that the new game's names fit better is
   renamed, never given a second meaning.
 
-A reader settles each feature first (`clean-room` skill), and the game's ledger records where it
-went: extended, lifted, mapped or not taken.
+Each feature is settled from the source first (`docs/porting/README.md` § Who reads the source;
+a feature lifted to the engine comes through the clean room), and the game's ledger records where
+it went: extended, lifted, mapped or not taken.
 
 ## Remix
 
@@ -408,6 +410,10 @@ the skill's lessons before the first edit.
 - A move told another game's numbers feels like that game only with all of them (the landing
   pause too); the stair double jump lives in the air's slide, not the jump.
 - The classic rules run on Quake II's maps by tracing its models as brush solids.
+- A map's own triggers come with it, whichever rules run on it: Quake's teleporters under Quake
+  II's rules take a player as Quake does (the rise, the leaving speed, no hold), from the numbers
+  both games' servers and clients share (`genres/classic/teleporters.hpp`). Rules drop a class
+  they do not know, so a map from another game is checked for the classes only it has.
 - A map's own movement features come with it, whichever move runs on it: Quake's move climbs
   Quake II's ladders by the rule Quake II's move runs (`genres/shooter/ladder.hpp`), read off
   the brush the trace hits, so a map without them moves exactly as before. A trace of brushes stops
@@ -499,7 +505,10 @@ the skill's lessons before the first edit.
   beside it; when it really differs, it is the game's own (§ Do not over-generalize). Which of
   the three is a judgement call: make it, and say why in the PR.
 - **Our rules are C++**, on the rules runner. The VMs only run community mods' bytecode.
-- **Clean room**: source this tree may not copy is read only by a reader subagent
-  (`clean-room` skill).
+- **Read the source for code of its own tier; the clean room for the rest.** A GPL game's source
+  is read directly for its port's code in the GPL directories of the same tier, by a session that
+  writes nowhere else. GPL source for MPL code (the engine), GPL-3.0 source for GPL-2.0-or-later
+  code, and source no tier can take go through a reader in a separate session (`clean-room` and
+  `lift` skills; `docs/porting/README.md` § Who reads the source).
 - **No product names** outside `porting/`: say the first classic game, Quake II, the next game.
 - **Labs use real maps and models** from the player's packs, never test maps or test models.

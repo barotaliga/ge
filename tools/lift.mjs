@@ -74,7 +74,7 @@ function files(p, acc = []) {
   return acc;
 }
 // The copyright lines a file carries beyond the project's own: a GPL file's origin (AGENTS.md §
-// TWO LICENCES): a direct move keeps them, and they prove a clean room is owed.
+// THREE LICENCE TIERS): a direct move keeps them, and they prove a clean room is owed.
 function copyrights(list) {
   const out = [];
   for (const f of list) {

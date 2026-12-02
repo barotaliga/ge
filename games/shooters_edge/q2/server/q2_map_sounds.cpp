@@ -65,6 +65,9 @@ void map_loops(Q2Server& s) {
         if (e.pad == 1) e.loop = sound_index(s, kPadHum);
         if (e.pad == 1) sound_index(s, kTeleSound);
         break;
+      case kQuakeTeleporter:
+        sound_index(s, kTeleSound);
+        break;
       case kSpeaker:
         if ((e.spawnflags & 3) == 0) {
           sound_index(s, e.noise);

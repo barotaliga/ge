@@ -102,3 +102,40 @@ TEST(a_mirrored_draw_flips_its_lens_and_its_right) {
   for (int i = 0; i < 3; ++i) CHECK(l.right[i] == -r.right[i] && l.up[i] == r.up[i]);
   CHECK(l.right[3] == r.right[3]);
 }
+
+TEST(a_draw_with_no_liquid_packs_none_and_one_with_it_its_level_over_the_eye) {
+  FrameView view;
+  view.eye[1] = 10.25;
+  view.near_m = 0.05;
+  HeldDraw d;
+  const GpuHeldDraw dry = pack_held_draw(d, view, 1600, 900, 0.25);
+  CHECK((dry.info[3] & 8u) == 0);
+  for (int k = 0; k < 4; ++k) {
+    CHECK(dry.liquid[k] == 0 && dry.liquid_c[k] == 0 && dry.liquid_kd[k] == 0 &&
+          dry.liquid_veil[k] == 0 && dry.liquid_through[k] == 0 && dry.liquid_at[k] == 0);
+  }
+  d.liquid.on = true;
+  d.liquid.level = 10.0;
+  d.liquid.rise_m = 0.02;
+  d.liquid.c[0] = 0.5f;
+  d.liquid.kd[1] = 0.25f;
+  d.liquid.veil[2] = 0.125f;
+  d.liquid.through[1] = 0.75f;
+  d.liquid.shimmer = 0.4f;
+  d.liquid.surface = 0.3f;
+  d.liquid.line = 0.5f;
+  d.liquid.bend = 0.2f;
+  d.liquid.ripple_m = 0.004f;
+  const GpuHeldDraw wet = pack_held_draw(d, view, 1600, 900, 0.25);
+  CHECK((wet.info[3] & 8u) != 0 && (wet.info[3] & 7u) == (dry.info[3] & 7u));
+  CHECK(near(wet.liquid[0], -0.25) && near(wet.liquid[1], 0.02) && wet.liquid[2] == 0.004f &&
+        near(wet.liquid[3], 0.05));
+  CHECK(wet.liquid_c[3] == 0.3f);
+  CHECK(wet.liquid_c[0] == 0.5f && wet.liquid_through[1] == 0.75f && wet.liquid_through[3] == 0.4f);
+  CHECK(near(wet.liquid_at[0], 0) && near(wet.liquid_at[1], 0));
+  CHECK(wet.liquid_kd[1] == 0.25f && wet.liquid_kd[3] == 0.5f);
+  CHECK(wet.liquid_veil[2] == 0.125f && wet.liquid_veil[3] == 0.2f);
+  // Everything else of the draw is the dry draw's.
+  for (int k = 0; k < 12; ++k) CHECK(wet.now[k] == dry.now[k]);
+  for (int k = 0; k < 4; ++k) CHECK(wet.lens[k] == dry.lens[k] && wet.right[k] == dry.right[k]);
+}
