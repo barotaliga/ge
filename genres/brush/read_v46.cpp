@@ -2,11 +2,15 @@
 // coordinates, normals and colours; a face is a polygon or a mesh (triangles from a mesh-vertex
 // list), a curved patch (a grid of control points, tessellated here), or a billboard; textures are
 // shaders by name with their surface and content flags; lightmaps are 128 × 128 RGB pages; the
-// visibility is one uncompressed row a cluster.
+// visibility is one uncompressed row a cluster. What a box collides with is read too: the
+// brushes (contents from their shader, their sides' surface flags from theirs), each leaf's
+// brushes and surfaces, each brush model's own run of brushes, and every patch as a solid
+// (patch_solid.hpp). A plane is typed here: axis k when its normal's component k is exactly 1.
 //
 // ge:summary Reads version 46 maps: meshes, tessellated patches, shaders, lightmap pages, rows
 // ge:keywords v46 read shader vertex meshvert face polygon mesh patch billboard tessellate bezier
-// ge:keywords biquadratic lightmap page visdata cluster
+// ge:keywords biquadratic lightmap page visdata cluster brush brushside leafbrush leafface
+// ge:keywords patch-solid contents surface-flags plane-type area
 // ge:skill brush
 // ge:test tests/brush_read_test.cpp
 #include <algorithm>
@@ -165,6 +169,7 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
       Texture& t = m.textures[i];
       const int32_t k = shader_contents[i];
       t.sky = (t.flags & kSkyFlag) != 0;
+      t.contents = k;
       t.liquid = (k & kLavaContents)    ? Liquid::lava
                  : (k & kSlimeContents) ? Liquid::slime
                  : (k & kWaterContents) ? Liquid::water
@@ -179,6 +184,7 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
     for (Plane& p : m.planes) {
       for (float& x : p.n) x = c.f32();
       p.d = c.f32();
+      p.type = p.n[0] == 1.0f ? 0 : p.n[1] == 1.0f ? 1 : p.n[2] == 1.0f ? 2 : 3;
     }
   }
 
@@ -293,6 +299,9 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
                                        m.vertices.begin() + vertex + n_vertexes);
         tessellate(&m, ctrl, size_w, size_h, o.patch_level);
         s.kind = SurfaceKind::patch;
+        s.patch = int32_t(m.patch_grids.size());
+        m.patch_grids.push_back(PatchGrid{uint32_t(m.surfaces.size()), uint32_t(vertex),
+                                          uint16_t(size_w), uint16_t(size_h)});
         ++m.patches;
       } else if (type == kBillboard) {
         ++m.billboards;
@@ -306,6 +315,64 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
     }
   }
 
+  // A patch's solid, from its control points as stored.
+  m.patch_solids.resize(m.patch_grids.size());
+  {
+    std::vector<float> pts;
+    for (size_t i = 0; i < m.patch_grids.size(); ++i) {
+      const PatchGrid& g = m.patch_grids[i];
+      pts.clear();
+      for (uint32_t k = 0; k < uint32_t(g.width) * g.height; ++k) {
+        const float* q = m.vertices[g.first_vertex + k].pos;
+        pts.insert(pts.end(), {q[0], q[1], q[2]});
+      }
+      std::string why;
+      if (!build_patch_solid(pts, g.width, g.height, &m.patch_solids[i], &why)) {
+        return detail::refuse(err, f,
+                              "face " + std::to_string(g.surface) + "'s patch has no solid: " + why,
+                              "the patch is damaged or too finely curved: rebuild the map");
+      }
+    }
+  }
+
+  size_t brush_count = 0, side_count = 0;
+  if (!detail::count_of(L[kBrushsides], 8, f, &side_count, err)) return false;
+  {
+    Cursor c = lump(kBrushsides);
+    m.brush_sides.resize(side_count);
+    for (size_t i = 0; i < side_count; ++i) {
+      const int32_t plane = c.i32(), shader = c.i32();
+      if (plane < 0 || size_t(plane) >= m.planes.size() || shader < 0 ||
+          size_t(shader) >= m.textures.size()) {
+        return detail::refuse(err, f,
+                              "brush side " + std::to_string(i) +
+                                  " names a plane or shader not in the map",
+                              "the file is damaged: rebuild the map");
+      }
+      BrushSide& side = m.brush_sides[i];
+      side.plane = uint32_t(plane);
+      side.texture = shader;
+      side.flags = int32_t(m.textures[size_t(shader)].flags);
+    }
+  }
+  if (!detail::count_of(L[kBrushes], 12, f, &brush_count, err)) return false;
+  {
+    Cursor c = lump(kBrushes);
+    m.brushes.resize(brush_count);
+    for (size_t i = 0; i < brush_count; ++i) {
+      const int32_t first = c.i32(), sides = c.i32(), shader = c.i32();
+      if (first < 0 || sides < 0 || size_t(first) > side_count ||
+          size_t(sides) > side_count - size_t(first) || shader < 0 ||
+          size_t(shader) >= m.textures.size()) {
+        return detail::refuse(err, f,
+                              "brush " + std::to_string(i) +
+                                  " names sides or a shader not in the map",
+                              "the file is damaged: rebuild the map");
+      }
+      m.brushes[i] = Brush{uint32_t(first), uint32_t(sides), shader_contents[size_t(shader)]};
+    }
+  }
+
   if (!detail::count_of(L[kModels], 40, f, &n, err)) return false;
   {
     Cursor c = lump(kModels);
@@ -315,19 +382,51 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
       for (float& x : md.mins) x = c.f32();
       for (float& x : md.maxs) x = c.f32();
       const int32_t first = c.i32(), count = c.i32();
-      c.skip(8);
-      if (first < 0 || count < 0) {
-        return detail::refuse(err, f, "model " + std::to_string(i) + " has a negative face range",
+      const int32_t brush = c.i32(), brushes = c.i32();
+      if (first < 0 || count < 0 || size_t(first) > m.surfaces.size() ||
+          size_t(count) > m.surfaces.size() - size_t(first) || brush < 0 || brushes < 0 ||
+          size_t(brush) > brush_count || size_t(brushes) > brush_count - size_t(brush)) {
+        return detail::refuse(err, f,
+                              "model " + std::to_string(i) +
+                                  " names faces or brushes not in the map",
                               "the file is damaged: rebuild the map");
       }
       md.first_surface = uint32_t(first);
       md.surface_count = uint32_t(count);
+      md.first_brush = uint32_t(brush);
+      md.brush_count = uint32_t(brushes);
       md.head_node = m.nodes.empty() ? -1 : 0;  // brush models have no tree of their own
     }
   }
 
-  if (!detail::count_of(L[kBrushes], 12, f, &n, err)) return false;
-  m.unread_brushes = uint32_t(n);
+  if (!detail::count_of(L[kLeaffaces], 4, f, &n, err)) return false;
+  {
+    Cursor c = lump(kLeaffaces);
+    m.marks.resize(n);
+    for (size_t i = 0; i < n; ++i) {
+      const int32_t face = c.i32();
+      if (face < 0 || size_t(face) >= m.surfaces.size()) {
+        return detail::refuse(err, f,
+                              "leaf face " + std::to_string(i) + " names a face not in the map",
+                              "the file is damaged: rebuild the map");
+      }
+      m.marks[i] = uint32_t(face);
+    }
+  }
+  if (!detail::count_of(L[kLeafbrushes], 4, f, &n, err)) return false;
+  {
+    Cursor c = lump(kLeafbrushes);
+    m.leaf_brushes.resize(n);
+    for (size_t i = 0; i < n; ++i) {
+      const int32_t brush = c.i32();
+      if (brush < 0 || size_t(brush) >= brush_count) {
+        return detail::refuse(err, f,
+                              "leaf brush " + std::to_string(i) + " names a brush not in the map",
+                              "the file is damaged: rebuild the map");
+      }
+      m.leaf_brushes[i] = uint32_t(brush);
+    }
+  }
 
   const auto vis = file.subspan(L[kVisdata].off, L[kVisdata].len);
   if (!vis.empty()) {
@@ -347,12 +446,27 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
   {
     Cursor c = lump(kLeafs);
     m.leaves.resize(n);
-    for (Leaf& lf : m.leaves) {
+    for (size_t i = 0; i < n; ++i) {
+      Leaf& lf = m.leaves[i];
       lf.cluster = c.i32();
-      c.skip(4);
+      lf.area = c.i32();
       for (float& x : lf.mins) x = float(c.i32());
       for (float& x : lf.maxs) x = float(c.i32());
-      c.skip(16);
+      const int32_t face = c.i32(), faces = c.i32();
+      const int32_t brush = c.i32(), brushes = c.i32();
+      if (face < 0 || faces < 0 || size_t(face) > m.marks.size() ||
+          size_t(faces) > m.marks.size() - size_t(face) || brush < 0 || brushes < 0 ||
+          size_t(brush) > m.leaf_brushes.size() ||
+          size_t(brushes) > m.leaf_brushes.size() - size_t(brush)) {
+        return detail::refuse(err, f,
+                              "leaf " + std::to_string(i) +
+                                  " names leaf faces or leaf brushes not in the map",
+                              "the file is damaged: rebuild the map");
+      }
+      lf.first_mark = uint32_t(face);
+      lf.marks = uint32_t(faces);
+      lf.first_brush = uint32_t(brush);
+      lf.brushes = uint32_t(brushes);
       if (lf.cluster < 0) lf.cluster = -1;
       lf.solid = lf.cluster < 0;
     }

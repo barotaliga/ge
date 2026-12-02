@@ -27,8 +27,7 @@
 // - **Brushes** (38): the convex solids a box is swept through (trace.hpp). A brush is a run of
 //   `Map::brush_sides` and a contents bit set; the solid is the back of every side's plane. A leaf
 //   lists the brushes that touch it (`Leaf::first_brush`, into `Map::leaf_brushes`). A side keeps
-//   its texinfo's surface: its texture (−1 for none), flags and value. 46's brushes are counted,
-//   not read (`unread_brushes`).
+//   its texinfo's surface: its texture (−1 for none), flags and value.
 // - **BSPX lumps** (29 and BSP2): extra named lumps a compiler appends after the fifteen, behind a
 //   `BSPX` directory at the first four-byte boundary past the last lump. Each is kept by name
 //   (`Map::bspx`); `RGBLIGHTING` (three bytes a luxel, the grey lighting's size three times over)
@@ -46,7 +45,7 @@
 // ge:keywords phs hearable build_phs cluster_hears hull_contents bspx rgblighting bspx_lump
 // ge:keywords sky liquid liquid-kind teleport lava slime water next-frame texture-mark
 // ge:keywords brush-side leaf-brushes contents plane-type surface-flags box_leaves
-// ge:keywords clusters_seen_from clusters_heard_from view-cull box-leaves
+// ge:keywords clusters_seen_from clusters_heard_from view-cull box-leaves patch-grid patch-solid
 // ge:skill brush
 // ge:test tests/brush_read_test.cpp
 #pragma once
@@ -56,6 +55,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "brush/patch_solid.hpp"
 
 namespace ge::brush {
 
@@ -84,6 +85,9 @@ struct Surface {
   // `lightmap`'s offset; 255 past the last. A style's brightness is the game's (a pattern of
   // letters a mod sets), so one face's light can be steady, flicker and pulse at once.
   uint8_t style[4] = {255, 255, 255, 255};
+  // A curved patch's row in Map::patch_grids and Map::patch_solids (46); −1 on any other surface.
+  // Not in `map_digest`: it follows from the surfaces' order.
+  int32_t patch = -1;
 };
 
 // What a liquid surface is, as the reader marks it: the renderer, the light bake and a game read
@@ -94,6 +98,7 @@ struct Texture {
   std::string name;
   uint32_t width = 0, height = 0;  // 0 when the family does not store it (38, 46)
   uint32_t flags = 0;              // the family's own surface flags
+  int32_t contents = 0;            // its contents bits, where the family stores them a texture (46)
   // The full-size picture as palette indices, rows of `width` (29, BSP2, when the map carries its
   // pixels; empty otherwise). The palette is not in the map: a game's files hold it.
   std::vector<uint8_t> indexed;
@@ -134,7 +139,8 @@ struct Plane {
   float n[3] = {};
   float d = 0;
   // The file's type (38): 0, 1, 2 when the normal is that axis (a node then tests only that
-  // coordinate), 3..5 otherwise; 3 where the family stores none. Not in `map_digest`.
+  // coordinate), 3..5 otherwise; 3 where the family stores none. 46 stores none and is typed as
+  // read: 0, 1 or 2 when that component of the normal is exactly 1, else 3. Not in `map_digest`.
   uint8_t type = 3;
 };
 
@@ -172,12 +178,23 @@ struct Model {
   uint32_t first_surface = 0, surface_count = 0;
   int32_t head_node = 0;
   int32_t hulls[3] = {};  // hulls 1..3: the first clip node (29 and BSP2)
+  // Its own brushes, Map::brushes[first_brush, first_brush + brush_count) (46: a brush model
+  // collides through these and its surfaces' patches, with no tree).
+  uint32_t first_brush = 0, brush_count = 0;
 };
 
-// A convex solid (38): Map::brush_sides[first_side, first_side + sides) and its contents bits.
+// A convex solid (38, 46): Map::brush_sides[first_side, first_side + sides) and its contents bits.
 struct Brush {
   uint32_t first_side = 0, sides = 0;
   int32_t contents = 0;
+};
+
+// A curved patch's control grid (46): `width` × `height` points (both odd, 3..65), rows of
+// `width`, at Map::vertices[first_vertex ...]; the surface it draws.
+struct PatchGrid {
+  uint32_t surface = 0;
+  uint32_t first_vertex = 0;
+  uint16_t width = 0, height = 0;
 };
 
 // One side of a brush: its plane (the solid is behind it) and its texinfo's surface.
@@ -241,20 +258,23 @@ struct Map {
 
   std::vector<ClipNode> clip_nodes;  // every clip hull of every model (29 and BSP2)
 
-  std::vector<Brush> brushes;          // 38
+  std::vector<Brush> brushes;          // 38, 46
   std::vector<BrushSide> brush_sides;  // the brushes' sides, runs of them
   std::vector<uint32_t> leaf_brushes;  // the leaves' brushes (Leaf::first_brush), brush indices
   std::vector<Area> areas;             // 38: the areas (areas.hpp), [0] never used
   std::vector<AreaPortal> area_portals;
+
+  std::vector<PatchGrid> patch_grids;     // 46: every curved patch, in surface order
+  std::vector<PatchSolid> patch_solids;   // the same rows: each patch as a solid (patch_solid.hpp)
 
   std::vector<BspxLump> bspx;  // in the directory's order (29 and BSP2)
 
   std::string entity_text;
   std::vector<Entity> entities;
 
-  // What was read but has no place in the view yet (46's brushes, light grid): counts, so a lab
-  // can say it is there.
-  uint32_t unread_brushes = 0, patches = 0, billboards = 0;
+  // What was read but has no place in the view yet (46's billboards), and the patches: counts, so
+  // a lab can say it is there.
+  uint32_t patches = 0, billboards = 0;
 
   size_t triangles() const { return indices.size() / 3; }
 };

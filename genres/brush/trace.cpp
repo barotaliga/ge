@@ -244,6 +244,7 @@ BrushTracer::BrushTracer(const Map& map) : map_(&map), stamp_(map.brushes.size()
     w.type = p.type;
     w.pad = 0;
   }
+  if (map.family == Family::v46) init_v46();
 }
 
 Trace BrushTracer::trace(const float start[3], const float end[3], const float mins[3],
@@ -251,8 +252,10 @@ Trace BrushTracer::trace(const float start[3], const float end[3], const float m
   const Map& m = *map_;
   if (++pass_ == 0) {  // the stamps wrapped: start them again
     for (uint32_t& s : stamp_) s = 0;
+    for (uint32_t& s : patch_stamp_) s = 0;
     pass_ = 1;
   }
+  if (m.family == Family::v46) return trace_v46(start, end, mins, maxs, mask, model);
   Sweep s{*this, m, {}, {}, {}, {}, {}, false, mask, {}, m.nodes.size() + m.leaves.size()};
   bool point = true;
   for (int k = 0; k < 3; ++k) {
@@ -289,6 +292,7 @@ Trace BrushTracer::trace(const float start[3], const float end[3], const float m
 int32_t BrushTracer::contents(const float p[3], uint32_t model) const {
   const Map& m = *map_;
   if (model >= m.models.size() || m.leaves.empty()) return 0;
+  if (m.family == Family::v46) return contents_v46(p, model);
   int32_t at = m.models[model].head_node;
   for (size_t steps = 0; at >= 0 && steps <= m.nodes.size(); ++steps) {
     const Node& n = m.nodes[size_t(at)];

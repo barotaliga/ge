@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -23,6 +24,7 @@
 #include "brush/compile/plan.hpp"
 #include "brush/read.hpp"
 #include "brush/survey.hpp"
+#include "brush/trace.hpp"
 #include "vfs/search.hpp"
 
 namespace ge::brush {
@@ -65,6 +67,8 @@ struct Args {
   std::vector<std::string> words;
   std::string root, game, klass;
   std::string out_path, textures;  // import's .map, export's .bsp; export's pictures
+  std::string cases;               // trace's queries
+  bool patches = false;            // trace: the patches' solids instead of queries
   int version = 29;                // export's family
   bool near = false, deepest = false, no_light = false;
   float at[3] = {};
@@ -141,6 +145,10 @@ bool parse(int argc, const char* const* argv, Args* a, std::string* bad) {
       a->out_path = s.substr(6);
     } else if (s.rfind("--textures=", 0) == 0) {
       a->textures = s.substr(11);
+    } else if (s.rfind("--cases=", 0) == 0) {
+      a->cases = s.substr(8);
+    } else if (s == "--patches") {
+      a->patches = true;
     } else if (s == "--no-light") {
       a->no_light = true;
     } else if (s.rfind("--version=", 0) == 0) {
@@ -459,6 +467,119 @@ int export_cmd(const Args& a, std::ostream& out) {
   return 0;
 }
 
+uint32_t float_bits(float f) {
+  uint32_t u;
+  std::memcpy(&u, &f, 4);
+  return u;
+}
+
+// `n` words of eight hex digits from `*at` on, each read as its bits.
+bool hex_words(const char** at, uint32_t* w, int n) {
+  for (int i = 0; i < n; ++i) {
+    char* end = nullptr;
+    const unsigned long v = std::strtoul(*at, &end, 16);
+    if (end == *at || v > 0xfffffffful) return false;
+    w[i] = uint32_t(v);
+    *at = end;
+  }
+  return true;
+}
+
+// Every patch's solid as lines: `P` its surface, plane and facet counts and bounds, a `p` a plane
+// (normal, distance, sign bits), an `f` a facet (its plane, its borders each with its side).
+void write_patches(const Map& m, std::FILE* o) {
+  for (size_t i = 0; i < m.patch_solids.size(); ++i) {
+    const PatchSolid& s = m.patch_solids[i];
+    std::fprintf(o, "P %08x %08x %08x %08x %08x %08x %08x %08x %08x\n",
+                 unsigned(m.patch_grids[i].surface), unsigned(s.planes.size()),
+                 unsigned(s.facets.size()), float_bits(s.lo[0]), float_bits(s.lo[1]),
+                 float_bits(s.lo[2]), float_bits(s.hi[0]), float_bits(s.hi[1]),
+                 float_bits(s.hi[2]));
+    for (const PatchPlane& p : s.planes)
+      std::fprintf(o, "p %08x %08x %08x %08x %08x\n", float_bits(p.n[0]), float_bits(p.n[1]),
+                   float_bits(p.n[2]), float_bits(p.d), unsigned(p.signbits));
+    for (const PatchFacet& f : s.facets) {
+      std::fprintf(o, "f %08x %08x", unsigned(f.plane), unsigned(f.borders));
+      for (int k = 0; k < f.borders; ++k)
+        std::fprintf(o, " %08x %x", unsigned(f.border[k]), f.inward[k] ? 1 : 0);
+      std::fprintf(o, "\n");
+    }
+  }
+}
+
+// The map's answers to a file of queries, every number a float's bits or an integer as eight hex
+// digits, so an answer can be held to another by text. A line `T` is a sweep (start, end, mins,
+// maxs: twelve floats; the mask; the model) and a line `C` the contents at a point (three floats;
+// the model); what follows a `|` is not read. Each is written back with the answer after a `|`: a
+// sweep's all solid and start solid, fraction, end, plane (normal, distance), surface flags and
+// contents; a point's contents.
+int trace_cmd(const Args& a, std::ostream& out) {
+  if (a.out_path.empty() || (a.cases.empty() && !a.patches))
+    return fail(out, 2,
+                "trace needs --out=<file> and --cases=<file> of queries (or --patches for the "
+                "patches' solids)");
+  Map m;
+  int code = 0;
+  if (!open_map(a, "trace", &m, out, &code)) return code;
+  if (m.brushes.empty())
+    return fail(out, 1,
+                a.words[0] + " holds no brushes to trace (a version 38 or 46 map does); next: "
+                             "slice --hull=1 shows a version 29 map's clip hull");
+  std::FILE* o = std::fopen(a.out_path.c_str(), "w");
+  if (!o) return fail(out, 1, "cannot write " + a.out_path + "; next: pass --out=<a writable file>");
+  size_t sweeps = 0, points = 0, hits = 0, line_no = 0;
+  if (a.patches) {
+    write_patches(m, o);
+  } else {
+    std::ifstream in(a.cases);
+    if (!in) {
+      std::fclose(o);
+      return fail(out, 1, "cannot open " + a.cases + "; next: pass --cases=<a file of T and C lines>");
+    }
+    BrushTracer tracer(m);
+    std::string line;
+    while (std::getline(in, line)) {
+      ++line_no;
+      if (line.empty() || line[0] == '#') continue;
+      const char* at = line.c_str() + 1;
+      uint32_t w[14];
+      float f[12];
+      const bool sweep = line[0] == 'T';
+      if ((!sweep && line[0] != 'C') || !hex_words(&at, w, sweep ? 14 : 4) ||
+          w[sweep ? 13 : 3] >= m.models.size()) {
+        std::fclose(o);
+        return fail(out, 1,
+                    a.cases + " line " + std::to_string(line_no) +
+                        " is not a query; next: write `T` and fourteen hex words (start, end, "
+                        "mins, maxs, mask, model) or `C` and four (point, model), the model "
+                        "below " + std::to_string(m.models.size()));
+      }
+      std::memcpy(f, w, sweep ? 48 : 12);
+      if (sweep) {
+        const Trace t = tracer.trace(f, f + 3, f + 6, f + 9, int32_t(w[12]), w[13]);
+        ++sweeps;
+        hits += t.fraction < 1 ? 1 : 0;
+        std::fprintf(o, "T");
+        for (int k = 0; k < 14; ++k) std::fprintf(o, " %08x", w[k]);
+        std::fprintf(o, " | %x %x %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x\n",
+                     t.all_solid ? 1 : 0, t.start_solid ? 1 : 0, float_bits(t.fraction),
+                     float_bits(t.end[0]), float_bits(t.end[1]), float_bits(t.end[2]),
+                     float_bits(t.plane.n[0]), float_bits(t.plane.n[1]), float_bits(t.plane.n[2]),
+                     float_bits(t.plane.d), unsigned(t.flags), unsigned(t.contents));
+      } else {
+        ++points;
+        std::fprintf(o, "C %08x %08x %08x %08x | %08x\n", w[0], w[1], w[2], w[3],
+                     unsigned(tracer.contents(f, w[3])));
+      }
+    }
+  }
+  std::fclose(o);
+  out << "{\"ok\":true,\"map\":" << esc(a.words[0]) << ",\"out\":" << esc(a.out_path)
+      << ",\"sweeps\":" << sweeps << ",\"hits\":" << hits << ",\"points\":" << points
+      << ",\"patches\":" << m.patch_solids.size() << "}\n";
+  return 0;
+}
+
 }  // namespace
 
 int bsp_main(int argc, const char* const* argv, std::ostream& out) {
@@ -485,6 +606,7 @@ int bsp_main(int argc, const char* const* argv, std::ostream& out) {
   if (a.command == "liquids") return liquids(a, out);
   if (a.command == "slice") return slice(a, out);
   if (a.command == "check") return check(a, out);
+  if (a.command == "trace") return trace_cmd(a, out);
   if (a.command == "import") return import_cmd(a, out);
   if (a.command == "export") return export_cmd(a, out);
   return fail(out, 2,
