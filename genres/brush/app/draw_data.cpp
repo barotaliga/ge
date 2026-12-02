@@ -786,7 +786,8 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
     // The face's corners and triangles: the map's own, or a liquid's cut on the grid the 3D-card
     // look ripples it by (TextureSource::warp_grid; a cut's corner made of the face's first).
     std::vector<Vertex> corners(m.vertices.begin() + lo, m.vertices.begin() + hi + 1);
-    std::vector<uint32_t> fan(m.indices.begin() + sf.first, m.indices.begin() + sf.first + sf.count);
+    std::vector<uint32_t> fan(m.indices.begin() + sf.first,
+                              m.indices.begin() + sf.first + sf.count);
     for (uint32_t& i : fan) i -= lo;
     bool cut = false;
     if (source.warp_grid > 0 && sf.kind == SurfaceKind::liquid && kind != kHidden) {
@@ -807,6 +808,7 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
         fan = std::move(pieces);
         cut = true;
         s.warp_grid = true;
+        s.warp_reach = float(source.warp_reach);
       }
     }
     for (uint32_t c = 0; c < uint32_t(corners.size()); ++c) {

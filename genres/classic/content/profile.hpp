@@ -127,6 +127,7 @@ struct Profile {
   // Quake II's 64 with each piece fanned from its middle; 0 none).
   double gl_warp_grid = 0;
   bool gl_warp_centre = false;
+  double gl_warp_reach = 8;  // the ripple's most, texels (Quake II's 4)
   // Whether its maps mark a liquid's faces see-through one by one (Quake II's third and two
   // thirds), the classic looks drawing each so (brush/app/bsp_draw.hpp's Options::face_alpha).
   bool face_alpha = false;
@@ -221,6 +222,7 @@ inline constexpr Profile kProfiles[] = {
         .gl_intensity = 2,
         .gl_warp_grid = 64,
         .gl_warp_centre = true,
+        .gl_warp_reach = 4,
         .face_alpha = true,
     },
 };

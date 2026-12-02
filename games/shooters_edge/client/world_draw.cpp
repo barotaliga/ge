@@ -537,6 +537,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     source.box_gamma = (from != nullptr ? *from : content).gl_gamma;
     source.warp_grid = (from != nullptr ? *from : content).gl_warp_grid;
     source.warp_centre = (from != nullptr ? *from : content).gl_warp_centre;
+    source.warp_reach = (from != nullptr ? *from : content).gl_warp_reach;
   }
   source.lamps =
       picture.ce.glow;  // r_glow: a lamp's bright texels glow (Quake II's surface lights)

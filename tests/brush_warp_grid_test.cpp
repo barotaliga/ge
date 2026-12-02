@@ -34,7 +34,8 @@ double area(const std::vector<ba::WarpPoint>& p, const std::vector<uint32_t>& id
     const float* a = p[idx[i]].pos;
     const float* b = p[idx[i + 1]].pos;
     const float* c = p[idx[i + 2]].pos;
-    sum += 0.5 * std::fabs(double(b[0] - a[0]) * (c[1] - a[1]) - double(b[1] - a[1]) * (c[0] - a[0]));
+    sum +=
+        0.5 * std::fabs(double(b[0] - a[0]) * (c[1] - a[1]) - double(b[1] - a[1]) * (c[0] - a[0]));
   }
   return sum;
 }

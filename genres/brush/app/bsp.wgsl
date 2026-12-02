@@ -268,11 +268,11 @@ struct VsOut {
 
 // THE GL LOOK'S RIPPLE at a corner whose texels are `st`, at time `t`: each axis pushed by a sine
 // of the other's texels over 8 plus the time, read from a table of 256 steps a turn (the step
-// found by cutting the fraction off, toward zero), 8 texels at the most.
+// found by cutting the fraction off, toward zero), `bsp.sky_turn[1].w` texels at the most.
 fn gl_ripple(st: vec2f, t: f32) -> vec2f {
   let turn = 256.0 / 6.2831853;
   let i = vec2i((st.yx * 0.125 + vec2f(t)) * turn) & vec2i(255);
-  return 8.0 * sin(vec2f(i) * (6.2831853 / 256.0));
+  return bsp.sky_turn[1].w * sin(vec2f(i) * (6.2831853 / 256.0));
 }
 
 // The light styles: a texture's frame played at five a second, a style's level now.

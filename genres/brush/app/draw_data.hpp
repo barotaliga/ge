@@ -191,6 +191,7 @@ struct Scene {
   uint32_t box_row = 0;
   // A liquid's faces are cut on the 3D-card renderers' ripple grid (TextureSource::warp_grid).
   bool warp_grid = false;
+  float warp_reach = 8;  // that ripple's most, texels (TextureSource::warp_reach)
   // THE RELIEF (TextureSource::surface): the textures' surfaces in the same places and mips as
   // `textures`, each texel the normal's x and y in tangent space (128 flat; +Y up the picture), the
   // height (255 the top) and the roughness, linear bytes; a texture with none is flat at the top
@@ -300,6 +301,7 @@ struct TextureSource {
   // draws the same face from more triangles.
   double warp_grid = 0;
   bool warp_centre = false;
+  double warp_reach = 8;  // the ripple's most, texels
 };
 // A texel of `Scene::surface` where a texture has no relief: flat, at the top, fairly rough.
 inline constexpr uint8_t kFlatSurface[4] = {128, 128, 255, 191};
