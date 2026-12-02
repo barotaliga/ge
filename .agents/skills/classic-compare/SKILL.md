@@ -75,6 +75,14 @@ renderer (its tool picks it when there is no display). Our side needs `make buil
   for still things; for walkers compare where they went, not the unit.
 - Quake sends angles in 256ths of a turn: an angle asked as 20 comes back as about 19.7.
 
+- **Quake II's player acts late in the original.** Its level runs while its client connects: the
+  player is in the world 0.2 s after the first frame on most maps and 2 s or more on some (base2,
+  mine1), and touches his first trigger later still. A door or a relay his arrival sets off
+  therefore starts later than ours, where he acts from the first frame. Find when with dumps of
+  `--filter=player` and of the door (`--filter=func_door`) at close times, and give the lab
+  `--enter=<seconds>` (after `--` on `compare.sh`): ours is held outside the map till then. A door
+  caught mid-slide never matches to the unit: take the picture once it rests.
+
 ## What counts as a difference
 
 The table's verdict per entity: `same`; `walks in both` (it moved more than `--tolerance` in both

@@ -29,10 +29,10 @@
 //   its highlights by its roughness, and its height marched into along the eye's ray (parallax).
 //
 // The passes, in a frame's order: "bsp.shadows" (v2 with lights or weather: the stale maps, timed
-// as one), then with r_cull
-// "bsp.cull", "bsp", "hiz", "bsp.cull.late" and "bsp.late", else "bsp"; then "bsp.liquids" (only
-// with a see-through liquid: `Options::liquid_alpha`); then "bsp.sky" (v2);
-// then the caller's sky, clouds, water and liquids over the frame's targets.
+// as one), "bsp.ids" (the software look's face numbers, when it picks a mip a face), then with
+// r_cull "bsp.cull", "bsp", "hiz", "bsp.cull.late" and "bsp.late", else "bsp"; then "bsp.liquids"
+// (only with a see-through liquid: `Options::liquid_alpha`); then "bsp.sky" (v2); then the caller's
+// sky, clouds, water and liquids over the frame's targets.
 //
 // ge:summary The BSP renderer: classic or v2 (our sky, our liquids, real-time lights and shadows)
 // ge:keywords bsp brush render renderer r_bspmode classic v2 lightmap point-light cube-shadow
@@ -467,11 +467,14 @@ struct GpuBsp {
 
 // THE SOFTWARE LOOK'S MIP A FACE (Options::software_view): each face clipped to the view's sides
 // and its near plane, its nearest point's depth giving how many pixels a texel spans there (the
-// view's scale over the depth, times the texture's stretch in the renderers' four steps: 1 for a
-// texel a unit or more, 2 from 0.49, 3 from 0.32, else 4), and the level from that: 0 from a
+// view's scale over the depth, times the texture's stretch in the renderers' four steps, by the
+// mean length of its axes as the map stores them (`Surface::axes`): 1 for a texel a unit or more,
+// 2 from 0.49, 3 from 0.32, else 4), and the level from that: 0 from a
 // pixel up, 1 from 0.4, 2 from 0.2, else 3; written into `d.soft_mip_words` for every vertex of
 // the face. A face's level holds across it, as the renderers' surface caches did.
 struct BspDraw;
+// The face numbers' target: whole numbers held exactly in a float.
+inline constexpr wgpu::TextureFormat kFaceIdFormat = wgpu::TextureFormat::R32Float;
 void soft_face_mips(BspDraw& d, const render::FrameView& view, const Options& o);
 
 // The cubes a frame may draw for lights new to a slot: every slot when no cube is drawn yet (the
@@ -496,10 +499,19 @@ struct BspDraw {
   // or 1 x 1 stand-ins unread (Options::software off for the scene).
   wgpu::Texture palette_indices, colormap;
   // The software look's mip a face (Options::software_view): each face's run of vertices (first,
-  // end) and this frame's level a vertex, four to a word (`soft_mips`, read by the vertex stage).
-  std::vector<std::array<uint32_t, 2>> soft_faces;
+  // end) and a word a vertex (`soft_mips`, read by the vertex stage): this frame's level in the
+  // low two bits, the face's number (from 1) above.
+  std::vector<std::array<uint32_t, 3>> soft_faces;  // first, end, the map's surface
   std::vector<uint32_t> soft_mip_words;
   wgpu::Buffer soft_mips;
+  // The software look's face numbers (kFaceIdFormat): the number of the face nearest at each
+  // pixel, drawn by "bsp.ids" (`p_ids` through `ids_group`, which binds the 1 x 1 blank in its
+  // place) before the faces, so a face's fragment can find where its run on the row starts and
+  // ends (bsp.wgsl's `soft_span`).
+  wgpu::Texture face_ids, face_ids_blank;
+  wgpu::TextureView face_ids_view;
+  wgpu::BindGroup ids_group;
+  uint32_t p_ids = 0;
   // The scene's rebaked light (RGB9E5) and its direction (RGBA8), or 1 x 1 stand-ins.
   wgpu::Texture rebake_rgb, rebake_dir, rebake_bounce;
   wgpu::Buffer uniform, lights, jobs;

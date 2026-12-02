@@ -209,3 +209,12 @@ then 14 numbers a player starting client, score, ping; `print` is a console line
 `tchat` chat lines, `cp` a centre line; a string too long for one command comes as `bcs0`,
 `bcs1`.., `bcs2`. The eye is 26 units above the origin by default (the player state's view
 height when it says otherwise).
+
+## The native link's offer (M65o's working notes)
+
+The original dedicated server answers `getchallenge native 7` with the same
+`challengeResponse <n>` as a plain `getchallenge` (measured on loopback, 2026-12-02). Its client
+takes `atoi` of the first word after `challengeResponse` and nothing more
+(`code/client/cl_main.c`, the connectionless packet reader), so a word after the number is safe
+for it; our host only adds the word for a client that asked with `native`, which a stock client
+never does.

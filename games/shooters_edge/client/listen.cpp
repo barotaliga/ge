@@ -1485,6 +1485,7 @@ PlayerState player_state(const Listen& l) {
   p.view_ofs = me.view_ofs;
   if (const sv::PlayerNumbers& n = l.server->world.clients[0].numbers; n.view_set) {
     p.rules_view = true;
+    p.eye_nudge = 1.0f / 16;
     p.view_ofs = {n.view_offset[0], n.view_offset[1], n.view_offset[2]};
     p.kick = {n.kick[0], n.kick[1], n.kick[2]};
     p.fov = n.fov;

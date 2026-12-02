@@ -664,7 +664,8 @@ the window draws them there too. Quake II's server moves them once a 100 ms fram
 there a frame at a time. `make lab LAB=se-control ARGS="--basedir=<base> --game=<folder>
 --map=dm2 --event=plat"` (or `door`, `push`, `water`, `train`; a Quake II install's folder for its
 maps) counts the yanks both ways. Your own eye rides the same clock as the models: drawn one server frame behind, between
-the server's last two states. A played demo's walking monster glides over its strides too
+the server's last two states, and so does your own unseen figure, which casts your shadow
+(`make lab LAB=se-own-shadow` reads it against the eye in every picture). A played demo's walking monster glides over its strides too
 (`demo_lerp.hpp`'s stride rule). `r_lerpmodels 0` and `r_lerpmove 0` draw each state as held. `make lab LAB=se-model-lerp ARGS="--game=<base>/<folder>"`
 films a monster walking up to the player both ways side by side (a GIF) and measures the judder
 and the pose jumps.

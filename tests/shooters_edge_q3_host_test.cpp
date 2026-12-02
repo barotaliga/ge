@@ -1,0 +1,95 @@
+// Quake III Arena's host: one port for a stock client and ours (q3_host.hpp), under each
+// sv_protocol, and the offer's words in the game's own handshake.
+//
+// ge:summary Tests of the Quake III Arena host: hybrid, classic and native-only on one port
+// ge:keywords q3 host native-protocol hybrid classic native-only offer refusal version test
+// ge:skill net shooter
+#include <string>
+
+#include "check.hpp"
+#include "shooters_edge/net/native.hpp"
+#include "shooters_edge/q3/net/q3_host.hpp"
+#include "shooters_edge/q3/net/q3_host_trial.hpp"
+
+namespace cn = shooters_edge::net;
+
+TEST(a_hybrid_host_carries_our_clients_and_serves_stock_ones_beside_them) {
+  cn::Q3HostTrialOptions o;
+  const cn::Q3HostTrialReport r = cn::run_q3_host_trial(o);
+  CHECK(r.ok);
+  CHECK(r.faults == 0);
+  CHECK(r.clients.size() == size_t(4));
+  for (size_t c = 0; c < r.clients.size(); c++) {
+    CHECK(r.clients[c].active);
+    CHECK(r.clients[c].carried == (c < 2));
+    CHECK(r.clients[c].deltas > 50);
+    CHECK(r.clients[c].thrown == uint64_t(0));
+    CHECK(r.clients[c].says_heard >= 4);
+  }
+  CHECK(r.offers >= 2);
+  CHECK(r.refused_classic == uint64_t(0));
+}
+
+TEST(a_classic_host_offers_nothing_and_everyone_joins_the_classic_way) {
+  cn::Q3HostTrialOptions o;
+  o.protocol = "classic";
+  const cn::Q3HostTrialReport r = cn::run_q3_host_trial(o);
+  CHECK(r.faults == 0);
+  CHECK(r.offers == uint64_t(0));
+  for (const cn::Q3HostTrialClient& c : r.clients) {
+    CHECK(c.active);
+    CHECK(!c.carried);
+  }
+}
+
+TEST(a_native_only_host_refuses_a_client_that_comes_around_the_link_in_a_players_words) {
+  cn::Q3HostTrialOptions o;
+  o.protocol = "native";
+  const cn::Q3HostTrialReport r = cn::run_q3_host_trial(o);
+  CHECK(r.faults == 0);
+  CHECK(r.clients[0].active && r.clients[0].carried);
+  CHECK(r.clients[1].active && r.clients[1].carried);
+  for (size_t c = 2; c < 4; c++) {
+    CHECK(!r.clients[c].active);
+    CHECK(r.clients[c].refusal == std::string(cn::kNativeRefusal));
+  }
+  CHECK(r.refused_classic >= 2);
+}
+
+TEST(a_client_of_another_version_joins_a_hybrid_host_classically_and_is_told_why_by_a_native_one) {
+  cn::Q3HostTrialOptions o;
+  o.other_version = 1;
+  cn::Q3HostTrialReport r = cn::run_q3_host_trial(o);
+  CHECK(r.faults == 0);
+  CHECK(r.clients[0].active && !r.clients[0].carried);
+  CHECK(r.clients[1].active && r.clients[1].carried);
+
+  o.protocol = "native";
+  r = cn::run_q3_host_trial(o);
+  CHECK(r.faults == 0);
+  CHECK(!r.clients[0].active);
+  CHECK(r.clients[0].refusal == cn::native_version_refusal(cn::kNativeVersion + 1));
+}
+
+TEST(the_link_holds_on_a_bad_network_and_a_session_replays_to_the_bit) {
+  cn::Q3HostTrialOptions o;
+  o.preset = "bad";
+  o.seconds = 12;
+  const cn::Q3HostTrialReport a = cn::run_q3_host_trial(o);
+  const cn::Q3HostTrialReport b = cn::run_q3_host_trial(o);
+  CHECK(a.faults == 0);
+  CHECK(a.digest == b.digest);
+  for (const cn::Q3HostTrialClient& c : a.clients) CHECK(c.active);
+}
+
+TEST(a_word_that_is_no_protocol_mode_is_refused_with_the_settings_name) {
+  ge::net::SimNetwork net = ge::net::make_sim_network(1, {});
+  ge::net::Transport socket;
+  CHECK(ge::net::open_sim_transport(socket, net, ge::net::sim_address(0, 27960)));
+  cn::Q3Host host;
+  cn::Q3HostConfig config;
+  config.protocol = "both";
+  std::string error;
+  CHECK(!cn::q3_host_open(host, socket, config, error));
+  CHECK(error.find("sv_protocol") != std::string::npos);
+}
