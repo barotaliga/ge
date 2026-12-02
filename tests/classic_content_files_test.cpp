@@ -363,6 +363,18 @@ TEST(the_colormap_is_read_raw_from_a_lump_or_from_the_top_of_a_picture) {
   const std::vector<uint8_t> top = cc::game_colormap(q2, two);
   CHECK(top.size() == kRows);
   CHECK(std::equal(top.begin(), top.end(), picture.indices.begin()));
+  // A picture 320 rows tall carries the blend table under the light levels: both are read.
+  picture.height = 320;
+  picture.indices.resize(size_t(256) * 320);
+  for (size_t i = 0; i < picture.indices.size(); i++) picture.indices[i] = uint8_t(i / 256 + i % 5);
+  write_pack(root / std::string(two.base_dir) / "pak0.pak",
+             {{std::string(two.colormap), ge::assets::encode_pcx(picture)}});
+  cl::SearchPath q2_tall;
+  CHECK_MSG(cl::open_game_dir(root.string(), std::string(two.base_dir), q2_tall, error, two),
+            error);
+  const std::vector<uint8_t> tall = cc::game_colormap(q2_tall, two);
+  CHECK(tall.size() == kRows + size_t(256) * 256);
+  CHECK(std::equal(tall.begin(), tall.end(), picture.indices.begin()));
 
   // A lump too short for 64 rows is no colormap.
   write_pack(root / std::string(cc::q1_profile().base_dir) / "pak0.pak",

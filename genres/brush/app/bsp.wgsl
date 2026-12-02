@@ -705,6 +705,38 @@ fn soft_texel(st: vec2f, rect: vec4f, k: u32, lm: vec2f, styles: u32, extra: i32
 
 // The colourmap's row of the palette as it is (draw_data.hpp's kPaletteRow).
 const kPaletteRow = 64;
+// The colourmap's first row of the game's blend table (draw_data.hpp's kBlendRow).
+const kBlendRow = 65;
+
+// The palette index whose colour is nearest `c` (linear, as the colourmap loads).
+fn soft_index(c: vec3f) -> i32 {
+  var best = 0;
+  var least = 1e30;
+  for (var i = 0; i < 256; i++) {
+    let d = textureLoad(colormap, vec2i(i, kPaletteRow), 0).rgb - c;
+    let e = dot(d, d);
+    if (e < least) {
+      least = e;
+      best = i;
+    }
+  }
+  return best;
+}
+
+// Whether the game's colourmap carries a blend table (draw_data.hpp's kBlendRows).
+fn soft_blends() -> bool {
+  return textureDimensions(colormap).y >= u32(kBlendRow + 256);
+}
+
+// THE SOFTWARE LOOK'S SEE-THROUGH FACE: a face's colour `over` the frame's colour `behind` (both
+// palette colours, linear) through the game's blend table, as its software renderer mixed two
+// palette indices: a `thick` face two thirds its own colour, a thin one a third.
+fn soft_blend(over: vec3f, behind: vec3f, thick: bool) -> vec3f {
+  let s = soft_index(over);
+  let b = soft_index(behind);
+  let at = select(vec2i(s, kBlendRow + b), vec2i(b, kBlendRow + s), thick);
+  return textureLoad(colormap, at, 0).rgb;
+}
 
 // THE SOFTWARE LOOK'S RIPPLE: a liquid's texel at `st` (texels of mip 0) as the software renderers
 // drew it at time `t`: from mip 0 whatever the distance, unlit, each axis pushed by a wave over
@@ -712,10 +744,16 @@ const kPaletteRow = 64;
 // wave's table, the texture taken as 64 texels a side. Every liquid face counts from the same
 // origin (one 128 texels a cycle behind 0), so the waves run on across the faces' seams.
 fn soft_ripple(st: vec2f, rect: vec4f, t: f32) -> vec3f {
+  return soft_ripple_at(vec2i(floor(st * 65536.0)), rect, t);
+}
+
+// The same from the texel in 16.16 fixed point (`soft_knots`: a liquid's texels step in spans of
+// 16 pixels), the wave's push cut to a whole 65536th as the renderers' table held it.
+fn soft_ripple_at(s: vec2i, rect: vec4f, t: f32) -> vec3f {
   let run = i32(floor(t * 20.0)) & 127;
-  let at = (vec2i(floor(st.yx)) & vec2i(127)) + vec2i(run);
-  let wave = 8.0 + 8.0 * sin(vec2f(at) * (6.2831853 / 128.0));
-  let texel = vec2i(floor(st + wave)) & vec2i(63);
+  let at = ((s.yx >> vec2u(16u)) & vec2i(127)) + vec2i(run);
+  let wave = vec2i((8.0 + 8.0 * sin(vec2f(at) * (6.2831853 / 128.0))) * 65536.0);
+  let texel = ((s + wave) >> vec2u(16u)) & vec2i(63);
   let idx = i32(round(textureLoad(palette_indices, wrapped_at(vec2f(texel), rect, 0u), 0).r * 255.0));
   return textureLoad(colormap, vec2i(idx, kPaletteRow), 0).rgb;  // the palette's own colour
 }
@@ -753,40 +791,48 @@ fn soft_scale(p: vec3f, dx: vec2f, dy: vec2f, dpx: vec3f, dpy: vec3f, ng: vec3f)
 // this pixel (mip 0), `q` its 1/w, `dsq` and `dq` the steps of st q and q a pixel right, `at` the
 // pixel, `face` the face's number. With no face numbers the knots stand at whole multiples of 8.
 fn soft_span(st: vec2f, q: f32, dsq: vec2f, dq: f32, at: vec2f, k: u32, face: u32) -> vec2f {
+  let s = soft_knots(st, q, dsq, dq, at, k, face, 3u);
+  let texel = vec2f(s >> vec2u(16u));
+  return (texel + 0.5) * f32(1u << k);
+}
+
+// The same in spans of 1 << `bits` pixels (a liquid's are 16), as the texel at this pixel in
+// 16.16 fixed point at level k.
+fn soft_knots(st: vec2f, q: f32, dsq: vec2f, dq: f32, at: vec2f, k: u32, face: u32,
+              bits: u32) -> vec2i {
+  let span = i32(1u << bits);
   let p = vec2i(floor(at));
   let size = vec2i(textureDimensions(face_ids));
-  var x0 = p.x - (p.x & 7);
-  var count = 9;  // the pixels from x0 to the run's end, 9 when the run goes on past this span
+  var x0 = p.x - (p.x & (span - 1));
+  var count = span + 1;  // the pixels from x0 to the run's end, more than a span when it goes on
   let me = f32(face);
   if (size.x > 1 && all(p < size) && textureLoad(face_ids, p, 0).r == me) {
     var first = p.x;
     while (first > 0 && textureLoad(face_ids, vec2i(first - 1, p.y), 0).r == me) {
       first--;
     }
-    x0 = first + ((p.x - first) & ~7);
+    x0 = first + ((p.x - first) & ~(span - 1));
     var end = p.x + 1;
-    while (end <= x0 + 8 && end < size.x && textureLoad(face_ids, vec2i(end, p.y), 0).r == me) {
+    while (end <= x0 + span && end < size.x && textureLoad(face_ids, vec2i(end, p.y), 0).r == me) {
       end++;
     }
     count = end - x0;
   }
   let scale = 65536.0 / f32(1u << k);
   let a = f32(x0 - p.x);
-  let n = f32(select(8, count - 1, count <= 8));
+  let n = f32(select(span, count - 1, count <= span));
   let q0 = q + a * dq;
   let q1 = q + (a + n) * dq;
   if (abs(q0) < 1e-12 || abs(q1) < 1e-12) {
-    return st;
+    return vec2i(floor(st * scale));
   }
   let s0 = vec2i(floor((st * q + a * dsq) / q0 * scale));
   let s1 = vec2i(floor((st * q + (a + n) * dsq) / q1 * scale));
-  var step = (s1 - s0) >> vec2u(3u);
-  if (count <= 8) {
+  var step = (s1 - s0) >> vec2u(bits);
+  if (count <= span) {
     step = select(vec2i(0), (s1 - s0) / max(count - 1, 1), count > 1);
   }
-  let s = s0 + (p.x - x0) * step;
-  let texel = vec2f(s >> vec2u(16u));
-  return (texel + 0.5) * f32(1u << k);
+  return s0 + (p.x - x0) * step;
 }
 
 // THE SOFTWARE LOOK'S MIP: the level a face's texels are read from, by how many screen pixels a
@@ -1433,6 +1479,17 @@ fn fs_ids(in: VsOut) -> @location(0) vec4f {
   return vec4f(f32(in.face >> 2u), 0.0, 0.0, 1.0);
 }
 
+// The same for the see-through faces ("bsp.ids.over"), drawn with no depth test: a see-through
+// face's run on a row is the whole face's, whatever stands before it, so only the side facing
+// the eye writes.
+@fragment
+fn fs_ids_over(in: VsOut) -> @location(0) vec4f {
+  if (dot(in.nrm, frame.eye.xyz - in.world) < 0.0) {
+    discard;
+  }
+  return vec4f(f32(in.face >> 2u), 0.0, 0.0, 1.0);
+}
+
 @fragment
 fn fs_main(in: VsOut) -> FsOut {
   let second = second_view();
@@ -1484,7 +1541,12 @@ fn fs_main(in: VsOut) -> FsOut {
       let behind = textureLoad(rebake_bounce, vec2i(in.clip.xy), 0).rgb;
       let s = linear_to_srgb(out.colour.rgb / w);
       let b = linear_to_srgb(behind / w);
-      out.colour = vec4f(srgb_to_linear(mix(b, s, out.colour.a)) * w, 1.0);
+      if (bsp.soft.w > 0.5 && soft_blends()) {  // the software look: through the blend table
+        out.colour =
+            vec4f(soft_blend(out.colour.rgb / w, behind / w, out.colour.a > 0.5) * w, 1.0);
+      } else {
+        out.colour = vec4f(srgb_to_linear(mix(b, s, out.colour.a)) * w, 1.0);
+      }
     }
   }
   return out;
@@ -1542,6 +1604,7 @@ fn shade(in: VsOut) -> FsOut {
   let span_q = in.clip.w;
   let span_dsq = select(vec2f(0.0), dpdx(st * span_q), finite2(dpdx(st * span_q)));
   let span_dq = dpdx(span_q);
+  let span_dsq0 = select(vec2f(0.0), dpdx(st0 * span_q), finite2(dpdx(st0 * span_q)));
   let dpx = dpdx(in.world);
   let dpy = dpdy(in.world);
   // see-through: cut
@@ -1645,6 +1708,11 @@ fn shade(in: VsOut) -> FsOut {
       (in.kind == kSolid && bsp.detail.y > 0.5)) {
     if (warped && classic && bsp.soft.x > 0.5) {
       albedo = soft_ripple(st0, in.rect, t);
+      if (bsp.soft.w > 0.5) {  // stepped in the renderers' 16-pixel spans from the face's run
+        albedo = soft_ripple_at(
+            soft_knots(st0, span_q, span_dsq0, span_dq, in.clip.xy, 0u, in.face >> 2u, 4u), in.rect,
+            t);
+      }
     } else if (classic && bsp.faces.y > 1.0) {
       // The GL look's prescale taken back: brightened and clipped at white, then divided again.
       let i = bsp.faces.y;

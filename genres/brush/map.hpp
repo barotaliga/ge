@@ -100,6 +100,9 @@ struct Surface {
   // BSP2, 38: a face that slopes has longer axes than its texels lie along it); 1 where the family
   // stores none (46). Not in `map_digest`: the vertices' texels follow from the same axes.
   float axes = 1;
+  // The face's own picture slides along it (38: its texinfo's flag 0x40). A texture's `flowing`
+  // is the mark of any of its faces; this is the face's.
+  bool flowing = false;
 };
 
 // What a liquid surface is, as the reader marks it: the renderer, the light bake and a game read

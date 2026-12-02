@@ -108,7 +108,10 @@ std::span<const uint8_t> game_palette(
 
 // The game's colourmap (64 rows of 256 palette indices, row 0 the brightest) from its files, by
 // the content row's colourmap file: raw rows (`gfx/colormap.lmp`) or the first 64 rows of a PCX
-// picture 256 wide (`pics/colormap.pcx`). Empty when the files hold none or it is damaged.
+// picture 256 wide (`pics/colormap.pcx`). A picture 320 rows tall or more gives its next 256 rows
+// too: the game's blend table (row a, column b: the palette index two thirds of a's colour over a
+// third of b's shows as), which a see-through face is drawn through. Empty when the files hold
+// none or it is damaged.
 std::vector<uint8_t> game_colormap(
     const SearchPath& path,
     const ge::classic::content::Profile& content = ge::classic::content::q1_profile());

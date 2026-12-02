@@ -177,11 +177,16 @@ std::span<const uint8_t> pack_file(const Pack& pack, std::string_view name) {
 bool set_colormap(Scene& scene, std::span<const uint8_t> rows, std::span<const uint8_t> palette) {
   scene.colormap = {};
   if (rows.size() < size_t(kColormapRows) * 256 || palette.size() < 768) return false;
+  const size_t light = size_t(256) * kColormapRows, blend = size_t(256) * kBlendRows;
+  const bool blended = rows.size() >= light + blend;
+  const size_t count = light + 256 + (blended ? blend : 0);
   scene.colormap.width = 256;
-  scene.colormap.height = kColormapRows + 1;
-  std::vector<uint8_t> level(size_t(256) * (kColormapRows + 1) * 4);
-  for (size_t i = 0; i < size_t(256) * (kColormapRows + 1); ++i) {
-    const uint8_t idx = i < size_t(256) * kColormapRows ? rows[i] : uint8_t(i & 255);
+  scene.colormap.height = uint32_t(count / 256);
+  std::vector<uint8_t> level(count * 4);
+  for (size_t i = 0; i < count; ++i) {
+    const uint8_t idx = i < light         ? rows[i]
+                        : i < light + 256 ? uint8_t(i & 255)
+                                          : rows[i - 256];  // the table
     for (size_t c = 0; c < 3; ++c) level[i * 4 + c] = palette[size_t(idx) * 3 + c];
     level[i * 4 + 3] = 255;
   }
@@ -784,8 +789,7 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
         for (uint32_t k = 0; k < sf.styles; ++k)
           d.styles &= ~(uint32_t(255 - sf.style[k]) << (8 * k));
       }
-      d.anim = anim_of[sf.texture] |
-               (m.textures[sf.texture].flowing && kind != kSky ? kAnimFlowing : 0u);
+      d.anim = anim_of[sf.texture] | (sf.flowing && kind != kSky ? kAnimFlowing : 0u);
       s.vertices.push_back(d);
       if (model_of[si] == 0) {
         for (int k = 0; k < 3; ++k)
