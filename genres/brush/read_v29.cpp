@@ -275,10 +275,14 @@ bool read_v29(std::span<const uint8_t> file, bool bsp2, Map* out, std::string* e
   {
     Cursor c = lump(kNodes);
     m.nodes.resize(n);
-    for (Node& node : m.nodes) {
+    m.node_surfaces.resize(n);
+    for (size_t i = 0; i < n; ++i) {
+      Node& node = m.nodes[i];
       node.plane = c.u32();
       for (int32_t& ch : node.child) ch = bsp2 ? c.i32() : c.i16();
-      c.skip(bsp2 ? 32 : 16);
+      c.skip(bsp2 ? 24 : 12);
+      m.node_surfaces[i].first = bsp2 ? c.u32() : c.u16();
+      m.node_surfaces[i].count = bsp2 ? c.u32() : c.u16();
     }
   }
 

@@ -203,10 +203,14 @@ bool read_v38(std::span<const uint8_t> file, Map* out, std::string* err) {
   {
     Cursor c = lump(kNodes);
     m.nodes.resize(n);
-    for (Node& node : m.nodes) {
+    m.node_surfaces.resize(n);
+    for (size_t i = 0; i < n; ++i) {
+      Node& node = m.nodes[i];
       node.plane = c.u32();
       for (int32_t& ch : node.child) ch = c.i32();
-      c.skip(16);
+      c.skip(12);
+      m.node_surfaces[i].first = c.u16();
+      m.node_surfaces[i].count = c.u16();
     }
   }
 

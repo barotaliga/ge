@@ -10,10 +10,16 @@
 // - THE READ (`light_below`): the highest of those faces under the point within `reach` units,
 //   its lightmap coordinates by the triangle's barycentric weights, the first style's luxels
 //   blended bilinearly; 0..1 a channel (a luxel's byte over 255).
+// - THE TREE'S READ (`light_point`): the classic renderers' own walk, for a picture that must
+//   match theirs: a line from the point 2048 units straight down through the world's tree, and
+//   at the first node it crosses whose faces hold the crossing inside a face's lightmap extents
+//   (the face's polygon is not asked, so a face across the room on the same plane can answer),
+//   that face's luxel there, unblended.
 //
 // ge:summary The baked light on the floor under a point, off the map's lightmaps
 // ge:keywords light-probe lightmap light_below make_light_probe floor-light luxel ray-down
-// ge:keywords lightpoint held-weapon lighting grid bin lightmap_at face-light
+// ge:keywords lightpoint held-weapon lighting grid bin lightmap_at face-light light_point
+// ge:keywords recursive-light-point node-surfaces model-light
 // ge:skill brush
 // ge:test tests/brush_light_probe_test.cpp
 #pragma once
@@ -47,5 +53,12 @@ bool light_below(const LightProbe& probe, const Map& map, const float p[3], floa
 // `lm`, 0..1 across it), bilinear, into `rgb` (0..1 a channel): the light on a face where a round
 // hit it, say. False for no such lightmap.
 bool lightmap_at(const Map& map, int32_t lightmap, const float uv[2], float rgb[3]);
+
+// The tree's read under `p` (file units, z up): the first style's luxel of the first face the
+// line 2048 units down meets, the way the classic renderers light a model, into `rgb` (0..1 a
+// channel, a byte over 255, the nearest luxel). Sky, liquid and unlit faces are passed over.
+// False, `rgb` black, when the line meets no face (or the map
+// keeps no node faces: 46).
+bool light_point(const Map& map, const float p[3], float rgb[3]);
 
 }  // namespace ge::brush
