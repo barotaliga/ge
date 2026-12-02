@@ -15,3 +15,8 @@ over every unit of ours and a file alone would score differently; and the sessio
 tool read none of the flagged code (the blind report gives scores and our names only), so the
 triage is by score and directory and the rewrites are another session's. The audit sees only the
 sources in the manifest: a community client read for a port must be listed to be compared.
+
+A whole-tree gate races with main while its PR is open: two units of another thread's code landed
+between the first run and the merge of main and failed the new audit. After every merge of
+`origin/main`, run `make gpl-trace` again before pushing; a unit that arrived from main is listed
+as open under a row (it is not this PR's rewrite) and its thread is told.
