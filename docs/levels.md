@@ -251,6 +251,100 @@ where the two differ. `ge tool brush -- trace <map> --cases=<file> --out=<file> 
 answers a file of sweeps and point questions with every float as its bits, for holding the trace
 to another program's answers.
 
+**Curved patches drawn (46).** A 46 map stores a curved surface as control points, three to a
+curve, and `patch_mesh.hpp` cuts each into the grid it is drawn by: a piece is halved where its
+curve stands more than `ReadOptions::patch_error` units (4) from the straight line across it, a
+straight piece loses its middle line, the control lines are moved onto the curves, a grid taller
+than wide is turned, and each vertex's normal is the mean of the facets round it (looking across
+the seam of a closed tube). Texture and lightmap coordinates and the vertex colours are blended
+with the points. Every line keeps a level of detail, so a renderer far away can leave it out,
+and the patches a compile grouped to thin alike share a centre and radius (`PatchGrid`). The
+reader also keeps every vertex's colour (`Map::vertex_rgba`), the fog volumes with each face's
+(`Map::fogs`, `Surface::fog`) and the grid of light measured in the open air for lighting what
+moves (`Map::light_grid`, placed by the world's box and its `gridsize` key). `brush grid <map>
+--out=<file>` prints every grid as text for holding to another program's.
+
+**Materials from scripts (46).** A 46 map's surfaces name a material, and a material is either a
+picture of that name or a definition in one of the game's script files (`scripts/*.shader`): up
+to eight stages, each a picture (or an animation, a video, the lightmap or plain white) with a
+blend, a depth and alpha test, where its colour and alpha come from (the light, the vertex, the
+entity, a wave, a constant), and how its texture coordinates are made and moved (scroll, scale,
+rotate, stretch, turbulence, a matrix, the view's reflection); over the stages a sort class, a
+cull side, deforms of the vertices (a wave, a bulge, a move, sprites facing the viewer), a sky's
+far and near boxes with its cloud height, a fog's colour and depth, and the surface flags and
+contents the map compiler read. `material.hpp` reads them into `Material` records, one
+`MaterialBook` a game:
+
+- **The text is read as the game reads it** (`material_lex.hpp`): comments cut, words apart at
+  any byte up to a space, a quoted run one word, a value read only from the rest of its line.
+  Scripts are taken in the order the game lists them. Of several definitions of one name, a
+  script's opening definition is found first (the earliest listed script's), then any other (the
+  latest listed script's first); the rest are counted as `shadowed`. A name is matched in any
+  letter case up to its first dot.
+- **A definition that cannot be read is refused whole**, with the script, the line and the reason
+  (an unknown word, a picture the files do not hold, a ninth stage, a material with no stage that
+  is neither a sky nor a fog), and its name is drawn as the default material. What is merely odd
+  (an unknown blend factor, a fourth deform, a texture move short of a number) is kept with a
+  note.
+- **The finish** settles what the words leave open: the sort class from the blend and the depth
+  write, the colour source from the blend, each layer's coordinates, a fog pass for surfaces in
+  fog, and the first two stages joined into ONE PASS of two layers when the second multiplies or
+  adds onto the first with the same tests and sources (a lightmapped wall: its picture times its
+  lightmap). `MaterialOptions` turns the join off, or the adding join alone.
+- **A name with no script** is its picture under the lighting its surface asks for
+  (`plain_material`: by the lightmap, by the vertex colours, by the light grid, flat for 2D).
+- **As text**: `material_text` prints a material as fixed lines, every number at nine digits, so
+  two readings are held to each other by a diff. `ge tool brush -- material <script>...
+  [--name=<material>] [--pictures=<list>] [--out=<file>]` reads scripts off disk and answers the
+  counts, one material, or every material's text.
+
+A game's own book comes from its files (`genres/classic/content/materials.hpp`'s
+`open_materials`): the scripts as `files_as_listed` orders them (the zip searched first first,
+each zip's files in its own order), a picture there when the files hold it (a `.tga` name also as
+its `.jpg`), a video when its file starts as one. The `q3-shaders` lab reads a game folder's
+whole set and counts it: materials kept and refused with the reasons, stages a material, sort
+classes, what the stages ask of a renderer, and what answers each material name the folder's maps
+use.
+
+**Drawn by its materials, the classic picture (46).** `app/material_scene.hpp` works out on the
+CPU everything a renderer needs to draw a 46 map the way the game's own renderer drew it, in
+display space at eight bits a channel, and `app/material_draw.hpp` draws it on the GPU, a draw
+a stage:
+
+- **Pictures** are kept as that renderer kept them: a side that is no power of two is brought
+  down to one, the texture-detail setting halves a picture whose material allows it, and the
+  smaller levels are a 2 × 2 box of the last, sums shifted down. A level is filtered within
+  itself and the nearest level is taken, never a blend of two.
+- **The map's light is stored dark**: lightmap texels and vertex colours are shifted up a bit
+  (a channel past 255 brings all three down together, so the hue holds), a material's plain
+  white is half, and the finished frame is doubled (`display_frame`).
+- **Runs** are the map's surfaces grouped by texture, lightmap page, fog volume and brush model,
+  in the order they are drawn: by the material's sort number, then by where a texture and page
+  pair is first used. A triangle mesh is lit by its vertices whatever page it names.
+- **A stage on a frame** is a record a vertex shader applies (`fill_stage`): the colour rule as
+  an add, a sign and a scale on the vertex colour, the alpha rule, each layer's coordinates and
+  their moves, and up to three deforms. Waves are read off 1024-step tables by a dropped
+  fraction, and a value becomes a colour byte by dropping its fraction too.
+- **The sky** is a box round the eye at the far plane, each face drawn only over the part the
+  sky's polygons cover, then the material's stages as cloud layers on a dome.
+- **Fog** is a volume with a colour and a depth at which it hides everything: a surface lying in
+  one is covered, after its stages, by the fog's colour through a 256 × 32 fog picture (across,
+  how deep the eye looks into the fog; down, how much of the sight line lies under the fog's
+  surface), and a blended stage fades by the same measure at each vertex.
+- **Sprites**: a sprite material's four-cornered faces are rebuilt each frame, turned whole to
+  the eye or pivoted about their long axis.
+- **A brush model** (a door, a lift) is drawn where the view places it (`PlacedModel`: an origin
+  and three angles), and the world always in place. Everything a stage works out stays in the
+  model's own space (the eye, the fog's measures and the sprites' axes are turned into it), so a
+  turned door's shine and waves turn with it. Of two models' surfaces of one material the
+  earlier-listed model's are drawn first, and the world's last.
+
+The `q3-look` lab draws a map from set eyes and, given a folder of the game's own frames from the
+same eyes, scores each view by the share of pixels within 4 and within 16 levels, with the two
+frames and a map of where they part side by side; `--models=1` stands every brush model where its
+entity rests. Not drawn yet: a view through a portal or a mirror, a patch's lines left out by
+distance, the light grid on what moves.
+
 Left to M18b: a picture of a map from the command line.
 
 ## Building a map from a plan or a drawing

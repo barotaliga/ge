@@ -1,10 +1,12 @@
 // The brush tool (genres/brush/tool.hpp): `info` counts a fixture map, `ents` lists its entity
 // blocks (or one class's, or those near a point), `liquids` and `slice` survey it, `check` reads
 // every map on a search path and names a damaged one, `trace` answers a file of sweeps and point
-// queries by the map's rules or the rules named, and a usage mistake exits 2 with what to do.
+// queries by the map's rules or the rules named, `picture` gives each picture file's size and
+// hash or why it will not read, and a usage mistake exits 2 with what to do.
 //
 // ge:summary Test: the brush tool's info, ents and check answers, a refusal named, usage errors
 // ge:keywords test brush tool info ents check search-path json usage near liquids slice trace rules
+// ge:keywords picture jpeg hash
 // ge:skill brush testing
 #include <algorithm>
 #include <cstdio>
@@ -19,6 +21,7 @@
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "golden.hpp"
 #include "vfs/pak.hpp"
 
 namespace br = ge::brush;
@@ -211,5 +214,85 @@ TEST(trace_answers_a_file_of_queries_by_the_rules_named) {
   CHECK(has(out, "line 1") && has(out, "next:"));
   CHECK(run({"trace", (root / "floor.bsp").string(), in}, &out) == 2);
   CHECK(run({"trace", (root / "floor.bsp").string(), in, "--rules=q9", "--out=x"}, &out) == 2);
+  fs::remove_all(root);
+}
+
+TEST(picture_answers_each_file_with_its_size_and_hash_or_the_reason) {
+  const fs::path root = fs::temp_directory_path() / "ge_brush_tool_test_picture";
+  fs::remove_all(root);
+  std::string hash;
+  for (const auto& row : ge::test::golden_words("tests/golden/brush_jpeg.txt")) {
+    const std::string raw = ge::test::unhex(row[1]);
+    put(root / (row[0] + ".jpg"), {raw.begin(), raw.end()});
+    if (row[0] == "full_chroma") hash = row[4];
+  }
+  std::string out;
+  CHECK(run({"picture", (root / "full_chroma.jpg").string(), (root / "progressive.jpg").string(),
+             (root / "absent.jpg").string()},
+            &out) == 0);
+  CHECK_MSG(has(out, "\"read\":1,\"refused\":2") && has(out, "\"width\":8,\"height\":8") &&
+                has(out, hash) && has(out, "progressive") && has(out, "cannot be opened"),
+            out);
+
+  const fs::path list = root / "list.txt";
+  CHECK(run({"picture", (root / "grey.jpg").string(), "--out=" + list.string()}, &out) == 0);
+  CHECK_MSG(has(out, "\"read\":1,\"refused\":0"), out);
+  std::ifstream in(list);
+  std::string line;
+  std::getline(in, line);
+  CHECK_MSG(has(line, "grey.jpg 5 3 "), line);
+
+  CHECK(run({"picture"}, &out) == 2);
+  CHECK_MSG(has(out, "next:"), out);
+  fs::remove_all(root);
+}
+
+TEST(material_reads_scripts_and_answers_counts_one_material_or_every_text) {
+  const fs::path root = fs::temp_directory_path() / "ge_brush_tool_test_material";
+  fs::remove_all(root);
+  const std::string script =
+      "textures/t/wall\n{\n\t{\n\t\tmap $lightmap\n\t\trgbGen identity\n\t}\n\t{\n"
+      "\t\tmap textures/t/wall.tga\n\t\tblendFunc GL_DST_COLOR GL_ZERO\n\t\trgbGen identity\n"
+      "\t}\n}\ntextures/t/gone\n{\n\t{\n\t\tmap textures/t/none.tga\n\t}\n}\n"
+      "textures/t/odd\n{\n\twobble 3\n}\n";
+  put(root / "walls.shader", {script.begin(), script.end()});
+  const std::string held = "textures/t/wall.jpg\n";
+  put(root / "pictures.txt", {held.begin(), held.end()});
+  const std::string file = (root / "walls.shader").string();
+  const std::string pictures = "--pictures=" + (root / "pictures.txt").string();
+
+  // The counts, and each refused material's reason: a picture the list lacks, an unknown word.
+  std::string out;
+  CHECK(run({"material", file, pictures}, &out) == 0);
+  CHECK_MSG(has(out, "\"scripts\":1,\"definitions\":3,\"materials\":3") &&
+                has(out, "\"refused\":2") && has(out, "textures/t/none.tga") &&
+                has(out, "wobble") && has(out, "scripts/walls.shader:"),
+            out);
+  // With no list every picture is taken to be there.
+  CHECK(run({"material", file}, &out) == 0);
+  CHECK_MSG(has(out, "\"refused\":1"), out);
+
+  // One material by name, as text: its two stages joined into one pass, or kept apart.
+  CHECK(run({"material", file, pictures, "--name=Textures/T/Wall"}, &out) == 0);
+  CHECK_MSG(has(out, "\"refused\":false") && has(out, "passes 1; combine modulate"), out);
+  CHECK(run({"material", file, pictures, "--name=textures/t/wall", "--no-join"}, &out) == 0);
+  CHECK_MSG(has(out, "passes 2; combine none"), out);
+  CHECK(run({"material", file, "--name=textures/t/nowhere"}, &out) == 1);
+  CHECK_MSG(has(out, "next:"), out);
+
+  // Every material's text to a file, sorted by name.
+  const fs::path text = root / "book.txt";
+  CHECK(run({"material", file, pictures, "--out=" + text.string()}, &out) == 0);
+  CHECK_MSG(has(out, "\"out\":"), out);
+  std::ifstream in(text);
+  std::string line;
+  std::getline(in, line);
+  CHECK_MSG(has(line, "material textures/t/gone [scripts/walls.shader:"), line);
+  std::getline(in, line);
+  CHECK_MSG(has(line, "  refused: "), line);
+
+  CHECK(run({"material"}, &out) == 2);
+  CHECK(run({"material", (root / "absent.shader").string()}, &out) == 1);
+  CHECK_MSG(has(out, "next:"), out);
   fs::remove_all(root);
 }

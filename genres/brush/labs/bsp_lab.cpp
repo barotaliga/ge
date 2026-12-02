@@ -3,16 +3,17 @@
 // lightmaps and the ceilings cut away, views from inside lit only by the lightmaps, the lightmaps
 // themselves (one tile a face, and 46's pages), the leaves from above coloured by what one cluster
 // can see and can hear (the PHS), a slice through each clip hull at standing height (29 and BSP2),
-// 46's curved patch tessellated at three levels, and a map's collision drawn from its trace alone
-// (collision_view.hpp: a line's view, where a player's box stands and how far it falls) by its
-// own game's rules and by the other's. With `--map=<file>` (and `--lit`, or `--pak` naming a pack
-// or a zipped pack the maps are in) any map of these families is drawn the same way instead. The
-// numbers: each file's bytes, its surfaces, triangles, lightmaps, leaves, clusters and clip nodes,
-// and how long a read takes.
+// 46's curved patch cut into its grid at three finenesses, and a map's collision drawn from its
+// trace alone (collision_view.hpp: a line's view, where a player's box stands and how far it falls)
+// by its own game's rules and by the other's. With `--map=<file>` (and `--lit`, or `--pak` naming a
+// pack or a zipped pack the maps are in) any map of these families is drawn the same way instead.
+// The numbers: each file's bytes, its surfaces, triangles, lightmaps, leaves, clusters and clip
+// nodes, and how long a read takes.
 //
 // ge:summary Lab: every BSP family's fixture read and drawn: cutaway, inside, lightmaps, pvs, patch
 // ge:keywords lab bsp brush map family v29 bsp2 v38 v46 fixture cutaway lightmap atlas pvs leaves
-// ge:keywords patch tessellation read-time phs hearing clip-hull hull-slice collision trace rules
+// ge:keywords patch tessellation patch-error read-time phs hearing clip-hull hull-slice collision
+// ge:keywords trace rules
 // ge:skill brush labs
 // ge:test tests/brush_read_test.cpp
 #include <algorithm>
@@ -838,17 +839,19 @@ void run(lab::Lab& lab) {
   collision_shots(lab, maps, path, px);
 
   if (path.empty()) {
-    const auto levels = lab.arg_nums("patch-levels");
+    const auto levels = lab.arg_nums("patch-errors");
     const int cw = px * 2 / 3, ch = px / 2;
     Picture p = lab::create_picture(cw * int(levels.size()), ch, kDark);
     for (size_t i = 0; i < levels.size(); ++i) {
       br::Map m;
       std::string error;
       br::ReadOptions o;
-      o.patch_level = int(levels[i]);
+      o.patch_error = float(levels[i]);
+      char within[24];
+      std::snprintf(within, sizeof within, "%g", levels[i]);
       if (!br::read_bsp(maps[3].bytes, &m, &error, o)) {
-        lab.fail("bsp: patch level " + std::to_string(o.patch_level) + ": " + error,
-                 "next: pass --patch-levels between 1 and 32");
+        lab.fail(std::string("bsp: patch error ") + within + ": " + error,
+                 "next: pass --patch-errors above 0, at most 64");
         return;
       }
       const lab::Shape s = shape_of(m, 1e9, true);
@@ -861,15 +864,16 @@ void run(lab::Lab& lab) {
       for (const br::Surface& x : m.surfaces)
         tris += x.kind == br::SurfaceKind::patch ? x.count / 3 : 0;
       label(p, int(i) * cw + 4, 4,
-            "LEVEL " + std::to_string(o.patch_level) + "  " + std::to_string(tris) + " TRIS");
+            std::string("WITHIN ") + within + "  " + std::to_string(tris) + " TRIS");
     }
-    lab.shot({"patch-levels",
-              "46'S CURVED PATCH, TESSELLATED",
+    lab.shot({"patch-errors",
+              "46'S CURVED PATCH, CUT INTO ITS GRID",
               "The vault's patch (5 x 3 control points, two biquadratic pieces) from below with "
-              "every triangle drawn, at each tessellation level asked for: the pieces share their "
-              "middle edge exactly, so they meet without a crack at any level.",
-              "the ripple rounds out as the level rises; no crack along the middle seam",
-              {{"patch-levels", lab.arg("patch-levels")}}},
+              "every triangle drawn, cut until no curve strays from its grid by more than each "
+              "distance asked for (map units): a piece is halved where it bends, a flat run "
+              "stays one cell, and both pieces cut their shared middle edge alike.",
+              "the ripple rounds out as the distance falls; no crack along the middle seam",
+              {{"patch-errors", lab.arg("patch-errors")}}},
              p);
   }
 }
@@ -891,9 +895,9 @@ const lab::LabSpec kSpec{
          "a directory OUTSIDE the tree: each map's textures written there as PNGs (liq_ for "
          "'*', anim_ for '+') with textures.txt, for the texture matcher"},
         {"px", "480", "a panel's width, px"},
-        {"patch-levels", "2,6,12", "46's patch tessellated at these levels"},
+        {"patch-errors", "16,4,1", "46's patch cut to within these distances of its curves"},
     },
-    "--px=160 --patch-levels=2,4",
+    "--px=160 --patch-errors=16,4",
     run,
 };
 GE_LAB(kSpec);

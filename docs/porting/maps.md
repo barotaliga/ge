@@ -11,6 +11,7 @@ build, check and survey maps. The player meets it as every level they walk; remi
 | --- | --- | --- |
 | Reader | `genres/brush/read.hpp`, `map.hpp`, `read_parts.hpp` | Every BSP family (29, BSP2, 38, 46) into ONE map view: surfaces, lightmaps, tree, clusters, PVS and PHS, entities, 46's patches tessellated; damage refused with what and where |
 | Reader | `genres/brush/pictures.hpp`, `wal.hpp`, `anim.hpp` | The map's own pictures, the 38 family's wall texture files, texture sequences |
+| Reader | `genres/brush/material.hpp`, `material_lex.hpp`; `genres/classic/content/materials.hpp` | A game's material scripts read into ONE book (stages, blends, colour and alpha sources, moving coordinates, deforms, sky, fog, surface flags), in the order the game lists its scripts, a damaged definition refused with its line; a material as text (`docs/levels.md` § The classic BSP families) |
 | Reader | `genres/brush/lights.hpp`, `light_probe.hpp`, `rebake.hpp` | Light entities, the baked light under a point, the lightmaps rebaked finer with bounce |
 | Reader | `genres/brush/survey.hpp`, `tool.hpp`, `content.hpp` | A map surveyed (leaf cells, liquid bodies, slices, entities near a point), `ge map` / `secli map`, the content scan |
 | Reader | `genres/brush/compile/*.hpp` | The map compiler: a plan, an SVG floor plan or `.map` text to a version 29 map with hulls and light |
@@ -33,7 +34,7 @@ build, check and survey maps. The player meets it as every level they walk; remi
 | --- | --- | --- | --- | --- |
 | Family | 29 and BSP2 | 38 | 46 (read today, patches too) | sectors and linedefs, converted to 3D once (`docs/porting-sprite-games.md`) |
 | Collision | clip hulls from the tree | brushes traced (`brushes` solids) | brushes and curved patches traced (`brushes` solids; a patch is a solid of facets) | the converted solids, with a thin fit per move |
-| Pictures | in the map | wall files beside it (`wal.hpp`) | shaders over picture files (a new reader) | the archive's flats and wall patches |
+| Pictures | in the map | wall files beside it (`wal.hpp`) | materials from scripts over picture files (`material.hpp`, read; drawn at M65d) | the archive's flats and wall patches |
 | Movers | in its rules (`rules/`, the progs) | `q2/server/q2_map.hpp` on the kit | its own table on the kit | sector movers (floors, ceilings, doors) on the kit |
 | Place names | `locs/<map>.loc` | none: named off the map's items | none: named off the items | none: named off the items |
 
@@ -70,7 +71,9 @@ build, check and survey maps. The player meets it as every level they walk; remi
 ## Gaps
 
 - The nav and the bots' world built from a 38 map: Quake's move run on one (M18v2c).
-- The 46 family's shaders (M65c).
+- The 46 family's materials are read into a book and not drawn yet (M65d): a map of the family
+  shows its pictures, not its scripted stages.
+- A material's video stage: the book says which video; no video is played on a surface yet.
 - Quake's hull rules on a 46 map: the kit builds hulls from brushes alone, so a curved patch is not
   in them yet.
 - The brush rules on a 29 or BSP2 map: the family keeps no brushes, so only a hull move runs there.

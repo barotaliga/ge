@@ -7,21 +7,27 @@
 #include "brush/tool.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "assets/image.hpp"
+#include "assets/tga.hpp"
 #include "brush/anim.hpp"
 #include "brush/compile/compile.hpp"
 #include "brush/compile/import.hpp"
 #include "brush/compile/library.hpp"
 #include "brush/compile/map_text.hpp"
 #include "brush/compile/plan.hpp"
+#include "brush/jpeg.hpp"
+#include "brush/material.hpp"
 #include "brush/read.hpp"
 #include "brush/survey.hpp"
 #include "brush/trace.hpp"
@@ -70,7 +76,11 @@ struct Args {
   std::string cases;               // trace's queries
   std::string rules;               // trace's rules: empty the map's own
   bool patches = false;            // trace: the patches' solids instead of queries
-  int version = 29;                // export's family
+  std::string pictures, videos;    // material: files listing the pictures and videos that exist
+  std::string name;                // material: the one material to print
+  bool no_join = false,
+       no_add = false;  // material: the first two stages kept apart; adds kept apart
+  int version = 29;     // export's family
   bool near = false, deepest = false, no_light = false;
   float at[3] = {};
   double radius = 256, step = 0, plane = 0;
@@ -157,6 +167,16 @@ bool parse(int argc, const char* const* argv, Args* a, std::string* bad) {
       }
     } else if (s == "--patches") {
       a->patches = true;
+    } else if (s.rfind("--pictures=", 0) == 0) {
+      a->pictures = s.substr(11);
+    } else if (s.rfind("--videos=", 0) == 0) {
+      a->videos = s.substr(9);
+    } else if (s.rfind("--name=", 0) == 0) {
+      a->name = s.substr(7);
+    } else if (s == "--no-join") {
+      a->no_join = true;
+    } else if (s == "--no-add") {
+      a->no_add = true;
     } else if (s == "--no-light") {
       a->no_light = true;
     } else if (s.rfind("--version=", 0) == 0) {
@@ -596,6 +616,213 @@ int trace_cmd(const Args& a, std::ostream& out) {
   return 0;
 }
 
+// A file's bytes, whole; false when it cannot be opened.
+// Every curved patch's drawn grid as text, a float as its 32 bits: `patch <face> <cols> <rows>`,
+// the columns' levels of detail (`c`), the rows' (`r`), then a `v` line a vertex (place, texture
+// and lightmap coordinates, normal, colour). To --out, so a grid can be held to another by text.
+int grid_cmd(const Args& a, std::ostream& out) {
+  Map m;
+  int code = 0;
+  if (!open_map(a, "grid", &m, out, &code)) return code;
+  if (a.out_path.empty()) return fail(out, 2, "grid needs --out=<file>; next: pass one");
+  std::FILE* o = std::fopen(a.out_path.c_str(), "w");
+  if (!o)
+    return fail(out, 1, "cannot write " + a.out_path + "; next: pass --out=<a writable file>");
+  const auto bits = [](float f) { return unsigned(std::bit_cast<uint32_t>(f)); };
+  size_t vertices = 0;
+  for (const PatchGrid& g : m.patch_grids) {
+    std::fprintf(o, "patch %u %u %u\nc", g.surface, unsigned(g.cols), unsigned(g.rows));
+    for (uint32_t i = 0; i < g.cols; ++i) std::fprintf(o, " %08x", bits(m.patch_fine[g.fine + i]));
+    std::fprintf(o, "\nr");
+    for (uint32_t i = 0; i < g.rows; ++i) {
+      std::fprintf(o, " %08x", bits(m.patch_fine[g.fine + g.cols + i]));
+    }
+    std::fprintf(o, "\n");
+    for (uint32_t i = 0; i < uint32_t(g.cols) * g.rows; ++i) {
+      const Vertex& v = m.vertices[g.mesh_vertex + i];
+      const uint8_t* c = &m.vertex_rgba[size_t(g.mesh_vertex + i) * 4];
+      std::fprintf(o, "v");
+      for (const float x : v.pos) std::fprintf(o, " %08x", bits(x));
+      for (const float x : v.st) std::fprintf(o, " %08x", bits(x));
+      for (const float x : v.lm) std::fprintf(o, " %08x", bits(x));
+      for (const float x : v.nrm) std::fprintf(o, " %08x", bits(x));
+      std::fprintf(o, " %02x%02x%02x%02x\n", unsigned(c[0]), unsigned(c[1]), unsigned(c[2]),
+                   unsigned(c[3]));
+    }
+    vertices += size_t(g.cols) * g.rows;
+  }
+  std::fclose(o);
+  out << "{\"ok\":true,\"patches\":" << m.patch_grids.size() << ",\"vertices\":" << vertices
+      << ",\"out\":" << esc(a.out_path) << "}\n";
+  return 0;
+}
+
+bool file_bytes(const std::string& path, std::vector<uint8_t>* bytes) {
+  std::ifstream in(path, std::ios::binary);
+  if (!in) return false;
+  bytes->assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+  return true;
+}
+
+// Picture files read as the game's textures are (a JPEG, a TGA or a PNG, told by the name's
+// ending): each one's size and the FNV-1a hash of its RGBA bytes, so a decode can be held to
+// another by text. With --out the lines go to that file (`<path> <width> <height> <hash>`, or
+// `<path> refused <why>`) and the answer counts them.
+int picture_cmd(const Args& a, std::ostream& out) {
+  if (a.words.empty())
+    return fail(out, 2,
+                "picture needs a file; next: picture <file.jpg|.tga|.png>... [--out=<file>]");
+  std::FILE* o = nullptr;
+  if (!a.out_path.empty()) {
+    o = std::fopen(a.out_path.c_str(), "w");
+    if (!o)
+      return fail(out, 1, "cannot write " + a.out_path + "; next: pass --out=<a writable file>");
+  }
+  size_t read = 0, refused = 0;
+  std::string rows;
+  for (const std::string& path : a.words) {
+    std::vector<uint8_t> bytes;
+    std::string why;
+    std::optional<assets::Image> image;
+    std::string ending = path.size() > 4 ? path.substr(path.size() - 4) : std::string();
+    for (char& c : ending) c = char(std::tolower(static_cast<unsigned char>(c)));
+    if (!file_bytes(path, &bytes)) {
+      why = "it cannot be opened";
+    } else if (ending == ".tga") {
+      image = assets::decode_tga(bytes, &why);
+    } else if (ending == ".png") {
+      image = assets::decode_png(bytes);
+      if (!image) why = "it is not a PNG the reader takes";
+    } else {
+      image = decode_jpeg(bytes, &why);
+    }
+    char hash[24] = "";
+    if (image) {
+      uint64_t h = 0xcbf29ce484222325ull;
+      for (uint8_t b : image->rgba) h = (h ^ b) * 0x100000001b3ull;
+      std::snprintf(hash, sizeof(hash), "%016llx", static_cast<unsigned long long>(h));
+      ++read;
+    } else {
+      ++refused;
+    }
+    if (o != nullptr) {
+      if (image)
+        std::fprintf(o, "%s %d %d %s\n", path.c_str(), image->width, image->height, hash);
+      else
+        std::fprintf(o, "%s refused %s\n", path.c_str(), why.c_str());
+      continue;
+    }
+    rows += rows.empty() ? "" : ",";
+    rows += "{\"file\":" + esc(path);
+    if (image)
+      rows += ",\"width\":" + std::to_string(image->width) +
+              ",\"height\":" + std::to_string(image->height) + ",\"hash\":\"" + hash + "\"}";
+    else
+      rows += ",\"refused\":" + esc(why) + "}";
+  }
+  if (o != nullptr) std::fclose(o);
+  out << "{\"ok\":true,\"read\":" << read << ",\"refused\":" << refused;
+  if (o != nullptr)
+    out << ",\"out\":" << esc(a.out_path);
+  else
+    out << ",\"pictures\":[" << rows << "]";
+  out << "}\n";
+  return 0;
+}
+
+// A file of names, one a line, folded to lower case and sorted; false when it cannot be opened.
+bool name_list(const std::string& path, std::vector<std::string>* names) {
+  std::ifstream in(path);
+  if (!in) return false;
+  for (std::string line; std::getline(in, line);) {
+    while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+    for (char& c : line) c = char(std::tolower(static_cast<unsigned char>(c)));
+    if (!line.empty()) names->push_back(line);
+  }
+  std::sort(names->begin(), names->end());
+  return true;
+}
+
+bool listed(const std::vector<std::string>& names, std::string_view name) {
+  std::string key(name);
+  for (char& c : key) c = char(std::tolower(static_cast<unsigned char>(c)));
+  return std::binary_search(names.begin(), names.end(), key);
+}
+
+// Material scripts read as a 46-family game reads them (material.hpp): the scripts in the order
+// the game lists them, the first searched first. With --out every material's text goes to that
+// file, sorted by name, so one reading is held to another by text; with --name one material's
+// text is the answer; otherwise the counts and every refused material with its reason.
+int material_cmd(const Args& a, std::ostream& out) {
+  if (a.words.empty())
+    return fail(out, 2,
+                "material needs a script; next: material <file.shader>... [--name=<material>] "
+                "[--pictures=<list>] [--videos=<list>] [--no-join] [--no-add] [--out=<file>]");
+  std::vector<ScriptFile> scripts;
+  for (const std::string& path : a.words) {
+    std::vector<uint8_t> bytes;
+    if (!file_bytes(path, &bytes))
+      return fail(out, 1, "cannot open " + path + "; next: pass the script's path on disk");
+    const size_t slash = path.find_last_of('/');
+    scripts.push_back({"scripts/" + path.substr(slash == std::string::npos ? 0 : slash + 1),
+                       std::string(bytes.begin(), bytes.end())});
+  }
+  std::vector<std::string> pictures, videos;
+  if (!a.pictures.empty() && !name_list(a.pictures, &pictures))
+    return fail(out, 1, "cannot open " + a.pictures + "; next: pass --pictures=<a file of names>");
+  if (!a.videos.empty() && !name_list(a.videos, &videos))
+    return fail(out, 1, "cannot open " + a.videos + "; next: pass --videos=<a file of names>");
+  MaterialFiles files;
+  if (!a.pictures.empty())
+    files.has_picture = [&](std::string_view name) {
+      return !picture_file(name, [&](std::string_view f) { return listed(pictures, f); }).empty();
+    };
+  if (!a.videos.empty())
+    files.has_video = [&](std::string_view name) { return listed(videos, name); };
+  MaterialOptions options;
+  options.merge_layers = !a.no_join;
+  options.merge_add = !a.no_add;
+  const MaterialBook book = read_materials(scripts, files, options);
+
+  if (!a.name.empty()) {
+    const Material* m = book.find(a.name);
+    if (m == nullptr)
+      return fail(out, 1,
+                  "no script defines " + a.name +
+                      "; next: it is drawn as its picture, or check the name with --out");
+    out << "{\"ok\":true,\"name\":" << esc(m->name)
+        << ",\"refused\":" << (m->refused() ? "true" : "false")
+        << ",\"text\":" << esc(material_text(*m)) << ",\"notes\":[";
+    for (size_t i = 0; i < m->notes.size(); ++i) out << (i ? "," : "") << esc(m->notes[i]);
+    out << "]}\n";
+    return 0;
+  }
+  size_t refused = 0, notes = 0;
+  std::string faults;
+  for (const Material& m : book.materials()) {
+    notes += m.notes.size();
+    if (!m.refused()) continue;
+    if (refused++ != 0) faults.append(",");
+    faults.append(esc(m.fault));
+  }
+  if (!a.out_path.empty()) {
+    std::ofstream o(a.out_path, std::ios::binary);
+    if (!o)
+      return fail(out, 1, "cannot write " + a.out_path + "; next: pass --out=<a writable file>");
+    for (const Material& m : book.materials()) o << material_text(m);
+  }
+  out << "{\"ok\":true,\"scripts\":" << book.files << ",\"definitions\":" << book.definitions
+      << ",\"materials\":" << book.materials().size() << ",\"shadowed\":" << book.shadowed
+      << ",\"unreachable\":" << book.unreachable << ",\"refused\":" << refused
+      << ",\"notes\":" << notes;
+  if (!a.out_path.empty())
+    out << ",\"out\":" << esc(a.out_path);
+  else
+    out << ",\"faults\":[" << faults << "]";
+  out << "}\n";
+  return 0;
+}
+
 }  // namespace
 
 int bsp_main(int argc, const char* const* argv, std::ostream& out) {
@@ -613,6 +840,10 @@ int bsp_main(int argc, const char* const* argv, std::ostream& out) {
            "\"liquids <map> [--deepest]\",\"slice <map> --x=|--y=|--z=<units> [--step=<units>] "
            "[--near=x,y,z --radius=<units>] [--hull=1]\","
            "\"check\",\"trace <map> --cases=<file>|--patches --out=<file> [--rules=q2|q3]\","
+           "\"grid <map> --out=<file>\","
+           "\"picture <file.jpg|.tga|.png>... [--out=<file>]\","
+           "\"material <file.shader>... [--name=<material>] [--pictures=<list>] "
+           "[--videos=<list>] [--no-join] [--no-add] [--out=<file>]\","
            "\"import <map> [--out=<file.map>]\","
            "\"export <file.map|file.plan> [--out=<file.bsp>] [--version=29] [--textures=<dir>] "
            "[--no-light]\"],\"flags\":[\"--root=<dir>\",\"--game=<name>[,<mod>...]\"]}\n";
@@ -624,11 +855,16 @@ int bsp_main(int argc, const char* const* argv, std::ostream& out) {
   if (a.command == "slice") return slice(a, out);
   if (a.command == "check") return check(a, out);
   if (a.command == "trace") return trace_cmd(a, out);
+  if (a.command == "grid") return grid_cmd(a, out);
+  if (a.command == "picture") return picture_cmd(a, out);
+  if (a.command == "material") return material_cmd(a, out);
   if (a.command == "import") return import_cmd(a, out);
   if (a.command == "export") return export_cmd(a, out);
-  return fail(out, 2,
-              "unknown command " + a.command +
-                  "; next: info, ents, liquids, slice, check, trace, import, export or help");
+  return fail(
+      out, 2,
+      "unknown command " + a.command +
+          "; next: info, ents, liquids, slice, check, trace, grid, picture, material, import, "
+          "export or help");
 }
 
 }  // namespace ge::brush
