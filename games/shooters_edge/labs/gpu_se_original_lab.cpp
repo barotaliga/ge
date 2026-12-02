@@ -430,13 +430,20 @@ void run(gl::Lab& lab) {
     posed = std::sscanf(lab.arg("pos").c_str(), "%f %f %f", &pos[0], &pos[1], &pos[2]) == 3;
   if (!lab.arg("angles").empty())
     std::sscanf(lab.arg("angles").c_str(), "%f %f %f", &ang[0], &ang[1], &ang[2]);
+  // `--enter`: the original's player came into the world that long after the map's start (its
+  // client was still connecting while the level ran); until then ours is held far outside the
+  // map, where he touches no door's trigger.
+  const double enter = lab.arg_num("enter");
+  constexpr float kAway = 30000;  // units above the pose: outside any map
+  bool away = false;
   const auto stand = [&] {
     l.view.x = ang[0];  // the aim, held (a frame may ease the pitch back toward level)
     l.view.y = ang[1];
     if (!posed) return;
     if (q2 != nullptr) {
       for (int k = 0; k < 3; ++k) {
-        q2->players[0].move.origin[k] = static_cast<int32_t>(ge::core::num::round(pos[k] * 8));
+        const float at = pos[k] + (away && k == 2 ? kAway : 0.0f);
+        q2->players[0].move.origin[k] = static_cast<int32_t>(ge::core::num::round(at * 8));
         q2->players[0].move.velocity[k] = 0;
       }
     } else if (l.server != nullptr && l.server->sv.num_edicts > 1) {
@@ -473,6 +480,7 @@ void run(gl::Lab& lab) {
   for (double at : times) {
     while (now() - start + 1e-9 < at) {
       guard();
+      away = now() - start < enter;
       stand();
       cmd.angles = {l.view.x, l.view.y, 0};
       cl::listen_frame(l, cmd);
@@ -623,6 +631,7 @@ void run(gl::Lab& lab) {
     return;
   }
   ge::gpu::Target out = ge::gpu::create_target(*device, "se-original.final", w, h);
+  away = false;
   for (int i = 0; i < 4; ++i) {  // the eye settles where the player stands (no world time)
     stand();
     t += kTic;
@@ -730,7 +739,10 @@ const gl::LabSpec kSpec{
       "the folder scripts/original.sh wrote: ents.<n>.json for each time, state.json, shot.png"},
      {"tolerance", "2", "units a place may differ before the row DIFFERS"},
      {"pos", "", "x y z of the player (else the original's state.json, else the start)"},
-     {"angles", "", "pitch yaw roll of the view (else the original's state.json)"}},
+     {"angles", "", "pitch yaw roll of the view (else the original's state.json)"},
+     {"enter", "0",
+      "Quake II: seconds after the map's start at which the original's player came into the "
+      "world (the first dump with --filter=player that holds one); ours is kept out till then"}},
     "--times=0.1,1",
     run,
 };

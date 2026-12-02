@@ -1202,7 +1202,10 @@ void spawn_one(Q2Server& s, Q2Entity& e, Class c) {
     e.mins = sh::Vec3f{m.mins[0], m.mins[1], m.mins[2]};
     e.maxs = sh::Vec3f{m.maxs[0], m.maxs[1], m.maxs[2]};
   }
-  const sh::Vec3f size = e.maxs - e.mins;
+  // A brush model's size as its movers measure their travel: a unit wider on every side than the
+  // map's bounds (Quake II holds a map's models by bounds spread so), so a door slides 2 units
+  // further than its brushes are wide.
+  const sh::Vec3f size = e.maxs - e.mins + sh::Vec3f{2, 2, 2};
   const auto span = [&](sh::Vec3f d) {
     return (d.x < 0 ? -d.x : d.x) * size.x + (d.y < 0 ? -d.y : d.y) * size.y +
            (d.z < 0 ? -d.z : d.z) * size.z;
