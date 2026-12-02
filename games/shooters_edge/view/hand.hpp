@@ -213,4 +213,11 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& setting
                     std::span<const vm::HeldModel> models, const ge::camera::Pose& view, double dt,
                     double motion = 1.0);
 
+// The muzzle and the arc of `f` (world) found for the frames `f` now draws: `step_hand` ends on
+// it, and a caller that then gives `f` the game's own frames (a classic set's, sent by its rules
+// or read from a recording) calls it again, so a beam leaves the barrel where the gun is drawn
+// (a model's first frame may hold the gun below the picture: the start of its raise).
+void aim_hand(const Hand& hand, const ViewSettings& settings, std::span<const vm::HeldModel> models,
+              const ge::camera::Pose& view, HandFrame& f);
+
 }  // namespace shooters_edge::view
