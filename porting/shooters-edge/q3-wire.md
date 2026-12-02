@@ -165,10 +165,19 @@ it).
 
 ## Against the original program, live (M65m's working notes)
 
-The row is `docs/goals/M65m.md`; the script is `porting/parity/q3-interop/run.sh <the original's
-checkout> <out dir>`: its dedicated server and our client end (`se-q3-interop --server`), the
-original's timedemo of our recording, then our server end serving `four.dm_68` (`--listen`) to
-its client under Xvfb with its agent commands (`agent_capture`, `agent_sleep`).
+The row is `docs/goals/M65m.md`. The run is a scratch script, never committed (this checkout
+read the original's source, and `porting/parity/` is MPL; a copy is kept in the project's shared
+folder as `q3-interop/run.sh <the original's checkout> <out dir>`). Its three steps:
+
+1. The original as a dedicated server (`./quake3 +set dedicated 1 +set sv_pure 0 +set bot_enable 0
+   +set net_port 27961 +map q3dm17 </dev/null`), then `labs se-q3-interop
+   --server=127.0.0.1:27961 --seconds=14 --record=<checkout>/baseq3/demos/geinterop.dm_68`.
+2. The original plays it: `xvfb-run -a tools/agentshot.py --demo geinterop --out <out>`.
+3. `labs se-q3-interop --listen=27962 --level=<four.dm_68 out of pak8.pk3> --seconds=60` in the
+   background, then the original's client under Xvfb: `./quake3 +safe +set vid_hidden 1 +set
+   r_fullscreen 1 +set s_initsound 0 +set rate 25000 +connect 127.0.0.1:27962 +agent_when_ready
+   exec agent/interop.cfg`, the cfg chaining `agent_sleep 400`, `say ...`, `agent_capture
+   <png>`, `agent_sleep 500`, `agent_capture`, `disconnect`, `agent_quit`.
 
 - `127.0.0.1` gets a challenge with no authorize step; `sv_pure 0`, `bot_enable 0` (BotLib
   crashes at startup on this Linux build).
