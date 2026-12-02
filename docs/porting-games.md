@@ -408,6 +408,10 @@ the skill's lessons before the first edit.
 - A move told another game's numbers feels like that game only with all of them (the landing
   pause too); the stair double jump lives in the air's slide, not the jump.
 - The classic rules run on Quake II's maps by tracing its models as brush solids.
+- A map's own triggers come with it, whichever rules run on it: Quake's teleporters under Quake
+  II's rules take a player as Quake does (the rise, the leaving speed, no hold), from the numbers
+  both games' servers and clients share (`genres/classic/teleporters.hpp`). Rules drop a class
+  they do not know, so a map from another game is checked for the classes only it has.
 - A map's own movement features come with it, whichever move runs on it: Quake's move climbs
   Quake II's ladders by the rule Quake II's move runs (`genres/shooter/ladder.hpp`), read off
   the brush the trace hits, so a map without them moves exactly as before. A trace of brushes stops
