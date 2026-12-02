@@ -1724,6 +1724,45 @@ TEST(q2_pads_rise_and_its_items_glow_back_in_the_windows_own_game) {
   CHECK_MSG(glows == 1, std::to_string(glows));
 }
 
+TEST(quake_twos_gun_sway_is_drawn_between_the_servers_frames) {
+  // The rules send a new sway ten times a second: the hand shows the first as it is, then moves
+  // to each new one over a tenth of a second, so no drawn frame jumps a whole server step.
+  namespace cl = shooters_edge::client;
+  cl::SwayTrack track;
+  ge::shooter::Vec3f a{0, 0, 0}, o{0, 0, 0};
+  cl::sway_between(track, a, o, 1.0);
+  CHECK(a.x == 0 && o.z == 0);
+  float last = 0, most = 0;
+  for (int frame = 1; frame <= 40; ++frame) {  // 200 frames a second, the sway stepped at 10 Hz
+    const double t = 1.0 + frame * 0.005;
+    const float sent = frame <= 20 ? 1.0f : 2.0f;  // 1, then 2
+    a = {sent, 0, 0};
+    o = {0, 0, 4 * sent};
+    cl::sway_between(track, a, o, t);
+    most = std::max(most, a.x - last);
+    last = a.x;
+    CHECK_MSG(std::fabs(o.z - 4 * a.x) < 1e-4, std::to_string(o.z));
+  }
+  CHECK_MSG(most < 0.06f, std::to_string(most));  // a twentieth of a step a frame
+  cl::sway_between(track, a, o, 1.3);             // the same sway still sent: it arrives
+  CHECK_MSG(std::fabs(a.x - 2) < 1e-4, std::to_string(a.x));
+  // Rounded, the hand eases after that line: no corner where a new sway comes (the change of a
+  // frame's step from one frame to the next stays small), and it arrives all the same.
+  cl::SwayTrack eased;
+  float was = 0, step_was = 0, bend = 0;
+  for (int frame = 0; frame <= 80; ++frame) {
+    const double t = 2.0 + frame * 0.005;
+    a = {frame < 20 ? 0.0f : frame < 40 ? 1.0f : 2.0f, 0, 0};
+    o = {};
+    cl::sway_between(eased, a, o, t, true);
+    if (frame > 1) bend = std::max(bend, std::fabs((a.x - was) - step_was));
+    step_was = a.x - was;
+    was = a.x;
+  }
+  CHECK_MSG(bend < 0.012f, std::to_string(bend));  // the line's corners bend 0.05 at once
+  CHECK_MSG(std::fabs(was - 2) < 0.05f, std::to_string(was));
+}
+
 TEST(quake_twos_gun_sway_turns_and_moves_the_held_weapon_and_sets_ours_aside) {
   // Its degrees (pitch down, yaw left, roll right side down) as the hand's turn (yaw right, pitch
   // up, roll right side down); its place along the world's axes as right, up and forward of the

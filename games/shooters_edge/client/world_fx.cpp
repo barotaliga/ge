@@ -1944,10 +1944,26 @@ void fire_held(HeldFire& f, const view::HandFrame& hand, bool on, double now_s, 
   }
   fx::step_muzzle(f.shots, look, hand.fired && hand.drawn, pose, now_s, &out.births, &out.puffs,
                   &out.flames);
+  for (HeldFire::Left& l : f.left) l.drawn = false;
+  for (HeldBeam& b : out.beams) {
+    if (b.entity != 1) continue;
+    if (!(b.rail || b.q2_trail)) {  // held: it follows the muzzle
+      if (hand.drawn)
+        for (int k = 0; k < 3; ++k) b.shot.from[k] = hand.muzzle_at[k];
+      continue;
+    }
+    auto it = std::find_if(f.left.begin(), f.left.end(),
+                           [&b](const HeldFire::Left& l) { return l.seed == b.shot.seed; });
+    if (it == f.left.end()) {
+      if (!hand.drawn) continue;  // no gun to leave: the line as the server sent it
+      f.left.push_back({b.shot.seed, {hand.muzzle_at[0], hand.muzzle_at[1], hand.muzzle_at[2]}});
+      it = f.left.end() - 1;
+    }
+    it->drawn = true;
+    for (int k = 0; k < 3; ++k) b.shot.from[k] = it->from[k];
+  }
+  std::erase_if(f.left, [](const HeldFire::Left& l) { return !l.drawn; });
   if (!hand.drawn) return;
-  for (HeldBeam& b : out.beams)
-    if (b.entity == 1)
-      for (int k = 0; k < 3; ++k) b.shot.from[k] = hand.muzzle_at[k];
   // While the player's own bolt is held, an arc crackles across the gun's prongs too, as the
   // classic gun's own flash does: the same bolt from one prong to the other, struck on its own
   // seed; drawn only (the bolt's lights already light the gun).
