@@ -156,6 +156,9 @@ struct Q3ServerEnd {
   Q3Send send;
   // May this client take `slot`? Words to refuse it with, or nothing. Unset: everyone may.
   std::function<std::string(int slot, const std::string& info)> admit;
+  // Words to add after a challenge's number for the client at `from`, which asked with `asked`
+  // after its request's own word ("" for a client that asks plainly). Unset: none.
+  std::function<std::string(const ge::net::Address& from, std::string_view asked)> offer;
 
   // The level: config strings and baselines (the game writes them; `q3_server_set_string` once
   // clients are in), its id and what flips at each restart.

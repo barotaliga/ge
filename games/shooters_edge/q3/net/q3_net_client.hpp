@@ -62,6 +62,7 @@ struct Q3ClientConfig {
   int max_packets = 30;         // messages a second at most while in the game
   int packet_repeats = 1;       // messages each move rides beside its own (0 to 5)
   bool no_delta = false;        // always ask for whole snapshots
+  std::string ask;              // a word after the challenge request's own ("": a plain request)
 };
 
 struct Q3ClientEvent {
@@ -86,6 +87,7 @@ struct Q3ClientEnd {
   Q3ClientStage stage = Q3ClientStage::idle;
   ge::net::Address server;
   int32_t challenge = 0;
+  std::string offered;  // the word after the challenge's number ("": none came)
   int32_t step_ms = 0;  // when the handshake's step was last sent
   int tries = 0;
   Q3Channel channel;
