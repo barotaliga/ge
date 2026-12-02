@@ -128,7 +128,7 @@ struct Options {
   double dynamic_strength = 1;  // the dynamic lights' (set_dynamic_lights) against the classic's
   // The lights that cast shadows: the cubes kept (light_pick.hpp). Every map light a frame draws
   // casts one; one with no cube yet waits dark and fades in over `light_fade_s` once it has one.
-  // 0: none casts, every light shines unshadowed (r_shadows_live off).
+  // 0: none casts, every light shines unshadowed.
   int shadowed = kMaxShadowedLights;
   double light_fade_s = 0.25;
   // A map's light near it softened over this share of its half reach (0: over its source's size
@@ -164,6 +164,16 @@ struct Options {
   // each face's lightmap is dimmed by the share of those lights' light the casters hide there. The
   // light stays the map's own; only the figures' shadows are added to it.
   bool lightmap_shadows = false;
+  // V2'S LIGHT MULTIPLIED AS THE CLASSIC GAMES MULTIPLIED IT: a face's painted colour times its
+  // light in the display's values (the lightmaps', the rebake's and the real-time lights' alike),
+  // so a map made for that keeps its contrast: dark between its lamps, bright under them. False:
+  // multiplied as light is, which shows the same map flatter and brighter. With
+  // `software_brightest` (a game whose own renderer showed coloured light as grey at its
+  // brightest colour's level) the light keeps its colour at that brightness. `painted_gain`: the
+  // light times this first (a game whose renderer showed a light style's normal level brighter
+  // than a luxel's own value).
+  bool painted_light = false;
+  double painted_gain = 1;
   // REFLECTIONS (r_reflections): the scene kept a frame (render/mirror.hpp) mirrored in the solid
   // faces by their gloss (the relief's roughness, else a polished stone's), at this strength; 0
   // none. The frame group must bind the kept scene.
@@ -189,6 +199,8 @@ struct Options {
   bool lava_lights = true;     // the lava's glow lights the walls round it
   double lava_glow = 1;        // that glow's strength, 0 none
   double slime_glow = 1;       // the slime's faint green glow on the walls round it, 0 none
+  double lava_bright = 1;      // the lava's own glow, a share of the map's rows' (bsp_liquids.hpp)
+  double slime_fumes = 1;      // how high the slime's fumes stand, a share of the rows', 0 none
   double fire_glow = 1;  // the flames' own brightness, a share of kFireGlow's (bsp_flames.hpp)
   double fire_pace = kFirePace;   // how fast the fires puff, 1 a real fire's (draw_data.hpp)
   double water_pace = kPoolPace;  // how fast the pools move, 1 a real water's (draw_data.hpp)

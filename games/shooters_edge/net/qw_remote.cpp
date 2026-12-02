@@ -89,7 +89,8 @@ void start(Remote& r, const ClientConfig& cfg) {
     take_turn(r);
     sh::MoveCmd m = r.hands;
     m.angles = r.view;
-    r.hands.impulse = 0;  // an impulse goes once
+    m.buttons |= std::exchange(r.taps, uint8_t{0});  // a quick click between two ticks
+    r.hands.impulse = 0;                             // an impulse goes once
     if (r.end.cfg.spectator && follow_by_hand(r.follow, r.end, m, r.view)) return m;
     // The easy jump: the client strafes for the player off its newest prediction
     // (shooter/speedjump_assist.hpp), at the share the server granted this player alone (his
@@ -1392,6 +1393,7 @@ void remote_hands(Remote& r, const client::Moves& m, const ge::input::InputState
       cmd.impulse = 0;
     }
   if (cmd.impulse == 0) cmd.impulse = r.hands.impulse;
+  r.taps |= cmd.buttons;
   r.hands = cmd;
 }
 

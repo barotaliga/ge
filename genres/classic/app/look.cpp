@@ -127,6 +127,14 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .values = "0: none; 0..4: that strength (0.02 the default)"},
        &picture.lava_glow);
   bind(cv,
+       {.name = "r_lava_bright",
+        .help = "How brightly the lava itself glows in the modern look.",
+        .min = 0,
+        .max = 8,
+        .values = "0: dark; 0..8: that many times the default (1)",
+        .related = "r_lava_glow"},
+       &picture.lava_bright);
+  bind(cv,
        {.name = "r_lerpmodels",
         .flags = gc::kArchive,
         .help = "Whether the models' animation is drawn between their frames, so a figure moves "
@@ -266,6 +274,14 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .max = 4,
         .values = "0: none; 0..4: that strength (1 the default)"},
        &picture.slime_glow);
+  bind(cv,
+       {.name = "r_slime_fumes",
+        .help = "How high the fumes stand over the slime in the modern look.",
+        .min = 0,
+        .max = 4,
+        .values = "0: none; 0..4: that many times the default (1)",
+        .related = "r_slime_glow"},
+       &picture.slime_fumes);
   bind(cv,
        {.name = "r_glow_strength",
         .flags = gc::kArchive,
@@ -949,6 +965,11 @@ bool parse_forced_colours(std::string_view top, std::string_view bottom, int* ou
   return true;
 }
 
+// The post pass's key (render/wgsl/frame.wgsl's kWhiteKey): where the exposure puts a white face
+// under the open day; and the modern look's floor of light, the lightmaps' units.
+constexpr double kDayWhite = 0.78;
+constexpr double kModernMinlight = 0.08;
+
 ba::Options world_options(Look look, ba::Options base, const Picture& picture) {
   return world_options(look, base, picture, custom_stops(picture));
 }
@@ -1000,13 +1021,28 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     base.weather = false;
   } else {
     base.mode = ba::Mode::v2;
-    base.lighting = ba::Lighting::lights;
-    base.brightness *= world_light_scale(picture);  // intensity, r_modulate: the map's light
+    // THE MODERN LOOK KEEPS THE CLASSIC'S LIGHT: a classic map is lit by its own lightmaps (the
+    // cache's rebake of them under r_rebake: the caller attaches it), multiplied with the
+    // painted colours as its game multiplied them, so the rooms are as dark and as bright as the
+    // map was made; the look adds to that light (the figures' shadows on it, relief, glow,
+    // effects) and never restates it with real-time lights, which no map was balanced for.
+    base.lighting = ba::Lighting::lightmaps;
+    base.lightmap_shadows = true;  // r_shadows_live: the figures' shadows on the lightmaps
+    base.painted_light = true;
+    // A fully lit face shows its painted colour: the frame's exposure puts the open day's white
+    // at kDayWhite, so the lightmaps' 1 is its inverse. The floor of light (no face pitch black)
+    // is a low one: the maps' dark corners stay dark.
+    base.brightness *= 1 / (kDayWhite * ba::Options{}.brightness);
+    base.minlight = kModernMinlight;
+    // intensity, r_modulate: the map's light, scaled where the classic look scales it
+    base.painted_gain = world_light_scale(picture);
     base.strength *= world_light_scale(picture);
     base.crisp = crisp_textures(picture, look);  // r_texturemode, else filtered
     base.dynamic_strength = picture.dynamic ? picture.fx_lights : 0;
     base.lava_glow = picture.lava_glow;
     base.slime_glow = picture.slime_glow;
+    base.lava_bright = picture.lava_bright;
+    base.slime_fumes = picture.slime_fumes;
     base.fire_glow = picture.fire_glow;
     base.fire_pace = picture.fire_pace;
     base.water_pace = picture.water_pace;
