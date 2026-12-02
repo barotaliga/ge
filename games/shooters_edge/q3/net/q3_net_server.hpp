@@ -1,0 +1,213 @@
+// QUAKE III ARENA'S SERVER END: the protocol side of a server, with no game in it and no socket.
+// Datagrams come in through `q3_server_receive`, go out through the `send` it was started with,
+// and what clients did comes back as EVENTS the game reads. The game hands it the level (the game
+// state's strings and baselines), a snapshot for each client when one is due, and commands.
+//
+// A CLIENT'S WAY IN (q3_oob.hpp has the packets):
+//
+//   free       the slot is nobody's
+//   connected  its connect was taken: a channel is open, the client knows nothing of the level
+//   primed     the game state was sent; the client is loading
+//   active     its first move came: it is in the game and gets real snapshots
+//   zombie     dropped; kept a short while so its last message can still reach it
+//
+// A challenge is handed to any address that asks and remembered; a connect is taken only with
+// the challenge its address was given, the protocol's number, and a free slot (or the slot the
+// same client held: a reconnect, at most once in `reconnect_ms`). The game may refuse it with
+// words (`admit`). Refusals go back as `print` packets. A connect already taken that comes again
+// before anything else of that client's has is answered again and changes nothing: the answer
+// was lost.
+//
+// THE GAME STATE goes out when a connected client's message shows it knows another level (its
+// server id is not ours), and again whenever a client acknowledges messages past the game state
+// yet still names the old id: it lost it. So too when it still names the old id two seconds
+// after the game state went out, whatever it acknowledges: on a link losing in runs, the message
+// it would acknowledge is as likely lost. A new level (`q3_server_level`) sets every client back
+// to connected, so each is sent the new one the same way.
+//
+// EVERY MESSAGE to a client starts with the last client command taken and repeats every server
+// command the client has not acknowledged, so commands arrive once, in order, through any loss;
+// 64 unacknowledged is a broken link and drops the client. Clients not active are sent an empty
+// snapshot once a second for that alone.
+//
+// SNAPSHOTS. The game asks `q3_server_snapshot_due` and hands over what the client sees; the end
+// sends it as a delta from the snapshot the client last acknowledged with a move that asked for
+// deltas, or whole when there is none, when that one is too old to be held, or when the client's
+// own store of entities has since been written over. The pace is the client's `snaps` and `rate`.
+// A message too long for one datagram goes in pieces, the rest at the rate's pace; nothing else
+// is sent on that channel until the last is out.
+//
+// A CLIENT'S MESSAGE (q3_client_message.hpp) is unmasked, its commands taken in order (a gap is a
+// broken link), its moves read with the key both ends work out, the first move of a primed
+// client putting it in the game. Moves already had, by their time, are skipped.
+//
+// ge:summary Quake III Arena's server end: challenges, connects, slots, the game state, commands
+// ge:summary until acknowledged, snapshots as deltas, client messages into events
+// ge:keywords q3 server-end q3serverend handshake challenge connect slot zombie primed active
+// ge:keywords gamestate snapshot delta-base reliable server-command usercmd events rate snaps
+// ge:keywords q3_server_receive q3_server_snapshot q3_server_command q3_server_drop protocol-68
+// ge:skill net shooter
+// ge:test tests/shooters_edge_q3_net_test.cpp
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "core/prng.hpp"
+#include "net/address.hpp"
+#include "shooters_edge/q3/server/q3_channel.hpp"
+#include "shooters_edge/q3/server/q3_server_message.hpp"
+
+namespace shooters_edge::net {
+
+constexpr int kQ3Challenges = 1024;       // addresses remembered between a challenge and a connect
+constexpr int kQ3SnapshotEntities = 256;  // the most entities one snapshot holds
+
+enum class Q3SlotState : uint8_t { free, zombie, connected, primed, active };
+const char* q3_slot_state_name(Q3SlotState s);
+
+struct Q3ServerConfig {
+  int max_clients = 8;          // 1 to kQ3MaxClients
+  uint32_t seed = 1;            // the challenges' stream: a host seeds it from what none can guess
+  int32_t reconnect_ms = 3000;  // the least time between two connects of one client
+  int32_t zombie_ms = 2000;     // how long a dropped client's slot is kept
+  int32_t timeout_ms = 200000;  // silence that drops a client
+  int32_t max_rate = 0;         // bytes a second at most, whatever a client asks (0: its own)
+  bool flood_protect = true;    // an active client's commands for the game: one a second
+};
+
+// What a client did, for the game to read and clear.
+struct Q3ServerEvent {
+  enum class Kind : uint8_t {
+    connected,     // a slot was taken; `text` is the client's info
+    info_changed,  // the client sent new info (`text`)
+    began,         // its first move came: it is in the game (`move`)
+    move,          // one move to run
+    command,       // a command for the game (`text`)
+    dropped,       // it left or was dropped; `text` says why
+  };
+  Kind kind = Kind::command;
+  int slot = 0;
+  std::string text;
+  Q3Command move = {};
+};
+
+// What one sent message's snapshot held: a later delta's base.
+struct Q3SentFrame {
+  int32_t message = -1;  // the message's sequence
+  Q3PlayerState player = {};
+  uint8_t area_bytes = 0;
+  uint8_t areas[kQ3AreaBytes] = {};
+  std::vector<Q3EntityState> entities;
+  int64_t entities_before = 0;  // entities sent to this client before these
+  int32_t sent_ms = 0;
+  int32_t acknowledged_ms = -1;  // when a move acknowledged it (the client's ping), or -1
+  int32_t bytes = 0;
+};
+
+struct Q3ServerSlot {
+  Q3SlotState state = Q3SlotState::free;
+  ge::net::Address address;
+  Q3Channel channel;
+  int32_t challenge = 0;
+  std::string info;  // the client's info string
+  std::string name;
+  int32_t rate = 3000;        // bytes a second
+  int32_t snapshot_ms = 50;   // the least time between its snapshots
+  bool rate_delayed = false;  // its last message was held back by its rate
+
+  // Server commands to it, by sequence.
+  std::array<std::string, kQ3ReliableCommands> commands;
+  int32_t command_sequence = 0;      // the newest
+  int32_t command_acknowledged = 0;  // the newest the client has
+  // Its commands to us.
+  int32_t client_command = 0;  // the last taken
+  std::string client_command_text;
+  int32_t next_command_ms = 0;  // flood protection
+
+  int32_t message_acknowledged = 0;  // the newest of our messages it has
+  int32_t delta_message = -1;        // the message its next snapshot may be a delta from; -1: none
+  int32_t game_state_message = -1;   // the message that carried its game state
+  int32_t game_state_ms = 0;         // when that went out
+  int32_t next_snapshot_ms = 0;
+  int32_t next_piece_ms = 0;  // when the next piece of a message still going out may go
+  int32_t last_packet_ms = 0;
+  int32_t connected_ms = 0;
+  Q3Command last_move = {};
+  std::array<Q3SentFrame, kQ3SnapshotBackup> frames;
+  int64_t entities_sent = 0;
+  std::deque<std::vector<uint8_t>> waiting;  // messages behind one still going out in pieces
+
+  uint64_t messages_in = 0, moves_in = 0, snapshots_whole = 0, snapshots_delta = 0, game_states = 0,
+           bytes_out = 0, bytes_in = 0;
+  uint64_t command_sends = 0;  // commands written into messages, every repeat counted
+};
+
+using Q3Send = std::function<void(const ge::net::Address& to, std::span<const uint8_t> datagram)>;
+
+struct Q3ServerEnd {
+  Q3ServerConfig config;
+  Q3Send send;
+  // May this client take `slot`? Words to refuse it with, or nothing. Unset: everyone may.
+  std::function<std::string(int slot, const std::string& info)> admit;
+
+  // The level: config strings and baselines (the game writes them; `q3_server_set_string` once
+  // clients are in), its id and what flips at each restart.
+  Q3GameState game;
+  int32_t server_id = 1;  // never 0: a client that knows no level says 0
+  int32_t restarted_server_id = 1;
+  uint8_t snapshot_bit = 0;  // kQ3SnapServerCount or 0
+
+  std::vector<Q3ServerSlot> slots;
+  struct Challenge {
+    ge::net::Address address;
+    int32_t challenge = 0;
+    int32_t ms = -1;  // when it was handed out; -1: never
+    bool connected = false;
+  };
+  std::vector<Challenge> challenges;
+  ge::core::Rng rng{1};
+  std::vector<Q3ServerEvent> events;
+
+  uint64_t challenges_sent = 0, connects = 0, refused = 0, strangers = 0, damaged = 0;
+};
+
+void q3_server_start(Q3ServerEnd& end, const Q3ServerConfig& config, Q3Send send);
+
+// A new level under `server_id` (not 0, not the last one): `end.game` holds its strings and
+// baselines already; every client in is set back to connected and will be sent it.
+void q3_server_level(Q3ServerEnd& end, int32_t server_id);
+// The same level started over under a new id: clients stay in, and messages they wrote for the
+// old id are ignored rather than answered with a game state. The caller then sets the system
+// info's string to carry the new id.
+void q3_server_restart(Q3ServerEnd& end, int32_t server_id);
+
+// One datagram from `from` at the server's clock `now_ms`.
+void q3_server_receive(Q3ServerEnd& end, const ge::net::Address& from,
+                       std::span<const uint8_t> datagram, int32_t now_ms);
+// Once a server frame: pieces still to go out, the empty snapshots of clients not active, slots
+// timed out or freed.
+void q3_server_frame(Q3ServerEnd& end, int32_t now_ms);
+
+// Whether an active client is due a snapshot now.
+bool q3_server_snapshot_due(const Q3ServerEnd& end, int slot, int32_t now_ms);
+// What `slot` sees, sent now: `snap.entities` in rising number order, at most
+// kQ3SnapshotEntities (more are left out); the end sets the flags.
+void q3_server_snapshot(Q3ServerEnd& end, int slot, const Q3SnapshotOut& snap, int32_t now_ms);
+
+// A command to `slot`, or to every client primed or active for -1. It is sent with the client's
+// next message and repeated until acknowledged.
+void q3_server_command(Q3ServerEnd& end, int slot, std::string_view text);
+// A config string changed: kept for game states to come, and told to every client primed or
+// active (in pieces when long).
+void q3_server_set_string(Q3ServerEnd& end, int index, std::string_view value);
+// `slot` dropped with `reason`: everyone is told, it is told, and it stays a zombie a while.
+void q3_server_drop(Q3ServerEnd& end, int slot, std::string_view reason);
+
+}  // namespace shooters_edge::net

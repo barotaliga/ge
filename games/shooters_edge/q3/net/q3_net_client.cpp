@@ -1,0 +1,319 @@
+// The client end's working: the handshake's steps, a message out built from what the stream
+// holds, the server's messages unmasked and read, its commands acted on.
+//
+// ge:summary Quake III Arena's client end: handshake steps, messages out, the stream in
+// ge:keywords q3 client-end handshake connect usercmd packet-repeats server-command bcs
+// ge:skill net shooter
+// ge:test tests/shooters_edge_q3_net_test.cpp
+#include "shooters_edge/q3/net/q3_net_client.hpp"
+
+#include <algorithm>
+#include <cstring>
+
+#include "shooters_edge/q3/server/q3_client_message.hpp"
+#include "shooters_edge/q3/server/q3_oob.hpp"
+
+namespace shooters_edge::net {
+
+namespace {
+
+using ge::net::Address;
+
+constexpr int32_t kLongAgo = -1000000;    // a time that makes the next step due at once
+constexpr int32_t kIdleMessageMs = 1000;  // between messages while no level is held
+constexpr int32_t kDeafMs = 3000;         // the server's silence before its `disconnect` counts
+constexpr int kSystemInfo = kQ3CsSystemInfo;
+
+void put(Q3ClientEnd& end, std::span<const uint8_t> datagram) {
+  end.bytes_out += datagram.size();
+  end.send(end.server, datagram);
+}
+
+void event(Q3ClientEnd& end, Q3ClientEvent::Kind kind, std::string text = {},
+           int32_t sequence = 0) {
+  end.events.push_back({kind, std::move(text), sequence});
+}
+
+void over(Q3ClientEnd& end, std::string why) {
+  end.stage = Q3ClientStage::idle;
+  event(end, Q3ClientEvent::Kind::dropped, std::move(why));
+}
+
+// One message out (§ A MESSAGE OUT).
+void write_message(Q3ClientEnd& end, int32_t now_ms) {
+  uint8_t buffer[kQ3MaxMessage];
+  Q3BitWriter w{buffer};
+  const Q3ServerStream& s = end.stream;
+  q3_write_client_head(w, {end.server_id, end.server_message, s.command_sequence});
+  for (int32_t c = s.command_acknowledged + 1; c <= end.command_sequence; c++) {
+    q3_write_client_command(w, c, end.commands[size_t(c & (kQ3ReliableCommands - 1))]);
+    end.command_sends++;
+  }
+
+  const int repeats = std::clamp(end.config.packet_repeats, 0, 5);
+  const int32_t sequence = end.channel.outgoing_sequence;
+  const Q3ClientEnd::Sent& before =
+      end.sent[size_t((sequence - 1 - repeats) & (kQ3SnapshotBackup - 1))];
+  const int count = std::min(end.move_number - before.move_number, kQ3MovesAMessage);
+  if (count >= 1) {
+    Q3Command list[kQ3MovesAMessage];
+    for (int i = 0; i < count; i++)
+      list[i] = end.moves[size_t((end.move_number - count + i + 1) & (kQ3MovesHeld - 1))];
+    // A delta only from the newest message, and only if that was a snapshot we could use.
+    const bool delta =
+        !end.config.no_delta && s.newest.valid && end.server_message == s.newest.message;
+    const uint32_t key =
+        q3_move_key(s.game.checksum_feed, end.server_message, s.command(s.command_sequence));
+    q3_write_client_moves(w, delta, key, {list, size_t(count)});
+    end.moves_out += uint64_t(count);
+  }
+  q3_write_client_end(w);
+  end.sent[size_t(sequence & (kQ3SnapshotBackup - 1))] = {end.move_number, now_ms};
+  end.last_send_ms = now_ms;
+  end.messages_out++;
+
+  q3_mask_client_message({buffer, w.size()}, end.challenge, s.commands);
+  uint8_t out[kQ3MaxPacket];
+  size_t n = q3_channel_transmit(end.channel, {buffer, w.size()}, out);
+  if (n) put(end, {out, n});
+  // A client's message rarely needs pieces; when it does they all go at once.
+  while (end.channel.sending_pieces) {
+    n = q3_channel_next_piece(end.channel, out);
+    if (n) put(end, {out, n});
+  }
+}
+
+void set_string(Q3ClientEnd& end, int index, std::string value) {
+  if (index < 0 || index >= kQ3ConfigStrings) return;
+  end.stream.game.strings[size_t(index)] = std::move(value);
+  if (index == kSystemInfo)
+    end.server_id = q3_number(q3_info_value(end.stream.game.strings[size_t(index)], "sv_serverid"));
+}
+
+// One new server command acted on and told.
+void take_command(Q3ClientEnd& end, int32_t sequence, int32_t now_ms) {
+  std::string text = end.stream.command(sequence);
+  std::vector<std::string> words;
+  q3_words(text, words);
+  const auto word = [&words](size_t i) { return i < words.size() ? words[i] : std::string(); };
+  if (word(0) == "disconnect") {
+    const std::string why = words.size() > 1 ? word(1) : "Server disconnected";
+    q3_client_disconnect(end, now_ms);
+    event(end, Q3ClientEvent::Kind::dropped, why);
+    return;
+  }
+  // A long config string comes in pieces: its start, middles, and the end that makes it whole.
+  if (word(0) == "bcs0") {
+    end.long_string = "cs " + word(1) + " \"" + word(2);
+    return;
+  }
+  if (word(0) == "bcs1") {
+    end.long_string += word(2);
+    return;
+  }
+  if (word(0) == "bcs2") {
+    text = end.long_string + word(2) + "\"";
+    end.long_string.clear();
+    words.clear();
+    q3_words(text, words);
+  }
+  if (word(0) == "cs") {
+    std::string value;
+    for (size_t i = 2; i < words.size(); i++) {
+      if (i > 2) value += ' ';
+      value += words[i];
+    }
+    set_string(end, q3_number(word(1)), std::move(value));
+  }
+  event(end, Q3ClientEvent::Kind::command, std::move(text), sequence);
+}
+
+void take_message(Q3ClientEnd& end, std::span<const uint8_t> message, int32_t now_ms) {
+  uint8_t plain[kQ3MaxMessage];
+  if (message.size() > sizeof plain) return;
+  std::memcpy(plain, message.data(), message.size());
+  const int32_t sequence = end.channel.incoming_sequence;
+  q3_mask_server_message(
+      {plain, message.size()}, end.challenge, sequence,
+      end.commands[size_t(q3_peek_acknowledged(message) & (kQ3ReliableCommands - 1))]);
+  end.server_message = sequence;
+  end.last_packet_ms = now_ms;
+  end.messages_in++;
+  Q3MessageNews news;
+  std::string error;
+  if (!q3_read_server_message(end.stream, sequence, {plain, message.size()}, news, error)) {
+    over(end, error);
+    return;
+  }
+  // An acknowledgement no server of ours could mean: nothing of ours is owed again for it.
+  if (end.stream.command_acknowledged < end.command_sequence - kQ3ReliableCommands)
+    end.stream.command_acknowledged = end.command_sequence;
+  if (news.game_state) {
+    end.game_states++;
+    end.long_string.clear();
+    set_string(end, kSystemInfo, end.stream.game.strings[size_t(kSystemInfo)]);
+    end.stage = Q3ClientStage::primed;
+    event(end, Q3ClientEvent::Kind::game_state);
+  }
+  for (int32_t c = news.first_command; c <= news.last_command; c++) {
+    take_command(end, c, now_ms);
+    if (end.stage == Q3ClientStage::idle) return;
+  }
+  if (news.snapshot && !news.snapshot_valid) end.snapshots_thrown++;
+  if (news.snapshot_valid) {
+    end.snapshots++;
+    if (end.stream.newest.delta_message >= 0) end.snapshots_delta++;
+    // In the game at the first snapshot the server made for a client in it.
+    if (end.stage == Q3ClientStage::primed && !(end.stream.newest.flags & kQ3SnapNotActive))
+      end.stage = Q3ClientStage::active;
+    event(end, Q3ClientEvent::Kind::snapshot, {}, sequence);
+  }
+}
+
+void take_out_of_band(Q3ClientEnd& end, const Address& from, std::span<const uint8_t> datagram,
+                      int32_t now_ms) {
+  Q3OobPacket packet;
+  if (!q3_read_oob(datagram, packet, false) || !ge::net::same_host(from, end.server)) return;
+  const std::string_view command = packet.command();
+  if (q3_same_word(command, "challengeResponse")) {
+    if (end.stage != Q3ClientStage::asking) return;
+    end.challenge = q3_number(packet.word(1));
+    end.stage = Q3ClientStage::connecting;
+    end.server = from;
+    end.tries = 0;
+    end.step_ms = kLongAgo;
+  } else if (q3_same_word(command, "connectResponse")) {
+    if (end.stage != Q3ClientStage::connecting) return;
+    end.server = from;
+    end.channel = Q3Channel{};
+    end.channel.client = true;
+    end.channel.qport = end.config.qport;
+    end.stage = Q3ClientStage::connected;
+    end.last_packet_ms = now_ms;
+    end.last_send_ms = kLongAgo;
+  } else if (q3_same_word(command, "print")) {
+    if (end.stage == Q3ClientStage::asking || end.stage == Q3ClientStage::connecting)
+      event(end, Q3ClientEvent::Kind::refused, packet.rest);
+  } else if (q3_same_word(command, "disconnect")) {
+    if (end.stage >= Q3ClientStage::connected && from == end.server &&
+        now_ms - end.last_packet_ms >= kDeafMs)
+      over(end, "Server disconnected for unknown reason");
+  }
+}
+
+}  // namespace
+
+const char* q3_client_stage_name(Q3ClientStage s) {
+  switch (s) {
+    case Q3ClientStage::idle:
+      return "idle";
+    case Q3ClientStage::asking:
+      return "asking";
+    case Q3ClientStage::connecting:
+      return "connecting";
+    case Q3ClientStage::connected:
+      return "connected";
+    case Q3ClientStage::primed:
+      return "primed";
+    case Q3ClientStage::active:
+      return "active";
+  }
+  return "?";
+}
+
+void q3_client_start(Q3ClientEnd& end, const Q3ClientConfig& config, Q3Send send) {
+  end = Q3ClientEnd{};
+  end.config = config;
+  end.send = std::move(send);
+}
+
+void q3_client_connect(Q3ClientEnd& end, const Address& server, int32_t now_ms) {
+  const Q3ClientConfig config = end.config;
+  Q3Send send = std::move(end.send);
+  q3_client_start(end, config, std::move(send));
+  end.server = server;
+  end.stage = Q3ClientStage::asking;
+  end.step_ms = kLongAgo;
+  end.last_packet_ms = now_ms;
+}
+
+void q3_client_receive(Q3ClientEnd& end, const Address& from, std::span<const uint8_t> datagram,
+                       int32_t now_ms) {
+  if (end.stage == Q3ClientStage::idle) return;
+  if (q3_is_out_of_band(datagram)) {
+    take_out_of_band(end, from, datagram, now_ms);
+    return;
+  }
+  if (end.stage < Q3ClientStage::connected || from != end.server) return;
+  std::span<const uint8_t> message;
+  if (q3_channel_process(end.channel, datagram, message) != Q3ChannelRead::message) return;
+  end.bytes_in += datagram.size();
+  take_message(end, message, now_ms);
+}
+
+void q3_client_frame(Q3ClientEnd& end, int32_t now_ms) {
+  switch (end.stage) {
+    case Q3ClientStage::idle:
+      return;
+    case Q3ClientStage::asking:
+    case Q3ClientStage::connecting: {
+      if (now_ms - end.step_ms < end.config.resend_ms) return;
+      end.step_ms = now_ms;
+      end.tries++;
+      if (end.stage == Q3ClientStage::asking) {
+        put(end, q3_oob_text("getchallenge"));
+        return;
+      }
+      std::string info = end.config.info.substr(0, kQ3InfoChars - 1);
+      q3_info_set(info, "protocol", std::to_string(kQ3Protocol));
+      q3_info_set(info, "qport", std::to_string(end.config.qport));
+      q3_info_set(info, "challenge", std::to_string(end.challenge));
+      put(end, q3_oob_connect(info));
+      return;
+    }
+    default:
+      break;
+  }
+  if (now_ms - end.last_packet_ms > end.config.timeout_ms) {
+    over(end, "Server connection timed out");
+    return;
+  }
+  if (end.stage == Q3ClientStage::connected && now_ms - end.last_send_ms >= kIdleMessageMs)
+    write_message(end, now_ms);
+}
+
+void q3_client_move(Q3ClientEnd& end, const Q3Command& move, int32_t now_ms) {
+  if (end.stage < Q3ClientStage::primed) return;
+  end.move_number++;
+  end.moves[size_t(end.move_number & (kQ3MovesHeld - 1))] = move;
+  const int32_t gap = 1000 / std::clamp(end.config.max_packets, 15, 125);
+  if (now_ms - end.last_send_ms < gap) return;
+  write_message(end, now_ms);
+}
+
+void q3_client_command(Q3ClientEnd& end, std::string_view text) {
+  if (end.stage < Q3ClientStage::connected) return;
+  // More unacknowledged than the ring holds: the link is broken.
+  if (end.command_sequence - end.stream.command_acknowledged >= kQ3ReliableCommands) {
+    over(end, "Client command overflow");
+    return;
+  }
+  end.command_sequence++;
+  end.commands[size_t(end.command_sequence & (kQ3ReliableCommands - 1))] = q3_wire_text(text);
+}
+
+void q3_client_set_info(Q3ClientEnd& end, std::string_view info) {
+  end.config.info = std::string(info);
+  if (end.stage >= Q3ClientStage::connected)
+    q3_client_command(end, "userinfo \"" + end.config.info + "\"");
+}
+
+void q3_client_disconnect(Q3ClientEnd& end, int32_t now_ms) {
+  if (end.stage >= Q3ClientStage::connected) {
+    q3_client_command(end, "disconnect");
+    for (int i = 0; i < 3 && end.stage != Q3ClientStage::idle; i++) write_message(end, now_ms);
+  }
+  end.stage = Q3ClientStage::idle;
+}
+
+}  // namespace shooters_edge::net
