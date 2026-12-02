@@ -110,7 +110,7 @@ TEST(a_record_copied_as_bytes_reads_back) {
   std::memcpy(&b, bytes, sizeof b);
   CHECK(b.origin[2] == 24.125f && b.ammo[15] == 200 && b.entity_event_sequence == 7);
   int32_t word = 0;  // the word at an offset is the field: a wire table reads it so
-  std::memcpy(&word, bytes + offsetof(gc::Q3PlayerState, ammo) + 15 * 4, 4);
+  std::memcpy(&word, bytes + offsetof(gc::Q3PlayerState, ammo) + 15 * sizeof(int32_t), 4);
   CHECK(word == 200);
 }
 
