@@ -23,6 +23,11 @@
 //   uses every entity its `target` names, in map order. `target_changelevel` ends the level (in
 //   deathmatch only with `dmflags` 4096), `target_speaker`, `target_explosion`, `target_secret`
 //   and `target_goal`.
+// - **Quake's maps** (classic remix): a map's own teleporters come with it. Quake's
+//   `trigger_teleport` takes a living player or monster whose box meets its brush's (grown a unit
+//   a side) to the first entity its `target` names: 27 units over it, turned its way, leaving at
+//   300 units/s the way it faces, with no hold, killing whoever stands there. One with a
+//   `targetname` works only for 0.2 s after each use.
 //
 // - **Turning movers**: `func_door_rotating` turns `distance` degrees (90) about its origin by the
 //   angular plain move (whole frames, then what is left, so it ends on its angles), on its yaw,

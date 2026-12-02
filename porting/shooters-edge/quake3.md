@@ -153,10 +153,30 @@ weapons, powers and stats.
 library. A table row is `<id>/<layer>/<id>_module.cpp` defining `<id>_<table>` as before. Tests
 are `tests/shooters_edge_q3_*_test.cpp` and leave with the module when `SE_GAMES` omits it.
 
-### M65h: the move (in progress)
+### M65h: the move (done)
 
 `genres/classic/q3_move.hpp`: `bg_pmove.c` and `bg_slidemove.c` as one pure function stepping a
 `Q3PlayerState` by a `Q3Command` over a world callback (a box trace with a contents mask, the
-contents at a point), raising the move's events into the state. Held bit for bit to recordings
-made by `porting/parity/q3-move/` (the original's two files compiled as they are against a small
-world of boxes, run through scripted command streams).
+contents at a point), raising the move's events into the state. `q3_move.cpp` is the body
+(`PmoveSingle` and everything it calls but the slide and the ground), `q3_collide.cpp` the
+collision (`PM_SlideMove`, `PM_StepSlideMove`, `PM_GroundTrace`, `PM_CorrectAllSolid`,
+`PM_GroundTraceMissed`, `PM_AddTouchEnt`), meeting at `q3_move_step.hpp` (`pml_t` and `pmove_t`
+as one `Q3Step`). `q3_defs.hpp` holds `bg_public.h`'s enumerations in our names, `q3_items.hpp`
+`bg_itemlist`.
+
+Held bit for bit by `porting/parity/q3-move/` (its README says how): the original's files compiled
+unchanged by `q3lcc` and `q3asm` with a small `vmMain`, run on our QVM, the traps answered from
+our world and libm. First run: 0 lines differ. What had to match and how:
+
+- `VectorNormalize`, `VectorLength`: `sqrt` in double of float products summed in float, rounded
+  to float (`sh::root_of`).
+- `AngleVectors`: `sin`/`cos` of `angle * (M_PI*2/360)` with the factor a FLOAT (0x3C8EFA35), the
+  call in double, the result rounded to float; products in float in the written order.
+- `trap_SnapVector`: round half to even to a whole number; a zero result is +0 (`q3_snap`).
+- `trace.entityNum` of a world hit: `ENTITYNUM_WORLD` when `fraction != 1`, else `ENTITYNUM_NONE`
+  (the server's `SV_Trace`).
+- `PMF_TIME_LAND` is set and never read by the move.
+
+From `bg_misc.c`: `BG_TouchJumpPad` is `q3_touch_jump_pad` (harness command 7; in the module
+`vectoangles`' pitch is float arithmetic throughout, so ours is too). `BG_EvaluateTrajectory` is
+not ported yet (the harness has commands for it, 5 and 6, for M65i's missiles).
