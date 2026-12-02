@@ -1,0 +1,653 @@
+{
+  "about": "Units of our GPL-side code that tools/similarity.mjs audit --side=gpl (make gpl-trace) flags against the sources in gpl-sources.json, each with why. A unit is matched by file and name; one that rises above its listed level is flagged again. `open: true` marks a trace not yet rewritten, with the roadmap row that owns it: it prints as OPEN on every run and fails nothing until the rewrite lands (then the entry goes). An entry without `open` is data that a file format or a protocol fixes, or an idiom, with the reason in words about our code. Never list a unit to make a new rewrite pass.",
+  "reviewed": [
+    {
+      "file": "games/shooters_edge/app/effects.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "open": true,
+      "why": "struct, numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/classicenhance/menu.cpp",
+      "name": "clock_text",
+      "level": "warn",
+      "open": true,
+      "why": "skeleton",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/client/cinematic.cpp",
+      "name": "to_picture",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/client/demo_dzip.cpp",
+      "name": "u32_at",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/labs/gpu_se_deaths_lab.cpp",
+      "name": "in_mover",
+      "level": "fail",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/menu/episodes.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "open": true,
+      "why": "names",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/net/net_module.hpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "open": true,
+      "why": "struct",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/net/qw_admin.cpp",
+      "name": "hex_digit",
+      "level": "warn",
+      "open": true,
+      "why": "names",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/net/qw_checksum_table.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "open": true,
+      "why": "struct, names, numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/net/qw_coach.cpp",
+      "name": "name_sides",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/q2/client/q2_demo_dm2.cpp",
+      "name": "entity_delta",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/net/q2_checksum_table.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "open": true,
+      "why": "struct, names, numbers",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/net/q2_net_server.cpp",
+      "name": "q2_misc_lines",
+      "level": "warn",
+      "open": true,
+      "why": "translation",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/net/q2_net.cpp",
+      "name": "write_q2_cmd",
+      "level": "warn",
+      "open": true,
+      "why": "names",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/server/q2_bar.hpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/server/q2_blend.cpp",
+      "name": "blend_frame",
+      "level": "fail",
+      "open": true,
+      "why": "struct",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/server/q2_combat.cpp",
+      "name": "sq_flash_value",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/server/q2_commands.cpp",
+      "name": "give",
+      "level": "warn",
+      "open": true,
+      "why": "translation",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/server/q2_map.cpp",
+      "name": "map_spawn",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/server/q2_native_abi.hpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "open": true,
+      "why": "struct",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/q2/server/q2_powers.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/server/q2_targets.cpp",
+      "name": "laser_colour",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/server/q2_wire_limits.cpp",
+      "name": "q2_entity_flags_ext",
+      "level": "warn",
+      "open": true,
+      "why": "names",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/server/q2_wire.cpp",
+      "name": "delta_flags",
+      "level": "warn",
+      "open": true,
+      "why": "names",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/rules/campaign_ai.cpp",
+      "name": "found_target",
+      "level": "warn",
+      "open": true,
+      "why": "comments",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/rules/campaign_q2.hpp",
+      "name": "sq_word",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/server/bi_monster.cpp",
+      "name": "new_chase_dir",
+      "level": "fail",
+      "open": true,
+      "why": "numbers",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/server/bi_monster.cpp",
+      "name": "turned_yaw",
+      "level": "fail",
+      "open": true,
+      "why": "names",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/server/commands.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "open": true,
+      "why": "names",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/server/qvm_calls.cpp",
+      "name": "dispatch",
+      "level": "fail",
+      "open": true,
+      "why": "struct",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/server/qvm_calls.cpp",
+      "name": "libm_call",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/server/qvm_server.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "open": true,
+      "why": "comments",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/sim/match.cpp",
+      "name": "key_of",
+      "level": "warn",
+      "open": true,
+      "why": "skeleton",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/sim/mod_api.hpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "open": true,
+      "why": "struct",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/sim/mod_host.cpp",
+      "name": "float_field",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/sim/mod_host.cpp",
+      "name": "int_field",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/sim/mod_host.cpp",
+      "name": "mod_has_hook",
+      "level": "fail",
+      "open": true,
+      "why": "struct",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/sim/mod_host.cpp",
+      "name": "vec_field",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/sim/qvm_program.cpp",
+      "name": "call",
+      "level": "warn",
+      "open": true,
+      "why": "translation, struct",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/sim/rules_api.hpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72b"
+    },
+    {
+      "file": "genres/brush/app/bsp_sky.cpp",
+      "name": "far_site_of",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "genres/brush/app/sky_box.hpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "open": true,
+      "why": "comments",
+      "row": "M72d"
+    },
+    {
+      "file": "genres/brush/cells.cpp",
+      "name": "plane_quad",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "genres/brush/compile/source.cpp",
+      "name": "axial_vecs",
+      "level": "fail",
+      "open": true,
+      "why": "names",
+      "row": "M72d"
+    },
+    {
+      "file": "genres/brush/trace.cpp",
+      "name": "box_side",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/protocol/wire.cpp",
+      "name": "from_hex",
+      "level": "warn",
+      "open": true,
+      "why": "names",
+      "row": "M72d"
+    },
+    {
+      "file": "genres/classic/q2_body.hpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q2_move.cpp",
+      "name": "categorise",
+      "level": "warn",
+      "open": true,
+      "why": "translation",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q2_move.cpp",
+      "name": "clip",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q2_move.cpp",
+      "name": "jump",
+      "level": "warn",
+      "open": true,
+      "why": "struct, names, skeleton",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q2_move.cpp",
+      "name": "run",
+      "level": "warn",
+      "open": true,
+      "why": "translation",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q2_move.cpp",
+      "name": "view",
+      "level": "fail",
+      "open": true,
+      "why": "numbers",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q3_body.hpp",
+      "name": "q3_blast_distance",
+      "level": "warn",
+      "open": true,
+      "why": "names",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q3_body.hpp",
+      "name": "q3_touches_item",
+      "level": "warn",
+      "open": true,
+      "why": "struct, names",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q3_collide.cpp",
+      "name": "q3_find_ground",
+      "level": "warn",
+      "open": true,
+      "why": "translation",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q3_collide.cpp",
+      "name": "q3_slide",
+      "level": "warn",
+      "open": true,
+      "why": "translation",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q3_move.cpp",
+      "name": "check_jump",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q3_move.cpp",
+      "name": "command_scale",
+      "level": "warn",
+      "open": true,
+      "why": "names",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q3_move.cpp",
+      "name": "finish_weapon_change",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q3_move.cpp",
+      "name": "footsteps",
+      "level": "fail",
+      "open": true,
+      "why": "translation",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q3_move.cpp",
+      "name": "q3_crash_land",
+      "level": "fail",
+      "open": true,
+      "why": "struct, translation",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q3_move.cpp",
+      "name": "q3_move",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q3_move.cpp",
+      "name": "q3_view_angles",
+      "level": "fail",
+      "open": true,
+      "why": "struct, names",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q3_move.cpp",
+      "name": "set_movement_dir",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q3_move.cpp",
+      "name": "step",
+      "level": "fail",
+      "open": true,
+      "why": "struct, translation",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q3_move.cpp",
+      "name": "view_axes",
+      "level": "fail",
+      "open": true,
+      "why": "struct",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q3_move.cpp",
+      "name": "water_events",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q3_move.cpp",
+      "name": "weapon",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/vweps.cpp",
+      "name": "basis_along",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "genres/classic/vweps.cpp",
+      "name": "norm3",
+      "level": "warn",
+      "open": true,
+      "why": "names",
+      "row": "M72d"
+    },
+    {
+      "file": "genres/move/wire.hpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/progs/qc_compile.cpp",
+      "name": "Compiler::constant_value",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "genres/rooms/build.cpp",
+      "name": "normalize",
+      "level": "warn",
+      "open": true,
+      "why": "names",
+      "row": "M72d"
+    },
+    {
+      "file": "genres/shooter/hull.cpp",
+      "name": "check_original",
+      "level": "warn",
+      "open": true,
+      "why": "names",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/shooter/physics.cpp",
+      "name": "fly_move",
+      "level": "warn",
+      "open": true,
+      "why": "translation",
+      "row": "M72a"
+    },
+    {
+      "file": "porting/parity/q3-arms/harness.c",
+      "name": "(file scope)",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "porting/parity/q3-arms/harness.c",
+      "name": "Pickup",
+      "level": "warn",
+      "open": true,
+      "why": "struct, names",
+      "row": "M72d"
+    },
+    {
+      "file": "porting/parity/q3-arms/harness.c",
+      "name": "SnapVectorTowards",
+      "level": "fail",
+      "open": true,
+      "why": "names",
+      "row": "M72d"
+    },
+    {
+      "file": "porting/parity/q3-arms/harness.c",
+      "name": "vmMain",
+      "level": "fail",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "tests/brush_sky_box_test.cpp",
+      "name": "turned",
+      "level": "fail",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "tests/shooter_usercmd_test.cpp",
+      "name": "TEST",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    }
+  ]
+}

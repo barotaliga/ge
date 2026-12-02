@@ -534,7 +534,8 @@ jobs:
 
   # THE ENGINE STAYS FREE OF GPL CODE: every MPL-2.0 file of the tree against every GPL source in
   # .agents/skills/lift/gpl-sources.json, function by function (tools/similarity.mjs audit, lift
-  # skill). An unreviewed warn or fail stops the PR. The sources are fetched at their pinned
+  # skill). An unreviewed warn or fail stops the PR. Then our GPL directories against the same
+  # sources (make gpl-trace): they are rewrites, and a rewrite must not trace back to its source. The sources are fetched at their pinned
   # commits and cached by the manifest's hash. Runs on every event the gates run on: it reads
   # the whole tree, so a change anywhere can only be judged with all of it.
   gpl-audit:
@@ -554,6 +555,10 @@ jobs:
           path: .cache/gpl-sources
           key: gpl-sources-${{ hashFiles('.agents/skills/lift/gpl-sources.json') }}
       - run: make gpl-audit ARGS="--html=gpl-audit.html"
+      # Our GPL directories against the same sources: a rewrite that traces back to what it was
+      # written from fails, unless it is listed as open under its roadmap row (lift skill § 7).
+      - if: always()
+        run: make gpl-trace ARGS="--html=gpl-trace.html"
       # Our own code across the licence line, whole (precheck runs it on the changed files).
       - if: always()
         run: make gpl-tree ARGS="--html=gpl-tree.html"
@@ -563,6 +568,7 @@ jobs:
           name: gpl-audit
           path: |
             gpl-audit.html
+            gpl-trace.html
             gpl-tree.html
           if-no-files-found: ignore
 

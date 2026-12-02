@@ -15,6 +15,9 @@
 #                    that licence
 #      gpl-audit     when the change reaches C or C++ or the audit: every MPL-2.0 file against
 #                    the GPL sources (`make gpl-audit`, about a minute; CI's gpl-audit job)
+#      gpl-trace     when the change reaches C or C++ in a GPL directory: the changed files against
+#                    the sources they were written from (`make gpl-trace`, about 80 s; whole
+#                    when the audit or its lists change)
 #      gpl-tree      when the change reaches C or C++: the changed files against our own code on
 #                    the other side of the licence line (`make gpl-tree`, about 15 s; CI runs it whole)
 #   5. build         every object and every program but the test executables, incremental
@@ -103,6 +106,12 @@ if grep -Eq '\.(c|h|cc|cpp|hpp|inc|inl)$|^tools/(similarity|code-tokens)\.mjs$|^
 fi
 # Code copied across the licence line inside our own tree (MPL from GPL, GPL-2.0 and GPL-3.0).
 changed_cxx="$({ grep -E '\.(c|h|cc|cpp|hpp|inc|inl)$' <<<"$touched" || true; } | while read -r f; do if [[ -f "$f" ]]; then echo "$f"; fi; done | paste -sd, -)"
+# Our GPL-side rewrites against the sources they port: far enough that none traces back.
+if grep -Eq '^tools/(similarity|code-tokens)\.mjs$|^\.agents/skills/lift/' <<<"$touched"; then
+  gate gpl-trace make -s gpl-trace || true
+elif [[ -n "$changed_cxx" ]] && node tools/similarity.mjs side --ours="$changed_cxx" | grep -q .; then
+  gate gpl-trace node tools/similarity.mjs audit --fetch --side=gpl --ours="$(node tools/similarity.mjs side --ours="$changed_cxx")" || true
+fi
 if [[ -n "$changed_cxx" ]]; then
   gate gpl-tree node tools/similarity.mjs tree --ours="$changed_cxx" || true
 fi

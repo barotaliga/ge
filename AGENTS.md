@@ -131,8 +131,9 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   A session that reads GPL source writes only to directories of that same licence (Quake's
   GPL-2.0-or-later source: GPL-2.0-or-later code, never a GPL-3.0 module; Doom 3's GPL-3.0 source:
   Doom 3's own module and nowhere else), so it taints nothing else.
-  Code copied closely (a table, a routine translated line by line) keeps its origin's copyright
-  line in the file's header beside ours (`docs/shooters-edge.md` § Licensing and the clean room).
+  Data a format or a protocol fixes and so must match (a checksum's table, a wire's layout) keeps
+  its origin's copyright line in the file's header beside ours; no routine is carried over
+  (`docs/shooters-edge.md` § Licensing and the clean room).
   **CLEAN ROOM FOR EVERYTHING ELSE.** GPL source for MPL code, and any source whose licence the
   code's tier cannot take (Quake 4's game SDK, unRAR's source, GPLv2-only code, code with no
   licence, v3 code for anything below the GPL-3.0 tier), is
@@ -149,6 +150,12 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   first (`node tools/lift.mjs read <spdx> --source=<project>`; the read hook,
   `tools/licence-guard.mjs`, records it on its own and denies the write) and precheck's `lift.mjs
   check` refuses code it changes elsewhere. Work elsewhere goes to another session.
+  **A REWRITE CANNOT BE TRACED TO ITS SOURCE.** The GPL tiers are a precaution, never leave to
+  carry code over: what a GPL session writes is the behaviour in our own split, order, names and
+  data, vastly different from the routine it was learnt from. `make gpl-trace` (CI's `gpl-audit`
+  job, and precheck) holds every file of the GPL directories against the same sources by the same
+  verdicts; a new rewrite lands passing, and a known trace is listed as open under its roadmap row
+  until it is rewritten (`lift` skill § 7).
   `make gpl-audit` (CI's `gpl-audit` job, and precheck) holds every MPL file, function by function,
   against every GPL source in `.agents/skills/lift/gpl-sources.json` (id Software's Quake,
   Quake II and Quake III Arena today); a source is listed there before it is read for this tree.

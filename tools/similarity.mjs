@@ -32,7 +32,14 @@
 //   node tools/similarity.mjs compare --source=<path>[,<path>...] --ours=<path>[,<path>...]
 //        [--show-source] [--json=<file>] [--md=<file>] [--html=<file>] [--top=<n>]
 //        [--fail=<coverage>] [--warn=<coverage>]
+//   node tools/similarity.mjs audit [--fetch] [--side=mpl|gpl] [--ours=<path>,...]
+//   node tools/similarity.mjs tree [--ours=<path>,...]
 //   node tools/similarity.mjs selftest
+//
+// `audit` holds one side of the tree against every source in gpl-sources.json: the MPL-2.0 side
+// (make gpl-audit: no GPL code in the engine) or, with --side=gpl, our GPL directories (make
+// gpl-trace: a rewrite must not be traceable to the source it was written from). `tree` holds our
+// own code across the licence line.
 //
 // The report is BLIND by default: it names our files, lines and functions and calls each source
 // function `src#<n>`, so the implementer of a clean room may run it and read it without reading
@@ -465,7 +472,9 @@ function report(results, srcUnits, args, { title, stale = [], strict = false, re
   }
   for (const k of stale)
     console.log(`STALE ${k.file} ${k.name}: listed as reviewed but no longer flagged; next: delete its entry from .agents/skills/lift/${reviewedFile}`);
-  if ((strict || reviewedFile !== "gpl-reviewed.json") && level === "fail")
+  if (reviewedFile === "gpl-trace-reviewed.json" && level === "fail")
+    console.log("next: each line above is GPL-side code of ours that can be traced to the source it was written from. In a session of that licence (lift skill § 0), rewrite the function from the behaviour in a structure of our own (its split, its order, its names, its data layout), held by its goldens and labs, then run `make gpl-trace` again. Data a file format or a protocol fixes (a checksum table, a wire layout) is listed in .agents/skills/lift/gpl-trace-reviewed.json with that reason; a trace that waits for its rewrite is listed there as open under its roadmap row (lift skill § 7)");
+  else if ((strict || reviewedFile !== "gpl-reviewed.json") && level === "fail")
     console.log(reviewedFile !== "gpl-reviewed.json"
       ? `next: for each line above, decide which side's code was written first (git log --follow on both files); code copied out of a GPL directory into a directory of another licence is rewritten through the clean room (lift skill § The clean-room lift); a shared idiom, or MPL code that a GPL directory took (allowed), is listed in .agents/skills/lift/${reviewedFile} with the reason`
       : `next: for each line above, read OUR function only (never the source) and either rewrite it from the facts in a structure of our own, or, when it is plainly an idiom or a coincidence (a formula, a standard's table, a switch of names), list it in .agents/skills/lift/${reviewedFile} with the reason (lift skill § The audit)`);
@@ -490,6 +499,7 @@ function report(results, srcUnits, args, { title, stale = [], strict = false, re
 // ---- audit: every MPL file of the tree against every GPL source in the manifest -----------------
 const MANIFEST = join(ROOT, ".agents/skills/lift/gpl-sources.json");
 const REVIEWED = join(ROOT, ".agents/skills/lift/gpl-reviewed.json");
+const TRACE_REVIEWED = join(ROOT, ".agents/skills/lift/gpl-trace-reviewed.json");
 const NOT_OURS = ["engine/core/libm/", "third_party/", "build/", "tests/golden/", ".cache/"];
 function fetchSource(src, dir) {
   mkdirSync(dir, { recursive: true });
@@ -501,14 +511,14 @@ function fetchSource(src, dir) {
 export function manifestSources() {
   return JSON.parse(readFileSync(MANIFEST, "utf8")).sources;
 }
-function mplFiles() {
+function sideFiles(gplSide) {
   const side = new Map();
   return execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).split("\n")
     .filter((f) => EXT.test(f) && !NOT_OURS.some((x) => f.startsWith(x)))
     .filter((f) => {
       const d = dirname(f) === "tests" ? f : dirname(f); // a test's licence is its own (by prefix)
       if (!side.has(d)) side.set(d, licenceOf(join(ROOT, f)).side);
-      return side.get(d) === "MPL-2.0";
+      return (side.get(d) === "MPL-2.0") !== gplSide;
     });
 }
 function audit(args) {
@@ -527,27 +537,63 @@ function audit(args) {
     const skip = (src.exclude ?? []).map((x) => join(dir, x));
     for (const f of walk(dir, []).filter((f) => !skip.some((x) => f === x || f.startsWith(x + "/")))) srcUnits.push(...units(readFileSync(f, "latin1"), `${src.name}/${relative(dir, f)}`));
   }
-  const files = args.ours ? args.ours.split(",").flatMap((p) => walk(resolve(ROOT, p), [])).map((f) => relative(ROOT, f)) : mplFiles();
-  const gpl = files.filter((f) => licenceOf(join(ROOT, f)).side !== "MPL-2.0");
-  if (gpl.length) console.log(`similarity audit: skipping ${gpl.length} file(s) on the GPL side (${gpl[0]}...): GPL code may resemble its GPL sources`);
-  const ourUnits = files.filter((f) => !gpl.includes(f)).flatMap((f) => units(readFileSync(join(ROOT, f), "latin1"), f));
-  const results = compare(ourUnits, srcUnits);
+  // --side=gpl is the trace audit: our GPL directories are rewrites of these same sources, and a
+  // rewrite must not be traceable to what it was written from (lift skill § 7).
+  const gplSide = args.side === "gpl";
+  if (args.side !== undefined && args.side !== "gpl" && args.side !== "mpl") {
+    console.error(`similarity audit: unknown --side "${args.side}"; next: --side=mpl (the default) or --side=gpl`);
+    return 2;
+  }
+  const isMpl = (f) => licenceOf(join(ROOT, f)).side === "MPL-2.0";
+  const named = args.ours
+    ? args.ours.split(",").filter(Boolean).filter((p) => existsSync(resolve(ROOT, p))).flatMap((p) => walk(resolve(ROOT, p), [])).map((f) => relative(ROOT, f)).filter((f) => !NOT_OURS.some((x) => f.startsWith(x)))
+    : null;
+  const other = (named ?? []).filter((f) => isMpl(f) === gplSide);
+  if (other.length && !gplSide) console.log(`similarity audit: skipping ${other.length} file(s) on the GPL side (${other[0]}...): they are held by --side=gpl (make gpl-trace)`);
+  const mine = named ? named.filter((f) => !other.includes(f)) : sideFiles(gplSide);
+  // The trace audit of a few files still reads the whole GPL side: what counts as an idiom is
+  // counted over every unit of ours, so a file scores alone as it does in the whole run.
+  const pick = named && gplSide ? ((only) => (u) => only.has(u.file))(new Set(mine)) : null;
+  const ourUnits = (pick ? sideFiles(true) : mine).flatMap((f) => units(readFileSync(join(ROOT, f), "latin1"), f));
+  const results = compare(ourUnits, srcUnits, pick);
   // A warn or a fail a person has looked at and found a coincidence is listed, with the reason;
   // anything else that is not a pass stops the audit. A unit that rises above its listed level
-  // is new again.
-  const reviewed = existsSync(REVIEWED) ? JSON.parse(readFileSync(REVIEWED, "utf8")).reviewed ?? [] : [];
+  // is new again. On the GPL side an entry may be `open`: a known trace not yet rewritten, with
+  // the roadmap row that owns it; it prints on every run and fails nothing until it is gone.
+  const listFile = gplSide ? TRACE_REVIEWED : REVIEWED;
+  const reviewed = existsSync(listFile) ? JSON.parse(readFileSync(listFile, "utf8")).reviewed ?? [] : [];
   const key = (u) => `${u.file}|${u.name}`;
   const byKey = new Map(reviewed.map((k) => [`${k.file}|${k.name}`, k]));
   const rank = { pass: 0, warn: 1, fail: 2 };
   for (const x of results) {
     const k = byKey.get(key(x.ours));
-    if (x.level !== "pass" && k && rank[x.level] <= rank[k.level]) x.level = "reviewed";
+    if (x.level !== "pass" && k && rank[x.level] <= rank[k.level]) { x.level = k.open ? "open" : "reviewed"; if (gplSide) x.note = k.open && k.row ? `open: waits for its rewrite under ${k.row} (docs/goals/${k.row}.md)` : k.why; }
   }
-  const stale = args.ours ? [] : reviewed.filter((k) => !results.some((x) => x.level === "reviewed" && key(x.ours) === `${k.file}|${k.name}`));
+  if ("write-open" in args) return writeOpen(results, reviewed, args["write-open"]);
+  const stale = args.ours ? [] : reviewed.filter((k) => !results.some((x) => (x.level === "reviewed" || x.level === "open") && key(x.ours) === `${k.file}|${k.name}`));
   return report(results, srcUnits, args, {
-    title: `${files.length - gpl.length} MPL files against ${manifestSources().map((s) => s.name).join(", ")}`,
-    stale, strict: true,
+    title: `${mine.length} ${gplSide ? "GPL" : "MPL"} files against ${manifestSources().map((s) => s.name).join(", ")}`,
+    stale, strict: true, reviewedFile: gplSide ? "gpl-trace-reviewed.json" : "gpl-reviewed.json",
   });
+}
+// The trace audit's first list (and its refresh after a threshold change): every unit flagged and
+// not yet listed becomes an `open` entry under the row given, the listed ones kept as they are.
+function writeOpen(results, reviewed, row) {
+  const have = new Set(reviewed.map((k) => `${k.file}|${k.name}`));
+  const rank = { warn: 1, fail: 2 };
+  const add = new Map();
+  for (const x of results) {
+    if (x.level !== "warn" && x.level !== "fail") continue;
+    const k = `${x.ours.file}|${x.ours.name}`;
+    if (have.has(k)) { console.error(`similarity audit: ${k} rose above its listed level; next: raise its level in gpl-trace-reviewed.json by hand, with the reason`); return 1; }
+    const e = add.get(k);
+    if (!e || rank[x.level] > rank[e.level]) add.set(k, { file: x.ours.file, name: x.ours.name, level: x.level, open: true, row: row || undefined, why: x.r.verdict.why.join(", ") });
+  }
+  const all = [...reviewed, ...add.values()].sort((a, b) => a.file.localeCompare(b.file) || a.name.localeCompare(b.name));
+  const doc = JSON.parse(readFileSync(TRACE_REVIEWED, "utf8"));
+  writeFileSync(TRACE_REVIEWED, JSON.stringify({ ...doc, reviewed: all }, null, 2) + "\n");
+  console.log(`similarity audit: ${add.size} open entr${add.size === 1 ? "y" : "ies"} added to .agents/skills/lift/gpl-trace-reviewed.json (${all.length} listed)`);
+  return 0;
 }
 
 // ---- tree: our own code across the licence line ---------------------------------------------
@@ -769,6 +815,11 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.
   if (cmd === "compare") process.exit(run(args));
   else if (cmd === "audit") process.exit(audit(args));
   else if (cmd === "tree") process.exit(tree(args));
+  else if (cmd === "side") { // the files of --ours on the GPL side, comma-separated (precheck)
+    const list = (args.ours ?? "").split(",").filter((f) => f && EXT.test(f) && existsSync(join(ROOT, f)) && !NOT_OURS.some((x) => f.startsWith(x)) && licenceOf(join(ROOT, f)).side !== "MPL-2.0");
+    if (list.length) console.log(list.join(","));
+    process.exit(0);
+  }
   else if (cmd === "selftest") process.exit(selftest() ? 0 : 1);
   else {
     console.error("similarity: unknown command; next: node tools/similarity.mjs compare --source=<path> --ours=<path> (or selftest)");
