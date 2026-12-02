@@ -58,7 +58,8 @@ ge::shooter::Teleporters q2_pushers(const ge::brush::Map& map);
 ge::shooter::Teleporters level_pushers(const ge::brush::Map& map);
 
 // Quake II's arrival on its packed state: there, still, held, the view turned to the teleporter's
-// angles from those of the command that touched it (`cmd_angles`, 65536ths of a turn).
+// angles from those of the command that touched it (`cmd_angles`, 65536ths of a turn). One of
+// Quake's teleporters, met on one of its maps (no hold, a velocity): there at that velocity, free.
 void q2_teleport_state(Q2State& s, const ge::shooter::Teleporter& t, const int16_t cmd_angles[3]);
 // Quake II's push on its packed state: the velocity, each axis held to ±4095, off the ground.
 void q2_push_state(Q2State& s, const ge::shooter::Teleporter& t);

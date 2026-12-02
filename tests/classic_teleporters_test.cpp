@@ -61,6 +61,14 @@ TEST(quakes_teleporters_are_read_off_the_trigger_and_its_marker) {
   CHECK_MSG(t[0].velocity.y > 299.9f && t[0].velocity.x < 0.01f && t[0].velocity.x > -0.01f,
             std::to_string(t[0].velocity.x) + "," + std::to_string(t[0].velocity.y));
   CHECK(gc::level_teleporters(m).size() == 1);
+  // Met by Quake II's move (its rules on this map): there at the leaving speed, with no hold.
+  gc::Q2State s;
+  s.flags = gc::kSqTimeTeleport;
+  s.time = 9;
+  const int16_t cmd[3] = {0, 0, 0};
+  gc::q2_teleport_state(s, t[0], cmd);
+  CHECK(s.origin[0] == 4000 && s.origin[2] == 408 && s.velocity[1] == 2400);
+  CHECK((s.flags & gc::kSqTimeTeleport) == 0 && s.time == 0 && s.delta_angles[1] == 16384);
 }
 
 TEST(quake_iis_teleporters_are_the_box_over_the_disc_and_the_held_arrival) {
