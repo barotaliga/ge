@@ -609,6 +609,11 @@ struct PlayerState {
   // The rules work the view out themselves (Quake II's: RulesWorld's `view_set`): `view_ofs` is
   // their eye with its bob, `kick` the angles they add (degrees), `v_angle` the dead view's.
   bool rules_view = false;
+  // The eye stands this far, in units, up each of the map's axes from where the view works it
+  // out, so it never lies exactly on a plane of the map (a place comes over the wire in steps):
+  // a 32nd of a unit, a 16th under rules that work the view out themselves (Quake II's). A
+  // texel's edges on the screen follow it, so the software look needs it to the bit.
+  float eye_nudge = 1.0f / 32;
   sh::Vec3f kick;
   float fov = 0;  // the field of view the rules hold the view to, degrees (0: the player's own)
   // Quake II's rules run a frame every tenth: the frame's number, the seconds since it (-1: no

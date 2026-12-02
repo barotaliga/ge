@@ -440,6 +440,9 @@ void run(gl::Lab& lab) {
         q2->players[0].move.velocity[k] = 0;
       }
     } else if (l.server != nullptr && l.server->sv.num_edicts > 1) {
+      // Where the original's client saw him: its wire carries a place in eighths of a unit, cut
+      // toward 0, and its eye stands on that (the state's origin is its server's).
+      for (float& p : pos) p = std::trunc(p * 8) / 8;
       l.server->sv.edicts[1].origin = {pos[0], pos[1], pos[2]};
       l.server->sv.edicts[1].velocity = {};
       l.server->sv.edicts[1].v_angle = {ang[0], ang[1], ang[2]};  // the eye's view, as drawn

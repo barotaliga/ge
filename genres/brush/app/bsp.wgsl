@@ -192,8 +192,12 @@ struct Mover {
 // the atlas's places and mips) and its colourmap (Scene::colormap: 256 x 64, row 0 the brightest).
 @group(1) @binding(19) var palette_indices: texture_2d<f32>;
 @group(1) @binding(20) var colormap: texture_2d<f32>;
-// The software look's mip a face (bsp_draw.hpp's soft_face_mips): a vertex's level, four a word.
+// The software look's word a vertex (bsp_draw.hpp's soft_face_mips): its face's level in the low
+// two bits, its face's number (from 1) above.
 @group(1) @binding(21) var<storage, read> soft_mips: array<u32>;
+// The software look's face numbers ("bsp.ids", fs_ids): the number of the face nearest at each
+// pixel, or a 1 x 1 blank.
+@group(1) @binding(22) var face_ids: texture_2d<f32>;
 // bsp_draw.hpp's kGridX, kGridY, kGridZ and kGridCells
 const kGridDims = vec3f(32.0, 16.0, 32.0);
 const kGridCells = 16384u;
@@ -253,8 +257,8 @@ struct VsOut {
   @location(5) @interpolate(flat) kind: u32,
   @location(6) lm2: vec2f,
   @location(7) @interpolate(flat) styles: u32,
-  // the software look's mip for the face (`soft_mips`)
-  @location(8) @interpolate(flat) mip: u32,
+  // the software look's word for the face (`soft_mips`): its mip, its number above
+  @location(8) @interpolate(flat) face: u32,
 };
 
 // The light styles: a texture's frame played at five a second, a style's level now.
@@ -307,9 +311,9 @@ fn vs_main(v: VsIn, @builtin(vertex_index) vi: u32) -> VsOut {
   o.lm = v.lm;
   o.nrm = turned(mover_turn, v.nrm);
   o.rect = v.rect;
-  o.mip = 0u;
-  if (bsp.soft.w > 0.5 && vi / 4u < arrayLength(&soft_mips)) {
-    o.mip = (soft_mips[vi / 4u] >> (8u * (vi % 4u))) & 255u;
+  o.face = 0u;
+  if (bsp.soft.w > 0.5 && vi < arrayLength(&soft_mips)) {
+    o.face = soft_mips[vi];
   }
   // An animated texture: the sequence's frame now, from this texture's own place in it.
   let count = (v.anim >> 16u) & 127u;
@@ -737,31 +741,54 @@ fn soft_scale(p: vec3f, dx: vec2f, dy: vec2f, dpx: vec3f, dpy: vec3f, ng: vec3f)
   return max(xs, ys) / z * adjust;
 }
 
-// THE SOFTWARE LOOK'S MIP: the level a face's texels are read from, by how many screen pixels a
-// texel spans where the face is nearest (`scale`): 0 from 1 up, 1 from 0.4, 2 from 0.2, else 3,
-// never finer than r_picmip's.
 // THE SOFTWARE LOOK'S SPANS: the software renderers find a face's texel exactly only every 8
 // pixels along a row (a knot), as 16.16 fixed point in the mip's texels, and step in a straight
-// line between knots by the difference shifted down 3 (rounded toward -inf). `st` the texel at
-// this pixel (mip 0), `q` its 1/w, `dsq` and `dq` the steps of st q and q a pixel right, `x` the
-// pixel's centre. The knots stand at whole multiples of 8 on the row.
-fn soft_span(st: vec2f, q: f32, dsq: vec2f, dq: f32, x: f32, k: u32) -> vec2f {
-  let px = floor(x);
-  let x0 = px - (px - 8.0 * floor(px / 8.0));
+// line between knots by the difference shifted down 3 (rounded toward -inf). The knots count from
+// where the face's run of pixels on the row starts (the face is the nearest from there to this
+// pixel: `face_ids`); the run's last span, of 1 to 8 pixels, ends on a knot at its last pixel and
+// steps by the difference divided by its pixels less one (rounded toward 0). `st` the texel at
+// this pixel (mip 0), `q` its 1/w, `dsq` and `dq` the steps of st q and q a pixel right, `at` the
+// pixel, `face` the face's number. With no face numbers the knots stand at whole multiples of 8.
+fn soft_span(st: vec2f, q: f32, dsq: vec2f, dq: f32, at: vec2f, k: u32, face: u32) -> vec2f {
+  let p = vec2i(floor(at));
+  let size = vec2i(textureDimensions(face_ids));
+  var x0 = p.x - (p.x & 7);
+  var count = 9;  // the pixels from x0 to the run's end, 9 when the run goes on past this span
+  let me = f32(face);
+  if (size.x > 1 && all(p < size) && textureLoad(face_ids, p, 0).r == me) {
+    var first = p.x;
+    while (first > 0 && textureLoad(face_ids, vec2i(first - 1, p.y), 0).r == me) {
+      first--;
+    }
+    x0 = first + ((p.x - first) & ~7);
+    var end = p.x + 1;
+    while (end <= x0 + 8 && end < size.x && textureLoad(face_ids, vec2i(end, p.y), 0).r == me) {
+      end++;
+    }
+    count = end - x0;
+  }
   let scale = 65536.0 / f32(1u << k);
-  let a = x0 - px;
+  let a = f32(x0 - p.x);
+  let n = f32(select(8, count - 1, count <= 8));
   let q0 = q + a * dq;
-  let q1 = q + (a + 8.0) * dq;
+  let q1 = q + (a + n) * dq;
   if (abs(q0) < 1e-12 || abs(q1) < 1e-12) {
     return st;
   }
-  let s0 = vec2i((st * q + a * dsq) / q0 * scale);
-  let s1 = vec2i((st * q + (a + 8.0) * dsq) / q1 * scale);
-  let s = s0 + i32(px - x0) * ((s1 - s0) >> vec2u(3u));
+  let s0 = vec2i(floor((st * q + a * dsq) / q0 * scale));
+  let s1 = vec2i(floor((st * q + (a + n) * dsq) / q1 * scale));
+  var step = (s1 - s0) >> vec2u(3u);
+  if (count <= 8) {
+    step = select(vec2i(0), (s1 - s0) / max(count - 1, 1), count > 1);
+  }
+  let s = s0 + (p.x - x0) * step;
   let texel = vec2f(s >> vec2u(16u));
   return (texel + 0.5) * f32(1u << k);
 }
 
+// THE SOFTWARE LOOK'S MIP: the level a face's texels are read from, by how many screen pixels a
+// texel spans where the face is nearest (`scale`): 0 from 1 up, 1 from 0.4, 2 from 0.2, else 3,
+// never finer than r_picmip's.
 fn soft_mip(scale: f32) -> u32 {
   var k = 3u;
   if (scale >= 1.0) {
@@ -1397,6 +1424,12 @@ fn second_view() -> bool {
 // bsp_fog.hpp's volumes), the dust of a hall, the haze over a pool of lava. With neither, the
 // colour comes back as it came, so a map with no fog draws the bits it drew.
 // The far side's fragments are dropped before they are shaded: most of the mirror's.
+// THE SOFTWARE LOOK'S FACE NUMBERS ("bsp.ids"): the face's number where it is the nearest.
+@fragment
+fn fs_ids(in: VsOut) -> @location(0) vec4f {
+  return vec4f(f32(in.face >> 2u), 0.0, 0.0, 1.0);
+}
+
 @fragment
 fn fs_main(in: VsOut) -> FsOut {
   let second = second_view();
@@ -1650,11 +1683,11 @@ fn shade(in: VsOut) -> FsOut {
     let extra = i32(round(max(max(dl.r, dl.g), dl.b) * 128.0 * 12.0 * bsp.soft.y));
     var k = soft_mip(soft_scale(in.world, dx, dy, dpx, dpy, ng));
     if (bsp.soft.w > 0.5) {  // the face's own level, from where it comes nearest the eye
-      k = max(in.mip, u32(max(bsp.detail.x, 0.0)));
+      k = max(in.face & 3u, u32(max(bsp.detail.x, 0.0)));
     }
     var sst = st;
     if (!warped) {
-      sst = soft_span(st, span_q, span_dsq, span_dq, in.clip.x, k);
+      sst = soft_span(st, span_q, span_dsq, span_dq, in.clip.xy, k, in.face >> 2u);
     }
     out.colour = vec4f(soft_texel(sst, in.rect, k, in.lm, in.styles, extra) * white, 1.0);
     return out;

@@ -96,8 +96,16 @@ data in its content row (`genres/classic/content/profile.hpp`: `colormap`, `ligh
 - **Stepped in 16-texel blocks.** The row is interpolated down a block's left and right edges and
   stepped across each row of it, in integers, as the original's block filler: the blocks show.
 - **Quake II's light is grey:** its RGB lightmap becomes the brightest channel (ties to blue).
-- **One mip a face**, picked from the nearest point of the face inside the view and the texture's
-  scale on it (`soft_face_mips` on the CPU each frame, a byte per vertex); texels point-sampled.
+- **One mip a face**, picked from the nearest point of the face inside the view and the mean
+  length of the texture's two axes as the map stores them (`Surface::axes`: a sloped face's axes
+  are longer than its texels lie along it, and the originals read the axes) (`soft_face_mips` on
+  the CPU each frame, a word per vertex); texels point-sampled.
+- **Texels in 8-pixel spans** (`soft_span`): along a row a face's texel is exact only every 8
+  pixels (16.16 fixed point in the mip's texels) and steps in a straight line between, the
+  difference shifted down 3. The spans count from where the face's run of pixels on the row
+  starts, and the run's last span ends exactly on its last pixel, its step the difference divided.
+  A fragment finds its run in the face numbers "bsp.ids" draws before the faces (a number a
+  pixel, `fs_ids`), scanning left to the run's start and right to the span's end.
 - **Quake's sky:** the two layers scrolled in the software sky's projection (the view ray's height
   tripled), the front layer see-through at index 0.
 - **The liquids' ripple** (`soft_ripple`): a warped face read from mip 0 at any distance, unlit
