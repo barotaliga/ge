@@ -1454,7 +1454,10 @@ int listen_advance(Listen& l, double wall_s, const sh::MoveCmd& cmd) {
   int n = 0;
   // The impulse is sent once, in the first of the frames due: a slow wall frame runs several,
   // and a toggle (a pack's alternate rockets) sent in each would flip as many times.
+  // A button down in a wall frame that runs no server frame (a quick click between two of them)
+  // goes with the next one that runs.
   sh::MoveCmd c = cmd;
+  c.buttons |= std::exchange(l.taps, uint8_t{0});
   while (l.owed >= tic && n < kMostFrames && l.pending_map.empty() && l.cinematic.empty() &&
          l.server != nullptr) {
     l.owed -= tic;
@@ -1465,6 +1468,7 @@ int listen_advance(Listen& l, double wall_s, const sh::MoveCmd& cmd) {
       l.cinematic = rc->take_cinematic(l.rules->rules);  // the world waits while it plays
   }
   if (l.owed > tic) l.owed = 0;  // a stall: the time is dropped, never paid down
+  if (n == 0 && l.server != nullptr) l.taps = c.buttons;
   return n;
 }
 
@@ -1481,6 +1485,7 @@ PlayerState player_state(const Listen& l) {
   p.view_ofs = me.view_ofs;
   if (const sv::PlayerNumbers& n = l.server->world.clients[0].numbers; n.view_set) {
     p.rules_view = true;
+    p.eye_nudge = 1.0f / 16;
     p.view_ofs = {n.view_offset[0], n.view_offset[1], n.view_offset[2]};
     p.kick = {n.kick[0], n.kick[1], n.kick[2]};
     p.fov = n.fov;

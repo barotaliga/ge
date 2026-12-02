@@ -47,6 +47,12 @@ struct LiquidRows {
   double lava_cover = 0.3;   // the share of the lava crusted over (the classic's lava is molten)
   // degrees C: the melt, cooler than a basalt's 1150 so its light sits among the torch-lit rooms
   double lava_core = 1000;
+  // How much of a black body's glow the melt gives off: far under a real melt's 0.9, so the lava
+  // glows among the map's own light and does not wash the room round it out.
+  double lava_emissivity = 0.05;
+  // The slime's fumes: how high they stand and how thick they are, as shares of its row's own
+  // (a classic map's slime sits in small rooms, where a row's full fumes fill the view).
+  double slime_fume_height = 0.5, slime_fume_density = 0.6;
   // m: a crust plate's size and a young plate's crack (the classic's lava is fine-grained: its
   // texture's cells are a hand across, so the plates are too)
   double lava_plate = 0.25;
@@ -128,6 +134,11 @@ void relay_liquid_wind(gpu::Device& device, render::Water& water, LiquidWorld& w
 // The pools' pace changed (Options::water_pace, r_water_speed): every water body restaged at it.
 void relay_liquid_pace(gpu::Device& device, render::Water& water, const LiquidWorld& world,
                        double pace);
+// The player's amounts (Options::lava_bright, r_lava_bright; Options::slime_fumes,
+// r_slime_fumes) staged on the lava and slime bodies before a frame prepares them: the melt's
+// glow as a share of `rows.lava_emissivity`, the fumes' height as a share of the rows' (0: none).
+void relay_liquid_amounts(render::Liquids& liquids, const LiquidRows& rows, double lava_bright,
+                          double slime_fumes);
 // The room's light round the pools (each its bed's light off the lightmaps, else `rows.room`),
 // floored like the walls (bsp_draw.hpp's `minlight`, in the lightmaps' units, times the
 // renderer's brightness): sqrt(light^2 + (minlight brightness)^2).

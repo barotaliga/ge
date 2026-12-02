@@ -11,12 +11,12 @@
 //     rebaked light, the live flames' light, the glowing texels, our effects and the marks.
 //  2  drawn at half the window's size, crisp.
 //  3  smoothed and sharpened (r_scale_smooth, r_scale_sharpen 0.8); the surfaces' relief and
-//     depth, fog, weather, bloom; the walls' shadows, our water (still) and sky (its mean cloud),
+//     depth, fog, weather, bloom; the live shadows, our water (still) and sky (its mean cloud),
 //     the heat haze and the fumes.
 //  4  the cloud layer, the water's chop and reflection, the glossy floors', the contact shade and
 //     the figures' shadows, still at half size.
 //  5  the window's full size, without the shadows, water, sky, haze and fumes.
-//  6  the walls' shadows, our water and sky, the depth, the haze and the fumes again.
+//  6  the live shadows, our water and sky, the depth, the haze and the fumes again.
 //  7  the cloud layer, the water's chop and reflection, the glossy floors' reflections.
 //  8  the contact shade, the figures' shadows hard-edged.
 //  9  the shadows soft and from every light, the room mirrored whole in the water, the sun's
@@ -171,9 +171,9 @@ void add_quality(ge::console::Console& con, QualityAuto* automatic) {
       "every picture setting at once; change one of them yourself and the level reads custom.",
       "0: the classic look, drawn at a quarter of the window's size; 1: the modern look, enhanced "
       "textures, models and light, still a quarter size; 2: drawn at half the window's size; 3: "
-      "smoothed and sharpened, with relief, fog, weather, bloom and the walls' shadows; 4: "
+      "smoothed and sharpened, with relief, fog, weather, bloom and live shadows; 4: "
       "clouds, rippling water, reflections and the figures' shadows, at half size; 5: the full "
-      "window's size, without the costly effects; 6: the walls' shadows, water and sky again; 7: "
+      "window's size, without the costly effects; 6: live shadows, water and sky again; 7: "
       "clouds, rippling water and reflections; 8: soft contact shadows and the figures' shadows; "
       "9: soft shadows from every light, the water's mirror and the far land (the default); 10: "
       "every map light casting the figures' shadows");

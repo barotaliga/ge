@@ -24,6 +24,7 @@
 
 #include "check.hpp"
 #include "net/address.hpp"
+#include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/net/q3_net_client.hpp"
 #include "shooters_edge/q3/net/q3_net_server.hpp"
 #include "shooters_edge/q3/net/q3_trial.hpp"
@@ -35,6 +36,7 @@ namespace {
 
 namespace cn = shooters_edge::net;
 namespace gn = ge::net;
+namespace sc = shooters_edge::client;
 
 struct Mail {
   gn::Address from;
@@ -301,6 +303,28 @@ TEST(a_client_that_asks_for_whole_snapshots_gets_them) {
   t.run(2000);
   CHECK(t.server.slots[0].snapshots_delta == 0 && t.server.slots[0].snapshots_whole > 30);
   CHECK(ann.end.snapshots_delta == 0 && ann.snapshots_unequal == 0 && ann.snapshots_checked > 30);
+}
+
+// The client end's tap hands over every server message unmasked: appended block by block they
+// are a recording, and the recording's reader sees the session the client saw.
+TEST(a_sessions_messages_kept_are_a_recording) {
+  Table t;
+  Seat& ann = t.sit();
+  std::vector<uint8_t> file;
+  ann.end.on_message = [&file](int32_t sequence, std::span<const uint8_t> message) {
+    sc::q3_demo_append(file, sequence, message);
+  };
+  t.run(2000);
+  sc::q3_demo_end(file);
+  CHECK(sc::is_q3_demo(file));
+  sc::Q3DemoFacts facts;
+  std::string error;
+  CHECK(sc::q3_demo_facts(file, facts, error));
+  CHECK(facts.map == "q3table" && facts.game_states == 1 && facts.unusable == 0);
+  // The reader counts the empty snapshots of the way in too; the end counts them the same.
+  CHECK(facts.snapshots == int32_t(ann.end.snapshots) && facts.snapshots > 30);
+  CHECK(facts.messages == int32_t(ann.end.messages_in));
+  CHECK(facts.last_time == ann.end.stream.newest.server_time);
 }
 
 // The connect packet of the adaptive code's test: what the original program packed.

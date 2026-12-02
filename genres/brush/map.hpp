@@ -96,6 +96,10 @@ struct Surface {
   // from its normal (46: a compiler may wind them either way). A reader of the file's own order
   // swaps each triangle's last two corners back. Not in `map_digest`.
   bool turned = false;
+  // The mean length of the texture's two axes as the map stores them, texels a map unit (29,
+  // BSP2, 38: a face that slopes has longer axes than its texels lie along it); 1 where the family
+  // stores none (46). Not in `map_digest`: the vertices' texels follow from the same axes.
+  float axes = 1;
 };
 
 // What a liquid surface is, as the reader marks it: the renderer, the light bake and a game read

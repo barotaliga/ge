@@ -236,14 +236,14 @@ void plat_curve(int fps) {
   const int lift = h->named("func_plat");
   const float top = h->s().entities[size_t(lift)].origin.z;
   sv::map_use_targets(h->s(), h->named("trigger_relay"), -1);
-  const float want[] = {0, 5, 15, 30, 50, 70, 90, 107, 119, 126, 128};
+  const float want[] = {0, 5, 15, 30, 50, 70, 90, 107.5f, 120, 127.5f, 130};
   for (const float w : want) {
     frames(*h, 1);
     const float down = top - h->s().entities[size_t(lift)].origin.z;
     CHECK_MSG(down > w - 0.07f && down < w + 0.07f, std::to_string(w) + " " + std::to_string(down));
   }
   frames(*h, 1);
-  CHECK(h->s().entities[size_t(lift)].origin.z == top - 128);  // at rest at the bottom
+  CHECK(h->s().entities[size_t(lift)].origin.z == top - 130);  // at rest at the bottom
   CHECK(h->s().entities[size_t(lift)].velocity.z == 0);
 }
 
@@ -265,7 +265,7 @@ TEST(at_sv_fps_40_a_door_opens_and_closes_in_the_same_time_and_frames_still_coun
   run(*h, 8 * 10, 200);
   CHECK(door.state != 0);
   run(*h, 8 * 10);
-  CHECK(door.origin.z == 120);
+  CHECK(door.origin.z == 122);
   place(*h, -600, 0, 24);
   run(*h, 8 * 40);
   CHECK(door.origin.z == 0 && door.state == 0);
@@ -280,8 +280,8 @@ TEST(a_player_on_the_lowered_plat_rides_it_up) {
   auto h = open_hall();
   run(*h, 40);
   sv::map_use_targets(h->s(), h->named("trigger_relay"), -1);
-  frames(*h, 20);  // down at the bottom: its top 8 above the floor
-  place(*h, 448, 0, 8 + 24 + 1);
+  frames(*h, 20);  // down at the bottom: its top 6 above the floor
+  place(*h, 448, 0, 6 + 24 + 1);
   run(*h, 8 * 25);  // into the field above it: it rises, and him with it
   CHECK_MSG(z_of(h->p()) > 136 + 23 && z_of(h->p()) < 136 + 26, std::to_string(z_of(h->p())));
   CHECK(h->e("func_plat").origin.z == 0);
@@ -299,7 +299,7 @@ TEST(a_door_opens_for_a_player_stops_shots_while_shut_and_closes_after_its_wait)
   run(*h, 8 * 10, 200);  // toward it: into its field, which reaches 64 out
   CHECK(door.state != 0);
   run(*h, 8 * 10);
-  CHECK(door.origin.z == 120);  // up by its height less the lip
+  CHECK(door.origin.z == 122);  // up by its height (bounds a unit wider each side) less the lip
   place(*h, -600, 0, 24);       // away from its field
   run(*h, 8 * 40);              // 3 s open, then down at 200 units/s
   CHECK(door.origin.z == 0 && door.state == 0);
@@ -475,7 +475,7 @@ TEST(in_coop_the_plat_waits_coop_elevator_delay_for_the_others) {
   sv::map_use_targets(h->s(), h->named("trigger_relay"), -1);
   frames(*h, 20);
   const float bottom = h->e("func_plat").origin.z;
-  place(*h, 448, 0, 8 + 24 + 1);
+  place(*h, 448, 0, 6 + 24 + 1);
   frames(*h, 8);  // 0.8 s: still waiting
   CHECK_MSG(h->e("func_plat").origin.z == bottom, std::to_string(h->e("func_plat").origin.z));
   frames(*h, 25);  // past the second, and up
@@ -521,14 +521,14 @@ TEST(a_monster_on_the_lowered_plat_rides_it_up_and_one_at_a_door_opens_it) {
   place(*h, -900, 200, 24);
   sv::Q2Entity& m = h->e("monster_infantry");
   sv::map_use_targets(h->s(), h->named("trigger_relay"), -1);
-  frames(*h, 20);  // the plat down: its top 8 above the floor
-  m.origin = {416, -20, 8 + 24 + 1};
+  frames(*h, 20);  // the plat down: its top 6 above the floor
+  m.origin = {416, -20, 6 + 24 + 1};
   h->s().monsters[0].enemy = -1;  // whatever it saw before she hid
   frames(*h, 3);                  // settled on it
-  CHECK_MSG(m.origin.z > 31 && m.origin.z < 34, std::to_string(m.origin.x) + " " +
+  CHECK_MSG(m.origin.z > 29 && m.origin.z < 32, std::to_string(m.origin.x) + " " +
                                                     std::to_string(m.origin.y) + " " +
                                                     std::to_string(m.origin.z));
-  place(*h, 478, 30, 8 + 24 + 1);  // she steps on beside it: it rises with both
+  place(*h, 478, 30, 6 + 24 + 1);  // she steps on beside it: it rises with both
   run(*h, 8 * 25);
   CHECK_MSG(m.origin.z > 136 + 23 && m.origin.z < 136 + 26, std::to_string(m.origin.z));
   // At the door: its field opens it.
@@ -546,10 +546,10 @@ TEST(a_secret_door_shot_slides_aside_then_along_its_arrow_waits_and_comes_home_s
   sv::Q2Entity& d = h->s().entities[size_t(i)];
   CHECK(d.solid && d.on);
   CHECK(sv::map_damage(h->s(), i, 0, 1, {}, false));
-  run(*h, 8 * 5);  // 10 units at 50 a second
-  CHECK_MSG(d.origin.y == -10 && d.origin.x == 0, std::to_string(d.origin.y));
-  run(*h, 8 * 30);  // the second's pause, then 64 along +x
-  CHECK_MSG(d.origin.x == 64 && d.origin.y == -10, std::to_string(d.origin.x));
+  run(*h, 8 * 5);  // 12 units at 50 a second
+  CHECK_MSG(d.origin.y == -12 && d.origin.x == 0, std::to_string(d.origin.y));
+  run(*h, 8 * 30);  // the second's pause, then 66 along +x
+  CHECK_MSG(d.origin.x == 66 && d.origin.y == -12, std::to_string(d.origin.x));
   CHECK(!d.on);
   CHECK(sv::map_damage(h->s(), i, 0, 1, {}, false) == false);  // no use while away
   run(*h, 8 * 100);  // its wait of 5 s, back, a second, home
@@ -561,13 +561,13 @@ TEST(an_item_and_a_body_on_the_plat_ride_it_up) {
   auto h = open_hall();
   run(*h, 40);
   sv::map_use_targets(h->s(), h->named("trigger_relay"), -1);
-  frames(*h, 20);  // down at the bottom: its top 8 above the floor
+  frames(*h, 20);  // down at the bottom: its top 6 above the floor
   sv::Q2Entity& gun = h->e("weapon_shotgun");
-  gun.origin = {485, 35, 8 + 15};  // clear of his box
+  gun.origin = {485, 35, 6 + 15};  // clear of his box
   sv::Q2Body& body = h->s().bodies[0];
   body.live = true;
-  body.origin = {410, -35, 8 + 24};
-  place(*h, 448, 0, 8 + 24 + 1);
+  body.origin = {410, -35, 6 + 24};
+  place(*h, 448, 0, 6 + 24 + 1);
   run(*h, 8 * 25);  // it rises with him on it
   CHECK_MSG(gun.origin.z > 136 + 14 && gun.origin.z < 136 + 16, std::to_string(gun.origin.z));
   CHECK_MSG(body.origin.z > 136 + 23 && body.origin.z < 136 + 25, std::to_string(body.origin.z));

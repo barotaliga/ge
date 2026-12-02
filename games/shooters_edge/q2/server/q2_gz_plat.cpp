@@ -149,7 +149,7 @@ void gz_plat2_spawn(Q2Server& s, Q2Entity& e) {
   e.closed = e.origin;  // the top
   const std::string height = key(s, e, "height");
   const float travel =
-      (height.empty() ? e.maxs.z - e.mins.z : std::strtof(height.c_str(), nullptr)) - e.lip;
+      (height.empty() ? e.maxs.z - e.mins.z + 2 : std::strtof(height.c_str(), nullptr)) - e.lip;
   e.open = e.origin - sh::Vec3f{0, 0, travel};  // the bottom
   e.count = 0;
   e.touched_at = -100;

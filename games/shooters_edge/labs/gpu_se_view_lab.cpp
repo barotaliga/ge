@@ -354,7 +354,8 @@ void run_script(gl::Lab& lab, const cl::SearchPath& files, const std::string& ma
       r.t = t;
       r.phase = step.phase;
       r.ground = p.on_ground;
-      r.eye = (shown.pose.eye.y - cl::engine_point(p.origin).y) / br::kUnitM;
+      // Less the eye's nudge off the map's planes (PlayerState::eye_nudge), which no formula holds.
+      r.eye = (shown.pose.eye.y - cl::engine_point(p.origin).y) / br::kUnitM - p.eye_nudge;
       r.roll = shown.pose.roll / kDeg;
       r.pitch = -(shown.pose.pitch - cl::engine_pitch(0.0f)) / kDeg;  // from the look, level
       if (q2) {

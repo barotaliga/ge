@@ -1,0 +1,57 @@
+// QUAKE III ARENA'S RECORDING FOR THE SHARED DEMO READER (client/demo.hpp): `open_demo` begins one
+// through the game's client module (q3_module.cpp) and `next_frame` reads it here, so what a
+// player does with any demo (pause, speed, skips, a seek; demo_playback.hpp) works on it.
+//
+// A FRAME is a snapshot the reader could use, of a player in the game. What each puts in the
+// shared state (`DemoState`):
+//
+//   the level     `map` and `title` off the config strings, `levels` up at each game state,
+//                 the server's info keys, the sound list, the model list (below)
+//   the clock     the snapshot's server time, s
+//   the eye       the player state's origin plus its view height, its view angles, velocity
+//   the status    health, armour, the weapon held and its ammunition (`stats`)
+//   the players   each slot's name, team, look and colours off its config string; its score and
+//                 ping off the `scores` command (the recording player's own score off his state);
+//                 the first 32 slots (the shared state's room)
+//   entities      by number, each at its place and angles on its path at the snapshot's time
+//                 (genres/classic/q3_trajectory.hpp), its frame, flags and looping sound
+//   lines         `print` and `chat` and `tchat` as prints, `cp` as the centre message
+//   sounds        an entity's sound events (a named sound at it; one heard everywhere)
+//
+// THE MODEL LIST. The protocol names models three ways and the shared state has one list, so
+// the list is built: the level's named models keep their indexes (1 to 255), then come the
+// item table's world models (an item entity carries its item's number,
+// genres/classic/q3_items.hpp) and the map's own inline models as `*<n>` (a mover's), each
+// appended the first time it is met. A player's body and a missile carry no model here (their
+// looks are the game's own drawing's, which reads the whole stream: `q3_demo_stream`).
+//
+// WHAT THE READER KEEPS between frames (the stream, the long string in pieces, each entity's
+// last event) rides the demo as its module state, so a copy of the demo plays on alone.
+//
+// ge:summary Quake III Arena's recording read frame by frame into the shared demo state
+// ge:keywords q3 demo dm_68 next_q3 q3_play_begin q3_demo_stream recording playback shared-demo
+// ge:keywords demo-state trajectory model-list scores config-string module-state seek copy
+// ge:skill shooter replay
+// ge:test tests/shooters_edge_q3_demo_play_test.cpp
+#pragma once
+
+#include <string>
+
+#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/q3/server/q3_server_message.hpp"
+
+namespace shooters_edge::client {
+
+// `d` set up to read the format from `d.bytes` (open_demo has checked `is_q3_demo`).
+void q3_play_begin(Demo& d);
+DemoRead next_q3(Demo& d, std::string& error);
+// The whole stream behind the frame last read (every field of the newest snapshot's player and
+// entities, the config strings), or null when `d` is not this format's.
+const net::Q3ServerStream* q3_demo_stream(const Demo& d);
+
+// The config strings a client's game reads, past the two every game of the protocol has.
+inline constexpr int kQ3CsMessage = 3, kQ3CsModels = 32, kQ3CsSounds = 288, kQ3CsPlayers = 544;
+inline constexpr int kQ3NamedModels = 256, kQ3NamedSounds = 256;
+inline constexpr int32_t kQ3SolidBrush = 0xffffff;  // an entity's `solid`: its model is the map's
+
+}  // namespace shooters_edge::client

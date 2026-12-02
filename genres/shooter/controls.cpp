@@ -326,11 +326,15 @@ Moves button_moves(Controls& c) {
   m.moveright = down(b.moveright);
   m.moveup = down(b.moveup);
   m.movedown = down(b.movedown);
-  m.jump = down(b.jump);
-  m.attack = down(b.attack);
-  m.attack2 = down(b.attack2);
-  m.use = down(b.use) || (b.use != nullptr && b.use->pressed);  // a tap is not lost
-  if (b.use != nullptr) c.buttons.use->pressed = false;
+  // A tap is not lost: a key pressed and let go between two reads (a quick click in one slow
+  // frame) still reads as down once.
+  const auto tapped = [](console::Button* p) {
+    return p != nullptr && (std::exchange(p->pressed, false) || p->held > 0);
+  };
+  m.jump = tapped(b.jump);
+  m.attack = tapped(b.attack);
+  m.attack2 = tapped(b.attack2);
+  m.use = tapped(b.use);
   m.speed = down(b.speed);
   m.strafe = down(b.strafe);
   m.left = down(b.left);

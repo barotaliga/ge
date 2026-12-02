@@ -39,7 +39,8 @@ const SwitchSpec kSwitches[] = {
      "the lights' classic steps.",
      &S::flicker, false},
     {"r_shadows_live", "LIGHT", "SHADOWS",
-     "Live lights and the monsters cast shadows. Off: no cast shadows.", &S::shadows, false},
+     "The players, monsters and items cast shadows in the map's light. Off: no cast shadows.",
+     &S::shadows, false},
     {"r_ao", "LIGHT", "CONTACT SHADE",
      "Corners, creases and the floor under the monsters and items darken where little light "
      "reaches. Off: the light as the map has it.",

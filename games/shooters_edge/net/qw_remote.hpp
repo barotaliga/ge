@@ -275,6 +275,7 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   const std::vector<sh::BrushModel>* original_for = nullptr;
   int original_level = -1;
   sh::MoveCmd hands;    // the window's command, sent at the next tick (an impulse held to it)
+  uint8_t taps = 0;     // buttons down in a window frame since the last tick, sent with it
   QwHandFollow follow;  // joined as a spectator: the player followed by hand (qw_follow.hpp)
   // The game's files as the server's game folder holds them (ClientConfig::read_file: the map's
   // checksum and the model checks a server asks for); unset, they are sent as 0 and unsent.

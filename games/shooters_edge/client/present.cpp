@@ -280,6 +280,11 @@ ge::render::FrameView frame_view(const Listen& l, ViewState& v, int frames, doub
     v.pose.yaw -= v.idle_level[1] * std::sin(clock * v.idle_cycle[1]) * kDeg;
     v.pose.roll += v.idle_level[2] * std::sin(clock * v.idle_cycle[2]) * kDeg;
   }
+  {  // the eye off the map's planes (PlayerState::eye_nudge)
+    const ge::camera::Vec3 o = engine_point({0, 0, 0}),
+                           d = engine_point({me.eye_nudge, me.eye_nudge, me.eye_nudge});
+    v.pose.eye = {v.pose.eye.x + d.x - o.x, v.pose.eye.y + d.y - o.y, v.pose.eye.z + d.z - o.z};
+  }
   ge::camera::to_frame_view(v.pose, view);
   return view;
 }

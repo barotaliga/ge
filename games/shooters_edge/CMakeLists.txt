@@ -111,11 +111,17 @@ se_drop_unbuilt(SHOOTERS_EDGE_SERVER_SOURCES)
 # The game module tables' rows (server/game_module.hpp, net/net_module.hpp): one for each game
 # SE_GAMES builds (every game when it is not set) that has a row in the layer,
 # `<id>/<layer>/<id>_module.cpp` defining `<id>_<table>`, written into <table>s.cpp at configure time.
+# A table whose rows live in another file of the layer names it as a fifth argument (`world_fx`:
+# `<id>/<layer>/<id>_world_fx.cpp`), so a game with a module row and no such file has no row there.
 function(se_module_table layer table type out)
   set(SE_MODULE_EXTERNS "")
   set(SE_MODULE_ROWS "")
+  set(row_file module)
+  if(ARGC GREATER 4)
+    set(row_file ${ARGV4})
+  endif()
   foreach(id IN LISTS se_module_ids)
-    if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${id}/${layer}/${id}_module.cpp)
+    if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${id}/${layer}/${id}_${row_file}.cpp)
       string(APPEND SE_MODULE_EXTERNS "extern const ${type} ${id}_${table};\n")
       string(APPEND SE_MODULE_ROWS "&${id}_${table}, ")
     endif()
@@ -365,7 +371,7 @@ if(TARGET ge_brush_app)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_APPS shooters_edge_livemap)
 endif()
 if(GE_GPU AND TARGET ge_brush_app)
-  se_module_table(client fx_module FxModule se_fx_modules_cpp)
+  se_module_table(client fx_module FxModule se_fx_modules_cpp world_fx)
   set(se_client_gpu_sources ${se_fx_modules_cpp} client/world_draw.cpp client/world_extras.cpp
       client/world_fx.cpp client/world_fx_module.cpp client/world_fx_book.cpp
       client/world_fx_blood.cpp ${CMAKE_CURRENT_SOURCE_DIR}/q2/client/q2_world_fx.cpp
