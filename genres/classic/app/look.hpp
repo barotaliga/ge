@@ -5,8 +5,9 @@
 // - CLASSIC: the maps as they were made to look: each texel a crisp square, the lightmaps' light
 //   and its styles, the liquids warped, the map's own sky; no bloom; and the picture's colours
 //   pulled to the nearest of the game's 256 by the post pass's grade (`palette_grade`).
-// - MODERN: the same faces under the engine's world: filtered textures, real-time lights with
-//   shadows, our sky, water, lava and slime, and bloom.
+// - MODERN: the same faces under the engine's world: filtered textures, the map's own light
+//   multiplied as its game multiplied it (lightmaps, painted_light: as dark and as bright as the
+//   classic look) with the figures' shadows on it, our sky, water, lava and slime, and bloom.
 //
 // THE STOPS (`Stops`): the three dearest enhancements, the shadows, the water and the skies, each
 // drawn at one of four: OFF (its classic-enhance switch off: the classic original) or on at LOW,
@@ -29,6 +30,7 @@
 //
 // ge:summary A shooter's classic and modern looks: the picture's cvars with a game's defaults, the
 // world's options, the post's, the palette grade
+// ge:keywords painted_light classic-light
 // ge:keywords look classic modern r_look r_fx_lights r_fx_glow r_bloom_strength r_lava_glow
 // ge:keywords ce-switches
 // ge:keywords stops quality-stop r_shadows_live_quality r_water_quality r_skies_quality
@@ -82,8 +84,10 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   double lava_glow = 0.02;      // r_lava_glow: the lava's light on the walls round it, 0 none
   double glow =
       0.6;  // r_glow_strength: the glowing texels' light (windows, lamps), 1 the classic's
-  double slime_glow = 1;  // r_slime_glow: the slime's faint green light, 0 none
-  double fire_glow = 1;   // r_fire_glow: the flames' own brightness, 1 as made
+  double slime_glow = 1;   // r_slime_glow: the slime's faint green light, 0 none
+  double lava_bright = 1;  // r_lava_bright: the lava's own glow, times the default
+  double slime_fumes = 1;  // r_slime_fumes: the height of the fumes over the slime, 0 none
+  double fire_glow = 1;    // r_fire_glow: the flames' own brightness, 1 as made
   double fire_pace = ge::brush::app::kFirePace;   // r_fire_speed: the flames' pace, 1 a real fire's
   double water_pace = ge::brush::app::kPoolPace;  // r_water_speed: the pools' pace, 1 real water's
   double gamma = 1;  // gamma: the picture's brightness, below 1 brighter
@@ -303,14 +307,14 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // Either look.
   double fake_shaft = 1;
 };
-// Registers r_look, r_fx_lights, r_fx_glow, r_bloom_strength, r_lava_glow, r_slime_glow, gamma,
-// r_farland, r_farland_warm, r_skyname, r_skyfog, r_drawflat, r_drawflat_wall, r_drawflat_floor,
-// r_fastsky, r_fastsky_color, r_lightmap, r_fullbright, r_dynamic, r_rocketlight, r_explosionlight,
-// r_powerupglow, r_waterwarp, r_fullbrightskins, r_lerpmodels, r_lerpmove, r_arrival, cl_fakeshaft,
-// cl_gibfilter, cl_deadbodyfilter, r_bubbles_share, r_water_specks, r_wateralpha and its kin,
-// noskins, baseskin and the weather's cvars over `picture` (it must outlive `con`), and the `fog`
-// and `allskins` commands. Each cvar's default is the value `picture` holds now (a game's own;
-// above).
+// Registers r_look, r_fx_lights, r_fx_glow, r_bloom_strength, r_lava_glow, r_lava_bright,
+// r_slime_glow, r_slime_fumes, gamma, r_farland, r_farland_warm, r_skyname, r_skyfog, r_drawflat,
+// r_drawflat_wall, r_drawflat_floor, r_fastsky, r_fastsky_color, r_lightmap, r_fullbright,
+// r_dynamic, r_rocketlight, r_explosionlight, r_powerupglow, r_waterwarp, r_fullbrightskins,
+// r_lerpmodels, r_lerpmove, r_arrival, cl_fakeshaft, cl_gibfilter, cl_deadbodyfilter,
+// r_bubbles_share, r_water_specks, r_wateralpha and its kin, noskins, baseskin and the weather's
+// cvars over `picture` (it must outlive `con`), and the `fog` and `allskins` commands. Each cvar's
+// default is the value `picture` holds now (a game's own; above).
 void add_cvars(ge::console::Console& con, Picture& picture);
 // Binds `spec` over `field`, its default the value `field` holds now: for a plugin that adds its
 // own settings over the Picture (classic enhance's switches, classicenhance/app/look_cvars.hpp).

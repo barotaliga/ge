@@ -581,7 +581,7 @@ TEST(quake_twos_intensity_and_gl_modulate_light_its_maps) {
   const ge::brush::app::Options o = look::world_options(look::Look::classic, {}, w.picture);
   CHECK(o.classic_light == 3 && std::fabs(o.classic_lift - 0.2) < 1e-12);
   const ge::brush::app::Options m = look::world_options(look::Look::modern, {}, w.picture);
-  CHECK(m.brightness == 3 * ge::brush::app::Options{}.brightness);
+  CHECK(m.painted_gain == 3);  // the modern look scales the light where the classic does
   v.set("intensity", "9", con::Source::local);  // held to 1..5
   CHECK(w.picture.light_intensity <= 5);
   // Quake loaded: its maps lit as they were.

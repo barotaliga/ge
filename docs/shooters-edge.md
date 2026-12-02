@@ -505,7 +505,8 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/Games/classic --size=2
   quarter of a second (`Options::light_fade_s`): a light never shines through a wall, the pop the
   eye catches. A light past the slots (more than 96 that could show at once) waits dark until one
   is free. `r_shadows_live off` casts none: every light then shines unshadowed. A dynamic light (a
-  flash, a rocket) lights without a shadow.
+  flash, a rocket) lights without a shadow. (The renderer's own path, `Lighting::lights`; the
+  classic games' modern look is lit by the lightmaps, § Two looks.)
 - **The light grid** (the modern look): the frame's lights are binned on the CPU into
   4 m world cells round the eye (32 x 16 x 32), each cell listing the lights whose reach touches
   it, in order; a pixel loops over its cell's lights only, not all of them. A light left out of a
@@ -1849,7 +1850,13 @@ every pass, and judged by captioned screenshots:
   `games/shooters_edge/app/look.hpp`): the classic look (crisp
   texels, the lightmaps and their styles, the map's own sky, no bloom, and the post pass's grade
   pulling every colour to the nearest of the palette's 256) and the modern look (filtered,
-  real-time lights with shadows, our sky and liquids, bloom). In the window
+  our sky and liquids, bloom). THE MODERN LOOK KEEPS THE CLASSIC'S LIGHT: the map's own lightmaps
+  (the cache's rebake under `r_rebake`), multiplied with the painted colours in the display's
+  values as the classic games multiplied them (`Options::painted_light`), a fully lit face
+  showing its painted colour, a game's own light level kept (`painted_gain`, Quake II's coloured
+  light at its brightest colour's level); `r_shadows_live` adds the figures' shadows to that
+  light. A room is as dark and as bright at every quality level as at level 0: the levels add
+  to the picture and never relight it (the `se-client` lab draws both looks side by side). In the window
   (`client/world_extras.hpp`) the modern look also draws the water, the lava and the slime as
   real liquids, the torches' burning gas and the weather through the open sky, and the map's
   textures come from classic-enhance's cache when the pack was enhanced, each behind its
@@ -1862,7 +1869,8 @@ every pass, and judged by captioned screenshots:
   cvars: `r_look` (classic or modern), and for the modern look `r_fx_lights` (the light the
   effects throw, default 0.2 of the classic's), `r_fx_glow` (a spark's glow, default 0.15) and
   `r_bloom_strength` (default 0.3), `r_lava_glow` (the lava's light on the walls round it, default 0.2)
-  and `r_slime_glow` (the slime's faint green light, default 1); the modern's exposure and bloom
+  and `r_slime_glow` (the slime's faint green light, default 1), `r_lava_bright` (the lava's own glow, times its default) and
+  `r_slime_fumes` (how high the fumes stand over the slime, times its default, 0 none); the modern's exposure and bloom
   wash a room out at the classic's strengths, so its defaults turn them down. The classic keeps
   its own, with the pools' light baked in its lightmaps. The lab takes the same cvars:
   `make lab LAB=se-world ARGS='--cvars="r_lava_glow 0"'`.

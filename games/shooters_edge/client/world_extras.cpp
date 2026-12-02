@@ -271,6 +271,7 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, const ba::BspDraw& bsp,
     x.pace = options.water_pace;
     ba::relay_liquid_pace(d, x.water, x.world, x.pace);
   }
+  ba::relay_liquid_amounts(x.liquids, x.rows, options.lava_bright, options.slime_fumes);
   ba::light_rooms(x.water, x.liquids, x.world, x.rows, options.minlight, options.brightness);
   // The caustics and the shafts only where the sun reaches the water (found again as it moves).
   const double sun[3] = {uniforms.sun[0], uniforms.sun[1], uniforms.sun[2]};

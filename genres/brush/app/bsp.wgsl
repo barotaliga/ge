@@ -118,7 +118,10 @@ struct Bsp {
   // cap (0 none), w flags: 1 no texel lights itself, 2 the mip nearest the footprint alone
   gl: vec4f,
   // the liquids' faces: x 1 each at its own opacity where its map marks one (`own_alpha`), y the GL
-  // look's texture prescale an unlit warped or see-through face takes back (0 none)
+  // look's texture prescale an unlit warped or see-through face takes back (0 none), z 1 the
+  // see-through faces blended in the display's values, w not 0 the light multiplied in the
+  // display's values under v2 (Options::painted_light): the light's gain (painted_gain), negative
+  // for a luxel shown at its brightest colour's level (Options::software_brightest)
   faces: vec4f,
 };
 
@@ -1609,7 +1612,7 @@ fn shade(in: VsOut) -> FsOut {
                            disc_spin(in.clip.xy));
     }
     e = floor_light(e * directional_scale(d, nd, ng0), bsp.info3.x);
-    out.colour = vec4f(albedo * e * white + albedo * white * glow, 1.0);
+    out.colour = vec4f(lit_face(albedo, e) * white + albedo * white * glow, 1.0);
     return out;
   }
 
@@ -1655,7 +1658,7 @@ fn shade(in: VsOut) -> FsOut {
     lit = floor_light(lit, bsp.info3.x);
     lit = mix(lit, max(lit, vec3f(1.0)), glow);
     let wl = weathered(in.world, n, albedo, eye_dir);
-    out.colour = vec4f(wl.albedo * (lit + wl.flash) * white + wl.sheen +
+    out.colour = vec4f(lit_face(wl.albedo, lit + wl.flash) * white + wl.sheen +
                            room_in_face(in.world, ng, eye_dir, gloss_rough, relief),
                        1.0);
     return out;
@@ -1783,7 +1786,7 @@ fn shade(in: VsOut) -> FsOut {
   }
   e = floor_light(e, bsp.info3.x * indirect);
   e += wl.flash;
-  var c = wl.albedo * e * white;
+  var c = lit_face(wl.albedo, e) * white;
   // The highlights: a light in the lightmaps' units is a white face's irradiance over pi.
   c += es * PI * white;
   // A physical light: illuminance (lx) on the face to its luminance in the frame's units.
@@ -1810,6 +1813,23 @@ fn shade(in: VsOut) -> FsOut {
     out.colour = vec4f(0.0, 0.0, 0.0, 1.0);
   }
   return out;
+}
+
+// A face's colour under the light `e` (a lightmap's units): the two multiplied as light is
+// (linear), or, with `bsp.faces.w` on (Options::painted_light), in the display's values as the
+// classic games' renderers multiplied them: a half-lit wall then shows half its painted value,
+// far darker than half its light, which is the classic maps' deep contrast.
+fn lit_face(albedo: vec3f, e: vec3f) -> vec3f {
+  if (bsp.faces.w == 0.0) {
+    return albedo * e;
+  }
+  var l = max(e, vec3f(0.0)) * abs(bsp.faces.w);
+  if (bsp.faces.w < 0.0) {
+    // The map's game showed a luxel as bright as the brightest of its colours: the colour kept,
+    // at that brightness.
+    l *= max(l.r, max(l.g, l.b)) / max(dot(l, kLuma), 1e-4);
+  }
+  return srgb_to_linear(linear_to_srgb(albedo) * l);
 }
 
 fn srgb_to_linear(c: vec3f) -> vec3f {

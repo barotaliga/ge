@@ -99,7 +99,8 @@ Q2ClientConfig q2_config(Remote& r, const ClientConfig& cfg) {
   s.brain = [&r](int) {
     sh::MoveCmd m = r.hands;
     m.angles = r.view;
-    m.impulse = 0;  // a weapon key went as `use` (below)
+    m.buttons |= std::exchange(r.taps, uint8_t{0});  // a quick click between two ticks
+    m.impulse = 0;                                   // a weapon key went as `use` (below)
     // The easy jump (shooter/speedjump_assist.hpp) off the newest prediction, by Quake II's air
     // law at the air acceleration the server states: at the share our server told (svc 126),
     // else kStockShare on a stock server, which tells none.

@@ -383,6 +383,7 @@ struct Listen {
   float speedjump_view = 0.5f;      // cl_speedjump_view
   bool forced = false;              // the server turned the view in the last frame
   bool load_menu_asked = false;     // the rules asked his client for the load menu (a death)
+  uint8_t taps = 0;                 // buttons down in wall frames that ran no server frame
   int impulse = 0;                  // waiting for a frame
   std::string pending_map;          // the mod or the console asked for this map
   std::string cinematic;            // Quake II's movies before it (cinematic.hpp), for the window
