@@ -35,18 +35,30 @@
 // ge:summary Quake III Arena's deltas: entity, player state and command against a known record
 // ge:keywords q3 delta entity-state player-state usercmd field-table netfield q3_entity_fields
 // ge:keywords q3_player_fields q3_write_entity q3_read_entity q3_write_player q3_read_player
-// ge:keywords q3_write_command q3_read_command keyed small-float snapshot protocol-68
+// ge:keywords q3_write_command q3_read_command keyed small-float snapshot q3_same_bits protocol-68
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_delta_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
+#include <cstring>
 #include <span>
 
 #include "classic/q3_state.hpp"
 #include "shooters_edge/q3/server/q3_bits.hpp"
 
 namespace shooters_edge::net {
+
+// True when two records hold the same bits: how a record read is held to the record written
+// (the wire's fields are whole 32-bit words, and a float is equal only as its bits).
+template <class Record>
+bool q3_same_bits(const Record& a, const Record& b) {
+  std::array<unsigned char, sizeof(Record)> x{}, y{};
+  std::memcpy(x.data(), &a, sizeof(Record));
+  std::memcpy(y.data(), &b, sizeof(Record));
+  return x == y;
+}
 
 using ge::classic::kQ3EntityBits;
 using ge::classic::kQ3EntityNone;

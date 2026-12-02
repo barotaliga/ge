@@ -75,7 +75,7 @@ Q3DemoRead q3_demo_next(Q3DemoReader& d, std::string& error) {
       error = "the recording's block " + std::to_string(d.blocks) + " at byte " +
               std::to_string(start) + " says it is " + std::to_string(length) +
               " bytes long, which no message is (at most " + std::to_string(net::kQ3MaxMessage) +
-              "); next: the file is not a Quake III Arena recording, or is damaged from there";
+              "). The file is not a Quake III Arena recording, or is damaged from there";
       return Q3DemoRead::error;
     case Block::message:
       break;
@@ -85,7 +85,7 @@ Q3DemoRead q3_demo_next(Q3DemoReader& d, std::string& error) {
   if (!net::q3_read_server_message(d.stream, d.sequence, message, d.news, why)) {
     error = "the recording's block " + std::to_string(d.blocks) + " at byte " +
             std::to_string(start) + " does not read: " + why +
-            "; next: the file is damaged from there, play it up to that point or record it again";
+            ". The file is damaged from there: play it up to that point, or record it again";
     return Q3DemoRead::error;
   }
   d.blocks++;

@@ -21,7 +21,7 @@ namespace cn = shooters_edge::net;
 
 template <class Record>
 bool same(const Record& a, const Record& b) {
-  return std::memcmp(&a, &b, sizeof(Record)) == 0;
+  return cn::q3_same_bits(a, b);
 }
 
 // A message being written: the acknowledged command, then what the test adds, then the end.

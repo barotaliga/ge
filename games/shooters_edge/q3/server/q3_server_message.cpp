@@ -79,7 +79,10 @@ struct OldWalk {
   int number() const {
     return old && at < old->entity_count ? s.entity(*old, at).number : kNoMoreEntities;
   }
-  const Q3EntityState& state() const { return s.entity(*old, at); }
+  const Q3EntityState& state() const {
+    static const Q3EntityState none{};
+    return old ? s.entity(*old, at) : none;
+  }
 };
 
 // One entity of the new snapshot put in the ring: `base` as it is (`unchanged`) or with the

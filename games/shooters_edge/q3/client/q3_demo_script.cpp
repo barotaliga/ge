@@ -125,7 +125,7 @@ std::vector<uint8_t> write_q3_demo(const Q3DemoScript& s) {
   game.strings[net::kQ3CsSystemInfo] = "\\sv_serverid\\1234567\\sv_pure\\0";
   game.strings[3] = "The scripted arena";
   game.strings[32] = "models/items/one.md3";
-  for (int i = 0; i < kItems; i++) game.baselines[size_t(kFirstItem + i)] = item(i);
+  for (int i = 0; i < kItems; i++) game.baselines[size_t(kFirstItem) + size_t(i)] = item(i);
   game.client = 0;
   game.checksum_feed = 0x51C0FFEE;
 

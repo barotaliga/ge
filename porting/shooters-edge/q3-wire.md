@@ -71,9 +71,102 @@ byte; the other two carry a field sent as changed that reads as it was (below).
   coded longer than the plain start (12 bytes for a client's three), the two ends would disagree:
   the original has that flaw and we keep its bytes.
 
+## The live ends (M65l's working notes)
+
+The row is `docs/goals/M65l.md`. Ours: `q3/server/q3_oob`, `q3_adaptive`, `q3_client_message`,
+`q3/net/q3_net_server`, `q3_net_client`, `q3_trial`.
+
+### Where it was read
+
+| Ours | The original's file | What |
+| --- | --- | --- |
+| `q3_adaptive` | `qcommon/huffman.c` (`Huff_Compress`, `Huff_Decompress`) | The adaptive code, used only for `connect` |
+| `q3_oob` | `qcommon/net_chan.c` (`NET_OutOfBandPrint`, `NET_OutOfBandData`), `server/sv_main.c` (`SV_ConnectionlessPacket`), `client/cl_main.c` (`CL_ConnectionlessPacket`, `CL_CheckForResend`), `game/q_shared.c` (the info string calls) | The packets and info strings |
+| `q3_client_message` | `client/cl_input.c` (`CL_WritePacket`), `server/sv_client.c` (`SV_ExecuteClientMessage`, `SV_UserMove`, `SV_ClientCommand`) | A client's message |
+| `q3_net_server` | `server/sv_client.c` (`SV_GetChallenge`, `SV_DirectConnect`, `SV_SendClientGameState`, `SV_DropClient`), `sv_snapshot.c` (`SV_UpdateServerCommandsToClient`, `SV_WriteSnapshotToClient`, `SV_SendClientSnapshot`, `SV_RateMsec`, `SV_SendClientMessages`), `sv_main.c` (`SV_AddServerCommand`, `SV_CheckTimeouts`), `sv_init.c` (`SV_SetConfigstring`, `SV_SpawnServer`), `sv_ccmds.c` (`SV_MapRestart_f`) | The server end |
+| `q3_net_client` | `client/cl_main.c`, `cl_input.c`, `cl_parse.c`, `cl_cgame.c` (`CL_GetServerCommand`, `CL_ConfigstringModified`) | The client end |
+
+### What was measured
+
+Scratch drivers again (never committed), linked with the original's `msg.c`, `huffman.c`,
+`net_chan.c`, `cl_net_chan.c` and `sv_net_chan.c`:
+
+- A `connect` packet: `Huff_Compress` over `connect "<info>"` from byte 12, for the user info in
+  `tests/shooters_edge_q3_adaptive_test.cpp` (222 packed bytes, held by digest).
+- A client's message (level id 1234567, message 88 and command 9 acknowledged, command 3
+  `say hello`, three moves under the key `0x51C0FFEE ^ 88 ^ hash("print \"hello\"")`): 49 bytes in
+  `tests/shooters_edge_q3_client_message_test.cpp`.
+- Three datagrams through `CL_Netchan_Transmit` and `SV_Netchan_Transmit` (challenge
+  -1403256822, qport 48879): the client's message above as sequence 1; a second acknowledging
+  server command 10 `cp "50% été"` (Latin-1) so the mask's key meets a percent sign and bytes above
+  127; and a server's sequence 41 with commands 10 and 11 and a whole snapshot. Our ends read all
+  three (`the_original_programs_datagrams_are_read_by_both_ends`).
+
+### Facts worth keeping
+
+- **`connect` is the only packed packet**, and only a server unpacks it: `connectResponse`
+  begins with the same seven letters and is plain. A reader must know which side it is.
+- **The handshake**: `getchallenge` → `challengeResponse <n>`; `connect "<info>"` (the info
+  carries `challenge`, `qport`, `protocol`) → `connectResponse`, or `print\n<why>\n`. The client
+  repeats its step every 3 s. The server's challenge table holds 1024 addresses.
+- **A second connect from an address and qport already in** within `sv_reconnectlimit` (3 s) is
+  dropped without a word; later it takes the old slot.
+- **Slot states**: free, zombie (dropped; its place held 2 s so its last datagrams find no new
+  client), connected, primed (game state sent), active (its first move came while primed).
+- **The game state is sent** when a client's message names another level's id and acknowledges a
+  message newer than the one the last game state rode in.
+- **The first move while primed** makes the client active and is given to the game with the
+  "begin"; it is not run as a move as well.
+- **Commands**: 64 held each way; a 65th unacknowledged server command drops the client
+  ("Server command overflow"), a gap in a client's ("Lost reliable commands") too. One game
+  command a second gets past flood protection; each one restarts the second.
+- **The moves' key**: the level's checksum feed, xor the acknowledged message, xor a hash of the
+  acknowledged server command's first 32 characters.
+- **Snapshots**: to a client not active, an empty one with the "not active" flag once a second;
+  a delta when the client named a base, is active, the base is under 29 messages back and its
+  entities are still held.
+- **The rate**: a message's bytes plus 48 of header, over the client's rate (1000 to 90000, the
+  server's cap), is how long until the next; a LAN address pays nothing. A message in pieces
+  holds back everything else on the channel until its last piece.
+- **A long config string** goes as `bcs0`, `bcs1`..., `bcs2`, each piece 1000 characters less
+  the command's own words.
+- **Silence**: 200 s for a client in (`sv_timeout`), 2 s for a zombie.
+
+### Decided differently (the names for `docs/goals/M65l.md` § Decided differently)
+
+- `SV_DirectConnect` treats a repeated `connect` inside the reconnect limit as a flood and says
+  nothing, while `CL_CheckForResend` repeats it every 3 s: one lost `connectResponse` costs the
+  client two periods. Ours answers the same challenge again while no message of that client has
+  come.
+- `SV_SendClientMessages` sends the next fragment only when `nextSnapshotTime` is due, and
+  `SV_SendMessageToClient` sets that at least 1 s ahead for a client that is not active: the
+  second piece of a game state waits a second, the rest go at the rate. Ours paces every piece
+  by the rate alone (`next_piece_ms`); the next MESSAGE to such a client still waits the second.
+- `SV_ExecuteClientMessage` resends a game state only when `messageAcknowledge` passed
+  `gamestateMessageNum`; a client whose game state died in a run of loss, with later empty
+  snapshots also lost, waits on luck. Ours also resends after 2 s.
+- `SV_WriteSnapshotToClient` checks the server's own entity ring, not the client's (2048 less a
+  margin); ours checks what the client can still hold, so no delta is sent that the client must
+  throw away.
+- An overflowing snapshot message: the original clears the whole message; ours drops the
+  snapshot and keeps the commands.
+- `CL_ConnectionlessPacket` takes a `challengeResponse` from any address and makes it the
+  server's (a proxy's hand-off); ours takes one only from the host asked, any port.
+  `connectResponse` and `disconnect` are checked as the original checks them (the base address;
+  the exact address after 3 s of silence).
+- On a reconnect the original calls the game's connect again without its disconnect (the call is
+  commented out there); ours tells the game "dropped (connected again)" and then "connected".
+
+Not a difference, a choice of where: the original's four mask routines and `MSG_HashKey` read a
+`%` and a byte above 127 as `.` each time they key off a stored command (the wire's strings
+carry them as dots, so the two ends' stored texts differ); ours stores the wire's form once at
+both ends (`q3_wire_text`), and the keys are the same (the second measured client datagram holds
+it).
+
 ## Still to do in later rows
 
-The live ends (the connectionless handshake with the adaptive coder, a client's messages with
-keyed commands, downloads, the pure check), the fold into the native protocol, prediction on the
+The two ends against the original program on real sockets, the host's wiring (the window, the
+dedicated server, a LAN address's freedom from the rate), downloads, the pure check, the fold
+into the native protocol, prediction on the
 shared move, the browse query, playing a recording through the shared demo interface, a
 recording by the original with packets lost (made by running it under a lossy link).

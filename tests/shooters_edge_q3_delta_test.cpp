@@ -36,7 +36,7 @@ std::vector<uint8_t> hex(const char* text) {
 
 template <class Record>
 bool same(const Record& a, const Record& b) {
-  return std::memcmp(&a, &b, sizeof(Record)) == 0;
+  return cn::q3_same_bits(a, b);
 }
 
 TEST(the_tables_cover_the_records) {
