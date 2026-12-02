@@ -25,7 +25,7 @@ The pages do not repeat the rules they stand on; they link them:
 | [`docs/shooters-edge.md`](../shooters-edge.md) § A third classic game: the checklist | THE ORDER of a port's thirteen steps; § The game adapter: the adapter's calls game by game |
 | [`docs/porting-sprite-games.md`](../porting-sprite-games.md) | The sector family's research: the map converted to 3D, sprites, its risks |
 | `port-from-ledger` and `gap-analysis` skills | Building from the game's checklist ledger, writing one for a new game first, and the occasional audit of it |
-| `clean-room` skill | How the original's behaviour is learnt without reading code we may not copy |
+| `clean-room` and `lift` skills | Who may read which source for which code (§ Who reads the source): read directly for code of the same licence tier, through a reader in another session for everything else |
 | `plugins` skill | The classification test for a new file's home |
 
 ## The systems
@@ -97,12 +97,54 @@ game written the way the last one was.
 - **Inside the game's own module, at its own tier**, the source is read and our own code written
   from it; the rest of this page says where each piece goes.
 
+## Who reads the source
+
+The tree has three licence tiers (AGENTS.md § THREE LICENCE TIERS): the engine and the genre
+modules no shooter owns are MPL-2.0; the shooter's code (`genres/brush`, `morph`, `move`, `rooms`,
+`shooter`, `shooterbots`, `classic`, `progs`, `games/shooters_edge` with classic enhance and the
+modules of Quake, QuakeWorld, Quake II and Quake III Arena) is GPL-2.0-or-later; Doom 3's module
+is GPL-3.0-or-later. A port's facts are learnt by where its code LANDS:
+
+| The code lands in | Its source is | How its facts are learnt |
+| --- | --- | --- |
+| A GPL-2.0-or-later directory | GPL "version 2 or any later version", or permissive | **Read directly**: open it, grep it, run it; then write our own code (§ Behaviour, not code) |
+| Doom 3's GPL-3.0-or-later module | Doom 3's GPL-3.0 source | **Read directly**, by a session that writes nowhere else |
+| A GPL-2.0-or-later directory | GPL-3.0 source (an idea of Doom 3's for a shared module) | The clean room, on its own roadmap row |
+| An MPL-2.0 directory (the engine, a non-shooter genre module) | Any GPL source, this tree's GPL directories included | The clean room, on its own roadmap row |
+| Anywhere | Source no tier can take (Quake 4's game SDK, GPL version 2 only, no licence) | The clean room |
+
+- **Most of a classic game's port needs no clean room.** Quake's, QuakeWorld's, Quake II's and
+  Quake III Arena's code lands in GPL-2.0-or-later directories, and their sources are "version 2
+  or any later version", so the session that builds a piece reads the source for it.
+- **One licence per session.** A session that has read GPL source writes code only in directories
+  of that same tier, never MPL code and never the other GPL tier. Record the read before it
+  (`node tools/lift.mjs read <spdx> --source=<project>`; the read hook records it too), and
+  `make precheck` refuses code changed elsewhere (`lift.mjs check`). A lift to the engine found
+  on the way is written down as a roadmap row and built by another session.
+- **The clean room** is a READER in a separate session who writes the facts in its own words, and
+  an implementer who never opens the source (`clean-room` skill). `node tools/clean-room.mjs
+  licence <path>` says which side of the line a destination is on; `node tools/lift.mjs plan
+  <from> --to=<dir>` says the same for code moved inside the tree.
+- **The checks behind it**: the licence gate and the read record (`tools/lift.mjs`), the
+  similarity gate on a rewrite (`tools/similarity.mjs`), the audit of every MPL file against the
+  listed GPL sources (`make gpl-audit`; a source is listed in
+  `.agents/skills/lift/gpl-sources.json` before it is read), and the dependency direction
+  (`tools/check-plugins.mjs`).
+- **Reading directly is never copying.** What lands is behaviour in our structure; a table or a
+  routine kept close because its bits must match carries its origin's copyright line
+  (`docs/shooters-edge.md` § Licensing and the clean room).
+
+A "reader" in the system pages below is whoever writes a system's facts into `porting/`: the
+building session itself where the table says read directly (a second session only for size, a
+long table split between fresh pairs of eyes), a clean-room reader where it says the clean room.
+
 ## How a game's best parts reach every game
 
 The point of porting many games into one shell is that each game's strengths become every game's,
 and none of its weaknesses do. Every port runs the same loop for every system:
 
-1. **Census.** A clean-room reader writes the game's facts for the system in our words
+1. **Census.** The game's facts for the system are written in our words, read from its source
+   directly or through the clean room by where the code lands (§ Who reads the source)
    (`porting/shooters-edge/<topic>.md`, tagged ORIGINAL release or LATER fork where both exist:
    the server-gaps thread's first inventory was a modern fork's and had to be split).
 2. **Map against the shared layer.** For each fact: already shared (use it, add only the game's
