@@ -117,4 +117,46 @@ games share moves down to a plugin before the second game uses it; and the licen
 
 ## Notes by child row
 
-(Empty until M65 is split into its child rows.)
+M65 was split on 2026-12-02 into rows by system, three threads working side by side:
+
+| Rows | Subject | Homes |
+| --- | --- | --- |
+| M65a, M65c to M65f | The 46 family's collision behind the one trace, shader scripts, the maps drawn, models, the content row | `genres/brush`, `genres/shooter`, `genres/morph`, `genres/classic/content` |
+| M65b | The wire (bit stream, Huffman code, channel, the delta field tables), the `.dm_68` reader | `games/shooters_edge/q3/net/` |
+| M65g to M65j | The module's skeleton, the move, the weapons and items, the rules in C++ | `games/shooters_edge/q3/`, `genres/classic/q3_*.hpp` |
+
+### M65g: the module and the shared records
+
+The original's three programs (`code/game`, `code/cgame`, `code/q3_ui`, built as QVMs) become
+native libraries of the module (`q3/server`, `q3/client` and `q3/hud`, `q3/menu`); what `bg_*`
+shared between them becomes plain data and pure functions in `genres/classic` (`q3_state.hpp`,
+`q3_move.hpp`, `q3_arms.hpp`, `q3_body.hpp`), so remix and the other games' rules can read them
+without linking the module. The QVM (`genres/progs/qvm.hpp`) only hosts community mods.
+
+**The shared records** (`genres/classic/q3_state.hpp`, asked for by the wire's thread): `Q3Command`
+(`usercmd_t`, 24 bytes), `Q3Trajectory` (`trajectory_t`, 36), `Q3EntityState` (`entityState_t`,
+208) and `Q3PlayerState` (`playerState_t`, 468), field for field in the original's order, so:
+
+- the wire's `netField_t` tables address a field by `offsetof` in ours;
+- the QVM host copies a record into a module's memory whole (the VM's `int` and `float` are
+  32-bit and little-endian, as ours);
+- the move steps a `Q3PlayerState` by a `Q3Command` directly, with no second "packed" form.
+
+Names are ours (`move_type` for `pm_type`, `entity_flags` for `eFlags`, `type` for `eType`,
+`model` for `modelindex`, `client` for `clientNum`); the meaning of values (the `PM_`, `PMF_`,
+`EF_`, `EV_`, `STAT_`, `PERS_`, `PW_`, `WP_` sets) is declared by the piece that sets them:
+the move's header for what the move reads and raises, `q3_arms.hpp` and `q3_body.hpp` for
+weapons, powers and stats.
+
+**The build.** A game module is a child of `games/shooters_edge/` with its own `LICENSE.md`; its
+`<id>/<layer>/*.cpp` (layers `server`, `net`, `client`, `bots`, `hud`, `menu`) join that layer's
+library. A table row is `<id>/<layer>/<id>_module.cpp` defining `<id>_<table>` as before. Tests
+are `tests/shooters_edge_q3_*_test.cpp` and leave with the module when `SE_GAMES` omits it.
+
+### M65h: the move (in progress)
+
+`genres/classic/q3_move.hpp`: `bg_pmove.c` and `bg_slidemove.c` as one pure function stepping a
+`Q3PlayerState` by a `Q3Command` over a world callback (a box trace with a contents mask, the
+contents at a point), raising the move's events into the state. Held bit for bit to recordings
+made by `porting/parity/q3-move/` (the original's two files compiled as they are against a small
+world of boxes, run through scripted command streams).
