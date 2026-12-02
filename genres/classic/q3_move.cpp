@@ -17,6 +17,7 @@
 #include <cstdlib>
 
 #include "brush/trace.hpp"
+#include "classic/q3_arms.hpp"
 #include "classic/q3_items.hpp"
 #include "classic/q3_move_step.hpp"
 #include "core/libm/libm.hpp"
@@ -586,28 +587,6 @@ void finish_weapon_change(Q3Step& s) {
   start_torso(ps, kQ3TorsoRaise);
 }
 
-// The time a weapon takes before it may fire again, in ms.
-int32_t reload_time(int32_t weapon) {
-  switch (weapon) {
-    case kQ3LightningGun:
-      return 50;
-    case kQ3Shotgun:
-      return 1000;
-    case kQ3Machinegun:
-    case kQ3PlasmaGun:
-      return 100;
-    case kQ3GrenadeLauncher:
-    case kQ3RocketLauncher:
-      return 800;
-    case kQ3Railgun:
-      return 1500;
-    case kQ3Bfg:
-      return 200;
-    default:  // the gauntlet, the grappling hook
-      return 400;
-  }
-}
-
 // The weapon's clock: the holdable's use, the switch (200 down, 250 up), and the fire, which
 // takes a round, raises the fire event for the rules to act on, and sets the time to the next.
 void weapon(Q3Step& s) {
@@ -682,9 +661,7 @@ void weapon(Q3Step& s) {
   if (ps.ammo[ps.weapon] != -1) --ps.ammo[ps.weapon];  // -1: never runs out
 
   s.event(kQ3EvFireWeapon);
-  int32_t add = reload_time(ps.weapon);
-  if (ps.powerups[kQ3PowerHaste]) add = static_cast<int32_t>(static_cast<float>(add) / 1.3f);
-  ps.weapon_time += add;
+  ps.weapon_time += q3_refire_ms(ps.weapon, ps.powerups[kQ3PowerHaste] != 0);
 }
 
 void torso_animation(Q3Step& s) {
@@ -864,6 +841,12 @@ int32_t brush_contents(void* ctx, Vec3f p, int32_t /*pass*/) {
 }  // namespace
 
 float q3_snap(float v) { return snap_whole(v); }
+
+ge::shooter::ViewAxes q3_view_axes(const float angles[3]) {
+  ge::shooter::ViewAxes a;
+  view_axes(angles, a.forward, a.right, a.up);
+  return a;
+}
 
 void q3_jump_animation(Q3Step& s) {
   if (s.m.cmd.forward_move >= 0) {

@@ -14,15 +14,9 @@
 #pragma once
 
 #include "classic/q3_move.hpp"
+#include "classic/q3_trajectory.hpp"
 
 namespace ge::classic {
-
-inline Vec3f q3_vec(const float a[3]) { return {a[0], a[1], a[2]}; }
-inline void q3_put(float a[3], Vec3f v) {
-  a[0] = v.x;
-  a[1] = v.y;
-  a[2] = v.z;
-}
 
 struct Q3Step {
   Q3PlayerState& ps;

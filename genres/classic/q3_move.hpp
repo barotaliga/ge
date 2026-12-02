@@ -132,6 +132,9 @@ void q3_touch_jump_pad(Q3PlayerState& ps, int32_t pad, Vec3f launch);
 // The view a command gives a state, alone (step 2's): for a view that turns with no move run.
 void q3_view_angles(Q3PlayerState& ps, const Q3Command& cmd);
 
+// The view's three axes from its angles (pitch, yaw, roll in degrees): the aim a shot takes.
+ge::shooter::ViewAxes q3_view_axes(const float angles[3]);
+
 // A float rounded to a whole number, halves to even, a zero result +0: the move's last act on
 // each part of the velocity.
 float q3_snap(float v);

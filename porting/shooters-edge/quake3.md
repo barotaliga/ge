@@ -178,5 +178,42 @@ our world and libm. First run: 0 lines differ. What had to match and how:
 - `PMF_TIME_LAND` is set and never read by the move.
 
 From `bg_misc.c`: `BG_TouchJumpPad` is `q3_touch_jump_pad` (harness command 7; in the module
-`vectoangles`' pitch is float arithmetic throughout, so ours is too). `BG_EvaluateTrajectory` is
-not ported yet (the harness has commands for it, 5 and 6, for M65i's missiles).
+`vectoangles`' pitch is float arithmetic throughout, so ours is too).
+
+### M65i: weapons and items as data (done)
+
+`g_weapon.c`, `g_missile.c`, `g_combat.c`, `g_items.c` and the item half of `bg_misc.c` as plain
+steps with no entities and no world in them, so the rules (M65j), prediction and remix call the
+same code:
+
+| Ours | The original's |
+| --- | --- |
+| `q3_arms.hpp`: `kQ3Arms`, `q3_missile`, `q3_refire_ms` | the constants spread through `g_weapon.c`, `g_missile.c` and `PM_Weapon`'s `addTime` switch (which now reads the rows) |
+| `q3_muzzle`, `q3_bullet_end`, `q3_shot_event_aim`, `q3_pellet_ends`, `q3_snap_towards` | `CalcMuzzlePoint`, `Bullet_Fire`'s end, `weapon_supershotgun_fire`'s `origin2`, `ShotgunPattern`, `SnapVectorTowards` |
+| `Q3Rand`, `q3_seeded_spread` | `rand`/`random`/`crandom` (bg_lib), `Q_crandom` |
+| `q3_launch`, `q3_bounce`, `q3_hit_ms` | `fire_*`'s trajectories, `G_BounceMissile` |
+| `q3_trajectory.hpp`: `q3_at`, `q3_rate_at` | `BG_EvaluateTrajectory`, `BG_EvaluateTrajectoryDelta` |
+| `q3_body.hpp`: `q3_hurt` | `G_Damage` on a client with `CheckArmor` (no team rules, no death: the caller's) |
+| `q3_blast_distance`, `q3_blast_points`, `q3_blast_dir` | `G_RadiusDamage`'s loop body |
+| `q3_can_grab`, `q3_touches_item`, `q3_pick_up` | `BG_CanItemBeGrabbed`, `BG_PlayerTouchesItem`, `Pickup_*` |
+| `q3_second`, `q3_spawn_loadout` | `ClientTimerActions`, `ClientSpawn`'s loadout |
+| `q3_item_roles.hpp` | ours: `bg_itemlist`'s classnames onto remix's roles |
+
+Held by `porting/parity/q3-arms/` (its README says how and what it found). The shared code is
+called as it is; the server-only routines cannot be compiled without the whole game, so their
+arithmetic is copied into the harness statement for statement. First run: 0 of 6,131 lines differ.
+What had to match:
+
+- `SnapVector` in game code is the MACRO (`(int)v`, toward zero), not the move's trap (halves to
+  even).
+- `ceil( take * ARMOR_PROTECTION )`: float product, the host's `ceil` on a float. 100 gives 66.
+- `damage *= 0.5` on an int: to float, times, back toward zero.
+- `fire_grenade` normalizes twice; `G_BounceMissile`'s `hitTime` is `int + int * float` summed in
+  float.
+- `random()` divides by `(float)0x7fff`; `Q_random` by `(float)0x10000` of the low 16 bits.
+
+Left for M65j: `G_Damage`'s team and death half, the traces (`Bullet_Fire`'s loop,
+`weapon_railgun_fire`'s unlinking walk, `Weapon_LightningFire`, `CheckGauntletAttack`,
+`G_RunMissile`, `CanDamage`), `RespawnItem`, `Drop_Item`, the holdables' use, and wiring
+`kQ3GameItems` into `profiles/remix.hpp`'s `kGameItems`. The whole `qagame` module run on our QVM
+is that row's oracle.
