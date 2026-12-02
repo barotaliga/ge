@@ -115,7 +115,9 @@ if grep -Eq '^tools/(similarity|code-tokens)\.mjs$|^\.agents/skills/lift/' <<<"$
 elif [[ -n "$changed_cxx" ]] && node tools/similarity.mjs side --ours="$changed_cxx" | grep -q .; then
   gate gpl-trace node tools/similarity.mjs audit --fetch --side=gpl --ours="$(node tools/similarity.mjs side --ours="$changed_cxx")" || true
 fi
-if [[ -n "$changed_cxx" ]]; then
+if grep -Eq '^tools/(similarity|code-tokens)\.mjs$' <<<"$touched"; then
+  gate gpl-tree make -s gpl-tree || true # the tool itself changed: the whole tree, as CI runs it
+elif [[ -n "$changed_cxx" ]]; then
   gate gpl-tree node tools/similarity.mjs tree --ours="$changed_cxx" || true
 fi
 if ! grep -Evq "$gate_only" <<<"$touched"; then

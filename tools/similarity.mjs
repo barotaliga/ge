@@ -331,7 +331,9 @@ function verdict(r) {
 const COMMON = 8; // a struct run in this many functions is an idiom
 function gramSet(seq, k) { const s = new Set(); for (let i = 0; i + k <= seq.length; i++) s.add(seq.slice(i, i + k).join(",")); return s; }
 const hashSet = (u) => new Set(u.hs);
-export function compare(ourUnits, srcUnits, pick = null) {
+// `wide` adds the candidates by rarest runs (the audits against outside sources, where forks hold
+// near-copies); the tree audit and a plain compare keep the ten nearest.
+export function compare(ourUnits, srcUnits, pick = null, wide = false) {
   const index = new Map(); // struct gram -> source units holding it
   const numIndex = new Map();
   const skelIndex = new Map(); // control-flow runs: how a translated routine is still found
@@ -383,8 +385,8 @@ export function compare(ourUnits, srcUnits, pick = null) {
     // forks keep a routine under its name, and near-copies of one function would crowd the rest out.
     const cands = new Set([...votes.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map((e) => e[0]));
     const taken = new Map();
-    let more = 12;
-    for (const [n] of [...rare.entries()].sort((a, b) => b[1] - a[1])) {
+    let more = wide ? 12 : 0;
+    for (const [n] of more ? [...rare.entries()].sort((a, b) => b[1] - a[1]) : []) {
       const had = taken.get(srcUnits[n].name) ?? 0;
       if (had >= 2 && srcUnits[n].name !== "(file scope)") continue;
       taken.set(srcUnits[n].name, had + 1);
@@ -583,7 +585,7 @@ function audit(args) {
   // every unit of ours, so a file scores alone as it does in the whole run.
   const pick = named ? ((only) => (u) => only.has(u.file))(new Set(mine)) : null;
   const ourUnits = (pick ? sideFiles(gplSide) : mine).flatMap((f) => units(readFileSync(join(ROOT, f), "latin1"), f));
-  const results = compare(ourUnits, srcUnits, pick);
+  const results = compare(ourUnits, srcUnits, pick, true);
   // A warn or a fail a person has looked at and found a coincidence is listed, with the reason;
   // anything else that is not a pass stops the audit. A unit that rises above its listed level
   // is new again. On the GPL side an entry may be `open`: a known trace not yet rewritten, with
