@@ -647,8 +647,10 @@ void run(gl::Lab& lab) {
   }
   view.shift_y = 0;
   // The light styles and the textures' frames on the game's clock, as the original's client plays
-  // them (its time is the server's), so a flickering light shows the same letter in both.
-  view.time_s = now();
+  // them, so a flickering light shows the same letter and a liquid the same ripple in both.
+  // Quake's client draws on the server's time; Quake II's draws a server frame (0.1 s) behind the
+  // frame it has just been sent, which is where a picture taken at a level time finds it.
+  view.time_s = q2 != nullptr ? now() - 0.1 + 0.01 : now();
   cl::draw_world(*device, *world, view, fx, nullptr, 1.0 / 30, {}, out.view);
   const ge::gpu::Image img = ge::gpu::read_now(*device, out);
   const gl::Picture mine{static_cast<int>(img.width), static_cast<int>(img.height), img.rgba};
