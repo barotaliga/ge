@@ -135,6 +135,7 @@ TEST(an_archs_planes_and_facets_hold_golden) {
     return uint64_t(u);
   };
   std::vector<std::vector<uint64_t>> rows;
+  rows.reserve(s.planes.size() + s.facets.size());
   for (const br::PatchPlane& p : s.planes)
     rows.push_back({bits(p.n[0]), bits(p.n[1]), bits(p.n[2]), bits(p.d), p.signbits});
   for (const br::PatchFacet& f : s.facets) {

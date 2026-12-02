@@ -98,10 +98,11 @@ struct Texture {
   std::string name;
   uint32_t width = 0, height = 0;  // 0 when the family does not store it (38, 46)
   uint32_t flags = 0;              // the family's own surface flags
-  int32_t contents = 0;            // its contents bits, where the family stores them a texture (46)
   // The full-size picture as palette indices, rows of `width` (29, BSP2, when the map carries its
   // pixels; empty otherwise). The palette is not in the map: a game's files hold it.
   std::vector<uint8_t> indexed;
+  // Its contents bits, where the family stores them a texture (46); 0 elsewhere.
+  int32_t contents = 0;
   // THE MARKS, set by each family's reader from what that family stores, so nothing downstream
   // reads a name or a family's flags (not in `map_digest`: each follows from what is read):
   // - `sky`: drawn as the sky (29: a name starting "sky"; 38 and 46: the sky flag).

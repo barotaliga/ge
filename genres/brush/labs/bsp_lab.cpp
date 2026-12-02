@@ -562,7 +562,13 @@ void run(lab::Lab& lab) {
       }
       if (ze != nullptr) {
         if (!ge::vfs::zip_unpack(pak_bytes, *ze, &l.bytes, &error)) {
-          lab.fail("bsp: " + pak_path + ": " + name + ": " + error, "skill: vfs");
+          std::string what = "bsp: ";
+          what += pak_path;
+          what += ": ";
+          what += name;
+          what += ": ";
+          what += error;
+          lab.fail(what, "skill: vfs");
           return;
         }
       } else {

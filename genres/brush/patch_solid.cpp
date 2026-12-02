@@ -219,8 +219,8 @@ bool base_winding(const float normal[3], float dist, Winding* w) {
   return true;
 }
 
-enum Side { kFront, kBack, kOn };
-enum class Chop { kept, gone, overflow };
+enum Side : uint8_t { kFront, kBack, kOn };
+enum class Chop : uint8_t { kept, gone, overflow };
 
 // Keeps the part of `w` in front of the plane; points within `epsilon` of it count as on it.
 Chop chop(Winding* w, const float normal[3], float dist, float epsilon) {
@@ -429,12 +429,10 @@ struct Builder {
       }
       if (front && !back) {
         f.inward[k] = true;
-      } else if (back && !front) {
-        f.inward[k] = false;
       } else if (!front && !back) {
         f.border[k] = -1;
       } else {
-        f.inward[k] = false;  // the border cuts the facet
+        f.inward[k] = false;  // behind it, or the border cuts the facet
       }
     }
   }
@@ -629,7 +627,7 @@ struct Builder {
         cell_plane(i, j, 1) = b;
       }
     }
-    enum { kTop, kRight, kBottom, kLeft };
+    enum : uint8_t { kTop, kRight, kBottom, kLeft };
     for (int i = 0; i < g.width - 1; ++i) {
       for (int j = 0; j < g.height - 1; ++j) {
         int32_t borders[4];

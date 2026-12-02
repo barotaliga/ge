@@ -360,8 +360,8 @@ void BrushTracer::init_parts() {
       continue;
     }
     for (int k = 0; k < 3; ++k) {
-      bb.lo[k] = -m.planes[s[2 * k].plane].d;
-      bb.hi[k] = m.planes[s[2 * k + 1].plane].d;
+      bb.lo[k] = -m.planes[s[size_t(k) * 2].plane].d;
+      bb.hi[k] = m.planes[s[size_t(k) * 2 + 1].plane].d;
     }
     bb.held = kAxialFirst;
   }
