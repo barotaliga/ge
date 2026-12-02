@@ -1,0 +1,585 @@
+// Quake III Arena's rules in C++ (q3/server/q3_game.hpp) played on a hall of brushes: a match
+// starts and players come in on its starts; a rocket kills and scores, the corpse stays and the
+// dead comes back; a weapon is picked up and comes back; a pad throws and a teleporter moves; a
+// vote passes; what is said reaches who should hear it; an address is kept out; a flag is taken,
+// carried home and counted; a match ends at its limit; and the same calls give the same match.
+//
+// ge:summary Test: Quake III Arena's rules on a hall: spawns, kills, items, pads, votes, flags
+// ge:keywords test q3 q3-game q3-rules match spawn rocket kill score item pickup jump-pad
+// ge:keywords teleporter vote say ban capture-the-flag intermission deterministic
+// ge:skill shooter classic testing
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "brush/read.hpp"
+#include "brush/trace.hpp"
+#include "brush/write.hpp"
+#include "check.hpp"
+#include "shooters_edge/q3/server/q3_brush_collide.hpp"
+#include "shooters_edge/q3/server/q3_game.hpp"
+#include "shooters_edge/q3/server/q3_rules.hpp"
+
+namespace {
+
+namespace br = ge::brush;
+namespace gc = ge::classic;
+namespace sh = ge::shooter;
+namespace sv = shooters_edge::server;
+
+// A wire record as its 32-bit words (every field of one is a word), for a whole comparison.
+template <class T>
+std::vector<uint32_t> words(const T& record) {
+  std::vector<uint32_t> out(sizeof(T) / sizeof(uint32_t));
+  std::memcpy(out.data(), &record, sizeof(T));
+  return out;
+}
+
+br::WorldBrush box(float x0, float y0, float z0, float x1, float y1, float z1,
+                   int32_t contents = gc::kQ3Solid) {
+  const float lo[3] = {x0, y0, z0}, hi[3] = {x1, y1, z1};
+  return br::box_brush(lo, hi, contents);
+}
+
+// A hall 1024 square and 384 high about the origin, its floor at 0. Model 1 is a pad's field by
+// the east wall, model 2 a teleporter's by the west wall, model 3 a door across a niche north.
+br::BrushWorld hall() {
+  br::BrushWorld w;
+  w.models.resize(4);
+  auto& m = w.models[0];
+  m.push_back(box(-544, -544, -32, 544, 544, 0));
+  m.push_back(box(-544, -544, 384, 544, 544, 416));
+  m.push_back(box(-544, -544, 0, -512, 544, 384));
+  m.push_back(box(512, -544, 0, 544, 544, 384));
+  m.push_back(box(-544, -544, 0, 544, -512, 384));
+  m.push_back(box(-544, 512, 0, 544, 544, 384));
+  w.models[1].push_back(box(400, -32, 0, 464, 32, 16, gc::kQ3Trigger));
+  w.models[2].push_back(box(-464, -32, 0, -400, 32, 64, gc::kQ3Trigger));
+  w.models[3].push_back(box(-64, 440, 0, 64, 456, 128));
+  return w;
+}
+
+struct Hall {
+  br::Map map;
+  std::unique_ptr<br::BrushTracer> tracer;
+  Hall() {
+    std::vector<uint8_t> bytes;
+    std::string error;
+    CHECK_MSG(br::write_brush_world(hall(), &bytes, &error), error);
+    CHECK_MSG(br::read_bsp(bytes, &map, &error), error);
+    tracer = std::make_unique<br::BrushTracer>(map);
+  }
+};
+
+constexpr std::string_view kArena = R"({
+"classname" "worldspawn"
+"message" "The Hall"
+}
+{
+"classname" "info_player_deathmatch"
+"origin" "-200 -200 32"
+"angle" "45"
+}
+{
+"classname" "info_player_deathmatch"
+"origin" "200 200 32"
+"angle" "225"
+}
+{
+"classname" "info_player_deathmatch"
+"origin" "200 -200 32"
+"angle" "135"
+}
+{
+"classname" "info_player_intermission"
+"origin" "0 0 300"
+"angles" "60 90 0"
+}
+{
+"classname" "weapon_rocketlauncher"
+"origin" "0 -300 24"
+}
+{
+"classname" "item_health_large"
+"origin" "0 300 24"
+}
+{
+"classname" "trigger_push"
+"model" "*1"
+"target" "apex"
+}
+{
+"classname" "target_position"
+"targetname" "apex"
+"origin" "300 0 256"
+}
+{
+"classname" "trigger_teleport"
+"model" "*2"
+"target" "arrival"
+}
+{
+"classname" "misc_teleporter_dest"
+"targetname" "arrival"
+"origin" "0 0 48"
+"angle" "90"
+}
+{
+"classname" "func_door"
+"model" "*3"
+"angle" "-1"
+"wait" "2"
+}
+)";
+
+std::vector<std::string_view> words(std::string_view line) {
+  std::vector<std::string_view> out;
+  size_t at = 0;
+  while (at < line.size()) {
+    const size_t end = std::min(line.find(' ', at), line.size());
+    if (end > at) out.push_back(line.substr(at, end - at));
+    at = end + 1;
+  }
+  return out;
+}
+
+struct Match {
+  Hall hall;
+  std::unique_ptr<sv::Q3Game> game = std::make_unique<sv::Q3Game>();
+  sv::Q3Game& g = *game;
+  int32_t time = 0;
+  gc::Q3Command held[gc::kQ3MaxClients] = {};
+
+  void start(std::string_view entities = kArena, uint32_t seed = 7) {
+    sv::q3_game_start(g, entities, sv::q3_brush_collide(*hall.tracer), time, seed, false);
+    CHECK_MSG(g.fault.empty(), g.fault);
+  }
+  int join(int n, const std::string& name, const std::string& more = "") {
+    g.user_info[n] = "\\name\\" + name + "\\ip\\10.0.0." + std::to_string(n + 1) + ":27960" + more;
+    const std::string refused = sv::q3_client_connect(g, n, true, false);
+    CHECK_MSG(refused.empty(), refused);
+    sv::q3_client_begin(g, n);
+    return n;
+  }
+  // One server frame of 50 ms: every player's held command first, then the level's.
+  void frame(int count = 1) {
+    for (int i = 0; i < count; ++i) {
+      time += 50;
+      for (int n = 0; n < gc::kQ3MaxClients; ++n) {
+        if (g.clients[n].pers.connected != sv::Q3Connected::yes) continue;
+        held[n].server_time = time;
+        sv::q3_client_command_arrived(g, n, held[n]);
+      }
+      sv::q3_game_frame(g, time);
+      CHECK_MSG(g.fault.empty(), g.fault);
+    }
+  }
+  void type(int n, std::string_view line) {
+    const std::vector<std::string_view> w = words(line);
+    sv::q3_client_typed(g, n, w);
+  }
+  bool console(std::string_view line) {
+    const std::vector<std::string_view> w = words(line);
+    return sv::q3_console_typed(g, w);
+  }
+  // Stands a player somewhere, looking along `yaw` and `pitch` (degrees).
+  void place(int n, sh::Vec3f at, float yaw, float pitch = 0) {
+    sv::Q3Ent& e = g.ents[n];
+    sv::q3_unlink(g.space, e);
+    gc::Q3PlayerState& ps = g.clients[n].ps;
+    gc::q3_put(ps.origin, at);
+    ps.velocity[0] = ps.velocity[1] = ps.velocity[2] = 0;
+    e.r.origin = at;
+    sv::q3_link(g.space, e);
+    held[n].angles[0] = gc::q3_angle_to_short(pitch) - ps.delta_angles[0];
+    held[n].angles[1] = gc::q3_angle_to_short(yaw) - ps.delta_angles[1];
+  }
+  sh::Vec3f at(int n) const { return gc::q3_vec(g.clients[n].ps.origin); }
+  // Whether a client (or everyone) was sent a command starting with `head` since `from`.
+  bool sent(int client, std::string_view head, size_t from = 0) const {
+    for (size_t i = from; i < g.out.size(); ++i)
+      if ((g.out[i].client == client || g.out[i].client == -1) && g.out[i].text.starts_with(head))
+        return true;
+    return false;
+  }
+};
+
+}  // namespace
+
+TEST(a_match_starts_and_players_come_in_on_its_starts) {
+  Match m;
+  m.start();
+  CHECK(m.g.config[sv::kQ3CsMessage] == "The Hall");
+  m.join(0, "Anna");
+  m.join(1, "Bo");
+  m.frame(10);
+  for (int n = 0; n < 2; ++n) {
+    const sv::Q3Client& c = m.g.clients[n];
+    CHECK(c.pers.connected == sv::Q3Connected::yes);
+    CHECK(c.sess.team == gc::kQ3TeamFree);
+    CHECK(m.g.ents[n].in_use && m.g.ents[n].r.linked);
+    CHECK(c.ps.stats[gc::kQ3StatHealth] > 100);  // a spawn's 25 over, counting down
+    CHECK(c.ps.weapon == gc::kQ3Machinegun);
+    CHECK(c.ps.ground_entity == gc::kQ3EntityWorld);
+    CHECK(m.at(n).z > 20 && m.at(n).z < 30);  // standing: the box's feet 24 below the origin
+    CHECK(!m.g.config[sv::kQ3CsPlayers + n].empty());
+  }
+  CHECK(m.g.clients[0].pers.name == "Anna");
+  CHECK(m.at(0).x != m.at(1).x);  // not in each other
+  CHECK(m.sent(-1, "print \"Anna^7 entered the game\n\""));
+  CHECK(m.g.level.playing_clients == 2);
+}
+
+TEST(a_rocket_kills_scores_and_leaves_a_corpse_and_the_dead_comes_back) {
+  Match m;
+  m.g.set.cheats = true;
+  m.start();
+  m.join(0, "Anna");
+  m.join(1, "Bo");
+  m.frame(4);
+  m.type(0, "give all");
+  CHECK((m.g.clients[0].ps.stats[gc::kQ3StatWeapons] >> gc::kQ3RocketLauncher) & 1);
+  m.place(0, {-200, 0, 24}, 0);
+  m.place(1, {200, 0, 24}, 180);
+  m.held[0].weapon = gc::kQ3RocketLauncher;
+  m.frame(20);  // the switch
+  CHECK(m.g.clients[0].ps.weapon == gc::kQ3RocketLauncher);
+  m.held[0].buttons = gc::kQ3ButtonAttack;
+  int rockets_seen = 0;
+  for (int i = 0; i < 60 && m.g.ents[1].health > 0; ++i) {
+    m.frame();
+    for (int n = gc::kQ3MaxClients; n < m.g.level.entity_count; ++n)
+      if (m.g.ents[n].in_use && m.g.ents[n].class_name == "rocket") ++rockets_seen;
+  }
+  m.held[0].buttons = 0;
+  CHECK(rockets_seen > 0);
+  CHECK(m.g.ents[1].health <= 0);
+  CHECK(m.g.clients[0].ps.persistant[gc::kQ3PersScore] == 1);
+  CHECK(m.g.clients[1].ps.persistant[gc::kQ3PersKilled] == 1);
+  CHECK(m.g.clients[1].ps.move_type == gc::kQ3MoveDead);
+  CHECK(m.g.clients[0].accuracy_hits >= 2 && m.g.clients[0].accuracy_shots >= 2);
+  CHECK(m.g.log.find(": Anna killed Bo by MOD_ROCKET") != std::string::npos);
+  CHECK(m.g.log.find("ClientBegin: 1\n") != std::string::npos);
+  // The winner leads, the dead trails.
+  CHECK((m.g.clients[0].ps.persistant[gc::kQ3PersRank] & ~sv::kQ3RankTied) == 0);
+  CHECK((m.g.clients[1].ps.persistant[gc::kQ3PersRank] & ~sv::kQ3RankTied) == 1);
+  // He comes back at a press once the wait is over, and his corpse stays where he fell.
+  m.frame(40);
+  CHECK(m.g.ents[1].health <= 0);
+  m.held[1].buttons = gc::kQ3ButtonAttack;
+  m.frame(2);
+  m.held[1].buttons = 0;
+  CHECK(m.g.ents[1].health > 100);
+  CHECK(m.g.clients[1].ps.move_type == gc::kQ3MoveNormal);
+  int corpses = 0;
+  for (int i = 0; i < sv::kQ3BodyQueue; ++i) {
+    const sv::Q3Ent& body = m.g.ents[m.g.level.body_queue[i]];
+    if (body.r.linked && (body.r.contents & gc::kQ3Corpse)) ++corpses;
+  }
+  CHECK(corpses == 1);
+}
+
+TEST(a_weapon_is_picked_up_and_comes_back) {
+  Match m;
+  m.start();
+  m.join(0, "Anna");
+  m.frame(4);
+  int item = -1;
+  for (int n = gc::kQ3MaxClients; n < m.g.level.entity_count; ++n)
+    if (m.g.ents[n].in_use && m.g.ents[n].class_name == "weapon_rocketlauncher") item = n;
+  CHECK(item >= 0);
+  const sv::Q3Ent& rl = m.g.ents[item];
+  CHECK(rl.r.linked && rl.r.contents == gc::kQ3Trigger);
+  CHECK(rl.s.ground_entity == gc::kQ3EntityWorld);  // settled on the floor
+  CHECK(!((m.g.clients[0].ps.stats[gc::kQ3StatWeapons] >> gc::kQ3RocketLauncher) & 1));
+  m.place(0, {0, -300, 24}, 0);
+  m.frame(2);
+  CHECK((m.g.clients[0].ps.stats[gc::kQ3StatWeapons] >> gc::kQ3RocketLauncher) & 1);
+  CHECK(m.g.clients[0].ps.ammo[gc::kQ3RocketLauncher] == 10);
+  CHECK(m.g.log.find("Item: 0 weapon_rocketlauncher\n") != std::string::npos);
+  CHECK(rl.r.contents == 0 && (rl.r.sv_flags & sv::kQ3SvNoClient));
+  m.place(0, {-200, -200, 24}, 0);
+  m.frame(90);  // 4.5 s
+  CHECK(rl.r.contents == 0);
+  m.frame(20);  // past the 5 s a weapon takes
+  CHECK(rl.r.contents == gc::kQ3Trigger && !(rl.r.sv_flags & sv::kQ3SvNoClient));
+}
+
+TEST(a_pad_throws_a_teleporter_moves_and_a_door_opens_and_shuts) {
+  Match m;
+  m.start();
+  m.join(0, "Anna");
+  m.frame(4);
+  // The pad: thrown up toward its target.
+  m.place(0, {432, 0, 24}, 180);
+  m.frame(2);
+  CHECK(m.g.clients[0].ps.velocity[2] > 300);
+  CHECK(m.g.clients[0].ps.velocity[0] < -50);
+  float top = 0;
+  for (int i = 0; i < 40; ++i) {
+    m.frame();
+    top = std::max(top, m.at(0).z);
+  }
+  CHECK(top > 240 && top < 300);  // the target is at 256, the origin 24 over the feet
+  // The teleporter: at its target, facing its way, thrown forward.
+  m.place(0, {-432, 0, 24}, 180);
+  m.frame(1);
+  CHECK(std::abs(m.at(0).x) < 40 && m.at(0).y >= 0 && m.at(0).y < 60);
+  CHECK(m.g.clients[0].ps.velocity[1] > 100);
+  CHECK(std::abs(m.g.clients[0].ps.view_angles[1] - 90) < 1);
+  // The door: opens for whoever comes near, shuts when left alone.
+  int door = -1;
+  for (int n = gc::kQ3MaxClients; n < m.g.level.entity_count; ++n)
+    if (m.g.ents[n].in_use && m.g.ents[n].class_name == "func_door") door = n;
+  CHECK(door >= 0);
+  CHECK(m.g.ents[door].mover_at == sv::Q3MoverAt::first);
+  m.frame(20);
+  m.place(0, {0, 400, 24}, 90);
+  m.frame(4);
+  CHECK(m.g.ents[door].mover_at != sv::Q3MoverAt::first);
+  CHECK(!m.g.portals.empty() && m.g.portals.back().open);
+  m.frame(30);
+  CHECK(m.g.ents[door].mover_at == sv::Q3MoverAt::second);  // held open while he stands there
+  m.place(0, {0, -200, 24}, 90);
+  m.frame(80);
+  CHECK(m.g.ents[door].mover_at == sv::Q3MoverAt::first);
+  CHECK(!m.g.portals.back().open);
+}
+
+TEST(a_vote_passes_and_what_is_said_reaches_who_should_hear_it) {
+  Match m;
+  m.start();
+  m.join(0, "Anna");
+  m.join(1, "Bo");
+  m.join(2, "Cy");
+  m.frame(4);
+  m.type(0, "callvote map_restart");
+  CHECK(m.g.config[sv::kQ3CsVoteString].starts_with("map_restart"));
+  CHECK(m.g.config[sv::kQ3CsVoteYes] == "1" && m.g.config[sv::kQ3CsVoteNo] == "0");
+  m.type(0, "vote yes");
+  CHECK(m.sent(0, "print \"Vote already cast.\n\""));
+  m.type(1, "vote yes");
+  m.frame(2);
+  CHECK(m.sent(-1, "print \"Vote passed.\n\""));
+  CHECK(m.g.console.empty());
+  m.frame(70);  // run three seconds on
+  CHECK(m.g.console.size() == 1 && m.g.console[0].starts_with("map_restart"));
+
+  size_t from = m.g.out.size();
+  m.type(0, "say hello there");
+  int heard = 0;
+  for (size_t i = from; i < m.g.out.size(); ++i)
+    if (m.g.out[i].text.starts_with("chat \"") &&
+        m.g.out[i].text.find("hello there") != std::string::npos)
+      ++heard;
+  CHECK(heard == 3);
+  CHECK(m.g.log.find("say: Anna: hello there") != std::string::npos);
+  from = m.g.out.size();
+  m.type(0, "tell 1 psst");
+  bool to_bo = false, to_cy = false;
+  for (size_t i = from; i < m.g.out.size(); ++i) {
+    if (m.g.out[i].text.find("psst") == std::string::npos) continue;
+    to_bo |= m.g.out[i].client == 1;
+    to_cy |= m.g.out[i].client == 2 || m.g.out[i].client == -1;
+  }
+  CHECK(to_bo && !to_cy);
+  from = m.g.out.size();
+  m.type(0, "dance");
+  CHECK(m.sent(0, "print \"unknown cmd dance\n\"", from));
+}
+
+TEST(an_address_filtered_out_is_refused) {
+  Match m;
+  m.start();
+  CHECK(m.console("addip 10.0.0.9"));
+  CHECK(m.g.set.ban_ips == "10.0.0.9 ");
+  m.g.user_info[3] = "\\name\\Dee\\ip\\10.0.0.9:27960";
+  CHECK(sv::q3_client_connect(m.g, 3, true, false) == "You are banned from this server.");
+  m.g.user_info[3] = "\\name\\Dee\\ip\\10.0.0.8:27960";
+  CHECK(sv::q3_client_connect(m.g, 3, true, false).empty());
+  CHECK(m.console("addip 10.0.*.8"));
+  CHECK(sv::q3_address_banned(m.g, "10.0.7.8:1"));
+  CHECK(m.console("removeip 10.0.0.9"));
+  CHECK(!sv::q3_address_banned(m.g, "10.0.0.9:27960"));
+  CHECK(m.g.set.ban_ips == "10.0.*.8 ");
+  // The filters turned round: only whom they fit comes in.
+  m.g.set.filter_ban = false;
+  CHECK(sv::q3_address_banned(m.g, "10.0.0.9:27960"));
+  CHECK(!sv::q3_address_banned(m.g, "10.0.3.8:27960"));
+  // A wrong password.
+  m.g.set.filter_ban = true;
+  m.g.set.password = "sesame";
+  m.g.user_info[4] = "\\name\\Eve\\ip\\10.0.0.5:27960\\password\\guess";
+  CHECK(sv::q3_client_connect(m.g, 4, true, false) == "Invalid password");
+  CHECK(!m.console("no_such_word"));
+}
+
+constexpr std::string_view kFlags = R"({
+"classname" "worldspawn"
+}
+{
+"classname" "info_player_deathmatch"
+"origin" "0 0 32"
+}
+{
+"classname" "team_CTF_redplayer"
+"origin" "-300 -200 32"
+}
+{
+"classname" "team_CTF_redspawn"
+"origin" "-300 200 32"
+}
+{
+"classname" "team_CTF_blueplayer"
+"origin" "300 -200 32"
+}
+{
+"classname" "team_CTF_bluespawn"
+"origin" "300 200 32"
+}
+{
+"classname" "team_CTF_redflag"
+"origin" "-400 0 24"
+}
+{
+"classname" "team_CTF_blueflag"
+"origin" "400 0 24"
+}
+{
+"classname" "target_location"
+"origin" "-400 0 64"
+"message" "Red Base"
+"count" "1"
+}
+{
+"classname" "target_location"
+"origin" "400 0 64"
+"message" "Blue Base"
+"count" "4"
+}
+)";
+
+TEST(a_flag_is_taken_carried_home_and_counted) {
+  Match m;
+  m.g.set.game_type = gc::kQ3GameCaptureTheFlag;
+  m.start(kFlags);
+  CHECK(m.g.config[sv::kQ3CsFlagStatus] == "00");
+  m.join(0, "Anna");
+  m.join(1, "Bo");
+  m.type(0, "team red");
+  m.type(1, "team blue");
+  m.frame(4);
+  CHECK(m.g.clients[0].sess.team == gc::kQ3TeamRed && m.g.clients[1].sess.team == gc::kQ3TeamBlue);
+  CHECK(m.at(0).x < 0 && m.at(1).x > 0);  // each on his own side's start
+  CHECK(m.at(0).y < 0);                   // the first start is the side's "player" one
+  // Anna takes the blue flag.
+  m.place(0, {400, 0, 24}, 180);
+  m.frame(2);
+  CHECK(m.g.clients[0].ps.powerups[gc::kQ3PowerBlueFlag] != 0);
+  CHECK(m.g.config[sv::kQ3CsFlagStatus] == "01");
+  CHECK(m.sent(-1, "print \"Anna^7 got the BLUE flag!\n\""));
+  // Bo cannot pick his own flag up at its base, and touching the red one takes it.
+  m.place(1, {-400, 0, 24}, 0);
+  m.frame(2);
+  CHECK(m.g.clients[1].ps.powerups[gc::kQ3PowerRedFlag] != 0);
+  CHECK(m.g.config[sv::kQ3CsFlagStatus] == "11");
+  // Anna at her base with her own flag away: no capture.
+  m.place(0, {-400, 0, 24}, 0);
+  m.place(1, {0, 300, 24}, 0);
+  m.frame(2);
+  CHECK(m.g.level.team_scores[gc::kQ3TeamRed] == 0);
+  // Bo drops the red flag by dying; Anna brings it back by touching it, then captures.
+  sh::Vec3f up{0, 0, 1};
+  sv::q3_damage(
+      m.g, m.g.ents[1],
+      {.damage = 500, .means = gc::kQ3MeansRailgun, .inflictor = 0, .attacker = 0, .dir = &up});
+  m.frame(2);
+  CHECK(m.g.config[sv::kQ3CsFlagStatus] == "21");
+  m.place(0, {0, 300, 24}, 0);
+  m.frame(6);
+  CHECK(m.g.config[sv::kQ3CsFlagStatus] == "01");
+  CHECK(m.g.clients[0].pers.team_notes.flag_recovery == 1);
+  m.place(0, {-400, 0, 24}, 0);
+  m.frame(2);
+  CHECK(m.g.level.team_scores[gc::kQ3TeamRed] == 1);
+  CHECK(m.g.clients[0].ps.persistant[gc::kQ3PersCaptures] == 1);
+  CHECK(m.g.clients[0].ps.powerups[gc::kQ3PowerBlueFlag] == 0);
+  CHECK(m.g.config[sv::kQ3CsFlagStatus] == "00");
+  CHECK(m.g.config[sv::kQ3CsScores1] == "1" && m.g.config[sv::kQ3CsScores2] == "0");
+  // The places are told to the team once a second.
+  m.frame(25);
+  std::string place;
+  CHECK(sv::q3_team_place_text(m.g, m.g.ents[0], place));
+  CHECK(place == "^1Red Base^7");
+  CHECK(m.sent(0, "tinfo 1 "));
+}
+
+TEST(a_match_ends_at_its_limit_and_asks_for_the_next) {
+  Match m;
+  m.g.set.cheats = true;
+  m.g.set.frag_limit = 1;
+  m.start();
+  m.join(0, "Anna");
+  m.join(1, "Bo");
+  m.frame(4);
+  m.type(1, "kill");  // a point lost is no frag
+  m.frame(60);
+  CHECK(m.g.level.intermission_time == 0);
+  m.held[1].buttons = gc::kQ3ButtonAttack;
+  m.frame(2);
+  m.held[1].buttons = 0;
+  sh::Vec3f up{0, 0, 1};
+  sv::q3_damage(m.g, m.g.ents[1],
+                {.damage = 500, .means = 0, .inflictor = 0, .attacker = 0, .dir = &up});
+  m.frame(2);
+  CHECK(m.sent(-1, "print \"Anna^7 hit the fraglimit.\n\""));
+  m.frame(30);
+  CHECK(m.g.level.intermission_time != 0);
+  CHECK(m.g.config[sv::kQ3CsIntermission] == "1");
+  CHECK(m.g.clients[0].ps.move_type == gc::kQ3MoveIntermission);
+  CHECK(m.at(0).z == 300 && m.at(1).z == 300);
+  CHECK(m.sent(0, "scores 2 "));
+  // Both ready after the ten seconds: the server is asked for the next map.
+  m.frame(220);
+  m.held[0].buttons = m.held[1].buttons = gc::kQ3ButtonAttack;
+  m.frame(2);
+  m.held[0].buttons = m.held[1].buttons = 0;
+  m.frame(4);
+  CHECK(!m.g.console.empty() && m.g.console.back() == "vstr nextmap");
+}
+
+TEST(the_same_calls_give_the_same_match) {
+  auto play = [](uint32_t seed) {
+    auto m = std::make_unique<Match>();
+    m->g.set.cheats = true;
+    m->start(kArena, seed);
+    m->join(0, "Anna");
+    m->join(1, "Bo");
+    m->frame(4);
+    m->type(0, "give all");
+    m->held[0].weapon = gc::kQ3Shotgun;
+    m->held[0].forward_move = 127;
+    m->held[1].right_move = 127;
+    m->held[1].buttons = gc::kQ3ButtonAttack;
+    m->frame(40);
+    m->held[0].buttons = gc::kQ3ButtonAttack;
+    m->held[0].up_move = 127;
+    m->frame(160);
+    return m;
+  };
+  const auto a = play(7), b = play(7), c = play(8);
+  auto same = [](const Match& x, const Match& y) {
+    for (int n = 0; n < gc::kQ3MaxEntities; ++n)
+      if (words(x.g.ents[n].s) != words(y.g.ents[n].s)) return false;
+    for (int n = 0; n < 2; ++n)
+      if (words(x.g.clients[n].ps) != words(y.g.clients[n].ps)) return false;
+    return x.g.out.size() == y.g.out.size() && x.g.log == y.g.log;
+  };
+  CHECK(same(*a, *b));
+  CHECK(!same(*a, *c));
+}
