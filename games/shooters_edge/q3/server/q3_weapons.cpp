@@ -162,7 +162,8 @@ void reward_rail(Shot& shot, int hits) {
     return;
   }
   ++shot.c.accuracy_hits;
-  if ((run += hits) < 2) return;
+  run += hits;
+  if (run < 2) return;
   run -= 2;
   q3_award(shot.g, shot.c, gc::kQ3EfAwardImpressive, gc::kQ3PersImpressive);
 }

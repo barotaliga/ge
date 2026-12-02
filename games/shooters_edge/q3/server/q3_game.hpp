@@ -129,7 +129,7 @@ struct Q3Ban {
 
 // Where a flag is, as clients are told it. A capture game tells its two flags' (taken by
 // either side reads the same there); a one-flag game its one flag's.
-enum Q3FlagAt : int32_t {
+enum Q3FlagAt : uint8_t {
   kQ3FlagAtBase = 0,
   kQ3FlagTaken,
   kQ3FlagTakenRed,
@@ -137,8 +137,8 @@ enum Q3FlagAt : int32_t {
   kQ3FlagDropped,
 };
 
-enum class Q3Connected : int32_t { no = 0, connecting, yes };
-enum class Q3Spectator : int32_t { no = 0, free, follow, scoreboard };
+enum class Q3Connected : uint8_t { no = 0, connecting, yes };
+enum class Q3Spectator : uint8_t { no = 0, free, follow, scoreboard };
 
 // A team game's notes on one player.
 struct Q3TeamNotes {

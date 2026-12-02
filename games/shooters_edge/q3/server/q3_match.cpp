@@ -340,7 +340,7 @@ void wait_at_intermission(Q3Game& g) {
 
 // VOTES.
 
-enum class Vote { open, passed, failed };
+enum class Vote : uint8_t { open, passed, failed };
 
 Vote verdict(const Q3Game& g, int32_t since, int32_t yes, int32_t no, int32_t voters) {
   if (g.level.time - since >= kQ3VoteMs) return Vote::failed;

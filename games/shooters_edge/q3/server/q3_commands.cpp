@@ -88,7 +88,7 @@ struct Typed {
 
 // CHAT.
 
-enum class Say { all, team, tell };
+enum class Say : uint8_t { all, team, tell };
 
 struct Heard {
   Say mode;

@@ -128,7 +128,7 @@ enum class Q3Reached : uint8_t { none, mover, train, count };
 enum class Q3Blocked : uint8_t { none, door, count };
 
 // A mover's place on its way between its two ends.
-enum class Q3MoverAt : int32_t { first = 0, second, to_second, to_first };
+enum class Q3MoverAt : uint8_t { first = 0, second, to_second, to_first };
 
 // The rules' own flags on an entity.
 inline constexpr int32_t kQ3FlGodMode = 0x10, kQ3FlNoTarget = 0x20, kQ3FlTeamSlave = 0x400,

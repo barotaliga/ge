@@ -258,8 +258,8 @@ int32_t q3_select_spawn_point(Q3Game& g, sh::Vec3f avoid, sh::Vec3f& origin, sh:
   // One of the farther half of the farthest starts; equally far ones stay in the map's order.
   std::stable_sort(free, free + found,
                    [](const Spot& a, const Spot& b) { return a.away > b.away; });
-  const int kept = std::min(found, kFarthestKept);
-  const auto pick = static_cast<int>(q3_random(g) * static_cast<float>(kept / 2));
+  const int half = std::min(found, kFarthestKept) / 2;
+  const auto pick = static_cast<int>(q3_random(g) * static_cast<float>(half));
   return use_spot(g, free[pick].slot, origin, angles);
 }
 

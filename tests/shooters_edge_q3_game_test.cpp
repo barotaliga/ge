@@ -32,6 +32,14 @@ namespace gc = ge::classic;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 
+// A wire record as its 32-bit words (every field of one is a word), for a whole comparison.
+template <class T>
+std::vector<uint32_t> words(const T& record) {
+  std::vector<uint32_t> out(sizeof(T) / sizeof(uint32_t));
+  std::memcpy(out.data(), &record, sizeof(T));
+  return out;
+}
+
 br::WorldBrush box(float x0, float y0, float z0, float x1, float y1, float z1,
                    int32_t contents = gc::kQ3Solid) {
   const float lo[3] = {x0, y0, z0}, hi[3] = {x1, y1, z1};
@@ -567,10 +575,9 @@ TEST(the_same_calls_give_the_same_match) {
   const auto a = play(7), b = play(7), c = play(8);
   auto same = [](const Match& x, const Match& y) {
     for (int n = 0; n < gc::kQ3MaxEntities; ++n)
-      if (std::memcmp(&x.g.ents[n].s, &y.g.ents[n].s, sizeof(gc::Q3EntityState)) != 0) return false;
+      if (words(x.g.ents[n].s) != words(y.g.ents[n].s)) return false;
     for (int n = 0; n < 2; ++n)
-      if (std::memcmp(&x.g.clients[n].ps, &y.g.clients[n].ps, sizeof(gc::Q3PlayerState)) != 0)
-        return false;
+      if (words(x.g.clients[n].ps) != words(y.g.clients[n].ps)) return false;
     return x.g.out.size() == y.g.out.size() && x.g.log == y.g.log;
   };
   CHECK(same(*a, *b));
