@@ -194,6 +194,22 @@
       "row": "M72c"
     },
     {
+      "file": "games/shooters_edge/q3/server/q3_delta.cpp",
+      "name": "read_command_body",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/q3/server/q3_delta.cpp",
+      "name": "write_command_body",
+      "level": "fail",
+      "open": true,
+      "why": "names",
+      "row": "M72d"
+    },
+    {
       "file": "games/shooters_edge/rules/campaign_ai.cpp",
       "name": "found_target",
       "level": "warn",
