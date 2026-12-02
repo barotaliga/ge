@@ -21,6 +21,23 @@
       "repo": "https://github.com/id-Software/Quake-2",
       "commit": "372afde46e7defc9dd2d719a1732b8ace1fa096e",
       "licence": "GPL-2.0-or-later"
+    },
+    {
+      "name": "quake3",
+      "title": "Quake III Arena (id Software's source release)",
+      "repo": "https://github.com/id-Software/Quake-III-Arena",
+      "commit": "dbe4ddb10315479fc00086f08e25d968b4b43c49",
+      "licence": "GPL-2.0-or-later",
+      "exclude": [
+        "lcc",
+        "code/jpeg-6",
+        "libs",
+        "q3radiant",
+        "code/splines",
+        "code/qcommon/unzip.c",
+        "code/qcommon/unzip.h"
+      ],
+      "excludeWhy": "third-party code shipped beside the game under its own terms (a C compiler, the JPEG library, the editor and its libraries, a spline library) and the release's bundled zlib copy (zlib licence), not its GPL code"
     }
   ],
   "checkoutsAbout": "Checkouts of GPL games kept beside this one to read and run (the classic-compare skill): tools/licence-guard.mjs records a read of a file in one, by its git remote, even where no licence file says so. The audit does not fetch them.",
