@@ -106,7 +106,7 @@ void say_to(Q3Game& g, const Q3Ent& speaker, int32_t to, const Heard& line) {
   const bool to_team = line.mode == Say::team;
   if (to_team && !q3_same_team(g, speaker, other)) return;
   // A tournament's two players hear nobody who watches.
-  const bool watcher = g.clients[speaker.s.number].sess.team != gc::kQ3TeamFree;
+  const bool watcher = g.client_of(speaker).sess.team != gc::kQ3TeamFree;
   if (g.set.game_type == gc::kQ3GameTournament && watcher && o.sess.team == gc::kQ3TeamFree) return;
   std::string command = to_team ? "tchat \"" : "chat \"";
   command += line.speaker;
@@ -185,7 +185,7 @@ void voice(Q3Game& g, const Q3Ent& speaker, int32_t target, Say mode, const Voic
   if (mode == Say::team && g.set.game_type < gc::kQ3GameTeam) mode = Say::all;
   if (target >= 0) return voice_to(g, speaker, target, mode, v);
   if (g.set.dedicated)
-    q3_print(g, "voice: " + g.clients[speaker.s.number].pers.name + " " + std::string(v.id) + "\n");
+    q3_print(g, "voice: " + g.client_of(speaker).pers.name + " " + std::string(v.id) + "\n");
   for (int32_t to = 0; to < g.level.max_clients; ++to) voice_to(g, speaker, to, mode, v);
 }
 

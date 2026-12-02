@@ -288,12 +288,14 @@ void begin_intermission(Q3Game& g) {
 void leave(Q3Game& g) {
   Q3Level& level = g.level;
   if (g.set.game_type == gc::kQ3GameTournament) {
-    // The loser goes to the back of the line; the restart seats whoever is next.
-    if (std::exchange(level.restarted, true)) return;
+    // The loser goes to the back of the line; the restart seats whoever is next. Seating him
+    // ranks everyone again, which comes back here when the wait is already over: the restart
+    // is asked for once all the same, and no scores follow him out.
+    if (level.restarted) return;
     if (const int32_t loser = level.sorted_clients[1];
         level.playing_clients == 2 && playing(g.clients[loser]))
       q3_set_team(g, g.ents[loser], "s");
-    ask_server(g, "map_restart 0");
+    if (!std::exchange(level.restarted, true)) ask_server(g, "map_restart 0");
     level.intermission_time = 0;
     return;
   }
@@ -302,7 +304,7 @@ void leave(Q3Game& g) {
   for (const Side& side : kSides) level.team_scores[side.team] = 0;
   for (int32_t n = 0; n < level.max_clients; ++n)
     if (playing(g.clients[n])) score_of(g.clients[n]) = 0;
-  q3_game_end(g);
+  q3_store_sessions(g);  // while they still count as there
   // Whoever is first into the next map knows the others are still on their way.
   for (int32_t n = 0; n < level.max_clients; ++n)
     if (playing(g.clients[n])) g.clients[n].pers.connected = Q3Connected::connecting;

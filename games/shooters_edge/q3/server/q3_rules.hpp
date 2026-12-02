@@ -127,6 +127,8 @@ struct Q3Kill {
 };
 // `e`'s think, when its time has come.
 void q3_run_think(Q3Game& g, Q3Ent& e);
+// Each connected player's session put by for the next start (q3_frame.cpp).
+void q3_store_sessions(Q3Game& g);
 // `self` is touched by `other`, used for `activator` (-1: nobody), or killed.
 void q3_touch(Q3Game& g, Q3Ent& self, Q3Ent& other);
 void q3_use(Q3Game& g, Q3Ent& self, int32_t activator);

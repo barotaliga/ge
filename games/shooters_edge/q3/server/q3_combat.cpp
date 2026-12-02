@@ -207,8 +207,6 @@ int32_t strike_player(Q3Game& g, Q3Ent& target, Q3Ent& by, const Q3Strike& hit) 
   const bool own = &by == &target;
   const bool mate = q3_same_team(g, target, by);
   const bool by_player = by.is_client && !own;
-  // Nothing reaches a noclipping player, and the hit's direction is left as it came.
-  if (hit.dir && !c.noclip) sh::normalize(*hit.dir);
   const gc::Q3Blow blow{
       .damage = hit.damage,
       .flags = hit.flags,
@@ -225,6 +223,9 @@ int32_t strike_player(Q3Game& g, Q3Ent& target, Q3Ent& by, const Q3Strike& hit) 
       .shielded = (target.flags & kQ3FlGodMode) || (mate && !own && !g.set.friendly_fire),
   };
   const gc::Q3Hurt hurt = gc::q3_hurt(c.ps, blow, shield, g.set.knockback);
+  // The caller's direction comes back at unit length (scaled once, as the push was), unless the
+  // player was noclipping: nothing reaches one, and the direction is left as it came.
+  if (hit.dir && !c.noclip) sh::normalize(*hit.dir);
   if (hurt.suit) q3_add_event(g, target, gc::kQ3EvPowerupBattleSuit, 0);
   if (!hurt.landed) return 0;
 
@@ -255,7 +256,7 @@ int32_t strike_thing(const Q3Game& g, const Q3Ent& target, const Q3Ent& by, cons
   if (hit.dir) sh::normalize(*hit.dir);
   if ((target.flags & kQ3FlGodMode) && !(hit.flags & kQ3DamageNoProtection)) return 0;
   const int32_t scaled =
-      by.is_client ? hit.damage * g.clients[by.s.number].ps.stats[gc::kQ3StatMaxHealth] / 100
+      by.is_client ? hit.damage * g.client_of(by).ps.stats[gc::kQ3StatMaxHealth] / 100
                    : hit.damage;
   return std::max(scaled, 1);
 }

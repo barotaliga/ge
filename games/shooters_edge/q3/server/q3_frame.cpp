@@ -24,6 +24,7 @@
 // ge:skill shooter classic
 // ge:test tests/shooters_edge_q3_game_test.cpp
 #include <algorithm>
+#include <cstdlib>
 
 #include "classic/q3_items.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
@@ -140,12 +141,16 @@ void q3_game_start(Q3Game& g, std::string_view entities, const Q3Collide& map, i
   }
 }
 
-void q3_game_end(Q3Game& g) {
-  q3_log(g, "ShutdownGame:");
-  q3_log(g, kLogRule);
+void q3_store_sessions(Q3Game& g) {
   g.session_game_type = g.set.game_type;
   for (int32_t n = 0; n < g.level.max_clients; ++n)
     if (g.clients[n].pers.connected == Q3Connected::yes) g.session_store[n] = g.clients[n].sess;
+}
+
+void q3_game_end(Q3Game& g) {
+  q3_log(g, "ShutdownGame:");
+  q3_log(g, kLogRule);
+  q3_store_sessions(g);
 }
 
 void q3_game_frame(Q3Game& g, int32_t time) {
@@ -153,6 +158,11 @@ void q3_game_frame(Q3Game& g, int32_t time) {
   if (level.restarted) return;  // the restart it asked for is on its way
   ++level.frame;
   level.previous_time = std::exchange(level.time, time);
+  if (const std::string told = std::exchange(level.world_gravity, {}); !told.empty()) {
+    const auto gravity = static_cast<float>(std::strtod(told.c_str(), nullptr));
+    if (gravity != std::exchange(g.set.gravity, gravity))
+      q3_send(g, -1, "print \"Server: g_gravity changed to " + told + "\n\"");
+  }
 
   for (int32_t n = 0; n < level.entity_count; ++n)
     if (g.ents[n].in_use) run(g, n);

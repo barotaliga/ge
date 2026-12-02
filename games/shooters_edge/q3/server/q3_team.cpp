@@ -336,7 +336,7 @@ void send_state(Q3Game& g, int32_t to) {
 
 bool q3_same_team(const Q3Game& g, const Q3Ent& a, const Q3Ent& b) {
   if (g.set.game_type < gc::kQ3GameTeam || !a.is_client || !b.is_client) return false;
-  return g.clients[a.s.number].sess.team == g.clients[b.s.number].sess.team;
+  return g.client_of(a).sess.team == g.client_of(b).sess.team;
 }
 
 void q3_team_flags_start(Q3Game& g) {

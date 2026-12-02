@@ -127,16 +127,18 @@ void fire_pellets(Shot& shot, const gc::Q3Arm& arm) {
   blast.s.event_parm = seed;
   gc::q3_put(blast.s.origin2, event_aim);
 
-  // A pellet that hurts counts when the one it hurt still lives.
+  // A pellet that hurts counts when the one it hurt still lives: the first that does is the
+  // shot's one hit, counted there and then (a later pellet's kill tells the scores with it).
   bool counted = false;
   for (const sh::Vec3f& end : gc::q3_pellet_ends(shot.muzzle, event_aim, seed)) {
     const gc::Q3Trace hit = shot.line(end);
     Q3Ent& target = g.ents[hit.entity];
     if (!takes_mark(hit) || !target.take_damage) continue;
     shot.hurt(target, hit.end, shot.hurts(arm.damage), arm.means);
-    counted |= q3_counts_as_hit(g, target, shot.me());
+    if (counted || !q3_counts_as_hit(g, target, shot.me())) continue;
+    counted = true;
+    ++shot.c.accuracy_hits;
   }
-  shot.c.accuracy_hits += counted;
 }
 
 void fire_beam(Shot& shot, const gc::Q3Arm& arm) {
@@ -344,7 +346,7 @@ bool q3_counts_as_hit(const Q3Game& g, const Q3Ent& target, int32_t attacker) {
   if (attacker < 0 || !is_flesh(target)) return false;
   const Q3Ent& by = g.ents[attacker];
   if (!by.is_client || &by == &target) return false;
-  const bool alive = g.clients[target.s.number].ps.stats[gc::kQ3StatHealth] > 0;
+  const bool alive = g.client_of(target).ps.stats[gc::kQ3StatHealth] > 0;
   return alive && !q3_same_team(g, target, by);
 }
 

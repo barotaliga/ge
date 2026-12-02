@@ -305,7 +305,7 @@ void spawn_world(Q3Game& g) {
   q3_set_config(g, kQ3CsMotd, g.set.motd);
 
   q3_spawn_text(g, "gravity", "800", s);
-  g.set.gravity = static_cast<float>(std::strtod(std::string(s).c_str(), nullptr));
+  g.level.world_gravity = std::string(s);
 
   Q3Ent& world = g.ents[gc::kQ3EntityWorld];
   world.s.number = gc::kQ3EntityWorld;
@@ -318,6 +318,7 @@ void spawn_world(Q3Game& g) {
   } else if (g.set.do_warmup) {
     g.level.warmup_time = -1;
     q3_set_config(g, kQ3CsWarmup, "-1");
+    q3_log(g, "Warmup:");
   }
 }
 

@@ -220,6 +220,9 @@ struct Q3Level {
   int32_t flag_called_time[gc::kQ3TeamSpectator] = {};
   bool new_session = false;
   bool restarted = false;  // waiting for the restart it asked for
+  // The gravity the map's world names: the server's setting from the next frame on, and told
+  // to everyone when that changes it. Empty once taken.
+  std::string world_gravity;
   int32_t connected_clients = 0, non_spectator_clients = 0, playing_clients = 0;
   int32_t sorted_clients[gc::kQ3MaxClients] = {};
   int32_t follow1 = -1, follow2 = -1;
@@ -297,7 +300,10 @@ struct Q3Game {
   std::vector<Remap> remaps;
 
   Q3Ent& ent(int32_t n) { return ents[n]; }
-  Q3Client& client_of(const Q3Ent& e) { return clients[e.s.number]; }
+  // A player's own record, by his entity's slot: the number in its state names the player he
+  // watches while he follows one.
+  Q3Client& client_of(const Q3Ent& e) { return clients[&e - ents]; }
+  const Q3Client& client_of(const Q3Ent& e) const { return clients[&e - ents]; }
 };
 
 // THE SERVER'S CALLS (q3_frame.cpp, q3_players.cpp, q3_turn.cpp, q3_commands.cpp).
