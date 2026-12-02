@@ -53,6 +53,7 @@ enum Class : uint8_t {
   kSecretDoor,
   kPlat2,  // Ground Zero's plat that goes either way (q2_gz_plat.cpp)
   kPlat2Field,
+  kQuakeTeleporter,  // Quake's `trigger_teleport`, on its maps (q2_map.hpp § Quake's maps)
 };
 
 // A mover's states: at rest at its first place, going to its second, at its second, coming back.
@@ -123,6 +124,7 @@ inline Class class_of_name(std::string_view c) {
       {"trigger_push", kPush},
       {"trigger_hurt", kHurt},
       {"misc_teleporter", kTeleporter},
+      {"trigger_teleport", kQuakeTeleporter},
       {"target_changelevel", kChangeLevel},
       {"target_speaker", kSpeaker},
       {"target_explosion", kExplosion},

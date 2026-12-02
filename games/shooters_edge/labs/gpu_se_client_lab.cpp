@@ -918,6 +918,15 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     l.view.x = p.pitch;
     l.view.y = p.yaw;
     const int settle = std::max(4, static_cast<int>(lab.arg_num("settle")));
+    // Under Quake II's rules the player is its own: stood there once, then left to the rules (a
+    // teleporter he is stood in takes him).
+    if (shooters_edge::server::Q2Server* q2 =
+            l.rules ? shooters_edge::server::q2_of(*l.rules) : nullptr;
+        q2 != nullptr && p.moved)
+      for (int k = 0; k < 3; k++) {
+        q2->players[0].move.origin[k] = ge::core::num::to_int32(double(p.at[k]) * 8);
+        q2->players[0].move.velocity[k] = 0;
+      }
     for (int i = 0; i < settle; i++) {  // the eyes and the effects settle (the screen's blend, say)
       if (p.moved) player.origin = {p.at[0], p.at[1], p.at[2]};
       player.velocity = {};
