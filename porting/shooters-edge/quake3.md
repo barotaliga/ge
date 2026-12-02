@@ -17,7 +17,7 @@ references, as Q2PRO is Quake II's and ezQuake and MVDSV are QuakeWorld's.
 | CNQ3 | The competitive community's Quake III engine (client and server) | GPL-2.0, carrying the original's "or later" (to be confirmed file by file) | Its features, not its visuals: multi-view demos, its protocol extensions, its teamplay and competitive tools, its console and config additions |
 | fpsclasico | A Quake III community project the maintainer named beside CNQ3 | GPL (version to be confirmed by the reader) | The same: its features, not its visuals |
 
-**Who may read them (the licence rule of 2026-11-30, AGENTS.md § TWO LICENCES).** Quake III's
+**Who may read them (the licence tiers of 2026-11-30, AGENTS.md § THREE LICENCE TIERS).** Quake III's
 module is GPL-2.0-or-later, like Quake's and Quake II's. So:
 
 - **Code that lands in a GPL directory** (Quake III's module, `games/shooters_edge/q3/`, and the
@@ -25,7 +25,9 @@ module is GPL-2.0-or-later, like Quake's and Quake II's. So:
   `classicenhance`) may be written by reading these sources directly, when the file read is
   "GPL v2 or any later version" or more permissive. Our own structure and names; code copied
   closely keeps its origin's copyright line beside ours. `node tools/clean-room.mjs licence
-  <path>` says which side of the line a destination is on.
+  <path>` says which side of the line a destination is on. A session that reads them writes
+  only GPL-2.0-or-later code afterwards (`node tools/lift.mjs read GPL-2.0-or-later
+  --source=<project>` records it; precheck holds it): never the engine, never Doom 3's module.
 - **Code that lands in an MPL directory** (`engine/`, Fall Line, the other genre plugins) is
   clean room (`clean-room` skill): a reader in a separate session writes facts in its own words,
   and the builder reads only those and what it measures by running the programs. "Lift what we
@@ -94,7 +96,7 @@ is the third row of that table and touches neither other game's module.
 | `genres/progs` (GPL) | The compiled-module VM runs its game, client game and UI modules | the VM and the server's form run mods (`qvm.hpp`, `games/shooters_edge/server/qvm_server.hpp`) |
 | `genres/classic` (GPL) | Its content row (`content/profile.hpp`: `baseq3`, its packs in name order), its items' roles (`item_roles`: its `Reads` and `Spawns`), its protocol where it shares the family's channel (sequences, qport, fragments), the classic look's rows for it | protocol family and content layer shared by Quake and Quake II |
 | `genres/shooter`, `genres/shooterbots` (GPL) | Its move on the kit (a reader's facts first), bots on its maps | the kit and the bots read any brush map through `map_spec` and the bot view |
-| `genres/classicenhance` (GPL) | A content row; its textures (JPEG and TGA, not palette indices) through the upscaler | the stages read a palette game's pack |
+| `games/shooters_edge/classicenhance` (GPL) | A content row; its textures (JPEG and TGA, not palette indices) through the upscaler | the stages read a palette game's pack |
 | Game module (`games/shooters_edge/q3/`, `shooters_edge_q3`, `SE_GAMES=q3`, GPL-2.0-or-later) | Its row of the module table: rules (its game module on the VM, our C++ rules for the arena), its net game (its own protocol for its clients; the native protocol, M18x, for ours), its demo reader (`.dm_68`, read only, as the demo names rule says), its HUD and menus, its settings in its own layer with the community configs' names as synonyms, its bots' arsenal | nothing |
 
 The rules for a module hold here: it includes plugins only, never `q1/` or `q2/`; a piece two
