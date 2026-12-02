@@ -102,29 +102,11 @@ void take_command(Q3ClientEnd& end, int32_t sequence, int32_t now_ms) {
     event(end, Q3ClientEvent::Kind::dropped, why);
     return;
   }
-  // A long config string comes in pieces: its start, middles, and the end that makes it whole.
-  if (word(0) == "bcs0") {
-    end.long_string = "cs " + word(1) + " \"" + word(2);
-    return;
-  }
-  if (word(0) == "bcs1") {
-    end.long_string += word(2);
-    return;
-  }
-  if (word(0) == "bcs2") {
-    text = end.long_string + word(2) + "\"";
-    end.long_string.clear();
-    words.clear();
-    q3_words(text, words);
-  }
-  if (word(0) == "cs") {
-    std::string value;
-    for (size_t i = 2; i < words.size(); i++) {
-      if (i > 2) value += ' ';
-      value += words[i];
-    }
-    set_string(end, q3_number(word(1)), std::move(value));
-  }
+  // A config string's change, whole or the last of its pieces, is written where it belongs.
+  const bool piece = word(0) == "bcs0" || word(0) == "bcs1";
+  const int index = q3_take_string_command(end.stream.game, end.long_string, text);
+  if (piece) return;
+  if (index == kSystemInfo) set_string(end, index, end.stream.game.strings[size_t(index)]);
   event(end, Q3ClientEvent::Kind::command, std::move(text), sequence);
 }
 

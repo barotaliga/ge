@@ -36,7 +36,7 @@
 // ge:summary written; what a client keeps of the stream
 // ge:keywords q3 server-message svc gamestate config-string configstring baseline snapshot
 // ge:keywords server-command download packet-entities q3serverstream q3_read_server_message
-// ge:keywords q3_write_gamestate q3_write_snapshot areamask delta-snapshot dm_68 protocol-68
+// ge:keywords q3_take_string_command bcs0 bcs2 q3_write_gamestate q3_write_snapshot areamask delta-snapshot dm_68 protocol-68
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_server_message_test.cpp
 #pragma once
@@ -146,6 +146,13 @@ struct Q3MessageNews {
 bool q3_read_server_message(Q3ServerStream& stream, int32_t sequence,
                             std::span<const uint8_t> message, Q3MessageNews& news,
                             std::string& error);
+
+// A CONFIG STRING'S CHANGE among the server commands: `cs <index> "<value>"`, or a long one in
+// pieces (`bcs0` its start, `bcs1` its middles, `bcs2` the end that makes it whole; `pieces`
+// holds them between calls). When `text` completes one it is written into `game`, `text` becomes
+// the whole `cs` command and its index is answered; -1 for any other command and for a piece
+// that is not the last.
+int q3_take_string_command(Q3GameState& game, std::string& pieces, std::string& text);
 
 // WRITING, a server's side and a fixture's. Each writes its operation byte first.
 // A game state: every non-empty config string and every baseline whose number is not 0, in

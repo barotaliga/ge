@@ -1,0 +1,305 @@
+// Quake III Arena's recording read into the shared demo state (q3_demo_play.hpp).
+//
+// ge:summary Quake III Arena's recording into the shared demo state: frames, lists, entities, lines
+// ge:keywords q3 demo dm_68 next_q3 playback demo-state scores entity-event general-sound
+// ge:skill shooter replay
+// ge:test tests/shooters_edge_q3_demo_play_test.cpp
+#include "shooters_edge/q3/client/q3_demo_play.hpp"
+
+#include <algorithm>
+#include <array>
+#include <memory>
+#include <utility>
+#include <vector>
+
+#include "classic/protocol/info.hpp"
+#include "classic/q3_defs.hpp"
+#include "classic/q3_items.hpp"
+#include "classic/q3_trajectory.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/q3/server/q3_oob.hpp"
+
+namespace shooters_edge::client {
+
+extern const ClientModule q3_client_module;  // q3_module.cpp
+
+namespace {
+
+namespace gc = ge::classic;
+using gc::protocol::info_get;
+
+constexpr size_t kSlots = 32;  // the shared state's players
+
+struct Play final : DemoModuleState {
+  Q3DemoReader reader;      // `reader.file` is set from the demo's bytes at each read
+  std::string long_string;  // a long config string's pieces so far
+  // Each entity's event as last seen (0: none, or the entity was out of the snapshot), so an
+  // event is acted on once.
+  std::array<int32_t, gc::kQ3MaxEntities> event = {};
+  std::unique_ptr<DemoModuleState> clone() const override { return std::make_unique<Play>(*this); }
+};
+
+Play* play_of(Demo& d) { return static_cast<Play*>(d.module_state.state.get()); }
+
+int model_index(DemoState& s, std::string_view name) {
+  if (name.empty()) return 0;
+  // The named models first hold the low indexes; what is appended comes after them.
+  for (size_t i = size_t(kQ3NamedModels); i < s.models.size(); i++)
+    if (s.models[i] == name) return int(i);
+  s.models.emplace_back(name);
+  return int(s.models.size() - 1);
+}
+
+const char* team_name(int team) {
+  switch (team) {
+    case gc::kQ3TeamRed:
+      return "red";
+    case gc::kQ3TeamBlue:
+      return "blue";
+    default:
+      return "";
+  }
+}
+
+void read_player(DemoState& s, size_t slot, const std::string& info) {
+  s.names[slot] = info_get(info, "n");
+  const int team = net::q3_number(info_get(info, "t"));
+  s.teams[slot] = team_name(team);
+  s.spectator[slot] = !info.empty() && team == gc::kQ3TeamSpectator;
+  const std::string look = info_get(info, "model");
+  const size_t slash = look.find('/');
+  s.figures[slot] = look.substr(0, slash);
+  s.skins[slot] = slash == std::string::npos ? std::string() : look.substr(slash + 1);
+  s.top[slot] = net::q3_number(info_get(info, "c1"));
+  s.bottom[slot] = net::q3_number(info_get(info, "c2"));
+}
+
+void read_server_info(DemoState& s, const std::string& info) {
+  s.serverinfo.clear();
+  for (size_t at = 0; at < info.size() && info[at] == '\\';) {
+    const size_t key_end = info.find('\\', at + 1);
+    if (key_end == std::string::npos) break;
+    size_t value_end = info.find('\\', key_end + 1);
+    if (value_end == std::string::npos) value_end = info.size();
+    s.serverinfo.emplace_back(info.substr(at + 1, key_end - at - 1),
+                              info.substr(key_end + 1, value_end - key_end - 1));
+    at = value_end;
+  }
+  s.map = info_get(info, "mapname");
+}
+
+// A level's start: everything of the last one let go, the lists read off the config strings.
+void new_level(Demo& d, Play& p) {
+  DemoState& s = d.state;
+  const net::Q3GameState& g = p.reader.stream.game;
+  s.levels++;
+  s.title = g.strings[size_t(kQ3CsMessage)];
+  read_server_info(s, g.strings[size_t(net::kQ3CsServerInfo)]);
+  s.models.assign(size_t(kQ3NamedModels), std::string());
+  s.sounds.assign(size_t(kQ3NamedSounds), std::string());
+  for (int i = 1; i < kQ3NamedModels; i++) s.models[size_t(i)] = g.strings[size_t(kQ3CsModels + i)];
+  for (int i = 1; i < kQ3NamedSounds; i++) s.sounds[size_t(i)] = g.strings[size_t(kQ3CsSounds + i)];
+  for (size_t i = 0; i < kSlots; i++) read_player(s, i, g.strings[size_t(kQ3CsPlayers) + i]);
+  s.entities.assign(size_t(gc::kQ3MaxEntities), DemoEntity{});
+  s.players.assign(kSlots, DemoEntity{});
+  s.frags.fill(0);
+  s.ping.fill(0);
+  s.player = g.client;
+  s.intermission = false;
+  s.centre.clear();
+  p.event.fill(0);
+  p.long_string.clear();
+}
+
+// The scores a server sends when asked: a count, the two teams' scores, then fourteen numbers a
+// player, the first three his slot, score and ping.
+void read_scores(DemoState& s, const std::vector<std::string>& words) {
+  const int count = words.size() > 1 ? net::q3_number(words[1]) : 0;
+  for (int i = 0; i < count; i++) {
+    const size_t at = size_t(i) * 14 + 4;
+    if (at + 2 >= words.size()) break;
+    const int slot = net::q3_number(words[at]);
+    if (slot < 0 || size_t(slot) >= kSlots) continue;
+    s.frags[size_t(slot)] = net::q3_number(words[at + 1]);
+    s.ping[size_t(slot)] = net::q3_number(words[at + 2]);
+  }
+}
+
+void take_command(Demo& d, Play& p, std::string text) {
+  DemoState& s = d.state;
+  const int index = net::q3_take_string_command(p.reader.stream.game, p.long_string, text);
+  if (index >= 0) {
+    const std::string& value = p.reader.stream.game.strings[size_t(index)];
+    if (index == net::kQ3CsServerInfo) read_server_info(s, value);
+    if (index == kQ3CsMessage) s.title = value;
+    if (index > kQ3CsModels && index < kQ3CsModels + kQ3NamedModels)
+      s.models[size_t(index - kQ3CsModels)] = value;
+    if (index > kQ3CsSounds && index < kQ3CsSounds + kQ3NamedSounds)
+      s.sounds[size_t(index - kQ3CsSounds)] = value;
+    if (index >= kQ3CsPlayers && size_t(index - kQ3CsPlayers) < kSlots)
+      read_player(s, size_t(index - kQ3CsPlayers), value);
+    return;
+  }
+  std::vector<std::string> words;
+  net::q3_words(text, words);
+  if (words.empty()) return;
+  const std::string rest = words.size() > 1 ? words[1] : std::string();
+  if (words[0] == "print")
+    s.prints.push_back({2, rest});
+  else if (words[0] == "chat" || words[0] == "tchat")
+    s.prints.push_back({3, rest + "\n"});
+  else if (words[0] == "cp")
+    s.centre = rest;
+  else if (words[0] == "scores")
+    read_scores(s, words);
+}
+
+// An entity's event, new this frame: the sounds among them are started.
+void take_event(DemoState& s, const net::Q3EntityState& e, int32_t event, ge::shooter::Vec3f at) {
+  if (event != gc::kQ3EvGeneralSound && event != gc::kQ3EvGlobalSound) return;
+  if (e.event_parm <= 0 || e.event_parm >= kQ3NamedSounds) return;
+  DemoSound sound;
+  sound.entity = e.number;
+  sound.sound = e.event_parm;
+  sound.origin = at;
+  sound.attenuation = event == gc::kQ3EvGlobalSound ? 0.0f : 1.0f;
+  s.started.push_back(sound);
+}
+
+void read_snapshot(Demo& d, Play& p) {
+  DemoState& s = d.state;
+  const net::Q3ServerStream& stream = p.reader.stream;
+  const net::Q3Snapshot& snap = stream.newest;
+  const net::Q3PlayerState& me = snap.player;
+  s.time = double(snap.server_time) / 1000.0;
+  s.areas.assign(snap.areas, snap.areas + snap.area_bytes);
+  s.view_height = float(me.view_height);
+  s.eye = {me.origin[0], me.origin[1], me.origin[2] + float(me.view_height)};
+  s.angles = {me.view_angles[0], me.view_angles[1], me.view_angles[2]};
+  s.velocity = {me.velocity[0], me.velocity[1], me.velocity[2]};
+  s.velocity_read = true;
+  s.player = me.client;
+  s.intermission =
+      me.move_type == gc::kQ3MoveIntermission || me.move_type == gc::kQ3MoveSoloIntermission;
+  s.following = (me.move_flags & gc::kQ3MfFollow) != 0;
+  s.teleport_bit = (me.entity_flags & gc::kQ3EfTeleportBit) != 0;
+  s.stats[kStatHealth] = me.stats[gc::kQ3StatHealth];
+  s.stats[kStatArmour] = me.stats[gc::kQ3StatArmor];
+  s.stats[kStatActiveWeapon] = me.weapon;
+  s.stats[kStatAmmo] =
+      me.weapon >= 0 && me.weapon < gc::kQ3MaxWeapons ? me.ammo[size_t(me.weapon)] : 0;
+  if (me.client >= 0 && size_t(me.client) < kSlots)
+    s.frags[size_t(me.client)] = me.persistant[gc::kQ3PersScore];
+
+  for (DemoEntity& e : s.entities) e.present = false;
+  for (DemoEntity& e : s.players) e.present = false;
+  std::array<bool, gc::kQ3MaxEntities> seen = {};
+  const std::span<const gc::Q3Item> items = gc::q3_items();
+  for (int i = 0; i < snap.entity_count; i++) {
+    const net::Q3EntityState& e = stream.entity(snap, i);
+    if (e.number < 0 || e.number >= gc::kQ3MaxEntities) continue;
+    const size_t n = size_t(e.number);
+    seen[n] = true;
+    const ge::shooter::Vec3f at = gc::q3_at(e.pos, snap.server_time);
+    // An entity that is only an event carries it in its kind; any other in its event field,
+    // whose high bits change when the same event comes again.
+    const bool only_event = e.type >= gc::kQ3KindEvents;
+    const int32_t mark = only_event ? e.type : e.event;
+    if (mark != 0 && mark != p.event[n])
+      take_event(s, e, only_event ? e.type - gc::kQ3KindEvents : e.event & ~gc::kQ3EventBits, at);
+    p.event[n] = mark;
+    if (only_event) continue;
+
+    DemoEntity& x = s.entities[n];
+    x = DemoEntity{};
+    x.origin = at;
+    x.angles = gc::q3_at(e.apos, snap.server_time);
+    x.frame = e.frame;
+    x.effects = e.flags;
+    x.solid = e.solid;
+    x.loop = e.loop_sound;
+    switch (e.type) {
+      case gc::kQ3KindGeneral:
+      case gc::kQ3KindMover:
+        x.model = e.solid == kQ3SolidBrush   ? model_index(s, "*" + std::to_string(e.model))
+                  : e.model < kQ3NamedModels ? e.model
+                                             : 0;
+        x.more[0] = e.model2 > 0 && e.model2 < kQ3NamedModels ? e.model2 : 0;
+        x.present = true;
+        break;
+      case gc::kQ3KindItem:
+        if (e.model > 0 && size_t(e.model) < items.size()) {
+          x.model = model_index(s, items[size_t(e.model)].models[0]);
+          x.more[0] = model_index(s, items[size_t(e.model)].models[1]);
+        }
+        x.present = true;
+        break;
+      case gc::kQ3KindPlayer:
+        x.present = true;
+        x.dead = (e.flags & gc::kQ3EfDead) != 0;
+        if (e.client >= 0 && size_t(e.client) < kSlots) {
+          DemoEntity& body = s.players[size_t(e.client)];
+          body = x;
+          body.frame = e.legs_anim & ~gc::kQ3AnimToggle;
+          body.vwep = e.weapon;
+        }
+        break;
+      case gc::kQ3KindMissile:
+      case gc::kQ3KindGrapple:
+        x.present = true;
+        break;
+      default:  // a beam, a portal, a speaker, a trigger: nothing the shared state draws
+        break;
+    }
+  }
+  for (size_t n = 0; n < seen.size(); n++)
+    if (!seen[n]) p.event[n] = 0;
+  s.frames++;
+}
+
+}  // namespace
+
+void q3_play_begin(Demo& d) {
+  d.state.format = DemoFormat::q3;
+  d.state.module = &q3_client_module;
+  d.state.protocol = net::kQ3Protocol;
+  d.state.view_height = 26;
+  d.pos = 0;
+  d.module_state.state = std::make_unique<Play>();
+}
+
+const net::Q3ServerStream* q3_demo_stream(const Demo& d) {
+  if (d.state.format != DemoFormat::q3 || !d.module_state.state) return nullptr;
+  return &static_cast<const Play*>(d.module_state.state.get())->reader.stream;
+}
+
+DemoRead next_q3(Demo& d, std::string& error) {
+  Play* p = play_of(d);
+  if (p == nullptr) {
+    error = "the recording was not begun as Quake III Arena's; next: open it with open_demo";
+    return DemoRead::error;
+  }
+  p->reader.file = d.bytes;
+  p->reader.at = d.pos;
+  for (;;) {
+    const Q3DemoRead read = q3_demo_next(p->reader, error);
+    d.pos = p->reader.at;
+    if (read == Q3DemoRead::error) return DemoRead::error;
+    if (read == Q3DemoRead::end) {
+      d.truncated = d.truncated || p->reader.cut;
+      d.ended = true;
+      return DemoRead::end;
+    }
+    const net::Q3MessageNews& news = p->reader.news;
+    if (news.game_state) new_level(d, *p);
+    for (int32_t c = news.first_command; c <= news.last_command; c++)
+      take_command(d, *p, p->reader.stream.command(c));
+    if (!news.snapshot_valid || d.state.levels == 0) continue;
+    if (p->reader.stream.newest.flags & net::kQ3SnapNotActive) continue;
+    read_snapshot(d, *p);
+    return DemoRead::frame;
+  }
+}
+
+}  // namespace shooters_edge::client

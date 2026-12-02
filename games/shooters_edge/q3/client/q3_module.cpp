@@ -1,0 +1,35 @@
+// Quake III Arena's row of the client's game module table (client/client_module.hpp): what the
+// shared client asks the game. Today its recordings: one begun by its first bytes and read frame
+// by frame into the shared demo state (q3_demo_play.hpp).
+//
+// ge:summary Quake III Arena's client module row: its recordings for the shared demo reader
+// ge:keywords q3 client-module q3_client_module demo_begin demo_next dm_68 recording-extension
+// ge:skill shooter replay
+// ge:test tests/shooters_edge_q3_demo_play_test.cpp
+#include <span>
+
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/q3/client/q3_demo_play.hpp"
+
+namespace shooters_edge::client {
+
+namespace {
+
+bool demo_begin(std::span<const uint8_t> bytes, Demo& out) {
+  if (!is_q3_demo(bytes)) return false;
+  q3_play_begin(out);
+  return true;
+}
+
+}  // namespace
+
+extern const ClientModule q3_client_module;
+const ClientModule q3_client_module{
+    .id = "q3",
+    .demo_begin = &demo_begin,
+    .demo_next = &next_q3,
+};
+
+}  // namespace shooters_edge::client

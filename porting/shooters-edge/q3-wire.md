@@ -198,3 +198,14 @@ dedicated server, a LAN address's freedom from the rate), downloads, the pure ch
 into the native protocol, prediction on the
 shared move, the browse query, playing a recording through the shared demo interface, a
 recording by the original with packets lost (made by running it under a lossy link).
+
+## The recording through the shared demo interface (M65n's working notes)
+
+The row is `docs/goals/M65n.md`. Facts the reader stands on, measured on `four.dm_68` and read
+in the game's source: config strings 3 (the level's message), 32.. (models), 288.. (sounds),
+544.. (players: `n`, `t`, `model`, `c1`, `c2`); an entity whose solid is 0xffffff is one of the
+map's own models (`*N`, N its model index); the `scores` command is a count, two team scores,
+then 14 numbers a player starting client, score, ping; `print` is a console line, `chat` and
+`tchat` chat lines, `cp` a centre line; a string too long for one command comes as `bcs0`,
+`bcs1`.., `bcs2`. The eye is 26 units above the origin by default (the player state's view
+height when it says otherwise).
