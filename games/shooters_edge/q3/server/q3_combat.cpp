@@ -117,12 +117,12 @@ struct Death {
 
 // How each means of death is written in the match's log.
 constexpr std::string_view kMeansLogged[gc::kQ3MeansCount] = {
-    "MOD_UNKNOWN",      "MOD_SHOTGUN",       "MOD_GAUNTLET",     "MOD_MACHINEGUN",
-    "MOD_GRENADE",      "MOD_GRENADE_SPLASH", "MOD_ROCKET",       "MOD_ROCKET_SPLASH",
-    "MOD_PLASMA",       "MOD_PLASMA_SPLASH",  "MOD_RAILGUN",      "MOD_LIGHTNING",
-    "MOD_BFG",          "MOD_BFG_SPLASH",     "MOD_WATER",        "MOD_SLIME",
-    "MOD_LAVA",         "MOD_CRUSH",          "MOD_TELEFRAG",     "MOD_FALLING",
-    "MOD_SUICIDE",      "MOD_TARGET_LASER",   "MOD_TRIGGER_HURT", "MOD_GRAPPLE"};
+    "MOD_UNKNOWN", "MOD_SHOTGUN",        "MOD_GAUNTLET",     "MOD_MACHINEGUN",
+    "MOD_GRENADE", "MOD_GRENADE_SPLASH", "MOD_ROCKET",       "MOD_ROCKET_SPLASH",
+    "MOD_PLASMA",  "MOD_PLASMA_SPLASH",  "MOD_RAILGUN",      "MOD_LIGHTNING",
+    "MOD_BFG",     "MOD_BFG_SPLASH",     "MOD_WATER",        "MOD_SLIME",
+    "MOD_LAVA",    "MOD_CRUSH",          "MOD_TELEFRAG",     "MOD_FALLING",
+    "MOD_SUICIDE", "MOD_TARGET_LASER",   "MOD_TRIGGER_HURT", "MOD_GRAPPLE"};
 
 // Everyone is told who died, by whom and how, and the log keeps it.
 void announce(const Death& d) {
@@ -256,8 +256,7 @@ int32_t strike_thing(const Q3Game& g, const Q3Ent& target, const Q3Ent& by, cons
   if (hit.dir) sh::normalize(*hit.dir);
   if ((target.flags & kQ3FlGodMode) && !(hit.flags & kQ3DamageNoProtection)) return 0;
   const int32_t scaled =
-      by.is_client ? hit.damage * g.client_of(by).ps.stats[gc::kQ3StatMaxHealth] / 100
-                   : hit.damage;
+      by.is_client ? hit.damage * g.client_of(by).ps.stats[gc::kQ3StatMaxHealth] / 100 : hit.damage;
   return std::max(scaled, 1);
 }
 

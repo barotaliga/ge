@@ -126,10 +126,10 @@ void init_session(Q3Game& g, int32_t n, std::string_view info) {
   } else if (g.set.game_type == gc::kQ3GameTournament) {
     sess.team = g.level.non_spectator_clients >= 2 ? gc::kQ3TeamSpectator : gc::kQ3TeamFree;
   } else {
-    sess.team = g.set.max_game_clients > 0 &&
-                        g.level.non_spectator_clients >= g.set.max_game_clients
-                    ? gc::kQ3TeamSpectator
-                    : gc::kQ3TeamFree;
+    sess.team =
+        g.set.max_game_clients > 0 && g.level.non_spectator_clients >= g.set.max_game_clients
+            ? gc::kQ3TeamSpectator
+            : gc::kQ3TeamFree;
   }
   sess.spectator = Q3Spectator::free;
   sess.spectator_time = g.level.time;
@@ -256,7 +256,8 @@ int32_t q3_select_spawn_point(Q3Game& g, sh::Vec3f avoid, sh::Vec3f& origin, sh:
     return -1;
   }
   // One of the farther half of the farthest starts; equally far ones stay in the map's order.
-  std::stable_sort(free, free + found, [](const Spot& a, const Spot& b) { return a.away > b.away; });
+  std::stable_sort(free, free + found,
+                   [](const Spot& a, const Spot& b) { return a.away > b.away; });
   const int kept = std::min(found, kFarthestKept);
   const auto pick = static_cast<int>(q3_random(g) * static_cast<float>(kept / 2));
   return use_spot(g, free[pick].slot, origin, angles);

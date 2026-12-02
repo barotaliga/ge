@@ -255,14 +255,13 @@ bool burst(Q3Game& g, Q3Ent& m, sh::Vec3f at, int32_t spared) {
   m.free_after_event = true;
   m.s.type = gc::kQ3KindGeneral;
   q3_set_origin(m, at);
-  const bool counted = m.splash_damage && q3_radius_damage(g, {.origin = at,
-                                                               .damage = static_cast<float>(
-                                                                   m.splash_damage),
-                                                               .radius = static_cast<float>(
-                                                                   m.splash_radius),
-                                                               .attacker = m.parent,
-                                                               .ignore = spared,
-                                                               .means = m.splash_means});
+  const bool counted =
+      m.splash_damage && q3_radius_damage(g, {.origin = at,
+                                              .damage = static_cast<float>(m.splash_damage),
+                                              .radius = static_cast<float>(m.splash_radius),
+                                              .attacker = m.parent,
+                                              .ignore = spared,
+                                              .means = m.splash_means});
   q3_link(g.space, m);
   return counted;
 }
@@ -426,8 +425,7 @@ void q3_weapons_think(Q3Game& g, Q3Ent& e) {
   if (e.think == Q3Think::missile_explode) return time_out(g, e);
   // A hook still flying when its time is up is lost; a landed one follows whom it caught, once.
   if (e.s.type != gc::kQ3KindGrapple) return q3_weapon_hook_free(g, e);
-  if (e.enemy >= 0)
-    q3_set_origin(e, gc::q3_snap_towards(middle_of(g.ents[e.enemy]), e.r.origin));
+  if (e.enemy >= 0) q3_set_origin(e, gc::q3_snap_towards(middle_of(g.ents[e.enemy]), e.r.origin));
   gc::q3_put(g.clients[e.parent].ps.grapple_point, e.r.origin);
 }
 

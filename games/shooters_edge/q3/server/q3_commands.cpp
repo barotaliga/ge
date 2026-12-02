@@ -216,7 +216,8 @@ void whisper(const Typed& t, std::string_view logged_as, Send&& send) {
 }
 
 void tell(const Typed& t) {
-  whisper(t, "tell", [&](int32_t to, const std::string& text) { say(t.g, t.e, to, Say::tell, text); });
+  whisper(t, "tell",
+          [&](int32_t to, const std::string& text) { say(t.g, t.e, to, Say::tell, text); });
 }
 
 void voice_tell(const Typed& t, bool sound_only) {
@@ -260,8 +261,8 @@ void voice_taunt(const Typed& t) {
 // An order by number for one player. One past the last order says the first game type's name.
 void order(const Typed& t) {
   constexpr std::string_view kOrders[] = {
-      "hold your position", "hold this position", "come here",    "cover me",
-      "guard location",     "search and destroy", "report",       "Free For All",
+      "hold your position", "hold this position", "come here", "cover me",
+      "guard location",     "search and destroy", "report",    "Free For All",
   };
   const int32_t to = q3_read_int(t.word(1)), which = q3_read_int(t.word(2));
   if (to < 0 || to >= gc::kQ3MaxClients) return;
@@ -308,8 +309,9 @@ int32_t side_asked(Q3Game& g, int32_t n, std::string_view want) {
   const int32_t blues = q3_team_count(g, viewed, gc::kQ3TeamBlue);
   const bool red = team == gc::kQ3TeamRed;
   if ((red ? reds - blues : blues - reds) <= 1) return team;
-  q3_send(g, viewed, red ? "cp \"Red team has too many players.\n\""
-                         : "cp \"Blue team has too many players.\n\"");
+  q3_send(
+      g, viewed,
+      red ? "cp \"Red team has too many players.\n\"" : "cp \"Blue team has too many players.\n\"");
   return -1;
 }
 
@@ -317,8 +319,9 @@ void kill_self(Q3Game& g, Q3Ent& e, int32_t health) {
   e.flags &= ~kQ3FlGodMode;
   g.client_of(e).ps.stats[gc::kQ3StatHealth] = e.health = health;
   const int32_t n = q3_num(g, e);
-  q3_die_player(g, e, {.inflictor = n, .attacker = n, .damage = kSuicideDamage,
-                       .means = gc::kQ3MeansSuicide});
+  q3_die_player(
+      g, e,
+      {.inflictor = n, .attacker = n, .damage = kSuicideDamage, .means = gc::kQ3MeansSuicide});
 }
 
 // A tournament player who gives up his seat has lost.
@@ -411,8 +414,7 @@ const char* no_vote_call(const Typed& t, bool one_running, bool team_vote) {
 void call_vote(const Typed& t) {
   Q3Game& g = t.g;
   Q3Level& level = g.level;
-  if (const char* const why = no_vote_call(t, level.vote_time != 0, false))
-    return t.answer(why);
+  if (const char* const why = no_vote_call(t, level.vote_time != 0, false)) return t.answer(why);
   const std::string what(t.word(1)), value(t.word(2));
   const bool chained = chains(what) || chains(value);
   const bool votable = any_of_words(what, {"map_restart", "nextmap", "map", "g_gametype", "kick",
@@ -420,9 +422,10 @@ void call_vote(const Typed& t) {
   if (chained || !votable) {
     t.answer("Invalid vote string.\n");
     if (!chained)
-      t.answer("Vote commands are: map_restart, nextmap, map <mapname>, g_gametype <n>, kick "
-               "<player>, clientkick <clientnum>, g_doWarmup, timelimit <time>, fraglimit "
-               "<frags>.\n");
+      t.answer(
+          "Vote commands are: map_restart, nextmap, map <mapname>, g_gametype <n>, kick "
+          "<player>, clientkick <clientnum>, g_doWarmup, timelimit <time>, fraglimit "
+          "<frags>.\n");
     return;
   }
   // A vote that passed and is still to be run is run now.
@@ -501,8 +504,7 @@ void team_vote(const Typed& t) {
   if (side < 0) return;
   Q3Level& level = t.g.level;
   cast(t, {level.team_vote_time[side] != 0, gc::kQ3EfTeamVoted, level.team_vote_yes[side],
-           level.team_vote_no[side], kQ3CsTeamVoteYes + side, kQ3CsTeamVoteNo + side,
-           "team vote"});
+           level.team_vote_no[side], kQ3CsTeamVoteYes + side, kQ3CsTeamVoteNo + side, "team vote"});
 }
 
 // The slot a vote for a leader names: the caller's own when it names nobody, a number of up to
@@ -537,8 +539,7 @@ void call_team_vote(const Typed& t) {
   Q3Game& g = t.g;
   Q3Level& level = g.level;
   const int32_t team = t.c.sess.team;
-  if (const char* const why =
-          no_vote_call(t, level.team_vote_time[side] != 0, true))
+  if (const char* const why = no_vote_call(t, level.team_vote_time[side] != 0, true))
     return t.answer(why);
   const std::string what(t.word(1)), who = t.from(2);
   const bool chained = chains(what) || chains(who);
@@ -754,8 +755,8 @@ bool read_filter(Q3Game& g, std::string_view text, Q3Ban& out) {
     } else if (c == '*') {
       ++i;
     } else {
-      q3_print(g, "Bad filter address: " + std::string(text.substr(std::min(i, text.size()))) +
-                      "\n");
+      q3_print(g,
+               "Bad filter address: " + std::string(text.substr(std::min(i, text.size()))) + "\n");
       return false;
     }
     if (i >= text.size()) break;
@@ -841,8 +842,8 @@ void q3_client_typed(Q3Game& g, int32_t n, Words words) {
   if (n < 0 || n >= gc::kQ3MaxClients || !g.ents[n].is_client) return;
   const Typed t{g, n, g.ents[n], g.clients[n], words};
   const std::string_view name = t.word(0);
-  const Command* const known = std::ranges::find_if(
-      kCommands, [&](const Command& c) { return q3_same_text(c.name, name); });
+  const Command* const known =
+      std::ranges::find_if(kCommands, [&](const Command& c) { return q3_same_text(c.name, name); });
   const bool found = known != std::end(kCommands);
   // Between maps anything but talk and the scores is said aloud, command word and all.
   if (g.level.intermission_time && !(found && known->at_intermission)) return chat(t, Say::all, 0);
@@ -1024,7 +1025,8 @@ void q3_set_team(Q3Game& g, Q3Ent& e, std::string_view want) {
   if (sided(seat.team)) {
     // A side with no leader, or a bot for one when a person joins, is led by the newcomer.
     const int32_t leader = q3_team_leader(g, seat.team);
-    if (leader == -1 || (!q3_is_bot(e) && q3_is_bot(g.ents[leader]))) q3_set_leader(g, seat.team, n);
+    if (leader == -1 || (!q3_is_bot(e) && q3_is_bot(g.ents[leader])))
+      q3_set_leader(g, seat.team, n);
   }
   if (sided(old_team)) q3_check_team_leader(g, old_team);
   q3_broadcast_team_change(g, c, old_team);

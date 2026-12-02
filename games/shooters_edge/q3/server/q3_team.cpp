@@ -185,7 +185,7 @@ struct Kill {
   Q3Client& killer;
 
   // The killer defended something: points, the deed counted, the shield over his head.
-  void defended(int32_t points, int32_t Q3TeamNotes::* deed) const {
+  void defended(int32_t points, int32_t Q3TeamNotes::*deed) const {
     q3_add_score(g, by, victim.r.origin, points);
     ++(killer.pers.team_notes.*deed);
     q3_award(g, killer, gc::kQ3EfAwardDefend, gc::kQ3PersDefend);
@@ -199,8 +199,8 @@ void carrier_killed(const Kill& k) {
   credit.last_fragged_carrier = static_cast<float>(g.level.time);
   q3_add_score(g, k.by, k.victim.r.origin, kForCarrierKilled);
   ++credit.frag_carrier;
-  tell(g, -1, k.killer.pers.name + "^7 fragged " + std::string(kSides[side].name) +
-                  "'s flag carrier!\n");
+  tell(g, -1,
+       k.killer.pers.name + "^7 fragged " + std::string(kSides[side].name) + "'s flag carrier!\n");
   // Whoever hurt him is no longer owed anything.
   const int32_t avengers = rival(side);
   for (int32_t n = 0; n < g.level.max_clients; ++n)
@@ -381,8 +381,9 @@ void q3_team_check_hurt_carrier(Q3Game& g, Q3Ent& victim, Q3Ent& attacker) {
 void q3_team_return_flag(Q3Game& g, int32_t team) {
   call_return(g, send_home(g, team), team);
   const bool named = team != gc::kQ3TeamFree;
-  tell(g, -1, named ? "The " + std::string(kSides[team].name) + " flag has returned!\n"
-                    : std::string("The flag has returned!\n"));
+  tell(g, -1,
+       named ? "The " + std::string(kSides[team].name) + " flag has returned!\n"
+             : std::string("The flag has returned!\n"));
 }
 
 void q3_team_free_entity(Q3Game& g, Q3Ent& e) {

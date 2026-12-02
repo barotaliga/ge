@@ -81,8 +81,8 @@ enum class Q3Think : uint8_t {
   mover_return,         // a door or a button goes back
   mover_spawn_trigger,  // a door makes its trigger field
   mover_match_team,
-  train_setup,  // a train finds its corners
-  train_next,   // a train's wait at a corner is over
+  train_setup,       // a train finds its corners
+  train_next,        // a train's wait at a corner is over
   team_return_flag,  // a dropped flag goes home
   count
 };

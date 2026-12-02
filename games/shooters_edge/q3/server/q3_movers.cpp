@@ -203,8 +203,7 @@ bool push_part(Push& push, Q3Ent& pusher, sh::Vec3f move, sh::Vec3f amove) {
       if (e.r.absmin[i] >= maxs[i] || e.r.absmax[i] <= mins[i]) return true;
     return !stuck(g, e);
   };
-  const bool crushes =
-      pusher.s.pos.kind == gc::kQ3TrSine || pusher.s.apos.kind == gc::kQ3TrSine;
+  const bool crushes = pusher.s.pos.kind == gc::kQ3TrSine || pusher.s.apos.kind == gc::kQ3TrSine;
   for (const int32_t n : std::span(near).first(static_cast<size_t>(found))) {
     Q3Ent& check = g.ents[n];
     const int32_t kind = check.s.type;
@@ -647,8 +646,8 @@ void q3_sp_button(Q3Game& g, Q3Ent& e) {
 
 void q3_sp_path_corner(Q3Game& g, Q3Ent& e) {
   if (q3_has(e.target_name)) return;
-  q3_print(g, "The path corner at " + where(gc::q3_vec(e.s.origin)) +
-                  " has no name: it is removed.\n");
+  q3_print(
+      g, "The path corner at " + where(gc::q3_vec(e.s.origin)) + " has no name: it is removed.\n");
   q3_free(g, e);
 }
 

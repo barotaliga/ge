@@ -53,7 +53,18 @@ static_assert(sizeof(SharedWire) == 100);
 constexpr int kTrAllSolid = 0, kTrStartSolid = 4, kTrFraction = 8, kTrEnd = 12, kTrNormal = 24,
               kTrSurface = 44, kTrContents = 48, kTrEntity = 52, kTrSize = 56;
 // The module's entry commands.
-enum { kInit, kShutdown, kConnect, kBegin, kUserInfo, kDisconnect, kTyped, kThink, kFrame, kConsole };
+enum {
+  kInit,
+  kShutdown,
+  kConnect,
+  kBegin,
+  kUserInfo,
+  kDisconnect,
+  kTyped,
+  kThink,
+  kFrame,
+  kConsole
+};
 
 struct Cvar {
   std::string name, value;
@@ -122,11 +133,19 @@ struct Host {
     e.r.owner = w.owner;
   }
   static SharedWire wire(const sv::Q3Shared& r) {
-    return {r.linked,   r.link_count, r.sv_flags, r.single_client, r.brush_model,
-            {r.mins.x, r.mins.y, r.mins.z},       {r.maxs.x, r.maxs.y, r.maxs.z},
-            r.contents, {r.absmin.x, r.absmin.y, r.absmin.z},
-            {r.absmax.x, r.absmax.y, r.absmax.z}, {r.origin.x, r.origin.y, r.origin.z},
-            {r.angles.x, r.angles.y, r.angles.z}, r.owner};
+    return {r.linked,
+            r.link_count,
+            r.sv_flags,
+            r.single_client,
+            r.brush_model,
+            {r.mins.x, r.mins.y, r.mins.z},
+            {r.maxs.x, r.maxs.y, r.maxs.z},
+            r.contents,
+            {r.absmin.x, r.absmin.y, r.absmin.z},
+            {r.absmax.x, r.absmax.y, r.absmax.z},
+            {r.origin.x, r.origin.y, r.origin.z},
+            {r.angles.x, r.angles.y, r.angles.z},
+            r.owner};
   }
   void push(int32_t n) {
     uint8_t* p = ent(n);
@@ -255,8 +274,9 @@ int32_t syscall(void* user, gp::Qvm& vm, const int32_t* a) {
       return static_cast<int32_t>(h.args.size());
     case 9:
       gp::qvm_put_string(vm, a[2], a[3],
-                         static_cast<size_t>(a[1]) < h.args.size() ? h.args[static_cast<size_t>(a[1])]
-                                                                    : std::string(),
+                         static_cast<size_t>(a[1]) < h.args.size()
+                             ? h.args[static_cast<size_t>(a[1])]
+                             : std::string(),
                          "an argument");
       return 0;
     case 10:  // open a file (path, handle, mode): only the log is ever there
@@ -328,9 +348,9 @@ int32_t syscall(void* user, gp::Qvm& vm, const int32_t* a) {
     case 24:
     case 43: {  // trace (results, start, mins, maxs, end, pass, mask)
       h.pull_linked();
-      const gc::Q3Trace t = sv::q3_trace(h.space, h.mirror.get(), read_vec(vm, a[2]),
-                                         read_vec(vm, a[3]), read_vec(vm, a[4]), read_vec(vm, a[5]),
-                                         a[6], a[7]);
+      const gc::Q3Trace t =
+          sv::q3_trace(h.space, h.mirror.get(), read_vec(vm, a[2]), read_vec(vm, a[3]),
+                       read_vec(vm, a[4]), read_vec(vm, a[5]), a[6], a[7]);
       uint8_t* out = gp::qvm_ptr(vm, a[1], kTrSize, "a trace");
       if (!out) return 0;
       std::memset(out, 0, kTrSize);
@@ -606,8 +626,9 @@ std::string difference(Host& h, sv::Q3ScenarioRun& run) {
     std::memcpy(ours, &e.s, sizeof ours);
     for (size_t w = 0; w < 52; ++w) {
       if (theirs[w] == ours[w]) continue;
-      std::snprintf(buf, sizeof buf, " state word %zu (%s): reference %08x (%d, %g), ours %08x (%d, %g)",
-                    w, w ? field_name(shooters_edge::net::q3_entity_fields(), w) : "number",
+      std::snprintf(buf, sizeof buf,
+                    " state word %zu (%s): reference %08x (%d, %g), ours %08x (%d, %g)", w,
+                    w ? field_name(shooters_edge::net::q3_entity_fields(), w) : "number",
                     static_cast<unsigned>(theirs[w]), theirs[w],
                     static_cast<double>(gp::qvm_float(theirs[w])), static_cast<unsigned>(ours[w]),
                     ours[w], static_cast<double>(gp::qvm_float(ours[w])));
@@ -617,10 +638,11 @@ std::string difference(Host& h, sv::Q3ScenarioRun& run) {
     std::memcpy(&tw, p + kEntShared, sizeof tw);
     const SharedWire ow = Host::wire(e.r);
     constexpr const char* kShared[25] = {
-        "linked",   "link count", "sv flags", "single client", "brush model", "mins.x",   "mins.y",
-        "mins.z",   "maxs.x",     "maxs.y",   "maxs.z",        "contents",    "absmin.x", "absmin.y",
-        "absmin.z", "absmax.x",   "absmax.y", "absmax.z",      "origin.x",    "origin.y", "origin.z",
-        "angles.x", "angles.y",   "angles.z", "owner"};
+        "linked",   "link count", "sv flags", "single client", "brush model",
+        "mins.x",   "mins.y",     "mins.z",   "maxs.x",        "maxs.y",
+        "maxs.z",   "contents",   "absmin.x", "absmin.y",      "absmin.z",
+        "absmax.x", "absmax.y",   "absmax.z", "origin.x",      "origin.y",
+        "origin.z", "angles.x",   "angles.y", "angles.z",      "owner"};
     int32_t a[25], b[25];
     std::memcpy(a, &tw, sizeof a);
     std::memcpy(b, &ow, sizeof b);
@@ -687,10 +709,14 @@ std::string difference(Host& h, sv::Q3ScenarioRun& run) {
     };
     // The entities it names, the module's by address: none is -1 with us.
     const Kept named[] = {
-        {600, "parent", e.parent},           {604, "next train", e.next_train},
-        {608, "prev train", e.prev_train},   {668, "target entity", e.target_ent},
-        {764, "chain", e.chain},             {768, "enemy", e.enemy},
-        {772, "activator", e.activator},     {776, "team chain", e.team_chain},
+        {600, "parent", e.parent},
+        {604, "next train", e.next_train},
+        {608, "prev train", e.prev_train},
+        {668, "target entity", e.target_ent},
+        {764, "chain", e.chain},
+        {768, "enemy", e.enemy},
+        {772, "activator", e.activator},
+        {776, "team chain", e.team_chain},
         {780, "team master", e.team_master},
     };
     if (!std::getenv("Q3_SHOWN_ONLY"))
@@ -729,12 +755,12 @@ std::string difference(Host& h, sv::Q3ScenarioRun& run) {
     std::memcpy(ours, &g.clients[n].ps, sizeof ours);
     for (size_t w = 0; w < 117; ++w) {
       if (theirs[w] == ours[w]) continue;
-      std::snprintf(buf, sizeof buf,
-                    "player %d state word %zu (%s): reference %08x (%d, %.9g), ours %08x (%d, %.9g)",
-                    n, w, field_name(shooters_edge::net::q3_player_fields(), w),
-                    static_cast<unsigned>(theirs[w]), theirs[w],
-                    static_cast<double>(gp::qvm_float(theirs[w])), static_cast<unsigned>(ours[w]),
-                    ours[w], static_cast<double>(gp::qvm_float(ours[w])));
+      std::snprintf(
+          buf, sizeof buf,
+          "player %d state word %zu (%s): reference %08x (%d, %.9g), ours %08x (%d, %.9g)", n, w,
+          field_name(shooters_edge::net::q3_player_fields(), w), static_cast<unsigned>(theirs[w]),
+          theirs[w], static_cast<double>(gp::qvm_float(theirs[w])), static_cast<unsigned>(ours[w]),
+          ours[w], static_cast<double>(gp::qvm_float(ours[w])));
       note(buf);
     }
     if (g.clients[n].pers.connected != sv::Q3Connected::no && !std::getenv("Q3_SHOWN_ONLY")) {
@@ -781,8 +807,8 @@ std::string difference(Host& h, sv::Q3ScenarioRun& run) {
       }
     }
     if (g.clients[n].pers.connected != sv::Q3Connected::no && h.user_info[n] != g.user_info[n])
-      return "client " + std::to_string(n) + "'s info: reference '" + h.user_info[n] +
-             "', ours '" + g.user_info[n] + "'";
+      return "client " + std::to_string(n) + "'s info: reference '" + h.user_info[n] + "', ours '" +
+             g.user_info[n] + "'";
   }
   if (!found.empty()) return found;
   for (int i = 0; i < sv::kQ3CsCount; ++i)
@@ -808,7 +834,8 @@ std::string difference(Host& h, sv::Q3ScenarioRun& run) {
     const std::string theirs = i < h.console.size() ? h.console[i] : "nothing";
     const std::string ours = i < g.console.size() ? g.console[i] : "nothing";
     if (theirs != ours)
-      return "console line " + std::to_string(i) + ": reference '" + theirs + "', ours '" + ours + "'";
+      return "console line " + std::to_string(i) + ": reference '" + theirs + "', ours '" + ours +
+             "'";
   }
   for (size_t i = 0; i < h.portals.size() || i < g.portals.size(); ++i) {
     const bool there = i < h.portals.size(), here = i < g.portals.size();
@@ -830,10 +857,9 @@ std::string difference(Host& h, sv::Q3ScenarioRun& run) {
            g.set.ban_ips + "'";
   // The map's gravity is the server's setting at once; our rules take it at the next frame, as
   // the module itself comes to know of it.
-  const float our_gravity =
-      g.level.world_gravity.empty()
-          ? g.set.gravity
-          : static_cast<float>(std::atof(g.level.world_gravity.c_str()));
+  const float our_gravity = g.level.world_gravity.empty()
+                                ? g.set.gravity
+                                : static_cast<float>(std::atof(g.level.world_gravity.c_str()));
   if (static_cast<float>(std::atof(h.cvar("g_gravity").value.c_str())) != our_gravity)
     return "gravity: reference " + h.cvar("g_gravity").value + ", ours " + number(our_gravity);
   return {};
@@ -868,8 +894,9 @@ std::vector<uint8_t> read_file(const char* path) {
 
 int main(int argc, char** argv) {
   if (argc < 3) {
-    std::fprintf(stderr, "usage: q3_game_recorder <qagame.qvm> <golden.txt> [--check] "
-                         "[--only=NAME] [--trace]\n");
+    std::fprintf(stderr,
+                 "usage: q3_game_recorder <qagame.qvm> <golden.txt> [--check] "
+                 "[--only=NAME] [--trace]\n");
     return 2;
   }
   bool check = false, trace = false;
@@ -895,9 +922,9 @@ int main(int argc, char** argv) {
     auto host = std::make_unique<Host>();
     Host& h = *host;
     if (file.empty() || !gp::load_qvm(file, h.vm, error)) {
-      std::fprintf(stderr,
-                   "recorder: %s could not be loaded: %s\n  next: porting/parity/q3-game/build.sh\n",
-                   argv[1], error.empty() ? "no such file" : error.c_str());
+      std::fprintf(
+          stderr, "recorder: %s could not be loaded: %s\n  next: porting/parity/q3-game/build.sh\n",
+          argv[1], error.empty() ? "no such file" : error.c_str());
       return 2;
     }
     h.vm.syscall = syscall;
@@ -934,7 +961,8 @@ int main(int argc, char** argv) {
                                              sizeof(gc::Q3PlayerState), "a player"))
             std::memcpy(&theirs, p + word * 4, 4);
           std::memcpy(&ours,
-                      reinterpret_cast<const uint8_t*>(&run.game().clients[client].ps) + word * 4, 4);
+                      reinterpret_cast<const uint8_t*>(&run.game().clients[client].ps) + word * 4,
+                      4);
           std::printf("  peek %llu %s %d: player %d word %d reference %d ours %d\n", step,
                       kind_name(done.kind), done.client, client, word, theirs, ours);
         }
@@ -945,8 +973,8 @@ int main(int argc, char** argv) {
         if (std::sscanf(peek, "%llu:%d:%d", &from, &entity, &word) == 3 && step >= from) {
           int32_t theirs = 0, ours = 0;
           if (const uint8_t* p = h.ent(entity)) std::memcpy(&theirs, p + word * 4, 4);
-          std::memcpy(&ours, reinterpret_cast<const uint8_t*>(&run.game().ents[entity].s) + word * 4,
-                      4);
+          std::memcpy(&ours,
+                      reinterpret_cast<const uint8_t*>(&run.game().ents[entity].s) + word * 4, 4);
           std::printf("  peek %llu %s: entity %d word %d reference %08x ours %08x\n", step,
                       kind_name(done.kind), entity, word, static_cast<unsigned>(theirs),
                       static_cast<unsigned>(ours));
@@ -994,15 +1022,17 @@ int main(int argc, char** argv) {
     instructions += h.vm.instructions;
     steps += step;
   }
-  std::printf("recorder: %llu steps, %d scenarios differ (%llu module instructions; %llu of the "
-              "rules' own values compared, %llu of them set)\n",
-              steps, failed, instructions, g_kept_compared, g_kept_set);
+  std::printf(
+      "recorder: %llu steps, %d scenarios differ (%llu module instructions; %llu of the "
+      "rules' own values compared, %llu of them set)\n",
+      steps, failed, instructions, g_kept_compared, g_kept_set);
   if (!check && !failed && only.empty()) {
     const std::vector<std::string> lines = sv::q3_game_recording(map);
     std::ofstream out(argv[2]);
     out << "# Quake III Arena's rules over their recorded matches (q3/server/q3_scenarios):\n"
            "# scenario, frame, the hash of every step's outcome so far, the level's clock, the\n"
-           "# entity slots used, the players playing, the commands sent to clients, the log's size.\n";
+           "# entity slots used, the players playing, the commands sent to clients, the log's "
+           "size.\n";
     for (const std::string& l : lines) out << l << '\n';
     std::printf("recorder: wrote %s\n", argv[2]);
   }

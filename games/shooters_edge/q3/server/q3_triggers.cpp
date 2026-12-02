@@ -44,7 +44,7 @@ constexpr int32_t kRelayToOne = 4;
 constexpr int32_t kForSpectators = 1;  // a teleporter's
 constexpr int32_t kHurtStartsOff = 1, kHurtToggles = 2, kHurtSilent = 4, kHurtAnyone = 8,
                   kHurtSlowly = 16;
-constexpr int32_t kStartsOn = 1;       // a timer's and a laser's
+constexpr int32_t kStartsOn = 1;  // a timer's and a laser's
 constexpr int32_t kBouncePadNoise = 1;
 constexpr int32_t kPrintToRed = 1, kPrintToBlue = 2, kPrintToTeams = kPrintToRed | kPrintToBlue,
                   kPrintToUser = 4;
@@ -302,7 +302,7 @@ void find_camera(Q3Game& g, Q3Ent& portal) {
   Q3Ent& camera = g.ents[at];
   portal.r.owner = camera.s.number;
   if (const int32_t turn = camera.spawn_flags & (kCameraSlow | kCameraFast))
-    portal.s.frame = turn & kCameraSlow ? 25 : 75;  // how fast it turns
+    portal.s.frame = turn & kCameraSlow ? 25 : 75;                // how fast it turns
   portal.s.powerups = camera.spawn_flags & kCameraStill ? 0 : 1;  // whether it swings
   portal.s.client = camera.s.client;                              // its roll
   std::ranges::copy(camera.s.origin, portal.s.origin2);
@@ -440,10 +440,9 @@ void q3_triggers_use(Q3Game& g, Q3Ent& self, int32_t activator) {
       return pass_on(g, self, activator);
     case Q3Use::kill:
       if (activator >= 0)
-        q3_damage(g, g.ents[activator],
-                  {.damage = 100000,
-                   .means = gc::kQ3MeansTelefrag,
-                   .flags = kQ3DamageNoProtection});
+        q3_damage(
+            g, g.ents[activator],
+            {.damage = 100000, .means = gc::kQ3MeansTelefrag, .flags = kQ3DamageNoProtection});
       return;
     case Q3Use::shooter:
       return shoot(g, self);

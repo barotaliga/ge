@@ -487,8 +487,9 @@ TEST(a_flag_is_taken_carried_home_and_counted) {
   CHECK(m.g.level.team_scores[gc::kQ3TeamRed] == 0);
   // Bo drops the red flag by dying; Anna brings it back by touching it, then captures.
   sh::Vec3f up{0, 0, 1};
-  sv::q3_damage(m.g, m.g.ents[1],
-                {.damage = 500, .means = gc::kQ3MeansRailgun, .inflictor = 0, .attacker = 0, .dir = &up});
+  sv::q3_damage(
+      m.g, m.g.ents[1],
+      {.damage = 500, .means = gc::kQ3MeansRailgun, .inflictor = 0, .attacker = 0, .dir = &up});
   m.frame(2);
   CHECK(m.g.config[sv::kQ3CsFlagStatus] == "21");
   m.place(0, {0, 300, 24}, 0);
@@ -525,7 +526,8 @@ TEST(a_match_ends_at_its_limit_and_asks_for_the_next) {
   m.frame(2);
   m.held[1].buttons = 0;
   sh::Vec3f up{0, 0, 1};
-  sv::q3_damage(m.g, m.g.ents[1], {.damage = 500, .means = 0, .inflictor = 0, .attacker = 0, .dir = &up});
+  sv::q3_damage(m.g, m.g.ents[1],
+                {.damage = 500, .means = 0, .inflictor = 0, .attacker = 0, .dir = &up});
   m.frame(2);
   CHECK(m.sent(-1, "print \"Anna^7 hit the fraglimit.\n\""));
   m.frame(30);

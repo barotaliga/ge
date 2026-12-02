@@ -72,7 +72,8 @@ void miss_flags(Q3Game& g) {
 }
 
 // The line the log draws between two matches.
-constexpr std::string_view kLogRule = "------------------------------------------------------------";
+constexpr std::string_view kLogRule =
+    "------------------------------------------------------------";
 
 void clear_match(Q3Game& g, bool restart) {
   g.level = {};

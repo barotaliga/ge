@@ -79,8 +79,9 @@ Q3Ent& q3_spawn(Q3Game& g) {
   if (slot < opened) return take_slot(g, slot);
   if (opened == gc::kQ3EntityWorld) {
     if (g.fault.empty())
-      g.fault = "Quake III Arena's rules ran out of entity slots (1022 in use): the map or the "
-                "match makes more entities than a match can hold";
+      g.fault =
+          "Quake III Arena's rules ran out of entity slots (1022 in use): the map or the "
+          "match makes more entities than a match can hold";
     return take_slot(g, gc::kQ3EntityWorld - 1);
   }
   ++g.level.entity_count;
@@ -124,8 +125,8 @@ void q3_add_event(Q3Game& g, Q3Ent& e, int32_t event, int32_t parm) {
   if (!event) return;
   if (e.is_client) {
     gc::Q3PlayerState& ps = g.clients[q3_num(g, e)].ps;
-    const int32_t bits = ((ps.external_event & gc::kQ3EventBits) + gc::kQ3EventBit1) &
-                         gc::kQ3EventBits;
+    const int32_t bits =
+        ((ps.external_event & gc::kQ3EventBits) + gc::kQ3EventBit1) & gc::kQ3EventBits;
     ps.external_event = event | bits;
     ps.external_event_parm = parm;
     ps.external_event_time = g.level.time;
@@ -298,8 +299,8 @@ void q3_wear_inline_model(Q3Game& g, Q3Ent& e) {
 void q3_kill_box(Q3Game& g, Q3Ent& e) {
   const sh::Vec3f at = gc::q3_vec(g.client_of(e).ps.origin);
   int32_t inside[gc::kQ3MaxEntities];
-  const int count = q3_entities_in_box(g.space, g.ents, at + e.r.mins, at + e.r.maxs, inside,
-                                       gc::kQ3MaxEntities);
+  const int count =
+      q3_entities_in_box(g.space, g.ents, at + e.r.mins, at + e.r.maxs, inside, gc::kQ3MaxEntities);
   const int32_t self = q3_num(g, e);
   const Q3Strike telefrag{.damage = 100000,
                           .means = gc::kQ3MeansTelefrag,

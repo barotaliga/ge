@@ -70,7 +70,8 @@ void check_golden(const std::vector<std::string>& lines) {
     std::ofstream out(ge::test::root_path(kGolden));
     out << "# Quake III Arena's rules over their recorded matches (q3/server/q3_scenarios):\n"
            "# scenario, frame, the hash of every step's outcome so far, the level's clock, the\n"
-           "# entity slots used, the players playing, the commands sent to clients, the log's size.\n";
+           "# entity slots used, the players playing, the commands sent to clients, the log's "
+           "size.\n";
     for (const std::string& l : lines) out << l << "\n";
     return;
   }

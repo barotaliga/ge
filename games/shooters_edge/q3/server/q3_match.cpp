@@ -41,7 +41,7 @@ namespace shooters_edge::server {
 
 namespace {
 
-constexpr int32_t kStayMs = 5000;          // an intermission lasts this long at least
+constexpr int32_t kStayMs = 5000;            // an intermission lasts this long at least
 constexpr int32_t kWaitForOthersMs = 10000;  // and this long after the first human is ready
 constexpr int32_t kRestartGraceMs = 10000;
 constexpr int32_t kVoteRunsAfterMs = 3000;
@@ -110,8 +110,8 @@ void count_clients(Q3Game& g) {
 }
 
 void rank_sides(Q3Game& g, std::span<const int32_t> listed) {
-  const int lead = three_way(g.level.team_scores[gc::kQ3TeamRed],
-                             g.level.team_scores[gc::kQ3TeamBlue]);
+  const int lead =
+      three_way(g.level.team_scores[gc::kQ3TeamRed], g.level.team_scores[gc::kQ3TeamBlue]);
   const int32_t rank = lead == 0 ? kRankLevel : lead > 0 ? kRankRedLeads : kRankBlueLeads;
   for (const int32_t n : listed) g.clients[n].ps.persistant[gc::kQ3PersRank] = rank;
 }
@@ -259,7 +259,7 @@ bool player_reached(Q3Game& g, int32_t limit) {
 
 // A tournament's two players get a win and a loss on their sessions.
 void book_tournament(Q3Game& g) {
-  const auto book = [&](int place, int32_t Q3Session::* tally) {
+  const auto book = [&](int place, int32_t Q3Session::*tally) {
     const int32_t n = g.level.sorted_clients[place];
     if (!playing(g.clients[n])) return;
     ++(g.clients[n].sess.*tally);
@@ -367,16 +367,17 @@ void check_team_vote(Q3Game& g, const Side& side) {
   Q3Level& level = g.level;
   const int32_t i = side.team - gc::kQ3TeamRed;
   if (!level.team_vote_time[i]) return;
-  const Vote v = verdict(g, level.team_vote_time[i], level.team_vote_yes[i],
-                         level.team_vote_no[i], level.team_voting_clients[i]);
+  const Vote v = verdict(g, level.team_vote_time[i], level.team_vote_yes[i], level.team_vote_no[i],
+                         level.team_voting_clients[i]);
   if (v == Vote::open) return;
   tell_all(g, v == Vote::passed ? "Team vote passed." : "Team vote failed.");
   if (v == Vote::passed) {
     constexpr std::string_view kLeader = "leader";
     const std::string& asked = level.team_vote_string[i];
     if (asked.starts_with(kLeader))
-      q3_set_leader(g, side.team, q3_read_int(std::string_view(asked).substr(
-                                      std::min(asked.size(), kLeader.size() + 1))));
+      q3_set_leader(
+          g, side.team,
+          q3_read_int(std::string_view(asked).substr(std::min(asked.size(), kLeader.size() + 1))));
     else
       ask_server(g, asked);
   }
@@ -397,9 +398,8 @@ void q3_calculate_ranks(Q3Game& g) {
   Q3Level& level = g.level;
   const auto listed =
       std::span(level.sorted_clients).first(static_cast<size_t>(level.connected_clients));
-  q3_rank_sort(listed, [&](int32_t a, int32_t b) {
-    return rank_order(g.clients[a], g.clients[b]);
-  });
+  q3_rank_sort(listed,
+               [&](int32_t a, int32_t b) { return rank_order(g.clients[a], g.clients[b]); });
   if (g.set.game_type >= gc::kQ3GameTeam)
     rank_sides(g, listed);
   else
@@ -420,7 +420,8 @@ void q3_check_warmup(Q3Game& g) {
   } else if (type == gc::kQ3GameSinglePlayer || level.warmup_time == 0) {
     return;
   } else if (type > gc::kQ3GameTeam) {
-    enough = q3_team_count(g, -1, gc::kQ3TeamBlue) >= 1 && q3_team_count(g, -1, gc::kQ3TeamRed) >= 1;
+    enough =
+        q3_team_count(g, -1, gc::kQ3TeamBlue) >= 1 && q3_team_count(g, -1, gc::kQ3TeamRed) >= 1;
   }
   return enough ? count_down(g) : wait_for_players(g);
 }
@@ -441,7 +442,8 @@ void q3_check_exit_rules(Q3Game& g) {
   }
   if (level.playing_clients < 2) return;
   if (g.set.game_type >= gc::kQ3GameCaptureTheFlag) {
-    if (g.set.capture_limit) side_reached(g, g.set.capture_limit, "capturelimit", "Capturelimit hit.");
+    if (g.set.capture_limit)
+      side_reached(g, g.set.capture_limit, "capturelimit", "Capturelimit hit.");
   } else if (g.set.frag_limit) {
     if (!side_reached(g, g.set.frag_limit, "fraglimit", "Fraglimit hit."))
       player_reached(g, g.set.frag_limit);
@@ -492,7 +494,8 @@ void q3_move_to_intermission(Q3Game& g, Q3Ent& e) {
 void q3_set_leader(Q3Game& g, int32_t team, int32_t client) {
   if (client < 0 || client >= g.level.max_clients) return;
   Q3Client& c = g.clients[client];
-  if (c.pers.connected == Q3Connected::no) return tell_team(g, team, c.pers.name + " is not connected");
+  if (c.pers.connected == Q3Connected::no)
+    return tell_team(g, team, c.pers.name + " is not connected");
   if (c.sess.team != team) return tell_team(g, team, c.pers.name + " is not on the team anymore");
   for (int32_t n = 0; n < g.level.max_clients; ++n) {
     Q3Session& sess = g.clients[n].sess;

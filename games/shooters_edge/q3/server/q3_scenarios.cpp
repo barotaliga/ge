@@ -63,17 +63,17 @@ br::BrushWorld hall() {
   m.push_back(box(512, -544, 0, 544, 544, 384));
   m.push_back(box(-544, -544, 0, 544, -512, 384));
   m.push_back(box(-544, 512, 0, 544, 544, 384));
-  m.push_back(box(150, -150, 0, 214, -86, 160));                 // a pillar
-  m.push_back(box(-512, 384, 0, -384, 512, 96, gc::kQ3Water));   // a pool in the north-west corner
-  m.push_back(box(384, 384, 0, 512, 512, 24, gc::kQ3Lava));      // lava in the north-east
-  m.push_back(box(384, -512, 0, 512, -384, 24, gc::kQ3Slime));   // slime in the south-east
+  m.push_back(box(150, -150, 0, 214, -86, 160));                // a pillar
+  m.push_back(box(-512, 384, 0, -384, 512, 96, gc::kQ3Water));  // a pool in the north-west corner
+  m.push_back(box(384, 384, 0, 512, 512, 24, gc::kQ3Lava));     // lava in the north-east
+  m.push_back(box(384, -512, 0, 512, -384, 24, gc::kQ3Slime));  // slime in the south-east
   // Nothing dropped lies in the south-west corner; a post hangs in a slab's way.
   m.push_back(box(-512, -512, 0, -384, -384, 64, static_cast<int32_t>(gc::kQ3NoDrop)));
   m.push_back(box(-262, 190, 150, -252, 210, 384));
   const int32_t field = gc::kQ3Trigger;
-  w.models[1].push_back(box(400, -32, 0, 464, 32, 16, field));     // the pad's field
-  w.models[2].push_back(box(-464, -32, 0, -400, 32, 64, field));   // the teleporter's
-  w.models[3].push_back(box(-64, 440, 0, 0, 456, 128));            // a door's two leaves
+  w.models[1].push_back(box(400, -32, 0, 464, 32, 16, field));    // the pad's field
+  w.models[2].push_back(box(-464, -32, 0, -400, 32, 64, field));  // the teleporter's
+  w.models[3].push_back(box(-64, 440, 0, 0, 456, 128));           // a door's two leaves
   w.models[4].push_back(box(0, 440, 0, 64, 456, 128));
   w.models[5].push_back(box(-300, 300, 96, -236, 364, 112));       // a lift, at its top
   w.models[6].push_back(box(496, 200, 32, 512, 264, 96));          // a button in the east wall
@@ -850,8 +850,8 @@ void run_rows(Q3Stage& s, std::span<const Row> rows) {
     if (line.starts_with("+join ") || line.starts_with("+local ")) {
       const std::string_view rest = line.substr(line.find(' ') + 1);
       const size_t cut = rest.find('\\');
-      s.join(r.client, rest.substr(0, cut), cut == rest.npos ? std::string_view{} : rest.substr(cut),
-             line[1] == 'l');
+      s.join(r.client, rest.substr(0, cut),
+             cut == rest.npos ? std::string_view{} : rest.substr(cut), line[1] == 'l');
     } else if (line.starts_with("+hold ")) {
       const std::vector<std::string_view> w = q3_split_words(line);
       s.hold_weapon[r.client] = q3_read_int(w[1]);
@@ -963,19 +963,19 @@ void plan_limit(Q3Stage& s) {
 }
 
 constexpr Row kDuel[] = {
-    {1, 0, "+join Anna"},        {2, 1, "+join Bo"},       {20, 2, "+join Cy"},
-    {30, 0, "give all"},         {30, 1, "give all"},      {200, 3, "+join Dee"},
-    {260, 0, "give all"},        {260, 1, "give all"},     {400, 2, "follow1"},
-    {210, 3, "+hold 0 0 60"},    {212, 3, "team follow2"}, {250, 2, "+hold 0 0 40"},
-    {252, 2, "team follow1"},
-    {419, 3, "+hold 0 0 60"},    {420, 3, "team follow2"},    {500, 0, "give all"},     {500, 1, "give all"},
-    {700, 3, "team scoreboard"}, {760, 3, "team s"},       {800, 0, "give all"},
-    {800, 1, "give all"},        {800, 2, "give all"},     {1100, 0, "give all"},
-    {1100, 1, "give all"},       {1100, 2, "give all"},    {1100, 3, "give all"},
-    {1500, 0, "give all"},       {1500, 1, "give all"},    {1500, 2, "give all"},
-    {1500, 3, "give all"},       {1700, 1, "team s"},      {1900, 1, "team f"},
-    {600, 2, "team follow1"},    {640, 3, "team follow2"}, {2000, 0, "+leave"},
-    {2060, 0, "+join Anna"},     {2100, 1, "+leave"},
+    {1, 0, "+join Anna"},     {2, 1, "+join Bo"},       {20, 2, "+join Cy"},
+    {30, 0, "give all"},      {30, 1, "give all"},      {200, 3, "+join Dee"},
+    {260, 0, "give all"},     {260, 1, "give all"},     {400, 2, "follow1"},
+    {210, 3, "+hold 0 0 60"}, {212, 3, "team follow2"}, {250, 2, "+hold 0 0 40"},
+    {252, 2, "team follow1"}, {419, 3, "+hold 0 0 60"}, {420, 3, "team follow2"},
+    {500, 0, "give all"},     {500, 1, "give all"},     {700, 3, "team scoreboard"},
+    {760, 3, "team s"},       {800, 0, "give all"},     {800, 1, "give all"},
+    {800, 2, "give all"},     {1100, 0, "give all"},    {1100, 1, "give all"},
+    {1100, 2, "give all"},    {1100, 3, "give all"},    {1500, 0, "give all"},
+    {1500, 1, "give all"},    {1500, 2, "give all"},    {1500, 3, "give all"},
+    {1700, 1, "team s"},      {1900, 1, "team f"},      {600, 2, "team follow1"},
+    {640, 3, "team follow2"}, {2000, 0, "+leave"},      {2060, 0, "+join Anna"},
+    {2100, 1, "+leave"},
 };
 void plan_duel(Q3Stage& s) {
   play(s, kDuel);
@@ -1188,7 +1188,9 @@ constexpr Row kWords[] = {
     {323, 2, "follow 0"},
     {324, 2, "follow 99"},
     {325, 2, "follow 7"},
-    {326, 2, "follow \x1b" "qanna"},
+    {326, 2,
+     "follow \x1b"
+     "qanna"},
     {330, 2, "follownext"},
     {331, 2, "followprev"},
     {340, 2, "team"},
@@ -1226,7 +1228,8 @@ constexpr Row kWords[] = {
     {610, 0, "give no such thing"},
     {611, 0, "give Railgun"},
     {700, 1, "+info \\name\\\\ip\\10.0.0.2:27960\\password\\sesame"},
-    {710, 1, "+info \\name\\Bo\\ip\\10.0.0.2:27960\\password\\sesame\\handicap\\5\\cg_predictItems\\1"},
+    {710, 1,
+     "+info \\name\\Bo\\ip\\10.0.0.2:27960\\password\\sesame\\handicap\\5\\cg_predictItems\\1"},
     {720, 1, "+info \\name\\Bo\\ip\\10.0.0.2:27960\\handicap\\500"},
     {800, 3, "+leave"},
     {880, 2, "callvote g_gametype 3"},
@@ -1711,8 +1714,7 @@ void Q3ScenarioRun::react() {
       return queue_restart(false);
     if (words[0] == "clientkick" && words.size() > 1) {
       const int32_t n = q3_read_int(words[1]);
-      if (n >= 0 && n < gc::kQ3MaxClients)
-        queue_.push_front(act(Q3HostAction::disconnect, n));
+      if (n >= 0 && n < gc::kQ3MaxClients) queue_.push_front(act(Q3HostAction::disconnect, n));
     }
   }
 }
@@ -1799,7 +1801,8 @@ std::vector<std::string> q3_game_recording(const Q3Collide& map, int every,
       char buf[256];
       std::snprintf(buf, sizeof buf, "%s %04x %016llx %x %x %x %x %x", scenario.name,
                     static_cast<unsigned>(frames), static_cast<unsigned long long>(hash),
-                    static_cast<unsigned>(g.level.time), static_cast<unsigned>(g.level.entity_count),
+                    static_cast<unsigned>(g.level.time),
+                    static_cast<unsigned>(g.level.entity_count),
                     static_cast<unsigned>(g.level.playing_clients),
                     static_cast<unsigned>(g.out.size()), static_cast<unsigned>(g.log.size()));
       lines.emplace_back(buf);

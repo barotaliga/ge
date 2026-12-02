@@ -226,9 +226,9 @@ void q3_think_item_finish(Q3Game& g, Q3Ent& e) {
   if (e.spawn_flags & 1) {
     q3_set_origin(e, origin);  // hung in the air
   } else {
-    const gc::Q3Trace tr = q3_trace(g.space, g.ents, origin, e.r.mins, e.r.maxs,
-                                    {origin.x, origin.y, origin.z - 4096}, e.s.number,
-                                    gc::kQ3MaskSolid);
+    const gc::Q3Trace tr =
+        q3_trace(g.space, g.ents, origin, e.r.mins, e.r.maxs, {origin.x, origin.y, origin.z - 4096},
+                 e.s.number, gc::kQ3MaskSolid);
     if (tr.start_solid) {
       q3_print(g, "The map's " + std::string(e.class_name) + " starts inside a wall.\n");
       q3_free(g, e);

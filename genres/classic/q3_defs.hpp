@@ -102,8 +102,7 @@ enum Q3GameType : int32_t {
 inline constexpr int32_t kQ3Solid = 0x1, kQ3Lava = 0x8, kQ3Slime = 0x10, kQ3Water = 0x20,
                          kQ3Fog = 0x40, kQ3PlayerClip = 0x10000, kQ3MonsterClip = 0x20000,
                          kQ3Teleporter = 0x40000, kQ3JumpPad = 0x80000, kQ3BotClip = 0x400000,
-                         kQ3Body = 0x2000000,
-                         kQ3Corpse = 0x4000000, kQ3Trigger = 0x40000000;
+                         kQ3Body = 0x2000000, kQ3Corpse = 0x4000000, kQ3Trigger = 0x40000000;
 inline constexpr uint32_t kQ3NoDrop = 0x80000000u;  // an item dropped here is removed
 
 // The masks a trace takes: a living player's, a dead one's, any liquid, a shot's.

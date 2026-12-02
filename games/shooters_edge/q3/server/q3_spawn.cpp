@@ -256,8 +256,8 @@ bool spawn_by_class(Q3Game& g, Q3Ent& e) {
       c.spawn(g, e);
       return true;
     }
-  q3_print(g, "No rule makes anything of a map entity of class " + std::string(e.class_name) +
-                  ".\n");
+  q3_print(g,
+           "No rule makes anything of a map entity of class " + std::string(e.class_name) + ".\n");
   return false;
 }
 

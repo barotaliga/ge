@@ -228,7 +228,8 @@ void teleport_away(Turn& t) {
 void act_on_events(Turn& t, int32_t first) {
   const gc::Q3PlayerState& ps = t.c.ps;
   first = std::max(first, ps.event_sequence - gc::kQ3MaxPlayerEvents);
-  for (int32_t i = first; i < ps.event_sequence; ++i) switch (ps.events[i & (gc::kQ3MaxPlayerEvents - 1)]) {
+  for (int32_t i = first; i < ps.event_sequence; ++i)
+    switch (ps.events[i & (gc::kQ3MaxPlayerEvents - 1)]) {
       case gc::kQ3EvFallMedium:
         fall(t, gc::kQ3FallMedium);
         break;
@@ -277,9 +278,8 @@ void run(Turn& t) {
   };
   gc::Q3Move m;
   // The gauntlet only fires when it touches someone, which the rules find before the move.
-  const bool punching =
-      ps.weapon == gc::kQ3Gauntlet && ps.weapon_time <= 0 &&
-      (held & (gc::kQ3ButtonAttack | gc::kQ3ButtonTalk)) == gc::kQ3ButtonAttack;
+  const bool punching = ps.weapon == gc::kQ3Gauntlet && ps.weapon_time <= 0 &&
+                        (held & (gc::kQ3ButtonAttack | gc::kQ3ButtonTalk)) == gc::kQ3ButtonAttack;
   m.gauntlet_hit = punching && q3_check_gauntlet_attack(g, e);
   if (e.flags & kQ3FlForceGesture) {
     e.flags ^= kQ3FlForceGesture;
@@ -347,9 +347,9 @@ void take_turn(Q3Game& g, Q3Ent& e) {
 // Out of air: each second hurts two more than the last, to 15, with a gulp for a voice.
 void choke(Q3Game& g, Q3Ent& e) {
   e.damage = std::min(e.damage + kChokeStep, kChokeMost);
-  const char* const voice = e.health <= e.damage     ? "*drown.wav"
-                            : (g.rand.next() & 1)    ? "sound/player/gurp1.wav"
-                                                     : "sound/player/gurp2.wav";
+  const char* const voice = e.health <= e.damage  ? "*drown.wav"
+                            : (g.rand.next() & 1) ? "sound/player/gurp1.wav"
+                                                  : "sound/player/gurp2.wav";
   q3_sound(g, e, q3_sound_index(g, voice));
   e.pain_debounce_time = g.level.time + kQuietPainMs;
   q3_damage(g, e, {.damage = e.damage, .means = gc::kQ3MeansWater, .flags = kQ3DamageNoArmor});

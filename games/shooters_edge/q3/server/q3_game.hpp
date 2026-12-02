@@ -104,7 +104,7 @@ struct Q3Settings {
   int32_t pmove_msec = 8;
   bool allow_vote = true;
   bool cheats = false;
-  bool blood = true;  // off: nobody is gibbed
+  bool blood = true;                        // off: nobody is gibbed
   std::vector<std::string> disabled_items;  // item classes the server keeps out of its maps
   // Set by the rules when a warm-up ends and they ask for the restart that starts the match
   // proper, read (and cleared) by that start: no second warm-up.
@@ -113,7 +113,7 @@ struct Q3Settings {
   std::string motd;
   std::string map_name;
   std::string server_info;  // what the server tells of itself: the log's first line of a match
-  std::string next_map;  // what the server runs when a match ends: a map vote keeps it
+  std::string next_map;     // what the server runs when a match ends: a map vote keeps it
   // The address filters between maps ("10.0.*.* 192.168.1.7 ", a space after each), written by
   // the rules whenever one is added or removed; and whether they keep out whom they fit (else
   // everyone they do not fit).
@@ -144,8 +144,8 @@ enum class Q3Spectator : int32_t { no = 0, free, follow, scoreboard };
 struct Q3TeamNotes {
   int32_t state = 0;  // 0: spawn at the base next; 1: playing
   int32_t location = 0;
-  int32_t captures = 0, base_defense = 0, carrier_defense = 0, flag_recovery = 0,
-          frag_carrier = 0, assists = 0;
+  int32_t captures = 0, base_defense = 0, carrier_defense = 0, flag_recovery = 0, frag_carrier = 0,
+          assists = 0;
   float last_hurt_carrier = 0, last_returned_flag = 0, flag_since = 0, last_fragged_carrier = 0;
 };
 
