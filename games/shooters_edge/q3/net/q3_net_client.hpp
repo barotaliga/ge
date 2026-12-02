@@ -80,6 +80,9 @@ struct Q3ClientEvent {
 struct Q3ClientEnd {
   Q3ClientConfig config;
   Q3Send send;
+  // When set: every server message as it came, unmasked, before it is read (a recording's
+  // blocks are these: q3/client/q3_demo_dm68.hpp).
+  std::function<void(int32_t sequence, std::span<const uint8_t> message)> on_message;
   Q3ClientStage stage = Q3ClientStage::idle;
   ge::net::Address server;
   int32_t challenge = 0;

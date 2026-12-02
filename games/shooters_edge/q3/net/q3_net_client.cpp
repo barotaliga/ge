@@ -102,29 +102,11 @@ void take_command(Q3ClientEnd& end, int32_t sequence, int32_t now_ms) {
     event(end, Q3ClientEvent::Kind::dropped, why);
     return;
   }
-  // A long config string comes in pieces: its start, middles, and the end that makes it whole.
-  if (word(0) == "bcs0") {
-    end.long_string = "cs " + word(1) + " \"" + word(2);
-    return;
-  }
-  if (word(0) == "bcs1") {
-    end.long_string += word(2);
-    return;
-  }
-  if (word(0) == "bcs2") {
-    text = end.long_string + word(2) + "\"";
-    end.long_string.clear();
-    words.clear();
-    q3_words(text, words);
-  }
-  if (word(0) == "cs") {
-    std::string value;
-    for (size_t i = 2; i < words.size(); i++) {
-      if (i > 2) value += ' ';
-      value += words[i];
-    }
-    set_string(end, q3_number(word(1)), std::move(value));
-  }
+  // A config string's change, whole or the last of its pieces, is written where it belongs.
+  const bool piece = word(0) == "bcs0" || word(0) == "bcs1";
+  const int index = q3_take_string_command(end.stream.game, end.long_string, text);
+  if (piece) return;
+  if (index == kSystemInfo) set_string(end, index, end.stream.game.strings[size_t(index)]);
   event(end, Q3ClientEvent::Kind::command, std::move(text), sequence);
 }
 
@@ -139,6 +121,7 @@ void take_message(Q3ClientEnd& end, std::span<const uint8_t> message, int32_t no
   end.server_message = sequence;
   end.last_packet_ms = now_ms;
   end.messages_in++;
+  if (end.on_message) end.on_message(sequence, {plain, message.size()});
   Q3MessageNews news;
   std::string error;
   if (!q3_read_server_message(end.stream, sequence, {plain, message.size()}, news, error)) {
@@ -230,7 +213,9 @@ void q3_client_start(Q3ClientEnd& end, const Q3ClientConfig& config, Q3Send send
 void q3_client_connect(Q3ClientEnd& end, const Address& server, int32_t now_ms) {
   const Q3ClientConfig config = end.config;
   Q3Send send = std::move(end.send);
+  auto on_message = std::move(end.on_message);
   q3_client_start(end, config, std::move(send));
+  end.on_message = std::move(on_message);
   end.server = server;
   end.stage = Q3ClientStage::asking;
   end.step_ms = kLongAgo;

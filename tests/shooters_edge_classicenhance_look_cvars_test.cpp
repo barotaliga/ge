@@ -60,3 +60,22 @@ TEST(the_last_classic_enhance_switches_reach_the_modern_looks_options) {
   c.execute("r_ao 1");
   CHECK(lk::world_options(lk::Look::classic, {}, p).ao == 0);
 }
+
+// The modern look keeps the classic's light at every quality level: the map's lightmaps,
+// multiplied with the painted colours as the classic games multiplied them, a fully lit face
+// showing its painted colour. r_shadows_live only adds the figures' shadows to it, so a level
+// without them (quality 1, 2 and 5) is no brighter than the levels beside it.
+TEST(the_modern_look_is_lit_by_the_maps_lightmaps_with_or_without_shadows) {
+  con::Console c;
+  lk::Picture p;
+  add_both(c, p);
+  using ge::brush::app::Lighting;
+  const auto modern = [&] { return lk::world_options(lk::Look::modern, {}, p); };
+  CHECK(modern().lighting == Lighting::lightmaps && modern().painted_light);
+  CHECK(modern().lightmap_shadows && modern().shadowed > 0);
+  const double lit = modern().brightness;
+  CHECK(std::abs(lit * 0.78 - 1) < 1e-12);  // the exposure's white key times it: as painted
+  c.execute("r_shadows_live 0");
+  CHECK(modern().lighting == Lighting::lightmaps && modern().shadowed == 0);
+  CHECK(modern().brightness == lit);
+}

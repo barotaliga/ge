@@ -11,6 +11,13 @@
 // byte's edge is one byte longer than its bits, a byte nobody wrote: it is left out of the
 // comparison.)
 //
+// PLAYED THROUGH THE SHARED DEMO READER (client/demo.hpp, q3/client/q3_demo_play.hpp): each
+// recording is then opened by `open_demo` and read by `next_frame`, as the window plays any demo.
+// The second table says what the shared state held (frames, players named, lines, sounds, the
+// model list built) and whether a COPY of the demo taken half way played on to the same digest
+// as the demo it was taken from, which is what a seek relies on. The `world` picture is the
+// shared state's entities from above over the whole recording, by what they are.
+//
 // The pictures are of the first recording: the bytes of each message and the entities of each
 // snapshot along the match's clock, and the recording player's path from above.
 //
@@ -19,7 +26,7 @@
 //
 // ge:summary Lab: Quake III Arena recordings read whole, each message written again and compared
 // ge:keywords lab se-q3-demo q3 dm_68 recording demo snapshots rewrite byte-for-byte digest pack
-// ge:keywords pk3 path-from-above bytes-per-snapshot
+// ge:keywords pk3 path-from-above bytes-per-snapshot open_demo next_frame shared-demo copy seek
 // ge:skill net shooter replay labs
 #include <algorithm>
 #include <cstring>
@@ -31,7 +38,9 @@
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
+#include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_demo_script.hpp"
 #include "vfs/zip.hpp"
 
@@ -102,6 +111,107 @@ bool walk(const Recording& rec, Walk& out, std::string& error) {
   return true;
 }
 
+// One recording through the shared reader.
+struct Played {
+  bool ok = false;
+  std::string error, map;
+  int64_t frames = 0, prints = 0, centres = 0, sounds = 0, levels = 0;
+  int names = 0, most_present = 0;
+  size_t named_models = 0, built_models = 0;
+  double seconds = 0;
+  uint64_t digest = 0, copy_digest = 0;
+  // Every eighth frame's entities from above, by what they are.
+  std::vector<double> eye_x, eye_y, player_x, player_y, item_x, item_y, mover_x, mover_y, other_x,
+      other_y;
+};
+
+uint64_t fold_frame(uint64_t h, const cl::DemoState& s) {
+  const auto mix = [&h](const void* bytes, size_t n) {
+    const uint8_t* b = static_cast<const uint8_t*>(bytes);
+    for (size_t i = 0; i < n; i++) h = (h ^ b[i]) * 1099511628211ull;
+  };
+  mix(&s.time, sizeof s.time);
+  mix(&s.eye, sizeof s.eye);
+  mix(&s.angles, sizeof s.angles);
+  mix(s.stats, sizeof s.stats);
+  for (size_t i = 0; i < s.entities.size(); i++) {
+    const cl::DemoEntity& e = s.entities[i];
+    if (!e.present) continue;
+    mix(&i, sizeof i);
+    mix(&e.origin, sizeof e.origin);
+    mix(&e.angles, sizeof e.angles);
+    mix(&e.model, sizeof e.model);
+  }
+  for (const cl::DemoPrint& p : s.prints) mix(p.text.data(), p.text.size());
+  for (const cl::DemoSound& p : s.started) mix(&p.sound, sizeof p.sound);
+  return h;
+}
+
+Played play(const Recording& rec, int64_t snapshots) {
+  Played out;
+  cl::Demo d;
+  if (!cl::open_demo(rec.bytes, d, out.error)) return out;
+  if (d.state.format != cl::DemoFormat::q3) {
+    out.error = "open_demo did not take it as a Quake III Arena recording";
+    return out;
+  }
+  const cl::DemoState& s = d.state;
+  cl::Demo copy;
+  uint64_t h = 14695981039346656037ull, at_copy = 0;
+  double first = 0;
+  for (;;) {
+    const cl::DemoRead read = cl::next_frame(d, out.error);
+    if (read == cl::DemoRead::error) return out;
+    if (read == cl::DemoRead::end) break;
+    if (out.frames++ == 0) first = s.time;
+    h = fold_frame(h, s);
+    out.prints += int64_t(s.prints.size());
+    out.centres += s.centre.empty() ? 0 : 1;
+    out.sounds += int64_t(s.started.size());
+    int present = 0;
+    const bool drawn = out.frames % 8 == 0;
+    if (drawn) out.eye_x.push_back(double(s.eye.x)), out.eye_y.push_back(double(s.eye.y));
+    for (size_t i = 0; i < s.entities.size(); i++) {
+      const cl::DemoEntity& e = s.entities[i];
+      if (!e.present) continue;
+      present++;
+      if (!drawn) continue;
+      const bool body = i < s.players.size() && s.players[i].present;
+      const std::string& model = s.models[size_t(e.model)];
+      std::vector<double>& xs = body                                ? out.player_x
+                                : !model.empty() && model[0] == '*' ? out.mover_x
+                                : e.model >= cl::kQ3NamedModels     ? out.item_x
+                                                                    : out.other_x;
+      std::vector<double>& ys = body                                ? out.player_y
+                                : !model.empty() && model[0] == '*' ? out.mover_y
+                                : e.model >= cl::kQ3NamedModels     ? out.item_y
+                                                                    : out.other_y;
+      xs.push_back(double(e.origin.x));
+      ys.push_back(double(e.origin.y));
+    }
+    out.most_present = std::max(out.most_present, present);
+    if (out.frames == std::max<int64_t>(1, snapshots / 2)) {
+      copy = d;  // what a seek keeps
+      at_copy = h;
+    }
+  }
+  out.seconds = s.time - first;
+  out.levels = s.levels;
+  out.map = s.map;
+  for (const std::string& n : s.names) out.names += n.empty() ? 0 : 1;
+  for (size_t i = 1; i < s.models.size(); i++)
+    (i < size_t(cl::kQ3NamedModels) ? out.named_models : out.built_models) +=
+        s.models[i].empty() ? 0 : 1;
+  out.digest = h;
+  // The copy plays on alone, after the demo it was taken from has played out.
+  uint64_t hc = at_copy;
+  std::string why;
+  while (cl::next_frame(copy, why) == cl::DemoRead::frame) hc = fold_frame(hc, copy.state);
+  out.copy_digest = hc;
+  out.ok = true;
+  return out;
+}
+
 void run(gl::Lab& lab) {
   std::string error;
   std::vector<Recording> recordings;
@@ -149,7 +259,13 @@ void run(gl::Lab& lab) {
                       "seconds", "entities a snapshot", "most", "written again", "same bytes",
                       "a field sent unchanged", "other", "cut", "digest"},
                      {}};
-  int all_same = 0;
+  gl::LabTable shared{
+      "each recording played through the shared demo reader",
+      {"recording", "map", "frames", "seconds", "levels", "players named", "entities at most",
+       "named models", "models built", "prints and chat", "centre lines", "sounds started",
+       "a copy half way plays on the same", "digest"},
+      {}};
+  int all_same = 0, all_played = 0;
   for (size_t k = 0; k < recordings.size(); k++) {
     const Recording& rec = recordings[k];
     Walk w;
@@ -171,6 +287,48 @@ void run(gl::Lab& lab) {
          std::to_string(f.most_entities), std::to_string(w.rewritten), std::to_string(w.same),
          std::to_string(w.excused), std::to_string(other), f.cut ? "yes" : "no", digest});
     if (other == 0) all_same++;
+    const Played played = play(rec, f.snapshots);
+    if (!played.ok || played.digest != played.copy_digest || played.frames == 0) {
+      lab.fail("se-q3-demo: " + rec.name + " through the shared demo reader: " +
+                   (!played.ok           ? played.error
+                    : played.frames == 0 ? std::string("no frame was read")
+                                         : std::string("a copy taken half way played on to "
+                                                       "another digest")),
+               "next: run tests/shooters_edge_q3_demo_play_test.cpp, then read "
+               "q3/client/q3_demo_play.cpp (what the reader keeps between frames must ride the "
+               "demo's module state); skill: replay");
+    } else {
+      all_played++;
+    }
+    std::snprintf(digest, sizeof digest, "%016llx", static_cast<unsigned long long>(played.digest));
+    shared.rows.push_back({rec.name, played.map, std::to_string(played.frames),
+                           to_fixed(played.seconds, 1), std::to_string(played.levels),
+                           std::to_string(played.names), std::to_string(played.most_present),
+                           std::to_string(played.named_models), std::to_string(played.built_models),
+                           std::to_string(played.prints), std::to_string(played.centres),
+                           std::to_string(played.sounds),
+                           played.digest == played.copy_digest ? "yes" : "NO", digest});
+    if (k == (own ? 1u : 0u) && !played.eye_x.empty()) {
+      gl::LineChart world;
+      world.frame = {"WHAT THE SHARED DEMO STATE HOLDS, FROM ABOVE",
+                     rec.name + " (" + played.map + "), every eighth frame", "x (units)",
+                     "y (units)"};
+      world.frame.height = 720;
+      world.points = true;
+      world.spikes = false;
+      world.traces = {{"the eye", played.eye_x, played.eye_y},
+                      {"other players", played.player_x, played.player_y},
+                      {"items", played.item_x, played.item_y},
+                      {"the map's own models (doors, lifts)", played.mover_x, played.mover_y},
+                      {"missiles and the rest", played.other_x, played.other_y}};
+      lab.shot({"world",
+                world.frame.title,
+                "Every entity of the shared state at its place on its path, over the whole "
+                "recording: what the window's drawing and the live map read for any game's demo.",
+                "items as fixed dots, players along the floors, missiles in straight runs",
+                {{"recording", rec.name}}},
+               gl::to_picture(gl::line_chart(world).plot), det);
+    }
     if (other != 0)
       lab.fail("se-q3-demo: " + rec.name + ": " + std::to_string(other) + " of " +
                    std::to_string(w.rewritten) +
@@ -224,6 +382,9 @@ void run(gl::Lab& lab) {
              gl::to_picture(gl::line_chart(path).plot), det);
   }
   lab.table(table, own ? gl::Det::measured : gl::Det::deterministic);
+  lab.table(shared, own ? gl::Det::measured : gl::Det::deterministic);
+  lab.metric("recordings-played", all_played, "count",
+             own ? gl::Det::measured : gl::Det::deterministic);
   lab.metric("recordings", double(recordings.size()), "count",
              own ? gl::Det::measured : gl::Det::deterministic);
   lab.metric("recordings-all-same", all_same, "count",

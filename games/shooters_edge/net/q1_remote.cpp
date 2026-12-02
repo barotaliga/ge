@@ -106,7 +106,8 @@ void send_move(Remote& r, NqClientEnd& c, int64_t now) {
   le16(b, h.forward);
   le16(b, h.side);
   le16(b, h.up);
-  b.push_back(static_cast<uint8_t>(h.buttons & (sh::kButtonAttack | sh::kButtonJump)));
+  // With a quick click's buttons, down between two moves.
+  b.push_back(static_cast<uint8_t>((h.buttons | r.taps) & (sh::kButtonAttack | sh::kButtonJump)));
   b.push_back(h.impulse);
   r.hands.impulse = 0;  // an impulse goes in one move
   if (c.held_back < kMovesHeldBack) {
@@ -114,6 +115,7 @@ void send_move(Remote& r, NqClientEnd& c, int64_t now) {
     return;
   }
   send_unreliable(c, b, now);
+  r.taps = 0;
   c.moves++;
 }
 
