@@ -231,24 +231,6 @@ struct BrushTracer::Sweep {
     if (leaf_open(i)) sweep_runs(leaf_brushes(m.leaves[i]), leaf_surfaces(m.leaves[i]));
   }
 
-  // Which sides of plane `p` the box [lo, hi] touches: 1 front, 2 back, 3 both.
-  static int box_side(const Plane& p, const float lo[3], const float hi[3]) {
-    if (p.type < 3) {
-      if (p.d <= lo[p.type]) return 1;
-      if (p.d >= hi[p.type]) return 2;
-      return 3;
-    }
-    float a[3], b[3];  // the corners farthest along the normal and against it
-    for (int k = 0; k < 3; ++k) {
-      a[k] = p.n[k] < 0 ? lo[k] : hi[k];
-      b[k] = p.n[k] < 0 ? hi[k] : lo[k];
-    }
-    int s = 0;
-    if (dot(a, p.n) >= p.d) s |= 1;
-    if (dot(b, p.n) < p.d) s |= 2;
-    return s;
-  }
-
   void position_test(int32_t head) {
     float lo[3], hi[3];
     for (int k = 0; k < 3; ++k) {
@@ -269,10 +251,10 @@ struct BrushTracer::Sweep {
         continue;
       }
       const Node& node = m.nodes[size_t(num)];
-      const int s = box_side(m.planes[node.plane], lo, hi);
+      const Sides s = sides_of(m.planes[node.plane], lo, hi);
       // The front child is visited first: pushed last.
-      if (s & 2) stack.push_back(node.child[1]);
-      if (s & 1) stack.push_back(node.child[0]);
+      if (s.back) stack.push_back(node.child[1]);
+      if (s.front) stack.push_back(node.child[0]);
     }
   }
 };

@@ -568,7 +568,9 @@ void run(lab::Lab& lab) {
           what += name;
           what += ": ";
           what += error;
-          lab.fail(what, "skill: vfs");
+          lab.fail(what,
+                   "next: check the pack with `ge tool brush -- info <pack>`, or copy the map "
+                   "out of it and pass that file as --map; skill: vfs");
           return;
         }
       } else {

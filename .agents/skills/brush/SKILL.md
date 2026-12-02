@@ -22,7 +22,7 @@ format notes (the clean-room rules there say what may be written where).
 | `bytes.hpp` | The little-endian cursor and writer |
 | `trace.hpp/.cpp` | The brush trace (38 and 46): `BrushTracer::trace` (position test, sweep, brush clip; its precision rules), `contents`; `TraceRules` (`q2`, `q3`) are the tracer's, not the map's (`map_rules`, `set_rules`); Quake II's rules and what the format decides |
 | `trace_q3.cpp` | Quake III's rules: the box about its middle, 1/8 short, the position test over the leaves, a brush's bounds from its first six sides |
-| `crossing.hpp` | What one plane makes of a move, for every solid the trace clips under either rules (`ClipRules`): `crossing` (clear, behind, enters, leaves), `pass_solid` over a convex solid's planes, and the tree walked in pieces on a stack (`cut`, `walk_pieces`) |
+| `crossing.hpp` | What one plane makes of a move, for every solid the trace clips under either rules (`ClipRules`): `crossing` (clear, behind, enters, leaves), `pass_solid` over a convex solid's planes, the tree walked in pieces on a stack (`cut`, `walk_pieces`), and the sides of a plane a standing box reaches (`sides_of`) |
 | `patch_solid.hpp/.cpp`, `patch_clip.hpp` | A 46 curved patch as a solid (facets, borders, bevels, back; built from the grid as lists of lines) and a line or a box against it, a facet met plane by plane (`facet_plane`) |
 | `world_writer.cpp` | `write_brush_world`: hand-built brushes (`box_brush`, `add_side`) and, in 46, curved patches (`WorldPatch`) as a 38 or 46 map with no drawn faces, its tree cut along their axial sides |
 | `write.hpp`, `write_parts.hpp`, `fixture.cpp` | Fixtures: the sample, the weather's (a hall, a yard, a store), the compile every writer shares |

@@ -244,24 +244,6 @@ struct BrushTracer::SweepQ3 {
     span[3] = point ? 0.0f : kSlantReach;
   }
 
-  // Which sides of a node's plane the box [blo, bhi] touches: 1 front, 2 back, 3 both.
-  static int box_side(const BrushTracer::WalkNode& p, const float blo[3], const float bhi[3]) {
-    if (p.type < 3) {
-      if (p.d <= blo[p.type]) return 1;
-      if (p.d >= bhi[p.type]) return 2;
-      return 3;
-    }
-    float a[3], b[3];  // the corners farthest along the normal and against it
-    for (int k = 0; k < 3; ++k) {
-      a[k] = p.n[k] < 0 ? blo[k] : bhi[k];
-      b[k] = p.n[k] < 0 ? bhi[k] : blo[k];
-    }
-    int s = 0;
-    if (dot3(p.n, a) >= p.d) s = 1;
-    if (dot3(p.n, b) < p.d) s |= 2;
-    return s;
-  }
-
   // The position test down a tree: the leaves the box grown by 1 touches, listed front child
   // first, then read in that order.
   void stand(int32_t head) {
@@ -284,10 +266,11 @@ struct BrushTracer::SweepQ3 {
         continue;
       }
       const BrushTracer::WalkNode& n = node(num);
-      const int s = box_side(n, blo, bhi);
-      // The front child is read first: pushed last.
-      if (s != 1) stack.push_back(n.child[1]);
-      if (s != 2) stack.push_back(n.child[0]);
+      const Sides s = sides_of(n, blo, bhi);
+      // The front child is read first: pushed last. A plane the box is on neither side of (a
+      // number that is none) sends it down both.
+      if (s.back || !s.front) stack.push_back(n.child[1]);
+      if (s.front || !s.back) stack.push_back(n.child[0]);
     }
     for (int i = 0; i < leaves && !r.all_solid; ++i) {
       const Leaf& l = m.leaves[size_t(found[i])];

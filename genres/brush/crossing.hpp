@@ -3,7 +3,7 @@
 //
 // WHAT ONE PLANE MAKES OF A MOVE, for everything the brush trace clips (trace.hpp): a brush's
 // side, a patch facet's plane or border (patch_clip.hpp), a node's plane in the tree. The trace's
-// own parts, included by its halves only. Three pieces:
+// own parts, included by its halves only. Four pieces:
 //
 // - **`crossing`**: from the signed distances of a move's two ends to a plane (pushed out by the
 //   box already), what the plane does to the move: it stays clear in front (the solid is missed),
@@ -11,6 +11,7 @@
 // - **`Slab`** and **`pass_solid`**: a convex solid's planes taken together: the latest entry and
 //   the earliest leaving, which plane the move enters through last, and whether each end of the
 //   move is inside. The move hits the solid when it enters before it leaves.
+// - **`sides_of`**: which sides of a plane a standing box reaches, for the position test's walk.
 // - **`walk_pieces`**: a move walked down a node tree, cut at each plane its box straddles into
 //   the piece on the near side, walked first, and the piece past the plane, kept on a stack. A
 //   piece that starts at or past the trace's fraction is dropped.
@@ -25,6 +26,7 @@
 // ge:summary One plane against a move: clear, behind, enters or leaves; a solid's slab; the tree
 // ge:summary walked in pieces
 // ge:keywords crossing slab enter leave clear behind clip rules stop centred cut piece walk tree
+// ge:keywords sides_of box-sides position-test
 // ge:skill brush
 // ge:test tests/brush_trace_q3_test.cpp
 #pragma once
@@ -108,6 +110,29 @@ SolidPass pass_solid(int planes, const ClipRules& rules, EndsOf&& ends) {
     if (!out.clear && out.slab.take(c)) out.lead = i;
   }
   return out;
+}
+
+// THE SIDES OF A PLANE A BOX REACHES, for a standing box sorted down a tree. On an axial plane
+// (`type` under 3) the box is wholly in front when its low face is at the plane or past it, and
+// wholly behind when its high face is at the plane or short of it. On any other plane its two
+// corners farthest along the normal and against it decide.
+struct Sides {
+  bool front, back;
+};
+
+template <class PlaneOf>
+Sides sides_of(const PlaneOf& p, const float lo[3], const float hi[3]) {
+  if (p.type < 3) {
+    const bool past = p.d <= lo[p.type];
+    return {past || !(p.d >= hi[p.type]), !past};
+  }
+  float most = 0, least = 0;  // the box's farthest and nearest reach along the normal
+  for (int k = 0; k < 3; ++k) {
+    const bool down = p.n[k] < 0;
+    most += p.n[k] * (down ? lo[k] : hi[k]);
+    least += p.n[k] * (down ? hi[k] : lo[k]);
+  }
+  return {most >= p.d, least < p.d};
 }
 
 // Where a piece of a move is cut at a plane its box straddles, as fractions of the piece: the
