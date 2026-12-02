@@ -44,6 +44,24 @@ namespace shooters_edge::client {
 void q2_gun_sway(ge::shooter::Vec3f gun_angles, ge::shooter::Vec3f gun_offset,
                  ge::shooter::Vec3f view_angles, view::HandInput& in);
 
+// Quake II's sway as drawn: the rules work it out once a server frame (ten a second), so the hand
+// moves from the sway it showed to the new one over a frame's time (`kFrameSpan`), never in steps.
+// That alone is a line with a corner at every server frame; `round` eases the hand after it
+// (a critically damped follow, `kSwayFollow`), so the corners are gone too.
+struct SwayTrack {
+  ge::shooter::Vec3f from_angles, from_offset;  // what was shown when the sway last changed,
+  ge::shooter::Vec3f to_angles, to_offset;      // and the sway it moves to
+  double at = -1;                               // when it changed, s (-1: none seen yet)
+  float eased[6] = {}, speed[6] = {};           // the rounded sway (angles, offset) and its rate
+  double eased_at = -1;                         // when it was last stepped, s (-1: not yet)
+};
+inline constexpr double kSwayFollow = 40;  // the rounded sway's follow, rad/s
+// The sway to draw at `t` (s) for the server's `gun_angles` and `gun_offset`, written back into
+// them: the first one as it is, a changed one reached `kFrameSpan` after it came; with `round`,
+// eased after that line.
+void sway_between(SwayTrack& s, ge::shooter::Vec3f& gun_angles, ge::shooter::Vec3f& gun_offset,
+                  double t, bool round = false);
+
 // The speed along the ground (m/s) the stride's clock runs above.
 inline constexpr double kWalking = 0.5;
 
@@ -56,6 +74,7 @@ struct HeldState {
   // A recording's or a joined server's weapon frame (a classic set's), drawn between its changes.
   FrameTrack recorded;
   int recorded_weapon = -1;  // the weapon `recorded` is of
+  SwayTrack sway;            // Quake II's sway drawn between the server's frames
   // Whose frames a whole view model of Quake II's is sent (arms_kick.hpp): Quake's are drawn as
   // its rest and fire run.
   WholeFrames whole;

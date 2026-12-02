@@ -248,6 +248,10 @@ constexpr std::string_view kGroundZeroSpawnable[] = {"hint_path", "turret_invisi
 // The game's own, or one the remix brings in from another game (Quake's monsters, its items), or
 // the pack's that plays.
 bool spawnable(const Q2Server& s, std::string_view c) {
+  // One of Quake's maps brings its teleporters (q2_map.hpp § Quake's maps).
+  if (s.map != nullptr && s.map->family != ge::brush::Family::v38 &&
+      (c == "trigger_teleport" || c == "info_teleport_destination"))
+    return true;
   return std::binary_search(std::begin(kSpawnable), std::end(kSpawnable), c) ||
          monster_class(c, s.opt.pack) || sq_item(c, s.opt.pack) >= 0 ||
          (s.opt.pack == gc::Q2Pack::reckoning &&

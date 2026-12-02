@@ -117,6 +117,14 @@ games share moves down to a plugin before the second game uses it; and the licen
 
 ## Notes by child row
 
+M65 was split on 2026-12-02 into rows by system, three threads working side by side:
+
+| Rows | Subject | Homes |
+| --- | --- | --- |
+| M65a, M65c to M65f | The 46 family's collision behind the one trace, shader scripts, the maps drawn, models, the content row | `genres/brush`, `genres/shooter`, `genres/morph`, `genres/classic/content` |
+| M65b | The wire (bit stream, Huffman code, channel, the delta field tables), the `.dm_68` reader | `games/shooters_edge/q3/net/` |
+| M65g to M65j | The module's skeleton, the move, the weapons and items, the rules in C++ | `games/shooters_edge/q3/`, `genres/classic/q3_*.hpp` |
+
 ### M65a: maps in collision (`genres/brush`, `genres/shooter/world`)
 
 **What was carried.** The original's collision (`code/qcommon/cm_load.c`, `cm_trace.c`,
@@ -177,3 +185,96 @@ rounding step wide; ours sweeps a true point (no reach anywhere). No box a game 
 **Gaps written down** (`docs/porting/maps.md` § Gaps): Quake's hull rules on a 46 map lack its
 patches (hulls are built from brushes); the brush rules cannot run on a 29 map; no capsule.
 A brush side's `value` is not kept by the 46 fixture writer (the family has none).
+
+### M65g: the module and the shared records
+
+The original's three programs (`code/game`, `code/cgame`, `code/q3_ui`, built as QVMs) become
+native libraries of the module (`q3/server`, `q3/client` and `q3/hud`, `q3/menu`); what `bg_*`
+shared between them becomes plain data and pure functions in `genres/classic` (`q3_state.hpp`,
+`q3_move.hpp`, `q3_arms.hpp`, `q3_body.hpp`), so remix and the other games' rules can read them
+without linking the module. The QVM (`genres/progs/qvm.hpp`) only hosts community mods.
+
+**The shared records** (`genres/classic/q3_state.hpp`, asked for by the wire's thread): `Q3Command`
+(`usercmd_t`, 24 bytes), `Q3Trajectory` (`trajectory_t`, 36), `Q3EntityState` (`entityState_t`,
+208) and `Q3PlayerState` (`playerState_t`, 468), field for field in the original's order, so:
+
+- the wire's `netField_t` tables address a field by `offsetof` in ours;
+- the QVM host copies a record into a module's memory whole (the VM's `int` and `float` are
+  32-bit and little-endian, as ours);
+- the move steps a `Q3PlayerState` by a `Q3Command` directly, with no second "packed" form.
+
+Names are ours (`move_type` for `pm_type`, `entity_flags` for `eFlags`, `type` for `eType`,
+`model` for `modelindex`, `client` for `clientNum`); the meaning of values (the `PM_`, `PMF_`,
+`EF_`, `EV_`, `STAT_`, `PERS_`, `PW_`, `WP_` sets) is declared by the piece that sets them:
+the move's header for what the move reads and raises, `q3_arms.hpp` and `q3_body.hpp` for
+weapons, powers and stats.
+
+**The build.** A game module is a child of `games/shooters_edge/` with its own `LICENSE.md`; its
+`<id>/<layer>/*.cpp` (layers `server`, `net`, `client`, `bots`, `hud`, `menu`) join that layer's
+library. A table row is `<id>/<layer>/<id>_module.cpp` defining `<id>_<table>` as before. Tests
+are `tests/shooters_edge_q3_*_test.cpp` and leave with the module when `SE_GAMES` omits it.
+
+### M65h: the move (done)
+
+`genres/classic/q3_move.hpp`: `bg_pmove.c` and `bg_slidemove.c` as one pure function stepping a
+`Q3PlayerState` by a `Q3Command` over a world callback (a box trace with a contents mask, the
+contents at a point), raising the move's events into the state. `q3_move.cpp` is the body
+(`PmoveSingle` and everything it calls but the slide and the ground), `q3_collide.cpp` the
+collision (`PM_SlideMove`, `PM_StepSlideMove`, `PM_GroundTrace`, `PM_CorrectAllSolid`,
+`PM_GroundTraceMissed`, `PM_AddTouchEnt`), meeting at `q3_move_step.hpp` (`pml_t` and `pmove_t`
+as one `Q3Step`). `q3_defs.hpp` holds `bg_public.h`'s enumerations in our names, `q3_items.hpp`
+`bg_itemlist`.
+
+Held bit for bit by `porting/parity/q3-move/` (its README says how): the original's files compiled
+unchanged by `q3lcc` and `q3asm` with a small `vmMain`, run on our QVM, the traps answered from
+our world and libm. First run: 0 lines differ. What had to match and how:
+
+- `VectorNormalize`, `VectorLength`: `sqrt` in double of float products summed in float, rounded
+  to float (`sh::root_of`).
+- `AngleVectors`: `sin`/`cos` of `angle * (M_PI*2/360)` with the factor a FLOAT (0x3C8EFA35), the
+  call in double, the result rounded to float; products in float in the written order.
+- `trap_SnapVector`: round half to even to a whole number; a zero result is +0 (`q3_snap`).
+- `trace.entityNum` of a world hit: `ENTITYNUM_WORLD` when `fraction != 1`, else `ENTITYNUM_NONE`
+  (the server's `SV_Trace`).
+- `PMF_TIME_LAND` is set and never read by the move.
+
+From `bg_misc.c`: `BG_TouchJumpPad` is `q3_touch_jump_pad` (harness command 7; in the module
+`vectoangles`' pitch is float arithmetic throughout, so ours is too).
+
+### M65i: weapons and items as data (done)
+
+`g_weapon.c`, `g_missile.c`, `g_combat.c`, `g_items.c` and the item half of `bg_misc.c` as plain
+steps with no entities and no world in them, so the rules (M65j), prediction and remix call the
+same code:
+
+| Ours | The original's |
+| --- | --- |
+| `q3_arms.hpp`: `kQ3Arms`, `q3_missile`, `q3_refire_ms` | the constants spread through `g_weapon.c`, `g_missile.c` and `PM_Weapon`'s `addTime` switch (which now reads the rows) |
+| `q3_muzzle`, `q3_bullet_end`, `q3_shot_event_aim`, `q3_pellet_ends`, `q3_snap_towards` | `CalcMuzzlePoint`, `Bullet_Fire`'s end, `weapon_supershotgun_fire`'s `origin2`, `ShotgunPattern`, `SnapVectorTowards` |
+| `Q3Rand`, `q3_seeded_spread` | `rand`/`random`/`crandom` (bg_lib), `Q_crandom` |
+| `q3_launch`, `q3_bounce`, `q3_hit_ms` | `fire_*`'s trajectories, `G_BounceMissile` |
+| `q3_trajectory.hpp`: `q3_at`, `q3_rate_at` | `BG_EvaluateTrajectory`, `BG_EvaluateTrajectoryDelta` |
+| `q3_body.hpp`: `q3_hurt` | `G_Damage` on a client with `CheckArmor` (no team rules, no death: the caller's) |
+| `q3_blast_distance`, `q3_blast_points`, `q3_blast_dir` | `G_RadiusDamage`'s loop body |
+| `q3_can_grab`, `q3_touches_item`, `q3_pick_up` | `BG_CanItemBeGrabbed`, `BG_PlayerTouchesItem`, `Pickup_*` |
+| `q3_second`, `q3_spawn_loadout` | `ClientTimerActions`, `ClientSpawn`'s loadout |
+| `q3_item_roles.hpp` | ours: `bg_itemlist`'s classnames onto remix's roles |
+
+Held by `porting/parity/q3-arms/` (its README says how and what it found). The shared code is
+called as it is; the server-only routines cannot be compiled without the whole game, so their
+arithmetic is copied into the harness statement for statement. First run: 0 of 6,131 lines differ.
+What had to match:
+
+- `SnapVector` in game code is the MACRO (`(int)v`, toward zero), not the move's trap (halves to
+  even).
+- `ceil( take * ARMOR_PROTECTION )`: float product, the host's `ceil` on a float. 100 gives 66.
+- `damage *= 0.5` on an int: to float, times, back toward zero.
+- `fire_grenade` normalizes twice; `G_BounceMissile`'s `hitTime` is `int + int * float` summed in
+  float.
+- `random()` divides by `(float)0x7fff`; `Q_random` by `(float)0x10000` of the low 16 bits.
+
+Left for M65j: `G_Damage`'s team and death half, the traces (`Bullet_Fire`'s loop,
+`weapon_railgun_fire`'s unlinking walk, `Weapon_LightningFire`, `CheckGauntletAttack`,
+`G_RunMissile`, `CanDamage`), `RespawnItem`, `Drop_Item`, the holdables' use, and wiring
+`kQ3GameItems` into `profiles/remix.hpp`'s `kGameItems`. The whole `qagame` module run on our QVM
+is that row's oracle.

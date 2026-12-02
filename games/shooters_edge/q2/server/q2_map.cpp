@@ -8,6 +8,8 @@
 // ge:test tests/shooters_edge_q2_map_test.cpp
 #include "shooters_edge/q2/server/q2_map.hpp"
 
+#include "classic/teleporters.hpp"
+
 #include <algorithm>
 #include <cstdlib>
 #include <string>
@@ -809,6 +811,36 @@ void teleport(Q2Server& s, Q2Entity& pad, int slot) {
   sound_at(s, slot + 1, unpack(p.move.origin), kTeleSound, 1, 2, 1);
 }
 
+// Quake's teleporter on one of its maps: the far end its `target` names (-1 none, said once a
+// touch), and whether it takes anyone now (a named one only just after a use).
+int quake_teleport_dest(Q2Server& s, const Q2Entity& e) {
+  if (!e.targetname.empty() && s.level_time >= e.touched_at) return -1;
+  for (size_t i = 0; i < s.entities.size(); i++)
+    if (s.entities[i].targetname == e.target) return static_cast<int>(i);
+  s.console.push_back("Couldn't find destination");
+  return -1;
+}
+
+void quake_teleport(Q2Server& s, const Q2Entity& e, int slot) {
+  const int dest = quake_teleport_dest(s, e);
+  if (dest < 0) return;
+  const Q2Entity& d = s.entities[size_t(dest)];
+  const sh::Vec3f ahead = sh::angle_vectors(d.angles).forward;
+  const sh::Vec3f to = d.origin + sh::Vec3f{0, 0, ge::classic::kQ1TeleportRise};
+  const sh::Vec3f from = unpack(s.players[slot].move.origin);
+  effect(s, "te_teleport", from);
+  effect(s, "te_teleport", to + ahead * 32);
+  sound_at(s, map_row(index_of(s, e)), from, kTeleSound, 1, 2, 1);
+  // place_player puts him 10 over the place it is given and holds him; this one does neither.
+  place_player(s, slot, to - sh::Vec3f{0, 0, 10}, d.angles);
+  Q2Player& p = s.players[slot];
+  pack(p.move.velocity, ahead * ge::classic::kQ1TeleportSpeed);
+  p.move.flags &= static_cast<uint16_t>(~ge::classic::kSqTimeTeleport);
+  p.move.time = 0;
+  p.old_fall = ahead.z * ge::classic::kQ1TeleportSpeed;
+  sound_at(s, slot + 1, to, kTeleSound, 1, 2, 1);
+}
+
 void touch(Q2Server& s, Q2Entity& e, int slot) {
   Q2Player& p = s.players[slot];
   switch (class_of(e)) {
@@ -849,6 +881,9 @@ void touch(Q2Server& s, Q2Entity& e, int slot) {
     }
     case kTeleporter:
       teleport(s, e, slot);
+      return;
+    case kQuakeTeleporter:
+      quake_teleport(s, e, slot);
       return;
     case kDoorField: {
       if (s.level_time + 0.001 < e.touched_at + 1) return;
@@ -1042,6 +1077,9 @@ void use(Q2Server& s, int target, int activator, int depth, int other) {
       return;
     case kHurt:
       if ((e.spawnflags & 2) != 0) e.trigger = !e.trigger;
+      return;
+    case kQuakeTeleporter:
+      e.touched_at = s.level_time + 0.2;  // a named one takes whoever is in it until then
       return;
     case kChangeLevel: {
       if (s.intermission_at > 0 || !s.pending_map.empty() || s.game_over) return;
@@ -1457,6 +1495,17 @@ void spawn_one(Q2Server& s, Q2Entity& e, Class c) {
       e.modelindex = disc_model(s);
       return;
     }
+    case kQuakeTeleporter:
+      if (e.target.empty()) {
+        s.console.push_back("teleporter doesn't have a target at " + q2_pos(e.origin));
+        e.gone = true;
+        return;
+      }
+      e.trigger = true;
+      e.touched_at = 0;
+      e.mins = e.mins - sh::Vec3f{1, 1, 1};  // as its own game links a trigger
+      e.maxs = e.maxs + sh::Vec3f{1, 1, 1};
+      return;
     case kChangeLevel:
       if (e.map.empty()) e.gone = true;
       return;
@@ -1808,6 +1857,23 @@ void map_monster_touch(Q2Server& s, int entity) {
       }
       if (s.entities[size_t(entity)].health <= 0) return;
       continue;
+    }
+    if (f.trigger && c == kQuakeTeleporter) {
+      if (!overlap(lo, hi, abs_min(f), abs_max(f))) continue;
+      const int m = monster_index(s, entity);
+      const int dest = m >= 0 ? quake_teleport_dest(s, f) : -1;
+      if (dest < 0) continue;
+      const Q2Entity& d = s.entities[size_t(dest)];
+      const sh::Vec3f ahead = sh::angle_vectors(d.angles).forward;
+      Q2Entity& mover = s.entities[size_t(entity)];
+      effect(s, "te_teleport", mover.origin);
+      mover.origin = d.origin + sh::Vec3f{0, 0, ge::classic::kQ1TeleportRise};
+      mover.angles = {0, d.angles.y, 0};
+      effect(s, "te_teleport", mover.origin + ahead * 32);
+      s.monsters[size_t(m)].ideal_yaw = d.angles.y;
+      s.monsters[size_t(m)].velocity = ahead * ge::classic::kQ1TeleportSpeed;
+      s.monsters[size_t(m)].on_ground = false;
+      return;  // its box is elsewhere now
     }
     if (c != kDoorField || f.owner < 0) continue;
     if (!meets(lo, hi, abs_min(f), abs_max(f))) continue;

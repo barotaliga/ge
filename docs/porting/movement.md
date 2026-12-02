@@ -21,6 +21,8 @@ move". The move's knobs for any genre are `docs/movement.md`.
 | Shooter kit | `genres/shooter/speedjump_assist.hpp`, `rjump_assist.hpp`, `circle_jump.hpp` | The easy jump, the blast-jump helper, the circle jump |
 | Shooter kit | `genres/shooter/recording.hpp`, `frame_recording.hpp`, `toss_recording.hpp` | The recorded moves the goldens hold every move to |
 | Classic plugin | `genres/classic/q2_move.hpp` | Quake II's move: packed integer state over brushes, its own rules (`Q2Feel`: top speed, friction, air acceleration, swim, landing pause, air step) |
+| Classic plugin | `genres/classic/q3_move.hpp`, `q3_move_step.hpp` | Quake III Arena's move: float state over a world callback, a body half and a collision half that meet at one header, the weapon's clock and the move's events in it; commands cut into steps of at most 66 ms (or a fixed length) |
+| Classic plugin | `genres/classic/q3_move_scenarios.hpp` | Its recorded scenarios: the course, the scripts, the recording a stepper writes |
 | Classic plugin | `genres/classic/predict_original.hpp`, `q2_view.hpp` | The client's prediction on the original move; Quake II's view by the server (bob, run tilt, kicks) |
 | Engine | `engine/camera/first_person.hpp` | View height, step smoothing, bob, strafe roll, kick, landing dip |
 | Shell | `games/shooters_edge/q2/net/q2_predict.hpp` | The player's own moves predicted ahead of a Quake II server, over its brushes and movers |
@@ -28,9 +30,9 @@ move". The move's knobs for any genre are `docs/movement.md`.
 
 ## Each game's
 
-| | Quake | Quake II | Next: the third | Next: the sector family |
+| | Quake | Quake II | Quake III Arena | Next: the sector family |
 | --- | --- | --- | --- | --- |
-| Move | `pmove.hpp` (floats, hulls, split commands) | `q2_move.hpp` (integers in eighths, brushes, never split) | its own move, held to its own recordings (its facts written first) | its own (2D with heights), plus the converted map played by Quake's move |
+| Move | `pmove.hpp` (floats, hulls, split commands) | `q2_move.hpp` (integers in eighths, brushes, never split) | `q3_move.hpp` (floats, a world callback, split at 66 ms, velocity rounded each command) | its own (2D with heights), plus the converted map played by Quake's move |
 | Prediction | `predict.hpp` | `q2_predict.hpp`, bit for bit on our server | its own | its own |
 | View | the engine's camera (`v_bob` and kin) | its rules' view (`q2_view.hpp`), eased between 10 Hz frames | its own client half | its own bob |
 | Settings | `sv_` and `pm_` (`settings.hpp`) | gravity and air acceleration only, plus ours by `move-feel` | its own | none but ours |
@@ -40,7 +42,9 @@ move". The move's knobs for any genre are `docs/movement.md`.
 1. The move's facts are written step by step (each rule and its precision) under
    `porting/shooters-edge/`, read from the game's source: the move lands in a GPL directory, so a
    GPL game's is read directly (`README.md` § Who reads the source). Recordings of the stock
-   program are the black-box truth.
+   program are the black-box truth; where the game's move can be compiled as a module, run THAT
+   on our module VM over our own world and record it (Quake III Arena's golden was made so: the
+   working area's `q3-move`).
 2. The move as a pure, allocation-free function over a world callback, beside `q2_move.hpp` in
    `genres/classic`, held to its own bits by a golden.
 3. It runs over `MoveWorld` (`maps.md`), so it plays on every map family: the remix slot for the move.
@@ -73,12 +77,12 @@ with ALL of them, the landing pause too; the move is never "improved".
 
 ## Gaps
 
-- Quake's move on a 38 map for the bots (M18v2c); the third game's move.
+- Quake's move on a 38 map for the bots (M18v2c); Quake III Arena's move over its own maps' trace and its prediction; each move's collision half swapped with its physics (M65k).
 
 ## Labs and tests
 
-`pmove`, `move-strafe`, `move-trace`, `se-moves`, `se-hop`, `se-rj`, `se-remix-physics`,
-`se-speedjump`, `se-q2-speedjump`, `se-rjump`; `tests/classic_q2_move_test.cpp`,
+`pmove`, `q3-move`, `move-strafe`, `move-trace`, `se-moves`, `se-hop`, `se-rj`, `se-remix-physics`,
+`se-speedjump`, `se-q2-speedjump`, `se-rjump`; `tests/classic_q2_move_test.cpp`, `tests/classic_q3_move_test.cpp`,
 `tests/shooter_ladder_test.cpp`.
 
 ## Lessons
@@ -90,3 +94,9 @@ with ALL of them, the landing pause too; the move is never "improved".
   player sticks on a sloped face (q2dm3's ladders).
 - A per-client feel only to clients that understand it (an extension bit), or stock clients
   mispredict.
+- A move that rounds its velocity after every command (Quake III Arena's) feels different at each
+  command length: jump height and strafe gain both move. Record scenarios at several lengths, and
+  never "fix" the rounding.
+- A recording made by our own move only says the move agrees with itself. Make the table with the
+  game's own code where it can be run, and chart the scenarios too: two sides can agree bit for
+  bit on a test world whose ramp neither of them ever touched.
