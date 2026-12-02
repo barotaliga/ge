@@ -1532,7 +1532,7 @@ bool open_lift_hall(cl::Listen& l, const char* origin) {
 // frame, never standing still between jumps (docs/goals/M18v.md, the lift's ride).
 TEST(the_eye_rides_a_q2_lift_up_smoothly) {
   cl::Listen l;
-  if (!open_lift_hall(l, "0 0 40")) return;
+  if (!open_lift_hall(l, "0 0 38")) return;  // as far over the lowered lift as he falls
   cl::ViewState shown;
   constexpr double kTic = 0.013;
   double t = 0;

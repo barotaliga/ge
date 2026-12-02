@@ -118,12 +118,13 @@ float z_of(const sv::Q2Player& p) { return float(p.move.origin[2]) / 8; }
 TEST(a_plat2_rests_at_the_bottom_and_carries_its_rider_up_then_comes_down) {
   auto h = open_hall({});
   run(*h, 40);
-  CHECK_MSG(h->plat().origin.z == -128, std::to_string(h->plat().origin.z));  // 136 - lip 8 down
-  place(*h, 448, 16 + 24 + 1);  // standing on it at the bottom: he wants the top
-  run(*h, 3 * kSecond);         // 0.5 s on it sets off, and it is up in about a second
+  CHECK_MSG(h->plat().origin.z == -130,
+            std::to_string(h->plat().origin.z));  // 136 + 2 - lip 8 down
+  place(*h, 448, 16 + 24 + 1);                    // standing on it at the bottom: he wants the top
+  run(*h, 3 * kSecond);  // 0.5 s on it sets off, and it is up in about a second
   CHECK_MSG(z_of(h->p()) > 136 + 23, std::to_string(z_of(h->p())));
   run(*h, 5 * kSecond / 2);  // uncalled at the top: down again 2 s on
-  CHECK_MSG(h->plat().origin.z == -128, std::to_string(h->plat().origin.z));
+  CHECK_MSG(h->plat().origin.z == -130, std::to_string(h->plat().origin.z));
 }
 
 TEST(a_toggle_plat2_stays_at_the_end_it_was_sent_to) {
@@ -156,7 +157,7 @@ TEST(a_named_plat2_idles_at_the_top_until_a_use_sends_it_down) {
       }(),
       -1);
   run(*h, 4 * kSecond);
-  CHECK_MSG(h->plat().origin.z == -128, std::to_string(h->plat().origin.z));
+  CHECK_MSG(h->plat().origin.z == -130, std::to_string(h->plat().origin.z));
   int count = -1;
   for (const sv::Q2Entity& e : h->s().entities)
     if (e.classname == "trigger_counter") count = e.count;
