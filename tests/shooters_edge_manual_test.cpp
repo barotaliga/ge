@@ -108,4 +108,10 @@ TEST(the_rules_own_settings_are_described_per_game) {
   }
   CHECK(has(q2, "dmflags", "game:q2"));
   CHECK(!has(quake, "dmflags", "game:q1"));
+  // Quake III Arena's are its own: the game by its number, no deathmatch switch.
+  std::vector<ge::console::ManualEntry> q3;
+  shooters_edge::server::rules_manual("q3", q3);
+  for (const char* name : {"g_gametype", "fraglimit", "capturelimit", "sv_fps"})
+    CHECK_MSG(has(q3, name, "game:q3"), name);
+  CHECK(!has(q3, "deathmatch", "game:q3"));
 }

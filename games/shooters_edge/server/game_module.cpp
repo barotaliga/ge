@@ -16,6 +16,8 @@ const GameModule* game_module(std::string_view id) {
 
 const GameModule* module_for_map(const MapSpec& map) {
   for (const GameModule* m : game_modules())
+    if (m->own_map != nullptr && m->own_map(map)) return m;
+  for (const GameModule* m : game_modules())
     if (m->takes_map(map)) return m;
   return nullptr;
 }
