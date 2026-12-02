@@ -499,6 +499,32 @@ void set_extras_probe(ge::gpu::Device& d, WorldExtras& x, const wgpu::TextureVie
   gr::set_water_probe(d, x.water, cube);
 }
 
+bool extras_held_liquid(const WorldExtras& x, const double eye[3], float lit, gr::HeldLiquid& out) {
+  const gr::Water::Slot* best = nullptr;
+  double best_d = 1.0;  // m: a surface farther under the eye than this is out of the gun's reach
+  for (const gr::Water::Slot& s : x.water.bodies) {
+    if (s.hidden || eye[1] <= s.floor) continue;
+    if (eye[0] < s.staged.box[0] || eye[0] > s.staged.box[2] || eye[2] < s.staged.box[1] ||
+        eye[2] > s.staged.box[3])
+      continue;
+    const double level = s.staged.info[0];
+    const double d = level > eye[1] ? 0.0 : eye[1] - level;  // the eye in it: this one
+    if (d < best_d) {
+      best_d = d;
+      best = &s;
+    }
+  }
+  if (best == nullptr) return false;
+  out.on = true;
+  out.level = best->staged.info[0];
+  for (int k = 0; k < 3; ++k) {
+    out.c[k] = best->staged.c[k];
+    out.kd[k] = best->staged.kd[k];
+    out.veil[k] = best->veil[k] * lit;
+  }
+  return true;
+}
+
 bool liquid_round_eye(const WorldExtras& x) { return x.liquids.eye_under >= 0; }
 
 void encode_extras_sim(const WorldExtras& x, const ge::gpu::PipelineSet& pipelines,

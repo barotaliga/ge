@@ -50,6 +50,7 @@
 #include "render/particles.hpp"
 #include "render/sky.hpp"
 #include "render/view.hpp"
+#include "render/viewmodel.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/client/world_models.hpp"
 
@@ -124,6 +125,12 @@ double extras_level_at(const void* x, const double at[3]);
 // the frame's particle pool (none when r_bonfires is off, or on the first call), and the drops
 // of this frame's splashes (wade_extras).
 void extras_births(WorldExtras& x, double t_s, std::vector<ge::render::Particle>& out);
+// After prepare_extras: the water the held weapon dips into, for the view-model pass
+// (render/viewmodel.hpp's HeldLiquid): the drawn body over or round `eye` (m) whose surface is
+// within a metre under it, its level and optics, its veil at `lit` (the share of white the gun's
+// own light is, so dark water does not glow). False, `out` untouched, when none is.
+bool extras_held_liquid(const WorldExtras& x, const double eye[3], float lit,
+                        ge::render::HeldLiquid& out);
 // After prepare_extras: whether the eye is under a lava's or a slime's level and the liquid is
 // drawn round it (render/liquid.hpp's view from below), so the screen's blend leaves it out.
 bool liquid_round_eye(const WorldExtras& x);
