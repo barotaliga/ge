@@ -61,8 +61,9 @@ without it:
 
 ## Adding a game
 
-1. Draw the map in the CLASSIC look first, matching the original's brightness rule (settled by a
-   clean-room reader, then measured on the game's own maps). Measure it pixel by pixel: the
+1. Draw the map in the CLASSIC look first, matching the original's brightness rule (read from the
+   game's source for the classic look's GPL code, `README.md` § Who reads the source, then
+   measured on the game's own maps). Measure it pixel by pixel: the
    `se-q2` lab's `<map>-formula` shot draws the game's rule on the CPU from the same texels and
    luxels between the two looks and gives each look's middle brightness over it (1 when equal).
    The classic look is display-referred (`PostSettings::display`: no exposure, no tone curve), the

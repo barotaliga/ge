@@ -7,7 +7,7 @@ description: "Use before reading GPL source in a session (one licence per sessio
 
 **THE ENGINE IS NEVER TAINTED BY GPL CODE.** The engine, Fall Line and the genre plugins are
 MPL-2.0 so that a game on the engine keeps its own licence; one GPL routine in them would take that
-away from every game (AGENTS.md § TWO LICENCES, ONE LINE). Reading GPL code and writing MPL code
+away from every game (AGENTS.md § THREE LICENCE TIERS, ONE DIRECTION). Reading GPL code and writing MPL code
 from it without the clean room's walls is NOT allowed, however small the piece, however different
 the result looks. This skill is the gate in front of every move, and the audit behind it.
 
