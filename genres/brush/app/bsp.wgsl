@@ -262,7 +262,18 @@ struct VsOut {
   @location(7) @interpolate(flat) styles: u32,
   // the software look's word for the face (`soft_mips`): its mip, its number above
   @location(8) @interpolate(flat) face: u32,
+  // the GL look's ripple, worked out at the corner (texels; `gl_ripple`)
+  @location(9) ripple: vec2f,
 };
+
+// THE GL LOOK'S RIPPLE at a corner whose texels are `st`, at time `t`: each axis pushed by a sine
+// of the other's texels over 8 plus the time, read from a table of 256 steps a turn (the step
+// found by cutting the fraction off, toward zero), 8 texels at the most.
+fn gl_ripple(st: vec2f, t: f32) -> vec2f {
+  let turn = 256.0 / 6.2831853;
+  let i = vec2i((st.yx * 0.125 + vec2f(t)) * turn) & vec2i(255);
+  return 8.0 * sin(vec2f(i) * (6.2831853 / 256.0));
+}
 
 // The light styles: a texture's frame played at five a second, a style's level now.
 const kFrameRate = 5.0;
@@ -337,6 +348,10 @@ fn vs_main(v: VsIn, @builtin(vertex_index) vi: u32) -> VsOut {
                v.kind == kTele || v.kind == kWarpGlass || v.kind == kWarpGlassThin;
     let rate = select(1.6, 0.5, warp);
     o.st.x = o.st.x - o.rect.z * fract(max(bsp.info2.x, 0.0) * rate);
+  }
+  o.ripple = vec2f();
+  if ((u32(bsp.gl.w) & 8u) != 0u) {
+    o.ripple = gl_ripple(v.st, bsp.sky_turn[0].w);
   }
   o.kind = v.kind;
   o.lm2 = v.lm2;
@@ -430,6 +445,19 @@ fn gl_filtered(st: vec2f, rect: vec4f, dx: vec2f, dy: vec2f) -> vec4f {
   let lod = clamp(max(log2(max(big, 1e-6)), bsp.detail.x), 0.0, f32(top));
   let k = u32(floor(lod + 0.5));
   let q = quad_at(st, rect, k);
+  if ((u32(bsp.gl.w) & 4u) != 0u) {
+    // The textures as the 3D card held them (Scene::box_row): the gamma in their texels already,
+    // each mip the mean of the four texels above it.
+    let row = vec2i(0, i32((textureDimensions(atlas).y / 2u) >> k));
+    let ba = textureLoad(atlas, q.lo + row, i32(k));
+    let bb = textureLoad(atlas, vec2i(q.hi.x, q.lo.y) + row, i32(k));
+    let bc = textureLoad(atlas, vec2i(q.lo.x, q.hi.y) + row, i32(k));
+    let bd = textureLoad(atlas, q.hi + row, i32(k));
+    let top_row = mix(vec4f(linear_to_srgb(ba.rgb), ba.a), vec4f(linear_to_srgb(bb.rgb), bb.a), q.f.x);
+    let low_row = mix(vec4f(linear_to_srgb(bc.rgb), bc.a), vec4f(linear_to_srgb(bd.rgb), bd.a), q.f.x);
+    let be = mix(top_row, low_row, q.f.y);
+    return vec4f(srgb_to_linear(be.rgb), be.a);
+  }
   let a = gl_texel(textureLoad(atlas, q.lo, i32(k)));
   let b = gl_texel(textureLoad(atlas, vec2i(q.hi.x, q.lo.y), i32(k)));
   let c = gl_texel(textureLoad(atlas, vec2i(q.lo.x, q.hi.y), i32(k)));
@@ -944,7 +972,10 @@ fn soft_sky(d: vec3f) -> vec3f {
 // texel taking the far layer's colour; the classic look's software side reads each texel sharp.
 fn classic_sky(d: vec3f) -> vec3f {
   let uv = d.xz * (378.0 / max(length(vec3f(d.x, d.z, 3.0 * d.y)), 1e-6));
-  let t = bsp.info2.x;
+  var t = bsp.info2.x;
+  if ((u32(bsp.gl.w) & 2u) != 0u) {
+    t = bsp.sky_turn[0].w;  // the GL look's own clock for it
+  }
   let half = vec4f(bsp.sky.x + bsp.sky.z * 0.5, bsp.sky.y, bsp.sky.z * 0.5, bsp.sky.w);
   let near = vec4f(bsp.sky.x, bsp.sky.y, bsp.sky.z * 0.5, bsp.sky.w);
   if (bsp.info.x > 0.5 || bsp.gl.x != 1.0 || (u32(bsp.gl.w) & 2u) != 0u) {
@@ -1592,7 +1623,11 @@ fn shade(in: VsOut) -> FsOut {
   var st = select(vec2f(0.0), in.st, finite2(in.st));
   let warped = is_liquid(in.kind);
   let st0 = st;
-  if (warped) {
+  if (warped && (u32(bsp.gl.w) & 8u) != 0u) {
+    // The GL look: the ripple of the face's corners, straight between them, on a picture held 64
+    // texels wide whatever its size.
+    st = (st + in.ripple) * (in.rect.zw / 64.0);
+  } else if (warped) {
     st = st + 8.0 * sin(st.yx * (6.2831853 / 128.0) + vec2f(t));
   }
   // A neighbour's broken coordinate breaks the derivatives too: a pixel without them is sharp.

@@ -16,6 +16,7 @@
 #include "brush/anim.hpp"
 #include "brush/app/bsp_flames.hpp"
 #include "brush/app/draw_data.hpp"
+#include "brush/app/warp_grid.hpp"
 #include "brush/bytes.hpp"
 #include "brush/lights.hpp"
 #include "brush/read.hpp"
@@ -529,6 +530,32 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
     if (s.sky_texture < placed.size() && !rgba[s.sky_texture][0].empty())
       s.sky_colours =
           sky_colours_of(rgba[s.sky_texture][0], placed[s.sky_texture].w, placed[s.sky_texture].h);
+    // The textures a second time as a 3D-card renderer uploaded them (TextureSource::box_gamma):
+    // level 0 through the gamma, each level under it the mean of the four texels above.
+    const bool boxed = source.box_gamma > 0 && s.textures.height * 2 <= 8192;
+    std::vector<std::vector<std::vector<uint8_t>>> box(boxed ? placed.size() : 0,
+                                                       std::vector<std::vector<uint8_t>>(levels));
+    if (boxed) {
+      uint8_t ramp[256];
+      for (int c = 0; c < 256; ++c)
+        ramp[c] = uint8_t(std::clamp(
+            std::floor(std::pow((c + 1) / 256.0, source.box_gamma) * 255.0 + 0.5), 0.0, 255.0));
+      for (size_t i = 0; i < placed.size(); ++i) {
+        const Placed& p = placed[i];
+        box[i][0] = rgba[i][0];
+        for (size_t at = 0; at < box[i][0].size(); ++at)
+          if (at % 4 != 3) box[i][0][at] = ramp[box[i][0][at]];
+        for (uint32_t k = 1; k < levels; ++k) {
+          const uint32_t tw = std::max(p.w >> k, 1u), th = std::max(p.h >> k, 1u);
+          halve(box[i][k - 1], std::max(p.w >> (k - 1), 1u), std::max(p.h >> (k - 1), 1u),
+                box[i][k], tw, th);
+          // the marks a texel's alpha carries stay the level's own
+          for (size_t at = 3; at < box[i][k].size(); at += 4) box[i][k][at] = rgba[i][k][at];
+        }
+      }
+      s.box_row = s.textures.height;
+      s.textures.height *= 2;
+    }
     for (uint32_t k = 0; k < levels; ++k) {
       const uint32_t w = s.textures.width >> k, h = s.textures.height >> k;
       std::vector<uint8_t> level(size_t(w) * h * 4, 0);
@@ -538,6 +565,9 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
         for (uint32_t y = 0; y < th; ++y) {
           std::memcpy(&level[((size_t((p.y >> k) + y) * w) + (p.x >> k)) * 4],
                       &rgba[i][k][size_t(y) * tw * 4], size_t(tw) * 4);
+          if (boxed)
+            std::memcpy(&level[((size_t(((p.y + s.box_row) >> k) + y) * w) + (p.x >> k)) * 4],
+                        &box[i][k][size_t(y) * tw * 4], size_t(tw) * 4);
         }
       }
       s.textures.levels.push_back(std::move(level));
@@ -753,8 +783,35 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
     const uint32_t base = uint32_t(s.vertices.size());
     double box[4] = {1e30, 1e30, -1e30, -1e30}, level = 0;
     bool up = true;
-    for (uint32_t v = lo; v <= hi; ++v) {
-      const Vertex& x = m.vertices[v];
+    // The face's corners and triangles: the map's own, or a liquid's cut on the grid the 3D-card
+    // look ripples it by (TextureSource::warp_grid; a cut's corner made of the face's first).
+    std::vector<Vertex> corners(m.vertices.begin() + lo, m.vertices.begin() + hi + 1);
+    std::vector<uint32_t> fan(m.indices.begin() + sf.first, m.indices.begin() + sf.first + sf.count);
+    for (uint32_t& i : fan) i -= lo;
+    bool cut = false;
+    if (source.warp_grid > 0 && sf.kind == SurfaceKind::liquid && kind != kHidden) {
+      std::vector<WarpPoint> outline(corners.size()), points;
+      for (size_t i = 0; i < corners.size(); ++i) {
+        std::copy_n(corners[i].pos, 3, outline[i].pos);
+        std::copy_n(corners[i].st, 2, outline[i].st);
+      }
+      std::vector<uint32_t> pieces;
+      warp_grid(outline, float(source.warp_grid), source.warp_centre, &points, &pieces);
+      if (!pieces.empty()) {
+        const Vertex first = corners[0];
+        corners.assign(points.size(), first);
+        for (size_t i = 0; i < points.size(); ++i) {
+          std::copy_n(points[i].pos, 3, corners[i].pos);
+          std::copy_n(points[i].st, 2, corners[i].st);
+        }
+        fan = std::move(pieces);
+        cut = true;
+        s.warp_grid = true;
+      }
+    }
+    for (uint32_t c = 0; c < uint32_t(corners.size()); ++c) {
+      const uint32_t v = cut ? lo : lo + c;
+      const Vertex& x = corners[c];
       DrawVertex d{};
       double e[3];
       to_engine(x.pos, e);
@@ -808,18 +865,17 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
       run[0] = std::min(run[0], base);
       run[1] = std::max(run[1], uint32_t(s.vertices.size()));
     }
-    s.face_runs[si] = {uint32_t(s.indices.size()), sf.count};
-    for (uint32_t i = sf.first; i < sf.first + sf.count; ++i)
-      s.indices.push_back(base + m.indices[i] - lo);
-    for (uint32_t i = sf.first; i + 2 < sf.first + sf.count; i += 3) {
-      const DrawVertex& a = s.vertices[base + m.indices[i] - lo];
-      const DrawVertex& b = s.vertices[base + m.indices[i + 1] - lo];
-      const DrawVertex& c = s.vertices[base + m.indices[i + 2] - lo];
+    s.face_runs[si] = {uint32_t(s.indices.size()), uint32_t(fan.size())};
+    for (const uint32_t i : fan) s.indices.push_back(base + i);
+    for (size_t i = 0; i + 2 < fan.size(); i += 3) {
+      const DrawVertex& a = s.vertices[base + fan[i]];
+      const DrawVertex& b = s.vertices[base + fan[i + 1]];
+      const DrawVertex& c = s.vertices[base + fan[i + 2]];
       const double ux = b.pos[0] - a.pos[0], uz = b.pos[2] - a.pos[2];
       const double vx = c.pos[0] - a.pos[0], vz = c.pos[2] - a.pos[2];
       area += 0.5 * std::fabs(ux * vz - uz * vx);
     }
-    s.counts[std::min<uint32_t>(kind, kKinds - 1)] += sf.count / 3;
+    s.counts[std::min<uint32_t>(kind, kKinds - 1)] += uint32_t(fan.size()) / 3;
     if (kind == kTele && base < s.vertices.size()) {
       // A teleporter's face: its box and the way it faces, level; panels merge after the loop.
       const float* nv = s.vertices[base].nrm;
