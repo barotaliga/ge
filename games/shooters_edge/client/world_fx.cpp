@@ -706,95 +706,6 @@ bool monster_spit_hit(const FxScene& l, FxState& s, const Effect& e, const doubl
 
 }  // namespace
 
-void fx_scene(const Listen& l, const ViewState& v, FxScene& out) {
-  out.map = l.map.get();
-  listen_area_bits(l, out.areas);
-  out.light_styles = {};
-  if (l.server != nullptr) out.light_styles = l.server->world.lightstyles;
-  out.server = l.server ? &l.server->sv : nullptr;
-  out.pose = v.pose;
-  out.missiles = v.missiles;
-  out.explosions = l.explosions;
-  out.explosion_codes = l.explosion_codes;
-  out.effects = l.effects;
-  out.blows = l.blows;
-  out.bonuses = l.bonuses;
-  for (int k = 0; k < 4; k++) out.air_tint[k] = l.cshift[k];
-  out.campaign = l.campaign_host != nullptr;
-  const ClientModule* game = listen_module(l);
-  out.game_fx = game != nullptr ? &fx_of(game->id) : &no_fx();
-  out.q2_arms = game_fires_q2_arms(l) || listen_q2_arms(l);
-  const auto* rules = out.game_fx->rules_tint && l.server != nullptr
-                          ? &l.server->world.clients[0].numbers
-                          : nullptr;
-  for (int k = 0; k < 4; k++) {
-    out.q2_blend[k] = rules != nullptr ? rules->blend[k] : 0;
-    out.q2_apart[k] = rules != nullptr ? rules->blend_apart[k] : 0;
-    out.q2_damage[k] = rules != nullptr ? rules->damage_blend[k] : 0;
-  }
-  out.effect_models = effect_model(l, EffectModel::explosion);
-  if (l.server != nullptr) out.beam_model = listed_model(l.server->models, "progs/beam.mdl");
-  place_models(l, out.models);
-  if (out.game_fx->world_lasers)
-    scene_lasers(l, out.beams);
-  else
-    out.beams.clear();
-  // The items coming back, each one's time left as the picture will see it: the real item shows
-  // with the first state past its time, which the window reaches `owed` sooner than the state's
-  // clock says.
-  const double tic = l.server != nullptr ? listen_tic(l) : 0;
-  place_returning(l, ge::classic::kHologramLeadS + tic, out.returning);
-  for (Returning& r : out.returning) r.in_s -= std::min(l.owed, tic);
-  // The picture one server frame behind the newest state, as far past it as the wall clock is.
-  out.clock = {};
-  if (l.server != nullptr) {
-    out.clock.moves = true;
-    out.clock.state_s = l.server->sv.time;
-    out.clock.drawn_s = l.server->sv.time + std::min(l.owed, listen_tic(l)) - listen_tic(l);
-  }
-  out.bodies.clear();
-  out.own = 0;
-  out.placed_of = nullptr;
-  out.health_of = nullptr;
-  out.corpse_of = nullptr;
-  if (!l.server) return;
-  const int clients = std::min(l.server->sv.num_edicts - 1, int(sh::kMaxClients));
-  for (int e = 1; e <= clients; e++) {
-    const sh::Edict& ed = l.server->sv.edicts[size_t(e)];
-    if (ed.free || ed.modelindex <= 0) continue;
-    out.bodies.push_back({e, ed.origin, field_named(l, e, "health") > 0});
-  }
-  out.me = player_state(l);
-  out.own = out.me.entity;
-  out.me_effects = int(field_named(l, out.own, "effects"));
-  out.waterlevel = field_named(l, out.own, "waterlevel");
-  out.watertype = field_named(l, out.own, "watertype");
-  out.me_items = int(field_named(l, out.own, "items"));
-  out.eye_contents = 0;
-  if (l.map != nullptr && l.map->from_file && !l.map->bsp.world.models.empty()) {
-    const sh::Edict& ed = l.server->sv.edicts[size_t(out.own)];
-    out.eye_contents =
-        sh::point_contents(l.map->bsp.world.models[0].hulls[0], ed.origin + out.me.view_ofs);
-  }
-  const Listen* lp = &l;
-  out.placed_of = [lp](int e) {
-    Placed m;
-    if (lp->server == nullptr) return m;  // a warp outliving its server draws nothing new
-    const sh::Edict& ed = lp->server->sv.edicts[size_t(e)];
-    m.entity = e;
-    m.modelindex = ed.modelindex;
-    m.frame = int(field_named(*lp, e, "frame"));
-    m.skin = int(field_named(*lp, e, "skin"));
-    m.origin = ed.origin;
-    m.angles = ed.angles;
-    return m;
-  };
-  out.health_of = [lp](int e) { return field_named(*lp, e, "health"); };
-  out.corpse_of = [lp](int e) {
-    return e > sh::kMaxClients && field_named(*lp, e, "deadflag") > 0;
-  };
-}
-
 void step_fx(const Listen& l, const ViewState& v, FxState& s, double t, double dt, FxFrame& out) {
   GE_ZONE("fx");
   thread_local FxScene scene;
@@ -859,27 +770,42 @@ void turn_own(const FxScene& l, FxState& s, HeldBeam& b, FxFrame& out) {
 
 void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   out.models = l.models;
+  // The local player as the world would place him: unseen in his own eyes, his shadow still his
+  // (and his figure from behind). Drawn between frames with the rest, so his shadow lies under
+  // the eye the picture is drawn from (present.cpp's, one server frame behind) and his limbs flow.
+  Placed self;
+  const bool has_self =
+      l.own > 0 && !l.me.dead && l.placed_of && (self = l.placed_of(l.own)).modelindex > 0;
   {
     thread_local std::vector<LerpModel> items;
+    const auto item_of = [](const Placed& p) {
+      return LerpModel{.entity = p.entity,
+                       .modelindex = p.modelindex,
+                       .frame = p.frame,
+                       .warping = p.warp.shown < 1,
+                       .origin = p.origin,
+                       .angles = p.angles};
+    };
+    const auto drawn_as = [](Placed& p, const LerpModel& m) {
+      p.origin = m.origin;
+      p.angles = m.angles;
+      p.frame_from = m.frame_from;
+      p.frame_f = m.frame_f;
+      p.lerp = m.lerp;
+    };
     items.resize(out.models.size());
-    for (size_t i = 0; i < out.models.size(); i++) {
-      const Placed& p = out.models[i];
-      items[i] = {.entity = p.entity,
-                  .modelindex = p.modelindex,
-                  .frame = p.frame,
-                  .warping = p.warp.shown < 1,
-                  .origin = p.origin,
-                  .angles = p.angles};
+    for (size_t i = 0; i < out.models.size(); i++) items[i] = item_of(out.models[i]);
+    // His own entity among the models already (a recording's player seen from behind): that one's
+    // track is his, never two of one entity.
+    size_t own_item = items.size();
+    if (has_self) {
+      for (size_t i = 0; i < items.size(); i++)
+        if (items[i].entity == self.entity) own_item = i;
+      if (own_item == items.size()) items.push_back(item_of(self));
     }
     lerp_models(s.lerp, items, t, l.clock, s.on.lerp);
-    for (size_t i = 0; i < out.models.size(); i++) {
-      Placed& p = out.models[i];
-      p.origin = items[i].origin;
-      p.angles = items[i].angles;
-      p.frame_from = items[i].frame_from;
-      p.frame_f = items[i].frame_f;
-      p.lerp = items[i].lerp;
-    }
+    for (size_t i = 0; i < out.models.size(); i++) drawn_as(out.models[i], items[i]);
+    if (has_self) drawn_as(self, items[own_item]);
     // A carried model rides its holder: the holder's drawn place and frames (it follows it).
     for (size_t i = 1; i < out.models.size(); i++) {
       Placed& c = out.models[i];
@@ -1279,9 +1205,9 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   const auto placed_of = [&](int e) { return l.placed_of ? l.placed_of(e) : Placed{}; };
   const bool pitch_up = s.models == nullptr || s.models->alias_pitch_up;
   // The local player, as the world would place him: unseen in his own eyes, his shadow still his.
-  if (own > 0 && !l.me.dead) {
-    out.self = placed_of(own);
-    out.has_self = out.self.modelindex > 0;
+  if (has_self) {
+    out.self = self;
+    out.has_self = true;
   }
   // r_warps off (or the classic look): the original. The figure is there or gone at once, and
   // each end of the warp flashes the teleport's fog, the campaign's program throwing its own.
