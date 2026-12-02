@@ -523,8 +523,9 @@ function audit(args) {
       }
       fetchSource(src, dir);
     }
-    const skip = (src.exclude ?? []).map((x) => join(dir, x) + "/");
-    for (const f of walk(dir, []).filter((f) => !skip.some((x) => f.startsWith(x)))) srcUnits.push(...units(readFileSync(f, "latin1"), `${src.name}/${relative(dir, f)}`));
+    // An excluded path is a directory (everything under it) or one file.
+    const skip = (src.exclude ?? []).map((x) => join(dir, x));
+    for (const f of walk(dir, []).filter((f) => !skip.some((x) => f === x || f.startsWith(x + "/")))) srcUnits.push(...units(readFileSync(f, "latin1"), `${src.name}/${relative(dir, f)}`));
   }
   const files = args.ours ? args.ours.split(",").flatMap((p) => walk(resolve(ROOT, p), [])).map((f) => relative(ROOT, f)) : mplFiles();
   const gpl = files.filter((f) => licenceOf(join(ROOT, f)).side !== "MPL-2.0");

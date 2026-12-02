@@ -150,8 +150,8 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   `tools/licence-guard.mjs`, records it on its own and denies the write) and precheck's `lift.mjs
   check` refuses code it changes elsewhere. Work elsewhere goes to another session.
   `make gpl-audit` (CI's `gpl-audit` job, and precheck) holds every MPL file, function by function,
-  against every GPL source in `.agents/skills/lift/gpl-sources.json` (id Software's Quake and
-  Quake II today); a source is listed there before it is read for this tree.
+  against every GPL source in `.agents/skills/lift/gpl-sources.json` (id Software's Quake,
+  Quake II and Quake III Arena today); a source is listed there before it is read for this tree.
 - **THIS REPOSITORY IS PUBLIC.** Nothing sensitive goes in the tree, in workflow files or
   in repository variables: no tokens, keys, passwords, e-mail addresses, account or
   device ids, or paths under a home directory. Credentials live only in **GitHub
