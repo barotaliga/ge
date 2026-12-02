@@ -156,8 +156,23 @@ moves from entity origins, random moves in the bounds, moves aimed at round patc
 against brush models; a player's box, a point, a large box) and compares every answer by its
 bits, and every patch's planes and facets. 35 stock maps (pak0 and pak6), 300,000 sweeps each:
 16,460,480 answers and 164,149 patch lines, none different; 383,270 of the sweeps were decided
-by a curved patch. Run it again after any change to `trace_q3.cpp`, `patch_solid.cpp` or
-`patch_clip.hpp`.
+by a curved patch. Run it again after any change to `trace_q3.cpp`, `crossing.hpp`,
+`patch_solid.cpp` or `patch_clip.hpp`.
+
+**Ours, not a translation.** The behaviour is the original's; the structure is not. One rule
+says what a plane makes of a move (`crossing.hpp`: clear, behind, enters, leaves), used for brush
+sides under both games' rules and for a patch facet's planes, where the original writes the test
+out four times; the tree is walked as pieces on a stack with one `cut`, for both rules; a patch's
+grid is thinned as lists of lines (no in-place transpose), its cells are cut from tables of edges
+and neighbours, and one `outline` serves the facet's validation and its bevels. The proof it is
+far enough: `node tools/similarity.mjs compare --source=<the original's cm_*.c and Quake II's
+cmodel.c> --ours=genres/brush/<file>` passes on every file (0 fail; one warning, a vector length
+in the fixture writer). The first version of this row, written closer to the source's order,
+failed it in nine functions; the parity run above was repeated on the rewrite.
+
+**One difference kept on purpose.** A box whose low half is zero is swept as a point. The original
+then still pushes planes out by the box's high half, which can only be non-zero for a box one
+rounding step wide; ours sweeps a true point (no reach anywhere). No box a game uses differs.
 
 **Gaps written down** (`docs/porting/maps.md` § Gaps): Quake's hull rules on a 46 map lack its
 patches (hulls are built from brushes); the brush rules cannot run on a 29 map; no capsule.

@@ -2,7 +2,8 @@
 // Changed for gameengine2: rewritten in C++ in this engine's structure, names and number rules.
 //
 // THE BRUSH TRACE BY QUAKE II'S RULES (`TraceRules::q2`, trace.hpp): the position test, the sweep
-// down the node tree, clipping to a brush, a patch met (patch_clip.hpp); and what any rules share:
+// down the node tree and clipping to a brush (both through crossing.hpp, with the other rules), a
+// patch met (patch_clip.hpp); and what any rules share:
 // the tracer's making, the rules chosen a trace, the contents at a point. Every float rule is
 // fixed (tests/golden/brush_trace.txt); the comments below say where a double enters.
 //
@@ -37,6 +38,7 @@
 // ge:skill brush
 // ge:test tests/brush_trace_test.cpp
 #include "brush/trace.hpp"
+#include "brush/crossing.hpp"
 #include "brush/patch_clip.hpp"
 
 namespace ge::brush {
@@ -45,7 +47,7 @@ namespace {
 
 float dot(const float a[3], const float b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 float mag(float x) { return x < 0 ? -x : x; }
-constexpr patch_clip::FacetRules kFacets{kTraceEpsilon, false};
+constexpr ClipRules kRules{kTraceEpsilon, false};
 
 }  // namespace
 
@@ -53,11 +55,28 @@ struct BrushTracer::Sweep {
   BrushTracer& t;
   const Map& m;
   float start[3], end[3], mins[3], maxs[3], extents[3];
-  float offsets[8][3];  // the box's corner that reaches a plane first, by the plane's sign bits
+  float corner[8][3];  // the box's corner that reaches a plane first, by the plane's sign bits
   bool point = false;
   int32_t mask = 0;
   Trace r;
   size_t budget = 0;  // nodes and leaves the walk may still visit
+
+  // The move and its box. A box of no size is a point: it has no extents.
+  void take_box(const float from[3], const float to[3], const float lo[3], const float hi[3]) {
+    point = true;
+    for (int k = 0; k < 3; ++k) point = point && lo[k] == 0 && hi[k] == 0;
+    for (int k = 0; k < 3; ++k) {
+      start[k] = from[k];
+      end[k] = r.end[k] = to[k];
+      mins[k] = lo[k];
+      maxs[k] = hi[k];
+      const float widest = -lo[k] > hi[k] ? -lo[k] : hi[k];
+      extents[k] = point ? 0.0f : widest;
+    }
+    for (int bits = 0; bits < 8; ++bits) {
+      for (int k = 0; k < 3; ++k) corner[bits][k] = ((bits >> k) & 1) != 0 ? hi[k] : lo[k];
+    }
+  }
 
   // A side's plane pushed out by the box's corner (its max on axes where the normal is negative,
   // its min elsewhere): the plane's distance less the corner's dot with the normal.
@@ -75,49 +94,32 @@ struct BrushTracer::Sweep {
     return (m.brushes[b].contents & mask) != 0 && m.brushes[b].sides > 0;
   }
 
+  // How far in front of a side's plane, pushed out by the box, a point of the move is.
+  float ahead(const BrushSide& side, const float at[3]) const {
+    const Plane& p = m.planes[side.plane];
+    return dot(at, p.n) - pushed(p);
+  }
+
   void clip(const Brush& b) {
-    float enter = -1, leave = 1;
-    bool gets_out = false, starts_out = false;
-    const BrushSide* lead = nullptr;
-    for (uint32_t i = 0; i < b.sides; ++i) {
-      const BrushSide& side = m.brush_sides[b.first_side + i];
-      const Plane& p = m.planes[side.plane];
-      const float dist = pushed(p);
-      const float d1 = dot(start, p.n) - dist;
-      const float d2 = dot(end, p.n) - dist;
-      if (d2 > 0) gets_out = true;
-      if (d1 > 0) starts_out = true;
-      if (d1 > 0 && d2 >= d1) return;  // in front of this side and not coming closer
-      if (d1 <= 0 && d2 <= 0) continue;
-      const float span = d1 - d2;
-      if (d1 > d2) {  // entering: the largest fraction
-        const auto f = float((double(d1) - kTraceEpsilon) / double(span));
-        if (f > enter) {
-          enter = f;
-          lead = &side;
-        }
-      } else {  // leaving: the smallest
-        const auto f = float((double(d1) + kTraceEpsilon) / double(span));
-        if (f < leave) leave = f;
-      }
-    }
-    if (!starts_out) {
+    const BrushSide* sides = m.brush_sides.data() + b.first_side;
+    const SolidPass s = pass_solid(int(b.sides), kRules, [&](int i) {
+      return Ends{ahead(sides[i], start), ahead(sides[i], end)};
+    });
+    if (s.clear) return;
+    if (s.starts_in) {
       r.start_solid = true;
-      if (!gets_out) {
-        r.all_solid = true;
-        if (t.extended()) {  // stopped where it stands, the brush named
-          r.fraction = 0;
-          r.contents = b.contents;
-        }
+      if (s.ends_in) r.all_solid = true;
+      if (s.ends_in && t.extended()) {  // stopped where it stands, the brush named
+        r.fraction = 0;
+        r.contents = b.contents;
       }
-      return;
-    }
-    if (enter < leave && enter > -1 && enter < r.fraction && lead) {
-      r.fraction = enter < 0 ? 0 : enter;
-      r.plane = m.planes[lead->plane];
-      r.texture = lead->texture;
-      r.flags = lead->flags;
-      r.value = lead->value;
+    } else if (s.hits_before(r.fraction)) {
+      const BrushSide& lead = sides[s.lead];
+      r.fraction = s.slab.enter < 0 ? 0 : s.slab.enter;
+      r.plane = m.planes[lead.plane];
+      r.texture = lead.texture;
+      r.flags = lead.flags;
+      r.value = lead.value;
       r.contents = b.contents;
     }
   }
@@ -139,10 +141,10 @@ struct BrushTracer::Sweep {
 
   void clip_patch(uint32_t pi) {
     const PatchSolid& pc = m.patch_solids[pi];
-    const patch_clip::Move mv{start, end, offsets};
+    const patch_clip::Move mv{start, end, corner};
     const patch_clip::Hit h =
-        point ? patch_clip::line(pc, mv, kFacets, r.fraction, t.front_.data(), t.cross_.data())
-              : patch_clip::box(pc, mv, kFacets, r.fraction);
+        point ? patch_clip::line(pc, mv, kRules, r.fraction, t.front_.data(), t.cross_.data())
+              : patch_clip::box(pc, mv, kRules, r.fraction);
     if (!h.hit || !(h.fraction < r.fraction)) return;
     const uint32_t tex = m.surfaces[m.patch_grids[pi].surface].texture;
     r.fraction = h.fraction;
@@ -197,7 +199,7 @@ struct BrushTracer::Sweep {
     for (uint32_t k = 0; k < surfaces.count; ++k) {
       const int32_t p = m.surfaces[surfaces.at(k)].patch;
       if (p < 0 || !fresh_patch(uint32_t(p))) continue;
-      if (!patch_clip::inside(m.patch_solids[size_t(p)], {start, end, offsets}, kFacets)) continue;
+      if (!patch_clip::inside(m.patch_solids[size_t(p)], {start, end, corner}, kRules)) continue;
       r.start_solid = r.all_solid = true;
       r.fraction = 0;
       r.contents = m.textures[m.surfaces[surfaces.at(k)].texture].contents;
@@ -211,76 +213,22 @@ struct BrushTracer::Sweep {
     return m.family == Family::v46 || (t.leaf_contents(leaf) & mask) != 0;
   }
 
-  void leaf_sweep(uint32_t leaf) {
-    const Leaf& l = m.leaves[leaf];
-    if (!leaf_open(leaf)) return;
-    sweep_runs(leaf_brushes(l), leaf_surfaces(l));
+  // What walk_pieces asks of a sweep (crossing.hpp). A piece goes to one child when both its
+  // ends are the reach or more in front of the plane, or more than the reach behind it.
+  static constexpr double stop = kTraceEpsilon;
+  static constexpr float margin = 0;
+  const BrushTracer::WalkNode& node(int32_t i) const { return t.walk_[size_t(i)]; }
+  // The box's reach across a node's plane: its extent on an axial plane's axis, else the extents
+  // times the normal's magnitudes, each product in float and their sum in double.
+  float reach(const BrushTracer::WalkNode& n) const {
+    if (n.type < 3) return extents[n.type];
+    if (point) return 0;
+    double sum = 0;
+    for (int k = 0; k < 3; ++k) sum += double(mag(extents[k] * n.n[k]));
+    return float(sum);
   }
-
-  void node_sweep(int32_t num, float p1f, float p2f, const float p1[3], const float p2[3]) {
-    const BrushTracer::WalkNode* nodes = t.walk_.data();
-    float t1, t2, offset;
-    const BrushTracer::WalkNode* at;
-    // Down the tree while the piece lies wholly on one side of each node's plane.
-    for (;;) {
-      if (r.fraction <= p1f || budget == 0) return;
-      --budget;
-      if (num < 0) {
-        leaf_sweep(uint32_t(-(num + 1)));
-        return;
-      }
-      at = &nodes[size_t(num)];
-      const BrushTracer::WalkNode& p = *at;
-      if (p.type < 3) {
-        t1 = p1[p.type] - p.d;
-        t2 = p2[p.type] - p.d;
-        offset = extents[p.type];
-      } else {
-        t1 = dot(p1, p.n) - p.d;
-        t2 = dot(p2, p.n) - p.d;
-        // Each product in float, the sum in double.
-        offset = point ? 0.0f
-                       : float(double(mag(extents[0] * p.n[0])) + double(mag(extents[1] * p.n[1])) +
-                               double(mag(extents[2] * p.n[2])));
-      }
-      if (t1 >= offset && t2 >= offset) {
-        num = p.child[0];
-        continue;
-      }
-      if (t1 < -offset && t2 < -offset) {
-        num = p.child[1];
-        continue;
-      }
-      break;
-    }
-    const BrushTracer::WalkNode& node = *at;
-    int side;
-    float near, far;
-    if (t1 < t2) {
-      const auto idist = float(1.0 / double(t1 - t2));
-      side = 1;
-      far = float((double(t1 + offset) + kTraceEpsilon) * double(idist));
-      near = float((double(t1 - offset) + kTraceEpsilon) * double(idist));
-    } else if (t1 > t2) {
-      const auto idist = float(1.0 / double(t1 - t2));
-      side = 0;
-      far = float((double(t1 - offset) - kTraceEpsilon) * double(idist));
-      near = float((double(t1 + offset) + kTraceEpsilon) * double(idist));
-    } else {
-      side = 0;
-      near = 1;
-      far = 0;
-    }
-    const auto hold = [](float f) { return f < 0 ? 0.0f : f > 1 ? 1.0f : f; };
-    near = hold(near);
-    far = hold(far);
-    float mid[3];
-    float midf = p1f + (p2f - p1f) * near;
-    for (int k = 0; k < 3; ++k) mid[k] = p1[k] + near * (p2[k] - p1[k]);
-    node_sweep(node.child[side], p1f, midf, p1, mid);
-    midf = p1f + (p2f - p1f) * far;
-    for (int k = 0; k < 3; ++k) mid[k] = p1[k] + far * (p2[k] - p1[k]);
-    node_sweep(node.child[side ^ 1], midf, p2f, mid, p2);
+  void leaf(uint32_t i) {
+    if (leaf_open(i)) sweep_runs(leaf_brushes(m.leaves[i]), leaf_surfaces(m.leaves[i]));
   }
 
   // Which sides of plane `p` the box [lo, hi] touches: 1 front, 2 back, 3 both.
@@ -334,6 +282,7 @@ BrushTracer::BrushTracer(const Map& map) : BrushTracer(map, map_rules(map.family
 BrushTracer::BrushTracer(const Map& map, TraceRules rules)
     : map_(&map), rules_(rules), stamp_(map.brushes.size(), 0) {
   stack_.reserve(64);
+  pieces_.reserve(64);
   walk_.resize(map.nodes.size());
   for (size_t i = 0; i < map.nodes.size(); ++i) {
     const Node& n = map.nodes[i];
@@ -364,49 +313,30 @@ Trace BrushTracer::trace_q2(const float start[3], const float end[3], const floa
                             const float maxs[3], int32_t mask, uint32_t model) {
   const Map& m = *map_;
   Sweep s{*this, m, {}, {}, {}, {}, {}, {}, false, mask, {}, m.nodes.size() + m.leaves.size()};
-  bool point = true;
-  for (int k = 0; k < 3; ++k) {
-    s.start[k] = start[k];
-    s.end[k] = end[k];
-    s.mins[k] = mins[k];
-    s.maxs[k] = maxs[k];
-    s.extents[k] = -mins[k] > maxs[k] ? -mins[k] : maxs[k];
-    point = point && mins[k] == 0 && maxs[k] == 0;
-  }
-  s.point = point;
-  if (point) {
-    for (float& e : s.extents) e = 0;
-  }
-  for (int bits = 0; bits < 8; ++bits) {
-    for (int k = 0; k < 3; ++k) s.offsets[bits][k] = (bits >> k) & 1 ? maxs[k] : mins[k];
-  }
-  if (model >= m.models.size() || (m.brushes.empty() && m.patch_solids.empty())) {
-    for (int k = 0; k < 3; ++k) s.r.end[k] = end[k];
-    return s.r;
-  }
+  s.take_box(start, end, mins, maxs);
+  if (model >= m.models.size() || (m.brushes.empty() && m.patch_solids.empty())) return s.r;
   const Model& md = m.models[model];
   const bool tree = model_has_tree(model);
-  const Sweep::Run own_brushes{nullptr, md.first_brush, md.brush_count};
-  const Sweep::Run own_surfaces{nullptr, md.first_surface,
-                                m.patch_solids.empty() ? 0 : md.surface_count};
-  if (start[0] == end[0] && start[1] == end[1] && start[2] == end[2]) {
-    if (tree) {
-      s.position_test(md.head_node);
-    } else {
-      s.test_runs(own_brushes, own_surfaces);
+  const bool moves = start[0] != end[0] || start[1] != end[1] || start[2] != end[2];
+  // A model without a tree is read whole: its own brushes and surfaces.
+  const Sweep::Run brushes{nullptr, md.first_brush, md.brush_count};
+  const Sweep::Run surfaces{nullptr, md.first_surface,
+                            m.patch_solids.empty() ? 0 : md.surface_count};
+  if (tree && moves) {
+    walk_pieces(s, pieces_, md.head_node, s.start, s.end);
+  } else if (tree) {
+    s.position_test(md.head_node);
+  } else if (moves) {
+    s.sweep_runs(brushes, surfaces);
+  } else {
+    s.test_runs(brushes, surfaces);
+  }
+  for (int k = 0; k < 3; ++k) {
+    if (!moves) {
+      s.r.end[k] = start[k];
+    } else if (s.r.fraction != 1) {
+      s.r.end[k] = start[k] + s.r.fraction * (end[k] - start[k]);
     }
-    for (int k = 0; k < 3; ++k) s.r.end[k] = start[k];
-    return s.r;
-  }
-  if (tree) {
-    s.node_sweep(md.head_node, 0, 1, s.start, s.end);
-  } else {
-    s.sweep_runs(own_brushes, own_surfaces);
-  }
-  if (s.r.fraction == 1) {
-    for (int k = 0; k < 3; ++k) s.r.end[k] = end[k];
-  } else {
-    for (int k = 0; k < 3; ++k) s.r.end[k] = start[k] + s.r.fraction * (end[k] - start[k]);
   }
   return s.r;
 }

@@ -115,7 +115,15 @@ class BrushTracer {
   std::vector<uint32_t> stamp_;  // a brush's last trace
   uint32_t pass_ = 0;
   std::vector<int32_t> stack_;  // the position test's nodes
-  std::vector<int32_t> wide_;   // each leaf's extended contents (empty: the ordinary mode)
+  // A piece of a move still to be walked down the tree: from `node`, the part from fraction f0
+  // at point a to f1 at b (crossing.hpp's walk).
+  struct Piece {
+    int32_t node;
+    float f0, f1;
+    float a[3], b[3];
+  };
+  std::vector<Piece> pieces_;
+  std::vector<int32_t> wide_;  // each leaf's extended contents (empty: the ordinary mode)
   // Each node with its plane beside it, so a walk reads one record a node instead of two.
   struct WalkNode {
     float n[3];

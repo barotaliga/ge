@@ -1,13 +1,13 @@
 ---
 title: A change to the brush trace is held to both rules on both formats, and to the original by the parity script
 date: 2026-12-02
-scope: genres/brush/trace.cpp, genres/brush/trace_q3.cpp, genres/brush/patch_clip.hpp, genres/brush/patch_solid.cpp
+scope: genres/brush/trace.cpp, genres/brush/trace_q3.cpp, genres/brush/crossing.hpp, genres/brush/patch_clip.hpp, genres/brush/patch_solid.cpp
 concepts: [trace, trace-rules, q2, q3, patch, facet, golden, parity, remix]
 ---
 
 How a move is clipped (`TraceRules`) is the tracer's, set by the physics a match plays; the map's
 family decides only what it stores (a 46 brush model has no tree, its leaves no contents, only it
-has patches). So one edit to a shared part (`leaf_brushes`, `test_runs`, `patch_clip.hpp`) moves
+has patches). So one edit to a shared part (`crossing.hpp`, `leaf_brushes`, `patch_clip.hpp`) moves
 four answers: each rules on each family. `tests/brush_trace_q3_test.cpp` writes the same world
 as 38 and as 46 and holds both rules to the same bits on both; run it and `brush_trace_test`
 together (`make test T='brush_trace|brush_patch'`), and rewrite `tests/golden/brush_trace_q3.txt`
