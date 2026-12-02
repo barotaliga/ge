@@ -44,12 +44,6 @@
       "why": "names: a vector normalised by its length, a formula"
     },
     {
-      "file": "engine/core/inflate.cpp",
-      "name": "inflate_blocks",
-      "level": "warn",
-      "why": "struct: bytes read little-endian by shifts and ors, an idiom"
-    },
-    {
       "file": "engine/detail/decals.cpp",
       "name": "mask_at",
       "level": "warn",
@@ -60,12 +54,6 @@
       "name": "segment",
       "level": "warn",
       "why": "struct: a switch over segment kinds, each case a short assignment, an idiom"
-    },
-    {
-      "file": "engine/cli/json_tree.cpp",
-      "name": "hex4",
-      "level": "warn",
-      "why": "names: four hex digits parsed by range checks on the character, an idiom"
     },
     {
       "file": "tests/mountain_cloud_field_test.cpp",
@@ -110,64 +98,142 @@
       "why": "struct: the gzip trailer's little-endian words read by shifts, an idiom"
     },
     {
-      "file": "engine/render/lamp_shadows.cpp",
-      "name": "same_pose",
-      "level": "warn",
-      "why": "struct: two poses compared field by field with ands, an idiom"
-    },
-    {
-      "file": "engine/render/lamp_shadows.cpp",
-      "name": "touches",
-      "level": "warn",
-      "why": "struct: a sphere tested against planes by their dot products, a formula"
-    },
-    {
-      "file": "engine/input/mouse_capture.cpp",
-      "name": "want_capture",
-      "level": "warn",
-      "why": "struct: a run of early returns on flags, an idiom"
-    },
-    {
-      "file": "engine/net/session.hpp",
-      "name": "(file scope)",
-      "level": "warn",
-      "why": "comments: two everyday phrases"
-    },
-    {
-      "file": "engine/lab/labs/grass_lab.cpp",
-      "name": "colour",
-      "level": "warn",
-      "why": "struct: a colour lerped per channel, a formula"
-    },
-    {
       "file": "tests/mod_wasm_mod_test.cpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "struct: a test's C services table of function pointers, the shape of any C interface"
     },
     {
-      "file": "engine/render/beam.cpp",
-      "name": "beam_lights",
-      "level": "warn",
-      "why": "struct: a light's fields copied per axis in a loop and set one by one, an idiom"
-    },
-    {
-      "file": "tests/render_liquid_test.cpp",
-      "name": "TEST",
-      "level": "warn",
-      "why": "struct: a test's run of field checks and a luminance sum"
-    },
-    {
-      "file": "games/fall_line/labs/gpu_village_lab.cpp",
-      "name": "aim",
-      "level": "warn",
-      "why": "struct: a chain of string compares choosing a view, an idiom"
-    },
-    {
       "file": "games/fall_line/sim/game.cpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "skeleton: a log's switch over event kinds, each case one call"
+    },
+    {
+      "file": "engine/forward/forward.cpp",
+      "name": "hex",
+      "level": "warn",
+      "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
+    },
+    {
+      "file": "engine/net/file_server.cpp",
+      "name": "hex",
+      "level": "warn",
+      "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
+    },
+    {
+      "file": "engine/account/matches.cpp",
+      "name": "nibble",
+      "level": "warn",
+      "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
+    },
+    {
+      "file": "engine/hub/account_page.cpp",
+      "name": "hex_digit",
+      "level": "warn",
+      "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
+    },
+    {
+      "file": "engine/hub/api.cpp",
+      "name": "hex_digit",
+      "level": "warn",
+      "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
+    },
+    {
+      "file": "engine/hub/stats_page.cpp",
+      "name": "nibble",
+      "level": "warn",
+      "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
+    },
+    {
+      "file": "engine/hud/draw_strings.cpp",
+      "name": "hex_digit",
+      "level": "warn",
+      "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
+    },
+    {
+      "file": "engine/mod/signature.cpp",
+      "name": "hex_digit",
+      "level": "warn",
+      "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
+    },
+    {
+      "file": "engine/net/address.cpp",
+      "name": "hex_digit",
+      "level": "warn",
+      "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
+    },
+    {
+      "file": "engine/net/crypto.cpp",
+      "name": "hex_digit",
+      "level": "warn",
+      "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
+    },
+    {
+      "file": "engine/texgen/recipe.cpp",
+      "name": "hex_digit",
+      "level": "warn",
+      "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
+    },
+    {
+      "file": "engine/render/moon.cpp",
+      "name": "sextet",
+      "level": "warn",
+      "why": "names: one base64 character's value by the alphabet RFC 4648 defines (A-Z, a-z, 0-9, '+', '/'), -1 otherwise; ranges a standard fixes"
+    },
+    {
+      "file": "engine/render/stars.cpp",
+      "name": "sextet",
+      "level": "warn",
+      "why": "names: one base64 character's value by the alphabet RFC 4648 defines (A-Z, a-z, 0-9, '+', '/'), -1 otherwise; ranges a standard fixes"
+    },
+    {
+      "file": "genres/mountain/mapgen/packed.cpp",
+      "name": "sextet",
+      "level": "warn",
+      "why": "names: one base64 character's value by the alphabet RFC 4648 defines (A-Z, a-z, 0-9, '+', '/'), -1 otherwise; ranges a standard fixes"
+    },
+    {
+      "file": "genres/racing/tape.cpp",
+      "name": "sextet",
+      "level": "warn",
+      "why": "names: one base64 character's value by the alphabet RFC 4648 defines (A-Z, a-z, 0-9, '+', '/'), -1 otherwise; ranges a standard fixes"
+    },
+    {
+      "file": "engine/net/udp_socket.cpp",
+      "name": "limited_broadcast",
+      "level": "warn",
+      "why": "struct: an IPv4 address tested for 255.255.255.255, four byte compares in a row; the limited broadcast address RFC 919 defines"
+    },
+    {
+      "file": "engine/vfs/search_commands.cpp",
+      "name": "file_count",
+      "level": "warn",
+      "why": "struct: a switch over our three source kinds returning each one's own entry count; a switch of names"
+    },
+    {
+      "file": "engine/net/report.cpp",
+      "name": "report_from_text",
+      "level": "warn",
+      "why": "names: a hex digit's value by three character ranges in a local lambda, then pairs of digits folded into bytes with our own error words"
+    },
+    {
+      "file": "engine/webtransport/certificate.cpp",
+      "name": "parse_hash_hex",
+      "level": "warn",
+      "why": "names: a hex digit's value by three character ranges in a local lambda, then 64 digits folded into a 32-byte hash"
+    },
+    {
+      "file": "tests/grass_trample_test.cpp",
+      "name": "same_shape",
+      "level": "warn",
+      "why": "struct: a test helper listing a blade's ten doubles as bits, three components of three points in a row"
+    },
+    {
+      "file": "engine/charset/pen.cpp",
+      "name": "paint_dot",
+      "level": "warn",
+      "why": "struct: the four corners of a square about a point written out with +r and -r, and of the same square turned by an angle; plain geometry over our own pen styles"
     }
   ]
 }

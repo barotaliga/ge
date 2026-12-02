@@ -18,10 +18,13 @@ is asked, nothing more. A complete list from the reference ends that: the missin
 go down, and nobody has to ask "what else is there?" again (`docs/porting-games.md` § Port from a
 ledger).
 
-A GPL reference (every classic game so far) is read directly when the port lands in a GPL
-directory (the shooter plugins, `games/shooters_edge`), by you or by readers working through its
-tables (AGENTS.md § THREE LICENCE TIERS); load `clean-room` only for a reference whose
-licence is not GPL-compatible (Quake 4's SDK). Load the skill of the subsystem you build. Read the lessons first: `make lessons ARGS=port-from-ledger`.
+A GPL reference is read directly when the port lands in a GPL directory of the same tier (a
+"version 2 or any later version" reference for the shooter plugins and `games/shooters_edge`;
+Doom 3's version 3 source for Doom 3's own module only), by you or by readers working through its
+tables (AGENTS.md § THREE LICENCE TIERS). A session that reads it writes only code of that tier
+afterwards (`lift` skill § One licence per session). Load `clean-room` for a row that lands in an
+MPL directory (a lift to the engine: its own roadmap row, another session), for version 3 source
+bound for GPL-2.0-or-later code, and for a reference no tier can take (Quake 4's SDK). Load the skill of the subsystem you build. Read the lessons first: `make lessons ARGS=port-from-ledger`.
 
 ## 1. Find your rows
 

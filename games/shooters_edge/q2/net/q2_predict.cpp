@@ -236,7 +236,7 @@ void q2_predict_map(Q2Predict& p, const ge::brush::Map* map) {
   p.map = map;
   p.tracer = map != nullptr ? std::make_unique<ge::brush::BrushTracer>(*map) : nullptr;
   if (map != nullptr)
-    p.tele.fill(gc::q2_teleporters(*map), gc::q2_pushers(*map));
+    p.tele.fill(gc::level_teleporters(*map), gc::q2_pushers(*map));  // a Quake map's: its own
   else
     p.tele = {};
   p.guess = {};

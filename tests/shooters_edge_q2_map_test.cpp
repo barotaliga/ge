@@ -45,9 +45,10 @@ br::WorldBrush box(float x0, float y0, float z0, float x1, float y1, float z1) {
 // A long floored hall: a plat (named `lift`, raised 128 above its bottom), a door across the hall
 // that rises when walked to, a push and a hurting trigger, a teleporter and a trigger_once that
 // ends the level.
-std::shared_ptr<const br::Map> hall() {
+// `quake`: the hall as one of Quake's maps, with two of its teleporters (the second named).
+std::shared_ptr<const br::Map> hall(bool quake = false) {
   br::BrushWorld w;
-  w.models.resize(9);
+  w.models.resize(quake ? 11 : 9);
   w.models[0].push_back(box(-1024, -256, -16, 1024, 256, 0));
   w.models[1].push_back(box(400, -48, 0, 496, 48, 136));      // the plat, raised
   w.models[2].push_back(box(-300, -256, 0, -290, 256, 128));  // the door
@@ -104,11 +105,28 @@ std::shared_ptr<const br::Map> hall() {
   w.entities.push_back(entity({{"classname", "weapon_shotgun"}, {"origin", "-500 150 16"}}));
   w.entities.push_back(
       entity({{"classname", "func_door_secret"}, {"model", "*8"}, {"angle", "0"}}));
+  if (quake) {
+    w.models[9].push_back(box(-700, 100, 0, -660, 140, 64));
+    w.models[10].push_back(box(-700, -140, 0, -660, -100, 64));
+    w.entities.push_back(
+        entity({{"classname", "trigger_teleport"}, {"model", "*9"}, {"target", "out1"}}));
+    w.entities.push_back(entity({{"classname", "trigger_teleport"},
+                                 {"model", "*10"},
+                                 {"target", "out1"},
+                                 {"targetname", "ambush"}}));
+    w.entities.push_back(entity({{"classname", "info_teleport_destination"},
+                                 {"origin", "100 100 5"},
+                                 {"targetname", "out1"},
+                                 {"angle", "90"}}));
+    w.entities.push_back(
+        entity({{"classname", "trigger_relay"}, {"targetname", "spring"}, {"target", "ambush"}}));
+  }
   std::vector<uint8_t> bytes;
   std::string error;
   CHECK_MSG(br::write_brush_world(w, &bytes, &error), error);
   auto map = std::make_shared<br::Map>();
   CHECK_MSG(br::read_bsp(bytes, map.get(), &error), error);
+  if (quake) map->family = br::Family::v29;
   return map;
 }
 
@@ -130,14 +148,14 @@ struct Hall {
   sv::Q2Entity& e(const char* classname) const { return s().entities[size_t(named(classname))]; }
 };
 
-std::unique_ptr<Hall> open_hall(const char* deathmatch = "1", int fps = 10) {
+std::unique_ptr<Hall> open_hall(const char* deathmatch = "1", int fps = 10, bool quake = false) {
   auto h = std::make_unique<Hall>();
   h->r = sv::q2_runner(sv::make_q2_server({}));
   h->r.console(std::string("deathmatch ") + deathmatch);
   h->r.console("sv_fps " + std::to_string(fps));
   sv::MapSpec map;
   map.name = "hall";
-  map.brushes = hall();
+  map.brushes = hall(quake);
   std::string error;
   CHECK_MSG(h->r.start(map, error), error);
   h->r.connect(0, "Ana", false, false);
@@ -409,6 +427,35 @@ TEST(a_turntable_spins_from_the_start_carries_its_rider_round_and_stops_when_use
   const float stopped = table.angles.y;
   frames(*h, 3);
   CHECK(table.angles.y == stopped);
+}
+
+// One of Quake's maps under these rules (classic remix) brings its own teleporters: the player
+// comes out 27 over the far end's marker, turned its way and leaving at 300 units/s, with no hold.
+TEST(on_one_of_quakes_maps_its_teleporters_take_the_player_as_quake_does) {
+  auto h = open_hall("1", 10, true);
+  run(*h, 40);
+  CHECK(!h->e("trigger_teleport").gone && !h->e("info_teleport_destination").gone);
+  place(*h, -680, 120, 24);
+  run(*h, 1);
+  const sv::Q2Player& p = h->p();
+  CHECK_MSG(
+      p.move.origin[0] / 8 == 100 && p.move.origin[1] / 8 >= 100 && p.move.origin[1] / 8 < 110,
+      std::to_string(p.move.origin[0] / 8) + " " + std::to_string(p.move.origin[1] / 8));
+  CHECK_MSG(std::abs(z_of(p) - 32) < 2, std::to_string(z_of(p)));
+  CHECK(p.view_angles.y == 90);
+  CHECK_MSG(p.move.velocity[1] / 8 > 250, std::to_string(p.move.velocity[1] / 8));
+  CHECK((p.move.flags & ge::classic::kSqTimeTeleport) == 0);
+  // The named one takes nobody until it is used, then for a fifth of a second.
+  place(*h, -680, -120, 24);
+  run(*h, 4);
+  CHECK(h->p().move.origin[0] / 8 == -680);
+  sv::map_use_targets(h->s(), h->called("spring"), 0);
+  run(*h, 1);
+  CHECK(h->p().move.origin[0] / 8 == 100);
+  run(*h, 40);
+  place(*h, -680, -120, 24);
+  run(*h, 4);
+  CHECK(h->p().move.origin[0] / 8 == -680);
 }
 
 TEST(a_named_light_switches_its_style) {

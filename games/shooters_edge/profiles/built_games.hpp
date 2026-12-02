@@ -1,4 +1,4 @@
-// THE GAMES THIS BUILD PLAYS: SE_GAMES at configure time ("q1,q2" when it is not set), handed to
+// THE GAMES THIS BUILD PLAYS: SE_GAMES at configure time ("q1,q2,q3" when it is not set), handed to
 // every target as SE_BUILT_GAMES by shooters_edge_enhance. A build of one game is that game's own
 // client: SELECT GAME is gone from the menu (menu/main_menu.cpp's build_menu) and the window
 // starts it at once, taking in the install of it found where it was started or placed
@@ -13,12 +13,12 @@
 #include <string_view>
 
 #ifndef SE_BUILT_GAMES
-#define SE_BUILT_GAMES "q1,q2"
+#define SE_BUILT_GAMES "q1,q2,q3"
 #endif
 
 namespace shooters_edge::profiles {
 
-// The ids of the games built, ',' between ("q1,q2").
+// The ids of the games built, ',' between ("q1,q2,q3").
 inline constexpr std::string_view kBuiltGames = SE_BUILT_GAMES;
 
 // Whether the games `built` (as kBuiltGames) are one game.

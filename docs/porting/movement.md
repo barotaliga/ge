@@ -30,15 +30,17 @@ move". The move's knobs for any genre are `docs/movement.md`.
 
 | | Quake | Quake II | Next: the third | Next: the sector family |
 | --- | --- | --- | --- | --- |
-| Move | `pmove.hpp` (floats, hulls, split commands) | `q2_move.hpp` (integers in eighths, brushes, never split) | its own move, held to its own recordings (a reader's facts first) | its own (2D with heights), plus the converted map played by Quake's move |
+| Move | `pmove.hpp` (floats, hulls, split commands) | `q2_move.hpp` (integers in eighths, brushes, never split) | its own move, held to its own recordings (its facts written first) | its own (2D with heights), plus the converted map played by Quake's move |
 | Prediction | `predict.hpp` | `q2_predict.hpp`, bit for bit on our server | its own | its own |
 | View | the engine's camera (`v_bob` and kin) | its rules' view (`q2_view.hpp`), eased between 10 Hz frames | its own client half | its own bob |
 | Settings | `sv_` and `pm_` (`settings.hpp`) | gravity and air acceleration only, plus ours by `move-feel` | its own | none but ours |
 
 ## Adding a game
 
-1. A clean-room reader writes the move's facts step by step (each rule and its precision) under
-   `porting/shooters-edge/`; recordings of the stock program are the black-box truth.
+1. The move's facts are written step by step (each rule and its precision) under
+   `porting/shooters-edge/`, read from the game's source: the move lands in a GPL directory, so a
+   GPL game's is read directly (`README.md` § Who reads the source). Recordings of the stock
+   program are the black-box truth.
 2. The move as a pure, allocation-free function over a world callback, beside `q2_move.hpp` in
    `genres/classic`, held to its own bits by a golden.
 3. It runs over `MoveWorld` (`maps.md`), so it plays on every map family: the remix slot for the move.

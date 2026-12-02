@@ -17,7 +17,7 @@ references, as Q2PRO is Quake II's and ezQuake and MVDSV are QuakeWorld's.
 | CNQ3 | The competitive community's Quake III engine (client and server) | GPL-2.0, carrying the original's "or later" (to be confirmed file by file) | Its features, not its visuals: multi-view demos, its protocol extensions, its teamplay and competitive tools, its console and config additions |
 | fpsclasico | A Quake III community project the maintainer named beside CNQ3 | GPL (version to be confirmed by the reader) | The same: its features, not its visuals |
 
-**Who may read them (the licence rule of 2026-11-30, AGENTS.md § TWO LICENCES).** Quake III's
+**Who may read them (the licence tiers of 2026-11-30, AGENTS.md § THREE LICENCE TIERS).** Quake III's
 module is GPL-2.0-or-later, like Quake's and Quake II's. So:
 
 - **Code that lands in a GPL directory** (Quake III's module, `games/shooters_edge/q3/`, and the
@@ -25,7 +25,9 @@ module is GPL-2.0-or-later, like Quake's and Quake II's. So:
   `classicenhance`) may be written by reading these sources directly, when the file read is
   "GPL v2 or any later version" or more permissive. Our own structure and names; code copied
   closely keeps its origin's copyright line beside ours. `node tools/clean-room.mjs licence
-  <path>` says which side of the line a destination is on.
+  <path>` says which side of the line a destination is on. A session that reads them writes
+  only GPL-2.0-or-later code afterwards (`node tools/lift.mjs read GPL-2.0-or-later
+  --source=<project>` records it; precheck holds it): never the engine, never Doom 3's module.
 - **Code that lands in an MPL directory** (`engine/`, Fall Line, the other genre plugins) is
   clean room (`clean-room` skill): a reader in a separate session writes facts in its own words,
   and the builder reads only those and what it measures by running the programs. "Lift what we
@@ -94,7 +96,7 @@ is the third row of that table and touches neither other game's module.
 | `genres/progs` (GPL) | The compiled-module VM runs its game, client game and UI modules | the VM and the server's form run mods (`qvm.hpp`, `games/shooters_edge/server/qvm_server.hpp`) |
 | `genres/classic` (GPL) | Its content row (`content/profile.hpp`: `baseq3`, its packs in name order), its items' roles (`item_roles`: its `Reads` and `Spawns`), its protocol where it shares the family's channel (sequences, qport, fragments), the classic look's rows for it | protocol family and content layer shared by Quake and Quake II |
 | `genres/shooter`, `genres/shooterbots` (GPL) | Its move on the kit (a reader's facts first), bots on its maps | the kit and the bots read any brush map through `map_spec` and the bot view |
-| `genres/classicenhance` (GPL) | A content row; its textures (JPEG and TGA, not palette indices) through the upscaler | the stages read a palette game's pack |
+| `games/shooters_edge/classicenhance` (GPL) | A content row; its textures (JPEG and TGA, not palette indices) through the upscaler | the stages read a palette game's pack |
 | Game module (`games/shooters_edge/q3/`, `shooters_edge_q3`, `SE_GAMES=q3`, GPL-2.0-or-later) | Its row of the module table: rules (its game module on the VM, our C++ rules for the arena), its net game (its own protocol for its clients; the native protocol, M18x, for ours), its demo reader (`.dm_68`, read only, as the demo names rule says), its HUD and menus, its settings in its own layer with the community configs' names as synonyms, its bots' arsenal | nothing |
 
 The rules for a module hold here: it includes plugins only, never `q1/` or `q2/`; a piece two
@@ -115,4 +117,46 @@ games share moves down to a plugin before the second game uses it; and the licen
 
 ## Notes by child row
 
-(Empty until M65 is split into its child rows.)
+M65 was split on 2026-12-02 into rows by system, three threads working side by side:
+
+| Rows | Subject | Homes |
+| --- | --- | --- |
+| M65a, M65c to M65f | The 46 family's collision behind the one trace, shader scripts, the maps drawn, models, the content row | `genres/brush`, `genres/shooter`, `genres/morph`, `genres/classic/content` |
+| M65b | The wire (bit stream, Huffman code, channel, the delta field tables), the `.dm_68` reader | `games/shooters_edge/q3/net/` |
+| M65g to M65j | The module's skeleton, the move, the weapons and items, the rules in C++ | `games/shooters_edge/q3/`, `genres/classic/q3_*.hpp` |
+
+### M65g: the module and the shared records
+
+The original's three programs (`code/game`, `code/cgame`, `code/q3_ui`, built as QVMs) become
+native libraries of the module (`q3/server`, `q3/client` and `q3/hud`, `q3/menu`); what `bg_*`
+shared between them becomes plain data and pure functions in `genres/classic` (`q3_state.hpp`,
+`q3_move.hpp`, `q3_arms.hpp`, `q3_body.hpp`), so remix and the other games' rules can read them
+without linking the module. The QVM (`genres/progs/qvm.hpp`) only hosts community mods.
+
+**The shared records** (`genres/classic/q3_state.hpp`, asked for by the wire's thread): `Q3Command`
+(`usercmd_t`, 24 bytes), `Q3Trajectory` (`trajectory_t`, 36), `Q3EntityState` (`entityState_t`,
+208) and `Q3PlayerState` (`playerState_t`, 468), field for field in the original's order, so:
+
+- the wire's `netField_t` tables address a field by `offsetof` in ours;
+- the QVM host copies a record into a module's memory whole (the VM's `int` and `float` are
+  32-bit and little-endian, as ours);
+- the move steps a `Q3PlayerState` by a `Q3Command` directly, with no second "packed" form.
+
+Names are ours (`move_type` for `pm_type`, `entity_flags` for `eFlags`, `type` for `eType`,
+`model` for `modelindex`, `client` for `clientNum`); the meaning of values (the `PM_`, `PMF_`,
+`EF_`, `EV_`, `STAT_`, `PERS_`, `PW_`, `WP_` sets) is declared by the piece that sets them:
+the move's header for what the move reads and raises, `q3_arms.hpp` and `q3_body.hpp` for
+weapons, powers and stats.
+
+**The build.** A game module is a child of `games/shooters_edge/` with its own `LICENSE.md`; its
+`<id>/<layer>/*.cpp` (layers `server`, `net`, `client`, `bots`, `hud`, `menu`) join that layer's
+library. A table row is `<id>/<layer>/<id>_module.cpp` defining `<id>_<table>` as before. Tests
+are `tests/shooters_edge_q3_*_test.cpp` and leave with the module when `SE_GAMES` omits it.
+
+### M65h: the move (in progress)
+
+`genres/classic/q3_move.hpp`: `bg_pmove.c` and `bg_slidemove.c` as one pure function stepping a
+`Q3PlayerState` by a `Q3Command` over a world callback (a box trace with a contents mask, the
+contents at a point), raising the move's events into the state. Held bit for bit to recordings
+made by `porting/parity/q3-move/` (the original's two files compiled as they are against a small
+world of boxes, run through scripted command streams).

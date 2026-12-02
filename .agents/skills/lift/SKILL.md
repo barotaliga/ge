@@ -7,7 +7,7 @@ description: "Use before reading GPL source in a session (one licence per sessio
 
 **THE ENGINE IS NEVER TAINTED BY GPL CODE.** The engine, Fall Line and the genre plugins are
 MPL-2.0 so that a game on the engine keeps its own licence; one GPL routine in them would take that
-away from every game (AGENTS.md § TWO LICENCES, ONE LINE). Reading GPL code and writing MPL code
+away from every game (AGENTS.md § THREE LICENCE TIERS, ONE DIRECTION). Reading GPL code and writing MPL code
 from it without the clean room's walls is NOT allowed, however small the piece, however different
 the result looks. This skill is the gate in front of every move, and the audit behind it.
 
@@ -182,7 +182,8 @@ PASS).
 **Calibrated on this tree** (2026-11-30, against Quake and Quake II): every MPL file passes (28
 idioms reviewed); on the GPL side the gate catches the code known to follow the classic sources
 (the checksum tables, the native game ABI, the brush trace's sweep, the fly move as a
-translation). Change a threshold or the idiom rule only with both runs, before and after, in the
+translation). Quake III Arena joined on 2026-12-02 (its bundled zlib copy excluded: our deflate and
+inflate follow the same RFC 1951): the MPL tree passes with 39 reviewed. Change a threshold or the idiom rule only with both runs, before and after, in the
 PR: the MPL tree clean and the GPL side still caught.
 
 The report is **blind** unless `--show-source` is given: our files, lines and functions, and
@@ -212,8 +213,8 @@ When it flags a function of ours:
 3. Never list a unit to make a rewrite pass, and never raise a threshold to make the tree pass.
 
 **Adding a GPL source** (a new classic game, a community client, a mod's source): add its entry
-to `gpl-sources.json` (name, repository, pinned commit, licence, and `exclude` for vendor code that
-is not the GPL source itself) in the PR that first reads it for this tree, and run `make
+to `gpl-sources.json` (name, repository, pinned commit, licence, and `exclude`, directories or
+single files, for vendor code that is not the GPL source itself) in the PR that first reads it for this tree, and run `make
 gpl-audit` in that PR. A source not in the manifest is a source the audit cannot see.
 
 ## 6. The tree audit: our own code across the licence line

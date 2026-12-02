@@ -952,7 +952,7 @@ weapons and armour are a fourth choice, § Weapons and armour):
 | Choice | What it picks | Today | Later |
 | --- | --- | --- | --- |
 | **Content** (the profile) | the packs and game directories on the search path, the map, model and sound formats, the palette and the menus' pictures, the content rules (which episodes the packs open) | Quake (BSP 29, MDL) | Quake II (BSP 38, its models), the third (BSP 46) |
-| **Program** | the rules of the game: a QC program of a known layout, or a C++ mod (`engine/mod`) | the multiplayer layout; the single-player layout (M18s) | Quake II's rules as a C++ mod, written clean-room |
+| **Program** | the rules of the game: a QC program of a known layout, or a C++ mod (`engine/mod`) | the multiplayer layout; the single-player layout (M18s) | Quake II's rules as a C++ mod |
 | **Movement** | the player move: `sv_playermove arena`, `original`, or a profile's own | both (M18s) | Quake II's move |
 
 ```
@@ -1333,8 +1333,9 @@ being full.
 
 Quake II was carried in by these steps, in this order, and a third classic game follows them.
 Each step names where Quake II's work lives, so the third's is a file of its own beside it. Every
-step lands with its test and its lab. The source of any GPL program is read only by a reader
-(the `clean-room` skill).
+step lands with its test and its lab. The game's source is read directly for code in the GPL
+directories of its own tier, and through the clean room for anything bound for the engine
+(§ Licensing and the clean room).
 
 1. **The content row** (`genres/classic/content/profile.hpp`'s `Profile`): the base folder, the
    multiplayer folder, the pack names, the asset kinds (folders and extensions), the palette in
@@ -1383,7 +1384,7 @@ step lands with its test and its lab. The source of any GPL program is read only
 
 ## Licensing and the clean room
 
-**Two licences.** The engine, Fall Line and the genre plugins are under the Mozilla Public License
+**Three tiers.** The engine, Fall Line and the genre plugins are under the Mozilla Public License
 2.0 (`LICENSE`), so a game on the engine keeps its own licence. The classic-game port is under the
 GNU General Public License, version 2 or (at your option) any later version
 (`LICENSES/GPL-2.0.txt`): the classic formats and the first-person move (`genres/brush`, `morph`,
@@ -1391,10 +1392,13 @@ GNU General Public License, version 2 or (at your option) any later version
 `classicenhance`) and this game, `games/shooters_edge`, each with a `LICENSE.md` (README §
 License). MPL-2.0 is
 GPL-compatible, so Shooter's Edge links the engine and the whole program is GPL; MPL code never
-depends on GPL code (`tools/check-plugins.mjs`). Version 2 or later is what the classic games
-themselves say, checked against each source's own notice:
+depends on GPL code (`tools/check-plugins.mjs`). The third tier is GPL-3.0-or-later: a game module
+whose source is under version 3 (Doom 3's, M66), in a folder of its own. Each classic game is a
+module picked at build time (`SE_GAMES`), and a build goes out under the highest tier it includes
+(`BUILD-LICENCE.txt`). Version 2 or later is what the classic games themselves say, checked
+against each source's own notice:
 
-| Source | Its licence, as its files state it | Into GPL-2.0-or-later? |
+| Source | Its licence, as its files state it | Read directly for GPL-2.0-or-later code? |
 | --- | --- | --- |
 | Quake and QuakeWorld (id Software's release) | GPL v2 "or (at your option) any later version", every file | Yes |
 | Quake II (id Software's release) | GPL v2 or any later version, every file | Yes |
@@ -1405,16 +1409,17 @@ themselves say, checked against each source's own notice:
 | ezQuake, MVDSV, KTX | GPL v2 or any later version, every file | Yes |
 | Frogbot | Released as "GPL" with no version (a forum post); GPL v2 §9 then lets a user pick any version | Yes |
 | Doom and Doom II (id's linuxdoom release) | The GPL v2 text in `LICENSE.TXT` with no version in the files (GPL v2 § 9: any version); id's later copy in Doom 3 BFG's `doomclassic/` says v3 or later | Yes: read the linuxdoom release, not the BFG copy |
-| Doom 3 (id Software's release) | GPL v3 or any later version, plus id's additional terms (warranty, liability, notices and trademarks, origin, indemnification: all of the kinds GPL v3 § 7 allows) | Not yet: when its port starts (M66), the GPL side moves to v3 (below) |
+| Doom 3 (id Software's release) | GPL v3 or any later version, plus id's additional terms (warranty, liability, notices and trademarks, origin, indemnification: all of the kinds GPL v3 § 7 allows) | No: read directly only for Doom 3's own GPL-3.0-or-later module; the clean room for every other destination (below) |
 | Quake 4 | Only the game code's SDK, under id/Raven's proprietary licence; its engine is Doom 3's | No: the clean room (below) |
 
 Every source but Doom 3 says "version 2, or any later version", so the GPL side is
-GPL-2.0-or-later, the same terms as the games it plays. "Or later" is what keeps Doom 3 open: when
-its port starts (M66), the GPL side's notices move to GPL-3.0-or-later (the `LICENSE.md` files,
-`LICENSES/`, `tools/check-plugins.mjs`) and Doom 3's code comes in under v3 with its additional
-terms; every file we wrote, and every v2-or-later source, already allows that. Until then two
-kinds of source stay out: Doom 3's own code (v3 only) and GPL v2-only code (it would close the
-door to v3).
+GPL-2.0-or-later, the same terms as the games it plays, and it stays there. Doom 3's code comes in
+under v3 with its additional terms in its own module alone (`games/shooters_edge/d3/`, its
+`LICENSE.md`), so only a build that includes Doom 3 is GPL-3.0-or-later as a whole; "or later" is
+what lets the GPL-2.0-or-later code be part of that build. No GPL-2.0-or-later directory depends
+on the GPL-3.0 module (`tools/check-plugins.mjs`), and what Doom 3 shares with other games (its
+formats' readers) is written in the GPL-2.0-or-later plugins from public descriptions and
+clean-room facts. GPL v2-only code stays out of every tier.
 
 **GPL source is read, for GPL code.** For code that lands in a GPL directory, source under a
 GPL-2.0-or-later-compatible licence (the table's "Yes" rows, and permissive code) is read directly: an agent clones it beside this checkout (read-only, the
@@ -1425,6 +1430,15 @@ own terms, never by where it came from. The notes under `porting/` remain the pl
 learned and from which file. Code that lands in an MPL directory (the engine, Fall Line, the
 genre plugins) never takes GPL code: what it needs from GPL source comes
 through the clean room. A piece that needs GPL code is built in a GPL directory instead.
+
+**One licence per session.** A session that reads GPL source writes code only in directories of
+that same licence: Quake's GPL-2.0-or-later source for GPL-2.0-or-later code, never MPL code and
+never a GPL-3.0 module; Doom 3's GPL-3.0 source for Doom 3's own module and nowhere else. The read
+is recorded (`node tools/lift.mjs read`, and the read hook on its own), `make precheck` refuses
+code changed elsewhere, and `make gpl-audit` holds every MPL file against the listed GPL sources
+(`lift` skill). So a classic game's port reads its source freely inside the shooter's code, and
+only a lift up to the engine, or from Doom 3's module down to the shared shooter code, is a
+clean-room job on a roadmap row of its own.
 
 **Code carried over keeps its notice.** Where a file copies or closely translates GPL code (a
 table of values, a routine kept line for line because its bits must match), the file's header
@@ -1447,9 +1461,9 @@ input), a lab runs an existing server or client as a separate program, never lin
 committed (fetched and built in the lab's own cache), feeds it scripted inputs and records what
 comes out; our code is held to those recordings by a lab with a tolerance (`se-parity`).
 
-**Anything else goes through the clean room.** GPL source for MPL code, and source whose licence is
-not compatible with GPL-2.0-or-later (Quake 4's SDK, unRAR's source, a platform's SDK, GPL v2-only
-code, code with no licence), may not be copied, so it is read only by a READER in a separate session, and the
+**Anything else goes through the clean room.** GPL source for MPL code, GPL-3.0 source for
+GPL-2.0-or-later code, and source whose licence no tier can take (Quake 4's SDK, unRAR's source, a
+platform's SDK, GPL v2-only code, code with no licence), may not be copied, so it is read only by a READER in a separate session, and the
 implementer builds from the reader's facts and black-box measurements alone (the `clean-room`
 skill). Copyright protects code, not functionality, file formats or protocols, so a clean
 reimplementation of them is ours to license.
