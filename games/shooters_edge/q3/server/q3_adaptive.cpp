@@ -25,9 +25,9 @@ namespace shooters_edge::net {
 namespace {
 
 constexpr int16_t kNone = -1;
-constexpr int kNotSent = 256;                // the leaf "a byte value not sent before"
-constexpr int kInner = 257;                  // a node with two children
-constexpr int kMostNodes = 2 * 256 + 1;      // that leaf, and a leaf and an inner node a byte value
+constexpr int kNotSent = 256;            // the leaf "a byte value not sent before"
+constexpr int kInner = 257;              // a node with two children
+constexpr int kMostNodes = 2 * 256 + 1;  // that leaf, and a leaf and an inner node a byte value
 
 struct Node {
   int16_t parent = kNone, left = kNone, right = kNone;
@@ -218,7 +218,8 @@ std::vector<uint8_t> q3_adaptive_unpack(std::span<const uint8_t> packed, size_t 
       break;
     }
     int16_t n = tree.root;
-    while (n != kNone && tree.at(n).symbol == kInner) n = r.get() ? tree.at(n).right : tree.at(n).left;
+    while (n != kNone && tree.at(n).symbol == kInner)
+      n = r.get() ? tree.at(n).right : tree.at(n).left;
     int symbol = n == kNone ? 0 : tree.at(n).symbol;
     if (symbol == kNotSent) {
       symbol = 0;

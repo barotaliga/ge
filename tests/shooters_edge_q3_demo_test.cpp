@@ -117,7 +117,7 @@ TEST(a_block_that_is_no_message_is_refused_with_its_place) {
   cl::Q3DemoFacts facts;
   CHECK(!cl::q3_demo_facts(file, facts, error));
   CHECK(error.find("block 1 at byte " + std::to_string(second)) != std::string::npos);
-  CHECK(error.find("next:") != std::string::npos);
+  CHECK(error.find("damaged") != std::string::npos);
   // A block whose bytes are not a message.
   file = cl::write_q3_demo({});
   for (size_t i = second + 12; i < second + 40; i++) file[i] = 0xFF;
