@@ -224,7 +224,8 @@ bool same_client(const Q3ServerSlot& slot, const Address& from, uint16_t qport) 
          (slot.channel.qport == qport || from.port == slot.address.port);
 }
 
-void answer_challenge(Q3ServerEnd& end, const Address& from, int32_t now_ms) {
+void answer_challenge(Q3ServerEnd& end, const Address& from, std::string_view asked,
+                      int32_t now_ms) {
   // The one this address holds and has not used, or the oldest's place.
   size_t at = end.challenges.size(), oldest = 0;
   for (size_t i = 0; i < end.challenges.size(); i++) {
@@ -244,7 +245,12 @@ void answer_challenge(Q3ServerEnd& end, const Address& from, int32_t now_ms) {
     c.connected = false;
   }
   end.challenges_sent++;
-  put_text(end, from, "challengeResponse " + std::to_string(end.challenges[at].challenge));
+  std::string answer = "challengeResponse " + std::to_string(end.challenges[at].challenge);
+  if (end.offer) {
+    const std::string words = end.offer(from, asked);
+    if (!words.empty()) answer += " " + words;
+  }
+  put_text(end, from, answer);
 }
 
 void refuse(Q3ServerEnd& end, const Address& from, std::string_view why) {
@@ -475,9 +481,11 @@ void q3_server_receive(Q3ServerEnd& end, const Address& from, std::span<const ui
   if (q3_is_out_of_band(datagram)) {
     Q3OobPacket packet;
     if (!q3_read_oob(datagram, packet)) return;
-    if (q3_same_word(packet.command(), "getchallenge"))
-      answer_challenge(end, from, now_ms);
-    else if (q3_same_word(packet.command(), "connect"))
+    if (q3_same_word(packet.command(), "getchallenge")) {
+      std::string asked(packet.word(1));
+      if (!packet.word(2).empty()) asked += " " + std::string(packet.word(2));
+      answer_challenge(end, from, asked, now_ms);
+    } else if (q3_same_word(packet.command(), "connect"))
       answer_connect(end, from, packet.word(1), now_ms);
     return;
   }

@@ -161,6 +161,7 @@ void take_out_of_band(Q3ClientEnd& end, const Address& from, std::span<const uin
   if (q3_same_word(command, "challengeResponse")) {
     if (end.stage != Q3ClientStage::asking) return;
     end.challenge = q3_number(packet.word(1));
+    end.offered = std::string(packet.word(2));
     end.stage = Q3ClientStage::connecting;
     end.server = from;
     end.tries = 0;
@@ -246,7 +247,8 @@ void q3_client_frame(Q3ClientEnd& end, int32_t now_ms) {
       end.step_ms = now_ms;
       end.tries++;
       if (end.stage == Q3ClientStage::asking) {
-        put(end, q3_oob_text("getchallenge"));
+        put(end, q3_oob_text(end.config.ask.empty() ? std::string("getchallenge")
+                                                    : "getchallenge " + end.config.ask));
         return;
       }
       std::string info = end.config.info.substr(0, kQ3InfoChars - 1);

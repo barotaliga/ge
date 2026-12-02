@@ -202,7 +202,8 @@ struct Scene {
   Atlas palette_indices;
   // THE COLOURMAP (`set_colormap`): kColormapRows rows of 256 colours, sRGB RGBA8, row r the
   // palette's colours at the r-th light level, 0 the brightest, then a row of the palette itself
-  // (kPaletteRow: what an unlit texel shows); empty until a game sets it.
+  // (kPaletteRow: what an unlit texel shows), then the game's blend table where it has one
+  // (kBlendRows rows from kBlendRow); empty until a game sets it.
   Atlas colormap;
   // The lightmaps, a luxel's border round each, in `light_layers` layers stacked down the atlas:
   // layer k holds every face's k-th style (a face's place the same in each).
@@ -293,6 +294,12 @@ inline constexpr uint8_t kFlatSurface[4] = {128, 128, 255, 191};
 inline constexpr uint32_t kColormapRows = 64;
 // The colourmap atlas's row past the light levels: the palette as it is.
 inline constexpr uint32_t kPaletteRow = kColormapRows;
+// THE BLEND TABLE a game's colourmap may carry after its light levels (kBlendRows more rows of 256
+// indices in `rows`): row a, column b the palette index that two thirds of a's colour over a third
+// of b's shows as. The software look draws a see-through face through it (bsp.wgsl's
+// `soft_blend`); the atlas holds it from kBlendRow, resolved to colours like the rest.
+inline constexpr uint32_t kBlendRows = 256;
+inline constexpr uint32_t kBlendRow = kPaletteRow + 1;
 bool set_colormap(Scene& scene, std::span<const uint8_t> rows, std::span<const uint8_t> palette);
 
 // The map `path` in `pack` read and made ready, with `palette` (768 bytes) for its pixels.
