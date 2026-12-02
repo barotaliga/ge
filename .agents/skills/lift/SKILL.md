@@ -199,7 +199,9 @@ implementer.
 every tracked C and C++ file on the MPL-2.0 side (the vendored libm and third-party code aside),
 and runs the gate over all of them at once. It is **strict**: an unreviewed WARN fails it as a
 FAIL does. CI's `gpl-audit` job runs it on every pull request, in the queue and on main, and
-`make precheck` runs it when the change reaches C or C++ or the audit itself.
+`make precheck` runs it on the changed MPL-2.0 files (`--ours=<files>`: the whole side is still
+read, so an idiom is counted as in the whole run; about 20 seconds), and whole when the audit
+itself changes (its tool, its lists, the manifest; about four minutes).
 
 When it flags a function of ours:
 
@@ -215,8 +217,13 @@ When it flags a function of ours:
 
 **Adding a GPL source** (a new classic game, a community client, a mod's source): add its entry
 to `gpl-sources.json` (name, repository, pinned commit, licence, and `exclude`, directories or
-single files, for vendor code that is not the GPL source itself) in the PR that first reads it for this tree, and run `make
-gpl-audit` in that PR. A source not in the manifest is a source the audit cannot see.
+single files, for vendor code that is not the GPL source itself) in the PR that first reads it for
+this tree, and run `make gpl-audit` and `make gpl-trace` in that PR. A source that grew out of a
+game already listed (a community client, a server, a mod) says so with `forkOf: <that game's
+name>`: its own code counts toward what is an idiom, the code it carries of its game does not, so
+listing a fork never hides a trace to the game it came from. A source not in the manifest is a
+source the audits cannot see. The manifest holds the three classic games' releases and the
+community clients, servers and mods read for their ports.
 
 ## 6. The tree audit: our own code across the licence line
 
@@ -252,7 +259,8 @@ side (the tests named for a GPL plugin and the working area's harnesses included
 source in `gpl-sources.json`, by § 4's scores and verdicts, as strict as § 5: an unlisted WARN
 fails as a FAIL does. CI's `gpl-audit` job runs it whole on every pull request; `make precheck`
 runs it on the changed GPL files (`--ours=<files>`: the whole GPL side is still read, so an idiom
-is counted as in the whole run), and whole when the tool or its lists change. About 80 seconds.
+is counted as in the whole run; about 20 seconds), and whole when the tool or its lists change
+(about four minutes).
 
 When it flags a function of yours (you are in a session of that licence, § 0):
 
@@ -269,8 +277,9 @@ When it flags a function of yours (you are in a session of that licence, § 0):
    never listed this way: only the bytes something outside the tree depends on.
 3. **A trace that waits for its rewrite** is listed with `"open": true` and the roadmap row that
    owns it (`"row"`): it prints as OPEN on every run and fails nothing, and its entry goes in the
-   PR that rewrites it. The first run (2026-12-02: 81 units of 20,837, 22 fail and 59 warn) was
-   listed this way under M72a to M72d. A NEW rewrite is never listed as open: it lands passing.
+   PR that rewrites it. The traces found on 2026-12-02 (171 units of 21,178, 44 fail and 127
+   warn, against the classic games and the community sources) are listed this way under M72a to
+   M72d. A NEW rewrite is never listed as open: it lands passing.
 4. An entry that no longer matches anything fails the run as stale: delete it.
 
 A source the manifest does not list is a source this audit cannot see: a community client or a

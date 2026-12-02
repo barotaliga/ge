@@ -158,7 +158,8 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   until it is rewritten (`lift` skill § 7).
   `make gpl-audit` (CI's `gpl-audit` job, and precheck) holds every MPL file, function by function,
   against every GPL source in `.agents/skills/lift/gpl-sources.json` (id Software's Quake,
-  Quake II and Quake III Arena today); a source is listed there before it is read for this tree.
+  Quake II and Quake III Arena, and the community clients, servers and mods read for their ports);
+  a source is listed there before it is read for this tree.
 - **THIS REPOSITORY IS PUBLIC.** Nothing sensitive goes in the tree, in workflow files or
   in repository variables: no tokens, keys, passwords, e-mail addresses, account or
   device ids, or paths under a home directory. Credentials live only in **GitHub

@@ -26,7 +26,8 @@
 //         or a translation's skeleton with struct >= 0.12 over >= 40 tokens,
 //         or >= 2 comment phrases, or a skeleton >= 0.85 alike with struct >= 0.20
 // Tokens matched count by evidence: a run that is an idiom (in 8 functions or more, a source's
-// functions counted once per name) counts for nothing, and a run repeating one pattern counts once.
+// functions counted once per name, a fork's only where no original game holds the run) counts for
+// nothing, and a run repeating one pattern counts once.
 //   pass  otherwise
 //
 //   node tools/similarity.mjs compare --source=<path>[,<path>...] --ours=<path>[,<path>...]
@@ -353,24 +354,43 @@ export function compare(ourUnits, srcUnits, pick = null) {
   const freq = new Map();
   for (const u of ourUnits) for (const g of hashSet(u)) freq.set(g, (freq.get(g) ?? 0) + 1);
   const named = new Map(); // run -> names of the source functions holding it
-  for (const u of srcUnits) for (const g of hashSet(u)) { let n = named.get(g); if (!n) named.set(g, (n = new Set())); n.add(u.name); }
+  // A fork (`fork`, the manifest's `forkOf`) counts only for runs no original game holds, its own
+  // code: forks keep a game's routine under names of their own, and counted in they would turn the
+  // routine itself into an idiom, so that listing a fork hid the traces to the game it came from.
+  const count = (u, g) => { let n = named.get(g); if (!n) named.set(g, (n = new Set())); n.add(u.name); };
+  for (const u of srcUnits) if (!u.fork) for (const g of hashSet(u)) count(u, g);
+  const games = new Set(named.keys());
+  for (const u of srcUnits) if (u.fork) for (const g of hashSet(u)) if (!games.has(g)) count(u, g);
   for (const [g, n] of named) freq.set(g, (freq.get(g) ?? 0) + n.size);
   const common = new Set([...freq].filter(([, n]) => n >= COMMON).map(([g]) => g));
   const results = [];
   for (const o of ourUnits) {
     if (pick && !pick(o)) continue; // the idioms above still count every unit of ours
-    const votes = new Map();
+    const votes = new Map(), rare = new Map();
     const vote = (ix, gs, w) => {
       for (const g of gs) {
         const l = ix.get(g);
         if (!l || l.length > popular) continue;
-        for (const n of l) votes.set(n, (votes.get(n) ?? 0) + w);
+        const share = w / l.length; // a run few source functions hold says more than one many do
+        for (const n of l) { votes.set(n, (votes.get(n) ?? 0) + w); rare.set(n, (rare.get(n) ?? 0) + share); }
       }
     };
     vote(index, hashSet(o), 1);
     vote(skelIndex, gramSet(o.skeleton, 8), 1);
     vote(numIndex, gramSet(o.numbers, 3), 2);
-    const cands = [...votes.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map((e) => e[0]);
+    // Candidates by two counts: the ten that share the most runs, and the twelve that share the
+    // rarest (each run weighed by how few source functions hold it), two of one name at most there:
+    // forks keep a routine under its name, and near-copies of one function would crowd the rest out.
+    const cands = new Set([...votes.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map((e) => e[0]));
+    const taken = new Map();
+    let more = 12;
+    for (const [n] of [...rare.entries()].sort((a, b) => b[1] - a[1])) {
+      const had = taken.get(srcUnits[n].name) ?? 0;
+      if (had >= 2 && srcUnits[n].name !== "(file scope)") continue;
+      taken.set(srcUnits[n].name, had + 1);
+      cands.add(n);
+      if (--more === 0) break;
+    }
     let best = null;
     for (const n of cands) {
       const r = score(o, srcUnits[n], common);
@@ -535,7 +555,7 @@ function audit(args) {
     }
     // An excluded path is a directory (everything under it) or one file.
     const skip = (src.exclude ?? []).map((x) => join(dir, x));
-    for (const f of walk(dir, []).filter((f) => !skip.some((x) => f === x || f.startsWith(x + "/")))) srcUnits.push(...units(readFileSync(f, "latin1"), `${src.name}/${relative(dir, f)}`));
+    for (const f of walk(dir, []).filter((f) => !skip.some((x) => f === x || f.startsWith(x + "/")))) for (const u of units(readFileSync(f, "latin1"), `${src.name}/${relative(dir, f)}`)) srcUnits.push(src.forkOf ? Object.assign(u, { fork: true }) : u);
   }
   // --side=gpl is the trace audit: our GPL directories are rewrites of these same sources, and a
   // rewrite must not be traceable to what it was written from (lift skill § 7).
@@ -551,10 +571,11 @@ function audit(args) {
   const other = (named ?? []).filter((f) => isMpl(f) === gplSide);
   if (other.length && !gplSide) console.log(`similarity audit: skipping ${other.length} file(s) on the GPL side (${other[0]}...): they are held by --side=gpl (make gpl-trace)`);
   const mine = named ? named.filter((f) => !other.includes(f)) : sideFiles(gplSide);
-  // The trace audit of a few files still reads the whole GPL side: what counts as an idiom is
-  // counted over every unit of ours, so a file scores alone as it does in the whole run.
-  const pick = named && gplSide ? ((only) => (u) => only.has(u.file))(new Set(mine)) : null;
-  const ourUnits = (pick ? sideFiles(true) : mine).flatMap((f) => units(readFileSync(join(ROOT, f), "latin1"), f));
+  if (named && !mine.length) { console.log(`similarity audit: none of the files named is on the ${gplSide ? "GPL" : "MPL"} side; nothing to compare`); return 0; }
+  // An audit of a few files still reads its whole side: what counts as an idiom is counted over
+  // every unit of ours, so a file scores alone as it does in the whole run.
+  const pick = named ? ((only) => (u) => only.has(u.file))(new Set(mine)) : null;
+  const ourUnits = (pick ? sideFiles(gplSide) : mine).flatMap((f) => units(readFileSync(join(ROOT, f), "latin1"), f));
   const results = compare(ourUnits, srcUnits, pick);
   // A warn or a fail a person has looked at and found a coincidence is listed, with the reason;
   // anything else that is not a pass stops the audit. A unit that rises above its listed level

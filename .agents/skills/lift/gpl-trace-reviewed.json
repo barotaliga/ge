@@ -2,11 +2,59 @@
   "about": "Units of our GPL-side code that tools/similarity.mjs audit --side=gpl (make gpl-trace) flags against the sources in gpl-sources.json, each with why. A unit is matched by file and name; one that rises above its listed level is flagged again. `open: true` marks a trace not yet rewritten, with the roadmap row that owns it: it prints as OPEN on every run and fails nothing until the rewrite lands (then the entry goes). An entry without `open` is data that a file format or a protocol fixes, or an idiom, with the reason in words about our code. Never list a unit to make a new rewrite pass.",
   "reviewed": [
     {
+      "file": "games/shooters_edge/app/classic_models.cpp",
+      "name": "quat_mul",
+      "level": "fail",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/app/classic_models.cpp",
+      "name": "to_linear",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
       "file": "games/shooters_edge/app/effects.cpp",
       "name": "(file scope)",
       "level": "fail",
       "open": true,
       "why": "struct, numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/app/effects.cpp",
+      "name": "dynamic_light_at",
+      "level": "warn",
+      "open": true,
+      "why": "names",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/app/effects.cpp",
+      "name": "to_linear",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/classicenhance/labs/gpu_weapons_fire_lab.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/classicenhance/lightmaps.cpp",
+      "name": "linear_of",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
       "row": "M72d"
     },
     {
@@ -18,8 +66,40 @@
       "row": "M72d"
     },
     {
+      "file": "games/shooters_edge/classicenhance/planes.cpp",
+      "name": "srgb_to_linear",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/classicenhance/planes.cpp",
+      "name": "to_linear_table",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/classicenhance/planes.cpp",
+      "name": "to_srgb_table",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
       "file": "games/shooters_edge/client/cinematic.cpp",
       "name": "to_picture",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/client/companions.hpp",
+      "name": "(file scope)",
       "level": "warn",
       "open": true,
       "why": "struct",
@@ -34,6 +114,62 @@
       "row": "M72d"
     },
     {
+      "file": "games/shooters_edge/client/demo_heard.cpp",
+      "name": "print_lines",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/client/shells.cpp",
+      "name": "angles_of_turn",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/client/team_chat.cpp",
+      "name": "fun_glyph",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/client/world_fx.cpp",
+      "name": "hole_colour",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/client/world_fx.cpp",
+      "name": "wall_colour",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/client/world_fx.hpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/labs/gpu_map_overview_lab.cpp",
+      "name": "wash",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
       "file": "games/shooters_edge/labs/gpu_se_deaths_lab.cpp",
       "name": "in_mover",
       "level": "fail",
@@ -42,11 +178,43 @@
       "row": "M72d"
     },
     {
-      "file": "games/shooters_edge/menu/episodes.cpp",
-      "name": "(file scope)",
+      "file": "games/shooters_edge/labs/gpu_se_q1_speedruns_lab.cpp",
+      "name": "read_run",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/labs/gpu_se_rjump_lab.cpp",
+      "name": "parse_spot",
       "level": "warn",
       "open": true,
       "why": "names",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/labs/se_bhop_lab.cpp",
+      "name": "speed_colour",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/labs/se_people_lab.cpp",
+      "name": "read_one",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/labs/se_weapon_stage_lab.cpp",
+      "name": "arms",
+      "level": "fail",
+      "open": true,
+      "why": "struct",
       "row": "M72d"
     },
     {
@@ -82,9 +250,97 @@
       "row": "M72d"
     },
     {
-      "file": "games/shooters_edge/q2/client/q2_demo_dm2.cpp",
-      "name": "entity_delta",
+      "file": "games/shooters_edge/net/qw_delta.cpp",
+      "name": "read_entity_record",
       "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/net/qw_qtv.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/net/qw_qtv.cpp",
+      "name": "keccak",
+      "level": "fail",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/net/qw_svc.cpp",
+      "name": "read_layout",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/net/qw_svc.cpp",
+      "name": "write_layout",
+      "level": "fail",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/q2/bots/q2_arsenal.cpp",
+      "name": "q2_item_ammo",
+      "level": "warn",
+      "open": true,
+      "why": "struct, skeleton",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/client/q2_demo_dm2.cpp",
+      "name": "temp_entity",
+      "level": "fail",
+      "open": true,
+      "why": "numbers",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/client/q2_listen.cpp",
+      "name": "q2_listen_named",
+      "level": "fail",
+      "open": true,
+      "why": "numbers",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/client/q2_temp_fx.hpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/hud/q2_layout.cpp",
+      "name": "layout_text",
+      "level": "fail",
+      "open": true,
+      "why": "struct",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/hud/q2_layout.cpp",
+      "name": "run_layout",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/menu/q2_pages.cpp",
+      "name": "(file scope)",
+      "level": "fail",
       "open": true,
       "why": "struct",
       "row": "M72c"
@@ -95,6 +351,14 @@
       "level": "fail",
       "open": true,
       "why": "struct, names, numbers",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/net/q2_mvd_relay_viewers.cpp",
+      "name": "use",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
       "row": "M72c"
     },
     {
@@ -146,11 +410,35 @@
       "row": "M72c"
     },
     {
+      "file": "games/shooters_edge/q2/server/q2_fight.cpp",
+      "name": "shot_kind",
+      "level": "warn",
+      "open": true,
+      "why": "skeleton",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/server/q2_items.cpp",
+      "name": "sq_new_body",
+      "level": "fail",
+      "open": true,
+      "why": "struct",
+      "row": "M72c"
+    },
+    {
       "file": "games/shooters_edge/q2/server/q2_map.cpp",
       "name": "map_spawn",
       "level": "warn",
       "open": true,
       "why": "struct",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/server/q2_mapfix.cpp",
+      "name": "q2_vis_patch",
+      "level": "fail",
+      "open": true,
+      "why": "numbers",
       "row": "M72c"
     },
     {
@@ -163,6 +451,22 @@
     },
     {
       "file": "games/shooters_edge/q2/server/q2_powers.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/server/q2_screens.cpp",
+      "name": "in_steps",
+      "level": "warn",
+      "open": true,
+      "why": "skeleton",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/server/q2_targets.cpp",
       "name": "(file scope)",
       "level": "warn",
       "open": true,
@@ -194,6 +498,14 @@
       "row": "M72c"
     },
     {
+      "file": "games/shooters_edge/q2/server/q2_wire.cpp",
+      "name": "write_entity",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72c"
+    },
+    {
       "file": "games/shooters_edge/q3/server/q3_delta.cpp",
       "name": "read_command_body",
       "level": "warn",
@@ -210,19 +522,51 @@
       "row": "M72d"
     },
     {
-      "file": "games/shooters_edge/rules/campaign_ai.cpp",
-      "name": "found_target",
-      "level": "warn",
-      "open": true,
-      "why": "comments",
-      "row": "M72b"
-    },
-    {
       "file": "games/shooters_edge/rules/campaign_q2.hpp",
       "name": "sq_word",
       "level": "warn",
       "open": true,
       "why": "struct",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/rules/common_quake.cpp",
+      "name": "slot_number",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/rules/common_util.cpp",
+      "name": "set_movedir",
+      "level": "warn",
+      "open": true,
+      "why": "struct, names",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/rules/common_weapons.cpp",
+      "name": "ammo_bit",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/rules/common_weapons.cpp",
+      "name": "weapon_rank",
+      "level": "fail",
+      "open": true,
+      "why": "struct",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/server/bi_message.cpp",
+      "name": "bi_particle",
+      "level": "warn",
+      "open": true,
+      "why": "skeleton",
       "row": "M72b"
     },
     {
@@ -242,8 +586,32 @@
       "row": "M72b"
     },
     {
+      "file": "games/shooters_edge/server/campaign_episodes.cpp",
+      "name": "centre",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/server/catalogue.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "open": true,
+      "why": "numbers",
+      "row": "M72b"
+    },
+    {
       "file": "games/shooters_edge/server/commands.cpp",
       "name": "(file scope)",
+      "level": "warn",
+      "open": true,
+      "why": "names",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/server/commands.cpp",
+      "name": "run_server_command",
       "level": "warn",
       "open": true,
       "why": "names",
@@ -285,6 +653,14 @@
       "file": "games/shooters_edge/sim/mod_api.hpp",
       "name": "(file scope)",
       "level": "fail",
+      "open": true,
+      "why": "struct",
+      "row": "M72b"
+    },
+    {
+      "file": "games/shooters_edge/sim/mod_host.cpp",
+      "name": "base_hook",
+      "level": "warn",
       "open": true,
       "why": "struct",
       "row": "M72b"
@@ -338,9 +714,57 @@
       "row": "M72b"
     },
     {
+      "file": "games/shooters_edge/view/weapons.cpp",
+      "name": "weapon_mount",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "genres/brush/app/bsp_draw.cpp",
+      "name": "prepare_bsp",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "genres/brush/app/bsp_fog.cpp",
+      "name": "map_flat_fog",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "genres/brush/app/bsp_sky.cpp",
+      "name": "deal_night",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
       "file": "genres/brush/app/bsp_sky.cpp",
       "name": "far_site_of",
       "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "genres/brush/app/draw_data.cpp",
+      "name": "linear_of",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "genres/brush/app/overview_floors.cpp",
+      "name": "overview_floors",
+      "level": "fail",
       "open": true,
       "why": "struct",
       "row": "M72d"
@@ -370,12 +794,60 @@
       "row": "M72d"
     },
     {
+      "file": "genres/brush/fixture.cpp",
+      "name": "write_bsp",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "genres/brush/labs/map_build_lab.cpp",
+      "name": "lab_palette",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
       "file": "genres/brush/trace.cpp",
       "name": "box_side",
       "level": "warn",
       "open": true,
       "why": "struct",
       "row": "M72a"
+    },
+    {
+      "file": "genres/brush/trace.cpp",
+      "name": "clip",
+      "level": "fail",
+      "open": true,
+      "why": "translation",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/brush/trace.cpp",
+      "name": "node_sweep",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/content/cin.cpp",
+      "name": "open_cin",
+      "level": "warn",
+      "open": true,
+      "why": "translation",
+      "row": "M72d"
+    },
+    {
+      "file": "genres/classic/content/soundtrack.cpp",
+      "name": "q2_remap_track",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
     },
     {
       "file": "genres/classic/protocol/wire.cpp",
@@ -386,11 +858,51 @@
       "row": "M72d"
     },
     {
+      "file": "genres/classic/q2_arms.hpp",
+      "name": "q2_kick_at",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72a"
+    },
+    {
       "file": "genres/classic/q2_body.hpp",
       "name": "(file scope)",
       "level": "warn",
       "open": true,
       "why": "numbers",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q2_look.cpp",
+      "name": "shell_colour",
+      "level": "fail",
+      "open": true,
+      "why": "numbers",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q2_monster_kinds.hpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "open": true,
+      "why": "struct",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q2_monster_poses.hpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q2_move.cpp",
+      "name": "air_move",
+      "level": "warn",
+      "open": true,
+      "why": "translation",
       "row": "M72a"
     },
     {
@@ -434,6 +946,14 @@
       "row": "M72a"
     },
     {
+      "file": "genres/classic/q2_view.cpp",
+      "name": "step_q2_view",
+      "level": "fail",
+      "open": true,
+      "why": "numbers",
+      "row": "M72a"
+    },
+    {
       "file": "genres/classic/q3_body.hpp",
       "name": "q3_blast_distance",
       "level": "warn",
@@ -463,6 +983,22 @@
       "level": "warn",
       "open": true,
       "why": "translation",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q3_move_scenarios.cpp",
+      "name": "random_walk",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/classic/q3_move.cpp",
+      "name": "accelerate",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
       "row": "M72a"
     },
     {
@@ -578,6 +1114,22 @@
       "row": "M72d"
     },
     {
+      "file": "genres/classic/weapon_predict.cpp",
+      "name": "weapon_best",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/morph/carry.cpp",
+      "name": "fit_rigid",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
       "file": "genres/move/wire.hpp",
       "name": "(file scope)",
       "level": "warn",
@@ -586,8 +1138,32 @@
       "row": "M72a"
     },
     {
-      "file": "genres/progs/qc_compile.cpp",
-      "name": "Compiler::constant_value",
+      "file": "genres/progs/layout.cpp",
+      "name": "type_name",
+      "level": "warn",
+      "open": true,
+      "why": "skeleton",
+      "row": "M72d"
+    },
+    {
+      "file": "genres/progs/localized.cpp",
+      "name": "to_classic",
+      "level": "fail",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "genres/progs/stdlib.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "genres/progs/vm.cpp",
+      "name": "engine_string",
       "level": "warn",
       "open": true,
       "why": "struct",
@@ -600,6 +1176,14 @@
       "open": true,
       "why": "names",
       "row": "M72d"
+    },
+    {
+      "file": "genres/shooter/hull.cpp",
+      "name": "check_networked",
+      "level": "warn",
+      "open": true,
+      "why": "translation",
+      "row": "M72a"
     },
     {
       "file": "genres/shooter/hull.cpp",
@@ -616,6 +1200,38 @@
       "open": true,
       "why": "translation",
       "row": "M72a"
+    },
+    {
+      "file": "genres/shooter/pmove.cpp",
+      "name": "nudge",
+      "level": "warn",
+      "open": true,
+      "why": "names",
+      "row": "M72a"
+    },
+    {
+      "file": "genres/shooterbots/aim.cpp",
+      "name": "aim_profile",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "genres/shooterbots/fighter_items.cpp",
+      "name": "on_the_way_bar",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "genres/shooterbots/map_hurt.cpp",
+      "name": "push_carries_into",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
     },
     {
       "file": "porting/parity/q3-arms/harness.c",
@@ -650,6 +1266,22 @@
       "row": "M72d"
     },
     {
+      "file": "porting/parity/q3-move/harness.c",
+      "name": "(file scope)",
+      "level": "warn",
+      "open": true,
+      "why": "names",
+      "row": "M72d"
+    },
+    {
+      "file": "tests/brush_compile_test.cpp",
+      "name": "hollow",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
       "file": "tests/brush_sky_box_test.cpp",
       "name": "turned",
       "level": "fail",
@@ -658,7 +1290,79 @@
       "row": "M72d"
     },
     {
+      "file": "tests/classic_content_web_downloads_test.cpp",
+      "name": "TEST",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "tests/progs_stdlib_test.cpp",
+      "name": "TEST",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "tests/shooter_pmove_tool_test.cpp",
+      "name": "TEST",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
       "file": "tests/shooter_usercmd_test.cpp",
+      "name": "TEST",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "tests/shooter_weapon_groups_test.cpp",
+      "name": "TEST",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "tests/shooterbots_circle_jump_test.cpp",
+      "name": "circle",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "tests/shooters_edge_q2_look_test.cpp",
+      "name": "TEST",
+      "level": "fail",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "tests/shooters_edge_q2_match_test.cpp",
+      "name": "TEST",
+      "level": "warn",
+      "open": true,
+      "why": "translation",
+      "row": "M72d"
+    },
+    {
+      "file": "tests/shooters_edge_q2_screen_test.cpp",
+      "name": "TEST",
+      "level": "warn",
+      "open": true,
+      "why": "numbers",
+      "row": "M72d"
+    },
+    {
+      "file": "tests/shooters_edge_qc_monster_test.cpp",
       "name": "TEST",
       "level": "warn",
       "open": true,

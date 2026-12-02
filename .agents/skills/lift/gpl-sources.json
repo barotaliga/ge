@@ -1,5 +1,5 @@
 {
-  "about": "The GPL sources our MPL-2.0 code is held apart from (lift skill). tools/similarity.mjs audit fetches each at its commit into .cache/gpl-sources/ and checks every MPL file against all of them; CI's gpl-audit job runs it. Add a source here before anyone reads it for this tree.",
+  "about": "The GPL sources our code is held apart from (lift skill): the classic games' source releases and the community clients, servers and mods read for their ports. tools/similarity.mjs audit fetches each at its commit into .cache/gpl-sources/ and checks every MPL file against all of them (make gpl-audit: no GPL code in the engine) and every file of our GPL directories too (make gpl-trace: no rewrite traceable to what it was written from); CI's gpl-audit job runs both. Add a source here before anyone reads it for this tree.",
   "sources": [
     {
       "name": "quake",
@@ -38,6 +38,155 @@
         "code/qcommon/unzip.h"
       ],
       "excludeWhy": "third-party code shipped beside the game under its own terms (a C compiler, the JPEG library, the editor and its libraries, a spline library) and the release's bundled zlib copy (zlib licence), not its GPL code"
+    },
+    {
+      "name": "q2pro",
+      "title": "Q2PRO (a community Quake II client and server)",
+      "repo": "https://github.com/q2pro/q2pro",
+      "commit": "601a8df8433b0c50dbbe37c0716c3793fff140a7",
+      "licence": "GPL-2.0-or-later",
+      "forkOf": "quake2"
+    },
+    {
+      "name": "aqtion",
+      "title": "AQtion's Q2PRO (a community Quake II client and server with its game library)",
+      "repo": "https://github.com/actionquake/q2pro",
+      "commit": "6400f7e97309554b2b22fe4b2a1ec4803be7ee50",
+      "licence": "GPL-2.0-or-later",
+      "forkOf": "quake2",
+      "exclude": [
+        "extern"
+      ],
+      "excludeWhy": "a vendor SDK header shipped beside the client, not its GPL code"
+    },
+    {
+      "name": "yquake2",
+      "title": "Yamagi Quake II (a community Quake II client)",
+      "repo": "https://github.com/yquake2/yquake2",
+      "commit": "8c17c960f8079506956897e1b8e33e094e0e015a",
+      "licence": "GPL-2.0-or-later",
+      "forkOf": "quake2",
+      "exclude": [
+        "src/client/refresh/files/stb_image.h",
+        "src/client/refresh/files/stb_image_resize.h",
+        "src/client/vid/header/stb_image_write.h",
+        "src/client/sound/header/stb_vorbis.h",
+        "src/client/refresh/gl1/glad-gles1",
+        "src/client/refresh/gl3/glad-gles3",
+        "src/client/refresh/gl3/glad",
+        "src/common/unzip",
+        "src/client/refresh/gl3/header/HandmadeMath.h"
+      ],
+      "excludeWhy": "third-party libraries shipped beside the client under their own terms (image and sound decoders, generated GL loaders, a zip reader, a public-domain math header), not its GPL code"
+    },
+    {
+      "name": "r1q2",
+      "title": "R1Q2 (a community Quake II client and server, archived)",
+      "repo": "https://github.com/tastyspleen/r1q2-archive",
+      "commit": "dfe96b760572afb74fcdfdf773b0e6ca96e1d813",
+      "licence": "GPL-2.0-or-later",
+      "forkOf": "quake2",
+      "exclude": [
+        "qcommon/ioapi.c",
+        "qcommon/ioapi.h",
+        "qcommon/unzip.c",
+        "qcommon/unzip.h",
+        "ref_gl/glext.h",
+        "win32/wglext.h"
+      ],
+      "excludeWhy": "a zlib-licensed zip reader and vendor GL headers shipped beside the client, not its GPL code"
+    },
+    {
+      "name": "opentdm",
+      "title": "OpenTDM (a community Quake II match mod)",
+      "repo": "https://github.com/packetflinger/opentdm",
+      "commit": "158cae172371bd8407472831cd7f7b3486208960",
+      "licence": "GPL-2.0-or-later",
+      "forkOf": "quake2",
+      "exclude": [
+        "deps"
+      ],
+      "excludeWhy": "prebuilt third-party libraries' headers shipped beside the mod, not its GPL code"
+    },
+    {
+      "name": "mvdsv",
+      "title": "MVDSV (a community QuakeWorld server)",
+      "repo": "https://github.com/QW-Group/mvdsv",
+      "commit": "3333323a09080a1e181cdddd13fda863f0bf2e6c",
+      "licence": "GPL-2.0-or-later",
+      "forkOf": "quake",
+      "exclude": [
+        "src/pcre"
+      ],
+      "excludeWhy": "a BSD-licensed regular expression library shipped beside the server, not its GPL code"
+    },
+    {
+      "name": "ezquake",
+      "title": "ezQuake (a community QuakeWorld client)",
+      "repo": "https://github.com/QW-Group/ezquake-source",
+      "commit": "2d9474a831a3b94b939c3cdf94e243bc71ee2d31",
+      "licence": "GPL-2.0-or-later",
+      "forkOf": "quake"
+    },
+    {
+      "name": "ktx",
+      "title": "KTX (a community QuakeWorld match mod)",
+      "repo": "https://github.com/QW-Group/ktx",
+      "commit": "552568c287d0db3170ac340359be7253f35b29d4",
+      "licence": "GPL-2.0-or-later",
+      "forkOf": "quake"
+    },
+    {
+      "name": "ioq3",
+      "title": "ioquake3 (a community Quake III Arena engine)",
+      "repo": "https://github.com/ioquake/ioq3",
+      "commit": "52088b9eae247d8e321c8dc1fb49a879652854f9",
+      "licence": "GPL-2.0-or-later",
+      "forkOf": "quake3",
+      "exclude": [
+        "code/thirdparty",
+        "code/tools/lcc",
+        "code/qcommon/unzip.c",
+        "code/qcommon/unzip.h",
+        "code/qcommon/ioapi.c",
+        "code/qcommon/ioapi.h",
+        "code/qcommon/puff.c",
+        "code/qcommon/puff.h"
+      ],
+      "excludeWhy": "third-party libraries and a C compiler shipped beside the engine under their own terms, and its bundled zlib-licensed zip reader and inflate, not its GPL code"
+    },
+    {
+      "name": "cnq3",
+      "title": "CNQ3 (a community Quake III Arena engine)",
+      "repo": "https://bitbucket.org/CPMADevs/cnq3",
+      "commit": "ef32da8cf471cd25e246acc0e0528aaefa437e1d",
+      "licence": "GPL-2.0-or-later",
+      "forkOf": "quake3",
+      "exclude": [
+        "code/libjpeg-turbo",
+        "code/imgui",
+        "code/implot",
+        "code/im3d",
+        "code/nvapi",
+        "code/libunwind",
+        "code/pix",
+        "code/renderdoc",
+        "code/nuklear",
+        "code/tools/lcc",
+        "code/qcommon/unzip.cpp",
+        "code/qcommon/unzip.h",
+        "code/renderer/stb_image.cpp",
+        "code/renderer/stb_image.h",
+        "code/tools/cnq3texfix/stb_image.h",
+        "code/tools/cnq3texfix/stb_image_write.h",
+        "code/renderer/D3D12MemAlloc.cpp",
+        "code/renderer/D3D12MemAlloc.h",
+        "code/renderer/d3d12",
+        "code/renderer/smaa_area_texture.h",
+        "code/renderer/smaa_search_texture.h",
+        "code/renderer/shaders/crp/PNanoVDB.h"
+      ],
+      "excludeWhy": "third-party libraries, vendor SDK headers and a C compiler shipped beside the engine under their own terms (image decoders, a GPU memory allocator, an antialiasing filter's tables, a volume format's header), and its bundled zlib-licensed zip reader, not its GPL code"
     }
   ],
   "checkoutsAbout": "Checkouts of GPL games kept beside this one to read and run (the classic-compare skill): tools/licence-guard.mjs records a read of a file in one, by its git remote, even where no licence file says so. The audit does not fetch them.",
