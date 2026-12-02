@@ -171,7 +171,6 @@ struct Q3Persist {
   int32_t max_health = 0;
   int32_t enter_time = 0;
   Q3TeamNotes team_notes;
-  int32_t vote_count = 0, team_vote_count = 0;
   bool team_info = false;
 };
 

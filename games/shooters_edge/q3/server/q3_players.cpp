@@ -585,14 +585,16 @@ void q3_client_disconnect(Q3Game& g, int32_t n) {
     q3_toss_client_items(g, e);
   }
 
-  // A duel's loser leaving mid-match gives the other the win.
-  if (g.set.game_type == gc::kQ3GameTournament && !g.level.intermission_time &&
-      !g.level.warmup_time && g.level.sorted_clients[1] == n) {
-    ++g.clients[g.level.sorted_clients[0]].sess.wins;
-    q3_client_userinfo_changed(g, g.level.sorted_clients[0]);
-  }
-
   q3_log(g, "ClientDisconnect: " + std::to_string(n));
+  // The one behind in a duel walking out of the match gives the other the win.
+  const Q3Level& level = g.level;
+  const bool forfeits = g.set.game_type == gc::kQ3GameTournament && !level.intermission_time &&
+                        !level.warmup_time && level.sorted_clients[1] == n;
+  if (forfeits) {
+    const int32_t winner = level.sorted_clients[0];
+    ++g.clients[winner].sess.wins;
+    q3_client_userinfo_changed(g, winner);
+  }
   q3_unlink(g.space, e);
   e.s.model = 0;
   e.in_use = false;

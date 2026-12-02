@@ -47,7 +47,6 @@ using Words = std::span<const std::string_view>;
 constexpr int32_t kSpectators = gc::kQ3TeamSpectator;
 constexpr size_t kLineBytes = 1024;
 constexpr size_t kSpeakerBytes = 63, kSaidBytes = 149, kNameBytes = kQ3NameChars - 1;
-constexpr int32_t kVotesEach = 3;
 constexpr int32_t kSideChangeEveryMs = 5000;
 constexpr int32_t kSuicideDamage = 100000;
 constexpr char kNameMark = '\x19';  // sets a speaker's name off from what he says
@@ -401,13 +400,10 @@ bool says_yes(std::string_view word) {
 }
 
 // Why `t` may not call a vote now, or null.
-const char* no_vote_call(const Typed& t, bool one_running, int32_t called, bool team_vote) {
+const char* no_vote_call(const Typed& t, bool one_running, bool team_vote) {
   if (!t.g.set.allow_vote) return "Voting not allowed here.\n";
   if (one_running)
     return team_vote ? "A team vote is already in progress.\n" : "A vote is already in progress.\n";
-  if (called >= kVotesEach)
-    return team_vote ? "You have called the maximum number of team votes.\n"
-                     : "You have called the maximum number of votes.\n";
   if (t.c.sess.team == kSpectators) return "Not allowed to call a vote as spectator.\n";
   return nullptr;
 }
@@ -415,7 +411,7 @@ const char* no_vote_call(const Typed& t, bool one_running, int32_t called, bool 
 void call_vote(const Typed& t) {
   Q3Game& g = t.g;
   Q3Level& level = g.level;
-  if (const char* const why = no_vote_call(t, level.vote_time != 0, t.c.pers.vote_count, false))
+  if (const char* const why = no_vote_call(t, level.vote_time != 0, false))
     return t.answer(why);
   const std::string what(t.word(1)), value(t.word(2));
   const bool chained = chains(what) || chains(value);
@@ -542,7 +538,7 @@ void call_team_vote(const Typed& t) {
   Q3Level& level = g.level;
   const int32_t team = t.c.sess.team;
   if (const char* const why =
-          no_vote_call(t, level.team_vote_time[side] != 0, t.c.pers.team_vote_count, true))
+          no_vote_call(t, level.team_vote_time[side] != 0, true))
     return t.answer(why);
   const std::string what(t.word(1)), who = t.from(2);
   const bool chained = chains(what) || chains(who);

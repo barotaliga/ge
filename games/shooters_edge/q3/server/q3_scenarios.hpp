@@ -35,6 +35,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "brush/map.hpp"
@@ -87,6 +88,18 @@ struct Q3Stage {
   // Where a player is headed instead of fighting, while `frame` is under his `errand_until`.
   sh::Vec3f errand[gc::kQ3MaxClients];
   int errand_until[gc::kQ3MaxClients] = {};
+  // What a player's hand is made to hold whatever his plan says, while `frame` is under his
+  // `hold_until`: the weapon (0: his plan's) and the buttons (-1: his plan's).
+  int hold_weapon[gc::kQ3MaxClients] = {};
+  int hold_buttons[gc::kQ3MaxClients] = {};
+  int hold_until[gc::kQ3MaxClients] = {};
+  int peace_until = 0;  // nobody fires while `frame` is under it, unless a hold has him
+  // What a plan has done that it does once: `once(bit)` is true the first time it is asked.
+  uint32_t did = 0;
+  bool once(uint32_t bit) { return !(std::exchange(did, did | bit) & bit); }
+  // A player (-1: nobody) and a frame a plan keeps for itself: who walked out and when he asks
+  // in again, who died where his flag now lies.
+  int kept = -1, kept_frame = 0;
   std::deque<Q3HostAction>* queue = nullptr;
 
   bool in(int n) const { return game->clients[n].pers.connected == Q3Connected::yes; }
@@ -94,7 +107,7 @@ struct Q3Stage {
   sh::Vec3f at(int n) const { return gc::q3_vec(game->clients[n].ps.origin); }
   // A player asks in (and begins), changes his info, leaves; a line typed by him or at the
   // server's console.
-  void join(int n, std::string_view name, std::string_view more = {});
+  void join(int n, std::string_view name, std::string_view more = {}, bool local = false);
   void retell(int n, std::string_view info_text);
   void leave(int n);
   void type(int n, std::string_view line);
@@ -157,7 +170,17 @@ struct Q3Seen {
 };
 uint64_t q3_game_fold(uint64_t hash, const Q3Game& g, Q3Seen& seen);
 
-// Every scenario played by the rules, as lines.
-std::vector<std::string> q3_game_recording(const Q3Collide& map, int every = 20);
+// How a recorded scenario ended, for whoever checks that it did what it is there for: its
+// log and fault, the starts it saw (a restart apart), the clients dropped, the sides' scores.
+struct Q3Played {
+  std::string log, fault;
+  int starts = 0, restarts = 0, drops = 0;
+  int32_t red = 0, blue = 0;
+};
+
+// Every scenario played by the rules, as lines; `played`, when asked for, gets one entry a
+// scenario in `q3_scenarios`' order.
+std::vector<std::string> q3_game_recording(const Q3Collide& map, int every = 20,
+                                           std::vector<Q3Played>* played = nullptr);
 
 }  // namespace shooters_edge::server
