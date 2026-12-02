@@ -98,12 +98,6 @@
       "why": "struct: ours is the older side (2026-10-22; genres/brush/tool.cpp bsp_main, 2026-10-30): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
-      "file": "engine/mod/wasm/validate.cpp",
-      "name": "numeric",
-      "level": "fail",
-      "why": "struct: WebAssembly's numeric opcodes typed by the ranges the WebAssembly core specification gives them (0x45..0xc4); a chain of range tests returning a call is the shape any if-chain dispatch has with its names blanked"
-    },
-    {
       "file": "engine/viewmodel/light.cpp",
       "name": "to_view_point",
       "level": "fail",
