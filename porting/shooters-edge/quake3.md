@@ -117,4 +117,48 @@ games share moves down to a plugin before the second game uses it; and the licen
 
 ## Notes by child row
 
-(Empty until M65 is split into its child rows.)
+### M65a: maps in collision (`genres/brush`, `genres/shooter/world`)
+
+**What was carried.** The original's collision (`code/qcommon/cm_load.c`, `cm_trace.c`,
+`cm_patch.c`, `cm_test.c`, read directly: GPL-2.0-or-later into a GPL-2.0-or-later plugin) as
+behaviour in the brush plugin's one tracer: the reader's brushes, sides, leaf runs and model runs
+(`read_v46.cpp`), a curved patch as a solid of facets (`patch_solid.hpp/.cpp`), the box and line
+against a facet (`patch_clip.hpp`), the sweep, the position test and point contents
+(`trace_q3.cpp`). Not carried: capsules (`CM_TraceThroughSphere` and the capsule paths; nothing of
+ours asks for one), the temporary box model (the kit has its own boxes), areas and portals
+(`cm_load.c`'s flood; a later row when a door needs it), `cm_noCurves` and the debug surfaces.
+
+**The interface the game side uses** (agreed with the game logic thread, M65h and M65k):
+
+- `brush::TraceRules { q2, q3 }` in `genres/brush/trace.hpp`: how a move is clipped, apart from
+  the file's format. `BrushTracer(map)` takes the map's own game's rules (`map_rules(family)`);
+  `BrushTracer(map, rules)` and `set_rules(rules)` pick them. `set_rules` is one assignment: set
+  once a match from the physics it plays (`sv_physics`, and the remix's `cr_physics`), never per
+  trace. Either rules run on a 38 or a 46 map.
+- `Trace`: `fraction`, `end`, `plane` (facing the box), `start_solid`, `all_solid`, `texture` (the
+  side's or the patch's shader), `flags` (the surface flags: slick, ladder, no damage, the step
+  sounds), `value` (38 only), `contents` (the brush's or the patch's).
+- `BrushTracer::contents(point, model)`: 38 answers the leaf's contents, 46 the OR of the brushes
+  holding the point (and never a patch, as the original).
+- The kit: `shooter::MoveWorld`'s `brushes` solids trace through the tracer the world was given, so
+  its rules are the tracer's; `HullTrace::surface_flags` carries `Trace::flags` up to a move.
+- A brush model (`*N`) of a 46 map is traced by its model index: no tree, its own run of brushes
+  and patches. The kit's turned and moved models go through the same call.
+
+**What the rules change, measured.** On the same map the two rules stand a player's box in the
+same cells; a landing differs by the stop (1/8 against 1/32: 3/32 on a flat floor, more on a
+slope or a curve; the furthest on q3dm1, q3dm6, q3dm17 and q3tourney2 is 1.07 units, on
+q3dm17). The `bsp` lab's collision view prints both for any map.
+
+**Parity.** `porting/parity/q3-collision/run.sh <quake3 checkout> <cases> <maps...>` builds the
+original's collision files with `original.c`'s stubs, asks both the same questions (chains of
+moves from entity origins, random moves in the bounds, moves aimed at round patches, moves
+against brush models; a player's box, a point, a large box) and compares every answer by its
+bits, and every patch's planes and facets. 35 stock maps (pak0 and pak6), 300,000 sweeps each:
+16,460,480 answers and 164,149 patch lines, none different; 383,270 of the sweeps were decided
+by a curved patch. Run it again after any change to `trace_q3.cpp`, `patch_solid.cpp` or
+`patch_clip.hpp`.
+
+**Gaps written down** (`docs/porting/maps.md` § Gaps): Quake's hull rules on a 46 map lack its
+patches (hulls are built from brushes); the brush rules cannot run on a 29 map; no capsule.
+A brush side's `value` is not kept by the 46 fixture writer (the family has none).

@@ -1,15 +1,43 @@
 // Copyright (C) 1997-2001 Id Software, Inc. (GPL-2.0-or-later)
 // Changed for gameengine2: rewritten in C++ in this engine's structure, names and number rules.
 //
-// The brush trace: the position test, the sweep down the node tree, clipping to a brush, and the
-// contents at a point. The precision of each step is trace.hpp's; the comments here say where a
-// double enters.
+// THE BRUSH TRACE BY QUAKE II'S RULES (`TraceRules::q2`, trace.hpp): the position test, the sweep
+// down the node tree, clipping to a brush, a patch met (patch_clip.hpp); and what any rules share:
+// the tracer's making, the rules chosen a trace, the contents at a point. Every float rule is
+// fixed (tests/golden/brush_trace.txt); the comments below say where a double enters.
 //
-// ge:summary The brush trace's position test, sweep, brush clip and point contents
-// ge:keywords trace sweep clip brush position-test point-contents epsilon offset idist
+// - **The position test** (start equals end): every leaf the box grown by 1 touches, front child
+//   first; the first brush the box is inside of (its corner for each side, behind or on the side's
+//   plane) makes the trace all solid and start solid at fraction 0, with that brush's contents.
+// - **The sweep** walks the node tree from the model's head node with the piece's fractions and
+//   points. A node's offset is the box's reach across its plane: the box's extent on an axial
+//   plane's axis (type 0..2: only that coordinate is tested), else the extents times the normal's
+//   magnitudes, each product in float and their sum in double. A piece wholly in front of the
+//   offset goes to the front child, wholly behind −offset to the back; otherwise it is split at
+//   the near and far fractions, each (t1 ∓ offset ± 1/32) × (1 / (t1 − t2)), the sum and the
+//   reciprocal rounded to float, the product in double, held to 0..1. A leaf whose contents miss
+//   the mask is skipped (a map whose leaves hold no contents skips none); each of its brushes is
+//   clipped once a trace.
+// - **Clipping to a brush** uses the whole trace's start and end: each side's plane is pushed out
+//   by the box's corner; the entering fraction is the largest (d1 − 1/32) / (d1 − d2), the leaving
+//   the smallest (d1 + 1/32) / (d1 − d2), each in double rounded to float. A box that never starts
+//   out is start solid (and all solid when it never gets out); otherwise an entering fraction
+//   below the leaving one and the trace's fraction becomes the trace's, with the plane, the side's
+//   surface and the brush's contents. So a trace stops 1/32 short of the plane it hits.
+// - **A curved patch** (patch_solid.hpp, patch_clip.hpp) is met facet by facet: a line where it
+//   crosses a facet's front inside every border, a box as a thin brush of the facet's plane, its
+//   borders each pushed out by the corner its outward face meets first, and its back; the stop is
+//   1/32 and the plane reported is the one hit as the patch holds it, facing out. A position test
+//   finds a box (never a point) that is behind or on a facet's plane and all its borders.
+// - The end point is the end at fraction 1, else start + fraction × (end − start) in float.
+//
+// ge:summary The brush trace by Quake II's rules, the rules chosen a trace, and point contents
+// ge:keywords trace sweep clip brush position-test point-contents epsilon offset idist q2 rules
+// ge:keywords patch facet brush-model leaf-contents set_rules
 // ge:skill brush
 // ge:test tests/brush_trace_test.cpp
 #include "brush/trace.hpp"
+#include "brush/patch_clip.hpp"
 
 namespace ge::brush {
 
@@ -17,6 +45,7 @@ namespace {
 
 float dot(const float a[3], const float b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 float mag(float x) { return x < 0 ? -x : x; }
+constexpr patch_clip::FacetRules kFacets{kTraceEpsilon, false};
 
 }  // namespace
 
@@ -24,6 +53,7 @@ struct BrushTracer::Sweep {
   BrushTracer& t;
   const Map& m;
   float start[3], end[3], mins[3], maxs[3], extents[3];
+  float offsets[8][3];  // the box's corner that reaches a plane first, by the plane's sign bits
   bool point = false;
   int32_t mask = 0;
   Trace r;
@@ -100,15 +130,91 @@ struct BrushTracer::Sweep {
     return true;
   }
 
-  void leaf_sweep(uint32_t leaf) {
-    const Leaf& l = m.leaves[leaf];
-    if (!(t.leaf_contents(leaf) & mask)) return;
-    for (uint32_t k = 0; k < l.brushes; ++k) {
-      const uint32_t b = m.leaf_brushes[l.first_brush + k];
+  // A patch new to this trace whose contents share the mask (it is stamped either way).
+  bool fresh_patch(uint32_t p) {
+    if (t.patch_stamp_[p] == t.pass_) return false;
+    t.patch_stamp_[p] = t.pass_;
+    return (m.textures[m.surfaces[m.patch_grids[p].surface].texture].contents & mask) != 0;
+  }
+
+  void clip_patch(uint32_t pi) {
+    const PatchSolid& pc = m.patch_solids[pi];
+    const patch_clip::Move mv{start, end, offsets};
+    const patch_clip::Hit h =
+        point ? patch_clip::line(pc, mv, kFacets, r.fraction, t.front_.data(), t.cross_.data())
+              : patch_clip::box(pc, mv, kFacets, r.fraction);
+    if (!h.hit || !(h.fraction < r.fraction)) return;
+    const uint32_t tex = m.surfaces[m.patch_grids[pi].surface].texture;
+    r.fraction = h.fraction;
+    for (int a = 0; a < 3; ++a) r.plane.n[a] = h.plane[a];
+    r.plane.d = h.plane[3];
+    r.plane.type = 3;
+    r.texture = int32_t(tex);
+    r.flags = int32_t(m.textures[tex].flags);
+    r.value = 0;
+    r.contents = m.textures[tex].contents;
+  }
+
+  // A leaf's (or a model's own) brushes and surfaces: `list` null reads the run itself.
+  struct Run {
+    const uint32_t* list;
+    uint32_t first, count;
+    uint32_t at(uint32_t k) const { return list ? list[first + k] : first + k; }
+  };
+  Run leaf_brushes(const Leaf& l) const {
+    return {m.leaf_brushes.data(), l.first_brush, l.brushes};
+  }
+  Run leaf_surfaces(const Leaf& l) const {
+    return {m.marks.data(), l.first_mark, m.patch_solids.empty() ? 0 : l.marks};
+  }
+
+  void sweep_runs(Run brushes, Run surfaces) {
+    for (uint32_t k = 0; k < brushes.count; ++k) {
+      const uint32_t b = brushes.at(k);
       if (!fresh(b)) continue;
       clip(m.brushes[b]);
       if (r.fraction == 0) return;
     }
+    for (uint32_t k = 0; k < surfaces.count; ++k) {
+      const int32_t p = m.surfaces[surfaces.at(k)].patch;
+      if (p < 0 || !fresh_patch(uint32_t(p))) continue;
+      clip_patch(uint32_t(p));
+      if (r.fraction == 0) return;
+    }
+  }
+
+  // The position test over a run: true when something holds the box.
+  bool test_runs(Run brushes, Run surfaces) {
+    for (uint32_t k = 0; k < brushes.count; ++k) {
+      const uint32_t b = brushes.at(k);
+      if (!fresh(b) || !inside(m.brushes[b])) continue;
+      r.start_solid = r.all_solid = true;
+      r.fraction = 0;
+      r.contents = m.brushes[b].contents;
+      return true;
+    }
+    if (point) return false;
+    for (uint32_t k = 0; k < surfaces.count; ++k) {
+      const int32_t p = m.surfaces[surfaces.at(k)].patch;
+      if (p < 0 || !fresh_patch(uint32_t(p))) continue;
+      if (!patch_clip::inside(m.patch_solids[size_t(p)], {start, end, offsets}, kFacets)) continue;
+      r.start_solid = r.all_solid = true;
+      r.fraction = 0;
+      r.contents = m.textures[m.surfaces[surfaces.at(k)].texture].contents;
+      return true;
+    }
+    return false;
+  }
+
+  // Whether a leaf's contents let the mask in. A map whose leaves hold none lets every mask in.
+  bool leaf_open(uint32_t leaf) const {
+    return m.family == Family::v46 || (t.leaf_contents(leaf) & mask) != 0;
+  }
+
+  void leaf_sweep(uint32_t leaf) {
+    const Leaf& l = m.leaves[leaf];
+    if (!leaf_open(leaf)) return;
+    sweep_runs(leaf_brushes(l), leaf_surfaces(l));
   }
 
   void node_sweep(int32_t num, float p1f, float p2f, const float p1[3], const float p2[3]) {
@@ -210,15 +316,8 @@ struct BrushTracer::Sweep {
       stack.pop_back();
       if (num < 0) {
         const Leaf& l = m.leaves[size_t(-(num + 1))];
-        if (!(t.leaf_contents(uint32_t(-(num + 1))) & mask)) continue;
-        for (uint32_t k = 0; k < l.brushes; ++k) {
-          const uint32_t b = m.leaf_brushes[l.first_brush + k];
-          if (!fresh(b) || !inside(m.brushes[b])) continue;
-          r.start_solid = r.all_solid = true;
-          r.fraction = 0;
-          r.contents = m.brushes[b].contents;
-          return;
-        }
+        if (!leaf_open(uint32_t(-(num + 1)))) continue;
+        if (test_runs(leaf_brushes(l), leaf_surfaces(l))) return;
         continue;
       }
       const Node& node = m.nodes[size_t(num)];
@@ -230,7 +329,10 @@ struct BrushTracer::Sweep {
   }
 };
 
-BrushTracer::BrushTracer(const Map& map) : map_(&map), stamp_(map.brushes.size(), 0) {
+BrushTracer::BrushTracer(const Map& map) : BrushTracer(map, map_rules(map.family)) {}
+
+BrushTracer::BrushTracer(const Map& map, TraceRules rules)
+    : map_(&map), rules_(rules), stamp_(map.brushes.size(), 0) {
   stack_.reserve(64);
   walk_.resize(map.nodes.size());
   for (size_t i = 0; i < map.nodes.size(); ++i) {
@@ -244,19 +346,24 @@ BrushTracer::BrushTracer(const Map& map) : map_(&map), stamp_(map.brushes.size()
     w.type = p.type;
     w.pad = 0;
   }
-  if (map.family == Family::v46) init_v46();
+  init_parts();
 }
 
 Trace BrushTracer::trace(const float start[3], const float end[3], const float mins[3],
                          const float maxs[3], int32_t mask, uint32_t model) {
-  const Map& m = *map_;
   if (++pass_ == 0) {  // the stamps wrapped: start them again
     for (uint32_t& s : stamp_) s = 0;
     for (uint32_t& s : patch_stamp_) s = 0;
     pass_ = 1;
   }
-  if (m.family == Family::v46) return trace_v46(start, end, mins, maxs, mask, model);
-  Sweep s{*this, m, {}, {}, {}, {}, {}, false, mask, {}, m.nodes.size() + m.leaves.size()};
+  return rules_ == TraceRules::q3 ? trace_q3(start, end, mins, maxs, mask, model)
+                                  : trace_q2(start, end, mins, maxs, mask, model);
+}
+
+Trace BrushTracer::trace_q2(const float start[3], const float end[3], const float mins[3],
+                            const float maxs[3], int32_t mask, uint32_t model) {
+  const Map& m = *map_;
+  Sweep s{*this, m, {}, {}, {}, {}, {}, {}, false, mask, {}, m.nodes.size() + m.leaves.size()};
   bool point = true;
   for (int k = 0; k < 3; ++k) {
     s.start[k] = start[k];
@@ -270,17 +377,32 @@ Trace BrushTracer::trace(const float start[3], const float end[3], const float m
   if (point) {
     for (float& e : s.extents) e = 0;
   }
-  if (model >= m.models.size() || m.brushes.empty()) {
+  for (int bits = 0; bits < 8; ++bits) {
+    for (int k = 0; k < 3; ++k) s.offsets[bits][k] = (bits >> k) & 1 ? maxs[k] : mins[k];
+  }
+  if (model >= m.models.size() || (m.brushes.empty() && m.patch_solids.empty())) {
     for (int k = 0; k < 3; ++k) s.r.end[k] = end[k];
     return s.r;
   }
-  const int32_t head = m.models[model].head_node;
+  const Model& md = m.models[model];
+  const bool tree = model_has_tree(model);
+  const Sweep::Run own_brushes{nullptr, md.first_brush, md.brush_count};
+  const Sweep::Run own_surfaces{nullptr, md.first_surface,
+                                m.patch_solids.empty() ? 0 : md.surface_count};
   if (start[0] == end[0] && start[1] == end[1] && start[2] == end[2]) {
-    s.position_test(head);
+    if (tree) {
+      s.position_test(md.head_node);
+    } else {
+      s.test_runs(own_brushes, own_surfaces);
+    }
     for (int k = 0; k < 3; ++k) s.r.end[k] = start[k];
     return s.r;
   }
-  s.node_sweep(head, 0, 1, s.start, s.end);
+  if (tree) {
+    s.node_sweep(md.head_node, 0, 1, s.start, s.end);
+  } else {
+    s.sweep_runs(own_brushes, own_surfaces);
+  }
   if (s.r.fraction == 1) {
     for (int k = 0; k < 3; ++k) s.r.end[k] = end[k];
   } else {
@@ -292,7 +414,7 @@ Trace BrushTracer::trace(const float start[3], const float end[3], const float m
 int32_t BrushTracer::contents(const float p[3], uint32_t model) const {
   const Map& m = *map_;
   if (model >= m.models.size() || m.leaves.empty()) return 0;
-  if (m.family == Family::v46) return contents_v46(p, model);
+  if (m.family == Family::v46) return contents_brushes(p, model);
   int32_t at = m.models[model].head_node;
   for (size_t steps = 0; at >= 0 && steps <= m.nodes.size(); ++steps) {
     const Node& n = m.nodes[size_t(at)];
@@ -302,6 +424,40 @@ int32_t BrushTracer::contents(const float p[3], uint32_t model) const {
   }
   if (at >= 0) return 0;
   return leaf_contents(uint32_t(-(at + 1)));
+}
+
+int32_t BrushTracer::contents_brushes(const float p[3], uint32_t model) const {
+  const Map& m = *map_;
+  const uint32_t* list = nullptr;
+  uint32_t first = 0, count = 0;
+  if (model != 0) {
+    first = m.models[model].first_brush;
+    count = m.models[model].brush_count;
+  } else {
+    if (m.nodes.empty()) return 0;
+    int32_t at = 0;
+    for (size_t steps = 0; at >= 0 && steps <= m.nodes.size(); ++steps) {
+      const WalkNode& n = walk_[size_t(at)];
+      const float d = n.type < 3 ? p[n.type] - n.d : dot(n.n, p) - n.d;
+      at = n.child[d < 0 ? 1 : 0];
+    }
+    if (at >= 0) return 0;
+    const Leaf& l = m.leaves[size_t(-(at + 1))];
+    list = m.leaf_brushes.data();
+    first = l.first_brush;
+    count = l.brushes;
+  }
+  int32_t contents = 0;
+  for (uint32_t k = 0; k < count; ++k) {
+    const Brush& b = m.brushes[list ? list[first + k] : first + k];
+    uint32_t i = 0;
+    for (; i < b.sides; ++i) {
+      const Plane& pl = m.planes[m.brush_sides[b.first_side + i].plane];
+      if (dot(p, pl.n) > pl.d) break;
+    }
+    if (i == b.sides) contents |= b.contents;
+  }
+  return contents;
 }
 
 void BrushTracer::set_extended(bool on) {

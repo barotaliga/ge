@@ -1,6 +1,6 @@
 ---
 name: brush
-description: "Use for genres/brush in gameengine2: maps in the classic BSP families (version 29, BSP2, 38, 46) read into one view (surfaces, lightmaps, the tree, clusters, visibility and the PHS, clip hulls, entities, patches), refusing damage; the fixture writers that make test maps of each family; texture sequences and BSPX lumps; the `brush` tool behind `ge map` and `secli map` (`info|ents|liquids|slice|check`) and the map survey behind it (leaf cells, liquid bodies, slices, entities near a point); the content scan and asset map (`ge content scan`); the bsp and content-scan labs; the brush fuzz and read tests; the map compiler (a plan or an SVG floor plan to a version 29 map: CSG, the tree, the seal and leaks, faces, clip hulls, light), `map build` in a game's CLI and the map-build lab."
+description: "Use for genres/brush in gameengine2: maps in the classic BSP families (version 29, BSP2, 38, 46) read into one view (surfaces, lightmaps, the tree, clusters, visibility and the PHS, clip hulls, entities, patches), refusing damage; the fixture writers that make test maps of each family; texture sequences and BSPX lumps; the brush trace over 38 and 46 maps (brushes, 46's curved patches as solids, each game's trace rules apart from the format); the `brush` tool behind `ge map` and `secli map` (`info|ents|liquids|slice|check`, and `trace`) and the map survey behind it (leaf cells, liquid bodies, slices, entities near a point); the content scan and asset map (`ge content scan`); the bsp and content-scan labs; the brush fuzz and read tests; the map compiler (a plan or an SVG floor plan to a version 29 map: CSG, the tree, the seal and leaks, faces, clip hulls, light), `map build` in a game's CLI and the map-build lab."
 ---
 
 # The brush plugin
@@ -20,14 +20,17 @@ format notes (the clean-room rules there say what may be written where).
 | `tool.hpp/.cpp`, `tool/main.cpp` | The `brush` tool behind `ge map` and a game CLI's `map` rows (`engine/toolkit/map.hpp`; bare: `ge tool brush`): `info`, `ents` (a class glob, `--near` a point), `liquids`, `slice` (`--near=x,y,z --radius=` a window round a point, so a 4-unit step fits; `--hull=1` the player's clip hull, where an origin cannot be: clip brushes and a lintel's reach show, drawn nowhere), `check` over a search path, as JSON |
 | `survey.hpp/.cpp` | A map surveyed: `leaf_cell` by family, `liquid_bodies` (deepest first, `narrowest`), `slice_map`, `entity_place`, `glob_match` |
 | `bytes.hpp` | The little-endian cursor and writer |
-| `trace.hpp/.cpp` | The brush trace (38): `BrushTracer::trace` (position test, sweep, brush clip; its precision rules), `contents` |
-| `world_writer.cpp` | `write_brush_world`: hand-built brushes (`box_brush`, `add_side`) as a 38 map with no faces, its tree cut along their axial sides |
+| `trace.hpp/.cpp` | The brush trace (38 and 46): `BrushTracer::trace` (position test, sweep, brush clip; its precision rules), `contents`; `TraceRules` (`q2`, `q3`) are the tracer's, not the map's (`map_rules`, `set_rules`); Quake II's rules and what the format decides |
+| `trace_q3.cpp` | Quake III's rules: the box about its middle, 1/8 short, the position test over the leaves, a brush's bounds from its first six sides |
+| `patch_solid.hpp/.cpp`, `patch_clip.hpp` | A 46 curved patch as a solid (facets, borders, bevels, back) and a line or a box against it by either rules (`FacetRules`) |
+| `world_writer.cpp` | `write_brush_world`: hand-built brushes (`box_brush`, `add_side`) and, in 46, curved patches (`WorldPatch`) as a 38 or 46 map with no drawn faces, its tree cut along their axial sides |
 | `write.hpp`, `write_parts.hpp`, `fixture.cpp` | Fixtures: the sample, the weather's (a hall, a yard, a store), the compile every writer shares |
 | `fixture_hulls.cpp` | The fixtures' player and large-box clip hulls (29, BSP2): the box's grid of cells, split to a tree |
 | `write_v29.cpp`, `write_v38.cpp`, `write_v46.cpp` | One writer a family |
 | `content.hpp/.cpp` | The content scan (what a set ships, what its maps' entities name, the numbered sets they pick), the asset map's parse and the match, the fixture set |
 | `labs/content_scan_lab.cpp` | The `content-scan` lab behind `ge content scan` (skill: free-assets) |
 | `labs/bsp_lab.cpp` | The `bsp` lab (`--map`, `--lit`, `--pak`, `--textures-out`: a map's textures as PNGs for the matcher) |
+| `labs/collision_view.hpp/.cpp` | The `bsp` lab's collision view: a map drawn from its trace alone (a line's view, where a box stands, where it lands) by both rules; its fixture hall |
 | `labs/textured_view.hpp/.cpp` | The lab's textured software view of a 29 or BSP2 map: its own pictures through a palette, its lightmaps, sky layers |
 | `compile/geom`, `source`, `tree`, `hull.cpp`, `light.cpp`, `write29.cpp`, `compile` | The map compiler (`compile_map`): brushes to a version 29 map, its seal, faces, hulls and light (`docs/levels.md` § Building a map) |
 | `compile/plan`, `svg`, `library` | A map plan (`read_plan`, CSG `subtract`), an SVG floor plan read as a plan, the texture library from a folder's packs |

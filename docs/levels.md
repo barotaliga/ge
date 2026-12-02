@@ -222,16 +222,34 @@ a cross-section; `map check --root=<dir> --game=<name>` reads every `.bsp` on a 
 `--game` a name on the search path. The rows are the toolkit's (`engine/toolkit/map.hpp`) over
 the brush plugin's tool, which `ge tool brush -- <command>` still runs bare.
 
-**Brushes and the trace (38).** A version 38 map collides through its brushes, not clip hulls:
-the reader keeps every brush (a run of sides and a contents bit set), each side's plane and
-texinfo surface, and each leaf's run of brushes. `trace.hpp`'s `BrushTracer` sweeps a box through
-them (a position test when the box does not move; else a walk down the tree that splits the move
-where it crosses a plane within the box's reach, and clips each brush of a leaf once, stopping
-1/32 short of the plane it hits) and answers the contents at a point; each float step's precision
-is fixed in its header, and `tests/golden/brush_trace.txt` holds the bits. `write_brush_world`
-writes hand-built brushes (boxes, with slanted sides added) as a 38 map with no faces, its tree
-cut along the brushes' axial sides, for the tests and for the moves that collide through it.
-46's brushes are counted and not read.
+**Brushes and the trace (38 and 46).** A version 38 or 46 map collides through its brushes, not
+clip hulls: the reader keeps every brush (a run of sides and a contents bit set), each side's
+plane and surface, and each leaf's run of brushes; from a 46 map also each model's own run of
+brushes, each leaf's patches, and every curved patch as a solid (`patch_solid.hpp`: the patch cut
+until no piece curves more than 16 units from its chord, each piece a facet of its plane, the
+borders round it, the box's bevels and its back). `trace.hpp`'s `BrushTracer` sweeps a box or a
+line through them and answers the contents at a point.
+
+**The rules are not the map's format.** How a move is clipped is a game's physics, so it is the
+tracer's setting (`TraceRules`, `set_rules`), not the file's: Quake II's rules sweep the box by
+its corners and stop 1/32 short of the plane hit; Quake III's sweep it about its middle and stop
+1/8 short. A tracer made from a map alone takes the rules of the map's own game
+(`map_rules(family)`); either rules run on either family, so a game's physics carries its
+collision onto another game's map. The format decides only what it stores: a 46 map's brush
+models have no tree of their own (their runs are swept directly), its leaves carry no contents
+(the brushes holding a point answer), and only it has patches; under Quake II's rules a patch's
+facets are clipped as thin brushes with that game's stop. Each float step's precision is fixed in
+the headers, and `tests/golden/brush_trace.txt` and `brush_trace_q3.txt` hold the bits, the
+second for both rules on both formats.
+
+`write_brush_world` writes hand-built brushes (boxes, with slanted sides added) and, in 46,
+curved patches as a 38 or a 46 map with no drawn faces, its tree cut along the brushes' axial
+sides, for the tests and for the moves that collide through it. The `bsp` lab draws a map from
+its trace alone (`labs bsp --pak=<pack or zipped pack> --map=maps/<a>.bsp`: a line's view, where
+a player's box stands, where it lands) by the map's own rules and by the other game's, and counts
+where the two differ. `ge tool brush -- trace <map> --cases=<file> --out=<file> [--rules=q2|q3]`
+answers a file of sweeps and point questions with every float as its bits, for holding the trace
+to another program's answers.
 
 Left to M18b: a picture of a map from the command line.
 

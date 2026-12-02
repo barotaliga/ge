@@ -1,30 +1,35 @@
-// The brush world's writer: convex brushes laid out as a version 38 map with no faces, its tree
-// cut where the brushes' axial sides lie, so the brush trace and point contents read it as they
-// read a compiled map.
+// The brush world's writer: convex brushes (and curved patches) laid out as a version 38 or 46
+// map, its tree cut where the brushes' axial sides lie, so the brush trace and point contents read
+// it as they read a compiled map.
 //
 // - **Planes** come in pairs, 2n facing one way and 2n + 1 the other: an axial plane's even one
 //   faces along +axis (type 0..2), a slanted one's along its first non-zero component (type 3 +
 //   its largest component's axis). A side names whichever of the pair faces out of its brush.
-// - **The tree**, model by model: a region (the model's brushes' bounds, grown by 64) is split by
-//   the axial side plane strictly inside it nearest its middle, on its longest axis that has one,
-//   until no brush side cuts it; nodes always name the even (positive) plane. A leaf lists every
-//   brush whose bounds touch it (closed: a brush touching a leaf's face is listed), and its
-//   contents are the OR of the brushes holding its centre: exact for box brushes, whose sides all
-//   cut the tree; a slanted brush's leaves take it by their centres.
+// - **The tree**, model by model (46: the world alone): a region (the model's brushes' and
+//   patches' bounds, grown by 64) is split by the axial side plane strictly inside it nearest its
+//   middle, on its longest axis that has one, until no brush side cuts it; nodes always name the
+//   even (positive) plane. A leaf lists every brush whose bounds touch it (closed: a brush
+//   touching a leaf's face is listed) and (46) every patch whose control points' bounds do, and
+//   its contents are the OR of the brushes holding its centre: exact for box brushes, whose sides
+//   all cut the tree; a slanted brush's leaves take it by their centres.
 // - Leaf 0 is a solid leaf no node names (a reader's convention); every other solid leaf is in no
 //   cluster and area 0, an open one in cluster 0 and area 1; there is no visibility lump, so
 //   every cluster sees every other.
-// - **Texinfo**: one a distinct (texture, flags, value), its projection zero (nothing is drawn).
+// - **Texinfo** (38): one a distinct (texture, flags, value), its projection zero (nothing is
+//   drawn). **Shaders** (46): one a distinct (texture, surface flags, contents); a brush names the
+//   shader of its first side, a side with no texture one named `noshader`.
+// - **Patches** (46): each a face of its control points as vertices, in its model's run of faces.
 //
-// ge:summary Writes a brush world as a version 38 map with no faces: planes, tree, brushes, leaves
-// ge:keywords write brush-world v38 brush brushside leafbrush tree split plane pair box_brush
-// ge:keywords add_side fixture collision trace texinfo
+// ge:summary Writes a brush world as a version 38 or 46 map: planes, tree, brushes, leaves, patches
+// ge:keywords write brush-world v38 v46 brush brushside leafbrush tree split plane pair box_brush
+// ge:keywords add_side fixture collision trace texinfo shader patch leafface
 // ge:skill brush
 // ge:test tests/brush_trace_test.cpp
 #include <array>
 #include <bit>
 #include <cmath>
 #include <map>
+#include <span>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -66,6 +71,7 @@ struct Compile {
     int32_t contents;
     std::vector<uint32_t> brushes;
     float lo[3], hi[3];
+    std::vector<uint32_t> patches = {};  // 46: the world's patches touching it
   };
   std::vector<NodeRec> nodes;
   std::vector<LeafRec> leaves;
@@ -184,6 +190,217 @@ struct Compile {
   }
 };
 
+// A patch's control points' bounds.
+std::array<float, 6> patch_bounds(const WorldPatch& p) {
+  std::array<float, 6> bb{};
+  for (size_t i = 0; i + 2 < p.points.size(); i += 3) {
+    for (size_t a = 0; a < 3; ++a) {
+      bb[a] = i == 0 ? p.points[i + a] : std::fmin(bb[a], p.points[i + a]);
+      bb[a + 3] = i == 0 ? p.points[i + a] : std::fmax(bb[a + 3], p.points[i + a]);
+    }
+  }
+  return bb;
+}
+
+std::string entity_text(const BrushWorld& world) {
+  std::string text = "{\n\"classname\" \"worldspawn\"\n}\n";
+  for (const Entity& e : world.entities) {
+    text += "{\n";
+    for (const auto& [k, v] : e.pairs) {
+      text += '"';
+      text += k;
+      text += "\" \"";
+      text += v;
+      text += "\"\n";
+    }
+    text += "}\n";
+  }
+  return text;
+}
+
+void put_file(const char* magic, int32_t version, std::span<Out> lumps, std::vector<uint8_t>* out) {
+  Out file;
+  file.name(magic, 4);
+  file.i32(version);
+  const size_t dir = file.b.size();
+  for (size_t k = 0; k < lumps.size(); ++k) {
+    file.i32(0);
+    file.i32(0);
+  }
+  for (size_t k = 0; k < lumps.size(); ++k) {
+    file.align4();
+    file.put_i32(dir + k * 8, int32_t(file.b.size()));
+    file.put_i32(dir + k * 8 + 4, int32_t(lumps[k].b.size()));
+    file.bytes(lumps[k].b);
+  }
+  *out = std::move(file.b);
+}
+
+// A brush's sides as a 46 map holds them: the six axial ones first, low then high on x, y and z,
+// then the others in their own order.
+std::vector<const WorldSide*> axial_first(const WorldBrush& b) {
+  std::vector<const WorldSide*> out(6, nullptr);
+  std::vector<const WorldSide*> rest;
+  for (const WorldSide& s : b.sides) {
+    const int a = axial_axis(s.n);
+    const size_t slot = a < 0 ? 6 : size_t(a) * 2 + (s.n[a] > 0 ? 1 : 0);
+    if (slot < 6 && !out[slot]) {
+      out[slot] = &s;
+    } else {
+      rest.push_back(&s);
+    }
+  }
+  out.insert(out.end(), rest.begin(), rest.end());
+  return out;
+}
+
+// The world as a version 46 map: the world's tree alone, each model's run of brushes and of
+// patch faces, shaders carrying the surface flags and the contents.
+bool write_world_v46(const BrushWorld& world, Compile& c, const std::vector<int32_t>& heads,
+                     const std::vector<std::array<float, 6>>& model_bounds,
+                     std::vector<uint8_t>* out, std::string* error) {
+  constexpr int kLumps = 17;
+  std::array<Out, kLumps> L;
+  Out& entities = L[0];
+  Out& shaders = L[1];
+  Out& planes = L[2];
+  Out& nodes = L[3];
+  Out& leafs = L[4];
+  Out& leaffaces = L[5];
+  Out& leafbrushes = L[6];
+  Out& models = L[7];
+  Out& brushes = L[8];
+  Out& brushsides = L[9];
+  Out& vertexes = L[10];
+  Out& faces = L[13];
+
+  for (char ch : entity_text(world)) entities.u8(uint8_t(ch));
+  entities.u8(0);
+
+  std::map<std::tuple<std::string, int32_t, int32_t>, int32_t> table;
+  const auto shader = [&](const std::string& name, int32_t flags, int32_t contents) {
+    const std::string n = name.empty() ? "noshader" : name;
+    const auto [it, added] =
+        table.emplace(std::make_tuple(n, flags, contents), int32_t(table.size()));
+    if (added) {
+      shaders.name(n, 64);
+      shaders.i32(flags);
+      shaders.i32(contents);
+    }
+    return it->second;
+  };
+
+  // Brushes, their sides the axial six first; every side's plane is named as it is written.
+  int32_t side_at = 0;
+  for (const WorldBrush* b : c.brushes) {
+    const std::vector<const WorldSide*> sides = axial_first(*b);
+    brushes.i32(side_at);
+    brushes.i32(int32_t(sides.size()));
+    brushes.i32(shader(sides[0]->texture, sides[0]->flags, b->contents));
+    for (const WorldSide* s : sides) {
+      brushsides.i32(int32_t(c.plane_of(s->n, s->d)));
+      brushsides.i32(shader(s->texture, s->flags, b->contents));
+    }
+    side_at += int32_t(sides.size());
+  }
+
+  // Patches: a face each, in model order; the world's are listed by the leaves they touch.
+  std::vector<int32_t> first_face, face_count;
+  int32_t face_at = 0, vertex_at = 0;
+  for (size_t mi = 0; mi < world.models.size(); ++mi) {
+    first_face.push_back(face_at);
+    const size_t n = mi < world.patches.size() ? world.patches[mi].size() : 0;
+    for (size_t k = 0; k < n; ++k) {
+      const WorldPatch& p = world.patches[mi][k];
+      if (p.width < 3 || p.height < 3 || p.width % 2 == 0 || p.height % 2 == 0 ||
+          p.points.size() != size_t(p.width) * size_t(p.height) * 3) {
+        if (error)
+          *error = "brush world: model " + std::to_string(mi) + " patch " + std::to_string(k) +
+                   " is not width × height control points, both odd and 3 or more; next: give " +
+                   "it three floats a point in rows of its width";
+        return false;
+      }
+      if (mi == 0) {
+        const std::array<float, 6> bb = patch_bounds(p);
+        for (size_t li = 1; li < c.leaves.size(); ++li) {
+          Compile::LeafRec& l = c.leaves[li];
+          bool touch = true;
+          for (size_t a = 0; a < 3 && touch; ++a) touch = bb[a] <= l.hi[a] && bb[a + 3] >= l.lo[a];
+          if (touch) l.patches.push_back(uint32_t(face_at));
+        }
+      }
+      faces.i32(shader(p.texture, p.flags, p.contents));
+      faces.i32(-1);
+      faces.i32(2);  // a patch
+      faces.i32(vertex_at);
+      faces.i32(p.width * p.height);
+      faces.i32(0);
+      faces.i32(0);
+      faces.i32(-1);  // no lightmap
+      for (int z = 0; z < 4; ++z) faces.i32(0);
+      for (int z = 0; z < 12; ++z) faces.f32(0);
+      faces.i32(p.width);
+      faces.i32(p.height);
+      for (size_t i = 0; i < p.points.size(); i += 3) {
+        for (size_t a = 0; a < 3; ++a) vertexes.f32(p.points[i + a]);
+        for (int z = 0; z < 4; ++z) vertexes.f32(0);
+        vertexes.f32(0);
+        vertexes.f32(0);
+        vertexes.f32(1);
+        for (int z = 0; z < 4; ++z) vertexes.u8(255);
+      }
+      vertex_at += p.width * p.height;
+      ++face_at;
+    }
+    face_count.push_back(face_at - first_face.back());
+  }
+
+  for (const WPlane& p : c.planes) {
+    for (float x : p.n) planes.f32(x);
+    planes.f32(p.d);
+  }
+  const auto put_box = [](Out& o, const float lo[3], const float hi[3]) {
+    for (int k = 0; k < 3; ++k) o.i32(int32_t(lo[k]));
+    for (int k = 0; k < 3; ++k) o.i32(int32_t(hi[k]));
+  };
+  for (const Compile::NodeRec& n : c.nodes) {
+    nodes.i32(int32_t(n.plane));
+    for (int32_t ch : n.child) nodes.i32(ch);
+    put_box(nodes, n.lo, n.hi);
+  }
+  int32_t leafbrush_at = 0, leafface_at = 0;
+  for (const Compile::LeafRec& l : c.leaves) {
+    const bool solid = (l.contents & 1) != 0;
+    leafs.i32(solid ? -1 : 0);
+    leafs.i32(solid ? -1 : 0);
+    put_box(leafs, l.lo, l.hi);
+    leafs.i32(leafface_at);
+    leafs.i32(int32_t(l.patches.size()));
+    leafs.i32(leafbrush_at);
+    leafs.i32(int32_t(l.brushes.size()));
+    for (uint32_t f : l.patches) leaffaces.i32(int32_t(f));
+    for (uint32_t b : l.brushes) leafbrushes.i32(int32_t(b));
+    leafface_at += int32_t(l.patches.size());
+    leafbrush_at += int32_t(l.brushes.size());
+  }
+  // The world's tree starts at node 0 (the family's readers walk from there).
+  if (heads[0] != 0) {
+    if (error) *error = "brush world: the world's tree does not start at node 0; next: report it";
+    return false;
+  }
+  int32_t brush_at = 0;
+  for (size_t mi = 0; mi < world.models.size(); ++mi) {
+    for (float x : model_bounds[mi]) models.f32(x);
+    models.i32(first_face[mi]);
+    models.i32(face_count[mi]);
+    models.i32(brush_at);
+    models.i32(int32_t(world.models[mi].size()));
+    brush_at += int32_t(world.models[mi].size());
+  }
+  put_file("IBSP", 46, L, out);
+  return true;
+}
+
 void put_bounds(Out& o, const float lo[3], const float hi[3]) {
   const auto clamp = [](float v) {
     const float r = v < -32767 ? -32767.0f : v > 32767 ? 32767.0f : v;
@@ -221,11 +438,14 @@ void add_side(WorldBrush* b, const float n[3], float d, const std::string& textu
   b->sides.push_back(s);
 }
 
-bool write_brush_world(const BrushWorld& world, std::vector<uint8_t>* out, std::string* error) {
+bool write_brush_world(const BrushWorld& world, std::vector<uint8_t>* out, std::string* error,
+                       Family family) {
   const auto fail = [&](const std::string& what) {
     if (error) *error = "brush world: " + what;
     return false;
   };
+  if (family != Family::v38 && family != Family::v46)
+    return fail("a brush world is written as a version 38 or 46 map; next: pass one of those");
   if (world.models.empty()) return fail("no models (model 0 is the world); next: add the world");
   Compile c;
   // Leaf 0: the solid leaf no node names.
@@ -257,19 +477,33 @@ bool write_brush_world(const BrushWorld& world, std::vector<uint8_t>* out, std::
   std::vector<int32_t> heads;
   std::vector<std::array<float, 6>> model_bounds;
   uint32_t first = 0;
-  for (const auto& model : world.models) {
+  for (size_t mi = 0; mi < world.models.size(); ++mi) {
+    const auto& model = world.models[mi];
     std::vector<uint32_t> list;
     float lo[3] = {0, 0, 0}, hi[3] = {0, 0, 0};
-    for (uint32_t k = 0; k < model.size(); ++k) {
-      const auto& bb = c.bounds[first + k];
+    bool any = false;
+    const auto grow = [&](const std::array<float, 6>& bb) {
       for (int a = 0; a < 3; ++a) {
-        lo[a] = k == 0 ? bb[size_t(a)] : std::fmin(lo[a], bb[size_t(a)]);
-        hi[a] = k == 0 ? bb[size_t(a) + 3] : std::fmax(hi[a], bb[size_t(a) + 3]);
+        lo[a] = any ? std::fmin(lo[a], bb[size_t(a)]) : bb[size_t(a)];
+        hi[a] = any ? std::fmax(hi[a], bb[size_t(a) + 3]) : bb[size_t(a) + 3];
       }
+      any = true;
+    };
+    for (uint32_t k = 0; k < model.size(); ++k) {
+      grow(c.bounds[first + k]);
       list.push_back(first + k);
+    }
+    if (family == Family::v46 && mi < world.patches.size()) {
+      for (const WorldPatch& p : world.patches[mi]) {
+        if (!p.points.empty()) grow(patch_bounds(p));
+      }
     }
     first += uint32_t(model.size());
     model_bounds.push_back({lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]});
+    if (family == Family::v46 && mi > 0) {  // no tree of its own
+      heads.push_back(0);
+      continue;
+    }
     float glo[3], ghi[3];
     for (int a = 0; a < 3; ++a) {
       glo[a] = lo[a] - 64;
@@ -277,6 +511,7 @@ bool write_brush_world(const BrushWorld& world, std::vector<uint8_t>* out, std::
     }
     heads.push_back(c.build(list, glo, ghi));
   }
+  if (family == Family::v46) return write_world_v46(world, c, heads, model_bounds, out, error);
   // Every side's plane, in brush order.
   std::vector<uint32_t> side_plane;
   for (const WorldBrush* b : c.brushes) {
@@ -299,19 +534,7 @@ bool write_brush_world(const BrushWorld& world, std::vector<uint8_t>* out, std::
   Out& brushsides = L[15];
   Out& areas = L[17];
 
-  std::string text = "{\n\"classname\" \"worldspawn\"\n}\n";
-  for (const Entity& e : world.entities) {
-    text += "{\n";
-    for (const auto& [k, v] : e.pairs) {
-      text += '"';
-      text += k;
-      text += "\" \"";
-      text += v;
-      text += "\"\n";
-    }
-    text += "}\n";
-  }
-  for (char ch : text) entities.u8(uint8_t(ch));
+  for (char ch : entity_text(world)) entities.u8(uint8_t(ch));
   entities.u8(0);
 
   for (const WPlane& p : c.planes) {
@@ -394,21 +617,7 @@ bool write_brush_world(const BrushWorld& world, std::vector<uint8_t>* out, std::
   for (int k = 0; k < 3; ++k) L[2].f32(0);
   for (int k = 0; k < 4; ++k) areas.i32(0);
 
-  Out file;
-  file.name("IBSP", 4);
-  file.i32(38);
-  const size_t dir = file.b.size();
-  for (int k = 0; k < kLumps; ++k) {
-    file.i32(0);
-    file.i32(0);
-  }
-  for (int k = 0; k < kLumps; ++k) {
-    file.align4();
-    file.put_i32(dir + size_t(k) * 8, int32_t(file.b.size()));
-    file.put_i32(dir + size_t(k) * 8 + 4, int32_t(L[size_t(k)].b.size()));
-    file.bytes(L[size_t(k)].b);
-  }
-  *out = std::move(file.b);
+  put_file("IBSP", 38, L, out);
   return true;
 }
 

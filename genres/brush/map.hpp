@@ -264,8 +264,8 @@ struct Map {
   std::vector<Area> areas;             // 38: the areas (areas.hpp), [0] never used
   std::vector<AreaPortal> area_portals;
 
-  std::vector<PatchGrid> patch_grids;     // 46: every curved patch, in surface order
-  std::vector<PatchSolid> patch_solids;   // the same rows: each patch as a solid (patch_solid.hpp)
+  std::vector<PatchGrid> patch_grids;    // 46: every curved patch, in surface order
+  std::vector<PatchSolid> patch_solids;  // the same rows: each patch as a solid (patch_solid.hpp)
 
   std::vector<BspxLump> bspx;  // in the directory's order (29 and BSP2)
 

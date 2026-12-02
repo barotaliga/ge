@@ -68,6 +68,7 @@ struct Args {
   std::string root, game, klass;
   std::string out_path, textures;  // import's .map, export's .bsp; export's pictures
   std::string cases;               // trace's queries
+  std::string rules;               // trace's rules: empty the map's own
   bool patches = false;            // trace: the patches' solids instead of queries
   int version = 29;                // export's family
   bool near = false, deepest = false, no_light = false;
@@ -147,6 +148,13 @@ bool parse(int argc, const char* const* argv, Args* a, std::string* bad) {
       a->textures = s.substr(11);
     } else if (s.rfind("--cases=", 0) == 0) {
       a->cases = s.substr(8);
+    } else if (s.rfind("--rules=", 0) == 0) {
+      a->rules = s.substr(8);
+      if (a->rules != "q2" && a->rules != "q3") {
+        *bad = "--rules takes q2 or q3, the game whose collision rules trace the map, as " + s +
+               " does not";
+        return false;
+      }
     } else if (s == "--patches") {
       a->patches = true;
     } else if (s == "--no-light") {
@@ -523,20 +531,26 @@ int trace_cmd(const Args& a, std::ostream& out) {
   if (!open_map(a, "trace", &m, out, &code)) return code;
   if (m.brushes.empty())
     return fail(out, 1,
-                a.words[0] + " holds no brushes to trace (a version 38 or 46 map does); next: "
-                             "slice --hull=1 shows a version 29 map's clip hull");
+                a.words[0] +
+                    " holds no brushes to trace (a version 38 or 46 map does); next: "
+                    "slice --hull=1 shows a version 29 map's clip hull");
   std::FILE* o = std::fopen(a.out_path.c_str(), "w");
-  if (!o) return fail(out, 1, "cannot write " + a.out_path + "; next: pass --out=<a writable file>");
+  if (!o)
+    return fail(out, 1, "cannot write " + a.out_path + "; next: pass --out=<a writable file>");
   size_t sweeps = 0, points = 0, hits = 0, line_no = 0;
+  TraceRules rules = map_rules(m.family);
   if (a.patches) {
     write_patches(m, o);
   } else {
     std::ifstream in(a.cases);
     if (!in) {
       std::fclose(o);
-      return fail(out, 1, "cannot open " + a.cases + "; next: pass --cases=<a file of T and C lines>");
+      return fail(out, 1,
+                  "cannot open " + a.cases + "; next: pass --cases=<a file of T and C lines>");
     }
     BrushTracer tracer(m);
+    if (!a.rules.empty()) tracer.set_rules(a.rules == "q3" ? TraceRules::q3 : TraceRules::q2);
+    rules = tracer.rules();
     std::string line;
     while (std::getline(in, line)) {
       ++line_no;
@@ -552,7 +566,8 @@ int trace_cmd(const Args& a, std::ostream& out) {
                     a.cases + " line " + std::to_string(line_no) +
                         " is not a query; next: write `T` and fourteen hex words (start, end, "
                         "mins, maxs, mask, model) or `C` and four (point, model), the model "
-                        "below " + std::to_string(m.models.size()));
+                        "below " +
+                        std::to_string(m.models.size()));
       }
       std::memcpy(f, w, sweep ? 48 : 12);
       if (sweep) {
@@ -575,7 +590,8 @@ int trace_cmd(const Args& a, std::ostream& out) {
   }
   std::fclose(o);
   out << "{\"ok\":true,\"map\":" << esc(a.words[0]) << ",\"out\":" << esc(a.out_path)
-      << ",\"sweeps\":" << sweeps << ",\"hits\":" << hits << ",\"points\":" << points
+      << ",\"rules\":\"" << (rules == TraceRules::q3 ? "q3" : "q2") << "\",\"sweeps\":" << sweeps
+      << ",\"hits\":" << hits << ",\"points\":" << points
       << ",\"patches\":" << m.patch_solids.size() << "}\n";
   return 0;
 }
@@ -596,7 +612,8 @@ int bsp_main(int argc, const char* const* argv, std::ostream& out) {
            "\"ents <map> [--class=<glob>] [--near=x,y,z [--radius=<units>]]\","
            "\"liquids <map> [--deepest]\",\"slice <map> --x=|--y=|--z=<units> [--step=<units>] "
            "[--near=x,y,z --radius=<units>] [--hull=1]\","
-           "\"check\",\"import <map> [--out=<file.map>]\","
+           "\"check\",\"trace <map> --cases=<file>|--patches --out=<file> [--rules=q2|q3]\","
+           "\"import <map> [--out=<file.map>]\","
            "\"export <file.map|file.plan> [--out=<file.bsp>] [--version=29] [--textures=<dir>] "
            "[--no-light]\"],\"flags\":[\"--root=<dir>\",\"--game=<name>[,<mod>...]\"]}\n";
     return 0;
@@ -611,7 +628,7 @@ int bsp_main(int argc, const char* const* argv, std::ostream& out) {
   if (a.command == "export") return export_cmd(a, out);
   return fail(out, 2,
               "unknown command " + a.command +
-                  "; next: info, ents, liquids, slice, check, import, export or help");
+                  "; next: info, ents, liquids, slice, check, trace, import, export or help");
 }
 
 }  // namespace ge::brush

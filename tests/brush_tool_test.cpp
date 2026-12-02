@@ -1,11 +1,14 @@
 // The brush tool (genres/brush/tool.hpp): `info` counts a fixture map, `ents` lists its entity
 // blocks (or one class's, or those near a point), `liquids` and `slice` survey it, `check` reads
-// every map on a search path and names a damaged one, and a usage mistake exits 2 with what to do.
+// every map on a search path and names a damaged one, `trace` answers a file of sweeps and point
+// queries by the map's rules or the rules named, and a usage mistake exits 2 with what to do.
 //
 // ge:summary Test: the brush tool's info, ents and check answers, a refusal named, usage errors
-// ge:keywords test brush tool info ents check search-path json usage near liquids slice
+// ge:keywords test brush tool info ents check search-path json usage near liquids slice trace rules
 // ge:skill brush testing
 #include <algorithm>
+#include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -13,6 +16,7 @@
 #include <vector>
 
 #include "brush/tool.hpp"
+#include "brush/trace.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "vfs/pak.hpp"
@@ -131,4 +135,81 @@ TEST(ents_near_a_point_liquids_and_a_slice_answer) {
   CHECK(run({"slice", map, "--x=1", "--y=2"}, &out) == 2);
   CHECK(run({"ents", map, "--near=1,2"}, &out) == 2 && has(out, "x,y,z"));
   CHECK(run({"help"}, &out) == 0 && has(out, "liquids") && has(out, "slice"));
+}
+
+// `trace`: a floor under a box, asked as a file of queries; the answers are the tracer's, by the
+// map's own rules and by the other game's.
+TEST(trace_answers_a_file_of_queries_by_the_rules_named) {
+  const fs::path root = fs::temp_directory_path() / "ge_brush_tool_test_trace";
+  fs::remove_all(root);
+  br::BrushWorld w;
+  w.models.resize(1);
+  const float lo[3] = {-256, -256, -16}, hi[3] = {256, 256, 0};
+  const float lo2[3] = {-256, -256, 200}, hi2[3] = {256, 256, 216};
+  w.models[0].push_back(br::box_brush(lo, hi));
+  w.models[0].push_back(br::box_brush(lo2, hi2));
+  w.patches.resize(1);
+  br::WorldPatch arch;
+  for (int j = 0; j < 3; ++j) {
+    const float y = -100 + float(j) * 100;
+    arch.points.insert(arch.points.end(), {86, y, 0, 150, y, 96, 214, y, 0});
+  }
+  w.patches[0].push_back(arch);
+  std::vector<uint8_t> map;
+  std::string error;
+  CHECK_MSG(br::write_brush_world(w, &map, &error, br::Family::v46), error);
+  put(root / "floor.bsp", map);
+  // A box falling from 100 to 0 with the mask 1 through model 0; the contents under the floor.
+  const auto word = [](float f) {
+    uint32_t u;
+    std::memcpy(&u, &f, 4);
+    char b[16];
+    std::snprintf(b, sizeof b, " %08x", u);
+    return std::string(b);
+  };
+  std::string cases = "# a comment\nT";
+  for (float f : {0.f, 0.f, 100.f, 0.f, 0.f, 0.f, -15.f, -15.f, -24.f, 15.f, 15.f, 32.f})
+    cases += word(f);
+  cases += " 00000001 00000000\nC";
+  for (float f : {0.f, 0.f, -8.f}) cases += word(f);
+  cases += " 00000000\n";
+  { std::ofstream(root / "cases.txt") << cases; }
+  const std::string in = "--cases=" + (root / "cases.txt").string();
+  const auto answers = [&](const std::string& name) {
+    std::ifstream f(root / name);
+    std::vector<std::string> lines;
+    for (std::string l; std::getline(f, l);) lines.push_back(l);
+    return lines;
+  };
+  std::string out;
+  CHECK(run({"trace", (root / "floor.bsp").string(), in, "--out=" + (root / "q3.txt").string()},
+            &out) == 0);
+  CHECK(has(out, "\"ok\":true") && has(out, "\"rules\":\"q3\"") && has(out, "\"sweeps\":1"));
+  CHECK(has(out, "\"hits\":1") && has(out, "\"points\":1") && has(out, "\"patches\":1"));
+  const std::vector<std::string> q3 = answers("q3.txt");
+  CHECK(q3.size() == 2);
+  if (q3.size() != 2) return;
+  // Not all solid, not start solid, fraction (76 − 1/8) / 100, and the floor's contents.
+  CHECK(has(q3[0], "| 0 0" + word(float((76.0 - 0.125) / 100.0))) && has(q3[1], "| 00000001"));
+  CHECK(run({"trace", (root / "floor.bsp").string(), in, "--rules=q2",
+             "--out=" + (root / "q2.txt").string()},
+            &out) == 0);
+  CHECK(has(out, "\"rules\":\"q2\""));
+  const std::vector<std::string> q2 = answers("q2.txt");
+  CHECK(q2.size() == 2 && q2[0] != q3[0] && q2[1] == q3[1]);
+  // The patches' solids.
+  CHECK(run({"trace", (root / "floor.bsp").string(), "--patches",
+             "--out=" + (root / "p.txt").string()},
+            &out) == 0);
+  const std::vector<std::string> p = answers("p.txt");
+  CHECK(p.size() > 3 && p[0][0] == 'P' && p[1][0] == 'p' && p.back()[0] == 'f');
+  // A query that is not one, a missing file and a missing flag say what to do.
+  { std::ofstream(root / "bad.txt") << "T 00000000\n"; }
+  CHECK(run({"trace", (root / "floor.bsp").string(), "--cases=" + (root / "bad.txt").string(),
+             "--out=" + (root / "x.txt").string()},
+            &out) == 1);
+  CHECK(has(out, "line 1") && has(out, "next:"));
+  CHECK(run({"trace", (root / "floor.bsp").string(), in}, &out) == 2);
+  CHECK(run({"trace", (root / "floor.bsp").string(), in, "--rules=q9", "--out=x"}, &out) == 2);
+  fs::remove_all(root);
 }

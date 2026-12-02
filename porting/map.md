@@ -119,6 +119,10 @@ the row when the file moves.
 | `games/shooters_edge/server/qvm_calls.cpp` | `porting/shooters-edge/qvm.md` (clean room), `builtins.md` | every system call 0..93 and the bound extension calls (§ 4) |
 | `games/shooters_edge/server/qvm_server.cpp` | `porting/shooters-edge/qvm.md` (clean room), `gameloop.md` | the map's start in the module's order, clients, client commands, the console, the runner (§ 3, § 6) |
 | `games/shooters_edge/sim/qvm_program.cpp` | `porting/shooters-edge/qvm.md` (clean room) | the game data block, reference mode, the exports, the records mirrored to the loop (§ 3, § 5) |
+| `genres/brush/patch_clip.hpp` | Quake III Arena `code/qcommon/cm_trace.c`, `cm_patch.c` | CM_TraceThroughPatchCollide CM_CheckFacetPlane CM_PositionTestInPatchCollide (the facet rules as a parameter: centred or by corner, the stop) |
+| `genres/brush/patch_solid.cpp` | Quake III Arena `code/qcommon/cm_patch.c`, `cm_polylib.c` | CM_GeneratePatchCollide CM_SubdivideGridColumns CM_PatchCollideFromGrid CM_FindPlane CM_EdgePlaneNum CM_SetBorderInward CM_AddFacetBevels CM_ValidateFacet |
+| `genres/brush/patch_solid.hpp` | Quake III Arena `code/qcommon/cm_patch.h` | patchCollide_t patchPlane_t facet_t SUBDIVIDE_DISTANCE MAX_FACETS MAX_PATCH_PLANES |
+| `genres/brush/trace_q3.cpp` | Quake III Arena `code/qcommon/cm_trace.c`, `cm_test.c`, `cm_load.c` | CM_Trace CM_TraceThroughTree CM_TraceThroughLeaf CM_TraceThroughBrush CM_PositionTest CM_TestInLeaf CM_TestBoxInBrush CM_BoxLeafnums CM_PointContents CMod_LoadBrushes CM_BoundBrush SURFACE_CLIP_EPSILON |
 | `genres/classic/protocol/channel.cpp` | `porting/shooters-edge/protocol.md` (clean room) | the net channel, reliable bit, qport, rate, clear time, dupe (§ The net channel) |
 | `genres/classic/protocol/info.cpp` | `porting/shooters-edge/protocol.md` (clean room) | info strings, star keys, names (§ User info) |
 | `genres/classic/protocol/wire.cpp` | `porting/shooters-edge/protocol.md` (clean room), `vectors/quantize.txt` | coords angles angle16 fields CRC-16 (§ Quantization) |

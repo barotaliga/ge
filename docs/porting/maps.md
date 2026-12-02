@@ -32,7 +32,7 @@ build, check and survey maps. The player meets it as every level they walk; remi
 | | Quake | Quake II | Next: the third | Next: the sector family |
 | --- | --- | --- | --- | --- |
 | Family | 29 and BSP2 | 38 | 46 (read today, patches too) | sectors and linedefs, converted to 3D once (`docs/porting-sprite-games.md`) |
-| Collision | clip hulls from the tree | brushes traced (`brushes` solids) | brushes; patches as brushes (open) | the converted solids, with a thin fit per move |
+| Collision | clip hulls from the tree | brushes traced (`brushes` solids) | brushes and curved patches traced (`brushes` solids; a patch is a solid of facets) | the converted solids, with a thin fit per move |
 | Pictures | in the map | wall files beside it (`wal.hpp`) | shaders over picture files (a new reader) | the archive's flats and wall patches |
 | Movers | in its rules (`rules/`, the progs) | `q2/server/q2_map.hpp` on the kit | its own table on the kit | sector movers (floors, ceilings, doors) on the kit |
 | Place names | `locs/<map>.loc` | none: named off the map's items | none: named off the items | none: named off the items |
@@ -55,13 +55,14 @@ build, check and survey maps. The player meets it as every level they walk; remi
 | --- | --- | --- |
 | Place names and their macros in team chat | Quake's community | `locs.hpp`; a game without loc files names places off its items |
 | Brush collision exact to the authored solid | Quake II | the kit's trace, any rules on any family |
+| Curved surfaces that collide as curves (a solid of facets a patch) | Quake III | `genres/brush/patch_solid.hpp`, traced by either game's rules |
 | Lightmaps rebaked finer with colour bounce | ours, on every family | `rebake.hpp`, `r_rebake` |
 | A map's fog, sky box, liquids as real bodies | the later clients of both games, ours | `genres/brush/app/` |
 
 | Drawback left behind | How |
 | --- | --- |
 | Collision only on three fixed hull sizes | hulls built from brushes for any box (`brush_hull.hpp`) |
-| Each game's rules only on its own family | one trace: Quake's rules run on Quake II's maps by tracing its models as brushes |
+| Each game's rules only on its own family | one trace: Quake's rules run on Quake II's maps by tracing its models as brushes; how a brush clips a move (the box by its corners or about its middle, the stop short of a plane) is the tracer's `TraceRules`, picked by the physics a match plays, so Quake II's and Quake III's each run on the other's maps, curved patches too |
 | A turned brush model traced in one frame and drawn in another, or not drawn turned | one frame for both (`genres/shooter/turned.hpp`): the server's trace, the client's prediction and the picture (`brush/app/bsp_draw.hpp`'s `Mover::rotation`), held to the same frame by `tests/shooter_turned_test.cpp` |
 | Map loading stalls the window | read and decoded on a thread, compiled while drawing |
 | A server whose map is another version of the player's refuses him (a later release rebuilt the stock maps) | the client keeps every version it meets by checksum and joins each server with the version it plays (`map_versions.hpp`); a map rebuilt only in its visibility (a water-vis build) has the same checksum and needs no version |
@@ -69,7 +70,11 @@ build, check and survey maps. The player meets it as every level they walk; remi
 ## Gaps
 
 - The nav and the bots' world built from a 38 map: Quake's move run on one (M18v2c).
-- The 46 family's patches in collision, its shaders.
+- The 46 family's shaders (M65c).
+- Quake's hull rules on a 46 map: the kit builds hulls from brushes alone, so a curved patch is not
+  in them yet.
+- The brush rules on a 29 or BSP2 map: the family keeps no brushes, so only a hull move runs there.
+- A capsule swept through a 46 map (the family's own games can ask for one; nothing of ours does).
 - A map's versions named by release (original, rerelease) where a list shows both: no list shows
   them yet, and the rerelease's checksums are not measured.
 - Quake II's protocol carries a map checksum too; its client does not keep versions yet.

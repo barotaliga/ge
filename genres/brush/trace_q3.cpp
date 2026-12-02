@@ -1,18 +1,40 @@
 // Copyright (C) 1999-2005 Id Software, Inc. (GPL-2.0-or-later)
 // Changed for gameengine2: rewritten in C++ in this engine's structure, names and number rules.
 //
-// The brush trace over a version 46 map: the symmetric box, the tree walk, a brush clipped, a
-// patch's facets clipped by a box and crossed by a line, the position test and the contents at a
-// point. trace.hpp states the rules; the comments here say where a double enters. Every dot
-// product is three float products summed left to right.
+// THE BRUSH TRACE BY QUAKE III'S RULES (`TraceRules::q3`, trace.hpp): the box swept about its
+// middle, the tree walk, a brush clipped, a patch met (patch_clip.hpp), the position test.
+// The comments below say where a double enters; every dot product is three float products summed
+// left to right. The map's format decides only what is walked: a model's tree where it has one,
+// else its own brushes and surfaces; a leaf's patches where the map has any.
 //
-// ge:summary The version 46 brush trace: symmetric box, tree walk, brush and patch facets, contents
-// ge:keywords trace v46 sweep clip brush patch facet position-test point-contents epsilon offset
-// ge:keywords symmetric-box signbits brush-model leaf-surfaces
+// - **The box is centred first**: the trace moves the start and the end by the box's middle and
+//   sweeps the symmetric box, so a slanted plane is pushed out by the same corner both ways.
+// - **The stop** is 1/8 unit short of the plane hit (`kTraceEpsilonQ3`): the entering fraction is
+//   (d1 − 1/8) / (d1 − d2), never below 0; a brush is passed by when the box starts in front of a
+//   side and ends 1/8 or more in front of it (or no nearer).
+// - **The tree**: a node's offset is the box's extent on an axial plane's axis, 2048 on any other
+//   plane (0 for a point); a piece goes to one child only when both its ends are more than
+//   offset + 1 from the plane. A leaf's contents are not asked: every brush and patch a leaf lists
+//   is clipped, each once a trace.
+// - **The position test** lists up to 1024 leaves the box grown by 1 touches, front child first;
+//   a brush holds the box when the box's bounds touch the brush's (its six axial sides, when its
+//   first six sides are those; a version 46 map's are read so unasked) and its corner is behind or
+//   on every other side; a patch holds a box (never a point) that is behind or on a facet's plane
+//   and all its borders. The answer is then all solid at fraction 0.
+// - **A line through a patch** hits a facet's front where it crosses the facet's plane inside
+//   every border; **a box** is clipped to a facet as to a brush made of the facet's plane, its
+//   borders pushed out by the box, and its back, which never stops a move.
+// - **What is reported**: the plane hit as stored (a patch facet's own plane for a line; for a
+//   box the facet's plane pushed out by the box's corner), the surface flags and the texture of
+//   the brush side or the patch, and the contents of the brush or the patch.
+//
+// ge:summary The brush trace by Quake III's rules: centred box, tree walk, brush clip, position
+// ge:summary test
+// ge:keywords trace q3 rules sweep clip brush patch facet position-test epsilon offset
+// ge:keywords symmetric-box centred signbits brush-model leaf-surfaces brush-bounds
 // ge:skill brush
-// ge:test tests/brush_trace_v46_test.cpp
-#include <cmath>
-
+// ge:test tests/brush_trace_q3_test.cpp
+#include "brush/patch_clip.hpp"
 #include "brush/trace.hpp"
 
 namespace ge::brush {
@@ -20,13 +42,13 @@ namespace ge::brush {
 namespace {
 
 constexpr int kPositionLeaves = 1024;  // the leaves a position test reads
-constexpr float kNeverCrossed = 99999;
+constexpr patch_clip::FacetRules kFacets{kTraceEpsilonQ3, true};
 
 float dot(const float a[3], const float b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 
 }  // namespace
 
-struct BrushTracer::Sweep46 {
+struct BrushTracer::SweepQ3 {
   BrushTracer& t;
   const Map& m;
   float start[3], end[3];  // moved by the box's middle
@@ -56,16 +78,20 @@ struct BrushTracer::Sweep46 {
   }
 
   // The position test's brush: the box's bounds against the brush's, then its corner against
-  // every side past the six axial ones.
+  // every side past the six axial ones (every side, where the brush's first six are not those).
   void test_brush(uint32_t bi) {
     const Brush& b = m.brushes[bi];
     if (b.sides == 0) return;
     const Bounds& bb = t.bounds_[bi];
-    if (!bb.held) return;
-    for (int k = 0; k < 3; ++k) {
-      if (lo[k] > bb.hi[k] || hi[k] < bb.lo[k]) return;
+    if (bb.held == kNoBounds) return;
+    uint32_t i = 0;
+    if (bb.held == kAxialFirst) {
+      for (int k = 0; k < 3; ++k) {
+        if (lo[k] > bb.hi[k] || hi[k] < bb.lo[k]) return;
+      }
+      i = 6;
     }
-    for (uint32_t i = 6; i < b.sides; ++i) {
+    for (; i < b.sides; ++i) {
       const uint32_t pi = m.brush_sides[b.first_side + i].plane;
       const Plane& p = m.planes[pi];
       if (dot(start, p.n) - pushed(p, pi) > 0) return;
@@ -90,17 +116,17 @@ struct BrushTracer::Sweep46 {
       if (d2 > 0) gets_out = true;
       if (d1 > 0) starts_out = true;
       // In front of this side and staying clear of it, or not coming closer.
-      if (d1 > 0 && (double(d2) >= kTraceEpsilon46 || d2 >= d1)) return;
+      if (d1 > 0 && (double(d2) >= kTraceEpsilonQ3 || d2 >= d1)) return;
       if (d1 <= 0 && d2 <= 0) continue;
       if (d1 > d2) {  // entering: the largest fraction, never below 0
-        auto f = float((double(d1) - kTraceEpsilon46) / double(d1 - d2));
+        auto f = float((double(d1) - kTraceEpsilonQ3) / double(d1 - d2));
         if (f < 0) f = 0;
         if (f > enter) {
           enter = f;
           lead = &side;
         }
       } else {  // leaving: the smallest, never above 1
-        auto f = float((double(d1) + kTraceEpsilon46) / double(d1 - d2));
+        auto f = float((double(d1) + kTraceEpsilonQ3) / double(d1 - d2));
         if (f > 1) f = 1;
         if (f < leave) leave = f;
       }
@@ -119,156 +145,30 @@ struct BrushTracer::Sweep46 {
       r.plane = m.planes[lead->plane];
       r.texture = lead->texture;
       r.flags = lead->flags;
-      r.value = 0;
+      r.value = lead->value;
       r.contents = b.contents;
     }
   }
 
-  // A line through a patch: the facet whose plane it crosses from the front inside every border.
-  void line_patch(const PatchSolid& pc) {
-    uint8_t* front = t.front_.data();
-    float* cross = t.cross_.data();
-    for (size_t i = 0; i < pc.planes.size(); ++i) {
-      const PatchPlane& p = pc.planes[i];
-      const float offset = dot(offsets[p.signbits], p.n);
-      const float d1 = dot(start, p.n) - p.d + offset;
-      const float d2 = dot(end, p.n) - p.d + offset;
-      front[i] = d1 > 0;
-      if (d1 == d2) {
-        cross[i] = kNeverCrossed;
-      } else {
-        cross[i] = d1 / (d1 - d2);
-        if (cross[i] <= 0) cross[i] = kNeverCrossed;
-      }
-    }
-    for (const PatchFacet& f : pc.facets) {
-      if (!front[f.plane]) continue;
-      const float at = cross[f.plane];
-      if (at < 0 || at > r.fraction) continue;
-      int j = 0;
-      for (; j < f.borders; ++j) {
-        const int32_t k = f.border[j];
-        if ((front[k] != 0) != f.inward[j]) {
-          if (cross[k] > at) break;
-        } else {
-          if (cross[k] < at) break;
-        }
-      }
-      if (j != f.borders) continue;
-      const PatchPlane& p = pc.planes[size_t(f.plane)];
-      const float offset = dot(offsets[p.signbits], p.n);
-      const float d1 = dot(start, p.n) - p.d + offset;
-      const float d2 = dot(end, p.n) - p.d + offset;
-      r.fraction = float((double(d1) - kTraceEpsilon46) / double(d1 - d2));
-      if (r.fraction < 0) r.fraction = 0;
-      for (int a = 0; a < 3; ++a) r.plane.n[a] = p.n[a];
-      r.plane.d = p.d;
-    }
-  }
+  patch_clip::Move move() const { return {start, end, offsets}; }
 
-  // One plane of a facet against the move. False: the move stays in front of it, so it misses
-  // the facet. `*hit`: this plane is now the latest the move enters through.
-  static bool facet_plane(const float plane[4], const float a[3], const float b[3], float* enter,
-                          float* leave, bool* hit) {
-    *hit = false;
-    const float d1 = dot(a, plane) - plane[3];
-    const float d2 = dot(b, plane) - plane[3];
-    if (d1 > 0 && (double(d2) >= kTraceEpsilon46 || d2 >= d1)) return false;
-    if (d1 <= 0 && d2 <= 0) return true;
-    if (d1 > d2) {
-      auto f = float((double(d1) - kTraceEpsilon46) / double(d1 - d2));
-      if (f < 0) f = 0;
-      if (f > *enter) {
-        *enter = f;
-        *hit = true;
-      }
-    } else {
-      auto f = float((double(d1) + kTraceEpsilon46) / double(d1 - d2));
-      if (f > 1) f = 1;
-      if (f < *leave) *leave = f;
-    }
-    return true;
-  }
-
-  // A border's plane facing out of the facet, pushed out by the box.
-  void border_plane(const PatchSolid& pc, const PatchFacet& f, int j, float plane[4]) const {
-    const PatchPlane& p = pc.planes[size_t(f.border[j])];
-    if (f.inward[j]) {
-      for (int a = 0; a < 3; ++a) plane[a] = -p.n[a];
-      plane[3] = -p.d;
-    } else {
-      for (int a = 0; a < 3; ++a) plane[a] = p.n[a];
-      plane[3] = p.d;
-    }
-    // The box is centred, so the corner's reach is the same whichever way the plane faces.
-    const float offset = dot(offsets[p.signbits], plane);
-    plane[3] = float(double(plane[3]) + std::fabs(double(offset)));
-  }
-
-  void box_patch(const PatchSolid& pc) {
-    if (point) {
-      line_patch(pc);
-      return;
-    }
-    for (const PatchFacet& f : pc.facets) {
-      float enter = -1, leave = 1;
-      int hit_border = -1;
-      bool hit = false;
-      float plane[4], best[4] = {0, 0, 0, 0};
-      const PatchPlane& sp = pc.planes[size_t(f.plane)];
-      for (int a = 0; a < 3; ++a) plane[a] = sp.n[a];
-      plane[3] = sp.d - dot(offsets[sp.signbits], plane);
-      if (!facet_plane(plane, start, end, &enter, &leave, &hit)) continue;
-      if (hit) {
-        for (int a = 0; a < 4; ++a) best[a] = plane[a];
-      }
-      int j = 0;
-      for (; j < f.borders; ++j) {
-        border_plane(pc, f, j, plane);
-        if (!facet_plane(plane, start, end, &enter, &leave, &hit)) break;
-        if (hit) {
-          hit_border = j;
-          for (int a = 0; a < 4; ++a) best[a] = plane[a];
-        }
-      }
-      if (j < f.borders) continue;
-      if (hit_border == f.borders - 1) continue;  // its back never stops a move
-      if (enter < leave && enter >= 0 && enter < r.fraction) {
-        r.fraction = enter;
-        for (int a = 0; a < 3; ++a) r.plane.n[a] = best[a];
-        r.plane.d = best[3];
-      }
-    }
-  }
-
-  // Whether the box (never a point) stands behind or on a facet's plane and all its borders.
-  bool inside_patch(const PatchSolid& pc) const {
-    for (const PatchFacet& f : pc.facets) {
-      float plane[4];
-      const PatchPlane& sp = pc.planes[size_t(f.plane)];
-      for (int a = 0; a < 3; ++a) plane[a] = sp.n[a];
-      plane[3] = sp.d - dot(offsets[sp.signbits], plane);
-      if (dot(plane, start) - plane[3] > 0.0f) continue;
-      int j = 0;
-      for (; j < f.borders; ++j) {
-        border_plane(pc, f, j, plane);
-        if (dot(plane, start) - plane[3] > 0.0f) break;
-      }
-      if (j == f.borders) return true;
-    }
-    return false;
-  }
-
+  // A patch against the move: a line through its facets, or the box clipped to them.
   void clip_patch(uint32_t pi) {
-    const float before = r.fraction;
-    box_patch(m.patch_solids[pi]);
-    if (r.fraction < before) {
+    const PatchSolid& pc = m.patch_solids[pi];
+    const patch_clip::Hit h =
+        point ? patch_clip::line(pc, move(), kFacets, r.fraction, t.front_.data(), t.cross_.data())
+              : patch_clip::box(pc, move(), kFacets, r.fraction);
+    if (!h.hit) return;
+    for (int a = 0; a < 3; ++a) r.plane.n[a] = h.plane[a];
+    r.plane.d = h.plane[3];
+    if (h.fraction < r.fraction) {
       const uint32_t tex = m.surfaces[m.patch_grids[pi].surface].texture;
       r.texture = int32_t(tex);
       r.flags = int32_t(m.textures[tex].flags);
       r.value = 0;
       r.contents = m.textures[tex].contents;
     }
+    r.fraction = h.fraction;
   }
 
   // A leaf's (or a brush model's) brushes and surfaces: `list` null reads the run itself.
@@ -288,7 +188,7 @@ struct BrushTracer::Sweep46 {
     for (uint32_t k = 0; k < surfaces.count; ++k) {
       const int32_t p = m.surfaces[surfaces.at(k)].patch;
       if (p < 0 || !fresh_patch(uint32_t(p))) continue;
-      if (inside_patch(m.patch_solids[size_t(p)])) {
+      if (patch_clip::inside(m.patch_solids[size_t(p)], move(), kFacets)) {
         r.start_solid = r.all_solid = true;
         r.fraction = 0;
         r.contents = m.textures[m.surfaces[surfaces.at(k)].texture].contents;
@@ -312,8 +212,12 @@ struct BrushTracer::Sweep46 {
     }
   }
 
-  Run leaf_brushes(const Leaf& l) const { return {m.leaf_brushes.data(), l.first_brush, l.brushes}; }
-  Run leaf_surfaces(const Leaf& l) const { return {m.marks.data(), l.first_mark, l.marks}; }
+  Run leaf_brushes(const Leaf& l) const {
+    return {m.leaf_brushes.data(), l.first_brush, l.brushes};
+  }
+  Run leaf_surfaces(const Leaf& l) const {
+    return {m.marks.data(), l.first_mark, m.patch_solids.empty() ? 0 : l.marks};
+  }
 
   void node_sweep(int32_t num, float p1f, float p2f, const float p1[3], const float p2[3]) {
     const BrushTracer::WalkNode* nodes = t.walk_.data();
@@ -351,13 +255,13 @@ struct BrushTracer::Sweep46 {
       if (t1 < t2) {
         const auto idist = float(1.0 / double(t1 - t2));
         side = 1;
-        far = float((double(t1 + offset) + kTraceEpsilon46) * double(idist));
-        near = float((double(t1 - offset) + kTraceEpsilon46) * double(idist));
+        far = float((double(t1 + offset) + kTraceEpsilonQ3) * double(idist));
+        near = float((double(t1 - offset) + kTraceEpsilonQ3) * double(idist));
       } else if (t1 > t2) {
         const auto idist = float(1.0 / double(t1 - t2));
         side = 0;
-        far = float((double(t1 - offset) - kTraceEpsilon46) * double(idist));
-        near = float((double(t1 + offset) + kTraceEpsilon46) * double(idist));
+        far = float((double(t1 - offset) - kTraceEpsilonQ3) * double(idist));
+        near = float((double(t1 + offset) + kTraceEpsilonQ3) * double(idist));
       } else {
         side = 0;
         near = 1;
@@ -397,7 +301,7 @@ struct BrushTracer::Sweep46 {
     return s;
   }
 
-  void position_test() {
+  void position_test(int32_t head) {
     float blo[3], bhi[3];
     for (int k = 0; k < 3; ++k) {
       blo[k] = start[k] + size[0][k] - 1;
@@ -405,7 +309,7 @@ struct BrushTracer::Sweep46 {
     }
     std::vector<int32_t>& stack = t.stack_;
     stack.clear();
-    stack.push_back(0);
+    stack.push_back(head);
     int leaves = 0;
     int32_t found[kPositionLeaves];
     while (!stack.empty() && budget > 0) {
@@ -430,26 +334,36 @@ struct BrushTracer::Sweep46 {
   }
 };
 
-void BrushTracer::init_v46() {
+void BrushTracer::init_parts() {
   const Map& m = *map_;
   plane_bits_.resize(m.planes.size());
-  for (size_t i = 0; i < m.planes.size(); ++i) {
-    const float* n = m.planes[i].n;
-    plane_bits_[i] = uint8_t((n[0] < 0 ? 1 : 0) | (n[1] < 0 ? 2 : 0) | (n[2] < 0 ? 4 : 0));
-  }
+  for (size_t i = 0; i < m.planes.size(); ++i)
+    plane_bits_[i] = uint8_t(patch_clip::sign_bits(m.planes[i].n));
   bounds_.resize(m.brushes.size());
   for (size_t i = 0; i < m.brushes.size(); ++i) {
     const Brush& b = m.brushes[i];
     Bounds& bb = bounds_[i];
     bb = Bounds{};
-    // The six sides from the brush's first, whatever it counts: −x, +x, −y, +y, −z, +z.
+    bb.held = kNoBounds;
     if (size_t(b.first_side) + 6 > m.brush_sides.size()) continue;
+    // The six sides from the brush's first, whatever it counts: −x, +x, −y, +y, −z, +z. A 46 map's
+    // are read as those unasked; any other map's only when they are.
     const BrushSide* s = &m.brush_sides[b.first_side];
+    bool axial = b.sides >= 6;
+    for (int k = 0; k < 6 && axial && m.family != Family::v46; ++k) {
+      const float* n = m.planes[s[k].plane].n;
+      for (int a = 0; a < 3; ++a)
+        axial = axial && n[a] == (a == k / 2 ? (k & 1 ? 1.0f : -1.0f) : 0.0f);
+    }
+    if (m.family != Family::v46 && !axial) {
+      bb.held = kEverySide;
+      continue;
+    }
     for (int k = 0; k < 3; ++k) {
       bb.lo[k] = -m.planes[s[2 * k].plane].d;
       bb.hi[k] = m.planes[s[2 * k + 1].plane].d;
     }
-    bb.held = 1;
+    bb.held = kAxialFirst;
   }
   patch_stamp_.assign(m.patch_solids.size(), 0);
   size_t most = 0;
@@ -458,12 +372,13 @@ void BrushTracer::init_v46() {
   cross_.assign(most, 0);
 }
 
-Trace BrushTracer::trace_v46(const float start[3], const float end[3], const float mins[3],
-                             const float maxs[3], int32_t mask, uint32_t model) {
+Trace BrushTracer::trace_q3(const float start[3], const float end[3], const float mins[3],
+                            const float maxs[3], int32_t mask, uint32_t model) {
   const Map& m = *map_;
-  Sweep46 s{*this, m, {}, {}, {}, {}, {}, {}, {}, false, mask, {}, m.nodes.size() + m.leaves.size()};
+  SweepQ3 s{
+      *this, m, {}, {}, {}, {}, {}, {}, {}, false, mask, {}, m.nodes.size() + m.leaves.size()};
   for (int k = 0; k < 3; ++k) s.r.end[k] = end[k];
-  if (model >= m.models.size() || m.nodes.empty()) return s.r;
+  if (model >= m.models.size() || m.leaves.empty()) return s.r;
   // The box about its middle.
   for (int k = 0; k < 3; ++k) {
     const float mid = (mins[k] + maxs[k]) * 0.5f;
@@ -485,21 +400,23 @@ Trace BrushTracer::trace_v46(const float start[3], const float end[3], const flo
     }
   }
   const Model& md = m.models[model];
-  const Sweep46::Run own_brushes{nullptr, md.first_brush, md.brush_count};
-  const Sweep46::Run own_surfaces{nullptr, md.first_surface, md.surface_count};
+  const bool tree = model_has_tree(model);
+  const SweepQ3::Run own_brushes{nullptr, md.first_brush, md.brush_count};
+  const SweepQ3::Run own_surfaces{nullptr, md.first_surface,
+                                  m.patch_solids.empty() ? 0 : md.surface_count};
   if (start[0] == end[0] && start[1] == end[1] && start[2] == end[2]) {
-    if (model != 0) {
-      s.test_runs(own_brushes, own_surfaces);
+    if (tree) {
+      s.position_test(md.head_node);
     } else {
-      s.position_test();
+      s.test_runs(own_brushes, own_surfaces);
     }
   } else {
     s.point = s.size[0][0] == 0 && s.size[0][1] == 0 && s.size[0][2] == 0;
     for (int k = 0; k < 3; ++k) s.extents[k] = s.point ? 0.0f : s.size[1][k];
-    if (model != 0) {
-      s.sweep_runs(own_brushes, own_surfaces);
+    if (tree) {
+      s.node_sweep(md.head_node, 0, 1, s.start, s.end);
     } else {
-      s.node_sweep(0, 0, 1, s.start, s.end);
+      s.sweep_runs(own_brushes, own_surfaces);
     }
   }
   if (s.r.fraction == 1) {
@@ -508,40 +425,6 @@ Trace BrushTracer::trace_v46(const float start[3], const float end[3], const flo
     for (int k = 0; k < 3; ++k) s.r.end[k] = start[k] + s.r.fraction * (end[k] - start[k]);
   }
   return s.r;
-}
-
-int32_t BrushTracer::contents_v46(const float p[3], uint32_t model) const {
-  const Map& m = *map_;
-  const uint32_t* list = nullptr;
-  uint32_t first = 0, count = 0;
-  if (model != 0) {
-    first = m.models[model].first_brush;
-    count = m.models[model].brush_count;
-  } else {
-    if (m.nodes.empty()) return 0;
-    int32_t at = 0;
-    for (size_t steps = 0; at >= 0 && steps <= m.nodes.size(); ++steps) {
-      const WalkNode& n = walk_[size_t(at)];
-      const float d = n.type < 3 ? p[n.type] - n.d : dot(n.n, p) - n.d;
-      at = n.child[d < 0 ? 1 : 0];
-    }
-    if (at >= 0) return 0;
-    const Leaf& l = m.leaves[size_t(-(at + 1))];
-    list = m.leaf_brushes.data();
-    first = l.first_brush;
-    count = l.brushes;
-  }
-  int32_t contents = 0;
-  for (uint32_t k = 0; k < count; ++k) {
-    const Brush& b = m.brushes[list ? list[first + k] : first + k];
-    uint32_t i = 0;
-    for (; i < b.sides; ++i) {
-      const Plane& pl = m.planes[m.brush_sides[b.first_side + i].plane];
-      if (dot(p, pl.n) > pl.d) break;
-    }
-    if (i == b.sides) contents |= b.contents;
-  }
-  return contents;
 }
 
 }  // namespace ge::brush

@@ -20,10 +20,10 @@ namespace ge::brush {
 
 namespace {
 
-constexpr float kBig = 65535;      // a winding's first size, and the bound a facet must stay in
-constexpr int kMaxWinding = 64;    // points on a facet's outline
-constexpr double kOnPlane = 0.1;   // a point this near a plane is on it
-constexpr double kSamePoint = 0.1; // points this near on every axis are one
+constexpr float kBig = 65535;       // a winding's first size, and the bound a facet must stay in
+constexpr int kMaxWinding = 64;     // points on a facet's outline
+constexpr double kOnPlane = 0.1;    // a point this near a plane is on it
+constexpr double kSamePoint = 0.1;  // points this near on every axis are one
 constexpr double kSameNormal = 0.0001, kSameDist = 0.02;
 constexpr float kChop = 0.1f;
 
@@ -563,8 +563,7 @@ struct Builder {
           break;
         }
       }
-      if (vec[0] == -1 || vec[0] == 1 || vec[1] == -1 || vec[1] == 1 || vec[2] == -1 ||
-          vec[2] == 1)
+      if (vec[0] == -1 || vec[0] == 1 || vec[1] == -1 || vec[1] == 1 || vec[2] == -1 || vec[2] == 1)
         continue;
       for (int axis = 0; axis < 3; ++axis) {
         for (int dir = -1; dir <= 1; dir += 2) {
@@ -648,7 +647,8 @@ struct Builder {
           borders[which] = b;
           return b != -2;
         };
-        if (!border(kTop, j > 0, i, j - 1, 1, g.wrap_height, i, g.height - 2, own0, 0)) return false;
+        if (!border(kTop, j > 0, i, j - 1, 1, g.wrap_height, i, g.height - 2, own0, 0))
+          return false;
         if (!border(kBottom, j < g.height - 2, i, j + 1, 0, g.wrap_height, i, 0, own1, 2))
           return false;
         if (!border(kLeft, i > 0, i - 1, j, 0, g.wrap_width, g.width - 2, j, own1, 3)) return false;
@@ -716,11 +716,13 @@ bool build_patch_solid(std::span<const float> points, int width, int height, Pat
     if (why) *why = what;
     return false;
   };
-  if (width <= 2 || height <= 2 || (width & 1) == 0 || (height & 1) == 0 ||
-      width > kMaxPatchGrid || height > kMaxPatchGrid ||
-      points.size() != size_t(width) * size_t(height) * 3) {
+  if (width <= 2 || height <= 2 || (width & 1) == 0 || (height & 1) == 0 || width > kMaxPatchGrid ||
+      height > kMaxPatchGrid || points.size() != size_t(width) * size_t(height) * 3) {
     return fail("a patch of " + std::to_string(width) + " × " + std::to_string(height) +
                 " control points (odd, 3.." + std::to_string(kMaxPatchGrid) + ")");
+  }
+  for (const float x : points) {
+    if (!(x - x == 0)) return fail("a control point is not a number");
   }
   Grid g;
   g.width = width;

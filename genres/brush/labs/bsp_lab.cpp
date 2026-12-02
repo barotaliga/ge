@@ -3,13 +3,16 @@
 // lightmaps and the ceilings cut away, views from inside lit only by the lightmaps, the lightmaps
 // themselves (one tile a face, and 46's pages), the leaves from above coloured by what one cluster
 // can see and can hear (the PHS), a slice through each clip hull at standing height (29 and BSP2),
-// and 46's curved patch tessellated at three levels. With `--map=<file>` (and `--lit`)
-// any map of these families is drawn the same way instead. The numbers: each file's bytes, its
-// surfaces, triangles, lightmaps, leaves, clusters and clip nodes, and how long a read takes.
+// 46's curved patch tessellated at three levels, and a map's collision drawn from its trace alone
+// (collision_view.hpp: a line's view, where a player's box stands and how far it falls) by its
+// own game's rules and by the other's. With `--map=<file>` (and `--lit`, or `--pak` naming a pack
+// or a zipped pack the maps are in) any map of these families is drawn the same way instead. The
+// numbers: each file's bytes, its surfaces, triangles, lightmaps, leaves, clusters and clip nodes,
+// and how long a read takes.
 //
 // ge:summary Lab: every BSP family's fixture read and drawn: cutaway, inside, lightmaps, pvs, patch
 // ge:keywords lab bsp brush map family v29 bsp2 v38 v46 fixture cutaway lightmap atlas pvs leaves
-// ge:keywords patch tessellation read-time phs hearing clip-hull hull-slice
+// ge:keywords patch tessellation read-time phs hearing clip-hull hull-slice collision trace rules
 // ge:skill brush labs
 // ge:test tests/brush_read_test.cpp
 #include <algorithm>
@@ -28,6 +31,7 @@
 #include "brush/read.hpp"
 #include "brush/rebake.hpp"
 #include "brush/write.hpp"
+#include "collision_view.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/model_view.hpp"
@@ -35,6 +39,7 @@
 #include "lab/raster.hpp"
 #include "textured_view.hpp"
 #include "vfs/pak.hpp"
+#include "vfs/zip.hpp"
 
 namespace {
 
@@ -379,6 +384,123 @@ void lamp_rebake(lab::Lab& lab) {
   lab.metric("rebake-lamp-v38.hash", double(hash), "fnv1a");
 }
 
+// A map's key in metric and shot names: its family, and its file's name when maps were named.
+std::string key_of(const Loaded& l, bool named) {
+  std::string key = br::family_name(l.map.family);
+  if (named) {
+    const std::string file = l.name.substr(l.name.rfind('/') + 1);
+    key += "-" + file.substr(0, file.rfind('.'));
+  }
+  for (char& c : key) c = char(std::tolower(uint8_t(c)));
+  return key;
+}
+
+// The collision of every map that has brushes (with no map named: the collision fixture's hall
+// as a 46 map), drawn from its trace alone: a row by its own game's rules over a row by the
+// other's, and the two held to each other cell by cell.
+void collision_shots(lab::Lab& lab, const std::vector<Loaded>& maps, const std::string& path,
+                     int px) {
+  std::vector<Loaded> own;
+  if (path.empty()) {
+    Loaded l;
+    l.name = "46";
+    std::string error;
+    if (!br::write_brush_world(br::labs::collision_fixture(), &l.bytes, &error, br::Family::v46) ||
+        !br::read_bsp(l.bytes, &l.map, &error)) {
+      lab.fail("bsp: the collision fixture: " + error,
+               "next: fix genres/brush/labs/collision_view.cpp; skill: brush");
+      return;
+    }
+    own.push_back(std::move(l));
+  }
+  lab::LabTable table{"COLLISION, BY EACH GAME'S RULES",
+                      {"map", "rules", "lines", "lines stopped", "cells", "box stands",
+                       "falls that land", "answers' hash"},
+                      {}};
+  lab::LabTable held{
+      "THE OTHER GAME'S RULES ON THE SAME MAP",
+      {"map", "cells that stand or land otherwise", "furthest apart a landing, units"},
+      {}};
+  for (const Loaded& l : path.empty() ? own : maps) {
+    const br::Map& m = l.map;
+    if (m.brushes.empty() || m.models.empty()) continue;
+    br::labs::TexturedEye eye = br::labs::collision_fixture_eye();
+    if (!path.empty()) {
+      const auto eyes = br::labs::start_eyes(m);
+      if (eyes.empty()) continue;
+      eye = eyes[0].second;
+    }
+    const std::string key = key_of(l, !path.empty());
+    const int cw = px, ch = px * 3 / 4;
+    Picture p = lab::create_picture(cw * 3, ch * 2, kDark);
+    const br::TraceRules mine = br::map_rules(m.family);
+    const br::TraceRules other =
+        mine == br::TraceRules::q3 ? br::TraceRules::q2 : br::TraceRules::q3;
+    std::vector<float> falls[2];
+    for (int r = 0; r < 2; ++r) {
+      const br::TraceRules rules = r == 0 ? mine : other;
+      const std::string who = rules == br::TraceRules::q3 ? "QUAKE III" : "QUAKE II";
+      br::labs::CollisionCounts c;
+      br::labs::draw_collision(p, 0, r * ch, cw, ch, m, rules, eye, &c, &falls[r]);
+      label(p, 4, r * ch + 4, who + "'S RULES: LINES");
+      label(p, cw + 4, r * ch + 4, "THE BOX STANDS");
+      label(p, 2 * cw + 4, r * ch + 4, "WHERE IT LANDS");
+      const std::string name = "collision-" + key + (rules == br::TraceRules::q3 ? ".q3" : ".q2");
+      lab.metric(name + ".lines-stopped", double(c.lines_hit), "count");
+      lab.metric(name + ".box-stands", double(c.standing), "count");
+      lab.metric(name + ".falls-land", double(c.landed), "count");
+      lab.metric(name + ".hash", double(c.hash & 0xffffffffull), "fnv1a");
+      char hash[20];
+      std::snprintf(hash, sizeof hash, "%016llx", static_cast<unsigned long long>(c.hash));
+      table.rows.push_back({key, rules == br::TraceRules::q3 ? "q3" : "q2", std::to_string(c.lines),
+                            std::to_string(c.lines_hit), std::to_string(c.cells),
+                            std::to_string(c.standing), std::to_string(c.landed), hash});
+    }
+    // The two rows cell by cell: a cell that stands by one and not the other, or lands by one and
+    // falls out by the other, and how far apart two landings are at most.
+    int otherwise = 0;
+    double apart = 0;
+    for (size_t i = 0; i < falls[0].size() && i < falls[1].size(); ++i) {
+      const float a = falls[0][i], b = falls[1][i];
+      const bool flat_a = a == br::labs::kNoCell || a == br::labs::kNoFloor;
+      const bool flat_b = b == br::labs::kNoCell || b == br::labs::kNoFloor;
+      if (flat_a || flat_b) {
+        otherwise += a != b ? 1 : 0;
+      } else {
+        apart = std::max(apart, std::fabs(double(a) - double(b)));
+      }
+    }
+    lab.metric("collision-" + key + ".rules-cells-otherwise", double(otherwise), "count");
+    lab.metric("collision-" + key + ".rules-landings-apart", apart, "units");
+    held.rows.push_back({key, std::to_string(otherwise), ge::core::num::to_fixed(apart, 4)});
+    const std::string of = path.empty() ? "the collision fixture's hall (stairs, a ramp, a pillar, "
+                                          "a round column, a hump and a vault of curved patches)"
+                                        : l.name;
+    lab.shot(
+        {path.empty() ? "collision" : "collision-" + key,
+         "A MAP AS ITS COLLISION ANSWERS",
+         "Nothing here is drawn from a surface: every pixel is one question to the brush "
+         "trace on " +
+             of +
+             ". Left, one line a pixel from the first start's eye, shaded by "
+             "the plane it stops at. Middle, a slice from above 9 units over the start: paper "
+             "where a player's 30 x 30 x 56 box stands free (pale violet over no floor), ink "
+             "where it is in a solid. Right, "
+             "the box dropped onto each cell (from the start's height, or the first free height "
+             "up to 192 above it), coloured by the height its feet land at "
+             "(teal low, sand high; violet falls out of the map). The top row is traced by the "
+             "map's own game's rules, the bottom row by the other game's on the same map.",
+         "curved patches stop lines and boxes as smooth shapes; the two rows show the same "
+         "rooms, a 32nd or an 8th short of every plane",
+         {{"map", path.empty() ? "the collision fixture" : path}}},
+        p);
+  }
+  if (!table.rows.empty()) {
+    lab.table(table);
+    lab.table(held);
+  }
+}
+
 void run(lab::Lab& lab) {
   const int px = int(lab.arg_num("px"));
   const std::string path = lab.arg("map");
@@ -402,16 +524,21 @@ void run(lab::Lab& lab) {
       maps.push_back(std::move(l));
     }
   } else if (!pak_path.empty()) {
-    // Maps out of a pack archive: --map names one or more paths inside it, comma separated.
+    // Maps out of a pack archive (or a zipped one): --map names one or more paths inside it, comma
+    // separated.
     std::ifstream in(pak_path, std::ios::binary);
     pak_bytes.assign(std::istreambuf_iterator<char>(in), {});
     std::string error;
-    if (pak_bytes.empty() || !ge::vfs::read_pak(pak_bytes, &pak, &error)) {
+    ge::vfs::Zip zip;
+    const bool zipped = pak_bytes.size() > 4 && pak_bytes[0] == 'P' && pak_bytes[1] == 'K';
+    if (pak_bytes.empty() || !(zipped ? ge::vfs::read_zip(pak_bytes, &zip, &error)
+                                      : ge::vfs::read_pak(pak_bytes, &pak, &error))) {
       lab.fail("bsp: cannot read the pack " + pak_path + (error.empty() ? "" : ": " + error),
-               "next: pass --pak=<file.pak>, a path from the repo root; skill: vfs");
+               "next: pass --pak=<file>, a pack or a zipped pack, a path from the repo root; "
+               "skill: vfs");
       return;
     }
-    if (const ge::vfs::PakEntry* e = ge::vfs::pak_find(pak, "gfx/palette.lmp");
+    if (const ge::vfs::PakEntry* e = zipped ? nullptr : ge::vfs::pak_find(pak, "gfx/palette.lmp");
         e != nullptr && e->size == 768) {
       const auto b = ge::vfs::pak_file(pak_bytes, *e);
       palette.assign(b.begin(), b.end());
@@ -421,8 +548,11 @@ void run(lab::Lab& lab) {
       const size_t to = std::min(path.find(',', from), path.size());
       const std::string name = path.substr(from, to - from);
       from = to + 1;
-      const ge::vfs::PakEntry* e = ge::vfs::pak_find(pak, name);
-      if (e == nullptr) {
+      Loaded l;
+      l.name = name;
+      const ge::vfs::PakEntry* e = zipped ? nullptr : ge::vfs::pak_find(pak, name);
+      const ge::vfs::ZipEntry* ze = zipped ? ge::vfs::zip_find(zip, name) : nullptr;
+      if (e == nullptr && ze == nullptr) {
         std::string what = "bsp: ";
         what += pak_path;
         what += " holds no ";
@@ -430,10 +560,15 @@ void run(lab::Lab& lab) {
         lab.fail(what, "next: pass --map=<path inside the pack>, as `maps/<name>.bsp`; skill: vfs");
         return;
       }
-      const auto b = ge::vfs::pak_file(pak_bytes, *e);
-      Loaded l;
-      l.name = name;
-      l.bytes.assign(b.begin(), b.end());
+      if (ze != nullptr) {
+        if (!ge::vfs::zip_unpack(pak_bytes, *ze, &l.bytes, &error)) {
+          lab.fail("bsp: " + pak_path + ": " + name + ": " + error, "skill: vfs");
+          return;
+        }
+      } else {
+        const auto b = ge::vfs::pak_file(pak_bytes, *e);
+        l.bytes.assign(b.begin(), b.end());
+      }
       maps.push_back(std::move(l));
     }
   } else {
@@ -691,6 +826,8 @@ void run(lab::Lab& lab) {
              p);
     break;
   }
+
+  collision_shots(lab, maps, path, px);
 
   if (path.empty()) {
     const auto levels = lab.arg_nums("patch-levels");

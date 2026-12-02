@@ -344,10 +344,9 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
       const int32_t plane = c.i32(), shader = c.i32();
       if (plane < 0 || size_t(plane) >= m.planes.size() || shader < 0 ||
           size_t(shader) >= m.textures.size()) {
-        return detail::refuse(err, f,
-                              "brush side " + std::to_string(i) +
-                                  " names a plane or shader not in the map",
-                              "the file is damaged: rebuild the map");
+        return detail::refuse(
+            err, f, "brush side " + std::to_string(i) + " names a plane or shader not in the map",
+            "the file is damaged: rebuild the map");
       }
       BrushSide& side = m.brush_sides[i];
       side.plane = uint32_t(plane);
@@ -364,10 +363,9 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
       if (first < 0 || sides < 0 || size_t(first) > side_count ||
           size_t(sides) > side_count - size_t(first) || shader < 0 ||
           size_t(shader) >= m.textures.size()) {
-        return detail::refuse(err, f,
-                              "brush " + std::to_string(i) +
-                                  " names sides or a shader not in the map",
-                              "the file is damaged: rebuild the map");
+        return detail::refuse(
+            err, f, "brush " + std::to_string(i) + " names sides or a shader not in the map",
+            "the file is damaged: rebuild the map");
       }
       m.brushes[i] = Brush{uint32_t(first), uint32_t(sides), shader_contents[size_t(shader)]};
     }
@@ -386,10 +384,9 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
       if (first < 0 || count < 0 || size_t(first) > m.surfaces.size() ||
           size_t(count) > m.surfaces.size() - size_t(first) || brush < 0 || brushes < 0 ||
           size_t(brush) > brush_count || size_t(brushes) > brush_count - size_t(brush)) {
-        return detail::refuse(err, f,
-                              "model " + std::to_string(i) +
-                                  " names faces or brushes not in the map",
-                              "the file is damaged: rebuild the map");
+        return detail::refuse(
+            err, f, "model " + std::to_string(i) + " names faces or brushes not in the map",
+            "the file is damaged: rebuild the map");
       }
       md.first_surface = uint32_t(first);
       md.surface_count = uint32_t(count);
@@ -458,10 +455,10 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
           size_t(faces) > m.marks.size() - size_t(face) || brush < 0 || brushes < 0 ||
           size_t(brush) > m.leaf_brushes.size() ||
           size_t(brushes) > m.leaf_brushes.size() - size_t(brush)) {
-        return detail::refuse(err, f,
-                              "leaf " + std::to_string(i) +
-                                  " names leaf faces or leaf brushes not in the map",
-                              "the file is damaged: rebuild the map");
+        return detail::refuse(
+            err, f,
+            "leaf " + std::to_string(i) + " names leaf faces or leaf brushes not in the map",
+            "the file is damaged: rebuild the map");
       }
       lf.first_mark = uint32_t(face);
       lf.marks = uint32_t(faces);
@@ -469,6 +466,14 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
       lf.brushes = uint32_t(brushes);
       if (lf.cluster < 0) lf.cluster = -1;
       lf.solid = lf.cluster < 0;
+      // A cluster is one the visibility has a row for; with no visibility, there are no more
+      // clusters than leaves.
+      if (lf.cluster >= 0 && (vis.empty() ? size_t(lf.cluster) >= n : lf.cluster >= m.clusters)) {
+        return detail::refuse(err, f,
+                              "leaf " + std::to_string(i) + " is in cluster " +
+                                  std::to_string(lf.cluster) + ", which the map does not have",
+                              "the file is damaged: rebuild the map");
+      }
     }
   }
   if (vis.empty()) {

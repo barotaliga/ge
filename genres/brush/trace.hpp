@@ -1,66 +1,39 @@
 // Copyright (C) 1997-2001 Id Software, Inc. (GPL-2.0-or-later)
 // Changed for gameengine2: rewritten in C++ in this engine's structure, names and number rules.
 //
-// A BOX SWEPT THROUGH A MAP'S BRUSHES (38): where a box (mins, maxs about a point) moving from a
-// start to an end first touches a brush whose contents share a bit with a mask, and the contents
-// at a point. The trace a version 38 map's player move, shots and monsters collide through; every
-// float rule below is fixed so the bits are the same everywhere (tests/golden/brush_trace.txt).
+// A BOX SWEPT THROUGH A MAP'S BRUSHES AND CURVED PATCHES (38, 46): where a box (mins, maxs about a
+// point) moving from a start to an end first touches a solid whose contents share a bit with a
+// mask, and the contents at a point. The trace a player move, shots and monsters collide through.
 //
-// - **The position test** (start equals end): every leaf the box grown by 1 touches, front child
-//   first; the first brush the box is inside of (its corner for each side, behind or on the side's
-//   plane) makes the trace all solid and start solid at fraction 0, with that brush's contents.
-// - **The sweep** walks the node tree from the model's head node with the piece's fractions and
-//   points. A node's offset is the box's reach across its plane: the box's extent on an axial
-//   plane's axis (type 0..2: only that coordinate is tested), else the extents times the normal's
-//   magnitudes, each product in float and their sum in double. A piece wholly in front of the
-//   offset goes to the front child, wholly behind −offset to the back; otherwise it is split at
-//   the near and far fractions, each (t1 ∓ offset ± 1/32) × (1 / (t1 − t2)), the sum and the
-//   reciprocal rounded to float, the product in double, held to 0..1. A leaf whose contents miss
-//   the mask is skipped; each of its brushes is clipped once a trace.
-// - **Clipping to a brush** uses the whole trace's start and end: each side's plane is pushed out
-//   by the box's corner; the entering fraction is the largest (d1 − 1/32) / (d1 − d2), the leaving
-//   the smallest (d1 + 1/32) / (d1 − d2), each in double rounded to float. A box that never starts
-//   out is start solid (and all solid when it never gets out); otherwise an entering fraction
-//   below the leaving one and the trace's fraction becomes the trace's, with the plane, the side's
-//   surface and the brush's contents. So a trace stops 1/32 short of the plane it hits.
-// - The end point is the end at fraction 1, else start + fraction × (end − start) in float.
+// THE RULES ARE NOT THE MAP'S FORMAT. A set of rules (`TraceRules`) is how one game's physics
+// meets a solid: how far short of it a move stops, how the box is held, what a position test
+// reads. A tracer follows the rules it is given on whatever map it is given, so a game's collision
+// goes with its physics onto another game's maps; a map's own rules (`map_rules`) are the default.
+// The format decides only what there is to read: a model's tree or its own run of brushes, leaf
+// contents or none, curved patches or none. Every float rule below is fixed, so the bits are the
+// same everywhere (tests/golden/brush_trace.txt, tests/golden/brush_trace_q3.txt).
 //
-// A trace through a model other than the world reads that model's head node: the caller moves the
-// points into the model's frame (entities, rotation and the area tree are the game's). A map
-// whose tree shares a node between parents still ends: the walk stops after visiting as many
-// nodes and leaves as the map has.
+// THE TWO SETS, each stated in full at the head of its file: Quake II's (`TraceRules::q2`,
+// trace.cpp: the box swept by its corners, a stop 1/32 short of the plane hit, a leaf's contents
+// asked first) and Quake III's (`TraceRules::q3`, trace_q3.cpp: the box swept about its middle, a
+// stop 1/8 short, every brush and patch of a leaf clipped). Both answer in the same `Trace`.
 //
-// A VERSION 46 MAP is traced by its own rules (trace_v46.cpp), through its brushes and its curved
-// patches (patch_solid.hpp), the answer in the same `Trace`:
+// WHAT THE FORMAT DECIDES, under either rules:
 //
-// - **The box is centred first**: the trace moves the start and the end by the box's middle and
-//   sweeps the symmetric box, so a slanted plane is pushed out by the same corner both ways.
-// - **The stop** is 1/8 unit short of the plane hit (`kTraceEpsilon46`): the entering fraction is
-//   (d1 − 1/8) / (d1 − d2), never below 0; a brush is passed by when the box starts in front of a
-//   side and ends 1/8 or more in front of it (or no nearer).
-// - **The tree**: a node's offset is the box's extent on an axial plane's axis, 2048 on any other
-//   plane (0 for a point); a piece goes to one child only when both its ends are more than
-//   offset + 1 from the plane. Leaves have no contents of their own: every brush and patch a
-//   leaf lists is clipped, each once a trace.
-// - **A brush model** (`model` > 0) has no tree: its own brushes and its own surfaces' patches are
-//   clipped in order.
-// - **The position test** lists up to 1024 leaves the box grown by 1 touches, front child first;
-//   a brush holds the box when the box's bounds touch the brush's (its six axial sides) and its
-//   corner is behind or on every other side; a patch holds a box (never a point) that is behind
-//   or on a facet's plane and all its borders. The answer is then all solid at fraction 0.
-// - **A line through a patch** hits a facet's front where it crosses the facet's plane inside
-//   every border; **a box** is clipped to a facet as to a brush made of the facet's plane, its
-//   borders pushed out by the box, and its back, which never stops a move.
-// - **What is reported**: the plane hit as stored (a patch facet's own plane for a line; for a
-//   box the facet's plane pushed out by the box's corner), the surface flags and the texture of
-//   the brush side or the patch, and the contents of the brush or the patch.
-// - **Contents at a point**: the OR of the contents of every brush of the point's leaf (or of the
-//   model) that holds it, a point on a side counting as inside.
+// - **A model's tree**: a 38 map's models each have a head node, walked from; a 46 map's world
+//   has one, and its other models have none: their own brushes and their own surfaces' patches
+//   are clipped in order. The caller moves the points into the model's frame (entities, rotation
+//   and the area tree are the game's). A map whose tree shares a node between parents still ends:
+//   the walk stops after visiting as many nodes and leaves as the map has.
+// - **Contents at a point**: a 38 map's leaf holds them (the leaf the point falls in). A 46 map's
+//   leaves hold none: the answer is the OR of the contents of every brush of the point's leaf (or
+//   of the model) that holds it, a point on a side counting as inside.
 //
-// ge:summary A box swept through a version 38 or 46 map's brushes and patches; contents at a point
+// ge:summary A box swept through a map's brushes and patches by a game's rules; contents at a point
 // ge:keywords trace sweep box brush clip position-test start-solid all-solid fraction epsilon
 // ge:keywords point-contents mask contents surface plane head-node leaf-brushes collision
 // ge:keywords extended-contents extended-limits v46 patch curve facet surface-flags symmetric-box
+// ge:keywords trace-rules rules q2 q3 map_rules set_rules remix physics
 // ge:skill brush
 // ge:test tests/brush_trace_test.cpp
 #pragma once
@@ -72,9 +45,16 @@
 
 namespace ge::brush {
 
-// The distance a trace stops short of the plane it hits (38), and in a version 46 map.
+// The distance a trace stops short of the plane it hits, by Quake II's rules and by Quake III's.
 inline constexpr double kTraceEpsilon = 0.03125;
-inline constexpr double kTraceEpsilon46 = 0.125;
+inline constexpr double kTraceEpsilonQ3 = 0.125;
+
+// How a game's physics meets a solid (above). Named by the game whose rules they are.
+enum class TraceRules : uint8_t { q2, q3 };
+// A map's own rules: the game its family was made for.
+constexpr TraceRules map_rules(Family f) {
+  return f == Family::v46 ? TraceRules::q3 : TraceRules::q2;
+}
 
 struct Trace {
   bool all_solid = false;    // the box never left a solid
@@ -83,7 +63,7 @@ struct Trace {
   float end[3] = {};
   Plane plane;  // the plane hit (its normal faces the box), when fraction < 1
   // The hit side's surface: its texture (−1: none), flags and value. 46: the brush side's or the
-  // patch's shader and its surface flags; value 0.
+  // patch's shader and its surface flags; value 0. A patch has no side: its surface's texture.
   int32_t texture = -1;
   int32_t flags = 0, value = 0;
   int32_t contents = 0;  // the hit brush's contents
@@ -93,17 +73,23 @@ struct Trace {
 // trace allocates nothing once built. The map must outlive it.
 class BrushTracer {
  public:
+  // By the map's own rules (`map_rules`), or by the rules given.
   explicit BrushTracer(const Map& map);
+  BrushTracer(const Map& map, TraceRules rules);
+  // The rules every trace from here on follows. Costs nothing: set them once a match.
+  void set_rules(TraceRules rules) { rules_ = rules; }
+  TraceRules rules() const { return rules_; }
 
   // The box (mins, maxs) swept from `start` to `end` through model `model`'s brushes whose
   // contents share a bit with `mask`.
   Trace trace(const float start[3], const float end[3], const float mins[3], const float maxs[3],
               int32_t mask, uint32_t model = 0);
-  // The contents of the leaf `p` falls in, through model `model`'s tree (0 for a map with no
-  // brushes in that leaf: the leaf's contents are the OR of the brushes that fill it). 46: the
-  // OR of the contents of the brushes of that leaf, or of the model, that hold `p`.
+  // The contents at `p`, the same under any rules. 38: the contents of the leaf `p` falls in,
+  // through model `model`'s tree. 46: the OR of the contents of the brushes of that leaf, or of
+  // the model, that hold `p`.
   int32_t contents(const float p[3], uint32_t model = 0) const;
-  // THE EXTENDED MODE (a Quake II game with the protocol extensions; off by default): each leaf
+  // THE EXTENDED MODE (Quake II's rules on a 38 map, for a Quake II game with the protocol
+  // extensions; off by default): each leaf
   // but leaf 0 also holds the OR of its brushes' contents, so a trace walks into a solid leaf
   // whose brushes the mask asks for (a player clip inside a wall's leaf) and `contents` answers
   // that wider value; and a sweep that starts and ends inside one brush stops at fraction 0 with
@@ -115,12 +101,17 @@ class BrushTracer {
 
  private:
   struct Sweep;
-  struct Sweep46;
-  void init_v46();
-  Trace trace_v46(const float start[3], const float end[3], const float mins[3],
-                  const float maxs[3], int32_t mask, uint32_t model);
-  int32_t contents_v46(const float p[3], uint32_t model) const;
+  struct SweepQ3;
+  void init_parts();
+  Trace trace_q2(const float start[3], const float end[3], const float mins[3], const float maxs[3],
+                 int32_t mask, uint32_t model);
+  Trace trace_q3(const float start[3], const float end[3], const float mins[3], const float maxs[3],
+                 int32_t mask, uint32_t model);
+  int32_t contents_brushes(const float p[3], uint32_t model) const;
+  // Whether the model is walked from a head node (else its own brushes and surfaces are read).
+  bool model_has_tree(uint32_t model) const { return map_->family != Family::v46 || model == 0; }
   const Map* map_;
+  TraceRules rules_;
   std::vector<uint32_t> stamp_;  // a brush's last trace
   uint32_t pass_ = 0;
   std::vector<int32_t> stack_;  // the position test's nodes
@@ -134,8 +125,10 @@ class BrushTracer {
     uint32_t pad;
   };
   std::vector<WalkNode> walk_;
-  // 46: each brush's bounds off its six axial sides (lo, hi; `held` 0 when it has none to read),
+  // Each brush's bounds off its six axial sides (lo, hi) where its first six sides are those
+  // (`held`: no six sides to read, the six axial first, or every side to be tested instead),
   // each plane's sign bits, a patch's last trace, and a line's scratch over a patch's planes.
+  static constexpr uint32_t kNoBounds = 0, kAxialFirst = 1, kEverySide = 2;
   struct Bounds {
     float lo[3], hi[3];
     uint32_t held;
