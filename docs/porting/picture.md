@@ -150,6 +150,17 @@ blend in linear light made a third-opaque face read brighter and heavier. Quake 
 takes back its texture prescale on an unlit warped or see-through face (`gl_intensity`): each texel
 doubled, clipped at white, then halved, so the water's highlights dim as the original's do.
 
+**The software look blends through the game's table.** Quake II's colourmap picture carries, under
+its 64 light levels, 256 rows that pair every palette colour with every other (`game_colormap`
+reads them, `set_colormap` holds them from `kBlendRow`): a see-through face's texel and the
+pixel behind it are found in the palette and the table names the colour shown (`soft_blend`; a
+two-thirds face reads it one way round, a third the other), so the water holds only the palette's
+colours. The faces are blended a layer at a time, farthest first (`over_layers`: a face goes in the
+layer after the last one that holds a face it overlaps on the screen), each layer's face numbers
+drawn first so its texels step in 16-pixel spans from the face's own row start. A face's picture
+slides only when the face's own flag says so (`Surface::flowing`): one texture may flow on one
+face and stand on another.
+
 The exit and each map's score: `docs/goals/M71.md`.
 
 ## Brought and left behind
