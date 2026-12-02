@@ -194,6 +194,30 @@ bool q2_held_line(FxState& s, const Effect& e, double t) {
   return true;
 }
 
+bool q2_named_pack_hit(FxState& s, const Effect& e, const double p[3], double t, FxFrame& out) {
+  const int code = q2_pack_te_code(e.name);
+  const double off_face[3] = {e.way.x, e.way.y, e.way.z};
+  return code != 0 && q2_enhance_pack_hit(s, code, p, off_face, t, out);
+}
+
+bool q2_beam(FxState& s, const Effect& e, bool beams, double t) {
+  if (e.code == 23) {  // the BFG's laser: a strip for a tenth of a second
+    q2_laser(s, e, t);
+    return true;
+  }
+  if (beams && (e.code == 38 || e.code == 39)) {  // a heat beam: a hot strip
+    q2_enhance_heat_beam(s, e, t);
+    return true;
+  }
+  return false;
+}
+
+bool q2_named_beam(FxState& s, const Effect& e, bool beams, double t) {
+  if (!beams || (e.name != "te_heatbeam" && e.name != "te_monster_heatbeam")) return false;
+  q2_enhance_heat_beam(s, e, t);
+  return true;
+}
+
 bool q2_pack_point(FxState& s, const Effect& e, const double p[3], double t, FxFrame& out) {
   const int code = q2_pack_te_code(e.name);
   if (code == 0) return false;
@@ -566,19 +590,25 @@ void q2_mark_fx(FxState& s, const Missile& m, bool moved, const double from[3], 
   out.lights.push_back(fx::q2_point_light(to, r, red, green, blue));
 }
 
-const FxModule q2_fx_module = {.named_fx = &q2_named_fx,
+const FxModule q2_fx_module = {.id = "q2",
+                               .named_fx = &q2_named_fx,
                                .named_trail = &q2_named_trail,
                                .place_bubbles = &q2_place_bubbles,
                                .model_fx = &q2_model_fx,
                                .pack_hit = &q2_enhance_pack_hit,
+                               .named_pack_hit = &q2_named_pack_hit,
                                .classic_blast = &q2_classic_blast,
                                .cable = &q2_cable,
-                               .laser = &q2_laser,
+                               .beam = &q2_beam,
                                .held_line = &q2_held_line,
                                .pack_point = &q2_pack_point,
-                               .heat_beam = &q2_enhance_heat_beam,
+                               .named_beam = &q2_named_beam,
                                .draw_model_fx = &q2_draw_model_fx,
                                .sustains = &q2_sustains,
-                               .mark_fx = &q2_mark_fx};
+                               .mark_fx = &q2_mark_fx,
+                               .own_arrivals = true,
+                               .rules_tint = true,
+                               .own_cases = true,
+                               .world_lasers = true};
 
 }  // namespace shooters_edge::client

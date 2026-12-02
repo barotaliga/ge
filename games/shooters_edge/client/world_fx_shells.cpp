@@ -88,7 +88,7 @@ void step_cases(const FxScene& l, FxState& s, double t, double dt, FxFrame& out)
     it->second = t;
     return true;
   };
-  if (s.models != nullptr && !l.q2) {
+  if (s.models != nullptr && !l.game_fx->own_cases) {
     for (const Placed& m : out.models) {
       if (m.entity <= 0 || (m.effects & kFlashBit) == 0 || m.modelindex <= 0 ||
           m.modelindex >= static_cast<int>(s.models->kinds.size()))

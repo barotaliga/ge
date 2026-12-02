@@ -38,6 +38,7 @@
 #include "console/console.hpp"
 #include "server/sheet.hpp"
 #include "shooters_edge/menu/controls_page.hpp"
+#include "shooters_edge/profiles/built_games.hpp"
 #include "ui/menu.hpp"
 #include "vfs/search.hpp"
 
@@ -114,15 +115,16 @@ struct MenuTable {
   std::span<const std::string_view> load_slots = {};
   std::span<const std::string_view> save_slots = {};
   std::string_view game = "q1";  // whose table it is: the game module's id ("q2": Quake II's)
+  // Its players are figures of their own under players/ (Quake II's): the player page shows one,
+  // closes when the packs hold none, and its WEAPON row offers that game's weapons.
+  bool own_figures = false;
+  bool lower_words = false;  // the server pages' words in lower case, as its own menus write them
 };
 // The game's own table `t` is, or was read over.
 inline const MenuTable& game_table(const MenuTable& t) { return t.over != nullptr ? *t.over : t; }
-// Quake's (an empty slot "--- UNUSED SLOT ---", as the original's), and the same pages for
-// Quake II with our own words for an empty slot.
+// Quake's (an empty slot "--- UNUSED SLOT ---", as the original's); Quake II's is its module's
+// (q2/menu/q2_pages.hpp).
 const MenuTable& classic_menu();
-const MenuTable& q2_menu();  // in the Quake II module (q2/menu/q2_pages.cpp)
-// Whether `t` is, or was read over, the table of game module `id`.
-inline bool menu_of(const MenuTable& t, std::string_view id) { return game_table(t).game == id; }
 
 // QUAKE'S QUIT BOX: one of its eight jokes, picked at random each time the box opens and kept while
 // it stays open, four lines of 24 characters as the game shows them (a blank last line spaces).
@@ -200,7 +202,9 @@ std::string host_value(const Host& host, std::string_view name);
 // `save1`..`save15` on LOAD and `save1`..`save15` on SAVE; then BACK; a slot activated runs `load
 // <name>` or `save <name>` and closes the menu; an empty slot is dimmed on LOAD); and `controls`
 // (CUSTOMIZE CONTROLS: a row `c<i>` a move of `controls()`, its value the keys bound to it).
-ge::ui::Menu build_menu(const MenuTable& table = classic_menu());
+// `select_game` false: no SELECT GAME (one game's own build, profiles/built_games.hpp).
+ge::ui::Menu build_menu(const MenuTable& table = classic_menu(),
+                        bool select_game = !profiles::one_game_build());
 
 // Every entry's dimming and value read from the host (on opening, and after the console changed
 // something); the NEW GAME map list rebuilt from `host.maps`. `hide_back`: the classic look, which

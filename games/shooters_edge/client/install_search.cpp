@@ -14,6 +14,8 @@
 #include <utility>
 
 #include "shooters_edge/client/game_folder.hpp"
+#include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/profiles/built_games.hpp"
 
 namespace shooters_edge::client {
 
@@ -161,6 +163,18 @@ std::vector<FoundInstall> installs_near(const std::vector<std::string>& places) 
     for (FoundInstall& f : installs_below(place)) add(std::move(f));
   }
   return near;
+}
+
+std::string first_install_of(const std::vector<FoundInstall>& installs, std::string_view id) {
+  for (const FoundInstall& f : installs)
+    if (f.content != nullptr && f.content->id == id) return f.basedir;
+  return {};
+}
+
+std::string only_game_install(const std::vector<FoundInstall>& installs, const BaseGame& base) {
+  constexpr std::string_view only = profiles::only_built_game();
+  if (only.empty() || !base.dir(only).empty()) return {};
+  return first_install_of(installs, only);
 }
 
 std::string install_line(const FoundInstall& f, int n) {

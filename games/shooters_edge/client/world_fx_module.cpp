@@ -5,6 +5,7 @@
 // ge:skill render shooter
 // ge:test tests/shooters_edge_q2_pack_fx_test.cpp
 #include <span>
+#include <string_view>
 
 #include "shooters_edge/client/world_fx.hpp"
 
@@ -14,25 +15,36 @@ namespace {
 
 // No module's effects: each answers that the effect is not its own.
 const FxModule kNoFx = {
+    .id = "",
     .named_fx = [](FxState&, const Effect&, const double*, bool, double, FxFrame&) {},
     .named_trail = [](FxState&, const Effect&, const double*, const double*, double,
                       FxFrame&) { return false; },
     .place_bubbles = [](FxState&, int, double, FxFrame&) {},
     .model_fx = [](FxState&, int, const sh::Vec3f&, const sh::Vec3f&, double) {},
     .pack_hit = [](FxState&, int, const double*, const double*, double, FxFrame&) { return false; },
+    .named_pack_hit = [](FxState&, const Effect&, const double*, double,
+                         FxFrame&) { return false; },
     .classic_blast = [](FxState&, int, const sh::Vec3f&, const double*, bool, double,
                         FxFrame&) { return false; },
     .cable = [](FxState&, const Effect&, double) { return false; },
-    .laser = [](FxState&, const Effect&, double) {},
+    .beam = [](FxState&, const Effect&, bool, double) { return false; },
     .held_line = [](FxState&, const Effect&, double) { return false; },
     .pack_point = [](FxState&, const Effect&, const double*, double, FxFrame&) { return false; },
-    .heat_beam = [](FxState&, const Effect&, double) {},
+    .named_beam = [](FxState&, const Effect&, bool, double) { return false; },
     .draw_model_fx = [](FxState&, int, const PlayerState&, int, double, FxFrame&) {},
     .sustains = [](FxState&, double, FxFrame&) {},
     .mark_fx = [](FxState&, const Missile&, bool, const double*, const double*, double,
                   FxFrame&) {}};
 
 }  // namespace
+
+const FxModule& no_fx() { return kNoFx; }
+
+const FxModule& fx_of(std::string_view id) {
+  for (const FxModule* m : fx_modules())
+    if (id == m->id) return *m;
+  return kNoFx;
+}
 
 const FxModule& module_fx() {
   static const FxModule* const fx = [] {

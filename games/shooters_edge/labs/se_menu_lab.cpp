@@ -295,6 +295,7 @@ struct PackFiles {
 
 void run(ge::lab::Lab& lab) {
   const std::vector<Viewport> viewports = parse_viewports(lab.arg("viewports"));
+  const bool one_game = lab.arg("one-game") == "1";
   if (viewports.empty()) {
     lab.fail("--viewports=" + lab.arg("viewports") + " named no WxH size",
              "run make lab LAB=se-menu ARGS=--viewports=1280x720,390x844");
@@ -398,6 +399,7 @@ void run(ge::lab::Lab& lab) {
     for (const Viewport& v : viewports) {
       if (classic && v.h > v.w) continue;  // the classic screen is landscape
       Game g;
+      if (one_game) g.menu.set_select_game(false);  // --one-game: no SELECT GAME
       if (classic) g.menu.set_art(sets[static_cast<size_t>(pass)].art);
       if (classic && art != "fixture") g.host.files = &pack_files;
       int dimmed = 0, rows = 0;
@@ -421,7 +423,12 @@ void run(ge::lab::Lab& lab) {
         }
         const std::string id =
             cat({look, classic ? "-" : "", classic ? art : "", "-", ps.page, "-", v.name()});
-        snap(g, v, id, cat({"THE ", look, " MENU, ", ps.page, ", AT ", v.name()}), ps.caption, look,
+        const char* caption =
+            one_game && std::string_view(ps.page) == "main"
+                ? "The root of one game's own build: no SELECT GAME, then SINGLE PLAYER, "
+                  "MULTIPLAYER, DEMOS, OPTIONS, HELP and QUIT, the focus on MULTIPLAYER."
+                : ps.caption;
+        snap(g, v, id, cat({"THE ", look, " MENU, ", ps.page, ", AT ", v.name()}), caption, look,
              art, det);
       }
       if (classic && g.menu.figure().ready()) {
@@ -571,7 +578,9 @@ const ge::lab::LabSpec kSpec{
      {"pack", "",
       "the player's classic pack (the release zip, an installed folder or its pak0.pak): the "
       "classic look drawn again in its own pictures (never committed or published beyond a "
-      "private page)"}},
+      "private page)"},
+     {"one-game", "0",
+      "1: one game's own build (SE_GAMES naming one game): the root without SELECT GAME"}},
     "--viewports=1280x720,390x844",
     run,
 };

@@ -533,8 +533,6 @@ bool listen_lobby(Listen& l, std::string_view line);
 // The player's chat line (`say "..."` or `say_team "..."`) on the window's own server, as slot 0
 // says it: false when no game is playing.
 bool listen_say(Listen& l, const std::string& line);
-// True when the window's own game runs Quake II's rules (q2/server/q2_server.hpp).
-bool listen_is_q2(const Listen& l);
 // The client's row of the game whose rules run (client_module.hpp), null for none or Quake's; and
 // the row whose look the hits and blasts take: that game's, or the one whose weapons ours fire.
 const ClientModule* listen_module(const Listen& l);
@@ -543,6 +541,8 @@ const ClientModule* listen_look(const Listen& l);
 // the classic rules, rules/common_q2_arms.cpp): their hits, blasts and trails are drawn as Quake
 // II's.
 bool listen_q2_arms(const Listen& l);
+// The game whose rules run fires Quake II's weapons whole (client_module.hpp's `fires_q2_arms`).
+bool game_fires_q2_arms(const Listen& l);
 
 // The program a campaign's next map runs: the engine's own campaign rules while classic remix
 // wears what the packs' program cannot run (remix.hpp's `remix_campaign`), else the packs'; null

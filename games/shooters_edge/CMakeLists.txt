@@ -83,6 +83,13 @@ endmacro()
 if(se_unbuilt)
   message(STATUS "Shooter's Edge without the game modules: ${se_unbuilt}")
 endif()
+# A game module left out takes its labs and tests with it (ge_without_off_modules).
+foreach(id IN LISTS se_unbuilt)
+  set_property(GLOBAL APPEND PROPERTY GE_MODULES_OFF shooters_edge/${id})
+endforeach()
+# The games built, to every target (profiles/built_games.hpp): one game's build is its own client.
+list(JOIN se_module_ids "," se_built_games)
+target_compile_definitions(shooters_edge_enhance INTERFACE SE_BUILT_GAMES="${se_built_games}")
 
 # Its server (server/): the host that runs the classic loop on the run clock with its slots, the
 # bots' seam and the input log, and the mod server over it (the builtins, hooks and extension

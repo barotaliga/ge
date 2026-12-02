@@ -34,8 +34,8 @@
 #include "shooterbots/aim.hpp"
 #include "shooterbots/party.hpp"
 #include "shooterbots/way_through.hpp"
-#include "shooters_edge/bots/arrival_gear.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/q2/bots/q2_arrival_gear.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::bots {

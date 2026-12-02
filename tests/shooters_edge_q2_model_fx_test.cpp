@@ -84,7 +84,8 @@ TEST(the_players_say_reaches_a_rockets_and_a_grenades_never_explosion1s) {
   CHECK(grenade.drawn && grenade.light == 200);
   const cl::Q2ModelFx first = one(5, 0, q);
   CHECK(first.drawn && first.light == 350);
-  CHECK(cl::q2_blast_kind(18) == ge::classic::kQ2Grenade && cl::q2_blast_kind(5) == 0);
+  CHECK(ge::classic::q2_blast_kind(18) == ge::classic::kQ2Grenade &&
+        ge::classic::q2_blast_kind(5) == 0);
   CHECK(cl::q2_blast_code("te_explosion") == 7 && cl::q2_blast_code("te_bfg_explosion") == 20);
   CHECK(cl::q2_blast_code("te_gunshot") == 0);
 }
@@ -175,11 +176,11 @@ TEST(the_grapples_cable_starts_at_its_start_plus_its_offset) {
 // strip 3 units wide.
 TEST(the_mission_packs_blasts_hits_and_heat_beams_under_classic_enhance) {
   namespace fx = shooters_edge::effects;
-  static_assert(cl::q2_blast_of(7) == fx::BlastOf::common);
-  CHECK(cl::q2_blast_of(53) == fx::BlastOf::big && cl::q2_blast_of(51) == fx::BlastOf::huge);
-  CHECK(cl::q2_blast_of(47) == fx::BlastOf::dark && cl::q2_blast_of(35) == fx::BlastOf::bare);
-  CHECK(cl::q2_blast_of(54) == fx::BlastOf::bare && cl::q2_blast_of(17) == fx::BlastOf::common);
-  CHECK(cl::q2_blast_of(8) == fx::BlastOf::grenade && cl::q2_blast_of(18) == fx::BlastOf::grenade);
+  static_assert(fx::q2_blast_of(7) == fx::BlastOf::common);
+  CHECK(fx::q2_blast_of(53) == fx::BlastOf::big && fx::q2_blast_of(51) == fx::BlastOf::huge);
+  CHECK(fx::q2_blast_of(47) == fx::BlastOf::dark && fx::q2_blast_of(35) == fx::BlastOf::bare);
+  CHECK(fx::q2_blast_of(54) == fx::BlastOf::bare && fx::q2_blast_of(17) == fx::BlastOf::common);
+  CHECK(fx::q2_blast_of(8) == fx::BlastOf::grenade && fx::q2_blast_of(18) == fx::BlastOf::grenade);
   cl::Q2PackHit h;
   CHECK(!cl::q2_pack_hit_of(0, &h) && !cl::q2_pack_hit_of(9, &h));
   CHECK(cl::q2_pack_hit_of(30, &h) && h.hit.rgb[1] > h.hit.rgb[0] && !h.flick);  // green

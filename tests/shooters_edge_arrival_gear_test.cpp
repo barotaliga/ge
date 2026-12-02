@@ -18,6 +18,9 @@
 #include "shooters_edge/bots/arrival_gear.hpp"
 #include "shooters_edge/bots/coop_episode.hpp"
 #include "shooters_edge/bots/coop_run.hpp"
+#include "shooters_edge/q2/bots/q2_arrival_gear.hpp"
+
+namespace gc = ge::classic;
 
 namespace gc = ge::classic;
 

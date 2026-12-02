@@ -1,4 +1,4 @@
-// Quake II's main menu (`q2_menu`, main_menu.hpp): its own pages and rows in Quake II's words, laid
+// Quake II's main menu (`q2_menu`, q2_pages.hpp): its own pages and rows in Quake II's words, laid
 // over the pages Shooter's Edge shares with Quake (classic enhance, the held weapon, the ranked
 // game, the questions). A page Quake II defines here replaces Quake's page of the same id.
 //
@@ -27,7 +27,7 @@
 #include <string_view>
 #include <vector>
 
-#include "shooters_edge/menu/main_menu.hpp"
+#include "shooters_edge/q2/menu/q2_pages.hpp"
 
 namespace shooters_edge::menu {
 
@@ -537,7 +537,9 @@ const MenuTable& q2_menu() {
                                .script = "q2pro.menu",
                                .load_slots = kQ2Load,
                                .save_slots = kQ2Save,
-                               .game = "q2"};
+                               .game = "q2",
+                               .own_figures = true,
+                               .lower_words = true};
   return table;
 }
 

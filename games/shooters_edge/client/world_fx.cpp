@@ -25,11 +25,9 @@
 #include "shooter/trace.hpp"
 #include "shooters_edge/app/monster_fx.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/face_hit.hpp"
 #include "shooters_edge/client/view.hpp"
-#include "shooters_edge/q2/client/q2_enhance_fx.hpp"
-#include "shooters_edge/q2/client/q2_model_fx.hpp"
-#include "shooters_edge/q2/client/q2_temp_fx.hpp"
 
 namespace shooters_edge::client {
 
@@ -723,9 +721,12 @@ void fx_scene(const Listen& l, const ViewState& v, FxScene& out) {
   out.bonuses = l.bonuses;
   for (int k = 0; k < 4; k++) out.air_tint[k] = l.cshift[k];
   out.campaign = l.campaign_host != nullptr;
-  out.q2 = listen_is_q2(l);  // its own arrivals, never the warp's fog
-  out.q2_arms = out.q2 || listen_q2_arms(l);
-  const auto* rules = out.q2 && l.server != nullptr ? &l.server->world.clients[0].numbers : nullptr;
+  const ClientModule* game = listen_module(l);
+  out.game_fx = game != nullptr ? &fx_of(game->id) : &no_fx();
+  out.q2_arms = game_fires_q2_arms(l) || listen_q2_arms(l);
+  const auto* rules = out.game_fx->rules_tint && l.server != nullptr
+                          ? &l.server->world.clients[0].numbers
+                          : nullptr;
   for (int k = 0; k < 4; k++) {
     out.q2_blend[k] = rules != nullptr ? rules->blend[k] : 0;
     out.q2_apart[k] = rules != nullptr ? rules->blend_apart[k] : 0;
@@ -734,7 +735,7 @@ void fx_scene(const Listen& l, const ViewState& v, FxScene& out) {
   out.effect_models = effect_model(l, EffectModel::explosion);
   if (l.server != nullptr) out.beam_model = listed_model(l.server->models, "progs/beam.mdl");
   place_models(l, out.models);
-  if (out.q2)
+  if (out.game_fx->world_lasers)
     scene_lasers(l, out.beams);
   else
     out.beams.clear();
@@ -1210,7 +1211,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
     // Quake II's cl_disable_particles and cl_disable_explosions by the kind it is.
     const uint8_t code =
         s.explosions_seen < l.explosion_codes.size() ? l.explosion_codes[s.explosions_seen] : 0;
-    const uint8_t kind = q2_blast_kind(code);
+    const uint8_t kind = ge::classic::q2_blast_kind(code);
     const bool no_specks = ge::classic::q2_no_blast_specks(s.on.q2, kind);
     const bool no_ball = ge::classic::q2_no_blast_ball(s.on.q2, kind);
     if (s.on.explosions) {
@@ -1224,7 +1225,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
       const size_t thrown = out.births.size();
       // A grenade's (Quake II's by its code; Quake's by the grenade that flew nearest it) burns
       // less than a rocket's.
-      const fx::BlastOf of = l.q2_arms                       ? q2_blast_of(code)
+      const fx::BlastOf of = l.q2_arms                       ? fx::q2_blast_of(code)
                              : grenade_near(s.flights, boom) ? fx::BlastOf::grenade
                                                              : fx::BlastOf::common;
       fx::blast(p, against ? normal : nullptr, s.seed++, t, &s.blasts, &out.births, of);
@@ -1285,7 +1286,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   // r_warps off (or the classic look): the original. The figure is there or gone at once, and
   // each end of the warp flashes the teleport's fog, the campaign's program throwing its own.
   if (!s.on.warps) {
-    if (!l.campaign && !l.q2) {  // Quake II throws its own (its events: q2_teleport_burst)
+    if (!l.campaign && !l.game_fx->own_arrivals) {  // a game that throws its own (Quake II's)
       for (const Warp& w : s.began) {
         double p[3];
         put(engine_point(w.at), p);
@@ -1438,7 +1439,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
                  (h >> 8) % 628 / 100.0, h >> 24, t);
           }
         }
-        if (s.on.hits && l.q2 && module_fx().pack_hit(s, e.code, p, normal, t, out)) {
+        if (s.on.hits && l.game_fx->pack_hit(s, e.code, p, normal, t, out)) {
           // a mission pack's hit in its own colour (q2_world_fx.cpp)
         } else if (s.on.hits) {
           // A gunshot's count is its pellets (a match's); each its own hit.
@@ -1519,14 +1520,8 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
           fx::lava_splash(p, s.seed++, s.palette, &out.births);
         break;
       case EffectKind::beam: {
-        if (l.q2 && e.code == 23) {  // the BFG's laser: a strip for a tenth of a second
-          module_fx().laser(s, e, t);
-          break;
-        }
-        if (l.q2 && s.on.beams && (e.code == 38 || e.code == 39)) {  // a heat beam: a hot strip
-          module_fx().heat_beam(s, e, t);
-          break;
-        }
+        // The game's own by its code (Quake II's: the BFG's laser, a heat beam under r_beams).
+        if (l.game_fx->beam(s, e, s.on.beams, t)) break;
         double normal[3], dir[3];
         face(e.at, normal, dir);
         const ge::camera::Vec3 root = engine_point(e.at);
@@ -1587,13 +1582,9 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
           module_fx().named_fx(s, e, p, s.on.warps && near_warp(s.warps, e.at, t), t, out);
           break;
         }
-        if (s.on.hits && l.q2) {  // a mission pack's hit in its own colour (q2_world_fx.cpp)
-          const double off_face[3] = {e.way.x, e.way.y, e.way.z};
-          const int code = q2_pack_te_code(e.name);
-          if (code != 0 && module_fx().pack_hit(s, code, p, off_face, t, out)) break;
-        }
-        if (l.q2 && module_fx().pack_point(s, e, p, t, out))
-          break;  // Ground Zero's (q2_world_fx.cpp)
+        if (s.on.hits && l.game_fx->named_pack_hit(s, e, p, t, out))
+          break;  // a mission pack's hit in its own colour (q2_world_fx.cpp)
+        if (l.game_fx->pack_point(s, e, p, t, out)) break;  // Ground Zero's (q2_world_fx.cpp)
         if (e.name == "te_blaster" && l.q2_arms &&
             !s.on.hits) {  // the classic: its specks, its flare
           const double off_face[3] = {e.way.x, e.way.y, e.way.z};
@@ -1633,14 +1624,11 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
         put(engine_point(e.end), to);
         // Quake II's bubbles and force walls along their lines (q2/client/q2_world_fx.cpp).
         if (module_fx().named_trail(s, e, from, to, t, out)) break;
-        if (l.q2 && s.on.beams && (e.name == "te_heatbeam" || e.name == "te_monster_heatbeam")) {
-          module_fx().heat_beam(s, e, t);  // a hot strip under r_beams
-          break;
-        }
+        if (l.game_fx->named_beam(s, e, s.on.beams, t)) break;  // a hot strip under r_beams
         // Ground Zero's tesla bolts and heat beams, held by their sources (q2_world_fx.cpp).
-        if (l.q2 && module_fx().held_line(s, e, t)) break;
+        if (l.game_fx->held_line(s, e, t)) break;
         // Quake II's cables in the classic look: a segment model every 30 units (q2_model_fx.hpp).
-        if (l.q2 && !s.on.monsters && module_fx().cable(s, e, t)) break;
+        if (!s.on.monsters && l.game_fx->cable(s, e, t)) break;
         // Quake II's monsters' cables (a parasite's tongue, a medic's line) and shots leaving.
         if (const fx::Cable c = fx::cable_of(e.name); c != fx::Cable::none) {
           if (s.on.monsters) {

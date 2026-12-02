@@ -290,14 +290,6 @@ constexpr int q2_blast_code(std::string_view name) {
          : name == "te_explosion1_np"                              ? 54
                                                                    : 0;
 }
-// Which of cl_disable_explosions' and cl_disable_particles' kinds blast `code` is: a rocket's (in
-// the air or in water), a grenade's, or neither (0).
-constexpr uint8_t q2_blast_kind(int code) {
-  return code == 7 || code == 17   ? ge::classic::kQ2Rocket
-         : code == 8 || code == 18 ? ge::classic::kQ2Grenade
-                                   : 0;
-}
-
 // A cable lives this long unless sent again.
 inline constexpr double kQ2CableS = 0.2;
 // The BFG's laser lives this long; its colour one of palette 0xd0..0xd3.
