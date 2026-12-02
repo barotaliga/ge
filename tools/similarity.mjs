@@ -490,6 +490,13 @@ function report(results, srcUnits, args, { title, stale = [], strict = false, re
     const d = describe(x, srcUnits, show);
     console.log(`${x.level.toUpperCase().padEnd(5)} ${x.ours.file}:${x.ours.line} ${x.ours.name}  [${x.r?.verdict.why.join(",")}]\n      ${d.text}  ~ ${d.src}${x.note ? `\n      ${x.note}` : ""}`);
   }
+  // An open trace that stopped flagging is good news (its rewrite landed, or other code moved
+  // what counts as an idiom): it is named and fails nothing, so another thread's change is never
+  // stopped by it; the next change to the list deletes it. A reviewed entry gone stale fails.
+  const gone = stale.filter((k) => k.open);
+  stale = stale.filter((k) => !k.open);
+  for (const k of gone)
+    console.log(`GONE  ${k.file} ${k.name}: listed as open but no longer flagged; next: delete its entry from .agents/skills/lift/${reviewedFile} in your next change to that list`);
   for (const k of stale)
     console.log(`STALE ${k.file} ${k.name}: listed as reviewed but no longer flagged; next: delete its entry from .agents/skills/lift/${reviewedFile}`);
   if (reviewedFile === "gpl-trace-reviewed.json" && level === "fail")

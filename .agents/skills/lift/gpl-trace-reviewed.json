@@ -242,14 +242,6 @@
       "row": "M72d"
     },
     {
-      "file": "games/shooters_edge/net/qw_coach.cpp",
-      "name": "name_sides",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
       "file": "games/shooters_edge/net/qw_delta.cpp",
       "name": "read_entity_record",
       "level": "warn",
@@ -504,22 +496,6 @@
       "open": true,
       "why": "struct",
       "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q3/server/q3_delta.cpp",
-      "name": "read_command_body",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/q3/server/q3_delta.cpp",
-      "name": "write_command_body",
-      "level": "fail",
-      "open": true,
-      "why": "names",
-      "row": "M72d"
     },
     {
       "file": "games/shooters_edge/rules/campaign_q2.hpp",

@@ -277,10 +277,13 @@ When it flags a function of yours (you are in a session of that licence, § 0):
    never listed this way: only the bytes something outside the tree depends on.
 3. **A trace that waits for its rewrite** is listed with `"open": true` and the roadmap row that
    owns it (`"row"`): it prints as OPEN on every run and fails nothing, and its entry goes in the
-   PR that rewrites it. The traces found on 2026-12-02 (171 units of 21,178, 44 fail and 127
+   PR that rewrites it. The traces found on 2026-12-02 (168 units of 21,217, 43 fail and 125
    warn, against the classic games and the community sources) are listed this way under M72a to
    M72d. A NEW rewrite is never listed as open: it lands passing.
-4. An entry that no longer matches anything fails the run as stale: delete it.
+4. A reviewed entry that no longer matches anything fails the run as stale: delete it. An open
+   entry that no longer flags prints as GONE and fails nothing (another thread's rewrite, or code
+   elsewhere that moved what counts as an idiom, must not stop your change): delete it when you
+   next change the list.
 
 A source the manifest does not list is a source this audit cannot see: a community client or a
 mod read for a port joins `gpl-sources.json` in the PR that first reads it (§ 5), and both audits
