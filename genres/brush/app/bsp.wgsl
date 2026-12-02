@@ -740,6 +740,28 @@ fn soft_scale(p: vec3f, dx: vec2f, dy: vec2f, dpx: vec3f, dpy: vec3f, ng: vec3f)
 // THE SOFTWARE LOOK'S MIP: the level a face's texels are read from, by how many screen pixels a
 // texel spans where the face is nearest (`scale`): 0 from 1 up, 1 from 0.4, 2 from 0.2, else 3,
 // never finer than r_picmip's.
+// THE SOFTWARE LOOK'S SPANS: the software renderers find a face's texel exactly only every 8
+// pixels along a row (a knot), as 16.16 fixed point in the mip's texels, and step in a straight
+// line between knots by the difference shifted down 3 (rounded toward -inf). `st` the texel at
+// this pixel (mip 0), `q` its 1/w, `dsq` and `dq` the steps of st q and q a pixel right, `x` the
+// pixel's centre. The knots stand at whole multiples of 8 on the row.
+fn soft_span(st: vec2f, q: f32, dsq: vec2f, dq: f32, x: f32, k: u32) -> vec2f {
+  let px = floor(x);
+  let x0 = px - (px - 8.0 * floor(px / 8.0));
+  let scale = 65536.0 / f32(1u << k);
+  let a = x0 - px;
+  let q0 = q + a * dq;
+  let q1 = q + (a + 8.0) * dq;
+  if (abs(q0) < 1e-12 || abs(q1) < 1e-12) {
+    return st;
+  }
+  let s0 = vec2i((st * q + a * dsq) / q0 * scale);
+  let s1 = vec2i((st * q + (a + 8.0) * dsq) / q1 * scale);
+  let s = s0 + i32(px - x0) * ((s1 - s0) >> vec2u(3u));
+  let texel = vec2f(s >> vec2u(16u));
+  return (texel + 0.5) * f32(1u << k);
+}
+
 fn soft_mip(scale: f32) -> u32 {
   var k = 3u;
   if (scale >= 1.0) {
@@ -1479,6 +1501,11 @@ fn shade(in: VsOut) -> FsOut {
   let dx = select(vec2f(0.0), dpdx(st), finite2(dpdx(st)));
   let dy = select(vec2f(0.0), dpdy(st), finite2(dpdy(st)));
   let lod = log2(max(max(length(dx), length(dy)), 1e-6));
+  // The software look's spans (`soft_span`): s/z and 1/z across the row, both straight lines
+  // on the screen, so their steps from one pixel to the next are exact.
+  let span_q = in.clip.w;
+  let span_dsq = select(vec2f(0.0), dpdx(st * span_q), finite2(dpdx(st * span_q)));
+  let span_dq = dpdx(span_q);
   let dpx = dpdx(in.world);
   let dpy = dpdy(in.world);
   // see-through: cut
@@ -1625,7 +1652,11 @@ fn shade(in: VsOut) -> FsOut {
     if (bsp.soft.w > 0.5) {  // the face's own level, from where it comes nearest the eye
       k = max(in.mip, u32(max(bsp.detail.x, 0.0)));
     }
-    out.colour = vec4f(soft_texel(st, in.rect, k, in.lm, in.styles, extra) * white, 1.0);
+    var sst = st;
+    if (!warped) {
+      sst = soft_span(st, span_q, span_dsq, span_dq, in.clip.x, k);
+    }
+    out.colour = vec4f(soft_texel(sst, in.rect, k, in.lm, in.styles, extra) * white, 1.0);
     return out;
   }
   if (classic || (!kLitOnly && bsp.info.y < 0.5)) {
