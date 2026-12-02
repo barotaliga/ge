@@ -24,8 +24,10 @@ procedure.
 
 ## Adding a game: the procedure
 
-1. **The census.** A clean-room reader lists the game's client settings and commands (name,
-   default, range, what it does, saved or not) into `porting/shooters-edge/<game>-client-inventory.md`,
+1. **The census.** A reader (`README.md` § Who reads the source: the game's source read
+   directly for a GPL game's settings, which register in GPL directories; a setting bound for the
+   engine's layer is settled through the clean room) lists the game's client settings and
+   commands (name, default, range, what it does, saved or not) into `porting/shooters-edge/<game>-client-inventory.md`,
    and its server's into `<game>-server-inventory.md`. A fork that matters gets a delta note of its
    own (`q2-client-fork-delta.md`). Each fact is tagged original release or later fork.
 2. **The meanings.** For every name another game or a lower layer already has, the reader settles

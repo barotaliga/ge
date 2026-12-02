@@ -66,7 +66,10 @@ view::HandFrame step_q2_held(const server::Q2Server& sq, const PlayerState& p, c
   s.q2_firing = firing;
   s.q2_weapon = w;
   if (in.fired) ++s.shots;
-  q2_gun_sway(sq.players[0].seen.gun_angles, sq.players[0].seen.gun_offset, p.v_angle, in);
+  ge::shooter::Vec3f sway_angles = sq.players[0].seen.gun_angles;
+  ge::shooter::Vec3f sway_offset = sq.players[0].seen.gun_offset;
+  sway_between(s.sway, sway_angles, sway_offset, t, settings.lerp);
+  q2_gun_sway(sway_angles, sway_offset, p.v_angle, in);
   in.place.look_yaw = v.pose.yaw;
   in.place.look_pitch = v.pose.pitch;
   const double vx = p.velocity.x, vy = p.velocity.y;
@@ -86,6 +89,7 @@ view::HandFrame step_q2_held(const server::Q2Server& sq, const PlayerState& p, c
     f.frame_b = wf;
     f.frame_a = settings.lerp && from >= 0 ? from : wf;
     f.frame_t = settings.lerp && from >= 0 ? g : 0;
+    view::aim_hand(s.hand, settings, models, v.pose, f);  // the muzzle on these frames
   }
   return f;
 }
@@ -132,6 +136,7 @@ view::HandFrame step_native_held(const server::NativeQ2& ns, const PlayerState& 
     f.frame_b = wf;
     f.frame_a = settings.lerp && from >= 0 ? from : wf;
     f.frame_t = settings.lerp && from >= 0 ? g : 0;
+    view::aim_hand(s.hand, settings, models, v.pose, f);  // the muzzle on these frames
   }
   s.recorded_weapon = w;
   gun_look(settings, models, f);

@@ -1,6 +1,6 @@
 # THE PORTING TARGETS. A working file: porting/ is deleted when porting ends, and the root
 # Makefile includes this only while it exists.
-.PHONY: golden golden-libm ledger
+.PHONY: golden golden-libm golden-q3-move golden-q3-arms ledger
 
 # The ledgers' counts from their rows (porting/ledger-count.mjs): every ledger by section, or
 # ARGS=--missing for the missing count alone, ARGS=<file.md> for one ledger. No ledger keeps a
@@ -26,3 +26,15 @@ golden-libm:
 	$(NODE) porting/parity/golden-libm.mjs --game5 $(GAME5)
 	$(NODE) --experimental-strip-types --disable-warning=ExperimentalWarning porting/parity/golden-core-libm.mjs --game5 $(GAME5) --framework $(FRAMEWORK)
 	$(NODE) --experimental-strip-types --disable-warning=ExperimentalWarning porting/parity/golden-mapgen.mjs --game5 $(GAME5) --framework $(FRAMEWORK)
+
+# Rewrites tests/golden/classic_q3_move.txt from Quake III Arena's own move, compiled as a module
+# and run on our module VM (porting/parity/q3-move/README.md). Needs a finished build and the
+# reference checkout beside this one (Q3=path); ARGS=--check compares and writes nothing.
+Q3 ?= ../quake3
+golden-q3-move:
+	porting/parity/q3-move/record.sh $(ARGS) $(Q3)
+
+# tests/golden/classic_q3_arms.txt from Quake III Arena's own weapon, damage and item code
+# (porting/parity/q3-arms/README.md), the same way.
+golden-q3-arms:
+	porting/parity/q3-arms/record.sh $(ARGS) $(Q3)

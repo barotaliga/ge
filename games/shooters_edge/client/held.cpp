@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_listen_test.cpp
 #include "shooters_edge/client/held.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "brush/map.hpp"
@@ -44,6 +45,51 @@ void gun_look(const view::ViewSettings& s, std::span<const ge::viewmodel::HeldMo
   if (s.gun_frame <= 0 || w >= models.size() || models[w].frames.empty()) return;
   f.frame_a = f.frame_b = std::min(s.gun_frame, static_cast<int>(models[w].frames.size()) - 1);
   f.frame_t = 0;
+}
+
+void sway_between(SwayTrack& s, ge::shooter::Vec3f& gun_angles, ge::shooter::Vec3f& gun_offset,
+                  double t, bool round) {
+  namespace sh = ge::shooter;
+  const auto same = [](const sh::Vec3f& a, const sh::Vec3f& b) {
+    return a.x == b.x && a.y == b.y && a.z == b.z;
+  };
+  const auto shown = [&s, t](const sh::Vec3f& a, const sh::Vec3f& b) {
+    const auto g = static_cast<float>(std::clamp((t - s.at) / kFrameSpan, 0.0, 1.0));
+    return sh::Vec3f{a.x + (b.x - a.x) * g, a.y + (b.y - a.y) * g, a.z + (b.z - a.z) * g};
+  };
+  if (s.at < 0 || t < s.at) {  // the first, or the clock turned back (a recording sought)
+    s.from_angles = s.to_angles = gun_angles;
+    s.from_offset = s.to_offset = gun_offset;
+    s.at = t;
+  } else if (!same(gun_angles, s.to_angles) || !same(gun_offset, s.to_offset)) {
+    s.from_angles = shown(s.from_angles, s.to_angles);
+    s.from_offset = shown(s.from_offset, s.to_offset);
+    s.to_angles = gun_angles;
+    s.to_offset = gun_offset;
+    s.at = t;
+  }
+  gun_angles = shown(s.from_angles, s.to_angles);
+  gun_offset = shown(s.from_offset, s.to_offset);
+  const float line[6] = {gun_angles.x, gun_angles.y, gun_angles.z,
+                         gun_offset.x, gun_offset.y, gun_offset.z};
+  const double dt = t - s.eased_at;
+  if (!round || s.eased_at < 0 || dt < 0 || dt > 2 * kFrameSpan) {  // off, the first, or a cut
+    for (int k = 0; k < 6; ++k) s.eased[k] = line[k], s.speed[k] = 0;
+  } else {
+    // A critically damped follow of the line, stepped exactly for a target held over `dt`.
+    const auto decay = static_cast<float>(std::exp(-kSwayFollow * dt));
+    const auto w = static_cast<float>(kSwayFollow), h = static_cast<float>(dt);
+    for (int k = 0; k < 6; ++k) {
+      const float d = s.eased[k] - line[k];
+      const float push = (s.speed[k] + w * d) * h;
+      s.eased[k] = line[k] + (d + push) * decay;
+      s.speed[k] = (s.speed[k] - w * push) * decay;
+    }
+  }
+  s.eased_at = t;
+  if (!round) return;
+  gun_angles = {s.eased[0], s.eased[1], s.eased[2]};
+  gun_offset = {s.eased[3], s.eased[4], s.eased[5]};
 }
 
 void q2_gun_sway(ge::shooter::Vec3f gun_angles, ge::shooter::Vec3f gun_offset,
@@ -133,6 +179,7 @@ view::HandFrame step_q2_arms_held(const Listen& l, const PlayerState& p, const V
     f.frame_b = wf;
     f.frame_a = settings.lerp && from >= 0 ? from : wf;
     f.frame_t = settings.lerp && from >= 0 ? g : 0;
+    view::aim_hand(s.hand, settings, models, v.pose, f);  // the muzzle on these frames
   }
   s.recorded_weapon = w;
   gun_look(settings, models, f);
@@ -263,7 +310,11 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
     }
   }
   h.frames_read = s.frames;
-  if (s.format == DemoFormat::q2) q2_gun_sway(s.gun_angles, s.gun_offset, s.angles, in);
+  if (s.format == DemoFormat::q2) {
+    ge::shooter::Vec3f angles = s.gun_angles, offset = s.gun_offset;
+    sway_between(h.sway, angles, offset, t, settings.lerp);
+    q2_gun_sway(angles, offset, s.angles, in);
+  }
   view::HandFrame f = view::step_hand(h.hand, in, settings, models, pose, dt);
   // A classic set's frame as the server sent it: its fire animations played as recorded.
   const auto w = static_cast<size_t>(f.weapon);
@@ -278,6 +329,7 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
     f.frame_b = wf;
     f.frame_a = settings.lerp && from >= 0 ? from : wf;
     f.frame_t = settings.lerp && from >= 0 ? g : 0;
+    view::aim_hand(h.hand, settings, models, pose, f);  // the muzzle on these frames
   }
   f.drawn = f.drawn && !s.intermission && (s.stats[kStatWeapon] != 0 || (in.dead && h.shown));
   h.shown = f.drawn;

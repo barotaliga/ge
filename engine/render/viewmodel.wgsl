@@ -7,6 +7,9 @@
 // clustered lamps, all in the held unit (1: a white surface lit white), then put on the HDR target
 // at the held white. `fs_resolved` writes the same resolved as viewmodel::resolve does. A draw
 // short of whole (its warp, render/wgsl/warp.wgsl) dissolves along the held frame's axis.
+// A draw that dips into a liquid (flag 8) goes through `vs_wet` and `fs_wet`: what is under the
+// liquid's level is lifted and wavered as the surface bends the sight of it, lit as seen through
+// the water, and every pixel whose ray crosses the surface takes a depth in front of the surface.
 #include "render/wgsl/frame.wgsl"
 #include "render/wgsl/warp.wgsl"
 #include "render/wgsl/sun_shadow.wgsl"
@@ -22,7 +25,8 @@ struct HeldDraw {
   now: array<vec4f, 3>,   // the placement's rows: the held frame into the view's
   last: array<vec4f, 3>,  // a frame ago
   lens: vec4f,            // 1 / tan(x / 2), 1 / tan(y / 2), the gun's near plane, the depth floor
-  info: vec4u,            // frame a, frame b, model, flags (1: lamps, 2: hide the flame, 4: the hands)
+  // frame a, frame b, model, flags (1: lamps, 2: hide the flame, 4: the hands, 8: a liquid)
+  info: vec4u,
   mix: vec4f,             // the frames' share, outdoor, white (lx; 0: the eye's), floor
   ambient: vec4f,         // rgb; gloss
   direct: vec4f,          // rgb; shininess
@@ -33,6 +37,14 @@ struct HeldDraw {
   tone: vec4f,            // the light's roll-off: knee, most (viewmodel::tone_held); 0; 0
   lights: array<vec4f, 16>,  // a light: at (view), range; rgb, radius
   warp: Warp,                // the held frame's: its axis in the held frame
+  // The liquid the gun dips into (render/viewmodel.hpp's HeldLiquid): its level over the eye (m;
+  // the eye over it: below 0), its waves' rise, the ripples' reach, the view's near plane (m)
+  liquid: vec4f,
+  liquid_c: vec4f,     // the beam's attenuation, /m; the share of the surface's picture kept
+  liquid_kd: vec4f,    // daylight's by depth, /m; the waterline's brightness
+  liquid_veil: vec4f,  // the water's own light (the held unit); the bend
+  liquid_through: vec4f,  // the share of each colour the surface lets through; the shimmer
+  liquid_at: vec4f,       // the eye's x and z within a metre; 0; 0
 }
 
 @group(1) @binding(0) var<storage, read> models: array<HeldModel>;
@@ -65,8 +77,7 @@ struct VertexOut {
   @location(5) held: vec3f,  // the point in the held frame, m (the warp's)
 }
 
-@vertex
-fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) k: u32) -> VertexOut {
+fn held_vertex(vid: u32, k: u32) -> VertexOut {
   let d = draws[k];
   let m = models[d.info.z];
   // A mirrored gun (lens.x below 0) takes each triangle's corners the other way round, so the
@@ -102,6 +113,78 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) k: u32) -> 
   // draw hides it (info.w 2 and 4).
   if (((d.info.w >> 1u) & tri) != 0u) {
     out.position = vec4f(0.0, 0.0, -1.0, 1.0);
+  }
+  return out;
+}
+
+@vertex
+fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) k: u32) -> VertexOut {
+  return held_vertex(vid, k);
+}
+
+fn to_view(d: HeldDraw, w: vec3f) -> vec3f {
+  return vec3f(dot(w, d.right.xyz), dot(w, d.up.xyz), dot(w, d.forward.xyz));
+}
+
+fn to_world(d: HeldDraw, v: vec3f) -> vec3f {
+  return d.right.xyz * v.x + d.up.xyz * v.y + d.forward.xyz * v.z;
+}
+
+// Where a point of the gun is seen in the world, from the eye: moved across onto its screen ray
+// (the gun's lens is not the view's).
+fn seen_at(d: HeldDraw, p: vec3f) -> vec3f {
+  return to_world(d, vec3f(p.xy * d.right.w, p.z));
+}
+
+// ── Through a liquid's surface ──
+
+const kRippleFull = 0.03;  // m under the level by which the ripples waver a point in full
+const kRippleRate = 5.0;   // rad/s
+const kRippleDown = 90.0;  // rad a metre of depth
+const kRippleAlong = 40.0; // rad a metre along the gun
+
+struct WetOut {
+  @builtin(position) position: vec4f,
+  @location(0) view: vec3f,
+  @location(1) last_view: vec3f,
+  @location(2) normal: vec3f,
+  @location(3) attr: vec3f,
+  @location(4) @interpolate(flat) draw: u32,
+  @location(5) held: vec3f,
+  @location(6) under: f32,  // m under the liquid's level where the point truly is (over it: < 0)
+}
+
+// The dry vertex, then what is under the level seen from over it moved as the surface bends the
+// sight of it: lifted by a share of its depth (the kink of a stick stood in a pool) and wavered
+// sideways by the ripples, by nothing at the waterline so the gun stays whole across it.
+@vertex
+fn vs_wet(@builtin(vertex_index) vid: u32, @builtin(instance_index) k: u32) -> WetOut {
+  let base = held_vertex(vid, k);
+  let d = draws[k];
+  var out: WetOut;
+  out.position = base.position;
+  out.view = base.view;
+  out.last_view = base.last_view;
+  out.normal = base.normal;
+  out.attr = base.attr;
+  out.draw = base.draw;
+  out.held = base.held;
+  let under = d.liquid.x - seen_at(d, base.view).y;
+  out.under = under;
+  let tri = flags[models[d.info.z].more.x + vid / 3u];
+  let hidden = ((d.info.w >> 1u) & tri) != 0u;
+  if (d.liquid.x < 0.0 && under > 0.0 && !hidden) {
+    let wave = sin(kRippleRate * frame.time.x + kRippleDown * under + kRippleAlong * base.held.z);
+    let side = d.liquid.z * min(under / kRippleFull, 1.0) * wave;
+    // The world's up in the view's frame, and the view's own right.
+    let shift = to_view(d, vec3f(0.0, 1.0, 0.0)) * (d.liquid_veil.w * under) + vec3f(side, 0.0, 0.0);
+    let bent = vec3f(shift.xy / d.right.w, shift.z);
+    out.view = base.view + bent;
+    out.last_view = base.last_view + bent;
+    let p = out.view;
+    let jitter = vec2f(2.0 * frame.jitter.z, -2.0 * frame.jitter.w);
+    let lift = vec2f(0.0, d.up.w);
+    out.position = vec4f(p.xy * d.lens.xy + (jitter + lift) * p.z, d.lens.z, p.z);
   }
   return out;
 }
@@ -159,14 +242,6 @@ fn add_light(s: ptr<function, Shade>, dir: vec3f, rgb: vec3f, n: vec3f, v: vec3f
   }
   (*s).diffuse += rgb * wrap;
   (*s).specular += rgb * spec;
-}
-
-fn to_view(d: HeldDraw, w: vec3f) -> vec3f {
-  return vec3f(dot(w, d.right.xyz), dot(w, d.up.xyz), dot(w, d.forward.xyz));
-}
-
-fn to_world(d: HeldDraw, v: vec3f) -> vec3f {
-  return d.right.xyz * v.x + d.up.xyz * v.y + d.forward.xyz * v.z;
 }
 
 // The radiance (frame units) of a white surface the held unit's 1 lights.
@@ -290,6 +365,101 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   let was = vec2f(q.x * d.lens.x / q.z * 0.5 + 0.5, 0.5 - (q.y * d.lens.y / q.z + d.up.w) * 0.5);
   let reactive = select(0.0, 1.0, d.warp.a.x < 1.0);
   out.motion = vec4f(in.position.xy * frame.size.zw - frame.jitter.zw - was, reactive, 0.0);
+  return out;
+}
+
+// The gun's light (the held unit) where it is under the level and the eye over it, seen through
+// the water: the daylight lost down to its depth, the beam's loss along the sight's way back up
+// through the water with the water's own veil in its place, and the share the surface lets
+// through. At the level, either side of it, the bright line of the water climbing the gun.
+fn wet_colour(d: HeldDraw, dry: vec3f, under: f32, pixel: f32, p: vec3f, up: f32) -> vec3f {
+  if (d.liquid.x >= 0.0) {
+    return dry;  // the eye is under too: the view under water fogs the gun with the rest
+  }
+  var c = dry;
+  let seen = seen_at(d, p);
+  if (under > 0.0) {
+    let down = max(-normalize(seen).y, 0.15);
+    let path = min(under / down, 4.0);
+    let beam = exp(-d.liquid_c.rgb * path);
+    // The ripples' light: bright lines where three trains of them meet, whole cycles a metre so
+    // the eye's place within one (liquid_at) keeps them still on the gun as the player walks;
+    // on what faces up, and by nothing at the waterline.
+    let w = (seen.xz + d.liquid_at.xy) * (2.0 * PI);
+    let t = frame.time.x;
+    let n = (sin(8.0 * w.x + 3.0 * w.y + 2.1 * t) + sin(7.0 * w.y - 5.0 * w.x - 1.7 * t) +
+             sin(3.0 * w.x - 9.0 * w.y + 2.6 * t)) / 3.0;
+    let lines = pow(1.0 - abs(n), 4.0) - 0.3;
+    let play = 1.0 + 2.0 * d.liquid_through.w * lines * max(up, 0.0) * min(under / kRippleFull, 1.0);
+    c = c * play * beam * exp(-d.liquid_kd.rgb * under) * d.liquid_through.rgb +
+        d.liquid_veil.rgb * (1.0 - beam);
+  }
+  let wide = max(0.004, 1.5 * pixel);
+  let band = 1.0 - smoothstep(0.0, wide, abs(under));
+  let light = d.ambient.rgb + vec3f(d.mix.y);
+  return c + band * d.liquid_kd.w * (c + 0.15 * light);
+}
+
+// The depth of a wet draw's pixel: where its ray crosses the liquid's surface (lifted toward the
+// eye by its waves' rise), in front of the surface's own depth there, by the share of the range
+// left over it, so the gun keeps its own order and the world nearer than the surface still
+// covers it. A ray that never meets the surface keeps the dry depth.
+fn wet_depth(d: HeldDraw, depth: f32, p: vec3f) -> f32 {
+  let ray = seen_at(d, p);
+  var level = d.liquid.x;
+  if (level < 0.0) {
+    level = min(level + d.liquid.y, -0.001);
+  } else {
+    level = max(level - d.liquid.y, 0.001);
+  }
+  if (ray.y * level <= 0.0) {
+    return depth;
+  }
+  let at = p.z * level / ray.y;  // the crossing's depth along the view, m
+  let surface = clamp(1.05 * d.liquid.w / max(at, 1e-5), 0.0, 0.98);
+  return depth + surface * (1.0 - depth);
+}
+
+struct WetFragment {
+  @location(0) colour: vec4f,
+  @location(1) motion: vec4f,
+  @builtin(frag_depth) depth: f32,
+}
+
+@fragment
+fn fs_wet(in: WetOut) -> WetFragment {
+  let pixel = fwidth(in.under);  // m of depth a pixel
+  let d = draws[in.draw];
+  if (ghost_cut(d, in.position.xy)) {
+    discard;
+  }
+  let burn = warp_burn(d.warp, in.held, dot(in.held, d.warp.b.xyz));
+  if (burn < 0.0) {
+    discard;
+  }
+  var v: VertexOut;
+  v.position = in.position;
+  v.view = in.view;
+  v.last_view = in.last_view;
+  v.normal = in.normal;
+  v.attr = in.attr;
+  v.draw = in.draw;
+  v.held = in.held;
+  var out: WetFragment;
+  var colour = wet_colour(d, held_colour(v), in.under, pixel, in.view, to_world(d, normalize(in.normal)).y);
+  colour += ghost_glow(d);
+  // Under the level, seen from over it, a share of the surface's own picture stays over the gun
+  // (the pipeline blends by this alpha): its glitter and the sky in it.
+  var kept = 0.0;
+  if (d.liquid.x < 0.0) {
+    kept = d.liquid_c.w * smoothstep(0.0, max(0.004, 1.5 * pixel), in.under);
+  }
+  out.colour = vec4f(warp_shade(d.warp, colour * held_white(d), burn), 1.0 - kept);
+  let q = in.last_view;
+  let was = vec2f(q.x * d.lens.x / q.z * 0.5 + 0.5, 0.5 - (q.y * d.lens.y / q.z + d.up.w) * 0.5);
+  let reactive = select(0.0, 1.0, d.warp.a.x < 1.0);
+  out.motion = vec4f(in.position.xy * frame.size.zw - frame.jitter.zw - was, reactive, 0.0);
+  out.depth = wet_depth(d, in.position.z, in.view);
   return out;
 }
 
