@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -122,9 +123,11 @@ struct Scene {
 };
 
 // A scene on a device of its own, so its pipelines are all made before that device's load ends.
-// `paint`, when given, repaints the ground's albedo before the terrain is made of it.
+// `paint`, when given, repaints the ground's albedo before the terrain is made of it; `more` adds
+// a lab's own pipelines before the load closes (false: it failed).
 inline bool make_scene(ge::gpu::Device& d, Scene& s, float (*height)(double, double), double level,
-                       double cell, uint32_t w, uint32_t h, void (*paint)(Ground&) = nullptr) {
+                       double cell, uint32_t w, uint32_t h, void (*paint)(Ground&) = nullptr,
+                       const std::function<bool()>& more = {}) {
   s.w = w;
   s.h = h;
   s.ground = make_ground(height, level, cell);
@@ -145,6 +148,7 @@ inline bool make_scene(ge::gpu::Device& d, Scene& s, float (*height)(double, dou
   gr::create_particles(d, s.pipelines, s.particles, s.layout, s.terrain, {.capacity = 8192});
   gr::create_post(d, s.pipelines, s.post, s.layout, wgpu::TextureFormat::RGBA8Unorm);
   gr::create_wet_lens(d, s.pipelines, s.lens, s.layout);
+  if (more && !more()) return false;
   if (!s.pipelines.finish(d)) return false;
   ge::gpu::end_load(d);
   gr::create_lights(d, s.lights);
@@ -160,9 +164,11 @@ inline bool make_scene(ge::gpu::Device& d, Scene& s, float (*height)(double, dou
   return true;
 }
 
-// `line`, when given, is the surface at the eye (the waterline follows the waves through it).
+// `line`, when given, is the surface at the eye (the waterline follows the waves through it);
+// `over`, a lab's own passes drawn after the water and what is under it (a held weapon).
 inline gl::Picture draw(ge::gpu::Device& d, Scene& s, const gr::FrameView& v, bool water = true,
-                        const gr::Waterline* line = nullptr) {
+                        const gr::Waterline* line = nullptr,
+                        const std::function<void(wgpu::CommandEncoder&)>& over = {}) {
   s.rec.begin_frame(d);
   gr::fill_uniforms(s.staged, v, s.targets.width, s.targets.height);
   d.queue.WriteBuffer(s.uniforms, 0, &s.staged, sizeof s.staged);
@@ -184,6 +190,7 @@ inline gl::Picture draw(ge::gpu::Device& d, Scene& s, const gr::FrameView& v, bo
     gr::encode_water(s.water, s.pipelines, s.rec, e, s.targets, s.frame);
     gr::encode_underwater(s.under, s.pipelines, s.rec, e, s.targets, s.frame);
   }
+  if (over) over(e);
   gr::encode_particles(s.particles, s.pipelines, s.rec, e, s.targets, s.frame);
   gr::encode_wet_lens(s.lens, s.pipelines, s.rec, e, s.frame);
   gr::encode_post(s.post, s.pipelines, s.rec, e, s.frame,
