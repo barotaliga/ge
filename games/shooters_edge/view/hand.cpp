@@ -200,10 +200,15 @@ void gun_offset_m(const ViewSettings& s, double out[3]) {
 
 namespace {
 
-// The lens (across at 4:3, 0: the view's) and Quake's depth over a row.
+// The gun's own lens, rad up and down (its angle across at 4:3; 0: the view's).
+double gun_fov_y(const ViewSettings& s) {
+  return s.fov_deg > 0 ? ge::camera::fov_y_of(s.fov_deg * ge::core::kPi / 180, 4.0 / 3.0) : 0.0;
+}
+
+// The lens and Quake's depth over a row.
 void lens_and_depth(vm::PlaceRow& r, const ViewSettings& s) {
   r.depth = 0.5 + std::clamp(s.size, 0.0, 1.0) / 2;
-  r.fov_y = s.fov_deg > 0 ? ge::camera::fov_y_of(s.fov_deg * ge::core::kPi / 180, 4.0 / 3.0) : 0.0;
+  r.fov_y = gun_fov_y(s);
 }
 
 }  // namespace
@@ -404,20 +409,25 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
   }
   hand.flash_left = hand.flash_left > dt ? hand.flash_left - dt : 0;
 
-  if (static_cast<size_t>(hand.held) < models.size()) {
-    vm::muzzle_to_world(models[static_cast<size_t>(hand.held)], f.frame_a, f.frame_b, f.frame_t,
-                        f.placement, row.fov_y, view, f.muzzle_at, f.muzzle_dir, f.muzzle_up,
-                        hand.barrel);
-    f.arc = vm::arc_to_world(models[static_cast<size_t>(hand.held)], f.frame_a, f.frame_b,
-                             f.frame_t, f.placement, row.fov_y, view, f.arc_from, f.arc_to);
-    // A gun drawn on the left fires from where it is seen.
-    if (f.placement.mirror) {
-      for (double* p : {f.muzzle_at, f.arc_from, f.arc_to}) vm::mirror_world_point(view, p);
-      vm::mirror_world_dir(view, f.muzzle_dir);
-      vm::mirror_world_dir(view, f.muzzle_up);
-    }
-  }
+  aim_hand(hand, s, models, view, f);
   return f;
+}
+
+void aim_hand(const Hand& hand, const ViewSettings& s, std::span<const vm::HeldModel> models,
+              const ge::camera::Pose& view, HandFrame& f) {
+  if (static_cast<size_t>(hand.held) >= models.size()) return;
+  const vm::HeldModel& m = models[static_cast<size_t>(hand.held)];
+  const double fov_y = gun_fov_y(s);
+  vm::muzzle_to_world(m, f.frame_a, f.frame_b, f.frame_t, f.placement, fov_y, view, f.muzzle_at,
+                      f.muzzle_dir, f.muzzle_up, hand.barrel);
+  f.arc = vm::arc_to_world(m, f.frame_a, f.frame_b, f.frame_t, f.placement, fov_y, view, f.arc_from,
+                           f.arc_to);
+  // A gun drawn on the left fires from where it is seen.
+  if (f.placement.mirror) {
+    for (double* p : {f.muzzle_at, f.arc_from, f.arc_to}) vm::mirror_world_point(view, p);
+    vm::mirror_world_dir(view, f.muzzle_dir);
+    vm::mirror_world_dir(view, f.muzzle_up);
+  }
 }
 
 }  // namespace shooters_edge::view
