@@ -26,8 +26,13 @@ if [ ! -f "$build/compile_commands.json" ]; then
   echo "record.sh: no finished build in $build; next: make build PRESET=$preset, then run this again" >&2
   exit 2
 fi
-module="$("$here/build.sh" ${ref:+"$ref"} 2>/dev/null)"
 mkdir -p "$out"
+module="$("$here/build.sh" ${ref:+"$ref"} 2>"$out/module.log")" || {
+  tail -20 "$out/module.log" >&2
+  echo "record.sh: the oracle module did not build; next: read the lines above ($out/module.log)," \
+    "check the reference checkout is beside this one or pass its path" >&2
+  exit 2
+}
 
 # The recorder, compiled as the build tree compiles the rules' own test and linked as that test
 # is, the recorder's object in the test's place.

@@ -140,7 +140,7 @@ struct Q3Ent {
   Q3Shared r{};
 
   bool in_use = false;
-  bool is_client = false;   // one of the first `max_clients`: its player is `clients[s.number]`
+  bool is_client = false;   // one of the first `max_clients`: its player is `Q3Game::client_of`
   bool never_free = false;  // a body-queue corpse: freeing only unlinks it
   std::string_view class_name;
   int32_t spawn_flags = 0;
