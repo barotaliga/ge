@@ -56,25 +56,35 @@ target_link_libraries(shooters_edge_sound PUBLIC ge_audio ge_brush)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_sound)
 
 # The game modules this build holds: SE_GAMES (every game when it is not set). A module's folder
-# (`<id>/`, the one that holds an `<id>/<layer>/<id>_module.cpp`) not listed is left out of every
-# library below (`se_drop_unbuilt`), so the shared code links without it.
+# (`<id>/`, the child that holds a LICENSE.md of its own, as cmake/Licence.cmake reads it) not
+# listed is left out of every library below (`se_drop_unbuilt`), so the shared code links without
+# it. A game with no folder (q1: its files are the shared code's) is only a name in the list.
 if(DEFINED SE_GAMES)
   set(se_module_ids ${SE_GAMES})
 else()
-  set(se_module_ids q1 q2)
+  set(se_module_ids q1 q2 q3)
 endif()
-file(GLOB se_module_rows ${CMAKE_CURRENT_SOURCE_DIR}/*/*/*_module.cpp)
+file(GLOB se_children LIST_DIRECTORIES true ${CMAKE_CURRENT_SOURCE_DIR}/*)
+set(se_module_dirs "")
 set(se_unbuilt "")
-foreach(row IN LISTS se_module_rows)
-  get_filename_component(dir ${row} DIRECTORY)
-  get_filename_component(dir ${dir} DIRECTORY)
-  get_filename_component(id ${dir} NAME)
-  get_filename_component(file ${row} NAME)
-  if(file MATCHES "^${id}_module\\.cpp$" AND NOT id IN_LIST se_module_ids)
-    list(APPEND se_unbuilt ${id})
+foreach(child IN LISTS se_children)
+  if(IS_DIRECTORY ${child} AND EXISTS ${child}/LICENSE.md)
+    get_filename_component(id ${child} NAME)
+    if(id IN_LIST se_module_ids)
+      list(APPEND se_module_dirs ${id})
+    else()
+      list(APPEND se_unbuilt ${id})
+    endif()
   endif()
 endforeach()
-list(REMOVE_DUPLICATES se_unbuilt)
+# Every built module's sources of one layer (`<id>/<layer>/*.cpp`), appended to `var`: a new game
+# module's files are built by being in its folder, with no line of this file changed.
+macro(se_module_sources var layer)
+  foreach(id IN LISTS se_module_dirs)
+    file(GLOB se_layer_sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/${id}/${layer}/*.cpp)
+    list(APPEND ${var} ${se_layer_sources})
+  endforeach()
+endmacro()
 macro(se_drop_unbuilt var)
   foreach(id IN LISTS se_unbuilt)
     list(FILTER ${var} EXCLUDE REGEX "/${id}/")
@@ -95,8 +105,8 @@ target_compile_definitions(shooters_edge_enhance INTERFACE SE_BUILT_GAMES="${se_
 # bots' seam and the input log, and the mod server over it (the builtins, hooks and extension
 # fields a multiplayer mod calls, skill: progs), as a library the labs and the tests link (skill:
 # shooter).
-file(GLOB SHOOTERS_EDGE_SERVER_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/server/*.cpp
-     ${CMAKE_CURRENT_SOURCE_DIR}/q2/server/*.cpp)
+file(GLOB SHOOTERS_EDGE_SERVER_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/server/*.cpp)
+se_module_sources(SHOOTERS_EDGE_SERVER_SOURCES server)
 se_drop_unbuilt(SHOOTERS_EDGE_SERVER_SOURCES)
 # The game module tables' rows (server/game_module.hpp, net/net_module.hpp): one for each game
 # SE_GAMES builds (every game when it is not set) that has a row in the layer,
@@ -155,8 +165,8 @@ endif()
 # Its bots (bots/): the pilot (genres/shooterbots/pilot.hpp) played on the game's maps, on the nav
 # course through the move and on the arena through the server's bot slots, for the tests and the
 # `se-pilot` lab (skills: shooter, bots).
-file(GLOB SHOOTERS_EDGE_BOTS_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/bots/*.cpp
-     ${CMAKE_CURRENT_SOURCE_DIR}/q2/bots/*.cpp)
+file(GLOB SHOOTERS_EDGE_BOTS_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/bots/*.cpp)
+se_module_sources(SHOOTERS_EDGE_BOTS_SOURCES bots)
 se_drop_unbuilt(SHOOTERS_EDGE_BOTS_SOURCES)
 se_module_table(bots bot_module BotModule se_bot_modules_cpp)
 list(APPEND SHOOTERS_EDGE_BOTS_SOURCES ${se_bot_modules_cpp})
@@ -177,10 +187,11 @@ foreach(name antilag client_stage remote_weapon sheet tally voice_route)
   list(APPEND SHOOTERS_EDGE_NET_SHARED ${CMAKE_CURRENT_SOURCE_DIR}/net/${name}.cpp)
 endforeach()
 file(GLOB SHOOTERS_EDGE_CLASSIC_SOURCES CONFIGURE_DEPENDS
-     ${CMAKE_CURRENT_SOURCE_DIR}/net/qw_*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/q2/net/q2_*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/q1_*.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/net/qw_*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/q1_*.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/game_commands.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/window_words.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/game_browse.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/net_module.cpp
      ${SHOOTERS_EDGE_NET_SHARED})
+se_module_sources(SHOOTERS_EDGE_CLASSIC_SOURCES net)
 se_drop_unbuilt(SHOOTERS_EDGE_CLASSIC_SOURCES)
 se_module_table(net net_module NetModule se_net_modules_cpp)
 list(APPEND SHOOTERS_EDGE_CLASSIC_SOURCES ${se_net_modules_cpp})
@@ -240,8 +251,8 @@ endforeach()
 # and the three looks over the engine's HUD layout with their hud_ cvars. No GPU: the CPU raster
 # draws it in the `se-hud` lab and the tests (skill: ui). Headers are spelled
 # "shooters_edge/hud/<file>.hpp".
-file(GLOB SHOOTERS_EDGE_HUD_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/hud/*.cpp
-     ${CMAKE_CURRENT_SOURCE_DIR}/q2/hud/*.cpp)
+file(GLOB SHOOTERS_EDGE_HUD_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/hud/*.cpp)
+se_module_sources(SHOOTERS_EDGE_HUD_SOURCES hud)
 se_drop_unbuilt(SHOOTERS_EDGE_HUD_SOURCES)
 add_library(shooters_edge_hud STATIC ${SHOOTERS_EDGE_HUD_SOURCES})
 target_include_directories(shooters_edge_hud PUBLIC ${PROJECT_SOURCE_DIR}/games)
@@ -262,8 +273,8 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_view)
 # game cannot do yet dimmed, drawn in the engine's menu view or in the classic pack's own pictures,
 # with classic-enhance's menu under OPTIONS. No GPU: the `se-menu` lab and the tests draw it on the
 # CPU (skill: ui). Headers are spelled "shooters_edge/menu/<file>.hpp".
-file(GLOB SHOOTERS_EDGE_MENU_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/menu/*.cpp
-     ${CMAKE_CURRENT_SOURCE_DIR}/q2/menu/*.cpp)
+file(GLOB SHOOTERS_EDGE_MENU_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/menu/*.cpp)
+se_module_sources(SHOOTERS_EDGE_MENU_SOURCES menu)
 se_drop_unbuilt(SHOOTERS_EDGE_MENU_SOURCES)
 add_library(shooters_edge_menu STATIC ${SHOOTERS_EDGE_MENU_SOURCES})
 target_include_directories(shooters_edge_menu PUBLIC ${PROJECT_SOURCE_DIR}/games)
@@ -322,8 +333,8 @@ target_compile_definitions(shooters_edge_rules_campaign_package PRIVATE SE_RULES
 # the server (view.hpp): a library with no GPU, which the tests drive headless.
 # Then the `shooters_edge` window (client/main.cpp, the world drawn by client/world_draw.cpp) when
 # the GPU and the platform are built. Headers are spelled "shooters_edge/client/<file>.hpp".
-file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/client/*.cpp
-     ${CMAKE_CURRENT_SOURCE_DIR}/q2/client/*.cpp)
+file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/client/*.cpp)
+se_module_sources(SHOOTERS_EDGE_CLIENT_SOURCES client)
 se_drop_unbuilt(SHOOTERS_EDGE_CLIENT_SOURCES)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
      "/client/(main|crash_note|window_cvars|install_ask|bot_view|bot_client|world_draw|world_extras|world_fx|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_models|burning|demo_video|title|map_load)\.cpp$")

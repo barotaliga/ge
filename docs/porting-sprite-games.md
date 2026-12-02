@@ -10,7 +10,7 @@ how the plan changed for it; § Where each piece lives places every piece in the
 of the module split (M60).
 
 **Its settings keep their own meanings.** This family's console names (its `crosshair`, gamma,
-sound and mouse settings) are settled by a clean-room reader per name before any is registered,
+sound and mouse settings) are settled name by name from its source before any is registered,
 then registered in the game's own layer as the same setting, its own meaning or its own spelling
 (`docs/porting-games.md` § One name, one meaning). A name another game already has is never
 reused for this family's meaning by accident: the window prints the clash and its test fails.
@@ -38,8 +38,8 @@ are a different family, not a new version of one. The hard parts are named in §
 Every format above has a public specification; read those freely. The behaviour (what each line
 special does, the monsters' thinking, the weapons' numbers, the move) comes from the original
 program, whose source is GPL (its release carries the GPL v2 text, so any version applies), so it
-is read directly for the port's code, which lands in the GPL directories (AGENTS.md § TWO
-LICENCES), and what was learned goes into notes under
+is read directly for the port's code, which lands in the GPL directories (AGENTS.md § THREE
+LICENCE TIERS; a session that reads it writes only GPL-2.0-or-later code), and what was learned goes into notes under
 `porting/`. The first round of those notes is kept: the move, blocking,
 auto-aim, every line and sector special with its speeds and waits, sight and sound, randomness,
 demos, the lockstep network play, the drawing rules, the held weapon and every monster's size,
