@@ -1,0 +1,247 @@
+// Quake III Arena's recording through the shared demo reader (q3/client/q3_demo_play.hpp):
+// opened by its bytes, each usable snapshot a frame of the shared state, a copy playing on alone.
+//
+// ge:summary Tests: a Quake III Arena recording read by open_demo and next_frame, copied mid-way
+// ge:keywords q3 demo dm_68 open_demo next_frame demo-state copy seek scores config-string test
+// ge:skill shooter replay testing
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "check.hpp"
+#include "classic/q3_defs.hpp"
+#include "classic/q3_items.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/q3/client/q3_demo_play.hpp"
+#include "shooters_edge/q3/client/q3_demo_script.hpp"
+#include "shooters_edge/q3/server/q3_server_message.hpp"
+
+namespace {
+
+namespace cl = shooters_edge::client;
+namespace cn = shooters_edge::net;
+namespace gc = ge::classic;
+
+// What a frame shows, folded: the clock, the eye, the status and every entity present.
+uint64_t fold(uint64_t h, const cl::DemoState& s) {
+  const auto mix = [&h](const void* bytes, size_t n) {
+    const uint8_t* b = static_cast<const uint8_t*>(bytes);
+    for (size_t i = 0; i < n; i++) h = (h ^ b[i]) * 1099511628211ull;
+  };
+  mix(&s.time, sizeof s.time);
+  mix(&s.eye, sizeof s.eye);
+  mix(&s.angles, sizeof s.angles);
+  mix(s.stats, sizeof s.stats);
+  mix(s.title.data(), s.title.size());
+  for (size_t i = 0; i < s.entities.size(); i++) {
+    const cl::DemoEntity& e = s.entities[i];
+    if (!e.present) continue;
+    mix(&i, sizeof i);
+    mix(&e.origin, sizeof e.origin);
+    mix(&e.model, sizeof e.model);
+  }
+  for (const cl::DemoPrint& p : s.prints) mix(p.text.data(), p.text.size());
+  return h;
+}
+
+uint64_t play_out(cl::Demo& d, int64_t* frames = nullptr) {
+  uint64_t h = 14695981039346656037ull;
+  std::string error;
+  while (cl::next_frame(d, error) == cl::DemoRead::frame) {
+    h = fold(h, d.state);
+    if (frames) ++*frames;
+  }
+  CHECK(error.empty());
+  return h;
+}
+
+TEST(a_scripted_recording_opens_and_plays_frame_by_frame) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(cl::write_q3_demo({}), d, error));
+  CHECK(d.state.format == cl::DemoFormat::q3 && d.state.protocol == 68);
+  CHECK(d.state.module != nullptr && std::string(d.state.module->id) == "q3");
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  const cl::DemoState& s = d.state;
+  CHECK(s.map == "q3dm17" && s.title == "The scripted arena" && s.levels == 1);
+  CHECK(s.time == 10.0 && s.frames == 1 && s.player == 0);
+  // The eye rides the player's origin by his view height; the status is his.
+  CHECK(s.eye.x == 300.0f && s.eye.y == 0.0f && s.eye.z == 24.125f + 26.0f);
+  CHECK(s.angles.y == 90.0f && s.velocity.y == 300.0f);
+  CHECK(s.stats[cl::kStatHealth] == 100 && s.stats[cl::kStatActiveWeapon] == 2);
+  CHECK(s.stats[cl::kStatAmmo] == 50);
+  // The level's named model keeps its index; an item's is its table row's world model.
+  CHECK(s.models[0].empty());
+  CHECK(cl::q3_demo_stream(d) != nullptr);
+  CHECK(cl::q3_demo_stream(d)->game.strings[32] == "models/items/one.md3");
+  const cl::DemoEntity& item = s.entities[70];
+  CHECK(item.present && item.origin.x == -256.0f && item.origin.z == 16.0f);
+  CHECK(item.model >= cl::kQ3NamedModels);
+  CHECK(s.models[size_t(item.model)] == gc::q3_items()[10].models[0]);
+  // The other player: in the entity list and in his slot.
+  CHECK(s.entities[1].present && s.players[1].present && s.players[1].vwep == 5);
+  CHECK(s.players[1].frame == 22);
+
+  int64_t frames = 1;
+  int prints = 0;
+  bool rocket_flew = false;
+  while (cl::next_frame(d, error) == cl::DemoRead::frame) {
+    frames++;
+    prints += int(s.prints.size());
+    // A rocket is where its path puts it at the frame's time: 900 units a second inward.
+    const cl::DemoEntity& rocket = s.entities[101];
+    if (s.frames == 26 && rocket.present) {
+      const float r =
+          std::sqrt(rocket.origin.x * rocket.origin.x + rocket.origin.y * rocket.origin.y);
+      rocket_flew = std::fabs(r - std::fabs(300.0f - 900.0f * 0.25f)) < 0.01f;
+    }
+  }
+  CHECK(error.empty() && frames == 200 && s.frames == 200 && d.ended);
+  CHECK(prints == 5 && rocket_flew);
+  CHECK(s.title == "The scripted arena, later");
+  CHECK(s.frags[0] == 199 / 80 && s.time == 19.95);
+}
+
+TEST(a_copy_taken_part_way_plays_on_to_the_same_end) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(cl::write_q3_demo({}), d, error));
+  for (int i = 0; i < 77; i++) CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  cl::Demo copy = d;  // a seek's snapshot
+  int64_t rest = 0, rest_copy = 0;
+  const uint64_t a = play_out(d, &rest);
+  // The copy holds its own stream: the first one having played out changes nothing for it.
+  CHECK(copy.state.frames == 77 && !copy.ended);
+  const uint64_t b = play_out(copy, &rest_copy);
+  CHECK(rest == 123 && rest_copy == 123 && a == b);
+}
+
+TEST(lost_messages_and_a_cut_file_end_cleanly) {
+  cl::Q3DemoScript script;
+  script.lose_every = 7;
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(cl::write_q3_demo(script), d, error));
+  int64_t frames = 0;
+  play_out(d, &frames);
+  CHECK(frames > 100 && frames < 200 && !d.truncated);
+
+  std::vector<uint8_t> cut = cl::write_q3_demo({});
+  cut.resize(cut.size() / 2);
+  cl::Demo half;
+  CHECK(cl::open_demo(cut, half, error));
+  frames = 0;
+  play_out(half, &frames);
+  CHECK(frames > 50 && frames < 150 && half.truncated && half.ended);
+}
+
+// A recording written here: players named by config strings, a door of the map's own, a sound
+// event, the lines a server sends, a name changed by a long string in pieces.
+std::vector<uint8_t> written() {
+  std::vector<uint8_t> file;
+  std::vector<uint8_t> buffer(cn::kQ3MaxMessage);
+  cn::Q3GameState game;
+  game.strings[cn::kQ3CsServerInfo] = "\\mapname\\q3dm6\\g_gametype\\3";
+  game.strings[cn::kQ3CsSystemInfo] = "\\sv_serverid\\77";
+  game.strings[size_t(cl::kQ3CsSounds) + 9] = "sound/world/bell.wav";
+  game.strings[size_t(cl::kQ3CsPlayers) + 0] = "n\\Ann\\t\\1\\model\\sarge/red\\c1\\4\\c2\\5";
+  game.strings[size_t(cl::kQ3CsPlayers) + 3] = "n\\Bo\\t\\2\\model\\visor";
+  game.strings[size_t(cl::kQ3CsPlayers) + 5] = "n\\Watcher\\t\\3\\model\\doom";
+  int32_t sequence = 20;
+  {
+    cn::Q3BitWriter w{buffer};
+    w.write_long(0);
+    cn::q3_write_game_state(w, game);
+    w.write_byte(cn::kQ3SvcEnd);
+    cl::q3_demo_append(file, sequence++, {buffer.data(), w.size()});
+  }
+  cn::Q3PlayerState me = {};
+  me.view_height = 26;
+  me.stats[gc::kQ3StatHealth] = 80;
+  me.stats[gc::kQ3StatArmor] = 25;
+  me.persistant[gc::kQ3PersScore] = 12;  // his own score is his state's, whatever the list says
+  cn::Q3EntityState door = {};
+  door.number = 200;
+  door.type = gc::kQ3KindMover;
+  door.solid = cl::kQ3SolidBrush;
+  door.model = 3;
+  door.pos.kind = gc::kQ3TrLinearStop;
+  door.pos.time = 5000;
+  door.pos.duration = 1000;
+  door.pos.delta[2] = 64.0f;
+  cn::Q3EntityState bell = {};
+  bell.number = 300;
+  bell.type = int32_t(gc::kQ3KindEvents) + int32_t(gc::kQ3EvGeneralSound);
+  bell.event_parm = 9;
+  bell.pos.base[0] = 12.0f;
+  const std::string long_name(1500, 'x');
+  for (int k = 0; k < 4; k++, sequence++) {
+    cn::Q3BitWriter w{buffer};
+    w.write_long(0);
+    int32_t command = k * 4;
+    if (k == 1) {
+      cn::q3_write_server_command(w, ++command,
+                                  "scores 2 7 3 0 11 48 0 0 0 0 0 0 0 0 0 0 0 "
+                                  "3 -1 90 0 0 0 0 0 0 0 0 0 0 0");
+      cn::q3_write_server_command(w, ++command, "chat \"Bo: hello\"");
+      cn::q3_write_server_command(w, ++command, "cp \"Fight!\"");
+    }
+    if (k == 2) {
+      cn::q3_write_server_command(w, ++command, "bcs0 547 \"n\\" + long_name.substr(0, 700));
+      cn::q3_write_server_command(w, ++command, "bcs1 547 \"" + long_name.substr(700));
+      cn::q3_write_server_command(w, ++command, "bcs2 547 \"\\t\\1\"");
+    }
+    std::vector<cn::Q3EntityState> entities = {door};
+    if (k == 1 || k == 2) entities.push_back(bell);  // an event entity lasts a few snapshots
+    cn::Q3SnapshotOut to{5000 + k * 500, 0, {}, &me, entities};
+    cn::q3_write_snapshot(w, to, nullptr, 0, game.baselines);
+    w.write_byte(cn::kQ3SvcEnd);
+    cl::q3_demo_append(file, sequence, {buffer.data(), w.size()});
+  }
+  cl::q3_demo_end(file);
+  return file;
+}
+
+TEST(players_scores_lines_sounds_and_the_maps_own_models_are_read) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(written(), d, error));
+  const cl::DemoState& s = d.state;
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(s.map == "q3dm6" && s.serverinfo.size() == 2 && s.serverinfo[1].first == "g_gametype");
+  CHECK(s.names[0] == "Ann" && s.teams[0] == "red" && s.figures[0] == "sarge");
+  CHECK(s.skins[0] == "red" && s.top[0] == 4 && s.bottom[0] == 5 && !s.spectator[0]);
+  CHECK(s.names[3] == "Bo" && s.teams[3] == "blue" && s.figures[3] == "visor" &&
+        s.skins[3].empty());
+  CHECK(s.spectator[5] && s.teams[5].empty() && !s.spectator[1]);
+  CHECK(s.stats[cl::kStatHealth] == 80 && s.stats[cl::kStatArmour] == 25);
+  CHECK(s.sounds[9] == "sound/world/bell.wav");
+  // The door is the map's own model 3, at the start of its way.
+  const cl::DemoEntity& door = s.entities[200];
+  CHECK(door.present && s.models[size_t(door.model)] == "*3" && door.origin.z == 0.0f);
+  CHECK(s.started.empty() && s.prints.empty());
+
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(door.origin.z == 32.0f);  // half a second of 64 units a second
+  CHECK(s.frags[0] == 12 && s.ping[0] == 48 && s.frags[3] == -1 && s.ping[3] == 90);
+  CHECK(s.prints.size() == 1 && s.prints[0].level == 3 && s.prints[0].text == "Bo: hello\n");
+  CHECK(s.centre == "Fight!");
+  // The bell rings once, where its entity is, though the entity is sent twice.
+  CHECK(s.started.size() == 1 && s.started[0].sound == 9 && s.started[0].origin.x == 12.0f);
+  CHECK(!s.entities[300].present);
+
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(door.origin.z == 64.0f && s.started.empty() && s.prints.empty());
+  // The long string's three pieces made one name.
+  CHECK(s.names[3].size() == 1500 && s.teams[3] == "red");
+
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(door.origin.z == 64.0f);  // stopped at its duration
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::end && error.empty());
+}
+
+}  // namespace

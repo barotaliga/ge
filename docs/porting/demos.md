@@ -28,7 +28,7 @@ with sound. Each game's format is its own; what a player DOES with a demo is the
 
 | | Quake | Quake II | Quake III Arena | Next |
 | --- | --- | --- | --- | --- |
-| Formats | single-player demo, client recording, multiview; with voice (`client/demo.hpp`, `demo_single.cpp`, `demo_client.cpp`, `demo_multiview.cpp`, `net/qw_record.hpp`) | its client recording and its multiview (`q2_demo_dm2.cpp`, `q2_demo_mvd2.hpp`, `q2/server/q2_mvd2.hpp`, `q2/client/q2_demo.hpp`) | its client recording read (`q3/client/q3_demo_dm68.hpp`, protocols 66 to 68: blocks of server messages into a client's stream); played through the shared transport: open | its own, read into the same transport  |
+| Formats | single-player demo, client recording, multiview; with voice (`client/demo.hpp`, `demo_single.cpp`, `demo_client.cpp`, `demo_multiview.cpp`, `net/qw_record.hpp`) | its client recording and its multiview (`q2_demo_dm2.cpp`, `q2_demo_mvd2.hpp`, `q2/server/q2_mvd2.hpp`, `q2/client/q2_demo.hpp`) | its client recording read (`q3/client/q3_demo_dm68.hpp`, protocols 66 to 68: blocks of server messages into a client's stream), played through the shared transport (`q3/client/q3_demo_play.hpp`); the replay file v2 pack: open | its own, read into the same transport  |
 | Conversion | `demo_convert_*.cpp` | `q2_demo_convert.cpp`, `q2_demo_convert_ext.cpp` | open | its converter to and from replay file v2  |
 | TV faces | `net/qw_tv.hpp`, `qw_tv_udp.hpp`, `qw_qtv.hpp`, `qw_watch.hpp`, `qw_watcher.hpp`, `qw_game_tv.hpp` | `q2/net/q2_tv_face.hpp`, `q2_tv_relay.hpp`, `q2_tv_demo.hpp`, `q2_game_tv.hpp` | open | its face for its stock clients  |
 | Forward | `net/qw_forward.hpp` | through the same | open | its face  |
@@ -67,8 +67,8 @@ with sound. Each game's format is its own; what a player DOES with a demo is the
 ## Gaps
 
 - An item's return as an event in Quake II's recordings; Quake II's effects carry no normal.
-- Quake III Arena's recordings are read (`se-q3-demo`) but not yet played by the window, converted
-  or broadcast.
+- Quake III Arena's recordings play through the shared transport (`se-q3-demo`) but are not yet
+  drawn by the window (its maps and models first), packed, converted or broadcast.
 
 ## Labs and tests
 

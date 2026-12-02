@@ -55,7 +55,7 @@
 // ge:keywords voice-format qwdv mvdv voice-header sound-events static-sounds read_voice
 // ge:keywords updatefrags frags updateuserinfo player-names dead gib topcolor setinfo gamedir
 // ge:keywords print centerprint obituary chat demo-print q2 dm2 q2-demo configstring mvd2
-// ge:keywords demo-series geds series-entry demo_series_next
+// ge:keywords demo-series geds series-entry demo_series_next q3 dm_68 demo-module-state
 // ge:skill shooter
 // ge:test tests/shooters_edge_demo_test.cpp
 #pragma once
@@ -82,7 +82,10 @@ namespace shooters_edge::client {
 
 namespace sh = ge::shooter;
 
-enum class DemoFormat : uint8_t { single, client, multiview, q2, q2_multiview };
+// `q3` is Quake III Arena's client recording (`.dm_68`): blocks of a sequence, a length and one
+// server message, ended by -1; a frame is a snapshot the reader could use
+// (q3/client/q3_demo_play.cpp, which keeps its stream in `Demo::module_state`).
+enum class DemoFormat : uint8_t { single, client, multiview, q2, q2_multiview, q3 };
 
 // The voice formats' header (see above).
 inline constexpr uint8_t kVoiceMagic[4] = {'G', 'E', 'V', 'R'};
@@ -463,8 +466,32 @@ struct DemoSeries {
   std::string cut;  // "": whole; else where its last entry was cut or damaged
 };
 
+// A GAME MODULE'S OWN READER STATE on a demo (what its `demo_next` keeps between frames and the
+// shared reader has no field for), copied whole with the demo: a seek's snapshots are copies, and
+// each plays on alone.
+struct DemoModuleState {
+  DemoModuleState() = default;
+  DemoModuleState(const DemoModuleState&) = default;
+  DemoModuleState& operator=(const DemoModuleState&) = default;
+  virtual ~DemoModuleState() = default;
+  virtual std::unique_ptr<DemoModuleState> clone() const = 0;
+};
+struct DemoModuleBox {
+  std::unique_ptr<DemoModuleState> state;
+  DemoModuleBox() = default;
+  DemoModuleBox(const DemoModuleBox& o) : state(o.state ? o.state->clone() : nullptr) {}
+  DemoModuleBox(DemoModuleBox&&) noexcept = default;
+  DemoModuleBox& operator=(const DemoModuleBox& o) {
+    if (this != &o) state = o.state ? o.state->clone() : nullptr;
+    return *this;
+  }
+  DemoModuleBox& operator=(DemoModuleBox&&) noexcept = default;
+  ~DemoModuleBox() = default;
+};
+
 struct Demo {
   std::vector<uint8_t> bytes;
+  DemoModuleBox module_state;  // the format's module's own (null: it keeps none)
   // Opened from a demo series: the series and the entry these bytes are (null: a lone recording).
   std::shared_ptr<const DemoSeries> series;
   size_t series_at = 0;

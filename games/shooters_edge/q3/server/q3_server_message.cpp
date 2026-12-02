@@ -8,6 +8,8 @@
 
 #include <cstring>
 
+#include "shooters_edge/q3/server/q3_oob.hpp"
+
 namespace shooters_edge::net {
 
 namespace {
@@ -319,6 +321,36 @@ bool q3_rewrite_server_message(const Q3ServerStream& s, const Q3MessageNews& new
   }
   w.write_byte(kQ3SvcEnd);
   return !w.overflowed;
+}
+
+int q3_take_string_command(Q3GameState& game, std::string& pieces, std::string& text) {
+  std::vector<std::string> words;
+  q3_words(text, words);
+  const auto word = [&words](size_t i) { return i < words.size() ? words[i] : std::string(); };
+  if (word(0) == "bcs0") {
+    pieces = "cs " + word(1) + " \"" + word(2);
+    return -1;
+  }
+  if (word(0) == "bcs1") {
+    pieces += word(2);
+    return -1;
+  }
+  if (word(0) == "bcs2") {
+    text = pieces + word(2) + "\"";
+    pieces.clear();
+    words.clear();
+    q3_words(text, words);
+  }
+  if (word(0) != "cs") return -1;
+  const int index = q3_number(word(1));
+  if (index < 0 || index >= kQ3ConfigStrings) return -1;
+  std::string value;
+  for (size_t i = 2; i < words.size(); i++) {
+    if (i > 2) value += ' ';
+    value += words[i];
+  }
+  game.strings[size_t(index)] = std::move(value);
+  return index;
 }
 
 }  // namespace shooters_edge::net
