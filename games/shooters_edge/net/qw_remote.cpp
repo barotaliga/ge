@@ -92,9 +92,8 @@ void start(Remote& r, const ClientConfig& cfg) {
     m.buttons |= std::exchange(r.taps, uint8_t{0});  // a quick click between two ticks
     r.hands.impulse = 0;                             // an impulse goes once
     if (r.end.cfg.spectator && follow_by_hand(r.follow, r.end, m, r.view)) return m;
-    // The easy jump: the client strafes for the player off its newest prediction
-    // (shooter/speedjump_assist.hpp), at the share the server granted this player alone (his
-    // own `*speedjump`, qw_admin.hpp), else its stated pm_speedjump, else kStockShare.
+    // The easy jump (shooter/speedjump_assist.hpp): the client strafes off its newest prediction,
+    // at the share the server granted this player (`*speedjump`), else pm_speedjump, else stock.
     if (r.end.cfg.speedjump && r.predicted) {
       const int me = r.end.playernum;
       std::string said = me >= 0 && me < 32 ? info_get(r.end.userinfos[me], "*speedjump") : "";
@@ -1385,8 +1384,7 @@ void remote_hands(Remote& r, const client::Moves& m, const ge::input::InputState
   }
   client::aim_turn_view(c, r.aim_turn, r.view, st.eye, at, (cmd.buttons & sh::kButtonAttack) != 0,
                         dt);
-  // A module's server may take a weapon by its name (Quake II's): the number a weapon key chose
-  // (`weapon 7 8 6`, a group, the quick weapon) goes as the command it reads (`use <name>`).
+  // A server that takes weapons by name (Quake II's) gets a weapon key's number as `use <name>`.
   if (r.joined != nullptr && cmd.impulse != 0)
     if (const std::string use = r.joined->weapon_command(cmd.impulse); !use.empty()) {
       remote_command(r, use);
