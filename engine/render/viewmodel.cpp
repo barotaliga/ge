@@ -4,12 +4,13 @@
 //
 // ge:summary The view-model pass: the upload, the packed draw, the pipelines and the encodes
 // ge:keywords render viewmodel upload atlas pack_held_draw held_depth_floor held_candela lamp_of
-// ge:keywords pipelines encode viewport depth-range
+// ge:keywords pipelines encode viewport depth-range liquid wet
 // ge:skill render
 // ge:test tests/render_viewmodel_test.cpp
 #include "render/viewmodel.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 #include "core/libm/libm.hpp"
@@ -75,7 +76,8 @@ GpuHeldDraw pack_held_draw(const HeldDraw& d, const FrameView& view, uint32_t wi
   g.info[0] = static_cast<uint32_t>(std::max(d.frame_a, 0));
   g.info[1] = static_cast<uint32_t>(std::max(d.frame_b, 0));
   g.info[2] = d.model;
-  g.info[3] = (d.lamps ? 1u : 0u) | (d.hide_flame ? 2u : 0u) | (d.hide_hands ? 4u : 0u);
+  g.info[3] = (d.lamps ? 1u : 0u) | (d.hide_flame ? 2u : 0u) | (d.hide_hands ? 4u : 0u) |
+              (d.liquid.on ? 8u : 0u);
   g.mix[0] = d.blend;
   g.mix[1] = d.outdoor;
   g.mix[2] = static_cast<float>(d.white_lux);
@@ -118,6 +120,25 @@ GpuHeldDraw pack_held_draw(const HeldDraw& d, const FrameView& view, uint32_t wi
   g.right[3] = static_cast<float>(libm::tan(view.fov_y * 0.5) / tan_y);
   g.up[3] = static_cast<float>(view.shift_y);  // the gun rides the view's shift
   g.forward[3] = 1 - std::clamp(d.opacity, 0.0f, 1.0f);
+  if (d.liquid.on) {
+    const HeldLiquid& q = d.liquid;
+    g.liquid[0] = static_cast<float>(q.level - view.eye[1]);
+    g.liquid[1] = static_cast<float>(std::max(q.rise_m, 0.0));
+    g.liquid[2] = q.ripple_m;
+    g.liquid[3] = static_cast<float>(view.near_m);
+    for (int k = 0; k < 3; ++k) {
+      g.liquid_c[k] = std::max(q.c[k], 0.0f);
+      g.liquid_kd[k] = std::max(q.kd[k], 0.0f);
+      g.liquid_veil[k] = q.veil[k];
+      g.liquid_through[k] = q.through[k];
+    }
+    g.liquid_through[3] = q.shimmer;
+    g.liquid_c[3] = std::clamp(q.surface, 0.0f, 1.0f);
+    g.liquid_at[0] = static_cast<float>(view.eye[0] - std::floor(view.eye[0]));
+    g.liquid_at[1] = static_cast<float>(view.eye[2] - std::floor(view.eye[2]));
+    g.liquid_kd[3] = q.line;
+    g.liquid_veil[3] = q.bend;
+  }
   return g;
 }
 
@@ -230,6 +251,7 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
   device.queue.WriteTexture(&dst, atlas.data(), atlas.size(), &layout, &size);
   held.staged.assign(kMaxHeldDraws, GpuHeldDraw{});
   held.staged_models.assign(kMaxHeldDraws, 0);
+  held.staged_wet.assign(kMaxHeldDraws, 0);
 
   const auto vf = wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment;
   held.layout =
@@ -245,7 +267,16 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
   const wgpu::PipelineLayout pipeline_layout =
       make_pipeline_layout(device, "viewmodel", {frame, held.layout, sun_shadow_layout(device)});
 
-  auto build = [&](const char* label, const char* entry, std::span<wgpu::ColorTargetState> out) {
+  // `over`: the colour laid over the target by its alpha (a wet draw leaves a share of the
+  // surface's picture over what is under it); the motion is written whole either way.
+  auto build = [&](const char* label, const char* entry, std::span<wgpu::ColorTargetState> out,
+                   const char* vertex = "vs_main", bool over = false) {
+    wgpu::BlendState blend{};
+    blend.color.srcFactor = wgpu::BlendFactor::SrcAlpha;
+    blend.color.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
+    blend.alpha.srcFactor = wgpu::BlendFactor::One;
+    blend.alpha.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
+    if (over) out[0].blend = &blend;
     wgpu::FragmentState fragment{};
     fragment.module = module;
     fragment.entryPoint = entry;
@@ -259,7 +290,7 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
     desc.label = label;
     desc.layout = pipeline_layout;
     desc.vertex.module = module;
-    desc.vertex.entryPoint = "vs_main";
+    desc.vertex.entryPoint = vertex;
     desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
     desc.primitive.frontFace = wgpu::FrontFace::CW;
     desc.primitive.cullMode = wgpu::CullMode::Back;
@@ -271,6 +302,8 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
   hdr[0].format = kHdrFormat;
   hdr[1].format = kMotionFormat;
   held.p_draw = build("viewmodel.draw", "fs_main", hdr);
+  held.p_wet = build("viewmodel.wet", "fs_wet", hdr, "vs_wet", true);
+  hdr[0].blend = nullptr;
   held.has_resolved = settings.resolved;
   if (settings.resolved) {
     wgpu::ColorTargetState bytes[1]{};
@@ -301,6 +334,7 @@ void prepare_viewmodel(gpu::Device& device, HeldModels& held, std::span<const He
     clamped.frame_b = std::clamp(d.frame_b, 0, last);
     held.staged[held.drawn] = pack_held_draw(clamped, view, width, height, held.settings.guard_m);
     held.staged_models[held.drawn] = d.model;
+    held.staged_wet[held.drawn] = d.liquid.on ? 1 : 0;
     ++held.drawn;
   }
   if (held.drawn > 0) {
@@ -310,13 +344,15 @@ void prepare_viewmodel(gpu::Device& device, HeldModels& held, std::span<const He
 
 namespace {
 
+// `wet`: the pipeline of a draw with a liquid (the same as `pipeline` where none is drawn).
 void draw_all(const HeldModels& held, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
-              wgpu::RenderPassEncoder& pass, uint32_t pipeline, const wgpu::BindGroup& frame) {
-  pass.SetPipeline(pipelines.render(pipeline));
+              wgpu::RenderPassEncoder& pass, uint32_t pipeline, uint32_t wet,
+              const wgpu::BindGroup& frame) {
   pass.SetBindGroup(0, frame);
   pass.SetBindGroup(1, held.group);
   pass.SetBindGroup(2, held.shadows);
   for (uint32_t k = 0; k < held.drawn; ++k) {
+    pass.SetPipeline(pipelines.render(held.staged_wet[k] != 0 ? wet : pipeline));
     pass.Draw(held.index_counts[held.staged_models[k]], 1, 0, k);
     ++rec.current().draws;
   }
@@ -347,7 +383,7 @@ void encode_viewmodel(const HeldModels& held, const gpu::PipelineSet& pipelines,
     // The gun's own depth range: in front of the world past the guard.
     pass.SetViewport(0, 0, static_cast<float>(targets.width), static_cast<float>(targets.height),
                      held.depth_floor, 1);
-    draw_all(held, pipelines, rec, pass, held.p_draw, frame);
+    draw_all(held, pipelines, rec, pass, held.p_draw, held.p_wet, frame);
   }
   pass.End();
 }
@@ -374,7 +410,7 @@ void encode_viewmodel_resolved(const HeldModels& held, const gpu::PipelineSet& p
   if (held.has_resolved && held.drawn > 0) {
     pass.SetViewport(0, 0, static_cast<float>(width), static_cast<float>(height), held.depth_floor,
                      1);
-    draw_all(held, pipelines, rec, pass, held.p_resolved, frame);
+    draw_all(held, pipelines, rec, pass, held.p_resolved, held.p_resolved, frame);
   }
   pass.End();
 }
