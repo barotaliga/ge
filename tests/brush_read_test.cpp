@@ -374,6 +374,13 @@ TEST(the_v38_reader_marks_a_lamp_s_strength_and_a_flowing_picture) {
     }
   }
   CHECK(lamps == 1 && flows == 1);
+  // The face's own mark: only the faces that wear the flowing picture slide it.
+  int sliding = 0;
+  for (const br::Surface& f : m.surfaces) {
+    CHECK(f.flowing == (m.textures[f.texture].name == "fixture/flow1"));
+    sliding += f.flowing ? 1 : 0;
+  }
+  CHECK(sliding > 0);
   // 29 has no such marks: the names alone change nothing.
   CHECK_MSG(br::write_bsp(fx, br::Family::v29, &bytes, &error), error);
   CHECK_MSG(br::read_bsp(bytes, &m, &error), error);
