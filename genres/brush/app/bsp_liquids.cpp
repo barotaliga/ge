@@ -244,6 +244,22 @@ void relay_liquid_pace(gpu::Device& device, render::Water& water, const LiquidWo
   }
 }
 
+void relay_liquid_amounts(render::Liquids& liquids, const LiquidRows& rows, double lava_bright,
+                          double slime_fumes) {
+  const render::LiquidLook* slime = render::find_liquid_look(rows.slime);
+  for (render::Liquids::Slot& slot : liquids.bodies) {
+    if (slot.staged.info[1] == 0) {
+      slot.staged.lava2[0] = static_cast<float>(rows.lava_emissivity * std::max(lava_bright, 0.0));
+    } else if (slime) {
+      const double share = std::max(slime_fumes, 0.0);
+      slot.staged.fume[1] =
+          static_cast<float>(std::max(slime->fume.scale_m * rows.slime_fume_height * share, 0.05));
+      slot.fume_density =
+          share > 0 ? static_cast<float>(slime->fume.density * rows.slime_fume_density) : 0.0f;
+    }
+  }
+}
+
 void light_rooms(render::Water& water, render::Liquids& liquids, const LiquidWorld& lw,
                  const LiquidRows& rows, double minlight, double brightness) {
   const double m = minlight * brightness;
@@ -300,6 +316,7 @@ void add_bsp_liquids(gpu::Device& device, render::Water& water, render::Liquids&
       if (lw.kinds[i] == kLava) {
         here.lava.cover = rows.lava_cover;
         here.lava.core = rows.lava_core;
+        here.lava.emissivity = rows.lava_emissivity;
         here.lava.plate = rows.lava_plate;
         here.lava.crack = rows.lava_crack;
         here.lava.ropes = rows.lava_ropes;

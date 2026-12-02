@@ -893,6 +893,9 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     if (light != nullptr) {
       o.software_step = light->light_step;
       o.software_brightest = light->light_brightest;
+      // The modern look's light at the level the game's own renderer showed it: a style's normal
+      // level there against Quake's (Quake II's is half again as bright).
+      o.painted_gain *= light->light_step / double{ba::Options{}.software_step};
       o.gl_gamma = light->gl_gamma;  // the 3D-card renderer's look (vid_ref gl)
       o.gl_light_gain = light->gl_light_gain;
       o.gl_light_cap = light->gl_light_cap;
@@ -902,21 +905,12 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     o.software_view[0] = f.w;  // the mip a face, by the picture's own pixels
     o.software_view[1] = f.h;
   }
-  if (o.mode == ba::Mode::v2 && f.has_map && f.scene.map.family == ge::brush::Family::v38) {
-    // A Quake II map's light is mostly its lamps' and its sky's faces', bounced round its rooms
-    // when it was built, which no point light restates: the modern look lights it by its own
-    // lightmaps, coloured as they are. Its sky and its liquids are ours, as on every map (the
-    // map's own box with r_skies off, or in the classic look). With r_rebake on and the cache's
-    // rebake of the map attached, that light is the rebake's in the file's place: its bounce off
-    // the walls coloured by them, and its direction lighting the relief.
-    // The figures still throw their shadows on it (r_shadows_live): the nearest lights' share of it
-    // that they hide.
-    if (o.lighting == ba::Lighting::lights) {
-      o.lighting = o.rebake_bounce && !f.scene.rebaked.rgb9e5.empty() ? ba::Lighting::rebaked
-                                                                      : ba::Lighting::lightmaps;
-      o.lightmap_shadows = true;
-    }
-  }
+  // The modern look lights a map by its lightmaps (look.cpp's world_options); with r_rebake on and
+  // the cache's rebake of the map attached, that light is the rebake's in the file's place: its
+  // bounce off the walls coloured by them, and its direction lighting the relief.
+  if (o.mode == ba::Mode::v2 && f.has_map && o.lighting == ba::Lighting::lightmaps &&
+      o.rebake_bounce && !f.scene.rebaked.rgb9e5.empty())
+    o.lighting = ba::Lighting::rebaked;
   if (f.warm_cubes >= 0) {  // warmed up over frames: the first frame's cubes under a budget too
     o.first_all = false;
     o.fresh_cubes = f.warm_cubes;
@@ -1211,6 +1205,13 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     const FxSwitches on = fx_switches(*f.picture);
     gr::HeldDraw draw =
         held_draw(f, *held, view, on.muzzles || (held->arc && on.beams), fx.held_shown, lights);
+    if (f.extras) {
+      // Wading: the part of the gun under the water is seen through its surface, lit as the gun is.
+      const float lit = std::clamp(std::max({draw.light.ambient[0], draw.light.ambient[1],
+                                             draw.light.ambient[2], draw.light.floor}),
+                                   0.0f, 1.0f);
+      extras_held_liquid(*f.extras, view.eye, lit, draw.liquid);
+    }
     gr::prepare_viewmodel(d, f.held, std::span<const gr::HeldDraw>(&draw, 1), view, f.w, f.h);
   } else {
     f.held_fresh = true;

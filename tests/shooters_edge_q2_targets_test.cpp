@@ -469,8 +469,8 @@ TEST(a_door_of_water_toggles_between_its_ends) {
   const int water = g->find("func_water");
   CHECK(water >= 0 && g->at(water).origin.z == 0);
   sv::map_use_targets(g->s(), g->named("go"), 0);
-  run(*g, 4 * kSecond);  // 64 units at 25 a second
-  CHECK_MSG(g->at(water).origin.z == 64, std::to_string(g->at(water).origin.z));
+  run(*g, 4 * kSecond);  // 66 units (its bounds a unit wider each side) at 25 a second
+  CHECK_MSG(g->at(water).origin.z == 66, std::to_string(g->at(water).origin.z));
   sv::map_use_targets(g->s(), g->named("go"), 0);
   run(*g, 4 * kSecond);
   CHECK_MSG(g->at(water).origin.z == 0, std::to_string(g->at(water).origin.z));

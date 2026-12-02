@@ -206,7 +206,7 @@ TEST(the_looks_switch_the_world_renderer_and_the_post) {
   CHECK(lk::post_settings(lk::Look::classic).bloom == 0);
   const auto m = lk::world_options(lk::Look::modern);
   CHECK(m.mode == ge::brush::app::Mode::v2 && !m.crisp &&
-        m.lighting == ge::brush::app::Lighting::lights);
+        m.lighting == ge::brush::app::Lighting::lightmaps && m.painted_light);
   CHECK(lk::post_settings(lk::Look::modern).bloom > 0);
   CHECK(c.dynamic_strength == 1 && m.dynamic_strength < 1);
   CHECK(lk::effects_glow(lk::Look::classic) == 1 && lk::effects_glow(lk::Look::modern) < 1);

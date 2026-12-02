@@ -678,6 +678,43 @@ TEST(an_impulse_is_sent_once_however_many_frames_a_wall_frame_runs) {
   CHECK(l.impulse == 0);
 }
 
+// A quick click goes down and up inside one slow window frame (the dearest picture's): the fire
+// button reads as down once, and a command made in a window frame that runs no server frame keeps
+// its buttons for the next one that does.
+TEST(a_click_inside_one_window_frame_still_fires) {
+  ge::console::Console con;
+  cl::ControlSettings c;
+  cl::add_cvars(con, c);
+  cl::default_binds(con);
+  con.key("mouse1", true);
+  con.key("mouse1", false);
+  con.key("space", true);
+  con.key("space", false);
+  con.run();
+  sh::MoveCmd cmd = cl::read_controls(cl::button_moves(c), {}, c);
+  CHECK(cmd.buttons == (sh::kButtonAttack | sh::kButtonJump));
+  CHECK(cl::read_controls(cl::button_moves(c), {}, c).buttons == 0);  // once: nothing is held
+  con.key("mouse1", true);  // held over two frames: down in both, and up when let go
+  con.run();
+  CHECK(cl::button_moves(c).attack);
+  CHECK(cl::button_moves(c).attack);
+  con.key("mouse1", false);
+  con.run();
+  CHECK(!cl::button_moves(c).attack);
+
+  cl::Listen l;
+  if (!start(l)) return;
+  for (int i = 0; i < 80; i++) cl::listen_frame(l, {});
+  l.owed = 0;
+  sh::MoveCmd click;
+  click.buttons = sh::kButtonAttack;
+  CHECK(cl::listen_advance(l, cl::listen_tic(l) * 0.4, click) == 0);  // no server frame yet
+  CHECK(cl::listen_advance(l, cl::listen_tic(l) * 0.7, {}) == 1);     // the button let go by now
+  CHECK(l.cmds[2].buttons == sh::kButtonAttack);
+  CHECK(cl::listen_advance(l, cl::listen_tic(l), {}) == 1);
+  CHECK(l.cmds[2].buttons == 0);
+}
+
 // `spectator 1`, as a QuakeWorld or Quake II player types it before joining to watch, is a setting
 // the console knows (the join reads it), its default empty: play.
 TEST(spectator_is_a_setting_a_player_types_before_joining) {
@@ -1532,7 +1569,7 @@ bool open_lift_hall(cl::Listen& l, const char* origin) {
 // frame, never standing still between jumps (docs/goals/M18v.md, the lift's ride).
 TEST(the_eye_rides_a_q2_lift_up_smoothly) {
   cl::Listen l;
-  if (!open_lift_hall(l, "0 0 40")) return;
+  if (!open_lift_hall(l, "0 0 38")) return;  // as far over the lowered lift as he falls
   cl::ViewState shown;
   constexpr double kTic = 0.013;
   double t = 0;
