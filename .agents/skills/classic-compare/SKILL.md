@@ -80,7 +80,7 @@ renderer (its tool picks it when there is no display). Our side needs `make buil
   mine1), and touches his first trigger later still. A door or a relay his arrival sets off
   therefore starts later than ours, where he acts from the first frame. Find when with dumps of
   `--filter=player` and of the door (`--filter=func_door`) at close times, and give the lab
-  `--enter=<seconds>` (a scenario's `ENTER`): ours is held outside the map till then. A door
+  `--enter=<seconds>` (after `--` on `compare.sh`): ours is held outside the map till then. A door
   caught mid-slide never matches to the unit: take the picture once it rests.
 
 ## What counts as a difference

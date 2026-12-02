@@ -252,8 +252,9 @@ bool read_v29(std::span<const uint8_t> file, bool bsp2, Map* out, std::string* e
       for (int k = 0; k < 3; ++k) nrm[k] = side ? -m.planes[plane].n[k] : m.planes[plane].n[k];
       const uint32_t base = detail::add_polygon(&m, polys, first, count, nrm, t.v);
       s.count = uint32_t(m.indices.size()) - s.first;
-      s.axes = 0.5f * (std::hypot(t.v[0][0], t.v[0][1], t.v[0][2]) +
-                       std::hypot(t.v[1][0], t.v[1][1], t.v[1][2]));
+      s.axes =
+          0.5f * (std::sqrt(t.v[0][0] * t.v[0][0] + t.v[0][1] * t.v[0][1] + t.v[0][2] * t.v[0][2]) +
+                  std::sqrt(t.v[1][0] * t.v[1][0] + t.v[1][1] * t.v[1][1] + t.v[1][2] * t.v[1][2]));
       for (uint8_t st : styles) {
         if (st == 255) break;
         s.style[s.styles++] = st;

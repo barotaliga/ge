@@ -7,8 +7,6 @@
 # usage: compare.sh <scenario.env> [--packs=<folder holding id1/ or baseq2/>] [--preset=debug]
 #                   [--out=<dir>] [-- <more lab flags>]
 #   <scenario.env>  a scenario (this skill's scenarios/): GAME MOD MAP SKILL TIMES FILTER POS ANGLES
-#                   ENTER (Quake II: seconds after the map's start at which the original's player
-#                   began to act; ours is kept out of the world till then)
 #                   (MOD: a mission pack's folder beside the base game's, e.g. hipnotic)
 #   --packs         the folder the original's packs came from, holding id1/ (q1) or baseq2/ (q2);
 #                   default: the original's own checkout
@@ -34,7 +32,7 @@ while (($#)); do
   esac
   shift
 done
-GAME="" MOD="" RENDERER="" MAP="" SKILL=1 TIMES="0.1,3" FILTER="monster_" POS="" ANGLES="" ENTER=0 CMDS=() CVARS=""
+GAME="" MOD="" RENDERER="" MAP="" SKILL=1 TIMES="0.1,3" FILTER="monster_" POS="" ANGLES="" CMDS=() CVARS=""
 # shellcheck disable=SC1090
 source "$scenario"
 name="$(basename "$scenario" .env)"
@@ -56,5 +54,5 @@ for c in "${CMDS[@]}"; do orig+=(--cmd="$c"); done
 labs="$root/build/$preset/labs"
 [[ -x "$labs" ]] || { echo "compare.sh: no $labs; next: make build PRESET=$preset" >&2; exit 2; }
 "$labs" se-original --game="$packs/$folder" --map="$MAP" --skill="$SKILL" --times="$TIMES" \
-  --filter="$FILTER" --original="$out/original" --cvars="$CVARS" --enter="$ENTER" "${extra[@]}"
+  --filter="$FILTER" --original="$out/original" --cvars="$CVARS" "${extra[@]}"
 echo "compare.sh: the original's run in $out/original; ours and the comparison in previews/se-original/"
