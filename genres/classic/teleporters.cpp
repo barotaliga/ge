@@ -151,12 +151,18 @@ sh::Teleporters level_teleporters(const ge::brush::Map& map) {
 
 void q2_teleport_state(Q2State& s, const sh::Teleporter& t, const int16_t cmd_angles[3]) {
   const float at[3] = {t.dest.x, t.dest.y, t.dest.z};
+  const float v[3] = {t.velocity.x, t.velocity.y, t.velocity.z};
   for (int i = 0; i < 3; i++) {
     s.origin[i] = static_cast<int16_t>(num::to_int32(static_cast<double>(at[i]) * 8));
-    s.velocity[i] = 0;
+    s.velocity[i] = num::to_int32(static_cast<double>(v[i]) * 8);
   }
-  s.flags = static_cast<uint16_t>(s.flags | kSqTimeTeleport);
-  s.time = static_cast<uint16_t>(t.hold_ms / 8);
+  if (t.hold_ms > 0) {
+    s.flags = static_cast<uint16_t>(s.flags | kSqTimeTeleport);
+    s.time = static_cast<uint16_t>(t.hold_ms / 8);
+  } else {  // Quake's, on one of its maps: no hold
+    s.flags = static_cast<uint16_t>(s.flags & ~kSqTimeTeleport);
+    s.time = 0;
+  }
   const float ang[3] = {t.angles.x, t.angles.y, 0};
   for (int i = 0; i < 3; i++) {
     const auto want =
@@ -167,8 +173,7 @@ void q2_teleport_state(Q2State& s, const sh::Teleporter& t, const int16_t cmd_an
 
 void q2_push_state(Q2State& s, const sh::Teleporter& t) {
   const float v[3] = {t.velocity.x, t.velocity.y, t.velocity.z};
-  for (int i = 0; i < 3; i++)
-    s.velocity[i] = static_cast<int16_t>(num::to_int32(static_cast<double>(v[i]) * 8));
+  for (int i = 0; i < 3; i++) s.velocity[i] = num::to_int32(static_cast<double>(v[i]) * 8);
   s.flags = static_cast<uint16_t>(s.flags & ~kSqOnGround);
 }
 
