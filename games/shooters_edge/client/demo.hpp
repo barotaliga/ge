@@ -30,9 +30,6 @@
 // - QUAKE II MULTIVIEW (Quake II's server recording of every player, `.mvd2`, the magic `MVD2`):
 //   opened as the view of one player written as Quake II's recording (q2_demo_mvd2.hpp), which is
 //   what plays; `Demo::multiview_source` keeps the recording so `mvd2_follow` can follow another.
-// - QUAKE III ARENA (its client recording, `.dm_68`): blocks of a sequence, a length and one
-//   server message, ended by -1; a frame is a snapshot the reader could use
-//   (q3/client/q3_demo_play.cpp, which keeps its stream in `Demo::module_state`).
 //
 // THE AXES are the map's: units, z up, angles in degrees with the pitch down positive and the
 // yaw counter-clockwise from +x (view.hpp converts to the engine's).
@@ -85,6 +82,9 @@ namespace shooters_edge::client {
 
 namespace sh = ge::shooter;
 
+// `q3` is Quake III Arena's client recording (`.dm_68`): blocks of a sequence, a length and one
+// server message, ended by -1; a frame is a snapshot the reader could use
+// (q3/client/q3_demo_play.cpp, which keeps its stream in `Demo::module_state`).
 enum class DemoFormat : uint8_t { single, client, multiview, q2, q2_multiview, q3 };
 
 // The voice formats' header (see above).

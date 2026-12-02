@@ -36,7 +36,8 @@
 // ge:summary written; what a client keeps of the stream
 // ge:keywords q3 server-message svc gamestate config-string configstring baseline snapshot
 // ge:keywords server-command download packet-entities q3serverstream q3_read_server_message
-// ge:keywords q3_take_string_command bcs0 bcs2 q3_write_gamestate q3_write_snapshot areamask delta-snapshot dm_68 protocol-68
+// ge:keywords q3_take_string_command bcs0 bcs2 q3_write_gamestate q3_write_snapshot areamask
+// ge:keywords delta-snapshot dm_68 protocol-68
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_server_message_test.cpp
 #pragma once
