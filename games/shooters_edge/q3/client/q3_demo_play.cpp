@@ -98,8 +98,10 @@ void new_level(Demo& d, Play& p) {
   read_server_info(s, g.strings[size_t(net::kQ3CsServerInfo)]);
   s.models.assign(size_t(kQ3NamedModels), std::string());
   s.sounds.assign(size_t(kQ3NamedSounds), std::string());
-  for (int i = 1; i < kQ3NamedModels; i++) s.models[size_t(i)] = g.strings[size_t(kQ3CsModels + i)];
-  for (int i = 1; i < kQ3NamedSounds; i++) s.sounds[size_t(i)] = g.strings[size_t(kQ3CsSounds + i)];
+  for (int i = 1; i < kQ3NamedModels; i++)
+    s.models[size_t(i)] = g.strings[size_t(kQ3CsModels) + size_t(i)];
+  for (int i = 1; i < kQ3NamedSounds; i++)
+    s.sounds[size_t(i)] = g.strings[size_t(kQ3CsSounds) + size_t(i)];
   for (size_t i = 0; i < kSlots; i++) read_player(s, i, g.strings[size_t(kQ3CsPlayers) + i]);
   s.entities.assign(size_t(gc::kQ3MaxEntities), DemoEntity{});
   s.players.assign(kSlots, DemoEntity{});
