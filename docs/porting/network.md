@@ -33,8 +33,8 @@ server's behaviour is [`server.md`](server.md); recordings and TV are [`demos.md
 | | Quake | Quake II | Quake III Arena | Next: the sector family |
 | --- | --- | --- | --- | --- |
 | Wire, version, ports | `net/qw_wire.hpp`, `qw_svc.hpp`, `qw_delta.hpp` | `q2/net/q2_net.hpp`, `q2/server/q2_wire.hpp` (protocol 34) | `q3/server/q3_bits.hpp` (the bit stream and its prefix code), `q3_delta.hpp` (entities, the player's state and commands over field tables), `q3_server_message.hpp` (game state, snapshots, server commands; what a client keeps), `q3_channel.hpp` (sequence, qport, pieces, the mask), `q3_oob.hpp` and `q3_adaptive.hpp` (the connectionless packets, `connect`'s packed user info), `q3_client_message.hpp` (acknowledgements, commands, keyed moves): protocol 68 | its own (peer-to-peer lockstep in the original: `engine/net/lockstep.hpp` exists) |
-| Server end | `net/qw_server.hpp` | `q2/net/q2_net_server.hpp` | `q3/net/q3_net_server.hpp` (no socket and no game in it: datagrams in, events out) | its own |
-| Client end | `net/qw_client.hpp`, `qw_remote.hpp`; Quake's own protocol 15 (a server on port 26000) by `net/q1_remote.hpp` | `q2/net/q2_client.hpp`, `q2_remote.hpp`; protocols 35 and 36 read by `q2/net/q2_proto_in.hpp`, which rewrites each message into protocol 34 so one reader (`q2/client/q2_demo_dm2.cpp`) serves every server and a recording stays 34 | `q3/net/q3_net_client.hpp`; the window's wiring is open (M65) | its own |
+| Server end | `net/qw_server.hpp` | `q2/net/q2_net_server.hpp` | `q3/net/q3_net_server.hpp` (no socket and no game in it: datagrams in, events out); on a socket with the native link beside it by `q3/net/q3_host.hpp` (`sv_protocol`) | its own |
+| Client end | `net/qw_client.hpp`, `qw_remote.hpp`; Quake's own protocol 15 (a server on port 26000) by `net/q1_remote.hpp` | `q2/net/q2_client.hpp`, `q2_remote.hpp`; protocols 35 and 36 read by `q2/net/q2_proto_in.hpp`, which rewrites each message into protocol 34 so one reader (`q2/client/q2_demo_dm2.cpp`) serves every server and a recording stays 34 | `q3/net/q3_net_client.hpp`, on a socket and through the native link when it is offered by `q3/net/q3_host.hpp` (`Q3Join`); the window's wiring is open (M65) | its own |
 | Extensions | `net/qw_ext.hpp`: the `x`, `x2`, `z` families and our `ge` set in `*ge_ext` | the `ge` set in `*ge_ext`, its own message ids in the unused range | the `ge` set by its own carrier | ours |
 
 ## Our extensions
@@ -99,8 +99,9 @@ The checklist for a new extension, in every game that gets it:
   normals table for a spark's direction (Quake II's effects carry no surface normal).
 - Quake III Arena's two ends hold a session with each other (`se-q3-net`) and with the original
   program on real sockets, both directions (`se-q3-interop`); open: their wiring into the window
-  and the dedicated server, its downloads and pure check, its browse queries, and its fold into
-  the native protocol; the sector family's lockstep.
+  and the dedicated server, its downloads and pure check, its browse queries; on the native protocol
+  the link itself is built (`se-q3-native`: one port for both kinds of client), its entities on
+  the node's snapshots and its moves on the node's inputs are open; the sector family's lockstep.
 - A Quake server of protocol 15 is joined without prediction: the window draws what it is sent,
   as a demo of that protocol plays (`net/q1_remote.hpp`; the transport's facts are
   `porting/shooters-edge/netgame-transport.md`).
@@ -108,7 +109,7 @@ The checklist for a new extension, in every game that gets it:
 ## Labs and tests
 
 `se-net`, `se-q2-net`, `se-interop`, `se-parity`, `se-remote`, `se-reach`, `net-link`, `cheats`,
-`se-q3-demo`, `se-q3-net`, `se-q3-interop`;
+`se-q3-demo`, `se-q3-net`, `se-q3-interop`, `se-q3-native`;
 `tests/shooters_edge_qw_wire_test.cpp`, `tests/shooters_edge_q2_net_test.cpp`,
 `tests/shooters_edge_q3_delta_test.cpp`, `tests/shooters_edge_q3_server_message_test.cpp`,
 `tests/shooters_edge_q3_channel_test.cpp`, `tests/shooters_edge_q3_net_test.cpp`.
