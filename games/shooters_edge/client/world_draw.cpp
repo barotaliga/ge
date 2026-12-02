@@ -1211,6 +1211,13 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     const FxSwitches on = fx_switches(*f.picture);
     gr::HeldDraw draw =
         held_draw(f, *held, view, on.muzzles || (held->arc && on.beams), fx.held_shown, lights);
+    if (f.extras) {
+      // Wading: the part of the gun under the water is seen through its surface, lit as the gun is.
+      const float lit = std::clamp(std::max({draw.light.ambient[0], draw.light.ambient[1],
+                                             draw.light.ambient[2], draw.light.floor}),
+                                   0.0f, 1.0f);
+      extras_held_liquid(*f.extras, view.eye, lit, draw.liquid);
+    }
     gr::prepare_viewmodel(d, f.held, std::span<const gr::HeldDraw>(&draw, 1), view, f.w, f.h);
   } else {
     f.held_fresh = true;
