@@ -15,7 +15,7 @@
 #include <utility>
 
 #include "assets/pcx.hpp"
-#include "classic/enhance/cached.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
 
 namespace shooters_edge::client {
 

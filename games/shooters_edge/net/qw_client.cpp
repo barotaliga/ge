@@ -13,11 +13,11 @@
 #include <cstring>
 #include <utility>
 
-#include "classic/protocol/lag_turn.hpp"
-#include "classic/rulesets.hpp"
 #include "net/voice_trial.hpp"
 #include "progs/text.hpp"
 #include "shooter/usercmd.hpp"
+#include "shooters_edge/classic/protocol/lag_turn.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/qw_mapsum.hpp"

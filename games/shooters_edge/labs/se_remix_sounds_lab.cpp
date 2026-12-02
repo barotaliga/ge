@@ -16,9 +16,9 @@
 #include <vector>
 
 #include "audio/pcm.hpp"
-#include "classic/content/profile.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/profiles/remix_sounds.hpp"

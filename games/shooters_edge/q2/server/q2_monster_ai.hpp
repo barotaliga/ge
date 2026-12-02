@@ -13,9 +13,9 @@
 #include <cstdint>
 #include <string_view>
 
-#include "classic/q2_monster_kinds.hpp"
-#include "classic/q2_monster_mind.hpp"
-#include "classic/q2_move.hpp"
+#include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
+#include "shooters_edge/q2/defs/q2_monster_mind.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_event.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 

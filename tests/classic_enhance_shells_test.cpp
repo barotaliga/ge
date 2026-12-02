@@ -1,7 +1,7 @@
-// genres/classic/enhance/shells.hpp: each case's model is closed round its axis, wound outward and
-// coloured from the palette's plain colours only; its bounce is the debris pool's kind; its sound
-// lands loud and ends silent, the same variant the same sound, a soft floor duller than a hard one,
-// metal ringing longer; the sounds' names round-trip and a stranger's name is refused.
+// games/shooters_edge/classic/enhance/shells.hpp: each case's model is closed round its axis, wound
+// outward and coloured from the palette's plain colours only; its bounce is the debris pool's kind;
+// its sound lands loud and ends silent, the same variant the same sound, a soft floor duller than a
+// hard one, metal ringing longer; the sounds' names round-trip and a stranger's name is refused.
 //
 // ge:summary Test: the spent cases' model, bounce shapes, landing sounds and their names
 // ge:keywords test classicenhance shells casing model sound name
@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/enhance/shells.hpp"
+#include "shooters_edge/classic/enhance/shells.hpp"
 
 namespace {
 

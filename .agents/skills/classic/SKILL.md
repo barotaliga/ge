@@ -1,16 +1,22 @@
 ---
 name: classic
-description: "Use for genres/classic in gameengine2: what only an imported classic game needs on top of the shooter kit (genres/shooter), kept apart so a shooter of our own links the kit alone. The content layer (content/: an install's search path over base, bundle and mod folders, packs, zips and loose files; each game's load order and startup configs; the open calls for maps, wall textures, models by kind, sounds, configs, place names and pictures, taking the game's content row as an argument) and the classic protocol family (protocol/: the net channel with its sequences, reliable resend, qport, rate and choke; info strings; the wire's sizes, quantization, fields and CRC-16); place names (locs: the .loc format, macros, the nearest place); the item tables' shapes and item roles with remix's swaps; the prediction on the original move; Quake II's view (bob, kicks, falls) and its own move (packed integer state over brushes); the classic look (app/look.hpp: r_look, the r_ cvars). Load it before moving a piece of a classic game out of genres/shooter (docs/goals/M60.md § M60j's survey says which pieces go)."
+description: "Use for games/shooters_edge/classic in gameengine2: what only an imported classic game needs on top of the shooter kit (genres/shooter), kept apart so a shooter of our own links the kit alone. The content layer (content/: an install's search path over base, bundle and mod folders, packs, zips and loose files; each game's load order and startup configs; the open calls for maps, wall textures, models by kind, sounds, configs, place names and pictures, taking the game's content row as an argument) and the classic protocol family (protocol/: the net channel with its sequences, reliable resend, qport, rate and choke; info strings; the wire's sizes, quantization, fields and CRC-16); place names (locs: the .loc format, macros, the nearest place); the item tables' shapes and item roles with remix's swaps; the prediction on the original move; Quake II's view (bob, kicks, falls) and its own move (packed integer state over brushes); the classic look (app/look.hpp: r_look, the r_ cvars). Load it before moving a piece of a classic game out of genres/shooter (docs/goals/M60.md § M60j's survey says which pieces go)."
 ---
 
 # classic
 
-`genres/classic` (`ge::classic`) is the layer between the shooter kit and each classic game's
-module: everything a classic game needs that a shooter of our own would not. Dependencies run
+`games/shooters_edge/classic` (`ge::classic`) is the layer between the shooter kit and each classic game's
+module: everything a classic game needs that a shooter of our own would not. It is Shooter's
+Edge's own lower layer, not a genre module (only this game links it; `docs/goals/M73.md`), and
+its headers are spelled `"shooters_edge/classic/<file>.hpp"`. A game's own numbers and pure
+functions (its move, weapons, bodies, items, monsters' tables) live in that game's
+`games/shooters_edge/<id>/defs/`, spelled `"shooters_edge/<id>/defs/<id>_<file>.hpp"`, built into
+the same library (`ge_classic`) whatever `SE_GAMES` names; the layer and the defs include nothing
+else of the game, and a module's `defs/` is the only part of it another module may include. Dependencies run
 one way: `classic` uses `shooter`, `brush`, `morph` and `progs`; `shooter` never includes
 `classic`, and `classicenhance` sits OVER `classic` (it reads the content row and the switches),
 so `classic` never includes `classicenhance`: a game links classic enhance only for the cache it
-bakes and reads (`classic/enhance/cached.hpp`'s `content_cache`). Shooter's Edge links all three;
+bakes and reads (`shooters_edge/classic/enhance/cached.hpp`'s `content_cache`). Shooter's Edge links all three;
 a new pure game links only `shooter`.
 
 ## What lives here

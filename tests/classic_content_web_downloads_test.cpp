@@ -1,16 +1,16 @@
-// genres/classic/content/web_downloads.hpp: a classic game's downloads from a web address. The
-// size words, a GitHub repository read as its raw files' address, the server's `dlserver` word,
-// the address turned on or refused at connect, and against a loopback
-// web server: files fetched and said, a file list followed (packs first, bad lines said), a 404
-// from the server's address leaving the file lacking, a failure that turns HTTP off handing
-// the files back to the game's channel, and files kept packed (`.zst`, found and then asked
-// first, the plain file behind it) or sent packed (`Content-Encoding: gzip`), unpacked. A machine
-// with no loopback socket skips the served cases.
+// games/shooters_edge/classic/content/web_downloads.hpp: a classic game's downloads from a web
+// address. The size words, a GitHub repository read as its raw files' address, the server's
+// `dlserver` word, the address turned on or refused at connect, and against a loopback web server:
+// files fetched and said, a file list followed (packs first, bad lines said), a 404 from the
+// server's address leaving the file lacking, a failure that turns HTTP off handing the files back
+// to the game's channel, and files kept packed (`.zst`, found and then asked first, the plain file
+// behind it) or sent packed (`Content-Encoding: gzip`), unpacked. A machine with no loopback socket
+// skips the served cases.
 //
 // ge:summary Test: web downloads: GitHub, dlserver, sizes, file lists, 404, fall back to UDP
 // ge:keywords test web-downloads dlserver filelist http-download fallback github packed-download
 // ge:skill classic net testing
-#include "classic/content/web_downloads.hpp"
+#include "shooters_edge/classic/content/web_downloads.hpp"
 
 #include <algorithm>
 #include <map>

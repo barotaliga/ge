@@ -10,9 +10,9 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/rulesets.hpp"
 #include "console/console.hpp"
 #include "console/ruleset.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/team_chat.hpp"
 

@@ -11,8 +11,8 @@
 #include <string>
 #include <vector>
 
-#include "classic/content/profile.hpp"
 #include "console/cvar.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/installs.hpp"
 

@@ -16,7 +16,7 @@
 #include <map>
 
 #include "assets/sha256.hpp"
-#include "classic/enhance/cache.hpp"
+#include "shooters_edge/classic/enhance/cache.hpp"
 #include "vfs/lha.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"

@@ -14,9 +14,9 @@
 
 #include "assets/pcx.hpp"
 #include "check.hpp"
-#include "classic/enhance/cached.hpp"
-#include "classic/enhance/replace.hpp"
 #include "morph/write.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/enhance/replace.hpp"
 #include "shooters_edge/classicenhance/models.hpp"
 #include "vfs/pak.hpp"
 

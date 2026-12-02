@@ -18,7 +18,7 @@ player carries in the third person. The held weapon in the first person is its o
 | Morph plugin | `genres/morph/smooth.hpp` | Per-frame smooth normals and the optional point-normal rounding (`r_models_smooth`, `r_models_rounded`) |
 | Morph plugin | `genres/morph/carry.hpp` | A figure's pieces cut out by shared edges, a piece's rigid fit across frames, a held model placed per frame (`carried`, `carried_by`), a mesh's geodesic ends (`surface_distance`, `surface_ends`: hands, feet, head) |
 | Morph plugin | `genres/morph/glb.hpp`, `overview_mesh.hpp` | A model as glTF (classic enhance's models stage); one frame for the overview |
-| Classic plugin | `genres/classic/vweps.hpp` | Visible weapons: the list line, model paths, the fixed list, finding gun, axe and hands, stand-ins built in memory from the player's pack |
+| Classic plugin | `games/shooters_edge/classic/vweps.hpp` | Visible weapons: the list line, model paths, the fixed list, finding gun, axe and hands, stand-ins built in memory from the player's pack |
 | Classic enhance | `games/shooters_edge/classicenhance/models.hpp`, `cached.hpp` | The pack's models as glTF with enhanced skins, sprites as PNGs; read back by name |
 | Shell | `games/shooters_edge/app/classic_models.hpp`, `figure_frames.hpp` | Models, sprites and brush items as morph meshes; one figure's frames mapped to another's by their names' kinds |
 | Shell | `games/shooters_edge/client/world_models.hpp`, `model_lerp.hpp`, `model_filters.hpp` | Loaded, placed and drawn each frame (`filtered_models` swaps carried weapons); drawn between frames; gibs, bodies and flames hidden by choice |

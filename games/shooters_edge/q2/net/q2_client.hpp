@@ -34,12 +34,12 @@
 #include <string>
 #include <vector>
 
-#include "classic/content/downloads.hpp"
-#include "classic/content/web_downloads.hpp"
-#include "classic/protocol/stuff_filter.hpp"
 #include "forward/forward.hpp"
 #include "net/transport.hpp"
 #include "net/tunnel.hpp"
+#include "shooters_edge/classic/content/downloads.hpp"
+#include "shooters_edge/classic/content/web_downloads.hpp"
+#include "shooters_edge/classic/protocol/stuff_filter.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/net/joined_end.hpp"
 #include "shooters_edge/net/native.hpp"
@@ -56,7 +56,8 @@
 namespace shooters_edge::net {
 
 struct Q2ClientConfig {
-  std::string ruleset;  // the competition ruleset (classic/rulesets.hpp): `rsn` unless "default"
+  std::string ruleset;  // the competition ruleset (shooters_edge/classic/rulesets.hpp): `rsn`
+                        // unless "default"
   std::string name = "player";
   std::string skin = "male/grunt";
   int rate = 15000;
@@ -97,17 +98,17 @@ struct Q2ClientConfig {
   // DOWNLOADS: with `fetch` on, at `precache` and before `begin` it asks the server, one file at a
   // time, for the level's map when `read_file` lacks it and for each of `want` it lacks. A file
   // fetched is kept in `downloaded` and handed to `keep_file` with the archive the server said it
-  // came out of (null: none said), as the window keeps it (classic/content/downloads.hpp); a
-  // refused one is skipped. `ask_origins` puts the download origin (`*ge_ext` bit 4) in its user
-  // info, so our server tells each file's archive.
+  // came out of (null: none said), as the window keeps it
+  // (shooters_edge/classic/content/downloads.hpp); a refused one is skipped. `ask_origins` puts the
+  // download origin (`*ge_ext` bit 4) in its user info, so our server tells each file's archive.
   bool fetch = false;
   bool ask_origins = true;
   // `cl_footsteps` 0: on the later protocol (36) the server is told (client setting 11) and sends
   // no footstep, at each `begin` and whenever it changes (q2_client_settings).
   bool no_footsteps = false;
-  // HTTP (classic/content/web_downloads.hpp): with a web address from the server (`dlserver=`) or
-  // the player's own, the files lacked are fetched from it first, the channel taking those HTTP
-  // gives back.
+  // HTTP (shooters_edge/classic/content/web_downloads.hpp): with a web address from the server
+  // (`dlserver=`) or the player's own, the files lacked are fetched from it first, the channel
+  // taking those HTTP gives back.
   ge::classic::content::WebConfig http;
   // With `fetch_level` on (the window's), every model, sound and player figure the level names
   // that `read_file` lacks is fetched too, as a player's client fetches them.
@@ -136,7 +137,7 @@ struct Q2ClientConfig {
   // `sv_fps` is past 10, rather than the tenths a stock client gets.
   bool ask_frames = false;
   // `ask_back`: asks our server for the items taken and when each comes back (`*ge_ext` bit 512),
-  // so the window draws one coming back ahead of time (classic/enhance/hologram.hpp).
+  // so the window draws one coming back ahead of time (shooters_edge/classic/enhance/hologram.hpp).
   bool ask_back = false;
   // `ask_hits`: asks our server for the damage the player dealt (`*ge_ext` bit 1024), the hit
   // marker's (`cl_hit_markers`); a stock client is sent none of it.
@@ -193,8 +194,9 @@ struct Q2ClientConfig {
   std::function<void(const std::string& path, const std::vector<uint8_t>& bytes,
                      const ge::vfs::ArchiveOrigin* origin)>
       keep_file;
-  // A download cut short is held (classic/content/downloads.hpp), each piece added as it comes, and
-  // the next time the file is asked for, the rest asked from the held length; dropped once whole.
+  // A download cut short is held (shooters_edge/classic/content/downloads.hpp), each piece added as
+  // it comes, and the next time the file is asked for, the rest asked from the held length; dropped
+  // once whole.
   ge::classic::content::HeldDownloads held;
   // THE WINDOW'S JOIN (qw_remote.hpp): what the server sends is read into `into` (the
   // window's drawn recording) in place of the client's own `demo`, the read bytes dropped as they
@@ -269,9 +271,9 @@ struct Q2ClientEnd : JoinedEnd {  // NOLINT(clang-analyzer-optin.performance.Pad
   std::set<std::string> asked;
   std::map<std::string, std::vector<uint8_t>> downloaded;
   int downloads_refused = 0;
-  // The HTTP downloads (classic/content/web_downloads.hpp). `http.said` holds every download's line
-  // for the player, over HTTP and over the channel ("[UDP] maps/q2dm1.bsp [DONE] [2 remaining
-  // files]"; [FAIL] a file refused, [STOP] one cut off part way).
+  // The HTTP downloads (shooters_edge/classic/content/web_downloads.hpp). `http.said` holds every
+  // download's line for the player, over HTTP and over the channel ("[UDP] maps/q2dm1.bsp [DONE] [2
+  // remaining files]"; [FAIL] a file refused, [STOP] one cut off part way).
   ge::classic::content::WebDownloads http;
 
   // The protocol chosen (34, 35, 36) and the later protocols' reading (q2_proto_in.hpp).

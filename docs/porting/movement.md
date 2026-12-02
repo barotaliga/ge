@@ -20,10 +20,10 @@ move". The move's knobs for any genre are `docs/movement.md`.
 | Shooter kit | `genres/shooter/mouse_feel.hpp`, `controls.hpp` | The mouse's feel (`m_filter`, `m_accel`, raw input); the move buttons and mouse look |
 | Shooter kit | `genres/shooter/speedjump_assist.hpp`, `rjump_assist.hpp`, `circle_jump.hpp` | The easy jump, the blast-jump helper, the circle jump |
 | Shooter kit | `genres/shooter/recording.hpp`, `frame_recording.hpp`, `toss_recording.hpp` | The recorded moves the goldens hold every move to |
-| Classic plugin | `genres/classic/q2_move.hpp` | Quake II's move: packed integer state over brushes, its own rules (`Q2Feel`: top speed, friction, air acceleration, swim, landing pause, air step) |
-| Classic plugin | `genres/classic/q3_move.hpp`, `q3_move_step.hpp` | Quake III Arena's move: float state over a world callback, a body half and a collision half that meet at one header, the weapon's clock and the move's events in it; commands cut into steps of at most 66 ms (or a fixed length) |
-| Classic plugin | `genres/classic/q3_move_scenarios.hpp` | Its recorded scenarios: the course, the scripts, the recording a stepper writes |
-| Classic plugin | `genres/classic/predict_original.hpp`, `q2_view.hpp` | The client's prediction on the original move; Quake II's view by the server (bob, run tilt, kicks) |
+| Classic plugin | `games/shooters_edge/q2/defs/q2_move.hpp` | Quake II's move: packed integer state over brushes, its own rules (`Q2Feel`: top speed, friction, air acceleration, swim, landing pause, air step) |
+| Classic plugin | `games/shooters_edge/q3/defs/q3_move.hpp`, `q3_move_step.hpp` | Quake III Arena's move: float state over a world callback, a body half and a collision half that meet at one header, the weapon's clock and the move's events in it; commands cut into steps of at most 66 ms (or a fixed length) |
+| Classic plugin | `games/shooters_edge/q3/defs/q3_move_scenarios.hpp` | Its recorded scenarios: the course, the scripts, the recording a stepper writes |
+| Classic plugin | `games/shooters_edge/classic/predict_original.hpp`, `q2_view.hpp` | The client's prediction on the original move; Quake II's view by the server (bob, run tilt, kicks) |
 | Engine | `engine/camera/first_person.hpp` | View height, step smoothing, bob, strafe roll, kick, landing dip |
 | Shell | `games/shooters_edge/q2/net/q2_predict.hpp` | The player's own moves predicted ahead of a Quake II server, over its brushes and movers |
 | Shell | `games/shooters_edge/server/rjump_rules.hpp` | The blast-jump helper on a server: `sv_rjump`, the grant |
@@ -46,7 +46,7 @@ move". The move's knobs for any genre are `docs/movement.md`.
    on our module VM over our own world and record it (Quake III Arena's golden was made so: the
    working area's `q3-move`).
 2. The move as a pure, allocation-free function over a world callback, beside `q2_move.hpp` in
-   `genres/classic`, held to its own bits by a golden.
+   `games/shooters_edge/classic`, held to its own bits by a golden.
 3. It runs over `MoveWorld` (`maps.md`), so it plays on every map family: the remix slot for the move.
 4. Its prediction for a joined server; on our server, the other players' states and moves sent
    by an extension bit (`other-moves`) so they run forward.

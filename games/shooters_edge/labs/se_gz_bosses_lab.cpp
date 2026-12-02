@@ -172,8 +172,9 @@ void fights(gl::Lab& lab, double seconds) {
     sv::Q2Server& s = run->s();
     const int row = boss_row(s, b.classname);
     if (row < 0) {
-      lab.fail(std::string(b.classname) + " did not spawn under the pack",
-               "Read kind_named in genres/classic/q2_monster_kinds.hpp. Skill: shooter.");
+      lab.fail(
+          std::string(b.classname) + " did not spawn under the pack",
+          "Read kind_named in games/shooters_edge/q2/defs/q2_monster_kinds.hpp. Skill: shooter.");
       return;
     }
     const int health = s.entities[size_t(s.monsters[size_t(row)].entity)].health;

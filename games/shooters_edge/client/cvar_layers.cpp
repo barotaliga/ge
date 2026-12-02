@@ -25,8 +25,8 @@
 
 #include "shooters_edge/client/client_module.hpp"
 
-#include "classic/content/profile.hpp"
 #include "core/num_text.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/picture_files.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/sound/ambience.hpp"
@@ -146,9 +146,9 @@ void add_first(con::Console& c, const GameBindings& b) {
                     .max = 1,
                     .values = "0: none (the default); 1: under each, half dark"},
                    b.model_shadows);
-  // Its glow discs for the moment's lights (classic/flash_blend.hpp). Off by default, where the
-  // game's GL client had them on: the moment's lights light the walls here, as the game's own
-  // software picture lit them; never saved.
+  // Its glow discs for the moment's lights (shooters_edge/classic/flash_blend.hpp). Off by default,
+  // where the game's GL client had them on: the moment's lights light the walls here, as the game's
+  // own software picture lit them; never saved.
   if (b.flash_blend != nullptr)
     c.cvars().bind({.name = "gl_flashblend",
                     .fallback = "0",

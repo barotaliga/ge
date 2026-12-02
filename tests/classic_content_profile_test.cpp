@@ -1,8 +1,8 @@
-// A classic game's content profile (genres/classic/content/profile.hpp): the first row is the one
-// every reader uses by default and found by its id; its packs' names, its first pack's place in
-// an install, and its asset kinds' names and paths agree both ways; a pack's assets of a kind are
-// found sorted and nothing of another kind slips in; the palette is read from the profile's path
-// and its absence names the path and the profile.
+// A classic game's content profile (games/shooters_edge/classic/content/profile.hpp): the first row
+// is the one every reader uses by default and found by its id; its packs' names, its first pack's
+// place in an install, and its asset kinds' names and paths agree both ways; a pack's assets of a
+// kind are found sorted and nothing of another kind slips in; the palette is read from the
+// profile's path and its absence names the path and the profile.
 //
 // ge:summary Tests the content profile: rows, pack names, asset kinds, the palette
 // ge:keywords test classicenhance profile content-profile asset-kind pack-name palette
@@ -14,7 +14,7 @@
 
 #include "assets/pcx.hpp"
 #include "check.hpp"
-#include "classic/content/profile.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classicenhance/texture.hpp"
 #include "vfs/pak.hpp"
 

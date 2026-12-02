@@ -192,7 +192,7 @@ menu or console, cleared at every level start and loading plaque; placed at 35 %
 height when it has up to four lines, else from y 48; each line centred; a line past 40
 characters is cut there, the rest of that line dropped.
 
-Ours [read]: the time matches (`classic/app/look.hpp`'s 2 s). `hud/layout.cpp` places the centre
+Ours [read]: the time matches (`shooters_edge/classic/app/look.hpp`'s 2 s). `hud/layout.cpp` places the centre
 banner at 12 % from the top in every look and draws whole lines.
 
 ## 12. Pause (rank 2)

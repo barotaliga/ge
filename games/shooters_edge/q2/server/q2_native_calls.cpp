@@ -15,11 +15,11 @@
 #include <type_traits>
 
 #include "brush/areas.hpp"
-#include "classic/protocol/directions.hpp"
-#include "classic/protocol/info.hpp"
-#include "classic/q2_move.hpp"
 #include "shooter/turned.hpp"
+#include "shooters_edge/classic/protocol/directions.hpp"
+#include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_native_host.hpp"
 

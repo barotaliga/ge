@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/weapon_predict.hpp"
+#include "shooters_edge/classic/weapon_predict.hpp"
 
 namespace cl = ge::classic;
 

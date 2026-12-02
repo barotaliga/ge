@@ -23,9 +23,9 @@
 #include <vector>
 
 #include "assets/pcx.hpp"
-#include "classic/enhance/cached.hpp"
-#include "classic/enhance/palette.hpp"
-#include "classic/enhance/weapons.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/enhance/palette.hpp"
+#include "shooters_edge/classic/enhance/weapons.hpp"
 #include "shooters_edge/client/adapter_parts.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"

@@ -16,9 +16,9 @@
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "classic/q2_move.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/world.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 
 namespace sh = ge::shooter;
 

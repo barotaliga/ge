@@ -33,9 +33,6 @@
 
 #include "assets/pcx.hpp"
 #include "brush/read.hpp"
-#include "classic/content/profile.hpp"
-#include "classic/q2_look.hpp"
-#include "classic/q2_monster_kinds.hpp"
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
@@ -43,6 +40,7 @@
 #include "lab/labs/liquid_scene.hpp"
 #include "morph/write.hpp"
 #include "shooter/trace.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -52,6 +50,8 @@
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q2/defs/q2_look.hpp"
+#include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_gibs.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
@@ -629,10 +629,11 @@ void run(gl::Lab& lab) {
       shots++;
       break;
     }
-    // AN ITEM COMING BACK (r_respawns, classic/enhance/hologram.hpp): the armour taken (its row
-    // hidden with its wait counted down, as the server's deathmatch keeps it) at each moment of its
-    // last half second, through the window's own path from the row's `back_in` to the drawn
-    // hologram; then back, solid. Each moment drawn over a few frames so the see-through resolves.
+    // AN ITEM COMING BACK (r_respawns, shooters_edge/classic/enhance/hologram.hpp): the armour
+    // taken (its row hidden with its wait counted down, as the server's deathmatch keeps it) at
+    // each moment of its last half second, through the window's own path from the row's `back_in`
+    // to the drawn hologram; then back, solid. Each moment drawn over a few frames so the
+    // see-through resolves.
     for (const cl::Placed* p : of_kind[1]) {  // the armour
       float e[3];
       if (!eye_for(p->origin, 56.0f, 32.0f, e)) continue;
@@ -679,7 +680,8 @@ void run(gl::Lab& lab) {
       shots++;
       break;
     }
-    // THE SHELLS: the player as another sees him under each power (genres/classic/q2_look.hpp).
+    // THE SHELLS: the player as another sees him under each power
+    // (games/shooters_edge/q2/defs/q2_look.hpp).
     float shell_eye[3];
     if (eye_for(me.origin, 72.0f, 16.0f, shell_eye)) {
       const ge::render::FrameView v = view_of(me, shell_eye, true);

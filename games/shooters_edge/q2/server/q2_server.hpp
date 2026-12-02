@@ -1,7 +1,8 @@
 // QUAKE II'S RULES AS A RUNNER: the second program form behind `RulesRunner`
 // (rules_runner.hpp), a C++ server for Quake II's maps (version 38, brushes). It keeps the parts
 // every runner keeps (`RulesCommon`) and its own: the map's brushes and their trace, the entities
-// the map's text spawns, and each player's packed move state (genres/classic/q2_move.hpp).
+// the map's text spawns, and each player's packed move state
+// (games/shooters_edge/q2/defs/q2_move.hpp).
 //
 // - **Time**: the rules run a frame every 100 ms of level time, the frame number × 0.1. The host
 //   calls `frame` at its own tick (`sv.set.mintic` of host time a call); a rules frame runs each
@@ -68,14 +69,14 @@
 #include <utility>
 #include <vector>
 
-#include "classic/q2_move.hpp"
-#include "classic/q2_pack.hpp"
-#include "classic/q2_view.hpp"
 #include "core/prng.hpp"
 #include "shooter/midair.hpp"
 #include "shooter/pmove.hpp"
 #include "shooter/world.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
+#include "shooters_edge/q2/defs/q2_pack.hpp"
+#include "shooters_edge/q2/defs/q2_view.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_poses.hpp"
@@ -462,8 +463,8 @@ struct Q2Player {  // NOLINT(clang-analyzer-optin.performance.Padding): few, by 
   size_t taken_seen = 0;
   float blend[4] = {};
   float blend_apart[4] = {}, damage_blend[4] = {};  // the tint without the flash, the flash alone
-  // His view (genres/classic/q2_view.hpp): its state, this frame's offset and kick, and the
-  // angles the dead view lies at.
+  // His view (games/shooters_edge/q2/defs/q2_view.hpp): its state, this frame's offset and kick,
+  // and the angles the dead view lies at.
   ge::classic::Q2ViewState view;
   ge::classic::Q2View seen;
   sh::Vec3f dead_angles;

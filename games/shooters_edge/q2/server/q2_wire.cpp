@@ -11,9 +11,9 @@
 #include <cstring>
 
 #include "brush/areas.hpp"
-#include "classic/protocol/directions.hpp"
-#include "classic/protocol/info.hpp"
-#include "classic/protocol/q2_limits.hpp"
+#include "shooters_edge/classic/protocol/directions.hpp"
+#include "shooters_edge/classic/protocol/info.hpp"
+#include "shooters_edge/q2/defs/q2_limits.hpp"
 #include "shooters_edge/q2/server/q2_screens.hpp"
 #include "shooters_edge/server/md4.hpp"
 
@@ -165,10 +165,10 @@ constexpr TeName kTeNames[] = {
     {"te_widowsplash", 52, TeBody::point, 0},
     {"te_explosion1_np", 54, TeBody::point, 0},
     {"te_steam", 40, TeBody::steam, 0},  // target_steam's jet
-    // Quake's own looks (its weapons fired whole by Quake II's rules, classic/q1_arms.hpp), sent
-    // only to our own client (Q2WireOptions::quake_looks): a spike's and a big spike's hit, a
-    // pellet's (its count, then the point), blood (the same), a blast, the shaft (its owner, the
-    // start, the end).
+    // Quake's own looks (its weapons fired whole by Quake II's rules,
+    // shooters_edge/q1/defs/q1_arms.hpp), sent only to our own client (Q2WireOptions::quake_looks):
+    // a spike's and a big spike's hit, a pellet's (its count, then the point), blood (the same), a
+    // blast, the shaft (its owner, the start, the end).
     {"q1_spike", 129, TeBody::point, 0},
     {"q1_superspike", 130, TeBody::point, 0},
     {"q1_gunshot", 131, TeBody::count_point, 0},

@@ -1,17 +1,17 @@
-// genres/classic/content/web_serve.hpp: what a classic server's web files answer: the game folder
-// played or its base folder, a file in a folder, a kind the game's servers send, the server's own
-// download switches; a pack, a file of another kind, another game folder or a switched-off folder
-// never.
+// games/shooters_edge/classic/content/web_serve.hpp: what a classic server's web files answer: the
+// game folder played or its base folder, a file in a folder, a kind the game's servers send, the
+// server's own download switches; a pack, a file of another kind, another game folder or a
+// switched-off folder never.
 //
 // ge:summary Test: a classic server's web files: folder, kind and download switches checked
 // ge:keywords test web-serve web-files allow-list
 // ge:skill classic net testing
-#include "classic/content/web_serve.hpp"
+#include "shooters_edge/classic/content/web_serve.hpp"
 
 #include <string>
 
 #include "check.hpp"
-#include "classic/content/web_downloads.hpp"
+#include "shooters_edge/classic/content/web_downloads.hpp"
 
 using namespace ge::classic::content;
 

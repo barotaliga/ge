@@ -23,8 +23,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/content/profile.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/coop_party.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_folder.hpp"

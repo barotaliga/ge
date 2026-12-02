@@ -1,6 +1,6 @@
-// Taking a classic game in (genres/classic/content/import.hpp) from fixtures only, never a game's
-// data: a cue sheet's image (a raw data track holding the base folder in upper case beside
-// programs and configs, and two audio tracks) copied into data/q1/id1 with its music as
+// Taking a classic game in (games/shooters_edge/classic/content/import.hpp) from fixtures only,
+// never a game's data: a cue sheet's image (a raw data track holding the base folder in upper case
+// beside programs and configs, and two audio tracks) copied into data/q1/id1 with its music as
 // track02.flac and track03.flac, whose samples' hash is the image's track bytes' own; taken in
 // again, nothing rewritten; a store-like folder (the install under a game folder, its music as
 // WAV at the top, a mod's music beside it left out, programs left out); an installer's LHA
@@ -22,7 +22,7 @@
 #include "audio/flac.hpp"
 #include "audio/wav.hpp"
 #include "check.hpp"
-#include "classic/content/import.hpp"
+#include "shooters_edge/classic/content/import.hpp"
 #include "vfs/disc.hpp"
 #include "vfs/lha.hpp"
 #include "vfs/lzma.hpp"

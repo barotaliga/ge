@@ -1,6 +1,6 @@
 # The weapons' and items' oracle: Quake III Arena's own code, run on our module VM
 
-`genres/classic/q3_arms.hpp` (the weapons' steps), `q3_trajectory.hpp`, `q3_body.hpp` (damage,
+`games/shooters_edge/q3/defs/q3_arms.hpp` (the weapons' steps), `q3_trajectory.hpp`, `q3_body.hpp` (damage,
 blasts, pickups, the second) and `q3_items.cpp` (the item table) claim to answer as Quake III
 Arena does, to the bit. This folder is how that claim is checked, and where
 `tests/golden/classic_q3_arms.txt` comes from. It works as the move's does (`../q3-move/README.md`),
@@ -26,7 +26,7 @@ with one difference that matters: not all of the reference's code can be compile
      would be a wrong golden, so each was read against the reference twice; the whole game run as
      a module is the rules row's oracle (M65j) and covers the same routines uncopied.
 2. **The host** (`recorder.cpp`). Our module VM loads the module. For every case of
-   `genres/classic/q3_arms_cases.cpp` it copies the player state and the case's numbers into the
+   `games/shooters_edge/q3/defs/q3_arms_cases.cpp` it copies the player state and the case's numbers into the
    module's memory, calls the command of the case's kind, and copies the answer back. The
    module's sines, cosines, square roots, floors and ceilings are the host's, as the game's own
    host answers a module.

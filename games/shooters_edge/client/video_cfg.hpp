@@ -18,8 +18,8 @@
 #include <vector>
 
 #include "capture/video_cfg.hpp"
-#include "classic/enhance_switches.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/classic/enhance_switches.hpp"
 
 namespace shooters_edge::client {
 

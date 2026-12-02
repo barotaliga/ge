@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "classic/protocol/download_pace.hpp"
+#include "shooters_edge/classic/protocol/download_pace.hpp"
 #include "vfs/partial.hpp"
 
 namespace shooters_edge::net {

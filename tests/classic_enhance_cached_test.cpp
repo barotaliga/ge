@@ -1,8 +1,8 @@
-// The cache read back by a game (genres/classic/enhance/cached.hpp): a texture's enhanced copy
-// at a multiple of the pack's size, its glowing texels marked in alpha; a size that fits no
-// multiple, a liquid's or the sky's name, and a missing file all leave the pack's own; a model's
-// skins in order; its relief (normal, height, roughness) packed at the albedo's size; and a pack
-// whose textures were never enhanced has no cache.
+// The cache read back by a game (games/shooters_edge/classic/enhance/cached.hpp): a texture's
+// enhanced copy at a multiple of the pack's size, its glowing texels marked in alpha; a size that
+// fits no multiple, a liquid's or the sky's name, and a missing file all leave the pack's own; a
+// model's skins in order; its relief (normal, height, roughness) packed at the albedo's size; and a
+// pack whose textures were never enhanced has no cache.
 //
 // ge:summary Tests reading the enhanced cache back: textures, glow in alpha, skins, refusals
 // ge:keywords test classicenhance cache cached_texture cached_skins find_cache glow alpha
@@ -14,9 +14,9 @@
 
 #include "assets/sha256.hpp"
 #include "check.hpp"
-#include "classic/enhance/cache.hpp"
-#include "classic/enhance/cached.hpp"
 #include "lab/png.hpp"
+#include "shooters_edge/classic/enhance/cache.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
 
 namespace fs = std::filesystem;
 

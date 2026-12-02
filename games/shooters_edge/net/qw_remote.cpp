@@ -4,7 +4,7 @@
 // ge:keywords remote_connect remote_step remote_disconnect remote_status
 // ge:skill net shooter
 #include "shooters_edge/net/qw_remote.hpp"
-#include "classic/teleporters.hpp"
+#include "shooters_edge/classic/teleporters.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -1471,8 +1471,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     for (const NetModule* m : net_modules())
       m->remote_settings(
           r, [&cvar](const char* name, const char* fallback) { return cvar(name, fallback); });
-    // Quake II's downloads over HTTP (classic/content/web_downloads.hpp), registered while it is
-    // the game.
+    // Quake II's downloads over HTTP (shooters_edge/classic/content/web_downloads.hpp), registered
+    // while it is the game.
     cfg.web.downloads = cvar("cl_http", "1") != "0";
     cfg.web.filelists = cvar("cl_http_filelists", "1") != "0";
     cfg.web.max_connections = std::atoi(cvar("cl_http_maxconnections", "2").c_str());
@@ -1735,8 +1735,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                      .max = 86400,
                      .values = "0: never; 1..86400: that many seconds (60 the default)",
                      .related = "connect"});
-    // Downloads from a web address (classic/content/web_downloads.hpp), read at each `connect`;
-    // the server list's web lists read `cl_http_timeout` (menu/servers_page.hpp).
+    // Downloads from a web address (shooters_edge/classic/content/web_downloads.hpp), read at each
+    // `connect`; the server list's web lists read `cl_http_timeout` (menu/servers_page.hpp).
     con.cvars().add({.name = "cl_http",
                      .fallback = "1",
                      .flags = ge::console::kArchive,

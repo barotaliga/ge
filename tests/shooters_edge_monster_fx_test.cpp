@@ -10,8 +10,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/enhance/replace.hpp"
 #include "shooters_edge/app/monster_fx.hpp"
+#include "shooters_edge/classic/enhance/replace.hpp"
 
 namespace {
 

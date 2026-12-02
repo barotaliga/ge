@@ -47,8 +47,8 @@
 #include <string>
 #include <vector>
 
-#include "classic/locs.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/record_cvars.hpp"
@@ -107,7 +107,7 @@ struct ListenRecorder {
   // (`.ged`) at the level's end; null: the multiview form above.
   std::unique_ptr<GameRecording> game;
   // The map's place names as they are when the recording begins, kept in it (`//loc` lines,
-  // genres/classic/locs.hpp) so it plays back with them; null: none kept.
+  // games/shooters_edge/classic/locs.hpp) so it plays back with them; null: none kept.
   const ge::classic::Locs* places = nullptr;
   ~ListenRecorder();
 };

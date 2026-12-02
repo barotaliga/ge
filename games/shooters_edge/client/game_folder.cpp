@@ -15,10 +15,10 @@
 #include <system_error>
 #include <utility>
 
-#include "classic/content/fs_words.hpp"
-#include "classic/content/load_order.hpp"
-#include "classic/level_string.hpp"
 #include "core/output.hpp"
+#include "shooters_edge/classic/content/fs_words.hpp"
+#include "shooters_edge/classic/content/load_order.hpp"
+#include "shooters_edge/classic/level_string.hpp"
 #include "shooters_edge/client/installs.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
@@ -573,8 +573,8 @@ void add_path_command(ge::console::Console& con, const SearchPath& files) {
         }
       });
   con.set_command_related("path", "whereis fs_restart");
-  // The read-only links over the search path (classic/content/fs_words.hpp), and fs_restart's
-  // listing of it; dir, fdir and whereis are the engine's (vfs/search_commands.hpp).
+  // The read-only links over the search path (shooters_edge/classic/content/fs_words.hpp), and
+  // fs_restart's listing of it; dir, fdir and whereis are the engine's (vfs/search_commands.hpp).
   const auto say = [](ge::console::Console& c, std::string text) {
     while (!text.empty()) {
       const size_t nl = text.find('\n');

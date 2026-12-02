@@ -26,7 +26,6 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/rulesets.hpp"
 #include "console/console.hpp"
 #include "console/view.hpp"
 #include "forward/routes.hpp"
@@ -34,6 +33,7 @@
 #include "net/sim_network.hpp"
 #include "net/tcp_socket.hpp"
 #include "net/transport.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/menu/carved_letters.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/classic_console.hpp"

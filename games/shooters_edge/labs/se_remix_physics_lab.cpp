@@ -31,7 +31,6 @@
 #include "brush/read.hpp"
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
-#include "classic/q2_move.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
@@ -40,6 +39,7 @@
 #include "shooter/settings.hpp"
 #include "shooter/world.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 
 namespace {
 

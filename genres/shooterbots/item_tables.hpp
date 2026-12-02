@@ -10,7 +10,7 @@
 // - **Words** (`ItemWords`): an item's call word (what a teammate says: "ra", "rl") and the word
 //   its pickup sound is heard as, by kind, and for a weapon by its bit (0 matches any).
 // - **Names** (`ItemName`): what a pickup calls an item in the game's own words, by class name;
-//   a game gives them to its rules (genres/classic/item_tables.hpp: as local info).
+//   a game gives them to its rules (games/shooters_edge/classic/item_tables.hpp: as local info).
 // - **Sounds** (`SoundMeaning`, hearing.hpp): the samples a listener reads.
 //
 // ge:summary A shooter game's item tables, the shapes: rows, call and heard words, names, sounds

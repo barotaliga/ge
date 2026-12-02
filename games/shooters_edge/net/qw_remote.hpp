@@ -73,10 +73,6 @@
 #include "account/client_login.hpp"
 #include "account/client_presence.hpp"
 #include "account/client_queue.hpp"
-#include "classic/content/downloads.hpp"
-#include "classic/predict_original.hpp"
-#include "classic/protocol/stuff_filter.hpp"
-#include "classic/rulesets.hpp"
 #include "console/console.hpp"
 #include "console/ruleset.hpp"
 #include "console/talk.hpp"
@@ -88,6 +84,10 @@
 #include "shooter/predict.hpp"
 #include "shooter/speedjump_assist.hpp"
 #include "shooter/teleport_ahead.hpp"
+#include "shooters_edge/classic/content/downloads.hpp"
+#include "shooters_edge/classic/predict_original.hpp"
+#include "shooters_edge/classic/protocol/stuff_filter.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/client/chat_ignore.hpp"
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/demo.hpp"
@@ -246,10 +246,11 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   client::OwnMissiles missiles;  // cl_predict_projectiles (client/own_missiles.hpp), both games
   int missiles_level = -1;       // the level they fly in (DemoState::levels)
   bool predict_jump = true;      // cl_predict_jump: the jump's sound played as predicted
-  // cl_predict_teleport: the level's teleporters (classic/teleporters.hpp, `remote_teleporters`)
-  // taken in the prediction, so the window draws the far end and turns the view the command the
-  // player walks in; the guess the server has not answered (shooter/teleport_ahead.hpp). On, the
-  // high-lag teleport is not asked for: the moves after the teleport are made the new way already.
+  // cl_predict_teleport: the level's teleporters (shooters_edge/classic/teleporters.hpp,
+  // `remote_teleporters`) taken in the prediction, so the window draws the far end and turns the
+  // view the command the player walks in; the guess the server has not answered
+  // (shooter/teleport_ahead.hpp). On, the high-lag teleport is not asked for: the moves after the
+  // teleport are made the new way already.
   bool predict_teleports = true;
   bool predict_pushes = true;  // cl_predict_push: the level's push triggers taken the same way
   // cl_predict_movers: doors, plats and trains run on by their speed between the last two frames
@@ -291,8 +292,9 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   std::function<void(const std::string& gamedir, const std::string& path,
                      const std::vector<uint8_t>& bytes, const ge::vfs::ArchiveOrigin* origin)>
       keep_file;
-  // A map's other versions (ClientConfig::map_versions, classic/content/map_versions.hpp): those
-  // kept, one kept, the one drawn, and which this server took (by its name as asked).
+  // A map's other versions (ClientConfig::map_versions,
+  // shooters_edge/classic/content/map_versions.hpp): those kept, one kept, the one drawn, and which
+  // this server took (by its name as asked).
   std::function<std::vector<std::pair<std::string, std::vector<uint8_t>>>(const std::string& map)>
       map_versions;
   std::function<std::string(const std::string& map, uint32_t sum,
@@ -396,8 +398,8 @@ void remote_login_from(Remote& r, const std::string& path, int64_t (*unix_us)(),
 // teleporters it foresees (`remote_teleporters`; nullptr: left as they are).
 void remote_world(Remote& r, const std::vector<sh::BrushModel>* models,
                   const ge::brush::Map* brushes = nullptr, const ge::brush::Map* level = nullptr);
-// The level's teleporters the prediction foresees (classic/teleporters.hpp), off its BSP view
-// (nullptr: none), for a server of either game.
+// The level's teleporters the prediction foresees (shooters_edge/classic/teleporters.hpp), off its
+// BSP view (nullptr: none), for a server of either game.
 void remote_teleporters(Remote& r, const ge::brush::Map* level);
 // Leaves: the server told (a disconnect, three times), the socket closed, the state cleared.
 void remote_disconnect(Remote& r);

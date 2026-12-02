@@ -1,8 +1,8 @@
-// The classic pack's held weapons as view models (genres/classic/enhance/weapons.hpp), on the
-// fixtures alone: the morph fixture model turned into the held frame keeps its fronts outward,
-// its frames, its texture coordinates and its fullbright texels as the glow; the light under a
-// point of the fixture map is its floor's lightmap, brighter under a lamp than in a corner, and
-// nothing below the map is nothing; the map's torches become live lights; and the pack's held
+// The classic pack's held weapons as view models (games/shooters_edge/classic/enhance/weapons.hpp),
+// on the fixtures alone: the morph fixture model turned into the held frame keeps its fronts
+// outward, its frames, its texture coordinates and its fullbright texels as the glow; the light
+// under a point of the fixture map is its floor's lightmap, brighter under a lamp than in a corner,
+// and nothing below the map is nothing; the map's torches become live lights; and the pack's held
 // weapons are found by name, sorted, a damaged one skipped with its reason; each weapon names its
 // muzzle fire, and a shot plays the firing frames at ten a second and comes back to rest.
 //
@@ -17,8 +17,8 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "classic/enhance/weapons.hpp"
 #include "morph/write.hpp"
+#include "shooters_edge/classic/enhance/weapons.hpp"
 #include "vfs/pak.hpp"
 
 namespace mo = ge::morph;

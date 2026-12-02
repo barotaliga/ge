@@ -14,7 +14,7 @@
 
 #include <string>
 
-#include "classic/content/profile.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/args.hpp"
 
 namespace ge::platform {

@@ -52,7 +52,6 @@
 #include <utility>
 #include <vector>
 
-#include "classic/content/web_downloads.hpp"
 #include "hud/net_graph.hpp"
 #include "net/transport.hpp"
 #include "net/tunnel.hpp"
@@ -60,6 +59,7 @@
 #include "server/sheet.hpp"
 #include "shooter/predict.hpp"
 #include "shooter/usercmd.hpp"
+#include "shooters_edge/classic/content/web_downloads.hpp"
 #include "shooters_edge/client/voice_out.hpp"
 #include "shooters_edge/net/client_stage.hpp"
 #include "shooters_edge/net/native.hpp"
@@ -85,7 +85,8 @@ inline constexpr size_t kStuffedKept = 256;
 struct ClientConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): grouped by subject
   // Keys the player set by `fullinfo` that no setting of the window holds, sent as given.
   std::vector<std::pair<std::string, std::string>> extra_info;
-  // The competition ruleset in force (classic/rulesets.hpp), sent as `*rsn` unless "default".
+  // The competition ruleset in force (shooters_edge/classic/rulesets.hpp), sent as `*rsn` unless
+  // "default".
   std::string ruleset;
   std::string name = "player";
   std::string skin = "base";
@@ -103,7 +104,7 @@ struct ClientConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): grou
   bool gender_auto = false;  // Quake II's: `gender` picked from the skin's figure
   bool speedjump = false;    // cl_speedjump: the easy jump asked for (sent only when set)
   // cl_pext_lagteleport: the moves in flight through a teleport turned with the server's
-  // (classic/protocol/lag_turn.hpp); off, the extension is not asked for either.
+  // (shooters_edge/classic/protocol/lag_turn.hpp); off, the extension is not asked for either.
   bool lag_turn = true;
   std::string password;
   // Through forwarders (qw_forward.hpp): the route after the first one, the server last
@@ -119,12 +120,13 @@ struct ClientConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): grou
   // THE CONTENT FETCHED before `prespawn`: the map and every model and sound of the lists the game
   // lacks (`read_file`, `files`), asked for one at a time; one the server refuses is passed over.
   bool fetch_content = true;
-  // THE MAP'S VERSIONS (classic/content/map_versions.hpp): the other versions of a map kept from
-  // servers before (path in the game, bytes), and the one the first `prespawn` sends: the version
-  // this server took last (`remembered`), else the player's own copy, else the next kept one; a
-  // version whose checksum is in `refused` (a server that said its map does not match) is passed
-  // over, and with none left the server's own is fetched (`keep_version` keeps it hidden beside
-  // the player's and returns its path) and sent. `use_map` tells the window which version to draw
+  // THE MAP'S VERSIONS (shooters_edge/classic/content/map_versions.hpp): the other versions of a
+  // map kept from servers before (path in the game, bytes), and the one the first `prespawn` sends:
+  // the version this server took last (`remembered`), else the player's own copy, else the next
+  // kept one; a version whose checksum is in `refused` (a server that said its map does not match)
+  // is passed over, and with none left the server's own is fetched (`keep_version` keeps it hidden
+  // beside the player's and returns its path) and sent. `use_map` tells the window which version to
+  // draw
   // ("" the player's own copy).
   std::function<std::vector<std::pair<std::string, std::vector<uint8_t>>>(const std::string& map)>
       map_versions;
@@ -346,9 +348,10 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   std::vector<std::string> local_commands;
   std::vector<ClientSound> heard;  // the sounds read this tick (cleared as the tick starts)
   float set_angles[3] = {};        // the server's last turn of the player (setangle), degrees
-  // The last turn's kind under the high-lag teleport (classic/protocol/lag_turn.hpp; -1 without
-  // it) and, for a teleport, how far it turned the view (degrees): the commands in flight are
-  // turned as it is read, and the view keeps the player's own turning since (`set_turn`).
+  // The last turn's kind under the high-lag teleport (shooters_edge/classic/protocol/lag_turn.hpp;
+  // -1 without it) and, for a teleport, how far it turned the view (degrees): the commands in
+  // flight are turned as it is read, and the view keeps the player's own turning since
+  // (`set_turn`).
   int set_kind = -1;
   float set_turn = 0;
   float movevars[10] = {800, 100, 320, 500, 10, 10, 10, 4, 4, 1};  // serverdata's, in its order
@@ -367,9 +370,9 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   int downloads_started =
       0;  // the download number of the last one asked for (each starts one more)
   std::map<std::string, std::vector<uint8_t>> downloaded;
-  // From a web address (classic/content/web_downloads.hpp): with the server's `*dlserver` or the
-  // player's `cl_http_url`, the files lacked are fetched from it first, `begin` held, the
-  // channel taking what it gives back; its lines for the player in `web.said`.
+  // From a web address (shooters_edge/classic/content/web_downloads.hpp): with the server's
+  // `*dlserver` or the player's `cl_http_url`, the files lacked are fetched from it first, `begin`
+  // held, the channel taking what it gives back; its lines for the player in `web.said`.
   ge::classic::content::WebDownloads web;
 
   // Voice.

@@ -1,8 +1,8 @@
-// Every classic-enhance effect a switch (genres/classic/enhance_switches.hpp; the bakes,
-// games/shooters_edge/classicenhance/switches.hpp): the catalog's ids are unique and each names a
-// field of its own; every group has switches and every switch a group; the cvars are named by the
-// ids, archived, at the catalog's defaults, and writing one writes the value; the bake switches
-// reach the pipeline's options.
+// Every classic-enhance effect a switch (games/shooters_edge/classic/enhance_switches.hpp; the
+// bakes, games/shooters_edge/classicenhance/switches.hpp): the catalog's ids are unique and each
+// names a field of its own; every group has switches and every switch a group; the cvars are named
+// by the ids, archived, at the catalog's defaults, and writing one writes the value; the bake
+// switches reach the pipeline's options.
 //
 // ge:summary Tests the classic-enhance switches' catalog, their cvars and their bake options
 // ge:keywords test classicenhance switches catalog cvar toggle bake options defaults

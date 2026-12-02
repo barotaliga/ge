@@ -16,12 +16,12 @@
 #include <utility>
 #include <vector>
 
-#include "classic/q2_look.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/q2/client/q2_flash_fx.hpp"
 #include "shooters_edge/q2/client/q2_model_fx.hpp"
 #include "shooters_edge/q2/client/q2_temp_fx.hpp"
+#include "shooters_edge/q2/defs/q2_look.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/rules_runner.hpp"

@@ -12,9 +12,9 @@
 #include <vector>
 
 #include "brush/lights.hpp"
-#include "classic/enhance/cache.hpp"
 #include "core/libm/libm.hpp"
 #include "lab/png.hpp"
+#include "shooters_edge/classic/enhance/cache.hpp"
 
 namespace ge::classicenhance {
 

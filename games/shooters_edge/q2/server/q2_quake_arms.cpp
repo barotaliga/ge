@@ -8,8 +8,8 @@
 
 #include <string_view>
 
-#include "classic/q1_arms.hpp"
 #include "core/prng.hpp"
+#include "shooters_edge/q1/defs/q1_arms.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_fight_kit.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"

@@ -1,7 +1,7 @@
-// Tests: Quake III Arena's player move (genres/classic/q3_move.hpp). The numbers its feel rests
-// on, each on a world small enough to work out by hand: a dropped player comes to rest an eighth
-// over the floor; a run levels off at 320 and stops; a jump adds 270 and must be pressed afresh;
-// hops straight on gain nothing and a turning jump gains a great deal; an 18-unit stair is
+// Tests: Quake III Arena's player move (games/shooters_edge/q3/defs/q3_move.hpp). The numbers its
+// feel rests on, each on a world small enough to work out by hand: a dropped player comes to rest
+// an eighth over the floor; a run levels off at 320 and stops; a jump adds 270 and must be pressed
+// afresh; hops straight on gain nothing and a turning jump gains a great deal; an 18-unit stair is
 // climbed and a 24-unit one is not; a ducked player is half as tall and a quarter as fast; a
 // slick floor barely grips; deep water sinks a still player slowly and the bank is jumped; a
 // landing says how hard it was; a command from the past does nothing and one far ahead is cut to
@@ -25,10 +25,10 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/q3_defs.hpp"
-#include "classic/q3_move.hpp"
-#include "classic/q3_move_scenarios.hpp"
 #include "golden.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/q3/defs/q3_move_scenarios.hpp"
 
 namespace {
 
@@ -353,7 +353,7 @@ TEST(every_recorded_scenario_holds_golden) {
   if (std::getenv("GE_GOLDEN_WRITE") != nullptr) {
     std::ofstream out(ge::test::root_path(kGolden));
     out << "# Quake III Arena's move over the recorded scenarios "
-           "(genres/classic/q3_move_scenarios):\n"
+           "(games/shooters_edge/q3/defs/q3_move_scenarios):\n"
            "# scenario, command, the hash of every state so far, origin, velocity, move flags and\n"
            "# time, ground, the events, the animations, the weapon, touches, water, xy speed.\n";
     for (const std::string& l : lines) out << l << "\n";

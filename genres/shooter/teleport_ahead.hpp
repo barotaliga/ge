@@ -7,7 +7,8 @@
 // THE TABLE (`Teleporter`): a box the server tests the player's box against (its own growth
 // included: `teleporter_at` adds the player's), where the player is put, the view he is turned
 // to, his velocity on arrival and a hold the move runs (Quake II's teleport pause; 0 none). A game
-// fills it from its own entities (genres/classic/teleporters.hpp: Quake's and Quake II's).
+// fills it from its own entities (games/shooters_edge/classic/teleporters.hpp: Quake's and Quake
+// II's).
 //
 // PUSHES (`push`): a push trigger (a wind tunnel, a jump pad) is an entry that only sets the
 // player's velocity, every command his box is in it, as the server's touch does after his move:

@@ -70,11 +70,11 @@
 #include <utility>
 #include <vector>
 
-#include "classic/locs.hpp"
-#include "classic/q2_move.hpp"
-#include "classic/weapon_predict.hpp"
 #include "server/sheet.hpp"
 #include "shooter/vec.hpp"
+#include "shooters_edge/classic/locs.hpp"
+#include "shooters_edge/classic/weapon_predict.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 #include "vfs/partial.hpp"
 #include "vfs/unpack.hpp"
 
@@ -293,8 +293,8 @@ struct DemoState {
   // The level's light styles as the server set them (Quake's light-style message, Quake II's
   // settings strings from 800): letters 'a' dark .. 'm' as baked .. 'z', ten a second; "" steady.
   std::array<std::string, kDemoLightStyles> light_styles;
-  // The level's place names as the recording kept them (`//loc` lines, genres/classic/locs.hpp);
-  // empty when it kept none.
+  // The level's place names as the recording kept them (`//loc` lines,
+  // games/shooters_edge/classic/locs.hpp); empty when it kept none.
   ge::classic::Locs places;
   double time = 0;   // the demo's clock, s
   sh::Vec3f eye;     // the view's eye, units
@@ -336,7 +336,7 @@ struct DemoState {
   // last one started on (the axe's swing); the window's hand fires on each (client/held.cpp).
   int own_shots = 0, own_shot_frame = 0;
   // Quake II: the player's move as the last frame sent it: its velocity, units/s, and its flags
-  // (genres/classic/q2_move.hpp's kSqDucked, kSqOnGround).
+  // (games/shooters_edge/q2/defs/q2_move.hpp's kSqDucked, kSqOnGround).
   sh::Vec3f q2_velocity;
   int q2_move_flags = 0;
   // Client: the player's velocity came in his last player state; single: in the clientdata.
@@ -353,9 +353,9 @@ struct DemoState {
   bool following = false;     // a game joined as a spectator: he follows a player, the view is his
   int32_t stats[kStatCount] = {};           // health, ammo, items ... (DemoStat)
   std::vector<std::string> models, sounds;  // precache lists, index 1 first ([0] is "")
-  // Client: the visible weapons' list the server stuffed (`//vwep`, classic/vweps.hpp), entry 0
-  // the body; emptied with each level's server data. A multiview recording names none: it is
-  // drawn with the fixed list (`demo_vweps`).
+  // Client: the visible weapons' list the server stuffed (`//vwep`,
+  // shooters_edge/classic/vweps.hpp), entry 0 the body; emptied with each level's server data. A
+  // multiview recording names none: it is drawn with the fixed list (`demo_vweps`).
   std::vector<std::string> vweps;
   std::vector<std::string> images;  // Quake II: the pictures it names (`pics/<name>.pcx`)
   std::string sky;                  // Quake II: the sky's name (its sides `env/<sky><side>`)

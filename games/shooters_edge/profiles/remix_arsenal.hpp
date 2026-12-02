@@ -1,9 +1,10 @@
 // CLASSIC REMIX'S ARSENALS: a game's rules with another game's things (`cr_items`,
 // docs/goals/M18u.md). A weapon swapped in is the other game's weapon whole: Quake II's weapons in
-// Quake's rules fire by Quake II's own hand and shots (`q2_worn`, classic/q2_arms.hpp: frames,
-// refire, damage, spreads, missiles, blasts, hits, sounds), on the ammunition of Quake's that
-// stands for theirs. The map keeps its class names, so its items stand where they always have; each
-// weapon's view model and pickup, and each armour's model and pickup sound, are the other game's.
+// Quake's rules fire by Quake II's own hand and shots (`q2_worn`,
+// shooters_edge/q2/defs/q2_arms.hpp: frames, refire, damage, spreads, missiles, blasts, hits,
+// sounds), on the ammunition of Quake's that stands for theirs. The map keeps its class names, so
+// its items stand where they always have; each weapon's view model and pickup, and each armour's
+// model and pickup sound, are the other game's.
 //
 // - **By role** (`kRemixArsenals`): the weapon in a slot takes the other game's weapon of the
 //   same place, as the item table does (profiles/remix.hpp: the nail weapons the bullet ones, the
@@ -28,10 +29,10 @@
 #include <span>
 #include <string_view>
 
-#include "classic/q2_arms.hpp"
-#include "classic/q2_body.hpp"
-#include "classic/q2_move.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
+#include "shooters_edge/q2/defs/q2_arms.hpp"
+#include "shooters_edge/q2/defs/q2_body.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 
 namespace shooters_edge::profiles {
 
@@ -40,10 +41,11 @@ namespace shooters_edge::profiles {
 inline constexpr int32_t kQ2Lift = 15;
 
 // A slot of the classic rules holding Quake II's weapon `id` whole: the rules fire it by Quake II's
-// own hand and shots (classic/q2_arms.hpp: its frames, refire, damage, spreads, missiles, blasts,
-// hits and sounds), spending `ammo` (Quake's kind that stands for Quake II's) a shot as Quake II
-// does. The row's refire is the weapon's period for a reader (the hand keeps its own time); its
-// pellets, damage, spread, reach, life and splash are the hand's, so the row leaves them 0.
+// own hand and shots (shooters_edge/q2/defs/q2_arms.hpp: its frames, refire, damage, spreads,
+// missiles, blasts, hits and sounds), spending `ammo` (Quake's kind that stands for Quake II's) a
+// shot as Quake II does. The row's refire is the weapon's period for a reader (the hand keeps its
+// own time); its pellets, damage, spread, reach, life and splash are the hand's, so the row leaves
+// them 0.
 constexpr WeaponRow q2_worn(int32_t slot, ge::classic::Q2ArmId id, Ammo ammo, std::string_view view,
                             std::string_view fire_sound, std::string_view missile,
                             std::string_view land_sound, std::string_view blast_sound,
@@ -327,7 +329,8 @@ using MoveFeel = ge::classic::Q2Feel;
 inline constexpr MoveFeel kQ1Feel{320, 4, 10, false, 0.7f, 4, 310, false};
 
 // A view model whose file holds every animation: the frame it rests on and its firing frames,
-// and the weapon of Quake II's it is (its hand's runs and its kick, genres/classic/q2_arms.hpp).
+// and the weapon of Quake II's it is (its hand's runs and its kick,
+// games/shooters_edge/q2/defs/q2_arms.hpp).
 struct HeldFrames {
   std::string_view model;
   int rest = 0;        // the first idle frame

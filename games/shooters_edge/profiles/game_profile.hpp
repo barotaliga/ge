@@ -1,8 +1,8 @@
 // A CLASSIC GAME'S GAME HALF: what Shooter's Edge does with a classic game's content, one row of
-// data a game beside its content row (genres/classic/content/profile.hpp: where the files are
-// and what kind each is). The window, the menu, the server and the labs read the row instead of
-// writing a file name or a map into their code, so a second classic game is a second row here
-// and a second there (docs/shooters-edge.md § Profiles).
+// data a game beside its content row (games/shooters_edge/classic/content/profile.hpp: where the
+// files are and what kind each is). The window, the menu, the server and the labs read the row
+// instead of writing a file name or a map into their code, so a second classic game is a second row
+// here and a second there (docs/shooters-edge.md § Profiles).
 //
 // - **Programs**: each mode's program files, looked for in order through the game's search path
 //   (client/files.hpp: a mod's folder over the base) by the game's adapter
@@ -45,8 +45,8 @@
 #include <span>
 #include <string_view>
 
-#include "classic/content/profile.hpp"
-#include "classic/rulesets.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/items.hpp"
 #include "shooters_edge/profiles/words.hpp"
@@ -85,7 +85,7 @@ constexpr std::string_view form_name(ProgramForm f) {
 }
 
 struct GameProfile {
-  std::string_view id;  // the content row's id (classic/content/profile.hpp)
+  std::string_view id;  // the content row's id (shooters_edge/classic/content/profile.hpp)
   std::span<const ProgramFile> multiplayer_programs;    // looked for in order
   std::span<const ProgramFile> single_player_programs;  // looked for in order
   std::string_view fallback_map;                        // with no start map; "" none
@@ -136,7 +136,8 @@ struct GameProfile {
   // figure under players/ (Quake II's), so a Quake figure in the list is a set piece (classic
   // remix's bodies, profiles/remix_arsenal.hpp).
   std::string_view player_model = "progs/player.mdl";
-  // The rulesets its players play under (genres/classic/rulesets.hpp); null: QuakeWorld's book.
+  // The rulesets its players play under (games/shooters_edge/classic/rulesets.hpp); null:
+  // QuakeWorld's book.
   std::span<const ge::console::Ruleset> (*rulesets)() = nullptr;
 };
 

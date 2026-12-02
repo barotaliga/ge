@@ -13,11 +13,11 @@
 #include <span>
 #include <vector>
 
-#include "classic/enhance/cached.hpp"
-#include "classic/enhance/shells.hpp"
-#include "classic/q2_loop_merge.hpp"
 #include "core/math.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/enhance/shells.hpp"
 #include "shooters_edge/profiles/remix_sounds.hpp"
+#include "shooters_edge/q2/defs/q2_loop_merge.hpp"
 #include "vfs/search.hpp"
 
 namespace shooters_edge::client {
@@ -337,7 +337,8 @@ void DemoSounds::static_loops(const DemoState& s) {
   // own. The first try may take the quietest slot; a loop that lost its slot or found none
   // starts again once a slot is free, so two loops never take a slot from each other in turn.
   // Quake's (no Quake II switches): the looped statics of one file are one voice, played by the
-  // first of them (its lead) and steered to the merged ears (classic/q2_loop_merge.hpp).
+  // first of them (its lead) and steered to the merged ears
+  // (shooters_edge/q2/defs/q2_loop_merge.hpp).
   const size_t n = s.static_sounds.size();
   if (static_ever_.size() < n) static_ever_.resize(n, 0);
   const bool merge = q2_ == nullptr;

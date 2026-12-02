@@ -182,7 +182,8 @@ void run(ge::lab::Lab& lab) {
       std::string what = id;
       what.append(": ").append(p);
       lab.fail(what,
-               "fix the words in genres/classic/enhance_switches.cpp or menu.cpp; rerun `make lab "
+               "fix the words in games/shooters_edge/classic/enhance_switches.cpp or menu.cpp; "
+               "rerun `make lab "
                "LAB=classic-menu`. Skill: classicenhance.");
     }
     MenuView view;
@@ -310,7 +311,7 @@ const ge::lab::LabSpec kSpec{
     ge::lab::LabKind::picture,
     "game:shooters_edge",
     "games/shooters_edge/classicenhance/menu.hpp, games/shooters_edge/classicenhance/progress.hpp, "
-    "genres/classic/enhance_switches.hpp",
+    "games/shooters_edge/classic/enhance_switches.hpp",
     "classicenhance",
     "Does the classic-enhance menu read at a desktop's and a phone's size, can the player watch "
     "every stage of the enhancing until it is done, and is every enhancement a switch?",

@@ -45,7 +45,7 @@
 #include <cstdint>
 #include <string_view>
 
-#include "classic/q2_fx_switches.hpp"
+#include "shooters_edge/q2/defs/q2_fx_switches.hpp"
 
 namespace shooters_edge::client {
 

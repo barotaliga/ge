@@ -13,7 +13,7 @@
 #include "assets/pcx.hpp"
 #include "audio/synth.hpp"
 #include "check.hpp"
-#include "classic/content/cin.hpp"
+#include "shooters_edge/classic/content/cin.hpp"
 #include "shooters_edge/client/cinematic.hpp"
 #include "vfs/pak.hpp"
 

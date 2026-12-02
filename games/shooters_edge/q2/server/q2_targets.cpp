@@ -15,9 +15,9 @@
 #include <utility>
 
 #include "brush/map.hpp"
-#include "classic/q2_names.hpp"
 #include "core/libm/libm.hpp"
 #include "core/prng.hpp"
+#include "shooters_edge/q2/defs/q2_names.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_event.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"

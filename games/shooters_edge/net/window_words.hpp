@@ -19,7 +19,7 @@
 
 #include <string>
 
-#include "classic/content/files.hpp"
+#include "shooters_edge/classic/content/files.hpp"
 
 namespace ge::console {
 class Console;
@@ -49,8 +49,8 @@ void wire_team_chat(client::TeamChat& chat, client::Listen& listen, Remote& remo
 // THE FILES OF A SERVER JOINED: `remote`'s reads (a server's game folder: the window's own search
 // path `files` when it is the same game or the base, else that folder under `basedir`, mounted
 // once) and its downloads (back into the archive they came from, else at their place in the game's
-// folder; genres/classic/content/downloads.hpp), `locs_fetched` set when a map's place names come.
-// `basedir`, `game` and `profile` (the window's, as they change) must outlive `remote`.
+// folder; games/shooters_edge/classic/content/downloads.hpp), `locs_fetched` set when a map's place
+// names come. `basedir`, `game` and `profile` (the window's, as they change) must outlive `remote`.
 void wire_remote_files(Remote& remote, ge::classic::content::SearchPath& files,
                        const std::string& basedir, const std::string& game,
                        const std::string& profile, bool& locs_fetched);

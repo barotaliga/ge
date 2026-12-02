@@ -9,7 +9,7 @@
 #include <cstdio>
 #include <initializer_list>
 
-#include "classic/protocol/wire.hpp"
+#include "shooters_edge/classic/protocol/wire.hpp"
 
 namespace shooters_edge::server {
 

@@ -15,8 +15,8 @@
 
 #include "brush/cells.hpp"
 #include "brush/read.hpp"
-#include "classic/content/profile.hpp"
 #include "progs/entity_text.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/held.hpp"
