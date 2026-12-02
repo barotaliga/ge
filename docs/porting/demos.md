@@ -26,12 +26,12 @@ with sound. Each game's format is its own; what a player DOES with a demo is the
 
 ## Each game's
 
-| | Quake | Quake II | Next |
-| --- | --- | --- | --- |
-| Formats | single-player demo, client recording, multiview; with voice (`client/demo.hpp`, `demo_single.cpp`, `demo_client.cpp`, `demo_multiview.cpp`, `net/qw_record.hpp`) | its client recording and its multiview (`q2_demo_dm2.cpp`, `q2_demo_mvd2.hpp`, `q2/server/q2_mvd2.hpp`, `q2/client/q2_demo.hpp`) | its own, read into the same transport |
-| Conversion | `demo_convert_*.cpp` | `q2_demo_convert.cpp`, `q2_demo_convert_ext.cpp` | its converter to and from replay file v2 |
-| TV faces | `net/qw_tv.hpp`, `qw_tv_udp.hpp`, `qw_qtv.hpp`, `qw_watch.hpp`, `qw_watcher.hpp`, `qw_game_tv.hpp` | `q2/net/q2_tv_face.hpp`, `q2_tv_relay.hpp`, `q2_tv_demo.hpp`, `q2_game_tv.hpp` | its face for its stock clients |
-| Forward | `net/qw_forward.hpp` | through the same | its face |
+| | Quake | Quake II | Quake III Arena | Next |
+| --- | --- | --- | --- | --- |
+| Formats | single-player demo, client recording, multiview; with voice (`client/demo.hpp`, `demo_single.cpp`, `demo_client.cpp`, `demo_multiview.cpp`, `net/qw_record.hpp`) | its client recording and its multiview (`q2_demo_dm2.cpp`, `q2_demo_mvd2.hpp`, `q2/server/q2_mvd2.hpp`, `q2/client/q2_demo.hpp`) | its client recording read (`q3/client/q3_demo_dm68.hpp`, protocols 66 to 68: blocks of server messages into a client's stream); played through the shared transport: open | its own, read into the same transport  |
+| Conversion | `demo_convert_*.cpp` | `q2_demo_convert.cpp`, `q2_demo_convert_ext.cpp` | open | its converter to and from replay file v2  |
+| TV faces | `net/qw_tv.hpp`, `qw_tv_udp.hpp`, `qw_qtv.hpp`, `qw_watch.hpp`, `qw_watcher.hpp`, `qw_game_tv.hpp` | `q2/net/q2_tv_face.hpp`, `q2_tv_relay.hpp`, `q2_tv_demo.hpp`, `q2_game_tv.hpp` | open | its face for its stock clients  |
+| Forward | `net/qw_forward.hpp` | through the same | open | its face  |
 
 ## Adding a game
 
@@ -67,14 +67,15 @@ with sound. Each game's format is its own; what a player DOES with a demo is the
 ## Gaps
 
 - An item's return as an event in Quake II's recordings; Quake II's effects carry no normal.
-- The third game's recordings.
+- Quake III Arena's recordings are read (`se-q3-demo`) but not yet played by the window, converted
+  or broadcast.
 
 ## Labs and tests
 
 `se-demo`, `se-demos`, `se-demo-convert`, `se-demo-pack`, `se-demo-eyes`, `se-demo-smooth`,
 `se-record`, `se-q2-record`, `se-tv`, `se-tv-node`, `se-tv-netgame`, `se-q2-tv`,
-`se-demo-video`, `se-highlights`, `se-timedemo`, `hub-radar`, `se-live-map`;
-`tests/shooters_edge_demo_mvd2_test.cpp`.
+`se-demo-video`, `se-highlights`, `se-timedemo`, `hub-radar`, `se-live-map`, `se-q3-demo`;
+`tests/shooters_edge_demo_mvd2_test.cpp`, `tests/shooters_edge_q3_demo_test.cpp`.
 
 ## Lessons
 

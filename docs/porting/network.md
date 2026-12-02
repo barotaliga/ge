@@ -30,11 +30,11 @@ server's behaviour is [`server.md`](server.md); recordings and TV are [`demos.md
 
 ## Each game's
 
-| | Quake | Quake II | Next: the third | Next: the sector family |
+| | Quake | Quake II | Quake III Arena | Next: the sector family |
 | --- | --- | --- | --- | --- |
-| Wire, version, ports | `net/qw_wire.hpp`, `qw_svc.hpp`, `qw_delta.hpp` | `q2/net/q2_net.hpp`, `q2/server/q2_wire.hpp` (protocol 34) | its own (Huffman-coded, delta snapshots: a reader's facts first) | its own (peer-to-peer lockstep in the original: `engine/net/lockstep.hpp` exists) |
-| Server end | `net/qw_server.hpp` | `q2/net/q2_net_server.hpp` | its own | its own |
-| Client end | `net/qw_client.hpp`, `qw_remote.hpp`; Quake's own protocol 15 (a server on port 26000) by `net/q1_remote.hpp` | `q2/net/q2_client.hpp`, `q2_remote.hpp`; protocols 35 and 36 read by `q2/net/q2_proto_in.hpp`, which rewrites each message into protocol 34 so one reader (`q2/client/q2_demo_dm2.cpp`) serves every server and a recording stays 34 | its own | its own |
+| Wire, version, ports | `net/qw_wire.hpp`, `qw_svc.hpp`, `qw_delta.hpp` | `q2/net/q2_net.hpp`, `q2/server/q2_wire.hpp` (protocol 34) | `q3/server/q3_bits.hpp` (the bit stream and its prefix code), `q3_delta.hpp` (entities, the player's state and commands over field tables), `q3_server_message.hpp` (game state, snapshots, server commands; what a client keeps), `q3_channel.hpp` (sequence, qport, pieces, the mask): protocol 68 | its own (peer-to-peer lockstep in the original: `engine/net/lockstep.hpp` exists) |
+| Server end | `net/qw_server.hpp` | `q2/net/q2_net_server.hpp` | open (M65) | its own |
+| Client end | `net/qw_client.hpp`, `qw_remote.hpp`; Quake's own protocol 15 (a server on port 26000) by `net/q1_remote.hpp` | `q2/net/q2_client.hpp`, `q2_remote.hpp`; protocols 35 and 36 read by `q2/net/q2_proto_in.hpp`, which rewrites each message into protocol 34 so one reader (`q2/client/q2_demo_dm2.cpp`) serves every server and a recording stays 34 | open (M65) | its own |
 | Extensions | `net/qw_ext.hpp`: the `x`, `x2`, `z` families and our `ge` set in `*ge_ext` | the `ge` set in `*ge_ext`, its own message ids in the unused range | the `ge` set by its own carrier | ours |
 
 ## Our extensions
@@ -97,18 +97,26 @@ The checklist for a new extension, in every game that gets it:
 
 - Prediction and the inventory on a joined Quake II server (#1112), a per-client PVS cut, the
   normals table for a spark's direction (Quake II's effects carry no surface normal).
-- The third game's protocol; the sector family's lockstep.
+- Quake III Arena's live ends (the handshake, a client's messages, downloads) on its codec, and its
+  fold into the native protocol; the sector family's lockstep.
 - A Quake server of protocol 15 is joined without prediction: the window draws what it is sent,
   as a demo of that protocol plays (`net/q1_remote.hpp`; the transport's facts are
   `porting/shooters-edge/netgame-transport.md`).
 
 ## Labs and tests
 
-`se-net`, `se-q2-net`, `se-interop`, `se-parity`, `se-remote`, `se-reach`, `net-link`, `cheats`;
-`tests/shooters_edge_qw_wire_test.cpp`, `tests/shooters_edge_q2_net_test.cpp`.
+`se-net`, `se-q2-net`, `se-interop`, `se-parity`, `se-remote`, `se-reach`, `net-link`, `cheats`,
+`se-q3-demo`;
+`tests/shooters_edge_qw_wire_test.cpp`, `tests/shooters_edge_q2_net_test.cpp`,
+`tests/shooters_edge_q3_delta_test.cpp`, `tests/shooters_edge_q3_server_message_test.cpp`,
+`tests/shooters_edge_q3_channel_test.cpp`.
 
 ## Lessons
 
+- A protocol's writer is proved against the other program's by reading a recording that program
+  made and writing every message again from what the reader holds: the bytes must be the file's.
+  What cannot match is then a short, named list (Quake III Arena: a field sent that changed
+  nothing, the unwritten byte past a message's last bit), never "close enough".
 - Lift a feature's logic into a game-neutral core and make each game's server a thin wrapper that
   supplies only what differs (its protocol ids, what a team is): voice and `say_near` reached the
   Quake II that way.

@@ -1,0 +1,31 @@
+// A SCRIPTED QUAKE III ARENA RECORDING, written by the server messages' own writers: what the
+// tests and the labs read where no pack is at hand. The recording player runs a circle among four
+// resting items (each with a baseline, so they cost a snapshot nothing), another player crosses
+// the room, rockets are launched, fly on a path of their own and are removed, and the server says
+// a line now and then. Snapshots are deltas from two messages back, as over a real link; a
+// message can be lost every so often, and the snapshots after it are deltas from an older one.
+//
+// ge:summary A scripted Quake III Arena recording for tests and labs, by the messages' writers
+// ge:keywords q3 demo dm_68 fixture script write_q3_demo q3demoscript lost-message delta-base
+// ge:skill shooter replay net testing
+// ge:test tests/shooters_edge_q3_demo_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace shooters_edge::client {
+
+struct Q3DemoScript {
+  std::string map = "q3dm17";
+  int snapshots = 200;
+  int step_ms = 50;       // between snapshots
+  int first_message = 7;  // the first block's sequence
+  int lose_every = 0;     // a message lost at every this many (0: none)
+  int whole_every = 0;    // a snapshot from nothing at every this many (0: only the first)
+};
+
+std::vector<uint8_t> write_q3_demo(const Q3DemoScript& script);
+
+}  // namespace shooters_edge::client
