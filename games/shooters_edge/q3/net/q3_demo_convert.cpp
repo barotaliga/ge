@@ -368,7 +368,8 @@ namespace {
 // A piece's file name: the map, the slot and the player's name in letters a file takes.
 std::string piece_name(const Q3TvState& s, int player) {
   std::string who;
-  for (const char c : q3_info_value(s.strings[size_t(server::kQ3CsPlayers + player)], "n")) {
+  for (const char c :
+       q3_info_value(s.strings[size_t(server::kQ3CsPlayers) + size_t(player)], "n")) {
     const bool plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
     if (c == '^') continue;  // a colour's mark
     who += plain ? c : '_';
