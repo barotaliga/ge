@@ -55,6 +55,7 @@ struct Play final : DemoModuleState {
   Q3Standing stood;
   int32_t stood_for = -1;
   Q3Announced announced;
+  Q3CountDown count_down;
   std::unique_ptr<DemoModuleState> clone() const override { return std::make_unique<Play>(*this); }
 };
 
@@ -139,6 +140,7 @@ void new_level(Demo& d, Play& p) {
   for (const std::string_view hum : q3_hums()) s.sounds.emplace_back(hum);
   p.stood_for = -1;
   p.announced = {};
+  p.count_down = {};
   for (size_t i = 0; i < kSlots; i++) read_player(s, i, g.strings[size_t(kQ3CsPlayers) + i]);
   s.entities.assign(size_t(gc::kQ3MaxEntities), DemoEntity{});
   s.players.assign(kSlots, DemoEntity{});
@@ -269,8 +271,9 @@ void announce(DemoState& s, Play& p, const gc::Q3PlayerState& me, int32_t time) 
   const bool known = p.stood_for == me.client;
   p.stood = ask.now;
   p.stood_for = me.client;
-  if (!known) return;
   const std::vector<std::string>& words = p.reader.stream.game.strings;
+  std::vector<Q3SoundCue> cues;
+  q3_count_down(net::q3_number(words[size_t(kQ3CsWarmUp)]), time, p.count_down, cues);
   const std::string& info = words[size_t(net::kQ3CsServerInfo)];
   const int32_t game_type = net::q3_number(info_get(info, "g_gametype"));
   ask.teams = game_type >= gc::kQ3GameTeam;
@@ -281,8 +284,7 @@ void announce(DemoState& s, Play& p, const gc::Q3PlayerState& me, int32_t time) 
   ask.time_limit = net::q3_number(info_get(info, "timelimit"));
   ask.frag_limit = net::q3_number(info_get(info, "fraglimit"));
   ask.top_score = net::q3_number(words[size_t(kQ3CsScores1)]);
-  std::vector<Q3SoundCue> cues;
-  q3_announce(ask, p.announced, cues);
+  if (known) q3_announce(ask, p.announced, cues);
   DemoSound sound;
   sound.entity = me.client;
   sound.origin = {me.origin[0], me.origin[1], me.origin[2]};

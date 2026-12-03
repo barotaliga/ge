@@ -6,8 +6,10 @@
 // ge:test tests/shooters_edge_q3_announcer_test.cpp
 #include "shooters_edge/q3/client/q3_announcer.hpp"
 
+#include <algorithm>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 
@@ -117,6 +119,21 @@ void q3_announce(const Q3AnnounceAsk& ask, Q3Announced& said, std::vector<Q3Soun
       }
     }
   }
+}
+
+void q3_count_down(int32_t starts, int32_t time_ms, Q3CountDown& kept,
+                   std::vector<Q3SoundCue>& out) {
+  constexpr std::string_view kSeconds[] = {"feedback/one.wav", "feedback/two.wav",
+                                           "feedback/three.wav"};
+  const int32_t before = std::exchange(kept.starts, starts);
+  if (starts != before) kept.second = -1;
+  if (starts <= 0) {
+    if (starts == 0 && before > 0) say(out, "feedback/fight.wav");
+    return;
+  }
+  if (before <= 0) say(out, "feedback/prepare.wav");
+  const int32_t second = std::max(0, (starts - time_ms) / 1000);
+  if (std::exchange(kept.second, second) != second && second < 3) say(out, kSeconds[second]);
 }
 
 }  // namespace shooters_edge::client

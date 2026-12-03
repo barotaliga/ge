@@ -16,12 +16,16 @@
 // A frame on which the player's team changed says nothing: the counts are another side's. A
 // match that is ending says only the hits.
 //
-// NOT HERE: the count down before a match, and one award spoken after another (two on one frame
-// start together; the later takes the channel).
+// `q3_count_down` is the match about to begin, told by the server's word for when: "prepare" as
+// a count down is set, "three", "two", "one" as its last seconds start, "fight" as it ends.
+//
+// NOT HERE: one award spoken after another (two on one frame start together; the later takes
+// the channel).
 //
 // ge:summary Quake III Arena's announcer: hits, awards, the lead, time and frags left, as cues
 // ge:keywords q3 announcer q3_announce feedback hit-sound award impressive excellent humiliation
 // ge:keywords lead-change frag-limit time-limit sudden-death flag denied
+// ge:keywords q3_count_down count-down warm-up prepare fight
 // ge:skill shooter audio
 // ge:test tests/shooters_edge_q3_announcer_test.cpp
 #pragma once
@@ -62,5 +66,15 @@ struct Q3AnnounceAsk {
 };
 
 void q3_announce(const Q3AnnounceAsk& ask, Q3Announced& said, std::vector<Q3SoundCue>& out);
+
+// The count down as last heard.
+struct Q3CountDown {
+  int32_t starts = 0;   // the server's word a frame ago: when the match starts; 0 none, <0 waiting
+  int32_t second = -1;  // the second last spoken
+};
+
+// `starts` is the server's word now, `time_ms` the frame's time on the same clock.
+void q3_count_down(int32_t starts, int32_t time_ms, Q3CountDown& kept,
+                   std::vector<Q3SoundCue>& out);
 
 }  // namespace shooters_edge::client

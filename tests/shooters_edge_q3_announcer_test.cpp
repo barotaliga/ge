@@ -126,4 +126,28 @@ TEST(the_time_and_the_frags_left_are_each_said_once_a_level) {
   CHECK(said(ask, kept) == Names{"feedback/1_frag.wav"});
 }
 
+TEST(a_count_down_says_prepare_its_last_three_seconds_and_fight) {
+  cl::Q3CountDown kept;
+  const auto heard = [&kept](int32_t starts, int32_t time) {
+    std::vector<cl::Q3SoundCue> cues;
+    cl::q3_count_down(starts, time, kept, cues);
+    Names names;
+    for (const cl::Q3SoundCue& cue : cues) names.push_back(cue.name);
+    return names;
+  };
+  CHECK(heard(0, 1000).empty());
+  CHECK(heard(-1, 2000).empty());  // waiting for players
+  CHECK(heard(20000, 10000) == Names{"feedback/prepare.wav"});
+  CHECK(heard(20000, 16999).empty());
+  CHECK(heard(20000, 17001) == Names{"feedback/three.wav"});
+  CHECK(heard(20000, 17500).empty());
+  CHECK(heard(20000, 18100) == Names{"feedback/two.wav"});
+  CHECK(heard(20000, 19100) == Names{"feedback/one.wav"});
+  CHECK(heard(20000, 20100).empty());  // the server has not said so yet
+  CHECK(heard(0, 20200) == Names{"feedback/fight.wav"});
+  CHECK(heard(0, 20300).empty());
+  // A count down joined in its last seconds says the word and the second together.
+  CHECK((heard(30000, 28500) == Names{"feedback/prepare.wav", "feedback/two.wav"}));
+}
+
 }  // namespace
