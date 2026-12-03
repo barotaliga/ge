@@ -354,6 +354,7 @@ struct WorldModels {
   std::vector<SkinFile> skin_files;
   const SearchPath* files = nullptr;
   std::vector<uint8_t> palette;
+  bool skin_fullbrights = true;  // false: a worn skin's fullbright range lit as the rest of it
   struct Slots {
     std::vector<uint32_t> of_file, file_in;  // a file's slot; a slot's file
     std::vector<uint64_t> used;              // the frame each slot was last worn
@@ -395,6 +396,7 @@ struct ModelsRead {
   std::vector<SkinFile> skin_files;
   const SearchPath* files = nullptr;  // where the skins are read from (it outlives the models)
   std::vector<uint8_t> palette;
+  bool skin_fullbrights = true;  // the game's (GameProfile::skin_fullbrights)
 };
 // Reads `load.names` through `game`'s adapter and `palette`; a file missing or refused is
 // reported once and drawn as nothing.

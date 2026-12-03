@@ -576,6 +576,7 @@ uint32_t worn_slot(ge::gpu::Device& d, WorldModels& m, uint32_t file) {
     s.failed[file] = true;
     return gr::kNoSlot;
   }
+  if (!m.skin_fullbrights) models::plain_fullbrights(skin);
   // The slot worn longest ago (one never used first); never one worn this frame.
   uint32_t slot = 0;
   for (uint32_t i = 1; i < s.used.size(); i++)
@@ -747,6 +748,7 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
                        const br::Map& map, const ModelLoad& load, const GameAdapter& game) {
   ModelsRead m;
   m.alias_pitch_up = !game.pitch_down;
+  m.skin_fullbrights = game.game == nullptr || game.game->skin_fullbrights;
   const std::string_view own_player = game.game != nullptr ? game.game->player_model : kPlayerModel;
   std::vector<gr::MorphModel>& morphs = m.morphs;
   // The skins with enhanced copies: the morph model, its pack's own skin, the copy and its scale.
@@ -868,6 +870,7 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
       bool any_stand_in = false;
       for (size_t s = 0; s < std::max<size_t>(1, model.skins.size()); s++) {
         morphs.push_back(models::morph_from_alias(model, palette, int(s)));
+        if (!m.skin_fullbrights) models::plain_fullbrights(morphs.back().skin);
         if (s == 0) k.glow_share = models::glow_colour(morphs.back().skin, k.glow_rgb);
         if (s < opened.skins.size() && opened.skins[s].width > 0) {
           stood_in.emplace_back(morphs.size() - 1, morphs.back().skin);
@@ -967,6 +970,9 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
                              std::to_string(enhanced.size()) + " skins enhanced from " +
                              load.cache.string());
   }
+  // Every skin read above (the figures', the enhanced ones') lit whole in a game without them.
+  if (!m.skin_fullbrights)
+    for (gr::MorphModel& mm : morphs) models::plain_fullbrights(mm.skin);
   m.glow_disc = uint32_t(frames.size());  // gl_flashblend's disc, whatever the map holds
   frames.push_back(gr::glow_disc_frame(kGlowDiscPx));
   m.ramps = models::palette_ramps(palette);
@@ -995,6 +1001,7 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
   m.skin_files = std::move(read.skin_files);
   m.files = read.files;
   m.palette = std::move(read.palette);
+  m.skin_fullbrights = read.skin_fullbrights;
   m.slots = {};
   const std::vector<gr::MorphModel>& morphs = read.morphs;
   const std::vector<gr::SpriteFrame>& frames = read.frames;

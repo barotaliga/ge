@@ -71,7 +71,8 @@ args=(--map "$map" --skill "$skill" --fixed --ents "$list" --shot-at "$last" --n
 run=(python3 tools/agentshot.py)
 if [[ "$game" == q2 && "${renderer:-gl}" == gl ]]; then
   args+=(--renderer gl)
-  [[ -z "${DISPLAY:-}" ]] && run=(xvfb-run -a "${run[@]}")  # GL needs a display: a virtual one
+  # GL needs a display: on Linux without one, a virtual one (macOS opens its own window)
+  [[ -z "${DISPLAY:-}" && "$(uname)" == Linux ]] && run=(xvfb-run -a "${run[@]}")
 else
   [[ "$game" == q2 ]] && args+=(--renderer soft)
   export SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-dummy}"

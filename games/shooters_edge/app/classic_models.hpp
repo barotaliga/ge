@@ -64,6 +64,10 @@ ge::render::MorphModel morph_from_alias(const ge::morph::Model& model,
 // the fullbright range glowing, the shirt's and the pants' rows tinted.
 ge::render::MorphSkin skin_of_indices(std::span<const uint8_t> indices, uint32_t width,
                                       uint32_t height, std::span<const uint8_t> palette);
+// The fullbright range's texels of `skin` (marked `kMarkGlow`) lit as the rest of it: a game whose
+// skins' last palette rows are ordinary colours (GameProfile::skin_fullbrights false). Tints and
+// holes are left as they are.
+void plain_fullbrights(ge::render::MorphSkin& skin);
 
 // A PLAYER'S OWN SKIN: a picture of palette indices (a `skins/<name>.pcx`, its own palette
 // ignored) laid at the top left of a kPlayerPictureWidth x kPlayerPictureHeight field of index 0,

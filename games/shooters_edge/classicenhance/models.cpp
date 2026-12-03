@@ -76,6 +76,10 @@ bool write_model(const vfs::PakEntry& e, const vfs::Pak& pak, std::span<const ui
     // The skin beside the model too, for a game that draws the pack's own model with it.
     const std::string k = std::to_string(skins.size() - 1);
     const fs::path skin = dir / "models" / name / ("skin" + k + ".png");
+    if (skins.back().glow_png.empty()) {  // an earlier run's glow, no longer made, is not read
+      std::error_code gone;
+      fs::remove(dir / "models" / name / ("glow" + k + ".png"), gone);
+    }
     if (!classic::write_whole(skin, skins.back().png) ||
         (!skins.back().glow_png.empty() &&
          !classic::write_whole(dir / "models" / name / ("glow" + k + ".png"),
