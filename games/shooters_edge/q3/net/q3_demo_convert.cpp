@@ -413,6 +413,14 @@ bool q3_replay_export(std::span<const uint8_t> replay, int player, std::vector<Q
         fresh.made.player = int(p);
         fresh.made.map = q3_info_value(state.strings[kQ3CsServerInfo], "mapname");
         fresh.made.name = piece_name(state, int(p));
+        const std::string said =
+            q3_info_value(state.strings[size_t(server::kQ3CsPlayers) + p], "n");
+        for (size_t k = 0; k < said.size(); k++) {
+          if (said[k] == '^' && k + 1 < said.size())
+            k++;  // a colour's mark and its digit
+          else
+            fresh.made.player_name += said[k];
+        }
         fresh.out.file = &fresh.made.bytes;
         eyes[p] = &fresh;
       }
