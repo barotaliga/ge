@@ -61,11 +61,14 @@ int monster(Fixture& fx, sh::Vec3f at, int flags = sh::kFlagOnGround) {
 }  // namespace
 
 TEST(angles_wrap_on_the_16_bit_grid) {
-  CHECK(sv::wrap_angle(-90) == 270.0f);
-  CHECK(sv::wrap_angle(360) == 0.0f);
-  CHECK(sv::wrap_angle(45) == 45.0f);
-  const float step = static_cast<float>(360.0 / 65536.0);
-  CHECK(sv::wrap_angle(step * 1.5f) == step);
+  // A quarter turn back comes round, a whole turn is none, and an angle on the grid stays.
+  const float quarter = 90, whole = 4 * quarter;
+  CHECK(sv::wrap_angle(-quarter) == whole - quarter);
+  CHECK(sv::wrap_angle(whole) == 0.0f);
+  CHECK(sv::wrap_angle(quarter / 2) == quarter / 2);
+  // The grid is a turn in 2^16 steps; an angle between two of them falls to the lower.
+  const float step = std::ldexp(whole, -16);
+  CHECK(sv::wrap_angle(step + step / 2) == step);
 }
 
 TEST(changeyaw_turns_the_short_way_at_its_speed) {
