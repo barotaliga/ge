@@ -92,7 +92,8 @@ struct Q3Serve {
 };
 
 // The server end opened on `socket` with no level yet: clients may connect and are sent nothing
-// but empty snapshots until one starts.
+// but empty snapshots until one starts. A `serve.game` made before the call is kept with its
+// settings (an owner binds them to its console); else the rules are made with `config.rules`.
 bool q3_serve_open(Q3Serve& serve, ge::net::Transport& socket, const Q3ServeConfig& config,
                    std::string& error);
 // Starts `map_name`: `entities` its entity text, `collide` the collision it is played through,
@@ -105,6 +106,9 @@ void q3_serve_restart(Q3Serve& serve);
 void q3_serve_frame(Q3Serve& serve, int64_t now_us);
 // What `slot`'s client sees now; false for a slot with no player in the match.
 bool q3_serve_view(Q3Serve& serve, int slot, Q3View& view);
+// The rules' settings were changed by their owner: the two texts the server writes itself are
+// written again and, when one moved, told to the clients.
+void q3_serve_settings_told(Q3Serve& serve);
 // A line typed at the server's own console, put to the rules.
 void q3_serve_console(Q3Serve& serve, std::string_view line);
 

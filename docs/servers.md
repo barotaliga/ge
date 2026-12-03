@@ -65,6 +65,7 @@ build/debug/sesv --root=<install> --map=dm6 --port=27512 \
   +set fraglimit 20 +set timelimit 10
 build/debug/sesv --root=servers --mod=arena --cfg=duel --explain=sv_
 build/debug/sesv +set fs_basegame q2 +set fs_basedir_q2 <install> --map=q2dm1 --port=27910
+build/debug/sesv +set fs_basegame q3 --root=<install> --map=q3dm17 +set fraglimit 30
 ```
 
 `sesv +set fs_basegame q2` is the same process over Quake II's rules on its own protocol
@@ -72,6 +73,14 @@ build/debug/sesv +set fs_basegame q2 +set fs_basedir_q2 <install> --map=q2dm1 --
 setting for Quake II's install) holds Quake II's game folder, and an
 unmodified client of Quake II joins it. Its levels go round `sv_maprotation` after `sv_map`
 when `fraglimit` or `timelimit` ends one; every client stays connected and signs on again.
+
+`sesv +set fs_basegame q3` is the same process over Quake III Arena's rules on its own protocol
+(`games/shooters_edge/q3/net/q3_dedicated.hpp`, port 27960): `--root` holds the game's base
+folder with its packs, `sv_map` names the map, and an unmodified client of the game joins it.
+The rules' settings are the game's own names (`fraglimit`, `timelimit`, `g_gametype`,
+`g_speed`), set with `+set` before the first map and by name on the console after; `map <name>`
+serves another map to whoever is in, a vote's map and a match's end (the next of
+`sv_maprotation`) do the same, `clientkick <slot>` drops a client, `status` lists them.
 
 Classic remix plays on a dedicated server too (`games/shooters_edge/client/remix_dedicated.hpp`):
 the window's `cr_` settings are the server's rules, and the other full game's install is its own
