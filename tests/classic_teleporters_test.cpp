@@ -1,10 +1,11 @@
-// Tests: the classic games' teleporters read off a level (genres/classic/teleporters.hpp).
-// Quake's trigger_teleport: its brush model's box grown a unit, the destination 27 over its marker,
-// facing its angle, 300 units/s that way; one with a name or a destination that is not a marker
-// left out. Quake II's misc_teleporter: the 16 unit box over its disc, 10 over its destination,
-// held 160 ms; its arrival on the packed state turns the view by the delta angles from the
-// command that touched it. Push triggers: their way (up, down or the angle's) times their speed
-// times ten, a one-shot left out, Quake II's each axis held to 4095 and off the ground.
+// Tests: the classic games' teleporters read off a level
+// (games/shooters_edge/classic/teleporters.hpp). Quake's trigger_teleport: its brush model's box
+// grown a unit, the destination 27 over its marker, facing its angle, 300 units/s that way; one
+// with a name or a destination that is not a marker left out. Quake II's misc_teleporter: the 16
+// unit box over its disc, 10 over its destination, held 160 ms; its arrival on the packed state
+// turns the view by the delta angles from the command that touched it. Push triggers: their way
+// (up, down or the angle's) times their speed times ten, a one-shot left out, Quake II's each axis
+// held to 4095 and off the ground.
 //
 // ge:summary Tests: the classic games' teleporters as a client foresees them
 // ge:keywords test teleporters q1_teleporters q2_teleporters q2_teleport_state q1_pushers
@@ -14,7 +15,7 @@
 
 #include "brush/map.hpp"
 #include "check.hpp"
-#include "classic/teleporters.hpp"
+#include "shooters_edge/classic/teleporters.hpp"
 
 namespace gc = ge::classic;
 namespace gb = ge::brush;

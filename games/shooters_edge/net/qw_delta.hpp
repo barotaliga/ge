@@ -52,8 +52,8 @@
 #include <cstdint>
 #include <vector>
 
-#include "classic/weapon_predict.hpp"
 #include "shooter/pmove.hpp"
+#include "shooters_edge/classic/weapon_predict.hpp"
 #include "shooters_edge/net/qw_ext.hpp"
 
 namespace shooters_edge::net {

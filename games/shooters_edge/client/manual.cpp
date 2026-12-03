@@ -6,8 +6,8 @@
 // ge:test tests/shooters_edge_manual_test.cpp
 #include "shooters_edge/client/manual.hpp"
 
-#include "classic/content/profile.hpp"
 #include "core/output.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/args.hpp"
 #include "shooters_edge/server/rules_manual.hpp"
 

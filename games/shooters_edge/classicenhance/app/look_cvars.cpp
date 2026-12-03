@@ -6,7 +6,7 @@
 
 #include <string>
 
-#include "classic/enhance_switches.hpp"
+#include "shooters_edge/classic/enhance_switches.hpp"
 
 namespace ge::classicenhance {
 

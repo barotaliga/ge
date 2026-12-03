@@ -1,7 +1,7 @@
 ---
 title: Hold a classic game's shared code to the game's OWN code, compiled as a module and run on our module VM
 date: 2026-12-02
-scope: genres/classic/q3_move.cpp
+scope: games/shooters_edge/q3/defs/q3_move.cpp
 concepts: [module-vm, qvm, golden, recording, bit-exact, player-move, trap, harness]
 ---
 

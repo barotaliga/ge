@@ -1,7 +1,7 @@
-// Tests: Quake III Arena's shared records (genres/classic/q3_state.hpp) keep the layout a compiled
-// game module's memory and the wire's field tables address them by: each record's size, the
-// offset of the first field of every group, the four counted arrays 64 bytes apart, the command's
-// four trailing bytes, and a record copied byte for byte reading back the same fields.
+// Tests: Quake III Arena's shared records (games/shooters_edge/q3/defs/q3_state.hpp) keep the
+// layout a compiled game module's memory and the wire's field tables address them by: each record's
+// size, the offset of the first field of every group, the four counted arrays 64 bytes apart, the
+// command's four trailing bytes, and a record copied byte for byte reading back the same fields.
 //
 // ge:summary Test: Quake III Arena's command, trajectory, entity and player records' layout
 // ge:keywords test q3 q3-state layout offsets player-state entity-state command trajectory
@@ -11,7 +11,7 @@
 #include <cstring>
 
 #include "check.hpp"
-#include "classic/q3_state.hpp"
+#include "shooters_edge/q3/defs/q3_state.hpp"
 
 namespace {
 

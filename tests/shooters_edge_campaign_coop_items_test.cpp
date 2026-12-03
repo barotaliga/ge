@@ -1,8 +1,8 @@
-// Tests: our campaign's coop settings both classic games share (genres/classic/coop.hpp), on the
-// campaign host: in coop a weapon stays on the map for everyone and each player takes it once; a
-// holder may take a copy nobody has taken with `coop_pickup_weapons 1` and never with 0; alone, a
-// taken weapon is gone. A plat stepped on in coop waits `coop_elevator_delay` before it rises, and
-// at once with 0 or alone.
+// Tests: our campaign's coop settings both classic games share
+// (games/shooters_edge/classic/coop.hpp), on the campaign host: in coop a weapon stays on the map
+// for everyone and each player takes it once; a holder may take a copy nobody has taken with
+// `coop_pickup_weapons 1` and never with 0; alone, a taken weapon is gone. A plat stepped on in
+// coop waits `coop_elevator_delay` before it rises, and at once with 0 or alone.
 //
 // ge:summary Tests: our campaign's coop weapons that stay and the plat's coop wait
 // ge:keywords test coop weapons-stay coop_pickup_weapons coop_elevator_delay plat-delay
@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/coop.hpp"
+#include "shooters_edge/classic/coop.hpp"
 #include "shooters_edge_campaign_fixture.hpp"
 
 using namespace campfix;

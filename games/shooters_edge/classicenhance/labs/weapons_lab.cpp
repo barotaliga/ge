@@ -1,8 +1,8 @@
 // LAB `classic-weapons`: the classic pack's held weapons in first person, inside a map of the
 // pack, lit by the map. Each weapon read by the classic model reader, put into the view-model
-// layer (classic/enhance/weapons.hpp), placed by the classic row and drawn over the map as the
-// player sees it from where they stand; the light is the lightmap under the player, the classic
-// floor, a shot's flash and (for the enhanced mode) the map's torches as live lights.
+// layer (shooters_edge/classic/enhance/weapons.hpp), placed by the classic row and drawn over the
+// map as the player sees it from where they stand; the light is the lightmap under the player, the
+// classic floor, a shot's flash and (for the enhanced mode) the map's torches as live lights.
 //
 // With `--source` (the release zip, an installed folder or the pack) it runs on the player's own
 // pack: these pictures are derived from it and stay on the machine (a private page at most).
@@ -25,7 +25,6 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "camera/pose.hpp"
-#include "classic/enhance/weapons.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "fixtures.hpp"
@@ -33,6 +32,7 @@
 #include "lab/raster.hpp"
 #include "morph/read.hpp"
 #include "morph/write.hpp"
+#include "shooters_edge/classic/enhance/weapons.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
 #include "vfs/pak.hpp"
 #include "viewmodel/raster.hpp"
@@ -511,7 +511,7 @@ const ge::lab::LabSpec kSpec{
     "classic-weapons",
     ge::lab::LabKind::picture,
     "game:shooters_edge",
-    "genres/classic/enhance/weapons",
+    "games/shooters_edge/classic/enhance/weapons",
     "classicenhance",
     "Do the classic held weapons sit where Quake holds them and take the light of the "
     "map round the player?",

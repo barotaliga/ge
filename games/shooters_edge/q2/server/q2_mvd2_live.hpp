@@ -28,7 +28,7 @@
 #include <string>
 #include <vector>
 
-#include "classic/q2_move.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_mvd2.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 

@@ -6,8 +6,8 @@
 // ge:test tests/gamecli_cli_test.cpp
 #include "shooters_edge/classicenhance/cli/commands.hpp"
 
-#include "classic/enhance/cache.hpp"
 #include "core/json_write.hpp"
+#include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
 
 namespace ge::classicenhance::cli {

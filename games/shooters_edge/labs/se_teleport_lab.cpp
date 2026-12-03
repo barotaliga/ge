@@ -10,7 +10,7 @@
 //   and the view turned at once; the high-lag teleport not asked for;
 // - FIXED: the high-lag teleport on both sides (`cl_pext_lagteleport 1`: the server's turn sent
 //   with its kind, the moves in flight turned on the server and in the window's prediction alike,
-//   classic/protocol/lag_turn.hpp);
+//   shooters_edge/classic/protocol/lag_turn.hpp);
 // - WINDOW BEHIND: the server turns the moves in flight but the window replays them as made, as
 //   the window did before (it asked for the kind and let it be): every teleport a correction;
 // - NO EXTENSION: neither side turns them (a server or client without it): the moves go the old
@@ -482,7 +482,8 @@ const gl::LabSpec kSpec{
     "se-teleport",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "classic/protocol/lag_turn.hpp and the QuakeWorld server's turn (setangle) through a "
+    "shooters_edge/classic/protocol/lag_turn.hpp and the QuakeWorld server's turn (setangle) "
+    "through a "
     "teleporter, joined over the simulated network",
     "net",
     "Does a player walking through a teleporter on a server keep control of where he goes and "

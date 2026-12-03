@@ -11,11 +11,11 @@
 #include <string>
 #include <vector>
 
-#include "classic/teleporters.hpp"
 #include "core/num.hpp"
 #include "shooter/brush_contents.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/turned.hpp"
+#include "shooters_edge/classic/teleporters.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 
@@ -142,8 +142,8 @@ sh::Vec3f origin_of(const gc::Q2State& s) {
 
 // The moves sent after `acked` run from `s`; false when the ring no longer holds them.
 // A teleporter of `tele` (none when null, `skip` left out) the player's box reaches is taken as
-// the server takes it (classic/teleporters.hpp); the first such move's index and teleporter in
-// `hit`.
+// the server takes it (shooters_edge/classic/teleporters.hpp); the first such move's index and
+// teleporter in `hit`.
 bool run_ahead(gc::Q2State& s, uint32_t acked, const Q2ClientEnd& c, const gc::Q2Feel& feel,
                const gc::Q2World& world, int& replayed, bool* on_ground = nullptr,
                int* water_level = nullptr, float* view_height = nullptr,

@@ -63,9 +63,9 @@
 #include <vector>
 
 #include "brush/trace.hpp"
-#include "classic/weapon_predict.hpp"
 #include "shooter/hull.hpp"
 #include "shooter/vec.hpp"
+#include "shooters_edge/classic/weapon_predict.hpp"
 #include "shooters_edge/client/demo.hpp"
 
 namespace shooters_edge::client {

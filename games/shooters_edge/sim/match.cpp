@@ -10,9 +10,9 @@
 #include <algorithm>
 #include <memory>
 
-#include "classic/predict_original.hpp"
 #include "shooter/frame.hpp"
 #include "shooter/usercmd.hpp"
+#include "shooters_edge/classic/predict_original.hpp"
 
 namespace shooters_edge::sim {
 

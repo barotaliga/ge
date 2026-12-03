@@ -13,10 +13,10 @@
 #include <string_view>
 #include <utility>
 
-#include "classic/q2_move.hpp"
 #include "shooter/brush_contents.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/timedemo.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"

@@ -1,6 +1,6 @@
 // QUAKE II'S WEAPONS FIRED BY THE CLASSIC RULES (classic remix's `cr_items q2`): a slot whose row
 // fires `q2_*` is Quake II's weapon whole, stepped by Quake II's own hand and shots
-// (genres/classic/q2_arms.hpp) under the classic rules' armour, quad and scoring.
+// (games/shooters_edge/q2/defs/q2_arms.hpp) under the classic rules' armour, quad and scoring.
 //
 // - **The hand** steps ten times a second, as Quake II's server does: a weapon taken up runs its
 //   raise, a ready one its idle, attack fires from the first fire frame and a shot goes on each
@@ -27,10 +27,10 @@
 #include <cstdint>
 #include <string_view>
 
-#include "classic/q2_arm_strings.hpp"
-#include "classic/q2_arms.hpp"
-#include "classic/q2_view.hpp"
 #include "core/num.hpp"
+#include "shooters_edge/q2/defs/q2_arm_strings.hpp"
+#include "shooters_edge/q2/defs/q2_arms.hpp"
+#include "shooters_edge/q2/defs/q2_view.hpp"
 #include "shooters_edge/rules/variant.hpp"
 #if defined(SE_RULES_CAMPAIGN)
 #include "shooters_edge/rules/campaign_q2.hpp"
@@ -461,8 +461,8 @@ void q2_weapon_precache(A& q) {
 }
 
 // Quake II's footsteps on the classic rules, under `g_footsteps` (classic remix's `cr_sounds q2`):
-// the stride's clock stepped on Quake II's 0.1 s frames (genres/classic/q2_view.hpp), a step's
-// sound on the body at each stride it turns over, one of the four at random.
+// the stride's clock stepped on Quake II's 0.1 s frames (games/shooters_edge/q2/defs/q2_view.hpp),
+// a step's sound on the body at each stride it turns over, one of the four at random.
 void q2_footsteps(A& q) {
   const float when = q.g(g_q2_steps);
   if (when < 1) return;

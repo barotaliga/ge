@@ -11,9 +11,9 @@
 
 #include <string_view>
 
-#include "classic/q2_monster_kinds.hpp"
-#include "classic/q2_monster_pain_rules.hpp"
 #include "core/prng.hpp"
+#include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
+#include "shooters_edge/q2/defs/q2_monster_pain_rules.hpp"
 #include "shooters_edge/q2/server/q2_poses.hpp"
 
 namespace shooters_edge::server {

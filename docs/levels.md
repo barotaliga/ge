@@ -321,7 +321,7 @@ contents the map compiler read. `material.hpp` reads them into `Material` record
   [--name=<material>] [--pictures=<list>] [--out=<file>]` reads scripts off disk and answers the
   counts, one material, or every material's text.
 
-A game's own book comes from its files (`genres/classic/content/materials.hpp`'s
+A game's own book comes from its files (`games/shooters_edge/classic/content/materials.hpp`'s
 `open_materials`): the scripts as `files_as_listed` orders them (the zip searched first first,
 each zip's files in its own order), a picture there when the files hold it (a `.tga` name also as
 its `.jpg`), a video when its file starts as one. The `q3-shaders` lab reads a game folder's

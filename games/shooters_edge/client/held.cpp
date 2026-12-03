@@ -10,8 +10,8 @@
 #include <cmath>
 
 #include "brush/map.hpp"
-#include "classic/weapon_predict.hpp"
 #include "core/output.hpp"
+#include "shooters_edge/classic/weapon_predict.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/view.hpp"

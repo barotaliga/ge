@@ -37,8 +37,8 @@
 #include <string_view>
 
 #include "assets/image.hpp"
-#include "classic/content/profile.hpp"
-#include "classic/enhance/palette.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/enhance/palette.hpp"
 #include "vfs/pak.hpp"
 
 namespace ge::classicenhance {

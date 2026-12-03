@@ -8,8 +8,8 @@
 
 #include <algorithm>
 
-#include "classic/q1_body.hpp"
-#include "classic/q2_body.hpp"
+#include "shooters_edge/q1/defs/q1_body.hpp"
+#include "shooters_edge/q2/defs/q2_body.hpp"
 #include "shooters_edge/q2/server/q2_quake_arms.hpp"
 
 namespace shooters_edge::server {

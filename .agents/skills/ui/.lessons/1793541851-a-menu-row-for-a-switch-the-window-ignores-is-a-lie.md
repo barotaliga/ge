@@ -1,7 +1,7 @@
 ---
 title: Before a menu row toggles a cvar, grep that the window reads it; a cvar that exists is not a feature that works
 date: 2026-11-01
-scope: games/shooters_edge/menu/main_menu.cpp, genres/classic/enhance_switches.hpp
+scope: games/shooters_edge/menu/main_menu.cpp, games/shooters_edge/classic/enhance_switches.hpp
 concepts: [menu, cvar, dimmed, ce-switches, settings]
 ---
 

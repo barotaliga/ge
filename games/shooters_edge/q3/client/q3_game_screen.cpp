@@ -10,7 +10,7 @@
 #include <cmath>
 #include <iterator>
 
-#include "classic/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
 
 #include "shooters_edge/client/client_module.hpp"
 

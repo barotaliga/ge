@@ -1,7 +1,7 @@
 ---
 title: A body that wears another game's physics needs that game's rules round the numbers; run every pairing side by side to find them
 date: 2026-12-02
-scope: genres/classic, games/shooters_edge/profiles
+scope: games/shooters_edge/classic, games/shooters_edge/profiles
 concepts: [cr-physics, feel, pairing, jump, landing-pause, water-acceleration, collision-set, remix]
 ---
 

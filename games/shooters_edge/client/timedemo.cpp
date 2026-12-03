@@ -19,10 +19,10 @@
 #include <iterator>
 #include <utility>
 
-#include "classic/content/profile.hpp"
-#include "classic/q2_move.hpp"
 #include "console/lex.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/view.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 
 namespace shooters_edge::client {
 

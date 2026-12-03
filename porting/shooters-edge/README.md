@@ -167,7 +167,7 @@ clean room). A note keeps what was learned so the next session does not read it 
 
 The labs and the client that need a real map take `--game=<folder>`. The folder is laid out in
 one step from the shareware release 1.06 zip as published, which its licence lets anyone keep and
-pass on (its SHA-256 is `kKnownZips` in `genres/classicenhance/source.hpp`):
+pass on (its SHA-256 is `kKnownZips` in `games/shooters_edge/classicenhance/source.hpp`):
 
 ```sh
 ge tool classicenhance -- setup https://ftp.gwdg.de/pub/misc/ftp.idsoftware.com/idstuff/quake/quake106.zip \

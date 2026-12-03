@@ -14,8 +14,8 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "classic/q2_move.hpp"
 #include "shooters_edge/q2/bots/q2_unit.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 
 namespace {
 

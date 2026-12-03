@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/protocol/wire.hpp"
+#include "shooters_edge/classic/protocol/wire.hpp"
 #include "shooters_edge/q2/net/q2_net_ext.hpp"
 
 namespace sn = shooters_edge::net;

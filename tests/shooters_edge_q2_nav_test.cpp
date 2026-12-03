@@ -18,7 +18,6 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "classic/q2_move.hpp"
 #include "shooter/trace.hpp"
 #include "shooterbots/bot_arsenal.hpp"
 #include "shooterbots/fighter.hpp"
@@ -27,6 +26,7 @@
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/bots/quake_maps.hpp"
 #include "shooters_edge/q2/bots/q2_arsenal.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;

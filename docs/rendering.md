@@ -2018,7 +2018,7 @@ jittered frame against it (0.78 levels, 2.3 %). At 50 % scale the `world` lab's 
 hard to tell from full size by eye; what each scale costs on a real GPU waits for `profile`.
 
 **Shooter's Edge** draws at the window's size with no temporal pass by default. Its `r_scale`
-(`genres/classic/app/look.hpp`) draws the 3D picture at 1, 0.5 or 0.25 of the window a side
+(`games/shooters_edge/classic/app/look.hpp`) draws the 3D picture at 1, 0.5 or 0.25 of the window a side
 (any other value at the nearest of them by ratio, `render_step`): whole ratios only, so every
 drawn pixel covers a whole square of the window's (2x2, 4x4). The HUD is drawn after, at the
 window's size. The picture reaches the window through TAA-U's resolve, before the bloom and

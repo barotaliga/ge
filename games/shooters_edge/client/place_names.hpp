@@ -1,5 +1,6 @@
-// A MAP'S PLACE NAMES IN THE WINDOW: the points a team calls places by (genres/classic/locs.hpp),
-// read when a map starts and made by the player in the game, standing in each place and naming it.
+// A MAP'S PLACE NAMES IN THE WINDOW: the points a team calls places by
+// (games/shooters_edge/classic/locs.hpp), read when a map starts and made by the player in the
+// game, standing in each place and naming it.
 //
 // - **Read** (`map_started`): when the map's name changes from the last one read for, the points
 //   are forgotten and, while `tp_loadlocs` is 1 (the default), the map's file is read: the one the
@@ -7,7 +8,8 @@
 //   first, else the game's own (the adapter's `open_locations`, archives too). The same map started
 //   again keeps the points, so edits not yet saved survive a restart of the map. With neither, a
 //   map in a map group reads the group's file the same way (`mapgroup`, below).
-// - **Map and sky groups** (`mapgroup`, `skygroup`: classic/content/map_groups.hpp): the groups
+// - **Map and sky groups** (`mapgroup`, `skygroup`: shooters_edge/classic/content/map_groups.hpp):
+// the groups
 //   the search path's lookups fall back through, registered here beside the place commands.
 // - **Made** (the console, each with its older short name): `locations_add <name>` (`addloc`)
 //   puts a point where the player stands (the middle of the player's box), `locations_remove`
@@ -56,8 +58,8 @@
 #include <string_view>
 #include <vector>
 
-#include "classic/locs.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 

@@ -1,6 +1,6 @@
 # The move's oracle: Quake III Arena's own move, run on our module VM
 
-`genres/classic/q3_move.cpp` claims to be Quake III Arena's player move to the bit. This folder is
+`games/shooters_edge/q3/defs/q3_move.cpp` claims to be Quake III Arena's player move to the bit. This folder is
 how that claim is checked, and where `tests/golden/classic_q3_move.txt` comes from.
 
 ## How it works
@@ -12,7 +12,7 @@ how that claim is checked, and where `tests/golden/classic_q3_move.txt` comes fr
    out the addresses of one `playerState_t` and one io record, run `Pmove` once, report the two
    records' sizes. `syscalls.asm` names the traps the module calls the host with.
 2. **The host** (`recorder.cpp`). Our module VM (`genres/progs/qvm.hpp`) loads the module. For
-   every command of every scenario in `genres/classic/q3_move_scenarios.cpp` it copies the player
+   every command of every scenario in `games/shooters_edge/q3/defs/q3_move_scenarios.cpp` it copies the player
    state and the command into the module's memory, calls the move, and copies the state and the
    outputs back. The module's traps answer from OUR side: a trace and a point's contents from the
    scenarios' course (the same `Q3World` our move runs over), the snap from `q3_snap`, the sines,

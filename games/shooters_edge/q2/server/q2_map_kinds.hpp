@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-#include "classic/q2_names.hpp"
+#include "shooters_edge/q2/defs/q2_names.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::server::q2map {

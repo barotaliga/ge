@@ -36,16 +36,16 @@
 #include "brush/map.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
-#include "classic/content/profile.hpp"
-#include "classic/q2_move.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/livemap/route.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q2/bots/q2_unit.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 #include "vfs/pak.hpp"
 
 namespace gc = ge::classic;

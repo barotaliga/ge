@@ -1,12 +1,13 @@
-// Tests: an item coming back drawn as a hologram (genres/classic/enhance/hologram.hpp). Nothing is
-// drawn before the lead or once it is back; it starts fully see-through and blue, fills in, and
-// ends solid in its own light with no shell, so the real item takes its place with no step.
+// Tests: an item coming back drawn as a hologram
+// (games/shooters_edge/classic/enhance/hologram.hpp). Nothing is drawn before the lead or once it
+// is back; it starts fully see-through and blue, fills in, and ends solid in its own light with no
+// shell, so the real item takes its place with no step.
 //
 // ge:summary Tests: the item-respawn hologram's look over its half second
 // ge:keywords test hologram respawn r_respawns hologram_look fade-in
 // ge:skill classicenhance testing
 #include "check.hpp"
-#include "classic/enhance/hologram.hpp"
+#include "shooters_edge/classic/enhance/hologram.hpp"
 
 TEST(nothing_is_drawn_before_the_lead_or_when_no_time_is_known) {
   CHECK(!ge::classic::hologram_look(ge::classic::kHologramLeadS + 0.01, 0).shown);

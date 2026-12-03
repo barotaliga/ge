@@ -63,7 +63,7 @@
 #include <string_view>
 #include <vector>
 
-#include "classic/content/profile.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classicenhance/known_sets.hpp"
 
 namespace ge::classicenhance {

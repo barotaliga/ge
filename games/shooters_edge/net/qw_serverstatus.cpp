@@ -14,8 +14,8 @@
 #include <memory>
 #include <utility>
 
-#include "classic/protocol/info.hpp"
 #include "net/udp_socket.hpp"
+#include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/net/qw_wire.hpp"
 

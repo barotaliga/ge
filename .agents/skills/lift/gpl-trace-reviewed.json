@@ -440,7 +440,7 @@
       "row": "M72d"
     },
     {
-      "file": "genres/classic/content/cin.cpp",
+      "file": "games/shooters_edge/classic/content/cin.cpp",
       "name": "open_cin",
       "level": "warn",
       "open": true,
@@ -448,7 +448,7 @@
       "row": "M72d"
     },
     {
-      "file": "genres/classic/content/soundtrack.cpp",
+      "file": "games/shooters_edge/classic/content/soundtrack.cpp",
       "name": "q2_remap_track",
       "level": "warn",
       "open": true,
@@ -456,7 +456,7 @@
       "row": "M72d"
     },
     {
-      "file": "genres/classic/protocol/wire.cpp",
+      "file": "games/shooters_edge/classic/protocol/wire.cpp",
       "name": "from_hex",
       "level": "warn",
       "open": true,
@@ -464,31 +464,31 @@
       "row": "M72d"
     },
     {
-      "file": "genres/classic/q2_body.hpp",
+      "file": "games/shooters_edge/q2/defs/q2_body.hpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: kQ2Armours, the three armours' counts and shares (25/50, 50/100, 100/200; 0.30, 0.60, 0.80 of a normal blow) as the game's rules and every map balanced for them fix; rows of data in our own row type, the take rule beside them our own function"
     },
     {
-      "file": "genres/classic/q2_look.cpp",
+      "file": "games/shooters_edge/q2/defs/q2_look.cpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "numbers: kShellTints, the six shell tints' channel values as Quake II's picture shows them (0.56, 0.93, 0.56 the light green; 0.56, 0.59, 0.45 half damage; 0.9, 0.7 double damage), a table of colours in rows of our own shape; a colour cannot differ and still be the game's look at quality 0. The mixing is our loop over the rows"
     },
     {
-      "file": "genres/classic/q2_monster_kinds.hpp",
+      "file": "games/shooters_edge/q2/defs/q2_monster_kinds.hpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "struct: the file scope is declarations and data only: two row types of plain members with defaults (Attack, Kind) and some 1,700 lines of rows in designated initialisers under our own member names (names kept 0.00); a long run of `type name = value;` members or `.name = value,` rows reads alike under renaming whatever it describes. No routine is in it"
     },
     {
-      "file": "genres/classic/q2_monster_poses.hpp",
+      "file": "games/shooters_edge/q2/defs/q2_monster_poses.hpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: each monster's runs of frames as first and last frame numbers, measured from the frame names inside the game's own model files in the player's packs; a run cannot start or end elsewhere and still play that model's animation. Data only, in our SqMonsterPoses rows"
     },
     {
-      "file": "genres/classic/vweps.cpp",
+      "file": "games/shooters_edge/classic/vweps.cpp",
       "name": "basis_along",
       "level": "warn",
       "open": true,
@@ -496,7 +496,7 @@
       "row": "M72d"
     },
     {
-      "file": "genres/classic/vweps.cpp",
+      "file": "games/shooters_edge/classic/vweps.cpp",
       "name": "norm3",
       "level": "warn",
       "open": true,

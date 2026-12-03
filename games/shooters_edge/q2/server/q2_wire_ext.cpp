@@ -9,8 +9,8 @@
 // ge:test tests/shooters_edge_q2_wire_ext_test.cpp
 #include <cstring>
 
-#include "classic/protocol/q2_limits.hpp"
 #include "net/wire.hpp"
+#include "shooters_edge/q2/defs/q2_limits.hpp"
 #include "shooters_edge/q2/server/q2_wire.hpp"
 
 namespace shooters_edge::server {

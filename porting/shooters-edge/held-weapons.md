@@ -22,7 +22,7 @@ source, by the reader) or `measured` (a lab run here).
   swing's `weaponframe` was 1 or 5 as it started, and the client drew that swing's four frames
   alone (`se-client --progs=pack --swings=16`).
 
-Built: `ClassicFire::takes` (genres/classicenhance/weapons.hpp) splits the axe's firing frames
+Built: `ClassicFire::takes` (games/shooters_edge/classicenhance/weapons.hpp) splits the axe's firing frames
 into two `fire` takes; the hand (games/shooters_edge/view/hand.hpp) plays the take holding the
 `weaponframe` the shot starts on, or picks one at random when the program sets none.
 
@@ -71,7 +71,7 @@ shareware pack's view models measured by the reader. Ours: `view/hand.cpp` (the 
 
 Read by a clean-room reader from ezQuake (master 2026-11-22), mvdsv (master 2026-11-18), KTX
 (master 2026-11-08) and qwprot (master 2026-11-22). Built in `net/remote_weapon.cpp`,
-`classic/weapon_predict.cpp`, `net/qw_delta.cpp`, `net/qw_frame.cpp`.
+`shooters_edge/classic/weapon_predict.cpp`, `net/qw_delta.cpp`, `net/qw_frame.cpp`.
 
 - Only ezQuake reads it (its default build's "antilag 1 prototype" option, which also turns on MVD1
   bit 8, simple projectiles, and FTE 0x40, accurate timings). Neither mvdsv nor KTX offers it, and

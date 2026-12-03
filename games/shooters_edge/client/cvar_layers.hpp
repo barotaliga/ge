@@ -33,7 +33,6 @@
 #include <string_view>
 
 #include "audio/music_console.hpp"
-#include "classic/q2_fx_switches.hpp"
 #include "console/console.hpp"
 #include "console/view.hpp"
 #include "hud/crosshair.hpp"
@@ -47,6 +46,7 @@
 #include "shooters_edge/client/session.hpp"
 #include "shooters_edge/menu/classic_console.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q2/defs/q2_fx_switches.hpp"
 #include "shooters_edge/view/hand.hpp"
 
 namespace shooters_edge::menu {
@@ -89,11 +89,13 @@ struct GameBindings {
   int* stuff_level = nullptr;   // Quake II's `cl_ignore_stufftext` (classic/protocol/stuff_filter)
   double* frame_cap = nullptr;  // the window's frame cap (our `cl_maxfps`), Quake II's `r_maxfps`
   // The maps' light: Quake II's `intensity` and `gl_brightness` (the picture's light_intensity and
-  // light_lift: classic/app/look.hpp); Quake keeps 2 and 0. `r_modulate` is every game's.
+  // light_lift: shooters_edge/classic/app/look.hpp); Quake keeps 2 and 0. `r_modulate` is every
+  // game's.
   double* light_intensity = nullptr;
   double* light_lift = nullptr;
   bool* no_glow = nullptr;  // Quake II's `cl_noglow` (the picture's no_glow); false in Quake
-  // Quake II's effect switches (the picture's q2fx: classic/q2_fx_switches.hpp); off in Quake.
+  // Quake II's effect switches (the picture's q2fx: shooters_edge/q2/defs/q2_fx_switches.hpp); off
+  // in Quake.
   ge::classic::Q2FxSwitches* q2fx = nullptr;
   // The chat's extras: Quake II's own `cl_chat_sound` (chat_lines.hpp), "" in every other game.
   ChatExtras* chat = nullptr;

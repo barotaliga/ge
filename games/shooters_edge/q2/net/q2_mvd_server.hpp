@@ -42,9 +42,9 @@
 #include <string>
 #include <vector>
 
-#include "classic/protocol/addr_list.hpp"
 #include "core/deflate.hpp"
 #include "net/tcp_socket.hpp"
+#include "shooters_edge/classic/protocol/addr_list.hpp"
 #include "shooters_edge/q2/server/q2_mvd2_live.hpp"
 
 namespace shooters_edge::net {

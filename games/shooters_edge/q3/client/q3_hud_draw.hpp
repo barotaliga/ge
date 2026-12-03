@@ -21,7 +21,7 @@
 #include <string_view>
 
 #include "brush/material.hpp"
-#include "classic/content/files.hpp"
+#include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/q3/hud/q3_hud.hpp"
 #include "ui/draw.hpp"
 

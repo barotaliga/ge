@@ -1,11 +1,12 @@
-// genres/classic/protocol/addr_list.hpp: a classic server's address list. Entries are added with a
-// mask and a comment, refused in the server's words when malformed or already there, matched by
-// their mask with each hit counted, removed by address, row or all, and listed with their hits.
+// games/shooters_edge/classic/protocol/addr_list.hpp: a classic server's address list. Entries are
+// added with a mask and a comment, refused in the server's words when malformed or already there,
+// matched by their mask with each hit counted, removed by address, row or all, and listed with
+// their hits.
 //
 // ge:summary Test: the classic address list's words, masks, hits and listing
 // ge:keywords test address-list mask hits addgtvhost addgtvban ipv6-mask
 // ge:skill classic net testing
-#include "classic/protocol/addr_list.hpp"
+#include "shooters_edge/classic/protocol/addr_list.hpp"
 
 #include <string>
 

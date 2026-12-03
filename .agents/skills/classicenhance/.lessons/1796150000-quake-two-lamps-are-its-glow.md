@@ -1,7 +1,7 @@
 ---
 title: Quake II's glow and its rebake's light come from its surface lights, not from a palette range
 date: 2026-11-23
-scope: genres/brush/read_v38.cpp, genres/brush/rebake.cpp, genres/brush/app/draw_data.cpp, genres/classic/content/profile.hpp
+scope: genres/brush/read_v38.cpp, genres/brush/rebake.cpp, genres/brush/app/draw_data.cpp, games/shooters_edge/classic/content/profile.hpp
 concepts: [surface-light, lamp, fullbright, ce-glow, ce-rebake, emit, quake2, fullbright-first, flowing]
 ---
 

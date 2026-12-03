@@ -17,14 +17,14 @@
 #include <span>
 #include <utility>
 
-#include "classic/content/web_downloads.hpp"
-#include "classic/rulesets.hpp"
 #include "core/deflate.hpp"
 #include "core/num.hpp"
 #include "core/num_text.hpp"
 #include "server/admission.hpp"
 #include "server/operator.hpp"
 #include "server/rate.hpp"
+#include "shooters_edge/classic/content/web_downloads.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/net/ge_ext.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
@@ -690,8 +690,8 @@ bool take_userinfo(Q2NetServer& s, int slot, std::string info) {
   const std::string was = info_get(c.userinfo, "rate");
   const std::string before = c.userinfo;
   c.userinfo = std::move(info);
-  // The strict rule (classic/protocol/info.hpp); a name with nothing to show keeps the one
-  // the server has.
+  // The strict rule (shooters_edge/classic/protocol/info.hpp); a name with nothing to show keeps
+  // the one the server has.
   if (c.userinfo.size() >= 512) return dropped("oversize userinfo");
   if (c.userinfo.empty()) return dropped("empty userinfo");
   if (!info_strict(c.userinfo)) return dropped("malformed userinfo");

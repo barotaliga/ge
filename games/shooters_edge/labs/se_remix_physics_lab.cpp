@@ -39,9 +39,6 @@
 #include "brush/read.hpp"
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
-#include "classic/q2_move.hpp"
-#include "classic/q3_move.hpp"
-#include "classic/q3_move_scenarios.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
@@ -51,6 +48,9 @@
 #include "shooter/settings.hpp"
 #include "shooter/world.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
+#include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/q3/defs/q3_move_scenarios.hpp"
 
 namespace {
 
@@ -655,7 +655,8 @@ const gl::LabSpec kSpec{
     "se-remix-physics",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "genres/shooter/pmove.hpp, classic/q2_move.hpp and classic/q3_move.hpp under classic remix's "
+    "genres/shooter/pmove.hpp, shooters_edge/q2/defs/q2_move.hpp and "
+    "shooters_edge/q3/defs/q3_move.hpp under classic remix's "
     "cr_physics (games/shooters_edge/profiles/remix_arsenal.hpp, shooter/collision_sets.hpp)",
     "shooter",
     "Does each game's body, wearing another game's physics by cr_physics, run, strafe-jump, swim, "

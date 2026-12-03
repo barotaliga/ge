@@ -9,10 +9,10 @@
 // a level lists it, and kept for the
 // player's whole life: the synth reads a recording in place, so none is freed while it may sound.
 // With the enhanced sounds on (`enhance_from`: s_upscale), classic enhance's copy in the packs'
-// cache (classic/enhance/cached.hpp's `cached_sound`, cleaned and at 48 kHz) is read in its place
-// where the cache has one; turning the switch reads the other copy the next time a level lists it.
-// A name the packs lack is counted (`missing`) and plays nothing. A name starting `*` is a
-// player's own voice, read when it first sounds from that player's model's folder (`own`).
+// cache (shooters_edge/classic/enhance/cached.hpp's `cached_sound`, cleaned and at 48 kHz) is read
+// in its place where the cache has one; turning the switch reads the other copy the next time a
+// level lists it. A name the packs lack is counted (`missing`) and plays nothing. A name starting
+// `*` is a player's own voice, read when it first sounds from that player's model's folder (`own`).
 //
 // HEARING: a sound's level falls off as the protocol says, `volume * (1 - distance *
 // attenuation / 1000)` in map units (audio/channels.hpp's `hear` with attenuation / 1000 a unit);
@@ -42,12 +42,12 @@
 #include "audio/pcm.hpp"
 #include "audio/synth.hpp"
 #include "brush/map.hpp"
-#include "classic/q2_footsteps.hpp"
-#include "classic/q2_fx_switches.hpp"
-#include "classic/q2_loop_merge.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/q2/defs/q2_footsteps.hpp"
+#include "shooters_edge/q2/defs/q2_fx_switches.hpp"
+#include "shooters_edge/q2/defs/q2_loop_merge.hpp"
 #include "shooters_edge/sound/ambience.hpp"
 
 namespace shooters_edge::client {
@@ -98,7 +98,8 @@ class DemoSounds {
   // game's over it (`items/damage.wav`, `player/gasp1.wav`); 0 when it is the played game.
   void hear_as(std::string_view game, size_t theirs = 0);
   // Quake II's sound switches (null: Quake's, all on): `cl_footsteps` 0 starts no footstep
-  // (`player/step*`), 1 a step by the surface under it (classic/q2_footsteps.hpp: the level's
+  // (`player/step*`), 1 a step by the surface under it (shooters_edge/q2/defs/q2_footsteps.hpp: the
+  // level's
   // `.mat` materials and step sets, read with the level), 2 the default set's; `s_ambient` 0 no
   // entity's loop, 2 only one with a model, 3 only the listener's own; `cl_hit_markers` under 2 no
   // `weapons/marker.wav` (the hit's sound).
@@ -119,8 +120,9 @@ class DemoSounds {
   // The loops the entities carry (DemoEntity::loop): each started, changed or stopped with them.
   void entity_loops(const DemoState& s, int listener);
   void stop_entity_loops();
-  // Quake II's loops merged (al_merge_looping: classic/q2_loop_merge.hpp): each sound's copies
-  // one voice, on the pseudo-entity kMergedEntity0 - its index, below the static loops'.
+  // Quake II's loops merged (al_merge_looping: shooters_edge/q2/defs/q2_loop_merge.hpp): each
+  // sound's copies one voice, on the pseudo-entity kMergedEntity0 - its index, below the static
+  // loops'.
   void merged_loops(const DemoState& s, int listener);
   void stop_merged_loops();
   static constexpr int kMergedEntity0 = -1000000;

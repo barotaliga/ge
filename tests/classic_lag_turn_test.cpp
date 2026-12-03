@@ -1,10 +1,10 @@
-// Tests: the high-lag teleport (genres/classic/protocol/lag_turn.hpp). A move turned by the
-// teleport's turn pushes, under the old view, the way the untouched move pushes under the new one
-// (forward into a quarter turn left is a step to the left, whole numbers); a respawn takes the new
-// yaw and leaves the move. On the server, a packet's commands are turned while the setangle's
-// packet is unacknowledged (the newest always, the older two only when they come after the turn)
-// and left once it is; on the client, the commands in flight are turned by the same turn and the
-// view keeps the player's own turning since.
+// Tests: the high-lag teleport (games/shooters_edge/classic/protocol/lag_turn.hpp). A move turned
+// by the teleport's turn pushes, under the old view, the way the untouched move pushes under the
+// new one (forward into a quarter turn left is a step to the left, whole numbers); a respawn takes
+// the new yaw and leaves the move. On the server, a packet's commands are turned while the
+// setangle's packet is unacknowledged (the newest always, the older two only when they come after
+// the turn) and left once it is; on the client, the commands in flight are turned by the same turn
+// and the view keeps the player's own turning since.
 //
 // ge:summary Tests: the high-lag teleport's turned moves on the server and in the prediction
 // ge:keywords test lag-teleport turn_move lag_turn_moves lag_turn_client setangle teleport
@@ -13,8 +13,8 @@
 #include <cstdint>
 
 #include "check.hpp"
-#include "classic/protocol/lag_turn.hpp"
 #include "shooter/vec.hpp"
+#include "shooters_edge/classic/protocol/lag_turn.hpp"
 
 namespace cp = ge::classic::protocol;
 namespace sh = ge::shooter;

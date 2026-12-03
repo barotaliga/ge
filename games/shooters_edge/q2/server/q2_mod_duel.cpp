@@ -11,8 +11,8 @@
 
 #include "brush/read.hpp"
 #include "brush/write.hpp"
-#include "classic/q2_move.hpp"
 #include "mod/loader.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/sim/mod_host.hpp"
 

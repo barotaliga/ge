@@ -49,7 +49,7 @@
 #include <string_view>
 #include <vector>
 
-#include "classic/q3_state.hpp"
+#include "shooters_edge/q3/defs/q3_state.hpp"
 #include "shooters_edge/q3/server/q3_bits.hpp"
 #include "shooters_edge/q3/server/q3_delta.hpp"
 

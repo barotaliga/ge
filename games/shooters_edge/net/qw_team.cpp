@@ -19,7 +19,6 @@
 #include <memory>
 #include <utility>
 
-#include "classic/locs.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "net/conditions.hpp"
@@ -38,6 +37,7 @@
 #include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/bots/quake_maps.hpp"
 #include "shooters_edge/bots/talk.hpp"
+#include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/record_cvars.hpp"
 #include "shooters_edge/net/protocol.hpp"

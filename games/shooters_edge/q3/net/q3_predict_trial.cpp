@@ -10,10 +10,10 @@
 #include <cmath>
 #include <map>
 
-#include "classic/q3_defs.hpp"
-#include "classic/q3_move_scenarios.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_move_scenarios.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_predict.hpp"
 

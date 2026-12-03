@@ -24,12 +24,11 @@
 #include "brush/map.hpp"
 #include "camera/first_person.hpp"
 #include "capture/av_export.hpp"
-#include "classic/enhance/cached.hpp"
-#include "classic/q2_look.hpp"
-#include "classic/vweps.hpp"
 #include "core/output.hpp"
 #include "gpu/target.hpp"
 #include "lab/gif.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/vweps.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/demo_caption.hpp"
 #include "shooters_edge/client/demo_highlights.hpp"
@@ -42,6 +41,7 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/hud/classic_art.hpp"
 #include "shooters_edge/hud/layout.hpp"
+#include "shooters_edge/q2/defs/q2_look.hpp"
 
 namespace shooters_edge::client {
 

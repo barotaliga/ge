@@ -8,7 +8,7 @@
 // ge:test tests/shooters_edge_q2_map_test.cpp
 #include "shooters_edge/q2/server/q2_map.hpp"
 
-#include "classic/teleporters.hpp"
+#include "shooters_edge/classic/teleporters.hpp"
 
 #include <algorithm>
 #include <cstdlib>

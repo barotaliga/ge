@@ -5,9 +5,9 @@
 //
 // - **A hit** (`q3_damage`): a mover is used by it and nothing more. A player is pushed, then
 //   shielded or not (a team mate with friendly fire off, god mode), then the battle suit halves
-//   it and the armour takes its share (classic/q3_body.hpp works the numbers); the attacker's
-//   hit count moves (down for a team mate), the victim's frame sums the hit for his view's kick,
-//   and at no health left he dies. A corpse only loses health until it is gibbed.
+//   it and the armour takes its share (shooters_edge/q3/defs/q3_body.hpp works the numbers); the
+//   attacker's hit count moves (down for a team mate), the victim's frame sums the hit for his
+//   view's kick, and at no health left he dies. A corpse only loses health until it is gibbed.
 // - **A blast** (`q3_radius_damage`): everything hurtable whose box is within the radius and in
 //   sight of the middle (five lines: the box's middle and four points 15 units round it) takes
 //   the damage less by the distance, pushed from 24 units under itself.
@@ -27,8 +27,8 @@
 #include <span>
 #include <utility>
 
-#include "classic/q3_body.hpp"
-#include "classic/q3_items.hpp"
+#include "shooters_edge/q3/defs/q3_body.hpp"
+#include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 
 namespace shooters_edge::server {

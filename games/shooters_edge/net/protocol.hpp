@@ -1,6 +1,6 @@
 // THE PROTOCOL FAMILY IN THE GAME'S NET CODE: the classic protocol family's wire, net channel and
-// info strings (genres/classic/protocol) named in `shooters_edge::net`, so QuakeWorld's
-// protocol (qw_*.hpp) and Quake II's (q2_*.hpp) both read them as their own words. A
+// info strings (games/shooters_edge/classic/protocol) named in `shooters_edge::net`, so
+// QuakeWorld's protocol (qw_*.hpp) and Quake II's (q2_*.hpp) both read them as their own words. A
 // game's own protocol adds only what is its alone: its version, ports, messages, move checksum
 // and usercmd (qw_wire.hpp, q2_net.hpp).
 //
@@ -10,9 +10,9 @@
 // ge:test tests/classic_protocol_test.cpp
 #pragma once
 
-#include "classic/protocol/channel.hpp"
-#include "classic/protocol/info.hpp"
-#include "classic/protocol/wire.hpp"
+#include "shooters_edge/classic/protocol/channel.hpp"
+#include "shooters_edge/classic/protocol/info.hpp"
+#include "shooters_edge/classic/protocol/wire.hpp"
 
 namespace shooters_edge::net {
 
