@@ -227,7 +227,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
       ge::hud::net_lost(q.shared.net, uint32_t(moved - read));
     q.net_sequence = end.channel.incoming_sequence;
     q.net_read = int64_t(end.messages_in);
-    ge::hud::net_arrived(q.shared.net, double(newest.player.ping));
+    ge::hud::net_arrived(q.shared.net, double(end.ping_ms));
     q.rate_delayed = (newest.flags & kQ3SnapRateDelayed) != 0;
     q.rate_delayed_count += q.rate_delayed ? 1 : 0;
   }

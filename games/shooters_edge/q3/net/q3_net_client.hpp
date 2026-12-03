@@ -132,6 +132,10 @@ struct Q3ClientEnd {
   };
   std::array<Sent, kQ3SnapshotBackup> sent = {};  // by our message's sequence
   int32_t last_send_ms = 0;
+  // The round trip as this end measures it: from the newest of our messages whose moves the
+  // newest snapshot's player has run, to that snapshot's arrival. 999 when none of the kept
+  // ones fits.
+  int32_t ping_ms = 999;
   std::string long_string;  // a long config string's pieces so far
 
   std::vector<Q3ClientEvent> events;
