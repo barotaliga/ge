@@ -20,7 +20,8 @@
 // ge:keywords on_disk_any_case any-case letter-case
 // ge:keywords open_game_dir loose-files palette maps map_names content_packs archive_paths
 // ge:keywords map_lit lit coloured-light lits sky_box_files sky-box skybox env content-layer
-// ge:keywords client_folder search_path_text path-command
+// ge:keywords client_folder search_path_text path-command files_in folder-listing scripts
+// ge:keywords files_as_listed listing-order
 // ge:skill classic vfs shooter
 // ge:test tests/classic_content_files_test.cpp
 #pragma once
@@ -139,6 +140,20 @@ bool sky_box_files(const SearchPath& path, std::string_view name, SkyBoxFiles* o
 std::vector<std::string> map_names(
     const SearchPath& path,
     const ge::classic::content::Profile& content = ge::classic::content::q1_profile());
+
+// The files right in the folder `dir` ("scripts/", its '/' given) whose names end `ext`
+// (".shader"), any letter case, loose or in an archive, each once however many sources hold it,
+// by path in lower case and in name order: a game's scripts, read one by one with `find_file`.
+std::vector<std::string> files_in(const SearchPath& path, std::string_view dir,
+                                  std::string_view ext);
+
+// THE SAME FOLDER AS THE GAME ITSELF LISTS IT, where the order decides something (which of two
+// scripts' definitions of one material is found): the source searched first first, an
+// archive's files in the order its directory holds them, a folder's by name; each name once, the
+// first source's spelling kept, by path as that source spells it. An archive also gives the files
+// one folder further down (`scripts/sky/day.shader`), which a folder on disk does not.
+std::vector<std::string> files_as_listed(const SearchPath& path, std::string_view dir,
+                                         std::string_view ext);
 
 // Every archive mounted (packs and zips), by its path, in mount order.
 std::vector<std::string> archive_paths(const SearchPath& path);

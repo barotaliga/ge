@@ -32,6 +32,7 @@
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/test_mod.hpp"
 #include "vfs/pak.hpp"
+#include "vfs/zip.hpp"
 
 namespace cl = shooters_edge::client;
 namespace fs = std::filesystem;
@@ -483,4 +484,44 @@ TEST(map_with_no_rules_set_plays_the_single_player) {
   match.opt.console = {"deathmatch 2", "deathmatch 1"};
   CHECK(cl::listen_setting(match.opt, "deathmatch", "0") == "1");
   CHECK(cl::listen_setting(match.opt, "coop", "0") == "0");
+}
+
+// Quake III Arena's install is known for what it is. Until its game rows are here it is listed and
+// never opened; once they are (`plays`), it opens like the others and this test's second half
+// says nothing.
+TEST(a_game_found_before_its_rules_are_here_is_listed_and_not_opened) {
+  namespace cc = ge::classic::content;
+  const cc::Profile* q3 = cc::find_profile("q3");
+  CHECK(q3 != nullptr);
+  if (q3 == nullptr) return;
+  const fs::path root = fresh("q3");
+  write(root / "baseq3" / "pak0.pk3", ge::vfs::write_stored_zip({{"maps/q3dm1.bsp", {1}}}));
+  std::string basedir, error;
+  CHECK_MSG(cl::install_of(root.string(), &basedir, &error) == q3, error);
+  CHECK(fs::equivalent(basedir, root));
+  CHECK(cl::install_of((root / "baseq3").string(), &basedir, &error) == q3);  // its base folder
+  CHECK(cl::game_of(root.string(), *q3) == "baseq3");
+  CHECK(cl::edition_of(root.string(), *q3) == cl::Edition::full);  // it has no part release here
+  CHECK(cl::edition_words(cl::Edition::full, *q3) == "Full game");
+  CHECK(cl::basedir_setting(q3->id) == "fs_basedir_q3");
+  // Played: the rows with a game half of their own.
+  CHECK(cl::plays(cc::q1_profile()) && cl::plays(*cc::find_profile("q2")));
+  CHECK(cl::plays(*q3) == (shooters_edge::profiles::find_game("q3") != nullptr));
+  CHECK(cl::not_played_words(*q3).starts_with("Quake III Arena is found"));
+  if (cl::plays(*q3)) return;
+  // Named by the setting: Shooter's Edge's own game opens, nothing is asked, and it says why.
+  cl::BaseGame base;
+  base.game = "q3";
+  base.dirs["q3"] = root.string();
+  cl::Args a;
+  cl::choose_folder(a, base, "own");
+  CHECK(!a.ask_install && a.basedir == "own" && a.profile != "q3");
+  std::string seen, why;
+  CHECK(cl::base_game_asked(base, &seen, &why).empty());
+  CHECK_MSG(why == cl::not_played_words(*q3), why);
+  // Opened by its folder: refused with the same words.
+  CHECK(cl::played_install_of(root.string(), &basedir, &why) == nullptr);
+  CHECK_MSG(why == cl::not_played_words(*q3), why);
+  // SELECT GAME has no row for it.
+  CHECK(cl::game_rows(base, "", "", {}, "").empty());
 }

@@ -20,11 +20,11 @@ void grown_box(const Solid& s, Vec3f& mins, Vec3f& maxs) {
   maxs = s.maxs - kPlayerMins;
 }
 
-// What a living player's box collides with in a version 38 map, but monsters' bodies: the list
-// holds those as boxes.
+// What a living player's box collides with in a brush map (38 and 46 name these bits alike), but
+// monsters' bodies: the list holds those as boxes.
 constexpr int32_t kBrushesMask = kSqSolid | kSqPlayerClip | kSqWindow;
 
-// A 38 map's contents bits as the hull family's number.
+// A brush map's contents bits as the hull family's number.
 int contents_number(int32_t bits) {
   if ((bits & (kSqSolid | kSqWindow)) != 0) return kContentsSolid;
   if ((bits & kSqLava) != 0) return kContentsLava;
@@ -49,6 +49,7 @@ HullTrace brushes_trace(const Solid& s, Vec3f start, Vec3f end, Vec3f lo, Vec3f 
   tr.plane.dist = t.plane.d;
   tr.plane.type = plane_type(tr.plane.normal);
   tr.brush_bits = t.contents;
+  tr.surface_flags = t.flags;
   return tr;
 }
 

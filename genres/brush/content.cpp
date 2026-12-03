@@ -37,6 +37,13 @@ bool is_model_file(std::string_view path) {
          ends_with(p, ".spr") || ends_with(p, ".sp2");
 }
 
+// A file's name as a map wrote it, its folders parted by '/' (some maps write '\\').
+std::string slashed(std::string_view name) {
+  std::string out(name);
+  std::replace(out.begin(), out.end(), '\\', '/');
+  return out;
+}
+
 bool is_sound_key(std::string_view key) {
   return key == "noise" || key == "noise1" || key == "noise2" || key == "noise3" || key == "noise4";
 }
@@ -103,11 +110,30 @@ ContentScan scan_content(const std::vector<ContentFile>& files) {
     scan.maps.push_back(f->path);
     for (const Entity& e : map.entities) {
       const std::string& classname = e.get("classname");
-      for (const auto& [key, value] : e.pairs) {
-        if (value.empty()) continue;
+      // A model the 46 family's map compiler draws into the map itself: the game drops the
+      // entity, so the set need not ship its file.
+      const bool drawn_in = map.family == Family::v46 && classname == "misc_model";
+      for (const auto& [key, written] : e.pairs) {
+        if (written.empty()) continue;
+        const std::string value = slashed(written);
         if (is_sound_key(key)) {
-          asset(AssetKind::sound, value).uses.push_back({f->path, classname, key});
-        } else if (key == "model" && value[0] != '*') {
+          // A name with the sound folder in front (the 46 family's maps write it) is the same
+          // sound; one starting `*` is each player's own, no file of the set.
+          if (value[0] == '*') continue;
+          const std::string_view name = std::string_view(value).starts_with("sound/")
+                                            ? std::string_view(value).substr(6)
+                                            : std::string_view(value);
+          asset(AssetKind::sound, std::string(name)).uses.push_back({f->path, classname, key});
+        } else if (key == "music" && classname == "worldspawn") {
+          // The level's music: one sound by its whole path, or an opening and a loop.
+          for (size_t at = 0; at < value.size();) {
+            const size_t end = std::min(value.find(' ', at), value.size());
+            if (end > at)
+              asset(AssetKind::sound, value.substr(at, end - at))
+                  .uses.push_back({f->path, classname, key});
+            at = end + 1;
+          }
+        } else if ((key == "model" || key == "model2") && value[0] != '*' && !drawn_in) {
           asset(AssetKind::model, value).uses.push_back({f->path, classname, key});
         } else if ((key == "sounds" && classname != "worldspawn") ||
                    (key == "worldtype" && classname == "worldspawn")) {

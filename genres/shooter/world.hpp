@@ -13,17 +13,22 @@
 // fraction 0; the smallest fraction wins, ties keeping the earlier solid, and the winner's
 // index is the trace's `ent` (-1 when nothing was hit). Pure and allocation-free.
 //
-// A third kind, `brushes`, is a model of a map of the version 38 family traced through its
-// brushes (`ge::brush::BrushTracer`) rather than a clip hull: the same player box, colliding with
-// what a living player's box does (`kSqMaskPlayerSolid` but monsters' bodies, which the list
-// holds as boxes), and its contents bits read back as the hull family's numbers (solid, lava,
-// slime, water, empty). So the move, the nav and the bots ask one list whichever family the map
-// is (M18v2c). The tracer is the caller's and outlives the list; a trace through it allocates
-// nothing.
+// A third kind, `brushes`, is a model of a map of the version 38 or 46 family traced through its
+// brushes and curved patches (`ge::brush::BrushTracer`) rather than a clip hull: the same player
+// box, colliding with what a living player's box does (`kSqMaskPlayerSolid` but monsters' bodies,
+// which the list holds as boxes), and its contents bits read back as the hull family's numbers
+// (solid, lava, slime, water, empty). So the move, the nav and the bots ask one list whichever
+// family the map is (M18v2c). The tracer is the caller's and outlives the list; a trace through
+// it allocates nothing. WHOSE COLLISION RULES the trace follows (how far short of a wall the box
+// stops, how the box is held: `ge::brush::TraceRules`) is the tracer's, set by the game whose
+// physics is on (`BrushTracer::set_rules`), not the map's: a game's collision goes with its
+// physics onto another game's maps. The hit's contents bits and surface flags come back in
+// `HullTrace::brush_bits` and `HullTrace::surface_flags`.
 //
 // ge:summary The solids of one move: the player box trace, the free-box test, point contents
 // ge:keywords physent solid solids world brush-model box player_trace box_free water_contents
-// ge:keywords brush_contents hull1 offset bounds touch brushes version-38 one-trace point_trace
+// ge:keywords brush_contents hull1 offset bounds touch brushes version-38 version-46 one-trace
+// ge:keywords point_trace trace-rules surface-flags
 // ge:skill shooter
 // ge:test tests/shooter_world_test.cpp
 #pragma once
@@ -73,7 +78,8 @@ HullTrace point_trace(const MoveWorld& world, Vec3f start, Vec3f end);
 HullTrace solid_box_trace(const Solid& s, Vec3f start, Vec3f mins, Vec3f maxs, Vec3f end);
 // What is at `p` in a solid of any brush kind, as the hull family's contents number.
 int solid_point_contents(const Solid& s, Vec3f p);
-// The world solid of a version 38 map: its model 0 traced by `tracer`, bounds from `mins`/`maxs`.
+// A solid of a brush map (38 or 46): its model `model` traced by `tracer`, bounds from
+// `mins`/`maxs`.
 Solid brushes_solid(ge::brush::BrushTracer& tracer, uint32_t model, Vec3f origin, Vec3f mins,
                     Vec3f maxs);
 

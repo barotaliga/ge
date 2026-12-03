@@ -117,6 +117,25 @@ TEST(q2_full_game_is_told_by_its_first_pack) {
   CHECK(f.content == &q2() && f.release == "full game" && f.full);
 }
 
+TEST(quake_iii_arenas_install_is_found_and_told_by_its_first_zip) {
+  const ge::classic::content::Profile* q3 = ge::classic::content::find_profile("q3");
+  CHECK(q3 != nullptr);
+  const fs::path parent = fresh("q3-parent");
+  pack(parent / "Arena" / "baseq3" / "pak0.pk3", 479493658);
+  pack(parent / "Arena" / "baseq3" / "pak1.pk3");
+  pack(parent / "Patched" / "BASEQ3" / "PAK0.PK3", 1000);
+  cl::FoundInstall f;
+  CHECK(cl::install_around((parent / "Arena" / "baseq3").string(), f));
+  CHECK(f.content == q3 && f.release == "full game" && f.full);
+  CHECK(fs::equivalent(f.basedir, parent / "Arena"));
+  const std::vector<cl::FoundInstall> found = cl::installs_below(parent.string());
+  CHECK(found.size() == 2);
+  if (found.size() != 2) return;
+  CHECK(found[1].content == q3 && found[1].release == "your own copy" && found[1].full);
+  CHECK_MSG(cl::install_line(found[0], 1).find("Quake III Arena (full game)") != std::string::npos,
+            cl::install_line(found[0], 1));
+}
+
 TEST(the_folder_the_game_was_placed_in_is_the_one_holding_its_app) {
   // In the platform's own separators (a backslash on Windows).
   const fs::path folder = fs::path("/games/nquake").make_preferred();

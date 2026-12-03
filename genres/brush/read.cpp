@@ -325,6 +325,7 @@ bool read_bsp(std::span<const uint8_t> bytes, Map* out, std::string* error,
     *error = std::string("bsp ") + family_name(out->family) + ": entity lump: " + *error;
     return false;
   }
+  if (out->family == Family::v46) detail::place_light_grid(out);
   return detail::check_tree(*out, error);
 }
 

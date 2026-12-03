@@ -58,11 +58,28 @@ LoadOrder q2() {
   return o;
 }
 
+LoadOrder q3() {
+  LoadOrder o;
+  // Its zips alone, in name order whatever they are called, over the folder's loose files; a
+  // name starting `_` is a pack like any other.
+  o.layout.archives_over_loose = true;
+  o.layout.underscore_off = false;
+  o.layout.zip_endings = {".pk3"};
+  o.layout.pk3dir = false;
+  o.defaults_in_packs = true;
+  o.main_where = MainWhere::game_folders;
+  o.main_files = {"q3config.cfg", ""};
+  o.start = {S::defaults, S::main, S::autoexec, S::own, S::command_sets, S::command_rest};
+  return o;
+}
+
 }  // namespace
 
 const LoadOrder& load_order_of(const ge::classic::content::Profile& content) {
-  static const LoadOrder kFirst = first_game(), kQ2 = q2();
-  return content.id == ge::classic::content::kProfiles[1].id ? kQ2 : kFirst;
+  static const LoadOrder kFirst = first_game(), kQ2 = q2(), kQ3 = q3();
+  if (content.id == "q2") return kQ2;
+  if (content.id == "q3") return kQ3;
+  return kFirst;
 }
 
 namespace {
