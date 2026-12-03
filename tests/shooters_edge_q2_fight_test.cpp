@@ -957,6 +957,27 @@ TEST(a_respawn_leaves_the_body_which_a_blast_throws_apart) {
   CHECK(a->r->world.entities[row].free);
 }
 
+TEST(a_quake_weapons_blast_pushes_as_quakes_does_and_the_games_own_as_its_own) {
+  // The same blast of 100 a hundred units from Ben, by each game's rocket launcher: both take
+  // half the distance to his middle off (49 points), then push by their own speed a point.
+  const auto thrown = [](sv::SqWeapon by, int& lost) {
+    auto a = facing(300);
+    const sh::Vec3f ben{float(a->p(1).move.origin[0]) * 0.125f,
+                        float(a->p(1).move.origin[1]) * 0.125f,
+                        float(a->p(1).move.origin[2]) * 0.125f};
+    const float before = a->p(1).health;
+    sv::fight_blast(a->s(), ben - sh::Vec3f{100, 0, 0}, 0, 100, 140, int(by));
+    lost = int(before - a->p(1).health);
+    return float(a->p(1).move.velocity[0]) * 0.125f;
+  };
+  int own = 0, quakes = 0;
+  const float by_own = thrown(sv::SqWeapon::rocket_launcher, own);
+  const float by_quakes = thrown(sv::SqWeapon::q1_rocket_launcher, quakes);
+  CHECK_MSG(own == 49 && quakes == 49, std::to_string(own) + " " + std::to_string(quakes));
+  CHECK_MSG(by_own > 122 && by_own < 123, std::to_string(by_own));           // 2.5 a point
+  CHECK_MSG(by_quakes > 391 && by_quakes < 393, std::to_string(by_quakes));  // 8 a point
+}
+
 TEST(the_scores_list_the_best_first) {
   auto a = arena();
   run(*a, 8);

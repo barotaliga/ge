@@ -427,7 +427,7 @@ All read unless marked.
 ## Rows: what our QuakeWorld server has of these
 
 The checklist for our own server (the engine's referee in QuakeWorld's words,
-`games/shooters_edge/net/qw_referee.hpp`, held by `tests/shooters_edge_qw_referee_test.cpp`).
+`games/shooters_edge/q1/net/qw_referee.hpp`, held by `tests/shooters_edge_qw_referee_test.cpp`).
 Statuses as in `q1-qw-ledger.md`: done, missing (rank 1 noticed at once, 2 sometimes, 3 rare),
 not-taken (why named). Our own program runs these; a mod's program keeps its own admin.
 
@@ -439,19 +439,19 @@ not-taken (why named). Our own program runs these; a mod's program keeps its own
 | A4 | success and giving it up, the lines to everyone and to the admin | done | "gains admins status!", "is no longer an admin"; the admin is pointed at `acommands` | |
 | A5 | "You are not an admin" for an admin's word | done | | |
 | A6 | admin kept across a map change, lost on a reconnect | done | forgotten when the slot frees or another user id takes it | |
-| A7 | `admin` with no code: the code typed on the number keys | done | six keys, "N more to go", `admin` again cancels; a key does nothing else meanwhile (net/qw_referee.cpp) | |
+| A7 | `admin` with no code: the code typed on the number keys | done | six keys, "N more to go", `admin` again cancels; a key does nothing else meanwhile (q1/net/qw_referee.cpp) | |
 | A8 | `elect`: an admin by vote (`k_allowvoteadmin`, `k_vp_admin`), elected admins' limits | done | the server's one election (engine/server/election.hpp); unset `k_allowvoteadmin` reads 1 as the example config; an elected admin kicks no admin, as no admin does here | |
 | A9 | `forcebreak`: "<name> forces a break!", silent outside a match | done | the book's `endmatch` | |
 | A10 | `forcemap <map>`: refused in a match, usage, an unknown map, the line | done | the book's `changemap`; without sv_lobby always taken | |
 | A11 | `kick <id or name> [reason]`: the lines, the reason, a 30-second ban | done | user id first, then the exact name; an admin is not kicked (ours) | |
-| A12 | `kick` alone: kick mode, `y`/`n` through every player | done | net/qw_referee.cpp; the end of the list leaves it as `kick` does (derived) | |
+| A12 | `kick` alone: kick mode, `y`/`n` through every player | done | q1/net/qw_referee.cpp; the end of the list leaves it as `kick` does (derived) | |
 | A13 | `mkick <id> [id ...] [reason]` | done | each id through the book's `kick` | |
 | A14 | `forcestart`: the 10-second count, "Get ready!", the unready dropped, cancelled by the admin's break | done | needs sv_lobby; ours hands over to the lobby's countdown | |
 | A15 | `lock`: joins refused 15 seconds, the lines | done | a joining player watches instead (as sv_lockjoin) | |
 | A16 | `force_spec`: a player made a spectator or back | missing | | 2 |
-| A17 | `lockmap`, `prewar`, `exclusive`, `infolock` toggles | missing | `lockmap` and `exclusive` done (net/qw_referee.cpp); `prewar` comes with the players' standby commands (engine/server); `infolock` has no extra spectator info to lock here | 3 |
+| A17 | `lockmap`, `prewar`, `exclusive`, `infolock` toggles | missing | `lockmap` and `exclusive` done (q1/net/qw_referee.cpp); `prewar` comes with the players' standby commands (engine/server); `infolock` has no extra spectator info to lock here | 3 |
 | A18 | admins' votes as a veto | missing | | 3 |
-| A19 | captain mode: `captain` elections, numbered picks in turn A B B A, the lines | done | net/qw_captains.hpp on the engine's election and draft; numbers as frags, picks by `impulse N`, no fire and no team change while picking; our fire line reads "Nobody fires while the captains pick" | |
+| A19 | captain mode: `captain` elections, numbered picks in turn A B B A, the lines | done | q1/net/qw_captains.hpp on the engine's election and draft; numbers as frags, picks by `impulse N`, no fire and no team change while picking; our fire line reads "Nobody fires while the captains pick" | |
 | A22 | team picking un-readies every waiting player | done | `qw_captains.cpp` un-readies each numbered player through the lobby; `shooters_edge_qw_captains_test` | |
 | A23 | `status1`'s "Team picking in progress" and "N captain present" | missing | | 3 |
 | A24 | the team name's refusals out of captain mode: no change during a match or its countdown, no empty team for a ready player | done | `qw_captains_info` refuses and puts the player's own back; `shooters_edge_qw_captains_test` | |

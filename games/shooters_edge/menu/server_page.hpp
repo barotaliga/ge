@@ -1,7 +1,7 @@
 // OPTIONS ▸ SERVER SETTINGS: the server the player is on, its settings and their values now, the
 // ones he may change by a vote marked with an asterisk (engine/server/sheet.hpp's rows, as the
-// window keeps them: net/qw_remote_sheet.hpp). Built at run time on the menu model, so both looks
-// draw it as they draw every other page.
+// window keeps them: q1/net/qw_remote_sheet.hpp). Built at run time on the menu model, so both
+// looks draw it as they draw every other page.
 //
 // - THE FIRST PAGE (`server`) holds the match's own settings (the map, the mode, the deathmatch
 //   mode, teamplay, the limits), then a row a subpage (PLAYER HELP, RULES, MOVEMENT, VOTES,

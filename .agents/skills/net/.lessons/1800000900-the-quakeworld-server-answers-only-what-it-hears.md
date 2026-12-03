@@ -1,7 +1,7 @@
 ---
 title: The QuakeWorld server sends a client a frame only after hearing from it
 date: 2026-11-30
-scope: games/shooters_edge/net/qw_server.cpp
+scope: games/shooters_edge/q1/net/qw_server.cpp
 concepts: [native-moves, heard, frame-rate, replication-inputs, quiet-classic]
 ---
 

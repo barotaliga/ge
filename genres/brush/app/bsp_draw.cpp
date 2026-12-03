@@ -1,5 +1,5 @@
-// The BSP renderer (bsp_draw.hpp): the map's buffers and atlases, its three pipelines, the lights
-// picked each frame and the shadow cameras over them.
+// The BSP renderer (bsp_draw.hpp): the map's buffers and atlases, its pipelines (a set a look), the
+// lights picked each frame and the shadow cameras over them.
 //
 // ge:summary The BSP renderer: buffers, atlases, pipelines, the lights a frame and their shadows
 // ge:keywords bsp brush render renderer classic v2 point-light cube-shadow sun-shadow lava-light
@@ -167,6 +167,34 @@ GpuJob ortho_job(const double dir[3], const double centre[3], double half, doubl
 }
 
 }  // namespace
+
+std::string_view world_shader() { return wgsl::bsp; }
+
+std::span<const WorldEntry> world_entries() {
+  static constexpr WorldEntry kEntries[] = {
+      {"bsp.draw.lit", "vs_modern", "fs_lit", WorldLook::lit, false},
+      {"bsp.draw", "vs_modern", "fs_modern", WorldLook::modern, false},
+      {"bsp.draw.liquids", "vs_modern", "fs_over_modern", WorldLook::modern, true},
+      {"bsp.draw.gl", "vs_gl", "fs_gl", WorldLook::gl, false},
+      {"bsp.draw.liquids.gl", "vs_gl", "fs_over_gl", WorldLook::gl, true},
+      {"bsp.draw.soft", "vs_soft", "fs_soft", WorldLook::soft, false},
+      {"bsp.draw.liquids.soft", "vs_soft", "fs_over_soft", WorldLook::soft, true},
+  };
+  return kEntries;
+}
+
+bool soft_scene(const Scene& scene) {
+  return !scene.palette_indices.levels.empty() && !scene.colormap.levels.empty();
+}
+
+WorldLook world_look(const BspDraw& d) {
+  const GpuBsp& u = d.staged;
+  if (u.info[0] > 0.5f) {
+    // Lit in real time (`info.y` 1 exactly: neither the lightmaps nor the rebake) with no weather.
+    return u.info[1] == 1.0f && u.weather[0] < 0.5f ? WorldLook::lit : WorldLook::modern;
+  }
+  return u.soft[0] > 0.5f ? WorldLook::soft : WorldLook::gl;
+}
 
 bool parse_mode(std::string_view word, Mode* out) {
   if (word == "classic")
@@ -457,7 +485,7 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
   }
   {
     // The software look's palette indices and colourmap, or 1 x 1 stand-ins it never reads.
-    const bool has = !scene.palette_indices.levels.empty() && !scene.colormap.levels.empty();
+    const bool has = soft_scene(scene);
     d.palette_indices =
         r::make_texture(device, "bsp.palette_indices", has ? scene.palette_indices.width : 1,
                         has ? scene.palette_indices.height : 1, 1, wgpu::TextureFormat::R8Unorm,
@@ -631,42 +659,76 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
   vbl.attributes = attrs;
   {
     const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::bsp, "bsp");
-    wgpu::ColorTargetState colours[3] = {};
-    colours[0].format = r::kHdrFormat;
-    colours[1].format = r::kMotionFormat;
-    colours[2].format = wgpu::TextureFormat::R8Unorm;
-    wgpu::FragmentState fragment{};
-    fragment.module = module;
-    fragment.entryPoint = "fs_main";
-    fragment.targetCount = 3;
-    fragment.targets = colours;
-    wgpu::DepthStencilState depth{};
-    depth.format = r::kDepthFormat;
-    depth.depthWriteEnabled = true;
-    depth.depthCompare = wgpu::CompareFunction::Greater;
+    const wgpu::PipelineLayout layout = r::make_pipeline_layout(
+        device, "bsp.draw", {r::frame_layout(device, r::kFrameGround), d.layout});
     wgpu::RenderPipelineDescriptor desc{};
-    desc.label = "bsp.draw";
-    desc.layout = r::make_pipeline_layout(device, "bsp.draw",
-                                          {r::frame_layout(device, r::kFrameGround), d.layout});
+    desc.layout = layout;
     desc.vertex.module = module;
-    desc.vertex.entryPoint = "vs_main";
     desc.vertex.bufferCount = 1;
     desc.vertex.buffers = &vbl;
     desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
     desc.primitive.cullMode = wgpu::CullMode::None;
-    desc.depthStencil = &depth;
-    desc.fragment = &fragment;
-    d.p_draw = pipelines.add_render(device, desc);
-    {
-      // The software look's face numbers (bsp.wgsl's fs_ids): the same faces, a number a pixel.
+    wgpu::DepthStencilState depth{};
+    depth.format = r::kDepthFormat;
+    depth.depthWriteEnabled = true;
+    depth.depthCompare = wgpu::CompareFunction::Greater;
+    // A LOOK'S PIPELINES, each from the entries that reach only that look's code (bsp.wgsl): the
+    // world's pass, and its see-through pass (`over`: blended over the world by the faces' alpha,
+    // the depth tested and kept, the motion and the mask left as the world wrote them).
+    const auto add_world = [&](const WorldEntry& e) {
+      wgpu::ColorTargetState colours[3] = {};
+      colours[0].format = r::kHdrFormat;
+      colours[1].format = r::kMotionFormat;
+      colours[2].format = wgpu::TextureFormat::R8Unorm;
+      wgpu::BlendState blend{};
+      blend.color.srcFactor = wgpu::BlendFactor::SrcAlpha;
+      blend.color.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
+      blend.alpha.srcFactor = wgpu::BlendFactor::Zero;
+      blend.alpha.dstFactor = wgpu::BlendFactor::One;
+      wgpu::DepthStencilState pass_depth = depth;
+      if (e.over) {
+        colours[0].blend = &blend;
+        colours[1].writeMask = wgpu::ColorWriteMask::None;
+        colours[2].writeMask = wgpu::ColorWriteMask::None;
+        pass_depth.depthWriteEnabled = false;
+      }
+      wgpu::FragmentState fragment{};
+      fragment.module = module;
+      fragment.entryPoint = e.fragment;
+      fragment.targetCount = 3;
+      fragment.targets = colours;
+      wgpu::RenderPipelineDescriptor look = desc;
+      look.label = e.label;
+      look.vertex.entryPoint = e.vertex;
+      look.depthStencil = &pass_depth;
+      look.fragment = &fragment;
+      return pipelines.add_render(device, look);
+    };
+    // The software look's only for a scene it can be drawn from: no frame of any other scene is
+    // staged for it.
+    const bool soft = soft_scene(scene);
+    for (const WorldEntry& e : world_entries()) {
+      if (e.look == WorldLook::soft && !soft) continue;
+      (e.over ? d.p_liquid : d.p_draw)[size_t(e.look)] = add_world(e);
+    }
+    // A lit frame's see-through faces are drawn as painted: the modern look's pass.
+    d.p_liquid[size_t(WorldLook::lit)] = d.p_liquid[size_t(WorldLook::modern)];
+    if (!soft) {
+      d.p_draw[size_t(WorldLook::soft)] = d.p_draw[size_t(WorldLook::gl)];
+      d.p_liquid[size_t(WorldLook::soft)] = d.p_liquid[size_t(WorldLook::gl)];
+    } else {
+      // The look's face numbers (bsp.wgsl's fs_ids): the same faces, a number a pixel.
       wgpu::ColorTargetState id_target{};
       id_target.format = kFaceIdFormat;
-      wgpu::FragmentState ids = fragment;
+      wgpu::FragmentState ids{};
+      ids.module = module;
       ids.entryPoint = "fs_ids";
       ids.targetCount = 1;
       ids.targets = &id_target;
       wgpu::RenderPipelineDescriptor id_desc = desc;
       id_desc.label = "bsp.ids";
+      id_desc.vertex.entryPoint = "vs_soft";
+      id_desc.depthStencil = &depth;
       id_desc.fragment = &ids;
       d.p_ids = pipelines.add_render(device, id_desc);
       // The see-through faces' numbers (fs_ids_over): no depth test, the depth left as it is.
@@ -678,28 +740,6 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
       id_desc.depthStencil = &over_depth;
       d.p_ids_over = pipelines.add_render(device, id_desc);
     }
-    // ONE PIPELINE FOR EVERY FRAME OF THE WORLD: a copy with the lightmaps', the rebake's and the
-    // weather's branches folded away by a constant (3% of the pass saved on a frame lit in real
-    // time) is not made. Folded, the same code is laid out anew by a GPU's own compiler, and one
-    // (Apple's, on an M3) failed to build that copy while it built this one from the same module.
-    // The see-through liquids (kSeeThrough): blended over the world by their alpha, the depth
-    // tested and kept, the motion and the mask left as the world wrote them.
-    wgpu::ConstantEntry see_through{};
-    see_through.key = "kSeeThrough";
-    see_through.value = 1;
-    fragment.constantCount = 1;
-    fragment.constants = &see_through;
-    wgpu::BlendState over{};
-    over.color.srcFactor = wgpu::BlendFactor::SrcAlpha;
-    over.color.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
-    over.alpha.srcFactor = wgpu::BlendFactor::Zero;
-    over.alpha.dstFactor = wgpu::BlendFactor::One;
-    colours[0].blend = &over;
-    colours[1].writeMask = wgpu::ColorWriteMask::None;
-    colours[2].writeMask = wgpu::ColorWriteMask::None;
-    depth.depthWriteEnabled = false;
-    desc.label = "bsp.draw.liquids";
-    d.p_liquid = pipelines.add_render(device, desc);
   }
   {
     const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::bsp_fix, "bsp.sky");
@@ -1362,8 +1402,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
        lightmap_overlay(o) && d.caster_lights > 0 ? 1 : 0);
   set4(d.staged.classic, o.classic_light, o.classic_lift, std::clamp(o.anisotropy, 1, 16),
        o.crisp_sky ? 1 : 0);
-  const bool soft = o.software && o.mode == Mode::classic && !s.palette_indices.levels.empty() &&
-                    !s.colormap.levels.empty();
+  const bool soft = o.software && o.mode == Mode::classic && soft_scene(s);
   const bool face_mips = soft && o.software_view[0] > 0 && o.software_view[1] > 0;
   if (face_mips) {
     GE_ZONE("bsp.soft_mips");
@@ -1636,7 +1675,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     desc.colorAttachments = colours;
     desc.depthStencilAttachment = &depth;
     wgpu::RenderPassEncoder pass = rec.render(encoder, desc, name);
-    pass.SetPipeline(pipelines.render(d.p_draw));
+    pass.SetPipeline(pipelines.render(d.p_draw[size_t(world_look(d))]));
     pass.SetBindGroup(0, frame.ground);
     pass.SetBindGroup(1, d.group);
     pass.SetVertexBuffer(0, d.vertices);
@@ -1758,7 +1797,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
         cp.End();
       }
       wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "bsp.liquids");
-      pass.SetPipeline(pipelines.render(d.p_liquid));
+      pass.SetPipeline(pipelines.render(d.p_liquid[size_t(world_look(d))]));
       pass.SetBindGroup(0, frame.ground);
       pass.SetBindGroup(1, display ? d.scene_group : d.group);
       pass.SetVertexBuffer(0, d.vertices);

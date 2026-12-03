@@ -17,6 +17,7 @@
 #include "brush/trace.hpp"
 #include "core/libm/libm.hpp"
 #include "core/prng.hpp"
+#include "shooters_edge/q1/server/q1_monster_mind.hpp"
 #include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_actor.hpp"
 #include "shooters_edge/q2/server/q2_event.hpp"
@@ -31,7 +32,6 @@
 #include "shooters_edge/q2/server/q2_monster_steps.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/q2/server/q2_targets.hpp"
-#include "shooters_edge/server/q1_monster_mind.hpp"
 
 namespace shooters_edge::server {
 

@@ -443,7 +443,14 @@ fn flat_fog(colour: vec3f, dist_m: f32) -> vec3f {
   if (frame.flat_fog[0].w <= 0.0) {
     return colour;
   }
-  return mix(colour, frame.flat_fog[0].rgb * white_luminance(), flat_fog_share(dist_m));
+  return mix(colour, flat_fog_colour(dist_m), flat_fog_share(dist_m));
+}
+
+// The fog's own colour at `dist_m`: at the scene's white; on the sky (1e29 and more) divided by the
+// lift its sky faces put on it after (`sky_lift`), so the fog over a lifted night sky comes out as
+// the fog's colour and not lifted with the sky behind it (a purple fog clipped to flat pink).
+fn flat_fog_colour(dist_m: f32) -> vec3f {
+  return frame.flat_fog[0].rgb * white_luminance() / select(1.0, sky_lift(), dist_m >= 1e29);
 }
 
 fn flat_fog_share(dist_m: f32) -> f32 {
@@ -456,7 +463,7 @@ fn flat_fog_share(dist_m: f32) -> f32 {
 fn local_fog_over(c: vec4f, uv: vec2f, dist_m: f32) -> vec4f {
   var g = c;
   if (frame.flat_fog[0].w > 0.0) {
-    g = vec4f(mix(c.rgb, frame.flat_fog[0].rgb * white_luminance() * c.a, flat_fog_share(dist_m)),
+    g = vec4f(mix(c.rgb, flat_fog_colour(dist_m) * c.a, flat_fog_share(dist_m)),
               c.a);
   }
   if (frame.fog.x <= 0.0) {

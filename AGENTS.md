@@ -443,6 +443,7 @@ characters.
 | `games/shooters_edge/server/` | Shooter's Edge's server: the host, its slots and input log, the dedicated binary; the mod server (QC builtins and extensions, hooks, the test and baseline mods, a progs from a path) | `shooter`, `progs` |
 | `games/shooters_edge/rules/` | Shooter's Edge's own rules in C++ as native programs (M52h): the classic server's calls typed for them; the arena and the campaign on the rules they share | `progs`, `shooter` |
 | `games/shooters_edge/livemap/` | Shooter's Edge's live map (`shooters_edge_livemap`, M62): a match from above on TV and in demos, the map alive; the window's keys and layouts | `map-design`, `replay` |
+| `games/shooters_edge/q1/` | Quake's and QuakeWorld's own files in a module's layout (M73b): `net/` the QuakeWorld protocol and the single-player netgame, `server/`, `client/`, `rules/`; always built until M73d | `shooter`, `net` |
 | `games/shooters_edge/q2/` | Shooter's Edge's Quake II module (M60l): its own files beside the shared tree's layout (`net/`, `server/`, `client/`, `hud/`, `menu/`, `bots/`, `rules/`) | `shooter`, `net` |
 | `games/shooters_edge/hub/` | Shooter's Edge's hub binary (`sehub`): the engine's hub with the game's modes and words | `net` |
 | `games/fall_line/web/` | Fall Line's web viewer (`fall_line_viewer`, the `web` preset with `GE_WEB_GAME=fall_line`): a run's input log fetched, played again and drawn on the page's canvas | `net`, `render` |
@@ -523,6 +524,7 @@ and the directories agree.
 | `clean-room` | GPL source for code in an MPL directory, or source not compatible with GPL-2.0-or-later anywhere (the Quake 4 SDK): a reader in a separate session writes the facts, you never read, build or recall the source |
 | `lift` | Moving or rewriting code from one directory into another (a game's or a plugin's code lifted into a plugin or the engine, code brought in from outside): the licence gate, the clean-room lift for GPL code bound for MPL, the similarity gate and the GPL audit (`make gpl-audit`) |
 | `classic-compare` | Checking ours against the original Quake or Quake II black-box: the same scenario staged in the original's agent tools and in ours (`se-original`), pictures, monster places and moves compared; proved by running both, the original's GPL source read to explain a difference |
+| `game-pictures` | Taking a picture of a game that repeats: a spot staged headless (`se-client --views`), the original's, a demo's moment (`-demovideo --from`), one setting before and after, a flicker; never through the player's own settings |
 | `port-from-ledger` | Building any piece of a classic game from its checklist ledger; writing the ledger first for a game that has none |
 | `gap-analysis` | The occasional audit of a ported game's ledger against its reference: rows re-checked, rows added, the missing count before and after |
 | `testing` | Writing a test, a golden table or a golden generator |

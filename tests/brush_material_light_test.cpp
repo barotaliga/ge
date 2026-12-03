@@ -14,6 +14,7 @@
 // ge:keywords test brush material moving-light dynamic-light walk_world_lights
 // ge:keywords mark_model_lights takes_moving_lights light_picture fill_light_pass v46
 // ge:skill brush testing
+#include <algorithm>
 #include <cmath>
 #include <vector>
 

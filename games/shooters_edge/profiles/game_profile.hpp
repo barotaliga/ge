@@ -114,7 +114,7 @@ struct GameProfile {
   // The recordings played in turn behind its main menu (client/main.cpp's `menu_attract` auto),
   // by name as `playdemo` takes them; "" none (the title's night stays).
   std::string_view attract;
-  // Its own deathmatch rules on our arena (rules/common_quake.cpp), named to the arena by the
+  // Its own deathmatch rules on our arena (q1/rules/common_quake.cpp), named to the arena by the
   // local info `rules` (`rules_line`) when the baseline mod plays its packs; "" the arena's own.
   std::string_view arena_rules;
   // How far a place name reaches by default, units (client/place_names.hpp's `loc_dist`): a point
@@ -125,6 +125,10 @@ struct GameProfile {
   // did (client/world_draw.cpp's grade); false, full colour (Quake II's renderer drew the
   // textures' colours times their light with nothing picked).
   bool palette_look = true;
+  // Its model skins' last palette rows (app/classic_models.hpp's kFullbrightFirst up) light
+  // themselves, as Quake's colour map keeps them; false, every texel lit as the rest of the skin
+  // (Quake II's skins use those rows for blood and rust, which no renderer of it lit by itself).
+  bool skin_fullbrights = true;
   // Its board on a hub's card (hub/cards.cpp): frags in a box of the player's colours and the words
   // plain (Quake's); false, frags bare and the words in the glyph sheet's second (green) set.
   bool board_frag_boxes = true;
@@ -233,6 +237,7 @@ inline constexpr GameProfile kGameProfiles[] = {
      .attract = "q2demo1 demo1 demo2",  // the demo release's, then the full game's
      .arena_rules = "",
      .palette_look = false,
+     .skin_fullbrights = false,
      .board_frag_boxes = false,
      .conspeed = "3",
      .conspeed_screen = 1,
@@ -257,6 +262,7 @@ inline constexpr GameProfile kGameProfiles[] = {
      .attract = "",
      .arena_rules = "",
      .palette_look = false,
+     .skin_fullbrights = false,
      .board_frag_boxes = false,
      .module_rules = true,
      .conspeed = "3",

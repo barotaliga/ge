@@ -30,7 +30,7 @@
 #include "shooters_edge/client/touch_play.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q1/net/qw_remote.hpp"
 #include "ui/draw.hpp"
 #include "web/browser.hpp"
 #include "web/file_list.hpp"

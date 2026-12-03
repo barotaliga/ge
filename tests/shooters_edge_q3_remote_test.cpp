@@ -14,13 +14,14 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
+#include "hud/net_graph.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/net/net_module.hpp"
-#include "shooters_edge/net/qw_match_record.hpp"
-#include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q1/net/qw_match_record.hpp"
+#include "shooters_edge/q1/net/qw_remote.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_remote.hpp"
@@ -203,6 +204,16 @@ TEST(the_window_joins_plays_talks_and_leaves) {
   for (const std::string& line : s.printed)
     heard = heard || line.find("windows have hands") != std::string::npos;
   CHECK(heard);
+
+  // The lagometer's feed: a packet a snapshot with the server's ping, none lost on this
+  // network, and the frame's distance from the newest snapshot under a snapshot's gap.
+  const ge::hud::NetHistory& net = q.shared.net;
+  CHECK_MSG(
+      net.count > 30 && uint64_t(net.count) <= q.join->end.snapshots + q.join->end.snapshots_thrown,
+      std::to_string(net.count));
+  CHECK(ge::hud::net_mark(net, 0) == ge::hud::PacketMark::arrived);
+  CHECK(ge::hud::net_loss_percent(net) == 0 && ge::hud::net_round_trip(net, 0) >= 0);
+  CHECK(!q.rate_delayed && q.snapshot_age_ms >= 0 && q.snapshot_age_ms < 200);
 
   // Leaving frees the place.
   remote_disconnect(s.remote);

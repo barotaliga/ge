@@ -669,7 +669,7 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   // +20 instead its flight landing in (`brinkfall`), +100 the keys changed).
   int32_t brink_note = -1;
   // The last command's finger with the launcher carried (FingerWhy), -1 without it: what a
-  // runner samples beside its own view of the match (net/qw_team.cpp, 18b).
+  // runner samples beside its own view of the match (q1/net/qw_team.cpp, 18b).
   int32_t finger_last = -1;
   int32_t finger_now = -1;  // every live command's finger by its reason (FingerWhy), any weapon
   int32_t held_number = 0;  // the weapon up on the last command, by its number (0: none)

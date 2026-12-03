@@ -25,7 +25,7 @@ what clients send. The design is `docs/servers.md`; this page places a game's pi
 | Shooter kit | `genres/shooter/server.hpp`, `frame.hpp`, `client.hpp` | The classic server's world and services; the frame on the run clock; a player's packet and the speed check |
 | Shell | `games/shooters_edge/server/host.hpp`, `dedicated.hpp`, `input_log.hpp` | The host: the loop on the run clock, slots, bots, the input log and its hash |
 | Shell | `games/shooters_edge/server/lobby.hpp`, `announce.hpp`, `chat_rules.hpp`, `commands.hpp` | The lobby's words, the server's chat for every runner, client commands to the rules |
-| Shell | `games/shooters_edge/net/qw_cheats.hpp` | The speed check's cuts scored by the guard, named in the match report |
+| Shell | `games/shooters_edge/q1/net/qw_cheats.hpp` | The speed check's cuts scored by the guard, named in the match report |
 
 ### The settings sheet (every ported game owes it)
 
@@ -43,16 +43,16 @@ within what that game's client reads. The menu page is the shell's and needs not
 
 | | Quake | Quake II | Next |
 | --- | --- | --- | --- |
-| The `ServerGame` | `net/qw_game.hpp` | `q2/net/q2_game.hpp` | `net/<game>_game.hpp` |
-| The endpoint | `net/qw_server.hpp`, its own settings `net/qw_endpoint_cfg.hpp` | `q2/net/q2_net_server.hpp` | its own |
-| Admin words | `net/qw_admin.hpp` | `q2/net/q2_admin.hpp`: the modern server's `status` and its letters, kick, kickban, dumpuser, stuff, stuffcvar, printall, killserver, pickclient; `dumpents` and `listmasters` in `q2/net/q2_game.cpp` | its own, over `engine/server/operator.hpp` |
+| The `ServerGame` | `q1/net/qw_game.hpp` | `q2/net/q2_game.hpp` | `net/<game>_game.hpp` |
+| The endpoint | `q1/net/qw_server.hpp`, its own settings `q1/net/qw_endpoint_cfg.hpp` | `q2/net/q2_net_server.hpp` | its own |
+| Admin words | `q1/net/qw_admin.hpp` | `q2/net/q2_admin.hpp`: the modern server's `status` and its letters, kick, kickban, dumpuser, stuff, stuffcvar, printall, killserver, pickclient; `dumpents` and `listmasters` in `q2/net/q2_game.cpp` | its own, over `engine/server/operator.hpp` |
 | A player's queries | (the mod's) | `info`, `sinfo`, `lag`, `packetdup`, `stopdl`, `nogamedata` in `q2/net/q2_net_server.cpp` | its own |
 | The multiview recorder | (none) | `mvdrecord`, `mvdstop`, the relay stream over TCP on the game port (`sv_mvd 2`), `addgtvhost` and `addgtvban` (`q2/net/q2_mvd_server.hpp`); frames from the rules (`q2/server/q2_mvd2_live.hpp`) | its own |
 | The multiview relay | (none) | `mvdconnect`, `mvdplay` and the channel words, the Waiting Room, a view per viewer forked off the channel's reader, the viewers' words and chat (`q2/net/q2_mvd_relay.hpp`) | its own; the TV face (`q2/net/q2_tv_face.hpp`) serves each view |
 | Later protocols | (none) | 35 and 36: the connect's tail (`sv_maxmsglen`), the newer channel, the packed frame, the streamed and compressed signon, batched moves, the client's settings (`q2/net/q2_net_ext.hpp`, `q2/server/q2_wire_ext.cpp`) | its own |
 | Connect checks | the endpoint's | the strict user info, a name to show, the name cut to 15, the version probe, the forced reconnect (`sv_forcereconnect`) | its own |
-| Logins | `net/qw_login.hpp` | `q2/net/q2_login.hpp` | its own |
-| Match rules | `net/qw_match_rules.hpp` (overtime over the mod's clock, prewar, the lock) | the engine's rules over its runner | the engine's |
+| Logins | `q1/net/qw_login.hpp` | `q2/net/q2_login.hpp` | its own |
+| Match rules | `q1/net/qw_match_rules.hpp` (overtime over the mod's clock, prewar, the lock) | the engine's rules over its runner | the engine's |
 | Its own server settings | the endpoint's table | its move feel (`sv_landjump`, `sv_waterjump`), powerup drops, the biosuit | its own |
 | Defaults | off where the feature never existed | the modern server fork's | the game's own |
 
@@ -111,17 +111,17 @@ the game folder the server info and the next handshake name; `sv_highchars 0` st
 player's info to plain characters and turns a later `setinfo`'s coloured letters plain; and a
 player whose `pmodel` or `emodel` differs from the CRC-16 of the server's own player or eyes model
 is announced to everyone at his `begin` ("<name> WARNING: non standard player/eyes model
-detected"), the player kept (`net/qw_signon.cpp`). With `sv_mapcheck 1` (the default) a player
+detected"), the player kept (`q1/net/qw_signon.cpp`). With `sv_mapcheck 1` (the default) a player
 whose map checksum differs from the server's own file's is told and dropped. On a server started
 with cheats the operator's `god <id>` and `give <id> <item> <count>` reach the player, and the
 rules take `sv_cheats` with it. `fraglogfile` writes the frag lines to `frag_<n>.log` and the
-out-of-band `log` query answers with the last ten-minute buffer of them (`net/qw_fraglog.hpp`).
+out-of-band `log` query answers with the last ten-minute buffer of them (`q1/net/qw_fraglog.hpp`).
 Every dedicated server runs the lines typed on its own terminal in the foreground
 (`engine/server/main.cpp`). A player dropped (not timed out) keeps a goodbye list by his address
 for `zombietime` seconds, his packets answered with the disconnect and his slot shown as ZOMBIE in
 `status`, while the slot itself is free at once; the match's settings (`maxspectators`,
 `teamplay`, `fraglimit`, `timelimit`, `samelevel`, `watervis`) are in the server info from the
-start (`net/qw_server.cpp`).
+start (`q1/net/qw_server.cpp`).
 
 Quake II's ledger (`porting/shooters-edge/q2-ledger-server.md`) is the checklist; the facts of the
 operator's words, the player's queries and the connect checks are in

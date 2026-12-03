@@ -1,5 +1,5 @@
 // LAB `se-interop`: does our protocol hold against existing programs of the classic protocol?
-// With `--server=<host:port>`, the lab's scripted classic client (net/qw_client.hpp) joins
+// With `--server=<host:port>`, the lab's scripted classic client (q1/net/qw_client.hpp) joins
 // that server over a real UDP socket and plays `--seconds` of wall time: every stage it reached
 // and when, why it was dropped, the server info, the lines printed to it, the frames and bytes,
 // and every message kind it read. `--basedir` is the game's folder the client reads the map from,
@@ -30,9 +30,9 @@
 #include "proxy/proxy.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_forward.hpp"
-#include "shooters_edge/net/qw_record.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_forward.hpp"
+#include "shooters_edge/q1/net/qw_record.hpp"
 
 namespace {
 

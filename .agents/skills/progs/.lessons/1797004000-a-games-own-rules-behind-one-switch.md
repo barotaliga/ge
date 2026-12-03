@@ -1,7 +1,7 @@
 ---
 title: A game's own deathmatch rules ride on the arena behind one switch its profile writes
 date: 2026-11-21
-scope: games/shooters_edge/rules/common_quake.cpp, games/shooters_edge/profiles/game_profile.hpp, tests/shooters_edge_quake_rules_test.cpp
+scope: games/shooters_edge/q1/rules/common_quake.cpp, games/shooters_edge/profiles/game_profile.hpp, tests/shooters_edge_quake_rules_test.cpp
 concepts: [quake-rules, rules-q1, arena-rules, localinfo, variant, digest, ledger]
 ---
 

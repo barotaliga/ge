@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/net/qw_looks.hpp"
+#include "shooters_edge/q1/net/qw_looks.hpp"
 
 namespace sn = shooters_edge::net;
 

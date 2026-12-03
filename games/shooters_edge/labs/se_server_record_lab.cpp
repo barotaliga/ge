@@ -1,6 +1,6 @@
 // LAB `se-server-record`: SHOOTER'S EDGE'S DEDICATED SERVER RECORDED BY THE SERVER CORE, PLAYED
 // BACK FROM EVERY PLAYER'S VIEW AND RELAYED WITH A DELAY (engine/server/record.hpp, playback.hpp;
-// games/shooters_edge/net/qw_game_tv.hpp; docs/servers.md § Recording). Quake
+// games/shooters_edge/q1/net/qw_game_tv.hpp; docs/servers.md § Recording). Quake
 // serves a match of bots on the arena over the simulated network with the core's recorder on. Every
 // slot's view at every frame is kept off the live server; the recording is then played back and
 // each view held to it, frame by frame and after a seek into every second. The same recording goes
@@ -37,7 +37,7 @@
 #include "server/playback.hpp"
 #include "server/record.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
@@ -426,7 +426,7 @@ const gl::LabSpec kSpec{
     "se-server-record",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/net/qw_game_tv: the classic server's match recorded by the core, "
+    "games/shooters_edge/q1/net/qw_game_tv: the classic server's match recorded by the core, "
     "played back from every view, relayed with a delay",
     "replay",
     "Does a match Shooter's Edge's server recorded play back as every player saw it, from the "

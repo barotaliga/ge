@@ -25,8 +25,8 @@
 #include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/client/team_chat.hpp"
 #include "shooters_edge/client/team_point.hpp"
-#include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q1/net/qw_remote.hpp"
 
 namespace shooters_edge::net {
 

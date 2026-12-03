@@ -9,6 +9,7 @@
 // ge:test tests/shooters_edge_arena_rules_test.cpp
 #include <cstdint>
 
+#include "shooter/hit_rules.hpp"
 #include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/rules/variant.hpp"
 
@@ -70,12 +71,12 @@ void blow_push(A& q, int32_t targ, int32_t inflictor, float damage) {
   Vec3 dir = q.v(targ, q.L.f.origin) -
              (q.v(inflictor, q.L.f.absmin) + q.v(inflictor, q.L.f.absmax)) * 0.5f;
   dir = q.normalize(dir);
-  if (on(q.g(g_q2_blow))) {  // Quake II's weapon (common_q2_arms.cpp): its own knockback
+  if (on(q.g(g_q2_blow))) {  // Quake II's weapon (common_q2_arms.cpp): its hit set's push
     const float kick = q.g(g_q2_kick) < 0 ? damage : q.g(g_q2_kick);
     const int32_t owner = q.i(inflictor, q.L.f.owner);
     const bool own = (inflictor == targ) | (owner == targ);
-    const float push =
-        ge::classic::q2_push(static_cast<int>(kick), ge::classic::kQ2PlayerMass, own);
+    const float push = ge::shooter::blow_push(ge::shooter::kQ2Hits,
+                                              static_cast<float>(static_cast<int>(kick)), own);
     q.set_v(targ, q.L.f.velocity, q.v(targ, q.L.f.velocity) + dir * push);
     return;
   }

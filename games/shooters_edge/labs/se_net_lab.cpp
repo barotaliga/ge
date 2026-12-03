@@ -1,4 +1,4 @@
-// LAB `se-net`: does the classic server (games/shooters_edge/net/qw_server.hpp) sign scripted
+// LAB `se-net`: does the classic server (games/shooters_edge/q1/net/qw_server.hpp) sign scripted
 // clients on and keep them playing under each network condition, and what does it cost on the
 // wire? For each preset (`--preset`, or every one): a session of `--clients` scripted clients
 // (qw_client.hpp, each asking for its extensions a different way) on the test arena over
@@ -26,7 +26,7 @@
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "net/conditions.hpp"
-#include "shooters_edge/net/qw_trial.hpp"
+#include "shooters_edge/q1/net/qw_trial.hpp"
 #include "ui/raster.hpp"
 
 namespace {

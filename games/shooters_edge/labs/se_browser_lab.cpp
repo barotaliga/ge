@@ -1,6 +1,6 @@
 // LAB `se-browser`: THE SERVER BROWSER (MULTIPLAYER ▸ JOIN A GAME, menu/servers_page.hpp over the
 // engine's server list, net/server_list.hpp) finding real servers. Seven of the game's own
-// dedicated servers (net/qw_game.hpp on the engine's server core) run on the simulated
+// dedicated servers (q1/net/qw_game.hpp on the engine's server core) run on the simulated
 // network, each on its own map, rules and link: two on the LAN, three a classic master lists, one
 // that announces itself to our hub's master (`sv_master`, read through `sb_hubmasters`), one only
 // the player names (`sb_servers`); the classic master also lists one that is not running. Classic
@@ -45,9 +45,9 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/labs/viewports.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
-#include "shooters_edge/net/qw_browse.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_browse.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
 #include "ui/raster.hpp"
 
 namespace {
