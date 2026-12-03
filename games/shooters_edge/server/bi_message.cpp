@@ -394,27 +394,34 @@ void bi_lightstyle(pg::Vm& vm) {
   push(s, std::move(ev));
 }
 
+namespace {
+
+// What a particle call draws: the effect its fifth argument numbers (the sixth how many), else
+// the effect the classic count and colour stand for, else a burst of the colour's shades.
+struct Burst {
+  std::string effect;
+  float effects = 1;
+};
+
+Burst burst_of(pg::Vm& vm, float colour, float count) {
+  if (vm.argc >= 5)
+    return {"effect " + std::to_string(trunc_i32(pg::arg_float(vm, 4))),
+            vm.argc >= 6 ? pg::arg_float(vm, 5) : 1.0f};
+  if (count == 255) return {"explosion"};
+  if (colour == 73) return {"blood"};
+  if (colour == 225) return {"lightning blood"};
+  return {"particle"};  // Quake's own message; QuakeWorld has none
+}
+
+}  // namespace
+
 void bi_particle(pg::Vm& vm) {
   QcServer& s = server_of(vm);
   float org[3], dir[3];
   pg::arg_vector(vm, 0, org);
   pg::arg_vector(vm, 1, dir);
   const float colour = pg::arg_float(vm, 2), count = pg::arg_float(vm, 3);
-  std::string effect;
-  float effect_count = 1;
-  if (vm.argc >= 5) {
-    effect = "effect " + std::to_string(trunc_i32(pg::arg_float(vm, 4)));
-    if (vm.argc >= 6) effect_count = pg::arg_float(vm, 5);
-  } else if (count == 255) {
-    effect = "explosion";
-  } else if (colour == 73) {
-    effect = "blood";
-  } else if (colour == 225) {
-    effect = "lightning blood";
-  } else {
-    effect =
-        "particle";  // a burst of the colour's shades (Quake's own message; QuakeWorld has none)
-  }
+  const Burst burst = burst_of(vm, colour, count);
   NetEvent ev;
   ev.kind = EventKind::particle;
   ev.origin = {org[0], org[1], org[2]};
@@ -422,9 +429,9 @@ void bi_particle(pg::Vm& vm) {
   ev.to = clients_reaching(s, ev.origin, true);
   ev.values[0] = colour;
   ev.values[1] = count;
-  ev.values[2] = effect_count;
+  ev.values[2] = burst.effects;
   ev.values[3] = dir[2];
-  ev.text = effect;
+  ev.text = burst.effect;
   push(s, std::move(ev));
 }
 
