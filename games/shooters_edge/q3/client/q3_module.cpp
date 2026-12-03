@@ -26,6 +26,13 @@ bool demo_begin(std::span<const uint8_t> bytes, Demo& out) {
   return true;
 }
 
+// The frame's scene and each client's look, for the drawer of the game's things.
+FrameThings frame_things(const DemoState& s) {
+  const Q3DemoView* view = q3_demo_view(s);
+  if (view == nullptr) return {};
+  return {.q3 = &view->scene, .figures = s.figures, .skins = s.skins};
+}
+
 }  // namespace
 
 extern const ClientModule q3_client_module;
@@ -36,6 +43,7 @@ const ClientModule q3_client_module{
     .demo_next = &next_q3,
     .demo_follow = &q3_demo_follow,
     .adapter = &q3_adapter,
+    .frame_things = &frame_things,
     .make_screen = &make_q3_screen,
     .add_cvars = &add_q3_cvars,
 };

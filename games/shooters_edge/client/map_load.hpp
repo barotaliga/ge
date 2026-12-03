@@ -57,6 +57,8 @@ struct WorldReadDone {
   std::string error;
 };
 
+struct DemoState;
+
 struct MapLoad {
   std::string what;    // the map loading, for the spinner's caption ("" none)
   double since_s = 0;  // the window's clock when it began
@@ -67,6 +69,8 @@ struct MapLoad {
   WorldDrawPtr warming;    // made, warmed up offscreen a few frames before it is shown (warm_world)
   int warmed = 0;          // the warm-up frames it has had
   std::vector<std::future<WorldReadDone>> dropped;  // reads let run out
+  // The figures the last world asked for was read with (demo_video.hpp's `demo_models`).
+  std::vector<std::string> figures;
   // Classic remix's other game (client/remix.hpp): a map its packs hold is read from them and its
   // world drawn with its own files; null or off: the played game's alone. The window's, outliving
   // the load.
@@ -112,7 +116,16 @@ void load_map(MapLoad& load, const SearchPath& files, const std::string& name, d
 // list (world_models.hpp's ModelLoad).
 void load_world(MapLoad& load, const SearchPath& files, const LoadedMap& map,
                 const look::Picture& picture, std::span<const std::string> models,
-                const GameAdapter& game, double now_s, std::span<const std::string> vweps = {});
+                const GameAdapter& game, double now_s, std::span<const std::string> vweps = {},
+                std::span<const std::string> figures = {});
+
+// What a recording's or a joined match's world is read with: its models, its visible weapons
+// and its figures, the last kept in `load` (`MapLoad::figures`) for `figures_due` to tell by.
+ModelLoad demo_models(const DemoState& s, MapLoad& load);
+// Whether the world is to be made again for the figures the match shows now: the last frame drew
+// one in another's look (`world_wants_figures`), the figures are not those it was read with,
+// no load is running, and the moment suits (the viewer is down, or the level has ended).
+bool figures_due(const WorldDraw* world, const MapLoad& load, const DemoState& s);
 
 // What a Quake II map read with no visibility says (the map still plays, everything drawn).
 inline constexpr std::string_view kNoVisibility =

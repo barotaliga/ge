@@ -29,6 +29,10 @@
 #include "vfs/browse.hpp"
 #include "vfs/search.hpp"
 
+namespace shooters_edge::menu {
+class DemosPage;
+}
+
 namespace shooters_edge::client {
 
 // The packed form's extension for a recording of `base` (voice or not): the plain one and `z`.
@@ -50,5 +54,11 @@ std::vector<ge::vfs::FolderEntry> packed_demos(const ge::vfs::SearchPath& files,
 // picture, a checksum or signature, a config). A recording is told by its bytes, so its own name
 // may be anything; this only keeps the notes beside it from counting as a second file.
 bool demo_name(std::string_view name);
+
+// DEMOS told what the game's recordings are: `game`'s extensions and ours listed
+// (`listed_extensions`), the recordings inside `files`' packs under their own place, and the
+// game's own folder `folder` as its first place, GAME.
+void list_demos(menu::DemosPage& page, const ge::vfs::SearchPath& files,
+                std::span<const std::string_view> game, const std::string& folder);
 
 }  // namespace shooters_edge::client

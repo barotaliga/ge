@@ -384,6 +384,19 @@ void demo_fx_step(const DemoState& s, DemoFx& fx, const LoadedMap* map,
   demo_fx_frame(s, fx);
   demo_fx_scene(s, fx, map, view, scene);
   step_fx(scene, state, t, dt, out);
+  // The game's own things of this frame, for the drawer of them.
+  FrameThings own;
+  if (s.module != nullptr && s.module->frame_things != nullptr) own = s.module->frame_things(s);
+  out.q3 = own.q3, out.q3_figures = own.figures, out.q3_skins = own.skins;
+}
+
+std::vector<std::string> demo_figures(const DemoState& s) {
+  std::vector<std::string> out;
+  if (s.module == nullptr || s.module->frame_things == nullptr) return out;
+  out.reserve(s.figures.size());
+  for (size_t i = 0; i < s.figures.size(); i++)
+    out.push_back(s.figures[i].empty() ? std::string() : s.figures[i] + "/" + s.skins[i]);
+  return out;
 }
 
 bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVideoOptions& o,

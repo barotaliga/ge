@@ -68,6 +68,7 @@ class GameScreen;
 struct ScreenSetup;
 struct GameCvarValues;
 struct DemoState;
+struct Q3Scene;
 struct HeldState;
 struct PlayerState;
 struct ViewState;
@@ -83,6 +84,13 @@ struct ConvertStream;
 struct ReplayFace;
 enum class DemoFormat : uint8_t;
 struct JoinedRecord;
+
+// A game's own things in one frame: its scene sorted for a drawer, and each client's figure and
+// skin as the frame names them ("": none).
+struct FrameThings {
+  const Q3Scene* q3 = nullptr;
+  std::span<const std::string> figures, skins;
+};
 
 struct ClientModule {
   const char* id;  // "q2": the game module's id (server/game_module.hpp)
@@ -137,6 +145,11 @@ struct ClientModule {
   const GameAdapter& (*adapter)() = nullptr;
   // A recording of its format's held weapon (DemoState::module's): its place in the held set.
   int (*demo_weapon)(const DemoState& s) = nullptr;
+  // A recording of its format's own things in the frame last read, for the world's drawer of
+  // them (world_fx.hpp's FxFrame takes them). They point into `s` and live as long as it stands
+  // unchanged. A module with this hook has its match's figures read with the world
+  // (`demo_figures`, demo_video.hpp).
+  FrameThings (*frame_things)(const DemoState& s) = nullptr;
   // ITS OWN SCREEN (game_screen.hpp): the 2D it draws itself, made once by the window.
   std::unique_ptr<GameScreen> (*make_screen)(const ScreenSetup& setup) = nullptr;
   // The HUD's status of the player on a server of its own joined (`s` the client's recording, read

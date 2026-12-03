@@ -5,6 +5,8 @@
 // ge:skill render shooter
 #include "shooters_edge/client/map_load.hpp"
 
+#include "shooters_edge/client/demo_video.hpp"
+
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -49,10 +51,11 @@ WorldReadDone read_world_of(const SearchPath* files, const GameAdapter* game,
                             const std::shared_ptr<const LoadedMap>& map,
                             const std::shared_ptr<const std::vector<std::string>>& names,
                             const std::shared_ptr<const std::vector<std::string>>& vweps,
+                            const std::shared_ptr<const std::vector<std::string>>& figures,
                             const look::Picture& picture) {
   WorldReadDone r;
   try {
-    r.read = read_world(*files, *map, picture, {*names, {}, *vweps}, r.error, *game);
+    r.read = read_world(*files, *map, picture, {*names, {}, *vweps, *figures}, r.error, *game);
   } catch (const std::exception& e) {
     r.read.reset();
     r.error = failed_on("the world of " + map->name, e);
@@ -101,7 +104,8 @@ void load_map(MapLoad& l, const SearchPath& files, const std::string& name, doub
 
 void load_world(MapLoad& l, const SearchPath& files, const LoadedMap& map,
                 const look::Picture& picture, std::span<const std::string> models,
-                const GameAdapter& game, double now_s, std::span<const std::string> vweps) {
+                const GameAdapter& game, double now_s, std::span<const std::string> vweps,
+                std::span<const std::string> figures) {
   if (l.world.valid()) l.dropped.push_back(std::move(l.world));
   l.compiling.reset();
   l.warming.reset();  // a world made again replaces one still warming
@@ -126,8 +130,9 @@ void load_world(MapLoad& l, const SearchPath& files, const LoadedMap& map,
   const SearchPath* from = other ? &l.remix->files : &files;
   auto listed = std::make_shared<const std::vector<std::string>>(models.begin(), models.end());
   auto listed_vweps = std::make_shared<const std::vector<std::string>>(vweps.begin(), vweps.end());
-  l.world =
-      std::async(std::launch::async, read_world_of, from, &game, at, listed, listed_vweps, picture);
+  auto shown = std::make_shared<const std::vector<std::string>>(figures.begin(), figures.end());
+  l.world = std::async(std::launch::async, read_world_of, from, &game, at, listed, listed_vweps,
+                       shown, picture);
 }
 
 LoadStep step_load(MapLoad& l, ge::gpu::Device& device, uint32_t width, uint32_t height,
@@ -296,6 +301,17 @@ bool step_demo_world(MapLoad& l, const LoadWindow& at, bool wait, WorldDrawPtr& 
   // instead of spinning a core the read's thread wants.
   if (!world && busy(l)) std::this_thread::sleep_for(std::chrono::milliseconds(4));
   return true;
+}
+
+ModelLoad demo_models(const DemoState& s, MapLoad& load) {
+  load.figures = demo_figures(s);
+  return {s.models, {}, demo_vweps(s), load.figures};
+}
+
+bool figures_due(const WorldDraw* world, const MapLoad& load, const DemoState& s) {
+  if (world == nullptr || busy(load) || !world_wants_figures(*world)) return false;
+  if (!s.intermission && s.stats[kStatHealth] > 0) return false;
+  return demo_figures(s) != load.figures;
 }
 
 }  // namespace shooters_edge::client

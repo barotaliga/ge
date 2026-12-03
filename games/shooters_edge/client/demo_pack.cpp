@@ -9,6 +9,8 @@
 
 #include <algorithm>
 
+#include "shooters_edge/menu/demos_page.hpp"
+
 namespace shooters_edge::client {
 
 std::string packed_extension(DemoFormat base, bool voice) {
@@ -68,6 +70,14 @@ bool demo_name(std::string_view name) {
         ".jpg", ".jpeg", ".png", ".gif", ".sha256", ".md5",  ".sig", ".asc", ".json", ".xml"})
     if (ext == doc) return false;
   return true;
+}
+
+void list_demos(menu::DemosPage& page, const ge::vfs::SearchPath& files,
+                std::span<const std::string_view> game, const std::string& folder) {
+  page.set_game_places({{"GAME", folder}});
+  std::vector<std::string> kinds = listed_extensions(game);
+  page.set_packed(packed_demos(files, kinds));
+  page.set_extensions(std::move(kinds));
 }
 
 }  // namespace shooters_edge::client
