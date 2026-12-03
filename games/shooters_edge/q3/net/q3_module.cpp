@@ -14,11 +14,14 @@
 #include <vector>
 
 #include "console/ruleset.hpp"
+#include "replay/stream.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/net/q3_browse.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/q3/net/q3_demo_convert.hpp"
 #include "shooters_edge/q3/net/q3_list.hpp"
 #include "shooters_edge/q3/net/q3_remote.hpp"
 #include "shooters_edge/q3/net/q3_tv_relay.hpp"
@@ -149,6 +152,37 @@ void browse_page(menu::ServersPage& page) {
 
 std::string stopped(const std::string&, int64_t) { return "Stopped demo."; }
 
+// A CLIENT RECORDING INTO A REPLAY FILE, OR ONE EYE OF A REPLAY FILE OUT (q3_demo_convert.hpp).
+int demo_convert(std::span<const uint8_t> in, std::string_view to_ext, int pov,
+                 std::vector<uint8_t>& out, std::string& said, std::string& error) {
+  Q3ConvertNotes notes;
+  if (to_ext == "ged") {
+    if (!client::is_q3_demo(in)) return 0;
+    if (!q3_demo_to_replay(in, out, notes, error)) return -1;
+    said = "player " + std::to_string(notes.player) +
+           "'s recording as a replay file: " + std::to_string(notes.snapshots) + " snapshots, " +
+           std::to_string(notes.levels) + " levels, " + std::to_string(notes.lines) + " lines";
+    if (notes.areas_dropped > 0)
+      said += "; " + std::to_string(notes.areas_dropped) +
+              " snapshots' area bits have no place in a replay file";
+    return 1;
+  }
+  if (to_ext != "dm_68" || !ge::replay::is_stream(in)) return 0;
+  if (!q3_replay_to_demo(in, pov, out, notes, error)) {
+    std::vector<int> players;
+    std::string why;
+    if (pov >= 0 && q3_replay_players(in, players, why) && !players.empty()) {
+      error += "; the match holds players";
+      for (const int p : players) error += " " + std::to_string(p);
+    }
+    return -1;
+  }
+  said = "player " + std::to_string(notes.player) +
+         "'s eye as a recording: " + std::to_string(notes.snapshots) + " snapshots, " +
+         std::to_string(notes.levels) + " levels, " + std::to_string(notes.lines) + " lines";
+  return 1;
+}
+
 }  // namespace
 
 extern const NetModule q3_net_module;
@@ -188,6 +222,7 @@ const NetModule q3_net_module{
     .remote_teleporters = [](Remote&, const ge::brush::Map*) {},
     .remote_world = q3_remote_world,
     .browse = &browse_page,
+    .demo_convert = &demo_convert,
 };
 
 }  // namespace shooters_edge::net

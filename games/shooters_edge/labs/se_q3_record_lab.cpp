@@ -8,6 +8,7 @@
 //
 //   --basedir=<install> --map=<name>   one of the game's own maps out of the player's packs
 //                                      instead of the fixture's hall
+//   --keep=<path>                      the match's file written there too
 //
 // ge:summary The se-q3-record lab: a Quake III Arena match recorded by the server, read back
 // ge:keywords lab q3 record multi-view ged sv_autorecord playback views bytes-a-second scores
@@ -178,6 +179,9 @@ void run(gl::Lab& lab) {
   if (!finished && gs::match_record_stop(recorder, server)) ended_s = double(server.now_us) / 1e6;
   const gs::Recording& rec = recorder.rec;
   const std::string name = gs::match_record_name(map, 0);
+  if (const std::string keep = lab.arg("keep"); !keep.empty())
+    std::ofstream(keep, std::ios::binary)
+        .write(reinterpret_cast<const char*>(rec.bytes.data()), std::streamsize(rec.bytes.size()));
 
   // The file read back by the core's player: every player's view at every frame against the
   // live server's, then again after seeks.
@@ -390,6 +394,7 @@ const gl::LabSpec kSpec{
         {"keyframe", "5", "seconds between the file's keyframes"},
         {"basedir", "", "an install whose packs hold --map (empty: the fixture's hall)"},
         {"map", "", "with --basedir: the map served"},
+        {"keep", "", "a path the match's file is also written to (empty: nowhere)"},
     },
     "--seconds=8",
     run,

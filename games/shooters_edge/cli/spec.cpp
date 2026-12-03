@@ -46,6 +46,7 @@
 #include "shooters_edge/client/team_chat.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/qw_browse.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
@@ -495,6 +496,49 @@ int cmd_demos_pack(gc::Ctx& ctx) {
       "secli demos play " + out.filename().string());
 }
 
+// A conversion one of the game modules has for `file` into `out` (by `out`'s extension), done
+// and answered: the exit code, or -1 when no module has the pair.
+int module_convert(gc::Ctx& ctx, const fs::path& file, const fs::path& out) {
+  std::string ext = out.extension().string();
+  if (!ext.empty()) ext.erase(0, 1);
+  std::transform(ext.begin(), ext.end(), ext.begin(),
+                 [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+  std::vector<uint8_t> bytes;
+  bool read = false;
+  for (const net::NetModule* m : net::net_modules()) {
+    if (m->demo_convert == nullptr || (ext != "ged" && ext != m->record_ext)) continue;
+    if (!read && !read_bytes(file, bytes))
+      return gc::refuse(ctx, 1, "cannot read " + file.string(), "check the file's permissions");
+    read = true;
+    int pov = -1;
+    if (ctx.has("pov")) pov = std::atoi(ctx.flag("pov").c_str());
+    std::vector<uint8_t> converted;
+    std::string said, error;
+    const int done = m->demo_convert(bytes, ext, pov, converted, said, error);
+    if (done == 0) continue;
+    if (done < 0)
+      return gc::refuse(ctx, 1, file.filename().string() + " does not convert: " + error,
+                        "secli demos convert <a ." + std::string(m->record_ext) +
+                            "> <name>.ged   or   <a .ged> <name>." + m->record_ext +
+                            " --pov=<player>");
+    if (fs::exists(out))
+      return gc::refuse(ctx, 1, out.string() + " is already there",
+                        "delete or rename it, then convert again");
+    if (!write_bytes(out, converted))
+      return gc::refuse(ctx, 1, "cannot write " + out.string(), "check the folder's permissions");
+    return gc::answer(ctx,
+                      json_obj({{"file", json_str(out.string())},
+                                {"from", json_str(file.string())},
+                                {"game", json_str(m->name)},
+                                {"bytes", json_num(static_cast<long long>(converted.size()))},
+                                {"said", json_str(said)}}),
+                      out.string() + "  " + kib(converted.size()) + "\n  " + said + "\n",
+                      std::string("converted (") + m->name + ")",
+                      "secli demos play " + out.filename().string());
+  }
+  return -1;
+}
+
 // `demos convert <name> <file>`: the recording converted to the format `<file>`'s name asks for
 // (client/demo_convert.hpp), written there (beside the recording when it names no folder); a
 // packed name (`.mvdz`) is packed as the recorders pack. What the target could not hold is listed.
@@ -508,6 +552,9 @@ int cmd_demos_convert(gc::Ctx& ctx) {
     return gc::refuse(ctx, 1, "no recording is called '" + ctx.words[0] + "'", "secli demos");
   fs::path out = ctx.words[1];
   if (!out.has_parent_path()) out = file.parent_path() / out;
+  // A game module's own pair first (its recording into a server's replay file, or one player's
+  // eye of a replay file as its recording: NetModule::demo_convert).
+  if (const int done = module_convert(ctx, file, out); done >= 0) return done;
   client::DemoFormat to{};
   if (!client::format_of_name(out.string(), to))
     return gc::refuse(ctx, 2, out.filename().string() + " names no recording format",
@@ -803,9 +850,11 @@ gc::Spec make() {
       {"demos pack", "<name>",
        "a recording packed as a replay file (.ged) beside it, checked to come back",
        "demos pack final", "shooters_edge", cmd_demos_pack});
-  s.commands.push_back({"demos convert", "<name> <file>",
-                        "a recording converted to the format the file's name asks for",
-                        "demos convert demo1.dem demo1.mvd", "shooters_edge", cmd_demos_convert});
+  s.commands.push_back(
+      {"demos convert", "<name> <file>",
+       "a recording converted to the format the file's name asks for (--pov=<player>: "
+       "whose eye of a server's replay file)",
+       "demos convert demo1.dem demo1.mvd", "shooters_edge", cmd_demos_convert});
   s.commands.push_back({"demos unpack", "<name>", "a replay file (.ged) back to the recording",
                         "demos unpack final.ged", "shooters_edge", cmd_demos_unpack});
   s.commands.push_back({"demos split", "<series> [<n>...]",
@@ -817,6 +866,9 @@ gc::Spec make() {
        "demos merge clanfight dm2.ged dm3.ged e1m2.mvd", "shooters_edge", cmd_demos_merge});
   s.command_flags.push_back(
       {"demos merge", {{"title", "<text>", "the series' title (\"Slackers vs Hell's Fire\")"}}});
+  s.command_flags.push_back(
+      {"demos convert",
+       {{"pov", "<player>", "whose eye of a server's replay file (default: the first in it)"}}});
   s.commands.push_back(mod_run_command());
   s.command_flags.push_back(mod_run_flags());
   s.flags = {{"fs_basegame", "q1|q2", "the game: Quake or Quake II (default: the window's)"},
