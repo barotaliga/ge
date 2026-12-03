@@ -8,6 +8,7 @@
 // ge:keywords test server-browser join-a-game menu_servers servers connect sb_rendezvous filters
 // ge:keywords rendezvous listed-games routes forwarder sb_findroutes colours
 // ge:skill ui net testing
+#include <algorithm>
 #include <string>
 #include <vector>
 
