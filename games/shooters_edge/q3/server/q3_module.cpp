@@ -1,0 +1,50 @@
+// Quake III Arena's row of the game module table (server/game_module.hpp): its rules run the
+// maps of its own family (46), ahead of any other game's rules that could run them, made with
+// the server's numbers.
+//
+// ge:summary Quake III Arena's row of the game module table: its rules for a map of family 46
+// ge:keywords game-module q3 module-row make_rules takes_map own_map family-46 q3_game_module
+// ge:skill shooter
+// ge:test tests/shooters_edge_game_module_test.cpp
+#include <memory>
+#include <string>
+#include <utility>
+
+#include "brush/map.hpp"
+#include "shooters_edge/q3/server/q3_server.hpp"
+#include "shooters_edge/server/game_module.hpp"
+
+namespace shooters_edge::server {
+
+namespace {
+
+bool own_map(const MapSpec& map) {
+  return map.brushes != nullptr && map.brushes->family == ge::brush::Family::v46;
+}
+
+RulesRunner make_rules(const ModuleRules& opt) {
+  Q3ServerOptions so;
+  so.seed = opt.seed;
+  so.clients_take_view = opt.clients_take_view;
+  std::unique_ptr<Q3Server> s = make_q3_server(so);
+  if (opt.max_clients > 0) {  // the seats are the server's, from this first map on
+    s->cvars.set("sv_maxclients", std::to_string(opt.max_clients), ge::console::Source::local);
+    s->cvars.apply_latched();
+    s->sv.set.maxclients = s->game.set.max_clients;
+  }
+  return q3_runner(std::move(s));
+}
+
+bool runs(const RulesRunner& rules) { return q3_of(rules) != nullptr; }
+
+}  // namespace
+
+extern const GameModule q3_game_module;
+const GameModule q3_game_module{.id = "q3",
+                                .name = "Quake III Arena",
+                                .takes_map = &own_map,
+                                .make_rules = &make_rules,
+                                .runs = &runs,
+                                .own_map = &own_map};
+
+}  // namespace shooters_edge::server

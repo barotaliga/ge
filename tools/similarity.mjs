@@ -26,13 +26,21 @@
 //         or a translation's skeleton with struct >= 0.12 over >= 40 tokens,
 //         or >= 2 comment phrases, or a skeleton >= 0.85 alike with struct >= 0.20
 // Tokens matched count by evidence: a run that is an idiom (in 8 functions or more, a source's
-// functions counted once per name) counts for nothing, and a run repeating one pattern counts once.
+// functions counted once per name, a fork's only where no original game holds the run) counts for
+// nothing, and a run repeating one pattern counts once.
 //   pass  otherwise
 //
 //   node tools/similarity.mjs compare --source=<path>[,<path>...] --ours=<path>[,<path>...]
 //        [--show-source] [--json=<file>] [--md=<file>] [--html=<file>] [--top=<n>]
 //        [--fail=<coverage>] [--warn=<coverage>]
+//   node tools/similarity.mjs audit [--fetch] [--side=mpl|gpl] [--ours=<path>,...]
+//   node tools/similarity.mjs tree [--ours=<path>,...]
 //   node tools/similarity.mjs selftest
+//
+// `audit` holds one side of the tree against every source in gpl-sources.json: the MPL-2.0 side
+// (make gpl-audit: no GPL code in the engine) or, with --side=gpl, our GPL directories (make
+// gpl-trace: a rewrite must not be traceable to the source it was written from). `tree` holds our
+// own code across the licence line.
 //
 // The report is BLIND by default: it names our files, lines and functions and calls each source
 // function `src#<n>`, so the implementer of a clean room may run it and read it without reading
@@ -323,7 +331,9 @@ function verdict(r) {
 const COMMON = 8; // a struct run in this many functions is an idiom
 function gramSet(seq, k) { const s = new Set(); for (let i = 0; i + k <= seq.length; i++) s.add(seq.slice(i, i + k).join(",")); return s; }
 const hashSet = (u) => new Set(u.hs);
-export function compare(ourUnits, srcUnits, pick = null) {
+// `wide` adds the candidates by rarest runs (the audits against outside sources, where forks hold
+// near-copies); the tree audit and a plain compare keep the ten nearest.
+export function compare(ourUnits, srcUnits, pick = null, wide = false) {
   const index = new Map(); // struct gram -> source units holding it
   const numIndex = new Map();
   const skelIndex = new Map(); // control-flow runs: how a translated routine is still found
@@ -346,24 +356,43 @@ export function compare(ourUnits, srcUnits, pick = null) {
   const freq = new Map();
   for (const u of ourUnits) for (const g of hashSet(u)) freq.set(g, (freq.get(g) ?? 0) + 1);
   const named = new Map(); // run -> names of the source functions holding it
-  for (const u of srcUnits) for (const g of hashSet(u)) { let n = named.get(g); if (!n) named.set(g, (n = new Set())); n.add(u.name); }
+  // A fork (`fork`, the manifest's `forkOf`) counts only for runs no original game holds, its own
+  // code: forks keep a game's routine under names of their own, and counted in they would turn the
+  // routine itself into an idiom, so that listing a fork hid the traces to the game it came from.
+  const count = (u, g) => { let n = named.get(g); if (!n) named.set(g, (n = new Set())); n.add(u.name); };
+  for (const u of srcUnits) if (!u.fork) for (const g of hashSet(u)) count(u, g);
+  const games = new Set(named.keys());
+  for (const u of srcUnits) if (u.fork) for (const g of hashSet(u)) if (!games.has(g)) count(u, g);
   for (const [g, n] of named) freq.set(g, (freq.get(g) ?? 0) + n.size);
   const common = new Set([...freq].filter(([, n]) => n >= COMMON).map(([g]) => g));
   const results = [];
   for (const o of ourUnits) {
     if (pick && !pick(o)) continue; // the idioms above still count every unit of ours
-    const votes = new Map();
+    const votes = new Map(), rare = new Map();
     const vote = (ix, gs, w) => {
       for (const g of gs) {
         const l = ix.get(g);
         if (!l || l.length > popular) continue;
-        for (const n of l) votes.set(n, (votes.get(n) ?? 0) + w);
+        const share = w / l.length; // a run few source functions hold says more than one many do
+        for (const n of l) { votes.set(n, (votes.get(n) ?? 0) + w); rare.set(n, (rare.get(n) ?? 0) + share); }
       }
     };
     vote(index, hashSet(o), 1);
     vote(skelIndex, gramSet(o.skeleton, 8), 1);
     vote(numIndex, gramSet(o.numbers, 3), 2);
-    const cands = [...votes.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map((e) => e[0]);
+    // Candidates by two counts: the ten that share the most runs, and the twelve that share the
+    // rarest (each run weighed by how few source functions hold it), two of one name at most there:
+    // forks keep a routine under its name, and near-copies of one function would crowd the rest out.
+    const cands = new Set([...votes.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map((e) => e[0]));
+    const taken = new Map();
+    let more = wide ? 12 : 0;
+    for (const [n] of more ? [...rare.entries()].sort((a, b) => b[1] - a[1]) : []) {
+      const had = taken.get(srcUnits[n].name) ?? 0;
+      if (had >= 2 && srcUnits[n].name !== "(file scope)") continue;
+      taken.set(srcUnits[n].name, had + 1);
+      cands.add(n);
+      if (--more === 0) break;
+    }
     let best = null;
     for (const n of cands) {
       const r = score(o, srcUnits[n], common);
@@ -463,9 +492,18 @@ function report(results, srcUnits, args, { title, stale = [], strict = false, re
     const d = describe(x, srcUnits, show);
     console.log(`${x.level.toUpperCase().padEnd(5)} ${x.ours.file}:${x.ours.line} ${x.ours.name}  [${x.r?.verdict.why.join(",")}]\n      ${d.text}  ~ ${d.src}${x.note ? `\n      ${x.note}` : ""}`);
   }
+  // An open trace that stopped flagging is good news (its rewrite landed, or other code moved
+  // what counts as an idiom): it is named and fails nothing, so another thread's change is never
+  // stopped by it; the next change to the list deletes it. A reviewed entry gone stale fails.
+  const gone = stale.filter((k) => k.open);
+  stale = stale.filter((k) => !k.open);
+  for (const k of gone)
+    console.log(`GONE  ${k.file} ${k.name}: listed as open but no longer flagged; next: delete its entry from .agents/skills/lift/${reviewedFile} in your next change to that list`);
   for (const k of stale)
     console.log(`STALE ${k.file} ${k.name}: listed as reviewed but no longer flagged; next: delete its entry from .agents/skills/lift/${reviewedFile}`);
-  if ((strict || reviewedFile !== "gpl-reviewed.json") && level === "fail")
+  if (reviewedFile === "gpl-trace-reviewed.json" && level === "fail")
+    console.log("next: each line above is GPL-side code of ours that can be traced to the source it was written from. In a session of that licence (lift skill § 0), rewrite the function from the behaviour in a structure of our own (its split, its order, its names, its data layout), held by its goldens and labs, then run `make gpl-trace` again. Data a file format or a protocol fixes (a checksum table, a wire layout) is listed in .agents/skills/lift/gpl-trace-reviewed.json with that reason; a trace that waits for its rewrite is listed there as open under its roadmap row (lift skill § 7)");
+  else if ((strict || reviewedFile !== "gpl-reviewed.json") && level === "fail")
     console.log(reviewedFile !== "gpl-reviewed.json"
       ? `next: for each line above, decide which side's code was written first (git log --follow on both files); code copied out of a GPL directory into a directory of another licence is rewritten through the clean room (lift skill § The clean-room lift); a shared idiom, or MPL code that a GPL directory took (allowed), is listed in .agents/skills/lift/${reviewedFile} with the reason`
       : `next: for each line above, read OUR function only (never the source) and either rewrite it from the facts in a structure of our own, or, when it is plainly an idiom or a coincidence (a formula, a standard's table, a switch of names), list it in .agents/skills/lift/${reviewedFile} with the reason (lift skill § The audit)`);
@@ -490,6 +528,7 @@ function report(results, srcUnits, args, { title, stale = [], strict = false, re
 // ---- audit: every MPL file of the tree against every GPL source in the manifest -----------------
 const MANIFEST = join(ROOT, ".agents/skills/lift/gpl-sources.json");
 const REVIEWED = join(ROOT, ".agents/skills/lift/gpl-reviewed.json");
+const TRACE_REVIEWED = join(ROOT, ".agents/skills/lift/gpl-trace-reviewed.json");
 const NOT_OURS = ["engine/core/libm/", "third_party/", "build/", "tests/golden/", ".cache/"];
 function fetchSource(src, dir) {
   mkdirSync(dir, { recursive: true });
@@ -501,14 +540,14 @@ function fetchSource(src, dir) {
 export function manifestSources() {
   return JSON.parse(readFileSync(MANIFEST, "utf8")).sources;
 }
-function mplFiles() {
+function sideFiles(gplSide) {
   const side = new Map();
   return execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).split("\n")
     .filter((f) => EXT.test(f) && !NOT_OURS.some((x) => f.startsWith(x)))
     .filter((f) => {
       const d = dirname(f) === "tests" ? f : dirname(f); // a test's licence is its own (by prefix)
       if (!side.has(d)) side.set(d, licenceOf(join(ROOT, f)).side);
-      return side.get(d) === "MPL-2.0";
+      return (side.get(d) === "MPL-2.0") !== gplSide;
     });
 }
 function audit(args) {
@@ -525,29 +564,66 @@ function audit(args) {
     }
     // An excluded path is a directory (everything under it) or one file.
     const skip = (src.exclude ?? []).map((x) => join(dir, x));
-    for (const f of walk(dir, []).filter((f) => !skip.some((x) => f === x || f.startsWith(x + "/")))) srcUnits.push(...units(readFileSync(f, "latin1"), `${src.name}/${relative(dir, f)}`));
+    for (const f of walk(dir, []).filter((f) => !skip.some((x) => f === x || f.startsWith(x + "/")))) for (const u of units(readFileSync(f, "latin1"), `${src.name}/${relative(dir, f)}`)) srcUnits.push(src.forkOf ? Object.assign(u, { fork: true }) : u);
   }
-  const files = args.ours ? args.ours.split(",").flatMap((p) => walk(resolve(ROOT, p), [])).map((f) => relative(ROOT, f)) : mplFiles();
-  const gpl = files.filter((f) => licenceOf(join(ROOT, f)).side !== "MPL-2.0");
-  if (gpl.length) console.log(`similarity audit: skipping ${gpl.length} file(s) on the GPL side (${gpl[0]}...): GPL code may resemble its GPL sources`);
-  const ourUnits = files.filter((f) => !gpl.includes(f)).flatMap((f) => units(readFileSync(join(ROOT, f), "latin1"), f));
-  const results = compare(ourUnits, srcUnits);
+  // --side=gpl is the trace audit: our GPL directories are rewrites of these same sources, and a
+  // rewrite must not be traceable to what it was written from (lift skill § 7).
+  const gplSide = args.side === "gpl";
+  if (args.side !== undefined && args.side !== "gpl" && args.side !== "mpl") {
+    console.error(`similarity audit: unknown --side "${args.side}"; next: --side=mpl (the default) or --side=gpl`);
+    return 2;
+  }
+  const isMpl = (f) => licenceOf(join(ROOT, f)).side === "MPL-2.0";
+  const named = args.ours
+    ? args.ours.split(",").filter(Boolean).filter((p) => existsSync(resolve(ROOT, p))).flatMap((p) => walk(resolve(ROOT, p), [])).map((f) => relative(ROOT, f)).filter((f) => !NOT_OURS.some((x) => f.startsWith(x)))
+    : null;
+  const other = (named ?? []).filter((f) => isMpl(f) === gplSide);
+  if (other.length && !gplSide) console.log(`similarity audit: skipping ${other.length} file(s) on the GPL side (${other[0]}...): they are held by --side=gpl (make gpl-trace)`);
+  const mine = named ? named.filter((f) => !other.includes(f)) : sideFiles(gplSide);
+  if (named && !mine.length) { console.log(`similarity audit: none of the files named is on the ${gplSide ? "GPL" : "MPL"} side; nothing to compare`); return 0; }
+  // An audit of a few files still reads its whole side: what counts as an idiom is counted over
+  // every unit of ours, so a file scores alone as it does in the whole run.
+  const pick = named ? ((only) => (u) => only.has(u.file))(new Set(mine)) : null;
+  const ourUnits = (pick ? sideFiles(gplSide) : mine).flatMap((f) => units(readFileSync(join(ROOT, f), "latin1"), f));
+  const results = compare(ourUnits, srcUnits, pick, true);
   // A warn or a fail a person has looked at and found a coincidence is listed, with the reason;
   // anything else that is not a pass stops the audit. A unit that rises above its listed level
-  // is new again.
-  const reviewed = existsSync(REVIEWED) ? JSON.parse(readFileSync(REVIEWED, "utf8")).reviewed ?? [] : [];
+  // is new again. On the GPL side an entry may be `open`: a known trace not yet rewritten, with
+  // the roadmap row that owns it; it prints on every run and fails nothing until it is gone.
+  const listFile = gplSide ? TRACE_REVIEWED : REVIEWED;
+  const reviewed = existsSync(listFile) ? JSON.parse(readFileSync(listFile, "utf8")).reviewed ?? [] : [];
   const key = (u) => `${u.file}|${u.name}`;
   const byKey = new Map(reviewed.map((k) => [`${k.file}|${k.name}`, k]));
   const rank = { pass: 0, warn: 1, fail: 2 };
   for (const x of results) {
     const k = byKey.get(key(x.ours));
-    if (x.level !== "pass" && k && rank[x.level] <= rank[k.level]) x.level = "reviewed";
+    if (x.level !== "pass" && k && rank[x.level] <= rank[k.level]) { x.level = k.open ? "open" : "reviewed"; if (gplSide) x.note = k.open && k.row ? `open: waits for its rewrite under ${k.row} (docs/goals/${k.row}.md)` : k.why; }
   }
-  const stale = args.ours ? [] : reviewed.filter((k) => !results.some((x) => x.level === "reviewed" && key(x.ours) === `${k.file}|${k.name}`));
+  if ("write-open" in args) return writeOpen(results, reviewed, args["write-open"]);
+  const stale = args.ours ? [] : reviewed.filter((k) => !results.some((x) => (x.level === "reviewed" || x.level === "open") && key(x.ours) === `${k.file}|${k.name}`));
   return report(results, srcUnits, args, {
-    title: `${files.length - gpl.length} MPL files against ${manifestSources().map((s) => s.name).join(", ")}`,
-    stale, strict: true,
+    title: `${mine.length} ${gplSide ? "GPL" : "MPL"} files against ${manifestSources().map((s) => s.name).join(", ")}`,
+    stale, strict: true, reviewedFile: gplSide ? "gpl-trace-reviewed.json" : "gpl-reviewed.json",
   });
+}
+// The trace audit's first list (and its refresh after a threshold change): every unit flagged and
+// not yet listed becomes an `open` entry under the row given, the listed ones kept as they are.
+function writeOpen(results, reviewed, row) {
+  const have = new Set(reviewed.map((k) => `${k.file}|${k.name}`));
+  const rank = { warn: 1, fail: 2 };
+  const add = new Map();
+  for (const x of results) {
+    if (x.level !== "warn" && x.level !== "fail") continue;
+    const k = `${x.ours.file}|${x.ours.name}`;
+    if (have.has(k)) { console.error(`similarity audit: ${k} rose above its listed level; next: raise its level in gpl-trace-reviewed.json by hand, with the reason`); return 1; }
+    const e = add.get(k);
+    if (!e || rank[x.level] > rank[e.level]) add.set(k, { file: x.ours.file, name: x.ours.name, level: x.level, open: true, row: row || undefined, why: x.r.verdict.why.join(", ") });
+  }
+  const all = [...reviewed, ...add.values()].sort((a, b) => a.file.localeCompare(b.file) || a.name.localeCompare(b.name));
+  const doc = JSON.parse(readFileSync(TRACE_REVIEWED, "utf8"));
+  writeFileSync(TRACE_REVIEWED, JSON.stringify({ ...doc, reviewed: all }, null, 2) + "\n");
+  console.log(`similarity audit: ${add.size} open entr${add.size === 1 ? "y" : "ies"} added to .agents/skills/lift/gpl-trace-reviewed.json (${all.length} listed)`);
+  return 0;
 }
 
 // ---- tree: our own code across the licence line ---------------------------------------------
@@ -769,6 +845,11 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.
   if (cmd === "compare") process.exit(run(args));
   else if (cmd === "audit") process.exit(audit(args));
   else if (cmd === "tree") process.exit(tree(args));
+  else if (cmd === "side") { // the files of --ours on the GPL side, comma-separated (precheck)
+    const list = (args.ours ?? "").split(",").filter((f) => f && EXT.test(f) && existsSync(join(ROOT, f)) && !NOT_OURS.some((x) => f.startsWith(x)) && licenceOf(join(ROOT, f)).side !== "MPL-2.0");
+    if (list.length) console.log(list.join(","));
+    process.exit(0);
+  }
   else if (cmd === "selftest") process.exit(selftest() ? 0 : 1);
   else {
     console.error("similarity: unknown command; next: node tools/similarity.mjs compare --source=<path> --ours=<path> (or selftest)");

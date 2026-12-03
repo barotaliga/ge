@@ -2,10 +2,82 @@
   "about": "Units of MPL code that tools/similarity.mjs audit flags and a reviewer found to be an idiom or a coincidence, never a copy (lift skill \u00a7 The audit). Each says why in words about OUR code. A unit is matched by file and name; one that rises above its listed level is flagged again. Never list a unit to make a rewrite pass.",
   "reviewed": [
     {
-      "file": "engine/input/names.cpp",
+      "file": "engine/account/matches.cpp",
+      "name": "bytes_of",
+      "level": "warn",
+      "why": "struct: a string of hex digits turned to bytes (or bytes to hex digits) two digits at a time through a nibble helper; a loop any hex codec is"
+    },
+    {
+      "file": "engine/account/matches.cpp",
+      "name": "nibble",
+      "level": "warn",
+      "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
+    },
+    {
+      "file": "engine/account/store_text.hpp",
       "name": "(file scope)",
       "level": "warn",
-      "why": "numbers: USB HID usage ids in the key-name table, defined by the HID usage tables"
+      "why": "struct: declarations of our own store's text lines: prototypes one after another"
+    },
+    {
+      "file": "engine/ai/human.cpp",
+      "name": "check_axis",
+      "level": "warn",
+      "why": "struct: one check call per field of our own AxisHumanness record"
+    },
+    {
+      "file": "engine/assets/image.cpp",
+      "name": "srgb_to_linear",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4 and 0.0031308, 1/2.4), defined by IEC 61966-2-1; any conversion between sRGB and linear light holds them"
+    },
+    {
+      "file": "engine/assets/model.cpp",
+      "name": "invert",
+      "level": "fail",
+      "why": "struct: a 3x3 matrix's nine cofactors and determinant written out, then the translation turned back; a formula"
+    },
+    {
+      "file": "engine/assets/model.cpp",
+      "name": "to_affine",
+      "level": "fail",
+      "why": "struct: the rotation matrix of a unit quaternion scaled by columns, the textbook formula glTF's TRS asks for"
+    },
+    {
+      "file": "engine/assets/pcx.cpp",
+      "name": "decode_pcx",
+      "level": "warn",
+      "why": "numbers: the PCX header's offsets and marker bytes (0x0A, 128-byte header, 769-byte palette tail), fixed by the PCX file format"
+    },
+    {
+      "file": "engine/assets/pose.cpp",
+      "name": "turn_from_rest",
+      "level": "fail",
+      "why": "struct: the Hamilton product of two quaternions written out (conj(rest) * local) and the angle as 2 atan2(|xyz|, |w|); a formula"
+    },
+    {
+      "file": "engine/assets/tga.cpp",
+      "name": "pixel",
+      "level": "warn",
+      "why": "struct: a switch on a TGA pixel's depth (8, 16, 24, 32) unpacking the bytes as the Truevision format lays them out, 5-bit channels widened by (c << 3) | (c >> 2)"
+    },
+    {
+      "file": "engine/audio/dsp.hpp",
+      "name": "oscillate",
+      "level": "warn",
+      "why": "struct: a switch over our wave shapes, each a line of band-limited step arithmetic (2 phase - 1 less the correction); the PolyBLEP formulas"
+    },
+    {
+      "file": "engine/camera/ladders.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "struct: a camera rig filled field by field with its tuning numbers (r.dist_m = 10; ...); a run of assignments of our own values"
+    },
+    {
+      "file": "engine/camera/plant.cpp",
+      "name": "travel_at",
+      "level": "warn",
+      "why": "struct: a path's direction of travel from its velocity or its neighbours, with our own fallbacks"
     },
     {
       "file": "engine/capture/jpeg.cpp",
@@ -14,22 +86,40 @@
       "why": "numbers: the 8x8 DCT's cosine basis scaled by 2^13 and the JPEG standard's tables, values of a formula and a standard"
     },
     {
-      "file": "engine/mod/wasm/interp.cpp",
-      "name": "run",
+      "file": "engine/capture/mp4.cpp",
+      "name": "le32",
       "level": "warn",
-      "why": "numbers: WebAssembly opcode values in the interpreter's dispatch, defined by the WebAssembly specification"
+      "why": "struct: four bytes written little-endian by shifts, an idiom"
     },
     {
-      "file": "engine/webtransport/h3_tables.cpp",
-      "name": "(file scope)",
+      "file": "engine/charset/pen.cpp",
+      "name": "paint_dot",
       "level": "warn",
-      "why": "numbers: the HTTP/3 QPACK static table's indices, defined by RFC 9204"
+      "why": "struct: a pen's dot as a circle, square or turned lozenge from our own Style record"
     },
     {
-      "file": "tests/render_frame_test.cpp",
-      "name": "(file scope)",
+      "file": "engine/charset/pixel.cpp",
+      "name": "segment",
+      "level": "fail",
+      "why": "struct: a switch from a segment letter to a bar or a diagonal between our own grid corners: one return a case, the table ours"
+    },
+    {
+      "file": "engine/console/catalog.cpp",
+      "name": "flags_of",
       "level": "warn",
-      "why": "names: a test's table of pass names and the targets they read and write (sky, depth, hdr)"
+      "why": "struct: a switch over flag letters, each case setting one bit of our own cvar flags; a switch of names"
+    },
+    {
+      "file": "engine/console/funcs.cpp",
+      "name": "Console::builtin_func_docs",
+      "level": "warn",
+      "why": "struct: our own help table, one row of name, arguments and a sentence per console function; a list of strings"
+    },
+    {
+      "file": "engine/console/lex.cpp",
+      "name": "fit_width",
+      "level": "warn",
+      "why": "struct: text padded or cut to a width while skipping our own colour codes"
     },
     {
       "file": "engine/console/lex.hpp",
@@ -38,58 +128,22 @@
       "why": "comments: two everyday phrases about the end of a command line"
     },
     {
-      "file": "engine/render/sprites.cpp",
-      "name": "normalise",
-      "level": "warn",
-      "why": "names: a vector normalised by its length, a formula"
-    },
-    {
-      "file": "engine/detail/decals.cpp",
-      "name": "mask_at",
-      "level": "warn",
-      "why": "struct: a switch over kinds, each case a short assignment, an idiom"
-    },
-    {
-      "file": "engine/charset/pixel.cpp",
-      "name": "segment",
-      "level": "warn",
-      "why": "struct: a switch over segment kinds, each case a short assignment, an idiom"
-    },
-    {
-      "file": "tests/mountain_cloud_field_test.cpp",
-      "name": "TEST",
-      "level": "warn",
-      "why": "struct: a test's run of near-identical checks"
-    },
-    {
-      "file": "engine/mod/abi.hpp",
+      "file": "engine/core/deflate.cpp",
       "name": "(file scope)",
       "level": "fail",
-      "why": "struct: a C ABI's tables, each a size field followed by function pointers with a context argument, the shape every C plugin interface has; an independent auditor read both sides on 2026-11-30 and found no resemblance in names, structure, constants or comments"
+      "why": "struct, names, numbers: DEFLATE's length and distance base and extra-bit tables and the code-length order, defined by RFC 1951; a source bundles an inflate written from the same standard"
     },
     {
-      "file": "engine/render/sprites.cpp",
-      "name": "rotate",
-      "level": "warn",
-      "why": "struct: a vector turned by a quaternion, the standard formula written out per axis"
+      "file": "engine/core/inflate.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct, names, numbers: DEFLATE's length and distance base and extra-bit tables and the code-length order, defined by RFC 1951; a source bundles an inflate written from the same standard"
     },
     {
-      "file": "engine/vfs/lha.cpp",
-      "name": "u32",
+      "file": "engine/core/inflate.cpp",
+      "name": "inflate_blocks",
       "level": "warn",
-      "why": "struct: four bytes read little-endian by shifts and ors, an idiom"
-    },
-    {
-      "file": "engine/vfs/zip.cpp",
-      "name": "u32",
-      "level": "warn",
-      "why": "struct: four bytes read little-endian by shifts and ors, an idiom"
-    },
-    {
-      "file": "engine/capture/mp4.cpp",
-      "name": "le32",
-      "level": "warn",
-      "why": "struct: four bytes written little-endian by shifts, an idiom"
+      "why": "struct: DEFLATE's fixed code lengths (8, 9, 7, 8 by symbol range; 5 for distances) and block header bits, fixed by RFC 1951"
     },
     {
       "file": "engine/core/inflate.cpp",
@@ -98,16 +152,16 @@
       "why": "struct: the gzip trailer's little-endian words read by shifts, an idiom"
     },
     {
-      "file": "tests/mod_wasm_mod_test.cpp",
-      "name": "(file scope)",
+      "file": "engine/core/solar.cpp",
+      "name": "sun_at",
       "level": "warn",
-      "why": "struct: a test's C services table of function pointers, the shape of any C interface"
+      "why": "struct: the sun's elevation and azimuth from the hour angle, latitude and declination by spherical trigonometry (sin el = sin lat sin dec + cos lat cos dec cos h); a formula"
     },
     {
-      "file": "games/fall_line/sim/game.cpp",
-      "name": "(file scope)",
+      "file": "engine/detail/decals.cpp",
+      "name": "mask_at",
       "level": "warn",
-      "why": "skeleton: a log's switch over event kinds, each case one call"
+      "why": "struct: a dispatch from our own DecalKind to its mask function over polar coordinates: one return a case"
     },
     {
       "file": "engine/forward/forward.cpp",
@@ -116,16 +170,10 @@
       "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
     },
     {
-      "file": "engine/net/file_server.cpp",
-      "name": "hex",
+      "file": "engine/forward/websocket.hpp",
+      "name": "(file scope)",
       "level": "warn",
-      "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
-    },
-    {
-      "file": "engine/account/matches.cpp",
-      "name": "nibble",
-      "level": "warn",
-      "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
+      "why": "comments: two of our own one-line comments on size limits share common words with a source's (the most bytes a datagram may have); RFC 6455's 123-byte close reason"
     },
     {
       "file": "engine/hub/account_page.cpp",
@@ -152,10 +200,118 @@
       "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
     },
     {
+      "file": "engine/input/names.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: USB HID usage ids in the key-name table, defined by the HID usage tables"
+    },
+    {
+      "file": "engine/input/names.hpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "struct: a few USB HID usage ids as named constants, values of the HID usage tables; a list of names with numbers"
+    },
+    {
+      "file": "engine/input/state.cpp",
+      "name": "apply",
+      "level": "warn",
+      "why": "struct: a switch over our own input event types filling our own state slots"
+    },
+    {
+      "file": "engine/lab/deflate.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct, names, numbers: DEFLATE's length and distance base and extra-bit tables, defined by RFC 1951; a source bundles an inflate written from the same standard"
+    },
+    {
+      "file": "engine/lab/labs/accounts_lab.cpp",
+      "name": "service_section",
+      "level": "warn",
+      "why": "struct: a lab section reading its own arguments and building its own table"
+    },
+    {
+      "file": "engine/lab/labs/bake_lab.cpp",
+      "name": "tone",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4 and 0.0031308, 1/2.4), defined by IEC 61966-2-1; any conversion between sRGB and linear light holds them"
+    },
+    {
+      "file": "engine/lab/labs/flow_lab.cpp",
+      "name": "encode",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4 and 0.0031308, 1/2.4), defined by IEC 61966-2-1; any conversion between sRGB and linear light holds them"
+    },
+    {
+      "file": "engine/lab/labs/gpu_flames_lab.cpp",
+      "name": "srgb8",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4 and 0.0031308, 1/2.4), defined by IEC 61966-2-1; any conversion between sRGB and linear light holds them"
+    },
+    {
+      "file": "engine/lab/labs/gpu_grass_lab.cpp",
+      "name": "srgb",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4 and 0.0031308, 1/2.4), defined by IEC 61966-2-1; any conversion between sRGB and linear light holds them"
+    },
+    {
+      "file": "engine/lab/labs/gpu_moon_lab.cpp",
+      "name": "byte",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4 and 0.0031308, 1/2.4), defined by IEC 61966-2-1; any conversion between sRGB and linear light holds them"
+    },
+    {
+      "file": "engine/lab/labs/grass_lab.cpp",
+      "name": "srgb",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4 and 0.0031308, 1/2.4), defined by IEC 61966-2-1; any conversion between sRGB and linear light holds them"
+    },
+    {
+      "file": "engine/lab/labs/loop_pacing_lab.cpp",
+      "name": "strategies",
+      "level": "warn",
+      "why": "struct: the lab's own list of pacing strategies as rows of a name and six settings; a table of our own values"
+    },
+    {
+      "file": "engine/lab/labs/water_colour_lab.cpp",
+      "name": "encode",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4 and 0.0031308, 1/2.4), defined by IEC 61966-2-1; any conversion between sRGB and linear light holds them"
+    },
+    {
+      "file": "engine/lab/labs/water_lod_lab.cpp",
+      "name": "encode",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4 and 0.0031308, 1/2.4), defined by IEC 61966-2-1; any conversion between sRGB and linear light holds them"
+    },
+    {
+      "file": "engine/mod/abi.hpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct: a C ABI's tables, each a size field followed by function pointers with a context argument, the shape every C plugin interface has; an independent auditor read both sides on 2026-11-30 and found no resemblance in names, structure, constants or comments"
+    },
+    {
+      "file": "engine/mod/signature.cpp",
+      "name": "from_hex",
+      "level": "warn",
+      "why": "struct: a string of hex digits turned to bytes (or bytes to hex digits) two digits at a time through a nibble helper; a loop any hex codec is"
+    },
+    {
       "file": "engine/mod/signature.cpp",
       "name": "hex_digit",
       "level": "warn",
       "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
+    },
+    {
+      "file": "engine/mod/wasm/interp.cpp",
+      "name": "run",
+      "level": "warn",
+      "why": "numbers: WebAssembly opcode values in the interpreter's dispatch, defined by the WebAssembly specification"
+    },
+    {
+      "file": "engine/mod/wasm/module.cpp",
+      "name": "read_module",
+      "level": "fail",
+      "why": "struct: the WebAssembly binary format's header and section walk (magic, version 1, section ids in order), fixed by the WebAssembly specification"
     },
     {
       "file": "engine/net/address.cpp",
@@ -170,10 +326,124 @@
       "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
     },
     {
-      "file": "engine/texgen/recipe.cpp",
-      "name": "hex_digit",
+      "file": "engine/net/crypto.cpp",
+      "name": "key_from_hex",
+      "level": "warn",
+      "why": "skeleton: a string of hex digits turned to bytes (or bytes to hex digits) two digits at a time through a nibble helper; a loop any hex codec is"
+    },
+    {
+      "file": "engine/net/crypto.cpp",
+      "name": "key_to_hex",
+      "level": "warn",
+      "why": "struct: a string of hex digits turned to bytes (or bytes to hex digits) two digits at a time through a nibble helper; a loop any hex codec is"
+    },
+    {
+      "file": "engine/net/file_server.cpp",
+      "name": "hex",
       "level": "warn",
       "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
+    },
+    {
+      "file": "engine/net/http_fetch.cpp",
+      "name": "base64_decode",
+      "level": "warn",
+      "why": "names: Base64's alphabet walked by character range (RFC 4648): the local names acc, bits and pad are what any decoder calls them"
+    },
+    {
+      "file": "engine/net/report.cpp",
+      "name": "report_from_text",
+      "level": "warn",
+      "why": "names: a hex digit's value by three character ranges in a local lambda, then pairs of digits folded into bytes with our own error words"
+    },
+    {
+      "file": "engine/net/session_client.cpp",
+      "name": "on_message",
+      "level": "warn",
+      "why": "struct: a switch over our own session message kinds, each read field by field with our own reader"
+    },
+    {
+      "file": "engine/net/session_wire.hpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct: our own session messages as an enum of names with counting values; any protocol header is a list of this shape"
+    },
+    {
+      "file": "engine/net/sha1.cpp",
+      "name": "sha1",
+      "level": "warn",
+      "why": "numbers: SHA-1's initial state and round constants, fixed by FIPS 180-4"
+    },
+    {
+      "file": "engine/net/stress.cpp",
+      "name": "apply_knob",
+      "level": "warn",
+      "why": "skeleton: a switch from our own StressKnob to the field it sets: one assignment a case"
+    },
+    {
+      "file": "engine/net/udp_socket.cpp",
+      "name": "limited_broadcast",
+      "level": "warn",
+      "why": "struct: an IPv4 address tested for 255.255.255.255, four byte compares in a row; the limited broadcast address RFC 919 defines"
+    },
+    {
+      "file": "engine/particles/effect.cpp",
+      "name": "to_linear",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4 and 0.0031308, 1/2.4), defined by IEC 61966-2-1; any conversion between sRGB and linear light holds them"
+    },
+    {
+      "file": "engine/platform/devices.cpp",
+      "name": "caps_of",
+      "level": "warn",
+      "why": "struct: four SDL boolean properties tested in a row, each setting one of our capability bits; the SDL API's own call shape"
+    },
+    {
+      "file": "engine/platform/devices.cpp",
+      "name": "devices_event",
+      "level": "fail",
+      "why": "struct: a switch over SDL3's event types pushing our own input events: SDL's event names and fields decide the shape"
+    },
+    {
+      "file": "engine/platform/devices.cpp",
+      "name": "family_of",
+      "level": "warn",
+      "why": "skeleton: a switch from SDL3's gamepad types to our own family enum"
+    },
+    {
+      "file": "engine/platform/devices.cpp",
+      "name": "push_text",
+      "level": "warn",
+      "why": "numbers: UTF-8's lead-byte masks (0x80, 0xe0/0xc0, 0xf0/0xe0, 0xf8/0xf0) and the 6-bit continuation, in the order RFC 3629 gives them; any UTF-8 codec holds them"
+    },
+    {
+      "file": "engine/render/frame.cpp",
+      "name": "make_layout",
+      "level": "fail",
+      "why": "struct: WebGPU bind group layout entries filled per slot kind from our own Slot enum: the API's field names decide the shape"
+    },
+    {
+      "file": "engine/render/grade.cpp",
+      "name": "to_encoded",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4 and 0.0031308, 1/2.4), defined by IEC 61966-2-1; any conversion between sRGB and linear light holds them"
+    },
+    {
+      "file": "engine/render/grade.cpp",
+      "name": "to_linear",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4 and 0.0031308, 1/2.4), defined by IEC 61966-2-1; any conversion between sRGB and linear light holds them"
+    },
+    {
+      "file": "engine/render/mesh.cpp",
+      "name": "add_box",
+      "level": "warn",
+      "why": "struct: a box's eight corners by sign bits and its six faces as quads: the geometry of any box"
+    },
+    {
+      "file": "engine/render/moon.cpp",
+      "name": "linear_of_srgb",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4 and 0.0031308, 1/2.4), defined by IEC 61966-2-1; any conversion between sRGB and linear light holds them"
     },
     {
       "file": "engine/render/moon.cpp",
@@ -182,10 +452,166 @@
       "why": "names: one base64 character's value by the alphabet RFC 4648 defines (A-Z, a-z, 0-9, '+', '/'), -1 otherwise; ranges a standard fixes"
     },
     {
+      "file": "engine/render/morph.cpp",
+      "name": "srgb_to_linear",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4 and 0.0031308, 1/2.4), defined by IEC 61966-2-1; any conversion between sRGB and linear light holds them"
+    },
+    {
+      "file": "engine/render/sprites.cpp",
+      "name": "normalise",
+      "level": "warn",
+      "why": "names: a vector normalised by its length, a formula"
+    },
+    {
+      "file": "engine/render/sprites.cpp",
+      "name": "rotate",
+      "level": "warn",
+      "why": "struct: a vector turned by a quaternion, v + 2w(q x v) + 2q x (q x v): the textbook formula written out by component"
+    },
+    {
       "file": "engine/render/stars.cpp",
       "name": "sextet",
       "level": "warn",
       "why": "names: one base64 character's value by the alphabet RFC 4648 defines (A-Z, a-z, 0-9, '+', '/'), -1 otherwise; ranges a standard fixes"
+    },
+    {
+      "file": "engine/render/view.cpp",
+      "name": "inverse",
+      "level": "fail",
+      "why": "struct, names: a 4x4 matrix's inverse as its sixteen cofactors written out term by term over m[0..15] and divided by the determinant: the formula's one written form, found in every graphics code base; ours works in doubles for the projection's near plane"
+    },
+    {
+      "file": "engine/replay/stream.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "names: our own replay file's markers and a LEB128 varint writer: the local names are what any byte writer uses"
+    },
+    {
+      "file": "engine/server/main.cpp",
+      "name": "terminal_make_raw",
+      "level": "warn",
+      "why": "struct: POSIX termios made raw (ICANON and ECHO cleared, VMIN 1, VTIME 0): the API's own names and the usual call order"
+    },
+    {
+      "file": "engine/server/rate.cpp",
+      "name": "rate_on_lan",
+      "level": "warn",
+      "why": "numbers: the private, loopback and link-local address ranges (10/8, 127/8, 172.16/12, 192.168/16, 169.254/16, fc00::/7, fe80::/10), defined by RFC 1918, RFC 3927 and RFC 4193"
+    },
+    {
+      "file": "engine/server/settingban.cpp",
+      "name": "setting_ban_matches",
+      "level": "warn",
+      "why": "struct: a switch on a rule's first character (=, <, >, ~, #) returning one comparison a case; our own rule syntax, a switch of names"
+    },
+    {
+      "file": "engine/texgen/recipe.cpp",
+      "name": "hex_digit",
+      "level": "warn",
+      "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
+    },
+    {
+      "file": "engine/ui/console_keys.cpp",
+      "name": "utf8",
+      "level": "warn",
+      "why": "struct: UTF-8's lead-byte masks (0x80, 0xe0/0xc0, 0xf0/0xe0, 0xf8/0xf0) and the 6-bit continuation, in the order RFC 3629 gives them; any UTF-8 codec holds them"
+    },
+    {
+      "file": "engine/ui/font.cpp",
+      "name": "next_codepoint",
+      "level": "fail",
+      "why": "numbers: UTF-8's lead-byte masks (0x80, 0xe0/0xc0, 0xf0/0xe0, 0xf8/0xf0) and the 6-bit continuation, in the order RFC 3629 gives them; any UTF-8 codec holds them"
+    },
+    {
+      "file": "engine/vfs/disc.cpp",
+      "name": "put_utf8",
+      "level": "warn",
+      "why": "struct: UTF-8's lead-byte masks (0x80, 0xe0/0xc0, 0xf0/0xe0, 0xf8/0xf0) and the 6-bit continuation, in the order RFC 3629 gives them; any UTF-8 codec holds them"
+    },
+    {
+      "file": "engine/vfs/lha.cpp",
+      "name": "u32",
+      "level": "warn",
+      "why": "struct: four bytes read little-endian by shifts and ors, an idiom"
+    },
+    {
+      "file": "engine/vfs/search_commands.cpp",
+      "name": "file_count",
+      "level": "warn",
+      "why": "struct: a switch over our three source kinds returning each one's own entry count; a switch of names"
+    },
+    {
+      "file": "engine/vfs/zip.cpp",
+      "name": "u32",
+      "level": "warn",
+      "why": "struct: four bytes read little-endian by shifts and ors, an idiom"
+    },
+    {
+      "file": "engine/viewmodel/raster.cpp",
+      "name": "srgb_table",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4 and 0.0031308, 1/2.4), defined by IEC 61966-2-1; any conversion between sRGB and linear light holds them"
+    },
+    {
+      "file": "engine/viewmodel/stage.cpp",
+      "name": "box",
+      "level": "warn",
+      "why": "struct: a box's eight corners and six faces with their axis normals: the geometry of any box"
+    },
+    {
+      "file": "engine/webtransport/certificate.cpp",
+      "name": "parse_hash_hex",
+      "level": "warn",
+      "why": "names: a hex digit's value by three character ranges in a local lambda, then 64 digits folded into a 32-byte hash"
+    },
+    {
+      "file": "engine/webtransport/h3_tables.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: the HTTP/3 QPACK static table's indices, defined by RFC 9204"
+    },
+    {
+      "file": "games/fall_line/app/look.cpp",
+      "name": "encode",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4 and 0.0031308, 1/2.4), defined by IEC 61966-2-1; any conversion between sRGB and linear light holds them"
+    },
+    {
+      "file": "games/fall_line/labs/army_sled_lab.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: a lab's own scene list and small constants: numbers chosen here"
+    },
+    {
+      "file": "games/fall_line/labs/gpu_camera_world_lab.cpp",
+      "name": "run",
+      "level": "fail",
+      "why": "struct: a lab reading its own named arguments one after another (lab.arg_num per flag): the shape of any option list, the names and checks ours"
+    },
+    {
+      "file": "games/fall_line/sim/controls.hpp",
+      "name": "controls_from_axes",
+      "level": "warn",
+      "why": "struct: our own control record filled from its tape axes, one field a line"
+    },
+    {
+      "file": "games/fall_line/sim/game.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "skeleton: a log's switch over event kinds, each case one call"
+    },
+    {
+      "file": "games/fall_line/sim/gunfire_body.cpp",
+      "name": "part_of",
+      "level": "warn",
+      "why": "skeleton: a switch from our own bone names to our own body parts"
+    },
+    {
+      "file": "genres/mountain/labs/gpu_forest_lab.cpp",
+      "name": "draw_tree",
+      "level": "warn",
+      "why": "struct: a mesh's triangles sorted by depth and painted back to front: the painter's algorithm over our own mesh data"
     },
     {
       "file": "genres/mountain/mapgen/packed.cpp",
@@ -200,40 +626,106 @@
       "why": "names: one base64 character's value by the alphabet RFC 4648 defines (A-Z, a-z, 0-9, '+', '/'), -1 otherwise; ranges a standard fixes"
     },
     {
-      "file": "engine/net/udp_socket.cpp",
-      "name": "limited_broadcast",
+      "file": "genres/skier/anatomy.hpp",
+      "name": "(file scope)",
       "level": "warn",
-      "why": "struct: an IPv4 address tested for 255.255.255.255, four byte compares in a row; the limited broadcast address RFC 919 defines"
+      "why": "numbers: our own enum of body parts and its per-part tables: numbers chosen here"
     },
     {
-      "file": "engine/vfs/search_commands.cpp",
-      "name": "file_count",
+      "file": "genres/skier/ragdoll.cpp",
+      "name": "shift",
       "level": "warn",
-      "why": "struct: a switch over our three source kinds returning each one's own entry count; a switch of names"
+      "why": "struct: a position-based constraint's mass-weighted share between our own ragdoll points: dot products written by component"
     },
     {
-      "file": "engine/net/report.cpp",
-      "name": "report_from_text",
+      "file": "tests/bake_bake_test.cpp",
+      "name": "inward_box",
       "level": "warn",
-      "why": "names: a hex digit's value by three character ranges in a local lambda, then pairs of digits folded into bytes with our own error words"
+      "why": "struct: a box's six faces listed corner by corner for a test scene: the geometry of any box"
     },
     {
-      "file": "engine/webtransport/certificate.cpp",
-      "name": "parse_hash_hex",
+      "file": "tests/fall_line_heli_test.cpp",
+      "name": "TEST",
       "level": "warn",
-      "why": "names: a hex digit's value by three character ranges in a local lambda, then 64 digits folded into a 32-byte hash"
+      "why": "numbers: a test's control values (0.6, -0.4, 0.3, 0.01): round decimals chosen here"
     },
     {
       "file": "tests/grass_trample_test.cpp",
       "name": "same_shape",
       "level": "warn",
-      "why": "struct: a test helper listing a blade's ten doubles as bits, three components of three points in a row"
+      "why": "struct: two of our own Shape records compared by the bits of each field"
     },
     {
-      "file": "engine/charset/pen.cpp",
-      "name": "paint_dot",
+      "file": "tests/input_names_test.cpp",
+      "name": "TEST",
       "level": "warn",
-      "why": "struct: the four corners of a square about a point written out with +r and -r, and of the same square turned by an angle; plain geometry over our own pen styles"
+      "why": "names: loops over our own pad buttons and axes checking a name round trip; a test's run of checks"
+    },
+    {
+      "file": "tests/input_state_test.cpp",
+      "name": "TEST",
+      "level": "fail",
+      "why": "numbers: a touch test's finger places (0.2, 0.7, 0.3, 0.6, 0.9, 0.1): round tenths chosen here, a coincidence of small decimals"
+    },
+    {
+      "file": "tests/input_touch_test.cpp",
+      "name": "layout",
+      "level": "warn",
+      "why": "numbers: a test's own touch layout, four controls with their fractions of the screen; a coincidence of small decimals"
+    },
+    {
+      "file": "tests/loop_run_clock_test.cpp",
+      "name": "TEST",
+      "level": "warn",
+      "why": "struct: a golden table read row by row into our own run clock's calls"
+    },
+    {
+      "file": "tests/mod_wasm_mod_test.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "struct: a test's C services table of function pointers, the shape of any C interface"
+    },
+    {
+      "file": "tests/mountain_cloud_field_test.cpp",
+      "name": "TEST",
+      "level": "warn",
+      "why": "struct: a test's run of near-identical checks"
+    },
+    {
+      "file": "tests/prof_load_test.cpp",
+      "name": "planted",
+      "level": "warn",
+      "why": "struct: a test's own lanes of named slices with their start and end times; a list of our own values"
+    },
+    {
+      "file": "tests/render_frame_test.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "names: a test's table of pass names and the targets they read and write (sky, depth, hdr)"
+    },
+    {
+      "file": "tests/render_room_probe_test.cpp",
+      "name": "TEST",
+      "level": "warn",
+      "why": "numbers: a test's six sample points, one a cube face: decimals chosen here"
+    },
+    {
+      "file": "tests/texgen_recipe_test.cpp",
+      "name": "TEST",
+      "level": "fail",
+      "why": "struct: a list of CHECK(has(first_error(...))) lines over our own recipe mistakes: one call shape repeated"
+    },
+    {
+      "file": "tests/tv_web_test.cpp",
+      "name": "TEST",
+      "level": "warn",
+      "why": "struct: a run of CHECKs of SHA-1 and base64 against the standards' own examples (FIPS 180, RFC 4648, RFC 6455)"
+    },
+    {
+      "file": "tests/viewmodel_held_test.cpp",
+      "name": "TEST",
+      "level": "warn",
+      "why": "numbers: a test's triangle depths (0.4, -0.2, 0.5, 0.6, 0.8): decimals chosen here"
     }
   ]
 }

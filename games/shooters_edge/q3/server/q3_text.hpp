@@ -25,9 +25,11 @@
 // ge:test tests/shooters_edge_q3_game_test.cpp
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace shooters_edge::server {
 
@@ -248,6 +250,28 @@ inline std::string q3_clean_text(std::string_view s) {
       continue;
     }
     if (c >= 0x20 && c <= 0x7e) out += c;
+  }
+  return out;
+}
+
+// A typed line's words, as a console splits one: at spaces, a quoted run one word.
+inline std::vector<std::string_view> q3_split_words(std::string_view line) {
+  std::vector<std::string_view> out;
+  size_t at = 0;
+  while (at < line.size()) {
+    if (line[at] == ' ') {
+      ++at;
+      continue;
+    }
+    if (line[at] == '"') {
+      const size_t close = std::min(line.find('"', at + 1), line.size());
+      out.push_back(line.substr(at + 1, close - at - 1));
+      at = close + 1;
+      continue;
+    }
+    const size_t stop = std::min(line.find_first_of(" \"", at), line.size());
+    out.push_back(line.substr(at, stop - at));
+    at = stop;
   }
   return out;
 }

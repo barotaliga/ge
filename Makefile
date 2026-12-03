@@ -4,7 +4,7 @@ PRESET ?= debug
 # Tracked AND new (untracked, not ignored) files, so a file not yet `git add`ed is formatted too.
 SOURCES := $(shell git ls-files --cached --others --exclude-standard '*.cpp' '*.hpp' 2>/dev/null)
 
-.PHONY: setup run build test fmt fmt-check lint agents-check clean-room lift similarity gpl-audit gpl-tree index find lessons labs lab sim play labs-smoke \
+.PHONY: setup run build test fmt fmt-check lint agents-check clean-room lift similarity gpl-audit gpl-trace gpl-tree index find lessons labs lab sim play labs-smoke \
 	bot-video bot-why \
 	labs-digests libm-check se-games-check release-check manual mapsdk-check shaders-check precheck ge clean
 
@@ -162,6 +162,11 @@ similarity:
 # into .cache/gpl-sources/ (CI's gpl-audit job; precheck when the change reaches MPL C or C++).
 gpl-audit:
 	node tools/similarity.mjs audit --fetch $(ARGS)
+
+# Every file of our GPL directories against the same sources: a rewrite must not be traceable to
+# what it was written from (lift skill § 7; CI's gpl-audit job, precheck on the changed files).
+gpl-trace:
+	node tools/similarity.mjs audit --fetch --side=gpl $(ARGS)
 
 # Our own code across the licence line: MPL-2.0 files against our GPL directories, GPL-2.0 against
 # GPL-3.0 (lift skill § The tree audit; CI's gpl-audit job whole, precheck on the changed files).

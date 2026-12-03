@@ -116,6 +116,15 @@ is GPL-3.0-or-later. A port's facts are learnt by where its code LANDS:
 - **Most of a classic game's port needs no clean room.** Quake's, QuakeWorld's, Quake II's and
   Quake III Arena's code lands in GPL-2.0-or-later directories, and their sources are "version 2
   or any later version", so the session that builds a piece reads the source for it.
+- **Read to learn, then write something vastly different.** The GPL tier is a precaution, not
+  leave to carry code over: a rewrite's split into functions, its order, its names and its data
+  layout are ours, and nothing in it may be traceable to the routine it was learnt from. `make
+  gpl-trace` holds every file of the GPL directories against the games' sources, function by
+  function, by the same verdicts that keep the engine free of GPL code; `make precheck` runs it on
+  the files a change touches and CI on the whole tree. A rewrite lands passing. Only data that a
+  file format or a protocol fixes (a checksum's table, a wire's layout) is listed as reviewed, and
+  a trace found in older code is listed as open under the roadmap row that rewrites it (`lift`
+  skill § 7).
 - **One licence per session.** A session that has read GPL source writes code only in directories
   of that same tier, never MPL code and never the other GPL tier. Record the read before it
   (`node tools/lift.mjs read <spdx> --source=<project>`; the read hook records it too), and
