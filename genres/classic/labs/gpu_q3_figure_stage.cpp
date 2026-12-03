@@ -9,6 +9,7 @@
 #include <cmath>
 
 #include "classic/q3_defs.hpp"
+#include "core/libm/libm.hpp"
 #include "morph/tags.hpp"
 #include "shooter/vec.hpp"
 
@@ -78,7 +79,7 @@ void third_person_view(const std::array<float, 3>& origin, float pitch, float ya
     // Back along half the figure's pitch, swung round it.
     const shooter::ViewAxes back = shooter::angle_vectors({pitch * 0.5f, yaw, 0});
     const double turn = double(angle) / 180.0 * 3.14159265358979323846;
-    const float along = float(std::cos(turn)), across = float(std::sin(turn));
+    const float along = float(core::libm::cos(turn)), across = float(core::libm::sin(turn));
     view->eye[0] = own_eye.x - range * along * back.forward.x - range * across * back.right.x;
     view->eye[1] = own_eye.y - range * along * back.forward.y - range * across * back.right.y;
     view->eye[2] = own_eye.z + 8 - range * along * back.forward.z - range * across * back.right.z;
@@ -86,7 +87,8 @@ void third_person_view(const std::array<float, 3>& origin, float pitch, float ya
   for (int k = 0; k < 3; ++k) focus[k] -= view->eye[k];
   float level = float(std::sqrt(double(focus[0] * focus[0] + focus[1] * focus[1])));
   if (level < 1) level = 1;
-  view->pitch = float(-180 / 3.14159265358979323846 * std::atan2(double(focus[2]), double(level)));
+  view->pitch =
+      float(-180 / 3.14159265358979323846 * core::libm::atan2(double(focus[2]), double(level)));
   view->yaw = yaw - angle;
   view->roll = 0;
 }

@@ -29,8 +29,11 @@ mo::Model two_frames() {
   return m;
 }
 
-float length(const std::array<float, 3>& v) {
-  return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+// How far an axis is from being one unit long, by its squared size.
+float off_unit(const std::array<float, 3>& axis) {
+  float squared = 0;
+  for (const float part : axis) squared += part * part;
+  return std::fabs(squared - 1);
 }
 
 }  // namespace
@@ -45,7 +48,7 @@ TEST(a_tag_between_two_frames_is_blended_and_its_axes_stay_unit) {
   // Forward is three parts of +x and one of +y, brought to unit length.
   CHECK(std::fabs(at.axis[0][0] - 0.9486833f) < 1e-6f &&
         std::fabs(at.axis[0][1] - 0.3162278f) < 1e-6f);
-  for (const auto& axis : at.axis) CHECK(std::fabs(length(axis) - 1) < 1e-6f);
+  for (const auto& axis : at.axis) CHECK(off_unit(axis) < 2e-6f);
   CHECK_BITS(at.axis[2][2], 1.0f);
 
   // The ends are the frames themselves; a frame past the last reads the last.

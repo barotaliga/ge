@@ -50,8 +50,11 @@ cl::Q3AnimTable sample_table() {
   return table;
 }
 
-float length(const std::array<float, 3>& v) {
-  return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+// How far an axis is from being one unit long, by its squared size.
+float off_unit(const std::array<float, 3>& axis) {
+  float squared = 0;
+  for (const float part : axis) squared += part * part;
+  return std::fabs(squared - 1);
 }
 
 }  // namespace
@@ -202,7 +205,7 @@ TEST(a_figure_at_rest_faces_its_view_and_one_that_moves_turns_its_legs) {
   CHECK(std::fabs(pose.head[0][0] - std::cos(10 * 3.14159265f / 180)) < 1e-4f &&
         pose.head[0][1] > 0.17f);
   CHECK(pose.legs_frame == 162 && pose.torso_frame == 135);
-  for (const auto& axis : pose.head) CHECK(std::fabs(length(axis) - 1) < 1e-5f);
+  for (const auto& axis : pose.head) CHECK(off_unit(axis) < 2e-5f);
 
   // Running to its front left: the legs swing 22 degrees toward it, the torso a quarter as far,
   // and the legs lean into the run.
