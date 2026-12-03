@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/content/profile.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/game_folder.hpp"
