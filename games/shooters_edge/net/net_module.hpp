@@ -138,6 +138,13 @@ struct NetModule {
   // Its joined game's own settings bound in `b` to its state on `r` (its prediction's and its
   // net's settings: cvar_layers.hpp's GameBindings). Null: it has none.
   void (*remote_bindings)(Remote& r, client::GameBindings& b) = nullptr;
+  // A recording converted between its own single-view form and the replay file a server of
+  // ours writes: `to_ext` is the target's extension in lower case ("ged", or its own), `pov`
+  // the player whose eye a replay file gives (-1: the first in it). 1 with `out` and a line of
+  // what was converted (`said`); -1 with `error`; 0 when the pair is not one of its own (the
+  // source is not its recording). Null: it converts none.
+  int (*demo_convert)(std::span<const uint8_t> in, std::string_view to_ext, int pov,
+                      std::vector<uint8_t>& out, std::string& said, std::string& error) = nullptr;
 };
 
 // The module's state on `r` (NetModule::remote_new), made on the first ask.

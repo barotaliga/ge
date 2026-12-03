@@ -74,6 +74,7 @@ void carry_asks(Q3Serve& s) {
   }
   g.config_changed.clear();
   for (const sv::Q3ClientText& text : g.out) q3_server_command(end, text.client, text.text);
+  if (s.keep_told) s.told.insert(s.told.end(), g.out.begin(), g.out.end());
   g.out.clear();
   for (const sv::Q3Game::PortalChange& door : g.portals) {
     const sv::Q3Ent& e = g.ents[door.entity];

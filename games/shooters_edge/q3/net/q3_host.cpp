@@ -40,6 +40,15 @@ void drain(gn::Transport& from, int64_t now_us, Take take) {
   }
 }
 
+// The node under a session of this game: a silent end is dropped when the game itself would
+// drop it and no sooner. An end that makes a level is silent for as long as that takes (many
+// seconds on a slow machine), and the game's own patience covers it.
+gn::TunnelConfig link_config(uint64_t seed) {
+  gn::TunnelConfig c = native_config(seed);
+  c.timeout_us = int64_t{Q3ClientConfig{}.timeout_ms} * 1000;
+  return c;
+}
+
 }  // namespace
 
 bool q3_host_open(Q3Host& host, gn::Transport& socket, const Q3HostConfig& config,
@@ -48,7 +57,7 @@ bool q3_host_open(Q3Host& host, gn::Transport& socket, const Q3HostConfig& confi
   host.socket = &socket;
   if (host.native) {
     host.tunnel = std::make_unique<gn::Tunnel>();
-    if (!gn::tunnel_host(*host.tunnel, socket, native_config(config.node_seed))) {
+    if (!gn::tunnel_host(*host.tunnel, socket, link_config(config.node_seed))) {
       host.tunnel.reset();
       error = "the server's socket could not take the native protocol's node";
       return false;
@@ -143,7 +152,7 @@ void q3_join_frame(Q3Join& join, int64_t now_us) {
       join.end.offered == kOfferWord) {
     join.tunnel = std::make_unique<gn::Tunnel>();
     if (!gn::tunnel_connect(*join.tunnel, *join.socket, join.end.server,
-                            native_config(join.node_seed), now_us)) {
+                            link_config(join.node_seed), now_us)) {
       join.tunnel.reset();
       join.failed = true;
     }

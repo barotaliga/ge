@@ -121,6 +121,19 @@ void set_string(Q3ClientEnd& end, int index, std::string value) {
 }
 
 // One new server command acted on and told.
+// How long ago the newest message went whose last move the snapshot's player has already run.
+int32_t round_trip(const Q3ClientEnd& end, int32_t now_ms) {
+  const int32_t ran = end.stream.newest.player.command_time;
+  const int32_t newest = end.channel.outgoing_sequence - 1;
+  for (int32_t back = 0; back < kQ3SnapshotBackup && newest - back >= 0; back++) {
+    const Q3ClientEnd::Sent& sent = end.sent[size_t((newest - back) & (kQ3SnapshotBackup - 1))];
+    if (sent.move_number <= 0 || sent.move_number + kQ3MovesHeld <= end.move_number) break;
+    if (end.moves[size_t(sent.move_number & (kQ3MovesHeld - 1))].server_time <= ran)
+      return std::clamp(now_ms - sent.ms, 0, 999);
+  }
+  return 999;
+}
+
 void take_command(Q3ClientEnd& end, int32_t sequence, int32_t now_ms) {
   std::string text = end.stream.command(sequence);
   std::vector<std::string> words;
@@ -211,6 +224,7 @@ void take_message(Q3ClientEnd& end, std::span<const uint8_t> message, int32_t no
     // In the game at the first snapshot the server made for a client in it.
     if (end.stage == Q3ClientStage::primed && !(end.stream.newest.flags & kQ3SnapNotActive))
       end.stage = Q3ClientStage::active;
+    end.ping_ms = round_trip(end, now_ms);
     event(end, Q3ClientEvent::Kind::snapshot, {}, sequence);
   }
 }
