@@ -1,7 +1,7 @@
 ---
 title: An impulse repeats in a packet's older moves, so act only on the newest
 date: 2026-11-24
-scope: games/shooters_edge/net/qw_server.cpp
+scope: games/shooters_edge/q1/net/qw_server.cpp
 concepts: [impulse, move-packet, captain-mode, qw-captains, server-hooks, election]
 ---
 

@@ -71,8 +71,8 @@
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/plate_letters.hpp"
 #include "shooters_edge/menu/server_page.hpp"
-#include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
 #include "ui/raster.hpp"
 #include "vfs/pak.hpp"
 

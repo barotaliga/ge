@@ -1,4 +1,4 @@
-// games/shooters_edge/net/qw_game: Shooter's Edge's playable dedicated server on the engine's
+// games/shooters_edge/q1/net/qw_game: Shooter's Edge's playable dedicated server on the engine's
 // server core. Offline and on the network with nobody connected it is one digest; a classic client
 // over the simulated network connects to the core's server, follows the signon and plays, and the
 // core counts it seated; the settings reach the endpoint (the name in its status, the password at
@@ -46,11 +46,11 @@
 #include "server/server.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/net/qw_browse.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_endpoint_cfg.hpp"
-#include "shooters_edge/net/qw_game.hpp"
-#include "shooters_edge/net/qw_server.hpp"
+#include "shooters_edge/q1/net/qw_browse.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_endpoint_cfg.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/server/chat_rules.hpp"
 #include "shooters_edge/server/rjump_rules.hpp"

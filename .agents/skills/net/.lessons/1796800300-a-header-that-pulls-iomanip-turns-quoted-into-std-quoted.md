@@ -1,7 +1,7 @@
 ---
 title: A header that pulls in <iomanip> turns an unqualified quoted(s) into std::quoted
 date: 2026-11-10
-scope: games/shooters_edge/net/qw_admin.hpp, games/shooters_edge/net/qw_server.cpp
+scope: games/shooters_edge/q1/net/qw_admin.hpp, games/shooters_edge/q1/net/qw_server.cpp
 concepts: [adl, std-quoted, iomanip, forward-declaration, include-hygiene, classic-server]
 ---
 

@@ -8,7 +8,7 @@
 
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/net/net_module.hpp"
-#include "shooters_edge/net/qw_browse.hpp"
+#include "shooters_edge/q1/net/qw_browse.hpp"
 
 namespace shooters_edge::net {
 

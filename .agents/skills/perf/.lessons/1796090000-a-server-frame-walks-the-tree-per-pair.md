@@ -1,7 +1,7 @@
 ---
 title: A server's frame can spend most of its time finding the same points' leaves again; remember them
 date: 2026-11-30
-scope: games/shooters_edge/server/bsp_map.cpp, games/shooters_edge/net/qw_frame.cpp
+scope: games/shooters_edge/server/bsp_map.cpp, games/shooters_edge/q1/net/qw_frame.cpp
 concepts: [server-frame, vis, pvs, leaf-at, cluster, memo, se-load, perf-record]
 ---
 

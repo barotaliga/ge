@@ -1,4 +1,4 @@
-// A TEAM OF BOTS ON A SERVER IT CANNOT READ (games/shooters_edge/net/qw_bot_team.hpp): four
+// A TEAM OF BOTS ON A SERVER IT CANNOT READ (games/shooters_edge/q1/net/qw_bot_team.hpp): four
 // bots join our classic server over the simulated network as a server somewhere else (the team
 // reads nothing but what each client is sent and the map file it loads), set up on the map, say
 // `ready`, play and talk. The console takes a line for one bot (`bot2 skill novice`: that bot set
@@ -18,11 +18,11 @@
 #include "net/sim_network.hpp"
 #include "progs/entity_text.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/net/qw_bot_team.hpp"
-#include "shooters_edge/net/qw_server.hpp"
-#include "shooters_edge/net/qw_team.hpp"
-#include "shooters_edge/net/qw_team_view.hpp"
-#include "shooters_edge/net/qw_wire.hpp"
+#include "shooters_edge/q1/net/qw_bot_team.hpp"
+#include "shooters_edge/q1/net/qw_server.hpp"
+#include "shooters_edge/q1/net/qw_team.hpp"
+#include "shooters_edge/q1/net/qw_team_view.hpp"
+#include "shooters_edge/q1/net/qw_wire.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "shooters_edge/server/qc_server.hpp"
 

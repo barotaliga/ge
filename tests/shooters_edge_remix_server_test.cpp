@@ -14,8 +14,8 @@
 #include "shooter/hull.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/server/qc_server.hpp"
 #include "vfs/pak.hpp"
 

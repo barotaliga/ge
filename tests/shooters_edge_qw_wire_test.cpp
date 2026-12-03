@@ -1,4 +1,4 @@
-// Tests: the classic protocol's own wire (games/shooters_edge/net/qw_wire.hpp,
+// Tests: the classic protocol's own wire (games/shooters_edge/q1/net/qw_wire.hpp,
 // qw_ext.hpp): the CRC-16 and the move checksum (72 vectors and a sweep) against
 // tests/golden/shooters_edge_qw_checksum.txt and verified by default, the delta usercmd's
 // bits and the extension sets. The family's fields and info strings are
@@ -14,9 +14,9 @@
 
 #include "check.hpp"
 #include "golden.hpp"
-#include "shooters_edge/net/qw_ext.hpp"
-#include "shooters_edge/net/qw_server.hpp"
-#include "shooters_edge/net/qw_wire.hpp"
+#include "shooters_edge/q1/net/qw_ext.hpp"
+#include "shooters_edge/q1/net/qw_server.hpp"
+#include "shooters_edge/q1/net/qw_wire.hpp"
 
 namespace cn = shooters_edge::net;
 namespace gn = ge::net;

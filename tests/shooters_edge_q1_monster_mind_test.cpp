@@ -1,4 +1,4 @@
-// Quake's monsters' mind (server/q1_monster_mind.hpp): the decisions the classic campaign's own
+// Quake's monsters' mind (q1/server/q1_monster_mind.hpp): the decisions the classic campaign's own
 // monsters and Quake's monsters under Quake II's rules both take. Each rule is held on its own
 // here; the campaign at work by shooters_edge_campaign_rules_test.cpp and the lab digests.
 //
@@ -9,8 +9,8 @@
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/q1/server/q1_monster_mind.hpp"
 #include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
-#include "shooters_edge/server/q1_monster_mind.hpp"
 
 namespace gc = ge::classic;
 

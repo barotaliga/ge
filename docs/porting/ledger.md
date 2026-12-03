@@ -12,7 +12,7 @@ its rows here in the PR that lifts or leaves each thing; each system's page has 
 | Benefit | System | Now in |
 | --- | --- | --- |
 | Client prediction, other players run forward | movement | `genres/shooter/predict.hpp`; Quake II's own predictor |
-| Extensions negotiated by bit, stock ends untouched | network | `net/qw_ext.hpp` and the `ge` set in both games |
+| Extensions negotiated by bit, stock ends untouched | network | `q1/net/qw_ext.hpp` and the `ge` set in both games |
 | Downloads, chunked, kept in the archive they came from | content, network | `engine/vfs/partial.hpp`, `games/shooters_edge/classic/content/downloads.hpp` |
 | Multiview recordings, TV with a delay, relays, forward | demos | `engine/tv`, `engine/forward`, each game's face |
 | Seeking, speed, highlights, autotrack, the radar, the live map | demos | `genres/shooter/demo_transport.hpp`, `engine/replay`, `engine/overview` |

@@ -1,5 +1,5 @@
 // LAB `se-remote`: how smoothly, and how near the server's place, does the window joined to a
-// server (games/shooters_edge/net/qw_remote.hpp) draw the other players and the missiles?
+// server (games/shooters_edge/q1/net/qw_remote.hpp) draw the other players and the missiles?
 // The test arena served by the classic server on engine/net's simulated network, the window's
 // client beside a scripted player who runs and turns in circles and fires now and then; the window
 // draws at `--fps` while the server runs its 77 frames a second. For each one-way latency in
@@ -28,8 +28,8 @@
 #include "net/sim_network.hpp"
 #include "progs/file.hpp"
 #include "shooters_edge/labs/arena_chart.hpp"
-#include "shooters_edge/net/qw_remote.hpp"
-#include "shooters_edge/net/qw_server.hpp"
+#include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/test_mod.hpp"
 
@@ -281,7 +281,7 @@ const gl::LabSpec kSpec{
     "se-remote",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/net/qw_remote: the window joined to a server, drawing the other "
+    "games/shooters_edge/q1/net/qw_remote: the window joined to a server, drawing the other "
     "players run ahead and the missiles between frames",
     "net",
     "How smoothly, and how near the server's place, does the window joined to a server draw the "

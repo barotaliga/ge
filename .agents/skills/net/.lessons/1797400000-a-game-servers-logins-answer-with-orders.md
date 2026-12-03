@@ -1,7 +1,7 @@
 ---
 title: The login seam answers with orders, and the game polls its seats
 date: 2026-11-13
-scope: engine/server/login.cpp, games/shooters_edge/net/qw_login.cpp
+scope: engine/server/login.cpp, games/shooters_edge/q1/net/qw_login.cpp
 concepts: [login, sv-login, login-seam, classic-login, name-rule, auth-key, user-id]
 ---
 

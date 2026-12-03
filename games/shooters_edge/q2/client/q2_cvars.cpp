@@ -372,7 +372,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
   con::Cvars& v = c.cvars();
   // Its whole set of configs run again on a game change (client/install_configs.cpp's
   // run_game_settings), autoexec.cfg after config.cfg.
-  // Joining an IPv6 server (net/qw_remote.cpp's `own_v6`), the socket on `net_ip6`'s address.
+  // Joining an IPv6 server (q1/net/qw_remote.cpp's `own_v6`), the socket on `net_ip6`'s address.
   v.add({.name = "net_ipv6",
          .fallback = "1",
          .help = "Whether the client may join a server by an IPv6 address.",

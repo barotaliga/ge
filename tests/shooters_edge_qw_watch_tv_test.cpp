@@ -1,4 +1,4 @@
-// Tests: setv --watch (games/shooters_edge/net/qw_watch_tv.hpp) on the simulated network. Our
+// Tests: setv --watch (games/shooters_edge/q1/net/qw_watch_tv.hpp) on the simulated network. Our
 // classic server plays a match with a player running round; the node's watcher joins it as a
 // spectator and a game window's end (tv/net_link.hpp's TvClient) joins the node: it is sent the
 // match, which reads as a client recording. The node's record names the server it watches under
@@ -18,9 +18,9 @@
 #include "net/sim_network.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_server.hpp"
-#include "shooters_edge/net/qw_watch_tv.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_server.hpp"
+#include "shooters_edge/q1/net/qw_watch_tv.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/test_mod.hpp"
 #include "tv/net_link.hpp"

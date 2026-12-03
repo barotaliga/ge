@@ -1,7 +1,7 @@
 ---
 title: A per-player grant is voted on as a setting keyed by the player's user id
 date: 2026-11-10
-scope: games/shooters_edge/net/qw_game.cpp, engine/server/vote.hpp
+scope: games/shooters_edge/q1/net/qw_game.cpp, engine/server/vote.hpp
 concepts: [vote, speedjump, easy-jump, per-player, user-id, vote-check-key, revert]
 ---
 

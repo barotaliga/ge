@@ -1,4 +1,4 @@
-// Tests: talk on the classic endpoint (games/shooters_edge/net/qw_talk.hpp) over engine/net's
+// Tests: talk on the classic endpoint (games/shooters_edge/q1/net/qw_talk.hpp) over engine/net's
 // simulated network, three clients on the test arena: `say_near` reaches only the players within
 // sv_earshot (the talker too), a server with no earshot says so; a voice goes to the talker's
 // target (`voicetarg`: everyone, one slot, the players near), a listener hears voice only after
@@ -15,9 +15,9 @@
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "progs/file.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_server.hpp"
-#include "shooters_edge/net/qw_talk.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_server.hpp"
+#include "shooters_edge/q1/net/qw_talk.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/test_mod.hpp"
 

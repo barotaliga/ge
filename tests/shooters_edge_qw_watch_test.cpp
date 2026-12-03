@@ -1,4 +1,4 @@
-// Tests: our client watching a classic broadcast (games/shooters_edge/net/qw_watch.hpp and
+// Tests: our client watching a classic broadcast (games/shooters_edge/q1/net/qw_watch.hpp and
 // qw_remote.hpp's `watch`). Over loopback TCP a made-up stream port answers BEGIN and hands a
 // written match out a frame at a time in pieces that cut records in two; the window's remote, set
 // to watch it, reports the level once, then frames, and ends where a reader of the whole match
@@ -16,10 +16,10 @@
 #include "net/tcp_socket.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_write.hpp"
-#include "shooters_edge/net/qw_qtv.hpp"
-#include "shooters_edge/net/qw_remote.hpp"
-#include "shooters_edge/net/qw_tv.hpp"
-#include "shooters_edge/net/qw_watch.hpp"
+#include "shooters_edge/q1/net/qw_qtv.hpp"
+#include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/q1/net/qw_tv.hpp"
+#include "shooters_edge/q1/net/qw_watch.hpp"
 
 namespace cn = shooters_edge::net;
 namespace cl = shooters_edge::client;
