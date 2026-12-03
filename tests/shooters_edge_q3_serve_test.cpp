@@ -9,6 +9,7 @@
 #include "check.hpp"
 #include "net/sim_network.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
+#include "shooters_edge/q3/net/q3_serve_level.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
 #include "shooters_edge/q3/net/q3_sight.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
@@ -278,4 +279,90 @@ TEST(a_view_holds_what_the_flags_and_the_eye_allow_in_number_order) {
   CHECK(view.eyes == 1);
   w.s.generic1 = 400;
   CHECK(has(thing));
+}
+
+TEST(a_real_clocks_uneven_passes_lose_no_time_and_no_snapshot) {
+  namespace sv = shooters_edge::server;
+  namespace gn = ge::net;
+  std::string error;
+  std::unique_ptr<sv::Q3ScenarioHall> hall = sv::q3_scenario_hall(&error);
+  CHECK(hall != nullptr);
+  gn::SimNetwork net = gn::make_sim_network(1, {});
+  const gn::Address at = gn::sim_address(0, 27960);
+  gn::Transport socket, mine;
+  gn::open_sim_transport(socket, net, at);
+  gn::open_sim_transport(mine, net, gn::sim_address(1, 27960));
+  auto serve = std::make_unique<Q3Serve>();
+  Q3ServeConfig config;
+  config.host.server.max_clients = 2;
+  CHECK(q3_serve_open(*serve, socket, config, error));
+  CHECK(q3_serve_level(*serve, "hall", sv::q3_scenario_entities(),
+                       sv::q3_brush_collide(*hall->tracer), &hall->map));
+  const int32_t started = serve->time;
+  auto join = std::make_unique<Q3Join>();
+  Q3ClientConfig cc;
+  cc.info = "\\name\\Uneven\\rate\\25000\\snaps\\20";
+  q3_join_start(*join, mine, cc, at, false, 7, 0);
+  // Passes of 1.3 and 1.9 ms, as a loop that sleeps a millisecond makes them: every frame of
+  // the rules lands a little off its time.
+  int64_t now_us = 0, active_us = -1;
+  uint64_t at_active = 0;
+  int32_t next_move = 0, snapshot_ms = 0;
+  for (int pass = 0; now_us < 6'000'000; pass++) {
+    now_us += pass % 2 ? 1300 : 1900;
+    const int32_t now = int32_t(now_us / 1000);
+    gn::sim_advance(net, now_us);
+    q3_serve_frame(*serve, now_us);
+    q3_join_frame(*join, now_us);
+    for (const Q3ClientEvent& e : join->end.events)
+      if (e.kind == Q3ClientEvent::Kind::snapshot) snapshot_ms = now;
+    join->end.events.clear();
+    if (join->end.stage >= Q3ClientStage::primed && now >= next_move) {
+      next_move = now + 10;
+      q3_client_move(join->end, q3_scripted_move(join->end, 0, now, snapshot_ms, true), now);
+    }
+    q3_join_flush(*join, now_us);
+    if (active_us < 0 && join->end.stage == Q3ClientStage::active) {
+      active_us = now_us;
+      at_active = join->end.snapshots;
+    }
+  }
+  // Six seconds of clock are six seconds of level, to within a frame.
+  CHECK(serve->time - started >= 5950 && serve->time - started <= 6000);
+  // A snapshot with every frame of the rules once in the game: none put off a frame.
+  CHECK(active_us >= 0);
+  const int64_t frames_in = (6'000'000 - active_us) / 50'000;
+  const int64_t got = int64_t(join->end.snapshots - at_active);
+  CHECK(got >= frames_in - 2 && got <= frames_in + 1);
+  // His ping is the time to the first packet that names a snapshot (his moves are 10 ms
+  // apart), not to the last one before the next snapshot, a frame later.
+  CHECK(serve->game->clients[0].ps.ping < 35);
+}
+
+TEST(a_level_is_read_out_of_a_map_file_and_another_games_is_refused) {
+  namespace br = ge::brush;
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK(br::write_bsp(br::sample_fixture(), br::Family::v46, &bytes, &error));
+  Q3ServeLevel level;
+  CHECK(q3_serve_read_level(bytes, "halls", level, error));
+  CHECK(level.name == "halls");
+  CHECK(level.tracer != nullptr && level.tracer->rules() == br::TraceRules::q3);
+  CHECK(!level.map.entity_text.empty());
+  // The collision answers through the game's seam: a point in the hall is free, and so
+  // is a step across it.
+  CHECK(level.collide.contents(level.collide.ctx, kInHall, 0, {}, {}) == 0);
+  CHECK(level.collide
+            .sweep(level.collide.ctx, kInHall, {kInHall.x - 64, kInHall.y, kInHall.z}, {}, {}, 0,
+                   {}, {}, -1)
+            .fraction == 1);
+
+  std::vector<uint8_t> other;
+  CHECK(br::write_bsp(br::sample_fixture(), br::Family::v38, &other, &error));
+  Q3ServeLevel refused;
+  error.clear();
+  CHECK(!q3_serve_read_level(other, "halls", refused, error));
+  CHECK(error.find("not a Quake III Arena map") != std::string::npos);
+  const uint8_t junk[16] = {1, 2, 3};
+  CHECK(!q3_serve_read_level(junk, "junk", refused, error));
 }

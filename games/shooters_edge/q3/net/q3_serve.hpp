@@ -73,9 +73,9 @@ struct Q3Serve {
   Q3Sight sight;
   bool running = false;
   std::string map_name;
-  std::string entities;  // the level's entity text, for a restart
-  int32_t time = 0;      // the level clock, ms
-  int32_t residual = 0;
+  std::string entities;     // the level's entity text, for a restart
+  int32_t time = 0;         // the level clock, ms
+  int64_t residual_us = 0;  // clock passed that no frame has run yet
   int64_t last_us = -1;
   int32_t next_id = 1;
   uint32_t starts = 0;
