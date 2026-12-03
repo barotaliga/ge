@@ -1,3 +1,7 @@
+// Copyright (C) 1997-2001 Id Software, Inc. (GPL-2.0-or-later): the view's tints in lava, slime and
+// water and at a pickup. Changed for gameengine2: kept as data in this engine's own tables; every
+// routine is ours.
+//
 // Quake II's screen tint (q2_blend.hpp states the rules).
 //
 // ge:summary Quake II's screen tint, worked out a frame at a time for each player

@@ -1,3 +1,7 @@
+// Copyright (C) 1997-2001 Id Software, Inc. (GPL-2.0-or-later): the specks' counts and palette
+// colours. Changed for gameengine2: kept as data in this engine's own tables; every routine is
+// ours.
+//
 // QUAKE II'S TEMPORARY ENTITIES AS THE CLIENT SHOWS AND PLAYS THEM: the specks a hit throws (the
 // puff: how many and from which palette run) and the sound the client itself plays for one, by
 // the protocol's kind byte or by our rules' effect name (q2/server/q2_wire.cpp's table). The server

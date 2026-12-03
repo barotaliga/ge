@@ -536,14 +536,6 @@
       "row": "M72d"
     },
     {
-      "file": "genres/progs/vm.cpp",
-      "name": "engine_string",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
       "file": "genres/rooms/build.cpp",
       "name": "normalize",
       "level": "warn",
@@ -778,6 +770,12 @@
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: kMedia and kPickupTint, the colour the view takes with the eye in lava (1, 0.3, 0, 0.6), slime (0, 0.1, 0.05, 0.6) or water (0.5, 0.3, 0.2, 0.4) and at a pickup (0.85, 0.7, 0.3), as Quake II's picture shows them; a colour cannot differ and still be the game's look. Rows of data; the layering (Wash) and the frame's order are our own"
+    },
+    {
+      "file": "games/shooters_edge/q2/menu/q2_pages.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct: kQ2, the rows of Quake II's setup pages (video, sound, effects, the rail trail, screen, crosshair, downloads, the in-game page): each row the words a player reads, the setting it changes and its range, step or choices, as the game's client shows its menus; a table of rows through our own builders (toggle, spin, slide, key), and no routine: the menu that draws and runs them is the engine's. Found by halving the table: no half of it flags without the setup rows"
     }
   ]
 }

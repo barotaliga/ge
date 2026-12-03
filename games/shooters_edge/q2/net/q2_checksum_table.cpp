@@ -1,3 +1,6 @@
+// Copyright (C) 1997-2001 Id Software, Inc. (GPL-2.0-or-later): the key table's bytes.
+// Changed for gameengine2: kept as data in this engine's own tables; every routine is ours.
+//
 // QUAKE II'S MOVE CHECKSUM KEY TABLE: 1024 bytes, a WIRE CONSTANT of Quake II's protocol (34).
 //
 // A server of Quake II checks the checksum byte of every move a client sends (q2_net.hpp:

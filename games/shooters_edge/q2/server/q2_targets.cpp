@@ -1,3 +1,6 @@
+// Copyright (C) 1997-2001 Id Software, Inc. (GPL-2.0-or-later): a laser's palette colours.
+// Changed for gameengine2: kept as data in this engine's own tables; every routine is ours.
+//
 // Quake II's other single-player entities (q2_targets.hpp states the rules; the numbers are
 // the clean-room note's, porting/shooters-edge/q2-campaign.md).
 //

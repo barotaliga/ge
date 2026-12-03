@@ -1,3 +1,7 @@
+// Copyright (C) 2008 Andrey Nazarov (GPL-2.0-or-later): the maps and clusters of the visibility
+// fixes.
+// Changed for gameengine2: kept as data in this engine's own tables; every routine is ours.
+//
 // Quake II's maps mended as a server loads them (q2_mapfix.hpp).
 //
 // ge:summary The visibility patch's clusters by map checksum, and the entity file's name

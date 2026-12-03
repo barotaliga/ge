@@ -1,3 +1,7 @@
+// Copyright (C) 2003-2008 Andrey Nazarov (GPL-2.0-or-later): the setup pages' rows (their words,
+// settings and ranges).
+// Changed for gameengine2: kept as data in this engine's own tables; every routine is ours.
+//
 // Quake II's main menu (`q2_menu`, q2_pages.hpp): its own pages and rows in Quake II's words, laid
 // over the pages Shooter's Edge shares with Quake (classic enhance, the held weapon, the ranked
 // game, the questions). A page Quake II defines here replaces Quake's page of the same id.
