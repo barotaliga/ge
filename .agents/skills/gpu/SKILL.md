@@ -44,9 +44,10 @@ there before the first edit.
 | File | What |
 | --- | --- |
 | `cmake/Dawn.cmake` | `GE_GPU`, THE PIN (tag, commit, three SHA-256s), the download into `.cache/deps/`, `GE_DAWN_DIR`, `GE_TINT` |
-| `cmake/Wgsl.cmake`, `WgslEmbed.cmake`, `WgslCheck.cmake` | `ge_embed_wgsl`, `#include` resolution, `shaders_check` (every entry point through Tint) |
+| `cmake/Wgsl.cmake`, `WgslEmbed.cmake` | `ge_embed_wgsl`, `#include` resolution, `shaders_check` (every set and entry point through `ge shader check` and Tint) |
+| `engine/shader/features.hpp`, `reach.hpp` | A shader's features (`#if` blocks, `#set`, `#budget`), `cut`, what an entry reaches, `pruned`; text only, no Dawn |
 | `engine/gpu/device.hpp` | `create_device` (adapter, limits, tiers, toggles, error lines), `Features`, `end_load`, `wait`, `adapter_line` |
-| `engine/gpu/pipeline.hpp` | `create_shader` (compile messages as lines), `PipelineSet` (the manifest, async, counted) |
+| `engine/gpu/pipeline.hpp` | `create_shader` (compile messages as lines; `ShaderCut`: a module cut to features and entries), `PipelineSet` (the manifest, async, counted, `find` by label) |
 | `engine/gpu/target.hpp` | `Target`, `Readback` (frame-late), `read_now` (blocking, tests and labs), `Image` |
 | `engine/gpu/timer.hpp` | `PassTimer`: GPU ms per pass, inert without `timestamp-query` |
 | `engine/gpu/surface.hpp` | `Surface` from `platform::NativeWindow`: configure, acquire, present at FIFO |
@@ -74,7 +75,13 @@ there before the first edit.
   loading (its callbacks hold its address).
 - `gpu::Device` counts creations. After `end_load()`, a creation is an error:
   `gpu: pipeline 'x' created mid-run; add it to the manifest`. Never silence it.
-- Quality switches are WGSL `override` constants set at creation, not text variants.
+- A number a pipeline tunes is a WGSL `override` constant set at creation. What a pipeline never
+  draws is NOT behind an override: it is in a feature block the pipeline's cut drops
+  (§ Features).
+- The manifest is keyed by label: `PipelineSet::find(label)` before an add, with the cut in the
+  label (`cut_label("world.draw", features)` is `world.draw[fog+taps=8]`), so a load adds only
+  what its content can show. A setting that needs other pipelines mid-game (another look) is a
+  load step: `begin_load`, add what `find` misses, `finish`, `end_load`, behind a loading screen.
 
 ## Shaders
 
@@ -86,9 +93,44 @@ there before the first edit.
   `constexpr std::string_view`; past that, cmake/WgslEmbed.cmake writes it as several literals
   joined once at start-up into a `std::string` the `string_view` of the same name looks at, so a
   big pass needs no split (1 MB is the hard stop).
-- `make shaders-check` compiles every WGSL file with Tint offline, so a shader error
-  fails CI with its file and line, without a GPU.
+- `make shaders-check` compiles every WGSL file with Tint offline, set by set (§ Features), so
+  a shader error fails with its file and line, without a GPU, and holds each entry point to
+  its shader's `#budget`.
 - Work in linear light. The post pass is the one place that encodes for the display.
+
+## Features
+
+A shader that serves several looks or several games is CUT per pipeline, so a GPU's compiler is
+handed one look's code and a game added later costs the others nothing. A branch folded by a
+constant does not do that: the folded text is still parsed, laid out and compiled, and a
+compiler's fault in it still fails the pipeline.
+
+- **In the `.wgsl`** (`engine/shader/features.hpp` has the whole grammar): `#feature fog
+  lightmaps` declares names; `#value taps = 4` a number (the cut text gets `const taps = 4;`);
+  `#if fog && taps >= 8` / `#elif` / `#else` / `#endif` wrap anything a line can hold (a
+  function, a binding, a struct field, one statement); `#set lit = fog taps=8` declares a set
+  the shader ships; `#budget lit:fs_main 20000` caps the bytes an entry may reach.
+- **In C++**: `gpu::create_shader(device, wgsl::name, {features, entries}, "pass.name")`. The
+  features are the names on and the values changed; with `entries`, the module is also pruned to
+  what those entry points reach. `create_shader` without a cut gives the empty set.
+- **Declare every set a pipeline can ask for** with `#set`: `make shaders-check` compiles the
+  declared sets (each entry, whole and pruned) and nothing else, so an undeclared combination
+  is first compiled on a player's GPU.
+- **An `#include` stays outside `#if` blocks** (the embed refuses it): a file is included once,
+  so put the `#if` inside the included file.
+- **Entry points cut functions; features cut everything else.** Looks that share bindings and
+  vertex outputs can be separate fragment entries in plain WGSL (a pipeline compiles what its
+  entry reaches). A binding, a struct field or a vertex output only one look has needs a block.
+- **Read it back**: `ge shader sizes` (every shader, set, entry: functions, bindings and bytes
+  reached, against the budget; `--json` lists the functions and bindings by name), `ge shader
+  cut <resolved.wgsl> --set=lit --entries=fs_main` (the text a pipeline gets). The resolved
+  files are `build/<preset>/gen/**/<name>.wgsl`.
+- **In a test**: `shader::cut` then `shader::reach(text, "fs_gl")` gives the functions,
+  bindings and overrides an entry reaches; fail on one that belongs to another look.
+- `shader::pruned` keeps every `override` (a pipeline may set any by name) and reads a name as a
+  use wherever it stands, so it can keep too much, never too little. If a pruned entry fails
+  `shaders-check` while the whole text compiles, the reader split a declaration wrongly: fix
+  `engine/shader/reach.cpp`, and make the module without `entries` until then.
 
 ## Uploads and readback
 

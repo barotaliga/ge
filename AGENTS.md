@@ -299,7 +299,7 @@ make ledger       # every porting ledger's counts from its rows (ARGS=--missing:
 make libm-check   # no <cmath> transcendental in simulation code
 make manual       # the player's reference manual: build/manual/user-manual.html from every program's own registrations
 make release-check # the changeset fragments valid + tools/release.py's tests; prints the next version
-make shaders-check # every embedded WGSL shader compiled by Tint offline (needs GE_GPU)
+make shaders-check # every embedded WGSL shader compiled by Tint offline, set by set, and held to its size budget (needs GE_GPU)
 ```
 
 **A cloud session starts the build itself.** `.claude/settings.json`'s SessionStart hook runs
@@ -392,6 +392,7 @@ characters.
 | `engine/mod/` | Mods in C++ (`ge::mod`, `docs/mods.md`): the C ABI header, the manifest, the SHA-256, the library file, the loader; `cmake/Mods.cmake` builds a package | `mod` |
 | `engine/platform/` | SDL3 (`GE_PLATFORM`): the window, the input devices as `engine/input` events, the frame clock, the audio device; the only place SDL is included | `platform`, `input` |
 | `engine/gpu/` | The native GPU device over Dawn (`GE_GPU`): adapters and tiers, pipelines and the manifest, surfaces, targets, timers; the only place webgpu.h is included | `gpu` |
+| `engine/shader/` | Shader text (`ge::shader`, no GPU): a shader's features as `#if` blocks, the sets it ships and its size budgets, the cut text, what an entry point reaches, the pruned text | `gpu` |
 | `engine/render/` | Generic rendering mechanisms (`docs/rendering.md`): the frame and its pass table, sky, terrain, shadows, Hi-Z, TAA-U, bloom, post, meshes, instances, skinning; WGSL beside each | `render` |
 | `engine/audio/` | The synth (`ge::audio`): the voice vocabulary, the DSP graph, sounds and racks, the meter, WAV; deterministic, no platform | `audio` |
 | `engine/assets/` | Authored models: the glTF loader and writer, the skeletal model file (.iqm), the `Model`, posing and CPU skinning; no GPU | `assets` |
