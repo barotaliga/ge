@@ -30,6 +30,10 @@ inline constexpr int kFixtureLegsFrames = 36, kFixtureTorsoFrames = 26, kFixture
 std::vector<std::pair<std::string, std::vector<uint8_t>>> q3_figure_fixture(
     std::string_view model = "sarge", bool coarser = false);
 
+// A few of the game's things as files, a box each with a picture of its own: an armour, a health
+// with its sphere, a power-up with its ring, a weapon with a barrel and a flash on its tags,
+// another with a flash alone, a third bare, and a rocket.
+std::vector<std::pair<std::string, std::vector<uint8_t>>> q3_things_fixture();
 // The fixture's animation table as text.
 std::string q3_table_fixture();
 

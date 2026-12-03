@@ -7,6 +7,9 @@
 #include "shooters_edge/classic/content/q3_figure_fixture.hpp"
 
 #include <array>
+#include <initializer_list>
+#include <string>
+#include <utility>
 
 #include "assets/image.hpp"
 #include "assets/tga.hpp"
@@ -140,6 +143,36 @@ Files q3_figure_fixture(std::string_view model, bool coarser) {
   files.emplace_back(dir + "torso.tga", checks(200, 80, 60));
   files.emplace_back(dir + "face.tga", checks(230, 190, 150));
   files.emplace_back(dir + "icon_default.tga", checks(230, 190, 150));
+  return files;
+}
+
+Files q3_things_fixture() {
+  Files files;
+  const auto thing = [&](const std::string& name, const std::array<float, 3>& min,
+                         const std::array<float, 3>& max, const std::string& picture,
+                         std::initializer_list<std::pair<const char*, std::array<float, 3>>> tags) {
+    morph::Model m = box(min, max, "thing", picture, 1, 0);
+    for (const auto& [tag, at] : tags) add_tag(m, tag, at, 0);
+    files.emplace_back(name, morph::write_model3(m));
+  };
+  const std::string metal = "models/fixture/metal.tga", glow = "models/fixture/glow.tga";
+  thing("models/powerups/armor/armor_yel.md3", {-10, -10, 0}, {10, 10, 14}, metal, {});
+  thing("models/powerups/health/mega_cross.md3", {-6, -2, 0}, {6, 2, 12}, glow, {});
+  thing("models/powerups/health/mega_sphere.md3", {-9, -9, -3}, {9, 9, 15}, metal, {});
+  thing("models/powerups/instant/quad.md3", {-5, -5, 0}, {5, 5, 16}, glow, {});
+  thing("models/powerups/instant/quad_ring.md3", {-12, -12, -1}, {12, 12, 1}, metal, {});
+  // A weapon's model is made about its grip, so its middle lies ahead of where it is held.
+  thing("models/weapons2/machinegun/machinegun.md3", {-2, -2, -3}, {22, 2, 3}, metal,
+        {{"tag_barrel", {22, 0, 0}}, {"tag_flash", {30, 0, 0}}});
+  thing("models/weapons2/machinegun/machinegun_barrel.md3", {0, -1, -1}, {8, 1, 1}, metal, {});
+  thing("models/weapons2/machinegun/machinegun_flash.md3", {0, -4, -4}, {6, 4, 4}, glow, {});
+  thing("models/weapons2/lightning/lightning.md3", {-2, -3, -3}, {20, 3, 3}, metal,
+        {{"tag_flash", {20, 0, 0}}});
+  thing("models/weapons2/lightning/lightning_flash.md3", {0, -4, -4}, {6, 4, 4}, glow, {});
+  thing("models/weapons2/rocketl/rocketl.md3", {-4, -4, -4}, {26, 4, 4}, metal, {});
+  thing("models/ammo/rocket/rocket.md3", {-8, -2, -2}, {8, 2, 2}, metal, {});
+  files.emplace_back(metal, checks(150, 150, 140));
+  files.emplace_back(glow, checks(240, 220, 90));
   return files;
 }
 

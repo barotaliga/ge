@@ -126,6 +126,11 @@ void from_above(WorldDraw& w, bool on);
 // (`r_textures_upscale`, `r_models_upscale`, `r_rebake`, `r_bloom`, `r_bloom_strength`): the window
 // makes it again (the menu closed).
 bool world_stale(const WorldDraw& w);
+// Whether the last frame drew a figure in another's look, its own not being among those the
+// world was read with (`ModelLoad::figures`: a player who joined since, or changed figure). The
+// window makes the world again with the match's figures when the moment suits (the viewer down,
+// the scores up, the next map).
+bool world_wants_figures(const WorldDraw& w);
 
 // One frame of `dt` s from `view` (its eye and look set; the sky is the map's own) with this
 // frame's effects `fx` and its models (`fx.models`) and the weapon in hand `held` (null: none),

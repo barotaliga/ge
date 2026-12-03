@@ -103,6 +103,10 @@
 
 namespace shooters_edge::client {
 
+struct Q3Scene;  // a game module's own (q3/client/q3_scene.hpp)
+struct ThingsRead;
+class WorldThings;
+
 // The enhanced effects asked for (all off: the classic effects).
 struct FxSwitches {
   bool muzzles = false, explosions = false, trails = false, beams = false, hits = false;
@@ -488,6 +492,12 @@ struct FxFrame {
   // Whether the server allows see-through liquids (look.hpp's `watervis_allowed`; a demo always).
   bool see_through = true;
   bool has_self = false;
+  // Quake III Arena's frame sorted for a drawer (shooters_edge/q3/client/q3_scene.hpp), and each
+  // client's figure and skin as the frame names them ("": none), for the game's things in a map
+  // drawn by its materials (world_things.hpp); null and empty for another game. Read while the
+  // frame is drawn and never kept: they live as long as the frame they came from.
+  const Q3Scene* q3 = nullptr;
+  std::span<const std::string> q3_figures, q3_skins;
 };
 
 // A player's dust and the sweep of his warp from where he stands (`origin`, `angles`: map units
@@ -670,6 +680,10 @@ struct FxModule {
   bool rules_tint = false;    // its rules tint the view themselves
   bool own_cases = false;     // the flash bit is not a shooter's flash: no cases of ours from it
   bool world_lasers = false;  // its world's beam entities drawn as lasers
+  // Its things in a map drawn by its materials (world_things.hpp): the figures, items, shots
+  // and lights of its own frame as the classic picture's meshes, read with the world when it is
+  // the game loaded. Null, or a null answer: nothing of its to draw there.
+  std::unique_ptr<WorldThings> (*make_things)(const ThingsRead& read) = nullptr;
 };
 std::span<const FxModule* const> fx_modules();
 const FxModule& module_fx();

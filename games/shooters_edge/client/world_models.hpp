@@ -226,6 +226,10 @@ struct ModelLoad {
   // entry 0 the body; empty: none. Loaded after the effects' models, a file the pack lacks made
   // from it.
   std::span<const std::string> vweps;
+  // The figures a match shows as the world is read, "model/skin" each ("": a slot no one is
+  // in), for a game whose figures are no entry of the server's list (world_things.hpp: the
+  // materials of everything it draws join the map's scene at the read).
+  std::span<const std::string> figures{};
 };
 
 // THE VISIBLE WEAPONS LOADED (shooters_edge/classic/vweps.hpp): entry `i` of the server's list is

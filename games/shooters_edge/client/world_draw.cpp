@@ -601,7 +601,13 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   ba::night_over(r->night, map.name);
   r->dark = ba::dark_sky(r->sky, r->scene.map.family);
   r->top_y = r->scene.maxs[1];
-  if (r->materials && !read_materials_scene(*r->materials, files, r->scene.map, r->sky, error)) {
+  // The loaded game's own things in the classic picture: its module's, found by its adapter.
+  MakeThings make_things = nullptr;
+  for (const ClientModule* m : client_modules()) {
+    if (m->adapter != nullptr && &m->adapter() == &game) make_things = fx_of(m->id).make_things;
+  }
+  if (r->materials && !read_materials_scene(*r->materials, files, r->scene.map, r->sky, error,
+                                            make_things, models.figures)) {
     error = "the map " + map.name + " cannot be drawn by its materials: " + error;
     return nullptr;
   }
@@ -893,6 +899,10 @@ void world_sun(const WorldDraw& f, gr::FrameView view, double out[3]) {
   gr::sun_direction(view, out);
 }
 
+bool world_wants_figures(const WorldDraw& f) {
+  return f.materials && materials_stood_in(*f.materials);
+}
+
 namespace {
 
 // A LOOK SET INSIDE THE MAP (r_quality across 0, vid_ref): the pipelines of the look this frame
@@ -912,12 +922,13 @@ void world_look_step(ge::gpu::Device& d, WorldDraw& f, uint32_t looks) {
 // as the display showed it, the overlay over it. The player's `gamma` (under 1 brightens) is the
 // display's turned over.
 void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view,
-                          const ge::ui::DrawList& overlay, const wgpu::TextureView& target) {
+                          const FxFrame& fx, const ge::ui::DrawList& overlay,
+                          const wgpu::TextureView& target) {
   GE_ZONE("world.classic_picture");
   f.rec.begin_frame(d);
   const double gamma = f.picture->gamma > 0 ? 1.0 / f.picture->gamma : 1.0;
   prepare_materials_classic(d, *f.materials, f.scene.map, materials_view(view, f.out_w, f.out_h),
-                            gamma);
+                            gamma, &fx);
   wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
   encode_materials_classic(d, *f.materials, f.pipelines, f.rec, e, target);
   if (overlay.size() > 0) {
@@ -958,7 +969,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     hear_under(f.ear, *g_ear, *g_under, fx.screen.medium != effects::Medium::air);
   // A 46 map in the classic look: the whole frame is its materials' picture.
   if (f.materials && materials_classic(*f.materials)) {
-    if (f.warm_cubes < 0) draw_classic_picture(d, f, view, overlay, target);
+    if (f.warm_cubes < 0) draw_classic_picture(d, f, view, fx, overlay, target);
     return;
   }
   // The map's own sky (its pick), keeping the eye and the look the caller set.

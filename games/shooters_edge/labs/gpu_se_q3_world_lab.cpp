@@ -16,13 +16,20 @@
 // (shooters_edge/classic/content/q3_set_fixture.hpp): a map of the sample halls with a scripted
 // flame and a mirror, so it runs anywhere.
 //
+// `--things=1` stages a frame's scene in each view of the classic picture: the map's own items
+// where its entities put them, two figures ahead of the eye (one carrying the quad), and a rocket
+// in flight between them with the light it casts.
+//
 // ge:summary Lab: a Quake III map through the window's world frame, classic picture and modern look
 // ge:keywords lab se-q3-world q3 v46 world-draw window classic-picture quality-0 modern-look
 // ge:keywords pixel-match within-4-levels original-frame material-over own-sky create_world_draw
+// ge:keywords things figures items shots staged-scene
 // ge:skill render brush classic labs
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <memory>
 #include <numbers>
 #include <string>
@@ -32,6 +39,7 @@
 #include "brush/map.hpp"
 #include "camera/pose.hpp"
 #include "camera/to_view.hpp"
+#include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
 #include "lab/lab.hpp"
@@ -48,6 +56,10 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_materials.hpp"
 #include "shooters_edge/labs/gpu_q3_views.hpp"
+#include "shooters_edge/q3/client/q3_adapter.hpp"
+#include "shooters_edge/q3/client/q3_scene.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_items.hpp"
 #include "ui/draw.hpp"
 #include "vfs/zip.hpp"
 
@@ -75,6 +87,64 @@ ge::render::FrameView frame_view(const ge::brush::app::MaterialView& eye, double
   pose.fov_y = radians(eye.fov_y);
   ge::camera::to_frame_view(pose, view);
   return view;
+}
+
+// A FRAME'S SCENE STAGED FOR A VIEW: every item of the map where its entity lies, a figure 150
+// units ahead of the eye facing it with the rocket launcher, one to its left carrying the quad
+// and firing the machine gun, and a rocket flying across between them and the eye. The three
+// are entities `first` and the two after: a view's own, so no figure is taken for one that
+// stood in the view before.
+cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms, int32_t first) {
+  namespace gc = ge::classic;
+  cl::Q3Scene scene;
+  scene.time_ms = time_ms;
+  int32_t entity = 64;
+  for (const ge::brush::Entity& e : map.entities) {
+    const int32_t row = gc::q3_find_item(e.get("classname"));
+    float at[3] = {0, 0, 0};
+    if (row == 0 || std::sscanf(e.get("origin").c_str(), "%f %f %f", &at[0], &at[1], &at[2]) != 3)
+      continue;
+    cl::Q3SceneItem item;
+    item.entity = entity++;
+    item.item = row;
+    item.origin = {at[0], at[1], at[2]};
+    scene.items.push_back(item);
+  }
+  const float yaw = v.eye.yaw * (std::numbers::pi_v<float> / 180.0f);
+  const float ahead[2] = {float(ge::core::libm::cos(double(yaw))),
+                          float(ge::core::libm::sin(double(yaw)))},
+              left[2] = {-ahead[1], ahead[0]};
+  const auto stood = [&](float out, float aside) {
+    return ge::shooter::Vec3f{v.origin[0] + ahead[0] * out + left[0] * aside,
+                              v.origin[1] + ahead[1] * out + left[1] * aside, v.origin[2]};
+  };
+  cl::Q3SceneFigure one;
+  one.entity = first;
+  one.client = 0;
+  one.origin = stood(150, -30);
+  one.pose.view = {0, v.eye.yaw + 180, 0};
+  one.pose.now_ms = time_ms;
+  one.weapon = gc::kQ3RocketLauncher;
+  scene.figures.push_back(one);
+  cl::Q3SceneFigure two = one;
+  two.entity = first + 1;
+  two.client = 1;
+  two.origin = stood(190, 60);
+  two.pose.view = {0, v.eye.yaw + 150, 0};
+  two.weapon = gc::kQ3Machinegun;
+  two.powers = 1 << gc::kQ3PowerQuad;
+  two.firing = true;
+  scene.figures.push_back(two);
+  cl::Q3SceneShot rocket;
+  rocket.entity = first + 2;
+  rocket.weapon = gc::kQ3RocketLauncher;
+  rocket.owner = first;
+  rocket.origin = stood(90, 20);
+  rocket.origin[2] += 12;
+  rocket.velocity = {left[0] * 900, left[1] * 900, 0};
+  rocket.angles = {0, v.eye.yaw + 90, 0};
+  scene.shots.push_back(rocket);
+  return scene;
 }
 
 struct LookRun {
@@ -137,6 +207,11 @@ void run(gl::Lab& lab) {
   }
   if (views.empty()) views = lm::starts_of(map->bsp.map, map_name, int(lab.arg_num("views")));
   const double seconds = lab.arg_num("time");
+  const bool things = lab.arg_num("things") != 0;
+  // The figures the staged scene shows, as a match names them: the second wears the first's
+  // look when the files hold none of its own.
+  const std::vector<std::string> figures = {"sarge/default", "visor/default"};
+  const std::vector<std::string> figure_names = {"sarge", "visor"}, figure_skins = {"", ""};
 
   std::vector<const LookRun*> runs;
   for (const LookRun& l : kLooks)
@@ -174,8 +249,11 @@ void run(gl::Lab& lab) {
     shooters_edge::look::Picture picture;
     picture.look = l->word;
     const auto began = std::chrono::steady_clock::now();
-    cl::WorldDrawPtr world = cl::create_world_draw(
-        d, files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, picture, {}, error);
+    cl::ModelLoad models;
+    if (things) models.figures = figures;
+    cl::WorldDrawPtr world =
+        cl::create_world_draw(d, files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, picture, {},
+                              error, models, cl::q3_adapter());
     if (!world) {
       std::string what = "se-q3-world: no world of ";
       what.append(map_name).append(" in the ").append(l->word).append(" look: ").append(error);
@@ -192,12 +270,21 @@ void run(gl::Lab& lab) {
     for (const lm::View& v : views) {
       const std::string id = v.id + "-" + l->id;
       if (!lab.wants(id)) continue;
-      const ge::render::FrameView view = frame_view(v.eye, seconds > 0 ? seconds : v.eye.seconds);
+      const double at_s = seconds > 0 ? seconds : v.eye.seconds;
+      const ge::render::FrameView view = frame_view(v.eye, at_s);
+      const cl::Q3Scene scene =
+          staged(map->bsp.map, v, int32_t(at_s * 1000), 1 + 3 * int32_t(&v - views.data()));
+      cl::FxFrame fx;
+      if (things) {
+        fx.q3 = &scene;
+        fx.q3_figures = figure_names;
+        fx.q3_skins = figure_skins;
+      }
       ge::ui::DrawList overlay;
       overlay.begin(int(w), int(h));
       // Twice: the modern frame's history (its exposure, its temporal filter) settles on the eye.
       for (int pass = 0; pass < (l == &kLooks[0] ? 1 : 2); ++pass)
-        cl::draw_world(d, *world, view, cl::FxFrame{}, nullptr, 1.0 / 60, overlay, out.view);
+        cl::draw_world(d, *world, view, fx, nullptr, 1.0 / 60, overlay, out.view);
       ge::gpu::Image img = ge::gpu::read_now(d, out);
       const gl::Picture ours{int(img.width), int(img.height), std::move(img.rgba)};
       level += lm::brightness(ours);
@@ -251,6 +338,12 @@ void run(gl::Lab& lab) {
     lab.metric(pre + "own-sun", stats.own_sun ? 1 : 0, "0 or 1", Det::measured);
     lab.metric(pre + "portal", stats.portal ? 1 : 0, "0 or 1", Det::measured);
     lab.metric(pre + "looked-through", stats.looked_through ? 1 : 0, "0 or 1", Det::measured);
+    if (things) {
+      lab.metric(pre + "things", stats.things, "meshes", Det::measured);
+      lab.metric(pre + "things-lights", stats.things_lights, "count", Det::measured);
+      lab.metric(pre + "stood-in", cl::world_wants_figures(*world) ? 1 : 0, "0 or 1",
+                 Det::measured);
+    }
     if (drawn != 0) lab.metric(pre + "mean-level", level / drawn, "0..255", Det::measured);
     if (drawn != 0 && level / drawn < 2)
       lab.fail("se-q3-world: the " + std::string(l->word) + " look of " + map_name +
@@ -286,10 +379,11 @@ const gl::LabSpec kSpec{
      {"views", "2", "without --orig: how many of the map's player starts are drawn from"},
      {"look", "both", "classic, modern or both"},
      {"time", "0", "the clock the materials are played at, s (0: each view's own)"},
+     {"things", "0", "1: a staged scene in each view (the map's items, two figures, a rocket)"},
      {"hold", "0", "fail when a scored view is under this share within 4 levels, %"},
      {"width", "640", "the frame's width, px"},
      {"height", "480", "the frame's height, px"}},
-    "--width=160 --height=120 --views=1",
+    "--width=160 --height=120 --views=1 --things=1",
     run};
 GE_LAB(kSpec);
 

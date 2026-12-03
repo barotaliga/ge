@@ -76,8 +76,11 @@ build, check and survey maps. The player meets it as every level they walk; remi
   (`app/material_over.hpp`: light, decals, fog, the map's own sky, portals and mirrors). Not
   there yet: a stage that moves on a pictured face, deforms on one, and a view through a
   portal's view (M65d). The game's window draws both looks (M65d1,
-  `client/world_materials.hpp`); the figures, items and shots standing in the map are still to
-  come from the game logic's scene.
+  `client/world_materials.hpp`). What stands in the map (figures, items, shots, the lights they
+  carry) is the game module's own in the classic picture: its row of the effects table makes a
+  `WorldThings` at the world's read (`client/world_things.hpp`; Quake III's is
+  `q3/client/q3_things.hpp`), and each frame it turns the game logic's scene into meshes and
+  moving lights. Not there yet: the same in the modern look, and the scene's effects.
 - A material's video stage: the book says which video; no video is played on a surface yet.
 - Quake's hull rules on a 46 map: the kit builds hulls from brushes alone, so a curved patch is not
   in them yet.
