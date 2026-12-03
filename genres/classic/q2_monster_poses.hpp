@@ -1,3 +1,6 @@
+// Copyright (C) 1997-2001 Id Software, Inc. (GPL-2.0-or-later): the frame numbers.
+// Changed for gameengine2: kept as data in this engine's own tables; every routine is ours.
+//
 // QUAKE II'S MONSTERS' RUNS OF FRAMES as data (q2_poses.hpp's `SqMonsterPoses`), header-only
 // so the Quake campaign's rules can play a Quake II monster's frames too (classic remix's
 // `cr_monsters`, rules/campaign_q2_kinds.cpp).

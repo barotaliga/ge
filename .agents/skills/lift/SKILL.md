@@ -271,7 +271,9 @@ When it flags a function of yours (you are in a session of that licence, § 0):
    matched (shuffling statements, renaming): the selftest's ladder catches those, and it is still
    the source's routine.
 2. **Data that a format or a protocol fixes** (a checksum's table, a wire's field order, the
-   layout of an interface that existing mods are built against) cannot differ and still work. List
+   layout of an interface that existing mods are built against), or that a game's own content
+   and picture fix (a model's frame numbers, a colour, an item's counts), cannot differ and still
+   work. Hold it in a table apart from the code that reads it, so the code can pass. List
    it in [`gpl-trace-reviewed.json`](gpl-trace-reviewed.json) with its file, name, level and the
    reason in words about our code; keep its origin's copyright line in the file's header. Code is
    never listed this way: only the bytes something outside the tree depends on.

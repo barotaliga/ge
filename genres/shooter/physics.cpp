@@ -160,79 +160,92 @@ void physics_toss(Server& sv, int e, double dt, HullTrace* last) {
   check_water_transition(sv, e);
 }
 
+namespace {
+
+// The surfaces a slide has struck since it last gained ground, and the way on that respects them.
+struct Struck {
+  Vec3f normals[kMaxPlanes];
+  int count = 0;
+
+  bool clear_of_others(Vec3f v, int but) const {
+    for (int k = 0; k < count; k++)
+      if (k != but && dot(v, normals[k]) < 0) return false;
+    return true;
+  }
+
+  // `heading` slid along the first surface that leaves it clear of every other one; failing
+  // that, with exactly two surfaces, along the crease between them. False: the body is wedged.
+  bool way_on(Vec3f heading, Vec3f& out) const {
+    for (int k = 0; k < count; k++) {
+      out = clip_velocity(heading, normals[k], 1);
+      if (clear_of_others(out, k)) return true;
+    }
+    if (count != 2) return false;
+    const Vec3f crease = cross(normals[0], normals[1]);
+    out = crease * dot(crease, out);
+    return true;
+  }
+};
+
+// The answer's bits: a floor was struck, a wall was struck; and its two whole values.
+constexpr int kStruckFloor = 1;
+constexpr int kStruckWall = 2;
+constexpr int kStuck = 3;
+constexpr int kWedged = 7;
+
+}  // namespace
+
 int fly_move(Server& sv, int e, float time, HullTrace* wall) {
-  int blocked = 0;
-  const Vec3f primal = ent(sv, e).velocity;
-  Vec3f original = primal;
-  Vec3f planes[kMaxPlanes];
-  int numplanes = 0;
-  float time_left = time;
+  const Vec3f setting_out = ent(sv, e).velocity;
+  Vec3f heading = setting_out;
+  Struck struck;
+  int answer = 0;
   // A mover that is not solid passes monsters and players, except on the single-player clock,
   // where a falling corpse lands on them.
-  const int kind = ent(sv, e).solid == kSolidNot && !sv.set.single_player_clock ? kTraceNoMonsters
-                                                                                : kTraceNormal;
+  const bool ghost = ent(sv, e).solid == kSolidNot && !sv.set.single_player_clock;
+  const auto halt = [&sv, e](int with) {
+    ent(sv, e).velocity = {};
+    return with;
+  };
 
-  for (int bump = 0; bump < kMaxBumps; bump++) {
+  for (int tries = kMaxBumps; tries > 0; tries--) {
     Edict& ed = ent(sv, e);
-    const Vec3f end = mad(ed.origin, time_left, ed.velocity);
-    const HullTrace tr = trace_move(sv, ed.origin, ed.mins, ed.maxs, end, kind, e);
-    if (tr.allsolid) {
-      ed.velocity = {};
-      return 3;
-    }
-    if (tr.fraction > 0) {
+    const HullTrace tr =
+        trace_move(sv, ed.origin, ed.mins, ed.maxs, mad(ed.origin, time, ed.velocity),
+                   ghost ? kTraceNoMonsters : kTraceNormal, e);
+    if (tr.allsolid) return halt(kStuck);
+    if (tr.fraction > 0) {  // ground gained: the surfaces behind no longer bind
       ed.origin = tr.endpos;
-      original = ed.velocity;
-      numplanes = 0;
+      heading = ed.velocity;
+      struck.count = 0;
     }
-    if (tr.fraction == 1) break;
+    if (tr.fraction == 1) return answer;
 
-    if (tr.plane.normal.z > kFloorZ) {
-      blocked |= 1;
+    const float tilt = tr.plane.normal.z;
+    if (tilt > kFloorZ) {
+      answer |= kStruckFloor;
       if (ent(sv, tr.ent).solid == kSolidBsp) {
         ed.flags |= kFlagOnGround;
         ed.groundentity = tr.ent;
       }
     }
-    if (tr.plane.normal.z == 0) {
-      blocked |= 2;
+    if (tilt == 0) {
+      answer |= kStruckWall;
       if (wall != nullptr) *wall = tr;
     }
     impact(sv, e, tr.ent);
-    if (ent(sv, e).free) break;
+    if (ent(sv, e).free) return answer;
 
-    Edict& me = ent(sv, e);
-    time_left -= time_left * tr.fraction;
-    if (numplanes >= kMaxPlanes) {
-      me.velocity = {};
-      return 3;
-    }
-    planes[numplanes++] = tr.plane.normal;
+    time -= time * tr.fraction;
+    if (struck.count >= kMaxPlanes) return halt(kStuck);
+    struck.normals[struck.count++] = tr.plane.normal;
 
-    Vec3f v;
-    int i = 0;
-    for (; i < numplanes; i++) {
-      v = clip_velocity(original, planes[i], 1);
-      int j = 0;
-      for (; j < numplanes; j++)
-        if (j != i && dot(v, planes[j]) < 0) break;
-      if (j == numplanes) break;
-    }
-    if (i == numplanes) {
-      if (numplanes != 2) {
-        me.velocity = {};
-        return 7;
-      }
-      const Vec3f dir = cross(planes[0], planes[1]);
-      v = dir * dot(dir, v);
-    }
-    me.velocity = v;
-    if (dot(me.velocity, primal) <= 0) {
-      me.velocity = {};
-      return blocked;
-    }
+    Vec3f next;
+    if (!struck.way_on(heading, next)) return halt(kWedged);
+    if (dot(next, setting_out) <= 0) return halt(answer);  // turned back: it stops here
+    ent(sv, e).velocity = next;
   }
-  return blocked;
+  return answer;
 }
 
 void physics_step(Server& sv, int e, double dt) {

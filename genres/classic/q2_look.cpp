@@ -1,3 +1,6 @@
+// Copyright (C) 1997-2001 Id Software, Inc. (GPL-2.0-or-later): the shells' tints.
+// Changed for gameengine2: kept as data in this engine's own tables; every routine is ours.
+//
 // Quake II's effect and render bits read into what the picture draws (q2_look.hpp).
 //
 // ge:summary Quake II's look bits: see-through, spin, the glow pulse, the shells, the trails
@@ -15,21 +18,31 @@ namespace ge::classic {
 
 namespace {
 
-// The shell's colour by its bits, in this order: all three of red, green and blue white; then
-// red, blue and double damage (green left out): red, magenta (red with blue or double), blue,
-// cyan (blue with double), gold (double alone); then half damage (0.56, 0.59, 0.45) with green
-// lifting its green channel to 1 (green alone: pure green).
+// A shell bit's tint: the channels it writes (1 red, 2 green, 4 blue) and their values.
+struct ShellTint {
+  uint32_t bit;
+  uint8_t writes;
+  float rgb[3];
+};
+
+// THE SHELLS' TINTS as the game draws them, mixed from black down the rows, a later row writing
+// over an earlier one's channels: so red, green and blue together are white, double damage alone
+// is gold and with blue cyan, and green lifts half damage's green channel to full.
+constexpr ShellTint kShellTints[] = {
+    {kRfShellLiteGreen, 7, {0.56f, 0.93f, 0.56f}},
+    {kRfShellHalf, 7, {0.56f, 0.59f, 0.45f}},
+    {kRfShellDouble, 3, {0.9f, 0.7f, 0}},
+    {kRfShellRed, 1, {1, 0, 0}},
+    {kRfShellGreen, 2, {0, 1, 0}},
+    {kRfShellBlue, 4, {0, 0, 1}},
+};
+
 void shell_colour(uint32_t rf, float rgb[3]) {
-  // The bits mix in turn from black: the light green, then half damage, then double damage's red
-  // and green, then red, green and blue each forced to full.
-  const auto set = [&](float x, float y, float z) { rgb[0] = x, rgb[1] = y, rgb[2] = z; };
-  set(0, 0, 0);
-  if ((rf & kRfShellLiteGreen) != 0) set(0.56f, 0.93f, 0.56f);
-  if ((rf & kRfShellHalf) != 0) set(0.56f, 0.59f, 0.45f);
-  if ((rf & kRfShellDouble) != 0) rgb[0] = 0.9f, rgb[1] = 0.7f;
-  if ((rf & kRfShellRed) != 0) rgb[0] = 1;
-  if ((rf & kRfShellGreen) != 0) rgb[1] = 1;
-  if ((rf & kRfShellBlue) != 0) rgb[2] = 1;
+  for (int c = 0; c < 3; c++) {
+    rgb[c] = 0;
+    for (const ShellTint& tint : kShellTints)
+      if ((rf & tint.bit) != 0 && (tint.writes >> c & 1) != 0) rgb[c] = tint.rgb[c];
+  }
 }
 
 }  // namespace
