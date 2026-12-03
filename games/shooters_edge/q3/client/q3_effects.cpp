@@ -8,8 +8,8 @@
 
 #include <algorithm>
 
+#include "shooters_edge/classic/protocol/directions.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_dirs.hpp"
 
 namespace shooters_edge::client {
 
@@ -24,22 +24,32 @@ constexpr int32_t kNoMark = 255;  // a rail's direction byte on a surface that t
 // A weapon's burst: the mark and its radius, whether fire balls out, the light and the life.
 struct Burst {
   int32_t weapon;
-  Q3Mark mark;
   float radius;
-  bool ball = false;
   float reach = 0;
-  std::array<float, 3> colour = {1.0f, 1.0f, 0.0f};
   int32_t life_ms = kBurstMs;
+  std::array<float, 3> colour = {1.0f, 1.0f, 0.0f};
+  Q3Mark mark = Q3Mark::none;
+  bool ball = false;
 };
 constexpr Burst kBursts[] = {
-    {gc::kQ3Machinegun, Q3Mark::bullet, 8},
-    {gc::kQ3Shotgun, Q3Mark::bullet, 4},
-    {gc::kQ3GrenadeLauncher, Q3Mark::burn, 64, true, 300},
-    {gc::kQ3RocketLauncher, Q3Mark::burn, 64, true, 300, {1.0f, 0.75f, 0.0f}, 1000},
-    {gc::kQ3LightningGun, Q3Mark::hole, 12},
-    {gc::kQ3Railgun, Q3Mark::energy, 24},
-    {gc::kQ3PlasmaGun, Q3Mark::energy, 16},
-    {gc::kQ3Bfg, Q3Mark::burn, 32, true},
+    {.weapon = gc::kQ3Machinegun, .radius = 8, .mark = Q3Mark::bullet},
+    {.weapon = gc::kQ3Shotgun, .radius = 4, .mark = Q3Mark::bullet},
+    {.weapon = gc::kQ3GrenadeLauncher,
+     .radius = 64,
+     .reach = 300,
+     .mark = Q3Mark::burn,
+     .ball = true},
+    {.weapon = gc::kQ3RocketLauncher,
+     .radius = 64,
+     .reach = 300,
+     .life_ms = 1000,
+     .colour = {1.0f, 0.75f, 0.0f},
+     .mark = Q3Mark::burn,
+     .ball = true},
+    {.weapon = gc::kQ3LightningGun, .radius = 12, .mark = Q3Mark::hole},
+    {.weapon = gc::kQ3Railgun, .radius = 24, .mark = Q3Mark::energy},
+    {.weapon = gc::kQ3PlasmaGun, .radius = 16, .mark = Q3Mark::energy},
+    {.weapon = gc::kQ3Bfg, .radius = 32, .mark = Q3Mark::burn, .ball = true},
 };
 
 Q3LiveEffect born(Q3EffectKind kind, const Q3EffectAsk& ask, int32_t now, int32_t life) {
@@ -56,8 +66,10 @@ void burst(int32_t weapon, const Q3EffectAsk& ask, int32_t now, std::vector<Q3Li
   const auto row = std::ranges::find(kBursts, weapon, &Burst::weapon);
   if (row == std::end(kBursts)) return;
   Q3LiveEffect e = born(Q3EffectKind::burst, ask, now, row->life_ms);
-  const std::array<float, 3> off = gc::q3_dir_of(ask.parm);
-  e.shown.facing = {off[0], off[1], off[2]};
+  if (ask.parm >= 0 && ask.parm < gc::protocol::kDirections) {
+    const gc::protocol::Direction& off = gc::protocol::directions()[size_t(ask.parm)];
+    e.shown.facing = {off[0], off[1], off[2]};
+  }
   e.shown.weapon = weapon;
   e.shown.mark = row->mark, e.shown.mark_radius = row->radius, e.shown.ball = row->ball;
   e.light_reach = row->reach, e.light_colour = row->colour;

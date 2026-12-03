@@ -1,39 +1,28 @@
-// Quake III Arena's effects (games/shooters_edge/q3/client/q3_effects.hpp) and its direction
-// byte (q3/defs/q3_dirs.hpp): the byte read both ways, each event's effect, a burst's mark
-// stamped once, its light whole then fading, an effect's age and end, a clock run back.
+// Quake III Arena's effects (games/shooters_edge/q3/client/q3_effects.hpp): each event's effect, a
+// burst's mark stamped once, its light whole then fading, an effect's age and end, a clock run
+// back.
 //
-// ge:summary Tests Quake III Arena's effects from events and the direction byte's table
-// ge:keywords test q3 effects burst mark rail-trail blood plum direction-byte
+// ge:summary Tests Quake III Arena's effects from events
+// ge:keywords test q3 effects burst mark rail-trail blood plum
 // ge:skill shooter testing
 #include <array>
 #include <cmath>
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/classic/protocol/directions.hpp"
 #include "shooters_edge/q3/client/q3_effects.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_dirs.hpp"
 
 namespace gc = ge::classic;
 using namespace shooters_edge::client;
-
-TEST(a_direction_byte_reads_both_ways) {
-  for (int32_t b = 0; b < gc::kQ3Dirs; b++) {
-    const std::array<float, 3> d = gc::q3_dir_of(b);
-    CHECK(std::fabs(d[0] * d[0] + d[1] * d[1] + d[2] * d[2] - 1.0f) < 1e-4f);
-    CHECK(gc::q3_dir_byte(d) == b);
-  }
-  CHECK(gc::q3_dir_of(-1) == (std::array<float, 3>{}));
-  CHECK(gc::q3_dir_of(gc::kQ3Dirs) == (std::array<float, 3>{}));
-  const std::array<float, 3> up = gc::q3_dir_of(gc::q3_dir_byte({0.0f, 0.0f, 1.0f}));
-  CHECK(up[2] == 1.0f);
-}
 
 TEST(a_rocket_on_a_wall_bursts_marks_once_and_lights_then_fades) {
   std::vector<Q3LiveEffect> live;
   Q3EffectAsk ask;
   ask.event = gc::kQ3EvMissileMiss, ask.weapon = gc::kQ3RocketLauncher;
-  ask.parm = gc::q3_dir_byte({0.0f, 0.0f, 1.0f});
+  const float up[3] = {0.0f, 0.0f, 1.0f};
+  ask.parm = gc::protocol::direction_index(up);
   ask.at = {10, 20, 30};
   q3_effects_start(ask, 1000, live);
   CHECK(live.size() == 1);
