@@ -5,6 +5,8 @@
 # makes on a map, answered by Quake III Arena's own collision code and by genres/brush's tracer
 # (`brush trace`), and the two answer files held to each other by text: every float by its bits.
 # Also every curved patch's solid (planes, facets, borders).
+# One place is asked about by hand: `original <map.bsp> <cases> --near <x> <y> <z> <reach>` (built
+# as below) writes the cases, `brush trace <map.bsp> --cases=<file> --out=<file>` answers them.
 #
 #   porting/parity/q3-collision/run.sh <quake3 checkout> <cases per map> <map.bsp>...
 #

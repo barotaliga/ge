@@ -2,8 +2,9 @@
 # Copyright (C) 2026 the gameengine2 authors (GPL-2.0-or-later)
 #
 # THE PATCH GRID CHECK (a working-area tool, porting/README.md): every curved patch of a set of
-# maps cut into its drawn grid by Quake III Arena's own patch code (original.c) and by
-# genres/brush's (`brush grid`), each grid printed as text by both (its size, every line's level
+# maps cut into its drawn grid by Quake III Arena's own patch code (original.c), then run through
+# the game's own stitching and shared-detail passes, and the same by genres/brush's (`brush
+# grid`), each grid printed as text by both (its size, every line's level
 # of detail, every vertex's place, coordinates, normal and colour, a float as its 32 bits) and the
 # two texts held to each other.
 #
@@ -23,8 +24,12 @@ code="$1/Quake-III-Arena/code"; shift
 brush="${BRUSH:-$root/build/${PRESET:-debug}/brush}"
 [ -x "$brush" ] || { echo "run.sh: $brush is not built; next: cmake --build build/${PRESET:-debug} --target brush" >&2; exit 2; }
 work="${WORK:-$(mktemp -d)}"; mkdir -p "$work"
+# The game's passes over its finished grids, cut out of its map loader for original.c to take in.
+awk '/^int R_MergedWidthPoints\(/ {on = 1} /^void R_MovePatchSurfacesToHunk\(/ {on = 0} on' \
+  "$code/renderer/tr_bsp.c" > "$work/seams.inc"
+[ -s "$work/seams.inc" ] || { echo "run.sh: $code/renderer/tr_bsp.c holds no stitching passes; next: pass the Quake III Arena checkout" >&2; exit 2; }
 "${CC:-gcc}" -std=gnu89 -O1 -w -ffp-contract=off -fno-strict-aliasing -fcommon -fgnu89-inline \
-  -I"$code/renderer" "$here/original.c" "$code/game/q_shared.c" "$code/game/q_math.c" -lm \
+  -I"$code/renderer" -I"$work" "$here/original.c" "$code/game/q_shared.c" "$code/game/q_math.c" -lm \
   -o "$work/original"
 maps=0; patches=0; vertices=0; differ=0
 for map in "$@"; do

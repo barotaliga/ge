@@ -4,7 +4,8 @@
 // (`+set fs_basegame q2`, client/installs.hpp). By default (`q1`) QuakeWorld's (net/qw_game.hpp):
 // the mod's deathmatch served over the QuakeWorld protocol, so a QuakeWorld client connects and
 // plays; `q2` serves Quake II's rules on its own protocol (q2/net/q2_game.hpp), so an existing
-// client of Quake II connects and plays. Its install is `fs_basedir_<id>` when `--root` is not
+// client of Quake II connects and plays; `q3` serves Quake III Arena's on its own
+// (q3/net/q3_dedicated.hpp). Its install is `fs_basedir_<id>` when `--root` is not
 // given.
 // `-game <folder>` runs a mod's folder over the base game, as each classic game names one (the
 // engine's `--mod=<folder>`). `--help` lists the flags.
@@ -111,9 +112,10 @@ int main(int argc, char** argv) {
   for (std::string& w : owned) args.push_back(w.data());
   if (help && module == nullptr)
     std::puts(
-        "sesv [-game <folder>] [flags] [+set fs_basegame q1|q2] [+set fs_basedir_<id> <folder>]: "
-        "fs_basegame q2 serves Quake II's rules on its own protocol, fs_basedir_<id> is its "
-        "install (when no --root); -game runs a mod's folder over the base game\n");
+        "sesv [-game <folder>] [flags] [+set fs_basegame q1|q2|q3] [+set fs_basedir_<id> "
+        "<folder>]: fs_basegame q2 serves Quake II's rules on its own protocol, q3 Quake III "
+        "Arena's on its own, fs_basedir_<id> is its install (when no --root); -game runs a mod's "
+        "folder over the base game\n");
   const ge::server::ServerGame& game =
       module != nullptr ? module->server_game() : shooters_edge::net::qw_game();
   // The reference manual (`--manual=PATH`): the server's games, this run's pass and its own flags.

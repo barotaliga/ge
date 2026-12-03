@@ -7,6 +7,10 @@
 // `ours.cpp` reads that file and holds genres/brush's tracer to it bit for bit.
 //
 //   original <map.bsp> <cases> [--patches]  > cases.txt
+//   original <map.bsp> <cases> --near <x> <y> <z> <reach>  > cases.txt
+//
+// `--near` asks about one place: lines through the ball of `reach` round it, each swept three
+// times, as a point, as a box of half 2 and as a box of half 8, by what stops a shot.
 //
 // A line is `T` (a sweep: start, end, mins, maxs, mask, model | all solid, start solid, fraction,
 // end, plane normal and distance, surface flags, contents), `C` (contents: point, model | bits) or,
@@ -216,6 +220,19 @@ int main(int argc, char **argv) {
   CM_LoadMap("maps/parity.bsp", qfalse, &checksum);
   if (argc > 3 && !strcmp(argv[3], "--patches")) {
     dump_patches();
+    return 0;
+  }
+  if (argc > 7 && !strcmp(argv[3], "--near")) {
+    static const float kProbes[3][6] = {{0, 0, 0, 0, 0, 0}, {-2, -2, -2, 2, 2, 2}, {-8, -8, -8, 8, 8, 8}};
+    const float reach = (float)atof(argv[7]);
+    for (; made < cases; ++made) {
+      for (i = 0; i < 3; ++i) {
+        const float mid = (float)atof(argv[4 + i]);
+        at[i] = span(mid - reach, mid + reach);
+        end[i] = span(mid - reach, mid + reach);
+      }
+      for (i = 0; i < 3; ++i) sweep(at, end, kProbes[i], kMasks[1], 0, &tr);
+    }
     return 0;
   }
   models = CM_NumInlineModels();

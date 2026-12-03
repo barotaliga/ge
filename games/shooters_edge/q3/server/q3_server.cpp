@@ -45,9 +45,7 @@ constexpr int32_t kTurnMask = 65535, kTakenWithin = 256;
 Q3Server& of(void* r) { return *static_cast<Q3Server*>(r); }
 
 // THE SETTINGS: each one of the game's own names, bound to the field the rules read.
-void add_settings(Q3Server& s) {
-  Q3Settings& set = s.game.set;
-  con::Cvars& c = s.cvars;
+void bind_rules(con::Cvars& c, Q3Settings& set) {
   c.bind({.name = "g_gametype",
           .fallback = "0",
           .flags = con::kServer | con::kLatch,
@@ -245,6 +243,13 @@ void add_settings(Q3Server& s) {
           .values = "0: only they are let in; 1: they are kept out (the default)",
           .related = "g_banips"},
          &set.filter_ban);
+}
+
+// The runner's own beside them: its frame rate and its seats.
+void add_settings(Q3Server& s) {
+  Q3Settings& set = s.game.set;
+  con::Cvars& c = s.cvars;
+  bind_rules(c, set);
   c.bind({.name = "sv_fps",
           .fallback = "20",
           .flags = con::kServer,
@@ -806,6 +811,8 @@ constexpr RunnerCalls kQ3Calls = {.form = "q3",
 
 Q3Server::Q3Server() = default;
 Q3Server::~Q3Server() = default;
+
+void q3_bind_settings(ge::console::Cvars& cvars, Q3Settings& set) { bind_rules(cvars, set); }
 
 std::unique_ptr<Q3Server> make_q3_server(const Q3ServerOptions& opt) {
   auto s = std::make_unique<Q3Server>();

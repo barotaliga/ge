@@ -96,6 +96,9 @@ struct Surface {
   // from its normal (46: a compiler may wind them either way). A reader of the file's own order
   // swaps each triangle's last two corners back. Not in `map_digest`.
   bool turned = false;
+  // A flat face's normal as the map stores it (46's polygons; zero on any other surface): the
+  // plane a mirror or a portal on the face looks through. Not in `map_digest`.
+  float normal[3] = {};
   // The mean length of the texture's two axes as the map stores them, texels a map unit (29,
   // BSP2, 38: a face that slopes has longer axes than its texels lie along it); 1 where the family
   // stores none (46). Not in `map_digest`: the vertices' texels follow from the same axes.

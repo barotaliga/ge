@@ -8,10 +8,14 @@
 // refused. A plain face the light never reached is dark on a Quake map, lit full on a 38 map.
 // The palette indices sit beside the colours while every texture is the map's own, and a
 // colormap's rows are resolved through the palette (the classic software look).
+// A 46 map's coordinates become texels by its pictures' sizes, its light pages go into the
+// atlas lifted, a face lit by its vertices reads a block of luxels a triangle whose corners are
+// its vertices' colours, and a picture's marks hide a face or make it a window.
 //
 // ge:summary Tests the BSP scene's texture source: upscaled textures, their rects, st and mips
 // ge:keywords test brush scene load_scene texture-source upscaled atlas mips st rect lit
 // ge:keywords surface-atlas relief seen-lights fill-light fixture palette-indices colormap
+// ge:keywords v46 light-page vertex-light luxel-block light-lift face-marks
 // ge:skill brush testing
 #include <algorithm>
 #include <cmath>
@@ -20,6 +24,7 @@
 #include <vector>
 
 #include "brush/app/draw_data.hpp"
+#include "brush/app/material_scene.hpp"
 #include "brush/pictures.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
@@ -708,4 +713,109 @@ TEST(a_liquid_s_face_is_cut_on_the_ripple_grid_and_every_other_face_is_left) {
     }
   }
   CHECK(liquid > 0 && more > 0);
+}
+
+TEST(a_46_maps_coordinates_light_and_face_marks_become_the_scenes) {
+  namespace br = ge::brush;
+  std::vector<uint8_t> file;
+  std::string error;
+  CHECK_MSG(br::write_bsp(br::sample_fixture(), br::Family::v46, &file, &error), error);
+  // Every vertex a colour of its own: the vertex lump is entry 10 of the directory (an offset
+  // and a length each, after the eight bytes of the file's mark and version), 44 bytes a vertex,
+  // its colour the last four.
+  uint32_t lump[2];
+  std::memcpy(lump, &file[8 + 10 * 8], 8);
+  for (uint32_t i = 0; i < lump[1] / 44; ++i) {
+    uint8_t* rgba = &file[lump[0] + i * 44 + 40];
+    rgba[0] = uint8_t(i * 7 % 120), rgba[1] = uint8_t(i * 13 % 120),
+    rgba[2] = uint8_t(i * 29 % 120);
+  }
+  br::Map map;
+  CHECK_MSG(br::read_bsp(file, &map, &error), error);
+  ba::Pack pack;
+  pack.bytes = file;
+  pack.files.push_back({"maps/hall.bsp", 0, uint32_t(file.size())});
+
+  // The textures the plain lightmapped faces show, in the order met: the first is lit by its
+  // vertices, the second hidden, the third a thin window; every picture is 8 x 4.
+  std::vector<uint32_t> met;
+  for (const br::Surface& sf : map.surfaces) {
+    if (sf.kind != br::SurfaceKind::planar || sf.lightmap < 0 || sf.count == 0) continue;
+    if (std::find(met.begin(), met.end(), sf.texture) == met.end()) met.push_back(sf.texture);
+  }
+  CHECK(met.size() >= 4);
+  if (met.size() < 4) return;
+  std::vector<br::MapPicture> pictures(map.textures.size());
+  for (size_t i = 0; i < pictures.size(); ++i) {
+    pictures[i].name = map.textures[i].name;
+    pictures[i].rgba.assign(size_t{8} * 4 * 4, uint8_t(50 + i));
+    pictures[i].rgba_width = 8, pictures[i].rgba_height = 4;
+    pictures[i].light = br::FaceLight::map_or_full;
+  }
+  pictures[met[0]].light = br::FaceLight::vertices;
+  pictures[met[1]].hidden = true;
+  pictures[met[2]].opacity = 0.3f;
+  ba::TextureSource source;
+  source.pictures = &pictures;
+  ba::Scene s;
+  CHECK_MSG(ba::load_scene(pack, "maps/hall.bsp", grey_palette(), &s, &error, source), error);
+  CHECK(s.light_layers == 1 && !s.light.levels.empty());
+  const std::vector<uint8_t>& atlas = s.light.levels[0];
+  const auto luxel = [&](float u, float v) {
+    const auto x = uint32_t(u * float(s.light.width)), y = uint32_t(v * float(s.light.height));
+    return &atlas[(size_t(y) * s.light.width + x) * 4];
+  };
+  int paged = 0, blocks = 0, hidden = 0, windows = 0;
+  bool side_by_side = false;
+  for (size_t si = 0; si < map.surfaces.size(); ++si) {
+    const br::Surface& sf = map.surfaces[si];
+    const uint32_t first = s.face_runs[si][0], count = s.face_runs[si][1];
+    if (sf.kind != br::SurfaceKind::planar || sf.lightmap < 0 || count == 0) continue;
+    for (uint32_t i = 0; i < count; ++i) {
+      const ba::DrawVertex& v = s.vertices[s.indices[first + i]];
+      const br::Vertex& from = map.vertices[v.source];
+      // whole textures to texels
+      CHECK(std::fabs(v.st[0] - from.st[0] * 8) < 1e-3f);
+      CHECK(std::fabs(v.st[1] - from.st[1] * 4) < 1e-3f);
+      if (sf.texture == met[1]) {
+        CHECK(v.kind == ba::kHidden);
+        ++hidden;
+      } else if (sf.texture == met[2]) {
+        CHECK(v.kind == ba::kGlassThin && v.lm[0] == -1);
+        ++windows;
+      } else if (sf.texture == met[0]) {
+        // Its own corner of its triangle's block: the vertex's colour, lifted.
+        CHECK(s.indices[first + i] == s.indices[first] + i);  // no corner shared
+        uint8_t want[3];
+        ba::lift_light(&map.vertex_rgba[size_t(v.source) * 4], source.light_lift, want);
+        const uint8_t* got = luxel(v.lm[0], v.lm[1]);
+        CHECK(got[0] == want[0] && got[1] == want[1] && got[2] == want[2]);
+        CHECK(v.styles == 0xffffff00u && v.kind == ba::kSolid);
+        ++blocks;
+      } else {
+        // The page's luxel under the vertex, lifted (a vertex on a luxel's edge is not asked).
+        CHECK(v.styles == 0xffffff00u && v.lm[0] >= 0 && v.lm[0] <= 1);
+        const br::Lightmap& page = map.lightmaps[size_t(sf.lightmap)];
+        const float px = from.lm[0] * float(page.width), py = from.lm[1] * float(page.height);
+        const float fx = px - std::floor(px), fy = py - std::floor(py);
+        if (fx < 0.1f || fx > 0.9f || fy < 0.1f || fy > 0.9f) continue;
+        uint8_t want[3];
+        ba::lift_light(&map.light_rgb[page.offset + (size_t(py) * page.width + size_t(px)) * 3],
+                       source.light_lift, want);
+        const uint8_t* got = luxel(v.lm[0], v.lm[1]);
+        CHECK(got[0] == want[0] && got[1] == want[1] && got[2] == want[2]);
+        ++paged;
+      }
+    }
+    if (sf.texture == met[0] && count >= 3) {
+      // A triangle's first two corners sit side by side in the atlas, a luxel apart: the
+      // atlas's filter blends them along the edge between.
+      const ba::DrawVertex& a = s.vertices[s.indices[first]];
+      const ba::DrawVertex& b = s.vertices[s.indices[first + 1]];
+      CHECK(std::fabs((b.lm[0] - a.lm[0]) * float(s.light.width) - 1) < 1e-3f);
+      CHECK(a.lm[1] == b.lm[1]);
+      side_by_side = true;
+    }
+  }
+  CHECK(paged > 0 && blocks > 0 && hidden > 0 && windows > 0 && side_by_side);
 }

@@ -197,3 +197,14 @@ TEST(a_dark_sky_texture_is_the_maps_night_and_a_bright_one_its_day) {
   CHECK(!ba::dark_sky(ba::pick_sky(colours(0.1, 0.1, 0.22, 0.25), "e1m1")));
   CHECK(!ba::dark_sky(ba::pick_sky(ba::SkyColours{})));
 }
+
+TEST(a_46_maps_airless_sky_keeps_its_day_and_every_other_dark_sky_its_night) {
+  // A black sky is the void; a 46 map under it stays at the void's day, another family's map is
+  // seen under its night, and a dark smoke is a night for both.
+  const ba::SkyPick space = ba::pick_sky(colours(0.004, 0.004, 0.004, 0.2), "q3dm17");
+  CHECK(space.type == "void" && ba::dark_sky(space));
+  CHECK(!ba::dark_sky(space, ge::brush::Family::v46));
+  CHECK(ba::dark_sky(space, ge::brush::Family::v38));
+  const ba::SkyPick smoke = ba::pick_sky(colours(0.012, 0.006, 0.005, 0.6), "q3dm1");
+  CHECK(ba::dark_sky(smoke, ge::brush::Family::v46) && ba::dark_sky(smoke, ge::brush::Family::v29));
+}

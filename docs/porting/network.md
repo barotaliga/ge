@@ -101,8 +101,10 @@ The checklist for a new extension, in every game that gets it:
   program on real sockets, both directions (`se-q3-interop`), and the client end predicts its own
   player on the game's move (`se-q3-predict`), and the rules are served to joined clients
   (`se-q3-serve`: on the game's own maps out of the packs, and on a real socket where the
-  original program's client joins and plays); open: their wiring into the window
-  and the dedicated server, its downloads and pure check, its browse queries; on the native protocol
+  original program's client joins and plays), and the dedicated server serves them
+  (`sesv +set fs_basegame q3`, `se-q3-dedicated`: a map by name, the rules' settings and map
+  changes on its console); open: their wiring into the window, its downloads and pure check,
+  its browse queries; on the native protocol
   the link itself is built (`se-q3-native`: one port for both kinds of client), its entities on
   the node's snapshots and its moves on the node's inputs are open; the sector family's lockstep.
 - A Quake server of protocol 15 is joined without prediction: the window draws what it is sent,
@@ -112,7 +114,8 @@ The checklist for a new extension, in every game that gets it:
 ## Labs and tests
 
 `se-net`, `se-q2-net`, `se-interop`, `se-parity`, `se-remote`, `se-reach`, `net-link`, `cheats`,
-`se-q3-demo`, `se-q3-net`, `se-q3-interop`, `se-q3-native`, `se-q3-predict`, `se-q3-serve`;
+`se-q3-demo`, `se-q3-net`, `se-q3-interop`, `se-q3-native`, `se-q3-predict`, `se-q3-serve`,
+`se-q3-dedicated`;
 `tests/shooters_edge_qw_wire_test.cpp`, `tests/shooters_edge_q2_net_test.cpp`,
 `tests/shooters_edge_q3_delta_test.cpp`, `tests/shooters_edge_q3_server_message_test.cpp`,
 `tests/shooters_edge_q3_channel_test.cpp`, `tests/shooters_edge_q3_net_test.cpp`.

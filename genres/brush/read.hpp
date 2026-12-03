@@ -15,7 +15,8 @@
 // - **38**: the same polygons; textures are the texinfo's names (sizes live in other files); RGB
 //   luxels; the leaves' own clusters; the visibility's per-cluster offsets.
 // - **46**: polygons and meshes from their mesh-vertex lists, curved patches cut into their
-//   grids (patch_mesh.hpp: finer where they bend, to within `patch_error` units), billboards
+//   grids (patch_mesh.hpp: finer where they bend, to within `patch_error` units) and made to
+//   meet where they share an edge (patch_seams.hpp), billboards
 //   counted; shaders as textures; 128 × 128 lightmap pages; the uncompressed cluster rows; every
 //   vertex's colour; the fog volumes and each face's; the light grid, placed by the world's box
 //   and its `gridsize` key (64 64 128 without one). A 46 leaf stores no contents: `solid` is a
@@ -46,6 +47,9 @@ namespace ge::brush {
 struct ReadOptions {
   // How far a curved patch's grid may stray from its curves, in map units (above 0, at most 64).
   float patch_error = 4;
+  // Whether the grids of patches that meet are made to meet (patch_seams.hpp); off, each grid is
+  // as it was cut on its own.
+  bool patch_seams = true;
 };
 
 // The map in `bytes`; false with the reason in `*error` (`*out` is then unspecified).
