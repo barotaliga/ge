@@ -51,24 +51,15 @@ struct ClientSim {
   bool original_built = false;
 };
 
+// A script's keys as the move's, in ScriptKey's order.
+constexpr sh::KeyState sh::MoveKeys::*kScriptKeys[] = {
+    &sh::MoveKeys::forward,   &sh::MoveKeys::back, &sh::MoveKeys::moveleft,
+    &sh::MoveKeys::moveright, &sh::MoveKeys::jump, &sh::MoveKeys::attack,
+    &sh::MoveKeys::speed};
+
 sh::KeyState& key_of(sh::MoveKeys& k, ScriptKey key) {
-  switch (key) {
-    case K::forward:
-      return k.forward;
-    case K::back:
-      return k.back;
-    case K::left:
-      return k.moveleft;
-    case K::right:
-      return k.moveright;
-    case K::jump:
-      return k.jump;
-    case K::attack:
-      return k.attack;
-    case K::speed:
-      return k.speed;
-  }
-  return k.forward;
+  const auto n = static_cast<size_t>(key);
+  return k.*kScriptKeys[n < std::size(kScriptKeys) ? n : 0];
 }
 
 void apply(ClientSim& c, const ScriptStep& s) {

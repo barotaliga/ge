@@ -327,6 +327,81 @@ TEST(a_sessions_messages_kept_are_a_recording) {
   CHECK(facts.last_time == ann.end.stream.newest.server_time);
 }
 
+// A recording asked for before the connection opens with the server's own game state and is
+// what the tap would have kept.
+TEST(a_recording_started_before_the_join_opens_with_the_servers_game_state) {
+  Table t;
+  Seat& ann = t.sit();
+  cn::q3_client_record(ann.end);
+  CHECK(ann.end.recording.stage == cn::Q3Recording::Stage::await_state);
+  t.run(2000);
+  CHECK(ann.end.recording.stage == cn::Q3Recording::Stage::running);
+  cn::q3_client_record_stop(ann.end);
+  CHECK(ann.end.recording.stage == cn::Q3Recording::Stage::off);
+  const std::vector<uint8_t>& file = ann.end.recording.bytes;
+  sc::Q3DemoFacts facts;
+  std::string error;
+  CHECK_MSG(sc::is_q3_demo(file) && sc::q3_demo_facts(file, facts, error), error);
+  CHECK(facts.map == "q3table" && facts.game_states == 1 && facts.unusable == 0 && !facts.cut);
+  CHECK(facts.snapshots == int32_t(ann.end.snapshots) && facts.snapshots > 30);
+  CHECK(facts.last_time == ann.end.stream.newest.server_time);
+}
+
+// Started in the middle of a match: the file opens with a game state the end wrote from what it
+// held, the end asks for whole snapshots until one comes, and every snapshot in the file reads.
+TEST(a_recording_started_mid_match_reads_whole_from_its_first_snapshot) {
+  Table t;
+  Seat& ann = t.sit();
+  t.run(2000);
+  CHECK(ann.end.stage == cn::Q3ClientStage::active && ann.end.snapshots_delta > 10);
+  // A config string changed since the join must be in the written game state.
+  cn::q3_server_set_string(t.server, 21, "models/late.md3");
+  t.run(300);
+  const uint64_t before = ann.end.snapshots;
+  const int32_t started_at = ann.end.stream.newest.server_time;
+  cn::q3_client_record(ann.end);
+  CHECK(ann.end.recording.stage == cn::Q3Recording::Stage::await_whole);
+  CHECK(ann.end.recording.blocks == 1);
+  t.run(2000);
+  CHECK(ann.end.recording.stage == cn::Q3Recording::Stage::running);
+  cn::q3_client_record_stop(ann.end);
+  const std::vector<uint8_t>& file = ann.end.recording.bytes;
+  sc::Q3DemoFacts facts;
+  std::string error;
+  CHECK_MSG(sc::is_q3_demo(file) && sc::q3_demo_facts(file, facts, error), error);
+  CHECK(facts.map == "q3table" && facts.game_states == 1 && !facts.cut);
+  CHECK_MSG(facts.unusable == 0, std::to_string(facts.unusable));
+  // Every snapshot since the first whole one, a few at most lost to the wait for it.
+  const int32_t since = int32_t(ann.end.snapshots - before);
+  CHECK_MSG(facts.snapshots <= since && facts.snapshots >= since - 4,
+            std::to_string(facts.snapshots) + " of " + std::to_string(since));
+  CHECK(facts.first_time > started_at && facts.last_time == ann.end.stream.newest.server_time);
+  // Deltas again once the whole one came.
+  CHECK(t.server.slots[0].snapshots_whole < 8);
+  // The reader's stream holds the late string.
+  sc::Q3DemoReader reader;
+  reader.file = file;
+  CHECK(sc::q3_demo_next(reader, error) == sc::Q3DemoRead::message);
+  CHECK(reader.news.game_state && reader.stream.game.strings[21] == "models/late.md3");
+}
+
+// A new level while recording: its game state goes into the file and the recording runs on.
+TEST(a_recording_runs_on_through_a_new_level) {
+  Table t;
+  Seat& ann = t.sit();
+  t.run(1500);
+  cn::q3_client_record(ann.end);
+  t.run(800);
+  t.level(6, "q3other");
+  t.run(1500);
+  cn::q3_client_record_stop(ann.end);
+  sc::Q3DemoFacts facts;
+  std::string error;
+  CHECK_MSG(sc::q3_demo_facts(ann.end.recording.bytes, facts, error), error);
+  CHECK(facts.game_states == 2 && facts.unusable == 0 && facts.map == "q3other");
+  CHECK(facts.last_time == ann.end.stream.newest.server_time);
+}
+
 // The connect packet of the adaptive code's test: what the original program packed.
 constexpr std::string_view kMeasuredInfo =
     "\\challenge\\-1403256822\\qport\\48879\\protocol\\68\\name\\UnnamedPlayer\\rate\\25000"

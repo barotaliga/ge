@@ -79,30 +79,20 @@ constexpr int sq_roster_of(std::string_view classname) {
   return -1;
 }
 
-// Kind `run`'s word `w`.
+// A kind's pain cry number `n` (0, 1, 2): its own, else its first, else its roster row's pain.
+constexpr const char* sq_cry(const SqRun& r, const gc::roster::Kind& k, int n) {
+  for (const int tried : {n, 0})
+    if (const char* c = gc::q2_pain::cry(r.classname, tried); c != nullptr) return c;
+  return k.pain;
+}
+
+// Kind `run`'s word `w`: its words laid out in SqWord's order.
 constexpr const char* sq_word(int run, int w) {
   const SqRun& r = kSqRuns[run];
   const gc::roster::Kind& k = gc::roster::kKinds[sq_roster_of(r.classname)];
-  switch (w) {
-    case kSqModel:
-      return k.model;
-    case kSqSight:
-      return k.sight;
-    case kSqPain:
-    case kSqCry1:
-    case kSqCry2: {
-      const int i = w == kSqPain ? 0 : w == kSqCry1 ? 1 : 2;
-      const char* c = gc::q2_pain::cry(r.classname, i);
-      if (c == nullptr) c = gc::q2_pain::cry(r.classname, 0);
-      return c != nullptr ? c : k.pain;
-    }
-    case kSqDeath:
-      return k.death;
-    case kSqShot:
-      return r.shot;
-    default:
-      return r.blow;
-  }
+  const char* const words[kSqWords] = {k.model, k.sight, sq_cry(r, k, 0), k.death,
+                                       r.shot,  r.blow,  sq_cry(r, k, 1), sq_cry(r, k, 2)};
+  return w >= 0 && w < kSqWords ? words[w] : r.blow;
 }
 
 constexpr bool sq_runs_agree() {

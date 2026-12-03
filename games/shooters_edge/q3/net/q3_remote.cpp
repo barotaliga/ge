@@ -1,0 +1,259 @@
+// The window joined to a server of Quake III Arena (q3_remote.hpp).
+//
+// ge:summary Quake III Arena's join from the window: start, the step and the hands' move
+// ge:keywords q3 remote join step hands move growing-recording stage dropped
+// ge:skill net shooter
+#include "shooters_edge/q3/net/q3_remote.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <utility>
+
+#include "classic/q3_defs.hpp"
+#include "classic/q3_move.hpp"
+#include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/q3/client/q3_demo_play.hpp"
+#include "shooters_edge/q3/net/q3_packs.hpp"
+#include "shooters_edge/q3/server/q3_oob.hpp"
+#include "vfs/search.hpp"
+
+namespace shooters_edge::net {
+
+extern const NetModule q3_net_module;
+
+namespace {
+
+namespace gc = ge::classic;
+
+constexpr int kMostMs = 250;            // a stalled window pays down a quarter second, no more
+constexpr float kFullKey = 320;         // a movement key held: the hands' units a second
+constexpr int32_t kLoadingMoveMs = 50;  // while the level loads the server wants little
+
+ClientStage shared_stage(Q3ClientStage s) {
+  switch (s) {
+    case Q3ClientStage::idle:
+      return ClientStage::dropped;
+    case Q3ClientStage::asking:
+      return ClientStage::challenge;
+    case Q3ClientStage::connecting:
+      return ClientStage::connect;
+    case Q3ClientStage::connected:
+    case Q3ClientStage::primed:
+      return ClientStage::signon;
+    case Q3ClientStage::active:
+      return ClientStage::active;
+  }
+  return ClientStage::dropped;
+}
+
+int8_t key_axis(int units) {
+  const float share = std::clamp(float(units) / kFullKey, -1.0f, 1.0f);
+  return int8_t(std::lround(share * 127));
+}
+
+// The hands' command as the game's: for the server time the newest snapshot has reached by now.
+Q3Command hands_move(const Remote& r, const Q3Remote& q, int32_t now_ms) {
+  const Q3ClientEnd& end = q.join->end;
+  const Q3Snapshot& snap = end.stream.newest;
+  Q3Command move = {};
+  move.server_time = snap.server_time + (now_ms - q.snapshot_ms);
+  move.angles[0] = gc::q3_angle_to_short(r.view.x) & 65535;
+  move.angles[1] = gc::q3_angle_to_short(r.view.y) & 65535;
+  move.angles[2] = gc::q3_angle_to_short(r.view.z) & 65535;
+  move.forward_move = key_axis(r.hands.forward);
+  move.right_move = key_axis(r.hands.side);
+  move.up_move = key_axis(r.hands.up);
+  const int buttons = r.hands.buttons | r.taps;
+  if (buttons & sh::kButtonJump) move.up_move = 127;
+  if (buttons & sh::kButtonAttack) move.buttons |= gc::kQ3ButtonAttack;
+  if (buttons & sh::kButtonUse) move.buttons |= gc::kQ3ButtonUseHoldable;
+  move.weapon = uint8_t(q.weapon > 0 ? q.weapon : snap.player.weapon);
+  return move;
+}
+
+// The blocks the end kept since the last call, read into the drawn recording. True when a frame
+// came out.
+bool read_kept(Remote& r, Q3Remote& q, std::vector<std::string>& said) {
+  client::Demo& d = r.demo;
+  std::vector<uint8_t>& kept = q.join->end.recording.bytes;
+  if (d.pos > 0) {  // what is read is let go: the file is only what is still to read
+    d.bytes.erase(d.bytes.begin(),
+                  d.bytes.begin() + std::ptrdiff_t(std::min(d.pos, d.bytes.size())));
+    d.pos = 0;
+  }
+  d.bytes.insert(d.bytes.end(), kept.begin(), kept.end());
+  kept.clear();
+  bool fresh = false;
+  for (;;) {
+    std::string error;
+    d.ended = false;  // its end is only as far as the server has sent
+    const client::DemoRead read = client::next_q3(d, error);
+    if (read == client::DemoRead::frame) {
+      fresh = true;
+      continue;
+    }
+    if (read == client::DemoRead::error)
+      said.push_back("The server's message could not be read: " + error);
+    break;
+  }
+  d.ended = false;
+  return fresh;
+}
+
+}  // namespace
+
+Q3Remote& q3_remote(Remote& r) { return *static_cast<Q3Remote*>(remote_state(r, q3_net_module)); }
+
+const Q3Remote& q3_remote(const Remote& r) { return q3_remote(const_cast<Remote&>(r)); }
+
+std::string q3_user_info(const ClientConfig& cfg) {
+  std::string info;
+  const std::string figure = cfg.model.empty() ? std::string("sarge") : cfg.model;
+  q3_info_set(info, "name", cfg.name);
+  q3_info_set(info, "rate", std::to_string(std::max(cfg.rate, 1000)));
+  q3_info_set(info, "snaps", "40");
+  q3_info_set(info, "model", figure);
+  q3_info_set(info, "headmodel", figure);
+  q3_info_set(info, "handicap", "100");
+  q3_info_set(info, "color1", "4");
+  q3_info_set(info, "color2", "5");
+  q3_info_set(info, "cg_predictItems", "1");
+  if (!cfg.team.empty()) q3_info_set(info, "team", cfg.team);
+  if (cfg.spectator) q3_info_set(info, "team", "spectator");
+  if (!cfg.password.empty()) q3_info_set(info, "password", cfg.password);
+  return info;
+}
+
+void q3_remote_start(Remote& r, const ClientConfig& cfg) {
+  Q3Remote& q = q3_remote(r);
+  q = Q3Remote{};
+  q.join = std::make_unique<Q3Join>();
+  r.demo = client::Demo{};  // the last join's level left behind
+  client::q3_play_begin(r.demo);
+  const auto clock = uint64_t(std::chrono::steady_clock::now().time_since_epoch().count());
+  Q3ClientConfig cc;
+  cc.qport = uint16_t(clock ^ (clock >> 16));
+  cc.info = q3_user_info(cfg);
+  if (r.packs_from != nullptr) {
+    cc.packs.packs = q3_packs_mounted(*r.packs_from);
+    q3_packs_want(cc.packs.packs, *r.packs_from, "");
+  }
+  q3_join_start(*q.join, *r.transport, cc, r.server, true, clock | 1, 0);
+  q3_client_record(q.join->end);  // from the first game state on: what the window draws
+  q.shared.stage = ClientStage::challenge;
+  r.active = true;
+  r.now_us = 0;
+  r.owed_s = 0;
+  r.levels = 0;
+  r.said = ClientStage::challenge;
+  r.why.clear();
+  r.world = nullptr;
+  r.predicted = false;
+  r.lerped = 0;
+  r.ents_old.clear();
+  r.ents_new.clear();
+  r.players_old.clear();
+  r.players_new.clear();
+  r.frame_old_s = r.frame_new_s = -1;
+}
+
+void q3_remote_stop(Remote& r) {
+  Q3Remote& q = q3_remote(r);
+  if (!q.join) return;
+  q3_client_disconnect(q.join->end, int32_t(r.now_us / 1000));
+  q3_join_flush(*q.join, r.now_us);
+  q.join.reset();
+}
+
+RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& said) {
+  Q3Remote& q = q3_remote(r);
+  Q3ClientEnd& end = q.join->end;
+  client::Demo& d = r.demo;
+  // A weapon key is the weapon the next moves ask for.
+  if (r.hands.impulse >= 1 && r.hands.impulse < gc::kQ3MaxWeapons) q.weapon = r.hands.impulse;
+  r.hands.impulse = 0;
+
+  r.owed_s += wall_s;
+  int ticks = 0;
+  while (r.owed_s >= 1e-3) {
+    r.owed_s -= 1e-3;
+    if (ticks++ < kMostMs) r.now_us += 1000;
+  }
+  const int32_t now_ms = int32_t(r.now_us / 1000);
+  q3_join_frame(*q.join, r.now_us);
+  if (end.snapshots != q.snapshots_seen) {
+    q.snapshots_seen = end.snapshots;
+    q.snapshot_ms = now_ms;
+  }
+  const int32_t gap = end.stage == Q3ClientStage::active ? kQ3MoveGapMs : kLoadingMoveMs;
+  if (end.stage >= Q3ClientStage::primed && now_ms - q.move_ms >= gap) {
+    q.move_ms = now_ms;
+    q3_client_move(end, hands_move(r, q, now_ms), now_ms);
+    r.taps = 0;
+  }
+  q3_join_flush(*q.join, r.now_us);
+
+  std::string refused, dropped;
+  bool gone = false;
+  for (Q3ClientEvent& e : end.events) {
+    if (e.kind == Q3ClientEvent::Kind::refused) refused = e.text;
+    if (e.kind == Q3ClientEvent::Kind::dropped) {
+      dropped = e.text;
+      gone = true;
+    }
+    if (e.kind == Q3ClientEvent::Kind::game_state)
+      q.loading = q3_info_value(end.stream.game.strings[size_t(kQ3CsServerInfo)], "mapname");
+  }
+  end.events.clear();
+  if (q.join->failed) gone = true;
+
+  const ClientStage stage = gone ? ClientStage::dropped : shared_stage(end.stage);
+  q.shared.stage = stage;
+  q.shared.frames = q.frames;
+  if (stage != r.said) {
+    const bool news = remote_stage_news(r.said, stage);
+    const bool never_joined = r.said == ClientStage::challenge || r.said == ClientStage::connect;
+    r.said = stage;
+    std::string line = (gone && never_joined ? std::string("couldn't join ")
+                                             : std::string(remote_stage_words(stage))) +
+                       r.server_name;
+    const std::string& words = dropped.empty() ? refused : dropped;
+    if (gone && !words.empty()) line += ": " + words;
+    if (news) said.push_back(line);
+  }
+  if (gone) {
+    const std::string& words = dropped.empty() ? refused : dropped;
+    r.why = words.empty() ? "the connection was lost" : words;
+    remote_disconnect(r);
+    return RemoteStep::dropped;
+  }
+
+  client::DemoState& st = d.state;
+  st.prints.clear();
+  st.effects.clear();
+  st.started.clear();
+  st.stopped.clear();
+  const bool fresh = read_kept(r, q, said);
+  const double now_s = double(r.now_us) * 1e-6 + r.owed_s;
+  if (fresh) {
+    q.frames++;
+    r.frame_old_s = r.frame_new_s;
+    r.frame_new_s = now_s;
+  }
+  // The drawn view: the hands' angles and the turn the server holds for the player.
+  if (!st.intermission && end.stream.newest.valid) {
+    const gc::Q3PlayerState& me = end.stream.newest.player;
+    st.angles = r.view + sh::Vec3f{gc::q3_short_to_angle(me.delta_angles[0]),
+                                   gc::q3_short_to_angle(me.delta_angles[1]),
+                                   gc::q3_short_to_angle(me.delta_angles[2])};
+  }
+  if (!fresh || st.map.empty()) return RemoteStep::waiting;
+  if (st.levels != r.levels) {
+    r.levels = st.levels;
+    return RemoteStep::new_level;
+  }
+  return RemoteStep::frame;
+}
+
+}  // namespace shooters_edge::net

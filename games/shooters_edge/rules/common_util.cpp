@@ -19,19 +19,25 @@ void noop(A&) {}
 // void() remove_self: remove(self).
 void remove_self(A& q) { q.remove(q.self()); }
 
-// void() set_movedir: the direction the map's "angle" key means (-1 up, -2 down, else a yaw);
-// the angles cleared so a brush entity is not drawn turned.
+// The way a map's "angle" key points: its two specials, kept in the yaw (-1 up, -2 down), or the
+// way the angles face.
+Vec3 way_of_angle(A& q, Vec3 angles) {
+  constexpr struct {
+    float yaw;
+    Vec3 way;
+  } kSpecial[] = {{-1, {0, 0, 1}}, {-2, {0, 0, -1}}};
+  for (const auto& special : kSpecial)
+    if (same_vec(angles, {0, special.yaw, 0})) return special.way;
+  q.makevectors(angles);
+  return q.v_forward();
+}
+
+// void() set_movedir: the move's direction from the map's "angle" key; the angles cleared so a
+// brush entity is not drawn turned.
 void set_movedir(A& q) {
-  const Vec3 a = q.v(q.self(), q.L.f.angles);
-  if (same_vec(a, {0, -1, 0})) {
-    q.set_v(q.self(), q.L.f.movedir, {0, 0, 1});
-  } else if (same_vec(a, {0, -2, 0})) {
-    q.set_v(q.self(), q.L.f.movedir, {0, 0, -1});
-  } else {
-    q.makevectors(a);
-    q.set_v(q.self(), q.L.f.movedir, q.v_forward());
-  }
-  q.set_v(q.self(), q.L.f.angles, {0, 0, 0});
+  const int32_t me = q.self();
+  q.set_v(me, q.L.f.movedir, way_of_angle(q, q.v(me, q.L.f.angles)));
+  q.set_v(me, q.L.f.angles, {0, 0, 0});
 }
 
 // void() calc_move_arrive: on the destination, still, and the move's done function called.

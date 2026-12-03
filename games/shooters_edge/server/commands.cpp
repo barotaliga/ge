@@ -176,70 +176,109 @@ void quake_ping(QcServer& s, int slot) {
   print_to(s, 1u << slot, 2, out);
 }
 
-void run_server_command(QcServer& s, int slot, const pg::Words& w) {
-  const char* cmd = pg::word(w, 0);
-  const uint32_t me = 1u << slot;
-  const int e = slot + 1;
-  ClientInfo& c = s.clients[slot];
-  if (std::strcmp(cmd, "kill") == 0) {
-    // Both games refuse the dead (spectators too, whose health is never set); the misspelling
-    // is theirs.
-    if (c.spectator || s.sv.edicts[static_cast<size_t>(e)].health <= 0)
-      print_to(s, me, 2, "Can't suicide -- allready dead!\n");
-    else if (!c.spectator)
-      call_hook(s, HookId::client_kill, s.q.hooks.client_kill, e, {});
-  } else if (std::strcmp(cmd, "say") == 0 || std::strcmp(cmd, "say_team") == 0) {
-    const bool team = std::strcmp(cmd, "say_team") == 0;
-    const std::string text = chat_text(w);
-    if (s.named.chat_message > 0 && call_hook(s, HookId::chat_message, s.named.chat_message, e,
-                                              {text, team ? 1.0f : 0.0f}) != 0)
-      return;
-    // The server's own route (chat_rules.hpp): a team's words to its own, a spectator's to his.
-    const ChatLine line = chat_route(s, slot, team, text);
-    print_to(s, line.to, 3, line.text);
-  } else if (std::strcmp(cmd, "pause") == 0) {
-    request_pause(s, slot, !s.paused);
-  } else if (std::strcmp(cmd, "setinfo") == 0) {
-    if (w.count >= 3) set_user_info(s, slot, pg::word(w, 1), pg::word(w, 2));
-  } else if (std::strcmp(cmd, "rate") == 0) {
-    if (w.count >= 2) set_user_info(s, slot, "rate", pg::word(w, 1));
-  } else if (std::strcmp(cmd, "drop") == 0) {
-    c.drop = true;
-  } else if (s.sv.set.single_player_clock && std::strcmp(cmd, "tell") == 0) {
-    quake_tell(s, slot, w);
-  } else if (s.sv.set.single_player_clock && std::strcmp(cmd, "ping") == 0) {
-    quake_ping(s, slot);
-  } else if (s.sv.set.single_player_clock && single_player_cheat(s, slot, w)) {
-    // done: a single-player program's cheats (no sv_cheats; refused in deathmatch)
-  } else if (std::strcmp(cmd, "setpos") == 0) {
-    // setpos X Y Z: the player stood with his eye there, in the metres (y up) `viewfrom` prints;
-    // a cheat (sv_cheats 1), for a picture taken where a player stood.
-    if (!s.cvars.cheats()) {
-      print_to(s, me, 2, "Cheats are not enabled on this server\n");
-      return;
-    }
-    if (w.count < 4) {
-      print_to(s, me, 2, "setpos X Y Z: metres, as viewfrom prints them\n");
-      return;
-    }
-    constexpr float kUnitM = 0.025f;   // a map unit in metres (brush/map.hpp)
-    constexpr float kEyeOver = 22.0f;  // units from a player's origin up to his eye
-    sh::Edict& ed = s.sv.edicts[static_cast<size_t>(e)];
-    const auto metres = [&](int i) { return static_cast<float>(std::atof(pg::word(w, i))); };
-    ed.origin = {metres(1) / kUnitM, metres(3) / kUnitM, metres(2) / kUnitM - kEyeOver};
-    ed.velocity = {0, 0, 0};
-    sh::link_edict(s.sv, e, false);
-  } else if (std::strcmp(cmd, "god") == 0 || std::strcmp(cmd, "give") == 0 ||
-             std::strcmp(cmd, "noclip") == 0 || std::strcmp(cmd, "fly") == 0) {
-    if (!s.cvars.cheats()) {
-      print_to(s, me, 2, "Cheats are not enabled on this server\n");
-      return;
-    }
-    run_cheat(s, slot, w);  // with the single-player game's words, in deathmatch too
-  } else {
-    // The rest of the server's own commands are the protocol's and the admin tools' (M18g).
-    print_to(s, me, 2, std::string(cmd) + ": not available on this server yet\n");
+// A command a client sent, as the server's own answers take it.
+struct Asked {
+  QcServer& s;
+  int slot;
+  const pg::Words& w;
+
+  uint32_t me() const { return 1u << slot; }
+  int edict() const { return slot + 1; }
+  void told(const std::string& line) const { print_to(s, me(), 2, line); }
+};
+
+void answer_kill(const Asked& a) {
+  // Both games refuse the dead (spectators too, whose health is never set); the misspelling
+  // is theirs.
+  const bool spectator = a.s.clients[a.slot].spectator;
+  if (spectator || a.s.sv.edicts[static_cast<size_t>(a.edict())].health <= 0)
+    a.told("Can't suicide -- allready dead!\n");
+  else
+    call_hook(a.s, HookId::client_kill, a.s.q.hooks.client_kill, a.edict(), {});
+}
+
+void say(const Asked& a, bool team) {
+  const std::string text = chat_text(a.w);
+  if (a.s.named.chat_message > 0 && call_hook(a.s, HookId::chat_message, a.s.named.chat_message,
+                                              a.edict(), {text, team ? 1.0f : 0.0f}) != 0)
+    return;
+  // The server's own route (chat_rules.hpp): a team's words to its own, a spectator's to his.
+  const ChatLine line = chat_route(a.s, a.slot, team, text);
+  print_to(a.s, line.to, 3, line.text);
+}
+
+// setpos X Y Z: the player stood with his eye there, in the metres (y up) `viewfrom` prints;
+// for a picture taken where a player stood.
+void answer_setpos(const Asked& a) {
+  if (a.w.count < 4) {
+    a.told("setpos X Y Z: metres, as viewfrom prints them\n");
+    return;
   }
+  constexpr float kUnitM = 0.025f;   // a map unit in metres (brush/map.hpp)
+  constexpr float kEyeOver = 22.0f;  // units from a player's origin up to his eye
+  sh::Edict& ed = a.s.sv.edicts[static_cast<size_t>(a.edict())];
+  const auto metres = [&](int i) { return static_cast<float>(std::atof(pg::word(a.w, i))); };
+  ed.origin = {metres(1) / kUnitM, metres(3) / kUnitM, metres(2) / kUnitM - kEyeOver};
+  ed.velocity = {0, 0, 0};
+  sh::link_edict(a.s.sv, a.edict(), false);
+}
+
+// THE SERVER'S OWN ANSWERS by the command's first word. `single`: only under a single-player
+// program's clock. `cheat`: only with sv_cheats 1, and after a single-player program's own
+// cheats had their say.
+struct Answer {
+  const char* word;
+  void (*run)(const Asked&);
+  bool single = false;
+  bool cheat = false;
+};
+constexpr Answer kAnswers[] = {
+    {"kill", answer_kill},
+    {"say", [](const Asked& a) { say(a, false); }},
+    {"say_team", [](const Asked& a) { say(a, true); }},
+    {"pause", [](const Asked& a) { request_pause(a.s, a.slot, !a.s.paused); }},
+    {"setinfo",
+     [](const Asked& a) {
+       if (a.w.count >= 3) set_user_info(a.s, a.slot, pg::word(a.w, 1), pg::word(a.w, 2));
+     }},
+    {"rate",
+     [](const Asked& a) {
+       if (a.w.count >= 2) set_user_info(a.s, a.slot, "rate", pg::word(a.w, 1));
+     }},
+    {"drop", [](const Asked& a) { a.s.clients[a.slot].drop = true; }},
+    {"tell", [](const Asked& a) { quake_tell(a.s, a.slot, a.w); }, true},
+    {"ping", [](const Asked& a) { quake_ping(a.s, a.slot); }, true},
+    {"setpos", answer_setpos, false, true},
+    // With the single-player game's words, in deathmatch too.
+    {"god", [](const Asked& a) { run_cheat(a.s, a.slot, a.w); }, false, true},
+    {"give", [](const Asked& a) { run_cheat(a.s, a.slot, a.w); }, false, true},
+    {"noclip", [](const Asked& a) { run_cheat(a.s, a.slot, a.w); }, false, true},
+    {"fly", [](const Asked& a) { run_cheat(a.s, a.slot, a.w); }, false, true},
+};
+
+void run_server_command(QcServer& s, int slot, const pg::Words& w) {
+  const Asked asked{s, slot, w};
+  const char* word = pg::word(w, 0);
+  const bool single = s.sv.set.single_player_clock;
+  const Answer* answer = nullptr;
+  for (const Answer& row : kAnswers)
+    if ((single || !row.single) && std::strcmp(row.word, word) == 0) answer = &row;
+  if (answer != nullptr && !answer->cheat) {
+    answer->run(asked);
+    return;
+  }
+  // A single-player program's cheats (no sv_cheats; refused in deathmatch) come first.
+  if (single && single_player_cheat(s, slot, w)) return;
+  if (answer == nullptr) {
+    // The rest of the server's own commands are the protocol's and the admin tools' (M18g).
+    asked.told(std::string(word) + ": not available on this server yet\n");
+    return;
+  }
+  if (!s.cvars.cheats()) {
+    asked.told("Cheats are not enabled on this server\n");
+    return;
+  }
+  answer->run(asked);
 }
 
 }  // namespace

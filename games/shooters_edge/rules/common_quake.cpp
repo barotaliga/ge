@@ -15,6 +15,7 @@
 // ge:keywords respawn-times weapon-stay splash-sight w_switch b_switch quad-sound ring-sound
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_quake_rules_test.cpp
+#include <algorithm>
 #include <cstdint>
 
 #include "shooters_edge/rules/variant.hpp"
@@ -575,15 +576,9 @@ float pickup_rank(float w) {
   return 1;
 }
 
-float slot_number(float w) {
-  if (w == kWDouble) return 3;
-  if (w == kWSpiker) return 4;
-  if (w == kWHeavySpiker) return 5;
-  if (w == kWGrenades) return 6;
-  if (w == kWRockets) return 7;
-  if (w == kWArc) return 8;
-  return 2;
-}
+// The number a switch setting compares: the weapon's number key, the blade counted with the
+// scattergun (2), as any value that is no weapon is.
+float slot_number(float w) { return std::max(weapon_rank(w), 2.0f); }
 
 }  // namespace
 

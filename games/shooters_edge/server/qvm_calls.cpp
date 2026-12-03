@@ -53,101 +53,6 @@ constexpr int kBindMapExt = 1, kBindSetExt = 2, kBindGetExt = 3;
 constexpr size_t kCaptureBytes = 1340;  // a redirected print's piece
 constexpr int kPrintHigh = 2;
 
-const char* const kNames[94] = {"api_version",
-                                "dprint",
-                                "error",
-                                "entity_token",
-                                "spawn",
-                                "remove",
-                                "precache_sound",
-                                "precache_model",
-                                "lightstyle",
-                                "setorigin",
-                                "setsize",
-                                "setmodel",
-                                "bprint",
-                                "sprint",
-                                "centerprint",
-                                "ambientsound",
-                                "sound",
-                                "traceline",
-                                "checkclient",
-                                "stuffcmd",
-                                "localcmd",
-                                "cvar",
-                                "cvar_set",
-                                "findradius",
-                                "walkmove",
-                                "droptofloor",
-                                "checkbottom",
-                                "pointcontents",
-                                "nextent",
-                                "aim",
-                                "makestatic",
-                                "setspawnparms",
-                                "changelevel",
-                                "logfrag",
-                                "infokey",
-                                "multicast",
-                                "disableupdates",
-                                "writebyte",
-                                "writechar",
-                                "writeshort",
-                                "writelong",
-                                "writeangle",
-                                "writecoord",
-                                "writestring",
-                                "writeentity",
-                                "flushsignon",
-                                "memset",
-                                "memcpy",
-                                "strncpy",
-                                "sin",
-                                "cos",
-                                "atan2",
-                                "sqrt",
-                                "floor",
-                                "ceil",
-                                "acos",
-                                "argc",
-                                "argv",
-                                "tracecapsule",
-                                "fs_open",
-                                "fs_close",
-                                "fs_read",
-                                "fs_write",
-                                "fs_seek",
-                                "fs_tell",
-                                "fs_filelist",
-                                "cvar_set_float",
-                                "cvar_string",
-                                "map_extension",
-                                "strcmp",
-                                "strncmp",
-                                "stricmp",
-                                "strnicmp",
-                                "find",
-                                "executecmd",
-                                "conprint",
-                                "readcmd",
-                                "redirectcmd",
-                                "add_bot",
-                                "remove_bot",
-                                "set_bot_userinfo",
-                                "set_bot_cmd",
-                                "strftime",
-                                "args",
-                                "tokenize",
-                                "strlcpy",
-                                "strlcat",
-                                "makevectors",
-                                "nextclient",
-                                "precache_vwep_model",
-                                "setpause",
-                                "setuserinfo",
-                                "movetogoal",
-                                "visibleto"};
-
 QvmServer& srv(void* user) { return *static_cast<QvmServer*>(user); }
 pg::Qvm& vm_of(QvmServer& s) { return s.q.vm; }
 float fa(const int32_t* a, int i) { return pg::qvm_float(a[i]); }
@@ -1496,317 +1401,499 @@ int32_t strftime_(QvmServer& s, int32_t buf, int32_t size, int32_t format_at, in
   return static_cast<int32_t>(out.size());
 }
 
-int32_t libm_call(int number, const int32_t* a) {
-  const double x = fa(a, 1);
-  double r = 0;
-  switch (number) {
-    case 49:
-      r = libm::sin(x);
-      break;
-    case 50:
-      r = libm::cos(x);
-      break;
-    case 51:
-      r = libm::atan2(x, static_cast<double>(fa(a, 2)));
-      break;
-    case 52:
-      r = std::sqrt(x);
-      break;
-    case 53:
-      r = std::floor(x);
-      break;
-    case 54:
-      r = std::ceil(x);
-      break;
-    case 55:
-      r = libm::acos(x);
-      break;
-    default:
-      break;
-  }
-  return fr(static_cast<float>(r));
+// EVERY CALL HAS ITS ANSWER: a function of the server and the call's words (a[0] the call's
+// number, its arguments from a[1]), listed by number in kCalls below.
+using Call = int32_t (*)(QvmServer& s, const int32_t* a);
+
+// The eight message writes: the call's number says which.
+int32_t write_call(QvmServer& s, const int32_t* a) {
+  write(s, a[0], a);
+  return 0;
 }
 
-int32_t dispatch(QvmServer& s, int number, const int32_t* a) {
+// The seven maths calls, the first of them kFirstMaths: the answer is a float's bits.
+constexpr int kFirstMaths = 49;
+int32_t maths_call(QvmServer&, const int32_t* a) {
+  using Maths = double (*)(double x, const int32_t* words);
+  static constexpr Maths kMaths[] = {
+      [](double x, const int32_t*) { return libm::sin(x); },
+      [](double x, const int32_t*) { return libm::cos(x); },
+      [](double x, const int32_t* words) {
+        return libm::atan2(x, static_cast<double>(fa(words, 2)));
+      },
+      [](double x, const int32_t*) { return std::sqrt(x); },
+      [](double x, const int32_t*) { return std::floor(x); },
+      [](double x, const int32_t*) { return std::ceil(x); },
+      [](double x, const int32_t*) { return libm::acos(x); },
+  };
+  return fr(static_cast<float>(kMaths[a[0] - kFirstMaths](fa(a, 1), a)));
+}
+
+int32_t call_api_version(QvmServer&, const int32_t*) { return kQvmApiVersion; }
+
+int32_t call_dprint(QvmServer& s, const int32_t* a) {
+  const std::string t = text(s, a[1], "dprint");
+  if (s.cvars.find("developer")->on()) qvm_print(s, t);
+  return 0;
+}
+
+int32_t call_error(QvmServer& s, const int32_t* a) {
+  const std::string t = text(s, a[1], "error");
+  s.map_stopped = true;
+  s.stop_reason = "Program error: " + t;
+  qvm_print(s, s.stop_reason);
+  return fail(s, s.stop_reason);
+}
+
+int32_t call_entity_token(QvmServer& s, const int32_t* a) { return entity_token(s, a[1], a[2]); }
+
+int32_t call_spawn(QvmServer& s, const int32_t*) { return spawn(s); }
+
+int32_t call_remove(QvmServer& s, const int32_t* a) {
+  remove(s, a[1]);
+  return 0;
+}
+
+int32_t call_precache_sound(QvmServer& s, const int32_t* a) {
+  precache(s, a[1], s.sounds, kMaxSounds, "precache_sound");
+  return 0;
+}
+
+int32_t call_precache_model(QvmServer& s, const int32_t* a) {
+  precache(s, a[1], s.models, kMaxModels, "precache_model");
+  return 0;
+}
+
+int32_t call_lightstyle(QvmServer& s, const int32_t* a) {
+  lightstyle(s, a[1], a[2]);
+  return 0;
+}
+
+int32_t call_setorigin(QvmServer& s, const int32_t* a) {
+  if (const int e = number_arg(s, a[1], "setorigin"); e >= 0) setorigin(s, e, va(a, 2));
+  return 0;
+}
+
+int32_t call_setsize(QvmServer& s, const int32_t* a) {
+  if (const int e = number_arg(s, a[1], "setsize"); e >= 0) setsize(s, e, va(a, 2), va(a, 5));
+  return 0;
+}
+
+int32_t call_setmodel(QvmServer& s, const int32_t* a) {
+  if (const int e = number_arg(s, a[1], "setmodel"); e >= 0) setmodel(s, e, a[2]);
+  return 0;
+}
+
+int32_t call_bprint(QvmServer& s, const int32_t* a) {
+  bprint(s, a[1], a[2], a[3]);
+  return 0;
+}
+
+int32_t call_sprint(QvmServer& s, const int32_t* a) {
+  sprint(s, a[1], a[2], a[3]);
+  return 0;
+}
+
+int32_t call_centerprint(QvmServer& s, const int32_t* a) {
+  centerprint(s, a[1], a[2]);
+  return 0;
+}
+
+int32_t call_ambientsound(QvmServer& s, const int32_t* a) {
+  ambientsound(s, va(a, 1), a[4], fa(a, 5), fa(a, 6));
+  return 0;
+}
+
+int32_t call_sound(QvmServer& s, const int32_t* a) {
+  if (const int e = number_arg(s, a[1], "sound"); e >= 0)
+    sound(s, e, a[2], a[3], fa(a, 4), fa(a, 5));
+  return 0;
+}
+
+int32_t call_traceline(QvmServer& s, const int32_t* a) {
+  trace(s, va(a, 1), {}, {}, va(a, 4), a[7], a[8], true);
+  return 0;
+}
+
+int32_t call_checkclient(QvmServer& s, const int32_t*) { return checkclient(s); }
+
+int32_t call_stuffcmd(QvmServer& s, const int32_t* a) {
+  stuffcmd(s, a[1], a[2], a[3]);
+  return 0;
+}
+
+int32_t call_localcmd(QvmServer& s, const int32_t* a) {
+  s.command_buffer += text(s, a[1], "localcmd");
+  return 0;
+}
+
+int32_t call_cvar(QvmServer& s, const int32_t* a) {
+  const ge::console::Cvar* c = s.cvars.find(text(s, a[1], "cvar"));
+  return fr(c == nullptr ? 0.0f : static_cast<float>(c->number));
+}
+
+int32_t call_cvar_set(QvmServer& s, const int32_t* a) {
+  cvar_set(s, text(s, a[1], "cvar_set"), text(s, a[2], "cvar_set"));
+  return 0;
+}
+
+int32_t call_findradius(QvmServer& s, const int32_t* a) {
+  return findradius(s, a[1], a[2], fa(a, 3));
+}
+
+int32_t call_walkmove(QvmServer& s, const int32_t* a) {
+  if (const int e = number_arg(s, a[1], "walkmove"); e >= 0)
+    return walkmove(s, e, fa(a, 2), fa(a, 3));
+  return 0;
+}
+
+int32_t call_droptofloor(QvmServer& s, const int32_t* a) {
+  if (const int e = number_arg(s, a[1], "droptofloor"); e >= 0) return droptofloor(s, e);
+  return 0;
+}
+
+int32_t call_checkbottom(QvmServer& s, const int32_t* a) {
   sim::QvmProgram& q = s.q;
-  switch (number) {
-    case 0:
-      return kQvmApiVersion;
-    case 1: {
-      const std::string t = text(s, a[1], "dprint");
-      if (s.cvars.find("developer")->on()) qvm_print(s, t);
-      return 0;
-    }
-    case 2: {
-      const std::string t = text(s, a[1], "error");
-      s.map_stopped = true;
-      s.stop_reason = "Program error: " + t;
-      qvm_print(s, s.stop_reason);
-      return fail(s, s.stop_reason);
-    }
-    case 3:
-      return entity_token(s, a[1], a[2]);
-    case 4:
-      return spawn(s);
-    case 5:
-      remove(s, a[1]);
-      return 0;
-    case 6:
-      precache(s, a[1], s.sounds, kMaxSounds, "precache_sound");
-      return 0;
-    case 7:
-      precache(s, a[1], s.models, kMaxModels, "precache_model");
-      return 0;
-    case 8:
-      lightstyle(s, a[1], a[2]);
-      return 0;
-    case 9:
-      if (const int e = number_arg(s, a[1], "setorigin"); e >= 0) setorigin(s, e, va(a, 2));
-      return 0;
-    case 10:
-      if (const int e = number_arg(s, a[1], "setsize"); e >= 0) setsize(s, e, va(a, 2), va(a, 5));
-      return 0;
-    case 11:
-      if (const int e = number_arg(s, a[1], "setmodel"); e >= 0) setmodel(s, e, a[2]);
-      return 0;
-    case 12:
-      bprint(s, a[1], a[2], a[3]);
-      return 0;
-    case 13:
-      sprint(s, a[1], a[2], a[3]);
-      return 0;
-    case 14:
-      centerprint(s, a[1], a[2]);
-      return 0;
-    case 15:
-      ambientsound(s, va(a, 1), a[4], fa(a, 5), fa(a, 6));
-      return 0;
-    case 16:
-      if (const int e = number_arg(s, a[1], "sound"); e >= 0)
-        sound(s, e, a[2], a[3], fa(a, 4), fa(a, 5));
-      return 0;
-    case 17:
-      trace(s, va(a, 1), {}, {}, va(a, 4), a[7], a[8], true);
-      return 0;
-    case 18:
-      return checkclient(s);
-    case 19:
-      stuffcmd(s, a[1], a[2], a[3]);
-      return 0;
-    case 20:
-      s.command_buffer += text(s, a[1], "localcmd");
-      return 0;
-    case 21: {
-      const ge::console::Cvar* c = s.cvars.find(text(s, a[1], "cvar"));
-      return fr(c == nullptr ? 0.0f : static_cast<float>(c->number));
-    }
-    case 22:
-      cvar_set(s, text(s, a[1], "cvar_set"), text(s, a[2], "cvar_set"));
-      return 0;
-    case 23:
-      return findradius(s, a[1], a[2], fa(a, 3));
-    case 24:
-      if (const int e = number_arg(s, a[1], "walkmove"); e >= 0)
-        return walkmove(s, e, fa(a, 2), fa(a, 3));
-      return 0;
-    case 25:
-      if (const int e = number_arg(s, a[1], "droptofloor"); e >= 0) return droptofloor(s, e);
-      return 0;
-    case 26:
-      if (const int e = number_arg(s, a[1], "checkbottom"); e >= 0) {
-        sim::qvm_flush(q);
-        return check_bottom(s.sv, e) ? 1 : 0;
-      }
-      return 0;
-    case 27:
-      return has_entities(s, "pointcontents") ? sh::world_contents(s.sv, va(a, 1)) : 0;
-    case 28:
-      return nextent(s, a[1]);
-    case 29:
-      return 0;
-    case 30:
-      if (const int e = number_arg(s, a[1], "makestatic"); e >= 0) makestatic(s, e);
-      return 0;
-    case 31:
-      if (const int e = number_arg(s, a[1], "setspawnparms"); e >= 0) setspawnparms(s, e);
-      return 0;
-    case 32: {
-      const std::string map = text(s, a[1], "changelevel");
-      const std::string ent = text(s, a[2], "changelevel");
-      if (!vm_of(s).fault.empty() || s.changelevel_queued) return 0;
-      std::vector<uint8_t> probe;
-      if (s.opt.read_file != nullptr &&
-          !s.opt.read_file(s.opt.files_ctx, "maps/" + map + ".bsp", probe)) {
-        qvm_print(s, "Can't find maps/" + map + ".bsp");
-        return 0;
-      }
-      s.changelevel_queued = true;
-      s.command_buffer += "map " + map + (ent.empty() ? "" : " " + ent) + "\n";
-      return 0;
-    }
-    case 33:
-      logfrag(s, a[1], a[2]);
-      return 0;
-    case 34: {
-      const std::string key = text(s, a[2], "infokey");
-      if (!vm_of(s).fault.empty()) return 0;
-      put(s, a[3], a[4], infokey(s, a[1], key), "infokey");
-      return 0;
-    }
-    case 35:
-      multicast(s, va(a, 1), a[4]);
-      return 0;
-    case 36:
-      return 0;  // disableupdates: every client gets every update here
-    case 37:
-    case 38:
-    case 39:
-    case 40:
-    case 41:
-    case 42:
-    case 43:
-    case 44:
-      write(s, number, a);
-      return 0;
-    case 45:
-      return 0;  // flushsignon: the signon is one stream here
-    case 46: {
-      if (a[3] < 0) return fail(s, "memset: a negative count");
-      uint8_t* p = pg::qvm_ptr(vm_of(s), a[1], static_cast<uint32_t>(a[3]), "memset");
-      if (p != nullptr) std::memset(p, a[2] & 0xff, static_cast<size_t>(a[3]));
-      return a[1];
-    }
-    case 47: {
-      if (a[3] < 0) return fail(s, "memcpy: a negative count");
-      uint8_t* d = pg::qvm_ptr(vm_of(s), a[1], static_cast<uint32_t>(a[3]), "memcpy");
-      const uint8_t* src = pg::qvm_ptr(vm_of(s), a[2], static_cast<uint32_t>(a[3]), "memcpy");
-      if (d != nullptr && src != nullptr) std::memmove(d, src, static_cast<size_t>(a[3]));
-      return a[1];
-    }
-    case 48: {
-      if (a[3] < 0) return fail(s, "strncpy: a negative count");
-      uint8_t* d = pg::qvm_ptr(vm_of(s), a[1], static_cast<uint32_t>(a[3]), "strncpy");
-      const int64_t n = bounded_len(s, a[2], a[3], "strncpy");
-      if (d == nullptr || n < 0) return a[1];
-      std::memmove(d, vm_of(s).mem.data() + static_cast<uint32_t>(a[2]), static_cast<size_t>(n));
-      std::memset(d + n, 0, static_cast<size_t>(a[3] - n));
-      return a[1];
-    }
-    case 49:
-    case 50:
-    case 51:
-    case 52:
-    case 53:
-    case 54:
-    case 55:
-      return libm_call(number, a);
-    case 56:
-      return s.words.count;
-    case 57: {
-      const char* w = a[1] >= 0 && a[1] < s.words.count ? pg::word(s.words, a[1]) : "";
-      put(s, a[2], a[3], w, "argv");
-      return 0;
-    }
-    case 58:
-      trace(s, va(a, 1), va(a, 9), va(a, 12), va(a, 4), a[7], a[8], false);
-      return 0;
-    case 59:
-      return fs_open(s, a[1], a[2], a[3]);
-    case 60:
-      if (QvmFile* f = file_of(s, a[1])) close_file(*f);
-      return 0;
-    case 61:
-      return fs_read(s, a[1], a[2], a[3]);
-    case 62:
-      return fs_write(s, a[1], a[2], a[3]);
-    case 63:
-      return fs_seek(s, a[1], a[2], a[3]);
-    case 64: {
-      const QvmFile* f = file_of(s, a[1]);
-      return f == nullptr ? 0 : static_cast<int32_t>(f->write ? f->bytes.size() : f->pos);
-    }
-    case 65:
-      return fs_filelist(s, a[1], a[2], a[3], a[4], a[5]);
-    case 66:
-      cvar_set(s, text(s, a[1], "cvar_set_float"), float_text(fa(a, 2)));
-      return 0;
-    case 67: {
-      const ge::console::Cvar* c = s.cvars.find(text(s, a[1], "cvar_string"));
-      put(s, a[2], a[3], c == nullptr ? "" : c->value, "cvar_string");
-      return 0;
-    }
-    case 68:
-      return map_extension(s, a[1], a[2]);
-    case 69:
-      return compare(s, a[1], a[2], INT64_MAX / 2, false, "strcmp");
-    case 70:
-      return a[3] <= 0 ? 0 : compare(s, a[1], a[2], a[3], false, "strncmp");
-    case 71:
-      return compare(s, a[1], a[2], INT64_MAX / 2, true, "stricmp");
-    case 72:
-      return a[3] <= 0 ? 0 : compare(s, a[1], a[2], a[3], true, "strnicmp");
-    case 73:
-      return find(s, a[1], a[2], a[3]);
-    case 74:
-      run_lines(s);
-      return 0;
-    case 75:
-      qvm_print(s, text(s, a[1], "conprint"));
-      return 0;
-    case 76:
-      return readcmd(s, a[1], a[2], a[3]);
-    case 77:
-      redirectcmd(s, a[1], a[2]);
-      return 0;
-    case 78:
-      return add_bot(s, a[1], a[2], a[3], a[4]);
-    case 79:
-      remove_bot(s, a[1]);
-      return 0;
-    case 80:
-      set_bot_userinfo(s, a[1], a[2], a[3]);
-      return 0;
-    case 81:
-      set_bot_cmd(s, a);
-      return 0;
-    case 82:
-      return strftime_(s, a[1], a[2], a[3], a[4]);
-    case 83:
-      put(s, a[1], a[2], s.words.args, "args");
-      return 0;
-    case 84: {
-      const std::string t = text(s, a[1], "tokenize");
-      pg::tokenize_words(t.c_str(), s.words);
-      return s.words.count;
-    }
-    case 85:
-      return strlcpy_(s, a[1], a[2], a[3]);
-    case 86:
-      return strlcat_(s, a[1], a[2], a[3]);
-    case 87:
-      makevectors(s, a[1]);
-      return 0;
-    case 88:
-      return nextclient(s, a[1]);
-    case 89:
-      return precache_vwep(s, a[1]);
-    case 90: {
-      const bool want = a[1] != 0;
-      if (want != s.paused) qvm_pause(s, -1, want);
-      return 0;
-    }
-    case 91:
-      setuserinfo(s, a[1], a[2], a[3], a[4]);
-      return 0;
-    case 92:
-      return movetogoal(s, fa(a, 1));
-    case 93: {
-      const int viewer = number_arg(s, a[1], "visibleto");
-      return viewer < 0 ? 0 : visibleto(s, viewer, a[2], a[3], a[4]);
-    }
-    default:
-      break;
+  if (const int e = number_arg(s, a[1], "checkbottom"); e >= 0) {
+    sim::qvm_flush(q);
+    return check_bottom(s.sv, e) ? 1 : 0;
   }
+  return 0;
+}
+
+int32_t call_pointcontents(QvmServer& s, const int32_t* a) {
+  return has_entities(s, "pointcontents") ? sh::world_contents(s.sv, va(a, 1)) : 0;
+}
+
+int32_t call_nextent(QvmServer& s, const int32_t* a) { return nextent(s, a[1]); }
+
+int32_t call_aim(QvmServer&, const int32_t*) { return 0; }
+
+int32_t call_makestatic(QvmServer& s, const int32_t* a) {
+  if (const int e = number_arg(s, a[1], "makestatic"); e >= 0) makestatic(s, e);
+  return 0;
+}
+
+int32_t call_setspawnparms(QvmServer& s, const int32_t* a) {
+  if (const int e = number_arg(s, a[1], "setspawnparms"); e >= 0) setspawnparms(s, e);
+  return 0;
+}
+
+int32_t call_changelevel(QvmServer& s, const int32_t* a) {
+  const std::string map = text(s, a[1], "changelevel");
+  const std::string ent = text(s, a[2], "changelevel");
+  if (!vm_of(s).fault.empty() || s.changelevel_queued) return 0;
+  std::vector<uint8_t> probe;
+  if (s.opt.read_file != nullptr &&
+      !s.opt.read_file(s.opt.files_ctx, "maps/" + map + ".bsp", probe)) {
+    qvm_print(s, "Can't find maps/" + map + ".bsp");
+    return 0;
+  }
+  s.changelevel_queued = true;
+  s.command_buffer += "map " + map + (ent.empty() ? "" : " " + ent) + "\n";
+  return 0;
+}
+
+int32_t call_logfrag(QvmServer& s, const int32_t* a) {
+  logfrag(s, a[1], a[2]);
+  return 0;
+}
+
+int32_t call_infokey(QvmServer& s, const int32_t* a) {
+  const std::string key = text(s, a[2], "infokey");
+  if (!vm_of(s).fault.empty()) return 0;
+  put(s, a[3], a[4], infokey(s, a[1], key), "infokey");
+  return 0;
+}
+
+int32_t call_multicast(QvmServer& s, const int32_t* a) {
+  multicast(s, va(a, 1), a[4]);
+  return 0;
+}
+
+int32_t call_disableupdates(QvmServer&, const int32_t*) {
+  return 0;  // disableupdates: every client gets every update here
+}
+
+int32_t call_flushsignon(QvmServer&, const int32_t*) {
+  return 0;  // flushsignon: the signon is one stream here
+}
+
+int32_t call_memset(QvmServer& s, const int32_t* a) {
+  if (a[3] < 0) return fail(s, "memset: a negative count");
+  uint8_t* p = pg::qvm_ptr(vm_of(s), a[1], static_cast<uint32_t>(a[3]), "memset");
+  if (p != nullptr) std::memset(p, a[2] & 0xff, static_cast<size_t>(a[3]));
+  return a[1];
+}
+
+int32_t call_memcpy(QvmServer& s, const int32_t* a) {
+  if (a[3] < 0) return fail(s, "memcpy: a negative count");
+  uint8_t* d = pg::qvm_ptr(vm_of(s), a[1], static_cast<uint32_t>(a[3]), "memcpy");
+  const uint8_t* src = pg::qvm_ptr(vm_of(s), a[2], static_cast<uint32_t>(a[3]), "memcpy");
+  if (d != nullptr && src != nullptr) std::memmove(d, src, static_cast<size_t>(a[3]));
+  return a[1];
+}
+
+int32_t call_strncpy(QvmServer& s, const int32_t* a) {
+  if (a[3] < 0) return fail(s, "strncpy: a negative count");
+  uint8_t* d = pg::qvm_ptr(vm_of(s), a[1], static_cast<uint32_t>(a[3]), "strncpy");
+  const int64_t n = bounded_len(s, a[2], a[3], "strncpy");
+  if (d == nullptr || n < 0) return a[1];
+  std::memmove(d, vm_of(s).mem.data() + static_cast<uint32_t>(a[2]), static_cast<size_t>(n));
+  std::memset(d + n, 0, static_cast<size_t>(a[3] - n));
+  return a[1];
+}
+
+int32_t call_argc(QvmServer& s, const int32_t*) { return s.words.count; }
+
+int32_t call_argv(QvmServer& s, const int32_t* a) {
+  const char* w = a[1] >= 0 && a[1] < s.words.count ? pg::word(s.words, a[1]) : "";
+  put(s, a[2], a[3], w, "argv");
+  return 0;
+}
+
+int32_t call_tracecapsule(QvmServer& s, const int32_t* a) {
+  trace(s, va(a, 1), va(a, 9), va(a, 12), va(a, 4), a[7], a[8], false);
+  return 0;
+}
+
+int32_t call_fs_open(QvmServer& s, const int32_t* a) { return fs_open(s, a[1], a[2], a[3]); }
+
+int32_t call_fs_close(QvmServer& s, const int32_t* a) {
+  if (QvmFile* f = file_of(s, a[1])) close_file(*f);
+  return 0;
+}
+
+int32_t call_fs_read(QvmServer& s, const int32_t* a) { return fs_read(s, a[1], a[2], a[3]); }
+
+int32_t call_fs_write(QvmServer& s, const int32_t* a) { return fs_write(s, a[1], a[2], a[3]); }
+
+int32_t call_fs_seek(QvmServer& s, const int32_t* a) { return fs_seek(s, a[1], a[2], a[3]); }
+
+int32_t call_fs_tell(QvmServer& s, const int32_t* a) {
+  const QvmFile* f = file_of(s, a[1]);
+  return f == nullptr ? 0 : static_cast<int32_t>(f->write ? f->bytes.size() : f->pos);
+}
+
+int32_t call_fs_filelist(QvmServer& s, const int32_t* a) {
+  return fs_filelist(s, a[1], a[2], a[3], a[4], a[5]);
+}
+
+int32_t call_cvar_set_float(QvmServer& s, const int32_t* a) {
+  cvar_set(s, text(s, a[1], "cvar_set_float"), float_text(fa(a, 2)));
+  return 0;
+}
+
+int32_t call_cvar_string(QvmServer& s, const int32_t* a) {
+  const ge::console::Cvar* c = s.cvars.find(text(s, a[1], "cvar_string"));
+  put(s, a[2], a[3], c == nullptr ? "" : c->value, "cvar_string");
+  return 0;
+}
+
+int32_t call_map_extension(QvmServer& s, const int32_t* a) { return map_extension(s, a[1], a[2]); }
+
+int32_t call_strcmp(QvmServer& s, const int32_t* a) {
+  return compare(s, a[1], a[2], INT64_MAX / 2, false, "strcmp");
+}
+
+int32_t call_strncmp(QvmServer& s, const int32_t* a) {
+  return a[3] <= 0 ? 0 : compare(s, a[1], a[2], a[3], false, "strncmp");
+}
+
+int32_t call_stricmp(QvmServer& s, const int32_t* a) {
+  return compare(s, a[1], a[2], INT64_MAX / 2, true, "stricmp");
+}
+
+int32_t call_strnicmp(QvmServer& s, const int32_t* a) {
+  return a[3] <= 0 ? 0 : compare(s, a[1], a[2], a[3], true, "strnicmp");
+}
+
+int32_t call_find(QvmServer& s, const int32_t* a) { return find(s, a[1], a[2], a[3]); }
+
+int32_t call_executecmd(QvmServer& s, const int32_t*) {
+  run_lines(s);
+  return 0;
+}
+
+int32_t call_conprint(QvmServer& s, const int32_t* a) {
+  qvm_print(s, text(s, a[1], "conprint"));
+  return 0;
+}
+
+int32_t call_readcmd(QvmServer& s, const int32_t* a) { return readcmd(s, a[1], a[2], a[3]); }
+
+int32_t call_redirectcmd(QvmServer& s, const int32_t* a) {
+  redirectcmd(s, a[1], a[2]);
+  return 0;
+}
+
+int32_t call_add_bot(QvmServer& s, const int32_t* a) { return add_bot(s, a[1], a[2], a[3], a[4]); }
+
+int32_t call_remove_bot(QvmServer& s, const int32_t* a) {
+  remove_bot(s, a[1]);
+  return 0;
+}
+
+int32_t call_set_bot_userinfo(QvmServer& s, const int32_t* a) {
+  set_bot_userinfo(s, a[1], a[2], a[3]);
+  return 0;
+}
+
+int32_t call_set_bot_cmd(QvmServer& s, const int32_t* a) {
+  set_bot_cmd(s, a);
+  return 0;
+}
+
+int32_t call_strftime(QvmServer& s, const int32_t* a) {
+  return strftime_(s, a[1], a[2], a[3], a[4]);
+}
+
+int32_t call_args(QvmServer& s, const int32_t* a) {
+  put(s, a[1], a[2], s.words.args, "args");
+  return 0;
+}
+
+int32_t call_tokenize(QvmServer& s, const int32_t* a) {
+  const std::string t = text(s, a[1], "tokenize");
+  pg::tokenize_words(t.c_str(), s.words);
+  return s.words.count;
+}
+
+int32_t call_strlcpy(QvmServer& s, const int32_t* a) { return strlcpy_(s, a[1], a[2], a[3]); }
+
+int32_t call_strlcat(QvmServer& s, const int32_t* a) { return strlcat_(s, a[1], a[2], a[3]); }
+
+int32_t call_makevectors(QvmServer& s, const int32_t* a) {
+  makevectors(s, a[1]);
+  return 0;
+}
+
+int32_t call_nextclient(QvmServer& s, const int32_t* a) { return nextclient(s, a[1]); }
+
+int32_t call_precache_vwep_model(QvmServer& s, const int32_t* a) { return precache_vwep(s, a[1]); }
+
+int32_t call_setpause(QvmServer& s, const int32_t* a) {
+  const bool want = a[1] != 0;
+  if (want != s.paused) qvm_pause(s, -1, want);
+  return 0;
+}
+
+int32_t call_setuserinfo(QvmServer& s, const int32_t* a) {
+  setuserinfo(s, a[1], a[2], a[3], a[4]);
+  return 0;
+}
+
+int32_t call_movetogoal(QvmServer& s, const int32_t* a) { return movetogoal(s, fa(a, 1)); }
+
+int32_t call_visibleto(QvmServer& s, const int32_t* a) {
+  const int viewer = number_arg(s, a[1], "visibleto");
+  return viewer < 0 ? 0 : visibleto(s, viewer, a[2], a[3], a[4]);
+}
+
+// THE SERVER'S ANSWERS, by the call's number: the call's name and its answer.
+struct Answer {
+  const char* name;
+  Call run;
+};
+constexpr Answer kCalls[] = {
+    {"api_version", call_api_version},
+    {"dprint", call_dprint},
+    {"error", call_error},
+    {"entity_token", call_entity_token},
+    {"spawn", call_spawn},
+    {"remove", call_remove},
+    {"precache_sound", call_precache_sound},
+    {"precache_model", call_precache_model},
+    {"lightstyle", call_lightstyle},
+    {"setorigin", call_setorigin},
+    {"setsize", call_setsize},
+    {"setmodel", call_setmodel},
+    {"bprint", call_bprint},
+    {"sprint", call_sprint},
+    {"centerprint", call_centerprint},
+    {"ambientsound", call_ambientsound},
+    {"sound", call_sound},
+    {"traceline", call_traceline},
+    {"checkclient", call_checkclient},
+    {"stuffcmd", call_stuffcmd},
+    {"localcmd", call_localcmd},
+    {"cvar", call_cvar},
+    {"cvar_set", call_cvar_set},
+    {"findradius", call_findradius},
+    {"walkmove", call_walkmove},
+    {"droptofloor", call_droptofloor},
+    {"checkbottom", call_checkbottom},
+    {"pointcontents", call_pointcontents},
+    {"nextent", call_nextent},
+    {"aim", call_aim},
+    {"makestatic", call_makestatic},
+    {"setspawnparms", call_setspawnparms},
+    {"changelevel", call_changelevel},
+    {"logfrag", call_logfrag},
+    {"infokey", call_infokey},
+    {"multicast", call_multicast},
+    {"disableupdates", call_disableupdates},
+    {"writebyte", write_call},
+    {"writechar", write_call},
+    {"writeshort", write_call},
+    {"writelong", write_call},
+    {"writeangle", write_call},
+    {"writecoord", write_call},
+    {"writestring", write_call},
+    {"writeentity", write_call},
+    {"flushsignon", call_flushsignon},
+    {"memset", call_memset},
+    {"memcpy", call_memcpy},
+    {"strncpy", call_strncpy},
+    {"sin", maths_call},
+    {"cos", maths_call},
+    {"atan2", maths_call},
+    {"sqrt", maths_call},
+    {"floor", maths_call},
+    {"ceil", maths_call},
+    {"acos", maths_call},
+    {"argc", call_argc},
+    {"argv", call_argv},
+    {"tracecapsule", call_tracecapsule},
+    {"fs_open", call_fs_open},
+    {"fs_close", call_fs_close},
+    {"fs_read", call_fs_read},
+    {"fs_write", call_fs_write},
+    {"fs_seek", call_fs_seek},
+    {"fs_tell", call_fs_tell},
+    {"fs_filelist", call_fs_filelist},
+    {"cvar_set_float", call_cvar_set_float},
+    {"cvar_string", call_cvar_string},
+    {"map_extension", call_map_extension},
+    {"strcmp", call_strcmp},
+    {"strncmp", call_strncmp},
+    {"stricmp", call_stricmp},
+    {"strnicmp", call_strnicmp},
+    {"find", call_find},
+    {"executecmd", call_executecmd},
+    {"conprint", call_conprint},
+    {"readcmd", call_readcmd},
+    {"redirectcmd", call_redirectcmd},
+    {"add_bot", call_add_bot},
+    {"remove_bot", call_remove_bot},
+    {"set_bot_userinfo", call_set_bot_userinfo},
+    {"set_bot_cmd", call_set_bot_cmd},
+    {"strftime", call_strftime},
+    {"args", call_args},
+    {"tokenize", call_tokenize},
+    {"strlcpy", call_strlcpy},
+    {"strlcat", call_strlcat},
+    {"makevectors", call_makevectors},
+    {"nextclient", call_nextclient},
+    {"precache_vwep_model", call_precache_vwep_model},
+    {"setpause", call_setpause},
+    {"setuserinfo", call_setuserinfo},
+    {"movetogoal", call_movetogoal},
+    {"visibleto", call_visibleto},
+};
+
+int32_t dispatch(QvmServer& s, int number, const int32_t* a) {
+  if (number >= 0 && number < static_cast<int>(std::size(kCalls))) return kCalls[number].run(s, a);
   if (number >= 256 && number < 512) {
     switch (s.bound[number - 256]) {
       case kBindMapExt:
@@ -1833,7 +1920,7 @@ int32_t qvm_syscall(void* user, pg::Qvm& /*vm*/, const int32_t* args) {
 }
 
 const char* qvm_syscall_name(int number) {
-  if (number >= 0 && number < 94) return kNames[number];
+  if (number >= 0 && number < static_cast<int>(std::size(kCalls))) return kCalls[number].name;
   if (number >= 256 && number < 512) return "extension";
   return "";
 }

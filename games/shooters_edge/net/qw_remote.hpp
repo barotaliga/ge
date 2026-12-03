@@ -104,6 +104,10 @@
 #include "shooters_edge/net/qw_watch.hpp"
 #include "shooters_edge/net/remote_weapon.hpp"
 
+namespace ge::vfs {
+struct SearchPath;
+}  // namespace ge::vfs
+
 namespace shooters_edge::net {
 
 inline constexpr int kTickUs = 13000;    // a move's length: the server's frame
@@ -317,6 +321,9 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   std::function<bool(std::vector<uint8_t>& out)> snap_take;
   bool snap_grabbing = false;
   bool allow_snap = true;  // scr_allowsnap
+  // The game's mounted files (null: not told), for a module whose servers check a client's
+  // packs (Quake III Arena's: q3/net/q3_remote.hpp).
+  const ge::vfs::SearchPath* packs_from = nullptr;
   gn::Address server;
   bool active = false;
   bool left = false;  // a server was left (dropped or let go) since the window last took this
