@@ -34,7 +34,7 @@ void start_face(Q3TvRelay& r) {
 void forget(Q3TvRelay& r) {
   r.stream.clear();
   r.have_header = false;
-  r.at = r.taken = 0;
+  r.at = 0;
   r.steps.clear();
   r.anchored = false;
   r.started = false;
@@ -45,6 +45,7 @@ void dial(Q3TvRelay& r, int64_t now_us) {
   r.up = std::make_unique<ge::tv::TvClient>();
   ge::tv::tv_client_init(*r.up, *r.up_port, r.server, r.config.face.name, false,
                          r.config.seed + uint64_t(r.dials), now_us);
+  r.up->watch.keep = false;  // a broadcast has no end: its bytes are held here only until read
   r.dials++;
   r.retry_at_us = -1;
   r.last_bytes_us = now_us;
@@ -65,8 +66,13 @@ bool read_blocks(Q3TvRelay& r, std::string& error) {
   for (;;) {
     rp::BlockPeek peek;
     const int whole = rp::peek_block(r.stream, r.at, peek, error);
-    if (whole == 0) return true;
-    if (whole < 0) return error.empty();
+    if (whole <= 0) {
+      if (r.file.empty()) {  // a live source's read bytes are let go
+        r.stream.erase(r.stream.begin(), r.stream.begin() + std::ptrdiff_t(r.at));
+        r.at = 0;
+      }
+      return whole == 0 || error.empty();
+    }
     reader.at = r.at;
     rp::Block block;
     if (!rp::next_block(reader, block, error)) return false;
@@ -125,10 +131,8 @@ void from_server(Q3TvRelay& r, int64_t now_us) {
   }
   ge::tv::TvClient& up = *r.up;
   ge::tv::tv_client_update(up, now_us);
-  const std::vector<uint8_t>& got = up.watch.stream;
-  if (got.size() > r.taken) {
-    r.stream.insert(r.stream.end(), got.begin() + std::ptrdiff_t(r.taken), got.end());
-    r.taken = got.size();
+  for (const std::vector<uint8_t>& bytes : up.fresh) {
+    r.stream.insert(r.stream.end(), bytes.begin(), bytes.end());
     r.last_bytes_us = now_us;
   }
   std::string lost;

@@ -17,6 +17,7 @@
 #include "server/record.hpp"
 #include "server/server.hpp"
 #include "server/spectators.hpp"
+#include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
@@ -221,6 +222,38 @@ TEST(a_finished_recording_is_played_round_and_round_and_another_games_bytes_are_
   const std::vector<uint8_t> junk(4096, uint8_t{7});
   CHECK(!q3_tv_relay_play(other, face, junk, {}, error));
   CHECK_MSG(error.find("Quake III Arena") != std::string::npos, error);
+}
+
+// The game's row of the module table, which `setv +set fs_basegame q3` asks.
+TEST(the_modules_tv_opens_on_a_recording_and_says_what_it_needs_otherwise) {
+  const NetModule* module = net_module("q3");
+  CHECK(module != nullptr);
+  if (module == nullptr) return;
+  Match m("ge_q3_tv_relay_module");
+  if (m.server.state == nullptr) return;
+  m.run(3, [](int64_t) {});
+  gs::record_finish(m.rec, m.server);
+  ModuleTv tv;
+  std::string said, error, next;
+  CHECK(!module->tv_open(TvOpen{}, tv, said, error, next));
+  CHECK(next.find("--server=") != std::string::npos && next.find(".ged") != std::string::npos);
+  TvOpen open;
+  open.bind = gn::loopback_v4(47961);
+  open.demo = "match.ged";
+  open.demo_bytes = {1, 2, 3, 4};
+  CHECK(!module->tv_open(open, tv, said, error, next) && tv.node == nullptr);
+  CHECK(error.find("match.ged") == 0);
+  open.demo_bytes = m.rec.bytes;
+  CHECK_MSG(module->tv_open(open, tv, said, error, next), error);
+  if (tv.node == nullptr) return;
+  CHECK(said.find("round and round") != std::string::npos);
+  std::vector<std::string> log;
+  for (int64_t now_us = 0; now_us < 1'500'000; now_us += 5000) tv.update(tv.node, now_us, log);
+  const std::string status = tv.status(tv.node);
+  CHECK_MSG(
+      status.find("hall") != std::string::npos && status.find("0 viewers") != std::string::npos,
+      status);
+  tv.close(tv.node);
 }
 
 }  // namespace

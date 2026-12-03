@@ -61,7 +61,6 @@ struct Q3TvRelay {
   bool have_header = false;
   ge::replay::StreamHeader header;  // the stream's tracks, kept from its first bytes
   size_t at = 0;
-  size_t taken = 0;  // of the source's bytes, those already in `stream`
   struct Step {
     int64_t time_ms = 0;
     bool keyframe = false;
