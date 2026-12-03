@@ -8,9 +8,13 @@
 // ge:test tests/shooters_edge_q3_game_screen_test.cpp
 #include <algorithm>
 #include <memory>
+#include <string>
+#include <utility>
 
 #include "check.hpp"
+#include "console/console.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -203,6 +207,21 @@ TEST(the_huds_switches_are_settings_under_the_games_own_names) {
   for (int i = 1; i <= 30; ++i)
     screen->draw_recorded(dl, frame(5000 + i), nullptr, 0, 10.0 + i / 60.0, 640, 480, "");
   CHECK(says(q3.ops, "60fps"));
+}
+
+TEST(the_games_own_spellings_of_the_recording_commands_run_ours) {
+  ge::console::Console c;
+  const auto nothing = [](ge::console::Console&, const ge::console::Args&) {};
+  c.add_command("stop", "stop: Stops the recording.", nothing);
+  c.add_command("playdemo", "playdemo <file>: Plays a recording.", nothing);
+  client::GameCvarValues values;
+  client::add_q3_cvars(c, values, client::GameBindings{});
+  const auto names = c.command_synonyms();
+  const auto has = [&](const char* theirs, const char* ours) {
+    return std::find(names.begin(), names.end(),
+                     std::pair<std::string, std::string>(theirs, ours)) != names.end();
+  };
+  CHECK(has("stoprecord", "stop") && has("demo", "playdemo"));
 }
 
 }  // namespace
