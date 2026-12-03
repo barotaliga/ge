@@ -19,6 +19,7 @@
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/net/q3_browse.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_demo_convert.hpp"
@@ -151,6 +152,27 @@ void browse_page(menu::ServersPage& page) {
 }
 
 std::string stopped(const std::string&, int64_t) { return "Stopped demo."; }
+
+// ONE EYE OF A MATCH A SERVER KEPT, for the demo reader (q3/client/q3_demo_play.hpp): handed to
+// it when this file is linked, since the reader may not reach up to the broadcast's code.
+int replay_eye(std::span<const uint8_t> replay, int player, std::vector<uint8_t>& out,
+               std::string& error) {
+  std::vector<int> players;
+  std::string why;
+  if (!q3_replay_players(replay, players, why)) return 0;
+  if (players.empty()) {
+    error = "no one plays in the match the replay file holds";
+    return -1;
+  }
+  Q3ConvertNotes notes;
+  if (q3_replay_to_demo(replay, player, out, notes, error)) return 1;
+  error += "; the match holds players";
+  for (const int p : players) error += " " + std::to_string(p);
+  return -1;
+}
+const struct EyeHandedOver {
+  EyeHandedOver() { client::q3_set_replay_eye(&replay_eye); }
+} kEyeHandedOver;
 
 // A CLIENT RECORDING INTO A REPLAY FILE, OR ONE EYE OF A REPLAY FILE OUT (q3_demo_convert.hpp).
 int demo_convert(std::span<const uint8_t> in, std::string_view to_ext, int pov,
