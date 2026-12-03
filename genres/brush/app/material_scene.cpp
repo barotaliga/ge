@@ -307,6 +307,19 @@ std::string picture_key(std::string_view name, bool mipmaps, bool picmip, bool c
   return key;
 }
 
+// A material cut down to the drawn stages `kept` marks, a bit a stage. A first stage that goes
+// takes the two-layer join with it.
+void keep_stages(Material& m, uint32_t kept) {
+  std::vector<Stage> left;
+  const int drawn = m.drawn();
+  for (int i = 0; i < drawn; ++i) {
+    if (i < 32 && (kept >> i & 1u) != 0) left.push_back(std::move(m.stages[size_t(i)]));
+  }
+  if ((kept & 1u) == 0) m.combine = Combine::none;
+  m.stages = std::move(left);
+  m.passes = int(m.stages.size());
+}
+
 struct Builder {
   const MaterialBook& book;
   const PictureSource& source;
@@ -360,17 +373,19 @@ struct Builder {
   }
 
   // The map's texture `texture`, named `name`, lit as `lit`: a row of the scene's materials.
-  uint32_t material(uint32_t texture, const std::string& name, Lit lit) {
+  // `kept`: its stages the scene draws, a bit a stage.
+  uint32_t material(uint32_t texture, const std::string& name, Lit lit, uint32_t kept = ~0u) {
     const auto key = std::make_pair(texture, lit);
     if (const auto it = materials.find(key); it != materials.end()) return it->second;
     const auto row = uint32_t(scene.materials.size());
-    scene.materials.push_back(made_for(name, lit));
+    scene.materials.push_back(made_for(name, lit, Unread::stand_in, kept));
     materials.emplace(key, row);
     return row;
   }
 
   // The material `name` is drawn by, lit as `lit` when no script defines it, with its pictures.
-  SceneMaterial made_for(const std::string& name, Lit lit, Unread unread = Unread::stand_in) {
+  SceneMaterial made_for(const std::string& name, Lit lit, Unread unread = Unread::stand_in,
+                         uint32_t kept = ~0u) {
     SceneMaterial made;
     const Material* scripted = book.find(name);
     const Material* part = scripted != nullptr && scripted->refused() && unread == Unread::part_read
@@ -381,7 +396,7 @@ struct Builder {
       ++scene.scripted;
     } else {
       std::optional<Material> plain;
-      if (scripted == nullptr) {
+      if (scripted == nullptr && !name.empty()) {
         MaterialFiles has;
         has.has_picture = [this](std::string_view n) { return file(n) != nullptr; };
         MaterialOptions joined;
@@ -394,6 +409,7 @@ struct Builder {
         ++scene.stand_ins;
       made.material = plain ? std::move(*plain) : default_material();
     }
+    if (kept != ~0u) keep_stages(made.material, kept);
     const int drawn = made.material.drawn();
     made.pictures.resize(size_t(drawn));
     for (int s = 0; s < drawn; ++s) {
@@ -564,6 +580,11 @@ ScenePortal portal_of(const Map& map, const Surface& s) {
     for (int k = 0; k < 3; ++k) portal.plane[k] = float(reach > 0 ? normal[k] / reach : normal[k]);
   }
   portal.plane[3] = on[0] * portal.plane[0] + on[1] * portal.plane[1] + on[2] * portal.plane[2];
+  double sum[3] = {};
+  for (uint32_t i = 0; i < s.count; ++i) {
+    for (int k = 0; k < 3; ++k) sum[k] += map.vertices[corner[i]].pos[k];
+  }
+  for (int k = 0; k < 3; ++k) portal.middle[k] = float(sum[k] / s.count);
   return portal;
 }
 
@@ -864,6 +885,21 @@ StageRecord fill_fog_pass(const Material& m, const SceneFog& volume, const Stage
   return r;
 }
 
+StageRecord fill_light_pass(const Material& m, float seconds, const float at[3], float radius,
+                            const float colour[3]) {
+  StageRecord r;
+  if (m.clamp_time != 0 && seconds >= m.clamp_time) seconds = m.clamp_time;
+  set_all(r.sign, 0);
+  for (int k = 0; k < 3; ++k) r.add[k] = colour[k] * 255.0f;
+  r.add[3] = 255;
+  r.light = 1;
+  r.layers[0].coords = 6;
+  std::copy_n(at, 3, r.layers[0].s_axis);
+  r.layers[0].s_axis[3] = radius;
+  fill_deforms(m, seconds, &r);
+  return r;
+}
+
 void sprite_quad(const MaterialScene& scene, const SceneQuad& quad, int sprites,
                  const float forward[3], const float left[3], const float up[3],
                  SceneVertex out[4]) {
@@ -954,7 +990,7 @@ bool patch_columns(const MaterialScene& scene, const ScenePatch& patch, const fl
 
 RunDrawn run_drawn(const MaterialScene& scene, const SceneRun& run, const SceneSight* sight,
                    const float eye[3], const float ahead[3], std::vector<uint32_t>* out,
-                   uint32_t* faces_out) {
+                   uint32_t* faces_out, bool patches_whole) {
   const size_t mark = out->size();
   // A material that moves its vertices draws outside its surfaces' boxes.
   const bool boxed = sight != nullptr && scene.materials[run.material].material.deforms.empty();
@@ -984,7 +1020,7 @@ RunDrawn run_drawn(const MaterialScene& scene, const SceneRun& run, const SceneS
     const SceneFace& face = scene.faces[run.first_face + f];
     const bool seen = in_sight(face);
     const ScenePatch* patch =
-        seen && face.patch >= 0 ? &scene.patches[size_t(face.patch)] : nullptr;
+        seen && !patches_whole && face.patch >= 0 ? &scene.patches[size_t(face.patch)] : nullptr;
     if (seen && (patch == nullptr || patch_columns(scene, *patch, eye, ahead, &kept))) continue;
     settle(face.first);
     if (patch != nullptr) patch_mesh_indices(kept, patch->cols, patch->rows, patch->vertex, out);
@@ -1021,8 +1057,43 @@ StageRecord fill_stage(const Material& m, int stage, float seconds, const Materi
   return r;
 }
 
+int over_parts(const Stage& stage, OverPart out[2]) {
+  // The frame's alpha reads 1, so a factor of it is one or nothing.
+  const auto plain = [](Factor f, Factor unset) {
+    switch (f) {
+      case Factor::unset:
+        return unset;
+      case Factor::dst_alpha:
+        return Factor::one;
+      case Factor::one_minus_dst_alpha:
+      case Factor::src_alpha_saturate:
+        return Factor::zero;
+      default:
+        return f;
+    }
+  };
+  const Factor src = plain(stage.src, Factor::one), dst = plain(stage.dst, Factor::zero);
+  const bool scales_frame =
+      src == Factor::zero || src == Factor::dst_colour || src == Factor::one_minus_dst_colour;
+  const bool dst_reads_colour = dst == Factor::src_colour || dst == Factor::one_minus_src_colour;
+  const OverColour as_factor =
+      dst == Factor::one_minus_src_colour ? OverColour::factor_left : OverColour::factor;
+  if (scales_frame) {
+    out[0] = {src, dst, as_factor};
+    return 1;
+  }
+  if (!dst_reads_colour) {
+    out[0] = {src, dst, OverColour::light};
+    return 1;
+  }
+  out[0] = {Factor::zero, dst, as_factor};
+  out[1] = {src, Factor::one, OverColour::light};
+  return 2;
+}
+
 bool build_material_scene(const Map& map, const MaterialBook& book, const PictureSource& pictures,
-                          const MaterialLook& look, MaterialScene* out, std::string* why) {
+                          const MaterialLook& look, MaterialScene* out, std::string* why,
+                          std::span<const uint32_t> only) {
   *out = {};
   if (map.family != Family::v46) {
     if (why != nullptr) {
@@ -1098,6 +1169,9 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
       ++scene.hidden_surfaces;
       continue;
     }
+    // A surface with no stage kept is still drawn where it lies in fog: the fog's own pass.
+    const uint32_t kept = s.texture < only.size() ? only[s.texture] : ~0u;
+    if (kept == 0 && s.fog < 0) continue;
     // A mesh is lit by its vertices whatever page its face names; a face or a patch by its
     // page, or with none as a thing that moves is: by the light grid.
     const bool mesh = s.kind == SurfaceKind::mesh;
@@ -1106,7 +1180,8 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
     const uint32_t use =
         first_use.emplace(std::make_pair(s.texture, mesh ? -3 : page), uint32_t(first_use.size()))
             .first->second;
-    const uint32_t material = b.material(s.texture, map.textures[s.texture].name, lit);
+    const uint32_t material = b.material(s.texture, map.textures[s.texture].name, lit, kept);
+    if (kept == 0 && scene.materials[material].material.fog_pass == FogPass::none) continue;
     const Key key{
         scene.materials[material].material.sort, use, uint32_t(model_of[i]), s.fog, material, page};
     grouped[key].push_back(uint32_t(i));
@@ -1198,6 +1273,18 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
     std::memcpy(scene.maxs, map.models[0].maxs, sizeof scene.maxs);
   }
   return true;
+}
+
+int32_t fog_around(std::span<const Fog> fogs, const float middle[3], float radius) {
+  for (size_t f = 0; f < fogs.size(); ++f) {
+    const Fog& fog = fogs[f];
+    bool apart = false;
+    for (int a = 0; a < 3 && !apart; ++a) {
+      apart = middle[a] - radius >= fog.maxs[a] || middle[a] + radius <= fog.mins[a];
+    }
+    if (!apart) return int32_t(f);
+  }
+  return -1;
 }
 
 uint32_t add_entity_material(MaterialScene& scene, const MaterialBook& book,

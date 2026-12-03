@@ -101,6 +101,40 @@ TEST(an_entity_takes_the_least_light_the_cap_and_the_way_in_its_own_axes) {
   CHECK(none.toward[2] > 0.8f && none.toward[0] > 0.4f);
 }
 
+TEST(a_moving_light_adds_to_the_one_sided_light_and_pulls_its_way) {
+  const br::LightGrid g = sample_grid();
+  ba::MaterialLook look;
+  const float place[3] = {0, 0, 0};
+  const ba::EntityLight plain = ba::entity_light(g, look, place, kPlain);
+  // 100 units along x at radius 200: 16 * 200 * 200 / (100 * 100) = 64 levels of its colour.
+  ba::MovingLight lamp;
+  lamp.origin[0] = 100;
+  lamp.radius = 200;
+  lamp.colour[0] = 0.25f, lamp.colour[1] = 0.5f, lamp.colour[2] = 1;
+  const ba::EntityLight lit = ba::entity_light(g, look, place, kPlain, {&lamp, 1});
+  CHECK_BITS(lit.directed[0], plain.directed[0] + 16);
+  CHECK_BITS(lit.directed[1], plain.directed[1] + 32);
+  CHECK_BITS(lit.directed[2], plain.directed[2] + 64);
+  for (int k = 0; k < 3; ++k) CHECK_BITS(lit.ambient[k], plain.ambient[k]);
+  // The way leans from straight up toward the lamp: the map's light pulls by its own strength
+  // (150 here), the lamp by 64.
+  const float strength =
+      std::sqrt(plain.directed[0] * plain.directed[0] + plain.directed[1] * plain.directed[1] +
+                plain.directed[2] * plain.directed[2]);
+  const float whole = std::sqrt(strength * strength + 64.0f * 64.0f);
+  CHECK(std::fabs(lit.toward[0] - 64 / whole) < 1e-4f);
+  CHECK(std::fabs(lit.toward[2] - strength / whole) < 1e-4f);
+  // Where the entity itself stands a light counts as 16 units off (16 * 200 * 200 / 256 = 2500)
+  // and leans the way nowhere; one with no radius adds nothing.
+  lamp.origin[0] = 0;
+  const ba::EntityLight worn = ba::entity_light(g, look, place, kPlain, {&lamp, 1});
+  CHECK_BITS(worn.directed[2], plain.directed[2] + 2500);
+  CHECK(std::fabs(worn.toward[2] - plain.toward[2]) < 1e-5f);
+  lamp.radius = 0;
+  const ba::EntityLight none = ba::entity_light(g, look, place, kPlain, {&lamp, 1});
+  CHECK_BITS(none.directed[2], plain.directed[2]);
+}
+
 TEST(a_vertex_is_lit_by_how_squarely_it_faces_the_light) {
   const br::LightGrid g = sample_grid();
   ba::MaterialLook look;

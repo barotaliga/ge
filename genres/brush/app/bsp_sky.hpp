@@ -126,6 +126,11 @@ bool dark_sky(const SkyPick& pick, brush::Family family);
 // tint and cover keep; once the sun is 6 degrees under the horizon the hour is `night` (the map's
 // own classic night, its moon on the far side of the sky from the sun).
 void at_hour(SkyPick& pick, const SkyPick& night, double hour);
+// THE SUN WHERE THE MAP'S OWN SKY HAS IT: by day, the sun at the bearing a 46 map's sky names
+// (`map_degrees`: from the map's +x toward its +y) and `elevation` degrees up, as the map's
+// light was worked out under. False, with the pick untouched, at night (the sun is down) and for
+// a sun the sky puts under the horizon.
+bool sun_at_maps(SkyPick& pick, double map_degrees, double elevation);
 // The layers over a map whose highest point is at world `top_y`, at time `t` s: the pick's
 // stack, each layer at its kind's height over the top, carried on the wind aloft at its height
 // (and at dusk the evening's jet).

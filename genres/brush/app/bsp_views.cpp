@@ -74,10 +74,7 @@ void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipel
   desc.colorAttachments = colours;
   desc.depthStencilAttachment = &depth;
   wgpu::RenderPassEncoder pass = rec.render_part(encoder, desc, label, part, parts);
-  // The pipeline the frame's own pass takes (bsp_draw.cpp's encode_bsp).
-  const bool lit_only =
-      d.staged.info[0] > 0.5f && d.staged.info[1] == 1.0f && d.staged.weather[0] < 0.5f;
-  pass.SetPipeline(pipelines.render(lit_only ? d.p_draw_lit : d.p_draw));
+  pass.SetPipeline(pipelines.render(d.p_draw));
   pass.SetBindGroup(0, v.frame.ground);  // the part bsp.draw is laid out for
   pass.SetBindGroup(1, d.group);
   pass.SetVertexBuffer(0, d.vertices);
@@ -255,6 +252,51 @@ void encode_bsp_probe(const BspDraw& draw, const BspProbe& probe, const gpu::Pip
     r::encode_room_probe_keep(probe.room, pipelines, rec, encoder, f, "bsp.probe", 2 * k + 1,
                               parts);
   }
+}
+
+void create_bsp_portal(gpu::Device& device, BspPortal& portal, const wgpu::BindGroupLayout& layout,
+                       const r::Sky& sky) {
+  portal.view.uniforms =
+      r::make_buffer(device, "bsp.portal", sizeof(r::FrameUniforms), wgpu::BufferUsage::Uniform);
+  portal.view.frame = r::frame_group(device, layout, portal.view.uniforms, sky);
+}
+
+void create_bsp_portal_targets(gpu::Device& device, const BspDraw& draw, BspPortal& portal,
+                               uint32_t width, uint32_t height) {
+  make_view(device, portal.view, "bsp.portal", std::max(1u, width), std::max(1u, height));
+  portal.fix = r::make_group(device, "bsp.portal.sky", draw.fix_layout,
+                             {portal.view.mask_view, draw.uniform});
+}
+
+void prepare_bsp_portal(gpu::Device& device, BspPortal& portal, const r::FrameUniforms& main,
+                        const float view_proj[16], const float inverse[16], const float eye[3],
+                        const float plane[4]) {
+  portal.view.on = view_proj != nullptr && portal.view.width > 0;
+  if (!portal.view.on) return;
+  stage(portal.view, main, view_proj, inverse, eye, plane);
+  device.queue.WriteBuffer(portal.view.uniforms, 0, &portal.view.staged, sizeof portal.view.staged);
+}
+
+void encode_bsp_portal(const BspDraw& draw, const BspPortal& portal,
+                       const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
+                       wgpu::CommandEncoder& encoder) {
+  if (!portal.view.on) {
+    rec.compute(encoder, "bsp.portal").End();
+    return;
+  }
+  draw_view(draw, portal.view, pipelines, rec, encoder, 0, 2, "bsp.portal");
+  wgpu::RenderPassDepthStencilAttachment depth{};
+  depth.view = portal.view.depth_view;
+  depth.depthLoadOp = wgpu::LoadOp::Load;
+  depth.depthStoreOp = wgpu::StoreOp::Store;
+  wgpu::RenderPassDescriptor desc{};
+  desc.depthStencilAttachment = &depth;
+  wgpu::RenderPassEncoder pass = rec.render_part(encoder, desc, "bsp.portal", 1, 2);
+  pass.SetPipeline(pipelines.render(draw.p_fix));
+  pass.SetBindGroup(0, portal.fix);
+  pass.Draw(3);
+  ++rec.current().draws;
+  pass.End();
 }
 
 const wgpu::TextureView* probe_cube(const BspProbe& probe) {

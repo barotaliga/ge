@@ -677,20 +677,16 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
       id_desc.depthStencil = &over_depth;
       d.p_ids_over = pipelines.add_render(device, id_desc);
     }
-    // The same with only the real-time lights' path (bsp.wgsl's kLitOnly), for the frames that
-    // take no other.
-    wgpu::ConstantEntry lit_only{};
-    lit_only.key = "kLitOnly";
-    lit_only.value = 1;
-    fragment.constantCount = 1;
-    fragment.constants = &lit_only;
-    desc.label = "bsp.draw.lit";
-    d.p_draw_lit = pipelines.add_render(device, desc);
+    // ONE PIPELINE FOR EVERY FRAME OF THE WORLD: a copy with the lightmaps', the rebake's and the
+    // weather's branches folded away by a constant (3% of the pass saved on a frame lit in real
+    // time) is not made. Folded, the same code is laid out anew by a GPU's own compiler, and one
+    // (Apple's, on an M3) failed to build that copy while it built this one from the same module.
     // The see-through liquids (kSeeThrough): blended over the world by their alpha, the depth
     // tested and kept, the motion and the mask left as the world wrote them.
     wgpu::ConstantEntry see_through{};
     see_through.key = "kSeeThrough";
     see_through.value = 1;
+    fragment.constantCount = 1;
     fragment.constants = &see_through;
     wgpu::BlendState over{};
     over.color.srcFactor = wgpu::BlendFactor::SrcAlpha;
@@ -1642,10 +1638,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     desc.colorAttachments = colours;
     desc.depthStencilAttachment = &depth;
     wgpu::RenderPassEncoder pass = rec.render(encoder, desc, name);
-    // v2 lit in real time with no weather (the uniform as bsp.wgsl reads it): the lean pipeline.
-    const bool lit_only =
-        d.staged.info[0] > 0.5f && d.staged.info[1] == 1.0f && d.staged.weather[0] < 0.5f;
-    pass.SetPipeline(pipelines.render(lit_only ? d.p_draw_lit : d.p_draw));
+    pass.SetPipeline(pipelines.render(d.p_draw));
     pass.SetBindGroup(0, frame.ground);
     pass.SetBindGroup(1, d.group);
     pass.SetVertexBuffer(0, d.vertices);

@@ -58,6 +58,10 @@ struct Frame {
   std::string name;
   std::vector<float> positions;  // xyz a vertex, model units
   std::array<float, 3> min{}, max{};
+  // The third family's: the ball its file gives the frame, a middle in model units and a
+  // radius (what a game asks about where the whole model is; neither is worked out here).
+  std::array<float, 3> middle{};
+  float radius = 0;
   float interval = 0;  // seconds this frame shows in its group; 0 for a lone frame
   int group = 0;
   // The third family's: one a vertex, as the file packs a direction (`unpack_normal`); and one

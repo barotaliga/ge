@@ -312,6 +312,15 @@ void at_hour(SkyPick& p, const SkyPick& night, double hour) {
   p.sun_azimuth = azimuth;
 }
 
+bool sun_at_maps(SkyPick& p, double map_degrees, double elevation) {
+  if (p.night || !(elevation > 0)) return false;
+  // A world heading turns from +z (the map's +y) toward +x; the map's bearing the other way.
+  const double heading = std::fmod(90.0 - map_degrees, 360.0);
+  p.sun_azimuth = heading < 0 ? heading + 360.0 : heading;
+  p.sun_elevation = std::min(elevation, 90.0);
+  return true;
+}
+
 render::Clouds clouds_of(const SkyPick& p, double top_y, double t) {
   render::Clouds c;
   for (int i = 0; i < p.layer_count && c.count < render::kCloudLayers; ++i) {
