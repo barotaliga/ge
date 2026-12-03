@@ -694,10 +694,27 @@ void run(gl::Lab& lab) {
   }
   // The load's pipelines timed from here to `finish`: each is compiled as it is added, on the
   // device's own threads, so this is the wall time a map's load waits on its shaders.
+  // --looks: the sets of the world's pipelines the load makes. The lab's three ways are drawn
+  // through the modern look's and the GL look's, so those two by default; `all` is a load that
+  // makes the software look's too, and one set alone a game's load in that look.
+  uint32_t looks = 0;
+  for (const std::string& word : split(lab.arg("looks"), '+')) {
+    if (word == "all")
+      looks |= ba::kLooksAll;
+    else if (word == "modern")
+      looks |= ba::kLooksModern;
+    else if (word == "gl")
+      looks |= ba::kLooksGl;
+    else if (word == "soft")
+      looks |= ba::kLooksSoft;
+    else
+      lab.fail("--looks names no set of the world's pipelines: " + word,
+               "next: all, or modern, gl and soft joined by + (brush/app/bsp_draw.hpp).");
+  }
   const auto pipelines_t0 = std::chrono::steady_clock::now();
   for (auto& m : maps) {
     m->rows = rows;
-    ba::create_bsp(d, f.pipelines, m->bsp, m->scene, f.layout);
+    ba::create_bsp(d, f.pipelines, m->bsp, m->scene, f.layout, looks);
     gr::create_water(d, f.pipelines, m->water, f.layout);
     gr::create_liquid(d, f.pipelines, m->liquids, f.layout);
     gr::create_flames(d, f.pipelines, m->flames, f.layout);
@@ -728,7 +745,14 @@ void run(gl::Lab& lab) {
       std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - pipelines_t0)
           .count(),
       "ms", Det::measured);
+  lab.metric("load.pipelines", double(d.pipelines_created), "pipelines", Det::measured);
   ge::gpu::end_load(d);
+  if ((looks & (ba::kLooksModern | ba::kLooksGl)) != (ba::kLooksModern | ba::kLooksGl)) {
+    lab.note(
+        "--looks leaves out a set the views are drawn through: the load is timed, no view "
+        "is drawn");
+    return;
+  }
   f.frame = gr::frame_group(d, f.layout, f.uniforms, f.sky);
   gr::bind_cloud_targets(d, f.clouds, f.targets);
   const wgpu::TextureView inputs[2] = {f.targets.hdr_view, f.targets.hdr_view};
@@ -1018,6 +1042,9 @@ const gl::LabSpec kSpec{
      {"rebake-sun", "135,50,1", "the rebake's sun: azimuth, elevation (degrees), strength"},
      {"rebake-sky", "0.35", "the rebake's open sky through the sky faces, the lightmaps' units"},
      {"bump", "0.012", "the relief from the textures' luminance, m (r_bump)"},
+     {"looks", "modern+gl",
+      "the sets of the world's pipelines the load makes: all, or modern, gl, soft joined by + "
+      "(without modern and gl the load is timed and no view drawn)"},
      {"ladder", "",
       "rungs to draw each view at too, comma separated: <minlight> or <minlight>@<brightness>"}},
     "--width=160",

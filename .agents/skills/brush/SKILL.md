@@ -77,7 +77,15 @@ format notes (the clean-room rules there say what may be written where).
   or a look's new feature is its own function under that look's `shade_*`, never an `override`
   and never a branch on the look inside a shared function; `tests/brush_bsp_shader_test.cpp`
   holds each entry to its look's functions and to a budget of bytes (name the new functions in
-  its lists, move the budget's line when the growth is the look's own). `docs/goals/M75.md`.
+  its lists) and to its `#budget` line in the shader (move the line when the growth is the
+  look's own; `make shaders-check` holds it too). `docs/goals/M75.md`.
+- **A load makes the look in force.** The world's pipelines are three sets (`kLooksModern`,
+  `kLooksGl`, `kLooksSoft`), each from its own module: the shader pruned to the set's entries.
+  `create_bsp` takes the sets to make (`looks_for(options, scene)` for the look in force; a lab
+  that draws several asks for their union) and a look set later is a load step
+  (`add_world_looks` between `gpu::begin_load` and `gpu::end_load`, then the set's `finish`). A
+  frame staged for a set that was not made draws no world and says so once: ask for the set,
+  never make a pipeline in a frame.
 - **Clean room.** Code, comments and docs say "version 29", "BSP2", "version 38", "version 46" and
   describe the format in our own words; a game is named only to say which game uses the version
   (`docs/shooters-edge.md` § The games' names), and no other implementation's code.

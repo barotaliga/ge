@@ -28,13 +28,17 @@
 //   `Scene::surface`: an enhanced texture's normal, height and roughness) is lit texel by texel,
 //   its highlights by its roughness, and its height marched into along the eye's ray (parallax).
 //
-// THE WORLD'S PIPELINES, A SET A LOOK (`WorldLook`; bsp.wgsl's entries): the modern look lit in
-// real time with no weather ("bsp.draw.lit"), the modern look whole ("bsp.draw"), the GL look
-// ("bsp.draw.gl") and the software look ("bsp.draw.soft"), each with its see-through pass's
-// ("bsp.draw.liquids", ".gl", ".soft"). Each is compiled from the code of its own look alone, so
-// a look added to the shader grows no other look's pipeline; a frame takes the set its staged
-// uniforms ask for (`world_look`), and the software look's are made only for a scene it can be
-// drawn from (`soft_scene`).
+// THE WORLD'S PIPELINES, A SET A LOOK (`WorldLook`; bsp.wgsl's entries): the modern look
+// ("bsp.draw.lit" lit in real time with no weather, "bsp.draw" whole), the GL look ("bsp.draw.gl")
+// and the software look ("bsp.draw.soft"), each with its see-through pass's (".liquids"). Each is
+// compiled from the code of its own look alone, so a look added to the shader grows no other
+// look's pipeline; a frame takes the set its staged uniforms ask for (`world_look`).
+//
+// A LOAD MAKES THE SETS IT IS ASKED FOR (`create_bsp`'s `looks`: `kLooksModern`, `kLooksGl`,
+// `kLooksSoft`, or every one): a game that knows the look in force asks for that one alone, so a
+// map's load compiles two to four of the world's pipelines and not all nine. Another look is a
+// load step, never a frame's (`gpu::begin_load`, `add_world_looks`, the set's `finish`,
+// `gpu::end_load`); a frame staged for a set that was not made draws no world and says so once.
 //
 // The passes, in a frame's order: "bsp.shadows" (v2 with lights or weather: the stale maps, timed
 // as one), "bsp.ids" (the software look's face numbers, when it picks a mip a face), then with
@@ -486,7 +490,8 @@ struct BspDraw;
 // One of the world's pipelines: its label, the shader's entries it is compiled from, the look it
 // draws and whether it is the look's see-through pass. `world_entries` lists them all (the
 // modern look's see-through pass serves the lit frames too), `world_shader` is the text they
-// are entries of (bsp.wgsl with its includes); tests/brush_bsp_shader_test.cpp walks it.
+// are entries of (bsp.wgsl with its includes and its `#budget` lines: shader/features.hpp's `cut`
+// gives the text a module is made from); tests/brush_bsp_shader_test.cpp walks it.
 struct WorldEntry {
   const char* label;
   const char* vertex;
@@ -496,6 +501,16 @@ struct WorldEntry {
 };
 std::span<const WorldEntry> world_entries();
 std::string_view world_shader();
+// THE SETS A LOAD MAKES, as bits: the modern look's (the lit frame's, the whole one's and their
+// see-through pass), the GL look's (its pass and its see-through pass), the software look's
+// (those two and its face numbers' two).
+inline constexpr uint32_t kLooksModern = 1, kLooksGl = 2, kLooksSoft = 4;
+inline constexpr uint32_t kLooksAll = kLooksModern | kLooksGl | kLooksSoft;
+// The set a look's pipelines belong to.
+uint32_t looks_of(WorldLook look);
+// The set a frame with these options is drawn through: what a load asks for, and what a game
+// checks before a frame in another look (`world_looks_made`).
+uint32_t looks_for(const Options& options, const Scene& scene);
 // Whether the software look can be drawn from `scene`: it holds the look's palette indices and
 // its colourmap (draw_data.hpp). Only then are the look's pipelines made and a frame staged for it.
 bool soft_scene(const Scene& scene);
@@ -601,8 +616,11 @@ struct BspDraw {
   wgpu::Texture scene_copy;
   wgpu::TextureView scene_copy_view;
   wgpu::BindGroup scene_group, copy_group;
-  // The world's pass and its see-through pass, a pipeline a look (by `WorldLook`).
+  // The world's pass and its see-through pass, a pipeline a look (by `WorldLook`); kNone for a
+  // look whose set this load did not make. `looks_made`: the sets made, as bits.
   std::array<uint32_t, kWorldLooks> p_draw{}, p_liquid{};
+  uint32_t looks_made = 0;
+  mutable uint32_t looks_missed = 0;  // the sets a frame asked for in vain, each said once
   uint32_t p_fix = 0, p_veil = 0, p_copy = 0, p_shadow = 0;
   uint32_t p_ortho = 0, p_ortho_sky = 0, p_ortho_shut = 0;  // an orthographic map's three steps
   // This frame's (prepare_bsp).
@@ -654,8 +672,20 @@ struct BspDraw {
   std::vector<PointLight> lava_points, slime_points;  // this frame's, at the options' strengths
 };
 
+// `looks`: the sets of the world's pipelines this load makes (the header's A LOAD MAKES THE SETS
+// IT IS ASKED FOR); every one by default.
 void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& draw, const Scene& scene,
-                const wgpu::BindGroupLayout& frame);
+                const wgpu::BindGroupLayout& frame, uint32_t looks = kLooksAll);
+// The sets in `looks` this world has not made yet, added to `pipelines` (one already there by
+// its label is taken, not made again). A load step: inside `gpu::begin_load` and `gpu::end_load`
+// when the load is over, with `pipelines.finish` before the next frame.
+void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& draw,
+                     uint32_t looks);
+// Whether every set in `looks` is made.
+bool world_looks_made(const BspDraw& draw, uint32_t looks);
+// Whether the set of the frame staged in `draw` is made; when not, an error line names the look
+// once and the passes that draw the world leave it out.
+bool world_look_made(const BspDraw& draw);
 // The mask at the targets' size (again when they change).
 void create_bsp_targets(gpu::Device& device, BspDraw& draw, const render::FrameTargets& targets);
 // This frame's lights (picked round the eye, flickered at the view's time) and shadow cameras.

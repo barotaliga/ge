@@ -112,6 +112,7 @@ bool push_move_swept(Server& sv, int pusher, Vec3f move) {
 }  // namespace
 
 bool push_move(Server& sv, int pusher, Vec3f move) {
+  if (sv.set.physics != nullptr) return sv.set.physics->push_move(sv, pusher, move);
   sv.counts.pushes++;
   if (sv.set.single_player_clock) return push_move_swept(sv, pusher, move);
   Vec3f mins, maxs;
@@ -182,6 +183,7 @@ bool push_move(Server& sv, int pusher, Vec3f move) {
 }
 
 void physics_pusher(Server& sv, int e, double dt) {
+  if (sv.set.physics != nullptr) return sv.set.physics->physics_pusher(sv, e, dt);
   const auto fdt = static_cast<float>(dt);
   const float oldltime = ent(sv, e).ltime;
   const float thinktime = ent(sv, e).nextthink;

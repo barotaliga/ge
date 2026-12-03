@@ -11,7 +11,8 @@
 //
 // The groups (`rows()`): `pak` (pak.hpp: list, extract, build, convert and sum content archives)
 // `qc` (qc.hpp: QC built, disassembled, run, traced and profiled) and `mod` (mod.hpp: a C++ mod
-// package checked, packed, keyed and signed).
+// package checked, packed, keyed and signed) and `replay` (replay.hpp: a replay file exported as a
+// game's own single-view demos).
 //
 // A TOOL is a body the engine does not link: a row that needs one names it (`Row::tool`, "qc") and
 // runs it through `Call::tool`, which each front door fills its own way. `ge` builds the game
@@ -32,6 +33,8 @@
 #include <utility>
 #include <vector>
 
+#include "replay/export.hpp"
+#include "replay/merge.hpp"
 #include "toolkit/outcome.hpp"
 
 namespace ge::toolkit {
@@ -63,6 +66,11 @@ struct Call {
   std::vector<std::string> words;  // positional, after the command's words
   std::vector<std::pair<std::string, std::string>> flags;  // --name=value; "" for a switch
   ToolRunner tool;  // runs a row's tool (`Row::tool`); empty: this front door runs none
+  // The linked games' demo writers (replay/export.hpp), for the rows that export a replay file as
+  // a game's own demos; empty: this front door links none.
+  std::span<const replay::DemoFormat> demo_formats;
+  // The linked games' readers of single-view demos (replay/merge.hpp), for `replay merge`.
+  std::span<const replay::ViewReader> view_readers;
 };
 
 bool has_flag(const Call& call, std::string_view name);
