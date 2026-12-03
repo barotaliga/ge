@@ -10,6 +10,7 @@
 
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/q3/client/q3_adapter.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
@@ -32,6 +33,7 @@ const ClientModule q3_client_module{
     .id = "q3",
     .demo_begin = &demo_begin,
     .demo_next = &next_q3,
+    .adapter = &q3_adapter,
     .make_screen = &make_q3_screen,
     .add_cvars = &add_q3_cvars,
 };

@@ -242,7 +242,8 @@ std::vector<KnownGame> known_games(const BaseGame& base, std::string_view played
     g.id = std::string(p.id);
     g.basedir = p.id == played ? played_basedir : base.dir(p.id);
     std::string found, why;
-    if (g.basedir.empty() || !plays(p) || !check_game_folder(g.basedir, &found, &why, p)) continue;
+    if (g.basedir.empty() || !remixes(p) || !check_game_folder(g.basedir, &found, &why, p))
+      continue;
     g.basedir = found;
     g.edition = edition_of(found, p);
     out.push_back(std::move(g));

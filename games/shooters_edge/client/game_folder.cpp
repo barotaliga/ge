@@ -118,6 +118,11 @@ bool plays(const ge::classic::content::Profile& content) {
   return profiles::find_game(content.id) != nullptr;
 }
 
+bool remixes(const ge::classic::content::Profile& content) {
+  const profiles::GameProfile* g = profiles::find_game(content.id);
+  return g != nullptr && !g->module_rules;
+}
+
 std::string not_played_words(const ge::classic::content::Profile& content) {
   return std::string(content.what) + " is found, but this version does not play it yet.";
 }
@@ -284,6 +289,8 @@ bool load_programs(const GameAdapter& adapter, const SearchPath& files,
     out.first_map = map;
     out.new_game_shows = shows;
   }
+  // A game whose matches are its own server's starts on no map: the window keeps its title.
+  if (game.module_rules) out.first_map.clear();
   return true;
 }
 
