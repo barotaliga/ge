@@ -16,6 +16,7 @@
 
 #include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/q3/client/q3_announcer.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -49,6 +50,13 @@ struct Play final : DemoModuleState {
   // outside), and when each player last cried out in pain.
   int32_t own_events = 0, own_outside = 0;
   std::array<int32_t, gc::kQ3MaxClients> pained = {};
+  // The announcer's: how the watched player (`stood_for`, -1 none yet) stood a frame ago, and
+  // what has been said this level.
+  Q3Standing stood;
+  int32_t stood_for = -1;
+  Q3Announced announced;
+  Q3CountDown count_down;
+  Q3AnnouncerLine line;
   std::unique_ptr<DemoModuleState> clone() const override { return std::make_unique<Play>(*this); }
 };
 
@@ -58,6 +66,16 @@ Play* play_of(Demo& d) { return static_cast<Play*>(d.module_state.state.get()); 
 std::string listed_sound(std::string_view name) {
   if (name.starts_with("sound/")) name.remove_prefix(6);
   return std::string(name);
+}
+
+// A hum's place in the level's sound list: the hums follow the sounds the server names, in the
+// order `q3_hums` gives them. 0: no hum.
+int hum_index(std::string_view name) {
+  if (name.empty()) return 0;
+  const std::span<const std::string_view> hums = q3_hums();
+  for (size_t i = 0; i < hums.size(); i++)
+    if (hums[i] == name) return kQ3NamedSounds + int(i);
+  return 0;
 }
 
 int model_index(DemoState& s, std::string_view name) {
@@ -120,6 +138,11 @@ void new_level(Demo& d, Play& p) {
     s.models[size_t(i)] = g.strings[size_t(kQ3CsModels) + size_t(i)];
   for (int i = 1; i < kQ3NamedSounds; i++)
     s.sounds[size_t(i)] = listed_sound(g.strings[size_t(kQ3CsSounds) + size_t(i)]);
+  for (const std::string_view hum : q3_hums()) s.sounds.emplace_back(hum);
+  p.stood_for = -1;
+  p.announced = {};
+  p.count_down = {};
+  p.line = {};
   for (size_t i = 0; i < kSlots; i++) read_player(s, i, g.strings[size_t(kQ3CsPlayers) + i]);
   s.entities.assign(size_t(gc::kQ3MaxEntities), DemoEntity{});
   s.players.assign(kSlots, DemoEntity{});
@@ -238,6 +261,46 @@ void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
   }
 }
 
+// What the announcer says of the watched player this frame (q3_announcer.hpp), heard at their
+// own head. A frame that watches someone new only notes how they stand.
+void announce(DemoState& s, Play& p, const gc::Q3PlayerState& me, int32_t time) {
+  Q3AnnounceAsk ask;
+  for (size_t i = 0; i < ask.now.counts.size() && i < std::size(me.persistant); i++)
+    ask.now.counts[i] = me.persistant[i];
+  ask.now.flag = me.powerups[gc::kQ3PowerRedFlag] != 0 || me.powerups[gc::kQ3PowerBlueFlag] != 0 ||
+                 me.powerups[gc::kQ3PowerNeutralFlag] != 0;
+  ask.before = p.stood;
+  const bool known = p.stood_for == me.client;
+  p.stood = ask.now;
+  p.stood_for = me.client;
+  const std::vector<std::string>& words = p.reader.stream.game.strings;
+  std::vector<Q3SoundCue> cues;
+  q3_count_down(net::q3_number(words[size_t(kQ3CsWarmUp)]), time, p.count_down, cues);
+  const std::string& info = words[size_t(net::kQ3CsServerInfo)];
+  const int32_t game_type = net::q3_number(info_get(info, "g_gametype"));
+  ask.teams = game_type >= gc::kQ3GameTeam;
+  ask.flags = game_type >= gc::kQ3GameCaptureTheFlag;
+  ask.warm_up = net::q3_number(words[size_t(kQ3CsWarmUp)]) != 0;
+  ask.ending = s.intermission;
+  ask.played_ms = time - net::q3_number(words[size_t(kQ3CsLevelStart)]);
+  ask.time_limit = net::q3_number(info_get(info, "timelimit"));
+  ask.frag_limit = net::q3_number(info_get(info, "fraglimit"));
+  ask.top_score = net::q3_number(words[size_t(kQ3CsScores1)]);
+  if (known) q3_announce(ask, p.announced, cues);
+  std::vector<Q3SoundCue> fresh = std::move(cues);
+  cues.clear();
+  q3_speak(p.line, std::move(fresh), time, cues);
+  DemoSound sound;
+  sound.entity = me.client;
+  sound.origin = {me.origin[0], me.origin[1], me.origin[2]};
+  sound.attenuation = 0.0f;
+  for (const Q3SoundCue& cue : cues) {
+    sound.name = kept_name(cue.name);
+    sound.channel = cue.channel;
+    s.started.push_back(sound);
+  }
+}
+
 // The watched player's own events: the state keeps the last two the move made, counted, and
 // one put on it from outside; each is heard once.
 void take_own_events(DemoState& s, Play& p, const gc::Q3PlayerState& me, int32_t time) {
@@ -335,6 +398,7 @@ void read_snapshot(Demo& d, Play& p) {
     s.frags[size_t(me.client)] = me.persistant[gc::kQ3PersScore];
 
   take_own_events(s, p, me, snap.server_time);
+  announce(s, p, me, snap.server_time);
 
   for (DemoEntity& e : s.entities) e.present = false;
   for (DemoEntity& e : s.players) e.present = false;
@@ -399,6 +463,9 @@ void read_snapshot(Demo& d, Play& p) {
       case gc::kQ3KindPlayer:
         x.present = true;
         x.dead = (e.flags & gc::kQ3EfDead) != 0;
+        // The weapon in their hands hums, unless the server gave them a loop of its own.
+        if (x.loop == 0 && !x.dead)
+          x.loop = hum_index(q3_weapon_hum(e.weapon, (e.flags & gc::kQ3EfFiring) != 0));
         if (e.client >= 0 && size_t(e.client) < kSlots) {
           DemoEntity& body = s.players[size_t(e.client)];
           body = x;
@@ -407,6 +474,8 @@ void read_snapshot(Demo& d, Play& p) {
         }
         break;
       case gc::kQ3KindMissile:
+        if (x.loop == 0) x.loop = hum_index(q3_missile_hum(e.weapon));
+        [[fallthrough]];
       case gc::kQ3KindGrapple:
         x.present = true;
         break;
@@ -416,6 +485,18 @@ void read_snapshot(Demo& d, Play& p) {
   }
   for (size_t n = 0; n < seen.size(); n++)
     if (!seen[n]) p.event[n] = 0;
+  // The watched player is in no entity of the frame: their own weapon hums where they stand.
+  if (me.client >= 0 && me.client < gc::kQ3MaxClients && !seen[size_t(me.client)] &&
+      !s.intermission && me.stats[gc::kQ3StatHealth] > 0) {
+    const bool firing = (me.entity_flags & gc::kQ3EfFiring) != 0;
+    if (const int hum = hum_index(q3_weapon_hum(me.weapon, firing)); hum != 0) {
+      DemoEntity& own = s.entities[size_t(me.client)];
+      own = DemoEntity{};
+      own.origin = {me.origin[0], me.origin[1], me.origin[2]};
+      own.loop = hum;
+      own.present = true;
+    }
+  }
   q3_scene_own(scene, me);
   const std::shared_ptr<Q3DemoView> view = own_view(p);
   view->scene = std::move(scene);
