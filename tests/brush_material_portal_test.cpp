@@ -190,6 +190,14 @@ TEST(a_place_stands_at_a_surface_within_64_units_of_its_plane) {
   CHECK(ba::place_at(portal, places) == &places[2]);
   CHECK(ba::place_at(portal, {places.data(), 1}) == nullptr);
   CHECK(ba::place_at(portal, {}) == nullptr);
+  // Two surfaces in one plane (a mirror in each of two rooms): each takes the place nearest it.
+  ba::ScenePortal other = portal;
+  portal.middle[0] = other.middle[0] = 100;
+  portal.middle[1] = -500, other.middle[1] = 900;
+  std::vector<ba::PortalPlace> rooms(2);
+  rooms[0].origin[0] = rooms[1].origin[0] = 104;
+  rooms[0].origin[1] = 880, rooms[1].origin[1] = -520;
+  CHECK(ba::place_at(portal, rooms) == &rooms[1] && ba::place_at(other, rooms) == &rooms[0]);
 }
 
 TEST(a_mirror_carries_the_eye_to_the_other_side_left_handed) {

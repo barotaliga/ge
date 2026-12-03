@@ -176,11 +176,16 @@ TEST(third_family_model_round_trips_its_surface) {
   mo::Model in = mo::sample_model();
   in.skins.clear();
   in.skin_paths = {"models/items/sample/skin.png"};
+  // The ball a frame's file gives it is kept as written.
+  in.frames[1].middle = {1.5f, -2, 3};
+  in.frames[1].radius = 9.25f;
   const std::vector<uint8_t> bytes = mo::write_model3(in);
   mo::Model out;
   std::string error;
   CHECK_MSG(mo::read_model(bytes, "sample.md3", &out, &error), error);
   CHECK(out.skin_paths == in.skin_paths);
+  CHECK(out.frames.size() > 1 && out.frames[1].middle == in.frames[1].middle);
+  if (out.frames.size() > 1) CHECK_BITS(out.frames[1].radius, 9.25f);
   CHECK(out.indices == in.indices && out.st == in.st);
   CHECK(out.frames.size() == in.frames.size() && out.frames[2].name == "grow2");
   for (size_t f = 0; f < out.frames.size(); f++) {

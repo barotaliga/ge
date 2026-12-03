@@ -16,6 +16,8 @@ constexpr int kQuarter = 256;        // a quarter turn in the wave table's steps
 constexpr float kAllRound = 0.6f;    // what the light from all round counts
 constexpr float kNoGridLight = 150;  // both lights where a map stores none
 constexpr float kLeastLight = 32;    // added all round to everything
+constexpr float kLightAtReach = 16;  // a moving light's one-sided light at its own radius
+constexpr float kNearestLight = 16;  // a moving light is never counted nearer than this
 constexpr int kPointBytes = 8;
 
 float length_of(const float v[3]) {
@@ -97,7 +99,7 @@ bool grid_light(const LightGrid& grid, const MaterialLook& look, const float at[
 }
 
 EntityLight entity_light(const LightGrid& grid, const MaterialLook& look, const float at[3],
-                         const float axis[3][3]) {
+                         const float axis[3][3], std::span<const MovingLight> lights) {
   EntityLight light;
   GridLight here;
   if (!grid_light(grid, look, at, &here)) {
@@ -118,6 +120,21 @@ EntityLight entity_light(const LightGrid& grid, const MaterialLook& look, const 
   const float strength = length_of(light.directed);
   float way[3], unit[3];
   for (int k = 0; k < 3; ++k) way[k] = here.toward[k] * strength;
+  // Each moving light then adds to the one-sided light by the square of how near it is, and
+  // pulls the way the light comes from toward itself as hard.
+  for (const MovingLight& moving : lights) {
+    if (!(moving.radius > 0)) continue;
+    float to[3], from[3];
+    for (int k = 0; k < 3; ++k) to[k] = moving.origin[k] - at[k];
+    const float apart = length_of(to);
+    unit_into(to, from);
+    const float reach = apart < kNearestLight ? kNearestLight : apart;
+    const float gain = kLightAtReach * (moving.radius * moving.radius) / (reach * reach);
+    for (int k = 0; k < 3; ++k) {
+      light.directed[k] += gain * moving.colour[k];
+      way[k] += gain * from[k];
+    }
+  }
   unit_into(way, unit);
   for (int k = 0; k < 3; ++k) {
     light.toward[k] = unit[0] * axis[k][0] + unit[1] * axis[k][1] + unit[2] * axis[k][2];

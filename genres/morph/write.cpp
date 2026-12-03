@@ -421,7 +421,8 @@ std::vector<uint8_t> write_model3(const Model& m) {
   for (const Frame& f : m.frames) {
     for (const float v : f.min) putf(b, v);
     for (const float v : f.max) putf(b, v);
-    for (int k = 0; k < 4; k++) putf(b, 0);  // origin, radius
+    for (const float v : f.middle) putf(b, v);
+    putf(b, f.radius);
     put_name(b, f.name, 16);
   }
   for (const Frame& f : m.frames) {

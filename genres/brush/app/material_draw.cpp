@@ -23,11 +23,23 @@ namespace r = ge::render;
 namespace {
 
 constexpr wgpu::TextureFormat kDepth = wgpu::TextureFormat::Depth24Plus;
+// Over another frame (its depth 1 at the near plane): how much nearer a stage is drawn, and a
+// decal, in the smallest steps the depth tells apart at the surface; and the share of a pixel's
+// own slope added to a stage's, for a surface seen edge on, whose depth runs far across a pixel.
+constexpr int32_t kOverBias = 96, kOverDecalBias = 512;
+constexpr float kOverSlope = 1.0f / 64.0f;
 
 struct GpuFrame {
   float clip[16];  // column by column
   float eye[4];
   float keep[4];  // drawn where a point's dot with it, less its fourth, is not negative
+  float over[4];  // material.wgsl's Frame::over
+};
+
+// One draw of a stage: its pipeline's state and what its colour is to the frame.
+struct StagePart {
+  MaterialDraw::State state;
+  uint32_t over = 0;
 };
 
 wgpu::BlendFactor factor(Factor f, bool source) {
@@ -68,14 +80,26 @@ MaterialDraw::State state_of(const Material& m, const Stage& s) {
 }
 
 // The fog's own pass over a material's surfaces: blended by its cover, where the stages drew.
-MaterialDraw::State fog_state(const Material& m) {
-  const uint8_t depth = m.fog_pass == FogPass::equal ? 2 : 1;
+// Over another frame the surfaces reached their depth by another route: never an equal test.
+MaterialDraw::State fog_state(const Material& m, bool over) {
+  const uint8_t depth = m.fog_pass == FogPass::equal && !over ? 2 : 1;
   const Cull cull = m.sky ? Cull::none : m.cull;
   return {uint8_t(Factor::src_alpha),
           uint8_t(Factor::one_minus_src_alpha),
           false,
           depth,
           uint8_t(cull),
+          m.polygon_offset};
+}
+
+// A moving light's draw over a material's surfaces: the blob times what is there added to it
+// (or the blob alone added), where the stages drew.
+MaterialDraw::State light_state(const Material& m, bool additive) {
+  return {uint8_t(additive ? Factor::one : Factor::dst_colour),
+          uint8_t(Factor::one),
+          false,
+          2,
+          uint8_t(m.cull),
           m.polygon_offset};
 }
 
@@ -86,6 +110,23 @@ MaterialDraw::State flipped(MaterialDraw::State state) {
          : Cull(cull) == Cull::back ? uint8_t(Cull::front)
                                     : cull;
   return state;
+}
+
+// A stage's draws: one as its material says, or over a frame that keeps light the one or two
+// its blend comes to there (`over_parts`), the depth written by the last.
+int stage_parts(bool over, const Material& m, const Stage& stage, StagePart out[2]) {
+  out[0] = {state_of(m, stage), 0};
+  if (!over) return 1;
+  OverPart parts[2];
+  const int count = over_parts(stage, parts);
+  for (int i = 0; i < count; ++i) {
+    out[i].state = out[0].state;
+    std::get<0>(out[i].state) = uint8_t(parts[i].src);
+    std::get<1>(out[i].state) = uint8_t(parts[i].dst);
+    out[i].over = uint32_t(parts[i].colour);
+  }
+  if (count == 2) std::get<2>(out[0].state) = false;
+  return count;
 }
 
 // The eye's axes from its angles.
@@ -112,6 +153,10 @@ Axes axes_of(float pitch, float yaw, float roll) {
 // The far box's state: over whatever is there, no depth written.
 constexpr MaterialDraw::State kSkyBoxState{
     uint8_t(Factor::unset), uint8_t(Factor::unset), false, 1, uint8_t(Cull::none), false};
+// A portal's surface over another frame: what it shows in place of what is there, its depth
+// taken.
+constexpr MaterialDraw::State kWindowState{
+    uint8_t(Factor::one), uint8_t(Factor::zero), true, 1, uint8_t(Cull::none), false};
 // Grid points a box face has each way, and the most vertices and indices one sky run stages: six
 // box faces and five cloud faces.
 constexpr uint32_t kFacePoints = 9;
@@ -180,7 +225,7 @@ uint32_t add_pipeline(gpu::Device& device, gpu::PipelineSet& pipelines, const Ma
   blend.alpha.srcFactor = wgpu::BlendFactor::Zero;
   blend.alpha.dstFactor = wgpu::BlendFactor::One;
   wgpu::ColorTargetState target{};
-  target.format = draw.colour.format;
+  target.format = draw.over ? draw.over_made.colour : draw.colour.format;
   target.blend = &blend;
   target.writeMask =
       wgpu::ColorWriteMask::Red | wgpu::ColorWriteMask::Green | wgpu::ColorWriteMask::Blue;
@@ -190,17 +235,25 @@ uint32_t add_pipeline(gpu::Device& device, gpu::PipelineSet& pipelines, const Ma
   fragment.targetCount = 1;
   fragment.targets = &target;
   wgpu::DepthStencilState depth{};
-  depth.format = kDepth;
+  // Over another frame the depth runs the other way: nearer is greater.
+  depth.format = draw.over ? draw.over_made.depth : kDepth;
   depth.depthWriteEnabled = depth_write;
   depth.depthCompare = depth_test == 0   ? wgpu::CompareFunction::Always
                        : depth_test == 2 ? wgpu::CompareFunction::Equal
+                       : draw.over       ? wgpu::CompareFunction::GreaterEqual
                                          : wgpu::CompareFunction::LessEqual;
-  if (offset) {
+  if (draw.over) {
+    // The frame's own surfaces reached their depth by another route: every stage a hair nearer
+    // (in steps of the depth's own grain), a decal a little more.
+    depth.depthBias = offset ? kOverDecalBias : kOverBias;
+    depth.depthBiasSlopeScale = offset ? 1.0f : kOverSlope;
+  } else if (offset) {
     // A decal drawn a little nearer than the wall it lies on.
     depth.depthBias = -2;
     depth.depthBiasSlopeScale = -1;
   }
-  const std::string label = "material." + std::to_string(src) + "." + std::to_string(dst) +
+  const std::string label = std::string(draw.over ? "material.over." : "material.") +
+                            std::to_string(src) + "." + std::to_string(dst) +
                             (depth_write ? ".w" : ".-") + std::to_string(depth_test) +
                             std::to_string(cull) + (offset ? ".o" : "");
   wgpu::RenderPipelineDescriptor desc{};
@@ -246,11 +299,15 @@ const wgpu::BindGroup& pair_group(gpu::Device& device, MaterialDraw& d, uint32_t
                                   uint32_t second) {
   const auto key = std::make_pair(first, second);
   if (const auto it = d.pairs.find(key); it != d.pairs.end()) return it->second;
-  const ScenePicture& a = d.scene->pictures[first];
-  const ScenePicture& b = d.scene->pictures[second];
-  wgpu::BindGroup made = r::make_group(device, "material.pair", d.pair_layout,
-                                       {d.views[first], d.samplers[a.clamp][a.mipmaps],
-                                        d.views[second], d.samplers[b.clamp][b.mipmaps]});
+  // A picture past the scene's own (the window's) is read texel by texel: any sampler does.
+  const auto sampler = [&](uint32_t picture) -> const wgpu::Sampler& {
+    if (picture >= d.scene->pictures.size()) return d.samplers[1][0];
+    const ScenePicture& p = d.scene->pictures[picture];
+    return d.samplers[p.clamp][p.mipmaps];
+  };
+  wgpu::BindGroup made =
+      r::make_group(device, "material.pair", d.pair_layout,
+                    {d.views[first], sampler(first), d.views[second], sampler(second)});
   return d.pairs.emplace(key, std::move(made)).first->second;
 }
 
@@ -316,24 +373,31 @@ void display_frame(std::span<uint8_t> rgba, int bits) {
 }
 
 namespace {
-// The most records one drawing of a run stages: one a drawn stage and one for its fog, each five
-// times over for a sky's cloud faces, and six more for a sky's box.
-size_t records_of(const SceneMaterial& m) {
-  return size_t(m.material.drawn() + 1) * (m.material.sky ? 5 : 1) + (m.sky_box ? 6 : 0);
+// The most records one drawing of a run stages: one a drawn stage (two over a frame that keeps
+// light) and one for its fog, each five times over for a sky's cloud faces, and six more for a
+// sky's box.
+size_t records_of(const SceneMaterial& m, bool over) {
+  const size_t stages = size_t(m.material.drawn()) * (over ? 2 : 1);
+  return (stages + 1) * (m.material.sky ? 5 : 1) + (m.sky_box ? 6 : 0);
 }
 }  // namespace
 
 void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, MaterialDraw& d,
                           const MaterialScene& scene, uint32_t width, uint32_t height,
-                          const MeshRoom& meshes) {
+                          const MeshRoom& meshes, const MaterialOver* over) {
   d.scene = &scene;
   d.mesh_room = meshes;
   d.width = width;
   d.height = height;
-  d.colour = gpu::create_target(device, "material.colour", width, height);
-  d.depth = r::make_texture(device, "material.depth", width, height, 1, kDepth,
-                            wgpu::TextureUsage::RenderAttachment);
-  d.depth_view = d.depth.CreateView();
+  d.over = over != nullptr;
+  if (d.over) {
+    d.over_made = *over;
+  } else {
+    d.colour = gpu::create_target(device, "material.colour", width, height);
+    d.depth = r::make_texture(device, "material.depth", width, height, 1, kDepth,
+                              wgpu::TextureUsage::RenderAttachment);
+    d.depth_view = d.depth.CreateView();
+  }
 
   const size_t vertex_bytes = std::max<size_t>(scene.vertices.size(), 1) * sizeof(SceneVertex);
   d.vertices = r::make_buffer(device, "material.vertices", vertex_bytes, wgpu::BufferUsage::Vertex);
@@ -359,14 +423,18 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
   for (size_t r = 0; r < scene.runs.size(); ++r) {
     const SceneRun& run = scene.runs[r];
     const SceneMaterial& m = scene.materials[run.material];
-    most += records_of(m);
+    most += records_of(m, d.over);
     if (d.model_runs.size() <= run.model) d.model_runs.resize(size_t(run.model) + 1);
     d.model_runs[run.model].push_back(uint32_t(r));
   }
   // And the meshes that are not the map, each drawn by any material the scene holds.
   size_t widest = 0;
-  for (const SceneMaterial& m : scene.materials) widest = std::max(widest, records_of(m));
+  for (const SceneMaterial& m : scene.materials) widest = std::max(widest, records_of(m, d.over));
   most += size_t(meshes.meshes) * widest;
+  // The lights that move: a draw a light a run it reaches, some sixty runs a light.
+  d.light_room = d.over ? 0 : std::min<uint32_t>(meshes.lights, uint32_t(kMostMovingLights));
+  most += size_t(d.light_room) * 64;
+  if (d.over) most += scene.portals.size();  // their windows
   most *= views;
   d.record_room = uint32_t(most);
   d.records = r::make_buffer(device, "material.records", most * sizeof(StageRecord),
@@ -376,6 +444,28 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
   d.views.resize(scene.pictures.size());
   for (size_t i = 0; i < scene.pictures.size(); ++i) {
     upload(device, scene.pictures[i], &d.textures[i], &d.views[i]);
+  }
+  d.window_picture = ~0u;
+  if (d.over && d.over_made.window != nullptr) {
+    d.window_picture = uint32_t(d.views.size());
+    d.views.push_back(d.over_made.window);
+  }
+  d.light_view = ~0u;
+  d.vertex_face.clear();
+  d.light_surfaces.clear();
+  d.light_memory.forget();
+  if (d.light_room > 0) {
+    wgpu::TextureView blob;
+    upload(device, light_picture(), &d.light_texture, &blob);
+    d.light_view = uint32_t(d.views.size());
+    d.views.push_back(blob);
+    d.vertex_face.assign(scene.vertices.size(), ~0u);
+    for (size_t f = 0; f < scene.faces.size(); ++f) {
+      const SceneFace& face = scene.faces[f];
+      for (uint32_t i = face.first; i < face.first + face.count; ++i) {
+        d.vertex_face[scene.indices[i]] = uint32_t(f);
+      }
+    }
   }
   for (int clamped = 0; clamped < 2; ++clamped) {
     for (int levels = 0; levels < 2; ++levels) {
@@ -390,14 +480,17 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
   }
 
   using r::Slot;
-  d.frame_layout = r::make_layout(device, "material.frame", {Slot::uniform, Slot::storage_read},
-                                  wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
+  d.frame_layout =
+      r::make_layout(device, "material.frame", {Slot::uniform, Slot::storage_read, Slot::texture},
+                     wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
   d.pair_layout = r::make_layout(device, "material.pair",
                                  {Slot::texture, Slot::sampler, Slot::texture, Slot::sampler},
                                  wgpu::ShaderStage::Fragment);
   for (int v = 0; v < 2; ++v) {
-    d.frame_groups[v] =
-        r::make_group(device, "material.frame", d.frame_layout, {d.frames[v], d.records});
+    // The classic picture reads no white: the scene's own white picture stands there.
+    d.frame_groups[v] = r::make_group(
+        device, "material.frame", d.frame_layout,
+        {d.frames[v], d.records, d.over ? d.over_made.white : d.views[kWhitePicture]});
   }
 
   const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::material, "material");
@@ -411,20 +504,27 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
   };
   for (const SceneMaterial& m : scene.materials) {
     for (int s = 0; s < m.material.drawn(); ++s) {
-      need(state_of(m.material, m.material.stages[size_t(s)]));
+      StagePart parts[2];
+      const int count = stage_parts(d.over, m.material, m.material.stages[size_t(s)], parts);
+      for (int p = 0; p < count; ++p) need(parts[p].state);
     }
     if (m.sky_box) need(kSkyBoxState);
+    if (d.light_room > 0 && takes_moving_lights(m.material)) {
+      need(light_state(m.material, false));
+      need(light_state(m.material, true));
+    }
   }
+  if (d.over && !scene.portals.empty()) need(kWindowState);
   for (const SceneRun& run : scene.runs) {
     const Material& m = scene.materials[run.material].material;
     d.sky_room += m.sky ? 1 : 0;
     d.sprite_room += run.quad_count;
-    if (run.fog >= 0 && m.fog_pass != FogPass::none) need(fog_state(m));
+    if (run.fog >= 0 && m.fog_pass != FogPass::none) need(fog_state(m, d.over));
   }
   // A mesh may lie in any of the map's fog volumes.
   for (const auto& [name, row] : scene.entity_materials) {
     const Material& m = scene.materials[row].material;
-    if (!scene.fogs.empty() && m.fog_pass != FogPass::none) need(fog_state(m));
+    if (!scene.fogs.empty() && m.fog_pass != FogPass::none) need(fog_state(m, d.over));
   }
   const uint64_t vertex_room = (uint64_t(std::max(d.sky_room, 1u)) * kSkyRunVertices +
                                 uint64_t(d.sprite_room) * 4 + meshes.vertices) *
@@ -433,9 +533,12 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
   // Any run may be drawn by indices of its own: what of it is in sight, its patches thinned.
   uint64_t thinned_room = 0;
   for (const SceneRun& run : scene.runs) thinned_room += run.count;
-  const uint64_t index_room = (uint64_t(std::max(d.sky_room, 1u)) * kSkyRunIndices +
-                               uint64_t(d.sprite_room) * 6 + thinned_room + meshes.indices) *
-                              views;
+  // And once more for the surfaces the moving lights are drawn over.
+  const uint64_t lit_room = d.light_room > 0 ? thinned_room : 0;
+  const uint64_t index_room =
+      (uint64_t(std::max(d.sky_room, 1u)) * kSkyRunIndices + uint64_t(d.sprite_room) * 6 +
+       thinned_room + lit_room + meshes.indices) *
+      views;
   d.own_index_room = index_room;
   d.own_vertices = r::make_buffer(device, "material.own.vertices",
                                   vertex_room * sizeof(SceneVertex), wgpu::BufferUsage::Vertex);
@@ -453,6 +556,8 @@ struct Pass {
   bool mirrored = false;
   uint32_t frame = 0;
   std::span<const uint8_t> seen;  // the surfaces in sight; empty: every one
+  // The portal (MaterialScene::portals) the view is through, or the frame's own looks through.
+  int32_t through = -1;
 };
 
 // The planes a view's picture lies within: its four edges through the eye, half a unit out,
@@ -501,7 +606,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
   const bool own_view = pass.frame == 0;
   if ((mesh.shown == 1 && !own_view) || (mesh.shown == 2 && own_view)) return;
   if (m.sky || mesh.indices.empty() || mesh.vertices.empty()) return;
-  if (d.staged.size() + records_of(sm) > d.record_room ||
+  if (d.staged.size() + records_of(sm, d.over) > d.record_room ||
       d.own_staged.size() + mesh.vertices.size() > d.own_vertex_room ||
       d.own_index_staged.size() + mesh.indices.size() > d.own_index_room) {
     return;
@@ -532,23 +637,108 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
   const auto pipe = [&](const MaterialDraw::State& state) {
     return d.pipelines.at(pass.mirrored ? flipped(state) : state);
   };
+  const uint32_t own_light = d.over ? uint32_t(OverColour::light) : 0;
   for (int s = 0; s < m.drawn(); ++s) {
     const Stage& stage = m.stages[size_t(s)];
-    call.pipeline = pipe(state_of(m, stage));
     call.first_picture = shown(scene, unlit, stage.layers[0], sm.pictures[size_t(s)][0], seconds);
     call.second_picture = kWhitePicture;
     if (s == 0 && m.combine != Combine::none) {
       call.second_picture =
           shown(scene, unlit, stage.layers[1], sm.pictures[size_t(s)][1], seconds);
     }
-    keep(fill_stage(m, s, clock, scene.look, in_fog ? &fog : nullptr, &entity));
+    StageRecord record = fill_stage(m, s, clock, scene.look, in_fog ? &fog : nullptr, &entity);
+    StagePart parts[2];
+    const int count = stage_parts(d.over, m, stage, parts);
+    for (int p = 0; p < count; ++p) {
+      call.pipeline = pipe(parts[p].state);
+      record.over = parts[p].over;
+      keep(record);
+    }
   }
-  if (in_fog && m.fog_pass != FogPass::none && d.pipelines.count(fog_state(m)) != 0) {
-    call.pipeline = pipe(fog_state(m));
+  if (in_fog && m.fog_pass != FogPass::none && d.pipelines.count(fog_state(m, d.over)) != 0) {
+    call.pipeline = pipe(fog_state(m, d.over));
     call.first_picture = kFogPicture;
     call.second_picture = kWhitePicture;
-    keep(fill_fog_pass(m, scene.fogs[size_t(mesh.fog)], fog, clock));
+    StageRecord cover = fill_fog_pass(m, scene.fogs[size_t(mesh.fog)], fog, clock);
+    cover.over = own_light;
+    keep(cover);
     ++d.fog_passes;
+  }
+}
+
+// The moving lights' draws over a run a view has just staged (`first`, `count` and `from` its
+// draw's): for its surfaces in the view with no light given, and again for those given some,
+// every light any of them holds, over those surfaces' triangles.
+template <typename Keep, typename Pipe>
+void stage_run_lights(MaterialDraw& d, const MaterialView& view, const Pass& pass,
+                      const SceneRun& run, const Material& m, const ScenePlace* place,
+                      uint32_t first, uint32_t count, uint8_t from, const Keep& keep,
+                      const Pipe& pipe) {
+  const MaterialScene& scene = *d.scene;
+  const std::vector<LightTurn>& turns = d.light_turns[pass.frame];
+  const std::vector<uint32_t>& memory = d.light_memory.held;
+  if (turns.empty() || memory.size() != turns.size()) return;
+  const uint32_t live =
+      d.lights.size() >= 32 ? ~0u : (uint32_t(1) << uint32_t(d.lights.size())) - 1;
+  uint32_t held[2] = {0, 0};  // by its plain surfaces, by its lit ones
+  for (uint32_t f = run.first_face; f < run.first_face + run.face_count; ++f) {
+    const uint32_t s = scene.faces[f].surface;
+    if (s >= turns.size()) continue;
+    if (turns[s] == LightTurn::plain) held[0] |= memory[s];
+    if (turns[s] == LightTurn::lit) held[1] |= memory[s];
+  }
+  for (int group = 0; group < 2; ++group) {
+    const uint32_t lights = held[group] & live;
+    if (lights == 0 || d.own_index_staged.size() + count > d.own_index_room) continue;
+    const LightTurn wanted = group == 0 ? LightTurn::plain : LightTurn::lit;
+    const auto mark = uint32_t(d.own_index_staged.size());
+    for (uint32_t i = 0; i + 2 < count; i += 3) {
+      uint32_t corner[3];
+      for (uint32_t c = 0; c < 3; ++c) {
+        corner[c] = from == 0 ? scene.indices[first + i + c] : d.own_index_staged[first + i + c];
+      }
+      const uint32_t face = corner[0] < d.vertex_face.size() ? d.vertex_face[corner[0]] : ~0u;
+      if (face >= scene.faces.size()) continue;
+      const uint32_t s = scene.faces[face].surface;
+      if (s < turns.size() && turns[s] == wanted) {
+        d.own_index_staged.insert(d.own_index_staged.end(), corner, corner + 3);
+      }
+    }
+    const uint32_t listed = uint32_t(d.own_index_staged.size()) - mark;
+    if (listed == 0) continue;
+    for (size_t l = 0; l < d.lights.size() && d.staged.size() < d.record_room; ++l) {
+      if ((lights >> l & 1) == 0) continue;
+      const MovingLight& light = d.lights[l];
+      float at[3] = {light.origin[0], light.origin[1], light.origin[2]};
+      if (place != nullptr) into_place(*place, light.origin, at);
+      MaterialDraw::Call call;
+      call.pipeline = pipe(light_state(m, light.additive));
+      call.first_picture = d.light_view;
+      call.first = mark;
+      call.count = listed;
+      call.from = 2;
+      d.calls.push_back(call);
+      keep(fill_light_pass(m, view.seconds, at, light.radius, light.colour));
+      ++d.light_draws;
+    }
+  }
+}
+
+// A view's turn at the moving lights: the world's surfaces walked, then each placed model's.
+void walk_lights(MaterialDraw& d, const MaterialView& view, const Pass& pass,
+                 const float sight_from[3]) {
+  LightView lit;
+  lit.map = view.sight;
+  lit.leaf = leaf_at(*view.sight, sight_from);
+  lit.areas = view.areas;
+  lit.whole = view.whole;
+  std::copy_n(pass.eye.at, 3, lit.eye);
+  view_edges(pass.eye, view.fov_x, view.fov_y, lit.edges);
+  std::vector<LightTurn>& turns = d.light_turns[pass.frame];
+  walk_world_lights(lit, d.light_surfaces, d.lights, &d.light_memory, &turns);
+  for (size_t p = 0; p < view.models.size() && p < d.places.size(); ++p) {
+    mark_model_lights(lit, view.models[p].model, d.places[p], d.light_surfaces, d.lights,
+                      &d.light_memory, &turns);
   }
 }
 
@@ -559,12 +749,21 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
   const float far_units = far_from(scene, eye);
   float rows[4][4];
   eye_clip_rows(pass.eye, view, far_units, rows);
+  // Over another frame, that frame's own rows: its depth is what the stages are tested against.
+  const float(*given)[4] = pass.frame == 0 ? view.clip : view.portal_clip;
+  const float(*clip)[4] = d.over && given != nullptr ? given : rows;
   GpuFrame frame{};
   for (size_t col = 0; col < 4; ++col) {
-    for (size_t row = 0; row < 4; ++row) frame.clip[col * 4 + row] = rows[row][col];
+    for (size_t row = 0; row < 4; ++row) frame.clip[col * 4 + row] = clip[row][col];
   }
   for (size_t k = 0; k < 3; ++k) frame.eye[k] = eye[k];
   std::copy_n(pass.keep, 4, frame.keep);
+  if (d.over) {
+    frame.over[0] = 1;
+    frame.over[1] = float(1 << std::clamp(scene.look.display_bits, 0, 8));
+    frame.over[2] = view.white_share;
+  }
+  const uint32_t own_light = d.over ? uint32_t(OverColour::light) : 0;
   device.queue.WriteBuffer(d.frames[pass.frame], 0, &frame, sizeof frame);
 
   // A sprite's left is the picture's: a mirror's view has it the other way.
@@ -578,6 +777,28 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     return d.pipelines.at(pass.mirrored ? flipped(state) : state);
   };
   const SceneSight sight = sight_of(pass, view);
+  // Over another frame every portal's surface is a window first: the one the frame looks
+  // through shows that view's picture, the others nothing (their material's stages are then
+  // played over black, as over a frame that started cleared). The view's own portal is not in
+  // its view: it lies on the plane the view is cut by.
+  if (d.over && d.pipelines.count(kWindowState) != 0) {
+    for (size_t i = 0; i < scene.portals.size() && d.staged.size() < d.record_room; ++i) {
+      const bool through = int32_t(i) == pass.through;
+      if (through && pass.frame != 0) continue;
+      const bool shows = through && d.window_picture != ~0u;
+      MaterialDraw::Call call;
+      call.pipeline = d.pipelines.at(kWindowState);
+      call.first_picture = shows ? d.window_picture : kWhitePicture;
+      call.second_picture = kWhitePicture;
+      call.first = scene.portals[i].first;
+      call.count = scene.portals[i].count;
+      d.calls.push_back(call);
+      StageRecord window;
+      window.over = uint32_t(shows ? OverColour::window : OverColour::unlit);
+      place_record(eye, nullptr, &window);
+      d.staged.push_back(window);
+    }
+  }
   uint32_t sky_runs = 0;
   for (const MaterialDraw::Item& item : d.items) {
     if (item.mesh >= 0) {
@@ -588,7 +809,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     const SceneMaterial& sm = scene.materials[run.material];
     const Material& m = sm.material;
     // Room for everything the run can stage, or the frame stops here.
-    if (d.staged.size() + records_of(sm) > d.record_room) break;
+    if (d.staged.size() + records_of(sm, d.over) > d.record_room) break;
     const ScenePlace* place = item.placed >= 0 ? &d.places[size_t(item.placed)] : nullptr;
     const auto keep = [&](StageRecord record) {
       place_record(eye, place, &record);
@@ -621,6 +842,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
           box.add[3] = 255;
           box.unfloored = 1;
           box.at_far = 1;
+          box.over = own_light;
           box.layers[0].coords = 1;
           keep(box);
         }
@@ -633,7 +855,6 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
         for (int s = 0; s < m.drawn(); ++s) {
           const Stage& stage = m.stages[size_t(s)];
           MaterialDraw::Call call;
-          call.pipeline = pipe(state_of(m, stage));
           call.first_picture =
               shown(scene, run, stage.layers[0], sm.pictures[size_t(s)][0], view.seconds);
           if (s == 0 && m.combine != Combine::none) {
@@ -643,14 +864,20 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
           call.first = first;
           call.count = count;
           call.from = 1;
-          d.calls.push_back(call);
           StageRecord layer = fill_stage(m, s, view.seconds, scene.look, fogged);
           layer.at_far = 1;
-          keep(layer);
+          StagePart parts[2];
+          const int part_count = stage_parts(d.over, m, stage, parts);
+          for (int p = 0; p < part_count; ++p) {
+            call.pipeline = pipe(parts[p].state);
+            d.calls.push_back(call);
+            layer.over = parts[p].over;
+            keep(layer);
+          }
         }
         if (fog_pass) {
           MaterialDraw::Call call;
-          call.pipeline = pipe(fog_state(m));
+          call.pipeline = pipe(fog_state(m, d.over));
           call.first_picture = kFogPicture;
           call.first = first;
           call.count = count;
@@ -658,6 +885,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
           d.calls.push_back(call);
           StageRecord cover = fill_fog_pass(m, scene.fogs[size_t(run.fog)], fog, view.seconds);
           cover.at_far = 1;
+          cover.over = own_light;
           keep(cover);
           ++d.fog_passes;
         }
@@ -716,7 +944,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       const auto mark = uint32_t(d.own_index_staged.size());
       const SceneSight* within = place == nullptr && !view.whole ? &sight : nullptr;
       const RunDrawn drawn =
-          run_drawn(scene, run, within, at, ahead, &d.own_index_staged, &d.faces_hidden);
+          run_drawn(scene, run, within, at, ahead, &d.own_index_staged, &d.faces_hidden, d.over);
       if (drawn == RunDrawn::none) {
         ++d.runs_hidden;
         continue;
@@ -728,12 +956,11 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
         ++d.runs_listed;
       }
     }
-    for (int s = 0; s < m.drawn() && d.staged.size() < d.record_room; ++s) {
+    for (int s = 0; s < m.drawn() && d.staged.size() + 2 <= d.record_room; ++s) {
       const Stage& stage = m.stages[size_t(s)];
       const float seconds =
           m.clamp_time != 0 && view.seconds >= m.clamp_time ? m.clamp_time : view.seconds;
       MaterialDraw::Call call;
-      call.pipeline = pipe(state_of(m, stage));
       call.first_picture = shown(scene, run, stage.layers[0], sm.pictures[size_t(s)][0], seconds);
       call.second_picture = kWhitePicture;
       if (s == 0 && m.combine != Combine::none) {
@@ -743,24 +970,58 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       call.first = first;
       call.count = count;
       call.from = from;
-      d.calls.push_back(call);
-      keep(fill_stage(m, s, view.seconds, scene.look, fogged));
+      StageRecord record = fill_stage(m, s, view.seconds, scene.look, fogged);
+      StagePart parts[2];
+      const int part_count = stage_parts(d.over, m, stage, parts);
+      for (int p = 0; p < part_count; ++p) {
+        call.pipeline = pipe(parts[p].state);
+        d.calls.push_back(call);
+        record.over = parts[p].over;
+        keep(record);
+      }
+    }
+    if (!d.lights.empty() && !sprites && takes_moving_lights(m)) {
+      stage_run_lights(d, view, pass, run, m, place, first, count, from, keep, pipe);
     }
     if (fog_pass && d.staged.size() < d.record_room) {
       MaterialDraw::Call call;
-      call.pipeline = pipe(fog_state(m));
+      call.pipeline = pipe(fog_state(m, d.over));
       call.first_picture = kFogPicture;
       call.first = first;
       call.count = count;
       call.from = from;
       d.calls.push_back(call);
-      keep(fill_fog_pass(m, scene.fogs[size_t(run.fog)], fog, view.seconds));
+      StageRecord cover = fill_fog_pass(m, scene.fogs[size_t(run.fog)], fog, view.seconds);
+      cover.over = own_light;
+      keep(cover);
       ++d.fog_passes;
     }
   }
 }
 
 }  // namespace
+
+namespace {
+// The surfaces of the view's map in sight from `at`, kept in `marks` (empty: every one).
+std::span<const uint8_t> sight_of_map(const MaterialView& view, const float at[3],
+                                      std::vector<uint8_t>* marks) {
+  marks->clear();
+  if (view.sight != nullptr && !view.whole) {
+    potentially_visible(*view.sight, leaf_at(*view.sight, at), marks, view.areas);
+  }
+  return *marks;
+}
+}  // namespace
+
+bool material_portal(MaterialDraw& d, const MaterialView& view, PortalView* out) {
+  const MaterialScene& scene = *d.scene;
+  const SceneEye eye = eye_of(view);
+  const std::span<const uint8_t> seen = sight_of_map(view, eye.at, &d.seen[0]);
+  if (scene.portals.empty()) return false;
+  float rows[4][4];
+  eye_clip_rows(eye, view, far_from(scene, eye.at), rows);
+  return portal_view(scene, view.portals, eye, rows, view.seconds, out, seen);
+}
 
 void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialView& view) {
   const MaterialScene& scene = *d.scene;
@@ -772,6 +1033,7 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   d.fog_passes = 0;
   d.sprites_drawn = 0;
   d.meshes_drawn = 0;
+  d.light_draws = 0;
   d.runs_listed = d.runs_hidden = d.faces_hidden = 0;
   d.portal_calls = 0;
   d.portal_drawn = -1;
@@ -816,28 +1078,39 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
                      std::tie(b.order, b.sort, b.rank, b.fog, b.run);
             });
 
-  // The view through a portal or a mirror first, then the frame's own over it.
+  // The view through a portal or a mirror first, then the frame's own over it. Over another
+  // frame a view is looked through only when that frame drew it too (its rows are given).
   Pass own;
   own.eye = eye_of(view);
-  const auto sight_from = [&](const float at[3], std::vector<uint8_t>* marks) {
-    marks->clear();
-    if (view.sight != nullptr && !view.whole) {
-      potentially_visible(*view.sight, leaf_at(*view.sight, at), marks, view.areas);
-    }
-    return std::span<const uint8_t>(*marks);
-  };
-  own.seen = sight_from(own.eye.at, &d.seen[0]);
   PortalView seen;
-  float rows[4][4];
-  eye_clip_rows(own.eye, view, far_from(scene, own.eye.at), rows);
-  if (!scene.portals.empty() &&
-      portal_view(scene, view.portals, own.eye, rows, view.seconds, &seen, own.seen)) {
-    Pass first;
+  const bool found = material_portal(d, view, &seen);  // and the eye's own sight of the map
+  const bool looks = found && (!d.over || view.portal_clip != nullptr);
+  own.seen = d.seen[0];
+  Pass first;
+  if (looks) {
     first.eye = seen.eye;
     std::copy_n(seen.keep, 4, first.keep);
     first.mirrored = seen.mirrored;
     first.frame = 1;
-    first.seen = sight_from(seen.sight_from, &d.seen[1]);
+    first.seen = sight_of_map(view, seen.sight_from, &d.seen[1]);
+    first.through = own.through = int32_t(seen.portal);
+  }
+  // The frame's moving lights: the eye's own view walks the map first, then the view looked
+  // through; both are drawn by what the surfaces hold after the two.
+  d.lights.clear();
+  d.light_turns[0].clear();
+  d.light_turns[1].clear();
+  if (d.light_room > 0 && view.sight != nullptr) {
+    for (const MovingLight& light : view.lights) {
+      if (light.radius > 0 && d.lights.size() < d.light_room) d.lights.push_back(light);
+    }
+  }
+  if (!d.lights.empty()) {
+    if (d.light_surfaces.empty()) d.light_surfaces = light_surfaces(*view.sight, scene);
+    walk_lights(d, view, own, own.eye.at);
+    if (looks) walk_lights(d, view, first, seen.sight_from);
+  }
+  if (looks) {
     stage_pass(device, d, view, first);
     d.portal_calls = uint32_t(d.calls.size());
     d.portal_drawn = int32_t(seen.portal);
@@ -855,6 +1128,30 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
                              d.own_index_staged.size() * sizeof(uint32_t));
   }
 }
+
+namespace {
+// The calls [from, to) into `pass`, reading the frame block `frame`.
+void encode_calls(gpu::Device& device, MaterialDraw& d, const gpu::PipelineSet& pipelines,
+                  wgpu::RenderPassEncoder& pass, int frame, size_t from, size_t to) {
+  pass.SetBindGroup(0, d.frame_groups[frame]);
+  uint32_t bound = ~0u;
+  int buffers = -1;  // 0 the map's, 1 the frame's own, 2 the map's by the frame's indices
+  for (size_t i = from; i < to; ++i) {
+    const MaterialDraw::Call& call = d.calls[i];
+    if (buffers != int(call.from)) {
+      buffers = int(call.from);
+      pass.SetVertexBuffer(0, call.from == 1 ? d.own_vertices : d.vertices);
+      pass.SetIndexBuffer(call.from == 0 ? d.indices : d.own_indices, wgpu::IndexFormat::Uint32);
+    }
+    if (call.pipeline != bound) {
+      pass.SetPipeline(pipelines.render(call.pipeline));
+      bound = call.pipeline;
+    }
+    pass.SetBindGroup(1, pair_group(device, d, call.first_picture, call.second_picture));
+    pass.DrawIndexed(call.count, 1, call.first, 0, uint32_t(i));
+  }
+}
+}  // namespace
 
 void encode_material_draw(gpu::Device& device, MaterialDraw& d, const gpu::PipelineSet& pipelines,
                           wgpu::CommandEncoder& encoder) {
@@ -879,25 +1176,20 @@ void encode_material_draw(gpu::Device& device, MaterialDraw& d, const gpu::Pipel
     desc.colorAttachments = &colour;
     desc.depthStencilAttachment = &depth;
     wgpu::RenderPassEncoder pass = gpu::begin_render_pass(encoder, desc);
-    pass.SetBindGroup(0, d.frame_groups[part == 0 ? 1 : 0]);
-    uint32_t bound = ~0u;
-    int buffers = -1;  // 0 the map's, 1 the frame's own
-    for (size_t i = parts[part]; i < parts[part + 1]; ++i) {
-      const MaterialDraw::Call& call = d.calls[i];
-      if (buffers != int(call.from)) {
-        buffers = int(call.from);
-        pass.SetVertexBuffer(0, call.from == 1 ? d.own_vertices : d.vertices);
-        pass.SetIndexBuffer(call.from == 0 ? d.indices : d.own_indices, wgpu::IndexFormat::Uint32);
-      }
-      if (call.pipeline != bound) {
-        pass.SetPipeline(pipelines.render(call.pipeline));
-        bound = call.pipeline;
-      }
-      pass.SetBindGroup(1, pair_group(device, d, call.first_picture, call.second_picture));
-      pass.DrawIndexed(call.count, 1, call.first, 0, uint32_t(i));
-    }
+    encode_calls(device, d, pipelines, pass, part == 0 ? 1 : 0, parts[part], parts[part + 1]);
     pass.End();
   }
+}
+
+void encode_material_calls(gpu::Device& device, MaterialDraw& d, const gpu::PipelineSet& pipelines,
+                           wgpu::RenderPassEncoder& pass) {
+  encode_calls(device, d, pipelines, pass, 0, d.portal_calls, d.calls.size());
+}
+
+void encode_material_portal_calls(gpu::Device& device, MaterialDraw& d,
+                                  const gpu::PipelineSet& pipelines,
+                                  wgpu::RenderPassEncoder& pass) {
+  if (d.portal_calls != 0) encode_calls(device, d, pipelines, pass, 1, 0, d.portal_calls);
 }
 
 }  // namespace ge::brush::app

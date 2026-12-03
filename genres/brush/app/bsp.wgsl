@@ -214,9 +214,10 @@ fn grid_cell(p: vec3f) -> i32 {
   return -1;
 }
 
-// The pipeline's paths (bsp_draw.cpp makes two from this file): false, every path; true, only
-// v2 lit in real time with no weather (the modern look's usual frame), so its shader carries no
-// code for the lightmaps', the rebake's or the weather's paths. The picture is the same either way.
+// The pipeline's paths: false, every path; true, only v2 lit in real time with no weather (the
+// modern look's usual frame), its lightmaps', rebake's and weather's branches folded away, the
+// picture the same either way. NO PIPELINE SETS IT (bsp_draw.cpp says why): the world is one
+// pipeline until each look is compiled from its own code alone (docs/goals/M75.md).
 override kLitOnly: bool = false;
 // The largest colour the half-float target keeps short of infinity, with a margin.
 const kMaxHalf = 60000.0;
