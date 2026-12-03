@@ -181,7 +181,10 @@ void take_message(Q3ClientEnd& end, std::span<const uint8_t> message, int32_t no
     over(end, error);
     return;
   }
-  if (recorded(end, news)) keep_block(end.recording, sequence, {plain, message.size()});
+  if (recorded(end, news)) {
+    if (news.game_state) end.recording.state_at = int64_t(end.recording.bytes.size());
+    keep_block(end.recording, sequence, {plain, message.size()});
+  }
   // An acknowledgement no server of ours could mean: nothing of ours is owed again for it.
   if (end.stream.command_acknowledged < end.command_sequence - kQ3ReliableCommands)
     end.stream.command_acknowledged = end.command_sequence;

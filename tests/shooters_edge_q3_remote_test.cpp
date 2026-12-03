@@ -15,10 +15,13 @@
 #include "check.hpp"
 #include "classic/content/files.hpp"
 #include "classic/content/profile.hpp"
+#include "console/console.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/qw_match_record.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_remote.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
@@ -252,6 +255,36 @@ TEST(with_the_level_loaded_the_players_own_moves_run_ahead_of_the_server) {
   net_module("q3")->remote_world(s.remote, nullptr);
   s.run(0.2);
   CHECK(!s.remote.predicted && q.tracer == nullptr);
+}
+
+// `record` typed mid-match writes the level from its game state on, so the file plays whole.
+TEST(a_recording_begun_while_joined_opens_at_the_levels_game_state) {
+  const fs::path dir = fs::temp_directory_path() / "ge_q3_remote_record";
+  fs::remove_all(dir);
+  fs::create_directories(dir);
+  Session s;
+  if (!s.open(game_folder("ge_q3_remote_rec"), true)) return;
+  s.run(2);
+  std::string error;
+  const fs::path file = dir / "late.dm_68";
+  CHECK_MSG(remote_record_open(s.remote, file, error), error);
+  s.remote.hands.forward = 320;
+  s.run(1);
+  ge::console::Console con{false};
+  const std::string line = remote_record_close(s.remote, con, 0);
+  CHECK_MSG(line == "Stopped demo.", line);
+  std::ifstream in(file, std::ios::binary);
+  const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), {});
+  shooters_edge::client::Q3DemoFacts facts;
+  CHECK_MSG(shooters_edge::client::q3_demo_facts(bytes, facts, error), error);
+  CHECK(facts.map == "hall" && facts.game_states == 1 && !facts.cut && facts.unusable == 0);
+  // Three seconds of the server's twenty snapshots a second, two of them before `record`.
+  CHECK_MSG(facts.snapshots > 45, std::to_string(facts.snapshots));
+  // What is written is let go: the level kept does not grow with the match.
+  s.run(1);
+  CHECK(s.remote.file.level.bytes.size() < 64 * 1024);
+  remote_disconnect(s.remote);
+  fs::remove_all(dir);
 }
 
 TEST(a_window_without_the_packs_is_told_why_it_stays_out) {

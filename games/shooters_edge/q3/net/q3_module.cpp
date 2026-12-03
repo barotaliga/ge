@@ -90,7 +90,7 @@ const NetModule q3_net_module{
     .connect_second = "The second argument to connect is ignored.",
     .record_ext = "dm_68",
     .base_folder = "baseq3",
-    .record_tail = [] { return std::vector<uint8_t>(); },
+    .record_tail = [] { return std::vector<uint8_t>(8, 0xff); },  // two words of -1
     .record_stopped = &stopped,
     .login_by_message = false,
     .stuffed_local = false,

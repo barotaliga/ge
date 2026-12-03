@@ -15,6 +15,7 @@
 #include "classic/q3_defs.hpp"
 #include "classic/q3_move.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/qw_match_record.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/net/q3_packs.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
@@ -87,6 +88,14 @@ bool read_kept(Remote& r, Q3Remote& q, std::vector<std::string>& said) {
     d.pos = 0;
   }
   d.bytes.insert(d.bytes.end(), kept.begin(), kept.end());
+  // The level so far for `record` (net/qw_match_record.hpp): the same blocks, from the newest
+  // game state on.
+  Q3Recording& rec = q.join->end.recording;
+  if (std::vector<uint8_t>* level = q.shared.level_record) {
+    if (rec.state_at >= 0) q.shared.level_from = level->size() + size_t(rec.state_at);
+    level->insert(level->end(), kept.begin(), kept.end());
+  }
+  rec.state_at = -1;
   kept.clear();
   bool fresh = false;
   for (;;) {
@@ -146,6 +155,7 @@ void q3_remote_start(Remote& r, const ClientConfig& cfg) {
   q3_join_start(*q.join, *r.transport, cc, r.server, true, clock | 1, 0);
   q3_client_record(q.join->end);  // from the first game state on: what the window draws
   q.shared.stage = ClientStage::challenge;
+  remote_record_restart(r);  // the level kept for `record`
   r.active = true;
   r.now_us = 0;
   r.owed_s = 0;
