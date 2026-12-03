@@ -91,16 +91,17 @@ struct Hull {
 int point_contents(const Hull& hull, Vec3f p);
 
 struct HullTrace {
-  bool allsolid = true;     // never reached an open or liquid leaf
-  bool startsolid = false;  // the first leaf reached was solid
-  bool inopen = false;      // passed through an empty leaf
-  bool inwater = false;     // passed through a liquid leaf
-  float fraction = 1;       // share of the segment travelled before the impact
-  Vec3f endpos;             // where the segment stops (the start when all solid)
-  Plane plane;              // the plane hit, facing the start's side
-  int ent = -1;             // which solid of a move's list (the mover fills it; -1 none)
-  int backups = 0;          // the impact's 0.1 steps back out of solid (feeds no rule)
-  int32_t brush_bits = 0;   // a version 38 map's hit brush's contents bits (0 a hull's)
+  bool allsolid = true;       // never reached an open or liquid leaf
+  bool startsolid = false;    // the first leaf reached was solid
+  bool inopen = false;        // passed through an empty leaf
+  bool inwater = false;       // passed through a liquid leaf
+  float fraction = 1;         // share of the segment travelled before the impact
+  Vec3f endpos;               // where the segment stops (the start when all solid)
+  Plane plane;                // the plane hit, facing the start's side
+  int ent = -1;               // which solid of a move's list (the mover fills it; -1 none)
+  int backups = 0;            // the impact's 0.1 steps back out of solid (feeds no rule)
+  int32_t brush_bits = 0;     // a brush map's hit brush's or patch's contents bits (0 a hull's)
+  int32_t surface_flags = 0;  // and the surface flags of the side or the patch hit (0 a hull's)
 };
 
 // Sweeps the segment p1 -> p2 (in the hull's own space) through the hull: the networked walk, and

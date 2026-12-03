@@ -114,6 +114,22 @@ const ge::classic::content::Profile* install_of(const std::string& folder, std::
   return nullptr;
 }
 
+bool plays(const ge::classic::content::Profile& content) {
+  return profiles::find_game(content.id) != nullptr;
+}
+
+std::string not_played_words(const ge::classic::content::Profile& content) {
+  return std::string(content.what) + " is found, but this version does not play it yet.";
+}
+
+const ge::classic::content::Profile* played_install_of(const std::string& folder,
+                                                       std::string* basedir, std::string* error) {
+  const ge::classic::content::Profile* content = install_of(folder, basedir, error);
+  if (content == nullptr || plays(*content)) return content;
+  *error = not_played_words(*content);
+  return nullptr;
+}
+
 std::string game_of(const std::string& basedir, const ge::classic::content::Profile& content) {
   std::error_code ec;
   if (!content.multiplayer_dir.empty()) {
@@ -134,6 +150,12 @@ void choose_folder(Args& args, const BaseGame& base, const std::string& own) {
     out::warn("shooters_edge: " + std::string(kBaseGame) + " " + base.game +
               " is no game this build knows (it knows " + ge::classic::content::profile_ids() +
               "); next: set " + std::string(kBaseGame) + " to one of them, or \"\"");
+  if (want != nullptr && !plays(*want)) {
+    out::warn("shooters_edge: " + std::string(kBaseGame) + " " + base.game + " names " +
+              std::string(want->what) + ", which this build does not play yet; next: set " +
+              std::string(kBaseGame) + " to a game it plays, or \"\"");
+    want = nullptr;
+  }
   if (want == nullptr) {
     // Shooter's Edge's own game: its own folder in the data folder.
     args.basedir = own;

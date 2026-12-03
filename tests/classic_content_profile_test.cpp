@@ -130,3 +130,29 @@ TEST(each_game_knows_its_mission_packs_by_folder_and_by_digest) {
   CHECK(gz != nullptr && gz->folder == "rogue" && game == q2);
   CHECK(ge::classic::content::known_pack(109117652, std::string(64, '0'), &game) == nullptr);
 }
+
+TEST(quake_iii_arenas_row_is_a_full_colour_game_of_zips) {
+  namespace cc = ge::classic::content;
+  const cc::Profile* q3 = cc::find_profile("q3");
+  CHECK(q3 != nullptr);
+  if (q3 == nullptr) return;
+  CHECK(cc::profile_ids().find("q3") != std::string::npos);
+  // Its packs are zips: the first is the one an install is known by, and no other file stands in.
+  CHECK(cc::pack_name(*q3, 0) == "pak0.pk3" && cc::zip_name(*q3, 0) == "pak0.pk3");
+  CHECK(cc::first_pack_path(*q3) == "baseq3/pak0.pk3");
+  CHECK(cc::asset_name(q3->maps, "maps/q3dm17.bsp") == "q3dm17");
+  CHECK(cc::asset_name(q3->models, "models/weapons2/railgun/railgun.md3") ==
+        "weapons2/railgun/railgun");
+  CHECK(cc::asset_name(q3->sounds, "sound/weapons/railgun/railgf1a.wav") ==
+        "weapons/railgun/railgf1a");
+  // It has no sprite files: the kind matches nothing, whatever the path.
+  CHECK(cc::asset_name(q3->sprites, "sprites/plasma1.tga").empty());
+  CHECK(cc::asset_name(q3->sprites, "x").empty());
+  // No palette, colourmap or wad, and no file telling a part of the game from the whole.
+  CHECK(q3->palette.empty() && q3->colormap.empty() && q3->wad.empty() && q3->full_game.empty());
+  const std::vector<uint8_t> any(1024, 7);
+  CHECK(cc::palette_of(*q3, any).empty());
+  CHECK(q3->fullbright_first == 256);
+  // The other rows are where they were: code that names a row by its place still means it.
+  CHECK(cc::kProfiles[0].id == "q1" && cc::kProfiles[1].id == "q2" && q3 == &cc::kProfiles[2]);
+}

@@ -8,3 +8,7 @@ conflict.
 
 The list was cleared on 2026-11-29 by the maintainer: it was written for the agents doing bot
 work, and many of its wishes are no longer needed. A fresh list starts here.
+
+## Checks
+
+- `node tools/similarity.mjs compare --tiles`: for each flagged function, the line ranges on both sides of every matched run (with `--show-source`), so a rewrite aims at what matched instead of guessing; saved a scratch copy of the tool patched to print them (M65a).

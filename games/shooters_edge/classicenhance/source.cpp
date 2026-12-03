@@ -85,10 +85,15 @@ bool pack_from_content_zip(std::span<const uint8_t> bytes, const vfs::Zip& zip,
   return vfs::write_pak(files, out, error);
 }
 
+// The content rows the pipeline reads: the palette games. A full-colour game's pictures (Quake III
+// Arena's) are no stage's yet, so its packs are never taken for a source.
+bool reads(const classic::content::Profile& p) { return !p.palette.empty(); }
+
 // Whether the zip holds a profile's palette at its top: a content zip, not a release's.
 bool is_content_zip(const vfs::Zip& zip) {
   for (const vfs::ZipEntry& e : zip.entries) {
     for (const classic::content::Profile& p : classic::content::kProfiles) {
+      if (!reads(p)) continue;
       if (vfs::same_name(e.name, p.palette)) return true;
     }
   }
@@ -98,8 +103,10 @@ bool is_content_zip(const vfs::Zip& zip) {
 // What to give instead, naming every profile's first pack ("id1/pak0.pak").
 std::string what_to_give() {
   std::string packs;
-  for (const classic::content::Profile& p : classic::content::kProfiles)
+  for (const classic::content::Profile& p : classic::content::kProfiles) {
+    if (!reads(p)) continue;
     packs += (packs.empty() ? "" : " or ") + classic::content::first_pack_path(p);
+  }
   return "give a release zip as published, an installed game folder, or its " + packs +
          " (or the content zip in its place) (skill: classicenhance)";
 }
@@ -108,6 +115,7 @@ std::string what_to_give() {
 // sets `*profile` to it.
 bool first_pack_in(std::string_view name, const classic::content::Profile** profile) {
   for (const classic::content::Profile& p : classic::content::kProfiles) {
+    if (!reads(p)) continue;
     const std::string at = classic::content::first_pack_path(p);
     if (vfs::same_name(name, at) ||
         (name.size() > at.size() && vfs::same_name(name.substr(name.size() - at.size()), at) &&
@@ -215,6 +223,7 @@ bool verify_pack(Source* out, std::string* error, std::span<const KnownFile> pac
   // first row whose palette it holds.
   if (vfs::pak_find(pak, out->profile->palette) == nullptr) {
     for (const classic::content::Profile& p : classic::content::kProfiles) {
+      if (!reads(p)) continue;
       if (vfs::pak_find(pak, p.palette) != nullptr) {
         out->profile = &p;
         break;
@@ -298,6 +307,7 @@ bool open_any(const std::string& path, Source* out, std::string* error,
     fs::path found;
     // An install: a profile's base folder holding its first pack.
     for (const classic::content::Profile& p : classic::content::kProfiles) {
+      if (!reads(p)) continue;
       if (const fs::path base = child_any_case(file, lower(std::string(p.base_dir)));
           !base.empty()) {
         found = child_any_case(base, lower(classic::content::pack_name(p, 0)));
@@ -309,11 +319,13 @@ bool open_any(const std::string& path, Source* out, std::string* error,
     }
     // The first pack itself, of any profile.
     for (size_t i = 0; found.empty() && i < std::size(classic::content::kProfiles); i++) {
+      if (!reads(classic::content::kProfiles[i])) continue;
       found = child_any_case(file,
                              lower(classic::content::pack_name(classic::content::kProfiles[i], 0)));
     }
     // No first pack: the content zip in its place, in an install or the folder itself.
     for (size_t i = 0; found.empty() && i < std::size(classic::content::kProfiles); i++) {
+      if (!reads(classic::content::kProfiles[i])) continue;
       const classic::content::Profile& p = classic::content::kProfiles[i];
       if (const fs::path base = child_any_case(file, lower(std::string(p.base_dir)));
           !base.empty()) {
@@ -401,6 +413,7 @@ bool open_source(const std::string& path, Source* out, std::string* error,
     vfs::Pak pak;
     std::string why;
     for (const classic::content::Profile& p : classic::content::kProfiles) {
+      if (!reads(p)) continue;
       if (mission != nullptr) break;
       const classic::content::MissionPack* m =
           classic::content::find_pack(p, mod_dir.filename().string());

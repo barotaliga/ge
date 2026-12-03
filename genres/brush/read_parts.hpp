@@ -74,6 +74,9 @@ uint32_t add_polygon(Map* map, const Polys& p, int32_t first, int32_t count, con
 // The node tree, the leaves and the models checked against each other, and the visibility rows'
 // size against the cluster count.
 bool check_tree(const Map& map, std::string* err);
+// Sizes a version 46 map's light grid from the world's box and its `gridsize` key, after the
+// entities are read; a grid whose stored points are not its box's count is dropped.
+void place_light_grid(Map* map);
 
 }  // namespace ge::brush::detail
 
