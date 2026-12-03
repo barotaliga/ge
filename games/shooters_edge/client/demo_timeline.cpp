@@ -1,0 +1,114 @@
+// One view's recording read into a timeline (demo_timeline.hpp).
+//
+// ge:summary One view's recording read into a timeline of clock marks, events and players' paths
+// ge:keywords demo_timelines print_key player-path
+// ge:skill shooter replay
+// ge:test tests/shooters_edge_demo_timeline_test.cpp
+#include "shooters_edge/client/demo_timeline.hpp"
+
+#include <array>
+#include <cmath>
+#include <utility>
+
+#include "shooters_edge/client/demo_convert.hpp"
+
+namespace shooters_edge::client {
+
+namespace {
+
+constexpr int kSlots = 32;
+
+int64_t to_ms(double seconds) { return static_cast<int64_t>(std::llround(seconds * 1000.0)); }
+
+// The level being read: its timeline and each slot's path while it is read.
+struct Level {
+  DemoTimeline line;
+  double began = 0;  // the demo's clock at the level's first frame
+  std::array<TimelinePath, kSlots> by_slot;
+};
+
+void stand(Level& l, int slot, int64_t at, const ge::shooter::Vec3f& where) {
+  if (slot < 0 || slot >= kSlots) return;
+  l.by_slot[static_cast<size_t>(slot)].points.push_back({at, where.x, where.y, where.z});
+}
+
+}  // namespace
+
+uint64_t print_key(std::string_view text) {
+  while (!text.empty() && (text.back() == '\n' || text.back() == '\r' || text.back() == ' '))
+    text.remove_suffix(1);
+  uint64_t h = 1469598103934665603ull;
+  for (const char c : text) {
+    h ^= static_cast<uint8_t>(c) & 0x7fu;
+    h *= 1099511628211ull;
+  }
+  return h;
+}
+
+bool demo_timelines(std::vector<uint8_t> recording, std::vector<DemoTimeline>& out,
+                    std::string& error) {
+  out.clear();
+  Demo d;
+  if (!open_demo(std::move(recording), d, error)) return false;
+  if (!d.multiview_source.empty() || d.eyes_source != nullptr ||
+      (d.state.format != DemoFormat::single && d.state.format != DemoFormat::client)) {
+    error = "it is not one player's recording of the single-player or the multiplayer protocol";
+    return false;
+  }
+  Level level;
+  int levels_read = 0;
+  bool open = false;
+  const auto close = [&] {
+    if (open) {
+      for (int k = 0; k < kSlots; k++) {
+        TimelinePath& path = level.by_slot[static_cast<size_t>(k)];
+        if (path.points.empty()) continue;
+        path.player = k;
+        level.line.paths.push_back(std::move(path));
+      }
+      if (!level.line.paths.empty()) out.push_back(std::move(level.line));
+    }
+    open = false;
+  };
+  for (;;) {
+    std::string why;
+    if (next_frame(d, why) != DemoRead::frame) break;
+    const DemoState& s = d.state;
+    if (s.map.empty()) continue;
+    if (!open || s.levels != levels_read) {
+      close();
+      level = Level();
+      levels_read = s.levels;
+      open = true;
+      level.began = s.time;
+      level.line.format = s.format;
+      level.line.map = s.map;
+    }
+    const bool single = s.format == DemoFormat::single;
+    const int64_t at = to_ms(s.time - level.began);
+    if (at < level.line.end_ms) continue;  // a clock that stepped back: the frame is left out
+    level.line.end_ms = at;
+    level.line.player = single ? s.view_entity - 1 : s.player;
+    // A single-player demo's clock is the server's own.
+    if (single) level.line.clock.push_back({at, to_ms(s.time)});
+    for (const DemoPrint& p : s.prints)
+      if (!p.text.empty()) level.line.events.push_back({at, print_key(p.text)});
+    if (single) {
+      for (int n = 1; n <= s.max_clients && static_cast<size_t>(n) < s.entities.size(); n++)
+        if (s.entities[static_cast<size_t>(n)].present)
+          stand(level, n - 1, at, s.entities[static_cast<size_t>(n)].origin);
+    } else {
+      for (size_t k = 0; k < s.players.size() && k < kSlots; k++)
+        if (s.players[k].present && !s.spectator[k])
+          stand(level, static_cast<int>(k), at, s.players[k].origin);
+    }
+  }
+  close();
+  if (out.empty()) {
+    error = "it holds no frame with a player in it";
+    return false;
+  }
+  return true;
+}
+
+}  // namespace shooters_edge::client
