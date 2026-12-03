@@ -28,6 +28,14 @@
 //   `Scene::surface`: an enhanced texture's normal, height and roughness) is lit texel by texel,
 //   its highlights by its roughness, and its height marched into along the eye's ray (parallax).
 //
+// THE WORLD'S PIPELINES, A SET A LOOK (`WorldLook`; bsp.wgsl's entries): the modern look lit in
+// real time with no weather ("bsp.draw.lit"), the modern look whole ("bsp.draw"), the GL look
+// ("bsp.draw.gl") and the software look ("bsp.draw.soft"), each with its see-through pass's
+// ("bsp.draw.liquids", ".gl", ".soft"). Each is compiled from the code of its own look alone, so
+// a look added to the shader grows no other look's pipeline; a frame takes the set its staged
+// uniforms ask for (`world_look`), and the software look's are made only for a scene it can be
+// drawn from (`soft_scene`).
+//
 // The passes, in a frame's order: "bsp.shadows" (v2 with lights or weather: the stale maps, timed
 // as one), "bsp.ids" (the software look's face numbers, when it picks a mip a face), then with
 // r_cull "bsp.cull", "bsp", "hiz", "bsp.cull.late" and "bsp.late", else "bsp"; then "bsp.liquids"
@@ -43,6 +51,7 @@
 // ge:keywords encode_bsp_shadows first_all warm-up shadow-pick shadow-pop pvs-shadows
 // ge:keywords see-through-liquids liquid_alpha wateralpha transparent-water bsp-liquids
 // ge:keywords r_drawflat r_fastsky flat-colours wall_colour floor_colour sky_colour
+// ge:keywords world_entries world_look world_shader pipeline-a-look entry-point shader-cut
 // ge:skill brush render
 #pragma once
 
@@ -72,6 +81,9 @@ inline constexpr int kMaxShadowedLights = kMaxCubeSlots;
 
 enum class Mode : uint8_t { classic, v2 };
 enum class Lighting : uint8_t { lightmaps, lights, rebaked };
+// A set of the world's pipelines (the header's THE WORLD'S PIPELINES).
+enum class WorldLook : uint8_t { lit, modern, gl, soft };
+inline constexpr size_t kWorldLooks = 4;
 // "classic" or "v2"; false for any other word.
 bool parse_mode(std::string_view word, Mode* out);
 
@@ -470,6 +482,27 @@ struct GpuBsp {
   float faces[4];
 };
 
+struct BspDraw;
+// One of the world's pipelines: its label, the shader's entries it is compiled from, the look it
+// draws and whether it is the look's see-through pass. `world_entries` lists them all (the
+// modern look's see-through pass serves the lit frames too), `world_shader` is the text they
+// are entries of (bsp.wgsl with its includes); tests/brush_bsp_shader_test.cpp walks it.
+struct WorldEntry {
+  const char* label;
+  const char* vertex;
+  const char* fragment;
+  WorldLook look;
+  bool over;
+};
+std::span<const WorldEntry> world_entries();
+std::string_view world_shader();
+// Whether the software look can be drawn from `scene`: it holds the look's palette indices and
+// its colourmap (draw_data.hpp). Only then are the look's pipelines made and a frame staged for it.
+bool soft_scene(const Scene& scene);
+// The set of pipelines the frame staged in `d` draws through (prepare_bsp's uniforms: the mode,
+// how it is lit, the weather, the software look), so the pick and the shader never disagree.
+WorldLook world_look(const BspDraw& d);
+
 // THE SOFTWARE LOOK'S MIP A FACE (Options::software_view): each face clipped to the view's sides
 // and its near plane, its nearest point's depth giving how many pixels a texel spans there (the
 // view's scale over the depth, times the texture's stretch in the renderers' four steps, by the
@@ -568,7 +601,9 @@ struct BspDraw {
   wgpu::Texture scene_copy;
   wgpu::TextureView scene_copy_view;
   wgpu::BindGroup scene_group, copy_group;
-  uint32_t p_draw = 0, p_liquid = 0, p_fix = 0, p_veil = 0, p_copy = 0, p_shadow = 0;
+  // The world's pass and its see-through pass, a pipeline a look (by `WorldLook`).
+  std::array<uint32_t, kWorldLooks> p_draw{}, p_liquid{};
+  uint32_t p_fix = 0, p_veil = 0, p_copy = 0, p_shadow = 0;
   uint32_t p_ortho = 0, p_ortho_sky = 0, p_ortho_shut = 0;  // an orthographic map's three steps
   // This frame's (prepare_bsp).
   GpuBsp staged{};

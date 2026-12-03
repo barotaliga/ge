@@ -70,6 +70,13 @@ format notes (the clean-room rules there say what may be written where).
   at with `--map=<file>` from outside the repository and never committed.
 - **One view.** A family's difference is resolved in its reader (winding, luxel format, cluster
   numbering), never left for a caller to branch on.
+- **A look is an entry point.** The world's shader (`app/bsp.wgsl`) is cut by look into entry
+  points (`app/bsp_draw.hpp`'s `world_entries`: modern lit, modern whole, OpenGL, software, each
+  with its see-through pass), so a pipeline's source holds its own look's code alone. A new look
+  or a look's new feature is its own function under that look's `shade_*`, never an `override`
+  and never a branch on the look inside a shared function; `tests/brush_bsp_shader_test.cpp`
+  holds each entry to its look's functions and to a budget of bytes (name the new functions in
+  its lists, move the budget's line when the growth is the look's own). `docs/goals/M75.md`.
 - **Clean room.** Code, comments and docs say "version 29", "BSP2", "version 38", "version 46" and
   describe the format in our own words; a game is named only to say which game uses the version
   (`docs/shooters-edge.md` § The games' names), and no other implementation's code.

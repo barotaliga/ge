@@ -692,6 +692,9 @@ void run(gl::Lab& lab) {
     lab.metric(names[i] + ".rebake.bytes", double(ge::brush::write_rebaked(out).size()), "bytes");
     ba::attach_rebake(s, std::move(out));
   }
+  // The load's pipelines timed from here to `finish`: each is compiled as it is added, on the
+  // device's own threads, so this is the wall time a map's load waits on its shaders.
+  const auto pipelines_t0 = std::chrono::steady_clock::now();
   for (auto& m : maps) {
     m->rows = rows;
     ba::create_bsp(d, f.pipelines, m->bsp, m->scene, f.layout);
@@ -720,6 +723,11 @@ void run(gl::Lab& lab) {
              "Read the gpu: lines above (genres/brush/app/*.wgsl). Skill: render.");
     return;
   }
+  lab.metric(
+      "load.pipelines.ms",
+      std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - pipelines_t0)
+          .count(),
+      "ms", Det::measured);
   ge::gpu::end_load(d);
   f.frame = gr::frame_group(d, f.layout, f.uniforms, f.sky);
   gr::bind_cloud_targets(d, f.clouds, f.targets);
