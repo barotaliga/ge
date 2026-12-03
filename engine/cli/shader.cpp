@@ -112,6 +112,7 @@ void measure(const fs::path& repo, const fs::path& file, std::vector<EntryRow>& 
                  "PR"});
       }
       std::vector<std::string> bindings;
+      bindings.reserve(r.bindings.size());
       for (const shader::Binding& b : r.bindings)
         bindings.push_back(json_obj({{"name", json_str(b.name)},
                                      {"group", std::to_string(b.group)},
@@ -174,6 +175,7 @@ Outcome run_shader_sizes(const fs::path& repo, const std::vector<std::string>& f
                          const std::string& dir, int top) {
   Outcome o;
   std::vector<fs::path> paths;
+  paths.reserve(files.size());
   for (const std::string& f : files) paths.push_back(in_repo(repo, f));
   if (paths.empty()) {
     const fs::path root = in_repo(repo, dir.empty() ? "build/debug/gen" : dir);
@@ -195,6 +197,7 @@ Outcome run_shader_sizes(const fs::path& repo, const std::vector<std::string>& f
   }
   o.result = json_obj({{"shaders", json_arr(shaders)}});
   std::vector<const EntryRow*> order;
+  order.reserve(rows.size());
   for (const EntryRow& r : rows) order.push_back(&r);
   std::stable_sort(order.begin(), order.end(),
                    [](const EntryRow* a, const EntryRow* b) { return a->bytes > b->bytes; });
@@ -349,9 +352,9 @@ Outcome run_shader_check(const fs::path& repo, const std::string& file_arg, cons
       // The whole text first (an error anywhere in the set shows), then the entry's own text
       // (what a pipeline pruned to it hands the GPU's compiler).
       for (const fs::path* source : {&whole, &cut_file}) {
-        const std::string command = "\"" + tint + "\" --format " + format + " --ep " + ep.name +
-                                    " -o \"" + source->string() + "." + ep.name + "." + format +
-                                    "\" \"" + source->string() + "\"";
+        std::string command = "\"" + tint + "\" --format " + format + " --ep " + ep.name + " -o \"";
+        command += source->string() + "." + ep.name + "." + format + "\" \"";
+        command += source->string() + "\"";
         const Ran ran = run_captured(command, scratch);
         ++compiled;
         if (ran.code == 0) continue;
