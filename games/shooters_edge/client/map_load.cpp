@@ -199,6 +199,15 @@ int take_load(MapLoad& l, const LoadWindow& at, Listen& listen, ge::console::Con
       con.print("map: " + step.error);
       listen.pending_map.clear();  // nothing playing: the window goes back to its title
     }
+    // A game whose matches are its own server's (profiles::GameProfile's `module_rules`): the
+    // window's own server would start on nothing, so the map is let go and the window stays.
+    if (step.map && at.adapter->game->module_rules) {
+      con.print("map: " + step.map->name + " is not started: this window does not host " +
+                std::string(profiles::content_of(*at.adapter->game).what) +
+                "'s matches yet. Watch a recording with playdemo instead.");
+      listen.pending_map.clear();
+      step.map.reset();
+    }
     if (step.map) {
       for (size_t at_line = 0; at_line < step.said.size();) {  // a line each
         const size_t end = std::min(step.said.find('\n', at_line), step.said.size());

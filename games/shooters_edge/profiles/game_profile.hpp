@@ -128,6 +128,9 @@ struct GameProfile {
   // Its board on a hub's card (hub/cards.cpp): frags in a box of the player's colours and the words
   // plain (Quake's); false, frags bare and the words in the glyph sheet's second (green) set.
   bool board_frag_boxes = true;
+  // Its rules are its game module's own and its matches its own server's: no program file is
+  // looked for, and the window's own server starts no map of it (client/map_load.cpp says so).
+  bool module_rules = false;
   // How fast its console slides by default (`scr_conspeed`, client/game_start.hpp), and how much
   // of that is a whole screen: lines a second of a 200-line screen, or screens a second.
   std::string_view conspeed = "300";
@@ -192,6 +195,8 @@ inline constexpr std::string_view kQ2Held[] = {
     "models/weapons/v_handgr/tris.md2"};
 inline constexpr std::string_view kQ2Groups[] = {"8 7 6", "10", "3 2", "9 5 4", "1", "11"};
 
+inline constexpr std::string_view kQ3Demos[] = {".dm_68", ".dm_67", ".dm_66", ".ged", ".geds"};
+
 inline constexpr GameProfile kGameProfiles[] = {
     {.id = "q1",
      .multiplayer_programs = kQ1Multiplayer,
@@ -232,6 +237,30 @@ inline constexpr GameProfile kGameProfiles[] = {
      .conspeed_screen = 1,
      .player_model = "",
      .rulesets = &ge::classic::q2_rulesets},
+    // Quake III Arena: its rules are the module's own (no program file) and its matches its own
+    // server's, so the window starts on no map; its recordings are under demos/.
+    {.id = "q3",
+     .multiplayer_programs = {},
+     .single_player_programs = {},
+     .fallback_map = "",
+     .demo_extensions = kQ3Demos,
+     .demo_folder = "demos/",
+     .tables = {},
+     .held_weapons = {},
+     .pack_held_weapons = {},
+     .arsenal = {},
+     .words = {},
+     .episode_maps = {},
+     .weapon_groups = {},
+     .rules_campaign = false,
+     .attract = "",
+     .arena_rules = "",
+     .palette_look = false,
+     .board_frag_boxes = false,
+     .module_rules = true,
+     .conspeed = "3",
+     .conspeed_screen = 1,
+     .player_model = ""},
 };
 
 // The first row: Quake, the one every reader uses until a choice of game is made.
