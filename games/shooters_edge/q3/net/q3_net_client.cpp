@@ -89,8 +89,9 @@ void write_message(Q3ClientEnd& end, int32_t now_ms) {
     for (int i = 0; i < count; i++)
       list[i] = end.moves[size_t((end.move_number - count + i + 1) & (kQ3MovesHeld - 1))];
     // A delta only from the newest message, and only if that was a snapshot we could use.
-    const bool delta =
-        !end.config.no_delta && s.newest.valid && end.server_message == s.newest.message;
+    const bool delta = !end.config.no_delta &&
+                       end.recording.stage != Q3Recording::Stage::await_whole && s.newest.valid &&
+                       end.server_message == s.newest.message;
     const uint32_t key =
         q3_move_key(s.game.checksum_feed, end.server_message, s.command(s.command_sequence));
     q3_write_client_moves(w, delta, key, {list, size_t(count)});
@@ -139,6 +140,29 @@ void take_command(Q3ClientEnd& end, int32_t sequence, int32_t now_ms) {
   event(end, Q3ClientEvent::Kind::command, std::move(text), sequence);
 }
 
+// One block of the recording: the message's sequence, its length, its bytes.
+void keep_block(Q3Recording& r, int32_t sequence, std::span<const uint8_t> message) {
+  const auto word = [&r](int32_t v) {
+    for (int shift = 0; shift < 32; shift += 8) r.bytes.push_back(uint8_t(uint32_t(v) >> shift));
+  };
+  word(sequence);
+  word(int32_t(message.size()));
+  r.bytes.insert(r.bytes.end(), message.begin(), message.end());
+  r.blocks++;
+}
+
+// Whether the message just read belongs in the recording, by where the recording stands.
+bool recorded(Q3ClientEnd& end, const Q3MessageNews& news) {
+  using Stage = Q3Recording::Stage;
+  Stage& stage = end.recording.stage;
+  if (stage == Stage::off) return false;
+  // A game state is a fresh start wherever the recording stood: what follows it is whole.
+  if (news.game_state) stage = Stage::running;
+  if (stage == Stage::await_whole && news.snapshot_valid && end.stream.newest.delta_message < 0)
+    stage = Stage::running;
+  return stage == Stage::running;
+}
+
 void take_message(Q3ClientEnd& end, std::span<const uint8_t> message, int32_t now_ms) {
   uint8_t plain[kQ3MaxMessage];
   if (message.size() > sizeof plain) return;
@@ -156,6 +180,10 @@ void take_message(Q3ClientEnd& end, std::span<const uint8_t> message, int32_t no
   if (!q3_read_server_message(end.stream, sequence, {plain, message.size()}, news, error)) {
     over(end, error);
     return;
+  }
+  if (recorded(end, news)) {
+    if (news.game_state) end.recording.state_at = int64_t(end.recording.bytes.size());
+    keep_block(end.recording, sequence, {plain, message.size()});
   }
   // An acknowledgement no server of ours could mean: nothing of ours is owed again for it.
   if (end.stream.command_acknowledged < end.command_sequence - kQ3ReliableCommands)
@@ -245,12 +273,49 @@ void q3_client_start(Q3ClientEnd& end, const Q3ClientConfig& config, Q3Send send
   end.send = std::move(send);
 }
 
+void q3_client_record(Q3ClientEnd& end) {
+  Q3Recording& r = end.recording;
+  r = Q3Recording{};
+  if (!end.stream.has_game) {
+    r.stage = Q3Recording::Stage::await_state;
+    return;
+  }
+  // The game state as it stands now, in a message of our own making: the commands the end has
+  // already taken are behind it, so the file's later ones follow on.
+  std::vector<uint8_t> buffer(kQ3MaxMessage);
+  Q3BitWriter w{buffer};
+  w.write_long(end.command_sequence);
+  Q3GameState now = end.stream.game;
+  now.command_sequence = end.stream.command_sequence;
+  q3_write_game_state(w, now);
+  w.write_byte(kQ3SvcEnd);
+  if (w.overflowed) {
+    // Too much for one message: wait for the server's next game state instead.
+    r.stage = Q3Recording::Stage::await_state;
+    return;
+  }
+  keep_block(r, end.server_message, {buffer.data(), w.size()});
+  r.stage = Q3Recording::Stage::await_whole;
+}
+
+void q3_client_record_stop(Q3ClientEnd& end) {
+  Q3Recording& r = end.recording;
+  if (r.stage == Q3Recording::Stage::off) return;
+  for (int i = 0; i < 8; i++) r.bytes.push_back(0xff);
+  r.stage = Q3Recording::Stage::off;
+}
+
 void q3_client_connect(Q3ClientEnd& end, const Address& server, int32_t now_ms) {
   const Q3ClientConfig config = end.config;
   Q3Send send = std::move(end.send);
   auto on_message = std::move(end.on_message);
+  Q3Recording recording = std::move(end.recording);
   q3_client_start(end, config, std::move(send));
   end.on_message = std::move(on_message);
+  // A recording asked for before the connection waits for its game state.
+  end.recording = std::move(recording);
+  if (end.recording.stage != Q3Recording::Stage::off)
+    end.recording.stage = Q3Recording::Stage::await_state;
   end.server = server;
   end.stage = Q3ClientStage::asking;
   end.step_ms = kLongAgo;

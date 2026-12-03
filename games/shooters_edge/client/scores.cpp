@@ -195,6 +195,7 @@ void draw_watched_scores(ge::ui::DrawList& dl, const DemoState& ds, const menu::
                          int w, int h, bool held, bool teams_held, menu::BoardView& board,
                          float bar_unit) {
   if ((!held && !teams_held) || ds.intermission || ds.protocol == 34 || ds.map.empty()) return;
+  if (ds.module_view != nullptr) return;  // a game with a screen of its own draws its own board
   if (!watched_match(ds)) {
     menu::LevelStats st;
     clock_of(ds.time, st.minutes, st.seconds);

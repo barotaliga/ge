@@ -1,0 +1,299 @@
+// The window joined to a server of Quake III Arena (q3/net/q3_remote.hpp): the shared remote on
+// the game's module against the dedicated server on a simulated network: the join through a
+// server that checks packs, the level told once, frames drawn through the recording reader, the
+// hands' moves run by the server, a line said and heard, the leave; and a window without the
+// packs told why it stays out.
+//
+// ge:summary Tests of the window's join to a Quake III Arena server through the game's module
+// ge:keywords q3 remote join window module dedicated pure packs hands move say leave test
+// ge:skill net shooter
+#include <filesystem>
+#include <fstream>
+
+#include "brush/read.hpp"
+#include "brush/write.hpp"
+#include "check.hpp"
+#include "classic/content/files.hpp"
+#include "classic/content/profile.hpp"
+#include "console/console.hpp"
+#include "net/sim_network.hpp"
+#include "server/server.hpp"
+#include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/qw_match_record.hpp"
+#include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/q3/net/q3_remote.hpp"
+#include "shooters_edge/q3/net/q3_serve.hpp"
+
+using namespace shooters_edge::net;
+
+namespace {
+namespace fs = std::filesystem;
+namespace gn = ge::net;
+namespace gs = ge::server;
+namespace gc = ge::classic;
+namespace br = ge::brush;
+
+void put(std::vector<uint8_t>& to, uint32_t v, int bytes) {
+  for (int i = 0; i < bytes; i++) to.push_back(uint8_t(v >> (8 * i)));
+}
+
+uint32_t crc32_of(const std::vector<uint8_t>& bytes) {
+  uint32_t crc = 0xFFFFFFFFu;
+  for (const uint8_t b : bytes) {
+    crc ^= b;
+    for (int k = 0; k < 8; k++) crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
+  }
+  return ~crc;
+}
+
+// A zip of stored members: the least a pack is.
+std::vector<uint8_t> stored_zip(
+    const std::vector<std::pair<std::string, std::vector<uint8_t>>>& members) {
+  std::vector<uint8_t> out, directory;
+  for (const auto& [name, bytes] : members) {
+    const auto at = uint32_t(out.size());
+    const uint32_t crc = crc32_of(bytes);
+    for (std::vector<uint8_t>* to : {&out, &directory}) {
+      const bool central = to == &directory;
+      put(*to, central ? 0x02014b50u : 0x04034b50u, 4);
+      if (central) put(*to, 20, 2);
+      put(*to, 20, 2);
+      put(*to, 0, 2);
+      put(*to, 0, 2);
+      put(*to, 0, 4);
+      put(*to, crc, 4);
+      put(*to, uint32_t(bytes.size()), 4);
+      put(*to, uint32_t(bytes.size()), 4);
+      put(*to, uint32_t(name.size()), 2);
+      put(*to, 0, 2);
+      if (central) {
+        put(*to, 0, 2);
+        put(*to, 0, 2);
+        put(*to, 0, 2);
+        put(*to, 0, 4);
+        put(*to, at, 4);
+      }
+      to->insert(to->end(), name.begin(), name.end());
+    }
+    out.insert(out.end(), bytes.begin(), bytes.end());
+  }
+  const auto start = uint32_t(out.size());
+  out.insert(out.end(), directory.begin(), directory.end());
+  put(out, 0x06054b50u, 4);
+  put(out, 0, 4);
+  put(out, uint32_t(members.size()), 2);
+  put(out, uint32_t(members.size()), 2);
+  put(out, uint32_t(directory.size()), 4);
+  put(out, start, 4);
+  put(out, 0, 2);
+  return out;
+}
+
+std::vector<uint8_t> text(std::string_view s) { return {s.begin(), s.end()}; }
+
+// A game folder with one pack: the two programs' stand-ins and a small level.
+fs::path game_folder(const char* name) {
+  const fs::path base = fs::temp_directory_path() / name;
+  fs::remove_all(base);
+  br::Fixture halls = br::sample_fixture();
+  br::Entity spot;
+  spot.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "256 192 64"}};
+  halls.entities.push_back(spot);
+  std::vector<uint8_t> map;
+  std::string error;
+  CHECK_MSG(br::write_bsp(halls, br::Family::v46, &map, &error), error);
+  fs::create_directories(base / "baseq3");
+  const std::vector<uint8_t> pak = stored_zip({{"vm/cgame.qvm", text("the client's game")},
+                                               {"vm/ui.qvm", text("the menus")},
+                                               {"maps/hall.bsp", map}});
+  std::ofstream(base / "baseq3" / "pak0.pk3", std::ios::binary)
+      .write(reinterpret_cast<const char*>(pak.data()), std::streamsize(pak.size()));
+  return base;
+}
+
+struct Session {
+  gn::SimNetwork net = gn::make_sim_network(1, {});
+  gn::Transport port, mine;
+  gs::Server server;
+  Remote remote;
+  gc::content::SearchPath files;
+  std::vector<std::string> said, printed;
+  int new_levels = 0, frames = 0;
+  RemoteStep last = RemoteStep::waiting;
+
+  bool open(const fs::path& base, bool with_packs) {
+    gn::open_sim_transport(port, net, gn::sim_address(0, kPortQ3));
+    gn::open_sim_transport(mine, net, gn::sim_address(1, kPortQ3));
+    gs::ServerConfig c;
+    c.root = base.string();
+    c.map = "hall";
+    c.maxclients = 4;
+    std::string error;
+    CHECK_MSG(gs::server_open(server, q3_dedicated_game(), c, &port, nullptr, error), error);
+    if (server.state == nullptr) return false;
+    std::string why;
+    CHECK_MSG(
+        gc::content::open_game_dir(base.string(), "", files, why, *gc::content::find_profile("q3")),
+        why);
+    remote.game = [] { return net_module("q3"); };
+    if (with_packs) remote.packs_from = &files.vfs;
+    ClientConfig cfg;
+    cfg.name = "Windower";
+    remote_start(remote, mine, gn::sim_address(0, kPortQ3), cfg);
+    return true;
+  }
+
+  void run(double seconds) {
+    const int64_t until = server.now_us + int64_t(seconds * 1e6);
+    while (server.now_us < until) {
+      const int64_t before = server.now_us;
+      gn::sim_advance(net, server.now_us);
+      gs::server_frame(server);
+      if (!remote.active) continue;
+      last = remote_step(remote, double(server.now_us - before) * 1e-6, said);
+      if (last == RemoteStep::new_level) new_levels++;
+      if (last == RemoteStep::frame || last == RemoteStep::new_level) frames++;
+      for (const auto& p : remote.demo.state.prints) printed.push_back(p.text);
+    }
+  }
+};
+
+TEST(the_window_joins_plays_talks_and_leaves) {
+  Session s;
+  if (!s.open(game_folder("ge_q3_remote"), true)) return;
+  Q3Serve& serve = q3_dedicated_serve(s.server.state);
+  CHECK(serve.host.end.packs.pure);
+  s.remote.view = {0, 90, 0};
+  s.run(3);
+  const Q3Remote& q = q3_remote(s.remote);
+  CHECK(s.remote.active && q.join != nullptr);
+  if (!q.join) return;
+  CHECK(q.join->end.stage == Q3ClientStage::active);
+  CHECK(joined_end(s.remote) != nullptr && joined_end(s.remote)->stage == ClientStage::active);
+  CHECK(serve.host.end.unpure == 0);
+  // The level told once, then frames; the drawn state is the reader's.
+  const shooters_edge::client::DemoState& st = s.remote.demo.state;
+  CHECK_MSG(s.new_levels == 1 && s.frames > 20, std::to_string(s.frames));
+  CHECK(st.map == "hall" && st.levels == 1 && st.player == 0);
+  CHECK(st.stats[shooters_edge::client::kStatHealth] > 0);
+  // What was read is let go: the growing file never holds more than is still to read.
+  CHECK(s.remote.demo.bytes.size() < 4096);
+  bool playing = false;
+  for (const std::string& line : s.said) playing = playing || line.rfind("playing on ", 0) == 0;
+  CHECK(playing);
+
+  // The hands walk forward along the view and the server moves the player; the drawn view is
+  // the hands' with the server's turn.
+  const auto eye = st.eye;
+  s.remote.hands.forward = 320;
+  s.run(1);
+  const float walked = std::abs(st.eye.x - eye.x) + std::abs(st.eye.y - eye.y);
+  CHECK_MSG(walked > 60, std::to_string(walked));
+  s.remote.hands.forward = 0;
+  const float turn = gc::q3_short_to_angle(q.join->end.stream.newest.player.delta_angles[1]);
+  CHECK(std::abs(st.angles.y - (90 + turn)) < 0.01f);
+
+  // A line said reaches the server and comes back as chat.
+  s.printed.clear();
+  remote_command(s.remote, "say windows have hands");
+  s.run(1);
+  bool heard = false;
+  for (const std::string& line : s.printed)
+    heard = heard || line.find("windows have hands") != std::string::npos;
+  CHECK(heard);
+
+  // Leaving frees the place.
+  remote_disconnect(s.remote);
+  CHECK(!s.remote.active && q3_remote(s.remote).join == nullptr);
+  s.run(1);
+  CHECK_MSG(serve.host.end.slots[0].state <= Q3SlotState::zombie,
+            q3_slot_state_name(serve.host.end.slots[0].state));
+}
+
+// The fixture's level as the window would have loaded it.
+br::Map hall_map() {
+  br::Fixture halls = br::sample_fixture();
+  br::Entity spot;
+  spot.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "256 192 64"}};
+  halls.entities.push_back(spot);
+  std::vector<uint8_t> bytes;
+  std::string error;
+  br::Map map;
+  CHECK_MSG(br::write_bsp(halls, br::Family::v46, &bytes, &error), error);
+  CHECK_MSG(br::read_bsp(bytes, &map, &error), error);
+  return map;
+}
+
+TEST(with_the_level_loaded_the_players_own_moves_run_ahead_of_the_server) {
+  Session s;
+  if (!s.open(game_folder("ge_q3_remote_ahead"), true)) return;
+  s.remote.view = {0, 90, 0};
+  s.run(2);
+  Q3Remote& q = q3_remote(s.remote);
+  CHECK(q.join != nullptr && !s.remote.predicted);
+  if (!q.join) return;
+  const br::Map map = hall_map();
+  net_module("q3")->remote_world(s.remote, &map);
+  CHECK(q.tracer != nullptr);
+  s.run(0.5);
+  CHECK(s.remote.predicted);
+  // Walking, the eye drawn is ahead of the newest snapshot's by the moves not yet answered,
+  // and the server's answers are the guesses.
+  s.remote.hands.forward = 320;
+  s.run(1);
+  const ge::classic::Q3PlayerState& sent = q.join->end.stream.newest.player;
+  const shooters_edge::client::DemoState& st = s.remote.demo.state;
+  const float ahead = std::abs(st.eye.x - sent.origin[0]) + std::abs(st.eye.y - sent.origin[1]);
+  CHECK_MSG(s.remote.predicted && s.remote.replayed > 0 && ahead > 2 && ahead < 80,
+            std::to_string(ahead) + " units ahead over " + std::to_string(s.remote.replayed));
+  CHECK_MSG(q.predict.answers > 10 && q.predict.misses == 0,
+            std::to_string(q.predict.misses) + " of " + std::to_string(q.predict.answers) +
+                ", worst " + std::to_string(q.predict.worst_miss));
+  // A level let go leaves the player as the server sends it.
+  net_module("q3")->remote_world(s.remote, nullptr);
+  s.run(0.2);
+  CHECK(!s.remote.predicted && q.tracer == nullptr);
+}
+
+// `record` typed mid-match writes the level from its game state on, so the file plays whole.
+TEST(a_recording_begun_while_joined_opens_at_the_levels_game_state) {
+  const fs::path dir = fs::temp_directory_path() / "ge_q3_remote_record";
+  fs::remove_all(dir);
+  fs::create_directories(dir);
+  Session s;
+  if (!s.open(game_folder("ge_q3_remote_rec"), true)) return;
+  s.run(2);
+  std::string error;
+  const fs::path file = dir / "late.dm_68";
+  CHECK_MSG(remote_record_open(s.remote, file, error), error);
+  s.remote.hands.forward = 320;
+  s.run(1);
+  ge::console::Console con{false};
+  const std::string line = remote_record_close(s.remote, con, 0);
+  CHECK_MSG(line == "Stopped demo.", line);
+  std::ifstream in(file, std::ios::binary);
+  const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), {});
+  shooters_edge::client::Q3DemoFacts facts;
+  CHECK_MSG(shooters_edge::client::q3_demo_facts(bytes, facts, error), error);
+  CHECK(facts.map == "hall" && facts.game_states == 1 && !facts.cut && facts.unusable == 0);
+  // Three seconds of the server's twenty snapshots a second, two of them before `record`.
+  CHECK_MSG(facts.snapshots > 45, std::to_string(facts.snapshots));
+  // What is written is let go: the level kept does not grow with the match.
+  s.run(1);
+  CHECK(s.remote.file.level.bytes.size() < size_t{65536});
+  remote_disconnect(s.remote);
+  fs::remove_all(dir);
+}
+
+TEST(a_window_without_the_packs_is_told_why_it_stays_out) {
+  Session s;
+  if (!s.open(game_folder("ge_q3_remote_out"), false)) return;
+  s.run(4);
+  CHECK(!s.remote.active);
+  CHECK_MSG(s.remote.why.find("checks game files") != std::string::npos, s.remote.why);
+  CHECK(s.new_levels == 0);
+}
+
+}  // namespace

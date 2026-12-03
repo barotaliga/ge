@@ -25,7 +25,7 @@ TEST(every_game_row_has_its_content_row) {
   for (const pf::GameProfile& g : pf::kGameProfiles) {
     CHECK(ge::classic::content::find_profile(g.id) != nullptr);
     CHECK(&pf::content_of(g) == ge::classic::content::find_profile(g.id));
-    CHECK(!g.multiplayer_programs.empty() && !g.single_player_programs.empty());
+    CHECK(g.module_rules || (!g.multiplayer_programs.empty() && !g.single_player_programs.empty()));
   }
   CHECK(pf::find_game(pf::q1_game().id) == &pf::q1_game());
   CHECK(pf::find_game("no-such-game") == nullptr);

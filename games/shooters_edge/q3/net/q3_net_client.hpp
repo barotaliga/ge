@@ -28,6 +28,7 @@
 // ge:summary Quake III Arena's client end: the handshake's steps, messages out with moves
 // ge:summary repeated, the server's stream in, events
 // ge:keywords q3 client-end q3clientend handshake getchallenge connect primed active usercmd
+// ge:keywords q3_client_record q3_client_record_stop q3recording record dm_68 mid-match
 // ge:keywords packet-repeats reliable client-command server-command config-string disconnect
 // ge:keywords q3_client_connect q3_client_receive q3_client_move q3_client_command protocol-68
 // ge:skill net shooter
@@ -83,9 +84,27 @@ struct Q3ClientEvent {
   int32_t sequence = 0;
 };
 
+// A RECORDING OF WHAT THE END PLAYS, in the game's own format (`.dm_68`: blocks of a sequence, a
+// length and one server message; q3/client/q3_demo_dm68.hpp reads it). It opens with a game
+// state: the next one to come when none is held yet, else one written from what the end holds
+// now. After a written one the server's snapshots are deltas from messages the file lacks, so
+// the end asks for whole snapshots and keeps nothing until the first whole one comes.
+struct Q3Recording {
+  enum class Stage : uint8_t { off, await_state, await_whole, running };
+  Stage stage = Stage::off;
+  // Appended to block by block; whoever keeps the file may take what is here and clear it
+  // between calls (a block is never left half written).
+  std::vector<uint8_t> bytes;
+  int64_t blocks = 0;
+  // Where in `bytes` the newest game state's block begins (-1: none since the taker last set it
+  // so): a level's first byte, for a keeper that lets older levels go.
+  int64_t state_at = -1;
+};
+
 struct Q3ClientEnd {
   Q3ClientConfig config;
   Q3Send send;
+  Q3Recording recording;
   // When set: every server message as it came, unmasked, before it is read (a recording's
   // blocks are these: q3/client/q3_demo_dm68.hpp).
   std::function<void(int32_t sequence, std::span<const uint8_t> message)> on_message;
@@ -144,6 +163,11 @@ void q3_client_command(Q3ClientEnd& end, std::string_view text);
 // blocks are acknowledged as they come, and an event says when it is whole or refused. One at
 // a time; once every pack is in, the command "donedl" asks for the level again.
 void q3_client_fetch(Q3ClientEnd& end, std::string_view name);
+// Recording starts (again from nothing when one runs), and stops: the end mark is appended and
+// `recording.bytes` holds what is left to keep.
+void q3_client_record(Q3ClientEnd& end);
+void q3_client_record_stop(Q3ClientEnd& end);
+
 // New info: kept for the next connect, and told to the server when connected.
 void q3_client_set_info(Q3ClientEnd& end, std::string_view info);
 // Leave: the server is told three times over, and the end is idle.

@@ -236,18 +236,15 @@ TEST(the_module_table_holds_quake_iii_arenas_server_and_says_what_it_does_not_do
   std::string said, error, next;
   CHECK(!m->tv_open(TvOpen{}, tv, said, error, next));
   CHECK(tv.node == nullptr && !error.empty() && !next.empty());
-  // The window's join is refused in words, and the calls every module is asked are whole.
+  // The window's join is tests/shooters_edge_q3_remote_test.cpp's; before one, the calls every
+  // module is asked are whole.
   Remote remote;
   remote.game = [m] { return m; };
   CHECK(window_module(remote) == m);
-  std::vector<std::string> lines;
-  m->remote_start(remote, ClientConfig{});
-  CHECK(m->remote_step(remote, 0, lines) == RemoteStep::dropped);
-  CHECK(remote.why.find("does not join Quake III Arena servers yet") != std::string::npos);
-  CHECK(m->remote_end(remote) == nullptr && remote_state(remote, *m) != nullptr);
+  CHECK(remote_state(remote, *m) != nullptr);
   m->remote_teleporters(remote, nullptr);
   m->remote_world(remote, nullptr);
   double progress = 0;
   CHECK(m->remote_foot(remote, progress).empty() && progress == -1);
-  CHECK(m->rulesets().empty() && m->record_tail().empty() && m->weapon_command(3).empty());
+  CHECK(m->rulesets().empty() && m->record_tail().size() == 8 && m->weapon_command(3).empty());
 }
