@@ -11,7 +11,7 @@
 // ge:summary The q3-look lab's modern side: a 46 map as the BSP renderer's scene, drawn in a frame
 // ge:keywords lab q3-look modern-look quality r_quality bsp-renderer v2 load_scene map_textures
 // ge:keywords open_modern_view draw_modern_view painted-light frame post bloom sky
-// ge:skill brush labs render
+// ge:skill classic brush labs render
 #pragma once
 
 #include <cstdint>

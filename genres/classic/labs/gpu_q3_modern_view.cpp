@@ -2,7 +2,7 @@
 //
 // ge:summary A 46 map made the BSP renderer's scene and drawn in the engine's frame, for a lab
 // ge:keywords lab q3-look modern-look bsp-renderer v2 load_scene map_textures frame post bloom
-// ge:skill brush labs render
+// ge:skill classic brush labs render
 #include "classic/labs/gpu_q3_modern_view.hpp"
 
 #include <algorithm>
