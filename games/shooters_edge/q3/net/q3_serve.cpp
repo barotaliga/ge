@@ -225,8 +225,10 @@ bool start_rules(Q3Serve& s, bool restart) {
 bool q3_serve_open(Q3Serve& serve, ge::net::Transport& socket, const Q3ServeConfig& config,
                    std::string& error) {
   serve.config = config;
-  serve.game = std::make_unique<sv::Q3Game>();
-  serve.game->set = config.rules;
+  if (!serve.game) {  // an owner may have made the rules already, its settings bound to them
+    serve.game = std::make_unique<sv::Q3Game>();
+    serve.game->set = config.rules;
+  }
   serve.game->set.max_clients = config.host.server.max_clients;
   serve.reach.assign(size_t(gc::kQ3MaxEntities), {});
   serve.reach_link.assign(size_t(gc::kQ3MaxEntities), -1);
@@ -306,6 +308,10 @@ void q3_serve_restart(Q3Serve& serve) {
   run_frame(serve, kSettleMs);
   write_own_strings(serve, true);
   carry_asks(serve);
+}
+
+void q3_serve_settings_told(Q3Serve& serve) {
+  if (serve.running) write_own_strings(serve, true);  // a text that did not move is not told
 }
 
 void q3_serve_console(Q3Serve& serve, std::string_view line) {

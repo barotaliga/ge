@@ -1,0 +1,503 @@
+// ge:summary Quake III Arena's dedicated server: the served match as the server core's game
+// ge:keywords q3 dedicated server-game map-change nextmap maprotation clientkick settings status
+// ge:skill net shooter
+// ge:test tests/shooters_edge_q3_dedicated_test.cpp
+#include "shooters_edge/q3/net/q3_dedicated.hpp"
+
+#include <algorithm>
+#include <cstring>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "classic/content/files.hpp"
+#include "classic/content/profile.hpp"
+#include "console/cvar.hpp"
+#include "net/address.hpp"
+#include "net/tunnel.hpp"
+#include "shooters_edge/net/native.hpp"
+#include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/q3/net/q3_serve.hpp"
+#include "shooters_edge/q3/net/q3_serve_level.hpp"
+#include "shooters_edge/q3/server/q3_oob.hpp"
+#include "shooters_edge/q3/server/q3_server.hpp"
+#include "shooters_edge/q3/server/q3_text.hpp"
+
+namespace shooters_edge::net {
+namespace {
+
+namespace gc = ge::classic;
+namespace gs = ge::server;
+namespace con = ge::console;
+namespace sv = shooters_edge::server;
+
+constexpr int64_t kPassUs = 5000;  // the core's frame: how often the port is read
+constexpr const char* kFirstMap = "q3dm1";
+
+// What the core registers for this game: who may join. The rules' own settings are the game's
+// (`Game::cvars`), set through its console.
+constexpr gs::GameRule kRules[] = {
+    {"sv_protocol", kProtocolHelp, "hybrid", kProtocolValues},
+};
+
+struct Game {
+  con::Cvars cvars{true};
+  gc::content::SearchPath files;
+  const gc::content::Profile* content = nullptr;
+  Q3Serve serve;
+  Q3ServeConfig config;
+  std::unique_ptr<Q3ServeLevel> level;
+  ge::net::Transport idle;  // an offline game's port: nothing comes, nothing leaves
+  bool open = false;
+  int32_t fps = 20;
+  std::vector<std::string> rotation;  // sv_maprotation's maps, after the first
+  size_t rotation_at = 0;
+  std::string first_map;
+  std::vector<std::string> said;  // the console's lines the core has not printed yet
+  std::string fault_told;         // the rules' fault the core was told of
+  int64_t clock_us = 0;           // an offline game's
+  uint64_t maps_served = 0;
+};
+
+Game& of(void* g) { return *static_cast<Game*>(g); }
+const Game& of(const void* g) { return *static_cast<const Game*>(g); }
+
+void say_lines(Game& g, std::string_view text) {
+  for (size_t at = 0; at < text.size();) {
+    const size_t stop = std::min(text.find('\n', at), text.size());
+    if (stop > at) g.said.emplace_back(text.substr(at, stop - at));
+    at = stop + 1;
+  }
+}
+
+// The map `name` read out of the packs; null with why, in a player's words.
+std::unique_ptr<Q3ServeLevel> read_map(const Game& g, const std::string& name, std::string& why) {
+  std::vector<uint8_t> store;
+  const bool plain = !name.empty() && name.find_first_of("/\\.") == std::string::npos;
+  const std::span<const uint8_t> bytes =
+      plain ? gc::content::find_file(g.files, "maps/" + name + ".bsp", store)
+            : std::span<const uint8_t>();
+  if (bytes.empty()) {
+    why = "There is no map \"" + name + "\" in the game's packs.";
+    return nullptr;
+  }
+  auto level = std::make_unique<Q3ServeLevel>();
+  if (!q3_serve_read_level(bytes, name, *level, why)) return nullptr;
+  return level;
+}
+
+// `fresh` served to whoever is in; the level before it is let go once the match has left it.
+bool serve_level(Game& g, std::unique_ptr<Q3ServeLevel> fresh) {
+  g.cvars.apply_latched();
+  g.serve.config.frame_ms = std::clamp(1000 / std::max(g.fps, 1), 8, 100);
+  const bool started = q3_serve_start(g.serve, *fresh);
+  g.level = std::move(fresh);
+  g.maps_served++;
+  if (started) g.said.push_back("Serving the map " + g.level->name + ".");
+  return started;
+}
+
+bool change_map(Game& g, const std::string& name) {
+  std::string why;
+  std::unique_ptr<Q3ServeLevel> fresh = read_map(g, name, why);
+  if (!fresh) {
+    g.said.push_back(why);
+    return false;
+  }
+  return serve_level(g, std::move(fresh));
+}
+
+// The same map from its file's start: a new match, not a restart in place.
+void same_map(Game& g) {
+  g.cvars.apply_latched();
+  if (q3_serve_start(g.serve, *g.level)) g.said.push_back("Serving the map " + g.level->name + ".");
+  g.maps_served++;
+}
+
+// A match ended: the rotation's next map, else the one the rules' `nextmap` names, else this one.
+void next_map(Game& g) {
+  if (!g.rotation.empty()) {
+    const std::string name = g.rotation[g.rotation_at % g.rotation.size()];
+    g.rotation_at++;
+    if (change_map(g, name)) return;
+  } else {
+    std::vector<std::string> words;
+    q3_words(g.serve.game->set.next_map, words);
+    const bool names_map =
+        words.size() > 1 && (q3_same_word(words[0], "map") || q3_same_word(words[0], "devmap"));
+    if (names_map && !q3_same_word(words[1], g.level->name) && change_map(g, words[1])) return;
+  }
+  same_map(g);
+}
+
+void set_or_say(Game& g, const con::Cvar& setting, const std::vector<std::string>& words,
+                size_t value_at) {
+  if (words.size() <= value_at) {
+    g.said.push_back(setting.name + " is \"" + setting.value + "\"");
+    return;
+  }
+  const std::string name = setting.name;
+  g.cvars.set(name, words[value_at], con::Source::local);
+  if (const con::Cvar* now = g.cvars.find(name); now != nullptr && now->has_latched)
+    g.said.push_back(name + " will be \"" + now->latched + "\" from the next map on.");
+}
+
+// A line that is the server's own to run, whoever asked (the console or the rules); false when
+// it is none of them.
+bool run_own(Game& g, std::string_view line) {
+  std::vector<std::string> words;
+  q3_words(line, words);
+  if (words.empty()) return true;
+  const std::string& word = words[0];
+  if (q3_same_word(word, "map") || q3_same_word(word, "devmap")) {
+    if (words.size() < 2)
+      g.said.push_back("The map is " + g.level->name + ". Name another after the word.");
+    else
+      change_map(g, words[1]);
+    return true;
+  }
+  if (q3_same_word(word, "vstr") && words.size() > 1 && q3_same_word(words[1], "nextmap")) {
+    next_map(g);
+    return true;
+  }
+  if (q3_same_word(word, "clientkick") && words.size() > 1) {
+    const int n = int(sv::q3_read_int(words[1]));
+    Q3ServerEnd& end = g.serve.host.end;
+    if (n >= 0 && size_t(n) < end.slots.size() &&
+        end.slots[size_t(n)].state >= Q3SlotState::connected)
+      q3_server_drop(end, n, "was kicked");
+    else
+      g.said.push_back("No client sits in slot " + words[1] + ".");
+    return true;
+  }
+  const bool sets =
+      q3_same_word(word, "set") || q3_same_word(word, "seta") || q3_same_word(word, "sets");
+  if (sets && words.size() > 1) {
+    const con::Cvar* setting = g.cvars.find(words[1]);
+    if (setting == nullptr) return false;
+    set_or_say(g, *setting, words, 2);
+    return true;
+  }
+  if (const con::Cvar* setting = g.cvars.find(word); setting != nullptr) {
+    set_or_say(g, *setting, words, 1);
+    return true;
+  }
+  return false;
+}
+
+// What the served match left for its owner since the last look.
+void drain(Game& g) {
+  // A line run may ask for more (a map's start runs frames); each is taken once.
+  for (int rounds = 0; rounds < 4 && !g.serve.asked.empty(); rounds++) {
+    const std::vector<std::string> asked = std::move(g.serve.asked);
+    g.serve.asked.clear();
+    for (const std::string& lines : asked) {
+      for (size_t at = 0; at <= lines.size();) {  // a vote's line may hold several
+        const size_t stop = std::min(lines.find(';', at), lines.size());
+        const std::string_view one = std::string_view(lines).substr(at, stop - at);
+        if (!run_own(g, one))
+          g.said.push_back("The rules asked for \"" + std::string(one) +
+                           "\", which this server does not run.");
+        at = stop + 1;
+      }
+    }
+  }
+  say_lines(g, g.serve.printed);
+  g.serve.printed.clear();
+  q3_serve_settings_told(g.serve);
+}
+
+void pass(Game& g, int64_t now_us) {
+  q3_serve_frame(g.serve, now_us);
+  drain(g);
+}
+
+bool open_on(Game& g, ge::net::Transport& port, std::string& error) {
+  if (!q3_serve_open(g.serve, port, g.config, error)) {
+    error = "Quake III Arena's server did not open on its port: " + error +
+            "; next: set sv_protocol to classic, native or hybrid";
+    return false;
+  }
+  g.open = true;
+  std::unique_ptr<Q3ServeLevel> first = std::move(g.level);
+  if (!serve_level(g, std::move(first))) {
+    error = "Quake III Arena's rules cannot play the map " + g.level->name + ": " + g.serve.fault +
+            "; next: name another map in sv_map";
+    return false;
+  }
+  drain(g);
+  return true;
+}
+
+void* create(const gs::ServerConfig& c, std::string& error) {
+  auto g = std::make_unique<Game>();
+  g->content = gc::content::find_profile("q3");
+  if (g->content == nullptr) {
+    error =
+        "this build has no content row for Quake III Arena, so its game folder is unknown; "
+        "next: build with SE_GAMES holding q3";
+    return nullptr;
+  }
+  if (!gc::content::open_game_dir(c.root, "", g->files, error, *g->content)) return nullptr;
+  // The rules' settings, bound to the match the port will serve.
+  g->serve.game = std::make_unique<sv::Q3Game>();
+  sv::Q3Settings& set = g->serve.game->set;
+  sv::q3_bind_settings(g->cvars, set);
+  g->cvars.bind({.name = "sv_fps",
+                 .fallback = "20",
+                 .flags = con::kServer | con::kLatch,
+                 .help = "The rules' frames a second, from the next map on.",
+                 .min = 10,
+                 .max = 125,
+                 .values = "20 by default",
+                 .related = "sv_maxclients"},
+                &g->fps);
+  for (const auto& [name, value] : c.created)
+    if (g->cvars.find(name) != nullptr) g->cvars.set(name, value, con::Source::local);
+  g->cvars.apply_latched();
+  set.dedicated = true;
+  if (!c.password.empty()) set.password = c.password;
+  g->config.host.server.max_clients = std::clamp(c.maxclients, 1, int(gc::kQ3MaxClients));
+  g->config.host.server.seed = c.seed * 2654435761u + 5;
+  g->config.host.node_seed = uint64_t(c.seed) + 1;
+  if (const auto mode = c.rules.find("sv_protocol"); mode != c.rules.end())
+    g->config.host.protocol = mode->second;
+  g->config.seed = c.seed;
+  g->config.host_name = c.hostname;
+  for (size_t at = 0; at < c.maprotation.size();) {
+    const size_t stop = std::min(c.maprotation.find(' ', at), c.maprotation.size());
+    if (stop > at) g->rotation.push_back(c.maprotation.substr(at, stop - at));
+    at = stop + 1;
+  }
+  g->first_map = c.map.empty() ? std::string(kFirstMap) : c.map;
+  std::string why;
+  g->level = read_map(*g, g->first_map, why);
+  if (!g->level) {
+    error = why + " next: name one of the maps under " + c.root + "/" +
+            std::string(g->content->base_dir) + " in sv_map";
+    return nullptr;
+  }
+  if (c.offline && !open_on(*g, g->idle, error)) return nullptr;
+  return g.release();
+}
+
+void destroy(void* g) { delete static_cast<Game*>(g); }
+
+bool serve(void* game, ge::net::Transport& port, std::string& error) {
+  Game& g = of(game);
+  if (g.open) return true;
+  return open_on(g, port, error);
+}
+
+double frame_seconds(const void*) { return double(kPassUs) / 1e6; }
+
+void net_frame(void* game, int64_t now_us) {
+  Game& g = of(game);
+  if (g.open) pass(g, now_us);
+}
+
+void frame(void* game) {
+  Game& g = of(game);
+  if (!g.open) return;
+  g.clock_us += kPassUs;
+  pass(g, g.clock_us);
+}
+
+int seated(const void* game) {
+  int n = 0;
+  for (const Q3ServerSlot& slot : of(game).serve.host.end.slots)
+    n += slot.state >= Q3SlotState::connected ? 1 : 0;
+  return n;
+}
+
+uint64_t hash(const void* game) {
+  const Game& g = of(game);
+  uint64_t h = 1469598103934665603ull;
+  const auto fold = [&h](const void* bytes, size_t size) {
+    const auto* p = static_cast<const uint8_t*>(bytes);
+    for (size_t i = 0; i < size; i++) h = (h ^ p[i]) * 1099511628211ull;
+  };
+  const Q3Serve& s = g.serve;
+  fold(&s.time, sizeof s.time);
+  fold(&s.frames, sizeof s.frames);
+  fold(&g.maps_served, sizeof g.maps_served);
+  if (!s.running) return h;
+  for (int n = 0; n < s.game->set.max_clients; n++) {
+    const sv::Q3Client& c = s.game->clients[n];
+    if (c.pers.connected == sv::Q3Connected::no) continue;
+    fold(c.ps.origin, sizeof c.ps.origin);
+    fold(c.ps.velocity, sizeof c.ps.velocity);
+    fold(c.ps.stats, sizeof c.ps.stats);
+    fold(c.ps.persistant, sizeof c.ps.persistant);
+  }
+  return h;
+}
+
+const char* mode_of(int32_t game_type) {
+  switch (game_type) {
+    case gc::kQ3GameTournament:
+      return "duel";
+    case gc::kQ3GameTeam:
+      return "tdm";
+    case gc::kQ3GameCaptureTheFlag:
+      return "ctf";
+    default:
+      return "ffa";
+  }
+}
+
+void fill_status(const void* game, ge::net::Status& st) {
+  const Game& g = of(game);
+  const Q3Serve& s = g.serve;
+  st.map = g.level ? g.level->name : g.first_map;
+  st.keys.emplace_back("*game", "q3");
+  st.mode = mode_of(s.game->set.game_type);
+  st.max_players = g.config.host.server.max_clients;
+  st.locked = !s.game->set.password.empty();
+  if (!s.running) return;
+  const Q3ServerEnd& end = s.host.end;
+  for (size_t n = 0; n < end.slots.size() && int(n) < s.game->set.max_clients; n++) {
+    const sv::Q3Client& c = s.game->clients[n];
+    if (end.slots[n].state < Q3SlotState::connected || c.pers.connected == sv::Q3Connected::no)
+      continue;
+    ge::net::StatusPlayer p;
+    p.name = c.pers.name;
+    p.score = c.ps.persistant[gc::kQ3PersScore];
+    p.ping_ms = uint16_t(std::clamp(c.ps.ping, 0, 999));
+    st.players.push_back(std::move(p));
+  }
+}
+
+std::string status(const void* game) {
+  const Q3Serve& s = of(game).serve;
+  return "frames=" + std::to_string(s.frames) + " snapshots=" + std::to_string(s.snapshots);
+}
+
+// `status`: the map and every client held, a line each.
+void say_status(Game& g) {
+  const Q3Serve& s = g.serve;
+  g.said.push_back("map: " + g.level->name);
+  g.said.push_back("slot score ping name            address");
+  const Q3ServerEnd& end = s.host.end;
+  for (size_t n = 0; n < end.slots.size() && int(n) < s.game->set.max_clients; n++) {
+    if (end.slots[n].state < Q3SlotState::connected) continue;
+    const sv::Q3Client& c = s.game->clients[n];
+    std::string name = c.pers.name;
+    name.resize(std::max<size_t>(name.size(), 15), ' ');
+    std::string row = std::to_string(n);
+    row.resize(5, ' ');
+    row += std::to_string(c.ps.persistant[gc::kQ3PersScore]);
+    row.resize(11, ' ');
+    row += std::to_string(c.ps.ping);
+    row.resize(16, ' ');
+    g.said.push_back(row + name + " " + ge::net::to_string(end.slots[n].address));
+  }
+}
+
+bool console_line(void* game, const std::string& line) {
+  Game& g = of(game);
+  if (!g.open) return false;
+  if (std::vector<std::string> words; q3_words(line, words), !words.empty()) {
+    if (q3_same_word(words[0], "status")) {
+      say_status(g);
+      return true;
+    }
+  }
+  if (run_own(g, line)) {
+    drain(g);
+    return true;
+  }
+  if (!g.serve.running) return false;
+  // The rules' own words (a say, a ban, a forced team); a line they do not take comes back asked.
+  const size_t before = g.serve.asked.size();
+  q3_serve_console(g.serve, line);
+  bool taken = true;
+  if (g.serve.asked.size() > before && g.serve.asked[before] == line) {
+    g.serve.asked.erase(g.serve.asked.begin() + std::ptrdiff_t(before));
+    taken = false;
+  }
+  drain(g);
+  return taken;
+}
+
+void console_lines(void* game, std::vector<std::string>& out) {
+  Game& g = of(game);
+  for (std::string& line : g.said) out.push_back(std::move(line));
+  g.said.clear();
+}
+
+std::string drop_error(void* game) {
+  Game& g = of(game);
+  if (g.serve.fault.empty() || g.serve.fault == g.fault_told) return {};
+  g.fault_told = g.serve.fault;
+  return g.fault_told;
+}
+
+void crash(void* game, const std::string& text) {
+  Game& g = of(game);
+  Q3ServerEnd& end = g.serve.host.end;
+  for (size_t n = 0; n < end.slots.size(); n++)
+    if (end.slots[n].state >= Q3SlotState::connected) q3_server_drop(end, int(n), text);
+}
+
+void quit(void* game, const std::string& reason, bool restart) {
+  Game& g = of(game);
+  if (!g.open) return;
+  const std::string told = !reason.empty() ? reason : restart ? "Server restarted" : "Server quit";
+  crash(game, told);
+  q3_host_flush(g.serve.host, g.serve.last_us < 0 ? 0 : g.serve.last_us);
+}
+
+void maps(const void* game, std::vector<std::string>& out) {
+  const Game& g = of(game);
+  out = gc::content::map_names(g.files, *g.content);
+}
+
+const gs::ServerGame& make() {
+  static const gs::ServerGame game = [] {
+    gs::ServerGame s;
+    s.binary = "sesv";
+    s.title = "Shooter's Edge on Quake III Arena's protocol";
+    s.version_text = kProgramVersion;
+    s.protocol = ge::net::protocol_id("shooters_edge", 1);
+    s.default_port = kPortQ3;
+    s.max_clients = std::min(int(gc::kQ3MaxClients), gs::kMaxClients);
+    s.default_map = kFirstMap;
+    s.base_dir = "baseq3";
+    s.rules = kRules;
+    s.rule_count = int(std::size(kRules));
+    s.create = create;
+    s.destroy = destroy;
+    s.frame_seconds = frame_seconds;
+    s.frame = frame;
+    s.seated = seated;
+    s.hash = hash;
+    s.console_lines = console_lines;
+    s.console = console_line;
+    s.quit = quit;
+    s.drop_error = drop_error;
+    s.crash = crash;
+    s.maps = maps;
+    s.status = status;
+    s.fill_status = fill_status;
+    s.serve = serve;
+    s.net_frame = net_frame;
+    s.native_node = [](void* g) -> ge::net::Node* {
+      const Q3Host& host = of(g).serve.host;
+      return host.tunnel ? host.tunnel->node.get() : nullptr;
+    };
+    s.listing = listing_protocol("q3");
+    return s;
+  }();
+  return game;
+}
+
+}  // namespace
+
+const gs::ServerGame& q3_dedicated_game() { return make(); }
+
+Q3Serve& q3_dedicated_serve(void* game) { return of(game).serve; }
+
+}  // namespace shooters_edge::net

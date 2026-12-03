@@ -30,7 +30,7 @@
 //
 // ge:summary Quake III Arena's rules as a runner: the map started, commands taken, the world
 // ge:keywords q3 q3-server q3-runner rules-runner runner-calls q3_runner q3_of make_q3_server
-// ge:keywords move-command weapon-hand fill-world sv_fps level-clock pending-map
+// ge:keywords q3_bind_settings move-command weapon-hand fill-world sv_fps level-clock pending-map
 // ge:skill shooter classic
 // ge:test tests/shooters_edge_q3_server_test.cpp
 #pragma once
@@ -42,6 +42,9 @@
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
+namespace ge::console {
+class Cvars;
+}
 namespace ge::brush {
 class BrushTracer;
 struct Map;
@@ -97,6 +100,11 @@ struct Q3Server : RulesCommon {
   std::vector<int> item_models;
   int player_model = 0, rocket_model = 0, grenade_model = 0;
 };
+
+// The rules' settings, each one of the game's own names with its help, bound in `cvars` to the
+// field of `set` the rules read: for any server that holds the rules (the runner's own are these
+// and its frame rate and seats).
+void q3_bind_settings(ge::console::Cvars& cvars, Q3Settings& set);
 
 std::unique_ptr<Q3Server> make_q3_server(const Q3ServerOptions& opt);
 // The rules as a runner, owning them.
