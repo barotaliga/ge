@@ -174,6 +174,23 @@ const struct EyeHandedOver {
   EyeHandedOver() { client::q3_set_replay_eye(&replay_eye); }
 } kEyeHandedOver;
 
+// EVERY PLAYER'S RECORDING OUT OF A REPLAY FILE, A LEVEL AT A TIME (q3_demo_convert.hpp).
+int demo_export(std::span<const uint8_t> in, int pov, std::vector<DemoPiece>& out,
+                std::string& error) {
+  if (!ge::replay::is_stream(in)) return 0;
+  std::vector<Q3Exported> made;
+  if (!q3_replay_export(in, pov < 0 ? kQ3EveryPlayer : pov, made, error)) return -1;
+  for (Q3Exported& m : made) {
+    DemoPiece& piece = out.emplace_back();
+    piece.name = std::move(m.name);
+    piece.map = std::move(m.map);
+    piece.player = m.player;
+    piece.frames = m.notes.snapshots;
+    piece.bytes = std::move(m.bytes);
+  }
+  return int(made.size());
+}
+
 // A CLIENT RECORDING INTO A REPLAY FILE, OR ONE EYE OF A REPLAY FILE OUT (q3_demo_convert.hpp).
 int demo_convert(std::span<const uint8_t> in, std::string_view to_ext, int pov,
                  std::vector<uint8_t>& out, std::string& said, std::string& error) {
@@ -245,6 +262,7 @@ const NetModule q3_net_module{
     .remote_world = q3_remote_world,
     .browse = &browse_page,
     .demo_convert = &demo_convert,
+    .demo_export = &demo_export,
 };
 
 }  // namespace shooters_edge::net

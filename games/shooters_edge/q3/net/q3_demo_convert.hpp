@@ -23,7 +23,7 @@
 //
 // ge:summary Quake III Arena's client recording to and from the server's replay file
 // ge:keywords q3 demo-convert dm_68 ged replay-file single-view multi-view pov q3_demo_to_replay
-// ge:keywords q3_replay_to_demo conversion round-trip
+// ge:keywords q3_replay_to_demo conversion round-trip q3_replay_export every-player level-cut
 // ge:skill net replay
 // ge:test tests/shooters_edge_q3_demo_convert_test.cpp
 #pragma once
@@ -53,6 +53,25 @@ bool q3_demo_to_replay(std::span<const uint8_t> recording, std::vector<uint8_t>&
 // a player who is never in it.
 bool q3_replay_to_demo(std::span<const uint8_t> replay, int player, std::vector<uint8_t>& out,
                        Q3ConvertNotes& notes, std::string& error);
+
+// EVERY RECORDING A REPLAY FILE HOLDS: one client recording a player a level. A file that goes
+// on through a change of level (a series) is cut there, so each piece is one level through one
+// player's eyes, as that player's own program would have kept it.
+inline constexpr int kQ3EveryPlayer = -2;
+
+struct Q3Exported {
+  int level = 0;     // 0 for the file's first level, rising
+  std::string map;   // the level's map
+  int player = -1;   // the slot whose eye it is
+  std::string name;  // a file name for it, the level's number first when there are several
+  std::vector<uint8_t> bytes;
+  Q3ConvertNotes notes;
+};
+
+// `player` is a slot, or `kQ3EveryPlayer`. Pieces come level by level, slots rising; a player
+// who is in no frame of a level has no piece for it. False with `error` as `q3_replay_to_demo`.
+bool q3_replay_export(std::span<const uint8_t> replay, int player, std::vector<Q3Exported>& out,
+                      std::string& error);
 
 // The players a replay file holds at any time (their slots, rising): whose eye can be taken.
 bool q3_replay_players(std::span<const uint8_t> replay, std::vector<int>& out, std::string& error);

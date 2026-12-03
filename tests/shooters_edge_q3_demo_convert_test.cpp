@@ -225,6 +225,34 @@ TEST(a_players_eye_of_the_servers_file_is_that_players_own_recording_snapshot_fo
   CHECK(error.find("player 7") != std::string::npos);
 }
 
+TEST(every_players_recording_comes_out_of_the_servers_file_each_as_his_own_eye) {
+  Match m("ge_q3_demo_convert_export");
+  if (m.server.state == nullptr) return;
+  m.run(4, [](int64_t) {});
+  gs::record_finish(m.rec, m.server);
+  std::string error;
+  std::vector<Q3Exported> all;
+  CHECK_MSG(q3_replay_export(m.rec.bytes, kQ3EveryPlayer, all, error), error);
+  CHECK(all.size() == 2);
+  for (size_t i = 0; i < all.size(); i++) {
+    // One level, so no number leads the name: the map, the slot, the player's name.
+    CHECK(all[i].level == 0 && all[i].player == int(i) && all[i].map == "hall");
+    CHECK_MSG(
+        all[i].name.starts_with("hall_p" + std::to_string(i)) && all[i].name.ends_with(".dm_68"),
+        all[i].name);
+    // A piece is that player's eye as the one-player conversion writes it, byte for byte.
+    std::vector<uint8_t> alone;
+    Q3ConvertNotes notes;
+    CHECK_MSG(q3_replay_to_demo(m.rec.bytes, int(i), alone, notes, error), error);
+    CHECK(all[i].bytes == alone && all[i].notes.snapshots == notes.snapshots);
+  }
+  std::vector<Q3Exported> one;
+  CHECK(q3_replay_export(m.rec.bytes, 1, one, error) && one.size() == 1 && one[0].player == 1);
+  CHECK(one[0].bytes == all[1].bytes);
+  CHECK(!q3_replay_export(m.rec.bytes, 7, one, error));
+  CHECK(error.find("player 7") != std::string::npos);
+}
+
 TEST(the_demo_reader_opens_the_servers_file_as_an_eye_and_follows_another) {
   namespace cl = shooters_edge::client;
   // The game's network module hands the reader the way to make an eye.
