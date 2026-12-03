@@ -27,7 +27,7 @@ void regroup(Q3Sight& sight) {
     changed = false;
     for (int a = 0; a < n; a++) {
       for (int b = a + 1; b < n; b++) {
-        if (sight.joins[size_t(a * n + b)] <= 0) continue;
+        if (sight.joins[size_t(a) * size_t(n) + size_t(b)] <= 0) continue;
         int32_t& ga = sight.group[size_t(a)];
         int32_t& gb2 = sight.group[size_t(b)];
         if (ga == gb2) continue;
@@ -63,7 +63,8 @@ void q3_sight_start(Q3Sight& sight, const ge::brush::Map* map) {
 void q3_sight_join(Q3Sight& sight, int32_t a, int32_t b, bool open) {
   if (a < 0 || b < 0 || a >= sight.areas || b >= sight.areas) return;
   const int n = sight.areas;
-  for (const size_t at : {size_t(a * n + b), size_t(b * n + a)}) {
+  const size_t width = size_t(n);
+  for (const size_t at : {size_t(a) * width + size_t(b), size_t(b) * width + size_t(a)}) {
     int32_t& count = sight.joins[at];
     count = open ? count + 1 : std::max(count - 1, 0);
     if (a == b) break;
