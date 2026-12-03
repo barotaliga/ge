@@ -1,0 +1,197 @@
+// Quake III models as meshes of the classic picture (q3_model_meshes.hpp).
+//
+// ge:summary The Quake III model mesh builder: looks, the mesh list, a model and a figure a frame
+// ge:keywords q3 q3-figure q3_model_look add_q3_model add_q3_figure mesh-list entity-light
+// ge:skill classic brush morph render
+// ge:test tests/classic_q3_model_meshes_test.cpp
+#include "classic/app/q3_model_meshes.hpp"
+
+#include <cmath>
+#include <numbers>
+#include <string_view>
+
+#include "brush/app/grid_light.hpp"
+
+namespace ge::classic::app {
+
+namespace ba = brush::app;
+
+Q3ModelLook q3_model_look(ba::MaterialScene& scene, const brush::MaterialBook& book,
+                          const ba::PictureSource& pictures, const content::Q3Model& model,
+                          const morph::SkinFile* skin, int skin_number) {
+  Q3ModelLook look;
+  for (const morph::Model& level : model.levels) {
+    std::vector<uint32_t>& row = look.rows.emplace_back();
+    for (const morph::Surface& surface : level.surfaces) {
+      bool named = skin == nullptr;
+      for (size_t i = 0; skin != nullptr && i < skin->pairs.size() && !named; ++i) {
+        named = skin->pairs[i].surface == surface.name;
+      }
+      const std::string_view material = morph::surface_material(surface, skin, skin_number);
+      row.push_back(named ? ba::add_entity_material(scene, book, pictures, material)
+                          : kQ3NoMaterial);
+    }
+  }
+  return look;
+}
+
+void Q3MeshList::clear() {
+  vertices_.clear();
+  indices_.clear();
+  meshes_.clear();
+  ranges_.clear();
+}
+
+std::span<const ba::PlacedMesh> Q3MeshList::placed() {
+  for (size_t i = 0; i < meshes_.size(); ++i) {
+    const Range& r = ranges_[i];
+    meshes_[i].vertices = {vertices_.data() + r.first_vertex, r.vertex_count};
+    meshes_[i].indices = {indices_.data() + r.first_index, r.index_count};
+  }
+  return meshes_;
+}
+
+ba::MeshRoom Q3MeshList::room() const {
+  return {uint32_t(meshes_.size()), uint32_t(vertices_.size()), uint32_t(indices_.size())};
+}
+
+Q3MeshList::Open Q3MeshList::add(const ba::PlacedMesh& mesh, uint32_t vertex_count,
+                                 uint32_t index_count) {
+  ranges_.push_back(
+      {uint32_t(vertices_.size()), vertex_count, uint32_t(indices_.size()), index_count});
+  meshes_.push_back(mesh);
+  vertices_.resize(vertices_.size() + vertex_count);
+  indices_.resize(indices_.size() + index_count);
+  return {{vertices_.data() + ranges_.back().first_vertex, vertex_count},
+          {indices_.data() + ranges_.back().first_index, index_count}};
+}
+
+void add_q3_model(Q3MeshList& list, const brush::LightGrid& grid, const ba::MaterialLook& look,
+                  const Q3ModelOnFrame& on) {
+  if (on.model == nullptr || on.model->levels.empty()) return;
+  const auto levels = int(on.model->levels.size());
+  const size_t level = size_t(on.level < 0 ? 0 : on.level >= levels ? levels - 1 : on.level);
+  const morph::Model& mesh = on.model->levels[level];
+  // The frames are the full model's own, or neither.
+  const auto frames = int(on.model->levels[0].frames.size());
+  int before = on.before, frame = on.frame;
+  if (before < 0 || before >= frames || frame < 0 || frame >= frames) before = frame = 0;
+  morph::blend_frames(mesh, before, frame, on.back, &list.scratch);
+  const morph::Blended& blended = list.scratch;
+
+  float axis[3][3];
+  ba::PlacedMesh placed;
+  for (int a = 0; a < 3; ++a) {
+    placed.place.origin[a] = on.place.origin[size_t(a)];
+    for (int k = 0; k < 3; ++k) {
+      axis[a][k] = placed.place.axis[a][k] = on.place.axis[size_t(a)][size_t(k)];
+    }
+  }
+  const ba::EntityLight light = ba::entity_light(grid, look, on.lit_at.data(), axis);
+  for (int c = 0; c < 4; ++c) placed.colour[c] = on.colour[c];
+  placed.clock_from = on.clock_from;
+  placed.shown = on.shown;
+
+  for (size_t s = 0; s < mesh.surfaces.size(); ++s) {
+    const morph::Surface& surface = mesh.surfaces[s];
+    uint32_t material = kQ3NoMaterial;
+    if (on.material >= 0) {
+      material = uint32_t(on.material);
+    } else if (on.look != nullptr && level < on.look->rows.size() &&
+               s < on.look->rows[level].size()) {
+      material = on.look->rows[level][s];
+    }
+    const size_t last = size_t(surface.first_vertex) + surface.vertex_count;
+    if (material == kQ3NoMaterial || last * 3 > blended.positions.size() ||
+        last * 2 > mesh.st.size() ||
+        size_t(surface.first_index) + surface.index_count > mesh.indices.size()) {
+      continue;
+    }
+    placed.material = material;
+    const Q3MeshList::Open open = list.add(placed, surface.vertex_count, surface.index_count);
+    for (uint32_t i = 0; i < surface.vertex_count; ++i) {
+      const size_t v = size_t(surface.first_vertex) + i;
+      ba::SceneVertex& out = open.vertices[i];
+      for (int k = 0; k < 3; ++k) {
+        out.pos[k] = blended.positions[v * 3 + size_t(k)];
+        out.nrm[k] = blended.directions[v * 3 + size_t(k)];
+      }
+      out.st[0] = mesh.st[v * 2];
+      out.st[1] = mesh.st[v * 2 + 1];
+      out.lm[0] = out.lm[1] = 0;
+      ba::lit_colour(light, out.nrm, out.rgba);
+    }
+    for (uint32_t i = 0; i < surface.index_count; ++i) {
+      open.indices[i] = mesh.indices[surface.first_index + i] - surface.first_vertex;
+    }
+  }
+}
+
+int q3_detail_level(const content::Q3Model& model, int frame, const std::array<float, 3>& origin,
+                    const ba::SceneEye& eye, float fov_y) {
+  const auto levels = int(model.levels.size());
+  if (levels < 2) return 0;
+  const std::vector<morph::Frame>& frames = model.levels[0].frames;
+  if (frame < 0 || size_t(frame) >= frames.size()) frame = 0;
+  if (frames.empty()) return 0;
+  // How far ahead of the eye it stands, as two measures along the eye's way taken apart.
+  const float eye_along =
+      eye.ahead[0] * eye.at[0] + eye.ahead[1] * eye.at[1] + eye.ahead[2] * eye.at[2];
+  const float ahead =
+      eye.ahead[0] * origin[0] + eye.ahead[1] * origin[1] + eye.ahead[2] * origin[2] - eye_along;
+  // The view's near distance over half its near height, from its upright field of view.
+  constexpr float kNear = 4;
+  const float top = float(double(kNear) * std::tan(double(fov_y) * std::numbers::pi / 360.0));
+  const float upright = 2 * kNear / (top + top);
+  return morph::detail_level(levels, morph::frame_reach(frames[size_t(frame)]), ahead, upright);
+}
+
+Q3FigureLook q3_figure_look(ba::MaterialScene& scene, const brush::MaterialBook& book,
+                            const ba::PictureSource& pictures,
+                            const content::Q3FigureFiles& figure) {
+  Q3FigureLook look;
+  look.legs = q3_model_look(scene, book, pictures, figure.legs, &figure.legs_skin);
+  look.torso = q3_model_look(scene, book, pictures, figure.torso, &figure.torso_skin);
+  look.head = q3_model_look(scene, book, pictures, figure.head, &figure.head_skin);
+  return look;
+}
+
+Q3FigurePlaces add_q3_figure(Q3MeshList& list, const brush::LightGrid& grid,
+                             const ba::MaterialLook& look, const content::Q3FigureFiles& figure,
+                             const Q3FigureLook& figure_look, const Q3FigurePose& pose,
+                             const std::array<float, 3>& origin, const Q3FigureOnFrame& on) {
+  Q3FigurePlaces at;
+  if (figure.legs.levels.empty() || figure.torso.levels.empty() || figure.head.levels.empty()) {
+    return at;
+  }
+  at = q3_place_figure(pose, figure.legs.levels[0], figure.torso.levels[0], origin);
+  struct Part {
+    const content::Q3Model* model;
+    const Q3ModelLook* look;
+    const morph::TagPose* place;
+    int before, frame;
+    float back;
+  };
+  const Part parts[3] = {{&figure.legs, &figure_look.legs, &at.legs, pose.legs_before,
+                          pose.legs_frame, pose.legs_back},
+                         {&figure.torso, &figure_look.torso, &at.torso, pose.torso_before,
+                          pose.torso_frame, pose.torso_back},
+                         {&figure.head, &figure_look.head, &at.head, 0, 0, 0}};
+  for (const Part& part : parts) {
+    Q3ModelOnFrame model;
+    model.model = part.model;
+    model.look = part.look;
+    model.before = part.before;
+    model.frame = part.frame;
+    model.back = part.back;
+    model.place = *part.place;
+    model.lit_at = origin;
+    model.shown = on.shown;
+    model.clock_from = on.clock_from;
+    model.level = q3_detail_level(*part.model, part.frame, part.place->origin, on.eye, on.fov_y);
+    add_q3_model(list, grid, look, model);
+  }
+  return at;
+}
+
+}  // namespace ge::classic::app

@@ -6,6 +6,7 @@
 // ge:test tests/morph_blend_test.cpp
 #include "morph/blend.hpp"
 
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 
@@ -55,6 +56,36 @@ void blend_frames(const Model& m, int before, int frame, float back, Blended* ou
     const float shrink = quick_inverse_root(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]);
     for (int k = 0; k < 3; ++k) dir[k] *= shrink;
   }
+}
+
+float frame_reach(const Frame& f) {
+  float sum = 0;
+  for (size_t k = 0; k < 3; ++k) {
+    const float low = f.min[k] < 0 ? -f.min[k] : f.min[k];
+    const float high = f.max[k] < 0 ? -f.max[k] : f.max[k];
+    const float far = low > high ? low : high;
+    sum += far * far;
+  }
+  return float(std::sqrt(double(sum)));
+}
+
+int detail_level(int levels, float reach, float ahead, float upright_scale, float scale, int bias) {
+  int level = 0;
+  if (levels >= 2) {
+    float share = 0;
+    if (ahead > 0) {
+      share = (reach < 0 ? -reach : reach) * upright_scale / ahead;
+      if (share > 1.0f) share = 1.0f;
+    }
+    float part = 0;
+    if (share != 0) part = 1.0f - share * (scale > 20 ? 20.0f : scale);
+    part *= float(levels);
+    level = int(part);
+    level = level < 0 ? 0 : level >= levels ? levels - 1 : level;
+  }
+  level += bias;
+  if (level >= levels) level = levels - 1;
+  return level < 0 ? 0 : level;
 }
 
 }  // namespace ge::morph

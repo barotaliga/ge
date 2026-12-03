@@ -25,6 +25,34 @@ mo::Model two_frames() {
   return m;
 }
 
+TEST(a_models_size_in_the_view_picks_its_level_of_detail) {
+  // A frame's reach: the farthest corner of its box from the origin.
+  mo::Frame f;
+  f.min = {-3, -4, -12};
+  f.max = {2, 1, 5};
+  CHECK_BITS(mo::frame_reach(f), 13.0f);
+  // One level is the only one, whatever the size; a bias cannot leave the levels there are.
+  CHECK(mo::detail_level(1, 13, 100, 1) == 0);
+  CHECK(mo::detail_level(1, 13, 100, 1, 5, 2) == 0);
+  // Three levels at a scale of 5: a share of the half height of 0.2 or more is full detail,
+  // under a fifteenth the coarsest.
+  CHECK(mo::detail_level(3, 20, 100, 1) == 0);   // share 0.2: 3 * 0 = 0
+  CHECK(mo::detail_level(3, 20, 120, 1) == 0);   // 3 * (1 - 0.833) = 0.5
+  CHECK(mo::detail_level(3, 20, 200, 1) == 1);   // 3 * 0.5 = 1.5
+  CHECK(mo::detail_level(3, 20, 400, 1) == 2);   // 3 * 0.75 = 2.25
+  CHECK(mo::detail_level(3, 20, 4000, 1) == 2);  // held to the last
+  CHECK(mo::detail_level(3, 20, 400, 2) == 1);   // a narrower view shows it larger
+  CHECK(mo::detail_level(3, -20, 400, 1) == 2);  // a reach counts by its size
+  // Close enough to fill the view, and behind the eye: full detail.
+  CHECK(mo::detail_level(3, 20, 5, 1) == 0);
+  CHECK(mo::detail_level(3, 20, 0, 1) == 0);
+  CHECK(mo::detail_level(3, 20, -50, 1) == 0);
+  // The eagerness is 20 at most, and a bias shifts the answer within the levels.
+  CHECK(mo::detail_level(3, 20, 1000, 1, 100) == mo::detail_level(3, 20, 1000, 1, 20));
+  CHECK(mo::detail_level(3, 20, 200, 1, 5, 1) == 2);
+  CHECK(mo::detail_level(3, 20, 200, 1, 5, -5) == 0);
+}
+
 }  // namespace
 
 TEST(the_quick_inverse_root_is_near_the_true_one) {
