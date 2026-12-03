@@ -87,6 +87,10 @@ const Q3Remote& q3_remote(const Remote& r);
 
 // The user info a join sends: the player's name, rate, figure and password in the game's keys.
 std::string q3_user_info(const ClientConfig& cfg);
+// The window's settings told to the server when one moved while joined: the name, the rate, the
+// figure and the password read through `r.setting`, sent as the whole user info again. Returns
+// whether anything was sent.
+bool q3_remote_user_info(Remote& r);
 // The game's client started over `r.transport` to `r.server` with the player's settings.
 void q3_remote_start(Remote& r, const ClientConfig& cfg);
 // One window frame of `wall_s` s (qw_remote.hpp's `remote_step` for a server of the game).

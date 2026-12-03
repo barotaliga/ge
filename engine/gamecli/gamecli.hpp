@@ -160,6 +160,12 @@ struct Spec {
   // is not listed is not offered.
   std::vector<std::string> offers;
   toolkit::ToolRunner tool;
+  // The game's demo writers (replay/export.hpp), tried in order by `replay export`, which is
+  // offered when `offers` lists "demo-export".
+  std::vector<replay::DemoFormat> demo_formats;
+  // The game's readers of single-view demos (replay/merge.hpp), tried in order by `replay
+  // merge`, which is offered when `offers` lists "demo-merge".
+  std::vector<replay::ViewReader> view_readers;
   std::string notes;  // the game's paragraph in `skill`
 };
 

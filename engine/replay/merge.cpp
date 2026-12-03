@@ -1,0 +1,194 @@
+// The merge's grouping by level and the sync's lines in a series' meta (merge.hpp).
+//
+// ge:summary Replay merge: inputs read and grouped by level, synced, written; the meta's lines
+// ge:keywords replay-merge merge_views read_views meta view-line sync-line level series
+// ge:skill replay
+// ge:test tests/replay_merge_test.cpp
+#include "replay/merge.hpp"
+
+#include <charconv>
+#include <cstdlib>
+#include <utility>
+
+namespace ge::replay {
+
+namespace {
+
+// Whole numbers of a meta line, split on `sep`; false when a field is not one.
+bool numbers(std::string_view text, char sep, std::vector<int64_t>& out) {
+  out.clear();
+  if (text.empty()) return true;
+  for (size_t at = 0;;) {
+    const size_t end = text.find(sep, at);
+    const std::string_view field = text.substr(at, end == std::string_view::npos ? end : end - at);
+    int64_t v = 0;
+    const auto r = std::from_chars(field.data(), field.data() + field.size(), v);
+    if (field.empty() || r.ec != std::errc() || r.ptr != field.data() + field.size()) return false;
+    out.push_back(v);
+    if (end == std::string_view::npos) return true;
+    at = end + 1;
+  }
+}
+
+int64_t rounded(double v) { return static_cast<int64_t>(v + (v >= 0 ? 0.5 : -0.5)); }
+
+// `view.<n>`: level, player, placed, offset, drift in thousandths of a part in a million, error,
+// method, evidence.
+std::string view_line(const ViewEntry& e) {
+  const ViewSync& s = e.sync;
+  std::string o;
+  for (const int64_t v : {int64_t{e.level}, int64_t{e.player}, int64_t{s.placed}, s.offset_ms,
+                          rounded(s.drift_ppm * 1000), s.error_ms, static_cast<int64_t>(s.method),
+                          int64_t{s.evidence}}) {
+    if (!o.empty()) o += ' ';
+    o += std::to_string(v);
+  }
+  return o;
+}
+
+// `sync.<n>`: a span a group of four (from, to, confidence in thousandths, method).
+std::string sync_line(const ViewSync& s) {
+  std::string o;
+  for (const SyncSpan& p : s.spans) {
+    if (!o.empty()) o += ' ';
+    o += std::to_string(p.from_ms);
+    o += ' ';
+    o += std::to_string(p.to_ms);
+    o += ' ';
+    o += std::to_string(rounded(static_cast<double>(p.confidence) * 1000));
+    o += ' ';
+    o += std::to_string(static_cast<int>(p.method));
+  }
+  return o;
+}
+
+}  // namespace
+
+bool merge_views(std::span<const MergeInput> inputs, std::span<const ViewReader> readers,
+                 const SyncOptions& options, std::string_view title, std::vector<uint8_t>& out,
+                 MergedViews& merged, std::string& error) {
+  merged = {};
+  if (inputs.empty()) {
+    error = "no file to merge";
+    return false;
+  }
+  std::vector<ReadView> read;
+  std::vector<std::string> names;
+  std::vector<int> level_of;
+  for (const MergeInput& in : inputs) {
+    const ViewReader* reader = nullptr;
+    for (const ViewReader& r : readers)
+      if (r.mine && r.read && r.mine(in.bytes)) {
+        reader = &r;
+        break;
+      }
+    if (!reader) {
+      error = in.name + ": no linked game reads it";
+      return false;
+    }
+    std::string why;
+    std::vector<ReadView> views;
+    if (!reader->read(in.bytes, views, why) || views.empty()) {
+      error = in.name + ": " + (why.empty() ? "its game's reader found no level in it" : why);
+      return false;
+    }
+    for (ReadView& v : views) {
+      if (!is_stream(v.ged)) {
+        error = in.name + ": its game's reader gave no replay file";
+        return false;
+      }
+      size_t l = 0;
+      while (l < merged.levels.size() && merged.levels[l] != v.level) l++;
+      if (l == merged.levels.size()) merged.levels.push_back(v.level);
+      level_of.push_back(static_cast<int>(l));
+      std::string name = in.name;
+      if (views.size() > 1) name.append("-").append(v.level);
+      names.push_back(std::move(name));
+      read.push_back(std::move(v));
+    }
+  }
+  // Level by level, a level's views in the order given.
+  std::vector<size_t> order;
+  for (size_t l = 0; l < merged.levels.size(); l++) {
+    std::vector<size_t> members;
+    std::vector<ViewTimeline> timelines;
+    for (size_t i = 0; i < read.size(); i++)
+      if (level_of[i] == static_cast<int>(l)) {
+        members.push_back(i);
+        timelines.push_back(read[i].timeline);
+      }
+    std::vector<ViewSync> sync;
+    sync_views(timelines, options, sync);
+    for (size_t k = 0; k < members.size(); k++) {
+      order.push_back(members[k]);
+      merged.views.push_back(
+          {names[members[k]], static_cast<int>(l), timelines[k].player, std::move(sync[k])});
+    }
+  }
+  Meta meta{{std::string(kSeriesKind), std::string(kSeriesKindViews)}};
+  if (!title.empty()) meta.emplace_back(std::string(kSeriesTitle), std::string(title));
+  for (size_t l = 0; l < merged.levels.size(); l++)
+    meta.emplace_back("level." + std::to_string(l), merged.levels[l]);
+  for (size_t n = 0; n < merged.views.size(); n++) {
+    meta.emplace_back("view." + std::to_string(n), view_line(merged.views[n]));
+    meta.emplace_back("sync." + std::to_string(n), sync_line(merged.views[n].sync));
+  }
+  series_begin(out, meta);
+  for (size_t n = 0; n < order.size(); n++)
+    if (!series_add(out, merged.views[n].name, read[order[n]].ged, error)) {
+      error.insert(0, ": ").insert(0, merged.views[n].name);
+      return false;
+    }
+  return true;
+}
+
+bool read_views(const SeriesView& series, MergedViews& out, std::string& error) {
+  out = {};
+  if (meta_get(series.meta, kSeriesKind) != kSeriesKindViews) {
+    error =
+        "the series is not one of views (its kind is '" + meta_get(series.meta, kSeriesKind) + "')";
+    return false;
+  }
+  for (size_t l = 0;; l++) {
+    const std::string key = "level." + std::to_string(l);
+    bool found = false;
+    for (const auto& [k, v] : series.meta)
+      if (k == key) {
+        out.levels.push_back(v);
+        found = true;
+      }
+    if (!found) break;
+  }
+  for (size_t n = 0; n < series.entries.size(); n++) {
+    const std::string at = std::to_string(n);
+    std::vector<int64_t> v, s;
+    if (!numbers(meta_get(series.meta, "view." + at), ' ', v) || v.size() != 8 ||
+        !numbers(meta_get(series.meta, "sync." + at), ' ', s) || s.size() % 4 != 0 || v[0] < 0 ||
+        v[0] >= static_cast<int64_t>(out.levels.size()) || v[6] < 0 || v[6] > 3) {
+      error = "the series' sync for entry " + std::to_string(n + 1) + " is damaged";
+      return false;
+    }
+    ViewEntry e;
+    e.name = series.entries[n].name;
+    e.level = static_cast<int>(v[0]);
+    e.player = static_cast<int32_t>(v[1]);
+    e.sync.placed = v[2] != 0;
+    e.sync.offset_ms = v[3];
+    e.sync.drift_ppm = static_cast<double>(v[4]) / 1000;
+    e.sync.error_ms = v[5];
+    e.sync.method = static_cast<SyncMethod>(v[6]);
+    e.sync.evidence = static_cast<int>(v[7]);
+    for (size_t i = 0; i < s.size(); i += 4) {
+      if (s[i + 3] < 0 || s[i + 3] > 3) {
+        error = "the series' sync for entry " + std::to_string(n + 1) + " is damaged";
+        return false;
+      }
+      e.sync.spans.push_back(
+          {s[i], s[i + 1], static_cast<float>(s[i + 2]) / 1000, static_cast<SyncMethod>(s[i + 3])});
+    }
+    out.views.push_back(std::move(e));
+  }
+  return true;
+}
+
+}  // namespace ge::replay

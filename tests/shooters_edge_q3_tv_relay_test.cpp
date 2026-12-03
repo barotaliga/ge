@@ -202,16 +202,49 @@ TEST(a_finished_recording_is_played_round_and_round_and_another_games_bytes_are_
   gn::open_sim_transport(face, m.net, gn::sim_address(5, 27961));
   Q3TvRelay relay;
   std::string error;
-  CHECK_MSG(q3_tv_relay_play(relay, face, m.rec.bytes, {}, error), error);
+  // Listed with a master of the game: a heartbeat when the face opens, another when its first
+  // viewer is in, and the master's question answered as a server's.
+  gn::Transport master;
+  gn::open_sim_transport(master, m.net, gn::sim_address(7, kQ3MasterPort));
+  Q3TvRelayConfig listed;
+  listed.masters = {master.local};
+  CHECK_MSG(q3_tv_relay_play(relay, face, m.rec.bytes, listed, error), error);
   int64_t now_us = m.server.now_us;
   Viewer viewer(m.net, 6, face.local, now_us);
   const int64_t until = now_us + 11'000'000;
+  int beats = 0;
+  std::string info;
+  const auto hear = [&] {
+    uint8_t bytes[2048];
+    gn::Address from;
+    for (int n; (n = gn::transport_receive(master, bytes, sizeof bytes, from, now_us)) > 0;) {
+      if (n < 4) continue;
+      const std::string text(reinterpret_cast<const char*>(bytes) + 4, size_t(n) - 4);
+      if (text == q3_heartbeat_text()) {
+        CHECK(from == face.local);
+        if (beats++ == 0) {
+          const std::vector<uint8_t> ask = q3_oob_text("getinfo listed");
+          gn::transport_send(master, from, ask.data(), ask.size(), now_us);
+        }
+      } else {
+        (void)q3_read_info_answer(text, info);
+      }
+    }
+  };
   while (now_us < until) {
     now_us += 5000;
     gn::sim_advance(m.net, now_us);
     q3_tv_relay_update(relay, now_us);
     viewer.frame(now_us, nullptr);
+    hear();
   }
+  CHECK_MSG(beats == 2, std::to_string(beats));
+  CHECK_MSG(info.find("listed") != std::string::npos, info);
+  q3_tv_relay_close(relay, now_us);  // going: the masters hear once more
+  gn::sim_advance(m.net, now_us + 100'000);
+  now_us += 100'000;
+  hear();
+  CHECK_MSG(beats == 3, std::to_string(beats));
   CHECK_MSG(relay.rounds >= 2, std::to_string(relay.rounds));
   CHECK(viewer.join->end.stage == Q3ClientStage::active);
   CHECK_MSG(viewer.join->end.game_states >= 3, std::to_string(viewer.join->end.game_states));

@@ -162,7 +162,7 @@ bool parse_toss_recording(std::string_view text, TossRecording& out, std::string
   return true;
 }
 
-TossReplay replay_toss(const TossRecording& rec, const TossFlight& f) {
+TossReplay replay_toss(const TossRecording& rec, const TossFlight& f, const PhysicsSteps* steps) {
   TossReplay r;
   r.name = f.name;
   const ModelData world = build_brush_model(rec.scenes[static_cast<size_t>(f.scene)].brushes);
@@ -171,6 +171,7 @@ TossReplay replay_toss(const TossRecording& rec, const TossFlight& f) {
   set.maxvelocity = f.maxvelocity;
   set.maxclients = 0;
   set.max_edicts = 8;
+  set.physics = steps;
   Server sv;
   create_server(sv, set, {world.model()}, Program{});
   const int e = spawn_edict(sv);

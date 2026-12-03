@@ -27,6 +27,7 @@
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_remote.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
+#include "shooters_edge/q3/server/q3_text.hpp"
 
 using namespace shooters_edge::net;
 
@@ -241,6 +242,21 @@ TEST(the_window_joins_plays_talks_and_leaves) {
   for (const std::string& line : s.printed)
     heard = heard || line.find("windows have hands") != std::string::npos;
   CHECK(heard);
+
+  // A setting that moved while joined is told: the server names the player anew, and nothing is
+  // sent while nothing moved.
+  std::string name = "Windowed";
+  s.remote.setting = [&name](const std::string& key) {
+    return key == "name" ? name : std::string();
+  };
+  CHECK(q3_remote_user_info(s.remote));
+  CHECK(!q3_remote_user_info(s.remote));
+  s.run(1);
+  CHECK_MSG(shooters_edge::server::q3_info_get(serve.game->user_info[0], "name") == "Windowed",
+            serve.game->user_info[0]);
+  CHECK(shooters_edge::server::q3_info_get(serve.game->user_info[0], "snaps") ==
+        "40");  // the rest as it was
+  s.remote.setting = nullptr;
 
   // The lagometer's feed: a packet a snapshot with the server's ping, none lost on this
   // network, and the frame's distance from the newest snapshot under a snapshot's gap.
