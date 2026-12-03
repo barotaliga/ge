@@ -21,3 +21,8 @@ Two things cost a round here:
   measure speed against the game's clock over several snapshots: a client sends its moves in
   packets of a few, so the server runs five in most frames and ten in some, and a
   snapshot-by-snapshot speed reads as spikes that are not a fault.
+
+- **The first guess after a spawn is corrected once, and that is the game's.** The first state
+  a server sends carries no gravity until it has run a move, so a player who spawns above the
+  floor is guessed standing and then falls. Let a lab allow that one correction and list each
+  correction with its time, so a second one is seen at once.

@@ -113,7 +113,7 @@ const NetModule q3_net_module{
     .remote_frame = &on_frame,
     .remote_status = &on_status,
     .remote_teleporters = [](Remote&, const ge::brush::Map*) {},
-    .remote_world = [](Remote&, const ge::brush::Map*) {},
+    .remote_world = q3_remote_world,
     .browse = &browse_page,
 };
 
