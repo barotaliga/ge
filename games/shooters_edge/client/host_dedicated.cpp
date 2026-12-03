@@ -52,6 +52,7 @@ void add_window_dedicated(ge::console::Console& con, const std::string& prefs,
   host.logs = (std::filesystem::path(prefs) / "logs").string();
   const profiles::GameProfile& game = profiles::game_or_quake(game_id);
   if (&game != &profiles::q1_game()) host.base_game = game.id;  // the profile's: it outlives us
+  host.only = game.module_rules;
   add_dedicated_commands(con, host);
 }
 
@@ -68,9 +69,26 @@ void add_dedicated_commands(ge::console::Console& con, const DedicatedHost& host
         }
         gs::Hosted was;
         if (gs::hosted_read(gs::hosted_path(host.state, host.port), was) && gs::hosted_alive(was)) {
+          if (host.only) {  // the map asked for is the match wanted: the server changes to it
+            std::string why;
+            if (!gs::hosted_command(host.state, host.port, "map " + a[1], why)) {
+              c.print("Your server did not take the map: " + why + ".");
+              return;
+            }
+            c.print("Your server on port " + std::to_string(host.port) + " changes to " + a[1] +
+                    ".");
+            c.insert("connect " + here + "\n");
+            return;
+          }
           c.print("Your server is already running on port " + std::to_string(host.port) +
                   ": joining it. Stop it from the host page to start another.");
           c.insert("connect " + here + "\n");
+          return;
+        }
+        if (!std::filesystem::exists(host.program) && host.only) {
+          c.print(
+              "The game's server is not installed beside the game, so the match cannot be "
+              "started here.");
           return;
         }
         if (!std::filesystem::exists(host.program)) {

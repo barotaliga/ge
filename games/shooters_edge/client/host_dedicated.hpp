@@ -36,6 +36,9 @@ struct DedicatedHost {
   // `+set fs_basegame <id>`; "" the default.
   std::string_view base_game;
   int port = 27500;
+  // The game's matches are its own server's alone (profiles::GameProfile's `module_rules`): the
+  // window cannot host one itself, so a missing server program is said and nothing is started.
+  bool only = false;
 };
 
 // What starting a server for `map` with the page's `settings` asks: `sv_hostname`, `sv_password`
