@@ -63,26 +63,29 @@ void land_pause(Mover& m, bool airborne, float falling) {
 
 // UNSTICK (pmove.hpp step 5): a client's copy of a position sits on a grid of 1/8 unit, so it may
 // be a hair inside a wall; a map may sink a spawn into the floor.
+// One of the 27 places on that grid around `at`: `n` read in base 3 gives each axis its step
+// (none, back, forth), x turning fastest, so the place itself is tried first.
+Vec3f grid_place(Vec3f at, int n) {
+  constexpr float kStep[3] = {0, -0.125f, 0.125f};
+  return {at.x + kStep[n % 3], at.y + kStep[n / 3 % 3], at.z + kStep[n / 9]};
+}
+
+// The body put at `p` if it is free there.
+bool settle(Mover& m, Vec3f p) {
+  if (!box_free(m.world, p)) return false;
+  m.s.origin = p;
+  return true;
+}
+
 void nudge(Mover& m) {
-  MoveState& s = m.s;
-  const Vec3f base = s.origin;
-  constexpr float kSign[3] = {0, -1, 1};
-  for (int z = 0; z < 3; z++)
-    for (int y = 0; y < 3; y++)
-      for (int x = 0; x < 3; x++) {
-        const Vec3f p = {base.x + kSign[x] * 0.125f, base.y + kSign[y] * 0.125f,
-                         base.z + kSign[z] * 0.125f};
-        if (box_free(m.world, p)) {
-          s.origin = p;
-          return;
-        }
-      }
-  for (int i = 1; i <= 18; i++) {
-    const Vec3f p = {base.x, base.y, base.z + static_cast<float>(i)};
-    if (box_free(m.world, p)) {
-      s.origin = p;
-      return;
-    }
+  const Vec3f sunk = m.s.origin;
+  for (int n = 0; n < 27; n++)
+    if (settle(m, grid_place(sunk, n))) return;
+  // Still stuck: lifted out a whole unit at a time.
+  Vec3f lifted = sunk;
+  for (int up = 1; up <= 18; up++) {
+    lifted.z = sunk.z + static_cast<float>(up);
+    if (settle(m, lifted)) return;
   }
 }
 

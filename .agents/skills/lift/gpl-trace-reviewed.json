@@ -834,76 +834,28 @@
       "row": "M72d"
     },
     {
-      "file": "genres/classic/q2_arms.hpp",
-      "name": "q2_kick_at",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72a"
-    },
-    {
       "file": "genres/classic/q2_body.hpp",
       "name": "(file scope)",
       "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72a"
+      "why": "numbers: kQ2Armours, the three armours' counts and shares (25/50, 50/100, 100/200; 0.30, 0.60, 0.80 of a normal blow) as the game's rules and every map balanced for them fix; rows of data in our own row type, the take rule beside them our own function"
     },
     {
       "file": "genres/classic/q2_look.cpp",
-      "name": "shell_colour",
+      "name": "(file scope)",
       "level": "fail",
-      "open": true,
-      "why": "numbers",
-      "row": "M72a"
+      "why": "numbers: kShellTints, the six shell tints' channel values as Quake II's picture shows them (0.56, 0.93, 0.56 the light green; 0.56, 0.59, 0.45 half damage; 0.9, 0.7 double damage), a table of colours in rows of our own shape; a colour cannot differ and still be the game's look at quality 0. The mixing is our loop over the rows"
     },
     {
       "file": "genres/classic/q2_monster_kinds.hpp",
       "name": "(file scope)",
       "level": "fail",
-      "open": true,
-      "why": "struct",
-      "row": "M72a"
+      "why": "struct: the file scope is declarations and data only: two row types of plain members with defaults (Attack, Kind) and some 1,700 lines of rows in designated initialisers under our own member names (names kept 0.00); a long run of `type name = value;` members or `.name = value,` rows reads alike under renaming whatever it describes. No routine is in it"
     },
     {
       "file": "genres/classic/q2_monster_poses.hpp",
       "name": "(file scope)",
       "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q2_move.cpp",
-      "name": "jump",
-      "level": "warn",
-      "open": true,
-      "why": "struct, names, skeleton",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q2_move.cpp",
-      "name": "run",
-      "level": "warn",
-      "open": true,
-      "why": "translation",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q2_move.cpp",
-      "name": "view",
-      "level": "fail",
-      "open": true,
-      "why": "numbers",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q2_view.cpp",
-      "name": "step_q2_view",
-      "level": "fail",
-      "open": true,
-      "why": "numbers",
-      "row": "M72a"
+      "why": "numbers: each monster's runs of frames as first and last frame numbers, measured from the frame names inside the game's own model files in the player's packs; a run cannot start or end elsewhere and still play that model's animation. Data only, in our SqMonsterPoses rows"
     },
     {
       "file": "genres/classic/vweps.cpp",
@@ -968,38 +920,6 @@
       "open": true,
       "why": "names",
       "row": "M72d"
-    },
-    {
-      "file": "genres/shooter/hull.cpp",
-      "name": "check_networked",
-      "level": "warn",
-      "open": true,
-      "why": "translation",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/shooter/hull.cpp",
-      "name": "check_original",
-      "level": "warn",
-      "open": true,
-      "why": "names",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/shooter/physics.cpp",
-      "name": "fly_move",
-      "level": "warn",
-      "open": true,
-      "why": "translation",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/shooter/pmove.cpp",
-      "name": "nudge",
-      "level": "warn",
-      "open": true,
-      "why": "names",
-      "row": "M72a"
     },
     {
       "file": "genres/shooterbots/aim.cpp",

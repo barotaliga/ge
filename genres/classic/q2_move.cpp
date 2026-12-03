@@ -302,31 +302,28 @@ struct Move {
     pm.s.time = ticks(2040);  // 255 eighths
   }
 
-  void jump() {
-    if (pm.s.flags & kSqTimeLand) return;
-    if (pm.cmd.up < 10) {
-      pm.s.flags &= uint16_t(~kSqJumpHeld);
-      return;
-    }
-    if (pm.s.flags & kSqJumpHeld) return;
-    if (pm.s.type == Q2Type::dead) return;
-    if (pm.water_level >= 2) {
-      pm.ground_entity = -1;
-      if (!pm.surface_lift || velocity.z <= -300) return;
-      if (pm.water_type == kSqWater) {
-        velocity.z = 100;
-      } else if (pm.water_type == kSqSlime) {
-        velocity.z = 80;
-      } else {
-        velocity.z = 50;
-      }
-      return;
-    }
-    if (pm.ground_entity < 0) return;
-    pm.s.flags |= kSqJumpHeld;
+  // At the surface of deep water a press lifts him out by what he swims in, unless he sinks fast.
+  void swim_up() {
     pm.ground_entity = -1;
-    velocity.z += 270;
-    if (velocity.z < 270) velocity.z = 270;
+    if (!pm.surface_lift || velocity.z <= -300) return;
+    velocity.z = pm.water_type == kSqWater ? 100.0f : pm.water_type == kSqSlime ? 80.0f : 50.0f;
+  }
+
+  // The jump: once a press, never while a landing's pause runs, and never by the dead. From the
+  // ground it adds 270 to the rise, and leaves with 270 at least.
+  void jump() {
+    uint16_t& flags = pm.s.flags;
+    if (flags & kSqTimeLand) return;
+    const bool pressed = pm.cmd.up >= 10;
+    if (!pressed) flags &= uint16_t(~kSqJumpHeld);
+    if (!pressed || (flags & kSqJumpHeld) || pm.s.type == Q2Type::dead) return;
+    if (pm.water_level >= 2) {
+      swim_up();
+    } else if (pm.ground_entity >= 0) {
+      flags |= kSqJumpHeld;
+      pm.ground_entity = -1;
+      velocity.z = std::max(velocity.z + 270, 270.0f);
+    }
   }
 
   void dead() {
@@ -441,103 +438,116 @@ struct Move {
     }
   }
 
+  // The view's axes for a set of angles.
+  void face(Vec3f angles) {
+    const ViewAxes axes = angle_vectors(angles);
+    forward = axes.forward;
+    right = axes.right;
+    up = axes.up;
+  }
+
+  // The view: the command's turns and the state's offset, in degrees. Just through a
+  // teleporter it is level and faces where it was sent, its turn not wrapped. Otherwise each
+  // turn wraps to under half a turn either way, so only a look down can pass the 89 it stops at.
   void view() {
-    const auto degrees = [](int v) { return float(double(v) * (360.0 / 65536)); };
+    constexpr double kDegreesATurn = 360.0 / 65536;
+    const auto asked = [this](int axis) {
+      return int(pm.cmd.angles[axis]) + int(pm.s.delta_angles[axis]);
+    };
     if (pm.s.flags & kSqTimeTeleport) {
-      pm.view_angles = {0, degrees(int(pm.cmd.angles[1]) + int(pm.s.delta_angles[1])), 0};
+      pm.view_angles = {0, float(double(asked(1)) * kDegreesATurn), 0};
     } else {
-      for (int i = 0; i < 3; ++i) {
-        const auto sum = int16_t(pm.cmd.angles[i] + pm.s.delta_angles[i]);
-        pm.view_angles[i] = degrees(sum);
-      }
-      float& pitch = pm.view_angles.x;
-      if (pitch > 89 && pitch < 180) {
-        pitch = 89;
-      } else if (pitch < 271 && pitch >= 180) {
-        pitch = 271;
-      }
+      for (int axis = 0; axis < 3; ++axis)
+        pm.view_angles[axis] = float(double(int16_t(asked(axis))) * kDegreesATurn);
+      pm.view_angles.x = std::min(pm.view_angles.x, 89.0f);
     }
-    const ViewAxes a = angle_vectors(pm.view_angles);
-    forward = a.forward;
-    right = a.right;
-    up = a.up;
+    face(pm.view_angles);
+  }
+
+  // What a step reports starts empty; where it is and how fast are read from the state's
+  // eighths of a unit.
+  void begin() {
+    pm.touches = 0;
+    pm.ground_entity = -1;
+    pm.ground_plane = {};
+    pm.water_level = pm.water_type = 0;
+    pm.view_height = 0;
+    pm.view_angles = {};
+    pm.mins = pm.maxs = {};
+    for (int axis = 0; axis < 3; ++axis) {
+      previous[axis] = pm.s.origin[axis];
+      origin[axis] = eighths(pm.s.origin[axis]);
+      velocity[axis] = eighths(pm.s.velocity[axis]);
+    }
+    seconds = float(double(pm.cmd.msec) * 0.001);
+  }
+
+  // A spectator flies in a standing box at his own pace.
+  void spectate() {
+    pm.mins = {-16, -16, -24};
+    pm.maxs = {16, 16, 32};
+    seconds = float(double(pm.fly_time) * double(pm.cmd.msec) * 0.001);
+    fly();
+    snap();
+  }
+
+  void end_timed() {
+    pm.s.flags &= uint16_t(~kTimeFlags);
+    pm.s.time = 0;
+  }
+
+  // The state's timer runs down by the command's time in its own ticks, one at least.
+  void run_timer() {
+    if (!pm.s.time) return;
+    const int gone = std::max(pm.cmd.msec >> pm.time_shift, 1);
+    if (gone >= pm.s.time)
+      end_timed();
+    else
+      pm.s.time = uint16_t(pm.s.time - gone);
+  }
+
+  // The one way of moving the step takes: held still after a teleport, thrown by a water jump
+  // until it starts down, swimming, or the move on land and in the air.
+  void travel() {
+    if (pm.s.flags & kSqTimeTeleport) return;
+    if (pm.s.flags & kSqTimeWaterJump) {
+      velocity.z -= float(pm.s.gravity) * seconds;
+      if (velocity.z < 0) end_timed();
+      carry(CollideMedium::launch, false);
+      return;
+    }
+    jump();
+    friction();
+    if (pm.water_level >= 2) {
+      water_move();
+      return;
+    }
+    // Out of deep water the wish lies nearly level: a third of the view's pitch.
+    Vec3f level = pm.view_angles;
+    if (level.x > 180) level.x -= 360;
+    level.x /= 3;
+    face(level);
+    air_move();
   }
 
   void run() {
-    pm.touches = 0;
-    pm.view_angles = {};
-    pm.view_height = 0;
-    pm.ground_entity = -1;
-    pm.ground_plane = {};
-    pm.water_type = 0;
-    pm.water_level = 0;
-    pm.mins = {};
-    pm.maxs = {};
-    for (int i = 0; i < 3; ++i) {
-      origin[i] = eighths(pm.s.origin[i]);
-      velocity[i] = eighths(pm.s.velocity[i]);
-      previous[i] = pm.s.origin[i];
-    }
-    seconds = float(double(pm.cmd.msec) * 0.001);
+    begin();
     view();
-
-    if (pm.s.type == Q2Type::spectator) {
-      pm.mins = {-16, -16, -24};
-      pm.maxs = {16, 16, 32};
-      seconds = float(double(pm.fly_time) * double(pm.cmd.msec) * 0.001);
-      fly();
-      snap();
+    const Q2Type type = pm.s.type;
+    if (type == Q2Type::spectator) {
+      spectate();
       return;
     }
-    if (pm.s.type >= Q2Type::dead) {
-      pm.cmd.forward = 0;
-      pm.cmd.side = 0;
-      pm.cmd.up = 0;
-    }
-    if (pm.s.type == Q2Type::freeze) return;
+    if (type >= Q2Type::dead) pm.cmd.forward = pm.cmd.side = pm.cmd.up = 0;
+    if (type == Q2Type::freeze) return;
 
     box();
     if (pm.changed) initial_snap();
     categorise();
-    if (pm.s.type == Q2Type::dead) dead();
+    if (type == Q2Type::dead) dead();
     special();
-
-    if (pm.s.time) {
-      int step = pm.cmd.msec >> pm.time_shift;
-      if (!step) step = 1;
-      if (step >= pm.s.time) {
-        pm.s.flags &= uint16_t(~kTimeFlags);
-        pm.s.time = 0;
-      } else {
-        pm.s.time = uint16_t(pm.s.time - step);
-      }
-    }
-
-    if (pm.s.flags & kSqTimeTeleport) {
-      // held: no move
-    } else if (pm.s.flags & kSqTimeWaterJump) {
-      velocity.z -= float(pm.s.gravity) * seconds;
-      if (velocity.z < 0) {
-        pm.s.flags &= uint16_t(~kTimeFlags);
-        pm.s.time = 0;
-      }
-      carry(CollideMedium::launch, false);
-    } else {
-      jump();
-      friction();
-      if (pm.water_level >= 2) {
-        water_move();
-      } else {
-        Vec3f angles = pm.view_angles;
-        if (angles.x > 180) angles.x -= 360;
-        angles.x /= 3;
-        const ViewAxes a = angle_vectors(angles);
-        forward = a.forward;
-        right = a.right;
-        up = a.up;
-        air_move();
-      }
-    }
+    run_timer();
+    travel();
     categorise();
     snap();
     if (pm.ladder_flag) {  // the newer interface: the ladder's flag for the game and the client
