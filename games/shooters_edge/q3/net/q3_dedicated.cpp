@@ -3,6 +3,7 @@
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_dedicated_test.cpp
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/q3/net/q3_serve_tv.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -67,6 +68,11 @@ struct Game {
   bool pure_said = false;  // the console was told why the packs are not checked
   int64_t clock_us = 0;    // an offline game's
   uint64_t maps_served = 0;
+  // The broadcast (q3_serve_tv.hpp): written through the core's hooks, which hold the game
+  // const, so it is reached by pointers (`serve_ptr` is `&serve`).
+  std::unique_ptr<Q3ServeTv> tv = std::make_unique<Q3ServeTv>();
+  Q3Serve* serve_ptr = &serve;
+  bool reported = false;  // this match's report was handed to the core
 };
 
 Game& of(void* g) { return *static_cast<Game*>(g); }
@@ -459,6 +465,50 @@ void fill_status(const void* game, ge::net::Status& st) {
   }
 }
 
+// Warm-up until the rules start the match, the scores once they end it: what the core's features
+// act on (sv_autorecord keeps each match from its first frame to its last).
+gs::LobbyPhase phase(const void* game) {
+  const Q3Serve& s = of(game).serve;
+  if (!s.running) return gs::LobbyPhase::warmup;
+  const sv::Q3Level& l = s.game->level;
+  if (l.intermission_time != 0) return gs::LobbyPhase::intermission;
+  if (l.warmup_time < 0) return gs::LobbyPhase::warmup;
+  return l.warmup_time > 0 ? gs::LobbyPhase::countdown : gs::LobbyPhase::match;
+}
+
+// The match's report, once, at the frame its scores come up: everyone who played with their
+// score and deaths, the sides' scores in a team game.
+bool match_report(void* game, ge::net::MatchReport& out) {
+  Game& g = of(game);
+  const Q3Serve& s = g.serve;
+  const bool over = s.running && s.game->level.intermission_time != 0;
+  if (!over) g.reported = false;
+  if (!over || g.reported) return false;
+  g.reported = true;
+  const sv::Q3Game& rules = *s.game;
+  const bool teams = rules.set.game_type >= gc::kQ3GameTeam;
+  out.mode = mode_of(rules.set.game_type);
+  out.map = g.level ? g.level->name : g.first_map;
+  out.duration_ms = rules.level.intermission_time - rules.level.start_time;
+  if (teams) {
+    out.teams.push_back({"red", rules.level.team_scores[gc::kQ3TeamRed], 0});
+    out.teams.push_back({"blue", rules.level.team_scores[gc::kQ3TeamBlue], 0});
+  }
+  for (int n = 0; n < rules.set.max_clients; n++) {
+    const sv::Q3Client& c = rules.clients[size_t(n)];
+    if (c.pers.connected != sv::Q3Connected::yes || c.sess.team == gc::kQ3TeamSpectator) continue;
+    ge::net::ReportPlayer p;
+    p.name = c.pers.name;
+    if (teams) p.team = c.sess.team == gc::kQ3TeamRed ? "red" : "blue";
+    p.score = p.frags = c.ps.persistant[gc::kQ3PersScore];
+    p.deaths = c.ps.persistant[gc::kQ3PersKilled];
+    p.seconds = (rules.level.intermission_time - c.pers.enter_time) / 1000;
+    p.ping_avg = std::clamp(c.ps.ping, 0, 999);
+    out.players.push_back(std::move(p));
+  }
+  return true;
+}
+
 std::string status(const void* game) {
   const Q3Serve& s = of(game).serve;
   return "frames=" + std::to_string(s.frames) + " snapshots=" + std::to_string(s.snapshots);
@@ -579,6 +629,20 @@ const gs::ServerGame& make() {
       return host.tunnel ? host.tunnel->node.get() : nullptr;
     };
     s.listing = listing_protocol("q3");
+    s.tv_frame = [](const void* state, std::vector<uint8_t>& out) {
+      const Game& g = of(state);
+      q3_serve_tv_frame(*g.tv, *g.serve_ptr, out);
+    };
+    s.tv_keyframe = [](const void* state, std::vector<uint8_t>& out) {
+      const Game& g = of(state);
+      q3_serve_tv_keyframe(*g.tv, *g.serve_ptr, out);
+    };
+    s.player_view = [](const void* state, int player, std::vector<uint8_t>& out) {
+      q3_serve_player_view(of(state).serve, player, out);
+    };
+    s.phase = phase;
+    s.match_report = match_report;
+    q3_watch_hooks(s);
     return s;
   }();
   return game;
