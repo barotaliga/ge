@@ -1,0 +1,100 @@
+// Tests of Quake III Arena's events as sound cues (q3/client/q3_event_sounds.hpp): a step's four
+// files, a weapon's shot and where it ends, an item's own sound, a holdable used, the voice by
+// the health left and by the figure.
+//
+// ge:summary Tests of Quake III Arena's event sound cues: steps, shots, impacts, items, voices
+// ge:keywords test q3 event-sounds cues footsteps weapon-fire impact item-pickup voice pain
+// ge:skill shooter audio
+#include <set>
+#include <string>
+#include <vector>
+
+#include "check.hpp"
+#include "classic/q3_defs.hpp"
+#include "classic/q3_items.hpp"
+#include "shooters_edge/q3/client/q3_event_sounds.hpp"
+
+namespace {
+
+namespace cl = shooters_edge::client;
+namespace gc = ge::classic;
+
+std::vector<cl::Q3SoundCue> cues(int32_t event, int32_t parm = 0, int32_t weapon = 0,
+                                 uint32_t roll = 0, bool quad = false) {
+  cl::Q3SoundAsk ask;
+  ask.event = event, ask.parm = parm, ask.weapon = weapon, ask.roll = roll, ask.quad = quad;
+  std::vector<cl::Q3SoundCue> out;
+  cl::q3_event_cues(ask, out);
+  return out;
+}
+
+TEST(a_step_is_one_of_four_files_by_the_roll_on_the_bodys_channel) {
+  std::set<std::string> files;
+  for (uint32_t roll = 0; roll < 16; roll++) {
+    const auto c = cues(gc::kQ3EvFootstep, 0, 0, roll);
+    CHECK(c.size() == 1 && c[0].channel == cl::kQ3ChanBody);
+    files.insert(c[0].name);
+  }
+  CHECK(files.size() == 4 && files.count("player/footsteps/step1.wav") == 1 &&
+        files.count("player/footsteps/step4.wav") == 1);
+  CHECK(cues(gc::kQ3EvFootstepMetal)[0].name == "player/footsteps/clank1.wav");
+  CHECK(cues(gc::kQ3EvSwim, 0, 0, 2)[0].name == "player/footsteps/splash3.wav");
+}
+
+TEST(a_shot_is_its_weapons_file_with_quad_damages_hum_before_it) {
+  auto c = cues(gc::kQ3EvFireWeapon, 0, gc::kQ3RocketLauncher);
+  CHECK(c.size() == 1 && c[0].name == "weapons/rocket/rocklf1a.wav" &&
+        c[0].channel == cl::kQ3ChanWeapon);
+  c = cues(gc::kQ3EvFireWeapon, 0, gc::kQ3Machinegun, 3, true);
+  CHECK(c.size() == 2 && c[0].name == "items/damage3.wav" && c[0].channel == cl::kQ3ChanItem);
+  CHECK(c[1].name == "weapons/machinegun/machgf4b.wav");
+  CHECK(cues(gc::kQ3EvFireWeapon, 0, gc::kQ3WeaponNone).empty());
+}
+
+TEST(a_shot_ends_by_its_weapon_and_only_blasts_sound_on_a_player) {
+  CHECK(cues(gc::kQ3EvMissileMiss, 0, gc::kQ3RocketLauncher)[0].name ==
+        "weapons/rocket/rocklx1a.wav");
+  CHECK(cues(gc::kQ3EvMissileMissMetal, 0, gc::kQ3PlasmaGun)[0].name ==
+        "weapons/plasma/plasmx1a.wav");
+  CHECK(cues(gc::kQ3EvMissileHit, 0, gc::kQ3GrenadeLauncher).size() == 1);
+  CHECK(cues(gc::kQ3EvMissileHit, 0, gc::kQ3PlasmaGun).empty());
+  CHECK(cues(gc::kQ3EvMissileMiss, 0, gc::kQ3Shotgun).empty());
+  // The lightning gun's first hit file carries no digit.
+  CHECK(cues(gc::kQ3EvMissileMiss, 0, gc::kQ3LightningGun, 0)[0].name ==
+        "weapons/lightning/lg_hit.wav");
+  CHECK(cues(gc::kQ3EvMissileMiss, 0, gc::kQ3LightningGun, 2)[0].name ==
+        "weapons/lightning/lg_hit3.wav");
+  CHECK(cues(gc::kQ3EvBulletHitWall, 0, 0, 1)[0].name == "weapons/machinegun/ric2.wav");
+  CHECK(cues(gc::kQ3EvBulletHitFlesh).empty());
+  CHECK(cues(gc::kQ3EvRailTrail, 4).size() == 1 && cues(gc::kQ3EvRailTrail, cl::kQ3NoWall).empty());
+}
+
+TEST(an_item_sounds_as_its_row_says_and_a_global_one_at_the_listener) {
+  const int32_t mega = gc::q3_find_item("item_health_mega");
+  CHECK(mega > 0);
+  auto c = cues(gc::kQ3EvItemPickup, mega);
+  CHECK(c.size() == 1 && c[0].name == "items/m_health.wav" && c[0].from == cl::Q3CueFrom::entity);
+  c = cues(gc::kQ3EvGlobalItemPickup, mega);
+  CHECK(c.size() == 1 && c[0].from == cl::Q3CueFrom::listener);
+  CHECK(cues(gc::kQ3EvItemPickup, 0).empty() && cues(gc::kQ3EvItemPickup, 9999).empty());
+  CHECK(cues(gc::kQ3EvUseItem0 + int32_t(gc::kQ3HoldMedkit))[0].name == "items/use_medkit.wav");
+  CHECK(cues(gc::kQ3EvUseItem0)[0].name == "items/use_nothing.wav");
+  CHECK(cues(gc::kQ3EvUseItem0 + int32_t(gc::kQ3HoldTeleporter)).empty());
+}
+
+TEST(a_voice_is_the_figures_file_and_pain_is_by_the_health_left) {
+  CHECK(cl::q3_pain_voice(10) == "*pain25_1.wav" && cl::q3_pain_voice(25) == "*pain50_1.wav");
+  CHECK(cl::q3_pain_voice(74) == "*pain75_1.wav" && cl::q3_pain_voice(75) == "*pain100_1.wav");
+  CHECK(cues(gc::kQ3EvPain, 60)[0].name == "*pain75_1.wav");
+  CHECK(cl::q3_voice_file("visor/blue", "*jump1.wav") == "player/visor/jump1.wav");
+  CHECK(cl::q3_voice_file("", "*death2.wav") == "player/sarge/death2.wav");
+  CHECK(cl::q3_voice_file("../x", "*gasp.wav") == "player/sarge/gasp.wav");
+  // A jump pad: the pad at its place, then the jumper's voice.
+  const auto pad = cues(gc::kQ3EvJumpPad);
+  CHECK(pad.size() == 2 && pad[0].name == "world/jumppad.wav" &&
+        pad[0].from == cl::Q3CueFrom::place && pad[1].name == "*jump1.wav");
+  CHECK(cues(gc::kQ3EvFallMedium)[0].name == "*pain100_1.wav");
+  CHECK(cues(gc::kQ3EvDeath2)[0].name == "*death2.wav" && cues(gc::kQ3EvObituary).empty());
+}
+
+}  // namespace
