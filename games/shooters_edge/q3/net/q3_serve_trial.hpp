@@ -16,7 +16,11 @@
 #include <string>
 #include <vector>
 
+#include "shooters_edge/q3/net/q3_net_client.hpp"
+
 namespace shooters_edge::net {
+
+struct Q3ServeLevel;
 
 struct Q3ServeTrialOptions {
   std::string preset = "lan";
@@ -27,6 +31,8 @@ struct Q3ServeTrialOptions {
   double late_s = 4;      // when the last client starts to join (below 0: with the others)
   double leave_s = 22;    // when the second client leaves (below 0: never)
   double restart_s = 15;  // when the console restarts the map (below 0: never)
+  // The level played (q3_serve_level.hpp); null: the rules' scripted hall.
+  const Q3ServeLevel* level = nullptr;
 };
 
 struct Q3ServeTrialClient {
@@ -62,6 +68,12 @@ struct Q3ServeTrialReport {
   std::vector<double> linked;              // entities the server has linked
   uint64_t digest = 0;
 };
+
+// A scripted client's move at its clock `now` (ms) by what its newest snapshot (come at
+// `snapshot_ms`) shows: toward the nearest living player seen, firing; with nobody in sight a
+// slow turn and a walk, `c` setting each client's own phase; `rest`: standing still.
+Q3Command q3_scripted_move(const Q3ClientEnd& end, int c, int32_t now, int32_t snapshot_ms,
+                           bool rest);
 
 Q3ServeTrialReport run_q3_serve_trial(const Q3ServeTrialOptions& options);
 

@@ -13,6 +13,7 @@
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
+#include "shooters_edge/q3/net/q3_serve_level.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
@@ -58,10 +59,10 @@ int count_lines(std::string_view log, std::string_view word) {
   return n;
 }
 
-// A move by what the newest snapshot shows: toward the nearest player seen, firing; else a
-// slow turn and a walk.
-Q3Command scripted_move(const Q3ClientEnd& end, int c, int32_t now, int32_t snapshot_ms,
-                        bool rest) {
+}  // namespace
+
+Q3Command q3_scripted_move(const Q3ClientEnd& end, int c, int32_t now, int32_t snapshot_ms,
+                           bool rest) {
   const Q3Snapshot& snap = end.stream.newest;
   const gc::Q3PlayerState& ps = snap.player;
   Q3Command move = {};
@@ -102,8 +103,6 @@ Q3Command scripted_move(const Q3ClientEnd& end, int c, int32_t now, int32_t snap
   return move;
 }
 
-}  // namespace
-
 Q3ServeTrialReport run_q3_serve_trial(const Q3ServeTrialOptions& options) {
   Q3ServeTrialReport report;
   gn::LinkConditions conditions;
@@ -120,9 +119,13 @@ Q3ServeTrialReport run_q3_serve_trial(const Q3ServeTrialOptions& options) {
   };
   const int32_t leave_ms = when(options.leave_s), restart_ms = when(options.restart_s);
 
-  std::unique_ptr<sv::Q3ScenarioHall> hall = sv::q3_scenario_hall(&report.error);
-  if (!hall) return report;
-  const sv::Q3Collide collide = sv::q3_brush_collide(*hall->tracer);
+  std::unique_ptr<sv::Q3ScenarioHall> hall;
+  sv::Q3Collide hall_collide;
+  if (!options.level) {
+    hall = sv::q3_scenario_hall(&report.error);
+    if (!hall) return report;
+    hall_collide = sv::q3_brush_collide(*hall->tracer);
+  }
 
   gn::SimNetwork net = gn::make_sim_network(options.seed * 0x9E3779B9u + 71, conditions);
   const gn::Address server_address = gn::sim_address(0, kPort);
@@ -138,8 +141,12 @@ Q3ServeTrialReport run_q3_serve_trial(const Q3ServeTrialOptions& options) {
   config.seed = options.seed;
   config.rules.frag_limit = 0;
   if (!q3_serve_open(*serve, server_socket, config, report.error)) return report;
-  if (!q3_serve_level(*serve, "hall", sv::q3_scenario_entities(), collide, &hall->map)) {
-    report.error = "the rules could not start on the hall: " + serve->fault;
+  const bool begun =
+      options.level
+          ? q3_serve_start(*serve, *options.level)
+          : q3_serve_level(*serve, "hall", sv::q3_scenario_entities(), hall_collide, &hall->map);
+  if (!begun) {
+    report.error = "the rules could not start on the level: " + serve->fault;
     return report;
   }
   report.ok = true;
@@ -221,7 +228,7 @@ Q3ServeTrialReport run_q3_serve_trial(const Q3ServeTrialOptions& options) {
       if (end.stage >= Q3ClientStage::primed && now >= peer.load_until_ms &&
           now >= peer.next_frame_ms) {
         peer.next_frame_ms = now + kClientFrameMs;
-        q3_client_move(end, scripted_move(end, c, now, peer.snapshot_ms, now > end_ms - kRestMs),
+        q3_client_move(end, q3_scripted_move(end, c, now, peer.snapshot_ms, now > end_ms - kRestMs),
                        now);
       }
       if (told.active_s < 0 && end.stage == Q3ClientStage::active) told.active_s = now / 1000.0;
