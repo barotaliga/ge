@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "check.hpp"
@@ -154,17 +155,19 @@ TEST(web_size_words) {
 }
 
 TEST(web_github_repositories_read_as_raw_files) {
-  CHECK(web_base("github:quakers/maps") == "https://raw.githubusercontent.com/quakers/maps/HEAD/");
-  CHECK(web_base("github:quakers/maps@v2/q2") ==
-        "https://raw.githubusercontent.com/quakers/maps/v2/q2/");
-  CHECK(web_base("https://github.com/quakers/maps") ==
-        "https://raw.githubusercontent.com/quakers/maps/HEAD/");
-  CHECK(web_base("https://github.com/quakers/maps.git/") ==
-        "https://raw.githubusercontent.com/quakers/maps/HEAD/");
-  CHECK(web_base("https://github.com/quakers/maps/tree/main/files/q2") ==
-        "https://raw.githubusercontent.com/quakers/maps/main/files/q2/");
-  CHECK(web_base("http://dl.example/q2/") == "http://dl.example/q2/");
-  CHECK(web_base("github:alone") == "github:alone");
+  // A repository's raw files, under its branch or tag (HEAD when none is named) and folder.
+  const std::string raw = "https://raw.githubusercontent.com/quakers/maps/";
+  const std::pair<const char*, std::string> repositories[] = {
+      {"github:quakers/maps", raw + "HEAD/"},
+      {"github:quakers/maps@v2/q2", raw + "v2/q2/"},
+      {"https://github.com/quakers/maps", raw + "HEAD/"},
+      {"https://github.com/quakers/maps.git/", raw + "HEAD/"},
+      {"https://github.com/quakers/maps/tree/main/files/q2", raw + "main/files/q2/"},
+  };
+  for (const auto& [named, base] : repositories) CHECK_MSG(web_base(named) == base, named);
+  // Anything else stays as named.
+  for (const char* other : {"http://dl.example/q2/", "github:alone"})
+    CHECK_MSG(web_base(other) == other, other);
   {
     // The game folder is added to every path; a folder that names it is read as its parent.
     WebConfig qw;

@@ -32,6 +32,7 @@
 #include <vector>
 
 #include "core/libm/libm.hpp"
+#include "core/math.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
@@ -108,6 +109,17 @@ int64_t blasts_of(const Run& r, bool grenade, bool combo) {
   for (size_t i = 0; i < r.blast_grenade.size(); i++)
     n += combo ? r.blast_combo[i] : !r.blast_combo[i] && r.blast_grenade[i] == grenade;
   return n;
+}
+
+// Whether a view at `yaw` degrees looks behind a run along (run_x, run_y): more than a right
+// angle off its heading, either way round.
+bool looks_behind(double yaw, double run_x, double run_y) {
+  constexpr double kTurn = 360;
+  const double heading = ge::core::libm::atan2(run_y, run_x) * (kTurn / ge::core::kTau);
+  double off = yaw - heading;
+  while (off > kTurn / 2) off -= kTurn;
+  while (off < -kTurn / 2) off += kTurn;
+  return std::fabs(off) > kTurn / 4;
 }
 
 Run read_run(const std::filesystem::path& path) {
@@ -197,12 +209,7 @@ Run read_run(const std::filesystem::path& path) {
                    (weapon == kItemRocketLauncher || prev_blow_rl);
       blow_pitch = s.angles.x;
       blow_run = std::sqrt(run_x * run_x + run_y * run_y);
-      // Behind: the view's yaw more than a right angle off the run's heading.
-      const double heading = ge::core::libm::atan2(run_y, run_x) * (180 / 3.141592653589793);
-      double off = s.angles.y - heading;
-      while (off > 180) off -= 360;
-      while (off < -180) off += 360;
-      blow_flip = blow_run > 100 && (off > 90 || off < -90);
+      blow_flip = blow_run > 100 && looks_behind(s.angles.y, run_x, run_y);
     }
     r.view_height = s.view_height;
     if (blown) {

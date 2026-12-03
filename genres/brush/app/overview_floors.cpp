@@ -63,63 +63,87 @@ void light_at(const Atlas& a, double u, double v, float out[3]) {
 
 }  // namespace
 
+// A triangle of the scene on the floors' samples: its corners there and their heights.
+struct FloorTriangle {
+  const DrawVertex* corner[3];
+  double x[3], y[3], height[3];
+  double twice_area;
+
+  // The sample at (px, py) as weights of the three corners; false outside the triangle.
+  bool weights_at(double px, double py, double w[3]) const {
+    w[0] = seen_from(px, py, 1, 2) / twice_area;
+    w[1] = seen_from(px, py, 2, 0) / twice_area;
+    w[2] = 1 - w[0] - w[1];
+    return std::none_of(w, w + 3, [](double share) { return share < -1e-6; });
+  }
+  // Twice the signed area of the triangle a point makes with corners `a` and `b`.
+  double seen_from(double px, double py, int a, int b) const {
+    return (x[a] - px) * (y[b] - py) - (x[b] - px) * (y[a] - py);
+  }
+  // A number of the corners (read by `of`) at those weights.
+  template <typename Of>
+  double mixed(const double w[3], Of of) const {
+    return w[0] * of(*corner[0]) + w[1] * of(*corner[1]) + w[2] * of(*corner[2]);
+  }
+};
+
 ov::Floors overview_floors(const Scene& scene, const ov::Frame& fr, int ss) {
-  ov::Floors f = ov::empty_floors(fr, ss);
+  ov::Floors floors = ov::empty_floors(fr, ss);
   // The texture's level: a texel a unit, `scale * ss` samples a unit.
-  const double per = fr.scale * ss;
+  const double samples_a_unit = fr.scale * ss;
   int mip = 0;
-  while (mip < 3 && per * (1 << (mip + 1)) <= 1.0) ++mip;
-  const double k = 1 / kUnitM;
-  for (size_t i = 0; i + 2 < scene.indices.size(); i += 3) {
-    const DrawVertex* v[3] = {&scene.vertices[scene.indices[i]],
-                              &scene.vertices[scene.indices[i + 1]],
-                              &scene.vertices[scene.indices[i + 2]]};
-    const uint32_t kind = v[0]->kind;
+  while (mip < 3 && samples_a_unit * (1 << (mip + 1)) <= 1.0) ++mip;
+  const double to_m = 1 / kUnitM;
+  for (size_t first = 0; first + 2 < scene.indices.size(); first += 3) {
+    FloorTriangle tri;
+    for (size_t c = 0; c < 3; ++c) tri.corner[c] = &scene.vertices[scene.indices[first + c]];
+    const DrawVertex& lead = *tri.corner[0];
+    const uint32_t kind = lead.kind;
     if (kind == kSky || kind == kHidden) continue;
-    if (v[0]->nrm[1] + v[1]->nrm[1] + v[2]->nrm[1] < 0.45) continue;  // walls and ceilings
-    const bool liquid = kind == kWater || kind == kSlime || kind == kLava;
-    double sx[3], sy[3], z[3];
-    for (int j = 0; j < 3; ++j) {
-      sx[j] = double(fr.px(v[j]->pos[0] * k)) * ss;
-      sy[j] = double(fr.py(v[j]->pos[2] * k)) * ss;
-      z[j] = v[j]->pos[1] * k;
+    // Walls and ceilings are left out: the three normals lean up too little.
+    if (tri.corner[0]->nrm[1] + tri.corner[1]->nrm[1] + tri.corner[2]->nrm[1] < 0.45) continue;
+    for (int c = 0; c < 3; ++c) {
+      tri.x[c] = double(fr.px(tri.corner[c]->pos[0] * to_m)) * ss;
+      tri.y[c] = double(fr.py(tri.corner[c]->pos[2] * to_m)) * ss;
+      tri.height[c] = tri.corner[c]->pos[1] * to_m;
     }
-    const double area = (sx[1] - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (sy[1] - sy[0]);
-    if (std::fabs(area) < 1e-9) continue;
-    const int x0 = std::max(0, int(std::floor(std::min({sx[0], sx[1], sx[2]}))));
-    const int x1 = std::min(f.w - 1, int(std::ceil(std::max({sx[0], sx[1], sx[2]}))));
-    const int y0 = std::max(0, int(std::floor(std::min({sy[0], sy[1], sy[2]}))));
-    const int y1 = std::min(f.h - 1, int(std::ceil(std::max({sy[0], sy[1], sy[2]}))));
-    for (int y = y0; y <= y1; ++y) {
-      for (int x = x0; x <= x1; ++x) {
-        const double px = x + 0.5, py = y + 0.5;
-        double b[3];
-        b[0] = ((sx[1] - px) * (sy[2] - py) - (sx[2] - px) * (sy[1] - py)) / area;
-        b[1] = ((sx[2] - px) * (sy[0] - py) - (sx[0] - px) * (sy[2] - py)) / area;
-        b[2] = 1 - b[0] - b[1];
-        if (b[0] < -1e-6 || b[1] < -1e-6 || b[2] < -1e-6) continue;
-        const auto h = float(b[0] * z[0] + b[1] * z[1] + b[2] * z[2]);
-        const size_t at = size_t(y) * size_t(f.w) + size_t(x);
-        float* top = liquid ? &f.wet[at] : &f.top[at];
-        if (h <= *top) continue;
-        *top = h;
-        const double s = b[0] * v[0]->st[0] + b[1] * v[1]->st[0] + b[2] * v[2]->st[0];
-        const double t = b[0] * v[0]->st[1] + b[1] * v[1]->st[1] + b[2] * v[2]->st[1];
-        float c[3], l[3];
-        texel(scene.textures, mip, v[0]->rect, s, t, c);
-        if (liquid || kind == kTele) {
-          l[0] = l[1] = l[2] = 1;
-        } else {
-          light_at(scene.light, b[0] * v[0]->lm[0] + b[1] * v[1]->lm[0] + b[2] * v[2]->lm[0],
-                   b[0] * v[0]->lm[1] + b[1] * v[1]->lm[1] + b[2] * v[2]->lm[1], l);
-        }
-        float* out = liquid ? &f.wrgb[at * 3] : &f.rgb[at * 3];
-        for (int q = 0; q < 3; ++q) out[q] = std::min(1.0f, c[q] * (0.5f + 1.25f * l[q]));
-        if (liquid) f.wkind[at] = uint8_t(kind);
+    tri.twice_area = (tri.x[1] - tri.x[0]) * (tri.y[2] - tri.y[0]) -
+                     (tri.x[2] - tri.x[0]) * (tri.y[1] - tri.y[0]);
+    if (std::fabs(tri.twice_area) < 1e-9) continue;
+    const bool liquid = kind == kWater || kind == kSlime || kind == kLava;
+    const bool lit = !liquid && kind != kTele;
+    std::vector<float>& tops = liquid ? floors.wet : floors.top;
+    std::vector<float>& colours = liquid ? floors.wrgb : floors.rgb;
+    const auto [left, right] = std::minmax_element(tri.x, tri.x + 3);
+    const auto [upper, lower] = std::minmax_element(tri.y, tri.y + 3);
+    const int columns[2] = {std::max(0, int(std::floor(*left))),
+                            std::min(floors.w - 1, int(std::ceil(*right)))};
+    const int rows[2] = {std::max(0, int(std::floor(*upper))),
+                         std::min(floors.h - 1, int(std::ceil(*lower)))};
+    for (int row = rows[0]; row <= rows[1]; ++row) {
+      for (int column = columns[0]; column <= columns[1]; ++column) {
+        double w[3];
+        if (!tri.weights_at(column + 0.5, row + 0.5, w)) continue;
+        const auto height =
+            float(w[0] * tri.height[0] + w[1] * tri.height[1] + w[2] * tri.height[2]);
+        const size_t sample = size_t(row) * size_t(floors.w) + size_t(column);
+        if (height <= tops[sample]) continue;
+        tops[sample] = height;
+        float colour[3], light[3] = {1, 1, 1};
+        texel(scene.textures, mip, lead.rect,
+              tri.mixed(w, [](const DrawVertex& v) { return v.st[0]; }),
+              tri.mixed(w, [](const DrawVertex& v) { return v.st[1]; }), colour);
+        if (lit)
+          light_at(scene.light, tri.mixed(w, [](const DrawVertex& v) { return v.lm[0]; }),
+                   tri.mixed(w, [](const DrawVertex& v) { return v.lm[1]; }), light);
+        for (size_t channel = 0; channel < 3; ++channel)
+          colours[sample * 3 + channel] =
+              std::min(1.0f, colour[channel] * (0.5f + 1.25f * light[channel]));
+        if (liquid) floors.wkind[sample] = uint8_t(kind);
       }
     }
   }
-  return f;
+  return floors;
 }
 
 ov::Frame overview_frame(const Scene& scene, int max_px) {

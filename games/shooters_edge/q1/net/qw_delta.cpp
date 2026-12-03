@@ -105,41 +105,66 @@ void write_entity_remove(gn::Writer& w, int number) {
   write_flags(w, number, kURemove | number_bits(number));
 }
 
+namespace {
+
+// The flag bytes that follow a record's word, each told by a bit read before it, and where its
+// bits go.
+struct MoreFlags {
+  uint32_t told_by;
+  int shift;
+};
+constexpr MoreFlags kMoreFlags[] = {{kUMoreBits, 0}, {kUEvenMore, 16}, {kUYetMore, 24}};
+// A byte of the state by its bit, in the wire's order before the places.
+struct ByteField {
+  uint32_t bit;
+  int EntityState::*member;
+};
+constexpr ByteField kByteFields[] = {{kUFrame, &EntityState::frame},
+                                     {kUColormap, &EntityState::colormap},
+                                     {kUSkin, &EntityState::skin},
+                                     {kUEffects, &EntityState::effects}};
+// An axis of the place and the turn: its two bits, the origin's first on the wire.
+struct AxisField {
+  uint32_t origin_bit, angle_bit;
+  float sh::Vec3f::*axis;
+};
+constexpr AxisField kAxisFields[] = {{kUOrigin1, kUAngle1, &sh::Vec3f::x},
+                                     {kUOrigin2, kUAngle2, &sh::Vec3f::y},
+                                     {kUOrigin3, kUAngle3, &sh::Vec3f::z}};
+
+}  // namespace
+
 EntityRecord read_entity_record(gn::Reader& r, uint16_t word, const EntityState& from,
                                 const Ext& ext) {
   EntityRecord rec;
-  uint32_t bits = word & 0xfe00u;
-  int number = word & 511;
-  if (bits & kUMoreBits) bits |= static_cast<uint32_t>(read_byte(r));
-  if (bits & kUEvenMore) bits |= static_cast<uint32_t>(read_byte(r)) << 16;
-  if (bits & kUYetMore) bits |= static_cast<uint32_t>(read_byte(r)) << 24;
-  if (bits & kUEntityDbl) number += 512;
-  if (bits & kUEntityDbl2) number += 1024;
-  rec.number = number;
-  rec.bits = bits;
-  EntityState s = from;
-  s.number = number;
+  rec.bits = word & 0xfe00u;
+  for (const MoreFlags& more : kMoreFlags)
+    if (rec.bits & more.told_by) rec.bits |= static_cast<uint32_t>(read_byte(r)) << more.shift;
+  const auto has = [&rec](uint32_t bit) { return (rec.bits & bit) != 0; };
+  rec.number = (word & 511) + (has(kUEntityDbl) ? 512 : 0) + (has(kUEntityDbl2) ? 1024 : 0);
+  rec.state = from;
+  EntityState& s = rec.state;
+  s.number = rec.number;
+  // The model: a byte, on the second page with the wide bit beside it; the wide bit alone is a
+  // whole short.
+  if (has(kUModel))
+    s.modelindex = read_byte(r) + (has(kUModelDbl) ? 256 : 0);
+  else if (has(kUModelDbl))
+    s.modelindex = read_short(r) & 0xffff;
+  for (const ByteField& field : kByteFields)
+    if (has(field.bit)) s.*field.member = read_byte(r);
   const Coords coords = coords_of(ext);
-  if (bits & kUModel) s.modelindex = read_byte(r) + ((bits & kUModelDbl) ? 256 : 0);
-  if ((bits & kUModelDbl) && !(bits & kUModel)) s.modelindex = read_short(r) & 0xffff;
-  if (bits & kUFrame) s.frame = read_byte(r);
-  if (bits & kUColormap) s.colormap = read_byte(r);
-  if (bits & kUSkin) s.skin = read_byte(r);
-  if (bits & kUEffects) s.effects = read_byte(r);
-  if (bits & kUOrigin1) s.origin.x = read_origin(r, coords);
-  if (bits & kUAngle1) s.angles.x = read_angle(r, coords);
-  if (bits & kUOrigin2) s.origin.y = read_origin(r, coords);
-  if (bits & kUAngle2) s.angles.y = read_angle(r, coords);
-  if (bits & kUOrigin3) s.origin.z = read_origin(r, coords);
-  if (bits & kUAngle3) s.angles.z = read_angle(r, coords);
-  if (bits & kUScale) s.scale = read_byte(r);
-  if (bits & kUTrans) {
-    const int a = read_byte(r);
-    s.alpha = a == 255 ? 0 : a;
+  for (const AxisField& field : kAxisFields) {
+    if (has(field.origin_bit)) s.origin.*field.axis = read_origin(r, coords);
+    if (has(field.angle_bit)) s.angles.*field.axis = read_angle(r, coords);
   }
-  if (bits & kUColourMod)
-    for (int& c : s.colormod) c = read_byte(r);
-  rec.state = s;
+  if (has(kUScale)) s.scale = read_byte(r);
+  if (has(kUTrans)) {
+    const int alpha = read_byte(r);
+    s.alpha = alpha == 255 ? 0 : alpha;  // 255: unset (solid)
+  }
+  if (has(kUColourMod))
+    for (int& channel : s.colormod) channel = read_byte(r);
   return rec;
 }
 
