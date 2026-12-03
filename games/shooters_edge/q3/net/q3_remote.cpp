@@ -10,7 +10,10 @@
 #include <cmath>
 #include <utility>
 
+#include "brush/map.hpp"
+#include "brush/trace.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/qw_match_record.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
@@ -28,6 +31,7 @@ namespace gc = ge::classic;
 
 constexpr int kMostMs = 250;            // a stalled window pays down a quarter second, no more
 constexpr float kFullKey = 320;         // a movement key held: the hands' units a second
+constexpr int kNoFootsteps = 32;        // the server's flag that silences steps
 constexpr int32_t kLoadingMoveMs = 50;  // while the level loads the server wants little
 
 ClientStage shared_stage(Q3ClientStage s) {
@@ -57,7 +61,8 @@ Q3Command hands_move(const Remote& r, const Q3Remote& q, int32_t now_ms) {
   const Q3ClientEnd& end = q.join->end;
   const Q3Snapshot& snap = end.stream.newest;
   Q3Command move = {};
-  move.server_time = snap.server_time + (now_ms - q.snapshot_ms);
+  // Never earlier than the last: a snapshot that came late must not turn the clock back.
+  move.server_time = std::max(snap.server_time + (now_ms - q.snapshot_ms), q.move_time + 1);
   move.angles[0] = gc::q3_angle_to_short(r.view.x) & 65535;
   move.angles[1] = gc::q3_angle_to_short(r.view.y) & 65535;
   move.angles[2] = gc::q3_angle_to_short(r.view.z) & 65535;
@@ -83,6 +88,14 @@ bool read_kept(Remote& r, Q3Remote& q, std::vector<std::string>& said) {
     d.pos = 0;
   }
   d.bytes.insert(d.bytes.end(), kept.begin(), kept.end());
+  // The level so far for `record` (net/qw_match_record.hpp): the same blocks, from the newest
+  // game state on.
+  Q3Recording& rec = q.join->end.recording;
+  if (std::vector<uint8_t>* level = q.shared.level_record) {
+    if (rec.state_at >= 0) q.shared.level_from = level->size() + size_t(rec.state_at);
+    level->insert(level->end(), kept.begin(), kept.end());
+  }
+  rec.state_at = -1;
   kept.clear();
   bool fresh = false;
   for (;;) {
@@ -142,6 +155,7 @@ void q3_remote_start(Remote& r, const ClientConfig& cfg) {
   q3_join_start(*q.join, *r.transport, cc, r.server, true, clock | 1, 0);
   q3_client_record(q.join->end);  // from the first game state on: what the window draws
   q.shared.stage = ClientStage::challenge;
+  remote_record_restart(r);  // the level kept for `record`
   r.active = true;
   r.now_us = 0;
   r.owed_s = 0;
@@ -156,6 +170,18 @@ void q3_remote_start(Remote& r, const ClientConfig& cfg) {
   r.players_old.clear();
   r.players_new.clear();
   r.frame_old_s = r.frame_new_s = -1;
+}
+
+void q3_remote_world(Remote& r, const ge::brush::Map* level) {
+  Q3Remote& q = q3_remote(r);
+  q.tracer.reset();
+  Q3Predict fresh;
+  fresh.fixed_msec = q.predict.fixed_msec;
+  fresh.no_footsteps = q.predict.no_footsteps;
+  q.predict = fresh;
+  if (level == nullptr || level->family != ge::brush::Family::v46) return;
+  q.tracer = std::make_shared<ge::brush::BrushTracer>(*level, ge::brush::TraceRules::q3);
+  q.predict.world = gc::Q3BrushWorld{q.tracer.get()}.world();
 }
 
 void q3_remote_stop(Remote& r) {
@@ -189,7 +215,9 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   const int32_t gap = end.stage == Q3ClientStage::active ? kQ3MoveGapMs : kLoadingMoveMs;
   if (end.stage >= Q3ClientStage::primed && now_ms - q.move_ms >= gap) {
     q.move_ms = now_ms;
-    q3_client_move(end, hands_move(r, q, now_ms), now_ms);
+    const Q3Command move = hands_move(r, q, now_ms);
+    q.move_time = move.server_time;
+    q3_client_move(end, move, now_ms);
     r.taps = 0;
   }
   q3_join_flush(*q.join, r.now_us);
@@ -202,8 +230,21 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
       dropped = e.text;
       gone = true;
     }
-    if (e.kind == Q3ClientEvent::Kind::game_state)
-      q.loading = q3_info_value(end.stream.game.strings[size_t(kQ3CsServerInfo)], "mapname");
+    if (e.kind == Q3ClientEvent::Kind::game_state) {
+      const auto& strings = end.stream.game.strings;
+      q.loading = q3_info_value(strings[size_t(kQ3CsServerInfo)], "mapname");
+      // A new level: the old one's brushes are the window's to drop, and the server's step and
+      // footsteps are told again.
+      q.tracer.reset();
+      q.predict = Q3Predict{};
+      const std::string& system = strings[size_t(kQ3CsSystemInfo)];
+      if (std::atoi(q3_info_value(system, "pmove_fixed").c_str()) != 0)
+        q.predict.fixed_msec = std::atoi(q3_info_value(system, "pmove_msec").c_str());
+      q.predict.no_footsteps =
+          (std::atoi(q3_info_value(strings[size_t(kQ3CsServerInfo)], "dmflags").c_str()) &
+           kNoFootsteps) != 0;
+      q.move_time = 0;
+    }
   }
   end.events.clear();
   if (q.join->failed) gone = true;
@@ -248,12 +289,24 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
                                    gc::q3_short_to_angle(me.delta_angles[1]),
                                    gc::q3_short_to_angle(me.delta_angles[2])};
   }
-  if (!fresh || st.map.empty()) return RemoteStep::waiting;
+  if (st.map.empty()) return RemoteStep::waiting;
   if (st.levels != r.levels) {
+    if (!fresh) return RemoteStep::waiting;
     r.levels = st.levels;
     return RemoteStep::new_level;
   }
-  return RemoteStep::frame;
+  // The player run ahead of the server, every window frame.
+  r.predicted = false;
+  sh::Vec3f drawn;
+  if (q.tracer && !st.intermission && q3_predict_step(q.predict, end, wall_s, drawn) &&
+      q.predict.predicted) {
+    r.predicted = true;
+    r.replayed = q.predict.replayed;
+    const float* at = q.predict.state.origin;
+    r.prediction = {at[0], at[1], at[2]};
+    st.eye = {drawn.x, drawn.y, drawn.z + float(q.predict.state.view_height)};
+  }
+  return fresh || r.predicted ? RemoteStep::frame : RemoteStep::waiting;
 }
 
 }  // namespace shooters_edge::net
