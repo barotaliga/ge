@@ -592,7 +592,13 @@ int run_main(int argc, char** argv) {
     game_menu.demos().set_game_places(
         {{"GAME", cl::settings_dir(args.basedir, args.game).parent_path().string()}});
   };
-  game_menu.demos().set_extensions(cl::listed_extensions(adapter.game->demo_extensions));
+  // The game's extensions, and the recordings it ships inside its packs.
+  const auto demo_kinds = [&] {
+    std::vector<std::string> kinds = cl::listed_extensions(adapter.game->demo_extensions);
+    game_menu.demos().set_packed(cl::packed_demos(files.vfs, kinds));
+    game_menu.demos().set_extensions(std::move(kinds));
+  };
+  demo_kinds();
   demo_places();
   game_menu.demos().set_check([&adapter](const std::string& p, std::string& f, std::string& why) {
     return cl::check_demo_line(p, adapter, f, why);
@@ -1051,7 +1057,7 @@ int run_main(int argc, char** argv) {
     save_settings();  // the game left keeps its own settings in its folder
     cl::start_switch_game(console, game_start, was_game, *adapter.game);
     cl::switch_game_cvars(console, game_cvars, *adapter.game, bindings);
-    game_menu.demos().set_extensions(cl::listed_extensions(adapter.game->demo_extensions));
+    demo_kinds();
     menu_host.table = &game_menu.set_table(adapter.menu(adapter), &files.vfs);
     menu_host.game_open = true;
     console.set_search_path(cl::config_dirs(args.basedir, args.game, *content));

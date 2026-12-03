@@ -1203,6 +1203,65 @@ TEST(demos_lists_a_folder_s_recordings_and_plays_one_that_checks) {
   fs::remove_all(dir, ec);
 }
 
+TEST(demos_lists_the_recordings_inside_the_packs_under_a_place_of_their_own) {
+  namespace fs = std::filesystem;
+  const fs::path dir = fs::temp_directory_path() / "ge_se_menu_packed_demos";
+  std::error_code ec;
+  fs::remove_all(dir, ec);
+  fs::create_directories(dir / "game");
+  fs::create_directories(dir / "home");
+  World w;
+  w.con.add_command("playdemo", "", [](ge::console::Console&, const ge::console::Args&) {});
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  g.demos().set_extensions({".dem"});
+  g.demos().set_game_places({{"GAME", (dir / "game").string()}});
+  g.demos().set_player_places({{"HOME", (dir / "home").string()}});
+  g.demos().set_packed({{.name = "one.dem", .path = "demos/one.dem", .bytes = 2048},
+                        {.name = "two.dem", .path = "demos/two.dem", .bytes = 4096}});
+  int checks = 0;
+  g.demos().set_check([&](const std::string&, std::string&, std::string&) {
+    checks++;
+    return true;
+  });
+  sm::Host host{.console = &w.con};
+  w.con.execute("menu_demos");
+  g.update({}, false, host, 0.016);
+  CHECK(g.in_demos() && !g.demos().in_packs());
+  // PACKS stands after the game's places; RIGHT from the game's folder lists it.
+  const std::vector<std::string> names = {"GAME", "PACKS", "HOME"};
+  CHECK(g.demos().place_names() == names && g.demos().place() == 0);
+  MenuInput right, left, down, accept;
+  right.right = true, left.left = true, down.down = true, accept.accept = true;
+  g.update(right, false, host, 0.016);
+  CHECK(g.demos().in_packs() && g.demos().place() == 1 && g.demos().rows().size() == 2);
+  for (const auto& [width, height] :
+       {std::pair{1280, 720}, std::pair{390, 844}, std::pair{844, 390}}) {
+    DrawList dl;
+    dl.begin(width, height);
+    g.draw(dl, width, height, 0);
+    for (const std::string& p : g.problems()) CHECK_MSG(false, p);
+  }
+  // On to the next folder and back; the row chosen in the packs is kept.
+  g.update(down, false, host, 0.016);
+  g.update(right, false, host, 0.016);
+  CHECK(!g.demos().in_packs() && g.demos().place() == 2);
+  g.update(left, false, host, 0.016);
+  CHECK(g.demos().in_packs() && g.demos().selection()->name == "two.dem");
+  // ENTER plays it by its name in the packs, unchecked, and no folder is remembered for it.
+  g.update(accept, false, host, 0.016);
+  CHECK(!g.open() && g.take_demo() == "demos/two.dem" && checks == 0);
+  CHECK(w.con.cvars().find("menu_demo_dir")->value.empty());
+  // With nothing packed there is no such place.
+  g.demos().set_packed({});
+  w.con.execute("menu_demos");
+  g.update({}, false, host, 0.016);
+  CHECK(g.demos().place_names().size() == 2);
+  g.update(right, false, host, 0.016);
+  CHECK(!g.demos().in_packs() && g.demos().place() == 1);
+  fs::remove_all(dir, ec);
+}
+
 TEST(q2_menu_has_its_own_pages_flags_keys_and_in_game_page) {
   World w;
   w.con.add_command("newgame", "", [&w](ge::console::Console&, const ge::console::Args&) {

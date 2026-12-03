@@ -36,6 +36,23 @@ std::vector<std::string> listed_extensions(std::span<const std::string_view> gam
   return out;
 }
 
+std::vector<ge::vfs::FolderEntry> packed_demos(const ge::vfs::SearchPath& files,
+                                               std::span<const std::string> extensions) {
+  std::vector<ge::vfs::FolderEntry> out;
+  for (const ge::vfs::Listed& f : ge::vfs::list(files)) {
+    if (files.sources[f.ref.source].kind == ge::vfs::SourceKind::directory) continue;
+    const bool ours = std::ranges::any_of(
+        extensions, [&](const std::string& e) { return !e.empty() && f.name.ends_with(e); });
+    if (!ours) continue;
+    ge::vfs::FolderEntry row;
+    row.path = std::string(f.name);
+    row.name = row.path.substr(row.path.find_last_of('/') + 1);
+    row.bytes = static_cast<decltype(row.bytes)>(f.ref.size);
+    out.push_back(std::move(row));
+  }
+  return out;
+}
+
 bool demo_name(std::string_view name) {
   std::string n(name);
   for (char& c : n) c = static_cast<char>(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);

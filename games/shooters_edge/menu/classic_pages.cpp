@@ -115,23 +115,22 @@ void DemosPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
   const float x = kListLeft + 8;
 
   // The place, LEFT and RIGHT turning it, and the folder open under it (its tail kept).
-  const std::vector<gv::Place>& places = browser_.places();
-  const int here = browser_.place();
-  const std::string place =
-      here >= 0 && here < static_cast<int>(places.size())
-          ? "< " + lower(glyph_safe(places[static_cast<size_t>(here)].name)) + " >"
-          : "< elsewhere >";
+  const std::vector<std::string> places = place_names();
+  const int here = place();
+  const std::string place = here >= 0 && here < static_cast<int>(places.size())
+                                ? "< " + lower(glyph_safe(places[static_cast<size_t>(here)])) + " >"
+                                : "< elsewhere >";
   pen.text(place, std::floor(x + (kListChars * 8 - 8 * static_cast<float>(place.size())) / 2),
            kListTop, false);
-  pen.text(fit_chars(glyph_safe(browser_.dir()), kListChars, true), x, kListTop + 10, true);
+  pen.text(fit_chars(glyph_safe(where()), kListChars, true), x, kListTop + 10, true);
 
   // The rows: folders in the darker set ending in '/', recordings with their sizes.
   constexpr float kRowsTop = kListTop + 24;
   constexpr int kFits = 12;
   browser_.set_page_rows(kFits);
-  const std::vector<gv::FolderEntry>& rows = browser_.entries();
+  const std::vector<gv::FolderEntry>& rows = this->rows();
   const int n = static_cast<int>(rows.size());
-  const int selected = browser_.selected();
+  const int selected = this->selected();
   if (selected < first_) first_ = selected;
   if (selected >= first_ + kFits) first_ = selected - kFits + 1;
   first_ = std::clamp(first_, 0, std::max(0, n - kFits));
@@ -149,7 +148,7 @@ void DemosPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
     pen.text(fit_chars(glyph_safe(e.name), kListChars - size.size() - 1), x, y, false);
     text_right(pen, size, kListRight, y, true);
   }
-  if (browser_.files() == 0 && n < kFits) {
+  if (!in_packs_ && browser_.files() == 0 && n < kFits) {
     const float y = kRowsTop + 8 * static_cast<float>(n + 1);
     pen.text("No demos here.", x, y, false);
     pen.text("Recordings, plain or packed:", x, y + 10, true);
@@ -164,9 +163,9 @@ void DemosPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
 
   // The foot: what the check said, else the selected entry, over the keys.
   constexpr float kNoteY = 172;
-  if (!browser_.note().empty())
-    two_rows(pen, browser_.note(), kFootLeft, kNoteY, kFootChars, false);
-  else if (const gv::FolderEntry* sel = browser_.selection(); sel != nullptr && !sel->folder)
+  if (!note().empty())
+    two_rows(pen, note(), kFootLeft, kNoteY, kFootChars, false);
+  else if (const gv::FolderEntry* sel = selection(); sel != nullptr && !sel->folder)
     pen.text(fit_chars(glyph_safe(sel->path), kFootChars, true), kFootLeft, kNoteY, true);
   pen.text("enter plays  bksp up  esc back", kFootLeft, 190, true);
 }

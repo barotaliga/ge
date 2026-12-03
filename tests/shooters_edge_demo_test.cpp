@@ -266,6 +266,23 @@ TEST(a_damaged_demo_is_refused_with_its_place) {
   CHECK(read_all(cut, cl::DemoFormat::single).end == cl::DemoRead::end);
 }
 
+TEST(the_recordings_inside_the_packs_are_listed_by_their_names_there) {
+  cl::SearchPath files;
+  std::string error;
+  std::vector<uint8_t> pak;
+  CHECK(ge::vfs::write_pak({{"demo1.dem", {1, 2, 3}},
+                            {"demos/Final.DEM", {1, 2, 3, 4}},
+                            {"maps/start.bsp", {1}},
+                            {"demos/notes.txt", {1}}},
+                           &pak, &error));
+  CHECK_MSG(cl::add_archive(files, "pak0.pak", std::move(pak), error), error);
+  const std::vector<std::string> kinds = {".dem", ".mvd"};
+  const std::vector<ge::vfs::FolderEntry> rows = cl::packed_demos(files.vfs, kinds);
+  CHECK(rows.size() == 2);
+  CHECK(rows[0].path == "demo1.dem" && rows[0].name == "demo1.dem" && rows[0].bytes == 3);
+  CHECK(rows[1].path == "demos/final.dem" && rows[1].name == "final.dem" && !rows[1].folder);
+}
+
 TEST(the_search_path_finds_a_demo_with_or_without_its_extension) {
   cl::SearchPath files;
   std::string error;

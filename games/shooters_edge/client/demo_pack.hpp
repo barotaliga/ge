@@ -15,7 +15,7 @@
 //
 // ge:summary Our packed recording formats' names, and the pick that finds a recording in an archive
 // ge:keywords packed-demo qwdz mvdz qwdvz mvdvz demz zstd archive zip 7z tar-gz readme
-// ge:keywords packed_extension demo_name pick plain_extension listed_extensions
+// ge:keywords packed_extension demo_name pick plain_extension listed_extensions packed_demos
 // ge:skill shooter vfs
 // ge:test tests/shooters_edge_qw_record_test.cpp tests/shooters_edge_demo_test.cpp
 #pragma once
@@ -26,6 +26,8 @@
 #include <vector>
 
 #include "shooters_edge/client/demo.hpp"
+#include "vfs/browse.hpp"
+#include "vfs/search.hpp"
 
 namespace shooters_edge::client {
 
@@ -37,6 +39,12 @@ std::string plain_extension(DemoFormat base);
 // The extensions the main menu's DEMOS lists: the game's (its profile's `demo_extensions`) and
 // each format's plain one, once each.
 std::vector<std::string> listed_extensions(std::span<const std::string_view> game);
+// The recordings a game ships inside its packs and zips, for DEMOS to list under a place of
+// their own: every file there ending in one of `extensions`, in name order, `path` its name in
+// the packs (what `playdemo` takes) and `name` that without its folders. Loose files are left to
+// the folders they lie in.
+std::vector<ge::vfs::FolderEntry> packed_demos(const ge::vfs::SearchPath& files,
+                                               std::span<const std::string> extensions);
 // Whether an archive's file `name` may be the recording, by its name alone (any case): anything
 // but the documents shipped beside one (a readme, a licence, `.txt`, `.nfo`, `.diz`, a web page, a
 // picture, a checksum or signature, a config). A recording is told by its bytes, so its own name
