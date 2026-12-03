@@ -59,6 +59,19 @@ if (!build) {
 const base = flag("base") ?? "";
 const jobs = Number(flag("jobs") ?? process.env.JOBS ?? cpus().length) || 1;
 const clang = process.env.CLANGXX || "clang++";
+// THE LIBRARY IS THE GCC BUILD'S. On Linux, Clang reads the standard library of the newest GCC
+// installed, which may be newer than the one `g++` builds the tree with, and a newer library's
+// headers include less of each other: a file then fails here that every build compiles. The check
+// is of the compiler's warnings, so it reads the same library the GCC build does.
+const gccLibrary = (() => {
+  if (process.platform !== "linux") return [];
+  try {
+    const libgcc = execFileSync("g++", ["-print-libgcc-file-name"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return libgcc ? [`--gcc-install-dir=${dirname(libgcc)}`] : [];
+  } catch {
+    return [];
+  }
+})();
 const headersFrom = flag("headers-from") ? resolve(flag("headers-from")) : "";
 const buildAbs = resolve(build);
 const dbPath = join(buildAbs, "compile_commands.json");
@@ -130,7 +143,7 @@ function frontEnd(entry) {
   // The compiler, behind any launcher (ccache): everything before the first option.
   let i = all.findIndex((a) => a.startsWith("-"));
   if (i < 0) i = all.length;
-  const out = ["-fsyntax-only", "-Wno-unknown-warning-option", "-fno-color-diagnostics"];
+  const out = ["-fsyntax-only", "-Wno-unknown-warning-option", "-fno-color-diagnostics", ...gccLibrary];
   for (; i < all.length; i++) {
     const a = all[i];
     if (DROP_WITH_VALUE.has(a)) i++;
