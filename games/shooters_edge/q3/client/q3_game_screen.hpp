@@ -66,7 +66,7 @@ class Q3GameScreen final : public GameScreen {
   uint32_t lag_taken_ = 0;
   int snapshot_time_ = 0, snapshot_gap_ms_ = 0;
   double snapshot_at_ = 0;
-  void feed_lag(const ge::hud::NetHistory& lag, int time, double t);
+  void feed_lag(const ge::hud::NetHistory& lag, int time, bool held_back, double t);
   ge::classic::content::MaterialSet materials_;
   bool materials_read_ = false;
   int last_time_ = 0, last_client_ = -1;

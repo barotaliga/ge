@@ -100,10 +100,13 @@ Q3GameScreen::Q3GameScreen(const ClientModule& m, const ScreenSetup& setup)
 // The moves a join may leave unanswered before the connection is called interrupted.
 constexpr int kUnansweredCut = 63;
 
-void Q3GameScreen::feed_lag(const ge::hud::NetHistory& lag, int time, double t) {
+void Q3GameScreen::feed_lag(const ge::hud::NetHistory& lag, int time, bool held_back, double t) {
   // The snapshots: every packet the history took since the last frame, oldest first.
   if (lag.count < lag_taken_) lag_taken_ = lag.count, lag_memory = hud::Q3LagMemory{};
   const uint32_t fresh = std::min<uint32_t>(lag.count - lag_taken_, ge::hud::kNetPackets);
+  // The frame's snapshot is the newest packet when its time is new: its wait for the rate is
+  // that packet's.
+  const bool newest_waited = held_back && time != snapshot_time_;
   for (int i = static_cast<int>(fresh) - 1; i >= 0; i--) {
     const ge::hud::PacketMark mark = ge::hud::net_mark(lag, i);
     if (mark == ge::hud::PacketMark::lost)
@@ -111,7 +114,8 @@ void Q3GameScreen::feed_lag(const ge::hud::NetHistory& lag, int time, double t) 
     else if (mark != ge::hud::PacketMark::none)
       hud::q3_lag_snapshot(
           lag_memory,
-          static_cast<int>(std::lround(std::max(0.0f, ge::hud::net_round_trip(lag, i)))));
+          static_cast<int>(std::lround(std::max(0.0f, ge::hud::net_round_trip(lag, i)))),
+          i == 0 && newest_waited);
   }
   lag_taken_ = lag.count;
   // The frame: behind the newest snapshot by one snapshot's time as it comes, ahead of it once
@@ -148,7 +152,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
     last_centre_ = centre;
     if (!centre.empty()) q3_hud_centre(memory, centre, time);
   }
-  if (lag != nullptr) feed_lag(*lag, time, t);
+  if (lag != nullptr) feed_lag(*lag, time, view->held_back, t);
   const int draw2d = shared_2d_ != nullptr ? shared_2d_->draw2d : 2;
   ops.clear();
   if (draw2d == 0) return true;  // its own frame, with nothing asked for on it
