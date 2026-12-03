@@ -91,7 +91,7 @@ struct MsgBuf {
 // either side) and the acknowledgement to the newest it sent or before (32768 back): the node
 // drops a link long before either wraps. `channel_whole_header` writes the last accepted packet's
 // header as an uncarried one has it, for a recording.
-struct Channel {
+struct Channel {        // NOLINT(clang-analyzer-optin.performance.Padding): fields by subject
   bool client = false;  // a client's channel writes its qport; a server's reads it
   uint16_t qport = 0;
 

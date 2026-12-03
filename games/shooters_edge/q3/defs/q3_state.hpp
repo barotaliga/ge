@@ -58,13 +58,13 @@ struct Q3Command {
 };
 
 // How a `Q3Trajectory` runs from its start.
-enum Q3TrajectoryKind : int32_t {
-  kQ3TrStationary = 0,   // rests at base
-  kQ3TrInterpolate = 1,  // rests at base; the client eases between the frames it is told
-  kQ3TrLinear = 2,       // base + delta × seconds since `time`
-  kQ3TrLinearStop = 3,   // linear until `duration` has passed, then rests
-  kQ3TrSine = 4,         // base + delta × sin(turns of `duration`)
-  kQ3TrGravity = 5,      // linear, falling by the game's gravity
+enum Q3TrajectoryKind : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state
+  kQ3TrStationary = 0,             // rests at base
+  kQ3TrInterpolate = 1,            // rests at base; the client eases between the frames it is told
+  kQ3TrLinear = 2,                 // base + delta × seconds since `time`
+  kQ3TrLinearStop = 3,             // linear until `duration` has passed, then rests
+  kQ3TrSine = 4,                   // base + delta × sin(turns of `duration`)
+  kQ3TrGravity = 5,                // linear, falling by the game's gravity
 };
 
 struct Q3Trajectory {

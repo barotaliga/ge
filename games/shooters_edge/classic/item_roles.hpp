@@ -74,7 +74,7 @@ struct ItemReading {
   ItemRole role{};
 };
 
-struct ItemSpawn {
+struct ItemSpawn {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by subject
   ItemRole role{};
   std::string_view class_name;
   int32_t bits = 0;  // the variant bits it takes

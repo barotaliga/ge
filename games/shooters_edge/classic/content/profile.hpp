@@ -74,7 +74,7 @@ struct MaterialWords {
   std::span<const std::string_view> metal, wood, stone;
 };
 
-struct Profile {
+struct Profile {          // NOLINT(clang-analyzer-optin.performance.Padding): fields by subject
   std::string_view id;    // the row's id, as a cvar or a command line names it
   std::string_view what;  // the game in the engine's words, for messages
   // The layout.

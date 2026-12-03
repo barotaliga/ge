@@ -69,10 +69,10 @@ constexpr uint8_t q2_blast_kind(int code) {
   return code == 7 || code == 17 ? kQ2Rocket : code == 8 || code == 18 ? kQ2Grenade : 0;
 }
 
-struct Q2FxSwitches {
-  int no_particles = 0;         // cl_disable_particles
-  int no_explosions = 0;        // cl_disable_explosions
-  int light_hacks = 0;          // cl_dlight_hacks
+struct Q2FxSwitches {     // NOLINT(clang-analyzer-optin.performance.Padding): fields by subject
+  int no_particles = 0;   // cl_disable_particles
+  int no_explosions = 0;  // cl_disable_explosions
+  int light_hacks = 0;    // cl_dlight_hacks
   double muzzle_light_ms = 16;  // cl_muzzlelight_time
   bool muzzle_models = true;    // cl_muzzleflashes
   int footsteps = 1;            // cl_footsteps

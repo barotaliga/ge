@@ -24,13 +24,13 @@
 namespace ge::classic {
 
 // How a player state moves.
-enum Q3MoveType : int32_t {
-  kQ3MoveNormal = 0,        // runs, jumps and turns
-  kQ3MoveNoclip = 1,        // flies through everything
-  kQ3MoveSpectator = 2,     // flies, stopped by walls
-  kQ3MoveDead = 3,          // no wish and no turning; still falls
-  kQ3MoveFreeze = 4,        // held in place
-  kQ3MoveIntermission = 5,  // no move and no view change
+enum Q3MoveType : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state
+  kQ3MoveNormal = 0,         // runs, jumps and turns
+  kQ3MoveNoclip = 1,         // flies through everything
+  kQ3MoveSpectator = 2,      // flies, stopped by walls
+  kQ3MoveDead = 3,           // no wish and no turning; still falls
+  kQ3MoveFreeze = 4,         // held in place
+  kQ3MoveIntermission = 5,   // no move and no view change
   kQ3MoveSoloIntermission = 6,
 };
 
@@ -42,7 +42,7 @@ inline constexpr int32_t kQ3MfDucked = 1, kQ3MfJumpHeld = 2, kQ3MfBackwardsJump 
                          kQ3MfInvulExpand = 16384;
 inline constexpr int32_t kQ3MfAllTimes = kQ3MfTimeWaterJump | kQ3MfTimeLand | kQ3MfTimeKnockback;
 
-enum Q3WeaponState : int32_t {
+enum Q3WeaponState : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state
   kQ3WeaponReady = 0,
   kQ3WeaponRaising = 1,
   kQ3WeaponDropping = 2,
@@ -67,7 +67,7 @@ inline constexpr int32_t kQ3EfDead = 0x1, kQ3EfTicking = 0x2, kQ3EfTeleportBit =
                          kQ3EfAwardDenied = 0x40000, kQ3EfTeamVoted = 0x80000;
 
 // An entity's kind. An event entity's kind is `kQ3KindEvents` plus the event's number.
-enum Q3EntityKind : int32_t {
+enum Q3EntityKind : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state
   kQ3KindGeneral = 0,
   kQ3KindPlayer,
   kQ3KindItem,
@@ -84,9 +84,10 @@ enum Q3EntityKind : int32_t {
   kQ3KindEvents,
 };
 
+// NOLINTNEXTLINE(performance-enum-size): 32 bits in the game's state
 enum Q3Team : int32_t { kQ3TeamFree = 0, kQ3TeamRed, kQ3TeamBlue, kQ3TeamSpectator, kQ3TeamCount };
 
-enum Q3GameType : int32_t {
+enum Q3GameType : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state
   kQ3GameFreeForAll = 0,
   kQ3GameTournament,
   kQ3GameSinglePlayer,
@@ -120,7 +121,7 @@ inline constexpr int32_t kQ3SurfNoDamage = 0x1, kQ3SurfSlick = 0x2, kQ3SurfSky =
                          kQ3SurfDust = 0x40000;
 
 // The slots of a player state's `stats`.
-enum Q3Stat : int32_t {
+enum Q3Stat : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state
   kQ3StatHealth = 0,
   kQ3StatHoldable,  // the held item's index in the item table
   kQ3StatWeapons,   // one bit a weapon owned
@@ -131,7 +132,7 @@ enum Q3Stat : int32_t {
 };
 
 // The slots of a player state's `persistant`, kept through a death.
-enum Q3Persistant : int32_t {
+enum Q3Persistant : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state
   kQ3PersScore = 0,
   kQ3PersHits,
   kQ3PersRank,
@@ -150,7 +151,7 @@ enum Q3Persistant : int32_t {
 };
 
 // The slots of a player state's `powerups`, and an entity state's power bits.
-enum Q3Powerup : int32_t {
+enum Q3Powerup : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state
   kQ3PowerNone = 0,
   kQ3PowerQuad,
   kQ3PowerBattleSuit,
@@ -169,7 +170,7 @@ enum Q3Powerup : int32_t {
   kQ3PowerCount,
 };
 
-enum Q3Holdable : int32_t {
+enum Q3Holdable : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state
   kQ3HoldNone = 0,
   kQ3HoldTeleporter,
   kQ3HoldMedkit,
@@ -179,7 +180,7 @@ enum Q3Holdable : int32_t {
   kQ3HoldCount,
 };
 
-enum Q3Weapon : int32_t {
+enum Q3Weapon : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state
   kQ3WeaponNone = 0,
   kQ3Gauntlet,
   kQ3Machinegun,
@@ -200,7 +201,7 @@ inline constexpr int32_t kQ3EventBit1 = 0x100, kQ3EventBit2 = 0x200;
 inline constexpr int32_t kQ3EventBits = kQ3EventBit1 | kQ3EventBit2;
 inline constexpr int32_t kQ3EventValidMs = 300;
 
-enum Q3Event : int32_t {
+enum Q3Event : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state
   kQ3EvNone = 0,
   kQ3EvFootstep,
   kQ3EvFootstepMetal,
@@ -274,7 +275,7 @@ enum Q3Event : int32_t {
 };
 
 // What `kQ3EvGlobalTeamSound` calls out to everyone (its event's number).
-enum Q3TeamCall : int32_t {
+enum Q3TeamCall : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state
   kQ3CallRedCapture = 0,
   kQ3CallBlueCapture,
   kQ3CallRedReturn,
@@ -296,7 +297,7 @@ enum Q3TeamCall : int32_t {
 // the same animation started twice restarts.
 inline constexpr int32_t kQ3AnimToggle = 128;
 
-enum Q3Anim : int32_t {
+enum Q3Anim : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state
   kQ3AnimDeath1 = 0,
   kQ3AnimDead1,
   kQ3AnimDeath2,

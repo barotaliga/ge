@@ -63,7 +63,7 @@ struct Cin {
 // `where`, what is wrong, at which byte, and the next step.
 bool open_cin(std::span<const uint8_t> bytes, std::string_view where, Cin* out, std::string* error);
 
-enum class CinStep { frame, end, fault };
+enum class CinStep : std::uint8_t { frame, end, fault };
 
 // The next frame into `out`; `end` at the end marker or the file's end, `fault` with `error` on a
 // damaged frame (playing stops there).

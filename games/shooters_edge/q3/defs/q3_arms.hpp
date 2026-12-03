@@ -49,7 +49,7 @@
 namespace ge::classic {
 
 // How a death is told: the number an obituary carries.
-enum Q3Means : int32_t {
+enum Q3Means : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state
   kQ3MeansUnknown = 0,
   kQ3MeansShotgun,
   kQ3MeansGauntlet,

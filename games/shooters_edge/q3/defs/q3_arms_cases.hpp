@@ -28,18 +28,18 @@
 namespace ge::classic {
 
 // What a case asks. The numbers are part of the recording's contract with a runner.
-enum Q3ArmsKind : int32_t {
-  kQ3CaseItemCount = 10,   // answer: the number of item rows
-  kQ3CaseItem = 11,        // in_i[0] a row; text: its strings; out_i: kind, tag, quantity
-  kQ3CaseGrab = 12,        // in_i: game type, row, dropped; answer: may the player grab it
-  kQ3CaseTouch = 13,       // in_f[0..2] the item's place; answer: does the player's box touch it
+enum Q3ArmsKind : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state
+  kQ3CaseItemCount = 10,     // answer: the number of item rows
+  kQ3CaseItem = 11,          // in_i[0] a row; text: its strings; out_i: kind, tag, quantity
+  kQ3CaseGrab = 12,          // in_i: game type, row, dropped; answer: may the player grab it
+  kQ3CaseTouch = 13,         // in_f[0..2] the item's place; answer: does the player's box touch it
   kQ3CaseTrajectory = 14,  // in_i: kind, time, duration, at; in_f: base, delta; out_f: place, rate
   kQ3CaseMuzzle = 15,      // in_f[0..2] the place; out_f: forward, right, up, the muzzle
   kQ3CaseBullet = 16,      // in_i[0] the seed; in_f: spread, muzzle; out_f the end; out_i[0] next
   kQ3CasePellets = 17,     // in_i[0] the seed; in_f: origin, forward; out_f: the aim, eleven ends
   kQ3CaseLaunch = 18,      // in_i: weapon, now; in_f: muzzle, aim; out: the trajectory
   kQ3CaseBounce = 19,      // in_i: kind, time, duration, before, now, flags; in_f: base, delta,
-                       // fraction, place, normal; out: the trajectory, out_i[3] the hit's moment
+  // fraction, place, normal; out: the trajectory, out_i[3] the hit's moment
   kQ3CaseHurt = 20,    // in_i: damage, flags, means, aimed, by self, by another, its most health,
                        // noclip, unpushed, shielded; in_f: dir, push scale; out_i: take, armour,
                        // push, suit, landed

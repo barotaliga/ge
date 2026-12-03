@@ -38,7 +38,7 @@ struct ChallengeBook {
   int64_t made = 0;
 };
 
-enum class ChallengeCheck {
+enum class ChallengeCheck : std::uint8_t {
   ok,    // the host's challenge with that number
   none,  // the host was given none ("No challenge for address.")
   bad,   // the host has challenges, none with that number ("Bad challenge.")

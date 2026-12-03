@@ -19,7 +19,7 @@
 
 namespace ge::classic {
 
-enum Q3ItemKind : int32_t {
+enum Q3ItemKind : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state
   kQ3ItemBad = 0,
   kQ3ItemWeapon,
   kQ3ItemAmmo,
