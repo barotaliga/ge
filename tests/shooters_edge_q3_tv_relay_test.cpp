@@ -1,0 +1,226 @@
+// Our TV for Quake III Arena (q3/net/q3_tv_relay.hpp): a dedicated server's own TV port relayed
+// with a further delay to a client of the game's own protocol, which sees the first player
+// exactly where the live server had him at that time of the match, that far behind; and a
+// finished recording played round and round to such a client.
+//
+// ge:summary Tests of our TV for Quake III Arena: a server's broadcast and a recording relayed
+// ge:keywords q3 tv relay delay stock-viewer server-tv recording round-and-round test
+// ge:skill net replay
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <memory>
+
+#include "brush/write.hpp"
+#include "check.hpp"
+#include "net/sim_network.hpp"
+#include "server/record.hpp"
+#include "server/server.hpp"
+#include "server/spectators.hpp"
+#include "shooters_edge/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/q3/net/q3_host.hpp"
+#include "shooters_edge/q3/net/q3_serve.hpp"
+#include "shooters_edge/q3/net/q3_serve_trial.hpp"
+#include "shooters_edge/q3/net/q3_tv_relay.hpp"
+#include "shooters_edge/q3/server/q3_oob.hpp"
+
+using namespace shooters_edge::net;
+
+namespace {
+namespace fs = std::filesystem;
+namespace gn = ge::net;
+namespace gs = ge::server;
+namespace br = ge::brush;
+
+fs::path install(const char* name) {
+  const fs::path base = fs::temp_directory_path() / name;
+  fs::remove_all(base);
+  br::Fixture halls = br::sample_fixture();
+  br::Entity spot;
+  spot.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "256 192 64"}};
+  halls.entities.push_back(spot);
+  std::vector<uint8_t> map;
+  std::string error;
+  CHECK_MSG(br::write_bsp(halls, br::Family::v46, &map, &error), error);
+  fs::create_directories(base / "baseq3" / "maps");
+  std::ofstream(base / "baseq3" / "maps" / "hall.bsp", std::ios::binary)
+      .write(reinterpret_cast<const char*>(map.data()), std::streamsize(map.size()));
+  return base;
+}
+
+// A dedicated server with two scripted players, its recording and its own TV node.
+struct Match {
+  fs::path base;
+  gn::SimNetwork net = gn::make_sim_network(4, {});
+  gn::Transport port, tv_port, ports[2];
+  gs::Server server;
+  gs::Recording rec;
+  gs::ServerTv tv;
+  std::unique_ptr<Q3Join> joins[2];
+  // The first player's height at each time of the match, as the step that reached it left it
+  // (his own commands move him again before the next), and the clock then.
+  std::map<int32_t, float> where;
+  std::map<int32_t, int64_t> when;
+
+  explicit Match(const char* name) : base(install(name)) {
+    gn::open_sim_transport(port, net, gn::sim_address(0, kPortQ3));
+    gn::open_sim_transport(tv_port, net, gn::sim_address(0, 27970));
+    gs::ServerConfig c;
+    c.root = base.string();
+    c.map = "hall";
+    c.maxclients = 4;
+    c.tv_delay_s = 2;
+    std::string error;
+    CHECK_MSG(gs::server_open(server, q3_dedicated_game(), c, &port, nullptr, error), error);
+    for (int i = 0; i < 2; i++) {
+      gn::open_sim_transport(ports[i], net, gn::sim_address(uint32_t(i + 1), kPortQ3));
+      joins[i] = std::make_unique<Q3Join>();
+      Q3ClientConfig cc;
+      cc.info = std::string("\\name\\Player") + char('A' + i) + "\\rate\\25000\\snaps\\20";
+      cc.packs = serve().host.end.packs;
+      q3_join_start(*joins[i], ports[i], cc, gn::sim_address(0, kPortQ3), true,
+                    uint64_t{7} + uint64_t(i), server.now_us);
+    }
+    rec.keyframe_seconds = 2;
+    CHECK_MSG(gs::record_begin(rec, server, error), error);
+    gs::server_tv_open(tv, server, tv_port);
+  }
+  ~Match() {
+    gs::server_close(server);
+    fs::remove_all(base);
+  }
+  Q3Serve& serve() { return q3_dedicated_serve(server.state); }
+  // One pass of the server and its players; `others` runs whoever else is on the network.
+  template <typename Others>
+  void run(double seconds, Others others) {
+    const int64_t until = server.now_us + int64_t(seconds * 1e6);
+    while (server.now_us < until) {
+      gn::sim_advance(net, server.now_us);
+      const int32_t now = int32_t(server.now_us / 1000);
+      for (int i = 0; i < 2; i++) {
+        Q3Join& j = *joins[i];
+        q3_join_frame(j, server.now_us);
+        j.end.events.clear();
+        if (j.end.stage >= Q3ClientStage::primed)
+          q3_client_move(j.end, q3_scripted_move(j.end, i, now, now, true), now);
+        q3_join_flush(j, server.now_us);
+      }
+      gs::server_frame(server);
+      gs::record_frame(rec, server);
+      CHECK(gs::server_tv_frame(tv, gs::record_fresh(rec), server.now_us));
+      if (serve().running &&
+          where.emplace(serve().time, serve().game->clients[0].ps.origin[2]).second)
+        when[serve().time] = server.now_us;
+      others(server.now_us);
+    }
+  }
+};
+
+// A client of the game's own protocol at a face.
+struct Viewer {
+  gn::Transport port;
+  std::unique_ptr<Q3Join> join = std::make_unique<Q3Join>();
+  int snapshots = 0, wrong = 0, checked = 0;
+  int32_t newest_ms = 0;
+
+  Viewer(gn::SimNetwork& net, uint32_t host, const gn::Address& face, int64_t now_us) {
+    gn::open_sim_transport(port, net, gn::sim_address(host, kPortQ3));
+    Q3ClientConfig cc;
+    cc.info = "\\name\\Viewer\\rate\\25000\\snaps\\20";
+    q3_join_start(*join, port, cc, face, false, 3, now_us);
+  }
+  // One pass; each snapshot held against `where` when it is given.
+  void frame(int64_t now_us, const std::map<int32_t, float>* where) {
+    const int32_t now = int32_t(now_us / 1000);
+    q3_join_frame(*join, now_us);
+    for (const Q3ClientEvent& e : join->end.events) {
+      if (e.kind != Q3ClientEvent::Kind::snapshot) continue;
+      const Q3Snapshot& s = join->end.stream.newest;
+      snapshots++;
+      newest_ms = s.server_time;
+      if (where == nullptr || s.player.client != 0) continue;
+      const auto at = where->find(s.server_time);
+      if (at == where->end()) continue;
+      checked++;
+      wrong += at->second != s.player.origin[2] ? 1 : 0;
+    }
+    join->end.events.clear();
+    if (join->end.stage >= Q3ClientStage::primed && now % 10 == 0) {
+      Q3Command move = {};
+      move.server_time = now;
+      q3_client_move(join->end, move, now);
+    }
+    q3_join_flush(*join, now_us);
+  }
+};
+
+TEST(a_servers_tv_port_is_relayed_to_a_stock_client_behind_both_delays_as_the_match_was) {
+  Match m("ge_q3_tv_relay");
+  if (m.server.state == nullptr) return;
+  gn::Transport up, face;
+  gn::open_sim_transport(up, m.net, gn::sim_address(5, 27971));
+  gn::open_sim_transport(face, m.net, gn::sim_address(5, 27961));
+  Q3TvRelayConfig rc;
+  rc.delay_s = 1;
+  Q3TvRelay relay;
+  q3_tv_relay_open(relay, up, face, m.tv_port.local, rc, m.server.now_us);
+  Viewer viewer(m.net, 6, face.local, m.server.now_us);
+  int32_t least_behind = 1 << 30, most_behind = 0;
+  m.run(12, [&](int64_t now_us) {
+    q3_tv_relay_update(relay, now_us);
+    const int before = viewer.snapshots;
+    viewer.frame(now_us, &m.where);
+    if (viewer.snapshots == before || viewer.newest_ms == 0) return;
+    const auto told = m.when.find(viewer.newest_ms);
+    if (told == m.when.end()) return;
+    const int32_t behind = int32_t((now_us - told->second) / 1000);
+    least_behind = std::min(least_behind, behind);
+    most_behind = std::max(most_behind, behind);
+  });
+  CHECK_MSG(relay.error.empty() && relay.dials == 1, relay.error);
+  CHECK(relay.started && relay.shows > 100);
+  CHECK(viewer.join->end.stage == Q3ClientStage::active);
+  const std::vector<std::string>& strings = viewer.join->end.stream.game.strings;
+  CHECK(q3_info_value(strings[kQ3CsServerInfo], "mapname") == "hall");
+  CHECK_MSG(viewer.snapshots > 100, std::to_string(viewer.snapshots));
+  // The server holds its TV back two seconds, the relay one more; a block is a second long.
+  CHECK_MSG(least_behind >= 3000, std::to_string(least_behind));
+  CHECK_MSG(most_behind < 6000, std::to_string(most_behind));
+  CHECK_MSG(viewer.checked > 80 && viewer.wrong == 0,
+            std::to_string(viewer.wrong) + " of " + std::to_string(viewer.checked));
+  CHECK(q3_tv_relay_status(relay).find("hall") != std::string::npos);
+  CHECK(q3_tv_relay_status(relay).find("1 viewers") != std::string::npos);
+}
+
+TEST(a_finished_recording_is_played_round_and_round_and_another_games_bytes_are_refused) {
+  Match m("ge_q3_tv_relay_file");
+  if (m.server.state == nullptr) return;
+  m.run(4, [](int64_t) {});
+  gs::record_finish(m.rec, m.server);
+  gn::Transport face;
+  gn::open_sim_transport(face, m.net, gn::sim_address(5, 27961));
+  Q3TvRelay relay;
+  std::string error;
+  CHECK_MSG(q3_tv_relay_play(relay, face, m.rec.bytes, {}, error), error);
+  int64_t now_us = m.server.now_us;
+  Viewer viewer(m.net, 6, face.local, now_us);
+  const int64_t until = now_us + 11'000'000;
+  while (now_us < until) {
+    now_us += 5000;
+    gn::sim_advance(m.net, now_us);
+    q3_tv_relay_update(relay, now_us);
+    viewer.frame(now_us, nullptr);
+  }
+  CHECK_MSG(relay.rounds >= 2, std::to_string(relay.rounds));
+  CHECK(viewer.join->end.stage == Q3ClientStage::active);
+  CHECK_MSG(viewer.join->end.game_states >= 3, std::to_string(viewer.join->end.game_states));
+  CHECK_MSG(viewer.snapshots > 120, std::to_string(viewer.snapshots));
+  CHECK(q3_tv_relay_status(relay).find("round") != std::string::npos);
+
+  Q3TvRelay other;
+  const std::vector<uint8_t> junk(4096, uint8_t{7});
+  CHECK(!q3_tv_relay_play(other, face, junk, {}, error));
+  CHECK_MSG(error.find("Quake III Arena") != std::string::npos, error);
+}
+
+}  // namespace
