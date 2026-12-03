@@ -994,17 +994,24 @@ std::string keys_or(const std::vector<std::string>& keys) {
 
 // The player page's model or skin row (`figskin`) from the game's figures and the `skin` setting:
 // a model or skin not found shows the first; no figures, "NONE" dimmed.
+// The book the game's table reads its figures by.
+const FigureBook& book_of(const Host& host) {
+  const FigureBook* own = game_table(table_of(host)).figures;
+  return own != nullptr ? *own : players_folder_book();
+}
+
 void figure_row(const Entry& e, ge::ui::Item& it, const Host& host) {
   it.choices.clear();
   it.choice = 0;
+  const FigureBook& book = book_of(host);
   const std::vector<Figure> figures =
-      host.files != nullptr ? player_figures(*host.files) : std::vector<Figure>{};
+      host.files != nullptr ? book.read(*host.files) : std::vector<Figure>{};
   if (figures.empty()) {
     it.choices.emplace_back("NONE");
     it.disabled = true;
     return;
   }
-  const auto [model, skin] = split_look(host_value(host, "skin"));
+  const auto [model, skin] = split_look(host_value(host, book.setting), book);
   size_t m = 0;
   for (size_t i = 0; i < figures.size(); i++)
     if (figures[i].model == model) m = i;
@@ -1043,16 +1050,19 @@ void figure_changed(const ge::ui::Page& page, std::string_view changed, Host& ho
       model->choices.empty())
     return;
   const std::string m = model->choices[static_cast<size_t>(model->choice)];
-  const std::vector<Figure> figures = player_figures(*host.files);
-  std::string s;
+  const FigureBook& book = book_of(host);
+  const std::vector<Figure> figures = book.read(*host.files);
+  std::string s, first;
   for (const Figure& f : figures)
     if (f.model == m) {
       const std::string was = changed == "model" || skin->choices.empty()
                                   ? std::string()
                                   : skin->choices[static_cast<size_t>(skin->choice)];
       s = std::find(f.skins.begin(), f.skins.end(), was) != f.skins.end() ? was : f.skins.front();
+      first = f.skins.front();
     }
-  if (!s.empty()) host.console->execute("skin " + m + "/" + s);
+  if (!s.empty())
+    host.console->execute(std::string(book.setting) + " " + look_value(book, m, s, first));
 }
 
 }  // namespace
@@ -1434,8 +1444,8 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
   // A game's own figures' page (Quake II's) needs a figure to show: with none in the packs it does
   // not open.
   if (e.kind == ge::ui::EventKind::opened && e.page == "setup" &&
-      game_table(table_of(host)).own_figures && host.files != nullptr &&
-      player_figures(*host.files).empty()) {
+      (game_table(table_of(host)).own_figures || game_table(table_of(host)).figures != nullptr) &&
+      host.files != nullptr && book_of(host).read(*host.files).empty()) {
     con.print("No player models found.");
     menu.close();
     return Outcome::none;

@@ -56,4 +56,27 @@ std::pair<std::string, std::string> split_look(std::string_view skin) {
   return {std::string(skin.substr(0, cut)), std::string(skin.substr(cut + 1))};
 }
 
+const FigureBook& players_folder_book() {
+  static const FigureBook book{
+      .read = player_figures, .setting = "skin", .model = "male", .skin = "grunt"};
+  return book;
+}
+
+std::pair<std::string, std::string> split_look(std::string_view value, const FigureBook& book) {
+  const size_t cut = value.find_first_of("/\\");
+  if (cut != std::string_view::npos)
+    return {std::string(value.substr(0, cut)), std::string(value.substr(cut + 1))};
+  if (book.bare_model && !value.empty()) return {std::string(value), std::string(book.skin)};
+  return {std::string(book.model), std::string(book.skin)};
+}
+
+std::string look_value(const FigureBook& book, std::string_view model, std::string_view skin,
+                       std::string_view first) {
+  std::string out(model);
+  if (book.bare_model && skin == first) return out;
+  out += '/';
+  out += skin;
+  return out;
+}
+
 }  // namespace shooters_edge::menu

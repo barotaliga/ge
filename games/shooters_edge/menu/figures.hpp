@@ -6,7 +6,7 @@
 //
 // ge:summary The player page's figures and skins read off the game's files, and the skin setting
 // ge:keywords player-setup figures models skins players tris-md2 icon skin-setting split_look
-// ge:keywords player_figures
+// ge:keywords player_figures figure-book look_value players_folder_book
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_menu_figures_test.cpp
 #pragma once
@@ -29,5 +29,23 @@ std::vector<Figure> player_figures(const ge::vfs::SearchPath& files);
 
 // The model and skin a `skin` setting names (`male`, `grunt` when it names neither).
 std::pair<std::string, std::string> split_look(std::string_view skin);
+
+// A GAME'S OWN FIGURES for the player page's MODEL and SKIN rows (`MenuTable::figures`): how its
+// files are read, the setting the rows write as `<model>/<skin>`, and the look that setting means
+// when it names none. `bare_model`: a value with no skin names a model in its first skin, and the
+// first skin is written as the model alone. A table with no book reads `player_figures` into
+// `skin`.
+struct FigureBook {
+  std::vector<Figure> (*read)(const ge::vfs::SearchPath& files) = nullptr;
+  std::string_view setting;
+  std::string_view model, skin;
+  bool bare_model = false;
+};
+const FigureBook& players_folder_book();
+// The model and skin `value` names by `book`'s rules.
+std::pair<std::string, std::string> split_look(std::string_view value, const FigureBook& book);
+// The words `book`'s setting takes for `model` in `skin`, `first` that model's first skin.
+std::string look_value(const FigureBook& book, std::string_view model, std::string_view skin,
+                       std::string_view first);
 
 }  // namespace shooters_edge::menu

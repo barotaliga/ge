@@ -9,7 +9,8 @@
 // - The root holds the game's rows after SELECT GAME: single player (a match against bots on the
 //   hosting page, the game having no campaign of saves), multiplayer, setup, demos, cinematics,
 //   mods and exit.
-// - SETUP opens the player's page (name, handicap, figure), the controls (the keys, then the
+// - SETUP opens the player's page (name, handicap, the figure and its skin picked from the files),
+// the controls (the keys, then the
 //   mouse's rows), the system's picture and sound, and the game options: one row a setting, some
 //   inverted ("high quality sky" is the fast sky switched off).
 // - ESCAPE in an arena opens the in-game page `game` (`MenuTable::in_level`): start (the side
@@ -25,6 +26,7 @@
 #include <string_view>
 #include <vector>
 
+#include "shooters_edge/q3/menu/q3_figures.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
 
 namespace shooters_edge::menu {
@@ -187,8 +189,19 @@ constexpr Entry kQ3[] = {
               "Your name, from the next arena. Type \"name <yours>\" in the console."}),
     row(Pick{"setup", "handicap", "HANDICAP",
              "Play with less health and do less harm, to even a match.", kHandicap}),
-    row(Typed{"setup", "model", "MODEL",
-              "The figure the others see. Type \"model <figure>\" in the console."}),
+    // The figure and its skin (q3_figures.hpp), read off the game's files, written to `model`.
+    {.page = "setup",
+     .id = "model",
+     .text = "MODEL",
+     .kind = ItemKind::choice,
+     .hint = "The figure the others see.",
+     .needs = "model"},
+    {.page = "setup",
+     .id = "figskin",
+     .text = "SKIN",
+     .kind = ItemKind::choice,
+     .hint = "What that figure wears.",
+     .needs = "model"},
     leave("setup"),
 
     // The controls: the keys, then the mouse.
@@ -310,7 +323,8 @@ const MenuTable& q3_menu() {
                                .entries = rows,
                                .empty_slot = kEmptySlot,
                                .in_level = "game",
-                               .game = "q3"};
+                               .game = "q3",
+                               .figures = &q3_figure_book()};
   return table;
 }
 

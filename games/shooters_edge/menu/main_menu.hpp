@@ -118,6 +118,9 @@ struct MenuTable {
   // Its players are figures of their own under players/ (Quake II's): the player page shows one,
   // closes when the packs hold none, and its WEAPON row offers that game's weapons.
   bool own_figures = false;
+  // How the player page's MODEL and SKIN rows read the game's figures and which setting they
+  // write (figures.hpp); null: the figures under players/, written to `skin`.
+  const struct FigureBook* figures = nullptr;
   bool lower_words = false;  // the server pages' words in lower case, as its own menus write them
 };
 // The game's own table `t` is, or was read over.
