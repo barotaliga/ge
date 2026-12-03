@@ -792,12 +792,13 @@ void run(gl::Lab& lab) {
                 {}},
                row(first_pair, {"R_QUALITY 0", "NO CLASSIC ENHANCE"}), Det::measured);
     if (px != 0 || !post_same || lk::look_of(zero) != look)
-      lab.fail(std::to_string(px) +
-                   " pixels differ between r_quality 0 and the settings of a "
-                   "build without classic enhance",
-               "Read games/shooters_edge/menu/quality.cpp (hold_level_zero, level 0's row) and "
-               "classic/app/look.cpp's world_options for a setting one side reads. Skill: "
-               "classicenhance.");
+      lab.fail(
+          std::to_string(px) +
+              " pixels differ between r_quality 0 and the settings of a "
+              "build without classic enhance",
+          "Read games/shooters_edge/menu/quality.cpp (hold_level_zero, level 0's row) and "
+          "shooters_edge/classic/app/look.cpp's world_options for a setting one side reads. Skill: "
+          "classicenhance.");
   }
   ls::checked(lab, int(d.errors.load()), int(d.pipelines_after_load));
 }

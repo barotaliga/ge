@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <string_view>
 
-#include "classic/q2_pack.hpp"
+#include "shooters_edge/q2/defs/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
 #include "shooters_edge/q2/server/q2_campaign.hpp"
 #include "shooters_edge/q2/server/q2_gz.hpp"

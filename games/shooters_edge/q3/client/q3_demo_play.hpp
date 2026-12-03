@@ -14,7 +14,8 @@
 //                 ping off the `scores` command (the recording player's own score off his state);
 //                 the first 32 slots (the shared state's room)
 //   entities      by number, each at its place and angles on its path at the snapshot's time
-//                 (genres/classic/q3_trajectory.hpp), its frame, flags and looping sound
+//                 (games/shooters_edge/q3/defs/q3_trajectory.hpp), its frame, flags and looping
+//                 sound
 //   lines         `print` and `chat` and `tchat` as prints, `cp` as the centre message
 //   sounds        an entity's sound events (a named sound at it; one heard everywhere)
 //   its own view  the whole player state and the match's words, for the game's own HUD
@@ -23,8 +24,8 @@
 // THE MODEL LIST. The protocol names models three ways and the shared state has one list, so
 // the list is built: the level's named models keep their indexes (1 to 255), then come the
 // item table's world models (an item entity carries its item's number,
-// genres/classic/q3_items.hpp) and the map's own inline models as `*<n>` (a mover's), each
-// appended the first time it is met. A player's body and a missile carry no model here (their
+// games/shooters_edge/q3/defs/q3_items.hpp) and the map's own inline models as `*<n>` (a mover's),
+// each appended the first time it is met. A player's body and a missile carry no model here (their
 // looks are the game's own drawing's, which reads the whole stream: `q3_demo_stream`).
 //
 // WHAT THE READER KEEPS between frames (the stream, the long string in pieces, each entity's
@@ -41,7 +42,7 @@
 #include <string>
 #include <vector>
 
-#include "classic/q3_state.hpp"
+#include "shooters_edge/q3/defs/q3_state.hpp"
 
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/q3/server/q3_server_message.hpp"

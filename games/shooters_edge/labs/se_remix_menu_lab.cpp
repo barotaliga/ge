@@ -17,9 +17,9 @@
 #include <utility>
 #include <vector>
 
-#include "classic/content/profile.hpp"
 #include "console/console.hpp"
 #include "lab/lab.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/remix.hpp"

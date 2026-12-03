@@ -8,7 +8,7 @@
 #include <cstring>
 
 #include "check.hpp"
-#include "classic/content/cin.hpp"
+#include "shooters_edge/classic/content/cin.hpp"
 
 namespace cc = ge::classic::content;
 

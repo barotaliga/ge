@@ -32,8 +32,8 @@
 #include <string_view>
 #include <vector>
 
-#include "classic/item_tables.hpp"
 #include "shooterbots/hearing.hpp"
+#include "shooters_edge/classic/item_tables.hpp"
 
 namespace shooters_edge::profiles {
 

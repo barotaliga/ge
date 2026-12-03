@@ -24,7 +24,7 @@
 // ge:summary The GPU device: adapter choice, limits, feature tiers, validation, error routing
 // ge:keywords gpu device adapter webgpu dawn wgpu limits features feature-tiers validation
 // ge:keywords skip_validation disable_robustness software-adapter lavapipe llvmpipe
-// ge:keywords uncaptured-error device-lost create_device force_off end_load wait
+// ge:keywords uncaptured-error device-lost create_device force_off end_load begin_load wait
 // ge:skill gpu
 // ge:test tests/gpu_device_test.cpp
 #pragma once
@@ -115,6 +115,10 @@ std::unique_ptr<Device> create_device(const DeviceOptions& options = {});
 
 // Every pipeline from here on is made mid-run: an error (skill: gpu, § Pipelines).
 void end_load(Device& device);
+// A load reopened: a new map, or a setting changed from a menu that needs pipelines the loaded
+// ones do not cover (another look's cut of a shader). Pipelines made until the next `end_load`
+// are a load's, behind a loading screen, never a frame's.
+void begin_load(Device& device);
 
 // Block until `future` completes, processing the device's events. For load, tests and lab
 // captures only: never inside a frame.

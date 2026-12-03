@@ -18,12 +18,12 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/q2_move.hpp"
 #include "mod/loader.hpp"
 #include "server/server.hpp"
 #include "shooter/server.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/net/qw_game.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_mod_duel.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/mod_match.hpp"

@@ -1,7 +1,7 @@
 ---
 title: Server-only game code that cannot compile alone is held by copying its arithmetic into the comparison module, case by case
 date: 2026-12-02
-scope: genres/classic/q3_arms.hpp, genres/classic/q3_body.hpp
+scope: games/shooters_edge/q3/defs/q3_arms.hpp, games/shooters_edge/q3/defs/q3_body.hpp
 concepts: [module-vm, qvm, golden, cases, runner, damage, armour, snap, truncation, float]
 ---
 

@@ -1,11 +1,11 @@
-// genres/classic/protocol/challenges.hpp: a classic server's challenges. One an address, the
-// same one asked again, found by the host and the number when the port moved, refused as none or
-// bad in the servers' two words, used up once, and bounded under a flood.
+// games/shooters_edge/classic/protocol/challenges.hpp: a classic server's challenges. One an
+// address, the same one asked again, found by the host and the number when the port moved, refused
+// as none or bad in the servers' two words, used up once, and bounded under a flood.
 //
 // ge:summary Test: the classic challenges: one an address, port moved, none or bad, used, bounded
 // ge:keywords test challenge getchallenge port-moved flood bounded
 // ge:skill classic net testing
-#include "classic/protocol/challenges.hpp"
+#include "shooters_edge/classic/protocol/challenges.hpp"
 
 #include <cstdint>
 

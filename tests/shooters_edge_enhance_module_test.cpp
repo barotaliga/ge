@@ -11,9 +11,9 @@
 #include <string>
 
 #include "check.hpp"
-#include "classic/enhance_switches.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/app/look.hpp"
+#include "shooters_edge/classic/enhance_switches.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/quality.hpp"
 

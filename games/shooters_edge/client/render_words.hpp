@@ -3,7 +3,8 @@
 // - `sky <name> [rotate] [axis x y z]`: the sky box of that name (its six pictures under env/ or
 //   gfx/env/) drawn through the map's sky, turning `rotate` degrees a second about the axis (the
 //   map's own settings' units; 0 0 1 when none is given), until the next map. The world is made
-//   again behind the window with it (classic/sky_typed.hpp; world_draw.cpp's sky box).
+//   again behind the window with it (shooters_edge/classic/sky_typed.hpp; world_draw.cpp's sky
+//   box).
 // - `r_reload`: the level's world made again, its textures and models read again from the files
 //   (a texture or a model changed on disk shows without loading the map again).
 // - `timerefresh [one]`: the world drawn 128 times from the eye, turning a whole circle, then
@@ -22,8 +23,8 @@
 #include <functional>
 #include <string>
 
-#include "classic/sky_typed.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/classic/sky_typed.hpp"
 
 namespace shooters_edge::client {
 

@@ -20,7 +20,7 @@
 //   attack starts when the monster begins one and loops while the attack lasts, holding its firing
 //   frame through a burst where it has one; a pain plays once over the basic loop, never over an
 //   attack; a death plays once and holds its last frame, which the corpse keeps.
-// The frames and pose records are genres/classic/q2_poses.hpp's; this is the step.
+// The frames and pose records are games/shooters_edge/q2/defs/q2_poses.hpp's; this is the step.
 //
 // ge:summary Quake II's poses stepped at 10 Hz: players' and monsters' frames by what they do
 // ge:keywords q2 poses animation frames player-animation monster-animation priority pain death
@@ -29,7 +29,7 @@
 // ge:test tests/shooters_edge_q2_poses_test.cpp
 #pragma once
 
-#include "classic/q2_poses.hpp"
+#include "shooters_edge/q2/defs/q2_poses.hpp"
 
 namespace shooters_edge::server {
 

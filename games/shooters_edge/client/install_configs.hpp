@@ -39,8 +39,8 @@
 #include <string>
 #include <vector>
 
-#include "classic/content/profile.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 
 namespace shooters_edge::client {
 

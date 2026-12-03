@@ -38,10 +38,10 @@
 
 #include "assets/pcx.hpp"
 #include "brush/map.hpp"
-#include "classic/app/look.hpp"
 #include "morph/model.hpp"
 #include "render/morph.hpp"
 #include "render/sprites.hpp"
+#include "shooters_edge/classic/app/look.hpp"
 
 namespace shooters_edge::models {
 

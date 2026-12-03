@@ -1,7 +1,7 @@
 ---
 title: A content row that lands before its game row must not be playable by accident
 date: 2026-12-02
-scope: genres/classic/content/profile.hpp
+scope: games/shooters_edge/classic/content/profile.hpp
 concepts: [content-row, game-row, plays, install-of, kprofiles, third-row, palette-less]
 ---
 

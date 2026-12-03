@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-#include "classic/q2_monster_kinds.hpp"
+#include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_monster_ai.hpp"

@@ -28,7 +28,7 @@ Started 2026-11-23 (the coordinator's next slice after B1 to B9).
 
 Most helpers were lifted earlier: rate limits, bans, logins, votes, talk and voice routing, the
 net channel, info strings and the address lists all live in `engine/server`, `engine/net` and
-`genres/classic/protocol`. What is left is the glue at each server face.
+`games/shooters_edge/classic/protocol`. What is left is the glue at each server face.
 
 ## Ranked
 
@@ -37,10 +37,10 @@ better. Rank 3 is code only, with no player-visible change.
 
 | # | Rank | What | Copies | One game's better way, and the bugs | Status |
 | --- | --- | --- | --- | --- | --- |
-| A1 | 1 | The connect challenge (`getchallenge`, `connect`) | 4: QuakeWorld's server, Quake II's server, the TV node's Quake II face and its QuakeWorld face | QuakeWorld's server is the better way: one challenge per address and port, the same number when asked again, and found by host and number when a router moved the port. Quake II's server keyed by address and port, so a moved port was refused with "No challenge for address", and a client that asked again got a new number. The two TV faces kept one challenge per host in a map that grew without bound under a flood of forged asks. QuakeWorld's 64 entries let a flood evict real players. | lifted (`genres/classic/protocol/challenges.hpp`, 1024 kept, each game's own number) |
+| A1 | 1 | The connect challenge (`getchallenge`, `connect`) | 4: QuakeWorld's server, Quake II's server, the TV node's Quake II face and its QuakeWorld face | QuakeWorld's server is the better way: one challenge per address and port, the same number when asked again, and found by host and number when a router moved the port. Quake II's server keyed by address and port, so a moved port was refused with "No challenge for address", and a client that asked again got a new number. The two TV faces kept one challenge per host in a map that grew without bound under a flood of forged asks. QuakeWorld's 64 entries let a flood evict real players. | lifted (`games/shooters_edge/classic/protocol/challenges.hpp`, 1024 kept, each game's own number) |
 | A2 | 3 | The host part of an address compared (`same_host`) | 6: `engine/net/master.cpp`, QuakeWorld's server, Quake II's server, both TV faces, `q2_pingservers` | none | lifted (`engine/net/address.hpp`) |
 | A3 | 3 | A face's datagram out, its out-of-band text and its refusal (`send_to`, `send_oob`, `refuse`) | 4: both servers and both TV faces | The refusal text differs by game (`print` against `n`). It stays each game's, and only the framing would be shared. | kept apart: three lines each over the shared transport and channel; the framing and words are each game's, so a shared one would only add a parameter for every difference |
-| A4 | 3 | A viewer's reliable queue (`queue`, `transmit`, `drop`) | 2: the TV node's two faces | Quake II's holds back the signon until echoed (`go`); QuakeWorld's sends a datagram with it | kept apart: two mechanisms around the shared channel (`genres/classic/protocol/channel.hpp`) |
+| A4 | 3 | A viewer's reliable queue (`queue`, `transmit`, `drop`) | 2: the TV node's two faces | Quake II's holds back the signon until echoed (`go`); QuakeWorld's sends a datagram with it | kept apart: two mechanisms around the shared channel (`games/shooters_edge/classic/protocol/channel.hpp`) |
 | A5 | 2 | A player's own voice in the client's recording | QuakeWorld has it (`record_own_voice`); Quake II's client does not | Quake II's recordings missed your own voice | done: a block of its own in the level's recording, the server's voice message (`q2/net/q2_client.cpp`), so `record` while joined keeps the whole talk |
 | A6 | 2 | `skins` typed | 1: Quake II's, registered for every game | QuakeWorld's typed `skins` was refused ("Must be in a level") while joined, because the command only knew Quake II | done: the one command reads every game's skins again and lists QuakeWorld's skins too (`q2/net/q2_remote.cpp`) |
 

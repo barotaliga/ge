@@ -12,12 +12,12 @@
 
 #include "assets/pcx.hpp"
 #include "brush/map.hpp"
-#include "classic/enhance/cache.hpp"
-#include "classic/enhance/replace.hpp"
 #include "lab/png.hpp"
 #include "morph/glb.hpp"
 #include "morph/read.hpp"
 #include "morph/smooth.hpp"
+#include "shooters_edge/classic/enhance/cache.hpp"
+#include "shooters_edge/classic/enhance/replace.hpp"
 #include "vfs/pak.hpp"
 
 namespace ge::classicenhance {

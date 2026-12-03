@@ -28,7 +28,6 @@
 #include <vector>
 
 #include "brush/write.hpp"
-#include "classic/q2_move.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
@@ -39,6 +38,7 @@
 #include "server/record.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/net/qw_game.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"

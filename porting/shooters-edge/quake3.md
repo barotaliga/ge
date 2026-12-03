@@ -94,7 +94,7 @@ is the third row of that table and touches neither other game's module.
 | `genres/brush` (GPL) | The 46 family: brushes read (counted today), patches in collision, its shaders' surface flags into the map view's surface kinds | read with patches tessellated; collision on patches and shaders: none |
 | `genres/morph` (GPL) | The third model family (`.md3`): surfaces, tags joining head, torso and legs, the animation config | read (`read.hpp`, the third model family); tags joined: none |
 | `genres/progs` (GPL) | The compiled-module VM runs its game, client game and UI modules | the VM and the server's form run mods (`qvm.hpp`, `games/shooters_edge/server/qvm_server.hpp`) |
-| `genres/classic` (GPL) | Its content row (`content/profile.hpp`: `baseq3`, its packs in name order), its items' roles (`item_roles`: its `Reads` and `Spawns`), its protocol where it shares the family's channel (sequences, qport, fragments), the classic look's rows for it | protocol family and content layer shared by Quake and Quake II |
+| `games/shooters_edge/classic` (GPL) | Its content row (`content/profile.hpp`: `baseq3`, its packs in name order), its items' roles (`item_roles`: its `Reads` and `Spawns`), its protocol where it shares the family's channel (sequences, qport, fragments), the classic look's rows for it | protocol family and content layer shared by Quake and Quake II |
 | `genres/shooter`, `genres/shooterbots` (GPL) | Its move on the kit (a reader's facts first), bots on its maps | the kit and the bots read any brush map through `map_spec` and the bot view |
 | `games/shooters_edge/classicenhance` (GPL) | A content row; its textures (JPEG and TGA, not palette indices) through the upscaler | the stages read a palette game's pack |
 | Game module (`games/shooters_edge/q3/`, `shooters_edge_q3`, `SE_GAMES=q3`, GPL-2.0-or-later) | Its row of the module table: rules (its game module on the VM, our C++ rules for the arena), its net game (its own protocol for its clients; the native protocol, M18x, for ours), its demo reader (`.dm_68`, read only, as the demo names rule says), its HUD and menus, its settings in its own layer with the community configs' names as synonyms, its bots' arsenal | nothing |
@@ -121,9 +121,9 @@ M65 was split on 2026-12-02 into rows by system, three threads working side by s
 
 | Rows | Subject | Homes |
 | --- | --- | --- |
-| M65a, M65c to M65f | The 46 family's collision behind the one trace, shader scripts, the maps drawn, models, the content row | `genres/brush`, `genres/shooter`, `genres/morph`, `genres/classic/content` |
+| M65a, M65c to M65f | The 46 family's collision behind the one trace, shader scripts, the maps drawn, models, the content row | `genres/brush`, `genres/shooter`, `genres/morph`, `games/shooters_edge/classic/content` |
 | M65b | The wire (bit stream, Huffman code, channel, the delta field tables), the `.dm_68` reader | `games/shooters_edge/q3/net/` |
-| M65g to M65j | The module's skeleton, the move, the weapons and items, the rules in C++ | `games/shooters_edge/q3/`, `genres/classic/q3_*.hpp` |
+| M65g to M65j | The module's skeleton, the move, the weapons and items, the rules in C++ | `games/shooters_edge/q3/`, `games/shooters_edge/q3/defs/q3_*.hpp` |
 
 ### M65a: maps in collision (`genres/brush`, `genres/shooter/world`)
 
@@ -186,7 +186,7 @@ rounding step wide; ours sweeps a true point (no reach anywhere). No box a game 
 patches (hulls are built from brushes); the brush rules cannot run on a 29 map; no capsule.
 A brush side's `value` is not kept by the 46 fixture writer (the family has none).
 
-### M65f: the content row (`genres/classic/content`, `genres/brush/jpeg`)
+### M65f: the content row (`games/shooters_edge/classic/content`, `genres/brush/jpeg`)
 
 **Read for it** (GPL-2.0-or-later, for GPL-2.0-or-later code): `qcommon/files.c` (how a game
 folder is mounted), `qcommon/common.c` (the startup configs), `renderer/tr_image.c` (pictures by
@@ -246,7 +246,7 @@ models read as missing).
 `.pak` in the folder is still mounted and `*.pk3dir` is not read (the engine's layout has no
 switch; an MPL change for another session); one JPEG reader for the engine (a lift row).
 
-### M65c: shader scripts into materials (`genres/brush/material*`, `genres/classic/content/materials`)
+### M65c: shader scripts into materials (`genres/brush/material*`, `games/shooters_edge/classic/content/materials`)
 
 **What was carried.** The original's script reader (`code/renderer/tr_shader.c`: `ScanAndLoadShaderFiles`,
 `FindShaderInShaderText`, `ParseShader`, `ParseStage` and its helpers, `FinishShader`,
@@ -508,11 +508,11 @@ maps; flares (`r_flares` is 0 by default).
 
 The original's three programs (`code/game`, `code/cgame`, `code/q3_ui`, built as QVMs) become
 native libraries of the module (`q3/server`, `q3/client` and `q3/hud`, `q3/menu`); what `bg_*`
-shared between them becomes plain data and pure functions in `genres/classic` (`q3_state.hpp`,
+shared between them becomes plain data and pure functions in `games/shooters_edge/classic` (`q3_state.hpp`,
 `q3_move.hpp`, `q3_arms.hpp`, `q3_body.hpp`), so remix and the other games' rules can read them
 without linking the module. The QVM (`genres/progs/qvm.hpp`) only hosts community mods.
 
-**The shared records** (`genres/classic/q3_state.hpp`, asked for by the wire's thread): `Q3Command`
+**The shared records** (`games/shooters_edge/q3/defs/q3_state.hpp`, asked for by the wire's thread): `Q3Command`
 (`usercmd_t`, 24 bytes), `Q3Trajectory` (`trajectory_t`, 36), `Q3EntityState` (`entityState_t`,
 208) and `Q3PlayerState` (`playerState_t`, 468), field for field in the original's order, so:
 
@@ -534,7 +534,7 @@ are `tests/shooters_edge_q3_*_test.cpp` and leave with the module when `SE_GAMES
 
 ### M65h: the move (done)
 
-`genres/classic/q3_move.hpp`: `bg_pmove.c` and `bg_slidemove.c` as one pure function stepping a
+`games/shooters_edge/q3/defs/q3_move.hpp`: `bg_pmove.c` and `bg_slidemove.c` as one pure function stepping a
 `Q3PlayerState` by a `Q3Command` over a world callback (a box trace with a contents mask, the
 contents at a point), raising the move's events into the state. `q3_move.cpp` is the body
 (`PmoveSingle` and everything it calls but the slide and the ground), `q3_collide.cpp` the

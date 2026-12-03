@@ -9,8 +9,8 @@
 #include <string>
 
 #include "check.hpp"
-#include "classic/content/profile.hpp"
-#include "classic/q2_pack.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/q2/defs/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -36,8 +36,9 @@ TEST(each_pack_plays_from_its_own_folder) {
 }
 
 // The rules' switch and the content's list of packs agree: every Quake II pack the import knows
-// (classic/content/profile.hpp) plays its own rules under the same name, and no Quake pack's folder
-// (Dissolution of Eternity is `rogue` too) is read by Quake II's switch from Quake's list.
+// (shooters_edge/classic/content/profile.hpp) plays its own rules under the same name, and no Quake
+// pack's folder (Dissolution of Eternity is `rogue` too) is read by Quake II's switch from Quake's
+// list.
 TEST(the_rules_switch_knows_every_pack_the_import_knows) {
   const ge::classic::content::Profile* q2 = ge::classic::content::find_profile("q2");
   CHECK(q2 != nullptr);

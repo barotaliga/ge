@@ -1,12 +1,12 @@
 ---
 title: A module left out of the build takes its settings, rows, tests and labs with it
 date: 2026-11-30
-scope: games/shooters_edge/classicenhance/, genres/classic/enhance/, games/shooters_edge/
+scope: games/shooters_edge/classicenhance/, games/shooters_edge/classic/enhance/, games/shooters_edge/
 concepts: [build-module, se-modules, left-out, picture-cvars, menu]
 ---
 
 Configure with `-DSE_MODULES=` and build `se`, `secli`, `sesv` and `labs` to
-prove the game stands without it. What a game READS of the cache (`genres/classic/enhance/`) is
+prove the game stands without it. What a game READS of the cache (`games/shooters_edge/classic/enhance/`) is
 the classic plugin's; classic enhance itself only enhances and registers its settings
 (`add_look_cvars`), so a game asks for `shooters_edge::look::add_picture_cvars`, never the classic
 look's `add_cvars` alone, or the switches silently vanish (a test that executes `r_enhance 0` then

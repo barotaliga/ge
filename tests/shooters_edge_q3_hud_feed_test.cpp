@@ -8,9 +8,9 @@
 // ge:skill ui testing
 // ge:test tests/shooters_edge_q3_hud_feed_test.cpp
 #include "check.hpp"
-#include "classic/q3_defs.hpp"
-#include "classic/q3_items.hpp"
 #include "shooters_edge/q3/client/q3_hud_feed.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_items.hpp"
 
 namespace {
 

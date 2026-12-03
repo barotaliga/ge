@@ -35,7 +35,6 @@
 #include <vector>
 
 #include "brush/write.hpp"
-#include "classic/content/profile.hpp"
 #include "console/console.hpp"
 #include "console/lex.hpp"
 #include "console/view.hpp"
@@ -48,6 +47,7 @@
 #include "server/server.hpp"
 #include "server/sheet.hpp"
 #include "shooters_edge/app/look.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_playback.hpp"

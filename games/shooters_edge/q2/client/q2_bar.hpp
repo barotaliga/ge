@@ -31,7 +31,6 @@
 #include <unordered_map>
 #include <vector>
 
-#include "classic/q2_fx_switches.hpp"
 #include "console/console.hpp"
 #include "hud/bottom_graph.hpp"
 #include "hud/crosshair.hpp"
@@ -39,6 +38,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/q2/client/q2_view.hpp"
+#include "shooters_edge/q2/defs/q2_fx_switches.hpp"
 #include "shooters_edge/q2/hud/q2_layout.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 #include "ui/draw.hpp"
@@ -86,8 +86,8 @@ struct Q2Bar {
   // print to (null: none asked).
   std::vector<std::vector<std::string>> asked{};
   ge::console::Console* asked_by = nullptr;
-  // The hit marker (classic/q2_fx_switches.hpp's `cl_hit_markers`): the switches (null: none
-  // drawn), the recording's hits last seen and the real time of the last new one, s.
+  // The hit marker (shooters_edge/q2/defs/q2_fx_switches.hpp's `cl_hit_markers`): the switches
+  // (null: none drawn), the recording's hits last seen and the real time of the last new one, s.
   const ge::classic::Q2FxSwitches* fx = nullptr;
   // The picture's brightness (`gamma`, below 1 brighter), laid on the pictures under
   // gl_gamma_scale_pics (q2_view.hpp's Q2Screen::gamma_pics); null: 1. `pics_gamma` the one the

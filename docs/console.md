@@ -194,7 +194,7 @@ game's book, `rulesets <name>` says what one holds), and it changes only while n
 held setting refuses every set with the ruleset's words ("cl_hud is locked by the smackdown
 ruleset."), a set into a range is clamped into it, and the value asked for is kept as the
 player's: `cfg_save` writes it and leaving the ruleset gives it back. A server's stuffed text is
-never refused by a ruleset. The classic games' books are `genres/classic/rulesets.hpp`.
+never refused by a ruleset. The classic games' books are `games/shooters_edge/classic/rulesets.hpp`.
 A ruleset may also keep scripts off TEAM MACROS (`add_macro(..., MacroKind::team)`: the `$` words
 for what a player holds and where they are): a line that expanded one runs only the ruleset's
 team commands (`say_team`, `if`, the canned reports), and what an allowed command runs (`if`'s
@@ -230,7 +230,7 @@ which runs an order given as data: files, the command line's `+set` pairs, its o
 steps of the program's own. The order above is `client_order`, a bare server's `server_order`; a
 classic game passes its own (Quake runs its bundled client's config with `autoexec.cfg` before and
 after it, Quake II its mod's and base folder's files and `postinit.cfg` last:
-`genres/classic/content/load_order.hpp`), and a server with layers passes its base, mods,
+`games/shooters_edge/classic/content/load_order.hpp`), and a server with layers passes its base, mods,
 profile and command line (`docs/servers.md` § The settings).
 
 **A saved config cleans itself.** `cfg_save` writes a setting the game archives by its name alone

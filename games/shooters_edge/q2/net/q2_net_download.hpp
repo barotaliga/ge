@@ -1,11 +1,11 @@
 // QUAKE II'S SERVER DOWNLOADS (q2_net_server.hpp § DOWNLOADS): a file asked for with `download
 // <path> [offset]` checked and read, then sent a piece for each `nextdl`, down the reliable stream.
 //
-// THE PACE (classic/protocol/download_pace.hpp, `fill_room`): one piece owed at a time: the
-// `download` owes the first, each `nextdl` one more (a second `nextdl` before it goes owes no
-// second). It goes once nothing reliable is waiting or in flight and the pause after the last
-// one is over: it fills the packet's room less its 4 bytes (1386 on a 1390-byte packet, more on a
-// longer one a protocol 35 or 36 client asked for), the last one the file's rest; after it the
+// THE PACE (shooters_edge/classic/protocol/download_pace.hpp, `fill_room`): one piece owed at a
+// time: the `download` owes the first, each `nextdl` one more (a second `nextdl` before it goes
+// owes no second). It goes once nothing reliable is waiting or in flight and the pause after the
+// last one is over: it fills the packet's room less its 4 bytes (1386 on a 1390-byte packet, more
+// on a longer one a protocol 35 or 36 client asked for), the last one the file's rest; after it the
 // client is sent nothing more for the packet's bytes over its rate (in whole ms; none on this
 // machine). Every protocol alike. A resume at the file's very end gets one empty piece at 100.
 //

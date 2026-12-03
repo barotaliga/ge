@@ -29,12 +29,12 @@ one game had and another did not is on in its own game and off in the others
 
 | Feature | Shared | Hook | Games | Default |
 | --- | --- | --- | --- | --- |
-| Weapons in other players' hands (`r_drawvweps`, `cl_novweps`) | `genres/morph/carry.hpp`, `genres/classic/vweps.hpp`, `client/world_models.cpp` | its model list and weapon index; stand-ins from its pack | both | on |
+| Weapons in other players' hands (`r_drawvweps`, `cl_novweps`) | `genres/morph/carry.hpp`, `games/shooters_edge/classic/vweps.hpp`, `client/world_models.cpp` | its model list and weapon index; stand-ins from its pack | both | on |
 | Arrivals: spawn, respawn, teleport effects | `client/warps.hpp`, `app/effects.hpp`, `render/morph.hpp`'s `MorphWarp` | its own arrival effect (Quake II's lattice of specks, never another game's fog); `r_warps` adds dust | both | the game's own |
 | An item's return | `app/effects.hpp` | its item-return event | Quake II (a burst of greens) | the game's own |
-| A power's shell, an item's pulse (`r_powershells`, `r_itempulse`) | `genres/classic/q2_look.hpp` | its powers' bits | both | on in Quake II, off in the first |
+| A power's shell, an item's pulse (`r_powershells`, `r_itempulse`) | `games/shooters_edge/q2/defs/q2_look.hpp` | its powers' bits | both | on in Quake II, off in the first |
 | The landing dip (`v_landdip`) | `engine/camera/first_person.hpp` | its fall kick | both | 0 in Quake |
-| Gib, body and flame filters (`cl_gibfilter`, `cl_deadbodyfilter`) | `client/model_filters.hpp`, `genres/classic/app/look.hpp` | its gib bit and death frames | both | off |
+| Gib, body and flame filters (`cl_gibfilter`, `cl_deadbodyfilter`) | `client/model_filters.hpp`, `games/shooters_edge/classic/app/look.hpp` | its gib bit and death frames | both | off |
 | Bodies burning in lava and slime (`r_burning`) | `client/burning.hpp`, `render/body_burn.hpp` | its contents codes through `brush::cell_at` | both | the switch |
 | Bullet holes, scorch, blood (`r_decals`, `r_hits`, `r_blood`) | `engine/detail/decals.hpp`, `hits.hpp` | its shots' events | both | the switches |
 | Crosshair marks, colour, size | `engine/hud/crosshair.hpp`, `hud/crosshair.hpp` | its own crosshair meaning (`own` in Quake II) | both | the game's own |
@@ -46,7 +46,7 @@ one game had and another did not is on in its own game and off in the others
 
 | Feature | Shared | Hook | Games | Default |
 | --- | --- | --- | --- | --- |
-| Place names (`loc_dist`) | `genres/classic/locs.hpp`, `client/place_names.hpp` | its loc files, else named off its items | both | the game row's reach |
+| Place names (`loc_dist`) | `games/shooters_edge/classic/locs.hpp`, `client/place_names.hpp` | its loc files, else named off its items | both | the game row's reach |
 | Team chat's codes and canned lines (`%w`, `%b`, `tp_name_*`, `f_` triggers) | `client/team_chat.hpp`, `team_point.hpp` | its weapon names by its keys | both | on |
 | What team messages mean, for bots and people | `genres/shooterbots/team_talk.hpp` | its wording (`say_text`, `parse_say`) | both | on |
 | Chat ignore lists | `engine/console/chat_ignore.hpp`, `client/chat_ignore.hpp` | its chat lines, hooked into its remote path | both | empty |

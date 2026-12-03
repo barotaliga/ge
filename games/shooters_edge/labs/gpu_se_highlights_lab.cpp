@@ -32,12 +32,12 @@
 
 #include "brush/write.hpp"
 #include "capture/codecs.hpp"
-#include "classic/content/profile.hpp"
 #include "gpu/device.hpp"
 #include "lab/gif.hpp"
 #include "lab/lab.hpp"
 #include "lab/labs/liquid_scene.hpp"
 #include "lab/raster.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/demo_highlights.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
 #include "shooters_edge/client/demo_video.hpp"

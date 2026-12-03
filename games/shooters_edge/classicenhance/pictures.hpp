@@ -38,7 +38,7 @@
 #include <vector>
 
 #include "assets/image.hpp"
-#include "classic/content/profile.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classicenhance/texture.hpp"
 #include "vfs/wad.hpp"
 

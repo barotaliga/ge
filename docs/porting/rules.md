@@ -16,14 +16,14 @@ companions, and saves.
 | Progs plugin | `genres/progs/vm.hpp`, `file.hpp`, `layout.hpp`, `extensions.hpp`, `stdlib.hpp`, `qc_strings.hpp` | THE QC VM for community mods' bytecode: loader and checker, the layouts by program form, the extension registry, builtins |
 | Progs plugin | `genres/progs/qvm.hpp` | The compiled-module VM: a mod shipped as a module, run sandboxed |
 | Progs plugin | `genres/progs/native.hpp`, `qc_compile.hpp`, `tool.hpp` | A native program (a progs whose functions are C++); the QC compiler for tests and fixtures; `ge qc` |
-| Classic plugin | `genres/classic/item_tables.hpp`, `item_roles.hpp`, `coop.hpp` | The item tables' shapes; items as shared roles (remix lays one game's as another's); the co-op settings both games share |
-| Classic plugin | `genres/classic/q2_arms.hpp` | Quake II's weapons as data and steps: the hand, the frames, damage, spreads, knockback, samples, effect names, obituary words; stepped by Quake II's rules and by the classic rules under remix |
-| Classic plugin | `genres/classic/q1_arms.hpp` | Quake's weapons' numbers that live in their shots (the axe's delay, pellets and spreads, spikes and barrels, the grenade's throw and fuse, the rocket's hit, the beam and the discharge), the view models' fire runs, the hits' look names; read by Quake's own rules and by Quake II's rules under remix |
-| Classic plugin | `genres/classic/q1_body.hpp`, `q2_body.hpp` | Each game's armour (shares, counts, the take rule), health and ammunition amounts, carry limits; read by its own rules and by the other's under remix |
-| Classic plugin | `genres/classic/q3_arms.hpp`, `q3_trajectory.hpp` | Quake III Arena's weapons as rows and steps: the clock a shot adds, damage, reach and spread, the missiles' rows, the muzzle, the game's random numbers, a bullet's end, the shotgun's pattern from a seed, a missile launched and bounced; a trajectory's place and rate at a time |
-| Classic plugin | `genres/classic/q3_body.hpp` | Quake III Arena's body: a hit's take, push and armour, the battle suit, blasts by distance, what an item gives and when it returns, the second's regeneration and decay, the spawn's loadout |
-| Classic plugin | `genres/classic/q3_item_roles.hpp` | Quake III Arena's map items as shared roles, both ways |
-| Classic plugin | `genres/classic/q3_arms_cases.hpp` | The recorded cases that hold the three rows above and the item table to the game's own code |
+| Classic plugin | `games/shooters_edge/classic/item_tables.hpp`, `item_roles.hpp`, `coop.hpp` | The item tables' shapes; items as shared roles (remix lays one game's as another's); the co-op settings both games share |
+| Classic plugin | `games/shooters_edge/q2/defs/q2_arms.hpp` | Quake II's weapons as data and steps: the hand, the frames, damage, spreads, knockback, samples, effect names, obituary words; stepped by Quake II's rules and by the classic rules under remix |
+| Classic plugin | `games/shooters_edge/q1/defs/q1_arms.hpp` | Quake's weapons' numbers that live in their shots (the axe's delay, pellets and spreads, spikes and barrels, the grenade's throw and fuse, the rocket's hit, the beam and the discharge), the view models' fire runs, the hits' look names; read by Quake's own rules and by Quake II's rules under remix |
+| Classic plugin | `games/shooters_edge/q1/defs/q1_body.hpp`, `q2_body.hpp` | Each game's armour (shares, counts, the take rule), health and ammunition amounts, carry limits; read by its own rules and by the other's under remix |
+| Classic plugin | `games/shooters_edge/q3/defs/q3_arms.hpp`, `q3_trajectory.hpp` | Quake III Arena's weapons as rows and steps: the clock a shot adds, damage, reach and spread, the missiles' rows, the muzzle, the game's random numbers, a bullet's end, the shotgun's pattern from a seed, a missile launched and bounced; a trajectory's place and rate at a time |
+| Classic plugin | `games/shooters_edge/q3/defs/q3_body.hpp` | Quake III Arena's body: a hit's take, push and armour, the battle suit, blasts by distance, what an item gives and when it returns, the second's regeneration and decay, the spawn's loadout |
+| Classic plugin | `games/shooters_edge/q3/defs/q3_item_roles.hpp` | Quake III Arena's map items as shared roles, both ways |
+| Classic plugin | `games/shooters_edge/q3/defs/q3_arms_cases.hpp` | The recorded cases that hold the three rows above and the item table to the game's own code |
 | Shell | `games/shooters_edge/q2/server/q2_quake_arms.hpp` | Quake's eight weapons fired whole by Quake II's rules (`cr_items q1`): the kit, the items by role, the shots, the missiles, the view model's frame, the obituaries |
 | Shell | `games/shooters_edge/server/rules_runner.hpp` | THE RUNNER: `RunnerCalls`, a table a program form fills, and `RulesCommon` every runner keeps; C++ mods laid over any runner |
 | Shell | `games/shooters_edge/server/qc_server.hpp`, `catalogue.hpp`, `builtins.hpp`, `rules_world.hpp` | The QC runner: the full builtin catalogue, `checkextension`, the rules' world filled |
@@ -65,7 +65,7 @@ companions, and saves.
 | Co-op with companions who follow, defend and press buttons | ours, over both campaigns | `shooterbots/companion.hpp` |
 | Saves of the whole running game, bit for bit | ours | `engine/save` |
 | Quake II's monsters in Quake's campaign and back | ours | `rules/campaign_q2.hpp`, header-only rosters |
-| Quake II's weapons whole in Quake's rules | ours | `genres/classic/q2_arms.hpp`, `rules/common_q2_arms.cpp` |
+| Quake II's weapons whole in Quake's rules | ours | `games/shooters_edge/q2/defs/q2_arms.hpp`, `rules/common_q2_arms.cpp` |
 | C++ mods stacking on any game's rules | ours | `engine/mod`, the seam |
 | Mod extensions checked by name | Quake's later engines | `genres/progs/extensions.hpp` |
 

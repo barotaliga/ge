@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "classic/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
 
 namespace shooters_edge::net {
 

@@ -1,7 +1,8 @@
 // A LADDER IN A VERSION 38 MAP: a brush whose contents carry `kSqLadder` is climbed by any
 // player's move that meets it, by one rule both moves share (the classic move in pmove.cpp and
-// Quake II's in genres/classic/q2_move.cpp), so a map of that family plays the same whichever
-// move runs on it. A map of the hull family has no such bit, so a move there never climbs.
+// Quake II's in games/shooters_edge/q2/defs/q2_move.cpp), so a map of that family plays the same
+// whichever move runs on it. A map of the hull family has no such bit, so a move there never
+// climbs.
 //
 // - **Taking hold** (`ladder_ahead`): a trace of the player's box one unit ahead along the view's
 //   level direction stops on a brush with the ladder bit. Checked once a command, after the

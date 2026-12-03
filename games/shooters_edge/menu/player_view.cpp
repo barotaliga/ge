@@ -11,9 +11,9 @@
 #include <cmath>
 
 #include "assets/pcx.hpp"
-#include "classic/vweps.hpp"
 #include "morph/read.hpp"
 #include "overview/mesh_picture.hpp"
+#include "shooters_edge/classic/vweps.hpp"
 #include "shooters_edge/menu/figures.hpp"
 
 namespace shooters_edge::menu {

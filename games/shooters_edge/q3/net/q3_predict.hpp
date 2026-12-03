@@ -2,8 +2,8 @@
 // player as the server left it after the last move it ran, which is a round trip old by the
 // time it is drawn. The client end (q3_net_client.hpp) still holds every move it sent, so the
 // player is run on from the newest snapshot through the moves the server has not answered, on
-// the very move the server runs (genres/classic/q3_move.hpp) over the same world. With both
-// sides on the same floats the answer, when it comes, is the one already drawn.
+// the very move the server runs (games/shooters_edge/q3/defs/q3_move.hpp) over the same world. With
+// both sides on the same floats the answer, when it comes, is the one already drawn.
 //
 // WHEN THE ANSWER DIFFERS (a MISS: something the client could not know moved the player, a hit,
 // another player in the way) the new prediction is taken at once and the jump is drawn away
@@ -30,8 +30,8 @@
 #include <cstdint>
 #include <vector>
 
-#include "classic/q3_move.hpp"
 #include "shooter/predict.hpp"
+#include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/net/q3_net_client.hpp"
 
 namespace shooters_edge::net {

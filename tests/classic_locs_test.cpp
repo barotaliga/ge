@@ -6,7 +6,7 @@
 // ge:keywords test loc locations parse_locs expand_loc_name loc_name_at macro
 // ge:skill classic testing
 #include "check.hpp"
-#include "classic/locs.hpp"
+#include "shooters_edge/classic/locs.hpp"
 
 namespace sh = ge::shooter;
 

@@ -1,7 +1,7 @@
 ---
 title: A second bind of a name was silently dropped; declare how layers meet
 date: 2026-11-18
-scope: engine/console/cvar.cpp, engine/console/cvar_layers.cpp, games/shooters_edge/client/cvar_layers.cpp, games/shooters_edge/menu/game_menu.cpp, genres/classic/enhance_switches.cpp
+scope: engine/console/cvar.cpp, engine/console/cvar_layers.cpp, games/shooters_edge/client/cvar_layers.cpp, games/shooters_edge/menu/game_menu.cpp, games/shooters_edge/classic/enhance_switches.cpp
 concepts: [cvar-layer, overlap, clash, same-name, bind-twice, ce-switches, per-game-cvar]
 ---
 

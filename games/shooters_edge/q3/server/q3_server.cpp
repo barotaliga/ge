@@ -17,11 +17,11 @@
 
 #include "brush/map.hpp"
 #include "brush/trace.hpp"
-#include "classic/q3_items.hpp"
-#include "classic/q3_move.hpp"
-#include "classic/q3_trajectory.hpp"
 #include "shooter/collision_sets.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q3/defs/q3_items.hpp"
+#include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/q3/defs/q3_trajectory.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
 

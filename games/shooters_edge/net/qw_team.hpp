@@ -29,7 +29,6 @@
 #include <utility>
 #include <vector>
 
-#include "classic/locs.hpp"
 #include "progs/file.hpp"
 #include "shooter/vec.hpp"
 #include "shooterbots/aim.hpp"
@@ -40,6 +39,7 @@
 #include "shooterbots/traits.hpp"
 #include "shooterbots/view_book.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/labs/chase_read.hpp"
 #include "shooters_edge/net/qw_hits.hpp"
 #include "shooters_edge/profiles/items.hpp"

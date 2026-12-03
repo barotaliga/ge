@@ -1,9 +1,9 @@
-// A game's materials from its files (genres/classic/content/materials.hpp): the scripts of two
-// zips read in the order the game lists them, so the zip searched first defines a material both
-// open with (and the one searched last a material both define further down); a picture counted
-// on under a `.tga` name the zip keeps as a JPEG; a material whose picture is in no zip refused;
-// a video that plays (its file starts as a video does) and one that does not; a game with no
-// script at all.
+// A game's materials from its files (games/shooters_edge/classic/content/materials.hpp): the
+// scripts of two zips read in the order the game lists them, so the zip searched first defines a
+// material both open with (and the one searched last a material both define further down); a
+// picture counted on under a `.tga` name the zip keeps as a JPEG; a material whose picture is in no
+// zip refused; a video that plays (its file starts as a video does) and one that does not; a game
+// with no script at all.
 //
 // ge:summary Tests the content layer's material book: listing order, pictures, videos, no script
 // ge:keywords test classic content open_materials material_files listing-order has_picture
@@ -15,8 +15,8 @@
 
 #include "brush/material.hpp"
 #include "check.hpp"
-#include "classic/content/files.hpp"
-#include "classic/content/materials.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/materials.hpp"
 #include "vfs/zip.hpp"
 
 namespace ct = ge::classic::content;

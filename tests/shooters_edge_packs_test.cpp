@@ -11,13 +11,13 @@
 // ge:keywords key_obituary rlknown launcher-carrier kill-feed
 // ge:skill bots testing
 #include "check.hpp"
-#include "classic/locs.hpp"
 #include "shooterbots/fighter.hpp"
 #include "shooterbots/foe_ledger.hpp"
 #include "shooterbots/mind.hpp"
 #include "shooterbots/packs.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/bots/talk.hpp"
+#include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace bt = shooters_edge::bots;

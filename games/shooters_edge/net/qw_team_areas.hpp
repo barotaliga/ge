@@ -33,7 +33,7 @@
 #include <string>
 #include <vector>
 
-#include "classic/locs.hpp"
+#include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/net/qw_bot_team.hpp"
 
 namespace shooters_edge::net {

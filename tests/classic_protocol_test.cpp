@@ -1,10 +1,10 @@
-// Tests: the classic protocol family's wire and info strings (genres/classic/protocol/wire.hpp,
-// info.hpp): coordinates and angles quantized bit-exact against
-// tests/golden/classic_protocol_quantize.txt (rounding half away from zero, with the truncating
-// form kept beside it), the fields' widths under each coordinate form, strings read past 0xFF
-// bytes, info strings set, read and refused, with names cleaned and made unique; and the table of
-// 162 directions, its first entries as a stock program holds them, every entry unit length with
-// its opposite in the table, and the pick by the largest dot product.
+// Tests: the classic protocol family's wire and info strings
+// (games/shooters_edge/classic/protocol/wire.hpp, info.hpp): coordinates and angles quantized
+// bit-exact against tests/golden/classic_protocol_quantize.txt (rounding half away from zero, with
+// the truncating form kept beside it), the fields' widths under each coordinate form, strings read
+// past 0xFF bytes, info strings set, read and refused, with names cleaned and made unique; and the
+// table of 162 directions, its first entries as a stock program holds them, every entry unit length
+// with its opposite in the table, and the pick by the largest dot product.
 //
 // ge:summary Tests: the protocol family's quantization, field widths, strings and info strings
 // ge:keywords test protocol-family quantize coord angle angle16 field-width info-string golden
@@ -15,10 +15,10 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/protocol/directions.hpp"
-#include "classic/protocol/info.hpp"
-#include "classic/protocol/wire.hpp"
 #include "golden.hpp"
+#include "shooters_edge/classic/protocol/directions.hpp"
+#include "shooters_edge/classic/protocol/info.hpp"
+#include "shooters_edge/classic/protocol/wire.hpp"
 
 namespace sp = ge::classic::protocol;
 namespace gn = ge::net;

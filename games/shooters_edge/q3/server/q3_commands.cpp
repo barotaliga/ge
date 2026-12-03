@@ -34,7 +34,7 @@
 #include <algorithm>
 #include <span>
 
-#include "classic/q3_items.hpp"
+#include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
 

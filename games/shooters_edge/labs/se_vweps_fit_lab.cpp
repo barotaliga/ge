@@ -1,9 +1,9 @@
 // LAB `se-vweps-fit`: THE CARRIED WEAPONS CLOSE UP, IN THE HANDS. The visible weapons' stand-ins
-// (genres/classic/vweps.hpp) drawn on the CPU, orthographic and evenly lit, so how each weapon
-// sits in the figure's hands can be judged without the map's light: the figure's own gun beside
-// each carried one, the skins as painted, flat colours with the hands marked and the figure's own
-// gun as a ghost (where the hands were made to hold), the triangles' edges, and the views from
-// the side, above and in front.
+// (games/shooters_edge/classic/vweps.hpp) drawn on the CPU, orthographic and evenly lit, so how
+// each weapon sits in the figure's hands can be judged without the map's light: the figure's own
+// gun beside each carried one, the skins as painted, flat colours with the hands marked and the
+// figure's own gun as a ghost (where the hands were made to hold), the triangles' edges, and the
+// views from the side, above and in front.
 //
 // Without `--game` the made figure of `tests/classic_vweps_test.cpp` is measured (the digest).
 // With `--game=<base>/<folder>` the pack's own figure and pickups are drawn: one sheet for every
@@ -20,10 +20,10 @@
 #include <string>
 #include <vector>
 
-#include "classic/vweps.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "morph/carry.hpp"
+#include "shooters_edge/classic/vweps.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 
@@ -224,8 +224,9 @@ void centre_of(const mo::Model& m, const std::vector<uint32_t>& vs, size_t f, do
   for (int k = 0; k < 3; k++) c[k] /= double(vs.size());
 }
 
-// The figure's hands (classic/vweps.hpp's FigureParts) as flags on the body's vertices (the body
-// keeps the figure's piece-0 vertices in order): 1 the rear hand, 2 the front one.
+// The figure's hands (shooters_edge/classic/vweps.hpp's FigureParts) as flags on the body's
+// vertices (the body keeps the figure's piece-0 vertices in order): 1 the rear hand, 2 the front
+// one.
 std::vector<uint8_t> hands_of(const vw::FigureParts& parts) {
   std::vector<uint8_t> on_figure(parts.piece_of.size(), 0), out;
   for (const uint32_t v : parts.rear_hand) on_figure[v] = 1;
@@ -476,7 +477,7 @@ const gl::LabSpec kSpec{
     "se-vweps-fit",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "genres/classic/vweps (the stand-ins' fit in the hands), drawn on the CPU",
+    "games/shooters_edge/classic/vweps (the stand-ins' fit in the hands), drawn on the CPU",
     "shooter",
     "Does each carried weapon sit in the figure's hands, its grip where the figure's own gun's "
     "is?",

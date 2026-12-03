@@ -2018,7 +2018,7 @@ jittered frame against it (0.78 levels, 2.3 %). At 50 % scale the `world` lab's 
 hard to tell from full size by eye; what each scale costs on a real GPU waits for `profile`.
 
 **Shooter's Edge** draws at the window's size with no temporal pass by default. Its `r_scale`
-(`genres/classic/app/look.hpp`) draws the 3D picture at 1, 0.5 or 0.25 of the window a side
+(`games/shooters_edge/classic/app/look.hpp`) draws the 3D picture at 1, 0.5 or 0.25 of the window a side
 (any other value at the nearest of them by ratio, `render_step`): whole ratios only, so every
 drawn pixel covers a whole square of the window's (2x2, 4x4). The HUD is drawn after, at the
 window's size. The picture reaches the window through TAA-U's resolve, before the bloom and
@@ -2833,10 +2833,22 @@ muzzle's.
   `#include` lines and embeds the result as a string. The engine never reads a shader
   file at run time.
 - **Validated at build time.** `make shaders-check` compiles every WGSL file with Tint
-  offline, so a shader error fails CI with a file and line, without a GPU.
-- **Few permutations.** Quality switches are WGSL `override` constants set at pipeline
-  creation, not text variants of a shader. Every combination the game uses is in the
-  pipeline manifest.
+  offline, so a shader error fails with a file and line, without a GPU.
+- **Validated set by set.** `make shaders-check` compiles every SET a shader declares, entry
+  point by entry point, and holds each entry to the shader's size budget.
+- **Cut by feature, not folded by a constant.** A shader that serves several looks or several
+  games names what varies as features and wraps each one's text in an `#if` block
+  (`engine/shader/features.hpp`). A pipeline's module is made from the text with only its own
+  features' blocks in it, pruned to what its entry points reach (`gpu::ShaderCut`), so the
+  GPU's own compiler is handed the code of one look and nothing of another: a game added to a
+  shader adds sets, never weight to the sets that were there. An `override` constant is for a
+  number a pipeline tunes (a tap count, a threshold); a branch chosen by one stays in the text
+  every pipeline compiles, so what a pipeline never draws goes in a feature block instead.
+  Every set a game can show is declared (`#set`) and in the pipeline manifest, keyed by its
+  label and its set; a load adds the pipelines its content can show, and a look switched from a
+  menu is a load step.
+- **Measured.** `ge shader sizes` lists, for every shader, set and entry point, the functions
+  and the bytes of text the entry reaches against its `#budget`.
 - **One shared library** of WGSL functions for what many passes need: the haze, the
   sun's light, shadow lookups, octahedral decoding, blue noise. Each function exists
   once.

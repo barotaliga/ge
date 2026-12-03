@@ -80,7 +80,8 @@ void map_started(PlaceNames& p, const GameAdapter& adapter, const SearchPath& fi
   p.locs = {};
   if (map.empty() || (p.load != nullptr && !p.load->on())) return;
   std::string text;
-  // The map's own file, else its map group's (mapgroup: classic/content/map_groups.hpp).
+  // The map's own file, else its map group's (mapgroup:
+  // shooters_edge/classic/content/map_groups.hpp).
   const std::string group =
       files.groups ? ge::classic::content::group_of(files.groups->maps, map, false) : "";
   for (const std::string& stem : {map, group}) {
@@ -310,7 +311,8 @@ void add_place_commands(con::Console& con, PlaceNames& p, const GameAdapter& ada
          c.print(n == 0 ? "locs/" + file + " has no places."
                         : "Loaded locs/" + file + " (" + std::to_string(n) + " places).");
        });
-  // mapgroup and skygroup (classic/content/map_groups.hpp): the groups the path's lookups use.
+  // mapgroup and skygroup (shooters_edge/classic/content/map_groups.hpp): the groups the path's
+  // lookups use.
   for (const bool sky : {false, true})
     con.add_command(sky ? "skygroup" : "mapgroup",
                     sky ? "skygroup [<group> [+|-]<map> ...|clear]: Lists or changes the groups of "

@@ -1,7 +1,7 @@
 ---
 title: A figure's held gun is a piece of its own, cut out by the triangles' shared vertices
 date: 2026-11-19
-scope: genres/morph/carry.cpp, genres/classic/vweps.cpp
+scope: genres/morph/carry.cpp, games/shooters_edge/classic/vweps.cpp
 concepts: [pieces, cut-out, rigid-fit, carried, vwep, stand-in, player-figure]
 ---
 

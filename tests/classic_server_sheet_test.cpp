@@ -1,15 +1,15 @@
-// genres/classic/server_sheet: a stock QuakeWorld server's info gives its sheet (a missing limit
-// reads 0, the match mod's rules with their words, votes marked), the match mod's listings fill
-// the rules the info leaves out, and a Quake II server's `info` lines give its sheet (a row a
-// deathmatch flag; the match mod's votes and `settings` listing). A stock server's own settings are
-// its owner's, each changed by its console line over the remote console.
+// games/shooters_edge/classic/server_sheet: a stock QuakeWorld server's info gives its sheet (a
+// missing limit reads 0, the match mod's rules with their words, votes marked), the match mod's
+// listings fill the rules the info leaves out, and a Quake II server's `info` lines give its sheet
+// (a row a deathmatch flag; the match mod's votes and `settings` listing). A stock server's own
+// settings are its owner's, each changed by its console line over the remote console.
 //
 // ge:summary Test: a stock classic server's settings sheet from its info and listings
 // ge:keywords test server-settings settings-sheet qw_sheet_from_info qw_match_listing_read
 // ge:keywords q2_info_read q2_sheet_from_info q2_match_listing_read
 // ge:skill classic net testing
 #include "check.hpp"
-#include "classic/server_sheet.hpp"
+#include "shooters_edge/classic/server_sheet.hpp"
 
 using namespace ge::classic;
 namespace gs = ge::server;

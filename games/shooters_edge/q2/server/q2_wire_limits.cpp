@@ -11,8 +11,8 @@
 #include <cstring>
 #include <iterator>
 
-#include "classic/protocol/q2_limits.hpp"
 #include "net/wire.hpp"
+#include "shooters_edge/q2/defs/q2_limits.hpp"
 #include "shooters_edge/q2/server/q2_wire.hpp"
 
 namespace shooters_edge::server {

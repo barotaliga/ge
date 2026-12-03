@@ -1,7 +1,7 @@
 ---
 title: A file moved from ge::shooter to ge::classic loses the names it used unqualified
 date: 2026-11-15
-scope: genres/classic
+scope: games/shooters_edge/classic
 concepts: [classic, plugins, namespace, move]
 ---
 

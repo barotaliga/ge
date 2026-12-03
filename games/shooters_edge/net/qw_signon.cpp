@@ -17,11 +17,11 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "classic/protocol/download_pace.hpp"
-#include "classic/protocol/wire.hpp"
 #include "progs/layout.hpp"
 #include "progs/text.hpp"
 #include "progs/vm.hpp"
+#include "shooters_edge/classic/protocol/download_pace.hpp"
+#include "shooters_edge/classic/protocol/wire.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/qw_admin.hpp"
 #include "shooters_edge/net/qw_looks.hpp"

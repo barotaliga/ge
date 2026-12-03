@@ -31,11 +31,11 @@
 
 #include "brush/read.hpp"
 #include "brush/write.hpp"
-#include "classic/q2_monster_kinds.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
+#include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"
@@ -171,8 +171,9 @@ void attacks(gl::Lab& lab, double seconds) {
     tick(*run);
     sv::Q2Server& s = run->s();
     if (s.monsters.empty()) {
-      lab.fail(std::string(f.classname) + " did not spawn under the pack",
-               "Read kind_named in genres/classic/q2_monster_kinds.hpp. Skill: shooter.");
+      lab.fail(
+          std::string(f.classname) + " did not spawn under the pack",
+          "Read kind_named in games/shooters_edge/q2/defs/q2_monster_kinds.hpp. Skill: shooter.");
       return;
     }
     const sv::Q2Monster& m = s.monsters[0];

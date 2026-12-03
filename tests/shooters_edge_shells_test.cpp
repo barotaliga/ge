@@ -11,9 +11,9 @@
 #include <cmath>
 
 #include "check.hpp"
-#include "classic/enhance/shells.hpp"
 #include "core/quat.hpp"
 #include "shooters_edge/app/classic_models.hpp"
+#include "shooters_edge/classic/enhance/shells.hpp"
 #include "shooters_edge/client/shells.hpp"
 #include "shooters_edge/q2/client/q2_shells.hpp"
 #include "shooters_edge/view/weapons.hpp"
