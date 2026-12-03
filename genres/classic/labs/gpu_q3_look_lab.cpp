@@ -468,7 +468,13 @@ void run(gl::Lab& lab) {
                "Install Mesa's Vulkan drivers (apt install mesa-vulkan-drivers). Skill: gpu.");
     }
     lab.note("No GPU adapter on this machine: no pictures.");
-    for (const View& v : views) ls::placeholders(lab, {v.id.c_str()});
+    // The same shots in the same order as the device draws them: the digest hashes their ids.
+    const bool pairs = lab.arg_num("modern") != 0;
+    for (const View& v : views) {
+      const std::string pair = v.id + "-modern";
+      if (pairs) ls::placeholders(lab, {pair.c_str()});
+      ls::placeholders(lab, {v.id.c_str()});
+    }
     ls::checked(lab, 0, 0);
     return;
   }
@@ -500,27 +506,30 @@ void run(gl::Lab& lab) {
       return;
     }
     lab.note("The modern look's sky: " + modern->sky.why);
-    lab.metric("modern.textures", modern->textures, "count");
-    lab.metric("modern.textures.pictured", modern->pictured, "count");
-    lab.metric("modern.textures.hidden", modern->hidden, "count");
-    lab.metric("modern.textures.played-over", modern->over ? modern->over->textures : 0, "count");
-    lab.metric("modern.runs.played-over", modern->over ? modern->over->runs : 0, "count");
-    lab.metric("modern.own-sky", modern->own_sky ? 1 : 0, "0 or 1");
-    lab.metric("modern.own-sun", modern->own_sun ? 1 : 0, "0 or 1");
-    lab.metric("modern.textures.windows", modern->windows, "count");
-    lab.metric("modern.textures.glowing", modern->glowing, "count");
-    lab.metric("modern.textures.lit-by-vertices", modern->by_vertices, "count");
-    lab.metric("modern.textures.as-painted", modern->full, "count");
-    lab.metric("modern.triangles", double(modern->scene.indices.size()) / 3.0, "count");
+    lab.metric("modern.textures", modern->textures, "count", Det::measured);
+    lab.metric("modern.textures.pictured", modern->pictured, "count", Det::measured);
+    lab.metric("modern.textures.hidden", modern->hidden, "count", Det::measured);
+    lab.metric("modern.textures.played-over", modern->over ? modern->over->textures : 0, "count",
+               Det::measured);
+    lab.metric("modern.runs.played-over", modern->over ? modern->over->runs : 0, "count",
+               Det::measured);
+    lab.metric("modern.own-sky", modern->own_sky ? 1 : 0, "0 or 1", Det::measured);
+    lab.metric("modern.own-sun", modern->own_sun ? 1 : 0, "0 or 1", Det::measured);
+    lab.metric("modern.textures.windows", modern->windows, "count", Det::measured);
+    lab.metric("modern.textures.glowing", modern->glowing, "count", Det::measured);
+    lab.metric("modern.textures.lit-by-vertices", modern->by_vertices, "count", Det::measured);
+    lab.metric("modern.textures.as-painted", modern->full, "count", Det::measured);
+    lab.metric("modern.triangles", double(modern->scene.indices.size()) / 3.0, "count",
+               Det::measured);
     if (!modern->unpictured.empty()) {
       gl::LabTable bare{"The modern look's textures with no picture", {"texture"}, {}};
       for (const std::string& name : modern->unpictured) bare.rows.push_back({name});
-      lab.table(bare);
+      lab.table(bare, Det::measured);
     }
-    lab.metric("modern.light-atlas.height", modern->scene.light.height, "px");
+    lab.metric("modern.light-atlas.height", modern->scene.light.height, "px", Det::measured);
   }
   ge::gpu::end_load(d);
-  lab.metric("draw.pipelines", double(draw.pipelines.size()), "count");
+  lab.metric("draw.pipelines", double(draw.pipelines.size()), "count", Det::measured);
 
   gl::LabTable scores{"Each view against the game's own frame",
                       {"view", "within 4 levels, %", "within 16 levels, %", "mean difference"},
@@ -577,7 +586,8 @@ void run(gl::Lab& lab) {
       lab.metric(v.id + ".classic.brightness", was_bright, "level", Det::measured);
       lab.metric(v.id + ".modern.brightness", now_bright, "level", Det::measured);
       if (modern->portal != nullptr) {
-        lab.metric(v.id + ".modern.looks-through", modern->looks_through ? 1 : 0, "0 or 1");
+        lab.metric(v.id + ".modern.looks-through", modern->looks_through ? 1 : 0, "0 or 1",
+                   Det::measured);
       }
       gl::Picture pair = gl::create_picture(ours.width * 2 + 30, ours.height + 30, {24, 26, 30});
       gl::draw_text(pair, 10, 8, "CLASSIC, MEAN " + ls::fixed(was_bright, 1), {236, 236, 236});
