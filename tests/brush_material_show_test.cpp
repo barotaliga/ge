@@ -118,6 +118,7 @@ TEST(a_gamma_above_one_brightens_the_middle_and_keeps_the_ends) {
   CHECK(out.rgba.size() == in.size());
   // The first pixel's red is 0 and its blue 255: the ends stay; the fourth's red (108) rises.
   CHECK(out.rgba[0] == 0 && out.rgba[2] == 255);
-  CHECK(out.rgba[3 * 4] > in[3 * 4] + 20);
+  const size_t fourth = 12;  // the fourth pixel's first byte
+  CHECK(out.rgba[fourth] > in[fourth] + 20);
   CHECK(rig.device->errors == 0);
 }

@@ -177,7 +177,9 @@ void run(gl::Lab& lab) {
     cl::WorldDrawPtr world = cl::create_world_draw(
         d, files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, picture, {}, error);
     if (!world) {
-      lab.fail("se-q3-world: no world of " + map_name + " in the " + l->word + " look: " + error,
+      std::string what = "se-q3-world: no world of ";
+      what.append(map_name).append(" in the ").append(l->word).append(" look: ").append(error);
+      lab.fail(what,
                "Read the gpu: lines above (games/shooters_edge/client/world_materials.cpp). "
                "Skill: render.");
       return;
