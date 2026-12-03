@@ -481,6 +481,25 @@ Q3Tint q3_health_tint(int health, int armour) {
   return {1, sum > 60 ? 1.0F : ramp(30, 30), sum >= 100 ? 1.0F : ramp(66, 33), 1};
 }
 
+// A reward's medals in a row with its middle on the field's; from ten on, one medal and the count.
+void reward(Board& b) {
+  const Q3HudInput& in = b.in;
+  const float seen = fade(in.time, in.reward_since, kQ3RewardShownMs);
+  if (!in.on.rewards || seen <= 0 || in.reward_icon.empty() || in.reward_count <= 0) return;
+  constexpr float kTop = 56, kMedal = kIcon - 4;
+  const Q3Tint tint = with_alpha(kWhite, seen);
+  if (in.reward_count >= 10) {
+    b.picture(in.reward_icon, (kQ3FieldWidth - kIcon) / 2, kTop, kMedal, kMedal, tint);
+    const std::string count = std::to_string(in.reward_count);
+    b.say(count, (kQ3FieldWidth - 8 * static_cast<float>(count.size())) / 2, kTop + kIcon, 8, kBig,
+          tint);
+    return;
+  }
+  float x = (kQ3FieldWidth - kIcon * static_cast<float>(in.reward_count)) / 2;
+  for (int i = 0; i < in.reward_count; ++i, x += kIcon)
+    b.picture(in.reward_icon, x, kTop, kMedal, kMedal, tint);
+}
+
 void q3_hud_layout(const Q3HudInput& in, std::vector<Q3HudOp>& out) {
   out.clear();
   if (!in.on.draw_2d || in.intermission) return;
@@ -495,6 +514,7 @@ void q3_hud_layout(const Q3HudInput& in, std::vector<Q3HudOp>& out) {
     crosshair(b);
     weapon_bar(b);
     b.picture(in.holdable_icon, kRight - kIcon, (kQ3FieldHeight - kIcon) / 2, kIcon, kIcon);
+    reward(b);
   }
   vote(b);
   upper_right(b);
