@@ -14,6 +14,7 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
+#include "forward/forward.hpp"
 #include "hud/net_graph.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
@@ -123,6 +124,13 @@ struct Session {
   std::vector<std::string> said, printed;
   int new_levels = 0, frames = 0;
   RemoteStep last = RemoteStep::waiting;
+  // Two hops between the window and the server when `hops` is set: the first lets through to
+  // the second only, the second to `second_allows`.
+  bool hops = false;
+  gn::Address second_allows = gn::sim_address(0, kPortQ3);
+  gn::Transport first_port, second_port;
+  ge::forward::Forward first, second;
+  uint16_t next_up = 31000;
 
   bool open(const fs::path& base, bool with_packs) {
     gn::open_sim_transport(port, net, gn::sim_address(0, kPortQ3));
@@ -142,7 +150,32 @@ struct Session {
     if (with_packs) remote.packs_from = &files.vfs;
     ClientConfig cfg;
     cfg.name = "Windower";
-    remote_start(remote, mine, gn::sim_address(0, kPortQ3), cfg);
+    if (!hops) {
+      remote_start(remote, mine, gn::sim_address(0, kPortQ3), cfg);
+      return true;
+    }
+    const gn::Address a = gn::sim_address(20, 30000), b = gn::sim_address(21, 30000);
+    gn::open_sim_transport(first_port, net, a);
+    gn::open_sim_transport(second_port, net, b);
+    const auto opener = [this](uint32_t node) {
+      return [this, node](gn::Transport& t) {
+        return gn::open_sim_transport(t, net, gn::sim_address(node, next_up++));
+      };
+    };
+    ge::forward::ForwardConfig fc;
+    fc.name = "first";
+    fc.allow = {b};
+    fc.seed = 7;
+    ge::forward::forward_init(first, fc, first_port, opener(20));
+    fc.name = "second";
+    fc.allow = {second_allows};
+    fc.seed = 8;
+    ge::forward::forward_init(second, fc, second_port, opener(21));
+    // As the shared connect leaves it: the first hop the address, the rest and the server in
+    // the route.
+    const std::vector<gn::Address> rest = {b, gn::sim_address(0, kPortQ3)};
+    cfg.prx = ge::forward::route_text(rest);
+    remote_start(remote, mine, a, cfg);
     return true;
   }
 
@@ -151,6 +184,10 @@ struct Session {
     while (server.now_us < until) {
       const int64_t before = server.now_us;
       gn::sim_advance(net, server.now_us);
+      if (hops) {
+        ge::forward::forward_update(first, server.now_us);
+        ge::forward::forward_update(second, server.now_us);
+      }
       gs::server_frame(server);
       if (!remote.active) continue;
       last = remote_step(remote, double(server.now_us - before) * 1e-6, said);
@@ -308,3 +345,47 @@ TEST(a_window_without_the_packs_is_told_why_it_stays_out) {
 }
 
 }  // namespace
+
+TEST(the_window_plays_through_a_chain_of_two_forwarders) {
+  CHECK(net_module("q3")->proxy_chain);
+  Session s;
+  s.hops = true;
+  if (!s.open(game_folder("ge_q3_remote_hops"), true)) return;
+  s.remote.view = {0, 90, 0};
+  s.run(4);
+  const Q3Remote& q = q3_remote(s.remote);
+  CHECK(s.remote.active && q.join != nullptr);
+  if (!q.join) return;
+  // The route was dialled, the game's session rides the engine's link through both hops, and
+  // the server knows the player by the second hop's address.
+  CHECK(q.join->dial.state == ge::forward::DialState::routed);
+  CHECK(q.join->end.stage == Q3ClientStage::active && q3_join_carried(*q.join));
+  const Q3Serve& serve = q3_dedicated_serve(s.server.state);
+  CHECK(gn::sim_node(serve.host.end.slots[0].address) == 21);
+  CHECK(s.first.stats.routed == 1 && s.second.stats.routed == 1);
+  CHECK(s.first.stats.bytes_in > 1000 && s.second.stats.bytes_out > 1000);
+  // Played as it is straight: the hands walk and the server moves the player.
+  const shooters_edge::client::DemoState& st = s.remote.demo.state;
+  const auto eye = st.eye;
+  s.remote.hands.forward = 320;
+  s.run(1);
+  const float walked = std::abs(st.eye.x - eye.x) + std::abs(st.eye.y - eye.y);
+  CHECK_MSG(walked > 60, std::to_string(walked));
+}
+
+TEST(a_route_a_forwarder_refuses_drops_the_window_with_the_reason) {
+  Session s;
+  s.hops = true;
+  s.second_allows = gn::sim_address(9, kPortQ3);  // not the server
+  if (!s.open(game_folder("ge_q3_remote_refused"), true)) return;
+  s.run(8);
+  CHECK(joined_end(s.remote) == nullptr || joined_end(s.remote)->stage == ClientStage::dropped);
+  bool told = false;
+  std::string all;
+  for (const std::string& line : s.said) {
+    all += line + " | ";
+    told = told || line.find("forward") != std::string::npos ||
+           line.find("route") != std::string::npos;
+  }
+  CHECK_MSG(told, all);
+}

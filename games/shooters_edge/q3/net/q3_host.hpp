@@ -33,6 +33,7 @@
 #include <memory>
 #include <string>
 
+#include "forward/forward.hpp"
 #include "net/transport.hpp"
 #include "net/tunnel.hpp"
 #include "shooters_edge/net/native.hpp"
@@ -81,12 +82,25 @@ struct Q3Join {
   bool failed = false;                      // the node could not be connected or was dropped
   uint64_t node_seed = 1;
   int64_t now_us = 0;
+  // THROUGH FORWARDERS (engine/forward): the route is dialled first, hop by hop, and only then
+  // does the game's handshake start, with the first hop as its server. The hop copies every
+  // datagram both ways untouched, so the game's own port number and the link ride through it.
+  ge::forward::Dial dial;
+  bool dialling = false;      // the route is not up yet: nothing of the game's is sent
+  bool through_hops = false;  // the session goes by a route
+  std::string route_failed;   // why the route did not come up ("": it did, or none was asked)
 };
 
 // The client end started on `socket` and asking `server` for a challenge; `native` false asks
 // plainly, as a stock client does. `socket` must outlive the join, which must not move after.
 void q3_join_start(Q3Join& join, ge::net::Transport& socket, const Q3ClientConfig& config,
                    const ge::net::Address& server, bool native, uint64_t node_seed, int64_t now_us);
+// The same through `hops` (the forwarders in order, nearest first; none: straight): the route is
+// dialled, then the server asked through it. A route that does not come up sets `route_failed`
+// and `failed`, and the end stays idle.
+void q3_join_start_through(Q3Join& join, ge::net::Transport& socket, const Q3ClientConfig& config,
+                           std::span<const ge::net::Address> hops, const ge::net::Address& server,
+                           bool native, uint64_t node_seed, int64_t now_us);
 // One pass: what came is read, the link is taken up when it is offered, the end's timers run.
 // The game queues moves and commands on `join.end` and reads its events after it.
 void q3_join_frame(Q3Join& join, int64_t now_us);

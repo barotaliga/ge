@@ -201,7 +201,7 @@ const NetModule q3_net_module{
     .record_stopped = &stopped,
     .login_by_message = false,
     .stuffed_local = false,
-    .proxy_chain = false,
+    .proxy_chain = true,
     .rulesets = [] { return std::span<const ge::console::Ruleset>(); },
     .remote_new = &on_new,
     .remote_free = &on_free,
