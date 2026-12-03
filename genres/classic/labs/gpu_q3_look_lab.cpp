@@ -7,6 +7,10 @@
 // side by side (the game's, ours, where they part). Without it the map is drawn from its first
 // player starts, unscored.
 //
+// `--figure=<name>` stands a player's figure at each view's place, holding `--held`, and looks
+// at it from the eye the game puts behind a figure (its frames then are taken in third person,
+// porting/parity/q3-look/shots.sh's `figure`): the game's models drawn as it draws them.
+//
 // `--basedir` is an install (the folder that holds `baseq3`); with none, a small map and its
 // pictures built in memory, so the lab runs anywhere.
 //
@@ -40,6 +44,8 @@
 #include "classic/content/materials.hpp"
 #include "classic/content/open.hpp"
 #include "classic/content/profile.hpp"
+#include "classic/content/q3_figure_fixture.hpp"
+#include "classic/labs/gpu_q3_figure_stage.hpp"
 #include "classic/labs/gpu_q3_modern_view.hpp"
 #include "classic/protocol/directions.hpp"
 #include "core/json_read.hpp"
@@ -68,7 +74,10 @@ struct View {
   std::string id;  // the shot's name
   std::string map;
   ba::MaterialView eye;
-  gl::Picture original;  // the game's own frame from this eye; width 0: none
+  ba::MaterialView figure_eye;    // with a figure: the eye behind it
+  std::array<float, 3> origin{};  // where the player stands whose eye it is  // where the player
+                                  // stands whose eye it is
+  gl::Picture original;           // the game's own frame from this eye; width 0: none
 };
 
 std::string slurp(const fs::path& path) {
@@ -103,6 +112,8 @@ std::vector<View> views_of(gl::Lab& lab, const std::string& folder, const std::s
     if (v.map.empty() || (!only_map.empty() && v.map != only_map)) continue;
     for (int k = 0; k < 3; ++k) {
       v.eye.eye[k] = float(number("state.eye." + std::to_string(k), 0));
+      v.origin[size_t(k)] =
+          float(number("state.origin." + std::to_string(k), v.eye.eye[k] - (k == 2 ? 26 : 0)));
     }
     v.eye.pitch = float(number("state.angles.0", 0));
     v.eye.yaw = float(number("state.angles.1", 0));
@@ -194,6 +205,7 @@ std::vector<View> starts_of(const br::Map& map, const std::string& name, int mos
         coord = float(std::strtod(at, &end));
         at = end;
       }
+      for (size_t k = 0; k < 3; ++k) v.origin[k] = v.eye.eye[k];
       v.eye.eye[2] += 26;  // a standing player's eye over his feet
       v.eye.yaw = float(std::strtod(e.get("angle").c_str(), nullptr));
       out.push_back(std::move(v));
@@ -204,7 +216,10 @@ std::vector<View> starts_of(const br::Map& map, const std::string& name, int mos
     View v;
     v.map = name;
     v.id = name + "-1";
-    for (int k = 0; k < 3; ++k) v.eye.eye[k] = (map.models[0].mins[k] + map.models[0].maxs[k]) / 2;
+    for (int k = 0; k < 3; ++k) {
+      v.eye.eye[k] = (map.models[0].mins[k] + map.models[0].maxs[k]) / 2;
+      v.origin[size_t(k)] = v.eye.eye[k] - (k == 2 ? 26 : 0);
+    }
     out.push_back(std::move(v));
   }
   return out;
@@ -243,14 +258,14 @@ bool mount_own_set(cc::SearchPath& files, std::string& error) {
       "\t\tmap textures/fixture/wall.tga\n\t\tblendFunc GL_DST_COLOR GL_ZERO\n"
       "\t\trgbGen identity\n\t}\n\t{\n\t\tmap textures/fixture/glow.tga\n"
       "\t\tblendFunc GL_ONE GL_ONE\n\t\trgbGen wave sin 0.5 0.5 0 1\n\t}\n}\n";
-  return cc::add_archive(
-      files, "pak0.pk3",
-      ge::vfs::write_stored_zip({{"scripts/own.shader", {script.begin(), script.end()}},
-                                 {"maps/halls.bsp", map},
-                                 {"textures/fixture/floor.tga", checks(150, 150, 160)},
-                                 {"textures/fixture/wall.tga", checks(190, 130, 90)},
-                                 {"textures/fixture/glow.tga", checks(90, 160, 220)}}),
-      error);
+  std::vector<std::pair<std::string, std::vector<uint8_t>>> set = {
+      {"scripts/own.shader", {script.begin(), script.end()}},
+      {"maps/halls.bsp", map},
+      {"textures/fixture/floor.tga", checks(150, 150, 160)},
+      {"textures/fixture/wall.tga", checks(190, 130, 90)},
+      {"textures/fixture/glow.tga", checks(90, 160, 220)}};
+  for (auto& file : cc::q3_figure_fixture("sarge", true)) set.push_back(std::move(file));
+  return cc::add_archive(files, "pak0.pk3", ge::vfs::write_stored_zip(set), error);
 }
 
 // How far two frames part at each pixel: black within 4 levels, amber within 16, red beyond.
@@ -375,6 +390,31 @@ void run(gl::Lab& lab) {
     lab.fail("q3-look: no scene of " + map_name + ": " + error, "next: read the reason above");
     return;
   }
+  // The figure stood at each view's place, seen from behind it.
+  std::unique_ptr<lm::FigureStage> stage;
+  if (!lab.arg("figure").empty()) {
+    stage = std::make_unique<lm::FigureStage>();
+    if (!lm::open_figure_stage(files, lab.arg("figure"), lab.arg("held"), scene, set.book, source,
+                               *stage, error)) {
+      lab.fail("q3-look: no figure " + lab.arg("figure") + ": " + error,
+               "next: name a figure the install holds under models/players (--figure=sarge)");
+      return;
+    }
+    if (stage->stood_in)
+      lab.note("The figure asked for did not open: the game's default stands in.");
+    const auto range = float(lab.arg_num("third-range")), angle = float(lab.arg_num("third-angle"));
+    for (View& v : views) {
+      lm::third_person_view(v.origin, v.eye.pitch, v.eye.yaw, range, angle,
+                            v.original.width != 0 ? v.eye.eye : nullptr, &v.figure_eye);
+    }
+    const ba::MeshRoom room = stage->room();
+    lab.metric("figure.surfaces", room.meshes, "count");
+    lab.metric("figure.vertices", room.vertices, "count");
+    lab.metric("figure.triangles", room.indices / 3.0, "count");
+    lab.metric("figure.stood-in", stage->stood_in ? 1 : 0, "flag");
+    lab.metric("figure.held", stage->held.levels.empty() ? 0 : 1, "flag");
+    lab.metric("figure.legs.levels", double(stage->figure.legs.levels.size()), "count");
+  }
   size_t texels = 0;
   for (const ba::ScenePicture& p : scene.pictures) {
     for (const auto& level : p.levels) texels += level.size() / 4;
@@ -429,7 +469,8 @@ void run(gl::Lab& lab) {
   const auto w = uint32_t(lab.arg_num("width")), h = uint32_t(lab.arg_num("height"));
   ge::gpu::PipelineSet pipelines;
   ba::MaterialDraw draw;
-  ba::create_material_draw(d, pipelines, draw, scene, w, h);
+  ba::create_material_draw(d, pipelines, draw, scene, w, h,
+                           stage != nullptr ? stage->room() : ba::MeshRoom{});
   if (!pipelines.finish(d)) {
     lab.fail("q3-look: the material pipelines did not build",
              "Read the gpu: lines above (genres/brush/app/material.wgsl). Skill: render.");
@@ -468,13 +509,24 @@ void run(gl::Lab& lab) {
                       {}};
   double worst = 100;
   int portal_views = 0;
-  uint32_t listed = 0, runs_hidden = 0, faces_hidden = 0, drawn = 0;
+  uint32_t listed = 0, runs_hidden = 0, faces_hidden = 0, drawn = 0, meshes_drawn = 0;
+  int levels[3] = {};
   uint64_t triangles = 0;
   double frame_ms = 0;
   const bool sight = lab.arg_num("sight") != 0;
   for (const View& v : views) {
     if (!lab.wants(v.id)) continue;
     ba::MaterialView eye = v.eye;
+    if (stage != nullptr) {
+      for (int k = 0; k < 3; ++k) eye.eye[k] = v.figure_eye.eye[k];
+      eye.pitch = v.figure_eye.pitch;
+      eye.yaw = v.figure_eye.yaw;
+      eye.roll = 0;
+      eye.meshes =
+          lm::stage_figure(*stage, map.light_grid, look, v.origin, v.eye.pitch, v.eye.yaw, eye);
+      meshes_drawn += uint32_t(eye.meshes.size());
+      for (int p = 0; p < 3; ++p) levels[p] = std::max(levels[p], stage->levels[p]);
+    }
     eye.sight = &map;
     eye.whole = !sight;
     const auto began = std::chrono::steady_clock::now();
@@ -496,13 +548,13 @@ void run(gl::Lab& lab) {
     const gl::Picture ours{int(img.width), int(img.height), std::move(img.rgba)};
     const std::vector<std::pair<std::string, std::string>> inputs = {
         {"map", v.map},
-        {"eye", ls::fixed(v.eye.eye[0], 1) + " " + ls::fixed(v.eye.eye[1], 1) + " " +
-                    ls::fixed(v.eye.eye[2], 1)},
-        {"pitch", ls::fixed(v.eye.pitch, 1)},
-        {"yaw", ls::fixed(v.eye.yaw, 1)},
+        {"eye", ls::fixed(eye.eye[0], 1) + " " + ls::fixed(eye.eye[1], 1) + " " +
+                    ls::fixed(eye.eye[2], 1)},
+        {"pitch", ls::fixed(eye.pitch, 1)},
+        {"yaw", ls::fixed(eye.yaw, 1)},
         {"time", ls::fixed(v.eye.seconds, 3)}};
     if (modern != nullptr) {
-      const gl::Picture now = lm::draw_modern_view(d, *modern, v.eye);
+      const gl::Picture now = lm::draw_modern_view(d, *modern, eye);
       const double was_bright = brightness(ours), now_bright = brightness(now);
       lab.metric(v.id + ".classic.brightness", was_bright, "level", Det::measured);
       lab.metric(v.id + ".modern.brightness", now_bright, "level", Det::measured);
@@ -558,6 +610,10 @@ void run(gl::Lab& lab) {
   lab.metric("draw.fog-passes", draw.fog_passes, "count", Det::measured);
   lab.metric("draw.sprites", draw.sprites_drawn, "count", Det::measured);
   lab.metric("draw.portal-views", portal_views, "count", Det::measured);
+  if (stage != nullptr) {
+    lab.metric("draw.figure-meshes", meshes_drawn, "count", Det::measured);
+    lab.metric("draw.figure-legs-level", levels[0], "level", Det::measured);
+  }
   lab.metric("draw.runs-listed", listed, "count", Det::measured);
   lab.metric("draw.runs-hidden", runs_hidden, "count", Det::measured);
   lab.metric("draw.faces-hidden", faces_hidden, "count", Det::measured);
@@ -583,10 +639,14 @@ const gl::LabSpec kSpec{
      {"models", "0", "1: doors, lifts and other brush models drawn where their entities stand"},
      {"sight", "1", "0: every surface drawn, in the eye's sight or not"},
      {"modern", "0", "1: each view also drawn in the modern look, beside the classic picture"},
+     {"figure", "", "a player's figure stood at each view's place and seen from behind (sarge)"},
+     {"held", "models/weapons2/machinegun/machinegun.md3", "the weapon model the figure holds"},
+     {"third-range", "40", "with --figure: how far behind the figure the eye stands, units"},
+     {"third-angle", "0", "with --figure: the eye swung round the figure, degrees"},
      {"width", "640", "the frame's width, px"},
      {"height", "480", "the frame's height, px"},
      {"picmip", "1", "the texture-detail setting: sides halved this many times"}},
-    "--width=160 --height=120 --views=1 --modern=1",
+    "--width=160 --height=120 --views=1 --modern=1 --figure=sarge",
     run};
 GE_LAB(kSpec);
 

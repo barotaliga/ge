@@ -427,6 +427,34 @@ TEST(what_refuses_a_material) {
         book.find("a")->fault.find("stage has no closing") != std::string::npos);
 }
 
+TEST(a_refused_material_keeps_what_it_read_for_who_asks) {
+  // The general words and the whole stages before the fault, finished as a material of their
+  // own; the name still finds the refused one, and one that read no stage keeps nothing.
+  gb::MaterialFiles files;
+  files.has_picture = [](std::string_view name) { return name != "pics/glow.tga"; };
+  const gb::MaterialBook book = book_of({{"scripts/a.shader",
+                                          "hat\n{\n cull none\n { map pics/hat.tga }\n"
+                                          " { map pics/glow.tga\n blendFunc add }\n"
+                                          " sort nearest\n}\n"
+                                          "bare { glimmer }\n"
+                                          "whole { { map pics/hat.tga } }\n"}},
+                                        files);
+  const gb::Material* hat = book.find("hat");
+  CHECK(hat != nullptr && hat->refused() && hat->stages.empty());
+  const gb::Material* part = book.find_part_read("Hat.tga");
+  CHECK(part != nullptr && part != hat);
+  if (part != nullptr) {
+    CHECK(!part->refused() && part->scripted && part->name == "hat");
+    CHECK(part->stages.size() == 1 && part->cull == gb::Cull::none);
+    CHECK(part->stages[0].layers[0].frames[0].name == "pics/hat.tga");
+    CHECK(part->sort == gb::sort_class::kOpaque);  // the `sort` after the fault was never read
+  }
+  CHECK(book.find("bare") != nullptr && book.find("bare")->refused());
+  CHECK(book.find_part_read("bare") == nullptr);
+  CHECK(book.find("whole") != nullptr && book.find_part_read("whole") == nullptr);
+  CHECK(book.find_part_read("nothing") == nullptr);
+}
+
 TEST(a_picture_with_no_script_is_drawn_a_plain_way) {
   gb::MaterialFiles files;
   files.has_picture = [](std::string_view name) {

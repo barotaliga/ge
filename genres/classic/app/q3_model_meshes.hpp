@@ -1,0 +1,149 @@
+// QUAKE III ARENA'S MODELS AS MESHES OF THE CLASSIC PICTURE (brush/app/material_draw.hpp's
+// `PlacedMesh`): a model that is not the map (a figure's part, a weapon, an item) worked out
+// on the CPU each frame the way the game's own renderer drew it, so the picture matches it to
+// the pixel: its vertices between two frames (morph/blend.hpp), lit by the map's light grid
+// where the model stands (brush/app/grid_light.hpp), each surface drawn with the material its
+// skin file or the model itself names.
+//
+//   // at load, before the draw is created:
+//   app::Q3FigureLook look = app::q3_figure_look(scene, book, pictures, figure);
+//   // each frame:
+//   list.clear();
+//   app::add_q3_figure(list, map.light_grid, scene_look, figure, look, pose, origin, on_frame);
+//   view.meshes = list.placed();
+//
+// - **A model's look** (`q3_model_look`): every surface's material found once, at each level
+//   of detail, and added to the scene (`add_entity_material`): the skin file's for a surface it
+//   names (one it does not name is left out), else the model's own by the skin number.
+// - **A model on a frame** (`add_q3_model`): the level of detail drawn is the caller's (the
+//   view picks it, `q3_detail_level`); the frames asked for are checked against the full model
+//   (either outside it: both its first); every part of a figure is lit at the figure's own
+//   origin, turned into the part's own axes.
+// - **A figure** (`add_q3_figure`): legs, torso and head where the pose's places put them
+//   (classic/q3_figure.hpp's `q3_place_figure`).
+//
+// Not here yet: the stand-in picture on a surface no skin names, a model in a fog volume, the
+// lights that move (a rocket's, a shot's flash), a level of detail picked anew for each portal's or
+// mirror's view.
+//
+// ge:summary Quake III models as CPU-built meshes of the classic picture: blended, lit, skinned
+// ge:keywords q3 q3-figure q3_model_look add_q3_model add_q3_figure placed-mesh mesh-list md3
+// ge:keywords entity-light light-grid detail-level lod skin-file classic-picture quality-0
+// ge:skill classic brush morph render
+// ge:test tests/classic_q3_model_meshes_test.cpp
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+#include "brush/app/material_draw.hpp"
+#include "brush/app/material_portal.hpp"
+#include "brush/app/material_scene.hpp"
+#include "brush/map.hpp"
+#include "brush/material.hpp"
+#include "classic/content/q3_figure_files.hpp"
+#include "classic/q3_figure.hpp"
+#include "morph/blend.hpp"
+#include "morph/model.hpp"
+#include "morph/skin_file.hpp"
+
+namespace ge::classic::app {
+
+// A surface that is not drawn.
+inline constexpr uint32_t kQ3NoMaterial = ~0u;
+
+// A model's surfaces as rows of a scene's materials: `rows[level][surface]`.
+struct Q3ModelLook {
+  std::vector<std::vector<uint32_t>> rows;
+};
+
+// `model`'s look in `scene`: with a skin file, each surface's material by it; with none, the
+// model's own by `skin_number`. A surface the skin file does not name is not drawn
+// (`kQ3NoMaterial`). A skin file's material whose definition did not read (a stage's picture is
+// missing, say) is the stages read before the fault, and with none not drawn; a model's own
+// material in that state is the scene's stand-in. Called before the scene's draw is created (it
+// may add pictures).
+Q3ModelLook q3_model_look(brush::app::MaterialScene& scene, const brush::MaterialBook& book,
+                          const brush::app::PictureSource& pictures, const content::Q3Model& model,
+                          const morph::SkinFile* skin, int skin_number = 0);
+
+// A frame's meshes that are not the map: their vertices and indices gathered in one place.
+class Q3MeshList {
+ public:
+  void clear();
+  // The meshes for a view (`MaterialView::meshes`), in the order they were added; good until
+  // the list next changes.
+  std::span<const brush::app::PlacedMesh> placed();
+  // What a draw must have room for to take this list (`create_material_draw`).
+  brush::app::MeshRoom room() const;
+
+  // A mesh opened for `vertex_count` vertices and `index_count` indices, which the caller
+  // fills through the two spans.
+  struct Open {
+    std::span<brush::app::SceneVertex> vertices;
+    std::span<uint32_t> indices;
+  };
+  Open add(const brush::app::PlacedMesh& mesh, uint32_t vertex_count, uint32_t index_count);
+  morph::Blended scratch;  // a model between its frames, kept from one model to the next
+
+ private:
+  struct Range {
+    uint32_t first_vertex, vertex_count, first_index, index_count;
+  };
+  std::vector<brush::app::SceneVertex> vertices_;
+  std::vector<uint32_t> indices_;
+  std::vector<brush::app::PlacedMesh> meshes_;
+  std::vector<Range> ranges_;
+};
+
+// One model as a frame shows it.
+struct Q3ModelOnFrame {
+  const content::Q3Model* model = nullptr;
+  const Q3ModelLook* look = nullptr;
+  int level = 0;                  // the level of detail drawn (`q3_detail_level`)
+  int before = 0, frame = 0;      // the two frames it stands between
+  float back = 0;                 // how much of `before` shows
+  morph::TagPose place;           // where it stands and its axes
+  std::array<float, 3> lit_at{};  // where its light is read
+  uint8_t colour[4] = {255, 255, 255, 255};
+  float clock_from = 0;   // its materials' clock counts from here, seconds
+  uint8_t shown = 0;      // `PlacedMesh::shown`
+  int32_t material = -1;  // 0 or more: every surface is drawn with this material instead
+};
+
+void add_q3_model(Q3MeshList& list, const brush::LightGrid& grid,
+                  const brush::app::MaterialLook& look, const Q3ModelOnFrame& on);
+
+// The level of detail `eye` draws `model` at when it stands at `origin` on frame `frame`.
+// `fov_y`: the view's upright field of view, degrees.
+int q3_detail_level(const content::Q3Model& model, int frame, const std::array<float, 3>& origin,
+                    const brush::app::SceneEye& eye, float fov_y);
+
+struct Q3FigureLook {
+  Q3ModelLook legs, torso, head;
+};
+
+Q3FigureLook q3_figure_look(brush::app::MaterialScene& scene, const brush::MaterialBook& book,
+                            const brush::app::PictureSource& pictures,
+                            const content::Q3FigureFiles& figure);
+
+// How a figure is drawn this frame: by which eye (its parts' levels of detail), and in which
+// views.
+struct Q3FigureOnFrame {
+  brush::app::SceneEye eye;
+  float fov_y = 73.74f;
+  uint8_t shown = 0;  // `PlacedMesh::shown`
+  float clock_from = 0;
+};
+
+// The figure posed as `pose` says, standing at `origin`. Returns where its parts stand, for
+// what hangs on them (a weapon on the torso's tag).
+Q3FigurePlaces add_q3_figure(Q3MeshList& list, const brush::LightGrid& grid,
+                             const brush::app::MaterialLook& look,
+                             const content::Q3FigureFiles& figure, const Q3FigureLook& figure_look,
+                             const Q3FigurePose& pose, const std::array<float, 3>& origin,
+                             const Q3FigureOnFrame& on);
+
+}  // namespace ge::classic::app

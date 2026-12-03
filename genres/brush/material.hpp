@@ -281,6 +281,11 @@ class MaterialBook {
   // The material a name finds: null when no script defines it (`plain_material` is next), a
   // refused one (`refused()`) when its definition did not read.
   const Material* find(std::string_view name) const;
+  // A refused definition as far as it read: its general words and the whole stages before the
+  // fault, finished as if the definition closed there (not `refused()`). Null when `name` finds
+  // no refused definition, or one that read no stage. A skin file's material is drawn so; a
+  // map's surface and a model's own material are drawn as the default material.
+  const Material* find_part_read(std::string_view name) const;
 
   const std::vector<Material>& materials() const { return materials_; }
   int files = 0;        // scripts read
@@ -293,6 +298,7 @@ class MaterialBook {
   friend MaterialBook read_materials(std::span<const ScriptFile>, const MaterialFiles&,
                                      const MaterialOptions&);
   std::vector<Material> materials_;  // every definition a lookup can reach, sorted by name
+  std::vector<Material> part_read_;  // the refused ones that read a stage, as far as they read
 };
 
 // Every definition in `scripts`, given in the game's listing order (the source searched first

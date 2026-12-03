@@ -40,9 +40,14 @@
 //   four-cornered faces are rebuilt each frame on the CPU: turned whole to face the eye, or
 //   pivoted about their long axis (`sprite_quad`).
 //
-// Not here yet: a patch's level of detail by distance, a deform of the normals alone, a noise
-// wave (its base alone), light-grid lighting (a surface asking for it is black, as on the map's
-// own entity).
+// - **WHAT IS NOT THE MAP** (a figure, an item, a missile: a game's meshes on a frame,
+//   material_draw.hpp's `PlacedMesh`) is drawn by materials added after the map's
+//   (`add_entity_material`): a name's script, or its picture lit by the light grid. A stage on
+//   such a mesh reads the entity's own colour and takes the light the CPU worked out at each
+//   vertex (grid_light.hpp) where its colour rule asks for the grid's (`StageEntity`). On the
+//   map itself, which is no entity, those rules give black.
+//
+// Not here yet: a deform of the normals alone, a noise wave (its base alone).
 //
 // ge:summary A 46 map as its materials draw it: prepared pictures, brightened light, runs, stages
 // ge:keywords material scene material-scene quality-0 classic-picture picmip mipmap box-filter
@@ -59,6 +64,7 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "assets/image.hpp"
@@ -87,6 +93,7 @@ struct ScenePicture {
   uint32_t width = 0, height = 0;
   bool mipmaps = false;  // minified through its levels (the nearest one), else level 0 alone
   bool clamp = false;    // edges clamped, not repeated
+  bool picmip = false;   // the texture-detail setting was let halve it
   std::vector<std::vector<uint8_t>> levels;
 };
 
@@ -211,7 +218,11 @@ struct MaterialScene {
   std::vector<ScenePatch> patches;   // the faces' curved patches
   std::vector<float> patch_fine;
   std::vector<SceneMaterial> materials;
-  std::vector<SceneRun> runs;        // in drawing order
+  std::vector<SceneRun> runs;  // in drawing order
+  // Each value of SceneRun::order's material sort number, so what is not the map finds its
+  // turn among the runs; and the materials added for it, by the key their names look up.
+  std::vector<float> order_sorts;
+  std::vector<std::pair<std::string, uint32_t>> entity_materials;
   float mins[3] = {}, maxs[3] = {};  // the world model's box
   // What a lab says of the build.
   uint32_t scripted = 0, plain = 0, stand_ins = 0;  // materials by how they were found
@@ -227,6 +238,21 @@ using PictureSource = std::function<bool(std::string_view name, assets::Image* o
 // where the display cannot add two layers at once). False, with `why`, for another family.
 bool build_material_scene(const Map& map, const MaterialBook& book, const PictureSource& pictures,
                           const MaterialLook& look, MaterialScene* out, std::string* why = nullptr);
+
+// The material a mesh that is not the map names (a model's surface, a skin file's pair), added
+// to `scene` once and found again after: the script of that name, else the picture of that name
+// (".tga" when it has no ending) lit by the light grid, else the stand-in. Its pictures join the
+// scene's. Call it before `create_material_draw`. The answer is a row of `scene.materials`.
+// A script that did not read is the stand-in too, or with `Unread::part_read` what the book
+// kept of it (`MaterialBook::find_part_read`; none kept: the stand-in still).
+enum class Unread : uint8_t { stand_in, part_read };
+uint32_t add_entity_material(MaterialScene& scene, const MaterialBook& book,
+                             const PictureSource& pictures, std::string_view name,
+                             Unread unread = Unread::stand_in);
+
+// A mesh's turn among the runs: the number of SceneRun::order values whose material sorts no
+// later than `sort` (a mesh is drawn after the map's surfaces of its own sort).
+uint32_t orders_up_to(const MaterialScene& scene, float sort);
 
 // ── Patches by distance ──
 
@@ -351,11 +377,19 @@ struct StageRecord {
 };
 static_assert(sizeof(StageRecord) == 80 + 64 + 48 + 3 * 32 + 2 * 176);
 
+// What a stage reads of the entity it is drawn on (a mesh that is not the map): its own colour.
+// Its vertices carry the light the grid gives them, so a stage lit by the grid takes the vertex
+// colour as it stands.
+struct StageEntity {
+  uint8_t colour[4] = {255, 255, 255, 255};
+};
+
 // Stage `stage` of `m` at `seconds` of the material's clock; on a run lying in fog, `fog` is its
-// volume on the frame. The record is the world's, seen from the map's origin: `place_record`
-// sets the eye and a model's place.
+// volume on the frame; on a mesh that is not the map, `entity` is what it reads of it. The
+// record is the world's, seen from the map's origin: `place_record` sets the eye and a model's
+// place.
 StageRecord fill_stage(const Material& m, int stage, float seconds, const MaterialLook& look,
-                       const StageFog* fog = nullptr);
+                       const StageFog* fog = nullptr, const StageEntity* entity = nullptr);
 
 // The eye of a frame, and where the record's model stands (null: the world, in place).
 void place_record(const float eye[3], const ScenePlace* place, StageRecord* record);
