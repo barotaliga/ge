@@ -55,8 +55,9 @@ std::span<const gs::GameRule> remix_rules() {
     names.emplace_back(kBaseGame);
     helps.emplace_back("The game the server serves, given on its command line.");
     for (const auto& [id, dir] : base.dirs) {
-      names.push_back(basedir_setting(id));
       const ge::classic::content::Profile* p = ge::classic::content::find_profile(id);
+      if (p != nullptr && !plays(*p)) continue;  // a game no server serves or remixes yet
+      names.push_back(basedir_setting(id));
       helps.push_back("The folder " + whose(p, id) +
                       " is installed in: served from there when the command line names no root, "
                       "and read by classic remix while the other game is served.");
@@ -105,7 +106,7 @@ std::string open_server_remix(RemixFiles& r, const std::map<std::string, std::st
   std::string other_at, other_base;
   for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles) {
     const auto at = rules.find(basedir_setting(p.id));
-    if (p.id == played || at == rules.end() || at->second.empty()) continue;
+    if (p.id == played || !plays(p) || at == rules.end() || at->second.empty()) continue;
     other_at = at->second;
     other = &p;
     break;

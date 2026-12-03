@@ -1,0 +1,424 @@
+// LAB `q3-look`: A QUAKE III ARENA MAP DRAWN BY ITS MATERIALS, HELD TO THE GAME'S OWN PICTURE
+// (genres/brush/app/material_scene.hpp, material_draw.hpp): the classic picture, quality 0. A
+// map of the player's install is read, its materials found, and the map drawn from a list of
+// eyes. With `--orig`, a folder of the game's own frames from those eyes (each a PNG with the
+// eye, angles, fields of view and game time beside it as JSON), every view is scored against
+// the game's frame: the share of pixels within 4 and within 16 levels of it, and the three laid
+// side by side (the game's, ours, where they part). Without it the map is drawn from its first
+// player starts, unscored.
+//
+// `--basedir` is an install (the folder that holds `baseq3`); with none, a small map and its
+// pictures built in memory, so the lab runs anywhere.
+//
+// ge:summary Lab: a Quake III map drawn by its materials, scored against the game's own frames
+// ge:keywords lab q3 q3-look quality-0 classic-picture pixel-match within-4 material-scene
+// ge:keywords material-draw original compare look-check score
+// ge:skill classic brush render labs
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "assets/image.hpp"
+#include "assets/tga.hpp"
+#include "brush/app/material_draw.hpp"
+#include "brush/app/material_scene.hpp"
+#include "brush/map.hpp"
+#include "brush/material.hpp"
+#include "brush/read.hpp"
+#include "brush/write.hpp"
+#include "classic/content/files.hpp"
+#include "classic/content/materials.hpp"
+#include "classic/content/open.hpp"
+#include "classic/content/profile.hpp"
+#include "core/json_read.hpp"
+#include "gpu/device.hpp"
+#include "gpu/pipeline.hpp"
+#include "gpu/target.hpp"
+#include "lab/lab.hpp"
+#include "lab/labs/liquid_scene.hpp"
+#include "lab/raster.hpp"
+#include "vfs/zip.hpp"
+
+namespace {
+
+namespace cc = ge::classic::content;
+namespace br = ge::brush;
+namespace ba = ge::brush::app;
+namespace gl = ge::lab;
+namespace ls = ge::lab::liquid_scene;
+namespace fs = std::filesystem;
+using gl::Det;
+
+struct View {
+  std::string id;  // the shot's name
+  std::string map;
+  ba::MaterialView eye;
+  gl::Picture original;  // the game's own frame from this eye; width 0: none
+};
+
+std::string slurp(const fs::path& path) {
+  std::ifstream in(path, std::ios::binary);
+  return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+// The views of `folder`: every <name>.json with its <name>.png, in name order.
+std::vector<View> views_of(gl::Lab& lab, const std::string& folder, const std::string& only_map) {
+  std::vector<View> out;
+  std::vector<fs::path> files;
+  std::error_code ec;
+  for (const fs::directory_entry& e : fs::directory_iterator(folder, ec)) {
+    if (e.path().extension() == ".json") files.push_back(e.path());
+  }
+  std::sort(files.begin(), files.end());
+  for (const fs::path& file : files) {
+    ge::core::FlatJson json;
+    std::string error;
+    if (!ge::core::read_flat(slurp(file), json, error, true)) {
+      lab.fail("q3-look: " + file.string() + " is not a view: " + error,
+               "next: write it again with porting/parity/q3-look/shots.sh");
+      continue;
+    }
+    const auto number = [&](const std::string& key, double fallback) {
+      const auto it = json.find(key);
+      return it != json.end() ? it->second.number : fallback;
+    };
+    View v;
+    v.id = file.stem().string();
+    v.map = json.count("state.map") != 0 ? json["state.map"].text : std::string();
+    if (v.map.empty() || (!only_map.empty() && v.map != only_map)) continue;
+    for (int k = 0; k < 3; ++k) {
+      v.eye.eye[k] = float(number("state.eye." + std::to_string(k), 0));
+    }
+    v.eye.pitch = float(number("state.angles.0", 0));
+    v.eye.yaw = float(number("state.angles.1", 0));
+    v.eye.roll = float(number("state.angles.2", 0));
+    v.eye.fov_x = float(number("state.fov.0", 90));
+    v.eye.fov_y = float(number("state.fov.1", 73.74));
+    v.eye.seconds = float(number("state.time", 0));
+    fs::path png = file;
+    png.replace_extension(".png");
+    const std::string bytes = slurp(png);
+    const auto* data = reinterpret_cast<const uint8_t*>(bytes.data());
+    if (auto img = ge::assets::decode_png({data, bytes.size()})) {
+      v.original = gl::Picture{img->width, img->height, std::move(img->rgba)};
+    }
+    out.push_back(std::move(v));
+  }
+  return out;
+}
+
+// The first `most` places a player starts at in `map`, as views from a standing eye.
+std::vector<View> starts_of(const br::Map& map, const std::string& name, int most) {
+  std::vector<View> out;
+  for (const char* kind : {"info_player_deathmatch", "info_player_start"}) {
+    for (const br::Entity& e : map.entities) {
+      if (int(out.size()) >= most || e.get("classname") != kind) continue;
+      View v;
+      v.map = name;
+      v.id = name + "-" + std::to_string(out.size() + 1);
+      const char* at = e.get("origin").c_str();
+      for (float& coord : v.eye.eye) {
+        char* end = nullptr;
+        coord = float(std::strtod(at, &end));
+        at = end;
+      }
+      v.eye.eye[2] += 26;  // a standing player's eye over his feet
+      v.eye.yaw = float(std::strtod(e.get("angle").c_str(), nullptr));
+      out.push_back(std::move(v));
+    }
+    if (!out.empty()) break;
+  }
+  if (out.empty() && !map.models.empty()) {
+    View v;
+    v.map = name;
+    v.id = name + "-1";
+    for (int k = 0; k < 3; ++k) v.eye.eye[k] = (map.models[0].mins[k] + map.models[0].maxs[k]) / 2;
+    out.push_back(std::move(v));
+  }
+  return out;
+}
+
+// A small picture of two tones in checks, as a TGA file.
+std::vector<uint8_t> checks(uint8_t r, uint8_t g, uint8_t b) {
+  ge::assets::Image img;
+  img.width = img.height = 32;
+  img.rgba.resize(size_t{32} * 32 * 4);
+  for (size_t y = 0; y < 32; ++y) {
+    for (size_t x = 0; x < 32; ++x) {
+      const bool light = ((x / 8) + (y / 8)) % 2 == 0;
+      uint8_t* t = &img.rgba[(y * 32 + x) * 4];
+      t[0] = light ? r : uint8_t(r / 2);
+      t[1] = light ? g : uint8_t(g / 2);
+      t[2] = light ? b : uint8_t(b / 2);
+      t[3] = 255;
+    }
+  }
+  return ge::assets::encode_tga(img);
+}
+
+// The set built in memory: a map of the fixture halls, its pictures, and one script.
+bool mount_own_set(cc::SearchPath& files, std::string& error) {
+  br::Fixture fixture = br::sample_fixture();
+  for (auto& room : fixture.rooms) {
+    room.floor = "floor";
+    room.wall = "wall";
+    room.ceiling = "glow";
+  }
+  std::vector<uint8_t> map;
+  if (!br::write_bsp(fixture, br::Family::v46, &map, &error)) return false;
+  const std::string_view script =
+      "textures/fixture/glow\n{\n\t{\n\t\tmap $lightmap\n\t\trgbGen identity\n\t}\n\t{\n"
+      "\t\tmap textures/fixture/wall.tga\n\t\tblendFunc GL_DST_COLOR GL_ZERO\n"
+      "\t\trgbGen identity\n\t}\n\t{\n\t\tmap textures/fixture/glow.tga\n"
+      "\t\tblendFunc GL_ONE GL_ONE\n\t\trgbGen wave sin 0.5 0.5 0 1\n\t}\n}\n";
+  return cc::add_archive(
+      files, "pak0.pk3",
+      ge::vfs::write_stored_zip({{"scripts/own.shader", {script.begin(), script.end()}},
+                                 {"maps/halls.bsp", map},
+                                 {"textures/fixture/floor.tga", checks(150, 150, 160)},
+                                 {"textures/fixture/wall.tga", checks(190, 130, 90)},
+                                 {"textures/fixture/glow.tga", checks(90, 160, 220)}}),
+      error);
+}
+
+// How far two frames part at each pixel: black within 4 levels, amber within 16, red beyond.
+gl::Picture parted(const gl::Picture& a, const gl::Picture& b, double* within4, double* within16,
+                   double* mean) {
+  gl::Picture out = gl::create_picture(a.width, a.height, {0, 0, 0});
+  size_t close = 0, near = 0;
+  double sum = 0;
+  const size_t pixels = size_t(a.width) * size_t(a.height);
+  for (size_t i = 0; i < pixels; ++i) {
+    int most = 0;
+    for (size_t c = 0; c < 3; ++c) {
+      const int d = std::abs(int(a.rgba[i * 4 + c]) - int(b.rgba[i * 4 + c]));
+      most = std::max(most, d);
+      sum += d;
+    }
+    close += most <= 4;
+    near += most <= 16;
+    uint8_t* t = &out.rgba[i * 4];
+    if (most > 16)
+      t[0] = 230, t[1] = 40, t[2] = 40;
+    else if (most > 4)
+      t[0] = 200, t[1] = 150, t[2] = 30;
+  }
+  *within4 = pixels != 0 ? 100.0 * double(close) / double(pixels) : 0;
+  *within16 = pixels != 0 ? 100.0 * double(near) / double(pixels) : 0;
+  *mean = pixels != 0 ? sum / double(pixels * 3) : 0;
+  return out;
+}
+
+void run(gl::Lab& lab) {
+  const std::string basedir = lab.arg("basedir");
+  const std::string orig = lab.arg("orig");
+  std::string map_name = lab.arg("map");
+  const cc::Profile* content = cc::find_profile("q3");
+  cc::SearchPath files;
+  std::string error;
+  if (content == nullptr ||
+      (basedir.empty()
+           ? !mount_own_set(files, error)
+           : !cc::open_game_dir(basedir, std::string(content->base_dir), files, error, *content))) {
+    lab.fail("q3-look: the files did not mount: " + error,
+             "next: point --basedir at the folder that holds baseq3");
+    return;
+  }
+  if (basedir.empty()) map_name = "halls";
+
+  std::vector<View> views;
+  if (!orig.empty()) {
+    views = views_of(lab, orig, map_name);
+    if (views.empty()) {
+      lab.fail("q3-look: " + orig + " holds no view" +
+                   (map_name.empty() ? std::string() : " of " + map_name),
+               "next: write them with porting/parity/q3-look/shots.sh, or drop --map");
+      return;
+    }
+    map_name = views.front().map;  // one map a run
+    views.erase(std::remove_if(views.begin(), views.end(),
+                               [&](const View& v) { return v.map != map_name; }),
+                views.end());
+  }
+  if (map_name.empty()) {
+    lab.fail("q3-look: no map named", "next: pass --map=<name> (q3dm1), or --orig=<folder>");
+    return;
+  }
+
+  std::vector<uint8_t> store;
+  const std::span<const uint8_t> bytes = cc::find_file(files, "maps/" + map_name + ".bsp", store);
+  br::Map map;
+  if (bytes.empty() || !br::read_bsp(bytes, &map, &error)) {
+    lab.fail("q3-look: maps/" + map_name + ".bsp " +
+                 (bytes.empty() ? std::string("is not in the files") : "did not read: " + error),
+             "next: name a map the install holds (--map=q3dm1)");
+    return;
+  }
+  if (views.empty()) views = starts_of(map, map_name, int(lab.arg_num("views")));
+  // The doors, lifts and other brush models, each where its entity stands at rest.
+  std::vector<ba::PlacedModel> placed;
+  if (lab.arg_num("models") != 0) {
+    for (const br::Entity& e : map.entities) {
+      const std::string& model = e.get("model");
+      if (model.size() < 2 || model[0] != '*') continue;
+      ba::PlacedModel at;
+      at.model = uint32_t(std::strtoul(model.c_str() + 1, nullptr, 10));
+      if (at.model == 0 || at.model >= map.models.size()) continue;
+      const char* text = e.get("origin").c_str();
+      for (float& coord : at.origin) {
+        char* end = nullptr;
+        coord = float(std::strtod(text, &end));
+        text = end;
+      }
+      placed.push_back(at);
+    }
+  }
+  for (View& v : views) v.eye.models = placed;
+
+  br::MaterialOptions joined;
+  joined.merge_add = false;  // the game's own renderer here multiplies two layers, never adds
+  const cc::MaterialSet set = cc::open_materials(files, joined);
+  ba::MaterialLook look;
+  look.picmip = int(lab.arg_num("picmip"));
+  ba::MaterialScene scene;
+  const ba::PictureSource source = [&](std::string_view name, ge::assets::Image* out) {
+    std::optional<ge::assets::Image> img = cc::open_picture(files, name);
+    if (!img) return false;
+    *out = std::move(*img);
+    return true;
+  };
+  if (!ba::build_material_scene(map, set.book, source, look, &scene, &error)) {
+    lab.fail("q3-look: no scene of " + map_name + ": " + error, "next: read the reason above");
+    return;
+  }
+  size_t texels = 0;
+  for (const ba::ScenePicture& p : scene.pictures) {
+    for (const auto& level : p.levels) texels += level.size() / 4;
+  }
+  lab.metric("scene.runs", double(scene.runs.size()), "count");
+  lab.metric("scene.materials.scripted", scene.scripted, "count");
+  lab.metric("scene.materials.plain", scene.plain, "count");
+  lab.metric("scene.materials.stand-in", scene.stand_ins, "count");
+  lab.metric("scene.pictures", double(scene.pictures.size()), "count");
+  lab.metric("scene.pictures.missing", scene.missing_pictures, "count");
+  lab.metric("scene.texels", double(texels), "count");
+  lab.metric("scene.triangles", double(scene.indices.size()) / 3.0, "count");
+  lab.metric("scene.surfaces.hidden", scene.hidden_surfaces, "count");
+  lab.metric("scene.models.placed", double(placed.size()), "count");
+
+  auto device = ge::gpu::create_device({.label = "q3-look", .validation = 1});
+  if (!device) {
+    if (ls::gpu_required()) {
+      lab.fail("no GPU device, and GE_GPU_REQUIRE=1",
+               "Install Mesa's Vulkan drivers (apt install mesa-vulkan-drivers). Skill: gpu.");
+    }
+    lab.note("No GPU adapter on this machine: no pictures.");
+    for (const View& v : views) ls::placeholders(lab, {v.id.c_str()});
+    ls::checked(lab, 0, 0);
+    return;
+  }
+  ge::gpu::Device& d = *device;
+  const auto w = uint32_t(lab.arg_num("width")), h = uint32_t(lab.arg_num("height"));
+  ge::gpu::PipelineSet pipelines;
+  ba::MaterialDraw draw;
+  ba::create_material_draw(d, pipelines, draw, scene, w, h);
+  if (!pipelines.finish(d)) {
+    lab.fail("q3-look: the material pipelines did not build",
+             "Read the gpu: lines above (genres/brush/app/material.wgsl). Skill: render.");
+    return;
+  }
+  ge::gpu::end_load(d);
+  lab.metric("draw.pipelines", double(draw.pipelines.size()), "count");
+
+  gl::LabTable scores{"Each view against the game's own frame",
+                      {"view", "within 4 levels, %", "within 16 levels, %", "mean difference"},
+                      {}};
+  double worst = 100;
+  for (const View& v : views) {
+    if (!lab.wants(v.id)) continue;
+    ba::prepare_material_draw(d, draw, v.eye);
+    wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
+    ba::encode_material_draw(d, draw, pipelines, e);
+    wgpu::CommandBuffer cb = e.Finish();
+    d.queue.Submit(1, &cb);
+    ge::gpu::Image img = ge::gpu::read_now(d, draw.colour);
+    ba::display_frame(img.rgba, look.display_bits);
+    const gl::Picture ours{int(img.width), int(img.height), std::move(img.rgba)};
+    const std::vector<std::pair<std::string, std::string>> inputs = {
+        {"map", v.map},
+        {"eye", ls::fixed(v.eye.eye[0], 1) + " " + ls::fixed(v.eye.eye[1], 1) + " " +
+                    ls::fixed(v.eye.eye[2], 1)},
+        {"pitch", ls::fixed(v.eye.pitch, 1)},
+        {"yaw", ls::fixed(v.eye.yaw, 1)},
+        {"time", ls::fixed(v.eye.seconds, 3)}};
+    const bool scored = v.original.width == ours.width && v.original.height == ours.height;
+    if (!scored) {
+      if (v.original.width != 0) {
+        lab.note(v.id + ": the game's frame is " + std::to_string(v.original.width) + " x " +
+                 std::to_string(v.original.height) + ", not ours; pass --width and --height.");
+      }
+      lab.shot({v.id, "OURS: " + v.id, "The map drawn by its materials from this eye.",
+                "Walls lit by their lightmaps, the map's pictures sharp, no gaps.", inputs},
+               ours, Det::measured);
+      continue;
+    }
+    double within4 = 0, within16 = 0, mean = 0;
+    const gl::Picture apart = parted(v.original, ours, &within4, &within16, &mean);
+    worst = std::min(worst, within4);
+    scores.rows.push_back(
+        {v.id, ls::fixed(within4, 2), ls::fixed(within16, 2), ls::fixed(mean, 2)});
+    lab.metric(v.id + ".within-4", within4, "%", Det::measured);
+    lab.metric(v.id + ".within-16", within16, "%", Det::measured);
+    gl::Picture sheet = gl::create_picture(ours.width * 3 + 40, ours.height + 30, {24, 26, 30});
+    gl::draw_text(sheet, 10, 8, "THE GAME'S OWN FRAME", {236, 236, 236});
+    gl::draw_text(sheet, 20 + ours.width, 8, "OURS", {236, 236, 236});
+    gl::draw_text(sheet, 30 + ours.width * 2, 8,
+                  "APART: BLACK WITHIN 4, AMBER WITHIN 16, RED BEYOND", {236, 236, 236});
+    ls::paste(sheet, v.original, 10, 22);
+    ls::paste(sheet, ours, 20 + ours.width, 22);
+    ls::paste(sheet, apart, 30 + ours.width * 2, 22);
+    lab.shot({v.id, v.id + ": " + ls::fixed(within4, 1) + "% WITHIN 4 LEVELS",
+              "Left the game's own frame from this eye, middle ours, right where they part.",
+              "The right pane black: every pixel within 4 levels of the game's.", inputs},
+             sheet, Det::measured);
+  }
+  if (!scores.rows.empty()) {
+    lab.table(scores, Det::measured);
+    lab.metric("worst.within-4", worst, "%", Det::measured);
+  }
+  lab.metric("draw.sky-faces", draw.sky_faces_drawn, "count", Det::measured);
+  lab.metric("draw.fog-passes", draw.fog_passes, "count", Det::measured);
+  lab.metric("draw.sprites", draw.sprites_drawn, "count", Det::measured);
+  ls::checked(lab, int(d.errors.load()), int(d.pipelines_after_load));
+}
+
+const gl::LabSpec kSpec{
+    "q3-look",
+    gl::LabKind::picture,
+    "plugin:classic",
+    "genres/brush/app/material_draw.hpp",
+    "classic",
+    "Does a Quake III Arena map drawn by its materials match the game's own frame from the same "
+    "eye, pixel for pixel?",
+    {{"basedir", "", "the install: the folder holding baseq3 (none: a set built in memory)"},
+     {"map", "", "the map drawn (q3dm1); with --orig, only that map's views"},
+     {"orig", "", "a folder of the game's own frames: <name>.png and <name>.json a view"},
+     {"views", "2", "without --orig: how many of the map's player starts are drawn from"},
+     {"models", "0", "1: doors, lifts and other brush models drawn where their entities stand"},
+     {"width", "640", "the frame's width, px"},
+     {"height", "480", "the frame's height, px"},
+     {"picmip", "1", "the texture-detail setting: sides halved this many times"}},
+    "--width=160 --height=120 --views=1",
+    run};
+GE_LAB(kSpec);
+
+}  // namespace

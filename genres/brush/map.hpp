@@ -7,7 +7,8 @@
 // - **Families**: `v29` (version 29, one byte a luxel, 16-bit indices), `bsp2` (the same lumps
 //   with 32-bit indices and float bounds), `v38` (texture names in the texinfo, RGB lightmaps,
 //   clusters and areas), `v46` (shaders, vertices with their own texture and lightmap coordinates,
-//   curved patches, lightmap pages, uncompressed cluster rows).
+//   curved patches, lightmap pages, uncompressed cluster rows, vertex colours, fog volumes, a
+//   grid of light for what moves).
 // - **Coordinates** are the file's: map units, z up. `to_engine` turns a point into the engine's
 //   frame (x right, y up, z up the page seen from above) in metres at `kUnitM` a unit.
 // - **Texture coordinates** (`Vertex::st`) are texels where the family stores them so (29, BSP2,
@@ -27,8 +28,7 @@
 // - **Brushes** (38): the convex solids a box is swept through (trace.hpp). A brush is a run of
 //   `Map::brush_sides` and a contents bit set; the solid is the back of every side's plane. A leaf
 //   lists the brushes that touch it (`Leaf::first_brush`, into `Map::leaf_brushes`). A side keeps
-//   its texinfo's surface: its texture (−1 for none), flags and value. 46's brushes are counted,
-//   not read (`unread_brushes`).
+//   its texinfo's surface: its texture (−1 for none), flags and value.
 // - **BSPX lumps** (29 and BSP2): extra named lumps a compiler appends after the fifteen, behind a
 //   `BSPX` directory at the first four-byte boundary past the last lump. Each is kept by name
 //   (`Map::bspx`); `RGBLIGHTING` (three bytes a luxel, the grey lighting's size three times over)
@@ -46,7 +46,8 @@
 // ge:keywords phs hearable build_phs cluster_hears hull_contents bspx rgblighting bspx_lump
 // ge:keywords sky liquid liquid-kind teleport lava slime water next-frame texture-mark
 // ge:keywords brush-side leaf-brushes contents plane-type surface-flags box_leaves
-// ge:keywords clusters_seen_from clusters_heard_from view-cull box-leaves
+// ge:keywords clusters_seen_from clusters_heard_from view-cull box-leaves patch-grid patch-solid
+// ge:keywords vertex-colour vertex_rgba fog fog-volume light-grid patch-mesh level-of-detail
 // ge:skill brush
 // ge:test tests/brush_read_test.cpp
 #pragma once
@@ -56,6 +57,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "brush/patch_solid.hpp"
 
 namespace ge::brush {
 
@@ -84,6 +87,15 @@ struct Surface {
   // `lightmap`'s offset; 255 past the last. A style's brightness is the game's (a pattern of
   // letters a mod sets), so one face's light can be steady, flicker and pulse at once.
   uint8_t style[4] = {255, 255, 255, 255};
+  // A curved patch's row in Map::patch_grids and Map::patch_solids (46); −1 on any other surface.
+  // Not in `map_digest`: it follows from the surfaces' order.
+  int32_t patch = -1;
+  // The fog volume it lies in, a row of Map::fogs (46); −1 none.
+  int32_t fog = -1;
+  // Its triangles were turned round when read, so that a front face is counter-clockwise seen
+  // from its normal (46: a compiler may wind them either way). A reader of the file's own order
+  // swaps each triangle's last two corners back. Not in `map_digest`.
+  bool turned = false;
   // The mean length of the texture's two axes as the map stores them, texels a map unit (29,
   // BSP2, 38: a face that slopes has longer axes than its texels lie along it); 1 where the family
   // stores none (46). Not in `map_digest`: the vertices' texels follow from the same axes.
@@ -104,6 +116,8 @@ struct Texture {
   // The full-size picture as palette indices, rows of `width` (29, BSP2, when the map carries its
   // pixels; empty otherwise). The palette is not in the map: a game's files hold it.
   std::vector<uint8_t> indexed;
+  // Its contents bits, where the family stores them a texture (46); 0 elsewhere.
+  int32_t contents = 0;
   // THE MARKS, set by each family's reader from what that family stores, so nothing downstream
   // reads a name or a family's flags (not in `map_digest`: each follows from what is read):
   // - `sky`: drawn as the sky (29: a name starting "sky"; 38 and 46: the sky flag).
@@ -141,7 +155,8 @@ struct Plane {
   float n[3] = {};
   float d = 0;
   // The file's type (38): 0, 1, 2 when the normal is that axis (a node then tests only that
-  // coordinate), 3..5 otherwise; 3 where the family stores none. Not in `map_digest`.
+  // coordinate), 3..5 otherwise; 3 where the family stores none. 46 stores none and is typed as
+  // read: 0, 1 or 2 when that component of the normal is exactly 1, else 3. Not in `map_digest`.
   uint8_t type = 3;
 };
 
@@ -181,12 +196,55 @@ struct Model {
   uint32_t first_surface = 0, surface_count = 0;
   int32_t head_node = 0;
   int32_t hulls[3] = {};  // hulls 1..3: the first clip node (29 and BSP2)
+  // Its own brushes, Map::brushes[first_brush, first_brush + brush_count) (46: a brush model
+  // collides through these and its surfaces' patches, with no tree).
+  uint32_t first_brush = 0, brush_count = 0;
 };
 
-// A convex solid (38): Map::brush_sides[first_side, first_side + sides) and its contents bits.
+// A convex solid (38, 46): Map::brush_sides[first_side, first_side + sides) and its contents bits.
 struct Brush {
   uint32_t first_side = 0, sides = 0;
   int32_t contents = 0;
+};
+
+// A curved patch's control grid (46): `width` × `height` points (both odd, 3..65), rows of
+// `width`, at Map::vertices[first_vertex ...]; the surface it draws. And the grid it is drawn by
+// (patch_mesh.hpp): `cols` × `rows` vertices, rows of `cols`, at Map::vertices[mesh_vertex ...],
+// the surface's triangles two a cell in that order. Each line's level of detail is in
+// Map::patch_fine at `fine`: `cols` values, then `rows`. Patches that must thin alike so they do
+// not part (a compile's group) share `lod_centre` and `lod_radius`, the ball round the group.
+struct PatchGrid {
+  uint32_t surface = 0;
+  uint32_t first_vertex = 0;
+  uint16_t width = 0, height = 0;
+  uint32_t mesh_vertex = 0;
+  uint16_t cols = 0, rows = 0;
+  uint32_t fine = 0;
+  float lod_centre[3] = {};
+  float lod_radius = 0;
+};
+
+// A fog volume (46): the box of the brush that holds it, the material that colours it (by name;
+// its script says how deep the fog turns solid), and the plane of the brush's side the fog is
+// looked into through (the fog lies behind it; −1: it has no such side and shows from inside
+// only).
+struct Fog {
+  std::string material;
+  uint32_t brush = 0;
+  float mins[3] = {}, maxs[3] = {};
+  int32_t plane = -1;
+};
+
+// The light a map's compiler measured in the open air (46), for lighting what moves: a box of
+// points `cell` units apart from `origin`, `count` each way, x fastest, then y, then z. A point
+// is eight bytes: the light from all round (r, g, b), the light from one side (r, g, b), and the
+// way that light comes from as two angles in 256ths of a turn (from the pole, round it). Empty
+// when the map stores none, or stores another number of points than its box holds.
+struct LightGrid {
+  float origin[3] = {};
+  float cell[3] = {64, 64, 128};
+  int32_t count[3] = {};
+  std::vector<uint8_t> points;
 };
 
 // One side of a brush: its plane (the solid is behind it) and its texinfo's surface.
@@ -225,6 +283,10 @@ struct Map {
   bool st_texels = true;
 
   std::vector<Vertex> vertices;
+  // The colour the map's compiler lit each vertex to, as stored: four bytes a vertex in step
+  // with `vertices` (46; empty in the other families). A patch's grid blends its control
+  // points' (patch_mesh.hpp).
+  std::vector<uint8_t> vertex_rgba;
   std::vector<uint32_t> indices;
   std::vector<Surface> surfaces;
   std::vector<Texture> textures;
@@ -250,20 +312,27 @@ struct Map {
 
   std::vector<ClipNode> clip_nodes;  // every clip hull of every model (29 and BSP2)
 
-  std::vector<Brush> brushes;          // 38
+  std::vector<Brush> brushes;          // 38, 46
   std::vector<BrushSide> brush_sides;  // the brushes' sides, runs of them
   std::vector<uint32_t> leaf_brushes;  // the leaves' brushes (Leaf::first_brush), brush indices
   std::vector<Area> areas;             // 38: the areas (areas.hpp), [0] never used
   std::vector<AreaPortal> area_portals;
+
+  std::vector<PatchGrid> patch_grids;    // 46: every curved patch, in surface order
+  std::vector<PatchSolid> patch_solids;  // the same rows: each patch as a solid (patch_solid.hpp)
+  std::vector<float> patch_fine;         // the drawn grids' levels of detail (PatchGrid::fine)
+
+  std::vector<Fog> fogs;  // 46: the fog volumes (Surface::fog)
+  LightGrid light_grid;   // 46
 
   std::vector<BspxLump> bspx;  // in the directory's order (29 and BSP2)
 
   std::string entity_text;
   std::vector<Entity> entities;
 
-  // What was read but has no place in the view yet (46's brushes, light grid): counts, so a lab
-  // can say it is there.
-  uint32_t unread_brushes = 0, patches = 0, billboards = 0;
+  // What was read but has no place in the view yet (46's billboards), and the patches: counts, so
+  // a lab can say it is there.
+  uint32_t patches = 0, billboards = 0;
 
   size_t triangles() const { return indices.size() / 3; }
 };
@@ -312,7 +381,8 @@ int32_t hull_contents(const Map& map, const float p[3], uint32_t model, int hull
 const BspxLump* bspx_lump(const Map& map, std::string_view name);
 
 void to_engine(const float p[3], double out[3]);
-// An FNV-1a 64 digest of the whole view (geometry, lightmaps, tree, visibility, entities).
+// An FNV-1a 64 digest of the whole view (geometry, lightmaps, tree, visibility, entities; 46's
+// vertex colours, fog volumes and light grid are not in it).
 uint64_t map_digest(const Map& map);
 
 }  // namespace ge::brush

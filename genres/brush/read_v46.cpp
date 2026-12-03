@@ -1,18 +1,27 @@
 // The version 46 reader: seventeen lumps; vertices carry their own texture and lightmap
 // coordinates, normals and colours; a face is a polygon or a mesh (triangles from a mesh-vertex
-// list), a curved patch (a grid of control points, tessellated here), or a billboard; textures are
+// list), a curved patch (a grid of control points, cut into its drawn grid by patch_mesh.hpp), or
+// a billboard, and may lie in a fog volume; the light grid's points are kept and its box placed
+// once the entities are read (`place_light_grid`); textures are
 // shaders by name with their surface and content flags; lightmaps are 128 × 128 RGB pages; the
-// visibility is one uncompressed row a cluster.
+// visibility is one uncompressed row a cluster. What a box collides with is read too: the
+// brushes (contents from their shader, their sides' surface flags from theirs), each leaf's
+// brushes and surfaces, each brush model's own run of brushes, and every patch as a solid
+// (patch_solid.hpp). A plane is typed here: axis k when its normal's component k is exactly 1.
 //
 // ge:summary Reads version 46 maps: meshes, tessellated patches, shaders, lightmap pages, rows
 // ge:keywords v46 read shader vertex meshvert face polygon mesh patch billboard tessellate bezier
-// ge:keywords biquadratic lightmap page visdata cluster
+// ge:keywords biquadratic lightmap page visdata cluster brush brushside leafbrush leafface
+// ge:keywords patch-solid contents surface-flags plane-type area vertex-colour fog light-grid
+// ge:keywords gridsize place_light_grid patch-mesh
 // ge:skill brush
 // ge:test tests/brush_read_test.cpp
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdio>
 
+#include "brush/patch_mesh.hpp"
 #include "brush/read_parts.hpp"
 
 namespace ge::brush {
@@ -55,7 +64,7 @@ constexpr uint64_t kMaxVertices = 1u << 23;
 enum FaceType : uint8_t { kPolygon = 1, kPatch = 2, kMesh = 3, kBillboard = 4 };
 
 // Turns a surface's triangles round when, summed, they face against its vertices' normals.
-void orient(Map* m, const Surface& s) {
+void orient(Map* m, Surface& s) {
   double agree = 0;
   for (uint32_t t = s.first; t + 2 < s.first + s.count; t += 3) {
     const float* a = m->vertices[m->indices[t]].pos;
@@ -71,50 +80,9 @@ void orient(Map* m, const Surface& s) {
     }
   }
   if (agree >= 0) return;
+  s.turned = true;
   for (uint32_t t = s.first; t + 2 < s.first + s.count; t += 3) {
     std::swap(m->indices[t + 1], m->indices[t + 2]);
-  }
-}
-
-// A patch's control grid (`w` × `h`, both odd) as `level` steps across every 3 × 3 piece:
-// biquadratic, every point of the whole grid evaluated once, so pieces share their edges.
-void tessellate(Map* m, std::span<const Vertex> ctrl, int w, int h, int level) {
-  const int nx = (w - 1) / 2, ny = (h - 1) / 2;
-  const int cols = nx * level + 1, rows = ny * level + 1;
-  const auto base = uint32_t(m->vertices.size());
-  for (int r = 0; r < rows; ++r) {
-    const int py = std::min(r / level, ny - 1);
-    const double v = double(r - py * level) / level;
-    const double bv[3] = {(1 - v) * (1 - v), 2 * v * (1 - v), v * v};
-    for (int c = 0; c < cols; ++c) {
-      const int px = std::min(c / level, nx - 1);
-      const double u = double(c - px * level) / level;
-      const double bu[3] = {(1 - u) * (1 - u), 2 * u * (1 - u), u * u};
-      double pos[3] = {}, st[2] = {}, lm[2] = {}, nrm[3] = {};
-      for (int j = 0; j < 3; ++j) {
-        for (int i = 0; i < 3; ++i) {
-          const Vertex& q = ctrl[size_t(2 * py + j) * size_t(w) + size_t(2 * px + i)];
-          const double k = bu[i] * bv[j];
-          for (int a = 0; a < 3; ++a) pos[a] += k * q.pos[a], nrm[a] += k * q.nrm[a];
-          for (int a = 0; a < 2; ++a) st[a] += k * q.st[a], lm[a] += k * q.lm[a];
-        }
-      }
-      const double len = std::sqrt(nrm[0] * nrm[0] + nrm[1] * nrm[1] + nrm[2] * nrm[2]);
-      Vertex out;
-      for (int a = 0; a < 3; ++a) {
-        out.pos[a] = float(pos[a]);
-        out.nrm[a] = len > 0 ? float(nrm[a] / len) : 0.0f;
-      }
-      for (int a = 0; a < 2; ++a) out.st[a] = float(st[a]), out.lm[a] = float(lm[a]);
-      m->vertices.push_back(out);
-    }
-  }
-  for (int r = 0; r + 1 < rows; ++r) {
-    for (int c = 0; c + 1 < cols; ++c) {
-      const uint32_t a = base + uint32_t(r * cols + c), b = a + 1;
-      const uint32_t d = a + uint32_t(cols), e = d + 1;
-      m->indices.insert(m->indices.end(), {a, b, e, a, e, d});
-    }
   }
 }
 
@@ -126,9 +94,10 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
   m.version = 46;
   m.st_texels = false;
   const Family f = m.family;
-  if (o.patch_level < 1 || o.patch_level > 32) {
-    return detail::refuse(err, f, "patch_level " + std::to_string(o.patch_level) + " is not 1..32",
-                          "pass ReadOptions::patch_level between 1 and 32");
+  if (!(o.patch_error > 0) || o.patch_error > 64) {
+    return detail::refuse(err, f,
+                          "patch_error " + std::to_string(o.patch_error) + " is not above 0 to 64",
+                          "pass ReadOptions::patch_error in that range (4 by default)");
   }
   Cursor head{file};
   head.skip(8);
@@ -165,6 +134,7 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
       Texture& t = m.textures[i];
       const int32_t k = shader_contents[i];
       t.sky = (t.flags & kSkyFlag) != 0;
+      t.contents = k;
       t.liquid = (k & kLavaContents)    ? Liquid::lava
                  : (k & kSlimeContents) ? Liquid::slime
                  : (k & kWaterContents) ? Liquid::water
@@ -179,6 +149,7 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
     for (Plane& p : m.planes) {
       for (float& x : p.n) x = c.f32();
       p.d = c.f32();
+      p.type = p.n[0] == 1.0f ? 0 : p.n[1] == 1.0f ? 1 : p.n[2] == 1.0f ? 2 : 3;
     }
   }
 
@@ -195,14 +166,17 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
 
   if (!detail::count_of(L[kVertexes], 44, f, &n, err)) return false;
   m.vertices.resize(n);
+  m.vertex_rgba.resize(n * 4);
   {
     Cursor c = lump(kVertexes);
-    for (Vertex& v : m.vertices) {
+    for (size_t i = 0; i < n; ++i) {
+      Vertex& v = m.vertices[i];
       for (float& x : v.pos) x = c.f32();
       for (float& x : v.st) x = c.f32();
       for (float& x : v.lm) x = c.f32();
       for (float& x : v.nrm) x = c.f32();
-      c.skip(4);
+      const uint32_t rgba = c.u32();  // stored r, g, b, a: the low byte first
+      for (size_t k = 0; k < 4; ++k) m.vertex_rgba[i * 4 + k] = uint8_t(rgba >> (8 * k));
     }
   }
   const size_t file_vertices = n;
@@ -225,22 +199,38 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
     m.lightmaps.push_back(Lightmap{kPage, kPage, p * kPageBytes});
   }
 
+  size_t fog_count = 0;
+  if (!detail::count_of(L[kEffects], 72, f, &fog_count, err)) return false;
+
   if (!detail::count_of(L[kFaces], 104, f, &n, err)) return false;
   {
     Cursor c = lump(kFaces);
+    PatchMesh mesh;
     for (size_t i = 0; i < n; ++i) {
       const int32_t shader = c.i32();
-      c.skip(4);
+      const int32_t fog = c.i32();
       const int32_t type = c.i32();
       const int32_t vertex = c.i32(), n_vertexes = c.i32();
       const int32_t meshvert = c.i32(), n_meshverts = c.i32();
       const int32_t lm_index = c.i32();
-      c.skip(4 * 4 + 4 * 3 + 4 * 6 + 4 * 3);
+      c.skip(28);  // the lightmap's corner and size on its page, and its origin
+      // A patch keeps its group's box here (the patches that thin alike); a polygon, its
+      // lightmap's axes.
+      float group[2][3];
+      for (auto& corner : group) {
+        for (float& x : corner) x = c.f32();
+      }
+      c.skip(12);  // the face's normal
       const int32_t size_w = c.i32(), size_h = c.i32();
       const std::string where = "face " + std::to_string(i);
       if (shader < 0 || size_t(shader) >= m.textures.size() ||
           (lm_index >= 0 && size_t(lm_index) >= m.lightmaps.size())) {
         return detail::refuse(err, f, where + " names a shader or lightmap page not in the map",
+                              "the file is damaged: rebuild the map");
+      }
+      // A billboard is only counted, and compilers leave its fog number 0 in a map with no fog.
+      if (type != kBillboard && fog >= 0 && size_t(fog) >= fog_count) {
+        return detail::refuse(err, f, where + " lies in a fog volume the map does not have",
                               "the file is damaged: rebuild the map");
       }
       if (vertex < 0 || n_vertexes < 0 || size_t(vertex) > file_vertices ||
@@ -251,6 +241,8 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
       Surface s;
       s.texture = uint32_t(shader);
       s.lightmap = lm_index >= 0 ? lm_index : -1;
+      s.fog = fog >= 0 && type != kBillboard ? fog : -1;
+      bool wound = false;  // its triangles already face the way its vertices' normals do
       s.first = uint32_t(m.indices.size());
       const Texture& tex = m.textures[size_t(shader)];
       s.kind = (tex.flags & kSkyFlag)                        ? SurfaceKind::sky
@@ -281,18 +273,41 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
                                     "its vertex count)",
                                 "the file is damaged: rebuild the map");
         }
-        const uint64_t grid = uint64_t((size_w - 1) / 2 * o.patch_level + 1) *
-                              uint64_t((size_h - 1) / 2 * o.patch_level + 1);
-        if (m.vertices.size() + grid > kMaxVertices) {
+        const std::span<const Vertex> ctrl(m.vertices.data() + vertex, size_t(n_vertexes));
+        const std::span<const uint8_t> ctrl_rgba(m.vertex_rgba.data() + size_t(vertex) * 4,
+                                                 size_t(n_vertexes) * 4);
+        if (!build_patch_mesh(ctrl, ctrl_rgba, size_w, size_h, o.patch_error, &mesh)) {
+          return detail::refuse(err, f, where + "'s patch could not be cut into a grid",
+                                "the file is damaged: rebuild the map");
+        }
+        if (m.vertices.size() + mesh.vertices.size() > kMaxVertices) {
           return detail::refuse(
               err, f,
               where + "'s patch takes the map past " + std::to_string(kMaxVertices) + " vertices",
-              "read it with a lower ReadOptions::patch_level");
+              "read it with a higher ReadOptions::patch_error");
         }
-        const std::vector<Vertex> ctrl(m.vertices.begin() + vertex,
-                                       m.vertices.begin() + vertex + n_vertexes);
-        tessellate(&m, ctrl, size_w, size_h, o.patch_level);
+        PatchGrid g{uint32_t(m.surfaces.size()), uint32_t(vertex), uint16_t(size_w),
+                    uint16_t(size_h)};
+        g.mesh_vertex = uint32_t(m.vertices.size());
+        g.cols = uint16_t(mesh.cols);
+        g.rows = uint16_t(mesh.rows);
+        g.fine = uint32_t(m.patch_fine.size());
+        float reach_sq = 0;
+        for (int a = 0; a < 3; ++a) {
+          g.lod_centre[a] = (group[0][a] + group[1][a]) * 0.5f;
+          const float d = group[0][a] - g.lod_centre[a];
+          reach_sq += d * d;
+        }
+        g.lod_radius = std::sqrt(reach_sq);
+        m.patch_fine.insert(m.patch_fine.end(), mesh.col_fine.begin(), mesh.col_fine.end());
+        m.patch_fine.insert(m.patch_fine.end(), mesh.row_fine.begin(), mesh.row_fine.end());
+        patch_mesh_indices(mesh.cols, mesh.rows, g.mesh_vertex, &m.indices);
+        m.vertices.insert(m.vertices.end(), mesh.vertices.begin(), mesh.vertices.end());
+        m.vertex_rgba.insert(m.vertex_rgba.end(), mesh.rgba.begin(), mesh.rgba.end());
         s.kind = SurfaceKind::patch;
+        s.patch = int32_t(m.patch_grids.size());
+        m.patch_grids.push_back(g);
+        wound = true;
         ++m.patches;
       } else if (type == kBillboard) {
         ++m.billboards;
@@ -301,10 +316,96 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
                               "the file is damaged or of a later variant: rebuild the map");
       }
       s.count = uint32_t(m.indices.size()) - s.first;
-      orient(&m, s);
+      if (!wound) orient(&m, s);
       m.surfaces.push_back(s);
     }
   }
+
+  // A patch's solid, from its control points as stored.
+  m.patch_solids.resize(m.patch_grids.size());
+  {
+    std::vector<float> pts;
+    for (size_t i = 0; i < m.patch_grids.size(); ++i) {
+      const PatchGrid& g = m.patch_grids[i];
+      pts.clear();
+      for (uint32_t k = 0; k < uint32_t(g.width) * g.height; ++k) {
+        const float* q = m.vertices[g.first_vertex + k].pos;
+        pts.insert(pts.end(), {q[0], q[1], q[2]});
+      }
+      std::string why;
+      if (!build_patch_solid(pts, g.width, g.height, &m.patch_solids[i], &why)) {
+        return detail::refuse(err, f,
+                              "face " + std::to_string(g.surface) + "'s patch has no solid: " + why,
+                              "the patch is damaged or too finely curved: rebuild the map");
+      }
+    }
+  }
+
+  size_t brush_count = 0, side_count = 0;
+  if (!detail::count_of(L[kBrushsides], 8, f, &side_count, err)) return false;
+  {
+    Cursor c = lump(kBrushsides);
+    m.brush_sides.resize(side_count);
+    for (size_t i = 0; i < side_count; ++i) {
+      const int32_t plane = c.i32(), shader = c.i32();
+      if (plane < 0 || size_t(plane) >= m.planes.size() || shader < 0 ||
+          size_t(shader) >= m.textures.size()) {
+        return detail::refuse(
+            err, f, "brush side " + std::to_string(i) + " names a plane or shader not in the map",
+            "the file is damaged: rebuild the map");
+      }
+      BrushSide& side = m.brush_sides[i];
+      side.plane = uint32_t(plane);
+      side.texture = shader;
+      side.flags = int32_t(m.textures[size_t(shader)].flags);
+    }
+  }
+  if (!detail::count_of(L[kBrushes], 12, f, &brush_count, err)) return false;
+  {
+    Cursor c = lump(kBrushes);
+    m.brushes.resize(brush_count);
+    for (size_t i = 0; i < brush_count; ++i) {
+      const int32_t first = c.i32(), sides = c.i32(), shader = c.i32();
+      if (first < 0 || sides < 0 || size_t(first) > side_count ||
+          size_t(sides) > side_count - size_t(first) || shader < 0 ||
+          size_t(shader) >= m.textures.size()) {
+        return detail::refuse(
+            err, f, "brush " + std::to_string(i) + " names sides or a shader not in the map",
+            "the file is damaged: rebuild the map");
+      }
+      m.brushes[i] = Brush{uint32_t(first), uint32_t(sides), shader_contents[size_t(shader)]};
+    }
+  }
+
+  // The fog volumes: each one's brush gives its box (the brush's first six sides are its box's:
+  // low x, high x, low y, high y, low z, high z) and the side fog is looked into through.
+  {
+    Cursor c = lump(kEffects);
+    m.fogs.resize(fog_count);
+    for (size_t i = 0; i < fog_count; ++i) {
+      Fog& fog = m.fogs[i];
+      fog.material = c.name(64);
+      const int32_t brush = c.i32(), side = c.i32();
+      if (brush < 0 || size_t(brush) >= brush_count || m.brushes[size_t(brush)].sides < 6 ||
+          side < -1 || (side >= 0 && uint32_t(side) >= m.brushes[size_t(brush)].sides)) {
+        return detail::refuse(
+            err, f, "fog volume " + std::to_string(i) + " names a brush or a side not in the map",
+            "the file is damaged: rebuild the map");
+      }
+      fog.brush = uint32_t(brush);
+      const BrushSide* sides = &m.brush_sides[m.brushes[size_t(brush)].first_side];
+      for (size_t a = 0; a < 3; ++a) {
+        fog.mins[a] = -m.planes[sides[2 * a].plane].d;
+        fog.maxs[a] = m.planes[sides[2 * a + 1].plane].d;
+      }
+      fog.plane = side >= 0 ? int32_t(sides[side].plane) : -1;
+    }
+  }
+
+  // The light grid's points as stored; `place_light_grid` sizes its box once the entities are
+  // read.
+  m.light_grid.points.assign(file.begin() + L[kLightvols].off,
+                             file.begin() + L[kLightvols].off + L[kLightvols].len);
 
   if (!detail::count_of(L[kModels], 40, f, &n, err)) return false;
   {
@@ -315,19 +416,50 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
       for (float& x : md.mins) x = c.f32();
       for (float& x : md.maxs) x = c.f32();
       const int32_t first = c.i32(), count = c.i32();
-      c.skip(8);
-      if (first < 0 || count < 0) {
-        return detail::refuse(err, f, "model " + std::to_string(i) + " has a negative face range",
-                              "the file is damaged: rebuild the map");
+      const int32_t brush = c.i32(), brushes = c.i32();
+      if (first < 0 || count < 0 || size_t(first) > m.surfaces.size() ||
+          size_t(count) > m.surfaces.size() - size_t(first) || brush < 0 || brushes < 0 ||
+          size_t(brush) > brush_count || size_t(brushes) > brush_count - size_t(brush)) {
+        return detail::refuse(
+            err, f, "model " + std::to_string(i) + " names faces or brushes not in the map",
+            "the file is damaged: rebuild the map");
       }
       md.first_surface = uint32_t(first);
       md.surface_count = uint32_t(count);
+      md.first_brush = uint32_t(brush);
+      md.brush_count = uint32_t(brushes);
       md.head_node = m.nodes.empty() ? -1 : 0;  // brush models have no tree of their own
     }
   }
 
-  if (!detail::count_of(L[kBrushes], 12, f, &n, err)) return false;
-  m.unread_brushes = uint32_t(n);
+  if (!detail::count_of(L[kLeaffaces], 4, f, &n, err)) return false;
+  {
+    Cursor c = lump(kLeaffaces);
+    m.marks.resize(n);
+    for (size_t i = 0; i < n; ++i) {
+      const int32_t face = c.i32();
+      if (face < 0 || size_t(face) >= m.surfaces.size()) {
+        return detail::refuse(err, f,
+                              "leaf face " + std::to_string(i) + " names a face not in the map",
+                              "the file is damaged: rebuild the map");
+      }
+      m.marks[i] = uint32_t(face);
+    }
+  }
+  if (!detail::count_of(L[kLeafbrushes], 4, f, &n, err)) return false;
+  {
+    Cursor c = lump(kLeafbrushes);
+    m.leaf_brushes.resize(n);
+    for (size_t i = 0; i < n; ++i) {
+      const int32_t brush = c.i32();
+      if (brush < 0 || size_t(brush) >= brush_count) {
+        return detail::refuse(err, f,
+                              "leaf brush " + std::to_string(i) + " names a brush not in the map",
+                              "the file is damaged: rebuild the map");
+      }
+      m.leaf_brushes[i] = uint32_t(brush);
+    }
+  }
 
   const auto vis = file.subspan(L[kVisdata].off, L[kVisdata].len);
   if (!vis.empty()) {
@@ -347,14 +479,37 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
   {
     Cursor c = lump(kLeafs);
     m.leaves.resize(n);
-    for (Leaf& lf : m.leaves) {
+    for (size_t i = 0; i < n; ++i) {
+      Leaf& lf = m.leaves[i];
       lf.cluster = c.i32();
       lf.area = c.i32();
       for (float& x : lf.mins) x = float(c.i32());
       for (float& x : lf.maxs) x = float(c.i32());
-      c.skip(16);
+      const int32_t face = c.i32(), faces = c.i32();
+      const int32_t brush = c.i32(), brushes = c.i32();
+      if (face < 0 || faces < 0 || size_t(face) > m.marks.size() ||
+          size_t(faces) > m.marks.size() - size_t(face) || brush < 0 || brushes < 0 ||
+          size_t(brush) > m.leaf_brushes.size() ||
+          size_t(brushes) > m.leaf_brushes.size() - size_t(brush)) {
+        return detail::refuse(
+            err, f,
+            "leaf " + std::to_string(i) + " names leaf faces or leaf brushes not in the map",
+            "the file is damaged: rebuild the map");
+      }
+      lf.first_mark = uint32_t(face);
+      lf.marks = uint32_t(faces);
+      lf.first_brush = uint32_t(brush);
+      lf.brushes = uint32_t(brushes);
       if (lf.cluster < 0) lf.cluster = -1;
       lf.solid = lf.cluster < 0;
+      // A cluster is one the visibility has a row for; with no visibility, there are no more
+      // clusters than leaves.
+      if (lf.cluster >= 0 && (vis.empty() ? size_t(lf.cluster) >= n : lf.cluster >= m.clusters)) {
+        return detail::refuse(err, f,
+                              "leaf " + std::to_string(i) + " is in cluster " +
+                                  std::to_string(lf.cluster) + ", which the map does not have",
+                              "the file is damaged: rebuild the map");
+      }
     }
   }
   if (vis.empty()) {
@@ -364,5 +519,39 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
   }
   return true;
 }
+
+namespace detail {
+
+void place_light_grid(Map* map) {
+  LightGrid& g = map->light_grid;
+  if (!map->entities.empty()) {
+    float cell[3];
+    const std::string& text = map->entities[0].get("gridsize");
+    if (std::sscanf(text.c_str(), "%f %f %f", &cell[0], &cell[1], &cell[2]) == 3) {
+      for (int a = 0; a < 3; ++a) g.cell[a] = cell[a];
+    }
+  }
+  bool fits = !map->models.empty() && !g.points.empty();
+  uint64_t points = 1;
+  for (int a = 0; a < 3 && fits; ++a) {
+    if (!(g.cell[a] > 0)) {
+      fits = false;
+      break;
+    }
+    const Model& world = map->models[0];
+    g.origin[a] = g.cell[a] * std::ceil(world.mins[a] / g.cell[a]);
+    const float top = g.cell[a] * std::floor(world.maxs[a] / g.cell[a]);
+    const float steps = (top - g.origin[a]) / g.cell[a] + 1;
+    fits = steps >= 1 && steps <= 4096;
+    g.count[a] = fits ? int32_t(steps) : 0;
+    points *= uint64_t(g.count[a]);
+  }
+  if (!fits || points * 8 != g.points.size()) {
+    g.points.clear();
+    for (int32_t& n : g.count) n = 0;
+  }
+}
+
+}  // namespace detail
 
 }  // namespace ge::brush

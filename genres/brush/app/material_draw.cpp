@@ -1,0 +1,647 @@
+// A 46 map drawn by its materials (material_draw.hpp): the scene's buffers and textures, a
+// pipeline a state, and a frame's draws, a stage each.
+//
+// ge:summary Draws a material scene on the GPU: textures, a pipeline a blend state, a draw a stage
+// ge:keywords material draw material-draw quality-0 classic-picture pipeline blend-factor
+// ge:keywords depth-bias cull sampler mip-nearest clip-rows display_frame
+// ge:skill brush render
+// ge:test tests/brush_material_scene_test.cpp
+#include "brush/app/material_draw.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <string>
+
+#include "brush/app/material.wgsl.hpp"
+#include "render/frame.hpp"
+
+namespace ge::brush::app {
+
+namespace r = ge::render;
+
+namespace {
+
+constexpr wgpu::TextureFormat kDepth = wgpu::TextureFormat::Depth24Plus;
+
+struct GpuFrame {
+  float clip[16];  // column by column
+  float eye[4];
+};
+
+wgpu::BlendFactor factor(Factor f, bool source) {
+  switch (f) {
+    case Factor::unset:
+      return source ? wgpu::BlendFactor::One : wgpu::BlendFactor::Zero;
+    case Factor::zero:
+      return wgpu::BlendFactor::Zero;
+    case Factor::one:
+      return wgpu::BlendFactor::One;
+    case Factor::dst_colour:
+      return wgpu::BlendFactor::Dst;
+    case Factor::one_minus_dst_colour:
+      return wgpu::BlendFactor::OneMinusDst;
+    case Factor::src_colour:
+      return wgpu::BlendFactor::Src;
+    case Factor::one_minus_src_colour:
+      return wgpu::BlendFactor::OneMinusSrc;
+    case Factor::src_alpha:
+      return wgpu::BlendFactor::SrcAlpha;
+    case Factor::one_minus_src_alpha:
+      return wgpu::BlendFactor::OneMinusSrcAlpha;
+    case Factor::dst_alpha:
+      return wgpu::BlendFactor::DstAlpha;
+    case Factor::one_minus_dst_alpha:
+      return wgpu::BlendFactor::OneMinusDstAlpha;
+    case Factor::src_alpha_saturate:
+      return wgpu::BlendFactor::SrcAlphaSaturated;
+  }
+  return wgpu::BlendFactor::One;
+}
+
+MaterialDraw::State state_of(const Material& m, const Stage& s) {
+  const uint8_t depth = !s.depth_test ? 0 : s.depth == DepthTest::equal ? 2 : 1;
+  // A sky's layers are seen from inside their box: neither side is culled.
+  const Cull cull = m.sky ? Cull::none : m.cull;
+  return {uint8_t(s.src), uint8_t(s.dst), s.depth_write, depth, uint8_t(cull), m.polygon_offset};
+}
+
+// The fog's own pass over a material's surfaces: blended by its cover, where the stages drew.
+MaterialDraw::State fog_state(const Material& m) {
+  const uint8_t depth = m.fog_pass == FogPass::equal ? 2 : 1;
+  const Cull cull = m.sky ? Cull::none : m.cull;
+  return {uint8_t(Factor::src_alpha),
+          uint8_t(Factor::one_minus_src_alpha),
+          false,
+          depth,
+          uint8_t(cull),
+          m.polygon_offset};
+}
+
+// The eye's axes from its angles.
+struct Axes {
+  float forward[3], left[3], up[3];
+};
+Axes axes_of(float pitch, float yaw, float roll) {
+  constexpr double kDeg = 3.14159265358979323846 / 180.0;
+  const double sp = std::sin(pitch * kDeg), cp = std::cos(pitch * kDeg);
+  const double sy = std::sin(yaw * kDeg), cy = std::cos(yaw * kDeg);
+  const double sr = std::sin(roll * kDeg), cr = std::cos(roll * kDeg);
+  Axes a;
+  const double forward[3] = {cp * cy, cp * sy, -sp};
+  const double right[3] = {-sr * sp * cy + cr * sy, -sr * sp * sy - cr * cy, -sr * cp};
+  const double up[3] = {cr * sp * cy + sr * sy, cr * sp * sy - sr * cy, cr * cp};
+  for (int k = 0; k < 3; ++k) {
+    a.forward[k] = float(forward[k]);
+    a.left[k] = float(-right[k]);
+    a.up[k] = float(up[k]);
+  }
+  return a;
+}
+
+// The far box's state: over whatever is there, no depth written.
+constexpr MaterialDraw::State kSkyBoxState{
+    uint8_t(Factor::unset), uint8_t(Factor::unset), false, 1, uint8_t(Cull::none), false};
+// Grid points a box face has each way, and the most vertices and indices one sky run stages: six
+// box faces and five cloud faces.
+constexpr uint32_t kFacePoints = 9;
+constexpr uint32_t kSkyRunVertices = 11 * kFacePoints * kFacePoints;
+constexpr uint32_t kSkyRunIndices = 11 * 8 * 8 * 6;
+
+// One box face's grid over `part`, its vertices `far_units` out from the eye: appended to the
+// sky's staging, the indices' run returned.
+std::pair<uint32_t, uint32_t> stage_sky_face(MaterialDraw& d, int face, const SkyFace& part,
+                                             const float eye[3], float box_units, bool clouds,
+                                             float cloud_height) {
+  const auto base = uint32_t(d.own_staged.size());
+  const int wide = part.hi[0] - part.lo[0] + 1, tall = part.hi[1] - part.lo[1] + 1;
+  for (int t = part.lo[1]; t <= part.hi[1]; ++t) {
+    for (int s = part.lo[0]; s <= part.hi[0]; ++s) {
+      const float fs = float(s) / 4.0f, ft = float(t) / 4.0f;
+      float dir[3];
+      sky_direction(face, fs, ft, dir);
+      SceneVertex v{};
+      for (int k = 0; k < 3; ++k) v.pos[k] = eye[k] + dir[k] * box_units;
+      if (clouds) {
+        cloud_coords(dir, cloud_height, v.st);
+      } else {
+        v.st[0] = (fs + 1) * 0.5f;
+        v.st[1] = 1.0f - (ft + 1) * 0.5f;
+      }
+      v.rgba[0] = v.rgba[1] = v.rgba[2] = v.rgba[3] = 255;
+      d.own_staged.push_back(v);
+    }
+  }
+  const auto first = uint32_t(d.own_index_staged.size());
+  for (int t = 0; t + 1 < tall; ++t) {
+    for (int s = 0; s + 1 < wide; ++s) {
+      const uint32_t a = base + uint32_t(t * wide + s), b = a + 1;
+      const uint32_t c = a + uint32_t(wide), e = c + 1;
+      for (const uint32_t i : {a, c, b, c, e, b}) d.own_index_staged.push_back(i);
+    }
+  }
+  return {first, uint32_t(d.own_index_staged.size()) - first};
+}
+
+uint32_t add_pipeline(gpu::Device& device, gpu::PipelineSet& pipelines, const MaterialDraw& draw,
+                      const wgpu::ShaderModule& module, const MaterialDraw::State& state) {
+  const auto& [src, dst, depth_write, depth_test, cull, offset] = state;
+  wgpu::VertexAttribute attrs[5] = {};
+  const uint64_t offsets[5] = {offsetof(SceneVertex, pos), offsetof(SceneVertex, st),
+                               offsetof(SceneVertex, lm), offsetof(SceneVertex, nrm),
+                               offsetof(SceneVertex, rgba)};
+  const wgpu::VertexFormat formats[5] = {
+      wgpu::VertexFormat::Float32x3, wgpu::VertexFormat::Float32x2, wgpu::VertexFormat::Float32x2,
+      wgpu::VertexFormat::Float32x3, wgpu::VertexFormat::Unorm8x4};
+  for (uint32_t i = 0; i < 5; ++i) {
+    attrs[i].shaderLocation = i;
+    attrs[i].offset = offsets[i];
+    attrs[i].format = formats[i];
+  }
+  wgpu::VertexBufferLayout layout{};
+  layout.arrayStride = sizeof(SceneVertex);
+  layout.attributeCount = 5;
+  layout.attributes = attrs;
+
+  // The frame keeps no alpha: only colour is written, and what a blend reads there is 1.
+  wgpu::BlendState blend{};
+  blend.color.srcFactor = factor(Factor(src), true);
+  blend.color.dstFactor = factor(Factor(dst), false);
+  blend.alpha.srcFactor = wgpu::BlendFactor::Zero;
+  blend.alpha.dstFactor = wgpu::BlendFactor::One;
+  wgpu::ColorTargetState target{};
+  target.format = draw.colour.format;
+  target.blend = &blend;
+  target.writeMask =
+      wgpu::ColorWriteMask::Red | wgpu::ColorWriteMask::Green | wgpu::ColorWriteMask::Blue;
+  wgpu::FragmentState fragment{};
+  fragment.module = module;
+  fragment.entryPoint = "fs_main";
+  fragment.targetCount = 1;
+  fragment.targets = &target;
+  wgpu::DepthStencilState depth{};
+  depth.format = kDepth;
+  depth.depthWriteEnabled = depth_write;
+  depth.depthCompare = depth_test == 0   ? wgpu::CompareFunction::Always
+                       : depth_test == 2 ? wgpu::CompareFunction::Equal
+                                         : wgpu::CompareFunction::LessEqual;
+  if (offset) {
+    // A decal drawn a little nearer than the wall it lies on.
+    depth.depthBias = -2;
+    depth.depthBiasSlopeScale = -1;
+  }
+  const std::string label = "material." + std::to_string(src) + "." + std::to_string(dst) +
+                            (depth_write ? ".w" : ".-") + std::to_string(depth_test) +
+                            std::to_string(cull) + (offset ? ".o" : "");
+  wgpu::RenderPipelineDescriptor desc{};
+  desc.label = wgpu::StringView(label.data(), label.size());
+  desc.layout = r::make_pipeline_layout(device, "material", {draw.frame_layout, draw.pair_layout});
+  desc.vertex.module = module;
+  desc.vertex.entryPoint = "vs_main";
+  desc.vertex.bufferCount = 1;
+  desc.vertex.buffers = &layout;
+  desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
+  desc.primitive.frontFace = wgpu::FrontFace::CCW;
+  desc.primitive.cullMode = Cull(cull) == Cull::front  ? wgpu::CullMode::Back
+                            : Cull(cull) == Cull::back ? wgpu::CullMode::Front
+                                                       : wgpu::CullMode::None;
+  desc.depthStencil = &depth;
+  desc.fragment = &fragment;
+  return pipelines.add_render(device, desc);
+}
+
+void upload(gpu::Device& device, const ScenePicture& p, wgpu::Texture* texture,
+            wgpu::TextureView* view) {
+  const uint32_t w = std::max(p.width, 1u), h = std::max(p.height, 1u);
+  const auto levels = uint32_t(std::max<size_t>(p.levels.size(), 1));
+  *texture =
+      r::make_texture(device, p.name.empty() ? "material.picture" : p.name, w, h, 1,
+                      wgpu::TextureFormat::RGBA8Unorm,
+                      wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst, levels);
+  for (uint32_t level = 0; level < uint32_t(p.levels.size()); ++level) {
+    const uint32_t lw = std::max(w >> level, 1u), lh = std::max(h >> level, 1u);
+    wgpu::TexelCopyTextureInfo to{};
+    to.texture = *texture;
+    to.mipLevel = level;
+    wgpu::TexelCopyBufferLayout rows{};
+    rows.bytesPerRow = lw * 4;
+    rows.rowsPerImage = lh;
+    const wgpu::Extent3D size{lw, lh, 1};
+    device.queue.WriteTexture(&to, p.levels[level].data(), p.levels[level].size(), &rows, &size);
+  }
+  *view = texture->CreateView();
+}
+
+const wgpu::BindGroup& pair_group(gpu::Device& device, MaterialDraw& d, uint32_t first,
+                                  uint32_t second) {
+  const auto key = std::make_pair(first, second);
+  if (const auto it = d.pairs.find(key); it != d.pairs.end()) return it->second;
+  const ScenePicture& a = d.scene->pictures[first];
+  const ScenePicture& b = d.scene->pictures[second];
+  wgpu::BindGroup made = r::make_group(device, "material.pair", d.pair_layout,
+                                       {d.views[first], d.samplers[a.clamp][a.mipmaps],
+                                        d.views[second], d.samplers[b.clamp][b.mipmaps]});
+  return d.pairs.emplace(key, std::move(made)).first->second;
+}
+
+// The picture a layer shows on a run at `seconds`.
+uint32_t shown(const MaterialScene& scene, const SceneRun& run, const Layer& layer,
+               const std::vector<uint32_t>& frames, float seconds) {
+  if (frames.empty()) return kWhitePicture;
+  const auto at = size_t(layer_frame(layer, seconds));
+  const uint32_t picture = frames[std::min(at, frames.size() - 1)];
+  if (picture != kRunLightmap) return picture;
+  return run.lightmap >= 0 ? scene.first_lightmap + uint32_t(run.lightmap) : kWhitePicture;
+}
+
+}  // namespace
+
+void material_clip_rows(const MaterialView& view, float far_units, float rows[4][4]) {
+  constexpr double kDeg = 3.14159265358979323846 / 180.0;
+  const Axes axes = axes_of(view.pitch, view.yaw, view.roll);
+  const double forward[3] = {axes.forward[0], axes.forward[1], axes.forward[2]};
+  const double right[3] = {-axes.left[0], -axes.left[1], -axes.left[2]};
+  const double up[3] = {axes.up[0], axes.up[1], axes.up[2]};
+  const double tx = std::tan(view.fov_x * kDeg / 2), ty = std::tan(view.fov_y * kDeg / 2);
+  const double n = view.near_units, f = std::max<double>(far_units, n * 2);
+  const double depth = f / (f - n);
+  const auto along = [&](const double axis[3]) {
+    return axis[0] * view.eye[0] + axis[1] * view.eye[1] + axis[2] * view.eye[2];
+  };
+  for (int k = 0; k < 3; ++k) {
+    rows[0][k] = float(right[k] / tx);
+    rows[1][k] = float(up[k] / ty);
+    rows[2][k] = float(forward[k] * depth);
+    rows[3][k] = float(forward[k]);
+  }
+  rows[0][3] = float(-along(right) / tx);
+  rows[1][3] = float(-along(up) / ty);
+  rows[2][3] = float(-along(forward) * depth - n * depth);
+  rows[3][3] = float(-along(forward));
+}
+
+void display_frame(std::span<uint8_t> rgba, int bits) {
+  const int shift = std::clamp(bits, 0, 8);
+  for (size_t i = 0; i + 3 < rgba.size(); i += 4) {
+    for (size_t c = 0; c < 3; ++c) {
+      rgba[i + c] = uint8_t(std::min(int(rgba[i + c]) << shift, 255));
+    }
+  }
+}
+
+namespace {
+// The most records one drawing of a run stages: one a drawn stage and one for its fog, each five
+// times over for a sky's cloud faces, and six more for a sky's box.
+size_t records_of(const SceneMaterial& m) {
+  return size_t(m.material.drawn() + 1) * (m.material.sky ? 5 : 1) + (m.sky_box ? 6 : 0);
+}
+}  // namespace
+
+void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, MaterialDraw& d,
+                          const MaterialScene& scene, uint32_t width, uint32_t height) {
+  d.scene = &scene;
+  d.width = width;
+  d.height = height;
+  d.colour = gpu::create_target(device, "material.colour", width, height);
+  d.depth = r::make_texture(device, "material.depth", width, height, 1, kDepth,
+                            wgpu::TextureUsage::RenderAttachment);
+  d.depth_view = d.depth.CreateView();
+
+  const size_t vertex_bytes = std::max<size_t>(scene.vertices.size(), 1) * sizeof(SceneVertex);
+  d.vertices = r::make_buffer(device, "material.vertices", vertex_bytes, wgpu::BufferUsage::Vertex);
+  const size_t index_bytes = std::max<size_t>(scene.indices.size(), 3) * sizeof(uint32_t);
+  d.indices = r::make_buffer(device, "material.indices", index_bytes, wgpu::BufferUsage::Index);
+  if (!scene.vertices.empty()) {
+    device.queue.WriteBuffer(d.vertices, 0, scene.vertices.data(),
+                             scene.vertices.size() * sizeof(SceneVertex));
+  }
+  if (!scene.indices.empty()) {
+    device.queue.WriteBuffer(d.indices, 0, scene.indices.data(),
+                             scene.indices.size() * sizeof(uint32_t));
+  }
+  d.frame = r::make_buffer(device, "material.frame", sizeof(GpuFrame), wgpu::BufferUsage::Uniform);
+  // A record a drawn stage of every run and one for its fog, and six more for a sky's box: the
+  // most a frame stages.
+  size_t most = 1;
+  d.model_runs.clear();
+  for (size_t r = 0; r < scene.runs.size(); ++r) {
+    const SceneRun& run = scene.runs[r];
+    const SceneMaterial& m = scene.materials[run.material];
+    most += records_of(m);
+    if (d.model_runs.size() <= run.model) d.model_runs.resize(size_t(run.model) + 1);
+    d.model_runs[run.model].push_back(uint32_t(r));
+  }
+  d.record_room = uint32_t(most);
+  d.records = r::make_buffer(device, "material.records", most * sizeof(StageRecord),
+                             wgpu::BufferUsage::Storage);
+
+  d.textures.resize(scene.pictures.size());
+  d.views.resize(scene.pictures.size());
+  for (size_t i = 0; i < scene.pictures.size(); ++i) {
+    upload(device, scene.pictures[i], &d.textures[i], &d.views[i]);
+  }
+  for (int clamped = 0; clamped < 2; ++clamped) {
+    for (int levels = 0; levels < 2; ++levels) {
+      wgpu::SamplerDescriptor s{};
+      s.magFilter = s.minFilter = wgpu::FilterMode::Linear;
+      s.mipmapFilter = wgpu::MipmapFilterMode::Nearest;
+      s.addressModeU = s.addressModeV =
+          clamped != 0 ? wgpu::AddressMode::ClampToEdge : wgpu::AddressMode::Repeat;
+      if (levels == 0) s.lodMaxClamp = 0;
+      d.samplers[clamped][levels] = device.device.CreateSampler(&s);
+    }
+  }
+
+  using r::Slot;
+  d.frame_layout = r::make_layout(device, "material.frame", {Slot::uniform, Slot::storage_read},
+                                  wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
+  d.pair_layout = r::make_layout(device, "material.pair",
+                                 {Slot::texture, Slot::sampler, Slot::texture, Slot::sampler},
+                                 wgpu::ShaderStage::Fragment);
+  d.frame_group = r::make_group(device, "material.frame", d.frame_layout, {d.frame, d.records});
+
+  const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::material, "material");
+  const auto need = [&](const MaterialDraw::State& state) {
+    if (d.pipelines.find(state) == d.pipelines.end()) {
+      d.pipelines.emplace(state, add_pipeline(device, pipelines, d, module, state));
+    }
+  };
+  for (const SceneMaterial& m : scene.materials) {
+    for (int s = 0; s < m.material.drawn(); ++s) {
+      need(state_of(m.material, m.material.stages[size_t(s)]));
+    }
+    if (m.sky_box) need(kSkyBoxState);
+  }
+  for (const SceneRun& run : scene.runs) {
+    const Material& m = scene.materials[run.material].material;
+    d.sky_room += m.sky ? 1 : 0;
+    d.sprite_room += run.quad_count;
+    if (run.fog >= 0 && m.fog_pass != FogPass::none) need(fog_state(m));
+  }
+  const uint64_t vertex_room =
+      uint64_t(std::max(d.sky_room, 1u)) * kSkyRunVertices + uint64_t(d.sprite_room) * 4;
+  d.own_vertex_room = vertex_room;
+  const uint64_t index_room =
+      uint64_t(std::max(d.sky_room, 1u)) * kSkyRunIndices + uint64_t(d.sprite_room) * 6;
+  d.own_vertices = r::make_buffer(device, "material.own.vertices",
+                                  vertex_room * sizeof(SceneVertex), wgpu::BufferUsage::Vertex);
+  d.own_indices = r::make_buffer(device, "material.own.indices", index_room * sizeof(uint32_t),
+                                 wgpu::BufferUsage::Index);
+}
+
+void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialView& view) {
+  const MaterialScene& scene = *d.scene;
+  // The farthest corner of the world's box from the eye bounds the depth.
+  double far_sq = 0;
+  for (int corner = 0; corner < 8; ++corner) {
+    double sq = 0;
+    for (int k = 0; k < 3; ++k) {
+      const double at = (corner >> k & 1) != 0 ? scene.maxs[k] : scene.mins[k];
+      sq += (at - view.eye[k]) * (at - view.eye[k]);
+    }
+    far_sq = std::max(far_sq, sq);
+  }
+  float rows[4][4];
+  const float far_units = float(std::sqrt(far_sq)) + 64.0f;
+  material_clip_rows(view, far_units, rows);
+  GpuFrame frame{};
+  for (size_t col = 0; col < 4; ++col) {
+    for (size_t row = 0; row < 4; ++row) frame.clip[col * 4 + row] = rows[row][col];
+  }
+  for (size_t k = 0; k < 3; ++k) frame.eye[k] = view.eye[k];
+  device.queue.WriteBuffer(d.frame, 0, &frame, sizeof frame);
+
+  d.calls.clear();
+  d.staged.clear();
+  d.own_staged.clear();
+  d.own_index_staged.clear();
+  d.sky_faces_drawn = 0;
+  d.fog_passes = 0;
+  d.sprites_drawn = 0;
+  uint32_t sky_runs = 0;
+  const Axes axes = axes_of(view.pitch, view.yaw, view.roll);
+  // The world's runs and each placed model's, then in drawing order: by the material's place,
+  // a placed model before the world, an earlier model before a later one, then by fog.
+  d.items.clear();
+  d.places.clear();
+  if (!d.model_runs.empty()) {
+    for (const uint32_t r : d.model_runs[0]) {
+      d.items.push_back({scene.runs[r].order, ~0u, scene.runs[r].fog, r, -1});
+    }
+  }
+  for (size_t p = 0; p < view.models.size(); ++p) {
+    const PlacedModel& placed = view.models[p];
+    const Axes turned = axes_of(placed.pitch, placed.yaw, placed.roll);
+    ScenePlace place;
+    for (int k = 0; k < 3; ++k) {
+      place.origin[k] = placed.origin[k];
+      place.axis[0][k] = turned.forward[k];
+      place.axis[1][k] = turned.left[k];
+      place.axis[2][k] = turned.up[k];
+    }
+    d.places.push_back(place);
+    if (placed.model == 0 || placed.model >= d.model_runs.size()) continue;
+    for (const uint32_t r : d.model_runs[placed.model]) {
+      d.items.push_back({scene.runs[r].order, uint32_t(p), scene.runs[r].fog, r, int32_t(p)});
+    }
+  }
+  std::sort(
+      d.items.begin(), d.items.end(), [](const MaterialDraw::Item& a, const MaterialDraw::Item& b) {
+        return std::tie(a.order, a.rank, a.fog, a.run) < std::tie(b.order, b.rank, b.fog, b.run);
+      });
+  for (const MaterialDraw::Item& item : d.items) {
+    const SceneRun& run = scene.runs[item.run];
+    const SceneMaterial& sm = scene.materials[run.material];
+    const Material& m = sm.material;
+    // Room for everything the run can stage, or the frame stops here.
+    if (d.staged.size() + records_of(sm) > d.record_room) break;
+    const ScenePlace* place = item.placed >= 0 ? &d.places[size_t(item.placed)] : nullptr;
+    const auto keep = [&](StageRecord record) {
+      place_record(view.eye, place, &record);
+      d.staged.push_back(record);
+    };
+    const bool in_fog = run.fog >= 0 && size_t(run.fog) < scene.fogs.size();
+    StageFog fog;
+    if (in_fog) fog = fog_on_frame(scene.fogs[size_t(run.fog)], view.eye, axes.forward, place);
+    const StageFog* fogged = in_fog ? &fog : nullptr;
+    const bool fog_pass = in_fog && m.fog_pass != FogPass::none;
+    if (m.sky) {
+      if (place != nullptr || sky_runs++ >= d.sky_room) continue;
+      SkyFace faces[6];
+      sky_faces(scene, run, view.eye, faces);
+      const float box_units = far_units / 1.75f;  // its corners inside the far plane
+      if (sm.sky_box) {
+        for (int f = 0; f < 6; ++f) {
+          if (!faces[f].drawn) continue;
+          ++d.sky_faces_drawn;
+          const auto [first, count] = stage_sky_face(d, f, faces[f], view.eye, box_units, false, 0);
+          MaterialDraw::Call call;
+          call.pipeline = d.pipelines.at(kSkyBoxState);
+          call.first_picture = sm.sky_pictures[size_t(f)];
+          call.first = first;
+          call.count = count;
+          call.own = true;
+          d.calls.push_back(call);
+          StageRecord box;
+          for (int c = 0; c < 3; ++c) box.add[c] = 255.0f * scene.look.light_scale;
+          box.add[3] = 255;
+          box.unfloored = 1;
+          box.at_far = 1;
+          box.layers[0].coords = 1;
+          keep(box);
+        }
+      }
+      // The cloud layers: every face but the one underfoot.
+      for (int f = 0; f < 5 && m.cloud_height != 0 && m.drawn() > 0; ++f) {
+        if (!faces[f].drawn) continue;
+        const auto [first, count] =
+            stage_sky_face(d, f, faces[f], view.eye, box_units, true, m.cloud_height);
+        for (int s = 0; s < m.drawn(); ++s) {
+          const Stage& stage = m.stages[size_t(s)];
+          MaterialDraw::Call call;
+          call.pipeline = d.pipelines.at(state_of(m, stage));
+          call.first_picture =
+              shown(scene, run, stage.layers[0], sm.pictures[size_t(s)][0], view.seconds);
+          if (s == 0 && m.combine != Combine::none) {
+            call.second_picture =
+                shown(scene, run, stage.layers[1], sm.pictures[size_t(s)][1], view.seconds);
+          }
+          call.first = first;
+          call.count = count;
+          call.own = true;
+          d.calls.push_back(call);
+          StageRecord layer = fill_stage(m, s, view.seconds, scene.look, fogged);
+          layer.at_far = 1;
+          keep(layer);
+        }
+        if (fog_pass) {
+          MaterialDraw::Call call;
+          call.pipeline = d.pipelines.at(fog_state(m));
+          call.first_picture = kFogPicture;
+          call.first = first;
+          call.count = count;
+          call.own = true;
+          d.calls.push_back(call);
+          StageRecord cover = fill_fog_pass(m, scene.fogs[size_t(run.fog)], fog, view.seconds);
+          cover.at_far = 1;
+          keep(cover);
+          ++d.fog_passes;
+        }
+      }
+      continue;
+    }
+    // A sprite run's faces are built for this eye; any other run draws the map's own.
+    uint32_t first = run.first, count = run.count;
+    const bool sprites = run.sprites != 0 && run.quad_count != 0 &&
+                         d.own_staged.size() + size_t(run.quad_count) * 4 <= d.own_vertex_room;
+    if (sprites) {
+      // The eye's axes as the model sees them.
+      Axes seen = axes;
+      if (place != nullptr) {
+        for (int k = 0; k < 3; ++k) {
+          const float* axis = place->axis[k];
+          seen.forward[k] =
+              axes.forward[0] * axis[0] + axes.forward[1] * axis[1] + axes.forward[2] * axis[2];
+          seen.left[k] = axes.left[0] * axis[0] + axes.left[1] * axis[1] + axes.left[2] * axis[2];
+          seen.up[k] = axes.up[0] * axis[0] + axes.up[1] * axis[1] + axes.up[2] * axis[2];
+        }
+      }
+      first = uint32_t(d.own_index_staged.size());
+      for (uint32_t q = 0; q < run.quad_count; ++q) {
+        const SceneQuad& quad = scene.quads[run.first_quad + q];
+        const auto base = uint32_t(d.own_staged.size());
+        SceneVertex corners[4] = {};
+        sprite_quad(scene, quad, run.sprites, seen.forward, seen.left, seen.up, corners);
+        d.own_staged.insert(d.own_staged.end(), corners, corners + 4);
+        if (run.sprites == 1) {
+          for (const uint32_t i : {0u, 3u, 1u, 3u, 2u, 1u}) d.own_index_staged.push_back(base + i);
+        } else {
+          const uint32_t* own = &scene.indices[run.first + size_t(q) * 6];
+          for (uint32_t i = 0; i < 6 && size_t(q) * 6 + i < run.count; ++i) {
+            d.own_index_staged.push_back(base + (own[i] - quad.vertex));
+          }
+        }
+        ++d.sprites_drawn;
+      }
+      count = uint32_t(d.own_index_staged.size()) - first;
+    }
+    for (int s = 0; s < m.drawn() && d.staged.size() < d.record_room; ++s) {
+      const Stage& stage = m.stages[size_t(s)];
+      const float seconds =
+          m.clamp_time != 0 && view.seconds >= m.clamp_time ? m.clamp_time : view.seconds;
+      MaterialDraw::Call call;
+      call.pipeline = d.pipelines.at(state_of(m, stage));
+      call.first_picture = shown(scene, run, stage.layers[0], sm.pictures[size_t(s)][0], seconds);
+      call.second_picture = kWhitePicture;
+      if (s == 0 && m.combine != Combine::none) {
+        call.second_picture =
+            shown(scene, run, stage.layers[1], sm.pictures[size_t(s)][1], seconds);
+      }
+      call.first = first;
+      call.count = count;
+      call.own = sprites;
+      d.calls.push_back(call);
+      keep(fill_stage(m, s, view.seconds, scene.look, fogged));
+    }
+    if (fog_pass && d.staged.size() < d.record_room) {
+      MaterialDraw::Call call;
+      call.pipeline = d.pipelines.at(fog_state(m));
+      call.first_picture = kFogPicture;
+      call.first = first;
+      call.count = count;
+      call.own = sprites;
+      d.calls.push_back(call);
+      keep(fill_fog_pass(m, scene.fogs[size_t(run.fog)], fog, view.seconds));
+      ++d.fog_passes;
+    }
+  }
+  if (!d.staged.empty()) {
+    device.queue.WriteBuffer(d.records, 0, d.staged.data(), d.staged.size() * sizeof(StageRecord));
+  }
+  if (!d.own_staged.empty()) {
+    device.queue.WriteBuffer(d.own_vertices, 0, d.own_staged.data(),
+                             d.own_staged.size() * sizeof(SceneVertex));
+    device.queue.WriteBuffer(d.own_indices, 0, d.own_index_staged.data(),
+                             d.own_index_staged.size() * sizeof(uint32_t));
+  }
+}
+
+void encode_material_draw(gpu::Device& device, MaterialDraw& d, const gpu::PipelineSet& pipelines,
+                          wgpu::CommandEncoder& encoder) {
+  wgpu::RenderPassColorAttachment colour{};
+  colour.view = d.colour.view;
+  colour.loadOp = wgpu::LoadOp::Clear;
+  colour.storeOp = wgpu::StoreOp::Store;
+  colour.clearValue = {0, 0, 0, 1};
+  wgpu::RenderPassDepthStencilAttachment depth{};
+  depth.view = d.depth_view;
+  depth.depthLoadOp = wgpu::LoadOp::Clear;
+  depth.depthStoreOp = wgpu::StoreOp::Store;
+  depth.depthClearValue = 1.0f;
+  wgpu::RenderPassDescriptor desc{};
+  desc.label = "material";
+  desc.colorAttachmentCount = 1;
+  desc.colorAttachments = &colour;
+  desc.depthStencilAttachment = &depth;
+  wgpu::RenderPassEncoder pass = gpu::begin_render_pass(encoder, desc);
+  pass.SetBindGroup(0, d.frame_group);
+  uint32_t bound = ~0u;
+  int buffers = -1;  // 0 the map's, 1 the frame's own
+  for (size_t i = 0; i < d.calls.size(); ++i) {
+    const MaterialDraw::Call& call = d.calls[i];
+    if (buffers != int(call.own)) {
+      buffers = int(call.own);
+      pass.SetVertexBuffer(0, call.own ? d.own_vertices : d.vertices);
+      pass.SetIndexBuffer(call.own ? d.own_indices : d.indices, wgpu::IndexFormat::Uint32);
+    }
+    if (call.pipeline != bound) {
+      pass.SetPipeline(pipelines.render(call.pipeline));
+      bound = call.pipeline;
+    }
+    pass.SetBindGroup(1, pair_group(device, d, call.first_picture, call.second_picture));
+    pass.DrawIndexed(call.count, 1, call.first, 0, uint32_t(i));
+  }
+  pass.End();
+}
+
+}  // namespace ge::brush::app

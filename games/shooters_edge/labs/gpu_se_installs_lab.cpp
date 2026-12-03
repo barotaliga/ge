@@ -6,15 +6,17 @@
 // the order they ran; its search path opened with the bundled client's folder in it; and its start
 // map drawn from the player's start, with its place names counted (client/place_names.hpp).
 //
-// Without `--parent` the installs are our own: three folders written under the temporary folder
-// (Quake's shareware and registered packs, Quake II's demo, by their sizes alone, and a
-// folder with a game's name but no game), so the table and its digest need no game data. With
+// Without `--parent` the installs are our own: a folder for each release known by its packs'
+// sizes (Quake's shareware and registered packs, Quake II's demo and full game, Quake III
+// Arena's full game), written under the temporary folder as empty files of those sizes, and a
+// folder with a game's name but no game, so the table and its digest need no game data. With
 // `--parent=<folder>` they are the player's (private pictures only).
 //
 // ge:summary Lab: the classic installs beside the game found, their configs run, a map each drawn
 // ge:keywords lab se-installs installs parent-folder release config-order nquake start-map
 // ge:keywords place-names client-folder
 // ge:skill shooter labs
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -62,14 +64,18 @@ void sized(const fs::path& p, uintmax_t size) {
 fs::path fixture_parent() {
   const fs::path root = fs::temp_directory_path() / "ge_lab_se_installs";
   fs::remove_all(root);
-  const ge::classic::content::Profile& one = ge::classic::content::kProfiles[0];
-  const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
+  namespace cc = ge::classic::content;
+  constexpr const char* kFolders[] = {"game-one-", "game-two-", "game-three-"};
   for (const cl::KnownReleasePack& k : cl::kKnownReleasePacks) {
-    const bool first = k.profile == one.id;
-    const std::string folder = std::string(first ? "game-one-" : "game-two-") +
-                               std::string(k.release == "full game" ? "full" : k.release);
-    const fs::path base = root / folder / std::string(first ? one.base_dir : two.base_dir);
-    if (k.pack != "pak0.pak") sized(base / "pak0.pak", 18689235);
+    const cc::Profile* content = cc::find_profile(k.profile);
+    if (content == nullptr) continue;
+    const size_t row = std::min<size_t>(size_t(content - cc::kProfiles), std::size(kFolders) - 1);
+    const std::string folder =
+        std::string(kFolders[row]) + std::string(k.release == "full game" ? "full" : k.release);
+    const fs::path base = root / folder / std::string(content->base_dir);
+    // A later pack tells its release only beside the game's first pack.
+    const std::string first = cc::pack_name(*content, 0);
+    if (k.pack != first) sized(base / first, 18689235);
     sized(base / std::string(k.pack), k.size);
   }
   fs::create_directories(root / "nquake2" / "music");

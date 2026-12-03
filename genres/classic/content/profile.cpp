@@ -78,6 +78,7 @@ bool same_letters(std::string_view a, std::string_view b) {
 }  // namespace
 
 std::string_view asset_name(const AssetKind& kind, std::string_view path) {
+  if (kind.ext.empty()) return {};  // a kind the game has no files of
   if (path.size() <= kind.dir.size() + kind.ext.size() ||
       !same_letters(path.substr(0, kind.dir.size()), kind.dir) ||
       !same_letters(path.substr(path.size() - kind.ext.size()), kind.ext))
@@ -100,6 +101,7 @@ std::vector<const vfs::PakEntry*> assets_of(const vfs::Pak& pak, const AssetKind
 
 std::span<const uint8_t> palette_of(const Profile& p, std::span<const uint8_t> file) {
   const std::string_view name = p.palette;
+  if (name.empty()) return {};  // a full-colour game
   const bool pcx = name.size() >= 4 && name.substr(name.size() - 4) == ".pcx";
   if (!pcx) return file.size() >= 768 ? file.first(768) : std::span<const uint8_t>{};
   if (file.size() < 128 + 769 || file[0] != 10 || file[file.size() - 769] != 0x0C) return {};

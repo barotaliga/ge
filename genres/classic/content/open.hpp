@@ -10,9 +10,13 @@
 // - **map_textures**: a map carrying its pictures (29, BSP2) gives them; any other family's come
 //   from their wall texture files (`textures/<name>.wal`, brush/wal.hpp); then a PNG or TGA of a
 //   texture's name stands in (`textures/<map>/<name>`, `textures/<name>`, a `*` written `#`).
-// - **open_model** by the file's kind: `.mdl` and `.md2` (morph targets; a `.mdl` skin replaced
-//   by `<model>_<n>.png`, a `.md2`'s skins read from their pictures), `.spr` and `.sp2`, `.bsp`,
-//   and a skeletal `.iqm` (or a file whose first bytes say it is one) posed into frames.
+// - **open_model** by the file's kind: `.mdl`, `.md2` and `.md3` (morph targets; a `.mdl` skin
+//   replaced by `<model>_<n>.png`, a `.md2`'s skins read from their pictures, a `.md3`'s first
+//   picture read in full colour), `.spr` and `.sp2`, `.bsp`, and a skeletal `.iqm` (or a file whose
+//   first bytes say it is one) posed into frames.
+// - **open_picture**: a full-colour picture by the kind its name ends in (`.tga`, `.jpg`, `.png`,
+//   `.pcx`), a `.tga` the files do not hold read from the `.jpg` of the same name: how a game
+//   whose pictures are true colour (Quake III Arena) names them.
 // - **open_sound**: a sound under the content row's sound folder (`sound/`), read from its WAV.
 // - **find_config**: a config file `exec` names, from the files (never a path climbing out).
 // - **open_entity_file**: the first of a list of entity files (`.ent`, a map's entities as text)
@@ -28,6 +32,7 @@
 // ge:keywords content open_model open_sound map_textures map_info find_config open_locations
 // ge:keywords stand_in replacement-texture replacement-skin model-form opened-model wal iqm
 // ge:keywords mixed-files remix load-time open_entity_file entity-file ent-file
+// ge:keywords open_picture tga jpg jpeg full-colour true-colour picture-by-kind md3
 // ge:skill classic shooter
 // ge:test tests/classic_content_open_test.cpp
 #pragma once
@@ -99,6 +104,15 @@ bool open_locations(const SearchPath& files, std::string_view map, ge::classic::
 // or will not parse (the search stops there: the map keeps its own).
 bool open_entity_file(const SearchPath& files, std::span<const std::string> candidates,
                       std::string& text, std::vector<brush::Entity>& parsed, std::string& said);
+// THE PICTURE `name` ("textures/base_wall/concrete.tga", "gfx/2d/bigchars"), read by the kind its
+// name ends in, any letter case: `.tga` (a name with no ending is read as one), `.jpg`, `.png` or
+// `.pcx` (through the file's own palette). A `.tga` the files do not hold, or one that does not
+// read, is read from the `.jpg` of the same name: a map's surfaces name every picture `.tga`
+// whichever of the two its pack keeps. Opaque where the file holds no alpha, rows from the top.
+// Nothing when no file is there (`why` left empty) or it does not read (`why` says which file and
+// what failed); `found` is the path of the file read.
+std::optional<assets::Image> open_picture(const SearchPath& files, std::string_view name,
+                                          std::string* found = nullptr, std::string* why = nullptr);
 // The first picture file of `stems` the files hold, each tried as .png then .tga, read; one that
 // will not read is named (`own` says what is drawn instead) and the next is tried.
 std::optional<assets::Image> stand_in(const SearchPath& files, std::span<const std::string> stems,

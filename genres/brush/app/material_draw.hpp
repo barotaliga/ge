@@ -1,0 +1,143 @@
+// A 46 MAP DRAWN BY ITS MATERIALS, THE CLASSIC PICTURE (quality 0): material_scene.hpp's scene
+// on the GPU, a draw a stage, the way the game's own renderer drew it: in display space, eight
+// bits a channel, every stage blended into the frame as its material says. Nothing of the modern
+// frame is in it (no sky model, no tone curve, no real-time light): the target it fills IS the
+// picture, before the display's brightening (`display_frame`).
+//
+//   MaterialDraw draw;
+//   create_material_draw(device, pipelines, draw, scene, 640, 480);   // at load
+//   pipelines.finish(device);
+//   prepare_material_draw(device, draw, view);                        // a frame
+//   encode_material_draw(draw, pipelines, encoder);
+//   gpu::Image picture = gpu::read_now(device, draw.colour);
+//   display_frame(picture.rgba, scene.look.display_bits);
+//
+// - **One texture a picture**, with the levels the scene prepared; four samplers (repeated or
+//   clamped, through the levels or the first level only), linear within a level and the nearest
+//   level between them.
+// - **One pipeline a state**: the blend's two factors, whether depth is written, the depth test,
+//   the side culled and the depth offset of a decal. Every state a scene's materials use is
+//   built at load.
+// - **A frame** walks the scene's runs in their order; each drawn stage is one draw whose record
+//   (`fill_stage`) is its instance number. The frame has no alpha of its own: a blend that reads
+//   the frame's alpha reads 1.
+// - **The eye** is the game's: an origin in map units, pitch, yaw and roll in degrees (pitch
+//   down, yaw from +x toward +y), the two fields of view in degrees.
+//
+// - **The sky** is drawn first, at the far plane: for each sky run the box faces its polygons
+//   cover (`sky_faces`), with the box's pictures at the light scale, then the material's stages
+//   as cloud layers; both from a small vertex buffer written each frame.
+//
+// - **Fog**: a run lying in a fog volume is covered, after its stages, by one more draw of the
+//   fog's colour through the fog picture (where its material takes one); its blended stages fade
+//   at their vertices.
+// - **Deforms** are the vertex shader's; a sprite material's faces are rebuilt on the CPU each
+//   frame and drawn from the frame's own buffers, as the sky is.
+//
+// - **A brush model** (a door, a lift) is drawn where the view places it (`PlacedModel`), its
+//   stages worked out in its own space; one the view does not place is not drawn.
+//
+// ge:summary A 46 map drawn by its materials on the GPU: a draw a stage, display space, 8 bits
+// ge:keywords material draw material-draw quality-0 classic-picture stage blend pipeline sampler
+// ge:keywords create_material_draw prepare_material_draw encode_material_draw display_frame
+// ge:keywords material-view eye fov q3
+// ge:skill brush render
+// ge:test tests/brush_material_scene_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <map>
+#include <span>
+#include <tuple>
+#include <vector>
+
+#include "brush/app/material_scene.hpp"
+#include "gpu/device.hpp"
+#include "gpu/pipeline.hpp"
+#include "gpu/target.hpp"
+
+namespace ge::brush::app {
+
+// One of the map's brush models where a game has it this frame.
+struct PlacedModel {
+  uint32_t model = 0;  // Map::models; 0 (the world) is always drawn in place
+  float origin[3] = {};
+  float pitch = 0, yaw = 0, roll = 0;  // degrees
+};
+
+struct MaterialView {
+  float eye[3] = {};
+  float pitch = 0, yaw = 0, roll = 0;  // degrees
+  float fov_x = 90, fov_y = 73.74f;    // degrees
+  float seconds = 0;                   // the materials' clock
+  float near_units = 4;
+  // The brush models to draw, in the game's entity order: of two models' surfaces of one
+  // material, the earlier one's are drawn first, the world's last.
+  std::span<const PlacedModel> models;
+};
+
+// The view's rows: map units to clip space (depth 0 at the near plane, 1 at `far_units`).
+void material_clip_rows(const MaterialView& view, float far_units, float rows[4][4]);
+
+// The finished frame brightened as the display does it: every colour byte shifted up `bits`,
+// clamped at 255; alpha left.
+void display_frame(std::span<uint8_t> rgba, int bits);
+
+struct MaterialDraw {
+  const MaterialScene* scene = nullptr;
+  uint32_t width = 0, height = 0;
+  gpu::Target colour;  // RGBA8Unorm: the picture before `display_frame`
+  wgpu::Texture depth;
+  wgpu::TextureView depth_view;
+  wgpu::Buffer vertices, indices, frame, records;
+  // A frame's own geometry: the sky's box faces and cloud layers, sprites turned to the eye.
+  wgpu::Buffer own_vertices, own_indices;
+  std::vector<SceneVertex> own_staged;
+  std::vector<uint32_t> own_index_staged;
+  uint32_t sky_room = 0;                // sky runs the buffers hold
+  uint32_t sprite_room = 0;             // and sprite faces
+  uint64_t own_vertex_room = 0;         // vertices the frame's own buffers hold
+  std::vector<wgpu::Texture> textures;  // in step with the scene's pictures
+  std::vector<wgpu::TextureView> views;
+  wgpu::Sampler samplers[2][2];  // [clamped][through its levels]
+  wgpu::BindGroupLayout frame_layout, pair_layout;
+  wgpu::BindGroup frame_group;
+  std::map<std::pair<uint32_t, uint32_t>, wgpu::BindGroup> pairs;  // by the two pictures bound
+  // A state's pipeline: source factor, destination factor, depth written, depth test (0 off,
+  // 1 not behind, 2 equal), cull (Cull's number), decal offset.
+  using State = std::tuple<uint8_t, uint8_t, bool, uint8_t, uint8_t, bool>;
+  std::map<State, uint32_t> pipelines;
+  // A frame's draws, in order.
+  struct Call {
+    uint32_t pipeline = 0;
+    uint32_t first_picture = 0, second_picture = 0;
+    uint32_t first = 0, count = 0;  // indices
+    bool own = false;               // from the frame's own buffers
+  };
+  std::vector<Call> calls;
+  // What a frame draws before it is ordered: a run, for the world (`placed` −1) or a placed model.
+  struct Item {
+    uint32_t order = 0, rank = 0;
+    int32_t fog = -1;
+    uint32_t run = 0;
+    int32_t placed = -1;
+  };
+  std::vector<Item> items;
+  std::vector<ScenePlace> places;                 // in step with the view's models
+  std::vector<std::vector<uint32_t>> model_runs;  // by model, the scene's runs
+  std::vector<StageRecord> staged;
+  uint32_t record_room = 0;
+  uint32_t sky_faces_drawn = 0;  // of the last frame prepared
+  uint32_t fog_passes = 0, sprites_drawn = 0;
+};
+
+// Everything built at load; `pipelines.finish` after it.
+void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, MaterialDraw& draw,
+                          const MaterialScene& scene, uint32_t width, uint32_t height);
+// A frame's records and draws for `view`.
+void prepare_material_draw(gpu::Device& device, MaterialDraw& draw, const MaterialView& view);
+// The frame drawn into `draw.colour`.
+void encode_material_draw(gpu::Device& device, MaterialDraw& draw,
+                          const gpu::PipelineSet& pipelines, wgpu::CommandEncoder& encoder);
+
+}  // namespace ge::brush::app
