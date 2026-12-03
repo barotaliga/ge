@@ -6,6 +6,7 @@
 // ge:skill classicenhance
 // ge:test tests/shooters_edge_classicenhance_pipeline_test.cpp
 #include "shooters_edge/classicenhance/lightmaps.hpp"
+#include "brush/srgb.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -58,10 +59,7 @@ assets::Image pack_lightmaps(const brush::Map& map, int max_width) {
 
 namespace {
 
-double linear_of(uint8_t v) {
-  const double c = v / 255.0;
-  return c <= 0.04045 ? c / 12.92 : core::libm::pow((c + 0.055) / 1.055, 2.4);
-}
+double linear_of(uint8_t v) { return brush::srgb_decode(v); }
 
 }  // namespace
 

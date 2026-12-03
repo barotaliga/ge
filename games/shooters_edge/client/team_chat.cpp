@@ -9,6 +9,7 @@
 #include "shooters_edge/client/game_values.hpp"
 #include "shooters_edge/client/team_macros.hpp"
 
+#include "classic/protocol/wire.hpp"
 #include "console/cfg.hpp"
 #include "console/clock_macros.hpp"
 #include "shooters_edge/client/demo.hpp"
@@ -525,65 +526,26 @@ std::string fit(const std::string& t, size_t width, char align) {
   return t + std::string(pad, ' ');
 }
 
-int hex(char ch) {
-  if (ch >= '0' && ch <= '9') return ch - '0';
-  if (ch >= 'a' && ch <= 'f') return ch - 'a' + 10;
-  if (ch >= 'A' && ch <= 'F') return ch - 'A' + 10;
-  return -1;
-}
+// The fun pairs: the letter after a `$` and the glyph of the game's font it stands for (the
+// coloured dots, the bar's pieces, the brackets, the arrows); `$$` and `$^` are the signs
+// themselves. A digit is the font's second set of digits (`kFunDigits` on).
+struct FunPair {
+  char letter;
+  int glyph;
+};
+constexpr FunPair kFunPairs[] = {
+    {'\\', 0x0D}, {':', 0x0A}, {'[', 0x10}, {']', 0x11}, {'G', 0x86}, {'R', 0x87},
+    {'Y', 0x88},  {'B', 0x89}, {'W', 0x84}, {'(', 0x80}, {'=', 0x81}, {')', 0x82},
+    {'a', 0x83},  {'b', 0x8B}, {'c', 0x8D}, {'d', 0x8D}, {'<', 0x1D}, {'-', 0x1E},
+    {'>', 0x1F},  {',', 0x1C}, {'.', 0x9C}, {'$', '$'},  {'^', '^'},
+};
+constexpr int kFunDigits = 0x12;
 
 // The glyph a fun pair selects, -1 when `ch` after a `$` names none.
 int fun_glyph(char ch) {
-  switch (ch) {
-    case '\\':
-      return 0x0D;
-    case ':':
-      return 0x0A;
-    case '[':
-      return 0x10;
-    case ']':
-      return 0x11;
-    case 'G':
-      return 0x86;
-    case 'R':
-      return 0x87;
-    case 'Y':
-      return 0x88;
-    case 'B':
-      return 0x89;
-    case 'W':
-      return 0x84;
-    case '(':
-      return 0x80;
-    case '=':
-      return 0x81;
-    case ')':
-      return 0x82;
-    case 'a':
-      return 0x83;
-    case 'b':
-      return 0x8B;
-    case 'c':
-    case 'd':
-      return 0x8D;
-    case '<':
-      return 0x1D;
-    case '-':
-      return 0x1E;
-    case '>':
-      return 0x1F;
-    case ',':
-      return 0x1C;
-    case '.':
-      return 0x9C;
-    case '$':
-      return '$';
-    case '^':
-      return '^';
-    default:
-      break;
-  }
-  if (ch >= '0' && ch <= '9') return ch - '0' + 0x12;
+  if (ch >= '0' && ch <= '9') return kFunDigits + (ch - '0');
+  for (const FunPair& pair : kFunPairs)
+    if (pair.letter == ch) return pair.glyph;
   return -1;
 }
 
@@ -690,8 +652,8 @@ std::string fun_characters(std::string_view text, bool chat) {
     if (ch == '$' && i + 1 < text.size()) {
       const char next = text[i + 1];
       if (next == 'x') {
-        const int hi = i + 2 < text.size() ? hex(text[i + 2]) : -1;
-        const int lo = i + 3 < text.size() ? hex(text[i + 3]) : -1;
+        const int hi = i + 2 < text.size() ? ge::classic::protocol::hex_value(text[i + 2]) : -1;
+        const int lo = i + 3 < text.size() ? ge::classic::protocol::hex_value(text[i + 3]) : -1;
         if (hi >= 0 && lo >= 0) {
           const int b = hi * 16 + lo;
           out += b == 0 ? ' ' : static_cast<char>(b);

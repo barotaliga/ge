@@ -4,6 +4,7 @@
 // ge:skill render shooter
 // ge:test tests/shooters_edge_effects_test.cpp
 #include "shooters_edge/app/effects.hpp"
+#include "brush/srgb.hpp"
 
 #include <algorithm>
 #include <array>
@@ -31,8 +32,6 @@ constexpr int kRamp3[6] = {109, 107, 6, 5, 4, 3};
 
 double rnd(Rng& r, double lo, double hi) { return ge::core::range(r, lo, hi); }
 int pick(Rng& r, int n) { return std::min(int(rnd(r, 0, n)), n - 1); }
-
-double to_linear(double c) { return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4); }
 
 float grey_of(const float rgb[3]) { return 0.2126f * rgb[0] + 0.7152f * rgb[1] + 0.0722f * rgb[2]; }
 
@@ -90,7 +89,7 @@ void palette_rgb(Palette pal, int index, float out[3]) {
   index = std::clamp(index, 0, 255);
   for (int k = 0; k < 3; ++k) {
     const double c = pal.size() >= 768 ? pal[size_t(index) * 3 + size_t(k)] / 255.0 : index / 255.0;
-    out[k] = float(to_linear(c));
+    out[k] = float(ge::brush::srgb_decode(c));
   }
 }
 
@@ -766,26 +765,30 @@ bool explosion_light(const double p[3], double age, Light* out) {
 
 void dynamic_light_at(std::span<const Light> lights, const double w[3], double strength,
                       double rgb[3], double toward[3], int self) {
-  for (int c = 0; c < 3; c++) rgb[c] = toward[c] = 0;
   constexpr double kLevelLuxel = 128.0 / 255.0;  // a light's level of 1, in the probe's units
-  double way[3] = {0, 0, 0};
-  for (const Light& l : lights) {
-    if (self != 0 && l.entity == self) continue;
-    const double v[3] = {l.pos[0] - w[0], l.pos[1] - w[1], l.pos[2] - w[2]};
-    const double dist = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-    if (l.radius <= 0 || dist >= l.radius) continue;
-    const double f = (1 - dist / l.radius) * strength * l.boost * kLevelLuxel;
-    double lum = 0;
+  const auto length = [](const double v[3]) {
+    return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+  };
+  std::fill_n(rgb, 3, 0.0);
+  std::fill_n(toward, 3, 0.0);
+  double pull[3] = {0, 0, 0};  // where the light comes from, each lamp weighed by what it gives
+  for (const Light& lamp : lights) {
+    if (self != 0 && lamp.entity == self) continue;
+    const double away[3] = {lamp.pos[0] - w[0], lamp.pos[1] - w[1], lamp.pos[2] - w[2]};
+    const double far = length(away);
+    if (lamp.radius <= 0 || far >= lamp.radius) continue;
+    const double gain = (1 - far / lamp.radius) * strength * lamp.boost * kLevelLuxel;
+    double given = 0;
     for (int c = 0; c < 3; c++) {
-      rgb[c] += l.colour[c] * f;
-      lum += l.colour[c] * f;
+      const double add = lamp.colour[c] * gain;
+      rgb[c] += add;
+      given += add;
     }
-    if (dist > 1e-6)
-      for (int c = 0; c < 3; c++) way[c] += v[c] / dist * lum;
+    if (far > 1e-6)
+      for (int c = 0; c < 3; c++) pull[c] += away[c] / far * given;
   }
-  const double len = std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
-  if (len > 1e-9)
-    for (int c = 0; c < 3; c++) toward[c] = way[c] / len;
+  if (const double size = length(pull); size > 1e-9)
+    for (int c = 0; c < 3; c++) toward[c] = pull[c] / size;
 }
 
 double fade_hurt(double hurt, double dt) { return std::max(hurt - kHurtFade * dt, 0.0); }

@@ -35,21 +35,39 @@ constexpr int kRotate[25] = {0,  1,  62, 28, 27, 36, 44, 6,  55, 20, 3,  10, 43,
 
 uint64_t rotl(uint64_t v, int n) { return n == 0 ? v : (v << n) | (v >> (64 - n)); }
 
-void keccak(uint64_t a[25]) {
-  for (const uint64_t rc : kRound) {
-    uint64_t c[5];
-    for (int x = 0; x < 5; x++) c[x] = a[x] ^ a[x + 5] ^ a[x + 10] ^ a[x + 15] ^ a[x + 20];
-    for (int x = 0; x < 5; x++) {
-      const uint64_t d = c[(x + 4) % 5] ^ rotl(c[(x + 1) % 5], 1);
-      for (int y = 0; y < 25; y += 5) a[x + y] ^= d;
-    }
-    uint64_t b[25];
+// The state as the standard draws it: five columns (x) by five rows (y) of lanes, lane (x, y) at
+// x + 5y.
+struct Lanes {
+  uint64_t* lane;
+  uint64_t& at(int x, int y) { return lane[x % 5 + 5 * (y % 5)]; }
+};
+
+// Each column's parity folded into its two neighbours' lanes: what a column takes is worked out
+// once, then laid over the whole state lane by lane.
+void mix_columns(Lanes s) {
+  std::array<uint64_t, 5> parity{}, taken{};
+  for (int lane = 0; lane < 25; lane++) parity[lane % 5] ^= s.lane[lane];
+  for (int x = 0; x < 5; x++) taken[x] = rotl(parity[(x + 1) % 5], 1) ^ parity[(x + 4) % 5];
+  for (int lane = 0; lane < 25; lane++) s.lane[lane] ^= taken[lane % 5];
+}
+
+// Every lane turned by its own amount and moved to its new place, then each row's lanes mixed
+// with the two beside them.
+void turn_and_mix_rows(Lanes s) {
+  uint64_t moved_store[25];
+  Lanes moved{moved_store};
+  for (int x = 0; x < 5; x++)
+    for (int y = 0; y < 5; y++) moved.at(y, 2 * x + 3 * y) = rotl(s.at(x, y), kRotate[x + 5 * y]);
+  for (int y = 0; y < 5; y++)
     for (int x = 0; x < 5; x++)
-      for (int y = 0; y < 5; y++)
-        b[y + 5 * ((2 * x + 3 * y) % 5)] = rotl(a[x + 5 * y], kRotate[x + 5 * y]);
-    for (int y = 0; y < 25; y += 5)
-      for (int x = 0; x < 5; x++) a[x + y] = b[x + y] ^ (~b[(x + 1) % 5 + y] & b[(x + 2) % 5 + y]);
-    a[0] ^= rc;
+      s.at(x, y) = moved.at(x, y) ^ (~moved.at(x + 1, y) & moved.at(x + 2, y));
+}
+
+void keccak(uint64_t a[25]) {
+  for (const uint64_t round : kRound) {
+    mix_columns(Lanes{a});
+    turn_and_mix_rows(Lanes{a});
+    a[0] ^= round;
   }
 }
 

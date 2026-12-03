@@ -359,9 +359,18 @@ void draw_eyes(void* ctx, cl::Listen& l) {
 
 bool parse_spot(const std::string& text, Spot& s) {
   if (text.empty()) return true;
-  float v[4] = {};
-  if (std::sscanf(text.c_str(), "%f,%f,%f,%f", &v[0], &v[1], &v[2], &v[3]) != 4) return false;
-  s = {true, {v[0], v[1], v[2]}, v[3]};
+  float numbers[4] = {};  // x, y, z, yaw with commas between
+  const char* at = text.c_str();
+  for (float& number : numbers) {
+    char* after = nullptr;
+    number = std::strtof(at, &after);
+    const bool last = &number == &numbers[3];
+    if (after == at || (!last && *after != ',')) return false;
+    at = last ? after : after + 1;
+  }
+  s.set = true;
+  s.at = {numbers[0], numbers[1], numbers[2]};
+  s.yaw = numbers[3];
   return true;
 }
 
