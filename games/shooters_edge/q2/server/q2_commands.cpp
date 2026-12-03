@@ -153,44 +153,73 @@ void say(Q2Server& s, int slot, std::string text, bool team) {
   s.console.push_back(line.substr(0, line.size() - 1));
 }
 
+// One of `give`'s stocks: the word that asks for it (the line's first word when a number may
+// follow, else the whole line), and what it hands over; `amount` is the number typed after the
+// word, or null.
+struct Stock {
+  std::string_view word;
+  bool takes_amount;
+  void (*hand)(Q2Server& s, int slot, const std::string* amount);
+};
+
+void hand_health(Q2Server& s, int slot, const std::string* amount) {
+  Q2Player& p = s.players[slot];
+  const int points =
+      amount != nullptr ? std::max(1, std::atoi(amount->c_str())) : p.body.max_health;
+  p.health = static_cast<float>(points);
+  p.body.health = static_cast<int>(p.health);
+}
+
+void hand_weapons(Q2Server& s, int slot, const std::string*) {
+  SqBody& b = s.players[slot].body;
+  b.ammo[int(SqAmmo::grenades)]++;  // the hand grenades, a weapon held while stocked
+  for (int item = 0; item < kSqItemCount; item++)
+    b.counts[item] += kSqItems[item].kind == SqKind::weapon ? 1 : 0;
+}
+
+void hand_ammo(Q2Server& s, int slot, const std::string*) {
+  SqBody& b = s.players[slot].body;
+  std::copy(b.max_ammo + 1, b.max_ammo + kSqAmmoKinds, b.ammo + 1);
+}
+
+void hand_armour(Q2Server& s, int slot, const std::string*) {
+  SqBody& b = s.players[slot].body;
+  b.armour_count = kSqArmours[int(SqArmour::body)].maximum;
+  b.armour = SqArmour::body;
+}
+
+constexpr Stock kStocks[] = {
+    {"health", true, hand_health},
+    {"weapons", false, hand_weapons},
+    {"ammo", false, hand_ammo},
+    {"armor", false, hand_armour},
+};
+
+// What `give all` adds to every stock: the power shield as a pickup (always one more, by the
+// pickup rules), and every powerup, key and pack held once.
+void hand_the_rest(Q2Server& s, int slot) {
+  Q2Player& p = s.players[slot];
+  if (const int shield = sq_item_named("Power Shield"); shield >= 0 && p.alive)
+    sq_give(s, slot, shield);
+  for (int item = 0; item < kSqItemCount; item++) {
+    const SqKind kind = kSqItems[item].kind;
+    if (kind == SqKind::powerup || kind == SqKind::key || kind == SqKind::pack)
+      p.body.counts[item] = 1;
+  }
+}
+
 // `give`'s forms, the cheat already allowed.
 void give(Q2Server& s, int slot, const std::vector<std::string>& w, const std::string& rest) {
   Q2Player& p = s.players[slot];
   SqBody& b = p.body;
-  const bool all = fold_is(rest, "all");
   const std::string first = w.size() > 1 ? w[1] : std::string();
-  if (all || fold_is(first, "health")) {
-    if (!all && w.size() == 3) {
-      p.health = static_cast<float>(std::max(1, std::atoi(w[2].c_str())));
-    } else {
-      p.health = static_cast<float>(b.max_health);
-    }
-    b.health = static_cast<int>(p.health);
-    if (!all) return;
+  if (fold_is(rest, "all")) {
+    for (const Stock& stock : kStocks) stock.hand(s, slot, nullptr);
+    return hand_the_rest(s, slot);
   }
-  if (all || fold_is(rest, "weapons")) {
-    for (int i = 0; i < kSqItemCount; i++)
-      if (kSqItems[i].kind == SqKind::weapon) b.counts[i]++;
-    b.ammo[int(SqAmmo::grenades)]++;  // the hand grenades, a weapon held while stocked
-    if (!all) return;
-  }
-  if (all || fold_is(rest, "ammo")) {
-    for (int k = 1; k < kSqAmmoKinds; k++) b.ammo[k] = b.max_ammo[k];
-    if (!all) return;
-  }
-  if (all || fold_is(rest, "armor")) {
-    b.armour = SqArmour::body;
-    b.armour_count = kSqArmours[int(SqArmour::body)].maximum;
-    if (!all) return;
-  }
-  if (all) {  // the power shield as a pickup; every powerup, key and pack held once
-    const int shield = sq_item_named("Power Shield");  // always one more, by the pickup rules
-    if (shield >= 0 && p.alive) sq_give(s, slot, shield);
-    for (int i = 0; i < kSqItemCount; i++) {
-      const SqKind k = kSqItems[i].kind;
-      if (k == SqKind::powerup || k == SqKind::key || k == SqKind::pack) b.counts[i] = 1;
-    }
-    return;
+  for (const Stock& stock : kStocks) {
+    if (!fold_is(stock.takes_amount ? first : rest, stock.word)) continue;
+    return stock.hand(s, slot, stock.takes_amount && w.size() == 3 ? &w[2] : nullptr);
   }
   // An item by its pickup name: the whole text, else its first word with a count after it.
   int item = sq_item_named(rest);

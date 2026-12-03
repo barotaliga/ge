@@ -39,6 +39,18 @@ inline constexpr Q2Puff kQ2Puffs[] = {
     {14, "te_bullet_sparks", 6, 0xe0},  {26, "te_greenblood", 30, 0xdf},  // a pack's gekk
 };
 
+// A splash's kinds in the wire's order: our rules' effect name and the first colour of its
+// palette run (none, sparks, blue water, brown mud, green slime, lava, blood).
+struct Q2Splash {
+  std::string_view name;
+  int colour;
+};
+inline constexpr Q2Splash kQ2Splashes[] = {
+    {"te_splash", 0x00},       {"te_splash_sparks", 0xe0}, {"te_splash_water", 0xb0},
+    {"te_splash_mud", 0x50},   {"te_splash_slime", 0xd0},  {"te_splash_lava", 0xe0},
+    {"te_splash_blood", 0xe8},
+};
+
 // The puff of kind byte `code`, or null.
 constexpr const Q2Puff* q2_puff(int code) {
   for (const Q2Puff& p : kQ2Puffs)

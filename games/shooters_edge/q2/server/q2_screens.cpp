@@ -40,9 +40,9 @@ enum class Steps : uint8_t { usable, weapons, powerups };
 bool in_steps(int n, Steps k, gc::Q2Pack pack) {
   using Stops = bool (*)(int n, gc::Q2Pack pack);
   static constexpr Stops kStops[] = {
-      [](int item, gc::Q2Pack of) { return static_cast<bool>(sq_selects(item, of)); },
-      [](int item, gc::Q2Pack of) { return static_cast<bool>(sq_weapon_numbered(item, of)); },
-      [](int item, gc::Q2Pack of) { return static_cast<bool>(sq_powerup_numbered(item, of)); },
+      [](int item, gc::Q2Pack of) { return static_cast<bool>(sq_numbered(item, of).selects); },
+      [](int item, gc::Q2Pack of) { return static_cast<bool>(sq_numbered(item, of).weapon); },
+      [](int item, gc::Q2Pack of) { return static_cast<bool>(sq_numbered(item, of).powerup); },
   };
   const auto kind = static_cast<size_t>(k);
   return kind < std::size(kStops) && kStops[kind](n, pack);
@@ -150,7 +150,7 @@ bool screens_command(Q2Server& s, int slot, const std::string& cmd) {
       fight_print(s, slot, use ? "No item to use.\n" : "No item to drop.\n");
     else
       fight_command(s, slot, use ? "use" : "drop",
-                    std::string(sq_item_name(p.body.selected, s.opt.pack)));
+                    std::string(sq_numbered(p.body.selected, s.opt.pack).name));
     return true;
   }
   if (cmd == "score" || cmd == "help") p.inven_open = false;

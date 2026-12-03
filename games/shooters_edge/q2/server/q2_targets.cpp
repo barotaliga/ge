@@ -523,14 +523,20 @@ void clock_think(Q2Server& s, int i) {
   s.entities[size_t(i)].tick_at = s.level_time + 1;
 }
 
+// THE LASERS' COLOURS, the game's own: the spawn flag that picks each (red, green, blue, yellow,
+// orange) and its four palette indices, low byte first.
+struct LaserColour {
+  int flag;
+  uint32_t shades;
+};
+constexpr LaserColour kLaserColours[] = {
+    {2, 0xF2F2F0F0u}, {4, 0xD0D1D2D3u}, {8, 0xF3F3F1F1u}, {16, 0xDCDDDEDFu}, {32, 0xE0E1E2E3u}};
+
 // A laser's colour by its spawn flags (the first of red, green, blue, yellow, orange): four
 // palette indices, low byte first, one of which a viewer draws each frame; 0 with none.
 uint32_t laser_colour(int spawnflags) {
-  if ((spawnflags & 2) != 0) return 0xF2F2F0F0u;
-  if ((spawnflags & 4) != 0) return 0xD0D1D2D3u;
-  if ((spawnflags & 8) != 0) return 0xF3F3F1F1u;
-  if ((spawnflags & 16) != 0) return 0xDCDDDEDFu;
-  if ((spawnflags & 32) != 0) return 0xE0E1E2E3u;
+  for (const LaserColour& c : kLaserColours)
+    if ((spawnflags & c.flag) != 0) return c.shades;
   return 0;
 }
 

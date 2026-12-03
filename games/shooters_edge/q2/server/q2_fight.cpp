@@ -1616,25 +1616,22 @@ namespace {
 // A shot in flight as the world names it: what explodes, what bounces first, what glows; the
 // hitscan kinds never fly.
 WorldShot shot_kind(SqShot k) {
-  switch (k) {
-    case SqShot::rocket:
-    case SqShot::heat_rocket:
-    case SqShot::plasma:
-      return WorldShot::rocket;
-    case SqShot::grenade:
-    case SqShot::hand_grenade:
-      return WorldShot::grenade;
-    case SqShot::bolt:
-    case SqShot::blue_bolt:
-    case SqShot::green_bolt:
-    case SqShot::ripper:
-    case SqShot::spit:
-      return WorldShot::bolt;
-    case SqShot::bfg:
-      return WorldShot::ball;
-    default:
-      return WorldShot::none;
-  }
+  static constexpr std::pair<SqShot, WorldShot> kFlights[] = {
+      {SqShot::rocket, WorldShot::rocket},
+      {SqShot::heat_rocket, WorldShot::rocket},
+      {SqShot::plasma, WorldShot::rocket},
+      {SqShot::grenade, WorldShot::grenade},
+      {SqShot::hand_grenade, WorldShot::grenade},
+      {SqShot::bolt, WorldShot::bolt},
+      {SqShot::blue_bolt, WorldShot::bolt},
+      {SqShot::green_bolt, WorldShot::bolt},
+      {SqShot::ripper, WorldShot::bolt},
+      {SqShot::spit, WorldShot::bolt},
+      {SqShot::bfg, WorldShot::ball},
+  };
+  for (const auto& [shot, as] : kFlights)
+    if (shot == k) return as;
+  return WorldShot::none;
 }
 
 }  // namespace

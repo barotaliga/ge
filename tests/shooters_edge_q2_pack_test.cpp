@@ -81,9 +81,9 @@ TEST(the_base_game_s_item_numbers_are_unchanged) {
   // The kinds by name match the base list's ranges: the weapons 7..17, the power-ups with a use
   // 23..27, and what a pickup selects: the power armours too.
   for (int n = 0; n < sv::kSqItemNumbers; n++) {
-    CHECK(sv::sq_weapon_numbered(n) == (n >= 7 && n <= 17));
-    CHECK(sv::sq_powerup_numbered(n) == (n >= 23 && n <= 27));
-    CHECK(sv::sq_selects(n) == ((n >= 5 && n <= 17) || (n >= 23 && n <= 27)));
+    CHECK(sv::sq_numbered(n).weapon == (n >= 7 && n <= 17));
+    CHECK(sv::sq_numbered(n).powerup == (n >= 23 && n <= 27));
+    CHECK(sv::sq_numbered(n).selects == ((n >= 5 && n <= 17) || (n >= 23 && n <= 27)));
   }
   // The armour worn counts under its own number only.
   sv::SqBody b;
@@ -114,10 +114,10 @@ TEST(ground_zero_numbers_its_items_in_its_own_order) {
   // The pack's rows are not found in the base game.
   CHECK(sv::sq_item("weapon_etf_rifle") < 0);
   CHECK(sv::sq_number_of("weapon_etf_rifle") == 0);
-  CHECK(sv::sq_weapon_numbered(12, gz));   // the ETF rifle
-  CHECK(sv::sq_weapon_numbered(30, gz));   // the tesla, thrown like a grenade
-  CHECK(!sv::sq_weapon_numbered(28, gz));  // flechettes
-  CHECK(sv::sq_powerup_numbered(43, gz));  // double damage
+  CHECK(sv::sq_numbered(12, gz).weapon);   // the ETF rifle
+  CHECK(sv::sq_numbered(30, gz).weapon);   // the tesla, thrown like a grenade
+  CHECK(!sv::sq_numbered(28, gz).weapon);  // flechettes
+  CHECK(sv::sq_numbered(43, gz).powerup);  // double damage
 }
 
 TEST(ground_zero_s_body_carries_its_ammo) {
