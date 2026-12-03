@@ -77,6 +77,15 @@ TEST(an_item_a_shot_and_a_hook_land_in_their_lists_where_their_paths_put_them) {
   CHECK(scene.shots[0].origin.x == 450 && scene.shots[0].velocity.x == 900);
   CHECK(scene.shots[0].weapon == cl::kQ3RocketLauncher && scene.shots[0].owner == 2);
   CHECK(!scene.shots[0].hook && scene.shots[1].hook);
+  CHECK(scene.shots[0].launch.x == 900 && !scene.shots[0].resting && scene.shots[1].resting);
+  // A grenade in its arc falls faster than it was thrown, and keeps the way it left.
+  cl::Q3EntityState grenade = entity(43, cl::kQ3KindMissile);
+  grenade.pos.kind = cl::kQ3TrGravity;
+  grenade.pos.time = 2000;
+  grenade.pos.delta[0] = 300, grenade.pos.delta[2] = 200;
+  client::q3_scene_add(scene, grenade);
+  CHECK(scene.shots[2].launch.z == 200 && scene.shots[2].velocity.z < 200);
+  CHECK(scene.items.empty() || scene.items[0].back_ms == -1);
 }
 
 TEST(what_is_hidden_or_only_an_event_or_a_trigger_is_in_no_list) {

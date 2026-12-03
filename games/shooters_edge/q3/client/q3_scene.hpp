@@ -69,6 +69,7 @@ struct Q3SceneItem {
   int32_t item = 0;  // the item table's row
   ge::shooter::Vec3f origin{};
   ge::shooter::Vec3f angles{};
+  int32_t back_ms = -1;  // ms since it came back for taking; -1: it was not seen to
 };
 
 struct Q3SceneShot {
@@ -79,6 +80,8 @@ struct Q3SceneShot {
   ge::shooter::Vec3f origin{};
   ge::shooter::Vec3f angles{};
   ge::shooter::Vec3f velocity{};  // units a second
+  ge::shooter::Vec3f launch{};    // units a second: the way it left, kept while it arcs
+  bool resting = false;           // it lies where it stopped
 };
 
 struct Q3SceneLight {
