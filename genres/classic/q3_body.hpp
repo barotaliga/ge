@@ -31,6 +31,7 @@
 // ge:test tests/classic_q3_body_test.cpp
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 
@@ -139,16 +140,13 @@ inline Q3Hurt q3_hurt(Q3PlayerState& ps, const Q3Blow& blow, Q3Target target = {
 // The distance from a blast's middle to the nearest point of a box (0 inside it).
 inline float q3_blast_distance(ge::shooter::Vec3f origin, ge::shooter::Vec3f box_min,
                                ge::shooter::Vec3f box_max) {
-  ge::shooter::Vec3f v;
-  for (int i = 0; i < 3; ++i) {
-    if (origin[i] < box_min[i])
-      v[i] = box_min[i] - origin[i];
-    else if (origin[i] > box_max[i])
-      v[i] = origin[i] - box_max[i];
-    else
-      v[i] = 0;
+  // From the blast to the box's nearest point; nothing when the blast is inside.
+  ge::shooter::Vec3f gap;
+  for (int axis = 0; axis < 3; ++axis) {
+    const float nearest = std::min(std::max(origin[axis], box_min[axis]), box_max[axis]);
+    gap[axis] = std::abs(origin[axis] - nearest);
   }
-  return ge::shooter::length(v);
+  return ge::shooter::length(gap);
 }
 
 // What a blast of `damage` and `radius` deals at `distance`: -1 out of reach, else the points (0
@@ -177,9 +175,13 @@ inline constexpr int32_t kQ3PowerFirstSeconds = 45, kQ3PowerFirstSpread = 15;
 
 // Whether a player's box at `ps.origin` touches an item at `item` (ducking is not counted).
 inline bool q3_touches_item(const Q3PlayerState& ps, ge::shooter::Vec3f item) {
-  return !(ps.origin[0] - item.x > 44 || ps.origin[0] - item.x < -50 ||
-           ps.origin[1] - item.y > 36 || ps.origin[1] - item.y < -36 ||
-           ps.origin[2] - item.z > 36 || ps.origin[2] - item.z < -36);
+  // How far the player may stand from the item along each axis, behind and ahead of it.
+  constexpr float kReach[3][2] = {{-50, 44}, {-36, 36}, {-36, 36}};
+  for (int axis = 0; axis < 3; ++axis) {
+    const float apart = ps.origin[axis] - item[axis];
+    if (apart < kReach[axis][0] || apart > kReach[axis][1]) return false;
+  }
+  return true;
 }
 
 // Whether the player may pick the item of row `item_index` up; `dropped` tells a flag lying
