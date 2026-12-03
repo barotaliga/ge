@@ -13,8 +13,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/q3_defs.hpp"
 #include "net/sim_network.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_tv_face.hpp"
