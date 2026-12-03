@@ -117,7 +117,8 @@ void run(gl::Lab& lab) {
                420};
     for (const Game& g : kGames) {
       gl::Trace trace{std::string(g.name) + "'s set", {}, {}};
-      for (float away = 0; away <= 200; away += 2) {
+      for (int step = 0; step <= 100; ++step) {
+        const float away = float(step * 2);
         const Landed l = land(*g.set, away);
         trace.x.push_back(away);
         trace.y.push_back(push ? l.speed : l.points);

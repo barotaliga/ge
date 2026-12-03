@@ -30,7 +30,8 @@ TEST(a_set_is_found_by_its_games_id_and_by_its_number) {
 
 TEST(quake_iii_arenas_set_counts_as_its_own_rules_do_at_every_distance) {
   const sh::Vec3f at{0, 0, 0};
-  for (float x = 0; x < 200; x += 3.5f) {
+  for (int step = 0; step < 58; ++step) {
+    const float x = float(step) * 3.5f;
     const sh::HitBody b = player({x, 7, 10});
     const float away = cl::q3_blast_distance(at, b.low, b.high);
     const int32_t theirs = cl::q3_blast_points(100, 120, away);
