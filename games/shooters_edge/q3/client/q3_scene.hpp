@@ -26,7 +26,9 @@
 //              mark it leaves on the wall (stamped on the frame it is `fresh`), blood, a
 //              rail's line from the muzzle to where it ended, a shotgun's spread, the flash
 //              of a player arriving or leaving, a body burst apart, the score that rises
-//              over a kill. Made by q3_effects.hpp; a burst's light is in `lights`
+//              over a kill. Made by q3_effects.hpp; a burst's light is in `lights`. `born_ms`
+//              is when it began on the scene's clock, for whatever a drawer seeds or times
+//              by it
 //   lines      a straight shot not yet cut by the world: each of a shotgun's eleven pellets on
 //              the frame its spread is fresh, and the lightning of every figure firing it,
 //              each frame. `to` is as far as the shot reaches; whoever holds the world cuts
@@ -96,7 +98,7 @@ struct Q3SceneLight {
 
 enum class Q3EffectKind : uint8_t {
   burst,  // a shot ended here: `weapon` says which burst, `facing` is the wall's (zero: in the air)
-  blood,  // a body was struck at `at`
+  blood,  // a body was struck at `at`: `owner` is whose (-1 unknown)
   rail,   // a rail's line from `at` (the muzzle) to `to`, in `owner`'s colours
   spread,  // a shotgun fired from `at` towards `to`: the pellets scatter by `number`, its seed
   flash,   // a player arrived or left at `at`
@@ -112,8 +114,13 @@ struct Q3SceneEffect {
   bool fresh = false;  // its first frame: a mark is stamped now, once
   bool ball = false;   // a burst with a ball of fire
   int32_t weapon = 0;
-  int32_t owner = -1;  // the player it is of (a rail's colours), or -1
+  int32_t owner = -1;  // the player it is of: a rail's shooter, the one blood is struck from; or -1
   int32_t number = 0;
+  int32_t born_ms = 0;  // when it began, on the scene's clock
+  // A rail in its shooter's two colours, 0..1: the core in `colour`, the ring round it and the
+  // mark it leaves in `colour2`. The rail's own burst carries the pair too. White when unsaid.
+  std::array<float, 3> colour = {1, 1, 1};
+  std::array<float, 3> colour2 = {1, 1, 1};
   float mark_radius = 0;  // units
   float age = 0;          // 0 new .. 1 gone
   ge::shooter::Vec3f at{};

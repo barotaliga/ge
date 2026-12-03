@@ -56,7 +56,22 @@ Q3LiveEffect born(Q3EffectKind kind, const Q3EffectAsk& ask, int32_t now, int32_
   Q3LiveEffect e;
   e.shown.kind = kind;
   e.shown.at = ask.at;
+  e.shown.born_ms = now;
   e.born_ms = now, e.life_ms = life;
+  return e;
+}
+
+// A colour number as light: one bit a channel.
+std::array<float, 3> rgb(int32_t number) {
+  std::array<float, 3> out{};
+  for (size_t c = 0; c < 3; c++) out[c] = float((number >> c) & 1);
+  return out;
+}
+
+// Blood from `whose` body, where the ask is.
+Q3LiveEffect blood(const Q3EffectAsk& ask, int32_t whose, int32_t now) {
+  Q3LiveEffect e = born(Q3EffectKind::blood, ask, now, kBloodMs);
+  e.shown.owner = whose >= 0 && whose < gc::kQ3MaxClients ? whose : -1;
   return e;
 }
 
@@ -88,10 +103,10 @@ void q3_effects_start(const Q3EffectAsk& ask, int32_t now_ms, std::vector<Q3Live
       burst(ask.weapon, ask, now_ms, live);
       break;
     case gc::kQ3EvBulletHitFlesh:
-      live.push_back(born(Q3EffectKind::blood, ask, now_ms, kBloodMs));
+      live.push_back(blood(ask, ask.parm, now_ms));
       break;
     case gc::kQ3EvMissileHit:
-      live.push_back(born(Q3EffectKind::blood, ask, now_ms, kBloodMs));
+      live.push_back(blood(ask, ask.other, now_ms));
       if (ask.weapon == gc::kQ3GrenadeLauncher || ask.weapon == gc::kQ3RocketLauncher)
         burst(ask.weapon, ask, now_ms, live);
       break;
@@ -99,8 +114,14 @@ void q3_effects_start(const Q3EffectAsk& ask, int32_t now_ms, std::vector<Q3Live
       Q3LiveEffect line = born(Q3EffectKind::rail, ask, now_ms, kRailMs);
       line.shown.at = ask.far, line.shown.to = ask.at;
       line.shown.owner = ask.client, line.shown.weapon = gc::kQ3Railgun;
+      line.shown.colour = rgb(ask.colour), line.shown.colour2 = rgb(ask.colour2);
       live.push_back(line);
-      if (ask.parm != kNoMark) burst(gc::kQ3Railgun, ask, now_ms, live);
+      if (ask.parm != kNoMark) {
+        burst(gc::kQ3Railgun, ask, now_ms, live);
+        live.back().shown.owner = ask.client;
+        live.back().shown.colour = line.shown.colour,
+        live.back().shown.colour2 = line.shown.colour2;
+      }
       break;
     }
     case gc::kQ3EvShotgun: {
