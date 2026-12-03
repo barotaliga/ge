@@ -38,6 +38,7 @@
 // ge:keywords openness sky-mask classic v2 warp fullbright weather wet puddle ripples snow lightning
 // ge:keywords relief normal-map parallax-occlusion pom height-map roughness specular ggx
 // ge:keywords cover cut-out alpha fence see-through
+// ge:keywords entry-point pipeline-a-look fs_lit fs_modern fs_gl fs_soft shader-cut
 // ge:skill brush render
 #include "render/wgsl/frame.wgsl"
 #include "render/wgsl/fall_shelter.wgsl"
@@ -85,7 +86,7 @@ struct Bsp {
   // (Options::reflections, 0 none)
   sky_box: vec4f,
   // how opaque each liquid is (water, slime, lava, a teleporter's face): under 1, its faces are
-  // drawn in the see-through pass (kSeeThrough), a warped face not named for one as water
+  // drawn in the see-through pass (`fs_over_*`), a warped face not named for one as water
   liquid_alpha: vec4f,
   // the flat colours (Options::flat_walls and kin): rgb linear, w 1 on; the walls', the floors'
   // and the sky's
@@ -214,18 +215,12 @@ fn grid_cell(p: vec3f) -> i32 {
   return -1;
 }
 
-// The pipeline's paths: false, every path; true, only v2 lit in real time with no weather (the
-// modern look's usual frame), its lightmaps', rebake's and weather's branches folded away, the
-// picture the same either way. NO PIPELINE SETS IT (bsp_draw.cpp says why): the world is one
-// pipeline until each look is compiled from its own code alone (docs/goals/M75.md).
-override kLitOnly: bool = false;
 // The largest colour the half-float target keeps short of infinity, with a margin.
 const kMaxHalf = 60000.0;
 // A map unit, m (brush/map.hpp's kUnitM).
 const kUnitM = 0.025;
 // THE SEE-THROUGH PASS (bsp_draw.hpp's "bsp.liquids"): the liquids' faces blended over the world
-// drawn, by their kind's `bsp.liquid_alpha`, after the fog.
-override kSeeThrough: bool = false;
+// drawn, by their kind's `bsp.liquid_alpha`, after the fog; a look's `fs_over_*` entry.
 
 const kSolid = 0u;
 const kSky = 1u;
@@ -251,7 +246,26 @@ struct VsIn {
   @location(8) anim: u32,
 };
 
-struct VsOut {
+// A FRAGMENT OF A FACE as every look's code reads it. A pipeline passes between its stages only
+// what its look reads (`ModernIo`, `GlIo`, `SoftIo` below), so no vertex stage writes a value its
+// fragment stage drops; what a look does not pass is 0 here.
+struct Frag {
+  clip: vec4f,
+  world: vec3f,
+  st: vec2f,
+  lm: vec2f,
+  nrm: vec3f,
+  rect: vec4f,
+  kind: u32,
+  lm2: vec2f,
+  styles: u32,
+  // the software look's word for the face (`soft_mips`): its mip, its number above
+  face: u32,
+  // the GL look's ripple, worked out at the corner (texels; `gl_ripple`)
+  ripple: vec2f,
+};
+
+struct ModernIo {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
   @location(1) st: vec2f,
@@ -261,11 +275,45 @@ struct VsOut {
   @location(5) @interpolate(flat) kind: u32,
   @location(6) lm2: vec2f,
   @location(7) @interpolate(flat) styles: u32,
-  // the software look's word for the face (`soft_mips`): its mip, its number above
-  @location(8) @interpolate(flat) face: u32,
-  // the GL look's ripple, worked out at the corner (texels; `gl_ripple`)
-  @location(9) ripple: vec2f,
 };
+
+struct GlIo {
+  @builtin(position) clip: vec4f,
+  @location(0) world: vec3f,
+  @location(1) st: vec2f,
+  @location(2) lm: vec2f,
+  @location(3) nrm: vec3f,
+  @location(4) @interpolate(flat) rect: vec4f,
+  @location(5) @interpolate(flat) kind: u32,
+  @location(6) lm2: vec2f,
+  @location(7) @interpolate(flat) styles: u32,
+  @location(8) ripple: vec2f,
+};
+
+struct SoftIo {
+  @builtin(position) clip: vec4f,
+  @location(0) world: vec3f,
+  @location(1) st: vec2f,
+  @location(2) lm: vec2f,
+  @location(3) nrm: vec3f,
+  @location(4) @interpolate(flat) rect: vec4f,
+  @location(5) @interpolate(flat) kind: u32,
+  @location(6) lm2: vec2f,
+  @location(7) @interpolate(flat) styles: u32,
+  @location(8) @interpolate(flat) face: u32,
+};
+
+fn modern_frag(i: ModernIo) -> Frag {
+  return Frag(i.clip, i.world, i.st, i.lm, i.nrm, i.rect, i.kind, i.lm2, i.styles, 0u, vec2f());
+}
+
+fn gl_frag(i: GlIo) -> Frag {
+  return Frag(i.clip, i.world, i.st, i.lm, i.nrm, i.rect, i.kind, i.lm2, i.styles, 0u, i.ripple);
+}
+
+fn soft_frag(i: SoftIo) -> Frag {
+  return Frag(i.clip, i.world, i.st, i.lm, i.nrm, i.rect, i.kind, i.lm2, i.styles, i.face, vec2f());
+}
 
 // THE GL LOOK'S RIPPLE at a corner whose texels are `st`, at time `t`: each axis pushed by a sine
 // of the other's texels over 8 plus the time, read from a table of 256 steps a turn (the step
@@ -312,9 +360,10 @@ fn moved(vi: u32, pos: vec3f) -> vec4f {
   return vec4f(pos, 1.0);
 }
 
-@vertex
-fn vs_main(v: VsIn, @builtin(vertex_index) vi: u32) -> VsOut {
-  var o: VsOut;
+// A vertex as every look draws it: where its brush model stands now, its texture's frame and
+// flow. `face` and `ripple` are left 0 for the look that passes one.
+fn vertex(v: VsIn, vi: u32) -> Frag {
+  var o: Frag;
   let at = moved(vi, v.pos);
   o.clip = frame.view_proj * vec4f(at.xyz - frame.eye.xyz, 1.0);
   if (at.w < 0.5) {
@@ -327,9 +376,6 @@ fn vs_main(v: VsIn, @builtin(vertex_index) vi: u32) -> VsOut {
   o.nrm = turned(mover_turn, v.nrm);
   o.rect = v.rect;
   o.face = 0u;
-  if (bsp.soft.w > 0.5 && vi < arrayLength(&soft_mips)) {
-    o.face = soft_mips[vi];
-  }
   // An animated texture: the sequence's frame now, from this texture's own place in it.
   let count = (v.anim >> 16u) & 127u;
   if (count > 1u) {
@@ -351,13 +397,39 @@ fn vs_main(v: VsIn, @builtin(vertex_index) vi: u32) -> VsOut {
     o.st.x = o.st.x - o.rect.z * fract(max(bsp.info2.x, 0.0) * rate);
   }
   o.ripple = vec2f();
-  if ((u32(bsp.gl.w) & 8u) != 0u) {
-    o.ripple = gl_ripple(v.st, bsp.sky_turn[0].w);
-  }
   o.kind = v.kind;
   o.lm2 = v.lm2;
   o.styles = v.styles;
   return o;
+}
+
+// THE VERTEX ENTRIES, one a look: the modern look's ("bsp.draw", "bsp.draw.lit", its liquids).
+@vertex
+fn vs_modern(v: VsIn, @builtin(vertex_index) vi: u32) -> ModernIo {
+  let o = vertex(v, vi);
+  return ModernIo(o.clip, o.world, o.st, o.lm, o.nrm, o.rect, o.kind, o.lm2, o.styles);
+}
+
+// The GL look's: the ripple of a liquid's corner with it, when the scene has the look's grid.
+@vertex
+fn vs_gl(v: VsIn, @builtin(vertex_index) vi: u32) -> GlIo {
+  let o = vertex(v, vi);
+  var ripple = vec2f();
+  if ((u32(bsp.gl.w) & 8u) != 0u) {
+    ripple = gl_ripple(v.st, bsp.sky_turn[0].w);
+  }
+  return GlIo(o.clip, o.world, o.st, o.lm, o.nrm, o.rect, o.kind, o.lm2, o.styles, ripple);
+}
+
+// The software look's (and its face numbers' passes): the face's word with it.
+@vertex
+fn vs_soft(v: VsIn, @builtin(vertex_index) vi: u32) -> SoftIo {
+  let o = vertex(v, vi);
+  var face = 0u;
+  if (bsp.soft.w > 0.5 && vi < arrayLength(&soft_mips)) {
+    face = soft_mips[vi];
+  }
+  return SoftIo(o.clip, o.world, o.st, o.lm, o.nrm, o.rect, o.kind, o.lm2, o.styles, face);
 }
 
 // Whether both are finite numbers: tested on the bits (an exponent of all ones is an infinity or
@@ -973,10 +1045,8 @@ fn soft_sky(d: vec3f) -> vec3f {
 // texel taking the far layer's colour; the classic look's software side reads each texel sharp.
 fn classic_sky(d: vec3f) -> vec3f {
   let uv = d.xz * (378.0 / max(length(vec3f(d.x, d.z, 3.0 * d.y)), 1e-6));
-  var t = bsp.info2.x;
-  if ((u32(bsp.gl.w) & 2u) != 0u) {
-    t = bsp.sky_turn[0].w;  // the GL look's own clock for it
-  }
+  // the GL look's own clock for it, when it has one
+  let t = select(bsp.info2.x, bsp.sky_turn[0].w, (u32(bsp.gl.w) & 2u) != 0u);
   let half = vec4f(bsp.sky.x + bsp.sky.z * 0.5, bsp.sky.y, bsp.sky.z * 0.5, bsp.sky.w);
   let near = vec4f(bsp.sky.x, bsp.sky.y, bsp.sky.z * 0.5, bsp.sky.w);
   if (bsp.info.x > 0.5 || bsp.gl.x != 1.0 || (u32(bsp.gl.w) & 2u) != 0u) {
@@ -1424,13 +1494,19 @@ fn ripples(xz: vec2f, t: f32) -> vec2f {
   return tilt * 0.35;
 }
 
-fn weathered(p: vec3f, n: vec3f, albedo: vec3f, eye_dir: vec3f) -> Weathered {
+// A face with no weather on it.
+fn unweathered(n: vec3f, albedo: vec3f) -> Weathered {
   var w: Weathered;
   w.albedo = albedo;
   w.sheen = vec3f();
   w.n = n;
   w.flash = 0.0;
-  if (kLitOnly || bsp.weather.x < 0.5) {
+  return w;
+}
+
+fn weathered(p: vec3f, n: vec3f, albedo: vec3f, eye_dir: vec3f) -> Weathered {
+  var w = unweathered(n, albedo);
+  if (bsp.weather.x < 0.5) {
     return w;
   }
   let fall = bsp.ortho[2].z.xyz;
@@ -1500,14 +1576,18 @@ fn second_view() -> bool {
   return any(frame.planes[5] != vec4f());
 }
 
-// THE FOG: the map's flat fog (render/view.hpp's `FlatFog`) over every face but the sky's mask,
-// a sky face taking its share over the sky; then, under v2, the fog in an area (render/fog.hpp;
-// bsp_fog.hpp's volumes), the dust of a hall, the haze over a pool of lava. With neither, the
-// colour comes back as it came, so a map with no fog draws the bits it drew.
-// The far side's fragments are dropped before they are shaded: most of the mirror's.
-// THE SOFTWARE LOOK'S FACE NUMBERS ("bsp.ids"): the face's number where it is the nearest.
+// THE FRAGMENT STAGE, AN ENTRY A LOOK. A pipeline's entry reaches only its own look's code, so the
+// source a GPU's compiler is handed for it holds nothing of another look (the shader compiler
+// emits what an entry reaches, and no more): `fs_lit` the modern look lit in real time with no
+// weather (its usual frame), `fs_modern` the modern look whole (lightmaps, the rebake, the
+// weather), `fs_gl` the classic look as the 3D cards drew it, `fs_soft` as the software renderers
+// did; `fs_over_*` each look's see-through pass. bsp_draw.cpp picks one a frame from the staged
+// uniforms (`world_look`), so no entry tests which look it is. What the looks share is below as
+// plain functions; tests/brush_bsp_shader_test.cpp holds each entry to its own.
+//
+// The software look's face numbers ("bsp.ids"): the face's number where it is the nearest.
 @fragment
-fn fs_ids(in: VsOut) -> @location(0) vec4f {
+fn fs_ids(in: SoftIo) -> @location(0) vec4f {
   return vec4f(f32(in.face >> 2u), 0.0, 0.0, 1.0);
 }
 
@@ -1515,73 +1595,11 @@ fn fs_ids(in: VsOut) -> @location(0) vec4f {
 // face's run on a row is the whole face's, whatever stands before it, so only the side facing
 // the eye writes.
 @fragment
-fn fs_ids_over(in: VsOut) -> @location(0) vec4f {
+fn fs_ids_over(in: SoftIo) -> @location(0) vec4f {
   if (dot(in.nrm, frame.eye.xyz - in.world) < 0.0) {
     discard;
   }
   return vec4f(f32(in.face >> 2u), 0.0, 0.0, 1.0);
-}
-
-@fragment
-fn fs_main(in: VsOut) -> FsOut {
-  let second = second_view();
-  if (second && dot(frame.planes[5].xyz, in.world) + frame.planes[5].w < 0.0) {
-    discard;
-  }
-  // From above: the ceilings face away and the sky faces go, so the floors show.
-  if (bsp.detail.z > 0.5 && (in.kind == kSky || dot(in.nrm, frame.eye.xyz - in.world) < 0.0)) {
-    discard;
-  }
-  // A liquid face's own opacity (bsp_draw.hpp's Options::face_alpha): a whole one drawn with the
-  // world, a see-through one in the see-through pass.
-  let own = own_alpha(in);
-  if (own < 1.0 && !kSeeThrough) {
-    discard;
-  }
-  if (own >= 1.0 && kSeeThrough && bsp.faces.x > 0.5 && own_kind(in.kind) &&
-      liquid_alpha_of(in.kind) >= 1.0) {
-    discard;
-  }
-  var out = shade(in);
-  // The colour target holds half floats: a brighter texel (a lamp's face under its own lightmap
-  // in daylight units) would store as infinity, which the bloom's average turns to NaN and
-  // spreads over the screen.
-  out.colour = vec4f(min(out.colour.rgb, vec3f(kMaxHalf)), out.colour.a);
-  if (out.mask.x < 0.5) {
-    let d = length(in.world - frame.eye.xyz);
-    var c = flat_fog(out.colour.rgb, select(d, 1e30, in.kind == kSky));
-    if (bsp.info.x > 0.5) {
-      c = area_fog(c, in.clip.xy * frame.size.zw, d);
-    }
-    out.colour = vec4f(c, out.colour.a);
-  }
-  if (second) {
-    if (out.mask.x > 0.5) {
-      out.colour.a = 0.0;
-    }
-  }
-  if (kSeeThrough) {
-    out.colour.a = select(liquid_alpha_of(in.kind), own, own < 1.0);
-    if (in.kind == kGlass || in.kind == kGlassThin || in.kind == kWarpGlass ||
-        in.kind == kWarpGlassThin) {
-      out.colour.a = select(2.0 / 3.0, 1.0 / 3.0, in.kind == kGlassThin || in.kind == kWarpGlassThin);
-    }
-    // The classic look blends in the display's values, as its renderers did: over a copy of the
-    // frame behind (bound in rebake_bounce's place for this pass), the result written whole.
-    if (bsp.faces.z > 0.5 && !second) {
-      let w = white_luminance() * bsp.info2.w;
-      let behind = textureLoad(rebake_bounce, vec2i(in.clip.xy), 0).rgb;
-      let s = linear_to_srgb(out.colour.rgb / w);
-      let b = linear_to_srgb(behind / w);
-      if (bsp.soft.w > 0.5 && soft_blends()) {  // the software look: through the blend table
-        out.colour =
-            vec4f(soft_blend(out.colour.rgb / w, behind / w, out.colour.a > 0.5) * w, 1.0);
-      } else {
-        out.colour = vec4f(srgb_to_linear(mix(b, s, out.colour.a)) * w, 1.0);
-      }
-    }
-  }
-  return out;
 }
 
 // Whether kind `k` is a liquid's (a warped face's).
@@ -1604,7 +1622,7 @@ fn liquid_alpha_of(k: u32) -> f32 {
 
 // A liquid face's own opacity where its kind is drawn at it (`bsp.faces.x`, its kind's alpha 1) and
 // its map marks one (draw_data.hpp's DrawVertex: `lm` -1 and the opacity), else 1.
-fn own_alpha(in: VsOut) -> f32 {
+fn own_alpha(in: Frag) -> f32 {
   if (bsp.faces.x < 0.5 || !own_kind(in.kind) || liquid_alpha_of(in.kind) < 1.0 ||
       in.lm.x > -0.5 || in.lm.x < -1.5 || in.lm.y < 0.0) {
     return 1.0;
@@ -1612,70 +1630,255 @@ fn own_alpha(in: VsOut) -> f32 {
   return in.lm.y;
 }
 
-fn shade(in: VsOut) -> FsOut {
-  var out: FsOut;
-  out.motion = vec4f();
-  out.mask = vec4f();
-  let classic = !kLitOnly && bsp.info.x < 0.5;
-  let t = bsp.info2.x;
-  // A coordinate the rasterizer left not a number (seen on a sliver of a triangle edge on, a pixel
-  // now and then) reads the texture's corner: one wrong texel, never a NaN the bloom would smear
-  // over the picture.
-  var st = select(vec2f(0.0), in.st, finite2(in.st));
-  let warped = is_liquid(in.kind);
-  let st0 = st;
-  if (warped && (u32(bsp.gl.w) & 8u) != 0u) {
-    // The GL look: the ripple of the face's corners, straight between them, on a picture held 64
-    // texels wide whatever its size.
-    st = (st + in.ripple) * (in.rect.zw / 64.0);
-  } else if (warped) {
-    st = st + 8.0 * sin(st.yx * (6.2831853 / 128.0) + vec2f(t));
+// WHAT A PASS LEAVES OUT before it shades: a second view's far side (most of a mirror's
+// fragments); from above, the sky faces and the faces turned away, so the floors show; and by the
+// face's own opacity `own` (bsp_draw.hpp's Options::face_alpha), a see-through one in the world's
+// pass, a whole one in the see-through pass.
+fn left_out(in: Frag, own: f32, see_through: bool) -> bool {
+  if (second_view() && dot(frame.planes[5].xyz, in.world) + frame.planes[5].w < 0.0) {
+    return true;
   }
-  // A neighbour's broken coordinate breaks the derivatives too: a pixel without them is sharp.
-  let dx = select(vec2f(0.0), dpdx(st), finite2(dpdx(st)));
-  let dy = select(vec2f(0.0), dpdy(st), finite2(dpdy(st)));
-  let lod = log2(max(max(length(dx), length(dy)), 1e-6));
-  // The software look's spans (`soft_span`): s/z and 1/z across the row, both straight lines
-  // on the screen, so their steps from one pixel to the next are exact.
-  let span_q = in.clip.w;
-  let span_dsq = select(vec2f(0.0), dpdx(st * span_q), finite2(dpdx(st * span_q)));
-  let span_dq = dpdx(span_q);
-  let span_dsq0 = select(vec2f(0.0), dpdx(st0 * span_q), finite2(dpdx(st0 * span_q)));
-  let dpx = dpdx(in.world);
-  let dpy = dpdy(in.world);
-  // see-through: cut
-  if (cover_at(st, in.rect, lod) < 0.5) {
-    discard;
+  if (bsp.detail.z > 0.5 && (in.kind == kSky || dot(in.nrm, frame.eye.xyz - in.world) < 0.0)) {
+    return true;
   }
+  if (!see_through) {
+    return own < 1.0;
+  }
+  return own >= 1.0 && bsp.faces.x > 0.5 && own_kind(in.kind) && liquid_alpha_of(in.kind) >= 1.0;
+}
+
+// THE FOG every look draws: the map's flat fog (render/view.hpp's `FlatFog`) over every face but
+// the sky's mask, a sky face taking its share over the sky. With none the colour comes back as it
+// came, so a map with no fog draws the bits it drew.
+fn flat_fogged(in: Frag, shaded: FsOut) -> FsOut {
+  var out = shaded;
+  // The colour target holds half floats: a brighter texel (a lamp's face under its own lightmap
+  // in daylight units) would store as infinity, which the bloom's average turns to NaN and
+  // spreads over the screen.
+  out.colour = vec4f(min(out.colour.rgb, vec3f(kMaxHalf)), out.colour.a);
+  if (out.mask.x < 0.5) {
+    let d = length(in.world - frame.eye.xyz);
+    out.colour = vec4f(flat_fog(out.colour.rgb, select(d, 1e30, in.kind == kSky)), out.colour.a);
+  }
+  return out;
+}
+
+// The modern look's fog after it: the fog in an area (render/fog.hpp; bsp_fog.hpp's volumes), the
+// dust of a hall, the haze over a pool of lava.
+fn area_fogged(in: Frag, fogged: FsOut) -> FsOut {
+  var out = fogged;
+  if (out.mask.x < 0.5) {
+    let d = length(in.world - frame.eye.xyz);
+    out.colour = vec4f(area_fog(out.colour.rgb, in.clip.xy * frame.size.zw, d), out.colour.a);
+  }
+  return out;
+}
+
+// A second view's sky pixels keep an alpha of 0 for the reader to fill.
+fn sky_keyed(fogged: FsOut) -> FsOut {
+  var out = fogged;
+  if (second_view() && out.mask.x > 0.5) {
+    out.colour.a = 0.0;
+  }
+  return out;
+}
+
+// How opaque a see-through face is drawn: its own opacity `own`, its kind's, a window's.
+fn see_through_alpha(in: Frag, own: f32) -> f32 {
+  if (in.kind == kGlass || in.kind == kGlassThin || in.kind == kWarpGlass ||
+      in.kind == kWarpGlassThin) {
+    return select(2.0 / 3.0, 1.0 / 3.0, in.kind == kGlassThin || in.kind == kWarpGlassThin);
+  }
+  return select(liquid_alpha_of(in.kind), own, own < 1.0);
+}
+
+// Whether the see-through faces blend in the display's values, as the classic games' renderers
+// did: over a copy of the frame behind (bound in rebake_bounce's place for the pass), the result
+// written whole. Never in a second view.
+fn display_blends() -> bool {
+  return bsp.faces.z > 0.5 && !second_view();
+}
+
+// `c` (its alpha the face's opacity) blended so over the frame behind the pixel.
+fn display_blended(in: Frag, c: vec4f) -> vec4f {
+  let w = white_luminance() * bsp.info2.w;
+  let behind = textureLoad(rebake_bounce, vec2i(in.clip.xy), 0).rgb;
+  let s = linear_to_srgb(c.rgb / w);
+  let b = linear_to_srgb(behind / w);
+  return vec4f(srgb_to_linear(mix(b, s, c.a)) * w, 1.0);
+}
+
+// The software look's own blend: through the game's blend table when the scene has one.
+fn soft_display_blended(in: Frag, c: vec4f) -> vec4f {
+  if (bsp.soft.w > 0.5 && soft_blends()) {
+    let w = white_luminance() * bsp.info2.w;
+    let behind = textureLoad(rebake_bounce, vec2i(in.clip.xy), 0).rgb;
+    return vec4f(soft_blend(c.rgb / w, behind / w, c.a > 0.5) * w, 1.0);
+  }
+  return display_blended(in, c);
+}
+
+// WHERE A PIXEL READS ITS FACE'S TEXTURE, the same for every look once the look has rippled the
+// coordinate: the footprint, the face's slope in the world, a lightmap's 1.
+struct Tap {
+  st: vec2f,  // the texels (mip 0), rippled on a liquid
+  dx: vec2f,
+  dy: vec2f,
+  lod: f32,
+  dpx: vec3f,
+  dpy: vec3f,
   // A lightmap's 1 (and a light in its units): a white face as the open day lights it, times the
   // brightness (the eye adapted to a dim room).
-  let white = white_luminance() * bsp.info2.w;
-  let eye_dir = normalize(in.world - frame.eye.xyz);
+  white: f32,
+  eye_dir: vec3f,
+};
+
+// A coordinate the rasterizer left not a number (seen on a sliver of a triangle edge on, a pixel
+// now and then) reads the texture's corner: one wrong texel, never a NaN the bloom would smear
+// over the picture.
+fn sound_st(in: Frag) -> vec2f {
+  return select(vec2f(0.0), in.st, finite2(in.st));
+}
+
+// The ripple of a liquid's texture every look but the GL look's grid draws: a sine across it.
+fn sine_warped(st: vec2f) -> vec2f {
+  return st + 8.0 * sin(st.yx * (6.2831853 / 128.0) + vec2f(bsp.info2.x));
+}
+
+// The tap at `st`; a pixel the texture's cover cuts away is dropped here.
+fn tapped(in: Frag, st: vec2f) -> Tap {
+  var k: Tap;
+  k.st = st;
+  // A neighbour's broken coordinate breaks the derivatives too: a pixel without them is sharp.
+  k.dx = select(vec2f(0.0), dpdx(st), finite2(dpdx(st)));
+  k.dy = select(vec2f(0.0), dpdy(st), finite2(dpdy(st)));
+  k.lod = log2(max(max(length(k.dx), length(k.dy)), 1e-6));
+  k.dpx = dpdx(in.world);
+  k.dpy = dpdy(in.world);
+  // see-through: cut
+  if (cover_at(st, in.rect, k.lod) < 0.5) {
+    discard;
+  }
+  k.white = white_luminance() * bsp.info2.w;
+  k.eye_dir = normalize(in.world - frame.eye.xyz);
+  return k;
+}
+
+// r_fastsky: one colour, nothing behind it.
+fn fast_sky(white: f32) -> vec4f {
+  return vec4f(bsp.fast_sky.rgb * white, 1);
+}
+
+// The map's own sky box when it has one, else the sky texture's two scrolling layers: both
+// linear reads of sRGB textures, so neither is decoded again.
+fn map_sky(eye_dir: vec3f, white: f32) -> vec4f {
+  return vec4f(mix(classic_sky(eye_dir), sky_box_at(eye_dir), bsp.sky_box.x) * white, 1);
+}
+
+// The face's own normal, toward the eye.
+fn facing(in: Frag, eye_dir: vec3f) -> vec3f {
+  let ng = normalize(in.nrm);
+  return select(ng, -ng, dot(ng, eye_dir) > 0.0);
+}
+
+// A face's painted colour and its glowing share, before any light.
+struct Paint {
+  albedo: vec3f,
+  glow: f32,
+};
+
+fn painted(in: Frag, tx: vec4f) -> Paint {
+  var p: Paint;
+  p.albedo = tx.rgb;
+  // A glowing texel's share (alpha 1 a glowing one; filtering blends it with its neighbours).
+  p.glow = smoothstep(0.1, 0.9, tx.a);
+  // r_drawflat: a solid face in its one colour, a floor's or a wall's, under the same light.
+  if (in.kind == kSolid) {
+    p.albedo = repainted(p.albedo);
+    let is_floor = normalize(in.nrm).y > 0.70710678;
+    let fc = select(bsp.flat_wall, bsp.flat_floor, is_floor);
+    if (fc.w > 0.5) {
+      p.albedo = fc.rgb;
+      p.glow = 0.0;
+    }
+  }
+  return p;
+}
+
+// Whether the face is drawn as painted, no light or shade on it: a liquid, a window, and with
+// r_fullbright a solid face too.
+fn unlit(in: Frag) -> bool {
+  return is_liquid(in.kind) || in.kind == kGlass || in.kind == kGlassThin ||
+         (in.kind == kSolid && bsp.detail.y > 0.5);
+}
+
+// The texel every look but the GL look reads: never finer than r_picmip's mip, filtered by hand
+// when the frame asks (`info3.w`).
+fn plain_texel(in: Frag, st: vec2f, k: Tap) -> vec4f {
+  if (bsp.info3.w > 0.5) {
+    return filtered(st, in.rect, k.dx, k.dy);
+  }
+  return texel(st, in.rect, max(k.lod, bsp.detail.x));
+}
+
+// ── THE MODERN LOOK ──────────────────────────────────────────────────────────────────────────
+
+// A modern face up to its light: `done` when the pixel is final already (the sky, a teleporter,
+// a face drawn as painted), else its relief, its paint and where it stands.
+struct ModernFace {
+  done: bool,
+  out: FsOut,
+  k: Tap,
+  st: vec2f,  // the tap's texels after the parallax
+  ng: vec3f,  // the face's own normal, toward the eye
+  nm: vec3f,  // the texel's own
+  rough: f32,
+  gloss_rough: f32,  // the baked roughness as made: what a reflection reads
+  cavity: f32,
+  relief: bool,
+  albedo: vec3f,
+  glow: f32,
+};
+
+fn modern_face(in: Frag) -> ModernFace {
+  var f: ModernFace;
+  f.done = true;
+  f.out.motion = vec4f();
+  f.out.mask = vec4f();
+  let t = bsp.info2.x;
+  var st = sound_st(in);
+  if (is_liquid(in.kind)) {
+    st = sine_warped(st);
+  }
+  let k = tapped(in, st);
+  f.k = k;
+  let lod = k.lod;
+  let dx = k.dx;
+  let dy = k.dy;
+  let dpx = k.dpx;
+  let dpy = k.dpy;
+  let white = k.white;
+  let eye_dir = k.eye_dir;
 
   if (in.kind == kSky) {
     if (bsp.fast_sky.w > 0.5) {
-      // r_fastsky: one colour, nothing behind it.
-      out.colour = vec4f(bsp.fast_sky.rgb * white, 1);
-    } else if (classic && bsp.soft.x > 0.5 && bsp.sky_box.x < 0.5) {
-      out.colour = vec4f(soft_sky(eye_dir) * white, 1);
-    } else if (classic || bsp.info4.y > 0.5) {
-      // The map's own sky box when it has one, else the sky texture's two scrolling layers: both
-      // linear reads of sRGB textures, so neither is decoded again.
-      out.colour = vec4f(mix(classic_sky(eye_dir), sky_box_at(eye_dir), bsp.sky_box.x) * white, 1);
+      f.out.colour = fast_sky(white);
+    } else if (bsp.info4.y > 0.5) {
+      f.out.colour = map_sky(eye_dir, white);  // the pack's sky, as the classic look draws it
     } else {
-      out.mask = vec4f(1.0);
-      out.colour = vec4f(0.0, 0.0, 0.0, 1.0);
+      f.out.mask = vec4f(1.0);
+      f.out.colour = vec4f(0.0, 0.0, 0.0, 1.0);
     }
-    return out;
+    return f;
   }
 
-  if (in.kind == kTele && !classic) {
+  if (in.kind == kTele) {
     var nt = normalize(in.nrm);
     if (dot(nt, eye_dir) > 0.0) {
       nt = -nt;
     }
-    out.colour = vec4f(teleport(in.world, nt, eye_dir, t) * white, 1.0);
-    return out;
+    f.out.colour = vec4f(teleport(in.world, nt, eye_dir, t) * white, 1.0);
+    return f;
   }
 
   // ── The relief: the face's texture axes in the world, the parallax, the texel's own normal ──
@@ -1685,12 +1888,12 @@ fn shade(in: VsOut) -> FsOut {
   }
   var nm = ng;
   var rough = 1.0;
-  var gloss_rough = kPlainRough;  // the baked roughness as made: what a reflection reads
+  var gloss_rough = kPlainRough;
   var cavity = 1.0;
   let r1 = cross(dpy, ng);
   let r2 = cross(ng, dpx);
   let det = dot(dpx, r1);
-  let relief = !classic && in.kind == kSolid && bsp.info5.z > 0.0 && abs(det) > 1e-14;
+  let relief = in.kind == kSolid && bsp.info5.z > 0.0 && abs(det) > 1e-14;
   if (relief) {
     // The world gradients of s and t (texels a metre, in the face's plane).
     let gs = (dx.x * r1 + dy.x * r2) / det;
@@ -1717,123 +1920,37 @@ fn shade(in: VsOut) -> FsOut {
     cavity = clamp(0.65 + 0.7 * sv.z, 0.65, 1.0);
   }
 
-  var tx = texel(st, in.rect, max(lod, bsp.detail.x));  // never finer than r_picmip's mip
-  if (bsp.info3.w > 0.5 && (u32(bsp.gl.w) & 2u) != 0u) {
-    tx = gl_filtered(st, in.rect, dx, dy);
-  } else if (bsp.info3.w > 0.5) {
-    tx = filtered(st, in.rect, dx, dy);
+  let p = painted(in, plain_texel(in, st, k));
+  if (unlit(in)) {
+    f.out.colour = vec4f(p.albedo * white, 1.0);
+    return f;
   }
-  if (bsp.gl.x != 1.0 && (bsp.info3.w < 0.5 || (u32(bsp.gl.w) & 2u) == 0u)) {
-    tx = vec4f(srgb_to_linear(gl_texel(tx).rgb), tx.a);  // the GL look's gamma, any filter
-  }
-  var albedo = tx.rgb;
-  // A glowing texel's share (alpha 1 a glowing one; filtering blends it with its neighbours).
-  var glow = smoothstep(0.1, 0.9, tx.a);
-  // r_drawflat: a solid face in its one colour, a floor's or a wall's, under the same light.
-  if (in.kind == kSolid) {
-    albedo = repainted(albedo);
-    let is_floor = normalize(in.nrm).y > 0.70710678;
-    let fc = select(bsp.flat_wall, bsp.flat_floor, is_floor);
-    if (fc.w > 0.5) {
-      albedo = fc.rgb;
-      glow = 0.0;
-    }
-  }
-  // r_fullbright: a solid face as painted too, no light or shade on it.
-  if (warped || in.kind == kGlass || in.kind == kGlassThin ||
-      (in.kind == kSolid && bsp.detail.y > 0.5)) {
-    if (warped && classic && bsp.soft.x > 0.5) {
-      albedo = soft_ripple(st0, in.rect, t);
-      if (bsp.soft.w > 0.5) {  // stepped in the renderers' 16-pixel spans from the face's run
-        albedo = soft_ripple_at(
-            soft_knots(st0, span_q, span_dsq0, span_dq, in.clip.xy, 0u, in.face >> 2u, 4u), in.rect,
-            t);
-      }
-    } else if (classic && bsp.faces.y > 1.0) {
-      // The GL look's prescale taken back: brightened and clipped at white, then divided again.
-      let i = bsp.faces.y;
-      albedo = srgb_to_linear(min(linear_to_srgb(albedo) * i, vec3f(1.0)) / i);
-    }
-    out.colour = vec4f(albedo * white, 1.0);
-    return out;
-  }
-  // the face's own normal, toward the eye
-  let n = ng;
+  f.done = false;
+  f.st = st;
+  f.ng = ng;
+  f.nm = nm;
+  f.rough = rough;
+  f.gloss_rough = gloss_rough;
+  f.cavity = cavity;
+  f.relief = relief;
+  f.albedo = p.albedo;
+  f.glow = p.glow;
+  return f;
+}
 
-  // ── Rebaked: the map's light worked out again (rebake.hpp), shaded by the light's direction ──
-  if (!kLitOnly && !classic && bsp.info.y > 1.5 && in.lm2.x >= 0.0) {
-    let raw = textureSampleLevel(rebake_dir, light_sampler, in.lm2, 0.0).xyz;
-    let d = raw * (255.0 / 127.5) - vec3f(128.0 / 127.5);
-    // The face's normal as the map has it (its light's direction is read against that side).
-    let ng0 = normalize(in.nrm);
-    var nd = relief_normal(ng0, st, in.rect, lod, dx, dy, dpx, dpy, bsp.info4.x);
-    if (relief) {
-      nd = nm * sign(dot(ng, ng0));
-    }
-    var e = textureSampleLevel(rebake_rgb, light_sampler, in.lm2, 0.0).rgb;
-    if (bsp.detail.w > 0.5 && !second_view()) {
-      e *= lightmap_shadow(in.world + ng * 0.03, flat_normal(dpx, dpy, ng), e,
-                           disc_spin(in.clip.xy));
-    }
-    e = floor_light(e * directional_scale(d, nd, ng0), bsp.info3.x);
-    out.colour = vec4f(lit_face(albedo, e) * white + albedo * white * glow, 1.0);
-    return out;
-  }
-
-  if (classic && bsp.soft.x > 0.5 && in.lm.x > -1.5 && in.lm.x < 0.0) {
-    // the software look: a face with no light of its own (none in the map: lit full) as painted
-    out.colour = vec4f(albedo * white, 1.0);
-    return out;
-  }
-  if (classic && bsp.soft.x > 0.5) {
-    let dl = dynamic_light(in.world);
-    let extra = i32(round(max(max(dl.r, dl.g), dl.b) * 128.0 * 12.0 * bsp.soft.y));
-    var k = soft_mip(soft_scale(in.world, dx, dy, dpx, dpy, ng));
-    if (bsp.soft.w > 0.5) {  // the face's own level, from where it comes nearest the eye
-      k = max(in.face & 3u, u32(max(bsp.detail.x, 0.0)));
-    }
-    var sst = st;
-    if (!warped) {
-      sst = soft_span(st, span_q, span_dsq, span_dq, in.clip.xy, k, in.face >> 2u);
-    }
-    out.colour = vec4f(soft_texel(sst, in.rect, k, in.lm, in.styles, extra) * white, 1.0);
-    return out;
-  }
-  if (classic || (!kLitOnly && bsp.info.y < 0.5)) {
-    var lit = lightmap(in.lm, in.styles) + dynamic_light(in.world);
-    if (classic) {
-      // The classic games' own light: the painted colour times the light, in the display's
-      // values (their renderers multiplied the encoded colours), clipped per channel at white;
-      // the post pass shows it as worked out (post.hpp's PostSettings::display).
-      lit = (lit + vec3f(bsp.classic.y * (255.0 / 128.0))) * bsp.classic.x;
-      // the GL look's rules: the luxels' gain and their cap, and no texel lighting itself
-      lit *= bsp.gl.y;
-      if (bsp.gl.z > 0.0) {
-        lit = min(lit, vec3f(bsp.gl.z));
-      }
-      if ((u32(bsp.gl.w) & 1u) != 0u) {
-        glow = 0.0;
-      }
-      lit = mix(lit, max(lit, vec3f(1.0)), glow);
-      let shown = min(linear_to_srgb(albedo) * lit, vec3f(1.0));
-      out.colour = vec4f(srgb_to_linear(shown) * white, 1.0);
-      return out;
-    }
-    if (bsp.detail.w > 0.5 && !second_view()) {
-      lit *= lightmap_shadow(in.world + n * 0.03, flat_normal(dpx, dpy, n), lit,
-                             disc_spin(in.clip.xy));
-    }
-    lit = floor_light(lit, bsp.info3.x);
-    lit = mix(lit, max(lit, vec3f(1.0)), glow);
-    let wl = weathered(in.world, n, albedo, eye_dir);
-    out.colour = vec4f(lit_face(wl.albedo, lit + wl.flash) * white + wl.sheen +
-                           room_in_face(in.world, ng, eye_dir, gloss_rough, relief),
-                       1.0);
-    return out;
-  }
-
-  // ── Real-time lights ──
-  let wl = weathered(in.world, nm, albedo, eye_dir);
+// THE REAL-TIME LIGHTS on a modern face, `wl` what the weather made of it.
+fn real_time(in: Frag, f: ModernFace, wl: Weathered) -> FsOut {
+  var out = f.out;
+  let n = f.ng;
+  let ng = f.ng;
+  let eye_dir = f.k.eye_dir;
+  let white = f.k.white;
+  let relief = f.relief;
+  let rough = f.rough;
+  let gloss_rough = f.gloss_rough;
+  let cavity = f.cavity;
+  let albedo = f.albedo;
+  let glow = f.glow;
   let p = in.world + n * 0.03;
   let v = -eye_dir;
   // the highlights' strength, 0 none (no relief)
@@ -1979,6 +2096,290 @@ fn shade(in: VsOut) -> FsOut {
   let bits = bitcast<vec3u>(c) & vec3u(0x7f800000u);
   if (any(bits == vec3u(0x7f800000u)) || any(abs(c) > vec3f(6e4))) {
     out.colour = vec4f(0.0, 0.0, 0.0, 1.0);
+  }
+  return out;
+}
+
+// Rebaked: the map's light worked out again (rebake.hpp), shaded by the light's direction.
+fn rebaked(in: Frag, f: ModernFace) -> FsOut {
+  var out = f.out;
+  let ng = f.ng;
+  let white = f.k.white;
+  let raw = textureSampleLevel(rebake_dir, light_sampler, in.lm2, 0.0).xyz;
+  let d = raw * (255.0 / 127.5) - vec3f(128.0 / 127.5);
+  // The face's normal as the map has it (its light's direction is read against that side).
+  let ng0 = normalize(in.nrm);
+  var nd = relief_normal(ng0, f.st, in.rect, f.k.lod, f.k.dx, f.k.dy, f.k.dpx, f.k.dpy, bsp.info4.x);
+  if (f.relief) {
+    nd = f.nm * sign(dot(ng, ng0));
+  }
+  var e = textureSampleLevel(rebake_rgb, light_sampler, in.lm2, 0.0).rgb;
+  if (bsp.detail.w > 0.5 && !second_view()) {
+    e *= lightmap_shadow(in.world + ng * 0.03, flat_normal(f.k.dpx, f.k.dpy, ng), e,
+                         disc_spin(in.clip.xy));
+  }
+  e = floor_light(e * directional_scale(d, nd, ng0), bsp.info3.x);
+  out.colour = vec4f(lit_face(f.albedo, e) * white + f.albedo * white * f.glow, 1.0);
+  return out;
+}
+
+// The modern look under the map's own lightmaps (`info.y` 0).
+fn lightmapped(in: Frag, f: ModernFace) -> FsOut {
+  var out = f.out;
+  let n = f.ng;
+  let white = f.k.white;
+  var lit = lightmap(in.lm, in.styles) + dynamic_light(in.world);
+  if (bsp.detail.w > 0.5 && !second_view()) {
+    lit *= lightmap_shadow(in.world + n * 0.03, flat_normal(f.k.dpx, f.k.dpy, n), lit,
+                           disc_spin(in.clip.xy));
+  }
+  lit = floor_light(lit, bsp.info3.x);
+  lit = mix(lit, max(lit, vec3f(1.0)), f.glow);
+  let wl = weathered(in.world, n, f.albedo, f.k.eye_dir);
+  out.colour = vec4f(lit_face(wl.albedo, lit + wl.flash) * white + wl.sheen +
+                         room_in_face(in.world, f.ng, f.k.eye_dir, f.gloss_rough, f.relief),
+                     1.0);
+  return out;
+}
+
+// The modern look lit in real time with no weather: its usual frame, and nothing else.
+fn shade_lit(in: Frag) -> FsOut {
+  let f = modern_face(in);
+  if (f.done) {
+    return f.out;
+  }
+  return real_time(in, f, unweathered(f.nm, f.albedo));
+}
+
+// The modern look whole: by the frame's `info.y`, the rebake, the lightmaps or the lights.
+fn shade_modern(in: Frag) -> FsOut {
+  let f = modern_face(in);
+  if (f.done) {
+    return f.out;
+  }
+  if (bsp.info.y > 1.5 && in.lm2.x >= 0.0) {
+    return rebaked(in, f);
+  }
+  if (bsp.info.y < 0.5) {
+    return lightmapped(in, f);
+  }
+  return real_time(in, f, weathered(in.world, f.nm, f.albedo, f.k.eye_dir));
+}
+
+fn modern_fogged(in: Frag, shaded: FsOut) -> FsOut {
+  return sky_keyed(area_fogged(in, flat_fogged(in, shaded)));
+}
+
+@fragment
+fn fs_lit(io: ModernIo) -> FsOut {
+  let in = modern_frag(io);
+  if (left_out(in, own_alpha(in), false)) {
+    discard;
+  }
+  return modern_fogged(in, shade_lit(in));
+}
+
+@fragment
+fn fs_modern(io: ModernIo) -> FsOut {
+  let in = modern_frag(io);
+  if (left_out(in, own_alpha(in), false)) {
+    discard;
+  }
+  return modern_fogged(in, shade_modern(in));
+}
+
+// The modern look's see-through faces: blended by the target, in linear light.
+@fragment
+fn fs_over_modern(io: ModernIo) -> FsOut {
+  let in = modern_frag(io);
+  let own = own_alpha(in);
+  if (left_out(in, own, true)) {
+    discard;
+  }
+  var out = modern_fogged(in, shade_modern(in));
+  out.colour.a = see_through_alpha(in, own);
+  return out;
+}
+
+// ── THE GL LOOK ──────────────────────────────────────────────────────────────────────────────
+
+fn shade_gl(in: Frag) -> FsOut {
+  var out: FsOut;
+  out.motion = vec4f();
+  out.mask = vec4f();
+  var st = sound_st(in);
+  let warped = is_liquid(in.kind);
+  if (warped && (u32(bsp.gl.w) & 8u) != 0u) {
+    // The ripple of the face's corners, straight between them, on a picture held 64 texels wide
+    // whatever its size.
+    st = (st + in.ripple) * (in.rect.zw / 64.0);
+  } else if (warped) {
+    st = sine_warped(st);
+  }
+  let k = tapped(in, st);
+  let white = k.white;
+
+  if (in.kind == kSky) {
+    if (bsp.fast_sky.w > 0.5) {
+      out.colour = fast_sky(white);
+    } else {
+      out.colour = map_sky(k.eye_dir, white);
+    }
+    return out;
+  }
+
+  var tx = texel(st, in.rect, max(k.lod, bsp.detail.x));  // never finer than r_picmip's mip
+  if (bsp.info3.w > 0.5 && (u32(bsp.gl.w) & 2u) != 0u) {
+    tx = gl_filtered(st, in.rect, k.dx, k.dy);
+  } else if (bsp.info3.w > 0.5) {
+    tx = filtered(st, in.rect, k.dx, k.dy);
+  }
+  if (bsp.gl.x != 1.0 && (bsp.info3.w < 0.5 || (u32(bsp.gl.w) & 2u) == 0u)) {
+    tx = vec4f(srgb_to_linear(gl_texel(tx).rgb), tx.a);  // the look's gamma, any filter
+  }
+  let p = painted(in, tx);
+  var albedo = p.albedo;
+  var glow = p.glow;
+  if (unlit(in)) {
+    if (bsp.faces.y > 1.0) {
+      // The look's prescale taken back: brightened and clipped at white, then divided again.
+      let i = bsp.faces.y;
+      albedo = srgb_to_linear(min(linear_to_srgb(albedo) * i, vec3f(1.0)) / i);
+    }
+    out.colour = vec4f(albedo * white, 1.0);
+    return out;
+  }
+  var lit = lightmap(in.lm, in.styles) + dynamic_light(in.world);
+  // The classic games' own light: the painted colour times the light, in the display's
+  // values (their renderers multiplied the encoded colours), clipped per channel at white;
+  // the post pass shows it as worked out (post.hpp's PostSettings::display).
+  lit = (lit + vec3f(bsp.classic.y * (255.0 / 128.0))) * bsp.classic.x;
+  // the look's rules: the luxels' gain and their cap, and no texel lighting itself
+  lit *= bsp.gl.y;
+  if (bsp.gl.z > 0.0) {
+    lit = min(lit, vec3f(bsp.gl.z));
+  }
+  if ((u32(bsp.gl.w) & 1u) != 0u) {
+    glow = 0.0;
+  }
+  lit = mix(lit, max(lit, vec3f(1.0)), glow);
+  let shown = min(linear_to_srgb(albedo) * lit, vec3f(1.0));
+  out.colour = vec4f(srgb_to_linear(shown) * white, 1.0);
+  return out;
+}
+
+@fragment
+fn fs_gl(io: GlIo) -> FsOut {
+  let in = gl_frag(io);
+  if (left_out(in, own_alpha(in), false)) {
+    discard;
+  }
+  return sky_keyed(flat_fogged(in, shade_gl(in)));
+}
+
+// The GL look's see-through faces.
+@fragment
+fn fs_over_gl(io: GlIo) -> FsOut {
+  let in = gl_frag(io);
+  let own = own_alpha(in);
+  if (left_out(in, own, true)) {
+    discard;
+  }
+  var out = sky_keyed(flat_fogged(in, shade_gl(in)));
+  out.colour.a = see_through_alpha(in, own);
+  if (display_blends()) {
+    out.colour = display_blended(in, out.colour);
+  }
+  return out;
+}
+
+// ── THE SOFTWARE LOOK ────────────────────────────────────────────────────────────────────────
+
+fn shade_soft(in: Frag) -> FsOut {
+  var out: FsOut;
+  out.motion = vec4f();
+  out.mask = vec4f();
+  let t = bsp.info2.x;
+  let st0 = sound_st(in);
+  let warped = is_liquid(in.kind);
+  var st = st0;
+  if (warped) {
+    st = sine_warped(st);
+  }
+  // The look's spans (`soft_span`): s/z and 1/z across the row, both straight lines on the
+  // screen, so their steps from one pixel to the next are exact.
+  let span_q = in.clip.w;
+  let span_dsq = select(vec2f(0.0), dpdx(st * span_q), finite2(dpdx(st * span_q)));
+  let span_dq = dpdx(span_q);
+  let span_dsq0 = select(vec2f(0.0), dpdx(st0 * span_q), finite2(dpdx(st0 * span_q)));
+  let k = tapped(in, st);
+  let white = k.white;
+
+  if (in.kind == kSky) {
+    if (bsp.fast_sky.w > 0.5) {
+      out.colour = fast_sky(white);
+    } else if (bsp.sky_box.x < 0.5) {
+      out.colour = vec4f(soft_sky(k.eye_dir) * white, 1);
+    } else {
+      out.colour = map_sky(k.eye_dir, white);
+    }
+    return out;
+  }
+
+  let p = painted(in, plain_texel(in, st, k));
+  var albedo = p.albedo;
+  if (unlit(in)) {
+    if (warped) {
+      albedo = soft_ripple(st0, in.rect, t);
+      if (bsp.soft.w > 0.5) {  // stepped in the renderers' 16-pixel spans from the face's run
+        albedo = soft_ripple_at(
+            soft_knots(st0, span_q, span_dsq0, span_dq, in.clip.xy, 0u, in.face >> 2u, 4u), in.rect,
+            t);
+      }
+    }
+    out.colour = vec4f(albedo * white, 1.0);
+    return out;
+  }
+  if (in.lm.x > -1.5 && in.lm.x < 0.0) {
+    // a face with no light of its own (none in the map: lit full) as painted
+    out.colour = vec4f(albedo * white, 1.0);
+    return out;
+  }
+  let dl = dynamic_light(in.world);
+  let extra = i32(round(max(max(dl.r, dl.g), dl.b) * 128.0 * 12.0 * bsp.soft.y));
+  var mip = soft_mip(soft_scale(in.world, k.dx, k.dy, k.dpx, k.dpy, facing(in, k.eye_dir)));
+  if (bsp.soft.w > 0.5) {  // the face's own level, from where it comes nearest the eye
+    mip = max(in.face & 3u, u32(max(bsp.detail.x, 0.0)));
+  }
+  var sst = st;
+  if (!warped) {
+    sst = soft_span(st, span_q, span_dsq, span_dq, in.clip.xy, mip, in.face >> 2u);
+  }
+  out.colour = vec4f(soft_texel(sst, in.rect, mip, in.lm, in.styles, extra) * white, 1.0);
+  return out;
+}
+
+@fragment
+fn fs_soft(io: SoftIo) -> FsOut {
+  let in = soft_frag(io);
+  if (left_out(in, own_alpha(in), false)) {
+    discard;
+  }
+  return sky_keyed(flat_fogged(in, shade_soft(in)));
+}
+
+// The software look's see-through faces.
+@fragment
+fn fs_over_soft(io: SoftIo) -> FsOut {
+  let in = soft_frag(io);
+  let own = own_alpha(in);
+  if (left_out(in, own, true)) {
+    discard;
+  }
+  var out = sky_keyed(flat_fogged(in, shade_soft(in)));
+  out.colour.a = see_through_alpha(in, own);
+  if (display_blends()) {
+    out.colour = soft_display_blended(in, out.colour);
   }
   return out;
 }

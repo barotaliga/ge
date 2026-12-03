@@ -20,6 +20,7 @@ ge profile [--seeds=1] [--render]                  # where the time goes, zone b
 ge mem [--seeds=1]                                 # what the run allocates, and where
 ge leaks [--seeds=1] [--valgrind]                  # what is never freed
 ge load [--seeds=1] [--render]                     # how the run uses the cores and the GPU
+ge shader sizes [--top=10]                         # what each shader entry point reaches, against its budget
 ```
 
 The game's options go after `--` (`ge bench -- --rivals=3`), as for `ge sim`. bench, profile and
@@ -35,6 +36,7 @@ What each answers:
 | `ge mem` | allocations opening the run, over its steps, and the steps after the first second that still allocate; the peak resident set | a warning naming the zone a hot path allocates in |
 | `ge leaks` | every block never freed | one error a leak, at its first frame in this repo |
 | `ge load` | the run paced at its rate: every thread's work, spin and sleep, each OS thread's and core's busy share, the threads working at once, each frame's critical path and its ideal; `--render` adds the game's `gpu-load` lab (the frame loop and a `gpu` lane) | notes: most of the CPU idle, a thread spinning, busy threads nothing marks, what bounds the median frame |
+| `ge shader sizes` | every shader, set and entry point after a build: the functions, bindings and bytes of text the entry reaches, the set's whole text, the `#budget` | one error an entry past its budget: move what another look draws into an `#if` block or behind another entry point (`ge shader cut` prints what a pipeline gets) |
 
 Each bench writes two files under `runs/` for `ge graph` and for reading:
 `<game>-<seed>.bench.tsv` (one row a step: its time, its allocations, each zone's time) and

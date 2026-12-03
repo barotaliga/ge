@@ -167,6 +167,20 @@ constexpr FlagSpec kTextureBakeFlags[] = {
     {"size", "<px>", "bake at this size instead of the recipe's (a power of two)"},
     {"out", "<dir>", "the cache directory (default build/textures)"},
     kRepo};
+constexpr FlagSpec kShaderSizesFlags[] = {
+    {"dir", "<dir>", "where the resolved shaders are (default build/debug/gen)"},
+    {"top", "<n>", "rows printed, the largest first (default 30; 0: all)"},
+    kRepo};
+constexpr FlagSpec kShaderCutFlags[] = {
+    {"set", "<name>", "one of the shader's #set lines"},
+    {"features", "<a,b=2>", "the features on and the values changed, instead of a set"},
+    {"entries", "<vs,fs>", "keep only what these entry points reach"},
+    {"out", "<file>", "write the text here instead of printing it"},
+    kRepo};
+constexpr FlagSpec kShaderCheckFlags[] = {
+    {"tint", "<path>", "the Tint to compile with (the build's GE_TINT)"},
+    {"out", "<dir>", "where the cut texts and Tint's output go (default <file>.check)"},
+    kRepo};
 constexpr FlagSpec kTextureMatchFlags[] = {
     {"map", "<file>", "the texture map to write (default <dir>/textures.texmap)"},
     {"only", "<a,b>", "draw sheets for these textures (default: the farthest)"},
@@ -538,6 +552,19 @@ const CommandSpec kCommands[] = {
      "bake one texture variant to PNG maps and a .meta in the cache, or reuse it",
      kTextureBakeFlags, "ge texture bake textures/brick_wall.tex --ref=\"seed=12 wear=0.8\"",
      "textures"},
+    {"shader sizes", "[<file.wgsl>...]", 0, -1, "see",
+     "every shader, set and entry point: the functions and bytes of text the entry reaches, "
+     "against its #budget",
+     kShaderSizesFlags, "ge shader sizes --top=10", "perf"},
+    {"shader cut", "<file.wgsl>", 1, 1, "see",
+     "the text a shader gives with a set's features on, pruned to entry points when asked",
+     kShaderCutFlags,
+     "ge shader cut build/debug/gen/render/post.wgsl --features=fog --entries=fs_main", "perf"},
+    {"shader check", "<file.wgsl>", 1, 1, "build",
+     "compile every set a shader declares with Tint, entry by entry, whole and pruned, and hold "
+     "its budgets (what make shaders-check runs)",
+     kShaderCheckFlags,
+     "ge shader check build/debug/gen/render/post.wgsl --tint=.cache/deps/dawn/bin/tint", "perf"},
     {"goals claim", "<what>", 1, -1, "learn",
      "the next free row reserved and pushed to this branch at once, then checked against every "
      "branch: an earlier claim on the same row keeps it, and this one moves to the next",

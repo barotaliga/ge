@@ -10,9 +10,13 @@
 #
 # with every `#include "<path>.wgsl"` line resolved first (searched beside the including file,
 # then from engine/, genres/ and games/; each file once). No shader is read from disk at run time.
+# The other `#` lines are a shader's FEATURE directives (`#feature`, `#if`, `#set`, `#budget`:
+# engine/shader/features.hpp) and stay in the embedded text: engine/gpu cuts it to a pipeline's
+# features when it makes the module. An `#include` inside an `#if` block is refused (a file is
+# included once, so it would exist for that block's feature only).
 # The resolved text is also written beside the header as `<name>.wgsl`, and every one of them
-# is compiled by Tint in the `shaders_check` target (make shaders-check), so a WGSL error fails
-# with its file and line without a GPU. A shader's <name> is unique across the tree.
+# is compiled by Tint in the `shaders_check` target (make shaders-check), set by set, so a WGSL
+# error fails with its file and line without a GPU. A shader's <name> is unique across the tree.
 include_guard(GLOBAL)
 
 set(GE_WGSL_SCRIPT "${CMAKE_CURRENT_LIST_DIR}/WgslEmbed.cmake")
@@ -44,17 +48,25 @@ function(ge_embed_wgsl target)
 endfunction()
 
 # The shaders_check target, once every ge_embed_wgsl call has run (the root CMakeLists.txt calls
-# this last): every entry point of every shader compiled by Tint, to SPIR-V or, on macOS, MSL
-# (cmake/WgslCheck.cmake). It needs Tint (GE_TINT, from cmake/Dawn.cmake).
+# this last): every shader through `ge shader check` (engine/cli/shader.hpp). Each SET a shader
+# declares (`#set`, engine/shader/features.hpp; one empty set when it declares none) is cut from
+# the resolved text and compiled by Tint entry point by entry point, to SPIR-V or, on macOS, MSL:
+# the whole cut text, then the text pruned to what the entry reaches, the two forms a pipeline
+# may hand a GPU. An entry past its `#budget` fails too. It needs Tint (GE_TINT, from
+# cmake/Dawn.cmake) and the ge command line (GE_CLI).
 function(ge_add_shaders_check)
+  if(NOT TARGET ge)
+    message(STATUS "shaders_check: not made (it runs `ge shader check`, and GE_CLI is off)")
+    return()
+  endif()
   get_property(resolved GLOBAL PROPERTY GE_WGSL_RESOLVED)
   set(stamps)
   foreach(wgsl IN LISTS resolved)
     set(stamp "${wgsl}.checked")
     add_custom_command(OUTPUT "${stamp}"
-      COMMAND ${CMAKE_COMMAND} -DTINT=${GE_TINT} -DWGSL=${wgsl} -DSTAMP=${stamp}
-              -P "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/WgslCheck.cmake"
-      DEPENDS "${wgsl}" "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/WgslCheck.cmake"
+      COMMAND ge shader check "${wgsl}" "--tint=${GE_TINT}" "--out=${wgsl}.check"
+      COMMAND ${CMAKE_COMMAND} -E touch "${stamp}"
+      DEPENDS "${wgsl}" ge
       COMMENT "tint: ${wgsl}"
       VERBATIM)
     list(APPEND stamps "${stamp}")
