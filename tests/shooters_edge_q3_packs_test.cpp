@@ -146,8 +146,12 @@ TEST(a_claim_from_the_same_packs_is_pure_and_any_other_is_not) {
   CHECK(q3_pure_judge(list, feed, level, words_of(q3_pure_claim(other, feed, level))) ==
         Q3Purity::unpure);
   // One pack named twice, the fold made to fit.
-  std::vector<std::string> twice = claim;
-  twice.insert(twice.begin() + 5, twice[5]);
+  std::vector<std::string> twice;
+  twice.reserve(claim.size() + 1);
+  for (size_t i = 0; i < claim.size(); ++i) {
+    twice.push_back(claim[i]);
+    if (i == 5) twice.push_back(claim[i]);
+  }
   CHECK(q3_pure_judge(list, feed, level, twice) == Q3Purity::unpure);
   // Too short, and no mark.
   CHECK(q3_pure_judge(list, feed, level, words_of("cp 40 1 2 @")) == Q3Purity::unpure);
