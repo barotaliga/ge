@@ -22,7 +22,7 @@ namespace gn = ge::net;
 namespace {
 
 constexpr uint16_t kPort = 27960;
-constexpr int32_t kStepMs = 4, kServerFrameMs = 50, kLoadMs = 300, kSampleMs = 100;
+constexpr int32_t kStepMs = 5, kServerFrameMs = 50, kLoadMs = 300, kSampleMs = 100;
 constexpr std::string_view kTick = "print \"tick ", kSay = "say line ";
 
 struct Peer {
@@ -110,6 +110,7 @@ Q3HostTrialReport run_q3_host_trial(const Q3HostTrialOptions& options) {
 
   int32_t next_tick_ms = 500, tick = 0;
   std::vector<Q3EntityState> seen;
+  int32_t next_server_frame_ms = 0;
   for (int32_t now = 0; now <= end_ms; now += kStepMs) {
     const int64_t now_us = int64_t(now) * 1000;
     gn::sim_advance(net, now_us);
@@ -156,7 +157,10 @@ Q3HostTrialReport run_q3_host_trial(const Q3HostTrialOptions& options) {
         if (host.end.slots[s].state >= Q3SlotState::connected)
           q3_server_command(host.end, int(s), std::string(kTick) + std::to_string(tick) + "\"");
     }
-    if (now % kServerFrameMs == 0) {
+    // The server's frame: the first step at or past each 50 ms.
+    const bool server_frame_due = now >= next_server_frame_ms;
+    if (server_frame_due) next_server_frame_ms += kServerFrameMs;
+    if (server_frame_due) {
       for (size_t s = 0; s < host.end.slots.size(); s++) {
         if (!in_game[s] || !q3_server_snapshot_due(host.end, int(s), now)) continue;
         seen.clear();

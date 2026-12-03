@@ -147,3 +147,37 @@ TEST(packet_a_big_message_s_piece_carries_its_more_bit) {
   read_payload_header(r2, h);
   CHECK(!read_message(r2, m) && r2.bad);
 }
+
+TEST(packet_an_empty_payload_carries_its_hold) {
+  uint8_t buf[kMaxPacket];
+  Writer w = make_writer(buf, sizeof buf);
+  write_payload_header(w, 7, {0xabcd, 3, 2, 1});
+  write_hold(w, 20);  // under a unit: not written
+  CHECK(w.size == kPayloadHeader);
+  write_hold(w, 87650);
+  CHECK(w.size == kPayloadHeader + 3);
+  Reader r = make_reader(buf, w.size);
+  uint32_t protocol;
+  PacketType type;
+  PayloadHeader h;
+  CHECK(read_packet_start(r, protocol, type) && read_payload_header(r, h));
+  int64_t held = -1;
+  CHECK(read_hold(r, held) && held == 87600);
+  MessageView m;
+  CHECK(!read_message(r, m) && !r.bad);
+  CHECK(describe_packet(buf, w.size) ==
+        "payload seq=3 ack=2 bits=00000001 0 msgs (keepalive) held=87.6ms");
+  // Messages follow it.
+  write_message(w, 2, true, 9, reinterpret_cast<const uint8_t*>("line"), 4);
+  CHECK(describe_packet(buf, w.size) ==
+        "payload seq=3 ack=2 bits=00000001 1 msg [ch2#9 4B] held=87.6ms");
+  // No hold: nothing taken, the messages read as before. A hold cut short is malformed.
+  Reader none = make_reader(buf, kPayloadHeader);
+  read_packet_start(none, protocol, type);
+  read_payload_header(none, h);
+  CHECK(read_hold(none, held) && held == 0 && !none.bad);
+  Reader cut = make_reader(buf, kPayloadHeader + 1);
+  read_packet_start(cut, protocol, type);
+  read_payload_header(cut, h);
+  CHECK(!read_hold(cut, held) && cut.bad);
+}
