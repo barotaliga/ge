@@ -1,0 +1,351 @@
+// Quake III Arena's recordings converted (q3_demo_convert.hpp).
+//
+// ge:summary Quake III Arena's client recording to and from the server's replay file: the bodies
+// ge:keywords q3 demo-convert dm_68 ged replay-file pov game-state snapshot-delta
+// ge:skill net replay
+#include "shooters_edge/q3/net/q3_demo_convert.hpp"
+
+#include <algorithm>
+#include <utility>
+
+#include "replay/stream.hpp"
+#include "server/record.hpp"
+#include "shooters_edge/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/q3/net/q3_tv.hpp"
+#include "shooters_edge/q3/server/q3_oob.hpp"
+
+namespace shooters_edge::net {
+
+namespace {
+
+namespace rp = ge::replay;
+namespace gs = ge::server;
+constexpr int kSnapshotEntities = 256;  // the most one snapshot of the game's carries
+constexpr int kKeyframeBlocks = 5;
+constexpr size_t kLongestCommand = 1000;  // a server command's text, with room to spare
+
+// A line that only carries a config string: the strings themselves carry it.
+bool string_line(std::string_view line) {
+  for (const std::string_view word : {"cs ", "bcs0 ", "bcs1 ", "bcs2 "})
+    if (line.substr(0, word.size()) == word) return true;
+  return false;
+}
+
+std::string server_id(const Q3TvState& s) {
+  return q3_info_value(s.strings[kQ3CsSystemInfo], "sv_serverid");
+}
+
+// THE CLIENT RECORDING BEING WRITTEN: messages of our own making, numbered from 1.
+struct Out {
+  std::vector<uint8_t>* file = nullptr;
+  int32_t message = 0;
+  int32_t command = 0;  // the newest server command written
+  std::vector<std::string> strings = std::vector<std::string>(kQ3ConfigStrings);
+  std::string level;  // the server id the game state was written for
+  bool have_level = false;
+  // The snapshot before, which the next is a delta from.
+  bool have_last = false;
+  int32_t last_time = 0;
+  Q3PlayerState last_player = {};
+  std::vector<Q3EntityState> last_entities;
+};
+
+void put(Out& o, const Q3BitWriter& w, std::span<const uint8_t> buffer) {
+  client::q3_demo_append(*o.file, ++o.message, buffer.first(w.size()));
+}
+
+bool write_level(Out& o, const Q3TvState& s, int player, std::string& error) {
+  Q3GameState game;
+  game.command_sequence = o.command;
+  game.strings = s.strings;
+  game.client = player;
+  std::vector<uint8_t> buffer(kQ3MaxMessage);
+  Q3BitWriter w{buffer};
+  w.write_long(0);
+  q3_write_game_state(w, game);
+  w.write_byte(kQ3SvcEnd);
+  if (w.overflowed) {
+    error = "the level's strings do not fit one message of the game's";
+    return false;
+  }
+  put(o, w, buffer);
+  o.strings = s.strings;
+  o.level = server_id(s);
+  o.have_level = true;
+  o.have_last = false;
+  return true;
+}
+
+// One frame of the match as the player's next message: the lines for him, the strings that
+// moved, his snapshot.
+bool write_frame(Out& o, const Q3TvState& s, int player, Q3ConvertNotes& notes,
+                 std::string& error) {
+  bool long_string = false;
+  for (size_t i = 0; i < s.strings.size(); i++)
+    long_string =
+        long_string || (s.strings[i] != o.strings[i] && s.strings[i].size() > kLongestCommand);
+  // A new level, or a string too long for a command: the game state again.
+  if (!o.have_level || server_id(s) != o.level || long_string) {
+    if (!write_level(o, s, player, error)) return false;
+    notes.levels++;
+  }
+  std::vector<uint8_t> buffer(kQ3MaxMessage);
+  Q3BitWriter w{buffer};
+  w.write_long(0);
+  const int32_t commands_before = o.command;
+  for (size_t i = 0; i < s.strings.size(); i++) {
+    if (s.strings[i] == o.strings[i]) continue;
+    q3_write_server_command(w, ++o.command,
+                            "cs " + std::to_string(i) + " \"" + s.strings[i] + "\"");
+    o.strings[i] = s.strings[i];
+  }
+  for (const Q3TvLine& line : s.lines) {
+    if (string_line(line.text) || (line.client >= 0 && line.client != player)) continue;
+    q3_write_server_command(w, ++o.command, line.text);
+    notes.lines++;
+  }
+  const Q3PlayerState& state = s.players[size_t(player)].state;
+  std::vector<Q3EntityState> entities;
+  for (int n = 0; n < kQ3MaxEntities - 1 && int(entities.size()) < kSnapshotEntities; n++) {
+    const Q3TvEntity& e = s.entities[size_t(n)];
+    if (!e.present) continue;
+    if (e.audience == Q3TvFor::only && e.client != player) continue;
+    if (e.audience == Q3TvFor::all_but && e.client == player) continue;
+    entities.push_back(e.state);
+    entities.back().number = n;
+  }
+  const bool moved = !o.have_last || s.server_time != o.last_time;
+  if (moved) {
+    Q3SnapshotOut to, from;
+    to.server_time = s.server_time;
+    to.player = &state;
+    to.entities = entities;
+    from.server_time = o.last_time;
+    from.player = &o.last_player;
+    from.entities = o.last_entities;
+    const std::vector<Q3EntityState> none(kQ3MaxEntities);
+    q3_write_snapshot(w, to, o.have_last ? &from : nullptr, 1, none);
+  }
+  w.write_byte(kQ3SvcEnd);
+  if (w.overflowed) {
+    error = "the match at " + std::to_string(s.server_time) +
+            " ms does not fit one message of the game's";
+    return false;
+  }
+  // A frame that told this player nothing is no message.
+  if (!moved && o.command == commands_before) return true;
+  put(o, w, buffer);
+  if (!moved) return true;
+  o.have_last = true;
+  o.last_time = s.server_time;
+  o.last_player = state;
+  o.last_entities = std::move(entities);
+  notes.snapshots++;
+  return true;
+}
+
+// Every chunk of a replay file of this game in order: `each(keyframe, bytes)`; false stops.
+template <typename Each>
+bool walk(std::span<const uint8_t> replay, std::string& error, Each each) {
+  rp::StreamReader reader;
+  if (!rp::is_stream(replay) || !rp::read_stream_header(replay, reader, error)) {
+    error = "it is not a replay file" + (error.empty() ? std::string() : " (" + error + ")");
+    return false;
+  }
+  rp::Block block;
+  while (rp::next_block(reader, block, error))
+    for (const bool keyframe : {true, false})
+      for (const rp::Chunk& c : block.chunks)
+        if (c.track == (keyframe ? gs::kRecordKeyframeTrack : gs::kRecordFramesTrack))
+          if (!each(keyframe, c.bytes)) return false;
+  return error.empty();
+}
+
+std::string not_ours(const std::string& why) {
+  return "it is not a Quake III Arena match recorded by one of our servers (" + why + ")";
+}
+
+}  // namespace
+
+bool q3_demo_to_replay(std::span<const uint8_t> recording, std::vector<uint8_t>& out,
+                       Q3ConvertNotes& notes, std::string& error) {
+  notes = {};
+  if (!client::is_q3_demo(recording)) {
+    error = "it is not a Quake III Arena recording";
+    return false;
+  }
+  client::Q3DemoReader d;
+  d.file = recording;
+  out.clear();
+  rp::StreamWriter writer;
+  bool begun = false;
+  Q3TvState last, now;
+  std::string pieces;
+  std::vector<Q3TvLine> lines;
+  bool fresh_level = true;     // the next snapshot is a level's first
+  int64_t base_ms = 0;         // the stream's time at the level's first snapshot
+  int32_t level_first_ms = 0;  // that snapshot's server time
+  int64_t block_start_ms = 0, last_ms = 0;
+  int64_t blocks_since_key = 0;
+  bool block_keyframe = false, block_open = false;
+  int player = 0;
+  for (;;) {
+    const client::Q3DemoRead read = client::q3_demo_next(d, error);
+    if (read == client::Q3DemoRead::error) return false;
+    if (read == client::Q3DemoRead::end) break;
+    if (d.news.game_state) {
+      fresh_level = true;
+      pieces.clear();
+      lines.clear();
+      notes.levels++;
+    }
+    for (int32_t c = d.news.first_command; c <= d.news.last_command; c++) {
+      std::string text = d.stream.command(c);
+      const bool piece = text.starts_with("bcs0 ") || text.starts_with("bcs1 ");
+      if (q3_take_string_command(d.stream.game, pieces, text) >= 0 || piece) continue;
+      lines.push_back({-1, std::move(text)});
+    }
+    if (!d.news.snapshot_valid) continue;
+    const Q3Snapshot& snap = d.stream.newest;
+    player = std::clamp(d.stream.game.client, 0, int(now.players.size()) - 1);
+    notes.player = player;
+    now.server_time = snap.server_time;
+    now.strings = d.stream.game.strings;
+    now.players = {};
+    now.players[size_t(player)].present = true;
+    now.players[size_t(player)].state = snap.player;
+    for (Q3TvEntity& e : now.entities) e.present = false;
+    for (int i = 0; i < snap.entity_count; i++) {
+      const Q3EntityState& state = d.stream.entity(snap, i);
+      if (state.number < 0 || state.number >= kQ3MaxEntities - 1) continue;
+      Q3TvEntity& e = now.entities[size_t(state.number)];
+      e.present = true;
+      e.audience = Q3TvFor::only;
+      e.client = uint8_t(player);
+      e.state = state;
+    }
+    for (const uint8_t b : std::span<const uint8_t>(snap.areas, snap.area_bytes))
+      if (b != 0) {
+        notes.areas_dropped++;
+        break;
+      }
+    if (!begun) {
+      rp::StreamHeader h;
+      const gs::ServerGame& game = q3_dedicated_game();
+      h.game = game.binary;
+      h.game_version = int32_t(game.version);
+      h.meta = {{"map", q3_info_value(now.strings[kQ3CsServerInfo], "mapname")},
+                {"server", q3_info_value(now.strings[kQ3CsServerInfo], "sv_hostname")},
+                {"frame_us", "50000"},
+                {"start_frame", "0"},
+                {"view", std::to_string(player)}};
+      h.tracks = {
+          {gs::kRecordKeyframeTrack, rp::TrackKind::keyframe, rp::TrackCodec::zstd, "state"},
+          {gs::kRecordFramesTrack, rp::TrackKind::state, rp::TrackCodec::zstd, "frames"}};
+      rp::stream_begin(writer, h, out);
+      begun = true;
+    }
+    // The stream's clock never goes back: a level starts where the last one stopped.
+    if (fresh_level) {
+      base_ms = last_ms;
+      level_first_ms = snap.server_time;
+    }
+    const int64_t at_ms =
+        std::max(last_ms, base_ms + int64_t(snap.server_time) - int64_t(level_first_ms));
+    if (block_open && (fresh_level || at_ms - block_start_ms >= 1000)) {
+      rp::stream_end_block(writer, block_keyframe);
+      block_open = false;
+      blocks_since_key++;
+    }
+    std::vector<uint8_t> bytes;
+    if (!block_open) {
+      block_keyframe = fresh_level || blocks_since_key >= kKeyframeBlocks || writer.blocks == 0;
+      block_start_ms = at_ms;
+      block_open = true;
+      if (block_keyframe) {
+        // The match before this frame: a level's first frame then tells only its lines.
+        if (fresh_level) {
+          last = now;
+          last.lines.clear();
+        }
+        q3_tv_write_keyframe(last, bytes);
+        rp::stream_add(writer, gs::kRecordKeyframeTrack, at_ms, bytes);
+        bytes.clear();
+        blocks_since_key = 0;
+      }
+    }
+    now.lines = std::move(lines);
+    lines.clear();
+    notes.lines += int64_t(now.lines.size());
+    q3_tv_write_frame(last, now, bytes);
+    rp::stream_add(writer, gs::kRecordFramesTrack, at_ms, bytes);
+    now.lines.clear();
+    last = now;
+    last_ms = at_ms;
+    fresh_level = false;
+    notes.snapshots++;
+  }
+  if (!begun) {
+    error = "the recording holds no snapshot";
+    return false;
+  }
+  if (block_open) rp::stream_end_block(writer, block_keyframe);
+  rp::stream_finish(writer, {{"frames", std::to_string(notes.snapshots)}});
+  return true;
+}
+
+bool q3_replay_players(std::span<const uint8_t> replay, std::vector<int>& out, std::string& error) {
+  out.clear();
+  Q3TvState state;
+  std::vector<bool> seen(state.players.size(), false);
+  const bool whole = walk(replay, error, [&](bool, const std::vector<uint8_t>& bytes) {
+    std::string why;
+    if (!q3_tv_read(state, bytes, why)) {
+      error = not_ours(why);
+      return false;
+    }
+    for (size_t p = 0; p < seen.size(); p++) seen[p] = seen[p] || state.players[p].present;
+    return true;
+  });
+  if (!whole) return false;
+  for (size_t p = 0; p < seen.size(); p++)
+    if (seen[p]) out.push_back(int(p));
+  return true;
+}
+
+bool q3_replay_to_demo(std::span<const uint8_t> replay, int player, std::vector<uint8_t>& out,
+                       Q3ConvertNotes& notes, std::string& error) {
+  notes = {};
+  out.clear();
+  Q3TvState state;
+  Out o;
+  o.file = &out;
+  const bool whole = walk(replay, error, [&](bool keyframe, const std::vector<uint8_t>& bytes) {
+    std::string why;
+    if (!q3_tv_read(state, bytes, why)) {
+      error = not_ours(why);
+      return false;
+    }
+    // A keyframe is the match where a frame left it: only the frames are a player's messages.
+    if (keyframe) return true;
+    if (player < 0) {
+      for (size_t p = 0; p < state.players.size() && player < 0; p++)
+        if (state.players[p].present) player = int(p);
+      if (player < 0) return true;
+    }
+    if (player >= int(state.players.size()) || !state.players[size_t(player)].present) return true;
+    return write_frame(o, state, player, notes, error);
+  });
+  if (!whole) return false;
+  if (notes.snapshots == 0) {
+    error = player < 0 ? "nobody is in the match it holds"
+                       : "player " + std::to_string(player) + " is never in the match it holds";
+    return false;
+  }
+  notes.player = player;
+  client::q3_demo_end(out);
+  return true;
+}
+
+}  // namespace shooters_edge::net
