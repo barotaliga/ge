@@ -752,9 +752,8 @@ struct Decoder {
 };
 
 uint32_t u32_at(std::span<const uint8_t> b, size_t at) {
-  uint32_t value = 0;  // the low byte is stored first
-  for (size_t k = 4; k-- > 0;) value = value << 8 | b[at + k];
-  return value;
+  return uint32_t(b[at]) | (uint32_t(b[at + 1]) << 8) | (uint32_t(b[at + 2]) << 16) |
+         (uint32_t(b[at + 3]) << 24);
 }
 
 uint32_t adler32(std::span<const uint8_t> b) {

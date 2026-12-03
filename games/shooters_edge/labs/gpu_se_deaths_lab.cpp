@@ -112,14 +112,11 @@ std::vector<int> monsters_of(const cl::Listen& l, const std::string& kind) {
 // Inside a brush entity's box (a door, a plat, a wall that moves): the map's hull does not hold
 // them.
 bool in_mover(const cl::Listen& l, const float q[3]) {
-  const auto between = [](float v, float low, float high) { return v >= low && v <= high; };
-  const auto& edicts = l.server->sv.edicts;
-  for (int number = 1; number < l.server->sv.num_edicts; number++) {
-    const sh::Edict& mover = edicts[size_t(number)];
-    const bool brush_model = !mover.free && model_of(l, number).starts_with('*');
-    if (brush_model && between(q[0], mover.absmin.x, mover.absmax.x) &&
-        between(q[1], mover.absmin.y, mover.absmax.y) &&
-        between(q[2], mover.absmin.z, mover.absmax.z))
+  for (int e = 1; e < l.server->sv.num_edicts; e++) {
+    const sh::Edict& ed = l.server->sv.edicts[size_t(e)];
+    if (ed.free || model_of(l, e).rfind('*', 0) != 0) continue;
+    if (q[0] >= ed.absmin.x && q[0] <= ed.absmax.x && q[1] >= ed.absmin.y && q[1] <= ed.absmax.y &&
+        q[2] >= ed.absmin.z && q[2] <= ed.absmax.z)
       return true;
   }
   return false;

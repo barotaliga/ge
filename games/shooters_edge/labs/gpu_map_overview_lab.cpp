@@ -177,37 +177,32 @@ bool inside(const std::vector<std::pair<double, double>>& p, double x, double y)
 
 // An area's wash straight into the picture: its colour at `a`, a camp's diagonal hatch stronger.
 void wash(ui::Image& img, const Frame& fr, const mc::PlanArea& area, ui::Color c, bool hatch) {
-  // The pixels the area can reach: its corners' box, a pixel wider.
-  int first[2] = {img.width, img.height}, last[2] = {-1, -1};
+  double lo[2] = {1e30, 1e30}, hi[2] = {-1e30, -1e30};
   for (const auto& [x, y] : area.poly) {
-    const int at[2] = {int(fr.px(x)), int(fr.py(y))};
-    for (int axis = 0; axis < 2; axis++) {
-      first[axis] = std::min(first[axis], at[axis] - 1);
-      last[axis] = std::max(last[axis], at[axis] + 1);
-    }
+    lo[0] = std::min(lo[0], x), hi[0] = std::max(hi[0], x);
+    lo[1] = std::min(lo[1], y), hi[1] = std::max(hi[1], y);
   }
-  first[0] = std::max(first[0], 0), first[1] = std::max(first[1], 0);
-  last[0] = std::min(last[0], img.width - 1), last[1] = std::min(last[1], img.height - 1);
-  // How many of a pixel's four quarter points lie inside the area.
-  const auto covered = [&](int px, int py) {
-    int quarters = 0;
-    for (const double dy : {0.25, 0.75})
-      for (const double dx : {0.25, 0.75}) {
-        const double wx = fr.lo[0] + (px + dx - fr.pad) / fr.scale;
-        const double wy = fr.hi[1] - (py + dy - fr.pad) / fr.scale;
-        quarters += inside(area.poly, wx, wy) ? 1 : 0;
+  const int X0 = std::max(0, int(fr.px(lo[0])) - 1),
+            X1 = std::min(img.width - 1, int(fr.px(hi[0])) + 1);
+  const int Y0 = std::max(0, int(fr.py(hi[1])) - 1),
+            Y1 = std::min(img.height - 1, int(fr.py(lo[1])) + 1);
+  for (int Y = Y0; Y <= Y1; ++Y)
+    for (int X = X0; X <= X1; ++X) {
+      int cover = 0;
+      for (int k = 0; k < 4; ++k) {
+        const double sx = X + 0.25 + 0.5 * (k & 1), sy = Y + 0.25 + 0.5 * (k >> 1);
+        const double wx = fr.lo[0] + (sx - fr.pad) / fr.scale,
+                     wy = fr.hi[1] - (sy - fr.pad) / fr.scale;
+        cover += inside(area.poly, wx, wy) ? 1 : 0;
       }
-    return quarters;
-  };
-  const float tint[3] = {c.r * 255, c.g * 255, c.b * 255};
-  for (int py = first[1]; py <= last[1]; ++py)
-    for (int px = first[0]; px <= last[0]; ++px) {
-      const int quarters = covered(px, py);
-      if (quarters == 0) continue;
-      const bool stripe = hatch && (px + py) % 14 < 4;
-      const float a = (stripe ? 0.34f : 0.16f) * float(quarters) / 4;
-      uint8_t* texel = &img.rgba[(size_t(py) * size_t(img.width) + size_t(px)) * 4];
-      for (int k = 0; k < 3; k++) texel[k] = uint8_t(texel[k] * (1 - a) + tint[k] * a);
+      if (cover == 0) continue;
+      float a = 0.16f;
+      if (hatch && ((X + Y) % 14) < 4) a = 0.34f;
+      a *= float(cover) / 4;
+      uint8_t* o = &img.rgba[(size_t(Y) * size_t(img.width) + size_t(X)) * 4];
+      o[0] = uint8_t(o[0] * (1 - a) + c.r * 255 * a);
+      o[1] = uint8_t(o[1] * (1 - a) + c.g * 255 * a);
+      o[2] = uint8_t(o[2] * (1 - a) + c.b * 255 * a);
     }
 }
 

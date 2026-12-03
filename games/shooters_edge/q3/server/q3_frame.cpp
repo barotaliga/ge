@@ -225,14 +225,16 @@ void q3_touch(Q3Game& g, Q3Ent& self, Q3Ent& other) {
 }
 
 void q3_use(Q3Game& g, Q3Ent& self, int32_t activator) {
-  const Q3Use how = self.use;
-  if (how == Q3Use::none) return;
-  if (how == Q3Use::item)
-    q3_think_item_respawn(g, self);  // an item the map holds back appears
-  else if (how == Q3Use::mover)
-    q3_movers_use(g, self, activator);
-  else
-    q3_triggers_use(g, self, activator);
+  switch (self.use) {
+    case Q3Use::none:
+      return;
+    case Q3Use::item:
+      return q3_think_item_respawn(g, self);  // an item the map holds back appears
+    case Q3Use::mover:
+      return q3_movers_use(g, self, activator);
+    default:
+      return q3_triggers_use(g, self, activator);
+  }
 }
 
 void q3_die(Q3Game& g, Q3Ent& self, const Q3Kill& how) {

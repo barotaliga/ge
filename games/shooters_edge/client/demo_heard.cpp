@@ -6,12 +6,6 @@
 // ge:test tests/shooters_edge_demo_test.cpp
 #include "shooters_edge/client/demo_heard.hpp"
 
-#include <algorithm>
-#include <cctype>
-#include <string>
-#include <string_view>
-#include <vector>
-
 namespace shooters_edge::client {
 
 namespace {
@@ -23,64 +17,50 @@ int listener_of(const DemoState& s) {
 
 }  // namespace
 
-namespace {
-
-bool blank(const std::string& line) { return line.find_first_not_of(' ') == std::string::npos; }
-
-// A byte of a print as the letter a console shows for it (the high, coloured half folded down;
-// the font's brackets and its second set of digits as plain ones), or 0 for one that shows none.
-char shown_letter(char raw) {
-  const int code = static_cast<unsigned char>(raw) & 0x7f;
-  constexpr int kOpen = 16, kClose = 17, kDigits = 18;
-  if (code == kOpen) return '[';
-  if (code == kClose) return ']';
-  if (code >= kDigits && code < kDigits + 10) return static_cast<char>('0' + code - kDigits);
-  return code >= ' ' && code < 127 ? static_cast<char>(code) : '\0';
-}
-
-// The length of the colour mark at `at` of `line`, 0 when there is none there: `&c` and three
-// hex digits (a colour), `&r` (back to plain), or one brace (a word in the second colour).
-size_t colour_mark(const std::string& line, size_t at) {
-  const std::string_view rest = std::string_view(line).substr(at);
-  if (rest[0] == '{' || rest[0] == '}') return 1;
-  if (rest.starts_with("&r")) return 2;
-  const bool colour = rest.size() > 4 && rest.starts_with("&c") &&
-                      std::all_of(rest.begin() + 2, rest.begin() + 5,
-                                  [](unsigned char c) { return std::isxdigit(c) != 0; });
-  return colour ? 5 : 0;
-}
-
-// The marks players' own clients write into chat taken out: the plain words.
-std::string without_marks(const std::string& line) {
-  std::string plain;
-  for (size_t at = 0; at < line.size();) {
-    const size_t mark = colour_mark(line, at);
-    if (mark == 0) plain += line[at];
-    at += mark == 0 ? 1 : mark;
-  }
-  return plain;
-}
-
-}  // namespace
-
 std::vector<std::string> print_lines(const std::string& text) {
-  std::vector<std::string> lines(1);
+  std::vector<std::string> out;
+  std::string line;
+  const auto flush = [&] {
+    if (line.find_first_not_of(' ') != std::string::npos) out.push_back(line);
+    line.clear();
+  };
   for (const char raw : text) {
-    std::string& line = lines.back();
-    const int code = static_cast<unsigned char>(raw) & 0x7f;
-    if (code == '\n') {
-      lines.emplace_back();
-    } else if (code == '\r') {
-      // A team message's own short name, drawn over the `(name): ` before it.
-      if (!line.empty() && line[0] == '(') line.clear();
-    } else if (const char letter = shown_letter(raw); letter != '\0') {
-      line += letter;
+    const int c = static_cast<unsigned char>(raw) & 0x7f;
+    if (c == '\n') {
+      flush();
+    } else if (c == '\r' && !line.empty() && line[0] == '(') {
+      line.clear();  // a team message's own short name, drawn over the `(name): ` before it
+    } else if (c == 16 || c == 17) {
+      line += c == 16 ? '[' : ']';
+    } else if (c >= 18 && c <= 27) {
+      line += static_cast<char>('0' + (c - 18));
+    } else if (c >= 32 && c < 127) {
+      line += static_cast<char>(c);
     }
   }
-  std::erase_if(lines, blank);
-  for (std::string& line : lines) line = without_marks(line);
-  std::erase_if(lines, blank);
-  return lines;
+  flush();
+  // The colour marks players' own clients write into chat: `&c` and three hex digits a colour,
+  // `&r` back to plain, braces round a word in the second colour. Shown as the plain words.
+  const auto hex = [](char c) {
+    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+  };
+  for (std::string& l : out) {
+    std::string plain;
+    for (size_t i = 0; i < l.size(); i++) {
+      if (l[i] == '&' && i + 4 < l.size() && l[i + 1] == 'c' && hex(l[i + 2]) && hex(l[i + 3]) &&
+          hex(l[i + 4])) {
+        i += 4;
+      } else if (l[i] == '&' && i + 1 < l.size() && l[i + 1] == 'r') {
+        i += 1;
+      } else if (l[i] != '{' && l[i] != '}') {
+        plain += l[i];
+      }
+    }
+    l = plain;
+  }
+  std::erase_if(out,
+                [](const std::string& l) { return l.find_first_not_of(' ') == std::string::npos; });
+  return out;
 }
 
 DemoHearing::DemoHearing(ge::audio::Synth& synth, const bool* enhanced,

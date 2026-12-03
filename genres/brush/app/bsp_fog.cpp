@@ -6,7 +6,6 @@
 // ge:skill brush render
 // ge:test tests/brush_bsp_fog_test.cpp
 #include "brush/app/bsp_fog.hpp"
-#include "brush/srgb.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -271,7 +270,8 @@ r::FlatFog map_flat_fog(const MapFog& fog, double player_sky) {
   if (!(fog.density > 0)) return g;
   g.density = fog.density / 64.0 / kUnitM;
   for (int i = 0; i < 3; ++i) {
-    g.colour[i] = srgb_decode(std::max(fog.colour[i], 0.0));
+    const double c = std::max(fog.colour[i], 0.0);
+    g.colour[i] = c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
   }
   g.alpha = std::clamp(fog.alpha, 0.0, 1.0);
   g.bias = std::max(fog.bias, 0.0);

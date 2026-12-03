@@ -5,7 +5,6 @@
 // ge:keywords warp ghost
 // ge:skill render shooter
 #include "shooters_edge/client/world_fx.hpp"
-#include "brush/srgb.hpp"
 
 #include <algorithm>
 #include <array>
@@ -277,7 +276,8 @@ void wall_colour(FxState& s, const ge::brush::Map& m, uint32_t index, float out[
     const std::vector<uint8_t>& px = m.textures[index].indexed;
     for (const uint8_t i : px)
       for (int k = 0; k < 3; ++k) {
-        sum[k] += ge::brush::srgb_decode(s.palette[size_t(i) * 3 + size_t(k)]);
+        const double c = s.palette[size_t(i) * 3 + size_t(k)] / 255.0;
+        sum[k] += c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
       }
     for (int k = 0; k < 3; ++k) mean[k] = static_cast<float>(sum[k] / double(px.size()));
   }
@@ -308,7 +308,8 @@ void hole_colour(FxState& s, const ge::brush::Map& m, uint32_t index, const floa
       const int x = ((x0 + dx) % w + w) % w, y = ((y0 + dy) % h + h) % h;
       const uint8_t i = tex->indexed[size_t(y) * size_t(w) + size_t(x)];
       for (int k = 0; k < 3; ++k) {
-        sum[k] += ge::brush::srgb_decode(s.palette[size_t(i) * 3 + size_t(k)]);
+        const double c = s.palette[size_t(i) * 3 + size_t(k)] / 255.0;
+        sum[k] += c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
       }
     }
   for (int k = 0; k < 3; ++k) out[k] = static_cast<float>(sum[k] / (kHolePatch * kHolePatch));

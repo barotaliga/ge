@@ -5,13 +5,11 @@
 // ge:skill render shooter morph
 // ge:test tests/shooters_edge_classic_models_test.cpp
 #include "shooters_edge/app/classic_models.hpp"
-#include "brush/srgb.hpp"
 
 #include <algorithm>
 #include <cmath>
 
 #include "core/libm/libm.hpp"
-#include "core/quat.hpp"
 #include "morph/smooth.hpp"
 
 namespace shooters_edge::models {
@@ -24,6 +22,11 @@ namespace lm = ge::core::libm;
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
+
+float to_linear(uint8_t c) {
+  const double v = c / 255.0;
+  return float(v <= 0.04045 ? v / 12.92 : lm::pow((v + 0.055) / 1.055, 2.4));
+}
 
 void colour_of(std::span<const uint8_t> palette, uint8_t index, uint8_t* rgba) {
   const size_t at = size_t(index) * 3;
@@ -67,6 +70,20 @@ Groups groups_of(const std::vector<Item>& items) {
   return g;
 }
 
+void quat_axis(const float axis[3], double angle, float out[4]) {
+  const double s = lm::sin(angle / 2), c = lm::cos(angle / 2);
+  for (int k = 0; k < 3; k++) out[k] = float(axis[k] * s);
+  out[3] = float(c);
+}
+
+void quat_mul(const float a[4], const float b[4], float out[4]) {
+  const float r[4] = {a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+                      a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+                      a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+                      a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]};
+  for (int k = 0; k < 4; k++) out[k] = r[k];
+}
+
 void luxel_rgb(const br::Map& map, int32_t l, double u, double v, float out[3]) {
   const br::Lightmap& lmap = map.lightmaps[size_t(l)];
   const double x = std::clamp(u * lmap.width - 0.5, 0.0, double(lmap.width) - 1);
@@ -98,7 +115,7 @@ gr::TintRamps palette_ramps(std::span<const uint8_t> palette) {
         row < kReversedRow ? i : row * gr::kTintSteps + gr::kTintSteps - 1 - step;
     uint8_t c[4];
     colour_of(palette, uint8_t(index), c);
-    for (size_t k = 0; k < 3; k++) r.rgb[size_t(i) * 3 + k] = float(ge::brush::srgb_decode(c[k]));
+    for (size_t k = 0; k < 3; k++) r.rgb[size_t(i) * 3 + k] = to_linear(c[k]);
   }
   return r;
 }
@@ -442,17 +459,15 @@ void rotation_of(const float angles[3], bool alias, float out[4]) {
   // The file turns yaw counter-clockwise from +x toward +y seen from above, which the engine's
   // frame (the file's y is its z) sees as a turn the other way about its up; pitch and roll
   // likewise reverse.
-  namespace gc = ge::core;
   const double deg = kPi / 180;
+  const float up[3] = {0, 1, 0}, side[3] = {0, 0, 1}, ahead[3] = {1, 0, 0};
   const double pitch = alias ? -angles[0] : angles[0];
-  const gc::Quat about_up = gc::from_axis_angle(0, 1, 0, -angles[1] * deg);
-  const gc::Quat about_side = gc::from_axis_angle(0, 0, 1, -pitch * deg);
-  const gc::Quat about_ahead = gc::from_axis_angle(1, 0, 0, -angles[2] * deg);
-  const gc::Quat turn = gc::multiply(gc::multiply(about_up, about_side), about_ahead);
-  out[0] = float(turn.x);
-  out[1] = float(turn.y);
-  out[2] = float(turn.z);
-  out[3] = float(turn.w);
+  float qy[4], qp[4], qr[4], t[4];
+  quat_axis(up, -angles[1] * deg, qy);
+  quat_axis(side, -pitch * deg, qp);
+  quat_axis(ahead, -angles[2] * deg, qr);
+  quat_mul(qy, qp, t);
+  quat_mul(t, qr, out);
 }
 
 LightProbe make_probe(const br::Map& map) {
@@ -564,7 +579,7 @@ float glow_colour(const gr::MorphSkin& skin, float rgb[3]) {
   size_t glowing = 0;
   for (size_t i = 0; i < n; i++) {
     if (skin.marks[i] != gr::kMarkGlow) continue;
-    for (size_t c = 0; c < 3; c++) sum[c] += float(ge::brush::srgb_decode(skin.rgba[i * 4 + c]));
+    for (size_t c = 0; c < 3; c++) sum[c] += to_linear(skin.rgba[i * 4 + c]);
     glowing++;
   }
   const double top = std::max({sum[0], sum[1], sum[2]});

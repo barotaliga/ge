@@ -116,21 +116,20 @@ uint16_t crc16(const uint8_t* data, size_t size) {
   return crc;
 }
 
-int hex_value(char digit) {
-  constexpr std::string_view kDigits = "0123456789abcdef";
-  const char lower = digit >= 'A' && digit <= 'F' ? static_cast<char>(digit - 'A' + 'a') : digit;
-  const size_t found = kDigits.find(lower);
-  return found == std::string_view::npos ? -1 : static_cast<int>(found);
-}
-
 bool from_hex(const std::string& hex, std::string& out) {
   out.clear();
   if (hex == "-") return true;
-  if (hex.size() % 2 != 0) return false;
-  for (size_t pair = 0; pair < hex.size(); pair += 2) {
-    const int high = hex_value(hex[pair]), low = hex_value(hex[pair + 1]);
-    if (high < 0 || low < 0) return false;
-    out.push_back(static_cast<char>(high << 4 | low));
+  if (hex.size() % 2) return false;
+  auto nib = [](char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+  };
+  for (size_t i = 0; i < hex.size(); i += 2) {
+    const int a = nib(hex[i]), b = nib(hex[i + 1]);
+    if (a < 0 || b < 0) return false;
+    out.push_back(static_cast<char>(a * 16 + b));
   }
   return true;
 }

@@ -78,69 +78,88 @@ constexpr int kDefCount = static_cast<int>(sizeof kDefs / sizeof kDefs[0]);
 
 const EntityState kNull{};
 
-// A LAYOUT'S LETTERS: what each one puts on the wire, and which of the message's lists holds it.
-// A whole number goes through `put_int` and `get_int`, a fraction through `put_float` and
-// `get_float` (which take the coordinates' form), `s` is a string; any other letter is nothing.
-struct LayoutField {
-  char letter;
-  void (*put_int)(gn::Writer&, int32_t);
-  int32_t (*get_int)(gn::Reader&);
-  void (*put_float)(gn::Writer&, float, Coords);
-  float (*get_float)(gn::Reader&, Coords);
-};
-constexpr LayoutField kLayoutFields[] = {
-    {'b', [](gn::Writer& w, int32_t v) { write_byte(w, v); },
-     [](gn::Reader& r) -> int32_t { return read_byte(r); }, nullptr, nullptr},
-    {'c', [](gn::Writer& w, int32_t v) { write_char(w, v); },
-     [](gn::Reader& r) -> int32_t { return read_char(r); }, nullptr, nullptr},
-    {'h', [](gn::Writer& w, int32_t v) { write_short(w, v); },
-     [](gn::Reader& r) -> int32_t { return read_short(r); }, nullptr, nullptr},
-    {'l', [](gn::Writer& w, int32_t v) { write_long(w, v); },
-     [](gn::Reader& r) -> int32_t { return read_long(r); }, nullptr, nullptr},
-    {'f', nullptr, nullptr, [](gn::Writer& w, float v, Coords) { write_float(w, v); },
-     [](gn::Reader& r, Coords) { return read_float(r); }},
-    {'C', nullptr, nullptr, [](gn::Writer& w, float v, Coords c) { write_coord(w, v, c); },
-     [](gn::Reader& r, Coords c) { return read_coord(r, c); }},
-    {'O', nullptr, nullptr, [](gn::Writer& w, float v, Coords c) { write_origin(w, v, c); },
-     [](gn::Reader& r, Coords c) { return read_origin(r, c); }},
-    {'A', nullptr, nullptr, [](gn::Writer& w, float v, Coords c) { write_angle(w, v, c); },
-     [](gn::Reader& r, Coords c) { return read_angle(r, c); }},
-};
-const LayoutField* layout_field(char letter) {
-  for (const LayoutField& field : kLayoutFields)
-    if (field.letter == letter) return &field;
-  return nullptr;
-}
-
-// The next of a list, or nothing past its end.
-template <typename T>
-T next_of(const std::vector<T>& list, size_t& at) {
-  return at < list.size() ? list[at++] : (at++, T());
-}
-
 // Writes `layout` from the message's fields starting at `ii`, `fi`, `si`.
 void write_layout(gn::Writer& w, const char* layout, const SvcMsg& m, size_t& ii, size_t& fi,
                   size_t& si, Coords coords) {
-  for (const char letter : std::string_view(layout)) {
-    const LayoutField* field = layout_field(letter);
-    if (letter == 's')
-      write_string(w, next_of(m.strings, si));
-    else if (field != nullptr && field->put_int != nullptr)
-      field->put_int(w, next_of(m.ints, ii));
-    else if (field != nullptr)
-      field->put_float(w, next_of(m.floats, fi), coords);
+  for (const char* k = layout; *k; k++) {
+    const int32_t iv = ii < m.ints.size() ? m.ints[ii] : 0;
+    const float fv = fi < m.floats.size() ? m.floats[fi] : 0;
+    switch (*k) {
+      case 'b':
+        write_byte(w, iv);
+        ii++;
+        break;
+      case 'c':
+        write_char(w, iv);
+        ii++;
+        break;
+      case 'h':
+        write_short(w, iv);
+        ii++;
+        break;
+      case 'l':
+        write_long(w, iv);
+        ii++;
+        break;
+      case 'f':
+        write_float(w, fv);
+        fi++;
+        break;
+      case 'C':
+        write_coord(w, fv, coords);
+        fi++;
+        break;
+      case 'O':
+        write_origin(w, fv, coords);
+        fi++;
+        break;
+      case 'A':
+        write_angle(w, fv, coords);
+        fi++;
+        break;
+      case 's':
+        write_string(w, si < m.strings.size() ? m.strings[si] : std::string());
+        si++;
+        break;
+      default:
+        break;
+    }
   }
 }
 
 void read_layout(gn::Reader& r, const char* layout, SvcMsg& m, Coords coords) {
-  for (const char letter : std::string_view(layout)) {
-    const LayoutField* field = layout_field(letter);
-    if (letter == 's')
-      m.strings.push_back(read_string(r));
-    else if (field != nullptr && field->get_int != nullptr)
-      m.ints.push_back(field->get_int(r));
-    else if (field != nullptr)
-      m.floats.push_back(field->get_float(r, coords));
+  for (const char* k = layout; *k; k++) {
+    switch (*k) {
+      case 'b':
+        m.ints.push_back(read_byte(r));
+        break;
+      case 'c':
+        m.ints.push_back(read_char(r));
+        break;
+      case 'h':
+        m.ints.push_back(read_short(r));
+        break;
+      case 'l':
+        m.ints.push_back(read_long(r));
+        break;
+      case 'f':
+        m.floats.push_back(read_float(r));
+        break;
+      case 'C':
+        m.floats.push_back(read_coord(r, coords));
+        break;
+      case 'O':
+        m.floats.push_back(read_origin(r, coords));
+        break;
+      case 'A':
+        m.floats.push_back(read_angle(r, coords));
+        break;
+      case 's':
+        m.strings.push_back(read_string(r));
+        break;
+      default:
+        break;
+    }
   }
 }
 

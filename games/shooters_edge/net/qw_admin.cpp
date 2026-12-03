@@ -516,12 +516,17 @@ std::string digest_words(const std::string& line) {
   return out;
 }
 
+int hex_digit(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return -1;
+}
+
 bool same_ignoring_case(std::string_view a, std::string_view b) {
   if (a.size() != b.size()) return false;
   for (size_t i = 0; i < a.size(); i++)
-    if (ge::classic::protocol::hex_value(a[i]) < 0 ||
-        ge::classic::protocol::hex_value(a[i]) != ge::classic::protocol::hex_value(b[i]))
-      return false;
+    if (hex_digit(a[i]) < 0 || hex_digit(a[i]) != hex_digit(b[i])) return false;
   return true;
 }
 
@@ -531,8 +536,7 @@ bool digest_ok(const QwServer& s, std::string_view field, const std::string& lin
   const std::string_view stamp = field.substr(40);
   uint64_t t = 0;
   for (size_t i = 0; i < 8; i++) {
-    const int hi = ge::classic::protocol::hex_value(stamp[i * 2]),
-              lo = ge::classic::protocol::hex_value(stamp[i * 2 + 1]);
+    const int hi = hex_digit(stamp[i * 2]), lo = hex_digit(stamp[i * 2 + 1]);
     if (hi < 0 || lo < 0) return false;
     t |= static_cast<uint64_t>(hi * 16 + lo) << (8 * i);
   }

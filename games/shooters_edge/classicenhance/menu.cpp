@@ -83,13 +83,16 @@ void set_switch(console::Cvars& cvars, std::string_view id, bool on) {
 }  // namespace
 
 std::string clock_text(double seconds) {
-  const long whole = std::lround(std::max(0.0, seconds));
-  if (whole < 60) return std::to_string(whole) + " S";
-  const auto two = [](long part) { return (part < 10 ? "0" : "") + std::to_string(part); };
-  const long hours = whole / 3600, minutes = whole / 60 % 60;
-  const std::string lead =
-      hours > 0 ? std::to_string(hours) + ":" + two(minutes) : std::to_string(minutes);
-  return lead + ":" + two(whole % 60);
+  const long s = std::lround(std::max(0.0, seconds));
+  char buf[32];
+  if (s < 60) {
+    std::snprintf(buf, sizeof buf, "%ld S", s);
+  } else if (s < 3600) {
+    std::snprintf(buf, sizeof buf, "%ld:%02ld", s / 60, s % 60);
+  } else {
+    std::snprintf(buf, sizeof buf, "%ld:%02ld:%02ld", s / 3600, (s / 60) % 60, s % 60);
+  }
+  return buf;
 }
 
 ui::Menu classic_menu(std::span<const std::string> packs, const classic::Switches& values) {
