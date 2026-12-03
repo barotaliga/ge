@@ -14,10 +14,13 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "net/sim_network.hpp"
+#include "replay/merge.hpp"
 #include "server/playback.hpp"
 #include "server/record.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/cli/demo_formats.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demo_timeline.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
@@ -251,6 +254,43 @@ TEST(every_players_recording_comes_out_of_the_servers_file_each_as_his_own_eye) 
   CHECK(one[0].bytes == all[1].bytes);
   CHECK(!q3_replay_export(m.rec.bytes, 7, one, error));
   CHECK(error.find("player 7") != std::string::npos);
+}
+
+// Two players' own recordings of one match are views the engine's merge places by the clock
+// every snapshot carries.
+TEST(two_players_recordings_merge_as_views_placed_by_the_servers_clock) {
+  Match m("ge_q3_convert_views");
+  if (m.server.state == nullptr) return;
+  m.run(3, [](int64_t) {});
+  gs::record_finish(m.rec, m.server);
+  std::vector<Q3Exported> all;
+  std::string error;
+  CHECK_MSG(q3_replay_export(m.rec.bytes, kQ3EveryPlayer, all, error), error);
+  CHECK(all.size() == 2);
+  if (all.size() != 2) return;
+  std::vector<shooters_edge::client::DemoTimeline> lines;
+  CHECK_MSG(shooters_edge::client::demo_timelines(all[0].bytes, lines, error), error);
+  CHECK(lines.size() == 1 && lines[0].player == all[0].player && lines[0].clock.size() > 20);
+  CHECK(lines.size() == 1 && lines[0].paths.size() == 1);
+  const std::vector<ge::replay::MergeInput> inputs = {{"one", all[0].bytes}, {"two", all[1].bytes}};
+  std::vector<uint8_t> series;
+  ge::replay::MergedViews merged;
+  CHECK_MSG(ge::replay::merge_views(inputs, shooters_edge::cli::se_view_readers(), {}, "", series,
+                                    merged, error),
+            error);
+  CHECK(merged.views.size() == 2 && merged.levels.size() == 1);
+  for (const ge::replay::ViewEntry& v : merged.views)
+    CHECK_MSG(v.sync.placed && v.sync.method == ge::replay::SyncMethod::clock, v.sync.note);
+  if (merged.views.size() == 2)
+    CHECK_MSG(
+        merged.views[0].sync.offset_ms - merged.views[1].sync.offset_ms ==
+            lines[0].clock.front().server_ms -
+                [&] {
+                  std::vector<shooters_edge::client::DemoTimeline> other;
+                  (void)shooters_edge::client::demo_timelines(all[1].bytes, other, error);
+                  return other.empty() ? 0 : other[0].clock.front().server_ms;
+                }(),
+        std::to_string(merged.views[0].sync.offset_ms));
 }
 
 TEST(the_demo_reader_opens_the_servers_file_as_an_eye_and_follows_another) {

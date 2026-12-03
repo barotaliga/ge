@@ -1,9 +1,11 @@
 // A RECORDING OF ONE VIEW AS A TIMELINE: what several views of one match are lined up by. One
-// player's recording (a single-player demo or a client recording) is read once, level by level,
+// player's recording (a single-player demo, a client recording, Quake II's or Quake III Arena's
+// own) is read once, level by level,
 // into three kinds of marks on the view's own time, which starts at 0 on the level's first frame:
 //
 // - THE CLOCK: the server's time where a frame carries it. A single-player demo states it in
-//   every frame, so two such views of one match line up exactly; a client recording states none.
+//   every frame, as Quake II's and Quake III Arena's recordings do, so two such views of one
+//   match line up exactly; a client recording states none.
 // - EVENTS: each line the server printed (a death, a pickup said aloud, talk), keyed by its text
 //   with the colour bit off every letter. Every view in earshot holds the same key for the same
 //   happening, at its own time. A player's frags reaching a new count is an event too
@@ -11,10 +13,11 @@
 // - PATHS: where the view's own player and each player it saw stood, frame by frame: one path
 //   a player, its points in time order, with nothing in it while he was out of sight (a reader
 //   takes a long hole as a break). `step` is how fine the format writes a coordinate, so a fit
-//   of two paths does not chase rounding.
+//   of two paths does not chase rounding. Quake II's and Quake III Arena's recordings give
+//   their own player's path alone.
 //
 // ge:summary One view's recording read into a timeline of clock marks, events and players' paths
-// ge:keywords demo-timeline view-timeline sync merge clock events paths single-view dem qwd
+// ge:keywords demo-timeline view-timeline sync merge clock events paths single-view dem qwd dm2 dm_68
 // ge:keywords demo_timelines print-key player-path
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_demo_timeline_test.cpp

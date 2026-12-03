@@ -56,9 +56,10 @@ bool demo_timelines(std::vector<uint8_t> recording, std::vector<DemoTimeline>& o
   out.clear();
   Demo d;
   if (!open_demo(std::move(recording), d, error)) return false;
-  if (!d.multiview_source.empty() || d.eyes_source != nullptr ||
-      (d.state.format != DemoFormat::single && d.state.format != DemoFormat::client)) {
-    error = "it is not one player's recording of the single-player or the multiplayer protocol";
+  const DemoFormat kind = d.state.format;
+  if (!d.multiview_source.empty() || d.eyes_source != nullptr || kind == DemoFormat::multiview ||
+      kind == DemoFormat::q2_multiview) {
+    error = "it is not one player's own recording";
     return false;
   }
   Level level;
@@ -91,12 +92,16 @@ bool demo_timelines(std::vector<uint8_t> recording, std::vector<DemoTimeline>& o
       level.line.map = s.map;
     }
     const bool single = s.format == DemoFormat::single;
+    // A game module's recording stamps every frame with the server's clock and holds its own
+    // player's state apart from the entities: the clock places it, its own path goes along.
+    const bool module = s.format == DemoFormat::q2 || s.format == DemoFormat::q3;
     const int64_t at = to_ms(s.time - level.began);
     if (at < level.line.end_ms) continue;  // a clock that stepped back: the frame is left out
     level.line.end_ms = at;
     level.line.player = single ? s.view_entity - 1 : s.player;
     // A single-player demo's clock is the server's own.
-    if (single) level.line.clock.push_back({at, to_ms(s.time)});
+    if (single || module) level.line.clock.push_back({at, to_ms(s.time)});
+    if (s.format == DemoFormat::q3) level.line.step = 1.0f;
     for (const DemoPrint& p : s.prints)
       if (!p.text.empty()) level.line.events.push_back({at, print_key(p.text)});
     // A count the level starts with (0, or a late joiner's catch-up) is no happening.
@@ -112,7 +117,11 @@ bool demo_timelines(std::vector<uint8_t> recording, std::vector<DemoTimeline>& o
           level.line.events.push_back({at, frags_key(k, s.frags[slot])});
       }
     }
-    if (single) {
+    if (module) {
+      const size_t me = static_cast<size_t>(s.player);
+      if (s.player >= 0 && s.player < kSlots && me < s.players.size())
+        stand(level, s.player, at, s.players[me].origin);
+    } else if (single) {
       for (int n = 1; n <= s.max_clients && static_cast<size_t>(n) < s.entities.size(); n++)
         if (s.entities[static_cast<size_t>(n)].present)
           stand(level, n - 1, at, s.entities[static_cast<size_t>(n)].origin);
