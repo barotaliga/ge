@@ -49,40 +49,58 @@ sh::MoveCmd move_cmd(const Q2Cmd& s) {
   return c;
 }
 
+namespace {
+
+// THE COMMAND'S FIELDS THAT TRAVEL ONLY WHEN CHANGED, in the wire's order: the bit that says so,
+// whether the field is a short (else a byte), and the field itself.
+struct CmdField {
+  uint8_t bit;
+  bool wide;
+  int (*get)(const Q2Cmd&);
+  void (*set)(Q2Cmd&, int);
+};
+constexpr CmdField kCmdFields[] = {
+    {kSqCmPitch, true, [](const Q2Cmd& c) { return int{c.angles[0]}; },
+     [](Q2Cmd& c, int v) { c.angles[0] = static_cast<int16_t>(v); }},
+    {kSqCmYaw, true, [](const Q2Cmd& c) { return int{c.angles[1]}; },
+     [](Q2Cmd& c, int v) { c.angles[1] = static_cast<int16_t>(v); }},
+    {kSqCmRoll, true, [](const Q2Cmd& c) { return int{c.angles[2]}; },
+     [](Q2Cmd& c, int v) { c.angles[2] = static_cast<int16_t>(v); }},
+    {kSqCmForward, true, [](const Q2Cmd& c) { return int{c.forward}; },
+     [](Q2Cmd& c, int v) { c.forward = static_cast<int16_t>(v); }},
+    {kSqCmSide, true, [](const Q2Cmd& c) { return int{c.side}; },
+     [](Q2Cmd& c, int v) { c.side = static_cast<int16_t>(v); }},
+    {kSqCmUp, true, [](const Q2Cmd& c) { return int{c.up}; },
+     [](Q2Cmd& c, int v) { c.up = static_cast<int16_t>(v); }},
+    {kSqCmButtons, false, [](const Q2Cmd& c) { return int{c.buttons}; },
+     [](Q2Cmd& c, int v) { c.buttons = static_cast<uint8_t>(v); }},
+    {kSqCmImpulse, false, [](const Q2Cmd& c) { return int{c.impulse}; },
+     [](Q2Cmd& c, int v) { c.impulse = static_cast<uint8_t>(v); }},
+};
+
+}  // namespace
+
 void write_q2_cmd(gn::Writer& w, const Q2Cmd& from, const Q2Cmd& to) {
-  uint8_t bits = 0;
-  if (to.angles[0] != from.angles[0]) bits |= kSqCmPitch;
-  if (to.angles[1] != from.angles[1]) bits |= kSqCmYaw;
-  if (to.angles[2] != from.angles[2]) bits |= kSqCmRoll;
-  if (to.forward != from.forward) bits |= kSqCmForward;
-  if (to.side != from.side) bits |= kSqCmSide;
-  if (to.up != from.up) bits |= kSqCmUp;
-  if (to.buttons != from.buttons) bits |= kSqCmButtons;
-  if (to.impulse != from.impulse) bits |= kSqCmImpulse;
-  write_byte(w, bits);
-  if (bits & kSqCmPitch) write_short(w, to.angles[0]);
-  if (bits & kSqCmYaw) write_short(w, to.angles[1]);
-  if (bits & kSqCmRoll) write_short(w, to.angles[2]);
-  if (bits & kSqCmForward) write_short(w, to.forward);
-  if (bits & kSqCmSide) write_short(w, to.side);
-  if (bits & kSqCmUp) write_short(w, to.up);
-  if (bits & kSqCmButtons) write_byte(w, to.buttons);
-  if (bits & kSqCmImpulse) write_byte(w, to.impulse);
+  uint8_t changed = 0;
+  for (const CmdField& f : kCmdFields)
+    if (f.get(to) != f.get(from)) changed |= f.bit;
+  write_byte(w, changed);
+  for (const CmdField& f : kCmdFields) {
+    if ((changed & f.bit) == 0) continue;
+    if (f.wide)
+      write_short(w, f.get(to));
+    else
+      write_byte(w, f.get(to));
+  }
   write_byte(w, to.msec);
   write_byte(w, to.light);
 }
 
 Q2Cmd read_q2_cmd(gn::Reader& r, const Q2Cmd& from) {
   Q2Cmd to = from;
-  const int bits = read_byte(r);
-  if (bits & kSqCmPitch) to.angles[0] = static_cast<int16_t>(read_short(r));
-  if (bits & kSqCmYaw) to.angles[1] = static_cast<int16_t>(read_short(r));
-  if (bits & kSqCmRoll) to.angles[2] = static_cast<int16_t>(read_short(r));
-  if (bits & kSqCmForward) to.forward = static_cast<int16_t>(read_short(r));
-  if (bits & kSqCmSide) to.side = static_cast<int16_t>(read_short(r));
-  if (bits & kSqCmUp) to.up = static_cast<int16_t>(read_short(r));
-  if (bits & kSqCmButtons) to.buttons = static_cast<uint8_t>(read_byte(r));
-  if (bits & kSqCmImpulse) to.impulse = static_cast<uint8_t>(read_byte(r));
+  const int changed = read_byte(r);
+  for (const CmdField& f : kCmdFields)
+    if ((changed & f.bit) != 0) f.set(to, f.wide ? read_short(r) : read_byte(r));
   to.msec = static_cast<uint8_t>(read_byte(r));
   to.light = static_cast<uint8_t>(read_byte(r));
   return to;

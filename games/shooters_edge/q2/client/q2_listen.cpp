@@ -112,14 +112,10 @@ bool q2_listen_named(Listen& l, const sv::NetEvent& ev, Effect& e) {
     l.effects.push_back(std::move(e));
     return true;
   }
-  // Quake II's own specks: a laser's sparks in its colour; a splash in its kind's (none, sparks,
-  // blue water, brown mud, green slime, lava, blood).
+  // Quake II's own specks: a laser's sparks in its colour; a splash in its kind's
+  // (q2_temp_fx.hpp).
   if (listen_is_q2(l) && (name == "te_laser_sparks" || name.starts_with("te_splash") ||
                           name == "te_welding_sparks" || name == "te_tunnel_sparks")) {
-    constexpr std::pair<std::string_view, int> kSplash[] = {
-        {"te_splash", 0x00},      {"te_splash_sparks", 0xe0}, {"te_splash_water", 0xb0},
-        {"te_splash_mud", 0x50},  {"te_splash_slime", 0xd0},  {"te_splash_lava", 0xe0},
-        {"te_splash_blood", 0xe8}};
     e.kind = EffectKind::named;
     e.name = name == "te_laser_sparks"     ? "sq_laser_sparks"
              : name == "te_welding_sparks" ? "sq_welding"
@@ -129,8 +125,8 @@ bool q2_listen_named(Listen& l, const sv::NetEvent& ev, Effect& e) {
     e.way = {ev.values[0], ev.values[1], ev.values[2]};
     e.count = n >= 1 ? count : 8;  // none asked: the wire's 8
     e.colour = ev.level;
-    for (const auto& [splash, c] : kSplash)
-      if (name == splash) e.colour = c;
+    for (const Q2Splash& splash : kQ2Splashes)
+      if (name == splash.name) e.colour = splash.colour;
     l.effects.push_back(std::move(e));
     return true;
   }

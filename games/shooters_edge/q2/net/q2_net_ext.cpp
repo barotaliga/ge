@@ -47,39 +47,45 @@ Q2Cmd read_compact(gn::Reader& r, const Q2Cmd& from) {
   return to;
 }
 
+// A compact move's fields in the order sent: the bit that says it changed, the format bit that
+// says it went as one byte of `scale`s (0: always a word), and the member.
+struct CompactField {
+  uint8_t changed;
+  int small;
+  int scale;
+  int (*of)(const Q2Cmd&);
+};
+constexpr CompactField kCompactFields[] = {
+    {kSqCmPitch, 0x20, 64, [](const Q2Cmd& c) -> int { return c.angles[0]; }},
+    {kSqCmYaw, 0x40, 256, [](const Q2Cmd& c) -> int { return c.angles[1]; }},
+    {kSqCmRoll, 0, 1, [](const Q2Cmd& c) -> int { return c.angles[2]; }},
+    {kSqCmForward, 0x04, 5, [](const Q2Cmd& c) -> int { return c.forward; }},
+    {kSqCmSide, 0x08, 5, [](const Q2Cmd& c) -> int { return c.side; }},
+    {kSqCmUp, 0x10, 5, [](const Q2Cmd& c) -> int { return c.up; }},
+};
+
+// Whether `v` is a whole number of `scale`s that a signed byte holds.
+constexpr bool byte_of(int v, int scale) {
+  return v % scale == 0 && v / scale >= -128 && v / scale <= 127;
+}
+
 void write_compact(gn::Writer& w, const Q2Cmd& from, const Q2Cmd& to) {
-  uint8_t bits = 0;
-  if (to.angles[0] != from.angles[0]) bits |= kSqCmPitch;
-  if (to.angles[1] != from.angles[1]) bits |= kSqCmYaw;
-  if (to.angles[2] != from.angles[2]) bits |= kSqCmRoll;
-  if (to.forward != from.forward) bits |= kSqCmForward;
-  if (to.side != from.side) bits |= kSqCmSide;
-  if (to.up != from.up) bits |= kSqCmUp;
-  bits |= kSqCmButtons;  // the format bits ride in the buttons byte
-  if (to.impulse != from.impulse) bits |= kSqCmImpulse;
-  const auto fits = [](int v, int scale) {
-    return v % scale == 0 && v / scale >= -128 && v / scale <= 127;
-  };
+  int bits = kSqCmButtons;  // the format bits ride in the buttons byte
   int format = to.buttons & 0x83;
-  if (fits(to.angles[0], 64)) format |= 0x20;
-  if (fits(to.angles[1], 256)) format |= 0x40;
-  if (fits(to.forward, 5)) format |= 0x04;
-  if (fits(to.side, 5)) format |= 0x08;
-  if (fits(to.up, 5)) format |= 0x10;
+  for (const CompactField& field : kCompactFields) {
+    if (field.of(to) != field.of(from)) bits |= field.changed;
+    if (field.small != 0 && byte_of(field.of(to), field.scale)) format |= field.small;
+  }
+  if (to.impulse != from.impulse) bits |= kSqCmImpulse;
   write_byte(w, bits);
   write_byte(w, format);
-  const auto put = [&w](int v, bool small, int scale) {
-    if (small)
-      write_byte(w, (v / scale) & 0xFF);
+  for (const CompactField& field : kCompactFields) {
+    if ((bits & field.changed) == 0) continue;
+    if ((format & field.small) != 0)
+      write_byte(w, (field.of(to) / field.scale) & 0xFF);
     else
-      write_short(w, v);
-  };
-  if (bits & kSqCmPitch) put(to.angles[0], format & 0x20, 64);
-  if (bits & kSqCmYaw) put(to.angles[1], format & 0x40, 256);
-  if (bits & kSqCmRoll) write_short(w, to.angles[2]);
-  if (bits & kSqCmForward) put(to.forward, format & 0x04, 5);
-  if (bits & kSqCmSide) put(to.side, format & 0x08, 5);
-  if (bits & kSqCmUp) put(to.up, format & 0x10, 5);
+      write_short(w, field.of(to));
+  }
   if (bits & kSqCmImpulse) write_byte(w, to.impulse);
   write_byte(w, to.msec);
   write_byte(w, to.light);

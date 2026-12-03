@@ -1,3 +1,7 @@
+// Copyright (C) 2008 Andrey Nazarov (GPL-2.0-or-later): the maps and clusters of the visibility
+// fixes.
+// Changed for gameengine2: kept as data in this engine's own tables; every routine is ours.
+//
 // Quake II's maps mended as a server loads them (q2_mapfix.hpp).
 //
 // ge:summary The visibility patch's clusters by map checksum, and the entity file's name
@@ -24,31 +28,35 @@ void gain(ge::brush::Map& m, int from, int to) {
   if (at < m.phs.size()) m.phs[at] |= bit;
 }
 
-void gain_all(ge::brush::Map& m, std::initializer_list<int> from, std::initializer_list<int> to) {
-  for (const int f : from)
-    for (const int t : to) gain(m, f, t);
-}
+// A map whose stored visibility misses places that are seen: the map by its checksum, and the
+// clusters that gain sight (and hearing) of others. An empty `from` is every cluster of the map.
+struct VisGain {
+  int32_t checksum;
+  std::initializer_list<int> from, to;
+};
+const VisGain kVisGains[] = {
+    {80717714, {395}, {176, 183}},             // q2dm1
+    {509300933, {345, 384}, {466, 484, 692}},  // q2dm3
+    {742046128,                                // q2dm8
+     {629, 631, 633, 639},
+     {908, 909, 910, 915, 923, 924, 927, 930, 938, 939, 947}},
+    {515801089, {}, {213, 214, 217}},  // mgu6m2
+};
 
 }  // namespace
 
 bool q2_vis_patch(ge::brush::Map& m, int32_t checksum) {
   if (m.pvs.empty()) return false;
-  switch (checksum) {
-    case 80717714:  // q2dm1
-      gain_all(m, {395}, {176, 183});
-      return true;
-    case 509300933:  // q2dm3
-      gain_all(m, {345, 384}, {466, 484, 692});
-      return true;
-    case 742046128:  // q2dm8
-      gain_all(m, {629, 631, 633, 639}, {908, 909, 910, 915, 923, 924, 927, 930, 938, 939, 947});
-      return true;
-    case 515801089:  // mgu6m2
-      for (int c = 0; c < m.clusters; c++) gain_all(m, {c}, {213, 214, 217});
-      return true;
-    default:
-      return false;
+  for (const VisGain& fix : kVisGains) {
+    if (fix.checksum != checksum) continue;
+    for (const int to : fix.to) {
+      for (const int from : fix.from) gain(m, from, to);
+      if (fix.from.size() == 0)
+        for (int from = 0; from < m.clusters; from++) gain(m, from, to);
+    }
+    return true;
   }
+  return false;
 }
 
 std::string q2_entity_file_name(const std::string& map, const std::string& entity_text) {
