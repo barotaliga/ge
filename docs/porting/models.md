@@ -66,8 +66,7 @@ player carries in the third person. The held weapon in the first person is its o
 ## Gaps
 
 - The third family is drawn at quality 0 in the `q3-look` lab, not yet in the window, and not
-  yet by the morph pass (quality 1 to 10: its parts joined into one form). A surface no skin
-  file names is left out where its game draws a stand-in picture.
+  yet by the morph pass (quality 1 to 10: its parts joined into one form).
 - The sector family's sprites in the morph pass, and the bake of 3D models to sprites.
 
 ## Labs and tests

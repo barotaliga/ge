@@ -581,6 +581,7 @@ void run(gl::Lab& lab) {
   uint32_t listed = 0, runs_hidden = 0, faces_hidden = 0, drawn = 0, meshes_drawn = 0;
   uint32_t light_draws = 0;
   int levels[3] = {};
+  int through_level = -1;  // the legs' in a view through a portal or a mirror
   uint64_t triangles = 0;
   double frame_ms = 0;
   const bool sight = lab.arg_num("sight") != 0;
@@ -616,8 +617,13 @@ void run(gl::Lab& lab) {
         now[i].radius = lit[i].radius + float(more);
       eye.lights = now;
       if (stage != nullptr) {
-        eye.meshes = lm::stage_figure(*stage, map.light_grid, look, v.origin, v.eye.pitch,
-                                      v.eye.yaw, eye, now);
+        // The view through a portal or a mirror picks the figure's levels of detail anew.
+        eye.meshes = {};
+        ba::PortalView far_view;
+        const bool through = ba::material_portal(draw, eye, &far_view);
+        eye.meshes =
+            lm::stage_figure(*stage, map.light_grid, look, v.origin, v.eye.pitch, v.eye.yaw, eye,
+                             now, map.fogs, through ? &far_view.eye : nullptr);
       }
       const auto began = std::chrono::steady_clock::now();
       ba::prepare_material_draw(d, draw, eye);
@@ -656,6 +662,7 @@ void run(gl::Lab& lab) {
     if (stage != nullptr) {
       meshes_drawn += uint32_t(eye.meshes.size());
       for (int p = 0; p < 3; ++p) levels[p] = std::max(levels[p], stage->levels[p]);
+      through_level = std::max(through_level, stage->through_levels[0]);
     }
     portal_views += draw.portal_drawn >= 0 ? 1 : 0;
     listed += draw.runs_listed;
@@ -734,6 +741,8 @@ void run(gl::Lab& lab) {
   if (stage != nullptr) {
     lab.metric("draw.figure-meshes", meshes_drawn, "count", Det::measured);
     lab.metric("draw.figure-legs-level", levels[0], "level", Det::measured);
+    if (through_level >= 0)
+      lab.metric("draw.figure-legs-level-through", through_level, "level", Det::measured);
   }
   lab.metric("draw.runs-listed", listed, "count", Det::measured);
   lab.metric("draw.runs-hidden", runs_hidden, "count", Det::measured);

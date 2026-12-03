@@ -118,6 +118,14 @@ void add_q3_model(Q3MeshList& list, const brush::LightGrid& grid, const ba::Mate
   for (int c = 0; c < 4; ++c) placed.colour[c] = on.colour[c];
   placed.clock_from = on.clock_from;
   placed.shown = on.shown;
+  if (!list.fogs.empty() && frames > 0) {
+    // The ball of the frame it is coming to, at the model's place and not turned with it.
+    const morph::Frame& ball = on.model->levels[0].frames[size_t(frame)];
+    const float middle[3] = {on.place.origin[0] + ball.middle[0],
+                             on.place.origin[1] + ball.middle[1],
+                             on.place.origin[2] + ball.middle[2]};
+    placed.fog = ba::fog_around(list.fogs, middle, ball.radius);
+  }
 
   for (size_t s = 0; s < mesh.surfaces.size(); ++s) {
     const morph::Surface& surface = mesh.surfaces[s];
@@ -173,6 +181,26 @@ int q3_detail_level(const content::Q3Model& model, int frame, const std::array<f
   return morph::detail_level(levels, morph::frame_reach(frames[size_t(frame)]), ahead, upright);
 }
 
+void add_q3_model_by_eye(Q3MeshList& list, const brush::LightGrid& grid,
+                         const ba::MaterialLook& look, Q3ModelOnFrame on, const Q3FrameEyes& eyes) {
+  if (on.model == nullptr) return;
+  const int own_level = q3_detail_level(*on.model, on.frame, on.place.origin, eyes.eye, eyes.fov_y);
+  const int far_level =
+      eyes.through == nullptr
+          ? own_level
+          : q3_detail_level(*on.model, on.frame, on.place.origin, *eyes.through, eyes.fov_y);
+  // Only the view through the portal shows it, or both and they agree, or each its own.
+  const bool both = on.shown == 0 && far_level != own_level;
+  on.level = on.shown == 2 ? far_level : own_level;
+  if (both) on.shown = 1;
+  add_q3_model(list, grid, look, on);
+  if (both) {
+    on.level = far_level;
+    on.shown = 2;
+    add_q3_model(list, grid, look, on);
+  }
+}
+
 Q3FigureLook q3_figure_look(ba::MaterialScene& scene, const brush::MaterialBook& book,
                             const ba::PictureSource& pictures,
                             const content::Q3FigureFiles& figure) {
@@ -215,11 +243,10 @@ Q3FigurePlaces add_q3_figure(Q3MeshList& list, const brush::LightGrid& grid,
     model.lit_at = origin;
     model.shown = on.shown;
     model.clock_from = on.clock_from;
-    model.level = q3_detail_level(*part.model, part.frame, part.place->origin, on.eye, on.fov_y);
-    add_q3_model(list, grid, look, model);
+    add_q3_model_by_eye(list, grid, look, model, on);
     if (on.shell >= 0) {
       model.material = on.shell;
-      add_q3_model(list, grid, look, model);
+      add_q3_model_by_eye(list, grid, look, model, on);
     }
   }
   return at;

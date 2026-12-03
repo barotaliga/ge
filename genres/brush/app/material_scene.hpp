@@ -194,6 +194,11 @@ struct SceneFog {
   float surface[4] = {};
 };
 
+// The fog volume a thing that is not the map lies in, by the ball round it (`middle`, `radius`,
+// map units): the first of `fogs` (Map::fogs) whose box the ball's own box reaches into, the
+// row of it; -1 when it reaches into none.
+int32_t fog_around(std::span<const Fog> fogs, const float middle[3], float radius);
+
 // One of the world's surfaces a view may be looked through (material_portal.hpp): a surface of
 // a material that sorts as a portal. Its plane is the face's own, or for a mesh the one through
 // the first triangle the file names.

@@ -17,17 +17,17 @@
 //   names (one it does not name is drawn with the scene's stand-in picture), else the model's
 //   own by the skin number.
 // - **A model on a frame** (`add_q3_model`): the level of detail drawn is the caller's (the
-//   view picks it, `q3_detail_level`); the frames asked for are checked against the full model
-//   (either outside it: both its first); every part of a figure is lit at the figure's own
-//   origin, turned into the part's own axes. The frame's lights that move (`Q3MeshList::lights`,
-//   set before the models are added) light it too (grid_light.hpp).
+//   view picks it, `q3_detail_level`; `add_q3_model_by_eye` picks it for the frame's own view
+//   and for the view through a portal or a mirror, a mesh each where they differ); the frames asked
+//   for are checked against the full model (either outside it: both its first); every part of a
+//   figure is lit at the figure's own origin, turned into the part's own axes. The frame's lights
+//   that move (`Q3MeshList::lights`, set before the models are added) light it too
+//   (grid_light.hpp), and one lying in a fog volume of the map's (`Q3MeshList::fogs`) is drawn
+//   in it.
 // - **A figure** (`add_q3_figure`): legs, torso and head where the pose's places put them
 //   (classic/q3_figure.hpp's `q3_place_figure`); with a shell (`Q3FigureOnFrame::shell`, a
 //   power-up's glow) each part is added once more right after itself, every surface drawn
 //   with the shell's material.
-//
-// Not here yet: a model in a fog volume, a level of detail picked anew for each portal's or
-// mirror's view.
 //
 // ge:summary Quake III models as CPU-built meshes of the classic picture: blended, lit, skinned
 // ge:keywords q3 q3-figure q3_model_look add_q3_model add_q3_figure placed-mesh mesh-list md3
@@ -95,6 +95,10 @@ class Q3MeshList {
   // The frame's lights that move, as the view is given them: every model added while they are
   // set is lit by them too. `clear` leaves them as they are.
   std::span<const brush::app::MovingLight> lights;
+  // The map's fog volumes (Map::fogs): every model added while they are set is drawn in the
+  // one it lies in (`fog_around` the ball its frame's file gives it, set at the model's place
+  // unturned). `clear` leaves them as they are.
+  std::span<const brush::Fog> fogs;
 
  private:
   struct Range {
@@ -137,11 +141,24 @@ Q3FigureLook q3_figure_look(brush::app::MaterialScene& scene, const brush::Mater
                             const brush::app::PictureSource& pictures,
                             const content::Q3FigureFiles& figure);
 
-// How a figure is drawn this frame: by which eye (its parts' levels of detail), and in which
-// views.
-struct Q3FigureOnFrame {
+// The eyes a frame is drawn by: its own, and the one of the view through a portal or a mirror
+// when the frame draws one first (`material_portal`'s answer; null: it draws none).
+struct Q3FrameEyes {
   brush::app::SceneEye eye;
-  float fov_y = 73.74f;
+  float fov_y = 73.74f;  // the upright field of view of both, degrees
+  const brush::app::SceneEye* through = nullptr;
+};
+
+// `on` once for each of the frame's views that shows it (`on.shown`), at the level of detail
+// that view's own eye picks (`on.level` is not read): one mesh where the views pick alike or
+// only one shows it, else one for the frame's own view and one for the view through the portal.
+void add_q3_model_by_eye(Q3MeshList& list, const brush::LightGrid& grid,
+                         const brush::app::MaterialLook& look, Q3ModelOnFrame on,
+                         const Q3FrameEyes& eyes);
+
+// How a figure is drawn this frame: by which eyes (its parts' levels of detail, each view its
+// own), and in which views.
+struct Q3FigureOnFrame : Q3FrameEyes {
   uint8_t shown = 0;  // `PlacedMesh::shown`
   float clock_from = 0;
   int32_t shell = -1;  // 0 or more: each part once more, drawn with this material over it

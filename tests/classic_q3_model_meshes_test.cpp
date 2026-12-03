@@ -222,6 +222,85 @@ TEST(a_figure_is_its_three_parts_where_its_pose_puts_them) {
   CHECK(ca::q3_detail_level(figure.torso, 0, far_off, on.eye, 73.74f) == 0);
 }
 
+TEST(each_view_picks_its_own_level_of_detail_and_a_model_in_fog_is_drawn_in_it) {
+  ct::Q3FigureFiles figure = fixture_figure(true);
+  ba::MaterialScene scene;
+  const br::MaterialBook book;
+  const ca::Q3FigureLook look = ca::q3_figure_look(scene, book, any_picture, figure);
+  ca::Q3MeshList list;
+  ca::Q3ModelOnFrame legs;
+  legs.model = &figure.legs;
+  legs.look = &look.legs;
+  legs.place.axis = {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
+  ca::Q3FrameEyes eyes;
+  eyes.eye.at[0] = -100;  // looking along +x at legs 100 units ahead: full detail
+  ba::SceneEye far_eye = eyes.eye;
+  far_eye.at[0] = -4000;  // the same legs from far behind: the coarser level
+
+  // No view through a portal: one mesh at the eye's own level, in every view.
+  ca::add_q3_model_by_eye(list, kNoGrid, {}, legs, eyes);
+  std::span<const ba::PlacedMesh> placed = list.placed();
+  CHECK(placed.size() == 1 && placed[0].shown == 0);
+  const size_t full = placed.empty() ? 0 : placed[0].vertices.size();
+  CHECK(full == figure.legs.levels[0].vertex_count());
+
+  // A portal's view that picks another level: a mesh for each view, each its own level.
+  list.clear();
+  eyes.through = &far_eye;
+  ca::add_q3_model_by_eye(list, kNoGrid, {}, legs, eyes);
+  placed = list.placed();
+  CHECK(placed.size() == 2);
+  if (placed.size() != 2) return;
+  CHECK(placed[0].shown == 1 && placed[0].vertices.size() == full);
+  CHECK(placed[1].shown == 2 && placed[1].vertices.size() == figure.legs.levels[1].vertex_count());
+  CHECK(figure.legs.levels[1].vertex_count() != full);
+
+  // What only the portal's view shows (the figure the eye looks out of) is drawn by its eye
+  // alone, and what only the frame's own view shows by the frame's.
+  list.clear();
+  legs.shown = 2;
+  ca::add_q3_model_by_eye(list, kNoGrid, {}, legs, eyes);
+  legs.shown = 1;
+  ca::add_q3_model_by_eye(list, kNoGrid, {}, legs, eyes);
+  placed = list.placed();
+  CHECK(placed.size() == 2);
+  if (placed.size() != 2) return;
+  CHECK(placed[0].shown == 2 && placed[0].vertices.size() == figure.legs.levels[1].vertex_count());
+  CHECK(placed[1].shown == 1 && placed[1].vertices.size() == full);
+
+  // A portal's view that picks the same level: one mesh for both.
+  list.clear();
+  legs.shown = 0;
+  ba::SceneEye near_eye = eyes.eye;
+  near_eye.at[0] = -120;
+  eyes.through = &near_eye;
+  ca::add_q3_model_by_eye(list, kNoGrid, {}, legs, eyes);
+  CHECK(list.placed().size() == 1 && list.placed()[0].shown == 0);
+
+  // Fog: the ball its frame's file gives the model, set at the model's place and not turned
+  // with it, against the map's volumes.
+  br::Fog pit;
+  pit.mins[0] = pit.mins[1] = -50, pit.mins[2] = -200;
+  pit.maxs[0] = pit.maxs[1] = 50, pit.maxs[2] = -100;
+  for (ge::morph::Frame& f : figure.legs.levels[0].frames) {
+    f.middle = {0, 0, -60};
+    f.radius = 30;
+  }
+  list.clear();
+  list.fogs = {&pit, 1};
+  eyes.through = nullptr;
+  ca::add_q3_model_by_eye(list, kNoGrid, {}, legs, eyes);  // the ball's foot at -90: clear of it
+  legs.place.origin[2] = -20;                              // at -110: in it
+  ca::add_q3_model_by_eye(list, kNoGrid, {}, legs, eyes);
+  // Turned upside down the ball stays below the model's place.
+  legs.place.axis = {{{1, 0, 0}, {0, -1, 0}, {0, 0, -1}}};
+  ca::add_q3_model_by_eye(list, kNoGrid, {}, legs, eyes);
+  placed = list.placed();
+  CHECK(placed.size() == 3);
+  if (placed.size() != 3) return;
+  CHECK(placed[0].fog == -1 && placed[1].fog == 0 && placed[2].fog == 0);
+}
+
 TEST(a_shell_draws_each_part_once_more_and_moving_lights_reach_the_figure) {
   const ct::Q3FigureFiles figure = fixture_figure(true);
   ba::MaterialScene scene;

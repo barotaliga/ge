@@ -529,6 +529,28 @@ models/test/shell
   CHECK(r.sign[0] == 0 && r.add[0] == 0 && r.add[1] == 0 && r.add[2] == 0);
 }
 
+TEST(a_ball_lies_in_the_first_fog_volume_its_box_reaches_into) {
+  br::Fog low, high;
+  low.mins[0] = low.mins[1] = low.mins[2] = 0;
+  low.maxs[0] = low.maxs[1] = 100, low.maxs[2] = 50;
+  high = low;
+  high.mins[2] = 40, high.maxs[2] = 200;
+  const br::Fog fogs[2] = {low, high};
+  const float inside[3] = {50, 50, 10}, between[3] = {50, 50, 45}, above[3] = {50, 50, 120};
+  CHECK(ba::fog_around(fogs, inside, 5) == 0);
+  // Reaching into both: the first of them.
+  CHECK(ba::fog_around(fogs, between, 5) == 0);
+  CHECK(ba::fog_around(fogs, above, 5) == 1);
+  // A ball that only touches a box's side from outside is not in it; one a hair nearer is.
+  const float beside[3] = {-5, 50, 10};
+  CHECK(ba::fog_around(fogs, beside, 5) == -1);
+  CHECK(ba::fog_around(fogs, beside, 5.01f) == 0);
+  // It is the ball's box that is asked, not the ball: off a corner it still reaches in.
+  const float corner[3] = {-4, -4, 10};
+  CHECK(ba::fog_around(fogs, corner, 5) == 0);
+  CHECK(ba::fog_around({}, inside, 5) == -1);
+}
+
 TEST(a_sprite_turns_to_the_eye_or_pivots_about_its_long_axis) {
   const br::Map map = hand_map();
   const br::MaterialBook book = book_of(kScript);

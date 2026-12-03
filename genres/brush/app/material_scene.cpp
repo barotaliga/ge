@@ -1275,6 +1275,18 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
   return true;
 }
 
+int32_t fog_around(std::span<const Fog> fogs, const float middle[3], float radius) {
+  for (size_t f = 0; f < fogs.size(); ++f) {
+    const Fog& fog = fogs[f];
+    bool apart = false;
+    for (int a = 0; a < 3 && !apart; ++a) {
+      apart = middle[a] - radius >= fog.maxs[a] || middle[a] + radius <= fog.mins[a];
+    }
+    if (!apart) return int32_t(f);
+  }
+  return -1;
+}
+
 uint32_t add_entity_material(MaterialScene& scene, const MaterialBook& book,
                              const PictureSource& pictures, std::string_view name, Unread unread) {
   // A name asked for both ways is two rows: a newline, which no name holds, tells them apart.

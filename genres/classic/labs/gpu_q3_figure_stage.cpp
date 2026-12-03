@@ -33,9 +33,10 @@ ba::MeshRoom FigureStage::room() const {
       vertices = std::max(vertices, level.vertex_count());
       indices = std::max(indices, uint32_t(level.indices.size()));
     }
-    // A shell draws the model once more.
+    // A shell draws the model once more, and a view through a portal or a mirror may draw
+    // each at a level of detail of its own.
     const bool own = model == &held || model == &barrel;
-    const uint32_t times = (own ? held_shell : shell) >= 0 ? 2 : 1;
+    const uint32_t times = (own ? held_shell : shell) >= 0 ? 4 : 2;
     room.meshes += surfaces * times;
     room.vertices += vertices * times;
     room.indices += indices * times;
@@ -104,7 +105,9 @@ std::span<const ba::PlacedMesh> stage_figure(FigureStage& stage, const brush::Li
                                              const ba::MaterialLook& look,
                                              const std::array<float, 3>& origin, float pitch,
                                              float yaw, const ba::MaterialView& view,
-                                             std::span<const ba::MovingLight> lights) {
+                                             std::span<const ba::MovingLight> lights,
+                                             std::span<const brush::Fog> fogs,
+                                             const ba::SceneEye* through) {
   // A figure that looked level this way and then tipped its view: its parts are turned to the
   // view's yaw already, and its torso follows the pitch as it does in play (three seconds of
   // frames: not at all within its slack, all the way past it).
@@ -123,9 +126,11 @@ std::span<const ba::PlacedMesh> stage_figure(FigureStage& stage, const brush::Li
 
   stage.list.clear();
   stage.list.lights = lights;
+  stage.list.fogs = fogs;
   app::Q3FigureOnFrame on;
   on.eye = ba::eye_of(view);
   on.fov_y = view.fov_y;
+  on.through = through;
   on.shell = stage.shell;
   const Q3FigurePlaces at =
       app::add_q3_figure(stage.list, grid, look, stage.figure, stage.look, pose, origin, on);
@@ -133,6 +138,10 @@ std::span<const ba::PlacedMesh> stage_figure(FigureStage& stage, const brush::Li
   const morph::TagPose* places[3] = {&at.legs, &at.torso, &at.head};
   for (int p = 0; p < 3; ++p) {
     stage.levels[p] = app::q3_detail_level(*parts[p], 0, places[p]->origin, on.eye, on.fov_y);
+    stage.through_levels[p] =
+        through == nullptr
+            ? -1
+            : app::q3_detail_level(*parts[p], 0, places[p]->origin, *through, on.fov_y);
   }
 
   // What it holds hangs on the torso's tag, its barrel on its own; both lit where the figure is.
@@ -144,12 +153,11 @@ std::span<const ba::PlacedMesh> stage_figure(FigureStage& stage, const brush::Li
     gun.look = &stage.held_look;
     gun.place = morph::hung_on(at.torso, tag);
     gun.lit_at = origin;
-    gun.level = app::q3_detail_level(stage.held, 0, gun.place.origin, on.eye, on.fov_y);
-    app::add_q3_model(stage.list, grid, look, gun);
+    app::add_q3_model_by_eye(stage.list, grid, look, gun, on);
     if (stage.held_shell >= 0) {
       app::Q3ModelOnFrame over = gun;
       over.material = stage.held_shell;
-      app::add_q3_model(stage.list, grid, look, over);
+      app::add_q3_model_by_eye(stage.list, grid, look, over, on);
     }
     if (!stage.barrel.levels.empty() &&
         morph::tag_between(stage.held.levels[0], "tag_barrel", 0, 0, 1, &tag)) {
@@ -164,11 +172,10 @@ std::span<const ba::PlacedMesh> stage_figure(FigureStage& stage, const brush::Li
                    {rolled.up.x, rolled.up.y, rolled.up.z}}};
       barrel.place = morph::hung_on(gun.place, tag, own);
       barrel.lit_at = origin;
-      barrel.level = app::q3_detail_level(stage.barrel, 0, barrel.place.origin, on.eye, on.fov_y);
-      app::add_q3_model(stage.list, grid, look, barrel);
+      app::add_q3_model_by_eye(stage.list, grid, look, barrel, on);
       if (stage.held_shell >= 0) {
         barrel.material = stage.held_shell;
-        app::add_q3_model(stage.list, grid, look, barrel);
+        app::add_q3_model_by_eye(stage.list, grid, look, barrel, on);
       }
     }
   }
