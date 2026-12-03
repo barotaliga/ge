@@ -18,7 +18,7 @@ namespace cl = ge::classic;
 
 // A player standing at `place` in a box 32 wide and 56 tall, its feet 24 under its place.
 sh::HitBody player(sh::Vec3f place) {
-  return {place, place + sh::Vec3f{-16, -16, -24}, place + sh::Vec3f{16, 16, 32}};
+  return sh::hit_body(place, place + sh::Vec3f{-16, -16, -24}, place + sh::Vec3f{16, 16, 32});
 }
 
 TEST(a_set_is_found_by_its_games_id_and_by_its_number) {

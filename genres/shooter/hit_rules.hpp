@@ -86,14 +86,19 @@ constexpr int hit_number(const HitRules* set) {
   return set == &kQ1Hits ? 1 : set == &kQ2Hits ? 2 : set == &kQ3Hits ? 3 : 0;
 }
 
-// A body as a blast meets it: where it stands and its box in the world.
+// A body as a blast meets it: where it stands, its box in the world and the box's middle (given,
+// not worked out here, so each game's own arithmetic for it holds to the bit).
 struct HitBody {
   Vec3f place;
   Vec3f low, high;
+  Vec3f middle;
 };
+inline HitBody hit_body(Vec3f place, Vec3f low, Vec3f high) {
+  return {place, low, high, (low + high) * 0.5f};
+}
 
 namespace hit_detail {
-inline float to_middle(Vec3f at, const HitBody& b) { return length((b.low + b.high) * 0.5f - at); }
+inline float to_middle(Vec3f at, const HitBody& b) { return length(at - b.middle); }
 inline float to_box(Vec3f at, const HitBody& b) {
   Vec3f gap;
   for (int axis = 0; axis < 3; ++axis) {
@@ -133,7 +138,7 @@ inline float blast_points(const HitRules& rules, Vec3f at, float damage, float r
 
 // The lines a blast must find one of clear to land on `body`, in the order they are tried.
 inline std::array<Vec3f, 5> blast_sight(const HitRules& rules, const HitBody& body) {
-  const Vec3f to = rules.sight_to_middle ? (body.low + body.high) * 0.5f : body.place;
+  const Vec3f to = rules.sight_to_middle ? body.middle : body.place;
   const float s = rules.sight_spread;
   return {to, to + Vec3f{s, s, 0}, to + Vec3f{s, -s, 0}, to + Vec3f{-s, s, 0},
           to + Vec3f{-s, -s, 0}};

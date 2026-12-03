@@ -384,7 +384,8 @@ void q3_damage(Q3Game& g, Q3Ent& target, Q3Strike hit) {
 bool q3_can_damage(Q3Game& g, const Q3Ent& target, sh::Vec3f origin, const sh::HitRules& hits) {
   // Round a corner the first line may be blocked while one beside it is not. The first also
   // counts when it ends on the target itself.
-  const auto lines = sh::blast_sight(hits, {target.r.origin, target.r.absmin, target.r.absmax});
+  const auto lines =
+      sh::blast_sight(hits, sh::hit_body(target.r.origin, target.r.absmin, target.r.absmax));
   for (size_t n = 0; n < lines.size(); ++n) {
     const gc::Q3Trace t =
         q3_trace(g.space, g.ents, origin, {}, {}, lines[n], gc::kQ3EntityNone, gc::kQ3MaskSolid);
@@ -404,7 +405,7 @@ bool q3_radius_damage(Q3Game& g, const Q3Blast& blast) {
   for (const int32_t slot : std::span(near, static_cast<size_t>(count))) {
     Q3Ent& e = g.ents[slot];
     if (slot == blast.ignore || !e.take_damage) continue;
-    const sh::HitBody body{e.r.origin, e.r.absmin, e.r.absmax};
+    const sh::HitBody body = sh::hit_body(e.r.origin, e.r.absmin, e.r.absmax);
     const float points = sh::blast_points(hits, blast.origin, blast.damage, blast.radius, body);
     if (points < 0 || !q3_can_damage(g, e, blast.origin, hits)) continue;
     hurt_someone |= q3_counts_as_hit(g, e, blast.attacker);
