@@ -284,7 +284,7 @@ void DemoSounds::merged_loops(const DemoState& s, int listener) {
 
 void DemoSounds::stop_merged_loops() {
   for (size_t k = 0; k < merged_on_.size(); k++)
-    if (std::exchange(merged_on_[k], 0) != 0)
+    if (std::exchange(merged_on_[k], uint8_t{0}) != 0)
       channels_.stop(kMergedEntity0 - static_cast<int>(k), kLoopChannel);
 }
 
