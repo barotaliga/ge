@@ -198,16 +198,23 @@ std::string music_file(const std::string& game_dir, std::string_view name) {
 }
 
 int q2_remap_track(std::string_view game_folder, int track) {
-  if (track < 2 || track > 11) return track;
+  // A mission pack's own numbers for the base game's ten tracks, 2 to 11.
+  struct Pack {
+    std::string_view folder;
+    int tracks[10];
+  };
+  static constexpr Pack kPacks[] = {
+      {"rogue", {12, 13, 14, 15, 16, 17, 18, 19, 20, 21}},
+      {"xatrix", {9, 13, 14, 7, 16, 2, 15, 3, 4, 18}},
+  };
+  constexpr int kFirst = 2;
+  if (track < kFirst || track >= kFirst + 10) return track;
   // The folder's last name in any case, as `-game` gives it ("XATRIX", "C:\Quake2\xatrix\").
-  while (!game_folder.empty() && (game_folder.back() == '/' || game_folder.back() == '\\'))
-    game_folder.remove_suffix(1);
-  const size_t slash = game_folder.find_last_of("/\\");
-  const std::string folder =
-      lower(slash == std::string_view::npos ? game_folder : game_folder.substr(slash + 1));
-  if (folder == "rogue") return track + 10;
-  static constexpr int kXatrix[10] = {9, 13, 14, 7, 16, 2, 15, 3, 4, 18};
-  if (folder == "xatrix") return kXatrix[track - 2];
+  constexpr std::string_view kSlashes = "/\\";
+  game_folder = game_folder.substr(0, game_folder.find_last_not_of(kSlashes) + 1);
+  const std::string name = lower(game_folder.substr(game_folder.find_last_of(kSlashes) + 1));
+  for (const Pack& pack : kPacks)
+    if (name == pack.folder) return pack.tracks[track - kFirst];
   return track;
 }
 

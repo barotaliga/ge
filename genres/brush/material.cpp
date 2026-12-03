@@ -136,23 +136,18 @@ bool values(Reader& r, std::initializer_list<float*> into) {
 
 // `( a b ... )` with spaces round the parentheses; false, with a note, when it is not that.
 bool vector_of(Reader& r, float* v, int count) {
-  if (r.cur.word(true) != "(") {
-    r.note("a vector does not open with ' ( '");
-    return false;
-  }
-  for (int i = 0; i < count; ++i) {
+  std::string_view fault;
+  if (r.cur.word(true) != "(") fault = "a vector does not open with ' ( '";
+  for (int filled = 0; fault.empty() && filled < count; ++filled) {
     const std::string_view word = r.cur.word(true);
-    if (word.empty()) {
-      r.note("a vector is short of a number");
-      return false;
-    }
-    v[i] = number(word);
+    if (word.empty())
+      fault = "a vector is short of a number";
+    else
+      v[filled] = number(word);
   }
-  if (r.cur.word(true) != ")") {
-    r.note("a vector does not close with ' ) '");
-    return false;
-  }
-  return true;
+  if (fault.empty() && r.cur.word(true) != ")") fault = "a vector does not close with ' ) '";
+  if (!fault.empty()) r.note(fault);
+  return fault.empty();
 }
 
 constexpr Named<Cycle> kCycles[] = {

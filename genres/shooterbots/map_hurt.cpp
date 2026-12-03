@@ -79,14 +79,19 @@ int64_t mark_hurt_harm(const NavGraph& g, const std::vector<HurtBox>& boxes,
 
 bool push_carries_into(const HurtBox& push, int angle, const HurtBox& kill) {
   if (angle < 0 || angle % 90 != 0) return false;  // up, down, or not along an axis
-  const int a = angle % 360;
-  const float dx = a == 0 ? 1.f : a == 180 ? -1.f : 0.f;
-  const float dy = a == 90 ? 1.f : a == 270 ? -1.f : 0.f;
-  const Vec3f len = push.maxs - push.mins;
-  const Vec3f on{dx * len.x, dy * len.y, 0};  // the box moved on by its own length
-  const Vec3f lo = push.mins + on, hi = push.maxs + on;
-  return lo.x <= kill.maxs.x && hi.x >= kill.mins.x && lo.y <= kill.maxs.y && hi.y >= kill.mins.y &&
-         lo.z <= kill.maxs.z && hi.z >= kill.mins.z;
+  // The four ways along the floor, a quarter turn apart from +x.
+  static constexpr float kWays[4][2] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+  const float* way = kWays[(angle / 90) % 4];
+  // The box moved on by its own length that way.
+  const Vec3f length = push.maxs - push.mins;
+  const Vec3f carried{way[0] * length.x, way[1] * length.y, 0};
+  const HurtBox landed{push.mins + carried, push.maxs + carried};
+  const auto apart = [](float lo, float hi, float other_lo, float other_hi) {
+    return lo > other_hi || hi < other_lo;
+  };
+  return !apart(landed.mins.x, landed.maxs.x, kill.mins.x, kill.maxs.x) &&
+         !apart(landed.mins.y, landed.maxs.y, kill.mins.y, kill.maxs.y) &&
+         !apart(landed.mins.z, landed.maxs.z, kill.mins.z, kill.maxs.z);
 }
 
 int64_t cut_hurt_links(NavGraph& g, const std::vector<HurtBox>& boxes) {
