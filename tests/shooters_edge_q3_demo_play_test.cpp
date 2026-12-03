@@ -80,6 +80,10 @@ TEST(a_scripted_recording_opens_and_plays_frame_by_frame) {
   // The frame carries the game's own view: the player's whole state on the server's clock.
   const cl::Q3DemoView* view = cl::q3_demo_view(s);
   CHECK(view != nullptr && view->server_time == 10000 && view->player.weapon == 2);
+  // And what moves in it, sorted for a drawer: the item, and the player's own figure last.
+  CHECK(view->scene.time_ms == 10000 && !view->scene.items.empty());
+  CHECK(view->scene.items[0].item == 10 && view->scene.items[0].origin.x == -256.0f);
+  CHECK(!view->scene.figures.empty() && view->scene.figures.back().own);
   cl::DemoState other = s;
   other.format = cl::DemoFormat::q2;
   CHECK(cl::q3_demo_view(other) == nullptr);

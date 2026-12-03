@@ -183,7 +183,7 @@ void take_event(DemoState& s, const net::Q3EntityState& e, int32_t event, ge::sh
 }
 
 // The frame for the game's own HUD: the player's state and the match's words as they stand.
-std::shared_ptr<const Q3DemoView> own_view(const Play& p) {
+std::shared_ptr<Q3DemoView> own_view(const Play& p) {
   const net::Q3ServerStream& stream = p.reader.stream;
   auto view = std::make_shared<Q3DemoView>();
   view->scores = p.scores;
@@ -255,9 +255,12 @@ void read_snapshot(Demo& d, Play& p) {
   for (DemoEntity& e : s.players) e.present = false;
   std::array<bool, gc::kQ3MaxEntities> seen = {};
   const std::span<const gc::Q3Item> items = gc::q3_items();
+  Q3Scene scene;
+  scene.time_ms = snap.server_time;
   for (int i = 0; i < snap.entity_count; i++) {
     const net::Q3EntityState& e = stream.entity(snap, i);
     if (e.number < 0 || e.number >= gc::kQ3MaxEntities) continue;
+    q3_scene_add(scene, e);
     const size_t n = size_t(e.number);
     seen[n] = true;
     const ge::shooter::Vec3f at = gc::q3_at(e.pos, snap.server_time);
@@ -322,7 +325,10 @@ void read_snapshot(Demo& d, Play& p) {
   }
   for (size_t n = 0; n < seen.size(); n++)
     if (!seen[n]) p.event[n] = 0;
-  s.module_view = own_view(p);
+  q3_scene_own(scene, me);
+  const std::shared_ptr<Q3DemoView> view = own_view(p);
+  view->scene = std::move(scene);
+  s.module_view = view;
   s.frames++;
 }
 
