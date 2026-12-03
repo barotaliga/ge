@@ -29,6 +29,11 @@
 // last message has no length: it runs to the packet's end (or to the tag, sealed), a byte or two
 // saved on every packet. Little endian throughout.
 //
+// A payload may carry the HOLD between its header and its messages: the byte kPayloadHold (no
+// channel's: a channel is under kMaxChannels) and a varint, how long the sender had held the
+// newest packet it acks when this one left, in units of kHoldUnitUs. The other end takes it out
+// of the round trip it measures (connection.hpp, WHEN AN ACK GOES).
+//
 // ge:summary The wire format: packet types, the payload header, messages; describe_packet
 // ge:keywords net packet protocol wire-format header handshake request challenge response
 // ge:keywords accept deny payload disconnect message channel ack ack-bits sequence
@@ -110,6 +115,14 @@ inline size_t message_wire_size(bool has_id, size_t size) {
 }
 void write_message(Writer& w, uint8_t channel, bool has_id, uint16_t id, const uint8_t* data,
                    size_t size, bool more = false);
+
+// THE HOLD (above): written when `held_us` is a unit or more.
+constexpr uint8_t kPayloadHold = 0x1f;
+constexpr int64_t kHoldUnitUs = 100;
+void write_hold(Writer& w, int64_t held_us);
+// Take the hold off the front of a payload's body when it is there; `held_us` is 0 when not.
+// False when it is cut short (`r.bad`).
+bool read_hold(Reader& r, int64_t& held_us);
 
 // A sealed payload's 64-bit counter from the low 32 bits it carries: the one nearest `newest`, the
 // newest the receiver opened (2^31 either side), so a counter carried short still names the nonce

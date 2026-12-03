@@ -30,7 +30,7 @@ every preset.
 | `net/capture.hpp` | pcap captures (link type RAW; sim nodes as 198.18.0.0/15), written and read back |
 | `net/transport.hpp` | One send/receive over a UDP socket, TCP streams (a host's, or a client's one) or the simulated network, captured |
 | `net/packet.hpp` | THE WIRE FORMAT, stated once: packet types, the payload header, messages, `describe_packet` |
-| `net/connection.hpp` | One connection: sequences, acks, RTT (RFC 6298), loss, the three channel kinds, big messages in pieces (`largest`), `priority`, `budget_kbps`, `LinkStats` |
+| `net/connection.hpp` | One connection: sequences, acks and when they go (delayed, the hold told), RTT (RFC 6298), loss, the three channel kinds, big messages in pieces (`largest`), `priority`, `budget_kbps`, `LinkStats` |
 | `net/node.hpp` | Host, client or peer: the challenge handshake, up to 32 peers, timeouts, events, flush |
 | `net/session.hpp` | Sessions: the lobby on a node's reliable channel; `SessionHost` seats players and holds the rules, `SessionClient` asks and mirrors; the server info, user info and stuffed text it carries (CONFIGS) |
 | `net/session_config.hpp` | Configs over a session tied to a console: the server info followed (`session_host_follow_cvars`, `session_client_follow_cvars`), the user info read (`session_user_value`), stuffed text run under the client's rules; the `net-config` lab |
@@ -79,6 +79,11 @@ every preset.
   message's pieces take that many reliable slots at once: a 64 KB message needs 56 of the 128.
 - **Priorities change the packing only when room is short.** With every priority equal the
   order is the order queued, packet for packet, so adding the fields moved no digest; keep it so.
+- **Only a reliable message's ack goes at once.** Every other ack waits for a packet to ride
+  (`ChannelConfig::ack_delay_us`, connection.hpp § WHEN AN ACK GOES), so a link costs what is
+  said on it, not how often it is pumped; the `net-quiet` lab holds every traffic's line flat
+  across the pump intervals. A change that makes any received packet owe a packet back at the
+  next flush brings the ack-for-an-ack loop back: run that lab before and after.
 - **A node polls once a tick.** The round trip it measures includes each side's wait for its
   next update: the `net-link` lab's `want` column states the model. Poll faster (or update
   before and after the step) to shrink it, never subtract it in the stats.

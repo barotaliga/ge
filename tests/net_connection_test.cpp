@@ -33,9 +33,10 @@ ChannelConfig three() {
   return c;
 }
 
-// Every packet `from` writes now, each delivered to `to` unless `drop` says otherwise.
+// Every packet `from` writes now, each delivered to `to` `wire_us` later unless `drop` says
+// otherwise.
 int pump(Connection& from, Connection& to, Got& got, int64_t now, bool force,
-         bool (*drop)(int index), int& index) {
+         bool (*drop)(int index), int& index, int64_t wire_us = 0) {
   uint8_t buf[kMaxPacket];
   int n = 0;
   while (size_t size = connection_write(from, 1, buf, now, force && n == 0)) {
@@ -47,7 +48,7 @@ int pump(Connection& from, Connection& to, Got& got, int64_t now, bool force,
     PayloadHeader h;
     read_packet_start(r, p, t);
     read_payload_header(r, h);
-    connection_read(to, h, r, now, {sink_fn, &got});
+    connection_read(to, h, r, now + wire_us, {sink_fn, &got});
   }
   connection_end_flush(from);
   return n;
@@ -63,10 +64,10 @@ TEST(connection_acks_give_the_round_trip) {
   connection_init(b, three(), 5, 0);
   Got ga, gb;
   int ia = 0, ib = 0;
-  // a sends at t, b answers 40 ms later: every round trip is 40 ms.
+  // The wire takes 20 ms each way and b answers as a packet lands: every round trip is 40 ms.
   for (int64_t t = 0; t < 2000000; t += 40000) {
-    pump(a, b, gb, t, true, nullptr, ia);
-    pump(b, a, ga, t + 40000, true, nullptr, ib);
+    pump(a, b, gb, t, true, nullptr, ia, 20000);
+    pump(b, a, ga, t + 20000, true, nullptr, ib, 20000);
     connection_audit(a, t + 40000);
   }
   CHECK(a.stats.rtt_samples > 40);
@@ -316,4 +317,53 @@ TEST(connection_budget_caps_what_it_sends) {
             std::to_string(a.stats.bytes_sent) + " bytes in 2 s");
   CHECK(a.stats.bytes_sent > 20000);
   CHECK(a.stats.dropped_unsent > 0 && a.stats.budget_held > 0);
+}
+
+TEST(connection_an_ack_waits_for_a_packet_to_ride_unless_a_reliable_message_came) {
+  Connection a, b;
+  connection_init(a, three(), 5, 0);
+  connection_init(b, three(), 5, 0);
+  Got ga, gb;
+  int ia = 0, ib = 0;
+  // A loose message: b owes its ack within the delay, not at the next flush.
+  connection_queue(a, 0, reinterpret_cast<const uint8_t*>("snap"), 4);
+  CHECK(pump(a, b, gb, 0, false, nullptr, ia) == 1);
+  CHECK(pump(b, a, ga, 4000, false, nullptr, ib) == 0);
+  CHECK(pump(b, a, ga, 96000, false, nullptr, ib) == 0);
+  // Then it goes alone and says how long it was held: a's round trip leaves the 100 ms out.
+  CHECK(pump(b, a, ga, 100000, false, nullptr, ib) == 1);
+  CHECK(a.stats.rtt_samples == 1);
+  CHECK_MSG(a.stats.rtt_ms < 0.2, std::to_string(a.stats.rtt_ms));
+  // That packet had no message: a's ack of it waits too, and b's of that one. Two quiet ends
+  // trade a packet each every delay, never one a flush.
+  int sent = 0;
+  for (int64_t t = 104000; t <= 2100000; t += 4000) {
+    sent += pump(a, b, gb, t, false, nullptr, ia);
+    sent += pump(b, a, ga, t, false, nullptr, ib);
+  }
+  CHECK_MSG(sent >= 18 && sent <= 22, std::to_string(sent) + " packets in 2 s");
+  // An ack that rides a packet with messages goes with it, no packet of its own.
+  connection_queue(a, 0, reinterpret_cast<const uint8_t*>("snap"), 4);
+  pump(a, b, gb, 2200000, false, nullptr, ia);
+  connection_queue(b, 1, reinterpret_cast<const uint8_t*>("input"), 5);
+  CHECK(pump(b, a, ga, 2204000, false, nullptr, ib) == 1);
+  CHECK(pump(b, a, ga, 2304000, false, nullptr, ib) == 0);
+  // A reliable message's sender waits on the ack: it goes at the next flush.
+  connection_queue(a, 2, reinterpret_cast<const uint8_t*>("line"), 4);
+  CHECK(pump(a, b, gb, 2400000, false, nullptr, ia) == 1);
+  CHECK(pump(b, a, ga, 2404000, false, nullptr, ib) == 1);
+  CHECK(a.stats.resends == 0);
+  bool waiting = false;
+  for (const Connection::Out& o : a.out) waiting |= o.used;
+  CHECK(!waiting);
+  // And sixteen packets waiting for acks get one whatever the delay.
+  for (int i = 0; i < kAckEvery - 1; i++) {
+    connection_queue(a, 0, reinterpret_cast<const uint8_t*>("snap"), 4);
+    pump(a, b, gb, 2500000 + i * 1000, false, nullptr, ia);
+    CHECK(pump(b, a, ga, 2500000 + i * 1000, false, nullptr, ib) == 0);
+  }
+  connection_queue(a, 0, reinterpret_cast<const uint8_t*>("snap"), 4);
+  pump(a, b, gb, 2520000, false, nullptr, ia);
+  CHECK(pump(b, a, ga, 2520000, false, nullptr, ib) == 1);
+  CHECK(a.stats.packets_lost == 0 && b.stats.packets_lost == 0);
 }
