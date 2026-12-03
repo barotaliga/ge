@@ -255,15 +255,25 @@ bool run_textures(const Source& src, const fs::path& dir, const RunOptions& o, R
     const fs::path at = dir / "textures" / folder;
     bool ok = save_png(at / "albedo.png", e.albedo);
     r.files++;
+    // A map this run does not make is removed: an earlier run's (another game's glow range, a
+    // material since without relief) would otherwise still be read and drawn.
+    const auto drop = [&at](const char* file) {
+      std::error_code gone;
+      fs::remove(at / file, gone);
+    };
     if (e.height.width > 0) {
       ok = ok && save_png(at / "height.png", e.height) && save_png(at / "normal.png", e.normal) &&
            save_png(at / "roughness.png", e.roughness);
       r.files += 3;
+    } else {
+      for (const char* file : {"height.png", "normal.png", "roughness.png"}) drop(file);
     }
     if (e.glows) {
       ok = ok && save_png(at / "emissive.png", e.emissive);
       r.files++;
       glowing++;
+    } else {
+      drop("emissive.png");
     }
     if (!ok) {
       *error = "cannot write the maps of texture '" + t.name + "' under " + at.string();

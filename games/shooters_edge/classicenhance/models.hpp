@@ -38,8 +38,9 @@
 namespace ge::classicenhance {
 
 // The stage's version: a rerun redoes the stage when it moves.
-// 2: each skin also as models/<name>/skin<k>.png; 3: named by `model_name`, outside skins read.
-inline constexpr int kModelStageVersion = 3;
+// 2: each skin also as models/<name>/skin<k>.png; 3: named by `model_name`, outside skins read;
+// 4: an earlier run's glow pictures the run no longer makes removed.
+inline constexpr int kModelStageVersion = 4;
 
 struct ModelOptions {
   // Called with done 0 and the file count before the first file, then after each file with its

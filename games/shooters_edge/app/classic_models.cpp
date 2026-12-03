@@ -165,6 +165,11 @@ gr::MorphSkin skin_of_indices(std::span<const uint8_t> indices, uint32_t width, 
   return out;
 }
 
+void plain_fullbrights(gr::MorphSkin& skin) {
+  for (uint8_t& mark : skin.marks)
+    if (mark == gr::kMarkGlow) mark = gr::kMarkPlain;
+}
+
 bool player_skin(const ge::assets::IndexedImage& picture, std::span<const uint8_t> palette,
                  gr::MorphSkin* out) {
   if (picture.width < 1 || picture.height < 1 || picture.width > kPlayerPictureWidth ||
