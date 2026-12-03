@@ -22,6 +22,7 @@
 #include "brush/write.hpp"
 #include "classic/content/files.hpp"
 #include "classic/content/profile.hpp"
+#include "core/math.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
@@ -225,7 +226,7 @@ void run(gl::Lab& lab) {
     turn = gc::q3_short_to_angle(q.join->end.stream.newest.player.delta_angles[1]);
     view_error = std::max(view_error, double(std::abs(st.angles.y - (remote.view.y + turn))));
     if (have_last) {
-      const double step_len = std::hypot(double(st.eye.x - last.x), double(st.eye.y - last.y));
+      const double step_len = ge::core::hypot(double(st.eye.x - last.x), double(st.eye.y - last.y));
       walked += step_len;
       t_s.push_back(since);
       lens.push_back(step_len), spans.push_back(st.time - last_s);
@@ -233,7 +234,7 @@ void run(gl::Lab& lab) {
       for (size_t i = lens.size() - std::min<size_t>(lens.size(), 4); i < lens.size(); i++)
         len4 += lens[i], span4 += spans[i];
       speed.push_back(span4 > 0 ? len4 / span4 : 0);
-      moved.push_back(std::hypot(double(st.eye.x - origin.x), double(st.eye.y - origin.y)));
+      moved.push_back(ge::core::hypot(double(st.eye.x - origin.x), double(st.eye.y - origin.y)));
     }
     have_last = true, last = st.eye, last_s = st.time;
     eye_x.push_back(double(st.eye.x)), eye_y.push_back(double(st.eye.y));
