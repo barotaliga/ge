@@ -455,12 +455,31 @@ least is q3dm0's first view, and what parts there is the original's own leftover
 a closed door with entities off (the caution above); taken with entities drawn and scored with
 `--models=1` it holds 99.78%. The least true difference is 98.99% (q3dm12's second view).
 
+**Patches made to meet, and thinned (done).** `patch_seams.cpp` is `tr_bsp.c:R_StitchAllPatches`
+and `R_FixSharedVertexLodError` as behaviour in another shape: a grid's four borders are one
+record (a walk over its vertices and the level list its points number into), so each of the
+original's four-by-four unrolled loops is one loop over pairs of borders; groups are found once
+by the bits of the ball (`lodOrigin`, `lodRadius`), and two grids whose boxes stand apart are
+never walked (no two of their points can lie within .1). What the original does that is easy to
+miss: a grid stitches to itself (a border whose middle lies within .1 of an end); the backward
+walk from a border's last point reads the level one past the table (whatever lies after the
+allocation; ours takes 0, which the parity driver gets by zeroing its allocations); the inserted
+line is the mean of its neighbours (`LerpDrawVert`, colours `(a + b) >> 1`) with the one point
+moved onto the other grid's, and every normal of the grid is made again; `MAX_GRID_SIZE` 65
+stops a grid growing. `R_MovePatchSurfacesToHunk` then moves every grid to permanent memory, and for the height
+levels it copies the old table onto itself: the new table stays as allocated, all zero, so
+`RB_SurfaceGrid` never leaves a row out. Ours keeps the row levels as cut in the map view
+(`Map::patch_fine`, the `rows` values after a grid's `cols`) and the renderer thins columns only. At draw time `RB_SurfaceGrid` asks `LodErrorForVolume`:
+`r_lodCurveError` (250) over the distance of the group's ball ahead of the eye along the view's
+forward axis, less its radius, at least 1; a column stays when its level is at most that
+(`patch_columns`; a brush model's patch is measured in the model's own space, as the original's
+`backEnd.or` is). The frame draws a thinned run from the scene's vertices with indices of its
+own (`thinned_run`, `Call::from` 2). `porting/parity/q3-patches/run.sh` now runs the original's
+two passes too (cut out of the checkout's `tr_bsp.c`): 36 maps, 6,806 patches, 169,108 vertices
+and every level equal (810 vertices came with the seams).
+
 **Not carried yet.** A portal on a brush model that has moved, and a portal's view inside
-another's (the original refuses that too); `R_StitchAllPatches` (a row or column added to a patch where a neighbour's
-edge has a vertex between two of its own: closes cracks at full detail) and
-`R_FixSharedVertexLodError`; the draw-time choice of lines by `r_lodCurveError` over the distance
-(`RB_SurfaceGrid`, `LodErrorForVolume`: the data is kept, `PatchGrid::fine`, `lod_centre`,
-`lod_radius`); `SURF_NODRAW` patches are still cut (a renderer skips them by the flag);
+another's (the original refuses that too); `SURF_NODRAW` patches are still cut (a renderer skips them by the flag);
 visibility (every run of the world is drawn every frame); the
 light grid on models (M65e); `GL_CLAMP`'s border on a clamped picture's edge; noise waves; video
 maps; flares (`r_flares` is 0 by default).

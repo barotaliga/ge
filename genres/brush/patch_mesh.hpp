@@ -23,12 +23,15 @@
 // - **Level of detail**: every line keeps `fine`, one over the distance its curve stood from the
 //   straight line when it was measured (0: the line always stays). A renderer far from the patch
 //   may leave out the lines whose `fine` is above its budget over the distance.
+// - **A line added later** (`patch_mesh_insert`): where another patch's edge has a point between
+//   two of this grid's (patch_seams.hpp), a line goes in between them, through that point.
 //
 // Two triangles a cell, the same diagonal in every cell (`patch_mesh_indices`).
 //
 // ge:summary A curved patch cut into the grid it is drawn by: halved by error, thinned, normals
 // ge:keywords patch mesh grid curve bezier subdivide error flat thin turn normals level-of-detail
 // ge:keywords fine lines control-points colours blend patch_mesh_indices build_patch_mesh
+// ge:keywords patch_mesh_insert insert-line columns-kept
 // ge:skill brush
 // ge:test tests/brush_patch_mesh_test.cpp
 #pragma once
@@ -57,8 +60,20 @@ struct PatchMesh {
 bool build_patch_mesh(std::span<const Vertex> control, std::span<const uint8_t> rgba, int width,
                       int height, float error, PatchMesh* out);
 
+// A line added to `mesh` before its column `at` (or, with `row`, its row `at`; 1 .. the line
+// count less 1): each of its points the mean of its two neighbours along the other way, as
+// colours and coordinates blend, but the point `on` along it, which stands at `point`. The line's
+// level of detail is `fine`, and every normal of the grid is worked out again. False (the mesh as
+// it was) when the grid is full that way or `at` or `on` is not in it.
+bool patch_mesh_insert(PatchMesh* mesh, bool row, int at, int on, const float point[3], float fine);
+
 // The triangles of a grid of `cols` × `rows` vertices starting at vertex `base`, appended to
 // `*out`: facing the side the grid's normals point to.
 void patch_mesh_indices(int cols, int rows, uint32_t base, std::vector<uint32_t>* out);
+
+// The same of the grid's columns `cols_kept` alone (ascending places among `cols`), every row
+// kept: what a grid thinned by distance is drawn by.
+void patch_mesh_indices(std::span<const uint16_t> cols_kept, int cols, int rows, uint32_t base,
+                        std::vector<uint32_t>* out);
 
 }  // namespace ge::brush

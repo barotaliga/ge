@@ -377,6 +377,7 @@ void run(gl::Lab& lab) {
   lab.metric("scene.triangles", double(scene.indices.size()) / 3.0, "count");
   lab.metric("scene.surfaces.hidden", scene.hidden_surfaces, "count");
   lab.metric("scene.models.placed", double(placed.size()), "count");
+  lab.metric("scene.patches", double(scene.patches.size()), "count");
   lab.metric("scene.portals", double(scene.portals.size()), "count");
   lab.metric("scene.portals.placed", double(portals.size()), "count");
   if (!scene.portals.empty()) {
@@ -430,10 +431,12 @@ void run(gl::Lab& lab) {
                       {}};
   double worst = 100;
   int portal_views = 0;
+  uint32_t thinned = 0;
   for (const View& v : views) {
     if (!lab.wants(v.id)) continue;
     ba::prepare_material_draw(d, draw, v.eye);
     portal_views += draw.portal_drawn >= 0 ? 1 : 0;
+    thinned += draw.runs_thinned;
     wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
     ba::encode_material_draw(d, draw, pipelines, e);
     wgpu::CommandBuffer cb = e.Finish();
@@ -487,6 +490,7 @@ void run(gl::Lab& lab) {
   lab.metric("draw.fog-passes", draw.fog_passes, "count", Det::measured);
   lab.metric("draw.sprites", draw.sprites_drawn, "count", Det::measured);
   lab.metric("draw.portal-views", portal_views, "count", Det::measured);
+  lab.metric("draw.runs-thinned", thinned, "count", Det::measured);
   ls::checked(lab, int(d.errors.load()), int(d.pipelines_after_load));
 }
 

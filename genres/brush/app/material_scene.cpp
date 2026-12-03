@@ -21,6 +21,7 @@
 #include <utility>
 
 #include "brush/patch_mesh.hpp"
+#include "brush/patch_seams.hpp"
 #include "core/libm/libm.hpp"
 
 namespace ge::brush::app {
@@ -546,21 +547,38 @@ ScenePortal portal_of(const Map& map, const Surface& s) {
   return portal;
 }
 
-// The grid's colours of patch `g`, blended from its control points' lifted colours.
-bool patch_colours(const Map& map, const PatchGrid& g, const std::vector<SceneVertex>& lifted,
-                   std::vector<uint8_t>* out) {
-  const size_t points = size_t(g.width) * g.height;
-  std::vector<uint8_t> control(points * 4);
-  for (size_t i = 0; i < points; ++i) {
-    std::memcpy(&control[i * 4], lifted[g.first_vertex + i].rgba, 4);
+// Every patch's grid colours, blended from its control points' lifted colours as the grids were
+// cut and, where the map's grids hold the lines that close a seam, as those lines were put in.
+void patch_colours(const Map& map, std::vector<SceneVertex>* vertices) {
+  std::vector<PatchMesh> meshes(map.patch_grids.size());
+  std::vector<uint8_t> control;
+  bool closed = false;
+  for (size_t p = 0; p < meshes.size(); ++p) {
+    const PatchGrid& g = map.patch_grids[p];
+    const size_t points = size_t(g.width) * g.height;
+    if (size_t(g.first_vertex) + points > vertices->size()) continue;
+    control.resize(points * 4);
+    for (size_t i = 0; i < points; ++i) {
+      std::memcpy(&control[i * 4], (*vertices)[g.first_vertex + i].rgba, 4);
+    }
+    // The error the grid was cut with shows in nothing the map keeps; try the default's.
+    const std::span<const Vertex> pts(&map.vertices[g.first_vertex], points);
+    if (!build_patch_mesh(pts, control, g.width, g.height, 4.0f, &meshes[p])) meshes[p] = {};
+    closed = closed || meshes[p].cols != g.cols || meshes[p].rows != g.rows;
   }
-  // The error the grid was cut with shows in nothing the map keeps; try the default's.
-  PatchMesh mesh;
-  const std::span<const Vertex> pts(&map.vertices[g.first_vertex], points);
-  if (!build_patch_mesh(pts, control, g.width, g.height, 4.0f, &mesh)) return false;
-  if (mesh.cols != g.cols || mesh.rows != g.rows) return false;
-  *out = std::move(mesh.rgba);
-  return true;
+  if (closed) close_patch_seams(meshes, map.patch_grids);
+  for (size_t p = 0; p < meshes.size(); ++p) {
+    const PatchGrid& g = map.patch_grids[p];
+    const PatchMesh& mesh = meshes[p];
+    const size_t points = size_t(g.cols) * g.rows;
+    if (mesh.cols != g.cols || mesh.rows != g.rows || mesh.rgba.size() != points * 4 ||
+        size_t(g.mesh_vertex) + points > vertices->size()) {
+      continue;
+    }
+    for (size_t i = 0; i < points; ++i) {
+      std::memcpy((*vertices)[g.mesh_vertex + i].rgba, &mesh.rgba[i * 4], 4);
+    }
+  }
 }
 
 }  // namespace
@@ -897,6 +915,42 @@ void sprite_quad(const MaterialScene& scene, const SceneQuad& quad, int sprites,
   }
 }
 
+bool patch_columns(const MaterialScene& scene, const ScenePatch& patch, const float eye[3],
+                   const float ahead[3], std::vector<uint16_t>* out) {
+  out->clear();
+  if (patch.cols < 2 || size_t(patch.fine) + patch.cols > scene.patch_fine.size()) return true;
+  float away = 0;
+  for (int k = 0; k < 3; ++k) away += (patch.centre[k] - eye[k]) * ahead[k];
+  const float clear = std::max(std::fabs(away) - patch.radius, 1.0f);
+  const float budget = scene.look.patch_detail < 0 ? 0.0f : scene.look.patch_detail / clear;
+  const float* level = &scene.patch_fine[patch.fine];
+  for (uint16_t c = 0; c < patch.cols; ++c) {
+    if (c == 0 || c + 1 == patch.cols || level[c] <= budget) out->push_back(c);
+  }
+  return out->size() == patch.cols;
+}
+
+bool thinned_run(const MaterialScene& scene, const SceneRun& run, const float eye[3],
+                 const float ahead[3], std::vector<uint32_t>* out) {
+  const size_t mark = out->size();
+  std::vector<uint16_t> kept;
+  uint32_t copied = run.first;  // the run's triangles before this are already out
+  for (uint32_t p = 0; p < run.patch_count; ++p) {
+    const ScenePatch& patch = scene.patches[run.first_patch + p];
+    if (patch_columns(scene, patch, eye, ahead, &kept)) continue;
+    out->insert(out->end(), scene.indices.begin() + copied, scene.indices.begin() + patch.first);
+    patch_mesh_indices(kept, patch.cols, patch.rows, patch.vertex, out);
+    copied = patch.first + patch.count;
+  }
+  if (copied == run.first) {
+    out->resize(mark);
+    return false;
+  }
+  out->insert(out->end(), scene.indices.begin() + copied,
+              scene.indices.begin() + run.first + run.count);
+  return true;
+}
+
 StageRecord fill_stage(const Material& m, int stage, float seconds, const MaterialLook& look,
                        const StageFog* fog) {
   StageRecord r;
@@ -965,15 +1019,7 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
       to.rgba[3] = map.vertex_rgba[i * 4 + 3];
     }
   }
-  if (coloured) {
-    std::vector<uint8_t> blended;
-    for (const PatchGrid& g : map.patch_grids) {
-      if (!patch_colours(map, g, scene.vertices, &blended)) continue;
-      for (size_t i = 0; i < blended.size() / 4; ++i) {
-        std::memcpy(scene.vertices[g.mesh_vertex + i].rgba, &blended[i * 4], 4);
-      }
-    }
-  }
+  if (coloured) patch_colours(map, &scene.vertices);
 
   // Every surface's model, then the runs: surfaces of one texture, page, fog and model.
   std::vector<int32_t> model_of(map.surfaces.size(), -1);
@@ -1038,8 +1084,21 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
       run.sprites = kind == DeformKind::autosprite ? 1 : kind == DeformKind::autosprite2 ? 2 : 0;
     }
     run.first_quad = uint32_t(scene.quads.size());
+    run.first_patch = uint32_t(scene.patches.size());
     for (const uint32_t i : surfaces) {
       const Surface& s = map.surfaces[i];
+      if (s.patch >= 0 && size_t(s.patch) < map.patch_grids.size() && run.sprites == 0) {
+        const PatchGrid& g = map.patch_grids[size_t(s.patch)];
+        ScenePatch patch{uint32_t(scene.indices.size()),   s.count, g.mesh_vertex, g.cols, g.rows,
+                         uint32_t(scene.patch_fine.size())};
+        std::copy_n(g.lod_centre, 3, patch.centre);
+        patch.radius = g.lod_radius;
+        if (size_t(g.fine) + g.cols <= map.patch_fine.size()) {
+          scene.patch_fine.insert(scene.patch_fine.end(), map.patch_fine.begin() + g.fine,
+                                  map.patch_fine.begin() + g.fine + g.cols);
+          scene.patches.push_back(patch);
+        }
+      }
       scene.indices.insert(scene.indices.end(), map.indices.begin() + s.first,
                            map.indices.begin() + s.first + s.count);
       if (run.sprites != 0) sprite_faces(map, s, &scene.quads);
@@ -1051,6 +1110,7 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
       }
     }
     run.quad_count = uint32_t(scene.quads.size()) - run.first_quad;
+    run.patch_count = uint32_t(scene.patches.size()) - run.first_patch;
     run.count = uint32_t(scene.indices.size()) - run.first;
     scene.runs.push_back(run);
   }

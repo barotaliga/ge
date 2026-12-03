@@ -264,6 +264,19 @@ reader also keeps every vertex's colour (`Map::vertex_rgba`), the fog volumes wi
 moves (`Map::light_grid`, placed by the world's box and its `gridsize` key). `brush grid <map>
 --out=<file>` prints every grid as text for holding to another program's.
 
+**Patches made to meet (46).** Each patch is cut on its own, so where two share an edge one may
+have a vertex between two of the other's and the surface would open there. After the cut
+(`patch_seams.hpp`, on unless `ReadOptions::patch_seams` is off), among the patches a compile
+grouped to thin alike: a grid's borders are walked in threes, and another grid with two
+neighbouring border points on the first and the third gets a line between them through the
+second (`close_patch_seams`, until nothing is added; a grid holds 65 lines a way at most); then
+lines that share an inner border point take one level of detail, so both sides of an edge thin
+together (`share_patch_detail`). A group of more than 512 patches is left as cut (the largest in
+the stock maps holds 24). When drawing, a patch's columns are thinned by how far ahead of the
+eye its group's ball lies (`app/material_scene.hpp`: `patch_columns` keeps a column whose level
+is at most `MaterialLook::patch_detail`, 250, over that distance, never under one unit;
+`thinned_run` writes a run's triangles with those columns left out); its rows always stay.
+
 **Materials from scripts (46).** A 46 map's surfaces name a material, and a material is either a
 picture of that name or a definition in one of the game's script files (`scripts/*.shader`): up
 to eight stages, each a picture (or an animation, a video, the lightmap or plain white) with a
@@ -355,7 +368,7 @@ same eyes, scores each view by the share of pixels within 4 and within 16 levels
 frames and a map of where they part side by side; `--models=1` stands every brush model where its
 entity rests, and every `misc_portal_surface` of the map is stood as the game stands it (a
 mirror, or the camera it targets). Not drawn yet: a view through a portal seen in another
-portal's view, a patch's lines left out by distance, the light grid on what moves.
+portal's view, the light grid on what moves.
 
 Left to M18b: a picture of a map from the command line.
 

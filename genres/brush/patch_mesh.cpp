@@ -185,8 +185,11 @@ void normals(const Grid& g, std::vector<Vertex>* out) {
         if (!have[k] || !have[next]) continue;
         const float* a = spoke[next];
         const float* b = spoke[k];
-        float facet[3] = {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
-                          a[0] * b[1] - a[1] * b[0]};
+        float facet[3];  // square to both spokes
+        for (int i = 0; i < 3; ++i) {
+          const int after = (i + 1) % 3, before = (i + 2) % 3;
+          facet[i] = a[after] * b[before] - a[before] * b[after];
+        }
         if (!unit(facet)) continue;
         for (int i = 0; i < 3; ++i) sum[i] = facet[i] + sum[i];
       }
@@ -282,11 +285,75 @@ bool build_patch_mesh(std::span<const Vertex> control, std::span<const uint8_t> 
   return true;
 }
 
+bool patch_mesh_insert(PatchMesh* mesh, bool row, int at, int on, const float point[3],
+                       float fine) {
+  const int lines = row ? mesh->rows : mesh->cols, length = row ? mesh->cols : mesh->rows;
+  if (lines >= kPatchMeshLines || at < 1 || at >= lines || on < 0 || on >= length) return false;
+  const bool coloured = !mesh->rgba.empty();
+  // The grid again with room for the line: every old vertex at its new place.
+  const int cols = mesh->cols + (row ? 0 : 1), rows = mesh->rows + (row ? 1 : 0);
+  std::vector<Vertex> vertices(size_t(cols) * size_t(rows));
+  std::vector<uint8_t> rgba(coloured ? vertices.size() * 4 : 0);
+  const auto old_at = [&](int c, int r) { return size_t(r) * size_t(mesh->cols) + size_t(c); };
+  const auto new_at = [&](int c, int r) { return size_t(r) * size_t(cols) + size_t(c); };
+  for (int r = 0; r < mesh->rows; ++r) {
+    for (int c = 0; c < mesh->cols; ++c) {
+      const size_t to = new_at(c + (!row && c >= at ? 1 : 0), r + (row && r >= at ? 1 : 0));
+      vertices[to] = mesh->vertices[old_at(c, r)];
+      if (coloured) std::copy_n(&mesh->rgba[old_at(c, r) * 4], 4, &rgba[to * 4]);
+    }
+  }
+  for (int i = 0; i < length; ++i) {
+    const size_t before = row ? old_at(i, at - 1) : old_at(at - 1, i);
+    const size_t after = row ? old_at(i, at) : old_at(at, i);
+    const size_t to = row ? new_at(i, at) : new_at(at, i);
+    const Vertex& a = mesh->vertices[before];
+    const Vertex& b = mesh->vertices[after];
+    Vertex& made = vertices[to];
+    for (int k = 0; k < 3; ++k) made.pos[k] = i == on ? point[k] : 0.5f * (a.pos[k] + b.pos[k]);
+    for (int k = 0; k < 2; ++k) {
+      made.st[k] = 0.5f * (a.st[k] + b.st[k]);
+      made.lm[k] = 0.5f * (a.lm[k] + b.lm[k]);
+    }
+    for (size_t k = 0; coloured && k < 4; ++k) {
+      rgba[to * 4 + k] =
+          uint8_t((unsigned(mesh->rgba[before * 4 + k]) + mesh->rgba[after * 4 + k]) >> 1);
+    }
+  }
+  std::vector<float>& fines = row ? mesh->row_fine : mesh->col_fine;
+  fines.insert(fines.begin() + at, fine);
+  mesh->cols = cols;
+  mesh->rows = rows;
+  mesh->vertices = std::move(vertices);
+  mesh->rgba = std::move(rgba);
+  Grid g;
+  g.cols = cols;
+  g.rows = rows;
+  g.points.resize(mesh->vertices.size());
+  for (size_t i = 0; i < g.points.size(); ++i) {
+    std::copy_n(mesh->vertices[i].pos, 3, g.points[i].pos);
+  }
+  normals(g, &mesh->vertices);
+  return true;
+}
+
 void patch_mesh_indices(int cols, int rows, uint32_t base, std::vector<uint32_t>* out) {
   for (int r = 0; r + 1 < rows; ++r) {
     for (int c = 0; c + 1 < cols; ++c) {
       const uint32_t a = base + uint32_t(r * cols + c), b = a + 1;
       const uint32_t d = a + uint32_t(cols), e = d + 1;
+      out->insert(out->end(), {a, b, d, b, e, d});
+    }
+  }
+}
+
+void patch_mesh_indices(std::span<const uint16_t> cols_kept, int cols, int rows, uint32_t base,
+                        std::vector<uint32_t>* out) {
+  for (int r = 0; r + 1 < rows; ++r) {
+    const uint32_t line = base + uint32_t(r * cols);
+    for (size_t k = 0; k + 1 < cols_kept.size(); ++k) {
+      const uint32_t a = line + cols_kept[k], b = line + cols_kept[k + 1];
+      const uint32_t d = a + uint32_t(cols), e = b + uint32_t(cols);
       out->insert(out->end(), {a, b, d, b, e, d});
     }
   }

@@ -76,6 +76,9 @@ struct MaterialLook {
   float light_scale = 0.5f;
   int display_bits = 1;       // the finished frame shifted up this many bits, clamped at 255
   uint32_t most_side = 4096;  // no picture side is kept larger
+  // A curved patch's column is drawn while its level of detail is at most this over the
+  // distance to the patch (`patch_columns`); below 0 only the columns that always stay are.
+  float patch_detail = 250;
 };
 
 // One picture as the GPU holds it: RGBA8, level 0 first.
@@ -135,6 +138,20 @@ struct SceneRun {
   // eye, 2 pivoted about their long axis; 0 none.
   uint8_t sprites = 0;
   uint32_t first_quad = 0, quad_count = 0;
+  uint32_t first_patch = 0, patch_count = 0;  // its curved patches (MaterialScene::patches)
+};
+
+// A curved patch among a run's triangles, for thinning it by distance: its triangles at full
+// detail, its grid's vertices (rows of `cols`), each column's level of detail
+// (MaterialScene::patch_fine from `fine`; 0: the column always stays) and the ball of the group
+// it thins with.
+struct ScenePatch {
+  uint32_t first = 0, count = 0;  // MaterialScene::indices
+  uint32_t vertex = 0;
+  uint16_t cols = 0, rows = 0;
+  uint32_t fine = 0;
+  float centre[3] = {};
+  float radius = 0;
 };
 
 // One four-cornered face of a sprite material: its first vertex (the other three follow it) and
@@ -181,6 +198,8 @@ struct MaterialScene {
   std::vector<SceneFog> fogs;        // in step with Map::fogs
   std::vector<SceneQuad> quads;      // the sprite runs' faces
   std::vector<ScenePortal> portals;  // in the runs' order
+  std::vector<ScenePatch> patches;   // in the runs' order, a run's in its triangles' order
+  std::vector<float> patch_fine;
   std::vector<SceneMaterial> materials;
   std::vector<SceneRun> runs;        // in drawing order
   float mins[3] = {}, maxs[3] = {};  // the world model's box
@@ -198,6 +217,22 @@ using PictureSource = std::function<bool(std::string_view name, assets::Image* o
 // where the display cannot add two layers at once). False, with `why`, for another family.
 bool build_material_scene(const Map& map, const MaterialBook& book, const PictureSource& pictures,
                           const MaterialLook& look, MaterialScene* out, std::string* why = nullptr);
+
+// ── Patches by distance ──
+
+// The columns of `patch` a frame keeps, ascending, into `*out`: the first and the last, and each
+// between whose level is at most the look's `patch_detail` over the distance. The distance is
+// how far the patch's ball lies ahead of (or behind) an eye at `eye` looking along `ahead`, both
+// in the patch's model's space, less the ball's radius, and never under 1. Rows are never
+// thinned. True when every column is kept.
+bool patch_columns(const MaterialScene& scene, const ScenePatch& patch, const float eye[3],
+                   const float ahead[3], std::vector<uint16_t>* out);
+
+// Run `run`'s triangles from that eye with its patches thinned, appended to `*out`, in the run's
+// own order. False, and nothing appended, when no patch of the run loses a column: the run's own
+// triangles serve.
+bool thinned_run(const MaterialScene& scene, const SceneRun& run, const float eye[3],
+                 const float ahead[3], std::vector<uint32_t>* out);
 
 // ── A stage on a frame ──
 

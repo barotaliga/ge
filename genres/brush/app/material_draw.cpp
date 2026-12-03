@@ -418,8 +418,13 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
   const uint64_t vertex_room =
       (uint64_t(std::max(d.sky_room, 1u)) * kSkyRunVertices + uint64_t(d.sprite_room) * 4) * views;
   d.own_vertex_room = vertex_room;
-  const uint64_t index_room =
-      (uint64_t(std::max(d.sky_room, 1u)) * kSkyRunIndices + uint64_t(d.sprite_room) * 6) * views;
+  // A run with curved patches may be drawn by indices of its own, thinned for the frame's eye.
+  uint64_t thinned_room = 0;
+  for (const SceneRun& run : scene.runs) thinned_room += run.patch_count != 0 ? run.count : 0;
+  const uint64_t index_room = (uint64_t(std::max(d.sky_room, 1u)) * kSkyRunIndices +
+                               uint64_t(d.sprite_room) * 6 + thinned_room) *
+                              views;
+  d.own_index_room = index_room;
   d.own_vertices = r::make_buffer(device, "material.own.vertices",
                                   vertex_room * sizeof(SceneVertex), wgpu::BufferUsage::Vertex);
   d.own_indices = r::make_buffer(device, "material.own.indices", index_room * sizeof(uint32_t),
@@ -508,7 +513,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
           call.first_picture = sm.sky_pictures[size_t(f)];
           call.first = first;
           call.count = count;
-          call.own = true;
+          call.from = 1;
           d.calls.push_back(call);
           StageRecord box;
           for (int c = 0; c < 3; ++c) box.add[c] = 255.0f * scene.look.light_scale;
@@ -536,7 +541,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
           }
           call.first = first;
           call.count = count;
-          call.own = true;
+          call.from = 1;
           d.calls.push_back(call);
           StageRecord layer = fill_stage(m, s, view.seconds, scene.look, fogged);
           layer.at_far = 1;
@@ -548,7 +553,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
           call.first_picture = kFogPicture;
           call.first = first;
           call.count = count;
-          call.own = true;
+          call.from = 1;
           d.calls.push_back(call);
           StageRecord cover = fill_fog_pass(m, scene.fogs[size_t(run.fog)], fog, view.seconds);
           cover.at_far = 1;
@@ -593,6 +598,29 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       }
       count = uint32_t(d.own_index_staged.size()) - first;
     }
+    uint8_t from = sprites ? 1 : 0;
+    if (!sprites && run.patch_count != 0 &&
+        d.own_index_staged.size() + run.count <= d.own_index_room) {
+      // The eye as the run's model sees it.
+      float at[3], ahead[3];
+      for (int k = 0; k < 3; ++k) {
+        const float* axis = place != nullptr ? place->axis[k] : nullptr;
+        at[k] = place == nullptr ? eye[k]
+                                 : (eye[0] - place->origin[0]) * axis[0] +
+                                       (eye[1] - place->origin[1]) * axis[1] +
+                                       (eye[2] - place->origin[2]) * axis[2];
+        ahead[k] = place == nullptr ? axes.forward[k]
+                                    : axes.forward[0] * axis[0] + axes.forward[1] * axis[1] +
+                                          axes.forward[2] * axis[2];
+      }
+      const auto mark = uint32_t(d.own_index_staged.size());
+      if (thinned_run(scene, run, at, ahead, &d.own_index_staged)) {
+        first = mark;
+        count = uint32_t(d.own_index_staged.size()) - mark;
+        from = 2;
+        ++d.runs_thinned;
+      }
+    }
     for (int s = 0; s < m.drawn() && d.staged.size() < d.record_room; ++s) {
       const Stage& stage = m.stages[size_t(s)];
       const float seconds =
@@ -607,7 +635,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       }
       call.first = first;
       call.count = count;
-      call.own = sprites;
+      call.from = from;
       d.calls.push_back(call);
       keep(fill_stage(m, s, view.seconds, scene.look, fogged));
     }
@@ -617,7 +645,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       call.first_picture = kFogPicture;
       call.first = first;
       call.count = count;
-      call.own = sprites;
+      call.from = from;
       d.calls.push_back(call);
       keep(fill_fog_pass(m, scene.fogs[size_t(run.fog)], fog, view.seconds));
       ++d.fog_passes;
@@ -636,6 +664,7 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   d.sky_faces_drawn = 0;
   d.fog_passes = 0;
   d.sprites_drawn = 0;
+  d.runs_thinned = 0;
   d.portal_calls = 0;
   d.portal_drawn = -1;
   // The world's runs and each placed model's, then in drawing order: by the material's place,
@@ -725,10 +754,10 @@ void encode_material_draw(gpu::Device& device, MaterialDraw& d, const gpu::Pipel
     int buffers = -1;  // 0 the map's, 1 the frame's own
     for (size_t i = parts[part]; i < parts[part + 1]; ++i) {
       const MaterialDraw::Call& call = d.calls[i];
-      if (buffers != int(call.own)) {
-        buffers = int(call.own);
-        pass.SetVertexBuffer(0, call.own ? d.own_vertices : d.vertices);
-        pass.SetIndexBuffer(call.own ? d.own_indices : d.indices, wgpu::IndexFormat::Uint32);
+      if (buffers != int(call.from)) {
+        buffers = int(call.from);
+        pass.SetVertexBuffer(0, call.from == 1 ? d.own_vertices : d.vertices);
+        pass.SetIndexBuffer(call.from == 0 ? d.indices : d.own_indices, wgpu::IndexFormat::Uint32);
       }
       if (call.pipeline != bound) {
         pass.SetPipeline(pipelines.render(call.pipeline));

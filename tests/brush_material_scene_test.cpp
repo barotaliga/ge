@@ -4,13 +4,14 @@
 // colour rule, coordinate moves and deforms come out as the numbers a vertex shader applies; fog
 // covers by the depth looked into it and by the depth under its surface; a sprite's face turns
 // to the eye or pivots about its long axis; a sky's polygons mark the box faces they cover; a
-// map's surfaces group into runs in drawing order with their fog and sprite faces; and one
+// map's surfaces group into runs in drawing order with their fog and sprite faces; a curved
+// patch's columns thin by its distance ahead, the run's other triangles kept in place; and one
 // script's records hold golden (tests/golden/brush_material_scene.txt; rewrite it with
 // GE_GOLDEN_WRITE=1 when a record deliberately changes).
 //
 // ge:summary Test: the material scene: pictures, lifted light, waves, stage records, fog, sprites
 // ge:keywords test brush material scene picture picmip light wave stage-record fog sprite sky run
-// ge:keywords golden v46
+// ge:keywords golden patch thin columns distance v46
 // ge:skill brush testing
 #include <cmath>
 #include <cstdio>
@@ -21,6 +22,7 @@
 #include <vector>
 
 #include "brush/app/material_scene.hpp"
+#include "brush/patch_mesh.hpp"
 #include "check.hpp"
 #include "golden.hpp"
 
@@ -501,6 +503,81 @@ TEST(a_skys_polygons_mark_the_box_faces_they_cover) {
   float st[2];
   ba::cloud_coords(up, 512, st);
   CHECK(near(st[0], 1.5707963f) && near(st[1], 1.5707963f));
+}
+
+TEST(a_curved_patchs_columns_thin_by_how_far_ahead_it_lies) {
+  ba::MaterialScene scene;
+  scene.patch_fine = {0, 5, 1, 0.5f, 0};
+  ba::ScenePatch patch;
+  patch.cols = 5;
+  patch.rows = 2;
+  patch.centre[0] = 1000;
+  patch.radius = 100;
+  std::vector<uint16_t> kept;
+  const float ahead[3] = {1, 0, 0};
+  const float far_eye[3] = {0, 0, 0};
+  // 900 units clear of the ball: 250 / 900 keeps no column but the two that always stay.
+  CHECK(!ba::patch_columns(scene, patch, far_eye, ahead, &kept));
+  CHECK(kept == std::vector<uint16_t>({0, 4}));
+  // 200 clear: columns up to 1.25 stay. Behind the eye the distance counts the same.
+  const float nearer[3] = {700, 0, 0};
+  CHECK(!ba::patch_columns(scene, patch, nearer, ahead, &kept));
+  CHECK(kept == std::vector<uint16_t>({0, 2, 3, 4}));
+  const float past[3] = {1300, 0, 0};
+  CHECK(!ba::patch_columns(scene, patch, past, ahead, &kept));
+  CHECK(kept == std::vector<uint16_t>({0, 2, 3, 4}));
+  // Inside the ball the distance is one unit: every column stays. So it is for a patch far to
+  // the side, since only the distance along the sight counts.
+  const float inside[3] = {950, 0, 0};
+  CHECK(ba::patch_columns(scene, patch, inside, ahead, &kept) && kept.size() == 5);
+  const float sideways[3] = {0, 1, 0};
+  CHECK(ba::patch_columns(scene, patch, far_eye, sideways, &kept) && kept.size() == 5);
+  // The setting scales the distance; below 0 only the columns that always stay are kept.
+  scene.look.patch_detail = 4500;
+  CHECK(ba::patch_columns(scene, patch, far_eye, ahead, &kept));
+  scene.look.patch_detail = -1;
+  CHECK(!ba::patch_columns(scene, patch, inside, ahead, &kept));
+  CHECK(kept == std::vector<uint16_t>({0, 4}));
+  // A patch whose levels are not all there is drawn whole.
+  patch.fine = 3;
+  CHECK(ba::patch_columns(scene, patch, far_eye, ahead, &kept) && kept.empty());
+}
+
+TEST(a_run_with_a_thinned_patch_keeps_its_other_triangles_in_place) {
+  ba::MaterialScene scene;
+  // A triangle, a patch of 3 × 2 points from vertex 100, a triangle.
+  scene.indices = {1, 2, 3};
+  br::patch_mesh_indices(std::vector<uint16_t>{0, 1, 2}, 3, 2, 100, &scene.indices);
+  CHECK(scene.indices.size() == 15);
+  scene.indices.insert(scene.indices.end(), {7, 8, 9});
+  scene.patch_fine = {0, 9, 0};
+  ba::ScenePatch patch;
+  patch.first = 3;
+  patch.count = 12;
+  patch.vertex = 100;
+  patch.cols = 3;
+  patch.rows = 2;
+  patch.centre[0] = 1000;
+  scene.patches.push_back(patch);
+  ba::SceneRun run;
+  run.count = 18;
+  run.patch_count = 1;
+  const float ahead[3] = {1, 0, 0};
+  // From afar the middle column goes: one cell of two triangles between the two triangles.
+  const float far_eye[3] = {0, 0, 0};
+  std::vector<uint32_t> out = {42};
+  CHECK(ba::thinned_run(scene, run, far_eye, ahead, &out));
+  std::vector<uint32_t> want = {42, 1, 2, 3};
+  br::patch_mesh_indices(std::vector<uint16_t>{0, 2}, 3, 2, 100, &want);
+  CHECK(want.size() == 10);
+  want.insert(want.end(), {7, 8, 9});
+  CHECK(out == want);
+  for (size_t i = 4; i < 10; ++i) CHECK(out[i] != 101 && out[i] != 104);
+  // From close by nothing thins: nothing is written and the run is drawn as it is stored.
+  const float close[3] = {990, 0, 0};
+  out = {42};
+  CHECK(!ba::thinned_run(scene, run, close, ahead, &out));
+  CHECK(out == std::vector<uint32_t>({42}));
 }
 
 TEST(a_scripts_records_hold_golden) {

@@ -34,6 +34,9 @@
 // - **Deforms** are the vertex shader's; a sprite material's faces are rebuilt on the CPU each
 //   frame and drawn from the frame's own buffers, as the sky is.
 //
+// - **Curved patches** lose columns by distance (`patch_columns`): a run that holds a thinned
+//   patch is drawn by indices written for the frame, over the scene's own vertices.
+//
 // - **A brush model** (a door, a lift) is drawn where the view places it (`PlacedModel`), its
 //   stages worked out in its own space; one the view does not place is not drawn.
 // - **A portal or a mirror** the view stands something at (`MaterialView::portals`) shows its
@@ -112,6 +115,7 @@ struct MaterialDraw {
   uint32_t sky_room = 0;                // sky runs the buffers hold
   uint32_t sprite_room = 0;             // and sprite faces
   uint64_t own_vertex_room = 0;         // vertices the frame's own buffers hold
+  uint64_t own_index_room = 0;          // and indices
   std::vector<wgpu::Texture> textures;  // in step with the scene's pictures
   std::vector<wgpu::TextureView> views;
   wgpu::Sampler samplers[2][2];  // [clamped][through its levels]
@@ -127,7 +131,9 @@ struct MaterialDraw {
     uint32_t pipeline = 0;
     uint32_t first_picture = 0, second_picture = 0;
     uint32_t first = 0, count = 0;  // indices
-    bool own = false;               // from the frame's own buffers
+    // 0: the scene's buffers; 1: the frame's own; 2: the scene's vertices by the frame's own
+    // indices (a run whose patches are thinned by distance).
+    uint8_t from = 0;
   };
   std::vector<Call> calls;
   // The first of them are the view through a portal or a mirror, drawn before the frame's own
@@ -148,6 +154,7 @@ struct MaterialDraw {
   uint32_t record_room = 0;
   uint32_t sky_faces_drawn = 0;  // of the last frame prepared
   uint32_t fog_passes = 0, sprites_drawn = 0;
+  uint32_t runs_thinned = 0;  // runs drawn with a patch thinned by distance
 };
 
 // Everything built at load; `pipelines.finish` after it.

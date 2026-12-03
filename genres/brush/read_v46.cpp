@@ -22,6 +22,7 @@
 #include <cstdio>
 
 #include "brush/patch_mesh.hpp"
+#include "brush/patch_seams.hpp"
 #include "brush/read_parts.hpp"
 
 namespace ge::brush {
@@ -206,6 +207,8 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
   if (!detail::count_of(L[kEffects], 72, f, &fog_count, err)) return false;
 
   if (!detail::count_of(L[kFaces], 104, f, &n, err)) return false;
+  std::vector<PatchMesh> meshes;  // each patch's grid, in step with `m.patch_grids`
+  size_t cut_vertices = 0;        // and how many vertices they hold as cut
   {
     Cursor c = lump(kFaces);
     PatchMesh mesh;
@@ -285,18 +288,15 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
           return detail::refuse(err, f, where + "'s patch could not be cut into a grid",
                                 "the file is damaged: rebuild the map");
         }
-        if (m.vertices.size() + mesh.vertices.size() > kMaxVertices) {
+        if (m.vertices.size() + cut_vertices + mesh.vertices.size() > kMaxVertices) {
           return detail::refuse(
               err, f,
               where + "'s patch takes the map past " + std::to_string(kMaxVertices) + " vertices",
               "read it with a higher ReadOptions::patch_error");
         }
+        cut_vertices += mesh.vertices.size();
         PatchGrid g{uint32_t(m.surfaces.size()), uint32_t(vertex), uint16_t(size_w),
                     uint16_t(size_h)};
-        g.mesh_vertex = uint32_t(m.vertices.size());
-        g.cols = uint16_t(mesh.cols);
-        g.rows = uint16_t(mesh.rows);
-        g.fine = uint32_t(m.patch_fine.size());
         float reach_sq = 0;
         for (int a = 0; a < 3; ++a) {
           g.lod_centre[a] = (group[0][a] + group[1][a]) * 0.5f;
@@ -304,14 +304,11 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
           reach_sq += d * d;
         }
         g.lod_radius = std::sqrt(reach_sq);
-        m.patch_fine.insert(m.patch_fine.end(), mesh.col_fine.begin(), mesh.col_fine.end());
-        m.patch_fine.insert(m.patch_fine.end(), mesh.row_fine.begin(), mesh.row_fine.end());
-        patch_mesh_indices(mesh.cols, mesh.rows, g.mesh_vertex, &m.indices);
-        m.vertices.insert(m.vertices.end(), mesh.vertices.begin(), mesh.vertices.end());
-        m.vertex_rgba.insert(m.vertex_rgba.end(), mesh.rgba.begin(), mesh.rgba.end());
+        // Its vertices and triangles are laid out below, once every grid is cut.
         s.kind = SurfaceKind::patch;
         s.patch = int32_t(m.patch_grids.size());
         m.patch_grids.push_back(g);
+        meshes.push_back(mesh);
         wound = true;
         ++m.patches;
       } else if (type == kBillboard) {
@@ -324,6 +321,39 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
       if (!wound) orient(&m, s);
       m.surfaces.push_back(s);
     }
+  }
+
+  // The patches' grids made to meet (patch_seams.hpp), then laid out: their vertices after the
+  // file's own, every surface's triangles in the surfaces' order.
+  if (o.patch_seams) {
+    close_patch_seams(meshes, m.patch_grids);
+    share_patch_detail(meshes, m.patch_grids);
+  }
+  if (!meshes.empty()) {
+    std::vector<uint32_t> indices;
+    indices.reserve(m.indices.size() + cut_vertices * 6);
+    for (Surface& s : m.surfaces) {
+      const auto first = uint32_t(indices.size());
+      if (s.patch < 0) {
+        indices.insert(indices.end(), m.indices.begin() + s.first,
+                       m.indices.begin() + s.first + s.count);
+      } else {
+        const PatchMesh& cut = meshes[size_t(s.patch)];
+        PatchGrid& g = m.patch_grids[size_t(s.patch)];
+        g.mesh_vertex = uint32_t(m.vertices.size());
+        g.cols = uint16_t(cut.cols);
+        g.rows = uint16_t(cut.rows);
+        g.fine = uint32_t(m.patch_fine.size());
+        m.patch_fine.insert(m.patch_fine.end(), cut.col_fine.begin(), cut.col_fine.end());
+        m.patch_fine.insert(m.patch_fine.end(), cut.row_fine.begin(), cut.row_fine.end());
+        patch_mesh_indices(cut.cols, cut.rows, g.mesh_vertex, &indices);
+        m.vertices.insert(m.vertices.end(), cut.vertices.begin(), cut.vertices.end());
+        m.vertex_rgba.insert(m.vertex_rgba.end(), cut.rgba.begin(), cut.rgba.end());
+        s.count = uint32_t(indices.size()) - first;
+      }
+      s.first = first;
+    }
+    m.indices = std::move(indices);
   }
 
   // A patch's solid, from its control points as stored.
