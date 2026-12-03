@@ -39,6 +39,7 @@
 #include "classic/content/materials.hpp"
 #include "classic/content/open.hpp"
 #include "classic/content/profile.hpp"
+#include "classic/protocol/directions.hpp"
 #include "core/json_read.hpp"
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
@@ -51,6 +52,7 @@
 namespace {
 
 namespace cc = ge::classic::content;
+namespace cp = ge::classic::protocol;
 namespace br = ge::brush;
 namespace ba = ge::brush::app;
 namespace gl = ge::lab;
@@ -112,6 +114,63 @@ std::vector<View> views_of(gl::Lab& lab, const std::string& folder, const std::s
       v.original = gl::Picture{img->width, img->height, std::move(img->rgba)};
     }
     out.push_back(std::move(v));
+  }
+  return out;
+}
+
+// Three numbers of an entity's value, missing ones 0.
+void three(const std::string& text, float out[3]) {
+  const char* at = text.c_str();
+  for (int k = 0; k < 3; ++k) {
+    char* end = nullptr;
+    out[k] = float(std::strtod(at, &end));
+    at = end;
+  }
+}
+
+// The map's mirrors and portal cameras as the game stands them: a portal surface entity with no
+// target mirrors; one with a target shows its camera's view, the way the camera looks sent as
+// one of the protocol's 162 directions and its roll in 256ths of a turn.
+std::vector<ba::PortalPlace> portals_of(const br::Map& map) {
+  const auto named = [&](const std::string& name) -> const br::Entity* {
+    for (const br::Entity& e : map.entities) {
+      if (!name.empty() && e.get("targetname") == name) return &e;
+    }
+    return nullptr;
+  };
+  std::vector<ba::PortalPlace> out;
+  for (const br::Entity& e : map.entities) {
+    if (e.get("classname") != "misc_portal_surface") continue;
+    ba::PortalPlace place;
+    three(e.get("origin"), place.origin);
+    const br::Entity* camera = named(e.get("target"));
+    if (camera != nullptr) {
+      place.mirror = false;
+      three(camera->get("origin"), place.camera);
+      float look[3] = {1, 0, 0};
+      if (const br::Entity* aim = named(camera->get("target")); aim != nullptr) {
+        float at[3];
+        three(aim->get("origin"), at);
+        for (int k = 0; k < 3; ++k) look[k] = at[k] - place.camera[k];
+      } else {
+        // An angle of −1 looks straight up, −2 straight down, any other round the compass.
+        const double angle = std::strtod(camera->get("angle").c_str(), nullptr);
+        constexpr double kDeg = 3.14159265358979323846 / 180.0;
+        look[0] = angle == -1 || angle == -2 ? 0 : float(std::cos(angle * kDeg));
+        look[1] = angle == -1 || angle == -2 ? 0 : float(std::sin(angle * kDeg));
+        look[2] = angle == -1 ? 1 : angle == -2 ? -1 : 0;
+      }
+      const auto& sent = cp::directions()[size_t(cp::direction_index(look))];
+      std::copy(sent.begin(), sent.end(), place.look);
+      const long flags = std::strtol(camera->get("spawnflags").c_str(), nullptr, 10);
+      const int roll = int(std::strtod(camera->get("roll").c_str(), nullptr) / 360.0 * 256.0);
+      place.roll = float(int(roll / 256.0 * 360.0));
+      place.spin = (flags & 1) != 0 ? 25.0f : (flags & 2) != 0 ? 75.0f : 0.0f;
+      place.turn = (flags & 4) != 0     ? ba::PortalTurn::still
+                   : place.spin != 0.0f ? ba::PortalTurn::spin
+                                        : ba::PortalTurn::sway;
+    }
+    out.push_back(place);
   }
   return out;
 }
@@ -282,7 +341,11 @@ void run(gl::Lab& lab) {
       placed.push_back(at);
     }
   }
-  for (View& v : views) v.eye.models = placed;
+  const std::vector<ba::PortalPlace> portals = portals_of(map);
+  for (View& v : views) {
+    v.eye.models = placed;
+    v.eye.portals = portals;
+  }
 
   br::MaterialOptions joined;
   joined.merge_add = false;  // the game's own renderer here multiplies two layers, never adds
@@ -314,6 +377,29 @@ void run(gl::Lab& lab) {
   lab.metric("scene.triangles", double(scene.indices.size()) / 3.0, "count");
   lab.metric("scene.surfaces.hidden", scene.hidden_surfaces, "count");
   lab.metric("scene.models.placed", double(placed.size()), "count");
+  lab.metric("scene.portals", double(scene.portals.size()), "count");
+  lab.metric("scene.portals.placed", double(portals.size()), "count");
+  if (!scene.portals.empty()) {
+    gl::LabTable surfaces{
+        "The map's portal surfaces", {"middle", "normal", "range", "what stands there"}, {}};
+    for (const ba::ScenePortal& portal : scene.portals) {
+      double middle[3] = {};
+      for (uint32_t i = 0; i < portal.count; ++i) {
+        const float* p = scene.vertices[scene.indices[portal.first + i]].pos;
+        for (int k = 0; k < 3; ++k) middle[k] += double(p[k]) / portal.count;
+      }
+      const ba::PortalPlace* place = ba::place_at(portal, portals);
+      surfaces.rows.push_back(
+          {ls::fixed(middle[0], 0) + " " + ls::fixed(middle[1], 0) + " " + ls::fixed(middle[2], 0),
+           ls::fixed(portal.plane[0], 2) + " " + ls::fixed(portal.plane[1], 2) + " " +
+               ls::fixed(portal.plane[2], 2),
+           ls::fixed(portal.range, 0),
+           place == nullptr ? "nothing"
+           : place->mirror  ? "a mirror"
+                            : "a camera"});
+    }
+    lab.table(surfaces);
+  }
 
   auto device = ge::gpu::create_device({.label = "q3-look", .validation = 1});
   if (!device) {
@@ -343,9 +429,11 @@ void run(gl::Lab& lab) {
                       {"view", "within 4 levels, %", "within 16 levels, %", "mean difference"},
                       {}};
   double worst = 100;
+  int portal_views = 0;
   for (const View& v : views) {
     if (!lab.wants(v.id)) continue;
     ba::prepare_material_draw(d, draw, v.eye);
+    portal_views += draw.portal_drawn >= 0 ? 1 : 0;
     wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
     ba::encode_material_draw(d, draw, pipelines, e);
     wgpu::CommandBuffer cb = e.Finish();
@@ -398,6 +486,7 @@ void run(gl::Lab& lab) {
   lab.metric("draw.sky-faces", draw.sky_faces_drawn, "count", Det::measured);
   lab.metric("draw.fog-passes", draw.fog_passes, "count", Det::measured);
   lab.metric("draw.sprites", draw.sprites_drawn, "count", Det::measured);
+  lab.metric("draw.portal-views", portal_views, "count", Det::measured);
   ls::checked(lab, int(d.errors.load()), int(d.pipelines_after_load));
 }
 

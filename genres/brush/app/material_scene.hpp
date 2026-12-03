@@ -161,6 +161,15 @@ struct SceneFog {
   float surface[4] = {};
 };
 
+// One of the world's surfaces a view may be looked through (material_portal.hpp): a surface of
+// a material that sorts as a portal. Its plane is the face's own, or for a mesh the one through
+// the first triangle the file names.
+struct ScenePortal {
+  float plane[4] = {};            // a unit normal, and a point's dot with it on the plane
+  uint32_t first = 0, count = 0;  // MaterialScene::indices, three a triangle
+  float range = 0;                // a camera's view shows from no farther (the material's)
+};
+
 struct MaterialScene {
   MaterialLook look;
   std::vector<SceneVertex> vertices;  // in step with Map::vertices
@@ -169,8 +178,9 @@ struct MaterialScene {
   // `first_lightmap`, then the materials' files.
   std::vector<ScenePicture> pictures;
   uint32_t first_lightmap = 3;
-  std::vector<SceneFog> fogs;    // in step with Map::fogs
-  std::vector<SceneQuad> quads;  // the sprite runs' faces
+  std::vector<SceneFog> fogs;        // in step with Map::fogs
+  std::vector<SceneQuad> quads;      // the sprite runs' faces
+  std::vector<ScenePortal> portals;  // in the runs' order
   std::vector<SceneMaterial> materials;
   std::vector<SceneRun> runs;        // in drawing order
   float mins[3] = {}, maxs[3] = {};  // the world model's box

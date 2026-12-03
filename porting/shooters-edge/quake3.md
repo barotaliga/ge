@@ -415,12 +415,48 @@ is the back end's arithmetic as data a vertex shader applies, `material_draw` an
   view's list (the world last, as entity 1023 sorts), then the fog. The lab's `--models=1`
   stands each at its entity's `origin`; a game gives the moving places.
 
-Scores on the 36 stock maps, two player starts each (70 views; `score.sh`), share of pixels
-within 4 levels of the original's frame: least 96.74% (q3dm0's first view, which looks into a
-portal), mean 99.79%, 59 views at 99.5% or more.
+- **Portals and mirrors** (`R_MirrorViewBySurface`, `R_GetPortalOrientations`,
+  `SurfIsOffscreen`, `R_MirrorPoint`, `R_MirrorVector`, `R_SetupProjection`'s portal plane;
+  the game's `SP_misc_portal_surface`, `SP_misc_portal_camera` and the client's `CG_Portal`):
+  `material_portal.hpp`. The scene keeps every portal-sorted surface of the world with its
+  plane (`ScenePortal`: a face's stored normal, read into `Surface::normal`, through its
+  lowest-numbered vertex; a mesh's first triangle in the file's own corner order, which is why
+  the reader's `turned` is undone) and the material's `portalRange`. A view lists what the game
+  stands at them (`PortalPlace`). `portal_view` picks the first that `portal_seen` passes (all
+  corners off one clip side: no; no triangle whose first corner's normal leans to the eye: no;
+  a camera's nearest first corner beyond the range: no) and has a place within 64 units;
+  `through` carries the eye between the two frames in doubles and gives the plane to keep
+  (`keep`: the shader discards what lies behind it, where the original sets a user clip plane
+  on a fixed-function GL). The draw stages the same items twice (`stage_pass`), the portal's
+  view into its own frame buffer with every cull turned about when mirrored (`flipped`: the
+  original flips `GL_FRONT`/`GL_BACK` for `isMirror`) and the sprites' left negated; the
+  frame's own pass loads the colour and clears the depth, as the original's second
+  `R_RenderView` does (`RB_BeginDrawingView` clears depth only). One view a frame: the original
+  stops at the first too, and refuses a portal inside a portal's view. The lab's `portals_of`
+  does the game's half: no target is a mirror; a camera's look is its target's direction (or
+  its `angle`, −1 up and −2 down) sent as one of the protocol's 162 directions
+  (`classic::protocol::direction_index`, the original's `DirToByte`), its roll through 256ths
+  of a turn (`clientNum`, then `skinNum` back in whole degrees), spawnflags 1 and 2 a spin of
+  25 or 75 degrees a second (`frame`), 4 a still camera (`powerups` 0), else the sway
+  (`sin(time · 0.003) · 4` on milliseconds). The sway reads the frame's clock, so a comparison
+  shot needs the original's own time (`state.time`), which the lab already takes.
 
-**Not carried yet.** Portal and mirror views (`R_MirrorViewBySurface`: q3dm0, q3dm7's
-mirrors); `R_StitchAllPatches` (a row or column added to a patch where a neighbour's
+  Proof: 17 views on the seven stock maps with a portal surface (`q3ctf2`, `q3dm0`, `q3dm8`,
+  `q3tourney6` mirrors; `q3dm0`, `q3dm7`, `q3dm11` cameras): mirrors 99.69% to 100%, cameras
+  99.29% to 99.99% within 4 levels. Two cautions for comparison shots: with `r_drawentities 0`
+  the original still leaves a closed door's old pixels on the frame (the area behind it is shut
+  and nothing redraws them), so a view that looks at a door, directly or through a camera, is
+  taken with entities drawn and scored with `--models=1`; and a spot inside a teleporter's
+  trigger or outside the map moves the player (read `state.origin` back).
+
+Scores on the 36 stock maps, two player starts each (70 views; `score.sh`), share of pixels
+within 4 levels of the original's frame: least 96.74%, mean 99.79%, 59 views at 99.5% or more. The
+least is q3dm0's first view, and what parts there is the original's own leftover: the view faces
+a closed door with entities off (the caution above); taken with entities drawn and scored with
+`--models=1` it holds 99.78%. The least true difference is 98.99% (q3dm12's second view).
+
+**Not carried yet.** A portal on a brush model that has moved, and a portal's view inside
+another's (the original refuses that too); `R_StitchAllPatches` (a row or column added to a patch where a neighbour's
 edge has a vertex between two of its own: closes cracks at full detail) and
 `R_FixSharedVertexLodError`; the draw-time choice of lines by `r_lodCurveError` over the distance
 (`RB_SurfaceGrid`, `LodErrorForVolume`: the data is kept, `PatchGrid::fine`, `lod_centre`,

@@ -67,13 +67,16 @@ enum FaceType : uint8_t { kPolygon = 1, kPatch = 2, kMesh = 3, kBillboard = 4 };
 void orient(Map* m, Surface& s) {
   double agree = 0;
   for (uint32_t t = s.first; t + 2 < s.first + s.count; t += 3) {
-    const float* a = m->vertices[m->indices[t]].pos;
-    const float* b = m->vertices[m->indices[t + 1]].pos;
-    const float* c = m->vertices[m->indices[t + 2]].pos;
-    const double e1[3] = {double(b[0]) - a[0], double(b[1]) - a[1], double(b[2]) - a[2]};
-    const double e2[3] = {double(c[0]) - a[0], double(c[1]) - a[1], double(c[2]) - a[2]};
-    const double n[3] = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2],
-                         e1[0] * e2[1] - e1[1] * e2[0]};
+    const float* from = m->vertices[m->indices[t]].pos;
+    double edge[2][3], n[3];
+    for (uint32_t e = 0; e < 2; ++e) {
+      const float* to = m->vertices[m->indices[t + 1 + e]].pos;
+      for (int k = 0; k < 3; ++k) edge[e][k] = double(to[k]) - from[k];
+    }
+    for (int k = 0; k < 3; ++k) {
+      const int next = (k + 1) % 3, last = (k + 2) % 3;
+      n[k] = edge[0][next] * edge[1][last] - edge[0][last] * edge[1][next];
+    }
     for (int v = 0; v < 3; ++v) {
       const float* vn = m->vertices[m->indices[t + uint32_t(v)]].nrm;
       agree += n[0] * vn[0] + n[1] * vn[1] + n[2] * vn[2];
@@ -220,7 +223,8 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
       for (auto& corner : group) {
         for (float& x : corner) x = c.f32();
       }
-      c.skip(12);  // the face's normal
+      float face_normal[3];
+      for (float& x : face_normal) x = c.f32();
       const int32_t size_w = c.i32(), size_h = c.i32();
       const std::string where = "face " + std::to_string(i);
       if (shader < 0 || size_t(shader) >= m.textures.size() ||
@@ -242,6 +246,7 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
       s.texture = uint32_t(shader);
       s.lightmap = lm_index >= 0 ? lm_index : -1;
       s.fog = fog >= 0 && type != kBillboard ? fog : -1;
+      if (type == kPolygon) std::copy_n(face_normal, 3, s.normal);
       bool wound = false;  // its triangles already face the way its vertices' normals do
       s.first = uint32_t(m.indices.size());
       const Texture& tex = m.textures[size_t(shader)];

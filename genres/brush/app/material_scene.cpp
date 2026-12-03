@@ -506,6 +506,46 @@ void sprite_faces(const Map& map, const Surface& s, std::vector<SceneQuad>* out)
   }
 }
 
+// The vector square to `a` and `b`, right-handed, in the numbers' own width.
+template <typename T>
+void square_to(const T a[3], const T b[3], T out[3]) {
+  for (int k = 0; k < 3; ++k) {
+    const int next = (k + 1) % 3, last = (k + 2) % 3;
+    out[k] = a[next] * b[last] - a[last] * b[next];
+  }
+}
+
+// `v` brought to unit length (left as it is when it has none).
+template <typename T>
+void made_unit(T v[3]) {
+  const T length = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+  for (int k = 0; k < 3 && length > 0; ++k) v[k] /= length;
+}
+
+// The plane of a portal surface: a flat face's own normal through its first vertex, or the plane
+// through the first triangle the file names (a turned triangle's last two corners swapped back).
+ScenePortal portal_of(const Map& map, const Surface& s) {
+  ScenePortal portal;
+  portal.count = s.count;
+  const uint32_t* corner = &map.indices[s.first];
+  const float* on = map.vertices[*std::min_element(corner, corner + s.count)].pos;
+  std::copy_n(s.normal, 3, portal.plane);
+  if (std::all_of(s.normal, s.normal + 3, [](float n) { return n == 0; })) {
+    // No stored normal: the plane of the first triangle as the file winds it.
+    on = map.vertices[corner[0]].pos;
+    double edge[2][3], normal[3];
+    for (int e = 0; e < 2; ++e) {
+      const float* to = map.vertices[corner[(e == 0) == s.turned ? 1 : 2]].pos;
+      for (int k = 0; k < 3; ++k) edge[e][k] = double(to[k]) - on[k];
+    }
+    square_to(edge[0], edge[1], normal);
+    made_unit(normal);
+    for (int k = 0; k < 3; ++k) portal.plane[k] = float(normal[k]);
+  }
+  portal.plane[3] = on[0] * portal.plane[0] + on[1] * portal.plane[1] + on[2] * portal.plane[2];
+  return portal;
+}
+
 // The grid's colours of patch `g`, blended from its control points' lifted colours.
 bool patch_colours(const Map& map, const PatchGrid& g, const std::vector<SceneVertex>& lifted,
                    std::vector<uint8_t>* out) {
@@ -841,14 +881,9 @@ void sprite_quad(const MaterialScene& scene, const SceneQuad& quad, int sprites,
     }
   }
   const float axis[3] = {mid[1][0] - mid[0][0], mid[1][1] - mid[0][1], mid[1][2] - mid[0][2]};
-  float across[3] = {axis[1] * forward[2] - axis[2] * forward[1],
-                     axis[2] * forward[0] - axis[0] * forward[2],
-                     axis[0] * forward[1] - axis[1] * forward[0]};
-  const float len =
-      std::sqrt(across[0] * across[0] + across[1] * across[1] + across[2] * across[2]);
-  if (len > 0) {
-    for (float& a : across) a /= len;
-  }
+  float across[3];
+  square_to(axis, forward, across);
+  made_unit(across);
   for (int j = 0; j < 2; ++j) {
     const int a = kEdge[ends[j]][0], b = kEdge[ends[j]][1];
     // Which way the end runs in the face's own corner order says which way it opens.
@@ -1008,6 +1043,12 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
       scene.indices.insert(scene.indices.end(), map.indices.begin() + s.first,
                            map.indices.begin() + s.first + s.count);
       if (run.sprites != 0) sprite_faces(map, s, &scene.quads);
+      if (drawn_by.sort == sort_class::kPortal && run.model == 0 && s.count >= 3) {
+        ScenePortal portal = portal_of(map, s);
+        portal.first = uint32_t(scene.indices.size()) - s.count;
+        portal.range = drawn_by.portal_range;
+        scene.portals.push_back(portal);
+      }
     }
     run.quad_count = uint32_t(scene.quads.size()) - run.first_quad;
     run.count = uint32_t(scene.indices.size()) - run.first;

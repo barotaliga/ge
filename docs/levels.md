@@ -338,12 +338,24 @@ a stage:
   model's own space (the eye, the fog's measures and the sprites' axes are turned into it), so a
   turned door's shine and waves turn with it. Of two models' surfaces of one material the
   earlier-listed model's are drawn first, and the world's last.
+- **Portals and mirrors** (`app/material_portal.hpp`): a surface whose material sorts as a portal
+  shows another view when a game stands something at it (`PortalPlace`, within 64 units of its
+  plane): nothing more than a place makes it a mirror, a camera elsewhere in the map makes it a
+  window onto what the camera sees (held at a roll, swaying 4 degrees either side of it, or
+  spinning). A frame looks through one surface, the first in drawing order that is in the
+  picture, faces the eye and, for a camera, lies within the material's portal range. The eye is
+  carried from the surface's frame to the camera's (a mirror's is the surface's own with its
+  normal turned about, so the view is left-handed and its faces are culled the other way), that
+  view is drawn first with everything behind the camera's plane cut away, and the frame's own
+  picture is drawn over it with a fresh depth buffer, the portal's material blending over what
+  lies behind it.
 
 The `q3-look` lab draws a map from set eyes and, given a folder of the game's own frames from the
 same eyes, scores each view by the share of pixels within 4 and within 16 levels, with the two
 frames and a map of where they part side by side; `--models=1` stands every brush model where its
-entity rests. Not drawn yet: a view through a portal or a mirror, a patch's lines left out by
-distance, the light grid on what moves.
+entity rests, and every `misc_portal_surface` of the map is stood as the game stands it (a
+mirror, or the camera it targets). Not drawn yet: a view through a portal seen in another
+portal's view, a patch's lines left out by distance, the light grid on what moves.
 
 Left to M18b: a picture of a map from the command line.
 
