@@ -36,7 +36,6 @@
 #include "brush/material.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
-#include "classic/labs/gpu_q3_modern_view.hpp"
 #include "core/json_read.hpp"
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
@@ -50,6 +49,7 @@
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/protocol/directions.hpp"
+#include "shooters_edge/labs/gpu_q3_modern_view.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
