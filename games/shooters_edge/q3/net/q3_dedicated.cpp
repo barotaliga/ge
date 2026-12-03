@@ -16,7 +16,9 @@
 #include "classic/content/profile.hpp"
 #include "console/cvar.hpp"
 #include "net/address.hpp"
+#include "net/transport.hpp"
 #include "net/tunnel.hpp"
+#include "net/udp_socket.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
@@ -57,7 +59,10 @@ struct Game {
   std::string first_map;
   std::vector<std::string> said;  // the console's lines the core has not printed yet
   std::string fault_told;         // the rules' fault the core was told of
-  int64_t clock_us = 0;           // an offline game's
+  std::string masters[5];         // sv_master1..5: "host[:port]" each, "" none
+  std::string masters_read;       // the five as last resolved
+  Q3Beats beats;
+  int64_t clock_us = 0;  // an offline game's
   uint64_t maps_served = 0;
 };
 
@@ -209,9 +214,43 @@ void drain(Game& g) {
   q3_serve_settings_told(g.serve);
 }
 
+int seats_taken(const Game& g) {
+  int n = 0;
+  for (const Q3ServerSlot& slot : g.serve.host.end.slots)
+    n += slot.state >= Q3SlotState::connected ? 1 : 0;
+  return n;
+}
+
+// The masters named now, resolved when the names moved; then a heartbeat to each when one is due.
+void beat(Game& g, int64_t now_us, bool force) {
+  std::string named;
+  for (const std::string& m : g.masters) named += m + "\n";
+  if (named != g.masters_read) {
+    g.masters_read = named;
+    g.beats.masters.clear();
+    g.beats.next_ms = 0;
+    for (const std::string& m : g.masters) {
+      if (m.empty()) continue;
+      ge::net::Address to;
+      std::string why;
+      if (ge::net::parse_address(m, to) || ge::net::resolve_ipv4(m, kQ3MasterPort, to, &why))
+        g.beats.masters.push_back(to);
+      else
+        g.said.push_back("The master " + m + " was not found.");
+    }
+  }
+  if (g.serve.host.socket == &g.idle) return;
+  const std::string_view text = q3_heartbeat_text();
+  const std::vector<uint8_t> packet = q3_oob_text(text);
+  for (const ge::net::Address& to : q3_beats_due(g.beats, now_us / 1000, seats_taken(g),
+                                                 g.config.host.server.max_clients, force))
+    ge::net::transport_send(*g.serve.host.socket, to, packet.data(), packet.size(), now_us);
+}
+
 void pass(Game& g, int64_t now_us) {
   q3_serve_frame(g.serve, now_us);
   drain(g);
+  beat(g, now_us, false);
 }
 
 bool open_on(Game& g, ge::net::Transport& port, std::string& error) {
@@ -254,6 +293,19 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                  .values = "20 by default",
                  .related = "sv_maxclients"},
                 &g->fps);
+  for (size_t i = 0; i < std::size(g->masters); i++) {
+    static constexpr const char* kNames[] = {"sv_master1", "sv_master2", "sv_master3", "sv_master4",
+                                             "sv_master5"};
+    g->cvars.bind({.name = kNames[i],
+                   .fallback = "",
+                   .flags = con::kServer,
+                   .help = "A master server this server tells it is up, so server lists find it.",
+                   .kind = con::CvarKind::text,
+                   .values = "\"\": none (the default); else a host name or an address, with a "
+                             "port when it is not 27950",
+                   .related = "sv_hostname"},
+                  &g->masters[i]);
+  }
   for (const auto& [name, value] : c.created)
     if (g->cvars.find(name) != nullptr) g->cvars.set(name, value, con::Source::local);
   g->cvars.apply_latched();
@@ -305,12 +357,7 @@ void frame(void* game) {
   pass(g, g.clock_us);
 }
 
-int seated(const void* game) {
-  int n = 0;
-  for (const Q3ServerSlot& slot : of(game).serve.host.end.slots)
-    n += slot.state >= Q3SlotState::connected ? 1 : 0;
-  return n;
-}
+int seated(const void* game) { return seats_taken(of(game)); }
 
 uint64_t hash(const void* game) {
   const Game& g = of(game);
@@ -447,6 +494,7 @@ void quit(void* game, const std::string& reason, bool restart) {
   if (!g.open) return;
   const std::string told = !reason.empty() ? reason : restart ? "Server restarted" : "Server quit";
   crash(game, told);
+  beat(g, g.serve.last_us < 0 ? 0 : g.serve.last_us, true);  // the masters ask, and hear nothing
   q3_host_flush(g.serve.host, g.serve.last_us < 0 ? 0 : g.serve.last_us);
 }
 

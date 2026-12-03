@@ -81,6 +81,9 @@ The rules' settings are the game's own names (`fraglimit`, `timelimit`, `g_gamet
 `g_speed`), set with `+set` before the first map and by name on the console after; `map <name>`
 serves another map to whoever is in, a vote's map and a match's end (the next of
 `sv_maprotation`) do the same, `clientkick <slot>` drops a client, `status` lists them.
+It answers the game's server lists on its port (the short info and the full status with each
+player's score and ping, under a flood limit) and beats to the masters `sv_master1` to
+`sv_master5` name, port 27950 unless one is given (`q3/net/q3_browse.hpp`).
 
 Classic remix plays on a dedicated server too (`games/shooters_edge/client/remix_dedicated.hpp`):
 the window's `cr_` settings are the server's rules, and the other full game's install is its own

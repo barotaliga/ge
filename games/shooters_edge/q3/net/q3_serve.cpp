@@ -389,6 +389,13 @@ void q3_serve_frame(Q3Serve& serve, int64_t now_us) {
   const int32_t now_ms = int32_t(now_us / 1000);
   const int64_t passed_us = serve.last_us < 0 ? 0 : now_us - serve.last_us;
   serve.last_us = now_us;
+  // What a browser's status ask is told of each client, as the rules hold it now.
+  if (serve.running)
+    for (size_t n = 0; n < end.slots.size() && int(n) < serve.game->set.max_clients; n++) {
+      if (end.slots[n].state < Q3SlotState::connected) continue;
+      end.slots[n].score = serve.game->clients[n].ps.persistant[gc::kQ3PersScore];
+      end.slots[n].ping = ping_of(end.slots[n]);
+    }
   q3_host_frame(serve.host, now_us);
   if (!serve.running) {
     end.events.clear();

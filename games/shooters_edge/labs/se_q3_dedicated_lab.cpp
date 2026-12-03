@@ -22,6 +22,7 @@
 #include "lab/lab.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/q3/net/q3_browse.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
@@ -105,9 +106,12 @@ void run(gl::Lab& lab) {
     return;
   }
   gn::SimNetwork net = gn::make_sim_network(c.seed, conditions);
-  gn::Transport port, mine;
+  gn::Transport port, mine, list, master;
   gn::open_sim_transport(port, net, gn::sim_address(0, cn::kPortQ3));
   gn::open_sim_transport(mine, net, gn::sim_address(1, cn::kPortQ3));
+  gn::open_sim_transport(list, net, gn::sim_address(2, 27999));
+  gn::open_sim_transport(master, net, gn::sim_address(3, cn::kQ3MasterPort));
+  c.created["sv_master1"] = gn::to_string(gn::sim_address(3, cn::kQ3MasterPort));
   gs::Server server;
   const gs::ServerGame& game = cn::q3_dedicated_game();
   if (!gs::server_open(server, game, c, &port, nullptr, error) || server.state == nullptr) {
@@ -145,7 +149,17 @@ void run(gl::Lab& lab) {
   std::string doing = "the server opens on " + maps[0] + " and the client joins";
   double doing_at = 0;
   int faults = 0;
+  // A server list beside the client: it asks for the status as each step is taken, and a
+  // master hears the heartbeats.
+  gl::LabTable browsed{
+      "what a server list was told, asked as each step was taken",
+      {"answered at (s)", "map", "fraglimit", "seats", "players (score ping name)"},
+      {}};
+  int beats = 0;
   const auto row = [&] {
+    const std::vector<uint8_t> ask = cn::q3_oob_text("getstatus");
+    gn::transport_send(list, gn::sim_address(0, cn::kPortQ3), ask.data(), ask.size(),
+                       server.now_us);
     const std::string& info = join->end.stream.game.strings[cn::kQ3CsServerInfo];
     timeline.rows.push_back(
         {to_fixed(doing_at, 0), doing, cn::q3_info_value(info, "mapname"),
@@ -178,6 +192,24 @@ void run(gl::Lab& lab) {
     cn::q3_join_flush(*join, server.now_us);
     gs::server_frame(server);
     game.console_lines(server.state, said);
+    uint8_t buffer[2048];
+    gn::Address from;
+    for (int n;
+         (n = gn::transport_receive(list, buffer, sizeof buffer, from, server.now_us)) > 4;) {
+      std::string info, players;
+      std::vector<cn::Q3BrowsePlayer> in;
+      if (!cn::q3_read_status_answer({reinterpret_cast<const char*>(buffer) + 4, size_t(n) - 4},
+                                     info, in))
+        continue;
+      for (const cn::Q3BrowsePlayer& p : in)
+        players += (players.empty() ? "" : ", ") + std::to_string(p.score) + " " +
+                   std::to_string(p.ping) + " " + p.name;
+      browsed.rows.push_back({to_fixed(now_s, 1), cn::q3_info_value(info, "mapname"),
+                              cn::q3_info_value(info, "fraglimit"),
+                              cn::q3_info_value(info, "sv_maxclients"),
+                              players.empty() ? "nobody" : players});
+    }
+    while (gn::transport_receive(master, buffer, sizeof buffer, from, server.now_us) > 0) beats++;
     if (now_s >= next_sample) {
       sample_s.push_back(next_sample);
       got.push_back(double(join->end.snapshots - counted));
@@ -188,6 +220,7 @@ void run(gl::Lab& lab) {
   }
   row();
   lab.table(timeline);
+  lab.table(browsed);
   gl::LabTable console{"what the server's console said", {"line"}, {}};
   for (const std::string& line : said) console.rows.push_back({line});
   lab.table(console);
@@ -208,6 +241,8 @@ void run(gl::Lab& lab) {
   lab.metric("snapshots", double(join->end.snapshots), "count");
   lab.metric("level-clock", serve.time / 1000.0, "s");
   lab.metric("console-lines", double(said.size()), "count");
+  lab.metric("status-answers", double(browsed.rows.size()), "count");
+  lab.metric("heartbeats", double(beats), "count");
   lab.metric("faults", double(faults), "count");
   if (faults != 0)
     lab.fail(

@@ -14,6 +14,7 @@
 
 #include "shooters_edge/q3/server/q3_client_message.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
+#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::net {
 
@@ -486,6 +487,21 @@ void q3_server_restart(Q3ServerEnd& end, int32_t server_id) {
   end.snapshot_bit ^= kQ3SnapServerCount;
 }
 
+Q3BrowseFacts q3_server_browse_facts(const Q3ServerEnd& end) {
+  Q3BrowseFacts facts;
+  facts.server_info = end.game.strings[kQ3CsServerInfo];
+  facts.host_name = q3_info_value(facts.server_info, "sv_hostname");
+  facts.map = q3_info_value(facts.server_info, "mapname");
+  facts.max_clients = end.config.max_clients;
+  facts.game_type = server::q3_read_int(q3_info_value(facts.server_info, "g_gametype"));
+  facts.pure = end.pure;
+  facts.game_folder = end.game_folder;
+  for (const Q3ServerSlot& slot : end.slots)
+    if (slot.state >= Q3SlotState::connected)
+      facts.players.push_back({slot.score, slot.ping, slot.name});
+  return facts;
+}
+
 void q3_server_receive(Q3ServerEnd& end, const Address& from, std::span<const uint8_t> datagram,
                        int32_t now_ms) {
   if (q3_is_out_of_band(datagram)) {
@@ -495,8 +511,15 @@ void q3_server_receive(Q3ServerEnd& end, const Address& from, std::span<const ui
       std::string asked(packet.word(1));
       if (!packet.word(2).empty()) asked += " " + std::string(packet.word(2));
       answer_challenge(end, from, asked, now_ms);
-    } else if (q3_same_word(packet.command(), "connect"))
+    } else if (q3_same_word(packet.command(), "connect")) {
       answer_connect(end, from, packet.word(1), now_ms);
+    } else if (q3_same_word(packet.command(), "getinfo")) {
+      if (q3_browse_draw(end.browse, now_ms))
+        put_text(end, from, q3_info_answer(q3_server_browse_facts(end), packet.word(1)));
+    } else if (q3_same_word(packet.command(), "getstatus")) {
+      if (q3_browse_draw(end.browse, now_ms))
+        put_text(end, from, q3_status_answer(q3_server_browse_facts(end), packet.word(1)));
+    }
     return;
   }
   uint16_t qport = 0;
