@@ -254,7 +254,7 @@ void water_move(Q3Step& s) {
   friction(s);
   const float scale = command_scale(ps, s.m.cmd);
   Vec3f wishvel;
-  if (!scale)
+  if (scale == 0)
     wishvel = {0, 0, -60};  // no wish: sink
   else
     wishvel = wish_3d(s, scale);
@@ -279,7 +279,7 @@ void fly_move(Q3Step& s) {
   friction(s);
   const float scale = command_scale(s.ps, s.m.cmd);
   Vec3f wishvel;
-  if (scale) wishvel = wish_3d(s, scale);
+  if (scale != 0) wishvel = wish_3d(s, scale);
   Vec3f wishdir = wishvel;
   const float wishspeed = sh::normalize(wishdir);
   accelerate(s, wishdir, wishspeed, kQ3FlyAccelerate);
@@ -386,7 +386,7 @@ void walk_move(Q3Step& s) {
   sh::normalize(v);
   q3_put(ps.velocity, v * vel);
 
-  if (!ps.velocity[0] && !ps.velocity[1]) return;  // standing still
+  if (ps.velocity[0] == 0 && ps.velocity[1] == 0) return;  // standing still
   q3_step_slide(s, false);
 }
 
