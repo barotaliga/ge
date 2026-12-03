@@ -62,6 +62,9 @@ struct Q3SceneFigure {
   int32_t powers = 0;                 // a bit a power carried (the quad's glow, a flag on the back)
   bool firing = false;
   bool own = false;
+  // Flips each time the figure is put somewhere at once (a teleporter, a fresh start): a drawer
+  // that sees it change stands the figure anew, trailing nothing from before.
+  bool jump_mark = false;
 };
 
 struct Q3SceneItem {

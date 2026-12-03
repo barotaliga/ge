@@ -44,6 +44,7 @@ Q3SceneFigure figure_of(const gc::Q3EntityState& e, Vec3f at, Vec3f turned, int3
   f.weapon = e.weapon;
   f.powers = e.powerups;
   f.firing = (e.flags & gc::kQ3EfFiring) != 0;
+  f.jump_mark = (e.flags & gc::kQ3EfTeleportBit) != 0;
   return f;
 }
 

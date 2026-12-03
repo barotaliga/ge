@@ -53,6 +53,11 @@ TEST(a_player_becomes_a_figure_ready_to_pose) {
   e.number = 70;  // a corpse wears its player's look
   client::q3_scene_add(scene, e);
   CHECK(scene.figures.size() == 2 && scene.figures[1].pose.dead && scene.figures[1].client == 3);
+  // The mark that flips when a figure is put somewhere at once comes through as it stands.
+  CHECK(!scene.figures[0].jump_mark && !scene.figures[1].jump_mark);
+  e.flags = cl::kQ3EfTeleportBit;
+  client::q3_scene_add(scene, e);
+  CHECK(scene.figures[2].jump_mark);
 }
 
 TEST(an_item_a_shot_and_a_hook_land_in_their_lists_where_their_paths_put_them) {
