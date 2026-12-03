@@ -1,0 +1,71 @@
+// QUAKE III ARENA'S EVENTS AS SOUNDS: what a client plays when the server's frame carries an
+// event on an entity or on the player's own state. The server names only the sounds a map brings
+// (its sound list); every other sound of the game is the client's to choose by the event: a step,
+// a jump, a weapon fired, a thing picked up, a blast.
+//
+// A CUE is a file under the game's sound folder, the channel it takes on its entity (a new sound
+// on a channel cuts the one before it; `any` cuts nothing), and where it is heard from:
+//
+// - the entity that carries the event (most);
+// - the place the event happened, tied to no entity (a jump pad's launch);
+// - the listener's own head, at full strength wherever it happened (an item everyone hears).
+//
+// A name that begins with `*` is the VOICE of the player it happens to (`*jump1.wav`): the file
+// of that name in the player's figure's folder, `q3_voice_file`.
+//
+// Where the game picks one of several files by chance, the pick here is `roll`: the caller folds
+// it from the frame's time and the entity, so a recording played twice sounds the same twice.
+//
+// NOT HERE: the sounds a map names (the general and the global sound, the reader starts those by
+// the list), the loops a weapon hums while held, and the announcer.
+//
+// ge:summary Quake III Arena's events as sound cues: file, channel and where it is heard from
+// ge:keywords q3 event-sounds cues footsteps weapon-fire item-pickup impact voice pain
+// ge:keywords q3_event_cues q3_voice_file q3_pain_voice sound-channel
+// ge:skill shooter audio
+// ge:test tests/shooters_edge_q3_event_sounds_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace shooters_edge::client {
+
+// The channels an entity's sounds take (the numbers the window's sound keeps them by).
+inline constexpr int kQ3ChanAny = 0, kQ3ChanWeapon = 1, kQ3ChanVoice = 2, kQ3ChanItem = 3,
+                     kQ3ChanBody = 4;
+
+enum class Q3CueFrom : uint8_t { entity, place, listener };
+
+struct Q3SoundCue {
+  std::string name;  // under the sound folder; `*...`: the player's own voice
+  int channel = kQ3ChanAny;
+  Q3CueFrom from = Q3CueFrom::entity;
+};
+
+// A rail's trail that ended on no wall carries this in its event's number.
+inline constexpr int32_t kQ3NoWall = 255;
+
+// One event as the frame gave it.
+struct Q3SoundAsk {
+  int32_t event = 0;   // the event's number, its sequence bits taken off
+  int32_t parm = 0;    // the event's own number: an item's row, the health left, a holdable
+  int32_t weapon = 0;  // the weapon the entity holds, or the one a shot came from
+  bool quad = false;   // the entity carries quad damage
+  uint32_t roll = 0;   // the chance, the same for the same moment
+};
+
+// The cues of `ask`, added to `out` in the order they start; none for an event that is silent
+// (or drawn, not heard).
+void q3_event_cues(const Q3SoundAsk& ask, std::vector<Q3SoundCue>& out);
+
+// The voice a player gives when hurt down to `health`.
+std::string_view q3_pain_voice(int health);
+
+// A voice cue's file for a player of `figure` ("visor", or "visor/blue": the part before the
+// stroke; none: the game's first figure).
+std::string q3_voice_file(std::string_view figure, std::string_view cue);
+
+}  // namespace shooters_edge::client

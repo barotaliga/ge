@@ -1,0 +1,262 @@
+// Quake III Arena's recordings converted (games/shooters_edge/q3/net/q3_demo_convert.hpp): one
+// player's eye of a server's replay file as a client recording, held to that player's own
+// recording of the same match; a client recording into a replay file and back, snapshot for
+// snapshot; what is neither refused in words.
+//
+// ge:summary Tests of Quake III Arena's recordings converted to and from the replay file
+// ge:keywords test q3 demo-convert dm_68 ged round-trip pov
+// ge:skill net replay testing
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <memory>
+
+#include "brush/write.hpp"
+#include "check.hpp"
+#include "net/sim_network.hpp"
+#include "server/playback.hpp"
+#include "server/record.hpp"
+#include "server/server.hpp"
+#include "shooters_edge/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/q3/net/q3_demo_convert.hpp"
+#include "shooters_edge/q3/net/q3_host.hpp"
+#include "shooters_edge/q3/net/q3_serve.hpp"
+#include "shooters_edge/q3/net/q3_serve_trial.hpp"
+#include "shooters_edge/q3/net/q3_tv.hpp"
+#include "shooters_edge/q3/server/q3_oob.hpp"
+
+using namespace shooters_edge::net;
+
+namespace {
+namespace fs = std::filesystem;
+namespace gn = ge::net;
+namespace gs = ge::server;
+namespace br = ge::brush;
+
+fs::path install(const char* name) {
+  const fs::path base = fs::temp_directory_path() / name;
+  fs::remove_all(base);
+  br::Fixture halls = br::sample_fixture();
+  br::Entity spot;
+  spot.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "256 192 64"}};
+  halls.entities.push_back(spot);
+  std::vector<uint8_t> map;
+  std::string error;
+  CHECK_MSG(br::write_bsp(halls, br::Family::v46, &map, &error), error);
+  fs::create_directories(base / "baseq3" / "maps");
+  std::ofstream(base / "baseq3" / "maps" / "hall.bsp", std::ios::binary)
+      .write(reinterpret_cast<const char*>(map.data()), std::streamsize(map.size()));
+  return base;
+}
+
+// A dedicated server with two scripted players: its recording, and each player's own.
+struct Match {
+  fs::path base;
+  gn::SimNetwork net = gn::make_sim_network(4, {});
+  gn::Transport port, tv_port, ports[2];
+  gs::Server server;
+  gs::Recording rec;
+  std::unique_ptr<Q3Join> joins[2];
+  // The first player's height at each time of the match, as the step that reached it left it
+  // (his own commands move him again before the next), and the clock then.
+  std::map<int32_t, float> where;
+  std::map<int32_t, int64_t> when;
+
+  explicit Match(const char* name) : base(install(name)) {
+    gn::open_sim_transport(port, net, gn::sim_address(0, kPortQ3));
+    gn::open_sim_transport(tv_port, net, gn::sim_address(0, 27970));
+    gs::ServerConfig c;
+    c.root = base.string();
+    c.map = "hall";
+    c.maxclients = 4;
+    c.tv_delay_s = 2;
+    std::string error;
+    CHECK_MSG(gs::server_open(server, q3_dedicated_game(), c, &port, nullptr, error), error);
+    for (int i = 0; i < 2; i++) {
+      gn::open_sim_transport(ports[i], net, gn::sim_address(uint32_t(i + 1), kPortQ3));
+      joins[i] = std::make_unique<Q3Join>();
+      Q3ClientConfig cc;
+      cc.info = std::string("\\name\\Player") + char('A' + i) + "\\rate\\25000\\snaps\\20";
+      cc.packs = serve().host.end.packs;
+      q3_join_start(*joins[i], ports[i], cc, gn::sim_address(0, kPortQ3), true,
+                    uint64_t{7} + uint64_t(i), server.now_us);
+      q3_client_record(joins[i]->end);  // each player's own recording, from the join
+    }
+    rec.keyframe_seconds = 2;
+    CHECK_MSG(gs::record_begin(rec, server, error), error);
+  }
+  ~Match() {
+    gs::server_close(server);
+    fs::remove_all(base);
+  }
+  Q3Serve& serve() { return q3_dedicated_serve(server.state); }
+  // One pass of the server and its players; `others` runs whoever else is on the network.
+  template <typename Others>
+  void run(double seconds, Others others) {
+    const int64_t until = server.now_us + int64_t(seconds * 1e6);
+    while (server.now_us < until) {
+      gn::sim_advance(net, server.now_us);
+      const int32_t now = int32_t(server.now_us / 1000);
+      for (int i = 0; i < 2; i++) {
+        Q3Join& j = *joins[i];
+        q3_join_frame(j, server.now_us);
+        j.end.events.clear();
+        if (j.end.stage >= Q3ClientStage::primed)
+          q3_client_move(j.end, q3_scripted_move(j.end, i, now, now, true), now);
+        q3_join_flush(j, server.now_us);
+      }
+      gs::server_frame(server);
+      gs::record_frame(rec, server);
+      if (serve().running &&
+          where.emplace(serve().time, serve().game->clients[0].ps.origin[2]).second)
+        when[serve().time] = server.now_us;
+      others(server.now_us);
+    }
+  }
+};
+
+// Every valid snapshot of a client recording: its time, the player's state, its entities.
+struct Shot {
+  int32_t time = 0;
+  Q3PlayerState player = {};
+  std::vector<Q3EntityState> entities;
+};
+struct Read {
+  std::vector<Shot> shots;
+  std::vector<std::string> lines;  // server commands that carry no config string
+  std::string map;
+  int32_t client = -1;
+  int game_states = 0;
+};
+bool read_demo(std::span<const uint8_t> file, Read& out, std::string& error) {
+  namespace cl = shooters_edge::client;
+  cl::Q3DemoReader d;
+  d.file = file;
+  for (;;) {
+    const cl::Q3DemoRead read = cl::q3_demo_next(d, error);
+    if (read == cl::Q3DemoRead::error) return false;
+    if (read == cl::Q3DemoRead::end) return true;
+    if (d.news.game_state) {
+      out.game_states++;
+      out.client = d.stream.game.client;
+      out.map = q3_info_value(d.stream.game.strings[kQ3CsServerInfo], "mapname");
+    }
+    for (int32_t c = d.news.first_command; c <= d.news.last_command; c++) {
+      const std::string& text = d.stream.command(c);
+      if (!text.starts_with("cs ") && !text.starts_with("bcs")) out.lines.push_back(text);
+    }
+    if (!d.news.snapshot_valid) continue;
+    Shot shot;
+    shot.time = d.stream.newest.server_time;
+    shot.player = d.stream.newest.player;
+    for (int i = 0; i < d.stream.newest.entity_count; i++)
+      shot.entities.push_back(d.stream.entity(d.stream.newest, i));
+    out.shots.push_back(std::move(shot));
+  }
+}
+
+bool same(const Shot& a, const Shot& b) {
+  if (a.time != b.time || !q3_same_bits(a.player, b.player)) return false;
+  if (a.entities.size() != b.entities.size()) return false;
+  for (size_t i = 0; i < a.entities.size(); i++)
+    if (!q3_same_bits(a.entities[i], b.entities[i])) return false;
+  return true;
+}
+
+// `a`'s time and player are `b`'s and each of `a`'s entities is in `b`.
+bool within(const Shot& a, const Shot& b) {
+  if (a.time != b.time || !q3_same_bits(a.player, b.player)) return false;
+  for (const Q3EntityState& e : a.entities) {
+    bool found = false;
+    for (const Q3EntityState& other : b.entities) found = found || q3_same_bits(e, other);
+    if (!found) return false;
+  }
+  return true;
+}
+
+std::vector<uint8_t> own_recording(Match& m, int player) {
+  q3_client_record_stop(m.joins[player]->end);
+  return m.joins[player]->end.recording.bytes;
+}
+
+TEST(a_players_eye_of_the_servers_file_is_that_players_own_recording_snapshot_for_snapshot) {
+  Match m("ge_q3_demo_convert_eye");
+  if (m.server.state == nullptr) return;
+  m.run(6, [](int64_t) {});
+  gs::record_finish(m.rec, m.server);
+  std::string error;
+  std::vector<int> players;
+  CHECK_MSG(q3_replay_players(m.rec.bytes, players, error), error);
+  CHECK(players == std::vector<int>({0, 1}));
+  for (const int player : {0, 1}) {
+    std::vector<uint8_t> made;
+    Q3ConvertNotes notes;
+    CHECK_MSG(q3_replay_to_demo(m.rec.bytes, player, made, notes, error), error);
+    Read ours, own;
+    CHECK_MSG(read_demo(made, ours, error), error);
+    CHECK_MSG(read_demo(own_recording(m, player), own, error), error);
+    CHECK(ours.client == player && ours.map == "hall" && ours.game_states == 1);
+    CHECK_MSG(ours.shots.size() > 60 && int64_t(ours.shots.size()) == notes.snapshots,
+              std::to_string(ours.shots.size()));
+    // The player's own recording holds the snapshots the server sent him. Each one the file's
+    // eye also has, at the same time, has his state bit for bit and every entity he was sent
+    // (the file is not cut by what he could see, so its eye may hold more).
+    int held = 0, differ = 0;
+    size_t at = 0;
+    for (const Shot& theirs : own.shots) {
+      while (at < ours.shots.size() && ours.shots[at].time < theirs.time) at++;
+      if (at == ours.shots.size() || ours.shots[at].time != theirs.time) continue;
+      held++;
+      differ += within(theirs, ours.shots[at]) ? 0 : 1;
+    }
+    CHECK_MSG(held > 60 && differ == 0, std::to_string(differ) + " of " + std::to_string(held));
+  }
+  std::vector<uint8_t> made;
+  Q3ConvertNotes notes;
+  CHECK(!q3_replay_to_demo(m.rec.bytes, 7, made, notes, error));
+  CHECK(error.find("player 7") != std::string::npos);
+}
+
+TEST(a_client_recording_goes_into_a_replay_file_and_comes_back_snapshot_for_snapshot) {
+  Match m("ge_q3_demo_convert_round");
+  if (m.server.state == nullptr) return;
+  m.run(6, [](int64_t) {});
+  const std::vector<uint8_t> recording = own_recording(m, 1);
+  std::string error;
+  std::vector<uint8_t> replay, back;
+  Q3ConvertNotes in, out;
+  CHECK_MSG(q3_demo_to_replay(recording, replay, in, error), error);
+  CHECK(in.player == 1 && in.levels == 1 && in.snapshots > 60);
+  // The file is one the server core's player opens, with the one player in it.
+  gs::Playback pb;
+  CHECK_MSG(gs::playback_open(pb, q3_dedicated_game(), replay, error), error);
+  CHECK(int64_t(pb.frames.size()) == in.snapshots && pb.keys.size() >= 2);
+  std::vector<int> players;
+  CHECK(q3_replay_players(replay, players, error) && players == std::vector<int>({1}));
+  CHECK_MSG(q3_replay_to_demo(replay, -1, back, out, error), error);
+  CHECK(out.player == 1 && out.snapshots == in.snapshots);
+  Read first, second;
+  CHECK_MSG(read_demo(recording, first, error), error);
+  CHECK_MSG(read_demo(back, second, error), error);
+  CHECK(second.client == 1 && second.map == "hall");
+  CHECK(first.shots.size() == second.shots.size());
+  int differ = 0;
+  for (size_t i = 0; i < std::min(first.shots.size(), second.shots.size()); i++)
+    differ += same(first.shots[i], second.shots[i]) ? 0 : 1;
+  CHECK_MSG(differ == 0, std::to_string(differ));
+  CHECK(first.lines == second.lines);
+}
+
+TEST(what_is_neither_kind_of_recording_is_refused_in_words) {
+  const std::vector<uint8_t> junk = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+  std::vector<uint8_t> out;
+  Q3ConvertNotes notes;
+  std::string error;
+  CHECK(!q3_demo_to_replay(junk, out, notes, error) && !error.empty());
+  error.clear();
+  CHECK(!q3_replay_to_demo(junk, -1, out, notes, error));
+  CHECK(error.find("not a replay file") != std::string::npos);
+}
+
+}  // namespace

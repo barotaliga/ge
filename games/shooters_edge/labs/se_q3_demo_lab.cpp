@@ -18,6 +18,9 @@
 // as the demo it was taken from, which is what a seek relies on. The `world` picture is the
 // shared state's entities from above over the whole recording, by what they are.
 //
+// Each recording is also made a replay file and a recording again (q3/net/q3_demo_convert.hpp),
+// and what comes back is held to what went in, snapshot for snapshot.
+//
 // The pictures are of the first recording: the bytes of each message and the entities of each
 // snapshot along the match's clock, and the recording player's path from above.
 //
@@ -42,6 +45,7 @@
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_demo_script.hpp"
+#include "shooters_edge/q3/net/q3_demo_convert.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
@@ -212,6 +216,84 @@ Played play(const Recording& rec, int64_t snapshots) {
   return out;
 }
 
+// A recording made a replay file and one again: what came back, held to what went in.
+struct Converted {
+  bool ok = false;
+  std::string error;
+  size_t replay_bytes = 0, back_bytes = 0;
+  int64_t snapshots = 0, back_snapshots = 0, differ = 0, levels = 0, areas = 0;
+  int64_t lines = 0, lines_differ = 0;
+};
+
+// Every valid snapshot's time, player and entities, and every command that carries no string.
+struct Shots {
+  struct Shot {
+    int32_t time = 0;
+    cn::Q3PlayerState player = {};
+    std::vector<cn::Q3EntityState> entities;
+  };
+  std::vector<Shot> shots;
+  std::vector<std::string> lines;
+};
+
+bool read_shots(std::span<const uint8_t> file, Shots& out, std::string& error) {
+  cl::Q3DemoReader d;
+  d.file = file;
+  for (;;) {
+    const cl::Q3DemoRead read = cl::q3_demo_next(d, error);
+    if (read == cl::Q3DemoRead::error) return false;
+    if (read == cl::Q3DemoRead::end) return true;
+    for (int32_t c = d.news.first_command; c <= d.news.last_command; c++) {
+      const std::string& text = d.stream.command(c);
+      if (!text.starts_with("cs ") && !text.starts_with("bcs")) out.lines.push_back(text);
+    }
+    if (!d.news.snapshot_valid) continue;
+    Shots::Shot shot;
+    shot.time = d.stream.newest.server_time;
+    shot.player = d.stream.newest.player;
+    for (int i = 0; i < d.stream.newest.entity_count; i++)
+      shot.entities.push_back(d.stream.entity(d.stream.newest, i));
+    out.shots.push_back(std::move(shot));
+  }
+}
+
+Converted convert(const Recording& rec) {
+  Converted out;
+  std::vector<uint8_t> replay, back;
+  cn::Q3ConvertNotes in, notes;
+  if (!cn::q3_demo_to_replay(rec.bytes, replay, in, out.error) ||
+      !cn::q3_replay_to_demo(replay, -1, back, notes, out.error))
+    return out;
+  Shots first, second;
+  if (!read_shots(rec.bytes, first, out.error) || !read_shots(back, second, out.error)) return out;
+  out.replay_bytes = replay.size();
+  out.back_bytes = back.size();
+  out.snapshots = int64_t(first.shots.size());
+  out.back_snapshots = int64_t(second.shots.size());
+  out.levels = in.levels;
+  out.areas = in.areas_dropped;
+  out.lines = int64_t(first.lines.size());
+  for (size_t i = 0; i < std::max(first.shots.size(), second.shots.size()); i++) {
+    if (i >= first.shots.size() || i >= second.shots.size()) {
+      out.differ++;
+      continue;
+    }
+    const Shots::Shot& a = first.shots[i];
+    const Shots::Shot& b = second.shots[i];
+    bool same = a.time == b.time && cn::q3_same_bits(a.player, b.player) &&
+                a.entities.size() == b.entities.size();
+    for (size_t e = 0; same && e < a.entities.size(); e++)
+      same = cn::q3_same_bits(a.entities[e], b.entities[e]);
+    out.differ += same ? 0 : 1;
+  }
+  for (size_t i = 0; i < std::max(first.lines.size(), second.lines.size()); i++)
+    out.lines_differ +=
+        i < first.lines.size() && i < second.lines.size() && first.lines[i] == second.lines[i] ? 0
+                                                                                               : 1;
+  out.ok = true;
+  return out;
+}
+
 void run(gl::Lab& lab) {
   std::string error;
   std::vector<Recording> recordings;
@@ -265,7 +347,12 @@ void run(gl::Lab& lab) {
        "named models", "models built", "prints and chat", "centre lines", "sounds started",
        "a copy half way plays on the same", "digest"},
       {}};
-  int all_same = 0, all_played = 0;
+  gl::LabTable converted{
+      "each recording made a replay file (.ged) and a recording again",
+      {"recording", "KB", "replay file KB", "back KB", "levels", "snapshots", "came back",
+       "snapshots that differ", "lines", "lines that differ", "area bits not kept"},
+      {}};
+  int all_same = 0, all_played = 0, all_back = 0;
   for (size_t k = 0; k < recordings.size(); k++) {
     const Recording& rec = recordings[k];
     Walk w;
@@ -287,6 +374,24 @@ void run(gl::Lab& lab) {
          std::to_string(f.most_entities), std::to_string(w.rewritten), std::to_string(w.same),
          std::to_string(w.excused), std::to_string(other), f.cut ? "yes" : "no", digest});
     if (other == 0) all_same++;
+    const Converted cv = convert(rec);
+    if (!cv.ok || cv.differ != 0 || cv.lines_differ != 0 || cv.snapshots == 0) {
+      lab.fail(
+          "se-q3-demo: " + rec.name + " made a replay file and a recording again: " +
+              (!cv.ok ? cv.error
+                      : std::to_string(cv.differ) + " of " + std::to_string(cv.snapshots) +
+                            " snapshots and " + std::to_string(cv.lines_differ) + " lines differ"),
+          "next: run make test T=shooters_edge_q3_demo_convert, then read "
+          "games/shooters_edge/q3/net/q3_demo_convert.cpp; skill: replay");
+    } else {
+      all_back++;
+    }
+    converted.rows.push_back({rec.name, to_fixed(double(rec.bytes.size()) / 1e3, 1),
+                              to_fixed(double(cv.replay_bytes) / 1e3, 1),
+                              to_fixed(double(cv.back_bytes) / 1e3, 1), std::to_string(cv.levels),
+                              std::to_string(cv.snapshots), std::to_string(cv.back_snapshots),
+                              std::to_string(cv.differ), std::to_string(cv.lines),
+                              std::to_string(cv.lines_differ), std::to_string(cv.areas)});
     const Played played = play(rec, f.snapshots);
     if (!played.ok || played.digest != played.copy_digest || played.frames == 0) {
       lab.fail("se-q3-demo: " + rec.name + " through the shared demo reader: " +
@@ -383,6 +488,9 @@ void run(gl::Lab& lab) {
   }
   lab.table(table, own ? gl::Det::measured : gl::Det::deterministic);
   lab.table(shared, own ? gl::Det::measured : gl::Det::deterministic);
+  lab.table(converted, own ? gl::Det::measured : gl::Det::deterministic);
+  lab.metric("recordings-converted-back", all_back, "count",
+             own ? gl::Det::measured : gl::Det::deterministic);
   lab.metric("recordings-played", all_played, "count",
              own ? gl::Det::measured : gl::Det::deterministic);
   lab.metric("recordings", double(recordings.size()), "count",

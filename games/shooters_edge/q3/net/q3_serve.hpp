@@ -87,6 +87,10 @@ struct Q3Serve {
   // printed.
   std::vector<std::string> asked;
   std::string printed;
+  // With `keep_told`: every line the rules told a client (or everyone, -1) since whoever reads
+  // them last cleared them (the broadcast, q3_serve_tv.hpp).
+  bool keep_told = false;
+  std::vector<server::Q3ClientText> told;
   std::string fault;  // the rules could not go on: the match is stopped
   uint64_t frames = 0, snapshots = 0, entities_sent = 0, entities_kept_back = 0, restarts = 0;
 };

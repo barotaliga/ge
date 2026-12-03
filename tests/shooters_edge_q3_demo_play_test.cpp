@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "check.hpp"
@@ -16,6 +17,7 @@
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_demo_script.hpp"
+#include "shooters_edge/q3/client/q3_event_sounds.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/server/q3_server_message.hpp"
@@ -80,6 +82,10 @@ TEST(a_scripted_recording_opens_and_plays_frame_by_frame) {
   // The frame carries the game's own view: the player's whole state on the server's clock.
   const cl::Q3DemoView* view = cl::q3_demo_view(s);
   CHECK(view != nullptr && view->server_time == 10000 && view->player.weapon == 2);
+  // And what moves in it, sorted for a drawer: the item, and the player's own figure last.
+  CHECK(view->scene.time_ms == 10000 && !view->scene.items.empty());
+  CHECK(view->scene.items[0].item == 10 && view->scene.items[0].origin.x == -256.0f);
+  CHECK(!view->scene.figures.empty() && view->scene.figures.back().own);
   cl::DemoState other = s;
   other.format = cl::DemoFormat::q2;
   CHECK(cl::q3_demo_view(other) == nullptr);
@@ -225,7 +231,7 @@ TEST(players_scores_lines_sounds_and_the_maps_own_models_are_read) {
         s.skins[3].empty());
   CHECK(s.spectator[5] && s.teams[5].empty() && !s.spectator[1]);
   CHECK(s.stats[cl::kStatHealth] == 80 && s.stats[cl::kStatArmour] == 25);
-  CHECK(s.sounds[9] == "sound/world/bell.wav");
+  CHECK(s.sounds[9] == "world/bell.wav");  // as the sound list holds it: under the folder
   // The door is the map's own model 3, at the start of its way.
   const cl::DemoEntity& door = s.entities[200];
   CHECK(door.present && s.models[size_t(door.model)] == "*3" && door.origin.z == 0.0f);
@@ -248,6 +254,86 @@ TEST(players_scores_lines_sounds_and_the_maps_own_models_are_read) {
   CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
   CHECK(door.origin.z == 64.0f);  // stopped at its duration
   CHECK(cl::next_frame(d, error) == cl::DemoRead::end && error.empty());
+}
+
+// A fight written here: the watched player (Ann, a sarge) jumps and picks armour up; Bo (a
+// visor) fires a machinegun, then is hurt twice within half a second.
+std::vector<uint8_t> fought() {
+  std::vector<uint8_t> file;
+  std::vector<uint8_t> buffer(cn::kQ3MaxMessage);
+  cn::Q3GameState game;
+  game.strings[cn::kQ3CsServerInfo] = "\\mapname\\q3dm6";
+  game.strings[cn::kQ3CsSystemInfo] = "\\sv_serverid\\77";
+  game.strings[size_t(cl::kQ3CsPlayers) + 0] = "n\\Ann\\t\\0\\model\\sarge";
+  game.strings[size_t(cl::kQ3CsPlayers) + 3] = "n\\Bo\\t\\0\\model\\visor/blue";
+  int32_t sequence = 20;
+  {
+    cn::Q3BitWriter w{buffer};
+    w.write_long(0);
+    cn::q3_write_game_state(w, game);
+    w.write_byte(cn::kQ3SvcEnd);
+    cl::q3_demo_append(file, sequence++, {buffer.data(), w.size()});
+  }
+  cn::Q3PlayerState me = {};
+  me.view_height = 26;
+  me.stats[gc::kQ3StatHealth] = 100;
+  cn::Q3EntityState bo = {};
+  bo.number = 3;
+  bo.type = gc::kQ3KindPlayer;
+  bo.client = 3;
+  bo.weapon = gc::kQ3Machinegun;
+  bo.pos.base[0] = 64.0f;
+  for (int k = 0; k < 5; k++, sequence++) {
+    if (k == 1) {
+      me.events[0] = gc::kQ3EvJump;
+      me.event_sequence = 1;
+      bo.event = gc::kQ3EvFireWeapon | gc::kQ3EventBit1;
+    }
+    if (k == 3) {
+      me.external_event = gc::kQ3EvItemPickup | gc::kQ3EventBit1;
+      me.external_event_parm = gc::q3_find_item("item_armor_combat");
+      bo.event = gc::kQ3EvPain | gc::kQ3EventBit2;
+      bo.event_parm = 30;
+    }
+    if (k == 4) bo.event = gc::kQ3EvPain | gc::kQ3EventBit1 | gc::kQ3EventBit2;  // 200 ms on
+    cn::Q3BitWriter w{buffer};
+    w.write_long(0);
+    const std::vector<cn::Q3EntityState> entities = {bo};
+    cn::Q3SnapshotOut to{5000 + k * 200, 0, {}, &me, entities};
+    cn::q3_write_snapshot(w, to, nullptr, 0, game.baselines);
+    w.write_byte(cn::kQ3SvcEnd);
+    cl::q3_demo_append(file, sequence, {buffer.data(), w.size()});
+  }
+  cl::q3_demo_end(file);
+  return file;
+}
+
+TEST(the_games_events_are_heard_once_each_in_the_voice_of_whoever_they_happen_to) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(fought(), d, error));
+  const cl::DemoState& s = d.state;
+  const auto heard = [&s](std::string_view name) -> const cl::DemoSound* {
+    for (const cl::DemoSound& x : s.started)
+      if (x.name != nullptr && std::string_view(x.name).starts_with(name)) return &x;
+    return nullptr;
+  };
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(s.started.empty());
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(s.started.size() == 2);
+  const cl::DemoSound* jump = heard("player/sarge/jump1.wav");
+  CHECK(jump != nullptr && jump->entity == 0 && jump->channel == cl::kQ3ChanVoice);
+  const cl::DemoSound* shot = heard("weapons/machinegun/machgf");
+  CHECK(shot != nullptr && shot->entity == 3 && shot->channel == cl::kQ3ChanWeapon);
+  CHECK(shot != nullptr && shot->origin.x == 64.0f);
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(s.started.empty());  // the same events still on the states: old news
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(s.started.size() == 2 && heard("misc/ar2_pkup.wav") != nullptr);
+  CHECK(heard("player/visor/pain50_1.wav") != nullptr);
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(s.started.empty());  // a second cry inside half a second is not given
 }
 
 }  // namespace
