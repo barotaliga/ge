@@ -57,6 +57,9 @@ struct DemoTimeline {
   std::vector<TimelineClock> clock;
   std::vector<TimelineEvent> events;
   std::vector<TimelinePath> paths;  // one a player seen, slots rising
+  // The level alone as a recording of the same format, when the file runs through several
+  // levels (empty when it holds one: the file is the level).
+  std::vector<uint8_t> alone;
 };
 
 // A printed line's key: FNV-1a over its letters with the colour bit off and the line's end
