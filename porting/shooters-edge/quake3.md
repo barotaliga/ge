@@ -125,6 +125,310 @@ M65 was split on 2026-12-02 into rows by system, three threads working side by s
 | M65b | The wire (bit stream, Huffman code, channel, the delta field tables), the `.dm_68` reader | `games/shooters_edge/q3/net/` |
 | M65g to M65j | The module's skeleton, the move, the weapons and items, the rules in C++ | `games/shooters_edge/q3/`, `genres/classic/q3_*.hpp` |
 
+### M65a: maps in collision (`genres/brush`, `genres/shooter/world`)
+
+**What was carried.** The original's collision (`code/qcommon/cm_load.c`, `cm_trace.c`,
+`cm_patch.c`, `cm_test.c`, read directly: GPL-2.0-or-later into a GPL-2.0-or-later plugin) as
+behaviour in the brush plugin's one tracer: the reader's brushes, sides, leaf runs and model runs
+(`read_v46.cpp`), a curved patch as a solid of facets (`patch_solid.hpp/.cpp`), the box and line
+against a facet (`patch_clip.hpp`), the sweep, the position test and point contents
+(`trace_q3.cpp`). Not carried: capsules (`CM_TraceThroughSphere` and the capsule paths; nothing of
+ours asks for one), the temporary box model (the kit has its own boxes), areas and portals
+(`cm_load.c`'s flood; a later row when a door needs it), `cm_noCurves` and the debug surfaces.
+
+**The interface the game side uses** (agreed with the game logic thread, M65h and M65k):
+
+- `brush::TraceRules { q2, q3 }` in `genres/brush/trace.hpp`: how a move is clipped, apart from
+  the file's format. `BrushTracer(map)` takes the map's own game's rules (`map_rules(family)`);
+  `BrushTracer(map, rules)` and `set_rules(rules)` pick them. `set_rules` is one assignment: set
+  once a match from the physics it plays (`sv_physics`, and the remix's `cr_physics`), never per
+  trace. Either rules run on a 38 or a 46 map.
+- `Trace`: `fraction`, `end`, `plane` (facing the box), `start_solid`, `all_solid`, `texture` (the
+  side's or the patch's shader), `flags` (the surface flags: slick, ladder, no damage, the step
+  sounds), `value` (38 only), `contents` (the brush's or the patch's).
+- `BrushTracer::contents(point, model)`: 38 answers the leaf's contents, 46 the OR of the brushes
+  holding the point (and never a patch, as the original).
+- The kit: `shooter::MoveWorld`'s `brushes` solids trace through the tracer the world was given, so
+  its rules are the tracer's; `HullTrace::surface_flags` carries `Trace::flags` up to a move.
+- A brush model (`*N`) of a 46 map is traced by its model index: no tree, its own run of brushes
+  and patches. The kit's turned and moved models go through the same call.
+
+**What the rules change, measured.** On the same map the two rules stand a player's box in the
+same cells; a landing differs by the stop (1/8 against 1/32: 3/32 on a flat floor, more on a
+slope or a curve; the furthest on q3dm1, q3dm6, q3dm17 and q3tourney2 is 1.07 units, on
+q3dm17). The `bsp` lab's collision view prints both for any map.
+
+**Parity.** `porting/parity/q3-collision/run.sh <quake3 checkout> <cases> <maps...>` builds the
+original's collision files with `original.c`'s stubs, asks both the same questions (chains of
+moves from entity origins, random moves in the bounds, moves aimed at round patches, moves
+against brush models; a player's box, a point, a large box) and compares every answer by its
+bits, and every patch's planes and facets. 35 stock maps (pak0 and pak6), 300,000 sweeps each:
+16,460,480 answers and 164,149 patch lines, none different; 383,270 of the sweeps were decided
+by a curved patch. Run it again after any change to `trace_q3.cpp`, `crossing.hpp`,
+`patch_solid.cpp` or `patch_clip.hpp`.
+
+**Ours, not a translation.** The behaviour is the original's; the structure is not. One rule
+says what a plane makes of a move (`crossing.hpp`: clear, behind, enters, leaves), used for brush
+sides under both games' rules and for a patch facet's planes, where the original writes the test
+out four times; the tree is walked as pieces on a stack with one `cut`, for both rules; a patch's
+grid is thinned as lists of lines (no in-place transpose), its cells are cut from tables of edges
+and neighbours, and one `outline` serves the facet's validation and its bevels. The proof it is
+far enough: `node tools/similarity.mjs compare --source=<the original's cm_*.c and Quake II's
+cmodel.c> --ours=genres/brush/<file>` passes on every file (0 fail; one warning, a vector length
+in the fixture writer). The first version of this row, written closer to the source's order,
+failed it in nine functions; the parity run above was repeated on the rewrite.
+
+**One difference kept on purpose.** A box whose low half is zero is swept as a point. The original
+then still pushes planes out by the box's high half, which can only be non-zero for a box one
+rounding step wide; ours sweeps a true point (no reach anywhere). No box a game uses differs.
+
+**Gaps written down** (`docs/porting/maps.md` § Gaps): Quake's hull rules on a 46 map lack its
+patches (hulls are built from brushes); the brush rules cannot run on a 29 map; no capsule.
+A brush side's `value` is not kept by the 46 fixture writer (the family has none).
+
+### M65f: the content row (`genres/classic/content`, `genres/brush/jpeg`)
+
+**Read for it** (GPL-2.0-or-later, for GPL-2.0-or-later code): `qcommon/files.c` (how a game
+folder is mounted), `qcommon/common.c` (the startup configs), `renderer/tr_image.c` (pictures by
+kind), the bundled JPEG decoder `jpeg-6/` as the loader configures it, and `game/g_misc.c` (what
+becomes of a `misc_model`).
+
+**Facts taken.**
+- A game folder is searched folder first, then its `.pk3` files in name order with letter case
+  folded, each later one over the earlier, so the last name wins and every zip is over the loose
+  files. Nothing but `.pk3` is an archive.
+- Startup: `default.cfg`, then the player's `q3config.cfg` (not in safe mode), then
+  `autoexec.cfg`, then the command line's settings and, later, its commands.
+- A picture is read by the ending of its name: `.tga` first as a TGA and, when that file is not
+  there, the same name `.jpg`; `.jpg`, `.pcx` and `.bmp` each by its own reader. Maps and scripts
+  name almost every picture `.tga` whichever the pack keeps (1132 of the stock packs' 1918
+  pictures are JPEGs).
+- The JPEG decoder is built with the float transform and the plain (not merged) chroma upsampler,
+  four bytes a texel. Its results depend on that choice to the last bit, so a texture's bytes are
+  part of the game's look at quality 0: `genres/brush/jpeg.hpp` reproduces them (the transform in
+  32-bit floats down the columns then along the rows, the range limit's wrap at 1024, the triangle
+  chroma filter with its two rounding terms, 16-bit fixed-point colour).
+- `misc_model` is freed when the level spawns: the map's compiler drew the model into the map.
+  Most of those models (66 of the 72 the stock maps name) are not in the packs at all.
+
+**How the JPEG reader was proved** (`porting/parity/q3-pictures/`): `run.sh <quake3 checkout>
+<folders of .jpg>` builds the bundled decoder as the game does (`original.c` stands in for the
+renderer's memory and error calls), decodes every picture by both, and compares sizes and RGBA
+hashes. On every JPEG of pak0 to pak6 (1132) and 510 written by a script over sizes, chroma
+layouts, qualities, restart intervals and optimised tables: none different. A grey picture is left
+out: the game's loader writes four bytes a texel into a buffer sized for one component's rows and
+runs past it; ours reads it as grey. `golden.sh` writes `tests/golden/brush_jpeg.txt`.
+
+**A structure of its own.** The reader is one file of small steps (segments, tables, a bit
+reader, a block, the transform, the row assembly) with none of the decoder's object layers; it
+keeps the origin's copyright line for the arithmetic it must share. `tools/similarity.mjs compare`
+against `jpeg-6/*.c`, `tr_image.c`, `files.c` and `common.c`: 0 fail on `jpeg.cpp`, `open.cpp`,
+`files.cpp`, `load_order.cpp`, `profile.cpp`, `content.cpp` and both labs. (`import.cpp`'s
+`import_game` trips the skeleton rule against a memory allocator in `common.c`; it did so on main
+before this row and shares nothing with it.)
+
+**Found before it is played.** The row landed before the game's row (`kGameProfiles`), which the
+game-logic rows own. Without a guard a Quake III folder would open under Quake's rules
+(`game_or_quake`), be offered in remix and be fed to classic enhance. `plays(content)`
+(`games/shooters_edge/client/game_folder.hpp`) is true only for a game with a game row; classic
+enhance reads only rows with a palette. Adding the q3 game row lifts the first by itself.
+
+**On the stock packs** (2026-12-02, `labs content-open --basedir=<install> --game=q3` and `labs
+content-scan --content=<baseq3>`): search path pak6 to pak0, then the folder; 36/36 maps, 1918/1918
+pictures, 598/598 sounds, 30/30 scripts, 362/372 models read. The ten refused are
+`models/weapons2/*/*_hand.md3`: one tag, no surface (M65e). Of the models' surface pictures, 96
+are files and read; 43 name a script's material (M65c) and 223 surfaces name nothing (players'
+parts: a `.skin` file names them, M65e). The scan: 79 sounds and 6 models named by the maps, all
+shipped (before the scan knew the family: 8 music files named with a backslash and 66 compiled-in
+models read as missing).
+
+**Not done here**: the mission pack's row (its first zip's size and hash are not at hand); a
+`.pak` in the folder is still mounted and `*.pk3dir` is not read (the engine's layout has no
+switch; an MPL change for another session); one JPEG reader for the engine (a lift row).
+
+### M65c: shader scripts into materials (`genres/brush/material*`, `genres/classic/content/materials`)
+
+**What was carried.** The original's script reader (`code/renderer/tr_shader.c`: `ScanAndLoadShaderFiles`,
+`FindShaderInShaderText`, `ParseShader`, `ParseStage` and its helpers, `FinishShader`,
+`CollapseMultitexture`, `R_FindShader`'s implicit forms) and the text reader under it
+(`code/game/q_shared.c`: `COM_Compress`, `COM_ParseExt`, `SkipRestOfLine`, `SkipBracedSection`), read
+directly (GPL-2.0-or-later into a GPL-2.0-or-later plugin), as behaviour in a reader of another
+shape: words looked up in two tables of small functions (`kGeneralWords`, `kStageWords`), named
+value tables, one `Reader` carrying the cursor and the material, the finish as separate steps.
+Not carried: the hash tables and the sorted shader list (a book sorted by name), `tess` and the
+stage iterator's choice (a renderer's, M65d), remaps (`R_RemapShader`, the game side's), the
+`r_vertexLight` collapse (`VertexLightingCollapse`; nothing of ours draws without lightmaps),
+`r_detailTextures` (detail stages are kept and marked), the multitexture environment as GL names
+(`Combine::modulate`/`add`).
+
+**The behaviour that is easy to get wrong** (each held by `tests/brush_material_test.cpp`):
+
+- *Cleaning* (`COM_Compress`): comments go without leaving a gap (`a/**/b` is `ab`), `/*/` is a
+  whole comment opener there but not in the word reader (which looks for the end from two
+  further on), a run of line ends is one, a quoted run is copied as it stands. Scripts are joined
+  in REVERSE listing order, so the lookup order below is not the text's.
+- *A value read from the rest of the line that meets the line's end spends that line end*: the
+  next same-line read then takes the first word of the next line. `sort` with no value eats the
+  next word; `tcMod` rejoins its line and reads it again, so it cannot.
+- *The lookup*: first the first definition of each script but the last listed, in listing order
+  (an empty script's read runs into the next script's text); then every definition of the joined
+  text in text order. A name with a dot, or of 64 bytes or more, is never found.
+- *A definition's words are matched by their first character where the original does* (`{` opens,
+  `}` closes: `}x` closes too), by prefix (`qer`, `q3map`, `text` of `deformVertexes`) or whole.
+- *Settling a stage*: no colour source said means `identity_lighting` when the stage is opaque
+  or its source factor is one or source alpha, else `identity`; `blendFunc GL_ONE GL_ZERO` is no
+  blend; `alphaGen entity` with colour identity or the diffuse light becomes "alpha as the colour
+  generator makes it" (the original's `AGEN_SKIP`).
+- *The finish*: a stage with no picture is inactive but still counted, and drawing stops at the
+  first inactive stage; a sky sorts 2 but a material left with no pass sorts 7 even when it is a
+  sky; the join compares colour waves only when the colour is a wave and alpha waves only for
+  `portal`, never the constants.
+- *Leftovers of the original we do not reproduce*: an unreadable `tcMod` keeps whatever the
+  material read before left in that slot (the static `texMods` is never cleared); ours leaves a
+  move of no kind and the harness clears the slot. `rgbGen const` with a broken vector takes
+  stack bytes; ours takes zeros.
+
+**Parity.** `porting/parity/q3-materials/run.sh <quake3 checkout> <scripts list> [<pictures
+list>] [<rounds>]` builds the original's reader whole inside `original.c` (the renderer stood in
+for: a picture is a record of what was asked), looks up every name ours defines, and prints both
+as `material_text`'s lines; ours' `[file:line]`, refusal reasons and sun numbers are cut first
+(the original keeps none). Each set is compared four ways (two texture units or one, the add
+combine or none). Then `mutate.mjs` damages one script a round (a word dropped, doubled, swapped,
+replaced, a line joined or broken; seeded by the round).
+
+**Result (2026-12-02, the stock packs pak0 to pak6).** 30 scripts, 1439 definitions, 1434
+materials (5 hidden by an earlier definition of the same name); each compared four ways: 5736
+texts, 0 different. 530 of the 1434 are refused by both readers: 449 name a picture the packs do
+not hold, 40 use a word the reader does not know (`sky` 27, `cloudparms` 5, `light1` 4, `fogonly`
+3, `backsided` 1), 32 have no stage and are neither a sky nor a fog, 9 write a fog colour without
+its parentheses. Damaged copies: 600 rounds, 3,029,868 texts, 0 different. (A first run of 200
+rounds found 8 texts that differed, all the `texMods` leftover above, which the harness now
+clears.)
+
+**In the content layer.** `files_as_listed` is the original's `FS_ListFiles` order (search path
+from the top, a zip's entries in directory order, each folded name once; a zip also gives one
+folder further down, a loose folder does not; loose files by name where the original takes the
+directory's own order). `open_materials` reads those; a picture is there by `R_FindImageFile`'s
+rule (`.tga` falls back to `.jpg`; a name with another ending is no picture), a video by
+`CIN_PlayCinematic`'s (the file opens and starts with the RoQ mark).
+
+**The lab on the full game's packs** (`labs q3-shaders --basedir=<install>`, 2026-12-02): 30
+scripts in the order `porting/parity/q3-materials`' list has them, 1439 definitions, 1434
+materials, 904 kept and 530 refused (the counts the original's reader gives), at most 6 stages
+once a lightmapped wall's two layers are one pass (224 joined by modulate, 20 by add). Sorts:
+555 opaque, 245 blend, 39 sky, 24 fog, 18 additive, 6 portal, 6 decal, 3 see-through, 3
+underwater, 3 nearest, 2 banner. 390 use a lightmap layer, 316 moving coordinates, 235 no
+culling, 180 a wave on colour or alpha, 149 environment coordinates, 78 a deform, 66 an alpha
+test, 41 an animated layer, none a video. The 36 maps name 3147 materials: 1206 answered by a
+script, 1608 by a plain picture, 259 by a refused script (drawn as the default) and 74 by nothing
+(tool names such as the map compiler's own, drawn by no one).
+
+### M65d: maps drawn at quality 0 (`genres/brush`, `genres/brush/app`; open)
+
+**The picture to match.** The original's agent shot (`tools/agentshot.py`, the look harness in
+`porting/parity/q3-look/`) is a hidden window with `r_fullscreen 1`, so the renderer runs as the
+fullscreen game does: `r_overBrightBits 1` and `r_mapOverBrightBits 2` (`tr_image.c:R_SetColorMappings`),
+which makes `tr.identityLight` 0.5 and shifts every stored light (lightmap texels, vertex
+colours, the light grid) left by 2 − 1 = 1 bit, a colour past 255 scaled back by its largest
+part (`tr_bsp.c:R_ColorShiftLightingBytes`); the capture then goes through the gamma table
+(`r_gamma 1`: each byte doubled and clamped, `tr_init.c:RB_TakeScreenshot`). The defaults that
+shape pixels: `r_picmip 1` (pictures at half size unless `nopicmip`), `r_roundImagesDown 1`,
+`r_simpleMipMaps 1` (a 2 × 2 box), `r_texturebits 0`, `GL_LINEAR_MIPMAP_NEAREST`, `r_subdivisions 4`,
+`r_lodCurveError 250`, `r_flares 0`, `r_fastsky 0`, `r_vertexLight 0`, `r_dynamiclight 1`,
+`r_znear 4`, 640 × 480 at fov 90 × 73.74. The original runs here headless with bots off (its bot
+library stops on Linux x86-64 in `l_precomp.c:PC_Directive_define`; `bot_enable 0` in the agent
+home's `autoexec.cfg`).
+
+**Step 1, the reader (done).** `patch_mesh.cpp` cuts a patch into the original's grid
+(`tr_curve.c:R_SubdividePatchToGrid` with `LerpDrawVert`, `PutPointsOnCurve`, the flip and
+`MakeMeshNormals`), as behaviour in another shape: the grid as lists of lines, a mark a line in
+place of the error table indexed by column (the original writes a split's error at `j + 2` and
+never moves it, so a piece split twice leaves its first middle with error 0, always drawn: here
+a split clears the far end's mark, which is the same rule), `turned` in place of the in-place
+transpose. `porting/parity/q3-patches/run.sh` builds the original's file around a small driver
+and holds `brush grid` to it by text: all 36 stock maps, 6,806 patches, 168,298 vertices, every
+float's bits (place, coordinates, normal, both error tables) and every colour equal.
+`tools/similarity.mjs compare` against `tr_curve.c`, `tr_bsp.c` and `tr_surface.c`: 0 fail, 0
+warn. The triangles are `RB_SurfaceGrid`'s two a cell on the same diagonal, wound our way (the
+original culls GL's front faces, so its visible triangles turn clockwise). Also read now: the
+vertex colours as stored (`Map::vertex_rgba`; the original shifts them before a patch blends
+them, so a look that brightens light builds a patch's colours again from brightened control
+colours with `build_patch_mesh`), the fog volumes (`tr_bsp.c:R_LoadFogs`: the brush's first six
+sides as its box, the visible side's plane; a billboard's fog number is 0 in maps with no fog
+and is not checked), and the light grid (`R_LoadLightGrid`: origin and counts from the world's
+box and `gridsize`, dropped when the lump holds another count).
+
+**Step 2, the classic picture (done; the `q3-look` lab).** `genres/brush/app/material_scene`
+is the back end's arithmetic as data a vertex shader applies, `material_draw` and
+`material.wgsl` the draw. What it reproduces, each checked against the original's frame:
+
+- Pictures (`tr_image.c:Upload32`, `ResampleTexture`, `R_MipMap`): rounded DOWN to a power of
+  two through the four-tap resample (quarter and three-quarter offsets, `>> 2`), `r_picmip`
+  halvings where the image allows, the 2 × 2 box (`>> 2`; a one-texel-wide strip `>> 1`), levels
+  by the same box; `GL_LINEAR_MIPMAP_NEAREST` is a linear filter with the NEAREST level, a
+  no-mip image one level. The default image is 16 × 16 of 32 with a white rim, mipmapped.
+- The light (`R_ColorShiftLightingBytes`), `tr.identityLight` 0.5 (`identityLightByte` 127), the
+  capture's gamma table (`<< 1`, clamped). The frame has no alpha: a blend reading it reads 1.
+  `r_ext_texture_env_add 0` on Linux, so two stages are joined only when they multiply
+  (`MaterialOptions::merge_add` off).
+- Colours (`tr_shade.c:ComputeColors`, `tr_shade_calc.c`): `CGEN_IDENTITY` 255,
+  `IDENTITY_LIGHTING` and unset 127, `EXACT_VERTEX` the vertex, `VERTEX` its rgb halved (bytes
+  truncated), `ONE_MINUS_VERTEX`, `WAVEFORM` (`RB_CalcWaveColor`: clamped, times identity light,
+  truncated; noise is its base here), the world entity's colours 0 and `ONE_MINUS_ENTITY` 255,
+  `LIGHTING_DIFFUSE` black on the world; alphas likewise, `AGEN_LIGHTING_SPECULAR` (the fixed
+  light at −960 1980 96, fourth power), `AGEN_PORTAL` (distance over the range).
+- Coordinates (`ComputeTexCoords`): `TCGEN_ENVIRONMENT_MAPPED`, vectors, then the moves in
+  order: scroll (speed × time less its floor), scale, the matrix, stretch, rotate (sine and
+  cosine off the table at −degrees × time), turbulence per vertex off the sine table. The tables
+  are 1024 steps; the sine's is `sin(i × 360 / 1023)` degrees, so its last step closes the
+  circle; an index is the place × 1024 truncated toward zero, masked.
+- Order (`tr_main.c:R_AddDrawSurf`, the radix sort): the shader's sorted index (its sort, then
+  its registration order: the order `R_LoadShaders` meets texture and lightmap pairs; a
+  triangle soup registers with `LIGHTMAP_BY_VERTEX`), the entity, the fog number.
+- The sky (`tr_sky.c`): sort 2, at depth range 1; `ClipSkyPolygon` per triangle with its 0.1
+  on-plane tolerance, `MakeSkyVec`'s box at zFar / 1.75, the sides `rt bk lf ft up dn` mapped as
+  `sky_texorder`, the box's colour `tr.identityLight` unrounded, then `R_BuildCloudData`:
+  `FillCloudBox` on five faces with coordinates where the sight line meets a sphere 4096 +
+  `cloudHeight` in radius (`acos` of x and y). The original keeps ONE cloud height for all skies
+  (the last one parsed); ours keeps each material's own.
+- Fog (`R_LoadFogs`, `RB_FogPass`, `RB_CalcFogTexCoords`, `R_FogFactor`, `R_CreateFogImage`):
+  the colour as `ColorBytes4` at identity light, `tcScale` 1 / (8 × depth), s the view depth
+  × tcScale + 1/512, t from the fog plane and the eye's side of it, the 256 × 32 fog image
+  (alpha `255 × sqrt(step / 255)`), blended source alpha with depth equal (`FP_EQUAL`: sort up
+  to opaque) or not-behind (`FP_LE`: fog contents), and `adjustColorsForFog` fading a blended
+  stage's vertex colours. A fog with no visible side reads `fogDepthVector` uninitialised in the
+  original; ours treats the eye as inside, which is what its comment says. q3tourney5 (all fog)
+  went from 0% to 100% within 4 levels with this.
+- Deforms (`RB_DeformTessGeometry`): wave (phase + (x + y + z) × spread, no spread at frequency
+  0), move, bulge (the s coordinate × width + time × speed, in radians over the sine table) in
+  the vertex shader, before colours and coordinates; `AutospriteDeform` and `Autosprite2Deform`
+  on the CPU each frame (`sprite_quad`: the latter needs the file's own corner order, so the
+  reader marks a surface whose triangles it turned, `Surface::turned`). `DEFORM_NORMALS` (noise)
+  is not carried.
+- **Brush models** (`R_AddBrushModelSurfaces`, `R_RotateForEntity`, the entity number in
+  `R_AddDrawSurf`'s sort key): a view lists the models a game has placed (`PlacedModel`), each
+  drawn through its own rows (`StageRecord::place`) with the eye in its space
+  (`place_record`: the original's `or.viewOrigin`), the fog's two measures written for a vertex
+  of that space (`fog_on_frame` with a place: the original adds the entity's origin and turns
+  the vectors by its axes in `RB_CalcFogTexCoords`), sprites built with the eye's axes turned
+  into it (`GlobalVectorToLocal`). Order: the material's place, then the model's place in the
+  view's list (the world last, as entity 1023 sorts), then the fog. The lab's `--models=1`
+  stands each at its entity's `origin`; a game gives the moving places.
+
+Scores on the 36 stock maps, two player starts each (70 views; `score.sh`), share of pixels
+within 4 levels of the original's frame: least 96.74% (q3dm0's first view, which looks into a
+portal), mean 99.79%, 59 views at 99.5% or more.
+
+**Not carried yet.** Portal and mirror views (`R_MirrorViewBySurface`: q3dm0, q3dm7's
+mirrors); `R_StitchAllPatches` (a row or column added to a patch where a neighbour's
+edge has a vertex between two of its own: closes cracks at full detail) and
+`R_FixSharedVertexLodError`; the draw-time choice of lines by `r_lodCurveError` over the distance
+(`RB_SurfaceGrid`, `LodErrorForVolume`: the data is kept, `PatchGrid::fine`, `lod_centre`,
+`lod_radius`); `SURF_NODRAW` patches are still cut (a renderer skips them by the flag);
+visibility (every run of the world is drawn every frame); the
+light grid on models (M65e); `GL_CLAMP`'s border on a clamped picture's edge; noise waves; video
+maps; flares (`r_flares` is 0 by default).
+
 ### M65g: the module and the shared records
 
 The original's three programs (`code/game`, `code/cgame`, `code/q3_ui`, built as QVMs) become

@@ -1,6 +1,7 @@
 // The content scan: the fixture set's shipped sounds and models, every sound and model its maps
 // name with where, the numbered sets they pick (the world's music track left out), the asset map
-// read (comments, pins, refusals) and the scan held to it.
+// read (comments, pins, refusals) and the scan held to it; a 46 family map's names (the sound
+// folder in front, a player's own voice, music by either slash, a second model, a model drawn in).
 //
 // ge:summary Test: the content scan over the fixture set, the asset map's parse and the match
 // ge:keywords test content scan assets noise model sounds worldtype assetmap pin parse match
@@ -9,6 +10,7 @@
 #include <vector>
 
 #include "brush/content.hpp"
+#include "brush/write.hpp"
 #include "check.hpp"
 #include "vfs/pak.hpp"
 
@@ -57,6 +59,47 @@ TEST(the_scan_finds_what_is_shipped_and_what_the_maps_name) {
   // Sounds come first, then models, each by name.
   CHECK(s.assets.size() == 5 && s.assets[0].kind == br::AssetKind::sound &&
         s.assets.back().kind == br::AssetKind::model);
+}
+
+TEST(a_46_family_maps_names_are_read_as_its_game_reads_them) {
+  const auto entity = [](std::vector<std::pair<std::string, std::string>> pairs) {
+    br::Entity e;
+    e.pairs = std::move(pairs);
+    return e;
+  };
+  br::Fixture arena = br::sample_fixture();
+  arena.world_keys = {{"music", "music\\intro.wav music\\loop.wav"}};
+  arena.entities = {
+      entity({{"classname", "target_speaker"}, {"noise", "sound/world/hum.wav"}}),
+      entity({{"classname", "target_speaker"}, {"noise", "*falling1.wav"}}),
+      entity({{"classname", "func_door"}, {"model", "*1"}, {"model2", "models/lamp/lamp.md3"}}),
+      entity({{"classname", "misc_model"}, {"model", "models/statue/statue.md3"}}),
+  };
+  std::vector<uint8_t> bsp;
+  std::string error;
+  CHECK_MSG(br::write_bsp(arena, br::Family::v46, &bsp, &error), error);
+  const std::vector<uint8_t> some(16, 7);
+  const std::vector<br::ContentFile> files = {
+      {"maps/arena.bsp", bsp},
+      {"music/intro.wav", some},
+      {"sound/world/hum.wav", some},
+      {"models/lamp/lamp.md3", some},
+  };
+  const br::ContentScan s = br::scan_content(files);
+  CHECK(s.unread.empty() && s.maps.size() == 1);
+  // The sound folder in front of a name is the same sound; a player's own voice is no file.
+  const br::ScannedAsset* hum = find(s, br::AssetKind::sound, "world/hum.wav");
+  CHECK(hum && hum->shipped && hum->uses.size() == 1);
+  CHECK(!find(s, br::AssetKind::sound, "*falling1.wav"));
+  // The world's music: an opening and a loop by their whole paths, written with either slash.
+  const br::ScannedAsset* intro = find(s, br::AssetKind::sound, "music/intro.wav");
+  CHECK(intro && intro->shipped && intro->uses.size() == 1 && intro->uses[0].key == "music");
+  const br::ScannedAsset* loop = find(s, br::AssetKind::sound, "music/loop.wav");
+  CHECK(loop && !loop->shipped && loop->uses.size() == 1);
+  // A second model on a brush entity is named; a model the map's compiler drew in is not.
+  const br::ScannedAsset* lamp = find(s, br::AssetKind::model, "models/lamp/lamp.md3");
+  CHECK(lamp && lamp->shipped && lamp->uses.size() == 1 && lamp->uses[0].key == "model2");
+  CHECK(!find(s, br::AssetKind::model, "models/statue/statue.md3"));
 }
 
 TEST(the_scan_lists_the_numbered_sets_but_not_the_music_track) {

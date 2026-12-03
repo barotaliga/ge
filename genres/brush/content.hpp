@@ -6,8 +6,12 @@
 // - **Shipped**: a `.wav` is a sound, named by its path under `sound/` (the name a map's keys and
 //   the game logic use); a `.mdl`, `.md2`, `.md3`, `.spr` or `.sp2` is a model, named by its path.
 // - **Named by a map**: every `.bsp` is read (`read_bsp`) and each entity's `noise`, `noise1` ..
-//   `noise4` names a sound, its `model` a model (an inline `*<n>` brush model is the map's own and
-//   is skipped). A `.bsp` a map names as a model is a model too.
+//   `noise4` names a sound (with or without the `sound/` folder in front; a name starting `*` is
+//   each player's own voice and is skipped), its `model` or `model2` a model (an inline `*<n>`
+//   brush model is the map's own and is skipped; so is a 46 family map's `misc_model`, which its
+//   compiler drew into the map: the game drops the entity), and the world's `music` one or two
+//   sounds by their whole paths. A name's folders may be parted by either slash. A `.bsp` a map
+//   names as a model is a model too.
 // - **Picked by number**: a `sounds` key (any class but `worldspawn`, whose `sounds` is a music
 //   track) and worldspawn's `worldtype` pick one of a class's numbered sound sets; each pairing a
 //   map uses is listed with the maps that use it.

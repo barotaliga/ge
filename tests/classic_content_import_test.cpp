@@ -557,3 +557,27 @@ TEST(import_takes_both_quake_packs_off_their_cd_image) {
   CHECK_MSG(content::import_game((bare / "QPacks.BIN").string(), into.string(), &b, &error), error);
   CHECK(b.packs.size() == 2 && fs::exists(into / "q1/rogue/pak0.pak"));
 }
+
+// Quake III Arena's install: its zips and its loose game folders are taken in under its own id,
+// and a caller that takes only some games in is refused before anything is copied.
+TEST(import_takes_a_game_of_zips_in_and_leaves_a_game_the_caller_does_not_take) {
+  const fs::path src = fresh("q3"), data = fresh("q3_data");
+  save(src / "Arena/baseq3/pak0.pk3", vfs::write_stored_zip({{"maps/q3dm1.bsp", {1, 2, 3}}}));
+  save(src / "Arena/baseq3/pak1.pk3", vfs::write_stored_zip({{"scripts/a.shader", {4}}}));
+  save(src / "Arena/baseq3/scripts/mine.shader", {'m'});
+  save(src / "Arena/baseq3/q3config.cfg", {'x'});
+  content::ImportReport r;
+  std::string error;
+  content::ImportOptions opts;
+  opts.music = false;
+  opts.takes = [](const content::Profile& p) { return p.id != "q3"; };
+  CHECK(!content::import_game(src.string(), data.string(), &r, &error, opts));
+  CHECK_MSG(error.find("Quake III Arena") != std::string::npos, error);
+  CHECK(!fs::exists(data / "q3"));
+  opts.takes = nullptr;
+  CHECK_MSG(content::import_game(src.string(), data.string(), &r, &error, opts), error);
+  CHECK(r.game == content::find_profile("q3") && r.base);
+  CHECK(fs::exists(data / "q3/baseq3/pak0.pk3") && fs::exists(data / "q3/baseq3/pak1.pk3"));
+  CHECK(fs::exists(data / "q3/baseq3/scripts/mine.shader"));
+  CHECK(!fs::exists(data / "q3/baseq3/q3config.cfg"));  // the player's own settings stay theirs
+}

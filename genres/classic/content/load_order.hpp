@@ -9,11 +9,15 @@
 //   and the game folder. Quake II's mount their loose files first and their archives over them (a
 //   pack in a folder wins over a loose file there), with the rerelease's archive at the install's
 //   root (`Q2Game.kpf` in its client's spelling, `root_archive`) under the base folder.
+//   Quake III Arena's folders mount their loose files first too, then their zips (`.pk3`, its only
+//   archive) in name order with no pack numbered ahead of another and none turned off by its name.
 // - **Startup** (`start`, run by the game's own start: Shooter's Edge's `start_configs`): each
 //   step in order. `main` is the install's own main config (`main_where`, `main_files`), or the
 //   window's own saved config when the install has none; `own` runs the window's config after the
 //   install's. Quake II's `default.cfg` comes from its packs when no copy is on disk
-//   (`defaults_in_packs`): the one its pak0 holds, binds and all.
+//   (`defaults_in_packs`): the one its pak0 holds, binds and all. Quake III Arena runs its packs'
+//   `default.cfg`, its own saved config (`q3config.cfg`) and one `autoexec.cfg`, then the command
+//   line.
 //
 // ge:summary Each classic game's load order: its files' ranks and its startup configs, in order
 // ge:keywords load-order startup-order search-order game-layout archives-over-loose pkz
