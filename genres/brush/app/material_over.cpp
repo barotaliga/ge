@@ -75,6 +75,12 @@ bool open_over(gpu::Device& device, gpu::PipelineSet& pipelines, const Map& map,
                std::span<const uint32_t> only, OverDraw& over, std::string* why,
                const wgpu::TextureView* window) {
   if (!build_material_scene(map, book, pictures, look, &over.scene, why, only)) return false;
+  create_over(device, pipelines, only, over, window);
+  return true;
+}
+
+void create_over(gpu::Device& device, gpu::PipelineSet& pipelines, std::span<const uint32_t> only,
+                 OverDraw& over, const wgpu::TextureView* window) {
   over.textures = uint32_t(
       std::count_if(only.begin(), only.end(), [](uint32_t stages) { return stages != 0; }));
   over.runs = uint32_t(over.scene.runs.size());
@@ -85,7 +91,14 @@ bool open_over(gpu::Device& device, gpu::PipelineSet& pipelines, const Map& map,
   made.white = over.white.view;
   if (window != nullptr) made.window = *window;
   create_material_draw(device, pipelines, over.draw, over.scene, 0, 0, {}, &made);
-  return true;
+}
+
+void set_over_window(OverDraw& over, const wgpu::TextureView& window) {
+  MaterialDraw& d = over.draw;
+  if (d.window_picture == ~0u) return;
+  d.over_made.window = window;
+  d.views[d.window_picture] = window;
+  d.pairs.clear();  // the groups that bound the old picture
 }
 
 bool over_portal(OverDraw& over, const MaterialView& eye, PortalView* through) {

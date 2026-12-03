@@ -55,6 +55,9 @@ struct ReadOptions {
 // The map in `bytes`; false with the reason in `*error` (`*out` is then unspecified).
 bool read_bsp(std::span<const uint8_t> bytes, Map* out, std::string* error,
               const ReadOptions& opts = {});
+// The family the first bytes of a map file name, without reading it: Family::v29 with `*ok` false
+// for bytes `read_bsp` would refuse at its first look.
+Family family_of(std::span<const uint8_t> bytes, bool* ok = nullptr);
 // A `.lit` file's RGB luxels into a 29 or BSP2 map read from the same compile.
 bool read_lit(std::span<const uint8_t> bytes, Map* map, std::string* error);
 // `{ "key" "value" ... }` blocks; `//` comments to the end of a line are skipped.

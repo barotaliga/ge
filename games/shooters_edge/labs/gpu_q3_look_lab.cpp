@@ -48,27 +48,26 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "core/json_read.hpp"
-#include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
 #include "gpu/target.hpp"
 #include "lab/lab.hpp"
 #include "lab/labs/liquid_scene.hpp"
 #include "lab/raster.hpp"
+#include "shooters_edge/classic/app/q3_map_places.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/classic/content/q3_figure_fixture.hpp"
-#include "shooters_edge/classic/protocol/directions.hpp"
+#include "shooters_edge/classic/content/q3_set_fixture.hpp"
 #include "shooters_edge/labs/gpu_q3_figure_stage.hpp"
 #include "shooters_edge/labs/gpu_q3_modern_view.hpp"
+#include "shooters_edge/labs/gpu_q3_views.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
 
 namespace cc = ge::classic::content;
-namespace cp = ge::classic::protocol;
 namespace br = ge::brush;
 namespace ba = ge::brush::app;
 namespace gl = ge::lab;
@@ -76,246 +75,17 @@ namespace ls = ge::lab::liquid_scene;
 namespace lm = ge::classic::labs;
 namespace fs = std::filesystem;
 using gl::Det;
+using lm::brightness;
+using lm::parted;
+using lm::starts_of;
+using lm::View;
+using lm::views_of;
 
-struct View {
-  std::string id;  // the shot's name
-  std::string map;
-  ba::MaterialView eye;
-  ba::MaterialView figure_eye;    // with a figure: the eye behind it
-  std::array<float, 3> origin{};  // where the player stands whose eye it is
-  gl::Picture original;           // the game's own frame from this eye; width 0: none
-};
-
-std::string slurp(const fs::path& path) {
-  std::ifstream in(path, std::ios::binary);
-  return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-}
-
-// The views of `folder`: every <name>.json with its <name>.png, in name order.
-std::vector<View> views_of(gl::Lab& lab, const std::string& folder, const std::string& only_map) {
-  std::vector<View> out;
-  std::vector<fs::path> files;
-  std::error_code ec;
-  for (const fs::directory_entry& e : fs::directory_iterator(folder, ec)) {
-    if (e.path().extension() == ".json") files.push_back(e.path());
-  }
-  std::sort(files.begin(), files.end());
-  for (const fs::path& file : files) {
-    ge::core::FlatJson json;
-    std::string error;
-    if (!ge::core::read_flat(slurp(file), json, error, true)) {
-      lab.fail("q3-look: " + file.string() + " is not a view: " + error,
-               "next: write it again with porting/parity/q3-look/shots.sh");
-      continue;
-    }
-    const auto number = [&](const std::string& key, double fallback) {
-      const auto it = json.find(key);
-      return it != json.end() ? it->second.number : fallback;
-    };
-    View v;
-    v.id = file.stem().string();
-    v.map = json.count("state.map") != 0 ? json["state.map"].text : std::string();
-    if (v.map.empty() || (!only_map.empty() && v.map != only_map)) continue;
-    for (int k = 0; k < 3; ++k) {
-      v.eye.eye[k] = float(number("state.eye." + std::to_string(k), 0));
-      v.origin[size_t(k)] =
-          float(number("state.origin." + std::to_string(k), v.eye.eye[k] - (k == 2 ? 26 : 0)));
-    }
-    v.eye.pitch = float(number("state.angles.0", 0));
-    v.eye.yaw = float(number("state.angles.1", 0));
-    v.eye.roll = float(number("state.angles.2", 0));
-    v.eye.fov_x = float(number("state.fov.0", 90));
-    v.eye.fov_y = float(number("state.fov.1", 73.74));
-    v.eye.seconds = float(number("state.time", 0));
-    fs::path png = file;
-    png.replace_extension(".png");
-    const std::string bytes = slurp(png);
-    const auto* data = reinterpret_cast<const uint8_t*>(bytes.data());
-    if (auto img = ge::assets::decode_png({data, bytes.size()})) {
-      v.original = gl::Picture{img->width, img->height, std::move(img->rgba)};
-    }
-    out.push_back(std::move(v));
-  }
-  return out;
-}
-
-// Three numbers of an entity's value, missing ones 0.
-void three(const std::string& text, float out[3]) {
-  const char* at = text.c_str();
-  for (int k = 0; k < 3; ++k) {
-    char* end = nullptr;
-    out[k] = float(std::strtod(at, &end));
-    at = end;
-  }
-}
-
-// The map's mirrors and portal cameras as the game stands them: a portal surface entity with no
-// target mirrors; one with a target shows its camera's view, the way the camera looks sent as
-// one of the protocol's 162 directions and its roll in 256ths of a turn.
-std::vector<ba::PortalPlace> portals_of(const br::Map& map) {
-  const auto named = [&](const std::string& name) -> const br::Entity* {
-    for (const br::Entity& e : map.entities) {
-      if (!name.empty() && e.get("targetname") == name) return &e;
-    }
-    return nullptr;
-  };
-  std::vector<ba::PortalPlace> out;
-  for (const br::Entity& e : map.entities) {
-    if (e.get("classname") != "misc_portal_surface") continue;
-    ba::PortalPlace place;
-    three(e.get("origin"), place.origin);
-    const br::Entity* camera = named(e.get("target"));
-    if (camera != nullptr) {
-      place.mirror = false;
-      three(camera->get("origin"), place.camera);
-      float look[3] = {1, 0, 0};
-      if (const br::Entity* aim = named(camera->get("target")); aim != nullptr) {
-        float at[3];
-        three(aim->get("origin"), at);
-        for (int k = 0; k < 3; ++k) look[k] = at[k] - place.camera[k];
-      } else {
-        // An angle of −1 looks straight up, −2 straight down, any other round the compass.
-        const double angle = std::strtod(camera->get("angle").c_str(), nullptr);
-        constexpr double kDeg = 3.14159265358979323846 / 180.0;
-        look[0] = angle == -1 || angle == -2 ? 0 : float(ge::core::libm::cos(angle * kDeg));
-        look[1] = angle == -1 || angle == -2 ? 0 : float(ge::core::libm::sin(angle * kDeg));
-        look[2] = angle == -1 ? 1 : angle == -2 ? -1 : 0;
-      }
-      const auto& sent = cp::directions()[size_t(cp::direction_index(look))];
-      std::copy(sent.begin(), sent.end(), place.look);
-      const long flags = std::strtol(camera->get("spawnflags").c_str(), nullptr, 10);
-      const int roll = int(std::strtod(camera->get("roll").c_str(), nullptr) / 360.0 * 256.0);
-      place.roll = float(int(roll / 256.0 * 360.0));
-      place.spin = (flags & 1) != 0 ? 25.0f : (flags & 2) != 0 ? 75.0f : 0.0f;
-      place.turn = (flags & 4) != 0     ? ba::PortalTurn::still
-                   : place.spin != 0.0f ? ba::PortalTurn::spin
-                                        : ba::PortalTurn::sway;
-    }
-    out.push_back(place);
-  }
-  return out;
-}
-
-// The first `most` places a player starts at in `map`, as views from a standing eye.
-std::vector<View> starts_of(const br::Map& map, const std::string& name, int most) {
-  std::vector<View> out;
-  for (const char* kind : {"info_player_deathmatch", "info_player_start"}) {
-    for (const br::Entity& e : map.entities) {
-      if (int(out.size()) >= most || e.get("classname") != kind) continue;
-      View v;
-      v.map = name;
-      v.id = name + "-" + std::to_string(out.size() + 1);
-      const char* at = e.get("origin").c_str();
-      for (float& coord : v.eye.eye) {
-        char* end = nullptr;
-        coord = float(std::strtod(at, &end));
-        at = end;
-      }
-      for (size_t k = 0; k < 3; ++k) v.origin[k] = v.eye.eye[k];
-      v.eye.eye[2] += 26;  // a standing player's eye over his feet
-      v.eye.yaw = float(std::strtod(e.get("angle").c_str(), nullptr));
-      out.push_back(std::move(v));
-    }
-    if (!out.empty()) break;
-  }
-  if (out.empty() && !map.models.empty()) {
-    View v;
-    v.map = name;
-    v.id = name + "-1";
-    for (int k = 0; k < 3; ++k) {
-      v.eye.eye[k] = (map.models[0].mins[k] + map.models[0].maxs[k]) / 2;
-      v.origin[size_t(k)] = v.eye.eye[k] - (k == 2 ? 26 : 0);
-    }
-    out.push_back(std::move(v));
-  }
-  return out;
-}
-
-// A small picture of two tones in checks, as a TGA file.
-std::vector<uint8_t> checks(uint8_t r, uint8_t g, uint8_t b) {
-  ge::assets::Image img;
-  img.width = img.height = 32;
-  img.rgba.resize(size_t{32} * 32 * 4);
-  for (size_t y = 0; y < 32; ++y) {
-    for (size_t x = 0; x < 32; ++x) {
-      const bool light = ((x / 8) + (y / 8)) % 2 == 0;
-      uint8_t* t = &img.rgba[(y * 32 + x) * 4];
-      t[0] = light ? r : uint8_t(r / 2);
-      t[1] = light ? g : uint8_t(g / 2);
-      t[2] = light ? b : uint8_t(b / 2);
-      t[3] = 255;
-    }
-  }
-  return ge::assets::encode_tga(img);
-}
-
-// The set built in memory: a map of the fixture halls, its pictures, and its scripts.
+// The set built in memory (content's fixture: a map of the sample halls, its pictures, its
+// script and a figure), mounted as one pack.
 bool mount_own_set(cc::SearchPath& files, std::string& error) {
-  br::Fixture fixture = br::sample_fixture();
-  for (auto& room : fixture.rooms) {
-    room.floor = "floor";
-    room.wall = "wall";
-    room.ceiling = "glow";
-  }
-  // The hall's floor is a mirror, so a view through a portal is drawn too.
-  fixture.rooms[0].floor = "mirror";
-  br::Entity glass;
-  glass.pairs = {{"classname", "misc_portal_surface"}, {"origin", "256 192 0"}};
-  fixture.entities.push_back(glass);
-  std::vector<uint8_t> map;
-  if (!br::write_bsp(fixture, br::Family::v46, &map, &error)) return false;
-  const std::string_view script =
-      "textures/fixture/glow\n{\n\t{\n\t\tmap $lightmap\n\t\trgbGen identity\n\t}\n\t{\n"
-      "\t\tmap textures/fixture/wall.tga\n\t\tblendFunc GL_DST_COLOR GL_ZERO\n"
-      "\t\trgbGen identity\n\t}\n\t{\n\t\tmap textures/fixture/glow.tga\n"
-      "\t\tblendFunc GL_ONE GL_ONE\n\t\trgbGen wave sin 0.5 0.5 0 1\n\t}\n}\n"
-      "textures/fixture/mirror\n{\n\tportal\n\t{\n\t\tmap textures/fixture/floor.tga\n"
-      "\t\tblendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA\n\t\talphaGen const "
-      "0.5\n\t\tdepthWrite\n\t}\n}\n";
-  std::vector<std::pair<std::string, std::vector<uint8_t>>> set = {
-      {"scripts/own.shader", {script.begin(), script.end()}},
-      {"maps/halls.bsp", map},
-      {"textures/fixture/floor.tga", checks(150, 150, 160)},
-      {"textures/fixture/wall.tga", checks(190, 130, 90)},
-      {"textures/fixture/glow.tga", checks(90, 160, 220)}};
-  for (auto& file : cc::q3_figure_fixture("sarge", true)) set.push_back(std::move(file));
-  return cc::add_archive(files, "pak0.pk3", ge::vfs::write_stored_zip(set), error);
-}
-
-// How far two frames part at each pixel: black within 4 levels, amber within 16, red beyond.
-gl::Picture parted(const gl::Picture& a, const gl::Picture& b, double* within4, double* within16,
-                   double* mean) {
-  gl::Picture out = gl::create_picture(a.width, a.height, {0, 0, 0});
-  size_t close = 0, near = 0;
-  double sum = 0;
-  const size_t pixels = size_t(a.width) * size_t(a.height);
-  for (size_t i = 0; i < pixels; ++i) {
-    int most = 0;
-    for (size_t c = 0; c < 3; ++c) {
-      const int d = std::abs(int(a.rgba[i * 4 + c]) - int(b.rgba[i * 4 + c]));
-      most = std::max(most, d);
-      sum += d;
-    }
-    close += most <= 4;
-    near += most <= 16;
-    uint8_t* t = &out.rgba[i * 4];
-    if (most > 16)
-      t[0] = 230, t[1] = 40, t[2] = 40;
-    else if (most > 4)
-      t[0] = 200, t[1] = 150, t[2] = 30;
-  }
-  *within4 = pixels != 0 ? 100.0 * double(close) / double(pixels) : 0;
-  *within16 = pixels != 0 ? 100.0 * double(near) / double(pixels) : 0;
-  *mean = pixels != 0 ? sum / double(pixels * 3) : 0;
-  return out;
-}
-
-// The picture's mean level, 0 .. 255, over its three colours.
-double brightness(const gl::Picture& p) {
-  uint64_t sum = 0;
-  const size_t pixels = size_t(p.width) * size_t(p.height);
-  for (size_t i = 0; i < pixels; ++i) sum += p.rgba[i * 4] + p.rgba[i * 4 + 1] + p.rgba[i * 4 + 2];
-  return pixels != 0 ? double(sum) / double(pixels * 3) : 0;
+  const auto set = cc::q3_set_fixture(error);
+  return !set.empty() && cc::add_archive(files, "pak0.pk3", ge::vfs::write_stored_zip(set), error);
 }
 
 // The lights `text` lists, `;` between them: `x y z radius red green blue` each (spaces or commas
@@ -362,7 +132,7 @@ void run(gl::Lab& lab) {
              "next: point --basedir at the folder that holds baseq3");
     return;
   }
-  if (basedir.empty()) map_name = "halls";
+  if (basedir.empty()) map_name = cc::kFixtureMap;
 
   std::vector<View> views;
   if (!orig.empty()) {
@@ -395,23 +165,8 @@ void run(gl::Lab& lab) {
   if (views.empty()) views = starts_of(map, map_name, int(lab.arg_num("views")));
   // The doors, lifts and other brush models, each where its entity stands at rest.
   std::vector<ba::PlacedModel> placed;
-  if (lab.arg_num("models") != 0) {
-    for (const br::Entity& e : map.entities) {
-      const std::string& model = e.get("model");
-      if (model.size() < 2 || model[0] != '*') continue;
-      ba::PlacedModel at;
-      at.model = uint32_t(std::strtoul(model.c_str() + 1, nullptr, 10));
-      if (at.model == 0 || at.model >= map.models.size()) continue;
-      const char* text = e.get("origin").c_str();
-      for (float& coord : at.origin) {
-        char* end = nullptr;
-        coord = float(std::strtod(text, &end));
-        text = end;
-      }
-      placed.push_back(at);
-    }
-  }
-  const std::vector<ba::PortalPlace> portals = portals_of(map);
+  if (lab.arg_num("models") != 0) placed = ge::classic::app::q3_rest_models(map);
+  const std::vector<ba::PortalPlace> portals = ge::classic::app::q3_rest_portals(map);
   for (View& v : views) {
     v.eye.models = placed;
     v.eye.portals = portals;

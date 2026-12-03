@@ -124,9 +124,11 @@ foreach(src ${GE_TEST_SOURCES})
   if(missing_app)
     continue()
   endif()
-  # A test that includes a game's world effects ("<game>/client/world_fx.hpp") links the game's
-  # GPU client library that holds them, and is built only when it is.
-  file(STRINGS ${src} game_world_includes REGEX "^#include \"[a-z0-9_]+/client/world_fx")
+  # A test that includes a game's world effects ("<game>/client/world_fx.hpp") or its maps'
+  # materials ("<game>/client/world_materials.hpp") links the game's GPU client library that holds
+  # them, and is built only when it is.
+  file(STRINGS ${src} game_world_includes
+       REGEX "^#include \"[a-z0-9_]+/client/world_(fx|materials)")
   foreach(line IN LISTS game_world_includes)
     string(REGEX REPLACE "^#include \"([a-z0-9_]+)/client/.*" "\\1" game "${line}")
     if(TARGET ${game}_client_gpu)

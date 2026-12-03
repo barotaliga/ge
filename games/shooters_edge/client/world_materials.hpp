@@ -1,0 +1,139 @@
+// A MAP DRAWN BY ITS MATERIALS, IN THE WINDOW: what a 46 map (Quake III Arena's) brings to the
+// world's frame (world_draw.hpp) beyond one picture a surface. A map of another family has
+// none of this (`read_materials` answers null) and is drawn as before.
+//
+// - **The classic picture** (the classic look, `r_quality` 0): the whole frame is the picture
+//   the map's materials draw, stage by stage, as the game's own renderer drew it
+//   (brush/app/material_draw.hpp), shown in the window's surface as the display showed it
+//   (material_show.hpp). Nothing of the modern frame is drawn under it.
+// - **The modern look** (`r_quality` 1 to 10): the map is the BSP renderer's, one picture a
+//   surface under the engine's light, and what is no picture on a surface is played over that
+//   frame (brush/app/material_over.hpp): flames, beams and glows, fog volumes, the map's own sky
+//   with the sun where its material says, and the view in a mirror or a screen.
+//
+// A world is read for the look it is made in; `world_stale` asks for it again when the look
+// changes to the other.
+//
+//   MaterialsReadPtr m = read_materials(files, map.name, map.file, classic);   // any thread
+//   source.pictures = &materials_pictures(*m);                                  // for load_scene
+//   read_materials_scene(*m, files, scene.map, sky, error);
+//   WorldMaterialsPtr w =
+//       create_materials(device, pipelines, std::move(m), bsp, layout, sky_pass, format);
+//   size_materials(device, *w, bsp, width, height);       // with the frame's targets, and again
+//
+// The doors, lifts and portal cameras stand at rest (shooters_edge/classic/app/q3_map_places.hpp)
+// until a game places them.
+//
+// ge:summary The window's 46 maps: the classic picture at quality 0, stages over the modern frame
+// ge:keywords world-materials q3 v46 classic-picture quality-0 modern-look material-over own-sky
+// ge:keywords read_materials create_materials size_materials materials_view portal mirror fog
+// ge:keywords world-draw window r_quality material-show
+// ge:skill render brush classic
+// ge:test tests/shooters_edge_world_materials_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "brush/app/bsp_draw.hpp"
+#include "brush/app/bsp_sky.hpp"
+#include "brush/app/material_draw.hpp"
+#include "brush/map.hpp"
+#include "brush/pictures.hpp"
+#include "gpu/device.hpp"
+#include "gpu/pipeline.hpp"
+#include "render/frame.hpp"
+#include "render/sky.hpp"
+#include "render/view.hpp"
+#include "shooters_edge/client/files.hpp"
+
+namespace shooters_edge::client {
+
+// THE READ, on any thread.
+struct MaterialsRead;
+struct MaterialsReadDeleter {
+  void operator()(MaterialsRead* r) const;
+};
+using MaterialsReadPtr = std::unique_ptr<MaterialsRead, MaterialsReadDeleter>;
+
+// What `file` (the map `name`) asks of its materials, for the classic picture or the modern
+// look; null when it is not a 46 map.
+MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
+                                std::span<const uint8_t> file, bool classic);
+// The map's textures, one picture each in the map's order, for the scene's own read.
+const std::vector<ge::brush::MapPicture>& materials_pictures(const MaterialsRead& r);
+// With the map read: the classic picture's scene, or what is played over the modern frame, and
+// the map's own sun stood in `sky` where its sky's material names one. False with the reason.
+bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const ge::brush::Map& map,
+                          ge::brush::app::SkyPick& sky, std::string& error);
+
+// THE GPU'S HALF.
+struct WorldMaterials;
+struct WorldMaterialsDeleter {
+  void operator()(WorldMaterials* w) const;
+};
+using WorldMaterialsPtr = std::unique_ptr<WorldMaterials, WorldMaterialsDeleter>;
+
+// Everything built at load (after `bsp` is created), for a surface of `format`;
+// `pipelines.finish` after it.
+WorldMaterialsPtr create_materials(ge::gpu::Device& device, ge::gpu::PipelineSet& pipelines,
+                                   MaterialsReadPtr read, const ge::brush::app::BspDraw& bsp,
+                                   const wgpu::BindGroupLayout& layout, const ge::render::Sky& sky,
+                                   wgpu::TextureFormat format);
+// Its targets at the frame's size (after the BSP renderer's own are made, and at every resize):
+// the classic picture is `out_width` by `out_height` (the surface's), a portal's view the
+// frame's.
+void size_materials(ge::gpu::Device& device, WorldMaterials& w, const ge::brush::app::BspDraw& bsp,
+                    uint32_t width, uint32_t height, uint32_t out_width, uint32_t out_height);
+
+bool materials_classic(const WorldMaterials& w);  // read for the classic picture
+bool materials_own_sky(const WorldMaterials& w);  // the map's own sky is played: no engine sky
+
+// `view`'s eye as a map's renderer takes it (map units, degrees, both fields of view) for a
+// picture `width` by `height`.
+ge::brush::app::MaterialView materials_view(const ge::render::FrameView& view, uint32_t width,
+                                            uint32_t height);
+
+// THE MODERN FRAME. After the frame's uniforms are written (`staged`) and the map prepared:
+// what is played over the frame from `eye`, and the view through a portal when one is in the
+// picture. `white_share`: bsp_draw.hpp's `Options::brightness`.
+void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const ge::brush::Map& map,
+                            const ge::brush::app::MaterialView& eye,
+                            const ge::render::FrameUniforms& staged, double white_share);
+// The view through a portal, before the map's own passes.
+void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w,
+                             const ge::brush::app::BspDraw& bsp,
+                             const ge::gpu::PipelineSet& pipelines, ge::render::FrameRecorder& rec,
+                             wgpu::CommandEncoder& encoder, const ge::render::FrameGroup& frame);
+// The stages over the frame, after its surfaces and its sky.
+void encode_materials_over(ge::gpu::Device& device, WorldMaterials& w,
+                           const ge::gpu::PipelineSet& pipelines, ge::render::FrameRecorder& rec,
+                           wgpu::CommandEncoder& encoder, const ge::render::FrameTargets& targets,
+                           const ge::render::FrameGroup& frame);
+
+// THE CLASSIC PICTURE. A frame from `eye` (its models and portals empty: the map's own at rest
+// are stood), brightened by the display's `gamma`, then drawn and shown in `target`.
+void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w,
+                               const ge::brush::Map& map, ge::brush::app::MaterialView eye,
+                               double gamma);
+void encode_materials_classic(ge::gpu::Device& device, WorldMaterials& w,
+                              const ge::gpu::PipelineSet& pipelines, ge::render::FrameRecorder& rec,
+                              wgpu::CommandEncoder& encoder, const wgpu::TextureView& target);
+
+// Labs and tests: the classic picture's own target (before the display's brightening), and what
+// the last frame drew.
+struct MaterialsStats {
+  uint32_t runs = 0;       // of the scene drawn (classic) or played (modern)
+  uint32_t played = 0;     // textures of the map played over the modern frame
+  uint32_t sky_faces = 0;  // the classic picture's or the played sky's
+  uint32_t fog_passes = 0;
+  bool own_sky = false, own_sun = false, portal = false;
+  bool looked_through = false;  // the last frame drew a portal's view
+};
+MaterialsStats materials_stats(const WorldMaterials& w);
+
+}  // namespace shooters_edge::client

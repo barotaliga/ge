@@ -59,6 +59,7 @@
 #include "shooters_edge/client/room_ear.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/client/world_extras.hpp"
+#include "shooters_edge/client/world_materials.hpp"
 #include "shooters_edge/q2/defs/q2_fx_switches.hpp"
 #include "viewmodel/light.hpp"
 
@@ -146,7 +147,10 @@ struct WorldDraw {
   bool from_above = false;  // the level seen from above (the live map's fly-down)
   ge::brush::LightProbe probe;
   WorldExtrasPtr extras;  // the modern look's water, liquids, flames and weather (a map's only)
-  Burning burning;        // the bodies burning in lava or fuming in slime (r_burning)
+  // A 46 map's materials (world_materials.hpp): the classic picture, or the stages played over
+  // the modern frame; null for a map of another family.
+  WorldMaterialsPtr materials;
+  Burning burning;  // the bodies burning in lava or fuming in slime (r_burning)
   std::vector<gr::Particle> fire_births;  // this frame's sparks off the bonfires
   gr::UiPass ui;
   gr::FrameRecorder rec;
@@ -249,6 +253,7 @@ void make_targets(ge::gpu::Device& d, WorldDraw& f) {
   gr::bind_beam_targets(d, f.beams, f.targets);
   gr::bind_haze_targets(d, f.haze, f.targets);
   if (f.has_map) ba::create_bsp_targets(d, f.bsp, f.targets);
+  if (f.materials) size_materials(d, *f.materials, f.bsp, f.w, f.h, f.out_w, f.out_h);
   if (f.extras) bind_extras_targets(d, *f.extras, f.targets);
   if (f.ao.p_apply != 0) gr::create_ao_targets(d, f.ao, f.w, f.h, f.uniforms, f.targets.depth_view);
 }
@@ -473,6 +478,7 @@ struct WorldRead {
   std::vector<uint8_t> grade_palette;
   std::vector<float> classic_grade;  // the classic look's grade to the palette (look.hpp)
   ge::brush::LightProbe probe;
+  MaterialsReadPtr materials;  // a 46 map's (world_materials.hpp)
   ModelsRead models;
   // The far land (r_farland: render/far_land.hpp), its mesh built on the read's thread.
   const gr::FarLandKind* far_kind = nullptr;
@@ -528,9 +534,13 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   std::vector<uint8_t> picture_store;
   // Another game's map (classic remix) reads its textures as its own game stores them.
   const GameAdapter& map_game = map.from_game.empty() ? game : adapter_of(map.from_game);
+  // A 46 map's come by its materials, made for the look the world is read in.
+  r->materials =
+      read_materials(files, map.name, map.file, look::look_of(picture) == look::Look::classic);
   const std::vector<ge::brush::MapPicture> pictures =
-      map_game.map_textures(map_game, files, map.name, map.file, picture_store);
-  source.pictures = &pictures;
+      r->materials ? std::vector<ge::brush::MapPicture>{}
+                   : map_game.map_textures(map_game, files, map.name, map.file, picture_store);
+  source.pictures = r->materials ? &materials_pictures(*r->materials) : &pictures;
   // The 3D-card renderers' own mips beside the map's, for `vid_ref gl`.
   {
     const ge::classic::content::Profile* from =
@@ -591,6 +601,10 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   ba::night_over(r->night, map.name);
   r->dark = ba::dark_sky(r->sky, r->scene.map.family);
   r->top_y = r->scene.maxs[1];
+  if (r->materials && !read_materials_scene(*r->materials, files, r->scene.map, r->sky, error)) {
+    error = "the map " + map.name + " cannot be drawn by its materials: " + error;
+    return nullptr;
+  }
   bool known = true;
   r->far_kind = ba::far_land_for(r->sky, map.name, picture.far_land, &known);
   if (!known) {
@@ -684,6 +698,10 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     gr::create_far_land(d, f.pipelines, f.far, f.layout);
     if (read.far_kind != nullptr)
       gr::set_far_land(d, f.far, *read.far_kind, read.far_site, read.far_mesh);
+    if (read.materials) {
+      f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
+                                     f.skypass, f.format);
+    }
   } else if (step == 3) {
     GE_ZONE("load.models");
     create_models(d, f.pipelines, f.models, f.layout, std::move(read.models));
@@ -834,7 +852,10 @@ bool world_stale(const WorldDraw& f) {
   const look::Picture& b = *f.picture;
   return a.ce.textures != b.ce.textures || a.ce.models != b.ce.models ||
          a.ce.rebake != b.ce.rebake || a.ce.bloom != b.ce.bloom || a.bloom != b.bloom ||
-         a.far_land != b.far_land;
+         a.far_land != b.far_land ||
+         // A 46 map is read for one look: the other look asks for it again.
+         (f.materials &&
+          materials_classic(*f.materials) != (look::look_of(b) == look::Look::classic));
 }
 
 namespace {
@@ -866,6 +887,32 @@ void world_sun(const WorldDraw& f, gr::FrameView view, double out[3]) {
   gr::sun_direction(view, out);
 }
 
+namespace {
+
+// A 46 MAP'S CLASSIC PICTURE as the frame: its materials' own draw at the surface's size, shown
+// as the display showed it, the overlay over it. The player's `gamma` (under 1 brightens) is the
+// display's turned over.
+void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view,
+                          const ge::ui::DrawList& overlay, const wgpu::TextureView& target) {
+  GE_ZONE("world.classic_picture");
+  f.rec.begin_frame(d);
+  const double gamma = f.picture->gamma > 0 ? 1.0 / f.picture->gamma : 1.0;
+  prepare_materials_classic(d, *f.materials, f.scene.map, materials_view(view, f.out_w, f.out_h),
+                            gamma);
+  wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
+  encode_materials_classic(d, *f.materials, f.pipelines, f.rec, e, target);
+  if (overlay.size() > 0) {
+    gr::prepare_ui(d, f.ui, overlay, f.out_w, f.out_h);
+    gr::encode_ui(f.ui, f.pipelines, f.rec, e, target);
+  }
+  f.rec.end_frame(e);
+  const wgpu::CommandBuffer c = e.Finish();
+  d.queue.Submit(1, &c);
+  f.rec.after_submit(d);
+}
+
+}  // namespace
+
 void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFrame& fx,
                 const shooters_edge::view::HandFrame* held, double dt,
                 const ge::ui::DrawList& overlay, const wgpu::TextureView& target) {
@@ -890,6 +937,11 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
               view.heading, view.time_s);
   if (g_ear != nullptr && g_under != nullptr)  // muffled under water (s_underwater)
     hear_under(f.ear, *g_ear, *g_under, fx.screen.medium != effects::Medium::air);
+  // A 46 map in the classic look: the whole frame is its materials' picture.
+  if (f.materials && materials_classic(*f.materials)) {
+    if (f.warm_cubes < 0) draw_classic_picture(d, f, view, overlay, target);
+    return;
+  }
   // The map's own sky (its pick), keeping the eye and the look the caller set.
   const ba::SkyPick sky = dress_world_sky(f, view);
   view.altitude_m = 100;
@@ -899,7 +951,9 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     view.clouds.spread = false;
   }
   ba::Options o = look::world_options(lk, {}, *f.picture, f.stops);
-  if (f.has_map) {  // the software look's light, as the map's game's renderer worked it out
+  // The software look's light, as the map's game's renderer worked it out (a 46 map has no
+  // software look: its classic picture is its materials').
+  if (f.has_map && f.scene.map.family != ge::brush::Family::v46) {
     const ge::classic::content::Profile* light = f.scene.map.family == ge::brush::Family::v38
                                                      ? ge::classic::content::find_profile("q2")
                                                      : &ge::classic::content::q1_profile();
@@ -1014,6 +1068,10 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     // Quake II's world turns its textures twice a second.
     ba::set_texture_rate(f.bsp, f.scene.map.family == ge::brush::Family::v38 ? 2 : ba::kFrameRate);
     ba::prepare_bsp(d, f.bsp, view, o);
+    if (f.materials) {
+      prepare_materials_over(d, *f.materials, f.scene.map, materials_view(view, f.w, f.h), f.staged,
+                             o.brightness);
+    }
     // The far land shows through the sky faces where our sky does (the modern look's own sky), at
     // the skies' top stop.
     const bool far =
@@ -1238,18 +1296,27 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     gr::encode_sky_tables(f.skypass, f.pipelines, f.rec, e);
     if (f.extras) encode_extras_sim(*f.extras, f.pipelines, f.rec, e);
     if (f.has_map) ba::encode_bsp_probe(f.bsp, f.room, f.pipelines, f.rec, e);
+    if (f.materials)
+      encode_materials_portal(d, *f.materials, f.bsp, f.pipelines, f.rec, e, f.frame);
     if (f.has_map) ba::encode_bsp(f.bsp, f.pipelines, f.rec, e, f.targets, f.frame);
     encode_models(f.models, f.pipelines, f.rec, e, f.targets, f.frame);
     if (ao) {  // over the map and its models as drawn, before the sky and what is see-through
       gr::encode_ao(f.ao, f.pipelines, f.rec, e);
       gr::encode_ao_apply(f.ao, f.pipelines, f.rec, e, f.targets.hdr_view);
     }
-    gr::encode_far_land(f.far, f.pipelines, f.rec, e, f.targets, f.frame, false);
-    gr::encode_sky(f.skypass, f.pipelines, f.rec, e, f.targets, f.frame);
-    // The map's cloud from the skies' medium stop up (none to fill under the pack's own sky).
-    if (f.picture->ce.clouds && (f.own_sky || look::cloud_at(f.stops.skies)))
-      gr::encode_clouds(f.clouds, f.pipelines, f.rec, e, f.targets, f.frame, view, f.staged);
-    if (f.has_map) ba::encode_bsp_veil(f.bsp, f.pipelines, f.rec, e, f.targets);
+    // A 46 map's own sky is its material's, played over the frame below: no sky of the engine's
+    // under it, nor its land, cloud or veil.
+    const bool map_sky = f.materials && materials_own_sky(*f.materials) && !f.own_sky;
+    if (!map_sky) {
+      gr::encode_far_land(f.far, f.pipelines, f.rec, e, f.targets, f.frame, false);
+      gr::encode_sky(f.skypass, f.pipelines, f.rec, e, f.targets, f.frame);
+      // The map's cloud from the skies' medium stop up (none to fill under the pack's own sky).
+      if (f.picture->ce.clouds && (f.own_sky || look::cloud_at(f.stops.skies)))
+        gr::encode_clouds(f.clouds, f.pipelines, f.rec, e, f.targets, f.frame, view, f.staged);
+      if (f.has_map) ba::encode_bsp_veil(f.bsp, f.pipelines, f.rec, e, f.targets);
+    }
+    if (f.materials)
+      encode_materials_over(d, *f.materials, f.pipelines, f.rec, e, f.targets, f.frame);
     if (f.extras) encode_extras(*f.extras, f.pipelines, f.rec, e, f.targets, f.frame);
     gr::encode_particles(f.particles, f.pipelines, f.rec, e, f.targets, f.frame);
     gr::encode_explosions(f.explosions, f.pipelines, f.rec, e, f.targets, f.frame);
@@ -1285,6 +1352,10 @@ bool warm_world(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view, int
 }
 
 gr::MorphBurn world_burn(const WorldDraw& f, int entity) { return burn_skin_of(f.burning, entity); }
+
+MaterialsStats world_materials_stats(const WorldDraw& w) {
+  return w.materials ? materials_stats(*w.materials) : MaterialsStats{};
+}
 
 void set_air_draws(WorldDraw& f, int n) {
   if (f.extras) set_extras_air_draws(*f.extras, n);
