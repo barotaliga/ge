@@ -185,6 +185,13 @@ struct Scene {
   std::string name;
   Map map;
   Atlas textures;  // sRGB colours, every mip the file stores
+  // Where the atlas keeps the textures a second time as a 3D-card renderer uploaded them
+  // (`TextureSource::box_gamma`): the row of mip 0 that copy starts at, half the atlas's height;
+  // 0 with none. A texture's place there is its rectangle moved down by this.
+  uint32_t box_row = 0;
+  // A liquid's faces are cut on the 3D-card renderers' ripple grid (TextureSource::warp_grid).
+  bool warp_grid = false;
+  float warp_reach = 8;  // that ripple's most, texels (TextureSource::warp_reach)
   // THE RELIEF (TextureSource::surface): the textures' surfaces in the same places and mips as
   // `textures`, each texel the normal's x and y in tangent space (128 flat; +Y up the picture), the
   // height (255 the top) and the roughness, linear bytes; a texture with none is flat at the top
@@ -282,6 +289,19 @@ struct TextureSource {
   // A lamp's texture (`Texture::lamp`: a face that lights the room, family 38) glows in its bright
   // texels (the atlas's alpha 255, as the palette's fullbright range does in 29 and BSP2).
   bool lamps = false;
+  // THE 3D-CARD RENDERERS' MIPS (0: none). Over 0, the atlas also holds every texture as those
+  // renderers uploaded it, under the textures themselves (`Scene::box_row`): each texel's colour
+  // raised to this power over the palette's 256 steps ((c + 1) / 256 to the power, to the nearest
+  // step), and each mip the mean of the four texels above it, a byte at a time, rounded down:
+  // never the map's own mips, which are sharper.
+  double box_gamma = 0;
+  // THE 3D-CARD RENDERERS' RIPPLE GRID (0: none), map units: a liquid's face is cut on it
+  // (warp_grid.hpp) so the GL look can ripple the liquid at the pieces' corners alone, as those
+  // renderers did; `warp_centre`: each piece fanned from a point at its middle. Every other look
+  // draws the same face from more triangles.
+  double warp_grid = 0;
+  bool warp_centre = false;
+  double warp_reach = 8;  // the ripple's most, texels
 };
 // A texel of `Scene::surface` where a texture has no relief: flat, at the top, fairly rough.
 inline constexpr uint8_t kFlatSurface[4] = {128, 128, 255, 191};

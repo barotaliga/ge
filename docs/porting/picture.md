@@ -137,6 +137,18 @@ in `bsp.wgsl`; each game's numbers in its content row: `gl_gamma`, `gl_light_gai
 - **The light:** Quake's luxel is its byte times 264 over 128, clipped at 255 (a texel never
   brighter than painted); Quake II's unchanged.
 - **No texel lights itself**, and the picture is not pulled to the palette at the end.
+- **Its own mips** (`TextureSource::box_gamma`, the atlas's lower half from `Scene::box_row`): the
+  3D card never saw the map's own smaller pictures. Each texture is brightened by the game's
+  gamma first, then every smaller level is the mean of four texels of the one above, byte by
+  byte, rounded down; the filter reads those bytes as they are.
+- **Liquids rippled on a grid** (`warp_grid.hpp`, the content row's `gl_warp_grid`,
+  `gl_warp_centre`, `gl_warp_reach`): a liquid's face is cut along a world grid (Quake's 128
+  units, a fan from the piece's first corner; Quake II's 64, a fan from the piece's middle) and
+  the ripple is worked out at each corner off a 256-step sine table, 8 texels of reach in Quake
+  and 4 in Quake II, straight between corners; the software look ripples per pixel.
+- **Quake's wave clock** (`Options::wave_clock`): its 3D-card renderer scrolls the sky and
+  ripples the water on the program's own clock, not the level's, so a picture compared with it
+  takes that clock from the original's state (`state.realtime`, the `se-original` lab).
 
 **Quake II's see-through water, in both looks:** a warped face its map marks a third or two
 thirds opaque is drawn in the see-through pass at that opacity, face by face, the rest of its kind
