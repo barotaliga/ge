@@ -490,6 +490,73 @@ THE STREAM KEY is the player's secret. It is typed into the game's settings, kep
 operating system's keychain, never written to a log, a capture, a config file, a crash report or
 a diagnostic (diagnostics print `rtmp://…/<key hidden>`), and never in the tree.
 
+## Export to a game's own demos (M23m)
+
+A replay file holds a whole match, every player's side of it; a game's own demo format holds one
+player's eye of one level. `replay export` is the cut between the two, the same command for every
+game (`engine/replay/export.hpp`, the toolkit's `replay` group):
+
+```
+<game>_cli replay export <file.ged|file.geds> [--player=<name|id>] [--as=<extension>] [--out=<dir>] [--list]
+```
+
+- **The cut.** A series' entries in play order; inside a replay file, each level the game finds
+  (normally one a file; a recording kept across a map change holds several); in a level, every
+  player whose eye the file holds, or the one `--player` names (a name in any case, or the
+  player's number). One demo a level a player.
+- **The names.** `<stem>[-<entry>][-<level>]-<map>-<player>.<extension>`: the entry's place in a
+  series and the level's place in a file of several, two digits each; the map and the player in
+  lower-case letters, digits and `_`; a player with no name is `player<id>`; a second file of the
+  same name takes `-2`.
+- **The game's half** is a `DemoFormat`: whether a file is its own (asked of the bytes, tried in
+  order), the formats it can be written as (the default first; `--as` picks another), its levels,
+  a level's players, and one view written. The engine never reads a track's contents and the game
+  never names a file. A level is passed by its place, since some games' clocks restart at each.
+- **What a format lacks.** A writer says what it approximated, a line a thing; the command passes
+  each on as a note beside its file. An entry, a level or a view that fails alone is left out
+  with a warning and the rest still exports; a player in no level, or a file no linked game
+  takes, is an error that names the players or the game.
+- **Who runs it.** A game's CLI hands the command its writers (`Spec::demo_formats`, offered as
+  `demo-export`). `ge` links no game, so `ge replay export` says to run the game's CLI.
+
+## Merging views (M23n)
+
+Old matches survive as one demo a player a level, each on its own clock, started when its player
+pressed record. `replay merge` makes one file of them that plays as one match with the eyes that
+exist (`engine/replay/sync.hpp`, `merge.hpp`, the toolkit's `replay` group):
+
+```
+<game>_cli replay merge <series.geds> <demo> <demo>... [--title=<text>]
+```
+
+- **The game's half** is a `ViewReader`: a demo read into a replay file, the level it shows, and
+  a `ViewTimeline`, which is all the sync sees: the server's time where packets carry it, events
+  every view sees at one moment (each a key the game makes equal across views: the match's start,
+  a frag line, an item coming back), and players' paths (the view's own and those it saw, each with the grain of its
+  coordinates; a hole of more than a second is a break). A recording kept across a map change
+  gives a view a level.
+- **The sync, in order of trust.** *The server's clock*: the offset is the median of server time
+  less the view's own, exact. *Shared events*: every pair of equal keys proposes an offset; the
+  100 ms window holding the most of the view's events wins if it has at least three and twice its
+  nearest rival (an item that returns every thirty seconds fits many offsets and so places
+  nothing alone). *Players seen twice*: the view's own player's path is slid against the same
+  player as another view saw him, ten seconds at a time, to the millisecond; a fit counts only
+  when the paths lie within 16 units at one offset and clearly apart a quarter of a second either
+  side, so a player standing still proves nothing. Fits early and late in a match give the drift
+  between two clocks as a line through them.
+- **The timeline** is the server's clock when any view carries it, else the first view's own
+  time. Views are placed one at a time against those already placed; a view nothing ties to the
+  rest stays in the file, unplaced, and the command says why.
+- **Confidence a span.** Each placed view lists the stretches of the timeline where its sync is
+  confirmed: 1 round clock samples, 0.6 to 0.9 for five seconds each side of an agreeing event
+  (more events, more sure), 0.5 to 1 over a fitted stretch of path (nearer paths, more sure).
+  A viewer switches eye only where both views' confidence passes a floor (`can_switch`);
+  elsewhere that eye is out of reach. Gaps stay gaps.
+- **The file** is a series of kind `views`: every entry a view's replay file, unchanged, grouped
+  by level; the sync is lines of the series' meta (`level.<l>`, `view.<n>`, `sync.<n>`), read
+  back by `read_views`. It lives in the meta and not in a track so a split still gives back the
+  very files that went in.
+
 ## Spectating by inputs (M23f)
 
 The deterministic engine has a far cheaper broadcast than video: stream the INPUTS. A player's
@@ -526,6 +593,7 @@ environment or the game's own settings, never hard-coded in the engine.
 | `gpu-capture-live` | Does the live capture take every frame and its sound in real time, in sync, with no frame waiting on it? | M23d3 |
 | `screenshot` | How small is a screenshot in each format at a quality, how much does it lose, and how long does it take to pack? | M23k |
 | `stream` | Does an RTMP session to a test ingest in the lab carry every frame, does the bitrate follow a narrowed link and recover, and is the key never printed? | M23e |
+| `replay-sync` | How near the truth does the sync place each kind of recording of a made match (server clock, shared events, players seen twice, a fast clock, a late start), and how much of the match is confirmed for a switch of eye? | M23n |
 | `spectate` | Do spectators through a relay over every network preset step to the player's digest, how late, and at how many bytes a second? | M23f |
 | `se-highlights` | Which moments of a demo are worth watching again, does the finder find each one, and does the play bar show them where they happened? | M23i |
 | `discord` | Against a stand-in Discord client in the lab: the handshake, the activity set and cleared, a join request answered? | M23g |

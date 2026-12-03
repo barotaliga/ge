@@ -55,6 +55,9 @@ enum class PlayerMove : uint8_t {
   original,  // the original move (framemove.hpp): the server's own step
 };
 
+struct FrameSteps;    // framemove.hpp
+struct PhysicsSteps;  // physics.hpp
+
 // The server's settings: the move's (sent to clients) and the loop's own.
 struct ServerSettings {
   MoveSettings move;
@@ -84,6 +87,13 @@ struct ServerSettings {
   bool nostep = false;     // sv_nostep: no stepping up
   float rollangle = 2;     // v_rollangle: the body's roll at speed, degrees
   float rollspeed = 200;   // v_rollspeed: the sideways speed that rolls it fully, units/s
+  // THE ORIGINAL MOVE a game keeps for itself (framemove.hpp, `FrameSteps`): the kit's three
+  // steps hand each call to it, so the game's players never feel a change to the steps there.
+  // Null: the kit's own.
+  const FrameSteps* frame_steps = nullptr;
+  // THE ENTITIES' PHYSICS a game keeps for itself (physics.hpp, `PhysicsSteps`): the physics
+  // frame and each of its rules here hand their call to it. Null: the kit's own.
+  const PhysicsSteps* physics = nullptr;
   // The aim help's leeway (aim_help.hpp) for a player granted it: units at the target.
   float aimhelp_x = 24;  // sv_aimhelp_x: sideways
   float aimhelp_y = 48;  // sv_aimhelp_y: up and down

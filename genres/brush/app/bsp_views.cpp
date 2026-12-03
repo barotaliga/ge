@@ -55,6 +55,7 @@ void stage(BspView& v, const r::FrameUniforms& main, const float vp[16], const f
 void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipelines,
                r::FrameRecorder& rec, wgpu::CommandEncoder& encoder, int part, int parts,
                const char* label = "bsp.views") {
+  if (!world_look_made(d)) return;  // no pipeline of the staged look in this load (said once)
   wgpu::RenderPassColorAttachment colours[3]{};
   colours[0].view = v.colour_view;
   colours[1].view = v.motion_view;

@@ -2,19 +2,21 @@
 // `world_entries`): every pipeline of the world is compiled from an entry point that reaches only
 // its own look's code, so the source a GPU's compiler is handed for one look holds nothing of
 // another, and a look added to the shader grows no other look's pipeline. The shader compiler
-// emits what an entry reaches and no more, so the walk here (the call graph of the embedded text,
-// from each entry) is what each pipeline is made of. Held: every entry exists and its two stages
-// pass the same values; no look reaches another's functions; the lit frame reaches no lightmap,
-// rebake or weather code; no pipeline is cut by a constant (a constant leaves the folded code in
-// the source); and each entry stays inside its budget of bytes.
+// emits what an entry reaches and no more, so the walk here (engine/shader's `reach` over the
+// embedded text, from each entry) is what each pipeline is made of. Held: every entry exists and
+// its two stages pass the same values; no look reaches another's functions; the lit frame reaches
+// no lightmap, rebake or weather code; no pipeline is cut by a constant (a constant leaves the
+// folded code in the source); each entry has its own `#budget` line in the shader and stays
+// inside it; and the module a load makes for a look (the text pruned to the set's entries) holds
+// no other look's code, a load asking for the set of the look in force alone.
 //
 // ge:summary Tests that each of the brush world's pipelines reaches only its own look's shader code
 // ge:keywords test brush bsp shader wgsl entry-point call-graph reach look budget world_entries
-// ge:keywords world_shader override pipeline-variant
+// ge:keywords world_shader override pipeline-variant looks_for looks_of pruned set-a-look
 // ge:skill brush testing
+#include <algorithm>
 #include <cctype>
 #include <cstddef>
-#include <map>
 #include <set>
 #include <string>
 #include <string_view>
@@ -22,78 +24,64 @@
 
 #include "brush/app/bsp_draw.hpp"
 #include "check.hpp"
+#include "shader/features.hpp"
+#include "shader/reach.hpp"
 
 namespace {
 
 namespace ba = ge::brush::app;
+namespace sh = ge::shader;
 
-bool word_char(char c) { return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '_'; }
-
-// A function of the shader: what stands between its name and its body, and its body.
-struct Function {
-  std::string_view head;
-  std::string_view body;
+// The world's shader as a pipeline's module is made from it: the directive lines gone, read
+// into its declarations once.
+struct World {
+  sh::Declared declared;
+  std::string text;
+  sh::Module module;
 };
+const World& world() {
+  static const World w = [] {
+    World out;
+    out.declared = sh::declared(ba::world_shader());
+    out.text = sh::cut(ba::world_shader(), std::vector<std::string>{}).text;
+    out.module = sh::parse_module(out.text);
+    return out;
+  }();
+  return w;
+}
 
-// Every function of `text` by name.
-std::map<std::string, Function, std::less<>> functions_of(std::string_view text) {
-  std::map<std::string, Function, std::less<>> out;
-  size_t at = 0;
-  while ((at = text.find("fn ", at)) != std::string_view::npos) {
-    if (at > 0 && word_char(text[at - 1])) {
-      at += 3;
-      continue;
-    }
-    size_t name = at + 3;
-    size_t end = name;
-    while (end < text.size() && word_char(text[end])) ++end;
-    const size_t open = text.find('{', end);
-    if (open == std::string_view::npos) break;
-    size_t close = open;
-    for (int depth = 0; close < text.size(); ++close) {
-      if (text[close] == '{') ++depth;
-      if (text[close] == '}' && --depth == 0) break;
-    }
-    out[std::string(text.substr(name, end - name))] = {text.substr(end, open - end),
-                                                       text.substr(open, close + 1 - open)};
-    at = close;
-  }
+using Names = std::set<std::string, std::less<>>;
+
+// The functions `entry` reaches, itself among them.
+Names reached(std::string_view entry) {
+  const sh::Reach got = sh::reach(world().text, world().module, entry);
+  return {got.functions.begin(), got.functions.end()};
+}
+
+size_t bytes_of(std::string_view entry) {
+  return sh::reach(world().text, world().module, entry).bytes;
+}
+
+// Every function the shader declares.
+Names functions() {
+  Names out;
+  for (const sh::Declaration& d : world().module.declarations)
+    if (d.kind == sh::DeclKind::function) out.insert(d.name);
   return out;
 }
 
-// The functions `from` reaches, itself among them.
-std::set<std::string, std::less<>> reached(const std::map<std::string, Function, std::less<>>& all,
-                                           std::string_view from) {
-  std::set<std::string, std::less<>> seen;
-  std::vector<std::string> todo{std::string(from)};
-  while (!todo.empty()) {
-    const std::string name = std::move(todo.back());
-    todo.pop_back();
-    const auto f = all.find(name);
-    if (f == all.end() || !seen.insert(name).second) continue;
-    const std::string_view body = f->second.body;
-    for (size_t i = 0; i < body.size();) {
-      if (!word_char(body[i])) {
-        ++i;
-        continue;
-      }
-      size_t end = i;
-      while (end < body.size() && word_char(body[end])) ++end;
-      size_t next = end;
-      while (next < body.size() && body[next] == ' ') ++next;
-      if (next < body.size() && body[next] == '(') todo.emplace_back(body.substr(i, end - i));
-      i = end;
-    }
+// What stands between a function's name and its body: its parameters and what it returns.
+std::string_view head_of(std::string_view name) {
+  for (const sh::Declaration& d : world().module.declarations) {
+    if (d.kind != sh::DeclKind::function || d.name != name) continue;
+    const std::string_view all = std::string_view(world().text).substr(d.begin, d.end - d.begin);
+    const size_t from = all.find(name) + name.size();
+    return all.substr(from, all.find('{') - from);
   }
-  return seen;
+  return {};
 }
 
-size_t bytes_of(const std::map<std::string, Function, std::less<>>& all,
-                const std::set<std::string, std::less<>>& names) {
-  size_t n = 0;
-  for (const std::string& name : names) n += all.find(name)->second.body.size();
-  return n;
-}
+bool word_char(char c) { return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '_'; }
 
 // The word after `mark` in `head`, e.g. the type after "->" or after the parameter's ':'.
 std::string word_after(std::string_view head, std::string_view mark) {
@@ -104,6 +92,21 @@ std::string word_after(std::string_view head, std::string_view mark) {
   size_t end = at;
   while (end < head.size() && word_char(head[end])) ++end;
   return std::string(head.substr(at, end - at));
+}
+
+// The entries of one set of the world's pipelines, as a load asks the shader for them.
+std::vector<std::string_view> entries_of(uint32_t set) {
+  std::vector<std::string_view> out;
+  for (const ba::WorldEntry& e : ba::world_entries()) {
+    if (ba::looks_of(e.look) != set) continue;
+    out.emplace_back(e.vertex);
+    out.emplace_back(e.fragment);
+  }
+  if (set == ba::kLooksSoft) {
+    out.emplace_back("fs_ids");
+    out.emplace_back("fs_ids_over");
+  }
+  return out;
 }
 
 // The code of one look alone: what no pipeline of another look may reach.
@@ -130,31 +133,33 @@ const std::set<std::string_view>& own_of(ba::WorldLook look) {
   return kModernOnly;
 }
 
+TEST(the_shader_reads_whole) {
+  CHECK(world().declared.faults.empty());
+  CHECK(world().module.faults.empty());
+}
+
 TEST(every_pipeline_has_its_two_entries_and_they_pass_the_same_values) {
-  const auto all = functions_of(ba::world_shader());
+  const Names all = functions();
   CHECK(ba::world_entries().size() == size_t(7));
   for (const ba::WorldEntry& e : ba::world_entries()) {
-    const auto vs = all.find(std::string_view(e.vertex));
-    const auto fs = all.find(std::string_view(e.fragment));
-    CHECK_MSG(vs != all.end(), e.vertex);
-    CHECK_MSG(fs != all.end(), e.fragment);
-    if (vs == all.end() || fs == all.end()) continue;
+    CHECK_MSG(all.contains(std::string_view(e.vertex)), e.vertex);
+    CHECK_MSG(all.contains(std::string_view(e.fragment)), e.fragment);
     // What the vertex stage writes is the struct the fragment stage reads: no value is written
     // for a pipeline that drops it.
-    const std::string wrote = word_after(vs->second.head, "->");
-    const std::string read = word_after(fs->second.head, ":");
+    const std::string wrote = word_after(head_of(e.vertex), "->");
+    const std::string read = word_after(head_of(e.fragment), ":");
     CHECK_MSG(!wrote.empty() && wrote == read, e.label);
   }
 }
 
 TEST(a_look_s_pipeline_reaches_no_other_look_s_code) {
-  const auto all = functions_of(ba::world_shader());
+  const Names all = functions();
   for (const std::set<std::string_view>* set : {&kSoftOnly, &kGlOnly, &kModernOnly}) {
     for (std::string_view name : *set) CHECK_MSG(all.contains(name), std::string(name).c_str());
   }
   for (const ba::WorldEntry& e : ba::world_entries()) {
     for (const char* entry : {e.vertex, e.fragment}) {
-      const auto got = reached(all, entry);
+      const Names got = reached(entry);
       for (const std::set<std::string_view>* other : {&kSoftOnly, &kGlOnly, &kModernOnly}) {
         if (other == &own_of(e.look)) continue;
         for (std::string_view name : *other) {
@@ -169,19 +174,18 @@ TEST(a_look_s_pipeline_reaches_no_other_look_s_code) {
 TEST(each_look_reaches_its_own_code) {
   // The lists above name live code: a look that stopped reaching its own would pass the test
   // before this one for nothing.
-  const auto all = functions_of(ba::world_shader());
-  CHECK(reached(all, "fs_soft").contains("soft_texel"));
-  CHECK(reached(all, "fs_over_soft").contains("soft_blend"));
-  CHECK(reached(all, "fs_gl").contains("gl_filtered"));
-  CHECK(reached(all, "vs_gl").contains("gl_ripple"));
-  CHECK(reached(all, "fs_modern").contains("weathered"));
-  CHECK(reached(all, "fs_modern").contains("real_time"));
-  CHECK(reached(all, "fs_lit").contains("real_time"));
+  CHECK(reached("fs_soft").contains("soft_texel"));
+  CHECK(reached("fs_over_soft").contains("soft_blend"));
+  CHECK(reached("fs_gl").contains("gl_filtered"));
+  CHECK(reached("vs_gl").contains("gl_ripple"));
+  CHECK(reached("fs_modern").contains("weathered"));
+  CHECK(reached("fs_modern").contains("real_time"));
+  CHECK(reached("fs_lit").contains("real_time"));
 }
 
 TEST(the_lit_frame_reaches_no_lightmap_rebake_or_weather_code) {
-  const auto all = functions_of(ba::world_shader());
-  const auto got = reached(all, "fs_lit");
+  const Names all = functions();
+  const Names got = reached("fs_lit");
   for (std::string_view name : kNotLit) {
     CHECK_MSG(all.contains(name), std::string(name).c_str());
     CHECK_MSG(!got.contains(name), ("fs_lit reaches " + std::string(name)).c_str());
@@ -191,40 +195,87 @@ TEST(the_lit_frame_reaches_no_lightmap_rebake_or_weather_code) {
 TEST(no_pipeline_is_cut_by_a_constant) {
   // An override folds its branches but leaves them in the source the GPU's compiler gets, and the
   // folded copy is new code to that compiler: a look is an entry point, never a constant.
-  const std::string_view text = ba::world_shader();
-  size_t at = 0;
-  while ((at = text.find("override", at)) != std::string_view::npos) {
-    const bool word = (at == 0 || !word_char(text[at - 1])) &&
-                      (at + 8 >= text.size() || !word_char(text[at + 8]));
-    CHECK_MSG(!word, "bsp.wgsl declares an override");
-    at += 8;
+  for (const sh::Declaration& d : world().module.declarations)
+    CHECK_MSG(d.kind != sh::DeclKind::overridden, ("bsp.wgsl declares override " + d.name).c_str());
+}
+
+TEST(each_entry_has_its_budget_line_and_stays_inside_it) {
+  // The lines are the shader's own (`#budget`, held by make shaders-check too): an entry with no
+  // line of its own would be held only to the default every shader gets, far over what a classic
+  // look's pipeline is.
+  std::vector<std::string_view> entries;
+  for (uint32_t set : {ba::kLooksModern, ba::kLooksGl, ba::kLooksSoft})
+    for (std::string_view e : entries_of(set))
+      if (std::find(entries.begin(), entries.end(), e) == entries.end()) entries.push_back(e);
+  CHECK(entries.size() == size_t(12));
+  for (std::string_view entry : entries) {
+    const auto& lines = world().declared.budgets;
+    const bool own = std::any_of(lines.begin(), lines.end(),
+                                 [&](const sh::Budget& b) { return b.entry == entry; });
+    CHECK_MSG(own, ("bsp.wgsl has no #budget line for " + std::string(entry)).c_str());
+    const size_t budget = sh::budget_of(world().declared, "", entry);
+    const size_t got = bytes_of(entry);
+    CHECK_MSG(got > 0 && got <= budget, (std::string(entry) + " reaches " + std::to_string(got) +
+                                         " bytes, its budget is " + std::to_string(budget))
+                                            .c_str());
+    CHECK_MSG(budget < sh::kDefaultBudgetBytes, std::string(entry).c_str());
+  }
+  // The classic looks are a fraction of the modern one: what the cut is for.
+  CHECK(bytes_of("fs_gl") * 2 < bytes_of("fs_modern"));
+  CHECK(bytes_of("fs_soft") * 2 < bytes_of("fs_modern"));
+}
+
+TEST(a_set_s_module_holds_its_own_look_alone) {
+  // The text a load hands the GPU's compiler for one set: pruned to what the set's entries
+  // reach, so no function of another look is in it at all, and a classic look's is well under
+  // half the whole shader.
+  const Names all = functions();
+  for (uint32_t set : {ba::kLooksModern, ba::kLooksGl, ba::kLooksSoft}) {
+    const std::vector<std::string_view> entries = entries_of(set);
+    const std::string text = sh::pruned(world().text, entries);
+    const sh::Module module = sh::parse_module(text);
+    CHECK(module.faults.empty());
+    Names kept;
+    for (const sh::Declaration& d : module.declarations)
+      if (d.kind == sh::DeclKind::function) kept.insert(d.name);
+    Names wanted;
+    for (std::string_view e : entries)
+      for (const std::string& f : reached(e)) wanted.insert(f);
+    CHECK_MSG(kept == wanted, ("set " + std::to_string(set)).c_str());
+    for (const ba::WorldEntry& e : ba::world_entries()) {
+      if (ba::looks_of(e.look) == set) continue;
+      CHECK_MSG(!kept.contains(std::string_view(e.fragment)), e.fragment);
+    }
+    if (set != ba::kLooksModern) CHECK(text.size() * 2 < world().text.size());
+    CHECK(text.size() < world().text.size());
   }
 }
 
-TEST(each_entry_stays_inside_its_budget) {
-  // The bytes of the functions an entry reaches (the embedded text: no comments, no indents), a
-  // sixth of headroom over what each measured when the shader was cut. Past it: the look grew;
-  // see that the growth is the look's own, then move its line.
-  struct Budget {
-    const char* entry;
-    size_t bytes;
-  };
-  const Budget budgets[] = {
-      {"vs_modern", 1850},  {"vs_gl", 2150},           {"vs_soft", 1950}, {"fs_lit", 34900},
-      {"fs_modern", 45900}, {"fs_over_modern", 46300}, {"fs_gl", 14800},  {"fs_over_gl", 15600},
-      {"fs_soft", 18500},   {"fs_over_soft", 20100},
-  };
-  const auto all = functions_of(ba::world_shader());
-  for (const Budget& b : budgets) {
-    const size_t got = bytes_of(all, reached(all, b.entry));
-    CHECK_MSG(got <= b.bytes, (std::string(b.entry) + " reaches " + std::to_string(got) +
-                               " bytes, its budget is " + std::to_string(b.bytes))
-                                  .c_str());
-  }
-  // The classic looks are a fraction of the modern one: what the cut is for.
-  const size_t modern = bytes_of(all, reached(all, "fs_modern"));
-  CHECK(bytes_of(all, reached(all, "fs_gl")) * 2 < modern);
-  CHECK(bytes_of(all, reached(all, "fs_soft")) * 2 < modern);
+TEST(a_load_asks_for_the_set_of_the_look_in_force) {
+  ba::Scene plain;  // no palette indices, no colourmap: the software look cannot be drawn
+  ba::Scene indexed;
+  indexed.palette_indices.levels.emplace_back(4, uint8_t{0});
+  indexed.colormap.levels.emplace_back(4, uint8_t{0});
+  CHECK(!ba::soft_scene(plain));
+  CHECK(ba::soft_scene(indexed));
+  ba::Options o;
+  o.mode = ba::Mode::v2;
+  o.software = true;  // read by the classic mode alone
+  CHECK(ba::looks_for(o, indexed) == ba::kLooksModern);
+  o.mode = ba::Mode::classic;
+  CHECK(ba::looks_for(o, indexed) == ba::kLooksSoft);
+  CHECK(ba::looks_for(o, plain) == ba::kLooksGl);
+  o.software = false;
+  CHECK(ba::looks_for(o, indexed) == ba::kLooksGl);
+  // Every pipeline belongs to one set, and the three sets are all there is.
+  uint32_t seen = 0;
+  for (const ba::WorldEntry& e : ba::world_entries()) seen |= ba::looks_of(e.look);
+  CHECK(seen == ba::kLooksAll);
+  CHECK(ba::looks_of(ba::WorldLook::lit) == ba::looks_of(ba::WorldLook::modern));
+  // A world not made yet has no set; asking for none is always answered.
+  const ba::BspDraw none;
+  CHECK(ba::world_looks_made(none, 0));
+  CHECK(!ba::world_looks_made(none, ba::kLooksGl));
 }
 
 }  // namespace

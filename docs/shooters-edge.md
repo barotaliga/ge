@@ -521,6 +521,11 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/Games/classic --size=2
   (`world_look`); the software look's are made only for a map with its palette data. A look is
   never cut by a constant: a constant leaves the folded code in the source a GPU's compiler is
   handed (`docs/goals/M75.md`; held by `tests/brush_bsp_shader_test.cpp`).
+  A map's load makes the pipelines of the look in force alone (`looks_for`: the modern look's
+  three, the OpenGL look's two or the software look's four), each set from the shader pruned to
+  its own entries; `r_quality` moved across 0 or `vid_ref` changed inside a map adds the other
+  look's as a load step before its first frame (`world_draw.cpp`'s `world_look_step`), so no
+  pipeline is made in a frame.
   A light wholly in its cube's shadow is skipped before its highlight. The same pixels again.
 
 ### Watching a demo

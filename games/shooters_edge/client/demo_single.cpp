@@ -465,10 +465,11 @@ bool read_single_messages(Demo& d, DemoMsg& m, std::string& error) {
           m.u8();
           m.str();
           break;
-        case kUpdateFrags:
-          m.u8();
-          m.i16();
+        case kUpdateFrags: {
+          const int slot = m.u8();
+          s.frags_set.emplace_back(slot, m.i16());
           break;
+        }
         case kClientData:
           client_data(s, m);
           break;

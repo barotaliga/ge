@@ -46,6 +46,23 @@
 #include "render/wgsl/mirror.wgsl"
 #include "render/wgsl/room_probe.wgsl"
 
+// WHAT EACH ENTRY MAY REACH, bytes of this text (`ge shader sizes`; make shaders-check holds
+// them): about an eighth over what each reached when its line was written. An entry past its
+// line grew: see that the growth is its own look's, then move the line. A look added to this
+// shader moves no other look's line.
+#budget vs_modern 4700
+#budget fs_lit 44000
+#budget fs_modern 56500
+#budget fs_over_modern 57000
+#budget vs_gl 5100
+#budget fs_gl 20000
+#budget fs_over_gl 21000
+#budget vs_soft 4900
+#budget fs_soft 24500
+#budget fs_over_soft 26500
+#budget fs_ids 600
+#budget fs_ids_over 1400
+
 struct Bsp {
   // mode (0 classic, 1 v2), lighting (0 lightmaps, 1 lights, 2 rebaked), lights, ambient
   info: vec4f,

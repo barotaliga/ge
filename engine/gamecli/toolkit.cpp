@@ -35,6 +35,8 @@ int run_toolkit(Ctx& ctx) {
     for (const toolkit::Flag& f : row->flags)
       if (f.name == name) call.flags.emplace_back(name, value);
   call.tool = ctx.spec.tool;
+  call.demo_formats = ctx.spec.demo_formats;
+  call.view_readers = ctx.spec.view_readers;
   const toolkit::Outcome o = toolkit::run_row(*row, call);
   std::ostringstream out;
   const int code = toolkit::emit(std::string(ctx.spec.cli) + " " + ctx.command, o, ctx.json, out);

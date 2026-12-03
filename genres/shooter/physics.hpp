@@ -65,6 +65,23 @@ constexpr double kNewMissileDt = 0.05;  // s a new missile runs ahead
 constexpr const char* kSoundSplash = "misc/h2ohit1.wav";
 constexpr const char* kSoundLand = "demon/dland2.wav";
 
+// A game's own physics (`ServerSettings::physics`): the frame and every rule of it below and of
+// push.hpp, each handed its call whole.
+struct PhysicsSteps {
+  bool (*run_think)(Server& sv, int e, double dt);
+  void (*run_entity)(Server& sv, int e, double dt);
+  void (*physics_toss)(Server& sv, int e, double dt, HullTrace* last);
+  void (*physics_step)(Server& sv, int e, double dt);
+  int (*fly_move)(Server& sv, int e, float time, HullTrace* wall);
+  HullTrace (*push_entity)(Server& sv, int e, Vec3f push);
+  void (*check_water_transition)(Server& sv, int e);
+  void (*bound_velocity)(Server& sv, int e);
+  void (*run_new_missile)(Server& sv);
+  void (*physics_frame)(Server& sv, double frametime);
+  void (*physics_pusher)(Server& sv, int e, double dt);
+  bool (*push_move)(Server& sv, int pusher, Vec3f move);
+};
+
 // Thinks as due within `dt`; false when the think removed the entity.
 bool run_think(Server& sv, int e, double dt);
 

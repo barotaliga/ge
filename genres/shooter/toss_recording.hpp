@@ -25,6 +25,7 @@
 #include <string_view>
 #include <vector>
 
+#include "shooter/physics.hpp"
 #include "shooter/recording.hpp"
 
 namespace ge::shooter {
@@ -76,6 +77,8 @@ struct TossReplay {
   int failed = 0;
 };
 
-TossReplay replay_toss(const TossRecording& rec, const TossFlight& flight);
+// On the kit's physics, or on a game's own (`steps`).
+TossReplay replay_toss(const TossRecording& rec, const TossFlight& flight,
+                       const PhysicsSteps* steps = nullptr);
 
 }  // namespace ge::shooter

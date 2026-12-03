@@ -44,6 +44,7 @@ int trace_kind(const Edict& ed) {
 }  // namespace
 
 HullTrace push_entity(Server& sv, int e, Vec3f push) {
+  if (sv.set.physics != nullptr) return sv.set.physics->push_entity(sv, e, push);
   Edict& ed = ent(sv, e);
   const Vec3f end = ed.origin + push;
   const bool lag = sv.lag_push != nullptr && sv.lag_push(sv.lag_push_ctx, sv, e, true);
@@ -71,6 +72,7 @@ void physics_noclip(Server& sv, int e, double dt) {
 }  // namespace
 
 bool run_think(Server& sv, int e, double dt) {
+  if (sv.set.physics != nullptr) return sv.set.physics->run_think(sv, e, dt);
   for (;;) {
     Edict& ed = ent(sv, e);
     const float thinktime = ed.nextthink;
@@ -91,6 +93,7 @@ bool run_think(Server& sv, int e, double dt) {
 }
 
 void bound_velocity(Server& sv, int e) {
+  if (sv.set.physics != nullptr) return sv.set.physics->bound_velocity(sv, e);
   Edict& ed = ent(sv, e);
   for (int i = 0; i < 3; i++) {
     if (ed.velocity[i] != ed.velocity[i]) ed.velocity[i] = 0;
@@ -108,6 +111,7 @@ void bound_velocity(Server& sv, int e) {
 }
 
 void check_water_transition(Server& sv, int e) {
+  if (sv.set.physics != nullptr) return sv.set.physics->check_water_transition(sv, e);
   Edict& ed = ent(sv, e);
   const int cont = world_contents(sv, ed.origin);
   if (ed.watertype == 0) {  // just spawned: take the contents silently
@@ -127,6 +131,7 @@ void check_water_transition(Server& sv, int e) {
 }
 
 void physics_toss(Server& sv, int e, double dt, HullTrace* last) {
+  if (sv.set.physics != nullptr) return sv.set.physics->physics_toss(sv, e, dt, last);
   if (last != nullptr) {
     *last = HullTrace{};
     last->allsolid = false;
@@ -196,6 +201,7 @@ constexpr int kWedged = 7;
 }  // namespace
 
 int fly_move(Server& sv, int e, float time, HullTrace* wall) {
+  if (sv.set.physics != nullptr) return sv.set.physics->fly_move(sv, e, time, wall);
   const Vec3f setting_out = ent(sv, e).velocity;
   Vec3f heading = setting_out;
   Struck struck;
@@ -249,6 +255,7 @@ int fly_move(Server& sv, int e, float time, HullTrace* wall) {
 }
 
 void physics_step(Server& sv, int e, double dt) {
+  if (sv.set.physics != nullptr) return sv.set.physics->physics_step(sv, e, dt);
   {
     Edict& ed = ent(sv, e);
     if ((ed.flags & (kFlagOnGround | kFlagFly | kFlagSwim)) == 0) {
@@ -268,6 +275,7 @@ void physics_step(Server& sv, int e, double dt) {
 }
 
 void run_entity(Server& sv, int e, double dt) {
+  if (sv.set.physics != nullptr) return sv.set.physics->run_entity(sv, e, dt);
   Edict& ed = ent(sv, e);
   if (ed.free || ed.last_run == sv.time) return;
   ed.last_run = sv.time;
@@ -297,6 +305,7 @@ void run_entity(Server& sv, int e, double dt) {
 }
 
 void run_new_missile(Server& sv) {
+  if (sv.set.physics != nullptr) return sv.set.physics->run_new_missile(sv);
   const int n = sv.g.newmis;
   if (n == 0) return;
   sv.g.newmis = 0;
@@ -307,6 +316,7 @@ void run_new_missile(Server& sv) {
 }
 
 void physics_frame(Server& sv, double frametime) {
+  if (sv.set.physics != nullptr) return sv.set.physics->physics_frame(sv, frametime);
   sv.counts.physics_frames++;
   sv.g.frametime = static_cast<float>(frametime);
   sv.g.self = 0;
