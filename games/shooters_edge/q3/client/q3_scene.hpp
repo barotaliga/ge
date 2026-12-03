@@ -21,12 +21,19 @@
 //   lights     a colour 0..1 and a reach in units, at whatever carries it. Every light is given
 //              anew each frame as it is in that frame, a short flash with its reach already
 //              faded, so a drawer keeps no clock for one
+//   effects    what an event left behind and how far through its life it is (`age`, 0 at its
+//              first frame to 1 at its end): a weapon's burst where a shot struck, with the
+//              mark it leaves on the wall (stamped on the frame it is `fresh`), blood, a
+//              rail's line from the muzzle to where it ended, a shotgun's spread, the flash
+//              of a player arriving or leaving, a body burst apart, the score that rises
+//              over a kill. Made by q3_effects.hpp; a burst's light is in `lights`
 //
 // An entity marked not to be drawn is in none of the lists. A light is listed for whatever
 // carries one, a door or a lift among them.
 //
-// ge:summary Quake III Arena's frame sorted into figures, items, shots and lights for a drawer
+// ge:summary Quake III Arena's frame sorted into figures, items, shots, lights and effects
 // ge:keywords q3 scene q3_scene_add q3_scene_own figure item missile light pose drawer seam
+// ge:keywords effect burst mark rail blood plum
 // ge:skill shooter render
 // ge:test tests/shooters_edge_q3_scene_test.cpp
 #pragma once
@@ -76,12 +83,40 @@ struct Q3SceneLight {
   float reach = 0;                // units
 };
 
+enum class Q3EffectKind : uint8_t {
+  burst,  // a shot ended here: `weapon` says which burst, `facing` is the wall's (zero: in the air)
+  blood,  // a body was struck at `at`
+  rail,   // a rail's line from `at` (the muzzle) to `to`, in `owner`'s colours
+  spread,  // a shotgun fired from `at` towards `to`: the pellets scatter by `number`, its seed
+  flash,   // a player arrived or left at `at`
+  gibs,    // a body burst apart at `at`
+  plum,    // `number`, the score, rises from `at` for the one who scored
+};
+// What a burst leaves on the wall it struck.
+enum class Q3Mark : uint8_t { none, hole, bullet, burn, energy };
+
+struct Q3SceneEffect {
+  Q3EffectKind kind = Q3EffectKind::burst;
+  Q3Mark mark = Q3Mark::none;
+  bool fresh = false;  // its first frame: a mark is stamped now, once
+  bool ball = false;   // a burst with a ball of fire
+  int32_t weapon = 0;
+  int32_t owner = -1;  // the player it is of (a rail's colours), or -1
+  int32_t number = 0;
+  float mark_radius = 0;  // units
+  float age = 0;          // 0 new .. 1 gone
+  ge::shooter::Vec3f at{};
+  ge::shooter::Vec3f to{};
+  ge::shooter::Vec3f facing{};
+};
+
 struct Q3Scene {
   int32_t time_ms = 0;
   std::vector<Q3SceneFigure> figures;
   std::vector<Q3SceneItem> items;
   std::vector<Q3SceneShot> shots;
   std::vector<Q3SceneLight> lights;
+  std::vector<Q3SceneEffect> effects;
 };
 
 // `e` of a snapshot at `scene.time_ms` put in the list its kind belongs to (none: a mover, a
