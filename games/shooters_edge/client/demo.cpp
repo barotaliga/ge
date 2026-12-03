@@ -561,6 +561,7 @@ DemoRead next_frame(Demo& d, std::string& error) {
   d.state.stopped.clear();
   d.state.voice.clear();
   d.state.prints.clear();
+  d.state.frags_set.clear();
   d.state.effects.clear();
   d.state.centre.clear();
   d.state.set_angles = 0;

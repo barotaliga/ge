@@ -472,47 +472,76 @@ TEST(the_standby_words_step_the_next_match_and_wait_while_it_is_on) {
   CHECK(heard(a, "Overtime: extra time"));
 }
 
-TEST(the_stats_count_a_match_into_the_columns_every_classic_game_shares) {
-  auto a = arena({});
-  sv::Q2Server& s = a->s();
-  const sv::StatsGame& g = sv::q2_stats_game();
-  const int rl = int(sv::SqWeapon::rocket_launcher), rg = int(sv::SqWeapon::railgun),
-            sg = int(sv::SqWeapon::shotgun);
-  sv::stats_shot(s, 0, rl, 1);
-  CHECK(!s.stats.slot[0].counted);  // a warmup counts nothing
+namespace {
+
+// A match under way for the stats: counting on, the two others standing and long since spawned.
+void start_counting(sv::Q2Server& s) {
   s.stats.on = true;
   s.players[1].on_ground = s.players[2].on_ground = true;
   s.stats.slot[1].tally.spawned = s.level_time - 10;
+}
+
+// Slot `slot`'s count in a weapon's column or one of the rest.
+int weapon_stat(const sv::Q2Server& s, int slot, int weapon, int part) {
+  return int(s.stats.slot[size_t(slot)].tally.n[size_t(sv::stat_weapon(weapon, part))]);
+}
+int rest_stat(const sv::Q2Server& s, int slot, sv::StatRest which) {
+  return int(s.stats.slot[size_t(slot)].tally.n[size_t(sv::stat_rest(sv::q2_stats_game(), which))]);
+}
+
+}  // namespace
+
+TEST(the_stats_count_nothing_in_a_warmup) {
+  auto a = arena({});
+  sv::stats_shot(a->s(), 0, int(sv::SqWeapon::rocket_launcher), 1);
+  CHECK(!a->s().stats.slot[0].counted);
+}
+
+TEST(the_stats_count_a_rockets_touch_its_splashes_and_a_mid_air) {
+  auto a = arena({});
+  sv::Q2Server& s = a->s();
+  const int rl = int(sv::SqWeapon::rocket_launcher);
+  start_counting(s);
   sv::stats_shot(s, 0, rl, 3);
   s.blow_how = sv::kSqHowDirect;
   sv::stats_blow(s, 0, 1, rl, 100);  // a direct touch: a hit and a splash
   s.blow_how = sv::kSqHowBlast;
   sv::stats_blow(s, 0, 2, rl, 40);  // the blast on another: a splash
+  s.players[2].on_ground = false;   // and on a player in the air: a mid-air
+  sv::stats_blow(s, 0, 2, rl, 60);
+  CHECK(weapon_stat(s, 0, rl, sv::kStatAttacks) == 3 && weapon_stat(s, 0, rl, sv::kStatHits) == 1);
+  CHECK(rest_stat(s, 0, sv::kStatRlSplash) == 3 && rest_stat(s, 0, sv::kStatRlDamage) == 200);
+  CHECK(rest_stat(s, 0, sv::kStatMidair) == 1);
+  CHECK(rest_stat(s, 0, sv::kStatDmgGiven) == 200);
+}
+
+TEST(the_stats_count_a_slug_through_two_and_a_shells_pellets) {
+  auto a = arena({});
+  sv::Q2Server& s = a->s();
+  const int rg = int(sv::SqWeapon::railgun), sg = int(sv::SqWeapon::shotgun);
+  start_counting(s);
   s.blow_how = sv::kSqHowDirect;
   sv::stats_shot(s, 0, rg, 1);
-  sv::stats_blow(s, 0, 1, rg, 100);  // a slug through two players: two hits
-  sv::stats_blow(s, 0, 2, rg, 100);
+  for (const int struck : {1, 2}) sv::stats_blow(s, 0, struck, rg, 100);  // one slug, two hits
   sv::stats_shot(s, 0, sg, 1);  // 12 pellets, 3 of them on a player
-  for (int i = 0; i < 3; i++) sv::stats_blow(s, 0, 1, sg, 4);
-  s.players[2].on_ground = false;  // a rocket on a player in the air: a mid-air
-  s.blow_how = sv::kSqHowBlast;
-  sv::stats_blow(s, 0, 2, rl, 60);
-  sv::stats_item(s, 0, sv::sq_item("item_quad"));
-  sv::stats_item(s, 0, sv::sq_item("item_armor_body"));
+  for (int pellet = 0; pellet < 3; pellet++) sv::stats_blow(s, 0, 1, sg, 4);
   sv::stats_death(s, 1, 0, rg, false);
+  CHECK(weapon_stat(s, 0, rg, sv::kStatHits) == 2 && weapon_stat(s, 0, rg, sv::kStatKills) == 1);
+  CHECK(weapon_stat(s, 1, rg, sv::kStatDeaths) == 1);
+  CHECK(weapon_stat(s, 0, sg, sv::kStatAttacks) == 12 && weapon_stat(s, 0, sg, sv::kStatHits) == 3);
+  CHECK(rest_stat(s, 0, sv::kStatDmgGiven) == 2 * 100 + 3 * 4);
+}
+
+TEST(the_stats_count_items_and_suicides_and_name_their_columns) {
+  auto a = arena({});
+  sv::Q2Server& s = a->s();
+  const sv::StatsGame& g = sv::q2_stats_game();
+  start_counting(s);
+  for (const char* item : {"item_quad", "item_armor_body"}) sv::stats_item(s, 0, sv::sq_item(item));
   sv::stats_death(s, 2, 2, -1, false);
-  const sv::PlayerStats& p = s.stats.slot[0].tally;
-  const auto at = [&](int w, int part) { return p.n[size_t(sv::stat_weapon(w, part))]; };
-  const auto rest = [&](sv::StatRest k) { return p.n[size_t(sv::stat_rest(g, k))]; };
-  CHECK(at(rl, sv::kStatHits) == 1 && at(rl, sv::kStatAttacks) == 3);
-  CHECK(rest(sv::kStatRlSplash) == 3 && rest(sv::kStatRlDamage) == 200);
-  CHECK(rest(sv::kStatMidair) == 1);
-  CHECK(at(rg, sv::kStatHits) == 2 && at(rg, sv::kStatKills) == 1);
-  CHECK(at(sg, sv::kStatAttacks) == 12 && at(sg, sv::kStatHits) == 3);
-  CHECK(rest(sv::kStatDmgGiven) == 412);
-  CHECK(rest(sv::kStatQuad) == 1 && rest(sv::kStatArmourHeavy) == 1);
+  CHECK(rest_stat(s, 0, sv::kStatQuad) == 1 && rest_stat(s, 0, sv::kStatArmourHeavy) == 1);
   CHECK(s.stats.slot[2].suicides == 1);
-  CHECK(s.stats.slot[1].tally.n[size_t(sv::stat_weapon(rg, sv::kStatDeaths))] == 1);
+  const int rg = int(sv::SqWeapon::railgun);
   CHECK(sv::stats_column_name(g, sv::stat_weapon(rg, sv::kStatHits)) == "rg_hits");
   CHECK(sv::stats_column_name(g, sv::stat_rest(g, sv::kStatPowerB)) == "invuln");
 }

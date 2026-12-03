@@ -305,3 +305,31 @@ TEST(the_games_own_spellings_of_the_recording_commands_run_ours) {
 }
 
 }  // namespace
+
+TEST(a_snapshot_held_back_for_the_rate_is_marked_on_the_lag_graph_once) {
+  const auto screen = client::make_q3_screen({});
+  auto& q3 = static_cast<client::Q3GameScreen&>(*screen);
+  ui::DrawList dl;
+  dl.begin(640, 480);
+  ge::hud::NetHistory joined{};
+  const auto held = [](int time) {
+    client::DemoState ds = frame(time);
+    auto view = std::make_shared<client::Q3DemoView>(*client::q3_demo_view(ds));
+    view->held_back = true;
+    ds.module_view = std::move(view);
+    return ds;
+  };
+  screen->draw_recorded(dl, frame(5000), &joined, 0, 1.0, 640, 480, "");
+  ge::hud::net_arrived(joined, 40.0);
+  screen->draw_recorded(dl, frame(5050), &joined, 0, 1.05, 640, 480, "");
+  ge::hud::net_arrived(joined, 41.0);
+  ge::hud::net_arrived(joined, 42.0);
+  screen->draw_recorded(dl, held(5150), &joined, 0, 1.15, 640, 480, "");
+  const hud::Q3LagMemory& m = q3.lag_memory;
+  CHECK(m.snapshot_count == 3);
+  CHECK(!m.held_back[0] && !m.held_back[1] && m.held_back[2]);  // the newest alone
+  // The same snapshot shown again marks nothing more.
+  ge::hud::net_arrived(joined, 43.0);
+  screen->draw_recorded(dl, held(5150), &joined, 0, 1.17, 640, 480, "");
+  CHECK(m.snapshot_count == 4 && !m.held_back[3]);
+}

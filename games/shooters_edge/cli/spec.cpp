@@ -39,6 +39,7 @@
 #include "shooters_edge/client/demo_export.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_radar.hpp"
+#include "shooters_edge/client/demo_timeline.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/install_search.hpp"
@@ -540,6 +541,63 @@ int module_convert(gc::Ctx& ctx, const fs::path& file, const fs::path& out) {
   return -1;
 }
 
+// `demos timeline <name>`: one player's recording as the marks several views of a match are
+// lined up by (client/demo_timeline.hpp): a level a row, with its server clock marks, its
+// printed lines' keys and each player's path. `--json` gives every mark.
+int cmd_demos_timeline(gc::Ctx& ctx) {
+  if (ctx.words.size() != 1)
+    return gc::refuse(ctx, 2, "demos timeline takes one player's recording",
+                      "secli demos timeline final.dem --json");
+  if (!gc::need_places(ctx)) return 1;
+  const fs::path file = find_demo_file(ctx, ctx.words[0]);
+  std::vector<uint8_t> bytes;
+  if (file.empty() || !read_bytes(file, bytes))
+    return gc::refuse(ctx, 1, "no recording is called '" + ctx.words[0] + "'", "secli demos");
+  std::vector<client::DemoTimeline> lines;
+  std::string error;
+  if (!client::demo_timelines(std::move(bytes), lines, error))
+    return gc::refuse(ctx, 1, file.filename().string() + " gives no timeline: " + error,
+                      "secli demos timeline <a .dem or a .qwd of one player's view>");
+  const auto num = [](int64_t v) { return json_num(static_cast<long long>(v)); };
+  std::vector<std::string> rows;
+  std::string text;
+  for (const client::DemoTimeline& l : lines) {
+    std::vector<std::string> clock, events, paths;
+    for (const client::TimelineClock& c : l.clock)
+      clock.push_back(json_arr({num(c.local_ms), num(c.server_ms)}));
+    for (const client::TimelineEvent& e : l.events)
+      events.push_back(json_arr({num(e.local_ms), json_str(std::to_string(e.key))}));
+    size_t points = 0;
+    for (const client::TimelinePath& path : l.paths) {
+      std::vector<std::string> at;
+      at.reserve(path.points.size());
+      for (const client::TimelinePoint& pt : path.points)
+        at.push_back(json_arr({num(pt.local_ms), num(std::lround(pt.x * 8)),
+                               num(std::lround(pt.y * 8)), num(std::lround(pt.z * 8))}));
+      points += path.points.size();
+      paths.push_back(json_obj({{"player", json_num(path.player)}, {"points", json_arr(at)}}));
+    }
+    rows.push_back(json_obj({{"map", json_str(l.map)},
+                             {"format", json_str(client::format_words(l.format))},
+                             {"player", json_num(l.player)},
+                             {"start_ms", num(l.start_ms)},
+                             {"end_ms", num(l.end_ms)},
+                             {"step_eighths", num(std::lround(l.step * 8))},
+                             {"clock", json_arr(clock)},
+                             {"events", json_arr(events)},
+                             {"paths", json_arr(paths)}}));
+    text += l.map + "  player " + std::to_string(l.player) + "  " +
+            std::to_string(l.end_ms / 1000) + " s  " + std::to_string(l.clock.size()) +
+            " clock marks, " + std::to_string(l.events.size()) + " events, " +
+            std::to_string(l.paths.size()) + " players' paths (" + std::to_string(points) +
+            " points)\n";
+  }
+  return gc::answer(ctx, json_obj({{"levels", json_arr(rows)}}), text,
+                    std::to_string(rows.size()) + (rows.size() == 1 ? " level" : " levels") +
+                        " of " + file.filename().string(),
+                    "secli demos timeline " + ctx.words[0] + " --json gives every mark");
+}
+
 // `demos convert <name> <file>`: the recording converted to the format `<file>`'s name asks for
 // (client/demo_convert.hpp), written there (beside the recording when it names no folder); a
 // packed name (`.mvdz`) is packed as the recorders pack. What the target could not hold is listed.
@@ -966,6 +1024,11 @@ gc::Spec make() {
         {"as", "<ext>",
          "the format to write where the recording has two (dem: single-player demos; default: "
          "client recordings)"}}});
+  s.commands.push_back(
+      {"demos timeline", "<name>",
+       "one player's recording as the marks views of one match are lined up by: the server's "
+       "clock, printed lines, players' paths",
+       "demos timeline final.dem --json", "shooters_edge", cmd_demos_timeline});
   s.commands.push_back({"demos unpack", "<name>", "a replay file (.ged) back to the recording",
                         "demos unpack final.ged", "shooters_edge", cmd_demos_unpack});
   s.commands.push_back({"demos split", "<series> [<n>...]",

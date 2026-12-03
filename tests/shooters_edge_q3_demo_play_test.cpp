@@ -259,7 +259,8 @@ TEST(players_scores_lines_sounds_and_the_maps_own_models_are_read) {
 
 // A fight written here: the watched player (Ann, a sarge) jumps and picks armour up; Bo (a
 // visor) fires a machinegun, then is hurt twice within half a second.
-std::vector<uint8_t> fought() {
+// `armour`: an armour lies beside them and comes back for taking on the third frame.
+std::vector<uint8_t> fought(bool armour = false) {
   std::vector<uint8_t> file;
   std::vector<uint8_t> buffer(cn::kQ3MaxMessage);
   cn::Q3GameState game;
@@ -302,7 +303,15 @@ std::vector<uint8_t> fought() {
     if (k == 4) bo.weapon = gc::kQ3LightningGun, bo.flags |= gc::kQ3EfFiring;
     cn::Q3BitWriter w{buffer};
     w.write_long(0);
-    const std::vector<cn::Q3EntityState> entities = {bo};
+    std::vector<cn::Q3EntityState> entities = {bo};
+    if (armour) {
+      cn::Q3EntityState lying = {};
+      lying.number = 70;
+      lying.type = gc::kQ3KindItem;
+      lying.model = gc::q3_find_item("item_armor_combat");
+      if (k >= 2) lying.event = gc::kQ3EvItemRespawn | gc::kQ3EventBit1;
+      entities.push_back(lying);
+    }
     cn::Q3SnapshotOut to{5000 + k * 200, 0, {}, &me, entities};
     cn::q3_write_snapshot(w, to, nullptr, 0, game.baselines);
     w.write_byte(cn::kQ3SvcEnd);
@@ -360,3 +369,20 @@ TEST(a_weapon_held_hums_on_whoever_holds_it_and_the_watched_player_too) {
 }
 
 }  // namespace
+
+TEST(an_item_that_came_back_says_how_long_ago_in_the_scene) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(fought(true), d, error));
+  const auto back = [&d] {
+    const cl::Q3DemoView* view = cl::q3_demo_view(d.state);
+    return view != nullptr && view->scene.items.size() == 1 ? view->scene.items[0].back_ms : -2;
+  };
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(back() == -1);  // it has lain there since before the recording
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(back() == 0);
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(back() == 200);
+}

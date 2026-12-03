@@ -1,3 +1,4 @@
+// Copyright (C) 1996-1997 Id Software, Inc. (GPL-2.0-or-later): the checksum's key table.
 // THE MOVE CHECKSUM'S KEY TABLE: 1024 bytes, a WIRE CONSTANT of the QuakeWorld protocol.
 //
 // Existing servers check the checksum byte of every move a client sends (qw_wire.hpp, the

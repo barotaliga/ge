@@ -43,13 +43,12 @@ struct SkyBoxPicture {
   int top[3];
   int right[3];
 };
+// The four round the horizon keep the engine's up as their top; the two on the up axis have their
+// tops toward the map's -x (the upper one) and +x (the lower one).
 inline constexpr SkyBoxPicture kSkyBoxPictures[6] = {
-    {{1, 0, 0}, {0, 1, 0}, {0, 0, -1}},   // rt: the map's +x
-    {{0, 0, 1}, {0, 1, 0}, {1, 0, 0}},    // bk: the map's +y
-    {{-1, 0, 0}, {0, 1, 0}, {0, 0, 1}},   // lf: the map's -x
-    {{0, 0, -1}, {0, 1, 0}, {-1, 0, 0}},  // ft: the map's -y
-    {{0, 1, 0}, {-1, 0, 0}, {0, 0, -1}},  // up: straight up, its top toward the map's -x
-    {{0, -1, 0}, {1, 0, 0}, {0, 0, -1}},  // dn: straight down, its top toward the map's +x
+    {{1, 0, 0}, {0, 1, 0}, {0, 0, -1}},  {{0, 0, 1}, {0, 1, 0}, {1, 0, 0}},
+    {{-1, 0, 0}, {0, 1, 0}, {0, 0, 1}},  {{0, 0, -1}, {0, 1, 0}, {-1, 0, 0}},
+    {{0, 1, 0}, {-1, 0, 0}, {0, 0, -1}}, {{0, -1, 0}, {1, 0, 0}, {0, 0, -1}},
 };
 
 // The largest face the box keeps (its atlas three faces wide); a larger set is rescaled to it.

@@ -756,55 +756,61 @@ void sky_direction(int face, float s, float t, float out[3]) {
   }
 }
 
-void sky_faces(const MaterialScene& scene, const SceneRun& run, const float eye[3],
-               SkyFace out[6]) {
-  float lo[6][2], hi[6][2];
-  for (int f = 0; f < 6; ++f) {
-    lo[f][0] = lo[f][1] = 9999;
-    hi[f][0] = hi[f][1] = -9999;
-  }
-  std::vector<Corner> poly, spare;
-  for (uint32_t i = run.first; i + 2 < run.first + run.count; i += 3) {
-    float from_eye[3][3];
-    for (int c = 0; c < 3; ++c) {
-      const float* at = scene.vertices[scene.indices[i + uint32_t(c)]].pos;
-      for (int k = 0; k < 3; ++k) from_eye[c][k] = at[k] - eye[k];
-    }
-    for (int f = 0; f < 6; ++f) {
-      poly.resize(3);
-      for (size_t c = 0; c < 3; ++c) into_face(f, from_eye[c], poly[c].at);
-      // The face's pyramid: no further across or up than out.
-      keep_inside(poly, spare, [](const float* v) { return v[2] - v[0]; });
-      keep_inside(poly, spare, [](const float* v) { return v[2] + v[0]; });
-      keep_inside(poly, spare, [](const float* v) { return v[2] - v[1]; });
-      keep_inside(poly, spare, [](const float* v) { return v[2] + v[1]; });
-      for (const Corner& c : poly) {
-        if (c.at[2] < 0.001f) continue;
-        for (int k = 0; k < 2; ++k) {
-          const float across = c.at[k] / c.at[2];
-          lo[f][k] = std::min(lo[f][k], across);
-          hi[f][k] = std::max(hi[f][k], across);
-        }
+// What of one face a sky's triangles cover: across and up, each as a share of the way out.
+struct Covered {
+  float least[2] = {9999, 9999}, most[2] = {-9999, -9999};
+
+  void take(const std::vector<Corner>& poly) {
+    for (const Corner& c : poly) {
+      if (c.at[2] < 0.001f) continue;
+      for (int k = 0; k < 2; ++k) {
+        const float share = c.at[k] / c.at[2];
+        least[k] = std::min(least[k], share);
+        most[k] = std::max(most[k], share);
       }
     }
   }
-  for (int f = 0; f < 6; ++f) {
-    out[f] = {};
-    int from[2], to[2];
+
+  // The cover in quarters of a face, a quarter at least each way; not drawn when it has none.
+  SkyFace in_quarters() const {
+    SkyFace face;
+    face.drawn = true;
     for (int k = 0; k < 2; ++k) {
-      from[k] = std::clamp(int(std::floor(lo[f][k] * 4)), -4, 4);
-      to[k] = std::clamp(int(std::ceil(hi[f][k] * 4)), -4, 4);
+      const float from = std::floor(least[k] * 4), to = std::ceil(most[k] * 4);
+      if (from >= to) face.drawn = false;
+      face.lo[k] = std::clamp(int(from), -4, 4);
+      face.hi[k] = std::clamp(int(to), -4, 4);
     }
-    if (std::floor(lo[f][0] * 4) >= std::ceil(hi[f][0] * 4) ||
-        std::floor(lo[f][1] * 4) >= std::ceil(hi[f][1] * 4)) {
-      continue;
+    return face.drawn ? face : SkyFace{};
+  }
+};
+
+void sky_faces(const MaterialScene& scene, const SceneRun& run, const float eye[3],
+               SkyFace out[6]) {
+  // A face's pyramid: no further across or up than out, either way.
+  struct Wall {
+    int axis;
+    float way;
+  };
+  static constexpr Wall kPyramid[] = {{0, -1}, {0, 1}, {1, -1}, {1, 1}};
+  Covered covered[6];
+  std::vector<Corner> poly, spare;
+  const uint32_t end = run.first + run.count;
+  for (uint32_t first = run.first; first + 2 < end; first += 3) {
+    float seen[3][3];  // the triangle's corners from the eye
+    for (uint32_t corner = 0; corner < 3; ++corner) {
+      const float* at = scene.vertices[scene.indices[first + corner]].pos;
+      for (int k = 0; k < 3; ++k) seen[corner][k] = at[k] - eye[k];
     }
-    out[f].drawn = true;
-    for (int k = 0; k < 2; ++k) {
-      out[f].lo[k] = from[k];
-      out[f].hi[k] = to[k];
+    for (int face = 0; face < 6; ++face) {
+      poly.resize(3);
+      for (size_t corner = 0; corner < 3; ++corner) into_face(face, seen[corner], poly[corner].at);
+      for (const Wall& wall : kPyramid)
+        keep_inside(poly, spare, [&](const float* v) { return v[2] + wall.way * v[wall.axis]; });
+      covered[face].take(poly);
     }
   }
+  for (int face = 0; face < 6; ++face) out[face] = covered[face].in_quarters();
 }
 
 void cloud_coords(const float dir[3], float cloud_height, float out[2]) {

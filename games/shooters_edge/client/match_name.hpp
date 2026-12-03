@@ -77,6 +77,10 @@ std::string match_name(const MatchFacts& f, const MatchWords& w,
 // are taken).
 std::string free_match_file(const std::filesystem::path& folder, const std::string& name,
                             const std::vector<std::string>& exts);
+// `<stem>` and a number of `digits` digits, the first free in `folder` for every one of `exts`
+// (demo0000 for "demo" and 4; "" when every number is taken).
+std::string free_numbered_file(const std::filesystem::path& folder, const std::string& stem,
+                               int digits, const std::vector<std::string>& exts);
 
 // The patterns (`match_format_*`), the words (`match_name_*`) and the automatic recording's
 // settings (`match_auto_record`, `match_auto_minlength`, `match_auto_spectating`), in the classic
