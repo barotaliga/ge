@@ -27,7 +27,8 @@
 // ge:summary Quake III Arena's events as sound cues: file, channel and where it is heard from
 // ge:keywords q3 event-sounds cues footsteps weapon-fire item-pickup impact voice pain
 // ge:keywords q3_event_cues q3_voice_file q3_pain_voice sound-channel
-// ge:keywords q3_weapon_hum q3_missile_hum q3_hums q3_voice_stand_in q3_figure_step q3_step_file step-kind hum loop weapon-hum missile-hum
+// ge:keywords q3_weapon_hum q3_missile_hum q3_hums q3_voice_stand_in q3_figure_step q3_step_file
+// ge:keywords step-kind hum loop weapon-hum missile-hum
 // ge:skill shooter audio
 // ge:test tests/shooters_edge_q3_event_sounds_test.cpp
 #pragma once
