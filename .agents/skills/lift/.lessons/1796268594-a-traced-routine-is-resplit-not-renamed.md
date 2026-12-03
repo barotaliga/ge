@@ -1,7 +1,7 @@
 ---
 title: A traced routine is given a new split, not new names; float results stay by identities that are exact
 date: 2026-12-03
-scope: genres/classic
+scope: games/shooters_edge/classic
 concepts: [gpl-trace, rewrite, bit-exact, golden, struct, split, table, float-identities]
 ---
 

@@ -1,7 +1,7 @@
 // QUAKE II'S MISSILES IN THE SHARED EFFECTS (the client's module table's `effects_missile`,
-// client_module.hpp): an entity's effect bits read by its look (classic/q2_look.hpp) into the
-// shared effects' missile: a rocket's and a grenade's smoke, a bolt, the BFG's ball, its spin, and
-// the mission packs' marks.
+// client_module.hpp): an entity's effect bits read by its look (shooters_edge/q2/defs/q2_look.hpp)
+// into the shared effects' missile: a rocket's and a grenade's smoke, a bolt, the BFG's ball, its
+// spin, and the mission packs' marks.
 //
 // ge:summary Quake II's effect bits as the shared effects' missile: trails, bolts, spin, marks
 // ge:keywords q2 missile trail rocket grenade bolt bfg spinning-lights q2_missile effects_missile

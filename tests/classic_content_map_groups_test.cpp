@@ -1,6 +1,7 @@
-// genres/classic/content/map_groups: the built-in exmy group (textures only, never listed or
-// changed); a group made, refilled, changed by + and -, cleared; a map in one group at most; the
-// lookups falling back to the group's files (a place file, the coloured light, a texture).
+// games/shooters_edge/classic/content/map_groups: the built-in exmy group (textures only, never
+// listed or changed); a group made, refilled, changed by + and -, cleared; a map in one group at
+// most; the lookups falling back to the group's files (a place file, the coloured light, a
+// texture).
 //
 // ge:summary Tests map groups and sky groups and the lookups that fall back through them
 // ge:keywords test mapgroup skygroup group_of apply_group exmy map_lit
@@ -11,8 +12,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/content/files.hpp"
-#include "classic/content/map_groups.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/map_groups.hpp"
 
 namespace cc = ge::classic::content;
 namespace fs = std::filesystem;

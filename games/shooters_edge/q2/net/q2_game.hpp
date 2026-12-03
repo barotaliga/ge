@@ -4,13 +4,14 @@
 // connects to `sesv +set fs_basegame q2` and plays.
 //
 // THE MAP is `sv_map` (default `q2dm1`) read from Quake II's game folder under `--root`
-// (`baseq2`, loose or in its packs: the content row `q2`, classic/content/profile.hpp). The
-// rules run deathmatch; `sv_hostname`, `sv_password` and `sv_maxclients` are the endpoint's. The
-// map's checksum and sky go in its configstrings, as a client checks its own copy of the map.
-// THE LEVEL CHANGES when the rules ask (an intermission's end after the frag or time limit, an
-// exit, `map`, `changelevel`, `restart`): the map is read, the rules start on it, and every client
-// is told and signs on again on its connection. The rules' `sv_maplist` is `sv_map` then
-// `sv_maprotation`, wrapping; a map that cannot be read starts this one again.
+// (`baseq2`, loose or in its packs: the content row `q2`,
+// shooters_edge/classic/content/profile.hpp). The rules run deathmatch; `sv_hostname`,
+// `sv_password` and `sv_maxclients` are the endpoint's. The map's checksum and sky go in its
+// configstrings, as a client checks its own copy of the map. THE LEVEL CHANGES when the rules ask
+// (an intermission's end after the frag or time limit, an exit, `map`, `changelevel`, `restart`):
+// the map is read, the rules start on it, and every client is told and signs on again on its
+// connection. The rules' `sv_maplist` is `sv_map` then `sv_maprotation`, wrapping; a map that
+// cannot be read starts this one again.
 //
 // THE ADMINISTRATOR (q2_admin.hpp): `rcon_password` opens the remote console; the ban list is
 // kept in the game folder's `listip.cfg` and read back at start; `sv_banmode` (Quake II's own

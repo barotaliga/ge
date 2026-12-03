@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-#include "classic/content/open.hpp"
+#include "shooters_edge/classic/content/open.hpp"
 
 namespace shooters_edge::client {
 

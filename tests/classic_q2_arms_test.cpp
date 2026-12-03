@@ -1,7 +1,7 @@
-// Quake II's weapons as any rules fire them (genres/classic/q2_arms.hpp): a firing hand's
-// period is its fire run plus the step back to ready (the shotgun 12 steps, 1.2 s; the rail 16),
-// with one shot a once-fired weapon's run; the chaingun's spin fires 1, then 2, then 3 bullets a
-// step; a blow's push is 500 x knockback / mass and 1600 x on oneself; every weapon has its fire
+// Quake II's weapons as any rules fire them (games/shooters_edge/q2/defs/q2_arms.hpp): a firing
+// hand's period is its fire run plus the step back to ready (the shotgun 12 steps, 1.2 s; the rail
+// 16), with one shot a once-fired weapon's run; the chaingun's spin fires 1, then 2, then 3 bullets
+// a step; a blow's push is 500 x knockback / mass and 1600 x on oneself; every weapon has its fire
 // word and each weapon but the BFG its obituary words, for a hit or its blast.
 //
 // ge:summary Tests Quake II's weapons' shared hand step, shot counts, push and words
@@ -11,7 +11,7 @@
 #include <string_view>
 
 #include "check.hpp"
-#include "classic/q2_arms.hpp"
+#include "shooters_edge/q2/defs/q2_arms.hpp"
 
 namespace gc = ge::classic;
 

@@ -11,7 +11,6 @@
 #include <string>
 #include <vector>
 
-#include "classic/locs.hpp"
 #include "core/num_text.hpp"
 #include "shooter/hull.hpp"
 #include "shooterbots/handles.hpp"
@@ -19,6 +18,7 @@
 #include "shooterbots/map_plan.hpp"
 #include "shooterbots/pilot.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/profiles/items.hpp"

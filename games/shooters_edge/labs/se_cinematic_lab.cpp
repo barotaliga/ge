@@ -14,9 +14,9 @@
 
 #include "assets/pcx.hpp"
 #include "audio/synth.hpp"
-#include "classic/content/cin.hpp"
-#include "classic/content/profile.hpp"
 #include "lab/lab.hpp"
+#include "shooters_edge/classic/content/cin.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/cinematic.hpp"
 #include "ui/raster.hpp"
 #include "vfs/pak.hpp"

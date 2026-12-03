@@ -16,7 +16,6 @@
 #include <iterator>
 #include <string_view>
 
-#include "classic/content/web_downloads.hpp"
 #include "core/num.hpp"
 #include "core/num_text.hpp"
 #include "prof/zones.hpp"
@@ -27,6 +26,7 @@
 #include "server/rate.hpp"
 #include "shooter/client.hpp"
 #include "shooter/settings.hpp"
+#include "shooters_edge/classic/content/web_downloads.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/qw_admin.hpp"
 #include "shooters_edge/net/qw_fraglog.hpp"
@@ -59,7 +59,7 @@ int16_t safe_strafe(StrafeGuard& g, int16_t side, int n) {
 
 namespace {
 
-// One an address, the same one asked again (classic/protocol/challenges.hpp).
+// One an address, the same one asked again (shooters_edge/classic/protocol/challenges.hpp).
 int32_t new_challenge(QwServer& s, const gn::Address& from) {
   return ge::classic::challenge_issue(s.challenges, from, [&s] {
     return static_cast<int32_t>(ge::core::next(s.rng) * 2147483647.0);
@@ -298,7 +298,7 @@ void handle_connect(QwServer& s, const gn::Address& from, const std::string& tex
     return;
   }
   // A competition server's ruleset (sv_ruleset, server/admission.hpp): a player keeps to it, as
-  // the client's `*rsn` says (classic/rulesets.hpp's ruleset_info_key).
+  // the client's `*rsn` says (shooters_edge/classic/rulesets.hpp's ruleset_info_key).
   if (const std::string why =
           ge::server::ruleset_refusal(s.cfg.ruleset, info_get(userinfo, "*rsn"), spectator);
       !why.empty()) {
@@ -1353,7 +1353,7 @@ void frame_body(QwServer& s, int64_t now_us) {
       continue;
     }
     // A client through the node is known by its carried address alone: its compact header has
-    // no qport (classic/protocol/channel.hpp § CARRIED).
+    // no qport (shooters_edge/classic/protocol/channel.hpp § CARRIED).
     const bool carried = s.tunnel && gn::tunnel_carried(*s.tunnel, from);
     uint16_t qport = 0;
     if (!carried && !peek_qport(buf, size, qport)) continue;

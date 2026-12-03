@@ -13,7 +13,7 @@
 
 #include <algorithm>
 
-#include "classic/q2_arms.hpp"
+#include "shooters_edge/q2/defs/q2_arms.hpp"
 
 namespace shooters_edge::server {
 
@@ -376,7 +376,7 @@ std::string sq_obituary(const std::string& victim, const std::string& killer, bo
   const char* tail = "";
   const bool blast = how == kSqHowBlast;
   if (weapon >= 0 && weapon < ge::classic::kQ2ArmCount &&
-      weapon != int(SqWeapon::bfg)) {  // the base game's (classic/q2_arms.hpp)
+      weapon != int(SqWeapon::bfg)) {  // the base game's (shooters_edge/q2/defs/q2_arms.hpp)
     const ge::classic::Q2ArmWords w =
         ge::classic::q2_arm_words(static_cast<ge::classic::Q2ArmId>(weapon), blast);
     words = w.words, tail = w.tail;

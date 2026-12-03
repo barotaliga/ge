@@ -1,11 +1,11 @@
 // LAB `se-remix-items`: THE ITEMS A REMIX LAYS, TAKEN BY THEIR OWN GAME'S RULES (classic remix's
-// `cr_items`, genres/classic/q1_body.hpp and q2_body.hpp). Each armour, health and ammunition
-// item of one game, played on the other game's rules, picked up by a fresh player (and the armour
-// over the one worn): what it gave when the played rules took it by their own numbers under the
-// other game's model (before), and what it gives now, by the rules of the game it belongs to; and
-// how much of each ammunition is carried, by the played rules' limits before and its own now.
-// Quake II's rules are run for real (its item table and body); the classic rules' rows are read
-// as the server is given them.
+// `cr_items`, games/shooters_edge/q1/defs/q1_body.hpp and q2_body.hpp). Each armour, health and
+// ammunition item of one game, played on the other game's rules, picked up by a fresh player (and
+// the armour over the one worn): what it gave when the played rules took it by their own numbers
+// under the other game's model (before), and what it gives now, by the rules of the game it belongs
+// to; and how much of each ammunition is carried, by the played rules' limits before and its own
+// now. Quake II's rules are run for real (its item table and body); the classic rules' rows are
+// read as the server is given them.
 //
 // ge:summary Lab: remixed armour, health and ammo taken by their own game's rules, before and now
 // ge:keywords lab se-remix-items cr_items armour health ammo q1-body q2-body real-items reskin
@@ -14,12 +14,12 @@
 #include <string>
 #include <vector>
 
-#include "classic/q1_body.hpp"
-#include "classic/q2_body.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q1/defs/q1_body.hpp"
+#include "shooters_edge/q2/defs/q2_body.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_quake_arms.hpp"
 
@@ -149,7 +149,8 @@ const gl::LabSpec kSpec{
     "se-remix-items",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "genres/classic/q1_body, q2_body: remixed armour, health and ammo by their own rules",
+    "games/shooters_edge/q1/defs/q1_body, q2_body: remixed armour, health and ammo by their own "
+    "rules",
     "shooter",
     "Does every armour, health and ammunition item a remix lays give what its own game's rules "
     "give, where it gave the played game's numbers before?",

@@ -25,7 +25,7 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "classic/locs.hpp"
+#include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/q2/client/q2_bar.hpp"

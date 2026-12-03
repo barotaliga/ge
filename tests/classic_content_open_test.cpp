@@ -1,11 +1,12 @@
-// The open calls every shooter game shares (genres/classic/content/open.hpp), with no game's
-// adapter: a map's info read off a fixture map by the content row's folder, a missing one refused
-// with the player's next step; a model read by its kind (a vertex model with a picture standing in
-// for its skin, a sprite, a brush model), a missing one false with no reason and an unknown kind
-// named; a sound under the row's sound folder; a config never climbing out of the files; a map's
-// place names; the same files opened under another game's content row read alike; and a
-// full-colour picture read by the kind its name ends in out of a zip (a TGA, the JPEG standing
-// behind a TGA's name, a PCX through its own palette), with a third-family model's skin read so.
+// The open calls every shooter game shares (games/shooters_edge/classic/content/open.hpp), with no
+// game's adapter: a map's info read off a fixture map by the content row's folder, a missing one
+// refused with the player's next step; a model read by its kind (a vertex model with a picture
+// standing in for its skin, a sprite, a brush model), a missing one false with no reason and an
+// unknown kind named; a sound under the row's sound folder; a config never climbing out of the
+// files; a map's place names; the same files opened under another game's content row read alike;
+// and a full-colour picture read by the kind its name ends in out of a zip (a TGA, the JPEG
+// standing behind a TGA's name, a PCX through its own palette), with a third-family model's skin
+// read so.
 //
 // ge:summary Tests the shared open calls: map info, models by kind, sounds, configs, place names
 // ge:keywords test shooter content open_model open_sound map_info find_config open_locations
@@ -20,11 +21,11 @@
 #include "audio/wav.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "classic/content/files.hpp"
-#include "classic/content/open.hpp"
-#include "classic/content/profile.hpp"
 #include "golden.hpp"
 #include "morph/write.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"
 

@@ -11,12 +11,12 @@
 #include <algorithm>
 #include <cstdio>
 
-#include "classic/coop.hpp"
 #include "prof/zones.hpp"
 #include "server/overtime.hpp"
 #include "shooter/collision_sets.hpp"
 #include "shooter/frame.hpp"
 #include "shooter/settings.hpp"
+#include "shooters_edge/classic/coop.hpp"
 #include "shooters_edge/server/builtins.hpp"
 #include "shooters_edge/server/catalogue.hpp"
 #include "shooters_edge/server/chat_rules.hpp"
@@ -53,7 +53,8 @@ constexpr ModSetting kModSettings[] = {
     {"sv_friendlyfire_push", "0",
      "Whether a spared teammate's blow pushes you in coop, such as a rocket boost off a friend.",
      "0: no push (the default); 1: pushed, harmlessly", con::CvarKind::number, true},
-    // Both classic games' coop settings (classic/coop.hpp), played by our campaign's rules.
+    // Both classic games' coop settings (shooters_edge/classic/coop.hpp), played by our campaign's
+    // rules.
     {ge::classic::kCoopSettings[0].name, ge::classic::kCoopSettings[0].fallback,
      ge::classic::kCoopSettings[0].help, ge::classic::kCoopSettings[0].values,
      con::CvarKind::number, false},

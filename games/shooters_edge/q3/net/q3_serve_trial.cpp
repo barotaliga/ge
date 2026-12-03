@@ -7,11 +7,11 @@
 #include <algorithm>
 #include <memory>
 
-#include "classic/q3_defs.hpp"
-#include "classic/q3_move.hpp"
-#include "classic/q3_player_entity.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/q3/defs/q3_player_entity.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_level.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"

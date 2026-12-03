@@ -11,10 +11,10 @@
 
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "classic/content/files.hpp"
-#include "classic/content/profile.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_packs.hpp"

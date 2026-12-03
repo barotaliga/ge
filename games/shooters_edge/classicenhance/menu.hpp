@@ -28,8 +28,8 @@
 #include <string>
 #include <vector>
 
-#include "classic/enhance_switches.hpp"
 #include "console/cvar.hpp"
+#include "shooters_edge/classic/enhance_switches.hpp"
 #include "shooters_edge/classicenhance/progress.hpp"
 #include "ui/draw.hpp"
 #include "ui/menu.hpp"

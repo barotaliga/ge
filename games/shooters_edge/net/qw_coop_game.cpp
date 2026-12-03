@@ -10,9 +10,9 @@
 #include <string>
 #include <vector>
 
-#include "classic/coop.hpp"
 #include "core/num.hpp"
 #include "shooter/server.hpp"
+#include "shooters_edge/classic/coop.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/net/qw_coop.hpp"
 #include "shooters_edge/net/qw_game.hpp"

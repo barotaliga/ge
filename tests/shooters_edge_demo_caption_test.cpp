@@ -13,8 +13,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/enhance_switches.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/classic/enhance_switches.hpp"
 #include "shooters_edge/client/demo_caption.hpp"
 #include "shooters_edge/client/video_cfg.hpp"
 #include "shooters_edge/menu/classic_art.hpp"

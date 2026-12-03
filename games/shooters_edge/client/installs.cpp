@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-#include "classic/content/load_order.hpp"
+#include "shooters_edge/classic/content/load_order.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_folder.hpp"

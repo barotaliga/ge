@@ -4,8 +4,9 @@
 // demos. Each game's adapter (`qw_adapter()`, a game module's `adapter`) is a table of the shared
 // calls (client/adapter_parts.hpp: a file read by its kind) and the few that are its own.
 // The data that is only names (folders, packs, file names, extensions) stays in the profile rows
-// (profiles/game_profile.hpp, classic/content/profile.hpp) the calls read; the readers a family of
-// files shares stay below (engine/vfs: folders, packs and zips; genres/brush: every map family).
+// (profiles/game_profile.hpp, shooters_edge/classic/content/profile.hpp) the calls read; the
+// readers a family of files shares stay below (engine/vfs: folders, packs and zips; genres/brush:
+// every map family).
 //
 // THE CALLS, and Quake's answer to each:
 //
@@ -36,7 +37,7 @@
 //   multiple), else classic-enhance's upscaled copy when asked, else the pack's lump.
 // - **find_config**: a config file `exec` names, from the game's files after the player's folders
 //   (`read_configs_from`); the startup files run before the game's files open.
-// - **open_locations**: a map's place names into genres/classic/locs.hpp's `Locs` (
+// - **open_locations**: a map's place names into games/shooters_edge/classic/locs.hpp's `Locs` (
 //   Quake's `locs/<map>.loc`); with none, a game names places off the map's items.
 //
 // - **menu** and **modes**: the game's own main menu (menu/main_menu.hpp's `MenuTable`: its
@@ -71,11 +72,11 @@
 #include "audio/pcm.hpp"
 #include "brush/map.hpp"
 #include "brush/pictures.hpp"
-#include "classic/content/open.hpp"
-#include "classic/locs.hpp"
 #include "console/console.hpp"
 #include "morph/model.hpp"
 #include "progs/file.hpp"
+#include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -98,7 +99,8 @@ struct FoundProgram {
   ge::progs::Progs progs;      // loaded, for the QC form
 };
 
-// What a map is and a model read: the shooter plugin's (genres/classic/content/open.hpp).
+// What a map is and a model read: the shooter plugin's
+// (games/shooters_edge/classic/content/open.hpp).
 using ge::classic::content::MapInfo;
 using ge::classic::content::ModelForm;
 using ge::classic::content::OpenedModel;

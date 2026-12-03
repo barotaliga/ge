@@ -1,7 +1,7 @@
 ---
 title: A setting that replaces a constant keeps the constant's arithmetic, or the goldens move
 date: 2026-11-14
-scope: genres/shooter/pmove.cpp, genres/shooter/pmove.hpp, genres/shooter/settings.cpp, genres/classic/q2_move.cpp
+scope: genres/shooter/pmove.cpp, genres/shooter/pmove.hpp, genres/shooter/settings.cpp, games/shooters_edge/q2/defs/q2_move.cpp
 concepts: [classic-remix, cr-physics, pm-swimscale, determinism, settings, swim, pmove]
 ---
 

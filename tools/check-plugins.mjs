@@ -19,7 +19,10 @@
 //     MPL-2.0), and no file includes a file of a higher tier, so nothing GPL-2.0-or-later depends on
 //     GPL-3.0 code. A GAME MODULE is a directory games/<game>/<id>/ with a LICENSE.md of its own
 //     (one classic game's code, picked at build time: cmake/Licence.cmake), and no module
-//     includes another module's files.
+//     includes another module's files, its defs/ excepted (a module's numbers and pure functions,
+//     which remix reads from another game);
+//   - A GAME'S LOWER LAYER: games/<game>/classic/ and every games/<game>/<id>/defs/ include
+//     nothing else of the game.
 //
 // ge:summary Checks the plugin contract: names, skills, declared dependencies, no cycles
 // ge:keywords plugin plugins check depends include direction engine-plugin-game ge_add_genre
@@ -207,7 +210,21 @@ for (const f of [...files("engine"), ...files("genres"), ...files("games")]) {
     if (!target) continue;
     const theirTier = tierOf(dirOf(target)), theirModule = moduleOf(dirOf(target));
     if (theirTier > myTier) err(`${f} (${TIERS[myTier]}) includes ${target} (${TIERS[theirTier]}): a lower licence tier never depends on a higher one. Move the shared part down a tier, or move ${f} up (README § License).`);
-    if (myModule && theirModule && myModule !== theirModule) err(`${f} (game module ${myModule}) includes ${target} from the module ${theirModule}: no module includes another. Move the shared part into the game's shared code or a plugin (docs/goals/M60.md).`);
+    // A module's defs/ (its numbers and pure functions) is what another game may read, for remix.
+    if (myModule && theirModule && myModule !== theirModule && !/\/defs\//.test(target)) err(`${f} (game module ${myModule}) includes ${target} from the module ${theirModule}: no module includes another's files outside its defs/. Move the shared part into the game's classic layer, the module's defs/ or a genre module (docs/goals/M60.md).`);
+  }
+}
+
+// A GAME'S LOWER LAYER: games/<game>/classic/ (what its game modules share) and every
+// games/<game>/<id>/defs/ (a module's numbers and pure functions) sit below the rest of the game,
+// so they include the engine, the genre modules, the layer and the defs, and nothing else of the game.
+for (const f of files("games")) {
+  if (!/\.(cpp|hpp|h)$/.test(f)) continue;
+  const m = f.match(/^games\/([^/]+)\/(classic\/|[^/]+\/defs\/)/);
+  if (!m || f.includes("/labs/")) continue;
+  for (const inc of fullIncludes(f)) {
+    if (!inc.startsWith(`${m[1]}/`)) continue;
+    if (!new RegExp(`^${m[1]}/(classic/|[^/]+/defs/)`).test(inc)) err(`${f} includes "${inc}": the game's classic layer and a module's defs/ sit below the rest of the game and include only the engine, the genre modules, the layer and the defs. Move the piece it needs down, or the caller up (docs/architecture.md § Plugins).`);
   }
 }
 

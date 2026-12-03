@@ -19,10 +19,10 @@
 #include <string>
 #include <vector>
 
-#include "classic/content/profile.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "progs/entity_text.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/remix.hpp"

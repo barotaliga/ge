@@ -11,7 +11,7 @@ build, check and survey maps. The player meets it as every level they walk; remi
 | --- | --- | --- |
 | Reader | `genres/brush/read.hpp`, `map.hpp`, `read_parts.hpp` | Every BSP family (29, BSP2, 38, 46) into ONE map view: surfaces, lightmaps, tree, clusters, PVS and PHS, entities, 46's patches tessellated; damage refused with what and where |
 | Reader | `genres/brush/pictures.hpp`, `wal.hpp`, `anim.hpp` | The map's own pictures, the 38 family's wall texture files, texture sequences |
-| Reader | `genres/brush/material.hpp`, `material_lex.hpp`; `genres/classic/content/materials.hpp` | A game's material scripts read into ONE book (stages, blends, colour and alpha sources, moving coordinates, deforms, sky, fog, surface flags), in the order the game lists its scripts, a damaged definition refused with its line; a material as text (`docs/levels.md` § The classic BSP families) |
+| Reader | `genres/brush/material.hpp`, `material_lex.hpp`; `games/shooters_edge/classic/content/materials.hpp` | A game's material scripts read into ONE book (stages, blends, colour and alpha sources, moving coordinates, deforms, sky, fog, surface flags), in the order the game lists its scripts, a damaged definition refused with its line; a material as text (`docs/levels.md` § The classic BSP families) |
 | Reader | `genres/brush/lights.hpp`, `light_probe.hpp`, `rebake.hpp` | Light entities, the baked light under a point, the lightmaps rebaked finer with bounce |
 | Reader | `genres/brush/survey.hpp`, `tool.hpp`, `content.hpp` | A map surveyed (leaf cells, liquid bodies, slices, entities near a point), `ge map` / `secli map`, the content scan |
 | Reader | `genres/brush/compile/*.hpp` | The map compiler: a plan, an SVG floor plan or `.map` text to a version 29 map with hulls and light |
@@ -21,8 +21,8 @@ build, check and survey maps. The player meets it as every level they walk; remi
 | Shooter kit | `genres/shooter/push.hpp`, `mover_motion.hpp` | Movers: doors, plats and trains on their own clock, the plain, accelerated and turning motion |
 | Shooter kit | `genres/shooter/map_spec.hpp` | A map as the rules start it: brush models with hulls, entity text |
 | Progs plugin | `genres/progs/entity_text.hpp` | The entity text: blocks of keys, a block's keys into fields |
-| Classic plugin | `genres/classic/locs.hpp` | Place names: the `.loc` format, macros, the nearest place |
-| Classic plugin | `genres/classic/content/map_versions.hpp` | A stock map in several versions (the first release's, a later rerelease's, any other a server plays): another version fetched from a server that refused the player's copy, kept hidden as `maps/versions/<name>.<checksum>.bsp` beside it, read in its place while that server is joined, the version each server took remembered |
+| Classic plugin | `games/shooters_edge/classic/locs.hpp` | Place names: the `.loc` format, macros, the nearest place |
+| Classic plugin | `games/shooters_edge/classic/content/map_versions.hpp` | A stock map in several versions (the first release's, a later rerelease's, any other a server plays): another version fetched from a server that refused the player's copy, kept hidden as `maps/versions/<name>.<checksum>.bsp` beside it, read in its place while that server is joined, the version each server took remembered |
 | Engine | `engine/overview/plate.hpp` with `genres/brush/app/overview_floors.hpp` | The map from above for the live map (`features.md`) |
 | Engine | `engine/texgen/texture_map.hpp` | A map's painted textures replaced by procedural recipes (`.texmap`) |
 | Tools | `tools/mapsdk` | Maps written as Python scripts by agents, saved as `.map` text (`docs/levels.md` § The map SDK) |

@@ -66,7 +66,6 @@
 
 #include "capture/build_info.hpp"
 #include "capture/screenshot.hpp"
-#include "classic/content/downloads.hpp"
 #include "console/cfg.hpp"
 #include "console/clock_macros.hpp"
 #include "console/commands_file.hpp"
@@ -90,6 +89,7 @@
 #include "play/session_flags.hpp"
 #include "play/window_output.hpp"
 #include "render/gpu_debug.hpp"
+#include "shooters_edge/classic/content/downloads.hpp"
 #include "shooters_edge/client/args.hpp"
 #include "shooters_edge/client/bot_client.hpp"
 #include "shooters_edge/client/cinematic.hpp"

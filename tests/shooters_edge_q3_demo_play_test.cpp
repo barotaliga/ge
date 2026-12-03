@@ -11,13 +11,13 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/q3_defs.hpp"
-#include "classic/q3_items.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_demo_script.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/server/q3_server_message.hpp"
 
 namespace {

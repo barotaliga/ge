@@ -11,8 +11,8 @@
 #include <cstring>
 #include <utility>
 
-#include "classic/protocol/q2_limits.hpp"
 #include "core/inflate.hpp"
+#include "shooters_edge/q2/defs/q2_limits.hpp"
 
 namespace shooters_edge::net {
 

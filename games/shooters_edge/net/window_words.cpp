@@ -15,12 +15,12 @@
 #include <utility>
 #include <vector>
 
-#include "classic/content/downloads.hpp"
-#include "classic/content/files.hpp"
-#include "classic/content/map_versions.hpp"
 #include "console/console.hpp"
 #include "console/view.hpp"
 #include "core/output.hpp"
+#include "shooters_edge/classic/content/downloads.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/map_versions.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/client/team_chat.hpp"

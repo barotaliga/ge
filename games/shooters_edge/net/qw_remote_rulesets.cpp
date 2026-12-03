@@ -10,8 +10,8 @@
 #include <memory>
 #include <string>
 
-#include "classic/rulesets.hpp"
 #include "console/ruleset.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 

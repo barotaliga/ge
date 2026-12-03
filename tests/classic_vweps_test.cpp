@@ -1,7 +1,7 @@
-// Visible weapons (genres/classic/vweps.hpp): the stuffed line read as a server sends it, the
-// names' files, the fixed list's weapon by view model, and the stand-ins made from a made figure
-// (a body, a gun out in front along +x in `stand1` and tucked in `axstnd1`, an axe the other way
-// round): the body keeps only itself, `w_shot` and `w_axe` are the figure's own pieces, and a
+// Visible weapons (games/shooters_edge/classic/vweps.hpp): the stuffed line read as a server sends
+// it, the names' files, the fixed list's weapon by view model, and the stand-ins made from a made
+// figure (a body, a gun out in front along +x in `stand1` and tucked in `axstnd1`, an axe the other
+// way round): the body keeps only itself, `w_shot` and `w_axe` are the figure's own pieces, and a
 // pickup model rides the gun with its rear end on the gun's.
 //
 // ge:summary Tests the vwep line, paths, the fixed list and the stand-ins from a figure
@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/vweps.hpp"
+#include "shooters_edge/classic/vweps.hpp"
 
 namespace cl = ge::classic;
 namespace mo = ge::morph;

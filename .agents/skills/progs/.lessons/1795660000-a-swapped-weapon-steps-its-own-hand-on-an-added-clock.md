@@ -1,7 +1,7 @@
 ---
 title: A weapon swapped in steps its own game's hand on a clock that adds its step
 date: 2026-11-25
-scope: games/shooters_edge/rules/common_q2_arms.cpp, genres/classic/q2_arms.hpp, tests/shooters_edge_remix_q2_arms_test.cpp
+scope: games/shooters_edge/rules/common_q2_arms.cpp, games/shooters_edge/q2/defs/q2_arms.hpp, tests/shooters_edge_remix_q2_arms_test.cpp
 concepts: [remix, cr-items, q2-arms, hand-step, refire, period, weaponframe, server-frame]
 ---
 

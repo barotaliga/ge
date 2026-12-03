@@ -17,7 +17,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | Engine | `engine/camera/` | The first-person rig and its cvars (`fov`, `v_bob`, `v_kick`, `v_landdip`) |
 | Engine | `engine/capture/screenshot.hpp`, `gallery.hpp` | Screenshots and the gallery |
 | Shooter kit | `genres/shooter/controls.hpp`, `mouse_feel.hpp`, `demo_transport.hpp`, `quick_weapon.hpp`, `weapon_groups.hpp`, `weapon_lines.hpp` | Any shooter's keys and mouse, the mouse's feel, the demo transport, the quick weapon, weapon groups |
-| Classic plugin | `genres/classic/app/look.hpp` | The picture's settings with a game's defaults (`picture.md`) |
+| Classic plugin | `games/shooters_edge/classic/app/look.hpp` | The picture's settings with a game's defaults (`picture.md`) |
 | Shell | `games/shooters_edge/client/game_adapter.hpp` | THE ADAPTER: one table of calls (mods, programs, maps, textures, models, pictures, sounds, configs, place names, menu, modes, held weapons, demos) the window, console, menus and labs ask a game's files through |
 | Shell | `games/shooters_edge/client/cvar_layers.hpp` | The window's cvar layers: engine, shooter, classic, shell, `game:<id>` swapped on load; `GameBindings` binding each game's spellings into the window's structs |
 | Shell | `games/shooters_edge/client/settings.hpp`, `controls.hpp`, `weapon_choice.hpp`, `team_chat.hpp`, `team_point.hpp` | The series config, user info, the player's keys as turn and command, weapon choice, team chat's codes |
@@ -25,7 +25,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | Shell | `games/shooters_edge/hud/` (`layout.hpp`, `status.hpp`, `crosshair.hpp`, `classic_art.hpp`) | The HUDs: the classic status bar and other looks (`hud_style`), drawn from the game's own pictures |
 | Shell | `games/shooters_edge/menu/` (`main_menu.hpp`, `game_menu.hpp`, `classic_view.hpp`, `classic_console.hpp`, `games_page.hpp`, `servers_page.hpp`, `controls_page.hpp`) | The main menu model, the classic pages, the console in the game's letters, SELECT GAME, the browser, controls |
 | Shell | `games/shooters_edge/client/touch_play.hpp` | The game played by touch |
-| Classic plugin | `genres/classic/content/files.hpp` (`search_path_text`) | The console's `path` for every classic game: the folders and archives, the first searched at the top |
+| Classic plugin | `games/shooters_edge/classic/content/files.hpp` (`search_path_text`) | The console's `path` for every classic game: the folders and archives, the first searched at the top |
 
 ## Each game's
 
@@ -41,7 +41,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | Plaques | the pack's pause and loading pictures (`menu::draw_plaque`, `scr_showpause`) | its own | its own | its own |
 | Map commands, game clock, console log | the map commands (every game's) | `q2/client/q2_session.hpp` (`cl_beginmapcmd`, `timescale`, `cl_autopause`, the read-only state), `client/console_log.hpp` (`logfile`) | its own | its own |
 | Own view from behind | every game's `cam_chase` (a cheat; Quake's `chase_active`) and `cam_chase_angle`, at `cam_dist` (Quake's `chase_back`), joined and hosted; `cam_thirdperson` over demos and watching | the same, `cam_dist` 60 (its `cl_thirdperson_range`) (`q2/client/q2_session.hpp`'s `view_behind`) | the shared one | the shared one |
-| Effect switches | `cl_gibfilter`, `r_muzzleflash`, `r_rocketlight` ... | `classic/q2_fx_switches.hpp` (`cl_disable_particles`, `cl_disable_explosions`, `cl_dlight_hacks`, `cl_muzzlelight_time`, `cl_muzzleflashes`) | its own | its own |
+| Effect switches | `cl_gibfilter`, `r_muzzleflash`, `r_rocketlight` ... | `shooters_edge/q2/defs/q2_fx_switches.hpp` (`cl_disable_particles`, `cl_disable_explosions`, `cl_dlight_hacks`, `cl_muzzlelight_time`, `cl_muzzleflashes`) | its own | its own |
 | Footsteps and loops heard | the sounds as sent | `cl_footsteps` 0 and `s_ambient` (`client/demo_sound.hpp`'s `switches_from`) | its own | its own |
 | Rail trail beams | the game's own specks | `cl_railtrail_*`, `cl_railcore_*`, `cl_railspiral_*` (`client/world_fx.cpp`'s `q2_rail_trail`) | its own | its own |
 | Sound out of focus | always heard | `s_autofocus` (`platform/window_cvars.hpp`, every game) | the engine's | the engine's |
@@ -53,7 +53,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | The window's style | always a usual window | `vid_noborder`, `vid_notitle`, `vid_alwaysontop`, `vid_noresize` (`platform/window_cvars.hpp`) | the engine's | the engine's |
 | The window's size and place | as the game opens it | `vid_geometry`, `WxH+X+Y` (`platform/window_cvars.hpp`) | the engine's | the engine's |
 | Console scroll-back | stays where scrolled | `con_scroll` (`console/view.hpp`, every game) | the engine's | the engine's |
-| Packets sent shown | `showpackets` | `cl_showpackets` over the channel's trace (`classic/protocol/channel.hpp`) | its own | its own |
+| Packets sent shown | `showpackets` | `cl_showpackets` over the channel's trace (`shooters_edge/classic/protocol/channel.hpp`) | its own | its own |
 | Held weapon's sway | ours (`r_viewmodel_sway`) | the server's gun angles and place (`client/held.cpp`'s `q2_gun_sway` over `viewmodel/place.hpp`'s `game_turn`, `game_shift_m`), ours set aside | its own | its own |
 | Configs on a game change | `fs_default`'s default.cfg, the game's own settings | the same, then `fs_autoexec`'s autoexecs and postexec.cfg (`client/install_configs.cpp`) | the game's own settings | the engine's |
 | The connection's number | `qport` (from the name) | `qport` (from the name) | `qport`, 0 from the name (`net/qw_remote.cpp`) | the classic layer's |
@@ -68,14 +68,14 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | No sound | `s_enable` 0 (`platform/window_cvars.hpp`, every game) | the same | the engine's | the engine's |
 | IPv6 servers | `connect [addr]:port` from an IPv6 socket (`net/qw_remote.cpp`) | `net_ipv6` 0 refuses one, `net_ip6` the socket's address | the same join | the same join |
 | Particles' size, shape, blend | each as made, a soft capsule, laid over | `gl_partscale` (grown with depth), `gl_partshape`, `gl_partstyle` (`render/particles.hpp`'s ParticleShape, `additive`) | as made | as made |
-| Beams, sky, textures, fog | the look's own | `gl_beamstyle`, `gl_drawsky`, `gl_bilerp_skies`, `gl_saturation`, `gl_invert`, `r_anisotropy`, `gl_fog` (`classic/q2_fx_switches.hpp`) | the look's own | the look's own |
+| Beams, sky, textures, fog | the look's own | `gl_beamstyle`, `gl_drawsky`, `gl_bilerp_skies`, `gl_saturation`, `gl_invert`, `r_anisotropy`, `gl_fog` (`shooters_edge/q2/defs/q2_fx_switches.hpp`) | the look's own | the look's own |
 | Under water | the view breathes (`r_waterwarp`) | also `gl_waterwarp`, the view rippled (`render/post.hpp`'s PostRipple) | `r_waterwarp` | `r_waterwarp` |
-| The light on walls and models | `r_modulate` (the walls) | `gl_modulate_world`, `gl_modulate_entities`, `gl_doublelight_entities`, `gl_dotshading`, `gl_coloredlightmaps`, `gl_dlight_falloff`, `cl_lerp_lightstyles` (`classic/q2_fx_switches.hpp`) | the classic's | the classic's |
-| Explosions stepped by frames | none | `cl_smooth_explosions` 0 (`classic/q2_fx_switches.hpp`'s q2_blast_age) | none | none |
+| The light on walls and models | `r_modulate` (the walls) | `gl_modulate_world`, `gl_modulate_entities`, `gl_doublelight_entities`, `gl_dotshading`, `gl_coloredlightmaps`, `gl_dlight_falloff`, `cl_lerp_lightstyles` (`shooters_edge/q2/defs/q2_fx_switches.hpp`) | the classic's | the classic's |
+| Explosions stepped by frames | none | `cl_smooth_explosions` 0 (`shooters_edge/q2/defs/q2_fx_switches.hpp`'s q2_blast_age) | none | none |
 | Status bar pictures | sharp | `gl_bilerp_pics`, `gl_gamma_scale_pics` (`q2/client/q2_bar.cpp`) | sharp | sharp |
 | Development graph | none | `scr_timegraph`, `scr_debuggraph`, `scr_debuggraph_height`, `scr_debuggraph_scale`, `scr_debuggraph_shift` along the bottom (`q2/client/q2_bar.cpp` over `hud/bottom_graph.hpp`) | its own | its own |
 | Command packets | `localid`: a server browser on this machine sends commands that carry it (`net/qw_client.cpp`) | none | its own | its own |
-| Setup figure | the player's model drawn live beside the rows (`menu/player_view.hpp`): its skin and colours, a colour picker of swatches, the WEAPON row's weapon (the carried one with `r_drawvweps`), a click fires it, a drag turns it; the CPU drawing is `overview/mesh_picture.hpp`'s `draw_turned`, the figure art `classic/figure_art.hpp`; the pack's still figure only when the files lack the model | the same page under its model and skin rows (`q2/menu/q2_pages.cpp`), no colours | its own | its own |
+| Setup figure | the player's model drawn live beside the rows (`menu/player_view.hpp`): its skin and colours, a colour picker of swatches, the WEAPON row's weapon (the carried one with `r_drawvweps`), a click fires it, a drag turns it; the CPU drawing is `overview/mesh_picture.hpp`'s `draw_turned`, the figure art `shooters_edge/classic/figure_art.hpp`; the pack's still figure only when the files lack the model | the same page under its model and skin rows (`q2/menu/q2_pages.cpp`), no colours | its own | its own |
 | Screenshot names | by the time | `gl_screenshot_template` (`quakeXXX`) and `gl_screenshot_compression` over `scr_template` and `scr_compression` (`capture/screenshot.hpp`) | by the time | the engine's |
 
 ## Adding a game

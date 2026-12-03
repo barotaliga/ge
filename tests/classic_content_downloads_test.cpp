@@ -1,9 +1,10 @@
-// A file fetched from a server kept where it belongs (genres/classic/content/downloads.hpp): one
-// the server took out of its pak1.pak goes into `<basedir>/<its folder>/pak1.partial.pak` and is
-// found on the search path at once; with the archive's last file the partial becomes pak1.pak;
-// a file with no archive lands loose at its place in the game's folder and is found at once; one
-// fetched from a server playing another folder lands in that folder; one whose archive is already
-// whole is kept loose rather than lost; a path that climbs out is refused.
+// A file fetched from a server kept where it belongs
+// (games/shooters_edge/classic/content/downloads.hpp): one the server took out of its pak1.pak goes
+// into `<basedir>/<its folder>/pak1.partial.pak` and is found on the search path at once; with the
+// archive's last file the partial becomes pak1.pak; a file with no archive lands loose at its place
+// in the game's folder and is found at once; one fetched from a server playing another folder lands
+// in that folder; one whose archive is already whole is kept loose rather than lost; a path that
+// climbs out is refused.
 //
 // ge:summary Tests keep_download: into the archive's partial, whole, loose at its place, mounted
 // ge:keywords test download keep_download partial-pack loose data-folder mounted
@@ -14,7 +15,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/content/downloads.hpp"
+#include "shooters_edge/classic/content/downloads.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
 

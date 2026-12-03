@@ -52,12 +52,12 @@
 
 #include "brush/app/bsp_draw.hpp"
 #include "brush/map.hpp"
-#include "classic/enhance/hologram.hpp"
 #include "gpu/device.hpp"
 #include "render/frame.hpp"
 #include "render/morph.hpp"
 #include "render/sprites.hpp"
 #include "shooters_edge/app/classic_models.hpp"
+#include "shooters_edge/classic/enhance/hologram.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -73,10 +73,10 @@ struct Placed {
   int modelindex = 0;
   int frame = 0, skin = 0;
   int carried = 0;  // a second model drawn with it on its frame (a carried weapon); 0 none
-  // Quake's visible weapon (genres/classic/vweps.hpp): the server's index into its list
-  // of the weapon this player holds (0 none), and `vwep_bare`: drawn without his own gun even with
-  // none (a server recording's body on a death frame). `filtered_models` swaps the body and adds
-  // the weapon (WorldModels::vweps).
+  // Quake's visible weapon (games/shooters_edge/classic/vweps.hpp): the server's index into its
+  // list of the weapon this player holds (0 none), and `vwep_bare`: drawn without his own gun even
+  // with none (a server recording's body on a death frame). `filtered_models` swaps the body and
+  // adds the weapon (WorldModels::vweps).
   int vwep = 0;
   bool vwep_bare = false;
   // Its animation drawn between frames (model_lerp.hpp): `frame_from` the frame group it is
@@ -114,8 +114,8 @@ struct Placed {
   float alpha = 1;  // how much of it shows, 0..1 (a mod's or the map's `alpha`; 1 solid)
   float scale = 1;  // its size about the origin (a mod's `scale`)
   float colormod[3] = {1, 1, 1};  // its light tinted, glowing texels kept (a mod's `colormod`)
-  // An item coming back as a hologram (r_respawns, classic/enhance/hologram.hpp): the share of its
-  // light that is the hologram's blue, and the blue shell over it (0: none).
+  // An item coming back as a hologram (r_respawns, shooters_edge/classic/enhance/hologram.hpp): the
+  // share of its light that is the hologram's blue, and the blue shell over it (0: none).
   float holo_blue = 0, holo_shell = 0;
   sh::Vec3f origin, angles;
   uint32_t top = models::kShirtRow, bottom = models::kPantsRow;  // palette rows for the tints
@@ -147,12 +147,12 @@ inline constexpr float kBoxLowUnits = -24, kBoxHighUnits = 32;
 // `figure_q2`: what a Quake II player's model 255 ("the client's own") is drawn as, in the look his
 // slot names (`Placed::skin_name`), when a recording or a joined server sends one.
 // `case_hull`, `case_brass`, `case_heavy`: the guns' spent cases (r_shells, shells.hpp), made by
-// classic enhance (classic/enhance/shells.hpp's `casing_model`, in the game's palette), in
-// classic::Casing's order; never read from the packs.
-// `q2_fx` on: Quake II's model effects (q2_model_fx.hpp's Q2FxModel, in its order).
-// `bubble` after them: the bubble the engine draws under r_bubbles (classicenhance's replace.hpp),
-// made at load when the pack has no such sprite, so a game whose bubbles are specks on the wire
-// (Quake II's trails) draws the same bubble as a game whose bubbles are sprites.
+// classic enhance (shooters_edge/classic/enhance/shells.hpp's `casing_model`, in the game's
+// palette), in classic::Casing's order; never read from the packs. `q2_fx` on: Quake II's model
+// effects (q2_model_fx.hpp's Q2FxModel, in its order). `bubble` after them: the bubble the engine
+// draws under r_bubbles (classicenhance's replace.hpp), made at load when the pack has no such
+// sprite, so a game whose bubbles are specks on the wire (Quake II's trails) draws the same bubble
+// as a game whose bubbles are sprites.
 enum class EffectModel : uint8_t {
   explosion,
   bolt,
@@ -218,17 +218,19 @@ Placed hologram_of(const Placed& item, const ge::classic::HologramLook& h);
 
 struct ModelLoad {
   std::span<const std::string> names;  // the server's model list
-  // The enhanced cache (`r_models_upscale`: classic/enhance/cached.hpp's `find_cache`), or empty: a
-  // model's skins drawn from its enhanced copies when they are all there and the atlas holds them.
+  // The enhanced cache (`r_models_upscale`: shooters_edge/classic/enhance/cached.hpp's
+  // `find_cache`), or empty: a model's skins drawn from its enhanced copies when they are all there
+  // and the atlas holds them.
   std::filesystem::path cache;
-  // The visible weapons' list as the server named it (`//vwep`, classic/vweps.hpp), entry 0 the
-  // body; empty: none. Loaded after the effects' models, a file the pack lacks made from it.
+  // The visible weapons' list as the server named it (`//vwep`, shooters_edge/classic/vweps.hpp),
+  // entry 0 the body; empty: none. Loaded after the effects' models, a file the pack lacks made
+  // from it.
   std::span<const std::string> vweps;
 };
 
-// THE VISIBLE WEAPONS LOADED (classic/vweps.hpp): entry `i` of the server's list is model kind
-// `first + i`; `on` when the body loaded (or the list draws none, `-`), else the feature is off
-// for the level. `draw` is r_drawvweps this frame (Quake II's cl_vwep: 0 draws each figure's
+// THE VISIBLE WEAPONS LOADED (shooters_edge/classic/vweps.hpp): entry `i` of the server's list is
+// model kind `first + i`; `on` when the body loaded (or the list draws none, `-`), else the feature
+// is off for the level. `draw` is r_drawvweps this frame (Quake II's cl_vwep: 0 draws each figure's
 // own plain weapon in place of the one carried).
 struct Vweps {
   uint32_t first = 0, count = 0;
@@ -243,9 +245,9 @@ struct ModelKind {
   uint32_t first = 0;  // its first morph model (a skin each) or sprite frame
   static constexpr uint32_t kNone = ~0u;
   uint32_t bare = kNone;  // a flame's first morph model without its painted flame
-  // The engine's effect drawn in its place (classic/enhance/replace.hpp's table: "explosion",
-  // "flare", "bubbles", "fire.<kind>"; empty: none), and for a flare or bubble sprite the made
-  // frame drawn instead (render/sprite_shapes.hpp).
+  // The engine's effect drawn in its place (shooters_edge/classic/enhance/replace.hpp's table:
+  // "explosion", "flare", "bubbles", "fire.<kind>"; empty: none), and for a flare or bubble sprite
+  // the made frame drawn instead (render/sprite_shapes.hpp).
   std::string_view effect;
   uint32_t made = kNone;
   models::Groups frames, skins;
@@ -427,15 +429,17 @@ struct InPlace {
   bool power_shells = false, item_pulse = false;
   // cl_nobob: an item the game marks to float (Quake II's bob bit) drawn still.
   bool items_still = false;
-  // Quake II's model light (classic/q2_fx_switches.hpp; the look's `model_light`): every model's
-  // light times `light`; `flat` (gl_dotshading 0) lit evenly, no side brighter; `roll_hack`
-  // (cl_rollhack) every other player's figure (not `self`, the player's own) leaning the other way.
+  // Quake II's model light (shooters_edge/q2/defs/q2_fx_switches.hpp; the look's `model_light`):
+  // every model's light times `light`; `flat` (gl_dotshading 0) lit evenly, no side brighter;
+  // `roll_hack` (cl_rollhack) every other player's figure (not `self`, the player's own) leaning
+  // the other way.
   double light = 1;
   bool flat = false, roll_hack = false;
   int self = 0;
   // The models' ground shadows (model_shadow.hpp's mode: 0 none, 1 under each, 2 fading).
   int shadows = 0;
-  // gl_flashblend: each of the moment's lights drawn as a glow disc (classic/flash_blend.hpp).
+  // gl_flashblend: each of the moment's lights drawn as a glow disc
+  // (shooters_edge/classic/flash_blend.hpp).
   bool flash_blend = false;
   // The modern look (r_beams): Quake II's blaster bolt drawn in its painted colour at the eye's
   // white, its glowing texels not added again on top, so the picture's tone keeps its yellow and

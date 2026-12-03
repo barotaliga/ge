@@ -21,11 +21,6 @@
 #include <string_view>
 #include <vector>
 
-#include "classic/content/downloads.hpp"
-#include "classic/content/web_downloads.hpp"
-#include "classic/content/web_serve.hpp"
-#include "classic/protocol/masters.hpp"
-#include "classic/protocol/wire.hpp"
 #include "core/num.hpp"
 #include "mod/loader.hpp"
 #include "net/packet.hpp"
@@ -35,6 +30,11 @@
 #include "server/web_files.hpp"
 #include "shooter/midair.hpp"
 #include "shooter/settings.hpp"
+#include "shooters_edge/classic/content/downloads.hpp"
+#include "shooters_edge/classic/content/web_downloads.hpp"
+#include "shooters_edge/classic/content/web_serve.hpp"
+#include "shooters_edge/classic/protocol/masters.hpp"
+#include "shooters_edge/classic/protocol/wire.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/companions.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -116,8 +116,8 @@ struct Game {
   // With a QuakeWorld game's packs in the folder: its item names and server words as local info
   // (profiles/items.hpp, profiles/words.hpp), set on every map before the rules start.
   std::vector<std::string> info_lines;
-  // The masters it reports to (`setmaster`, `heartbeat`; classic/protocol/masters.hpp), and
-  // what they said for the console.
+  // The masters it reports to (`setmaster`, `heartbeat`;
+  // shooters_edge/classic/protocol/masters.hpp), and what they said for the console.
   ge::classic::protocol::Masters masters;
   std::vector<std::string> masters_said;
   // A listen server (ServerConfig::host): the window's content and its view of the game; slot 0

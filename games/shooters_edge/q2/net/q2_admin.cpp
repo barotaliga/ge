@@ -15,11 +15,11 @@
 #include <utility>
 #include <vector>
 
-#include "classic/protocol/info.hpp"
 #include "server/admission.hpp"
 #include "server/bans.hpp"
 #include "server/lrcon.hpp"
 #include "server/operator.hpp"
+#include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"
 

@@ -1,7 +1,7 @@
 ---
 title: The replacement table says what the engine draws instead, and the mod has to spawn the thing first
 date: 2026-11-05
-scope: genres/classic/enhance/replace.hpp
+scope: games/shooters_edge/classic/enhance/replace.hpp
 concepts: [replacement-table, flare, bubbles, light-globe, air-bubbles, sprite, campaign, arena]
 ---
 

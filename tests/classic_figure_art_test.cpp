@@ -1,6 +1,6 @@
-// The classic figure art (genres/classic/figure_art.hpp): a player's colours put on a skin, a
-// skin picture of indices worn over the model's, two meshes joined into one picture, and a frame
-// drawn on the CPU on the turntable.
+// The classic figure art (games/shooters_edge/classic/figure_art.hpp): a player's colours put on a
+// skin, a skin picture of indices worn over the model's, two meshes joined into one picture, and a
+// frame drawn on the CPU on the turntable.
 //
 // ge:summary Tests the classic figure art: colours, a worn skin picture, joined meshes, draw_turned
 // ge:keywords figure-art translate wear_indexed_skin join_meshes draw_turned turntable
@@ -9,9 +9,9 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/figure_art.hpp"
 #include "morph/write.hpp"
 #include "overview/mesh_picture.hpp"
+#include "shooters_edge/classic/figure_art.hpp"
 
 namespace gc = ge::classic;
 

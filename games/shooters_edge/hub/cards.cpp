@@ -10,7 +10,7 @@
 #include <cstdlib>
 #include <filesystem>
 
-#include "classic/content/profile.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"

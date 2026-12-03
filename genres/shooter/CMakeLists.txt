@@ -5,7 +5,7 @@
 # simulation target links core, move and water (the engine mover's classic row), and the brush
 # plugin
 # (bsp_world: a read map's clip hulls as the server's brush models). What only an imported classic
-# game needs (its files, protocol, tables, Quake II's move, the classic look) is genres/classic;
+# game needs (its files, protocol, tables, Quake II's move, the classic look) is games/shooters_edge/classic;
 # the bots that play through the kit are genres/shooterbots.
 ge_add_genre(shooter ENGINE core assets audio console input lab water net save vfs PLUGINS brush move
   APP gpu render water wind console)

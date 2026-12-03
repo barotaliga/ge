@@ -32,9 +32,9 @@
 #include <cstdint>
 #include <string_view>
 
-#include "classic/q2_arms.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
+#include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 
 namespace shooters_edge::server {
@@ -193,8 +193,8 @@ struct SqWeaponRow {       // NOLINT(clang-analyzer-optin.performance.Padding): 
   bool quake = false;
 };
 
-// A base game's weapon's row: its numbers the shared hand's (classic/q2_arms.hpp), so these
-// rules and another game's wearing Quake II's weapons fire the same weapon.
+// A base game's weapon's row: its numbers the shared hand's (shooters_edge/q2/defs/q2_arms.hpp), so
+// these rules and another game's wearing Quake II's weapons fire the same weapon.
 constexpr SqWeaponRow sq_base_row(ge::classic::Q2ArmId id, const char* item, const char* view,
                                   const char* sound, SqAmmo ammo, SqShot shot) {
   const ge::classic::Q2Arm& a = ge::classic::q2_arm(id);

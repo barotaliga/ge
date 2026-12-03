@@ -30,9 +30,9 @@
 #include <string>
 #include <vector>
 
-#include "classic/enhance/cache.hpp"
 #include "core/libm/libm.hpp"
 #include "lab/lab.hpp"
+#include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classicenhance/labs/enhance_map.hpp"
 #include "shooters_edge/classicenhance/labs/fixtures.hpp"
 #include "shooters_edge/classicenhance/pipeline.hpp"

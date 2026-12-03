@@ -28,10 +28,10 @@
 // ge:test tests/shooters_edge_q3_game_test.cpp
 #include <algorithm>
 
-#include "classic/protocol/directions.hpp"
-#include "classic/q3_items.hpp"
-#include "classic/q3_move.hpp"
 #include "core/libm/libm.hpp"
+#include "shooters_edge/classic/protocol/directions.hpp"
+#include "shooters_edge/q3/defs/q3_items.hpp"
+#include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 
 namespace shooters_edge::server {

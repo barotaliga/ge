@@ -8,8 +8,8 @@
 //
 // - **list_mods**, **find_program**, **list_maps**, **map_info**, **modes**: by the game's rows.
 // - **map_textures**, **open_model**, **open_sound**, **find_config**, **open_locations**,
-//   **stand_in**: the shooter plugin's open calls (genres/classic/content/open.hpp), which any
-//   shooter game shares, passed the game's content row where they need it.
+//   **stand_in**: the shooter plugin's open calls (games/shooters_edge/classic/content/open.hpp),
+//   which any shooter game shares, passed the game's content row where they need it.
 // - **list_demos** and **find_demo** by the row's demo extensions.
 //
 // ge:summary The calls every classic game's adapter shares: mods, programs, maps, textures, models
@@ -25,7 +25,7 @@
 #include <string_view>
 #include <vector>
 
-#include "classic/content/open.hpp"
+#include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 
 namespace shooters_edge::client::parts {

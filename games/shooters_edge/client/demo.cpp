@@ -16,9 +16,9 @@
 #include <cmath>
 #include <cstring>
 
-#include "classic/vweps.hpp"
 #include "replay/series.hpp"
 #include "replay/stream.hpp"
+#include "shooters_edge/classic/vweps.hpp"
 
 namespace shooters_edge::client {
 

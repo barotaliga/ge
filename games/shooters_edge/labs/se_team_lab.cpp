@@ -42,7 +42,6 @@
 #include <vector>
 
 #include "brush/write.hpp"
-#include "classic/content/profile.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/num_text.hpp"
@@ -56,6 +55,7 @@
 #include "shooterbots/team.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"

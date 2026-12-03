@@ -27,9 +27,9 @@
 #include <vector>
 
 #include "brush/map.hpp"
-#include "classic/figure_art.hpp"
 #include "morph/model.hpp"
 #include "overview/mesh_picture.hpp"
+#include "shooters_edge/classic/figure_art.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "ui/image.hpp"
 
@@ -47,7 +47,8 @@ bool model_mesh(const shooters_edge::client::SearchPath& files, std::span<const 
 bool box_mesh(const shooters_edge::client::SearchPath& files, std::span<const uint8_t> palette,
               const std::string& path, Mesh* out);
 
-// A model read once, one frame of it in a player's colours (genres/classic/figure_art.hpp).
+// A model read once, one frame of it in a player's colours
+// (games/shooters_edge/classic/figure_art.hpp).
 using ge::classic::art_mesh;
 using ge::classic::frame_index;
 using ge::classic::ModelArt;

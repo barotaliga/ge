@@ -30,11 +30,6 @@
 #include "brush/map.hpp"
 #include "brush/survey.hpp"
 #include "camera/pose.hpp"
-#include "classic/content/files.hpp"
-#include "classic/content/profile.hpp"
-#include "classic/enhance/cached.hpp"
-#include "classic/flash_blend.hpp"
-#include "classic/q2_fx_switches.hpp"
 #include "core/output.hpp"
 #include "prof/zones.hpp"
 #include "render/ao.hpp"
@@ -53,6 +48,10 @@
 #include "render/ui_pass.hpp"
 #include "render/viewmodel.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/flash_blend.hpp"
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -60,6 +59,7 @@
 #include "shooters_edge/client/room_ear.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/client/world_extras.hpp"
+#include "shooters_edge/q2/defs/q2_fx_switches.hpp"
 #include "viewmodel/light.hpp"
 
 namespace shooters_edge::client {
@@ -391,14 +391,15 @@ gr::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
   return g;
 }
 
-// THE MAP'S OWN SKY BOX: the one `sky` typed for this map (classic/sky_typed.hpp, turned as typed),
-// else `r_skyname`, else the worldspawn's `sky` (or `_sky`, or `skyname`), names six pictures
-// (files.hpp's `sky_box_files`), read and built into the scene's box (brush/app/sky_box.hpp),
-// drawn where the pack's sky is drawn. A box with a picture missing or unreadable is not drawn:
-// the sky texture's layers are, with a status line saying why. A Quake II map's sky is the one its
-// server sends (`q2_sky`: the world's `sky`, else the server's own), turned by its `skyaxis`
-// and `skyrotate`. A map in a sky group (`skygroup`, classic/content/map_groups.hpp) draws the box
-// named after its group in place of any other.
+// THE MAP'S OWN SKY BOX: the one `sky` typed for this map (shooters_edge/classic/sky_typed.hpp,
+// turned as typed), else `r_skyname`, else the worldspawn's `sky` (or `_sky`, or `skyname`), names
+// six pictures (files.hpp's `sky_box_files`), read and built into the scene's box
+// (brush/app/sky_box.hpp), drawn where the pack's sky is drawn. A box with a picture missing or
+// unreadable is not drawn: the sky texture's layers are, with a status line saying why. A Quake II
+// map's sky is the one its server sends (`q2_sky`: the world's `sky`, else the server's own),
+// turned by its `skyaxis` and `skyrotate`. A map in a sky group (`skygroup`,
+// shooters_edge/classic/content/map_groups.hpp) draws the box named after its group in place of any
+// other.
 void read_sky_box(const SearchPath& files, std::span<const uint8_t> palette, ba::Scene& scene,
                   const look::Picture& picture, std::string_view map) {
   const bool typed = picture.sky_typed.for_map(map);

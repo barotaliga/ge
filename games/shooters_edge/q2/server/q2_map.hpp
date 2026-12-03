@@ -49,7 +49,7 @@
 #include <string>
 #include <vector>
 
-#include "classic/q2_move.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 
 namespace shooters_edge::server {
 

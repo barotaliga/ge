@@ -1,6 +1,7 @@
-// A Quake III figure opened from a game's files (classic/content/q3_figure_files.hpp), on the
-// fixture figure (q3_figure_fixture.hpp): the names tried, the parts and their levels, the
-// all-or-nothing rule and the default figure.
+// A Quake III figure opened from a game's files
+// (shooters_edge/classic/content/q3_figure_files.hpp), on the fixture figure
+// (q3_figure_fixture.hpp): the names tried, the parts and their levels, the all-or-nothing rule and
+// the default figure.
 //
 // ge:summary Tests: a Quake III figure's files found, opened whole or not at all, the default
 // ge:keywords test q3 q3-figure open_q3_figure open_q3_model skin-file-names default-figure lod
@@ -11,11 +12,11 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/content/files.hpp"
-#include "classic/content/q3_figure_files.hpp"
-#include "classic/content/q3_figure_fixture.hpp"
-#include "classic/q3_defs.hpp"
 #include "morph/tags.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/q3_figure_files.hpp"
+#include "shooters_edge/classic/content/q3_figure_fixture.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "vfs/zip.hpp"
 
 namespace {

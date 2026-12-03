@@ -1,7 +1,7 @@
-// THE RULESET ON A SERVER JOINED (classic/rulesets.hpp, console/ruleset.hpp): the window's
-// `ruleset` setting over the loaded game's book (Quake II's when the game is Quake II, else
-// QuakeWorld's), locked while joined, its match-only refusals in force while the player plays a
-// match (joined, not watching, and the server's `status` not `Standby`), and the answers to the
+// THE RULESET ON A SERVER JOINED (shooters_edge/classic/rulesets.hpp, console/ruleset.hpp): the
+// window's `ruleset` setting over the loaded game's book (Quake II's when the game is Quake II,
+// else QuakeWorld's), locked while joined, its match-only refusals in force while the player plays
+// a match (joined, not watching, and the server's `status` not `Standby`), and the answers to the
 // chat line `f_ruleset`.
 //
 // - `add_remote_rulesets`: the `ruleset` setting, the `rulesets` command and `f_ruleset` (alone:

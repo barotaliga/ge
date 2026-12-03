@@ -77,7 +77,7 @@ at the next map), A = archived, N = no-set (command line only), U = user info.
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| cvar.gun_x | `gun_x` 0 | developer: moves the view weapon right by N units | done | q2_commands.cpp; genres/classic/q2_view.cpp moves the gun offset along the view's right; on the wire's gun offset |
+| cvar.gun_x | `gun_x` 0 | developer: moves the view weapon right by N units | done | q2_commands.cpp; games/shooters_edge/q2/defs/q2_view.cpp moves the gun offset along the view's right; on the wire's gun offset |
 | cvar.gun_y | `gun_y` 0 | developer: moves the view weapon forward | done | the same, along the view's forward |
 | cvar.gun_z | `gun_z` 0 | developer: moves the view weapon down | done | the same, down |
 | cvar.sv_rollspeed | `sv_rollspeed` 200 | side speed at which a player's view and figure roll fully | done | q2_commands.cpp |

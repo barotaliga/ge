@@ -286,7 +286,7 @@ neither client takes.
 | setting | `r_drawworld` |  | `r_drawworld` | `gl_drawworld` |  | neither | a debug switch neither client takes |
 | setting | `r_nearclip` |  | `r_nearclip` | `gl_znear` |  | neither | a debug knob neither client takes |
 | setting | `r_novis` | `r_novis` | `r_novis` | `gl_novis` |  | neither | a debug switch neither client takes |
-| setting | `gl_externaltextures_bmodels` |  | `gl_externaltextures_bmodels`, `gl_externaltextures_world` | `r_override_textures` |  | neither | replacement textures are classic enhance's (`genres/classicenhance`), not a switch in either game: the visuals rule (2026-11-23) |
+| setting | `gl_externaltextures_bmodels` |  | `gl_externaltextures_bmodels`, `gl_externaltextures_world` | `r_override_textures` |  | neither | replacement textures are classic enhance's (`games/shooters_edge/classicenhance`), not a switch in either game: the visuals rule (2026-11-23) |
 
 ## Names one game family has alone
 

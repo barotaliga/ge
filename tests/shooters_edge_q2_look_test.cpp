@@ -1,10 +1,10 @@
 // Tests: Quake II's effect and render bits read into the picture's look
-// (genres/classic/q2_look.hpp, the missiles q2/client/q2_missile.hpp): the shells' colours in
-// their order (quad blue, invulnerability red, both magenta, a power shield green, god mode white),
-// the plain copy under a shell, see-through (translucent alone, a beam, the BFG), an item's spin
-// and glow, the glow's pulse and its floor, the shots' trails by their bits, and a body's piece
-// bleeding by its own. The shells and the pulse lifted to Quake (`power_look`): off by its
-// switches, its quad and pentagram bits blue and red, its turning items pulsing; Quake II's own
+// (games/shooters_edge/q2/defs/q2_look.hpp, the missiles q2/client/q2_missile.hpp): the shells'
+// colours in their order (quad blue, invulnerability red, both magenta, a power shield green, god
+// mode white), the plain copy under a shell, see-through (translucent alone, a beam, the BFG), an
+// item's spin and glow, the glow's pulse and its floor, the shots' trails by their bits, and a
+// body's piece bleeding by its own. The shells and the pulse lifted to Quake (`power_look`): off by
+// its switches, its quad and pentagram bits blue and red, its turning items pulsing; Quake II's own
 // held to its switch.
 //
 // ge:summary Tests: Quake II's look bits: shells, see-through, spin, glow pulse, trails
@@ -15,10 +15,10 @@
 #include <cmath>
 
 #include "check.hpp"
-#include "classic/q2_look.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/q2/client/q2_missile.hpp"
+#include "shooters_edge/q2/defs/q2_look.hpp"
 
 namespace {
 

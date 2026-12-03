@@ -22,7 +22,6 @@
 #include <string>
 #include <vector>
 
-#include "classic/locs.hpp"
 #include "shooterbots/bot_view.hpp"
 #include "shooterbots/fighter.hpp"
 #include "shooterbots/goals.hpp"
@@ -32,6 +31,7 @@
 #include "shooterbots/swim.hpp"
 #include "shooterbots/traits.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/classic/locs.hpp"
 
 namespace shooters_edge::net {
 

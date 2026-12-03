@@ -1,6 +1,6 @@
 // QUAKE III ARENA'S DELTAS: how its protocol sends an entity's state, the player's state and a
-// client's command (genres/classic/q3_state.hpp), each as what changed since a record both ends
-// hold.
+// client's command (games/shooters_edge/q3/defs/q3_state.hpp), each as what changed since a record
+// both ends hold.
 //
 // A RECORD'S FIELDS go by a fixed table (`q3_entity_fields`, `q3_player_fields`), ordered by how
 // often a field changes: a byte says how many of the table's leading fields the delta covers (up
@@ -45,7 +45,7 @@
 #include <cstring>
 #include <span>
 
-#include "classic/q3_state.hpp"
+#include "shooters_edge/q3/defs/q3_state.hpp"
 #include "shooters_edge/q3/server/q3_bits.hpp"
 
 namespace shooters_edge::net {

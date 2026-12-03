@@ -28,7 +28,7 @@
 #include <string>
 #include <string_view>
 
-#include "classic/level_string.hpp"
+#include "shooters_edge/classic/level_string.hpp"
 
 namespace shooters_edge::server {
 
