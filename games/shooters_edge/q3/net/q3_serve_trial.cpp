@@ -213,6 +213,8 @@ Q3ServeTrialReport run_q3_serve_trial(const Q3ServeTrialOptions& options) {
             if (e.text.substr(0, 11) == "map_restart") told.restarts_told++;
             break;
           case Q3ClientEvent::Kind::refused:
+          case Q3ClientEvent::Kind::fetched:
+          case Q3ClientEvent::Kind::unfetched:
           case Q3ClientEvent::Kind::dropped:
             break;
         }
