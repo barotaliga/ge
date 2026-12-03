@@ -10,10 +10,10 @@
 #include <cmath>
 #include <utility>
 
-#include "classic/q3_defs.hpp"
-#include "classic/q3_move.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/net/q3_packs.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "vfs/search.hpp"
