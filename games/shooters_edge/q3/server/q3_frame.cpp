@@ -1,0 +1,245 @@
+// Copyright (C) 1999-2005 Id Software, Inc. (GPL-2.0-or-later)
+// Changed for gameengine2: rewritten in C++ in this engine's structure, names and number rules.
+//
+// A MATCH OF QUAKE III ARENA STARTED, STEPPED AND PUT BY, and every entity's behaviour sent on
+// to the file that owns it.
+//
+// - **A start** (`q3_game_start`) clears the match (on a restart the numbered texts stay, so
+//   every name keeps its number), seeds the random numbers, takes the first sound's number for
+//   the burn of lava, puts the eight corpse slots after the players', reads the map's entities,
+//   chains the entities that share a `team` key under the first of each (which also takes a
+//   member's target name, so targets reach the chain's head), and tells clients which items the
+//   map holds.
+// - **A frame** (`q3_game_frame`) runs every entity in use in slot order: an event more than
+//   300 ms old is cleared (and an entity that was only its event goes, one hiding after its
+//   event is unlinked); then a missile flies, an item falls, a mover moves, a player takes his
+//   turn, and anything else thinks when its time has come. Then every player's frame ends, and
+//   the match's own rules are looked at: the warm-up, the limits, the teams' notes, the votes.
+// - **A think's time is compared as a 32-bit float**, like the rules always did.
+// - **The end** (`q3_game_end`) puts each player's session by for the next start.
+//
+// ge:summary Quake III Arena's rules' start, frame and end; team chains; the behaviour dispatch
+// ge:keywords q3 q3-frame game-start game-frame game-end run-think dispatch think touch use die
+// ge:keywords find-teams team-chain team-master event-valid free-after-event restart session
+// ge:skill shooter classic
+// ge:test tests/shooters_edge_q3_game_test.cpp
+#include <algorithm>
+#include <cstdlib>
+
+#include "shooters_edge/q3/defs/q3_items.hpp"
+#include "shooters_edge/q3/server/q3_rules.hpp"
+
+namespace shooters_edge::server {
+
+namespace {
+
+// Entities that share a `team` key become one chain: the first is its master, each later one
+// is put right behind the master and marked a member. A member's target name moves to the
+// master, so whatever targets the team reaches its head.
+void chain_teams(Q3Game& g) {
+  const int32_t count = g.level.entity_count;
+  const auto loose = [&](int32_t n) {
+    const Q3Ent& e = g.ents[n];
+    return e.in_use && q3_has(e.team) && !(e.flags & kQ3FlTeamSlave);
+  };
+  int32_t teams = 0, chained = 0;
+  for (int32_t first = 1; first < count; ++first) {
+    if (!loose(first)) continue;
+    Q3Ent& master = g.ents[first];
+    master.team_master = first;
+    ++teams, ++chained;
+    for (int32_t n = first + 1; n < count; ++n) {
+      Q3Ent& member = g.ents[n];
+      if (!loose(n) || member.team != master.team) continue;
+      ++chained;
+      member.team_chain = std::exchange(master.team_chain, n);
+      member.team_master = first;
+      member.flags |= kQ3FlTeamSlave;
+      if (q3_has(member.target_name))
+        master.target_name = std::exchange(member.target_name, std::string_view{});
+    }
+  }
+  q3_print(g, std::to_string(teams) + " teams with " + std::to_string(chained) + " entities\n");
+}
+
+// A capture game on a map without one of the flags is played anyway: the console is told.
+void miss_flags(Q3Game& g) {
+  if (g.set.game_type != gc::kQ3GameCaptureTheFlag) return;
+  q3_team_flags_start(g);
+  for (const std::string_view flag : {"team_CTF_redflag", "team_CTF_blueflag"})
+    if (const int32_t item = gc::q3_find_item(flag); !item || !g.level.items_registered[item])
+      q3_print(g, "The map has no " + std::string(flag) + ": nobody can capture it.\n");
+}
+
+// The line the log draws between two matches.
+constexpr std::string_view kLogRule =
+    "------------------------------------------------------------";
+
+void clear_match(Q3Game& g, bool restart) {
+  g.level = {};
+  std::ranges::fill(g.ents, Q3Ent{});
+  std::ranges::fill(g.clients, Q3Client{});
+  if (!restart) std::ranges::fill(g.config, std::string{});
+  g.fault.clear();
+  g.texts.clear();
+  g.spawn_vars.clear();
+  g.remaps.clear();
+}
+
+// An event everyone has had time to see is cleared. True when the entity went with it.
+bool outlive_event(Q3Game& g, Q3Ent& e) {
+  if (g.level.time - e.event_time <= gc::kQ3EventValidMs) return false;
+  if (std::exchange(e.s.event, 0) && e.is_client) g.client_of(e).ps.external_event = 0;
+  if (e.free_after_event) {
+    q3_free(g, e);
+    return true;
+  }
+  if (std::exchange(e.unlink_after_event, false)) q3_unlink(g.space, e);
+  return false;
+}
+
+void run(Q3Game& g, int32_t n) {
+  Q3Ent& e = g.ents[n];
+  if (outlive_event(g, e) || e.free_after_event) return;
+  if (e.never_free && !e.r.linked) return;  // an empty corpse slot
+  const int32_t kind = e.s.type;
+  if (kind == gc::kQ3KindMissile) return q3_run_missile(g, e);
+  if (kind == gc::kQ3KindItem || e.physics_object) return q3_run_item(g, e);
+  if (kind == gc::kQ3KindMover) return q3_run_mover(g, e);
+  if (n < gc::kQ3MaxClients) return q3_run_client(g, e);
+  q3_run_think(g, e);
+}
+
+}  // namespace
+
+void q3_game_start(Q3Game& g, std::string_view entities, const Q3Collide& map, int32_t time,
+                   uint32_t seed, bool restart) {
+  clear_match(g, restart);
+  q3_read_bans(g);
+  g.rand.seed = static_cast<int32_t>(seed);
+  Q3Level& level = g.level;
+  level.time = level.start_time = time;
+  q3_log(g, kLogRule);
+  q3_log(g, "InitGame: " + g.set.server_info);
+  level.sound_fry = q3_sound_index(g, "sound/player/fry.wav");
+  // Sessions kept under another game type mean nothing here.
+  level.new_session = g.session_game_type != g.set.game_type;
+  level.max_clients = g.set.max_clients;
+  for (int32_t n = 0; n < level.max_clients; ++n) g.ents[n].is_client = true;
+  q3_space_clear(g.space, map);
+
+  q3_init_body_queue(g);
+  q3_clear_registered_items(g);
+  q3_spawn_entities(g, entities);
+  chain_teams(g);
+  miss_flags(g);
+  q3_save_registered_items(g);
+  if (g.set.game_type == gc::kQ3GameSinglePlayer) {
+    // What the winners' stand at a single-player match's end needs.
+    q3_model_index(g, "models/mapobjects/podium/podium4.md3");
+    for (const std::string_view gulp : {"sound/player/gurp1.wav", "sound/player/gurp2.wav"})
+      q3_sound_index(g, gulp);
+  }
+}
+
+void q3_store_sessions(Q3Game& g) {
+  g.session_game_type = g.set.game_type;
+  for (int32_t n = 0; n < g.level.max_clients; ++n)
+    if (g.clients[n].pers.connected == Q3Connected::yes) g.session_store[n] = g.clients[n].sess;
+}
+
+void q3_game_end(Q3Game& g) {
+  q3_log(g, "ShutdownGame:");
+  q3_log(g, kLogRule);
+  q3_store_sessions(g);
+}
+
+void q3_game_frame(Q3Game& g, int32_t time) {
+  Q3Level& level = g.level;
+  if (level.restarted) return;  // the restart it asked for is on its way
+  ++level.frame;
+  level.previous_time = std::exchange(level.time, time);
+  if (const std::string told = std::exchange(level.world_gravity, {}); !told.empty()) {
+    const auto gravity = static_cast<float>(std::strtod(told.c_str(), nullptr));
+    if (gravity != std::exchange(g.set.gravity, gravity))
+      q3_send(g, -1, "print \"Server: g_gravity changed to " + told + "\n\"");
+  }
+
+  for (int32_t n = 0; n < level.entity_count; ++n)
+    if (g.ents[n].in_use) run(g, n);
+  for (int32_t n = 0; n < level.max_clients; ++n)
+    if (g.ents[n].in_use) q3_client_end_frame(g, g.ents[n]);
+
+  q3_check_warmup(g);
+  q3_check_exit_rules(g);
+  q3_team_check_status(g);
+  q3_check_votes(g);
+}
+
+void q3_run_think(Q3Game& g, Q3Ent& e) {
+  const auto due = static_cast<float>(e.next_think);
+  if (due <= 0 || due > static_cast<float>(g.level.time)) return;
+  e.next_think = 0;
+  switch (e.think) {
+    case Q3Think::none:
+      return q3_fault(g, "an entity of class " + std::string(e.class_name) +
+                             " is due to think and has nothing to do: the rules are broken");
+    case Q3Think::free:
+      return q3_free(g, e);
+    case Q3Think::body_sink:
+      return q3_think_body_sink(g, e);
+    case Q3Think::item_finish:
+      return q3_think_item_finish(g, e);
+    case Q3Think::item_respawn:
+      return q3_think_item_respawn(g, e);
+    case Q3Think::missile_explode:
+    case Q3Think::weapon_hook:
+      return q3_weapons_think(g, e);
+    case Q3Think::mover_return:
+    case Q3Think::mover_spawn_trigger:
+    case Q3Think::mover_match_team:
+    case Q3Think::train_setup:
+    case Q3Think::train_next:
+      return q3_movers_think(g, e);
+    case Q3Think::team_return_flag:
+      return q3_team_flag_home(g, e);
+    default:
+      return q3_triggers_think(g, e);
+  }
+}
+
+void q3_touch(Q3Game& g, Q3Ent& self, Q3Ent& other) {
+  switch (self.touch) {
+    case Q3Touch::none:
+      return;
+    case Q3Touch::item:
+      return q3_touch_item(g, self, other);
+    case Q3Touch::multi:
+    case Q3Touch::push:
+    case Q3Touch::teleport:
+    case Q3Touch::hurt:
+      return q3_triggers_touch(g, self, other);
+    default:
+      return q3_movers_touch(g, self, other);
+  }
+}
+
+void q3_use(Q3Game& g, Q3Ent& self, int32_t activator) {
+  switch (self.use) {
+    case Q3Use::none:
+      return;
+    case Q3Use::item:
+      return q3_think_item_respawn(g, self);  // an item the map holds back appears
+    case Q3Use::mover:
+      return q3_movers_use(g, self, activator);
+    default:
+      return q3_triggers_use(g, self, activator);
+  }
+}
+
+void q3_die(Q3Game& g, Q3Ent& self, const Q3Kill& how) {
+  if (self.die == Q3Die::player) return q3_die_player(g, self, how);
+  if (self.die == Q3Die::body) q3_die_body(g, self);
+}
+
+}  // namespace shooters_edge::server

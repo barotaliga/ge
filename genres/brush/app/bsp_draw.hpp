@@ -512,6 +512,13 @@ struct BspDraw {
   wgpu::TextureView face_ids_view;
   wgpu::BindGroup ids_group;
   uint32_t p_ids = 0;
+  // The same for the see-through faces before their pass ("bsp.ids.over": no depth test).
+  uint32_t p_ids_over = 0;
+  // The software look's see-through faces in the layers they are blended in, the farthest first
+  // (bsp_draw.cpp's over_layers, each frame): runs of `indices` (first, count).
+  std::vector<std::vector<std::array<uint32_t, 2>>> over_layers;
+  // Each map surface's run of the drawn `indices` (first, count; 0 0 a surface not drawn).
+  std::vector<std::array<uint32_t, 2>> face_draws;
   // The scene's rebaked light (RGB9E5) and its direction (RGBA8), or 1 x 1 stand-ins.
   wgpu::Texture rebake_rgb, rebake_dir, rebake_bounce;
   wgpu::Buffer uniform, lights, jobs;

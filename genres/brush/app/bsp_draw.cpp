@@ -380,6 +380,7 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
   // order; a face is a chunk of the cull (bsp_cull.hpp).
   std::vector<uint32_t> sorted;
   sorted.reserve(scene.indices.size());
+  d.face_draws.assign(scene.face_runs.size(), {0, 0});
   std::vector<std::array<uint32_t, 4>> chunk_of;  // first, count, kind, surface
   for (int k = 0; k < kKinds; ++k) {
     d.range[k][0] = uint32_t(sorted.size());
@@ -387,6 +388,7 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
       const auto [first, count] = scene.face_runs[f];
       if (count < 3 || scene.vertices[scene.indices[first]].kind != uint32_t(k)) continue;
       chunk_of.push_back({uint32_t(sorted.size()), count, uint32_t(k), uint32_t(f)});
+      d.face_draws[f] = {uint32_t(sorted.size()), count};
       sorted.insert(sorted.end(), scene.indices.begin() + first,
                     scene.indices.begin() + first + count);
     }
@@ -663,6 +665,14 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
       id_desc.label = "bsp.ids";
       id_desc.fragment = &ids;
       d.p_ids = pipelines.add_render(device, id_desc);
+      // The see-through faces' numbers (fs_ids_over): no depth test, the depth left as it is.
+      wgpu::DepthStencilState over_depth = depth;
+      over_depth.depthWriteEnabled = wgpu::OptionalBool::False;
+      over_depth.depthCompare = wgpu::CompareFunction::Always;
+      ids.entryPoint = "fs_ids_over";
+      id_desc.label = "bsp.ids.over";
+      id_desc.depthStencil = &over_depth;
+      d.p_ids_over = pipelines.add_render(device, id_desc);
     }
     // The same with only the real-time lights' path (bsp.wgsl's kLitOnly), for the frames that
     // take no other.
@@ -862,6 +872,132 @@ static bool same_job(const GpuJob& a, const GpuJob& b) {
     return std::equal(std::begin(x), std::end(x), std::begin(y));
   };
   return eq(a.o, b.o) && eq(a.x, b.x) && eq(a.y, b.y) && eq(a.z, b.z) && eq(a.info, b.info);
+}
+
+// THE SOFTWARE LOOK'S SEE-THROUGH LAYERS (BspDraw::over_layers): the see-through faces that face
+// the eye, in the order Quake II's software renderer blended them: the brush models' faces first
+// (the last model's before the others', each one's from its last face to its first, whatever lies
+// behind what), then the world's from the farthest to the nearest (its tree walked back to front).
+// Cut into layers: a face joins the first layer it can, never before a face it may cover on the
+// screen (their boxes there meet): it goes in the layer after the last such one. Faces off the
+// screen are left out. Past kOverLayers layers the rest share the last.
+constexpr size_t kOverLayers = 24;
+void over_layers(BspDraw& d, const Scene& s, const r::FrameView& view) {
+  d.over_layers.clear();
+  if (d.staged.soft[3] < 0.5f) return;
+  bool any = false;
+  for (Kind k : {kGlass, kGlassThin, kWarpGlass, kWarpGlassThin})
+    any = any || (drawn_here(d.options, k) && d.range[k][1] > 0);
+  const brush::Map& m = s.map;
+  if (!any || m.models.empty() || m.node_surfaces.size() != m.nodes.size()) return;
+  // The view's own axes (heading 0 along +z, clockwise from above; pitch up; the roll left out:
+  // boxes on a turned screen overlap as they do on the level one, a little more).
+  const double fwd[3] = {std::sin(view.heading) * std::cos(view.pitch), std::sin(view.pitch),
+                         std::cos(view.heading) * std::cos(view.pitch)};
+  const double right[3] = {std::cos(view.heading), 0, -std::sin(view.heading)};
+  const double up[3] = {fwd[1] * right[2] - fwd[2] * right[1],
+                        fwd[2] * right[0] - fwd[0] * right[2],
+                        fwd[0] * right[1] - fwd[1] * right[0]};
+  // The screen's half size at a metre ahead, for a picture up to 2.4 wide a unit tall.
+  const double tall = std::tan(0.5 * view.fov_y), wide = tall * 2.4;
+  struct Box {
+    double lo[2], hi[2];
+  };
+  std::vector<std::vector<Box>> boxes;  // each layer's faces on the screen
+  // The face's box on the screen when it is a see-through one facing the eye and in the view.
+  const auto facing = [&](size_t si, Box* box) {
+    if (si >= s.face_runs.size() || si >= d.face_draws.size() || s.face_runs[si][1] < 3)
+      return false;
+    const auto [first, count] = s.face_runs[si];
+    const DrawVertex& v = s.vertices[s.indices[first]];
+    if (v.kind != kGlass && v.kind != kGlassThin && v.kind != kWarpGlass &&
+        v.kind != kWarpGlassThin)
+      return false;
+    double side = 0;
+    for (int a = 0; a < 3; ++a) side += double(v.nrm[a]) * (view.eye[a] - double(v.pos[a]));
+    if (side <= 0) return false;
+    // Its corners in the view's frame, its edges cut at the near plane.
+    *box = {{1e30, 1e30}, {-1e30, -1e30}};
+    const double near = std::max(view.near_m, 1e-3);
+    const auto seen = [&](const double p[3]) {
+      const double at[2] = {p[0] / p[2], p[1] / p[2]};
+      for (int a = 0; a < 2; ++a)
+        box->lo[a] = std::min(box->lo[a], at[a]), box->hi[a] = std::max(box->hi[a], at[a]);
+    };
+    for (uint32_t i = first; i + 2 < first + count; i += 3) {
+      double c[3][3];
+      for (int k = 0; k < 3; ++k) {
+        const DrawVertex& p = s.vertices[s.indices[i + uint32_t(k)]];
+        double to[3];
+        for (int a = 0; a < 3; ++a) to[a] = double(p.pos[a]) - view.eye[a];
+        c[k][0] = to[0] * right[0] + to[1] * right[1] + to[2] * right[2];
+        c[k][1] = to[0] * up[0] + to[1] * up[1] + to[2] * up[2];
+        c[k][2] = to[0] * fwd[0] + to[1] * fwd[1] + to[2] * fwd[2];
+      }
+      for (int k = 0; k < 3; ++k) {
+        const double* a = c[k];
+        const double* b = c[(k + 1) % 3];
+        if (a[2] >= near) seen(a);
+        if ((a[2] >= near) != (b[2] >= near)) {
+          const double t = (near - a[2]) / (b[2] - a[2]);
+          const double cut[3] = {a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), near};
+          seen(cut);
+        }
+      }
+    }
+    return box->lo[0] < wide && box->hi[0] > -wide && box->lo[1] < tall && box->hi[1] > -tall;
+  };
+  // A face goes in the layer after the last one holding a face it may cover.
+  const auto add = [&](size_t si) {
+    Box box{};
+    if (!facing(si, &box)) return;
+    size_t at = 0;
+    for (size_t l = boxes.size(); l-- > 0 && at == 0;) {
+      for (const Box& b : boxes[l]) {
+        if (b.lo[0] < box.hi[0] && box.lo[0] < b.hi[0] && b.lo[1] < box.hi[1] &&
+            box.lo[1] < b.hi[1]) {
+          at = l + 1;
+          break;
+        }
+      }
+    }
+    at = std::min(at, kOverLayers - 1);
+    if (at >= boxes.size()) {
+      boxes.resize(at + 1);
+      d.over_layers.resize(at + 1);
+    }
+    d.over_layers[at].push_back(d.face_draws[si]);
+    boxes[at].push_back(box);
+  };
+  // The eye in the map's frame (map.hpp's to_engine, back).
+  const double eye[3] = {view.eye[0] / brush::kUnitM, view.eye[2] / brush::kUnitM,
+                         view.eye[1] / brush::kUnitM};
+  // The brush models' first, the last model's before the others', each one's faces from its last
+  // to its first.
+  for (size_t mi = m.models.size(); mi-- > 1;) {
+    const brush::Model& model = m.models[mi];
+    for (uint32_t k = model.surface_count; k-- > 0;) add(model.first_surface + k);
+  }
+  // Then the world's, back to front: a node's far child, its own faces from the last to the first,
+  // its near child.
+  std::vector<std::pair<int32_t, bool>> stack;  // a node, and whether its far side is done
+  stack.push_back({m.models[0].head_node, false});
+  while (!stack.empty()) {
+    const auto [node, done] = stack.back();
+    stack.pop_back();
+    if (node < 0 || size_t(node) >= m.nodes.size()) continue;
+    const brush::Node& n = m.nodes[size_t(node)];
+    const brush::Plane& p = m.planes[n.plane];
+    const int near = eye[0] * p.n[0] + eye[1] * p.n[1] + eye[2] * p.n[2] - p.d >= 0 ? 0 : 1;
+    if (!done) {
+      stack.push_back({node, true});
+      stack.push_back({n.child[1 - near], false});
+      continue;
+    }
+    const auto [first, count] = m.node_surfaces[size_t(node)];
+    for (uint32_t k = count; k-- > 0;) add(first + k);
+    stack.push_back({n.child[near], false});
+  }
 }
 
 void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, const Options& o) {
@@ -1258,6 +1394,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     d.grid_refs = 0;
     set4(d.staged.grid, 0, 0, 0, 0);
   }
+  over_layers(d, s, view);
   if (o.cull) {
     GE_ZONE("bsp.cull");
     prepare_bsp_cull(device, d.cull, s, view.eye, d.culled_frames > 0, o.pvs && !see_through_any(o),
@@ -1576,42 +1713,91 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     desc.colorAttachments = colours;
     desc.depthStencilAttachment = &depth;
     const bool display = display_blend(d);
-    if (display) {  // the frame behind the see-through faces, for their blend
-      wgpu::RenderPassColorAttachment copy{};
-      copy.view = d.scene_copy_view;
-      copy.loadOp = wgpu::LoadOp::Clear;
-      copy.storeOp = wgpu::StoreOp::Store;
-      copy.clearValue = {0, 0, 0, 0};
-      wgpu::RenderPassDescriptor copy_desc{};
-      copy_desc.colorAttachmentCount = 1;
-      copy_desc.colorAttachments = &copy;
-      wgpu::RenderPassEncoder cp = rec.render(encoder, copy_desc, "bsp.scene_copy");
-      cp.SetPipeline(pipelines.render(d.p_copy));
-      cp.SetBindGroup(0, d.copy_group);
-      cp.Draw(3);
-      ++rec.current().draws;
-      cp.End();
-    }
-    wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "bsp.liquids");
-    pass.SetPipeline(pipelines.render(d.p_liquid));
-    pass.SetBindGroup(0, frame.ground);
-    pass.SetBindGroup(1, display ? d.scene_group : d.group);
-    pass.SetVertexBuffer(0, d.vertices);
-    pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);
-    for (Kind k :
-         {kWarp, kTele, kWater, kSlime, kLava, kGlass, kGlassThin, kWarpGlass, kWarpGlassThin}) {
-      if (!drawn_here(d.options, k) || d.range[k][1] == 0 ||
-          (!own_alpha(d.options, k) && (!see_through(d.options, k) || alpha_of(d.options, k) <= 0)))
-        continue;
-      for (int phase = 0; phase < (culled ? 2 : 1); ++phase) {
-        if (culled)
-          pass.DrawIndexedIndirect(d.cull.args, cull_args_at(phase, k));
-        else
-          pass.DrawIndexed(d.range[k][1], 1, d.range[k][0], 0, 0);
-        ++rec.current().draws;
+    // One blend over the frame behind: the copy, then the faces. `layer` (the software look): only
+    // that layer's see-through faces, their numbers drawn first (each face whole, whatever stands
+    // before it: its texels step in spans from where the face's row starts); `rest`: the liquids
+    // and, with no layers, every see-through face.
+    const bool layered =
+        display && d.staged.soft[3] > 0.5f && d.face_ids_view && !d.over_layers.empty();
+    const auto blend = [&](const std::vector<std::array<uint32_t, 2>>* layer, bool rest) {
+      if (layer) {
+        wgpu::RenderPassColorAttachment ids{};
+        ids.view = d.face_ids_view;
+        ids.loadOp = wgpu::LoadOp::Clear;
+        ids.storeOp = wgpu::StoreOp::Store;
+        ids.clearValue = {0, 0, 0, 0};
+        wgpu::RenderPassDescriptor ids_desc{};
+        ids_desc.colorAttachmentCount = 1;
+        ids_desc.colorAttachments = &ids;
+        ids_desc.depthStencilAttachment = &depth;
+        wgpu::RenderPassEncoder ip = rec.render(encoder, ids_desc, "bsp.ids.over");
+        ip.SetPipeline(pipelines.render(d.p_ids_over));
+        ip.SetBindGroup(0, frame.ground);
+        ip.SetBindGroup(1, d.ids_group);
+        ip.SetVertexBuffer(0, d.vertices);
+        ip.SetIndexBuffer(d.indices, wgpu::IndexFormat::Uint32);
+        for (const auto& [first, count] : *layer) {
+          ip.DrawIndexed(count, 1, first, 0, 0);
+          ++rec.current().draws;
+        }
+        ip.End();
       }
+      if (display) {  // the frame behind the see-through faces, for their blend
+        wgpu::RenderPassColorAttachment copy{};
+        copy.view = d.scene_copy_view;
+        copy.loadOp = wgpu::LoadOp::Clear;
+        copy.storeOp = wgpu::StoreOp::Store;
+        copy.clearValue = {0, 0, 0, 0};
+        wgpu::RenderPassDescriptor copy_desc{};
+        copy_desc.colorAttachmentCount = 1;
+        copy_desc.colorAttachments = &copy;
+        wgpu::RenderPassEncoder cp = rec.render(encoder, copy_desc, "bsp.scene_copy");
+        cp.SetPipeline(pipelines.render(d.p_copy));
+        cp.SetBindGroup(0, d.copy_group);
+        cp.Draw(3);
+        ++rec.current().draws;
+        cp.End();
+      }
+      wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "bsp.liquids");
+      pass.SetPipeline(pipelines.render(d.p_liquid));
+      pass.SetBindGroup(0, frame.ground);
+      pass.SetBindGroup(1, display ? d.scene_group : d.group);
+      pass.SetVertexBuffer(0, d.vertices);
+      if (rest) {
+        pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);
+        for (Kind k : {kWarp, kTele, kWater, kSlime, kLava, kGlass, kGlassThin, kWarpGlass,
+                       kWarpGlassThin}) {
+          const bool glass =
+              k == kGlass || k == kGlassThin || k == kWarpGlass || k == kWarpGlassThin;
+          if (!drawn_here(d.options, k) || d.range[k][1] == 0 || (glass && layered) ||
+              (!own_alpha(d.options, k) &&
+               (!see_through(d.options, k) || alpha_of(d.options, k) <= 0)))
+            continue;
+          for (int phase = 0; phase < (culled ? 2 : 1); ++phase) {
+            if (culled)
+              pass.DrawIndexedIndirect(d.cull.args, cull_args_at(phase, k));
+            else
+              pass.DrawIndexed(d.range[k][1], 1, d.range[k][0], 0, 0);
+            ++rec.current().draws;
+          }
+        }
+      }
+      if (layer) {
+        pass.SetIndexBuffer(d.indices, wgpu::IndexFormat::Uint32);
+        for (const auto& [first, count] : *layer) {
+          pass.DrawIndexed(count, 1, first, 0, 0);
+          ++rec.current().draws;
+        }
+      }
+      pass.End();
+    };
+    // The software look blends its see-through faces one layer over another, the farthest first
+    // (`over_layers`), each over the frame as the layers before it left it.
+    if (layered) {
+      for (size_t i = 0; i < d.over_layers.size(); ++i) blend(&d.over_layers[i], i == 0);
+    } else {
+      blend(nullptr, true);
     }
-    pass.End();
   }
   if (v2) {
     wgpu::RenderPassDepthStencilAttachment depth{};

@@ -103,6 +103,7 @@ the wire) would be a plugin's.
 | Big messages | Only on a reliable channel configured for them (`ChannelConfig::largest`, up to 64 KB): pieces of one packet each, reliable messages of their own with a "more follows" bit, joined in order and delivered once; queued all together or refused | The reliable channel already delivers once and in order, so joining is appending, with no fragment ids or timers of its own. An unreliable message bigger than a packet would be lost whenever any piece was: a snapshot that big is a delta's job (M17f) |
 | Priority and budget | Each channel has a priority; a connection may have a send budget (kbit/s, a token bucket of 50 ms). Higher priorities ride first; with the bucket empty only acks and keepalives go, reliable messages wait and loose ones are dropped at the flush's end | A map download must not starve the inputs, and a server with 32 clients must keep each inside what its link carries. With every priority equal the order is the order queued |
 | Acks | Every payload carries its sequence, the newest sequence received and 32 bits of the ones before it | One packet's loss is told by the next few, with no ack packets of their own; the round-trip time comes off the same acks |
+| When an ack goes (M17t) | An ack rides whatever packet goes next. Only a packet that carried a reliable message is acked at the next flush, on a packet with no message when there is nothing else; any other ack waits up to `ChannelConfig::ack_delay_us` (100 ms) for a packet to ride, or until 16 packets wait. A packet whose newest ack waited a millisecond or more says for how long (two or three bytes), and the round trip leaves that out | An end that answers every packet at once answers the other end's answers too: two idle ends then trade a packet a flush for ever (4.3 kB/s each way at a 4 ms pump, where ten keepalives a second cost 0.2). Nobody waits on a loose message's ack, so it can ride the next snapshot, input or keepalive; a reliable message's sender does wait, so that one goes at once. The hold told keeps the round trip true though an ack rides a keepalive 100 ms later or the next snapshot 50 ms later (a ping reads the link, not the other end's send rate); the resend timeout reads reliable packets' samples with the hold left in, since it must outlast the other end's turnaround |
 | Reliability | Per message, not per packet: a reliable message rides in packets until one carrying it is acked, resent once a round trip has passed | The newest data goes in every packet; nothing waits behind a lost packet but the reliable messages it carried |
 | Handshake | Request → challenge (a cookie only the host can make) → response → accept, all packets padded to the request's size | A spoofed address never gets past the challenge, the host keeps no state for it, and a reply is never bigger than the request (no amplification) |
 | Peers | A node is both host and client: it may accept and it may connect (`NodeConfig`) | Client-server, a listen server and a peer-to-peer mesh (lockstep, rollback) are the same code; the game sets the maximum, 1 to 32 |
@@ -135,7 +136,10 @@ A message inside a payload is its channel byte (the channel in the low bits; the
 when a 16-bit id follows, as on a sequenced or reliable channel; the next bit set on a big
 message's piece when more pieces follow; the third set on the packet's last message), the id, its
 length (a varint) and its bytes. The packet's last message has no length: it runs to the end of
-the packet (or to the tag, sealed). A payload with no messages is a keepalive. `describe_packet` decodes any packet into one line for the tools.
+the packet (or to the tag, sealed). A payload with no messages is a keepalive or an ack sent
+alone. Any payload may carry the hold between its header and its messages: the byte `0x1f` (no
+channel's) and a varint, how long its sender had held the newest packet it acks, in units of
+100 µs; it is written when the ack waited a millisecond or more and the packet has room. `describe_packet` decodes any packet into one line for the tools.
 
 The round-trip time is smoothed as TCP does (RFC 6298: SRTT and RTTVAR, gains 1/8 and 1/4) off
 each acked packet's send time; loss is the share of the packets sent over the last window that
@@ -786,6 +790,7 @@ seeded and replayable. `engine/net/stress.hpp` and `ge net stress` push the fake
 | Tool | Lands | Answers |
 | --- | --- | --- |
 | the `net-link` lab | M17a | Under each condition preset: what round trip, jitter and loss did the links measure, did every reliable message arrive once and in order, how late, at what bandwidth and how many resends; a chart of the round trip and the loss over time, and the capture attached |
+| the `net-quiet` lab | M17t | What does a link cost when little or nothing is said on it (idle, a listening client, a game's two-way traffic, that with a reliable line a second), at each pump interval from 2 to 50 ms: the client's bytes and packets a second, the share of packets with no message, the round trip each end measured against the link's own, packets counted lost and lines sent twice (both must be none) |
 | capture (`capture.hpp`) | M17a | Every packet a node sent and received, with its time, as a pcap file |
 | `ge net inspect <pcap>` | M17b | Every packet decoded: type, sequence, acks, each message's channel and size |
 | `ge net stats <pcap>` | M17b | Per peer: packets and bytes each way, round trip, loss, resends, bandwidth over time, charted |

@@ -1,6 +1,6 @@
 # THE PORTING TARGETS. A working file: porting/ is deleted when porting ends, and the root
 # Makefile includes this only while it exists.
-.PHONY: golden golden-libm golden-q3-move golden-q3-arms ledger
+.PHONY: golden golden-libm golden-q3-move golden-q3-arms golden-q3-game ledger
 
 # The ledgers' counts from their rows (porting/ledger-count.mjs): every ledger by section, or
 # ARGS=--missing for the missing count alone, ARGS=<file.md> for one ledger. No ledger keeps a
@@ -38,3 +38,9 @@ golden-q3-move:
 # (porting/parity/q3-arms/README.md), the same way.
 golden-q3-arms:
 	porting/parity/q3-arms/record.sh $(ARGS) $(Q3)
+
+# tests/golden/shooters_edge_q3_game.txt from recorded matches played by our rules and by Quake
+# III Arena's own game module side by side, every step compared
+# (porting/parity/q3-game/README.md). ARGS=--check compares and writes nothing; about a minute.
+golden-q3-game:
+	porting/parity/q3-game/record.sh $(ARGS) $(Q3)

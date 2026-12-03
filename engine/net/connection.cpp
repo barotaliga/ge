@@ -58,12 +58,29 @@ void rtt_sample(Connection& c, double r) {
   st.rtt_samples++;
 }
 
-void ack_one(Connection& c, uint16_t seq, bool newest, int64_t now_us) {
+// The resend timeout's round trip: a reliable packet's send to its ack, the other end's hold in.
+void turn_sample(Connection& c, double r) {
+  if (c.turn_samples == 0) {
+    c.turn_ms = r;
+    c.turn_var_ms = r / 2;
+  } else {
+    c.turn_var_ms = 0.75 * c.turn_var_ms + 0.25 * absd(c.turn_ms - r);
+    c.turn_ms = 0.875 * c.turn_ms + 0.125 * r;
+  }
+  c.turn_samples++;
+}
+
+// `held_us`: how long the other end says it held the newest packet's ack (0: it did not say).
+void ack_one(Connection& c, uint16_t seq, bool newest, int64_t now_us, int64_t held_us) {
   Connection::Sent& s = c.sent[seq % kSentRing];
   if (!s.used || s.seq != seq || s.acked) return;
   s.acked = true;
   c.stats.packets_acked++;
-  if (newest) rtt_sample(c, ms(now_us - s.sent_us));
+  if (newest) {
+    const int64_t whole = now_us - s.sent_us;
+    rtt_sample(c, ms(held_us < whole ? whole - held_us : 0));
+    if (s.reliable) turn_sample(c, ms(whole));
+  }
   for (int k = 0; k < s.reliable; k++) {
     Connection::Out& o = c.out[s.slots[k]];
     if (o.used && o.id == s.ids[k] && o.channel == s.chans[k]) o.used = false;
@@ -244,7 +261,9 @@ void connection_init(Connection& c, const ChannelConfig& channels, uint64_t key,
 
 int64_t resend_timeout_us(const Connection& c) {
   if (c.stats.rtt_samples == 0) return 200000;
-  double t = c.stats.rtt_ms + 4 * c.stats.rtt_var_ms;
+  // Until a reliable packet has been acked, the link's round trip stands in for the turnaround.
+  double t =
+      c.turn_samples ? c.turn_ms + 4 * c.turn_var_ms : c.stats.rtt_ms + 4 * c.stats.rtt_var_ms;
   t = t < 20 ? 20 : t > 1000 ? 1000 : t;
   return static_cast<int64_t>(t * 1000.0);
 }
@@ -352,14 +371,29 @@ size_t connection_write(Connection& c, uint32_t protocol, uint8_t* out, int64_t 
     for (int i = 0; i < kReliableInFlight && !due; i++) due = c.out[i].used;
     if (due) c.stats.budget_held++;
   }
-  if (!any && !force && !c.ack_owed) return 0;
+  const bool ack_due = c.ack_due_us >= 0 && now_us >= c.ack_due_us;
+  if (!any && !force && !ack_due) return 0;
   if (any) w.size = close_last_message(out, w.size, last_at);
+  // THE HOLD of the newest ack, when it waited long enough to matter and the packet has room:
+  // it stands before the messages, so they move up to let it in.
+  const int64_t held_us = c.ack_waiting > 0 ? now_us - c.recv_newest_us : 0;
+  if (held_us >= kHoldTellUs) {
+    uint8_t hold[1 + 10];
+    Writer hw = make_writer(hold, sizeof hold);
+    write_hold(hw, held_us);
+    if (w.size + hw.size <= kMaxPacket) {
+      std::memmove(out + kPayloadHeader + hw.size, out + kPayloadHeader, w.size - kPayloadHeader);
+      std::memcpy(out + kPayloadHeader, hold, hw.size);
+      w.size += hw.size;
+    }
+  }
 
   Connection::Sent& slot = c.sent[seq % kSentRing];
   if (slot.used && !slot.final) finalize(c, slot, !slot.acked);  // the ring wrapped over it
   slot = s;
   c.next_seq = next_sequence(seq);
-  c.ack_owed = false;
+  c.ack_due_us = -1;
+  c.ack_waiting = 0;
   c.stats.packets_sent++;
   c.stats.bytes_sent += w.size;
   c.window_sent += w.size;
@@ -380,18 +414,25 @@ void connection_end_flush(Connection& c) {
 
 bool connection_read(Connection& c, const PayloadHeader& h, Reader& r, int64_t now_us,
                      MessageSink sink) {
-  if (!payload_valid(c, r)) return false;
+  int64_t held_us = 0;
+  if (!read_hold(r, held_us) || !payload_valid(c, r)) return false;
+  const uint16_t newest_before = c.recv_newest;
+  const bool first = !c.any_received;
   if (!place_sequence(c, h.seq)) return false;
-  c.ack_owed = true;
+  if (first || c.recv_newest != newest_before) c.recv_newest_us = now_us;
+  // Its ack may wait for a packet to ride (WHEN AN ACK GOES) unless a reliable message came,
+  // found below.
+  const int64_t lazy = ++c.ack_waiting >= kAckEvery ? now_us : now_us + c.channels.ack_delay_us;
+  if (c.ack_due_us < 0 || lazy < c.ack_due_us) c.ack_due_us = lazy;
   c.stats.packets_received++;
   c.stats.bytes_received += r.size;
   c.window_recv += r.size;
 
   if (h.ack != 0) {
-    ack_one(c, h.ack, true, now_us);
+    ack_one(c, h.ack, true, now_us, held_us);
     for (int i = 0; i < 32; i++) {
       if (h.ack_bits & (1u << i)) {
-        ack_one(c, static_cast<uint16_t>(h.ack - 1 - i), false, now_us);
+        ack_one(c, static_cast<uint16_t>(h.ack - 1 - i), false, now_us, 0);
       }
     }
     if (!c.any_acked || seq_newer(h.ack, c.newest_acked)) c.newest_acked = h.ack;
@@ -414,6 +455,7 @@ bool connection_read(Connection& c, const PayloadHeader& h, Reader& r, int64_t n
         }
         break;
       case Delivery::reliable:
+        c.ack_due_us = now_us;  // its sender waits on this ack
         receive_reliable(c, sink, m);
         break;
     }
@@ -423,7 +465,7 @@ bool connection_read(Connection& c, const PayloadHeader& h, Reader& r, int64_t n
 
 void connection_audit(Connection& c, int64_t now_us) {
   const int64_t rto = resend_timeout_us(c);
-  const int64_t expire = 2 * rto > 250000 ? 2 * rto : 250000;
+  const int64_t expire = (2 * rto > 250000 ? 2 * rto : 250000) + c.channels.ack_delay_us;
   while (c.audit_seq != c.next_seq) {
     Connection::Sent& s = c.sent[c.audit_seq % kSentRing];
     if (s.used && s.seq == c.audit_seq && !s.final) {

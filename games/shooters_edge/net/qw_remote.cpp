@@ -1176,7 +1176,7 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
   for (std::string& line : std::exchange(r.end.to_run, {}))
     r.stuffed_run.push_back(std::move(line));
   // The server refused this version of its map: joined again at once with another (the next one
-  // kept, else the server's own fetched; classic/content/map_versions.hpp), while there is one.
+  // kept, else the server's own fetched; the classic layer's map_versions.hpp), while there is one.
   if (r.end.stage == ClientStage::dropped && r.end.map_refused && !r.end.version_unfetched &&
       r.map_tries < kMostMapTries) {
     ClientConfig cfg = r.end.cfg;

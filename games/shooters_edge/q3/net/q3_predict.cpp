@@ -1,0 +1,105 @@
+// The replay, the miss and the events of Quake III Arena's prediction (q3_predict.hpp).
+//
+// ge:summary Quake III Arena's prediction step: replay, answer held against guess, events once
+// ge:keywords q3 prediction replay miss guess smoothing events
+// ge:skill net shooter
+// ge:test tests/shooters_edge_q3_predict_test.cpp
+#include "shooters_edge/q3/net/q3_predict.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+
+namespace shooters_edge::net {
+
+namespace gc = ge::classic;
+using ge::shooter::Vec3f;
+
+namespace {
+
+constexpr float kMissUnits = 0.1f;  // an answer this far from its guess is a miss
+
+Vec3f place(const gc::Q3PlayerState& ps) { return {ps.origin[0], ps.origin[1], ps.origin[2]}; }
+
+float apart(Vec3f a, Vec3f b) {
+  const float x = a.x - b.x, y = a.y - b.y, z = a.z - b.z;
+  return std::sqrt(x * x + y * y + z * z);
+}
+
+// Whether the server's state is one a client may run on from.
+bool runs_on(const gc::Q3PlayerState& ps) {
+  return (ps.move_flags & gc::kQ3MfFollow) == 0 && ps.move_type != gc::kQ3MoveIntermission;
+}
+
+}  // namespace
+
+bool q3_predict_step(Q3Predict& p, const Q3ClientEnd& end, double dt, Vec3f& drawn) {
+  p.events.clear();
+  p.replayed = 0;
+  p.predicted = false;
+  const Q3Snapshot& snap = end.stream.newest;
+  if (!snap.valid || end.stage < Q3ClientStage::primed) return false;
+  ge::shooter::smoothing_decay(p.smooth, dt);
+  const bool had = p.base_message >= 0;
+  const bool fresh = snap.message != p.base_message;
+
+  // A new snapshot answers one of the moves already guessed.
+  if (fresh && had) {
+    for (const Q3Predict::Guess& g : p.guesses) {
+      if (g.server_time != snap.player.command_time || g.server_time == 0) continue;
+      p.answers++;
+      const float off = apart(g.origin, place(snap.player));
+      if (off > kMissUnits) {
+        p.misses++;
+        p.miss_units = off;
+        p.worst_miss = std::max(p.worst_miss, off);
+        // The moves after the answered one carry the same error on: the drawing starts from
+        // where the guess was and glides to the answer.
+        if (!p.smooth.off) ge::shooter::smoothing_frame(p.smooth, g.origin, place(snap.player));
+      }
+      break;
+    }
+  }
+  p.base_message = snap.message;
+
+  gc::Q3PlayerState ps = snap.player;
+  if (!p.off && p.world.trace != nullptr && runs_on(ps)) {
+    // The moves the server has not run, oldest first; all of them must still be held.
+    const int32_t held = std::min<int32_t>(end.move_number, kQ3MovesHeld);
+    int first = 0;
+    while (
+        first < held &&
+        end.moves[size_t((end.move_number - held + 1 + first) & (kQ3MovesHeld - 1))].server_time <=
+            ps.command_time)
+      first++;
+    const bool oldest_gone = first == 0 && held == kQ3MovesHeld;
+    if (!oldest_gone) {
+      for (int i = first; i < held; i++) {
+        const int32_t number = end.move_number - held + 1 + i;
+        gc::Q3Move move;
+        move.cmd = end.moves[size_t(number & (kQ3MovesHeld - 1))];
+        move.fixed_msec = p.fixed_msec;
+        move.no_footsteps = p.no_footsteps;
+        gc::q3_move(ps, move, p.world);
+        p.guesses[size_t(number & (kQ3MovesHeld - 1))] = {move.cmd.server_time, place(ps)};
+        p.replayed++;
+      }
+      p.predicted = true;
+    }
+  }
+
+  // The events past the last one handed out; at most the two the state still holds.
+  const int32_t oldest = std::max(p.events_heard, ps.event_sequence - gc::kQ3MaxPlayerEvents);
+  for (int32_t n = oldest; n < ps.event_sequence; n++) {
+    const size_t at = size_t(n & (gc::kQ3MaxPlayerEvents - 1));
+    p.events.push_back({ps.events[at], ps.event_parms[at]});
+  }
+  p.events_heard = std::max(p.events_heard, ps.event_sequence);
+
+  p.state = ps;
+  drawn = ge::shooter::smoothed(p.smooth, place(ps));
+  return true;
+}
+
+}  // namespace shooters_edge::net

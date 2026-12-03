@@ -185,3 +185,137 @@ TEST(node_fake_conditions_on_a_transport_delay_and_drop_its_sends) {
   transport_fake(client->t, nullptr, c, 0);
   CHECK(client->t.fake == nullptr);
 }
+
+namespace {
+
+// A host and a client on a clean link of 5 ms each way, channels 0 unreliable, 1 sequenced and
+// 2 reliable, both pumped (update, then flush) every 4 ms: a link's cost when little is said.
+struct QuietLink {
+  SimNetwork net;
+  std::unique_ptr<End> host, client;
+  int64_t now = 0;
+  int snapshots_hz = 0, inputs_hz = 0, lines_hz = 0;  // down, up, and each way
+  int lines_got = 0;
+
+  QuietLink()
+      : net(make_sim_network(1, [] {
+          LinkConditions c;
+          c.latency_ms = 5;
+          return c;
+        }())) {
+    host = end(0, true);
+    client = end(1, false);
+    node_connect(client->n, sim_address(0, 1), now);
+    run(1000);
+  }
+  std::unique_ptr<End> end(uint32_t node, bool accept) {
+    auto e = std::make_unique<End>();
+    open_sim_transport(e->t, net, sim_address(node, 1));
+    NodeConfig c = config(accept, 1, node + 100);
+    c.channels.count = 3;
+    c.channels.delivery[0] = Delivery::unreliable;
+    c.channels.delivery[1] = Delivery::sequenced;
+    c.channels.delivery[2] = Delivery::reliable;
+    node_init(e->n, c, e->t);
+    return e;
+  }
+  static bool due(int hz, int64_t from, int64_t to) {
+    return hz > 0 && to * hz / 1000000 != from * hz / 1000000;
+  }
+  void run(int ms) {
+    const uint8_t bytes[40] = {};
+    for (const int64_t until = now + ms * 1000ll; now < until;) {
+      const int64_t before = now;
+      now += 4000;
+      sim_advance(net, now);
+      for (End* e : {host.get(), client.get()}) {
+        node_update(e->n, now);
+        for (const Event& ev : e->n.events)
+          lines_got += ev.type == EventType::message && ev.channel == 2;
+      }
+      if (due(snapshots_hz, before, now)) node_send(host->n, 0, 0, bytes, 40);
+      if (due(inputs_hz, before, now)) node_send(client->n, 0, 1, bytes, 12);
+      if (due(lines_hz, before, now)) {
+        node_send(host->n, 0, 2, bytes, 24);
+        node_send(client->n, 0, 2, bytes, 24);
+      }
+      node_flush(host->n, now);
+      node_flush(client->n, now);
+    }
+  }
+  const LinkStats& stats(const End& e) const { return e.n.peers[0].conn.stats; }
+};
+
+// The round trip an end may measure on QuietLink: the link's 10 ms, over it by each end's wait
+// for its next pump and no more (an ack's hold is told and left out), never under.
+bool rtt_true(double rtt_ms) { return rtt_ms >= 9.9 && rtt_ms <= 10 + 2 * 4 + 0.3; }
+
+}  // namespace
+
+TEST(node_two_idle_ends_trade_keepalives_and_never_an_ack_for_an_ack) {
+  QuietLink q;
+  const LinkStats h0 = q.stats(*q.host), c0 = q.stats(*q.client);
+  q.run(10000);
+  const LinkStats h1 = q.stats(*q.host), c1 = q.stats(*q.client);
+  // A keepalive every 100 ms each way, whatever the pump: 250 pumps a second sent 250 packets a
+  // second while each end answered the other's answers.
+  const uint64_t host_sent = h1.packets_sent - h0.packets_sent;
+  const uint64_t client_sent = c1.packets_sent - c0.packets_sent;
+  CHECK_MSG(host_sent >= 90 && host_sent <= 105, std::to_string(host_sent));
+  CHECK_MSG(client_sent >= 90 && client_sent <= 105, std::to_string(client_sent));
+  CHECK_MSG((c1.bytes_received - c0.bytes_received) / 10 < 250,
+            std::to_string((c1.bytes_received - c0.bytes_received) / 10) + " B/s");
+  // The link still reads true: every keepalive acked, the hold left out of the round trip.
+  CHECK(h1.packets_lost == 0 && c1.packets_lost == 0);
+  CHECK(h1.rtt_samples > h0.rtt_samples + 50);
+  CHECK_MSG(rtt_true(h1.rtt_ms), std::to_string(h1.rtt_ms));
+  CHECK_MSG(rtt_true(c1.rtt_ms), std::to_string(c1.rtt_ms));
+}
+
+TEST(node_a_listening_end_acks_on_its_keepalives) {
+  QuietLink q;
+  q.snapshots_hz = 20;
+  const LinkStats h0 = q.stats(*q.host), c0 = q.stats(*q.client);
+  q.run(10000);
+  const LinkStats h1 = q.stats(*q.host), c1 = q.stats(*q.client);
+  const uint64_t host_sent = h1.packets_sent - h0.packets_sent;
+  const uint64_t client_sent = c1.packets_sent - c0.packets_sent;
+  CHECK_MSG(host_sent >= 199 && host_sent <= 202, std::to_string(host_sent));
+  CHECK_MSG(client_sent >= 90 && client_sent <= 105, std::to_string(client_sent));
+  CHECK(h1.packets_lost == 0 && c1.packets_lost == 0);
+  // The host's snapshots are acked up to 100 ms late, and its round trip does not show it.
+  CHECK_MSG(rtt_true(h1.rtt_ms), std::to_string(h1.rtt_ms));
+}
+
+TEST(node_a_game_s_two_way_traffic_sends_no_packet_without_a_message) {
+  QuietLink q;
+  q.snapshots_hz = 20;
+  q.inputs_hz = 72;
+  const LinkStats h0 = q.stats(*q.host), c0 = q.stats(*q.client);
+  q.run(10000);
+  const LinkStats h1 = q.stats(*q.host), c1 = q.stats(*q.client);
+  CHECK_MSG(h1.packets_sent - h0.packets_sent == 200,
+            std::to_string(h1.packets_sent - h0.packets_sent));
+  CHECK_MSG(c1.packets_sent - c0.packets_sent == 720,
+            std::to_string(c1.packets_sent - c0.packets_sent));
+  CHECK(h1.packets_lost == 0 && c1.packets_lost == 0);
+  // An input's ack waits up to 50 ms for a snapshot to ride, and says so: the client's ping
+  // reads the link, not the host's send rate.
+  CHECK_MSG(rtt_true(h1.rtt_ms), std::to_string(h1.rtt_ms));
+  CHECK_MSG(rtt_true(c1.rtt_ms), std::to_string(c1.rtt_ms));
+}
+
+TEST(node_a_reliable_message_is_acked_at_the_next_flush_and_never_sent_twice) {
+  QuietLink q;
+  q.lines_hz = 2;
+  const LinkStats h0 = q.stats(*q.host), c0 = q.stats(*q.client);
+  q.run(10000);
+  q.lines_hz = 0;
+  q.run(500);
+  const LinkStats h1 = q.stats(*q.host), c1 = q.stats(*q.client);
+  CHECK_MSG(q.lines_got == 40, std::to_string(q.lines_got));
+  CHECK_MSG(h1.resends == h0.resends && c1.resends == c0.resends,
+            std::to_string(h1.resends) + " and " + std::to_string(c1.resends) + " resends");
+  CHECK(h1.packets_lost == 0 && c1.packets_lost == 0);
+  CHECK_MSG(rtt_true(h1.rtt_ms), std::to_string(h1.rtt_ms));
+}

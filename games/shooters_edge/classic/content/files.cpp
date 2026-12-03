@@ -212,7 +212,10 @@ std::vector<uint8_t> game_colormap(const SearchPath& path,
   if (file.empty() || !ge::assets::decode_pcx(file, name, &image, nullptr) || image.width != 256 ||
       image.indices.size() < kRows)
     return {};
-  return {image.indices.begin(), image.indices.begin() + kRows};
+  // A picture with 256 more rows carries the blend table under the light levels.
+  constexpr size_t kBlend = size_t(256) * 256;
+  const size_t take = image.indices.size() >= kRows + kBlend ? kRows + kBlend : kRows;
+  return {image.indices.begin(), image.indices.begin() + take};
 }
 
 std::span<const uint8_t> map_lit(const SearchPath& path, std::string_view map,

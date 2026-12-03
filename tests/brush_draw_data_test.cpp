@@ -605,6 +605,19 @@ TEST(the_colormap_resolves_each_row_through_the_palette_and_refuses_a_short_one)
     CHECK(px[at] == palette[i * 3] && px[at + 1] == palette[i * 3 + 1]);
     CHECK(px[at + 2] == palette[i * 3 + 2]);
   }
+  // With 256 more rows the blend table follows the palette's row, resolved the same way.
+  std::vector<uint8_t> tall = rows;
+  tall.resize(rows.size() + size_t(ba::kBlendRows) * 256);
+  for (size_t i = rows.size(); i < tall.size(); i++) tall[i] = uint8_t((i * 7) & 255);
+  CHECK(ba::set_colormap(s, tall, palette));
+  CHECK(s.colormap.height == ba::kColormapRows + 1 + ba::kBlendRows);
+  for (size_t r : {size_t(0), size_t(100), size_t(255)}) {
+    const size_t at = ((size_t(ba::kBlendRow) + r) * 256 + 9) * 4;
+    const size_t idx = tall[rows.size() + r * 256 + 9];
+    CHECK(s.colormap.levels[0][at] == palette[idx * 3]);
+    CHECK(s.colormap.levels[0][at + 1] == palette[idx * 3 + 1]);
+  }
+  CHECK(ba::set_colormap(s, rows, palette));
   rows.resize(rows.size() - 1);
   CHECK(!ba::set_colormap(s, rows, palette));
   CHECK(s.colormap.levels.empty());

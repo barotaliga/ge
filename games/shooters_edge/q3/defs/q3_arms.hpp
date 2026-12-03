@@ -19,7 +19,8 @@
 //   every client draws the same pattern. An end a client is told is cut to whole units toward
 //   the shooter (`q3_snap_towards`), never into the wall it hit.
 // - **A missile launched** (`q3_launch`): from the muzzle along the aim (a grenade's aim lifted
-//   by 0.2 first), its rate cut to whole units, already 50 ms on its way. **Bounced**
+//   by 0.2 first; `q3_throw` is the same without the lift), its rate cut to whole units, already
+//   50 ms on its way. **Bounced**
 //   (`q3_bounce`): turned in the plane it hit; a grenade keeps 0.65 of its speed and comes to
 //   rest on a floor once slower than 40.
 // - **The damage power** multiplies a shot's damage and blast by 3 (`kQ3QuadFactor`).
@@ -30,7 +31,7 @@
 // ge:keywords q3 q3-arms weapons weapon-rows refire weapon-clock damage spread pellets shotgun
 // ge:keywords machinegun railgun rail-hits lightning gauntlet plasma bfg rocket grenade bounce
 // ge:keywords missile launch muzzle snap-towards quad-factor means-of-death q3_arm q3_missile
-// ge:keywords remix-weapons real-weapons seed pattern q3_rand
+// ge:keywords remix-weapons real-weapons seed pattern q3_rand q3_throw q3_launch
 // ge:skill classic shooter
 // ge:test tests/classic_q3_arms_test.cpp
 #pragma once
@@ -285,24 +286,31 @@ inline std::array<ge::shooter::Vec3f, kQ3PelletCount> q3_pellet_ends(ge::shooter
   return ends;
 }
 
-// `weapon`'s missile launched at `now_ms` from `muzzle` along `aim`: its trajectory. A weapon
-// that launches none gives a stationary one.
-inline Q3Trajectory q3_launch(int32_t weapon, ge::shooter::Vec3f muzzle, ge::shooter::Vec3f aim,
-                              int32_t now_ms) {
+// `weapon`'s missile thrown at `now_ms` from `from` along `aim` just as given (a map's shooter
+// throws one so): its trajectory. A weapon that launches none gives a stationary one.
+inline Q3Trajectory q3_throw(int32_t weapon, ge::shooter::Vec3f from, ge::shooter::Vec3f aim,
+                             int32_t now_ms) {
   const Q3Missile m = q3_missile(weapon);
   Q3Trajectory tr{};
-  tr.base[0] = muzzle.x, tr.base[1] = muzzle.y, tr.base[2] = muzzle.z;
+  tr.base[0] = from.x, tr.base[1] = from.y, tr.base[2] = from.z;
   if (m.speed == 0) return tr;
-  if (weapon == kQ3GrenadeLauncher) {
-    aim.z += kQ3GrenadeLoft;
-    ge::shooter::normalize(aim);
-  }
   ge::shooter::normalize(aim);
   const ge::shooter::Vec3f rate = q3_whole(aim * m.speed);
   tr.kind = m.falls ? kQ3TrGravity : kQ3TrLinear;
   tr.time = now_ms - kQ3MissilePrestepMs;
   tr.delta[0] = rate.x, tr.delta[1] = rate.y, tr.delta[2] = rate.z;
   return tr;
+}
+
+// `weapon`'s missile launched by a player at `now_ms` from `muzzle` along `aim`: a grenade's aim
+// is lifted first, then it is thrown.
+inline Q3Trajectory q3_launch(int32_t weapon, ge::shooter::Vec3f muzzle, ge::shooter::Vec3f aim,
+                              int32_t now_ms) {
+  if (weapon == kQ3GrenadeLauncher && q3_missile(weapon).speed != 0) {
+    aim.z += kQ3GrenadeLoft;
+    ge::shooter::normalize(aim);
+  }
+  return q3_throw(weapon, muzzle, aim, now_ms);
 }
 
 // A missile bounced off a plane: `tr` turned in the plane at `hit_ms` (the moment within the

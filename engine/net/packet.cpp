@@ -96,6 +96,26 @@ void write_message(Writer& w, uint8_t channel, bool has_id, uint16_t id, const u
   write_bytes(w, data, size);
 }
 
+void write_hold(Writer& w, int64_t held_us) {
+  if (held_us < kHoldUnitUs) return;
+  write_u8(w, kPayloadHold);
+  write_varint(w, static_cast<uint64_t>(held_us / kHoldUnitUs));
+}
+
+bool read_hold(Reader& r, int64_t& held_us) {
+  held_us = 0;
+  if (remaining(r) == 0 || r.data[r.at] != kPayloadHold) return true;
+  read_u8(r);
+  const uint64_t units = read_varint(r);
+  // A hold past a minute is no ack's: a forged or damaged one.
+  if (r.bad || units > 600000) {
+    r.bad = true;
+    return false;
+  }
+  held_us = static_cast<int64_t>(units) * kHoldUnitUs;
+  return true;
+}
+
 uint64_t widen_counter(uint64_t newest, uint32_t low) {
   uint64_t c = (newest & ~uint64_t{0xffffffff}) | low;
   if (c + 0x80000000u < newest) {
@@ -220,6 +240,8 @@ std::string describe_packet(const uint8_t* data, size_t size) {
   std::string msgs;
   int count = 0;
   MessageView m;
+  int64_t held_us = 0;
+  read_hold(r, held_us);
   while (read_message(r, m)) {
     if (m.has_id) {
       std::snprintf(b, sizeof b, " [ch%u#%u %zuB%s]", m.channel, m.id, m.size, m.more ? "+" : "");
@@ -231,7 +253,12 @@ std::string describe_packet(const uint8_t* data, size_t size) {
   }
   std::snprintf(b, sizeof b, "payload seq=%u ack=%u bits=%08x %d msg%s", h.seq, h.ack, h.ack_bits,
                 count, count == 1 ? "" : "s");
-  return std::string(b) + (count ? msgs : " (keepalive)") + (r.bad ? " (malformed)" : "");
+  std::string out = std::string(b) + (count ? msgs : " (keepalive)");
+  if (held_us > 0) {
+    std::snprintf(b, sizeof b, " held=%.1fms", static_cast<double>(held_us) / 1000.0);
+    out += b;
+  }
+  return out + (r.bad ? " (malformed)" : "");
 }
 
 }  // namespace ge::net
