@@ -279,6 +279,22 @@ bool check_tree(const Map& map, std::string* err) {
 
 }  // namespace detail
 
+Family family_of(std::span<const uint8_t> bytes, bool* ok) {
+  const auto answer = [&](bool known, Family family) {
+    if (ok != nullptr) *ok = known;
+    return family;
+  };
+  if (bytes.size() < 8) return answer(false, Family::v29);
+  detail::Cursor c{bytes};
+  const uint32_t first = c.u32();
+  if (first == 29) return answer(true, Family::v29);
+  if (first == 0x32505342u) return answer(true, Family::bsp2);  // "BSP2"
+  if (first != 0x50534249u) return answer(false, Family::v29);  // not "IBSP"
+  const int32_t version = c.i32();
+  if (version == 38) return answer(true, Family::v38);
+  return answer(version == 46, version == 46 ? Family::v46 : Family::v29);
+}
+
 bool read_bsp(std::span<const uint8_t> bytes, Map* out, std::string* error,
               const ReadOptions& opts) {
   *out = Map{};

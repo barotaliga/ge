@@ -248,7 +248,7 @@ inline int q2_model_fx_of(int code, uint32_t pick, const float at[3], const floa
       const bool own = code != 5 && code != 6 && code != 28;
       const uint8_t kind = grenade ? ge::classic::kQ2Grenade : ge::classic::kQ2Rocket;
       m.drawn = !own || (q.no_explosions & kind) == 0;
-      m.light = own && (q.light_hacks & 2) != 0 ? 200 : 350;
+      m.light = own && (q.light_hacks & 2) != 0 ? 200.0f : 350.0f;
       m.rgb[0] = 1;
       m.rgb[1] = m.rgb[2] = 0.5f;
       return 1;

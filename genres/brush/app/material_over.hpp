@@ -100,6 +100,15 @@ bool open_over(gpu::Device& device, gpu::PipelineSet& pipelines, const Map& map,
                std::span<const uint32_t> only, OverDraw& over, std::string* why = nullptr,
                const wgpu::TextureView* window = nullptr);
 
+// The same in two steps, for a loader that reads on one thread and uploads on another: with
+// `over.scene` built already (`build_material_scene` with `only`), everything of the GPU's.
+void create_over(gpu::Device& device, gpu::PipelineSet& pipelines, std::span<const uint32_t> only,
+                 OverDraw& over, const wgpu::TextureView* window = nullptr);
+
+// Another picture for the window its portal surfaces show (the view's target made anew at a new
+// size); only for a draw opened with one.
+void set_over_window(OverDraw& over, const wgpu::TextureView& window);
+
 // The view through a portal or a mirror the frame from `eye` looks through (the first of the
 // map's portal surfaces in the picture that `eye.portals` stands something at), or false. Only
 // a draw opened with a `window` shows one.
